@@ -8,3 +8,4 @@
 - Expanded the composite snapshot design (canonical tree, pre-map, three view levels with reveal actions, identity) and added a snapshot engine phase to the plan.
 - Added service calls (REST, SOAP, database) to the design and a service-call phase to the plan.
 - Added components (nested reusable steps) and their C-shaped block representation to the design.
+- Added data blocks, template pills, and phrase rows to the visual editor design.
