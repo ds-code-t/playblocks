@@ -9,3 +9,4 @@
 - Added service calls (REST, SOAP, database) to the design and a service-call phase to the plan.
 - Added components (nested reusable steps) and their C-shaped block representation to the design.
 - Added data blocks, template pills, and phrase rows to the visual editor design.
+- Added the in-page editor overlay, recording, and live steps to the Workbench design.

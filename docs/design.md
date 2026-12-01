@@ -214,3 +214,12 @@ Dropped from pickleball: the rolling 100-change history, and database copies of 
 - **Template pills:** references such as `{{customer.name}}` are rounded, draggable value pills that drop into any slot, including inside quoted text and inside data blocks.
 - **Phrase rows:** a reusable step is a horizontal row of phrase blocks snapped side by side (action, target, context, and so on) that together form one sentence. The code still holds the plain sentence string. The editor splits it into phrases using the step grammar and joins the phrases back into the sentence on save.
 - Agents reach every Workbench capability through the CLI and MCP.
+
+### In-page editor and recording
+
+- The editor can also be injected as an overlay into the real page under test, so a person builds the test on the working page itself.
+- **Recording:** as a person clicks and types, each action is recorded as a reusable step sentence when the grammar can describe it, and otherwise falls back to plain Playwright code using role or text locators.
+- **Live steps:** writing or dropping a step in the overlay runs it on the page straight away and highlights what it found, so the person sees the result before saving.
+- The overlay lives in its own isolated layer (for example a shadow root) so it does not change the page's styles or behavior. It is excluded from snapshots, from the human view, and from recording.
+- Injecting the overlay is control tier and Workbench only. It never appears in finished tests.
+- Agents can drive the same overlay through the CLI and MCP, so a person and an agent can build a test together on the same page.
