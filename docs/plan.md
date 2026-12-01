@@ -39,6 +39,7 @@ Done when: a fresh folder with only one spec file runs green, and a project sett
 ## Phase 3: Data scoping
 
 - Step, test, worker, and run scopes with innermost-first lookup.
+- Components: named functions run as nested Playwright steps, optionally boxed, with step-scoped data.
 - `test` and `expect` exported from `playblocks` with the data fixture.
 
 Done when: tests cover parent and child step visibility, parallel workers, and read-only run values.

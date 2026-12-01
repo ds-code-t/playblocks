@@ -76,6 +76,14 @@ Dropped from pickleball: about 20 `~DIRECTIVE;` conversions, merge and unresolve
 - Conditions and loops are ordinary TypeScript, which is also what the visual editor generates. Pickleball's in-sentence conditions and block conditionals are dropped.
 - `playblocks parse "<sentence>"` prints the structured plan. The visual editor shows the same plan when a step block is expanded.
 
+## Components
+
+- Playwright tests are independent and cannot call each other. A reusable flow is a component instead: a named function whose body is a mix of steps, sub-components, and custom code.
+- A component runs as one Playwright step (`test.step`) with its sub-steps nested inside it, at any depth. Reports show it as one named step that folds open.
+- Optionally, a component can be boxed, using Playwright's step `box` option, so a failure points at the component call instead of inside it.
+- A component's data lives in its step scope: it sees its caller's values, and its own values stay inside unless it returns them or saves them on purpose.
+- Components are defined in ordinary TypeScript files and imported by tests. Shared setup, such as logging in once, uses Playwright fixtures or setup projects.
+
 ## Service calls
 
 Service calls are steps of their own, alongside UI steps. They live in a separate module with no UI or driver dependency.
@@ -199,4 +207,7 @@ Dropped from pickleball: the rolling 100-change history, and database copies of 
 - Started with `npx playblocks workbench`, served locally, opened in a normal browser tab.
 - Blockly editor. The `.spec.ts` file is the single source of truth. Specs written in the PlayBlocks shape open back into blocks. Other code is kept as a custom code block.
 - Blocks show a friendly label and expand to show and edit their real code.
+- A component is a C-shaped block, like an if/else block, with a slot for its body. The body is a sequence of blocks in the same order as the code: a sub-step block, then a custom code block for any lines in between, then the next sub-step, and so on. Conditions and loops inside become their own C-shaped blocks. A step whose result is used later shows "save as" on its block.
+- A component block has three views: collapsed (one labelled block), expanded (its inner steps as full blocks with their own labels), and code (the raw source). Collapsing and code view are separate toggles on any block.
+- Code that cannot be split cleanly, such as a step call buried inside a larger expression, stays as one custom code block, so nothing is lost. This rule is to be revisited once the editor exists.
 - Agents reach every Workbench capability through the CLI and MCP.
