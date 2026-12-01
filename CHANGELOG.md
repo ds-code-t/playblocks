@@ -10,3 +10,4 @@
 - Added components (nested reusable steps) and their C-shaped block representation to the design.
 - Added data blocks, template pills, and phrase rows to the visual editor design.
 - Added the in-page editor overlay, recording, and live steps to the Workbench design.
+- Added human and agent collaboration tools (chat, questions, guiding overlays, pointing, demonstration, shared control) to the Workbench design.

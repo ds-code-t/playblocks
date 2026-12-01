@@ -108,6 +108,7 @@ Done when: the same build shows local records and a published GitHub Pages site.
 
 - `npx playblocks workbench` serves the GUI in a browser tab.
 - Live sessions, recording, and agent access through the same registry.
+- In-page editor overlay, two-way chat (in page or separate window), question cards, pointing and guiding overlays, demonstrations, and shared control.
 - Blockly editor that round-trips with `.spec.ts` files, with custom code blocks for unrecognized code.
 
 Done when: a spec opens as blocks, an edit saves back to the spec, and the saved spec runs without the Workbench.

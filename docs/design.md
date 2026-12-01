@@ -223,3 +223,40 @@ Dropped from pickleball: the rolling 100-change history, and database copies of 
 - The overlay lives in its own isolated layer (for example a shadow root) so it does not change the page's styles or behavior. It is excluded from snapshots, from the human view, and from recording.
 - Injecting the overlay is control tier and Workbench only. It never appears in finished tests.
 - Agents can drive the same overlay through the CLI and MCP, so a person and an agent can build a test together on the same page.
+
+### Human and agent collaboration
+
+A person and any AI agent in the consumer project (any agent that can use a CLI or MCP) work together on the same page: they write tests, write automation, debug, and the agent can instruct and demonstrate. Every tool below is a registry operation, so agents reach it through the CLI and MCP and the person reaches it in the UI.
+
+**Two-way chat**
+
+- A chat panel injected into the page under test, or a separate small chat window when the page should stay untouched or the target is a desktop app.
+- The agent can send a message, wait for the person's reply, and see whether a message was read. The person sees an unread count.
+- Waiting for a person never blocks the agent's other operations.
+
+**Questions**
+
+- Question cards with choice buttons, or with a text field, that return the person's answer to the agent.
+- A file request, where the person asks the agent to attach a file, or the agent asks the person for one.
+
+**Pointing and guiding**
+
+- Highlight, border, label, arrow, spotlight (dim everything else), magnifier, numbered step badges, and pinned comment cards placed on elements. Placements follow their element as the page scrolls or changes.
+- A checklist card the person ticks off.
+- Guided walkthroughs: the agent highlights one step at a time, the person performs it, and the agent sees that the person did it.
+- Pointing: the person clicks an element to say "this one", and the agent receives that element's identity from the snapshot engine.
+- Demonstration: the agent performs actions visibly, step by step, so the person can watch and learn, or the person demonstrates while recording.
+
+**Shared control**
+
+- A person and an agent never send input at the same time. Whoever drives takes control, and the other watches until it is handed back.
+- Agents can be limited to human mode while collaborating, or given full access, using the same tagging and surface filters as everything else.
+
+**Rules for all injected tools**
+
+- One catalog lists every page tool with its options, and many placements can be applied in one batch call, to save agent tokens.
+- All injected UI lives in its own isolated layer, is excluded from snapshots, the human view, and recording, and is control tier and Workbench only.
+- Text shown to the person quotes concrete values (for example, enter "Ava" in this field).
+- Desktop apps use the separate chat window first. Overlays on desktop apps come later through a transparent overlay window driven by the desktop driver.
+
+Kept from pickleball: chat in the page or a popup, question cards, read receipts, the visual placement components, guides, checklists, a UI catalog with batch apply, and one actor driving input at a time. Dropped: separate channels and cursors per surface, and per-component special cases.
