@@ -83,7 +83,7 @@ Dropped from pickleball: about 20 `~DIRECTIVE;` conversions, merge and unresolve
 
 ## Drivers
 
-- One driver interface for every target: snapshot, find, act, wait, screenshot.
+- One driver interface for every target: snapshot, find, act, wait, screenshot. A driver produces snapshot input for the snapshot engine and performs actions. Querying, human view, and identity live in the engine, not in drivers.
 - The browser driver uses Playwright.
 - A Windows driver comes next, using Windows UI Automation through a swappable backend (for example an Appium Windows driver or a small native helper). macOS and Linux drivers come later on the same interface.
 - The step's context selects the driver. Steps, agent operations, and snapshots never know which driver is underneath.
@@ -91,12 +91,60 @@ Dropped from pickleball: about 20 `~DIRECTIVE;` conversions, merge and unresolve
 
 ## Composite snapshots
 
-- One JSON format for browser pages and desktop windows.
-- Header: schema version, source (`browser` or `desktop`), platform, time captured, viewport or window, and a screenshot reference.
-- A flat list of nodes. Each node has: id, parent, role, name, text, value, states, box, whether a person can see or reach it, and an ordered list of ways to find it again (stable attribute, accessibility path, visual fingerprint, structural path).
-- Human view is a filter over the same nodes.
+The composite snapshot is the shared foundation that every target maps into, so one query language and one human view work on browser pages and desktop apps alike. The snapshot engine is its own module. It does not depend on Playwright or on any driver, and it can be tested entirely offline from fixture files.
 
-Dropped from pickleball: separate v1/v2 schemas, multiple coordinate-space fields, and a bundled OCR runtime.
+### One canonical tree
+
+- A browser page becomes canonical HTML serialized from the captured DOM, one document per frame, including shadow roots and iframes. It is not the page's own `outerHTML`.
+- A desktop window's accessibility tree (Windows UI Automation first, macOS and Linux later) is converted into HTML-like markup. Roles become tags (a button becomes `<button>`, a text field becomes `<input type="text">`), an AutomationId becomes `id`, states such as checked, expanded, and disabled become attributes, and the native accessibility path is kept as an attribute.
+- Each snapshot fuses several sources captured together: structure, layout boxes, paint order when available, accessibility data, and a screenshot.
+- The canonical tree is the only stored tree. The flat node list, indexes, and pre-map are pure projections of it: the same input always produces the same output.
+
+### Pre-map
+
+Built once at capture so later queries are fast:
+
+- sections and their titles
+- labels, and which label belongs to which control, scored on distance, alignment, role, and text
+- foreground and background colors and contrast
+- indexes by role, name, text, id, and section
+
+### Human view: two levels
+
+Human mode is a view over the same tree, computed only from captured state and geometry. Computing it never scrolls, clicks, expands, or resizes anything.
+
+1. **Visible:** what a person sees right now, across the viewport and every visible frame. An element is visible when it is inside the viewport, displayed, and not covered by something on top of it. Checks run cheapest first: inside the viewport, then a five-point hit test (center and four inset corners), then clipping, size, and text-to-background contrast, and OCR only as a last resort.
+2. **Reachable:** what a person could bring into view without leaving the page, by scrolling the page or a scrollable area, opening a dropdown, expanding a collapsed section, or resizing or zooming the window. Each reachable element carries how to reveal it: the ordered human actions needed, such as scroll this container down, or expand this section.
+
+3. **Under the hood (full view only):** everything a person can never see or reach by scrolling, expanding, or resizing: hidden inputs, `display:none` content, attributes, scripts, metadata, and other page source. It is never part of human mode.
+
+Full view includes all three levels. Snapshots label every node with its level, so agents and humans can always tell the levels apart.
+
+- Queries default to the visible level in human mode. A reachable element is reported with its reveal actions instead of being treated as missing.
+- A `reveal` operation performs those reveal actions the way a person would (scroll, expand, open, resize) and then confirms the element is visible. It is human tier. Reusable steps use it automatically before acting on an element that is reachable but not visible, so scrolling and screen-size differences do not break tests.
+- Agents see both levels, so they can tell "not on screen yet" apart from "not on this page".
+- Changing the viewport through emulation (for example CDP device metrics) is control tier. Resizing or zooming the window the way a person would is human tier.
+
+### Finding an element again
+
+Each node records an ordered list of ways to find it again. Replay stops at the first hit and reports which one matched:
+
+1. a stable attribute: `id`, test id, AutomationId, or role plus name plus section
+2. the native desktop accessibility path (desktop only)
+3. a visual fingerprint: image hash, text, and position relative to the viewport or window
+4. the structural path (last resort)
+
+### Offline queries and OCR
+
+- A saved snapshot can be queried without a live browser or app. Run records can include snapshots that stay queryable later.
+- CSS, XPath, role, and text queries run on the canonical tree, including desktop markup, through a small permissively licensed DOM library.
+- OCR is an optional plugin for images and icons. It is gated by the human view and cached by image hash.
+
+Dropped from pickleball: dual v1/v2 schema support, multiple coordinate-space fields (one box plus an image scale is enough), the Java XPath and CSS engines, and a built-in OCR runtime.
+
+### Relationship to finished tests
+
+Finished Playwright tests use Playwright's own locators for speed. The snapshot engine powers agents, the Workbench, desktop steps, the `reveal` behavior, and snapshots stored in run records.
 
 ## Run records
 

@@ -58,23 +58,34 @@ Done when: tests cover each feature, JSON and XML bodies, missing-reference erro
 
 Done when: a sample suite produces records, and one record reruns the same test at the same commit.
 
-## Phase 6: Drivers, snapshots, and agent operations
+## Phase 6: Snapshot engine
 
-- The driver interface (snapshot, find, act, wait, screenshot) and the Playwright browser driver.
-- Composite snapshots with human view and full view.
-- Core agent operations: sessions (start, stop, list), open, snap, find, act, wait, screenshot, eval, cdp, network, logs.
+- A standalone module with no Playwright or driver dependency.
+- Canonical tree input (browser HTML and desktop HTML-like markup), with projections: node list, indexes, and pre-map (sections, labels, label-to-control scoring, colors).
+- Three levels: visible, reachable (with reveal actions), and under the hood (full view only).
+- CSS, XPath, role, and text queries, plus element descriptions, on the canonical tree.
+- Identity lists for finding elements again.
+- `playblocks snapshot query` against saved snapshot files.
+
+Done when: fixture snapshots cover each level, reveal actions, label matching, identity replay, and desktop markup, all offline.
+
+## Phase 7: Browser driver and agent operations
+
+- The driver interface (snapshot, find, act, wait, screenshot) and the Playwright browser driver feeding the snapshot engine.
+- The `reveal` operation (scroll, expand, open, resize) as a human-tier action.
+- Core agent operations: sessions (start, stop, list), open, snap, find, act, reveal, wait, screenshot, eval, cdp, network, logs.
 - The MCP server as a thin surface over the registry.
 
-Done when: an agent can open a page, snap it, find an element, and act on it through both the CLI and MCP, and human-mode filtering is verified.
+Done when: an agent can open a page, snap it, find an element that starts off screen, reveal it, and act on it through both the CLI and MCP, and human-mode filtering is verified.
 
-## Phase 7: Windows driver
+## Phase 8: Windows driver
 
 - Windows UI Automation driver behind the same interface, as an optional install with a swappable backend.
-- Desktop snapshots in the same composite format.
+- Desktop accessibility trees converted into the same canonical markup.
 
 Done when: the same agent operations work on a Windows app such as Notepad.
 
-## Phase 8: Dashboard
+## Phase 9: Dashboard
 
 - Index builder from records.
 - Static dashboard with timeline and list views, and filters for tag, entity, error, run, launch, time range, and commit.
@@ -82,7 +93,7 @@ Done when: the same agent operations work on a Windows app such as Notepad.
 
 Done when: the same build shows local records and a published GitHub Pages site.
 
-## Phase 9: Workbench
+## Phase 10: Workbench
 
 - `npx playblocks workbench` serves the GUI in a browser tab.
 - Live sessions, recording, and agent access through the same registry.
@@ -90,7 +101,7 @@ Done when: the same build shows local records and a published GitHub Pages site.
 
 Done when: a spec opens as blocks, an edit saves back to the spec, and the saved spec runs without the Workbench.
 
-## Phase 10: Reusable steps
+## Phase 11: Reusable steps
 
 - The `pb(...)` grammar, parser, and structured plan.
 - Built-in element categories, actions, and checks, plus project-registered categories.
