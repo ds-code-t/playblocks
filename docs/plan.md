@@ -1,0 +1,106 @@
+# PlayBlocks build plan (draft)
+
+Status: draft, agreed with Dan on 2026-12-01. Nothing is built yet. `AGENTS.md` holds the principles and `docs/design.md` holds the design decisions.
+
+Build bottom-up. Each phase works and is tested on its own before a later phase depends on it. Each phase ends with its tests passing in CI and a line in `CHANGELOG.md`. Before each phase starts, its scope is written out in more detail here and reviewed with Dan.
+
+## Before building
+
+- The build workspace must be able to install npm packages.
+
+## Phase 0: Repository foundation
+
+- `package.json` for the `playblocks` package, TypeScript, ES modules, Node 22 or later.
+- `@playwright/test` as a peer dependency with a supported range.
+- Apache 2.0 `LICENSE`.
+- Module layout under `src/<module>/`, each with `index.ts`, CLI commands, tests, and a README.
+- Checks: type check, lint, unit tests, module boundary check, dependency license check.
+- GitHub Actions workflow that runs every check on each push.
+
+Done when: an empty module passes every check in CI, and a deliberate boundary or license violation fails it.
+
+## Phase 1: Operation registry and CLI
+
+- The registry: each operation is defined once with its schema and tags.
+- The reply envelope and stable error codes.
+- Surface filters (agent, human mode, library, CLI, MCP, GUI).
+- The `playblocks` command: list operations with their tags, run an operation, `doctor`.
+
+Done when: filter tests show each surface gets exactly the right operations, and every CLI reply matches the envelope.
+
+## Phase 2: Zero-setup test running
+
+- Default configuration inside the Library.
+- `playblocks test` runs Playwright with the defaults when the project has no config, and with the merged config when it does.
+- `playblocks config show` prints the merged configuration and where each value came from.
+
+Done when: a fresh folder with only one spec file runs green, and a project setting overrides a default.
+
+## Phase 3: Data scoping
+
+- Step, test, worker, and run scopes with innermost-first lookup.
+- `test` and `expect` exported from `playblocks` with the data fixture.
+
+Done when: tests cover parent and child step visibility, parallel workers, and read-only run values.
+
+## Phase 4: Templating
+
+- `{{...}}` references: paths, indexes, source prefixes, nested references, filters, defaults, and masking.
+- `playblocks resolve` for testing templates from the CLI.
+
+Done when: tests cover each feature, JSON and XML bodies, missing-reference errors, and masked output.
+
+## Phase 5: Reporter and run records
+
+- The PlayBlocks reporter writes launch and test records automatically.
+- Entity recording and error scopes.
+- Commands to list, open, rerun, branch, and export records.
+
+Done when: a sample suite produces records, and one record reruns the same test at the same commit.
+
+## Phase 6: Drivers, snapshots, and agent operations
+
+- The driver interface (snapshot, find, act, wait, screenshot) and the Playwright browser driver.
+- Composite snapshots with human view and full view.
+- Core agent operations: sessions (start, stop, list), open, snap, find, act, wait, screenshot, eval, cdp, network, logs.
+- The MCP server as a thin surface over the registry.
+
+Done when: an agent can open a page, snap it, find an element, and act on it through both the CLI and MCP, and human-mode filtering is verified.
+
+## Phase 7: Windows driver
+
+- Windows UI Automation driver behind the same interface, as an optional install with a swappable backend.
+- Desktop snapshots in the same composite format.
+
+Done when: the same agent operations work on a Windows app such as Notepad.
+
+## Phase 8: Dashboard
+
+- Index builder from records.
+- Static dashboard with timeline and list views, and filters for tag, entity, error, run, launch, time range, and commit.
+- `playblocks dashboard` serves it locally. A CI recipe publishes it to GitHub Pages.
+
+Done when: the same build shows local records and a published GitHub Pages site.
+
+## Phase 9: Workbench
+
+- `npx playblocks workbench` serves the GUI in a browser tab.
+- Live sessions, recording, and agent access through the same registry.
+- Blockly editor that round-trips with `.spec.ts` files, with custom code blocks for unrecognized code.
+
+Done when: a spec opens as blocks, an edit saves back to the spec, and the saved spec runs without the Workbench.
+
+## Phase 10: Reusable steps
+
+- The `pb(...)` grammar, parser, and structured plan.
+- Built-in element categories, actions, and checks, plus project-registered categories.
+- `playblocks parse` to show a sentence's plan.
+- Step blocks in the Workbench.
+
+Done when: the built-in vocabulary is covered by tests against a local test site, in both human mode and full mode.
+
+## Later
+
+- macOS and Linux drivers.
+- Optional query pipelines for templating.
+- npm name and trademark check, then publishing, only with Dan's approval.

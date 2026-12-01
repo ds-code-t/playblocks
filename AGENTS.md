@@ -77,12 +77,11 @@ Reusable steps are sentences passed to a PlayBlocks function, for example `pb('c
 - Business entities (account numbers, case IDs, test users) are recorded with one call or step and are linked automatically to the current run, test, and step. Errors are queryable entities too. Secrets are never stored in clear text.
 - There is one dashboard. The same code runs locally against the user's own records and hosted (for example on GitHub Pages or a shared server) against records sent by many users. Nothing is implemented twice. A local dashboard can also read from a shared one. The dashboard includes a live, rewindable timeline and filtering by tag, entity, error, and run.
 
-## Open design questions
+## Design and plan documents
 
-- Template syntax and data-scoping details.
-- Run record file format.
-- Composite snapshot format.
-- The core operation list for the CLI, MCP, and Workbench.
+- `docs/design.md` records the detailed design decisions: naming, license, dependencies, package layout, operation registry, configuration, data scoping, templating (`{{...}}`), reusable steps, drivers (Windows first), composite snapshots, run records, the static dashboard, and the Workbench.
+- `docs/plan.md` records the bottom-up build plan. Before each phase starts, write out its detailed scope there and review it with Dan.
+- This file wins where those documents disagree with it.
 
 ## Component reference
 
