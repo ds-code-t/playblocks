@@ -58,6 +58,16 @@ Done when: tests cover each feature, JSON and XML bodies, missing-reference erro
 
 Done when: a sample suite produces records, and one record reruns the same test at the same commit.
 
+## Phase 5b: Service calls
+
+- The call module with one request and response shape and the adapter interface.
+- REST adapter on Playwright's request client, SOAP over HTTP with XML parsing, and a first database adapter (others follow as optional installs).
+- Declarative call definitions with `{{...}}` templates, the `call(...)` function, and responses saved into the data scope.
+- Request and response capture in run records, with masking and size limits.
+- `playblocks call <name>` to run a call from the CLI.
+
+Done when: tests cover REST, SOAP, and database calls against local test services, error responses as results, bound SQL parameters, and masked records.
+
 ## Phase 6: Snapshot engine
 
 - A standalone module with no Playwright or driver dependency.

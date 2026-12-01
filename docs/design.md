@@ -76,6 +76,35 @@ Dropped from pickleball: about 20 `~DIRECTIVE;` conversions, merge and unresolve
 - Conditions and loops are ordinary TypeScript, which is also what the visual editor generates. Pickleball's in-sentence conditions and block conditionals are dropped.
 - `playblocks parse "<sentence>"` prints the structured plan. The visual editor shows the same plan when a step block is expanded.
 
+## Service calls
+
+Service calls are steps of their own, alongside UI steps. They live in a separate module with no UI or driver dependency.
+
+### One shape for every protocol
+
+- Request: protocol, endpoint, method, headers, query parameters, cookies, body, timeout, and (for databases) SQL with parameters.
+- Response: status, headers, body (parsed when JSON or XML), rows, row count, error, and time taken.
+- Protocol adapters sit behind one interface, the same pattern as drivers:
+  - **REST/HTTP** uses Playwright's built-in request client, so there is no extra dependency, and calls can share cookies and login state with the browser when wanted.
+  - **SOAP** is HTTP with an XML envelope and SOAP action, using the same templating, with the response parsed into an object. WSDL-based generation can be an optional add-on later.
+  - **Databases** use thin adapters over the standard Node driver for each database (for example PostgreSQL, SQL Server, Oracle, MySQL, SQLite). Each database driver is an optional install.
+  - More protocols (for example GraphQL, gRPC, or message queues) can be added later as adapters without changing anything else.
+
+### Reusable call definitions
+
+- A named call is defined once in a small declarative file with `{{...}}` templates, so the Workbench, the visual editor, and agents can read and edit it. A TypeScript definition is also allowed when code is needed.
+- Tests call it with parameters, for example `call('createCustomer', { name: 'Ava' })`, or as a reusable step sentence.
+- The response is saved into the current data scope under the call's name, so later steps and templates can read it.
+- HTTP 4xx and 5xx responses and database errors are results, not automatic failures. Tests check them explicitly, or a definition declares the expected status.
+
+### Safety and records
+
+- Templates in SQL always become bound parameters, never text pasted into the SQL, to prevent SQL injection.
+- Every call is captured in the run record: request, response, and timing. Secrets are masked and large bodies are trimmed with the full body kept as an attachment.
+- Service calls are control tier (they are not something a person does on screen). They are available to scripts, the CLI, MCP, and the Workbench. Read-only calls (such as GET or SELECT) are tagged `read`, and everything else `write`.
+
+Kept from pickleball: reusable named calls, one request and response structure, a database endpoint using the same call pattern, and error responses treated as results. Dropped: Gherkin scenario tables as the call format, and run-type tables.
+
 ## Targeting language for agents
 
 - Agents use the same element descriptions as steps (`find 'the "Save" Button'`), plus raw Playwright selectors, plus full-access options such as CDP.

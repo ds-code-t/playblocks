@@ -6,3 +6,4 @@
 - Recorded the agreed design decisions (packaging, setup, Library layers, visual editor, run records, dashboard) and open questions in `AGENTS.md`.
 - Added `docs/design.md` (design decisions) and `docs/plan.md` (draft build plan), and linked them from `AGENTS.md`.
 - Expanded the composite snapshot design (canonical tree, pre-map, three view levels with reveal actions, identity) and added a snapshot engine phase to the plan.
+- Added service calls (REST, SOAP, database) to the design and a service-call phase to the plan.
