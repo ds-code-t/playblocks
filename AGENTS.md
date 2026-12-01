@@ -25,6 +25,7 @@ Composite snapshots (browser pages, page structure, and desktops in one format) 
 8. **Pickleball is a reference for concepts only.** Take only the concepts Dan names. Do not copy its internals or structure. Dependencies point one way: the Workbench depends on the Library, never the reverse.
 9. **CLI first, per component.** Every component accepts input and returns output through its own CLI commands, so it can be tested in isolation. MCP tools and the Workbench GUI are thin layers that forward to the same operations. Anything a human can do in the GUI, an agent can do through the CLI or MCP. Playwright tests call the Library directly in code; CLI-first applies to how components are built and tested, not to every script interaction.
 10. **Built for agent efficiency.** Fast, responsive, and conservative with tokens and context, both for agents building PlayBlocks and for agents in consumer projects.
+11. **One linked record of script, run, logs, and entities.** A run record joins the script as it ran, its logs, screenshots, business entities, and errors, all linked by real keys. Records are the source of truth. Indexes and dashboards are derived views that can be rebuilt from records.
 
 ## Operation tagging
 
@@ -38,6 +39,50 @@ Each operation is defined once in one registry and carries tags on four axes. An
 Tiers are nested. A `human` tag means "allowed in human mode", not "humans only". Every wider mode includes it.
 
 Each surface is a filter over the registry. An agent surface takes everything. A human-mode surface takes only operations tagged `human`. Tests get only operations tagged `library`. The filter also fixes the mode, so a human-mode caller cannot widen its view. An operation that works in both modes is one operation with a mode setting, not two. A separate operation exists only when the behavior is truly different.
+
+## Agreed design decisions
+
+These decisions follow from the principles. They are agreed direction, not implementation. Nothing here is built yet.
+
+### Packaging and setup
+
+- PlayBlocks is built as separate internal modules and published as one npm package, so a consumer has one dependency to approve and scan. Heavy Workbench parts load only when used.
+- One package serves both roles: tests import the Library from it, and its command (for example `npx playblocks workbench`) starts the Workbench.
+- The Workbench GUI runs in a normal browser tab served locally. No Electron.
+- Zero setup. Default configuration lives inside the Library, so a consumer can install PlayBlocks, write a test, and run it without creating any configuration. Anything the project defines overrides the default. A command shows the final merged configuration and where each value came from.
+- A consumer may bring its own Playwright version within the supported range, or use the PlayBlocks default. Defaults prefer browsers already installed on the machine.
+
+### Library layers
+
+Each layer works and is testable without the layers above it.
+
+1. **Data scoping:** values shared per run, per test, or per step, built on Playwright's own per-test setup.
+2. **Mapping and templating:** references such as `<customer.name>`, usable from plain Playwright code as well as from reusable steps.
+3. **Reusable steps:** a self-contained module, built last.
+
+Reusable steps are sentences passed to a PlayBlocks function, for example `pb('click the "Save" button')`. PlayBlocks parses the whole sentence with its own grammar, runs the matching code, and wraps it in Playwright's `test.step` so reports show the sentence. This is an ordinary function call. It does not hook into Playwright, and the test stays a native Playwright test.
+
+### Visual editor
+
+- The Workbench uses Blockly for a drag-and-drop editor.
+- The `.spec.ts` file is the single source of truth. There is no separate block file.
+- The Workbench writes specs in a predictable shape: `pb(...)` sentences plus a small set of structures such as loops, conditions, groups, and template references. That shape opens back into blocks.
+- Code outside that shape appears as a custom code block and is kept unchanged.
+- Each block shows a friendly label and expands to show its real code, which can be edited there. A reusable step block shows its sentence as the label and expands to show what was parsed, such as the action, target, and template values.
+
+### Run records and dashboard
+
+- A run record holds the test as it ran (Git commit plus any uncommitted changes), its steps, logs, screenshots, business entities, and errors. It can be opened as a report, rerun, or branched into a new test version with its own runs.
+- A PlayBlocks Playwright reporter captures run records automatically, without extra code in the consumer's tests. Records link to Playwright traces instead of duplicating them.
+- Business entities (account numbers, case IDs, test users) are recorded with one call or step and are linked automatically to the current run, test, and step. Errors are queryable entities too. Secrets are never stored in clear text.
+- There is one dashboard. The same code runs locally against the user's own records and hosted (for example on GitHub Pages or a shared server) against records sent by many users. Nothing is implemented twice. A local dashboard can also read from a shared one. The dashboard includes a live, rewindable timeline and filtering by tag, entity, error, and run.
+
+## Open design questions
+
+- Template syntax and data-scoping details.
+- Run record file format.
+- Composite snapshot format.
+- The core operation list for the CLI, MCP, and Workbench.
 
 ## Component reference
 
