@@ -3,6 +3,7 @@
 // components, loops, conditions, data), and anything else becomes a code block that is
 // kept exactly. Unchanged blocks are written back byte for byte; edited blocks are
 // written in a predictable shape.
+import { parse as parseBabel } from '@babel/parser';
 import { PbError } from '../registry/index.ts';
 
 interface Base {
@@ -72,7 +73,70 @@ const isCommentStart = (src: string, i: number) =>
   src[i] === '/' && (src[i + 1] === '/' || src[i + 1] === '*');
 
 /** Index of the bracket matching the one at i. */
+// ---------- parsing with Babel ----------
+// Statements and bracket pairs come from @babel/parser, a full JavaScript and TypeScript
+// parser, so generics, regular expressions, and template literals never confuse the split.
+// The hand-written scanner below stays as the fallback for text Babel cannot parse.
+
+const BABEL = {
+  sourceType: 'module',
+  plugins: ['typescript'],
+  allowAwaitOutsideFunction: true,
+  allowReturnOutsideFunction: true,
+  allowImportExportEverywhere: true,
+  allowUndeclaredExports: true,
+  allowNewTargetOutsideFunction: true,
+  allowSuperOutsideMethod: true,
+  tokens: true,
+} as const;
+
+type BabelFile = {
+  program: { body: { start: number; end: number }[]; directives?: { start: number; end: number }[] };
+  tokens: { type: string | { label: string }; start: number; end: number }[];
+};
+
+const parsed = new Map<string, BabelFile | null>();
+
+function babel(src: string): BabelFile | undefined {
+  if (parsed.has(src)) return parsed.get(src) ?? undefined;
+  let file: BabelFile | null = null;
+  try {
+    file = parseBabel(src, BABEL as unknown as Parameters<typeof parseBabel>[1]) as unknown as BabelFile;
+  } catch {
+    file = null;
+  }
+  if (parsed.size > 200) parsed.clear();
+  parsed.set(src, file);
+  return file ?? undefined;
+}
+
+const brackets = new Map<string, Map<number, number>>();
+
+/** Every bracket pair in the text, from Babel's tokens (undefined when Babel cannot parse it). */
+function bracketPairs(src: string): Map<number, number> | undefined {
+  const hit = brackets.get(src);
+  if (hit) return hit;
+  const f = babel(src);
+  if (!f) return undefined;
+  const pairs = new Map<number, number>();
+  const stack: number[] = [];
+  for (const t of f.tokens) {
+    const label = typeof t.type === 'string' ? t.type : t.type.label;
+    if (label === '(' || label === '[' || label === '{' || label === '${' || label === '{|')
+      stack.push(t.start);
+    else if (label === ')' || label === ']' || label === '}' || label === '|}') {
+      const o = stack.pop();
+      if (o !== undefined && src[o] !== '$') pairs.set(o, t.start);
+    }
+  }
+  if (brackets.size > 200) brackets.clear();
+  brackets.set(src, pairs);
+  return pairs;
+}
+
 export function matchBracket(src: string, i: number): number {
+  const p = bracketPairs(src)?.get(i);
+  if (p !== undefined) return p;
   const open = src[i];
   const close = ({ '(': ')', '[': ']', '{': '}' } as Record<string, string>)[open];
   let depth = 0;
@@ -100,6 +164,23 @@ const CONTINUES = /[(,[{=+\-*/&|?:.<>!%^~]$/;
 
 /** Split code into statements; each keeps its leading whitespace and comments. */
 export function splitStatements(src: string): { stmts: string[]; trailer: string } {
+  const f = babel(src);
+  if (f) {
+    // Each statement keeps the comments and whitespace before it; the rest is the trailer.
+    const nodes = [...(f.program.directives ?? []), ...f.program.body].sort((a, b) => a.start - b.start);
+    const stmts: string[] = [];
+    let at = 0;
+    for (const n of nodes) {
+      stmts.push(src.slice(at, n.end));
+      at = n.end;
+    }
+    return { stmts, trailer: src.slice(at) };
+  }
+  return scanStatements(src);
+}
+
+/** The scanner's statement split, for text Babel cannot parse. */
+function scanStatements(src: string): { stmts: string[]; trailer: string } {
   const stmts: string[] = [];
   let start = 0;
   let depth = 0;

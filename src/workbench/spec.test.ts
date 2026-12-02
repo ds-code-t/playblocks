@@ -241,3 +241,37 @@ test('YAML data blocks round-trip, parse at run time, and are checked on save', 
   assert.equal(e.err?.code, 'E_INPUT');
   assert.match(e.err!.msg, /YAML data "users"/);
 });
+
+test('generics, regular expressions, and template literals do not confuse the blocks', () => {
+  const src = `import { test, pb } from 'playblocks';
+
+test('tricky', async ({ page }) => {
+  const re = /[)"}{]/g; // a regex with brackets and a quote
+  const items: Array<{ name: string }> = [{ name: '}' }];
+  const t = \`a \${items.map((i) => \`\${i.name}}\`).join(',')} b\`;
+  await pb('click the "Save" Button');
+  if (re.test(t)) {
+    await pb('click the "OK" Button');
+  }
+});
+
+function id<T extends { a: number }>(x: T): T {
+  return x;
+}
+`;
+  const m = parseSpec(src);
+  assert.equal(emitSpec(m), src);
+  const t = m.blocks.find((b) => b.kind === 'test') as { body: Block[] };
+  assert.deepEqual(
+    t.body.map((b) => b.kind),
+    ['code', 'code', 'code', 'step', 'if'],
+  );
+  const inner = (t.body[4] as { body: Block[] }).body[0] as { kind: string; sentence: string };
+  assert.deepEqual([inner.kind, inner.sentence], ['step', 'click the "OK" Button']);
+  assert.equal(m.blocks.at(-1)?.kind, 'code');
+  (t.body[3] as { sentence: string }).sentence = 'click the "Send" Button';
+  const out = emitSpec(m);
+  assert.ok(out.includes(`await pb('click the "Send" Button');`));
+  assert.ok(out.includes('const re = /[)"}{]/g; // a regex with brackets and a quote'));
+  assert.equal(out.replace('"Send"', '"Save"'), src);
+});
