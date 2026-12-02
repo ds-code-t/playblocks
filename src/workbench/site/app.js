@@ -88,6 +88,72 @@
     weight: 1,
   });
 
+  // ---- the query builder: blocks for a query, with live counts from the session ----
+  let qws;
+  async function editQuery(initial, onOk) {
+    const dlg = $('#query-dialog');
+    dlg.returnValue = '';
+    dlg.showModal();
+    if (!qws)
+      qws = Blockly.inject('query-ws', {
+        toolbox: window.pbBlocks.QUERY_TOOLBOX,
+        trashcan: true,
+        zoom: { controls: true, startScale: 0.9 },
+      });
+    qws.clear();
+    Blockly.svgResize(qws);
+    if (initial) {
+      try {
+        const [r] = await call('select.parse', { q: initial });
+        const top = window.pbBlocks.queryToBlocks(qws, r.tree);
+        top.moveBy(20, 20);
+      } catch (e) {
+        status(e.message, true);
+      }
+    }
+    const text = () => {
+      const tops = qws.getTopBlocks(true);
+      const tree = tops.length ? window.pbBlocks.blocksToQuery(tops[0]) : undefined;
+      return tree ? window.pbBlocks.formatQuery(tree) : '';
+    };
+    const show = () => {
+      $('#query-text').textContent = text();
+    };
+    show();
+    qws.addChangeListener(show);
+    $('#query-check').onclick = async () => {
+      const q = text();
+      if (!q) return;
+      try {
+        const [r] = await call('find.explain', { q });
+        // Each block shows how many elements its part keeps.
+        const counts = new Map(r.stages.map((s) => [s.part, s.out]));
+        for (const b of qws.getAllBlocks(false)) {
+          const t = window.pbBlocks.blocksToQuery(b);
+          if (t && b.getField('COUNT')) {
+            const n = counts.get(window.pbBlocks.formatQuery(t));
+            b.setFieldValue(n === undefined ? '' : `(${n})`, 'COUNT');
+          }
+        }
+        $('#query-note').textContent =
+          `${r.matches.length} match(es); read as ${r.parsed}${r.warnings.length ? `; ${r.warnings.join('; ')}` : ''}`;
+      } catch (e) {
+        $('#query-note').textContent = e.message;
+      }
+    };
+    dlg.onclose = () => {
+      qws.removeChangeListener(show);
+      if (dlg.returnValue === 'ok') onOk?.(text());
+    };
+  }
+  $('#query').addEventListener('click', () =>
+    editQuery('', (q) => {
+      navigator.clipboard?.writeText(q).catch(() => {});
+      status(`Query: ${q} (copied)`);
+    }),
+  );
+  window.pbEditQuery = editQuery;
+
   // ---- phrase blocks: add or remove phrases, switch between blocks and text ----
   const menu = (id, text, types, fn, weight) =>
     Blockly.ContextMenuRegistry.registry.register({
@@ -111,6 +177,26 @@
   };
   menu('pb_add_phrase', 'Add a phrase', ['pb_phrase'], (b) => b.addPhrase_(), 0);
   menu('pb_remove_phrase', 'Remove the last phrase', ['pb_phrase'], (b) => b.removePhrase_(), 0);
+  menu(
+    'pb_where',
+    'Narrow the element with a query…',
+    ['pb_phrase'],
+    (b) => {
+      const acts = b.readActions_();
+      const i = acts
+        .map((a, k) => (a.target && !('it' in a.target) ? k : -1))
+        .filter((k) => k >= 0)
+        .pop();
+      if (i === undefined) return status('No element in this step to narrow', true);
+      editQuery(acts[i].target.where || '', (q) => {
+        acts[i] = { ...acts[i], target: { ...acts[i].target, ...(q ? { where: q } : {}) } };
+        if (!q) delete acts[i].target.where;
+        b.actions_ = acts;
+        b.updateShape_(i);
+      });
+    },
+    0,
+  );
   menu(
     'pb_phrase_text',
     'Edit as text',

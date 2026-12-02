@@ -289,3 +289,14 @@ dialog menu {
   height: 100%;
   min-height: 14rem;
 }
+
+#query-dialog {
+  width: min(900px, 92vw);
+}
+#query-ws {
+  height: 360px;
+  border: 1px solid #d0d5dd;
+}
+#query-text {
+  word-break: break-all;
+}

@@ -16,6 +16,7 @@
   <div class="actions">
     <button id="save" type="button" disabled>Save</button>
     <button id="code" type="button" disabled>Code</button>
+    <button id="query" type="button">Query</button>
     <button id="run" type="button" disabled>Run test</button>
     <a id="dashboard" href="/dashboard/" target="_blank" rel="noopener">Dashboard</a>
   </div>
@@ -58,6 +59,11 @@
 <dialog id="phrase-dialog"><form method="dialog"><h3>Phrases</h3><div id="phrases"></div>
   <label>Add a phrase <select id="phrase-add"></select></label>
   <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok">OK</button></menu></form></dialog>
+<dialog id="query-dialog"><form method="dialog"><h3>Query</h3>
+  <p class="muted">Each block finds a set of elements; AND keeps the overlap, OR adds, NOT removes, and "inside" searches within. Counts come from the current session.</p>
+  <div id="query-ws"></div>
+  <p><code id="query-text"></code> <span id="query-note" class="muted"></span></p>
+  <menu><button type="button" id="query-check">Check on the session</button><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok">OK</button></menu></form></dialog>
 <script src="vendor/codemirror.js"></script>
 <script src="vendor/lit.js"></script>
 <script src="api.js"></script>

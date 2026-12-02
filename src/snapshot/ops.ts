@@ -6,7 +6,15 @@ import type { SnapshotFile } from './model.ts';
 import { outline } from './outline.ts';
 import { query, toMatch } from './query.ts';
 import { snapshotBackend } from './select.ts';
-import { decodePng, explainText, select } from '../select/index.ts';
+import {
+  decodePng,
+  explainText,
+  formatQuery,
+  grouping,
+  type Node,
+  parseQuery,
+  select,
+} from '../select/index.ts';
 import { Snapshot } from './snapshot.ts';
 
 export function loadSnapshot(file: string, cwd = process.cwd()): Snapshot {
@@ -71,6 +79,26 @@ export const selectOp = defineOp({
   },
 });
 
+export const selectParse = defineOp({
+  name: 'select.parse',
+  summary: 'Read a query into its tree (operands, AND, OR, NOT, >>), for query blocks',
+  tags: READ,
+  params: { q: { type: 'string', required: true, pos: 0 } },
+  run: (i: { q: string }) => ({ tree: parseQuery(i.q), parsed: grouping(parseQuery(i.q)) }),
+});
+
+export const selectFormat = defineOp({
+  name: 'select.format',
+  summary: 'Write a query tree back as text, with parentheses only where they are needed',
+  tags: READ,
+  params: { tree: { type: 'json', required: true } },
+  run(i: { tree: Node }) {
+    const q = formatQuery(i.tree);
+    parseQuery(q); // never hand back text that does not parse
+    return q;
+  },
+});
+
 export const outlineOp = defineOp({
   name: 'snapshot.outline',
   summary: 'Compact outline of a saved snapshot',
@@ -114,4 +142,4 @@ export const replayOp = defineOp({
   },
 });
 
-export const ops: OpDef[] = [queryOp, selectOp, outlineOp, nodeOp, replayOp];
+export const ops: OpDef[] = [queryOp, selectOp, selectParse, selectFormat, outlineOp, nodeOp, replayOp];

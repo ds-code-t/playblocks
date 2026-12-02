@@ -1,4 +1,5 @@
 // Agent operations over live sessions. Each is defined once and tagged; surfaces filter.
+import { hasPicture } from '../steps/index.ts';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { type Action, type ActionName, ACTION_NAMES, HUMAN_ACTIONS } from '../driver/index.ts';
@@ -56,6 +57,14 @@ async function locate(
 ): Promise<{ snap: Snapshot; node: SNode }> {
   const isRef = /^(f\d+)?n\d+$/.test(target);
   const snap = isRef && s.last ? s.last : await m.snap(s);
+  if (!isRef && hasPicture(target)) {
+    // Picture operands score crops of the session's screenshot (viewport or window).
+    const { decodePng, selectOne } = await import('../select/index.ts');
+    const { snapshotBackend } = await import('../snapshot/index.ts');
+    const shot = decodePng(await s.driver.screenshot());
+    const n = selectOne(snapshotBackend(snap, { mode, screenshot: shot, cwd: m.cwd }), target);
+    return { snap, node: n };
+  }
   const match = queryOne(snap, target, { mode });
   return { snap, node: snap.node(match.ref) };
 }
@@ -197,6 +206,31 @@ export const find = defineOp({
     const m = sessionsOf(ctx);
     const sn = await m.snap(m.get(i.session));
     return query(sn, i.q, { mode: ctx.mode }).map((x) => brief(sn.node(x.ref)));
+  },
+});
+
+export const findExplain = defineOp({
+  name: 'find.explain',
+  summary:
+    'Run a query on the session with an explanation: the grouping read, and how many elements each part keeps',
+  tags: HUMAN_READ,
+  host: 'session',
+  params: { q: { type: 'string', required: true, pos: 0 }, ...sessionParam },
+  async run(i: { q: string; session?: string }, ctx) {
+    const m = sessionsOf(ctx);
+    const s = m.get(i.session);
+    const sn = await m.snap(s);
+    const { decodePng, select, explainText } = await import('../select/index.ts');
+    const { snapshotBackend } = await import('../snapshot/index.ts');
+    const screenshot = hasPicture(i.q) ? decodePng(await s.driver.screenshot()) : undefined;
+    const r = select(snapshotBackend(sn, { mode: ctx.mode, screenshot, cwd: m.cwd }), i.q);
+    return {
+      matches: r.nodes.map((n) => brief(n)),
+      parsed: r.parsed,
+      stages: r.stages,
+      warnings: r.warnings,
+      text: explainText(r),
+    };
   },
 });
 
@@ -383,6 +417,7 @@ export const ops: OpDef[] = [
   open,
   snap,
   find,
+  findExplain,
   reveal,
   act,
   wait,

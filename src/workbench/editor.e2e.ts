@@ -102,6 +102,22 @@ test('component calls open as blocks and save back; the phrase editor offers eve
       .getAllBlocks(true)
       .some((x: any) => x.type === 'pb_phrase' && x.getFieldValue('R0_TXT') === 'Pay'),
   );
+  // The query builder reads a typed query into blocks and writes the same text back.
+  await page.evaluate(() =>
+    (window as any).pbEditQuery('(role=button OR role=link) AND NOT text=Buy >> css=span'),
+  );
+  await page.waitForFunction(
+    () =>
+      document.querySelector('#query-text')!.textContent ===
+      '(role=button OR role=link) AND NOT text=Buy >> css=span',
+  );
+  const kinds = await page.evaluate(
+    () =>
+      (window as any).Blockly.getMainWorkspace() &&
+      document.querySelectorAll('#query-ws .blocklyDraggable').length,
+  );
+  assert.ok(kinds >= 6, `query blocks drawn: ${kinds}`);
+  await page.click('#query-dialog button[value="cancel"]');
   // A sentence the grammar does not read stays a text (custom) step; its phrase dialog offers every form.
   await page.evaluate(() => {
     const w = window as any;

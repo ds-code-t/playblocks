@@ -685,6 +685,177 @@ window.pbBlocks = (() => {
     return { blocks: tops.flatMap((t) => listFrom(t)), trailer };
   }
 
+  // ---- query blocks (query-language decision 8) ----
+  // A query is built from blocks: operands, AND/OR groups (a nested block is a group, so no
+  // parentheses are typed), NOT, and "inside" stages. The blocks write the same text query.
+  const Q_COLOR = 200;
+  const KINDS = [
+    ['element', 'desc', ''],
+    ['role', 'role', 'role='],
+    ['text', 'text', 'text='],
+    ['css', 'css', 'css='],
+    ['xpath', 'xpath', 'xpath='],
+    ['text colour', 'fg', 'fg~'],
+    ['background', 'bg', 'bg~'],
+    ['image', 'image', 'image='],
+    ['painted', 'paint', 'paint~'],
+    ['named', 'named', '@'],
+  ];
+  const opOfSrc = (src) => {
+    for (const [, k, p] of KINDS.slice(1)) if (p && src.startsWith(p)) return [k, src.slice(p.length)];
+    if (src.startsWith('/')) return ['xpath', src];
+    if (/^xpath[13]=/.test(src)) return ['xpath', src];
+    return ['desc', src];
+  };
+  B.Blocks.q_op = {
+    init() {
+      this.appendDummyInput()
+        .appendField(new B.FieldDropdown(KINDS.map(([l, k]) => [l, k])), 'KIND')
+        .appendField(new B.FieldTextInput('the "Save" Button'), 'TEXT')
+        .appendField(new B.FieldLabelSerializable(''), 'COUNT');
+      this.setOutput(true, 'Q');
+      this.setColour(Q_COLOR);
+      this.setTooltip(
+        'One kind of element test: a description, role=, text=, css=, XPath, colours, an image, or a named selector',
+      );
+    },
+  };
+  const group = (word, colour) => ({
+    init() {
+      this.count_ = 2;
+      this.setOutput(true, 'Q');
+      this.setColour(colour);
+      this.setInputsInline(false);
+      this.updateShape_();
+    },
+    saveExtraState() {
+      return { count: this.count_ };
+    },
+    loadExtraState(st) {
+      this.count_ = st.count;
+      this.updateShape_();
+    },
+    updateShape_() {
+      const kept = [];
+      for (let i = 0; this.getInput(`X${i}`); i++) kept.push(this.getInputTargetBlock(`X${i}`));
+      for (const inp of [...this.inputList]) this.removeInput(inp.name);
+      for (let i = 0; i < this.count_; i++) {
+        const inp = this.appendValueInput(`X${i}`).setCheck('Q');
+        inp.appendField(i ? word : `${word === 'AND' ? 'all of' : 'any of'}`);
+        if (!i) inp.appendField(new B.FieldLabelSerializable(''), 'COUNT');
+        if (kept[i]) inp.connection.connect(kept[i].outputConnection);
+      }
+    },
+  });
+  B.Blocks.q_and = group('AND', 120);
+  B.Blocks.q_or = group('OR', 60);
+  B.Blocks.q_not = {
+    init() {
+      this.appendValueInput('X')
+        .setCheck('Q')
+        .appendField('NOT')
+        .appendField(new B.FieldLabelSerializable(''), 'COUNT');
+      this.setOutput(true, 'Q');
+      this.setColour(0);
+    },
+  };
+  B.Blocks.q_within = {
+    init() {
+      this.appendValueInput('SCOPE')
+        .setCheck('Q')
+        .appendField('inside')
+        .appendField(new B.FieldLabelSerializable(''), 'COUNT');
+      this.appendValueInput('INNER').setCheck('Q').appendField('find');
+      this.setOutput(true, 'Q');
+      this.setColour(270);
+    },
+  };
+
+  /** Query tree (as select.parse returns it) -> blocks. */
+  function queryToBlocks(ws, n) {
+    let b;
+    if (n.op === 'operand') {
+      b = ws.newBlock('q_op');
+      const [k, text] = opOfSrc(n.src);
+      b.setFieldValue(k, 'KIND');
+      b.setFieldValue(text, 'TEXT');
+    } else if (n.op === 'and' || n.op === 'or') {
+      b = ws.newBlock(`q_${n.op}`);
+      b.loadExtraState({ count: n.args.length });
+      n.args.forEach((a, i) => {
+        b.getInput(`X${i}`).connection.connect(queryToBlocks(ws, a).outputConnection);
+      });
+    } else if (n.op === 'not') {
+      b = ws.newBlock('q_not');
+      b.getInput('X').connection.connect(queryToBlocks(ws, n.arg).outputConnection);
+    } else {
+      b = ws.newBlock('q_within');
+      b.getInput('SCOPE').connection.connect(queryToBlocks(ws, n.scope).outputConnection);
+      b.getInput('INNER').connection.connect(queryToBlocks(ws, n.inner).outputConnection);
+    }
+    b.initSvg();
+    b.render();
+    return b;
+  }
+
+  /** Blocks -> query tree (empty slots are skipped). */
+  function blocksToQuery(b) {
+    if (!b) return undefined;
+    switch (b.type) {
+      case 'q_op': {
+        const k = b.getFieldValue('KIND');
+        const t = b.getFieldValue('TEXT');
+        const p = KINDS.find((x) => x[1] === k)[2];
+        return {
+          op: 'operand',
+          src: k === 'xpath' && (/^xpath[13]=/.test(t) || t.startsWith('/')) ? t : p + t,
+        };
+      }
+      case 'q_and':
+      case 'q_or': {
+        const args = [];
+        for (let i = 0; b.getInput(`X${i}`); i++) {
+          const a = blocksToQuery(b.getInputTargetBlock(`X${i}`));
+          if (a) args.push(a);
+        }
+        if (!args.length) return undefined;
+        return args.length === 1 ? args[0] : { op: b.type === 'q_and' ? 'and' : 'or', args };
+      }
+      case 'q_not': {
+        const a = blocksToQuery(b.getInputTargetBlock('X'));
+        return a && { op: 'not', arg: a };
+      }
+      case 'q_within': {
+        const sc = blocksToQuery(b.getInputTargetBlock('SCOPE'));
+        const inn = blocksToQuery(b.getInputTargetBlock('INNER'));
+        return sc && inn ? { op: 'within', scope: sc, inner: inn } : sc || inn;
+      }
+    }
+    return undefined;
+  }
+
+  /** The same text form the server writes (binding: >> 1, OR 2, AND 3, NOT 4). */
+  function formatQuery(n, parent = 0) {
+    const wrap = (s, own) => (own < parent ? `(${s})` : s);
+    switch (n.op) {
+      case 'operand':
+        return n.src;
+      case 'not':
+        return wrap(`NOT ${formatQuery(n.arg, 4)}`, 4);
+      case 'and':
+        return wrap(n.args.map((a) => formatQuery(a, 4)).join(' AND '), 3);
+      case 'or':
+        return wrap(n.args.map((a) => formatQuery(a, 3)).join(' OR '), 2);
+      default:
+        return wrap(`${formatQuery(n.scope, 1)} >> ${formatQuery(n.inner, 2)}`, 1);
+    }
+  }
+
+  const QUERY_TOOLBOX = {
+    kind: 'flyoutToolbox',
+    contents: ['q_op', 'q_and', 'q_or', 'q_not', 'q_within'].map((type) => ({ kind: 'block', type })),
+  };
+
   const TOOLBOX = {
     kind: 'flyoutToolbox',
     contents: [
@@ -702,5 +873,17 @@ window.pbBlocks = (() => {
     ].map((type) => ({ kind: 'block', type })),
   };
 
-  return { load, save, toModel, getData, setData, firstLine, TOOLBOX };
+  return {
+    load,
+    save,
+    toModel,
+    getData,
+    setData,
+    firstLine,
+    TOOLBOX,
+    QUERY_TOOLBOX,
+    queryToBlocks,
+    blocksToQuery,
+    formatQuery,
+  };
 })();

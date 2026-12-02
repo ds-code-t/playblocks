@@ -76,7 +76,8 @@
       "dashboard",
       "record-tools",
       "steps",
-      "describe"
+      "describe",
+      "select"
     ]
   },
   "mcp": {

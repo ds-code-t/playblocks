@@ -57,6 +57,9 @@ test('CLI: open, snap, find off screen, reveal, act; human mode filtering', asyn
     assert.ok(steps.ok, JSON.stringify(steps.err));
     const bad = await cli('step', 'ensure the title is "Other"', '--timeout', '300');
     assert.equal(bad.err?.code, 'E_ASSERT');
+    const ex = await cli('find.explain', 'role=button AND NOT text=Nope');
+    assert.ok(ex.ok, JSON.stringify(ex.err));
+    assert.match((ex.items![0] as { text: string }).text, /read as: \(role=button AND \(NOT text=Nope\)\)/);
     const unsupported = await cli('step', 'accept the next Dialog');
     assert.equal(unsupported.err?.code, 'E_UNSUPPORTED');
     // A collapsed section is expanded the way a person would.
