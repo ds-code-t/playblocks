@@ -147,6 +147,19 @@ Done when: tests cover REST, SOAP, and database calls against local test service
 
 Done when: fixture snapshots cover each level, reveal actions, label matching, identity replay, and desktop markup, all offline.
 
+### Phase 6 detailed scope
+
+- `describe` module (library side, no dependencies): the element description grammar shared by the snapshot engine and, later, reusable steps. `the 2nd "Save" Button`, `the last "View" Link in the "Orders" Table`, `the checked "Remember me" Checkbox`, `the "Email" Textbox near "Billing"`, `after`/`before`. Categories map to roles; projects can register categories.
+- `snapshot` module (library side, so desktop steps can use it later; loaded only when used; depends only on `registry`, `describe`, and the `linkedom` DOM library; no Playwright, no drivers).
+- Input: a snapshot file (JSON `{ kind, viewport, html, meta }`) whose canonical markup carries capture data as `data-pb-*` attributes: id, box, display state, hit-test count and covering element, scroll and overflow, colors, native desktop path, and image hash. Browser and desktop markup use the same attributes.
+- Projections (pure functions of the tree): flat node list with role, accessible name, text, level, and section; indexes by role, name, text, id, and section; pre-map with sections and titles, label-to-control matching (explicit labels first, then scored on distance, alignment, role, and text), and colors with contrast.
+- Levels: `visible` (inside viewport and every clipping ancestor, displayed, sized, not covered per the five-point hit test, readable contrast), `reachable` with ordered reveal actions (`scroll` a container or the page, `expand` a details or `aria-expanded` controller, `open` a select, `resize` the window, `dismiss` a covering element), and `hidden` (under the hood: full view only).
+- Queries on the canonical tree: CSS (linkedom), an XPath subset (paths, `//`, `*`, `..`, indexes, `last()`, attribute and text tests, `contains`, `normalize-space`, `and`), `role=button[name="Save"]`, `text=Save` / `text="Save"`, and element descriptions. Human mode returns only visible and reachable matches; reachable ones carry their reveal actions.
+- Identity: each node's ordered list (stable attribute, native path, visual fingerprint, structural path) and replay against another snapshot that reports which strategy matched; `E_STALE_REF` when nothing matches.
+- Agent outline: a compact text view of interesting nodes with refs, used by agent `snap`.
+- Ops: `snapshot query <file> <query> [--level]`, `snapshot outline <file>`, `snapshot node <file> <ref>`, `snapshot replay <old> <ref> <new>`, and `describe parse "<description>"`.
+- Fixture snapshots (browser and desktop) for every level, reveal action, label match, and identity strategy; all tests offline.
+
 ## Phase 7: Browser driver and agent operations
 
 - The driver interface (snapshot, find, act, wait, screenshot) and the Playwright browser driver feeding the snapshot engine.

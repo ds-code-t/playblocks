@@ -9,7 +9,7 @@
   },
   "cli": {
     "side": "workbench",
-    "deps": ["registry", "config", "template", "record-tools", "calls"]
+    "deps": ["registry", "config", "template", "record-tools", "calls", "describe", "snapshot"]
   },
   "config": {
     "side": "library",
@@ -34,5 +34,13 @@
   "calls": {
     "side": "library",
     "deps": ["registry", "data", "template", "records"]
+  },
+  "describe": {
+    "side": "library",
+    "deps": ["registry"]
+  },
+  "snapshot": {
+    "side": "library",
+    "deps": ["registry", "describe"]
   }
 }

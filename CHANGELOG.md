@@ -9,6 +9,7 @@
 - Phase 4: templating (`template` module: `{{...}}` paths, sources, nesting, filters, defaults, masking, and `playblocks resolve`).
 - Phase 5: run records (`records` reporter and worker events with entities, logs, scoped errors, and masking; `record-tools` ops to list, open, query, rerun at the recorded commit, branch, and export).
 - Phase 5b: service calls (`calls` module with REST, SOAP, and SQLite adapters, declarative and code definitions, bound SQL parameters, masked and trimmed capture in records, `playblocks calls list` and `playblocks call`).
+- Phase 6: snapshot engine (`describe` element-description grammar; `snapshot` module with canonical tree, levels and reveal actions, pre-map, CSS/XPath/role/text/description queries, identity replay, agent outline, and CLI ops).
 - Recorded the agreed guiding principles and operation tagging model in `AGENTS.md`.
 - Recorded the agreed design decisions (packaging, setup, Library layers, visual editor, run records, dashboard) and open questions in `AGENTS.md`.
 - Added `docs/design.md` (design decisions) and `docs/plan.md` (draft build plan), and linked them from `AGENTS.md`.

@@ -1,0 +1,13 @@
+{
+ "v": 1,
+ "kind": "desktop",
+ "viewport": {
+  "width": 800,
+  "height": 600
+ },
+ "html": "<pb-window aria-label=\"Untitled - Notepad\" automationid=\"\" data-pb-box=\"0,0,800,600\" data-pb-path=\"/Window[@Name='Untitled - Notepad']\">\n  <pb-titlebar aria-label=\"Untitled - Notepad\" data-pb-box=\"0,0,800,30\" data-pb-path=\"/Window/TitleBar\">\n    <button aria-label=\"Close\" automationid=\"Close\" data-pb-box=\"770,0,30,30\" data-pb-path=\"/Window/TitleBar/Button[@AutomationId='Close']\">Close</button>\n  </pb-titlebar>\n  <pb-menubar aria-label=\"Application\" data-pb-box=\"0,30,800,20\" data-pb-path=\"/Window/MenuBar\">\n    <pb-menuitem aria-label=\"File\" automationid=\"File\" data-pb-box=\"0,30,40,20\" data-pb-path=\"/Window/MenuBar/MenuItem[@Name='File']\">File</pb-menuitem>\n    <pb-menuitem aria-label=\"Edit\" automationid=\"Edit\" data-pb-box=\"40,30,40,20\" data-pb-path=\"/Window/MenuBar/MenuItem[@Name='Edit']\">Edit</pb-menuitem>\n  </pb-menubar>\n  <textarea aria-label=\"Text Editor\" automationid=\"15\" data-pb-value=\"hello\" data-pb-box=\"0,50,800,520\" data-pb-path=\"/Window/Document[@AutomationId='15']\"></textarea>\n  <pb-statusbar data-pb-box=\"0,570,800,30\" data-pb-path=\"/Window/StatusBar\"><pb-text data-pb-box=\"600,575,100,20\" data-pb-path=\"/Window/StatusBar/Text[1]\">Ln 1, Col 6</pb-text></pb-statusbar>\n</pb-window>",
+ "meta": {
+  "app": "notepad.exe",
+  "title": "Untitled - Notepad"
+ }
+}

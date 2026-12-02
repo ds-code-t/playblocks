@@ -1,0 +1,87 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { defineOp, type OpDef, PbError } from '../registry/index.ts';
+import { identityOf, replay } from './identity.ts';
+import type { SnapshotFile } from './model.ts';
+import { outline } from './outline.ts';
+import { query } from './query.ts';
+import { Snapshot } from './snapshot.ts';
+
+export function loadSnapshot(file: string, cwd = process.cwd()): Snapshot {
+  const path = resolve(cwd, file);
+  let text: string;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch {
+    throw new PbError('E_NOT_FOUND', `no snapshot file ${file}`);
+  }
+  if (/^\s*</.test(text))
+    return new Snapshot({ v: 1, kind: 'browser', viewport: { width: 1280, height: 720 }, html: text });
+  return new Snapshot(JSON.parse(text) as SnapshotFile);
+}
+
+const READ = {
+  input: ['human', 'control'],
+  view: ['human', 'full'],
+  on: ['cli', 'mcp', 'gui'],
+  effect: 'read',
+} as const;
+
+export const queryOp = defineOp({
+  name: 'snapshot.query',
+  summary: 'Query a saved snapshot (CSS, XPath, role=, text=, ref, or an element description)',
+  tags: READ,
+  params: {
+    file: { type: 'string', required: true, pos: 0 },
+    q: { type: 'string', required: true, pos: 1 },
+    level: { type: 'string', enum: ['visible', 'reachable', 'hidden'] },
+  },
+  run(i: { file: string; q: string; level?: 'visible' | 'reachable' | 'hidden' }, ctx) {
+    return query(loadSnapshot(i.file, ctx.cwd), i.q, { mode: ctx.mode, level: i.level });
+  },
+});
+
+export const outlineOp = defineOp({
+  name: 'snapshot.outline',
+  summary: 'Compact outline of a saved snapshot',
+  tags: READ,
+  params: { file: { type: 'string', required: true, pos: 0 }, max: { type: 'number' } },
+  run(i: { file: string; max?: number }, ctx) {
+    return outline(loadSnapshot(i.file, ctx.cwd), { mode: ctx.mode, max: i.max });
+  },
+});
+
+export const nodeOp = defineOp({
+  name: 'snapshot.node',
+  summary: 'Details of one node: role, name, level, reveal, label, identity',
+  tags: READ,
+  params: {
+    file: { type: 'string', required: true, pos: 0 },
+    ref: { type: 'string', required: true, pos: 1 },
+  },
+  run(i: { file: string; ref: string }, ctx) {
+    const snap = loadSnapshot(i.file, ctx.cwd);
+    const n = snap.node(i.ref);
+    if (ctx.mode === 'human' && n.level === 'hidden')
+      throw new PbError('E_TIER', `${i.ref} is not visible or reachable`);
+    const { el: _el, ...rest } = n;
+    return { ...rest, identity: identityOf(snap, i.ref).strategies };
+  },
+});
+
+export const replayOp = defineOp({
+  name: 'snapshot.replay',
+  summary: 'Find a node of one snapshot in another (reports the strategy that matched)',
+  tags: READ,
+  params: {
+    from: { type: 'string', required: true, pos: 0 },
+    ref: { type: 'string', required: true, pos: 1 },
+    to: { type: 'string', required: true, pos: 2 },
+  },
+  run(i: { from: string; ref: string; to: string }, ctx) {
+    const id = identityOf(loadSnapshot(i.from, ctx.cwd), i.ref);
+    return replay(loadSnapshot(i.to, ctx.cwd), id);
+  },
+});
+
+export const ops: OpDef[] = [queryOp, outlineOp, nodeOp, replayOp];

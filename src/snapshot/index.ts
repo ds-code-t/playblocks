@@ -1,0 +1,19 @@
+// Composite snapshot engine: one canonical tree for browser pages and desktop
+// windows, with levels (visible, reachable, hidden), pre-map, queries, and identity.
+// No Playwright and no driver dependency; works offline on saved snapshots.
+export { type Identity, identityOf, replay, type Strategy } from './identity.ts';
+export { ATTR, type Box, type Level, type RevealAction, type SNode, type SnapshotFile } from './model.ts';
+export { loadSnapshot, ops } from './ops.ts';
+export { type OutlineOptions, outline, revealText } from './outline.ts';
+export {
+  type Match,
+  matchDescription,
+  type QueryMode,
+  type QueryOptions,
+  query,
+  queryOne,
+  toMatch,
+} from './query.ts';
+export { CONTROLS, INTERACTIVE, LANDMARKS, nameOf, roleOf } from './roles.ts';
+export { contrastRatio, intersect, parseBox, Snapshot } from './snapshot.ts';
+export { parseXPath, xpath } from './xpath.ts';

@@ -333,3 +333,15 @@ Decisions made while building, recorded here so they stay reviewable.
 - HTTP connection failures are results too (`status: 0`, `error`), like 4xx/5xx.
 - The response is saved into the caller's scope (not the call's own step scope), under `saveAs` or the call name.
 - Each definition's effect (`read` for GET/HEAD/OPTIONS, SELECT/WITH/PRAGMA, and SOAP actions starting with get/find/list/search/query/read) is shown by `calls list`. The single `call` operation is tagged `write`, and `--read-only` refuses definitions that write, so an agent can explore safely.
+
+### Phase 6: snapshot engine
+
+- The element-description grammar lives in its own `describe` module so the snapshot engine (agents, desktop) and reusable steps share one grammar without depending on each other.
+- `snapshot` is a library-side module (so finished desktop tests can use it) that is only loaded when used; it depends on `registry`, `describe`, and `linkedom` (ISC).
+- Capture data lives in the canonical markup as attributes: `data-pb-id` (ref), `data-pb-box` (`x,y,w,h` in viewport pixels at capture), `data-pb-display="none"`, `data-pb-hidden="1"` (visibility hidden or zero opacity), `data-pb-hit` (how many of the five hit-test points landed on the element) and `data-pb-cover` (ref of what covers it), `data-pb-ov` and `data-pb-scroll` (`scrollLeft,scrollTop,scrollWidth,scrollHeight,clientWidth,clientHeight`), `data-pb-page-scroll` on the root, `data-pb-fg`/`data-pb-bg` (`r,g,b`), `data-pb-path` (native desktop path), `data-pb-hash` (image hash), `data-pb-value`, and `data-pb-checked`. Desktop markup uses `pb-*` tags for roles HTML lacks (window, menubar, menuitem, tree, statusbar, ...).
+- An element counts as visible when any part of it is inside the viewport and every clipping ancestor. Elements clipped by `overflow: hidden` cannot be brought into view by a person, so they are hidden. A covered element is reachable with a `dismiss` action only when the capture names the covering element; otherwise it is hidden.
+- Text whose foreground and background contrast is below 1.05 is hidden (white on white).
+- Label scoring: explicit labels score 1. Otherwise nearby text scores on distance (within 250 px), alignment (same row to the left, or above with aligned left edges), a trailing colon, and the element kind; without geometry, document order within 6 nodes. A score of 0.5 or more assigns the label, and it becomes the control's name when the control has no other name than a placeholder.
+- Text matching in descriptions is exact (case-insensitive, whitespace-normalized) against the name, label, text, or value; `containing` switches to substring. Without an ordinal, `near` returns the nearest element only.
+- XPath is a documented subset implemented in the module (linkedom has no XPath).
+- Visual identity matches tag and text, then the nearest box within 40 px when it is clearly the closest.

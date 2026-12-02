@@ -1,0 +1,261 @@
+// Implicit ARIA roles, accessible names, values, and states for canonical markup.
+import { ATTR } from './model.ts';
+
+export const norm = (s: string | null | undefined): string => (s ?? '').replace(/\s+/g, ' ').trim();
+
+const INPUT_ROLES: Record<string, string> = {
+  text: 'textbox',
+  email: 'textbox',
+  tel: 'textbox',
+  url: 'textbox',
+  password: 'textbox',
+  search: 'searchbox',
+  checkbox: 'checkbox',
+  radio: 'radio',
+  number: 'spinbutton',
+  range: 'slider',
+  submit: 'button',
+  button: 'button',
+  reset: 'button',
+  image: 'button',
+  hidden: 'none',
+  date: 'textbox',
+  'datetime-local': 'textbox',
+  time: 'textbox',
+  month: 'textbox',
+  week: 'textbox',
+  file: 'button',
+  color: 'button',
+};
+
+const TAG_ROLES: Record<string, string> = {
+  button: 'button',
+  textarea: 'textbox',
+  option: 'option',
+  h1: 'heading',
+  h2: 'heading',
+  h3: 'heading',
+  h4: 'heading',
+  h5: 'heading',
+  h6: 'heading',
+  table: 'table',
+  tr: 'row',
+  td: 'cell',
+  th: 'columnheader',
+  ul: 'list',
+  ol: 'list',
+  li: 'listitem',
+  nav: 'navigation',
+  main: 'main',
+  aside: 'complementary',
+  form: 'form',
+  dialog: 'dialog',
+  details: 'group',
+  summary: 'button',
+  fieldset: 'group',
+  progress: 'progressbar',
+  meter: 'meter',
+  menu: 'list',
+  article: 'article',
+  // Desktop markup tags.
+  'pb-window': 'window',
+  'pb-pane': 'group',
+  'pb-menubar': 'menubar',
+  'pb-menu': 'menu',
+  'pb-menuitem': 'menuitem',
+  'pb-tree': 'tree',
+  'pb-treeitem': 'treeitem',
+  'pb-tab': 'tab',
+  'pb-tablist': 'tablist',
+  'pb-statusbar': 'status',
+  'pb-toolbar': 'toolbar',
+  'pb-text': 'text',
+  'pb-document': 'document',
+  'pb-titlebar': 'banner',
+  'pb-scrollbar': 'scrollbar',
+};
+
+export const LANDMARKS = new Set([
+  'main',
+  'navigation',
+  'banner',
+  'contentinfo',
+  'complementary',
+  'region',
+  'form',
+  'search',
+  'dialog',
+  'alertdialog',
+  'window',
+]);
+
+export const CONTROLS = new Set([
+  'textbox',
+  'searchbox',
+  'combobox',
+  'listbox',
+  'checkbox',
+  'radio',
+  'spinbutton',
+  'slider',
+  'switch',
+]);
+
+export const INTERACTIVE = new Set([
+  ...CONTROLS,
+  'button',
+  'link',
+  'option',
+  'tab',
+  'menuitem',
+  'menuitemcheckbox',
+  'menuitemradio',
+  'treeitem',
+]);
+
+const NAME_FROM_CONTENT = new Set([
+  'button',
+  'link',
+  'heading',
+  'cell',
+  'columnheader',
+  'rowheader',
+  'option',
+  'tab',
+  'menuitem',
+  'menuitemcheckbox',
+  'menuitemradio',
+  'treeitem',
+  'listitem',
+  'checkbox',
+  'radio',
+  'switch',
+  'row',
+  'text',
+  'status',
+]);
+
+export function roleOf(el: Element): string {
+  const explicit = el.getAttribute('role')?.trim().split(/\s+/)[0];
+  if (explicit) return explicit;
+  const tag = el.tagName.toLowerCase();
+  if (tag === 'a' || tag === 'area') return el.hasAttribute('href') ? 'link' : 'generic';
+  if (tag === 'input') return INPUT_ROLES[(el.getAttribute('type') ?? 'text').toLowerCase()] ?? 'textbox';
+  if (tag === 'select')
+    return el.hasAttribute('multiple') || Number(el.getAttribute('size') ?? 0) > 1 ? 'listbox' : 'combobox';
+  if (tag === 'img') return el.getAttribute('alt') === '' ? 'presentation' : 'img';
+  if (tag === 'section')
+    return el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby') ? 'region' : 'generic';
+  if (tag === 'header' || tag === 'footer') {
+    const inSection = el.parentElement?.closest('article, aside, main, nav, section');
+    if (inSection) return 'generic';
+    return tag === 'header' ? 'banner' : 'contentinfo';
+  }
+  return TAG_ROLES[tag] ?? 'generic';
+}
+
+function textOf(el: Element): string {
+  return norm(el.textContent);
+}
+
+function byIds(doc: Document, ids: string): string {
+  return ids
+    .split(/\s+/)
+    .map((id) => doc.getElementById(id))
+    .filter((e): e is HTMLElement => !!e)
+    .map((e) => textOf(e))
+    .join(' ');
+}
+
+/** Text of a <label> associated with a form control. */
+export function explicitLabel(el: Element): string {
+  const doc = el.ownerDocument;
+  const id = el.getAttribute('id');
+  if (id) {
+    for (const l of doc.querySelectorAll('label[for]')) {
+      if (l.getAttribute('for') === id) return textOf(l);
+    }
+  }
+  const wrap = el.closest('label');
+  if (wrap) {
+    // Text of the wrapping label without the control's own text.
+    return norm(
+      [...wrap.childNodes]
+        .filter((n) => n !== el && !(n as Element).contains?.(el))
+        .map((n) => n.textContent)
+        .join(' '),
+    );
+  }
+  return '';
+}
+
+export function nameOf(el: Element, role: string): string {
+  const doc = el.ownerDocument;
+  const lb = el.getAttribute('aria-labelledby');
+  if (lb) {
+    const t = byIds(doc, lb);
+    if (t) return t;
+  }
+  const al = norm(el.getAttribute('aria-label'));
+  if (al) return al;
+  const tag = el.tagName.toLowerCase();
+  if (tag === 'input' || tag === 'select' || tag === 'textarea') {
+    const type = (el.getAttribute('type') ?? '').toLowerCase();
+    if (['submit', 'button', 'reset'].includes(type))
+      return norm(el.getAttribute('value')) || (type === 'submit' ? 'Submit' : '');
+    const l = explicitLabel(el);
+    if (l) return l;
+    return norm(el.getAttribute('title') || el.getAttribute('placeholder'));
+  }
+  if (tag === 'img') return norm(el.getAttribute('alt') || el.getAttribute('title'));
+  if (tag === 'table') {
+    const cap = el.querySelector('caption');
+    if (cap) return textOf(cap);
+  }
+  if (tag === 'fieldset') {
+    const lg = el.querySelector('legend');
+    if (lg) return textOf(lg);
+  }
+  if (NAME_FROM_CONTENT.has(role)) return textOf(el).slice(0, 200);
+  return norm(el.getAttribute('title'));
+}
+
+export function valueOf(el: Element): string | undefined {
+  const v = el.getAttribute(ATTR.value);
+  if (v !== null) return v;
+  const tag = el.tagName.toLowerCase();
+  if (tag === 'input') {
+    const type = (el.getAttribute('type') ?? 'text').toLowerCase();
+    if (['checkbox', 'radio', 'submit', 'button', 'reset', 'image', 'hidden'].includes(type))
+      return undefined;
+    return el.getAttribute('value') ?? '';
+  }
+  if (tag === 'textarea') return el.textContent ?? '';
+  if (tag === 'select') {
+    const sel = el.querySelector('option[selected]') ?? el.querySelector('option');
+    return sel ? norm(sel.textContent) : '';
+  }
+  return el.getAttribute('aria-valuenow') ?? undefined;
+}
+
+export function statesOf(el: Element, role: string): string[] {
+  const s: string[] = [];
+  const attr = (n: string) => el.getAttribute(n);
+  const checked =
+    attr(ATTR.checked) === 'true' ||
+    attr('aria-checked') === 'true' ||
+    (el.hasAttribute('checked') && attr(ATTR.checked) !== 'false');
+  if (checked) s.push('checked');
+  else if (['checkbox', 'radio', 'switch', 'menuitemcheckbox', 'menuitemradio'].includes(role))
+    s.push('unchecked');
+  if (el.hasAttribute('disabled') || attr('aria-disabled') === 'true' || el.closest('fieldset[disabled]'))
+    s.push('disabled');
+  if (el.hasAttribute('selected') || attr('aria-selected') === 'true') s.push('selected');
+  const exp = attr('aria-expanded');
+  if (exp === 'true' || (el.tagName.toLowerCase() === 'details' && el.hasAttribute('open')))
+    s.push('expanded');
+  else if (exp === 'false' || el.tagName.toLowerCase() === 'details') s.push('collapsed');
+  if (el.hasAttribute('required') || attr('aria-required') === 'true') s.push('required');
+  if (el.hasAttribute('readonly') || attr('aria-readonly') === 'true') s.push('readonly');
+  return s;
+}

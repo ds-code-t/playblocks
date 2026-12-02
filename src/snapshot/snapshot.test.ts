@@ -1,0 +1,230 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { main } from '../cli/index.ts';
+import {
+  contrastRatio,
+  identityOf,
+  loadSnapshot,
+  outline,
+  query,
+  queryOne,
+  replay,
+  Snapshot,
+  type SnapshotFile,
+  xpath,
+} from './index.ts';
+
+const fx = join(import.meta.dirname, 'fixtures');
+const shopFile = JSON.parse(readFileSync(join(fx, 'shop.json'), 'utf8')) as SnapshotFile;
+const shop = new Snapshot(shopFile);
+const notepad = loadSnapshot(join(fx, 'notepad.json'));
+const byName = (s: Snapshot, role: string, name: string) =>
+  s.nodes.filter((n) => n.role === role && n.name === name);
+
+test('levels: visible, reachable, hidden', () => {
+  const lvl = (q: string) => queryOne(shop, q, { mode: 'full' }).level;
+  assert.equal(lvl('the "Home" Link'), 'visible');
+  assert.equal(lvl('the "Checkout" Heading'), 'visible');
+  assert.equal(lvl('the "Footer note" Text'), 'reachable');
+  assert.equal(lvl('text=Internal note'), 'hidden'); // display:none, no controller
+  assert.equal(lvl('text=Invisible text'), 'hidden'); // no contrast
+  assert.equal(lvl('text=zero size'), 'hidden');
+  assert.equal(lvl('the "Clipped" Link'), 'hidden'); // overflow hidden
+  assert.equal(shop.nodes.find((n) => n.tag === 'script')?.level, 'hidden');
+  assert.equal(shop.nodes.find((n) => n.el.getAttribute('type') === 'hidden')?.level, 'hidden');
+  const c = shop.levelCounts();
+  assert.ok(c.visible > 10 && c.reachable > 5 && c.hidden > 5);
+});
+
+test('reveal actions', () => {
+  const rev = (q: string) => queryOne(shop, q).reveal;
+  assert.deepEqual(rev('the "Footer note" Text'), [{ action: 'scroll', target: 'page', dx: 0, dy: 920 }]);
+  const later = queryOne(shop, 'the "Open later" Link');
+  const list = shop.nodes.find((n) => n.el.getAttribute('class') === 'list')!;
+  assert.deepEqual(later.reveal, [{ action: 'scroll', target: list.ref, dx: 0, dy: 330 }]);
+  const summary = byName(shop, 'button', 'More options')[0];
+  assert.deepEqual(rev('text=Gift wrap'), [{ action: 'expand', target: summary.ref }]);
+  const controller = byName(shop, 'button', 'Show panel')[0];
+  assert.deepEqual(rev('the "Panel link" Link'), [{ action: 'expand', target: controller.ref }]);
+  const select = byName(shop, 'combobox', 'Color')[0];
+  assert.deepEqual(rev('the "Blue" Option'), [{ action: 'open', target: select.ref }]);
+  assert.deepEqual(rev('text=Far away'), [{ action: 'resize', target: 'window', width: 800, height: 3020 }]);
+  assert.deepEqual(rev('the 2nd "Save" Button'), [{ action: 'dismiss', target: 'promo' }]);
+});
+
+test('human mode hides under-the-hood nodes; full mode sees them', () => {
+  assert.equal(query(shop, 'text=Internal note').length, 0);
+  assert.equal(query(shop, 'text=Internal note', { mode: 'full' }).length, 1);
+  assert.throws(
+    () => queryOne(shop, 'text=Internal note'),
+    (e: { fix: string }) => /not visible or reachable/.test(e.fix),
+  );
+  assert.equal(query(shop, 'css=input[type=hidden]').length, 0);
+  assert.equal(query(shop, 'css=input[type=hidden]', { mode: 'full' }).length, 1);
+  assert.equal(query(shop, 'role=link', { level: 'reachable' }).length, 4);
+});
+
+test('label matching: explicit labels and scored nearby text', () => {
+  const email = shop.nodes.find((n) => n.el.getAttribute('id') === 'email')!;
+  assert.equal(email.name, 'Email');
+  assert.equal(email.label?.text, 'Email');
+  assert.ok(email.label!.score >= 0.9 && email.label!.score < 1);
+  const name = shop.nodes.find((n) => n.el.getAttribute('id') === 'name')!;
+  assert.deepEqual([name.label?.score, name.label?.text], [1, 'Name']);
+  assert.equal(queryOne(shop, 'the "Email" Textbox').ref, email.ref);
+  assert.equal(queryOne(shop, 'the checked "Remember me" Checkbox').role, 'checkbox');
+  assert.equal(query(shop, 'the unchecked Checkbox').length, 0);
+});
+
+test('label matching without geometry uses document order', () => {
+  const s = new Snapshot({
+    v: 1,
+    kind: 'browser',
+    viewport: { width: 800, height: 600 },
+    html: '<table><tr><td>Phone</td><td><input></td></tr></table>',
+  });
+  assert.equal(queryOne(s, 'the "Phone" Textbox').role, 'textbox');
+});
+
+test('queries: css, xpath, role, text, refs', () => {
+  assert.equal(query(shop, 'css=nav a').length, 2);
+  assert.equal(query(shop, '//nav/a[2]')[0].name, 'Orders');
+  assert.equal(query(shop, "//a[normalize-space()='View']").length, 2);
+  assert.equal(query(shop, "(//a[contains(@href,'/o/')])[last()]")[0].name, 'Open later');
+  assert.equal(query(shop, "//form//button[@data-testid='save-main']").length, 1);
+  assert.equal(query(shop, "//td[text()='A1']/../td[2]/a")[0].name, 'View');
+  assert.equal(query(shop, '//input[not(@type)] | //select').length, 2);
+  assert.equal(query(shop, 'role=button[name="Save"]').length, 2);
+  assert.equal(query(shop, 'role=link[name*="open"]').length, 2);
+  assert.equal(query(shop, 'text="Footer note"').length, 1);
+  assert.equal(query(shop, 'text=footer').length, 1);
+  const home = queryOne(shop, 'the "Home" Link');
+  assert.equal(query(shop, home.ref)[0].name, 'Home');
+  assert.equal(xpath(shop.doc, '/html/body/header/nav/a').length, 2);
+});
+
+test('element descriptions: ordinals and context', () => {
+  const views = query(shop, 'the "View" Link');
+  assert.equal(views.length, 2);
+  const last = queryOne(shop, 'the last "View" Link in the "Orders" Table');
+  assert.equal(last.ref, views[1].ref);
+  assert.equal(queryOne(shop, 'the 1st "View" Link').ref, views[0].ref);
+  assert.equal(queryOne(shop, 'the "View" Link near "B2"').ref, views[1].ref);
+  assert.equal(queryOne(shop, 'the 1st "Save" Button after "Remember me"').level, 'visible');
+  assert.equal(query(shop, 'the Textbox in the "Billing" Form').length, 2);
+  assert.equal(queryOne(shop, 'the Link right of "Home"').name, 'Orders');
+  assert.equal(queryOne(shop, 'the Button containing "Sho"').name, 'Show panel');
+  assert.throws(
+    () => queryOne(shop, 'the "Save" Button'),
+    (e: { code: string; candidates: string[] }) => {
+      assert.equal(e.code, 'E_AMBIGUOUS');
+      assert.equal(e.candidates.length, 2);
+      return true;
+    },
+  );
+  assert.throws(() => queryOne(shop, 'the "Nope" Button'), /nothing matches/);
+});
+
+test('sections and colors', () => {
+  assert.deepEqual(
+    shop.sections.map((s) => s.title),
+    ['banner', 'Main', 'Checkout', 'Billing', 'Promo'],
+  );
+  assert.equal(queryOne(shop, 'the "Email" Textbox').role, 'textbox');
+  assert.equal(shop.byRef.get(queryOne(shop, 'the "Email" Textbox').ref)!.section, 'Billing');
+  assert.equal(contrastRatio([0, 0, 0], [255, 255, 255]), 21);
+  assert.equal(contrastRatio([255, 255, 255], [255, 255, 255]), 1);
+});
+
+test('identity replay: each strategy, and stale refs', () => {
+  const moved = new Snapshot({
+    ...shopFile,
+    html: shopFile.html
+      .replace(/ data-pb-id="[^"]*"/g, '')
+      .replace(
+        '<h1 data-pb-box="10,70,300,40">Checkout</h1>',
+        '<div><h1 data-pb-box="10,90,300,40">Checkout</h1></div>',
+      )
+      .replace('Remember me</label>', 'Remember me</label><span>new</span>'),
+  });
+  const saveMain = queryOne(shop, 'css=[data-testid=save-main]');
+  assert.deepEqual(replay(moved, identityOf(shop, saveMain.ref)).strategy, 'attr');
+  const heading = queryOne(shop, 'the "Checkout" Heading');
+  const r = replay(moved, identityOf(shop, heading.ref));
+  assert.equal(r.strategy, 'role');
+  assert.equal(moved.node(r.ref).name, 'Checkout');
+  // Two "View" links share role and name; the visual fingerprint (text + position) tells them apart.
+  const view2 = query(shop, 'the "View" Link')[1];
+  const v = replay(moved, identityOf(shop, view2.ref));
+  assert.equal(v.strategy, 'visual');
+  assert.equal(moved.node(v.ref).el.getAttribute('href'), '/b2');
+  // Structure is the last resort.
+  const anon = shop.nodes.find((n) => n.tag === 'tr' && n.text.startsWith('A1'))!;
+  const id = identityOf(shop, anon.ref);
+  id.strategies = id.strategies.filter((s) => s.kind === 'structure');
+  assert.equal(replay(moved, id).strategy, 'structure');
+  const gone = new Snapshot({ ...shopFile, html: '<p>empty</p>' });
+  assert.throws(
+    () => replay(gone, identityOf(shop, heading.ref)),
+    (e: { code: string }) => e.code === 'E_STALE_REF',
+  );
+  assert.throws(
+    () => shop.node('n9999'),
+    (e: { code: string }) => e.code === 'E_STALE_REF',
+  );
+});
+
+test('desktop markup: same roles, queries, levels, and native-path identity', () => {
+  assert.equal(queryOne(notepad, 'the "File" Menu item').role, 'menuitem');
+  const editor = queryOne(notepad, 'the "Text Editor" Textbox');
+  assert.equal(notepad.node(editor.ref).value, 'hello');
+  assert.equal(queryOne(notepad, 'the "Close" Button').level, 'visible');
+  assert.equal(query(notepad, 'css=[automationid="15"]').length, 1);
+  assert.equal(notepad.sections[0].title, 'Untitled - Notepad');
+  const id = identityOf(notepad, editor.ref);
+  assert.deepEqual(id.strategies[0], { kind: 'attr', css: '[automationid="15"]' });
+  assert.ok(id.strategies.some((s) => s.kind === 'native'));
+  const changed = new Snapshot({
+    ...(JSON.parse(readFileSync(join(fx, 'notepad.json'), 'utf8')) as SnapshotFile),
+    html: notepad.file.html.replace(/automationid="15" /, '').replace(/aria-label="Text Editor" /, ''),
+  });
+  assert.equal(replay(changed, id).strategy, 'native');
+  assert.match(outline(notepad), /menuitem "File"/);
+});
+
+test('outline is compact and marks reachable nodes', () => {
+  const o = outline(shop);
+  assert.match(o, /^# Main$/m);
+  assert.match(o, /textbox "Email" \(label n\d+ 0\.\d+\)/);
+  assert.match(o, /text "Footer note" ~scroll page dy=920/);
+  assert.ok(!o.includes('Internal note'));
+  assert.ok(outline(shop, { mode: 'full' }).includes('"Internal note" !hidden'));
+  assert.ok(o.length < 3000);
+});
+
+test('CLI ops on saved snapshots', async () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'pb-snap-'));
+  writeFileSync(join(cwd, 's.json'), JSON.stringify(shopFile));
+  const io = { out: () => {}, cwd, env: {} };
+  const q = await main(['snapshot', 'query', 's.json', 'the', 'last', '"View"', 'Link'], io);
+  assert.equal((q.items as { name: string }[])[0].name, 'View');
+  const hidden = await main(
+    ['snapshot', 'query', 's.json', 'text=Internal note', '--surface', 'agent-human'],
+    io,
+  );
+  assert.deepEqual(hidden.items, []);
+  const full = await main(['snapshot', 'query', 's.json', 'text=Internal note', '--mode', 'full'], io);
+  assert.equal(full.items?.length, 1);
+  const o = await main(['snapshot', 'outline', 's.json'], io);
+  assert.match(String(o.items![0]), /Checkout/);
+  const ref = (q.items as { ref: string }[])[0].ref;
+  const node = await main(['snapshot', 'node', 's.json', ref], io);
+  assert.equal((node.items![0] as { role: string }).role, 'link');
+  const rp = await main(['snapshot', 'replay', 's.json', ref, 's.json'], io);
+  assert.equal((rp.items![0] as { ref: string }).ref, ref);
+  const d = await main(['describe', 'parse', 'the', '2nd', '"Save"', 'Button'], io);
+  assert.equal((d.items![0] as { ordinal: number }).ordinal, 2);
+});

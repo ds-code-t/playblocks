@@ -1,0 +1,416 @@
+// The Snapshot: canonical tree plus its pure projections (node list, levels,
+// sections, labels, colors, indexes). Same input, same output.
+import { parseHTML } from 'linkedom';
+import { PbError } from '../registry/index.ts';
+import { ATTR, type Box, type Level, type RevealAction, type SNode, type SnapshotFile } from './model.ts';
+import { CONTROLS, explicitLabel, LANDMARKS, nameOf, norm, roleOf, statesOf, valueOf } from './roles.ts';
+
+const NEVER_SHOWN = new Set([
+  'head',
+  'script',
+  'style',
+  'template',
+  'noscript',
+  'meta',
+  'link',
+  'title',
+  'base',
+]);
+
+export function parseBox(s: string | null): Box | undefined {
+  if (!s) return undefined;
+  const [x, y, w, h] = s.split(',').map(Number);
+  return [x, y, w, h].some(Number.isNaN) ? undefined : { x, y, w, h };
+}
+
+function parseRgb(s: string | null): [number, number, number] | undefined {
+  if (!s) return undefined;
+  const p = s.split(',').map(Number);
+  return p.length >= 3 && !p.some(Number.isNaN) ? [p[0], p[1], p[2]] : undefined;
+}
+
+function luminance([r, g, b]: [number, number, number]): number {
+  const c = [r, g, b].map((v) => {
+    const x = v / 255;
+    return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+
+export function contrastRatio(a: [number, number, number], b: [number, number, number]): number {
+  const [l1, l2] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return Math.round(((l1 + 0.05) / (l2 + 0.05)) * 100) / 100;
+}
+
+export function intersect(a: Box, b: Box): Box | undefined {
+  const x = Math.max(a.x, b.x);
+  const y = Math.max(a.y, b.y);
+  const r = Math.min(a.x + a.w, b.x + b.w);
+  const btm = Math.min(a.y + a.h, b.y + b.h);
+  return r > x && btm > y ? { x, y, w: r - x, h: btm - y } : undefined;
+}
+
+/** Pixels to scroll so `b` fits in `clip` (negative = up/left), limited by what can be scrolled. */
+function scrollDelta(b: Box, clip: Box, axis: 'x' | 'y', min: number, max: number): number | undefined {
+  const [p, size, cp, csize] = axis === 'x' ? [b.x, b.w, clip.x, clip.w] : [b.y, b.h, clip.y, clip.h];
+  let d = 0;
+  if (p < cp) d = p - cp;
+  else if (p + size > cp + csize) d = Math.min(p - cp, p + size - (cp + csize));
+  if (d < min - 0.5 || d > max + 0.5) return undefined;
+  return Math.round(d);
+}
+
+export class Snapshot {
+  readonly file: SnapshotFile;
+  readonly doc: Document;
+  readonly nodes: SNode[] = [];
+  readonly byRef = new Map<string, SNode>();
+  readonly byEl = new Map<Element, SNode>();
+  readonly hasGeometry: boolean;
+  readonly viewport: Box;
+  readonly index = {
+    role: new Map<string, SNode[]>(),
+    name: new Map<string, SNode[]>(),
+    text: new Map<string, SNode[]>(),
+    id: new Map<string, SNode[]>(),
+    section: new Map<string, SNode[]>(),
+  };
+  readonly sections: { ref: string; role: string; title: string }[] = [];
+
+  constructor(file: SnapshotFile) {
+    if (!file || typeof file.html !== 'string') throw new PbError('E_INPUT', 'snapshot needs html');
+    this.file = file;
+    const html = /<html[\s>]/i.test(file.html) ? file.html : `<html><body>${file.html}</body></html>`;
+    this.doc = parseHTML(html).document as unknown as Document;
+    this.viewport = { x: 0, y: 0, w: file.viewport?.width ?? 1280, h: file.viewport?.height ?? 720 };
+    this.hasGeometry = !!this.doc.querySelector(`[${ATTR.box}]`);
+    this.#build();
+  }
+
+  static fromJson(json: string | SnapshotFile): Snapshot {
+    return new Snapshot(typeof json === 'string' ? (JSON.parse(json) as SnapshotFile) : json);
+  }
+
+  get root(): Element {
+    return this.doc.documentElement;
+  }
+
+  node(ref: string): SNode {
+    const n = this.byRef.get(ref);
+    if (!n)
+      throw new PbError('E_STALE_REF', `no node "${ref}" in this snapshot`, {
+        fix: 'take a new snapshot and find the element again',
+      });
+    return n;
+  }
+
+  /** Ancestors of a node, nearest first. */
+  ancestors(n: SNode): SNode[] {
+    const out: SNode[] = [];
+    for (
+      let p = n.parent ? this.byRef.get(n.parent) : undefined;
+      p;
+      p = p.parent ? this.byRef.get(p.parent) : undefined
+    )
+      out.push(p);
+    return out;
+  }
+
+  #build(): void {
+    let i = 0;
+    const used = new Set<string>();
+    const walk = (el: Element, parent: SNode | undefined, depth: number) => {
+      let ref = el.getAttribute(ATTR.id);
+      if (!ref || used.has(ref)) {
+        ref = `n${i}`;
+        while (used.has(ref)) ref = `n${++i}`;
+        el.setAttribute(ATTR.id, ref);
+      }
+      used.add(ref);
+      const role = roleOf(el);
+      const n: SNode = {
+        ref,
+        el,
+        tag: el.tagName.toLowerCase(),
+        role,
+        name: nameOf(el, role),
+        text: norm(el.textContent).slice(0, 200),
+        value: valueOf(el),
+        states: statesOf(el, role),
+        level: 'visible',
+        box: parseBox(el.getAttribute(ATTR.box)),
+        fg: parseRgb(el.getAttribute(ATTR.fg)),
+        bg: parseRgb(el.getAttribute(ATTR.bg)),
+        parent: parent?.ref,
+        depth,
+        order: i++,
+      };
+      if (n.fg && n.bg) n.contrast = contrastRatio(n.fg, n.bg);
+      this.nodes.push(n);
+      this.byRef.set(ref, n);
+      this.byEl.set(el, n);
+      for (const c of el.children) walk(c, n, depth + 1);
+    };
+    walk(this.root, undefined, 0);
+    for (const n of this.nodes) this.#level(n);
+    this.#sections();
+    this.#labels();
+    this.#indexes();
+  }
+
+  // ---------- levels ----------
+
+  #displayNone(el: Element): boolean {
+    if (el.getAttribute(ATTR.display) === 'none') return true;
+    if (el.hasAttribute('hidden') && !el.hasAttribute(ATTR.display)) return true;
+    const style = el.getAttribute('style') ?? '';
+    return /display\s*:\s*none/i.test(style);
+  }
+
+  /** Reveal steps that make a collapsed ancestor show its content, or undefined if none can. */
+  #collapsedReveal(n: SNode): { actions: RevealAction[]; blocked: boolean } {
+    const actions: RevealAction[] = [];
+    let blocked = false;
+    const chain = [n, ...this.ancestors(n)];
+    for (const a of chain) {
+      const el = a.el;
+      const tag = a.tag;
+      const parentEl = el.parentElement;
+      // Content of a closed <details> (everything except its summary).
+      if (
+        parentEl?.tagName.toLowerCase() === 'details' &&
+        !parentEl.hasAttribute('open') &&
+        tag !== 'summary'
+      ) {
+        const summary = [...parentEl.children].find((c) => c.tagName.toLowerCase() === 'summary');
+        if (summary) actions.unshift({ action: 'expand', target: this.byEl.get(summary)!.ref });
+        else blocked = true;
+        continue;
+      }
+      // Options of a closed select.
+      if (tag === 'option') {
+        const sel = el.closest('select');
+        if (sel && !sel.hasAttribute('multiple') && Number(sel.getAttribute('size') ?? 0) <= 1) {
+          actions.unshift({ action: 'open', target: this.byEl.get(sel)!.ref });
+          continue;
+        }
+      }
+      if (this.#displayNone(el)) {
+        const id = el.getAttribute('id');
+        const controller = id
+          ? [...this.doc.querySelectorAll('[aria-controls][aria-expanded="false"]')].find((c) =>
+              (c.getAttribute('aria-controls') ?? '').split(/\s+/).includes(id),
+            )
+          : undefined;
+        if (controller) actions.unshift({ action: 'expand', target: this.byEl.get(controller)!.ref });
+        else blocked = true;
+      }
+    }
+    return { actions, blocked };
+  }
+
+  #level(n: SNode): void {
+    const el = n.el;
+    if (NEVER_SHOWN.has(n.tag) || el.closest('head, script, style, template, noscript')) {
+      n.level = 'hidden';
+      return;
+    }
+    if (n.tag === 'input' && (el.getAttribute('type') ?? '').toLowerCase() === 'hidden') {
+      n.level = 'hidden';
+      return;
+    }
+    const collapsed = this.#collapsedReveal(n);
+    if (collapsed.blocked || el.closest(`[${ATTR.hidden}="1"]`)) {
+      n.level = 'hidden';
+      return;
+    }
+    const reveal: RevealAction[] = [...collapsed.actions];
+    if (this.hasGeometry && !collapsed.actions.length) {
+      const b = n.box;
+      if (!b || b.w < 1 || b.h < 1) {
+        n.level = n.tag === 'html' || n.tag === 'body' ? 'visible' : 'hidden';
+        return;
+      }
+      if (n.contrast !== undefined && n.contrast < 1.05 && n.text && !el.children.length) {
+        n.level = 'hidden';
+        return;
+      }
+      // Scroll containers from the inside out, then the page.
+      let cur: Box = { ...b };
+      for (const a of this.ancestors(n)) {
+        const ov = a.el.getAttribute(ATTR.overflow);
+        if (!ov || !a.box) continue;
+        if (intersect(cur, a.box)) continue;
+        if (ov === 'hidden' || ov === 'clip') {
+          n.level = 'hidden';
+          return;
+        }
+        const [sl, st, sw, sh, cw, ch] = (a.el.getAttribute(ATTR.scroll) ?? '0,0,0,0,0,0')
+          .split(',')
+          .map(Number);
+        const dx = scrollDelta(cur, a.box, 'x', -sl, sw - cw - sl);
+        const dy = scrollDelta(cur, a.box, 'y', -st, sh - ch - st);
+        if (dx === undefined || dy === undefined) {
+          n.level = 'hidden';
+          return;
+        }
+        if (dx || dy) reveal.push({ action: 'scroll', target: a.ref, dx, dy });
+        cur = { ...cur, x: cur.x - dx, y: cur.y - dy };
+      }
+      if (!intersect(cur, this.viewport)) {
+        const [sx, sy, sw, sh] = (
+          this.root.getAttribute(ATTR.pageScroll) ?? `0,0,${this.viewport.w},${this.viewport.h}`
+        )
+          .split(',')
+          .map(Number);
+        const dx = scrollDelta(cur, this.viewport, 'x', -sx, sw - this.viewport.w - sx);
+        const dy = scrollDelta(cur, this.viewport, 'y', -sy, sh - this.viewport.h - sy);
+        if (dx !== undefined && dy !== undefined) {
+          reveal.push({ action: 'scroll', target: 'page', dx, dy });
+        } else {
+          reveal.push({
+            action: 'resize',
+            target: 'window',
+            width: Math.ceil(Math.max(this.viewport.w, cur.x + cur.w)),
+            height: Math.ceil(Math.max(this.viewport.h, cur.y + cur.h)),
+          });
+        }
+      } else if (!reveal.length) {
+        const hit = el.getAttribute(ATTR.hit);
+        if (hit === '0') {
+          const cover = el.getAttribute(ATTR.cover);
+          if (!cover) {
+            n.level = 'hidden';
+            return;
+          }
+          reveal.push({ action: 'dismiss', target: cover });
+        }
+      }
+    }
+    n.level = reveal.length ? 'reachable' : 'visible';
+    if (reveal.length) n.reveal = reveal;
+  }
+
+  // ---------- pre-map: sections ----------
+
+  #sections(): void {
+    let lastHeading = '';
+    for (const n of this.nodes) {
+      if (n.role === 'heading' && n.level !== 'hidden') lastHeading = n.name;
+      let title: string | undefined;
+      for (const a of [n, ...this.ancestors(n)]) {
+        if (LANDMARKS.has(a.role) && a !== n) {
+          title =
+            a.name || norm(a.el.querySelector('h1,h2,h3,h4,h5,h6,legend,caption')?.textContent) || a.role;
+          break;
+        }
+      }
+      n.section = title ?? (lastHeading || undefined);
+      if (LANDMARKS.has(n.role)) {
+        const t =
+          n.name || norm(n.el.querySelector('h1,h2,h3,h4,h5,h6,legend,caption')?.textContent) || n.role;
+        this.sections.push({ ref: n.ref, role: n.role, title: t });
+      }
+    }
+  }
+
+  // ---------- pre-map: labels ----------
+
+  #ownText(n: SNode): string {
+    return norm(
+      [...n.el.childNodes]
+        .filter((c) => c.nodeType === 3)
+        .map((c) => c.textContent)
+        .join(' '),
+    );
+  }
+
+  /** Score how likely `cand` labels control `c` (0..1). */
+  labelScore(c: SNode, cand: SNode): number {
+    const text = this.#ownText(cand) || cand.text;
+    if (!text || text.length > 60) return 0;
+    let score = 0.3;
+    if (/[:*]\s*$/.test(text)) score += 0.1;
+    if (
+      ['label', 'span', 'td', 'th', 'div', 'p', 'dt', 'pb-text', 'legend'].includes(cand.tag) ||
+      cand.role === 'text'
+    )
+      score += 0.1;
+    if (c.box && cand.box) {
+      const cy = c.box.y + c.box.h / 2;
+      const ly = cand.box.y + cand.box.h / 2;
+      const sameRow = Math.abs(cy - ly) <= Math.max(c.box.h, cand.box.h) / 2;
+      const leftOf = cand.box.x + cand.box.w <= c.box.x + 2;
+      const above = cand.box.y + cand.box.h <= c.box.y + 2 && Math.abs(cand.box.x - c.box.x) <= 16;
+      const dist = sameRow ? c.box.x - (cand.box.x + cand.box.w) : c.box.y - (cand.box.y + cand.box.h);
+      if (!(sameRow && leftOf) && !above) return 0;
+      if (dist > 250 || dist < -2) return 0;
+      score += 0.3 * (1 - dist / 250) + 0.2;
+    } else {
+      // Without geometry: the nearest text before the control in document order.
+      const gap = c.order - cand.order;
+      if (gap <= 0 || gap > 6) return 0;
+      score += 0.4 - gap * 0.05;
+    }
+    return Math.min(1, Math.round(score * 100) / 100);
+  }
+
+  #labels(): void {
+    const texts = this.nodes.filter(
+      (n) => n.level !== 'hidden' && !CONTROLS.has(n.role) && n.role !== 'button' && this.#ownText(n),
+    );
+    for (const c of this.nodes) {
+      if (!CONTROLS.has(c.role)) continue;
+      const explicit = explicitLabel(c.el);
+      if (explicit) {
+        const labelEl =
+          c.el.closest('label') ?? this.doc.querySelector(`label[for="${c.el.getAttribute('id')}"]`);
+        c.label = { ref: labelEl ? this.byEl.get(labelEl)!.ref : c.ref, score: 1, text: explicit };
+        continue;
+      }
+      if (c.el.hasAttribute('aria-label') || c.el.hasAttribute('aria-labelledby')) continue;
+      let best: { n: SNode; s: number } | undefined;
+      for (const t of texts) {
+        if (t.el.contains(c.el)) continue;
+        const s = this.labelScore(c, t);
+        if (s > (best?.s ?? 0)) best = { n: t, s };
+      }
+      if (best && best.s >= 0.5) {
+        const text = (this.#ownText(best.n) || best.n.text).replace(/[:*]\s*$/, '').trim();
+        c.label = { ref: best.n.ref, score: best.s, text };
+        const placeholder = norm(c.el.getAttribute('placeholder') || c.el.getAttribute('title'));
+        if (!c.name || c.name === placeholder) c.name = text;
+      }
+    }
+  }
+
+  // ---------- indexes ----------
+
+  #indexes(): void {
+    const add = (m: Map<string, SNode[]>, k: string | undefined, n: SNode) => {
+      if (!k) return;
+      const key = k.toLowerCase();
+      const list = m.get(key);
+      if (list) list.push(n);
+      else m.set(key, [n]);
+    };
+    for (const n of this.nodes) {
+      add(this.index.role, n.role, n);
+      add(this.index.name, n.name, n);
+      add(this.index.text, this.#ownText(n), n);
+      add(this.index.id, n.el.getAttribute('id') ?? undefined, n);
+      add(this.index.section, n.section, n);
+    }
+  }
+
+  /** Nodes at or above a level: human mode sees visible + reachable. */
+  inView(mode: 'human' | 'full'): SNode[] {
+    return mode === 'full' ? this.nodes : this.nodes.filter((n) => n.level !== 'hidden');
+  }
+
+  levelCounts(): Record<Level, number> {
+    const c: Record<Level, number> = { visible: 0, reachable: 0, hidden: 0 };
+    for (const n of this.nodes) c[n.level]++;
+    return c;
+  }
+}

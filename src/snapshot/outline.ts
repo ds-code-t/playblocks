@@ -1,0 +1,87 @@
+// Compact text outline for agents: one line per interesting node, grouped by section.
+//   # Orders
+//   n12 button "Save"
+//   n14 textbox "Email" ="ava@x.test" [required]
+//   n20 link "Next" ~scroll page dy=900
+import type { RevealAction, SNode } from './model.ts';
+import { INTERACTIVE } from './roles.ts';
+import type { Snapshot } from './snapshot.ts';
+
+export interface OutlineOptions {
+  mode?: 'human' | 'full';
+  /** Maximum lines (default 300). */
+  max?: number;
+  /** Include plain text lines (default true). */
+  text?: boolean;
+}
+
+export function revealText(r: RevealAction[]): string {
+  return r
+    .map((a) => {
+      if (a.action === 'scroll')
+        return `scroll ${a.target}${a.dx ? ` dx=${a.dx}` : ''}${a.dy ? ` dy=${a.dy}` : ''}`;
+      if (a.action === 'resize') return `resize ${a.width}x${a.height}`;
+      return `${a.action} ${a.target}`;
+    })
+    .join(', ');
+}
+
+const KEEP_ROLES = new Set([
+  ...INTERACTIVE,
+  'heading',
+  'img',
+  'dialog',
+  'alert',
+  'alertdialog',
+  'status',
+  'cell',
+  'columnheader',
+]);
+
+function ownText(n: SNode): string {
+  return [...n.el.childNodes]
+    .filter((c) => c.nodeType === 3)
+    .map((c) => c.textContent)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function outline(snap: Snapshot, opts: OutlineOptions = {}): string {
+  const mode = opts.mode ?? 'human';
+  const max = opts.max ?? 300;
+  const lines: string[] = [];
+  let section: string | undefined;
+  let shown = 0;
+  const insideInteractive = (n: SNode) => snap.ancestors(n).some((a) => INTERACTIVE.has(a.role));
+  for (const n of snap.inView(mode)) {
+    const keep = KEEP_ROLES.has(n.role) || (opts.text !== false && !!ownText(n) && !insideInteractive(n));
+    if (!keep || n.tag === 'html' || n.tag === 'body') continue;
+    if (n.role === 'cell' && !ownText(n)) continue;
+    if (shown >= max) {
+      lines.push(`… ${snap.inView(mode).length - n.order} more nodes (raise --max or query instead)`);
+      break;
+    }
+    if (n.section !== section) {
+      section = n.section;
+      if (section) lines.push(`# ${section}`);
+    }
+    let line = `${n.ref} ${n.role === 'generic' ? 'text' : n.role}`;
+    const name = n.role === 'generic' ? ownText(n) : n.name;
+    if (name) line += ` ${JSON.stringify(name.slice(0, 80))}`;
+    if (n.value !== undefined && n.value !== '' && n.value !== name)
+      line += ` =${JSON.stringify(n.value.slice(0, 60))}`;
+    const st = n.states.filter((s) => {
+      if (s === 'unchecked') return ['checkbox', 'radio', 'switch'].includes(n.role);
+      if (s === 'collapsed') return n.role === 'button' || n.role === 'group';
+      return true;
+    });
+    if (st.length) line += ` [${st.join(',')}]`;
+    if (n.label && n.label.score < 1) line += ` (label ${n.label.ref} ${n.label.score})`;
+    if (n.level === 'reachable' && n.reveal) line += ` ~${revealText(n.reveal)}`;
+    if (n.level === 'hidden') line += ' !hidden';
+    lines.push(line);
+    shown++;
+  }
+  return lines.join('\n');
+}

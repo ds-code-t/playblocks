@@ -12,7 +12,11 @@
     "type": "git",
     "url": "git+https://github.com/ds-code-t/playblocks.git"
   },
-  "files": ["dist", "README.md", "LICENSE"],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -48,5 +52,8 @@
     "@playwright/test": "1.65.2",
     "@types/node": "22.20.7",
     "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "linkedom": "^0.18.15"
   }
 }
