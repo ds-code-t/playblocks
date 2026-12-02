@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Lit is the standard for PlayBlocks' pages: the dashboard, the Workbench, and the chat window render with Lit templates (vendored `lit.js`); the in-page overlay keeps its DOM builder so it still works on strict Trusted Types pages.
 - Database adapters for service calls: Postgres, MySQL/MariaDB, SQL Server, Oracle, and MongoDB, each loading its optional driver only when used, chosen by the endpoint URL; real Postgres and MySQL tests in CI.
 - Phase 18 (part): CodeMirror 6 in the Workbench's code view and text editor, and Floating UI for overlay labels and comments (vendored bundles from `scripts/vendor.ts`).
 - Phase 18 (part): spec round trip on `@babel/parser` (statements and bracket pairs from real tokens; the scanner stays as the fallback), with new round-trip tests for regular expressions, generics, and template literals.

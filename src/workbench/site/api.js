@@ -1,5 +1,7 @@
 /* Workbench API: every GUI action is a registry operation over POST /invoke. */
 window.pbApi = (() => {
+  // Views are Lit templates (window.pbLit, vendored); Lit escapes every value.
+  const { html, render: draw, nothing } = window.pbLit;
   const cfg = window.PB || {};
   async function call(op, input = {}, opts = {}) {
     const r = await fetch('/invoke', {
@@ -32,12 +34,15 @@ window.pbApi = (() => {
     let messages = [];
     let lastQuestions = 0;
     const render = () => {
-      $('#chat').innerHTML = messages
-        .map(
+      draw(
+        html`${messages.map(
           (m) =>
-            `<div class="msg ${m.from}" data-id="${m.id}">${esc(m.text)}${m.file ? ` <a href="${m.file.url}" download="${esc(m.file.name)}">${esc(m.file.name)}</a>` : ''}${m.from === 'person' ? `<span class="muted">${m.read ? ' ✓ read' : ''}</span>` : ''}</div>`,
-        )
-        .join('');
+            html`<div class="msg ${m.from}" data-id=${m.id}>${m.text}${
+              m.file ? html` <a href=${m.file.url} download=${m.file.name}>${m.file.name}</a>` : nothing
+            }${m.from === 'person' ? html`<span class="muted">${m.read ? ' ✓ read' : ''}</span>` : nothing}</div>`,
+        )}`,
+        $('#chat'),
+      );
       $('#chat').scrollTop = 1e9;
       const unseen = messages.filter((m) => m.from === 'agent' && !m.read).map((m) => m.id);
       if (unseen.length && document.visibilityState === 'visible')
@@ -49,21 +54,19 @@ window.pbApi = (() => {
       if (qs.length > lastQuestions && document.visibilityState !== 'visible')
         notify('The agent has a question', qs.at(-1)?.text);
       lastQuestions = qs.length;
-      $('#questions').innerHTML = qs
-        .map(
+      draw(
+        html`${qs.map(
           (q) =>
-            `<div class="card" data-q="${q.id}"><div>${esc(q.text)}</div>${
+            html`<div class="card" data-q=${q.id}><div>${q.text}</div>${
               q.choices?.length
-                ? q.choices
-                    .map(
-                      (c) =>
-                        `<button type="button" data-qid="${q.id}" data-answer="${esc(c)}">${esc(c)}</button>`,
-                    )
-                    .join('')
-                : `<input data-qinput="${q.id}" placeholder="Answer"><button type="button" data-submit="${q.id}">Send</button>`
+                ? q.choices.map(
+                    (c) => html`<button type="button" data-qid=${q.id} data-answer=${c}>${c}</button>`,
+                  )
+                : html`<input data-qinput=${q.id} placeholder="Answer"><button type="button" data-submit=${q.id}>Send</button>`
             }</div>`,
-        )
-        .join('');
+        )}`,
+        $('#questions'),
+      );
     };
     const clicks = (e) => {
       const a = e.target.closest('[data-answer]');

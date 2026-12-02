@@ -1,7 +1,9 @@
 /* PlayBlocks Workbench GUI. Everything here goes through registry operations, so an
    agent can do the same through the CLI or MCP. */
 (() => {
-  const { call, events, esc } = window.pbApi;
+  const { call, events } = window.pbApi;
+  // Views are Lit templates (window.pbLit, vendored); Lit escapes every value.
+  const { html, render: draw } = window.pbLit;
   const $ = (s) => document.querySelector(s);
   const status = (t, bad) => {
     $('#status').textContent = t || '';
@@ -97,37 +99,44 @@
       try {
         const phrases = await call('parse', { sentence: block.getFieldValue('SENTENCE'), phrases: true });
         const box = $('#phrases');
-        box.innerHTML = phrases
-          .map(
-            (p, i) =>
-              `<label class="phrase ${esc(p.kind)}"><span>${esc(p.kind)}</span><input data-i="${i}" value="${esc(p.text)}"></label>`,
-          )
-          .join('');
+        const rows = phrases.map((p) => ({ kind: p.kind, label: p.kind, text: p.text }));
+        const drawRows = () =>
+          draw(
+            html`${rows.map(
+              (r, i) =>
+                html`<label class="phrase ${r.kind}"><span>${r.label}</span><input data-i=${i} .value=${r.text} @input=${(
+                  e,
+                ) => {
+                  r.text = e.target.value;
+                }}></label>`,
+            )}`,
+            box,
+          );
+        drawRows();
         // Every sentence form the grammar reads, from its phrase table.
         const table = await call('phrases');
-        $('#phrase-add').innerHTML =
-          '<option value="">choose…</option>' +
-          table
-            .map(
-              (p) =>
-                `<option value="${esc(p.example)}">${esc(p.custom ? `project: ${p.example}` : p.example)}</option>`,
-            )
-            .join('');
+        draw(
+          html`<option value="">choose…</option>${table.map(
+            (p) =>
+              html`<option value=${p.example}>${p.custom ? `project: ${p.example}` : p.example}</option>`,
+          )}`,
+          $('#phrase-add'),
+        );
         $('#phrase-add').onchange = () => {
           const v = $('#phrase-add').value;
           if (!v) return;
-          const i = box.querySelectorAll('input').length;
-          box.insertAdjacentHTML(
-            'beforeend',
-            `<label class="phrase joiner"><span>joiner</span><input data-i="${i}" value="then"></label><label class="phrase action"><span>phrase</span><input data-i="${i + 1}" value="${esc(v)}"></label>`,
+          rows.push(
+            { kind: 'joiner', label: 'joiner', text: 'then' },
+            { kind: 'action', label: 'phrase', text: v },
           );
+          drawRows();
           $('#phrase-add').value = '';
         };
         $('#phrase-dialog').returnValue = '';
         $('#phrase-dialog').showModal();
         $('#phrase-dialog').onclose = () => {
           if ($('#phrase-dialog').returnValue !== 'ok') return;
-          const parts = [...box.querySelectorAll('input')].map((el) => el.value.trim()).filter(Boolean);
+          const parts = rows.map((r) => r.text.trim()).filter(Boolean);
           block.setFieldValue(parts.join(' ').replace(/\s+then\s+/g, ', then '), 'SENTENCE');
         };
       } catch (e) {
@@ -158,9 +167,12 @@
   // ---- files ----
   async function listFiles() {
     const files = await call('spec.list');
-    $('#file-list').innerHTML =
-      files.map((f) => `<li><a href="#" data-file="${esc(f)}">${esc(f)}</a></li>`).join('') ||
-      '<li class="muted">no specs</li>';
+    draw(
+      files.length
+        ? html`${files.map((f) => html`<li><a href="#" data-file=${f}>${f}</a></li>`)}`
+        : html`<li class="muted">no specs</li>`,
+      $('#file-list'),
+    );
   }
   async function open(file, quiet = false) {
     const [model] = await call('spec.open', { file });
@@ -234,10 +246,12 @@
       }
     };
     walk(model.blocks);
-    $('#pills').innerHTML =
-      [...names]
-        .map((n) => `<button type="button" class="pill" data-pill="${esc(n)}">{{${esc(n)}}}</button>`)
-        .join('') || '<span class="muted">none yet</span>';
+    draw(
+      names.size
+        ? html`${[...names].map((n) => html`<button type="button" class="pill" data-pill=${n}>{{${n}}}</button>`)}`
+        : html`<span class="muted">none yet</span>`,
+      $('#pills'),
+    );
   }
   $('#pills').addEventListener('click', (e) => {
     const p = e.target.closest('[data-pill]');
@@ -252,9 +266,10 @@
   // ---- sessions ----
   async function sessions() {
     const list = await call('session.list');
-    $('#sessions').innerHTML = list
-      .map((s) => `<li>${esc(s.id)} ${esc(s.url || s.kind)}${s.current ? ' ●' : ''}</li>`)
-      .join('');
+    draw(
+      html`${list.map((s) => html`<li>${s.id} ${s.url || s.kind}${s.current ? ' ●' : ''}</li>`)}`,
+      $('#sessions'),
+    );
   }
   $('#start').addEventListener('click', async () => {
     const url = $('#url').value.trim();
@@ -334,8 +349,11 @@
       conn = b.nextConnection;
     }
     state.recorded = [];
-    $('#recorded').innerHTML = '';
+    drawRecorded();
   });
+
+  const drawRecorded = () =>
+    draw(html`${state.recorded.map((r) => html`<li>${r.sentence || r.code}</li>`)}`, $('#recorded'));
 
   // ---- chat and live events ----
   const chat = window.pbApi.chat(document);
@@ -348,7 +366,7 @@
     }
     if (e.type === 'recorded') {
       state.recorded.push(e.step);
-      $('#recorded').insertAdjacentHTML('beforeend', `<li>${esc(e.step.sentence || e.step.code)}</li>`);
+      drawRecorded();
     }
     if (e.type === 'pointed' && e.ref) status(`Person pointed at ${e.role} "${e.name}" (${e.ref})`);
   });

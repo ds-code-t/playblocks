@@ -8,7 +8,7 @@ import { PbError } from '../registry/index.ts';
 import { buildIndex, type IndexStats } from './indexer.ts';
 
 export const SITE_DIR = join(dirname(import.meta.filename), 'site');
-const SITE_FILES = ['index.html', 'timeline.js', 'app.js', 'style.css'];
+const SITE_FILES = ['index.html', 'timeline.js', 'app.js', 'style.css', 'vendor/lit.js'];
 
 function sqljsDir(): string {
   const req = createRequire(import.meta.filename);
@@ -18,7 +18,10 @@ function sqljsDir(): string {
 /** Write the static site (app, sql.js, index.db) into outDir. */
 export async function buildSite(resultsDir: string, outDir: string): Promise<IndexStats & { out: string }> {
   mkdirSync(outDir, { recursive: true });
-  for (const f of SITE_FILES) copyFileSync(join(SITE_DIR, f), join(outDir, f));
+  for (const f of SITE_FILES) {
+    mkdirSync(dirname(join(outDir, f)), { recursive: true });
+    copyFileSync(join(SITE_DIR, f), join(outDir, f));
+  }
   const sq = sqljsDir();
   for (const f of ['sql-wasm.js', 'sql-wasm.wasm']) copyFileSync(join(sq, f), join(outDir, f));
   const stats = await buildIndex(resultsDir, join(outDir, 'index.db'));

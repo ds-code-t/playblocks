@@ -25,12 +25,12 @@
 <section id="filters" aria-label="Filters">
   <label>Search <input id="f-text" type="search" placeholder="title or file"></label>
   <label>Status <select id="f-status"><option value="">any</option><option value="passed">passed</option><option value="failed">failed</option><option value="skipped">skipped</option><option value="timedOut">timed out</option></select></label>
-  <label>Tag <select id="f-tag"><option value="">any</option></select></label>
+  <label>Tag <select id="f-tag"></select></label>
   <label>Entity <input id="f-entity" placeholder="account=ACC-1"></label>
   <label>Error scope <select id="f-scope"><option value="">any</option><option value="universal">universal</option><option value="environmental">environmental</option><option value="entity">entity</option></select></label>
   <label>Error text <input id="f-error" placeholder="contains"></label>
-  <label>Launch <select id="f-launch"><option value="">any</option></select></label>
-  <label>Commit <select id="f-commit"><option value="">any</option></select></label>
+  <label>Launch <select id="f-launch"></select></label>
+  <label>Commit <select id="f-commit"></select></label>
   <label>Run <input id="f-run" placeholder="id fragment"></label>
   <label>From <input id="f-from" type="datetime-local"></label>
   <label>To <input id="f-to" type="datetime-local"></label>
@@ -64,6 +64,7 @@
   </section>
   <aside id="detail" hidden></aside>
 </main>
+<script src="vendor/lit.js"></script>
 <script src="timeline.js"></script>
 <script src="app.js"></script>
 </body>

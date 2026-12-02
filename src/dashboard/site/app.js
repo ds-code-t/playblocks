@@ -2,14 +2,12 @@
    The same files run locally (playblocks dashboard serve) and on GitHub Pages.
    Extra sources: ?src=<url of another index.db> (repeatable); rows are merged. */
 (() => {
+  // Every view is a Lit template, rendered into its container (light DOM, so the page's
+  // styles and selectors apply). Lit escapes values, so no HTML strings are built by hand.
+  const { html, render: draw, nothing, styleMap } = window.pbLit;
   const params = new URLSearchParams(location.search);
   const SOURCES = ['index.db', ...params.getAll('src')];
   const $ = (s) => document.querySelector(s);
-  const esc = (s) =>
-    String(s ?? '').replace(
-      /[&<>"']/g,
-      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
-    );
   let SQL;
   let dbs = [];
   const versions = new Map();
@@ -88,10 +86,11 @@
     const sel = $(id);
     const keep = sel.value;
     const values = [...new Set(rows)].filter(Boolean).sort().reverse();
-    sel.innerHTML =
-      '<option value="">any</option>' +
-      values.map((v) => `<option value="${esc(v)}">${esc(label(v))}</option>`).join('');
-    if (values.includes(keep)) sel.value = keep;
+    draw(
+      html`<option value="">any</option>${values.map((v) => html`<option value=${v}>${label(v)}</option>`)}`,
+      sel,
+    );
+    sel.value = values.includes(keep) ? keep : '';
   }
 
   function options() {
@@ -189,7 +188,7 @@
     history.replaceState(null, '', url);
   }
 
-  const status = (s) => `<span class="st ${esc(s)}">${esc(s)}</span>`;
+  const status = (s) => html`<span class="st ${s}">${s}</span>`;
   const time = (ms) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`);
   const span = (ms) =>
     ms >= 3_600_000
@@ -221,18 +220,27 @@
       ))
         counts.set(`${c.run}:${key}`, c.n);
     }
-    const cell = (r, k, on) => (on ? `<td>${counts.get(`${r.id}:${k}`) ?? r[k] ?? 0}</td>` : '');
-    const rows = state.runs.slice(from, to).map(
-      (r) => `<tr data-run="${esc(r.id)}" class="${r.id === state.selected ? 'sel' : ''}">
-          <td>${esc(new Date(r.start_ms).toLocaleString())}</td>
-          <td><div class="clip">${esc(r.title)}</div><div class="muted clip">${esc(r.file)}:${r.line}${r.retry ? ` · retry ${r.retry}` : ''}</div></td>
-          <td>${status(r.status)}</td><td>${time(r.ms)}</td>${cell(r, 'n_steps', show('steps'))}${cell(r, 'n_entities', show('entities'))}${cell(r, 'n_errors', show('errors'))}${cell(r, 'n_logs', show('logs'))}
-          <td class="muted clip">${esc(r.launch)}</td></tr>`,
+    const cell = (r, k, on) => (on ? html`<td>${counts.get(`${r.id}:${k}`) ?? r[k] ?? 0}</td>` : nothing);
+    const pad = (h) =>
+      h > 0
+        ? html`<tr class="spacer" style=${styleMap({ height: `${h}px` })}><td colspan="9"></td></tr>`
+        : nothing;
+    draw(
+      html`<th>Started</th><th>Test</th><th>Status</th><th>Time</th>${show('steps') ? html`<th>Steps</th>` : nothing}${
+        show('entities') ? html`<th>Entities</th>` : nothing
+      }${show('errors') ? html`<th>Errors</th>` : nothing}${show('logs') ? html`<th>Logs</th>` : nothing}<th>Launch</th>`,
+      $('#runs thead tr'),
     );
-    const pad = (h) => (h > 0 ? `<tr class="spacer" style="height:${h}px"><td colspan="9"></td></tr>` : '');
-    $('#runs thead tr').innerHTML =
-      `<th>Started</th><th>Test</th><th>Status</th><th>Time</th>${show('steps') ? '<th>Steps</th>' : ''}${show('entities') ? '<th>Entities</th>' : ''}${show('errors') ? '<th>Errors</th>' : ''}${show('logs') ? '<th>Logs</th>' : ''}<th>Launch</th>`;
-    $('#runs tbody').innerHTML = pad(from * ROW) + rows.join('') + pad((n - to) * ROW);
+    draw(
+      html`${pad(from * ROW)}${state.runs.slice(from, to).map(
+        (r) => html`<tr data-run=${r.id} class=${r.id === state.selected ? 'sel' : ''}>
+          <td>${new Date(r.start_ms).toLocaleString()}</td>
+          <td><div class="clip">${r.title}</div><div class="muted clip">${r.file}:${r.line}${r.retry ? ` · retry ${r.retry}` : ''}</div></td>
+          <td>${status(r.status)}</td><td>${time(r.ms)}</td>${cell(r, 'n_steps', show('steps'))}${cell(r, 'n_entities', show('entities'))}${cell(r, 'n_errors', show('errors'))}${cell(r, 'n_logs', show('logs'))}
+          <td class="muted clip">${r.launch}</td></tr>`,
+      )}${pad((n - to) * ROW)}`,
+      $('#runs tbody'),
+    );
   }
 
   // ---------- run details: Features, Data, Artifacts, Commit ----------
@@ -258,49 +266,72 @@
     const url = (f) => `records/${r.id.split('/').map(encodeURIComponent).join('/')}/${f}`;
     const shots = files.filter((a) => a.file && String(a.type).startsWith('image/') && local);
     const entity = (e) =>
-      `<a href="#" class="chip" data-entity="${esc(e.kind)}=${esc(e.entity_id)}">${esc(e.kind)}=${esc(e.entity_id)}${e.use && e.use !== 'mention' ? ` <i>${esc(e.use)}</i>` : ''}</a>`;
+      html`<a href="#" class="chip" data-entity=${`${e.kind}=${e.entity_id}`}>${e.kind}=${e.entity_id}${
+        e.use && e.use !== 'mention' ? html` <i>${e.use}</i>` : nothing
+      }</a>`;
     const stepLine = (s) => {
       const own = ents.filter((e) => e.step === s.path);
       const links = s.ok
-        ? ''
-        : `${shots.map((a) => `<a href="${esc(url(a.file))}" target="_blank" class="chip">screenshot</a>`).join('')}${own.map(entity).join('')}`;
-      return `<li class="${s.ok ? '' : 'bad'}"${s.sid ? ` title="${esc(s.sid)}"` : ''}>${s.ok ? '' : '<b>failed</b> '}${esc(s.path)} <span class="muted">${time(s.ms)}</span>${s.err ? `<br><span class="muted">${esc(s.err)}</span>` : ''}${links ? `<div>${links}</div>` : ''}</li>`;
+        ? nothing
+        : html`<div>${shots.map((a) => html`<a href=${url(a.file)} target="_blank" class="chip">screenshot</a>`)}${own.map(entity)}</div>`;
+      return html`<li class=${s.ok ? '' : 'bad'} title=${s.sid || nothing}>${s.ok ? nothing : html`<b>failed</b> `}${s.path} <span class="muted">${time(s.ms)}</span>${
+        s.err ? html`<br><span class="muted">${s.err}</span>` : nothing
+      }${links}</li>`;
     };
-    box.innerHTML = `<h2>${esc(r.title_path || r.title)}</h2>
-      <p>${status(r.status)} ${time(r.ms)} · ${esc(r.file)}:${r.line} · retry ${r.retry}</p>
+    const shownSteps = show('steps') ? steps : steps.filter((s) => !s.ok);
+    draw(
+      html`<h2>${r.title_path || r.title}</h2>
+      <p>${status(r.status)} ${time(r.ms)} · ${r.file}:${r.line} · retry ${r.retry}</p>
       <section data-group="features"><h3>Features</h3>
-        <ul id="d-steps">${
-          show('steps')
-            ? steps.map(stepLine).join('') || '<li class="muted">no steps</li>'
-            : steps
-                .filter((s) => !s.ok)
-                .map(stepLine)
-                .join('')
-        }</ul>
-        ${show('errors') && errors.length ? errors.map((e) => `<pre>[${esc(e.scope)}] ${esc(e.loc || '')}\n${esc(e.msg)}</pre>`).join('') : ''}
+        <ul id="d-steps">${shownSteps.map(stepLine)}${show('steps') && !steps.length ? html`<li class="muted">no steps</li>` : nothing}</ul>
+        ${
+          show('errors')
+            ? errors.map(
+                (e) => html`<pre>[${e.scope}] ${e.loc || ''}
+${e.msg}</pre>`,
+              )
+            : nothing
+        }
       </section>
       <section data-group="data"><h3>Data</h3>
-        ${show('entities') ? `<p id="d-entities">${ents.map(entity).join(' ') || '<span class="muted">no entities</span>'}</p>` : ''}
-        ${calls.length ? `<ul>${calls.map((c) => `<li>${esc(c.name)} ${esc(c.status ?? '')} <span class="muted">${time(c.ms || 0)} ${esc(c.effect || '')}</span></li>`).join('')}</ul>` : ''}
-        ${show('logs') && logs.length ? `<ul class="logs">${logs.map((l) => `<li>${esc(l.msg)} <span class="muted">${esc(l.step)}</span></li>`).join('')}</ul>` : ''}
+        ${
+          show('entities')
+            ? html`<p id="d-entities">${ents.length ? ents.map((e) => html`${entity(e)} `) : html`<span class="muted">no entities</span>`}</p>`
+            : nothing
+        }
+        ${
+          calls.length
+            ? html`<ul>${calls.map((c) => html`<li>${c.name} ${c.status ?? ''} <span class="muted">${time(c.ms || 0)} ${c.effect || ''}</span></li>`)}</ul>`
+            : nothing
+        }
+        ${
+          show('logs') && logs.length
+            ? html`<ul class="logs">${logs.map((l) => html`<li>${l.msg} <span class="muted">${l.step}</span></li>`)}</ul>`
+            : nothing
+        }
       </section>
       <section data-group="artifacts"><h3>Artifacts</h3>
-        ${shots.map((a) => `<a href="${esc(url(a.file))}" target="_blank"><img class="shot" alt="${esc(a.name)}" src="${esc(url(a.file))}"></a>`).join('')}
+        ${shots.map((a) => html`<a href=${url(a.file)} target="_blank"><img class="shot" alt=${a.name} src=${url(a.file)}></a>`)}
         <ul>${files
           .filter((a) => !shots.includes(a))
           .map(
             (a) =>
-              `<li>${a.file && local ? `<a href="${esc(url(a.file))}" target="_blank">${esc(a.name)}</a>` : esc(a.name)} <span class="muted">${esc(a.type)}</span></li>`,
-          )
-          .join(
-            '',
-          )}${r.trace ? `<li>Trace: <code>npx playwright show-trace ${esc(r.trace)}</code></li>` : ''}</ul>
-        ${!files.length && !r.trace ? '<p class="muted">none</p>' : ''}
+              html`<li>${a.file && local ? html`<a href=${url(a.file)} target="_blank">${a.name}</a>` : a.name} <span class="muted">${a.type}</span></li>`,
+          )}${r.trace ? html`<li>Trace: <code>npx playwright show-trace ${r.trace}</code></li>` : nothing}</ul>
+        ${!files.length && !r.trace ? html`<p class="muted">none</p>` : nothing}
       </section>
       <section data-group="commit"><h3>Commit</h3>
-        <p>${launch.commit_sha ? `<code>${esc(launch.commit_sha.slice(0, 10))}</code> on ${esc(launch.branch || '?')}${launch.dirty ? ' (with uncommitted changes)' : ''}` : '<span class="muted">no commit recorded</span>'}</p>
-        <p class="muted">Launch <a href="#" data-launch="${esc(r.launch)}">${esc(r.launch)}</a><br>Record ${esc(r.id)}${r.parent ? `<br>Branched from ${esc(r.parent)}` : ''}${r.rerun_of ? `<br>Rerun of ${esc(r.rerun_of)}` : ''}</p>
-      </section>`;
+        <p>${
+          launch.commit_sha
+            ? html`<code>${launch.commit_sha.slice(0, 10)}</code> on ${launch.branch || '?'}${launch.dirty ? ' (with uncommitted changes)' : ''}`
+            : html`<span class="muted">no commit recorded</span>`
+        }</p>
+        <p class="muted">Launch <a href="#" data-launch=${r.launch}>${r.launch}</a><br>Record ${r.id}${r.parent ? html`<br>Branched from ${r.parent}` : nothing}${
+          r.rerun_of ? html`<br>Rerun of ${r.rerun_of}` : nothing
+        }</p>
+      </section>`,
+      box,
+    );
   }
 
   // ---------- timeline: launch lanes over a zoomable, pannable time axis ----------
@@ -374,43 +405,47 @@
       show('steps'),
       `SELECT run, start_ms AS at, 'step' AS kind, path AS label FROM steps WHERE run IN ${inList(ids)} AND start_ms <= ?`,
     );
-    const html = rows.slice(from, to).map((row, k) => {
-      const top = (from + k) * LANE;
+    const view = rows.slice(from, to).map((row, k) => {
+      const top = `${(from + k) * LANE}px`;
       if (row.g) {
         const g = row.g;
-        return `<div class="launch-head" style="top:${top}px" data-launch="${esc(g.launch)}"><span class="name">${esc(g.launch)}</span>
-          <span class="track"><span class="lspan" style="left:${pct(g.start)};width:calc(${pct(g.end)} - ${pct(g.start)})"></span>
+        return html`<div class="launch-head" style=${styleMap({ top })} data-launch=${g.launch}><span class="name">${g.launch}</span>
+          <span class="track"><span class="lspan" style=${styleMap({ left: pct(g.start), width: `calc(${pct(g.end)} - ${pct(g.start)})` })}></span>
           <span class="lcounts">${g.passed} passed · ${g.failed} failed${g.skipped ? ` · ${g.skipped} skipped` : ''} · ${span(g.end - g.start)}</span></span></div>`;
       }
       const r = row.r;
       const finished = r.start_ms + r.ms <= now;
       const st = finished ? r.status : 'running';
       const end = Math.min(r.start_ms + r.ms, now);
-      const m = marks
-        .filter((x) => x.run === r.id)
-        .map((x) => `<span class="mark ${x.kind}" style="left:${pct(x.at)}" title="${esc(x.label)}"></span>`)
-        .join('');
-      const errMark =
-        show('errors') && finished && !r.ok
-          ? `<span class="mark error" style="left:${pct(r.start_ms + r.ms)}" title="error"></span>`
-          : '';
-      return `<div class="lane" style="top:${top}px" data-run="${esc(r.id)}"><span class="name">${esc(r.title)}</span>
-        <span class="track"><span class="bar ${esc(st)}" style="left:${pct(r.start_ms)};width:calc(${pct(end)} - ${pct(r.start_ms)})"></span>${m}${errMark}</span></div>`;
+      return html`<div class="lane" style=${styleMap({ top })} data-run=${r.id}><span class="name">${r.title}</span>
+        <span class="track"><span class="bar ${st}" style=${styleMap({ left: pct(r.start_ms), width: `calc(${pct(end)} - ${pct(r.start_ms)})` })}></span>${marks
+          .filter((x) => x.run === r.id)
+          .map(
+            (x) =>
+              html`<span class="mark ${x.kind}" style=${styleMap({ left: pct(x.at) })} title=${x.label}></span>`,
+          )}${
+          show('errors') && finished && !r.ok
+            ? html`<span class="mark error" style=${styleMap({ left: pct(r.start_ms + r.ms) })} title="error"></span>`
+            : nothing
+        }</span></div>`;
     });
     $('#tl-inner').style.height = `${rows.length * LANE}px`;
-    $('#tl-inner').innerHTML = html.join('');
+    draw(html`${view}`, $('#tl-inner'));
     $('#tl-now').style.left = `calc(14rem + (100% - 14rem) * ${state.cursor / 1000})`;
     // Axis ticks.
-    $('#tl-axis .track').innerHTML = [0, 0.2, 0.4, 0.6, 0.8, 1]
-      .map(
+    draw(
+      html`${[0, 0.2, 0.4, 0.6, 0.8, 1].map(
         (x) =>
-          `<span class="tick" style="left:${x * 100}%">${esc(new Date(sc.t(x)).toLocaleTimeString())}</span>`,
-      )
-      .join('');
+          html`<span class="tick" style=${styleMap({ left: `${x * 100}%` })}>${new Date(sc.t(x)).toLocaleTimeString()}</span>`,
+      )}`,
+      $('#tl-axis .track'),
+    );
     $('#cursor').value = String(state.cursor);
     $('#cursor-time').textContent = new Date(now).toLocaleTimeString();
-    $('#at-cursor').innerHTML =
-      `At cursor: <b data-running="${running}">${running}</b> running, <b data-passed="${passed}">${passed}</b> passed, <b data-failed="${failed}">${failed}</b> failed`;
+    draw(
+      html`At cursor: <b data-running=${running}>${running}</b> running, <b data-passed=${passed}>${passed}</b> passed, <b data-failed=${failed}>${failed}</b> failed`,
+      $('#at-cursor'),
+    );
     const all = runs.map((r) => r.id).slice(-500);
     const ev = [];
     const pick = (on, sql) => {
@@ -431,14 +466,16 @@
     if (show('errors'))
       for (const r of runs.filter((x) => !x.ok && x.start_ms + x.ms <= now))
         ev.push({ at: r.start_ms + r.ms, label: `${r.title} failed`, ok: 0, kind: 'error' });
-    $('#events').innerHTML = ev
-      .sort((a, b) => b.at - a.at)
-      .slice(0, 30)
-      .map(
-        (e) =>
-          `<li class="${e.kind}">${new Date(e.at).toLocaleTimeString()} ${e.ok ? '' : '<b>failed</b> '}${esc(e.label)}</li>`,
-      )
-      .join('');
+    draw(
+      html`${ev
+        .sort((a, b) => b.at - a.at)
+        .slice(0, 30)
+        .map(
+          (e) =>
+            html`<li class=${e.kind}>${new Date(e.at).toLocaleTimeString()} ${e.ok ? nothing : html`<b>failed</b> `}${e.label}</li>`,
+        )}`,
+      $('#events'),
+    );
   }
 
   function render() {

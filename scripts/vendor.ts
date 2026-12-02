@@ -8,6 +8,7 @@ const out = join(here, '..', 'src', 'workbench', 'site', 'vendor');
 for (const [entry, file] of [
   ['codemirror.js', 'codemirror.js'],
   ['floating.js', 'floating.js'],
+  ['lit.js', 'lit.js'],
 ]) {
   await build({
     entryPoints: [join(here, 'vendor', entry)],
@@ -19,4 +20,9 @@ for (const [entry, file] of [
     outfile: join(out, file),
   });
 }
-console.log('vendored bundles written to', out);
+// The dashboard is a separate static site: it gets its own copy of Lit.
+const { copyFileSync, mkdirSync } = await import('node:fs');
+const dash = join(here, '..', 'src', 'dashboard', 'site', 'vendor');
+mkdirSync(dash, { recursive: true });
+copyFileSync(join(out, 'lit.js'), join(dash, 'lit.js'));
+console.log('vendored bundles written to', out, 'and', dash);

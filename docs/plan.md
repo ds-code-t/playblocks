@@ -357,7 +357,7 @@ Decided with Dan on 2026-12-02. It replaces the earlier idea of hidden Git commi
 - Spec round trip on `@babel/parser` (MIT), keeping the byte-for-byte splice.
 - CodeMirror 6 (MIT) for code blocks and JSON, XML and YAML data blocks.
 - Overlay, chat, Workbench and dashboard move to Lit (BSD-3), with Floating UI (MIT) for placement tracking.
-- Built so far (2026-12-02): the spec round trip on `@babel/parser`; CodeMirror 6 for the code view and the text editor (code, JSON, XML, YAML); Floating UI for overlay labels and comments, which flip and shift to stay on screen. Both browser libraries are vendored bundles built by `scripts/vendor.ts` with esbuild (dev dependencies only). Still to do: moving the overlay, chat, Workbench, and dashboard to Lit components.
+- Built so far (2026-12-02): the spec round trip on `@babel/parser`; CodeMirror 6 for the code view and the text editor (code, JSON, XML, YAML); Floating UI for overlay labels and comments, which flip and shift to stay on screen. Both browser libraries are vendored bundles built by `scripts/vendor.ts` with esbuild (dev dependencies only). Then (decided with Dan the same day: Lit is the standard for PlayBlocks' pages): the dashboard, the Workbench, and the chat window render every view with Lit templates (vendored `lit.js`; Lit escapes values, so no HTML strings are built by hand). The in-page overlay stays on its small DOM builder: Lit creates a Trusted Types policy, which strict pages refuse, and the overlay must keep working there (Phase 13).
 - Approved by Dan on 2026-12-02, with `yaml` (ISC) for YAML data blocks. Lit, Floating UI, and CodeMirror run only in the Workbench's pages (vendored or bundled like Blockly); `@babel/parser` runs in the Workbench's server; `yaml` loads only when a spec uses YAML data.
 - Targeted tests: the existing round-trip tests, plus new ones for generics, regular expressions and template literals.
 
@@ -389,7 +389,7 @@ Decided with Dan on 2026-12-02. It replaces the earlier idea of hidden Git commi
 
 ### Phase 21: Full regression
 
-- Run 2026-12-02 after Phases 13 to 20: every check and unit test, and all 38 end-to-end tests (including real Postgres and MySQL), pass locally and in CI on Ubuntu (Node 22 and 24) and Windows. Still open: the attended Windows checks, the Lit migration (Phase 18), and making the project library the default (Phase 16).
+- Run 2026-12-02 after Phases 13 to 20: every check and unit test, and all 38 end-to-end tests (including real Postgres and MySQL), pass locally and in CI on Ubuntu (Node 22 and 24) and Windows. Still open: the attended Windows checks, and making the project library the default (Phase 16).
 
 - Run every check, unit test and end-to-end test in CI on Ubuntu (Node 22 and 24) and Windows, plus the attended Windows checks on Dan's PC.
 - Fix anything found, then update `README.md`, `docs/design.md` and `CHANGELOG.md`.
