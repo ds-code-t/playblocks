@@ -115,7 +115,8 @@ export function describeAction(
   if (cat && n.name) {
     const base = `the ${q(n.name)} ${cat}`;
     const all = query(snap, base, { mode: 'full' });
-    if (all.length === 1) target = base;
+    // One match, or none (an element that left the page with its action): its plain description.
+    if (all.length <= 1) target = base;
     else {
       const i = all.findIndex((m) => m.ref === n.ref);
       if (i >= 0)
@@ -199,6 +200,7 @@ export class Collab extends EventEmitter {
   readonly #replyWaiters = new Set<Waiter<Message[]>>();
   readonly #pointWaiters = new Set<Waiter<Record<string, unknown>>>();
   readonly #didWaiters = new Set<Waiter<string>>();
+  #recQueue: Promise<void> = Promise.resolve();
 
   /**
    * End everything still waiting on the person (open questions, chat waits, pointing, walkthrough
@@ -481,6 +483,28 @@ export class Collab extends EventEmitter {
     return { snap, node: n?.name ? n : snap.node(ref) };
   }
 
+  async #record(s: Session, msg: Record<string, unknown>): Promise<void> {
+    let hit = await this.nodeOf(s, Number(msg.el)).catch(() => undefined);
+    const hint = msg.hint as { role: string; name: string; tag: string } | undefined;
+    if (!hit && hint?.name) {
+      // The page moved on (a submit navigated): describe the element from what the page saw.
+      const snap = await this.sessions.snap(s).catch(() => undefined);
+      if (snap)
+        hit = { snap, node: { ref: '', role: hint.role, name: hint.name, tag: hint.tag, text: '' } as SNode };
+    }
+    if (!hit) return;
+    const step = describeAction(
+      hit.snap,
+      hit.node,
+      String(msg.action),
+      msg.value as string,
+      msg.key as string,
+    );
+    this.recorded.push(step);
+    this.log('recorded', { ...step });
+    this.emit('event', { type: 'recorded', step });
+  }
+
   // ---- messages from the page ----
 
   async fromPage(s: Session, msg: Record<string, unknown>): Promise<void> {
@@ -539,19 +563,10 @@ export class Collab extends EventEmitter {
         await this.push();
         break;
       case 'rec': {
-        const hit = await this.nodeOf(s, Number(msg.el));
-        if (!hit) break;
-        const step = describeAction(
-          hit.snap,
-          hit.node,
-          String(msg.action),
-          msg.value as string,
-          msg.key as string,
-        );
-        // Typing then pressing Enter in the same field is one fill plus one press.
-        this.recorded.push(step);
-        this.log('recorded', { ...step });
-        this.emit('event', { type: 'recorded', step });
+        // One recorded action at a time, in the order the page sent them.
+        const run = this.#recQueue.then(() => this.#record(s, msg));
+        this.#recQueue = run.catch(() => {});
+        await run;
         break;
       }
       case 'live': {

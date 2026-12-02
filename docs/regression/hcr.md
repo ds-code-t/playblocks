@@ -422,6 +422,19 @@ New in round 2, fixed after it:
 
 Not built (decided): recording a click inside an iframe (the recorder runs in the top page only; frames need their own recorder and frame refs). Recorded as a gap.
 
+### Results: round 3, 2026-12-02, commit 2c5415e
+
+Grok Bot, same PC, 11:15 to 12:20 MST; Notepad's text read back through UI Automation independently of PlayBlocks. Fixed and confirmed: short typing (`abc def ghi` 10 of 10), digits and mixed words, Caps Lock, Calculator by typing (`12+3=` gives 15), N1 (`host stop` with open questions: 0.58 to 0.63 s, chat window closed), N2 (minimized window: type, click, focus, press all work), N3, N4, N5, N6, N7, W01, W02, W03, W07, W08, W09 HCR-07, 18, 25, 28. B1 still not reproduced (3 more tries).
+
+New in round 3, fixed after it:
+
+- **R1b** long text lost whole blocks (2000 characters: 40 to 60% arrived) while `act` replied ok. **R1c** Shift was lost on some characters (`a!b?c(d)e` became `a!b?c9d0e`, quotes vanished, `QwErTy` after a space became `qwerty`). The app reads keys (and the Shift state) late when it is busy. `act type` on an element with a value now types in chunks and reads the value back after each: wrong or missing characters are removed with Backspace and typed again, more slowly (smaller chunks, more time around Shift). If the text still does not arrive after six tries, act fails with E_STATE: `typed text did not arrive: N of M characters are right (the field has "...")`. Shift is now pressed and released on its own, with pauses around the key.
+- **R1d** non-ASCII text arrived as mojibake (`café` as `cafÃ©`): the helper read requests in the OEM code page. Requests now carry non-ASCII as `\u` escapes and the helper reads and writes UTF-8 both ways (so names with accents in `snap` are right too).
+- **N8** recording dropped the field text for Search plus Enter: the page submitted before the Workbench looked up the field. Recorded actions now carry the element's role and name from the page, are handled one at a time in order, and fall back to that description.
+- **N9** (the cause of B14) a new question card was not scrolled into view below a long chat, so a click aimed at it landed on the panel's buttons. The log now scrolls to the card after the panel is open (and when the panel opens).
+- **N4b** a string flag given with no value (`--text` at the end) was typed as `true`; it is now E_INPUT.
+- Small: `--key CapsLock` (and NumLock, ScrollLock, PrintScreen, Pause) works on the desktop, and an unknown key name is an error (it was typed as letters); the error `op` names the op (`ask`, not `ask.x`); a call waiting on a host that stops gets E_STATE "the session host stopped while this call was waiting".
+
 **PB-HCR-W01 Notepad through the agent ops (A)** — from HCR-72; plan Phase 12
 - Steps: A: `session start --app notepad.exe`, `snap`, `act type the "Text editor" Document --text hello` (use the target `snap` shows), `act click the "File" MenuItem`, `snap` (menu items now listed), `act press page --key Escape`, `screenshot w01.png`, `session stop`.
 - Pass: `snap` lists the window, menu bar, and document; the text appears in Notepad (Dan); after the File click the menu items appear in the next snap (or as reachable with an expand step before it); the screenshot is the Notepad window; `session stop` returns. Record what happens to Notepad on stop (still open with unsaved text, or a save prompt).

@@ -60,6 +60,7 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
   const pretty = pre.flags.get('pretty') === true;
   const print = (env: Envelope) => io.out(pretty ? JSON.stringify(env, null, 2) : JSON.stringify(env));
   let env: Envelope;
+  let opName: string | undefined;
   try {
     const words = pre.words.length ? pre.words : ['ops'];
     const man = registry || io.env.PLAYBLOCKS_IN_HOST ? null : readManifest();
@@ -68,6 +69,7 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
     const m = fast ?? matchOp(words, (n) => reg!.has(n));
     if (!m) reg!.get(words.join('.')); // throws E_UNKNOWN_OP with candidates
     const op: ManifestOp = fast ? man!.get(fast.name)! : reg!.get(m!.name);
+    opName = m!.name;
     const { flags } = parseArgs(argv, op.params);
     const surfaceName = (flags.get('surface') as string | undefined) ?? io.env.PLAYBLOCKS_SURFACE;
     const s = pickSurface(surfaceName);
@@ -101,7 +103,8 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
       });
     }
   } catch (e) {
-    env = { ok: false, op: pre.words.join('.') || 'ops', ms: 0, err: toErrorInfo(e) };
+    // The op's own name, not its arguments ("ask", not "ask.x").
+    env = { ok: false, op: opName ?? (pre.words.join('.') || 'ops'), ms: 0, err: toErrorInfo(e) };
   }
   print(env);
   return env;

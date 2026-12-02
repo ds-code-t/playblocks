@@ -20,6 +20,9 @@ export type Params = Record<string, ParamSpec>;
 function coerce(name: string, spec: ParamSpec, v: unknown): unknown {
   switch (spec.type) {
     case 'string':
+      // A flag given with no value ("--text" at the end) arrives as true: that is a missing value,
+      // not the text "true" (it used to be typed as "true").
+      if (v === true) throw new PbError('E_INPUT', `${name}: needs a value`, { fix: `--${name} "..."` });
       if (typeof v === 'number' || typeof v === 'boolean') v = String(v);
       if (typeof v !== 'string') throw new PbError('E_INPUT', `${name}: expected text`);
       if (spec.enum && !spec.enum.includes(v))

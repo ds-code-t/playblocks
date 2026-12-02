@@ -29,6 +29,7 @@ const PAGE = `<!doctype html><html><head><title>Form</title></head><body>
 <label>Password <input type="password" id="pw"></label>
 <label>Card number <input id="card" autocomplete="cc-number"></label>
 <button id="submit">Submit</button>
+<form action="/" method="get"><input type="search" id="search" name="q" aria-label="Search"></form>
 <div style="height:3000px"></div>
 <button id="far">Far away</button>
 <button id="under" style="position:absolute;top:60px;left:720px">Under</button>
@@ -234,6 +235,39 @@ test('recording keeps one step per action: no click for a checkbox, a field or p
   // The field's text comes before the Tab that left it, once.
   assert.ok(steps.indexOf('Zed') < steps.indexOf('Tab'), steps);
   assert.equal((steps.match(/Zed/g) ?? []).length, 1, steps);
+});
+
+test('text typed into a search field is recorded even when Enter submits the page (N8)', async (t) => {
+  const { agent, all, page } = await setup(t);
+  await agent('record', 'start');
+  await page.click('#search');
+  await page.keyboard.type('find me');
+  await Promise.all([page.waitForNavigation().catch(() => {}), page.keyboard.press('Enter')]);
+  for (let i = 0; i < 50 && (await all('record', 'list')).length < 2; i++) await page.waitForTimeout(100);
+  const steps = JSON.stringify(await all('record', 'stop'));
+  assert.ok(steps.includes('enter \\"find me\\" into the \\"Search\\"'), steps);
+  assert.ok(steps.indexOf('find me') < steps.indexOf('Enter'), steps);
+});
+
+test('a new question card is scrolled into view below a long chat (B14)', async (t) => {
+  const { agent, page } = await setup(t);
+  for (let i = 0; i < 12; i++) await agent('chat', 'send', `message number ${i} with some words in it`);
+  await agent('ask', 'Which one?', '--choices', 'A,B');
+  const at = async () =>
+    page.evaluate(() => {
+      const log = document.querySelector('[data-pb-overlay]')!.shadowRoot!.getElementById('pb-log')!;
+      const card = log.querySelector('.card')!.getBoundingClientRect();
+      const box = log.getBoundingClientRect();
+      return {
+        overflow: log.scrollHeight > log.clientHeight,
+        inside: card.bottom <= box.bottom + 1,
+        d: [log.scrollTop, log.scrollHeight, log.clientHeight, card.top, card.bottom, box.top, box.bottom],
+      };
+    });
+  for (let i = 0; i < 20 && !(await at().catch(() => undefined))?.inside; i++) await page.waitForTimeout(100);
+  const r = await at();
+  assert.ok(r.overflow, 'the chat is longer than the panel');
+  assert.ok(r.inside, `the card is in view: ${JSON.stringify(r)}`);
 });
 
 test('after a reload the panel comes back with its chat, and placements are found again', async (t) => {

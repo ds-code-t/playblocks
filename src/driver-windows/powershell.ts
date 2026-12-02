@@ -52,29 +52,33 @@ public static class PbInput {
   [DllImport("user32.dll")] public static extern IntPtr GetKeyboardLayout(uint thread);
   [DllImport("user32.dll")] public static extern uint MapVirtualKeyEx(uint code, uint mapType, IntPtr hkl);
   [DllImport("user32.dll")] public static extern short GetKeyState(int vk);
-  static void Send(System.Collections.Generic.List<INPUT> list) {
+  static void Send(System.Collections.Generic.List<INPUT> list, int batch, int gap) {
     int size = Marshal.SizeOf(typeof(INPUT));
-    for (int k = 0; k < list.Count; k += 32) {
-      INPUT[] chunk = list.GetRange(k, Math.Min(32, list.Count - k)).ToArray();
+    for (int k = 0; k < list.Count; k += batch) {
+      INPUT[] chunk = list.GetRange(k, Math.Min(batch, list.Count - k)).ToArray();
       SendInput((uint)chunk.Length, chunk, size);
-      System.Threading.Thread.Sleep(2);
+      if (gap > 0) System.Threading.Thread.Sleep(gap);
     }
     list.Clear();
   }
-  // Type text as real key presses in the target window's keyboard layout, in small batches.
-  // A character the layout has no plain key for (CJK, emoji, AltGr or dead-key characters) goes
-  // as a Unicode packet, alone and with a pause: Windows turns queued packets into characters
-  // only when the app reads them, and a busy app then read every queued packet as the last one
-  // ("abc def ghi" became "abc iiiiiii" in Notepad).
-  public static void TypeText(string s, IntPtr target) {
+  // Type text as real key presses in the target window's keyboard layout. A character the layout
+  // has no plain key for (CJK, emoji, AltGr or dead-key characters) goes as a Unicode packet, alone
+  // and with a pause: Windows turns queued packets into characters only when the app reads them,
+  // and a busy app read every queued packet as the last one ("abc def ghi" became "abc iiiiiii").
+  // Shift is pressed and released on its own with pauses around the key, because an app that is
+  // behind may read the Shift state when it gets to the key, not when the key was sent. "slow"
+  // (0 to 3) spaces the keys further; the driver raises it when a check finds missing characters.
+  public static void TypeText(string s, IntPtr target, int slow) {
     uint pid; IntPtr hkl = GetKeyboardLayout(GetWindowThreadProcessId(target, out pid));
     bool caps = (GetKeyState(0x14) & 1) != 0;
+    int batch = slow == 0 ? 8 : 2, gap = slow == 0 ? 1 : 2 * slow, shiftGap = 4 + 8 * slow;
     var list = new System.Collections.Generic.List<INPUT>();
+    ushort ssc = (ushort)MapVirtualKeyEx(0x10, 0, hkl);
     for (int k = 0; k < s.Length; k++) {
       char c = s[k];
       if (c == '\r') continue;
-      if (c == '\n' || c == '\t') {
-        ushort key = c == '\n' ? (ushort)0x0D : (ushort)0x09;
+      if (c == '\n' || c == '\t' || c == '\b') {
+        ushort key = c == '\n' ? (ushort)0x0D : c == '\t' ? (ushort)0x09 : (ushort)0x08;
         list.Add(Key(key, 0, 0)); list.Add(Key(key, 0, 2)); continue;
       }
       short r = char.IsSurrogate(c) ? (short)-1 : VkKeyScanEx(c, hkl);
@@ -83,20 +87,22 @@ public static class PbInput {
       if (r != -1 && (mods & 6) == 0 && !dead) {
         bool shift = (mods & 1) != 0;
         if (caps && char.IsLetter(c)) shift = !shift;
-        ushort sc = (ushort)MapVirtualKeyEx((uint)vk, 0, hkl), ssc = (ushort)MapVirtualKeyEx(0x10, 0, hkl);
-        if (shift) list.Add(Key(0x10, ssc, 0));
-        list.Add(Key((ushort)vk, sc, 0)); list.Add(Key((ushort)vk, sc, 2));
-        if (shift) list.Add(Key(0x10, ssc, 2));
+        ushort sc = (ushort)MapVirtualKeyEx((uint)vk, 0, hkl);
+        if (!shift) { list.Add(Key((ushort)vk, sc, 0)); list.Add(Key((ushort)vk, sc, 2)); continue; }
+        Send(list, batch, gap);
+        list.Add(Key(0x10, ssc, 0)); Send(list, 1, shiftGap);
+        list.Add(Key((ushort)vk, sc, 0)); list.Add(Key((ushort)vk, sc, 2)); Send(list, 2, shiftGap);
+        list.Add(Key(0x10, ssc, 2)); Send(list, 1, gap);
         continue;
       }
-      Send(list);
+      Send(list, batch, gap);
       int n = char.IsHighSurrogate(c) && k + 1 < s.Length ? 2 : 1;
       for (int j = 0; j < n; j++) { list.Add(Key(0, s[k + j], 4)); list.Add(Key(0, s[k + j], 4 | 2)); }
       k += n - 1;
-      Send(list);
-      System.Threading.Thread.Sleep(25);
+      Send(list, 4, 0);
+      System.Threading.Thread.Sleep(25 + 15 * slow);
     }
-    Send(list);
+    Send(list, batch, gap);
   }
   public static uint PidOf(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return p; }
   // Bring a window to the front. Windows refuses SetForegroundWindow from a background process,
@@ -168,21 +174,15 @@ function ValueOf($e) {
   if ($p) { return [string]$p.Current.Value }
   return $null
 }
-# Wait until the app has taken typed text in: the field's value changed and then stayed the same
-# for 300 ms (capped at 2 s plus 10 ms a character), so act returns when the text is there.
-function Settle($e, $before, $len) {
-  $end = (Get-Date).AddMilliseconds(2000 + 10 * $len)
-  $last = $before; $since = Get-Date
-  while ((Get-Date) -lt $end) {
-    Start-Sleep -Milliseconds 50
-    $v = ValueOf $e
-    if ($v -cne $last) { $last = $v; $since = Get-Date }
-    elseif ($v -cne $before -and ((Get-Date) - $since).TotalMilliseconds -ge 300) { return }
-  }
-}
 function Mouse($flags, $data) { [PbInput]::mouse_event([uint32]$flags, 0, 0, [int]$data, [UIntPtr]::Zero) }
+# Requests and replies are UTF-8 both ways. [Console]::In used the OEM code page, so "café" arrived
+# as "cafÃ©" (R1d); the requests also carry non-ASCII as \u escapes, which any code page reads.
+$Utf8 = New-Object System.Text.UTF8Encoding $false
+$PbIn = New-Object System.IO.StreamReader -ArgumentList ([Console]::OpenStandardInput()), $Utf8
+$PbOut = New-Object System.IO.StreamWriter -ArgumentList ([Console]::OpenStandardOutput()), $Utf8
+$PbOut.AutoFlush = $true
 while ($true) {
-  $line = [Console]::In.ReadLine()
+  $line = $PbIn.ReadLine()
   if ($line -eq $null) { break }
   $q = $line | ConvertFrom-Json
   $res = [ordered]@{ id = $q.id; ok = $true }
@@ -251,13 +251,8 @@ while ($true) {
         if ($a.dx) { Mouse 0x1000 ([int]($a.dx * 1.2)) }
       }
       'keys' { Front; [System.Windows.Forms.SendKeys]::SendWait($a.keys) }
-      'text' {
-        Front
-        $tel = $null; if ($a.id) { $tel = $cache[$a.id] }
-        $before = ValueOf $tel
-        [PbInput]::TypeText([string]$a.text, $RootH)
-        if ($tel -and $before -ne $null) { Settle $tel $before ([string]$a.text).Length }
-      }
+      'text' { Front; [PbInput]::TypeText([string]$a.text, $RootH, [int]$a.slow) }
+      'value' { $res.result = ValueOf $cache[$a.id] }
       'front' { Front }
       'hasFocus' { $res.result = [bool]$cache[$a.id].Current.HasKeyboardFocus }
       'setValue' { (Pat $cache[$a.id] ([System.Windows.Automation.ValuePattern]::Pattern)).SetValue($a.value) }
@@ -284,7 +279,7 @@ while ($true) {
       default { throw "unknown command $($q.cmd)" }
     }
   } catch { $res.ok = $false; $res.error = "$_" }
-  [Console]::Out.WriteLine(($res | ConvertTo-Json -Depth 64 -Compress))
+  $PbOut.WriteLine(($res | ConvertTo-Json -Depth 64 -Compress))
 }
 `;
 
@@ -315,6 +310,14 @@ const KEY_NAMES: Record<string, string> = {
   right: '{RIGHT}',
   space: ' ',
   insert: '{INSERT}',
+  capslock: '{CAPSLOCK}',
+  numlock: '{NUMLOCK}',
+  scrolllock: '{SCROLLLOCK}',
+  printscreen: '{PRTSC}',
+  pause: '{BREAK}',
+  pgup: '{PGUP}',
+  pgdn: '{PGDN}',
+  del: '{DELETE}',
 };
 
 /** "Control+Shift+S" -> "^+s", "Enter" -> "{ENTER}", "F5" -> "{F5}". */
@@ -324,9 +327,15 @@ export function sendKeysChord(chord: string): string {
   const mods = parts
     .map((m) => ({ control: '^', ctrl: '^', shift: '+', alt: '%' })[m.toLowerCase()] ?? '')
     .join('');
-  const k =
-    KEY_NAMES[key.toLowerCase()] ??
-    (/^f\d{1,2}$/i.test(key) ? `{${key.toUpperCase()}}` : sendKeysText(key.toLowerCase()));
+  const named =
+    KEY_NAMES[key.toLowerCase()] ?? (/^f\d{1,2}$/i.test(key) ? `{${key.toUpperCase()}}` : undefined);
+  // A one-character key types that character; an unknown key name is an error (CapsLock used to be
+  // typed as the letters "capslock").
+  if (!named && [...key].length !== 1)
+    throw new PbError('E_INPUT', `unknown key "${key}"`, {
+      candidates: [...Object.keys(KEY_NAMES), 'F1-F24', 'a single character'],
+    });
+  const k = named ?? sendKeysText(key.toLowerCase());
   return mods + k;
 }
 
@@ -349,6 +358,14 @@ function writeScript(): string {
     renameSync(part, file); // other processes see the whole script or none
   }
   return file;
+}
+
+/** JSON with every non-ASCII character as a \\u escape, so the helper reads it whatever its code page. */
+export function asciiJson(v: unknown): string {
+  return JSON.stringify(v).replace(
+    /[\u007f-\uffff]/g,
+    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );
 }
 
 /** Arguments of the long-lived PowerShell UI Automation helper. */
@@ -399,7 +416,7 @@ export class PowerShellUiaBackend implements UiaBackend {
     const id = ++this.#id;
     return new Promise<T>((res, rej) => {
       this.#waiting.set(id, { res: res as (v: unknown) => void, rej });
-      proc.stdin.write(JSON.stringify({ id, cmd, args }) + '\n');
+      proc.stdin.write(`${asciiJson({ id, cmd, args })}\n`);
     });
   }
 
@@ -418,8 +435,11 @@ export class PowerShellUiaBackend implements UiaBackend {
   async wheel(x: number, y: number, dx: number, dy: number) {
     await this.request('wheel', { x, y, dx, dy });
   }
-  async type(text: string, id?: string) {
-    await this.request('text', { text, id });
+  async type(text: string, opts: { slow?: number } = {}) {
+    await this.request('text', { text, slow: opts.slow ?? 0 });
+  }
+  async value(id: string) {
+    return this.request<string | null>('value', { id });
   }
   async hasFocus(id: string) {
     return this.request<boolean>('hasFocus', { id });

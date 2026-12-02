@@ -13,7 +13,42 @@
 export function installOverlay(): void {
   const w = window as any;
   if (w.__pbOverlay) return;
-  const send = (msg: unknown) => w.__pbToHost?.(msg);
+  // A recorded action also carries the element's role and name, read now: when the action
+  // navigates (Enter in a search field submits it), the element is gone before the Workbench
+  // looks it up, and the step would be lost (N8).
+  const hintOf = (el?: Element) => {
+    if (!el) return undefined;
+    const tag = el.tagName.toLowerCase();
+    const type = (el as HTMLInputElement).type ?? '';
+    const role =
+      el.getAttribute('role') ??
+      (tag === 'textarea'
+        ? 'textbox'
+        : tag === 'select'
+          ? 'combobox'
+          : tag === 'a'
+            ? 'link'
+            : tag === 'button'
+              ? 'button'
+              : tag === 'input'
+                ? type === 'search'
+                  ? 'searchbox'
+                  : type === 'checkbox' || type === 'radio'
+                    ? type
+                    : /^(button|submit|reset)$/.test(type)
+                      ? 'button'
+                      : 'textbox'
+                : 'generic');
+    const label = (el as HTMLInputElement).labels?.[0]?.textContent?.trim();
+    const name =
+      el.getAttribute('aria-label') ??
+      (label || el.getAttribute('placeholder') || el.getAttribute('title') || el.textContent?.trim() || '');
+    return { role, name: name.slice(0, 80), tag };
+  };
+  const send = (msg: any) => {
+    if (msg?.type === 'rec' && typeof msg.el === 'number') msg.hint = hintOf(w.__pbRecEls?.[msg.el]);
+    return w.__pbToHost?.(msg);
+  };
   const host = document.createElement('div');
   host.setAttribute('data-pb-overlay', '');
   host.style.cssText =
@@ -196,6 +231,7 @@ export function installOverlay(): void {
   };
   $('pb-bar').addEventListener('click', () => {
     panel.classList.toggle('min');
+    $('pb-log').scrollTop = 1e9; // a hidden log could not scroll; show the latest now
     markRead();
   });
   const sendText = () => {
@@ -554,6 +590,7 @@ export function installOverlay(): void {
         break;
       case 'open':
         panel.classList.remove('min');
+        $('pb-log').scrollTop = 1e9;
         markRead();
         break;
       case 'question': {
@@ -572,8 +609,12 @@ export function installOverlay(): void {
                 ),
                 h('button', { type: 'button', 'data-submit': q.id, text: 'Send' }),
               ];
-        $('pb-log').append(h('div', { class: 'card', 'data-q': q.id }, h('div', { text: q.text }), ...body));
+        const card = h('div', { class: 'card', 'data-q': q.id }, h('div', { text: q.text }), ...body);
+        $('pb-log').append(card);
         panel.classList.remove('min');
+        // Show the new card (after opening the panel: a hidden log cannot scroll). Below a long
+        // chat it sat under the panel's buttons, where a click landed on them instead (B14).
+        $('pb-log').scrollTop = 1e9;
         break;
       }
       case 'answered':

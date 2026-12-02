@@ -186,3 +186,58 @@ test('the helper script lives in one fixed per-user folder, named by its content
   assert.match(p.replaceAll('\\', '/'), /AppData\/Local\/playblocks\/uia\/uia-[0-9a-f]{12}\.ps1$/);
   assert.equal(p, uiaScriptPath({ LOCALAPPDATA: 'C:\\Users\\x\\AppData\\Local' }));
 });
+
+/** A field that loses keys and Shift the way a busy Notepad did, for the checked typing. */
+class FlakyField extends RecordedUiaBackend {
+  text = 'start ';
+  faults: ((t: string) => string)[] = [];
+  typed: string[] = [];
+  value() {
+    return Promise.resolve(this.text);
+  }
+  override type(t: string) {
+    this.typed.push(t);
+    for (const ch of t) {
+      if (ch === '\b') this.text = this.text.slice(0, -1);
+    }
+    const plain = t.replace(/\x08/g, '');
+    const f = plain ? this.faults.shift() : undefined;
+    this.text += f ? f(plain) : plain;
+    return Promise.resolve();
+  }
+}
+
+test('typing is read back: lost keys and lost Shift are fixed, and a field that never takes it fails', async () => {
+  const b = new FlakyField(states('notepad.uia.json'));
+  const d = await new WindowsDriver(b, { app: 'notepad.exe' }).attach();
+  const snap = new Snapshot(await d.snapshot());
+  const editor = queryOne(snap, 'the "Text Editor" Textbox').ref;
+  const want = 'Hello World, a!b?c(d)e "q" {r} '.repeat(4);
+  // First chunk: Shift lost on two characters; second: the end of the chunk dropped.
+  b.faults.push(
+    (t) => t.replace('W', 'w').replace('(', '9'),
+    (t) => t.slice(0, t.length - 5),
+  );
+  await d.act(editor, { name: 'type', text: want });
+  assert.equal(b.text, `start ${want}`);
+  assert.ok(
+    b.typed.some((t) => t.startsWith('\b')),
+    'wrong characters were removed with Backspace',
+  );
+  // A field that keeps dropping the text: act fails and says how much arrived.
+  const c = new FlakyField(states('notepad.uia.json'));
+  c.faults = Array.from({ length: 20 }, () => (t: string) => t.slice(0, 3));
+  const d2 = await new WindowsDriver(c, { app: 'notepad.exe' }).attach();
+  await d2.snapshot();
+  await assert.rejects(
+    d2.act(editor, { name: 'type', text: 'abcdefghijklmnopqrstuvwxyz' }),
+    /typed text did not arrive: \d+ of 26/,
+  );
+});
+
+test('requests to the helper are plain ASCII: other characters go as \\u escapes', async () => {
+  const { asciiJson } = await import('./powershell.ts');
+  const j = asciiJson({ text: 'café 中文 😀' });
+  assert.ok(/^[\x20-\x7e]*$/.test(j), j);
+  assert.deepEqual(JSON.parse(j), { text: 'café 中文 😀' });
+});

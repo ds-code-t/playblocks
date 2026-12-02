@@ -22,8 +22,10 @@ export interface UiaBackend {
   click(x: number, y: number, opts?: { button?: MouseButton; count?: number }): Promise<void>;
   move(x: number, y: number): Promise<void>;
   wheel(x: number, y: number, dx: number, dy: number): Promise<void>;
-  /** Type text as keystrokes; with the element's runtime id, wait until it has taken the text. */
-  type(text: string, runtimeId?: string): Promise<void>;
+  /** Type text as keystrokes; `slow` (0 to 3) spaces them further. */
+  type(text: string, opts?: { slow?: number }): Promise<void>;
+  /** The element's current value (Value pattern), or null when it has none. */
+  value?(runtimeId: string): Promise<string | null>;
   /** Press a key or chord, e.g. "Enter", "Control+A". */
   keys(chord: string): Promise<void>;
   /** Control tier: set a value through the Value pattern. */

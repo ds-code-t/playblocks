@@ -103,6 +103,87 @@ export class WindowsDriver implements Driver {
     return [Math.round(now![0] + now![2] / 2), Math.round(now![1] + now![3] / 2)];
   }
 
+  /**
+   * Type text and check that the element got exactly that text. A busy app can drop keys or
+   * read Shift late (R1b, R1c in the Windows HCR run), so the text goes in chunks; after each,
+   * the element's value is read back. Wrong or missing characters are removed with Backspace
+   * and typed again, more slowly. If the text still does not arrive, act fails and says how much
+   * did. Elements with no readable value (a calculator display) are typed into unchecked.
+   */
+  async #typeChecked(rid: string, text: string): Promise<void> {
+    const b = this.backend;
+    const norm = (v: string | null) => (v ?? '').replace(/\r/g, '');
+    const first = b.value ? await b.value(rid).catch(() => null) : null;
+    if (first === null || first === undefined) return b.type(text);
+    const before = norm(first);
+    const want = norm(text);
+    const read = async () => norm(await b.value!(rid));
+    // Where the typed text sits in the value: after `head` and before `tail` of what was there
+    // (a selection that typing replaced is neither).
+    let head: number | undefined;
+    let tail = 0;
+    const middle = (v: string): string | undefined => {
+      if (head === undefined) {
+        let p = 0;
+        while (p < before.length && p < v.length && before[p] === v[p]) p++;
+        let q = 0;
+        while (
+          q < before.length - p &&
+          q < v.length - p &&
+          before[before.length - 1 - q] === v[v.length - 1 - q]
+        )
+          q++;
+        head = p;
+        tail = q;
+      }
+      if (!v.startsWith(before.slice(0, head)) || !v.endsWith(before.slice(before.length - tail)))
+        return undefined;
+      return v.slice(head, v.length - tail);
+    };
+    let done = 0;
+    let size = 64;
+    let slow = 0;
+    let retries = 0;
+    while (done < want.length) {
+      const chunk = want.slice(done, done + size);
+      await b.type(chunk, { slow });
+      const goal = want.slice(0, done + chunk.length);
+      // Wait for the app: until the text is right, or the value holds still for 500 ms.
+      const end = Date.now() + 1500 + 20 * chunk.length * (slow + 1);
+      let mid = middle(await read());
+      let last = mid;
+      let still = Date.now();
+      while (mid !== goal && Date.now() < end && Date.now() - still < 500) {
+        await new Promise((r) => setTimeout(r, 30));
+        mid = middle(await read());
+        if (mid !== last) {
+          last = mid;
+          still = Date.now();
+        }
+      }
+      if (mid === goal) {
+        done = goal.length;
+        continue;
+      }
+      if (mid === undefined)
+        throw new PbError('E_STATE', 'the field changed in a way typing does not explain', {
+          fix: 'check what else changed it; take a new snapshot',
+        });
+      let k = 0;
+      while (k < mid.length && k < goal.length && mid[k] === goal[k]) k++;
+      if (++retries > 6)
+        throw new PbError(
+          'E_STATE',
+          `typed text did not arrive: ${k} of ${want.length} characters are right (the field has ${JSON.stringify(mid.length > 80 ? `${mid.slice(0, 80)}...` : mid)})`,
+          { fix: 'the app may be busy or change what is typed; try again or type less at a time' },
+        );
+      if (mid.length > k) await b.type('\b'.repeat(mid.length - k), { slow: 1 });
+      done = k;
+      size = Math.max(8, Math.floor(size / 2));
+      slow = Math.min(3, slow + 1);
+    }
+  }
+
   async act(ref: string, a: Action): Promise<void> {
     const b = this.backend;
     if (a.name === 'press' && ref === 'page') return b.keys(a.key ?? 'Enter');
@@ -127,7 +208,7 @@ export class WindowsDriver implements Driver {
         return b.focus(this.#rid(ref));
       case 'type':
         if (!focused) await b.click(x, y);
-        return b.type(a.text ?? '', this.#rid(ref));
+        return this.#typeChecked(this.#rid(ref), a.text ?? '');
       case 'clear':
         await b.click(x, y);
         await b.keys('Control+A');

@@ -243,7 +243,15 @@ export function forward(h: HostInfo, req: InvokeRequest): Promise<Envelope> {
         else res(JSON.parse(text) as Envelope);
       },
     );
-    r.on('error', (e) => rej(new PbError('E_IO', `session host: ${e.message}`)));
+    r.on('error', (e) =>
+      rej(
+        /socket hang up|ECONNRESET/.test(e.message)
+          ? new PbError('E_STATE', 'the session host stopped while this call was waiting', {
+              fix: 'start it again (any command does) and repeat the call',
+            })
+          : new PbError('E_IO', `session host: ${e.message}`),
+      ),
+    );
     r.end(body);
   });
 }
