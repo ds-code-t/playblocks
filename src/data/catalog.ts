@@ -56,6 +56,10 @@ export function ignoreInCatalog(...names: string[]): void {
 }
 
 const catalogs = new Map<string, Map<string, Entry>>();
+const scannedAt = new Map<string, number>();
+// Test workers scan once; long-running processes (the Workbench, the hub) rescan after a pause,
+// so new or moved files are found without a restart.
+const TTL = process.env.TEST_WORKER_INDEX !== undefined ? Number.POSITIVE_INFINITY : 3000;
 
 function kindAndStem(name: string): { kind: EntryKind; stem: string } | undefined {
   let m = /^(.+)\.call\.(ya?ml|json|ts)$/i.exec(name);
@@ -81,7 +85,8 @@ function parseFile(file: string): unknown {
 /** Find every catalog file under root (cached per root). */
 export function catalog(root: string = process.cwd()): Map<string, Entry> {
   const have = catalogs.get(root);
-  if (have) return have;
+  if (have && Date.now() - (scannedAt.get(root) ?? 0) < TTL) return have;
+  scannedAt.set(root, Date.now());
   const out = new Map<string, Entry>();
   const skip = new Set([...IGNORED, ...extra]);
   const walk = (dir: string, depth: number) => {
