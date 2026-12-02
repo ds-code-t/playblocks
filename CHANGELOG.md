@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Phase 18 (part): CodeMirror 6 in the Workbench's code view and text editor, and Floating UI for overlay labels and comments (vendored bundles from `scripts/vendor.ts`).
 - Phase 18 (part): spec round trip on `@babel/parser` (statements and bracket pairs from real tokens; the scanner stays as the fallback), with new round-trip tests for regular expressions, generics, and template literals.
 - Phase 16 (prototype, off by default): the project library on DoltLite (`@dolthub/doltlite`, optional dependency, Apache-2.0), with a plain-SQLite fallback; launches are commits whose diff is the uncommitted changes, runs and small screenshots are stored inside, branches start at a launch; `library log|diff|restore|branch|export`; `PLAYBLOCKS_LIBRARY=1` turns it on.
 - YAML data blocks: the `yaml` template tag (runtime dependency `yaml`, ISC, loaded only when used), YAML in the Workbench data block, and a YAML check on `spec.save`.

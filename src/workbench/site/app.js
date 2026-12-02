@@ -8,6 +8,14 @@
     $('#status').className = bad ? 'bad' : '';
   };
   const state = { file: '', trailer: '', recorded: [] };
+  // CodeMirror editors over the two text areas; the text areas keep the value.
+  const cm = window.pbCodeMirror;
+  const editors = cm ? { edit: cm.attach($('#editor-text')), code: cm.attach($('#code-text')) } : {};
+  const setText = (id, text, lang = 'code') => {
+    const key = id === '#code-text' ? 'code' : 'edit';
+    if (editors[key]) editors[key].set(text, lang);
+    else $(id).value = text;
+  };
   // The live dashboard is a page of the same hub.
   $('#dashboard').href = `/dashboard/?t=${window.PB?.token}`;
 
@@ -27,7 +35,11 @@
     $('#editor-title').textContent = isCode
       ? 'Custom code'
       : `${block.getFieldValue('FORMAT').toUpperCase()} value`;
-    $('#editor-text').value = isCode ? (d.code ?? '') : (d.text ?? '');
+    setText(
+      '#editor-text',
+      isCode ? (d.code ?? '') : (d.text ?? ''),
+      isCode ? 'code' : block.getFieldValue('FORMAT'),
+    );
     $('#editor').returnValue = '';
     $('#editor').showModal();
     $('#editor').onclose = () => {
@@ -67,7 +79,7 @@
         model: { blocks: [{ ...m, raw: undefined }], trailer: '' },
       });
       $('#editor-title').textContent = 'Code (read only here; edit in Code view)';
-      $('#editor-text').value = text.trim();
+      setText('#editor-text', text.trim());
       $('#editor').showModal();
       $('#editor').onclose = null;
     },
@@ -133,7 +145,7 @@
       try {
         const [plan] = await call('parse', { sentence: s.block.getFieldValue('SENTENCE') });
         $('#editor-title').textContent = 'Parsed plan';
-        $('#editor-text').value = JSON.stringify(plan.actions, null, 2);
+        setText('#editor-text', JSON.stringify(plan.actions, null, 2), 'json');
         $('#editor').showModal();
         $('#editor').onclose = null;
       } catch (e) {
@@ -187,7 +199,7 @@
       return;
     }
     const [{ text }] = await call('spec.emit', { model: currentModel() });
-    $('#code-text').value = text;
+    setText('#code-text', text);
     $('#code-view').hidden = false;
     $('#blockly').hidden = true;
   });

@@ -332,6 +332,36 @@ export function installOverlay(): void {
       );
     }
     layer.replaceChildren(...out);
+    // Labels and comments stay on screen: Floating UI flips and shifts them when it is loaded.
+    const fl = w.pbFloating;
+    if (fl) {
+      for (const p of state.placements) {
+        if (p.kind !== 'label' && p.kind !== 'comment') continue;
+        const el = target(p.ref);
+        const box = drawn.get(p.id)?.[0];
+        if (!el || !box) continue;
+        // Measure at a neutral spot, so the box is not squeezed against the edge first.
+        box.style.left = '0px';
+        box.style.top = '0px';
+        fl.computePosition(el, box, {
+          strategy: 'fixed',
+          placement: p.kind === 'label' ? 'top-start' : 'right-start',
+          middleware: [
+            fl.offset(p.kind === 'label' ? 4 : 8),
+            // The page is the boundary: the overlay's own layer covers the viewport and clips nothing.
+            fl.flip({
+              boundary: document.documentElement,
+              fallbackPlacements:
+                p.kind === 'label' ? ['bottom-start'] : ['left-start', 'bottom-start', 'top-start'],
+            }),
+            fl.shift({ padding: 4, boundary: document.documentElement }),
+          ],
+        }).then(({ x, y }: { x: number; y: number }) => {
+          box.style.left = `${x}px`;
+          box.style.top = `${y}px`;
+        });
+      }
+    }
   };
   let pending = 0;
   const schedule = () => {

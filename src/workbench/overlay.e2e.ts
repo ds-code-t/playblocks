@@ -1,6 +1,8 @@
 // Phase 13: the overlay stays out of the page's way and works on hard pages.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { freshProject } from '../../scripts/testkit.ts';
@@ -286,4 +288,28 @@ test('the overlay is closed by default: the page and locators cannot reach insid
   // Steps find only the page's button.
   assert.ok((await agent('step', 'click the "Send" Button')).ok);
   assert.equal(await page.textContent('#out'), 'sent');
+});
+
+test('a comment next to the right edge flips to stay on screen (Floating UI)', async (t) => {
+  const url = await serve(t, '<button id="b" style="position:fixed;right:4px;top:200px">Edge</button>');
+  const { page } = await overlayPage(url);
+  try {
+    await page.evaluate(readFileSync(join(import.meta.dirname, 'site', 'vendor', 'floating.js'), 'utf8'));
+    await page.evaluate(() => {
+      const w = window as any;
+      w[Symbol.for('playblocks.refs')] = { byRef: new Map([['e1', document.getElementById('b')]]) };
+      w.__pbFromHost({
+        type: 'place',
+        placements: [{ id: 'p1', kind: 'comment', ref: 'e1', text: 'A long note' }],
+      });
+    });
+    await page.waitForFunction(() => {
+      const c = (window as any).__pbOverlay.host.shadowRoot.querySelector('.comment') as HTMLElement;
+      const b = document.getElementById('b')!.getBoundingClientRect();
+      const r = c?.getBoundingClientRect();
+      return !!r && r.right <= innerWidth && r.right <= b.left;
+    });
+  } finally {
+    await page.close();
+  }
 });

@@ -1,12 +1,15 @@
 // Human and agent collaboration state: chat, questions, placements, pointing,
 // walkthroughs, recording, and shared control. One Collab per Workbench process.
 import { EventEmitter } from 'node:events';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { Hub, type HubEvent, type Session, type SessionManager } from '../agent/index.ts';
 import { PbError } from '../registry/index.ts';
 import { type Identity, identityOf, query, replay, type Snapshot, type SNode } from '../snapshot/index.ts';
 import { installOverlay } from './overlay.ts';
+
+/** Floating UI, vendored for overlay placements (see scripts/vendor.ts). */
+const FLOATING = join(dirname(import.meta.filename), 'site', 'vendor', 'floating.js');
 
 export interface Message {
   id: string;
@@ -269,6 +272,7 @@ export class Collab extends EventEmitter {
         await page.addInitScript(() => {
           (window as any).__pbOverlayOpen = true;
         });
+      if (existsSync(FLOATING)) await page.addInitScript({ path: FLOATING });
       await page.addInitScript(installOverlay);
       page.on('load', () => void this.push(s).catch(() => {}));
     }
@@ -278,6 +282,7 @@ export class Collab extends EventEmitter {
           (window as any).__pbOverlayOpen = true;
         })
         .catch(() => {});
+    if (existsSync(FLOATING)) await page.evaluate(readFileSync(FLOATING, 'utf8')).catch(() => {});
     await page.evaluate(installOverlay).catch(() => {});
     await this.push(s);
   }

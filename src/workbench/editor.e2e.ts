@@ -63,6 +63,15 @@ test('component calls open as blocks and save back; the phrase editor offers eve
   await page.waitForFunction(() => document.querySelector('#status')!.textContent!.startsWith('Saved'));
   assert.equal(readFileSync(join(dir, 'buy.spec.ts'), 'utf8'), SPEC.replace("'ava'", "'bo'"));
 
+  // The code view is a CodeMirror editor; typing in it updates the spec text.
+  await page.click('#code');
+  await page.waitForSelector('#code-view .cm-editor');
+  await page.click('#code-view .cm-content');
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.type('// typed in CodeMirror');
+  assert.match(await page.inputValue('#code-text'), /\/\/ typed in CodeMirror$/);
+  await page.click('#code');
+
   // The phrase editor offers every sentence form of the grammar.
   const step = await page.evaluate(() => {
     const b = (window as any).pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_step');
