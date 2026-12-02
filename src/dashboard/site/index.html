@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlayBlocks dashboard</title>
+<link rel="stylesheet" href="style.css">
+<script src="sql-wasm.js"></script>
+</head>
+<body>
+<header>
+  <h1>PlayBlocks</h1>
+  <span id="sources" class="muted"></span>
+  <nav>
+    <button id="view-list" class="tab on" type="button">List</button>
+    <button id="view-timeline" class="tab" type="button">Timeline</button>
+  </nav>
+</header>
+<section id="filters" aria-label="Filters">
+  <label>Search <input id="f-text" type="search" placeholder="title or file"></label>
+  <label>Status <select id="f-status"><option value="">any</option><option value="passed">passed</option><option value="failed">failed</option><option value="skipped">skipped</option><option value="timedOut">timed out</option></select></label>
+  <label>Tag <select id="f-tag"><option value="">any</option></select></label>
+  <label>Entity <input id="f-entity" placeholder="account=ACC-1"></label>
+  <label>Error scope <select id="f-scope"><option value="">any</option><option value="universal">universal</option><option value="environmental">environmental</option><option value="entity">entity</option></select></label>
+  <label>Error text <input id="f-error" placeholder="contains"></label>
+  <label>Launch <select id="f-launch"><option value="">any</option></select></label>
+  <label>Commit <select id="f-commit"><option value="">any</option></select></label>
+  <label>Run <input id="f-run" placeholder="id fragment"></label>
+  <label>From <input id="f-from" type="datetime-local"></label>
+  <label>To <input id="f-to" type="datetime-local"></label>
+  <button id="f-clear" type="button">Clear</button>
+</section>
+<p id="message" role="status"></p>
+<main>
+  <section id="list-view">
+    <p id="count" class="muted"></p>
+    <table id="runs">
+      <thead><tr><th>Started</th><th>Test</th><th>Status</th><th>Time</th><th>Entities</th><th>Errors</th><th>Launch</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+  <section id="timeline-view" hidden>
+    <div class="controls">
+      <button id="play" type="button">Play</button>
+      <input id="cursor" type="range" min="0" max="1000" value="1000" aria-label="Time cursor">
+      <span id="cursor-time" class="muted"></span>
+    </div>
+    <p id="at-cursor"></p>
+    <div id="timeline"></div>
+    <ol id="events"></ol>
+  </section>
+  <aside id="detail" hidden></aside>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

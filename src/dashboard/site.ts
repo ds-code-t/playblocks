@@ -1,0 +1,118 @@
+// Building and serving the static dashboard.
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import { createRequire } from 'node:module';
+import { dirname, extname, join, normalize, resolve } from 'node:path';
+import { PbError } from '../registry/index.ts';
+import { buildIndex, type IndexStats } from './indexer.ts';
+
+export const SITE_DIR = join(dirname(import.meta.filename), 'site');
+const SITE_FILES = ['index.html', 'app.js', 'style.css'];
+
+function sqljsDir(): string {
+  const req = createRequire(import.meta.filename);
+  return dirname(req.resolve('sql.js/dist/sql-wasm.js'));
+}
+
+/** Write the static site (app, sql.js, index.db) into outDir. */
+export async function buildSite(resultsDir: string, outDir: string): Promise<IndexStats & { out: string }> {
+  mkdirSync(outDir, { recursive: true });
+  for (const f of SITE_FILES) copyFileSync(join(SITE_DIR, f), join(outDir, f));
+  const sq = sqljsDir();
+  for (const f of ['sql-wasm.js', 'sql-wasm.wasm']) copyFileSync(join(sq, f), join(outDir, f));
+  const stats = await buildIndex(resultsDir, join(outDir, 'index.db'));
+  return { ...stats, out: outDir };
+}
+
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.db': 'application/octet-stream',
+  '.json': 'application/json',
+  '.png': 'image/png',
+};
+
+/** A plain static file server (what GitHub Pages does), with Last-Modified for live refresh. */
+export function staticServer(root: string): Server {
+  return createServer((req, res) => {
+    const url = new URL(req.url ?? '/', 'http://x');
+    let path = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, '');
+    if (!path || path.endsWith('/')) path += 'index.html';
+    const file = resolve(root, path);
+    if (!file.startsWith(resolve(root)) || !existsSync(file) || statSync(file).isDirectory()) {
+      res.writeHead(404).end('not found');
+      return;
+    }
+    const st = statSync(file);
+    res.writeHead(200, {
+      'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
+      'last-modified': st.mtime.toUTCString(),
+      etag: `"${Math.round(st.mtimeMs)}-${st.size}"`,
+      'cache-control': 'no-cache',
+      'access-control-allow-origin': '*',
+      'content-length': st.size,
+    });
+    if (req.method === 'HEAD') res.end();
+    else res.end(readFileSync(file));
+  });
+}
+
+/** Signature of the records folder: changes when a launch or record is added or finished. */
+export function recordsSignature(resultsDir: string): string {
+  if (!existsSync(resultsDir)) return '';
+  return readdirSync(resultsDir)
+    .filter((d) => d !== 'exports')
+    .map((d) => {
+      const p = join(resultsDir, d);
+      try {
+        const l = statSync(join(p, 'launch.json'));
+        return `${d}:${l.mtimeMs}:${readdirSync(p).length}`;
+      } catch {
+        return d;
+      }
+    })
+    .sort()
+    .join('|');
+}
+
+export interface ServeOptions {
+  resultsDir: string;
+  outDir: string;
+  port?: number;
+  /** How often to check for new records (ms). */
+  every?: number;
+}
+
+/** Serve the dashboard and rebuild the index when records change. */
+export async function serveDashboard(
+  o: ServeOptions,
+): Promise<{ server: Server; url: string; stop: () => void }> {
+  if (!existsSync(SITE_DIR)) throw new PbError('E_STATE', `dashboard files are missing at ${SITE_DIR}`);
+  await buildSite(o.resultsDir, o.outDir);
+  let sig = recordsSignature(o.resultsDir);
+  let building = false;
+  const timer = setInterval(async () => {
+    const now = recordsSignature(o.resultsDir);
+    if (now === sig || building) return;
+    building = true;
+    try {
+      await buildIndex(o.resultsDir, join(o.outDir, 'index.db'));
+      sig = now;
+    } finally {
+      building = false;
+    }
+  }, o.every ?? 2000);
+  const server = staticServer(o.outDir);
+  await new Promise<void>((r) => server.listen(o.port ?? 0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+  return {
+    server,
+    url,
+    stop: () => {
+      clearInterval(timer);
+      server.close();
+    },
+  };
+}

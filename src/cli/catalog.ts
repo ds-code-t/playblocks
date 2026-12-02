@@ -15,6 +15,7 @@ export const MODULE_LOADERS: Record<string, Loader> = {
   snapshot: () => import('../snapshot/index.ts'),
   agent: () => import('../agent/index.ts'),
   mcp: () => import('../mcp/index.ts'),
+  dashboard: () => import('../dashboard/index.ts'),
 };
 
 /** First op-name segment -> owning module. */
@@ -44,6 +45,7 @@ export const PREFIX_OWNER: Record<string, string> = {
   logs: 'agent',
   host: 'agent',
   mcp: 'mcp',
+  dashboard: 'dashboard',
 };
 
 export async function loadRegistry(opWords?: string[]): Promise<Registry> {

@@ -1,0 +1,263 @@
+:root {
+  --ink: #1d2433;
+  --muted: #69738a;
+  --line: #e3e6ec;
+  --bg: #f7f8fa;
+  --ok: #1f8a4c;
+  --bad: #c0392b;
+  --warn: #b7791f;
+  --accent: #2f5bd3;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    14px / 1.45 system-ui,
+    -apple-system,
+    Segoe UI,
+    sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.7rem 1.2rem;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+h1 {
+  font-size: 1.1rem;
+  margin: 0;
+  letter-spacing: 0.02em;
+}
+nav {
+  margin-left: auto;
+  display: flex;
+  gap: 0.3rem;
+}
+.tab {
+  border: 1px solid var(--line);
+  background: #fff;
+  padding: 0.35rem 0.8rem;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.tab.on {
+  background: var(--ink);
+  color: #fff;
+  border-color: var(--ink);
+}
+.muted {
+  color: var(--muted);
+  font-size: 0.9em;
+}
+#filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.9rem;
+  padding: 0.7rem 1.2rem;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+#filters label {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.78rem;
+  color: var(--muted);
+  gap: 0.15rem;
+}
+#filters input,
+#filters select {
+  font: inherit;
+  color: var(--ink);
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  min-width: 8rem;
+}
+#filters button {
+  align-self: flex-end;
+}
+#message {
+  margin: 0.5rem 1.2rem;
+  color: var(--bad);
+}
+#message:empty {
+  display: none;
+}
+main {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1rem;
+  padding: 0.8rem 1.2rem;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  border: 1px solid var(--line);
+}
+th,
+td {
+  text-align: left;
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+th {
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+tbody tr {
+  cursor: pointer;
+}
+tbody tr:hover,
+tbody tr.sel {
+  background: #eef2fb;
+}
+.st {
+  display: inline-block;
+  padding: 0 0.45rem;
+  border-radius: 4px;
+  font-size: 0.8rem;
+}
+.st.passed {
+  background: #dcf3e5;
+  color: var(--ok);
+}
+.st.failed,
+.st.timedOut,
+.st.interrupted {
+  background: #fbe1de;
+  color: var(--bad);
+}
+.st.skipped {
+  background: #eceff4;
+  color: var(--muted);
+}
+.st.running {
+  background: #fff1d6;
+  color: var(--warn);
+}
+aside {
+  width: 30rem;
+  max-width: 45vw;
+  background: #fff;
+  border: 1px solid var(--line);
+  padding: 0.8rem 1rem;
+  align-self: start;
+  position: sticky;
+  top: 0.8rem;
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+}
+aside h2 {
+  font-size: 1rem;
+  margin: 0 0 0.3rem;
+}
+aside h3 {
+  font-size: 0.85rem;
+  margin: 1rem 0 0.3rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+aside ul {
+  margin: 0;
+  padding-left: 1rem;
+}
+aside pre {
+  white-space: pre-wrap;
+  background: #fff5f4;
+  padding: 0.5rem;
+  border-radius: 5px;
+  margin: 0.3rem 0;
+}
+.controls {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+#cursor {
+  flex: 1;
+}
+#timeline {
+  background: #fff;
+  border: 1px solid var(--line);
+  padding: 0.4rem 0;
+  position: relative;
+}
+.lane {
+  display: grid;
+  grid-template-columns: 14rem 1fr;
+  align-items: center;
+  min-height: 1.6rem;
+  cursor: pointer;
+}
+.lane:hover {
+  background: #f1f4fb;
+}
+.lane .name {
+  padding: 0 0.6rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85rem;
+}
+.track {
+  position: relative;
+  height: 1.1rem;
+}
+.bar {
+  position: absolute;
+  top: 0.15rem;
+  height: 0.8rem;
+  border-radius: 3px;
+  background: #c9d3ea;
+}
+.bar.passed {
+  background: #8fd0a9;
+}
+.bar.failed,
+.bar.timedOut {
+  background: #ec9b92;
+}
+.bar.running {
+  background: #f3cf82;
+}
+.mark {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 1.1rem;
+}
+.mark.entity {
+  background: var(--accent);
+}
+.mark.error {
+  background: var(--bad);
+  width: 3px;
+}
+.now {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--ink);
+  pointer-events: none;
+}
+#events {
+  background: #fff;
+  border: 1px solid var(--line);
+  margin-top: 0.5rem;
+  padding: 0.5rem 1.6rem;
+  font-size: 0.85rem;
+  max-height: 14rem;
+  overflow: auto;
+}

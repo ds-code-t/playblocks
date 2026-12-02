@@ -34,7 +34,7 @@
     "playblocks": "./dist/cli/bin.js"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-assets.ts",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "biome check src scripts",
     "format": "biome check --write src scripts",
@@ -54,6 +54,7 @@
     "typescript": "5.9.3"
   },
   "dependencies": {
-    "linkedom": "^0.18.15"
+    "linkedom": "^0.18.15",
+    "sql.js": "^1.13.0"
   }
 }

@@ -18,7 +18,8 @@
       "describe",
       "snapshot",
       "agent",
-      "mcp"
+      "mcp",
+      "dashboard"
     ]
   },
   "config": {
@@ -72,5 +73,9 @@
   "driver-windows": {
     "side": "library",
     "deps": ["registry", "driver", "snapshot"]
+  },
+  "dashboard": {
+    "side": "workbench",
+    "deps": ["registry", "record-tools"]
   }
 }

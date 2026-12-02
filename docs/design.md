@@ -366,3 +366,13 @@ Decisions made while building, recorded here so they stay reviewable.
 - Native paths use `AutomationId` when present, then `Name`, then a 1-based index among siblings of the same control type.
 - The snapshot engine never lets a generated ref collide with a ref the capture wrote, and any existing ref can be used directly as a query.
 - Real-Windows verification is pending: the PowerShell backend has not been run on Windows yet.
+
+### Phase 9: dashboard
+
+- The index is a SQLite file built with Node's `node:sqlite` (no dependency on the server side). The browser reads it with sql.js (MIT), the only new runtime dependency. The build writes to a temporary file and renames it, so a reader never sees a half-written index.
+- The app is plain HTML, CSS, and JavaScript in `src/dashboard/site/` (copied to `dist/` by `scripts/copy-assets.ts`); no framework and no bundler.
+- Filters live in the URL, so a filtered view can be shared as a link.
+- Live updates poll `index.db` with `HEAD` and compare the `ETag` (modification time and size), which is finer than `Last-Modified`.
+- Several sources (`?src=`) are queried one by one and their rows concatenated; the static server and GitHub Pages both allow cross-origin reads.
+- The timeline shows up to 200 runs as lanes; the cursor hides everything after it, counts running, passed, and failed runs at that moment, and lists the latest steps before it.
+- Publishing to GitHub Pages is documented as a recipe (`docs/recipes/dashboard-pages.md`) but not run, because AGENTS.md requires Dan's explicit approval to publish to GitHub and Pages must be enabled in the repository settings.

@@ -203,6 +203,15 @@ Done when: the same agent operations work on a Windows app such as Notepad.
 
 Done when: the same build shows local records and a published GitHub Pages site.
 
+### Phase 9 detailed scope
+
+- `dashboard` module (workbench side). Index builder: reads every launch and record and writes one SQLite file (`index.db`, built with Node's `node:sqlite`) with tables for launches, runs, steps, entities, errors, logs, calls, and tags. The index is always rebuildable from records.
+- One static web app (plain HTML and JavaScript, no framework) that loads `index.db` in the browser with sql.js (MIT, SQLite compiled to WebAssembly). Filters: tag, entity, error (scope and text), run, launch, time range, commit, status, and text. Views: a list with a detail panel (steps, errors, entities, logs, calls), and a rewindable timeline (lanes per test, a time cursor with play, events up to the cursor). Extra sources can be added with `?src=<url of another index.db>`, so a local dashboard can also read a shared one; rows from every source are merged.
+- `playblocks dashboard build [--out dir]` writes the static site (app, sql.js files, `index.db`). `playblocks dashboard serve [--port]` serves it locally, rebuilds the index when records change, and the page refreshes live.
+- A GitHub Actions recipe (`docs/recipes/dashboard-pages.md` and a manually triggered workflow file) publishes the built site to GitHub Pages. Publishing is not run as part of this build: AGENTS.md requires Dan's explicit approval to publish to GitHub, and Pages must be enabled in the repository settings. The "published GitHub Pages site" check is therefore **pending**; the end-to-end test serves the exact build from a plain static file server, as Pages does.
+- Tests: index contents from records; an end-to-end browser test of the built site (list, filters, detail, timeline, extra source, live refresh).
+- Status: local build verified in CI. **Pending:** publishing a GitHub Pages site (needs Dan's approval and Pages enabled).
+
 ## Phase 10: Workbench
 
 - `npx playblocks workbench` serves the GUI in a browser tab.
