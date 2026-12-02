@@ -18,6 +18,23 @@ export {
 } from './events.ts';
 export { type GitInfo, git, gitInfo } from './git.ts';
 export type { EntityRecord, EntityUse, ErrorRecord, LaunchRecord, RunRecord, StepRecord } from './model.ts';
+export {
+  addRun,
+  blob,
+  branchFiles,
+  branchFrom,
+  commitOnBranch,
+  filesAt,
+  history,
+  INLINE_LIMIT,
+  type Library,
+  launchDiff,
+  libraryFile,
+  openLibrary,
+  projectFiles,
+  restore,
+  snapshotLaunch,
+} from './library.ts';
 export { RESULTS_DIR } from './model.ts';
 export { posixLaunch, posixRecord, titlePathFileIndex, toPosix } from './paths.ts';
 export {

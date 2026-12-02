@@ -17,6 +17,8 @@ export interface LaunchRecord {
   config: Record<string, unknown>;
   counts?: Record<string, number>;
   rerunOf?: string;
+  /** The project library entry for this launch, when the library is on. */
+  library?: { commit?: string; versioned?: boolean; error?: string };
 }
 
 export interface StepRecord {

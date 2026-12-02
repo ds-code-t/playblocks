@@ -170,3 +170,57 @@ test('uses a secret', async () => {
   const twice = await cli(dir, 'records', 'rerun-cleanup', k.worktree);
   assert.equal((twice.items![0] as { already: boolean }).already, true);
 });
+
+test('with the library on, a launch and its runs go into the project library', async (t) => {
+  let doltlite = true;
+  try {
+    await import('@dolthub/doltlite' as string);
+  } catch {
+    doltlite = false;
+  }
+  const dir = freshProject(t, {
+    '.gitignore': 'node_modules\nplayblocks-results\ntest-results\n.playblocks\n',
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1, use: { screenshot: 'only-on-failure' } });\n",
+    'lib.spec.ts': `import { test, expect } from 'playblocks';
+test('fails with a screenshot', async ({ page }) => {
+  await page.setContent('<h1>Library</h1>');
+  expect(1).toBe(2);
+});
+`,
+    'package.json': '{ "type": "module" }\n',
+  });
+  sh(dir, 'init', '-q');
+  sh(dir, 'add', '-A');
+  sh(dir, 'commit', '-qm', 'base');
+  writeFileSync(join(dir, 'notes.txt'), 'uncommitted\n');
+  await assert.rejects(runTests(dir, {}, { ...process.env, PLAYBLOCKS_LIBRARY: '1' }), /1 failed/);
+  const results = join(dir, 'playblocks-results');
+  const launchId = readdirSync(results)[0];
+  const launch = JSON.parse(readFileSync(join(results, launchId, 'launch.json'), 'utf8'));
+  assert.equal(launch.library.versioned, doltlite);
+  const log = (await cli(dir, 'library', 'log')).items![0] as { launches: { id: string }[] };
+  assert.deepEqual(
+    log.launches.map((l) => l.id),
+    [launchId],
+  );
+  if (doltlite) {
+    const diff = (await cli(dir, 'library', 'diff', launchId)).items as { path: string; change: string }[];
+    assert.deepEqual(diff, [{ path: 'notes.txt', change: 'added' }]);
+  }
+  const restored = await cli(dir, 'library', 'restore', launchId, '--out', 'restored');
+  assert.ok(restored.ok, JSON.stringify(restored.err));
+  assert.equal(readFileSync(join(dir, 'restored', 'notes.txt'), 'utf8'), 'uncommitted\n');
+  const { DatabaseSync } = (await import(doltlite ? ('@dolthub/doltlite' as string) : 'node:sqlite')) as {
+    DatabaseSync: new (f: string) => { prepare(s: string): { get(): { n: number } }; close(): void };
+  };
+  const db = new DatabaseSync(join(dir, '.playblocks', 'library.db'));
+  assert.equal(
+    db.prepare("SELECT count(*) AS n FROM blobs WHERE type = 'image/png'").get().n,
+    1,
+    'the screenshot is inside',
+  );
+  db.close();
+  const ex = await cli(dir, 'library', 'export', '--out', 'lib.zip');
+  assert.ok(ex.ok && existsSync(join(dir, 'lib.zip')));
+});

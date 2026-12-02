@@ -29,6 +29,7 @@ export const PREFIX_OWNER: Record<string, string> = {
   test: 'config',
   resolve: 'template',
   records: 'record-tools',
+  library: 'record-tools',
   calls: 'calls',
   call: 'calls',
   describe: 'describe',

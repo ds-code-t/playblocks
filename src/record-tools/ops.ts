@@ -5,6 +5,7 @@ import { git, slug, zip, type ZipEntry } from '../records/index.ts';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import { recordHtml } from './html.ts';
 import { brief, findLaunch, findRecord, listLaunches, listRecords, recordDir, resultsDir } from './store.ts';
+import { libraryOps } from './library-ops.ts';
 import {
   discardRerunPath,
   linkDir,
@@ -301,4 +302,5 @@ export const ops: OpDef[] = [
   rerunCleanupOp,
   branchOp,
   exportOp,
+  ...libraryOps,
 ];

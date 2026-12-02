@@ -15,6 +15,7 @@ import { addSecret, maskDeep, maskText } from '../template/index.ts';
 import { type ErrorScope, eventsFile, hashSecret, type StampedEvent, shortHash, stepId } from './events.ts';
 import { gitInfo } from './git.ts';
 import type { EntityRecord, ErrorRecord, LaunchRecord, RunRecord, StepRecord } from './model.ts';
+import { addRun, type Library, openLibrary, snapshotLaunch } from './library.ts';
 import { RESULTS_DIR } from './model.ts';
 import { titlePathFileIndex, toPosix } from './paths.ts';
 
@@ -23,6 +24,11 @@ export interface ReporterOptions {
   outputDir?: string;
   /** Project root. Default: the folder of the Playwright config. */
   rootDir?: string;
+  /**
+   * Also keep the project library (.playblocks/library.db: the project as each launch ran it,
+   * and its runs). Off by default while it is a prototype; PLAYBLOCKS_LIBRARY=1 turns it on.
+   */
+  library?: boolean;
 }
 
 const ANSI = /\u001b\[[0-9;]*m/g;
@@ -73,6 +79,7 @@ interface AttemptState {
 
 export default class PlayBlocksReporter implements Reporter {
   readonly #opts: ReporterOptions;
+  #lib?: Promise<Library | undefined>;
   #launch!: LaunchRecord;
   #dir = '';
   #root = '';
@@ -155,6 +162,22 @@ export default class PlayBlocksReporter implements Reporter {
       }),
       rerunOf: process.env.PLAYBLOCKS_RERUN_OF || undefined,
     };
+    const useLibrary = process.env.PLAYBLOCKS_LIBRARY
+      ? process.env.PLAYBLOCKS_LIBRARY === '1'
+      : !!this.#opts.library;
+    if (useLibrary) {
+      const root = this.#root;
+      this.#lib = openLibrary(root)
+        .then((lib) => {
+          const s = snapshotLaunch(lib, { id, root, launch: { id } });
+          this.#launch.library = { commit: s.commit, versioned: lib.versioned };
+          return lib;
+        })
+        .catch((e) => {
+          this.#launch.library = { error: (e as Error).message };
+          return undefined;
+        });
+    }
     for (const t of suite.allTests()) {
       if (!this.#specText.has(t.location.file) && existsSync(t.location.file)) {
         this.#specText.set(t.location.file, maskText(readFileSync(t.location.file, 'utf8')));
@@ -318,13 +341,27 @@ export default class PlayBlocksReporter implements Reporter {
       rerunOf: this.#launch.rerunOf,
       tags: test.tags,
     };
-    writeFileSync(join(dir, 'record.json'), JSON.stringify(this.#mask(record), null, 1));
+    const masked = this.#mask(record);
+    writeFileSync(join(dir, 'record.json'), JSON.stringify(masked, null, 1));
+    if (this.#lib) {
+      const files = record.attachments
+        .filter((a) => a.file)
+        .map((a) => ({ file: join(dir, a.file!), type: a.type }));
+      this.#lib = this.#lib.then((lib) => {
+        if (lib) addRun(lib, masked as unknown as RunRecord & { [k: string]: unknown }, files);
+        return lib;
+      });
+    }
   }
 
-  onEnd(result: FullResult): void {
+  async onEnd(result: FullResult): Promise<void> {
     this.#launch.endedAt = new Date().toISOString();
     this.#launch.status = result.status;
     this.#launch.counts = this.#counts;
+    if (this.#lib) {
+      const lib = await this.#lib.catch(() => undefined);
+      lib?.close();
+    }
     this.#writeLaunch();
   }
 }

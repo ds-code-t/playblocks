@@ -311,6 +311,8 @@ Done when: the Notepad check passes on Dan's PC.
 
 Decided with Dan on 2026-12-02. It replaces the earlier idea of hidden Git commits on private refs. PlayBlocks never writes into the consumer's `.git`.
 
+- Survey done 2026-12-02: DoltLite stays the choice. The others found were servers or separate programs (Dolt, DumboDB, HeliosDB Nano), browser or in-memory only (temporal-db), document stores with experimental Node support (GoatDB), or key/value version-control layers without SQL (Nuska). `@dolthub/doltlite` 0.51 installs prebuilt on Linux and has prebuilt Windows and macOS binaries.
+- Prototype built 2026-12-02 (`src/records/library.ts`, `library` ops), off by default: `PLAYBLOCKS_LIBRARY=1` or the reporter option `library: true` turns it on. It becomes the default once CI passes on Ubuntu and Windows for a while. DoltLite has no `AS OF` queries, so the files at a launch come from `dolt_history_files`, and a branch is read by checking it out.
 - Step 0, before any code: survey the other options once more (embedded databases with history or branching that run in Node without a server, and ways to keep screenshots), and confirm DoltLite or report a better fit to Dan.
 - Store: one DoltLite file per project (`@dolthub/doltlite`, Apache-2.0 plus SQLite's public domain). It is a SQLite fork with commits, branches, merges, and diffs built in; it needs no server, and its API matches `node:sqlite`.
 - What it holds:
