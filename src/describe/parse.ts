@@ -15,6 +15,18 @@ export interface Description {
   text?: string;
   /** Exact text match (default) or contains ("containing"). */
   exact: boolean;
+  /** Other text matches: starting with, ending with, matching (a regular expression, whole name). */
+  match?: 'starts' | 'ends' | 'regex';
+  /** "exactly": case-sensitive (otherwise any case). */
+  caseSensitive?: boolean;
+  /** A query that narrows the matches ("where" followed by a quoted query). */
+  where?: string;
+  /** A named selector (@key) standing for the whole element. */
+  selector?: string;
+  /** "every": all matches (for actions that allow many). */
+  every?: boolean;
+  /** Spellings kept for writing the description back as it was typed. */
+  spelling?: { article?: string; textWord?: string };
   /** 1-based; -1 is last. */
   ordinal?: number;
   states: string[];
@@ -61,6 +73,8 @@ const REL_WORDS: Record<string, Relation> = {
   above: 'above',
   below: 'below',
   under: 'below',
+  following: 'after',
+  preceding: 'before',
 };
 
 export interface Token {
@@ -103,7 +117,13 @@ function parseHead(tokens: Token[], src: string): Description {
   const d: Description = { exact: true, states: [], context: [] };
   const words: string[] = [];
   let i = 0;
-  if (tokens[0] && !tokens[0].quoted && /^(the|a|an)$/i.test(tokens[0].text)) i++;
+  if (tokens[0] && !tokens[0].quoted && /^every$/i.test(tokens[0].text)) {
+    d.every = true;
+    i++;
+  } else if (tokens[0] && !tokens[0].quoted && /^(the|a|an)$/i.test(tokens[0].text)) {
+    if (tokens[0].text !== 'the') d.spelling = { article: tokens[0].text };
+    i++;
+  }
   for (; i < tokens.length; i++) {
     const t = tokens[i];
     if (t.quoted) {
@@ -111,7 +131,35 @@ function parseHead(tokens: Token[], src: string): Description {
       d.text = t.text;
       continue;
     }
+    if (t.text.startsWith('@') && t.text.length > 1) {
+      if (d.selector || words.length || d.text !== undefined)
+        throw new PbError('E_INPUT', `a named selector stands for the whole element: "${src}"`);
+      d.selector = t.text.slice(1);
+      continue;
+    }
     const w = t.text.toLowerCase();
+    if (w === 'where') {
+      const q = tokens[i + 1];
+      if (!q?.quoted) throw new PbError('E_INPUT', `"where" needs a quoted query in "${src}"`);
+      d.where = q.text;
+      i++;
+      continue;
+    }
+    if (w === 'exactly') {
+      d.caseSensitive = true;
+      continue;
+    }
+    if ((w === 'starting' || w === 'ending') && tokens[i + 1]?.text.toLowerCase() === 'with') {
+      d.exact = false;
+      d.match = w === 'starting' ? 'starts' : 'ends';
+      i++;
+      continue;
+    }
+    if (w === 'matching') {
+      d.exact = false;
+      d.match = 'regex';
+      continue;
+    }
     const ord = parseOrdinal(w);
     if (ord !== undefined && d.ordinal === undefined && !words.length) {
       d.ordinal = ord;
@@ -138,7 +186,7 @@ function parseHead(tokens: Token[], src: string): Description {
     }
     d.category = name;
   }
-  if (d.category === undefined && d.text === undefined) {
+  if (d.category === undefined && d.text === undefined && !d.selector && !d.where) {
     throw new PbError('E_INPUT', `"${src}" names no element`, {
       fix: 'add quoted text or a category, e.g. the "Save" Button',
     });
@@ -173,14 +221,30 @@ const ORD_TEXT = (n: number) =>
     ? 'last'
     : `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
 
+/** Quote text for a sentence: double quotes, with inner quotes and backslashes escaped. */
+export const quote = (s: string): string => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+
 /** Format a description back into words. */
 export function formatDescription(d: Description): string {
-  const parts = ['the'];
+  if (d.selector) return `${d.every ? 'every' : (d.spelling?.article ?? 'the')} @${d.selector}`;
+  const parts = [d.every ? 'every' : (d.spelling?.article ?? 'the')];
   if (d.ordinal !== undefined) parts.push(ORD_TEXT(d.ordinal));
   parts.push(...d.states);
-  if (d.text !== undefined && d.exact) parts.push(JSON.stringify(d.text));
+  if (d.caseSensitive) parts.push('exactly');
+  if (d.text !== undefined && d.exact) parts.push(quote(d.text));
   if (d.category) parts.push(d.category);
-  if (d.text !== undefined && !d.exact) parts.push('containing', JSON.stringify(d.text));
+  if (d.text !== undefined && !d.exact) {
+    const word =
+      d.match === 'starts'
+        ? 'starting with'
+        : d.match === 'ends'
+          ? 'ending with'
+          : d.match === 'regex'
+            ? 'matching'
+            : 'containing';
+    parts.push(word, quote(d.text));
+  }
+  if (d.where !== undefined) parts.push('where', quote(d.where));
   for (const c of d.context) parts.push(c.rel, formatDescription(c.target));
   return parts.join(' ');
 }

@@ -21,6 +21,9 @@ export {
 } from './data/index.ts';
 export { type Category, registerCategory } from './describe/index.ts';
 export {
+  actingAs,
+  type ActorDef,
+  defineActor,
   defineStep,
   expect,
   locateQuery,

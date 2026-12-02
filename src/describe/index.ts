@@ -6,6 +6,7 @@ export {
   type Description,
   formatDescription,
   parseDescription,
+  quote,
   type Relation,
   STATES,
   type Token,

@@ -1,6 +1,13 @@
 // Running reusable steps on a Playwright page. pb() is an ordinary function call that
 // wraps the plan in test.step, so reports show the sentence.
-import { expect, type Locator, type Page, type TestInfo, test as base } from '@playwright/test';
+import {
+  expect,
+  type FrameLocator,
+  type Locator,
+  type Page,
+  type TestInfo,
+  test as base,
+} from '@playwright/test';
 import { data, type Scope, step } from '../data/index.ts';
 import { type Description, getCategory } from '../describe/index.ts';
 import { recordEvent } from '../records/index.ts';
@@ -9,7 +16,19 @@ import { resolve } from '../template/index.ts';
 import { compileQuery, registerEngine } from './pagequery.ts';
 import { parseSentence, registerSentence, type StepAction, type Target } from './grammar.ts';
 
-export type StepMode = 'human' | 'full';
+import {
+  type StepMode,
+  hasSession,
+  registerTestSession,
+  type Session,
+  sessionFor,
+  currentActor,
+  setActor,
+  keyOf,
+  actorDef,
+  loadActorFiles,
+} from './session.ts';
+export type { StepMode };
 
 export interface PbOptions {
   page?: Page;
@@ -18,6 +37,12 @@ export interface PbOptions {
   timeout?: number;
   /** Report failures at the pb() call (default true). */
   box?: boolean;
+  /** A readable address for this step (data-model decisions 7, 8, 20). */
+  name?: string;
+  /** Free labels for filtering (data-model decision 20). */
+  tags?: string[];
+  /** The kind of step (plain by default; service for service calls). */
+  kind?: string;
 }
 
 const pages = new WeakMap<TestInfo, Page>();
@@ -34,6 +59,7 @@ function info(): TestInfo | undefined {
 export function usePage(page: Page, testInfo: TestInfo | undefined = info()): void {
   if (testInfo) pages.set(testInfo, page);
   else defaultPage = page;
+  registerTestSession(testInfo, page);
 }
 
 let defaultPage: Page | undefined;
@@ -47,22 +73,44 @@ export function currentPage(): Page | undefined {
 
 const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-function nameMatcher(text: string, exact: boolean): RegExp {
-  const t = escRe(String(resolve(text))).replace(/\s+/g, '\\s+');
-  return exact ? new RegExp(`^\\s*${t}\\s*$`, 'i') : new RegExp(t, 'i');
+function nameMatcher(text: string, exact: boolean, d?: Pick<Description, 'match' | 'caseSensitive'>): RegExp {
+  const raw = String(resolve(text));
+  const flags = d?.caseSensitive ? '' : 'i';
+  if (d?.match === 'regex') return new RegExp(`^(?:${raw})$`, flags);
+  const t = escRe(raw).replace(/\s+/g, '\\s+');
+  if (d?.match === 'starts') return new RegExp(`^\\s*${t}`, flags);
+  if (d?.match === 'ends') return new RegExp(`${t}\\s*$`, flags);
+  return exact ? new RegExp(`^\\s*${t}\\s*$`, flags) : new RegExp(t, flags);
 }
 
-type Root = Page | Locator;
-const pageOf = (r: Root): Page =>
-  'page' in r && typeof r.page === 'function' ? (r as Locator).page() : (r as Page);
+/** Where elements are looked for: a page, an element, or the inside of a frame. */
+export type Root = Page | Locator | FrameLocator;
 
 /** PlayBlocks' own layer (the Workbench overlay) is never a step's target. */
 export const OUTSIDE_OVERLAY = ':not([data-pb-overlay], [data-pb-overlay] *)';
 
+const isFrame = (d: Description) => !!d.category && /^i?frames?$/i.test(d.category.trim());
+
 function candidates(root: Root, d: Description, mode: StepMode): Locator {
+  if (d.selector) {
+    const loc = compileQuery(root as Page, `@${d.selector}`, (r, dd) => candidates(r, dd, mode));
+    return d.where ? loc.and(compileQuery(root as Page, d.where, (r, dd) => candidates(r, dd, mode))) : loc;
+  }
+  if (isFrame(d)) {
+    const all = root.locator('iframe, frame');
+    if (d.text === undefined) return all;
+    const v = String(resolve(d.text)).replace(/"/g, '\\"');
+    return root.locator(
+      `iframe[title="${v}" i], iframe[name="${v}" i], frame[title="${v}" i], frame[name="${v}" i]`,
+    );
+  }
+  if (!d.category && d.text === undefined && d.where)
+    return compileQuery(root as Page, d.where, (r, dd) => candidates(r, dd, mode)).and(
+      root.locator(OUTSIDE_OVERLAY),
+    );
   const cat = d.category ? getCategory(d.category) : undefined;
   if (d.category && !cat) throw new PbError('E_INPUT', `unknown element category "${d.category}"`);
-  const name = d.text !== undefined ? nameMatcher(d.text, d.exact) : undefined;
+  const name = d.text !== undefined ? nameMatcher(d.text, d.exact, d) : undefined;
   const st: Record<string, boolean> = {};
   for (const s of d.states) {
     if (s === 'checked') st.checked = true;
@@ -91,7 +139,8 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
     if (!name) throw new PbError('E_INPUT', 'an element without a category needs quoted text');
     loc = root.getByText(name);
   }
-  const page = pageOf(root);
+  // Filters come from the same root, so they stay in the same frame.
+  const page = { locator: (css: string) => root.locator(css) };
   for (const s of d.states) {
     const css = {
       required: '[required], [aria-required="true"]',
@@ -110,6 +159,7 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
       throw new PbError('E_UNSUPPORTED', `"${s}" needs a category such as Checkbox or Button`);
     }
   }
+  if (d.where) loc = loc.and(compileQuery(root as Page, d.where, (r, dd) => candidates(r, dd, mode)));
   return loc.and(page.locator(OUTSIDE_OVERLAY));
 }
 
@@ -175,13 +225,20 @@ async function pick(loc: Locator, d: Description, page: Page, mode: StepMode): P
   return loc.nth(idx[at]);
 }
 
-/** Resolve an element description to a Playwright locator. */
-export async function locate(page: Page, d: Description, mode: StepMode = 'human'): Promise<Locator> {
-  let root: Root = page;
+/** Resolve an element description to a Playwright locator (under root, if given). */
+export async function locate(
+  page: Page,
+  d: Description,
+  mode: StepMode = 'human',
+  start: Root = page,
+): Promise<Locator> {
+  let root: Root = start;
   for (const c of d.context.filter((x) => x.rel === 'in')) {
-    root = (await locate(page, c.target, mode)).first();
+    const inner = (await locate(page, c.target, mode, root)).first();
+    root = isFrame(c.target) ? inner.contentFrame() : inner;
   }
-  return pick(candidates(root, d, mode), d, page, mode);
+  const loc = candidates(root, d, mode);
+  return d.every ? loc : pick(loc, d, page, mode);
 }
 
 /** Expand collapsed ancestors the way a person would, so the element can be seen. */
@@ -216,21 +273,28 @@ interface RunCtx {
   timeout?: number;
   caller: Scope;
   prev?: Locator;
+  /** The element or frame a leading context phrase scoped the following phrases to. */
+  root?: Root;
+  session?: Session;
+  ti?: TestInfo;
 }
 
 const text = (v?: string) => String(resolve(v ?? ''));
 
-async function targetOf(a: StepAction, ctx: RunCtx): Promise<Locator> {
-  const t = a.target as Target;
+async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
   if ('it' in t) {
     if (!ctx.prev) throw new PbError('E_INPUT', '"it" has nothing to refer to');
     return ctx.prev;
   }
-  const loc = await locate(ctx.page, t, ctx.mode);
-  if (ctx.mode === 'human') {
+  return locate(ctx.page, t, mode, ctx.root ?? ctx.page);
+}
+
+async function targetOf(t: Target, ctx: RunCtx): Promise<Locator> {
+  const loc = await find(t, ctx);
+  if (ctx.mode === 'human' && !('it' in t)) {
     // Collapsed content is hidden from the accessibility tree until a person opens it:
     // find it with hidden elements included, expand what a person would, then act.
-    if ((await loc.count()) === 0) await revealLocator(await locate(ctx.page, t, 'full'));
+    if ((await loc.count()) === 0) await revealLocator(await find(t, ctx, 'full'));
     else await revealLocator(loc);
   }
   return loc;
@@ -247,165 +311,613 @@ export interface StepContext {
 
 /**
  * Add a project sentence. The pattern must match a whole phrase; capture groups are
- * passed to the handler. Example:
+ * passed to the handler. A sentence the built-in grammar also reads is an error unless
+ * { override: true } is given. Example:
  *   defineStep(/log in as "(.+)"/, async ({ page }, user) => { ... });
  */
-export function defineStep(pattern: RegExp, fn: (ctx: StepContext, ...args: string[]) => unknown): void {
+export function defineStep(
+  pattern: RegExp,
+  fn: (ctx: StepContext, ...args: string[]) => unknown,
+  opts: { override?: boolean } = {},
+): void {
   const name = `custom:${pattern.source}`;
-  registerSentence(name, pattern);
+  registerSentence(name, pattern, opts);
   handlers.set(name, fn);
 }
 
+/** Normalize key names a person types (enter -> Enter, ctrl+a -> Control+a). */
+export function keyName(k: string): string {
+  const names: Record<string, string> = {
+    enter: 'Enter',
+    return: 'Enter',
+    tab: 'Tab',
+    escape: 'Escape',
+    esc: 'Escape',
+    space: 'Space',
+    backspace: 'Backspace',
+    delete: 'Delete',
+    del: 'Delete',
+    up: 'ArrowUp',
+    down: 'ArrowDown',
+    left: 'ArrowLeft',
+    right: 'ArrowRight',
+    arrowup: 'ArrowUp',
+    arrowdown: 'ArrowDown',
+    arrowleft: 'ArrowLeft',
+    arrowright: 'ArrowRight',
+    home: 'Home',
+    end: 'End',
+    pageup: 'PageUp',
+    pagedown: 'PageDown',
+    ctrl: 'Control',
+    control: 'Control',
+    shift: 'Shift',
+    alt: 'Alt',
+    meta: 'Meta',
+    cmd: 'Meta',
+    command: 'Meta',
+    controlormeta: 'ControlOrMeta',
+    insert: 'Insert',
+  };
+  return k
+    .split('+')
+    .map((p) => names[p.toLowerCase()] ?? (/^f\d+$/i.test(p) ? p.toUpperCase() : p))
+    .join('+');
+}
+/** A key sequence: "Control+A Backspace" presses two chords in turn. */
+const keySeq = (v: string) => (/^\s*$/.test(v) ? [' '] : v.trim().split(/\s+/).map(keyName));
+
+function compare(op: StepAction['op'], left: unknown, right: unknown, numeric: boolean): boolean {
+  const ln = Number(left);
+  const rn = Number(right);
+  const L = String(left);
+  const R = String(right);
+  switch (op ?? 'is') {
+    case 'is':
+    case 'equals':
+      return numeric ? ln === rn : L === R;
+    case 'contains':
+      return L.includes(R);
+    case 'starts':
+      return L.startsWith(R);
+    case 'ends':
+      return L.endsWith(R);
+    case 'matches':
+      return new RegExp(`^(?:${R})$`).test(L);
+    case 'gt':
+      return ln > rn;
+    case 'gte':
+      return ln >= rn;
+    case 'lt':
+      return ln < rn;
+    case 'lte':
+      return ln <= rn;
+  }
+}
+
+function textMatcher(op: StepAction['op'], v: string): string | RegExp {
+  if (op === 'starts') return new RegExp(`^\\s*${escRe(v)}`);
+  if (op === 'ends') return new RegExp(`${escRe(v)}\\s*$`);
+  if (op === 'matches') return new RegExp(`^(?:${v})$`);
+  if (op === 'contains') return new RegExp(escRe(v));
+  return v;
+}
+
+async function checkState(
+  e: typeof expect,
+  loc: Locator,
+  st: string,
+  not: boolean,
+  timeout?: number,
+): Promise<void> {
+  const x = not ? e(loc).not : e(loc);
+  const poll = (fn: (el: Element) => boolean) =>
+    (not
+      ? e.poll(() => loc.evaluate(fn), { timeout }).not
+      : e.poll(() => loc.evaluate(fn), { timeout })
+    ).toBe(true);
+  switch (st) {
+    case 'visible':
+      return x.toBeVisible({ timeout });
+    case 'hidden':
+      return x.toBeHidden({ timeout });
+    case 'enabled':
+      return x.toBeEnabled({ timeout });
+    case 'disabled':
+      return x.toBeDisabled({ timeout });
+    case 'checked':
+      return x.toBeChecked({ timeout });
+    case 'unchecked':
+      return (not ? e(loc) : e(loc).not).toBeChecked({ timeout });
+    case 'focused':
+      return x.toBeFocused({ timeout });
+    case 'editable':
+      return x.toBeEditable({ timeout });
+    case 'readonly':
+      return (not ? e(loc) : e(loc).not).toBeEditable({ timeout });
+    case 'empty':
+      return x.toBeEmpty({ timeout });
+    case 'expanded':
+      return poll(
+        (el) =>
+          el.getAttribute('aria-expanded') === 'true' ||
+          (el.tagName === 'DETAILS' && (el as HTMLDetailsElement).open),
+      );
+    case 'collapsed':
+      return poll(
+        (el) =>
+          el.getAttribute('aria-expanded') === 'false' ||
+          (el.tagName === 'DETAILS' && !(el as HTMLDetailsElement).open),
+      );
+    case 'required':
+      return poll(
+        (el) => (el as HTMLInputElement).required === true || el.getAttribute('aria-required') === 'true',
+      );
+    case 'selected':
+      return poll(
+        (el) => (el as HTMLOptionElement).selected === true || el.getAttribute('aria-selected') === 'true',
+      );
+  }
+  throw new PbError('E_INPUT', `unknown state "${st}"`);
+}
+
+async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
+  const { page } = ctx;
+  const timeout = ctx.timeout;
+  const e = a.check === 'verify' ? expect.soft : expect;
+  const not = !!a.not;
+  const v = a.value !== undefined ? text(a.value) : undefined;
+  switch (a.expect) {
+    case 'title':
+    case 'url': {
+      const m = a.op === 'is' || !a.op ? v! : textMatcher(a.op, v!);
+      const x = not ? e(page).not : e(page);
+      if (a.expect === 'title') await x.toHaveTitle(m, { timeout });
+      else await x.toHaveURL(m, { timeout });
+      return;
+    }
+    case 'compare': {
+      const left = resolve(a.subject ?? '');
+      const right = resolve(a.value ?? '');
+      const numeric =
+        ['gt', 'gte', 'lt', 'lte'].includes(a.op ?? '') ||
+        (a.numbers?.includes('value') ?? false) ||
+        (typeof left === 'number' && typeof right === 'number');
+      if (numeric && (Number.isNaN(Number(left)) || Number.isNaN(Number(right))))
+        throw new PbError(
+          'E_INPUT',
+          `cannot compare as numbers: ${JSON.stringify(left)} and ${JSON.stringify(right)}`,
+        );
+      const ok = compare(a.op, left, right, numeric);
+      e(
+        ok !== not,
+        `${JSON.stringify(left)} ${not ? 'not ' : ''}${a.op ?? 'is'} ${JSON.stringify(right)}`,
+      ).toBe(true);
+      return;
+    }
+    case 'dialog': {
+      const s = ctx.session;
+      await e
+        .poll(() => s?.lastDialog ?? '', { timeout, message: 'the last dialog message' })
+        [a.op === 'contains' ? 'toContain' : 'toBe'](v!);
+      return;
+    }
+    case 'none': {
+      const loc = (await find(a.target!, ctx)).filter({ visible: true });
+      await e(loc).toHaveCount(0, { timeout });
+      return;
+    }
+    case 'count': {
+      const loc = await find(a.target!, ctx);
+      const n = Number(text(a.value));
+      if (!a.op || a.op === 'is') await (not ? e(loc).not : e(loc)).toHaveCount(n, { timeout });
+      else {
+        const p = e.poll(() => loc.count(), { timeout });
+        const m = {
+          gt: 'toBeGreaterThan',
+          gte: 'toBeGreaterThanOrEqual',
+          lt: 'toBeLessThan',
+          lte: 'toBeLessThanOrEqual',
+        }[a.op as 'gt'];
+        await (p as unknown as Record<string, (n: number) => Promise<void>>)[m](n);
+      }
+      return;
+    }
+  }
+  const loc = await find(a.target!, ctx);
+  ctx.prev = loc;
+  const x = not ? e(loc).not : e(loc);
+  switch (a.expect) {
+    case 'exists':
+      return x.toBeAttached({ timeout });
+    case 'contains':
+      return x.toContainText(v!, { timeout });
+    case 'text':
+      return x.toHaveText(textMatcher(a.op, v!), { timeout });
+    case 'value':
+      return x.toHaveValue(v!, { timeout });
+  }
+  return checkState(e, loc, a.expect!, not, timeout);
+}
+
+/** The scope a save goes to (data-model decision 5). */
+function saveScope(ctx: RunCtx, to: StepAction['saveTo']): Scope {
+  const c = ctx.caller;
+  switch (to ?? 'step') {
+    case 'step':
+      return c;
+    case 'parent':
+      return c.kind === 'step' && c.parent ? c.parent : c;
+    case 'test':
+      return c.find('test') ?? c;
+    case 'run':
+      // Run values are read-only in workers; the run layer is the worker's shared scope.
+      return c.find('worker') ?? c.find('test') ?? c;
+    case 'override':
+      throw new PbError('E_UNSUPPORTED', 'saving to the override layer is not supported yet', {
+        fix: 'save to the run or the test',
+      });
+  }
+}
+
+async function pageForActor(a: StepAction, ctx: RunCtx): Promise<void> {
+  if (!a.actor) return;
+  const key = keyOf(a.actor);
+  setActor(ctx.ti, key);
+  await useActor(ctx, key);
+}
+
+async function useActor(ctx: RunCtx, key: string): Promise<void> {
+  if (key === 'me' && !ctx.ti) return;
+  const s = await sessionFor(ctx.ti, key, loginRunner(ctx));
+  if (s !== ctx.session) {
+    ctx.session = s;
+    ctx.page = s.current;
+    ctx.prev = undefined;
+    ctx.root = undefined;
+    const def = actorDef(key);
+    if (def?.mode) ctx.mode = def.mode;
+  }
+}
+
+function loginRunner(ctx: RunCtx) {
+  return async (sentence: string, s: Session, def: ReturnType<typeof actorDef>, check: boolean) => {
+    return step(`${check ? 'check login of' : 'log in as'} ${s.name}: ${sentence}`, async () => {
+      // The actor's settings are a value in this step's layer: {{actor.credentials.user}}.
+      data.set('actor', def ?? {});
+      const sub: RunCtx = {
+        ...ctx,
+        page: s.current,
+        session: s,
+        prev: undefined,
+        root: undefined,
+        caller: data.scope,
+      };
+      const plan = parseSentence(sentence);
+      if (check) return testPlan(plan.actions, sub, 2000, true);
+      for (const x of plan.actions) await runAction(x, sub);
+      return true;
+    });
+  };
+}
+
+/** Run every action of a plan in order; dialog phrases are armed before the actions they follow. */
+async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> {
+  let result: unknown;
+  for (let i = 0; i < actions.length; i++) {
+    const a = actions[i];
+    // "click X and accept the Dialog": arm the handler before the click.
+    const next = actions[i + 1];
+    if (next?.verb === 'dialog' && a.verb !== 'dialog') {
+      await pageForActor(next.actor ? next : a, ctx);
+      if (ctx.session)
+        ctx.session.armed = {
+          action: next.dialog!,
+          text: next.value !== undefined ? text(next.value) : undefined,
+        };
+      result = await runAction(a, ctx);
+      i++;
+      continue;
+    }
+    result = await runAction(a, ctx);
+  }
+  return result;
+}
+
 async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
-  const { page, mode } = ctx;
+  await pageForActor(a, ctx);
+  const { mode } = ctx;
+  const page = ctx.page;
   const timeout = ctx.timeout;
   const human = mode === 'human';
-  if (a.verb === 'custom') {
-    const fn = handlers.get(a.custom!)!;
-    const { parseDescription } = await import('../describe/index.ts');
-    return fn(
-      { page, mode, locate: (d) => locate(page, parseDescription(d), mode) },
-      ...(a.args ?? []).map((x) => text(x)),
-    );
-  }
-  if (a.verb === 'navigate') {
-    await page.goto(text(a.value));
-    return;
-  }
-  if (a.verb === 'wait' && a.ms !== undefined) {
-    await page.waitForTimeout(a.ms);
-    return;
-  }
-  if (a.verb === 'scroll' && !a.target) {
-    await page.mouse.wheel(0, (a.direction === 'up' ? -1 : 1) * (a.amount ?? 600));
-    return;
-  }
-  if (a.verb === 'press' && !a.target) {
-    await page.keyboard.press(text(a.value));
-    return;
-  }
-  if (a.verb === 'assert' && (a.expect === 'title' || a.expect === 'url')) {
-    const e = a.check === 'verify' ? expect.soft : expect;
-    const v = text(a.value);
-    const m = a.op === 'is' ? v : new RegExp(escRe(v));
-    if (a.expect === 'title') await e(page).toHaveTitle(m, { timeout });
-    else await e(page).toHaveURL(a.op === 'is' ? v : new RegExp(escRe(v)), { timeout });
-    return;
-  }
-  if (a.verb === 'save' && !a.target) {
-    const v = resolve(a.value ?? '');
-    ctx.caller.set(a.saveAs!, v);
-    return v;
-  }
-  if (a.verb === 'wait') {
-    const t = a.target as Target;
-    const loc = 'it' in t ? ctx.prev! : await locate(page, t, mode);
-    await loc.first().waitFor({ state: a.gone ? 'hidden' : 'visible', timeout });
-    ctx.prev = loc;
-    return;
-  }
-  const loc = await targetOf(a, ctx);
-  ctx.prev = loc;
   switch (a.verb) {
-    case 'click':
-      if (!human && !(await loc.isVisible())) return loc.dispatchEvent('click');
-      return loc.click({ timeout });
-    case 'dblclick':
-      return loc.dblclick({ timeout });
-    case 'rightclick':
-      return loc.click({ button: 'right', timeout });
-    case 'hover':
-      return loc.hover({ timeout });
-    case 'enter':
-      if (human) {
-        await loc.click({ timeout });
-        await loc.press('End');
-        return loc.pressSequentially(text(a.value), { timeout });
-      }
-      return loc.fill((await loc.inputValue({ timeout })) + text(a.value), { timeout });
-    case 'overwrite':
-      if (human) {
-        await loc.click({ timeout });
-        await loc.press('ControlOrMeta+a');
-        return loc.pressSequentially(text(a.value), { timeout });
-      }
-      return loc.fill(text(a.value), { timeout });
-    case 'clear':
-      if (human) {
-        await loc.click({ timeout });
-        await loc.press('ControlOrMeta+a');
-        return loc.press('Backspace');
-      }
-      return loc.fill('', { timeout });
-    case 'select':
-      await loc.selectOption({ label: text(a.value) }, { timeout });
+    case 'custom': {
+      const fn = handlers.get(a.custom!)!;
+      const { parseDescription } = await import('../describe/index.ts');
+      return fn(
+        { page, mode, locate: (d) => locate(page, parseDescription(d), mode) },
+        ...(a.args ?? []).map((x) => text(x)),
+      );
+    }
+    case 'navigate':
+      await page.goto(text(a.value));
       return;
-    case 'check':
-      return loc.check({ timeout, force: !human });
-    case 'uncheck':
-      return loc.uncheck({ timeout, force: !human });
-    case 'press':
-      return loc.press(text(a.value), { timeout });
+    case 'back':
+      await page.goBack();
+      return;
+    case 'forward':
+      await page.goForward();
+      return;
+    case 'reload':
+      await page.reload();
+      return;
+    case 'open':
+      throw new PbError(
+        'E_UNSUPPORTED',
+        `"open the ... App" needs a desktop session; the browser driver cannot open apps`,
+      );
+    case 'run':
+      throw new PbError('E_UNSUPPORTED', 'the run step arrives with the data model (Phase 23.8)');
+    case 'context': {
+      const t = a.target as Description;
+      if (t.category && /^(tab|window)s?$/i.test(t.category.trim()) && t.text !== undefined) {
+        await switchTab(ctx, text(t.text));
+        return;
+      }
+      const loc = (await targetOf(a.target!, ctx)).first();
+      ctx.root = isFrame(t) ? loc.contentFrame() : loc;
+      ctx.prev = undefined;
+      return;
+    }
+    case 'dialog':
+      if (!ctx.session) throw new PbError('E_STATE', "dialogs need PlayBlocks' test (or usePage)");
+      ctx.session.armed = { action: a.dialog!, text: a.value !== undefined ? text(a.value) : undefined };
+      return;
+    case 'switch':
+      if (a.tab) {
+        const s = ctx.session;
+        if (!s) throw new PbError('E_STATE', "switching tabs needs PlayBlocks' test (or usePage)");
+        if (a.tab === 'new') {
+          const others = s.pages.filter((p) => p !== s.current);
+          let target = others.at(-1);
+          if (!target) target = await s.context.waitForEvent('page', { timeout: timeout ?? 5000 });
+          await target.waitForLoadState();
+          s.current = target;
+        } else {
+          const prev = [...s.history].reverse().find((p) => p !== s.current && s.pages.includes(p));
+          if (!prev) throw new PbError('E_NOT_FOUND', 'there is no previous tab');
+          s.current = prev;
+        }
+        s.history.push(s.current);
+        await s.current.bringToFront();
+        ctx.page = s.current;
+        ctx.root = undefined;
+        return;
+      }
+      await switchTab(ctx, text(a.value), true);
+      return;
+    case 'close': {
+      const s = ctx.session;
+      if (a.kind === 'app') throw new PbError('E_UNSUPPORTED', 'closing an app needs a desktop session');
+      if (a.value !== undefined) await switchTab(ctx, text(a.value));
+      const p = ctx.page;
+      await p.close();
+      if (s) {
+        ctx.page = s.current;
+        await s.current.bringToFront().catch(() => {});
+      }
+      ctx.root = undefined;
+      return;
+    }
+    case 'wait':
+      if (a.ms !== undefined) return page.waitForTimeout(a.ms);
+      if (a.loading) {
+        const busy = page.locator(
+          '[aria-busy="true"], [role="progressbar"], .loading, .spinner, [data-loading="true"]',
+        );
+        await expect(busy.filter({ visible: true })).toHaveCount(0, {
+          timeout: a.timeout ?? timeout ?? 30_000,
+        });
+        return;
+      }
+      {
+        const loc = await find(a.target!, ctx);
+        await loc.first().waitFor({ state: a.gone ? 'hidden' : 'visible', timeout: a.timeout ?? timeout });
+        ctx.prev = loc;
+      }
+      return;
     case 'scroll':
-      if (human) {
-        for (
-          let k = 0;
-          k < 30 &&
-          !(await loc.first().evaluate((e) => {
-            const r = e.getBoundingClientRect();
-            return r.top >= 0 && r.bottom <= innerHeight;
-          }));
-          k++
-        ) {
-          const up = await loc.first().evaluate((e) => e.getBoundingClientRect().top < 0);
-          await page.mouse.wheel(0, up ? -300 : 300);
-          await page.waitForTimeout(30);
+      if (!a.target) {
+        await page.mouse.wheel(0, (a.direction === 'up' ? -1 : 1) * (a.amount ?? 600));
+        return;
+      }
+      break;
+    case 'press':
+      if (!a.target) {
+        for (let k = 0; k < (a.times ?? 1); k++)
+          for (const key of keySeq(text(a.value))) await page.keyboard.press(key);
+        return;
+      }
+      break;
+    case 'type':
+      if (human) await page.keyboard.type(text(a.value));
+      else await page.keyboard.insertText(text(a.value));
+      return;
+    case 'assert':
+      return runCheck(a, ctx);
+    case 'save':
+      if (!a.target) {
+        const v = resolve(a.value ?? '');
+        saveScope(ctx, a.saveTo).set(a.saveAs!, v);
+        return v;
+      }
+      if (a.expect === 'count') {
+        const n = await (await find(a.target, ctx)).count();
+        saveScope(ctx, a.saveTo).set(a.saveAs!, n);
+        return n;
+      }
+      break;
+  }
+  const loc = await targetOf(a.target!, ctx);
+  ctx.prev = loc;
+  const act = async (l: Locator): Promise<unknown> => {
+    switch (a.verb) {
+      case 'click':
+        if (!human && !(await l.isVisible())) return l.dispatchEvent('click');
+        return l.click({ timeout });
+      case 'dblclick':
+        return l.dblclick({ timeout });
+      case 'rightclick':
+        return l.click({ button: 'right', timeout });
+      case 'hover':
+        return l.hover({ timeout });
+      case 'enter':
+        if (human) {
+          await l.click({ timeout });
+          await l.press('End');
+          return l.pressSequentially(text(a.value), { timeout });
+        }
+        return l.fill((await l.inputValue({ timeout })) + text(a.value), { timeout });
+      case 'overwrite':
+        if (human) {
+          await l.click({ timeout });
+          await l.press('ControlOrMeta+a');
+          return l.pressSequentially(text(a.value), { timeout });
+        }
+        return l.fill(text(a.value), { timeout });
+      case 'clear':
+        if (human) {
+          await l.click({ timeout });
+          await l.press('ControlOrMeta+a');
+          return l.press('Backspace');
+        }
+        return l.fill('', { timeout });
+      case 'select': {
+        const opts = (a.values ?? [a.value ?? '']).map((x) => text(x));
+        const native = await l.evaluate((e) => e.tagName === 'SELECT').catch(() => false);
+        if (native)
+          return l.selectOption(
+            opts.map((label) => ({ label })),
+            { timeout },
+          );
+        // A custom dropdown: open it the way a person would, then pick each option by name.
+        for (const o of opts) {
+          await l.click({ timeout });
+          const opt = l
+            .page()
+            .getByRole('option', { name: o, exact: true })
+            .or(l.page().getByRole('menuitem', { name: o, exact: true }));
+          await opt.first().click({ timeout });
         }
         return;
       }
-      return loc.scrollIntoViewIfNeeded({ timeout });
-    case 'attach':
-      return loc.setInputFiles(text(a.value), { timeout });
-    case 'save': {
-      const v = await loc.evaluate((e) => {
-        const el = e as HTMLInputElement;
-        return ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)
-          ? el.value
-          : // biome-ignore lint/performance/useDomNodeTextContent: `save` keeps the rendered text a person sees (no hidden text, CSS-applied whitespace and case)
-            (el as HTMLElement).innerText.trim();
-      });
-      ctx.caller.set(a.saveAs!, v);
-      return v;
-    }
-    case 'assert': {
-      const e = a.check === 'verify' ? expect.soft : expect;
-      const v = a.value !== undefined ? text(a.value) : undefined;
-      switch (a.expect) {
-        case 'visible':
-          return e(loc).toBeVisible({ timeout });
-        case 'hidden':
-          return e(loc).toBeHidden({ timeout });
-        case 'enabled':
-          return e(loc).toBeEnabled({ timeout });
-        case 'disabled':
-          return e(loc).toBeDisabled({ timeout });
-        case 'checked':
-          return e(loc).toBeChecked({ timeout });
-        case 'unchecked':
-          return e(loc).not.toBeChecked({ timeout });
-        case 'focused':
-          return e(loc).toBeFocused({ timeout });
-        case 'contains':
-          return e(loc).toContainText(v!, { timeout });
-        case 'text':
-          return e(loc).toHaveText(v!, { timeout });
-        case 'value':
-          return e(loc).toHaveValue(v!, { timeout });
+      case 'check':
+        return l.check({ timeout, force: !human });
+      case 'uncheck':
+        return l.uncheck({ timeout, force: !human });
+      case 'press':
+        for (let k = 0; k < (a.times ?? 1); k++)
+          for (const key of keySeq(text(a.value))) await l.press(key, { timeout });
+        return;
+      case 'scroll':
+        if (human) {
+          for (
+            let k = 0;
+            k < 30 &&
+            !(await l.first().evaluate((e) => {
+              const r = e.getBoundingClientRect();
+              return r.top >= 0 && r.bottom <= innerHeight;
+            }));
+            k++
+          ) {
+            const up = await l.first().evaluate((e) => e.getBoundingClientRect().top < 0);
+            await page.mouse.wheel(0, up ? -300 : 300);
+            await page.waitForTimeout(30);
+          }
+          return;
+        }
+        return l.scrollIntoViewIfNeeded({ timeout });
+      case 'drag': {
+        const to = await targetOf(a.to!, ctx);
+        return l.dragTo(to, { timeout });
       }
-      throw new PbError('E_INPUT', `unknown check "${a.expect}"`);
+      case 'attach':
+        return l.setInputFiles(text(a.value), { timeout });
+      case 'save': {
+        const v = await l.evaluate((e) => {
+          const el = e as HTMLInputElement;
+          return ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)
+            ? el.value
+            : // biome-ignore lint/performance/useDomNodeTextContent: `save` keeps the rendered text a person sees (no hidden text, CSS-applied whitespace and case)
+              (el as HTMLElement).innerText.trim();
+        });
+        saveScope(ctx, a.saveTo).set(a.saveAs!, v);
+        return v;
+      }
+    }
+    throw new PbError('E_INPUT', `unknown action "${a.verb}"`);
+  };
+  const t = a.target as Target;
+  if (!('it' in t) && (t as Description).every) {
+    const n = await loc.count();
+    if (!n) throw new PbError('E_NOT_FOUND', 'no element matches');
+    // Act from the last match back, so removing an element does not shift the ones left.
+    for (let i = n - 1; i >= 0; i--) await act(loc.nth(i));
+    return;
+  }
+  return act(loc);
+}
+
+async function switchTab(ctx: RunCtx, title: string, stay = false): Promise<void> {
+  const s = ctx.session;
+  if (!s) throw new PbError('E_STATE', "switching tabs needs PlayBlocks' test (or usePage)");
+  const want = title.toLowerCase();
+  let found: Page | undefined;
+  await expect
+    .poll(
+      async () => {
+        for (const p of s.pages)
+          if ((await p.title().catch(() => '')).toLowerCase().includes(want)) return (found = p) && true;
+        return false;
+      },
+      { timeout: ctx.timeout ?? 5000, message: `a tab titled "${title}"` },
+    )
+    .toBe(true);
+  if (stay) {
+    s.current = found!;
+    s.history.push(found!);
+    await found!.bringToFront();
+  }
+  ctx.page = found!;
+  ctx.root = undefined;
+}
+
+/** Evaluate check phrases without failing: true when every check passes. */
+async function testPlan(
+  actions: StepAction[],
+  ctx: RunCtx,
+  timeout = 1000,
+  allowActions = false,
+): Promise<boolean> {
+  for (const a of actions) {
+    if (a.verb !== 'assert' && a.verb !== 'context' && !allowActions)
+      throw new PbError(
+        'E_INPUT',
+        'pb.test() takes check sentences only, for example: the "Error" Text is visible',
+      );
+    try {
+      await pageForActor(a, ctx);
+      if (a.verb !== 'assert') {
+        await runAction(a, ctx);
+        continue;
+      }
+      await runCheck({ ...a, check: 'ensure' }, { ...ctx, timeout: ctx.timeout ?? timeout });
+    } catch (e) {
+      if (e instanceof PbError && (e.code === 'E_INPUT' || e.code === 'E_UNSUPPORTED')) throw e;
+      return false;
     }
   }
-  throw new PbError('E_INPUT', `unknown action "${a.verb}"`);
+  return true;
 }
 
 /**
@@ -421,6 +933,31 @@ export function locateQuery(query: string, opts: { page?: Page; mode?: StepMode 
 
 void registerEngine();
 
+async function newCtx(
+  opts: { page?: Page; mode?: StepMode; timeout?: number },
+  ti: TestInfo | undefined,
+  first?: StepAction,
+): Promise<RunCtx> {
+  const page = opts.page ?? currentPage();
+  const projectMode = (ti?.project.use as { playblocksMode?: StepMode } | undefined)?.playblocksMode;
+  const mode = opts.mode ?? projectMode ?? 'human';
+  const ctx: RunCtx = { page: page as Page, mode, timeout: opts.timeout, caller: data.scope, ti };
+  if (opts.page) {
+    registerTestSession(ti, opts.page);
+    return ctx;
+  }
+  // The actor named first, else the current one; "I" needs the test's page.
+  const named = first?.actor ? keyOf(first.actor) : undefined;
+  const actor = named ?? currentActor(ti);
+  if (actor !== 'me' || hasSession(ti, 'me')) await useActor(ctx, actor);
+  if (!ctx.page) {
+    throw new PbError('E_STATE', 'pb() has no page', {
+      fix: "import test from 'playblocks' and use the page fixture, or pass { page }, or call usePage(page)",
+    });
+  }
+  return ctx;
+}
+
 /** Run a sentence on a page without a test step (used by tools such as the Workbench). */
 export async function runSentence(
   page: Page,
@@ -428,10 +965,9 @@ export async function runSentence(
   opts: { mode?: StepMode; timeout?: number } = {},
 ): Promise<unknown> {
   const plan = parseSentence(sentence);
+  registerTestSession(undefined, page);
   const ctx: RunCtx = { page, mode: opts.mode ?? 'human', timeout: opts.timeout, caller: data.scope };
-  let result: unknown;
-  for (const a of plan.actions) result = await runAction(a, ctx);
-  return result;
+  return runActions(plan.actions, ctx);
 }
 
 /**
@@ -439,26 +975,59 @@ export async function runSentence(
  * Runs as one test.step titled with the sentence; returns the last action's result.
  */
 export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknown> {
+  await loadActorFiles(process.cwd());
   const plan = parseSentence(sentence);
   const ti = info();
-  const page = opts.page ?? currentPage();
-  if (!page) {
-    throw new PbError('E_STATE', 'pb() has no page', {
-      fix: "import test from 'playblocks', or pass { page }, or call usePage(page)",
-    });
-  }
-  const projectMode = (ti?.project.use as { playblocksMode?: StepMode } | undefined)?.playblocksMode;
-  const mode = opts.mode ?? projectMode ?? 'human';
-  const caller = data.scope;
+  const ctx = await newCtx(opts, ti, plan.actions[0]);
   return step(
     sentence,
     async () => {
-      recordEvent({ type: 'plan', sentence, plan: plan.actions });
-      const ctx: RunCtx = { page, mode, timeout: opts.timeout, caller };
-      let result: unknown;
-      for (const a of plan.actions) result = await runAction(a, ctx);
-      return result;
+      recordEvent({
+        type: 'plan',
+        sentence,
+        plan: plan.actions,
+        actor: currentActor(ti),
+        ...(opts.name ? { name: opts.name } : {}),
+        ...(opts.tags?.length ? { tags: opts.tags } : {}),
+        ...(opts.kind ? { kind: opts.kind } : {}),
+      });
+      return runActions(plan.actions, ctx);
     },
     { box: opts.box ?? true },
   );
+}
+
+/**
+ * Check sentences without failing: true when they all pass, false otherwise, for example
+ * if (await pb.test('the "Cookie" Button is visible')) await pb('click it').
+ * Only check phrases are allowed; the default wait is one second.
+ */
+pb.test = async (sentence: string, opts: { page?: Page; timeout?: number } = {}): Promise<boolean> => {
+  await loadActorFiles(process.cwd());
+  const plan = parseSentence(/^\s*(ensure|verify)\b/i.test(sentence) ? sentence : `ensure ${sentence}`);
+  const ti = info();
+  const ctx = await newCtx({ page: opts.page }, ti, plan.actions[0]);
+  const ok = await testPlan(plan.actions, ctx, opts.timeout ?? 1000);
+  recordEvent({ type: 'check', sentence, result: ok });
+  return ok;
+};
+
+/**
+ * Run steps as an actor, then go back to the actor before, for example
+ * await actingAs('alice', async () => { await pb('click the "Cart" Link'); }).
+ */
+export async function actingAs<T>(actor: string, fn: () => Promise<T>): Promise<T> {
+  const ti = info();
+  await loadActorFiles(process.cwd());
+  const key = actor === 'I' || actor === 'me' ? 'me' : actorDef(actor) ? actor : keyOf(actor);
+  const before = currentActor(ti);
+  const name = key === 'me' ? 'me' : (actorDef(key)?.name ?? key);
+  return step(`as ${name}`, async () => {
+    setActor(ti, key);
+    try {
+      return await fn();
+    } finally {
+      setActor(ti, before);
+    }
+  });
 }

@@ -1,15 +1,24 @@
-// Reusable step sentences: grammar and parser. A sentence becomes a plan: phrases (for
-// phrase rows in the editor) and actions (what runs).
-import { type Description, formatDescription, parseDescription, tokenize } from '../describe/index.ts';
+// Reusable step sentences: the phrase schema, the parser, and the writer. A sentence becomes a
+// plan: actions (what runs), phrases (rows for the editor), and the raw text of each phrase and
+// joiner (so an unedited sentence is written back exactly as it was typed).
+//
+// The schema (VERBS, CHECKS, keyword lists) is data: the parser reads its words from it, the
+// writer writes its canonical words, and the Workbench builds its dropdowns from it, so the
+// blocks can only offer what the parser reads.
+import { type Description, formatDescription, parseDescription, quote, tokenize } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
 
 export type Verb =
   | 'navigate'
+  | 'back'
+  | 'forward'
+  | 'reload'
   | 'click'
   | 'dblclick'
   | 'rightclick'
   | 'hover'
   | 'enter'
+  | 'type'
   | 'overwrite'
   | 'clear'
   | 'select'
@@ -17,37 +26,87 @@ export type Verb =
   | 'uncheck'
   | 'press'
   | 'scroll'
+  | 'drag'
   | 'attach'
   | 'wait'
+  | 'switch'
+  | 'close'
+  | 'dialog'
+  | 'context'
+  | 'open'
+  | 'run'
   | 'assert'
   | 'save'
   | 'custom';
 
 export type Target = Description | { it: true };
 
+/** Check operators for values, text, title and URL. */
+export type CheckOp =
+  | 'is'
+  | 'equals'
+  | 'contains'
+  | 'starts'
+  | 'ends'
+  | 'matches'
+  | 'gt'
+  | 'gte'
+  | 'lt'
+  | 'lte';
+
 export interface StepAction {
   verb: Verb;
+  /** The actor doing this phrase ("I" or a registered actor name), when the phrase names one. */
+  actor?: string;
   target?: Target;
-  /** Text, URL, option, key, or file (may contain {{...}}). */
+  /** Second element (drag ... to ...). */
+  to?: Target;
+  /** Text, URL, option, key, file, or app name (may contain {{...}}). */
   value?: string;
+  /** Several options (select "a", "b" from ...). */
+  values?: string[];
   /** ensure = hard check, verify = soft check. */
   check?: 'ensure' | 'verify';
-  /** What is checked: visible, hidden, enabled, disabled, checked, unchecked, focused, contains, text, value, title, url. */
+  /**
+   * What is checked: a state (visible, hidden, enabled, disabled, checked, unchecked, focused,
+   * expanded, collapsed, required, selected, editable, readonly, empty), exists, contains, text,
+   * value, title, url, compare (a value), count, none, dialog.
+   */
   expect?: string;
-  /** contains or is, for title and URL checks. */
-  op?: 'is' | 'contains';
+  /** Negated check (is not, does not contain, does not exist). */
+  not?: boolean;
+  /** Operator for text, title, URL, value and count checks. */
+  op?: CheckOp;
+  /** Left side of a value check: ensure "{{total}}" equals "12.50". */
+  subject?: string;
+  /** Sides of a value check written as bare numbers (quoted numbers stay text). */
+  numbers?: ('subject' | 'value')[];
   saveAs?: string;
+  /** Where a save goes: step (default), parent, test, run, override. */
+  saveTo?: 'step' | 'parent' | 'test' | 'run' | 'override';
   direction?: 'up' | 'down';
   amount?: number;
+  /** press ... N times */
+  times?: number;
   ms?: number;
+  /** wait up to N for ...: the time limit. */
+  timeout?: number;
   gone?: boolean;
+  /** wait for loading to finish */
+  loading?: boolean;
+  /** switch to: new, previous, or a titled Tab/Window (in target). */
+  tab?: 'new' | 'previous';
+  /** What switch/close acts on. */
+  kind?: 'tab' | 'window' | 'app';
+  /** dialog: accept or dismiss the next dialog; value is the prompt text. */
+  dialog?: 'accept' | 'dismiss';
   /** For custom steps: the regex groups. */
   args?: string[];
   custom?: string;
 }
 
 export interface Phrase {
-  kind: 'action' | 'target' | 'value' | 'context' | 'joiner' | 'check';
+  kind: 'action' | 'target' | 'value' | 'context' | 'joiner' | 'check' | 'actor';
   text: string;
 }
 
@@ -55,324 +114,1054 @@ export interface Plan {
   sentence: string;
   actions: StepAction[];
   phrases: Phrase[];
+  /** Each phrase as typed, and the joiner typed before each phrase after the first. */
+  raw: { phrases: string[]; joins: string[] };
 }
+
+// ---------- the schema ----------
+
+export type SlotType =
+  | 'element'
+  | 'text'
+  | 'url'
+  | 'keys'
+  | 'file'
+  | 'option'
+  | 'number'
+  | 'duration'
+  | 'name'
+  | 'app';
+
+export interface VerbSig {
+  verb: Verb;
+  /** Accepted words; the first is canonical. */
+  words: string[];
+  /** Slots in order, as written by the canonical form; joiners are fixed words. */
+  slots: ({ slot: SlotType; name: string; optional?: boolean } | { joiner: string })[];
+  /** Drivers that can run it. */
+  drivers: ('browser' | 'desktop')[];
+  example: string;
+}
+
+/** Every action form the grammar reads, in the order the editor lists them. */
+export const VERBS: VerbSig[] = [
+  {
+    verb: 'navigate',
+    words: ['navigate to', 'go to', 'open', 'visit'],
+    slots: [{ slot: 'url', name: 'value' }],
+    drivers: ['browser'],
+    example: 'navigate to "https://example.com"',
+  },
+  { verb: 'back', words: ['go back'], slots: [], drivers: ['browser'], example: 'go back' },
+  { verb: 'forward', words: ['go forward'], slots: [], drivers: ['browser'], example: 'go forward' },
+  {
+    verb: 'reload',
+    words: ['reload the page', 'reload', 'refresh the page'],
+    slots: [],
+    drivers: ['browser'],
+    example: 'reload the page',
+  },
+  {
+    verb: 'click',
+    words: ['click', 'click on'],
+    slots: [{ slot: 'element', name: 'target' }],
+    drivers: ['browser', 'desktop'],
+    example: 'click the "Save" Button',
+  },
+  {
+    verb: 'dblclick',
+    words: ['double click', 'double-click'],
+    slots: [{ slot: 'element', name: 'target' }],
+    drivers: ['browser', 'desktop'],
+    example: 'double click the "Row 1" Cell',
+  },
+  {
+    verb: 'rightclick',
+    words: ['right click', 'right-click'],
+    slots: [{ slot: 'element', name: 'target' }],
+    drivers: ['browser', 'desktop'],
+    example: 'right click the "File" Link',
+  },
+  {
+    verb: 'hover',
+    words: ['hover over', 'hover', 'move to'],
+    slots: [{ slot: 'element', name: 'target' }],
+    drivers: ['browser', 'desktop'],
+    example: 'hover over the "Menu" Button',
+  },
+  {
+    verb: 'enter',
+    words: ['enter', 'type'],
+    slots: [{ slot: 'text', name: 'value' }, { joiner: 'into' }, { slot: 'element', name: 'target' }],
+    drivers: ['browser', 'desktop'],
+    example: 'enter "text" into the "Name" Textbox',
+  },
+  {
+    verb: 'type',
+    words: ['type'],
+    slots: [{ slot: 'text', name: 'value' }],
+    drivers: ['browser', 'desktop'],
+    example: 'type "hello"',
+  },
+  {
+    verb: 'overwrite',
+    words: ['overwrite'],
+    slots: [{ slot: 'element', name: 'target' }, { joiner: 'with' }, { slot: 'text', name: 'value' }],
+    drivers: ['browser', 'desktop'],
+    example: 'overwrite the "Name" Textbox with "text"',
+  },
+  {
+    verb: 'clear',
+    words: ['clear'],
+    slots: [{ slot: 'element', name: 'target' }],
+    drivers: ['browser', 'desktop'],
+    example: 'clear the "Name" Textbox',
+  },
+  {
+    verb: 'select',
+    words: ['select', 'choose'],
+    slots: [{ slot: 'option', name: 'value' }, { joiner: 'from' }, { slot: 'element', name: 'target' }],
+    drivers: ['browser', 'desktop'],
+    example: 'select "Large" from the "Size" Dropdown',
+  },
+  {
+    verb: 'check',
+    words: ['check'],
+    slots: [{ slot: 'element', name: 'target' }],
+    drivers: ['browser', 'desktop'],
+    example: 'check the "Agree" Checkbox',
+  },
+  {
+    verb: 'uncheck',
+    words: ['uncheck'],
+    slots: [{ slot: 'element', name: 'target' }],
+    drivers: ['browser', 'desktop'],
+    example: 'uncheck the "Agree" Checkbox',
+  },
+  {
+    verb: 'press',
+    words: ['press'],
+    slots: [
+      { slot: 'keys', name: 'value' },
+      { joiner: 'on' },
+      { slot: 'element', name: 'target', optional: true },
+      { slot: 'number', name: 'times', optional: true },
+    ],
+    drivers: ['browser', 'desktop'],
+    example: 'press "Enter"',
+  },
+  {
+    verb: 'scroll',
+    words: ['scroll'],
+    slots: [{ joiner: 'down|up' }, { joiner: 'by' }, { slot: 'number', name: 'amount', optional: true }],
+    drivers: ['browser', 'desktop'],
+    example: 'scroll down by 600',
+  },
+  {
+    verb: 'scroll',
+    words: ['scroll to', 'scroll'],
+    slots: [{ slot: 'element', name: 'target' }],
+    drivers: ['browser', 'desktop'],
+    example: 'scroll to the "Footer" Heading',
+  },
+  {
+    verb: 'drag',
+    words: ['drag'],
+    slots: [{ slot: 'element', name: 'target' }, { joiner: 'to' }, { slot: 'element', name: 'to' }],
+    drivers: ['browser', 'desktop'],
+    example: 'drag the "Card 1" Item to the "Done" Region',
+  },
+  {
+    verb: 'attach',
+    words: ['attach', 'upload'],
+    slots: [{ slot: 'file', name: 'value' }, { joiner: 'to' }, { slot: 'element', name: 'target' }],
+    drivers: ['browser'],
+    example: 'attach "file.pdf" to the "Upload" Button',
+  },
+  {
+    verb: 'wait',
+    words: ['wait'],
+    slots: [{ slot: 'duration', name: 'ms' }],
+    drivers: ['browser', 'desktop'],
+    example: 'wait 2 seconds',
+  },
+  {
+    verb: 'wait',
+    words: ['wait for', 'wait up to'],
+    slots: [{ slot: 'element', name: 'target' }],
+    drivers: ['browser', 'desktop'],
+    example: 'wait for the "Saved" Text',
+  },
+  {
+    verb: 'switch',
+    words: ['switch to'],
+    slots: [{ slot: 'element', name: 'target' }],
+    drivers: ['browser', 'desktop'],
+    example: 'switch to the new Tab',
+  },
+  {
+    verb: 'close',
+    words: ['close'],
+    slots: [{ slot: 'element', name: 'target' }],
+    drivers: ['browser', 'desktop'],
+    example: 'close the Tab',
+  },
+  {
+    verb: 'dialog',
+    words: ['accept', 'dismiss'],
+    slots: [{ joiner: 'the next Dialog' }],
+    drivers: ['browser'],
+    example: 'accept the next Dialog',
+  },
+  {
+    verb: 'open',
+    words: ['open the'],
+    slots: [{ slot: 'app', name: 'value' }, { joiner: 'App' }],
+    drivers: ['desktop'],
+    example: 'open the "Notepad" App',
+  },
+  {
+    verb: 'context',
+    words: ['in', 'inside', 'within'],
+    slots: [{ slot: 'element', name: 'target' }],
+    drivers: ['browser', 'desktop'],
+    example: 'in the "Orders" Table, click the 2nd "View" Link',
+  },
+  {
+    verb: 'run',
+    words: ['run'],
+    slots: [{ slot: 'name', name: 'value' }],
+    drivers: ['browser', 'desktop'],
+    example: 'run "checkout.payByCard"',
+  },
+  {
+    verb: 'assert',
+    words: ['ensure', 'verify'],
+    slots: [{ slot: 'element', name: 'check' }],
+    drivers: ['browser', 'desktop'],
+    example: 'ensure the "Save" Button is visible',
+  },
+  {
+    verb: 'save',
+    words: ['save'],
+    slots: [{ slot: 'element', name: 'target' }, { joiner: 'as' }, { slot: 'name', name: 'saveAs' }],
+    drivers: ['browser', 'desktop'],
+    example: 'save the "Total" Text as "total"',
+  },
+];
+
+/** States a check can test with "is" / "is not". */
+export const CHECK_STATES = [
+  'visible',
+  'hidden',
+  'enabled',
+  'disabled',
+  'checked',
+  'unchecked',
+  'focused',
+  'expanded',
+  'collapsed',
+  'required',
+  'selected',
+  'editable',
+  'read-only',
+  'readonly',
+  'empty',
+  'on',
+  'off',
+  'shown',
+];
+
+/** Operators by their words (canonical first). */
+export const OPS: { op: CheckOp; words: string[] }[] = [
+  { op: 'equals', words: ['equals', 'is equal to'] },
+  { op: 'gte', words: ['is at least', 'is greater than or equal to'] },
+  { op: 'lte', words: ['is at most', 'is less than or equal to'] },
+  { op: 'gt', words: ['is greater than', 'is more than'] },
+  { op: 'lt', words: ['is less than', 'is fewer than'] },
+  { op: 'contains', words: ['contains'] },
+  { op: 'starts', words: ['starts with'] },
+  { op: 'ends', words: ['ends with'] },
+  { op: 'matches', words: ['matches'] },
+  { op: 'is', words: ['is'] },
+];
+
+/** Where a save can go (data-model decision 5). */
+export const SAVE_TARGETS = {
+  step: 'the step',
+  parent: 'the parent step',
+  test: 'the test',
+  run: 'the run',
+  override: 'the override',
+} as const;
+
+// ---------- actors ----------
+
+const actors = new Map<string, string>(); // lower-case name -> key
+
+/** Register an actor name for sentences ("Alice clicks ..."). I is always the default actor. */
+export function registerActorName(name: string, key: string = name.toLowerCase()): void {
+  const n = name.trim();
+  if (!/^[A-Z][\w-]*(?: [A-Z][\w-]*)*$/.test(n))
+    throw new PbError('E_INPUT', `actor names are capitalized words: "${name}"`);
+  const clash = VERBS.some((v) => v.words.some((w) => w.toLowerCase() === n.toLowerCase()));
+  if (clash || ['then', 'and', 'the', 'it', 'i'].includes(n.toLowerCase()))
+    throw new PbError('E_INPUT', `actor name "${n}" is a sentence keyword`);
+  actors.set(n.toLowerCase(), key);
+}
+
+export function actorNames(): { name: string; key: string }[] {
+  return [...actors].map(([n, key]) => ({ name: n.replace(/\b\w/g, (c) => c.toUpperCase()), key }));
+}
+
+export function actorKey(name: string): string | undefined {
+  if (name === 'I') return 'me';
+  return actors.get(name.toLowerCase());
+}
+
+/** Third-person form of a verb phrase: click -> clicks, press -> presses, go back -> goes back. */
+export function agree(words: string): string {
+  const parts = words.split(' ');
+  const i = parts[0] === 'double' || parts[0] === 'right' ? 1 : 0;
+  const w = parts[i];
+  if (w.includes('-')) {
+    const [a, b] = w.split('-');
+    parts[i] = `${a}-${agree(b)}`;
+  } else if (w === 'go') parts[i] = 'goes';
+  else if (/[^aeiou]y$/.test(w)) parts[i] = `${w.slice(0, -1)}ies`;
+  else if (/(s|sh|ch|x|z)$/.test(w)) parts[i] = `${w}es`;
+  else parts[i] = `${w}s`;
+  return parts.join(' ');
+}
+
+/** Base form of an agreeing verb phrase (clicks -> click), or undefined if it does not agree. */
+function disagree(phrase: string): string | undefined {
+  const parts = phrase.split(' ');
+  const i = /^(double|right)$/i.test(parts[0]) ? 1 : 0;
+  const w = parts[i];
+  if (!w) return undefined;
+  let base: string | undefined;
+  if (/-/.test(w)) {
+    const [a, b] = w.split('-');
+    const bb = disagree(b);
+    base = bb ? `${a}-${bb}` : undefined;
+  } else if (/^goes$/i.test(w)) base = 'go';
+  else if (/[^aeiou]ies$/i.test(w)) base = `${w.slice(0, -3)}y`;
+  else if (/(s|sh|ch|x|z)es$/i.test(w)) base = w.slice(0, -2);
+  else if (/[^s]s$/i.test(w)) base = w.slice(0, -1);
+  if (!base) return undefined;
+  parts[i] = base;
+  return parts.join(' ');
+}
+
+const VERB_WORDS = new Set(
+  VERBS.flatMap((v) => v.words.map((w) => w.split(' ')[0].toLowerCase())).concat([
+    'double',
+    'right',
+    'reload',
+    'refresh',
+    'go',
+    'upload',
+  ]),
+);
+
+/** Split off a leading subject ("Alice clicks ..." / "I click ..."): the actor and the rest in base form. */
+function subjectOf(raw: string): { actor?: string; rest: string } {
+  const s = raw.trim();
+  if (/^I\s/.test(s)) return { actor: 'I', rest: s.slice(2).trim() };
+  // Longest registered name first.
+  const names = [...actors.keys()].sort((a, b) => b.length - a.length);
+  for (const n of names) {
+    if (s.toLowerCase().startsWith(`${n} `)) {
+      const rest = s.slice(n.length + 1).trim();
+      const base = disagree(rest);
+      const name = s.slice(0, n.length);
+      return { actor: name, rest: base && VERB_WORDS.has(base.split(' ')[0].toLowerCase()) ? base : rest };
+    }
+  }
+  // A capitalized or lower-case word before an agreeing verb names an actor nobody registered.
+  const m = /^([A-Za-z][\w-]*(?: [A-Z][\w-]*)*)\s+(\S+)/.exec(s);
+  if (m && !VERB_WORDS.has(m[1].split(' ')[0].toLowerCase())) {
+    const base = disagree(m[2]);
+    if (base && VERB_WORDS.has(base.toLowerCase())) {
+      const known = actorNames().map((a) => a.name);
+      throw new PbError('E_INPUT', `unknown actor "${m[1]}" in "${s}"`, {
+        fix: known.length
+          ? `known actors: I, ${known.join(', ')}`
+          : 'register the actor, or leave the subject out',
+        candidates: ['I', ...known],
+      });
+    }
+  }
+  return { rest: s };
+}
+
+// ---------- custom sentences ----------
 
 export interface CustomStep {
   name: string;
   pattern: RegExp;
+  override?: boolean;
 }
 
 const custom: CustomStep[] = [];
 
 /** Register a project sentence. The pattern must match a whole phrase. */
-export function registerSentence(name: string, pattern: RegExp): void {
-  custom.push({ name, pattern: new RegExp(`^(?:${pattern.source})$`, pattern.flags.replace('g', '')) });
+export function registerSentence(name: string, pattern: RegExp, opts: { override?: boolean } = {}): void {
+  custom.push({
+    name,
+    pattern: new RegExp(`^(?:${pattern.source})$`, pattern.flags.replace('g', '')),
+    override: opts.override,
+  });
 }
 
-const Q = String.raw`"((?:\\.|[^"\\])*)"`;
-const unq = (s: string) => s.replace(/\\(.)/g, '$1');
+// ---------- splitting ----------
 
-/** Split a sentence into phrases at ", then", " then", " and then", and " and <verb>" outside quotes. */
-export function splitPhrases(sentence: string): string[] {
-  const parts: string[] = [];
+/**
+ * Split a sentence into phrases at ", then", " then", " and then", " and <verb>", and a bare
+ * "," before a verb or a subject, outside quotes. Returns the phrases and the joiners as typed.
+ */
+export function splitWithJoins(sentence: string): { phrases: string[]; joins: string[] } {
+  const phrases: string[] = [];
+  const joins: string[] = [];
   let cur = '';
-  const toks = tokenize(sentence);
-  for (let i = 0; i < toks.length; i++) {
-    const t = toks[i];
-    const w = t.quoted ? '' : t.text.toLowerCase().replace(/,$/, '');
-    const next = toks[i + 1];
-    const nw = next && !next.quoted ? next.text.toLowerCase() : '';
-    const isVerb = (x: string) => VERB_WORDS.has(x);
-    if (!t.quoted && (w === 'then' || (w === 'and' && (nw === 'then' || isVerb(nw))))) {
-      if (w === 'and' && nw === 'then') i++;
-      parts.push(cur.trim().replace(/,$/, ''));
-      cur = '';
+  let i = 0;
+  const s = sentence;
+  const startsPhrase = (rest: string) => {
+    const w = /^\s*([A-Za-z][\w-]*)/.exec(rest)?.[1];
+    if (!w) return false;
+    if (VERB_WORDS.has(w.toLowerCase()) || w === 'I') return true;
+    if (/^(ensure|verify|save)/i.test(w)) return true;
+    return [...actors.keys()].some((n) => rest.trimStart().toLowerCase().startsWith(`${n} `));
+  };
+  let quote = '';
+  while (i < s.length) {
+    const c = s[i];
+    if (c === '\\' && quote) {
+      cur += c + (s[i + 1] ?? '');
+      i += 2;
       continue;
     }
-    cur += `${t.quoted ? JSON.stringify(t.text) : t.text} `;
+    if (quote) {
+      cur += c;
+      if (c === quote || (quote === '“' && c === '”')) quote = '';
+      i++;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === '“') {
+      quote = c;
+      cur += c;
+      i++;
+      continue;
+    }
+    const rest = s.slice(i);
+    const m = /^(,\s*and then\s+|,\s*then\s+|\s+and then\s+|\s+then\s+|,\s*and\s+|\s+and\s+|,\s*)/i.exec(
+      rest,
+    );
+    if (m && cur.trim()) {
+      const after = rest.slice(m[0].length);
+      const isThen = /then/i.test(m[0]);
+      const isComma = /^,\s*$/.test(m[0]);
+      const isAnd = /and\s+$/i.test(m[0]) && !isThen;
+      // "then" always splits; "and" and a bare comma only before a new phrase.
+      if (isThen || ((isAnd || isComma) && startsPhrase(after))) {
+        // A leading context line ("in the X Table, click ...") also splits at its comma.
+        phrases.push(cur.trim());
+        joins.push(m[0]);
+        cur = '';
+        i += m[0].length;
+        continue;
+      }
+    }
+    cur += c;
+    i++;
   }
-  if (cur.trim()) parts.push(cur.trim().replace(/,$/, ''));
-  return parts.filter(Boolean);
+  if (quote) throw new PbError('E_INPUT', `unclosed quote in "${sentence}"`);
+  if (cur.trim()) phrases.push(cur.trim());
+  return { phrases, joins };
 }
 
-const VERB_WORDS = new Set([
-  'navigate',
-  'go',
-  'open',
-  'visit',
-  'click',
-  'double',
-  'double-click',
-  'right',
-  'right-click',
-  'hover',
-  'enter',
-  'type',
-  'overwrite',
-  'clear',
-  'select',
-  'check',
-  'uncheck',
-  'press',
-  'scroll',
-  'attach',
-  'wait',
-  'ensure',
-  'verify',
-  'save',
-]);
+/** Split a sentence into phrases (see splitWithJoins). */
+export function splitPhrases(sentence: string): string[] {
+  return splitWithJoins(sentence).phrases;
+}
+
+// ---------- parsing ----------
+
+const Q = String.raw`"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|“([^”]*)”`;
+const QV = `(?:${Q})`;
+const unq = (s: string) => s.replace(/\\(.)/g, '$1');
+const qv = (m: RegExpExecArray, at: number) => unq(m[at] ?? m[at + 1] ?? m[at + 2] ?? '');
+const alt = (words: string[]) =>
+  words
+    .slice()
+    .sort((a, b) => b.length - a.length)
+    .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+'))
+    .join('|');
+const wordsOf = (verb: Verb) => VERBS.filter((v) => v.verb === verb).flatMap((v) => v.words);
 
 function target(src: string): Target {
   return /^it$/i.test(src.trim()) ? { it: true } : parseDescription(src);
 }
 
-function phraseOf(a: StepAction, raw: string): Phrase[] {
-  const p: Phrase[] = [];
-  const t = (x?: Target) => (x ? ('it' in x ? 'it' : formatDescription(x)) : '');
-  const v = (x?: string) => JSON.stringify(x ?? '');
-  switch (a.verb) {
-    case 'navigate':
-      return [
-        { kind: 'action', text: 'navigate to' },
-        { kind: 'value', text: v(a.value) },
-      ];
-    case 'enter':
-      return [
-        { kind: 'action', text: 'enter' },
-        { kind: 'value', text: v(a.value) },
-        { kind: 'joiner', text: 'into' },
-        { kind: 'target', text: t(a.target) },
-      ];
-    case 'overwrite':
-      return [
-        { kind: 'action', text: 'overwrite' },
-        { kind: 'target', text: t(a.target) },
-        { kind: 'joiner', text: 'with' },
-        { kind: 'value', text: v(a.value) },
-      ];
-    case 'select':
-      return [
-        { kind: 'action', text: 'select' },
-        { kind: 'value', text: v(a.value) },
-        { kind: 'joiner', text: 'from' },
-        { kind: 'target', text: t(a.target) },
-      ];
-    case 'attach':
-      return [
-        { kind: 'action', text: 'attach' },
-        { kind: 'value', text: v(a.value) },
-        { kind: 'joiner', text: 'to' },
-        { kind: 'target', text: t(a.target) },
-      ];
-    case 'press':
-      p.push({ kind: 'action', text: 'press' }, { kind: 'value', text: v(a.value) });
-      if (a.target) p.push({ kind: 'joiner', text: 'on' }, { kind: 'target', text: t(a.target) });
-      return p;
-    case 'save':
-      return [
-        { kind: 'action', text: 'save' },
-        a.target ? { kind: 'target', text: t(a.target) } : { kind: 'value', text: v(a.value) },
-        { kind: 'joiner', text: 'as' },
-        { kind: 'value', text: v(a.saveAs) },
-      ];
-    case 'assert': {
-      const what =
-        a.expect === 'title' || a.expect === 'url'
-          ? [
-              { kind: 'target' as const, text: `the ${a.expect === 'url' ? 'URL' : 'title'}` },
-              { kind: 'check' as const, text: `${a.op} ${v(a.value)}` },
-            ]
-          : [
-              { kind: 'target' as const, text: t(a.target) },
-              {
-                kind: 'check' as const,
-                text:
-                  a.value !== undefined
-                    ? `${a.expect === 'contains' ? 'contains' : a.expect === 'value' ? 'has value' : 'has text'} ${v(a.value)}`
-                    : `is ${a.expect}`,
-              },
-            ];
-      return [{ kind: 'action', text: a.check! }, ...what];
-    }
-    case 'scroll':
-      if (a.target)
-        return [
-          { kind: 'action', text: 'scroll to' },
-          { kind: 'target', text: t(a.target) },
-        ];
-      return [
-        { kind: 'action', text: `scroll ${a.direction}` },
-        { kind: 'value', text: `by ${a.amount}` },
-      ];
-    case 'wait':
-      if (a.ms !== undefined)
-        return [
-          { kind: 'action', text: 'wait' },
-          { kind: 'value', text: `${a.ms / 1000} seconds` },
-        ];
-      return [
-        { kind: 'action', text: 'wait for' },
-        { kind: 'target', text: t(a.target) },
-        ...(a.gone ? [{ kind: 'check' as const, text: 'to disappear' }] : []),
-      ];
-    case 'custom':
-      return [{ kind: 'action', text: raw }];
-    default: {
-      const words: Record<string, string> = {
-        click: 'click',
-        dblclick: 'double click',
-        rightclick: 'right click',
-        hover: 'hover over',
-        clear: 'clear',
-        check: 'check',
-        uncheck: 'uncheck',
-      };
-      p.push({ kind: 'action', text: words[a.verb] ?? a.verb });
-      if (a.target) p.push({ kind: 'target', text: t(a.target) });
-      return p;
-    }
-  }
+const DUR = String.raw`(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|secs?|seconds?|m|mins?|minutes?)`;
+function durationMs(n: string, unit: string): number {
+  const u = unit.toLowerCase();
+  const f = /^ms|^milli/.test(u) ? 1 : /^m(in|$)/.test(u) ? 60_000 : 1000;
+  return Number(n) * f;
 }
 
-function parsePhrase(raw: string): StepAction {
-  const s = raw.trim();
-  for (const c of custom) {
-    const m = c.pattern.exec(s);
-    if (m)
-      return { verb: 'custom', custom: c.name, args: m.slice(1).map((x) => (x === undefined ? x : unq(x))) };
-  }
+/** Parse the part after ensure/verify. */
+function parseCheck(check: 'ensure' | 'verify', src: string): StepAction {
+  let s = src;
+  const base = { verb: 'assert' as const, check };
   let m: RegExpExecArray | null;
-  if ((m = new RegExp(`^(?:navigate to|go to|open|visit)\\s+${Q}$`, 'i').exec(s)))
-    return { verb: 'navigate', value: unq(m[1]) };
-  if ((m = /^(double[ -]click|right[ -]click|click)(?:\s+on)?\s+(.+)$/i.exec(s))) {
-    const v = m[1].toLowerCase().startsWith('double')
-      ? 'dblclick'
-      : m[1].toLowerCase().startsWith('right')
-        ? 'rightclick'
-        : 'click';
-    return { verb: v, target: target(m[2]) };
-  }
-  if ((m = /^hover(?:\s+over)?\s+(.+)$/i.exec(s))) return { verb: 'hover', target: target(m[1]) };
-  if ((m = new RegExp(`^(?:enter|type)\\s+${Q}\\s+(?:into|in)\\s+(.+)$`, 'i').exec(s)))
-    return { verb: 'enter', value: unq(m[1]), target: target(m[2]) };
-  if ((m = new RegExp(`^overwrite\\s+(.+?)\\s+with\\s+${Q}$`, 'i').exec(s)))
-    return { verb: 'overwrite', target: target(m[1]), value: unq(m[2]) };
-  if ((m = /^clear\s+(.+)$/i.exec(s))) return { verb: 'clear', target: target(m[1]) };
-  if ((m = new RegExp(`^select\\s+${Q}\\s+(?:from|in)\\s+(.+)$`, 'i').exec(s)))
-    return { verb: 'select', value: unq(m[1]), target: target(m[2]) };
-  if ((m = /^(check|uncheck)\s+(.+)$/i.exec(s)))
-    return { verb: m[1].toLowerCase() as 'check', target: target(m[2]) };
-  if ((m = new RegExp(`^press\\s+${Q}(?:\\s+(?:on|in)\\s+(.+))?$`, 'i').exec(s))) {
-    return { verb: 'press', value: unq(m[1]), ...(m[2] ? { target: target(m[2]) } : {}) };
-  }
-  if ((m = /^scroll\s+(up|down)(?:\s+by\s+(\d+))?$/i.exec(s))) {
-    return { verb: 'scroll', direction: m[1].toLowerCase() as 'up', amount: m[2] ? Number(m[2]) : 600 };
-  }
-  if ((m = /^scroll\s+to\s+(.+)$/i.exec(s))) return { verb: 'scroll', target: target(m[1]) };
-  if ((m = new RegExp(`^attach\\s+${Q}\\s+to\\s+(.+)$`, 'i').exec(s)))
-    return { verb: 'attach', value: unq(m[1]), target: target(m[2]) };
-  if ((m = /^wait(?:\s+for)?\s+(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|secs?|seconds?)$/i.exec(s))) {
-    return { verb: 'wait', ms: Number(m[1]) * (/^m/i.test(m[2]) ? 1 : 1000) };
-  }
-  if ((m = /^wait\s+for\s+(.+?)(\s+to\s+(?:disappear|be hidden|go away))?$/i.exec(s))) {
-    return { verb: 'wait', target: target(m[1]), gone: !!m[2] };
-  }
+  // "is not" before a value means "is", negated.
+  s = s.replace(/\s+is\s+not\s+(?=["'“\d-])/i, ' isnot ');
+  // the title / the URL
   if (
     (m = new RegExp(
-      `^(ensure|verify)\\s+the\\s+(?:page\\s+)?(title|url)\\s+(is|contains)\\s+${Q}$`,
+      `^the\\s+(?:page\\s+)?(title|url)\\s+(does\\s+not\\s+|is\\s+not\\s+)?(${alt(OPS.flatMap((o) => o.words))}|isnot|contain|start\\s+with|end\\s+with|match)\\s+${QV}$`,
       'i',
     ).exec(s))
   ) {
+    return { ...base, expect: m[1].toLowerCase(), ...opOf(m[3], !!m[2]), value: qv(m, 4) };
+  }
+  // the number of <el> is [op] N
+  if (
+    (m = new RegExp(
+      `^the\\s+number\\s+of\\s+(.+?)\\s+(${alt(OPS.filter((o) => ['is', 'equals', 'gt', 'gte', 'lt', 'lte'].includes(o.op)).flatMap((o) => o.words))})\\s+(\\d+|${QV})$`,
+      'i',
+    ).exec(s))
+  ) {
+    const op = opOf(m[2], false).op;
     return {
-      verb: 'assert',
-      check: m[1].toLowerCase() as 'ensure',
-      expect: m[2].toLowerCase(),
-      op: m[3].toLowerCase() as 'is',
-      value: unq(m[4]),
+      ...base,
+      expect: 'count',
+      target: target(m[1]),
+      op: op === 'equals' ? 'is' : op,
+      value: m[3].startsWith('"') ? qv(m, 4) : m[3],
     };
   }
+  // there is no <el> / no <el> is visible
+  if ((m = /^there\s+(?:is|are)\s+no\s+(.+)$/i.exec(s)))
+    return { ...base, expect: 'none', target: target(`the ${m[1]}`) };
+  // the Dialog says / contains "x"
+  if ((m = new RegExp(`^the\\s+(?:last\\s+)?dialog\\s+(says|contains|said)\\s+${QV}$`, 'i').exec(s)))
+    return { ...base, expect: 'dialog', op: /contain/i.test(m[1]) ? 'contains' : 'is', value: qv(m, 2) };
+  // a value: "<v>" op "<w>" / number
   if (
-    (m = new RegExp(`^(ensure|verify)\\s+(.+?)\\s+(contains|has text|has value|is)\\s+${Q}$`, 'i').exec(s))
+    (m = new RegExp(
+      `^(${QV}|-?\\d+(?:\\.\\d+)?)\\s+(is\\s+not\\s+|does\\s+not\\s+)?(${alt(OPS.flatMap((o) => o.words))}|isnot|is\\s+empty|contain|start\\s+with|end\\s+with|match|equal)(?:\\s+(${QV}|-?\\d+(?:\\.\\d+)?))?$`,
+      'i',
+    ).exec(s))
   ) {
-    const kind = m[3].toLowerCase();
+    const leftNum = /^-?\d/.test(m[1]);
+    const left = leftNum ? m[1] : qv(m, 2);
+    if (/^is\s+empty$/i.test(m[6]))
+      return {
+        ...base,
+        expect: 'compare',
+        subject: left,
+        op: 'is',
+        value: '',
+        ...(m[5] ? { not: true } : {}),
+      };
+    const rv = m[7];
+    if (rv === undefined) throw new PbError('E_INPUT', `the check "${s}" needs a value to compare with`);
+    const rightNum = /^-?\d/.test(rv);
+    const right = rightNum ? rv : qv(m, 8);
+    const numbers = [...(leftNum ? ['subject' as const] : []), ...(rightNum ? ['value' as const] : [])];
     return {
-      verb: 'assert',
-      check: m[1].toLowerCase() as 'ensure',
-      target: target(m[2]),
-      expect: kind === 'contains' ? 'contains' : kind === 'has value' ? 'value' : 'text',
-      value: unq(m[4]),
+      ...base,
+      expect: 'compare',
+      subject: left,
+      ...opOf(m[6], !!m[5]),
+      value: right,
+      ...(numbers.length ? { numbers } : {}),
     };
   }
-  if (
-    (m =
-      /^(ensure|verify)\s+(.+?)\s+(?:is\s+)?(visible|shown|hidden|enabled|disabled|checked|unchecked|focused)$/i.exec(
-        s,
-      ))
-  ) {
-    const e = m[3].toLowerCase() === 'shown' ? 'visible' : m[3].toLowerCase();
-    return { verb: 'assert', check: m[1].toLowerCase() as 'ensure', target: target(m[2]), expect: e };
+  // <el> exists / does not exist
+  if ((m = /^(.+?)\s+(exists|does\s+not\s+exist|is\s+present|is\s+not\s+present)$/i.exec(s)))
+    return { ...base, expect: 'exists', target: target(m[1]), ...(/not/i.test(m[2]) ? { not: true } : {}) };
+  // <el> is [not] <state>
+  if ((m = new RegExp(`^(.+?)\\s+(?:is\\s+)?(not\\s+)?(${CHECK_STATES.join('|')})$`, 'i').exec(s))) {
+    const raw = m[3].toLowerCase();
+    const st =
+      raw === 'shown'
+        ? 'visible'
+        : raw === 'read-only'
+          ? 'readonly'
+          : raw === 'on'
+            ? 'checked'
+            : raw === 'off'
+              ? 'unchecked'
+              : raw;
+    return { ...base, target: target(m[1]), expect: st, ...(m[2] ? { not: true } : {}) };
   }
-  if ((m = new RegExp(`^save\\s+${Q}\\s+as\\s+${Q}$`, 'i').exec(s)))
-    return { verb: 'save', value: unq(m[1]), saveAs: unq(m[2]) };
-  if ((m = new RegExp(`^save\\s+(.+?)\\s+as\\s+${Q}$`, 'i').exec(s)))
-    return { verb: 'save', target: target(m[1]), saveAs: unq(m[2]) };
-  throw new PbError('E_INPUT', `cannot read step "${s}"`, {
-    fix: 'start with an action: navigate to, click, enter, select, check, press, scroll, attach, wait, ensure, verify, save',
+  // <el> [does not] contain(s) / has text / has value / starts with / ends with / matches "x"
+  if (
+    (m = new RegExp(
+      `^(.+?)\\s+(does\\s+not\\s+|doesn't\\s+)?(contains?|has\\s+text|have\\s+text|has\\s+value|have\\s+value|starts?\\s+with|ends?\\s+with|match(?:es)?)\\s+${QV}$`,
+      'i',
+    ).exec(s))
+  ) {
+    const w = m[3].toLowerCase().replace(/\s+/g, ' ');
+    const not = !!m[2];
+    const v = qv(m, 4);
+    if (/text$/.test(w))
+      return { ...base, target: target(m[1]), expect: 'text', value: v, ...(not ? { not } : {}) };
+    if (/value$/.test(w))
+      return { ...base, target: target(m[1]), expect: 'value', value: v, ...(not ? { not } : {}) };
+    if (/^contain/.test(w))
+      return { ...base, target: target(m[1]), expect: 'contains', value: v, ...(not ? { not } : {}) };
+    return {
+      ...base,
+      target: target(m[1]),
+      expect: 'text',
+      op: /^start/.test(w) ? 'starts' : /^end/.test(w) ? 'ends' : 'matches',
+      value: v,
+      ...(not ? { not } : {}),
+    };
+  }
+  throw new PbError('E_INPUT', `cannot read the check "${s}"`, {
+    fix: 'for example: the "Save" Button is visible, the "Total" Text has text "$5", the title contains "Shop", "{{n}}" is greater than 3',
   });
+}
+
+function opOf(words: string, negated: boolean): { op: CheckOp; not?: boolean } {
+  const w = words.toLowerCase().replace(/\s+/g, ' ');
+  if (w === 'isnot') return { op: 'is', not: true };
+  const base = w.replace(/^(contain|start with|end with|match|equal)$/, (x) =>
+    x === 'contain'
+      ? 'contains'
+      : x === 'start with'
+        ? 'starts with'
+        : x === 'end with'
+          ? 'ends with'
+          : x === 'match'
+            ? 'matches'
+            : 'equals',
+  );
+  const found = OPS.find((o) => o.words.includes(base));
+  if (!found) throw new PbError('E_INPUT', `unknown comparison "${words}"`);
+  return { op: found.op, ...(negated ? { not: true } : {}) };
+}
+
+function parseAction(raw: string): StepAction {
+  const s = raw.trim();
+  let m: RegExpExecArray | null;
+  const W = (verb: Verb) => alt(wordsOf(verb));
+  if ((m = new RegExp(`^(?:${W('back')})$`, 'i').exec(s))) return { verb: 'back' };
+  if ((m = new RegExp(`^(?:${W('forward')})$`, 'i').exec(s))) return { verb: 'forward' };
+  if ((m = new RegExp(`^(?:${W('reload')})$`, 'i').exec(s))) return { verb: 'reload' };
+  if ((m = /^open\s+the\s+(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)')\s+app$/i.exec(s)))
+    return { verb: 'open', kind: 'app', value: unq(m[1] ?? m[2]) };
+  if ((m = new RegExp(`^(?:navigate\\s+to|go\\s+to|open|visit)\\s+${QV}$`, 'i').exec(s)))
+    return { verb: 'navigate', value: qv(m, 1) };
+  if ((m = /^(double[ -]click|right[ -]click|click)(?:\s+on)?\s+(.+)$/i.exec(s))) {
+    const v = /^double/i.test(m[1]) ? 'dblclick' : /^right/i.test(m[1]) ? 'rightclick' : 'click';
+    return { verb: v, target: target(m[2]) };
+  }
+  if ((m = /^(?:hover(?:\s+over)?|move\s+to)\s+(.+)$/i.exec(s)))
+    return { verb: 'hover', target: target(m[1]) };
+  if ((m = new RegExp(`^(?:enter|type)\\s+${QV}\\s+(?:into|in)\\s+(.+)$`, 'i').exec(s)))
+    return { verb: 'enter', value: qv(m, 1), target: target(m[4]) };
+  if ((m = new RegExp(`^type\\s+${QV}$`, 'i').exec(s))) return { verb: 'type', value: qv(m, 1) };
+  if ((m = new RegExp(`^overwrite\\s+(.+?)\\s+with\\s+${QV}$`, 'i').exec(s)))
+    return { verb: 'overwrite', target: target(m[1]), value: qv(m, 2) };
+  if ((m = /^clear\s+(.+)$/i.exec(s))) return { verb: 'clear', target: target(m[1]) };
+  if (
+    (m = new RegExp(
+      `^(?:select|choose)\\s+((?:${QV})(?:\\s*,\\s*(?:and\\s+)?${QV}|\\s+and\\s+${QV})*)\\s+(?:from|in)\\s+(.+)$`,
+      'i',
+    ).exec(s))
+  ) {
+    const opts = tokenize(m[1])
+      .filter((t) => t.quoted)
+      .map((t) => t.text);
+    const tgt = target(m[m.length - 1]);
+    return opts.length > 1
+      ? { verb: 'select', values: opts, target: tgt }
+      : { verb: 'select', value: opts[0], target: tgt };
+  }
+  if ((m = /^(check|uncheck)\s+(.+)$/i.exec(s)))
+    return { verb: m[1].toLowerCase() as 'check', target: target(m[2]) };
+  if ((m = new RegExp(`^press\\s+${QV}(?:\\s+(?:on|in)\\s+(.+?))?(?:\\s+(\\d+)\\s+times)?$`, 'i').exec(s)))
+    return {
+      verb: 'press',
+      value: qv(m, 1),
+      ...(m[4] ? { target: target(m[4]) } : {}),
+      ...(m[5] ? { times: Number(m[5]) } : {}),
+    };
+  if ((m = /^scroll\s+(up|down)(?:\s+by\s+(\d+))?$/i.exec(s)))
+    return { verb: 'scroll', direction: m[1].toLowerCase() as 'up', amount: m[2] ? Number(m[2]) : 600 };
+  if ((m = /^scroll\s+(?:to\s+)?(.+)$/i.exec(s))) return { verb: 'scroll', target: target(m[1]) };
+  if ((m = /^drag\s+(.+?)\s+(?:to|onto)\s+(.+)$/i.exec(s)))
+    return { verb: 'drag', target: target(m[1]), to: target(m[2]) };
+  if ((m = new RegExp(`^(?:attach|upload)\\s+${QV}\\s+to\\s+(.+)$`, 'i').exec(s)))
+    return { verb: 'attach', value: qv(m, 1), target: target(m[4]) };
+  if ((m = /^wait\s+for\s+(?:the\s+)?(?:page\s+)?loading\s+to\s+finish$/i.exec(s)))
+    return { verb: 'wait', loading: true };
+  if ((m = new RegExp(`^wait(?:\\s+for)?\\s+${DUR}$`, 'i').exec(s)))
+    return { verb: 'wait', ms: durationMs(m[1], m[2]) };
+  if (
+    (m = new RegExp(
+      `^wait\\s+(?:up\\s+to\\s+${DUR}\\s+)?for\\s+(.+?)(\\s+to\\s+(?:disappear|be\\s+hidden|go\\s+away))?$`,
+      'i',
+    ).exec(s))
+  )
+    return {
+      verb: 'wait',
+      target: target(m[3]),
+      ...(m[4] ? { gone: true } : { gone: false }),
+      ...(m[1] ? { timeout: durationMs(m[1], m[2]) } : {}),
+    };
+  if ((m = /^switch\s+to\s+the\s+(new|previous|next|last)\s+(tab|window)$/i.exec(s)))
+    return {
+      verb: 'switch',
+      kind: m[2].toLowerCase() as 'tab',
+      tab: /new|next|last/i.test(m[1]) ? 'new' : 'previous',
+    };
+  if ((m = new RegExp(`^switch\\s+to\\s+(?:the\\s+)?${QV}\\s+(tab|window)$`, 'i').exec(s)))
+    return { verb: 'switch', kind: m[4].toLowerCase() as 'tab', value: qv(m, 1) };
+  if ((m = /^close\s+the\s+(tab|window)$/i.exec(s)))
+    return { verb: 'close', kind: m[1].toLowerCase() as 'tab' };
+  if ((m = new RegExp(`^close\\s+(?:the\\s+)?${QV}\\s+(tab|window|app)$`, 'i').exec(s)))
+    return { verb: 'close', kind: m[4].toLowerCase() as 'tab', value: qv(m, 1) };
+  if (
+    (m = new RegExp(
+      `^(accept|dismiss)\\s+the\\s+(?:next\\s+)?(?:dialog|alert|confirm|prompt)(?:\\s+with\\s+${QV})?$`,
+      'i',
+    ).exec(s))
+  )
+    return {
+      verb: 'dialog',
+      dialog: m[1].toLowerCase() as 'accept',
+      ...(m[2] !== undefined || m[3] !== undefined || m[4] !== undefined ? { value: qv(m, 2) } : {}),
+    };
+  if ((m = /^(?:in|inside|within)\s+(.+)$/i.exec(s))) return { verb: 'context', target: target(m[1]) };
+  if ((m = new RegExp(`^run\\s+${QV}$`, 'i').exec(s))) return { verb: 'run', value: qv(m, 1) };
+  if ((m = /^(ensure|verify)\s+(?:that\s+)?(.+)$/i.exec(s)))
+    return parseCheck(m[1].toLowerCase() as 'ensure', m[2]);
+  if (
+    (m = new RegExp(
+      `^save\\s+(.+?)\\s+as\\s+${QV}(?:\\s+(?:to|in)\\s+the\\s+(parent\\s+step|step|test|run|override))?$`,
+      'i',
+    ).exec(s))
+  ) {
+    const what = m[1].trim();
+    const to = m[5]
+      ? m[5].toLowerCase().startsWith('parent')
+        ? 'parent'
+        : (m[5].toLowerCase() as 'test')
+      : undefined;
+    const q = new RegExp(`^${QV}$`).exec(what);
+    const cnt = /^the\s+number\s+of\s+(.+)$/i.exec(what);
+    return {
+      verb: 'save',
+      ...(q
+        ? { value: qv(q, 1) }
+        : cnt
+          ? { target: target(cnt[1]), expect: 'count' }
+          : { target: target(what) }),
+      saveAs: qv(m, 2),
+      ...(to ? { saveTo: to } : {}),
+    };
+  }
+  throw new PbError('E_INPUT', `cannot read step "${s}"`, {
+    fix: 'start with an action: navigate to, click, enter, type, select, check, press, scroll, drag, attach, wait, switch to, accept, in, ensure, verify, save',
+  });
+}
+
+function parsePhrase(raw: string): StepAction {
+  const { actor, rest } = subjectOf(raw);
+  let builtIn: StepAction | undefined;
+  let err: unknown;
+  try {
+    builtIn = parseAction(rest);
+  } catch (e) {
+    err = e;
+  }
+  const s = raw.trim();
+  for (const c of custom) {
+    const m = c.pattern.exec(s);
+    if (!m) continue;
+    if (builtIn && !c.override)
+      throw new PbError(
+        'E_AMBIGUOUS',
+        `"${s}" matches both a built-in step and the project step "${c.name}"`,
+        {
+          fix: `change the pattern, or register it with { override: true } to replace the built-in step`,
+        },
+      );
+    return { verb: 'custom', custom: c.name, args: m.slice(1).map((x) => (x === undefined ? x : unq(x))) };
+  }
+  if (!builtIn) throw err;
+  return actor ? { actor, ...builtIn } : builtIn;
+}
+
+// ---------- writing ----------
+
+const ORD = (d: Description) => formatDescription(d);
+const T = (x?: Target) => (x ? ('it' in x ? 'it' : ORD(x)) : '');
+const V = (x?: string) => quote(x ?? '');
+const OPW = (op?: CheckOp) => OPS.find((o) => o.op === (op ?? 'is'))!.words[0];
+
+function secs(ms: number): string {
+  if (ms % 60_000 === 0 && ms >= 60_000) return `${ms / 60_000} ${ms === 60_000 ? 'minute' : 'minutes'}`;
+  if (ms % 1000 === 0 || ms >= 1000) return `${ms / 1000} ${ms === 1000 ? 'second' : 'seconds'}`;
+  return `${ms} ms`;
+}
+
+function checkText(a: StepAction): string {
+  const not = a.not;
+  switch (a.expect) {
+    case 'title':
+    case 'url': {
+      const w = OPW(a.op);
+      const n = not
+        ? w === 'is'
+          ? 'is not'
+          : `does not ${w.replace(/s( |$)/, '$1').replace(/^matche$/, 'match')}`
+        : w;
+      return `the ${a.expect === 'url' ? 'URL' : 'title'} ${n} ${V(a.value)}`;
+    }
+    case 'count':
+      return `the number of ${T(a.target).replace(/^the /, '')} ${a.op && a.op !== 'is' ? OPW(a.op) : 'is'} ${a.value}`;
+    case 'none':
+      return `there is no ${T(a.target).replace(/^the /, '')}`;
+    case 'dialog':
+      return `the Dialog ${a.op === 'contains' ? 'contains' : 'says'} ${V(a.value)}`;
+    case 'compare': {
+      const num = (side: 'subject' | 'value', x?: string) => (a.numbers?.includes(side) ? (x ?? '') : V(x));
+      const left = num('subject', a.subject);
+      if (a.op === 'is' && a.value === '') return `${left} is ${not ? 'not ' : ''}empty`;
+      const w = OPW(a.op);
+      const n = not
+        ? w.startsWith('is ')
+          ? `is not ${w.slice(3)}`
+          : w === 'is'
+            ? 'is not'
+            : `does not ${w.replace(/^(contain|start|end|match|equal)(e?s)/, '$1')}`
+        : w;
+      return `${left} ${n} ${num('value', a.value)}`;
+    }
+    case 'exists':
+      return `${T(a.target)} ${not ? 'does not exist' : 'exists'}`;
+    case 'contains':
+      return `${T(a.target)} ${not ? 'does not contain' : 'contains'} ${V(a.value)}`;
+    case 'value':
+      return `${T(a.target)} ${not ? 'does not have value' : 'has value'} ${V(a.value)}`;
+    case 'text': {
+      if (a.op && a.op !== 'is') {
+        const w = a.op === 'starts' ? 'starts with' : a.op === 'ends' ? 'ends with' : 'matches';
+        return `${T(a.target)} ${not ? `does not ${w.replace(/^(start|end|match)(e?s)/, '$1')}` : w} ${V(a.value)}`;
+      }
+      return `${T(a.target)} ${not ? 'does not have text' : 'has text'} ${V(a.value)}`;
+    }
+    default:
+      return `${T(a.target)} is ${not ? 'not ' : ''}${a.expect === 'readonly' ? 'read-only' : a.expect}`;
+  }
+}
+
+/** Write one action in canonical words (with the subject and agreeing verb, if any). */
+export function writeAction(a: StepAction): string {
+  const body = ((): string => {
+    switch (a.verb) {
+      case 'navigate':
+        return `navigate to ${V(a.value)}`;
+      case 'back':
+        return 'go back';
+      case 'forward':
+        return 'go forward';
+      case 'reload':
+        return 'reload the page';
+      case 'click':
+        return `click ${T(a.target)}`;
+      case 'dblclick':
+        return `double click ${T(a.target)}`;
+      case 'rightclick':
+        return `right click ${T(a.target)}`;
+      case 'hover':
+        return `hover over ${T(a.target)}`;
+      case 'enter':
+        return `enter ${V(a.value)} into ${T(a.target)}`;
+      case 'type':
+        return `type ${V(a.value)}`;
+      case 'overwrite':
+        return `overwrite ${T(a.target)} with ${V(a.value)}`;
+      case 'clear':
+        return `clear ${T(a.target)}`;
+      case 'select':
+        return `select ${(a.values ?? [a.value ?? '']).map(V).join(', ')} from ${T(a.target)}`;
+      case 'check':
+      case 'uncheck':
+        return `${a.verb} ${T(a.target)}`;
+      case 'press':
+        return `press ${V(a.value)}${a.target ? ` on ${T(a.target)}` : ''}${a.times ? ` ${a.times} times` : ''}`;
+      case 'scroll':
+        return a.target ? `scroll to ${T(a.target)}` : `scroll ${a.direction} by ${a.amount}`;
+      case 'drag':
+        return `drag ${T(a.target)} to ${T(a.to)}`;
+      case 'attach':
+        return `attach ${V(a.value)} to ${T(a.target)}`;
+      case 'wait':
+        if (a.loading) return 'wait for loading to finish';
+        if (a.ms !== undefined) return `wait ${secs(a.ms)}`;
+        return `wait ${a.timeout ? `up to ${secs(a.timeout)} ` : ''}for ${T(a.target)}${a.gone ? ' to disappear' : ''}`;
+      case 'switch':
+        return a.tab
+          ? `switch to the ${a.tab} ${a.kind === 'window' ? 'Window' : 'Tab'}`
+          : `switch to the ${V(a.value)} ${a.kind === 'window' ? 'Window' : 'Tab'}`;
+      case 'close':
+        return a.value !== undefined
+          ? `close the ${V(a.value)} ${a.kind === 'window' ? 'Window' : a.kind === 'app' ? 'App' : 'Tab'}`
+          : `close the ${a.kind === 'window' ? 'Window' : 'Tab'}`;
+      case 'dialog':
+        return `${a.dialog} the next Dialog${a.value !== undefined ? ` with ${V(a.value)}` : ''}`;
+      case 'open':
+        return `open the ${V(a.value)} App`;
+      case 'context':
+        return `in ${T(a.target)}`;
+      case 'run':
+        return `run ${V(a.value)}`;
+      case 'assert':
+        return `${a.check} ${checkText(a)}`;
+      case 'save': {
+        const what =
+          a.expect === 'count'
+            ? `the number of ${T(a.target).replace(/^the /, '')}`
+            : a.target
+              ? T(a.target)
+              : V(a.value);
+        return `save ${what} as ${V(a.saveAs)}${a.saveTo ? ` to ${SAVE_TARGETS[a.saveTo]}` : ''}`;
+      }
+      case 'custom':
+        throw new PbError('E_INPUT', 'a custom step is written from its own text');
+    }
+  })();
+  if (!a.actor) return body;
+  if (a.actor === 'I') return `I ${body}`;
+  // Agreement: the verb words (before the first quote or target) take the third-person form.
+  const sig = VERBS.flatMap((v) => v.words)
+    .sort((x, y) => y.length - x.length)
+    .find((w) => body.toLowerCase().startsWith(`${w} `) || body.toLowerCase() === w);
+  return sig
+    ? `${a.actor} ${agree(body.slice(0, sig.length))}${body.slice(sig.length)}`
+    : `${a.actor} ${body}`;
+}
+
+/**
+ * Write a plan as a sentence. Phrases whose action is unchanged keep the text they were typed
+ * with, and joiners keep their spelling; new or edited phrases use the canonical words.
+ */
+export function writeSentence(actions: StepAction[], raw?: Plan['raw'], original?: StepAction[]): string {
+  let out = '';
+  actions.forEach((a, i) => {
+    const same = raw && original?.[i] && JSON.stringify(original[i]) === JSON.stringify(a);
+    const text = same ? raw.phrases[i] : a.verb === 'custom' ? (raw?.phrases[i] ?? '') : writeAction(a);
+    if (i) out += raw?.joins[i - 1] ?? (actions[i - 1].verb === 'context' ? ', ' : ', then ');
+    out += text;
+  });
+  return out;
+}
+
+// ---------- the editor's phrase rows ----------
+
+function phraseOf(a: StepAction, raw: string): Phrase[] {
+  if (a.verb === 'custom') return [{ kind: 'action', text: raw }];
+  const p: Phrase[] = [];
+  if (a.actor) p.push({ kind: 'actor', text: a.actor });
+  const text = writeAction({ ...a, actor: undefined });
+  const t = a.target ? T(a.target) : '';
+  const v = a.value !== undefined ? V(a.value) : '';
+  // Split the canonical text into action words, values and targets for the phrase rows.
+  if (a.verb === 'context') return [...p, { kind: 'context', text: 'in' }, { kind: 'target', text: t }];
+  if (a.verb === 'assert')
+    return [...p, { kind: 'action', text: a.check! }, { kind: 'check', text: checkText(a) }];
+  const at = t ? text.indexOf(t) : -1;
+  const av = v ? text.indexOf(v) : -1;
+  const cuts = [
+    ...(at >= 0 ? [{ at, len: t.length, kind: 'target' as const }] : []),
+    ...(av >= 0 ? [{ at: av, len: v.length, kind: 'value' as const }] : []),
+  ].sort((x, y) => x.at - y.at);
+  let pos = 0;
+  let first = true;
+  for (const c of cuts) {
+    const before = text.slice(pos, c.at).trim();
+    if (before) p.push({ kind: first ? 'action' : 'joiner', text: before });
+    first = false;
+    p.push({ kind: c.kind, text: text.slice(c.at, c.at + c.len) });
+    pos = c.at + c.len;
+  }
+  const after = text.slice(pos).trim();
+  if (after) p.push({ kind: first ? 'action' : 'joiner', text: after });
+  return p;
 }
 
 /** Parse a whole sentence (one or more chained phrases). */
 export function parseSentence(sentence: string): Plan {
-  const parts = splitPhrases(sentence);
+  const { phrases: parts, joins } = splitWithJoins(sentence);
   if (!parts.length) throw new PbError('E_INPUT', 'empty step');
   const actions: StepAction[] = [];
   const phrases: Phrase[] = [];
   parts.forEach((raw, i) => {
     const a = parsePhrase(raw);
-    if (a.target && 'it' in a.target && !actions.some((x) => x.target)) {
+    const named = (x?: Target) => x && !('it' in x);
+    const refers = (x?: Target) => x && 'it' in x;
+    if ((refers(a.target) || refers(a.to)) && !actions.some((x) => named(x.target) || named(x.to))) {
       throw new PbError('E_INPUT', `"it" in "${raw}" has nothing to refer to`, {
         fix: 'name the element first',
       });
     }
+    if (a.verb === 'context' && i === parts.length - 1)
+      throw new PbError('E_INPUT', `"${raw}" sets a context but no phrase follows it`);
     actions.push(a);
-    if (i) phrases.push({ kind: 'joiner', text: 'then' });
+    if (i) phrases.push({ kind: 'joiner', text: actions[i - 1].verb === 'context' ? ',' : 'then' });
     phrases.push(...phraseOf(a, raw));
   });
-  return { sentence, actions, phrases };
+  return { sentence, actions, phrases, raw: { phrases: parts, joins } };
 }
 
+// ---------- the phrase table ----------
+
 /**
- * The phrase table: one example of every sentence form the grammar reads, by verb. The
- * Workbench phrase editor offers these; a test checks that each one parses.
+ * One example of every sentence form the grammar reads, by verb. The Workbench offers these;
+ * a test checks that each parses and that writing the parse gives the example back.
  */
 export const PHRASES: { verb: string; example: string }[] = [
-  { verb: 'navigate', example: 'navigate to "https://example.com"' },
-  { verb: 'click', example: 'click the "Save" Button' },
-  { verb: 'dblclick', example: 'double click the "Row 1" Cell' },
-  { verb: 'rightclick', example: 'right click the "File" Link' },
-  { verb: 'hover', example: 'hover over the "Menu" Button' },
-  { verb: 'enter', example: 'enter "text" into the "Name" Textbox' },
-  { verb: 'overwrite', example: 'overwrite the "Name" Textbox with "text"' },
-  { verb: 'clear', example: 'clear the "Name" Textbox' },
-  { verb: 'select', example: 'select "Large" from the "Size" Dropdown' },
-  { verb: 'check', example: 'check the "Agree" Checkbox' },
-  { verb: 'uncheck', example: 'uncheck the "Agree" Checkbox' },
-  { verb: 'press', example: 'press "Enter"' },
+  ...VERBS.map((v) => ({ verb: v.verb, example: v.example })),
   { verb: 'press', example: 'press "Enter" on the "Search" Textbox' },
-  { verb: 'scroll', example: 'scroll down by 600' },
-  { verb: 'scroll', example: 'scroll to the "Footer" Heading' },
-  { verb: 'attach', example: 'attach "file.pdf" to the "Upload" Button' },
-  { verb: 'wait', example: 'wait 2 seconds' },
-  { verb: 'wait', example: 'wait for the "Saved" Text' },
+  { verb: 'press', example: 'press "Tab" 3 times' },
+  { verb: 'select', example: 'select "Red", "Blue" from the "Colors" Listbox' },
   { verb: 'wait', example: 'wait for the "Loading" Text to disappear' },
-  { verb: 'assert', example: 'ensure the "Save" Button is visible' },
+  { verb: 'wait', example: 'wait up to 2 minutes for the "Report" Link' },
+  { verb: 'wait', example: 'wait for loading to finish' },
+  { verb: 'switch', example: 'switch to the previous Tab' },
+  { verb: 'switch', example: 'switch to the "Checkout" Tab' },
+  { verb: 'dialog', example: 'accept the next Dialog with "Ava"' },
+  { verb: 'dialog', example: 'dismiss the next Dialog' },
+  { verb: 'click', example: 'click every "Remove" Button' },
+  { verb: 'click', example: 'click the Button starting with "Sav"' },
   { verb: 'assert', example: 'verify the "Total" Text contains "12"' },
   { verb: 'assert', example: 'ensure the "Total" Text has text "$12.50"' },
+  { verb: 'assert', example: 'ensure the "Total" Text starts with "$"' },
   { verb: 'assert', example: 'ensure the "Name" Textbox has value "Ada"' },
+  { verb: 'assert', example: 'ensure the "Error" Text is not visible' },
+  { verb: 'assert', example: 'ensure the "Panel" Button is expanded' },
+  { verb: 'assert', example: 'ensure the "Draft" Text exists' },
+  { verb: 'assert', example: 'ensure the "Cart" Region does not contain "pen"' },
   { verb: 'assert', example: 'ensure the title is "Shop"' },
   { verb: 'assert', example: 'verify the URL contains "/cart"' },
-  { verb: 'save', example: 'save the "Total" Text as "total"' },
+  { verb: 'assert', example: 'ensure the number of Rows in the "Orders" Table is 3' },
+  { verb: 'assert', example: 'ensure there is no "Error" Text' },
+  { verb: 'assert', example: 'ensure "{{total}}" equals "12.50"' },
+  { verb: 'assert', example: 'ensure "{{count}}" is greater than 3' },
+  { verb: 'assert', example: 'ensure the Dialog says "Saved"' },
   { verb: 'save', example: 'save "Ada" as "name"' },
+  { verb: 'save', example: 'save the "Order ID" Text as "id" to the test' },
+  { verb: 'save', example: 'save the number of Rows in the "Orders" Table as "rows"' },
 ];
 
 /** The phrase table plus the project's own sentences (defineStep patterns). */
@@ -383,11 +1172,27 @@ export function phraseTable(): { verb: string; example: string; custom?: boolean
   ];
 }
 
-/** Join phrase rows back into one sentence. */
+/** Join phrase rows back into one sentence (quoted values are never touched). */
 export function joinPhrases(phrases: Phrase[]): string {
-  return phrases
-    .map((p) => p.text.trim())
-    .filter(Boolean)
-    .join(' ')
-    .replace(/\s+then\s+/g, ', then ');
+  let out = '';
+  for (const p of phrases) {
+    const t = p.text.trim();
+    if (!t) continue;
+    if (p.kind === 'joiner' && t === 'then') out += ', then';
+    else if (p.kind === 'joiner' && t === ',') out += ',';
+    else out += `${out ? ' ' : ''}${t}`;
+  }
+  return out;
+}
+
+/** The schema the Workbench builds its blocks from. */
+export function schema() {
+  return {
+    verbs: VERBS,
+    states: CHECK_STATES,
+    ops: OPS,
+    saveTargets: SAVE_TARGETS,
+    actors: actorNames(),
+    phrases: phraseTable(),
+  };
 }

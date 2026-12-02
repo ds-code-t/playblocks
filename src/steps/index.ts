@@ -2,7 +2,21 @@
 // on Playwright locators inside test.step.
 export { expect, type StepFixtures, test } from './fixture.ts';
 export {
+  actorKey,
+  actorNames,
+  agree,
+  CHECK_STATES,
+  type CheckOp,
   joinPhrases,
+  OPS,
+  registerActorName,
+  SAVE_TARGETS,
+  schema,
+  splitWithJoins,
+  VERBS,
+  type VerbSig,
+  writeAction,
+  writeSentence,
   PHRASES,
   phraseTable,
   type Phrase,
@@ -17,7 +31,9 @@ export {
 export { ops } from './ops.ts';
 export { compileQuery, engineSource, registerEngine } from './pagequery.ts';
 export {
+  actingAs,
   currentPage,
+  keyName,
   defineStep,
   locate,
   locateQuery,
@@ -29,3 +45,4 @@ export {
   type StepMode,
   usePage,
 } from './run.ts';
+export { type ActorDef, defineActor, loadActorFiles } from './session.ts';

@@ -2,7 +2,7 @@
 // (AND is locator.and, OR is locator.or, >> searches inside), so auto-waiting, strict mode and
 // expect retries all work. Parts Playwright has no native form for (NOT and colour) run in
 // the pb= selector engine, which evaluates them inside the page in an isolated world.
-import { type Locator, type Page, selectors } from '@playwright/test';
+import { type FrameLocator, type Locator, type Page, selectors } from '@playwright/test';
 import { type Description, getCategory, parseDescription } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
 import { type Node, namedSelectors, parseQuery } from '../select/index.ts';
@@ -18,7 +18,7 @@ import {
   TAG_ROLES,
 } from '../snapshot/index.ts';
 
-type Root = Page | Locator;
+type Root = Page | Locator | FrameLocator;
 
 /** In-page operand forms (JSON, sent to the pb= engine). */
 export type PageOperand =

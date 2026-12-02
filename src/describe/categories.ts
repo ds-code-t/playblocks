@@ -85,6 +85,15 @@ const builtins: Record<string, Category> = {
   group: { roles: ['group'] },
   label: { roles: [], css: 'label' },
   text: { roles: [], textOnly: true },
+  textarea: { roles: [], css: 'textarea, [role="textbox"][aria-multiline="true"]' },
+  toggle: { roles: [], query: 'role=switch OR css=[aria-pressed]' },
+  modal: { roles: ['dialog', 'alertdialog'] },
+  frame: { roles: [], css: 'iframe, frame' },
+  iframe: { roles: [], css: 'iframe, frame' },
+  loading: {
+    roles: [],
+    css: '[aria-busy="true"], [role="progressbar"], .loading, .spinner, [data-loading="true"]',
+  },
   element: { roles: [] },
 };
 

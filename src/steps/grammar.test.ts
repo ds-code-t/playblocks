@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { main } from '../cli/index.ts';
-import { joinPhrases, PHRASES, parseSentence, registerSentence, splitPhrases } from './index.ts';
+import {
+  agree,
+  joinPhrases,
+  PHRASES,
+  parseSentence,
+  registerActorName,
+  registerSentence,
+  splitPhrases,
+  writeAction,
+  writeSentence,
+} from './index.ts';
 
 const one = (s: string) => {
   const p = parseSentence(s);
@@ -101,7 +111,7 @@ test('playblocks parse', async () => {
 test('every example in the phrase table parses to its verb', () => {
   for (const p of PHRASES) {
     const plan = parseSentence(p.example);
-    assert.equal(plan.actions.length, 1, p.example);
+    assert.equal(plan.actions.length, p.verb === 'context' ? 2 : 1, p.example);
     const v = plan.actions[0].verb;
     assert.equal(v, p.verb, `${p.example}: ${v}`);
   }
@@ -120,4 +130,147 @@ test('every example in the phrase table parses to its verb', () => {
     'save',
   ])
     assert.ok(verbs.has(v), v);
+});
+
+test('round trip: writing a parsed example gives the example back', () => {
+  for (const p of PHRASES) {
+    const plan = parseSentence(p.example);
+    assert.equal(writeSentence(plan.actions), p.example, p.example);
+    assert.deepEqual(parseSentence(writeSentence(plan.actions)).actions, plan.actions, p.example);
+  }
+});
+
+test('lossless: aliases, joiners and spelling are kept unless a phrase changes', () => {
+  for (const s of [
+    'go to "/x"',
+    'click on the "Save" Button and then hover the "Menu" Button',
+    'click the "Name" Textbox, enter "a" into it, press "Enter"',
+    'type "x" in the "Name" Textbox then verify that the title is "Shop"',
+    "enter 'then, and' into the 'Name' Textbox",
+  ]) {
+    const p = parseSentence(s);
+    assert.equal(writeSentence(p.actions, p.raw, p.actions), s, s);
+  }
+  const p = parseSentence('go to "/x", then click on the "Save" Button');
+  const edited = structuredClone(p.actions);
+  edited[1] = { ...edited[1], verb: 'dblclick' };
+  assert.equal(writeSentence(edited, p.raw, p.actions), 'go to "/x", then double click the "Save" Button');
+});
+
+test('quoted values with "then" and commas survive the phrase rows', () => {
+  const s = 'enter "a, then b" into the "Name" Textbox, then click the "Save" Button';
+  assert.equal(joinPhrases(parseSentence(s).phrases), s);
+});
+
+test('new forms: checks, negation, comparisons, counts, text match modes', () => {
+  const a = (s: string) => parseSentence(s).actions[0];
+  assert.deepEqual(a('ensure the "Error" Text is not visible'), {
+    verb: 'assert',
+    check: 'ensure',
+    target: a('click the "Error" Text').target,
+    expect: 'visible',
+    not: true,
+  });
+  assert.equal(a('ensure the "Panel" Button is expanded').expect, 'expanded');
+  assert.equal(a('ensure the "Draft" Text does not exist').not, true);
+  assert.deepEqual(a('ensure "{{n}}" is greater than 3'), {
+    verb: 'assert',
+    check: 'ensure',
+    expect: 'compare',
+    subject: '{{n}}',
+    op: 'gt',
+    value: '3',
+    numbers: ['value'],
+  });
+  assert.deepEqual(a('verify "{{a}}" is not "b"'), {
+    verb: 'assert',
+    check: 'verify',
+    expect: 'compare',
+    subject: '{{a}}',
+    op: 'is',
+    not: true,
+    value: 'b',
+  });
+  assert.equal(a('ensure the title does not contain "Error"').not, true);
+  assert.equal(a('ensure the number of Rows in the "Orders" Table is at least 2').op, 'gte');
+  assert.equal(a('ensure there is no "Error" Text').expect, 'none');
+  assert.equal(a('ensure the "Total" Text ends with ".50"').op, 'ends');
+  assert.equal((a('click the Link matching "Order \\d+"').target as { match: string }).match, 'regex');
+  assert.equal((a('click every "Remove" Button').target as { every: boolean }).every, true);
+  assert.equal(a('ensure the Dialog says "Saved"').expect, 'dialog');
+});
+
+test('new forms: history, tabs, dialogs, drag, typing, keys, waits, saves', () => {
+  const a = (s: string) => parseSentence(s).actions[0];
+  assert.equal(a('go back').verb, 'back');
+  assert.equal(a('reload the page').verb, 'reload');
+  assert.deepEqual(a('switch to the new Tab'), { verb: 'switch', kind: 'tab', tab: 'new' });
+  assert.deepEqual(a('switch to the "Checkout" Tab'), { verb: 'switch', kind: 'tab', value: 'Checkout' });
+  assert.deepEqual(a('accept the next Dialog with "Ava"'), {
+    verb: 'dialog',
+    dialog: 'accept',
+    value: 'Ava',
+  });
+  assert.deepEqual(a('dismiss the next Dialog'), { verb: 'dialog', dialog: 'dismiss' });
+  assert.equal(a('drag the "Card" Item to the "Done" Region').verb, 'drag');
+  assert.deepEqual(a('type "hello"'), { verb: 'type', value: 'hello' });
+  assert.equal(a('press "Tab" 3 times').times, 3);
+  assert.equal(a('wait up to 2 minutes for the "Report" Link').timeout, 120_000);
+  assert.equal(a('wait 500 ms').ms, 500);
+  assert.equal(a('wait for loading to finish').loading, true);
+  assert.deepEqual(a('select "Red", "Blue" from the "Colors" Listbox').values, ['Red', 'Blue']);
+  assert.equal(a('save the "Id" Text as "id" to the parent step').saveTo, 'parent');
+  assert.equal(a('save the number of Rows as "n"').expect, 'count');
+  assert.deepEqual(a('open the "Notepad" App'), { verb: 'open', kind: 'app', value: 'Notepad' });
+  assert.deepEqual(a('run "checkout.pay"'), { verb: 'run', value: 'checkout.pay' });
+});
+
+test('leading context and the bare comma', () => {
+  const p = parseSentence(
+    'in the "Orders" Table, click the 2nd "View" Link, then ensure the "Open" Text is visible',
+  );
+  assert.deepEqual(
+    p.actions.map((x) => x.verb),
+    ['context', 'click', 'assert'],
+  );
+  assert.throws(() => parseSentence('in the "Orders" Table'), /no phrase follows/);
+  assert.deepEqual(splitPhrases('select "a", "b" from the "X" Listbox, click the "Go" Button'), [
+    'select "a", "b" from the "X" Listbox',
+    'click the "Go" Button',
+  ]);
+});
+
+test('actors: subjects, agreement, unknown names, clashes', () => {
+  registerActorName('Alice');
+  registerActorName('Support Agent', 'support');
+  const a = (s: string) => parseSentence(s).actions[0];
+  assert.deepEqual(a('Alice clicks the "Save" Button'), { actor: 'Alice', ...a('click the "Save" Button') });
+  assert.equal(a('Support Agent presses "Enter"').actor, 'Support Agent');
+  assert.equal(a('Alice verifies the title is "Shop"').check, 'verify');
+  assert.equal(a('Alice goes back').verb, 'back');
+  assert.equal(a('I click the "Save" Button').actor, 'I');
+  assert.equal(a('Alice click the "Save" Button').actor, 'Alice', 'non-agreeing form is read too');
+  const p = parseSentence(
+    'Alice clicks the "Send" Button, then Support Agent ensures the "New" Text is visible',
+  );
+  assert.deepEqual(
+    p.actions.map((x) => x.actor),
+    ['Alice', 'Support Agent'],
+  );
+  assert.equal(writeAction(p.actions[0]), 'Alice clicks the "Send" Button');
+  assert.equal(writeAction({ ...p.actions[0], actor: 'I' }), 'I click the "Send" Button');
+  assert.throws(() => parseSentence('Alicia clicks the "Save" Button'), /unknown actor "Alicia"/);
+  assert.throws(() => parseSentence('user enters "x" into the "Name" Textbox'), /unknown actor "user"/);
+  assert.throws(() => registerActorName('Click'), /keyword/);
+  assert.equal(agree('double click'), 'double clicks');
+  assert.equal(agree('verify'), 'verifies');
+  assert.equal(agree('press'), 'presses');
+  assert.equal(agree('go back'), 'goes back');
+});
+
+test('a project sentence that also matches a built-in step is an error unless it overrides', () => {
+  registerSentence('mine', /click the "Special" Button/);
+  assert.throws(() => parseSentence('click the "Special" Button'), /matches both/);
+  registerSentence('mine2', /hover over the "Special" Button/, { override: true });
+  assert.equal(parseSentence('hover over the "Special" Button').actions[0].verb, 'custom');
 });
