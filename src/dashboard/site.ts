@@ -57,7 +57,9 @@ function isInside(root: string, p: string): boolean {
 
 /** Send one file from `root` (`path` is relative to it), or 404. */
 export function sendFile(root: string, urlPath: string, req: IncomingMessage, res: ServerResponse): void {
-  let path = normalize(`/${decodeURIComponent(urlPath)}`).replace(/^([/\\])+/, '');
+  // Strip leading slashes first: on Windows, normalize() reads "//a/b" as a network path.
+  let path = normalize(decodeURIComponent(urlPath).replace(/^[/\\]+/, '') || '.').replace(/^([/\\])+/, '');
+  if (path === '.') path = '';
   if (!path || path.endsWith('/') || path.endsWith('\\')) path += 'index.html';
   const file = resolve(root, path);
   if (!isInside(root, file) || !existsSync(file) || statSync(file).isDirectory()) {

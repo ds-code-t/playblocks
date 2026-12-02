@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { writeLaunch } from './fakerecords.ts';
-import { buildIndex, recordsSignature, updateIndex } from './index.ts';
+import { buildIndex, recordsSignature, staticServer, updateIndex } from './index.ts';
 
 test('index is built from records and can be rebuilt', async (t) => {
   const base = tempDir(t, 'pb-idx-');
@@ -118,4 +118,18 @@ test('updateIndex re-indexes only changed launches and drops removed ones', asyn
   old.exec("UPDATE meta SET v = '1' WHERE k = 'schema'");
   old.close();
   assert.equal((await updateIndex(results, file)).changed, 1);
+});
+
+test('the static server serves nested files and the index', async (t) => {
+  const root = tempDir(t, 'pb-static-');
+  mkdirSync(join(root, 'vendor'));
+  writeFileSync(join(root, 'index.html'), 'home');
+  writeFileSync(join(root, 'vendor', 'lit.js'), 'lit');
+  const s = staticServer(root);
+  await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
+  t.after(() => s.close());
+  const base = `http://127.0.0.1:${(s.address() as { port: number }).port}`;
+  assert.equal(await (await fetch(`${base}/`)).text(), 'home');
+  assert.equal(await (await fetch(`${base}/vendor/lit.js`)).text(), 'lit');
+  assert.equal((await fetch(`${base}/..%2F..%2Fetc%2Fpasswd`)).status, 404);
 });
