@@ -20,7 +20,15 @@ interface Container extends Base {
 }
 
 export type Block =
-  | (Base & { kind: 'step'; sentence: string; saveAs?: string })
+  | (Base & {
+      kind: 'step';
+      sentence: string;
+      saveAs?: string;
+      /** Set when the sentence is a built-in phrase step: its actions and raw text (spec.open). */
+      phrase?: { actions: unknown[]; raw: { phrases: string[]; joins: string[] }; edited?: unknown[] };
+      /** Set when the sentence is not a built-in phrase step: why (it opens as a custom step). */
+      invalid?: string;
+    })
   | (Container & { kind: 'group'; title: string; box?: boolean })
   | (Container & { kind: 'test'; title: string; fixtures: string; mod?: string })
   | (Container & { kind: 'describe'; title: string; mod?: string })
@@ -257,6 +265,8 @@ function sigOf(b: Block): string {
     close: _c,
     elseHead: _eh,
     elseTail: _et,
+    phrase: _p,
+    invalid: _i,
     ...own
   } = b as unknown as Record<string, unknown>;
   return JSON.stringify(own);

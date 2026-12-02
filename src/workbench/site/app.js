@@ -88,6 +88,77 @@
     weight: 1,
   });
 
+  // ---- phrase blocks: add or remove phrases, switch between blocks and text ----
+  const menu = (id, text, types, fn, weight) =>
+    Blockly.ContextMenuRegistry.registry.register({
+      id,
+      scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+      displayText: text,
+      preconditionFn: (s) => (s.block && types.includes(s.block.type) ? 'enabled' : 'hidden'),
+      callback: (s) => fn(s.block),
+      weight,
+    });
+  const replaceBlock = (old, fresh) => {
+    const prev = old.previousConnection?.targetConnection;
+    const next = old.nextConnection?.targetConnection;
+    const xy = old.getRelativeToSurfaceXY();
+    old.dispose(false);
+    fresh.initSvg();
+    fresh.render();
+    if (prev) prev.connect(fresh.previousConnection);
+    else fresh.moveBy(xy.x, xy.y);
+    if (next) fresh.nextConnection.connect(next);
+  };
+  menu('pb_add_phrase', 'Add a phrase', ['pb_phrase'], (b) => b.addPhrase_(), 0);
+  menu('pb_remove_phrase', 'Remove the last phrase', ['pb_phrase'], (b) => b.removePhrase_(), 0);
+  menu(
+    'pb_phrase_text',
+    'Edit as text',
+    ['pb_phrase'],
+    async (b) => {
+      try {
+        const m = window.pbBlocks.toModel(b);
+        const [sentence] = await call('phrases.write', {
+          actions: m.phrase.edited,
+          raw: m.phrase.raw,
+          original: m.phrase.actions,
+        });
+        const t = ws.newBlock('pb_step');
+        t.setFieldValue(sentence, 'SENTENCE');
+        t.setFieldValue(m.saveAs || '', 'SAVEAS');
+        window.pbBlocks.setData(t, { ...window.pbBlocks.getData(b), phrase: undefined });
+        replaceBlock(b, t);
+      } catch (e) {
+        status(e.message, true);
+      }
+    },
+    1,
+  );
+  menu(
+    'pb_text_phrase',
+    'Make a phrase block',
+    ['pb_step'],
+    async (b) => {
+      try {
+        const sentence = b.getFieldValue('SENTENCE');
+        const [plan] = await call('parse', { sentence }, { verbose: true });
+        const t = ws.newBlock('pb_phrase');
+        t.loadExtraState({ actions: plan.actions });
+        const d = window.pbBlocks.getData(b);
+        window.pbBlocks.setData(t, {
+          ...d,
+          sentence,
+          saveAs: b.getFieldValue('SAVEAS') || undefined,
+          phrase: { actions: plan.actions, raw: plan.raw },
+        });
+        replaceBlock(b, t);
+      } catch (e) {
+        status(`Stays a custom step: ${e.message}`, true);
+      }
+    },
+    1,
+  );
+
   // ---- step blocks: phrase rows and plan ----
   Blockly.ContextMenuRegistry.registry.register({
     id: 'pb_phrases',
@@ -97,7 +168,11 @@
     callback: async (s) => {
       const block = s.block;
       try {
-        const phrases = await call('parse', { sentence: block.getFieldValue('SENTENCE'), phrases: true });
+        const sentence = block.getFieldValue('SENTENCE');
+        // A custom (project) step is one row; a built-in sentence splits into its phrases.
+        const phrases = await call('parse', { sentence, phrases: true }).catch(() => [
+          { kind: 'action', text: sentence },
+        ]);
         const box = $('#phrases');
         const rows = phrases.map((p) => ({ kind: p.kind, label: p.kind, text: p.text }));
         const drawRows = () =>
@@ -136,8 +211,16 @@
         $('#phrase-dialog').showModal();
         $('#phrase-dialog').onclose = () => {
           if ($('#phrase-dialog').returnValue !== 'ok') return;
-          const parts = rows.map((r) => r.text.trim()).filter(Boolean);
-          block.setFieldValue(parts.join(' ').replace(/\s+then\s+/g, ', then '), 'SENTENCE');
+          // Joiner rows become ", then"; quoted values are never touched.
+          let out = '';
+          for (const r of rows) {
+            const t = r.text.trim();
+            if (!t) continue;
+            if (r.kind === 'joiner' && t === 'then') out += ', then';
+            else if (r.kind === 'joiner' && t === ',') out += ',';
+            else out += `${out ? ' ' : ''}${t}`;
+          }
+          block.setFieldValue(out, 'SENTENCE');
         };
       } catch (e) {
         status(`Cannot split: ${e.message}`, true);
@@ -372,7 +455,12 @@
   });
   chat.renderQuestions();
 
-  listFiles()
+  call('phrases.schema')
+    .then(([sc]) => {
+      window.pbSchema = sc;
+    })
+    .catch(() => {})
+    .then(listFiles)
     .then(sessions)
     .then(() => {
       document.body.dataset.ready = '1';

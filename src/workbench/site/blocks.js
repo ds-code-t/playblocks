@@ -163,6 +163,325 @@ window.pbBlocks = (() => {
   ];
   B.defineBlocksWithJsonArray(defs);
 
+  // ---- the phrase-step block: a built-in sentence, locked into valid words ----
+  // Each phrase is a row: who (actor), the action, then slots for elements and values. Every
+  // dropdown comes from the grammar's own schema (phrases.schema), so the block can only build
+  // sentences the parser reads. The server writes the sentence back (phrases.write), keeping
+  // unchanged phrases exactly as they were typed.
+  const schema = () => window.pbSchema || { verbs: [], states: [], ops: [], actors: [], categories: [] };
+  const EL = (category = 'Button', text = '') => ({ exact: true, states: [], context: [], text, category });
+  const MENU = [
+    ['navigate to', 'navigate', () => ({ verb: 'navigate', value: '' })],
+    ['go back', 'back', () => ({ verb: 'back' })],
+    ['go forward', 'forward', () => ({ verb: 'forward' })],
+    ['reload the page', 'reload', () => ({ verb: 'reload' })],
+    ['click', 'click', () => ({ verb: 'click', target: EL() })],
+    ['double click', 'dblclick', () => ({ verb: 'dblclick', target: EL() })],
+    ['right click', 'rightclick', () => ({ verb: 'rightclick', target: EL() })],
+    ['hover over', 'hover', () => ({ verb: 'hover', target: EL() })],
+    ['enter', 'enter', () => ({ verb: 'enter', value: '', target: EL('Textbox') })],
+    ['type', 'type', () => ({ verb: 'type', value: '' })],
+    ['overwrite', 'overwrite', () => ({ verb: 'overwrite', target: EL('Textbox'), value: '' })],
+    ['clear', 'clear', () => ({ verb: 'clear', target: EL('Textbox') })],
+    ['select', 'select', () => ({ verb: 'select', value: '', target: EL('Dropdown') })],
+    ['check', 'check', () => ({ verb: 'check', target: EL('Checkbox') })],
+    ['uncheck', 'uncheck', () => ({ verb: 'uncheck', target: EL('Checkbox') })],
+    ['press', 'press', () => ({ verb: 'press', value: 'Enter' })],
+    ['scroll to', 'scrollto', () => ({ verb: 'scroll', target: EL('Text') })],
+    ['drag', 'drag', () => ({ verb: 'drag', target: EL('Text'), to: EL('Region') })],
+    ['attach', 'attach', () => ({ verb: 'attach', value: '', target: EL() })],
+    ['wait', 'waitms', () => ({ verb: 'wait', ms: 1000 })],
+    ['wait for', 'waitfor', () => ({ verb: 'wait', target: EL('Text'), gone: false })],
+    ['switch to the new Tab', 'tabnew', () => ({ verb: 'switch', kind: 'tab', tab: 'new' })],
+    ['switch to the previous Tab', 'tabprev', () => ({ verb: 'switch', kind: 'tab', tab: 'previous' })],
+    ['close the Tab', 'close', () => ({ verb: 'close', kind: 'tab' })],
+    ['accept the next Dialog', 'accept', () => ({ verb: 'dialog', dialog: 'accept' })],
+    ['dismiss the next Dialog', 'dismiss', () => ({ verb: 'dialog', dialog: 'dismiss' })],
+    ['in (context)', 'context', () => ({ verb: 'context', target: EL('Region') })],
+    ['ensure', 'ensure', () => ({ verb: 'assert', check: 'ensure', target: EL('Text'), expect: 'visible' })],
+    ['verify', 'verify', () => ({ verb: 'assert', check: 'verify', target: EL('Text'), expect: 'visible' })],
+    ['save', 'save', () => ({ verb: 'save', target: EL('Text'), saveAs: 'value' })],
+  ];
+  const menuKey = (a) => {
+    if (a.verb === 'scroll') return a.target ? 'scrollto' : null;
+    if (a.verb === 'wait') return a.ms !== undefined ? 'waitms' : a.target ? 'waitfor' : null;
+    if (a.verb === 'switch') return a.tab === 'new' ? 'tabnew' : a.tab === 'previous' ? 'tabprev' : null;
+    if (a.verb === 'close') return a.value === undefined && a.kind !== 'window' ? 'close' : null;
+    if (a.verb === 'dialog') return a.value === undefined ? a.dialog : null;
+    if (a.verb === 'assert') return a.check;
+    if (a.verb === 'save') return a.target && a.expect !== 'count' ? 'save' : null;
+    if (a.verb === 'select') return a.values ? null : 'select';
+    if (a.verb === 'press') return a.target || a.times ? null : 'press';
+    return MENU.some((m) => m[1] === a.verb) ? a.verb : null;
+  };
+  // Element checks the block can build: label -> fields of the check.
+  const PRED = [
+    ['is visible', { expect: 'visible' }],
+    ['is not visible', { expect: 'visible', not: true }],
+    ['is hidden', { expect: 'hidden' }],
+    ['is enabled', { expect: 'enabled' }],
+    ['is disabled', { expect: 'disabled' }],
+    ['is checked', { expect: 'checked' }],
+    ['is unchecked', { expect: 'unchecked' }],
+    ['is focused', { expect: 'focused' }],
+    ['is expanded', { expect: 'expanded' }],
+    ['is collapsed', { expect: 'collapsed' }],
+    ['is required', { expect: 'required' }],
+    ['is selected', { expect: 'selected' }],
+    ['is editable', { expect: 'editable' }],
+    ['is read-only', { expect: 'readonly' }],
+    ['is empty', { expect: 'empty' }],
+    ['exists', { expect: 'exists' }],
+    ['does not exist', { expect: 'exists', not: true }],
+    ['has text', { expect: 'text' }, true],
+    ['does not have text', { expect: 'text', not: true }, true],
+    ['contains', { expect: 'contains' }, true],
+    ['does not contain', { expect: 'contains', not: true }, true],
+    ['has value', { expect: 'value' }, true],
+    ['starts with', { expect: 'text', op: 'starts' }, true],
+    ['ends with', { expect: 'text', op: 'ends' }, true],
+    ['matches', { expect: 'text', op: 'matches' }, true],
+  ];
+  const predKey = (a) =>
+    PRED.findIndex(
+      ([, f]) =>
+        f.expect === a.expect &&
+        !!f.not === !!a.not &&
+        (f.op ?? undefined) === (a.op && a.op !== 'is' ? a.op : undefined),
+    );
+  const ORDS = [
+    ['', 'none'],
+    ['1st', '1'],
+    ['2nd', '2'],
+    ['3rd', '3'],
+    ['4th', '4'],
+    ['5th', '5'],
+    ['last', '-1'],
+  ];
+  const ordOpt = (n) => (n === undefined ? 'none' : String(n));
+
+  /** True when the block can show this action as fields (otherwise the phrase stays as text). */
+  const editable = (a) => {
+    if (a.verb === 'custom') return false;
+    if (a.verb === 'assert' && (predKey(a) < 0 || !a.target)) return false;
+    return menuKey(a) !== null;
+  };
+
+  B.Blocks.pb_phrase = {
+    init() {
+      this.actions_ = [{ verb: 'click', target: EL('Button', 'Save') }];
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setColour(COLORS.step);
+      this.setTooltip('A reusable step: each row is one phrase, built from valid words only');
+      this.updateShape_();
+    },
+    saveExtraState() {
+      return { actions: this.actions_ };
+    },
+    loadExtraState(st) {
+      this.actions_ = st.actions;
+      this.updateShape_();
+    },
+    /** Read every row's fields back into actions (unchanged rows keep their original action). */
+    readActions_() {
+      return this.actions_.map((a, i) => this.readRow_(a, i));
+    },
+    readRow_(a, i) {
+      const p = `R${i}`;
+      if (!this.getInput(`${p}_ROW`)) return a;
+      const f = (n) => (this.getField(`${p}_${n}`) ? this.getFieldValue(`${p}_${n}`) : undefined);
+      const initial = this.initial_?.[i];
+      const now = JSON.stringify(this.fieldValues_(i));
+      if (initial === now) return a;
+      if (!editable(a)) return a;
+      const out = { ...a };
+      const who = f('WHO');
+      if (who === '(current)') delete out.actor;
+      else out.actor = who;
+      const el = (prefix, base) => {
+        const cat = this.getFieldValue(`${p}_${prefix}CAT`);
+        if (cat === 'it') return { it: true };
+        const d = base && !('it' in base) ? { ...base } : EL();
+        const ord = this.getFieldValue(`${p}_${prefix}ORD`);
+        if (ord === 'none') delete d.ordinal;
+        else d.ordinal = Number(ord);
+        const t = this.getFieldValue(`${p}_${prefix}TXT`);
+        if (t === '') delete d.text;
+        else d.text = t;
+        if (cat === '(any)') delete d.category;
+        else d.category = cat;
+        return d;
+      };
+      if (this.getField(`${p}_CAT`)) out.target = el('', a.target);
+      if (this.getField(`${p}_2CAT`)) out.to = el('2', a.to);
+      if (f('VAL') !== undefined) out.value = f('VAL');
+      if (f('SEC') !== undefined) out.ms = Math.round(Number(f('SEC')) * 1000);
+      if (f('AS') !== undefined) out.saveAs = f('AS');
+      if (f('GONE') !== undefined) out.gone = f('GONE') === 'TRUE';
+      if (f('PRED') !== undefined) {
+        const [, fields, withValue] = PRED[Number(f('PRED'))];
+        delete out.not;
+        delete out.op;
+        Object.assign(out, fields);
+        if (!withValue) delete out.value;
+        else if (out.value === undefined) out.value = '';
+      }
+      return out;
+    },
+    fieldValues_(i) {
+      const out = {};
+      const row = this.inputList.filter((inp) => inp.name.startsWith(`R${i}_`));
+      for (const inp of row) for (const fld of inp.fieldRow) if (fld.name) out[fld.name] = fld.getValue();
+      return out;
+    },
+    setVerb_(i, key) {
+      this.actions_ = this.readActions_();
+      const m = MENU.find((x) => x[1] === key);
+      const fresh = m[2]();
+      const old = this.actions_[i];
+      if (old.actor) fresh.actor = old.actor;
+      // Keep the element when both forms have one.
+      if (old.target && fresh.target && !(old.verb === 'assert' && fresh.verb !== 'assert'))
+        fresh.target = old.target;
+      if (old.value !== undefined && fresh.value !== undefined) fresh.value = old.value;
+      this.actions_[i] = fresh;
+      this.updateShape_(i);
+    },
+    addPhrase_() {
+      this.actions_ = this.readActions_();
+      this.actions_.push({ verb: 'click', target: EL() });
+      this.updateShape_(this.actions_.length - 1);
+    },
+    removePhrase_() {
+      if (this.actions_.length < 2) return;
+      this.actions_ = this.readActions_();
+      this.actions_.pop();
+      this.updateShape_();
+    },
+    elementFields_(input, p, prefix, d) {
+      const cats = [
+        ...new Set([
+          '(any)',
+          'it',
+          ...(schema().categories || []).map((c) => c.replace(/\b\w/g, (x) => x.toUpperCase())),
+          ...(d?.category ? [d.category] : []),
+        ]),
+      ];
+      const isIt = d && 'it' in d;
+      input
+        .appendField(new B.FieldDropdown(ORDS.map(([l, v]) => [l || 'the', v])), `${p}_${prefix}ORD`)
+        .appendField(new B.FieldTextInput(isIt ? '' : (d?.text ?? '')), `${p}_${prefix}TXT`)
+        .appendField(new B.FieldDropdown(cats.map((c) => [c, c])), `${p}_${prefix}CAT`);
+      this.setFieldValue(isIt ? 'none' : ordOpt(d?.ordinal), `${p}_${prefix}ORD`);
+      this.setFieldValue(isIt ? 'it' : (d?.category ?? '(any)'), `${p}_${prefix}CAT`);
+    },
+    /** Rebuild every row from this.actions_; rows whose fields are untouched read back as-is. */
+    updateShape_(changed) {
+      for (const inp of [...this.inputList]) this.removeInput(inp.name);
+      const actors = ['(current)', 'I', ...(schema().actors || []).map((x) => x.name)];
+      this.initial_ = [];
+      this.actions_.forEach((a, i) => {
+        const p = `R${i}`;
+        const row = this.appendDummyInput(`${p}_ROW`);
+        if (i) row.appendField(this.actions_[i - 1].verb === 'context' ? ',' : 'then');
+        if (!editable(a)) {
+          row.appendField(
+            new B.FieldLabelSerializable(a.verb === 'custom' ? '(project step)' : '(phrase kept as typed)'),
+            `${p}_TXTONLY`,
+          );
+          this.initial_[i] = JSON.stringify(this.fieldValues_(i));
+          return;
+        }
+        const who = new B.FieldDropdown(actors.map((x) => [x, x]));
+        row.appendField(who, `${p}_WHO`);
+        if (a.actor && !actors.includes(a.actor)) actors.push(a.actor);
+        this.setFieldValue(a.actor ?? '(current)', `${p}_WHO`);
+        const verb = new B.FieldDropdown(
+          MENU.map(([label, key]) => [label, key]),
+          (v) => {
+            if (v !== menuKey(this.readRow_(this.actions_[i], i))) setTimeout(() => this.setVerb_(i, v));
+            return v;
+          },
+        );
+        row.appendField(verb, `${p}_VERB`);
+        this.setFieldValue(menuKey(a), `${p}_VERB`);
+        const text = (name, v) => row.appendField(new B.FieldTextInput(v ?? ''), `${p}_${name}`);
+        switch (a.verb) {
+          case 'navigate':
+          case 'type':
+          case 'press':
+            text('VAL', a.value);
+            break;
+          case 'enter':
+          case 'select':
+          case 'attach':
+            text('VAL', a.value);
+            row.appendField(a.verb === 'enter' ? 'into' : a.verb === 'select' ? 'from' : 'to');
+            this.elementFields_(row, p, '', a.target);
+            break;
+          case 'overwrite':
+            this.elementFields_(row, p, '', a.target);
+            row.appendField('with');
+            text('VAL', a.value);
+            break;
+          case 'drag':
+            this.elementFields_(row, p, '', a.target);
+            row.appendField('to');
+            this.elementFields_(row, p, '2', a.to);
+            break;
+          case 'wait':
+            if (a.ms !== undefined) {
+              row.appendField(new B.FieldNumber(a.ms / 1000, 0), `${p}_SEC`).appendField('seconds');
+            } else {
+              this.elementFields_(row, p, '', a.target);
+              row
+                .appendField('to disappear')
+                .appendField(new B.FieldCheckbox(a.gone ? 'TRUE' : 'FALSE'), `${p}_GONE`);
+            }
+            break;
+          case 'assert':
+            this.elementFields_(row, p, '', a.target);
+            row.appendField(
+              new B.FieldDropdown(
+                PRED.map(([l], k) => [l, String(k)]),
+                (v) => {
+                  const needs = !!PRED[Number(v)][2];
+                  if (needs !== !!this.getField(`${p}_VAL`))
+                    setTimeout(() => {
+                      this.actions_ = this.readActions_();
+                      this.updateShape_(i);
+                    });
+                  return v;
+                },
+              ),
+              `${p}_PRED`,
+            );
+            this.setFieldValue(String(predKey(a)), `${p}_PRED`);
+            if (PRED[predKey(a)][2]) text('VAL', a.value);
+            break;
+          case 'save':
+            this.elementFields_(row, p, '', a.target);
+            row.appendField('as');
+            text('AS', a.saveAs);
+            break;
+          case 'back':
+          case 'forward':
+          case 'reload':
+          case 'switch':
+          case 'close':
+          case 'dialog':
+            break;
+          default:
+            if (a.target) this.elementFields_(row, p, '', a.target);
+        }
+        // A row rebuilt because the person changed it is not "untouched".
+        this.initial_[i] = i === changed ? '' : JSON.stringify(this.fieldValues_(i));
+      });
+      if (this.rendered) this.render();
+    },
+  };
+
   const getData = (b) => (b.data ? JSON.parse(b.data) : {});
   const setData = (b, d) => {
     b.data = JSON.stringify(d);
@@ -170,7 +489,8 @@ window.pbBlocks = (() => {
 
   /** Model block -> Blockly block (recursively). */
   function toBlockly(ws, m) {
-    const type = `pb_${m.kind}`;
+    const phrase = m.kind === 'step' && m.phrase;
+    const type = phrase ? 'pb_phrase' : `pb_${m.kind}`;
     const b = ws.newBlock(type);
     const extra = {
       raw: m.raw,
@@ -192,8 +512,17 @@ window.pbBlocks = (() => {
         b.setFieldValue(m.title, 'TITLE');
         break;
       case 'step':
+        if (phrase) {
+          b.loadExtraState({ actions: phrase.actions });
+          extra.sentence = m.sentence;
+          extra.saveAs = m.saveAs;
+          extra.phrase = phrase;
+          break;
+        }
         b.setFieldValue(m.sentence, 'SENTENCE');
         b.setFieldValue(m.saveAs || '', 'SAVEAS');
+        // A sentence the grammar does not read is a custom step: kept exactly, with the reason.
+        if (m.invalid) b.setWarningText?.(`Custom step (not a built-in phrase): ${m.invalid}`);
         break;
       case 'group':
         b.setFieldValue(m.title, 'TITLE');
@@ -273,6 +602,19 @@ window.pbBlocks = (() => {
         });
       case 'pb_describe':
         return keep({ kind: 'describe', title: f('TITLE'), ...(d.mod ? { mod: d.mod } : {}), body: body() });
+      case 'pb_phrase': {
+        const edited = b.readActions_();
+        return keep({
+          kind: 'step',
+          sentence: d.sentence ?? '',
+          ...(d.saveAs ? { saveAs: d.saveAs } : {}),
+          phrase: {
+            actions: d.phrase?.actions ?? [],
+            raw: d.phrase?.raw ?? { phrases: [], joins: [] },
+            edited,
+          },
+        });
+      }
       case 'pb_step':
         return keep({
           kind: 'step',
@@ -346,6 +688,7 @@ window.pbBlocks = (() => {
   const TOOLBOX = {
     kind: 'flyoutToolbox',
     contents: [
+      'pb_phrase',
       'pb_step',
       'pb_group',
       'pb_test',

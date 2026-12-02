@@ -8,6 +8,42 @@ import { yaml } from '../data/index.ts';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../registry/index.ts';
 import { CATALOG, type Collab, type Placement, type PlacementKind } from './collab.ts';
 import { blockLabel, emitSpec, importedComponents, parseSpec, type SpecModel } from './spec.ts';
+import { loadActorFiles, parseSentence, type StepAction, writeSentence } from '../steps/index.ts';
+
+type Blocks = SpecModel['blocks'];
+const eachStep = (bs: Blocks, fn: (b: Extract<Blocks[number], { kind: 'step' }>) => void) => {
+  for (const b of bs) {
+    if (b.kind === 'step') fn(b);
+    if ('body' in b) eachStep(b.body, fn);
+    if (b.kind === 'if' && b.else) eachStep(b.else, fn);
+  }
+};
+
+/** Mark each step: a phrase step (with its actions) or a custom step (with the reason). */
+function annotateSteps(model: SpecModel): void {
+  eachStep(model.blocks, (b) => {
+    try {
+      const p = parseSentence(b.sentence);
+      b.phrase = { actions: p.actions, raw: p.raw };
+    } catch (e) {
+      b.invalid = (e as Error).message;
+    }
+  });
+}
+
+/** Turn edited phrase steps back into sentences (unchanged phrases keep their text). */
+function writeEditedSteps(model: SpecModel): void {
+  eachStep(model.blocks, (b) => {
+    const p = b.phrase;
+    if (p?.edited) {
+      const sentence = writeSentence(p.edited as StepAction[], p.raw, p.actions as StepAction[]);
+      parseSentence(sentence);
+      b.sentence = sentence;
+    }
+    delete b.phrase;
+    delete b.invalid;
+  });
+}
 import { openWindow } from './window.ts';
 
 const SPEC_READ: OpTags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' };
@@ -84,10 +120,14 @@ export const specOpen = defineOp({
     file: { type: 'string', required: true, pos: 0 },
     outline: { type: 'boolean', desc: 'labels only' },
   },
-  run(i: { file: string; outline?: boolean }, ctx) {
+  async run(i: { file: string; outline?: boolean }, ctx) {
     const file = safePath(ctx.cwd, i.file);
     const model = parseSpec(readFileSync(file, 'utf8'), { components: projectComponents(ctx.cwd, file) });
-    if (!i.outline) return model;
+    await loadActorFiles(ctx.cwd);
+    if (!i.outline) {
+      annotateSteps(model);
+      return model;
+    }
     const lines: string[] = [];
     const walk = (bs: SpecModel['blocks'], d: number) => {
       for (const b of bs) {
@@ -125,6 +165,7 @@ export const specSave = defineOp({
       }
     };
     check(i.model.blocks);
+    writeEditedSteps(i.model);
     const text = emitSpec(i.model);
     const p = safePath(ctx.cwd, i.file);
     const before = existsSync(p) ? readFileSync(p, 'utf8') : '';
@@ -138,7 +179,10 @@ export const specEmit = defineOp({
   summary: 'Turn blocks into spec text without saving',
   tags: SPEC_READ,
   params: { model: { type: 'json', required: true } },
-  run: (i: { model: SpecModel }) => ({ text: emitSpec(i.model) }),
+  run: (i: { model: SpecModel }) => {
+    writeEditedSteps(i.model);
+    return { text: emitSpec(i.model) };
+  },
 });
 
 export const specParse = defineOp({

@@ -32,6 +32,7 @@ import { signIn } from './flows.ts';
 test('buy', async ({ page }) => {
   await signIn(page, 'ava');
   await pb('click the "Buy" Button');
+  await pb('dance with the "Buy" Button');
 });
 `;
 
@@ -72,14 +73,41 @@ test('component calls open as blocks and save back; the phrase editor offers eve
   assert.match(await page.inputValue('#code-text'), /\/\/ typed in CodeMirror$/);
   await page.click('#code');
 
-  // The phrase editor offers every sentence form of the grammar.
-  const step = await page.evaluate(() => {
-    const b = (window as any).pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_step');
-    const r = b.getSvgRoot().getBoundingClientRect();
-    return { x: r.x + 20, y: r.y + 10 };
+  // A built-in sentence opens as a phrase block with valid-word dropdowns.
+  const ws = (fn: string) => page.evaluate(fn);
+  const fields = await ws(`(() => {
+    const b = window.pbWorkspace.getAllBlocks(true).find((x) => x.type === 'pb_phrase');
+    return b && [b.getFieldValue('R0_VERB'), b.getFieldValue('R0_TXT'), b.getFieldValue('R0_CAT')];
+  })()`);
+  assert.deepEqual(fields, ['click', 'Buy', 'Button']);
+  // Change the text and add a "wait" phrase, then save: the sentence is written by the grammar.
+  await ws(`(() => {
+    const b = window.pbWorkspace.getAllBlocks(true).find((x) => x.type === 'pb_phrase');
+    b.setFieldValue('Pay', 'R0_TXT');
+    b.addPhrase_();
+    b.setVerb_(1, 'waitms');
+    document.querySelector('#status').textContent = '';
+  })()`);
+  await page.click('#save');
+  for (let k = 0; k < 50 && !readFileSync(join(dir, 'buy.spec.ts'), 'utf8').includes('Pay'); k++)
+    await new Promise((r) => setTimeout(r, 100));
+  assert.match(
+    readFileSync(join(dir, 'buy.spec.ts'), 'utf8'),
+    /await pb\('click the "Pay" Button, then wait 1 second'\);/,
+  );
+
+  await page.waitForFunction(() => document.querySelector('#status')!.textContent!.startsWith('Saved'));
+  await page.waitForFunction(() =>
+    (window as any).pbWorkspace
+      .getAllBlocks(true)
+      .some((x: any) => x.type === 'pb_phrase' && x.getFieldValue('R0_TXT') === 'Pay'),
+  );
+  // A sentence the grammar does not read stays a text (custom) step; its phrase dialog offers every form.
+  await page.evaluate(() => {
+    const w = window as any;
+    const block = w.pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_step');
+    w.Blockly.ContextMenuRegistry.registry.getItem('pb_phrases').callback({ block });
   });
-  await page.mouse.click(step.x, step.y, { button: 'right' });
-  await page.getByText('Phrases…').click();
   await page.waitForSelector('#phrase-dialog[open] #phrase-add option:nth-child(2)', { state: 'attached' });
   const offered = await page
     .locator('#phrase-add option')
@@ -92,6 +120,14 @@ test('component calls open as blocks and save back; the phrase editor offers eve
       (window as any).pbWorkspace
         .getAllBlocks(true)
         .find((x: any) => x.type === 'pb_step')
-        .getFieldValue('SENTENCE') === 'click the "Buy" Button, then wait 2 seconds',
+        .getFieldValue('SENTENCE') === 'dance with the "Buy" Button, then wait 2 seconds',
   );
+  // A sentence the grammar does not read stays a text (custom) step.
+  const [custom] = await page.evaluate(async () =>
+    (window as any).pbApi.call('parse', { sentence: 'dance the "Pay" Button' }).then(
+      () => ['parsed'],
+      (e: Error) => [e.message],
+    ),
+  );
+  assert.match(custom, /cannot read step/);
 });

@@ -1,5 +1,7 @@
 import { defineOp, type OpDef } from '../registry/index.ts';
-import { parseSentence, phraseTable } from './grammar.ts';
+import { categoryNames } from '../describe/index.ts';
+import { parseSentence, phraseTable, schema, type StepAction, writeSentence } from './grammar.ts';
+import { loadActorFiles } from './session.ts';
 
 export const parseOp = defineOp({
   name: 'parse',
@@ -9,7 +11,8 @@ export const parseOp = defineOp({
     sentence: { type: 'string', required: true, pos: 0 },
     phrases: { type: 'boolean', desc: 'phrases only' },
   },
-  run(i: { sentence: string; phrases?: boolean }, ctx) {
+  async run(i: { sentence: string; phrases?: boolean }, ctx) {
+    await loadActorFiles(ctx.cwd);
     const plan = parseSentence(i.sentence);
     if (i.phrases) return plan.phrases;
     return ctx.verbose
@@ -25,4 +28,31 @@ export const phrasesOp = defineOp({
   run: () => phraseTable(),
 });
 
-export const ops: OpDef[] = [parseOp, phrasesOp];
+export const schemaOp = defineOp({
+  name: 'phrases.schema',
+  summary:
+    'The step grammar as data (verbs, slots, states, comparisons, save targets, actors, categories), for building blocks',
+  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  async run(_i, ctx) {
+    await loadActorFiles(ctx.cwd);
+    return { ...schema(), categories: categoryNames() };
+  },
+});
+
+export const writeOp = defineOp({
+  name: 'phrases.write',
+  summary: 'Write step actions back as a sentence (unchanged phrases keep their original text)',
+  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  params: {
+    actions: { type: 'json', required: true },
+    raw: { type: 'json' },
+    original: { type: 'json' },
+  },
+  run(i: { actions: StepAction[]; raw?: { phrases: string[]; joins: string[] }; original?: StepAction[] }) {
+    const sentence = writeSentence(i.actions, i.raw, i.original);
+    parseSentence(sentence); // never hand back a sentence the grammar does not read
+    return sentence;
+  },
+});
+
+export const ops: OpDef[] = [parseOp, phrasesOp, schemaOp, writeOp];
