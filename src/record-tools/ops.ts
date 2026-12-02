@@ -1,21 +1,11 @@
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  statSync,
-  symlinkSync,
-  unlinkSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { runTests } from '../config/index.ts';
 import { git, slug, zip, type ZipEntry } from '../records/index.ts';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import { recordHtml } from './html.ts';
 import { brief, findLaunch, findRecord, listLaunches, listRecords, recordDir, resultsDir } from './store.ts';
+import { discardRerunPath, linkDir, newRerunPath, removeRerunWorktree } from './worktree.ts';
 
 const READ = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 const WRITE = { ...READ, effect: 'write' } as const;
@@ -113,6 +103,18 @@ export const errorsOp = defineOp({
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** Add a note to an error's fix, keeping its code. */
+function withNote(e: unknown, note: string): unknown {
+  if (e instanceof PbError) {
+    return new PbError(e.code, e.message, {
+      fix: [e.fix, note].filter(Boolean).join('; '),
+      candidates: e.candidates,
+      cause: e,
+    });
+  }
+  return new PbError('E_INTERNAL', (e as Error)?.message ?? String(e), { fix: note, cause: e });
+}
+
 export const rerunOp = defineOp({
   name: 'records.rerun',
   summary: 'Rerun the test of a record at its commit with its uncommitted changes',
@@ -125,23 +127,24 @@ export const rerunOp = defineOp({
     const dir = resultsDir(ctx.cwd);
     const rec = findRecord(dir, i.id);
     const launch = findLaunch(dir, rec.launch);
-    if (!launch.git) throw new PbError('E_STATE', 'the record was not made inside a Git repository');
-    const wt = join(mkdtempSync(join(tmpdir(), 'pb-rerun-')), 'repo');
-    const add = git(launch.git.root, ['worktree', 'add', '--detach', wt, launch.git.commit]);
-    if (!add.ok) throw new PbError('E_STATE', `git worktree failed: ${add.err.trim()}`);
-    let linked: string | undefined;
+    const g = launch.git;
+    if (!g) throw new PbError('E_STATE', 'the record was not made inside a Git repository');
+    const wt = newRerunPath();
+    const add = git(g.root, ['worktree', 'add', '--detach', wt, g.commit]);
+    if (!add.ok) {
+      discardRerunPath(wt);
+      throw new PbError('E_STATE', `git worktree failed: ${add.err.trim()}`);
+    }
+    let reply: Record<string, unknown> | undefined;
+    let failure: unknown;
     try {
-      if (launch.git.diffFile) {
-        const ap = git(wt, ['apply', '--whitespace=nowarn', join(dir, launch.id, launch.git.diffFile)]);
+      if (g.diffFile) {
+        const ap = git(wt, ['apply', '--whitespace=nowarn', join(dir, launch.id, g.diffFile)]);
         if (!ap.ok) throw new PbError('E_STATE', `could not apply recorded changes: ${ap.err.trim()}`);
       }
-      const root = join(wt, relative(launch.git.root, launch.rootDir));
+      const root = join(wt, relative(g.root, launch.rootDir));
       const nm = join(launch.rootDir, 'node_modules');
-      if (existsSync(nm) && !existsSync(join(root, 'node_modules'))) {
-        // A junction on Windows (no admin rights or Developer Mode needed); a symlink elsewhere.
-        symlinkSync(nm, join(root, 'node_modules'), 'junction');
-        linked = join(root, 'node_modules');
-      }
+      if (existsSync(nm) && !existsSync(join(root, 'node_modules'))) linkDir(nm, join(root, 'node_modules'));
       const summary = await runTests(
         root,
         {
@@ -152,21 +155,26 @@ export const rerunOp = defineOp({
         { ...process.env, PLAYBLOCKS_RERUN_OF: rec.id, PLAYBLOCKS_RESULTS_DIR: dir },
       );
       const newLaunch = listLaunches(dir).find((l) => l.rerunOf === rec.id);
-      return {
+      reply = {
         rerunOf: rec.id,
-        commit: launch.git.commit.slice(0, 12),
+        commit: g.commit.slice(0, 12),
         launch: newLaunch?.id,
         ...summary,
         report: undefined,
       };
-    } finally {
-      if (!i.keep) {
-        // Remove the link first: on Windows, `git worktree remove` deletes through a junction and would
-        // empty the project's own node_modules.
-        if (linked) unlinkSync(linked);
-        git(launch.git.root, ['worktree', 'remove', '--force', wt]);
-      }
+    } catch (e) {
+      failure = e;
     }
+    // Links are removed before the worktree, and the worktree is left in place when a link cannot be
+    // removed: on Windows, `git worktree remove` deletes through a junction and would empty the
+    // project's own node_modules.
+    const cleanup = i.keep ? undefined : removeRerunWorktree(g.root, wt);
+    if (failure) {
+      if (i.keep) throw withNote(failure, `worktree kept at ${wt}`);
+      if (cleanup?.error) throw withNote(failure, `worktree not removed: ${cleanup.error}`);
+      throw failure;
+    }
+    return { ...reply, cleanup: cleanup?.error ? cleanup : undefined };
   },
 });
 
