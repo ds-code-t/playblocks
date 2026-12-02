@@ -1,0 +1,192 @@
+# PlayBlocks data model: proposal
+
+Status: proposal for Dan. Nothing in the repo was changed. Sources: PlayBlocks `main` (AGENTS.md, docs/design.md, docs/plan.md, `src/data`, `src/template`, `src/calls`, `src/steps`, `src/workbench/spec.ts`, `src/workbench/site/blocks.js`, `site/app.js`) and pickleball tag `3.0.0` (read for behavior only; nothing copied).
+
+## 1. Pickleball's parsing map, as the user saw it
+
+Sources read: `docs/mapping-and-templating.md`, `docs/service-call-scenarios.md`, `docs/component-scenarios.md`, `docs/nested-steps.md`, `docs/data-values-and-elements.md`, `docs/java-values.md`, and, to confirm order and inheritance, `src/main/java/tools/dscode/common/mappings/` (`MappingProcessor`, `NodeMap`, `StepMapping`).
+
+**Layers.** Every step had a "parsing map": an ordered stack of "node maps". A plain `<name>` was looked up in this order, and the first hit won:
+
+1. override
+2. phrase (values local to one phrase of a sentence)
+3. step: the step's own map, then its parent's, then the grandparent's
+4. passed (the caller's invocation row)
+5. example (the Examples row)
+6. run (the default target for `save` and `MAP`)
+7. singleton
+8. global (loaded configs)
+9. default
+
+There was also a second "singleton order" that moved singleton up to second place for some reads.
+
+**Inheritance.** A child step saw its parent's step maps; a parent never saw a child's. A called scenario (component or service call) started with a fresh scenario map plus passed and example values. To reach the caller you wrote `PARENT.SCENARIO:x`, `PARENT.PARENT.STEP:x` or `ROOT SCENARIO:x`. Writes went to a chosen layer (`MAP ... TO STEP MAP`, `TO RUN MAP`, ...). The Java API had a get/save pair for each layer.
+
+**Other ways to resolve a value.** Each of these had its own rules:
+- Collections: saving a key again appended to it. A bare read gave the latest value; `#2` or `[]` reached earlier ones or the whole list.
+- An optional `?name` slot was used when `name` was missing or blank.
+- Sources: `config:`, `file:`, `data:` (scenario markers), `data:/` (data files), `entity:`, `value:`, `pkb_*` run variables, custom prefixes, `<$CALL:...>` (runs a call inside a template), and the deprecated `<&feature.scenario.step>` (a step's return value).
+- About 20 `~DIRECTIVE;` conversions, `::` query pipelines (JSONata), `~merge;`, `~unresolved;`, `~unquoted;`, `~[~ ~]~` bookends for XML, `~^^ ^^~` masks, special markers for null and infinity, and `<{...}>` expressions.
+- Lookups ignoring case, and the Workbench "Map" tab (`engine map set`) that put values on a fork just before a given step.
+
+**Service calls.** A call was a scenario. Its steps mapped `REQUEST` (and `CONFIGURATION`) into the scenario map, `EXECUTE SERVICE CALL` wrote `RESPONSE`, and `RETURN` chose the result. `RUN "key" SERVICE CALL` (or `RunKey`) saved that result, or the whole scenario map, under a key in the run map, so later steps read `<seedCall.RESPONSE.body.id>`. That key was the only way to name and refer to a step.
+
+**Worked:** parent-to-child inheritance; calls and flows as reusable units with one request and response shape; results saved under a key and read by path; errors instead of blanks.
+
+**Heavy:** nine layers plus a second order; layer names inside references; several ways to address data by path; a template syntax that grew its own languages; collections that append silently; side effects inside templates (`$CALL`).
+
+### Keep, simplify, drop
+
+| Pickleball feature | Verdict | Why / PlayBlocks form |
+|---|---|---|
+| Child sees parent, parent never sees child | Keep | Already the step scope chain |
+| Run map (the shared default) | Simplify | Run scope (read-only in workers) plus test scope |
+| Step map per step | Keep | Each `step()` has a scope; a named step publishes `in`/`out` |
+| Passed and example maps | Simplify | Explicit arguments (`values`) checked first |
+| Override, default, singleton maps; second order | Drop | `default(...)` filter, call `defaults`, and config cover them |
+| Global/config map | Simplify | `config:` source |
+| `PARENT.` / `ROOT SCENARIO:` prefixes | Drop | Name the step, then refer to it by its key |
+| `RunKey` result saving | Keep | `as: 'name'` on a call, step or group |
+| `RETURN` / whole map as the result | Simplify | The return value, optionally reshaped by `map` |
+| Collections that append, `#n` | Drop | A key holds one value; lists are plain lists (`[-1]`) |
+| `?name` optional slot | Drop | `default(...)` |
+| `file:`, `data:`, `data:/` by path | Drop (deprecate `file:`) | Catalog keys |
+| `entity:`, `secret`, masking | Keep | Already built |
+| Directives, pipelines, bookends, masks, markers | Drop | A few filters (`json`, `text`, `default`, `mask`); queries are a later optional module |
+| `~merge;` | Drop | Merge in code, or in a data file with an explicit `extends` |
+| `$CALL` in templates, `<&step>` | Drop | No side effects in templates; named steps instead |
+| Values injected on a fork before a step | Keep later | Workbench/DoltLite sandbox only, never in plain runs |
+
+## 2. What PlayBlocks has, and the gaps
+
+Built: run → worker → test → step scopes (`step()`, `component()`); `{{...}}` templates with nested references, sources, filters, and missing-reference errors with candidates; calls with one request/response shape, `defaults`, `saveAs`, bound SQL, and the response saved in the caller's scope; `pb()` with `save ... as`; Workbench blocks for step, group, test, component, component call and data (`const x = json\`...\``), plus a pill *palette* that pastes `{{name}}` text into a field.
+
+Gaps against Dan's goal:
+1. No key catalog. Calls are found by folder path (`calls/`), `file:` takes a path, and data blocks are local constants of one spec. Principle 13 is not met yet.
+2. Call keys cannot have a namespace: `saveAs` turns dots into `_`.
+3. Steps and groups cannot publish named inputs and outputs. Only calls and `save as` write results.
+4. No response mapping: the whole response is saved.
+5. Values are not resolved again: a data value that contains `{{...}}` stays text, so there are no references inside references across data sets, and so no cycle detection is needed yet.
+6. Pills are text, not blocks. Data cannot be opened in its own workspace. A call block takes a free-text argument string.
+
+## 3. Proposed model
+
+### 3.1 One key catalog
+
+The `keys` module is on the library side and has no dependencies beyond `yaml`. At the first lookup in a worker it scans the project (Playwright `rootDir`, skipping `node_modules`, `.git`, `.playblocks`, and results folders) for these file names:
+
+| File | Kind | Key |
+|---|---|---|
+| `*.data.yaml`, `*.data.json`, `*.data.ts` | data set | file stem plus top-level keys: `users.data.yaml` with `admin:` gives `users`, `users.admin` |
+| `*.call.yaml`, `*.call.json`, `*.call.ts` | call | the stem, or a `key:` field (`orders.create`) |
+| `*.flow.ts` | component | the `component()` name or its export name |
+| `*.selectors.yaml` | selectors | stem plus entry |
+
+- Folders never form part of a key, so files can move freely. A file may set `key:` to override its stem.
+- Two files claiming the same key is an `E_CONFLICT` error that names both files.
+- TS data files `export default` a value, so they can use types or logic.
+- `calls/<name>.call.json` keeps working, because it matches the same pattern.
+- The CLI ops are `keys list|show|where|explain|rename`. `where` is the only place a path appears.
+
+### 3.2 Resolution order
+
+A reference `{{head.rest}}` is resolved in this order, and the first hit wins:
+
+1. Explicit arguments (the call or flow parameters, a `with` object).
+2. Scopes: step chain → test → worker → run (unchanged). This includes named results (3.3).
+3. Catalog: the longest key that matches the start of the path (`users.admin.email` → key `users.admin`, then `.email`).
+4. The `default(...)` filter. Otherwise an error.
+
+That is four layers instead of nine, and there are no layer prefixes. Because scopes come before the catalog, a test can shadow catalog data with `data.set('users', ...)`. `keys explain <ref>` shows which layer answered and what it shadowed.
+
+### 3.3 Named steps: steps and data are the same kind of thing
+
+Any step, group, call or component can be given a key with `as`. When it finishes, it publishes one record under that key in the scope where it was called (as calls do today):
+
+```ts
+await step('Create order', async () => {
+  await pb('click the "New order" Button');
+  return call('orders.create', { customer: '{{users.admin}}' });
+}, { as: 'createOrder', map: { id: '{{out.body.id}}', total: '{{out.body.total}}' } });
+
+await pb('enter "{{createOrder.id}}" into the "Search" Field');
+```
+
+- **Record shape:** `{ in, out, status, ...mapped }`. `in` is the resolved inputs. `out` is the return value or response. `map` adds named fields resolved against `in`/`out`, so `{{createOrder.id}}` and `{{createOrder.out.body}}` both work.
+- **Equal to data:** a data set key and a step key are read the same way, so a template or pill cannot tell them apart. Only the catalog keeps the kind, for the editor.
+- **Visibility:** later steps in the same parent, and anything nested inside them. `publish: 'test'` lifts the record to the test scope. Playwright tests are independent, so nothing crosses tests except run data.
+- **Call definitions** may carry a default `map:` and `as:`. The site where the call is used overrides them.
+
+### 3.4 Nested references, cycles, and missing keys
+
+- Catalog data is stored as written and is resolved when it is read, recursively, in the reader's scope: `orders.new` may contain `{{users.admin.id}}`.
+- Values set at run time and published records are values: they are not resolved again.
+- A resolution stack catches cycles: `E_TEMPLATE cycle: orders.new → users.admin → orders.new`. Depth is capped at 32.
+- A missing key reports the key, the layers searched, the nearest catalog keys and scope keys, and, for a path below a catalog key, the file that holds the parent key.
+
+### 3.5 Plain runs, and what DoltLite adds
+
+Discovery and resolution need only the files plus `yaml`. The catalog is built once per worker and cached in memory. Nothing reads `.playblocks/`, so `npx playwright test` with `PLAYBLOCKS_LIBRARY=0` behaves the same way (principles 3, 12, 13).
+
+DoltLite (optional) mirrors the catalog files already. It adds:
+- **Usage:** the keys each run resolved, with file, Git blob and a masked hash of the value.
+- **History:** per-key history and "which runs used this version".
+- **Sandboxes:** branches for editing data and trying it before it is promoted to files.
+
+## 4. Blockly representation
+
+- **Pill block.** A rounded output block whose label is the key path (`users.admin`). It drops into any value slot. Inside sentences, the phrase-row editor shows `{{...}}` as inline pills. The spec still holds the plain `{{key}}` text.
+- **Data tab.** Clicking a pill opens a workspace tab named after the key, with a breadcrumb (`orders.new › items[0]`). The tab holds nested blocks:
+  - object: a C-shaped block of `key: value` rows
+  - list
+  - scalar (text, number, true/false, null)
+  - text-with-pills
+  - nested reference pills
+
+  A pill inside a pill opens another tab. A cycle shows a warning badge instead of opening. Each tab can switch to a text view (CodeMirror), which stays the default for large data, as design.md decided.
+- **Parameterized step block** (call, flow, or `defineStep` with data):
+
+  ```
+  call [orders.create]  with [orders.newPayload]  as [createOrder]
+    map  id    ← [out.body.id]
+         total ← [out.body.total]
+  ```
+
+  The input slot takes a pill (the default) or an inline data block (a one-off value that saves as a literal object in the spec). The `map` slot holds rows of a field name and a pill.
+- **Named collapsible group.** The existing group block gains an `as` field. When collapsed, it shows its name and an output pill that can be dragged into later steps.
+- **Round trip.** Specs keep the Babel splice: an unchanged block is written from its original text. Data files are edited in place:
+  - YAML through the `yaml` Document API, which keeps comments and changes only the edited nodes.
+  - JSON by replacing the exact text range of the changed value.
+  - TS data only when the export is a literal object (Babel ranges). Anything else opens read-only as a code block.
+
+  Unchanged files stay byte-for-byte the same. `keys rename` updates every reference after a dry run.
+
+## 5. Phased rollout
+
+Each phase runs only its targeted tests, following plan.md.
+
+1. **Key catalog.** `keys` module, discovery, conflicts, `keys list|where|show`, catalog lookup as layer 3, and calls found by key. Tests:
+   - discovery in a `freshProject` with moved folders
+   - duplicate-key error
+   - an e2e plain `npx playwright test` with no `.playblocks/` that resolves `{{users.admin.email}}` and `call('orders.create')`
+   - a test that loads TS data in a worker
+2. **Resolution.** Lazy catalog templates, cycles, the depth cap, missing-key reports, `keys explain`, and deprecating `file:`. Tests: cycle message, shadowing, and error candidates.
+3. **Named steps and mapping.** `as`, `map` and `publish` on `step`, `component`, `call` and `pb`; the record shape; the spec scanner reads and writes `as`/`map`. Tests: visibility rules, a mapped response, and round trips.
+4. **Pills and data tabs.** Pill blocks, the data workspace, the call block with input and map slots, and the named group output pill. Tests: `editor.e2e.ts` cases, and an unchanged spec saved byte-for-byte.
+5. **Editing data files.** YAML/JSON/TS writers and `keys rename`. Tests: byte-for-byte for untouched files, comments kept, and rename across specs and data.
+6. **DoltLite usage and history.** Key usage in records, key history, and "where used" in the dashboard. Tests: a run with the library off has complete plain records; a run with it on lists the resolved keys.
+
+**Risks**
+- Dynamic `import()` of `.ts` data inside Playwright workers depends on Playwright's loader. Verify this first; the fallback is YAML/JSON only for data.
+- Scan cost on large repositories: cache by mtime and allow a configurable include glob.
+- Shadowing surprises: mitigated by `explain` and a warning when a scope key hides a catalog key.
+- Secrets in data files: allow `{{secret:...}}` only, and warn on values that look like secrets.
+- YAML formatting drift on edit.
+
+**Open questions for Dan**
+1. Are the suffixes `.data`, `.call`, `.flow` and `.selectors` acceptable, and may a file declare its own `key:`?
+2. Should catalog data resolve in the reader's scope (proposed) or in its own context?
+3. Should named results default to the caller scope (proposed) or the test scope?
+4. Is dropping pickleball's appending collections and the `?name` slot fine?
+5. In the call block, should the input be a pill by default, with an inline data block allowed?
+6. Should a step's `in` record include every resolved argument (useful) or only declared inputs (smaller records)?
