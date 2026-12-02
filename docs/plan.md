@@ -397,7 +397,7 @@ Decided with Dan on 2026-12-02. It replaces the earlier idea of hidden Git commi
 
 ## Roadmap: Phases 22 to 24
 
-Added 2026-12-02 when Dan locked both proposals. The decisions at the end of each proposal are the source; where a proposal's earlier rollout section disagrees with its decisions, the decisions win. Same testing approach: targeted tests per phase, then Phase 24 runs the full regression. Each phase gets its detailed scope here before it starts.
+Added 2026-12-02 when Dan locked both proposals (Phase 25, reusable steps, was added the same night and runs first). The decisions at the end of each proposal are the source; where a proposal's earlier rollout section disagrees with its decisions, the decisions win. Same testing approach: targeted tests per phase, then Phase 24 runs the full regression. Each phase gets its detailed scope here before it starts.
 
 ### Phase 22: Query language (`docs/proposals/query-language.md`, decisions 1 to 8)
 
@@ -420,6 +420,18 @@ Added 2026-12-02 when Dan locked both proposals. The decisions at the end of eac
 7. Editing data files (YAML/JSON writers keeping comments; `keys rename` with a dry run) and key usage and history in the dashboard and library. Tests: byte-for-byte untouched files, rename across specs and data.
 8. Steps chosen at run time and the flow map (decisions 18 and 19): the built-in "run" step with a target value (run and come back, checked before it runs), the drop-down nested workspace, fork blocks, and the toggled flow map (Cytoscape.js, vendored) with a Mermaid export. Tests: a target picked by a data value, an unknown-target error, the log view filling the drop-down, the map drawing a fixture project and highlighting a run's path.
 9. Step metadata (decision 20): `kind` (one of plain, `service`, ...), free `tags`, and `name` as the one address for saved values, bookmarks and run targets; kind and tags recorded only on the step that declares them, with filters listing those steps and an explicit "inside" option for searching their nested steps; `service` styled and grouped in Blockly; filters in the dashboard, Workbench and `dashboard.query`. Tests: the kind filter lists the service component and not its nested steps, the "inside" option finds a nested failure, a tag filter, a name used as both value address and run target, a plain component unchanged.
+
+### Phase 25: Reusable steps, actors and the phrase block (`docs/proposals/reusable-steps.md`)
+
+Added 2026-12-02 when Dan asked for the reusable steps to be built overnight. The phases are R1 to R7 of the proposal (section 5); the 19 recommendations in its section 6 were adopted and are listed for Dan's review in `docs/review/overnight-2026-12-02.md`.
+
+1. R1 grammar as data (one phrase schema drives the parser, writer, phrase table and block dropdowns; lossless aliases; bug fixes).
+2. R2 vocabulary batch 1 (checks, negation, value comparisons, text match modes, counts, history verbs, durations, key sequences, save targets).
+3. R3 vocabulary batch 2 (leading context, frames, tabs, dialogs, drag, every, custom dropdowns, Loading).
+4. R4 `pb.test()` boolean checks; R4A/R4B actors (registry, grammar, per-actor browser contexts, login reuse, `actingAs`).
+5. R5 the phrase-step block in the Workbench.
+6. R6 desktop parity and desktop actors.
+7. R7 regression (folded into Phase 24).
 
 ### Phase 24: Full regression
 
