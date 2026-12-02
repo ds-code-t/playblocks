@@ -88,7 +88,7 @@ test('host stop with nothing listening: no signal at all, stale host.json remove
   const h = project(t, { port: await freePort(), token: TOKEN, pid: PID });
   const k = fakeKill();
   const r = await stopHost(h, { kill: k.kill, waitMs: 500 });
-  assert.deepEqual(r, { stopped: PID, graceful: false, already: true });
+  assert.deepEqual(r, { stopped: PID, graceful: false, already: true, reason: 'not-listening' });
   assert.deepEqual(k.calls, [], 'process.kill was never called, not even to probe the (maybe reused) pid');
   assert.ok(!existsSync(hostFile(h.cwd)));
 });
@@ -98,7 +98,9 @@ test('a stale host.json is removed only while it still describes the host being 
   const newer = { ...h, pid: PID + 1 };
   writeFileSync(hostFile(h.cwd), JSON.stringify(newer)); // another host took over in the meantime
   const k = fakeKill();
-  assert.equal((await stopHost(h, { kill: k.kill })).already, true);
+  const r = await stopHost(h, { kill: k.kill });
+  assert.equal(r.already, true);
+  assert.equal(r.reason, 'not-listening');
   assert.deepEqual(JSON.parse(readFileSync(hostFile(h.cwd), 'utf8')), newer);
   assert.deepEqual(k.calls, []);
 });
@@ -156,7 +158,12 @@ test('a process on the recorded port that is not our host is never signalled', a
   const other = createHost(new Registry(), { cwd: tempDir(t, 'pb-host-wd-') });
   const h1 = project(t, { port: await listen(t, other.server), token: TOKEN, pid: PID });
   const k1 = fakeKill();
-  assert.deepEqual(await stopHost(h1, { kill: k1.kill }), { stopped: PID, graceful: false, already: true });
+  assert.deepEqual(await stopHost(h1, { kill: k1.kill }), {
+    stopped: PID,
+    graceful: false,
+    already: true,
+    reason: 'other-process',
+  });
   assert.deepEqual(k1.calls, []);
   assert.ok(!existsSync(hostFile(h1.cwd)), 'our host cannot be on that port, so its host.json is stale');
 
@@ -168,6 +175,7 @@ test('a process on the recorded port that is not our host is never signalled', a
   const k2 = fakeKill();
   const r2 = await stopHost(project(t, { port: p2, token: TOKEN, pid: PID }), { kill: k2.kill });
   assert.equal(r2.already, true);
+  assert.equal(r2.reason, 'other-process');
   assert.deepEqual(k2.calls, []);
 
   // A server that answers everything with 200 "ok" (or an older host): identity unknown, so the stop
@@ -228,4 +236,22 @@ test('only a refused connection counts as "nothing is listening"', async () => {
   assert.equal(connectionRefused(new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } })), true);
   const many = new TypeError('fetch failed', { cause: new AggregateError([{ code: 'ECONNREFUSED' }]) });
   assert.equal(connectionRefused(many), true);
+});
+
+test('a host that exits between /health and the signal is reported as already stopped (exited)', async (t) => {
+  const port = await serve(t, (req, res) => {
+    if (req.url === '/health' && req.headers['x-pb-token'] === TOKEN)
+      res.writeHead(200).end(JSON.stringify({ host: 'playblocks', pid: PID }));
+    else res.writeHead(404).end();
+  });
+  const h = project(t, { port, token: TOKEN, pid: PID });
+  const calls: (NodeJS.Signals | 0 | undefined)[] = [];
+  const kill = (_pid: number, sig?: NodeJS.Signals | 0) => {
+    calls.push(sig);
+    throw Object.assign(new Error('kill ESRCH'), { code: 'ESRCH' });
+  };
+  const r = await stopHost(h, { kill });
+  assert.deepEqual(r, { stopped: PID, graceful: false, already: true, reason: 'exited' });
+  assert.deepEqual(calls, ['SIGTERM']);
+  assert.ok(!existsSync(hostFile(h.cwd)));
 });

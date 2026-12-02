@@ -10,6 +10,7 @@ export {
   hostFile,
   type InvokeRequest,
   readHost,
+  type StopReason,
   type StopResult,
   serveHost,
   stopHost,

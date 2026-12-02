@@ -257,7 +257,16 @@ export interface StopResult {
   graceful: boolean;
   /** The host was already gone; only its stale host.json was removed. Nothing was signalled. */
   already?: boolean;
+  /** Why the host counts as already gone (set with `already`). */
+  reason?: StopReason;
 }
+
+/**
+ * Why `host stop` found the host already gone: nothing listens on its port (`not-listening`), the port
+ * answers but not as this host, such as a wrong-token 403 or another pid (`other-process`), or the
+ * process exited between proving its identity and the signal (`exited`).
+ */
+export type StopReason = 'not-listening' | 'other-process' | 'exited';
 
 /**
  * Stop a session host and wait until its process has exited. Asks the host to stop its sessions and
@@ -272,9 +281,9 @@ export async function stopHost(h: HostInfo, o: StopOptions = {}): Promise<StopRe
   const kill = o.kill ?? ((pid: number, sig?: NodeJS.Signals | 0) => process.kill(pid, sig));
   const requestMs = o.requestMs ?? 5000;
   const waitMs = o.waitMs ?? 15_000;
-  const gone = (): StopResult => {
+  const gone = (reason: StopReason): StopResult => {
     forgetHost(cwd, h);
-    return { stopped: h.pid, graceful: false, already: true };
+    return { stopped: h.pid, graceful: false, already: true, reason };
   };
   let graceful = false;
   try {
@@ -286,11 +295,12 @@ export async function stopHost(h: HostInfo, o: StopOptions = {}): Promise<StopRe
     await r.body?.cancel();
     graceful = r.ok;
   } catch (e) {
-    if (connectionRefused(e)) return gone();
+    if (connectionRefused(e)) return gone('not-listening');
   }
   if (!graceful) {
     const who = await probeHost(h, f, requestMs);
-    if (who === 'gone' || who === 'other') return gone();
+    if (who === 'gone') return gone('not-listening');
+    if (who === 'other') return gone('other-process');
     if (who === 'unknown')
       throw new PbError(
         'E_STATE',
@@ -302,7 +312,7 @@ export async function stopHost(h: HostInfo, o: StopOptions = {}): Promise<StopRe
     try {
       kill(h.pid, 'SIGTERM');
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === 'ESRCH') return gone(); // exited after answering
+      if ((e as NodeJS.ErrnoException).code === 'ESRCH') return gone('exited'); // exited after answering
       throw new PbError('E_STATE', `could not signal host process ${h.pid}: ${(e as Error).message}`);
     }
   }
