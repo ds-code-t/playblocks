@@ -399,7 +399,7 @@ Decided with Dan on 2026-12-02. It replaces the earlier idea of hidden Git commi
 
 Added 2026-12-02 when Dan locked both proposals. The decisions at the end of each proposal are the source; where a proposal's earlier rollout section disagrees with its decisions, the decisions win. Same testing approach: targeted tests per phase, then Phase 24 runs the full regression. Each phase gets its detailed scope here before it starts.
 
-### Phase 22: Query language (`docs/proposals/query-language.md`, decisions 1 to 6)
+### Phase 22: Query language (`docs/proposals/query-language.md`, decisions 1 to 8)
 
 1. A standalone `select` module: parser for AND/OR/NOT and `>>`, planner by cost, explain output naming the engine and the reasons. Existing kinds (role, text, css, test id) become operands. Tests: offline fixtures per operator, precedence, cost order, explain.
 2. Category `query` field beside roles/css (roles and css translate to a simple query; setting both is an error); `pb()` and `drivestep` call `select`. Tests: grammar and parse output; existing step e2e unchanged.
@@ -407,6 +407,7 @@ Added 2026-12-02 when Dan locked both proposals. The decisions at the end of eac
 4. Picture operands (image with SSIM, painted color): threshold order query, selector, project, 90%; each use logged with cost, slow or failing matches flagged; the match walks back through the snapshot to an ordinary locator, with `pbref=` only as the fallback. Tests: fixture icons at several DPIs, threshold edges, a detached node, walk-back strategies.
 5. XPath 3.1 via optional fontoxpath, chosen by syntax, with `xpath1=`/`xpath3=` to force; the homemade subset follows XPath 3 rules. Tests: function coverage and parity.
 6. Desktop: color and image on UI Automation snapshots. Tests: offline fixtures, then an attended Windows check.
+7. Query and category blocks (decisions 7 and 8): AND NOT / OR NOT with the size warning, the fixed binding order, and Workbench blocks for operands, AND/OR groups, NOT and `>>` stages with live counts, writing the same text query; categories and named selectors edited as blocks. Tests: precedence table, the warning, a typed query round-tripping through blocks byte-for-byte, live counts on a fixture page.
 
 ### Phase 23: Data model (`docs/proposals/data-model.md`, decisions 1 to 17)
 
