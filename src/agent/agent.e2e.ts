@@ -27,7 +27,7 @@ before(async () => {
   url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
   close = () => server.close();
 });
-after(() => close());
+after(() => close?.());
 
 const BIN = join(import.meta.dirname, '..', 'cli', 'bin.ts');
 
@@ -101,8 +101,11 @@ class McpClient {
     return JSON.parse(r.result.content[0].text);
   }
   close(): Promise<void> {
+    // A server that already exited never emits 'close' again; waiting for it would hang the test file.
+    if (this.proc.exitCode !== null || this.proc.signalCode !== null) return Promise.resolve();
+    const closed = new Promise<void>((r) => this.proc.once('close', () => r()));
     this.proc.stdin.end();
-    return new Promise((r) => this.proc.on('close', () => r()));
+    return closed;
   }
 }
 

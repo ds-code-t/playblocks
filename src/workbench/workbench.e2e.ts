@@ -28,7 +28,9 @@ before(async () => {
   const ch = detectBrowsers()[0];
   browser = await chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
 });
-after(() => browser.close());
+after(async () => {
+  await browser?.close();
+});
 
 test('a spec opens as blocks, an edit saves back, and the saved spec runs without the Workbench', async () => {
   const dir = freshProject({ 'package.json': '{ "type": "module" }\n', 'shop.spec.ts': SPEC });
@@ -103,9 +105,11 @@ const PAGE = `<!doctype html><html><head><title>Collab</title></head><body>
 <p id="out">idle</p>
 </body></html>`;
 
-test('collaboration: chat, questions, guides, pointing, recording, demo, walkthrough, shared control', async () => {
+test('collaboration: chat, questions, guides, pointing, recording, demo, walkthrough, shared control', async (t) => {
   const server = createServer((_q, r) => r.writeHead(200, { 'content-type': 'text/html' }).end(PAGE));
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  // Close the server even if a later setup step throws, so the test process can exit.
+  t.after(() => server.close());
   const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
   const dir = freshProject({ 'package.json': '{ "type": "module" }\n' });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry() });
@@ -245,7 +249,6 @@ test('collaboration: chat, questions, guides, pointing, recording, demo, walkthr
     );
   } finally {
     await wb.stop();
-    server.close();
   }
 });
 

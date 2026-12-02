@@ -16,7 +16,7 @@ async function listen(root: string): Promise<{ url: string; close: () => void }>
 
 const rows = (p: Page) => p.locator('#runs tbody tr').count();
 
-test('the built static site: list, filters, detail, timeline, extra source, live refresh', async () => {
+test('the built static site: list, filters, detail, timeline, extra source, live refresh', async (t) => {
   const local = mkdtempSync(join(tmpdir(), 'pb-dash-'));
   const t0 = Date.UTC(2026, 11, 1, 10);
   writeLaunch(local, '20261201-100000-aaaa', t0, [
@@ -43,13 +43,17 @@ test('the built static site: list, filters, detail, timeline, extra source, live
   const sharedSite = join(shared, '..', `${basename(shared)}-site`);
   await buildSite(local, site);
   await buildSite(shared, sharedSite);
+  // Each server and the browser are closed when the test ends, even if a later step throws.
   const a = await listen(site);
+  t.after(() => a.close());
   const b = await listen(sharedSite);
+  t.after(() => b.close());
   const ch = detectBrowsers()[0];
   const browser = await chromium.launch({
     channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
   });
-  try {
+  t.after(() => browser.close());
+  {
     const page = await browser.newPage();
     await page.goto(a.url);
     await page.waitForSelector('body[data-ready]');
@@ -102,9 +106,6 @@ test('the built static site: list, filters, detail, timeline, extra source, live
     await merged.waitForSelector('body[data-ready]');
     assert.equal(await rows(merged), 4);
     assert.match(await merged.locator('#sources').innerText(), /2 sources/);
-  } finally {
-    a.close();
-    b.close();
   }
 
   // Live: the served dashboard picks up new records.
@@ -113,7 +114,8 @@ test('the built static site: list, filters, detail, timeline, extra source, live
     outDir: join(local, '..', `${basename(local)}-live`),
     every: 200,
   });
-  try {
+  t.after(() => live.stop());
+  {
     const page = await browser.newPage();
     await page.goto(`${live.url}?poll=300`);
     await page.waitForSelector('body[data-ready]');
@@ -122,8 +124,5 @@ test('the built static site: list, filters, detail, timeline, extra source, live
     await page.waitForFunction(() => document.querySelectorAll('#runs tbody tr').length === 4, null, {
       timeout: 10_000,
     });
-  } finally {
-    live.stop();
-    await browser.close();
   }
 });
