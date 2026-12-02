@@ -6,6 +6,7 @@ import {
   readFileSync,
   statSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -128,6 +129,7 @@ export const rerunOp = defineOp({
     const wt = join(mkdtempSync(join(tmpdir(), 'pb-rerun-')), 'repo');
     const add = git(launch.git.root, ['worktree', 'add', '--detach', wt, launch.git.commit]);
     if (!add.ok) throw new PbError('E_STATE', `git worktree failed: ${add.err.trim()}`);
+    let linked: string | undefined;
     try {
       if (launch.git.diffFile) {
         const ap = git(wt, ['apply', '--whitespace=nowarn', join(dir, launch.id, launch.git.diffFile)]);
@@ -135,8 +137,11 @@ export const rerunOp = defineOp({
       }
       const root = join(wt, relative(launch.git.root, launch.rootDir));
       const nm = join(launch.rootDir, 'node_modules');
-      if (existsSync(nm) && !existsSync(join(root, 'node_modules')))
-        symlinkSync(nm, join(root, 'node_modules'), 'dir');
+      if (existsSync(nm) && !existsSync(join(root, 'node_modules'))) {
+        // A junction on Windows (no admin rights or Developer Mode needed); a symlink elsewhere.
+        symlinkSync(nm, join(root, 'node_modules'), 'junction');
+        linked = join(root, 'node_modules');
+      }
       const summary = await runTests(
         root,
         {
@@ -155,7 +160,12 @@ export const rerunOp = defineOp({
         report: undefined,
       };
     } finally {
-      if (!i.keep) git(launch.git.root, ['worktree', 'remove', '--force', wt]);
+      if (!i.keep) {
+        // Remove the link first: on Windows, `git worktree remove` deletes through a junction and would
+        // empty the project's own node_modules.
+        if (linked) unlinkSync(linked);
+        git(launch.git.root, ['worktree', 'remove', '--force', wt]);
+      }
     }
   },
 });
