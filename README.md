@@ -2,7 +2,7 @@
 
 PlayBlocks adds reusable steps, templating, scoped data, service calls, run records, a dashboard, and an agent-ready Workbench to Playwright test suites. Finished tests are ordinary Playwright tests that run with `@playwright/test` and the PlayBlocks library alone.
 
-Status: Phases 0 to 11, 13 to 15, and 17 to 20, and most of 16, of `docs/plan.md` are built. Not yet published to npm. Pending: real-Windows verification of the Windows driver, and publishing the dashboard to GitHub Pages (see `docs/plan.md`).
+Status: Phases 0 to 11, 13 to 15, 17 to 20, 22, 23 and 25, and most of 16, of `docs/plan.md` are built. Not yet published to npm. Pending: real-Windows verification of the Windows driver, and publishing the dashboard to GitHub Pages (see `docs/plan.md`).
 
 ## A test
 
@@ -21,6 +21,20 @@ test('checkout', async ({ page }) => {
 });
 ```
 
+ Steps can name who acts and combine queries:
+
+```ts
+test('approval', async () => {
+  await pb('Alice navigates to "/orders", then Alice clicks every "Approve" Button');    // actors.yaml
+  await pb('in the "Orders" Table, ensure the number of Rows is at least 2');
+  await pb('click the Button where "bg~#d32f2f<12 AND NOT text=Cancel"');               // query language
+  await pb('save the "Order ID" Text as "id"', { name: 'createOrder' });
+  await pb('enter "{{createOrder.id}}" into the "Search" Textbox');                       // named step
+  await pb('enter "{{users.admin.name}}" into the "Name" Textbox');                       // users.yaml, anywhere
+  if (await pb.test('the "Cookie" Button is visible')) await pb('click it');
+});
+```
+
 ```sh
 npx playblocks test              # runs Playwright with the PlayBlocks defaults (or your config merged in)
 npx playblocks records list      # run records: steps, entities, errors, calls, traces
@@ -36,8 +50,9 @@ npx playblocks ops               # every operation with its tags
 | --- | --- |
 | `registry`, `cli` | One operation registry with tags; the `playblocks` command; JSON reply envelopes |
 | `config` | Zero-setup defaults, `defineConfig`, `playblocks test`, `config show` |
-| `data` | Run, worker, test, and step scopes; `step`, `component`; `test` with the `data` fixture |
-| `template` | `{{...}}` references, sources (`env:`, `config:`, `file:`, `secret:`, `entity:`), filters, masking |
+| `data` | Run, worker, test, and step scopes; `step`, `component`; the key catalog (any YAML/JSON file is data); lookup layers; save history; named steps |
+| `template` | `{{...}}` expressions: keys, layer pins, sources (`env:`, `config:`, `file:`, `secret:`), typed values, functions and pipes, masking |
+| `select` | The query language: AND, OR, NOT, `>>`, colours, images, XPath 3, named selectors, explain |
 | `records`, `record-tools` | Reporter and run records; list, open, rerun at the recorded commit, branch, export |
 | `calls` | REST, SOAP, and SQLite calls with one request/response shape |
 | `describe`, `snapshot` | Element descriptions; composite snapshot engine with human view levels, queries, identity |
@@ -45,7 +60,7 @@ npx playblocks ops               # every operation with its tags
 | `agent`, `mcp` | Agent sessions and operations; MCP surface |
 | `dashboard` | Index from records and one static dashboard |
 | `workbench` | Blockly editor over `.spec.ts`, in-page overlay, chat, guides, recording, shared control |
-| `steps` | `pb()` reusable step sentences |
+| `steps` | `pb()` reusable step sentences (the phrase grammar as data), `pb.test`, actors, live-page queries |
 
 Each module has its own README under `src/<module>/`.
 

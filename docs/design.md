@@ -433,3 +433,27 @@ Decisions made while building, recorded here so they stay reviewable.
 - Each run adds a `plan` event to the run record.
 - Phrase rows in the Workbench are a phrase editor on step blocks (right-click → Phrases…): the grammar splits the sentence into action, value, joiner, target, and check phrases, and OK joins them back. The spec keeps the plain sentence.
 - Later: steps on desktop targets (the step's context choosing the Windows driver) are not built yet; desktop automation is available through the agent operations.
+
+### Phase 22: query language
+
+- A standalone `select` module evaluates queries over node sets through a small `Backend` interface (`all`, `inside`, `order`, `label`, `cost`, `operand`). Backends: the snapshot (`snapshot/select.ts`, offline, agents, desktop) and live pages (`steps/pagequery.ts`).
+- Live pages compile to native Playwright locators (AND is `locator.and`, OR is `locator.or`, `>>` chains) so auto-waiting, strict mode and `expect` retries keep working. NOT and colour run in a `pb=` selector engine registered with Playwright in an isolated world, built from the same role, name and colour code the snapshot uses.
+- Picture operands and XPath 3 never run in the page: the page is captured (snapshot plus full-page screenshot), the query runs there, and each match walks back to an ordinary locator (unique attribute, then role and exact name, then a structural path).
+- Categories can be defined by a query (`registerCategory(name, { query })` or a `categories:` map in a `*.selectors.yaml` file); roles and CSS are shorthand for a simple query. Named selectors live in `*.selectors.yaml` files or `registerSelector`.
+
+### Phase 23: data model
+
+- The key catalog lives in `data` and is scanned lazily per project root. Lookups fall through to it, so plain Playwright runs see file data with no setup. Two files with one key are reported when the key is used.
+- Lookup layers, highest first: override, the step and its parents, test, run (worker and run scopes), finished named steps, files, then a template default. `{{ }}` can pin one layer or a custom list.
+- Each scope keeps the history of each top-level key; the latest is what a plain read returns. Picks (`all`, `first`, `lastNonEmpty`, ...) are functions in the expression language, which is parsed in `template/expr.ts` (values, lists, objects, calls, pipes as call shorthand, layer prefixes, sources, escapes).
+- Named steps and components publish their saves as a layer by name when they finish; permanent IDs are written into the spec only by `playblocks bookmark`.
+- Run records keep `resolve` events (reference, layers, value) and `save` events (key, layer, value), each with its step path, and `step` events for kind, tags, names and IDs, which the dashboard index stores in `stepmeta`.
+- The Workbench edits values as pills inside phrase blocks, opens file data locked (unlock writes the file through `keys.write`, which changes only differing values so YAML comments stay), shows the last run on the spec's blocks (`runs.log`), and draws a flow map (`flows.map`, Cytoscape.js, Mermaid export).
+
+### Phase 25: reusable steps, actors, and the phrase block
+
+- The grammar is data (`VERBS`, `CHECK_STATES`, `OPS`, `SAVE_TARGETS`); the parser reads its words from it and the writer writes canonical words, and every parsed sentence keeps its raw phrases and joiners, so an unedited phrase is written back byte for byte.
+- A sentence is a phrase step if and only if the built-in grammar reads it; anything else is a project step (`defineStep`) or fails. A project pattern that also matches a built-in step is an error unless it overrides.
+- Actors are per-test browser contexts created on first use from `actors.yaml`/`defineActor`, with logins saved per actor under the results folder and reused when their check passes; a lock file serializes logins across workers. The current actor sticks for the test; `actingAs` restores the previous one.
+- Dialogs are armed before the action they follow, because Playwright dismisses unhandled dialogs at once; each page keeps one dialog listener that records the message.
+- The `step` op runs the same sentences on any driver through snapshots; verbs a driver cannot do are refused by name.

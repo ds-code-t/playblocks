@@ -9,3 +9,5 @@ Composite snapshot engine (no Playwright, no drivers; offline). Input is a snaps
 - `outline()`: compact agent view.
 
 CLI: `playblocks snapshot query|outline|node|replay`.
+
+- `snapshotBackend(snap, { screenshot, cwd })` runs `select` queries on a snapshot: CSS, XPath 1 (built in) and XPath 3 (optional `fontoxpath`, picked by syntax; `xpath1=`/`xpath3=` force one), role, text, descriptions, colours (`fg~`, `bg~`, CIEDE2000), and picture operands when a screenshot is given. Ops: `select`, `select.parse`, `select.format`.

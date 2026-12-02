@@ -401,6 +401,9 @@ Added 2026-12-02 when Dan locked both proposals (Phase 25, reusable steps, was a
 
 ### Phase 22: Query language (`docs/proposals/query-language.md`, decisions 1 to 8)
 
+- Built 2026-12-02 overnight (steps 1 to 7), with targeted unit and end-to-end tests; judgment calls in `docs/review/overnight-2026-12-02.md`. Pending: the attended Windows check for desktop picture operands.
+
+
 1. A standalone `select` module: parser for AND/OR/NOT and `>>`, planner by cost, explain output naming the engine and the reasons. Existing kinds (role, text, css, test id) become operands. Tests: offline fixtures per operator, precedence, cost order, explain.
 2. Category `query` field beside roles/css (roles and css translate to a simple query; setting both is an error); `pb()` and `drivestep` call `select`. Tests: grammar and parse output; existing step e2e unchanged.
 3. The `pb=` engine for DOM queries and computed color, running isolated. Tests: e2e for auto-waiting, strict mode, frames, shadow roots, `expect` retries.
@@ -410,6 +413,9 @@ Added 2026-12-02 when Dan locked both proposals (Phase 25, reusable steps, was a
 7. Query and category blocks (decisions 7 and 8): AND NOT / OR NOT with the size warning, the fixed binding order, and Workbench blocks for operands, AND/OR groups, NOT and `>>` stages with live counts, writing the same text query; categories and named selectors edited as blocks. Tests: precedence table, the warning, a typed query round-tripping through blocks byte-for-byte, live counts on a fixture page.
 
 ### Phase 23: Data model (`docs/proposals/data-model.md`, decisions 1 to 20)
+
+- Built 2026-12-02 overnight (steps 1 to 9), with targeted tests. Not built yet: `keys rename`, dragging layers into a custom order in the pill editor, level-by-level resolution of nested pills and comparison with an earlier run in the log view, a nested workspace dropping down under a run step (it opens the flow's file instead), and restoring the actor at the end of groups and components.
+
 
 1. Key catalog: any YAML/JSON file is data keyed by file name (ignore list; `.call`, `.flow`, `.selectors`; in-file `key:`; duplicate-key error naming both files). Tests: discovery with moved folders, duplicates, a plain `npx playwright test` with no `.playblocks/` resolving a file key.
 2. The value expression and lookup: one store through the layers (override, step and parents, test, run, files, template default); layer prefixes and custom layer lists; typed values (text, number, true/false, null, list, object, reference, function) that nest; pipe modifiers as shorthand for functions; history picks (latest by default, `all`, positions, non-empty, first number, `default`); one escaping rule; errors for unknown modifiers, bad escapes and failed conversions at save or check time. Tests: parser table, layer order, history, escaping, conversions, explain naming the answering layer.
@@ -422,6 +428,9 @@ Added 2026-12-02 when Dan locked both proposals (Phase 25, reusable steps, was a
 9. Step metadata (decision 20): `kind` (one of plain, `service`, ...), free `tags`, and `name` as the one address for saved values, bookmarks and run targets; kind and tags recorded only on the step that declares them, with filters listing those steps and an explicit "inside" option for searching their nested steps; `service` styled and grouped in Blockly; filters in the dashboard, Workbench and `dashboard.query`. Tests: the kind filter lists the service component and not its nested steps, the "inside" option finds a nested failure, a tag filter, a name used as both value address and run target, a plain component unchanged.
 
 ### Phase 25: Reusable steps, actors and the phrase block (`docs/proposals/reusable-steps.md`)
+
+- Built 2026-12-02 overnight (R1 to R6), with targeted tests. Not built yet: desktop actors inside Playwright tests (open question 8), drag, tabs and dialogs on the desktop driver.
+
 
 Added 2026-12-02 when Dan asked for the reusable steps to be built overnight. The phases are R1 to R7 of the proposal (section 5); the 19 recommendations in its section 6 were adopted and are listed for Dan's review in `docs/review/overnight-2026-12-02.md`.
 
