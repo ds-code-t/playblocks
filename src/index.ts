@@ -1,3 +1,15 @@
 // PlayBlocks package entry: the Library surface that tests import.
 export { defineConfig } from './config/index.ts';
+export {
+  type Component,
+  component,
+  type DataHandle,
+  data,
+  expect,
+  runData,
+  Scope,
+  type StepOptions,
+  step,
+  test,
+} from './data/index.ts';
 export { PbError } from './registry/index.ts';

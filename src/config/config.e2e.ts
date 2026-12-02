@@ -1,19 +1,8 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
 import { test } from 'node:test';
+import { freshProject } from '../../scripts/testkit.ts';
 import { showConfig } from './index.ts';
 import { runTests } from './runner.ts';
-
-const repo = resolve(import.meta.dirname, '../..');
-
-export function freshProject(files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), 'pb-e2e-'));
-  symlinkSync(join(repo, 'node_modules'), join(dir, 'node_modules'), 'dir');
-  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
-  return dir;
-}
 
 test('a fresh folder with only one spec file runs green', async () => {
   const dir = freshProject({
@@ -54,4 +43,25 @@ test('bad', async () => { expect(1).toBe(2); });`,
     assert.match(e.message, /1 failed, 0 passed: bad\.spec\.ts:2 bad/);
     return true;
   });
+});
+
+test('an ES module project using defineConfig runs through playblocks test and plain Playwright', async () => {
+  const dir = freshProject({
+    'package.json': '{ "type": "module" }\n',
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ timeout: 4321 });\n",
+    'esm.spec.ts': `import { test, expect } from 'playblocks';
+test('esm', async ({ page }) => {
+  expect(test.info().timeout).toBe(4321);
+  await page.setContent('<button>Go</button>');
+  await expect(page.getByRole('button', { name: 'Go' })).toBeVisible();
+});`,
+  });
+  assert.equal((await runTests(dir, {})).passed, 1);
+  const { spawnSync } = await import('node:child_process');
+  const r = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', '--reporter=dot'], {
+    cwd: dir,
+    encoding: 'utf8',
+  });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
 });

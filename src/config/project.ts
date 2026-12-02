@@ -55,8 +55,17 @@ export interface BuildOptions {
 export function buildConfig(project: unknown, opts: BuildOptions): Plain {
   const { merged } = mergeLayers(layers(rawProject(project)));
   const abs = (p: unknown) => (typeof p === 'string' && !isAbsolute(p) ? resolve(opts.rootDir, p) : p);
-  merged.testDir = abs(merged.testDir);
-  merged.outputDir = abs(merged.outputDir);
+  const absAll = (p: unknown) => (Array.isArray(p) ? p.map(abs) : abs(p));
+  for (const key of ['testDir', 'outputDir', 'snapshotDir', 'globalSetup', 'globalTeardown']) {
+    if (merged[key] !== undefined) merged[key] = absAll(merged[key]);
+  }
+  if (Array.isArray(merged.projects)) {
+    merged.projects = merged.projects.map((p: Plain) => ({
+      ...p,
+      ...(p.testDir ? { testDir: abs(p.testDir) } : {}),
+      ...(p.outputDir ? { outputDir: abs(p.outputDir) } : {}),
+    }));
+  }
   if (opts.summaryFile) {
     const reporters = Array.isArray(merged.reporter) ? merged.reporter : [[merged.reporter]];
     merged.reporter = [...reporters, ['json', { outputFile: opts.summaryFile }]];

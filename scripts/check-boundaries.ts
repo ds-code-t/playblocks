@@ -4,6 +4,7 @@
 //  2. A module may import only the modules it declares in src/modules.json.
 //  3. A library module may never import a workbench module.
 //  4. Declared module dependencies must not form a cycle.
+// Test files (*.test.ts, *.e2e.ts) follow rule 1 only.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -86,6 +87,8 @@ export function checkBoundaries(srcDir: string): string[] {
       if (rel !== 'index.ts' && rel !== 'index.js' && rel !== 'index') {
         problems.push(`${where}: imports internals of "${to}"; use ${to}/index.ts`);
       }
+      // Tests may use any module (through its index) to set up their scenario.
+      if (/\.(test|e2e)\.ts$/.test(file)) continue;
       const declared = modules[from]?.deps ?? [];
       if (!declared.includes(to))
         problems.push(`${where}: "${from}" does not declare a dependency on "${to}"`);

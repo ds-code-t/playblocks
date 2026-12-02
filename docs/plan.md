@@ -70,6 +70,16 @@ Done when: a fresh folder with only one spec file runs green, and a project sett
 
 Done when: tests cover parent and child step visibility, parallel workers, and read-only run values.
 
+### Phase 3 detailed scope
+
+- `data` module (library side): `Scope` (values, parent, read-only flag) with innermost-first lookup and dotted paths (`customer.address.city`, `orders[0].id`).
+- Run scope: set with `runData.set()` in Playwright's `globalSetup` (main process). The values travel to workers through the `PLAYBLOCKS_RUN_DATA` environment variable and are read-only in workers (`E_STATE`).
+- Worker scope: one per worker process. Test scope: one per test, found from `test.info()`, so plain `@playwright/test` code can use the module without the fixture. Step scope: `step(title, fn, { box })` wraps `test.step` and runs `fn` in a child scope tracked with `AsyncLocalStorage`. Outside a Playwright test, `step` just runs the function in a child scope (useful for unit tests and tools).
+- `data` handle: `get`, `set` (current innermost scope), `has`, `require` (`E_NOT_FOUND` with candidates), `all` (merged view), and explicit `data.step`, `data.test`, `data.worker`, `data.run`.
+- `component(name, fn, { box })`: a named function that runs as one step with its own scope; values stay inside unless returned or saved with `data.test.set`.
+- `test` and `expect` exported from `playblocks`, extending Playwright's with a `data` fixture.
+- Tests: unit tests for scope rules; an end-to-end suite with two parallel workers covering step visibility, worker isolation, components, and read-only run values. End-to-end projects link the built package, so `npm run test:e2e` builds first.
+
 ## Phase 4: Templating
 
 - `{{...}}` references: paths, indexes, source prefixes, nested references, filters, defaults, and masking.

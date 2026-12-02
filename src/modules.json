@@ -1,7 +1,7 @@
 {
   "$root": {
     "side": "library",
-    "deps": ["registry", "config"]
+    "deps": ["registry", "config", "data"]
   },
   "registry": {
     "side": "library",
@@ -12,6 +12,10 @@
     "deps": ["registry", "config"]
   },
   "config": {
+    "side": "library",
+    "deps": ["registry"]
+  },
+  "data": {
     "side": "library",
     "deps": ["registry"]
   }

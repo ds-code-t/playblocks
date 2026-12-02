@@ -291,3 +291,14 @@ Decisions made while building, recorded here so they stay reviewable.
 - `config show` loads the project config with Node's own import (type stripping for `.ts`). A config that Node cannot load reports `E_CONFIG` with a fix.
 - Failing tests make `playblocks test` return `E_ASSERT` with counts and the first line of up to five failures; the full JSON report path is in `fix`.
 - End-to-end tests (`*.e2e.ts`, `npm run test:e2e`) run real Playwright in temporary folders and run in CI after the build.
+- The generated wrapper matches the project's module type (`.mjs` for ES module projects, `.cjs` otherwise) and loads the project config before PlayBlocks, so a CommonJS config that requires `playblocks` never mixes with ES module imports. It loads the project's own installed `playblocks`. Relative `globalSetup`, `globalTeardown`, `snapshotDir`, and per-project `testDir`/`outputDir` are made absolute too.
+- A project that uses `defineConfig` also runs with plain `npx playwright test`; PlayBlocks' CLI is never required to run finished tests.
+
+### Phase 3: data scoping
+
+- Run values are set with `runData.set()` in `globalSetup`, which runs in Playwright's main process. They reach workers through the `PLAYBLOCKS_RUN_DATA` environment variable (JSON), and are frozen in workers. Setup projects run inside workers, so they share data through files or storage state instead.
+- The test scope is keyed by Playwright's `TestInfo`, so `data` works in plain `@playwright/test` code without the fixture. Step scopes use `AsyncLocalStorage`, so the innermost scope follows async code without passing a context around.
+- `data.set` writes to the innermost scope. Explicit scopes are `data.step`, `data.test`, `data.worker`, `data.run`. Keys are plain names; paths are for reading.
+- `component(name, fn, { box })` returns a function that runs `fn` as one `test.step` with its own scope. Arguments and the return value pass through unchanged.
+- Test files may import any module's `index.ts` without declaring the dependency; production code may not.
+- End-to-end projects get a copy of the built package inside `node_modules` (not a link), so Playwright treats it like a real install.
