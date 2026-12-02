@@ -389,6 +389,8 @@ Decided with Dan on 2026-12-02. It replaces the earlier idea of hidden Git commi
 
 ### Phase 21: Full regression
 
+- Run 2026-12-02 after Phases 13 to 20: every check and unit test, and all 38 end-to-end tests (including real Postgres and MySQL), pass locally and in CI on Ubuntu (Node 22 and 24) and Windows. Still open: the attended Windows checks, the Lit migration (Phase 18), and making the project library the default (Phase 16).
+
 - Run every check, unit test and end-to-end test in CI on Ubuntu (Node 22 and 24) and Windows, plus the attended Windows checks on Dan's PC.
 - Fix anything found, then update `README.md`, `docs/design.md` and `CHANGELOG.md`.
 - Publishing the dashboard to GitHub Pages stays pending until Dan approves it.
