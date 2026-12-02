@@ -14,7 +14,7 @@ import {
   uiaToMarkup,
   WindowsDriver,
 } from './index.ts';
-import { uiaHelperArgs, uiaSpawnOptions } from './powershell.ts';
+import { SCRIPT, uiaHelperArgs, uiaScriptPath, uiaSpawnOptions } from './powershell.ts';
 
 const fx = (n: string) => join(import.meta.dirname, 'fixtures', n);
 const states = (n: string) => (JSON.parse(readFileSync(fx(n), 'utf8')) as { states: UiaNode[] }).states;
@@ -170,4 +170,19 @@ test('the PowerShell helper runs the script over stdio pipes without a console w
   assert.deepEqual(uiaSpawnOptions(), { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
   assert.deepEqual(uiaHelperArgs('uia.ps1').slice(-2), ['-File', 'uia.ps1']);
   assert.ok(uiaHelperArgs('uia.ps1').includes('-NonInteractive'));
+});
+
+test('the helper script has no two variables that differ only in case (PowerShell treats them as one)', () => {
+  const seen = new Map<string, string>();
+  for (const [, name] of SCRIPT.replace(/#.*$/gm, '').matchAll(/\$([A-Za-z_]\w*)/g)) {
+    const other = seen.get(name.toLowerCase());
+    assert.ok(!other || other === name, `$${other} and $${name} are the same PowerShell variable`);
+    seen.set(name.toLowerCase(), name);
+  }
+});
+
+test('the helper script lives in one fixed per-user folder, named by its content', () => {
+  const p = uiaScriptPath({ LOCALAPPDATA: 'C:\\Users\\x\\AppData\\Local' });
+  assert.match(p.replaceAll('\\', '/'), /AppData\/Local\/playblocks\/uia\/uia-[0-9a-f]{12}\.ps1$/);
+  assert.equal(p, uiaScriptPath({ LOCALAPPDATA: 'C:\\Users\\x\\AppData\\Local' }));
 });

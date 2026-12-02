@@ -9,9 +9,10 @@ import {
   type SpawnOptionsWithoutStdio,
   spawn,
 } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { PbError } from '../registry/index.ts';
 import type { MouseButton, UiaBackend, WindowTarget } from './backend.ts';
@@ -29,7 +30,11 @@ public static class PbInput {
   [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int hh, bool r);
 }
 "@
-$A = [System.Windows.Automation.AutomationElement]
+# PowerShell names are not case-sensitive: this must not be called $A, or $a = $q.args below replaces it.
+$AE = [System.Windows.Automation.AutomationElement]
+$TopCond = [System.Windows.Automation.Condition]::TrueCondition
+$TopScope = [System.Windows.Automation.TreeScope]::Children
+function ProcName($id) { try { (Get-Process -Id $id -ErrorAction Stop).ProcessName } catch { '' } }
 $cache = @{}
 function Rid($e) { ($e.GetRuntimeId() -join '.') }
 function Pat($e, $p) { $o = $null; if ($e.TryGetCurrentPattern($p, [ref]$o)) { return $o }; return $null }
@@ -65,12 +70,34 @@ while ($true) {
       'attach' {
         $el = $null; $procId = 0
         if ($a.app) {
+          $base = [System.IO.Path]::GetFileNameWithoutExtension($a.app)
+          $before = @{}
+          foreach ($w in $AE::RootElement.FindAll($TopScope, $TopCond)) { $before[(Rid $w)] = 1 }
           $p = Start-Process -FilePath $a.app -PassThru
-          for ($i = 0; $i -lt 100 -and $p.MainWindowHandle -eq 0; $i++) { Start-Sleep -Milliseconds 100; $p.Refresh() }
-          $el = $A::FromHandle($p.MainWindowHandle); $procId = $p.Id
+          for ($i = 0; $i -lt 100; $i++) {
+            $p.Refresh()
+            if ($p.HasExited -or $p.MainWindowHandle -ne 0) { break }
+            Start-Sleep -Milliseconds 100
+          }
+          if (-not $p.HasExited -and $p.MainWindowHandle -ne 0) {
+            $el = $AE::FromHandle($p.MainWindowHandle); $procId = $p.Id
+          } else {
+            # Packaged apps (Windows 11 Notepad) hand the start to another process, or open a tab in a
+            # window that is already open: take a new window of that program, else its open one.
+            for ($i = 0; $i -lt 50 -and -not $el; $i++) {
+              $old = $null
+              foreach ($w in $AE::RootElement.FindAll($TopScope, $TopCond)) {
+                if ((ProcName $w.Current.ProcessId) -ne $base) { continue }
+                if (-not $before.ContainsKey((Rid $w))) { $el = $w; break }
+                if (-not $old) { $old = $w }
+              }
+              if (-not $el -and $i -ge 10 -and $old) { $el = $old }
+              if (-not $el) { Start-Sleep -Milliseconds 100 }
+            }
+            if ($el) { $procId = $el.Current.ProcessId }
+          }
         } else {
-          $cond = [System.Windows.Automation.Condition]::TrueCondition
-          foreach ($w in $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $cond)) {
+          foreach ($w in $AE::RootElement.FindAll($TopScope, $TopCond)) {
             if (($a.window -and $w.Current.Name -like "$($a.window)*") -or ($a.pid -and $w.Current.ProcessId -eq $a.pid)) { $el = $w; break }
           }
           if ($el) { $procId = $el.Current.ProcessId }
@@ -157,6 +184,27 @@ export function sendKeysChord(chord: string): string {
   return mods + k;
 }
 
+/**
+ * Where the helper script lives: one fixed folder per user (%LOCALAPPDATA%\playblocks\uia), named
+ * by the script's hash. A fixed place (not a fresh temp folder each time) lets a security product
+ * be told to trust it once, and it is written only when the script changes.
+ */
+export function uiaScriptPath(env: NodeJS.ProcessEnv = process.env): string {
+  const hash = createHash('sha256').update(SCRIPT).digest('hex').slice(0, 12);
+  return join(env.LOCALAPPDATA ?? tmpdir(), 'playblocks', 'uia', `uia-${hash}.ps1`);
+}
+
+function writeScript(): string {
+  const file = uiaScriptPath();
+  if (!existsSync(file)) {
+    mkdirSync(join(file, '..'), { recursive: true });
+    const part = `${file}.${process.pid}.tmp`;
+    writeFileSync(part, SCRIPT);
+    renameSync(part, file); // other processes see the whole script or none
+  }
+  return file;
+}
+
 /** Arguments of the long-lived PowerShell UI Automation helper. */
 export function uiaHelperArgs(script: string): string[] {
   return ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script];
@@ -176,8 +224,7 @@ export class PowerShellUiaBackend implements UiaBackend {
   #start(): ChildProcessWithoutNullStreams {
     if (this.#proc) return this.#proc;
     if (process.platform !== 'win32') throw new PbError('E_UNSUPPORTED', 'the Windows driver needs Windows');
-    const file = join(mkdtempSync(join(tmpdir(), 'pb-uia-')), 'uia.ps1');
-    writeFileSync(file, SCRIPT);
+    const file = writeScript();
     const proc = spawn('powershell.exe', uiaHelperArgs(file), uiaSpawnOptions());
     createInterface({ input: proc.stdout }).on('line', (line) => {
       let m: { id: number; ok: boolean; result?: unknown; error?: string };
@@ -193,7 +240,6 @@ export class PowerShellUiaBackend implements UiaBackend {
       else w.rej(new PbError('E_STATE', `UI Automation: ${m.error}`));
     });
     proc.on('exit', () => {
-      rmSync(dirname(file), { recursive: true, force: true }); // the pb-uia-* folder holds only the script
       for (const w of this.#waiting.values()) w.rej(new PbError('E_IO', 'UI Automation helper exited'));
       this.#waiting.clear();
       this.#proc = undefined;
