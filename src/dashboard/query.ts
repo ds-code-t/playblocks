@@ -1,0 +1,249 @@
+// Questions agents ask of run history, answered from the index (kept up to date first):
+// dashboard.query (lean run list), xref (everything that touched an element), and overlap
+// (runs that ran at the same time and failed the same way).
+import { join } from 'node:path';
+import { parseDescription } from '../describe/index.ts';
+import { resultsDir } from '../record-tools/index.ts';
+import { defineOp, type OpContext, PbError } from '../registry/index.ts';
+import { updateIndex } from './indexer.ts';
+
+const READ = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
+
+type Row = Record<string, unknown>;
+type Db = {
+  prepare(sql: string): { all(...p: unknown[]): Row[]; get(...p: unknown[]): Row | undefined };
+  close(): void;
+};
+
+/** The project's index, brought up to date with its records. */
+export async function openIndex(ctx: OpContext): Promise<Db> {
+  const file = join(ctx.cwd, '.playblocks', 'dashboard', 'index.db');
+  await updateIndex(resultsDir(ctx.cwd), file);
+  const { DatabaseSync } = await import('node:sqlite');
+  return new DatabaseSync(file, { readOnly: true }) as unknown as Db;
+}
+
+const iso = (ms: unknown) =>
+  typeof ms === 'number' && Number.isFinite(ms) ? new Date(ms).toISOString() : undefined;
+
+export const queryOp = defineOp({
+  name: 'dashboard.query',
+  summary:
+    'Runs from the index, newest first, with the total count (filters: status, title, entity, tag, error, launch)',
+  tags: READ,
+  params: {
+    status: { type: 'string', desc: 'passed, failed, ...' },
+    title: { type: 'string', desc: 'title contains' },
+    entity: { type: 'string', desc: 'kind=id, or an id' },
+    tag: { type: 'string' },
+    error: { type: 'string', desc: 'error text contains' },
+    launch: { type: 'string', desc: 'launch id (or its start)' },
+    max: { type: 'number', default: 20, desc: 'runs to return' },
+  },
+  async run(
+    i: {
+      status?: string;
+      title?: string;
+      entity?: string;
+      tag?: string;
+      error?: string;
+      launch?: string;
+      max: number;
+    },
+    ctx,
+  ) {
+    const db = await openIndex(ctx);
+    try {
+      const where: string[] = [];
+      const p: unknown[] = [];
+      if (i.status) where.push('r.status = ?') && p.push(i.status);
+      if (i.title) where.push('r.title LIKE ?') && p.push(`%${i.title}%`);
+      if (i.launch) where.push('r.launch LIKE ?') && p.push(`${i.launch}%`);
+      if (i.tag) where.push('r.id IN (SELECT run FROM tags WHERE tag = ?)') && p.push(i.tag);
+      if (i.error) where.push('r.id IN (SELECT run FROM errors WHERE msg LIKE ?)') && p.push(`%${i.error}%`);
+      if (i.entity) {
+        const [kind, id] = i.entity.includes('=') ? i.entity.split('=', 2) : [undefined, i.entity];
+        where.push(`r.id IN (SELECT run FROM entities WHERE entity_id = ?${kind ? ' AND kind = ?' : ''})`);
+        p.push(id, ...(kind ? [kind] : []));
+      }
+      const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
+      const total = Number(db.prepare(`SELECT count(*) AS n FROM runs r ${w}`).get(...p)?.n ?? 0);
+      const runs = db
+        .prepare(
+          `SELECT r.id, r.title, r.status, r.ms, r.start_ms, r.file, r.line FROM runs r ${w} ORDER BY r.start_ms DESC LIMIT ?`,
+        )
+        .all(...p, Math.max(0, i.max))
+        .map((r) => ({
+          id: r.id,
+          title: r.title,
+          status: r.status,
+          ms: r.ms,
+          at: iso(r.start_ms),
+          at_file: `${r.file}:${r.line}`,
+        }));
+      return { total, runs };
+    } finally {
+      db.close();
+    }
+  },
+});
+
+/** A query for an element: a description (the "Pay" Button), or role=name, or plain text. */
+function elementQuery(q: string): { cat?: string; name?: string } {
+  const role = /^([a-z ]+)=(.+)$/i.exec(q);
+  if (role) return { cat: role[1].trim().toLowerCase(), name: role[2].trim().toLowerCase() };
+  try {
+    const d = parseDescription(q);
+    if (d.text !== undefined || d.category)
+      return { cat: d.category?.toLowerCase(), name: d.text?.toLowerCase() };
+  } catch {}
+  return { name: q.replace(/^#/, '').toLowerCase() };
+}
+
+export const xrefOp = defineOp({
+  name: 'xref',
+  summary:
+    'Everything in the records that touched an element: runs, steps, log lines, errors, and screenshots (newest first)',
+  tags: READ,
+  params: {
+    element: { type: 'string', required: true, pos: 0, desc: 'the "Pay" Button, button=Pay, or text' },
+    max: { type: 'number', default: 20, desc: 'runs to return' },
+  },
+  async run(i: { element: string; max: number }, ctx) {
+    const { cat, name } = elementQuery(i.element);
+    if (!name && !cat) throw new PbError('E_INPUT', 'describe the element, for example: the "Pay" Button');
+    const db = await openIndex(ctx);
+    try {
+      const cond: string[] = [];
+      const p: unknown[] = [];
+      if (name) cond.push('t.name = ?') && p.push(name);
+      if (cat) cond.push('t.cat = ?') && p.push(cat);
+      const steps = db
+        .prepare(
+          `SELECT t.run, t.sid, t.verb, t.target, s.title, s.ok, r.start_ms FROM targets t JOIN runs r ON r.id = t.run
+           LEFT JOIN steps s ON s.run = t.run AND s.idx = t.idx WHERE ${cond.join(' AND ')} ORDER BY r.start_ms DESC`,
+        )
+        .all(...p);
+      const runIds = [...new Set(steps.map((s) => String(s.run)))].slice(0, Math.max(0, i.max));
+      const like = name ? `%${name}%` : undefined;
+      const inRuns = `(${runIds.map(() => '?').join(',') || 'NULL'})`;
+      const runs = db
+        .prepare(`SELECT id, title, status, start_ms FROM runs WHERE id IN ${inRuns} ORDER BY start_ms DESC`)
+        .all(...runIds)
+        .map((r) => ({ id: r.id, title: r.title, status: r.status, at: iso(r.start_ms) }));
+      const logs = like
+        ? db
+            .prepare(`SELECT run, msg FROM logs WHERE run IN ${inRuns} AND lower(msg) LIKE ?`)
+            .all(...runIds, like)
+        : [];
+      const errors = like
+        ? db
+            .prepare(`SELECT run, msg FROM errors WHERE run IN ${inRuns} AND lower(msg) LIKE ?`)
+            .all(...runIds, like)
+        : [];
+      const shots = db
+        .prepare(
+          `SELECT run, file FROM attachments WHERE run IN ${inRuns} AND type LIKE 'image/%' AND file IS NOT NULL`,
+        )
+        .all(...runIds);
+      return {
+        runs,
+        steps: steps
+          .filter((s) => runIds.includes(String(s.run)))
+          .map((s) => ({ run: s.run, step: s.sid ?? s.title, verb: s.verb, ok: s.ok === 1 })),
+        logs,
+        errors: errors.map((e) => ({ run: e.run, msg: String(e.msg).split('\n')[0] })),
+        screenshots: shots,
+      };
+    } finally {
+      db.close();
+    }
+  },
+});
+
+/** Failure text with numbers and ids blurred, so the same failure matches across runs. */
+export function failureKey(msg: string): string {
+  return msg
+    .split('\n')[0]
+    .toLowerCase()
+    .replace(/\b[0-9a-f]{8,}\b/g, '#')
+    .replace(/\d+/g, '#')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 160);
+}
+
+/** Group runs whose time ranges overlap (a sweep over start times). */
+export function overlapGroups<T extends { start: number; end: number }>(runs: T[]): T[][] {
+  const sorted = [...runs].sort((a, b) => a.start - b.start);
+  const groups: T[][] = [];
+  let cur: T[] = [];
+  let end = Number.NEGATIVE_INFINITY;
+  for (const r of sorted) {
+    if (cur.length && r.start >= end) {
+      groups.push(cur);
+      cur = [];
+      end = Number.NEGATIVE_INFINITY;
+    }
+    cur.push(r);
+    end = Math.max(end, r.end);
+  }
+  if (cur.length) groups.push(cur);
+  return groups;
+}
+
+export const overlapOp = defineOp({
+  name: 'overlap',
+  summary:
+    'Runs that overlapped in time and share failure text (2 or more runs): the quickest way to spot environment-caused failures',
+  tags: READ,
+  params: {
+    launch: { type: 'string', desc: 'only this launch (id or its start)' },
+    max: { type: 'number', default: 10, desc: 'groups to return' },
+  },
+  async run(i: { launch?: string; max: number }, ctx) {
+    const db = await openIndex(ctx);
+    try {
+      const runs = db
+        .prepare(
+          `SELECT id, start_ms, ms, status FROM runs ${i.launch ? 'WHERE launch LIKE ?' : ''} ORDER BY start_ms`,
+        )
+        .all(...(i.launch ? [`${i.launch}%`] : []))
+        .map((r) => ({
+          id: String(r.id),
+          start: Number(r.start_ms),
+          end: Number(r.start_ms) + Number(r.ms),
+          failed: r.status !== 'passed' && r.status !== 'skipped',
+        }));
+      const errs = db.prepare('SELECT run, msg FROM errors').all();
+      const byRun = new Map<string, Set<string>>();
+      for (const e of errs) {
+        const k = failureKey(String(e.msg));
+        if (!byRun.has(String(e.run))) byRun.set(String(e.run), new Set());
+        byRun.get(String(e.run))!.add(k);
+      }
+      const out = [];
+      for (const g of overlapGroups(runs).reverse()) {
+        if (g.length < 2) continue;
+        const counts = new Map<string, string[]>();
+        for (const r of g)
+          for (const k of byRun.get(r.id) ?? []) counts.set(k, [...(counts.get(k) ?? []), r.id]);
+        const shared = [...counts]
+          .filter(([, ids]) => ids.length >= 2)
+          .map(([text, ids]) => ({ text, runs: ids }));
+        if (!shared.length) continue;
+        out.push({
+          from: iso(g[0].start),
+          to: iso(Math.max(...g.map((r) => r.end))),
+          runs: g.length,
+          failed: g.filter((r) => r.failed).length,
+          shared,
+        });
+        if (out.length >= i.max) break;
+      }
+      return out;
+    } finally {
+      db.close();
+    }
+  },
+});

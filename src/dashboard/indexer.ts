@@ -1,28 +1,48 @@
 // Query index built from run records. Always rebuildable: records are the source of truth.
-import { existsSync, mkdirSync, rmSync } from 'node:fs';
-import { dirname } from 'node:path';
+// buildIndex writes it from scratch; updateIndex re-indexes only the launches that changed.
+import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { type Description, formatDescription } from '../describe/index.ts';
 import { listLaunches, listRecords } from '../record-tools/index.ts';
+
+export const SCHEMA_VERSION = '2';
 
 export const SCHEMA = `
 CREATE TABLE launches (id TEXT PRIMARY KEY, started_at TEXT, ended_at TEXT, status TEXT, commit_sha TEXT, branch TEXT, dirty INTEGER,
   passed INTEGER, failed INTEGER, skipped INTEGER, flaky INTEGER, rerun_of TEXT, source TEXT);
 CREATE TABLE runs (id TEXT PRIMARY KEY, launch TEXT, test_id TEXT, title TEXT, title_path TEXT, file TEXT, line INTEGER, project TEXT,
-  status TEXT, ok INTEGER, retry INTEGER, started_at TEXT, start_ms INTEGER, ms INTEGER, parent TEXT, rerun_of TEXT, trace TEXT);
-CREATE TABLE steps (run TEXT, idx INTEGER, path TEXT, title TEXT, cat TEXT, start_ms INTEGER, ms INTEGER, ok INTEGER, err TEXT);
-CREATE TABLE entities (run TEXT, kind TEXT, entity_id TEXT, step TEXT, at INTEGER, attrs TEXT);
+  status TEXT, ok INTEGER, retry INTEGER, started_at TEXT, start_ms INTEGER, ms INTEGER, parent TEXT, rerun_of TEXT, trace TEXT,
+  commit_sha TEXT);
+CREATE TABLE steps (run TEXT, idx INTEGER, path TEXT, title TEXT, cat TEXT, start_ms INTEGER, ms INTEGER, ok INTEGER, err TEXT,
+  sid TEXT, file TEXT, line INTEGER, hash TEXT, def TEXT);
+CREATE TABLE entities (run TEXT, kind TEXT, entity_id TEXT, step TEXT, at INTEGER, attrs TEXT, use TEXT);
 CREATE TABLE errors (run TEXT, scope TEXT, msg TEXT, loc TEXT, step TEXT);
 CREATE TABLE logs (run TEXT, at INTEGER, level TEXT, msg TEXT, step TEXT);
 CREATE TABLE calls (run TEXT, at INTEGER, name TEXT, protocol TEXT, effect TEXT, status INTEGER, ms INTEGER, step TEXT);
+CREATE TABLE attachments (run TEXT, idx INTEGER, name TEXT, file TEXT, type TEXT);
 CREATE TABLE tags (run TEXT, tag TEXT);
+CREATE TABLE targets (run TEXT, idx INTEGER, sid TEXT, verb TEXT, cat TEXT, name TEXT, target TEXT);
+CREATE TABLE indexed (launch TEXT PRIMARY KEY, sig TEXT);
 CREATE TABLE meta (k TEXT PRIMARY KEY, v TEXT);
 CREATE INDEX runs_launch ON runs(launch);
+CREATE INDEX runs_start ON runs(start_ms);
+CREATE INDEX steps_run ON steps(run);
+CREATE INDEX steps_sid ON steps(sid);
 CREATE INDEX entities_id ON entities(kind, entity_id);
+CREATE INDEX entities_run ON entities(run);
 CREATE INDEX errors_scope ON errors(scope);
+CREATE INDEX targets_name ON targets(name);
 `;
+
+const CHILD_TABLES = ['steps', 'entities', 'errors', 'logs', 'calls', 'attachments', 'tags', 'targets'];
 
 type Db = {
   exec(sql: string): void;
-  prepare(sql: string): { run(...p: unknown[]): unknown };
+  prepare(sql: string): {
+    run(...p: unknown[]): unknown;
+    all(...p: unknown[]): unknown[];
+    get(...p: unknown[]): unknown;
+  };
   close(): void;
 };
 
@@ -32,51 +52,68 @@ export interface IndexStats {
   entities: number;
   errors: number;
   file: string;
+  /** Launches (re)indexed by this call; all of them for a full build. */
+  changed?: number;
 }
 
-/** Build index.db from the records folder. The old file is replaced. */
-export async function buildIndex(resultsDir: string, file: string, source = 'local'): Promise<IndexStats> {
+/** A launch folder's signature: changes when its launch.json or any record in it changes. */
+function launchSig(resultsDir: string, id: string): string {
+  const dir = join(resultsDir, id);
+  const parts: string[] = [];
+  try {
+    parts.push(String(statSync(join(dir, 'launch.json')).mtimeMs));
+    for (const d of readdirSync(dir).sort()) {
+      try {
+        parts.push(`${d}:${statSync(join(dir, d, 'record.json')).mtimeMs}`);
+      } catch {}
+    }
+  } catch {}
+  return parts.join('|');
+}
+
+async function open(file: string): Promise<Db> {
   const { DatabaseSync } = await import('node:sqlite');
-  mkdirSync(dirname(file), { recursive: true });
-  const tmp = `${file}.tmp`;
-  if (existsSync(tmp)) rmSync(tmp);
-  const db = new DatabaseSync(tmp) as unknown as Db;
-  db.exec(SCHEMA);
-  const launches = listLaunches(resultsDir);
-  const runs = listRecords(resultsDir);
+  return new DatabaseSync(file) as unknown as Db;
+}
+
+/** Insert one launch and its runs. Returns entity and error counts. */
+function insertLaunch(
+  db: Db,
+  resultsDir: string,
+  l: ReturnType<typeof listLaunches>[number],
+  source: string,
+): { runs: number; entities: number; errors: number } {
   const ins = (table: string, n: number) =>
     db.prepare(`INSERT INTO ${table} VALUES (${Array(n).fill('?').join(',')})`);
-  const L = ins('launches', 13);
-  const R = ins('runs', 17);
-  const S = ins('steps', 9);
-  const E = ins('entities', 6);
+  const nul = (v: unknown) => (v === undefined ? null : v);
+  ins('launches', 13).run(
+    l.id,
+    l.startedAt,
+    nul(l.endedAt),
+    nul(l.status),
+    nul(l.git?.commit),
+    nul(l.git?.branch),
+    l.git?.dirty ? 1 : 0,
+    l.counts?.passed ?? 0,
+    l.counts?.failed ?? 0,
+    l.counts?.skipped ?? 0,
+    l.counts?.flaky ?? 0,
+    nul(l.rerunOf),
+    source,
+  );
+  const R = ins('runs', 18);
+  const S = ins('steps', 14);
+  const E = ins('entities', 7);
   const X = ins('errors', 5);
   const G = ins('logs', 5);
   const C = ins('calls', 8);
+  const A = ins('attachments', 5);
   const T = ins('tags', 2);
-  const nul = (v: unknown) => (v === undefined ? null : v);
+  const P = ins('targets', 7);
   let entities = 0;
   let errors = 0;
-  db.exec('BEGIN');
-  for (const l of launches) {
-    L.run(
-      l.id,
-      l.startedAt,
-      nul(l.endedAt),
-      nul(l.status),
-      nul(l.git?.commit),
-      nul(l.git?.branch),
-      l.git?.dirty ? 1 : 0,
-      l.counts?.passed ?? 0,
-      l.counts?.failed ?? 0,
-      l.counts?.skipped ?? 0,
-      l.counts?.flaky ?? 0,
-      nul(l.rerunOf),
-      source,
-    );
-  }
+  const runs = listRecords(resultsDir, l.id).filter((r) => r.launch === l.id);
   for (const r of runs) {
-    const start = Date.parse(r.startedAt);
     R.run(
       r.id,
       r.launch,
@@ -90,17 +127,33 @@ export async function buildIndex(resultsDir: string, file: string, source = 'loc
       r.ok ? 1 : 0,
       r.retry,
       r.startedAt,
-      start,
+      Date.parse(r.startedAt),
       r.ms,
       nul(r.parent),
       nul(r.rerunOf),
       nul(r.trace),
+      nul(l.git?.commit),
     );
     r.steps.forEach((s, i) => {
-      S.run(r.id, i, s.path, s.title, s.cat, s.start, s.ms, s.ok ? 1 : 0, nul(s.err));
+      S.run(
+        r.id,
+        i,
+        s.path,
+        s.title,
+        s.cat,
+        s.start,
+        s.ms,
+        s.ok ? 1 : 0,
+        nul(s.err),
+        nul(s.id),
+        nul(s.file),
+        nul(s.line),
+        nul(s.hash),
+        nul(s.def),
+      );
     });
     for (const e of r.entities) {
-      E.run(r.id, e.kind, e.id, e.step, e.at, e.attrs ? JSON.stringify(e.attrs) : null);
+      E.run(r.id, e.kind, e.id, e.step, e.at, e.attrs ? JSON.stringify(e.attrs) : null, e.use ?? 'mention');
       entities++;
     }
     for (const e of r.errors) {
@@ -122,14 +175,119 @@ export async function buildIndex(resultsDir: string, file: string, source = 'loc
         nul(ev.step),
       );
     }
+    (r.attachments ?? []).forEach((a, i) => {
+      A.run(r.id, i, a.name, nul(a.file), a.type);
+    });
     for (const t of r.tags ?? []) T.run(r.id, t);
+    // The elements pb() steps acted on, so xref can find every step that touched one.
+    for (const ev of r.events) {
+      if (ev.type !== 'plan') continue;
+      const i = r.steps.findIndex((s) => s.title === ev.sentence);
+      for (const a of (ev.plan as { verb: string; target?: Description | { it: true } }[]) ?? []) {
+        if (!a.target || 'it' in a.target) continue;
+        const d = a.target as Description;
+        P.run(
+          r.id,
+          i < 0 ? null : i,
+          i < 0 ? null : nul(r.steps[i].id),
+          a.verb,
+          nul(d.category?.toLowerCase()),
+          nul(d.text?.toLowerCase()),
+          formatDescription(d),
+        );
+      }
+    }
   }
-  db.prepare('INSERT INTO meta VALUES (?, ?)').run('builtAt', new Date().toISOString());
-  db.prepare('INSERT INTO meta VALUES (?, ?)').run('source', source);
+  db.prepare('INSERT OR REPLACE INTO indexed VALUES (?, ?)').run(l.id, launchSig(resultsDir, l.id));
+  return { runs: runs.length, entities, errors };
+}
+
+function deleteLaunch(db: Db, id: string): void {
+  for (const t of CHILD_TABLES)
+    db.prepare(`DELETE FROM ${t} WHERE run IN (SELECT id FROM runs WHERE launch = ?)`).run(id);
+  db.prepare('DELETE FROM runs WHERE launch = ?').run(id);
+  db.prepare('DELETE FROM launches WHERE id = ?').run(id);
+  db.prepare('DELETE FROM indexed WHERE launch = ?').run(id);
+}
+
+function totals(db: Db): Pick<IndexStats, 'launches' | 'runs' | 'entities' | 'errors'> {
+  const n = (t: string) => (db.prepare(`SELECT count(*) AS n FROM ${t}`).get() as { n: number }).n;
+  return { launches: n('launches'), runs: n('runs'), entities: n('entities'), errors: n('errors') };
+}
+
+function setMeta(db: Db, source: string): void {
+  const M = db.prepare('INSERT OR REPLACE INTO meta VALUES (?, ?)');
+  M.run('builtAt', new Date().toISOString());
+  M.run('source', source);
+  M.run('schema', SCHEMA_VERSION);
+}
+
+/** Build index.db from the records folder. The old file is replaced. */
+export async function buildIndex(resultsDir: string, file: string, source = 'local'): Promise<IndexStats> {
+  mkdirSync(dirname(file), { recursive: true });
+  const tmp = `${file}.tmp`;
+  rmSync(tmp, { force: true });
+  const db = await open(tmp);
+  db.exec(SCHEMA);
+  const launches = listLaunches(resultsDir);
+  db.exec('BEGIN');
+  for (const l of launches) insertLaunch(db, resultsDir, l, source);
+  setMeta(db, source);
   db.exec('COMMIT');
+  const t = totals(db);
   db.close();
   rmSync(file, { force: true });
-  const { renameSync } = await import('node:fs');
   renameSync(tmp, file);
-  return { launches: launches.length, runs: runs.length, entities, errors, file };
+  return { ...t, file, changed: launches.length };
+}
+
+/**
+ * Bring index.db up to date with the records folder, re-indexing only launches that were
+ * added, changed, or removed. Falls back to a full build when there is no index of this schema.
+ * Readers never see a half-written file: the update is written to a copy that replaces it.
+ */
+export async function updateIndex(resultsDir: string, file: string, source = 'local'): Promise<IndexStats> {
+  if (!existsSync(file)) return buildIndex(resultsDir, file, source);
+  const tmp = `${file}.tmp`;
+  rmSync(tmp, { force: true });
+  copyFileSync(file, tmp);
+  const db = await open(tmp);
+  let schema: string | undefined;
+  try {
+    schema = (db.prepare("SELECT v FROM meta WHERE k = 'schema'").get() as { v: string } | undefined)?.v;
+  } catch {}
+  if (schema !== SCHEMA_VERSION) {
+    db.close();
+    rmSync(tmp, { force: true });
+    return buildIndex(resultsDir, file, source);
+  }
+  const known = new Map(
+    (db.prepare('SELECT launch, sig FROM indexed').all() as { launch: string; sig: string }[]).map((r) => [
+      r.launch,
+      r.sig,
+    ]),
+  );
+  const launches = listLaunches(resultsDir);
+  let changed = 0;
+  db.exec('BEGIN');
+  for (const l of launches) {
+    const sig = launchSig(resultsDir, l.id);
+    if (known.get(l.id) === sig) continue;
+    deleteLaunch(db, l.id);
+    insertLaunch(db, resultsDir, l, source);
+    changed++;
+  }
+  const present = new Set(launches.map((l) => l.id));
+  for (const id of known.keys()) {
+    if (present.has(id)) continue;
+    deleteLaunch(db, id);
+    changed++;
+  }
+  if (changed) setMeta(db, source);
+  db.exec('COMMIT');
+  const t = totals(db);
+  db.close();
+  if (changed) renameSync(tmp, file);
+  else rmSync(tmp, { force: true });
+  return { ...t, file, changed };
 }

@@ -60,7 +60,7 @@ import { test, expect, step, entity, log, resolve } from 'playblocks';
 
 test('checkout', async ({ page }) => {
   await step('open cart', async () => {
-    entity('account', 'ACC-1001', { role: 'buyer' });
+    entity('account', 'ACC-1001', { role: 'buyer' }, 'write');
     log('cart opened');
     await page.setContent('<button>Pay</button>');
   });
@@ -124,6 +124,9 @@ test('uses a secret', async () => {
   const rec = JSON.parse(readFileSync(join(results, secretRec.id, 'record.json'), 'utf8'));
   assert.equal(rec.logs[0].msg, 'typing ******');
 
+  const crec = JSON.parse(readFileSync(join(results, checkout.id, 'record.json'), 'utf8'));
+  assert.equal(crec.entities[0].use, 'write');
+  assert.match(crec.steps[0].id, /^shop\.spec\.ts:5:[0-9a-f]{12}$/);
   const launch = JSON.parse(readFileSync(join(results, checkout.id.split('/')[0], 'launch.json'), 'utf8'));
   assert.equal(launch.git.dirty, true);
   assert.equal(launch.counts.failed, 1);

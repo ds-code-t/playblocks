@@ -197,6 +197,12 @@ export default defineConfig({
   const rec = readdirSync(join(results, launch)).find((d) => d.startsWith('save-templates'))!;
   const r = JSON.parse(readFileSync(join(results, launch, rec, 'record.json'), 'utf8'));
   assert.ok(r.steps.some((st: { title: string }) => st.title === 'save the "$12.50" Text as "total"'));
+  // Steps carry stable keys, and a project step names the definition that ran it.
+  type St = { title: string; id?: string; def?: string; file?: string };
+  const greet = r.steps.find((st: St) => st.title === 'greet "{{who}}"') as St;
+  assert.match(greet.id!, /^steps\.spec\.ts:\d+:[0-9a-f]{12}$/);
+  assert.match(greet.def!, /^[0-9a-f]{12}$/);
+  assert.ok(r.steps.every((st: St) => st.title === 'greet "{{who}}"' || !st.def));
   assert.ok(
     r.events.some(
       (e: { type: string; sentence: string }) =>

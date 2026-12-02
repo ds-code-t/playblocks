@@ -337,7 +337,8 @@ Done when: the Notepad check passes on Dan's PC.
   - `xref`: every run, step, log and screenshot that touched an element.
   - `overlap`: runs that overlapped in time and share failure text.
   - A lean `dashboard query` for agents.
-- Targeted tests:
+- Built 2026-12-02. Decisions: `entity(kind, id, attrs?, use?)` with `mention` as the default; `step()` and `pb()` pass the caller's location to Playwright so step ids point at the spec; the dashboard module may use `describe` (to read element queries and format targets); screenshots are served from the records by the hub and copied into static builds.
+- Targeted tests (`src/dashboard/query.test.ts`, `src/dashboard/dashboard.test.ts`, `src/dashboard/timeline.test.ts`, `src/dashboard/dashboard.e2e.ts`, plus step-id and entity-use checks in `src/records/records.e2e.ts` and `src/steps/steps.e2e.ts`):
   - Every step, entity, log and screenshot on a run page links by key.
   - `xref` and `overlap` on fixture records.
   - The list stays responsive with 2,000 runs.

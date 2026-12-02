@@ -11,6 +11,12 @@
 <header>
   <h1>PlayBlocks</h1>
   <span id="sources" class="muted"></span>
+  <fieldset id="toggles" aria-label="Show event types">
+    <label><input type="checkbox" id="show-steps" checked> steps</label>
+    <label><input type="checkbox" id="show-errors" checked> errors</label>
+    <label><input type="checkbox" id="show-logs" checked> logs</label>
+    <label><input type="checkbox" id="show-entities" checked> entities</label>
+  </fieldset>
   <nav>
     <button id="view-list" class="tab on" type="button">List</button>
     <button id="view-timeline" class="tab" type="button">Timeline</button>
@@ -34,19 +40,26 @@
 <main>
   <section id="list-view">
     <p id="count" class="muted"></p>
-    <table id="runs">
-      <thead><tr><th>Started</th><th>Test</th><th>Status</th><th>Time</th><th>Entities</th><th>Errors</th><th>Launch</th></tr></thead>
-      <tbody></tbody>
-    </table>
+    <div id="list-scroll">
+      <table id="runs">
+        <thead><tr></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
   </section>
   <section id="timeline-view" hidden>
     <div class="controls">
       <button id="play" type="button">Play</button>
       <input id="cursor" type="range" min="0" max="1000" value="1000" aria-label="Time cursor">
       <span id="cursor-time" class="muted"></span>
+      <button id="live" type="button" aria-pressed="false" title="Follow the clock">Live</button>
+      <label class="muted"><input type="checkbox" id="log"> recent detail (log scale)</label>
+      <button id="fit" type="button" title="Fit the view to the runs">Fit</button>
     </div>
     <p id="at-cursor"></p>
-    <div id="timeline"></div>
+    <p class="muted hint">Drag to pan, wheel or pinch to zoom, shift-drag to select a time range. Panning pauses Live.</p>
+    <div id="tl-axis"><span class="name"></span><span class="track"></span></div>
+    <div id="timeline"><div id="tl-inner"></div><span id="tl-now" class="now"></span><span id="tl-select" class="select" hidden></span></div>
     <ol id="events"></ol>
   </section>
   <aside id="detail" hidden></aside>

@@ -67,9 +67,26 @@ onSecret((value) => {
 });
 
 /** Record a business entity (account number, case id, test user) used by this test. */
-export function entity(kind: string, id: string | number, attrs?: Record<string, unknown>): void {
+export function entity(
+  kind: string,
+  id: string | number,
+  attrs?: Record<string, unknown>,
+  use: 'read' | 'write' | 'mention' = 'mention',
+): void {
   if (!kind) throw new PbError('E_INPUT', 'entity kind is required');
-  recordEvent({ type: 'entity', kind, id: String(id), attrs });
+  if (!['read', 'write', 'mention'].includes(use))
+    throw new PbError('E_INPUT', 'entity use must be read, write, or mention');
+  recordEvent({ type: 'entity', kind, id: String(id), attrs, use });
+}
+
+/** Short stable hash used in record keys (step ids, sentence and definition hashes). */
+export function shortHash(text: string): string {
+  return createHash('sha256').update(text).digest('hex').slice(0, 12);
+}
+
+/** A step's stable key: its file, line, and sentence hash. */
+export function stepId(file: string, line: number, title: string): string {
+  return `${file}:${line}:${shortHash(title)}`;
 }
 
 /** Add a log line to the run record. */

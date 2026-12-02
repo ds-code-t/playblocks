@@ -3,6 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSyn
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
 import { dirname, extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
+import { listRecords } from '../record-tools/index.ts';
 import { PbError } from '../registry/index.ts';
 import { buildIndex, type IndexStats } from './indexer.ts';
 
@@ -21,6 +22,17 @@ export async function buildSite(resultsDir: string, outDir: string): Promise<Ind
   const sq = sqljsDir();
   for (const f of ['sql-wasm.js', 'sql-wasm.wasm']) copyFileSync(join(sq, f), join(outDir, f));
   const stats = await buildIndex(resultsDir, join(outDir, 'index.db'));
+  // Screenshots travel with a static site, so run details can show them anywhere.
+  for (const r of listRecords(resultsDir)) {
+    for (const a of r.attachments ?? []) {
+      if (!a.file || !a.type.startsWith('image/')) continue;
+      const from = join(resultsDir, r.id, a.file);
+      if (!existsSync(from)) continue;
+      const to = join(outDir, 'records', r.id, a.file);
+      mkdirSync(dirname(to), { recursive: true });
+      copyFileSync(from, to);
+    }
+  }
   return { ...stats, out: outDir };
 }
 

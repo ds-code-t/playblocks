@@ -9,7 +9,7 @@
   };
   const state = { file: '', trailer: '', recorded: [] };
   // The live dashboard is a page of the same hub.
-  $('#dashboard').href = `/dashboard/?t=${(window.PB || {}).token}`;
+  $('#dashboard').href = `/dashboard/?t=${window.PB?.token}`;
 
   const ws = Blockly.inject('blockly', {
     toolbox: window.pbBlocks.TOOLBOX,

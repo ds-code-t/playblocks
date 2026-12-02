@@ -2,6 +2,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+// A 1x1 PNG, for failure screenshots.
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
+
 export function writeLaunch(
   results: string,
   id: string,
@@ -9,7 +15,7 @@ export function writeLaunch(
   runs: {
     title: string;
     status: string;
-    entity?: [string, string];
+    entity?: [string, string] | [string, string, string];
     error?: [string, string];
     tag?: string;
     ms?: number;
@@ -22,7 +28,8 @@ export function writeLaunch(
   runs.forEach((r, i) => {
     const ms = r.ms ?? 1000;
     const rid = `${id}/${r.title.replace(/\W+/g, '-').toLowerCase()}-${i}-r0`;
-    mkdirSync(join(results, rid), { recursive: true });
+    mkdirSync(join(results, rid, 'attachments'), { recursive: true });
+    if (r.status !== 'passed') writeFileSync(join(results, rid, 'attachments', '0-shot.png'), PNG);
     writeFileSync(
       join(results, rid, 'record.json'),
       JSON.stringify({
@@ -44,8 +51,23 @@ export function writeLaunch(
         startedAt: new Date(t).toISOString(),
         ms,
         steps: [
-          { path: 'open', title: 'open', cat: 'test.step', start: t + 10, ms: 100, ok: true },
           {
+            id: 'shop.spec.ts:4:0pen0pen0pen',
+            file: 'shop.spec.ts',
+            line: 4,
+            hash: '0pen0pen0pen',
+            path: 'open',
+            title: 'open',
+            cat: 'test.step',
+            start: t + 10,
+            ms: 100,
+            ok: true,
+          },
+          {
+            id: 'shop.spec.ts:5:pay0pay0pay0',
+            file: 'shop.spec.ts',
+            line: 5,
+            hash: 'pay0pay0pay0',
             path: 'pay',
             title: 'pay',
             cat: 'test.step',
@@ -56,7 +78,9 @@ export function writeLaunch(
           },
         ],
         errors: r.error ? [{ scope: r.error[0], msg: r.error[1] }] : [],
-        entities: r.entity ? [{ kind: r.entity[0], id: r.entity[1], step: 'open', at: t + 50 }] : [],
+        entities: r.entity
+          ? [{ kind: r.entity[0], id: r.entity[1], use: r.entity[2] ?? 'mention', step: 'open', at: t + 50 }]
+          : [],
         logs: [{ at: t + 20, msg: 'hello', step: 'open' }],
         events: [
           {
@@ -70,7 +94,10 @@ export function writeLaunch(
             step: 'open',
           },
         ],
-        attachments: [],
+        attachments:
+          r.status === 'passed'
+            ? []
+            : [{ name: 'screenshot', file: 'attachments/0-shot.png', type: 'image/png' }],
         tags: r.tag ? [r.tag] : [],
       }),
     );

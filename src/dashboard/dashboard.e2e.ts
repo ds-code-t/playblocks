@@ -13,7 +13,7 @@ async function listen(root: string): Promise<{ url: string; close: () => void }>
   return { url: `http://127.0.0.1:${(s.address() as { port: number }).port}/`, close: () => s.close() };
 }
 
-const rows = (p: Page) => p.locator('#runs tbody tr').count();
+const rows = (p: Page) => p.locator('#runs tbody tr[data-run]').count();
 
 test('the built static site: list, filters, detail, timeline, extra source, live refresh', async (t) => {
   // Records, built sites, and the live output all live in one temp folder, removed when the test ends.
@@ -65,7 +65,7 @@ test('the built static site: list, filters, detail, timeline, extra source, live
     await page.selectOption('#f-scope', 'environmental');
     assert.equal(
       await page
-        .locator('#runs tbody tr')
+        .locator('#runs tbody tr[data-run]')
         .innerText()
         .then((t) => t.includes('search')),
       true,
@@ -73,7 +73,7 @@ test('the built static site: list, filters, detail, timeline, extra source, live
     await page.selectOption('#f-scope', '');
     await page.selectOption('#f-status', 'failed');
     assert.equal(await rows(page), 1);
-    await page.click('#runs tbody tr');
+    await page.click('#runs tbody tr[data-run]');
     assert.match(await page.locator('#detail').innerText(), /failed pay[\s\S]*boom[\s\S]*case=CASE-7/i);
     await page.selectOption('#f-status', '');
     await page.selectOption('#f-tag', '@smoke');
@@ -129,4 +129,115 @@ test('the built static site: list, filters, detail, timeline, extra source, live
       timeout: 10_000,
     });
   }
+});
+
+test('linked run details, launch lanes, event toggles, zoom, pan, range select, and 2,000 runs', async (t) => {
+  const base = tempDir(t, 'pb-dash2-');
+  const results = join(base, 'results');
+  const t0 = Date.UTC(2026, 11, 1, 10);
+  writeLaunch(results, '20261201-100000-aaaa', t0, [
+    { title: 'checkout', status: 'passed', entity: ['account', 'ACC-1', 'write'] },
+    { title: 'refund', status: 'failed', error: ['entity', 'boom'], entity: ['case', 'CASE-7', 'read'] },
+  ]);
+  // A big launch, to check that the list and the timeline stay responsive.
+  writeLaunch(
+    results,
+    '20261201-120000-bbbb',
+    t0 + 7_200_000,
+    Array.from({ length: 2000 }, (_, i) => ({ title: `bulk ${i}`, status: 'passed', ms: 400 })),
+  );
+  const site = join(base, 'site');
+  await buildSite(results, site);
+  const s = await listen(site);
+  t.after(() => s.close());
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  const started = Date.now();
+  await page.goto(s.url);
+  await page.waitForSelector('body[data-ready]');
+  assert.match(await page.locator('#count').innerText(), /^2002 runs/);
+  // Only the rows on screen are drawn; scrolling draws the rest.
+  const drawn = await rows(page);
+  assert.ok(drawn > 5 && drawn < 120, `${drawn} rows drawn`);
+  await page.locator('#list-scroll').evaluate((e) => {
+    e.scrollTop = e.scrollHeight;
+  });
+  await page.waitForFunction(() =>
+    document.querySelector('#runs tbody tr[data-run]:last-of-type')?.textContent?.includes('checkout'),
+  );
+  assert.ok(Date.now() - started < 15_000);
+
+  // Run details are grouped and linked: the failed step links to its screenshot, entities show their use.
+  await page.fill('#f-text', 'refund');
+  await page.click('#runs tbody tr[data-run]');
+  for (const g of ['features', 'data', 'artifacts', 'commit'])
+    assert.equal(await page.locator(`#detail [data-group="${g}"]`).count(), 1, g);
+  const shot = page.locator('#d-steps li.bad a.chip', { hasText: 'screenshot' });
+  assert.match(
+    (await shot.getAttribute('href'))!,
+    /^records\/20261201-100000-aaaa\/refund-1-r0\/attachments\/0-shot\.png$/,
+  );
+  await page.waitForFunction(
+    () => (document.querySelector('#detail img.shot') as HTMLImageElement)?.naturalWidth === 1,
+  );
+  assert.match(await page.locator('#d-entities').innerText(), /case=CASE-7 read/);
+  assert.match(await page.locator('[data-group="commit"]').innerText(), /abc1234def on main/);
+  // Toggles hide an event type everywhere.
+  assert.equal(await page.locator('#detail .logs').count(), 1);
+  await page.uncheck('#show-logs');
+  assert.equal(await page.locator('#detail .logs').count(), 0);
+  assert.equal(await page.locator('#runs thead th', { hasText: 'Logs' }).count(), 0);
+  assert.match(page.url(), /hide=logs/);
+  await page.check('#show-logs');
+  await page.fill('#f-text', '');
+
+  // Timeline: runs under their launch, with counts and span.
+  await page.click('#view-timeline');
+  const heads = page.locator('#timeline .launch-head');
+  assert.match(await heads.first().innerText(), /20261201-120000-bbbb[\s\S]*2000 passed · 0 failed/);
+  // Wheel zooms around the pointer; dragging pans; both change the axis.
+  const axis = () => page.locator('#tl-axis .tick').allInnerTexts();
+  const box = (await page.locator('#tl-axis .track').boundingBox())!;
+  const before = await axis();
+  await page.mouse.move(box.x + box.width * 0.9, box.y + 60);
+  await page.mouse.wheel(0, -400);
+  await page.waitForFunction(
+    (b) => JSON.stringify([...document.querySelectorAll('#tl-axis .tick')].map((e) => e.textContent)) !== b,
+    JSON.stringify(before),
+  );
+  const zoomed = await axis();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.3, box.y + 60, { steps: 5 });
+  await page.mouse.up();
+  assert.notDeepEqual(await axis(), zoomed);
+  // Shift-drag selects a time range, which becomes the From/To filter.
+  await page.keyboard.down('Shift');
+  await page.mouse.move(box.x + box.width * 0.2, box.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.6, box.y + 60, { steps: 5 });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  assert.notEqual(await page.inputValue('#f-from'), '');
+  assert.notEqual(await page.inputValue('#f-to'), '');
+  // Live follows the clock; panning pauses it.
+  await page.click('#live');
+  assert.equal(await page.getAttribute('#live', 'aria-pressed'), 'true');
+  const end = (await axis()).at(-1);
+  const recent = await page.evaluate(() =>
+    [0, 1000, 2000].map((d) => new Date(Date.now() - d).toLocaleTimeString()),
+  );
+  assert.ok(recent.includes(end!), `${end} is now (${recent})`);
+  await page.mouse.move(box.x + box.width * 0.5, box.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.4, box.y + 60, { steps: 3 });
+  await page.mouse.up();
+  assert.equal(await page.getAttribute('#live', 'aria-pressed'), 'false');
+  // The log scale gives recent time more room.
+  await page.check('#log');
+  assert.ok((await axis()).length === 6);
 });

@@ -12,7 +12,7 @@ import type {
   TestStep,
 } from '@playwright/test/reporter';
 import { addSecret, maskDeep, maskText } from '../template/index.ts';
-import { type ErrorScope, eventsFile, hashSecret, type StampedEvent } from './events.ts';
+import { type ErrorScope, eventsFile, hashSecret, type StampedEvent, shortHash, stepId } from './events.ts';
 import { gitInfo } from './git.ts';
 import type { EntityRecord, ErrorRecord, LaunchRecord, RunRecord, StepRecord } from './model.ts';
 import { RESULTS_DIR } from './model.ts';
@@ -177,7 +177,12 @@ export default class PlayBlocksReporter implements Reporter {
     const keep = step.category === 'test.step' || (step.category === 'expect' && step.error);
     if (!keep) return;
     const path = step.titlePath().join(' > ');
+    const file = step.location ? toPosix(relative(this.#root, step.location.file)) : undefined;
+    const line = step.location?.line;
+    const hash = shortHash(step.title);
     st.steps.push({
+      ...(file && line !== undefined ? { id: stepId(file, line, step.title), file, line } : {}),
+      hash,
       path,
       title: step.title,
       cat: step.category,
@@ -223,9 +228,22 @@ export default class PlayBlocksReporter implements Reporter {
         kind: String(e.kind),
         id: String(e.id),
         attrs: e.attrs as Record<string, unknown>,
+        use: (e.use as EntityRecord['use']) ?? 'mention',
         step: e.step,
         at: e.at,
       }));
+    // pb() steps say which project step definitions (defineStep) ran them.
+    for (const e of events) {
+      if (e.type !== 'plan') continue;
+      const defs = ((e.plan as { custom?: string }[]) ?? [])
+        .filter((a) => a.custom)
+        .map((a) => shortHash(a.custom!));
+      if (!defs.length) continue;
+      const s = st.steps.find(
+        (x) => x.title === e.sentence && (x.path === e.step || x.path.endsWith(String(e.sentence))),
+      );
+      if (s) s.def = defs.join(',');
+    }
     const ids = entities.map((e) => e.id);
     const errors: ErrorRecord[] = [
       ...events

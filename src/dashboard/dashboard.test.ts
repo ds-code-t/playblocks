@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { writeLaunch } from './fakerecords.ts';
-import { buildIndex, recordsSignature } from './index.ts';
+import { buildIndex, recordsSignature, updateIndex } from './index.ts';
 
 test('index is built from records and can be rebuilt', async (t) => {
   const base = tempDir(t, 'pb-idx-');
@@ -71,4 +71,51 @@ test('the index stores record paths with / even for older records written on Win
     'tests/e2e/shop.spec.ts:7',
   );
   q.close();
+});
+
+test('updateIndex re-indexes only changed launches and drops removed ones', async (t) => {
+  const base = tempDir(t, 'pb-idx-');
+  const results = join(base, 'results');
+  const t0 = Date.UTC(2026, 11, 1, 10);
+  writeLaunch(results, '20261201-100000-aaaa', t0, [
+    { title: 'checkout', status: 'passed', entity: ['account', 'ACC-1', 'write'] },
+  ]);
+  const file = join(base, 'index.db');
+  assert.equal((await updateIndex(results, file)).changed, 1, 'no index yet: full build');
+  assert.equal((await updateIndex(results, file)).changed, 0, 'nothing new');
+  writeLaunch(results, '20261201-110000-bbbb', t0 + 3_600_000, [{ title: 'refund', status: 'failed' }]);
+  const added = await updateIndex(results, file);
+  assert.deepEqual([added.changed, added.launches, added.runs], [1, 2, 2]);
+  rmSync(join(results, '20261201-100000-aaaa'), { recursive: true });
+  const removed = await updateIndex(results, file);
+  assert.deepEqual([removed.changed, removed.launches, removed.runs], [1, 1, 1]);
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(file);
+  assert.deepEqual(
+    db
+      .prepare('SELECT sid, line, hash FROM steps ORDER BY idx')
+      .all()
+      .map((r) => ({ ...r })),
+    [
+      { sid: 'shop.spec.ts:4:0pen0pen0pen', line: 4, hash: '0pen0pen0pen' },
+      { sid: 'shop.spec.ts:5:pay0pay0pay0', line: 5, hash: 'pay0pay0pay0' },
+    ],
+  );
+  assert.deepEqual(
+    { ...db.prepare('SELECT name, file FROM attachments').get() },
+    {
+      name: 'screenshot',
+      file: 'attachments/0-shot.png',
+    },
+  );
+  assert.equal(
+    (db.prepare('SELECT commit_sha FROM runs').get() as { commit_sha: string }).commit_sha,
+    'abc1234def',
+  );
+  db.close();
+  // An index from an older schema is rebuilt, not patched.
+  const old = new DatabaseSync(file);
+  old.exec("UPDATE meta SET v = '1' WHERE k = 'schema'");
+  old.close();
+  assert.equal((await updateIndex(results, file)).changed, 1);
 });

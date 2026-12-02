@@ -190,15 +190,113 @@ aside pre {
 #timeline {
   background: #fff;
   border: 1px solid var(--line);
-  padding: 0.4rem 0;
+  position: relative;
+  height: 60vh;
+  overflow: auto;
+  touch-action: none;
+  user-select: none;
+}
+#tl-inner {
   position: relative;
 }
-.lane {
+#tl-axis {
+  display: grid;
+  grid-template-columns: 14rem 1fr;
+  height: 1.2rem;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.tick {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.tick:first-child {
+  transform: none;
+}
+.tick:last-child {
+  transform: translateX(-100%);
+}
+.lane,
+.launch-head {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 26px;
   display: grid;
   grid-template-columns: 14rem 1fr;
   align-items: center;
-  min-height: 1.6rem;
   cursor: pointer;
+}
+.launch-head {
+  background: #f4f6fa;
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+.lspan {
+  position: absolute;
+  top: 0.35rem;
+  height: 0.4rem;
+  background: #c9d3ea;
+  border-radius: 3px;
+}
+.lcounts {
+  position: absolute;
+  right: 0.5rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+.select {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(47, 91, 211, 0.15);
+  pointer-events: none;
+}
+#list-scroll {
+  max-height: 70vh;
+  overflow: auto;
+}
+#runs tbody tr[data-run] {
+  height: 46px;
+}
+.clip {
+  max-width: 28rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#toggles {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 0.6rem;
+  font-size: 0.85rem;
+}
+#live.on {
+  background: var(--ok);
+  color: #fff;
+}
+.hint {
+  margin: 0 0 0.3rem;
+}
+.chip {
+  display: inline-block;
+  margin: 0.15rem 0.3rem 0 0;
+  padding: 0 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.8rem;
+  text-decoration: none;
+}
+.shot {
+  max-width: 100%;
+  border: 1px solid var(--line);
+  margin: 0.3rem 0;
+}
+li.bad {
+  color: var(--bad);
 }
 .lane:hover {
   background: #f1f4fb;
@@ -239,6 +337,13 @@ aside pre {
 }
 .mark.entity {
   background: var(--accent);
+}
+.mark.log {
+  background: #9aa3b5;
+}
+.mark.step {
+  background: #d7dbe4;
+  width: 1px;
 }
 .mark.error {
   background: var(--bad);

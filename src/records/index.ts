@@ -13,9 +13,11 @@ export {
   recordError,
   recordEvent,
   type StampedEvent,
+  shortHash,
+  stepId,
 } from './events.ts';
 export { type GitInfo, git, gitInfo } from './git.ts';
-export type { EntityRecord, ErrorRecord, LaunchRecord, RunRecord, StepRecord } from './model.ts';
+export type { EntityRecord, EntityUse, ErrorRecord, LaunchRecord, RunRecord, StepRecord } from './model.ts';
 export { RESULTS_DIR } from './model.ts';
 export { posixLaunch, posixRecord, titlePathFileIndex, toPosix } from './paths.ts';
 export {

@@ -20,6 +20,15 @@ export interface LaunchRecord {
 }
 
 export interface StepRecord {
+  /** Stable key: file, line, and sentence hash (stepId). Same step, same id, across runs. */
+  id?: string;
+  /** Spec file (relative, with /) and line of the step call. */
+  file?: string;
+  line?: number;
+  /** Hash of the step title (the sentence for pb() steps). */
+  hash?: string;
+  /** Hash of the project step definition (defineStep) that ran it, when one did. */
+  def?: string;
   path: string;
   title: string;
   cat: string;
@@ -36,9 +45,13 @@ export interface ErrorRecord {
   step?: string;
 }
 
+/** How a test touched an entity: read it, wrote it, or only mentioned it. */
+export type EntityUse = 'read' | 'write' | 'mention';
+
 export interface EntityRecord {
   kind: string;
   id: string;
+  use?: EntityUse;
   attrs?: Record<string, unknown>;
   step: string;
   at: number;

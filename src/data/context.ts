@@ -1,5 +1,7 @@
 // Scope chain for the current run, worker, test, and step.
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { dirname, isAbsolute, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test as base, type TestInfo } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
 import { Scope, type ScopeKind } from './scope.ts';
@@ -77,12 +79,35 @@ export interface StepOptions {
   box?: boolean;
 }
 
+// PlayBlocks' own source folder (src or dist); frames inside it are not the step's caller.
+const OWN = dirname(dirname(import.meta.filename));
+
+/** Where the test code called into PlayBlocks: the first stack frame outside PlayBlocks. */
+export function callerLocation(): { file: string; line: number; column: number } | undefined {
+  for (const l of (new Error().stack ?? '').split('\n').slice(1)) {
+    const m = /\(?((?:file:\/\/)?[^\s()]+?):(\d+):(\d+)\)?$/.exec(l.trim());
+    if (!m || m[1].startsWith('node:')) continue;
+    let file = m[1];
+    try {
+      if (file.startsWith('file:')) file = fileURLToPath(file);
+    } catch {
+      continue;
+    }
+    if (!isAbsolute(file) || file.startsWith(OWN + sep) || file.includes(`${sep}node_modules${sep}`))
+      continue;
+    return { file, line: Number(m[2]), column: Number(m[3]) };
+  }
+  return undefined;
+}
+
 /** A Playwright step with its own data scope. Outside a test it just runs fn in a child scope. */
 export async function step<T>(title: string, fn: () => T | Promise<T>, opts: StepOptions = {}): Promise<T> {
   const child = currentScope().child('step', title);
   const body = () => als.run(child, fn) as Promise<T>;
   if (!currentTestInfo()) return body();
-  return base.step(title, body, { box: opts.box });
+  // Steps are located at the test's call, so records can key them by spec file and line.
+  const location = callerLocation();
+  return base.step(title, body, { box: opts.box, ...(location ? { location } : {}) });
 }
 
 export type Component<A extends unknown[], R> = ((...args: A) => Promise<R>) & { componentName: string };

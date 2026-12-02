@@ -48,6 +48,8 @@ export const PREFIX_OWNER: Record<string, string> = {
   host: 'agent',
   mcp: 'mcp',
   dashboard: 'dashboard',
+  xref: 'dashboard',
+  overlap: 'dashboard',
   workbench: 'workbench',
   parse: 'steps',
   spec: 'workbench',

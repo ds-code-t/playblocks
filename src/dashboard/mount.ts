@@ -3,7 +3,7 @@
 // hub's event stream (topic "records"), so open dashboards reload without polling.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { buildIndex } from './indexer.ts';
+import { updateIndex } from './indexer.ts';
 import { buildSite, recordsSignature, sendFile } from './site.ts';
 
 export interface DashboardMountOptions {
@@ -30,7 +30,7 @@ export function dashboardMount(o: DashboardMountOptions) {
         if (now === sig || building) return;
         building = true;
         try {
-          const st = await buildIndex(o.resultsDir, join(o.outDir, 'index.db'));
+          const st = await updateIndex(o.resultsDir, join(o.outDir, 'index.db'));
           sig = now;
           o.publish('records.changed', { launches: st.launches, runs: st.runs });
         } catch {
@@ -51,7 +51,10 @@ export function dashboardMount(o: DashboardMountOptions) {
         return true;
       }
       await start();
-      sendFile(o.outDir, url.pathname.slice('/dashboard/'.length), req, res);
+      const rel = decodeURIComponent(url.pathname.slice('/dashboard/'.length));
+      // Screenshots and other attachments come straight from the records.
+      if (rel.startsWith('records/')) sendFile(o.resultsDir, rel.slice('records/'.length), req, res);
+      else sendFile(o.outDir, rel, req, res);
       return true;
     },
     close(): void {
