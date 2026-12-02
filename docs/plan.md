@@ -307,21 +307,28 @@ Done when: the Notepad check passes on Dan's PC.
   - The CLI, MCP, Workbench and dashboard all work against one process.
   - A new run appears in the dashboard without polling.
 
-### Phase 16: Git snapshots and branches
+### Phase 16: Project library on DoltLite
 
-- At launch, PlayBlocks writes one commit of the working tree on `refs/playblocks/launches/<id>`. It includes staged, unstaged and untracked files and skips ignored ones. It goes through a temporary index (`GIT_INDEX_FILE`), so the user's own index and working tree are untouched.
-- `records rerun` uses `git worktree add --detach <sha>`, with no diff replay.
-- The first Workbench edit of a spec opened from a run makes a child commit on `refs/playblocks/branches/<name>`, and runs of that branch record its commit.
-- Promote writes the files into the working tree after a `git merge-tree --write-tree` check against HEAD.
-- Projects without Git keep today's diff-and-copy path. Retention works by deleting refs.
-- Needs Dan's decisions first:
-  - Writing private refs into the consumer's repository. They are never pushed unless asked.
-  - Branch naming: generated, or asked on the first edit.
+Decided with Dan on 2026-12-02. It replaces the earlier idea of hidden Git commits on private refs. PlayBlocks never writes into the consumer's `.git`.
+
+- Step 0, before any code: survey the other options once more (embedded databases with history or branching that run in Node without a server, and ways to keep screenshots), and confirm DoltLite or report a better fit to Dan.
+- Store: one DoltLite file per project (`@dolthub/doltlite`, Apache-2.0 plus SQLite's public domain). It is a SQLite fork with commits, branches, merges, and diffs built in; it needs no server, and its API matches `node:sqlite`.
+- What it holds:
+  - The project as it ran: spec files, data, and config as rows. Every launch is a DoltLite commit tagged with the real Git commit, so diffs and history come from the store.
+  - Run history: records, logs, entities, and small screenshots (under about 100 KB) linked to that commit. Traces, videos, and larger files stay as files beside it, referenced by hash.
+  - Branches: editing a test from a run makes a branch. Its runs record their branch commit, and promoting it is a DoltLite merge into the working project, checked first.
+- The dashboard keeps its own index database, rebuilt from the library as today.
+- Export packs the library and its side files into one portable bundle that can be dropped into a folder and rerun.
+- A black box: only the `records` module opens the store; everything else goes through records operations.
+- Fallback: when the native package cannot install, the same code runs on `node:sqlite` without branching. Today's commit-plus-diff records stay readable.
+- Risks to watch: DoltLite went beta on 2026-08-31 and is a native module, so the prototype must pass CI on Ubuntu and Windows before it becomes the default.
 - Targeted tests:
-  - A run reruns from its commit.
-  - An edit makes a linked branch.
-  - The user's index and working tree are byte-identical before and after.
-  - The no-Git fallback.
+  - A launch becomes a commit whose diff shows the uncommitted changes.
+  - A run reruns from the library.
+  - An edit makes a linked branch that merges back.
+  - A screenshot round-trips through the library and an exported bundle.
+  - The plain-SQLite fallback works.
+  - The user's `.git`, index, and working tree are untouched.
 
 ### Phase 17: Linked records and dashboard
 
@@ -387,7 +394,7 @@ Done when: the Notepad check passes on Dan's PC.
 - Phase 8: run the Windows driver's PowerShell backend on a real Windows machine with Notepad (start, snap, type, menu click, close).
 - Phase 9: publish the dashboard to GitHub Pages (needs Dan's approval and Pages enabled in the repository settings).
 - Phase 20: on Windows, guide a desktop session from the floating chat, and run a `step` sentence on Notepad through the Windows driver (`playblocks step 'enter "hello" into the "Text editor" Document'`).
-- Waiting for Dan's decisions: Phase 16 (private Git refs in the consumer's repository; branch naming), Phase 18 dependencies (Lit, Floating UI, @babel/parser, CodeMirror 6), a YAML parser for YAML data blocks (Phase 19), and which databases to add adapters for (Phase 20).
+- Waiting for Dan's decisions: Phase 18 dependencies (Lit, Floating UI, @babel/parser, CodeMirror 6), a YAML parser for YAML data blocks (Phase 19), and which databases to add adapters for (Phase 20).
 
 ## Later
 

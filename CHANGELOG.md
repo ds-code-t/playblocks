@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Plan: Phase 16 is now a project library on DoltLite (every launch a commit, branches from runs, small screenshots inside, a portable export), replacing hidden Git commits; a survey of alternatives comes first.
 - Phase 20 (part): app windows for the Workbench and the chat (`--window`, `chat.open`); a chat window that floats on top, shares a picture of the screen (`chat.share`), and notifies in the background; sandboxed generated pages (`page.publish`, `page.remove`) that reach only registry ops and the event stream; the `step` op runs sentences on any driver, desktop included. More database adapters wait for a choice of databases.
 - Phase 19 (part): component-call blocks (calls to components in the spec or imported from project files), and the grammar's phrase table (`PHRASES`, the `phrases` op) offered in the Workbench phrase editor. YAML data blocks wait for approval of a YAML parser dependency.
 - Phase 17: linked records and dashboard (step ids from file, line, and sentence hash, `defineStep` ids, entity `use`, commits on runs; incremental index; `dashboard query`, `xref`, and `overlap`; launch lanes, a zoomable and pannable time axis with Live, a log scale, and range select; event-type toggles; virtualized list and timeline; run details grouped as Features, Data, Artifacts, and Commit with screenshots).
