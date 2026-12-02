@@ -1,0 +1,19 @@
+# Text files use LF in the working tree on every platform (Biome expects LF, and
+# spec round trips compare bytes). Binary files are never converted.
+* text=auto eol=lf
+
+*.png binary
+*.gif binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.cur binary
+*.mp3 binary
+*.wav binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.wasm binary
+*.zip binary
+*.db binary
+*.sqlite binary
