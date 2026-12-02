@@ -356,7 +356,8 @@ Done when: the Notepad check passes on Dan's PC.
 - YAML data blocks beside JSON and XML.
 - Component-call blocks: a call to a project `component` shows as a block with its arguments.
 - The grammar's phrase table is exposed to the phrase-row editor, which reads it directly.
-- Targeted tests:
+- Built 2026-12-02, except YAML data blocks: they need a YAML parser (a new runtime dependency, such as `yaml`, ISC), which waits for Dan's approval with the Phase 18 dependencies. Decisions: a call is a component-call block when it awaits a component defined in the file or imported from the project's own files (relative imports, aliases followed); the phrase table is `PHRASES` in the steps grammar plus project `defineStep` patterns, served by the `phrases` op.
+- Targeted tests (`src/workbench/spec.test.ts`, `src/steps/grammar.test.ts`, `src/workbench/editor.e2e.ts`):
   - Round trips for each new block.
   - The phrase editor offers every grammar phrase.
 

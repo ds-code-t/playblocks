@@ -341,6 +341,48 @@ export function parseSentence(sentence: string): Plan {
   return { sentence, actions, phrases };
 }
 
+/**
+ * The phrase table: one example of every sentence form the grammar reads, by verb. The
+ * Workbench phrase editor offers these; a test checks that each one parses.
+ */
+export const PHRASES: { verb: string; example: string }[] = [
+  { verb: 'navigate', example: 'navigate to "https://example.com"' },
+  { verb: 'click', example: 'click the "Save" Button' },
+  { verb: 'dblclick', example: 'double click the "Row 1" Cell' },
+  { verb: 'rightclick', example: 'right click the "File" Link' },
+  { verb: 'hover', example: 'hover over the "Menu" Button' },
+  { verb: 'enter', example: 'enter "text" into the "Name" Textbox' },
+  { verb: 'overwrite', example: 'overwrite the "Name" Textbox with "text"' },
+  { verb: 'clear', example: 'clear the "Name" Textbox' },
+  { verb: 'select', example: 'select "Large" from the "Size" Dropdown' },
+  { verb: 'check', example: 'check the "Agree" Checkbox' },
+  { verb: 'uncheck', example: 'uncheck the "Agree" Checkbox' },
+  { verb: 'press', example: 'press "Enter"' },
+  { verb: 'press', example: 'press "Enter" on the "Search" Textbox' },
+  { verb: 'scroll', example: 'scroll down by 600' },
+  { verb: 'scroll', example: 'scroll to the "Footer" Heading' },
+  { verb: 'attach', example: 'attach "file.pdf" to the "Upload" Button' },
+  { verb: 'wait', example: 'wait 2 seconds' },
+  { verb: 'wait', example: 'wait for the "Saved" Text' },
+  { verb: 'wait', example: 'wait for the "Loading" Text to disappear' },
+  { verb: 'assert', example: 'ensure the "Save" Button is visible' },
+  { verb: 'assert', example: 'verify the "Total" Text contains "12"' },
+  { verb: 'assert', example: 'ensure the "Total" Text has text "$12.50"' },
+  { verb: 'assert', example: 'ensure the "Name" Textbox has value "Ada"' },
+  { verb: 'assert', example: 'ensure the title is "Shop"' },
+  { verb: 'assert', example: 'verify the URL contains "/cart"' },
+  { verb: 'save', example: 'save the "Total" Text as "total"' },
+  { verb: 'save', example: 'save "Ada" as "name"' },
+];
+
+/** The phrase table plus the project's own sentences (defineStep patterns). */
+export function phraseTable(): { verb: string; example: string; custom?: boolean }[] {
+  return [
+    ...PHRASES,
+    ...custom.map((c) => ({ verb: 'custom', example: c.name.replace(/^custom:/, ''), custom: true })),
+  ];
+}
+
 /** Join phrase rows back into one sentence. */
 export function joinPhrases(phrases: Phrase[]): string {
   return phrases

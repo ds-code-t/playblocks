@@ -34,6 +34,7 @@ export type Block =
   | (Container & { kind: 'loop'; keyword: 'for' | 'while'; head_: string })
   | (Container & { kind: 'if'; cond: string; else?: Block[]; elseHead?: string; elseTail?: string })
   | (Base & { kind: 'data'; name: string; format: 'json' | 'xml'; text: string; exported?: boolean })
+  | (Base & { kind: 'call'; name: string; args: string; saveAs?: string })
   | (Base & { kind: 'code'; code: string });
 
 export interface SpecModel {
@@ -406,9 +407,78 @@ export function parseStatement(stmt: string): Block {
   return container({ kind: 'code', code: code.replace(/\s+$/, '') }, stmt);
 }
 
-export function parseSpec(src: string): SpecModel {
+/** Names of the components defined anywhere in the blocks. */
+function componentNames(blocks: Block[], out = new Set<string>()): Set<string> {
+  for (const b of blocks) {
+    if (b.kind === 'component') out.add(b.name);
+    if ('body' in b) componentNames(b.body, out);
+    if (b.kind === 'if' && b.else) componentNames(b.else, out);
+  }
+  return out;
+}
+
+const CALL = /^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+([A-Za-z_$][\w$]*)\(/;
+
+/** A code block that awaits a known component becomes a component-call block. */
+function asCall(b: Block, names: Set<string>): Block {
+  if (b.kind !== 'code') return b;
+  const m = CALL.exec(b.code);
+  if (!m || !names.has(m[2])) return b;
+  const open = m[0].length - 1;
+  const close = matchBracket(b.code, open);
+  if (!/^\)\s*;?\s*$/.test(b.code.slice(close))) return b;
+  return container(
+    {
+      kind: 'call',
+      name: m[2],
+      args: b.code.slice(open + 1, close).trim(),
+      ...(m[1] ? { saveAs: m[1] } : {}),
+    },
+    b.raw!,
+  );
+}
+
+function linkCalls(blocks: Block[], names: Set<string>): Block[] {
+  return blocks.map((b) => {
+    const c = asCall(b, names);
+    if ('body' in c) {
+      const before = sigOf(c);
+      c.body = linkCalls(c.body, names);
+      if (c.kind === 'if' && c.else) c.else = linkCalls(c.else, names);
+      // Signatures cover own fields only; keep the parse-time one.
+      (c as Base).sig = before;
+    }
+    return c;
+  });
+}
+
+/**
+ * Parse a spec into blocks. Calls to components (defined in the file, or named in
+ * `components`, such as ones imported from the project's own flow files) become
+ * component-call blocks.
+ */
+export function parseSpec(src: string, opts: { components?: string[] } = {}): SpecModel {
   const { stmts, trailer } = splitStatements(src);
-  return { blocks: stmts.map(parseStatement), trailer };
+  const blocks = stmts.map(parseStatement);
+  const names = componentNames(blocks, new Set(opts.components));
+  return { blocks: names.size ? linkCalls(blocks, names) : blocks, trailer };
+}
+
+/** Components a spec imports from the project's own files (relative imports that define them). */
+export function importedComponents(src: string, read: (spec: string) => string | undefined): string[] {
+  const out: string[] = [];
+  for (const m of src.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"](\.[^'"]+)['"]/g)) {
+    const text = read(m[2]);
+    if (!text) continue;
+    const defined = new Set(
+      [...text.matchAll(/(?:export\s+)?const\s+(\w+)\s*=\s*component\(/g)].map((x) => x[1]),
+    );
+    for (const part of m[1].split(',')) {
+      const [orig, alias] = part.trim().split(/\s+as\s+/);
+      if (orig && defined.has(orig)) out.push(alias ?? orig);
+    }
+  }
+  return out;
 }
 
 // ---------- emitting ----------
@@ -459,6 +529,8 @@ export function emitBlock(b: Block, depth: number): string {
   switch (b.kind) {
     case 'step':
       return `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await pb(${quote(b.sentence)});`;
+    case 'call':
+      return `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await ${b.name}(${b.args});`;
     case 'code':
       return `${nl}${reindent(b.code, ind).trimStart()}`;
     case 'data': {
@@ -534,6 +606,8 @@ export function blockLabel(b: Block): string {
       return `describe: ${b.title}`;
     case 'component':
       return `component ${b.name}: ${b.title}`;
+    case 'call':
+      return `run ${b.name}(${b.args})${b.saveAs ? ` → ${b.saveAs}` : ''}`;
     case 'loop':
       return `${b.keyword} (${b.head_})`;
     case 'if':

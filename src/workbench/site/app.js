@@ -91,6 +91,26 @@
               `<label class="phrase ${esc(p.kind)}"><span>${esc(p.kind)}</span><input data-i="${i}" value="${esc(p.text)}"></label>`,
           )
           .join('');
+        // Every sentence form the grammar reads, from its phrase table.
+        const table = await call('phrases');
+        $('#phrase-add').innerHTML =
+          '<option value="">choose…</option>' +
+          table
+            .map(
+              (p) =>
+                `<option value="${esc(p.example)}">${esc(p.custom ? `project: ${p.example}` : p.example)}</option>`,
+            )
+            .join('');
+        $('#phrase-add').onchange = () => {
+          const v = $('#phrase-add').value;
+          if (!v) return;
+          const i = box.querySelectorAll('input').length;
+          box.insertAdjacentHTML(
+            'beforeend',
+            `<label class="phrase joiner"><span>joiner</span><input data-i="${i}" value="then"></label><label class="phrase action"><span>phrase</span><input data-i="${i + 1}" value="${esc(v)}"></label>`,
+          );
+          $('#phrase-add').value = '';
+        };
         $('#phrase-dialog').returnValue = '';
         $('#phrase-dialog').showModal();
         $('#phrase-dialog').onclose = () => {

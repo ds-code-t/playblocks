@@ -19,6 +19,7 @@ export {
   blockLabel,
   emitBlock,
   emitSpec,
+  importedComponents,
   matchBracket,
   parseSpec,
   parseStatement,

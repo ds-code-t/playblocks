@@ -10,6 +10,7 @@ window.pbBlocks = (() => {
     step: 140,
     group: 165,
     component: 290,
+    call: 275,
     loop: 30,
     if: 50,
     data: 330,
@@ -137,6 +138,19 @@ window.pbBlocks = (() => {
       tooltip: 'Data value: right-click → Edit text',
     },
     {
+      type: 'pb_call',
+      message0: 'run %1 ( %2 ) save as %3',
+      args0: [
+        { type: 'field_input', name: 'NAME', text: 'flow' },
+        { type: 'field_input', name: 'ARGS', text: 'page' },
+        { type: 'field_input', name: 'SAVEAS', text: '' },
+      ],
+      previousStatement: null,
+      nextStatement: null,
+      colour: COLORS.call,
+      tooltip: 'Run a component (a reusable flow) with its arguments',
+    },
+    {
       type: 'pb_code',
       message0: '%1',
       args0: [{ type: 'field_label_serializable', name: 'PREVIEW', text: '// code' }],
@@ -189,6 +203,11 @@ window.pbBlocks = (() => {
         b.setFieldValue(m.title, 'TITLE');
         b.setFieldValue(m.params, 'PARAMS');
         b.setFieldValue(m.box ? 'TRUE' : 'FALSE', 'BOX');
+        break;
+      case 'call':
+        b.setFieldValue(m.name, 'NAME');
+        b.setFieldValue(m.args, 'ARGS');
+        b.setFieldValue(m.saveAs || '', 'SAVEAS');
         break;
       case 'loop':
         b.setFieldValue(m.keyword, 'KEYWORD');
@@ -276,6 +295,13 @@ window.pbBlocks = (() => {
           ...(f('BOX') === 'TRUE' ? { box: true } : {}),
           body: body(),
         });
+      case 'pb_call':
+        return keep({
+          kind: 'call',
+          name: f('NAME'),
+          args: f('ARGS'),
+          ...(f('SAVEAS') ? { saveAs: f('SAVEAS') } : {}),
+        });
       case 'pb_loop':
         return keep({ kind: 'loop', keyword: f('KEYWORD'), head_: f('HEAD'), body: body() });
       case 'pb_if': {
@@ -324,6 +350,7 @@ window.pbBlocks = (() => {
       'pb_test',
       'pb_describe',
       'pb_component',
+      'pb_call',
       'pb_loop',
       'pb_if',
       'pb_data',

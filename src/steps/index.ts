@@ -3,6 +3,8 @@
 export { expect, type StepFixtures, test } from './fixture.ts';
 export {
   joinPhrases,
+  PHRASES,
+  phraseTable,
   type Phrase,
   type Plan,
   parseSentence,

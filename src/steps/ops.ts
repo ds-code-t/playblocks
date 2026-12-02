@@ -1,5 +1,5 @@
 import { defineOp, type OpDef } from '../registry/index.ts';
-import { parseSentence } from './grammar.ts';
+import { parseSentence, phraseTable } from './grammar.ts';
 
 export const parseOp = defineOp({
   name: 'parse',
@@ -18,4 +18,11 @@ export const parseOp = defineOp({
   },
 });
 
-export const ops: OpDef[] = [parseOp];
+export const phrasesOp = defineOp({
+  name: 'phrases',
+  summary: 'Every sentence form the step grammar reads, with an example of each (plus project sentences)',
+  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  run: () => phraseTable(),
+});
+
+export const ops: OpDef[] = [parseOp, phrasesOp];

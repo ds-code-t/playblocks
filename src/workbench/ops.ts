@@ -2,11 +2,11 @@
 // registry operation, so agents reach it through the CLI and MCP and the person through
 // the GUI. None of them is available to finished tests (no "library" tag).
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { locate, revealNode, type Session, type SessionManager, sessionsOf } from '../agent/index.ts';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../registry/index.ts';
 import { CATALOG, type Collab, type Placement, type PlacementKind } from './collab.ts';
-import { blockLabel, emitSpec, parseSpec, type SpecModel } from './spec.ts';
+import { blockLabel, emitSpec, importedComponents, parseSpec, type SpecModel } from './spec.ts';
 
 const SPEC_READ: OpTags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' };
 const SPEC_WRITE: OpTags = { ...SPEC_READ, effect: 'write' };
@@ -60,6 +60,20 @@ export const specList = defineOp({
   run: (_i, ctx) => specFiles(ctx.cwd),
 });
 
+/** Components a spec imports from the project's own files, so calls to them become blocks. */
+function projectComponents(cwd: string, file: string): string[] {
+  return importedComponents(readFileSync(file, 'utf8'), (spec) => {
+    const base = resolve(dirname(file), spec);
+    for (const p of [
+      base,
+      ...['.ts', '.js', '.mts', '.mjs'].map((e) => base.replace(/\.[cm]?js$/, '') + e),
+    ]) {
+      if (isInside(cwd, p) && existsSync(p) && statSync(p).isFile()) return readFileSync(p, 'utf8');
+    }
+    return undefined;
+  });
+}
+
 export const specOpen = defineOp({
   name: 'spec.open',
   summary: 'Open a spec file as blocks (code outside the PlayBlocks shape stays as code blocks)',
@@ -69,7 +83,8 @@ export const specOpen = defineOp({
     outline: { type: 'boolean', desc: 'labels only' },
   },
   run(i: { file: string; outline?: boolean }, ctx) {
-    const model = parseSpec(readFileSync(safePath(ctx.cwd, i.file), 'utf8'));
+    const file = safePath(ctx.cwd, i.file);
+    const model = parseSpec(readFileSync(file, 'utf8'), { components: projectComponents(ctx.cwd, file) });
     if (!i.outline) return model;
     const lines: string[] = [];
     const walk = (bs: SpecModel['blocks'], d: number) => {
@@ -113,8 +128,11 @@ export const specParse = defineOp({
   name: 'spec.parse',
   summary: 'Turn spec text into blocks',
   tags: SPEC_READ,
-  params: { text: { type: 'string', required: true } },
-  run: (i: { text: string }) => parseSpec(i.text),
+  params: {
+    text: { type: 'string', required: true },
+    components: { type: 'strings', desc: 'names of components defined elsewhere' },
+  },
+  run: (i: { text: string; components?: string[] }) => parseSpec(i.text, { components: i.components }),
 });
 
 async function sessionWithOverlay(

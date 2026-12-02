@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { main } from '../cli/index.ts';
-import { joinPhrases, parseSentence, registerSentence, splitPhrases } from './index.ts';
+import { joinPhrases, PHRASES, parseSentence, registerSentence, splitPhrases } from './index.ts';
 
 const one = (s: string) => {
   const p = parseSentence(s);
@@ -96,4 +96,28 @@ test('playblocks parse', async () => {
     env: {},
   });
   assert.equal((env.items![0] as { actions: { verb: string }[] }).actions[0].verb, 'click');
+});
+
+test('every example in the phrase table parses to its verb', () => {
+  for (const p of PHRASES) {
+    const plan = parseSentence(p.example);
+    assert.equal(plan.actions.length, 1, p.example);
+    const v = plan.actions[0].verb;
+    assert.equal(v, p.verb, `${p.example}: ${v}`);
+  }
+  const verbs = new Set(PHRASES.map((p) => p.verb));
+  for (const v of [
+    'navigate',
+    'click',
+    'enter',
+    'select',
+    'check',
+    'press',
+    'scroll',
+    'attach',
+    'wait',
+    'assert',
+    'save',
+  ])
+    assert.ok(verbs.has(v), v);
 });

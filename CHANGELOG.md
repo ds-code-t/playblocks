@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Phase 19 (part): component-call blocks (calls to components in the spec or imported from project files), and the grammar's phrase table (`PHRASES`, the `phrases` op) offered in the Workbench phrase editor. YAML data blocks wait for approval of a YAML parser dependency.
 - Phase 17: linked records and dashboard (step ids from file, line, and sentence hash, `defineStep` ids, entity `use`, commits on runs; incremental index; `dashboard query`, `xref`, and `overlap`; launch lanes, a zoomable and pannable time axis with Live, a log scale, and range select; event-type toggles; virtualized list and timeline; run details grouped as Features, Data, Artifacts, and Commit with screenshots).
 - Phase 15: one hub (the session host, the Workbench, or an MCP server serves ops, one Server-Sent Events stream with one cursor for person, GUI, and record events, and the live dashboard under `/dashboard/`; the dashboard reloads from the stream instead of polling; an MCP server joins a running hub or becomes it; `playblocks dashboard` returns the hub link and `dashboard serve` is a static preview).
 - Phase 14: agent channel (`events.wait` with one cursor for chat, answers, guide steps, pointing, checks, and lost targets; `ask` and `guide.walkthrough` return an id at once, `--wait` to block; walkthrough steps expect an action; `guide.place` and `guide.list` report visibility, covering element, overlaps, and a `miss` list; card, security-code, and one-time-code values are never recorded or captured).

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import type { Envelope } from '../registry/index.ts';
-import { type Block, emitSpec, parseSpec, splitStatements } from './index.ts';
+import { type Block, emitSpec, importedComponents, parseSpec, splitStatements } from './index.ts';
 import { isInside } from './ops.ts';
 
 const fixture = readFileSync(join(import.meta.dirname, 'fixtures', 'shop.spec.ts'), 'utf8');
@@ -31,7 +31,7 @@ test('a spec opens as blocks and saves back byte for byte', () => {
     ]);
   assert.deepEqual(
     new Set(kinds(m.blocks)),
-    new Set(['code', 'component', 'step', 'data', 'describe', 'test', 'loop', 'if', 'group']),
+    new Set(['call', 'code', 'component', 'step', 'data', 'describe', 'test', 'loop', 'if', 'group']),
   );
 });
 
@@ -161,4 +161,60 @@ test('spec files must be inside the project, not in a sibling folder that shares
   assert.ok(isInside(proj, proj));
   assert.ok(!isInside(proj, join(base, 'shop-other')));
   assert.ok(!isInside(proj, base));
+});
+
+test('calls to components become component-call blocks and round-trip', () => {
+  const src = `import { test, component, pb } from 'playblocks';
+import { login as signIn } from './flows.ts';
+
+const checkout = component('Checkout', async (page, item) => {
+  await pb('click the "Pay" Button');
+});
+
+test('buy', async ({ page }) => {
+  await signIn(page, 'ava');
+  const order = await checkout(page, { sku: 'A-1' });
+  await other(page);
+});
+`;
+  const model = parseSpec(src, { components: ['signIn'] });
+  const body = (model.blocks.find((b) => b.kind === 'test') as { body: { kind: string }[] }).body;
+  assert.deepEqual(
+    body.map((b) => b.kind),
+    ['call', 'call', 'code'],
+  );
+  assert.deepEqual(
+    { ...body[1], raw: undefined, sig: undefined },
+    {
+      kind: 'call',
+      name: 'checkout',
+      args: "page, { sku: 'A-1' }",
+      saveAs: 'order',
+      raw: undefined,
+      sig: undefined,
+    },
+  );
+  assert.equal(emitSpec(model), src, 'unchanged blocks are kept byte for byte');
+  (body[0] as unknown as { args: string }).args = "page, 'bo'";
+  assert.ok(emitSpec(model).includes("\n  await signIn(page, 'bo');\n"));
+  // Without the imported name, that call stays code.
+  const plain = parseSpec(src);
+  const tb = (plain.blocks.find((b) => b.kind === 'test') as { body: { kind: string }[] }).body;
+  assert.deepEqual(
+    tb.map((b) => b.kind),
+    ['code', 'call', 'code'],
+  );
+});
+
+test('components imported from the project are found by name and alias', () => {
+  const files: Record<string, string> = {
+    './flows.ts': "export const login = component('Log in', async (page) => {});\nexport const helper = 1;\n",
+  };
+  assert.deepEqual(
+    importedComponents(
+      "import { login as signIn, helper } from './flows.ts';\nimport { x } from 'pkg';",
+      (p) => files[p],
+    ),
+    ['signIn'],
+  );
 });
