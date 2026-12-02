@@ -1,6 +1,6 @@
 // The PlayBlocks Playwright reporter: writes launch and run records automatically.
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import type {
   FullConfig,
@@ -129,6 +129,8 @@ export default class PlayBlocksReporter implements Reporter {
     );
     const out = process.env.PLAYBLOCKS_RESULTS_DIR ?? this.#opts.outputDir ?? join(this.#root, RESULTS_DIR);
     const id = newLaunchId();
+    // Logins shared within a run (actors with reuse: run) never carry over to the next run.
+    rmSync(join(resolve(this.#root, out), '.auth'), { recursive: true, force: true });
     this.#dir = join(resolve(this.#root, out), id);
     mkdirSync(this.#dir, { recursive: true });
     const g = gitInfo(this.#root);

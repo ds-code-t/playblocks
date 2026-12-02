@@ -111,4 +111,5 @@ A separate review read the whole change set cold. Everything below was fixed, te
 
 - **10 (sentences stay the spec format): kept.** Added: ` _ ` as an optional phrase separator (built, `SYMBOLS.separator`), and the grammar's symbols in one place in code, not configurable per project.
 - **13 (unknown subjects are errors): kept as an error.** Changed with it: an actor is named with the keyword `User` and its capitalized name (`User Alice clicks ...`, `User Mary Ann ...`), a context kind of element resolved through the actor registry. A bare capitalized first word is no longer an actor, so it stays free for elements, lists and project sentences. My call on the open detail: a plain `User` (no name) is the test's own default actor, like `I`. The old form `Alice clicks ...` now fails with an error that shows the new form.
-- Items 15, 18, 37, 38 and 50 to 53 still to go through.
+- **15 (login reuse): changed.** Every test starts clean (new AGENTS.md principle 15): an actor logs in fresh in each test by default and nothing is saved. `reuse: run` opts in to one login shared across a run's tests (checked before each reuse); the reporter deletes saved logins when a run starts, so nothing carries to the next run.
+- Items 18, 37, 38 and 50 to 53 still to go through.

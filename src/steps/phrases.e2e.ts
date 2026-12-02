@@ -154,6 +154,7 @@ test('actors: the saved login is reused', async () => {
 
 const ACTORS = `alice:
   login:
+    reuse: run
     steps:
       - 'navigate to "http://127.0.0.1:${PORT}/login.html"'
       - 'enter "{{actor.credentials.user}}" into the "User" Textbox, then click the "Sign in" Button'
@@ -204,4 +205,8 @@ export default defineConfig({
   // alice logged in once (reused in the second test); bob (reuse: never) once.
   const logins = readFileSync(join(dir, 'logins.txt'), 'utf8').trim().split('\n').length;
   assert.equal(logins, 2);
+  // Only an actor that opts in (reuse: run) keeps a login, and only for this run.
+  const { existsSync } = await import('node:fs');
+  assert.ok(existsSync(join(dir, 'playblocks-results', '.auth', 'alice.json')));
+  assert.ok(!existsSync(join(dir, 'playblocks-results', '.auth', 'bob.json')));
 });

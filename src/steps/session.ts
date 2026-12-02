@@ -42,7 +42,11 @@ export interface ActorDef {
     steps?: string[];
     /** A check sentence that is true when the saved login still works. */
     check?: string;
-    /** How long a login is reused: run (default: kept on disk and checked), test, or never. */
+    /**
+     * Every test starts clean (Dan, 2026-12-02): by default (`test`) the actor logs in fresh in
+     * each test and nothing is saved. `run` opts in to sharing one login across the tests of a
+     * run (checked before each reuse, and deleted when the next run starts). `never` is `test`.
+     */
     reuse?: 'run' | 'test' | 'never';
   };
   color?: string;
@@ -284,7 +288,7 @@ export async function sessionFor(
     });
   const name = def.name ?? cap(key);
   const file = join(authDir(), `${key}.json`);
-  const reuse = def.login?.reuse ?? 'run';
+  const reuse = def.login?.reuse ?? 'test';
   const open = async (state?: string) => {
     const context = await browser.newContext({
       ...(def.browser ?? {}),
@@ -311,7 +315,7 @@ export async function sessionFor(
         'E_STATE',
         `actor "${name}" logged in, but the check "${def.login.check}" is still false`,
       );
-    if (reuse !== 'never') await s.context.storageState({ path: file });
+    if (reuse === 'run') await s.context.storageState({ path: file });
     return s;
   };
   return reuse === 'run' ? withLock(file, login) : login();
