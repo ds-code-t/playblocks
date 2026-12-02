@@ -28,6 +28,30 @@ public static class PbInput {
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, int data, UIntPtr extra);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int hh, bool r);
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT p);
+  [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint flags);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool attach);
+  [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+  public static uint PidOf(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return p; }
+  // Bring a window to the front. Windows refuses SetForegroundWindow from a background process,
+  // so the helper briefly joins the input of the window that has the focus now.
+  public static bool Front(IntPtr h) {
+    if (IsIconic(h)) ShowWindow(h, 9);
+    IntPtr fg = GetForegroundWindow();
+    if (fg == h) return true;
+    uint pid; uint fgThread = GetWindowThreadProcessId(fg, out pid);
+    uint me = GetCurrentThreadId();
+    bool joined = fgThread != 0 && fgThread != me && AttachThreadInput(me, fgThread, true);
+    BringWindowToTop(h); SetForegroundWindow(h);
+    if (joined) AttachThreadInput(me, fgThread, false);
+    return GetForegroundWindow() == h;
+  }
 }
 "@
 # PowerShell names are not case-sensitive: this must not be called $A, or $a = $q.args below replaces it.
@@ -57,6 +81,26 @@ function Dump($e, $depth) {
     if ($kids.Count) { $n.children = $kids }
   }
   return $n
+}
+$RootH = [IntPtr]::Zero; $RootPid = 0
+# Input goes to the session's window only: bring it to the front first, and refuse a point that
+# another program's window covers (a click there would land in that program).
+function Front {
+  if ($RootH -eq [IntPtr]::Zero) { return }
+  # One of the program's own popups (an open menu) in front counts: activating the main window would close it.
+  if ([PbInput]::PidOf([PbInput]::GetForegroundWindow()) -eq $RootPid) { return }
+  for ($i = 0; $i -lt 10; $i++) { if ([PbInput]::Front($RootH)) { return }; Start-Sleep -Milliseconds 50 }
+  $fg = [PbInput]::GetForegroundWindow()
+  throw "Windows did not bring the session's window to the front (process $([PbInput]::PidOf($fg)) has it); click the window once and retry"
+}
+function Hit($x, $y) {
+  if ($RootH -eq [IntPtr]::Zero) { return }
+  $pt = New-Object PbInput+POINT; $pt.X = [int]$x; $pt.Y = [int]$y
+  $h = [PbInput]::GetAncestor([PbInput]::WindowFromPoint($pt), 2)
+  if ($h -eq $RootH) { return }
+  $p = [PbInput]::PidOf($h)
+  if ($p -eq $RootPid) { return } # the program's own menus and popups
+  throw "point $x,$y is covered by another program's window (process $p, $(ProcName $p))"
 }
 function Mouse($flags, $data) { [PbInput]::mouse_event([uint32]$flags, 0, 0, [int]$data, [UIntPtr]::Zero) }
 while ($true) {
@@ -103,23 +147,26 @@ while ($true) {
           if ($el) { $procId = $el.Current.ProcessId }
         }
         if (-not $el) { throw 'window not found' }
-        [PbInput]::SetForegroundWindow([IntPtr]$el.Current.NativeWindowHandle) | Out-Null
+        $script:RootH = [IntPtr]$el.Current.NativeWindowHandle; $script:RootPid = $procId
+        [void][PbInput]::Front($RootH)
         $rid = Rid $el; $cache[$rid] = $el
         $res.result = @{ pid = $procId; root = $rid }
       }
       'tree' { $res.result = Dump $cache[$a.root] 0 }
       'click' {
+        Front; Hit $a.x $a.y
         [PbInput]::SetCursorPos([int]$a.x, [int]$a.y) | Out-Null
         $down = 2; $up = 4; if ($a.button -eq 'right') { $down = 8; $up = 16 }
         for ($i = 0; $i -lt [Math]::Max(1, [int]$a.count); $i++) { Mouse $down 0; Mouse $up 0 }
       }
-      'move' { [PbInput]::SetCursorPos([int]$a.x, [int]$a.y) | Out-Null }
+      'move' { Front; Hit $a.x $a.y; [PbInput]::SetCursorPos([int]$a.x, [int]$a.y) | Out-Null }
       'wheel' {
+        Front; Hit $a.x $a.y
         [PbInput]::SetCursorPos([int]$a.x, [int]$a.y) | Out-Null
         if ($a.dy) { Mouse 0x800 (-[int]($a.dy * 1.2)) }
         if ($a.dx) { Mouse 0x1000 ([int]($a.dx * 1.2)) }
       }
-      'keys' { [System.Windows.Forms.SendKeys]::SendWait($a.keys) }
+      'keys' { Front; [System.Windows.Forms.SendKeys]::SendWait($a.keys) }
       'setValue' { (Pat $cache[$a.id] ([System.Windows.Automation.ValuePattern]::Pattern)).SetValue($a.value) }
       'focus' { $cache[$a.id].SetFocus() }
       'resize' {
@@ -127,6 +174,7 @@ while ($true) {
         [PbInput]::MoveWindow([IntPtr]$e.Current.NativeWindowHandle, [int]$r.X, [int]$r.Y, [int]$a.width, [int]$a.height, $true) | Out-Null
       }
       'screenshot' {
+        Front
         $bmp = New-Object System.Drawing.Bitmap ([int]$a.w), ([int]$a.h)
         $g = [System.Drawing.Graphics]::FromImage($bmp)
         $g.CopyFromScreen([int]$a.x, [int]$a.y, 0, 0, $bmp.Size)
