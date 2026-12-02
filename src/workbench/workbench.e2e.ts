@@ -147,6 +147,7 @@ test('collaboration: chat, questions, guides, pointing, recording, demo, walkthr
       'Chrome,Edge',
       '--timeout',
       '20000',
+      '--wait',
     );
     await o('[data-answer="Edge"]').click();
     assert.deepEqual(await ok(asking), [{ answer: 'Edge' }]);
@@ -169,7 +170,7 @@ test('collaboration: chat, questions, guides, pointing, recording, demo, walkthr
         ]),
       ),
     );
-    assert.equal(placed.length, 8);
+    assert.equal((placed[0] as { placed: unknown[] }).placed.length, 8);
     await page.waitForFunction(() => {
       const root = document.querySelector('[data-pb-overlay]')?.shadowRoot;
       return (
@@ -226,6 +227,7 @@ test('collaboration: chat, questions, guides, pointing, recording, demo, walkthr
       JSON.stringify([{ target: 'the "Buy" Button', text: 'Click Buy' }]),
       '--timeout',
       '20000',
+      '--wait',
     );
     await page.waitForFunction(
       () => !!document.querySelector('[data-pb-overlay]')?.shadowRoot?.querySelector('.comment'),

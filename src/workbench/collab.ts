@@ -72,6 +72,14 @@ export const CATALOG: { kind: PlacementKind | string; options: string; use: stri
   { kind: 'demo', options: 'demo steps[{action,target,text}]', use: 'perform actions visibly' },
 ];
 
+/** One entry of the event inbox that agents read with events.wait. */
+export interface CollabEvent {
+  seq: number;
+  type: string;
+  at: number;
+  [k: string]: unknown;
+}
+
 export interface RecordedStep {
   sentence?: string;
   code: string;
@@ -198,6 +206,10 @@ export class Collab extends EventEmitter {
   readonly #didWaiters = new Set<Waiter<string>>();
   /** How to find each placement's element again after the page re-renders it. */
   readonly #ids = new Map<string, Identity>();
+  /** The event inbox: chat, answers, guide steps, pointing, lost targets. Newest last. */
+  readonly events: CollabEvent[] = [];
+  #seq = 0;
+  readonly #eventWaiters = new Set<() => void>();
   readonly sessions: SessionManager;
   readonly cwd: string;
   /** Runs a live step typed in the overlay; set by the host (Phase 11 adds full sentences). */
@@ -225,6 +237,47 @@ export class Collab extends EventEmitter {
         });
       }
     };
+  }
+
+  /** Add an event to the inbox and wake anyone waiting for events. */
+  log(type: string, data: Record<string, unknown> = {}): CollabEvent {
+    const e: CollabEvent = { seq: ++this.#seq, type, at: Date.now(), ...data };
+    this.events.push(e);
+    if (this.events.length > 1000) this.events.splice(0, this.events.length - 1000);
+    for (const w of [...this.#eventWaiters]) w();
+    return e;
+  }
+
+  /**
+   * Events after a cursor. Returns as soon as there is one (or, with `until`, once an event
+   * of that type arrives, with everything before it); returns what it has at the timeout.
+   */
+  async waitEvents(
+    after: number,
+    opts: { timeout: number; until?: string; id?: string; types?: string[] },
+  ): Promise<{ cursor: number; events: CollabEvent[]; timedOut?: boolean }> {
+    const pick = () =>
+      this.events.filter((e) => e.seq > after && (!opts.types?.length || opts.types.includes(e.type)));
+    const done = (list: CollabEvent[]) =>
+      opts.until
+        ? list.some((e) => e.type === opts.until && (!opts.id || e.id === opts.id))
+        : list.length > 0;
+    const end = Date.now() + opts.timeout;
+    let list = pick();
+    while (!done(list) && Date.now() < end) {
+      await new Promise<void>((resolve) => {
+        const wake = () => {
+          clearTimeout(t);
+          this.#eventWaiters.delete(wake);
+          resolve();
+        };
+        const t = setTimeout(wake, Math.max(0, end - Date.now()));
+        this.#eventWaiters.add(wake);
+      });
+      list = pick();
+    }
+    const cursor = list.length ? list[list.length - 1].seq : Math.max(after, 0);
+    return done(list) ? { cursor, events: list } : { cursor, events: list, timedOut: true };
   }
 
   id(prefix: string): string {
@@ -288,6 +341,7 @@ export class Collab extends EventEmitter {
       };
     }
     this.messages.push(m);
+    if (from === 'person') this.log('chat', { id: m.id, text: m.text });
     if (from === 'person') for (const w of [...this.#replyWaiters]) w.resolve([m]);
     await this.push();
     return m;
@@ -308,16 +362,20 @@ export class Collab extends EventEmitter {
     s: Session | undefined,
     text: string,
     opts: { choices?: string[]; input?: 'text' | 'file'; timeout: number },
-  ): Promise<unknown> {
+  ): { id: string; answer: Promise<unknown> } {
     const qn: Question = { id: this.id('q'), text, choices: opts.choices, input: opts.input, at: Date.now() };
-    return new Promise((resolve, reject) => {
+    const answer = new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.questions.delete(qn.id);
+        this.log('timeout', { id: qn.id });
         reject(new PbError('E_TIMEOUT', 'the person did not answer in time'));
       }, opts.timeout);
       this.questions.set(qn.id, { ...qn, resolve, reject, timer });
       void this.toPage(s, { type: 'question', question: qn });
     });
+    // A caller that does not wait still gets the answer (or the timeout) as an event.
+    answer.catch(() => {});
+    return { id: qn.id, answer };
   }
 
   async answer(qid: string, value: unknown): Promise<void> {
@@ -335,6 +393,7 @@ export class Collab extends EventEmitter {
       out = { file };
     }
     qn.resolve(out);
+    this.log('answer', { id: qid, value: out });
     this.emit('event', { type: 'answered', qid });
     for (const s of this.sessions.sessions.values()) await this.toPage(s, { type: 'answered', qid });
   }
@@ -372,12 +431,23 @@ export class Collab extends EventEmitter {
     if (ref) {
       p.ref = ref;
       p.lost = undefined;
+      this.log('found', { id, ref });
       this.emit('event', { type: 'found', id, ref });
     } else {
       p.lost = true;
+      this.log('lost', { id, ref: p.ref });
       this.emit('event', { type: 'lost', id, ref: p.ref });
     }
     await this.toPage(s, { type: 'place', placements: this.placements });
+  }
+
+  /** Whether each placement can be seen, why not, and what it overlaps (from the page). */
+  async report(s: Session): Promise<Record<string, Record<string, unknown>>> {
+    if (!s.page || !this.attached.has(s.page)) return {};
+    const list = (await s.page
+      .evaluate(() => (window as any).__pbOverlay?.report?.() ?? [])
+      .catch(() => [])) as Record<string, unknown>[];
+    return Object.fromEntries(list.map((r) => [String(r.id), r]));
   }
 
   waitPoint(ms: number): Promise<Record<string, unknown>> {
@@ -421,12 +491,14 @@ export class Collab extends EventEmitter {
         await this.answer(String(msg.qid), msg.value);
         break;
       case 'take-control':
+        this.log('control', { who: 'person' });
         this.control = 'person';
         await this.push();
         break;
       case 'check': {
         const p = this.placements.find((x) => x.id === msg.pid);
         if (p?.items?.[Number(msg.i)]) p.items[Number(msg.i)].done = !!msg.done;
+        this.log('check', { id: msg.pid, i: Number(msg.i), done: !!msg.done });
         this.emit('event', { type: 'checklist', id: msg.pid, items: p?.items });
         break;
       }
@@ -446,6 +518,7 @@ export class Collab extends EventEmitter {
               identity: identityOf(hit.snap, hit.node.ref).strategies,
             }
           : { ref: null };
+        this.log('point', info);
         this.emit('event', { type: 'pointed', ...info });
         for (const w of [...this.#pointWaiters]) w.resolve(info);
         break;
@@ -470,6 +543,7 @@ export class Collab extends EventEmitter {
         );
         // Typing then pressing Enter in the same field is one fill plus one press.
         this.recorded.push(step);
+        this.log('recorded', { ...step });
         this.emit('event', { type: 'recorded', step });
         break;
       }

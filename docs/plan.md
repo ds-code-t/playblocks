@@ -291,7 +291,8 @@ Done when: the Notepad check passes on Dan's PC.
 - Batch placements put missing targets in a `miss` list instead of failing. For each placement they report whether it is visible, why not (off screen, covered) and what it overlaps.
 - Guide steps know their expected action (click, type, select, check) and advance by themselves.
 - Values in password, card and one-time-code fields are never recorded.
-- Targeted tests:
+- Built 2026-12-02. Decisions: `--wait` keeps blocking behavior for `ask` and `guide.walkthrough`; `chat.wait` stays blocking; `events.wait` takes `--until` and `--id` so one call covers a whole walkthrough; covered targets are placed and reported rather than missed.
+- Targeted tests (`src/workbench/channel.e2e.ts`):
   - A five-step guided flow takes 3 agent calls with under 1.5 KB of replies.
   - A batch with one missing target.
   - A recording over a password field keeps no value.

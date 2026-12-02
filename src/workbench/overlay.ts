@@ -144,6 +144,19 @@ export function installOverlay(): void {
     recording: false,
     control: '' as string,
     walkTarget: '' as string,
+    walkAction: '' as string,
+  };
+  // Passwords, card numbers, security codes, and one-time codes are never recorded.
+  const secret = (el: Element) => {
+    const f = el as HTMLInputElement;
+    if (f.type === 'password') return true;
+    const ac = (el.getAttribute('autocomplete') ?? '').toLowerCase();
+    if (/\b(cc-number|cc-csc|cc-exp(-month|-year)?|one-time-code|current-password|new-password)\b/.test(ac))
+      return true;
+    const hint = `${el.getAttribute('name') ?? ''} ${el.id} ${el.getAttribute('aria-label') ?? ''} ${el.getAttribute('placeholder') ?? ''}`;
+    return /card.?(number|no\b)|cc.?num|\bcvv|\bcvc|security.?code|\botp\b|one.?time|passcode|verification.?code|\bpin\b/i.test(
+      hint,
+    );
   };
 
   // Typing in the panel never reaches the page's own shortcuts.
@@ -211,6 +224,7 @@ export function installOverlay(): void {
     return el?.isConnected ? el : undefined;
   };
   let lastKey = '';
+  const drawn = new Map<string, HTMLElement[]>();
   const observed = new Set<Element>();
   const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(() => schedule()) : undefined;
   const renderPlacements = (force = false) => {
@@ -243,8 +257,15 @@ export function installOverlay(): void {
     if (!force && key === lastKey) return;
     lastKey = key;
     const out: HTMLElement[] = [];
-    const place = (cls: string, ...kids: Kids) => h('div', { class: `place ${cls}` }, ...kids);
+    drawn.clear();
+    let pid = '';
+    const place = (cls: string, ...kids: Kids) => {
+      const el = h('div', { class: `place ${cls}`, 'data-pid': pid }, ...kids);
+      drawn.set(pid, [...(drawn.get(pid) ?? []), el]);
+      return el;
+    };
     for (const p of state.placements) {
+      pid = p.id;
       if (p.kind === 'checklist') {
         out.push(
           h(
@@ -397,7 +418,7 @@ export function installOverlay(): void {
         send({ type: 'point', el: remember(el) });
         return;
       }
-      if (state.walkTarget) {
+      if (state.walkTarget && (!state.walkAction || state.walkAction === 'click')) {
         const t = refs()?.byRef.get(state.walkTarget);
         if (t && (t === el || t.contains(el))) send({ type: 'did', ref: state.walkTarget });
       }
@@ -408,9 +429,17 @@ export function installOverlay(): void {
   document.addEventListener(
     'change',
     (e) => {
-      if (inOverlay(e) || !state.recording) return;
+      if (inOverlay(e)) return;
       const el = e.target as HTMLInputElement;
       const tag = el.tagName.toLowerCase();
+      if (state.walkTarget && state.walkAction && state.walkAction !== 'click') {
+        const t = refs()?.byRef.get(state.walkTarget);
+        const kind =
+          tag === 'select' ? 'select' : el.type === 'checkbox' || el.type === 'radio' ? 'check' : 'type';
+        if (t && (t === el || t.contains(el)) && kind === state.walkAction)
+          send({ type: 'did', ref: state.walkTarget });
+      }
+      if (!state.recording) return;
       if (tag === 'select')
         send({
           type: 'rec',
@@ -425,7 +454,7 @@ export function installOverlay(): void {
           type: 'rec',
           action: 'fill',
           el: remember(el),
-          value: el.type === 'password' ? '{{secret:password}}' : el.value,
+          value: secret(el) ? '{{secret:value}}' : el.value,
         });
     },
     true,
@@ -487,6 +516,7 @@ export function installOverlay(): void {
         break;
       case 'walk':
         state.walkTarget = msg.ref ?? '';
+        state.walkAction = msg.action ?? '';
         break;
       case 'point':
         state.pointing = true;
@@ -532,7 +562,51 @@ export function installOverlay(): void {
       renderPlacements();
     });
   };
-  w.__pbOverlay = { host };
+  // Whether each placement can be seen, why not, and which other placements it overlaps.
+  const report = () => {
+    renderPlacements(true);
+    const nameOf = (e: Element) =>
+      `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}${(e.textContent ?? '').trim() ? ` "${(e.textContent ?? '').trim().slice(0, 30)}"` : ''}`;
+    const boxes = (id: string) => (drawn.get(id) ?? []).map((d) => d.getBoundingClientRect());
+    const hit = (a: DOMRect, b: DOMRect) =>
+      a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const solid = state.placements.filter((p) => p.kind !== 'spotlight' && p.kind !== 'checklist');
+    return state.placements.map((p) => {
+      const r: Record<string, unknown> = { id: p.id };
+      if (p.kind === 'checklist') return { ...r, visible: true };
+      const el = target(p.ref);
+      if (!el) return { ...r, visible: false, why: 'gone' };
+      const b = el.getBoundingClientRect();
+      if (b.width === 0 || b.height === 0) return { ...r, visible: false, why: 'hidden' };
+      if (b.bottom <= 0 || b.right <= 0 || b.top >= innerHeight || b.left >= innerWidth)
+        return { ...r, visible: false, why: 'offscreen' };
+      const x = Math.min(innerWidth - 1, Math.max(0, b.left + b.width / 2));
+      const y = Math.min(innerHeight - 1, Math.max(0, b.top + b.height / 2));
+      const top = document.elementFromPoint(x, y);
+      if (top === host || (top && host.contains(top))) {
+        const inner = root.elementFromPoint(x, y);
+        if (inner && inner !== host && !inner.closest('.place.hl, .place.border, .place.dim')) {
+          r.visible = false;
+          r.why = 'covered';
+          r.by = inner.closest('#pb-panel') ? 'PlayBlocks panel' : 'PlayBlocks placement';
+        }
+      } else if (top && top !== el && !el.contains(top) && !top.contains(el)) {
+        r.visible = false;
+        r.why = 'covered';
+        r.by = nameOf(top);
+      }
+      if (r.visible === undefined) r.visible = true;
+      if (p.kind !== 'spotlight') {
+        const mine = boxes(p.id);
+        const over = solid
+          .filter((o) => o.id !== p.id && boxes(o.id).some((ob) => mine.some((m) => hit(m, ob))))
+          .map((o) => o.id);
+        if (over.length) r.overlaps = over;
+      }
+      return r;
+    });
+  };
+  w.__pbOverlay = { host, report };
   const mount = () => {
     ensureMounted();
     new MutationObserver(changed).observe(document.documentElement, {

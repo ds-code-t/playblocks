@@ -98,6 +98,18 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
 
   const covers = new Map<string, Element>();
 
+  // Passwords, card numbers, security codes, and one-time codes are never captured.
+  const secret = (el: Element) => {
+    const f = el as HTMLInputElement;
+    if (f.type === 'password') return true;
+    const ac = (el.getAttribute('autocomplete') ?? '').toLowerCase();
+    if (/\b(cc-number|cc-csc|cc-exp(-month|-year)?|one-time-code|current-password|new-password)\b/.test(ac))
+      return true;
+    const hint = `${el.getAttribute('name') ?? ''} ${el.id} ${el.getAttribute('aria-label') ?? ''} ${el.getAttribute('placeholder') ?? ''}`;
+    return /card.?(number|no\b)|cc.?num|\bcvv|\bcvc|security.?code|\botp\b|one.?time|passcode|verification.?code|\bpin\b/i.test(
+      hint,
+    );
+  };
   const ser = (el: Element, out: string[], hiddenAncestor: boolean) => {
     if (SKIP.has(el.tagName) || isOverlay(el)) return;
     const ref = `${opts.prefix}n${n++}`;
@@ -109,7 +121,7 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     for (const a of Array.from(el.attributes)) {
       if (!KEEP_ATTR.test(a.name)) continue;
       let v = a.value;
-      if (a.name === 'value' && (el as HTMLInputElement).type === 'password') v = '******';
+      if (a.name === 'value' && v && secret(el)) v = '******';
       if (a.name === 'src' && v.startsWith('data:')) v = 'data:…';
       parts.push(` ${a.name}="${escA(v.slice(0, 500))}"`);
     }
@@ -157,10 +169,7 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
       else if (tag === 'select') {
         const s = el as HTMLSelectElement;
         parts.push(` data-pb-value="${escA(s.selectedOptions[0]?.textContent?.trim() ?? '')}"`);
-      } else
-        parts.push(
-          ` data-pb-value="${escA(f.type === 'password' && f.value ? '******' : f.value.slice(0, 500))}"`,
-        );
+      } else parts.push(` data-pb-value="${escA(secret(f) && f.value ? '******' : f.value.slice(0, 500))}"`);
     }
     if (document.activeElement === el) parts.push(' data-pb-focused="1"');
     if (tag === 'iframe') parts.push(` data-pb-frame="${ref}"`);

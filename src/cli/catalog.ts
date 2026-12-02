@@ -55,6 +55,7 @@ export const PREFIX_OWNER: Record<string, string> = {
   chat: 'workbench',
   ask: 'workbench',
   guide: 'workbench',
+  events: 'workbench',
   point: 'workbench',
   demo: 'workbench',
   control: 'workbench',

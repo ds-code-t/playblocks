@@ -191,7 +191,8 @@ export const chatRead = defineOp({
 
 export const ask = defineOp({
   name: 'ask',
-  summary: 'Ask the person a question (choices, a text answer, or a file) and wait for the answer',
+  summary:
+    'Ask the person a question (choices, a text answer, or a file); returns its id at once (the answer comes as an event), or the answer with --wait',
   tags: COLLAB,
   host: 'session',
   params: {
@@ -199,22 +200,51 @@ export const ask = defineOp({
     choices: { type: 'strings' },
     input: { type: 'string', enum: ['text', 'file'] },
     timeout: { type: 'number', default: 300_000 },
+    wait: { type: 'boolean', desc: 'hold until the person answers' },
     ...sessionParam,
   },
   async run(
-    i: { text: string; choices?: string[]; input?: 'text' | 'file'; timeout: number; session?: string },
+    i: {
+      text: string;
+      choices?: string[];
+      input?: 'text' | 'file';
+      timeout: number;
+      wait?: boolean;
+      session?: string;
+    },
     ctx,
   ) {
     const c = collabOf(ctx);
     const m = sessionsOf(ctx);
     const s = m.sessions.size ? m.get(i.session) : undefined;
     if (s?.page) await c.attach(s);
-    const answer = await c.ask(s, i.text, {
+    const q = c.ask(s, i.text, {
       choices: i.choices,
       input: i.input ?? (i.choices ? undefined : 'text'),
       timeout: i.timeout,
     });
-    return { answer };
+    return i.wait ? { answer: await q.answer } : { id: q.id };
+  },
+});
+
+export const eventsWait = defineOp({
+  name: 'events.wait',
+  summary:
+    'Wait for what the person did: chat, answers, guide steps, pointing, checks, lost targets (one cursor for all)',
+  tags: COLLAB_READ,
+  host: 'session',
+  params: {
+    after: { type: 'number', default: 0, desc: 'cursor: the last seq you saw' },
+    until: { type: 'string', desc: 'keep waiting until an event of this type (e.g. guide.done)' },
+    id: { type: 'string', desc: 'with --until: only an event with this id' },
+    types: { type: 'strings', desc: 'only these event types' },
+    timeout: { type: 'number', default: 60_000, desc: 'ms; returns what arrived so far' },
+  },
+  async run(i: { after: number; until?: string; id?: string; types?: string[]; timeout: number }, ctx) {
+    const r = await collabOf(ctx).waitEvents(i.after, i);
+    // Compact: no timestamps; the cursor is the last seq.
+    const events = r.events.map(({ at: _at, ...e }) => e);
+    return r.timedOut ? { cursor: r.cursor, events, timedOut: true } : { cursor: r.cursor, events };
   },
 });
 
@@ -239,24 +269,51 @@ async function resolvePlacements(
   m: SessionManager,
   c: Collab,
   items: PlaceInput[],
-): Promise<Placement[]> {
-  const out: Placement[] = [];
-  for (const it of items) {
+  opts: { strict?: boolean } = {},
+): Promise<{ placed: Placement[]; miss: Miss[] }> {
+  const placed: Placement[] = [];
+  const miss: Miss[] = [];
+  for (const [i, it] of items.entries()) {
     const p: Placement = { id: c.id('p'), kind: it.kind, text: it.text, n: it.n };
     if (it.items) p.items = it.items.map((t) => ({ text: t }));
     if (it.target) {
-      const { snap, node } = await locate(m, s, it.target, ctx.mode);
-      p.ref = node.level === 'visible' ? node.ref : (await revealNode(m, s, snap, node)).node.ref;
+      try {
+        const { snap, node } = await locate(m, s, it.target, ctx.mode);
+        // Reveal the target the way a person would; if it stays covered, place it anyway
+        // and let the report say why it cannot be seen.
+        p.ref =
+          node.level === 'visible'
+            ? node.ref
+            : await revealNode(m, s, snap, node).then(
+                (r) => r.node.ref,
+                (e) => {
+                  if (e instanceof PbError && e.code === 'E_STATE') return node.ref;
+                  throw e;
+                },
+              );
+      } catch (e) {
+        // A missing target goes in the miss list instead of failing the whole batch.
+        if (opts.strict || !(e instanceof PbError)) throw e;
+        miss.push({ i, target: it.target, code: e.code, msg: e.message });
+        continue;
+      }
     }
-    out.push(p);
+    placed.push(p);
   }
-  return out;
+  return { placed, miss };
+}
+
+interface Miss {
+  i: number;
+  target: string;
+  code: string;
+  msg: string;
 }
 
 export const guidePlace = defineOp({
   name: 'guide.place',
   summary:
-    'Place highlights, borders, labels, arrows, spotlights, magnifiers, badges, comments, or a checklist (batch)',
+    'Place highlights, borders, labels, arrows, spotlights, magnifiers, badges, comments, or a checklist (batch); reports visibility, overlaps, and missing targets',
   tags: COLLAB,
   host: 'session',
   params: {
@@ -273,8 +330,14 @@ export const guidePlace = defineOp({
           candidates: CATALOG.map((k) => k.kind),
         });
     }
-    const placed = await c.place(s, await resolvePlacements(ctx, s, m, c, list), !!i.replace);
-    return placed.map((p) => ({ id: p.id, kind: p.kind, ref: p.ref, ...(p.lost ? { lost: true } : {}) }));
+    const { placed, miss } = await resolvePlacements(ctx, s, m, c, list);
+    await c.place(s, placed, !!i.replace);
+    const seen = await c.report(s);
+    const out = placed.map((p) => {
+      const { id: _id, ...view } = seen[p.id] ?? {};
+      return { id: p.id, kind: p.kind, ref: p.ref, ...view };
+    });
+    return miss.length ? { placed: out, miss } : { placed: out };
   },
 });
 
@@ -293,52 +356,88 @@ export const guideClear = defineOp({
 
 export const guideList = defineOp({
   name: 'guide.list',
-  summary: 'List the current placements; lost: true marks one whose element left the page',
+  summary:
+    'List the current placements with visibility (why not, covered by what) and overlaps; lost: true marks one whose element left the page',
   tags: COLLAB,
   host: 'session',
   params: { ...sessionParam },
   async run(i: { session?: string }, ctx) {
-    const { c } = await sessionWithOverlay(ctx, i.session);
-    return c.placements.map((p) => ({
-      id: p.id,
-      kind: p.kind,
-      ref: p.ref,
-      ...(p.lost ? { lost: true } : {}),
-    }));
+    const { s, c } = await sessionWithOverlay(ctx, i.session);
+    const seen = await c.report(s);
+    return c.placements.map((p) => {
+      const { id: _id, ...view } = seen[p.id] ?? {};
+      return { id: p.id, kind: p.kind, ref: p.ref, ...(p.lost ? { lost: true } : view) };
+    });
   },
 });
+
+interface WalkStep {
+  target: string;
+  text: string;
+  action?: 'click' | 'type' | 'select' | 'check';
+}
+
+/** Run a guided walkthrough; each step ends when the person does its action on its target. */
+async function runWalk(
+  ctx: OpContext,
+  s: Session,
+  m: SessionManager,
+  c: Collab,
+  id: string,
+  steps: WalkStep[],
+  timeout: number,
+): Promise<{ n: number; target: string }[]> {
+  const done: { n: number; target: string }[] = [];
+  try {
+    for (const [k, st] of steps.entries()) {
+      const { placed } = await resolvePlacements(
+        ctx,
+        s,
+        m,
+        c,
+        [
+          { kind: 'spotlight', target: st.target },
+          { kind: 'badge', target: st.target, n: k + 1 },
+          { kind: 'comment', target: st.target, text: st.text },
+        ],
+        { strict: true },
+      );
+      await c.place(s, placed, true);
+      await c.toPage(s, { type: 'walk', ref: placed[0].ref, action: st.action ?? 'click' });
+      await c.waitDid(timeout);
+      done.push({ n: k + 1, target: st.target });
+      c.log('guide.step', { id, n: k + 1 });
+    }
+    c.log('guide.done', { id, steps: done.length });
+  } catch (e) {
+    c.log('guide.done', { id, steps: done.length, failed: (e as PbError).code ?? 'E_INTERNAL' });
+    throw e;
+  } finally {
+    await c.toPage(s, { type: 'walk', ref: '' });
+    await c.place(s, [], true);
+  }
+  return done;
+}
 
 export const walkthrough = defineOp({
   name: 'guide.walkthrough',
   summary:
-    'Guide the person one step at a time: spotlight and comment each target, wait until they act on it',
+    'Guide the person one step at a time (spotlight, badge, comment); each step ends when they do its action. Returns an id at once; guide.step and guide.done arrive as events (--wait to hold)',
   tags: COLLAB,
   host: 'session',
   params: {
-    steps: { type: 'json', required: true, desc: '[{target, text}]' },
+    steps: { type: 'json', required: true, desc: '[{target, text, action?: click|type|select|check}]' },
     timeout: { type: 'number', default: 300_000, desc: 'ms per step' },
+    wait: { type: 'boolean', desc: 'hold until the walkthrough ends' },
     ...sessionParam,
   },
-  async run(i: { steps: { target: string; text: string }[]; timeout: number; session?: string }, ctx) {
+  async run(i: { steps: WalkStep[]; timeout: number; wait?: boolean; session?: string }, ctx) {
     const { s, c, m } = await sessionWithOverlay(ctx, i.session);
-    const done: { n: number; target: string }[] = [];
-    try {
-      for (const [k, st] of i.steps.entries()) {
-        const placed = await resolvePlacements(ctx, s, m, c, [
-          { kind: 'spotlight', target: st.target },
-          { kind: 'badge', target: st.target, n: k + 1 },
-          { kind: 'comment', target: st.target, text: st.text },
-        ]);
-        await c.place(s, placed, true);
-        await c.toPage(s, { type: 'walk', ref: placed[0].ref });
-        await c.waitDid(i.timeout);
-        done.push({ n: k + 1, target: st.target });
-      }
-    } finally {
-      await c.toPage(s, { type: 'walk', ref: '' });
-      await c.place(s, [], true);
-    }
-    return done;
+    const id = c.id('g');
+    const run = runWalk(ctx, s, m, c, id, i.steps, i.timeout);
+    if (i.wait) return run;
+    run.catch(() => {});
+    return { id };
   },
 });
 
@@ -387,7 +486,11 @@ export const demo = defineOp({
     try {
       for (const st of i.steps) {
         const label = st.label ?? `${st.action} ${st.target}${st.text ? ` "${st.text}"` : ''}`;
-        const [hl] = await resolvePlacements(ctx, s, m, c, [{ kind: 'highlight', target: st.target }]);
+        const {
+          placed: [hl],
+        } = await resolvePlacements(ctx, s, m, c, [{ kind: 'highlight', target: st.target }], {
+          strict: true,
+        });
         await c.place(s, [hl, { id: c.id('p'), kind: 'label', ref: hl.ref, text: label }], true);
         await new Promise((r) => setTimeout(r, i.pause));
         await m.input(s, () => s.driver.act(hl.ref!, { name: st.action as never, text: st.text }));
@@ -552,6 +655,7 @@ export const ops: OpDef[] = [
   guidePlace,
   guideClear,
   guideList,
+  eventsWait,
   walkthrough,
   point,
   demo,
