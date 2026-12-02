@@ -408,7 +408,7 @@ function flowMap(cwd: string): { nodes: MapNode[]; edges: { from: string; to: st
           id: `c:${b.title}`,
           label: b.title,
           kind: 'component',
-          file: relative(cwd, f),
+          file: relative(cwd, f).replaceAll(sep, '/'),
         });
       });
   const linkFrom = (from: string, body: SpecModel['blocks']) =>
@@ -438,8 +438,8 @@ function flowMap(cwd: string): { nodes: MapNode[]; edges: { from: string; to: st
     if (!model) continue;
     eachBlock(model.blocks, (b) => {
       if (b.kind === 'test') {
-        const id = `test:${relative(cwd, f)}:${b.title}`;
-        nodes.set(id, { id, label: b.title, kind: 'test', file: relative(cwd, f) });
+        const id = `test:${relative(cwd, f).replaceAll(sep, '/')}:${b.title}`;
+        nodes.set(id, { id, label: b.title, kind: 'test', file: relative(cwd, f).replaceAll(sep, '/') });
         linkFrom(id, b.body);
       } else if (b.kind === 'component') linkFrom(`c:${b.title}`, b.body);
     });

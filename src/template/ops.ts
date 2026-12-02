@@ -8,6 +8,9 @@ import { type Expr, parseExpr } from './expr.ts';
 import { scan } from './parse.ts';
 import { FUNCTIONS, onResolve, resolve } from './resolve.ts';
 
+/** Paths are shown with / on every OS. */
+const posix = (p: string) => p.replaceAll('\\', '/');
+
 const READ = {
   input: ['human', 'control'],
   view: ['human', 'full'],
@@ -119,7 +122,7 @@ export const keysShow = defineOp({
           .map((k) => k.key)
           .slice(0, 20),
       });
-    return { key: i.key, file: relative(ctx.cwd, e.file), value: entryValue(e, ctx.cwd) };
+    return { key: i.key, file: posix(relative(ctx.cwd, e.file)), value: entryValue(e, ctx.cwd) };
   },
 });
 
@@ -136,7 +139,7 @@ export const keysWhere = defineOp({
         .split('\n')
         .forEach((l, n) => {
           if (l.includes('{{') && refHeads(l).includes(i.key))
-            used.push({ file: relative(ctx.cwd, f), line: n + 1, text: l.trim().slice(0, 160) });
+            used.push({ file: posix(relative(ctx.cwd, f)), line: n + 1, text: l.trim().slice(0, 160) });
         });
     }
     return { key: i.key, defined: def, used };
@@ -214,7 +217,7 @@ export const keysWrite = defineOp({
     }
     writeFileSync(e.file, out);
     resetCatalog();
-    return { key: head, file: relative(ctx.cwd, e.file), changed: out !== text };
+    return { key: head, file: posix(relative(ctx.cwd, e.file)), changed: out !== text };
   },
 });
 

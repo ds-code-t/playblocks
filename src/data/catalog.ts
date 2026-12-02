@@ -8,6 +8,9 @@ import { basename, join, relative } from 'node:path';
 import { PbError } from '../registry/index.ts';
 import { yaml } from './yaml.ts';
 
+/** Paths are shown with / on every OS. */
+const posix = (p: string) => p.replaceAll('\\', '/');
+
 export type EntryKind = 'data' | 'call' | 'flow' | 'selectors';
 
 export interface Entry {
@@ -134,7 +137,7 @@ function checkClash(e: Entry, root: string): void {
   if (e.clash)
     throw new PbError(
       'E_INPUT',
-      `two files claim the key "${e.key}": ${relative(root, e.file)} and ${relative(root, e.clash)}`,
+      `two files claim the key "${e.key}": ${posix(relative(root, e.file))} and ${posix(relative(root, e.clash))}`,
       {
         fix: 'rename one file, or give one a different key: line',
       },
@@ -175,8 +178,8 @@ export function catalogKeys(
     .map((e) => ({
       key: e.key,
       kind: e.kind,
-      file: relative(root, e.file) || basename(e.file),
-      ...(e.clash ? { clash: relative(root, e.clash) } : {}),
+      file: posix(relative(root, e.file) || basename(e.file)),
+      ...(e.clash ? { clash: posix(relative(root, e.clash)) } : {}),
     }))
     .sort((a, b) => a.key.localeCompare(b.key));
 }
