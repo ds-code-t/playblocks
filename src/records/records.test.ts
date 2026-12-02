@@ -118,7 +118,7 @@ test('relative record paths use / and absolute paths are kept', () => {
   assert.equal(l.git?.root, 'C:/work/shop');
 });
 
-test('the reporter writes relative paths with / on every OS', () => {
+test('the reporter writes relative paths with / on every OS', async () => {
   const root = mkdtempSync(join(tmpdir(), 'pb-rep-'));
   const prev = process.env.PLAYBLOCKS_RESULTS_DIR;
   delete process.env.PLAYBLOCKS_RESULTS_DIR;
@@ -161,7 +161,7 @@ test('the reporter writes relative paths with / on every OS', () => {
     rep.onBegin(config as never, { allTests: () => [tc] } as never);
     rep.onTestBegin(tc as unknown as R[0], result as unknown as R[1]);
     rep.onTestEnd(tc as unknown as R[0], result as unknown as R[1]);
-    rep.onEnd({ status: 'failed' } as never);
+    await rep.onEnd({ status: 'failed' } as never);
 
     const [launchId] = readdirSync(join(root, 'out'));
     const launch = JSON.parse(readFileSync(join(root, 'out', launchId, 'launch.json'), 'utf8'));

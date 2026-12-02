@@ -25,8 +25,8 @@ export interface ReporterOptions {
   /** Project root. Default: the folder of the Playwright config. */
   rootDir?: string;
   /**
-   * Also keep the project library (.playblocks/library.db: the project as each launch ran it,
-   * and its runs). Off by default while it is a prototype; PLAYBLOCKS_LIBRARY=1 turns it on.
+   * Keep the project library (.playblocks/library.db: the project as each launch ran it, and
+   * its runs). On by default; `library: false` or PLAYBLOCKS_LIBRARY=0 turns it off.
    */
   library?: boolean;
 }
@@ -163,8 +163,8 @@ export default class PlayBlocksReporter implements Reporter {
       rerunOf: process.env.PLAYBLOCKS_RERUN_OF || undefined,
     };
     const useLibrary = process.env.PLAYBLOCKS_LIBRARY
-      ? process.env.PLAYBLOCKS_LIBRARY === '1'
-      : !!this.#opts.library;
+      ? process.env.PLAYBLOCKS_LIBRARY !== '0'
+      : this.#opts.library !== false;
     if (useLibrary) {
       const root = this.#root;
       this.#lib = openLibrary(root)
