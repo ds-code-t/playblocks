@@ -38,6 +38,14 @@ Done when: an empty module passes every check in CI, and a deliberate boundary o
 
 Done when: filter tests show each surface gets exactly the right operations, and every CLI reply matches the envelope.
 
+### Phase 1 detailed scope
+
+- `registry` module (library side, no dependencies): `defineOp`, `Registry`, a small parameter schema with validation (string, number, boolean, json, string list, enum), the reply envelope, `PbError` with the stable error code table (each code marked retryable or not), and `invoke`, which validates input, applies the caller's mode, times the call, and wraps the result or error in the envelope.
+- Generic read options handled once in `invoke` for every read operation: `fields`, `where` (`key=value`, `key!=value`, `key~text`, joined with `,`), `limit` with a `next` cursor, and `budget` (maximum reply characters). When the budget cuts the reply, the full output is written to `.playblocks/out/` and `trunc` points to it.
+- Surfaces: `surface({ availability, mode })` filters the registry. Presets: `agent` (CLI, full), `agentHuman` (CLI, human), `mcp`, `mcpHuman`, `gui`, `guiHuman`, and `library`. A human-mode surface only offers operations tagged `human` on both the input and view axes, and it rejects an explicit `mode: full` with `E_TIER`.
+- `cli` module (workbench side): the `playblocks` command. Operation `a.b` is called as `playblocks a b`. Flags map to parameters; declared positional parameters can be passed without a flag. Global flags: `--mode`, `--verbose`, `--pretty`, `--fields`, `--where`, `--limit`, `--next`, `--budget`. Output is one compact JSON envelope line by default. Modules are loaded lazily from a catalog, so listing operations does not load heavy parts.
+- Operations in this phase: `ops` (list operations with compact tags, filterable by surface), `run <op> --input <json>`, and `doctor` (Node version, Playwright installed and in the supported range, a usable browser, writable working directory).
+
 ## Phase 2: Zero-setup test running
 
 - Default configuration inside the Library.

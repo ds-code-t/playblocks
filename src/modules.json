@@ -1,4 +1,14 @@
 {
-  "$root": { "side": "library", "deps": ["registry"] },
-  "registry": { "side": "library", "deps": [] }
+  "$root": {
+    "side": "library",
+    "deps": ["registry"]
+  },
+  "registry": {
+    "side": "library",
+    "deps": []
+  },
+  "cli": {
+    "side": "workbench",
+    "deps": ["registry"]
+  }
 }

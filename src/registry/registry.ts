@@ -1,0 +1,289 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { type ErrorInfo, PbError, toErrorInfo } from './errors.ts';
+import { type Params, validate } from './schema.ts';
+
+export type Tier = 'human' | 'control';
+export type View = 'human' | 'full';
+export type Availability = 'library' | 'cli' | 'mcp' | 'gui';
+export type Effect = 'read' | 'write';
+export type Mode = 'human' | 'full';
+
+export interface OpTags {
+  /** How it acts. List both when the op has a mode setting. */
+  input: Tier[];
+  /** What it sees. */
+  view: View[];
+  /** Who can call it. */
+  on: Availability[];
+  effect: Effect;
+}
+
+export interface OpContext {
+  mode: Mode;
+  surface: string;
+  verbose: boolean;
+  cwd: string;
+  /** Shared services injected by the host (sessions, stores). Keyed by name. */
+  services: Record<string, unknown>;
+}
+
+export interface OpDef<I = any> {
+  name: string;
+  summary: string;
+  tags: OpTags;
+  params?: Params;
+  run(input: I, ctx: OpContext): unknown;
+}
+
+export function defineOp<I = any>(def: OpDef<I>): OpDef<I> {
+  if (!/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/.test(def.name)) throw new Error(`bad op name ${def.name}`);
+  return def;
+}
+
+/** True when the op may run in human mode (allowed for human input and human view). */
+export function isHumanOp(op: OpDef): boolean {
+  return op.tags.input.includes('human') && op.tags.view.includes('human');
+}
+
+// ---------- surfaces ----------
+
+export interface Surface {
+  name: string;
+  on: Availability;
+  mode: Mode;
+}
+
+export function surface(
+  on: Availability,
+  mode: Mode,
+  name = `${on}${mode === 'human' ? '-human' : ''}`,
+): Surface {
+  return { name, on, mode };
+}
+
+export const SURFACES = {
+  agent: surface('cli', 'full', 'agent'),
+  agentHuman: surface('cli', 'human', 'agent-human'),
+  mcp: surface('mcp', 'full', 'mcp'),
+  mcpHuman: surface('mcp', 'human', 'mcp-human'),
+  gui: surface('gui', 'full', 'gui'),
+  guiHuman: surface('gui', 'human', 'gui-human'),
+  library: surface('library', 'full', 'library'),
+} as const;
+
+export function allows(s: Surface, op: OpDef): boolean {
+  if (!op.tags.on.includes(s.on)) return false;
+  return s.mode === 'full' || isHumanOp(op);
+}
+
+// ---------- registry ----------
+
+export class Registry {
+  readonly #ops = new Map<string, OpDef>();
+
+  add(...ops: OpDef[]): this {
+    for (const op of ops) {
+      if (this.#ops.has(op.name)) throw new Error(`duplicate op ${op.name}`);
+      this.#ops.set(op.name, op);
+    }
+    return this;
+  }
+
+  has(name: string): boolean {
+    return this.#ops.has(name);
+  }
+
+  get(name: string): OpDef {
+    const op = this.#ops.get(name);
+    if (!op) {
+      const near = [...this.#ops.keys()].filter(
+        (n) => n.startsWith(name) || n.includes(name.split('.').pop()!),
+      );
+      throw new PbError('E_UNKNOWN_OP', `unknown operation "${name}"`, {
+        fix: 'list operations with: playblocks ops',
+        candidates: near.slice(0, 8),
+      });
+    }
+    return op;
+  }
+
+  list(s?: Surface): OpDef[] {
+    const all = [...this.#ops.values()].sort((a, b) => a.name.localeCompare(b.name));
+    return s ? all.filter((op) => allows(s, op)) : all;
+  }
+
+  /** Narrow to a surface. The result offers only allowed ops and fixes the mode. */
+  view(s: Surface): Registry {
+    const r = new Registry();
+    r.add(...this.list(s));
+    return r;
+  }
+}
+
+/** Compact one-line tag string, e.g. "in:h+c view:h+f on:lib,cli,mcp read". */
+export function tagString(op: OpDef): string {
+  const t = op.tags;
+  const ab = (xs: string[]) => xs.map((x) => x[0]).join('+');
+  const on = t.on.map((x) => (x === 'library' ? 'lib' : x)).join(',');
+  return `in:${ab(t.input)} view:${ab(t.view)} on:${on} ${t.effect}`;
+}
+
+// ---------- envelope ----------
+
+export interface Envelope {
+  ok: boolean;
+  op: string;
+  ms: number;
+  items?: unknown[];
+  next?: string;
+  trunc?: { at: number; total: number; file?: string };
+  err?: ErrorInfo;
+}
+
+export interface ReadOptions {
+  fields?: string[];
+  where?: string;
+  limit?: number;
+  next?: string;
+  budget?: number;
+}
+
+export interface InvokeOptions extends ReadOptions {
+  surface?: Surface;
+  /** Requested mode. A human surface rejects "full". */
+  mode?: Mode;
+  verbose?: boolean;
+  cwd?: string;
+  services?: Record<string, unknown>;
+}
+
+function getPath(obj: unknown, path: string): unknown {
+  let cur: any = obj;
+  for (const k of path.split('.')) {
+    if (cur == null) return undefined;
+    cur = cur[k];
+  }
+  return cur;
+}
+
+export function applyWhere(items: unknown[], where: string): unknown[] {
+  const conds = where
+    .split(',')
+    .map((c) => c.trim())
+    .filter(Boolean)
+    .map((c) => {
+      const m = /^([\w.]+)\s*(!=|=|~)\s*(.*)$/.exec(c);
+      if (!m)
+        throw new PbError('E_INPUT', `bad where clause "${c}"`, {
+          fix: 'use key=value, key!=value or key~text',
+        });
+      return { key: m[1], op: m[2], val: m[3] };
+    });
+  return items.filter((it) =>
+    conds.every(({ key, op, val }) => {
+      const v = getPath(it, key);
+      const s = v === undefined || v === null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+      if (op === '=') return s === val;
+      if (op === '!=') return s !== val;
+      return s.toLowerCase().includes(val.toLowerCase());
+    }),
+  );
+}
+
+export function pickFields(item: unknown, fields: string[]): unknown {
+  if (!item || typeof item !== 'object') return item;
+  const out: Record<string, unknown> = {};
+  for (const f of fields) {
+    const v = getPath(item, f);
+    if (v !== undefined) out[f] = v;
+  }
+  return out;
+}
+
+function toItems(result: unknown): unknown[] {
+  if (result === undefined) return [];
+  return Array.isArray(result) ? result : [result];
+}
+
+/** Run an op through a surface and wrap the outcome in the reply envelope. Never throws. */
+export async function invoke(
+  reg: Registry,
+  name: string,
+  input: Record<string, unknown> = {},
+  opts: InvokeOptions = {},
+): Promise<Envelope> {
+  const t0 = performance.now();
+  const s = opts.surface ?? SURFACES.agent;
+  const env: Envelope = { ok: false, op: name, ms: 0 };
+  try {
+    const op = reg.get(name);
+    if (!allows(s, op)) {
+      throw new PbError('E_TIER', `"${name}" is not available on surface ${s.name}`, {
+        fix: s.mode === 'human' ? 'this op needs full access' : `available on: ${op.tags.on.join(', ')}`,
+      });
+    }
+    if (s.mode === 'human' && opts.mode === 'full') {
+      throw new PbError('E_TIER', 'a human-mode surface cannot widen to full mode');
+    }
+    const mode: Mode = s.mode === 'human' ? 'human' : (opts.mode ?? (isHumanOp(op) ? 'human' : 'full'));
+    if (mode === 'human' && !isHumanOp(op)) throw new PbError('E_TIER', `"${name}" has no human mode`);
+    const ctx: OpContext = {
+      mode,
+      surface: s.name,
+      verbose: !!opts.verbose,
+      cwd: opts.cwd ?? process.cwd(),
+      services: opts.services ?? {},
+    };
+    const args = validate(op.params ?? {}, input);
+    let items = toItems(await op.run(args, ctx));
+    if (opts.where) items = applyWhere(items, opts.where);
+    const offset = opts.next ? Number.parseInt(opts.next, 10) || 0 : 0;
+    if (offset) items = items.slice(offset);
+    if (opts.limit !== undefined && items.length > opts.limit) {
+      env.next = String(offset + opts.limit);
+      items = items.slice(0, opts.limit);
+    }
+    if (opts.fields?.length) items = items.map((it) => pickFields(it, opts.fields!));
+    env.ok = true;
+    env.items = items;
+    if (opts.budget) applyBudget(env, opts.budget, ctx.cwd);
+  } catch (e) {
+    env.ok = false;
+    env.err = toErrorInfo(e);
+    delete env.items;
+  }
+  env.ms = Math.round(performance.now() - t0);
+  return env;
+}
+
+function applyBudget(env: Envelope, budget: number, cwd: string): void {
+  const items = env.items ?? [];
+  if (JSON.stringify(env).length <= budget) return;
+  let file: string | undefined;
+  try {
+    const dir = join(cwd, '.playblocks', 'out');
+    mkdirSync(dir, { recursive: true });
+    file = join(dir, `${env.op}-${Date.now()}.json`);
+    writeFileSync(file, JSON.stringify(items));
+  } catch {
+    file = undefined;
+  }
+  const kept: unknown[] = [];
+  env.items = kept;
+  env.trunc = { at: 0, total: items.length, file };
+  for (const it of items) {
+    kept.push(it);
+    env.trunc.at = kept.length;
+    if (JSON.stringify(env).length > budget) {
+      kept.pop();
+      env.trunc.at = kept.length;
+      break;
+    }
+  }
+  // A single long text item (for example a snapshot) is cut instead of dropped.
+  if (!kept.length && typeof items[0] === 'string') {
+    const room = Math.max(0, budget - JSON.stringify(env).length - 8);
+    kept.push(items[0].slice(0, room));
+  }
+}

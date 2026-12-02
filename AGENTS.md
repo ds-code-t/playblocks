@@ -84,6 +84,7 @@ Built and tested phases are listed in `CHANGELOG.md`. Working rules for this rep
 - Node 22.18 or later. `npm install`, then `npm run check` runs type check, lint (Biome), the module boundary check, the license check, and unit tests (`node:test`, run straight from TypeScript source).
 - Every module lives in `src/<module>/` with `index.ts` (its only public interface), `README.md`, and `*.test.ts` files. `src/modules.json` declares each module's side (`library` or `workbench`) and the modules it may import. Import other modules only through their `index.ts`, with `.ts` extensions.
 - Only erasable TypeScript syntax: no enums, namespaces, or parameter properties.
+- Operations: define each operation once with `defineOp` from `src/registry/index.ts` (schema plus tags), export it in the module's `ops` array, and add the module to `src/cli/catalog.ts`. `npx playblocks ops` lists them; every reply is the JSON envelope.
 - Runtime dependencies must be MIT, Apache-2.0, BSD, or ISC; `npm run check:licenses` enforces it.
 
 ## Design and plan documents

@@ -1,0 +1,75 @@
+// Tiny parameter schema. Enough to validate CLI, MCP, and GUI input and to
+// describe parameters to agents, without a schema library.
+import { PbError } from './errors.ts';
+
+export type ParamType = 'string' | 'number' | 'boolean' | 'json' | 'strings';
+
+export interface ParamSpec {
+  type: ParamType;
+  desc?: string;
+  required?: boolean;
+  default?: unknown;
+  /** Allowed values for a string parameter. */
+  enum?: readonly string[];
+  /** Position when passed without a flag on the CLI (0-based). */
+  pos?: number;
+}
+
+export type Params = Record<string, ParamSpec>;
+
+function coerce(name: string, spec: ParamSpec, v: unknown): unknown {
+  switch (spec.type) {
+    case 'string':
+      if (typeof v === 'number' || typeof v === 'boolean') v = String(v);
+      if (typeof v !== 'string') throw new PbError('E_INPUT', `${name}: expected text`);
+      if (spec.enum && !spec.enum.includes(v))
+        throw new PbError('E_INPUT', `${name}: "${v}" is not allowed`, { candidates: [...spec.enum] });
+      return v;
+    case 'number': {
+      const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
+      if (typeof n !== 'number' || Number.isNaN(n))
+        throw new PbError('E_INPUT', `${name}: expected a number`);
+      return n;
+    }
+    case 'boolean':
+      if (v === 'true' || v === '' || v === true) return true;
+      if (v === 'false' || v === false) return false;
+      throw new PbError('E_INPUT', `${name}: expected true or false`);
+    case 'strings':
+      if (typeof v === 'string') return v.split(',').filter(Boolean);
+      if (Array.isArray(v)) return v.map(String);
+      throw new PbError('E_INPUT', `${name}: expected a list`);
+    case 'json':
+      if (typeof v === 'string') {
+        const t = v.trim();
+        if (/^[[{"]|^-?\d|^(true|false|null)$/.test(t)) {
+          try {
+            return JSON.parse(t);
+          } catch {
+            return v;
+          }
+        }
+      }
+      return v;
+  }
+}
+
+/** Validate and coerce input against a schema. Unknown keys are rejected. */
+export function validate(params: Params, input: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(input)) {
+    if (!(key in params)) {
+      throw new PbError('E_INPUT', `unknown parameter "${key}"`, { candidates: Object.keys(params) });
+    }
+  }
+  for (const [name, spec] of Object.entries(params)) {
+    const v = input[name];
+    if (v === undefined) {
+      if (spec.required) throw new PbError('E_INPUT', `missing parameter "${name}"`, { fix: spec.desc });
+      if (spec.default !== undefined) out[name] = spec.default;
+      continue;
+    }
+    out[name] = coerce(name, spec, v);
+  }
+  return out;
+}

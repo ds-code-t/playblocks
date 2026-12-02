@@ -1,0 +1,25 @@
+// Lazy catalog of modules that contribute operations. Listing an op loads only
+// the module that owns it; `playblocks ops` loads them all (definitions are light,
+// heavy dependencies are imported inside handlers).
+import { type OpDef, Registry } from '../registry/index.ts';
+
+type Loader = () => Promise<{ ops: OpDef[] }>;
+
+export const MODULE_LOADERS: Record<string, Loader> = {
+  cli: () => import('./ops.ts'),
+};
+
+/** First op-name segment -> owning module. */
+export const PREFIX_OWNER: Record<string, string> = {
+  ops: 'cli',
+  run: 'cli',
+  doctor: 'cli',
+};
+
+export async function loadRegistry(opWords?: string[]): Promise<Registry> {
+  const reg = new Registry();
+  const owner = opWords?.length ? PREFIX_OWNER[opWords[0]] : undefined;
+  const keys = owner ? [...new Set(['cli', owner])] : Object.keys(MODULE_LOADERS);
+  for (const k of keys) reg.add(...(await MODULE_LOADERS[k]()).ops);
+  return reg;
+}

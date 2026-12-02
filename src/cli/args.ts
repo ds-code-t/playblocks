@@ -1,0 +1,95 @@
+// argv parsing for the playblocks command. Op names are resolved against the
+// registry before flags are parsed, so boolean flags never swallow a value.
+import type { Params } from '../registry/index.ts';
+
+export interface RawArgs {
+  words: string[];
+  flags: Map<string, string | true>;
+}
+
+export const GLOBAL_FLAGS = [
+  'mode',
+  'surface',
+  'verbose',
+  'pretty',
+  'fields',
+  'where',
+  'limit',
+  'next',
+  'budget',
+  'input',
+];
+const GLOBAL_BOOL = new Set(['verbose', 'pretty']);
+
+/** Split argv into leading words and flags. `params` tells which flags are boolean. */
+export function parseArgs(argv: string[], params: Params = {}): RawArgs {
+  const words: string[] = [];
+  const flags = new Map<string, string | true>();
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--') {
+      words.push(...argv.slice(i + 1));
+      break;
+    }
+    if (a.startsWith('--')) {
+      const eq = a.indexOf('=');
+      const key = (eq > 0 ? a.slice(2, eq) : a.slice(2)).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+      if (eq > 0) {
+        flags.set(key, a.slice(eq + 1));
+        continue;
+      }
+      const isBool = GLOBAL_BOOL.has(key) || params[key]?.type === 'boolean';
+      const nextArg = argv[i + 1];
+      if (isBool || nextArg === undefined || nextArg.startsWith('--')) flags.set(key, true);
+      else {
+        flags.set(key, nextArg);
+        i++;
+      }
+      continue;
+    }
+    words.push(a);
+  }
+  return { words, flags };
+}
+
+/** Longest op name formed by the leading words, e.g. ["config","show"] -> "config.show". */
+export function matchOp(
+  words: string[],
+  has: (name: string) => boolean,
+): { name: string; rest: string[] } | null {
+  for (let n = Math.min(words.length, 4); n > 0; n--) {
+    const name = words.slice(0, n).join('.');
+    if (has(name)) return { name, rest: words.slice(n) };
+  }
+  return null;
+}
+
+/** Map positional words and flags onto op params. */
+export function toInput(
+  params: Params,
+  rest: string[],
+  flags: Map<string, string | true>,
+): Record<string, unknown> {
+  const input: Record<string, unknown> = {};
+  const raw = flags.get('input');
+  const opTakesInput = 'input' in params;
+  if (typeof raw === 'string' && !opTakesInput) Object.assign(input, JSON.parse(raw));
+  const positional = Object.entries(params)
+    .filter(([, p]) => p.pos !== undefined)
+    .sort((a, b) => a[1].pos! - b[1].pos!);
+  for (let i = 0; i < rest.length; i++) {
+    const p = positional[i];
+    if (!p) {
+      input[`arg${i}`] = rest[i]; // rejected by validation with a clear message
+      continue;
+    }
+    // The last positional text param takes the remaining words.
+    if (i === positional.length - 1 && p[1].type === 'string') {
+      input[p[0]] = rest.slice(i).join(' ');
+      break;
+    }
+    input[p[0]] = rest[i];
+  }
+  for (const [k, v] of flags) if (!GLOBAL_FLAGS.includes(k) || (k === 'input' && opTakesInput)) input[k] = v;
+  return input;
+}

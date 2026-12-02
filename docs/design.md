@@ -273,3 +273,13 @@ Decisions made while building, recorded here so they stay reviewable.
 - `src/modules.json` is the module manifest: each module's side (`library` or `workbench`) and its allowed imports. `$root` is the package entry `src/index.ts`. The boundary check enforces it.
 - The license check reads `package-lock.json`, which records each package's license, and checks every non-dev package.
 - `package.json` is marked `"private": true` so nothing can be published by accident. Removing it is part of the future publish step that needs Dan's approval.
+
+### Phase 1: registry and CLI
+
+- Operation names are dotted (`config.show`); the CLI joins leading words (`playblocks config show`). Positional parameters are declared with `pos`; the last positional text parameter takes the remaining words, so sentences need no quoting.
+- The availability tag is called `on` in code (`on: ['library', 'cli', 'mcp', 'gui']`).
+- An operation is human-mode capable when its tags include `human` on both the input and view axes. A full surface runs such an operation in human mode unless `mode: full` is requested, so human mode stays the default.
+- The error envelope adds `retry` (boolean) next to `code`, `msg`, `fix`, and `candidates`, from the stable code table.
+- `where` supports `key=value`, `key!=value`, and `key~text` (case-insensitive contains), joined by commas. `next` is an offset cursor. `budget` counts reply characters; when it cuts the reply, the full items go to `.playblocks/out/<op>-<time>.json` and `trunc.file` points there.
+- The CLI surface defaults to `agent` (full). `--surface agent-human` or the `PLAYBLOCKS_SURFACE` environment variable locks a caller to human mode.
+- The `cli` module is on the workbench side: tests never import it.

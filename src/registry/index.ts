@@ -1,2 +1,28 @@
-// Operation registry. Filled in by Phase 1.
-export const MODULE = 'registry';
+// Operation registry: every operation is defined once with its schema and tags.
+// Surfaces (CLI, MCP, GUI, Library) are filters over the registry.
+export { ERROR_CODES, type ErrorCode, type ErrorInfo, PbError, toErrorInfo } from './errors.ts';
+export {
+  type Availability,
+  allows,
+  applyWhere,
+  defineOp,
+  type Effect,
+  type Envelope,
+  type InvokeOptions,
+  invoke,
+  isHumanOp,
+  type Mode,
+  type OpContext,
+  type OpDef,
+  type OpTags,
+  pickFields,
+  type ReadOptions,
+  Registry,
+  SURFACES,
+  type Surface,
+  surface,
+  type Tier,
+  tagString,
+  type View,
+} from './registry.ts';
+export { type Params, type ParamSpec, type ParamType, validate } from './schema.ts';

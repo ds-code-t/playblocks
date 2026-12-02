@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import type { Envelope } from '../registry/index.ts';
+import { matchOp, parseArgs, toInput } from './args.ts';
+import { main } from './main.ts';
+import { playwrightInRange } from './ops.ts';
+
+const run = async (argv: string[]) => {
+  const lines: string[] = [];
+  const env = await main(argv, { out: (l) => lines.push(l), cwd: process.cwd(), env: {} });
+  assert.equal(lines.length, 1);
+  assert.deepEqual(JSON.parse(lines[0]), env);
+  return env;
+};
+
+function assertEnvelope(env: Envelope) {
+  const allowed = new Set(['ok', 'op', 'ms', 'items', 'next', 'trunc', 'err']);
+  for (const k of Object.keys(env)) assert.ok(allowed.has(k), `unexpected key ${k}`);
+  assert.equal(typeof env.ok, 'boolean');
+  assert.equal(typeof env.op, 'string');
+  assert.equal(typeof env.ms, 'number');
+  if (env.ok) assert.ok(Array.isArray(env.items));
+  else assert.ok(env.err?.code && env.err.msg && typeof env.err.retry === 'boolean');
+}
+
+test('args: op matching, positionals, flags', () => {
+  const m = matchOp(['config', 'show', 'x'], (n) => n === 'config.show');
+  assert.deepEqual(m, { name: 'config.show', rest: ['x'] });
+  const a = parseArgs(['find', 'the', '"Save"', '--exact', '--limit', '2'], { exact: { type: 'boolean' } });
+  assert.deepEqual(a.words, ['find', 'the', '"Save"']);
+  assert.equal(a.flags.get('exact'), true);
+  assert.equal(a.flags.get('limit'), '2');
+  const input = toInput({ q: { type: 'string', pos: 0 } }, ['the', '"Save"'], a.flags);
+  assert.deepEqual(input, { q: 'the "Save"', exact: true });
+});
+
+test('every CLI reply matches the envelope', async () => {
+  for (const argv of [
+    [],
+    ['ops', '--fields', 'op'],
+    ['ops', '--surface', 'agent-human'],
+    ['ops', '--limit', '1'],
+    ['doctor'],
+    ['run', 'ops', '--input', '{"prefix":"doc"}'],
+    ['nope'],
+    ['ops', '--bogus', '1'],
+    ['run', 'missing.op'],
+    ['ops', '--surface', 'zzz'],
+  ]) {
+    assertEnvelope(await run(argv));
+  }
+});
+
+test('ops lists tags compactly and run forwards', async () => {
+  const env = await run(['ops', 'doctor']);
+  assert.deepEqual(env.items, [
+    {
+      op: 'doctor',
+      tags: 'in:c view:f on:cli,mcp,gui read',
+      summary: 'Check Node, Playwright, browsers and the working directory',
+    },
+  ]);
+  const r = await run(['run', 'ops', '--input', '{"prefix":"doctor"}']);
+  assert.equal((r.items as { op: string }[])[0].op, 'doctor');
+  const human = await run(['ops', '--surface', 'agent-human']);
+  assert.ok(!(human.items as { op: string }[]).some((o) => o.op === 'doctor'));
+});
+
+test('unknown op gives candidates; exit code from bin', () => {
+  const r = spawnSync(process.execPath, [join(import.meta.dirname, 'bin.ts'), 'doctr'], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  const env = JSON.parse(r.stdout);
+  assert.equal(env.err.code, 'E_UNKNOWN_OP');
+});
+
+test('playwright supported range', () => {
+  assert.ok(playwrightInRange('1.50.0'));
+  assert.ok(playwrightInRange('1.65.2'));
+  assert.ok(!playwrightInRange('1.49.1'));
+  assert.ok(!playwrightInRange('2.0.0'));
+});
