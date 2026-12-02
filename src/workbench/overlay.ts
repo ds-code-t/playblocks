@@ -178,7 +178,15 @@ export function installOverlay(): void {
       lost?: boolean;
     }[],
     pointing: false,
-    recording: false,
+    // Recording survives a reload at once: before the Workbench's state arrives, the first keys
+    // on the new page were not recorded (1 in 8 runs in the Windows HCR, round 4).
+    recording: (() => {
+      try {
+        return sessionStorage.getItem('__pb_rec') === '1';
+      } catch {
+        return false;
+      }
+    })(),
     control: '' as string,
     walkTarget: '' as string,
     walkAction: '' as string,
@@ -581,6 +589,9 @@ export function installOverlay(): void {
         state.msgs = msg.messages ?? state.msgs;
         state.control = msg.control ?? state.control;
         state.recording = !!msg.recording;
+        try {
+          sessionStorage.setItem('__pb_rec', state.recording ? '1' : '');
+        } catch {}
         $('pb-rec').classList.toggle('on', state.recording);
         $('pb-rec').textContent = state.recording ? 'Stop recording' : 'Record';
         $('pb-who').textContent = state.control ? `${state.control} drives` : '';

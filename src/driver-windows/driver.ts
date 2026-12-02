@@ -105,10 +105,12 @@ export class WindowsDriver implements Driver {
 
   /**
    * Type text and check that the element got exactly that text. A busy app can drop keys or
-   * read Shift late (R1b, R1c in the Windows HCR run), so the text goes in chunks; after each,
-   * the element's value is read back. Wrong or missing characters are removed with Backspace
-   * and typed again, more slowly. If the text still does not arrive, act fails and says how much
-   * did. Elements with no readable value (a calculator display) are typed into unchecked.
+   * read Shift late (R1b, R1c in the Windows HCR run), so the value is read back after typing.
+   * The text goes in large chunks at full speed while the read-back matches (most text arrives
+   * whole); when it does not, wrong or missing characters are removed with Backspace and the rest
+   * is typed in smaller, slower chunks, speeding up again after a clean chunk. If the text still
+   * does not arrive, act fails and says how much did. Elements with no readable value (a
+   * calculator display) are typed into unchecked.
    */
   async #typeChecked(rid: string, text: string): Promise<void> {
     const b = this.backend;
@@ -141,7 +143,7 @@ export class WindowsDriver implements Driver {
       return v.slice(head, v.length - tail);
     };
     let done = 0;
-    let size = 64;
+    let size = 1000;
     let slow = 0;
     let retries = 0;
     while (done < want.length) {
@@ -163,6 +165,10 @@ export class WindowsDriver implements Driver {
       }
       if (mid === goal) {
         done = goal.length;
+        // A clean chunk: speed up again.
+        size = Math.min(1000, size * 2);
+        slow = Math.max(0, slow - 1);
+        retries = 0;
         continue;
       }
       if (mid === undefined)
@@ -179,7 +185,7 @@ export class WindowsDriver implements Driver {
         );
       if (mid.length > k) await b.type('\b'.repeat(mid.length - k), { slow: 1 });
       done = k;
-      size = Math.max(8, Math.floor(size / 2));
+      size = Math.max(8, Math.floor(size / 4));
       slow = Math.min(3, slow + 1);
     }
   }

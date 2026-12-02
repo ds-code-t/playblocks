@@ -290,3 +290,19 @@ test('quoted values keep backslashes that do not escape a quote', () => {
   const b = parseSentence('enter "a\\nb" into the "Path" Textbox').actions[0];
   assert.equal(b.value, 'a\\nb');
 });
+
+test('" _ " separates two phrases wherever they would run together, and is written back as typed', () => {
+  const p = parseSentence('click the "Save" Button _ ensure the "Saved" Text is visible');
+  assert.deepEqual(
+    p.actions.map((a) => a.verb),
+    ['click', 'assert'],
+  );
+  assert.equal(
+    writeSentence(p.actions, p.raw, p.actions),
+    'click the "Save" Button _ ensure the "Saved" Text is visible',
+  );
+  // Inside quotes an underscore is text.
+  assert.equal(parseSentence('enter "a _ b" into the "Name" Textbox').actions[0].value, 'a _ b');
+  // A blank template value cannot become a separator: values resolve after the split.
+  assert.equal(parseSentence('enter "{{x}}" into the "Name" Textbox').actions.length, 1);
+});

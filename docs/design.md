@@ -72,6 +72,9 @@ Dropped from pickleball: about 20 `~DIRECTIVE;` conversions, merge and unresolve
   - checks (`ensure`, `verify`)
   - `save "x" as "name"`
   - chained phrases and `it`
+- The spec stores each reusable step as its plain sentence (Dan, 2026-12-02); the Workbench blocks are a view of it and write unchanged phrases back exactly as typed.
+- ` _ ` (an underscore with spaces around it) is an optional separator that always ends a phrase, for where two phrases could run together. Inside quotes or `{{ }}` it is text. A sentence is split before its templates resolve, so a resolved value (even an empty one) never becomes syntax.
+- The grammar's symbols live in one place in code (`SYMBOLS` in `src/steps/grammar.ts`, served by `phrases.schema`), not per project, so a spec means the same thing in every project.
 - Element categories map onto Playwright role locators. Projects can register their own categories.
 - Conditions and loops are ordinary TypeScript, which is also what the visual editor generates. Pickleball's in-sentence conditions and block conditionals are dropped.
 - `playblocks parse "<sentence>"` prints the structured plan. The visual editor shows the same plan when a step block is expanded.

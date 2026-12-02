@@ -106,3 +106,9 @@ A separate review read the whole change set cold. Everything below was fixed, te
 - **Multi-line `pb()` for bookmark** and `keys.rename` are the two remaining "not built yet" items in the data model.
 - **Pill layer order by dragging** and **level-by-level nested pill resolution** in the log view.
 - **Attended Windows checks** for desktop picture operands (33) and the 9 Windows HCR tests.
+
+## Reviewed with Dan (voice, 2026-12-02 midday)
+
+- **10 (sentences stay the spec format): kept.** Added: ` _ ` as an optional phrase separator (built, `SYMBOLS.separator`), and the grammar's symbols in one place in code, not configurable per project.
+- **13 (unknown subjects are errors): asked, waiting for Dan's answer.**
+- Items 15, 18, 37, 38 and 50 to 53 still to go through.

@@ -436,6 +436,17 @@ New in round 3, fixed after it:
 - Round 4 retest: the R1 matrix on a real Notepad (`a!b?c(d)e`, `Hello World ABC xyz QwErTy`, `"q" {r} _s_ +t+`, 1000 and 2000 characters with spaces, `café 中文 ok 😀`), a forced failure message, N8, N9 with a long chat, N4b, CapsLock, and a window title with accents in `snap`.
 - Small: `--key CapsLock` (and NumLock, ScrollLock, PrintScreen, Pause) works on the desktop, and an unknown key name is an error (it was typed as letters); the error `op` names the op (`ask`, not `ask.x`); a call waiting on a host that stops gets E_STATE "the session host stopped while this call was waiting".
 
+### Results: round 4, 2026-12-02, commit ebd47e0
+
+Grok Bot, same PC, 12:10 to 13:15 MST, about 120 typing runs read back independently: every one exact, and `act` failed loudly (E_STATE with the count) when the field was changed under it. Fixed and confirmed: R1b, R1c (every US-layout symbol, shifted and not, Caps Lock on and off), R1d (accents, CJK, emoji, symbols, both directions including window titles), N1, N2, N3, N4, N4b, N5, N6, N7, N9 (5 of 5 first clicks answered), Calculator, W01, W02, W03, W07, W08, W09 HCR-18, 25, 28. Two round 3 items were the test harness, not PlayBlocks: "quotes vanish" (PowerShell 5.1 drops inner quotes) and N8 (the helper split `cdp` text on spaces).
+
+Fixed after round 4:
+
+- `--key CapsLock`, NumLock and ScrollLock replied ok and did nothing (SendKeys restores the lock keys); they are now real key presses.
+- Long mixed text was exact but slow (2000 characters 30 to 46 s, 5000 characters 79 to 108 s). Typing now starts with 1000-character chunks at full speed and a read-back after each; only a chunk that fails is retyped smaller and slower, and the next clean chunk speeds up again. Shift stays down across a run of shifted characters instead of being pressed for each one.
+- An unknown key name in a browser session was E_INTERNAL; it is now E_INPUT, as on the desktop.
+- Possible recorder flake (the first `enter` after a reload missed once in 8 runs): the panel read the recording flag only when the Workbench's state arrived after the reload. It now keeps the flag in the page's sessionStorage (key `__pb_rec`) and reads it at once.
+
 **PB-HCR-W01 Notepad through the agent ops (A)** — from HCR-72; plan Phase 12
 - Steps: A: `session start --app notepad.exe`, `snap`, `act type the "Text editor" Document --text hello` (use the target `snap` shows), `act click the "File" MenuItem`, `snap` (menu items now listed), `act press page --key Escape`, `screenshot w01.png`, `session stop`.
 - Pass: `snap` lists the window, menu bar, and document; the text appears in Notepad (Dan); after the File click the menu items appear in the next snap (or as reachable with an expand step before it); the screenshot is the Notepad window; `session stop` returns. Record what happens to Notepad on stop (still open with unsaved text, or a save prompt).

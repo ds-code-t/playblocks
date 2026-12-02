@@ -71,28 +71,37 @@ public static class PbInput {
   public static void TypeText(string s, IntPtr target, int slow) {
     uint pid; IntPtr hkl = GetKeyboardLayout(GetWindowThreadProcessId(target, out pid));
     bool caps = (GetKeyState(0x14) & 1) != 0;
-    int batch = slow == 0 ? 8 : 2, gap = slow == 0 ? 1 : 2 * slow, shiftGap = 4 + 8 * slow;
+    int batch = slow == 0 ? 16 : 2, gap = slow == 0 ? 1 : 2 * slow, shiftGap = 3 + 8 * slow;
     var list = new System.Collections.Generic.List<INPUT>();
     ushort ssc = (ushort)MapVirtualKeyEx(0x10, 0, hkl);
+    // Shift stays down across a run of shifted characters ("ABC", "!?"), with a pause after
+    // pressing and before releasing it, so an app that is behind still sees it for each key.
+    bool held = false;
     for (int k = 0; k < s.Length; k++) {
       char c = s[k];
       if (c == '\r') continue;
-      if (c == '\n' || c == '\t' || c == '\b') {
+      bool plainKey = c == '\n' || c == '\t' || c == '\b';
+      short r = plainKey || char.IsSurrogate(c) ? (short)-1 : VkKeyScanEx(c, hkl);
+      int vk = r & 0xff, mods = (r >> 8) & 0xff;
+      bool dead = r != -1 && (MapVirtualKeyEx((uint)vk, 2, hkl) & 0x80000000) != 0;
+      bool keyed = r != -1 && (mods & 6) == 0 && !dead;
+      bool shift = keyed && (mods & 1) != 0;
+      if (keyed && caps && char.IsLetter(c)) shift = !shift;
+      if (held && !shift) {
+        Send(list, batch, gap); System.Threading.Thread.Sleep(shiftGap);
+        list.Add(Key(0x10, ssc, 2)); Send(list, 1, gap); held = false;
+      }
+      if (plainKey) {
         ushort key = c == '\n' ? (ushort)0x0D : c == '\t' ? (ushort)0x09 : (ushort)0x08;
         list.Add(Key(key, 0, 0)); list.Add(Key(key, 0, 2)); continue;
       }
-      short r = char.IsSurrogate(c) ? (short)-1 : VkKeyScanEx(c, hkl);
-      int vk = r & 0xff, mods = (r >> 8) & 0xff;
-      bool dead = r != -1 && (MapVirtualKeyEx((uint)vk, 2, hkl) & 0x80000000) != 0;
-      if (r != -1 && (mods & 6) == 0 && !dead) {
-        bool shift = (mods & 1) != 0;
-        if (caps && char.IsLetter(c)) shift = !shift;
+      if (keyed) {
+        if (shift && !held) {
+          Send(list, batch, gap);
+          list.Add(Key(0x10, ssc, 0)); Send(list, 1, shiftGap); held = true;
+        }
         ushort sc = (ushort)MapVirtualKeyEx((uint)vk, 0, hkl);
-        if (!shift) { list.Add(Key((ushort)vk, sc, 0)); list.Add(Key((ushort)vk, sc, 2)); continue; }
-        Send(list, batch, gap);
-        list.Add(Key(0x10, ssc, 0)); Send(list, 1, shiftGap);
-        list.Add(Key((ushort)vk, sc, 0)); list.Add(Key((ushort)vk, sc, 2)); Send(list, 2, shiftGap);
-        list.Add(Key(0x10, ssc, 2)); Send(list, 1, gap);
+        list.Add(Key((ushort)vk, sc, 0)); list.Add(Key((ushort)vk, sc, 2));
         continue;
       }
       Send(list, batch, gap);
@@ -102,7 +111,13 @@ public static class PbInput {
       Send(list, 4, 0);
       System.Threading.Thread.Sleep(25 + 15 * slow);
     }
+    if (held) { Send(list, batch, gap); System.Threading.Thread.Sleep(shiftGap); list.Add(Key(0x10, ssc, 2)); }
     Send(list, batch, gap);
+  }
+  // Press and release one virtual key (Caps Lock, Num Lock, Scroll Lock: SendKeys puts these back).
+  public static void Tap(ushort vk) {
+    var list = new System.Collections.Generic.List<INPUT>();
+    list.Add(Key(vk, 0, 0)); list.Add(Key(vk, 0, 2)); Send(list, 2, 0);
   }
   public static uint PidOf(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return p; }
   // Bring a window to the front. Windows refuses SetForegroundWindow from a background process,
@@ -254,6 +269,7 @@ while ($true) {
       'text' { Front; [PbInput]::TypeText([string]$a.text, $RootH, [int]$a.slow) }
       'value' { $res.result = ValueOf $cache[$a.id] }
       'front' { Front }
+      'tap' { Front; [PbInput]::Tap([uint16]$a.vk) }
       'hasFocus' { $res.result = [bool]$cache[$a.id].Current.HasKeyboardFocus }
       'setValue' { (Pat $cache[$a.id] ([System.Windows.Automation.ValuePattern]::Pattern)).SetValue($a.value) }
       'focus' { $cache[$a.id].SetFocus() }
@@ -310,15 +326,14 @@ const KEY_NAMES: Record<string, string> = {
   right: '{RIGHT}',
   space: ' ',
   insert: '{INSERT}',
-  capslock: '{CAPSLOCK}',
-  numlock: '{NUMLOCK}',
-  scrolllock: '{SCROLLLOCK}',
   printscreen: '{PRTSC}',
   pause: '{BREAK}',
   pgup: '{PGUP}',
   pgdn: '{PGDN}',
   del: '{DELETE}',
 };
+
+const LOCK_KEYS: Record<string, number> = { capslock: 0x14, numlock: 0x90, scrolllock: 0x91 };
 
 /** "Control+Shift+S" -> "^+s", "Enter" -> "{ENTER}", "F5" -> "{F5}". */
 export function sendKeysChord(chord: string): string {
@@ -333,7 +348,7 @@ export function sendKeysChord(chord: string): string {
   // typed as the letters "capslock").
   if (!named && [...key].length !== 1)
     throw new PbError('E_INPUT', `unknown key "${key}"`, {
-      candidates: [...Object.keys(KEY_NAMES), 'F1-F24', 'a single character'],
+      candidates: [...Object.keys(KEY_NAMES), ...Object.keys(LOCK_KEYS), 'F1-F24', 'a single character'],
     });
   const k = named ?? sendKeysText(key.toLowerCase());
   return mods + k;
@@ -448,7 +463,10 @@ export class PowerShellUiaBackend implements UiaBackend {
     await this.request('front', {});
   }
   async keys(chord: string) {
-    await this.request('keys', { keys: sendKeysChord(chord) });
+    // The lock keys go as real key presses: SendKeys restores their state after sending.
+    const lock = LOCK_KEYS[chord.trim().toLowerCase()];
+    if (lock) await this.request('tap', { vk: lock });
+    else await this.request('keys', { keys: sendKeysChord(chord) });
   }
   async setValue(id: string, value: string) {
     await this.request('setValue', { id, value });

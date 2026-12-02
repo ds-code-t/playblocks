@@ -520,7 +520,20 @@ export function registerSentence(name: string, pattern: RegExp, opts: { override
 // ---------- splitting ----------
 
 /**
- * Split a sentence into phrases at ", then", " then", " and then", " and <verb>", and a bare
+ * The grammar's own symbols, in one place: the parser, the writer, the Workbench blocks and
+ * the docs read them from here (also served by phrases.schema).
+ */
+export const SYMBOLS = {
+  /** Ends a phrase where two could run together: `click the "A" Button _ click the "B" Link`. */
+  separator: ' _ ',
+  /** Quotes around values (also “ ”). */
+  quotes: ['"', "'", '“'],
+  /** Templates inside values: {{key}}, {{file:key}}, {{key | fn}}. */
+  template: ['{{', '}}'],
+} as const;
+
+/**
+ * Split a sentence into phrases at " _ ", ", then", " then", " and then", " and <verb>", and a bare
  * "," before a verb or a subject, outside quotes. Returns the phrases and the joiners as typed.
  */
 export function splitWithJoins(sentence: string): { phrases: string[]; joins: string[] } {
@@ -558,6 +571,16 @@ export function splitWithJoins(sentence: string): { phrases: string[]; joins: st
       continue;
     }
     const rest = s.slice(i);
+    // " _ " (an underscore with spaces around it) always ends a phrase: a separator for when two
+    // phrases could run together. It is kept as the joiner, so the sentence is written back as typed.
+    const sep = /^\s+_\s+/.exec(rest);
+    if (sep && cur.trim()) {
+      phrases.push(cur.trim());
+      joins.push(sep[0]);
+      cur = '';
+      i += sep[0].length;
+      continue;
+    }
     const m = /^(,\s*and then\s+|,\s*then\s+|\s+and then\s+|\s+then\s+|,\s*and\s+|\s+and\s+|,\s*)/i.exec(
       rest,
     );
@@ -1212,6 +1235,7 @@ export function schema() {
     states: CHECK_STATES,
     ops: OPS,
     saveTargets: SAVE_TARGETS,
+    symbols: SYMBOLS,
     actors: actorNames(),
     phrases: phraseTable(),
   };

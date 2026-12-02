@@ -103,8 +103,17 @@ export class BrowserDriver implements Driver {
   async act(ref: string, a: Action): Promise<void> {
     const page = this.page;
     const timeout = this.timeout;
+    // An unknown key name is the caller's mistake (E_INPUT), as on the desktop, not an internal error.
+    const press = (key: string) =>
+      page.keyboard.press(key).catch((e: Error) => {
+        if (/Unknown key/i.test(e.message))
+          throw new PbError('E_INPUT', `unknown key "${key}"`, {
+            fix: 'use a key name such as Enter, Tab, Escape, Backspace, Delete, ArrowDown, PageDown, F5, Control+A, or one character',
+          });
+        throw e;
+      });
     if (a.name === 'press' && ref === 'page') {
-      await page.keyboard.press(a.key ?? 'Enter');
+      await press(a.key ?? 'Enter');
       return;
     }
     const el = await this.handle(ref);
@@ -132,7 +141,7 @@ export class BrowserDriver implements Driver {
         return el.fill(a.text ?? '', { timeout });
       case 'press':
         await el.focus();
-        await page.keyboard.press(a.key ?? 'Enter');
+        await press(a.key ?? 'Enter');
         return;
       case 'select':
         await el.selectOption(
