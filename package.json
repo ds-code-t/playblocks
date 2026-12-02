@@ -1,0 +1,47 @@
+{
+  "name": "playblocks",
+  "version": "0.0.0",
+  "description": "Reusable steps, templating, scoped data, run records, and an agent-ready Workbench for Playwright test suites.",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ds-code-t/playblocks.git"
+  },
+  "files": ["dist", "README.md", "LICENSE"],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "playblocks": "./dist/cli/bin.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "biome check src scripts",
+    "format": "biome check --write src scripts",
+    "test:unit": "node --test --test-reporter=dot \"src/**/*.test.ts\" \"scripts/**/*.test.ts\"",
+    "check:boundaries": "node scripts/check-boundaries.ts",
+    "check:licenses": "node scripts/check-licenses.ts",
+    "check": "npm run typecheck && npm run lint && npm run check:boundaries && npm run check:licenses && npm run test:unit"
+  },
+  "peerDependencies": {
+    "@playwright/test": ">=1.50.0 <2"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@playwright/test": "1.65.2",
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3"
+  }
+}

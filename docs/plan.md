@@ -19,6 +19,16 @@ Build bottom-up. Each phase works and is tested on its own before a later phase 
 
 Done when: an empty module passes every check in CI, and a deliberate boundary or license violation fails it.
 
+### Phase 0 detailed scope
+
+- Tooling: TypeScript 5.9 (type check and build), Biome (lint and format, one dependency), Node's built-in test runner. Source files import each other with `.ts` extensions; Node 22 runs them directly through type stripping, and the build rewrites the extensions to `.js` in `dist/`. Only erasable TypeScript syntax is allowed (no enums, no parameter properties).
+- `src/modules.json` lists every module with its side (`library` or `workbench`) and the modules it may import.
+- `scripts/check-boundaries.ts` fails when a file imports another module's internals instead of its `index.ts`, when a module imports a module it has not declared, when a library module imports a workbench module, or when declared dependencies form a cycle.
+- `scripts/check-licenses.ts` walks the installed production dependency tree and fails on any license outside MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, or a combination of those.
+- Both checkers have unit tests that run them against fixture trees with a deliberate violation and expect failure.
+- The first module, `registry`, starts empty with `index.ts`, `README.md`, and a test.
+- `npm run check` runs every check. A GitHub Actions workflow runs it on every push and pull request on Node 22 and 24.
+
 ## Phase 1: Operation registry and CLI
 
 - The registry: each operation is defined once with its schema and tags.

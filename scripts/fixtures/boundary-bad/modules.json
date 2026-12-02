@@ -1,0 +1,1 @@
+{ "a": { "side": "library", "deps": [] }, "b": { "side": "library", "deps": ["a"] }, "w": { "side": "workbench", "deps": ["a"] } }

@@ -1,0 +1,4 @@
+{
+  "$root": { "side": "library", "deps": ["registry"] },
+  "registry": { "side": "library", "deps": [] }
+}

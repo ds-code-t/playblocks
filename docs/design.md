@@ -1,6 +1,6 @@
 # PlayBlocks design decisions
 
-Status: agreed direction, not implementation. `AGENTS.md` holds the guiding principles and wins where this file disagrees. `docs/plan.md` holds the build order.
+Status: agreed direction, being implemented phase by phase (see `docs/plan.md`). `AGENTS.md` holds the guiding principles and wins where this file disagrees. `docs/plan.md` holds the build order.
 
 Pickleball (`3.0.0` at `7f2abc0`) was used only as a concept reference. Each section notes what was kept and what was deliberately dropped.
 
@@ -260,3 +260,16 @@ A person and any AI agent in the consumer project (any agent that can use a CLI 
 - Desktop apps use the separate chat window first. Overlays on desktop apps come later through a transparent overlay window driven by the desktop driver.
 
 Kept from pickleball: chat in the page or a popup, question cards, read receipts, the visual placement components, guides, checklists, a UI catalog with batch apply, and one actor driving input at a time. Dropped: separate channels and cursors per surface, and per-component special cases.
+
+## Implementation decisions
+
+Decisions made while building, recorded here so they stay reviewable.
+
+### Phase 0: tooling
+
+- TypeScript 5.9 for type checking and the build. Source imports use `.ts` extensions, Node 22.18+ runs source directly through type stripping (tests need no build or loader), and `tsc` rewrites the extensions to `.js` in `dist/`. Because of this, only erasable syntax is allowed (`erasableSyntaxOnly`): no enums, namespaces, or parameter properties. The minimum Node version is therefore 22.18.
+- Biome is the linter and formatter: one dependency instead of ESLint plus plugins.
+- Unit tests use Node's built-in `node:test`. No test framework dependency.
+- `src/modules.json` is the module manifest: each module's side (`library` or `workbench`) and its allowed imports. `$root` is the package entry `src/index.ts`. The boundary check enforces it.
+- The license check reads `package-lock.json`, which records each package's license, and checks every non-dev package.
+- `package.json` is marked `"private": true` so nothing can be published by accident. Removing it is part of the future publish step that needs Dan's approval.

@@ -2,7 +2,7 @@
 
 This repository is the source of truth for PlayBlocks. Read this file first.
 
-There is no product implementation in this repository yet. Do not invent architecture. Describe only what is currently in the repository. The guiding principles below were agreed with Dan and govern every design decision.
+PlayBlocks is being implemented phase by phase following `docs/plan.md`. The "Current state" section below describes what exists. Do not invent architecture beyond the design documents. The guiding principles below were agreed with Dan and govern every design decision.
 
 ## What PlayBlocks is
 
@@ -42,7 +42,7 @@ Each surface is a filter over the registry. An agent surface takes everything. A
 
 ## Agreed design decisions
 
-These decisions follow from the principles. They are agreed direction, not implementation. Nothing here is built yet.
+These decisions follow from the principles. See "Current state" for which parts are built.
 
 ### Packaging and setup
 
@@ -77,10 +77,19 @@ Reusable steps are sentences passed to a PlayBlocks function, for example `pb('c
 - Business entities (account numbers, case IDs, test users) are recorded with one call or step and are linked automatically to the current run, test, and step. Errors are queryable entities too. Secrets are never stored in clear text.
 - There is one dashboard. The same code runs locally against the user's own records and hosted (for example on GitHub Pages or a shared server) against records sent by many users. Nothing is implemented twice. A local dashboard can also read from a shared one. The dashboard includes a live, rewindable timeline and filtering by tag, entity, error, and run.
 
+## Current state
+
+Built and tested phases are listed in `CHANGELOG.md`. Working rules for this repository:
+
+- Node 22.18 or later. `npm install`, then `npm run check` runs type check, lint (Biome), the module boundary check, the license check, and unit tests (`node:test`, run straight from TypeScript source).
+- Every module lives in `src/<module>/` with `index.ts` (its only public interface), `README.md`, and `*.test.ts` files. `src/modules.json` declares each module's side (`library` or `workbench`) and the modules it may import. Import other modules only through their `index.ts`, with `.ts` extensions.
+- Only erasable TypeScript syntax: no enums, namespaces, or parameter properties.
+- Runtime dependencies must be MIT, Apache-2.0, BSD, or ISC; `npm run check:licenses` enforces it.
+
 ## Design and plan documents
 
 - `docs/design.md` records the detailed design decisions: naming, license, dependencies, package layout, operation registry, configuration, data scoping, templating (`{{...}}`), reusable steps, drivers (Windows first), composite snapshots, run records, the static dashboard, and the Workbench.
-- `docs/plan.md` records the bottom-up build plan. Before each phase starts, write out its detailed scope there and review it with Dan.
+- `docs/plan.md` records the bottom-up build plan. Before each phase starts, write out its detailed scope there. Dan pre-approved the scopes for the 2026-12-01 build of Phases 0 to 11; later changes in scope are reviewed with him.
 - This file wins where those documents disagree with it.
 
 ## Component reference

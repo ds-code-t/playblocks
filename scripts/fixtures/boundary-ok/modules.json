@@ -1,0 +1,1 @@
+{ "$root": { "side": "library", "deps": ["a", "b"] }, "a": { "side": "library", "deps": [] }, "b": { "side": "library", "deps": ["a"] } }
