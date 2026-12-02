@@ -445,6 +445,7 @@ Added 2026-12-02 when Dan asked for the reusable steps to be built overnight. Th
 ### Phase 24: Full regression
 
 - Run 2026-12-02 overnight after Phases 22, 23 and 25: every check and unit test, and all 44 end-to-end tests (42 pass, 2 skipped without database servers locally; the database tests run in CI), pass locally; CI on Ubuntu (Node 22 and 24) and Windows is green. Windows CI found one path-separator bug (the data view), fixed. A review of pickleball's regression suites produced `docs/regression/hcr.md` (PB-HCR) and three new end-to-end tests; one bug it found (the agent's own input counted as the person's) is fixed. Still open: the attended Windows checks.
+- Second pass the same night: a fresh-eyes review of the whole change set found 16 defects (actor secrets, prototype keys in `keys.write`, history indexing across tests, shared layer objects, apostrophes and backslashes, the log view picking the wrong run, and others), all fixed with tests (review doc items 56–71). The full regression was rerun green locally and in CI.
 
 - Run every check, unit test and end-to-end test in CI on Ubuntu (Node 22 and 24) and Windows, plus the attended Windows checks on Dan's PC.
 - Fix anything found, then update `README.md`, `docs/design.md` and `CHANGELOG.md`.
