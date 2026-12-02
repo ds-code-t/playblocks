@@ -64,6 +64,26 @@
   <div id="query-ws"></div>
   <p><code id="query-text"></code> <span id="query-note" class="muted"></span></p>
   <menu><button type="button" id="query-check">Check on the session</button><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok">OK</button></menu></form></dialog>
+<dialog id="pill-dialog"><form method="dialog"><h3>Value</h3>
+  <label>Type <select id="pill-kind">
+    <option value="text">text</option><option value="number">number</option><option value="bool">true / false</option>
+    <option value="empty">empty</option><option value="reference">key (reference)</option><option value="function">function</option>
+    <option value="list">list</option><option value="object">object</option></select></label>
+  <label>Value <input id="pill-value" spellcheck="false"></label>
+  <fieldset id="pill-ref"><legend>Key options</legend>
+    <div id="pill-layers"></div>
+    <label>Gives back <select id="pill-pick">
+      <option value="">the latest value</option><option value="all">every saved value (a list)</option>
+      <option value="first">the first value</option><option value="lastNonEmpty">the latest non-empty value</option>
+      <option value="firstNonEmpty">the first non-empty value</option><option value="firstNumber">the first number</option>
+      <option value="count">how many values</option></select></label>
+    <button type="button" id="pill-data">Open the data</button></fieldset>
+  <p><code id="pill-text"></code></p>
+  <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok">OK</button></menu></form></dialog>
+<dialog id="data-dialog"><form method="dialog"><h3 id="data-title">Data</h3>
+  <p id="data-note" class="muted"></p><textarea id="data-text" spellcheck="false" readonly></textarea>
+  <menu><button type="button" id="data-unlock">Unlock to edit the file</button><button type="button" id="data-copy">Make a local copy</button>
+  <button type="submit" value="cancel">Close</button><button type="submit" id="data-save" value="save" hidden>Save to the file</button></menu></form></dialog>
 <script src="vendor/codemirror.js"></script>
 <script src="vendor/lit.js"></script>
 <script src="api.js"></script>

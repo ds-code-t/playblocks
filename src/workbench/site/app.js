@@ -88,6 +88,136 @@
     weight: 1,
   });
 
+  // ---- pills: edit a value, its type, its layers, and how it comes back ----
+  const LAYERS = ['override', 'step', 'test', 'run', 'steps', 'file'];
+  function pillParts(t) {
+    const kind = window.pbBlocks.pillKind(t);
+    if (kind === 'text') return { kind, value: t, layers: [], pick: '' };
+    let x = t.trim().slice(2, -2).trim();
+    let pick = '';
+    const pm = /^(.*?)\s*\|\s*(all|first|lastNonEmpty|firstNonEmpty|firstNumber|count)$/.exec(x);
+    if (pm) [, x, pick] = pm;
+    let layers = [];
+    const lm = /^([a-z][a-z0-9-]*(?:\s*,\s*[a-z][a-z0-9-]*)*)\s*:(.*)$/.exec(x);
+    if (lm?.[1].split(',').every((l) => LAYERS.includes(l.trim()))) {
+      layers = lm[1].split(',').map((l) => l.trim());
+      x = lm[2].trim();
+    }
+    return { kind: kind === 'pinned' ? 'reference' : kind, value: x, layers, pick };
+  }
+  function pillText({ kind, value, layers, pick }) {
+    if (kind === 'text') return value;
+    if (kind === 'reference') {
+      const pre = layers.length && layers.length < LAYERS.length ? `${layers.join(',')}:` : '';
+      return `{{${pre}${value}${pick ? ` | ${pick}` : ''}}}`;
+    }
+    if (kind === 'empty') return '{{null}}';
+    return `{{${value}}}`;
+  }
+  function editPill(block) {
+    const st = pillParts(block.text_);
+    const dlg = $('#pill-dialog');
+    const sync = () => {
+      $('#pill-ref').hidden = st.kind !== 'reference';
+      $('#pill-text').textContent = pillText(st);
+    };
+    $('#pill-kind').value = st.kind;
+    $('#pill-value').value = st.value;
+    $('#pill-pick').value = st.pick;
+    draw(
+      html`${LAYERS.map(
+        (l) =>
+          html`<label><input type="checkbox" .checked=${!st.layers.length || st.layers.includes(l)} @change=${(
+            e,
+          ) => {
+            const on = LAYERS.filter((x) =>
+              x === l ? e.target.checked : !st.layers.length || st.layers.includes(x),
+            );
+            st.layers = on.length === LAYERS.length ? [] : on;
+            sync();
+          }}> ${l}</label>`,
+      )}`,
+      $('#pill-layers'),
+    );
+    $('#pill-kind').onchange = () => {
+      st.kind = $('#pill-kind').value;
+      sync();
+    };
+    $('#pill-value').oninput = () => {
+      st.value = $('#pill-value').value;
+      sync();
+    };
+    $('#pill-pick').onchange = () => {
+      st.pick = $('#pill-pick').value;
+      sync();
+    };
+    $('#pill-data').onclick = () =>
+      openData(st.value.split('.')[0], (copy) => {
+        st.kind = 'object';
+        st.value = JSON.stringify(copy);
+        $('#pill-kind').value = 'object';
+        $('#pill-value').value = st.value;
+        sync();
+      });
+    sync();
+    dlg.returnValue = '';
+    dlg.showModal();
+    dlg.onclose = () => {
+      if (dlg.returnValue === 'ok') block.setPill_(pillText(st));
+    };
+  }
+  /** The data a key points to: locked by default; unlock to edit the file, or copy it here. */
+  async function openData(key, onCopy) {
+    const dlg = $('#data-dialog');
+    try {
+      const [d] = await call('keys.show', { key });
+      const [w] = await call('keys.where', { key });
+      $('#data-title').textContent = `Data: ${key}`;
+      $('#data-note').textContent = `From ${d.file}. Used in ${w.used.length} place(s)${
+        w.used.length
+          ? `: ${w.used
+              .slice(0, 4)
+              .map((u) => `${u.file}:${u.line}`)
+              .join(', ')}`
+          : ''
+      }. Locked: unlock to edit the file for everyone, or make a local copy for this step.`;
+      const ta = $('#data-text');
+      ta.value = JSON.stringify(d.value, null, 2);
+      ta.readOnly = true;
+      $('#data-save').hidden = true;
+      $('#data-unlock').onclick = () => {
+        ta.readOnly = false;
+        $('#data-save').hidden = false;
+        ta.focus();
+      };
+      $('#data-copy').onclick = () => {
+        onCopy?.(JSON.parse(ta.value));
+        dlg.close('copy');
+      };
+      dlg.returnValue = '';
+      dlg.showModal();
+      dlg.onclose = async () => {
+        if (dlg.returnValue !== 'save') return;
+        try {
+          await call('keys.write', { path: key, value: JSON.parse(ta.value) });
+          status(`Saved ${key} to ${d.file}`);
+        } catch (e) {
+          status(e.message, true);
+        }
+      };
+    } catch (e) {
+      status(e.message, true);
+    }
+  }
+  ws.addChangeListener((e) => {
+    if (e.type === Blockly.Events.CLICK && e.blockId) {
+      const b = ws.getBlockById(e.blockId);
+      if (b?.type === 'pb_pill') editPill(b);
+    }
+  });
+  window.pbEditPill = editPill;
+  window.pbOpenData = openData;
+
   // ---- the query builder: blocks for a query, with live counts from the session ----
   let qws;
   async function editQuery(initial, onOk) {

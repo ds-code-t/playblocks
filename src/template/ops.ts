@@ -1,7 +1,8 @@
 import { defineOp, type OpDef } from '../registry/index.ts';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
-import { catalogEntry, catalogKeys, entryValue, IGNORED } from '../data/index.ts';
+import { catalogEntry, catalogKeys, entryValue, IGNORED, resetCatalog } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { type Expr, parseExpr } from './expr.ts';
 import { scan } from './parse.ts';
@@ -162,4 +163,59 @@ export const keysExplain = defineOp({
 let capture: ((e: { ref: string; layers: string[] }) => void) | undefined;
 onResolve((e) => capture?.(e));
 
-export const ops: OpDef[] = [resolveOp, keysList, keysShow, keysWhere, keysExplain];
+export const keysWrite = defineOp({
+  name: 'keys.write',
+  summary:
+    "Change a value in a data file by key path (users.admin.name), keeping the file's comments and layout; other files are untouched",
+  tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
+  params: {
+    path: { type: 'string', required: true, pos: 0, desc: 'key path, e.g. users.admin.name' },
+    value: { type: 'json', required: true, pos: 1 },
+  },
+  run(i: { path: string; value: unknown }, ctx) {
+    const [head, ...rest] = i.path.split('.');
+    const e = catalogEntry(head, 'data', ctx.cwd);
+    if (!e) throw new PbError('E_NOT_FOUND', `no data key "${head}"`);
+    const text = readFileSync(e.file, 'utf8');
+    let out: string;
+    if (/\.json$/i.test(e.file)) {
+      const v = JSON.parse(text);
+      if (!rest.length) out = `${JSON.stringify(i.value, null, 2)}\n`;
+      else {
+        let o = v as Record<string, unknown>;
+        for (const k of rest.slice(0, -1)) o = (o[k] ??= {}) as Record<string, unknown>;
+        o[rest.at(-1)!] = i.value;
+        out = `${JSON.stringify(v, null, 2)}\n`;
+      }
+    } else {
+      const Y = createRequire(import.meta.url)('yaml') as typeof import('yaml');
+      const doc = Y.parseDocument(text);
+      // Change only what differs, so comments and layout around unchanged values stay.
+      const plain = (v: unknown) => v !== null && typeof v === 'object' && !Array.isArray(v);
+      const js = (n: unknown) =>
+        n && typeof (n as { toJSON?: () => unknown }).toJSON === 'function'
+          ? (n as { toJSON: () => unknown }).toJSON()
+          : n;
+      const sync = (at: (string | number)[], want: unknown) => {
+        const have = js(at.length ? doc.getIn(at, true) : doc.contents);
+        if (plain(want) && plain(have)) {
+          for (const k of Object.keys(have as object)) if (!(k in (want as object))) doc.deleteIn([...at, k]);
+          for (const [k, v] of Object.entries(want as object)) sync([...at, k], v);
+        } else if (JSON.stringify(have) !== JSON.stringify(want)) {
+          if (at.length) doc.setIn(at, want);
+          else doc.contents = doc.createNode(want) as never;
+        }
+      };
+      sync(
+        rest.map((k) => (/^\d+$/.test(k) ? Number(k) : k)),
+        i.value,
+      );
+      out = doc.toString();
+    }
+    writeFileSync(e.file, out);
+    resetCatalog();
+    return { key: head, file: relative(ctx.cwd, e.file), changed: out !== text };
+  },
+});
+
+export const ops: OpDef[] = [resolveOp, keysList, keysShow, keysWhere, keysExplain, keysWrite];

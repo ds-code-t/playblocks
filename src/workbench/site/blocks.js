@@ -270,6 +270,7 @@ window.pbBlocks = (() => {
   B.Blocks.pb_phrase = {
     init() {
       this.actions_ = [{ verb: 'click', target: EL('Button', 'Save') }];
+      this.setInputsInline(true);
       this.setPreviousStatement(true);
       this.setNextStatement(true);
       this.setColour(COLORS.step);
@@ -290,7 +291,11 @@ window.pbBlocks = (() => {
     readRow_(a, i) {
       const p = `R${i}`;
       if (!this.getInput(`${p}_ROW`)) return a;
-      const f = (n) => (this.getField(`${p}_${n}`) ? this.getFieldValue(`${p}_${n}`) : undefined);
+      const f = (n) => {
+        const inp = this.getInput(`${p}_${n}`);
+        if (inp?.connection) return inp.connection.targetBlock()?.text_ ?? '';
+        return this.getField(`${p}_${n}`) ? this.getFieldValue(`${p}_${n}`) : undefined;
+      };
       const initial = this.initial_?.[i];
       const now = JSON.stringify(this.fieldValues_(i));
       if (initial === now) return a;
@@ -332,7 +337,11 @@ window.pbBlocks = (() => {
     fieldValues_(i) {
       const out = {};
       const row = this.inputList.filter((inp) => inp.name.startsWith(`R${i}_`));
-      for (const inp of row) for (const fld of inp.fieldRow) if (fld.name) out[fld.name] = fld.getValue();
+      for (const inp of row) {
+        for (const fld of inp.fieldRow) if (fld.name) out[fld.name] = fld.getValue();
+        const child = inp.connection?.targetBlock();
+        if (child?.type === 'pb_pill') out[inp.name] = child.text_;
+      }
       return out;
     },
     setVerb_(i, key) {
@@ -383,13 +392,29 @@ window.pbBlocks = (() => {
       this.initial_ = [];
       this.actions_.forEach((a, i) => {
         const p = `R${i}`;
-        const row = this.appendDummyInput(`${p}_ROW`);
+        let row = this.appendDummyInput(`${p}_ROW`);
+        let k = 0;
+        // A value slot holds a pill (data-model decision 15): text, a reference, a function...
+        const pill = (name, v) => {
+          const inp = this.appendValueInput(`${p}_${name}`).setCheck('Pill');
+          if (this.workspace) {
+            const pb = this.workspace.newBlock('pb_pill');
+            pb.setPill_(v ?? '');
+            if (this.rendered) {
+              pb.initSvg();
+              pb.render();
+            }
+            inp.connection.connect(pb.outputConnection);
+          }
+          row = this.appendDummyInput(`${p}_D${k++}`);
+        };
         if (i) row.appendField(this.actions_[i - 1].verb === 'context' ? ',' : 'then');
         if (!editable(a)) {
           row.appendField(
             new B.FieldLabelSerializable(a.verb === 'custom' ? '(project step)' : '(phrase kept as typed)'),
             `${p}_TXTONLY`,
           );
+          this.appendEndRowInput(`${p}_END`);
           this.initial_[i] = JSON.stringify(this.fieldValues_(i));
           return;
         }
@@ -406,7 +431,8 @@ window.pbBlocks = (() => {
         );
         row.appendField(verb, `${p}_VERB`);
         this.setFieldValue(menuKey(a), `${p}_VERB`);
-        const text = (name, v) => row.appendField(new B.FieldTextInput(v ?? ''), `${p}_${name}`);
+        const text = (name, v) =>
+          name === 'VAL' ? pill(name, v) : row.appendField(new B.FieldTextInput(v ?? ''), `${p}_${name}`);
         switch (a.verb) {
           case 'navigate':
           case 'type':
@@ -475,6 +501,7 @@ window.pbBlocks = (() => {
           default:
             if (a.target) this.elementFields_(row, p, '', a.target);
         }
+        this.appendEndRowInput(`${p}_END`);
         // A row rebuilt because the person changed it is not "untouched".
         this.initial_[i] = i === changed ? '' : JSON.stringify(this.fieldValues_(i));
       });
@@ -561,7 +588,7 @@ window.pbBlocks = (() => {
     setData(b, extra);
     if (m.body) connectList(ws, b.getInput('BODY').connection, m.body);
     if (m.kind === 'if' && m.else) connectList(ws, b.getInput('ELSE').connection, m.else);
-    b.initSvg();
+    for (const d of b.getDescendants(false)) d.initSvg();
     b.render();
     return b;
   }
@@ -684,6 +711,62 @@ window.pbBlocks = (() => {
     const tops = ws.getTopBlocks(false);
     return { blocks: tops.flatMap((t) => listFrom(t)), trailer };
   }
+
+  // ---- data pills (data-model decisions 11 and 15) ----
+  // Compact by default and read like the text; colour says the type. Clicking opens the pill
+  // editor (type, layers, how it comes back, and the data it points to).
+  const PILL_COLORS = {
+    text: 160,
+    number: 210,
+    bool: 20,
+    empty: 0,
+    list: 180,
+    object: 290,
+    reference: 260,
+    pinned: 320,
+    function: 30,
+  };
+  function pillKind(t) {
+    const m = /^\{\{([\s\S]*)\}\}$/.exec(t.trim());
+    if (!m || m[1].includes('}}')) return 'text';
+    const x = m[1].trim();
+    if (/^["']/.test(x)) return 'text';
+    if (/^-?\d/.test(x)) return 'number';
+    if (/^(true|false)$/.test(x)) return 'bool';
+    if (x === 'null') return 'empty';
+    if (x.startsWith('[')) return 'list';
+    if (x.startsWith('{')) return 'object';
+    if (/^[a-zA-Z_]\w*\s*\(/.test(x) || /\|/.test(x.replace(/\\\|/g, ''))) return 'function';
+    if (/^[a-z][a-z0-9-]*(\s*,\s*[a-z][a-z0-9-]*)*\s*:/.test(x)) return 'pinned';
+    return 'reference';
+  }
+  function pillLabel(t, kind) {
+    const short = (s) => (s.length > 32 ? `${s.slice(0, 30)}…` : s);
+    if (kind === 'text') return short(`"${t}"`);
+    return short(t.trim().slice(2, -2).trim());
+  }
+  B.Blocks.pb_pill = {
+    init() {
+      this.text_ = '';
+      this.appendDummyInput().appendField(new B.FieldLabelSerializable('""'), 'LABEL');
+      this.setOutput(true, 'Pill');
+      this.setColour(PILL_COLORS.text);
+    },
+    saveExtraState() {
+      return { text: this.text_ };
+    },
+    loadExtraState(st) {
+      this.setPill_(st.text);
+    },
+    setPill_(t) {
+      this.text_ = t;
+      const kind = pillKind(t);
+      this.kind_ = kind;
+      this.setColour(PILL_COLORS[kind]);
+      this.setFieldValue(pillLabel(t, kind), 'LABEL');
+      this.setTooltip(`${kind}: ${t} (click to edit)`);
+    },
+  };
 
   // ---- query blocks (query-language decision 8) ----
   // A query is built from blocks: operands, AND/OR groups (a nested block is a group, so no
@@ -860,6 +943,7 @@ window.pbBlocks = (() => {
     kind: 'flyoutToolbox',
     contents: [
       'pb_phrase',
+      'pb_pill',
       'pb_step',
       'pb_group',
       'pb_test',
@@ -885,5 +969,6 @@ window.pbBlocks = (() => {
     queryToBlocks,
     blocksToQuery,
     formatQuery,
+    pillKind,
   };
 })();

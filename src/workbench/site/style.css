@@ -300,3 +300,24 @@ dialog menu {
 #query-text {
   word-break: break-all;
 }
+
+#pill-dialog label,
+#pill-dialog fieldset {
+  display: block;
+  margin: 6px 0;
+}
+#pill-value {
+  width: 100%;
+}
+#pill-layers label {
+  display: inline-block;
+  margin-right: 10px;
+}
+#data-text {
+  width: min(760px, 85vw);
+  height: 300px;
+  font-family: ui-monospace, monospace;
+}
+#data-text[readonly] {
+  background: #f6f7f9;
+}

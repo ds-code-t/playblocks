@@ -41,6 +41,8 @@ test('component calls open as blocks and save back; the phrase editor offers eve
     'package.json': '{ "type": "module" }\n',
     'flows.ts': FLOWS,
     'buy.spec.ts': SPEC,
+    'data/users.yaml': '# people\nadmin:\n  name: Ada # owner\n',
+    'pills.spec.ts': `import { test, pb } from 'playblocks';\ntest('p', async () => {\n  await pb('enter "{{users.admin.name}}" into the "Name" Textbox');\n});\n`,
   });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
@@ -118,6 +120,41 @@ test('component calls open as blocks and save back; the phrase editor offers eve
   );
   assert.ok(kinds >= 6, `query blocks drawn: ${kinds}`);
   await page.click('#query-dialog button[value="cancel"]');
+  // Pills: a value slot holds a pill coloured by type; a key opens its data, locked.
+  await page.click('[data-file="pills.spec.ts"]');
+  await page.waitForSelector('body[data-opened="pills.spec.ts"]');
+  const pill = await page.evaluate(() => {
+    const b = (window as any).pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_pill');
+    return b && [b.kind_, b.getFieldValue('LABEL'), b.text_];
+  });
+  assert.deepEqual(pill, ['reference', 'users.admin.name', '{{users.admin.name}}']);
+  await page.evaluate(() => (window as any).pbOpenData('users'));
+  await page.waitForSelector('#data-dialog[open]');
+  assert.equal(await page.locator('#data-text').getAttribute('readonly'), '');
+  assert.match((await page.textContent('#data-note')) ?? '', /data\/users.yaml.*Used in 1 place/);
+  await page.click('#data-unlock');
+  await page.fill('#data-text', '{ "admin": { "name": "Bo" } }');
+  await page.click('#data-save');
+  for (let k = 0; k < 50 && !readFileSync(join(dir, 'data', 'users.yaml'), 'utf8').includes('Bo'); k++)
+    await new Promise((r) => setTimeout(r, 100));
+  assert.equal(
+    readFileSync(join(dir, 'data', 'users.yaml'), 'utf8'),
+    '# people\nadmin:\n  name: Bo # owner\n',
+  );
+  // Change the pill to a pinned key with a history pick, save: the sentence carries it.
+  await page.evaluate(() => {
+    const b = (window as any).pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_pill');
+    b.setPill_('{{file:users.admin.name | lastNonEmpty}}');
+    document.querySelector('#status')!.textContent = '';
+  });
+  await page.click('#save');
+  await page.waitForFunction(() => document.querySelector('#status')!.textContent!.startsWith('Saved'));
+  assert.match(
+    readFileSync(join(dir, 'pills.spec.ts'), 'utf8'),
+    /await pb\('enter "\{\{file:users\.admin\.name \| lastNonEmpty\}\}" into the "Name" Textbox'\);/,
+  );
+  await page.click('[data-file="buy.spec.ts"]');
+  await page.waitForSelector('body[data-opened="buy.spec.ts"]');
   // A sentence the grammar does not read stays a text (custom) step; its phrase dialog offers every form.
   await page.evaluate(() => {
     const w = window as any;

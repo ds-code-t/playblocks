@@ -47,6 +47,13 @@ test('keys, check, and bookmark through the CLI', async (t) => {
   const problems = (await cli('check')).items as { line: number; problem: string }[];
   assert.ok(problems.some((p) => p.line === 5 && /custom step/.test(p.problem)));
   assert.ok(problems.some((p) => p.line === 6 && /unknown function "nope"/.test(p.problem)));
+  // keys.write changes one value and keeps comments.
+  writeFileSync(join(cwd, 'data', 'deep', 'users.yaml'), '# people\nadmin:\n  name: Ada # the owner\n');
+  assert.ok((await cli('keys.write', 'users.admin.name', '"Bo"')).ok);
+  assert.equal(
+    readFileSync(join(cwd, 'data', 'deep', 'users.yaml'), 'utf8'),
+    '# people\nadmin:\n  name: Bo # the owner\n',
+  );
   const b = (await cli('bookmark', 'a.spec.ts', '4', '--name', 'saveId')).items![0] as { id: string };
   assert.match(b.id, /^s[a-z0-9]{5}$/);
   const text = readFileSync(join(cwd, 'a.spec.ts'), 'utf8');
