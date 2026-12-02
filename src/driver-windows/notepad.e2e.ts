@@ -24,7 +24,12 @@ test('Notepad: typed text arrives exactly, mixed text included, and act waits fo
       const lines = (await ok('snap')).items as unknown[];
       const file = (lines[0] as { file: string }).file;
       const line = lines.find((l) => typeof l === 'string' && /^n\d+ (textbox|document) /.test(l)) as string;
-      assert.ok(line, `no editor in: ${JSON.stringify(lines).slice(0, 400)}`);
+      if (!line) {
+        const { readFileSync } = await import('node:fs');
+        const { join } = await import('node:path');
+        const raw = readFileSync(join(cwd, file), 'utf8');
+        assert.fail(`no editor in: ${JSON.stringify(lines).slice(0, 400)}\nsnapshot: ${raw.slice(0, 3000)}`);
+      }
       const ref = line.split(' ')[0];
       const node = (await ok('snapshot', 'node', file, ref)).items?.[0] as { value?: string };
       return { ref, value: node?.value ?? '' };
