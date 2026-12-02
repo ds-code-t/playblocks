@@ -3,7 +3,7 @@
 import { parseHTML } from 'linkedom';
 import { PbError } from '../registry/index.ts';
 import { ATTR, type Box, type Level, type RevealAction, type SNode, type SnapshotFile } from './model.ts';
-import { CONTROLS, explicitLabel, LANDMARKS, nameOf, norm, roleOf, statesOf, valueOf } from './roles.ts';
+import { CONTROLS, explicitLabel, LANDMARKS, nameOf, norm, roleOf, statesOf, controlValue } from './roles.ts';
 
 const NEVER_SHOWN = new Set([
   'head',
@@ -135,7 +135,7 @@ export class Snapshot {
         role,
         name: nameOf(el, role),
         text: norm(el.textContent).slice(0, 200),
-        value: valueOf(el),
+        value: controlValue(el),
         states: statesOf(el, role),
         level: 'visible',
         box: parseBox(el.getAttribute(ATTR.box)),

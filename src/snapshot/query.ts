@@ -67,7 +67,7 @@ function stateOk(n: SNode, s: string): boolean {
 }
 
 /** Keep only the innermost of nested matches (text found in a cell and its row). */
-function innermost(snap: Snapshot, list: SNode[]): SNode[] {
+function innermost(_snap: Snapshot, list: SNode[]): SNode[] {
   const set = new Set(list);
   return list.filter((n) => !list.some((o) => o !== n && n.el.contains(o.el) && set.has(o)));
 }
@@ -78,11 +78,11 @@ export function matchDescription(snap: Snapshot, d: Description, pool: SNode[]):
   let list = pool.filter((n) => {
     if (n.tag === 'html' || n.tag === 'body' || n.tag === 'head') return false;
     if (cat?.css && !n.el.matches(cat.css)) return false;
-    if (cat && cat.roles.length && !cat.roles.includes(n.role)) return false;
+    if (cat?.roles.length && !cat.roles.includes(n.role)) return false;
     if (d.text !== undefined && !textMatches(n, d.text, d.exact)) return false;
     return d.states.every((s) => stateOk(n, s));
   });
-  if (!cat || !cat.roles.length) list = innermost(snap, list);
+  if (!cat?.roles.length) list = innermost(snap, list);
   let sortByDistance: SNode[] | undefined;
   for (const c of d.context) {
     const targets = matchDescription(snap, c.target, pool);

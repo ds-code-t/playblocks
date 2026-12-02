@@ -220,7 +220,7 @@ export function nameOf(el: Element, role: string): string {
   return norm(el.getAttribute('title'));
 }
 
-export function valueOf(el: Element): string | undefined {
+export function controlValue(el: Element): string | undefined {
   const v = el.getAttribute(ATTR.value);
   if (v !== null) return v;
   const tag = el.tagName.toLowerCase();
