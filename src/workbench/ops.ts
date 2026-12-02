@@ -351,6 +351,132 @@ export const runsLog = defineOp({
   },
 });
 
+interface MapNode {
+  id: string;
+  label: string;
+  kind: 'test' | 'component' | 'target';
+  file?: string;
+}
+
+/** The project as a graph: tests and flows, and which flows each one runs (decision 19). */
+function flowMap(cwd: string): { nodes: MapNode[]; edges: { from: string; to: string; how: string }[] } {
+  const nodes = new Map<string, MapNode>();
+  const edges: { from: string; to: string; how: string }[] = [];
+  const files: string[] = [];
+  const walkDir = (dir: string, depth: number) => {
+    if (depth > 8) return;
+    for (const n of readdirSync(dir)) {
+      if (
+        n === 'node_modules' ||
+        n.startsWith('.') ||
+        n === 'playblocks-results' ||
+        n === 'dist' ||
+        n === 'test-results'
+      )
+        continue;
+      const p = join(dir, n);
+      if (statSync(p).isDirectory()) walkDir(p, depth + 1);
+      else if (/\.[cm]?[jt]s$/.test(n) && !n.endsWith('.d.ts') && n !== 'playwright.config.ts') files.push(p);
+    }
+  };
+  walkDir(cwd, 0);
+  const byVar = new Map<string, string>();
+  const models = files.map((f) => {
+    const text = readFileSync(f, 'utf8');
+    let model: SpecModel | undefined;
+    try {
+      model = parseSpec(text, { components: projectComponents(cwd, f) });
+    } catch {
+      model = undefined;
+    }
+    return { f, model };
+  });
+  // Components first, so calls by variable name map to the component's own name.
+  const eachBlock = (bs: SpecModel['blocks'], fn: (b: SpecModel['blocks'][number]) => void) => {
+    for (const b of bs) {
+      fn(b);
+      if ('body' in b) eachBlock(b.body, fn);
+      if (b.kind === 'if' && b.else) eachBlock(b.else, fn);
+    }
+  };
+  for (const { f, model } of models)
+    if (model)
+      eachBlock(model.blocks, (b) => {
+        if (b.kind !== 'component') return;
+        byVar.set(b.name, b.title);
+        nodes.set(`c:${b.title}`, {
+          id: `c:${b.title}`,
+          label: b.title,
+          kind: 'component',
+          file: relative(cwd, f),
+        });
+      });
+  const linkFrom = (from: string, body: SpecModel['blocks']) =>
+    eachBlock(body, (b) => {
+      if (b.kind === 'call') {
+        const title = byVar.get(b.name) ?? b.name;
+        if (!nodes.has(`c:${title}`))
+          nodes.set(`c:${title}`, { id: `c:${title}`, label: title, kind: 'component' });
+        edges.push({ from, to: `c:${title}`, how: 'calls' });
+      } else if (b.kind === 'step') {
+        let plan: ReturnType<typeof parseSentence> | undefined;
+        try {
+          plan = parseSentence(b.sentence);
+        } catch {
+          return;
+        }
+        for (const a of plan.actions) {
+          if (a.verb !== 'run' || a.value === undefined) continue;
+          const dynamic = a.value.includes('{{');
+          const id = dynamic ? `t:${a.value}` : `c:${a.value}`;
+          if (!nodes.has(id)) nodes.set(id, { id, label: a.value, kind: dynamic ? 'target' : 'component' });
+          edges.push({ from, to: id, how: dynamic ? 'runs (picked at run time)' : 'runs' });
+        }
+      }
+    });
+  for (const { f, model } of models) {
+    if (!model) continue;
+    eachBlock(model.blocks, (b) => {
+      if (b.kind === 'test') {
+        const id = `test:${relative(cwd, f)}:${b.title}`;
+        nodes.set(id, { id, label: b.title, kind: 'test', file: relative(cwd, f) });
+        linkFrom(id, b.body);
+      } else if (b.kind === 'component') linkFrom(`c:${b.title}`, b.body);
+    });
+  }
+  return { nodes: [...nodes.values()], edges };
+}
+
+export const flowsMap = defineOp({
+  name: 'flows.map',
+  summary:
+    'The project as a graph of tests, flows (components) and run steps, with a Mermaid version for docs',
+  tags: SPEC_READ,
+  params: { mermaid: { type: 'boolean', desc: 'Mermaid text only' } },
+  async run(i: { mermaid?: boolean }, ctx) {
+    await loadActorFiles(ctx.cwd);
+    await loadSelectorFiles(ctx.cwd);
+    const g = flowMap(ctx.cwd);
+    const ids = new Map(g.nodes.map((n, k) => [n.id, `n${k}`]));
+    const q = (s: string) => s.replace(/"/g, "'");
+    const mermaid = [
+      'flowchart LR',
+      ...g.nodes.map((n) =>
+        n.kind === 'test'
+          ? `  ${ids.get(n.id)}["${q(n.label)}"]`
+          : n.kind === 'target'
+            ? `  ${ids.get(n.id)}{{"${q(n.label)}"}}`
+            : `  ${ids.get(n.id)}(["${q(n.label)}"])`,
+      ),
+      ...g.edges.map(
+        (e) =>
+          `  ${ids.get(e.from)} -->${e.how.startsWith('runs (') ? '|at run time|' : ''} ${ids.get(e.to)}`,
+      ),
+    ].join('\n');
+    return i.mermaid ? mermaid : { ...g, mermaid };
+  },
+});
+
 export const specEmit = defineOp({
   name: 'spec.emit',
   summary: 'Turn blocks into spec text without saving',
@@ -934,6 +1060,7 @@ export const ops: OpDef[] = [
   checkOp,
   bookmarkOp,
   runsLog,
+  flowsMap,
   chatPerson,
   chatShare,
   chatOpen,

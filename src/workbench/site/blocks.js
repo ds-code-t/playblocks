@@ -198,6 +198,7 @@ window.pbBlocks = (() => {
     ['accept the next Dialog', 'accept', () => ({ verb: 'dialog', dialog: 'accept' })],
     ['dismiss the next Dialog', 'dismiss', () => ({ verb: 'dialog', dialog: 'dismiss' })],
     ['in (context)', 'context', () => ({ verb: 'context', target: EL('Region') })],
+    ['run', 'run', () => ({ verb: 'run', value: '' })],
     ['ensure', 'ensure', () => ({ verb: 'assert', check: 'ensure', target: EL('Text'), expect: 'visible' })],
     ['verify', 'verify', () => ({ verb: 'assert', check: 'verify', target: EL('Text'), expect: 'visible' })],
     ['save', 'save', () => ({ verb: 'save', target: EL('Text'), saveAs: 'value' })],
@@ -323,6 +324,11 @@ window.pbBlocks = (() => {
       if (f('VAL') !== undefined) out.value = f('VAL');
       if (f('SEC') !== undefined) out.ms = Math.round(Number(f('SEC')) * 1000);
       if (f('AS') !== undefined) out.saveAs = f('AS');
+      if (this.getInput(`${p}_INPUT`)) {
+        const v = f('INPUT');
+        if (v) out.input = v;
+        else delete out.input;
+      }
       if (f('GONE') !== undefined) out.gone = f('GONE') === 'TRUE';
       if (f('PRED') !== undefined) {
         const [, fields, withValue] = PRED[Number(f('PRED'))];
@@ -490,6 +496,12 @@ window.pbBlocks = (() => {
             this.elementFields_(row, p, '', a.target);
             row.appendField('as');
             text('AS', a.saveAs);
+            break;
+          case 'run':
+            // Run and come back (decision 18): what to run, and an optional input.
+            pill('VAL', a.value);
+            row.appendField('with');
+            pill('INPUT', a.input ?? '');
             break;
           case 'back':
           case 'forward':

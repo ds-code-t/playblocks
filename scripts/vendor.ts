@@ -1,5 +1,6 @@
 // Build the vendored browser bundles (committed, like Blockly): CodeMirror for the Workbench
-// editors and Floating UI for overlay placements. Run after updating those dev dependencies.
+// editors, Floating UI for overlay placements, Lit, and Cytoscape.js for the flow map. Run after
+// updating those dev dependencies.
 import { build } from 'esbuild';
 import { join } from 'node:path';
 
@@ -9,6 +10,7 @@ for (const [entry, file] of [
   ['codemirror.js', 'codemirror.js'],
   ['floating.js', 'floating.js'],
   ['lit.js', 'lit.js'],
+  ['cytoscape.js', 'cytoscape.js'],
 ]) {
   await build({
     entryPoints: [join(here, 'vendor', entry)],

@@ -312,6 +312,22 @@
     if (next) fresh.nextConnection.connect(next);
   };
   menu('pb_add_phrase', 'Add a phrase', ['pb_phrase'], (b) => b.addPhrase_(), 0);
+  menu(
+    'pb_show_run',
+    'Show what it runs',
+    ['pb_phrase'],
+    async (b) => {
+      const run = b.readActions_().find((a) => a.verb === 'run');
+      if (!run) return status('This step does not run a flow', true);
+      const [g] = await call('flows.map');
+      const node = g.nodes.find((n) => n.label === run.value && n.file);
+      if (!node)
+        return status(`"${run.value}" is picked at run time or not found; the log view shows what ran`, true);
+      await open(node.file.replaceAll('\\', '/'));
+      status(`"${run.value}" is defined in ${node.file}`);
+    },
+    0,
+  );
   menu('pb_remove_phrase', 'Remove the last phrase', ['pb_phrase'], (b) => b.removePhrase_(), 0);
   menu(
     'pb_where',
@@ -545,6 +561,109 @@
       if (logView.mode !== 'off') await logView.refresh();
     }
   });
+
+  // ---- the flow map (data-model decision 19): tests and flows as a zoomable, draggable graph ----
+  const flowMap = {
+    on: false,
+    cy: undefined,
+    data: undefined,
+    async show() {
+      const [g] = await call('flows.map');
+      this.data = g;
+      const ran = new Set();
+      if (state.file) {
+        try {
+          const [log] = await call('runs.log', { file: state.file });
+          for (const t of log.tests) {
+            ran.add(`test:${state.file}:${t.title}`);
+            for (const st of t.steps) ran.add(`c:${st.title}`);
+          }
+        } catch {
+          // no runs yet
+        }
+      }
+      const colour = { test: '#0969da', component: '#8250df', target: '#bf8700' };
+      const shape = { test: 'round-rectangle', component: 'ellipse', target: 'hexagon' };
+      this.cy?.destroy();
+      this.cy = window.pbCytoscape({
+        container: $('#flow-map-graph'),
+        elements: [
+          ...g.nodes.map((n) => ({
+            data: { id: n.id, label: n.label, kind: n.kind, file: n.file, ran: ran.has(n.id) },
+          })),
+          ...g.edges.map((e, k) => ({
+            data: {
+              id: `e${k}`,
+              source: e.from,
+              target: e.to,
+              how: e.how,
+              ran: ran.has(e.from) && ran.has(e.to),
+            },
+          })),
+        ],
+        style: [
+          {
+            selector: 'node',
+            style: {
+              label: 'data(label)',
+              'background-color': (n) => colour[n.data('kind')],
+              shape: (n) => shape[n.data('kind')],
+              color: '#1f2328',
+              'font-size': 11,
+              'text-valign': 'bottom',
+              'text-margin-y': 4,
+              width: 26,
+              height: 26,
+            },
+          },
+          { selector: 'node[?ran]', style: { 'border-width': 4, 'border-color': '#1a7f37' } },
+          {
+            selector: 'edge',
+            style: {
+              width: 2,
+              'line-color': '#afb8c1',
+              'target-arrow-color': '#afb8c1',
+              'target-arrow-shape': 'triangle',
+              'curve-style': 'bezier',
+            },
+          },
+          {
+            selector: 'edge[?ran]',
+            style: { 'line-color': '#1a7f37', 'target-arrow-color': '#1a7f37', width: 3 },
+          },
+          { selector: 'edge[how *= "run time"]', style: { 'line-style': 'dashed' } },
+        ],
+        layout: { name: 'breadthfirst', directed: true, spacingFactor: 1.2 },
+        wheelSensitivity: 0.3,
+      });
+      this.cy.on('tap', 'node', (e) => {
+        const f = e.target.data('file');
+        if (f && /\.(spec|test)\.[cm]?[jt]s$/.test(f)) {
+          this.toggle(false);
+          open(f.replaceAll('\\', '/'));
+        } else if (f) status(`${e.target.data('label')} is defined in ${f}`);
+      });
+      document.body.dataset.map = String(g.nodes.length);
+    },
+    async toggle(on = !this.on) {
+      this.on = on;
+      $('#flow-map').hidden = !on;
+      $('#blockly').hidden = on;
+      $('#map').textContent = on ? 'Blocks' : 'Map';
+      if (on) await this.show();
+      else Blockly.svgResize(ws);
+    },
+  };
+  $('#map').addEventListener('click', () => flowMap.toggle().catch((e) => status(e.message, true)));
+  $('#map-mermaid').addEventListener('click', async () => {
+    const [text] = await call('flows.map', { mermaid: true });
+    navigator.clipboard?.writeText(text).catch(() => {});
+    $('#editor-title').textContent = 'Flow map as Mermaid (copied)';
+    setText('#editor-text', text);
+    $('#editor').showModal();
+    $('#editor').onclose = null;
+  });
+  window.pbFlowMap = flowMap;
 
   // ---- the log view (data-model decision 16): the last run shown on the spec's own blocks ----
   const logView = {

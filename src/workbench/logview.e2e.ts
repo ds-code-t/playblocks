@@ -16,13 +16,22 @@ after(async () => {
   await browser?.close();
 });
 
+const FLOWS = `import { component, pb } from 'playblocks';
+export const fill = component('Fill name', async (page) => {
+  await pb('enter "x" into the "Name" Textbox', { page });
+});
+`;
+
 const SPEC = `import { test, pb } from 'playblocks';
+import { fill } from './flows.ts';
 
 test('order', async ({ page }) => {
   await page.setContent('<label>Name <input id="n"></label>');
   await pb('save "A1" as "orderId"');
   await pb('enter "{{orderId}}" into the "Name" Textbox');
   await pb('ensure the "Name" Textbox has value "A1"');
+  await pb('run "Fill name"');
+  void fill;
 });
 `;
 
@@ -31,6 +40,7 @@ test('the log view shows the last run on the blocks, with resolved values and wh
     'package.json': '{ "type": "module" }\n',
     'playwright.config.ts': "import { defineConfig } from 'playblocks';\nexport default defineConfig({});\n",
     'order.spec.ts': SPEC,
+    'flows.ts': FLOWS,
   });
   const s = await runTests(dir, {});
   assert.equal(s.failed, 0);
@@ -43,7 +53,7 @@ test('the log view shows the last run on the blocks, with resolved values and wh
   await page.click('[data-file="order.spec.ts"]');
   await page.waitForSelector('body[data-opened="order.spec.ts"]');
   await page.click('#log'); // templates
-  await page.waitForFunction(() => document.querySelectorAll('.pb-log-ok').length === 3);
+  await page.waitForFunction(() => document.querySelectorAll('.pb-log-ok').length === 4);
   await page.click('#log'); // resolved values
   await page.waitForFunction(() =>
     (window as any).pbWorkspace
@@ -66,4 +76,26 @@ test('the log view shows the last run on the blocks, with resolved values and wh
   assert.equal(await page.evaluate(() => (window as any).pbLogView.lastJump), 'save "A1" as "orderId"');
   await page.click('#log'); // off
   await page.waitForFunction(() => document.querySelectorAll('.pb-log-ok').length === 0);
+  // The flow map: the test runs "Fill name"; the last run is highlighted; Mermaid for docs.
+  await page.click('#map');
+  await page.waitForSelector('body[data-map]');
+  const g = await page.evaluate(() => {
+    const cy = (window as any).pbFlowMap.cy;
+    return {
+      nodes: cy
+        .nodes()
+        .map((n: any) => `${n.data('kind')}:${n.data('label')}:${n.data('ran')}`)
+        .sort(),
+      edges: cy.edges().length,
+    };
+  });
+  assert.deepEqual(g.nodes, ['component:Fill name:true', 'test:order:true']);
+  assert.equal(g.edges, 1);
+  await page.click('#map-mermaid');
+  await page.waitForSelector('#editor[open]');
+  const mm = await page.inputValue('#editor-text');
+  assert.match(mm, /^flowchart LR/);
+  assert.match(mm, /n\d+\["order"\]/);
+  assert.match(mm, /n\d+\(\["Fill name"\]\)/);
+  assert.match(mm, /n\d+ --> n\d+/);
 });

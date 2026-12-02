@@ -17,6 +17,7 @@
     <button id="save" type="button" disabled>Save</button>
     <button id="code" type="button" disabled>Code</button>
     <button id="query" type="button">Query</button>
+    <button id="map" type="button" title="The project as a map of tests and flows">Map</button>
     <button id="log" type="button" disabled title="Show the last run on the blocks: off, templates, resolved values">Log: off</button>
     <button id="run" type="button" disabled>Run test</button>
     <a id="dashboard" href="/dashboard/" target="_blank" rel="noopener">Dashboard</a>
@@ -26,6 +27,7 @@
   <nav id="files" aria-label="Spec files"><h2>Specs</h2><ul id="file-list"></ul></nav>
   <main>
     <div id="blockly"></div>
+      <div id="flow-map" hidden><div id="flow-map-bar"><button id="map-mermaid" type="button">Copy as Mermaid</button> <span class="muted">Tests are boxes, flows are rounded, steps picked at run time are hexagons; the last run of the open spec is highlighted. Click a node to open its file.</span></div><div id="flow-map-graph"></div></div>
     <div id="code-view" hidden>
       <textarea id="code-text" spellcheck="false" aria-label="Spec code"></textarea>
       <div class="row"><button id="code-apply" type="button">Apply to blocks</button><span class="muted">The .spec.ts file is the source of truth.</span></div>
@@ -86,6 +88,7 @@
   <menu><button type="button" id="data-unlock">Unlock to edit the file</button><button type="button" id="data-copy">Make a local copy</button>
   <button type="submit" value="cancel">Close</button><button type="submit" id="data-save" value="save" hidden>Save to the file</button></menu></form></dialog>
 <script src="vendor/codemirror.js"></script>
+<script src="vendor/cytoscape.js"></script>
 <script src="vendor/lit.js"></script>
 <script src="api.js"></script>
 <script src="blocks.js"></script>
