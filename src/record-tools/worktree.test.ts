@@ -151,3 +151,16 @@ test('kept worktrees are removed with records rerun-cleanup; records cleanup is 
   assert.equal(old.ok, false);
   assert.equal(old.err?.code, 'E_UNKNOWN_OP');
 });
+
+test('a plain rerun removal also unlinks links that the test run made, not only node_modules', (t) => {
+  // A rerun runs the project's own code inside the worktree, which may create more links. All of them
+  // must go before git worktree remove, which deletes through junctions on Windows.
+  const { repo, target, wt, link } = rerunFixture(t);
+  const extra = join(wt, 'test-results', 'shared');
+  mkdirSync(dirname(extra), { recursive: true });
+  linkDir(target, extra);
+  const r = removeRerunWorktree(repo, wt);
+  assert.ok(r.removed, r.error);
+  assert.deepEqual(r.unlinked.sort(), [link, extra].sort());
+  assert.equal(readFileSync(join(target, 'pkg', 'index.js'), 'utf8'), 'keep\n');
+});

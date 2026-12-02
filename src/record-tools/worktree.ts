@@ -127,7 +127,9 @@ export interface WorktreeRemoval {
  * Remove a rerun worktree: unlink every link inside it (the links only), then
  * `git worktree remove --force` from the main repository `gitRoot`, then the empty `pb-rerun-*` folder.
  * When any link cannot be removed, the worktree is left in place, because Git for Windows would delete
- * through it into the link's target. `unlink` is replaceable for tests.
+ * through it into the link's target. Every link is found by a walk, not only the `node_modules` link
+ * that `rerun` made, because the rerun runs the project's own code in the worktree, which can make more;
+ * the walk never follows a link, so it never descends into `node_modules`. `unlink` is replaceable for tests.
  */
 export function removeRerunWorktree(gitRoot: string, wt: string, unlink = removeLink): WorktreeRemoval {
   const res: WorktreeRemoval = { worktree: wt, removed: false, unlinked: [], parentRemoved: false };
