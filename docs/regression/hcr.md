@@ -433,6 +433,7 @@ New in round 3, fixed after it:
 - **N8** recording dropped the field text for Search plus Enter: the page submitted before the Workbench looked up the field. Recorded actions now carry the element's role and name from the page, are handled one at a time in order, and fall back to that description.
 - **N9** (the cause of B14) a new question card was not scrolled into view below a long chat, so a click aimed at it landed on the panel's buttons. The log now scrolls to the card after the panel is open (and when the panel opens).
 - **N4b** a string flag given with no value (`--text` at the end) was typed as `true`; it is now E_INPUT.
+- Round 4 retest: the R1 matrix on a real Notepad (`a!b?c(d)e`, `Hello World ABC xyz QwErTy`, `"q" {r} _s_ +t+`, 1000 and 2000 characters with spaces, `café 中文 ok 😀`), a forced failure message, N8, N9 with a long chat, N4b, CapsLock, and a window title with accents in `snap`.
 - Small: `--key CapsLock` (and NumLock, ScrollLock, PrintScreen, Pause) works on the desktop, and an unknown key name is an error (it was typed as letters); the error `op` names the op (`ask`, not `ask.x`); a call waiting on a host that stops gets E_STATE "the session host stopped while this call was waiting".
 
 **PB-HCR-W01 Notepad through the agent ops (A)** — from HCR-72; plan Phase 12
