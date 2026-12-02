@@ -82,9 +82,9 @@ async function cli(...argv: string[]): Promise<Envelope> {
   return main(argv, { out: () => {}, cwd: process.cwd(), env: {} });
 }
 
-test('records cleanup removes a kept worktree safely, and a second cleanup is a no-op', async (t) => {
+test('records rerun-cleanup removes a kept worktree safely, and a second one is a no-op', async (t) => {
   const { repo, target, wt, link } = rerunFixture(t);
-  const r = await cli('records', 'cleanup', wt);
+  const r = await cli('records', 'rerun-cleanup', wt);
   assert.ok(r.ok, JSON.stringify(r.err));
   const res = r.items?.[0] as { removed: boolean; unlinked: string[]; parentRemoved: boolean };
   assert.ok(res.removed);
@@ -94,23 +94,23 @@ test('records cleanup removes a kept worktree safely, and a second cleanup is a 
   assert.equal(readFileSync(join(target, 'pkg', 'index.js'), 'utf8'), 'keep\n');
   assert.ok(!sh(repo, 'worktree', 'list', '--porcelain').includes(basename(dirname(wt))));
 
-  const again = await cli('records', 'cleanup', wt);
+  const again = await cli('records', 'rerun-cleanup', wt);
   assert.ok(again.ok, JSON.stringify(again.err));
   assert.deepEqual(again.items?.[0], { worktree: wt, removed: false, already: true, parentRemoved: true });
 });
 
-test('records cleanup accepts the pb-rerun-* folder too', async (t) => {
+test('records rerun-cleanup accepts the pb-rerun-* folder too', async (t) => {
   const { target, wt } = rerunFixture(t);
-  const r = await cli('records', 'cleanup', dirname(wt));
+  const r = await cli('records', 'rerun-cleanup', dirname(wt));
   assert.ok(r.ok, JSON.stringify(r.err));
   assert.ok(!existsSync(dirname(wt)));
   assert.ok(existsSync(join(target, 'pkg', 'index.js')));
 });
 
-test('records cleanup refuses anything that is not a registered rerun worktree', async (t) => {
+test('records rerun-cleanup refuses anything that is not a registered rerun worktree', async (t) => {
   const { repo, target } = rerunFixture(t);
   for (const p of [repo, target, tmpdir(), join(repo, '..'), join(tmpdir(), 'repo')]) {
-    const r = await cli('records', 'cleanup', p);
+    const r = await cli('records', 'rerun-cleanup', p);
     assert.equal(r.ok, false, p);
     assert.equal(r.err?.code, 'E_INPUT', p);
     assert.match(r.err?.msg ?? '', /not a worktree made by records rerun/);
@@ -122,7 +122,7 @@ test('records cleanup refuses anything that is not a registered rerun worktree',
   mkdirSync(fake);
   writeFileSync(join(fake, 'own.txt'), 'x');
   linkDir(target, join(fake, 'node_modules'));
-  const r = await cli('records', 'cleanup', fake);
+  const r = await cli('records', 'rerun-cleanup', fake);
   assert.equal(r.err?.code, 'E_STATE');
   assert.match(r.err?.msg ?? '', /not a registered Git worktree/);
   assert.ok(existsSync(join(fake, 'own.txt')));
@@ -136,8 +136,18 @@ test('records cleanup refuses anything that is not a registered rerun worktree',
   sh(main2, 'init', '-q');
   sh(main2, 'add', '-A');
   sh(main2, 'commit', '-qm', 'base');
-  const m = await cli('records', 'cleanup', main2);
+  const m = await cli('records', 'rerun-cleanup', main2);
   assert.equal(m.err?.code, 'E_STATE');
   assert.match(m.err?.msg ?? '', /main worktree/);
   assert.ok(existsSync(join(main2, 'b.txt')));
+});
+
+test('kept worktrees are removed with records rerun-cleanup; records cleanup is not an operation', async () => {
+  const ops = await cli('ops', 'records');
+  const names = (ops.items as { op: string }[]).map((o) => o.op);
+  assert.ok(names.includes('records.rerun-cleanup'), names.join(' '));
+  assert.ok(!names.includes('records.cleanup'), 'no silent alias under the old name');
+  const old = await cli('records', 'cleanup', join(tmpdir(), 'pb-rerun-x', 'repo'));
+  assert.equal(old.ok, false);
+  assert.equal(old.err?.code, 'E_UNKNOWN_OP');
 });

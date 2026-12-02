@@ -145,7 +145,7 @@ test('uses a secret', async () => {
   const againRec = JSON.parse(readFileSync(join(results, again.id, 'record.json'), 'utf8'));
   assert.equal(againRec.rerunOf, checkout.id);
 
-  // --keep leaves the worktree and says that its node_modules is a link; records cleanup removes it
+  // --keep leaves the worktree and says that its node_modules is a link; records rerun-cleanup removes it
   // without touching the project's own node_modules.
   const kept = await cli(dir, 'records', 'rerun', checkout.id, '--keep');
   assert.ok(kept.ok, JSON.stringify(kept.err));
@@ -156,14 +156,14 @@ test('uses a secret', async () => {
   assert.equal(realpathSync.native(k.linkTarget), realpathSync.native(join(dir, 'node_modules')));
   assert.ok(lstatSync(k.link).isSymbolicLink());
   assert.match(k.warning, /(junction|symbolic link) to /);
-  assert.ok(k.warning.includes(`playblocks records cleanup "${k.worktree}"`));
-  const refused = await cli(dir, 'records', 'cleanup', dir);
+  assert.ok(k.warning.includes(`playblocks records rerun-cleanup "${k.worktree}"`));
+  const refused = await cli(dir, 'records', 'rerun-cleanup', dir);
   assert.equal(refused.err?.code, 'E_INPUT');
-  const cleaned = await cli(dir, 'records', 'cleanup', k.worktree);
+  const cleaned = await cli(dir, 'records', 'rerun-cleanup', k.worktree);
   assert.ok(cleaned.ok, JSON.stringify(cleaned.err));
   assert.ok(!existsSync(dirname(k.worktree)));
   assert.ok(existsSync(join(dir, 'node_modules', 'playblocks', 'package.json')));
   assert.ok(existsSync(join(dir, 'node_modules', '@playwright', 'test', 'package.json')));
-  const twice = await cli(dir, 'records', 'cleanup', k.worktree);
+  const twice = await cli(dir, 'records', 'rerun-cleanup', k.worktree);
   assert.equal((twice.items![0] as { already: boolean }).already, true);
 });

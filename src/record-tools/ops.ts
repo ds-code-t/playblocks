@@ -183,7 +183,7 @@ export const rerunOp = defineOp({
     // removed: on Windows, `git worktree remove` deletes through a junction and would empty the
     // project's own node_modules.
     const cleanup = i.keep ? undefined : removeRerunWorktree(g.root, wt);
-    const remove = `playblocks records cleanup "${wt}"`;
+    const remove = `playblocks records rerun-cleanup "${wt}"`;
     if (failure) {
       if (i.keep) throw withNote(failure, `worktree kept at ${wt}; remove it with: ${remove}`);
       if (cleanup?.error) throw withNote(failure, `worktree not removed: ${cleanup.error}`);
@@ -203,8 +203,8 @@ export const rerunOp = defineOp({
   },
 });
 
-export const cleanupOp = defineOp({
-  name: 'records.cleanup',
+export const rerunCleanupOp = defineOp({
+  name: 'records.rerun-cleanup',
   summary:
     'Remove a worktree kept by records rerun --keep (its node_modules link first, never the link target)',
   tags: WRITE,
@@ -298,7 +298,7 @@ export const ops: OpDef[] = [
   entitiesOp,
   errorsOp,
   rerunOp,
-  cleanupOp,
+  rerunCleanupOp,
   branchOp,
   exportOp,
 ];

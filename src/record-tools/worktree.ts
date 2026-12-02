@@ -162,7 +162,7 @@ export function discardRerunPath(wt: string): void {
 }
 
 /**
- * Validate a path given to `records cleanup`: it must be `<tmp>/pb-rerun-XXXXXX/repo` (or its
+ * Validate a path given to `records rerun-cleanup`: it must be `<tmp>/pb-rerun-XXXXXX/repo` (or its
  * `pb-rerun-*` folder). Returns the worktree path. Anything else is refused.
  */
 export function rerunWorktreePath(path: string): string {
