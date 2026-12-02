@@ -466,7 +466,7 @@ New in PlayBlocks (no pickleball source): PB-HCR-23, 29, 31, 32, 34, 38, 40, W05
 ### Gaps found
 
 - **G1** No person-side driver: an agent playing the person needs `cdp` Input and `eval` workarounds (Setup). A small test helper that clicks and types as the person, aimed through the overlay's own element ids, would make the HCR and the e2e tests simpler.
-- **G2** The agent's own clicks probably count as the person's in recording, pointing, and walkthroughs (PB-HCR-27).
+- **G2 (fixed 2026-12-02)** The agent's own clicks counted as the person's in recording, pointing, and walkthroughs (PB-HCR-27). The overlay now ignores input marked as the agent's; covered by `channel.e2e.ts`.
 - **G3** No way to steer or cancel a running walkthrough (PB-HCR-20).
 - **G4** A page alert is dismissed before the person sees it, and the agent cannot answer one on a session (PB-HCR-35).
 - **G5** No rule yet for placements across navigation (PB-HCR-21) or for a browser the person closed (PB-HCR-40).
@@ -493,7 +493,7 @@ Checks from pickleball's scoreboards (`3.0.0-regression-scoreboard.md`, `3.0.0-w
 | Typing in the panel does not reach the page | covered by `src/workbench/overlay.e2e.ts`: "typing in the panel does not trigger page shortcuts" |
 | The overlay comes back after a reload or navigation, with chat and placements | **not covered**: suggest a test that reloads and navigates same-origin with the panel open, a chat history, and two placements, and checks what returns (pickleball's most frequent HCR failure) |
 | Own UI is not recorded (panel clicks, chat typing during recording) | **not covered**: suggest extending the recording test to type in the composer and press `#pb-rec` while recording |
-| The agent's own input is not taken for the person's | **not covered**: suggest a test that agent `act` during `record start` and during a walkthrough is not recorded and does not advance (see G2) |
+| The agent's own input is not taken for the person's | covered by `src/workbench/channel.e2e.ts`: the agent's own input is not recorded and does not advance a walkthrough |
 | A JavaScript dialog does not hang the session or the overlay | **not covered**: suggest a test that a page `alert` and `confirm` during a session leave `snap`, `chat send`, and the overlay working, and state what the person sees |
 | The browser closes under a session (the person closes it, or it crashes) | **not covered**: suggest a test that closes the session's browser and checks that `snap` fails fast with a clear error and `session list` marks it |
 | A second `record start` returns only the new steps | **not covered** (the recording test records once): suggest a two-round test |
@@ -510,4 +510,4 @@ Checks from pickleball's scoreboards (`3.0.0-regression-scoreboard.md`, `3.0.0-w
 | A desktop `pb()` or `step` sentence | covered by `src/workbench/browserui.e2e.ts`: "step sentences run through the driver (the way desktop steps run)" (browser driver); live Windows is W02 |
 | CLI reply time while other clients run | **not covered**: pickleball measured 3 to 30 s per CLI call under load; suggest a timing check that 20 forwarded calls to a running hub stay under a budget |
 
-Top suggested new automated tests, in order: the overlay after reload and navigation; agent input not taken for the person's (G2); a JavaScript dialog during a session; a closed browser under a session; no process left after `host stop` on Windows; own UI not recorded; the agent `wait` op ignoring panel text.
+Added on 2026-12-02: the overlay after a reload, agent input not taken for the person's, and panel text kept out of the page (all in `channel.e2e.ts`). Still suggested: the overlay after reload and navigation; agent input not taken for the person's (G2); a JavaScript dialog during a session; a closed browser under a session; no process left after `host stop` on Windows; own UI not recorded; the agent `wait` op ignoring panel text.
