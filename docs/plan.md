@@ -355,7 +355,7 @@ Decided with Dan on 2026-12-02. It replaces the earlier idea of hidden Git commi
 - Spec round trip on `@babel/parser` (MIT), keeping the byte-for-byte splice.
 - CodeMirror 6 (MIT) for code blocks and JSON, XML and YAML data blocks.
 - Overlay, chat, Workbench and dashboard move to Lit (BSD-3), with Floating UI (MIT) for placement tracking.
-- Needs Dan's approval for these new dependencies (about 4 runtime packages, loaded only in the Workbench).
+- Approved by Dan on 2026-12-02, with `yaml` (ISC) for YAML data blocks. Lit, Floating UI, and CodeMirror run only in the Workbench's pages (vendored or bundled like Blockly); `@babel/parser` runs in the Workbench's server; `yaml` loads only when a spec uses YAML data.
 - Targeted tests: the existing round-trip tests, plus new ones for generics, regular expressions and template literals.
 
 ### Phase 19: Workbench editor completion
@@ -394,7 +394,7 @@ Decided with Dan on 2026-12-02. It replaces the earlier idea of hidden Git commi
 - Phase 8: run the Windows driver's PowerShell backend on a real Windows machine with Notepad (start, snap, type, menu click, close).
 - Phase 9: publish the dashboard to GitHub Pages (needs Dan's approval and Pages enabled in the repository settings).
 - Phase 20: on Windows, guide a desktop session from the floating chat, and run a `step` sentence on Notepad through the Windows driver (`playblocks step 'enter "hello" into the "Text editor" Document'`).
-- Waiting for Dan's decisions: Phase 18 dependencies (Lit, Floating UI, @babel/parser, CodeMirror 6), a YAML parser for YAML data blocks (Phase 19), and which databases to add adapters for (Phase 20).
+- Waiting for Dan's decisions: which databases to add adapters for (Phase 20).
 
 ## Later
 
