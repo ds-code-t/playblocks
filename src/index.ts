@@ -13,13 +13,22 @@ export {
   component,
   type DataHandle,
   data,
-  expect,
   runData,
   Scope,
   type StepOptions,
   step,
-  test,
 } from './data/index.ts';
+export { type Category, registerCategory } from './describe/index.ts';
+export {
+  defineStep,
+  expect,
+  type PbOptions,
+  pb,
+  type StepContext,
+  type StepMode,
+  test,
+  usePage,
+} from './steps/index.ts';
 export {
   maskText,
   registerSecretProvider,

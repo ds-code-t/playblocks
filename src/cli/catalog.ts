@@ -17,6 +17,7 @@ export const MODULE_LOADERS: Record<string, Loader> = {
   mcp: () => import('../mcp/index.ts'),
   dashboard: () => import('../dashboard/index.ts'),
   workbench: () => import('../workbench/index.ts'),
+  steps: () => import('../steps/index.ts'),
 };
 
 /** First op-name segment -> owning module. */
@@ -48,6 +49,7 @@ export const PREFIX_OWNER: Record<string, string> = {
   mcp: 'mcp',
   dashboard: 'dashboard',
   workbench: 'workbench',
+  parse: 'steps',
   spec: 'workbench',
   overlay: 'workbench',
   chat: 'workbench',

@@ -72,6 +72,55 @@
     weight: 1,
   });
 
+  // ---- step blocks: phrase rows and plan ----
+  Blockly.ContextMenuRegistry.registry.register({
+    id: 'pb_phrases',
+    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+    displayText: 'Phrases…',
+    preconditionFn: (s) => (s.block && s.block.type === 'pb_step' ? 'enabled' : 'hidden'),
+    callback: async (s) => {
+      const block = s.block;
+      try {
+        const phrases = await call('parse', { sentence: block.getFieldValue('SENTENCE'), phrases: true });
+        const box = $('#phrases');
+        box.innerHTML = phrases
+          .map(
+            (p, i) =>
+              `<label class="phrase ${esc(p.kind)}"><span>${esc(p.kind)}</span><input data-i="${i}" value="${esc(p.text)}"></label>`,
+          )
+          .join('');
+        $('#phrase-dialog').returnValue = '';
+        $('#phrase-dialog').showModal();
+        $('#phrase-dialog').onclose = () => {
+          if ($('#phrase-dialog').returnValue !== 'ok') return;
+          const parts = [...box.querySelectorAll('input')].map((el) => el.value.trim()).filter(Boolean);
+          block.setFieldValue(parts.join(' ').replace(/\s+then\s+/g, ', then '), 'SENTENCE');
+        };
+      } catch (e) {
+        status(`Cannot split: ${e.message}`, true);
+      }
+    },
+    weight: 2,
+  });
+  Blockly.ContextMenuRegistry.registry.register({
+    id: 'pb_plan',
+    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+    displayText: 'Show plan',
+    preconditionFn: (s) => (s.block && s.block.type === 'pb_step' ? 'enabled' : 'hidden'),
+    callback: async (s) => {
+      try {
+        const [plan] = await call('parse', { sentence: s.block.getFieldValue('SENTENCE') });
+        $('#editor-title').textContent = 'Parsed plan';
+        $('#editor-text').value = JSON.stringify(plan.actions, null, 2);
+        $('#editor').showModal();
+        $('#editor').onclose = null;
+      } catch (e) {
+        status(`Cannot read step: ${e.message}`, true);
+      }
+    },
+    weight: 3,
+  });
+
   // ---- files ----
   async function listFiles() {
     const files = await call('spec.list');

@@ -389,3 +389,17 @@ Decisions made while building, recorded here so they stay reviewable.
 - PlayBlocks' own overlay is skipped by capture and looked through by the hit test, so it never hides page elements from the human view.
 - Collaboration tools (chat, questions, guides, pointing, walkthroughs, demonstrations) are tagged human and control, so a human-mode agent can still collaborate; they are never available to finished tests. Injecting the overlay explicitly (`overlay.inject`) and writing specs are control tier.
 - Live steps typed in the overlay find and highlight the element until reusable steps exist (Phase 11 runs the whole sentence).
+
+### Phase 11: reusable steps
+
+- `pb()` finds its page through PlayBlocks' `test`, which registers the `page` fixture for the test. Playwright creates fixtures only when something requests them, so a test that never asks for `page` (in its body or a hook) gets a clear `E_STATE` error instead of a hidden browser launch; plain `@playwright/test` code passes `{ page }` or calls `usePage(page)`.
+- The mode comes from the project's `use.playblocksMode` (`human` by default), or `pb(sentence, { mode })`. Human mode types with real key presses and clicks; full mode fills values and can click elements a person cannot reach (dispatching the event).
+- Element text matches case-insensitively and as a whole name (`containing` for substring), the same rule as the snapshot engine. Text fields also match by label and placeholder.
+- Human-mode reveal: before acting, collapsed ancestors (a closed `details`, or an element controlled by an `aria-expanded="false"` control) are opened by clicking them, the way a person would; Playwright's own actionability handles scrolling. Content that is hidden from the accessibility tree is found with hidden elements included only to reveal it.
+- Chained phrases split at `, then`, `then`, `and then`, and `and` followed by a verb, never inside quotes. `it` is the previous phrase's element.
+- `ensure` is a hard check (`expect`), `verify` a soft check (`expect.soft`).
+- Saved values go into the scope where `pb()` was called (not the step's own scope), and `pb()` returns them.
+- `pb()` boxes its step by default, so a failure points at the sentence in the spec.
+- Each run adds a `plan` event to the run record.
+- Phrase rows in the Workbench are a phrase editor on step blocks (right-click → Phrases…): the grammar splits the sentence into action, value, joiner, target, and check phrases, and OK joins them back. The spec keeps the plain sentence.
+- Later: steps on desktop targets (the step's context choosing the Windows driver) are not built yet; desktop automation is available through the agent operations.

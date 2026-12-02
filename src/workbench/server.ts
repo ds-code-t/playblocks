@@ -8,6 +8,7 @@ import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { createHost, hostFile, readHost, SessionManager } from '../agent/index.ts';
 import type { Registry } from '../registry/index.ts';
 import { queryOne } from '../snapshot/index.ts';
+import { parseSentence, runSentence } from '../steps/index.ts';
 import { Collab } from './collab.ts';
 
 export const SITE = join(dirname(import.meta.filename), 'site');
@@ -52,9 +53,19 @@ export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
     for (const c of clients) c.write(line);
   });
   collab.on('error', () => {});
-  // Live steps typed in the overlay: find the element and highlight it. Reusable steps
-  // (Phase 11) replace this with running the whole sentence.
+  // Live steps typed in the overlay run right away on the page; a bare element
+  // description is found and highlighted instead.
   collab.live = async (s, sentence) => {
+    let isStep = true;
+    try {
+      parseSentence(sentence);
+    } catch {
+      isStep = false;
+    }
+    if (isStep && s.page) {
+      await sessions.input(s, () => runSentence(s.page!, sentence, { mode: 'human', timeout: 5000 }));
+      return `done: ${sentence}`;
+    }
     const snap = await sessions.snap(s);
     const target = sentence.replace(/^(find|highlight|show)\s+/i, '');
     const m = queryOne(snap, target, { mode: 'human' });

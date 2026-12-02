@@ -79,7 +79,11 @@ Reusable steps are sentences passed to a PlayBlocks function, for example `pb('c
 
 ## Current state
 
-Built and tested phases are listed in `CHANGELOG.md`. Working rules for this repository:
+Phases 0 to 11 of `docs/plan.md` are built and tested (see `CHANGELOG.md`). Pending: real-Windows verification of the Windows driver, publishing the dashboard to GitHub Pages, and reusable steps on desktop targets (see `docs/plan.md`). Runtime dependencies: `linkedom` (snapshot engine) and `sql.js` (dashboard); Blockly is vendored in the Workbench site. `@playwright/test` is a peer dependency.
+
+What exists, by module (each has a README in `src/<module>/`): `registry` and `cli` (operations and the `playblocks` command), `config` (zero-setup test running), `data` (scopes, `step`, `component`), `template` (`{{...}}`), `records` and `record-tools` (reporter and run records), `calls` (REST, SOAP, SQLite), `describe` and `snapshot` (element descriptions and the snapshot engine), `driver`, `driver-browser`, `driver-windows`, `agent` and `mcp` (agent operations), `dashboard`, `workbench`, and `steps` (`pb()`).
+
+Working rules for this repository:
 
 - Node 22.18 or later. `npm install`, then `npm run check` runs type check, lint (Biome), the module boundary check, the license check, and unit tests (`node:test`, run straight from TypeScript source).
 - Every module lives in `src/<module>/` with `index.ts` (its only public interface), `README.md`, and `*.test.ts` files. `src/modules.json` declares each module's side (`library` or `workbench`) and the modules it may import. Import other modules only through their `index.ts`, with `.ts` extensions.
@@ -89,7 +93,8 @@ Built and tested phases are listed in `CHANGELOG.md`. Working rules for this rep
 - Run records: the default config adds the PlayBlocks reporter, which writes `playblocks-results/`. Inspect with `npx playblocks records list|open|entities|errors`.
 - Agents drive browsers with `npx playblocks session start <url>`, `snap`, `find`, `act`, `reveal`, `wait`, `screenshot` (human tier) and `eval`, `cdp`, `network`, `logs` (full access), or through `npx playblocks mcp [--human]`. Every reply is one JSON envelope; use `--fields`, `--limit`, and `--budget` to keep replies small.
 - The Workbench (`npx playblocks workbench`) is also the session host for CLI calls in its folder. Agents collaborate with the person through `chat send|wait|read`, `ask`, `guide place|walkthrough`, `point`, `demo`, `record start|stop`, and `control take|release`.
-- Runtime dependencies must be MIT, Apache-2.0, BSD, or ISC; `npm run check:licenses` enforces it.
+- Reusable steps: `await pb('click the "Save" Button')` with PlayBlocks' `test` (request the `page` fixture in the test or a hook). `npx playblocks parse "<sentence>"` shows the plan. Projects add sentences with `defineStep` and element categories with `registerCategory`.
+- Runtime dependencies must be MIT, Apache-2.0, BSD, or ISC; `npm run check:licenses` enforces it. Keep them few.
 
 ## Design and plan documents
 

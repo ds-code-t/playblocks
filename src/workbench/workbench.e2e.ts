@@ -75,6 +75,14 @@ test('a spec opens as blocks, an edit saves back, and the saved spec runs withou
       saved.includes('  const values = [1, 2, 3]\n    .map((x) => x * 2);'),
       'custom code kept exactly',
     );
+    // Step blocks split into phrase rows through the same grammar.
+    const phrases = await page.evaluate(() =>
+      (window as any).pbApi.call('parse', { sentence: 'enter "Ava" into the "Name" Textbox', phrases: true }),
+    );
+    assert.deepEqual(
+      phrases.map((p: { kind: string }) => p.kind),
+      ['action', 'value', 'joiner', 'target'],
+    );
     // The code view shows the same text.
     await page.click('#code');
     await page.waitForFunction(
@@ -219,6 +227,14 @@ test('collaboration: chat, questions, guides, pointing, recording, demo, walkthr
     );
     await page.click('text=Buy');
     assert.deepEqual(await ok(walking), [{ n: 1, target: 'the "Buy" Button' }]);
+
+    // A live step typed in the overlay runs right away.
+    await page.evaluate(() => {
+      document.getElementById('out')!.textContent = 'idle';
+    });
+    await o('#pb-live').fill('click the "Buy" Button');
+    await o('#pb-run').click();
+    await page.waitForFunction(() => document.getElementById('out')!.textContent === 'bought');
 
     // The separate chat window shows the same conversation.
     const chatWin = await browser.newPage();

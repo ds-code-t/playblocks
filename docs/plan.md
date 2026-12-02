@@ -1,6 +1,6 @@
 # PlayBlocks build plan (draft)
 
-Status: draft, agreed with Dan on 2026-12-01. Nothing is built yet. `AGENTS.md` holds the principles and `docs/design.md` holds the design decisions.
+Status: agreed with Dan on 2026-12-01. Phases 0 to 11 were built on 2026-12-01; see `CHANGELOG.md` and the pending items below. `AGENTS.md` holds the principles and `docs/design.md` holds the design decisions.
 
 Build bottom-up. Each phase works and is tested on its own before a later phase depends on it. Each phase ends with its tests passing in CI and a line in `CHANGELOG.md`. Before each phase starts, its scope is written out in more detail here and reviewed with Dan.
 
@@ -239,6 +239,22 @@ Done when: a spec opens as blocks, an edit saves back to the spec, and the saved
 - Step blocks in the Workbench.
 
 Done when: the built-in vocabulary is covered by tests against a local test site, in both human mode and full mode.
+
+### Phase 11 detailed scope
+
+- `steps` module (library side): the sentence grammar and parser producing a structured plan (phrases for phrase rows, and actions), and the runtime `pb(sentence, options?)` that runs the plan on the current page inside a `test.step` titled with the sentence. It is an ordinary function call; the test stays a native Playwright test.
+- Vocabulary: `navigate to`/`go to`/`open`, `click`, `double click`, `right click`, `hover`, `enter "x" into`, `overwrite ... with "x"`, `clear`, `select "x" from`, `check`, `uncheck`, `press "Key" [on ...]`, `scroll to ...`/`scroll down|up [by N]`, `attach "file" to`, `wait N seconds`, `wait for ... [to disappear]`, `ensure` (hard check) and `verify` (soft check) with `is visible|hidden|enabled|disabled|checked|unchecked|focused`, `contains "x"`, `has text "x"`, `has value "x"`, `the title is|contains`, `the URL is|contains`, `save ... as "name"`, chained phrases (`, then`, `and`), and `it` for the previous element. Values can hold `{{...}}` templates.
+- Element descriptions use the shared `describe` grammar and map onto Playwright role locators (case-insensitive whole-name match by default, `containing` for substring, labels and placeholders for text fields), with `in` scoping, `near`/`after`/`before`/`above`/`below`/`left of`/`right of` resolved from positions and document order, ordinals, and states. Projects register categories (`registerCategory`) and their own sentences (`defineStep`).
+- Human mode (default): real clicks and typing, and automatic reveal before acting (Playwright's scrolling, plus expanding a closed `details` or an `aria-expanded="false"` controller the way a person would). Full mode (`playblocksMode: 'full'` in a project's `use`, or `{ mode: 'full' }`): fills values directly and can act on elements a person cannot reach.
+- The page comes from PlayBlocks' `test` (its `page` fixture is registered automatically); plain `@playwright/test` code passes `{ page }`. Saved values go into the caller's data scope and are returned. Each run records its plan in the run record.
+- `playblocks parse "<sentence>"` prints the plan. Workbench step blocks gain a phrase editor (phrase rows split by the grammar and joined back) and a plan view, and live steps in the overlay run whole sentences.
+- Tests: grammar unit tests; an end-to-end suite against a local test site that runs every built-in sentence in a `human` project and a `full` project.
+- Later: reusable steps on desktop targets (the step's context selecting the Windows driver).
+
+## Pending verification
+
+- Phase 8: run the Windows driver's PowerShell backend on a real Windows machine with Notepad (start, snap, type, menu click, close).
+- Phase 9: publish the dashboard to GitHub Pages (needs Dan's approval and Pages enabled in the repository settings).
 
 ## Later
 
