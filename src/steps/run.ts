@@ -364,7 +364,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         const el = e as HTMLInputElement;
         return ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)
           ? el.value
-          : (el as HTMLElement).innerText.trim();
+          : // biome-ignore lint/performance/useDomNodeTextContent: `save` keeps the rendered text a person sees (no hidden text, CSS-applied whitespace and case)
+            (el as HTMLElement).innerText.trim();
       });
       ctx.caller.set(a.saveAs!, v);
       return v;
