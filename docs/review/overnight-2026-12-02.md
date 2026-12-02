@@ -152,4 +152,12 @@ A separate review read the whole change set cold. Everything below was fixed, te
 
 ### Collected for the build
 
-- (none yet)
+- **Grok Bot, Windows HCR round 5 (20d44d6 and 6a18a8f), held per Dan.** Passed: lock keys (9 of 9), browser unknown key, recorder after reload (20 of 20), short text (60 of 60), Search + Enter, question card, `host stop` with open questions, snap latency, `--text` with no value, `--wait 3`, the ` _ ` separator. Regressed: long typing is exact or fails loudly but is slow (800 characters 30 to 82 s; 2000 characters 100 to 127 s with 3 of 10 E_STATE; 5000 characters 1 of 3 exact) and emoji-dense text fails. Planned fixes (Claude's analysis):
+  1. Count and cut in user-perceived characters (grapheme clusters via `Intl.Segmenter`), not UTF-16 units: Backspace counts and chunk boundaries never split a surrogate pair or an emoji sequence (an off-by-one Backspace per emoji is the likely cause of the E_STATE runs).
+  2. Wait for the app to catch up before comparing: expect the field to reach the typed length, with a time budget from the measured rate (about 15 ms per character in Notepad), not the 500 ms hold-still rule, so a slow app is not mistaken for a wrong one. Typing is sequential, so a real error still means Backspace back to the first wrong character, but this makes false mismatches (the 3x cost) rare.
+  3. Chunks start at 64 characters (round 4's size, exact every time) and grow to at most 256 only after three clean chunks in a row.
+  4. Long text: real key events top out near 65 characters a second in Notepad, so about 5 s for 2000 characters is not reachable by typing. Chosen: `act type` keeps typing key by key (never switches method silently); a new human-tier action `paste` puts the text on the clipboard, presses Ctrl+V, reads it back and restores the person's clipboard afterwards (a person pastes too); `fill` (the Value pattern) stays control tier. Step sentences get `paste "..." into ...`.
+  5. Cancel an in-flight action when its client disconnects: the host aborts the call, and the driver stops between chunks (a chunk is at most 256 characters).
+  6. Windows e2e: an emoji-dense ~200-character string (read back where the runner allows) and the lock keys (checked with GetKeyState); browser key names: accept F13 to F24 and any case of lock-key names.
+  7. hcr.md: round 5 results and the round 6 scope.
+- Grok Bot's verified code-review composite: to be received and held here.
