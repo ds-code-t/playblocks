@@ -47,10 +47,16 @@ const finished = new Map<string, Record<string, unknown>>();
  * A named step finished: its saved values become reachable from anywhere by its name
  * ({{createOrder.id}}). A name that is also a data key is an error naming both.
  */
-export function finishStep(name: string, values: Record<string, unknown>): void {
+export function finishStep(
+  name: string,
+  values: Record<string, unknown>,
+  opts: { quiet?: boolean } = {},
+): void {
   const clash = catalogEntry(name);
-  if (clash)
+  if (clash) {
+    if (opts.quiet) return;
     throw new PbError('E_INPUT', `the step name "${name}" is also a data key (${clash.file}); rename one`);
+  }
   finished.set(name, { ...(finished.get(name) ?? {}), ...values });
 }
 

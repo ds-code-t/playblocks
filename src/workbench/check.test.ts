@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { tempDir } from '../../scripts/testkit.ts';
+import { main } from '../cli/index.ts';
+
+test('keys, check, and bookmark through the CLI', async (t) => {
+  const cwd = tempDir(t, 'pb-keys-');
+  mkdirSync(join(cwd, 'data', 'deep'), { recursive: true });
+  writeFileSync(join(cwd, 'data', 'deep', 'users.yaml'), 'admin:\n  name: Ada\n');
+  writeFileSync(join(cwd, 'orders.call.json'), '{"method":"GET","url":"/x"}');
+  writeFileSync(join(cwd, 'package.json'), '{"name":"x"}');
+  writeFileSync(
+    join(cwd, 'a.spec.ts'),
+    [
+      "import { test, pb } from 'playblocks';",
+      "test('t', async () => {",
+      `  await pb('enter "{{users.admin.name}}" into the "Name" Textbox');`,
+      `  await pb('save the "Id" Text as "id"');`,
+      `  await pb('dance with the "Save" Button');`,
+      `  await pb('enter "{{users | nope}}" into the "Name" Textbox');`,
+      '});',
+      '',
+    ].join('\n'),
+  );
+  const cli = (...a: string[]) => main(a, { out: () => {}, cwd, env: {} });
+  const keys = (await cli('keys.list')).items as { key: string; kind: string; file: string }[];
+  assert.deepEqual(
+    keys.map((k) => `${k.kind}:${k.key}`),
+    ['call:orders', 'data:users'],
+  );
+  assert.deepEqual(((await cli('keys.show', 'users')).items![0] as { value: unknown }).value, {
+    admin: { name: 'Ada' },
+  });
+  const where = (await cli('keys.where', 'users')).items![0] as { used: { line: number }[] };
+  assert.deepEqual(
+    where.used.map((u) => u.line),
+    [3, 6],
+  );
+  const ex = (await cli('keys.explain', '{{users.admin.name}}')).items![0] as {
+    value: string;
+    refs: { layers: string[] }[];
+  };
+  assert.equal(ex.value, 'Ada');
+  assert.deepEqual(ex.refs[0].layers, ['file']);
+  const problems = (await cli('check')).items as { line: number; problem: string }[];
+  assert.ok(problems.some((p) => p.line === 5 && /custom step/.test(p.problem)));
+  assert.ok(problems.some((p) => p.line === 6 && /unknown function "nope"/.test(p.problem)));
+  const b = (await cli('bookmark', 'a.spec.ts', '4', '--name', 'saveId')).items![0] as { id: string };
+  assert.match(b.id, /^s[a-z0-9]{5}$/);
+  const text = readFileSync(join(cwd, 'a.spec.ts'), 'utf8');
+  assert.ok(
+    text.includes(`await pb('save the "Id" Text as "id"', { id: '${b.id}', name: 'saveId' });`),
+    text,
+  );
+  const again = (await cli('bookmark', 'a.spec.ts', '4')).items![0] as { id: string; changed: boolean };
+  assert.deepEqual([again.id, again.changed], [b.id, false]);
+});

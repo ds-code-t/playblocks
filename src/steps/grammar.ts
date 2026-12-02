@@ -100,6 +100,8 @@ export interface StepAction {
   kind?: 'tab' | 'window' | 'app';
   /** dialog: accept or dismiss the next dialog; value is the prompt text. */
   dialog?: 'accept' | 'dismiss';
+  /** run "key" with "{{order}}": the input passed to the flow. */
+  input?: string;
   /** For custom steps: the regex groups. */
   args?: string[];
   custom?: string;
@@ -841,7 +843,12 @@ function parseAction(raw: string): StepAction {
       ...(m[2] !== undefined || m[3] !== undefined || m[4] !== undefined ? { value: qv(m, 2) } : {}),
     };
   if ((m = /^(?:in|inside|within)\s+(.+)$/i.exec(s))) return { verb: 'context', target: target(m[1]) };
-  if ((m = new RegExp(`^run\\s+${QV}$`, 'i').exec(s))) return { verb: 'run', value: qv(m, 1) };
+  if ((m = new RegExp(`^run\\s+${QV}(?:\\s+with\\s+${QV})?$`, 'i').exec(s)))
+    return {
+      verb: 'run',
+      value: qv(m, 1),
+      ...(m[4] !== undefined || m[5] !== undefined || m[6] !== undefined ? { input: qv(m, 4) } : {}),
+    };
   if ((m = /^(ensure|verify)\s+(?:that\s+)?(.+)$/i.exec(s)))
     return parseCheck(m[1].toLowerCase() as 'ensure', m[2]);
   if (
@@ -1025,7 +1032,7 @@ export function writeAction(a: StepAction): string {
       case 'context':
         return `in ${T(a.target)}`;
       case 'run':
-        return `run ${V(a.value)}`;
+        return `run ${V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}`;
       case 'assert':
         return `${a.check} ${checkText(a)}`;
       case 'save': {
@@ -1159,6 +1166,7 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'assert', example: 'ensure "{{total}}" equals "12.50"' },
   { verb: 'assert', example: 'ensure "{{count}}" is greater than 3' },
   { verb: 'assert', example: 'ensure the Dialog says "Saved"' },
+  { verb: 'run', example: 'run "Sign in" with "{{users.admin}}"' },
   { verb: 'save', example: 'save "Ada" as "name"' },
   { verb: 'save', example: 'save the "Order ID" Text as "id" to the test' },
   { verb: 'save', example: 'save the number of Rows in the "Orders" Table as "rows"' },

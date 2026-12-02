@@ -4,6 +4,15 @@ import { isMissing, parsePath, walk } from './path.ts';
 
 export type ScopeKind = 'run' | 'worker' | 'test' | 'step';
 
+const saveListeners: ((e: { key: string; value: unknown; scope: ScopeKind; name: string }) => void)[] = [];
+
+/** Be told about every saved value (run records keep each save with its step). */
+export function onSave(
+  fn: (e: { key: string; value: unknown; scope: ScopeKind; name: string }) => void,
+): void {
+  saveListeners.push(fn);
+}
+
 export class Scope {
   readonly kind: ScopeKind;
   readonly name: string;
@@ -45,6 +54,7 @@ export class Scope {
     const h = this.history.get(key);
     if (h) h.push(value);
     else this.history.set(key, [value]);
+    for (const fn of saveListeners) fn({ key, value, scope: this.kind, name: this.name });
   }
 
   /** Every value saved to a top-level name in the scope that holds it, oldest first. */

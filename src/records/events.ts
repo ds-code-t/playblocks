@@ -5,9 +5,9 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test as base, type TestInfo } from '@playwright/test';
-import { currentScope } from '../data/index.ts';
+import { currentScope, onSave, onStepMeta } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
-import { maskDeep, onSecret } from '../template/index.ts';
+import { MASK, maskDeep, onResolve, onSecret } from '../template/index.ts';
 
 export type ErrorScope = 'universal' | 'environmental' | 'entity';
 
@@ -60,6 +60,24 @@ export function recordEvent(event: PbEvent): boolean {
   appendFileSync(file, JSON.stringify(stamped) + '\n');
   return true;
 }
+
+/** Values kept in records are cut at 2,000 characters, with their full size noted. */
+export function cutValue(v: unknown, limit = 2000): unknown {
+  const text = typeof v === 'string' ? v : JSON.stringify(v);
+  if (text === undefined || text.length <= limit) return v;
+  return { cut: true, size: text.length, head: text.slice(0, limit) };
+}
+
+// Every resolved reference and every save is kept with its step (data-model decision 12).
+onResolve((e) => {
+  recordEvent({ type: 'resolve', ref: e.ref, layers: e.layers, value: e.secret ? MASK : cutValue(e.value) });
+});
+onStepMeta((m) => {
+  recordEvent({ type: 'step', ...m });
+});
+onSave((e) => {
+  recordEvent({ type: 'save', key: e.key, to: e.scope, value: cutValue(e.value) });
+});
 
 // Secrets resolved in this worker are reported as hashes so the reporter can mask them.
 onSecret((value) => {

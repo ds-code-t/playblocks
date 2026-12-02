@@ -9,6 +9,7 @@ import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../r
 import { CATALOG, type Collab, type Placement, type PlacementKind } from './collab.ts';
 import { blockLabel, emitSpec, importedComponents, parseSpec, type SpecModel } from './spec.ts';
 import { loadActorFiles, parseSentence, type StepAction, writeSentence } from '../steps/index.ts';
+import { checkTemplate } from '../template/index.ts';
 
 type Blocks = SpecModel['blocks'];
 const eachStep = (bs: Blocks, fn: (b: Extract<Blocks[number], { kind: 'step' }>) => void) => {
@@ -166,11 +167,104 @@ export const specSave = defineOp({
     };
     check(i.model.blocks);
     writeEditedSteps(i.model);
+    // Templates must be valid before they are written (unknown functions, bad escapes).
+    eachStep(i.model.blocks, (b) => {
+      const bad = checkTemplate(b.sentence);
+      if (bad.length) throw new PbError('E_INPUT', `step "${b.sentence}": ${bad[0]}`);
+    });
     const text = emitSpec(i.model);
     const p = safePath(ctx.cwd, i.file);
     const before = existsSync(p) ? readFileSync(p, 'utf8') : '';
     writeFileSync(p, text);
     return { file: i.file, changed: before !== text, bytes: text.length };
+  },
+});
+
+/** Every pb() sentence and {{ }} template in a spec, checked; problems with their line. */
+function checkSpecText(text: string): { line: number; problem: string; sentence?: string }[] {
+  const out: { line: number; problem: string; sentence?: string }[] = [];
+  const lines = text.split('\n');
+  const re = /\bpb(?:\.test)?\(\s*(['"])((?:\\.|(?!\1).)*)\1/g;
+  lines.forEach((l, n) => {
+    for (const m of l.matchAll(re)) {
+      const sentence = m[2].replace(/\\(.)/g, '$1');
+      try {
+        parseSentence(
+          /^\s*pb\.test/.test(l.slice(m.index)) && !/^(ensure|verify)\b/i.test(sentence)
+            ? `ensure ${sentence}`
+            : sentence,
+        );
+      } catch (e) {
+        out.push({
+          line: n + 1,
+          problem: `custom step (not a built-in sentence): ${(e as Error).message}`,
+          sentence,
+        });
+      }
+      for (const p of checkTemplate(sentence)) out.push({ line: n + 1, problem: p, sentence });
+    }
+  });
+  return out;
+}
+
+export const checkOp = defineOp({
+  name: 'check',
+  summary:
+    'Check every spec: pb() sentences the grammar does not read (custom steps), and {{ }} templates with bad syntax or unknown functions',
+  tags: SPEC_READ,
+  params: { file: { type: 'string', pos: 0, desc: 'one spec (default: all)' } },
+  async run(i: { file?: string }, ctx) {
+    await loadActorFiles(ctx.cwd);
+    const files = i.file ? [i.file] : specFiles(ctx.cwd);
+    return files.flatMap((f) =>
+      checkSpecText(readFileSync(safePath(ctx.cwd, f), 'utf8')).map((p) => ({ file: f, ...p })),
+    );
+  },
+});
+
+/** A short random ID, checked unique against the given text (decision 7: s + 5 characters). */
+function newStepId(taken: string): string {
+  for (;;) {
+    const id = `s${Math.random().toString(36).slice(2, 7)}`;
+    if (!taken.includes(id)) return id;
+  }
+}
+
+export const bookmarkOp = defineOp({
+  name: 'bookmark',
+  summary:
+    'Give the pb() step on a line a permanent ID, so other steps can reference what it saved ({{#s7f3k2.id}}); an existing ID is kept',
+  tags: SPEC_WRITE,
+  params: {
+    file: { type: 'string', required: true, pos: 0 },
+    line: { type: 'number', required: true, pos: 1 },
+    name: { type: 'string', desc: 'also give a readable name' },
+  },
+  run(i: { file: string; line: number; name?: string }, ctx) {
+    const p = safePath(ctx.cwd, i.file);
+    const text = readFileSync(p, 'utf8');
+    const lines = text.split('\n');
+    const l = lines[i.line - 1];
+    if (l === undefined) throw new PbError('E_INPUT', `${i.file} has no line ${i.line}`);
+    const m = /\bpb\(\s*(['"`])((?:\\.|(?!\1).)*)\1\s*(,\s*\{([^}]*)\})?\s*\)/.exec(l);
+    if (!m) throw new PbError('E_INPUT', `line ${i.line} has no one-line pb() call`);
+    const existing = m[4] ? /\bid\s*:\s*['"]([\w-]+)['"]/.exec(m[4])?.[1] : undefined;
+    const id = existing ?? newStepId(text);
+    if (existing && !i.name) return { file: i.file, line: i.line, id, changed: false };
+    const fields = [
+      ...(m[4]
+        ? m[4]
+            .split(',')
+            .map((x) => x.trim())
+            .filter((x) => x && !/^id\s*:/.test(x) && !(i.name && /^name\s*:/.test(x)))
+        : []),
+      `id: '${id}'`,
+      ...(i.name ? [`name: '${i.name}'`] : []),
+    ];
+    const call = `pb(${m[1]}${m[2]}${m[1]}, { ${fields.join(', ')} })`;
+    lines[i.line - 1] = l.slice(0, m.index) + call + l.slice(m.index + m[0].length);
+    writeFileSync(p, lines.join('\n'));
+    return { file: i.file, line: i.line, id, changed: true };
   },
 });
 
@@ -754,6 +848,8 @@ export const recorded = defineOp({
 });
 
 export const ops: OpDef[] = [
+  checkOp,
+  bookmarkOp,
   chatPerson,
   chatShare,
   chatOpen,

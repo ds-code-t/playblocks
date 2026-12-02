@@ -161,7 +161,7 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions): Found | t
       });
     // file: with a plain key reads the files layer (catalog); with a path it reads that file.
     if (e.source === 'file' && !/[/\\#]|\.\w+$/.test(key)) {
-      const v = walkOrMissing(fileValue(key.split('.')[0]), key.split('.').slice(1));
+      const v = walkOrMissing(fileValue(key.split('.')[0], o.cwd ?? process.cwd()), key.split('.').slice(1));
       return v === MISSING ? MISSING : { value: v, layer: 'file' };
     }
     const v = fn(key, o);
@@ -186,7 +186,7 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions): Found | t
       const f = finishedStep(head);
       if (f) base = f;
     } else if (layer === 'file') {
-      const f = fileValue(head);
+      const f = fileValue(head, o.cwd ?? process.cwd());
       if (f !== undefined) base = f;
     } else {
       const kinds = layer === 'step' ? ['step'] : layer === 'test' ? ['test'] : ['worker', 'run'];

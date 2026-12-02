@@ -8,7 +8,8 @@ import {
   type TestInfo,
   test as base,
 } from '@playwright/test';
-import { data, type Scope, step } from '../data/index.ts';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { componentNamed, componentNames, data, finishStep, onSave, type Scope, step } from '../data/index.ts';
 import { type Description, formatDescription, getCategory } from '../describe/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -39,6 +40,8 @@ export interface PbOptions {
   box?: boolean;
   /** A readable address for this step (data-model decisions 7, 8, 20). */
   name?: string;
+  /** A permanent ID, added by playblocks step.bookmark ({{#s7f3k2.id}}). */
+  id?: string;
   /** Free labels for filtering (data-model decision 20). */
   tags?: string[];
   /** The kind of step (plain by default; service for service calls). */
@@ -667,8 +670,23 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         'E_UNSUPPORTED',
         `"open the ... App" needs a desktop session; the browser driver cannot open apps`,
       );
-    case 'run':
-      throw new PbError('E_UNSUPPORTED', 'the run step arrives with the data model (Phase 23.8)');
+    case 'run': {
+      // Run and come back (data-model decision 18): a component by name, or a named sentence.
+      const key = text(a.value);
+      const input = a.input !== undefined ? resolve(a.input) : undefined;
+      const c = componentNamed(key);
+      if (c) {
+        const args: unknown[] = (c as { arity?: number }).arity ? [ctx.page] : [];
+        if (input !== undefined) args.push(input);
+        return c(...args);
+      }
+      const sentence = namedSentences.get(key);
+      if (sentence) return pb(sentence, { page: ctx.page });
+      throw new PbError('E_NOT_FOUND', `nothing to run called "${key}"`, {
+        fix: 'name a component (component("Name", ...)) or a step (pb(..., { name }))',
+        candidates: [...componentNames(), ...namedSentences.keys()].slice(0, 20),
+      });
+    }
     case 'context': {
       const t = a.target as Description;
       if (t.category && /^(tab|window)s?$/i.test(t.category.trim()) && t.text !== undefined) {
@@ -990,23 +1008,40 @@ export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknow
   const plan = parseSentence(sentence);
   const ti = info();
   const ctx = await newCtx(opts, ti, plan.actions[0]);
-  return step(
+  const saved: Record<string, unknown> = {};
+  const result = await step(
     sentence,
-    async () => {
-      recordEvent({
-        type: 'plan',
-        sentence,
-        plan: plan.actions,
-        actor: currentActor(ti),
-        ...(opts.name ? { name: opts.name } : {}),
-        ...(opts.tags?.length ? { tags: opts.tags } : {}),
-        ...(opts.kind ? { kind: opts.kind } : {}),
-      });
-      return runActions(plan.actions, ctx);
-    },
-    { box: opts.box ?? true },
+    () =>
+      collecting.run(saved, async () => {
+        recordEvent({
+          type: 'plan',
+          sentence,
+          plan: plan.actions,
+          actor: currentActor(ti),
+          ...(opts.name ? { name: opts.name } : {}),
+          ...(opts.tags?.length ? { tags: opts.tags } : {}),
+          ...(opts.kind ? { kind: opts.kind } : {}),
+        });
+        return runActions(plan.actions, ctx);
+      }),
+    { box: opts.box ?? true, kind: opts.kind, tags: opts.tags },
   );
+  // A named step: what it saved is reachable by its name ({{createOrder.id}}) or its ID, and
+  // the run step can run it again by name.
+  if (opts.name) {
+    finishStep(opts.name, saved);
+    namedSentences.set(opts.name, sentence);
+  }
+  if (opts.id) finishStep(`#${opts.id}`, saved);
+  return result;
 }
+
+const collecting = new AsyncLocalStorage<Record<string, unknown>>();
+const namedSentences = new Map<string, string>();
+onSave((e) => {
+  const store = collecting.getStore();
+  if (store) store[e.key] = e.value;
+});
 
 /**
  * Check sentences without failing: true when they all pass, false otherwise, for example

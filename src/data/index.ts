@@ -2,12 +2,16 @@
 export {
   type Component,
   component,
+  componentNamed,
+  componentNames,
   currentScope,
   getRunScope,
   getTestScope,
   getWorkerScope,
   RUN_DATA_ENV,
   resetScopes,
+  onStepMeta,
+  type StepMeta,
   type StepOptions,
   step,
   withScope,
@@ -15,7 +19,7 @@ export {
 export { type DataFixtures, expect, test } from './fixture.ts';
 export { type DataHandle, data, runData } from './handle.ts';
 export { isMissing, type PathPart, parsePath, walk } from './path.ts';
-export { Scope, type ScopeKind } from './scope.ts';
+export { onSave, Scope, type ScopeKind } from './scope.ts';
 export { yaml } from './yaml.ts';
 export {
   catalog,
@@ -25,6 +29,7 @@ export {
   type EntryKind,
   entryValue,
   fileValue,
+  IGNORED,
   ignoreInCatalog,
   resetCatalog,
 } from './catalog.ts';

@@ -1,6 +1,6 @@
 // Templating: {{path}}, source prefixes, nesting, filters, defaults, and masking.
 export { type Expr, formatExpr, LAYERS, type Layer, parseExpr } from './expr.ts';
-export { ops } from './ops.ts';
+export { checkTemplate, ops } from './ops.ts';
 export { type Filter, hasRefs, type Part, parseFilter, scan, splitPipes } from './parse.ts';
 export {
   addSecret,
