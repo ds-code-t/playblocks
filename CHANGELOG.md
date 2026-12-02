@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The overlay's shadow root is closed by default; `PLAYBLOCKS_OVERLAY=open` or the Workbench option `overlay: 'open'` opens it for PlayBlocks' own tests and debugging.
 - Plan: Phase 16 is now a project library on DoltLite (every launch a commit, branches from runs, small screenshots inside, a portable export), replacing hidden Git commits; a survey of alternatives comes first.
 - Phase 20 (part): app windows for the Workbench and the chat (`--window`, `chat.open`); a chat window that floats on top, shares a picture of the screen (`chat.share`), and notifies in the background; sandboxed generated pages (`page.publish`, `page.remove`) that reach only registry ops and the event stream; the `step` op runs sentences on any driver, desktop included. More database adapters wait for a choice of databases.
 - Phase 19 (part): component-call blocks (calls to components in the spec or imported from project files), and the grammar's phrase table (`PHRASES`, the `phrases` op) offered in the Workbench phrase editor. YAML data blocks wait for approval of a YAML parser dependency.

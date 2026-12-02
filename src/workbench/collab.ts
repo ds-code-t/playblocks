@@ -202,6 +202,11 @@ export class Collab extends EventEmitter {
   readonly hub: Hub;
   readonly sessions: SessionManager;
   readonly cwd: string;
+  /**
+   * Open the overlay's shadow root (for PlayBlocks' own tests and debugging). Closed by default;
+   * PLAYBLOCKS_OVERLAY=open opens it.
+   */
+  overlayOpen = process.env.PLAYBLOCKS_OVERLAY === 'open';
   /** Runs a live step typed in the overlay; set by the host (Phase 11 adds full sentences). */
   live?: (s: Session, sentence: string) => Promise<string>;
 
@@ -260,9 +265,19 @@ export class Collab extends EventEmitter {
       await page.exposeBinding('__pbToHost', (_src, msg: Record<string, unknown>) => {
         void this.fromPage(s, msg).catch((e) => this.emit('error', e));
       });
+      if (this.overlayOpen)
+        await page.addInitScript(() => {
+          (window as any).__pbOverlayOpen = true;
+        });
       await page.addInitScript(installOverlay);
       page.on('load', () => void this.push(s).catch(() => {}));
     }
+    if (this.overlayOpen)
+      await page
+        .evaluate(() => {
+          (window as any).__pbOverlayOpen = true;
+        })
+        .catch(() => {});
     await page.evaluate(installOverlay).catch(() => {});
     await this.push(s);
   }

@@ -43,7 +43,7 @@ async function setup(t: { after(fn: () => void | Promise<void>): void }) {
   });
   const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
   const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n' });
-  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry() });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), overlay: 'open' });
   t.after(() => wb.stop());
   let bytes = 0;
   let calls = 0;

@@ -35,6 +35,10 @@ async function overlayPage(url: string): Promise<{ page: Page; sent: Record<stri
   const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
   const sent: Record<string, unknown>[] = [];
   await page.exposeBinding('__pbToHost', (_s, m: Record<string, unknown>) => void sent.push(m));
+  // PlayBlocks' own tests open the overlay's shadow root to look inside.
+  await page.addInitScript(() => {
+    (window as any).__pbOverlayOpen = true;
+  });
   await page.addInitScript(installOverlay);
   await page.goto(url);
   await page.waitForFunction(() => !!(window as any).__pbOverlay);
@@ -221,7 +225,7 @@ test('a placement finds its element again after a re-render, and is marked lost 
      <button id="drop" onclick="document.getElementById('box').innerHTML=''">Drop</button>`,
   );
   const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n' });
-  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry() });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), overlay: 'open' });
   const agent = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd: dir, env: {} });
   const ok = async (p: Promise<Envelope>) => {
     const e = await p;
@@ -262,4 +266,24 @@ test('a placement finds its element again after a re-render, and is marked lost 
   } finally {
     await wb.stop();
   }
+});
+
+test('the overlay is closed by default: the page and locators cannot reach inside, and steps act on the page', async (t) => {
+  const url = await serve(
+    t,
+    `<button onclick="document.getElementById('out').textContent='sent'">Send</button><p id="out">idle</p>`,
+  );
+  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n' });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry() });
+  t.after(() => wb.stop());
+  const agent = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd: dir, env: {} });
+  assert.ok((await agent('session', 'start', url)).ok);
+  assert.ok((await agent('chat', 'send', 'hello')).ok);
+  const page = wb.sessions.get().page as Page;
+  await page.waitForFunction(() => !!(window as any).__pbOverlay);
+  assert.equal(await page.evaluate(() => (window as any).__pbOverlay.host.shadowRoot), null);
+  assert.equal(await page.locator('[data-pb-overlay] #pb-bar').count(), 0);
+  // Steps find only the page's button.
+  assert.ok((await agent('step', 'click the "Send" Button')).ok);
+  assert.equal(await page.textContent('#out'), 'sent');
 });

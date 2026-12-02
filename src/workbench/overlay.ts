@@ -18,7 +18,9 @@ export function installOverlay(): void {
   host.setAttribute('data-pb-overlay', '');
   host.style.cssText =
     'all:initial;position:fixed;inset:0;width:auto;height:auto;margin:0;padding:0;border:0;background:transparent;overflow:visible;pointer-events:none;z-index:2147483647';
-  const root = host.attachShadow({ mode: 'open' });
+  // Closed by default, so nothing outside PlayBlocks (the page's scripts, locators) can reach
+  // inside; PlayBlocks' own tests and debugging set window.__pbOverlayOpen first to open it.
+  const root = host.attachShadow({ mode: w.__pbOverlayOpen ? 'open' : 'closed' });
   const CSS = `
     :host { all: initial; }
     * { box-sizing: border-box; font: 13px/1.4 system-ui, sans-serif; }

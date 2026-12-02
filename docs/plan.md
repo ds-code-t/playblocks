@@ -270,7 +270,7 @@ Done when: the Notepad check passes on Dan's PC.
 
 ### Phase 13: Overlay hardening and bug fixes
 
-- Steps never match PlayBlocks' own UI. The step engine (`src/steps/run.ts`), text waits and change checks after an action exclude `[data-pb-overlay]`. To decide with Dan: also use a closed shadow root, or rely on exclusion only.
+- Steps never match PlayBlocks' own UI. The step engine (`src/steps/run.ts`), text waits and change checks after an action exclude `[data-pb-overlay]`. Decided 2026-12-02: the shadow root is closed by default, with an open mode for PlayBlocks' own tests and debugging; the exclusion stays as a backup.
 - The panel works over a modal `<dialog>`. The layer goes in the top layer with `popover="manual"` and is raised again when a dialog opens.
 - Strict CSP and Trusted Types pages: no `innerHTML` and no inline `<style>`. The overlay builds DOM nodes and uses adopted stylesheets, and Workbench sessions may also use `bypassCSP`.
 - Placements update only on change (scroll, resize, layout shift) instead of on every animation frame. When a page re-renders a target, the snapshot engine's identity replay finds it again, and the agent is told `lost` when that fails.

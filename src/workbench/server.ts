@@ -31,6 +31,8 @@ export interface WorkbenchOptions {
   port?: number;
   /** Limit the GUI surface to human mode. */
   human?: boolean;
+  /** The overlay's shadow root: closed (default) or open (PlayBlocks' own tests, debugging). */
+  overlay?: 'open' | 'closed';
   /** Become the session host for CLI calls in this folder (default true). */
   host?: boolean;
 }
@@ -51,6 +53,7 @@ export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
   const sessions = new SessionManager(o.cwd);
   const hub = new Hub();
   const collab = new Collab(sessions, o.cwd, hub);
+  if (o.overlay) collab.overlayOpen = o.overlay === 'open';
   const token = randomBytes(16).toString('hex');
   // The GUI reads Workbench state from the hub's one event stream (topic "gui").
   collab.on('event', (e: { type: string }) => {

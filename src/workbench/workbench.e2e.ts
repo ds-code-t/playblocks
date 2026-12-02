@@ -113,7 +113,7 @@ test('collaboration: chat, questions, guides, pointing, recording, demo, walkthr
   t.after(() => server.close());
   const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
   const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n' });
-  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry() });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), overlay: 'open' });
   // The agent uses the CLI; calls are forwarded to the Workbench (the session host).
   const agent = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd: dir, env: {} });
   const ok = async (p: Promise<Envelope>) => {
