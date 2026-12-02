@@ -16,6 +16,7 @@ import {
   writeSentence,
 } from '../steps/index.ts';
 import { checkTemplate } from '../template/index.ts';
+import { RESULTS_DIR, type RunRecord } from '../records/index.ts';
 
 type Blocks = SpecModel['blocks'];
 const eachStep = (bs: Blocks, fn: (b: Extract<Blocks[number], { kind: 'step' }>) => void) => {
@@ -273,6 +274,80 @@ export const bookmarkOp = defineOp({
     lines[i.line - 1] = l.slice(0, m.index) + call + l.slice(m.index + m[0].length);
     writeFileSync(p, lines.join('\n'));
     return { file: i.file, line: i.line, id, changed: true };
+  },
+});
+
+export const runsLog = defineOp({
+  name: 'runs.log',
+  summary:
+    'The latest run of each test in a spec, for the log view: steps with status, every resolved value (with its layer), and every save (with its step); live events while a run is going',
+  tags: SPEC_READ,
+  params: {
+    file: { type: 'string', required: true, pos: 0 },
+    live: { type: 'boolean', desc: 'also read the events of a run in progress' },
+  },
+  run(i: { file: string; live?: boolean }, ctx) {
+    const want = i.file.replaceAll('\\', '/');
+    const results = process.env.PLAYBLOCKS_RESULTS_DIR ?? join(ctx.cwd, RESULTS_DIR);
+    const tests: Record<string, unknown>[] = [];
+    const seen = new Set<string>();
+    const launches = existsSync(results)
+      ? readdirSync(results)
+          .filter((d) => !d.startsWith('.') && statSync(join(results, d)).isDirectory())
+          .sort()
+          .reverse()
+      : [];
+    for (const l of launches) {
+      for (const d of readdirSync(join(results, l))) {
+        const f = join(results, l, d, 'record.json');
+        if (!existsSync(f)) continue;
+        let r: RunRecord;
+        try {
+          r = JSON.parse(readFileSync(f, 'utf8')) as RunRecord;
+        } catch {
+          continue;
+        }
+        if (r.test.file.replaceAll('\\', '/') !== want || seen.has(r.test.title)) continue;
+        seen.add(r.test.title);
+        const ev = r.events as { type: string; step?: string; [k: string]: unknown }[];
+        tests.push({
+          title: r.test.title,
+          status: r.status,
+          launch: r.launch,
+          startedAt: r.startedAt,
+          steps: r.steps.map((x) => ({
+            path: x.path,
+            title: x.title,
+            ok: x.ok,
+            err: x.err,
+            ms: x.ms,
+            line: x.line,
+          })),
+          values: ev
+            .filter((e) => e.type === 'resolve')
+            .map((e) => ({ step: e.step, ref: e.ref, value: e.value, layers: e.layers })),
+          saves: ev
+            .filter((e) => e.type === 'save')
+            .map((e) => ({ step: e.step, key: e.key, value: e.value, to: e.to })),
+        });
+      }
+    }
+    let live: unknown[] | undefined;
+    if (i.live) {
+      const dir = join(ctx.cwd, 'test-results', '.playblocks-events');
+      if (existsSync(dir)) {
+        const files = readdirSync(dir)
+          .map((n) => ({ n, t: statSync(join(dir, n)).mtimeMs }))
+          .filter((x) => Date.now() - x.t < 120_000)
+          .sort((a, b) => b.t - a.t);
+        if (files[0])
+          live = readFileSync(join(dir, files[0].n), 'utf8')
+            .split('\n')
+            .filter(Boolean)
+            .map((l) => JSON.parse(l));
+      }
+    }
+    return { file: i.file, tests, ...(live ? { live } : {}) };
   },
 });
 
@@ -858,6 +933,7 @@ export const recorded = defineOp({
 export const ops: OpDef[] = [
   checkOp,
   bookmarkOp,
+  runsLog,
   chatPerson,
   chatShare,
   chatOpen,

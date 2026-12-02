@@ -321,3 +321,12 @@ dialog menu {
 #data-text[readonly] {
   background: #f6f7f9;
 }
+
+.pb-log-ok > .blocklyPath {
+  stroke: #1a7f37 !important;
+  stroke-width: 3px !important;
+}
+.pb-log-bad > .blocklyPath {
+  stroke: #cf222e !important;
+  stroke-width: 3px !important;
+}

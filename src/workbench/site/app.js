@@ -212,7 +212,13 @@
   ws.addChangeListener((e) => {
     if (e.type === Blockly.Events.CLICK && e.blockId) {
       const b = ws.getBlockById(e.blockId);
-      if (b?.type === 'pb_pill') editPill(b);
+      if (b?.type === 'pb_pill' && b.resolved_) {
+        const set = b.setter_;
+        status(
+          `${b.text_} = ${JSON.stringify(b.resolved_.value)} (from ${b.resolved_.layers?.join(', ')})${set ? `; set in "${set.step}"` : ''}`,
+        );
+        if (set) logView.jumpTo(set.step);
+      } else if (b?.type === 'pb_pill') editPill(b);
     }
   });
   window.pbEditPill = editPill;
@@ -479,7 +485,9 @@
     state.trailer = model.trailer;
     await window.pbBlocks.load(ws, model);
     $('#file-name').textContent = file;
-    for (const id of ['#save', '#code', '#run']) $(id).disabled = false;
+    for (const id of ['#save', '#code', '#run', '#log']) $(id).disabled = false;
+    logView.data = undefined;
+    if (logView.mode !== 'off') logView.refresh().catch(() => {});
     $('#code-view').hidden = true;
     $('#blockly').hidden = false;
     Blockly.svgResize(ws);
@@ -525,13 +533,112 @@
   });
   $('#run').addEventListener('click', async () => {
     status(`Running ${state.file}…`);
+    // While the run goes, the log view follows it: each step lights up as it runs.
+    const timer = setInterval(() => logView.live(), 1500);
     try {
       const [r] = await call('test', { files: [state.file], stream: false });
       status(`${r.passed} passed, ${r.failed} failed (${r.ms} ms)`);
     } catch (e) {
       status(e.message, true);
+    } finally {
+      clearInterval(timer);
+      if (logView.mode !== 'off') await logView.refresh();
     }
   });
+
+  // ---- the log view (data-model decision 16): the last run shown on the spec's own blocks ----
+  const logView = {
+    mode: 'off', // off, template, resolved
+    data: undefined,
+    sentenceOf(b) {
+      const d = window.pbBlocks.getData(b);
+      return b.type === 'pb_step' ? b.getFieldValue('SENTENCE') : d.sentence;
+    },
+    /** Steps of the spec in order, each with the test it is in. */
+    stepBlocks() {
+      const out = [];
+      const walk = (b, test) => {
+        for (let x = b; x; x = x.getNextBlock()) {
+          const t = x.type === 'pb_test' ? x.getFieldValue('TITLE') : test;
+          if (x.type === 'pb_phrase' || x.type === 'pb_step') out.push({ b: x, test: t });
+          for (const inp of x.inputList) {
+            const c = inp.connection?.targetBlock();
+            if (c && inp.type === Blockly.inputs?.inputTypes?.STATEMENT) walk(c, t);
+            else if (c && inp.name === 'BODY') walk(c, t);
+          }
+        }
+      };
+      for (const top of ws.getTopBlocks(true)) walk(top, undefined);
+      return out;
+    },
+    async refresh() {
+      if (!state.file) return;
+      const [d] = await call('runs.log', { file: state.file });
+      this.data = d;
+      this.apply();
+    },
+    apply() {
+      const counts = new Map();
+      for (const { b, test } of this.stepBlocks()) {
+        const sentence = this.sentenceOf(b);
+        const t = this.data?.tests.find((x) => x.title === test) ?? this.data?.tests[0];
+        const key = `${test}|${sentence}`;
+        const nth = counts.get(key) ?? 0;
+        counts.set(key, nth + 1);
+        const steps = (t?.steps ?? []).filter((x) => x.title === sentence);
+        const st = steps[nth];
+        const off = this.mode === 'off' || !st;
+        b.setWarningText?.(off ? null : st.ok ? null : `Failed in the last run: ${st.err ?? ''}`);
+        b.getSvgRoot()?.classList.toggle('pb-log-ok', !off && st.ok);
+        b.getSvgRoot()?.classList.toggle('pb-log-bad', !off && !st.ok);
+        // Pills show the value each reference resolved to, in order.
+        const vals = (t?.values ?? []).filter((v) => String(v.step ?? '').endsWith(sentence));
+        let k = 0;
+        for (const pill of b.getDescendants(false).filter((x) => x.type === 'pb_pill')) {
+          const refs = (pill.text_.match(/\{\{/g) ?? []).length;
+          const info = refs === 1 && this.mode === 'resolved' ? vals[k] : undefined;
+          if (info) pill.setter_ = (t?.saves ?? []).find((sv) => pill.text_.includes(sv.key));
+          pill.showResolved_(info);
+          k += refs;
+        }
+      }
+    },
+    async toggle() {
+      this.mode = this.mode === 'off' ? 'template' : this.mode === 'template' ? 'resolved' : 'off';
+      $('#log').textContent =
+        `Log: ${this.mode === 'off' ? 'off' : this.mode === 'template' ? 'templates' : 'resolved values'}`;
+      if (this.mode !== 'off' && !this.data) await this.refresh();
+      else this.apply();
+    },
+    async live() {
+      try {
+        const [d] = await call('runs.log', { file: state.file, live: true });
+        const last = d.live?.filter((e) => e.step).at(-1);
+        if (!last) return;
+        const name = String(last.step).split(' > ').at(-1);
+        const hit = this.stepBlocks().find(({ b }) => this.sentenceOf(b) === name);
+        if (hit) hit.b.select();
+      } catch {
+        // the run may not have written anything yet
+      }
+    },
+    /** Jump to the step that saved a value (the last step in its path that is a block here). */
+    jumpTo(stepPath) {
+      const parts = String(stepPath).split(' > ');
+      for (const name of parts.reverse()) {
+        const hit = this.stepBlocks().find(({ b }) => this.sentenceOf(b) === name);
+        if (hit) {
+          hit.b.select();
+          ws.centerOnBlock?.(hit.b.id);
+          this.lastJump = name;
+          return true;
+        }
+      }
+      return false;
+    },
+  };
+  $('#log').addEventListener('click', () => logView.toggle().catch((e) => status(e.message, true)));
+  window.pbLogView = logView;
 
   // ---- template references as pills ----
   function pills(model) {

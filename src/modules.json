@@ -94,7 +94,7 @@
   },
   "workbench": {
     "side": "workbench",
-    "deps": ["registry", "agent", "snapshot", "steps", "config", "data", "template"]
+    "deps": ["registry", "agent", "snapshot", "steps", "config", "data", "template", "records"]
   },
   "steps": {
     "side": "library",

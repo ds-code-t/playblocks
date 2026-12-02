@@ -758,6 +758,22 @@ window.pbBlocks = (() => {
     loadExtraState(st) {
       this.setPill_(st.text);
     },
+    /** Log view: show the value this pill resolved to in the last run (or undefined to show the template). */
+    showResolved_(info) {
+      this.resolved_ = info;
+      const kind = this.kind_ ?? pillKind(this.text_);
+      const shown = info
+        ? typeof info.value === 'string'
+          ? `"${info.value}"`
+          : JSON.stringify(info.value)
+        : pillLabel(this.text_, kind);
+      this.setFieldValue(shown.length > 34 ? `${shown.slice(0, 32)}…` : shown, 'LABEL');
+      this.setTooltip(
+        info
+          ? `${this.text_} = ${JSON.stringify(info.value)} (from ${info.layers?.join(', ') || 'text'})`
+          : `${kind}: ${this.text_}`,
+      );
+    },
     setPill_(t) {
       this.text_ = t;
       const kind = pillKind(t);
