@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { tempDir } from '../../scripts/testkit.ts';
+import { removeTemp, tempDir } from '../../scripts/testkit.ts';
 import { chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { writeLaunch } from './fakerecords.ts';
@@ -116,6 +116,9 @@ test('the built static site: list, filters, detail, timeline, extra source, live
     every: 200,
   });
   t.after(() => live.stop());
+  // After-hooks run in order: remove the folder again once the live server (which rebuilds its index
+  // every 200 ms) has stopped.
+  t.after(() => removeTemp(base));
   {
     const page = await browser.newPage();
     await page.goto(`${live.url}?poll=300`);
