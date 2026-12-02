@@ -23,7 +23,11 @@ export interface Backend<N> {
    * Run one operand against a scope and return the matching nodes from that scope. A reason
    * may be returned for nodes that were dropped (for explain).
    */
-  operand(src: string, scope: N[]): { nodes: N[]; reasons?: Map<N, string>; engine?: string };
+  operand(
+    src: string,
+    scope: N[],
+    hints?: { threshold?: number },
+  ): { nodes: N[]; reasons?: Map<N, string>; engine?: string; scores?: Map<N, number> };
 }
 
 export interface Stage {
@@ -36,6 +40,8 @@ export interface Stage {
   ms: number;
   /** Up to 8 dropped nodes with a reason. */
   dropped?: { node: string; why: string }[];
+  /** Picture scores, best first (up to 8). */
+  scores?: { node: string; score: number }[];
 }
 
 export interface Result<N> {
@@ -70,13 +76,31 @@ export function grouping(n: Node): string {
 const rank = (c: Cost) => COSTS.indexOf(c);
 
 const selectors = new Map<string, string>();
+const selectorThresholds = new Map<string, number>();
+let projectThreshold: number | undefined;
 
-/** Register a named selector, used in queries as @Name. */
-export function registerSelector(name: string, query: string): void {
-  if (!/^[\w-]+$/.test(name))
-    throw new PbError('E_INPUT', `selector names use letters, digits, _ and -: ${name}`);
+/** The project-wide image threshold (0..1); a query or a named selector can set its own. */
+export function setImageThreshold(t: number | undefined): void {
+  if (t !== undefined && !(t > 0 && t <= 1))
+    throw new PbError('E_INPUT', 'an image threshold is between 0 and 1');
+  projectThreshold = t;
+}
+
+/** The threshold an image operand uses when the query gives none. */
+export function imageThreshold(fromSelector?: number): number {
+  return fromSelector ?? projectThreshold ?? 0.9;
+}
+
+/**
+ * Register a named selector, used in queries as @Name (dots allowed: @checkout.saveIcon).
+ * A threshold applies to image operands inside it that do not give their own.
+ */
+export function registerSelector(name: string, query: string, opts: { threshold?: number } = {}): void {
+  if (!/^[\w.-]+$/.test(name))
+    throw new PbError('E_INPUT', `selector names use letters, digits, ., _ and -: ${name}`);
   parseQuery(query); // fail early on bad syntax
   selectors.set(name, query);
+  if (opts.threshold !== undefined) selectorThresholds.set(name, opts.threshold);
 }
 
 export function namedSelectors(): Record<string, string> {
@@ -90,10 +114,11 @@ export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOpt
   const warnings: string[] = [];
   const wide = opts.wideLimit ?? 50;
   const stack: string[] = [];
+  const thresholds: number[] = [];
 
   const costOf = (n: Node): number => {
     if (n.op === 'operand') {
-      const named = /^@([\w-]+)$/.exec(n.src);
+      const named = /^@([\w.-]+)$/.exec(n.src);
       const body = named && selectors.get(named[1]);
       return body ? costOf(parseQuery(body)) : rank(backend.cost(n.src));
     }
@@ -107,9 +132,10 @@ export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOpt
     let out: N[];
     let engine: string | undefined;
     let dropped: Stage['dropped'];
+    let scores: Stage['scores'];
     switch (n.op) {
       case 'operand': {
-        const named = /^@([\w-]+)$/.exec(n.src);
+        const named = /^@([\w.-]+)$/.exec(n.src);
         if (named) {
           const body = selectors.get(named[1]);
           if (!body)
@@ -119,14 +145,22 @@ export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOpt
           if (stack.includes(named[1]))
             throw new PbError('E_INPUT', `named selector cycle: @${[...stack, named[1]].join(' -> @')}`);
           stack.push(named[1]);
+          const t = selectorThresholds.get(named[1]);
+          if (t !== undefined) thresholds.push(t);
           out = run(parseQuery(body), scope, underOr);
+          if (t !== undefined) thresholds.pop();
           stack.pop();
           engine = `@${named[1]}`;
           break;
         }
-        const r = backend.operand(n.src, scope);
+        const r = backend.operand(n.src, scope, { threshold: thresholds.at(-1) });
         out = r.nodes;
         engine = r.engine;
+        if (r.scores?.size)
+          scores = [...r.scores]
+            .sort((x, y) => y[1] - x[1])
+            .slice(0, 8)
+            .map(([node, score]) => ({ node: backend.label(node), score: Math.round(score * 1000) / 1000 }));
         if (r.reasons?.size)
           dropped = [...r.reasons].slice(0, 8).map(([node, why]) => ({ node: backend.label(node), why }));
         break;
@@ -169,6 +203,11 @@ export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOpt
       }
     }
     out = [...new Set(out)].sort((a, b) => backend.order(a) - backend.order(b));
+    const ms = performance.now() - t0;
+    if (n.op === 'operand' && ms > 2000)
+      warnings.push(
+        `"${n.src}" took ${Math.round(ms)} ms; picture operands are slow, so narrow the scope first`,
+      );
     stages.push({
       part: formatQuery(n),
       op: n.op,
@@ -177,6 +216,7 @@ export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOpt
       out: out.length,
       ms: Math.round((performance.now() - t0) * 10) / 10,
       ...(dropped?.length ? { dropped } : {}),
+      ...(scores?.length ? { scores } : {}),
     });
     return out;
   };
@@ -208,6 +248,7 @@ export function explainText<N>(r: Result<N>): string {
   for (const s of r.stages) {
     lines.push(
       `${s.in} -> ${s.out}  ${s.part}${s.engine ? `  [${s.engine}]` : ''}  ${s.ms}ms`,
+      ...(s.scores ?? []).map((d) => `    score ${d.score} ${d.node}`),
       ...(s.dropped ?? []).map((d) => `    dropped ${d.node}: ${d.why}`),
     );
   }

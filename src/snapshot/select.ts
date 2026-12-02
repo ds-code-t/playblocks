@@ -2,7 +2,11 @@
 import { parseDescription } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { Backend, Cost } from '../select/index.ts';
-import type { Level, SNode } from './model.ts';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { resolve as resolvePath } from 'node:path';
+import { crop, decodePng, type Image, imageThreshold, paintShare, ssim } from '../select/index.ts';
+import type { Box, Level, SNode } from './model.ts';
 import { matchDescription } from './query.ts';
 import type { Snapshot } from './snapshot.ts';
 import { xpath } from './xpath.ts';
@@ -10,7 +14,79 @@ import { xpath } from './xpath.ts';
 export interface BackendOptions {
   mode?: 'human' | 'full';
   level?: Level;
+  /** The screenshot taken with the snapshot (viewport coordinates), for picture operands. */
+  screenshot?: Image;
+  /** Folder that image template paths are relative to. */
+  cwd?: string;
+  /**
+   * Where the viewport sits in the screenshot: a full-page screenshot taken while scrolled to
+   * (x, y) holds the viewport box (bx, by) at (bx + x, by + y). With an offset, elements a
+   * person can scroll to are scored too.
+   */
+  shotOffset?: { x: number; y: number };
 }
+
+/** image=icons/save.png@0.8 (threshold optional). */
+export const IMAGE_RE = /^image=(.+?)(?:@(0?\.\d+|1(?:\.0+)?))?$/i;
+/** paint~#d32f2f<10>40% (colour, optional distance, optional share; defaults 10 and 30%). */
+export const PAINT_RE = /^paint~(#?[0-9a-z]+)(?:<(\d+(?:\.\d+)?))?(?:>(\d+(?:\.\d+)?)%)?$/i;
+
+/** XPath 3 syntax the homemade XPath 1 subset does not read: functions, operators, expressions. */
+export const XPATH3_RE =
+  /\b(matches|replace|tokenize|string-join|upper-case|lower-case|ends-with|format-number|exists|empty|head|tail|reverse|distinct-values|sort|abs|round-half-to-even|serialize|parse-json|path)\s*\(|\b(let|for|some|every)\s+\$|\b(instance\s+of|treat\s+as|cast\s+as|castable\s+as)\b|\|\||=>|\bmap\s*\{|\barray\s*\{|\bif\s*\(.*\)\s*then\b/;
+
+/** Which XPath engine a query uses: forced by xpath1= / xpath3=, otherwise picked by its syntax. */
+export function xpathEngine(src: string): { engine: 'xpath1' | 'xpath3'; expr: string } | undefined {
+  if (src.startsWith('xpath3=')) return { engine: 'xpath3', expr: src.slice(7) };
+  if (src.startsWith('xpath1=')) return { engine: 'xpath1', expr: src.slice(7) };
+  const expr = src.startsWith('xpath=') ? src.slice(6) : src.startsWith('/') ? src : undefined;
+  if (expr === undefined) return undefined;
+  return { engine: XPATH3_RE.test(expr) ? 'xpath3' : 'xpath1', expr };
+}
+
+let fontoxpath: typeof import('fontoxpath') | undefined;
+function xpath3(doc: Document, expr: string): Element[] {
+  if (!fontoxpath) {
+    try {
+      fontoxpath = createRequire(import.meta.url)('fontoxpath');
+    } catch {
+      throw new PbError('E_CONFIG', `XPath 3 needs the optional package fontoxpath: ${expr}`, {
+        fix: 'npm install fontoxpath',
+      });
+    }
+  }
+  const fx = fontoxpath!;
+  // HTML elements live in the XHTML namespace; make it the default so //button works.
+  const q = `declare default element namespace "http://www.w3.org/1999/xhtml"; ${expr}`;
+  try {
+    return fx.evaluateXPathToNodes(q, doc, null, null, {
+      language: fx.evaluateXPath.XQUERY_3_1_LANGUAGE,
+    }) as unknown as Element[];
+  } catch (e) {
+    throw new PbError('E_INPUT', `bad XPath 3: ${(e as Error).message.split('\n')[0]}`);
+  }
+}
+
+const templates = new Map<string, Image>();
+function template(path: string): Image {
+  let t = templates.get(path);
+  if (!t) {
+    try {
+      t = decodePng(readFileSync(path));
+    } catch (e) {
+      throw new PbError('E_INPUT', `cannot read the image ${path}: ${(e as Error).message}`);
+    }
+    templates.set(path, t);
+  }
+  return t;
+}
+
+const iou = (a: Box, b: Box) => {
+  const x = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+  const y = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  const i = x * y;
+  return i / (a.w * a.h + b.w * b.h - i || 1);
+};
 
 const normText = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
 
@@ -122,13 +198,13 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
     order: (n) => n.order,
     label: (n) => `${n.ref} ${n.role}${n.name ? ` "${n.name}"` : ''}`,
     cost(src): Cost {
-      if (/^(css[=:]|xpath1?=|\/)/.test(src)) return 'dom';
+      if (/^(css[=:]|xpath[13]?=|\/)/.test(src)) return 'dom';
       if (COLOR_RE.test(src)) return 'style';
       if (/^(image|paint)[=~]/.test(src)) return 'pixels';
       if (/\b(near|above|below|left of|right of)\b/i.test(src)) return 'box';
       return 'index';
     },
-    operand(src, scope) {
+    operand(src, scope, hints) {
       const s = src.trim();
       if (snap.byRef.has(s)) return { nodes: inScope(scope, [snap.node(s)]), engine: 'ref' };
       if (s.startsWith('ref=')) return { nodes: inScope(scope, [snap.node(s.slice(4))]), engine: 'ref' };
@@ -139,11 +215,11 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
           throw new PbError('E_INPUT', `bad CSS selector: ${(e as Error).message}`);
         }
       }
-      if (s.startsWith('xpath1='))
-        return { nodes: inScope(scope, els(xpath(snap.doc, s.slice(7)))), engine: 'xpath1' };
-      if (s.startsWith('xpath='))
-        return { nodes: inScope(scope, els(xpath(snap.doc, s.slice(6)))), engine: 'xpath1' };
-      if (s.startsWith('/')) return { nodes: inScope(scope, els(xpath(snap.doc, s))), engine: 'xpath1' };
+      const xp = xpathEngine(s);
+      if (xp) {
+        const found = xp.engine === 'xpath3' ? xpath3(snap.doc, xp.expr) : xpath(snap.doc, xp.expr);
+        return { nodes: inScope(scope, els(found)), engine: xp.engine };
+      }
       const rm = ROLE_RE.exec(s);
       if (rm) {
         const [, role, star, name] = rm;
@@ -187,10 +263,59 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
         });
         return { nodes, reasons, engine: 'color' };
       }
-      if (/^(image|paint)[=~]/.test(s))
-        throw new PbError('E_INPUT', `picture operands need a screenshot: ${s}`, {
-          fix: 'use a page session or a snapshot saved with its screenshot',
+      const im = IMAGE_RE.exec(s);
+      const pm = PAINT_RE.exec(s);
+      if (im || pm) {
+        const shot = opts.screenshot;
+        if (!shot)
+          throw new PbError('E_INPUT', `picture operands need a screenshot: ${s}`, {
+            fix: 'use a page session or a snapshot saved with its screenshot',
+          });
+        const reasons = new Map<SNode, string>();
+        const scores = new Map<SNode, number>();
+        const off = opts.shotOffset;
+        const seen = scope
+          .filter(
+            (n) =>
+              n.box && n.box.w > 1 && n.box.h > 1 && (off ? n.level !== 'hidden' : n.level === 'visible'),
+          )
+          .map((n) => n);
+        const boxOf = (n: SNode) => (off ? { ...n.box!, x: n.box!.x + off.x, y: n.box!.y + off.y } : n.box!);
+        if (pm) {
+          const want = parseColor(pm[1]);
+          const tol = pm[2] ? Number(pm[2]) : 10;
+          const share = (pm[3] ? Number(pm[3]) : 30) / 100;
+          const nodes = seen.filter((n) => {
+            const b = boxOf(n);
+            const got = paintShare(crop(shot, b.x, b.y, b.w, b.h), want, tol, deltaE);
+            scores.set(n, got);
+            if (got < share)
+              reasons.set(n, `paint ${(got * 100).toFixed(0)}% < ${(share * 100).toFixed(0)}%`);
+            return got >= share;
+          });
+          return { nodes, reasons, scores, engine: 'paint' };
+        }
+        const t = template(resolvePath(opts.cwd ?? process.cwd(), im![1]));
+        const threshold = im![2] ? Number(im![2]) : imageThreshold(hints?.threshold);
+        const near = seen.filter((n) => {
+          const r = n.box!.w / n.box!.h / (t.width / t.height);
+          const size = (n.box!.w * n.box!.h) / (t.width * t.height);
+          return r > 0.5 && r < 2 && size > 0.15 && size < 9;
         });
+        const hits: { n: SNode; score: number }[] = [];
+        for (const n of near) {
+          const b = boxOf(n);
+          const score = ssim(t, crop(shot, b.x, b.y, b.w, b.h));
+          scores.set(n, score);
+          if (score >= threshold) hits.push({ n, score });
+          else reasons.set(n, `image ${score.toFixed(2)} < ${threshold}`);
+        }
+        // Nested elements over the same picture count once: the best score wins.
+        hits.sort((a, b) => b.score - a.score);
+        const kept: typeof hits = [];
+        for (const h of hits) if (!kept.some((k) => iou(k.n.box!, h.n.box!) > 0.6)) kept.push(h);
+        return { nodes: kept.map((k) => k.n), reasons, scores, engine: `image ssim>=${threshold}` };
+      }
       return { nodes: matchDescription(snap, parseDescription(s), scope, all), engine: 'description' };
     },
   };

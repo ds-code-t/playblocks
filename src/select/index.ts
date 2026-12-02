@@ -6,6 +6,7 @@ export {
   type Cost,
   explainText,
   grouping,
+  imageThreshold,
   namedSelectors,
   registerSelector,
   type Result,
@@ -13,5 +14,7 @@ export {
   type Stage,
   select,
   selectOne,
+  setImageThreshold,
 } from './eval.ts';
+export { crop, decodePng, grey, type Image, paintShare, ssim } from './pixels.ts';
 export { formatQuery, isSimple, type Node, parseQuery, tokenize } from './parse.ts';

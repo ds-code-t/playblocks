@@ -16,6 +16,7 @@ import {
   parseColor,
   roleOf,
   TAG_ROLES,
+  xpathEngine,
 } from '../snapshot/index.ts';
 
 type Root = Page | Locator | FrameLocator;
@@ -46,7 +47,7 @@ function needsEngine(n: Node): boolean {
 /** Expand named selectors (@Name) into their trees. */
 function expand(n: Node, seen: string[] = []): Node {
   if (n.op === 'operand') {
-    const m = /^@([\w-]+)$/.exec(n.src);
+    const m = /^@([\w.-]+)$/.exec(n.src);
     if (!m) return n;
     const body = namedSelectors()[m[1]];
     if (!body) throw new PbError('E_INPUT', `unknown named selector @${m[1]}`);
@@ -288,4 +289,84 @@ export function compileQuery(root: Root, q: string | Node, describeEl: DescribeF
     }
   };
   return go(tree, root);
+}
+
+// ---------- picture operands on a live page ----------
+
+const PICTURE = /(^|[\s(])(image=|paint~)/;
+
+/** True when a query (or a named selector it uses) has a picture operand. */
+export function hasPicture(q: string): boolean {
+  const walk = (n: Node, seen: string[] = []): boolean => {
+    if (n.op === 'operand') {
+      const m = /^@([\w.-]+)$/.exec(n.src);
+      if (m && !seen.includes(m[1])) {
+        const body = namedSelectors()[m[1]];
+        return !!body && walk(parseQuery(body), [...seen, m[1]]);
+      }
+      // Picture operands and XPath 3 run on a snapshot, not in the page.
+      return PICTURE.test(` ${n.src}`) || xpathEngine(n.src.trim())?.engine === 'xpath3';
+    }
+    if (n.op === 'not') return walk(n.arg, seen);
+    if (n.op === 'within') return walk(n.scope, seen) || walk(n.inner, seen);
+    return n.args.some((a) => walk(a, seen));
+  };
+  try {
+    return walk(parseQuery(q));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Run a query with picture operands on a live page: capture a snapshot and a screenshot, run
+ * the query there, then turn each match back into an ordinary Playwright locator (a test id or
+ * stable attribute, then role and name, then a structural path), with no code left in the page.
+ */
+export async function locatePicture(
+  page: Page,
+  q: string,
+  mode: 'human' | 'full' = 'human',
+): Promise<Locator> {
+  const { BrowserDriver } = await import('../driver-browser/index.ts');
+  const { Snapshot, snapshotBackend, identityOf } = await import('../snapshot/index.ts');
+  const { select, decodePng } = await import('../select/index.ts');
+  const file = await new BrowserDriver(page).snapshot();
+  const snap = new Snapshot(file);
+  const scroll = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
+  const shot = decodePng(await page.screenshot({ fullPage: true }));
+  const r = select(
+    snapshotBackend(snap, { mode, screenshot: shot, cwd: process.cwd(), shotOffset: scroll }),
+    q,
+  );
+  if (!r.nodes.length)
+    throw new PbError('E_NOT_FOUND', `nothing matches ${q}`, {
+      fix: r.stages
+        .flatMap((s) => s.scores ?? [])
+        .slice(0, 3)
+        .map((s) => `${s.node} scored ${s.score}`)
+        .join('; '),
+    });
+  const locs: Locator[] = [];
+  for (const n of r.nodes) {
+    let loc: Locator | undefined;
+    for (const st of identityOf(snap, n.ref).strategies) {
+      const cand =
+        st.kind === 'attr'
+          ? page.locator(st.css)
+          : st.kind === 'role'
+            ? page.getByRole(st.role as Parameters<Page['getByRole']>[0], { name: st.name, exact: true })
+            : st.kind === 'structure'
+              ? page.locator(`css=${st.path}`)
+              : undefined;
+      if (cand && (await cand.count()) === 1) {
+        loc = cand;
+        break;
+      }
+    }
+    if (!loc)
+      throw new PbError('E_NOT_FOUND', `the picture match ${n.ref} has no stable way to find it again`);
+    locs.push(loc);
+  }
+  return locs.reduce((a, b) => a.or(b));
 }

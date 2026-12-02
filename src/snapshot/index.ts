@@ -26,5 +26,15 @@ export {
   TAG_ROLES,
 } from './roles.ts';
 export { contrastRatio, intersect, parseBox, Snapshot } from './snapshot.ts';
-export { type BackendOptions, COLOR_RE, deltaE, parseColor, snapshotBackend } from './select.ts';
+export {
+  type BackendOptions,
+  COLOR_RE,
+  deltaE,
+  IMAGE_RE,
+  PAINT_RE,
+  parseColor,
+  snapshotBackend,
+  XPATH3_RE,
+  xpathEngine,
+} from './select.ts';
 export { parseXPath, xpath } from './xpath.ts';

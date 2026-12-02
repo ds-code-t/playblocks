@@ -26,6 +26,7 @@ export {
   defineActor,
   defineStep,
   expect,
+  locatePicture,
   locateQuery,
   type PbOptions,
   pb,
@@ -42,6 +43,6 @@ export {
   resolveDeep,
   t,
 } from './template/index.ts';
-export { explainText, registerSelector, select } from './select/index.ts';
+export { explainText, registerSelector, select, setImageThreshold } from './select/index.ts';
 export { entity, log, recordError, recordEvent } from './records/index.ts';
 export { PbError } from './registry/index.ts';

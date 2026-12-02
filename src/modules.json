@@ -97,7 +97,7 @@
   },
   "steps": {
     "side": "library",
-    "deps": ["registry", "data", "describe", "records", "template", "select", "snapshot"]
+    "deps": ["registry", "data", "describe", "records", "template", "select", "snapshot", "driver-browser"]
   },
   "select": {
     "side": "library",

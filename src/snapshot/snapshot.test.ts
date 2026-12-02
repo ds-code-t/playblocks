@@ -249,3 +249,22 @@ test('select on snapshots: AND, OR, NOT, >>, colour, explain', async () => {
   // query() routes queries with operators through select
   assert.equal(query(shop, 'role=link[name="Home"] OR role=link[name="Orders"]').length, 2);
 });
+
+test('XPath 3 is picked by syntax or forced; XPath 1 stays homemade', async () => {
+  const { select } = await import('../select/index.ts');
+  const { snapshotBackend, xpathEngine } = await import('./index.ts');
+  assert.equal(xpathEngine("//a[matches(., '^Op')]")?.engine, 'xpath3');
+  assert.equal(xpathEngine('//a[contains(., "Op")]')?.engine, 'xpath1');
+  assert.equal(xpathEngine('xpath3=//a')?.engine, 'xpath3');
+  const b = snapshotBackend(shop, { mode: 'full' });
+  const r = select(b, "xpath=//a[matches(string(.), '^Open')]");
+  assert.deepEqual(
+    r.nodes.map((n) => n.name),
+    ['Open', 'Open later'],
+  );
+  assert.equal(r.stages[0].engine, 'xpath3');
+  assert.equal(select(b, 'xpath3=//a[@href="/"]').nodes.length, 1);
+  assert.equal(select(b, '//a[@href="/"]').stages[0].engine, 'xpath1');
+  // A query() call with XPath 3 syntax goes through the same engine.
+  assert.equal(query(shop, "//a[ends-with(@href, '/a1')]", { mode: 'full' }).length, 1);
+});

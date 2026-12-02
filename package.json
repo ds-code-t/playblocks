@@ -70,6 +70,7 @@
     "yaml": "^2.9.1"
   },
   "optionalDependencies": {
-    "@dolthub/doltlite": "^0.51.17"
+    "@dolthub/doltlite": "^0.51.17",
+    "fontoxpath": "^3.34.0"
   }
 }

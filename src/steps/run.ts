@@ -9,11 +9,11 @@ import {
   test as base,
 } from '@playwright/test';
 import { data, type Scope, step } from '../data/index.ts';
-import { type Description, getCategory } from '../describe/index.ts';
+import { type Description, formatDescription, getCategory } from '../describe/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { resolve } from '../template/index.ts';
-import { compileQuery, registerEngine } from './pagequery.ts';
+import { compileQuery, hasPicture, locatePicture, registerEngine } from './pagequery.ts';
 import { parseSentence, registerSentence, type StepAction, type Target } from './grammar.ts';
 
 import {
@@ -285,6 +285,17 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
   if ('it' in t) {
     if (!ctx.prev) throw new PbError('E_INPUT', '"it" has nothing to refer to');
     return ctx.prev;
+  }
+  // Picture operands (image=, paint~) run on a snapshot and walk back to an ordinary locator.
+  const pic = t.selector ? `@${t.selector}` : t.where;
+  if (pic && hasPicture(pic)) {
+    const rest = t.selector
+      ? undefined
+      : formatDescription({ ...t, where: undefined, ordinal: undefined, every: false });
+    const q = rest && (t.category || t.text !== undefined) ? `${rest} AND (${pic})` : pic;
+    const loc = await locatePicture(ctx.page, q, mode);
+    if (t.ordinal === undefined || t.every) return loc;
+    return t.ordinal === -1 ? loc.last() : loc.nth(t.ordinal - 1);
   }
   return locate(ctx.page, t, mode, ctx.root ?? ctx.page);
 }

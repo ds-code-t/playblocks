@@ -32,6 +32,7 @@ const INDEX = `<!doctype html><html><head><title>Main</title></head><body>
 <div id="src" draggable="true" style="width:80px;height:30px;background:#ccd" ondragstart="event.dataTransfer.setData('text', 'x')">Card A</div>
 <div id="dst" aria-label="Done" role="region" style="width:200px;height:60px;border:1px solid" ondragover="event.preventDefault()" ondrop="event.preventDefault(); this.textContent='dropped'">Drop here</div>
 <p>Price <span id="price">$12.50</span></p>
+<button type="button" style="background:#d32f2f;color:#fff;border:0;width:90px;height:34px" onclick="document.getElementById('out').textContent='red clicked'">Danger</button>
 </body></html>`;
 
 const SECOND = `<!doctype html><html><head><title>Second page</title></head><body><h1>Second</h1></body></html>`;
@@ -125,6 +126,9 @@ test('frames, every, custom dropdowns, drag, keys, waits', async ({ page }) => {
   expect(await pb.test('the "Nope" Button is visible')).toBe(false);
   expect(await pb.test('the "Details" Button is visible')).toBe(true);
   expect(data.get('price')).toBe('$12.50');
+  // A picture operand: found on a snapshot and screenshot, then clicked through an ordinary locator.
+  await pb('click the Button where "paint~#d32f2f>60%"');
+  await pb('ensure the "red clicked" Text is visible');
 });
 
 test('actors: separate sessions, login once, actingAs', async ({ page }) => {

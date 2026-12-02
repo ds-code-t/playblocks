@@ -29,7 +29,7 @@ export {
   type Verb,
 } from './grammar.ts';
 export { ops } from './ops.ts';
-export { compileQuery, engineSource, registerEngine } from './pagequery.ts';
+export { compileQuery, engineSource, hasPicture, locatePicture, registerEngine } from './pagequery.ts';
 export {
   actingAs,
   currentPage,

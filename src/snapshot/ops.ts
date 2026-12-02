@@ -1,12 +1,12 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import { identityOf, replay } from './identity.ts';
 import type { SnapshotFile } from './model.ts';
 import { outline } from './outline.ts';
 import { query, toMatch } from './query.ts';
 import { snapshotBackend } from './select.ts';
-import { explainText, select } from '../select/index.ts';
+import { decodePng, explainText, select } from '../select/index.ts';
 import { Snapshot } from './snapshot.ts';
 
 export function loadSnapshot(file: string, cwd = process.cwd()): Snapshot {
@@ -52,10 +52,20 @@ export const selectOp = defineOp({
     file: { type: 'string', required: true, pos: 0 },
     q: { type: 'string', required: true, pos: 1 },
     explain: { type: 'boolean' },
+    screenshot: {
+      type: 'string',
+      desc: "PNG taken with the snapshot (default: the snapshot's own, or <file>.png)",
+    },
   },
-  run(i: { file: string; q: string; explain?: boolean }, ctx) {
+  run(i: { file: string; q: string; explain?: boolean; screenshot?: string }, ctx) {
     const snap = loadSnapshot(i.file, ctx.cwd);
-    const r = select(snapshotBackend(snap, { mode: ctx.mode }), i.q);
+    const png = [
+      i.screenshot,
+      snap.file.screenshot && join(dirname(resolve(ctx.cwd, i.file)), snap.file.screenshot),
+      resolve(ctx.cwd, i.file).replace(/\.(json|html?)$/i, '.png'),
+    ].find((f) => f && existsSync(resolve(ctx.cwd, f)));
+    const screenshot = png ? decodePng(readFileSync(resolve(ctx.cwd, png))) : undefined;
+    const r = select(snapshotBackend(snap, { mode: ctx.mode, screenshot, cwd: ctx.cwd }), i.q);
     const out = { matches: r.nodes.map(toMatch), parsed: r.parsed, warnings: r.warnings };
     return i.explain ? { ...out, stages: r.stages, text: explainText(r) } : out;
   },

@@ -4,7 +4,7 @@ import { PbError } from '../registry/index.ts';
 import type { Box, Level, RevealAction, SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
 import { xpath } from './xpath.ts';
-import { snapshotBackend } from './select.ts';
+import { snapshotBackend, XPATH3_RE, xpathEngine } from './select.ts';
 import { select, tokenize as tokenizeQuery } from '../select/index.ts';
 
 export type QueryMode = 'human' | 'full';
@@ -166,6 +166,13 @@ export function query(snap: Snapshot, q: string, opts: QueryOptions = {}): Match
       throw new PbError('E_INPUT', `bad CSS selector: ${(e as Error).message}`);
     }
   }
+  if (
+    /^xpath[13]=/.test(s) ||
+    ((s.startsWith('xpath=') || s.startsWith('/')) && xpathEngine(s)?.engine === 'xpath3')
+  )
+    return keep(select(snapshotBackend(snap, { mode, level: opts.level }), s).nodes);
+  if (s.startsWith('(') && XPATH3_RE.test(s))
+    return keep(select(snapshotBackend(snap, { mode, level: opts.level }), `xpath3=${s}`).nodes);
   if (s.startsWith('xpath=')) return keep(els(xpath(snap.doc, s.slice(6))));
   if (s.startsWith('/') || s.startsWith('(')) return keep(els(xpath(snap.doc, s)));
   const rm = ROLE_RE.exec(s);
