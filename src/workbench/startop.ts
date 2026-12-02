@@ -25,10 +25,17 @@ export const workbenchOp = defineOp({
           .unref();
       } catch {}
     }
-    await new Promise<void>((r) => {
-      process.once('SIGINT', () => r());
-      process.once('SIGTERM', () => r());
+    // Runs until Ctrl+C, a signal, or `playblocks host stop` (POST /stop with the token, which also
+    // works on Windows, where a signal ends the process before the session browsers are closed).
+    let onSignal = (): void => {};
+    const signalled = new Promise<void>((r) => {
+      onSignal = () => r();
     });
+    process.once('SIGINT', onSignal);
+    process.once('SIGTERM', onSignal);
+    await Promise.race([signalled, wb.stopped]);
+    process.off('SIGINT', onSignal);
+    process.off('SIGTERM', onSignal);
     await wb.stop();
     return { url: wb.url, stopped: true };
   },

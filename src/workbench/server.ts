@@ -41,7 +41,10 @@ export interface Workbench {
   server: Server;
   sessions: SessionManager;
   collab: Collab;
+  /** Stop: end collaboration (SSE) clients, stop the sessions and their browsers, close the server, and remove host.json while it still describes this Workbench. Safe to call more than once. */
   stop(): Promise<void>;
+  /** Settles once the Workbench has stopped, whether through `stop()` or a `POST /stop` with the token. */
+  stopped: Promise<void>;
 }
 
 export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
@@ -76,6 +79,17 @@ export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
 
   const extra = (req: IncomingMessage, res: ServerResponse): boolean => {
     const url = new URL(req.url ?? '/', 'http://x');
+    if (req.method === 'POST' && url.pathname === '/stop') {
+      // `host stop` asks the Workbench (the session host) to stop the same way a CLI host does: a
+      // signal cannot do that on Windows, where process.kill ends the process before its browsers close.
+      if (req.headers['x-pb-token'] !== token) {
+        res.writeHead(403).end();
+        return true;
+      }
+      // Stop only once the reply is handed to the socket, because stopping closes every connection.
+      res.writeHead(200, { connection: 'close' }).end('stopping', () => void stop());
+      return true;
+    }
     if (req.method !== 'GET') return false;
     if (url.pathname === '/' || url.pathname === '/chat') {
       if (url.searchParams.get('t') !== token) {
@@ -126,6 +140,24 @@ export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
   await new Promise<void>((r) => server.listen(o.port ?? 0, '127.0.0.1', r));
   const port = (server.address() as { port: number }).port;
   const becameHost = o.host !== false;
+  let settle = (): void => {};
+  const stopped = new Promise<void>((r) => {
+    settle = r;
+  });
+  let stopping: Promise<void> | undefined;
+  const stop = (): Promise<void> =>
+    (stopping ??= (async () => {
+      try {
+        for (const c of clients) c.end();
+        await sessions.stopAll();
+        server.close();
+        // Long requests (such as an agent's `chat wait`) would otherwise keep the server, and the process, open.
+        server.closeAllConnections();
+        if (becameHost && readHost(o.cwd)?.token === token) rmSync(hostFile(o.cwd), { force: true });
+      } finally {
+        settle();
+      }
+    })());
   if (becameHost) {
     mkdirSync(join(o.cwd, '.playblocks'), { recursive: true });
     writeFileSync(
@@ -139,11 +171,7 @@ export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
     server,
     sessions,
     collab,
-    async stop() {
-      for (const c of clients) c.end();
-      await sessions.stopAll();
-      server.close();
-      if (becameHost && readHost(o.cwd)?.token === token) rmSync(hostFile(o.cwd), { force: true });
-    },
+    stop,
+    stopped,
   };
 }

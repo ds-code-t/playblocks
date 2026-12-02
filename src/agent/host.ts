@@ -263,8 +263,8 @@ export interface StopResult {
  * Stop a session host and wait until its process has exited. Asks the host to stop its sessions and
  * exit (POST /stop with the token). When nothing listens on its port, the host is already gone: the
  * stale host.json is removed and no signal is sent, because its pid may belong to another process by
- * now. A signal is sent only when something answers but /stop fails (a host without that route, such
- * as the Workbench) and the token-checked /health confirms that it is this host with this pid.
+ * now. A signal is sent only when something answers but /stop fails (such as an older host without
+ * that route) and the token-checked /health confirms that it is this host with this pid.
  */
 export async function stopHost(h: HostInfo, o: StopOptions = {}): Promise<StopResult> {
   const cwd = o.cwd ?? h.cwd;

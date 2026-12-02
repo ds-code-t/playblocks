@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
-import { freshProject } from '../../scripts/testkit.ts';
+import { freshProject, tempDir } from '../../scripts/testkit.ts';
 import { loadRegistry, main } from '../cli/index.ts';
 import { detectBrowsers, runTests } from '../config/index.ts';
 import type { Envelope } from '../registry/index.ts';
@@ -262,4 +263,45 @@ test('human-mode agents keep collaboration tools but not control-tier ones', asy
   assert.ok(
     !reg.list(SURFACES.library).some((o) => o.name.startsWith('chat.') || o.name.startsWith('guide.')),
   );
+});
+
+test('host stop ends a running `playblocks workbench` gracefully: sessions stopped, command returns, no host.json', async (t) => {
+  const cwd = tempDir(t, 'pb-wb-stop-');
+  const bin = join(import.meta.dirname, '..', 'cli', 'bin.ts');
+  const child = spawn(process.execPath, [bin, 'workbench', '--open=false'], {
+    cwd,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true,
+  });
+  let out = '';
+  child.stdout.on('data', (c) => {
+    out += c;
+  });
+  const exited = new Promise<number | null>((r) => child.once('exit', (code) => r(code)));
+  const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
+  t.after(async () => {
+    // Only if the test failed before the stop: stop it the same way, and end it if that fails too.
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    await cli('host', 'stop').catch(() => {});
+    if (child.exitCode === null) child.kill();
+  });
+  // The Workbench prints its URL once it is the session host.
+  await new Promise<void>((r, j) => {
+    child.stderr.on('data', (c: Buffer) => {
+      if (String(c).includes('PlayBlocks Workbench:')) r();
+    });
+    child.once('exit', () => j(new Error('the Workbench exited early')));
+  });
+  const host = JSON.parse(readFileSync(join(cwd, '.playblocks', 'host.json'), 'utf8'));
+  assert.equal(host.workbench, true);
+  assert.equal(host.pid, child.pid);
+  const started = await cli('session', 'start', 'about:blank');
+  assert.ok(started.ok, JSON.stringify(started.err));
+
+  const stopped = await cli('host', 'stop');
+  assert.ok(stopped.ok, JSON.stringify(stopped.err));
+  assert.deepEqual(stopped.items, [{ stopped: child.pid, graceful: true }]);
+  assert.equal(await exited, 0, 'the workbench command returned by itself');
+  assert.deepEqual(JSON.parse(out).items[0].stopped, true);
+  assert.ok(!existsSync(join(cwd, '.playblocks', 'host.json')), 'the Workbench removed its host.json');
 });

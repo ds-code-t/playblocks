@@ -10,7 +10,9 @@ export {
   hostFile,
   type InvokeRequest,
   readHost,
+  type StopResult,
   serveHost,
+  stopHost,
 } from './host.ts';
 export { locate, revealNode, sessionsOf } from './ops.ts';
 export { type LogEntry, type NetEntry, type Session, SessionManager, type StartOptions } from './sessions.ts';
