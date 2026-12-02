@@ -257,7 +257,7 @@ Written 2026-12-02 from the review of PlayBlocks against pickleball 3.0.0 (used 
 
 Testing approach: each phase runs only the targeted tests for what it changes (its new tests plus the existing tests of the modules it touches), so work moves quickly. Phase 21 runs the full regression (every check, unit and end-to-end test on both OSes in CI). CI still has to be green before each push.
 
-The query language (selector mixing, `>>` chaining, colors, image matching) is still under discussion and is not in this roadmap yet.
+The query language and the data model were added on 2026-12-02 as Phases 22 to 24, after Dan locked both proposals.
 
 ### Phase 12: Windows finish
 
@@ -395,12 +395,40 @@ Decided with Dan on 2026-12-02. It replaces the earlier idea of hidden Git commi
 - Fix anything found, then update `README.md`, `docs/design.md` and `CHANGELOG.md`.
 - Publishing the dashboard to GitHub Pages stays pending until Dan approves it.
 
+## Roadmap: Phases 22 to 24
+
+Added 2026-12-02 when Dan locked both proposals. The decisions at the end of each proposal are the source; where a proposal's earlier rollout section disagrees with its decisions, the decisions win. Same testing approach: targeted tests per phase, then Phase 24 runs the full regression. Each phase gets its detailed scope here before it starts.
+
+### Phase 22: Query language (`docs/proposals/query-language.md`, decisions 1 to 6)
+
+1. A standalone `select` module: parser for AND/OR/NOT and `>>`, planner by cost, explain output naming the engine and the reasons. Existing kinds (role, text, css, test id) become operands. Tests: offline fixtures per operator, precedence, cost order, explain.
+2. Category `query` field beside roles/css (roles and css translate to a simple query; setting both is an error); `pb()` and `drivestep` call `select`. Tests: grammar and parse output; existing step e2e unchanged.
+3. The `pb=` engine for DOM queries and computed color, running isolated. Tests: e2e for auto-waiting, strict mode, frames, shadow roots, `expect` retries.
+4. Picture operands (image with SSIM, painted color): threshold order query, selector, project, 90%; each use logged with cost, slow or failing matches flagged; the match walks back through the snapshot to an ordinary locator, with `pbref=` only as the fallback. Tests: fixture icons at several DPIs, threshold edges, a detached node, walk-back strategies.
+5. XPath 3.1 via optional fontoxpath, chosen by syntax, with `xpath1=`/`xpath3=` to force; the homemade subset follows XPath 3 rules. Tests: function coverage and parity.
+6. Desktop: color and image on UI Automation snapshots. Tests: offline fixtures, then an attended Windows check.
+
+### Phase 23: Data model (`docs/proposals/data-model.md`, decisions 1 to 17)
+
+1. Key catalog: any YAML/JSON file is data keyed by file name (ignore list; `.call`, `.flow`, `.selectors`; in-file `key:`; duplicate-key error naming both files). Tests: discovery with moved folders, duplicates, a plain `npx playwright test` with no `.playblocks/` resolving a file key.
+2. The value expression and lookup: one store through the layers (override, step and parents, test, run, files, template default); layer prefixes and custom layer lists; typed values (text, number, true/false, null, list, object, reference, function) that nest; pipe modifiers as shorthand for functions; history picks (latest by default, `all`, positions, non-empty, first number, `default`); one escaping rule; errors for unknown modifiers, bad escapes and failed conversions at save or check time. Tests: parser table, layer order, history, escaping, conversions, explain naming the answering layer.
+3. Saving and step references: explicit save targets (step, parent, test, run, override); top-level saves keep history, a saved list is one entry, nested paths replace; automatic step keys, with permanent IDs or names written only when a step is referenced or bookmarked (Workbench or CLI); finished steps as their own layer. Tests: save targets, history across a loop, ID assignment leaving other steps untouched, name clash error.
+4. Run records: every resolved value with its layer and modifiers, and every save with the step that made it; secrets masked; large values cut short (full copy in the library when on). Tests: records complete with the library off.
+5. Pills in the Workbench: one pill block for data (references open locked with unlock or local copy; own-data pills open unlocked and can become a file key); compact color-coded pills by type that expand to type, return form and layers. Tests: `editor.e2e.ts` cases, and an unchanged spec saved byte-for-byte.
+6. Log view: the run shown with the spec's blocks, each pill toggling between template and resolved value, live during a run, jump to the step that set a value, earlier entries and an earlier run for comparison. Tests: e2e on a recorded run and a live run.
+7. Editing data files (YAML/JSON writers keeping comments; `keys rename` with a dry run) and key usage and history in the dashboard and library. Tests: byte-for-byte untouched files, rename across specs and data.
+
+### Phase 24: Full regression
+
+- Run every check, unit test and end-to-end test in CI on Ubuntu (Node 22 and 24) and Windows, plus the attended Windows checks on Dan's PC.
+- Fix anything found, then update `README.md`, `docs/design.md` and `CHANGELOG.md`.
+
 ## Proposals under discussion
 
-Not yet in the roadmap. Each is a research write-up with Dan's decisions recorded at the end.
+Each is a research write-up with Dan's decisions recorded at the end.
 
-- `docs/proposals/query-language.md`: a standalone selector module (query in, node set plus explanation out) with AND/OR/NOT and `>>`, color and image operands, XPath 3, and snapshot-to-locator walk-back. Dan answered all six of its questions on 2026-12-02.
-- `docs/proposals/data-model.md`: one key catalog for data, calls, flows, and selectors; one store looked up through layers (override, step, test, run, files, template default); named steps whose results are data; pills that open into their own data workspace. Locked (Dan, 2026-12-02): decisions 1 to 17 in the file, including typed nesting values, escaping, and the log view with resolved values. Not yet in the roadmap; waiting on Dan's go-ahead.
+- `docs/proposals/query-language.md`: a standalone selector module (query in, node set plus explanation out) with AND/OR/NOT and `>>`, color and image operands, XPath 3, and snapshot-to-locator walk-back. Dan answered all six of its questions on 2026-12-02. In the roadmap as Phase 22.
+- `docs/proposals/data-model.md`: one key catalog for data, calls, flows, and selectors; one store looked up through layers (override, step, test, run, files, template default); named steps whose results are data; pills that open into their own data workspace. Locked (Dan, 2026-12-02): decisions 1 to 17 in the file, including typed nesting values, escaping, and the log view with resolved values. In the roadmap as Phase 23. Still under discussion: steps chosen at run time (decision 18).
 
 ## Pending verification
 
