@@ -16,6 +16,7 @@ import { type ErrorScope, eventsFile, hashSecret, type StampedEvent } from './ev
 import { gitInfo } from './git.ts';
 import type { EntityRecord, ErrorRecord, LaunchRecord, RunRecord, StepRecord } from './model.ts';
 import { RESULTS_DIR } from './model.ts';
+import { titlePathFileIndex, toPosix } from './paths.ts';
 
 export interface ReporterOptions {
   /** Folder for records. Default: <rootDir>/playblocks-results, or PLAYBLOCKS_RESULTS_DIR. */
@@ -58,6 +59,12 @@ function pkgVersion(): string | undefined {
     } catch {}
   }
   return undefined;
+}
+
+/** The spec file's entry in a title path (a relative path with OS separators from Playwright) in `/` form. */
+function posixFileTitle(titlePath: string[], project: string): string[] {
+  const fi = titlePathFileIndex(project);
+  return titlePath.map((t, i) => (i === fi ? toPosix(t) : t));
 }
 
 interface AttemptState {
@@ -142,7 +149,7 @@ export default class PlayBlocksReporter implements Reporter {
         retries: config.projects[0]?.retries,
         projects: config.projects.map((p) => ({
           name: p.name,
-          testDir: relative(this.#root, p.testDir),
+          testDir: toPosix(relative(this.#root, p.testDir)),
           use: p.use,
         })),
       }),
@@ -229,7 +236,9 @@ export default class PlayBlocksReporter implements Reporter {
         return {
           msg,
           scope: classifyError(msg, ids),
-          loc: e.location ? `${relative(this.#root, e.location.file)}:${e.location.line}` : undefined,
+          loc: e.location
+            ? `${toPosix(relative(this.#root, e.location.file))}:${e.location.line}`
+            : undefined,
         };
       }),
     ];
@@ -241,7 +250,7 @@ export default class PlayBlocksReporter implements Reporter {
     let trace: string | undefined;
     for (const a of result.attachments) {
       if (a.name === 'trace' && a.path) {
-        trace = relative(dir, a.path);
+        trace = toPosix(relative(dir, a.path));
         continue;
       }
       if (a.path && existsSync(a.path)) {
@@ -267,8 +276,8 @@ export default class PlayBlocksReporter implements Reporter {
       test: {
         id: test.id,
         title: test.title,
-        titlePath: test.titlePath().filter(Boolean),
-        file: relative(this.#root, test.location.file),
+        titlePath: posixFileTitle(test.titlePath().filter(Boolean), test.parent.project()?.name ?? ''),
+        file: toPosix(relative(this.#root, test.location.file)),
         line: test.location.line,
         project: test.parent.project()?.name ?? '',
       },

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { test } from 'node:test';
@@ -38,4 +38,37 @@ test('index is built from records and can be rebuilt', async () => {
   ]);
   assert.notEqual(recordsSignature(results), before);
   assert.equal((await buildIndex(results, file)).runs, 3);
+});
+
+test('the index stores record paths with / even for older records written on Windows', async (t) => {
+  const results = mkdtempSync(join(tmpdir(), 'pb-idx-'));
+  t.after(() => rmSync(results, { recursive: true, force: true }));
+  const launch = '20261201-090000-0bbb';
+  writeLaunch(results, launch, Date.UTC(2026, 11, 1, 9), [
+    { title: 'checkout', status: 'failed', error: ['universal', 'boom'] },
+  ]);
+  const [dir] = readdirSync(join(results, launch)).filter((n) => n !== 'launch.json');
+  const file = join(results, launch, dir, 'record.json');
+  const win = (s: string) => s.replaceAll('/', String.fromCharCode(92));
+  const rec = JSON.parse(readFileSync(file, 'utf8'));
+  rec.test.file = win('tests/e2e/shop.spec.ts');
+  rec.errors[0].loc = win('tests/e2e/shop.spec.ts:7');
+  rec.trace = win('../../trace.zip');
+  writeFileSync(file, JSON.stringify(rec));
+  const db = join(results, 'index.db');
+  await buildIndex(results, db);
+  const { DatabaseSync } = await import('node:sqlite');
+  const q = new DatabaseSync(db);
+  assert.deepEqual(
+    { ...q.prepare('SELECT file, trace FROM runs').get() },
+    {
+      file: 'tests/e2e/shop.spec.ts',
+      trace: '../../trace.zip',
+    },
+  );
+  assert.equal(
+    (q.prepare('SELECT loc FROM errors').get() as { loc: string }).loc,
+    'tests/e2e/shop.spec.ts:7',
+  );
+  q.close();
 });

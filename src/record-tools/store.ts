@@ -2,7 +2,13 @@
 // rebuilt from the record files.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { type LaunchRecord, RESULTS_DIR, type RunRecord } from '../records/index.ts';
+import {
+  type LaunchRecord,
+  posixLaunch,
+  posixRecord,
+  RESULTS_DIR,
+  type RunRecord,
+} from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 
 export function resultsDir(cwd: string, env = process.env): string {
@@ -17,11 +23,14 @@ function readJson<T>(file: string): T | undefined {
   }
 }
 
+// Readers convert relative paths to `/` form (see records' path convention), so records written on
+// Windows by older versions read the same as new ones.
 export function listLaunches(dir: string): LaunchRecord[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
     .map((d) => readJson<LaunchRecord>(join(dir, d, 'launch.json')))
     .filter((l): l is LaunchRecord => !!l)
+    .map(posixLaunch)
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 }
 
@@ -34,7 +43,7 @@ export function listRecords(dir: string, launch?: string): RunRecord[] {
       const p = join(ld, d);
       if (!statSync(p).isDirectory()) continue;
       const r = readJson<RunRecord>(join(p, 'record.json'));
-      if (r) out.push(r);
+      if (r) out.push(posixRecord(r));
     }
   }
   return out.sort((a, b) => b.startedAt.localeCompare(a.startedAt));

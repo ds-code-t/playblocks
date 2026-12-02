@@ -4,7 +4,7 @@ CLI/MCP/GUI operations over run records (workbench side; tests never import it).
 
 `playblocks records list|launches|open <id> [--html]|entities [kind] [id]|errors [--scope]|rerun <id> [--keep]|cleanup <worktree>|branch <id> --name <file>|export <id|launchId>`
 
-Record ids can be shortened to any unique fragment.
+Record ids can be shortened to any unique fragment. Records are read through `posixRecord`/`posixLaunch` (see the `records` README), so relative paths come back with `/` on every OS, also for older records written on Windows; the dashboard index is built from the same readers. `export` zips the record files byte for byte (records are immutable); they are normalized whenever they are read.
 
 `rerun` makes a temporary Git worktree (`<tmp>/pb-rerun-XXXXXX/repo`) and links the project's `node_modules` into it (a junction on Windows, which needs no admin rights). Afterwards it removes every link in the worktree first (only the link, never its target), then runs `git worktree remove --force`, then removes the empty `pb-rerun-*` folder. Git for Windows deletes through junctions, so if a link cannot be removed the worktree is left in place and the reply's `cleanup.error` (or the error's `fix`) says so.
 

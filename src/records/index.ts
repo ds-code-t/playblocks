@@ -17,6 +17,7 @@ export {
 export { type GitInfo, git, gitInfo } from './git.ts';
 export type { EntityRecord, ErrorRecord, LaunchRecord, RunRecord, StepRecord } from './model.ts';
 export { RESULTS_DIR } from './model.ts';
+export { posixLaunch, posixRecord, titlePathFileIndex, toPosix } from './paths.ts';
 export {
   classifyError,
   default as PlayBlocksReporter,
