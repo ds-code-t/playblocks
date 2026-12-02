@@ -323,3 +323,13 @@ Decisions made while building, recorded here so they stay reviewable.
 - `records branch` writes the spec as it ran to a new file whose first line is `// playblocks-branch-of: <record id>`; records of that file carry `parent`.
 - `records export` writes `playblocks-results/exports/<name>.zip` with a small built-in zip writer (deflate from `node:zlib`).
 - Consumers who do not use `defineConfig` can add the reporter manually: `reporter: [['list'], ['playblocks/reporter']]`.
+
+### Phase 5b: service calls
+
+- Declarative call definitions are JSON (`calls/<name>.call.json`), not YAML, to avoid a parser dependency. TypeScript definitions use `defineCall()`, and may provide a `run` function.
+- The first database adapter is SQLite through Node's built-in `node:sqlite` (no install). PostgreSQL, SQL Server, Oracle, and MySQL adapters are left to optional packages registered with `registerAdapter()`; the interface is `{ protocol, effect(req), send(req, opts) }`.
+- The protocol is inferred when not given: `sql` means `sqlite`, `action` means `soap`, otherwise `http`.
+- SOAP responses are parsed with a small built-in XML reader (local names, `@attr`, arrays for repeats). The response `body` is the SOAP Body content; a Fault sets `error`.
+- HTTP connection failures are results too (`status: 0`, `error`), like 4xx/5xx.
+- The response is saved into the caller's scope (not the call's own step scope), under `saveAs` or the call name.
+- Each definition's effect (`read` for GET/HEAD/OPTIONS, SELECT/WITH/PRAGMA, and SOAP actions starting with get/find/list/search/query/read) is shown by `calls list`. The single `call` operation is tagged `write`, and `--read-only` refuses definitions that write, so an agent can explore safely.

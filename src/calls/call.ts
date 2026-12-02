@@ -1,0 +1,213 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve as resolvePath } from 'node:path';
+import { test as base } from '@playwright/test';
+import { data, step } from '../data/index.ts';
+import { recordEvent } from '../records/index.ts';
+import { PbError } from '../registry/index.ts';
+import { maskText, type ResolveOptions, resolve, resolveDeep, scan } from '../template/index.ts';
+import { getAdapter } from './adapters.ts';
+import type { AdapterOptions, CallDefinition, CallRequest, CallResponse } from './types.ts';
+
+const defined = new Map<string, CallDefinition>();
+
+/** Register a call definition in code. */
+export function defineCall(def: CallDefinition): CallDefinition {
+  if (!def.name) throw new PbError('E_INPUT', 'a call definition needs a name');
+  defined.set(def.name, def);
+  return def;
+}
+
+export function callsDir(cwd = process.cwd()): string {
+  return resolvePath(cwd, process.env.PLAYBLOCKS_CALLS_DIR ?? 'calls');
+}
+
+function fileDefs(cwd: string): CallDefinition[] {
+  const dir = callsDir(cwd);
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.call.json'))
+    .map((f) => {
+      const def = JSON.parse(readFileSync(join(dir, f), 'utf8')) as CallDefinition;
+      return { ...def, name: def.name ?? f.replace(/\.call\.json$/, '') };
+    });
+}
+
+export function listDefinitions(cwd = process.cwd()): CallDefinition[] {
+  const byName = new Map(fileDefs(cwd).map((d) => [d.name, d]));
+  for (const [n, d] of defined) byName.set(n, d);
+  return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function getDefinition(name: string, cwd = process.cwd()): CallDefinition {
+  const d = defined.get(name) ?? fileDefs(cwd).find((x) => x.name === name);
+  if (!d) {
+    throw new PbError('E_NOT_FOUND', `no call named "${name}"`, {
+      fix: `add ${join(callsDir(cwd), `${name}.call.json`)} or defineCall()`,
+      candidates: listDefinitions(cwd).map((x) => x.name),
+    });
+  }
+  return d;
+}
+
+export function protocolOf(r: CallRequest): string {
+  return r.protocol ?? (r.sql !== undefined ? 'sqlite' : r.action !== undefined ? 'soap' : 'http');
+}
+
+function sqlValue(v: unknown): unknown {
+  if (v === undefined) return null;
+  if (typeof v === 'boolean') return v ? 1 : 0;
+  if (v !== null && typeof v === 'object' && !(v instanceof Uint8Array)) return JSON.stringify(v);
+  return v;
+}
+
+/** Turn every {{...}} in SQL into a bound ? parameter. Text is never pasted into SQL. */
+export function bindSql(sql: string, opts: ResolveOptions): { sql: string; params: unknown[] } {
+  const params: unknown[] = [];
+  let out = '';
+  for (const p of scan(sql)) {
+    if (p.kind === 'text') out += p.text;
+    else {
+      params.push(sqlValue(resolve(`{{${p.raw}}}`, opts)));
+      out += '?';
+    }
+  }
+  return { sql: out, params };
+}
+
+/** Resolve templates in a request. */
+export function resolveRequest(def: CallRequest, opts: ResolveOptions): CallRequest {
+  const { sql, params, ...rest } = def as CallDefinition;
+  const req = resolveDeep(
+    Object.fromEntries(
+      Object.entries(rest).filter(
+        ([k]) => !['run', 'expect', 'defaults', 'description', 'saveAs', 'name'].includes(k),
+      ),
+    ),
+    opts,
+  ) as CallRequest;
+  if (sql !== undefined) {
+    const bound = bindSql(sql, opts);
+    if (bound.params.length && params?.length) {
+      throw new PbError('E_INPUT', 'use either {{...}} references or params in SQL, not both');
+    }
+    req.sql = bound.sql;
+    req.params = bound.params.length ? bound.params : (params ?? []).map((p) => sqlValue(resolve(p, opts)));
+  }
+  return req;
+}
+
+const SECRET_HEADERS = /^(authorization|cookie|set-cookie|x-api-key|proxy-authorization)$/i;
+export const BODY_LIMIT = 8 * 1024;
+
+function maskHeaders(h?: Record<string, string>): Record<string, string> | undefined {
+  if (!h) return h;
+  return Object.fromEntries(Object.entries(h).map(([k, v]) => [k, SECRET_HEADERS.test(k) ? '******' : v]));
+}
+
+function trimBody(body: unknown): { body: unknown; full?: string } {
+  if (body === undefined) return { body };
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  if (text.length <= BODY_LIMIT) return { body };
+  return { body: `${text.slice(0, BODY_LIMIT)}…(trimmed, ${text.length} chars)`, full: text };
+}
+
+async function capture(name: string, req: CallRequest, res: CallResponse, effect: string): Promise<void> {
+  const reqBody = trimBody(req.body);
+  const resBody = trimBody(res.body);
+  recordEvent({
+    type: 'call',
+    name,
+    protocol: protocolOf(req),
+    effect,
+    request: {
+      ...req,
+      headers: maskHeaders(req.headers),
+      cookies: req.cookies ? '******' : undefined,
+      body: reqBody.body,
+    },
+    response: { ...res, headers: maskHeaders(res.headers), body: resBody.body, rows: res.rows?.slice(0, 50) },
+    ms: res.ms,
+  });
+  for (const [part, b] of [
+    ['request', reqBody],
+    ['response', resBody],
+  ] as const) {
+    if (!b.full) continue;
+    try {
+      await base.info().attach(`call ${name} ${part}`, { body: maskText(b.full), contentType: 'text/plain' });
+    } catch {}
+  }
+}
+
+export interface CallOptions extends AdapterOptions {
+  cwd?: string;
+  /** Refuse calls that write. */
+  readOnly?: boolean;
+}
+
+/**
+ * Run a service call: a definition name, a definition, or a plain request.
+ * The response is saved into the current data scope under the call's name.
+ */
+export async function call(
+  target: string | CallDefinition | CallRequest,
+  params: Record<string, unknown> = {},
+  opts: CallOptions = {},
+): Promise<CallResponse> {
+  const def: CallDefinition =
+    typeof target === 'string'
+      ? getDefinition(target, opts.cwd)
+      : {
+          name: (target as CallDefinition).name ?? `${protocolOf(target)} ${target.endpoint ?? ''}`.trim(),
+          ...target,
+        };
+  const callerScope = data.scope; // the response is saved where the call was made
+  return step(`call ${def.name}`, async () => {
+    const values = { ...(def.defaults ?? {}), ...params };
+    const ropts: ResolveOptions = { values, cwd: opts.cwd };
+    const t0 = performance.now();
+    let req: CallRequest;
+    let res: CallResponse;
+    let effect: 'read' | 'write' = 'write';
+    if (def.run) {
+      if (opts.readOnly) throw new PbError('E_TIER', `"${def.name}" is code-defined; its effect is unknown`);
+      req = { protocol: 'code' };
+      res = { ...(await def.run(values, opts)), ms: 0 };
+    } else {
+      req = resolveRequest(def, ropts);
+      const adapter = getAdapter(protocolOf(req));
+      effect = adapter.effect(req);
+      if (opts.readOnly && effect === 'write') {
+        throw new PbError('E_TIER', `"${def.name}" writes; refused in read-only mode`);
+      }
+      res = { ...(await adapter.send(req, opts)), ms: 0 };
+    }
+    res.ms = Math.round(performance.now() - t0);
+    await capture(def.name, req, res, effect);
+    const key = (def.saveAs ?? def.name).replace(/[.[\]\s]+/g, '_');
+    try {
+      callerScope.set(key, res);
+    } catch {}
+    const want = def.expect?.status;
+    if (want !== undefined) {
+      const ok = Array.isArray(want) ? want.includes(res.status ?? -1) : res.status === want;
+      if (!ok) {
+        throw new PbError(
+          'E_ASSERT',
+          `call ${def.name}: expected status ${want}, got ${res.status ?? res.error}`,
+        );
+      }
+    }
+    return res;
+  });
+}
+
+/** The effect of a definition without running it. */
+export function definitionEffect(def: CallDefinition): 'read' | 'write' | 'unknown' {
+  if (def.run) return 'unknown';
+  try {
+    return getAdapter(protocolOf(def)).effect(def);
+  } catch {
+    return 'unknown';
+  }
+}

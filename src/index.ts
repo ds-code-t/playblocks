@@ -1,4 +1,12 @@
 // PlayBlocks package entry: the Library surface that tests import.
+export {
+  type CallDefinition,
+  type CallRequest,
+  type CallResponse,
+  call,
+  defineCall,
+  registerAdapter,
+} from './calls/index.ts';
 export { defineConfig } from './config/index.ts';
 export {
   type Component,

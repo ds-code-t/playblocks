@@ -125,6 +125,17 @@ Done when: a sample suite produces records, and one record reruns the same test 
 
 Done when: tests cover REST, SOAP, and database calls against local test services, error responses as results, bound SQL parameters, and masked records.
 
+### Phase 5b detailed scope
+
+- `calls` module (library side; no UI or driver dependency). One request shape (`protocol`, `endpoint`, `method`, `headers`, `query`, `cookies`, `body`, `timeout`, `action` for SOAP, `sql` and `params` for databases) and one response shape (`status`, `headers`, `body`, `rows`, `rowCount`, `error`, `ms`).
+- Adapters behind one interface (`registerAdapter`): `http` (Playwright's `APIRequestContext`; pass `page.request` or a test's `request` to share cookies and login), `soap` (HTTP with an envelope and `SOAPAction`, response parsed by a small built-in XML reader), and `sqlite` (Node's built-in `node:sqlite`, no dependency). Other databases are optional adapters registered by the project.
+- Call definitions: declarative `calls/<name>.call.json` files (folder overridable with `PLAYBLOCKS_CALLS_DIR`) with `{{...}}` templates, optional `expect.status`, and parameter defaults; `defineCall()` for TypeScript definitions, including functions.
+- `call(nameOrRequest, params?, options?)`: resolves templates (parameters first, then data scopes), runs inside a `call <name>` step, saves the response into the current data scope under the call's name, and returns it. HTTP 4xx/5xx and database errors are results unless the definition declares an expected status.
+- SQL templates always become bound `?` parameters.
+- Records: each call adds a `call` event with request, response, and time. Secrets and the `authorization`, `cookie`, `set-cookie`, and `x-api-key` headers are masked; bodies over 8 KB are trimmed in the event, and the full body is attached to the test.
+- Ops: `calls list` (each definition with protocol and its `read`/`write` effect) and `call <name> [--params <json>] [--read-only]`. The `call` operation is tagged `write`; `--read-only` refuses definitions that write.
+- Tests against a local HTTP server (REST and SOAP) and a temporary SQLite file, plus an end-to-end Playwright run that checks the masked call capture in the record.
+
 ## Phase 6: Snapshot engine
 
 - A standalone module with no Playwright or driver dependency.

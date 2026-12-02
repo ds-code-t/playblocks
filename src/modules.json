@@ -1,7 +1,7 @@
 {
   "$root": {
     "side": "library",
-    "deps": ["registry", "config", "data", "template", "records"]
+    "deps": ["registry", "config", "data", "template", "records", "calls"]
   },
   "registry": {
     "side": "library",
@@ -9,7 +9,7 @@
   },
   "cli": {
     "side": "workbench",
-    "deps": ["registry", "config", "template", "record-tools"]
+    "deps": ["registry", "config", "template", "record-tools", "calls"]
   },
   "config": {
     "side": "library",
@@ -30,5 +30,9 @@
   "record-tools": {
     "side": "workbench",
     "deps": ["registry", "records", "config", "template"]
+  },
+  "calls": {
+    "side": "library",
+    "deps": ["registry", "data", "template", "records"]
   }
 }
