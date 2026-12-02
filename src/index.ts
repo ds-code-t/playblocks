@@ -23,6 +23,7 @@ export { type Category, registerCategory } from './describe/index.ts';
 export {
   defineStep,
   expect,
+  locateQuery,
   type PbOptions,
   pb,
   type StepContext,
@@ -38,5 +39,6 @@ export {
   resolveDeep,
   t,
 } from './template/index.ts';
+export { explainText, registerSelector, select } from './select/index.ts';
 export { entity, log, recordError, recordEvent } from './records/index.ts';
 export { PbError } from './registry/index.ts';

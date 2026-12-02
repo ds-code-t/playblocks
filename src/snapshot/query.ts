@@ -82,7 +82,11 @@ export function matchDescription(
 ): SNode[] {
   const cat = d.category ? getCategory(d.category) : undefined;
   if (d.category && !cat) throw new PbError('E_INPUT', `unknown category "${d.category}"`);
+  const fromQuery = cat?.query
+    ? new Set(select(snapshotBackend(snap, { mode: 'full' }), cat.query).nodes)
+    : undefined;
   let list = pool.filter((n) => {
+    if (fromQuery && !fromQuery.has(n)) return false;
     if (n.tag === 'html' || n.tag === 'body' || n.tag === 'head') return false;
     if (cat?.css && !n.el.matches(cat.css)) return false;
     if (cat?.roles.length && !cat.roles.includes(n.role)) return false;

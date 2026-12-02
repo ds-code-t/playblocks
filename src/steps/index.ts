@@ -15,10 +15,12 @@ export {
   type Verb,
 } from './grammar.ts';
 export { ops } from './ops.ts';
+export { compileQuery, engineSource, registerEngine } from './pagequery.ts';
 export {
   currentPage,
   defineStep,
   locate,
+  locateQuery,
   type PbOptions,
   pb,
   revealLocator,

@@ -20,7 +20,7 @@ const SITE = `<!doctype html><html><head><title>PB Test Site</title>
   <button type="button" onclick="document.getElementById('out').textContent='saved'">Save</button>
 </form>
 <p id="out">idle</p>
-<p>Total <span id="total">$12.50</span></p>
+<p>Total <span id="total" style="color:#c62828">$12.50</span></p>
 <table aria-label="Orders">
   <tr><td>A1</td><td><button type="button" onclick="document.getElementById('out').textContent='view A1'">View</button></td></tr>
   <tr><td>B2</td><td><button type="button" onclick="document.getElementById('out').textContent='view B2'">View</button></td></tr>
@@ -39,7 +39,9 @@ const SITE = `<!doctype html><html><head><title>PB Test Site</title>
 </body></html>`;
 
 const SPEC = `import { expect } from '@playwright/test';
-import { test, pb, data, defineStep } from 'playblocks';
+import { test, pb, data, defineStep, locateQuery, registerCategory } from 'playblocks';
+
+registerCategory('Row Action', { query: 'the "Orders" Table >> role=button AND NOT text=Delete' });
 
 defineStep(/greet "(.+)"/, async ({ page }, who) => {
   await page.evaluate((w) => { document.getElementById('out').textContent = 'hello ' + w; }, who);
@@ -101,6 +103,18 @@ test('ordinals, context, and states', async () => {
   await pb('ensure the "Locked" Button is disabled');
   await pb('ensure the "Save" Button is enabled');
   await pb('click the Button containing "Sav"');
+});
+
+test('queries: AND, OR, NOT, >>, colour, query categories', async ({ page }) => {
+  await expect(locateQuery('role=button[name="View"] AND NOT the "Orders" Table >> role=button')).toHaveCount(0);
+  await expect(locateQuery('the "Orders" Table >> role=button[name="View"]')).toHaveCount(2);
+  await expect(locateQuery('role=button[name="Save"] OR role=button[name="Locked"]')).toHaveCount(2);
+  await expect(locateQuery('role=button AND NOT css=[disabled] AND text=Locked')).toHaveCount(0);
+  await expect(locateQuery('css=p >> css=span AND fg~#c62828<5')).toHaveCount(1);
+  await expect(locateQuery('css=#total AND fg~blue<5')).toHaveCount(0);
+  await pb('click the 2nd "View" Row Action');
+  await pb('ensure the "view B2" Text is visible');
+  void page;
 });
 
 test('mouse: double click, right click, hover', async () => {
@@ -190,7 +204,7 @@ export default defineConfig({
   });
   const s = await runTests(dir, {});
   assert.equal(s.failed, 0);
-  assert.equal(s.passed, 20);
+  assert.equal(s.passed, 22);
   // Reports show the sentence as the step title, and records keep each plan.
   const results = join(dir, 'playblocks-results');
   const launch = readdirSync(results)[0];

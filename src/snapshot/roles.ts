@@ -3,7 +3,7 @@ import { ATTR } from './model.ts';
 
 export const norm = (s: string | null | undefined): string => (s ?? '').replace(/\s+/g, ' ').trim();
 
-const INPUT_ROLES: Record<string, string> = {
+export const INPUT_ROLES: Record<string, string> = {
   text: 'textbox',
   email: 'textbox',
   tel: 'textbox',
@@ -28,7 +28,7 @@ const INPUT_ROLES: Record<string, string> = {
   color: 'button',
 };
 
-const TAG_ROLES: Record<string, string> = {
+export const TAG_ROLES: Record<string, string> = {
   button: 'button',
   textarea: 'textbox',
   option: 'option',
@@ -113,7 +113,7 @@ export const INTERACTIVE = new Set([
   'treeitem',
 ]);
 
-const NAME_FROM_CONTENT = new Set([
+export const NAME_FROM_CONTENT = new Set([
   'button',
   'link',
   'heading',

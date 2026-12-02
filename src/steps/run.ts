@@ -6,6 +6,7 @@ import { type Description, getCategory } from '../describe/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { resolve } from '../template/index.ts';
+import { compileQuery, registerEngine } from './pagequery.ts';
 import { parseSentence, registerSentence, type StepAction, type Target } from './grammar.ts';
 
 export type StepMode = 'human' | 'full';
@@ -73,7 +74,10 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
     else if (s === 'selected') st.selected = true;
   }
   let loc: Locator;
-  if (cat?.css) {
+  if (cat?.query) {
+    loc = compileQuery(root, cat.query, (r, dd) => candidates(r, dd, mode));
+    if (name) loc = loc.filter({ hasText: name });
+  } else if (cat?.css) {
     loc = root.locator(cat.css);
     if (name) loc = loc.filter({ hasText: name });
   } else if (cat?.roles.length) {
@@ -403,6 +407,19 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   }
   throw new PbError('E_INPUT', `unknown action "${a.verb}"`);
 }
+
+/**
+ * A locator for a query (AND, OR, NOT, >>, colours, named selectors, element descriptions),
+ * for example locateQuery('the "Save" Button AND NOT css=.ghost'). Works with expect().
+ */
+export function locateQuery(query: string, opts: { page?: Page; mode?: StepMode } = {}): Locator {
+  const page = opts.page ?? currentPage();
+  if (!page) throw new PbError('E_STATE', 'locateQuery() has no page', { fix: 'pass { page }' });
+  const mode = opts.mode ?? 'human';
+  return compileQuery(page, query, (r, d) => candidates(r, d, mode)).and(page.locator(OUTSIDE_OVERLAY));
+}
+
+void registerEngine();
 
 /** Run a sentence on a page without a test step (used by tools such as the Workbench). */
 export async function runSentence(

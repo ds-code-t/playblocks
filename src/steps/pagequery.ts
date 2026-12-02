@@ -1,0 +1,291 @@
+// Queries on a live page. A query compiles to ordinary Playwright locators wherever it can
+// (AND is locator.and, OR is locator.or, >> searches inside), so auto-waiting, strict mode and
+// expect retries all work. Parts Playwright has no native form for (NOT and colour) run in
+// the pb= selector engine, which evaluates them inside the page in an isolated world.
+import { type Locator, type Page, selectors } from '@playwright/test';
+import { type Description, getCategory, parseDescription } from '../describe/index.ts';
+import { PbError } from '../registry/index.ts';
+import { type Node, namedSelectors, parseQuery } from '../select/index.ts';
+import {
+  COLOR_RE,
+  deltaE,
+  INPUT_ROLES,
+  NAME_FROM_CONTENT,
+  nameOf,
+  norm,
+  parseColor,
+  roleOf,
+  TAG_ROLES,
+} from '../snapshot/index.ts';
+
+type Root = Page | Locator;
+
+/** In-page operand forms (JSON, sent to the pb= engine). */
+export type PageOperand =
+  | { k: 'css'; v: string }
+  | { k: 'xpath'; v: string }
+  | { k: 'text'; v: string; exact: boolean }
+  | { k: 'role'; roles: string[]; name?: string; exact: boolean; states: string[] }
+  | { k: 'color'; which: 'fg' | 'bg'; rgb: [number, number, number]; tol: number };
+
+export type PageTree =
+  | { op: 'operand'; o: PageOperand }
+  | { op: 'and' | 'or'; args: PageTree[] }
+  | { op: 'not'; arg: PageTree }
+  | { op: 'within'; scope: PageTree; inner: PageTree };
+
+const ROLE_RE = /^role=([\w-]+)(?:\[name(\*?)=["']([^"']*)["']\])?$/;
+
+function needsEngine(n: Node): boolean {
+  if (n.op === 'operand') return COLOR_RE.test(n.src);
+  if (n.op === 'not') return true;
+  if (n.op === 'within') return needsEngine(n.scope) || needsEngine(n.inner);
+  return n.args.some(needsEngine);
+}
+
+/** Expand named selectors (@Name) into their trees. */
+function expand(n: Node, seen: string[] = []): Node {
+  if (n.op === 'operand') {
+    const m = /^@([\w-]+)$/.exec(n.src);
+    if (!m) return n;
+    const body = namedSelectors()[m[1]];
+    if (!body) throw new PbError('E_INPUT', `unknown named selector @${m[1]}`);
+    if (seen.includes(m[1]))
+      throw new PbError('E_INPUT', `named selector cycle: @${[...seen, m[1]].join(' -> @')}`);
+    return expand(parseQuery(body), [...seen, m[1]]);
+  }
+  if (n.op === 'not') return { op: 'not', arg: expand(n.arg, seen) };
+  if (n.op === 'within') return { op: 'within', scope: expand(n.scope, seen), inner: expand(n.inner, seen) };
+  return { op: n.op, args: n.args.map((a) => expand(a, seen)) };
+}
+
+/** Turn one operand into its in-page form; descriptions must be simple (category, text, states). */
+export function pageOperand(src: string): PageOperand {
+  const s = src.trim();
+  if (s.startsWith('css=') || s.startsWith('css:')) return { k: 'css', v: s.slice(4) };
+  if (s.startsWith('xpath1=')) return { k: 'xpath', v: s.slice(7) };
+  if (s.startsWith('xpath=')) return { k: 'xpath', v: s.slice(6) };
+  if (s.startsWith('/')) return { k: 'xpath', v: s };
+  if (s.startsWith('text=')) {
+    const raw = s.slice(5);
+    const exact = /^["'].*["']$/.test(raw);
+    return { k: 'text', v: exact ? raw.slice(1, -1) : raw, exact };
+  }
+  const rm = ROLE_RE.exec(s);
+  if (rm) return { k: 'role', roles: [rm[1]], name: rm[3], exact: !rm[2], states: [] };
+  const cm = COLOR_RE.exec(s);
+  if (cm)
+    return {
+      k: 'color',
+      which: cm[1].toLowerCase() as 'fg',
+      rgb: parseColor(cm[2]),
+      tol: cm[3] ? Number(cm[3]) : 10,
+    };
+  if (/^(image|paint)[=~]/.test(s))
+    throw new PbError(
+      'E_UNSUPPORTED',
+      `picture operands run through the select op or a snapshot for now: ${s}`,
+    );
+  const d = parseDescription(s);
+  if (d.ordinal !== undefined || d.context.length)
+    throw new PbError(
+      'E_INPUT',
+      `inside NOT or a colour query, describe elements without ordinals or context: ${s}`,
+      {
+        fix: 'move the ordinal or context outside, for example: the "Orders" Table >> role=link AND NOT text=Draft',
+      },
+    );
+  const cat = d.category ? getCategory(d.category) : undefined;
+  if (d.category && !cat) throw new PbError('E_INPUT', `unknown element category "${d.category}"`);
+  if (cat?.query)
+    throw new PbError('E_INPUT', `a category defined by a query cannot be used inside NOT: ${s}`);
+  if (cat?.css) return { k: 'css', v: cat.css };
+  if (!cat?.roles.length) {
+    if (d.text === undefined)
+      throw new PbError('E_INPUT', `an element without a category needs quoted text: ${s}`);
+    return { k: 'text', v: d.text, exact: d.exact };
+  }
+  return { k: 'role', roles: cat.roles, name: d.text, exact: d.exact, states: d.states };
+}
+
+function toPageTree(n: Node): PageTree {
+  if (n.op === 'operand') return { op: 'operand', o: pageOperand(n.src) };
+  if (n.op === 'not') return { op: 'not', arg: toPageTree(n.arg) };
+  if (n.op === 'within') return { op: 'within', scope: toPageTree(n.scope), inner: toPageTree(n.inner) };
+  return { op: n.op, args: n.args.map(toPageTree) };
+}
+
+// ---------- the in-page engine ----------
+
+/** Source of the pb= engine, built from the same role and colour code the snapshot uses. */
+export function engineSource(): string {
+  const fn = (f: (...a: never[]) => unknown) => f.toString();
+  return `(() => {
+  const INPUT_ROLES = ${JSON.stringify(INPUT_ROLES)};
+  const TAG_ROLES = ${JSON.stringify(TAG_ROLES)};
+  const NAME_FROM_CONTENT = new Set(${JSON.stringify([...NAME_FROM_CONTENT])});
+  const ATTR = { value: 'data-pb-value', checked: 'data-pb-checked' };
+  const norm = ${fn(norm)};
+  ${fn(roleOf)}
+  function textOf(el) { return norm(el.textContent); }
+  function byIds(doc, ids) { return ids.split(/\\s+/).map((id) => doc.getElementById(id)).filter(Boolean).map(textOf).join(' '); }
+  function explicitLabel(el) {
+    const doc = el.ownerDocument; const id = el.getAttribute('id');
+    if (id) for (const l of doc.querySelectorAll('label[for]')) if (l.getAttribute('for') === id) return textOf(l);
+    const wrap = el.closest('label');
+    if (wrap) return norm([...wrap.childNodes].filter((n) => n !== el && !(n.contains && n.contains(el))).map((n) => n.textContent).join(' '));
+    return '';
+  }
+  ${fn(nameOf)}
+  ${fn(deltaE)}
+  function toLab([r, g, b]) {
+    const lin = (v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+    const [R, G, B] = [lin(r), lin(g), lin(b)];
+    const x = (R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047;
+    const y = R * 0.2126 + G * 0.7152 + B * 0.0722;
+    const z = (R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883;
+    const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+    return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))];
+  }
+  const OVERLAY = '[data-pb-overlay], [data-pb-overlay] *';
+  const rgbOf = (s) => { const m = /rgba?\\(([\\d.]+),\\s*([\\d.]+),\\s*([\\d.]+)(?:,\\s*([\\d.]+))?/.exec(s || ''); return m && (m[4] === undefined || Number(m[4]) > 0) ? [Number(m[1]), Number(m[2]), Number(m[3])] : undefined; };
+  function bgOf(el) { for (let e = el; e; e = e.parentElement) { const c = rgbOf(getComputedStyle(e).backgroundColor); if (c) return c; } return [255, 255, 255]; }
+  function all(root) {
+    const out = [];
+    const walk = (r) => { for (const e of r.querySelectorAll('*')) { out.push(e); if (e.shadowRoot) walk(e.shadowRoot); } };
+    walk(root);
+    return out.filter((e) => !e.matches(OVERLAY));
+  }
+  const nt = (s) => norm(s).toLowerCase();
+  function states(el, role) {
+    const s = [];
+    const a = (n) => el.getAttribute(n);
+    const checked = el.checked === true || a('aria-checked') === 'true';
+    if (checked) s.push('checked'); else if (['checkbox','radio','switch'].includes(role)) s.push('unchecked');
+    if (el.disabled || a('aria-disabled') === 'true') s.push('disabled'); else s.push('enabled');
+    if (el.selected || a('aria-selected') === 'true') s.push('selected');
+    if (a('aria-expanded') === 'true' || (el.tagName === 'DETAILS' && el.open)) s.push('expanded');
+    else if (a('aria-expanded') === 'false' || el.tagName === 'DETAILS') s.push('collapsed');
+    if (el.required || a('aria-required') === 'true') s.push('required');
+    if (el.readOnly || a('aria-readonly') === 'true') s.push('readonly');
+    if (el === el.ownerDocument.activeElement) s.push('focused');
+    return s;
+  }
+  function operand(o, scope) {
+    switch (o.k) {
+      case 'css': { const set = new Set(); for (const e of scope) if (e.matches(o.v)) set.add(e); return scope.filter((e) => set.has(e)); }
+      case 'xpath': {
+        const doc = scope[0] ? scope[0].ownerDocument : document;
+        const r = doc.evaluate(o.v, doc, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+        const set = new Set(); for (let i = 0; i < r.snapshotLength; i++) set.add(r.snapshotItem(i));
+        return scope.filter((e) => set.has(e));
+      }
+      case 'text': {
+        const want = nt(o.v);
+        const hits = scope.filter((e) => { const t = nt(e.textContent); return o.exact ? t === want : t.includes(want); });
+        const set = new Set(hits);
+        return hits.filter((e) => !hits.some((x) => x !== e && e.contains(x) && set.has(x)));
+      }
+      case 'role': return scope.filter((e) => {
+        const role = roleOf(e);
+        if (!o.roles.includes(role)) return false;
+        if (o.name !== undefined) { const n = nt(nameOf(e, role)), w = nt(o.name); if (o.exact ? n !== w : !n.includes(w)) return false; }
+        const st = states(e, role);
+        return o.states.every((s) => st.includes(s));
+      });
+      case 'color': return scope.filter((e) => {
+        const cs = getComputedStyle(e);
+        const have = o.which === 'fg' ? rgbOf(cs.color) : bgOf(e);
+        return have ? deltaE(have, o.rgb) <= o.tol : false;
+      });
+    }
+    return [];
+  }
+  function run(t, scope) {
+    switch (t.op) {
+      case 'operand': return operand(t.o, scope);
+      case 'not': { const minus = new Set(run(t.arg, scope)); return scope.filter((e) => !minus.has(e)); }
+      case 'and': { let out = scope; for (const a of t.args) { if (!out.length) break; out = run(a, out); } return out; }
+      case 'or': { const set = new Set(); for (const a of t.args) for (const e of run(a, scope)) set.add(e); return scope.filter((e) => set.has(e)); }
+      case 'within': { const outer = run(t.scope, scope); const inside = new Set(); for (const o of outer) for (const e of all(o)) inside.add(e); return run(t.inner, scope.filter((e) => inside.has(e))); }
+    }
+    return [];
+  }
+  return {
+    queryAll(root, body) { return run(JSON.parse(body), all(root)); },
+    query(root, body) { return run(JSON.parse(body), all(root))[0] || null; },
+  };
+})()`;
+}
+
+let registered: Promise<void> | undefined;
+
+/** Register the pb= engine once per process (it applies to browser contexts created afterwards). */
+export function registerEngine(): Promise<void> {
+  registered ??= selectors.register('pb', engineSource(), { contentScript: true }).catch((e: Error) => {
+    if (!/already registered/i.test(e.message)) throw e;
+  });
+  return registered;
+}
+
+// ---------- compiling ----------
+
+/** Build a native locator for a description without ordinals or relations (sync). */
+export type DescribeFn = (root: Root, d: Description) => Locator;
+
+/**
+ * Compile a query to a locator under root. Native parts become locators; NOT and colour run
+ * in the pb= engine. Descriptions use the same matching as pb() sentences.
+ */
+export function compileQuery(root: Root, q: string | Node, describeEl: DescribeFn): Locator {
+  const tree = expand(typeof q === 'string' ? parseQuery(q) : q);
+  const engine = (n: Node, r: Root) => r.locator(`pb=${JSON.stringify(toPageTree(n))}`);
+  const descLoc = (d: Description, r: Root): Locator => {
+    let base: Root = r;
+    for (const c of d.context) {
+      if (c.rel !== 'in')
+        throw new PbError(
+          'E_INPUT',
+          `"${c.rel}" is not supported inside a query; use it in a step sentence`,
+          {
+            fix: 'use >> for "inside", or put the relation in the sentence',
+          },
+        );
+      base = descLoc(c.target, base).first();
+    }
+    const loc = describeEl(base, { ...d, context: [] });
+    if (d.ordinal === undefined) return loc;
+    return d.ordinal === -1 ? loc.last() : loc.nth(d.ordinal - 1);
+  };
+  const go = (n: Node, r: Root): Locator => {
+    if (n.op === 'not' || (n.op === 'operand' && needsEngine(n))) return engine(n, r);
+    switch (n.op) {
+      case 'operand': {
+        const s = n.src.trim();
+        if (s.startsWith('css=') || s.startsWith('css:')) return r.locator(`css=${s.slice(4)}`);
+        if (s.startsWith('xpath=') || s.startsWith('xpath1=') || s.startsWith('/'))
+          return r.locator(`xpath=${s.replace(/^xpath1?=/, '')}`);
+        if (s.startsWith('text=')) {
+          const o = pageOperand(s) as { v: string; exact: boolean };
+          return r.getByText(o.v, { exact: o.exact });
+        }
+        const rm = ROLE_RE.exec(s);
+        if (rm)
+          return r.getByRole(rm[1] as Parameters<Page['getByRole']>[0], {
+            ...(rm[3] !== undefined ? { name: rm[3], exact: !rm[2] } : {}),
+          });
+        return descLoc(parseDescription(s), r);
+      }
+      case 'and': {
+        // Native parts first, then engine parts narrow them.
+        const parts = [...n.args].sort((a, b) => Number(needsEngine(a)) - Number(needsEngine(b)));
+        return parts.map((a) => go(a, r)).reduce((a, b) => a.and(b));
+      }
+      case 'or':
+        return n.args.map((a) => go(a, r)).reduce((a, b) => a.or(b));
+      case 'within':
+        return go(n.inner, go(n.scope, r));
+    }
+  };
+  return go(tree, root);
+}

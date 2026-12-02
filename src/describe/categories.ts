@@ -1,4 +1,6 @@
-// Element categories: how a person names a kind of element, mapped to roles.
+// Element categories: how a person names a kind of element, mapped to roles or a query.
+import { PbError } from '../registry/index.ts';
+
 export interface Category {
   /** ARIA roles that match. Empty means any role. */
   roles: string[];
@@ -6,6 +8,19 @@ export interface Category {
   css?: string;
   /** Match only by text (any element). */
   textOnly?: boolean;
+  /**
+   * A query (AND, OR, NOT, >>, colours, named selectors) that finds this kind of element.
+   * Set either query or roles/css, not both; roles and css are shorthand for a simple query.
+   */
+  query?: string;
+}
+
+/** The query a category stands for: its own query, or its roles/css written as one. */
+export function categoryQuery(cat: Category): string | undefined {
+  if (cat.query) return cat.query;
+  if (cat.css) return `css=${cat.css}`;
+  if (cat.roles.length) return cat.roles.map((r) => `role=${r}`).join(' OR ');
+  return undefined;
 }
 
 const builtins: Record<string, Category> = {
@@ -80,8 +95,10 @@ function key(name: string): string {
 }
 
 /** Register or override a category, for example registerCategory('Card', { roles: [], css: '.card' }). */
-export function registerCategory(name: string, cat: Category): void {
-  custom.set(key(name), cat);
+export function registerCategory(name: string, cat: Omit<Category, 'roles'> & { roles?: string[] }): void {
+  if (cat.query && ((cat.roles?.length ?? 0) > 0 || cat.css))
+    throw new PbError('E_INPUT', `category "${name}" sets both query and roles/css; set one or the other`);
+  custom.set(key(name), { ...cat, roles: cat.roles ?? [] });
 }
 
 /** Look up a category by name; plural forms are accepted. */
