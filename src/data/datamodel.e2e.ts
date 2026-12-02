@@ -35,6 +35,9 @@ test('catalog, layers, history, named steps, run step', async ({ page }) => {
   await pb('run "Sign in" with "{{users.admin}}"');
   await pb('ensure the "Name" Textbox has value "Ada"');
   expect(resolve('{{Sign\\\\ in.signedIn}}')).toBe('Ada');
+  // Named selectors and categories from a selectors file.
+  await pb('ensure the @ui.nameBox is visible');
+  await pb('ensure the "Name" Entry has value "Ada"');
   // Pinned layers.
   expect(resolve('{{file:users.admin.name}}')).toBe('Ada');
   void signIn;
@@ -45,6 +48,7 @@ test('the data model runs in a plain Playwright run and is recorded', async (t) 
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'data/people/users.yaml': 'admin:\n  name: Ada\n  role: owner\n',
+    'ui.selectors.yaml': 'nameBox: css=#n\ncategories:\n  Entry: role=textbox\n',
     'playwright.config.ts': "import { defineConfig } from 'playblocks';\nexport default defineConfig({});\n",
     'dm.spec.ts': SPEC,
   });

@@ -302,3 +302,34 @@ export async function sessionFor(
   };
   return reuse === 'run' ? withLock(file, login) : login();
 }
+
+// ---------- selector files ----------
+
+let selectorsFrom: string | undefined;
+
+/**
+ * Load named selectors and categories from *.selectors.yaml / .json files (query decision 6,
+ * data-model decision 1). In checkout.selectors.yaml, "saveIcon: image=icons/save.png@0.8" is the
+ * named selector @checkout.saveIcon; a "categories:" map registers categories by query, and a
+ * "thresholds:" map gives image thresholds per selector.
+ */
+export async function loadSelectorFiles(root: string): Promise<void> {
+  if (selectorsFrom === root) return;
+  selectorsFrom = root;
+  const { catalog, entryValue } = await import('../data/index.ts');
+  const { registerSelector } = await import('../select/index.ts');
+  const { registerCategory } = await import('../describe/index.ts');
+  for (const e of catalog(root).values()) {
+    if (e.kind !== 'selectors') continue;
+    const v = (entryValue(e, root) ?? {}) as Record<string, unknown>;
+    const thresholds = (v.thresholds ?? {}) as Record<string, number>;
+    for (const [k, q] of Object.entries(v)) {
+      if (k === 'categories' || k === 'thresholds') continue;
+      if (typeof q !== 'string')
+        throw new PbError('E_INPUT', `${e.file}: selector "${k}" must be a query string`);
+      registerSelector(`${e.key}.${k}`, q, thresholds[k] !== undefined ? { threshold: thresholds[k] } : {});
+    }
+    for (const [name, q] of Object.entries((v.categories ?? {}) as Record<string, string>))
+      registerCategory(name, { query: q });
+  }
+}

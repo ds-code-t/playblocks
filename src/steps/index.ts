@@ -45,4 +45,4 @@ export {
   type StepMode,
   usePage,
 } from './run.ts';
-export { type ActorDef, defineActor, loadActorFiles } from './session.ts';
+export { type ActorDef, defineActor, loadActorFiles, loadSelectorFiles } from './session.ts';

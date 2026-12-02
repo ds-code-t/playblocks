@@ -1,7 +1,7 @@
 import { defineOp, type OpDef } from '../registry/index.ts';
 import { categoryNames } from '../describe/index.ts';
 import { parseSentence, phraseTable, schema, type StepAction, writeSentence } from './grammar.ts';
-import { loadActorFiles } from './session.ts';
+import { loadActorFiles, loadSelectorFiles } from './session.ts';
 
 export const parseOp = defineOp({
   name: 'parse',
@@ -13,6 +13,7 @@ export const parseOp = defineOp({
   },
   async run(i: { sentence: string; phrases?: boolean }, ctx) {
     await loadActorFiles(ctx.cwd);
+    await loadSelectorFiles(ctx.cwd);
     const plan = parseSentence(i.sentence);
     if (i.phrases) return plan.phrases;
     return ctx.verbose
@@ -35,6 +36,7 @@ export const schemaOp = defineOp({
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   async run(_i, ctx) {
     await loadActorFiles(ctx.cwd);
+    await loadSelectorFiles(ctx.cwd);
     return { ...schema(), categories: categoryNames() };
   },
 });

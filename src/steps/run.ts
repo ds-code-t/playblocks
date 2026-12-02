@@ -28,6 +28,7 @@ import {
   keyOf,
   actorDef,
   loadActorFiles,
+  loadSelectorFiles,
 } from './session.ts';
 export type { StepMode };
 
@@ -127,7 +128,16 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
   let loc: Locator;
   if (cat?.query) {
     loc = compileQuery(root, cat.query, (r, dd) => candidates(r, dd, mode));
-    if (name) loc = loc.filter({ hasText: name });
+    // The name a person sees: its label, its own text, a placeholder, alt text, or a title.
+    if (name)
+      loc = loc.and(
+        root
+          .getByLabel(name)
+          .or(root.getByText(name))
+          .or(root.getByPlaceholder(name))
+          .or(root.getByAltText(name))
+          .or(root.getByTitle(name)),
+      );
   } else if (cat?.css) {
     loc = root.locator(cat.css);
     if (name) loc = loc.filter({ hasText: name });
@@ -1005,6 +1015,7 @@ export async function runSentence(
  */
 export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknown> {
   await loadActorFiles(process.cwd());
+  await loadSelectorFiles(process.cwd());
   const plan = parseSentence(sentence);
   const ti = info();
   const ctx = await newCtx(opts, ti, plan.actions[0]);
@@ -1050,6 +1061,7 @@ onSave((e) => {
  */
 pb.test = async (sentence: string, opts: { page?: Page; timeout?: number } = {}): Promise<boolean> => {
   await loadActorFiles(process.cwd());
+  await loadSelectorFiles(process.cwd());
   const plan = parseSentence(/^\s*(ensure|verify)\b/i.test(sentence) ? sentence : `ensure ${sentence}`);
   const ti = info();
   const ctx = await newCtx({ page: opts.page }, ti, plan.actions[0]);

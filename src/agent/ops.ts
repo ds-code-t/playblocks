@@ -1,5 +1,5 @@
 // Agent operations over live sessions. Each is defined once and tagged; surfaces filter.
-import { hasPicture } from '../steps/index.ts';
+import { hasPicture, loadSelectorFiles } from '../steps/index.ts';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { type Action, type ActionName, ACTION_NAMES, HUMAN_ACTIONS } from '../driver/index.ts';
@@ -56,6 +56,7 @@ async function locate(
   mode: 'human' | 'full',
 ): Promise<{ snap: Snapshot; node: SNode }> {
   const isRef = /^(f\d+)?n\d+$/.test(target);
+  await loadSelectorFiles(m.cwd);
   const snap = isRef && s.last ? s.last : await m.snap(s);
   if (!isRef && hasPicture(target)) {
     // Picture operands score crops of the session's screenshot (viewport or window).

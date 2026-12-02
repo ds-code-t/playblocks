@@ -8,7 +8,13 @@ import { yaml } from '../data/index.ts';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../registry/index.ts';
 import { CATALOG, type Collab, type Placement, type PlacementKind } from './collab.ts';
 import { blockLabel, emitSpec, importedComponents, parseSpec, type SpecModel } from './spec.ts';
-import { loadActorFiles, parseSentence, type StepAction, writeSentence } from '../steps/index.ts';
+import {
+  loadActorFiles,
+  loadSelectorFiles,
+  parseSentence,
+  type StepAction,
+  writeSentence,
+} from '../steps/index.ts';
 import { checkTemplate } from '../template/index.ts';
 
 type Blocks = SpecModel['blocks'];
@@ -125,6 +131,7 @@ export const specOpen = defineOp({
     const file = safePath(ctx.cwd, i.file);
     const model = parseSpec(readFileSync(file, 'utf8'), { components: projectComponents(ctx.cwd, file) });
     await loadActorFiles(ctx.cwd);
+    await loadSelectorFiles(ctx.cwd);
     if (!i.outline) {
       annotateSteps(model);
       return model;
@@ -215,6 +222,7 @@ export const checkOp = defineOp({
   params: { file: { type: 'string', pos: 0, desc: 'one spec (default: all)' } },
   async run(i: { file?: string }, ctx) {
     await loadActorFiles(ctx.cwd);
+    await loadSelectorFiles(ctx.cwd);
     const files = i.file ? [i.file] : specFiles(ctx.cwd);
     return files.flatMap((f) =>
       checkSpecText(readFileSync(safePath(ctx.cwd, f), 'utf8')).map((p) => ({ file: f, ...p })),
