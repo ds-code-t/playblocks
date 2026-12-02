@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  readdirSync,
+  realpathSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { freshProject } from '../../scripts/testkit.ts';
@@ -145,7 +153,7 @@ test('uses a secret', async () => {
     kept.items![0] as { kept: { worktree: string; link: string; linkTarget: string; warning: string } }
   ).kept;
   assert.equal(k.link, join(k.worktree, 'node_modules'));
-  assert.equal(k.linkTarget, join(dir, 'node_modules'));
+  assert.equal(realpathSync.native(k.linkTarget), realpathSync.native(join(dir, 'node_modules')));
   assert.ok(lstatSync(k.link).isSymbolicLink());
   assert.match(k.warning, /(junction|symbolic link) to /);
   assert.ok(k.warning.includes(`playblocks records cleanup "${k.worktree}"`));

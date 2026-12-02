@@ -80,12 +80,22 @@ export function findLinks(dir: string): string[] {
   return out;
 }
 
-/** Comparable form of a path: real path when it exists (long names on Windows), case-folded on Windows. */
-function canon(p: string): string {
-  let r = resolve(p);
+/**
+ * The real path when it exists, else the resolved path. On Windows this expands 8.3 short names
+ * (such as `RUNNER~1` in a CI runner's temp folder), which Git never reports, so paths from Git and
+ * from Node compare correctly.
+ */
+export function realPath(p: string): string {
   try {
-    r = realpathSync.native(r);
-  } catch {}
+    return realpathSync.native(resolve(p));
+  } catch {
+    return resolve(p);
+  }
+}
+
+/** Comparable form of a path: its real path, case-folded on Windows. */
+function canon(p: string): string {
+  const r = realPath(p);
   return process.platform === 'win32' ? r.toLowerCase() : r;
 }
 

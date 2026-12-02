@@ -9,6 +9,7 @@ import {
   discardRerunPath,
   linkDir,
   newRerunPath,
+  realPath,
   registeredWorktreeRoot,
   removeRerunWorktree,
   rerunWorktreePath,
@@ -151,7 +152,8 @@ export const rerunOp = defineOp({
         const ap = git(wt, ['apply', '--whitespace=nowarn', join(dir, launch.id, g.diffFile)]);
         if (!ap.ok) throw new PbError('E_STATE', `could not apply recorded changes: ${ap.err.trim()}`);
       }
-      const root = join(wt, relative(g.root, launch.rootDir));
+      // Real paths: Git reports long names, while the recorded rootDir may hold Windows 8.3 short names.
+      const root = join(wt, relative(realPath(g.root), realPath(launch.rootDir)));
       nm = join(launch.rootDir, 'node_modules');
       if (existsSync(nm) && !existsSync(join(root, 'node_modules'))) {
         linkDir(nm, join(root, 'node_modules'));

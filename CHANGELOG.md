@@ -24,6 +24,7 @@
 - Tests remove their temporary folders when they end (`tempDir` and `freshProject` in `scripts/testkit.ts` remove links first, so nothing is deleted through a `node_modules` junction); the dashboard tests keep their built sites and index inside those folders; `closeDatabases()` (calls) closes the SQLite files that `sqlite` calls keep open; the PowerShell UI Automation helper removes its `pb-uia-*` script folder when it exits.
 - `spec open|save` refuse files in a sibling folder whose name starts with the project's name (the inside-the-project check was a plain prefix test); the dashboard's static server and the Workbench's site files use the same `relative()`-based check.
 - `spec list` returns spec paths with `/` on every OS.
+- `records rerun` finds the project inside its worktree when the project path holds Windows 8.3 short names (such as a CI runner's `RUNNER~1` temp folder): Git reports long names, so both paths are compared as real paths.
 - Recorded the agreed guiding principles and operation tagging model in `AGENTS.md`.
 - Recorded the agreed design decisions (packaging, setup, Library layers, visual editor, run records, dashboard) and open questions in `AGENTS.md`.
 - Added `docs/design.md` (design decisions) and `docs/plan.md` (draft build plan), and linked them from `AGENTS.md`.
