@@ -1,7 +1,7 @@
 import { keepHubAlive } from '../agent/index.ts';
 import { defineOp, type OpDef, type Registry } from '../registry/index.ts';
 import { startWorkbench } from './server.ts';
-import { openWindow } from './window.ts';
+import { closeAppWindows, openWindow } from './window.ts';
 
 export const workbenchOp = defineOp({
   name: 'workbench',
@@ -36,6 +36,10 @@ export const workbenchOp = defineOp({
     process.off('SIGINT', onSignal);
     process.off('SIGTERM', onSignal);
     await wb.stop();
+    // Close the chat and Workbench windows now, and make sure the process ends even if a library
+    // left a handle open (the chat window used to stay, and the process with it).
+    closeAppWindows();
+    setTimeout(() => process.exit(process.exitCode ?? 0), 2000).unref();
     return { url: wb.url, stopped: true };
   },
 });

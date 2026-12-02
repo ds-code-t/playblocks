@@ -1,6 +1,6 @@
 // argv parsing for the playblocks command. Op names are resolved against the
 // registry before flags are parsed, so boolean flags never swallow a value.
-import type { Params } from '../registry/index.ts';
+import { PbError, type Params } from '../registry/index.ts';
 
 export interface RawArgs {
   words: string[];
@@ -40,6 +40,16 @@ export function parseArgs(argv: string[], params: Params = {}): RawArgs {
       }
       const isBool = GLOBAL_BOOL.has(key) || params[key]?.type === 'boolean';
       const nextArg = argv[i + 1];
+      if (isBool && (nextArg === 'true' || nextArg === 'false')) {
+        flags.set(key, nextArg);
+        i++;
+        continue;
+      }
+      // "--wait 3" would quietly make 3 part of the text and wait for the full default timeout.
+      if (isBool && nextArg !== undefined && /^-?\d+(\.\d+)?$/.test(nextArg) && params[key])
+        throw new PbError('E_INPUT', `--${a.slice(2)} is a switch and takes no value (got ${nextArg})`, {
+          fix: 'timeout' in params ? 'for a time limit use --timeout <ms>' : undefined,
+        });
       if (isBool || nextArg === undefined || nextArg.startsWith('--')) flags.set(key, true);
       else {
         flags.set(key, nextArg);

@@ -431,6 +431,7 @@ export function installOverlay(): void {
       { capture: true, passive: false },
     );
   }
+  const flushed = new WeakMap<Element, string>();
   const recEls: Element[] = [];
   w.__pbRecEls = recEls;
   const remember = (el: Element) => {
@@ -489,6 +490,8 @@ export function installOverlay(): void {
           send({ type: 'did', ref: state.walkTarget });
       }
       if (!state.recording) return;
+      // Already recorded when Tab or Enter left the field (so the steps keep their order).
+      if (flushed.get(el) === el.value) return;
       if (tag === 'select')
         send({
           type: 'rec',
@@ -512,8 +515,25 @@ export function installOverlay(): void {
     'keydown',
     (e) => {
       if (inOverlay(e) || w.__pbAgentActing || !state.recording) return;
-      if (e.key === 'Enter' || e.key === 'Escape' || e.key === 'Tab')
+      if (e.key === 'Enter' || e.key === 'Escape' || e.key === 'Tab') {
+        // The field's "enter" step is normally recorded on change, which fires after this key:
+        // record it first, so "enter ... then press Tab" keeps its order.
+        const t = e.target as HTMLInputElement;
+        const typed =
+          (t instanceof HTMLInputElement &&
+            !/^(checkbox|radio|button|submit|reset|image|file|range|color)$/.test(t.type)) ||
+          t instanceof HTMLTextAreaElement;
+        if (typed && t.value !== t.defaultValue && flushed.get(t) !== t.value) {
+          flushed.set(t, t.value);
+          send({
+            type: 'rec',
+            action: 'fill',
+            el: remember(t),
+            value: secret(t) ? '{{secret:value}}' : t.value,
+          });
+        }
         send({ type: 'rec', action: 'press', key: e.key, el: remember(e.target as Element) });
+      }
     },
     true,
   );

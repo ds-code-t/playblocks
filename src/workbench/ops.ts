@@ -581,7 +581,14 @@ export const chatOpen = defineOp({
     if (!h?.port) throw new PbError('E_STATE', 'the chat window is served by the Workbench');
     const url = `http://127.0.0.1:${h.port}/chat?t=${h.token}`;
     const opened = i.window === 'none' ? 'none' : await openWindow(url, ctx.cwd, i.window);
-    return { url, opened };
+    // Windows keeps a window opened by a background process from taking the front; say so.
+    return process.platform === 'win32' && opened !== 'none'
+      ? {
+          url,
+          opened,
+          note: 'Windows may open it behind other windows: look for "PlayBlocks chat" on the taskbar',
+        }
+      : { url, opened };
   },
 });
 

@@ -92,3 +92,14 @@ test('on Windows a list flag that PowerShell joined with spaces is read as the l
   assert.equal(toInput(p, [], flags('Not sure,'), 'win32').choices, 'Not sure,');
   assert.equal(toInput(p, [], flags('Yes,No'), 'win32').choices, 'Yes,No');
 });
+
+test('a switch followed by a number is an error, not part of the text', () => {
+  const p = {
+    text: { type: 'string' as const, pos: 0 },
+    wait: { type: 'boolean' as const },
+    timeout: { type: 'number' as const },
+  };
+  assert.throws(() => parseArgs(['x', '--wait', '3'], p), /takes no value[\s\S]*/);
+  assert.equal(parseArgs(['x', '--wait', 'false'], p).flags.get('wait'), 'false');
+  assert.equal(parseArgs(['x', '--wait'], p).flags.get('wait'), true);
+});

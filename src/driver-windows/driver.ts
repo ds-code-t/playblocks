@@ -127,7 +127,7 @@ export class WindowsDriver implements Driver {
         return b.focus(this.#rid(ref));
       case 'type':
         if (!focused) await b.click(x, y);
-        return b.type(a.text ?? '');
+        return b.type(a.text ?? '', this.#rid(ref));
       case 'clear':
         await b.click(x, y);
         await b.keys('Control+A');

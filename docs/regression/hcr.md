@@ -405,13 +405,30 @@ Not changed: **B7** Windows 11 Notepad restores unsaved text between sessions (a
 
 Retest after the fixes: W01 (speed of typing), W02 (as rewritten), W06 (Dan, chat in the background), W08 (expect E_UNSUPPORTED), W09 HCR-25 and HCR-31 (recording noise, no host crash), Calculator start, an action on a minimized Notepad, `--choices Yes,No` unquoted, `host stop` closing the chat window, and a long `act type` (2000 characters).
 
+### Results: round 2, 2026-12-02, commit 78413c9
+
+Grok Bot, same PC, 09:50 to 10:40 MST. Fixed and confirmed: CLI overhead (0.5 s to 0.15 to 0.22 s wall per call; `snap` 0.19 to 0.36 s), typing speed (2000 characters: 62 s to 1.1 s), B1 not reproduced in 3 tries (mitigation; cause unknown), B5, B8, B9 (desktop), B10 (no duplicates, no plain-text clicks, no panel Enter), B11, B12 (mostly), B13 (Calculator in 1.5 s, sums work, no process left), W02 as rewritten, W07, W08, W09 HCR-07, 11, 18, 28, 31. B14 not reproduced (6 of 6).
+
+New in round 2, fixed after it:
+
+- **R1 (regression)** `act type` garbled text in Notepad: "abc def ghi" became "abc iiiiiii"; mixed and CJK text garbled. Cause: every character went as a Unicode packet, and Windows turns a queued packet into its character only when the app reads it, so a busy app (Notepad after a space) read each queued packet as the last one. Now characters the keyboard layout has a key for are typed as real key presses (with Shift, Caps Lock respected, dead keys avoided); other characters (CJK, emoji) go as packets one at a time with a pause. `act type` on an element also waits until the element's value has taken the text (it changed and then held still for 300 ms). A Windows end-to-end test types mixed text into Notepad and reads it back (`src/driver-windows/notepad.e2e.ts`, runs in the Windows CI job).
+- **N1** `host stop` hung for 16 s and left the chat window when a question was open: the question's timer kept the process alive. Stopping now ends every open question and wait, closes the app windows, and the process exits within 2 s at most.
+- **N2** every action failed (`Cannot convert value "∞" to type "System.Int32"`) when the snapshot was taken while the window was minimized: the resize step read the minimized window's empty rectangle. It now restores the window first.
+- **N3** a field's "enter" step was listed after the Tab that left it; it is now recorded when Tab or Enter leaves the field.
+- **N4** `--key Ctrl+A` failed in browser sessions; key names are now one spelling for every driver (Ctrl, Cmd, Win, Esc, Del, PgUp, PgDn). `act type` or `fill` without `--text` is E_INPUT on every session.
+- **N5** the chat window can open behind other windows on Windows (a background process cannot take the front); `chat open` now says so and names the window.
+- **N6** `ask "x" --wait 3` waited 300 s with "x 3" as the question; a switch followed by a number is now an error pointing to `--timeout`.
+- **N7** hcr.md: W02 uses the real `overwrite ... with ...` form; W09 says the panel comes with the first collaboration call.
+
+Not built (decided): recording a click inside an iframe (the recorder runs in the top page only; frames need their own recorder and frame refs). Recorded as a gap.
+
 **PB-HCR-W01 Notepad through the agent ops (A)** — from HCR-72; plan Phase 12
 - Steps: A: `session start --app notepad.exe`, `snap`, `act type the "Text editor" Document --text hello` (use the target `snap` shows), `act click the "File" MenuItem`, `snap` (menu items now listed), `act press page --key Escape`, `screenshot w01.png`, `session stop`.
 - Pass: `snap` lists the window, menu bar, and document; the text appears in Notepad (Dan); after the File click the menu items appear in the next snap (or as reachable with an expand step before it); the screenshot is the Notepad window; `session stop` returns. Record what happens to Notepad on stop (still open with unsaved text, or a save prompt).
 
 **PB-HCR-W02 A step sentence on Notepad (A)** — plan Phase 20
 - Steps: A: `session start --app notepad.exe`, `act clear n2` (Windows 11 Notepad brings back unsaved text from the last session; use the editor's ref from `snap`), then `step 'enter "hello" into the "Text editor" Textbox'`, then `step 'ensure the "Text editor" Textbox has text "hello"'` and `step 'ensure the "Text editor" Textbox has text "nope"' --timeout 500`.
-- Pass: the text appears in Notepad; the first two replies are `ok`; the last fails with `E_ASSERT` naming what the editor holds (`... but it has value "hello" ...`). "enter" adds to what is there (as a person typing); `overwrite "x" in ...` replaces it.
+- Pass: the text appears in Notepad; the first two replies are `ok`; the last fails with `E_ASSERT` naming what the editor holds (`... but it has value "hello" ...`). "enter" adds to what is there (as a person typing); `overwrite the "Text editor" Textbox with "x"` replaces it.
 
 **PB-HCR-W03 Human mode on the desktop (A)** — from HCR-01, 03
 - Steps: A (`--surface agent-human`): `snap`, `act type …`, `act fill the "Text editor" Document --text x`, `eval "1"`.
@@ -436,7 +453,7 @@ Retest after the fixes: W01 (speed of typing), W02 (as rewritten), W06 (Dan, cha
 **PB-HCR-W08 Desktop placements and pointing** — from HCR-71, 72. **Gap:** placements, pointing, walkthroughs, and native highlight boxes on desktop apps are not built (the design defers them to a transparent overlay window driven by the desktop driver). Run `guide place`, `guide walkthrough` and `point` on a desktop session once. Pass: each fails at once with `E_UNSUPPORTED` saying it works in browser pages only (before the 2026-12-02 fixes they replied ok and drew nothing).
 
 **PB-HCR-W09 The Chrome catalog on Windows (A, P)** — smoke
-- Steps: on Dan's PC, run PB-HCR-07, 11, 18, 25, 28, and 31 in headed Chrome with the normal Setup, then `host stop`.
+- Steps: on Dan's PC, run PB-HCR-07, 11, 18, 25, 28, and 31 in headed Chrome with the normal Setup, then `host stop`. The panel is added to the page by the first collaboration call on the session (`overlay inject`, `chat send`, `ask`, ...), so run Setup step 4 first.
 - Pass: the same results as on Linux or macOS; `host stop` is graceful, the browser closes, and Task Manager shows no `chrome.exe` or `node.exe` left from the run.
 
 ## 4. Mapping from pickleball HCR

@@ -199,6 +199,26 @@ export class Collab extends EventEmitter {
   readonly #replyWaiters = new Set<Waiter<Message[]>>();
   readonly #pointWaiters = new Set<Waiter<Record<string, unknown>>>();
   readonly #didWaiters = new Set<Waiter<string>>();
+
+  /**
+   * End everything still waiting on the person (open questions, chat waits, pointing, walkthrough
+   * steps) so their timers do not keep a stopping hub alive (N1: `host stop` hung with an open ask).
+   */
+  close(): void {
+    const gone = () => new PbError('E_STATE', 'the Workbench stopped');
+    for (const q of this.questions.values()) {
+      clearTimeout(q.timer);
+      q.reject(gone());
+    }
+    this.questions.clear();
+    for (const set of [this.#replyWaiters, this.#pointWaiters, this.#didWaiters] as Set<Waiter<unknown>>[]) {
+      for (const w of set) {
+        clearTimeout(w.timer);
+        w.reject(gone());
+      }
+      set.clear();
+    }
+  }
   /** How to find each placement's element again after the page re-renders it. */
   readonly #ids = new Map<string, Identity>();
   /** The hub's event log; what the person does goes in as topic "person". */

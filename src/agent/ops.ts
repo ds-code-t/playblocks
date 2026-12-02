@@ -48,6 +48,31 @@ function brief(n: SNode): string {
   return s;
 }
 
+const KEY_ALIASES: Record<string, string> = {
+  ctrl: 'Control',
+  control: 'Control',
+  cmd: 'Meta',
+  command: 'Meta',
+  win: 'Meta',
+  meta: 'Meta',
+  alt: 'Alt',
+  option: 'Alt',
+  shift: 'Shift',
+  esc: 'Escape',
+  del: 'Delete',
+  return: 'Enter',
+  pgup: 'PageUp',
+  pgdn: 'PageDown',
+};
+
+/** One spelling of keys for every driver: "ctrl+a", "Ctrl+A" and "Control+a" are all Control+a. */
+export function keyName(chord: string): string {
+  return chord
+    .split('+')
+    .map((k) => KEY_ALIASES[k.trim().toLowerCase()] ?? k.trim())
+    .join('+');
+}
+
 /** Find one element: a ref from the latest snapshot, or any query on a fresh snapshot. */
 async function locate(
   m: SessionManager,
@@ -283,12 +308,14 @@ export const act = defineOp({
         fix: i.action === 'fill' ? 'use type' : undefined,
       });
     }
+    if ((i.action === 'type' || i.action === 'fill') && i.text === undefined)
+      throw new PbError('E_INPUT', `${i.action} needs the text to enter`, { fix: 'add --text "..."' });
     const m = sessionsOf(ctx);
     const s = m.get(i.session);
     const action: Action = {
       name: i.action,
       text: i.text,
-      key: i.key,
+      key: i.key === undefined ? undefined : keyName(i.key),
       values: i.values,
       dx: i.dx,
       dy: i.dy,

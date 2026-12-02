@@ -222,12 +222,18 @@ test('recording keeps one step per action: no click for a checkbox, a field or p
   await page.click('h1'); // plain text: not an action
   await page.click('#agree'); // recorded by its change: check
   await page.click('#start');
-  for (let i = 0; i < 50 && (await all('record', 'list')).length < 2; i++) await page.waitForTimeout(100);
+  await page.click('#name');
+  await page.keyboard.type('Zed');
+  await page.keyboard.press('Tab');
+  for (let i = 0; i < 50 && (await all('record', 'list')).length < 4; i++) await page.waitForTimeout(100);
   await page.waitForTimeout(300);
   const steps = JSON.stringify(await all('record', 'stop'));
   assert.equal((steps.match(/Agree/g) ?? []).length, 1, steps);
   assert.ok(steps.includes('check the') && steps.includes('Start'), steps);
   assert.ok(!steps.includes('Sign up'), `a click on the heading is not recorded: ${steps}`);
+  // The field's text comes before the Tab that left it, once.
+  assert.ok(steps.indexOf('Zed') < steps.indexOf('Tab'), steps);
+  assert.equal((steps.match(/Zed/g) ?? []).length, 1, steps);
 });
 
 test('after a reload the panel comes back with its chat, and placements are found again', async (t) => {

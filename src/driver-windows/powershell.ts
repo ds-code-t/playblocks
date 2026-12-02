@@ -48,25 +48,55 @@ public static class PbInput {
   static INPUT Key(ushort vk, ushort scan, uint flags) {
     INPUT i = new INPUT(); i.type = 1; i.u.ki.wVk = vk; i.u.ki.wScan = scan; i.u.ki.dwFlags = flags; return i;
   }
-  // Type text as real key events, one Unicode character per key (any language, emoji, symbols),
-  // in small batches. SendKeys sends one character at a time and needed about 30 ms each.
-  public static void TypeText(string s) {
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern short VkKeyScanEx(char ch, IntPtr hkl);
+  [DllImport("user32.dll")] public static extern IntPtr GetKeyboardLayout(uint thread);
+  [DllImport("user32.dll")] public static extern uint MapVirtualKeyEx(uint code, uint mapType, IntPtr hkl);
+  [DllImport("user32.dll")] public static extern short GetKeyState(int vk);
+  static void Send(System.Collections.Generic.List<INPUT> list) {
+    int size = Marshal.SizeOf(typeof(INPUT));
+    for (int k = 0; k < list.Count; k += 32) {
+      INPUT[] chunk = list.GetRange(k, Math.Min(32, list.Count - k)).ToArray();
+      SendInput((uint)chunk.Length, chunk, size);
+      System.Threading.Thread.Sleep(2);
+    }
+    list.Clear();
+  }
+  // Type text as real key presses in the target window's keyboard layout, in small batches.
+  // A character the layout has no plain key for (CJK, emoji, AltGr or dead-key characters) goes
+  // as a Unicode packet, alone and with a pause: Windows turns queued packets into characters
+  // only when the app reads them, and a busy app then read every queued packet as the last one
+  // ("abc def ghi" became "abc iiiiiii" in Notepad).
+  public static void TypeText(string s, IntPtr target) {
+    uint pid; IntPtr hkl = GetKeyboardLayout(GetWindowThreadProcessId(target, out pid));
+    bool caps = (GetKeyState(0x14) & 1) != 0;
     var list = new System.Collections.Generic.List<INPUT>();
     for (int k = 0; k < s.Length; k++) {
       char c = s[k];
       if (c == '\r') continue;
       if (c == '\n' || c == '\t') {
-        ushort vk = c == '\n' ? (ushort)0x0D : (ushort)0x09;
-        list.Add(Key(vk, 0, 0)); list.Add(Key(vk, 0, 2)); continue;
+        ushort key = c == '\n' ? (ushort)0x0D : (ushort)0x09;
+        list.Add(Key(key, 0, 0)); list.Add(Key(key, 0, 2)); continue;
       }
-      list.Add(Key(0, c, 4)); list.Add(Key(0, c, 4 | 2));
+      short r = char.IsSurrogate(c) ? (short)-1 : VkKeyScanEx(c, hkl);
+      int vk = r & 0xff, mods = (r >> 8) & 0xff;
+      bool dead = r != -1 && (MapVirtualKeyEx((uint)vk, 2, hkl) & 0x80000000) != 0;
+      if (r != -1 && (mods & 6) == 0 && !dead) {
+        bool shift = (mods & 1) != 0;
+        if (caps && char.IsLetter(c)) shift = !shift;
+        ushort sc = (ushort)MapVirtualKeyEx((uint)vk, 0, hkl), ssc = (ushort)MapVirtualKeyEx(0x10, 0, hkl);
+        if (shift) list.Add(Key(0x10, ssc, 0));
+        list.Add(Key((ushort)vk, sc, 0)); list.Add(Key((ushort)vk, sc, 2));
+        if (shift) list.Add(Key(0x10, ssc, 2));
+        continue;
+      }
+      Send(list);
+      int n = char.IsHighSurrogate(c) && k + 1 < s.Length ? 2 : 1;
+      for (int j = 0; j < n; j++) { list.Add(Key(0, s[k + j], 4)); list.Add(Key(0, s[k + j], 4 | 2)); }
+      k += n - 1;
+      Send(list);
+      System.Threading.Thread.Sleep(25);
     }
-    int size = Marshal.SizeOf(typeof(INPUT));
-    for (int k = 0; k < list.Count; k += 64) {
-      INPUT[] chunk = list.GetRange(k, Math.Min(64, list.Count - k)).ToArray();
-      SendInput((uint)chunk.Length, chunk, size);
-      System.Threading.Thread.Sleep(4);
-    }
+    Send(list);
   }
   public static uint PidOf(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return p; }
   // Bring a window to the front. Windows refuses SetForegroundWindow from a background process,
@@ -131,6 +161,24 @@ function Hit($x, $y) {
   $p = [PbInput]::PidOf($h)
   if ($p -eq $RootPid) { return } # the program's own menus and popups
   throw "point $x,$y is covered by another program's window (process $p, $(ProcName $p))"
+}
+function ValueOf($e) {
+  if (-not $e) { return $null }
+  $p = Pat $e ([System.Windows.Automation.ValuePattern]::Pattern)
+  if ($p) { return [string]$p.Current.Value }
+  return $null
+}
+# Wait until the app has taken typed text in: the field's value changed and then stayed the same
+# for 300 ms (capped at 2 s plus 10 ms a character), so act returns when the text is there.
+function Settle($e, $before, $len) {
+  $end = (Get-Date).AddMilliseconds(2000 + 10 * $len)
+  $last = $before; $since = Get-Date
+  while ((Get-Date) -lt $end) {
+    Start-Sleep -Milliseconds 50
+    $v = ValueOf $e
+    if ($v -cne $last) { $last = $v; $since = Get-Date }
+    elseif ($v -cne $before -and ((Get-Date) - $since).TotalMilliseconds -ge 300) { return }
+  }
 }
 function Mouse($flags, $data) { [PbInput]::mouse_event([uint32]$flags, 0, 0, [int]$data, [UIntPtr]::Zero) }
 while ($true) {
@@ -203,14 +251,25 @@ while ($true) {
         if ($a.dx) { Mouse 0x1000 ([int]($a.dx * 1.2)) }
       }
       'keys' { Front; [System.Windows.Forms.SendKeys]::SendWait($a.keys) }
-      'text' { Front; [PbInput]::TypeText([string]$a.text) }
+      'text' {
+        Front
+        $tel = $null; if ($a.id) { $tel = $cache[$a.id] }
+        $before = ValueOf $tel
+        [PbInput]::TypeText([string]$a.text, $RootH)
+        if ($tel -and $before -ne $null) { Settle $tel $before ([string]$a.text).Length }
+      }
       'front' { Front }
       'hasFocus' { $res.result = [bool]$cache[$a.id].Current.HasKeyboardFocus }
       'setValue' { (Pat $cache[$a.id] ([System.Windows.Automation.ValuePattern]::Pattern)).SetValue($a.value) }
       'focus' { $cache[$a.id].SetFocus() }
       'resize' {
-        $e = $cache[$a.root]; $r = $e.Current.BoundingRectangle
-        [PbInput]::MoveWindow([IntPtr]$e.Current.NativeWindowHandle, [int]$r.X, [int]$r.Y, [int]$a.width, [int]$a.height, $true) | Out-Null
+        $e = $cache[$a.root]; $h = [IntPtr]$e.Current.NativeWindowHandle
+        # A minimized window has no rectangle (Infinity): restore it first, as a person would.
+        if ([PbInput]::IsIconic($h)) { [PbInput]::ShowWindow($h, 9) | Out-Null; Start-Sleep -Milliseconds 250 }
+        Front
+        $r = $e.Current.BoundingRectangle
+        if ($r.IsEmpty -or [double]::IsInfinity($r.X) -or [double]::IsInfinity($r.Y)) { throw 'the window has no position on screen' }
+        [PbInput]::MoveWindow($h, [int]$r.X, [int]$r.Y, [int]$a.width, [int]$a.height, $true) | Out-Null
       }
       'screenshot' {
         Front
@@ -359,8 +418,8 @@ export class PowerShellUiaBackend implements UiaBackend {
   async wheel(x: number, y: number, dx: number, dy: number) {
     await this.request('wheel', { x, y, dx, dy });
   }
-  async type(text: string) {
-    await this.request('text', { text });
+  async type(text: string, id?: string) {
+    await this.request('text', { text, id });
   }
   async hasFocus(id: string) {
     return this.request<boolean>('hasFocus', { id });

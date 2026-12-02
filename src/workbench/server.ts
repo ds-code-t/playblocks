@@ -149,6 +149,7 @@ export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
   const stop = (): Promise<void> =>
     (stopping ??= (async () => {
       try {
+        collab.close();
         hub.close();
         await sessions.stopAll();
         server.close();
