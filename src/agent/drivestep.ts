@@ -110,11 +110,15 @@ export async function runOnDriver(
     const n = await target(q);
     await m.input(s, () => s.driver.act(n.ref, action));
   };
-  const until = async (what: string, ok: () => Promise<boolean>) => {
+  const until = async (what: string, ok: () => Promise<boolean>, seen?: () => string | undefined) => {
     const end = Date.now() + timeout;
     for (;;) {
       if (await ok()) return;
-      if (Date.now() > end) throw new PbError('E_ASSERT', what);
+      if (Date.now() > end) {
+        // Say what was there, not only what was expected.
+        const got = seen?.();
+        throw new PbError('E_ASSERT', got ? `${what}, but ${got}` : what);
+      }
       await sleep(200);
     }
   };
@@ -264,13 +268,19 @@ export async function runOnDriver(
         throw new PbError('E_UNSUPPORTED', 'dialog checks run in tests (pb())');
     }
     const d = desc(a);
+    let last: string | undefined;
     return until(
-      `${d} is ${not ? 'not ' : ''}${a.expect}${a.value !== undefined ? ` "${a.value}"` : ''}`,
+      `expected ${d} ${not ? 'not ' : ''}to be ${a.expect}${a.value !== undefined ? ` "${a.value}"` : ''}`,
       async () => {
         const snap = await m.snap(s);
         const hit = query(snap, d, { mode: 'full' })[0];
         const n = hit ? snap.node(hit.ref) : undefined;
-        const text = `${n?.text ?? ''}`.trim();
+        // A text field's text is what is typed in it.
+        const field = !!n && /^(textbox|searchbox|combobox|spinbutton)$/.test(n.role);
+        const text = `${n?.text || (field ? (n?.value ?? '') : '')}`.trim();
+        last = !n
+          ? 'nothing matches it'
+          : `it has ${n.value !== undefined && n.value !== '' ? `value "${n.value}"` : `text "${text}"`} and is ${n.level}${n.states.length ? `, ${n.states.join(', ')}` : ''}`;
         let ok: boolean;
         switch (a.expect) {
           case 'exists':
@@ -305,6 +315,7 @@ export async function runOnDriver(
         }
         return ok !== not;
       },
+      () => last,
     );
   }
 }

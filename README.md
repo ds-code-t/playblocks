@@ -2,7 +2,7 @@
 
 PlayBlocks adds reusable steps, templating, scoped data, service calls, run records, a dashboard, and an agent-ready Workbench to Playwright test suites. Finished tests are ordinary Playwright tests that run with `@playwright/test` and the PlayBlocks library alone.
 
-Status: Phases 0 to 11, 13 to 15, 17 to 20, 22, 23 and 25, and most of 16, of `docs/plan.md` are built. Not yet published to npm. Pending: real-Windows verification of the Windows driver, and publishing the dashboard to GitHub Pages (see `docs/plan.md`).
+Status: Phases 0 to 15, 17 to 20, 22, 23 and 25, and most of 16, of `docs/plan.md` are built. Not yet published to npm. The Windows driver passed its first attended run on 2026-12-02 (`docs/regression/hcr.md`). Pending: a retest of the Windows fixes from that run, and publishing the dashboard to GitHub Pages (see `docs/plan.md`).
 
 ## A test
 

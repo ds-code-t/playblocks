@@ -89,10 +89,10 @@ test('actions use real input at element centers; fill uses the Value pattern', a
   const snap = new Snapshot(await d.snapshot());
   const editor = queryOne(snap, 'the "Text Editor" Textbox').ref;
   await d.act(editor, { name: 'type', text: 'hello' });
-  assert.deepEqual(b.calls.slice(-2), [
-    { fn: 'click', args: [500, 360, {}] },
-    { fn: 'type', args: ['hello'] },
-  ]);
+  // The editor already has the keyboard focus: no click, which would move the caret.
+  assert.deepEqual(b.calls.at(-1), { fn: 'type', args: ['hello'] });
+  assert.equal(b.calls.at(-2)?.fn, 'attach');
+  await assert.rejects(d.act(editor, { name: 'type' }), /needs the text/);
   const after = new Snapshot(await d.snapshot());
   assert.equal(after.node(queryOne(after, 'the "Text Editor" Textbox').ref).value, 'hello');
   await d.act(queryOne(after, 'the "File" Menu item').ref, { name: 'click' });

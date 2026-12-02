@@ -216,6 +216,20 @@ test("the agent's own input is not recorded and does not advance a walkthrough",
   assert.ok(!steps.includes('Start'), `the agent's click stays out: ${steps}`);
 });
 
+test('recording keeps one step per action: no click for a checkbox, a field or plain text', async (t) => {
+  const { agent, all, page } = await setup(t);
+  await agent('record', 'start');
+  await page.click('h1'); // plain text: not an action
+  await page.click('#agree'); // recorded by its change: check
+  await page.click('#start');
+  for (let i = 0; i < 50 && (await all('record', 'list')).length < 2; i++) await page.waitForTimeout(100);
+  await page.waitForTimeout(300);
+  const steps = JSON.stringify(await all('record', 'stop'));
+  assert.equal((steps.match(/Agree/g) ?? []).length, 1, steps);
+  assert.ok(steps.includes('check the') && steps.includes('Start'), steps);
+  assert.ok(!steps.includes('Sign up'), `a click on the heading is not recorded: ${steps}`);
+});
+
 test('after a reload the panel comes back with its chat, and placements are found again', async (t) => {
   const { agent, page } = await setup(t);
   await agent('chat', 'send', 'before the reload');

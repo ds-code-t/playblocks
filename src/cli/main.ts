@@ -8,8 +8,35 @@ import {
   toErrorInfo,
 } from '../registry/index.ts';
 import { matchOp, parseArgs, toInput } from './args.ts';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { loadRegistry } from './catalog.ts';
+
+/** One op as the build records it in dist/cli/ops-manifest.json: enough to parse and forward a call. */
+export interface ManifestOp {
+  name: string;
+  host?: string;
+  params?: Record<string, import('../registry/index.ts').ParamSpec>;
+}
+
+let manifest: Map<string, ManifestOp> | null | undefined;
+/**
+ * The op manifest written at build time (scripts/copy-assets.ts). With it, a call that the session
+ * host runs is parsed and forwarded without loading the op modules (and Playwright), which took
+ * most of each CLI call's time. Missing (running from source) means: load the modules as before.
+ */
+function readManifest(): Map<string, ManifestOp> | null {
+  if (manifest !== undefined) return manifest;
+  try {
+    const list = JSON.parse(
+      readFileSync(join(dirname(import.meta.filename), 'ops-manifest.json'), 'utf8'),
+    ) as ManifestOp[];
+    manifest = new Map(list.map((o) => [o.name, o]));
+  } catch {
+    manifest = null;
+  }
+  return manifest;
+}
 
 export interface Io {
   out(line: string): void;
@@ -34,11 +61,13 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
   const print = (env: Envelope) => io.out(pretty ? JSON.stringify(env, null, 2) : JSON.stringify(env));
   let env: Envelope;
   try {
-    const reg = registry ?? (await loadRegistry(pre.words));
     const words = pre.words.length ? pre.words : ['ops'];
-    const m = matchOp(words, (n) => reg.has(n));
-    if (!m) reg.get(words.join('.')); // throws E_UNKNOWN_OP with candidates
-    const op = reg.get(m!.name);
+    const man = registry || io.env.PLAYBLOCKS_IN_HOST ? null : readManifest();
+    const fast = man ? matchOp(words, (n) => man.get(n)?.host === 'session') : null;
+    const reg = fast ? undefined : (registry ?? (await loadRegistry(pre.words)));
+    const m = fast ?? matchOp(words, (n) => reg!.has(n));
+    if (!m) reg!.get(words.join('.')); // throws E_UNKNOWN_OP with candidates
+    const op: ManifestOp = fast ? man!.get(fast.name)! : reg!.get(m!.name);
     const { flags } = parseArgs(argv, op.params);
     const surfaceName = (flags.get('surface') as string | undefined) ?? io.env.PLAYBLOCKS_SURFACE;
     const s = pickSurface(surfaceName);
@@ -60,15 +89,15 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
     if (op.host === 'session' && !io.env.PLAYBLOCKS_IN_HOST) {
       // Sessions live in the local session host; forward the call there.
       const bin = join(dirname(import.meta.filename), `bin${import.meta.filename.slice(-3)}`);
-      const { ensureHost, forward } = await import('../agent/index.ts');
+      const { ensureHost, forward } = await import('../agent/client.ts');
       const host = await ensureHost(io.cwd, bin);
       env = await forward(host, { op: m!.name, input, opts: { ...readOpts, surface: s.name } });
     } else {
-      env = await invoke(reg, m!.name, input, {
+      env = await invoke(reg!, m!.name, input, {
         ...readOpts,
         surface: s,
         cwd: io.cwd,
-        services: { registry: reg, surface: s, io, loadRegistry: () => loadRegistry() },
+        services: { registry: reg!, surface: s, io, loadRegistry: () => loadRegistry() },
       });
     }
   } catch (e) {

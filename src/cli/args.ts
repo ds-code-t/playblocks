@@ -69,6 +69,7 @@ export function toInput(
   params: Params,
   rest: string[],
   flags: Map<string, string | true>,
+  platform: string = process.platform,
 ): Record<string, unknown> {
   const input: Record<string, unknown> = {};
   const raw = flags.get('input');
@@ -95,5 +96,14 @@ export function toInput(
     input[p[0]] = rest[i];
   }
   for (const [k, v] of flags) if (!GLOBAL_FLAGS.includes(k) || (k === 'input' && opTakesInput)) input[k] = v;
+  // Windows PowerShell reads an unquoted `--choices Yes,No` as an array and passes it on as one
+  // argument "Yes No". On Windows a list flag with spaces and no comma is read as that list; end
+  // a single item with a comma to keep its spaces (--choices "Not sure,").
+  if (platform === 'win32')
+    for (const [k, p] of Object.entries(params)) {
+      const v = input[k];
+      if (p.type === 'strings' && typeof v === 'string' && !v.includes(',') && /\s/.test(v.trim()))
+        input[k] = v.trim().split(/\s+/);
+    }
   return input;
 }

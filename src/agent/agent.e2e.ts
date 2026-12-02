@@ -83,6 +83,10 @@ test('CLI: open, snap, find off screen, reveal, act; human mode filtering', asyn
     assert.equal((await cli('find', 'text=secret note', '--mode', 'full')).items?.length, 1);
     // Full access keeps everything.
     assert.deepEqual((await cli('eval', 'document.title')).items, [{ value: 'Agent page' }]);
+    // A function is called; an IIFE is an expression and is not called again.
+    assert.deepEqual((await cli('eval', '() => 2 + 3')).items, [{ value: 5 }]);
+    assert.deepEqual((await cli('eval', '(() => 5)()')).items, [{ value: 5 }]);
+    assert.equal((await cli('cdp', 'Runtime.evaluate', '--params', '"1"')).err?.code, 'E_INPUT');
     const logs = await cli('logs');
     assert.ok((logs.items as { text: string }[]).some((l) => l.text === 'page ready'));
     assert.ok((await cli('screenshot')).ok);

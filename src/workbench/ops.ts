@@ -519,7 +519,17 @@ async function sessionWithOverlay(
   const m = sessionsOf(ctx);
   const c = collabOf(ctx);
   const s = m.get(id);
-  if (s.page) await c.attach(s);
+  // Placements, walkthroughs, pointing, demonstrations and recording draw in the page. A
+  // desktop window has no page to draw in (a transparent overlay window is not built yet).
+  if (!s.page)
+    throw new PbError(
+      'E_UNSUPPORTED',
+      `session ${s.id} is a desktop session: this works in browser pages only`,
+      {
+        fix: 'on the desktop, guide the person through the chat (chat.send, ask) instead',
+      },
+    );
+  await c.attach(s);
   return { s, c, m };
 }
 
@@ -942,7 +952,7 @@ export const controlRelease = defineOp({
     const c = collabOf(ctx);
     c.control = '';
     await c.push();
-    return { control: '' };
+    return { control: 'nobody' }; // as control.status says it
   },
 });
 

@@ -1,9 +1,11 @@
 // Windows backend: a long-lived PowerShell process using System.Windows.Automation for
-// the tree and patterns, and user32 input (SetCursorPos, mouse_event, SendKeys) for
-// human-tier input. JSON lines over stdio.
+// the tree and patterns, and user32 input (SetCursorPos, mouse_event, SendInput for text,
+// SendKeys for chords) for human-tier input. JSON lines over stdio.
 //
-// Verification status: written against the documented .NET UI Automation API but not
-// yet run on Windows (the build machine is Linux). See docs/plan.md, Phase 8.
+// Verification: first run on a real Windows 11 PC on 2026-12-02 (docs/regression/hcr.md,
+// section 3b). Antivirus behaviour checks may flag the helper script (it compiles C# that
+// moves the mouse and sends keys); it lives in %LOCALAPPDATA%\playblocks\uia so it can be
+// excluded once.
 import {
   type ChildProcessWithoutNullStreams,
   type SpawnOptionsWithoutStdio,
@@ -38,6 +40,34 @@ public static class PbInput {
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
   [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+  [StructLayout(LayoutKind.Sequential)] public struct MOUSEINPUT { public int dx; public int dy; public uint mouseData; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
+  [StructLayout(LayoutKind.Sequential)] public struct KEYBDINPUT { public ushort wVk; public ushort wScan; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
+  [StructLayout(LayoutKind.Explicit)] public struct INPUTUNION { [FieldOffset(0)] public MOUSEINPUT mi; [FieldOffset(0)] public KEYBDINPUT ki; }
+  [StructLayout(LayoutKind.Sequential)] public struct INPUT { public uint type; public INPUTUNION u; }
+  [DllImport("user32.dll", SetLastError = true)] public static extern uint SendInput(uint n, INPUT[] inputs, int size);
+  static INPUT Key(ushort vk, ushort scan, uint flags) {
+    INPUT i = new INPUT(); i.type = 1; i.u.ki.wVk = vk; i.u.ki.wScan = scan; i.u.ki.dwFlags = flags; return i;
+  }
+  // Type text as real key events, one Unicode character per key (any language, emoji, symbols),
+  // in small batches. SendKeys sends one character at a time and needed about 30 ms each.
+  public static void TypeText(string s) {
+    var list = new System.Collections.Generic.List<INPUT>();
+    for (int k = 0; k < s.Length; k++) {
+      char c = s[k];
+      if (c == '\r') continue;
+      if (c == '\n' || c == '\t') {
+        ushort vk = c == '\n' ? (ushort)0x0D : (ushort)0x09;
+        list.Add(Key(vk, 0, 0)); list.Add(Key(vk, 0, 2)); continue;
+      }
+      list.Add(Key(0, c, 4)); list.Add(Key(0, c, 4 | 2));
+    }
+    int size = Marshal.SizeOf(typeof(INPUT));
+    for (int k = 0; k < list.Count; k += 64) {
+      INPUT[] chunk = list.GetRange(k, Math.Min(64, list.Count - k)).ToArray();
+      SendInput((uint)chunk.Length, chunk, size);
+      System.Threading.Thread.Sleep(4);
+    }
+  }
   public static uint PidOf(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return p; }
   // Bring a window to the front. Windows refuses SetForegroundWindow from a background process,
   // so the helper briefly joins the input of the window that has the focus now.
@@ -128,17 +158,23 @@ while ($true) {
           } else {
             # Packaged apps (Windows 11 Notepad) hand the start to another process, or open a tab in a
             # window that is already open: take a new window of that program, else its open one.
-            for ($i = 0; $i -lt 50 -and -not $el; $i++) {
-              $old = $null
+            # Store apps (Calculator) show their window under ApplicationFrameHost or a process
+            # with another name, so a new named window from any process counts too.
+            for ($i = 0; $i -lt 100 -and -not $el; $i++) {
+              $old = $null; $fresh = $null
               foreach ($w in $AE::RootElement.FindAll($TopScope, $TopCond)) {
-                if ((ProcName $w.Current.ProcessId) -ne $base) { continue }
-                if (-not $before.ContainsKey((Rid $w))) { $el = $w; break }
-                if (-not $old) { $old = $w }
+                $isNew = -not $before.ContainsKey((Rid $w))
+                if ((ProcName $w.Current.ProcessId) -eq $base) {
+                  if ($isNew) { $el = $w; break }
+                  if (-not $old) { $old = $w }
+                } elseif ($isNew -and -not $fresh -and $w.Current.Name) { $fresh = $w }
               }
+              if (-not $el -and $fresh -and $i -ge 5) { $el = $fresh }
               if (-not $el -and $i -ge 10 -and $old) { $el = $old }
               if (-not $el) { Start-Sleep -Milliseconds 100 }
             }
             if ($el) { $procId = $el.Current.ProcessId }
+            elseif (-not $p.HasExited) { try { $p.Kill() } catch {} }
           }
         } else {
           foreach ($w in $AE::RootElement.FindAll($TopScope, $TopCond)) {
@@ -167,6 +203,9 @@ while ($true) {
         if ($a.dx) { Mouse 0x1000 ([int]($a.dx * 1.2)) }
       }
       'keys' { Front; [System.Windows.Forms.SendKeys]::SendWait($a.keys) }
+      'text' { Front; [PbInput]::TypeText([string]$a.text) }
+      'front' { Front }
+      'hasFocus' { $res.result = [bool]$cache[$a.id].Current.HasKeyboardFocus }
       'setValue' { (Pat $cache[$a.id] ([System.Windows.Automation.ValuePattern]::Pattern)).SetValue($a.value) }
       'focus' { $cache[$a.id].SetFocus() }
       'resize' {
@@ -321,7 +360,13 @@ export class PowerShellUiaBackend implements UiaBackend {
     await this.request('wheel', { x, y, dx, dy });
   }
   async type(text: string) {
-    await this.request('keys', { keys: sendKeysText(text) });
+    await this.request('text', { text });
+  }
+  async hasFocus(id: string) {
+    return this.request<boolean>('hasFocus', { id });
+  }
+  async front() {
+    await this.request('front', {});
   }
   async keys(chord: string) {
     await this.request('keys', { keys: sendKeysChord(chord) });

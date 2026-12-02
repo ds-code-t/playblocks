@@ -404,6 +404,8 @@ export function installOverlay(): void {
   });
 
   // ---- person input on the page: pointing, recording, walkthrough steps ----
+  const CLICKABLE =
+    'a[href], button, summary, input, select, textarea, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [role="checkbox"], [role="radio"], [role="switch"], [role="treeitem"], [onclick], [tabindex]:not([tabindex="-1"])';
   const inOverlay = (e: Event) => e.composedPath().includes(host);
   // Shared control: while the agent drives, the person's input on the page is held back.
   // The agent's own input is marked with window.__pbAgentActing.
@@ -456,7 +458,20 @@ export function installOverlay(): void {
         const t = refs()?.byRef.get(state.walkTarget);
         if (t && (t === el || t.contains(el))) send({ type: 'did', ref: state.walkTarget });
       }
-      if (state.recording) send({ type: 'rec', action: 'click', el: remember(el) });
+      if (state.recording) {
+        // A click that only focuses a field or toggles a checkbox, radio or dropdown is recorded
+        // by its change (enter, check, select), and a click on plain text is not an action.
+        // Script-handled elements (a div with a click listener) usually show a pointer cursor.
+        let hit = el.closest(CLICKABLE);
+        for (let x: Element | null = el, n = 0; !hit && x && n < 5; x = x.parentElement, n++)
+          if (getComputedStyle(x).cursor === 'pointer') hit = x;
+        const field = el.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
+        const fieldOwn =
+          field && !(field instanceof HTMLInputElement && /^(button|submit|reset|image)$/.test(field.type));
+        const labelFor = el.closest('label');
+        const labelled = labelFor && (labelFor.control || labelFor.querySelector('input, select, textarea'));
+        if (hit && !fieldOwn && !labelled) send({ type: 'rec', action: 'click', el: remember(hit) });
+      }
     },
     true,
   );

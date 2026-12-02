@@ -1,6 +1,6 @@
 // Opening the Workbench and the chat as app windows: the installed Chrome or Edge with
 // --app (no tabs or address bar), else Playwright's Chromium in app mode, else a normal tab.
-import { spawn } from 'node:child_process';
+import { type ChildProcess, spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { detectBrowsers, type FoundBrowser } from '../config/index.ts';
 
@@ -26,12 +26,28 @@ export function tabCommand(url: string, platform = process.platform): { cmd: str
   return { cmd: platform === 'darwin' ? 'open' : 'xdg-open', args: [url] };
 }
 
-function run(c: { cmd: string; args: string[] }): void {
+const appWindows = new Set<ChildProcess>();
+
+/** Close the app windows this process opened (the hub stopping takes its windows with it). */
+export function closeAppWindows(): void {
+  for (const c of appWindows) {
+    try {
+      c.kill();
+    } catch {}
+  }
+  appWindows.clear();
+}
+
+function run(c: { cmd: string; args: string[] }, own = false): void {
   try {
     // windowsHide hides only a helper console window on Windows; the browser opens as usual.
-    spawn(c.cmd, c.args, { stdio: 'ignore', detached: true, windowsHide: true })
-      .on('error', () => {})
-      .unref();
+    const child = spawn(c.cmd, c.args, { stdio: 'ignore', detached: true, windowsHide: true });
+    child.on('error', () => {}).unref();
+    if (own) {
+      if (!appWindows.size) process.once('exit', closeAppWindows);
+      appWindows.add(child);
+      child.on('exit', () => appWindows.delete(child));
+    }
   } catch {}
 }
 
@@ -44,7 +60,7 @@ export async function openWindow(
   if (how === 'app') {
     const c = appWindowCommand(url, join(cwd, '.playblocks', 'app-profile'));
     if (c) {
-      run(c);
+      run(c, true);
       return 'app';
     }
     try {

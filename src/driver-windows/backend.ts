@@ -32,6 +32,10 @@ export interface UiaBackend {
   resize(root: string, width: number, height: number): Promise<void>;
   screenshot(rect: [number, number, number, number]): Promise<Buffer>;
   close(root: string): Promise<void>;
+  /** Bring the window to the front (restoring it when minimized). */
+  front?(): Promise<void>;
+  /** Whether the element has the keyboard focus now. */
+  hasFocus?(runtimeId: string): Promise<boolean>;
 }
 
 /** A recorded call, for tests. */

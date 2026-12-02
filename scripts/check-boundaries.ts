@@ -1,6 +1,7 @@
 // Module boundary check. See docs/design.md "Package layout".
 // Rules:
-//  1. A file may import another module only through that module's index.ts.
+//  1. A file may import another module only through that module's index.ts (or a file the
+//     module lists under "entries" in modules.json).
 //  2. A module may import only the modules it declares in src/modules.json.
 //  3. A library module may never import a workbench module.
 //  4. Declared module dependencies must not form a cycle.
@@ -12,6 +13,8 @@ import { fileURLToPath } from 'node:url';
 export interface ModuleInfo {
   side: 'library' | 'workbench';
   deps: string[];
+  /** Extra public files besides index.ts: light entry points that skip the module's heavy imports. */
+  entries?: string[];
 }
 
 const IMPORT_RE =
@@ -84,7 +87,8 @@ export function checkBoundaries(srcDir: string): string[] {
         continue;
       }
       const rel = relative(join(srcDir, to), target);
-      if (rel !== 'index.ts' && rel !== 'index.js' && rel !== 'index') {
+      const extra = modules[to]?.entries ?? [];
+      if (rel !== 'index.ts' && rel !== 'index.js' && rel !== 'index' && !extra.includes(rel)) {
         problems.push(`${where}: imports internals of "${to}"; use ${to}/index.ts`);
       }
       // Tests may use any module (through its index) to set up their scenario.

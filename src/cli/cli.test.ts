@@ -83,3 +83,12 @@ test('playwright supported range', () => {
   assert.ok(!playwrightInRange('1.49.1'));
   assert.ok(!playwrightInRange('2.0.0'));
 });
+
+test('on Windows a list flag that PowerShell joined with spaces is read as the list', () => {
+  const p = { choices: { type: 'strings' as const } };
+  const flags = (v: string) => new Map<string, string | true>([['choices', v]]);
+  assert.deepEqual(toInput(p, [], flags('Yes No'), 'win32').choices, ['Yes', 'No']);
+  assert.equal(toInput(p, [], flags('Yes No'), 'linux').choices, 'Yes No');
+  assert.equal(toInput(p, [], flags('Not sure,'), 'win32').choices, 'Not sure,');
+  assert.equal(toInput(p, [], flags('Yes,No'), 'win32').choices, 'Yes,No');
+});

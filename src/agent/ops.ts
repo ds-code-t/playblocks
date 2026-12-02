@@ -1,7 +1,7 @@
 // Agent operations over live sessions. Each is defined once and tagged; surfaces filter.
 import { hasPicture, loadSelectorFiles } from '../steps/index.ts';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { type Action, type ActionName, ACTION_NAMES, HUMAN_ACTIONS } from '../driver/index.ts';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../registry/index.ts';
 import {
@@ -58,6 +58,10 @@ async function locate(
   const isRef = /^(f\d+)?n\d+$/.test(target);
   await loadSelectorFiles(m.cwd);
   const snap = isRef && s.last ? s.last : await m.snap(s);
+  if (isRef && !snap.byRef.has(target))
+    throw new PbError('E_STALE_REF', `no element ${target} in the latest snapshot`, {
+      fix: 'take a new snapshot (snap) and use one of its refs',
+    });
   if (!isRef && hasPicture(target)) {
     // Picture operands score crops of the session's screenshot (viewport or window).
     const { decodePng, selectOne } = await import('../select/index.ts');
@@ -348,7 +352,7 @@ export const screenshot = defineOp({
     const s = sessionsOf(ctx).get(i.session);
     const buf = await s.driver.screenshot({ fullPage: i.full });
     const file = i.path
-      ? join(ctx.cwd, i.path)
+      ? resolve(ctx.cwd, i.path) // an absolute path (C:\shots\a.png) stays as given
       : join(ctx.cwd, '.playblocks', 'screens', `${s.id}-${Date.now()}.png`);
     mkdirSync(join(file, '..'), { recursive: true });
     writeFileSync(file, buf);
@@ -365,8 +369,11 @@ export const evalOp = defineOp({
   async run(i: { js: string; session?: string }, ctx) {
     const s = sessionsOf(ctx).get(i.session);
     if (!s.page) throw new PbError('E_UNSUPPORTED', 'eval works on browser sessions');
-    const fn = /^\s*(async\s*)?(\(|function\b|\w+\s*=>)/.test(i.js) ? i.js : `() => (${i.js})`;
-    const value = await s.page.evaluate(`(${fn})()`);
+    // An expression, or a function to call: "document.title", "() => 5", "(() => 5)()" (an IIFE is
+    // an expression whose value is not a function, so it is not called again).
+    const value = await s.page.evaluate(
+      `(async () => { const v = (${i.js}\n); return typeof v === 'function' ? await v() : await v; })()`,
+    );
     return { value };
   },
 });
@@ -384,6 +391,12 @@ export const cdp = defineOp({
   async run(i: { method: string; params: Record<string, unknown>; session?: string }, ctx) {
     const s = sessionsOf(ctx).get(i.session);
     if (!s.page || !s.context) throw new PbError('E_UNSUPPORTED', 'cdp works on browser sessions');
+    // Chrome answers a non-object params with an error Playwright does not expect, which used to
+    // end the whole host (B1 in the Windows HCR run).
+    if (i.params === null || typeof i.params !== 'object' || Array.isArray(i.params))
+      throw new PbError('E_INPUT', 'params must be a JSON object', {
+        fix: `in PowerShell 5.1 escape inner quotes: --params '{"text":"hi"}'`,
+      });
     const client = await s.context.newCDPSession(s.page);
     try {
       return await client.send(i.method as never, i.params as never);

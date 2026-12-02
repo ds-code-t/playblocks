@@ -1,6 +1,7 @@
 // Copy non-TypeScript assets (src/**/site/*) into dist after tsc.
-import { cpSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const SRC = join(import.meta.dirname, '..', 'src');
 const DIST = join(import.meta.dirname, '..', 'dist');
@@ -14,3 +15,14 @@ function walk(dir: string): void {
   }
 }
 if (existsSync(DIST)) walk(SRC);
+
+// The op manifest: names, params and where each op runs, so the CLI can forward a call to the
+// session host without loading every module (see readManifest in src/cli/main.ts).
+if (existsSync(DIST)) {
+  const { loadRegistry } = (await import(
+    pathToFileURL(join(DIST, 'cli', 'catalog.js')).href
+  )) as typeof import('../src/cli/catalog.ts');
+  const reg = await loadRegistry();
+  const ops = reg.list().map((o) => ({ name: o.name, host: o.host, params: o.params ?? {} }));
+  writeFileSync(join(DIST, 'cli', 'ops-manifest.json'), JSON.stringify(ops));
+}

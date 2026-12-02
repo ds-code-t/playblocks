@@ -352,6 +352,10 @@ export class Collab extends EventEmitter {
         this.questions.delete(qn.id);
         this.log('timeout', { id: qn.id });
         reject(new PbError('E_TIMEOUT', 'the person did not answer in time'));
+        // Take the card away everywhere, as after an answer: it can no longer be answered.
+        this.emit('event', { type: 'answered', qid: qn.id, expired: true });
+        for (const x of this.sessions.sessions.values())
+          void this.toPage(x, { type: 'answered', qid: qn.id });
       }, opts.timeout);
       this.questions.set(qn.id, { ...qn, resolve, reject, timer });
       void this.toPage(s, { type: 'question', question: qn });

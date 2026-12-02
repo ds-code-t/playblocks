@@ -1,48 +1,31 @@
-// Session host: a local process that holds live sessions so separate CLI calls can
-// share them. Bound to 127.0.0.1 with a random token stored in .playblocks/host.json.
-import { type SpawnOptions, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer, type IncomingMessage, request, type Server } from 'node:http';
+import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { join } from 'node:path';
-import {
-  type Envelope,
-  type InvokeOptions,
-  invoke,
-  PbError,
-  type Registry,
-  SURFACES,
-  type Surface,
-} from '../registry/index.ts';
+import { invoke, type Registry, SURFACES, type Surface } from '../registry/index.ts';
 import { dashboardMount } from '../dashboard/index.ts';
 import { resultsDir } from '../record-tools/index.ts';
+import {
+  connectionRefused,
+  ensureHost,
+  forgetHost,
+  forward,
+  type HostInfo,
+  type HostProbe,
+  hostFile,
+  hostRunning,
+  hostSpawnOptions,
+  type InvokeRequest,
+  probeHost,
+  readHost,
+  type StopOptions,
+  type StopReason,
+  type StopResult,
+  stopHost,
+  writeHost,
+} from './client.ts';
 import { Hub } from './hub.ts';
 import { SessionManager } from './sessions.ts';
-
-export interface HostInfo {
-  port: number;
-  token: string;
-  pid: number;
-  cwd: string;
-}
-
-export function hostFile(cwd: string): string {
-  return join(cwd, '.playblocks', 'host.json');
-}
-
-export function readHost(cwd: string): HostInfo | undefined {
-  try {
-    return JSON.parse(readFileSync(hostFile(cwd), 'utf8')) as HostInfo;
-  } catch {
-    return undefined;
-  }
-}
-
-export interface InvokeRequest {
-  op: string;
-  input: Record<string, unknown>;
-  opts: Omit<InvokeOptions, 'surface' | 'services' | 'cwd'> & { surface?: string };
-}
 
 async function body(req: IncomingMessage): Promise<string> {
   let s = '';
@@ -222,6 +205,26 @@ export function hubMounts(cwd: string, hub: Hub): Mount[] {
   ];
 }
 
+/**
+ * Keep a hub alive through an error nothing caught (a library's assert in a socket handler, as
+ * Playwright's CDP session did in the Windows HCR run): log it to .playblocks/host-errors.log and
+ * carry on, instead of dying and leaving host.json behind with sessions nobody can reach.
+ */
+export function keepHubAlive(cwd: string): void {
+  const log = (kind: string, e: unknown) => {
+    try {
+      mkdirSync(join(cwd, '.playblocks'), { recursive: true });
+      appendFileSync(
+        join(cwd, '.playblocks', 'host-errors.log'),
+        `${new Date().toISOString()} ${kind}: ${(e as Error)?.stack ?? String(e)}\n`,
+      );
+    } catch {}
+    process.stderr.write(`PlayBlocks hub: ${kind} (kept running): ${(e as Error)?.message ?? e}\n`);
+  };
+  process.on('uncaughtException', (e) => log('uncaught error', e));
+  process.on('unhandledRejection', (e) => log('unhandled rejection', e));
+}
+
 /** Run the host until it is told to stop or sits idle with no sessions. */
 export async function serveHost(
   registry: Registry,
@@ -230,6 +233,7 @@ export async function serveHost(
   idleMs = 30 * 60_000,
 ): Promise<HostInfo> {
   let stopping: Promise<void> | undefined;
+  keepHubAlive(cwd);
   const hub = new Hub();
   const { server, sessions, token } = createHost(registry, {
     cwd,
@@ -273,222 +277,22 @@ export async function serveHost(
 }
 
 /** What answers on a host's recorded port. */
-export type HostProbe =
-  /** Our host: it accepted the token and reports the recorded pid. */
-  | 'ours'
-  /** Nothing listens there (connection refused): the host is gone. */
-  | 'gone'
-  /** Something else answers (a wrong-token 403, or another pid): the recorded host is not there. */
-  | 'other'
-  /** No usable answer (timeout, server error, or a reply without identity). */
-  | 'unknown';
-
-/** True when a fetch failed because nothing listens on the port (not a timeout or a reset). */
-export function connectionRefused(e: unknown): boolean {
-  const seen = new Set<unknown>();
-  const visit = (x: unknown): boolean => {
-    if (!x || typeof x !== 'object' || seen.has(x)) return false;
-    seen.add(x);
-    const o = x as { code?: unknown; cause?: unknown; errors?: unknown };
-    if (o.code === 'ECONNREFUSED') return true;
-    return visit(o.cause) || (Array.isArray(o.errors) && o.errors.some(visit));
-  };
-  return visit(e);
-}
-
-/** Ask the recorded port who is there, with the token (IPv4 127.0.0.1 only). */
-export async function probeHost(h: HostInfo, f: typeof fetch = fetch, timeoutMs = 1500): Promise<HostProbe> {
-  let r: Response;
-  try {
-    r = await f(`http://127.0.0.1:${h.port}/health`, {
-      headers: { 'x-pb-token': h.token },
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-  } catch (e) {
-    return connectionRefused(e) ? 'gone' : 'unknown';
-  }
-  let text = '';
-  try {
-    text = await r.text();
-  } catch {
-    return 'unknown';
-  }
-  if (r.status === 403 || r.status === 404) return 'other';
-  if (r.status !== 200) return 'unknown';
-  let id: { host?: unknown; pid?: unknown };
-  try {
-    id = JSON.parse(text) as typeof id;
-  } catch {
-    return 'unknown'; // a plain "ok": an older host, or any server; identity cannot be confirmed
-  }
-  if (id?.host !== 'playblocks') return 'unknown';
-  return id.pid === h.pid ? 'ours' : 'other';
-}
-
-async function alive(h: HostInfo): Promise<boolean> {
-  return (await probeHost(h)) === 'ours';
-}
-
-/** How the session host is started: detached and silent, with no console window on Windows. */
-export function hostSpawnOptions(cwd: string, env: NodeJS.ProcessEnv = process.env): SpawnOptions {
-  return {
-    cwd,
-    detached: true,
-    stdio: 'ignore',
-    windowsHide: true,
-    env: { ...env, PLAYBLOCKS_IN_HOST: '1' },
-  };
-}
-
-/** The running host for this folder, starting one if needed. */
-export async function ensureHost(cwd: string, bin: string): Promise<HostInfo> {
-  const existing = readHost(cwd);
-  if (existing && (await alive(existing))) return existing;
-  rmSync(hostFile(cwd), { force: true });
-  const child = spawn(process.execPath, [bin, 'host', 'serve'], hostSpawnOptions(cwd));
-  child.unref();
-  for (let i = 0; i < 100; i++) {
-    await new Promise((r) => setTimeout(r, 100));
-    const h = readHost(cwd);
-    if (h && (await alive(h))) return h;
-  }
-  throw new PbError('E_TIMEOUT', 'the session host did not start', { fix: 'run: playblocks host serve' });
-}
-
-/** Record a hub in .playblocks/host.json, so CLI calls in this folder use it. */
-export function writeHost(cwd: string, info: HostInfo & Record<string, unknown>): void {
-  mkdirSync(join(cwd, '.playblocks'), { recursive: true });
-  writeFileSync(hostFile(cwd), JSON.stringify(info));
-}
-
-/** Remove host.json only while it still describes this host (same pid and port). */
-export function forgetHost(cwd: string, h: HostInfo): void {
-  const cur = readHost(cwd);
-  if (cur && cur.pid === h.pid && cur.port === h.port) rmSync(hostFile(cwd), { force: true });
-}
-
-export interface StopOptions {
-  /** Folder whose host.json describes the host (default: the host's own cwd). */
-  cwd?: string;
-  /** How long to wait for the process to exit. */
-  waitMs?: number;
-  /** Timeout of each request to the host. */
-  requestMs?: number;
-  /** Replaceable for tests. */
-  fetch?: typeof fetch;
-  /** Replaceable for tests; same contract as process.kill (signal 0 checks that the pid exists). */
-  kill?: (pid: number, signal?: NodeJS.Signals | 0) => unknown;
-}
-
-export interface StopResult {
-  stopped: number;
-  /** The host stopped its sessions and exited on request. */
-  graceful: boolean;
-  /** The host was already gone; only its stale host.json was removed. Nothing was signalled. */
-  already?: boolean;
-  /** Why the host counts as already gone (set with `already`). */
-  reason?: StopReason;
-}
-
-/**
- * Why `host stop` found the host already gone: nothing listens on its port (`not-listening`), the port
- * answers but not as this host, such as a wrong-token 403 or another pid (`other-process`), or the
- * process exited between proving its identity and the signal (`exited`).
- */
-export type StopReason = 'not-listening' | 'other-process' | 'exited';
-
-/**
- * Stop a session host and wait until its process has exited. Asks the host to stop its sessions and
- * exit (POST /stop with the token). When nothing listens on its port, the host is already gone: the
- * stale host.json is removed and no signal is sent, because its pid may belong to another process by
- * now. A signal is sent only when something answers but /stop fails (such as an older host without
- * that route) and the token-checked /health confirms that it is this host with this pid.
- */
-export async function stopHost(h: HostInfo, o: StopOptions = {}): Promise<StopResult> {
-  const cwd = o.cwd ?? h.cwd;
-  const f = o.fetch ?? fetch;
-  const kill = o.kill ?? ((pid: number, sig?: NodeJS.Signals | 0) => process.kill(pid, sig));
-  const requestMs = o.requestMs ?? 5000;
-  const waitMs = o.waitMs ?? 15_000;
-  const gone = (reason: StopReason): StopResult => {
-    forgetHost(cwd, h);
-    return { stopped: h.pid, graceful: false, already: true, reason };
-  };
-  let graceful = false;
-  try {
-    const r = await f(`http://127.0.0.1:${h.port}/stop`, {
-      method: 'POST',
-      headers: { 'x-pb-token': h.token },
-      signal: AbortSignal.timeout(requestMs),
-    });
-    await r.body?.cancel();
-    graceful = r.ok;
-  } catch (e) {
-    if (connectionRefused(e)) return gone('not-listening');
-  }
-  if (!graceful) {
-    const who = await probeHost(h, f, requestMs);
-    if (who === 'gone') return gone('not-listening');
-    if (who === 'other') return gone('other-process');
-    if (who === 'unknown')
-      throw new PbError(
-        'E_STATE',
-        `port ${h.port} answers, but not as the session host with pid ${h.pid}; nothing was signalled`,
-        {
-          fix: `if process ${h.pid} is a PlayBlocks session host (for example one started by an older version), end it, then delete ${hostFile(cwd)}`,
-        },
-      );
-    try {
-      kill(h.pid, 'SIGTERM');
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === 'ESRCH') return gone('exited'); // exited after answering
-      throw new PbError('E_STATE', `could not signal host process ${h.pid}: ${(e as Error).message}`);
-    }
-  }
-  const pidAlive = (): boolean => {
-    try {
-      kill(h.pid, 0);
-      return true;
-    } catch (e) {
-      return (e as NodeJS.ErrnoException).code === 'EPERM';
-    }
-  };
-  for (let t = 0; t < waitMs && pidAlive(); t += 100) await new Promise((r) => setTimeout(r, 100));
-  if (pidAlive())
-    throw new PbError('E_TIMEOUT', `host process ${h.pid} did not exit`, { fix: `end process ${h.pid}` });
-  // A host killed by a signal (always on Windows) cannot remove its own file.
-  forgetHost(cwd, h);
-  return { stopped: h.pid, graceful };
-}
-
-/** Forward an op to the host. Uses node:http so long waits (chat.wait, ask) never time out. */
-export function forward(h: HostInfo, req: InvokeRequest): Promise<Envelope> {
-  const body = JSON.stringify(req);
-  return new Promise((res, rej) => {
-    const r = request(
-      {
-        host: '127.0.0.1',
-        port: h.port,
-        path: '/invoke',
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-pb-token': h.token,
-          'content-length': Buffer.byteLength(body),
-        },
-      },
-      async (resp) => {
-        let text = '';
-        for await (const c of resp) text += c;
-        if (resp.statusCode !== 200) rej(new PbError('E_IO', `session host replied ${resp.statusCode}`));
-        else res(JSON.parse(text) as Envelope);
-      },
-    );
-    r.on('error', (e) => rej(new PbError('E_IO', `session host: ${e.message}`)));
-    r.end(body);
-  });
-}
-
-export function hostRunning(cwd: string): boolean {
-  return existsSync(hostFile(cwd));
-}
+export {
+  connectionRefused,
+  ensureHost,
+  forgetHost,
+  forward,
+  type HostInfo,
+  type HostProbe,
+  hostFile,
+  hostRunning,
+  hostSpawnOptions,
+  type InvokeRequest,
+  probeHost,
+  readHost,
+  type StopOptions,
+  type StopReason,
+  type StopResult,
+  stopHost,
+  writeHost,
+};

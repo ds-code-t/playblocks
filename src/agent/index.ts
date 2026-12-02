@@ -14,6 +14,7 @@ export {
   hubMounts,
   type InvokeRequest,
   type Mount,
+  keepHubAlive,
   probeHost,
   readHost,
   type StopReason,

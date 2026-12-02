@@ -263,7 +263,7 @@ The query language and the data model were added on 2026-12-02 as Phases 22 to 2
 
 Most Windows findings are already fixed on main: LF checkout, `/` paths in records, `windowsHide`, graceful `host stop`, link-safe cleanup, 8.3 names, and a Windows CI job.
 
-- Remaining: the attended Notepad check (see Pending verification).
+- Remaining: none; the attended Notepad check passed on 2026-12-02 (PB-HCR-W01).
 - Targeted test: the Notepad check itself (start, snap, type, menu click, close).
 
 Done when: the Notepad check passes on Dan's PC.
@@ -459,9 +459,9 @@ Each is a research write-up with Dan's decisions recorded at the end.
 
 ## Pending verification
 
-- Phase 8: run the Windows driver's PowerShell backend on a real Windows machine with Notepad (start, snap, type, menu click, close).
+- Phase 8: done 2026-12-02 on Dan's PC (PB-HCR-W01 passed at 453b02c; results in `docs/regression/hcr.md`). Retest after the follow-up fixes listed there.
 - Phase 9: publish the dashboard to GitHub Pages (needs Dan's approval and Pages enabled in the repository settings).
-- Phase 20: on Windows, guide a desktop session from the floating chat, and run a `step` sentence on Notepad through the Windows driver (`playblocks step 'enter "hello" into the "Text editor" Document'`).
+- Phase 20: floating chat guiding a desktop session passed 2026-12-02 (W04). Still to check: the `step` sentence as rewritten in W02 (`... into the "Text editor" Textbox`) and notifications with the chat in the background (W06).
 
 ## Later
 

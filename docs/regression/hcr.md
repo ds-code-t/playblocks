@@ -368,17 +368,54 @@ Record of the first attempt (2026-12-02, Casita PC, Windows PowerShell 5.1): `se
 
 W01, second attempt (same day): `session start`, `snap` (Notepad 11.2609: "Text editor" is a textbox, File/Edit/View menu items, tab strip, formatting buttons), the File click (by description, with PowerShell 5.1's `\"` escaping), the snap with the menu's 13 items, Escape, the screenshot and `session stop` all replied ok. **Failed:** `act type n2 --text hello` replied ok but no text arrived (the next snap still said "0 characters"). Likely cause: the helper could not bring Notepad to the front (Windows refuses that to a background process), so the click hit whichever window covered that point (the PowerShell window running the commands) and the keys went there. Fixed: every input first brings the session's window to the front (joining the input of the current foreground window) and refuses a point another program covers, with an error naming that program; the program's own popups (open menus) count as its window. `session stop` closed Notepad (unmodified document, no prompt); that is the intended behaviour for an app the session started. Rerun W01 after the fix.
 
+### Results: 2026-12-02, Casita PC (DESKTOP-TUUEDJG), commit 453b02c
+
+Run by Grok Bot on Dan's interactive desktop in Windows PowerShell 5.1, 09:08 to 09:35 MST, with Dan's part emulated by real mouse and keys where noted. Full report: Grok Bot's `hcr-3b-results-grokbot.md` (in `C:\pb\scratch` on that PC).
+
+| Test | Result | Notes |
+|---|---|---|
+| W01 | pass | type, File menu (13 items listed), Escape, screenshot of the Notepad window only, stop (closes Notepad, no prompt) |
+| W02 | partial | the `Document` category does not exist (Notepad's editor is a Textbox); `has text` failed on a textbox (now reads the typed text); `has value` and `contains` worked; the E_ASSERT message did not say what was there (now does) |
+| W03 | pass | `type` works; `fill` and `eval` give E_TIER; closed menus show no reachable items (gap, see W03) |
+| W04 | pass | chat window, float on top (stays topmost), card, reply and answer events; Dan's part emulated |
+| W05 | pass | shared Notepad window saved under `.playblocks/uploads`, `screen` event and chat message |
+| W06 | inconclusive | notifications allowed; no toast seen within 2 s, but the chat was in a floating window that counts as visible. Dan to retest with the chat truly in the background |
+| W07 | pass | E_STATE while the person has control, works after release; the person's own typing goes through while the agent has control (known gap) |
+| W08 | fail (fixed) | `guide place` and `guide walkthrough` replied ok and drew nothing; `point` waited for its timeout. Now E_UNSUPPORTED at once |
+| W09 | pass, one crash (fixed) | HCR-07, 11, 18, 25, 28 pass; HCR-31 passed, then the Workbench host died (B1) |
+
+Extra checks that passed: input to a window covered by another program is refused with an error naming that program, and Notepad is brought to the front over other windows; Unicode, emoji and SendKeys special characters type correctly; five start and stop cycles leave no process behind; latency per `snap` reply 62 to 143 ms.
+
+Found and fixed (commit after 453b02c):
+
+- **B1** the Workbench host died on an uncaught Playwright assert after `cdp Input.insertText` while a modal dialog was open, leaving `host.json` and a later plain host. Hubs now log such errors to `.playblocks/host-errors.log` and keep running; `cdp` refuses params that are not a JSON object (Chrome's error for that is what Playwright did not expect). The exact Chrome message sequence was not reproduced here. A plain host started in its place stops by itself after 30 idle minutes.
+- **B2** typing took about 31 ms per character (SendKeys). Text is now sent as Unicode key events in batches (SendInput); a newline is the Enter key (it arrived as `\r` before).
+- **Speed** each CLI call cost about 0.5 s, most of it loading every module and Playwright just to forward the call to the host. The build now writes an op manifest, and calls the host runs are parsed and forwarded without loading the modules: about 65 ms instead of about 400 ms per call (measured on Linux).
+- **B3** an action on a minimized window failed with an unreadable error. The window is now restored and the element's position read again (by its runtime id, so the snapshot's refs stay valid); an element that is still not on screen gets a clear E_STATE.
+- **B5** `--choices Yes,No` unquoted in PowerShell 5.1 arrives as the one argument "Yes No". On Windows a list flag with spaces and no comma is now read as that list (end a single item with a comma to keep its spaces: `--choices "Not sure,"`).
+- **B6** the chat app window stayed open after `host stop`; app windows a hub opened now close with it.
+- **B8** `eval "(() => 5)()"` failed; an expression is evaluated once and called only when its value is a function.
+- **B9** `act press n2 --key Ctrl+A` then `Delete` removed nothing (each press clicked first, dropping the selection). `type` and `press` no longer click an element that already has the keyboard focus.
+- **B10** recording: a click that only toggles a checkbox, focuses a field or opens a dropdown is no longer recorded next to its change, and a click on plain text (no link, button, role or pointer cursor) is not recorded. Not reproduced: Enter from the panel composer showing up as a step (the recorder already ignores the panel's own events).
+- **B11** a question card whose `ask --wait` timed out stayed in the panel; it is now taken away everywhere when the question expires.
+- **B12** `act click n999` said "unknown element category" (now: no element n999 in the latest snapshot); `screenshot Z:\x.png` joined the absolute path onto the folder (now kept as given); `act type` without `--text` replied ok (now E_INPUT); `control release` replied `{"control":""}` (now `nobody`).
+- **B13** `session start --app calc.exe` failed after 10 s and left Calculator running: Store apps show their window under another process. A new named window from any process now counts, and a started process is ended when no window is found.
+
+Not changed: **B7** Windows 11 Notepad restores unsaved text between sessions (a Notepad setting); the tests now clear the editor first. **B14** one panel click that did not register was not reproduced.
+
+Retest after the fixes: W01 (speed of typing), W02 (as rewritten), W06 (Dan, chat in the background), W08 (expect E_UNSUPPORTED), W09 HCR-25 and HCR-31 (recording noise, no host crash), Calculator start, an action on a minimized Notepad, `--choices Yes,No` unquoted, `host stop` closing the chat window, and a long `act type` (2000 characters).
+
 **PB-HCR-W01 Notepad through the agent ops (A)** — from HCR-72; plan Phase 12
 - Steps: A: `session start --app notepad.exe`, `snap`, `act type the "Text editor" Document --text hello` (use the target `snap` shows), `act click the "File" MenuItem`, `snap` (menu items now listed), `act press page --key Escape`, `screenshot w01.png`, `session stop`.
 - Pass: `snap` lists the window, menu bar, and document; the text appears in Notepad (Dan); after the File click the menu items appear in the next snap (or as reachable with an expand step before it); the screenshot is the Notepad window; `session stop` returns. Record what happens to Notepad on stop (still open with unsaved text, or a save prompt).
 
 **PB-HCR-W02 A step sentence on Notepad (A)** — plan Phase 20
-- Steps: A: `session start --app notepad.exe`, then `step 'enter "hello" into the "Text editor" Document'`, then `step 'ensure the "Text editor" Document has text "hello"'` (record whether that check form works on desktop).
-- Pass: the text appears in Notepad; the reply is `ok`.
+- Steps: A: `session start --app notepad.exe`, `act clear n2` (Windows 11 Notepad brings back unsaved text from the last session; use the editor's ref from `snap`), then `step 'enter "hello" into the "Text editor" Textbox'`, then `step 'ensure the "Text editor" Textbox has text "hello"'` and `step 'ensure the "Text editor" Textbox has text "nope"' --timeout 500`.
+- Pass: the text appears in Notepad; the first two replies are `ok`; the last fails with `E_ASSERT` naming what the editor holds (`... but it has value "hello" ...`). "enter" adds to what is there (as a person typing); `overwrite "x" in ...` replaces it.
 
 **PB-HCR-W03 Human mode on the desktop (A)** — from HCR-01, 03
 - Steps: A (`--surface agent-human`): `snap`, `act type …`, `act fill the "Text editor" Document --text x`, `eval "1"`.
-- Pass: `type` works through real keystrokes (SendKeys); `fill` (Value pattern) and `eval` fail with `E_TIER`; reachable items (closed menus) carry their reveal steps.
+- Pass: `type` works through real keystrokes; `fill` (Value pattern) and `eval` fail with `E_TIER`. Known gap: UI Automation does not list the items of a closed menu, so they are not shown as reachable with reveal steps; they appear after the menu is opened.
 
 **PB-HCR-W04 Guiding a desktop session from the floating chat (A, Dan)** — plan Phase 20
 - Steps: A: `session start --app notepad.exe`, `chat open`. Dan makes the chat window float on top (Picture-in-Picture). A: `chat send "Type your name in Notepad, then reply done"`, then `ask "Ready to save?" --choices Yes,No`. Dan types in Notepad by hand, replies in the floating chat, and answers the card. A: `events wait --until answer --id <qid>`, then `snap`.
@@ -396,7 +433,7 @@ W01, second attempt (same day): `session start`, `snap` (Notepad 11.2609: "Text 
 - Steps: A: `session start --app notepad.exe`, `control take --who person` (standing in for Dan taking control), `act type … --text x`; `control release`; `control take`; Dan types in Notepad.
 - Pass: A's act fails with `E_STATE` while the person has control and works after release. **Gap:** while the agent has control, nothing holds Dan's own input back on the desktop (the shield exists only in pages); record that Dan's typing goes through.
 
-**PB-HCR-W08 Desktop placements and pointing** — from HCR-71, 72. **Gap:** placements, pointing, walkthroughs, and native highlight boxes on desktop apps are not built (the design defers them to a transparent overlay window driven by the desktop driver). Run `guide place` and `point` on a desktop session once and record the error.
+**PB-HCR-W08 Desktop placements and pointing** — from HCR-71, 72. **Gap:** placements, pointing, walkthroughs, and native highlight boxes on desktop apps are not built (the design defers them to a transparent overlay window driven by the desktop driver). Run `guide place`, `guide walkthrough` and `point` on a desktop session once. Pass: each fails at once with `E_UNSUPPORTED` saying it works in browser pages only (before the 2026-12-02 fixes they replied ok and drew nothing).
 
 **PB-HCR-W09 The Chrome catalog on Windows (A, P)** — smoke
 - Steps: on Dan's PC, run PB-HCR-07, 11, 18, 25, 28, and 31 in headed Chrome with the normal Setup, then `host stop`.

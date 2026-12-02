@@ -66,6 +66,7 @@
   },
   "agent": {
     "side": "workbench",
+    "entries": ["client.ts"],
     "deps": [
       "registry",
       "config",

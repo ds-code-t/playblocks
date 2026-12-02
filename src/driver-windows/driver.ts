@@ -81,10 +81,39 @@ export class WindowsDriver implements Driver {
     return this.#tree && rid ? walk(this.#tree) : undefined;
   }
 
+  /**
+   * Where to click an element. A minimized window (or one restored since the snapshot) has no
+   * usable positions: bring it to the front and read the element's position again, by its
+   * runtime id, without changing the refs of the agent's snapshot.
+   */
+  async #point(ref: string): Promise<[number, number]> {
+    const usable = (r?: [number, number, number, number]) =>
+      !!r && r.every(Number.isFinite) && r[2] > 0 && r[3] > 0 && r[0] > -10_000 && r[1] > -10_000;
+    const r = this.#last?.rects.get(ref);
+    if (usable(r)) return [Math.round(r![0] + r![2] / 2), Math.round(r![1] + r![3] / 2)];
+    const rid = this.#rid(ref);
+    await this.backend.front?.();
+    const walk = (n: UiaNode): UiaNode | undefined =>
+      n.runtimeId === rid ? n : n.children?.map(walk).find(Boolean);
+    const now = walk(await this.backend.tree(this.root))?.rect;
+    if (!usable(now))
+      throw new PbError('E_STATE', `element ${ref} is not on screen`, {
+        fix: 'it may be hidden or its window minimized; take a new snapshot',
+      });
+    return [Math.round(now![0] + now![2] / 2), Math.round(now![1] + now![3] / 2)];
+  }
+
   async act(ref: string, a: Action): Promise<void> {
     const b = this.backend;
     if (a.name === 'press' && ref === 'page') return b.keys(a.key ?? 'Enter');
-    const [x, y] = this.#center(ref);
+    if (a.name === 'type' && a.text === undefined)
+      throw new PbError('E_INPUT', 'type needs the text to type', { fix: 'add --text "..."' });
+    const [x, y] = await this.#point(ref);
+    // Clicking an element that already has the keyboard focus would move the caret or drop
+    // a selection (Ctrl+A then Delete), so keys go straight to it.
+    const focused =
+      (a.name === 'type' || a.name === 'press') &&
+      (b.hasFocus ? await b.hasFocus(this.#rid(ref)).catch(() => false) : this.#node(ref)?.focused === true);
     switch (a.name) {
       case 'click':
         return b.click(x, y);
@@ -97,7 +126,7 @@ export class WindowsDriver implements Driver {
       case 'focus':
         return b.focus(this.#rid(ref));
       case 'type':
-        await b.click(x, y);
+        if (!focused) await b.click(x, y);
         return b.type(a.text ?? '');
       case 'clear':
         await b.click(x, y);
@@ -106,7 +135,7 @@ export class WindowsDriver implements Driver {
       case 'fill':
         return b.setValue(this.#rid(ref), a.text ?? '');
       case 'press':
-        await b.click(x, y);
+        if (!focused) await b.click(x, y);
         return b.keys(a.key ?? 'Enter');
       case 'check':
       case 'uncheck': {

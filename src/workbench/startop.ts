@@ -1,3 +1,4 @@
+import { keepHubAlive } from '../agent/index.ts';
 import { defineOp, type OpDef, type Registry } from '../registry/index.ts';
 import { startWorkbench } from './server.ts';
 import { openWindow } from './window.ts';
@@ -19,6 +20,7 @@ export const workbenchOp = defineOp({
   },
   async run(i: { port: number; human?: boolean; open: boolean; window: 'app' | 'tab' }, ctx) {
     const load = ctx.services.loadRegistry as () => Promise<Registry>;
+    keepHubAlive(ctx.cwd);
     const wb = await startWorkbench({ cwd: ctx.cwd, registry: await load(), port: i.port, human: i.human });
     process.stderr.write(`PlayBlocks Workbench: ${wb.url}\n`);
     if (i.open) await openWindow(wb.url, ctx.cwd, i.window);
