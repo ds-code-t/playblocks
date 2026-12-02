@@ -1,6 +1,6 @@
 # PlayBlocks build plan (draft)
 
-Status: agreed with Dan on 2026-12-01. Phases 0 to 11 were built on 2026-12-01; see `CHANGELOG.md` and the pending items below. `AGENTS.md` holds the principles and `docs/design.md` holds the design decisions.
+Status: agreed with Dan on 2026-12-01. Phases 0 to 11 were built on 2026-12-01; see `CHANGELOG.md` and the pending items below. The roadmap for Phases 12 to 21 was added on 2026-12-02. `AGENTS.md` holds the principles and `docs/design.md` holds the design decisions.
 
 Build bottom-up. Each phase works and is tested on its own before a later phase depends on it. Each phase ends with its tests passing in CI and a line in `CHANGELOG.md`. Before each phase starts, its scope is written out in more detail here and reviewed with Dan.
 
@@ -251,6 +251,131 @@ Done when: the built-in vocabulary is covered by tests against a local test site
 - Tests: grammar unit tests; an end-to-end suite against a local test site that runs every built-in sentence in a `human` project and a `full` project.
 - Later: reusable steps on desktop targets (the step's context selecting the Windows driver).
 
+## Roadmap: Phases 12 to 21
+
+Written 2026-12-02 from the review of PlayBlocks against pickleball 3.0.0 (used as a concept reference only, with nothing copied) and from the open bugs. Dan asked for the whole roadmap at once. As before, each phase gets its detailed scope here before it starts.
+
+Testing approach: each phase runs only the targeted tests for what it changes (its new tests plus the existing tests of the modules it touches), so work moves quickly. Phase 21 runs the full regression (every check, unit and end-to-end test on both OSes in CI). CI still has to be green before each push.
+
+The query language (selector mixing, `>>` chaining, colors, image matching) is still under discussion and is not in this roadmap yet.
+
+### Phase 12: Windows finish
+
+Most Windows findings are already fixed on main: LF checkout, `/` paths in records, `windowsHide`, graceful `host stop`, link-safe cleanup, 8.3 names, and a Windows CI job.
+
+- Remaining: the attended Notepad check (see Pending verification).
+- Targeted test: the Notepad check itself (start, snap, type, menu click, close).
+
+Done when: the Notepad check passes on Dan's PC.
+
+### Phase 13: Overlay hardening and bug fixes
+
+- Steps never match PlayBlocks' own UI. The step engine (`src/steps/run.ts`), text waits and change checks after an action exclude `[data-pb-overlay]`. To decide with Dan: also use a closed shadow root, or rely on exclusion only.
+- The panel works over a modal `<dialog>`. The layer goes in the top layer with `popover="manual"` and is raised again when a dialog opens.
+- Strict CSP and Trusted Types pages: no `innerHTML` and no inline `<style>`. The overlay builds DOM nodes and uses adopted stylesheets, and Workbench sessions may also use `bypassCSP`.
+- Placements update only on change (scroll, resize, layout shift) instead of on every animation frame. When a page re-renders a target, the snapshot engine's identity replay finds it again, and the agent is told `lost` when that fails.
+- Key events typed in the panel are stopped at the panel, so page shortcuts don't fire.
+- Dashboard timeline bug: `renderTimeline` keeps the oldest 200 of the newest 500 runs. Fix: keep the newest 200, then sort.
+- Targeted tests:
+  - End to end, `pb('click the "Send" Button')` on a page with the panel open clicks only the page's button.
+  - The panel works over an open modal dialog and on a page with a strict CSP and `require-trusted-types-for`.
+  - A placement follows scroll, resize and a re-rendered target, and reports `lost` when the target is gone.
+  - A page shortcut does not fire while someone types in chat.
+  - A dashboard unit test with 250 runs shows the newest ones.
+
+### Phase 14: Agent channel
+
+- One event inbox: `events.wait --after <cursor>` returns chat messages, answers, guide steps, clicks and `lost` together.
+- `ask`, `guide.walkthrough` and `chat.wait` return an id at once instead of holding the agent.
+- Batch placements put missing targets in a `miss` list instead of failing. For each placement they report whether it is visible, why not (off screen, covered) and what it overlaps.
+- Guide steps know their expected action (click, type, select, check) and advance by themselves.
+- Values in password, card and one-time-code fields are never recorded.
+- Targeted tests:
+  - A five-step guided flow takes 3 agent calls with under 1.5 KB of replies.
+  - A batch with one missing target.
+  - A recording over a password field keeps no value.
+
+### Phase 15: One hub
+
+- Fold the dashboard server into the session host: one process with one token, one Server-Sent Events stream and one static-file route. MCP stays on stdio.
+- One append-only event log with one cursor feeds records, collaboration state and live views. The SQLite index stays a derived view that can be rebuilt.
+- When the hub serves the dashboard, it updates live through the event stream. When it is hosted statically, it keeps polling.
+- Targeted tests:
+  - The CLI, MCP, Workbench and dashboard all work against one process.
+  - A new run appears in the dashboard without polling.
+
+### Phase 16: Git snapshots and branches
+
+- At launch, PlayBlocks writes one commit of the working tree on `refs/playblocks/launches/<id>`. It includes staged, unstaged and untracked files and skips ignored ones. It goes through a temporary index (`GIT_INDEX_FILE`), so the user's own index and working tree are untouched.
+- `records rerun` uses `git worktree add --detach <sha>`, with no diff replay.
+- The first Workbench edit of a spec opened from a run makes a child commit on `refs/playblocks/branches/<name>`, and runs of that branch record its commit.
+- Promote writes the files into the working tree after a `git merge-tree --write-tree` check against HEAD.
+- Projects without Git keep today's diff-and-copy path. Retention works by deleting refs.
+- Needs Dan's decisions first:
+  - Writing private refs into the consumer's repository. They are never pushed unless asked.
+  - Branch naming: generated, or asked on the first edit.
+- Targeted tests:
+  - A run reruns from its commit.
+  - An edit makes a linked branch.
+  - The user's index and working tree are byte-identical before and after.
+  - The no-Git fallback.
+
+### Phase 17: Linked records and dashboard
+
+- Link by keys: step id (file, line, sentence hash, and the `defineStep` id when matched), entity `use` (read, write, mention), and the run's commit in the index.
+- Incremental index: each record is inserted as it arrives. `buildIndex` stays for repair.
+- Dashboard:
+  - Launch lanes: runs grouped under their launch, with pass, fail and skip counts and the elapsed span.
+  - A better time axis: Live follows the clock, and recent time uses a log scale. Drag to pan, wheel or pinch to zoom, and shift-drag to select. Panning pauses Live.
+  - Event-type toggles, shared by the list and the timeline.
+  - A virtualized list and chart.
+  - Run details grouped as Features, Data, Artifacts and Commit, with failed steps linked to their screenshots and entities.
+- Ops:
+  - `xref`: every run, step, log and screenshot that touched an element.
+  - `overlap`: runs that overlapped in time and share failure text.
+  - A lean `dashboard query` for agents.
+- Targeted tests:
+  - Every step, entity, log and screenshot on a run page links by key.
+  - `xref` and `overlap` on fixture records.
+  - The list stays responsive with 2,000 runs.
+
+### Phase 18: Editor and page toolkit
+
+- Spec round trip on `@babel/parser` (MIT), keeping the byte-for-byte splice.
+- CodeMirror 6 (MIT) for code blocks and JSON, XML and YAML data blocks.
+- Overlay, chat, Workbench and dashboard move to Lit (BSD-3), with Floating UI (MIT) for placement tracking.
+- Needs Dan's approval for these new dependencies (about 4 runtime packages, loaded only in the Workbench).
+- Targeted tests: the existing round-trip tests, plus new ones for generics, regular expressions and template literals.
+
+### Phase 19: Workbench editor completion
+
+- YAML data blocks beside JSON and XML.
+- Component-call blocks: a call to a project `component` shows as a block with its arguments.
+- The grammar's phrase table is exposed to the phrase-row editor, which reads it directly.
+- Targeted tests:
+  - Round trips for each new block.
+  - The phrase editor offers every grammar phrase.
+
+### Phase 20: Browser as the interface, and desktop steps
+
+- App windows: the Workbench and chat open with Chrome or Edge `--app=<url>`. Playwright's Chromium is the fallback.
+- A Document Picture-in-Picture chat window that stays on top during desktop work.
+- Screen sharing from the chat page with `getDisplayMedia`.
+- Web Notifications when a question is waiting.
+- Generated pages: an agent's one-off page is served under the session token, reads and writes only through registry ops, and is removed when the session ends.
+- `pb()` steps on desktop targets: the step's context selects the Windows driver.
+- More database adapters for service calls, each one behind the adapter interface, with permissive licenses only.
+- Targeted tests:
+  - A desktop session guided from the floating chat.
+  - A generated page cannot reach a non-registry URL.
+  - A desktop `pb()` step on the Windows driver (attended check on Dan's PC).
+
+### Phase 21: Full regression
+
+- Run every check, unit test and end-to-end test in CI on Ubuntu (Node 22 and 24) and Windows, plus the attended Windows checks on Dan's PC.
+- Fix anything found, then update `README.md`, `docs/design.md` and `CHANGELOG.md`.
+- Publishing the dashboard to GitHub Pages stays pending until Dan approves it.
+
 ## Pending verification
 
 - Phase 8: run the Windows driver's PowerShell backend on a real Windows machine with Notepad (start, snap, type, menu click, close).
@@ -259,5 +384,7 @@ Done when: the built-in vocabulary is covered by tests against a local test site
 ## Later
 
 - macOS and Linux drivers.
+- Shared dashboard sync with `node:sqlite` changesets, lazy loading of a large hosted index over HTTP range requests, and a Perfetto trace export.
+- A CRDT (Loro) only if two people or agents need to edit one spec at the same moment.
 - Optional query pipelines for templating.
 - npm name and trademark check, then publishing, only with Dan's approval.

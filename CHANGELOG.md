@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added the roadmap for Phases 12 to 21 to `docs/plan.md`, with targeted tests per phase and a full regression at the end.
 - Phase 0: repository foundation (TypeScript, Biome, node:test, Apache 2.0 license, module manifest with boundary and license checks, CI).
 - Phase 1: operation registry (tags, surfaces, reply envelope, error codes, read options) and the `playblocks` CLI with `ops`, `run`, and `doctor`.
 - Phase 2: zero-setup test running (`config` module with defaults, `defineConfig`, `playblocks test`, and `playblocks config show` with sources).
