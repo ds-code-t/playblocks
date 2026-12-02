@@ -193,4 +193,4 @@ Each phase runs only its targeted tests, following plan.md.
 
 ## Decisions (Dan, 2026-12-02)
 
-1. File suffixes `.data`, `.call`, `.flow` and `.selectors`, found anywhere in the project. The file name is the first part of the key and its entries extend it (`users.data.yaml` with `admin:` gives `users.admin`). A file may declare its own `key:` instead. Two files claiming the same key is an error naming both. Folders never form part of a key.
+1. Revised the same day: any YAML or JSON file in the project is data, keyed by its file name, with no `.data` suffix needed (`users.yaml` with `admin:` gives `users.admin`). Project files such as `package.json` and `tsconfig.json`, `node_modules`, the results folder, and `.playblocks` are skipped, and the config can add to that ignore list. Suffixes stay only for things that are not plain data: `.call`, `.flow`, `.selectors`. A file may declare its own `key:`. Two files claiming the same key is an error naming both. Folders never form part of a key.
