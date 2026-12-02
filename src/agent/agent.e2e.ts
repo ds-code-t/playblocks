@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { after, before, test } from 'node:test';
+import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import type { Envelope } from '../registry/index.ts';
 
@@ -31,8 +31,8 @@ after(() => close?.());
 
 const BIN = join(import.meta.dirname, '..', 'cli', 'bin.ts');
 
-test('CLI: open, snap, find off screen, reveal, act; human mode filtering', async () => {
-  const cwd = mkdtempSync(join(tmpdir(), 'pb-agent-'));
+test('CLI: open, snap, find off screen, reveal, act; human mode filtering', async (t) => {
+  const cwd = tempDir(t, 'pb-agent-');
   const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
   try {
     assert.ok((await cli('session', 'start', url)).ok);
@@ -113,8 +113,8 @@ class McpClient {
   }
 }
 
-test('MCP: same flow; human-mode server lists and runs only human tools', async () => {
-  const cwd = mkdtempSync(join(tmpdir(), 'pb-mcp-'));
+test('MCP: same flow; human-mode server lists and runs only human tools', async (t) => {
+  const cwd = tempDir(t, 'pb-mcp-');
   const c = new McpClient([], cwd);
   try {
     const init = await c.request('initialize', {

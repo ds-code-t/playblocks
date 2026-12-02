@@ -6,10 +6,10 @@ import { freshProject } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
 import { startServer } from './testserver.ts';
 
-test('calls are captured in run records, masked and trimmed', async () => {
+test('calls are captured in run records, masked and trimmed', async (t) => {
   const { url, server } = await startServer();
   try {
-    const dir = freshProject({
+    const dir = freshProject(t, {
       'package.json': '{ "type": "module" }\n',
       'calls/createCustomer.call.json': JSON.stringify({
         method: 'POST',

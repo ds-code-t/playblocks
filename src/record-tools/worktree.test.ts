@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { type TestContext, test } from 'node:test';
+import { removeTemp, tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import type { Envelope } from '../registry/index.ts';
-import { findLinks, isLink, linkDir, newRerunPath, removeLink, removeRerunWorktree } from './worktree.ts';
+import { findLinks, isLink, linkDir, newRerunPath, removeRerunWorktree } from './worktree.ts';
 
 function sh(cwd: string, ...args: string[]): string {
   const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@x', ...args], {
@@ -17,15 +18,9 @@ function sh(cwd: string, ...args: string[]): string {
   return r.stdout;
 }
 
-/** Remove a temp folder, deleting links first so nothing is deleted through them. */
-function removeTemp(dir: string): void {
-  for (const l of findLinks(dir)) removeLink(l);
-  rmSync(dir, { recursive: true, force: true });
-}
-
 /** A Git repository, a folder standing in for the project's node_modules, and a rerun-style worktree. */
 function rerunFixture(t: TestContext): { repo: string; target: string; wt: string; link: string } {
-  const base = mkdtempSync(join(tmpdir(), 'pb-wt-'));
+  const base = tempDir(t, 'pb-wt-');
   const repo = join(base, 'repo');
   mkdirSync(repo);
   writeFileSync(join(repo, 'a.txt'), 'a\n');
@@ -39,13 +34,7 @@ function rerunFixture(t: TestContext): { repo: string; target: string; wt: strin
   sh(repo, 'worktree', 'add', '--detach', wt, 'HEAD');
   const link = join(wt, 'node_modules');
   linkDir(target, link);
-  t.after(() => {
-    if (existsSync(dirname(wt))) {
-      removeTemp(dirname(wt));
-      spawnSync('git', ['worktree', 'prune'], { cwd: repo });
-    }
-    removeTemp(base);
-  });
+  t.after(() => removeTemp(dirname(wt))); // links first, like every temp removal
   return { repo, target, wt, link };
 }
 
@@ -129,8 +118,7 @@ test('records cleanup refuses anything that is not a registered rerun worktree',
   assert.ok(existsSync(join(repo, 'a.txt')));
 
   // Shaped like a rerun worktree but not a Git worktree: refused, and nothing is touched.
-  const fake = join(mkdtempSync(join(tmpdir(), 'pb-rerun-')), 'repo');
-  t.after(() => removeTemp(dirname(fake)));
+  const fake = join(tempDir(t, 'pb-rerun-'), 'repo');
   mkdirSync(fake);
   writeFileSync(join(fake, 'own.txt'), 'x');
   linkDir(target, join(fake, 'node_modules'));
@@ -142,8 +130,7 @@ test('records cleanup refuses anything that is not a registered rerun worktree',
   assert.equal(readFileSync(join(target, 'pkg', 'index.js'), 'utf8'), 'keep\n');
 
   // The main checkout of a repository placed at a rerun-shaped path is refused too.
-  const main2 = join(mkdtempSync(join(tmpdir(), 'pb-rerun-')), 'repo');
-  t.after(() => removeTemp(dirname(main2)));
+  const main2 = join(tempDir(t, 'pb-rerun-'), 'repo');
   mkdirSync(main2);
   writeFileSync(join(main2, 'b.txt'), 'b\n');
   sh(main2, 'init', '-q');

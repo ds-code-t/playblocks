@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { tempDir } from '../../scripts/testkit.ts';
 import { data, withScope } from '../data/index.ts';
 import { MASK, maskText, registerSource, resolve, resolveDeep, scan } from './index.ts';
 
@@ -73,11 +73,11 @@ test('JSON and XML bodies', () => {
   });
 });
 
-test('source prefixes: env, config, file, secret, custom', () => {
+test('source prefixes: env, config, file, secret, custom', (t) => {
   process.env.PB_TEST_ENV = 'from-env';
   assert.equal(r('{{env:PB_TEST_ENV}}'), 'from-env');
   assert.equal(r('{{config:use.baseURL}}', { config: { use: { baseURL: 'http://x' } } }), 'http://x');
-  const dir = mkdtempSync(join(tmpdir(), 'pb-t-'));
+  const dir = tempDir(t, 'pb-t-');
   writeFileSync(join(dir, 'user.json'), '{"user":{"name":"Bo"}}');
   writeFileSync(join(dir, 'note.txt'), 'plain');
   assert.equal(r('{{file:user.json#user.name}}', { cwd: dir }), 'Bo');

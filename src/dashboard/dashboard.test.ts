@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { tempDir } from '../../scripts/testkit.ts';
 import { writeLaunch } from './fakerecords.ts';
 import { buildIndex, recordsSignature } from './index.ts';
 
-test('index is built from records and can be rebuilt', async () => {
-  const results = mkdtempSync(join(tmpdir(), 'pb-idx-'));
+test('index is built from records and can be rebuilt', async (t) => {
+  const base = tempDir(t, 'pb-idx-');
+  const results = join(base, 'results');
   writeLaunch(results, '20261201-100000-aaaa', Date.UTC(2026, 11, 1, 10), [
     { title: 'checkout', status: 'passed', entity: ['account', 'ACC-1'], tag: '@smoke' },
     {
@@ -17,7 +18,7 @@ test('index is built from records and can be rebuilt', async () => {
       entity: ['case', 'CASE-7'],
     },
   ]);
-  const file = join(results, '..', `${basename(results)}-index.db`);
+  const file = join(base, 'index.db');
   const s = await buildIndex(results, file);
   assert.deepEqual([s.launches, s.runs, s.entities, s.errors], [1, 2, 2, 1]);
   const { DatabaseSync } = await import('node:sqlite');
@@ -41,8 +42,7 @@ test('index is built from records and can be rebuilt', async () => {
 });
 
 test('the index stores record paths with / even for older records written on Windows', async (t) => {
-  const results = mkdtempSync(join(tmpdir(), 'pb-idx-'));
-  t.after(() => rmSync(results, { recursive: true, force: true }));
+  const results = tempDir(t, 'pb-idx-');
   const launch = '20261201-090000-0bbb';
   writeLaunch(results, launch, Date.UTC(2026, 11, 1, 9), [
     { title: 'checkout', status: 'failed', error: ['universal', 'boom'] },

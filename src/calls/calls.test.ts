@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import { data, withScope } from '../data/index.ts';
-import { bindSql, call, defineCall, parseXml } from './index.ts';
+import { bindSql, call, closeDatabases, defineCall, parseXml } from './index.ts';
 import { startServer } from './testserver.ts';
 
 let url = '';
@@ -89,8 +89,9 @@ test('SOAP: envelope, action, parsed body, faults as results', async () => {
   assert.equal(f.error, 'Unknown action');
 });
 
-test('database: SQL templates become bound parameters', async () => {
-  const file = join(mkdtempSync(join(tmpdir(), 'pb-db-')), 'shop.db');
+test('database: SQL templates become bound parameters', async (t) => {
+  t.after(closeDatabases); // before the folder's removal: Windows cannot delete an open database file
+  const file = join(tempDir(t, 'pb-db-'), 'shop.db');
   const db = { protocol: 'sqlite', endpoint: file };
   await call({
     ...db,
@@ -120,8 +121,8 @@ test('database: SQL templates become bound parameters', async () => {
   );
 });
 
-test('CLI: calls list and call with a declarative definition', async () => {
-  const cwd = mkdtempSync(join(tmpdir(), 'pb-calls-'));
+test('CLI: calls list and call with a declarative definition', async (t) => {
+  const cwd = tempDir(t, 'pb-calls-');
   mkdirSync(join(cwd, 'calls'));
   writeFileSync(
     join(cwd, 'calls', 'getCustomer.call.json'),

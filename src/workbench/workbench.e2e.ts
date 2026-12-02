@@ -32,8 +32,8 @@ after(async () => {
   await browser?.close();
 });
 
-test('a spec opens as blocks, an edit saves back, and the saved spec runs without the Workbench', async () => {
-  const dir = freshProject({ 'package.json': '{ "type": "module" }\n', 'shop.spec.ts': SPEC });
+test('a spec opens as blocks, an edit saves back, and the saved spec runs without the Workbench', async (t) => {
+  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'shop.spec.ts': SPEC });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   try {
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
@@ -111,7 +111,7 @@ test('collaboration: chat, questions, guides, pointing, recording, demo, walkthr
   // Close the server even if a later setup step throws, so the test process can exit.
   t.after(() => server.close());
   const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
-  const dir = freshProject({ 'package.json': '{ "type": "module" }\n' });
+  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n' });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry() });
   // The agent uses the CLI; calls are forwarded to the Workbench (the session host).
   const agent = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd: dir, env: {} });

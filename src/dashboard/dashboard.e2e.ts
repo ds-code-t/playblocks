@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { tempDir } from '../../scripts/testkit.ts';
 import { chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
 import { writeLaunch } from './fakerecords.ts';
@@ -17,7 +16,9 @@ async function listen(root: string): Promise<{ url: string; close: () => void }>
 const rows = (p: Page) => p.locator('#runs tbody tr').count();
 
 test('the built static site: list, filters, detail, timeline, extra source, live refresh', async (t) => {
-  const local = mkdtempSync(join(tmpdir(), 'pb-dash-'));
+  // Records, built sites, and the live output all live in one temp folder, removed when the test ends.
+  const base = tempDir(t, 'pb-dash-');
+  const local = join(base, 'local');
   const t0 = Date.UTC(2026, 11, 1, 10);
   writeLaunch(local, '20261201-100000-aaaa', t0, [
     { title: 'checkout', status: 'passed', entity: ['account', 'ACC-1'], tag: '@smoke', ms: 4000 },
@@ -30,7 +31,7 @@ test('the built static site: list, filters, detail, timeline, extra source, live
     },
     { title: 'search', status: 'passed', error: ['environmental', 'net::ERR_CONNECTION_REFUSED'], ms: 1000 },
   ]);
-  const shared = mkdtempSync(join(tmpdir(), 'pb-dash-shared-'));
+  const shared = join(base, 'shared');
   writeLaunch(
     shared,
     '20261130-090000-cccc',
@@ -39,8 +40,8 @@ test('the built static site: list, filters, detail, timeline, extra source, live
     'fff0000aaa',
   );
 
-  const site = join(local, '..', `${basename(local)}-site`);
-  const sharedSite = join(shared, '..', `${basename(shared)}-site`);
+  const site = join(base, 'local-site');
+  const sharedSite = join(base, 'shared-site');
   await buildSite(local, site);
   await buildSite(shared, sharedSite);
   // Each server and the browser are closed when the test ends, even if a later step throws.
@@ -111,7 +112,7 @@ test('the built static site: list, filters, detail, timeline, extra source, live
   // Live: the served dashboard picks up new records.
   const live = await serveDashboard({
     resultsDir: local,
-    outDir: join(local, '..', `${basename(local)}-live`),
+    outDir: join(base, 'live'),
     every: 200,
   });
   t.after(() => live.stop());

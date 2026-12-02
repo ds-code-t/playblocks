@@ -162,8 +162,8 @@ test('plain Playwright test using pb with an explicit page', async ({ page }) =>
 });
 `;
 
-test('the built-in vocabulary passes in human mode and full mode', async () => {
-  const dir = freshProject({
+test('the built-in vocabulary passes in human mode and full mode', async (t) => {
+  const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'site.html': SITE,
     'note.txt': 'hello',

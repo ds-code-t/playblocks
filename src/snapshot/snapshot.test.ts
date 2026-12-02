@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import {
   contrastRatio,
@@ -205,8 +205,8 @@ test('outline is compact and marks reachable nodes', () => {
   assert.ok(o.length < 3000);
 });
 
-test('CLI ops on saved snapshots', async () => {
-  const cwd = mkdtempSync(join(tmpdir(), 'pb-snap-'));
+test('CLI ops on saved snapshots', async (t) => {
+  const cwd = tempDir(t, 'pb-snap-');
   writeFileSync(join(cwd, 's.json'), JSON.stringify(shopFile));
   const io = { out: () => {}, cwd, env: {} };
   const q = await main(['snapshot', 'query', 's.json', 'the', 'last', '"View"', 'Link'], io);

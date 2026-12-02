@@ -4,8 +4,8 @@ import { freshProject } from '../../scripts/testkit.ts';
 import { showConfig } from './index.ts';
 import { runTests } from './runner.ts';
 
-test('a fresh folder with only one spec file runs green', async () => {
-  const dir = freshProject({
+test('a fresh folder with only one spec file runs green', async (t) => {
+  const dir = freshProject(t, {
     'hello.spec.ts': `import { test, expect } from '@playwright/test';
 test('hello', async ({ page }) => {
   await page.setContent('<h1>Hello</h1>');
@@ -17,8 +17,8 @@ test('hello', async ({ page }) => {
   assert.equal(s.failed, 0);
 });
 
-test('a project setting overrides a default', async () => {
-  const dir = freshProject({
+test('a project setting overrides a default', async (t) => {
+  const dir = freshProject(t, {
     'playwright.config.ts': 'export default { timeout: 12345, use: { headless: true } };\n',
     'timeout.spec.ts': `import { test, expect } from '@playwright/test';
 test('timeout comes from the project', async () => {
@@ -33,8 +33,8 @@ test('timeout comes from the project', async () => {
   assert.equal(s.passed, 1);
 });
 
-test('a failing test fails the run with a compact reason', async () => {
-  const dir = freshProject({
+test('a failing test fails the run with a compact reason', async (t) => {
+  const dir = freshProject(t, {
     'bad.spec.ts': `import { test, expect } from '@playwright/test';
 test('bad', async () => { expect(1).toBe(2); });`,
   });
@@ -45,8 +45,8 @@ test('bad', async () => { expect(1).toBe(2); });`,
   });
 });
 
-test('an ES module project using defineConfig runs through playblocks test and plain Playwright', async () => {
-  const dir = freshProject({
+test('an ES module project using defineConfig runs through playblocks test and plain Playwright', async (t) => {
+  const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ timeout: 4321 });\n",

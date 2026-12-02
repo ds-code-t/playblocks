@@ -9,9 +9,9 @@ import {
   type SpawnOptionsWithoutStdio,
   spawn,
 } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { PbError } from '../registry/index.ts';
 import type { MouseButton, UiaBackend, WindowTarget } from './backend.ts';
@@ -193,6 +193,7 @@ export class PowerShellUiaBackend implements UiaBackend {
       else w.rej(new PbError('E_STATE', `UI Automation: ${m.error}`));
     });
     proc.on('exit', () => {
+      rmSync(dirname(file), { recursive: true, force: true }); // the pb-uia-* folder holds only the script
       for (const w of this.#waiting.values()) w.rej(new PbError('E_IO', 'UI Automation helper exited'));
       this.#waiting.clear();
       this.#proc = undefined;

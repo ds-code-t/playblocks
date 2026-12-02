@@ -109,12 +109,22 @@ export const soapAdapter: Adapter = {
 };
 
 type Db = {
+  close(): void;
   prepare(sql: string): {
     all(...p: unknown[]): unknown[];
     run(...p: unknown[]): { changes: number | bigint };
   };
 };
 const dbs = new Map<string, Db>();
+
+/**
+ * Close the SQLite files that `sqlite` calls opened in this process (they stay open for reuse).
+ * Useful in a teardown, for example before deleting a database file on Windows.
+ */
+export function closeDatabases(): void {
+  for (const db of dbs.values()) db.close();
+  dbs.clear();
+}
 
 const READ_SQL = /^\s*(select|with|pragma|explain|values)\b/i;
 

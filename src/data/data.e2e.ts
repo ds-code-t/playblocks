@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
 
-test('scoped data in a real parallel Playwright run', async () => {
-  const dir = freshProject({
+test('scoped data in a real parallel Playwright run', async (t) => {
+  const dir = freshProject(t, {
     'playwright.config.ts': `import { defineConfig } from 'playblocks';
 export default defineConfig({ globalSetup: './setup.ts', workers: 2, fullyParallel: true });
 `,

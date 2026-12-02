@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { tempDir } from '../../scripts/testkit.ts';
 import { defineOp, ERROR_CODES, invoke, PbError, Registry, SURFACES, surface, tagString } from './index.ts';
 
 const human = defineOp({
@@ -113,8 +112,8 @@ test('read options: where, fields, limit and next', async () => {
   assert.deepEqual(r2.items, [{ id: 15 }, { id: 17 }, { id: 19 }]);
 });
 
-test('budget truncates and writes the full output to a file', async () => {
-  const cwd = mkdtempSync(join(tmpdir(), 'pb-'));
+test('budget truncates and writes the full output to a file', async (t) => {
+  const cwd = tempDir(t, 'pb-');
   const r = await invoke(reg, 'list.many', {}, { budget: 300, cwd });
   assert.ok(JSON.stringify(r).length <= 300);
   assert.equal(r.trunc?.total, 50);

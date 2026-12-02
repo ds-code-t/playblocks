@@ -1,5 +1,6 @@
 // Service calls: REST, SOAP, and databases behind one request/response shape.
 export {
+  closeDatabases,
   getAdapter,
   httpAdapter,
   listAdapters,

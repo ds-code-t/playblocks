@@ -42,8 +42,8 @@ function allText(dir: string): string {
   return out;
 }
 
-test('a sample suite produces records; a record reruns at the same commit', async () => {
-  const dir = freshProject({
+test('a sample suite produces records; a record reruns at the same commit', async (t) => {
+  const dir = freshProject(t, {
     '.gitignore': 'node_modules\nplayblocks-results\ntest-results\n.playblocks\n',
     'playwright.config.ts':
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",

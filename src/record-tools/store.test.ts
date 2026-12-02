@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import type { Envelope } from '../registry/index.ts';
 import { findRecord, listLaunches, listRecords } from './index.ts';
@@ -63,8 +63,7 @@ function writeWindowsRecord(results: string): string {
 }
 
 test('records written on Windows by older versions read back with / separators', async (t) => {
-  const cwd = mkdtempSync(join(tmpdir(), 'pb-store-'));
-  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const cwd = tempDir(t, 'pb-store-');
   const results = join(cwd, 'playblocks-results');
   const id = writeWindowsRecord(results);
 
