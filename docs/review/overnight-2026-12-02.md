@@ -110,5 +110,5 @@ A separate review read the whole change set cold. Everything below was fixed, te
 ## Reviewed with Dan (voice, 2026-12-02 midday)
 
 - **10 (sentences stay the spec format): kept.** Added: ` _ ` as an optional phrase separator (built, `SYMBOLS.separator`), and the grammar's symbols in one place in code, not configurable per project.
-- **13 (unknown subjects are errors): asked, waiting for Dan's answer.**
+- **13 (unknown subjects are errors): kept as an error.** Changed with it: an actor is named with the keyword `User` and its capitalized name (`User Alice clicks ...`, `User Mary Ann ...`), a context kind of element resolved through the actor registry. A bare capitalized first word is no longer an actor, so it stays free for elements, lists and project sentences. My call on the open detail: a plain `User` (no name) is the test's own default actor, like `I`. The old form `Alice clicks ...` now fails with an error that shows the new form.
 - Items 15, 18, 37, 38 and 50 to 53 still to go through.

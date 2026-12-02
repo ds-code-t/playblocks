@@ -244,24 +244,32 @@ test('actors: subjects, agreement, unknown names, clashes', () => {
   registerActorName('Alice');
   registerActorName('Support Agent', 'support');
   const a = (s: string) => parseSentence(s).actions[0];
-  assert.deepEqual(a('Alice clicks the "Save" Button'), { actor: 'Alice', ...a('click the "Save" Button') });
-  assert.equal(a('Support Agent presses "Enter"').actor, 'Support Agent');
-  assert.equal(a('Alice verifies the title is "Shop"').check, 'verify');
-  assert.equal(a('Alice goes back').verb, 'back');
+  // Dan, 2026-12-02: the keyword User names an actor; the name is the capitalized words after it.
+  assert.deepEqual(a('User Alice clicks the "Save" Button'), {
+    actor: 'Alice',
+    ...a('click the "Save" Button'),
+  });
+  assert.equal(a('User Support Agent presses "Enter"').actor, 'Support Agent');
+  assert.equal(a('User Alice verifies the title is "Shop"').check, 'verify');
+  assert.equal(a('User Alice goes back').verb, 'back');
   assert.equal(a('I click the "Save" Button').actor, 'I');
-  assert.equal(a('Alice click the "Save" Button').actor, 'Alice', 'non-agreeing form is read too');
+  assert.equal(a('User clicks the "Save" Button').actor, 'User', 'a plain User is the default actor');
+  assert.equal(a('User Alice click the "Save" Button').actor, 'Alice', 'non-agreeing form is read too');
   const p = parseSentence(
-    'Alice clicks the "Send" Button, then Support Agent ensures the "New" Text is visible',
+    'User Alice clicks the "Send" Button, then User Support Agent ensures the "New" Text is visible',
   );
   assert.deepEqual(
     p.actions.map((x) => x.actor),
     ['Alice', 'Support Agent'],
   );
-  assert.equal(writeAction(p.actions[0]), 'Alice clicks the "Send" Button');
+  assert.equal(writeAction(p.actions[0]), 'User Alice clicks the "Send" Button');
   assert.equal(writeAction({ ...p.actions[0], actor: 'I' }), 'I click the "Send" Button');
-  assert.throws(() => parseSentence('Alicia clicks the "Save" Button'), /unknown actor "Alicia"/);
-  assert.throws(() => parseSentence('user enters "x" into the "Name" Textbox'), /unknown actor "user"/);
+  assert.equal(writeAction({ ...p.actions[0], actor: 'User' }), 'User clicks the "Send" Button');
+  assert.throws(() => parseSentence('User Alicia clicks the "Save" Button'), /unknown actor "Alicia"/);
+  // Without the keyword, a capitalized first word is not an actor: the old form says how to write it.
+  assert.throws(() => parseSentence('Alice clicks the "Save" Button'), /write "User Alice clicks/);
   assert.throws(() => registerActorName('Click'), /keyword/);
+  assert.throws(() => registerActorName('User'), /keyword/);
   assert.equal(agree('double click'), 'double clicks');
   assert.equal(agree('verify'), 'verifies');
   assert.equal(agree('press'), 'presses');
@@ -280,7 +288,7 @@ test('a project sentence that reads like "Word verbs ..." is not an unknown acto
   const a = parseSentence('Cart totals "12"').actions[0];
   assert.equal(a.verb, 'custom');
   assert.deepEqual(a.args, ['12']);
-  assert.throws(() => parseSentence('Alicia clicks the "Save" Button'), /unknown actor/);
+  assert.throws(() => parseSentence('User Alicia clicks the "Save" Button'), /unknown actor/);
 });
 
 test('quoted values keep backslashes that do not escape a quote', () => {

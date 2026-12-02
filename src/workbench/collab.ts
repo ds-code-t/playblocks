@@ -488,7 +488,12 @@ export class Collab extends EventEmitter {
     const hint = msg.hint as { role: string; name: string; tag: string } | undefined;
     if (!hit && hint?.name) {
       // The page moved on (a submit navigated): describe the element from what the page saw.
-      const snap = await this.sessions.snap(s).catch(() => undefined);
+      // The page may still be loading: try a few times before giving up on the step.
+      let snap: Snapshot | undefined;
+      for (let i = 0; i < 10 && !snap; i++) {
+        if (i) await new Promise((r) => setTimeout(r, 200));
+        snap = await this.sessions.snap(s).catch(() => undefined);
+      }
       if (snap)
         hit = { snap, node: { ref: '', role: hint.role, name: hint.name, tag: hint.tag, text: '' } as SNode };
     }

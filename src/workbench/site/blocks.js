@@ -394,7 +394,8 @@ window.pbBlocks = (() => {
     /** Rebuild every row from this.actions_; rows whose fields are untouched read back as-is. */
     updateShape_(changed) {
       for (const inp of [...this.inputList]) this.removeInput(inp.name);
-      const actors = ['(current)', 'I', ...(schema().actors || []).map((x) => x.name)];
+      // "User Alice" in the sentence; the dropdown shows the names ("User" alone is the test's own).
+      const actors = ['(current)', 'I', 'User', ...(schema().actors || []).map((x) => x.name)];
       this.initial_ = [];
       this.actions_.forEach((a, i) => {
         const p = `R${i}`;

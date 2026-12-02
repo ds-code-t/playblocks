@@ -541,6 +541,8 @@ Spec shape details:
 
 ## 4. Actors: who is doing the step
 
+**Superseded in part (Dan, 2026-12-02):** a step names an actor with the keyword `User` (`User Alice clicks ...`); a bare name at the start is no longer an actor. See `docs/design.md`, Reusable steps and Actors.
+
 Added at Dan's request. An actor is a named profile ("Alice", "Bob", "Support Agent") with its own browser or desktop session, its own configuration, and its own credentials and login. A step can start with the actor's name: `Alice clicks the "Save" Button`. `I` means the default actor. Once an actor has been named, the following steps act in that actor's session until another actor is named, so the actor sets the context for the steps that follow.
 
 ### 4.1 What pickleball had

@@ -135,9 +135,9 @@ test('actors: separate sessions, login once, actingAs', async ({ page }) => {
   void page;
   await pb('navigate to "' + site + '/account.html"');
   await pb('ensure the "Signed out" Heading is visible');
-  await pb('Alice navigates to "' + site + '/account.html"');
+  await pb('User Alice navigates to "' + site + '/account.html"');
   await pb('ensure the "Hello alice" Heading is visible');
-  await pb('Bob navigates to "' + site + '/account.html", then Bob ensures the "Hello bob" Heading is visible');
+  await pb('User Bob navigates to "' + site + '/account.html", then User Bob ensures the "Hello bob" Heading is visible');
   await pb('ensure the "Hello bob" Heading is visible');
   await actingAs('alice', async () => {
     await pb('ensure the "Hello alice" Heading is visible');
@@ -147,8 +147,8 @@ test('actors: separate sessions, login once, actingAs', async ({ page }) => {
 });
 
 test('actors: the saved login is reused', async () => {
-  await pb('Alice navigates to "' + site + '/account.html"');
-  await pb('Alice ensures the "Hello alice" Heading is visible');
+  await pb('User Alice navigates to "' + site + '/account.html"');
+  await pb('User Alice ensures the "Hello alice" Heading is visible');
 });
 `;
 

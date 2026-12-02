@@ -401,13 +401,13 @@ export const SAVE_TARGETS = {
 
 const actors = new Map<string, string>(); // lower-case name -> key
 
-/** Register an actor name for sentences ("Alice clicks ..."). I is always the default actor. */
+/** Register an actor name for sentences ("User Alice clicks ..."). I is always the default actor. */
 export function registerActorName(name: string, key: string = name.toLowerCase()): void {
   const n = name.trim();
   if (!/^[A-Z][\w-]*(?: [A-Z][\w-]*)*$/.test(n))
     throw new PbError('E_INPUT', `actor names are capitalized words: "${name}"`);
   const clash = VERBS.some((v) => v.words.some((w) => w.toLowerCase() === n.toLowerCase()));
-  if (clash || ['then', 'and', 'the', 'it', 'i'].includes(n.toLowerCase()))
+  if (clash || ['then', 'and', 'the', 'it', 'i', 'user'].includes(n.toLowerCase()))
     throw new PbError('E_INPUT', `actor name "${n}" is a sentence keyword`);
   actors.set(n.toLowerCase(), key);
 }
@@ -417,7 +417,8 @@ export function actorNames(): { name: string; key: string }[] {
 }
 
 export function actorKey(name: string): string | undefined {
-  if (name === 'I') return 'me';
+  // "I" and a plain "User" are the test's own default actor.
+  if (name === 'I' || name === 'User') return 'me';
   return actors.get(name.toLowerCase());
 }
 
@@ -467,35 +468,60 @@ const VERB_WORDS = new Set(
   ]),
 );
 
-/** Split off a leading subject ("Alice clicks ..." / "I click ..."): the actor and the rest in base form. */
+/**
+ * The grammar's own symbols, in one place: the parser, the writer, the Workbench blocks and
+ * the docs read them from here (also served by phrases.schema).
+ */
+export const SYMBOLS = {
+  /** Ends a phrase where two could run together: `click the "A" Button _ click the "B" Link`. */
+  separator: ' _ ',
+  /** Quotes around values (also “ ”). */
+  quotes: ['"', "'", '“'],
+  /** Templates inside values: {{key}}, {{file:key}}, {{key | fn}}. */
+  template: ['{{', '}}'],
+  /** Names an actor: `User Alice clicks ...`; a plain `User` is the test's own. */
+  actor: 'User',
+} as const;
+
+/**
+ * The subject keyword (Dan, 2026-12-02): "User Alice clicks ..." names an actor, the way a quoted
+ * name plus a category names an element; it is a context kind of element (a profile with its own
+ * browser, settings and login) rather than a node on the page. The name is the capitalized words
+ * after "User" ("User Mary Ann"); a plain "User" is the test's own default actor, like "I".
+ * Without the keyword a capitalized first word is never taken for an actor, so it stays free for
+ * elements, lists and project sentences.
+ */
+export const ACTOR_KEYWORD = SYMBOLS.actor;
+
+/** Split off a leading subject ("User Alice clicks ..." / "I click ..."): the actor and the rest in base form. */
 function subjectOf(raw: string): { actor?: string; rest: string } {
   const s = raw.trim();
   if (/^I\s/.test(s)) return { actor: 'I', rest: s.slice(2).trim() };
-  // Longest registered name first.
+  const m = new RegExp(`^${ACTOR_KEYWORD}((?:\\s+[A-Z][\\w-]*)*)\\s+(.+)$`).exec(s);
+  if (!m) return { rest: s };
+  const words = m[1].trim();
+  const after = m[2];
+  const base = (rest: string) => {
+    const b = disagree(rest);
+    return b && VERB_WORDS.has(b.split(' ')[0].toLowerCase()) ? b : rest;
+  };
+  if (!words) return { actor: ACTOR_KEYWORD, rest: base(after) };
+  // The longest registered name the capitalized words start with ("User Mary Ann Smith clicks").
   const names = [...actors.keys()].sort((a, b) => b.length - a.length);
   for (const n of names) {
-    if (s.toLowerCase().startsWith(`${n} `)) {
-      const rest = s.slice(n.length + 1).trim();
-      const base = disagree(rest);
-      const name = s.slice(0, n.length);
-      return { actor: name, rest: base && VERB_WORDS.has(base.split(' ')[0].toLowerCase()) ? base : rest };
+    const lw = words.toLowerCase();
+    if (lw === n || lw.startsWith(`${n} `)) {
+      const extra = words.slice(n.length).trim();
+      return { actor: words.slice(0, n.length), rest: base(`${extra ? `${extra} ` : ''}${after}`) };
     }
   }
-  // A capitalized or lower-case word before an agreeing verb names an actor nobody registered.
-  const m = /^([A-Za-z][\w-]*(?: [A-Z][\w-]*)*)\s+(\S+)/.exec(s);
-  if (m && !VERB_WORDS.has(m[1].split(' ')[0].toLowerCase())) {
-    const base = disagree(m[2]);
-    if (base && VERB_WORDS.has(base.toLowerCase())) {
-      const known = actorNames().map((a) => a.name);
-      throw new PbError('E_INPUT', `unknown actor "${m[1]}" in "${s}"`, {
-        fix: known.length
-          ? `known actors: I, ${known.join(', ')}`
-          : 'register the actor, or leave the subject out',
-        candidates: ['I', ...known],
-      });
-    }
-  }
-  return { rest: s };
+  const known = actorNames().map((a) => a.name);
+  throw new PbError('E_INPUT', `unknown actor "${words}" in "${s}"`, {
+    fix: known.length
+      ? `known actors: ${known.map((k) => `${ACTOR_KEYWORD} ${k}`).join(', ')} (or I / ${ACTOR_KEYWORD} for the test's own)`
+      : 'define the actor (actors.yaml or defineActor), or leave the subject out',
+    candidates: ['I', ACTOR_KEYWORD, ...known.map((k) => `${ACTOR_KEYWORD} ${k}`)],
+  });
 }
 
 // ---------- custom sentences ----------
@@ -520,19 +546,6 @@ export function registerSentence(name: string, pattern: RegExp, opts: { override
 // ---------- splitting ----------
 
 /**
- * The grammar's own symbols, in one place: the parser, the writer, the Workbench blocks and
- * the docs read them from here (also served by phrases.schema).
- */
-export const SYMBOLS = {
-  /** Ends a phrase where two could run together: `click the "A" Button _ click the "B" Link`. */
-  separator: ' _ ',
-  /** Quotes around values (also “ ”). */
-  quotes: ['"', "'", '“'],
-  /** Templates inside values: {{key}}, {{file:key}}, {{key | fn}}. */
-  template: ['{{', '}}'],
-} as const;
-
-/**
  * Split a sentence into phrases at " _ ", ", then", " then", " and then", " and <verb>", and a bare
  * "," before a verb or a subject, outside quotes. Returns the phrases and the joiners as typed.
  */
@@ -545,9 +558,8 @@ export function splitWithJoins(sentence: string): { phrases: string[]; joins: st
   const startsPhrase = (rest: string) => {
     const w = /^\s*([A-Za-z][\w-]*)/.exec(rest)?.[1];
     if (!w) return false;
-    if (VERB_WORDS.has(w.toLowerCase()) || w === 'I') return true;
-    if (/^(ensure|verify|save)/i.test(w)) return true;
-    return [...actors.keys()].some((n) => rest.trimStart().toLowerCase().startsWith(`${n} `));
+    if (VERB_WORDS.has(w.toLowerCase()) || w === 'I' || w === ACTOR_KEYWORD) return true;
+    return /^(ensure|verify|save)/i.test(w);
   };
   let quote = '';
   while (i < s.length) {
@@ -939,7 +951,16 @@ function parsePhrase(raw: string): StepAction {
       );
     return { verb: 'custom', custom: c.name, args: m.slice(1).map((x) => (x === undefined ? x : unq(x))) };
   }
-  if (!builtIn) throw err;
+  if (!builtIn) {
+    // "Alice clicks ..." (the old form): say how to write it now.
+    const first = s.split(/\s+/).slice(0, 3).join(' ').toLowerCase();
+    const name = [...actors.keys()].find((n) => first === n || first.startsWith(`${n} `));
+    if (name && err instanceof PbError)
+      throw new PbError('E_INPUT', `${err.message}; to name an actor, write "${ACTOR_KEYWORD} ${s}"`, {
+        fix: `${ACTOR_KEYWORD} ${s}`,
+      });
+    throw err;
+  }
   return actor ? { actor, ...builtIn } : builtIn;
 }
 
@@ -1085,13 +1106,14 @@ export function writeAction(a: StepAction): string {
   })();
   if (!a.actor) return body;
   if (a.actor === 'I') return `I ${body}`;
+  const subject = a.actor === ACTOR_KEYWORD ? ACTOR_KEYWORD : `${ACTOR_KEYWORD} ${a.actor}`;
   // Agreement: the verb words (before the first quote or target) take the third-person form.
   const sig = VERBS.flatMap((v) => v.words)
     .sort((x, y) => y.length - x.length)
     .find((w) => body.toLowerCase().startsWith(`${w} `) || body.toLowerCase() === w);
   return sig
-    ? `${a.actor} ${agree(body.slice(0, sig.length))}${body.slice(sig.length)}`
-    : `${a.actor} ${body}`;
+    ? `${subject} ${agree(body.slice(0, sig.length))}${body.slice(sig.length)}`
+    : `${subject} ${body}`;
 }
 
 /**

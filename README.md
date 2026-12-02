@@ -25,7 +25,7 @@ test('checkout', async ({ page }) => {
 
 ```ts
 test('approval', async () => {
-  await pb('Alice navigates to "/orders", then Alice clicks every "Approve" Button');    // actors.yaml
+  await pb('User Alice navigates to "/orders", then User Alice clicks every "Approve" Button');    // actors.yaml
   await pb('in the "Orders" Table, ensure the number of Rows is at least 2');
   await pb('click the Button where "bg~#d32f2f<12 AND NOT text=Cancel"');               // query language
   await pb('save the "Order ID" Text as "id"', { name: 'createOrder' });
