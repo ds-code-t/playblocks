@@ -1,7 +1,7 @@
 import { join, relative, resolve } from 'node:path';
 import { resultsDir } from '../record-tools/index.ts';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
-import { overlapOp, queryOp, xrefOp } from './query.ts';
+import { overlapOp, queryOp, stepsOp, xrefOp } from './query.ts';
 import { buildSite, serveDashboard } from './site.ts';
 
 const tags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' } as const;
@@ -58,4 +58,4 @@ export const serveOp = defineOp({
   },
 });
 
-export const ops: OpDef[] = [buildOp, openOp, serveOp, queryOp, xrefOp, overlapOp];
+export const ops: OpDef[] = [buildOp, openOp, serveOp, queryOp, stepsOp, xrefOp, overlapOp];

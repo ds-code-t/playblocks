@@ -36,6 +36,8 @@ export const queryOp = defineOp({
     title: { type: 'string', desc: 'title contains' },
     entity: { type: 'string', desc: 'kind=id, or an id' },
     tag: { type: 'string' },
+    kind: { type: 'string', desc: 'runs with a step of this kind (service, ...)' },
+    stepTag: { type: 'string', desc: 'runs with a step carrying this tag' },
     error: { type: 'string', desc: 'error text contains' },
     launch: { type: 'string', desc: 'launch id (or its start)' },
     max: { type: 'number', default: 20, desc: 'runs to return' },
@@ -46,6 +48,8 @@ export const queryOp = defineOp({
       title?: string;
       entity?: string;
       tag?: string;
+      kind?: string;
+      stepTag?: string;
       error?: string;
       launch?: string;
       max: number;
@@ -60,6 +64,9 @@ export const queryOp = defineOp({
       if (i.title) where.push('r.title LIKE ?') && p.push(`%${i.title}%`);
       if (i.launch) where.push('r.launch LIKE ?') && p.push(`${i.launch}%`);
       if (i.tag) where.push('r.id IN (SELECT run FROM tags WHERE tag = ?)') && p.push(i.tag);
+      if (i.kind) where.push('r.id IN (SELECT run FROM stepmeta WHERE kind = ?)') && p.push(i.kind);
+      if (i.stepTag)
+        where.push('r.id IN (SELECT run FROM stepmeta WHERE tags LIKE ?)') && p.push(`%"${i.stepTag}"%`);
       if (i.error) where.push('r.id IN (SELECT run FROM errors WHERE msg LIKE ?)') && p.push(`%${i.error}%`);
       if (i.entity) {
         const [kind, id] = i.entity.includes('=') ? i.entity.split('=', 2) : [undefined, i.entity];
@@ -242,6 +249,53 @@ export const overlapOp = defineOp({
         if (out.length >= i.max) break;
       }
       return out;
+    } finally {
+      db.close();
+    }
+  },
+});
+
+export const stepsOp = defineOp({
+  name: 'dashboard.steps',
+  summary:
+    'Steps by kind, tag or name (the declaring steps themselves; --inside lists the steps nested in them)',
+  tags: READ,
+  params: {
+    kind: { type: 'string' },
+    tag: { type: 'string' },
+    name: { type: 'string' },
+    inside: { type: 'boolean', desc: 'list the steps inside the matching steps instead' },
+    max: { type: 'number', default: 50 },
+  },
+  async run(i: { kind?: string; tag?: string; name?: string; inside?: boolean; max: number }, ctx) {
+    const db = await openIndex(ctx);
+    try {
+      const where: string[] = [];
+      const p: unknown[] = [];
+      if (i.kind) where.push('m.kind = ?') && p.push(i.kind);
+      if (i.tag) where.push('m.tags LIKE ?') && p.push(`%"${i.tag}"%`);
+      if (i.name) where.push('m.name = ?') && p.push(i.name);
+      const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
+      const marks = db
+        .prepare(`SELECT m.run, m.step, m.title, m.name, m.kind, m.tags FROM stepmeta m ${w} LIMIT ?`)
+        .all(...p, Math.max(0, i.max)) as {
+        run: string;
+        step: string;
+        title: string;
+        name: string;
+        kind: string;
+        tags: string;
+      }[];
+      if (!i.inside) return marks.map((m) => ({ ...m, tags: JSON.parse(m.tags || '[]') as string[] }));
+      // Steps nested inside a matching step: their path starts with its path.
+      const out: unknown[] = [];
+      for (const m of marks) {
+        const rows = db
+          .prepare('SELECT run, path, title, ok, err FROM steps WHERE run = ? AND path LIKE ? ORDER BY idx')
+          .all(m.run, `${m.step} > %`);
+        out.push(...rows);
+      }
+      return out.slice(0, i.max);
     } finally {
       db.close();
     }

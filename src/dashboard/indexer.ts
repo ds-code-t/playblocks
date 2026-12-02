@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { type Description, formatDescription } from '../describe/index.ts';
 import { listLaunches, listRecords } from '../record-tools/index.ts';
 
-export const SCHEMA_VERSION = '2';
+export const SCHEMA_VERSION = '3';
 
 export const SCHEMA = `
 CREATE TABLE launches (id TEXT PRIMARY KEY, started_at TEXT, ended_at TEXT, status TEXT, commit_sha TEXT, branch TEXT, dirty INTEGER,
@@ -22,6 +22,7 @@ CREATE TABLE calls (run TEXT, at INTEGER, name TEXT, protocol TEXT, effect TEXT,
 CREATE TABLE attachments (run TEXT, idx INTEGER, name TEXT, file TEXT, type TEXT);
 CREATE TABLE tags (run TEXT, tag TEXT);
 CREATE TABLE targets (run TEXT, idx INTEGER, sid TEXT, verb TEXT, cat TEXT, name TEXT, target TEXT);
+CREATE TABLE stepmeta (run TEXT, step TEXT, title TEXT, name TEXT, kind TEXT, tags TEXT);
 CREATE TABLE indexed (launch TEXT PRIMARY KEY, sig TEXT);
 CREATE TABLE meta (k TEXT PRIMARY KEY, v TEXT);
 CREATE INDEX runs_launch ON runs(launch);
@@ -34,7 +35,17 @@ CREATE INDEX errors_scope ON errors(scope);
 CREATE INDEX targets_name ON targets(name);
 `;
 
-const CHILD_TABLES = ['steps', 'entities', 'errors', 'logs', 'calls', 'attachments', 'tags', 'targets'];
+const CHILD_TABLES = [
+  'steps',
+  'entities',
+  'errors',
+  'logs',
+  'calls',
+  'attachments',
+  'tags',
+  'targets',
+  'stepmeta',
+];
 
 type Db = {
   exec(sql: string): void;
@@ -110,6 +121,7 @@ function insertLaunch(
   const A = ins('attachments', 5);
   const T = ins('tags', 2);
   const P = ins('targets', 7);
+  const M2 = ins('stepmeta', 6);
   let entities = 0;
   let errors = 0;
   const runs = listRecords(resultsDir, l.id).filter((r) => r.launch === l.id);
@@ -162,6 +174,18 @@ function insertLaunch(
     }
     for (const g of r.logs) G.run(r.id, g.at, nul(g.level), g.msg, g.step);
     for (const ev of r.events) {
+      if (ev.type === 'step') {
+        // Step kind, tags and name (data-model decision 20): on the declaring step only.
+        M2.run(
+          r.id,
+          nul(ev.step),
+          nul(ev.title),
+          nul(ev.name ?? ev.id),
+          nul(ev.kind),
+          JSON.stringify(ev.tags ?? []),
+        );
+        continue;
+      }
       if (ev.type !== 'call') continue;
       const res = ev.response as { status?: number } | undefined;
       C.run(
