@@ -137,4 +137,10 @@ A separate review read the whole change set cold. Everything below was fixed, te
   - Referencing by path as well as by key: a configurable data root (Node has no standard resources folder), `file:path/to/x.yaml#a.b` for an explicit file (exists today), and possibly the whole data root as one nested object by folder (`data.users.admin`). Folders are not part of short keys today (decided earlier); to revisit.
 - **18 (no browser to act in): locked.** A step that says where to go (`navigate to "https://..."`, `navigate to the "CRM" App`, `User Alice logs in to ...`) opens a browser when none is open, since it knows the destination. Any other step with no browser fails with a clear error (ask for `{ page }`, or start with `open a new Browser`); nothing is guessed.
 - **Where a login or navigation goes (locked):** the target of `logs in to` / `navigate to` is any value: a literal URL, a key, a file path (`file:apps/crm.yaml#prod`), a tree path, or a template. A login uses the current user's default credentials and profile from the user's information unless the target or the step gives others.
-- Items 37, 38 and 50 to 53 still to go through.
+- **37 (`file:`) and references in general: locked.** One universal way to reference data, the same in text and in blocks (a dropdown for the kind, a tree to click into, or a text field):
+  - plain (the default) is a tree path: the data folder compiled into one nested object, folders and file names (without extension) as names: `{{users.admin.name}}`;
+  - `key:` is a key declared in a file with `$key`, unique across the project: `{{key:adminUser.name}}`;
+  - `file:` is always a real file path from the data folder, forward slashes, with the extension, and `#` reaches inside: `{{file:data/users.yaml#admin.name}}`; no guessing between file and key;
+  - or a literal value. A typed value is text by default and can be switched to a number or another type.
+  - Consequence to handle in the build: `file:` was also the pin for the files layer (`{{file:x}}`, `{{run,file:x}}`); that pin gets another name.
+- Items 38 and 50 to 53 still to go through.
