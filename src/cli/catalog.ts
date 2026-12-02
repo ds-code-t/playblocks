@@ -46,6 +46,8 @@ export const PREFIX_OWNER: Record<string, string> = {
   network: 'agent',
   logs: 'agent',
   host: 'agent',
+  step: 'agent',
+  page: 'agent',
   mcp: 'mcp',
   dashboard: 'dashboard',
   xref: 'dashboard',

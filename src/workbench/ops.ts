@@ -1,12 +1,13 @@
 // Workbench operations: spec files as blocks, and collaboration tools. Every tool is a
 // registry operation, so agents reach it through the CLI and MCP and the person through
 // the GUI. None of them is available to finished tests (no "library" tag).
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { locate, revealNode, type Session, type SessionManager, sessionsOf } from '../agent/index.ts';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../registry/index.ts';
 import { CATALOG, type Collab, type Placement, type PlacementKind } from './collab.ts';
 import { blockLabel, emitSpec, importedComponents, parseSpec, type SpecModel } from './spec.ts';
+import { openWindow } from './window.ts';
 
 const SPEC_READ: OpTags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' };
 const SPEC_WRITE: OpTags = { ...SPEC_READ, effect: 'write' };
@@ -178,6 +179,23 @@ export const chatSend = defineOp({
     }
     const msg = await c.say('agent', i.text, i.file ? resolve(ctx.cwd, i.file) : undefined);
     return { id: msg.id };
+  },
+});
+
+export const chatOpen = defineOp({
+  name: 'chat.open',
+  summary:
+    'Open the chat in its own app window (for desktop work and pages that should stay untouched); it can float on top of other windows',
+  tags: COLLAB,
+  host: 'session',
+  params: { window: { type: 'string', enum: ['app', 'tab', 'none'], default: 'app' } },
+  async run(i: { window: 'app' | 'tab' | 'none' }, ctx) {
+    collabOf(ctx);
+    const h = ctx.services.hostInfo as { port: number; token: string } | undefined;
+    if (!h?.port) throw new PbError('E_STATE', 'the chat window is served by the Workbench');
+    const url = `http://127.0.0.1:${h.port}/chat?t=${h.token}`;
+    const opened = i.window === 'none' ? 'none' : await openWindow(url, ctx.cwd, i.window);
+    return { url, opened };
   },
 });
 
@@ -596,6 +614,28 @@ const GUI_ONLY: OpTags = {
   effect: 'write',
 };
 
+export const chatShare = defineOp({
+  name: 'chat.share',
+  summary: 'The person shares a picture of a window or the screen with the agent (chat window)',
+  tags: GUI_ONLY,
+  host: 'session',
+  params: {
+    data: { type: 'string', required: true, desc: 'base64 PNG' },
+    name: { type: 'string', default: 'screen.png' },
+  },
+  async run(i: { data: string; name: string }, ctx) {
+    const c = collabOf(ctx);
+    const dir = join(ctx.cwd, '.playblocks', 'uploads');
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, `${Date.now()}-${basename(i.name).replace(/[^\w.-]/g, '_')}`);
+    writeFileSync(file, Buffer.from(i.data, 'base64'));
+    const rel = relative(ctx.cwd, file).replaceAll(sep, '/');
+    await c.say('person', `Shared the screen: ${rel}`);
+    c.log('screen', { file: rel });
+    return { file: rel };
+  },
+});
+
 export const chatPerson = defineOp({
   name: 'chat.person',
   summary: 'The person sends a chat message (Workbench GUI and chat window)',
@@ -655,6 +695,8 @@ export const recorded = defineOp({
 
 export const ops: OpDef[] = [
   chatPerson,
+  chatShare,
+  chatOpen,
   chatAnswer,
   chatMarkRead,
   questionsOpen,

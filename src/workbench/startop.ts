@@ -1,6 +1,6 @@
-import { spawn } from 'node:child_process';
 import { defineOp, type OpDef, type Registry } from '../registry/index.ts';
 import { startWorkbench } from './server.ts';
+import { openWindow } from './window.ts';
 
 export const workbenchOp = defineOp({
   name: 'workbench',
@@ -9,22 +9,19 @@ export const workbenchOp = defineOp({
   params: {
     port: { type: 'number', default: 0 },
     human: { type: 'boolean', desc: 'limit the GUI to human mode' },
-    open: { type: 'boolean', default: true, desc: 'open the browser tab' },
+    open: { type: 'boolean', default: true, desc: 'open the Workbench window' },
+    window: {
+      type: 'string',
+      enum: ['app', 'tab'],
+      default: 'app',
+      desc: 'app: a Chrome or Edge app window (no tabs or address bar); tab: a normal browser tab',
+    },
   },
-  async run(i: { port: number; human?: boolean; open: boolean }, ctx) {
+  async run(i: { port: number; human?: boolean; open: boolean; window: 'app' | 'tab' }, ctx) {
     const load = ctx.services.loadRegistry as () => Promise<Registry>;
     const wb = await startWorkbench({ cwd: ctx.cwd, registry: await load(), port: i.port, human: i.human });
     process.stderr.write(`PlayBlocks Workbench: ${wb.url}\n`);
-    if (i.open) {
-      const cmd = process.platform === 'win32' ? 'cmd' : process.platform === 'darwin' ? 'open' : 'xdg-open';
-      const args = process.platform === 'win32' ? ['/c', 'start', '', wb.url] : [wb.url];
-      try {
-        // windowsHide hides only the helper cmd window on Windows; the browser opens as usual.
-        spawn(cmd, args, { stdio: 'ignore', detached: true, windowsHide: true })
-          .on('error', () => {})
-          .unref();
-      } catch {}
-    }
+    if (i.open) await openWindow(wb.url, ctx.cwd, i.window);
     // Runs until Ctrl+C, a signal, or `playblocks host stop` (POST /stop with the token, which also
     // works on Windows, where a signal ends the process before the session browsers are closed).
     let onSignal = (): void => {};

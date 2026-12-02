@@ -24,8 +24,13 @@ window.pbApi = (() => {
 
   /** Chat panel shared by the Workbench and the separate chat window. */
   function chat(root) {
-    const $ = (s) => root.querySelector(s);
+    // Elements are looked up once, so the panel keeps working when it moves to a floating window.
+    const els = {};
+    for (const id of ['chat', 'questions', 'chat-text', 'chat-send'])
+      els[`#${id}`] = root.querySelector(`#${id}`);
+    const $ = (s) => els[s] ?? root.querySelector(s);
     let messages = [];
+    let lastQuestions = 0;
     const render = () => {
       $('#chat').innerHTML = messages
         .map(
@@ -40,6 +45,10 @@ window.pbApi = (() => {
     };
     const renderQuestions = async () => {
       const qs = await call('chat.questions').catch(() => []);
+      // A new question while the window is in the background: tell the person.
+      if (qs.length > lastQuestions && document.visibilityState !== 'visible')
+        notify('The agent has a question', qs.at(-1)?.text);
+      lastQuestions = qs.length;
       $('#questions').innerHTML = qs
         .map(
           (q) =>
@@ -56,16 +65,18 @@ window.pbApi = (() => {
         )
         .join('');
     };
-    root.addEventListener('click', (e) => {
+    const clicks = (e) => {
       const a = e.target.closest('[data-answer]');
       if (a) call('chat.answer', { qid: a.dataset.qid, value: a.dataset.answer }).then(renderQuestions);
       const s = e.target.closest('[data-submit]');
       if (s)
         call('chat.answer', {
           qid: s.dataset.submit,
-          value: root.querySelector(`[data-qinput="${s.dataset.submit}"]`).value,
+          value: $('#questions').querySelector(`[data-qinput="${s.dataset.submit}"]`).value,
         }).then(renderQuestions);
-    });
+    };
+    // Listen on the elements themselves: a floating window is another document.
+    $('#questions').addEventListener('click', clicks);
     const send = () => {
       const t = $('#chat-text').value.trim();
       if (!t) return;
@@ -77,7 +88,11 @@ window.pbApi = (() => {
     return {
       onEvent(e) {
         if (e.type === 'state') {
+          const before = messages.filter((m) => m.from === 'agent').length;
           messages = e.messages;
+          const fresh = messages.filter((m) => m.from === 'agent');
+          if (fresh.length > before && before && document.visibilityState !== 'visible')
+            notify('Message from the agent', fresh.at(-1).text);
           render();
         }
         if (e.type === 'read') {
@@ -89,5 +104,53 @@ window.pbApi = (() => {
       renderQuestions,
     };
   }
-  return { call, events, esc, chat };
+  /** A system notification, when the person allowed them (Web Notifications). */
+  function notify(title, body) {
+    try {
+      if (window.Notification?.permission === 'granted')
+        new Notification(title, { body: String(body ?? '') });
+    } catch {}
+  }
+
+  /**
+   * Float the chat in an always-on-top window (Document Picture-in-Picture, Chrome and Edge
+   * 116+). The panel moves into it and comes back when it closes.
+   */
+  async function float(panel) {
+    if (!('documentPictureInPicture' in window)) throw new Error('floating windows need Chrome or Edge 116+');
+    const pip = await window.documentPictureInPicture.requestWindow({ width: 380, height: 560 });
+    for (const s of document.querySelectorAll('link[rel="stylesheet"], style'))
+      pip.document.head.append(s.cloneNode(true));
+    const home = panel.parentNode;
+    const next = panel.nextSibling;
+    pip.document.body.append(panel);
+    document.body.dataset.floating = '1';
+    pip.addEventListener('pagehide', () => {
+      home.insertBefore(panel, next);
+      delete document.body.dataset.floating;
+    });
+    return pip;
+  }
+
+  /** Share a window or the screen with the agent: one frame, sent as a picture (getDisplayMedia). */
+  async function shareScreen() {
+    const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+    try {
+      const video = document.createElement('video');
+      video.srcObject = stream;
+      video.muted = true;
+      await video.play();
+      await new Promise((r) => requestAnimationFrame(r));
+      const c = document.createElement('canvas');
+      c.width = video.videoWidth;
+      c.height = video.videoHeight;
+      c.getContext('2d').drawImage(video, 0, 0);
+      const data = c.toDataURL('image/png').split(',')[1];
+      return call('chat.share', { data, name: 'screen.png' });
+    } finally {
+      for (const t of stream.getTracks()) t.stop();
+    }
+  }
+
+  return { call, events, esc, chat, notify, float, shareScreen };
 })();

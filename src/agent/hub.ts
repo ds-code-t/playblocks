@@ -29,6 +29,11 @@ export class Hub {
   readonly #waiters = new Set<() => void>();
   readonly #clients = new Set<{ res: ServerResponse; topics?: string[] }>();
   #seq = 0;
+  /**
+   * Pages an agent generated for the person (a form, a comparison, a report), served under
+   * /pages/<name> with their own token. They can only call registry ops and read the stream.
+   */
+  readonly pages = new Map<string, { html: string; token: string }>();
   /** What a new stream subscriber is sent first, per topic (such as the Workbench's current state). */
   readonly greet = new Map<string, () => Record<string, unknown>>();
 

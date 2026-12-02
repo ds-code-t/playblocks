@@ -103,12 +103,49 @@ export function createHost(
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? '/', 'http://x');
+      // A generated page runs in a sandbox (an opaque origin) and holds only its page token,
+      // which reaches /invoke (human-mode ops) and /events, nothing else.
+      const given = tokenOf(req, url);
+      const pageToken = !!given && given !== token && [...hub.pages.values()].some((p) => p.token === given);
+      if (pageToken) res.setHeader('access-control-allow-origin', '*');
+      if (req.method === 'OPTIONS' && (url.pathname === '/invoke' || url.pathname === '/events')) {
+        res
+          .writeHead(204, {
+            'access-control-allow-origin': '*',
+            'access-control-allow-methods': 'POST, GET',
+            'access-control-allow-headers': 'content-type, x-pb-token',
+          })
+          .end();
+        return;
+      }
       if (req.method === 'GET' && url.pathname === '/events') {
-        if (tokenOf(req, url) !== token) {
+        if (given !== token && !pageToken) {
           res.writeHead(403).end();
           return;
         }
         hub.stream(req, res, url);
+        return;
+      }
+      if (req.method === 'GET' && url.pathname.startsWith('/pages/')) {
+        const p = hub.pages.get(decodeURIComponent(url.pathname.slice('/pages/'.length)));
+        if (!p || url.searchParams.get('pt') !== p.token) {
+          res.writeHead(403, { 'content-type': 'text/plain' }).end('This page is not available.');
+          return;
+        }
+        const base = `http://127.0.0.1:${address.port}`;
+        const boot = `<script>window.PB=${JSON.stringify({ token: p.token, base, surface: 'gui-human' })};
+window.pb={call:async(op,input={})=>{const r=await fetch(PB.base+'/invoke',{method:'POST',headers:{'content-type':'application/json','x-pb-token':PB.token},body:JSON.stringify({op,input,opts:{surface:PB.surface}})});return r.json();},
+events:(on,topics='person')=>{const e=new EventSource(PB.base+'/events?t='+PB.token+'&topics='+topics);e.onmessage=(m)=>on(JSON.parse(m.data));return e;}};</script>`;
+        const html = /<head[^>]*>/i.test(p.html)
+          ? p.html.replace(/<head[^>]*>/i, (h) => h + boot)
+          : boot + p.html;
+        res
+          .writeHead(200, {
+            'content-type': 'text/html; charset=utf-8',
+            'cache-control': 'no-store',
+            'content-security-policy': `sandbox allow-scripts allow-forms allow-modals allow-downloads; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src ${base}/invoke ${base}/events`,
+          })
+          .end(html);
         return;
       }
       for (const m of mounts) {
@@ -123,12 +160,14 @@ export function createHost(
         if (await m.handle(req, res, url)) return;
       }
       if (opts.extra && (await opts.extra(req, res))) return;
-      if (req.method === 'POST' && req.url === '/invoke') {
-        if (req.headers['x-pb-token'] !== token) {
+      if (req.method === 'POST' && url.pathname === '/invoke') {
+        if (req.headers['x-pb-token'] !== token && !pageToken) {
           res.writeHead(403).end();
           return;
         }
         const r = JSON.parse(await body(req)) as InvokeRequest;
+        // Generated pages act as the person in human mode, whatever they ask for.
+        if (pageToken) r.opts = { ...r.opts, surface: 'gui-human' };
         const env = await invoke(registry, r.op, r.input, {
           ...r.opts,
           surface: surfaceByName(r.opts.surface),

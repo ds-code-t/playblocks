@@ -370,7 +370,8 @@ Done when: the Notepad check passes on Dan's PC.
 - Generated pages: an agent's one-off page is served under the session token, reads and writes only through registry ops, and is removed when the session ends.
 - `pb()` steps on desktop targets: the step's context selects the Windows driver.
 - More database adapters for service calls, each one behind the adapter interface, with permissive licenses only.
-- Targeted tests:
+- Built 2026-12-02, except more database adapters: each needs a database driver (such as `pg` or `mysql2`) and a database server to test against, so they wait for Dan's choice of databases. Decisions: `playblocks workbench` opens an app window by default (`--window tab` for a tab); `chat.open` opens the chat window; the chat window floats with Document Picture-in-Picture, shares one frame of a window or the screen with the agent (`chat.share`, event `screen`), and notifies when a message or question arrives while it is in the background; generated pages (`page.publish`, `page.remove`) are sandboxed (an opaque origin) with a page token and a CSP whose `connect-src` allows only `/invoke` and `/events`, and act in human mode; sentences run on any driver through the snapshot engine with the `step` op (`runOnDriver`), which is how `pb()` sentences run on desktop targets.
+- Targeted tests (`src/workbench/window.test.ts`, `src/workbench/browserui.e2e.ts`); the desktop checks below are attended:
   - A desktop session guided from the floating chat.
   - A generated page cannot reach a non-registry URL.
   - A desktop `pb()` step on the Windows driver (attended check on Dan's PC).
@@ -385,6 +386,8 @@ Done when: the Notepad check passes on Dan's PC.
 
 - Phase 8: run the Windows driver's PowerShell backend on a real Windows machine with Notepad (start, snap, type, menu click, close).
 - Phase 9: publish the dashboard to GitHub Pages (needs Dan's approval and Pages enabled in the repository settings).
+- Phase 20: on Windows, guide a desktop session from the floating chat, and run a `step` sentence on Notepad through the Windows driver (`playblocks step 'enter "hello" into the "Text editor" Document'`).
+- Waiting for Dan's decisions: Phase 16 (private Git refs in the consumer's repository; branch naming), Phase 18 dependencies (Lit, Floating UI, @babel/parser, CodeMirror 6), a YAML parser for YAML data blocks (Phase 19), and which databases to add adapters for (Phase 20).
 
 ## Later
 

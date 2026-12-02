@@ -10,14 +10,29 @@
 </head>
 <body>
 <h1>PlayBlocks chat</h1>
+<div class="row tools">
+  <button id="chat-float" type="button" hidden title="Keep the chat on top of other windows">Float on top</button>
+  <button id="chat-screen" type="button" hidden title="Send the agent a picture of a window or the screen">Share screen</button>
+  <button id="chat-notify" type="button" hidden>Allow notifications</button>
+</div>
+<div id="chat-panel">
 <div id="chat"></div>
 <div id="questions"></div>
 <div class="row"><input id="chat-text" placeholder="Message the agent"><button id="chat-send" type="button">Send</button></div>
+</div>
 <script src="api.js"></script>
 <script>
-  const chat = window.pbApi.chat(document);
-  window.pbApi.events((e) => chat.onEvent(e));
+  const api = window.pbApi;
+  const chat = api.chat(document);
+  api.events((e) => chat.onEvent(e));
   chat.renderQuestions();
+  const $ = (s) => document.querySelector(s);
+  $('#chat-float').hidden = !('documentPictureInPicture' in window);
+  $('#chat-float').onclick = () => api.float($('#chat-panel')).catch((e) => alert(e.message));
+  $('#chat-screen').hidden = !navigator.mediaDevices?.getDisplayMedia;
+  $('#chat-screen').onclick = () => api.shareScreen().catch(() => {});
+  $('#chat-notify').hidden = !window.Notification || Notification.permission !== 'default';
+  $('#chat-notify').onclick = () => Notification.requestPermission().then(() => ($('#chat-notify').hidden = true));
   document.body.dataset.ready = '1';
 </script>
 </body>

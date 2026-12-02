@@ -1,4 +1,5 @@
 // Agent operations over live sessions, the session manager, and the local session host.
+import { stepOp } from './drivestep.ts';
 import { hostOps } from './hostops.ts';
 import { ops as agentOps } from './ops.ts';
 
@@ -25,4 +26,5 @@ export {
 export { Hub, type HubEvent, type WaitOptions } from './hub.ts';
 export { locate, revealNode, sessionsOf } from './ops.ts';
 export { type LogEntry, type NetEntry, type Session, SessionManager, type StartOptions } from './sessions.ts';
-export const ops = [...agentOps, ...hostOps];
+export { runOnDriver } from './drivestep.ts';
+export const ops = [...agentOps, ...hostOps, stepOp];
