@@ -143,4 +143,5 @@ A separate review read the whole change set cold. Everything below was fixed, te
   - `file:` is always a real file path from the data folder, forward slashes, with the extension, and `#` reaches inside: `{{file:data/users.yaml#admin.name}}`; no guessing between file and key;
   - or a literal value. A typed value is text by default and can be switched to a number or another type.
   - Consequence to handle in the build: `file:` was also the pin for the files layer (`{{file:x}}`, `{{run,file:x}}`); that pin gets another name.
-- Items 38 and 50 to 53 still to go through.
+- **38 (history and indexes): changed, locked.** A saved top-level name is always one flat list: each save adds to it, and saving a list adds its items one by one. A separate step in plain English, `save ... as one entry` (a choice on the save block), adds a whole list as a single item. `{{orderId}}` is the latest value and `{{orderId[0]}}` always indexes that list (zero-based in text, like JSON); nested paths index inside a value. The blocks show business numbering, `#1` for the first item, with a toggle for the raw form. This replaces last night's rule that a saved list stays one entry and that `[0]` meant history only for step and test saves (items 38 and 58).
+- Items 50 to 53 still to go through.
