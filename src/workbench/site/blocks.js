@@ -127,6 +127,7 @@ window.pbBlocks = (() => {
           options: [
             ['JSON', 'json'],
             ['XML', 'xml'],
+            ['YAML', 'yaml'],
           ],
         },
         { type: 'field_input', name: 'NAME', text: 'payload' },
@@ -315,7 +316,7 @@ window.pbBlocks = (() => {
           kind: 'data',
           name: f('NAME'),
           format: f('FORMAT'),
-          text: d.text ?? (f('FORMAT') === 'json' ? '{}' : '<root/>'),
+          text: d.text ?? ({ json: '{}', yaml: '\nkey: value\n' }[f('FORMAT')] || '<root/>'),
           ...(d.exported ? { exported: true } : {}),
         });
       default:

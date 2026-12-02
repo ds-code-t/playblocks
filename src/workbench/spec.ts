@@ -33,7 +33,7 @@ export type Block =
     })
   | (Container & { kind: 'loop'; keyword: 'for' | 'while'; head_: string })
   | (Container & { kind: 'if'; cond: string; else?: Block[]; elseHead?: string; elseTail?: string })
-  | (Base & { kind: 'data'; name: string; format: 'json' | 'xml'; text: string; exported?: boolean })
+  | (Base & { kind: 'data'; name: string; format: 'json' | 'xml' | 'yaml'; text: string; exported?: boolean })
   | (Base & { kind: 'call'; name: string; args: string; saveAs?: string })
   | (Base & { kind: 'code'; code: string });
 
@@ -225,6 +225,7 @@ const RE = {
   closeTest: /^\}\s*\)\s*;?\s*$/,
   data: /^(export\s+)?const\s+(\w+)\s*=\s*([[{][\s\S]*[\]}])\s*;?\s*$/,
   xml: /^(export\s+)?const\s+(\w+)\s*=\s*`(\s*<[^`]*)`\s*;?\s*$/,
+  yaml: /^(export\s+)?const\s+(\w+)\s*=\s*yaml`([^`]*)`\s*;?\s*$/,
 };
 
 export function parseStatement(stmt: string): Block {
@@ -395,6 +396,12 @@ export function parseStatement(stmt: string): Block {
         );
       } catch {}
     }
+    if ((m = RE.yaml.exec(code)) && !m[3].includes('${')) {
+      return container(
+        { kind: 'data', name: m[2], format: 'yaml', text: m[3], ...(m[1] ? { exported: true } : {}) },
+        stmt,
+      );
+    }
     if ((m = RE.xml.exec(code)) && !m[3].includes('${')) {
       return container(
         { kind: 'data', name: m[2], format: 'xml', text: m[3], ...(m[1] ? { exported: true } : {}) },
@@ -539,7 +546,8 @@ export function emitBlock(b: Block, depth: number): string {
         const text = JSON.stringify(JSON.parse(b.text), null, 2).replace(/\n/g, `\n${ind}`);
         return `${nl}${exp}const ${b.name} = ${text};`;
       }
-      return `${nl}${exp}const ${b.name} = \`${b.text.replace(/`/g, '\\`')}\`;`;
+      const tag = b.format === 'yaml' ? 'yaml' : '';
+      return `${nl}${exp}const ${b.name} = ${tag}\`${b.text.replace(/`/g, '\\`')}\`;`;
     }
     default:
       break;

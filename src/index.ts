@@ -17,6 +17,7 @@ export {
   Scope,
   type StepOptions,
   step,
+  yaml,
 } from './data/index.ts';
 export { type Category, registerCategory } from './describe/index.ts';
 export {

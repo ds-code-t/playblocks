@@ -363,7 +363,7 @@ Decided with Dan on 2026-12-02. It replaces the earlier idea of hidden Git commi
 - YAML data blocks beside JSON and XML.
 - Component-call blocks: a call to a project `component` shows as a block with its arguments.
 - The grammar's phrase table is exposed to the phrase-row editor, which reads it directly.
-- Built 2026-12-02, except YAML data blocks: they need a YAML parser (a new runtime dependency, such as `yaml`, ISC), which waits for Dan's approval with the Phase 18 dependencies. Decisions: a call is a component-call block when it awaits a component defined in the file or imported from the project's own files (relative imports, aliases followed); the phrase table is `PHRASES` in the steps grammar plus project `defineStep` patterns, served by the `phrases` op.
+- Built 2026-12-02. YAML data blocks followed once Dan approved `yaml` (ISC): `const x = yaml\`...\``, parsed at run time by the `yaml` tag (the parser loads only when used, and shared indentation is removed), and checked by `spec.save`. Decisions: a call is a component-call block when it awaits a component defined in the file or imported from the project's own files (relative imports, aliases followed); the phrase table is `PHRASES` in the steps grammar plus project `defineStep` patterns, served by the `phrases` op.
 - Targeted tests (`src/workbench/spec.test.ts`, `src/steps/grammar.test.ts`, `src/workbench/editor.e2e.ts`):
   - Round trips for each new block.
   - The phrase editor offers every grammar phrase.

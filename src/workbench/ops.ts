@@ -4,6 +4,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { locate, revealNode, type Session, type SessionManager, sessionsOf } from '../agent/index.ts';
+import { yaml } from '../data/index.ts';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../registry/index.ts';
 import { CATALOG, type Collab, type Placement, type PlacementKind } from './collab.ts';
 import { blockLabel, emitSpec, importedComponents, parseSpec, type SpecModel } from './spec.ts';
@@ -109,6 +110,21 @@ export const specSave = defineOp({
   tags: SPEC_WRITE,
   params: { file: { type: 'string', required: true, pos: 0 }, model: { type: 'json', required: true } },
   run(i: { file: string; model: SpecModel }, ctx) {
+    // Data blocks must parse before they are written.
+    const check = (bs: SpecModel['blocks']) => {
+      for (const b of bs) {
+        if (b.kind === 'data' && b.format === 'yaml') {
+          try {
+            yaml(b.text);
+          } catch (e) {
+            throw new PbError('E_INPUT', `YAML data "${b.name}": ${(e as Error).message}`);
+          }
+        }
+        if ('body' in b) check(b.body);
+        if (b.kind === 'if' && b.else) check(b.else);
+      }
+    };
+    check(i.model.blocks);
     const text = emitSpec(i.model);
     const p = safePath(ctx.cwd, i.file);
     const before = existsSync(p) ? readFileSync(p, 'utf8') : '';

@@ -7,6 +7,7 @@ import { main } from '../cli/index.ts';
 import type { Envelope } from '../registry/index.ts';
 import { type Block, emitSpec, importedComponents, parseSpec, splitStatements } from './index.ts';
 import { isInside } from './ops.ts';
+import { yaml } from '../data/index.ts';
 
 const fixture = readFileSync(join(import.meta.dirname, 'fixtures', 'shop.spec.ts'), 'utf8');
 const find = (bs: Block[], pred: (b: Block) => boolean): Block | undefined => {
@@ -217,4 +218,26 @@ test('components imported from the project are found by name and alias', () => {
     ),
     ['signIn'],
   );
+});
+
+test('YAML data blocks round-trip, parse at run time, and are checked on save', async (t) => {
+  const src =
+    "import { yaml } from 'playblocks';\n\nconst users = yaml`\n  - name: Ava\n    role: admin\n`;\n";
+  const m = parseSpec(src);
+  const d = m.blocks.find((b) => b.kind === 'data') as { format: string; name: string; text: string };
+  assert.deepEqual([d.format, d.name], ['yaml', 'users']);
+  assert.equal(emitSpec(m), src);
+  assert.deepEqual(yaml(d.text), [{ name: 'Ava', role: 'admin' }]);
+  d.text = '\n  - name: Bo\n';
+  (d as { sig?: string }).sig = 'edited';
+  assert.ok(emitSpec(m).includes('const users = yaml`\n  - name: Bo\n`;'));
+  const dir = tempDir(t, 'pb-yaml-');
+  d.text = 'a: [1, 2';
+  const e: Envelope = await main(['spec', 'save', 'x.spec.ts', '--model', JSON.stringify(m)], {
+    out: () => {},
+    cwd: dir,
+    env: {},
+  });
+  assert.equal(e.err?.code, 'E_INPUT');
+  assert.match(e.err!.msg, /YAML data "users"/);
 });
