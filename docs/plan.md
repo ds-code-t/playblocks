@@ -409,7 +409,7 @@ Added 2026-12-02 when Dan locked both proposals. The decisions at the end of eac
 6. Desktop: color and image on UI Automation snapshots. Tests: offline fixtures, then an attended Windows check.
 7. Query and category blocks (decisions 7 and 8): AND NOT / OR NOT with the size warning, the fixed binding order, and Workbench blocks for operands, AND/OR groups, NOT and `>>` stages with live counts, writing the same text query; categories and named selectors edited as blocks. Tests: precedence table, the warning, a typed query round-tripping through blocks byte-for-byte, live counts on a fixture page.
 
-### Phase 23: Data model (`docs/proposals/data-model.md`, decisions 1 to 17)
+### Phase 23: Data model (`docs/proposals/data-model.md`, decisions 1 to 20)
 
 1. Key catalog: any YAML/JSON file is data keyed by file name (ignore list; `.call`, `.flow`, `.selectors`; in-file `key:`; duplicate-key error naming both files). Tests: discovery with moved folders, duplicates, a plain `npx playwright test` with no `.playblocks/` resolving a file key.
 2. The value expression and lookup: one store through the layers (override, step and parents, test, run, files, template default); layer prefixes and custom layer lists; typed values (text, number, true/false, null, list, object, reference, function) that nest; pipe modifiers as shorthand for functions; history picks (latest by default, `all`, positions, non-empty, first number, `default`); one escaping rule; errors for unknown modifiers, bad escapes and failed conversions at save or check time. Tests: parser table, layer order, history, escaping, conversions, explain naming the answering layer.
@@ -419,6 +419,7 @@ Added 2026-12-02 when Dan locked both proposals. The decisions at the end of eac
 6. Log view: the run shown with the spec's blocks, each pill toggling between template and resolved value, live during a run, jump to the step that set a value, earlier entries and an earlier run for comparison. Tests: e2e on a recorded run and a live run.
 7. Editing data files (YAML/JSON writers keeping comments; `keys rename` with a dry run) and key usage and history in the dashboard and library. Tests: byte-for-byte untouched files, rename across specs and data.
 8. Steps chosen at run time and the flow map (decisions 18 and 19): the built-in "run" step with a target value (run and come back, checked before it runs), the drop-down nested workspace, fork blocks, and the toggled flow map (Cytoscape.js, vendored) with a Mermaid export. Tests: a target picked by a data value, an unknown-target error, the log view filling the drop-down, the map drawing a fixture project and highlighting a run's path.
+9. Component tags (decision 20): `tag` on `component()` in Playwright's `@tag` form, recorded on the step and inherited by nested steps for filtering; `@service` styled and grouped in Blockly; tag filters in the dashboard, Workbench and `dashboard.query`. Tests: a tagged component's nested call found by the `@service` filter, a plain component unchanged.
 
 ### Phase 24: Full regression
 
@@ -430,7 +431,7 @@ Added 2026-12-02 when Dan locked both proposals. The decisions at the end of eac
 Each is a research write-up with Dan's decisions recorded at the end.
 
 - `docs/proposals/query-language.md`: a standalone selector module (query in, node set plus explanation out) with AND/OR/NOT and `>>`, color and image operands, XPath 3, and snapshot-to-locator walk-back. Dan answered all six of its questions on 2026-12-02. In the roadmap as Phase 22.
-- `docs/proposals/data-model.md`: one key catalog for data, calls, flows, and selectors; one store looked up through layers (override, step, test, run, files, template default); named steps whose results are data; pills that open into their own data workspace. Locked (Dan, 2026-12-02): decisions 1 to 17 in the file, including typed nesting values, escaping, and the log view with resolved values. In the roadmap as Phase 23. Decisions 18 (steps chosen at run time) and 19 (flow map view) are included.
+- `docs/proposals/data-model.md`: one key catalog for data, calls, flows, and selectors; one store looked up through layers (override, step, test, run, files, template default); named steps whose results are data; pills that open into their own data workspace. Locked (Dan, 2026-12-02): decisions 1 to 17 in the file, including typed nesting values, escaping, and the log view with resolved values. In the roadmap as Phase 23. Decisions 18 (steps chosen at run time), 19 (flow map view) and 20 (component tags, `@service`) are included.
 
 ## Pending verification
 
