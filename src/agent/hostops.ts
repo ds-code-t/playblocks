@@ -22,7 +22,7 @@ export const hostStop = defineOp({
   run(_i, ctx) {
     const h = readHost(ctx.cwd);
     if (!h) throw new PbError('E_STATE', 'no session host is running here');
-    return stopHost(h);
+    return stopHost(h, { cwd: ctx.cwd });
   },
 });
 

@@ -83,7 +83,15 @@ export function createHost(
         return;
       }
       if (req.url === '/health') {
-        res.writeHead(200).end('ok');
+        // Without a token: a cheap liveness ping. With one: proof of identity (403 for a wrong token),
+        // so a process that reuses the recorded port or pid is never mistaken for this host.
+        const given = req.headers['x-pb-token'];
+        if (given === undefined) res.writeHead(200).end('ok');
+        else if (given !== token) res.writeHead(403).end();
+        else
+          res
+            .writeHead(200, { 'content-type': 'application/json' })
+            .end(JSON.stringify({ host: 'playblocks', pid: process.pid }));
         return;
       }
       res.writeHead(404).end();
@@ -141,13 +149,61 @@ export async function serveHost(
   return info;
 }
 
-async function alive(h: HostInfo): Promise<boolean> {
+/** What answers on a host's recorded port. */
+export type HostProbe =
+  /** Our host: it accepted the token and reports the recorded pid. */
+  | 'ours'
+  /** Nothing listens there (connection refused): the host is gone. */
+  | 'gone'
+  /** Something else answers (a wrong-token 403, or another pid): the recorded host is not there. */
+  | 'other'
+  /** No usable answer (timeout, server error, or a reply without identity). */
+  | 'unknown';
+
+/** True when a fetch failed because nothing listens on the port (not a timeout or a reset). */
+export function connectionRefused(e: unknown): boolean {
+  const seen = new Set<unknown>();
+  const visit = (x: unknown): boolean => {
+    if (!x || typeof x !== 'object' || seen.has(x)) return false;
+    seen.add(x);
+    const o = x as { code?: unknown; cause?: unknown; errors?: unknown };
+    if (o.code === 'ECONNREFUSED') return true;
+    return visit(o.cause) || (Array.isArray(o.errors) && o.errors.some(visit));
+  };
+  return visit(e);
+}
+
+/** Ask the recorded port who is there, with the token (IPv4 127.0.0.1 only). */
+export async function probeHost(h: HostInfo, f: typeof fetch = fetch, timeoutMs = 1500): Promise<HostProbe> {
+  let r: Response;
   try {
-    const r = await fetch(`http://127.0.0.1:${h.port}/health`, { signal: AbortSignal.timeout(1500) });
-    return r.ok;
-  } catch {
-    return false;
+    r = await f(`http://127.0.0.1:${h.port}/health`, {
+      headers: { 'x-pb-token': h.token },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (e) {
+    return connectionRefused(e) ? 'gone' : 'unknown';
   }
+  let text = '';
+  try {
+    text = await r.text();
+  } catch {
+    return 'unknown';
+  }
+  if (r.status === 403 || r.status === 404) return 'other';
+  if (r.status !== 200) return 'unknown';
+  let id: { host?: unknown; pid?: unknown };
+  try {
+    id = JSON.parse(text) as typeof id;
+  } catch {
+    return 'unknown'; // a plain "ok": an older host, or any server; identity cannot be confirmed
+  }
+  if (id?.host !== 'playblocks') return 'unknown';
+  return id.pid === h.pid ? 'ours' : 'other';
+}
+
+async function alive(h: HostInfo): Promise<boolean> {
+  return (await probeHost(h)) === 'ours';
 }
 
 /** How the session host is started: detached and silent, with no console window on Windows. */
@@ -176,42 +232,93 @@ export async function ensureHost(cwd: string, bin: string): Promise<HostInfo> {
   throw new PbError('E_TIMEOUT', 'the session host did not start', { fix: 'run: playblocks host serve' });
 }
 
-function pidAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return (e as NodeJS.ErrnoException).code === 'EPERM';
-  }
+/** Remove host.json only while it still describes this host (same pid and port). */
+function forgetHost(cwd: string, h: HostInfo): void {
+  const cur = readHost(cwd);
+  if (cur && cur.pid === h.pid && cur.port === h.port) rmSync(hostFile(cwd), { force: true });
+}
+
+export interface StopOptions {
+  /** Folder whose host.json describes the host (default: the host's own cwd). */
+  cwd?: string;
+  /** How long to wait for the process to exit. */
+  waitMs?: number;
+  /** Timeout of each request to the host. */
+  requestMs?: number;
+  /** Replaceable for tests. */
+  fetch?: typeof fetch;
+  /** Replaceable for tests; same contract as process.kill (signal 0 checks that the pid exists). */
+  kill?: (pid: number, signal?: NodeJS.Signals | 0) => unknown;
+}
+
+export interface StopResult {
+  stopped: number;
+  /** The host stopped its sessions and exited on request. */
+  graceful: boolean;
+  /** The host was already gone; only its stale host.json was removed. Nothing was signalled. */
+  already?: boolean;
 }
 
 /**
  * Stop a session host and wait until its process has exited. Asks the host to stop its sessions and
- * exit (POST /stop); a signal is the fallback for hosts without that route (or that do not answer).
+ * exit (POST /stop with the token). When nothing listens on its port, the host is already gone: the
+ * stale host.json is removed and no signal is sent, because its pid may belong to another process by
+ * now. A signal is sent only when something answers but /stop fails (a host without that route, such
+ * as the Workbench) and the token-checked /health confirms that it is this host with this pid.
  */
-export async function stopHost(
-  h: HostInfo,
-  waitMs = 15_000,
-): Promise<{ stopped: number; graceful: boolean }> {
+export async function stopHost(h: HostInfo, o: StopOptions = {}): Promise<StopResult> {
+  const cwd = o.cwd ?? h.cwd;
+  const f = o.fetch ?? fetch;
+  const kill = o.kill ?? ((pid: number, sig?: NodeJS.Signals | 0) => process.kill(pid, sig));
+  const requestMs = o.requestMs ?? 5000;
+  const waitMs = o.waitMs ?? 15_000;
+  const gone = (): StopResult => {
+    forgetHost(cwd, h);
+    return { stopped: h.pid, graceful: false, already: true };
+  };
   let graceful = false;
   try {
-    const r = await fetch(`http://127.0.0.1:${h.port}/stop`, {
+    const r = await f(`http://127.0.0.1:${h.port}/stop`, {
       method: 'POST',
       headers: { 'x-pb-token': h.token },
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(requestMs),
     });
+    await r.body?.cancel();
     graceful = r.ok;
-  } catch {}
+  } catch (e) {
+    if (connectionRefused(e)) return gone();
+  }
   if (!graceful) {
+    const who = await probeHost(h, f, requestMs);
+    if (who === 'gone' || who === 'other') return gone();
+    if (who === 'unknown')
+      throw new PbError(
+        'E_STATE',
+        `port ${h.port} answers, but not as the session host with pid ${h.pid}; nothing was signalled`,
+        {
+          fix: `if process ${h.pid} is a PlayBlocks session host (for example one started by an older version), end it, then delete ${hostFile(cwd)}`,
+        },
+      );
     try {
-      process.kill(h.pid, 'SIGTERM');
-    } catch {
-      throw new PbError('E_STATE', `host process ${h.pid} is gone`);
+      kill(h.pid, 'SIGTERM');
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ESRCH') return gone(); // exited after answering
+      throw new PbError('E_STATE', `could not signal host process ${h.pid}: ${(e as Error).message}`);
     }
   }
-  for (let t = 0; t < waitMs && pidAlive(h.pid); t += 100) await new Promise((r) => setTimeout(r, 100));
-  if (pidAlive(h.pid))
+  const pidAlive = (): boolean => {
+    try {
+      kill(h.pid, 0);
+      return true;
+    } catch (e) {
+      return (e as NodeJS.ErrnoException).code === 'EPERM';
+    }
+  };
+  for (let t = 0; t < waitMs && pidAlive(); t += 100) await new Promise((r) => setTimeout(r, 100));
+  if (pidAlive())
     throw new PbError('E_TIMEOUT', `host process ${h.pid} did not exit`, { fix: `end process ${h.pid}` });
+  // A host killed by a signal (always on Windows) cannot remove its own file.
+  forgetHost(cwd, h);
   return { stopped: h.pid, graceful };
 }
 
