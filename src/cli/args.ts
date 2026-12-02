@@ -84,6 +84,10 @@ export function toInput(
       continue;
     }
     // The last positional text param takes the remaining words.
+    if (i === positional.length - 1 && p[1].type === 'strings') {
+      input[p[0]] = rest.slice(i);
+      break;
+    }
     if (i === positional.length - 1 && p[1].type === 'string') {
       input[p[0]] = rest.slice(i).join(' ');
       break;

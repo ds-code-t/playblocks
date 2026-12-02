@@ -283,3 +283,11 @@ Decisions made while building, recorded here so they stay reviewable.
 - `where` supports `key=value`, `key!=value`, and `key~text` (case-insensitive contains), joined by commas. `next` is an offset cursor. `budget` counts reply characters; when it cuts the reply, the full items go to `.playblocks/out/<op>-<time>.json` and `trunc.file` points there.
 - The CLI surface defaults to `agent` (full). `--surface agent-human` or the `PLAYBLOCKS_SURFACE` environment variable locks a caller to human mode.
 - The `cli` module is on the workbench side: tests never import it.
+
+### Phase 2: zero-setup test running
+
+- `playblocks test` writes `.playblocks/playwright.config.mjs`, a generated wrapper that imports the project config (if any) and merges it with the defaults, with `testDir` and `outputDir` made absolute relative to the project folder. Playwright itself is run from the project's own install when present.
+- `defineConfig()` stores the project's raw values on a hidden symbol, so the merge can be repeated (by the wrapper or `config show`) and still attribute each value to the right source.
+- `config show` loads the project config with Node's own import (type stripping for `.ts`). A config that Node cannot load reports `E_CONFIG` with a fix.
+- Failing tests make `playblocks test` return `E_ASSERT` with counts and the first line of up to five failures; the full JSON report path is in `fix`.
+- End-to-end tests (`*.e2e.ts`, `npm run test:e2e`) run real Playwright in temporary folders and run in CI after the build.

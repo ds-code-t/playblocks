@@ -7,6 +7,7 @@ type Loader = () => Promise<{ ops: OpDef[] }>;
 
 export const MODULE_LOADERS: Record<string, Loader> = {
   cli: () => import('./ops.ts'),
+  config: () => import('../config/index.ts'),
 };
 
 /** First op-name segment -> owning module. */
@@ -14,6 +15,8 @@ export const PREFIX_OWNER: Record<string, string> = {
   ops: 'cli',
   run: 'cli',
   doctor: 'cli',
+  config: 'config',
+  test: 'config',
 };
 
 export async function loadRegistry(opWords?: string[]): Promise<Registry> {

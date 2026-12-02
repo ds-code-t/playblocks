@@ -107,7 +107,7 @@ export const doctor = defineOp({
       detail: pw ? pw.version : 'not installed',
       fix: 'npm install -D @playwright/test',
     });
-    const { detectBrowsers } = await import('./browsers.ts');
+    const { detectBrowsers } = await import('../config/index.ts');
     const browsers = detectBrowsers();
     checks.push({
       check: 'browser',

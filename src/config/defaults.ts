@@ -1,0 +1,33 @@
+// Default Playwright configuration shipped inside the Library.
+import { detectBrowsers } from './browsers.ts';
+import type { Plain } from './merge.ts';
+
+export function defaultConfig(): Plain {
+  const browser = detectBrowsers()[0];
+  const use: Plain = {
+    browserName: 'chromium',
+    headless: true,
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+  };
+  if (browser && browser.channel !== 'chromium') use.channel = browser.channel;
+  return {
+    testDir: '.',
+    testIgnore: ['**/node_modules/**', '**/.playblocks/**'],
+    timeout: 30_000,
+    fullyParallel: true,
+    forbidOnly: !!process.env.CI,
+    retries: 0,
+    outputDir: 'test-results',
+    reporter: [['list']],
+    use,
+  };
+}
+
+/** Values taken from the environment. */
+export function envConfig(env: Record<string, string | undefined> = process.env): Plain {
+  const use: Plain = {};
+  if (env.PLAYBLOCKS_CHANNEL) use.channel = env.PLAYBLOCKS_CHANNEL;
+  if (env.PLAYBLOCKS_HEADED === '1') use.headless = false;
+  return Object.keys(use).length ? { use } : {};
+}

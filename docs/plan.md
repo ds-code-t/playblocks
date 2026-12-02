@@ -54,6 +54,14 @@ Done when: filter tests show each surface gets exactly the right operations, and
 
 Done when: a fresh folder with only one spec file runs green, and a project setting overrides a default.
 
+### Phase 2 detailed scope
+
+- `config` module (library side): the default Playwright configuration, browser detection (Chrome, then Edge, then a downloaded Chromium), `defineConfig(project)` for a one-line `playwright.config.ts`, deep merge (objects merge, arrays and scalars replace), and a flattened view of every value with its source (`default`, `env`, or the project config file).
+- `playblocks test [files...]`: finds `playwright.config.{ts,mts,js,mjs,cjs}` in the working directory, writes a small wrapper config under `.playblocks/` that merges the defaults with the project config (or uses the defaults alone), and runs the project's own Playwright (falling back to the PlayBlocks default). It adds a JSON reporter to a file and returns a compact summary (counts, duration, first line of each failure). `--stream` shows Playwright's own output live; it is on by default in an interactive terminal. Flags: `--grep`, `--project`, `--headed`, `--workers`.
+- `playblocks config show`: the merged configuration as `{ key, value, source }` items, filterable with the usual read options.
+- `PLAYBLOCKS_CHANNEL` overrides the browser channel from the environment.
+- Tests: unit tests for merge and sources; an end-to-end test (`npm run test:e2e`, run in CI) where a temporary folder with only one spec file runs green, and another where a project config overrides a default.
+
 ## Phase 3: Data scoping
 
 - Step, test, worker, and run scopes with innermost-first lookup.

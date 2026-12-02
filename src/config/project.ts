@@ -1,0 +1,85 @@
+// Project configuration: finding it, loading it, and defineConfig.
+import { existsSync } from 'node:fs';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { PbError } from '../registry/index.ts';
+import { defaultConfig, envConfig } from './defaults.ts';
+import { type Layer, mergeLayers, type Plain, type SourcedValue } from './merge.ts';
+
+export const CONFIG_NAMES = [
+  'playwright.config.ts',
+  'playwright.config.mts',
+  'playwright.config.js',
+  'playwright.config.mjs',
+  'playwright.config.cjs',
+];
+
+const RAW = Symbol.for('playblocks.projectConfig');
+
+export function findProjectConfig(cwd: string): string | undefined {
+  return CONFIG_NAMES.map((n) => join(cwd, n)).find((p) => existsSync(p));
+}
+
+/** The project's own settings, even when it already wrapped them in defineConfig. */
+export function rawProject(cfg: unknown): Plain {
+  if (!cfg || typeof cfg !== 'object') return {};
+  return ((cfg as Record<symbol, Plain>)[RAW] ?? cfg) as Plain;
+}
+
+export function layers(project: Plain, projectSource = 'project'): Layer[] {
+  return [
+    { source: 'default', values: defaultConfig() },
+    { source: 'env', values: envConfig() },
+    { source: projectSource, values: rawProject(project) },
+  ];
+}
+
+/**
+ * Merge PlayBlocks defaults with project settings. Use it in playwright.config.ts:
+ *   export default defineConfig({ timeout: 60_000 });
+ */
+export function defineConfig<T extends object>(project: T = {} as T): T {
+  const { merged } = mergeLayers(layers(project as Plain));
+  Object.defineProperty(merged, RAW, { value: rawProject(project), enumerable: false });
+  return merged as T;
+}
+
+export interface BuildOptions {
+  /** Folder that relative paths in the project config are relative to. */
+  rootDir: string;
+  /** Extra JSON report written for the CLI summary. */
+  summaryFile?: string;
+}
+
+/** Final config used by `playblocks test`: merged, with absolute paths. */
+export function buildConfig(project: unknown, opts: BuildOptions): Plain {
+  const { merged } = mergeLayers(layers(rawProject(project)));
+  const abs = (p: unknown) => (typeof p === 'string' && !isAbsolute(p) ? resolve(opts.rootDir, p) : p);
+  merged.testDir = abs(merged.testDir);
+  merged.outputDir = abs(merged.outputDir);
+  if (opts.summaryFile) {
+    const reporters = Array.isArray(merged.reporter) ? merged.reporter : [[merged.reporter]];
+    merged.reporter = [...reporters, ['json', { outputFile: opts.summaryFile }]];
+  }
+  return merged;
+}
+
+export async function loadProject(file: string | undefined): Promise<Plain> {
+  if (!file) return {};
+  try {
+    const m = await import(pathToFileURL(file).href);
+    let cfg = m.default ?? m;
+    if (cfg?.__esModule && 'default' in cfg) cfg = cfg.default;
+    return cfg as Plain;
+  } catch (e) {
+    throw new PbError('E_CONFIG', `could not load ${file}: ${(e as Error).message.split('\n')[0]}`, {
+      fix: 'check the file for errors, or run it with: npx playwright test --list',
+    });
+  }
+}
+
+export async function showConfig(cwd: string): Promise<SourcedValue[]> {
+  const file = findProjectConfig(cwd);
+  const project = await loadProject(file);
+  return mergeLayers(layers(project, file ? file.slice(dirname(file).length + 1) : 'project')).sources;
+}
