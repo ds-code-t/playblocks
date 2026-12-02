@@ -88,7 +88,7 @@ Working rules for this repository:
 - Node 22.18 or later. `npm install`, then `npm run check` runs type check, lint (Biome), the module boundary check, the license check, and unit tests (`node:test`, run straight from TypeScript source).
 - Every module lives in `src/<module>/` with `index.ts` (its only public interface), `README.md`, and `*.test.ts` files. `src/modules.json` declares each module's side (`library` or `workbench`) and the modules it may import. Import other modules only through their `index.ts`, with `.ts` extensions.
 - `npm run test:e2e` runs end-to-end tests (`src/**/*.e2e.ts`) that launch real browsers through the installed Chrome.
-- Keep everything working on Windows and POSIX: text files are LF (`.gitattributes`), tests build paths with `node:path`, links use the `'junction'` type, and e2e tests register cleanup (`t.after`) as soon as they start a server, browser, or process.
+- Keep everything working on Windows and POSIX: text files are LF (`.gitattributes`), tests build paths with `node:path`, links use the `'junction'` type, and e2e tests register cleanup (`t.after`) as soon as they start a server, browser, or process (`test:e2e`'s `--test-force-exit` and `--test-timeout` are only a backstop).
 - Only erasable TypeScript syntax: no enums, namespaces, or parameter properties.
 - Operations: define each operation once with `defineOp` from `src/registry/index.ts` (schema plus tags), export it in the module's `ops` array, and add the module to `src/cli/catalog.ts`. `npx playblocks ops` lists them; every reply is the JSON envelope.
 - Run records: the default config adds the PlayBlocks reporter, which writes `playblocks-results/`. Inspect with `npx playblocks records list|open|entities|errors`.
