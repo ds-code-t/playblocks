@@ -1,6 +1,6 @@
 // Building and serving the static dashboard.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { createServer, type Server } from 'node:http';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
 import { dirname, extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
 import { PbError } from '../registry/index.ts';
@@ -40,29 +40,31 @@ function isInside(root: string, p: string): boolean {
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
 
+/** Send one file from `root` (`path` is relative to it), or 404. */
+export function sendFile(root: string, urlPath: string, req: IncomingMessage, res: ServerResponse): void {
+  let path = normalize(`/${decodeURIComponent(urlPath)}`).replace(/^([/\\])+/, '');
+  if (!path || path.endsWith('/') || path.endsWith('\\')) path += 'index.html';
+  const file = resolve(root, path);
+  if (!isInside(root, file) || !existsSync(file) || statSync(file).isDirectory()) {
+    res.writeHead(404).end('not found');
+    return;
+  }
+  const st = statSync(file);
+  res.writeHead(200, {
+    'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
+    'last-modified': st.mtime.toUTCString(),
+    etag: `"${Math.round(st.mtimeMs)}-${st.size}"`,
+    'cache-control': 'no-cache',
+    'access-control-allow-origin': '*',
+    'content-length': st.size,
+  });
+  if (req.method === 'HEAD') res.end();
+  else res.end(readFileSync(file));
+}
+
 /** A plain static file server (what GitHub Pages does), with Last-Modified for live refresh. */
 export function staticServer(root: string): Server {
-  return createServer((req, res) => {
-    const url = new URL(req.url ?? '/', 'http://x');
-    let path = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, '');
-    if (!path || path.endsWith('/')) path += 'index.html';
-    const file = resolve(root, path);
-    if (!isInside(root, file) || !existsSync(file) || statSync(file).isDirectory()) {
-      res.writeHead(404).end('not found');
-      return;
-    }
-    const st = statSync(file);
-    res.writeHead(200, {
-      'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
-      'last-modified': st.mtime.toUTCString(),
-      etag: `"${Math.round(st.mtimeMs)}-${st.size}"`,
-      'cache-control': 'no-cache',
-      'access-control-allow-origin': '*',
-      'content-length': st.size,
-    });
-    if (req.method === 'HEAD') res.end();
-    else res.end(readFileSync(file));
-  });
+  return createServer((req, res) => sendFile(root, new URL(req.url ?? '/', 'http://x').pathname, req, res));
 }
 
 /** Signature of the records folder: changes when a launch or record is added or finished. */

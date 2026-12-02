@@ -2,7 +2,7 @@
 
 PlayBlocks adds reusable steps, templating, scoped data, service calls, run records, a dashboard, and an agent-ready Workbench to Playwright test suites. Finished tests are ordinary Playwright tests that run with `@playwright/test` and the PlayBlocks library alone.
 
-Status: Phases 0 to 11, 13, and 14 of `docs/plan.md` are built. Not yet published to npm. Pending: real-Windows verification of the Windows driver, and publishing the dashboard to GitHub Pages (see `docs/plan.md`).
+Status: Phases 0 to 11 and 13 to 15 of `docs/plan.md` are built. Not yet published to npm. Pending: real-Windows verification of the Windows driver, and publishing the dashboard to GitHub Pages (see `docs/plan.md`).
 
 ## A test
 
@@ -24,7 +24,7 @@ test('checkout', async ({ page }) => {
 ```sh
 npx playblocks test              # runs Playwright with the PlayBlocks defaults (or your config merged in)
 npx playblocks records list      # run records: steps, entities, errors, calls, traces
-npx playblocks dashboard         # local dashboard with list and timeline views
+npx playblocks dashboard         # link to the live dashboard (served by the local hub)
 npx playblocks workbench         # visual editor, live sessions, collaboration with agents
 npx playblocks mcp               # MCP server for AI agents
 npx playblocks ops               # every operation with its tags

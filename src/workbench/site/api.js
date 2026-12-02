@@ -12,7 +12,7 @@ window.pbApi = (() => {
     return env.items;
   }
   function events(onEvent) {
-    const es = new EventSource(`/events?t=${cfg.token}`);
+    const es = new EventSource(`/events?t=${cfg.token}&topics=gui`);
     es.onmessage = (m) => onEvent(JSON.parse(m.data));
     return es;
   }

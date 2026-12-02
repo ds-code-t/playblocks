@@ -1,6 +1,6 @@
 import { join, relative, resolve } from 'node:path';
 import { resultsDir } from '../record-tools/index.ts';
-import { defineOp, type OpDef } from '../registry/index.ts';
+import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import { buildSite, serveDashboard } from './site.ts';
 
 const tags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' } as const;
@@ -16,13 +16,30 @@ export const buildOp = defineOp({
   },
 });
 
-export const serveOp = defineOp({
+export const openOp = defineOp({
   name: 'dashboard',
-  summary: 'Serve the dashboard locally with live updates as records arrive',
+  summary:
+    'The live dashboard, served by the local hub (the session host or the Workbench); returns its link',
+  tags: { ...tags, effect: 'read' },
+  host: 'session',
+  run(_i, ctx) {
+    const h = ctx.services.hostInfo as { port: number; token: string } | undefined;
+    if (!h?.port)
+      throw new PbError('E_STATE', 'the dashboard is served by the session host', {
+        fix: 'run: playblocks dashboard',
+      });
+    return { url: `http://127.0.0.1:${h.port}/dashboard/?t=${h.token}` };
+  },
+});
+
+export const serveOp = defineOp({
+  name: 'dashboard.serve',
+  summary:
+    'Serve the dashboard on its own (a static preview, as on GitHub Pages), with polling for new records',
   tags: { ...tags, on: ['cli'] },
   params: {
     port: { type: 'number', default: 4173 },
-    out: { type: 'string', default: '.playblocks/dashboard' },
+    out: { type: 'string', default: '.playblocks/dashboard-static' },
   },
   async run(i: { port: number; out: string }, ctx) {
     const d = await serveDashboard({
@@ -40,4 +57,4 @@ export const serveOp = defineOp({
   },
 });
 
-export const ops: OpDef[] = [buildOp, serveOp];
+export const ops: OpDef[] = [buildOp, openOp, serveOp];

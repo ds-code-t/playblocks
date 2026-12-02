@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Phase 15: one hub (the session host, the Workbench, or an MCP server serves ops, one Server-Sent Events stream with one cursor for person, GUI, and record events, and the live dashboard under `/dashboard/`; the dashboard reloads from the stream instead of polling; an MCP server joins a running hub or becomes it; `playblocks dashboard` returns the hub link and `dashboard serve` is a static preview).
 - Phase 14: agent channel (`events.wait` with one cursor for chat, answers, guide steps, pointing, checks, and lost targets; `ask` and `guide.walkthrough` return an id at once, `--wait` to block; walkthrough steps expect an action; `guide.place` and `guide.list` report visibility, covering element, overlaps, and a `miss` list; card, security-code, and one-time-code values are never recorded or captured).
 - Phase 13: overlay hardening (steps never match the overlay, the panel works over modal dialogs and on strict CSP and Trusted Types pages, placements redraw only on change and find re-rendered targets again or report `lost`, `guide.list`, panel typing no longer triggers page shortcuts) and the dashboard timeline fix (the newest runs are always shown).
 - Added the roadmap for Phases 12 to 21 to `docs/plan.md`, with targeted tests per phase and a full regression at the end.

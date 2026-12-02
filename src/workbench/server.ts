@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
-import { createHost, hostFile, readHost, SessionManager } from '../agent/index.ts';
+import { createHost, Hub, hostFile, hubMounts, readHost, SessionManager } from '../agent/index.ts';
 import type { Registry } from '../registry/index.ts';
 import { queryOne } from '../snapshot/index.ts';
 import { parseSentence, runSentence } from '../steps/index.ts';
@@ -49,13 +49,20 @@ export interface Workbench {
 
 export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
   const sessions = new SessionManager(o.cwd);
-  const collab = new Collab(sessions, o.cwd);
+  const hub = new Hub();
+  const collab = new Collab(sessions, o.cwd, hub);
   const token = randomBytes(16).toString('hex');
-  const clients = new Set<ServerResponse>();
-  collab.on('event', (e) => {
-    const line = `data: ${JSON.stringify(e)}\n\n`;
-    for (const c of clients) c.write(line);
+  // The GUI reads Workbench state from the hub's one event stream (topic "gui").
+  collab.on('event', (e: { type: string }) => {
+    const { type, ...rest } = e;
+    hub.publish('gui', type, rest);
   });
+  hub.greet.set('gui', () => ({
+    type: 'state',
+    messages: collab.messages,
+    control: collab.control,
+    recording: collab.recording,
+  }));
   collab.on('error', () => {});
   // Live steps typed in the overlay run right away on the page; a bare element
   // description is found and highlighted instead.
@@ -106,23 +113,6 @@ export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
       res.writeHead(200, { 'content-type': TYPES['.html'], 'cache-control': 'no-store' }).end(html);
       return true;
     }
-    if (url.pathname === '/events') {
-      if (url.searchParams.get('t') !== token) {
-        res.writeHead(403).end();
-        return true;
-      }
-      res.writeHead(200, {
-        'content-type': 'text/event-stream',
-        'cache-control': 'no-store',
-        connection: 'keep-alive',
-      });
-      res.write(
-        `data: ${JSON.stringify({ type: 'state', messages: collab.messages, control: collab.control, recording: collab.recording })}\n\n`,
-      );
-      clients.add(res);
-      req.on('close', () => clients.delete(res));
-      return true;
-    }
     const rel = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, '');
     const file = resolve(SITE, rel);
     if (isInside(SITE, file) && existsSync(file) && statSync(file).isFile()) {
@@ -136,7 +126,15 @@ export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
     return false;
   };
 
-  const { server } = createHost(o.registry, { cwd: o.cwd, sessions, token, services: { collab }, extra });
+  const { server } = createHost(o.registry, {
+    cwd: o.cwd,
+    sessions,
+    token,
+    hub,
+    services: { collab },
+    mounts: hubMounts(o.cwd, hub),
+    extra,
+  });
   await new Promise<void>((r) => server.listen(o.port ?? 0, '127.0.0.1', r));
   const port = (server.address() as { port: number }).port;
   const becameHost = o.host !== false;
@@ -148,7 +146,7 @@ export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
   const stop = (): Promise<void> =>
     (stopping ??= (async () => {
       try {
-        for (const c of clients) c.end();
+        hub.close();
         await sessions.stopAll();
         server.close();
         // Long requests (such as an agent's `chat wait`) would otherwise keep the server, and the process, open.

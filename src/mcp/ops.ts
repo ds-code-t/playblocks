@@ -1,20 +1,56 @@
+import type { InvokeRequest } from '../agent/index.ts';
 import { defineOp, type OpDef, type Registry } from '../registry/index.ts';
 import { serveMcp } from './server.ts';
 
 export const mcpServe = defineOp({
   name: 'mcp',
-  summary: 'Run the MCP server on stdio (--human limits it to human-mode tools)',
+  summary:
+    'Run the MCP server on stdio (--human limits it to human-mode tools). It joins the running hub (Workbench or session host) or becomes the hub itself',
   tags: { input: ['control'], view: ['full'], on: ['cli'], effect: 'write' },
   params: { human: { type: 'boolean' } },
   async run(i: { human?: boolean }, ctx) {
     const load = ctx.services.loadRegistry as () => Promise<Registry>;
     const registry = await load();
-    const { SessionManager } = await import('../agent/index.ts');
-    const sessions = new SessionManager(ctx.cwd);
+    const agent = await import('../agent/index.ts');
+    const existing = agent.readHost(ctx.cwd);
+    if (existing && (await agent.probeHost(existing)) === 'ours') {
+      // One hub: session ops go to the Workbench or session host that already runs here,
+      // so the person, the CLI, and this MCP client share the same sessions and events.
+      await serveMcp({
+        registry,
+        human: i.human,
+        cwd: ctx.cwd,
+        services: { loadRegistry: load },
+        forward: (op, input, opts) =>
+          agent.forward(existing, { op, input, opts: opts as InvokeRequest['opts'] }),
+      });
+      return { stopped: true, joined: existing.port };
+    }
+    // No hub yet: this process is the hub for as long as the MCP client is connected.
+    const hub = new agent.Hub();
+    const sessions = new agent.SessionManager(ctx.cwd);
+    const host = agent.createHost(registry, {
+      cwd: ctx.cwd,
+      sessions,
+      hub,
+      mounts: agent.hubMounts(ctx.cwd, hub),
+      services: { loadRegistry: load },
+    });
+    await new Promise<void>((r) => host.server.listen(0, '127.0.0.1', r));
+    const info = { port: host.address.port, token: host.token, pid: process.pid, cwd: ctx.cwd, mcp: true };
+    agent.writeHost(ctx.cwd, info);
     try {
-      await serveMcp({ registry, human: i.human, cwd: ctx.cwd, services: { sessions, loadRegistry: load } });
+      await serveMcp({
+        registry,
+        human: i.human,
+        cwd: ctx.cwd,
+        services: { sessions, hub, hostInfo: host.address, loadRegistry: load },
+      });
     } finally {
       await sessions.stopAll();
+      host.server.close();
+      host.server.closeAllConnections();
+      agent.forgetHost(ctx.cwd, info);
     }
     return { stopped: true };
   },

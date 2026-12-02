@@ -3,6 +3,7 @@
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
 import {
+  type Envelope,
   invoke,
   type OpDef,
   type Params,
@@ -58,6 +59,8 @@ export interface McpOptions {
   services?: Record<string, unknown>;
   input?: Readable;
   output?: Writable;
+  /** Run session ops in another process (the local hub) instead of here. */
+  forward?: (op: string, input: Record<string, unknown>, opts: Record<string, unknown>) => Promise<Envelope>;
 }
 
 /** Serve MCP on stdin/stdout until stdin closes. */
@@ -111,12 +114,14 @@ export async function serveMcp(o: McpOptions): Promise<void> {
         }
         const run = (async () => {
           const env = op
-            ? await invoke(o.registry, op, args, {
-                ...readOpts,
-                surface,
-                cwd: o.cwd ?? process.cwd(),
-                services: { ...o.services, registry: o.registry, surface },
-              })
+            ? o.forward && o.registry.get(op).host === 'session'
+              ? await o.forward(op, args, { ...readOpts, surface: surface.name })
+              : await invoke(o.registry, op, args, {
+                  ...readOpts,
+                  surface,
+                  cwd: o.cwd ?? process.cwd(),
+                  services: { ...o.services, registry: o.registry, surface },
+                })
             : {
                 ok: false,
                 op: name,

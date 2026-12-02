@@ -243,7 +243,7 @@ export const eventsWait = defineOp({
   async run(i: { after: number; until?: string; id?: string; types?: string[]; timeout: number }, ctx) {
     const r = await collabOf(ctx).waitEvents(i.after, i);
     // Compact: no timestamps; the cursor is the last seq.
-    const events = r.events.map(({ at: _at, ...e }) => e);
+    const events = r.events.map(({ at: _at, topic: _topic, ...e }) => e);
     return r.timedOut ? { cursor: r.cursor, events, timedOut: true } : { cursor: r.cursor, events };
   },
 });

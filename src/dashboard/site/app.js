@@ -366,13 +366,35 @@
     }
   }
 
+  /** Served by the local hub: reload when it announces new records. Hosted statically: poll. */
+  function live() {
+    const polling = () => {
+      document.body.dataset.live = 'poll';
+      setInterval(poll, Number(params.get('poll') || 3000));
+    };
+    if (!location.pathname.startsWith('/dashboard/') || !('EventSource' in window)) return polling();
+    const es = new EventSource('/events?topics=records');
+    es.onopen = () => {
+      document.body.dataset.live = 'stream';
+    };
+    es.onmessage = async (m) => {
+      if (JSON.parse(m.data).type !== 'records.changed') return;
+      await load();
+      options();
+      refresh();
+    };
+    es.onerror = () => {
+      if (es.readyState === EventSource.CLOSED) polling();
+    };
+  }
+
   load()
     .then(() => {
       options();
       for (const k of FILTERS) if (params.get(k)) $(`#f-${k}`).value = params.get(k);
       refresh();
       document.body.dataset.ready = '1';
-      setInterval(poll, Number(params.get('poll') || 3000));
+      live();
     })
     .catch((e) => message(`Dashboard failed to start: ${e.message}`));
 })();

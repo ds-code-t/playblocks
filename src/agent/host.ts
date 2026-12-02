@@ -14,6 +14,9 @@ import {
   SURFACES,
   type Surface,
 } from '../registry/index.ts';
+import { dashboardMount } from '../dashboard/index.ts';
+import { resultsDir } from '../record-tools/index.ts';
+import { Hub } from './hub.ts';
 import { SessionManager } from './sessions.ts';
 
 export interface HostInfo {
@@ -51,21 +54,74 @@ function surfaceByName(name?: string): Surface {
   return (Object.values(SURFACES) as Surface[]).find((s) => s.name === name) ?? SURFACES.agent;
 }
 
-/** Serve registry ops for this process's sessions. Extra routes can be added by hosts like the Workbench. */
+type Res = import('node:http').ServerResponse;
+
+/** A route group served by the hub under a path prefix, such as the dashboard under /dashboard/. */
+export interface Mount {
+  prefix: string;
+  handle(req: IncomingMessage, res: Res, url: URL): boolean | Promise<boolean>;
+  close?(): void;
+}
+
+/** The token from the x-pb-token header, a ?t= parameter, or the pb_t cookie that ?t= sets. */
+export function tokenOf(req: IncomingMessage, url: URL): string | undefined {
+  const h = req.headers['x-pb-token'];
+  if (typeof h === 'string') return h;
+  const q = url.searchParams.get('t');
+  if (q) return q;
+  return /(?:^|;\s*)pb_t=([0-9a-f]+)/.exec(req.headers.cookie ?? '')?.[1];
+}
+
+/** Where the hub listens; filled in once it does. Ops read it from services.hostInfo. */
+export interface HubAddress {
+  port: number;
+  token: string;
+}
+
+/**
+ * The hub: serves registry ops for this process's sessions (POST /invoke), one event stream
+ * (GET /events, Server-Sent Events), and mounted pages such as the dashboard. Every route needs
+ * the token. Extra routes can be added by hosts like the Workbench.
+ */
 export function createHost(
   registry: Registry,
   opts: {
     cwd: string;
     sessions?: SessionManager;
     token?: string;
+    hub?: Hub;
     services?: Record<string, unknown>;
-    extra?: (req: IncomingMessage, res: import('node:http').ServerResponse) => boolean | Promise<boolean>;
+    mounts?: Mount[];
+    extra?: (req: IncomingMessage, res: Res) => boolean | Promise<boolean>;
   },
-): { server: Server; sessions: SessionManager; token: string } {
+): { server: Server; sessions: SessionManager; token: string; hub: Hub; address: HubAddress } {
   const sessions = opts.sessions ?? new SessionManager(opts.cwd);
   const token = opts.token ?? randomBytes(16).toString('hex');
+  const hub = opts.hub ?? new Hub();
+  const address: HubAddress = { port: 0, token };
+  const mounts = opts.mounts ?? [];
   const server = createServer(async (req, res) => {
     try {
+      const url = new URL(req.url ?? '/', 'http://x');
+      if (req.method === 'GET' && url.pathname === '/events') {
+        if (tokenOf(req, url) !== token) {
+          res.writeHead(403).end();
+          return;
+        }
+        hub.stream(req, res, url);
+        return;
+      }
+      for (const m of mounts) {
+        if (url.pathname !== m.prefix.replace(/\/$/, '') && !url.pathname.startsWith(m.prefix)) continue;
+        if (tokenOf(req, url) !== token) {
+          res.writeHead(403, { 'content-type': 'text/plain' }).end('Open the link printed by playblocks.');
+          return;
+        }
+        // A page opened with ?t= keeps working for its own requests (assets, the event stream).
+        if (url.searchParams.get('t') === token)
+          res.setHeader('set-cookie', `pb_t=${token}; HttpOnly; SameSite=Strict; Path=/`);
+        if (await m.handle(req, res, url)) return;
+      }
       if (opts.extra && (await opts.extra(req, res))) return;
       if (req.method === 'POST' && req.url === '/invoke') {
         if (req.headers['x-pb-token'] !== token) {
@@ -77,7 +133,14 @@ export function createHost(
           ...r.opts,
           surface: surfaceByName(r.opts.surface),
           cwd: opts.cwd,
-          services: { ...opts.services, registry, sessions, surface: surfaceByName(r.opts.surface) },
+          services: {
+            ...opts.services,
+            registry,
+            sessions,
+            hub,
+            hostInfo: address,
+            surface: surfaceByName(r.opts.surface),
+          },
         });
         res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(env));
         return;
@@ -99,7 +162,25 @@ export function createHost(
       res.writeHead(500).end(String((e as Error).message));
     }
   });
-  return { server, sessions, token };
+  server.on('listening', () => {
+    address.port = (server.address() as { port: number }).port;
+  });
+  server.on('close', () => {
+    hub.close();
+    for (const m of mounts) m.close?.();
+  });
+  return { server, sessions, token, hub, address };
+}
+
+/** The pages every hub serves: the live dashboard under /dashboard/. */
+export function hubMounts(cwd: string, hub: Hub): Mount[] {
+  return [
+    dashboardMount({
+      resultsDir: resultsDir(cwd),
+      outDir: join(cwd, '.playblocks', 'dashboard'),
+      publish: (type, data) => hub.publish('records', type, data),
+    }),
+  ];
 }
 
 /** Run the host until it is told to stop or sits idle with no sessions. */
@@ -110,8 +191,11 @@ export async function serveHost(
   idleMs = 30 * 60_000,
 ): Promise<HostInfo> {
   let stopping: Promise<void> | undefined;
+  const hub = new Hub();
   const { server, sessions, token } = createHost(registry, {
     cwd,
+    hub,
+    mounts: hubMounts(cwd, hub),
     // POST /stop (with the token) stops sessions and exits. `host stop` uses it because signals cannot
     // do that on Windows, where process.kill terminates at once and leaves the session browsers running.
     extra: (req, res) => {
@@ -232,8 +316,14 @@ export async function ensureHost(cwd: string, bin: string): Promise<HostInfo> {
   throw new PbError('E_TIMEOUT', 'the session host did not start', { fix: 'run: playblocks host serve' });
 }
 
+/** Record a hub in .playblocks/host.json, so CLI calls in this folder use it. */
+export function writeHost(cwd: string, info: HostInfo & Record<string, unknown>): void {
+  mkdirSync(join(cwd, '.playblocks'), { recursive: true });
+  writeFileSync(hostFile(cwd), JSON.stringify(info));
+}
+
 /** Remove host.json only while it still describes this host (same pid and port). */
-function forgetHost(cwd: string, h: HostInfo): void {
+export function forgetHost(cwd: string, h: HostInfo): void {
   const cur = readHost(cwd);
   if (cur && cur.pid === h.pid && cur.port === h.port) rmSync(hostFile(cwd), { force: true });
 }

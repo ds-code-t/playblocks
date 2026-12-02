@@ -3,7 +3,7 @@
 import { EventEmitter } from 'node:events';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import type { Session, SessionManager } from '../agent/index.ts';
+import { Hub, type HubEvent, type Session, type SessionManager } from '../agent/index.ts';
 import { PbError } from '../registry/index.ts';
 import { type Identity, identityOf, query, replay, type Snapshot, type SNode } from '../snapshot/index.ts';
 import { installOverlay } from './overlay.ts';
@@ -71,14 +71,6 @@ export const CATALOG: { kind: PlacementKind | string; options: string; use: stri
   { kind: 'point', options: 'point [--prompt]', use: 'person clicks an element; returns its identity' },
   { kind: 'demo', options: 'demo steps[{action,target,text}]', use: 'perform actions visibly' },
 ];
-
-/** One entry of the event inbox that agents read with events.wait. */
-export interface CollabEvent {
-  seq: number;
-  type: string;
-  at: number;
-  [k: string]: unknown;
-}
 
 export interface RecordedStep {
   sentence?: string;
@@ -206,17 +198,16 @@ export class Collab extends EventEmitter {
   readonly #didWaiters = new Set<Waiter<string>>();
   /** How to find each placement's element again after the page re-renders it. */
   readonly #ids = new Map<string, Identity>();
-  /** The event inbox: chat, answers, guide steps, pointing, lost targets. Newest last. */
-  readonly events: CollabEvent[] = [];
-  #seq = 0;
-  readonly #eventWaiters = new Set<() => void>();
+  /** The hub's event log; what the person does goes in as topic "person". */
+  readonly hub: Hub;
   readonly sessions: SessionManager;
   readonly cwd: string;
   /** Runs a live step typed in the overlay; set by the host (Phase 11 adds full sentences). */
   live?: (s: Session, sentence: string) => Promise<string>;
 
-  constructor(sessions: SessionManager, cwd: string) {
+  constructor(sessions: SessionManager, cwd: string, hub: Hub = new Hub()) {
     super();
+    this.hub = hub;
     this.sessions = sessions;
     this.cwd = cwd;
     // Shared control: agent input is refused while the person drives.
@@ -239,45 +230,17 @@ export class Collab extends EventEmitter {
     };
   }
 
-  /** Add an event to the inbox and wake anyone waiting for events. */
-  log(type: string, data: Record<string, unknown> = {}): CollabEvent {
-    const e: CollabEvent = { seq: ++this.#seq, type, at: Date.now(), ...data };
-    this.events.push(e);
-    if (this.events.length > 1000) this.events.splice(0, this.events.length - 1000);
-    for (const w of [...this.#eventWaiters]) w();
-    return e;
+  /** Add what the person did to the hub's event log (topic "person"), waking anyone waiting. */
+  log(type: string, data: Record<string, unknown> = {}): HubEvent {
+    return this.hub.publish('person', type, data);
   }
 
-  /**
-   * Events after a cursor. Returns as soon as there is one (or, with `until`, once an event
-   * of that type arrives, with everything before it); returns what it has at the timeout.
-   */
-  async waitEvents(
+  /** What the person did after a cursor (see Hub.wait). */
+  waitEvents(
     after: number,
     opts: { timeout: number; until?: string; id?: string; types?: string[] },
-  ): Promise<{ cursor: number; events: CollabEvent[]; timedOut?: boolean }> {
-    const pick = () =>
-      this.events.filter((e) => e.seq > after && (!opts.types?.length || opts.types.includes(e.type)));
-    const done = (list: CollabEvent[]) =>
-      opts.until
-        ? list.some((e) => e.type === opts.until && (!opts.id || e.id === opts.id))
-        : list.length > 0;
-    const end = Date.now() + opts.timeout;
-    let list = pick();
-    while (!done(list) && Date.now() < end) {
-      await new Promise<void>((resolve) => {
-        const wake = () => {
-          clearTimeout(t);
-          this.#eventWaiters.delete(wake);
-          resolve();
-        };
-        const t = setTimeout(wake, Math.max(0, end - Date.now()));
-        this.#eventWaiters.add(wake);
-      });
-      list = pick();
-    }
-    const cursor = list.length ? list[list.length - 1].seq : Math.max(after, 0);
-    return done(list) ? { cursor, events: list } : { cursor, events: list, timedOut: true };
+  ): ReturnType<Hub['wait']> {
+    return this.hub.wait(after, { ...opts, topics: ['person'] });
   }
 
   id(prefix: string): string {

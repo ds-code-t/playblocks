@@ -1,0 +1,61 @@
+// The dashboard as a page of the local hub (the session host or the Workbench): served
+// under /dashboard/ with the hub's token, rebuilt as records arrive, and announced on the
+// hub's event stream (topic "records"), so open dashboards reload without polling.
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { join } from 'node:path';
+import { buildIndex } from './indexer.ts';
+import { buildSite, recordsSignature, sendFile } from './site.ts';
+
+export interface DashboardMountOptions {
+  resultsDir: string;
+  /** Where the site and index.db are written (default: .playblocks/dashboard under cwd). */
+  outDir: string;
+  /** Announce a change on the hub's event stream. */
+  publish: (type: string, data: Record<string, unknown>) => void;
+  /** How often to look for new records once the dashboard has been opened (ms). */
+  every?: number;
+}
+
+/** A hub mount (the shape of agent's Mount) serving the dashboard under /dashboard/. */
+export function dashboardMount(o: DashboardMountOptions) {
+  let ready: Promise<unknown> | undefined;
+  let timer: NodeJS.Timeout | undefined;
+  let sig = '';
+  let building = false;
+  const start = () =>
+    (ready ??= buildSite(o.resultsDir, o.outDir).then((stats) => {
+      sig = recordsSignature(o.resultsDir);
+      timer = setInterval(async () => {
+        const now = recordsSignature(o.resultsDir);
+        if (now === sig || building) return;
+        building = true;
+        try {
+          const st = await buildIndex(o.resultsDir, join(o.outDir, 'index.db'));
+          sig = now;
+          o.publish('records.changed', { launches: st.launches, runs: st.runs });
+        } catch {
+          // A record being written can fail to parse; the next check rebuilds.
+        } finally {
+          building = false;
+        }
+      }, o.every ?? 1000);
+      timer.unref();
+      return stats;
+    }));
+  return {
+    prefix: '/dashboard/',
+    async handle(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+      if (url.pathname === '/dashboard') {
+        res.writeHead(302, { location: `/dashboard/${url.search}` }).end();
+        return true;
+      }
+      await start();
+      sendFile(o.outDir, url.pathname.slice('/dashboard/'.length), req, res);
+      return true;
+    },
+    close(): void {
+      if (timer) clearInterval(timer);
+    },
+  };
+}
