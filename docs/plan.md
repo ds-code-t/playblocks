@@ -417,6 +417,7 @@ Added 2026-12-02 when Dan locked both proposals. The decisions at the end of eac
 5. Pills in the Workbench: one pill block for data (references open locked with unlock or local copy; own-data pills open unlocked and can become a file key); compact color-coded pills by type that expand to type, return form and layers. Tests: `editor.e2e.ts` cases, and an unchanged spec saved byte-for-byte.
 6. Log view: the run shown with the spec's blocks, each pill toggling between template and resolved value, live during a run, jump to the step that set a value, earlier entries and an earlier run for comparison. Tests: e2e on a recorded run and a live run.
 7. Editing data files (YAML/JSON writers keeping comments; `keys rename` with a dry run) and key usage and history in the dashboard and library. Tests: byte-for-byte untouched files, rename across specs and data.
+8. Steps chosen at run time and the flow map (decisions 18 and 19): the built-in "run" step with a target value (run and come back, checked before it runs), the drop-down nested workspace, fork blocks, and the toggled flow map (Cytoscape.js, vendored) with a Mermaid export. Tests: a target picked by a data value, an unknown-target error, the log view filling the drop-down, the map drawing a fixture project and highlighting a run's path.
 
 ### Phase 24: Full regression
 
@@ -428,7 +429,7 @@ Added 2026-12-02 when Dan locked both proposals. The decisions at the end of eac
 Each is a research write-up with Dan's decisions recorded at the end.
 
 - `docs/proposals/query-language.md`: a standalone selector module (query in, node set plus explanation out) with AND/OR/NOT and `>>`, color and image operands, XPath 3, and snapshot-to-locator walk-back. Dan answered all six of its questions on 2026-12-02. In the roadmap as Phase 22.
-- `docs/proposals/data-model.md`: one key catalog for data, calls, flows, and selectors; one store looked up through layers (override, step, test, run, files, template default); named steps whose results are data; pills that open into their own data workspace. Locked (Dan, 2026-12-02): decisions 1 to 17 in the file, including typed nesting values, escaping, and the log view with resolved values. In the roadmap as Phase 23. Still under discussion: steps chosen at run time (decision 18).
+- `docs/proposals/data-model.md`: one key catalog for data, calls, flows, and selectors; one store looked up through layers (override, step, test, run, files, template default); named steps whose results are data; pills that open into their own data workspace. Locked (Dan, 2026-12-02): decisions 1 to 17 in the file, including typed nesting values, escaping, and the log view with resolved values. In the roadmap as Phase 23. Decisions 18 (steps chosen at run time) and 19 (flow map view) are included.
 
 ## Pending verification
 
