@@ -160,4 +160,18 @@ A separate review read the whole change set cold. Everything below was fixed, te
   5. Cancel an in-flight action when its client disconnects: the host aborts the call, and the driver stops between chunks (a chunk is at most 256 characters).
   6. Windows e2e: an emoji-dense ~200-character string (read back where the runner allows) and the lock keys (checked with GetKeyState); browser key names: accept F13 to F24 and any case of lock-key names.
   7. hcr.md: round 5 results and the round 6 scope.
-- Grok Bot's verified code-review composite: to be received and held here.
+- **Grok Bot's verified code-review composite (two Grok Heavy reviews of ebd47e0, checked against 05a7503), held per Dan.** 17 findings (C1 to C17), 10 claims rejected as wrong, 3 unverifiable. Claude agrees all 17 are real (C1, C5 and C8 spot-checked: `Front`/`Hit` return early when `$RootH` is 0; `ensureHost` deletes host.json on any non-`ours` probe; a 40-level dump needs JSON depth 82 but replies use 64), and agrees with the rejections. Notes on the fixes:
+  - C1/C2/C7: prefer marking the session dead with E_STATE over silent re-attach (a re-attach could pick another window of the same program); the script refuses input while unattached either way.
+  - C3: matches the decoupled-entities principle (a session does not own a window it did not start).
+  - C6: queue per session, but drop queued ops whose client disconnected (pairs with round 5 item 5), and keep waits outside the queue.
+  - C11: moot for pages once page tokens use an allow-list (below); still tag `screenshot` as `write`.
+  - C14: folds into the Workbench work (blocks.js is reworked for pills anyway).
+  - C15: agree, no change to masking; warn once for short secrets.
+  - Grok Bot's decisions (Dan delegated them): stop leaves attached windows open; a second op on a busy session queues; C4 file fix regardless. None conflicts with AGENTS.md, design.md or Dan's locked decisions. Page tokens (Grok Bot to decide): Claude recommends an allow-list by default: a page gets only the ops it declares at publish time (default: answering its own questions, chat messages, its own event topic), with a named opt-in for more. Trade-off: less a page can do without asking, against much less harm from a page that carries untrusted text (scraped reports).
+- **Merged roadmap (proposed, after the review finishes and the open data-format brainstorm is settled with Dan):**
+  - Phase 1, Windows reliability: round 5 typing fixes (graphemes, catch-up wait, chunk sizes, `paste`, cancel on disconnect) with C1, C2, C7, C3, C8, C9, C10, the fake child-process harness, Windows e2e (emoji, lock keys), DPI and elevated-window HCR checks.
+  - Phase 2, hub and page safety: C4 (with the page-token decision), C5, C16, C11, C6, C12, C13.
+  - Phase 3, the language and data model: users as information and browsers as entities, apps and navigation targets, reuse on any step, the universal references (`key:`, `file:`, tree paths), flat history with `save ... as one entry`, templates as values and dynamic steps, first-pass primitives and `[[ ]]`, typed slots for project steps, help text in the schema.
+  - Phase 4, the Workbench: pills (grey and live, reference dropdown and tree, defaults, layer order with a changed marker), the data view (locked, unlock warning, copy key handling, rename everywhere), the log view (run selector, compare, resolution trace, replay), the run step (call 53), info icons, C14.
+  - Phase 5, docs and clean-ups: C15, C17, READMEs, AGENTS.md principle 16, design.md, hcr.md scopes.
+  - Each phase: tests first where practical, full regression, push, Grok Bot retests on the PC.
