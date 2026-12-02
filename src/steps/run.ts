@@ -55,6 +55,9 @@ type Root = Page | Locator;
 const pageOf = (r: Root): Page =>
   'page' in r && typeof r.page === 'function' ? (r as Locator).page() : (r as Page);
 
+/** PlayBlocks' own layer (the Workbench overlay) is never a step's target. */
+export const OUTSIDE_OVERLAY = ':not([data-pb-overlay], [data-pb-overlay] *)';
+
 function candidates(root: Root, d: Description, mode: StepMode): Locator {
   const cat = d.category ? getCategory(d.category) : undefined;
   if (d.category && !cat) throw new PbError('E_INPUT', `unknown element category "${d.category}"`);
@@ -103,7 +106,7 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
       throw new PbError('E_UNSUPPORTED', `"${s}" needs a category such as Checkbox or Button`);
     }
   }
-  return loc;
+  return loc.and(page.locator(OUTSIDE_OVERLAY));
 }
 
 async function pick(loc: Locator, d: Description, page: Page, mode: StepMode): Promise<Locator> {

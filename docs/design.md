@@ -388,6 +388,11 @@ Decisions made while building, recorded here so they stay reviewable.
 - The overlay talks to the Workbench through a Playwright binding (`window.__pbToHost`) and page evaluation, not through network calls, so it works on any origin, including HTTPS pages.
 - Shared control is enforced on both sides: while the person drives, agent input operations fail with `E_STATE`; while the agent drives, the overlay holds back the person's pointer and keyboard events on the page, and agent input is marked in the page so it passes.
 - PlayBlocks' own overlay is skipped by capture and looked through by the hit test, so it never hides page elements from the human view.
+- Every reader ignores PlayBlocks' layer: step locators are intersected with `:not([data-pb-overlay], [data-pb-overlay] *)`, so `pb()` sentences, text waits, and checks never match the panel. The shadow root stays open (easier to test); a closed root remains an option.
+- The overlay works on strict pages: it builds its DOM with `createElement` and `textContent` (no HTML strings, so Trusted Types pages accept it) and uses an adopted stylesheet (no inline `<style>`, so a strict CSP accepts it).
+- The overlay host is a manual popover in the top layer. While a modal `<dialog>` is open, the host moves inside the topmost one, so the dialog neither covers the panel nor makes it inert, and it moves back when the dialog closes.
+- Placements are redrawn only when something changed (scroll, resize, target resize, DOM changes, or a cheap 250 ms check for animations), not on every frame. When a target leaves the page, the overlay reports `lost` once; the Workbench finds the element again with the snapshot engine's identity replay, or marks the placement `lost: true` (shown by `guide.place` and `guide.list`).
+- Key, input, and clipboard events typed in the panel stop at the panel, so the page's own shortcuts do not fire.
 - Collaboration tools (chat, questions, guides, pointing, walkthroughs, demonstrations) are tagged human and control, so a human-mode agent can still collaborate; they are never available to finished tests. Injecting the overlay explicitly (`overlay.inject`) and writing specs are control tier.
 - Live steps typed in the overlay find and highlight the element until reusable steps exist (Phase 11 runs the whole sentence).
 

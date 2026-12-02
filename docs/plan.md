@@ -276,7 +276,8 @@ Done when: the Notepad check passes on Dan's PC.
 - Placements update only on change (scroll, resize, layout shift) instead of on every animation frame. When a page re-renders a target, the snapshot engine's identity replay finds it again, and the agent is told `lost` when that fails.
 - Key events typed in the panel are stopped at the panel, so page shortcuts don't fire.
 - Dashboard timeline bug: `renderTimeline` keeps the oldest 200 of the newest 500 runs. Fix: keep the newest 200, then sort.
-- Targeted tests:
+- Built 2026-12-02. Decisions: the shadow root stays open, with exclusion at every reader; `guide.list` shows placements and `lost`; the dashboard timeline helpers live in `site/timeline.js` so they can be unit tested.
+- Targeted tests (`src/workbench/overlay.e2e.ts`, `src/dashboard/timeline.test.ts`):
   - End to end, `pb('click the "Send" Button')` on a page with the panel open clicks only the page's button.
   - The panel works over an open modal dialog and on a page with a strict CSP and `require-trusted-types-for`.
   - A placement follows scroll, resize and a re-rendered target, and reports `lost` when the target is gone.

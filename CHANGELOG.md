@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Phase 13: overlay hardening (steps never match the overlay, the panel works over modal dialogs and on strict CSP and Trusted Types pages, placements redraw only on change and find re-rendered targets again or report `lost`, `guide.list`, panel typing no longer triggers page shortcuts) and the dashboard timeline fix (the newest runs are always shown).
 - Added the roadmap for Phases 12 to 21 to `docs/plan.md`, with targeted tests per phase and a full regression at the end.
 - Phase 0: repository foundation (TypeScript, Biome, node:test, Apache 2.0 license, module manifest with boundary and license checks, CI).
 - Phase 1: operation registry (tags, surfaces, reply envelope, error codes, read options) and the `playblocks` CLI with `ops`, `run`, and `doctor`.

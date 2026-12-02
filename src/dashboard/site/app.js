@@ -231,7 +231,7 @@
     const total = end - start;
     const now = start + (total * state.cursor) / 1000;
     const pct = (t) => `${(((t - start) / total) * 100).toFixed(3)}%`;
-    const runs = [...state.runs].sort((a, b) => a.start_ms - b.start_ms).slice(0, 200);
+    const runs = pbTimeline.newestRuns(state.runs, 200);
     const ids = runs.map((r) => r.id);
     const marks = ids.length
       ? q(

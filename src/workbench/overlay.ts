@@ -1,8 +1,14 @@
 // In-page overlay: chat, question cards, guiding placements, pointing, recording, and
 // the shared-control shield. It lives in its own shadow root on a host element marked
-// data-pb-overlay, so capture skips it (not in snapshots, the human view, or recording).
-// Messages go to the Workbench through the Playwright binding window.__pbToHost and come
-// back through window.__pbFromHost. Runs in the page: no references outside its body.
+// data-pb-overlay, so capture skips it (not in snapshots, the human view, or recording)
+// and steps never target it. Messages go to the Workbench through the Playwright binding
+// window.__pbToHost and come back through window.__pbFromHost. Runs in the page: no
+// references outside its body.
+//
+// It works on strict pages: no HTML strings (Trusted Types) and no inline <style> (CSP);
+// the DOM is built with createElement and styles are adopted stylesheets. The host sits in
+// the top layer as a manual popover, and moves into an open modal dialog so the dialog
+// neither covers it nor makes it inert. Placements are redrawn only when something moved.
 
 export function installOverlay(): void {
   const w = window as any;
@@ -10,9 +16,10 @@ export function installOverlay(): void {
   const send = (msg: unknown) => w.__pbToHost?.(msg);
   const host = document.createElement('div');
   host.setAttribute('data-pb-overlay', '');
-  host.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647';
+  host.style.cssText =
+    'all:initial;position:fixed;inset:0;width:auto;height:auto;margin:0;padding:0;border:0;background:transparent;overflow:visible;pointer-events:none;z-index:2147483647';
   const root = host.attachShadow({ mode: 'open' });
-  root.innerHTML = `<style>
+  const CSS = `
     :host { all: initial; }
     * { box-sizing: border-box; font: 13px/1.4 system-ui, sans-serif; }
     .panel { position: fixed; right: 16px; bottom: 16px; width: 320px; max-height: 60vh; display: flex; flex-direction: column; background: #fff; color: #1d2433; border: 1px solid #ccd3e0; border-radius: 10px; box-shadow: 0 8px 24px rgba(20,30,60,.18); pointer-events: auto; overflow: hidden; }
@@ -46,17 +53,74 @@ export function installOverlay(): void {
     .shield { position: fixed; inset: 0; pointer-events: none; outline: 4px solid rgba(47,91,211,.5); outline-offset: -4px; }
     .banner { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); background: #1d2433; color: #fff; padding: 6px 12px; border-radius: 8px; pointer-events: auto; display: flex; gap: 10px; align-items: center; }
     .banner button { background: #fff; color: #1d2433; }
-  </style>
-  <div class="layer" id="pb-layer"></div>
-  <div class="panel min" id="pb-panel">
-    <div class="bar" id="pb-bar"><b>PlayBlocks</b><span class="badge" id="pb-badge"></span><span id="pb-who"></span></div>
-    <div class="body">
-      <div class="log" id="pb-log"></div>
-      <div class="tools"><button id="pb-point" type="button">Point at element</button><button id="pb-rec" type="button">Record</button></div>
-      <div class="row"><input id="pb-live" placeholder="Try a step, e.g. click the &quot;Save&quot; Button"><button id="pb-run" type="button">Run</button></div>
-      <div class="row"><input id="pb-text" placeholder="Message"><button id="pb-send" type="button">Send</button></div>
-    </div>
-  </div>`;
+      .checklist .item { display: block; }
+`;
+  try {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(CSS);
+    root.adoptedStyleSheets = [sheet];
+  } catch {
+    const st = document.createElement('style');
+    st.textContent = CSS;
+    root.appendChild(st);
+  }
+
+  type Kids = (Node | string | null | undefined | false)[];
+  const h = (tag: string, attrs: Record<string, string | boolean | undefined> = {}, ...kids: Kids) => {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v === undefined || v === false) continue;
+      if (k === 'class') el.className = String(v);
+      else if (k === 'text') el.textContent = String(v);
+      else el.setAttribute(k, v === true ? '' : String(v));
+    }
+    for (const k of kids) if (k) el.append(k);
+    return el;
+  };
+  const at = (el: HTMLElement, x: number, y: number, wd?: number, ht?: number) => {
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    if (wd !== undefined) el.style.width = `${Math.max(0, wd)}px`;
+    if (ht !== undefined) el.style.height = `${Math.max(0, ht)}px`;
+    return el;
+  };
+
+  const layer = h('div', { class: 'layer', id: 'pb-layer' });
+  const panel = h(
+    'div',
+    { class: 'panel min', id: 'pb-panel' },
+    h(
+      'div',
+      { class: 'bar', id: 'pb-bar' },
+      h('b', { text: 'PlayBlocks' }),
+      h('span', { class: 'badge', id: 'pb-badge' }),
+      h('span', { id: 'pb-who' }),
+    ),
+    h(
+      'div',
+      { class: 'body' },
+      h('div', { class: 'log', id: 'pb-log' }),
+      h(
+        'div',
+        { class: 'tools' },
+        h('button', { id: 'pb-point', type: 'button', text: 'Point at element' }),
+        h('button', { id: 'pb-rec', type: 'button', text: 'Record' }),
+      ),
+      h(
+        'div',
+        { class: 'row' },
+        h('input', { id: 'pb-live', placeholder: 'Try a step, e.g. click the "Save" Button' }),
+        h('button', { id: 'pb-run', type: 'button', text: 'Run' }),
+      ),
+      h(
+        'div',
+        { class: 'row' },
+        h('input', { id: 'pb-text', placeholder: 'Message' }),
+        h('button', { id: 'pb-send', type: 'button', text: 'Send' }),
+      ),
+    ),
+  );
+  root.append(layer, panel);
   const $ = (id: string) => root.getElementById(id) as HTMLElement;
   const refs = () => w[Symbol.for('playblocks.refs')] as { byRef: Map<string, Element> } | undefined;
   const state = {
@@ -74,6 +138,7 @@ export function installOverlay(): void {
       n?: number;
       items?: { text: string; done?: boolean }[];
       id: string;
+      lost?: boolean;
     }[],
     pointing: false,
     recording: false,
@@ -81,7 +146,12 @@ export function installOverlay(): void {
     walkTarget: '' as string,
   };
 
-  const isOpen = () => !$('pb-panel').classList.contains('min');
+  // Typing in the panel never reaches the page's own shortcuts.
+  for (const type of ['keydown', 'keyup', 'keypress', 'beforeinput', 'input', 'paste', 'copy', 'cut']) {
+    root.addEventListener(type, (e) => e.stopPropagation());
+  }
+
+  const isOpen = () => !panel.classList.contains('min');
   const markRead = () => {
     if (!isOpen()) return;
     const ids = state.msgs.filter((m) => m.from === 'agent' && !m.read).map((m) => m.id);
@@ -94,20 +164,23 @@ export function installOverlay(): void {
     const n = state.msgs.filter((m) => m.from === 'agent' && !m.read).length;
     $('pb-badge').textContent = n ? String(n) : '';
   };
-  const esc = (s: string) =>
-    s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
   const renderLog = () => {
-    $('pb-log').innerHTML = state.msgs
-      .map(
-        (m) =>
-          `<div class="msg ${m.from}" data-id="${m.id}">${esc(m.text)}${m.file ? `<br><a href="${m.file.url}" download="${esc(m.file.name)}">${esc(m.file.name)}</a>` : ''}</div>`,
-      )
-      .join('');
-    $('pb-log').scrollTop = 1e9;
+    const log = $('pb-log');
+    const cards = [...log.querySelectorAll('.card')];
+    log.replaceChildren(
+      ...state.msgs.map((m) => {
+        const el = h('div', { class: `msg ${m.from}`, 'data-id': m.id }, m.text);
+        if (m.file)
+          el.append(h('br'), h('a', { href: m.file.url, download: m.file.name, text: m.file.name }));
+        return el;
+      }),
+      ...cards,
+    );
+    log.scrollTop = 1e9;
     renderBadge();
   };
   $('pb-bar').addEventListener('click', () => {
-    $('pb-panel').classList.toggle('min');
+    panel.classList.toggle('min');
     markRead();
   });
   const sendText = () => {
@@ -131,86 +204,125 @@ export function installOverlay(): void {
   });
   $('pb-rec').addEventListener('click', () => send({ type: state.recording ? 'rec-stop' : 'rec-start' }));
 
-  // ---- placements that follow their elements ----
-  const box = (ref?: string) => {
+  // ---- placements that follow their elements, redrawn only on change ----
+  const reported = new Set<string>();
+  const target = (ref?: string) => {
     const el = ref ? refs()?.byRef.get(ref) : undefined;
-    return el?.isConnected ? el.getBoundingClientRect() : undefined;
+    return el?.isConnected ? el : undefined;
   };
-  const renderPlacements = () => {
-    const layer = $('pb-layer');
-    const html: string[] = [];
+  let lastKey = '';
+  const observed = new Set<Element>();
+  const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(() => schedule()) : undefined;
+  const renderPlacements = (force = false) => {
+    const rects = new Map<string, DOMRect>();
+    const parts: string[] = [state.control, String(innerWidth), String(innerHeight)];
     for (const p of state.placements) {
-      const r = box(p.ref);
-      const at = (x: number, y: number, extra = '') => `style="left:${x}px;top:${y}px;${extra}"`;
+      parts.push(p.id, p.ref ?? '', p.text ?? '', String(p.n ?? ''), JSON.stringify(p.items ?? ''));
+      if (p.kind === 'checklist') continue;
+      const el = target(p.ref);
+      if (!el) {
+        parts.push('-');
+        // Tell the Workbench once, so it can find the element again or tell the agent.
+        const key = `${p.id}:${p.ref}`;
+        if (p.ref && !p.lost && !reported.has(key)) {
+          reported.add(key);
+          send({ type: 'lost', id: p.id, ref: p.ref });
+        }
+        continue;
+      }
+      reported.delete(`${p.id}:${p.ref}`);
+      if (sizes && !observed.has(el)) {
+        observed.add(el);
+        sizes.observe(el);
+      }
+      const r = el.getBoundingClientRect();
+      rects.set(p.id, r);
+      parts.push(`${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`);
+    }
+    const key = parts.join('|');
+    if (!force && key === lastKey) return;
+    lastKey = key;
+    const out: HTMLElement[] = [];
+    const place = (cls: string, ...kids: Kids) => h('div', { class: `place ${cls}` }, ...kids);
+    for (const p of state.placements) {
       if (p.kind === 'checklist') {
-        html.push(
-          `<div class="checklist" data-pid="${p.id}"><b>${esc(p.text ?? 'Checklist')}</b>${(p.items ?? [])
-            .map(
-              (it, i) =>
-                `<label style="display:block"><input type="checkbox" data-pid="${p.id}" data-i="${i}" ${it.done ? 'checked' : ''}> ${esc(it.text)}</label>`,
-            )
-            .join('')}</div>`,
+        out.push(
+          h(
+            'div',
+            { class: 'checklist', 'data-pid': p.id },
+            h('b', { text: p.text ?? 'Checklist' }),
+            ...(p.items ?? []).map((it, i) =>
+              h(
+                'label',
+                { class: 'item' },
+                h('input', { type: 'checkbox', 'data-pid': p.id, 'data-i': String(i), checked: !!it.done }),
+                ` ${it.text}`,
+              ),
+            ),
+          ),
         );
         continue;
       }
+      const r = rects.get(p.id);
       if (!r) continue;
-      if (p.kind === 'highlight')
-        html.push(
-          `<div class="place hl" ${at(r.left, r.top, `width:${r.width}px;height:${r.height}px`)}></div>`,
-        );
+      if (p.kind === 'highlight') out.push(at(place('hl'), r.left, r.top, r.width, r.height));
       if (p.kind === 'border')
-        html.push(
-          `<div class="place border" ${at(r.left - 4, r.top - 4, `width:${r.width + 8}px;height:${r.height + 8}px`)}></div>`,
-        );
-      if (p.kind === 'label')
-        html.push(
-          `<div class="place label" ${at(r.left, Math.max(0, r.top - 26))}>${esc(p.text ?? '')}</div>`,
-        );
-      if (p.kind === 'arrow')
-        html.push(`<div class="place arrow" ${at(r.left - 34, r.top + r.height / 2 - 18)}>➜</div>`);
-      if (p.kind === 'badge')
-        html.push(`<div class="place num" ${at(r.left - 12, r.top - 12)}>${p.n ?? 1}</div>`);
-      if (p.kind === 'comment')
-        html.push(`<div class="place comment" ${at(r.right + 8, r.top)}>${esc(p.text ?? '')}</div>`);
+        out.push(at(place('border'), r.left - 4, r.top - 4, r.width + 8, r.height + 8));
+      if (p.kind === 'label') out.push(at(place('label', p.text ?? ''), r.left, Math.max(0, r.top - 26)));
+      if (p.kind === 'arrow') out.push(at(place('arrow', '➜'), r.left - 34, r.top + r.height / 2 - 18));
+      if (p.kind === 'badge') out.push(at(place('num', String(p.n ?? 1)), r.left - 12, r.top - 12));
+      if (p.kind === 'comment') out.push(at(place('comment', p.text ?? ''), r.right + 8, r.top));
       if (p.kind === 'spotlight') {
         const vw = innerWidth;
         const vh = innerHeight;
         const pad = 6;
-        html.push(
-          `<div class="place dim" ${at(0, 0, `width:${vw}px;height:${Math.max(0, r.top - pad)}px`)}></div>`,
-          `<div class="place dim" ${at(0, r.bottom + pad, `width:${vw}px;height:${Math.max(0, vh - r.bottom - pad)}px`)}></div>`,
-          `<div class="place dim" ${at(0, r.top - pad, `width:${Math.max(0, r.left - pad)}px;height:${r.height + pad * 2}px`)}></div>`,
-          `<div class="place dim" ${at(r.right + pad, r.top - pad, `width:${Math.max(0, vw - r.right - pad)}px;height:${r.height + pad * 2}px`)}></div>`,
+        out.push(
+          at(place('dim'), 0, 0, vw, r.top - pad),
+          at(place('dim'), 0, r.bottom + pad, vw, vh - r.bottom - pad),
+          at(place('dim'), 0, r.top - pad, r.left - pad, r.height + pad * 2),
+          at(place('dim'), r.right + pad, r.top - pad, vw - r.right - pad, r.height + pad * 2),
         );
       }
       if (p.kind === 'magnifier') {
         const size = 160;
-        html.push(
-          `<div class="place lens" data-lens="${p.id}" ${at(r.right + 12, r.top - 20, `width:${size}px;height:${size}px`)}></div>`,
-        );
+        const lens = at(place('lens'), r.right + 12, r.top - 20, size, size);
+        const el = target(p.ref);
+        if (el) {
+          const clone = el.cloneNode(true) as HTMLElement;
+          clone.style.transform = 'scale(2)';
+          clone.style.transformOrigin = '0 0';
+          clone.style.margin = '40px';
+          lens.append(clone);
+        }
+        out.push(lens);
       }
     }
     if (state.control === 'agent') {
-      html.push(
-        '<div class="shield" id="pb-shield"></div><div class="banner">Agent is driving <button id="pb-take" type="button">Take control</button></div>',
+      out.push(
+        h('div', { class: 'shield', id: 'pb-shield' }),
+        h(
+          'div',
+          { class: 'banner' },
+          'Agent is driving ',
+          h('button', { id: 'pb-take', type: 'button', text: 'Take control' }),
+        ),
       );
     }
-    layer.innerHTML = html.join('');
-    for (const p of state.placements.filter((x) => x.kind === 'magnifier')) {
-      const lens = layer.querySelector(`[data-lens="${p.id}"]`) as HTMLElement | null;
-      const el = p.ref ? refs()?.byRef.get(p.ref) : undefined;
-      if (lens && el) {
-        const clone = el.cloneNode(true) as HTMLElement;
-        clone.style.cssText += ';transform:scale(2);transform-origin:0 0;margin:40px';
-        lens.appendChild(clone);
-      }
-    }
+    layer.replaceChildren(...out);
   };
-  let raf = 0;
-  const loop = () => {
-    if (state.placements.some((p) => p.kind !== 'checklist')) renderPlacements();
-    raf = requestAnimationFrame(loop);
+  let pending = 0;
+  const schedule = () => {
+    if (pending || !state.placements.length) return;
+    pending = requestAnimationFrame(() => {
+      pending = 0;
+      renderPlacements();
+    });
   };
+  addEventListener('scroll', schedule, { capture: true, passive: true });
+  addEventListener('resize', schedule, { passive: true });
+  // CSS animations and transitions move elements without any event: check cheaply.
+  setInterval(schedule, 250);
+
   root.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
     if (t.id === 'pb-take') send({ type: 'take-control' });
@@ -286,8 +398,8 @@ export function installOverlay(): void {
         return;
       }
       if (state.walkTarget) {
-        const target = refs()?.byRef.get(state.walkTarget);
-        if (target && (target === el || target.contains(el))) send({ type: 'did', ref: state.walkTarget });
+        const t = refs()?.byRef.get(state.walkTarget);
+        if (t && (t === el || t.contains(el))) send({ type: 'did', ref: state.walkTarget });
       }
       if (state.recording) send({ type: 'rec', action: 'click', el: remember(el) });
     },
@@ -339,30 +451,31 @@ export function installOverlay(): void {
         $('pb-rec').textContent = state.recording ? 'Stop recording' : 'Record';
         $('pb-who').textContent = state.control ? `${state.control} drives` : '';
         renderLog();
-        renderPlacements();
+        renderPlacements(true);
         markRead();
         break;
       case 'open':
-        $('pb-panel').classList.remove('min');
+        panel.classList.remove('min');
         markRead();
         break;
       case 'question': {
         const q = msg.question;
-        const body =
+        const body: Node[] =
           q.choices?.length > 0
-            ? q.choices
-                .map(
-                  (c: string) =>
-                    `<button type="button" data-qid="${q.id}" data-answer="${esc(c)}">${esc(c)}</button>`,
-                )
-                .join('')
-            : `<input data-qinput="${q.id}" ${q.input === 'file' ? 'type="file"' : 'placeholder="Answer"'}><button type="button" data-submit="${q.id}">Send</button>`;
-        const card = document.createElement('div');
-        card.className = 'card';
-        card.dataset.q = q.id;
-        card.innerHTML = `<div>${esc(q.text)}</div>${body}`;
-        $('pb-log').appendChild(card);
-        $('pb-panel').classList.remove('min');
+            ? q.choices.map((c: string) =>
+                h('button', { type: 'button', 'data-qid': q.id, 'data-answer': c, text: c }),
+              )
+            : [
+                h(
+                  'input',
+                  q.input === 'file'
+                    ? { 'data-qinput': q.id, type: 'file' }
+                    : { 'data-qinput': q.id, placeholder: 'Answer' },
+                ),
+                h('button', { type: 'button', 'data-submit': q.id, text: 'Send' }),
+              ];
+        $('pb-log').append(h('div', { class: 'card', 'data-q': q.id }, h('div', { text: q.text }), ...body));
+        panel.classList.remove('min');
         break;
       }
       case 'answered':
@@ -370,7 +483,7 @@ export function installOverlay(): void {
         break;
       case 'place':
         state.placements = msg.placements;
-        renderPlacements();
+        renderPlacements(true);
         break;
       case 'walk':
         state.walkTarget = msg.ref ?? '';
@@ -382,13 +495,55 @@ export function installOverlay(): void {
         break;
     }
   };
+
+  // ---- staying on top: the top layer, and inside an open modal dialog ----
+  const canPop = typeof (host as any).showPopover === 'function';
+  if (canPop) host.setAttribute('popover', 'manual');
+  const modal = () => {
+    try {
+      const open = [...document.querySelectorAll('dialog:modal')];
+      return open[open.length - 1] as HTMLElement | undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const raise = () => {
+    if (!canPop || !host.isConnected) return;
+    try {
+      if (host.matches(':popover-open')) host.hidePopover();
+      host.showPopover();
+    } catch {}
+  };
+  const mountPoint = () => modal() ?? document.body ?? document.documentElement;
+  const ensureMounted = () => {
+    const want = mountPoint();
+    if (host.parentNode !== want || !host.isConnected) {
+      want.appendChild(host);
+      raise();
+    } else if (canPop && !host.matches(':popover-open')) raise();
+    schedule();
+  };
+  let checking = 0;
+  const changed = () => {
+    if (checking) return;
+    checking = requestAnimationFrame(() => {
+      checking = 0;
+      ensureMounted();
+      renderPlacements();
+    });
+  };
   w.__pbOverlay = { host };
   const mount = () => {
-    (document.body ?? document.documentElement).appendChild(host);
-    raf = requestAnimationFrame(loop);
+    ensureMounted();
+    new MutationObserver(changed).observe(document.documentElement, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true,
+    });
+    document.addEventListener('close', changed, true);
     send({ type: 'ready' });
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true });
   else mount();
-  void raf;
 }

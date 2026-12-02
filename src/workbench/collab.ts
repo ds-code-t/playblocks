@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import type { Session, SessionManager } from '../agent/index.ts';
 import { PbError } from '../registry/index.ts';
-import { identityOf, query, type Snapshot, type SNode } from '../snapshot/index.ts';
+import { type Identity, identityOf, query, replay, type Snapshot, type SNode } from '../snapshot/index.ts';
 import { installOverlay } from './overlay.ts';
 
 export interface Message {
@@ -43,6 +43,8 @@ export interface Placement {
   text?: string;
   n?: number;
   items?: { text: string; done?: boolean }[];
+  /** Its element left the page and could not be found again. */
+  lost?: boolean;
 }
 
 export const CATALOG: { kind: PlacementKind | string; options: string; use: string }[] = [
@@ -194,6 +196,8 @@ export class Collab extends EventEmitter {
   readonly #replyWaiters = new Set<Waiter<Message[]>>();
   readonly #pointWaiters = new Set<Waiter<Record<string, unknown>>>();
   readonly #didWaiters = new Set<Waiter<string>>();
+  /** How to find each placement's element again after the page re-renders it. */
+  readonly #ids = new Map<string, Identity>();
   readonly sessions: SessionManager;
   readonly cwd: string;
   /** Runs a live step typed in the overlay; set by the host (Phase 11 adds full sentences). */
@@ -339,8 +343,41 @@ export class Collab extends EventEmitter {
 
   async place(s: Session, items: Placement[], replace: boolean): Promise<Placement[]> {
     this.placements = replace ? items : [...this.placements, ...items];
+    if (replace) this.#ids.clear();
+    for (const p of items) {
+      if (p.ref && s.last?.nodes.some((n) => n.ref === p.ref)) this.#ids.set(p.id, identityOf(s.last, p.ref));
+    }
     await this.toPage(s, { type: 'place', placements: this.placements });
     return this.placements;
+  }
+
+  /** A placement's element left the page: find it again, or mark the placement lost. */
+  async relocate(s: Session, id: string): Promise<void> {
+    const p = this.placements.find((x) => x.id === id);
+    if (!p?.ref) return;
+    const old = this.#ids.get(id);
+    let ref: string | undefined;
+    if (old) {
+      // Give a re-rendering page a moment to put the new element in place.
+      for (let i = 0; i < 3 && !ref; i++) {
+        if (i) await new Promise((r) => setTimeout(r, 150));
+        const snap = await this.sessions.snap(s).catch(() => undefined);
+        if (!snap) break;
+        try {
+          ref = replay(snap, old).ref;
+          this.#ids.set(id, identityOf(snap, ref));
+        } catch {}
+      }
+    }
+    if (ref) {
+      p.ref = ref;
+      p.lost = undefined;
+      this.emit('event', { type: 'found', id, ref });
+    } else {
+      p.lost = true;
+      this.emit('event', { type: 'lost', id, ref: p.ref });
+    }
+    await this.toPage(s, { type: 'place', placements: this.placements });
   }
 
   waitPoint(ms: number): Promise<Record<string, unknown>> {
@@ -393,6 +430,9 @@ export class Collab extends EventEmitter {
         this.emit('event', { type: 'checklist', id: msg.pid, items: p?.items });
         break;
       }
+      case 'lost':
+        await this.relocate(s, String(msg.id));
+        break;
       case 'did':
         for (const w of [...this.#didWaiters]) w.resolve(String(msg.ref));
         break;

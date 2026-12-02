@@ -274,7 +274,7 @@ export const guidePlace = defineOp({
         });
     }
     const placed = await c.place(s, await resolvePlacements(ctx, s, m, c, list), !!i.replace);
-    return placed.map((p) => ({ id: p.id, kind: p.kind, ref: p.ref }));
+    return placed.map((p) => ({ id: p.id, kind: p.kind, ref: p.ref, ...(p.lost ? { lost: true } : {}) }));
   },
 });
 
@@ -288,6 +288,23 @@ export const guideClear = defineOp({
     const { s, c } = await sessionWithOverlay(ctx, i.session);
     await c.place(s, [], true);
     return { cleared: true };
+  },
+});
+
+export const guideList = defineOp({
+  name: 'guide.list',
+  summary: 'List the current placements; lost: true marks one whose element left the page',
+  tags: COLLAB,
+  host: 'session',
+  params: { ...sessionParam },
+  async run(i: { session?: string }, ctx) {
+    const { c } = await sessionWithOverlay(ctx, i.session);
+    return c.placements.map((p) => ({
+      id: p.id,
+      kind: p.kind,
+      ref: p.ref,
+      ...(p.lost ? { lost: true } : {}),
+    }));
   },
 });
 
@@ -534,6 +551,7 @@ export const ops: OpDef[] = [
   guideCatalog,
   guidePlace,
   guideClear,
+  guideList,
   walkthrough,
   point,
   demo,

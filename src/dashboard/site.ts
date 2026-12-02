@@ -7,7 +7,7 @@ import { PbError } from '../registry/index.ts';
 import { buildIndex, type IndexStats } from './indexer.ts';
 
 export const SITE_DIR = join(dirname(import.meta.filename), 'site');
-const SITE_FILES = ['index.html', 'app.js', 'style.css'];
+const SITE_FILES = ['index.html', 'timeline.js', 'app.js', 'style.css'];
 
 function sqljsDir(): string {
   const req = createRequire(import.meta.filename);
