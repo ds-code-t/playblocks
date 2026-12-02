@@ -22,6 +22,16 @@ export {
   protocolOf,
   resolveRequest,
 } from './call.ts';
+export {
+  closePools,
+  mongoAdapter,
+  mssqlAdapter,
+  mysqlAdapter,
+  oracleAdapter,
+  placeholders,
+  postgresAdapter,
+  setDriverLoader,
+} from './dbadapters.ts';
 export { ops } from './ops.ts';
 export type { Adapter, AdapterOptions, CallDefinition, CallRequest, CallResponse } from './types.ts';
 export { escapeXml, parseXml } from './xml.ts';

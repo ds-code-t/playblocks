@@ -10,6 +10,26 @@ jobs:
     strategy:
       matrix:
         node: [22, 24]
+    # Real databases for the database adapters' tests (src/calls/databases.e2e.ts).
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: pb
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      mysql:
+        image: mysql:8
+        env:
+          MYSQL_ROOT_PASSWORD: pb
+          MYSQL_DATABASE: pb
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -ppb" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      PLAYBLOCKS_TEST_PG: postgres://postgres:pb@127.0.0.1:5432/postgres
+      PLAYBLOCKS_TEST_MYSQL: mysql://root:pb@127.0.0.1:3306/pb
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

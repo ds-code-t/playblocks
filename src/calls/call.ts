@@ -49,8 +49,24 @@ export function getDefinition(name: string, cwd = process.cwd()): CallDefinition
   return d;
 }
 
+const DB_SCHEMES: Record<string, string> = {
+  postgres: 'postgres',
+  postgresql: 'postgres',
+  mysql: 'mysql',
+  mssql: 'mssql',
+  sqlserver: 'mssql',
+  oracle: 'oracle',
+  mongodb: 'mongodb',
+  'mongodb+srv': 'mongodb',
+};
+
 export function protocolOf(r: CallRequest): string {
-  return r.protocol ?? (r.sql !== undefined ? 'sqlite' : r.action !== undefined ? 'soap' : 'http');
+  if (r.protocol) return r.protocol;
+  // A database URL names its database.
+  const scheme = /^([a-z+]+):\/\//i.exec(r.endpoint ?? '')?.[1]?.toLowerCase();
+  const db = scheme && DB_SCHEMES[scheme];
+  if (db) return db;
+  return r.sql !== undefined ? 'sqlite' : r.action !== undefined ? 'soap' : 'http';
 }
 
 function sqlValue(v: unknown): unknown {
