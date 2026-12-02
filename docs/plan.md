@@ -419,7 +419,7 @@ Added 2026-12-02 when Dan locked both proposals. The decisions at the end of eac
 6. Log view: the run shown with the spec's blocks, each pill toggling between template and resolved value, live during a run, jump to the step that set a value, earlier entries and an earlier run for comparison. Tests: e2e on a recorded run and a live run.
 7. Editing data files (YAML/JSON writers keeping comments; `keys rename` with a dry run) and key usage and history in the dashboard and library. Tests: byte-for-byte untouched files, rename across specs and data.
 8. Steps chosen at run time and the flow map (decisions 18 and 19): the built-in "run" step with a target value (run and come back, checked before it runs), the drop-down nested workspace, fork blocks, and the toggled flow map (Cytoscape.js, vendored) with a Mermaid export. Tests: a target picked by a data value, an unknown-target error, the log view filling the drop-down, the map drawing a fixture project and highlighting a run's path.
-9. Component tags (decision 20): `tag` on `component()` in Playwright's `@tag` form, recorded on the step and inherited by nested steps for filtering; `@service` styled and grouped in Blockly; tag filters in the dashboard, Workbench and `dashboard.query`. Tests: a tagged component's nested call found by the `@service` filter, a plain component unchanged.
+9. Step metadata (decision 20): `kind` (one of plain, `service`, ...), free `tags`, and `name` as the one address for saved values, bookmarks and run targets; kind and tags recorded on the step and inherited by nested steps for filtering; `service` styled and grouped in Blockly; filters in the dashboard, Workbench and `dashboard.query`. Tests: a service component's nested call found by the kind filter, a tag filter, a name used as both value address and run target, a plain component unchanged.
 
 ### Phase 24: Full regression
 
@@ -431,7 +431,7 @@ Added 2026-12-02 when Dan locked both proposals. The decisions at the end of eac
 Each is a research write-up with Dan's decisions recorded at the end.
 
 - `docs/proposals/query-language.md`: a standalone selector module (query in, node set plus explanation out) with AND/OR/NOT and `>>`, color and image operands, XPath 3, and snapshot-to-locator walk-back. Dan answered all six of its questions on 2026-12-02. In the roadmap as Phase 22.
-- `docs/proposals/data-model.md`: one key catalog for data, calls, flows, and selectors; one store looked up through layers (override, step, test, run, files, template default); named steps whose results are data; pills that open into their own data workspace. Locked (Dan, 2026-12-02): decisions 1 to 17 in the file, including typed nesting values, escaping, and the log view with resolved values. In the roadmap as Phase 23. Decisions 18 (steps chosen at run time), 19 (flow map view) and 20 (component tags, `@service`) are included.
+- `docs/proposals/data-model.md`: one key catalog for data, calls, flows, and selectors; one store looked up through layers (override, step, test, run, files, template default); named steps whose results are data; pills that open into their own data workspace. Locked (Dan, 2026-12-02): decisions 1 to 17 in the file, including typed nesting values, escaping, and the log view with resolved values. In the roadmap as Phase 23. Decisions 18 (steps chosen at run time), 19 (flow map view) and 20 (step kind, tags and name) are included.
 
 ## Pending verification
 
