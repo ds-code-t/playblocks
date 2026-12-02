@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -74,7 +74,11 @@ test('CLI: open, snap, find off screen, reveal, act; human mode filtering', asyn
     assert.ok((logs.items as { text: string }[]).some((l) => l.text === 'page ready'));
     assert.ok((await cli('screenshot')).ok);
   } finally {
-    await cli('host', 'stop');
+    // The host stops its sessions and exits (also on Windows, where a signal would kill it at once).
+    const stopped = await cli('host', 'stop');
+    assert.ok(stopped.ok, JSON.stringify(stopped.err));
+    assert.equal((stopped.items![0] as { graceful: boolean }).graceful, true);
+    assert.ok(!existsSync(join(cwd, '.playblocks', 'host.json')), 'the host removed its file on the way out');
   }
 });
 

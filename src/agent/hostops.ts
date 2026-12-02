@@ -1,5 +1,5 @@
 import { defineOp, type OpDef, PbError, type Registry } from '../registry/index.ts';
-import { readHost, serveHost } from './host.ts';
+import { readHost, serveHost, stopHost } from './host.ts';
 
 const tags = { input: ['control'], view: ['full'], on: ['cli'], effect: 'write' } as const;
 
@@ -22,12 +22,7 @@ export const hostStop = defineOp({
   run(_i, ctx) {
     const h = readHost(ctx.cwd);
     if (!h) throw new PbError('E_STATE', 'no session host is running here');
-    try {
-      process.kill(h.pid, 'SIGTERM');
-    } catch {
-      throw new PbError('E_STATE', `host process ${h.pid} is gone`);
-    }
-    return { stopped: h.pid };
+    return stopHost(h);
   },
 });
 

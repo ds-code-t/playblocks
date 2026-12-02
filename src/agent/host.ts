@@ -101,7 +101,22 @@ export async function serveHost(
   port = 0,
   idleMs = 30 * 60_000,
 ): Promise<HostInfo> {
-  const { server, sessions, token } = createHost(registry, { cwd });
+  let stopping: Promise<void> | undefined;
+  const { server, sessions, token } = createHost(registry, {
+    cwd,
+    // POST /stop (with the token) stops sessions and exits. `host stop` uses it because signals cannot
+    // do that on Windows, where process.kill terminates at once and leaves the session browsers running.
+    extra: (req, res) => {
+      if (req.method !== 'POST' || req.url !== '/stop') return false;
+      if (req.headers['x-pb-token'] !== token) {
+        res.writeHead(403).end();
+        return true;
+      }
+      res.writeHead(200).end('stopping');
+      void stop().then(() => process.exit(0));
+      return true;
+    },
+  });
   await new Promise<void>((r) => server.listen(port, '127.0.0.1', r));
   const info: HostInfo = { port: (server.address() as { port: number }).port, token, pid: process.pid, cwd };
   mkdirSync(join(cwd, '.playblocks'), { recursive: true });
@@ -110,12 +125,13 @@ export async function serveHost(
   server.on('request', () => {
     last = Date.now();
   });
-  const stop = async () => {
-    clearInterval(timer);
-    await sessions.stopAll();
-    server.close();
-    if (readHost(cwd)?.pid === process.pid) rmSync(hostFile(cwd), { force: true });
-  };
+  const stop = (): Promise<void> =>
+    (stopping ??= (async () => {
+      clearInterval(timer);
+      await sessions.stopAll();
+      server.close();
+      if (readHost(cwd)?.pid === process.pid) rmSync(hostFile(cwd), { force: true });
+    })());
   const timer = setInterval(() => {
     if (!sessions.sessions.size && Date.now() - last > idleMs) void stop();
   }, 10_000);
@@ -158,6 +174,45 @@ export async function ensureHost(cwd: string, bin: string): Promise<HostInfo> {
     if (h && (await alive(h))) return h;
   }
   throw new PbError('E_TIMEOUT', 'the session host did not start', { fix: 'run: playblocks host serve' });
+}
+
+function pidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+/**
+ * Stop a session host and wait until its process has exited. Asks the host to stop its sessions and
+ * exit (POST /stop); a signal is the fallback for hosts without that route (or that do not answer).
+ */
+export async function stopHost(
+  h: HostInfo,
+  waitMs = 15_000,
+): Promise<{ stopped: number; graceful: boolean }> {
+  let graceful = false;
+  try {
+    const r = await fetch(`http://127.0.0.1:${h.port}/stop`, {
+      method: 'POST',
+      headers: { 'x-pb-token': h.token },
+      signal: AbortSignal.timeout(5000),
+    });
+    graceful = r.ok;
+  } catch {}
+  if (!graceful) {
+    try {
+      process.kill(h.pid, 'SIGTERM');
+    } catch {
+      throw new PbError('E_STATE', `host process ${h.pid} is gone`);
+    }
+  }
+  for (let t = 0; t < waitMs && pidAlive(h.pid); t += 100) await new Promise((r) => setTimeout(r, 100));
+  if (pidAlive(h.pid))
+    throw new PbError('E_TIMEOUT', `host process ${h.pid} did not exit`, { fix: `end process ${h.pid}` });
+  return { stopped: h.pid, graceful };
 }
 
 /** Forward an op to the host. Uses node:http so long waits (chat.wait, ask) never time out. */
