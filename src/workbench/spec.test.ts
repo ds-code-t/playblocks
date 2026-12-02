@@ -144,6 +144,11 @@ test('spec files must be inside the project, not in a sibling folder that shares
   writeFileSync(join(base, 'shop-other', 'b.spec.ts'), fixture);
   const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd: proj, env: {} });
   assert.ok((await cli('spec', 'open', 'a.spec.ts')).ok);
+  mkdirSync(join(proj, 'tests', 'sub'), { recursive: true });
+  writeFileSync(join(proj, 'tests', 'sub', 'c.spec.ts'), fixture);
+  // Listed with `/` on every OS, and the listed name opens.
+  assert.deepEqual((await cli('spec', 'list')).items, ['a.spec.ts', 'tests/sub/c.spec.ts']);
+  assert.ok((await cli('spec', 'open', 'tests/sub/c.spec.ts')).ok);
   for (const f of [
     '../shop-other/b.spec.ts',
     join(base, 'shop-other', 'b.spec.ts'),

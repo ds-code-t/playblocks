@@ -35,7 +35,8 @@ function specFiles(dir: string, out: string[] = [], root = dir): string[] {
     if (n === 'node_modules' || n.startsWith('.') || n === 'playblocks-results' || n === 'dist') continue;
     const p = join(dir, n);
     if (statSync(p).isDirectory()) specFiles(p, out, root);
-    else if (/\.(spec|test)\.[cm]?[jt]s$/.test(n)) out.push(relative(root, p));
+    // `/` on every OS, like record paths; spec open|save accept it on Windows too.
+    else if (/\.(spec|test)\.[cm]?[jt]s$/.test(n)) out.push(relative(root, p).replaceAll(sep, '/'));
   }
   return out.sort();
 }
