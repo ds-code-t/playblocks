@@ -400,7 +400,7 @@ Decided with Dan on 2026-12-02. It replaces the earlier idea of hidden Git commi
 Not yet in the roadmap. Each is a research write-up with Dan's decisions recorded at the end.
 
 - `docs/proposals/query-language.md`: a standalone selector module (query in, node set plus explanation out) with AND/OR/NOT and `>>`, color and image operands, XPath 3, and snapshot-to-locator walk-back. Dan answered all six of its questions on 2026-12-02.
-- `docs/proposals/data-model.md`: one key catalog for data, calls, flows, and selectors; one store looked up through layers (override, step, test, run, files, template default); named steps whose results are data; pills that open into their own data workspace. Every open question is answered (Dan, 2026-12-02: decisions 1 to 13 in the file). Not yet in the roadmap; waiting on Dan's go-ahead.
+- `docs/proposals/data-model.md`: one key catalog for data, calls, flows, and selectors; one store looked up through layers (override, step, test, run, files, template default); named steps whose results are data; pills that open into their own data workspace. Locked (Dan, 2026-12-02): decisions 1 to 17 in the file, including typed nesting values, escaping, and the log view with resolved values. Not yet in the roadmap; waiting on Dan's go-ahead.
 
 ## Pending verification
 
