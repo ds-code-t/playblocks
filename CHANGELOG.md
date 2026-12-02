@@ -13,6 +13,7 @@
 - Phase 7: browser driver and agent operations (`driver` interface and in-page capture, `driver-browser` Playwright driver, `agent` sessions and ops with automatic reveal, local session host for the CLI, and the `mcp` stdio server with human-mode filtering).
 - Phase 8: Windows driver (`driver-windows`: UI Automation to canonical markup, human-tier input, PowerShell and recorded backends, desktop sessions in the agent operations). Real-Windows verification is pending.
 - Phase 9: dashboard (`dashboard` module: SQLite index built from records, one static app with sql.js, list and rewindable timeline views, all filters, extra shared sources, `playblocks dashboard build` and live `playblocks dashboard`, GitHub Pages recipe). Publishing to Pages is pending Dan's approval.
+- Phase 10: Workbench (`workbench` module: spec files as blocks with exact round trips, Blockly GUI, session host shared with the CLI, in-page overlay, chat, questions, guides, pointing, recording, demonstrations, walkthroughs, and shared control).
 - Recorded the agreed guiding principles and operation tagging model in `AGENTS.md`.
 - Recorded the agreed design decisions (packaging, setup, Library layers, visual editor, run records, dashboard) and open questions in `AGENTS.md`.
 - Added `docs/design.md` (design decisions) and `docs/plan.md` (draft build plan), and linked them from `AGENTS.md`.

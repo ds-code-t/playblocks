@@ -70,7 +70,9 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     for (const [x, y] of pts) {
       if (x < 0 || y < 0 || x >= vw || y >= vh) continue;
       tested++;
-      let top = document.elementFromPoint(x, y);
+      // PlayBlocks' own overlay is not part of the page a person is testing: look through it.
+      let top: Element | null =
+        document.elementsFromPoint(x, y).find((e) => !e.closest('[data-pb-overlay]')) ?? null;
       while (top?.shadowRoot) {
         const inner = top.shadowRoot.elementFromPoint(x, y);
         if (!inner || inner === top) break;

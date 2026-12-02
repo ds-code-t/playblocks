@@ -1,0 +1,29 @@
+// The Workbench: spec files as blocks, the GUI, the in-page overlay, and human and
+// agent collaboration tools. It only produces finished tests; nothing it creates needs it.
+import { ops as wbOps } from './ops.ts';
+import { startOps } from './startop.ts';
+
+export {
+  CATALOG,
+  Collab,
+  describeAction,
+  type Message,
+  type Placement,
+  type RecordedStep,
+} from './collab.ts';
+export { collabOf } from './ops.ts';
+export { installOverlay } from './overlay.ts';
+export { SITE, startWorkbench, type Workbench, type WorkbenchOptions } from './server.ts';
+export {
+  type Block,
+  blockLabel,
+  emitBlock,
+  emitSpec,
+  matchBracket,
+  parseSpec,
+  parseStatement,
+  quote,
+  type SpecModel,
+  splitStatements,
+} from './spec.ts';
+export const ops = [...wbOps, ...startOps];

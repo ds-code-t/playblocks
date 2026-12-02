@@ -1,0 +1,246 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { type Browser, chromium, type Page } from '@playwright/test';
+import { freshProject } from '../../scripts/testkit.ts';
+import { loadRegistry, main } from '../cli/index.ts';
+import { detectBrowsers, runTests } from '../config/index.ts';
+import type { Envelope } from '../registry/index.ts';
+import { startWorkbench } from './index.ts';
+
+const SPEC = `import { test, expect, step } from 'playblocks';
+
+test('workbench round trip', async ({ page }) => {
+  await page.setContent('<h1>Shop</h1>');
+  await step('Check heading', async () => {
+    await expect(page.getByRole('heading')).toHaveText('Shop');
+  });
+  const values = [1, 2, 3]
+    .map((x) => x * 2);
+  expect(values).toEqual([2, 4, 6]);
+});
+`;
+
+let browser: Browser;
+before(async () => {
+  const ch = detectBrowsers()[0];
+  browser = await chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
+});
+after(() => browser.close());
+
+test('a spec opens as blocks, an edit saves back, and the saved spec runs without the Workbench', async () => {
+  const dir = freshProject({ 'package.json': '{ "type": "module" }\n', 'shop.spec.ts': SPEC });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    await page.goto(wb.url);
+    await page.waitForSelector('body[data-ready]');
+    await page.click('[data-file="shop.spec.ts"]');
+    await page.waitForSelector('body[data-opened="shop.spec.ts"]');
+    const types = await page.evaluate(() =>
+      (window as any).pbWorkspace.getAllBlocks(true).map((b: any) => b.type),
+    );
+    assert.deepEqual(
+      types.sort(),
+      ['pb_code', 'pb_code', 'pb_code', 'pb_code', 'pb_code', 'pb_group', 'pb_test'].sort(),
+    );
+    // Saving without edits keeps the file byte for byte.
+    await page.click('#save');
+    await page.waitForFunction(() =>
+      /No changes|Saved/.test(document.querySelector('#status')!.textContent!),
+    );
+    assert.equal(readFileSync(join(dir, 'shop.spec.ts'), 'utf8'), SPEC);
+    // Edit like a person: rename the group block and add a step block from the toolbox.
+    await page.evaluate(() => {
+      const ws = (window as any).pbWorkspace;
+      const g = ws.getAllBlocks(true).find((b: any) => b.type === 'pb_group');
+      g.setFieldValue('Check the heading text', 'TITLE');
+      const code = (window as any).Blockly;
+      const nb = ws.newBlock('pb_code');
+      (window as any).pbBlocks.setData(nb, { code: "await expect(page).toHaveTitle('');" });
+      nb.setFieldValue('await expect(page)…', 'PREVIEW');
+      nb.initSvg();
+      nb.render();
+      g.nextConnection.connect(nb.previousConnection);
+      void code;
+    });
+    await page.click('#save');
+    await page.waitForFunction(() => document.querySelector('#status')!.textContent!.startsWith('Saved'));
+    const saved = readFileSync(join(dir, 'shop.spec.ts'), 'utf8');
+    assert.ok(saved.includes("await step('Check the heading text', async () => {"));
+    assert.ok(saved.includes("  await expect(page).toHaveTitle('');\n"));
+    assert.ok(
+      saved.includes('  const values = [1, 2, 3]\n    .map((x) => x * 2);'),
+      'custom code kept exactly',
+    );
+    // The code view shows the same text.
+    await page.click('#code');
+    await page.waitForFunction(
+      () => (document.querySelector('#code-text') as HTMLTextAreaElement).value.length > 0,
+    );
+    assert.equal(await page.inputValue('#code-text'), saved);
+  } finally {
+    await wb.stop();
+  }
+  const r = await runTests(dir, {});
+  assert.equal(r.passed, 1);
+});
+
+const PAGE = `<!doctype html><html><head><title>Collab</title></head><body>
+<h1>Store</h1>
+<label>Email <input id="email"></label>
+<button onclick="document.getElementById('out').textContent='bought'">Buy</button>
+<p id="out">idle</p>
+</body></html>`;
+
+test('collaboration: chat, questions, guides, pointing, recording, demo, walkthrough, shared control', async () => {
+  const server = createServer((_q, r) => r.writeHead(200, { 'content-type': 'text/html' }).end(PAGE));
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+  const dir = freshProject({ 'package.json': '{ "type": "module" }\n' });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry() });
+  // The agent uses the CLI; calls are forwarded to the Workbench (the session host).
+  const agent = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd: dir, env: {} });
+  const ok = async (p: Promise<Envelope>) => {
+    const e = await p;
+    assert.ok(e.ok, JSON.stringify(e.err));
+    return e.items ?? [];
+  };
+  try {
+    await ok(agent('session', 'start', url));
+    const page = wb.sessions.get().page as Page;
+    const o = (sel: string) => page.locator(`[data-pb-overlay] ${sel}`);
+
+    // Chat both ways, with read receipts.
+    await ok(agent('chat', 'send', 'Hi, I will help you test the store.'));
+    await o('#pb-bar').click();
+    await page.waitForFunction(() => true);
+    assert.match(await o('#pb-log').innerText(), /help you test the store/);
+    const history = await ok(agent('chat', 'read'));
+    assert.equal((history[0] as { read: boolean }).read, true);
+    const waiting = agent('chat', 'wait', '--timeout', '20000');
+    await o('#pb-text').fill('Thanks! Please check the Buy button.');
+    await o('#pb-send').click();
+    const reply = await ok(waiting);
+    assert.equal((reply[0] as { text: string }).text, 'Thanks! Please check the Buy button.');
+
+    // A question card with choices.
+    const asking = agent(
+      'ask',
+      'Which browser do you use?',
+      '--choices',
+      'Chrome,Edge',
+      '--timeout',
+      '20000',
+    );
+    await o('[data-answer="Edge"]').click();
+    assert.deepEqual(await ok(asking), [{ answer: 'Edge' }]);
+
+    // Placements in one batch.
+    const placed = await ok(
+      agent(
+        'guide',
+        'place',
+        '--items',
+        JSON.stringify([
+          { kind: 'highlight', target: 'the "Buy" Button' },
+          { kind: 'label', target: 'the "Buy" Button', text: 'Click here' },
+          { kind: 'badge', target: 'the "Email" Textbox', n: 1 },
+          { kind: 'arrow', target: 'the "Email" Textbox' },
+          { kind: 'border', target: 'the "Store" Heading' },
+          { kind: 'comment', target: 'the "Store" Heading', text: 'Our test page' },
+          { kind: 'magnifier', target: 'the "Buy" Button' },
+          { kind: 'checklist', text: 'Todo', items: ['Open store', 'Buy'] },
+        ]),
+      ),
+    );
+    assert.equal(placed.length, 8);
+    await page.waitForFunction(() => {
+      const root = document.querySelector('[data-pb-overlay]')?.shadowRoot;
+      return (
+        !!root?.querySelector('.label') && !!root.querySelector('.checklist') && !!root.querySelector('.lens')
+      );
+    });
+    // Placements never show up in snapshots.
+    const snap = await ok(agent('snap'));
+    assert.ok(!snap.some((l) => typeof l === 'string' && /Click here|PlayBlocks|Todo/.test(l)));
+    await ok(agent('guide', 'clear'));
+
+    // Pointing: the person clicks an element, the agent gets its identity.
+    const pointing = agent('point', 'Click the button you mean', '--timeout', '20000');
+    await page.waitForFunction(() => document.documentElement.style.cursor === 'crosshair');
+    await page.click('text=Buy');
+    const pointed = (await ok(pointing))[0] as { role: string; name: string; identity: unknown[] };
+    assert.deepEqual([pointed.role, pointed.name], ['button', 'Buy']);
+    assert.ok(pointed.identity.length > 0);
+    assert.equal(await page.textContent('#out'), 'idle', 'the pointing click did not reach the page');
+
+    // Recording the person's actions as step sentences.
+    await ok(agent('record', 'start'));
+    await page.click('text=Buy');
+    await page.fill('#email', 'ava@example.com');
+    await page.locator('#email').blur();
+    await page.waitForTimeout(400);
+    const steps = await ok(agent('record', 'stop'));
+    assert.deepEqual(steps, ['click the "Buy" Button', 'enter "ava@example.com" into the "Email" Textbox']);
+
+    // Shared control: while the person drives, agent input is refused.
+    await ok(agent('control', 'take', '--who', 'person'));
+    const refused = await agent('act', 'click', 'the "Buy" Button');
+    assert.equal(refused.err?.code, 'E_STATE');
+    await ok(agent('control', 'release'));
+
+    // Demonstration, then a guided walkthrough the person performs.
+    await page.evaluate(() => {
+      document.getElementById('out')!.textContent = 'idle';
+    });
+    await ok(
+      agent(
+        'demo',
+        '--steps',
+        JSON.stringify([{ action: 'click', target: 'the "Buy" Button' }]),
+        '--pause',
+        '100',
+      ),
+    );
+    assert.equal(await page.textContent('#out'), 'bought');
+    const walking = agent(
+      'guide',
+      'walkthrough',
+      '--steps',
+      JSON.stringify([{ target: 'the "Buy" Button', text: 'Click Buy' }]),
+      '--timeout',
+      '20000',
+    );
+    await page.waitForFunction(
+      () => !!document.querySelector('[data-pb-overlay]')?.shadowRoot?.querySelector('.comment'),
+    );
+    await page.click('text=Buy');
+    assert.deepEqual(await ok(walking), [{ n: 1, target: 'the "Buy" Button' }]);
+
+    // The separate chat window shows the same conversation.
+    const chatWin = await browser.newPage();
+    await chatWin.goto(wb.url.replace('/?', '/chat?'));
+    await chatWin.waitForSelector('body[data-ready]');
+    await chatWin.waitForFunction(() =>
+      document.querySelector('#chat')!.textContent!.includes('check the Buy button'),
+    );
+  } finally {
+    await wb.stop();
+    server.close();
+  }
+});
+
+test('human-mode agents keep collaboration tools but not control-tier ones', async () => {
+  const reg = await loadRegistry();
+  const { SURFACES } = await import('../registry/index.ts');
+  const human = reg.list(SURFACES.mcpHuman).map((o) => o.name);
+  for (const n of ['chat.send', 'chat.wait', 'ask', 'guide.place', 'point', 'guide.walkthrough'])
+    assert.ok(human.includes(n), n);
+  for (const n of ['overlay.inject', 'spec.save', 'eval']) assert.ok(!human.includes(n), n);
+  assert.ok(
+    !reg.list(SURFACES.library).some((o) => o.name.startsWith('chat.') || o.name.startsWith('guide.')),
+  );
+});

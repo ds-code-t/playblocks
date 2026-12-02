@@ -12,6 +12,6 @@ export {
   readHost,
   serveHost,
 } from './host.ts';
-export { sessionsOf } from './ops.ts';
+export { locate, revealNode, sessionsOf } from './ops.ts';
 export { type LogEntry, type NetEntry, type Session, SessionManager, type StartOptions } from './sessions.ts';
 export const ops = [...agentOps, ...hostOps];

@@ -221,6 +221,16 @@ Done when: the same build shows local records and a published GitHub Pages site.
 
 Done when: a spec opens as blocks, an edit saves back to the spec, and the saved spec runs without the Workbench.
 
+### Phase 10 detailed scope
+
+- `workbench` module (workbench side). Spec model: a small scanner splits a `.spec.ts` file into statements and recognizes the PlayBlocks shape (`pb(...)` sentences with optional "save as", `step` groups with `box`, `test`, `test.describe`, `component` definitions, `for`/`while` loops, `if`/`else`, JSON and XML data values). Everything else is a code block. Every block keeps its original text, and unchanged blocks are written back byte for byte; edited and new blocks are written in the predictable shape.
+- GUI (`npx playblocks workbench`): a local server on 127.0.0.1 with a random token in the URL, opened in a normal browser tab. Blockly editor (vendored browser build) with one block type per shape element, collapse/expand (Blockly), a code view of the whole file, "View code" and "Edit text" on blocks, template reference pills, sessions, snapshots, recording, shared control, and chat. Every GUI action is a registry operation over the GUI surface (`gui`, or `gui-human` with `--human`).
+- The Workbench is also the session host for the CLI in its folder, so a person in the GUI and an agent in the terminal or MCP share sessions.
+- In-page overlay (shadow root, `data-pb-overlay`, skipped by capture): chat with unread badge and read receipts, question cards (choices, text, file), placements that follow their elements (highlight, border, label, arrow, spotlight, magnifier, badge, comment, checklist), pointing, recording, a live-step box, and the shared-control banner. A separate chat window (`/chat`) serves pages that should stay untouched and desktop apps.
+- Operations: `spec list|open|save|emit|parse`, `overlay inject`, `chat send|wait|read`, `ask`, `guide catalog|place|clear|walkthrough`, `point`, `demo`, `control take|release|status`, `record start|stop|list`, and GUI-only `chat person|answer|seen|questions`. Collaboration tools are usable by human-mode agents; `overlay.inject` and the spec writers are control tier. None is available to finished tests.
+- Recording turns a person's clicks, typing, selections, checks, and key presses into step sentences when an element has a role and name (with an ordinal when needed), and into Playwright code with role, text, or CSS locators otherwise.
+- Tests: spec round trips (exact, edits, new blocks, unknown code); end to end in a browser: open a spec as blocks, edit, save, then run the saved spec without the Workbench; and the collaboration tools driven by an agent through the CLI while Playwright plays the person.
+
 ## Phase 11: Reusable steps
 
 - The `pb(...)` grammar, parser, and structured plan.

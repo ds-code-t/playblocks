@@ -32,6 +32,8 @@ const CONTROL_WRITE: OpTags = { ...CONTROL_READ, effect: 'write' };
 
 const sessionParam = { session: { type: 'string', desc: 'session id (default: current)' } } as const;
 
+export { locate, revealNode };
+
 export function sessionsOf(ctx: OpContext): SessionManager {
   const m = ctx.services.sessions as SessionManager | undefined;
   if (!m) throw new PbError('E_STATE', 'this surface has no session host');
@@ -74,7 +76,8 @@ async function revealNode(
   for (let round = 0; round < 4; round++) {
     if (cur.node.level === 'visible' || !cur.node.reveal) return { ...cur, did: did.join(', ') };
     const id = identityOf(cur.snap, cur.node.ref);
-    await s.driver.reveal(cur.node.reveal);
+    const steps = cur.node.reveal;
+    await m.input(s, () => s.driver.reveal(steps));
     did.push(revealText(cur.node.reveal));
     const fresh = await m.snap(s);
     cur = { snap: fresh, node: fresh.node(replay(fresh, id).ref) };
@@ -206,6 +209,7 @@ export const reveal = defineOp({
   async run(i: { target: string; session?: string }, ctx) {
     const m = sessionsOf(ctx);
     const s = m.get(i.session);
+    m.gate?.(s, 'agent');
     const { snap: sn, node } = await locate(m, s, i.target, ctx.mode);
     const r = await revealNode(m, s, sn, node);
     return { ref: r.node.ref, level: r.node.level, did: r.did || 'already visible' };
@@ -252,19 +256,21 @@ export const act = defineOp({
       files: i.files,
     };
     if (i.target === 'page') {
-      await s.driver.act('page', action);
+      m.gate?.(s, 'agent');
+      await m.input(s, () => s.driver.act('page', action));
       return { target: 'page', action: i.action };
     }
+    m.gate?.(s, 'agent');
     const loc = await locate(m, s, i.target, ctx.mode);
     const r = await revealNode(m, s, loc.snap, loc.node);
     try {
-      await s.driver.act(r.node.ref, action);
+      await m.input(s, () => s.driver.act(r.node.ref, action));
     } catch (e) {
       if ((e as PbError).code !== 'E_STALE_REF') throw e;
       // The page changed since the snapshot: find the element again once.
       const fresh = await m.snap(s);
       const again = replay(fresh, identityOf(r.snap, r.node.ref));
-      await s.driver.act(again.ref, action);
+      await m.input(s, () => s.driver.act(again.ref, action));
     }
     return { ref: r.node.ref, action: i.action, ...(r.did ? { revealed: r.did } : {}), url: s.page?.url() };
   },

@@ -1,0 +1,3 @@
+Blockly 13.5.0 (https://github.com/RaspberryPiFoundation/blockly), Apache License 2.0 (see LICENSE).
+Copied unmodified from the npm package: blockly_compressed.js, blocks_compressed.js, msg/en.js, media/.
+Vendored instead of installed because the npm package declares jsdom as a required peer dependency, whose dependency tree includes a CC0-licensed package. The Workbench only needs the browser build.

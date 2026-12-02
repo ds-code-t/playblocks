@@ -1,0 +1,445 @@
+// Human and agent collaboration state: chat, questions, placements, pointing,
+// walkthroughs, recording, and shared control. One Collab per Workbench process.
+import { EventEmitter } from 'node:events';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import type { Session, SessionManager } from '../agent/index.ts';
+import { PbError } from '../registry/index.ts';
+import { identityOf, query, type Snapshot, type SNode } from '../snapshot/index.ts';
+import { installOverlay } from './overlay.ts';
+
+export interface Message {
+  id: string;
+  from: 'agent' | 'person';
+  text: string;
+  at: number;
+  read: boolean;
+  file?: { name: string; url: string };
+}
+
+export interface Question {
+  id: string;
+  text: string;
+  choices?: string[];
+  input?: 'text' | 'file';
+  at: number;
+}
+
+export type PlacementKind =
+  | 'highlight'
+  | 'border'
+  | 'label'
+  | 'arrow'
+  | 'spotlight'
+  | 'magnifier'
+  | 'badge'
+  | 'comment'
+  | 'checklist';
+
+export interface Placement {
+  id: string;
+  kind: PlacementKind;
+  ref?: string;
+  text?: string;
+  n?: number;
+  items?: { text: string; done?: boolean }[];
+}
+
+export const CATALOG: { kind: PlacementKind | string; options: string; use: string }[] = [
+  { kind: 'highlight', options: 'target', use: 'outline an element' },
+  { kind: 'border', options: 'target', use: 'dashed border around an element' },
+  { kind: 'label', options: 'target, text', use: 'text tag above an element' },
+  { kind: 'arrow', options: 'target', use: 'arrow pointing at an element' },
+  { kind: 'spotlight', options: 'target', use: 'dim everything except the element' },
+  { kind: 'magnifier', options: 'target', use: 'enlarged view next to the element' },
+  { kind: 'badge', options: 'target, n', use: 'numbered step badge' },
+  { kind: 'comment', options: 'target, text', use: 'pinned comment card' },
+  { kind: 'checklist', options: 'text, items[]', use: 'checklist card the person ticks off' },
+  { kind: 'chat', options: 'chat.send text [--file]', use: 'message in the chat panel' },
+  {
+    kind: 'question',
+    options: 'ask text [--choices a,b] [--input text|file]',
+    use: 'question card; returns the answer',
+  },
+  {
+    kind: 'walkthrough',
+    options: 'guide.walkthrough steps[{target,text}]',
+    use: 'one step at a time; waits for the person',
+  },
+  { kind: 'point', options: 'point [--prompt]', use: 'person clicks an element; returns its identity' },
+  { kind: 'demo', options: 'demo steps[{action,target,text}]', use: 'perform actions visibly' },
+];
+
+export interface RecordedStep {
+  sentence?: string;
+  code: string;
+}
+
+const ROLE_CATEGORY: Record<string, string> = {
+  button: 'Button',
+  link: 'Link',
+  textbox: 'Textbox',
+  searchbox: 'Textbox',
+  checkbox: 'Checkbox',
+  radio: 'Radio',
+  combobox: 'Dropdown',
+  listbox: 'Listbox',
+  option: 'Option',
+  tab: 'Tab',
+  menuitem: 'Menu item',
+  heading: 'Heading',
+  img: 'Image',
+  cell: 'Cell',
+  switch: 'Switch',
+  treeitem: 'Tree item',
+  slider: 'Slider',
+};
+
+const q = (s: string) => JSON.stringify(s);
+
+/** A person's action as a reusable step sentence when the grammar can say it, else Playwright code. */
+export function describeAction(
+  snap: Snapshot,
+  n: SNode,
+  action: string,
+  value?: string,
+  key?: string,
+): RecordedStep {
+  const cat = ROLE_CATEGORY[n.role];
+  let target: string | undefined;
+  if (cat && n.name) {
+    const base = `the ${q(n.name)} ${cat}`;
+    const all = query(snap, base, { mode: 'full' });
+    if (all.length === 1) target = base;
+    else {
+      const i = all.findIndex((m) => m.ref === n.ref);
+      if (i >= 0)
+        target = `the ${i === all.length - 1 ? 'last' : `${i + 1}${['st', 'nd', 'rd'][i] ?? 'th'}`} ${q(n.name)} ${cat}`;
+    }
+  }
+  const roleLoc =
+    n.name && n.role !== 'generic'
+      ? `page.getByRole(${q(n.role)}, { name: ${q(n.name)}, exact: true })`
+      : undefined;
+  const textLoc = n.text ? `page.getByText(${q(n.text.slice(0, 60))}, { exact: true })` : undefined;
+  const loc = roleLoc ?? textLoc ?? `page.locator(${q(n.tag)})`;
+  switch (action) {
+    case 'click':
+      return { sentence: target && `click ${target}`, code: `await ${loc}.click();` };
+    case 'fill':
+      return {
+        sentence: target && `enter ${q(value ?? '')} into ${target}`,
+        code: `await ${loc}.fill(${q(value ?? '')});`,
+      };
+    case 'select':
+      return {
+        sentence: target && `select ${q(value ?? '')} from ${target}`,
+        code: `await ${loc}.selectOption({ label: ${q(value ?? '')} });`,
+      };
+    case 'check':
+      return { sentence: target && `check ${target}`, code: `await ${loc}.check();` };
+    case 'uncheck':
+      return { sentence: target && `uncheck ${target}`, code: `await ${loc}.uncheck();` };
+    case 'press':
+      return {
+        sentence: `press ${q(key ?? 'Enter')}`,
+        code: `await page.keyboard.press(${q(key ?? 'Enter')});`,
+      };
+    default:
+      return { code: `// ${action}` };
+  }
+}
+
+interface Waiter<T> {
+  resolve: (v: T) => void;
+  reject: (e: Error) => void;
+  timer: NodeJS.Timeout;
+}
+
+function waiter<T>(ms: number, label: string, store: Set<Waiter<T>>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const w: Waiter<T> = {
+      resolve: (v) => {
+        clearTimeout(w.timer);
+        store.delete(w);
+        resolve(v);
+      },
+      reject,
+      timer: setTimeout(() => {
+        store.delete(w);
+        reject(
+          new PbError('E_TIMEOUT', `no ${label} within ${Math.round(ms / 1000)} s`, {
+            fix: 'ask again or wait longer with --timeout',
+          }),
+        );
+      }, ms),
+    };
+    store.add(w);
+  });
+}
+
+export class Collab extends EventEmitter {
+  readonly messages: Message[] = [];
+  readonly questions = new Map<
+    string,
+    Question & { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }
+  >();
+  placements: Placement[] = [];
+  /** Who drives input: "agent", "person", or "" (nobody claimed it). */
+  control: 'agent' | 'person' | '' = '';
+  recording = false;
+  readonly recorded: RecordedStep[] = [];
+  readonly attached = new WeakSet<object>();
+  #n = 0;
+  readonly #replyWaiters = new Set<Waiter<Message[]>>();
+  readonly #pointWaiters = new Set<Waiter<Record<string, unknown>>>();
+  readonly #didWaiters = new Set<Waiter<string>>();
+  readonly sessions: SessionManager;
+  readonly cwd: string;
+  /** Runs a live step typed in the overlay; set by the host (Phase 11 adds full sentences). */
+  live?: (s: Session, sentence: string) => Promise<string>;
+
+  constructor(sessions: SessionManager, cwd: string) {
+    super();
+    this.sessions = sessions;
+    this.cwd = cwd;
+    // Shared control: agent input is refused while the person drives.
+    sessions.wrapInput = async (s, fn) => {
+      const mark = (on: boolean) =>
+        s.page?.evaluate((v) => ((window as any).__pbAgentActing = v), on).catch(() => {});
+      await mark(true);
+      try {
+        return await fn();
+      } finally {
+        await mark(false);
+      }
+    };
+    sessions.gate = (_s, actor) => {
+      if (actor === 'agent' && this.control === 'person') {
+        throw new PbError('E_STATE', 'the person has control', {
+          fix: 'ask them to hand it back, or wait for control.status',
+        });
+      }
+    };
+  }
+
+  id(prefix: string): string {
+    return `${prefix}${++this.#n}`;
+  }
+
+  /** Install the overlay in a session's page (once) and wire the page binding. */
+  async attach(s: Session): Promise<void> {
+    const page = s.page;
+    if (!page)
+      throw new PbError(
+        'E_UNSUPPORTED',
+        'the in-page overlay needs a browser session; use the Workbench chat window for desktop apps',
+      );
+    if (!this.attached.has(page)) {
+      this.attached.add(page);
+      await page.exposeBinding('__pbToHost', (_src, msg: Record<string, unknown>) => {
+        void this.fromPage(s, msg).catch((e) => this.emit('error', e));
+      });
+      await page.addInitScript(installOverlay);
+      page.on('load', () => void this.push(s).catch(() => {}));
+    }
+    await page.evaluate(installOverlay).catch(() => {});
+    await this.push(s);
+  }
+
+  /** Send the current state to the page overlay (if any) and to GUI listeners. */
+  async push(s?: Session): Promise<void> {
+    const state = {
+      type: 'state',
+      messages: this.messages,
+      control: this.control,
+      recording: this.recording,
+    };
+    this.emit('event', state);
+    const targets = s ? [s] : [...this.sessions.sessions.values()];
+    for (const t of targets) {
+      if (!t.page || !this.attached.has(t.page)) continue;
+      await t.page.evaluate((m) => (window as any).__pbFromHost?.(m), state).catch(() => {});
+      await t.page
+        .evaluate((m) => (window as any).__pbFromHost?.(m), { type: 'place', placements: this.placements })
+        .catch(() => {});
+    }
+  }
+
+  async toPage(s: Session | undefined, msg: Record<string, unknown>): Promise<void> {
+    this.emit('event', msg);
+    if (!s?.page || !this.attached.has(s.page)) return;
+    await s.page.evaluate((m) => (window as any).__pbFromHost?.(m), msg).catch(() => {});
+  }
+
+  // ---- chat ----
+
+  async say(from: 'agent' | 'person', text: string, file?: string): Promise<Message> {
+    const m: Message = { id: this.id('m'), from, text, at: Date.now(), read: false };
+    if (file) {
+      const data = readFileSync(file);
+      m.file = {
+        name: basename(file),
+        url: `data:application/octet-stream;base64,${data.toString('base64')}`,
+      };
+    }
+    this.messages.push(m);
+    if (from === 'person') for (const w of [...this.#replyWaiters]) w.resolve([m]);
+    await this.push();
+    return m;
+  }
+
+  waitReply(ms: number): Promise<Message[]> {
+    return waiter(ms, 'reply from the person', this.#replyWaiters);
+  }
+
+  markRead(ids: string[]): void {
+    for (const m of this.messages) if (ids.includes(m.id)) m.read = true;
+    this.emit('event', { type: 'read', ids });
+  }
+
+  // ---- questions ----
+
+  ask(
+    s: Session | undefined,
+    text: string,
+    opts: { choices?: string[]; input?: 'text' | 'file'; timeout: number },
+  ): Promise<unknown> {
+    const qn: Question = { id: this.id('q'), text, choices: opts.choices, input: opts.input, at: Date.now() };
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.questions.delete(qn.id);
+        reject(new PbError('E_TIMEOUT', 'the person did not answer in time'));
+      }, opts.timeout);
+      this.questions.set(qn.id, { ...qn, resolve, reject, timer });
+      void this.toPage(s, { type: 'question', question: qn });
+    });
+  }
+
+  async answer(qid: string, value: unknown): Promise<void> {
+    const qn = this.questions.get(qid);
+    if (!qn) throw new PbError('E_NOT_FOUND', `no open question ${qid}`);
+    clearTimeout(qn.timer);
+    this.questions.delete(qid);
+    let out = value;
+    if (value && typeof value === 'object' && 'data' in value) {
+      const v = value as { name: string; data: string };
+      const dir = join(this.cwd, '.playblocks', 'uploads');
+      mkdirSync(dir, { recursive: true });
+      const file = join(dir, `${Date.now()}-${basename(v.name)}`);
+      writeFileSync(file, Buffer.from(v.data, 'base64'));
+      out = { file };
+    }
+    qn.resolve(out);
+    this.emit('event', { type: 'answered', qid });
+    for (const s of this.sessions.sessions.values()) await this.toPage(s, { type: 'answered', qid });
+  }
+
+  // ---- placements, pointing, walkthroughs ----
+
+  async place(s: Session, items: Placement[], replace: boolean): Promise<Placement[]> {
+    this.placements = replace ? items : [...this.placements, ...items];
+    await this.toPage(s, { type: 'place', placements: this.placements });
+    return this.placements;
+  }
+
+  waitPoint(ms: number): Promise<Record<string, unknown>> {
+    return waiter(ms, 'element pointed at', this.#pointWaiters);
+  }
+
+  waitDid(ms: number): Promise<string> {
+    return waiter(ms, 'step done by the person', this.#didWaiters);
+  }
+
+  /** Map an element the overlay remembered (window.__pbRecEls[i]) to a snapshot node. */
+  async nodeOf(s: Session, index: number): Promise<{ snap: Snapshot; node: SNode } | undefined> {
+    const snap = await this.sessions.snap(s);
+    const ref = await s.page!.evaluate(
+      ([i, key]) =>
+        (window as any)[Symbol.for(key)]?.byEl.get((window as any).__pbRecEls?.[i]) as string | undefined,
+      [index, 'playblocks.refs'] as const,
+    );
+    if (!ref) return undefined;
+    // Clicks often land on an inner span: use the nearest named, meaningful ancestor.
+    let n: SNode | undefined = snap.node(ref);
+    for (let k = 0; k < 4 && n && (!n.name || n.role === 'generic'); k++)
+      n = n.parent ? snap.node(n.parent) : undefined;
+    return { snap, node: n?.name ? n : snap.node(ref) };
+  }
+
+  // ---- messages from the page ----
+
+  async fromPage(s: Session, msg: Record<string, unknown>): Promise<void> {
+    switch (msg.type) {
+      case 'ready':
+        await this.push(s);
+        break;
+      case 'chat':
+        await this.say('person', String(msg.text));
+        break;
+      case 'read':
+        this.markRead(msg.ids as string[]);
+        break;
+      case 'answer':
+        await this.answer(String(msg.qid), msg.value);
+        break;
+      case 'take-control':
+        this.control = 'person';
+        await this.push();
+        break;
+      case 'check': {
+        const p = this.placements.find((x) => x.id === msg.pid);
+        if (p?.items?.[Number(msg.i)]) p.items[Number(msg.i)].done = !!msg.done;
+        this.emit('event', { type: 'checklist', id: msg.pid, items: p?.items });
+        break;
+      }
+      case 'did':
+        for (const w of [...this.#didWaiters]) w.resolve(String(msg.ref));
+        break;
+      case 'point': {
+        const hit = await this.nodeOf(s, Number(msg.el));
+        const info = hit
+          ? {
+              ref: hit.node.ref,
+              role: hit.node.role,
+              name: hit.node.name,
+              identity: identityOf(hit.snap, hit.node.ref).strategies,
+            }
+          : { ref: null };
+        this.emit('event', { type: 'pointed', ...info });
+        for (const w of [...this.#pointWaiters]) w.resolve(info);
+        break;
+      }
+      case 'rec-start':
+        this.recording = true;
+        await this.push();
+        break;
+      case 'rec-stop':
+        this.recording = false;
+        await this.push();
+        break;
+      case 'rec': {
+        const hit = await this.nodeOf(s, Number(msg.el));
+        if (!hit) break;
+        const step = describeAction(
+          hit.snap,
+          hit.node,
+          String(msg.action),
+          msg.value as string,
+          msg.key as string,
+        );
+        // Typing then pressing Enter in the same field is one fill plus one press.
+        this.recorded.push(step);
+        this.emit('event', { type: 'recorded', step });
+        break;
+      }
+      case 'live': {
+        const out = this.live
+          ? await this.live(s, String(msg.sentence)).catch((e: Error) => `failed: ${e.message}`)
+          : 'live steps are not available';
+        await this.say('agent', out);
+        break;
+      }
+    }
+  }
+}

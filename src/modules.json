@@ -19,7 +19,8 @@
       "snapshot",
       "agent",
       "mcp",
-      "dashboard"
+      "dashboard",
+      "workbench"
     ]
   },
   "config": {
@@ -77,5 +78,9 @@
   "dashboard": {
     "side": "workbench",
     "deps": ["registry", "record-tools"]
+  },
+  "workbench": {
+    "side": "workbench",
+    "deps": ["registry", "agent", "snapshot"]
   }
 }

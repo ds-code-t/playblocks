@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer, type IncomingMessage, type Server } from 'node:http';
+import { createServer, type IncomingMessage, request, type Server } from 'node:http';
 import { join } from 'node:path';
 import {
   type Envelope,
@@ -58,6 +58,7 @@ export function createHost(
     cwd: string;
     sessions?: SessionManager;
     token?: string;
+    services?: Record<string, unknown>;
     extra?: (req: IncomingMessage, res: import('node:http').ServerResponse) => boolean | Promise<boolean>;
   },
 ): { server: Server; sessions: SessionManager; token: string } {
@@ -76,7 +77,7 @@ export function createHost(
           ...r.opts,
           surface: surfaceByName(r.opts.surface),
           cwd: opts.cwd,
-          services: { registry, sessions, surface: surfaceByName(r.opts.surface) },
+          services: { ...opts.services, registry, sessions, surface: surfaceByName(r.opts.surface) },
         });
         res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(env));
         return;
@@ -153,14 +154,32 @@ export async function ensureHost(cwd: string, bin: string): Promise<HostInfo> {
   throw new PbError('E_TIMEOUT', 'the session host did not start', { fix: 'run: playblocks host serve' });
 }
 
-export async function forward(h: HostInfo, req: InvokeRequest): Promise<Envelope> {
-  const r = await fetch(`http://127.0.0.1:${h.port}/invoke`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-pb-token': h.token },
-    body: JSON.stringify(req),
+/** Forward an op to the host. Uses node:http so long waits (chat.wait, ask) never time out. */
+export function forward(h: HostInfo, req: InvokeRequest): Promise<Envelope> {
+  const body = JSON.stringify(req);
+  return new Promise((res, rej) => {
+    const r = request(
+      {
+        host: '127.0.0.1',
+        port: h.port,
+        path: '/invoke',
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-pb-token': h.token,
+          'content-length': Buffer.byteLength(body),
+        },
+      },
+      async (resp) => {
+        let text = '';
+        for await (const c of resp) text += c;
+        if (resp.statusCode !== 200) rej(new PbError('E_IO', `session host replied ${resp.statusCode}`));
+        else res(JSON.parse(text) as Envelope);
+      },
+    );
+    r.on('error', (e) => rej(new PbError('E_IO', `session host: ${e.message}`)));
+    r.end(body);
   });
-  if (!r.ok) throw new PbError('E_IO', `session host replied ${r.status}`);
-  return (await r.json()) as Envelope;
 }
 
 export function hostRunning(cwd: string): boolean {

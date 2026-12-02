@@ -1,0 +1,283 @@
+/* PlayBlocks Workbench GUI. Everything here goes through registry operations, so an
+   agent can do the same through the CLI or MCP. */
+(() => {
+  const { call, events, esc } = window.pbApi;
+  const $ = (s) => document.querySelector(s);
+  const status = (t, bad) => {
+    $('#status').textContent = t || '';
+    $('#status').className = bad ? 'bad' : '';
+  };
+  const state = { file: '', trailer: '', recorded: [] };
+
+  const ws = Blockly.inject('blockly', {
+    toolbox: window.pbBlocks.TOOLBOX,
+    trashcan: true,
+    grid: { spacing: 20, length: 2, colour: '#e6e9ef', snap: true },
+    zoom: { controls: true, wheel: true, startScale: 0.9 },
+    move: { scrollbars: true, drag: true, wheel: false },
+  });
+  window.pbWorkspace = ws;
+
+  // ---- editing code and data blocks, and viewing any block's code ----
+  function editText(block) {
+    const d = window.pbBlocks.getData(block);
+    const isCode = block.type === 'pb_code';
+    $('#editor-title').textContent = isCode
+      ? 'Custom code'
+      : `${block.getFieldValue('FORMAT').toUpperCase()} value`;
+    $('#editor-text').value = isCode ? (d.code ?? '') : (d.text ?? '');
+    $('#editor').returnValue = '';
+    $('#editor').showModal();
+    $('#editor').onclose = () => {
+      if ($('#editor').returnValue !== 'ok') return;
+      const v = $('#editor-text').value;
+      if (!isCode && block.getFieldValue('FORMAT') === 'json') {
+        try {
+          JSON.parse(v);
+        } catch (e) {
+          status(`Not valid JSON: ${e.message}`, true);
+          return;
+        }
+      }
+      if (isCode) d.code = v;
+      else d.text = v;
+      window.pbBlocks.setData(block, d);
+      block.setFieldValue(window.pbBlocks.firstLine(v), 'PREVIEW');
+    };
+  }
+  Blockly.ContextMenuRegistry.registry.register({
+    id: 'pb_edit_text',
+    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+    displayText: 'Edit text…',
+    preconditionFn: (s) =>
+      s.block && (s.block.type === 'pb_code' || s.block.type === 'pb_data') ? 'enabled' : 'hidden',
+    callback: (s) => editText(s.block),
+    weight: 0,
+  });
+  Blockly.ContextMenuRegistry.registry.register({
+    id: 'pb_view_code',
+    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+    displayText: 'View code',
+    preconditionFn: () => 'enabled',
+    callback: async (s) => {
+      const m = window.pbBlocks.toModel(s.block);
+      const [{ text }] = await call('spec.emit', {
+        model: { blocks: [{ ...m, raw: undefined }], trailer: '' },
+      });
+      $('#editor-title').textContent = 'Code (read only here; edit in Code view)';
+      $('#editor-text').value = text.trim();
+      $('#editor').showModal();
+      $('#editor').onclose = null;
+    },
+    weight: 1,
+  });
+
+  // ---- files ----
+  async function listFiles() {
+    const files = await call('spec.list');
+    $('#file-list').innerHTML =
+      files.map((f) => `<li><a href="#" data-file="${esc(f)}">${esc(f)}</a></li>`).join('') ||
+      '<li class="muted">no specs</li>';
+  }
+  async function open(file, quiet = false) {
+    const [model] = await call('spec.open', { file });
+    state.file = file;
+    state.trailer = model.trailer;
+    await window.pbBlocks.load(ws, model);
+    $('#file-name').textContent = file;
+    for (const id of ['#save', '#code', '#run']) $(id).disabled = false;
+    $('#code-view').hidden = true;
+    $('#blockly').hidden = false;
+    Blockly.svgResize(ws);
+    pills(model);
+    if (!quiet) status(`Opened ${file}`);
+    document.body.dataset.opened = file;
+  }
+  const currentModel = () => window.pbBlocks.save(ws, state.trailer);
+  async function save() {
+    const [r] = await call('spec.save', { file: state.file, model: currentModel() });
+    await open(state.file, true);
+    status(r.changed ? `Saved ${state.file}` : 'No changes');
+    return r;
+  }
+  $('#file-list').addEventListener('click', (e) => {
+    const a = e.target.closest('[data-file]');
+    if (!a) return;
+    e.preventDefault();
+    open(a.dataset.file).catch((err) => status(err.message, true));
+  });
+  $('#save').addEventListener('click', () => save().catch((e) => status(e.message, true)));
+  $('#code').addEventListener('click', async () => {
+    const showing = !$('#code-view').hidden;
+    if (showing) {
+      $('#code-view').hidden = true;
+      $('#blockly').hidden = false;
+      Blockly.svgResize(ws);
+      return;
+    }
+    const [{ text }] = await call('spec.emit', { model: currentModel() });
+    $('#code-text').value = text;
+    $('#code-view').hidden = false;
+    $('#blockly').hidden = true;
+  });
+  $('#code-apply').addEventListener('click', async () => {
+    const [model] = await call('spec.parse', { text: $('#code-text').value });
+    state.trailer = model.trailer;
+    await window.pbBlocks.load(ws, model);
+    $('#code-view').hidden = true;
+    $('#blockly').hidden = false;
+    Blockly.svgResize(ws);
+    status('Code applied to blocks (save to write the file)');
+  });
+  $('#run').addEventListener('click', async () => {
+    status(`Running ${state.file}…`);
+    try {
+      const [r] = await call('test', { files: [state.file], stream: false });
+      status(`${r.passed} passed, ${r.failed} failed (${r.ms} ms)`);
+    } catch (e) {
+      status(e.message, true);
+    }
+  });
+
+  // ---- template references as pills ----
+  function pills(model) {
+    const text = JSON.stringify(model);
+    const names = new Set([...text.matchAll(/\{\{\s*([^}|]+?)\s*(?:\|[^}]*)?\}\}/g)].map((m) => m[1]));
+    const walk = (bs) => {
+      for (const b of bs) {
+        if (b.kind === 'data') names.add(b.name);
+        if (b.body) walk(b.body);
+        if (b.else) walk(b.else);
+      }
+    };
+    walk(model.blocks);
+    $('#pills').innerHTML =
+      [...names]
+        .map((n) => `<button type="button" class="pill" data-pill="${esc(n)}">{{${esc(n)}}}</button>`)
+        .join('') || '<span class="muted">none yet</span>';
+  }
+  $('#pills').addEventListener('click', (e) => {
+    const p = e.target.closest('[data-pill]');
+    if (!p) return;
+    const ref = `{{${p.dataset.pill}}}`;
+    const sel = Blockly.getSelected?.();
+    if (sel && sel.type === 'pb_step')
+      sel.setFieldValue(`${sel.getFieldValue('SENTENCE')} ${ref}`, 'SENTENCE');
+    else navigator.clipboard?.writeText(ref);
+  });
+
+  // ---- sessions ----
+  async function sessions() {
+    const list = await call('session.list');
+    $('#sessions').innerHTML = list
+      .map((s) => `<li>${esc(s.id)} ${esc(s.url || s.kind)}${s.current ? ' ●' : ''}</li>`)
+      .join('');
+  }
+  $('#start').addEventListener('click', async () => {
+    const url = $('#url').value.trim();
+    try {
+      const list = await call('session.list');
+      if (list.length) await call('open', { url });
+      else await call('session.start', { url, headed: true });
+      await sessions();
+    } catch (e) {
+      status(e.message, true);
+    }
+  });
+  $('#overlay').addEventListener('click', () =>
+    call('overlay.inject', { open: true })
+      .then(() => status('Editor injected into the page'))
+      .catch((e) => status(e.message, true)),
+  );
+  $('#snap').addEventListener('click', async () => {
+    try {
+      const items = await call('snap', { max: 80 });
+      $('#outline').textContent = items.slice(1).join('\n');
+    } catch (e) {
+      status(e.message, true);
+    }
+  });
+
+  // ---- shared control ----
+  $('#take').addEventListener('click', () =>
+    call('control.take', { who: 'person' }).catch((e) => status(e.message, true)),
+  );
+  $('#release').addEventListener('click', () =>
+    call('control.release').catch((e) => status(e.message, true)),
+  );
+
+  // ---- recording ----
+  let recording = false;
+  $('#rec').addEventListener('click', async () => {
+    try {
+      if (recording) {
+        const steps = await call('record.stop');
+        status(`${steps.length} steps recorded`);
+      } else await call('record.start');
+    } catch (e) {
+      status(e.message, true);
+    }
+  });
+  $('#insert').addEventListener('click', () => {
+    const sel = Blockly.getSelected?.();
+    let target = sel?.getInput?.('BODY')
+      ? sel
+      : ws.getTopBlocks(true).find((b) => b.type === 'pb_test') ||
+        ws
+          .getTopBlocks(true)
+          .flatMap((b) => b.getDescendants(true))
+          .find((b) => b.type === 'pb_test');
+    if (!target) {
+      target = ws.newBlock('pb_test');
+      target.initSvg();
+      target.render();
+    }
+    let last = target.getInputTargetBlock('BODY');
+    let conn = target.getInput('BODY').connection;
+    if (last) {
+      while (last.getNextBlock()) last = last.getNextBlock();
+      conn = last.nextConnection;
+    }
+    for (const r of state.recorded) {
+      const b = ws.newBlock(r.sentence ? 'pb_step' : 'pb_code');
+      if (r.sentence) b.setFieldValue(r.sentence, 'SENTENCE');
+      else {
+        window.pbBlocks.setData(b, { code: r.code });
+        b.setFieldValue(window.pbBlocks.firstLine(r.code), 'PREVIEW');
+      }
+      b.initSvg();
+      b.render();
+      conn.connect(b.previousConnection);
+      conn = b.nextConnection;
+    }
+    state.recorded = [];
+    $('#recorded').innerHTML = '';
+  });
+
+  // ---- chat and live events ----
+  const chat = window.pbApi.chat(document);
+  events((e) => {
+    chat.onEvent(e);
+    if (e.type === 'state') {
+      $('#control').textContent = e.control ? `${e.control} drives` : 'nobody drives';
+      recording = !!e.recording;
+      $('#rec').textContent = recording ? 'Stop recording' : 'Start recording';
+    }
+    if (e.type === 'recorded') {
+      state.recorded.push(e.step);
+      $('#recorded').insertAdjacentHTML('beforeend', `<li>${esc(e.step.sentence || e.step.code)}</li>`);
+    }
+    if (e.type === 'pointed' && e.ref) status(`Person pointed at ${e.role} "${e.name}" (${e.ref})`);
+  });
+  chat.renderQuestions();
+
+  listFiles()
+    .then(sessions)
+    .then(() => {
+      document.body.dataset.ready = '1';
+      const file = new URLSearchParams(location.search).get('file');
+      if (file) return open(file);
+    })
+    .catch((e) => status(e.message, true));
+  window.pbApp = { open, save, currentModel, listFiles };
+})();

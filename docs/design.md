@@ -376,3 +376,16 @@ Decisions made while building, recorded here so they stay reviewable.
 - Several sources (`?src=`) are queried one by one and their rows concatenated; the static server and GitHub Pages both allow cross-origin reads.
 - The timeline shows up to 200 runs as lanes; the cursor hides everything after it, counts running, passed, and failed runs at that moment, and lists the latest steps before it.
 - Publishing to GitHub Pages is documented as a recipe (`docs/recipes/dashboard-pages.md`) but not run, because AGENTS.md requires Dan's explicit approval to publish to GitHub and Pages must be enabled in the repository settings.
+
+### Phase 10: Workbench
+
+- Blockly is vendored (browser build, Apache 2.0, with its LICENSE and a NOTICE) under `src/workbench/site/vendor/blockly/` instead of installed from npm: Blockly 13 declares `jsdom` as a required peer dependency, which npm installs automatically and whose tree includes a CC0-licensed package outside the allowed list. The Workbench only needs the browser files.
+- Specs are parsed with a small purpose-built scanner (strings, template literals, comments, brackets, and statement ends) instead of the TypeScript compiler, to avoid a large runtime dependency. Recognition is deliberately narrow: anything outside the PlayBlocks shape becomes a code block, so nothing is lost. Each block keeps its original text and a signature of its fields; on save, a block whose fields did not change is written from its original text, and a container whose own fields did not change keeps its original head and closing text even when its children changed.
+- Top-level blocks keep file order; new top-level blocks go to the end. Blocks inside containers follow their position in the container.
+- Data blocks support JSON and XML. YAML data blocks would need a YAML parser dependency, so they are left out for now.
+- Component calls (`await login(...)`) stay code blocks; the component definition is the C-shaped block.
+- The overlay talks to the Workbench through a Playwright binding (`window.__pbToHost`) and page evaluation, not through network calls, so it works on any origin, including HTTPS pages.
+- Shared control is enforced on both sides: while the person drives, agent input operations fail with `E_STATE`; while the agent drives, the overlay holds back the person's pointer and keyboard events on the page, and agent input is marked in the page so it passes.
+- PlayBlocks' own overlay is skipped by capture and looked through by the hit test, so it never hides page elements from the human view.
+- Collaboration tools (chat, questions, guides, pointing, walkthroughs, demonstrations) are tagged human and control, so a human-mode agent can still collaborate; they are never available to finished tests. Injecting the overlay explicitly (`overlay.inject`) and writing specs are control tier.
+- Live steps typed in the overlay find and highlight the element until reusable steps exist (Phase 11 runs the whole sentence).

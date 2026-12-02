@@ -16,6 +16,7 @@ export const MODULE_LOADERS: Record<string, Loader> = {
   agent: () => import('../agent/index.ts'),
   mcp: () => import('../mcp/index.ts'),
   dashboard: () => import('../dashboard/index.ts'),
+  workbench: () => import('../workbench/index.ts'),
 };
 
 /** First op-name segment -> owning module. */
@@ -46,6 +47,16 @@ export const PREFIX_OWNER: Record<string, string> = {
   host: 'agent',
   mcp: 'mcp',
   dashboard: 'dashboard',
+  workbench: 'workbench',
+  spec: 'workbench',
+  overlay: 'workbench',
+  chat: 'workbench',
+  ask: 'workbench',
+  guide: 'workbench',
+  point: 'workbench',
+  demo: 'workbench',
+  control: 'workbench',
+  record: 'workbench',
 };
 
 export async function loadRegistry(opWords?: string[]): Promise<Registry> {

@@ -55,6 +55,15 @@ export class SessionManager {
   current?: string;
   #n = 0;
   readonly cwd: string;
+  /** Optional input gate (the Workbench uses it for shared control). Throws to refuse. */
+  gate?: (s: Session, actor: 'agent' | 'person') => void;
+  /** Optional wrapper around agent input (the Workbench marks agent input in the page). */
+  wrapInput?: <T>(s: Session, fn: () => Promise<T>) => Promise<T>;
+
+  /** Run agent input through the wrapper, if any. */
+  input<T>(s: Session, fn: () => Promise<T>): Promise<T> {
+    return this.wrapInput ? this.wrapInput(s, fn) : fn();
+  }
 
   constructor(cwd = process.cwd()) {
     this.cwd = cwd;

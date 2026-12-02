@@ -17,5 +17,5 @@
     "types": ["node"]
   },
   "include": ["src", "scripts"],
-  "exclude": ["scripts/fixtures", "node_modules", "dist"]
+  "exclude": ["scripts/fixtures", "src/**/fixtures", "node_modules", "dist"]
 }

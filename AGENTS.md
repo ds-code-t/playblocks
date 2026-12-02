@@ -88,6 +88,7 @@ Built and tested phases are listed in `CHANGELOG.md`. Working rules for this rep
 - Operations: define each operation once with `defineOp` from `src/registry/index.ts` (schema plus tags), export it in the module's `ops` array, and add the module to `src/cli/catalog.ts`. `npx playblocks ops` lists them; every reply is the JSON envelope.
 - Run records: the default config adds the PlayBlocks reporter, which writes `playblocks-results/`. Inspect with `npx playblocks records list|open|entities|errors`.
 - Agents drive browsers with `npx playblocks session start <url>`, `snap`, `find`, `act`, `reveal`, `wait`, `screenshot` (human tier) and `eval`, `cdp`, `network`, `logs` (full access), or through `npx playblocks mcp [--human]`. Every reply is one JSON envelope; use `--fields`, `--limit`, and `--budget` to keep replies small.
+- The Workbench (`npx playblocks workbench`) is also the session host for CLI calls in its folder. Agents collaborate with the person through `chat send|wait|read`, `ask`, `guide place|walkthrough`, `point`, `demo`, `record start|stop`, and `control take|release`.
 - Runtime dependencies must be MIT, Apache-2.0, BSD, or ISC; `npm run check:licenses` enforces it.
 
 ## Design and plan documents

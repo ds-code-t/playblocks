@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PlayBlocks Workbench</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<!--config-->
+<script src="vendor/blockly/blockly_compressed.js"></script>
+<script src="vendor/blockly/msg/en.js"></script>
+</head>
+<body>
+<header>
+  <h1>PlayBlocks Workbench</h1>
+  <span id="file-name" class="muted">no file open</span>
+  <div class="actions">
+    <button id="save" type="button" disabled>Save</button>
+    <button id="code" type="button" disabled>Code</button>
+    <button id="run" type="button" disabled>Run test</button>
+  </div>
+</header>
+<div id="layout">
+  <nav id="files" aria-label="Spec files"><h2>Specs</h2><ul id="file-list"></ul></nav>
+  <main>
+    <div id="blockly"></div>
+    <div id="code-view" hidden>
+      <textarea id="code-text" spellcheck="false" aria-label="Spec code"></textarea>
+      <div class="row"><button id="code-apply" type="button">Apply to blocks</button><span class="muted">The .spec.ts file is the source of truth.</span></div>
+    </div>
+    <p id="status" role="status"></p>
+  </main>
+  <aside id="side">
+    <section><h2>Sessions</h2>
+      <div class="row"><input id="url" placeholder="https://… or file:///…"><button id="start" type="button">Open</button></div>
+      <ul id="sessions"></ul>
+      <div class="row"><button id="overlay" type="button">Editor on page</button><button id="snap" type="button">Snapshot</button></div>
+      <pre id="outline"></pre>
+    </section>
+    <section><h2>Control</h2>
+      <p id="control">nobody drives</p>
+      <div class="row"><button id="take" type="button">Take control</button><button id="release" type="button">Release</button></div>
+    </section>
+    <section><h2>Record</h2>
+      <div class="row"><button id="rec" type="button">Start recording</button><button id="insert" type="button">Insert steps</button></div>
+      <ol id="recorded"></ol>
+    </section>
+    <section><h2>References</h2><div id="pills"></div></section>
+    <section><h2>Chat</h2>
+      <div id="chat"></div>
+      <div id="questions"></div>
+      <div class="row"><input id="chat-text" placeholder="Message the agent"><button id="chat-send" type="button">Send</button></div>
+    </section>
+  </aside>
+</div>
+<dialog id="editor"><form method="dialog"><h3 id="editor-title">Edit</h3><textarea id="editor-text" spellcheck="false"></textarea>
+  <menu><button type="submit" value="cancel">Cancel</button><button type="submit" id="editor-ok" value="ok">OK</button></menu></form></dialog>
+<script src="api.js"></script>
+<script src="blocks.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
