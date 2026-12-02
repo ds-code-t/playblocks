@@ -48,7 +48,8 @@ export function tokenize(src: string): Tok[] {
       if (c === quote) quote = '';
       continue;
     }
-    if (c === '"' || c === "'") {
+    // A ' opens a quote only where a value starts, so "doesn't" and "O'Brien" stay words.
+    if (c === '"' || (c === "'" && /^$|[\s=(,[]$/.test(src[i - 1] ?? ''))) {
       quote = c;
       cur += c;
       continue;
@@ -102,6 +103,10 @@ export function tokenize(src: string): Tok[] {
 export function parseQuery(src: string): Node {
   const toks = tokenize(src);
   if (!toks.length) throw new PbError('E_INPUT', 'empty query');
+  // "(//li)[2]" is one XPath, not a group: no operators, and the group would lose its "[2]".
+  const t0 = src.trim();
+  if (/^\(+\s*\//.test(t0) && toks.every((t) => t.t === 'operand' || t.t === 'lp' || t.t === 'rp'))
+    return { op: 'operand', src: t0 };
   let i = 0;
   const peek = () => toks[i];
   const fail = (what: string): never => {

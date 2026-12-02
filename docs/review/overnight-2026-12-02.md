@@ -77,3 +77,32 @@ All 19 recommendations of `docs/proposals/reusable-steps.md` section 6 were adop
 ## Regression review (pickleball's suites)
 
 55. **PB-HCR** (`docs/regression/hcr.md`): 40 Chrome tests and 9 attended Windows tests for an agent to run in human mode, playing both sides, adapted from pickleball's HCR as ideas only. Biggest gap: an agent has no supported way to act as the person in the panel (it has to use `cdp` input with `PLAYBLOCKS_OVERLAY=open`). Fixed from the review: the agent's own input no longer counts as the person's in recording, pointing and walkthroughs. New automated tests: that fix, the panel and placements after a reload, and panel text kept out of the page. The whole catalog runs only when you ask.
+
+## Fresh-eyes review fixes (after the regression run)
+
+A separate review read the whole change set cold. Everything below was fixed, tested, and the full regression (unit, lint, licenses, 44 e2e) rerun green afterwards.
+
+56. **`default` fires only when a value is missing** (not for an empty string or `0`), as before Phase 23. Use `firstNonEmpty` for "missing or empty".
+57. **Key names accept any letters and digits** (`{{müller.ß}}`, `{{2fa.code}}`). When a reference does not parse as an expression but has none of `| ( ) { } [ ] " '`, it is read as a plain dotted path, so older keys with spaces keep working.
+58. **History indexes (refines 38):** `{{rows[1]}}` reaches the save history only for keys saved in the step or the test. Run-level and file values always index into the value, so a worker's run data cannot change what `[0]` means between tests. `[]` and `| all` still give the whole history.
+59. **Values from the files layer and from finished steps are copies,** so a test that changes an object it read cannot change it for the next test in the worker.
+60. **`file:` reads a path when the text has `/`, `\` or `#`, or names a file that exists;** otherwise it is a catalog key. The text after `file:` is taken raw (no backslash escapes), so Windows paths work.
+61. **Actors' `{{secret:...}}` credentials resolve** before the login steps run, and the value is masked in logs and records. Login sentences stay templates and resolve against the actor. Records mask secrets before cutting long values, so a secret split at the cut is still hidden.
+62. **`keys.write` refuses `__proto__`, `constructor` and `prototype`** in a key path, and a whole-file save keeps the file's own `key:` line (YAML) or `"key"` field (JSON).
+63. **A project sentence that reads like "Word verbs ..."** (`Cart totals "12"`) runs as the project sentence instead of failing as an unknown actor.
+64. **Backslashes in quoted values are kept** unless they escape a quote or a backslash (`C:\temp`, `\d+`).
+65. **An apostrophe inside a word is not a quote** in queries and sentences (`text=doesn't`, `O'Brien`); a `'` opens a quote only where a value starts.
+66. **The JSON catalog reads only a top-level `"key"` field** as the file's key; a nested `key` is ordinary data.
+67. **Actor and selector files reload when they change** (checked at most every 3 s outside test workers), and a file that failed to load is retried.
+68. **`bookmark` keeps the other options as typed** (commas inside their strings too) and quotes the name safely.
+69. **The log view shows each test's own last attempt** (the highest retry in the latest launch), never another test's run, and a repeated sentence takes the values of its own run, matched by time.
+70. **XPath engine choice ignores words inside string literals,** and `(//li)[2]` is one operand (an XPath), not a group.
+71. **Dashboard text filters treat `%` and `_` literally.**
+
+## Morning brainstorm (not built; for discussion)
+
+- **Agent-as-person input (HCR gap G1):** a supported way for an agent to act as the person in the panel, instead of `cdp` input with `PLAYBLOCKS_OVERLAY=open`. Needed before the HCR catalog can run unattended.
+- **Log view by test ID:** the record has the test's ID; the Workbench matches by title. Two tests with one title in different `describe` blocks share a log today.
+- **Multi-line `pb()` for bookmark** and `keys.rename` are the two remaining "not built yet" items in the data model.
+- **Pill layer order by dragging** and **level-by-level nested pill resolution** in the log view.
+- **Attended Windows checks** for desktop picture operands (33) and the 9 Windows HCR tests.

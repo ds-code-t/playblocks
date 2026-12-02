@@ -90,10 +90,12 @@ export class Scope {
     if (o.found) return walk(o.value, rest);
     const owner = this.owner(k);
     if (owner) return walk(owner.values.get(k), rest);
+    // Copies, so changing what a lookup returned never changes the shared layer.
+    const copy = (v: unknown) => (v !== null && typeof v === 'object' ? structuredClone(v) : v);
     const fin = finishedStep(k);
-    if (fin) return walk(fin, rest);
+    if (fin) return copy(walk(fin, rest));
     const file = filesValue(k);
-    if (file !== undefined) return walk(file, rest);
+    if (file !== undefined) return copy(walk(file, rest));
     return walk(undefined, [head]);
   }
 

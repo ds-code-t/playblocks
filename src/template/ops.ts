@@ -177,16 +177,25 @@ export const keysWrite = defineOp({
   },
   run(i: { path: string; value: unknown }, ctx) {
     const [head, ...rest] = i.path.split('.');
+    if ([head, ...rest].some((k) => k === '__proto__' || k === 'constructor' || k === 'prototype' || !k))
+      throw new PbError('E_INPUT', `not a writable key path: ${i.path}`);
     const e = catalogEntry(head, 'data', ctx.cwd);
     if (!e) throw new PbError('E_NOT_FOUND', `no data key "${head}"`);
     const text = readFileSync(e.file, 'utf8');
     let out: string;
     if (/\.json$/i.test(e.file)) {
       const v = JSON.parse(text);
-      if (!rest.length) out = `${JSON.stringify(i.value, null, 2)}\n`;
-      else {
+      if (!rest.length) {
+        // A file that names its own key keeps that "key" field.
+        const own =
+          v && typeof v === 'object' && !Array.isArray(v) && typeof v.key === 'string' ? { key: v.key } : {};
+        out = `${JSON.stringify(own.key !== undefined && i.value && typeof i.value === 'object' && !Array.isArray(i.value) ? { ...own, ...i.value } : i.value, null, 2)}\n`;
+      } else {
         let o = v as Record<string, unknown>;
-        for (const k of rest.slice(0, -1)) o = (o[k] ??= {}) as Record<string, unknown>;
+        for (const k of rest.slice(0, -1)) {
+          if (!Object.hasOwn(o, k) || o[k] === null || typeof o[k] !== 'object') o[k] = {};
+          o = o[k] as Record<string, unknown>;
+        }
         o[rest.at(-1)!] = i.value;
         out = `${JSON.stringify(v, null, 2)}\n`;
       }
@@ -202,7 +211,11 @@ export const keysWrite = defineOp({
       const sync = (at: (string | number)[], want: unknown) => {
         const have = js(at.length ? doc.getIn(at, true) : doc.contents);
         if (plain(want) && plain(have)) {
-          for (const k of Object.keys(have as object)) if (!(k in (want as object))) doc.deleteIn([...at, k]);
+          for (const k of Object.keys(have as object)) {
+            // The file's own "key:" line is not part of its value; keep it.
+            if (!at.length && k === 'key') continue;
+            if (!Object.hasOwn(want as object, k)) doc.deleteIn([...at, k]);
+          }
           for (const [k, v] of Object.entries(want as object)) sync([...at, k], v);
         } else if (JSON.stringify(have) !== JSON.stringify(want)) {
           if (at.length) doc.setIn(at, want);

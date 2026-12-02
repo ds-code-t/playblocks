@@ -274,3 +274,19 @@ test('a project sentence that also matches a built-in step is an error unless it
   registerSentence('mine2', /hover over the "Special" Button/, { override: true });
   assert.equal(parseSentence('hover over the "Special" Button').actions[0].verb, 'custom');
 });
+
+test('a project sentence that reads like "Word verbs ..." is not an unknown actor', () => {
+  registerSentence('cart', /Cart totals "(.+)"/);
+  const a = parseSentence('Cart totals "12"').actions[0];
+  assert.equal(a.verb, 'custom');
+  assert.deepEqual(a.args, ['12']);
+  assert.throws(() => parseSentence('Alicia clicks the "Save" Button'), /unknown actor/);
+});
+
+test('quoted values keep backslashes that do not escape a quote', () => {
+  const a = parseSentence('enter "C:\\\\temp\\\\a.txt and \\\\d+ and \\"q\\"" into the "Path" Textbox')
+    .actions[0];
+  assert.equal(a.value, 'C:\\temp\\a.txt and \\d+ and "q"');
+  const b = parseSentence('enter "a\\nb" into the "Path" Textbox').actions[0];
+  assert.equal(b.value, 'a\\nb');
+});

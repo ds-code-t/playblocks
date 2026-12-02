@@ -550,7 +550,8 @@ export function splitWithJoins(sentence: string): { phrases: string[]; joins: st
       i++;
       continue;
     }
-    if (c === '"' || c === "'" || c === '“') {
+    // A ' opens a quote only at a word start, so "doesn't" and "O'Brien" stay words.
+    if (c === '"' || c === '“' || (c === "'" && /^$|[\s=(,]$/.test(s[i - 1] ?? ''))) {
       quote = c;
       cur += c;
       i++;
@@ -592,7 +593,7 @@ export function splitPhrases(sentence: string): string[] {
 
 const Q = String.raw`"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|“([^”]*)”`;
 const QV = `(?:${Q})`;
-const unq = (s: string) => s.replace(/\\(.)/g, '$1');
+const unq = (s: string) => s.replace(/\\(["'`\\])/g, '$1');
 const qv = (m: RegExpExecArray, at: number) => unq(m[at] ?? m[at + 1] ?? m[at + 2] ?? '');
 const alt = (words: string[]) =>
   words
@@ -882,7 +883,18 @@ function parseAction(raw: string): StepAction {
 }
 
 function parsePhrase(raw: string): StepAction {
-  const { actor, rest } = subjectOf(raw);
+  let actor: string | undefined;
+  let rest: string;
+  try {
+    ({ actor, rest } = subjectOf(raw));
+  } catch (e) {
+    // "Word verbs ..." may be a project sentence rather than an unknown actor.
+    const s = raw.trim();
+    const c = custom.find((x) => x.pattern.test(s));
+    if (!c) throw e;
+    const m = c.pattern.exec(s)!;
+    return { verb: 'custom', custom: c.name, args: m.slice(1).map((x) => (x === undefined ? x : unq(x))) };
+  }
   let builtIn: StepAction | undefined;
   let err: unknown;
   try {

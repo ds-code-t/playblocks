@@ -115,9 +115,20 @@ export function catalog(root: string = process.cwd()): Map<string, Entry> {
       let key = ks.stem;
       // A data file may name its own key.
       if (ks.kind !== 'flow' && /\.(ya?ml|json)$/i.test(name)) {
-        const head = readFileSync(full, 'utf8').slice(0, 400);
-        const m = /^key:\s*["']?([\w.-]+)["']?\s*$/m.exec(head) ?? /"key"\s*:\s*"([\w.-]+)"/.exec(head);
-        if (m) key = m[1];
+        const text = readFileSync(full, 'utf8');
+        let own: string | undefined;
+        if (/\.json$/i.test(name)) {
+          // Only a top-level "key" field names the key (a nested one is ordinary data).
+          if (/"key"/.test(text)) {
+            try {
+              const v = JSON.parse(text) as { key?: unknown };
+              if (v && typeof v === 'object' && !Array.isArray(v) && typeof v.key === 'string') own = v.key;
+            } catch {
+              // a broken file is reported when its key is used
+            }
+          }
+        } else own = /^key:\s*["']?([\w.-]+)["']?\s*$/m.exec(text.slice(0, 400))?.[1];
+        if (own) key = own;
       }
       const id = ks.kind === 'data' ? key : `${ks.kind}:${key}`;
       const prev = out.get(id);

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
 import { test as base } from '@playwright/test';
 import {
@@ -160,9 +160,15 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions): Found | t
         candidates: [...sources.keys(), ...LAYERS].map((x) => `${x}:`),
       });
     // file: with a plain key reads the files layer (catalog); with a path it reads that file.
-    if (e.source === 'file' && !/[/\\#]|\.\w+$/.test(key)) {
-      const v = walkOrMissing(fileValue(key.split('.')[0], o.cwd ?? process.cwd()), key.split('.').slice(1));
-      return v === MISSING ? MISSING : { value: v, layer: 'file' };
+    // file: reads a file when the key is a path (folders, #, or an existing file); otherwise
+    // it is a key in the files layer ({{file:users.admin.name}}).
+    if (e.source === 'file') {
+      const cwd = o.cwd ?? process.cwd();
+      const isPath = /[/\\#]/.test(key) || existsSync(resolvePath(cwd, key));
+      if (!isPath) {
+        const v = walkOrMissing(fileValue(key.split('.')[0], cwd), key.split('.').slice(1));
+        return v === MISSING ? MISSING : { value: clone(v), layer: 'file' };
+      }
     }
     const v = fn(key, o);
     return v === undefined ? MISSING : { value: v, layer: e.source, secret: e.source === 'secret' };
@@ -179,27 +185,31 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions): Found | t
   for (const layer of want) {
     let base: unknown = MISSING;
     let entries: unknown[] | undefined;
+    let indexable = true;
     if (layer === 'override') {
       const ov = overrideValues();
       if (head in ov) base = ov[head];
     } else if (layer === 'steps') {
       const f = finishedStep(head);
-      if (f) base = f;
+      if (f) base = clone(f);
     } else if (layer === 'file') {
       const f = fileValue(head, o.cwd ?? process.cwd());
-      if (f !== undefined) base = f;
+      if (f !== undefined) base = clone(f);
     } else {
       const kinds = layer === 'step' ? ['step'] : layer === 'test' ? ['test'] : ['worker', 'run'];
       for (let s: Scope | undefined = scope; s; s = s.parent) {
         if (kinds.includes(s.kind) && s.values.has(head)) {
           base = s.values.get(head);
+          // History is per test: worker and run values are shared by many tests, so their
+          // indexes go into the value, never into saves made by other tests.
           entries = s.history.get(head);
+          indexable = s.kind === 'step' || s.kind === 'test';
           break;
         }
       }
     }
     if (base === MISSING) continue;
-    const v = walkPath(base, rest, entries ?? [base]);
+    const v = walkPath(base, rest, indexable ? (entries ?? [base]) : [base], entries ?? [base]);
     return v === MISSING
       ? MISSING
       : { value: v, entries: rest.length ? undefined : (entries ?? [base]), layer };
@@ -212,11 +222,16 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions): Found | t
  * more than once ({{orderId[0]}}, {{orderId[-1]}}); [] gives every entry. Otherwise indexes go
  * into the value ({{rows[1]}}).
  */
-function walkPath(base: unknown, path: (string | number)[], entries: unknown[]): unknown {
+function walkPath(
+  base: unknown,
+  path: (string | number)[],
+  entries: unknown[],
+  all: unknown[] = entries,
+): unknown {
   let v = base;
   let i = 0;
   if (path[0] === '[]') {
-    v = entries;
+    v = all;
     i = 1;
   } else if (typeof path[0] === 'number' && entries.length > 1) {
     const n = path[0] < 0 ? entries.length + path[0] : path[0];
@@ -238,6 +253,19 @@ function walkOrMissing(base: unknown, path: (string | number)[]): unknown {
   }
   if (v === undefined || isMissing(v)) return MISSING;
   return v;
+}
+
+/** A copy of an object or list, so changing what a template returned never changes the source. */
+const clone = <T>(v: T): T => (v !== null && typeof v === 'object' ? structuredClone(v) : v);
+
+function legacyPath(path: string, o: ResolveOptions): unknown {
+  const parts = parsePath(path);
+  if (o.values && String(parts[0]) in o.values) {
+    const v = walk(o.values, parts);
+    return isMissing(v) ? MISSING : v;
+  }
+  const v = currentScope().lookup(path);
+  return isMissing(v) ? MISSING : clone(v);
 }
 
 function candidates(o: ResolveOptions): string[] {
@@ -304,7 +332,8 @@ export const FUNCTIONS: Record<string, Fn> = {
     return one(pool.find(isNum), args);
   },
   count: ([a]) => one(list(a).length, [a]),
-  default: ([a, d]) => (a.missing !== undefined || empty(a.value) ? { ...d, layers: ['default'] } : a),
+  // Only a missing value takes the default (as before); firstNonEmpty also skips empty ones.
+  default: ([a, d]) => (a.missing !== undefined ? { ...d, layers: ['default'] } : a),
   // conversions
   json: ([a]) => one(JSON.stringify(need(a, 'json')), [a]),
   text: ([a]) => one(toText(need(a, 'text')), [a]),
@@ -369,7 +398,23 @@ function evaluate(e: Expr, o: ResolveOptions, src: string): Val {
 function resolveRef(raw: string, o: ResolveOptions): Resolved {
   // Nested references resolve first: {{orders[{{index}}].id}}
   const inner = raw.includes('{{') ? String(resolveTemplate(raw, { ...o, display: false })) : raw;
-  const v = evaluate(parseExpr(inner), o, inner);
+  let expr: Expr;
+  try {
+    expr = parseExpr(inner);
+  } catch (err) {
+    // Keys the expression grammar cannot read as written (spaces, a leading digit) still work
+    // as a plain path, as they did before the expression language.
+    if (/[|(){}[\]"']/.test(inner.replace(/\[\d+\]/g, ''))) throw err;
+    const v = legacyPath(inner, o);
+    if (v === MISSING)
+      throw new PbError('E_TEMPLATE', `missing reference "${inner}"`, {
+        fix: "set the value first, or add | default('...')",
+        candidates: candidates(o),
+      });
+    for (const l of resolveListeners) l({ ref: inner, layers: ['path'], value: v, secret: false });
+    return { value: v, secret: false };
+  }
+  const v = evaluate(expr, o, inner);
   if (v.missing !== undefined) {
     throw new PbError('E_TEMPLATE', `missing reference "${v.missing}"`, {
       fix: "set the value first, or add | default('...')",

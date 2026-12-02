@@ -268,3 +268,10 @@ test('XPath 3 is picked by syntax or forced; XPath 1 stays homemade', async () =
   // A query() call with XPath 3 syntax goes through the same engine.
   assert.equal(query(shop, "//a[ends-with(@href, '/a1')]", { mode: 'full' }).length, 1);
 });
+
+test('XPath engine choice ignores words inside string literals', async () => {
+  const { xpathEngine } = await import('./index.ts');
+  assert.equal(xpathEngine("//a[contains(., 'let $x or map {')]")?.engine, 'xpath1');
+  assert.equal(xpathEngine('(//li)[2]')?.engine, 'xpath1');
+  assert.equal(xpathEngine("//a[matches(@href, 'x')]")?.engine, 'xpath3');
+});

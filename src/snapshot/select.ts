@@ -39,9 +39,11 @@ export const XPATH3_RE =
 export function xpathEngine(src: string): { engine: 'xpath1' | 'xpath3'; expr: string } | undefined {
   if (src.startsWith('xpath3=')) return { engine: 'xpath3', expr: src.slice(7) };
   if (src.startsWith('xpath1=')) return { engine: 'xpath1', expr: src.slice(7) };
-  const expr = src.startsWith('xpath=') ? src.slice(6) : src.startsWith('/') ? src : undefined;
+  const expr = src.startsWith('xpath=') ? src.slice(6) : /^\(*\//.test(src) ? src : undefined;
   if (expr === undefined) return undefined;
-  return { engine: XPATH3_RE.test(expr) ? 'xpath3' : 'xpath1', expr };
+  // Words inside string literals ("contains(., 'map {')") are not syntax.
+  const bare = expr.replace(/"(?:[^"]|"")*"|'(?:[^']|'')*'/g, '""');
+  return { engine: XPATH3_RE.test(bare) ? 'xpath3' : 'xpath1', expr };
 }
 
 let fontoxpath: typeof import('fontoxpath') | undefined;

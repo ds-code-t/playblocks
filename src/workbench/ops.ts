@@ -260,15 +260,17 @@ export const bookmarkOp = defineOp({
     const existing = m[4] ? /\bid\s*:\s*['"]([\w-]+)['"]/.exec(m[4])?.[1] : undefined;
     const id = existing ?? newStepId(text);
     if (existing && !i.name) return { file: i.file, line: i.line, id, changed: false };
+    // Keep the other options as typed (commas inside their strings included); drop only the
+    // id (and the name being replaced), then add ours as quoted string literals.
+    const drop = i.name ? '(?:id|name)' : 'id';
+    const others = (m[4] ?? '')
+      .replace(new RegExp(`\\b${drop}\\s*:\\s*(['"\`])(?:\\\\.|(?!\\1).)*\\1\\s*,?`, 'g'), '')
+      .trim()
+      .replace(/,\s*$/, '');
     const fields = [
-      ...(m[4]
-        ? m[4]
-            .split(',')
-            .map((x) => x.trim())
-            .filter((x) => x && !/^id\s*:/.test(x) && !(i.name && /^name\s*:/.test(x)))
-        : []),
+      ...(others ? [others] : []),
       `id: '${id}'`,
-      ...(i.name ? [`name: '${i.name}'`] : []),
+      ...(i.name ? [`name: '${i.name.replace(/[\\']/g, '\\$&').replace(/\n/g, '\\n')}'`] : []),
     ];
     const call = `pb(${m[1]}${m[2]}${m[1]}, { ${fields.join(', ')} })`;
     lines[i.line - 1] = l.slice(0, m.index) + call + l.slice(m.index + m[0].length);
@@ -298,6 +300,8 @@ export const runsLog = defineOp({
           .reverse()
       : [];
     for (const l of launches) {
+      // Within one launch a test may have several attempts: keep the last retry.
+      const best = new Map<string, RunRecord>();
       for (const d of readdirSync(join(results, l))) {
         const f = join(results, l, d, 'record.json');
         if (!existsSync(f)) continue;
@@ -307,11 +311,19 @@ export const runsLog = defineOp({
         } catch {
           continue;
         }
-        if (r.test.file.replaceAll('\\', '/') !== want || seen.has(r.test.title)) continue;
-        seen.add(r.test.title);
+        const id = r.test.id ?? r.test.title;
+        if (r.test.file.replaceAll('\\', '/') !== want || seen.has(id)) continue;
+        const had = best.get(id);
+        if (!had || (r.retry ?? 0) > (had.retry ?? 0)) best.set(id, r);
+      }
+      for (const [id, r] of best) {
+        seen.add(id);
         const ev = r.events as { type: string; step?: string; [k: string]: unknown }[];
         tests.push({
+          id,
           title: r.test.title,
+          line: r.test.line,
+          retry: r.retry ?? 0,
           status: r.status,
           launch: r.launch,
           startedAt: r.startedAt,
@@ -320,15 +332,16 @@ export const runsLog = defineOp({
             title: x.title,
             ok: x.ok,
             err: x.err,
+            start: x.start,
             ms: x.ms,
             line: x.line,
           })),
           values: ev
             .filter((e) => e.type === 'resolve')
-            .map((e) => ({ step: e.step, ref: e.ref, value: e.value, layers: e.layers })),
+            .map((e) => ({ step: e.step, at: e.at, ref: e.ref, value: e.value, layers: e.layers })),
           saves: ev
             .filter((e) => e.type === 'save')
-            .map((e) => ({ step: e.step, key: e.key, value: e.value, to: e.to })),
+            .map((e) => ({ step: e.step, at: e.at, key: e.key, value: e.value, to: e.to })),
         });
       }
     }

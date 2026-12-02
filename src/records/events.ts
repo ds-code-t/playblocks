@@ -70,13 +70,18 @@ export function cutValue(v: unknown, limit = 2000): unknown {
 
 // Every resolved reference and every save is kept with its step (data-model decision 12).
 onResolve((e) => {
-  recordEvent({ type: 'resolve', ref: e.ref, layers: e.layers, value: e.secret ? MASK : cutValue(e.value) });
+  recordEvent({
+    type: 'resolve',
+    ref: e.ref,
+    layers: e.layers,
+    value: e.secret ? MASK : cutValue(maskDeep(e.value)),
+  });
 });
 onStepMeta((m) => {
   recordEvent({ type: 'step', ...m });
 });
 onSave((e) => {
-  recordEvent({ type: 'save', key: e.key, to: e.scope, value: cutValue(e.value) });
+  recordEvent({ type: 'save', key: e.key, to: e.scope, value: cutValue(maskDeep(e.value)) });
 });
 
 // Secrets resolved in this worker are reported as hashes so the reporter can mask them.

@@ -63,4 +63,23 @@ test('keys, check, and bookmark through the CLI', async (t) => {
   );
   const again = (await cli('bookmark', 'a.spec.ts', '4')).items![0] as { id: string; changed: boolean };
   assert.deepEqual([again.id, again.changed], [b.id, false]);
+  // Other options survive (commas inside strings too); names are quoted safely.
+  writeFileSync(
+    join(cwd, 'b.spec.ts'),
+    `  await pb('click the "Save" Button', { timeout: 500, note: 'a, b' });\n`,
+  );
+  const c = (await cli('bookmark', 'b.spec.ts', '1', '--name', "Bo's id")).items![0] as { id: string };
+  assert.equal(
+    readFileSync(join(cwd, 'b.spec.ts'), 'utf8'),
+    `  await pb('click the "Save" Button', { timeout: 500, note: 'a, b', id: '${c.id}', name: 'Bo\\'s id' });\n`,
+  );
+  // keys.write refuses prototype keys, and a whole-file write keeps the file's own key line.
+  const bad = await cli('keys.write', 'users.__proto__.x', '1');
+  assert.match(JSON.stringify(bad), /not a writable key path/);
+  writeFileSync(join(cwd, 'data', 'deep', 'people.yaml'), 'key: staff\nadmin: Ada\n');
+  assert.ok((await cli('keys.write', 'staff', '{"admin":"Bo"}')).ok);
+  assert.equal(readFileSync(join(cwd, 'data', 'deep', 'people.yaml'), 'utf8'), 'key: staff\nadmin: Bo\n');
+  // A nested "key" field in JSON data does not rename the file's key.
+  writeFileSync(join(cwd, 'data', 'deep', 'cfg.json'), '{"a":{"key":"zzz"}}');
+  assert.ok(((await cli('keys.list')).items as { key: string }[]).some((k) => k.key === 'cfg'));
 });

@@ -51,8 +51,8 @@ test('history: saves keep every entry; reads give the latest; picks reach the re
   assert.equal(resolve('{{orderId}}'), 'C3');
   assert.deepEqual(resolve('{{orderId | all}}'), ['A1', '', 'C3']);
   assert.deepEqual(resolve('{{orderId[]}}'), ['A1', '', 'C3']);
-  assert.equal(resolve('{{orderId[0]}}'), 'A1');
-  assert.equal(resolve('{{orderId[-2]}}'), '');
+  assert.equal(resolve('{{orderId | at(0)}}'), 'A1');
+  assert.equal(resolve('{{orderId | at(-2)}}'), '');
   assert.equal(resolve('{{orderId | first}}'), 'A1');
   assert.equal(resolve('{{orderId | count}}'), 3);
   assert.deepEqual(resolve('{{rows}}'), [10, 20], 'a saved list is one entry');
@@ -99,4 +99,53 @@ test('layers: override first, step, test, run, finished steps, files; pinned and
   writeFileSync(join(dir, 'users.json'), '{"x":1}');
   resetCatalog();
   assert.throws(() => resolve('{{file:users.x}}'), /two files claim the key "users"/);
+});
+
+test('history indexes stay within a test; worker values index into the value', () => {
+  const w = getWorkerScope();
+  w.set('orders2', [{ id: 'A1' }]);
+  w.set('orders2', [{ id: 'B2' }]);
+  assert.equal(
+    resolve('{{orders2[0].id}}'),
+    'B2',
+    'another test saving the same worker key does not shift indexes',
+  );
+  assert.equal(resolve('{{orders2 | count}}'), 2);
+  withScope('step', 's', () => {
+    const s = getWorkerScope().child('test', 't').child('step', 'x');
+    void s;
+  });
+});
+
+test('older keys keep working: spaces, other alphabets, a leading digit, Windows file paths', (t) => {
+  const vals = { customer: { 'First Name': 'Ann', straße: 'Haupt' }, '2fa': { code: '123' } };
+  assert.equal(resolve('{{customer.First Name}}', { values: vals }), 'Ann');
+  assert.equal(resolve('{{customer.straße}}', { values: vals }), 'Haupt');
+  assert.equal(resolve('{{2fa.code}}', { values: vals }), '123');
+  assert.equal(resolve("{{nothing | default('x')}}"), 'x');
+  assert.equal(
+    resolve("{{empty | default('x')}}", { values: { empty: '' } }),
+    '',
+    'an empty value is not missing',
+  );
+  const dir = tempDir(t, 'pb-fp-');
+  mkdirSync(join(dir, 'data'));
+  writeFileSync(join(dir, 'data', 'users.json'), '{"a":1}');
+  writeFileSync(join(dir, 'queries.sql'), 'select 1');
+  if (process.platform === 'win32') assert.equal(resolve('{{file:data\\users.json#a}}', { cwd: dir }), 1);
+  assert.equal(resolve('{{file:data/users.json#a}}', { cwd: dir }), 1);
+  assert.equal(resolve('{{file:queries.sql}}', { cwd: dir }), 'select 1');
+  // Changing an object a template returned does not change the files layer.
+  writeFileSync(join(dir, 'shared.json'), '{"x":{"n":1}}');
+  const cwd0 = process.cwd();
+  process.chdir(dir);
+  resetCatalog();
+  try {
+    const x = resolve<{ n: number }>('{{shared.x}}');
+    x.n = 99;
+    assert.equal(resolve('{{shared.x.n}}'), 1);
+  } finally {
+    process.chdir(cwd0);
+    resetCatalog();
+  }
 });

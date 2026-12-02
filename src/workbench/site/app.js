@@ -700,7 +700,8 @@
       const counts = new Map();
       for (const { b, test } of this.stepBlocks()) {
         const sentence = this.sentenceOf(b);
-        const t = this.data?.tests.find((x) => x.title === test) ?? this.data?.tests[0];
+        // Only this test's own run: a block outside a test, or a test with no run, shows nothing.
+        const t = test === undefined ? undefined : this.data?.tests.find((x) => x.title === test);
         const key = `${test}|${sentence}`;
         const nth = counts.get(key) ?? 0;
         counts.set(key, nth + 1);
@@ -711,12 +712,22 @@
         b.getSvgRoot()?.classList.toggle('pb-log-ok', !off && st.ok);
         b.getSvgRoot()?.classList.toggle('pb-log-bad', !off && !st.ok);
         // Pills show the value each reference resolved to, in order.
-        const vals = (t?.values ?? []).filter((v) => String(v.step ?? '').endsWith(sentence));
+        // The nth block with this sentence takes the values of the nth run of it (by time).
+        const inStep = (v) =>
+          st && typeof v.at === 'number' && typeof st.start === 'number'
+            ? v.at >= st.start && v.at <= st.start + (st.ms ?? 0) + 5
+            : String(v.step ?? '').endsWith(sentence);
+        let vals = st ? (t?.values ?? []).filter(inStep) : [];
+        if (st && !vals.length)
+          vals = (t?.values ?? []).filter((v) => String(v.step ?? '').endsWith(sentence));
         let k = 0;
         for (const pill of b.getDescendants(false).filter((x) => x.type === 'pb_pill')) {
           const refs = (pill.text_.match(/\{\{/g) ?? []).length;
           const info = refs === 1 && this.mode === 'resolved' ? vals[k] : undefined;
-          if (info) pill.setter_ = (t?.saves ?? []).find((sv) => pill.text_.includes(sv.key));
+          if (info)
+            pill.setter_ = (t?.saves ?? []).find(
+              (sv) => pill.text_.includes(`{{${sv.key}`) || pill.text_.includes(sv.key),
+            );
           pill.showResolved_(info);
           k += refs;
         }

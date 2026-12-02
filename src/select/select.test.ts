@@ -130,3 +130,16 @@ test('selectOne: one, none, many', () => {
   assert.throws(() => selectOne(backend, 'a AND c AND b AND NOT even'), /nothing matches/);
   assert.throws(() => selectOne(backend, 'a'), /4 elements match/);
 });
+
+test('apostrophes inside words are not quotes; "(//a)[2]" is one operand', () => {
+  assert.deepEqual(parseQuery("text=doesn't AND role=button"), {
+    op: 'and',
+    args: [
+      { op: 'operand', src: "text=doesn't" },
+      { op: 'operand', src: 'role=button' },
+    ],
+  });
+  assert.deepEqual(parseQuery("label=O'Brien"), { op: 'operand', src: "label=O'Brien" });
+  assert.deepEqual(parseQuery("text='a OR b'"), { op: 'operand', src: "text='a OR b'" });
+  assert.deepEqual(parseQuery('(//li)[2]'), { op: 'operand', src: '(//li)[2]' });
+});

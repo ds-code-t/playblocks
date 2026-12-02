@@ -5,6 +5,9 @@ import { join } from 'node:path';
 import { parseDescription } from '../describe/index.ts';
 import { resultsDir } from '../record-tools/index.ts';
 import { defineOp, type OpContext, PbError } from '../registry/index.ts';
+
+/** Make text literal inside a LIKE pattern (used with ESCAPE '\\'). */
+const likeEsc = (s: string) => s.replace(/[\\%_]/g, '\\$&');
 import { updateIndex } from './indexer.ts';
 
 const READ = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
@@ -61,13 +64,16 @@ export const queryOp = defineOp({
       const where: string[] = [];
       const p: unknown[] = [];
       if (i.status) where.push('r.status = ?') && p.push(i.status);
-      if (i.title) where.push('r.title LIKE ?') && p.push(`%${i.title}%`);
-      if (i.launch) where.push('r.launch LIKE ?') && p.push(`${i.launch}%`);
+      if (i.title) where.push("r.title LIKE ? ESCAPE '\\'") && p.push(`%${likeEsc(i.title)}%`);
+      if (i.launch) where.push("r.launch LIKE ? ESCAPE '\\'") && p.push(`${likeEsc(i.launch)}%`);
       if (i.tag) where.push('r.id IN (SELECT run FROM tags WHERE tag = ?)') && p.push(i.tag);
       if (i.kind) where.push('r.id IN (SELECT run FROM stepmeta WHERE kind = ?)') && p.push(i.kind);
       if (i.stepTag)
-        where.push('r.id IN (SELECT run FROM stepmeta WHERE tags LIKE ?)') && p.push(`%"${i.stepTag}"%`);
-      if (i.error) where.push('r.id IN (SELECT run FROM errors WHERE msg LIKE ?)') && p.push(`%${i.error}%`);
+        where.push("r.id IN (SELECT run FROM stepmeta WHERE tags LIKE ? ESCAPE '\\')") &&
+          p.push(`%"${likeEsc(i.stepTag)}"%`);
+      if (i.error)
+        where.push("r.id IN (SELECT run FROM errors WHERE msg LIKE ? ESCAPE '\\')") &&
+          p.push(`%${likeEsc(i.error)}%`);
       if (i.entity) {
         const [kind, id] = i.entity.includes('=') ? i.entity.split('=', 2) : [undefined, i.entity];
         where.push(`r.id IN (SELECT run FROM entities WHERE entity_id = ?${kind ? ' AND kind = ?' : ''})`);
@@ -132,7 +138,7 @@ export const xrefOp = defineOp({
         )
         .all(...p);
       const runIds = [...new Set(steps.map((s) => String(s.run)))].slice(0, Math.max(0, i.max));
-      const like = name ? `%${name}%` : undefined;
+      const like = name ? `%${likeEsc(name)}%` : undefined;
       const inRuns = `(${runIds.map(() => '?').join(',') || 'NULL'})`;
       const runs = db
         .prepare(`SELECT id, title, status, start_ms FROM runs WHERE id IN ${inRuns} ORDER BY start_ms DESC`)
@@ -140,12 +146,12 @@ export const xrefOp = defineOp({
         .map((r) => ({ id: r.id, title: r.title, status: r.status, at: iso(r.start_ms) }));
       const logs = like
         ? db
-            .prepare(`SELECT run, msg FROM logs WHERE run IN ${inRuns} AND lower(msg) LIKE ?`)
+            .prepare(`SELECT run, msg FROM logs WHERE run IN ${inRuns} AND lower(msg) LIKE ? ESCAPE '\\'`)
             .all(...runIds, like)
         : [];
       const errors = like
         ? db
-            .prepare(`SELECT run, msg FROM errors WHERE run IN ${inRuns} AND lower(msg) LIKE ?`)
+            .prepare(`SELECT run, msg FROM errors WHERE run IN ${inRuns} AND lower(msg) LIKE ? ESCAPE '\\'`)
             .all(...runIds, like)
         : [];
       const shots = db
@@ -213,9 +219,9 @@ export const overlapOp = defineOp({
     try {
       const runs = db
         .prepare(
-          `SELECT id, start_ms, ms, status FROM runs ${i.launch ? 'WHERE launch LIKE ?' : ''} ORDER BY start_ms`,
+          `SELECT id, start_ms, ms, status FROM runs ${i.launch ? "WHERE launch LIKE ? ESCAPE '\\'" : ''} ORDER BY start_ms`,
         )
-        .all(...(i.launch ? [`${i.launch}%`] : []))
+        .all(...(i.launch ? [`${likeEsc(i.launch)}%`] : []))
         .map((r) => ({
           id: String(r.id),
           start: Number(r.start_ms),
@@ -273,7 +279,7 @@ export const stepsOp = defineOp({
       const where: string[] = [];
       const p: unknown[] = [];
       if (i.kind) where.push('m.kind = ?') && p.push(i.kind);
-      if (i.tag) where.push('m.tags LIKE ?') && p.push(`%"${i.tag}"%`);
+      if (i.tag) where.push("m.tags LIKE ? ESCAPE '\\'") && p.push(`%"${likeEsc(i.tag)}"%`);
       if (i.name) where.push('m.name = ?') && p.push(i.name);
       const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
       const marks = db
@@ -291,8 +297,10 @@ export const stepsOp = defineOp({
       const out: unknown[] = [];
       for (const m of marks) {
         const rows = db
-          .prepare('SELECT run, path, title, ok, err FROM steps WHERE run = ? AND path LIKE ? ORDER BY idx')
-          .all(m.run, `${m.step} > %`);
+          .prepare(
+            "SELECT run, path, title, ok, err FROM steps WHERE run = ? AND path LIKE ? ESCAPE '\\' ORDER BY idx",
+          )
+          .all(m.run, `${likeEsc(m.step)} > %`);
         out.push(...rows);
       }
       return out.slice(0, i.max);

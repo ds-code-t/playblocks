@@ -159,7 +159,7 @@ const ACTORS = `alice:
       - 'enter "{{actor.credentials.user}}" into the "User" Textbox, then click the "Sign in" Button'
     check: 'navigate to "http://127.0.0.1:${PORT}/account.html", then ensure the "Hello alice" Heading is visible'
   credentials:
-    user: alice
+    user: '{{secret:aliceUser}}'
   browser:
     baseURL: http://127.0.0.1:${PORT}
 bob:
@@ -181,6 +181,8 @@ test('phrases and actors run in a real browser', async (t) => {
     'actors.yaml': ACTORS,
     'playwright.config.ts': `import { defineConfig } from 'playblocks';
 const here = import.meta.dirname;
+// A {{secret:...}} credential in actors.yaml resolves from the environment.
+process.env.PLAYBLOCKS_SECRET_ALICE_USER = 'alice';
 export default defineConfig({
   workers: 1,
   webServer: { command: 'node serve.mjs', cwd: here, url: 'http://127.0.0.1:${PORT}/', reuseExistingServer: false },

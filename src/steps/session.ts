@@ -68,11 +68,18 @@ export function actorDef(key: string): ActorDef | undefined {
 }
 
 let loadedFrom: string | undefined;
+let loadedSig: string | undefined;
+let scannedAt = 0;
 
-/** Load actors from an actors.yaml / actors.json data file in the project (once per process). */
+/**
+ * Load actors from an actors.yaml / actors.json data file in the project. Inside a test worker
+ * this happens once; elsewhere (the workbench) the file is rescanned at most every 3 s, so edits
+ * show up. A file that fails to load is tried again next time.
+ */
 export async function loadActorFiles(root: string): Promise<void> {
-  if (loadedFrom === root) return;
-  loadedFrom = root;
+  const inWorker = process.env.TEST_WORKER_INDEX !== undefined;
+  if (loadedFrom === root && (inWorker || Date.now() - scannedAt < 3000)) return;
+  scannedAt = Date.now();
   const skip = new Set(['node_modules', '.git', 'playblocks-results', 'test-results', '.playblocks', 'dist']);
   const found: string[] = [];
   const walk = (dir: string, depth: number) => {
@@ -90,13 +97,20 @@ export async function loadActorFiles(root: string): Promise<void> {
   };
   walk(root, 0);
   if (found.length > 1) throw new PbError('E_INPUT', `two actors files: ${found.join(' and ')}`);
-  if (!found.length) return;
+  if (!found.length) {
+    loadedFrom = root;
+    return;
+  }
+  const sig = `${found[0]}:${statSync(found[0]).mtimeMs}`;
+  if (loadedFrom === root && sig === loadedSig) return;
   const text = readFileSync(found[0], 'utf8');
   const all = (found[0].endsWith('.json') ? JSON.parse(text) : (await import('yaml')).parse(text)) as Record<
     string,
     ActorDef
   >;
   for (const [key, def] of Object.entries(all ?? {})) defineActor(key, def ?? {});
+  loadedFrom = root;
+  loadedSig = sig;
 }
 
 // ---------- sessions ----------
@@ -306,6 +320,7 @@ export async function sessionFor(
 // ---------- selector files ----------
 
 let selectorsFrom: string | undefined;
+let selectorsSig: string | undefined;
 
 /**
  * Load named selectors and categories from *.selectors.yaml / .json files (query decision 6,
@@ -314,13 +329,14 @@ let selectorsFrom: string | undefined;
  * "thresholds:" map gives image thresholds per selector.
  */
 export async function loadSelectorFiles(root: string): Promise<void> {
-  if (selectorsFrom === root) return;
-  selectorsFrom = root;
   const { catalog, entryValue } = await import('../data/index.ts');
+  // The catalog rescans on its own schedule; reload only when the selector files changed.
+  const files = [...catalog(root).values()].filter((e) => e.kind === 'selectors');
+  const sig = files.map((e) => `${e.file}:${statSync(e.file).mtimeMs}`).join('|');
+  if (selectorsFrom === root && sig === selectorsSig) return;
   const { registerSelector } = await import('../select/index.ts');
   const { registerCategory } = await import('../describe/index.ts');
-  for (const e of catalog(root).values()) {
-    if (e.kind !== 'selectors') continue;
+  for (const e of files) {
     const v = (entryValue(e, root) ?? {}) as Record<string, unknown>;
     const thresholds = (v.thresholds ?? {}) as Record<string, number>;
     for (const [k, q] of Object.entries(v)) {
@@ -332,4 +348,6 @@ export async function loadSelectorFiles(root: string): Promise<void> {
     for (const [name, q] of Object.entries((v.categories ?? {}) as Record<string, string>))
       registerCategory(name, { query: q });
   }
+  selectorsFrom = root;
+  selectorsSig = sig;
 }

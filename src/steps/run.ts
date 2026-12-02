@@ -13,7 +13,7 @@ import { componentNamed, componentNames, data, finishStep, onSave, type Scope, s
 import { type Description, formatDescription, getCategory } from '../describe/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
-import { resolve } from '../template/index.ts';
+import { resolve, resolveDeep } from '../template/index.ts';
 import { compileQuery, hasPicture, locatePicture, registerEngine } from './pagequery.ts';
 import { parseSentence, registerSentence, type StepAction, type Target } from './grammar.ts';
 
@@ -608,7 +608,10 @@ function loginRunner(ctx: RunCtx) {
   return async (sentence: string, s: Session, def: ReturnType<typeof actorDef>, check: boolean) => {
     return step(`${check ? 'check login of' : 'log in as'} ${s.name}: ${sentence}`, async () => {
       // The actor's settings are a value in this step's layer: {{actor.credentials.user}}.
-      data.set('actor', def ?? {});
+      // {{secret:...}} references in actors.yaml resolve here, and become masked values.
+      // The login sentences stay templates: they are resolved when they run, against this value.
+      const { login, ...rest } = def ?? {};
+      data.set('actor', { ...resolveDeep(rest), ...(login ? { login } : {}) });
       const sub: RunCtx = {
         ...ctx,
         page: s.current,

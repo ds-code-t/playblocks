@@ -74,7 +74,7 @@ function name(r: Reader, allowDot = false): string {
       r.i += 2;
       continue;
     }
-    if (/[\w$#@-]/.test(c) || (allowDot && c === '.')) {
+    if (/[\p{L}\p{N}_$#@-]/u.test(c) || (allowDot && c === '.')) {
       out += c;
       r.i++;
       continue;
@@ -139,10 +139,9 @@ function primary(r: Reader): Expr {
   const pre = /^([a-z][a-z0-9-]*(?:\s*,\s*[a-z][a-z0-9-]*)*)\s*:(?!\/)/.exec(r.s.slice(r.i));
   if (pre) {
     const parts = pre[1].split(',').map((p) => p.trim());
-    const after = r.s.slice(r.i + pre[0].length);
-    // file: followed by a path (folders, #, or a file extension) is the file source, not the layer.
-    const isPath = /^[^|,)]*(?:[/\\#]|\.(?:json|ya?ml|txt|xml|csv|html?|md)\b)/i.test(after);
-    if (parts.length === 1 && parts[0] === 'file' && isPath) source = 'file';
+    // A single file: is the file source; it reads a file by path, or the files layer by key
+    // (decided when it resolves). A list with file in it is a layer list.
+    if (parts.length === 1 && parts[0] === 'file') source = 'file';
     else if (parts.every((p) => (LAYERS as readonly string[]).includes(p))) layers = parts;
     else if (parts.length === 1) source = parts[0];
     else r.fail(`known layers (${LAYERS.join(', ')})`);
@@ -152,7 +151,8 @@ function primary(r: Reader): Expr {
     // A source key runs to the end of the reference or the next unescaped pipe or comma.
     let key = '';
     while (r.i < r.s.length && !/[|,)\]}]/.test(r.peek())) {
-      if (r.peek() === '\\') {
+      // file: keys are paths, where a backslash is a Windows folder separator.
+      if (r.peek() === '\\' && source !== 'file') {
         key += r.s[r.i + 1] ?? '';
         r.i += 2;
         continue;
