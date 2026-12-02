@@ -190,3 +190,7 @@ Each phase runs only its targeted tests, following plan.md.
 4. Is dropping pickleball's appending collections and the `?name` slot fine?
 5. In the call block, should the input be a pill by default, with an inline data block allowed?
 6. Should a step's `in` record include every resolved argument (useful) or only declared inputs (smaller records)?
+
+## Decisions (Dan, 2026-12-02)
+
+1. File suffixes `.data`, `.call`, `.flow` and `.selectors`, found anywhere in the project. The file name is the first part of the key and its entries extend it (`users.data.yaml` with `admin:` gives `users.admin`). A file may declare its own `key:` instead. Two files claiming the same key is an error naming both. Folders never form part of a key.
