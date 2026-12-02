@@ -12,7 +12,14 @@ export interface GitInfo {
 }
 
 export function git(cwd: string, args: string[], input?: string): { ok: boolean; out: string; err: string } {
-  const r = spawnSync('git', args, { cwd, encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 });
+  // windowsHide: no console window flashes when the reporter or a background host calls Git on Windows.
+  const r = spawnSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    input,
+    maxBuffer: 64 * 1024 * 1024,
+    windowsHide: true,
+  });
   return { ok: r.status === 0, out: r.stdout ?? '', err: r.stderr ?? '' };
 }
 

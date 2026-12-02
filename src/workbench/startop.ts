@@ -19,7 +19,8 @@ export const workbenchOp = defineOp({
       const cmd = process.platform === 'win32' ? 'cmd' : process.platform === 'darwin' ? 'open' : 'xdg-open';
       const args = process.platform === 'win32' ? ['/c', 'start', '', wb.url] : [wb.url];
       try {
-        spawn(cmd, args, { stdio: 'ignore', detached: true })
+        // windowsHide hides only the helper cmd window on Windows; the browser opens as usual.
+        spawn(cmd, args, { stdio: 'ignore', detached: true, windowsHide: true })
           .on('error', () => {})
           .unref();
       } catch {}

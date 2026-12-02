@@ -1,6 +1,6 @@
 // Session host: a local process that holds live sessions so separate CLI calls can
 // share them. Bound to 127.0.0.1 with a random token stored in .playblocks/host.json.
-import { spawn } from 'node:child_process';
+import { type SpawnOptions, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, request, type Server } from 'node:http';
@@ -134,17 +134,23 @@ async function alive(h: HostInfo): Promise<boolean> {
   }
 }
 
+/** How the session host is started: detached and silent, with no console window on Windows. */
+export function hostSpawnOptions(cwd: string, env: NodeJS.ProcessEnv = process.env): SpawnOptions {
+  return {
+    cwd,
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true,
+    env: { ...env, PLAYBLOCKS_IN_HOST: '1' },
+  };
+}
+
 /** The running host for this folder, starting one if needed. */
 export async function ensureHost(cwd: string, bin: string): Promise<HostInfo> {
   const existing = readHost(cwd);
   if (existing && (await alive(existing))) return existing;
   rmSync(hostFile(cwd), { force: true });
-  const child = spawn(process.execPath, [bin, 'host', 'serve'], {
-    cwd,
-    detached: true,
-    stdio: 'ignore',
-    env: { ...process.env, PLAYBLOCKS_IN_HOST: '1' },
-  });
+  const child = spawn(process.execPath, [bin, 'host', 'serve'], hostSpawnOptions(cwd));
   child.unref();
   for (let i = 0; i < 100; i++) {
     await new Promise((r) => setTimeout(r, 100));

@@ -14,6 +14,7 @@ import {
   uiaToMarkup,
   WindowsDriver,
 } from './index.ts';
+import { uiaHelperArgs, uiaSpawnOptions } from './powershell.ts';
 
 const fx = (n: string) => join(import.meta.dirname, 'fixtures', n);
 const states = (n: string) => (JSON.parse(readFileSync(fx(n), 'utf8')) as { states: UiaNode[] }).states;
@@ -163,4 +164,10 @@ test('the same agent operations work on a desktop session (recorded Notepad)', a
   const stopped = await run('session.stop', {});
   assert.ok(stopped.ok);
   assert.equal(b.calls.at(-1)?.fn, 'close');
+});
+
+test('the PowerShell helper runs the script over stdio pipes without a console window', () => {
+  assert.deepEqual(uiaSpawnOptions(), { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+  assert.deepEqual(uiaHelperArgs('uia.ps1').slice(-2), ['-File', 'uia.ps1']);
+  assert.ok(uiaHelperArgs('uia.ps1').includes('-NonInteractive'));
 });

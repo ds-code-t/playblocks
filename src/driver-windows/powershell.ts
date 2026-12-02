@@ -4,7 +4,11 @@
 //
 // Verification status: written against the documented .NET UI Automation API but not
 // yet run on Windows (the build machine is Linux). See docs/plan.md, Phase 8.
-import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
+import {
+  type ChildProcessWithoutNullStreams,
+  type SpawnOptionsWithoutStdio,
+  spawn,
+} from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -153,6 +157,16 @@ export function sendKeysChord(chord: string): string {
   return mods + k;
 }
 
+/** Arguments of the long-lived PowerShell UI Automation helper. */
+export function uiaHelperArgs(script: string): string[] {
+  return ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script];
+}
+
+/** The helper talks JSON lines over stdio and never shows a console window. */
+export function uiaSpawnOptions(): SpawnOptionsWithoutStdio {
+  return { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true };
+}
+
 export class PowerShellUiaBackend implements UiaBackend {
   readonly name = 'powershell';
   #proc?: ChildProcessWithoutNullStreams;
@@ -164,13 +178,7 @@ export class PowerShellUiaBackend implements UiaBackend {
     if (process.platform !== 'win32') throw new PbError('E_UNSUPPORTED', 'the Windows driver needs Windows');
     const file = join(mkdtempSync(join(tmpdir(), 'pb-uia-')), 'uia.ps1');
     writeFileSync(file, SCRIPT);
-    const proc = spawn(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file],
-      {
-        stdio: ['pipe', 'pipe', 'pipe'],
-      },
-    );
+    const proc = spawn('powershell.exe', uiaHelperArgs(file), uiaSpawnOptions());
     createInterface({ input: proc.stdout }).on('line', (line) => {
       let m: { id: number; ok: boolean; result?: unknown; error?: string };
       try {

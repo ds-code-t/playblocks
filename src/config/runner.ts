@@ -148,6 +148,8 @@ export async function runTests(
       cwd,
       env: { ...env, FORCE_COLOR: o.stream ? env.FORCE_COLOR : '0' },
       stdio: o.stream ? 'inherit' : ['ignore', 'pipe', 'pipe'],
+      // No console window when started from the session host or the MCP server on Windows.
+      windowsHide: true,
     });
     const keep = (d: Buffer) => {
       tail = (tail + d.toString()).slice(-4000);
