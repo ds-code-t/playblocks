@@ -124,7 +124,7 @@ test('a live host with /stop stops gracefully and is never signalled', async (t)
 });
 
 test('a host without /stop is signalled only after the token-checked /health confirms its pid', async (t) => {
-  // A real host from createHost (as the Workbench uses) has /health but no /stop; it runs in this process.
+  // A bare host from createHost has /health but no /stop (as an older host had); it runs in this process.
   const { server, token } = createHost(new Registry(), { cwd: tempDir(t, 'pb-host-wd-') });
   const log: string[] = [];
   server.prependListener('request', (req) => log.push(`${req.method} ${req.url}`));
