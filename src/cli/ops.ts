@@ -21,18 +21,18 @@ export const opsList = defineOp({
   tags: tags({ input: ['human', 'control'], view: ['human', 'full'] }),
   params: {
     prefix: { type: 'string', pos: 0, desc: 'only ops starting with this' },
-    surface: {
+    for: {
       type: 'string',
-      desc: 'filter by surface name (agent, agent-human, mcp, mcp-human, gui, gui-human, library)',
+      desc: 'list for another surface: agent, agent-human, mcp, mcp-human, gui, gui-human, library',
     },
   },
-  run(i: { prefix?: string; surface?: string }, ctx) {
+  run(i: { prefix?: string; for?: string }, ctx) {
     const reg = ctx.services.registry as Registry;
     const caller = ctx.services.surface as Surface | undefined;
-    const target = i.surface
-      ? (Object.values(SURFACES) as Surface[]).find((s) => s.name === i.surface)
+    const target = i.for
+      ? (Object.values(SURFACES) as Surface[]).find((s) => s.name === i.for)
       : (caller ?? SURFACES.agent);
-    if (!target) throw new PbError('E_INPUT', `unknown surface "${i.surface}"`);
+    if (!target) throw new PbError('E_INPUT', `unknown surface "${i.for}"`);
     const prefix = i.prefix?.replace(/ /g, '.');
     return reg
       .list(target)

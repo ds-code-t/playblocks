@@ -15,6 +15,7 @@
 - Phase 9: dashboard (`dashboard` module: SQLite index built from records, one static app with sql.js, list and rewindable timeline views, all filters, extra shared sources, `playblocks dashboard build` and live `playblocks dashboard`, GitHub Pages recipe). Publishing to Pages is pending Dan's approval.
 - Phase 10: Workbench (`workbench` module: spec files as blocks with exact round trips, Blockly GUI, session host shared with the CLI, in-page overlay, chat, questions, guides, pointing, recording, demonstrations, walkthroughs, and shared control).
 - Phase 11: reusable steps (`steps` module: sentence grammar and plans, `pb()` on Playwright role locators with human and full modes, automatic reveal, `defineStep`, `playblocks parse`, phrase rows and plan view in Workbench step blocks, live steps in the overlay).
+- `playblocks ops --for <surface>` lists the operations another surface gets (`--surface` stays the caller's own surface).
 - Recorded the agreed guiding principles and operation tagging model in `AGENTS.md`.
 - Recorded the agreed design decisions (packaging, setup, Library layers, visual editor, run records, dashboard) and open questions in `AGENTS.md`.
 - Added `docs/design.md` (design decisions) and `docs/plan.md` (draft build plan), and linked them from `AGENTS.md`.

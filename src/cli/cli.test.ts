@@ -64,6 +64,8 @@ test('ops lists tags compactly and run forwards', async () => {
   ]);
   const r = await run(['run', 'ops', '--input', '{"prefix":"doctor"}']);
   assert.equal((r.items as { op: string }[])[0].op, 'doctor');
+  const forMcpHuman = await run(['ops', '--for', 'mcp-human', '--fields', 'op']);
+  assert.ok(!(forMcpHuman.items as { op: string }[]).some((o) => o.op === 'eval'));
   const human = await run(['ops', '--surface', 'agent-human']);
   assert.ok(!(human.items as { op: string }[]).some((o) => o.op === 'doctor'));
 });
