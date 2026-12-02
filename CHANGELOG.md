@@ -11,6 +11,7 @@
 - Phase 5b: service calls (`calls` module with REST, SOAP, and SQLite adapters, declarative and code definitions, bound SQL parameters, masked and trimmed capture in records, `playblocks calls list` and `playblocks call`).
 - Phase 6: snapshot engine (`describe` element-description grammar; `snapshot` module with canonical tree, levels and reveal actions, pre-map, CSS/XPath/role/text/description queries, identity replay, agent outline, and CLI ops).
 - Phase 7: browser driver and agent operations (`driver` interface and in-page capture, `driver-browser` Playwright driver, `agent` sessions and ops with automatic reveal, local session host for the CLI, and the `mcp` stdio server with human-mode filtering).
+- Phase 8: Windows driver (`driver-windows`: UI Automation to canonical markup, human-tier input, PowerShell and recorded backends, desktop sessions in the agent operations). Real-Windows verification is pending.
 - Recorded the agreed guiding principles and operation tagging model in `AGENTS.md`.
 - Recorded the agreed design decisions (packaging, setup, Library layers, visual editor, run records, dashboard) and open questions in `AGENTS.md`.
 - Added `docs/design.md` (design decisions) and `docs/plan.md` (draft build plan), and linked them from `AGENTS.md`.

@@ -1,0 +1,154 @@
+// UI Automation tree shape and conversion into the canonical markup.
+
+/** One UI Automation element as dumped by a backend. Rectangles are screen pixels [x, y, w, h]. */
+export interface UiaNode {
+  type: string;
+  name?: string;
+  automationId?: string;
+  className?: string;
+  rect?: [number, number, number, number];
+  enabled?: boolean;
+  offscreen?: boolean;
+  focused?: boolean;
+  toggle?: 'On' | 'Off' | 'Indeterminate';
+  expand?: 'Collapsed' | 'Expanded' | 'PartiallyExpanded' | 'LeafNode';
+  value?: string;
+  password?: boolean;
+  selected?: boolean;
+  /** Scroll pattern: percentages (-1 when not scrollable) and view sizes in percent. */
+  scroll?: { h: number; v: number; hView: number; vView: number };
+  runtimeId: string;
+  children?: UiaNode[];
+}
+
+interface TagSpec {
+  tag: string;
+  attrs?: Record<string, string>;
+  /** Put the name in as text content too (so text queries work). */
+  text?: boolean;
+  void?: boolean;
+}
+
+const MAP: Record<string, TagSpec> = {
+  Window: { tag: 'pb-window' },
+  Pane: { tag: 'pb-pane' },
+  Group: { tag: 'pb-pane', attrs: { role: 'group' } },
+  Custom: { tag: 'pb-pane' },
+  Button: { tag: 'button', text: true },
+  SplitButton: { tag: 'button', text: true },
+  Edit: { tag: 'input', attrs: { type: 'text' }, void: true },
+  Document: { tag: 'textarea' },
+  Text: { tag: 'pb-text', text: true },
+  CheckBox: { tag: 'input', attrs: { type: 'checkbox' }, void: true },
+  RadioButton: { tag: 'input', attrs: { type: 'radio' }, void: true },
+  ComboBox: { tag: 'pb-pane', attrs: { role: 'combobox' } },
+  List: { tag: 'pb-pane', attrs: { role: 'listbox' } },
+  ListItem: { tag: 'pb-pane', attrs: { role: 'option' }, text: true },
+  Menu: { tag: 'pb-menu' },
+  MenuBar: { tag: 'pb-menubar' },
+  MenuItem: { tag: 'pb-menuitem', text: true },
+  Tree: { tag: 'pb-tree' },
+  TreeItem: { tag: 'pb-treeitem', text: true },
+  Tab: { tag: 'pb-tablist' },
+  TabItem: { tag: 'pb-tab', text: true },
+  Hyperlink: { tag: 'a', attrs: { href: '#' }, text: true },
+  Image: { tag: 'img', void: true },
+  StatusBar: { tag: 'pb-statusbar' },
+  ToolBar: { tag: 'pb-toolbar' },
+  TitleBar: { tag: 'pb-titlebar' },
+  ScrollBar: { tag: 'pb-scrollbar' },
+  Slider: { tag: 'input', attrs: { type: 'range' }, void: true },
+  Spinner: { tag: 'input', attrs: { type: 'number' }, void: true },
+  ProgressBar: { tag: 'progress' },
+  Table: { tag: 'table' },
+  DataGrid: { tag: 'pb-pane', attrs: { role: 'grid' } },
+  DataItem: { tag: 'pb-pane', attrs: { role: 'row' }, text: true },
+  Header: { tag: 'pb-pane', attrs: { role: 'row' } },
+  HeaderItem: { tag: 'pb-pane', attrs: { role: 'columnheader' }, text: true },
+  Separator: { tag: 'hr', void: true },
+  ToolTip: { tag: 'pb-text', attrs: { role: 'tooltip' }, text: true },
+  Thumb: { tag: 'pb-pane' },
+  Calendar: { tag: 'pb-pane', attrs: { role: 'grid' } },
+  AppBar: { tag: 'pb-toolbar' },
+};
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const escA = (s: string) => esc(s).replace(/"/g, '&quot;');
+
+function pathStep(n: UiaNode, siblings: UiaNode[]): string {
+  if (n.automationId) return `${n.type}[@AutomationId='${n.automationId}']`;
+  if (n.name) return `${n.type}[@Name='${n.name}']`;
+  const same = siblings.filter((s) => s.type === n.type);
+  return same.length > 1 ? `${n.type}[${same.indexOf(n) + 1}]` : n.type;
+}
+
+export interface ConvertResult {
+  html: string;
+  /** Ref -> runtime id, for acting on elements later. */
+  refs: Map<string, string>;
+  /** Ref -> screen rectangle. */
+  rects: Map<string, [number, number, number, number]>;
+  viewport: { width: number; height: number };
+  origin: [number, number];
+}
+
+/** Convert a UI Automation window tree into canonical markup with capture attributes. */
+export function uiaToMarkup(root: UiaNode): ConvertResult {
+  const [ox, oy, ww, wh] = root.rect ?? [0, 0, 1280, 720];
+  const refs = new Map<string, string>();
+  const rects = new Map<string, [number, number, number, number]>();
+  let i = 0;
+  const out: string[] = [];
+  const walk = (n: UiaNode, path: string, siblings: UiaNode[]) => {
+    const spec = MAP[n.type] ?? { tag: 'pb-pane' };
+    const ref = `n${i++}`;
+    refs.set(ref, n.runtimeId);
+    const myPath = `${path}/${pathStep(n, siblings)}`;
+    const a: string[] = [`data-pb-id="${ref}"`];
+    for (const [k, v] of Object.entries(spec.attrs ?? {})) a.push(`${k}="${escA(v)}"`);
+    if (n.name) a.push(`aria-label="${escA(n.name)}"`);
+    if (n.automationId) a.push(`automationid="${escA(n.automationId)}"`);
+    if (n.className) a.push(`class="${escA(n.className)}"`);
+    a.push(`data-pb-path="${escA(myPath)}"`);
+    if (n.rect && n.rect[2] > 0 && n.rect[3] > 0 && !n.offscreen) {
+      rects.set(ref, n.rect);
+      a.push(`data-pb-box="${n.rect[0] - ox},${n.rect[1] - oy},${n.rect[2]},${n.rect[3]}"`);
+    } else if (n.offscreen && n.rect && n.rect[2] > 0) {
+      // Offscreen but laid out (scrolled away): keep the box so reveal can scroll to it.
+      rects.set(ref, n.rect);
+      a.push(`data-pb-box="${n.rect[0] - ox},${n.rect[1] - oy},${n.rect[2]},${n.rect[3]}"`);
+    }
+    if (n.enabled === false) a.push('disabled');
+    if (n.focused) a.push('data-pb-focused="1"');
+    if (n.toggle) a.push(`data-pb-checked="${n.toggle === 'On'}"`);
+    if (n.toggle && spec.tag !== 'input') a.push(`aria-checked="${n.toggle === 'On'}"`);
+    if (n.expand === 'Collapsed') a.push('aria-expanded="false"');
+    if (n.expand === 'Expanded' || n.expand === 'PartiallyExpanded') a.push('aria-expanded="true"');
+    if (n.selected) a.push('aria-selected="true"');
+    if (n.value !== undefined)
+      a.push(`data-pb-value="${escA(n.password ? '******' : n.value.slice(0, 500))}"`);
+    if (n.password) a.push('data-pb-password="1"');
+    if (n.scroll && (n.scroll.v >= 0 || n.scroll.h >= 0) && n.rect) {
+      const [, , w, h] = n.rect;
+      const sh = n.scroll.vView > 0 && n.scroll.vView < 100 ? Math.round((h * 100) / n.scroll.vView) : h;
+      const sw = n.scroll.hView > 0 && n.scroll.hView < 100 ? Math.round((w * 100) / n.scroll.hView) : w;
+      const st = n.scroll.v > 0 ? Math.round(((sh - h) * n.scroll.v) / 100) : 0;
+      const sl = n.scroll.h > 0 ? Math.round(((sw - w) * n.scroll.h) / 100) : 0;
+      a.push(`data-pb-ov="auto" data-pb-scroll="${sl},${st},${sw},${sh},${w},${h}"`);
+    }
+    // Children of a collapsed item are not on screen; they are reachable by expanding it.
+    const kids = n.children ?? [];
+    const collapsed = n.expand === 'Collapsed';
+    if (collapsed && kids.length) a.push(`aria-controls="pb-c-${ref}"`);
+    out.push(`<${spec.tag} ${a.join(' ')}>`);
+    if (spec.void) return;
+    if (spec.text && n.name) out.push(esc(n.name));
+    if (collapsed && kids.length)
+      out.push(`<pb-pane id="pb-c-${ref}" data-pb-id="w${ref}" data-pb-display="none">`);
+    for (const c of kids) walk(c, myPath, kids);
+    if (collapsed && kids.length) out.push('</pb-pane>');
+    out.push(`</${spec.tag}>`);
+  };
+  walk(root, '', [root]);
+  return { html: out.join(''), refs, rects, viewport: { width: ww, height: wh }, origin: [ox, oy] };
+}

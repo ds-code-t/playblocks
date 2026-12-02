@@ -1,0 +1,187 @@
+// Windows UI Automation driver behind the shared driver interface.
+import type { Action, Driver, WaitCondition } from '../driver/index.ts';
+import { PbError } from '../registry/index.ts';
+import type { RevealAction, SnapshotFile } from '../snapshot/index.ts';
+import type { UiaBackend, WindowTarget } from './backend.ts';
+import { type ConvertResult, type UiaNode, uiaToMarkup } from './uia.ts';
+
+export class WindowsDriver implements Driver {
+  readonly kind = 'desktop' as const;
+  readonly backend: UiaBackend;
+  readonly target: WindowTarget;
+  root = '';
+  pid = 0;
+  #last?: ConvertResult;
+  #tree?: UiaNode;
+  timeout = 10_000;
+
+  constructor(backend: UiaBackend, target: WindowTarget) {
+    this.backend = backend;
+    this.target = target;
+  }
+
+  async attach(): Promise<this> {
+    const r = await this.backend.attach(this.target);
+    this.root = r.root;
+    this.pid = r.pid;
+    return this;
+  }
+
+  async snapshot(): Promise<SnapshotFile> {
+    if (!this.root) await this.attach();
+    const tree = await this.backend.tree(this.root);
+    this.#tree = tree;
+    const c = uiaToMarkup(tree);
+    this.#last = c;
+    return {
+      v: 1,
+      kind: 'desktop',
+      viewport: c.viewport,
+      html: c.html,
+      meta: {
+        title: tree.name,
+        app: this.target.app ?? this.target.window,
+        capturedAt: new Date().toISOString(),
+      },
+    };
+  }
+
+  /** Count elements whose native path matches (exact, or prefix with a trailing *). */
+  async find(locator: string): Promise<number> {
+    if (!this.#last) await this.snapshot();
+    const html = this.#last!.html;
+    const paths = [...html.matchAll(/data-pb-path="([^"]*)"/g)].map((m) =>
+      m[1]
+        .replace(/&#39;|&apos;/g, "'")
+        .replace(/&quot;/g, '"')
+        .replace(/&amp;/g, '&'),
+    );
+    return locator.endsWith('*')
+      ? paths.filter((p) => p.startsWith(locator.slice(0, -1))).length
+      : paths.filter((p) => p === locator).length;
+  }
+
+  #center(ref: string): [number, number] {
+    const r = this.#last?.rects.get(ref);
+    if (!r)
+      throw new PbError('E_STALE_REF', `element ${ref} has no position`, { fix: 'take a new snapshot' });
+    return [Math.round(r[0] + r[2] / 2), Math.round(r[1] + r[3] / 2)];
+  }
+
+  #rid(ref: string): string {
+    const id = this.#last?.refs.get(ref);
+    if (!id) throw new PbError('E_STALE_REF', `unknown ref "${ref}"`, { fix: 'take a new snapshot' });
+    return id;
+  }
+
+  #node(ref: string): UiaNode | undefined {
+    const rid = this.#last?.refs.get(ref);
+    const walk = (n: UiaNode): UiaNode | undefined =>
+      n.runtimeId === rid ? n : n.children?.map(walk).find(Boolean);
+    return this.#tree && rid ? walk(this.#tree) : undefined;
+  }
+
+  async act(ref: string, a: Action): Promise<void> {
+    const b = this.backend;
+    if (a.name === 'press' && ref === 'page') return b.keys(a.key ?? 'Enter');
+    const [x, y] = this.#center(ref);
+    switch (a.name) {
+      case 'click':
+        return b.click(x, y);
+      case 'dblclick':
+        return b.click(x, y, { count: 2 });
+      case 'rightclick':
+        return b.click(x, y, { button: 'right' });
+      case 'hover':
+        return b.move(x, y);
+      case 'focus':
+        return b.focus(this.#rid(ref));
+      case 'type':
+        await b.click(x, y);
+        return b.type(a.text ?? '');
+      case 'clear':
+        await b.click(x, y);
+        await b.keys('Control+A');
+        return b.keys('Backspace');
+      case 'fill':
+        return b.setValue(this.#rid(ref), a.text ?? '');
+      case 'press':
+        await b.click(x, y);
+        return b.keys(a.key ?? 'Enter');
+      case 'check':
+      case 'uncheck': {
+        const on = this.#node(ref)?.toggle === 'On';
+        if (on !== (a.name === 'check')) await b.click(x, y);
+        return;
+      }
+      case 'select': {
+        // Open the list the way a person would, then click the option by name.
+        await b.click(x, y);
+        const snap = uiaToMarkup(await b.tree(this.root));
+        const want = (a.values ?? [a.text ?? ''])[0];
+        const ref2 = [
+          ...snap.html.matchAll(/data-pb-id="(n\d+)"[^>]*role="option"[^>]*aria-label="([^"]*)"/g),
+        ].find((m) => m[2] === want)?.[1];
+        if (!ref2) throw new PbError('E_NOT_FOUND', `no option "${want}"`);
+        const r = snap.rects.get(ref2)!;
+        return b.click(Math.round(r[0] + r[2] / 2), Math.round(r[1] + r[3] / 2));
+      }
+      case 'scroll':
+        return b.wheel(x, y, a.dx ?? 0, a.dy ?? 300);
+      case 'upload':
+        throw new PbError(
+          'E_UNSUPPORTED',
+          'upload is a browser action; type the path into the file dialog instead',
+        );
+      default:
+        throw new PbError('E_INPUT', `unknown action "${(a as Action).name}"`);
+    }
+  }
+
+  async reveal(steps: RevealAction[]): Promise<void> {
+    const b = this.backend;
+    for (const s of steps) {
+      if (s.action === 'scroll') {
+        const [x, y] = s.target === 'page' ? this.#center('n0') : this.#center(s.target);
+        await b.wheel(x, y, s.dx ?? 0, s.dy ?? 0);
+      } else if (s.action === 'expand' || s.action === 'open') {
+        const [x, y] = this.#center(s.target);
+        await b.click(x, y);
+      } else if (s.action === 'resize') {
+        await b.resize(this.root, s.width ?? 1280, s.height ?? 720);
+      } else if (s.action === 'dismiss') {
+        await b.keys('Escape');
+      }
+    }
+  }
+
+  async wait(c: WaitCondition, timeoutMs = this.timeout): Promise<void> {
+    if ('ms' in c) {
+      await new Promise((r) => setTimeout(r, c.ms));
+      return;
+    }
+    if ('load' in c) {
+      await new Promise((r) => setTimeout(r, 200));
+      return;
+    }
+    const end = Date.now() + timeoutMs;
+    for (;;) {
+      const html = (await this.snapshot()).html;
+      const found = html.includes(c.text);
+      if (found !== !!c.gone) return;
+      if (Date.now() > end)
+        throw new PbError('E_TIMEOUT', `text "${c.text}" did not ${c.gone ? 'disappear' : 'appear'}`);
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+
+  async screenshot(): Promise<Buffer> {
+    const r = this.#tree?.rect ?? (await this.backend.tree(this.root)).rect;
+    if (!r) throw new PbError('E_STATE', 'the window has no position');
+    return this.backend.screenshot(r);
+  }
+
+  close(): Promise<void> {
+    return this.backend.close(this.root);
+  }
+}

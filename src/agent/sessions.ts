@@ -78,6 +78,13 @@ export class SessionManager {
     return s;
   }
 
+  /** Start a desktop session on a Windows app or window. */
+  async startDesktop(target: { app?: string; window?: string; pid?: number }): Promise<Session> {
+    const { WindowsDriver, defaultBackend } = await import('../driver-windows/index.ts');
+    const driver = await new WindowsDriver(defaultBackend(), target).attach();
+    return this.adopt(driver);
+  }
+
   async startBrowser(o: StartOptions = {}): Promise<Session> {
     const { chromium } = await import('@playwright/test');
     const found = detectBrowsers()[0];

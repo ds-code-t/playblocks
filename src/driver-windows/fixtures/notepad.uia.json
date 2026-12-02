@@ -1,0 +1,595 @@
+{
+ "states": [
+  {
+   "type": "Window",
+   "runtimeId": "42.1",
+   "name": "Untitled - Notepad",
+   "rect": [
+    100,
+    50,
+    800,
+    600
+   ],
+   "className": "Notepad",
+   "children": [
+    {
+     "type": "TitleBar",
+     "runtimeId": "42.1.1",
+     "name": "Untitled - Notepad",
+     "rect": [
+      100,
+      50,
+      800,
+      30
+     ],
+     "automationId": "TitleBar",
+     "children": [
+      {
+       "type": "Button",
+       "runtimeId": "42.1.1.1",
+       "name": "Minimize",
+       "rect": [
+        810,
+        50,
+        30,
+        30
+       ],
+       "automationId": "Minimize"
+      },
+      {
+       "type": "Button",
+       "runtimeId": "42.1.1.2",
+       "name": "Maximize",
+       "rect": [
+        840,
+        50,
+        30,
+        30
+       ],
+       "automationId": "Maximize"
+      },
+      {
+       "type": "Button",
+       "runtimeId": "42.1.1.3",
+       "name": "Close",
+       "rect": [
+        870,
+        50,
+        30,
+        30
+       ],
+       "automationId": "Close"
+      }
+     ]
+    },
+    {
+     "type": "MenuBar",
+     "runtimeId": "42.1.2",
+     "name": "Application",
+     "rect": [
+      100,
+      80,
+      800,
+      20
+     ],
+     "automationId": "MenuBar",
+     "children": [
+      {
+       "type": "MenuItem",
+       "runtimeId": "42.1.5",
+       "name": "File",
+       "rect": [
+        100,
+        80,
+        40,
+        20
+       ],
+       "automationId": "File",
+       "expand": "Collapsed",
+       "children": [
+        {
+         "type": "MenuItem",
+         "runtimeId": "42.1.5.0",
+         "name": "New",
+         "automationId": "New"
+        },
+        {
+         "type": "MenuItem",
+         "runtimeId": "42.1.5.1",
+         "name": "Open...",
+         "automationId": "Open..."
+        },
+        {
+         "type": "MenuItem",
+         "runtimeId": "42.1.5.2",
+         "name": "Save",
+         "automationId": "Save"
+        },
+        {
+         "type": "MenuItem",
+         "runtimeId": "42.1.5.3",
+         "name": "Exit",
+         "automationId": "Exit"
+        }
+       ]
+      },
+      {
+       "type": "MenuItem",
+       "runtimeId": "42.1.6",
+       "name": "Edit",
+       "rect": [
+        140,
+        80,
+        40,
+        20
+       ],
+       "automationId": "Edit",
+       "expand": "Collapsed"
+      },
+      {
+       "type": "MenuItem",
+       "runtimeId": "42.1.7",
+       "name": "Help",
+       "rect": [
+        180,
+        80,
+        40,
+        20
+       ],
+       "automationId": "Help",
+       "expand": "Collapsed"
+      }
+     ]
+    },
+    {
+     "type": "Document",
+     "runtimeId": "42.1.3",
+     "name": "Text Editor",
+     "rect": [
+      100,
+      100,
+      800,
+      520
+     ],
+     "automationId": "15",
+     "className": "Edit",
+     "value": "",
+     "focused": true,
+     "scroll": {
+      "h": -1,
+      "v": 0,
+      "hView": 100,
+      "vView": 100
+     }
+    },
+    {
+     "type": "StatusBar",
+     "runtimeId": "42.1.4",
+     "name": "Status Bar",
+     "rect": [
+      100,
+      620,
+      800,
+      30
+     ],
+     "automationId": "1025",
+     "children": [
+      {
+       "type": "Text",
+       "runtimeId": "42.1.4.1",
+       "name": "Ln 1, Col 1",
+       "rect": [
+        700,
+        625,
+        100,
+        20
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "Window",
+   "runtimeId": "42.1",
+   "name": "*Untitled - Notepad",
+   "rect": [
+    100,
+    50,
+    800,
+    600
+   ],
+   "className": "Notepad",
+   "children": [
+    {
+     "type": "TitleBar",
+     "runtimeId": "42.1.1",
+     "name": "*Untitled - Notepad",
+     "rect": [
+      100,
+      50,
+      800,
+      30
+     ],
+     "automationId": "TitleBar",
+     "children": [
+      {
+       "type": "Button",
+       "runtimeId": "42.1.1.1",
+       "name": "Minimize",
+       "rect": [
+        810,
+        50,
+        30,
+        30
+       ],
+       "automationId": "Minimize"
+      },
+      {
+       "type": "Button",
+       "runtimeId": "42.1.1.2",
+       "name": "Maximize",
+       "rect": [
+        840,
+        50,
+        30,
+        30
+       ],
+       "automationId": "Maximize"
+      },
+      {
+       "type": "Button",
+       "runtimeId": "42.1.1.3",
+       "name": "Close",
+       "rect": [
+        870,
+        50,
+        30,
+        30
+       ],
+       "automationId": "Close"
+      }
+     ]
+    },
+    {
+     "type": "MenuBar",
+     "runtimeId": "42.1.2",
+     "name": "Application",
+     "rect": [
+      100,
+      80,
+      800,
+      20
+     ],
+     "automationId": "MenuBar",
+     "children": [
+      {
+       "type": "MenuItem",
+       "runtimeId": "42.1.5",
+       "name": "File",
+       "rect": [
+        100,
+        80,
+        40,
+        20
+       ],
+       "automationId": "File",
+       "expand": "Collapsed",
+       "children": [
+        {
+         "type": "MenuItem",
+         "runtimeId": "42.1.5.0",
+         "name": "New",
+         "automationId": "New"
+        },
+        {
+         "type": "MenuItem",
+         "runtimeId": "42.1.5.1",
+         "name": "Open...",
+         "automationId": "Open..."
+        },
+        {
+         "type": "MenuItem",
+         "runtimeId": "42.1.5.2",
+         "name": "Save",
+         "automationId": "Save"
+        },
+        {
+         "type": "MenuItem",
+         "runtimeId": "42.1.5.3",
+         "name": "Exit",
+         "automationId": "Exit"
+        }
+       ]
+      },
+      {
+       "type": "MenuItem",
+       "runtimeId": "42.1.6",
+       "name": "Edit",
+       "rect": [
+        140,
+        80,
+        40,
+        20
+       ],
+       "automationId": "Edit",
+       "expand": "Collapsed"
+      },
+      {
+       "type": "MenuItem",
+       "runtimeId": "42.1.7",
+       "name": "Help",
+       "rect": [
+        180,
+        80,
+        40,
+        20
+       ],
+       "automationId": "Help",
+       "expand": "Collapsed"
+      }
+     ]
+    },
+    {
+     "type": "Document",
+     "runtimeId": "42.1.3",
+     "name": "Text Editor",
+     "rect": [
+      100,
+      100,
+      800,
+      520
+     ],
+     "automationId": "15",
+     "className": "Edit",
+     "value": "hello",
+     "focused": true,
+     "scroll": {
+      "h": -1,
+      "v": 0,
+      "hView": 100,
+      "vView": 100
+     }
+    },
+    {
+     "type": "StatusBar",
+     "runtimeId": "42.1.4",
+     "name": "Status Bar",
+     "rect": [
+      100,
+      620,
+      800,
+      30
+     ],
+     "automationId": "1025",
+     "children": [
+      {
+       "type": "Text",
+       "runtimeId": "42.1.4.1",
+       "name": "Ln 1, Col 6",
+       "rect": [
+        700,
+        625,
+        100,
+        20
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "Window",
+   "runtimeId": "42.1",
+   "name": "*Untitled - Notepad",
+   "rect": [
+    100,
+    50,
+    800,
+    600
+   ],
+   "className": "Notepad",
+   "children": [
+    {
+     "type": "TitleBar",
+     "runtimeId": "42.1.1",
+     "name": "*Untitled - Notepad",
+     "rect": [
+      100,
+      50,
+      800,
+      30
+     ],
+     "automationId": "TitleBar",
+     "children": [
+      {
+       "type": "Button",
+       "runtimeId": "42.1.1.1",
+       "name": "Minimize",
+       "rect": [
+        810,
+        50,
+        30,
+        30
+       ],
+       "automationId": "Minimize"
+      },
+      {
+       "type": "Button",
+       "runtimeId": "42.1.1.2",
+       "name": "Maximize",
+       "rect": [
+        840,
+        50,
+        30,
+        30
+       ],
+       "automationId": "Maximize"
+      },
+      {
+       "type": "Button",
+       "runtimeId": "42.1.1.3",
+       "name": "Close",
+       "rect": [
+        870,
+        50,
+        30,
+        30
+       ],
+       "automationId": "Close"
+      }
+     ]
+    },
+    {
+     "type": "MenuBar",
+     "runtimeId": "42.1.2",
+     "name": "Application",
+     "rect": [
+      100,
+      80,
+      800,
+      20
+     ],
+     "automationId": "MenuBar",
+     "children": [
+      {
+       "type": "MenuItem",
+       "runtimeId": "42.1.5",
+       "name": "File",
+       "rect": [
+        100,
+        80,
+        40,
+        20
+       ],
+       "automationId": "File",
+       "expand": "Expanded",
+       "children": [
+        {
+         "type": "MenuItem",
+         "runtimeId": "42.1.5.0",
+         "name": "New",
+         "rect": [
+          100,
+          100,
+          160,
+          22
+         ],
+         "automationId": "New"
+        },
+        {
+         "type": "MenuItem",
+         "runtimeId": "42.1.5.1",
+         "name": "Open...",
+         "rect": [
+          100,
+          122,
+          160,
+          22
+         ],
+         "automationId": "Open..."
+        },
+        {
+         "type": "MenuItem",
+         "runtimeId": "42.1.5.2",
+         "name": "Save",
+         "rect": [
+          100,
+          144,
+          160,
+          22
+         ],
+         "automationId": "Save"
+        },
+        {
+         "type": "MenuItem",
+         "runtimeId": "42.1.5.3",
+         "name": "Exit",
+         "rect": [
+          100,
+          166,
+          160,
+          22
+         ],
+         "automationId": "Exit"
+        }
+       ]
+      },
+      {
+       "type": "MenuItem",
+       "runtimeId": "42.1.6",
+       "name": "Edit",
+       "rect": [
+        140,
+        80,
+        40,
+        20
+       ],
+       "automationId": "Edit",
+       "expand": "Collapsed"
+      },
+      {
+       "type": "MenuItem",
+       "runtimeId": "42.1.7",
+       "name": "Help",
+       "rect": [
+        180,
+        80,
+        40,
+        20
+       ],
+       "automationId": "Help",
+       "expand": "Collapsed"
+      }
+     ]
+    },
+    {
+     "type": "Document",
+     "runtimeId": "42.1.3",
+     "name": "Text Editor",
+     "rect": [
+      100,
+      100,
+      800,
+      520
+     ],
+     "automationId": "15",
+     "className": "Edit",
+     "value": "hello",
+     "focused": true,
+     "scroll": {
+      "h": -1,
+      "v": 0,
+      "hView": 100,
+      "vView": 100
+     }
+    },
+    {
+     "type": "StatusBar",
+     "runtimeId": "42.1.4",
+     "name": "Status Bar",
+     "rect": [
+      100,
+      620,
+      800,
+      30
+     ],
+     "automationId": "1025",
+     "children": [
+      {
+       "type": "Text",
+       "runtimeId": "42.1.4.1",
+       "name": "Ln 1, Col 6",
+       "rect": [
+        700,
+        625,
+        100,
+        20
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

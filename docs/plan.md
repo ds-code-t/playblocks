@@ -185,6 +185,16 @@ Done when: an agent can open a page, snap it, find an element that starts off sc
 
 Done when: the same agent operations work on a Windows app such as Notepad.
 
+### Phase 8 detailed scope
+
+- `driver-windows` module (library side, no npm dependency; nothing loads unless a desktop session starts): `WindowsDriver` implements the driver interface over a swappable `UiaBackend` (tree dump, input, patterns, window resize, screenshot, launch).
+- Converter from a UI Automation tree (JSON: control type, name, AutomationId, class, rectangle, enabled, offscreen, focus, toggle, expand/collapse, value, selection, scroll percentages, runtime id) into the canonical markup: control types become tags or roles, AutomationId becomes `automationid`, states become attributes, rectangles become `data-pb-box` relative to the window, scroll patterns become `data-pb-ov`/`data-pb-scroll`, and each node gets its native path (`/Window[@Name='...']/MenuBar/MenuItem[@Name='File']`) as `data-pb-path`. Password values are masked.
+- Human-tier actions use real input (mouse at the element's center, keyboard, wheel); `fill` uses the Value pattern (control tier). Reveal uses the wheel, clicks to expand or open, window resize, and Escape.
+- Backends: `PowerShellUiaBackend` (Windows; a long-lived PowerShell process using System.Windows.Automation and SendInput, JSON lines over stdio) and `RecordedUiaBackend` (replays recorded UI Automation fixtures and records input, for tests on any OS). Appium or a native helper can be added behind the same interface.
+- Agent integration: `session start --app notepad.exe` or `--window "Untitled - Notepad"` starts a desktop session; `snap`, `find`, `act`, `reveal`, `wait`, and `screenshot` work unchanged. `PLAYBLOCKS_UIA_FIXTURE=<file>` selects the recorded backend.
+- Tests: unit tests against recorded Notepad and list/tree/combo fixtures for conversion, levels and reveal, native-path identity, and every action; the agent operations run against the recorded backend through the registry.
+- Real-Windows verification is **pending**: the PowerShell backend cannot be run on the Linux build machine. It must be checked on Windows with Notepad (start, snap, type, menu click, close) before the driver is called verified.
+
 ## Phase 9: Dashboard
 
 - Index builder from records.

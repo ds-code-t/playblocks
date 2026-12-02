@@ -119,12 +119,16 @@ export class Snapshot {
 
   #build(): void {
     let i = 0;
+    // Refs written by the capture win; generated ones never collide with them.
     const used = new Set<string>();
+    const given = new Set(
+      [...this.doc.querySelectorAll(`[${ATTR.id}]`)].map((e) => e.getAttribute(ATTR.id)!),
+    );
     const walk = (el: Element, parent: SNode | undefined, depth: number) => {
       let ref = el.getAttribute(ATTR.id);
       if (!ref || used.has(ref)) {
         ref = `n${i}`;
-        while (used.has(ref)) ref = `n${++i}`;
+        while (used.has(ref) || given.has(ref)) ref = `n${++i}`;
         el.setAttribute(ATTR.id, ref);
       }
       used.add(ref);

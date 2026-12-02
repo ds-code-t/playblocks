@@ -1,0 +1,116 @@
+// UI Automation backends behind one interface. The driver never knows which one it uses.
+import { readFileSync } from 'node:fs';
+import { PbError } from '../registry/index.ts';
+import type { UiaNode } from './uia.ts';
+
+export interface WindowTarget {
+  /** Process to launch, e.g. "notepad.exe". */
+  app?: string;
+  /** Window title (exact or starting text). */
+  window?: string;
+  pid?: number;
+}
+
+export type MouseButton = 'left' | 'right';
+
+export interface UiaBackend {
+  readonly name: string;
+  /** Launch or attach; returns the window's root runtime id. */
+  attach(target: WindowTarget): Promise<{ pid: number; root: string }>;
+  /** Dump the window's tree. */
+  tree(root: string): Promise<UiaNode>;
+  click(x: number, y: number, opts?: { button?: MouseButton; count?: number }): Promise<void>;
+  move(x: number, y: number): Promise<void>;
+  wheel(x: number, y: number, dx: number, dy: number): Promise<void>;
+  /** Type text as keystrokes. */
+  type(text: string): Promise<void>;
+  /** Press a key or chord, e.g. "Enter", "Control+A". */
+  keys(chord: string): Promise<void>;
+  /** Control tier: set a value through the Value pattern. */
+  setValue(runtimeId: string, value: string): Promise<void>;
+  focus(runtimeId: string): Promise<void>;
+  resize(root: string, width: number, height: number): Promise<void>;
+  screenshot(rect: [number, number, number, number]): Promise<Buffer>;
+  close(root: string): Promise<void>;
+}
+
+/** A recorded call, for tests. */
+export interface InputCall {
+  fn: string;
+  args: unknown[];
+}
+
+/**
+ * Replays recorded UI Automation trees and records input. Each call to tree()
+ * returns the next recorded state (the last one repeats). Runs on any OS.
+ */
+export class RecordedUiaBackend implements UiaBackend {
+  readonly name = 'recorded';
+  readonly calls: InputCall[] = [];
+  readonly states: UiaNode[];
+  #i = 0;
+  /** Advance to the next state after each input call instead of after each tree() call. */
+  readonly advanceOnInput: boolean;
+
+  constructor(states: UiaNode[], opts: { advanceOnInput?: boolean } = {}) {
+    if (!states.length) throw new PbError('E_INPUT', 'no recorded states');
+    this.states = states;
+    this.advanceOnInput = opts.advanceOnInput ?? true;
+  }
+
+  static fromFile(file: string): RecordedUiaBackend {
+    const data = JSON.parse(readFileSync(file, 'utf8')) as UiaNode | { states: UiaNode[] };
+    return new RecordedUiaBackend('states' in data ? data.states : [data]);
+  }
+
+  #rec(fn: string, ...args: unknown[]): Promise<void> {
+    this.calls.push({ fn, args });
+    if (this.advanceOnInput && this.#i < this.states.length - 1) this.#i++;
+    return Promise.resolve();
+  }
+
+  async attach(t: WindowTarget) {
+    this.calls.push({ fn: 'attach', args: [t] });
+    return { pid: 4242, root: this.states[0].runtimeId };
+  }
+  async tree(): Promise<UiaNode> {
+    return structuredClone(this.states[this.#i]);
+  }
+  click(x: number, y: number, opts?: { button?: MouseButton; count?: number }) {
+    return this.#rec('click', x, y, opts ?? {});
+  }
+  move(x: number, y: number) {
+    this.calls.push({ fn: 'move', args: [x, y] });
+    return Promise.resolve();
+  }
+  wheel(x: number, y: number, dx: number, dy: number) {
+    return this.#rec('wheel', x, y, dx, dy);
+  }
+  type(text: string) {
+    return this.#rec('type', text);
+  }
+  keys(chord: string) {
+    return this.#rec('keys', chord);
+  }
+  setValue(id: string, value: string) {
+    return this.#rec('setValue', id, value);
+  }
+  focus(id: string) {
+    this.calls.push({ fn: 'focus', args: [id] });
+    return Promise.resolve();
+  }
+  resize(root: string, w: number, h: number) {
+    return this.#rec('resize', root, w, h);
+  }
+  async screenshot(): Promise<Buffer> {
+    // 1x1 transparent PNG.
+    return Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+      'base64',
+    );
+  }
+  close(root: string) {
+    this.calls.push({ fn: 'close', args: [root] });
+    return Promise.resolve();
+  }
+}

@@ -1,0 +1,166 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { SessionManager } from '../agent/index.ts';
+import { loadRegistry } from '../cli/index.ts';
+import { invoke, SURFACES } from '../registry/index.ts';
+import { identityOf, outline, query, queryOne, replay, Snapshot } from '../snapshot/index.ts';
+import {
+  RecordedUiaBackend,
+  sendKeysChord,
+  sendKeysText,
+  type UiaNode,
+  uiaToMarkup,
+  WindowsDriver,
+} from './index.ts';
+
+const fx = (n: string) => join(import.meta.dirname, 'fixtures', n);
+const states = (n: string) => (JSON.parse(readFileSync(fx(n), 'utf8')) as { states: UiaNode[] }).states;
+
+async function driver(file: string) {
+  const b = new RecordedUiaBackend(states(file));
+  const d = await new WindowsDriver(b, { app: 'notepad.exe' }).attach();
+  return { b, d };
+}
+
+test('UI Automation tree converts into canonical markup', () => {
+  const c = uiaToMarkup(states('notepad.uia.json')[0]);
+  const snap = new Snapshot({ v: 1, kind: 'desktop', viewport: c.viewport, html: c.html });
+  assert.equal(c.viewport.width, 800);
+  const close = queryOne(snap, 'the "Close" Button');
+  assert.deepEqual(snap.node(close.ref).box, { x: 770, y: 0, w: 30, h: 30 });
+  assert.equal(
+    snap.node(close.ref).el.getAttribute('data-pb-path'),
+    "/Window[@Name='Untitled - Notepad']/TitleBar[@AutomationId='TitleBar']/Button[@AutomationId='Close']",
+  );
+  const editor = queryOne(snap, 'the "Text Editor" Textbox');
+  assert.equal(snap.node(editor.ref).value, '');
+  assert.equal(queryOne(snap, 'css=[automationid="15"]').ref, editor.ref);
+  assert.equal(queryOne(snap, 'the "File" Menu item').level, 'visible');
+  assert.equal(c.refs.get(close.ref), '42.1.1.3');
+});
+
+test('levels and reveal on desktop markup: collapsed items, scrolled lists, disabled, password', () => {
+  const c = uiaToMarkup(states('settings.uia.json')[0]);
+  const s = new Snapshot({ v: 1, kind: 'desktop', viewport: c.viewport, html: c.html });
+  const lang = queryOne(s, 'the "Language" Combobox');
+  assert.deepEqual(queryOne(s, 'the "Deutsch" Option').reveal, [{ action: 'expand', target: lang.ref }]);
+  const devices = queryOne(s, 'the "Devices" Listbox');
+  assert.equal(queryOne(s, 'the "Device 1" Option').level, 'visible');
+  assert.deepEqual(queryOne(s, 'the "Device 15" Option').reveal, [
+    { action: 'scroll', target: devices.ref, dx: 0, dy: 300 },
+  ]);
+  const docs = queryOne(s, 'the "Documents" Tree item');
+  assert.deepEqual(queryOne(s, 'the "Reports" Tree item').reveal, [{ action: 'expand', target: docs.ref }]);
+  assert.ok(s.node(queryOne(s, 'the "Apply" Button').ref).states.includes('disabled'));
+  assert.equal(query(s, 'the enabled "Apply" Button').length, 0);
+  assert.ok(s.node(queryOne(s, 'the unchecked "Dark mode" Checkbox').ref));
+  assert.ok(!c.html.includes('secret'));
+  assert.match(outline(s), /option "Device 15" ~scroll n\d+ dy=300/);
+});
+
+test('native path identity survives renamed elements', () => {
+  const [a] = states('notepad.uia.json');
+  const s1 = new Snapshot({
+    v: 1,
+    kind: 'desktop',
+    viewport: { width: 800, height: 600 },
+    html: uiaToMarkup(a).html,
+  });
+  const changed = structuredClone(a);
+  changed.children![1].children![0].automationId = undefined;
+  changed.children![1].children![0].name = 'Datei';
+  const s2 = new Snapshot({
+    v: 1,
+    kind: 'desktop',
+    viewport: { width: 800, height: 600 },
+    html: uiaToMarkup(changed).html,
+  });
+  const file = queryOne(s1, 'the "File" Menu item');
+  const r = replay(s2, identityOf(s1, file.ref));
+  assert.equal(s2.node(r.ref).name, 'Datei');
+  assert.ok(['visual', 'structure', 'native'].includes(r.strategy));
+});
+
+test('actions use real input at element centers; fill uses the Value pattern', async () => {
+  const { b, d } = await driver('notepad.uia.json');
+  const snap = new Snapshot(await d.snapshot());
+  const editor = queryOne(snap, 'the "Text Editor" Textbox').ref;
+  await d.act(editor, { name: 'type', text: 'hello' });
+  assert.deepEqual(b.calls.slice(-2), [
+    { fn: 'click', args: [500, 360, {}] },
+    { fn: 'type', args: ['hello'] },
+  ]);
+  const after = new Snapshot(await d.snapshot());
+  assert.equal(after.node(queryOne(after, 'the "Text Editor" Textbox').ref).value, 'hello');
+  await d.act(queryOne(after, 'the "File" Menu item').ref, { name: 'click' });
+  const menu = new Snapshot(await d.snapshot());
+  assert.equal(queryOne(menu, 'the "Exit" Menu item').level, 'visible');
+  await d.act(queryOne(menu, 'the "Text Editor" Textbox').ref, { name: 'fill', text: 'x' });
+  assert.deepEqual(b.calls.at(-1), { fn: 'setValue', args: ['42.1.3', 'x'] });
+  await d.act('page', { name: 'press', key: 'Control+S' });
+  assert.deepEqual(b.calls.at(-1), { fn: 'keys', args: ['Control+S'] });
+  await d.reveal([
+    { action: 'resize', target: 'window', width: 900, height: 700 },
+    { action: 'dismiss', target: 'x' },
+  ]);
+  assert.deepEqual(
+    b.calls.slice(-2).map((c) => c.fn),
+    ['resize', 'keys'],
+  );
+  assert.equal(await d.find("/Window[@Name='*Untitled - Notepad']/MenuBar[@AutomationId='MenuBar']/*"), 7);
+  assert.ok((await d.screenshot()).length > 10);
+  await assert.rejects(d.act('n999', { name: 'click' }), (e: { code: string }) => e.code === 'E_STALE_REF');
+});
+
+test('check, select, and scroll on the settings window', async () => {
+  const b = new RecordedUiaBackend(states('settings.uia.json'));
+  const d = await new WindowsDriver(b, { window: 'Settings' }).attach();
+  const s = new Snapshot(await d.snapshot());
+  await d.act(queryOne(s, 'the "Dark mode" Checkbox').ref, { name: 'check' });
+  assert.equal(b.calls.at(-1)?.fn, 'click');
+  const n = b.calls.length;
+  await d.act(queryOne(s, 'the "Dark mode" Checkbox').ref, { name: 'uncheck' });
+  assert.equal(b.calls.length, n, 'already unchecked: no click');
+  const list = queryOne(s, 'the "Devices" Listbox').ref;
+  await d.reveal([{ action: 'scroll', target: list, dx: 0, dy: 300 }]);
+  assert.deepEqual(b.calls.at(-1), { fn: 'wheel', args: [245, 220, 0, 300] });
+});
+
+test('SendKeys translation', () => {
+  assert.equal(sendKeysText('a+b (c)'), 'a{+}b {(}c{)}');
+  assert.equal(sendKeysChord('Control+Shift+S'), '^+s');
+  assert.equal(sendKeysChord('Enter'), '{ENTER}');
+  assert.equal(sendKeysChord('Alt+F4'), '%{F4}');
+});
+
+test('the same agent operations work on a desktop session (recorded Notepad)', async () => {
+  const reg = await loadRegistry(['snap']);
+  const sessions = new SessionManager(process.cwd());
+  const b = new RecordedUiaBackend(states('notepad.uia.json'));
+  sessions.adopt(await new WindowsDriver(b, { app: 'notepad.exe' }).attach());
+  const run = (op: string, input: Record<string, unknown>, surface = SURFACES.agentHuman) =>
+    invoke(reg, op, input, { surface, services: { registry: reg, sessions } });
+  const snap = await run('snap', {});
+  assert.ok(
+    (snap.items as unknown[]).some((l) => typeof l === 'string' && l.includes('textbox "Text Editor"')),
+  );
+  const found = await run('find', { q: 'the "Text Editor" Textbox' });
+  assert.match(String(found.items![0]), /textbox "Text Editor"/);
+  const typed = await run('act', { action: 'type', target: 'the "Text Editor" Textbox', text: 'hello' });
+  assert.ok(typed.ok, JSON.stringify(typed.err));
+  assert.deepEqual(b.calls.at(-1), { fn: 'type', args: ['hello'] });
+  const menu = await run('act', { action: 'click', target: 'the "File" Menu item' });
+  assert.ok(menu.ok, JSON.stringify(menu.err));
+  assert.equal((await run('find', { q: 'the "Exit" Menu item' })).items?.length, 1);
+  assert.equal(
+    (await run('act', { action: 'fill', target: 'the "Text Editor" Textbox', text: 'x' })).err?.code,
+    'E_TIER',
+  );
+  assert.ok((await run('wait', { text: 'Exit' })).ok);
+  assert.ok((await run('screenshot', { path: '.playblocks/test-notepad.png' })).ok);
+  const stopped = await run('session.stop', {});
+  assert.ok(stopped.ok);
+  assert.equal(b.calls.at(-1)?.fn, 'close');
+});

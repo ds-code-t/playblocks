@@ -357,3 +357,12 @@ Decisions made while building, recorded here so they stay reviewable.
 - The MCP server is implemented directly on JSON-RPC 2.0 over stdio (no SDK dependency). Tool names use underscores (`records_list`). Read options (`fields`, `where`, `limit`, `next`, `budget`) are accepted as extra tool arguments.
 - `snap` returns a header item followed by one outline line per item, so `limit` and `budget` trim it naturally.
 - Listing operations (`ops`, `run`) loads every module; any other command loads only the module that owns it. A unit test checks that every operation prefix has an owner.
+
+### Phase 8: Windows driver
+
+- The Windows driver talks to UI Automation through a `UiaBackend` interface. The first backend is a long-lived PowerShell process (System.Windows.Automation for the tree and patterns, `SetCursorPos`/`mouse_event` and `SendKeys` for input), chosen because it needs nothing installed on a stock Windows machine and no npm dependency. An Appium or native-helper backend can replace it without touching the driver.
+- `RecordedUiaBackend` replays recorded trees (advancing to the next state after each input) and records every input call, so the driver, the converter, and the agent operations are tested on Linux. `PLAYBLOCKS_UIA_FIXTURE=<file>` selects it outside tests too.
+- Converter rules: rectangles are made relative to the window, so the window is the viewport. Children of a `Collapsed` item are wrapped in a hidden container controlled by the item (`aria-expanded="false"` plus `aria-controls`), so the engine reports them as reachable with an `expand` step. Scroll patterns become scroll data (content size from the view-size percentage). Offscreen elements that still have a rectangle keep it, so the engine can compute the scroll. Password values are masked.
+- Native paths use `AutomationId` when present, then `Name`, then a 1-based index among siblings of the same control type.
+- The snapshot engine never lets a generated ref collide with a ref the capture wrote, and any existing ref can be used directly as a query.
+- Real-Windows verification is pending: the PowerShell backend has not been run on Windows yet.

@@ -63,10 +63,14 @@
   },
   "agent": {
     "side": "workbench",
-    "deps": ["registry", "config", "driver", "driver-browser", "snapshot"]
+    "deps": ["registry", "config", "driver", "driver-browser", "snapshot", "driver-windows"]
   },
   "mcp": {
     "side": "workbench",
     "deps": ["registry", "agent"]
+  },
+  "driver-windows": {
+    "side": "library",
+    "deps": ["registry", "driver", "snapshot"]
   }
 }

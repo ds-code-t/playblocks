@@ -87,7 +87,7 @@ async function revealNode(
 
 export const sessionStart = defineOp({
   name: 'session.start',
-  summary: 'Start a browser session (optionally open a URL)',
+  summary: 'Start a browser session (optionally open a URL), or a desktop session with --app or --window',
   tags: HUMAN_WRITE,
   host: 'session',
   params: {
@@ -96,8 +96,25 @@ export const sessionStart = defineOp({
     channel: { type: 'string' },
     width: { type: 'number' },
     height: { type: 'number' },
+    app: { type: 'string', desc: 'desktop app to launch, e.g. notepad.exe' },
+    window: { type: 'string', desc: 'title of a desktop window to attach to' },
   },
-  async run(i: { url?: string; headed?: boolean; channel?: string; width?: number; height?: number }, ctx) {
+  async run(
+    i: {
+      url?: string;
+      headed?: boolean;
+      channel?: string;
+      width?: number;
+      height?: number;
+      app?: string;
+      window?: string;
+    },
+    ctx,
+  ) {
+    if (i.app || i.window) {
+      const s = await sessionsOf(ctx).startDesktop({ app: i.app, window: i.window });
+      return { session: s.id, kind: 'desktop' };
+    }
     const s = await sessionsOf(ctx).startBrowser(i);
     return { session: s.id, url: s.page?.url() };
   },
