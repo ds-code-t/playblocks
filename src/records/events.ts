@@ -1,0 +1,84 @@
+// Worker side: append events for the current test attempt. The reporter (main
+// process) reads them at the end of the attempt. No IPC and no environment needed:
+// both sides compute the same file from the project output folder, test id, and retry.
+import { createHash } from 'node:crypto';
+import { appendFileSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { test as base, type TestInfo } from '@playwright/test';
+import { currentScope } from '../data/index.ts';
+import { PbError } from '../registry/index.ts';
+import { maskDeep, onSecret } from '../template/index.ts';
+
+export type ErrorScope = 'universal' | 'environmental' | 'entity';
+
+export type PbEvent =
+  | { type: 'entity'; kind: string; id: string; attrs?: Record<string, unknown> }
+  | { type: 'log'; msg: string; level?: 'info' | 'warn' | 'error' }
+  | { type: 'error'; msg: string; scope: ErrorScope }
+  | { type: 'plan'; sentence: string; plan: unknown }
+  | { type: 'call'; name: string; request: unknown; response: unknown; ms: number }
+  | { type: 'secrets'; hashes: string[] }
+  | { type: string; [k: string]: unknown };
+
+/** An event as stored: any fields, plus time and step path. */
+export type StampedEvent = { type: string; at: number; step: string; [k: string]: any };
+
+export const EVENTS_DIR = '.playblocks-events';
+
+export function eventsFile(outputDir: string, testId: string, retry: number): string {
+  return join(outputDir, EVENTS_DIR, `${testId}-${retry}.jsonl`);
+}
+
+export function hashSecret(value: string): string {
+  return createHash('sha256').update(value).digest('hex').slice(0, 24);
+}
+
+function info(): TestInfo | undefined {
+  try {
+    return base.info();
+  } catch {
+    return undefined;
+  }
+}
+
+/** Titles of the enclosing steps, outermost first, joined with " > ". */
+export function currentStepPath(): string {
+  const titles: string[] = [];
+  for (let s: ReturnType<typeof currentScope> | undefined = currentScope(); s; s = s.parent) {
+    if (s.kind === 'step') titles.unshift(s.name);
+  }
+  return titles.join(' > ');
+}
+
+/** Append one event to the current test attempt. Outside a test it is a no-op and returns false. */
+export function recordEvent(event: PbEvent): boolean {
+  const ti = info();
+  if (!ti) return false;
+  const file = eventsFile(ti.project.outputDir, ti.testId, ti.retry);
+  mkdirSync(join(file, '..'), { recursive: true });
+  const stamped = { ...maskDeep(event), at: Date.now(), step: currentStepPath() };
+  appendFileSync(file, JSON.stringify(stamped) + '\n');
+  return true;
+}
+
+// Secrets resolved in this worker are reported as hashes so the reporter can mask them.
+onSecret((value) => {
+  recordEvent({ type: 'secrets', hashes: [hashSecret(value)] });
+});
+
+/** Record a business entity (account number, case id, test user) used by this test. */
+export function entity(kind: string, id: string | number, attrs?: Record<string, unknown>): void {
+  if (!kind) throw new PbError('E_INPUT', 'entity kind is required');
+  recordEvent({ type: 'entity', kind, id: String(id), attrs });
+}
+
+/** Add a log line to the run record. */
+export function log(msg: string, level: 'info' | 'warn' | 'error' = 'info'): void {
+  recordEvent({ type: 'log', msg, level });
+}
+
+/** Record an error with an explicit scope (it does not fail the test). */
+export function recordError(error: unknown, scope: ErrorScope = 'universal'): void {
+  const msg = error instanceof Error ? error.message : String(error);
+  recordEvent({ type: 'error', msg, scope });
+}

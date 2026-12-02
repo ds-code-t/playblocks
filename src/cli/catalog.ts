@@ -9,6 +9,7 @@ export const MODULE_LOADERS: Record<string, Loader> = {
   cli: () => import('./ops.ts'),
   config: () => import('../config/index.ts'),
   template: () => import('../template/index.ts'),
+  'record-tools': () => import('../record-tools/index.ts'),
 };
 
 /** First op-name segment -> owning module. */
@@ -19,6 +20,7 @@ export const PREFIX_OWNER: Record<string, string> = {
   config: 'config',
   test: 'config',
   resolve: 'template',
+  records: 'record-tools',
 };
 
 export async function loadRegistry(opWords?: string[]): Promise<Registry> {

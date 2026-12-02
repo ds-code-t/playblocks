@@ -1,0 +1,229 @@
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative, resolve } from 'node:path';
+import { runTests } from '../config/index.ts';
+import { git, slug, zip, type ZipEntry } from '../records/index.ts';
+import { defineOp, type OpDef, PbError } from '../registry/index.ts';
+import { recordHtml } from './html.ts';
+import { brief, findLaunch, findRecord, listLaunches, listRecords, recordDir, resultsDir } from './store.ts';
+
+const READ = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
+const WRITE = { ...READ, effect: 'write' } as const;
+
+export const listOp = defineOp({
+  name: 'records.list',
+  summary: 'List run records, newest first',
+  tags: READ,
+  params: { launch: { type: 'string', desc: 'launch id or prefix' } },
+  run: (i: { launch?: string }, ctx) => listRecords(resultsDir(ctx.cwd), i.launch).map(brief),
+});
+
+export const launchesOp = defineOp({
+  name: 'records.launches',
+  summary: 'List launches with counts and commit',
+  tags: READ,
+  run: (_i, ctx) =>
+    listLaunches(resultsDir(ctx.cwd)).map((l) => ({
+      id: l.id,
+      at: l.startedAt,
+      status: l.status,
+      counts: l.counts,
+      commit: l.git?.commit.slice(0, 12),
+      dirty: l.git?.dirty,
+      rerunOf: l.rerunOf,
+    })),
+});
+
+export const openOp = defineOp({
+  name: 'records.open',
+  summary: 'Show one record (or write it as an HTML report with --html)',
+  tags: READ,
+  params: { id: { type: 'string', required: true, pos: 0 }, html: { type: 'boolean' } },
+  run(i: { id: string; html?: boolean }, ctx) {
+    const dir = resultsDir(ctx.cwd);
+    const r = findRecord(dir, i.id);
+    if (i.html) {
+      const file = join(recordDir(dir, r), 'report.html');
+      writeFileSync(file, recordHtml(r));
+      return { file };
+    }
+    if (ctx.verbose) return r;
+    return {
+      ...brief(r),
+      steps: r.steps.map((s) => `${s.ok ? 'ok' : 'FAIL'} ${s.path} (${s.ms}ms)${s.err ? `: ${s.err}` : ''}`),
+      errors: r.errors.map((e) => `[${e.scope}] ${e.msg.split('\n')[0]}`),
+      entities: r.entities.map((e) => `${e.kind}=${e.id}${e.step ? ` @ ${e.step}` : ''}`),
+      trace: r.trace,
+      parent: r.parent,
+      rerunOf: r.rerunOf,
+    };
+  },
+});
+
+export const entitiesOp = defineOp({
+  name: 'records.entities',
+  summary: 'Find entity usages across records',
+  tags: READ,
+  params: { kind: { type: 'string', pos: 0 }, id: { type: 'string', pos: 1 } },
+  run(i: { kind?: string; id?: string }, ctx) {
+    return listRecords(resultsDir(ctx.cwd)).flatMap((r) =>
+      r.entities
+        .filter((e) => (!i.kind || e.kind === i.kind) && (!i.id || e.id === i.id))
+        .map((e) => ({
+          kind: e.kind,
+          id: e.id,
+          step: e.step,
+          record: r.id,
+          title: r.test.title,
+          status: r.status,
+        })),
+    );
+  },
+});
+
+export const errorsOp = defineOp({
+  name: 'records.errors',
+  summary: 'Find errors across records',
+  tags: READ,
+  params: { scope: { type: 'string', enum: ['universal', 'environmental', 'entity'] } },
+  run(i: { scope?: string }, ctx) {
+    return listRecords(resultsDir(ctx.cwd)).flatMap((r) =>
+      r.errors
+        .filter((e) => !i.scope || e.scope === i.scope)
+        .map((e) => ({
+          scope: e.scope,
+          msg: e.msg.split('\n')[0],
+          loc: e.loc,
+          record: r.id,
+          title: r.test.title,
+        })),
+    );
+  },
+});
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export const rerunOp = defineOp({
+  name: 'records.rerun',
+  summary: 'Rerun the test of a record at its commit with its uncommitted changes',
+  tags: WRITE,
+  params: {
+    id: { type: 'string', required: true, pos: 0 },
+    keep: { type: 'boolean', desc: 'keep the worktree' },
+  },
+  async run(i: { id: string; keep?: boolean }, ctx) {
+    const dir = resultsDir(ctx.cwd);
+    const rec = findRecord(dir, i.id);
+    const launch = findLaunch(dir, rec.launch);
+    if (!launch.git) throw new PbError('E_STATE', 'the record was not made inside a Git repository');
+    const wt = join(mkdtempSync(join(tmpdir(), 'pb-rerun-')), 'repo');
+    const add = git(launch.git.root, ['worktree', 'add', '--detach', wt, launch.git.commit]);
+    if (!add.ok) throw new PbError('E_STATE', `git worktree failed: ${add.err.trim()}`);
+    try {
+      if (launch.git.diffFile) {
+        const ap = git(wt, ['apply', '--whitespace=nowarn', join(dir, launch.id, launch.git.diffFile)]);
+        if (!ap.ok) throw new PbError('E_STATE', `could not apply recorded changes: ${ap.err.trim()}`);
+      }
+      const root = join(wt, relative(launch.git.root, launch.rootDir));
+      const nm = join(launch.rootDir, 'node_modules');
+      if (existsSync(nm) && !existsSync(join(root, 'node_modules')))
+        symlinkSync(nm, join(root, 'node_modules'), 'dir');
+      const summary = await runTests(
+        root,
+        {
+          files: [rec.test.file],
+          grep: `${escapeRe(rec.test.title)}$`,
+          project: rec.test.project || undefined,
+        },
+        { ...process.env, PLAYBLOCKS_RERUN_OF: rec.id, PLAYBLOCKS_RESULTS_DIR: dir },
+      );
+      const newLaunch = listLaunches(dir).find((l) => l.rerunOf === rec.id);
+      return {
+        rerunOf: rec.id,
+        commit: launch.git.commit.slice(0, 12),
+        launch: newLaunch?.id,
+        ...summary,
+        report: undefined,
+      };
+    } finally {
+      if (!i.keep) git(launch.git.root, ['worktree', 'remove', '--force', wt]);
+    }
+  },
+});
+
+export const branchOp = defineOp({
+  name: 'records.branch',
+  summary: 'Write the spec as it ran into a new spec file linked to the record',
+  tags: WRITE,
+  params: {
+    id: { type: 'string', required: true, pos: 0 },
+    name: { type: 'string', required: true, desc: 'new spec file, relative to the project' },
+  },
+  run(i: { id: string; name: string }, ctx) {
+    const dir = resultsDir(ctx.cwd);
+    const rec = findRecord(dir, i.id);
+    const specFile = join(recordDir(dir, rec), 'spec.ts');
+    if (!existsSync(specFile)) throw new PbError('E_NOT_FOUND', 'the record has no spec text');
+    const target = resolve(ctx.cwd, i.name);
+    if (existsSync(target))
+      throw new PbError('E_STATE', `${i.name} already exists`, { fix: 'choose another --name' });
+    const spec = readFileSync(specFile, 'utf8').replace(/^\/\/ playblocks-branch-of: .*\n/m, '');
+    mkdirSync(resolve(target, '..'), { recursive: true });
+    writeFileSync(target, `// playblocks-branch-of: ${rec.id}\n${spec}`);
+    return { file: relative(ctx.cwd, target), parent: rec.id };
+  },
+});
+
+function filesUnder(base: string, sub = ''): ZipEntry[] {
+  const out: ZipEntry[] = [];
+  for (const n of readdirSync(join(base, sub))) {
+    const rel = sub ? `${sub}/${n}` : n;
+    const p = join(base, rel);
+    if (statSync(p).isDirectory()) out.push(...filesUnder(base, rel));
+    else out.push({ name: rel, data: readFileSync(p) });
+  }
+  return out;
+}
+
+export const exportOp = defineOp({
+  name: 'records.export',
+  summary: 'Export a record or a whole launch as one zip',
+  tags: WRITE,
+  params: { id: { type: 'string', required: true, pos: 0, desc: 'record id or launch id' } },
+  run(i: { id: string }, ctx) {
+    const dir = resultsDir(ctx.cwd);
+    const launch = listLaunches(dir).find((l) => l.id === i.id);
+    let entries: ZipEntry[];
+    let name: string;
+    if (launch) {
+      entries = filesUnder(join(dir, launch.id)).map((e) => ({ ...e, name: `${launch.id}/${e.name}` }));
+      name = launch.id;
+    } else {
+      const rec = findRecord(dir, i.id);
+      const ld = join(dir, rec.launch);
+      entries = [
+        ...filesUnder(recordDir(dir, rec)).map((e) => ({ ...e, name: `${rec.id}/${e.name}` })),
+        ...['launch.json', 'changes.diff']
+          .filter((f) => existsSync(join(ld, f)))
+          .map((f) => ({ name: `${rec.launch}/${f}`, data: readFileSync(join(ld, f)) })),
+      ];
+      name = slug(rec.id);
+    }
+    const out = join(dir, 'exports', `${name}.zip`);
+    mkdirSync(join(dir, 'exports'), { recursive: true });
+    const buf = zip(entries);
+    writeFileSync(out, buf);
+    return { file: relative(ctx.cwd, out), files: entries.length, bytes: buf.length };
+  },
+});
+
+export const ops: OpDef[] = [listOp, launchesOp, openOp, entitiesOp, errorsOp, rerunOp, branchOp, exportOp];

@@ -86,6 +86,7 @@ Built and tested phases are listed in `CHANGELOG.md`. Working rules for this rep
 - `npm run test:e2e` runs end-to-end tests (`src/**/*.e2e.ts`) that launch real browsers through the installed Chrome.
 - Only erasable TypeScript syntax: no enums, namespaces, or parameter properties.
 - Operations: define each operation once with `defineOp` from `src/registry/index.ts` (schema plus tags), export it in the module's `ops` array, and add the module to `src/cli/catalog.ts`. `npx playblocks ops` lists them; every reply is the JSON envelope.
+- Run records: the default config adds the PlayBlocks reporter, which writes `playblocks-results/`. Inspect with `npx playblocks records list|open|entities|errors`.
 - Runtime dependencies must be MIT, Apache-2.0, BSD, or ISC; `npm run check:licenses` enforces it.
 
 ## Design and plan documents

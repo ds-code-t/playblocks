@@ -1,0 +1,303 @@
+// The PlayBlocks Playwright reporter: writes launch and run records automatically.
+import { randomBytes } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, relative, resolve } from 'node:path';
+import type {
+  FullConfig,
+  FullResult,
+  Reporter,
+  Suite,
+  TestCase,
+  TestResult,
+  TestStep,
+} from '@playwright/test/reporter';
+import { addSecret, maskDeep, maskText } from '../template/index.ts';
+import { type ErrorScope, eventsFile, hashSecret, type StampedEvent } from './events.ts';
+import { gitInfo } from './git.ts';
+import type { EntityRecord, ErrorRecord, LaunchRecord, RunRecord, StepRecord } from './model.ts';
+import { RESULTS_DIR } from './model.ts';
+
+export interface ReporterOptions {
+  /** Folder for records. Default: <rootDir>/playblocks-results, or PLAYBLOCKS_RESULTS_DIR. */
+  outputDir?: string;
+  /** Project root. Default: the folder of the Playwright config. */
+  rootDir?: string;
+}
+
+const ANSI = /\u001b\[[0-9;]*m/g;
+const ENV_ERROR =
+  /ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|net::ERR_|socket hang up|\b50[234]\b|browserType\.launch|Executable doesn't exist|Target page, context or browser has been closed/i;
+
+export function classifyError(msg: string, entityIds: string[]): ErrorScope {
+  if (ENV_ERROR.test(msg)) return 'environmental';
+  if (entityIds.some((id) => id.length >= 3 && msg.includes(id))) return 'entity';
+  return 'universal';
+}
+
+export function newLaunchId(now = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  const stamp = `${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`;
+  return `${stamp}-${randomBytes(2).toString('hex')}`;
+}
+
+export function slug(s: string): string {
+  return (
+    s
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 40) || 'test'
+  );
+}
+
+function pkgVersion(): string | undefined {
+  for (const p of ['../../package.json', '../../../package.json']) {
+    try {
+      const pkg = JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
+      if (pkg.name === 'playblocks') return pkg.version;
+    } catch {}
+  }
+  return undefined;
+}
+
+interface AttemptState {
+  steps: StepRecord[];
+}
+
+export default class PlayBlocksReporter implements Reporter {
+  readonly #opts: ReporterOptions;
+  #launch!: LaunchRecord;
+  #dir = '';
+  #root = '';
+  readonly #specText = new Map<string, string>();
+  readonly #attempts = new Map<TestResult, AttemptState>();
+  readonly #secretHashes = new Set<string>();
+  readonly #counts: Record<string, number> = {
+    passed: 0,
+    failed: 0,
+    skipped: 0,
+    flaky: 0,
+    timedOut: 0,
+    interrupted: 0,
+  };
+
+  constructor(opts: ReporterOptions = {}) {
+    this.#opts = opts;
+    for (const [k, v] of Object.entries(process.env)) if (k.startsWith('PLAYBLOCKS_SECRET_')) addSecret(v);
+  }
+
+  printsToStdio(): boolean {
+    return false;
+  }
+
+  /** Mask known secrets and any token whose hash a worker reported. */
+  #mask<T>(value: T): T {
+    const hashes = this.#secretHashes;
+    const walk = (v: unknown): unknown => {
+      if (typeof v === 'string') {
+        let s = maskText(v);
+        if (hashes.size) {
+          s = s.replace(/[^\s"'`<>()[\]{},;=]{3,}/g, (tok) => (hashes.has(hashSecret(tok)) ? '******' : tok));
+        }
+        return s;
+      }
+      if (Array.isArray(v)) return v.map(walk);
+      if (v && typeof v === 'object')
+        return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+      return v;
+    };
+    return walk(value) as T;
+  }
+
+  onBegin(config: FullConfig, suite: Suite): void {
+    this.#root = resolve(
+      this.#opts.rootDir ?? (config.configFile ? dirname(config.configFile) : process.cwd()),
+    );
+    const out = process.env.PLAYBLOCKS_RESULTS_DIR ?? this.#opts.outputDir ?? join(this.#root, RESULTS_DIR);
+    const id = newLaunchId();
+    this.#dir = join(resolve(this.#root, out), id);
+    mkdirSync(this.#dir, { recursive: true });
+    const g = gitInfo(this.#root);
+    if (g?.dirty) writeFileSync(join(this.#dir, 'changes.diff'), maskText(g.diff));
+    this.#launch = {
+      v: 1,
+      id,
+      startedAt: new Date().toISOString(),
+      rootDir: this.#root,
+      cwd: process.cwd(),
+      argv: process.argv.slice(2),
+      git: g
+        ? {
+            commit: g.commit,
+            branch: g.branch,
+            dirty: g.dirty,
+            diffFile: g.dirty ? 'changes.diff' : undefined,
+            root: g.root,
+          }
+        : undefined,
+      versions: { node: process.versions.node, playwright: config.version, playblocks: pkgVersion() },
+      config: maskDeep({
+        timeout: config.projects[0]?.timeout,
+        workers: config.workers,
+        retries: config.projects[0]?.retries,
+        projects: config.projects.map((p) => ({
+          name: p.name,
+          testDir: relative(this.#root, p.testDir),
+          use: p.use,
+        })),
+      }),
+      rerunOf: process.env.PLAYBLOCKS_RERUN_OF || undefined,
+    };
+    for (const t of suite.allTests()) {
+      if (!this.#specText.has(t.location.file) && existsSync(t.location.file)) {
+        this.#specText.set(t.location.file, maskText(readFileSync(t.location.file, 'utf8')));
+      }
+    }
+    this.#writeLaunch();
+  }
+
+  #writeLaunch(): void {
+    writeFileSync(join(this.#dir, 'launch.json'), JSON.stringify(this.#mask(this.#launch), null, 1));
+  }
+
+  onTestBegin(_test: TestCase, result: TestResult): void {
+    this.#attempts.set(result, { steps: [] });
+  }
+
+  onStepEnd(_test: TestCase, result: TestResult, step: TestStep): void {
+    const st = this.#attempts.get(result);
+    if (!st) return;
+    const keep = step.category === 'test.step' || (step.category === 'expect' && step.error);
+    if (!keep) return;
+    const path = step.titlePath().join(' > ');
+    st.steps.push({
+      path,
+      title: step.title,
+      cat: step.category,
+      start: step.startTime.getTime(),
+      ms: step.duration,
+      ok: !step.error,
+      err: step.error?.message?.replace(ANSI, '').split('\n')[0],
+    });
+  }
+
+  #readEvents(test: TestCase, result: TestResult): StampedEvent[] {
+    const outDir = test.parent.project()?.outputDir;
+    if (!outDir) return [];
+    const file = eventsFile(outDir, test.id, result.retry);
+    if (!existsSync(file)) return [];
+    const events: StampedEvent[] = [];
+    for (const line of readFileSync(file, 'utf8').split('\n')) {
+      if (!line.trim()) continue;
+      try {
+        const e = JSON.parse(line) as StampedEvent;
+        if (e.type === 'secrets') for (const h of (e.hashes as string[]) ?? []) this.#secretHashes.add(h);
+        else events.push(e);
+      } catch {}
+    }
+    return events;
+  }
+
+  onTestEnd(test: TestCase, result: TestResult): void {
+    const st = this.#attempts.get(result) ?? { steps: [] };
+    this.#attempts.delete(result);
+    const outcome = test.outcome();
+    if (result.status === 'passed') this.#counts.passed++;
+    else if (result.status === 'skipped') this.#counts.skipped++;
+    else if (result.status === 'timedOut') this.#counts.timedOut++;
+    else if (result.status === 'interrupted') this.#counts.interrupted++;
+    else this.#counts.failed++;
+    if (outcome === 'flaky' && result.status === 'passed') this.#counts.flaky++;
+
+    const events = this.#readEvents(test, result);
+    const entities: EntityRecord[] = events
+      .filter((e) => e.type === 'entity')
+      .map((e) => ({
+        kind: String(e.kind),
+        id: String(e.id),
+        attrs: e.attrs as Record<string, unknown>,
+        step: e.step,
+        at: e.at,
+      }));
+    const ids = entities.map((e) => e.id);
+    const errors: ErrorRecord[] = [
+      ...events
+        .filter((e) => e.type === 'error')
+        .map((e) => ({ msg: String(e.msg), scope: e.scope as ErrorScope, step: e.step })),
+      ...result.errors.map((e) => {
+        const msg = (e.message ?? e.value ?? 'error').replace(ANSI, '').split('\n').slice(0, 12).join('\n');
+        return {
+          msg,
+          scope: classifyError(msg, ids),
+          loc: e.location ? `${relative(this.#root, e.location.file)}:${e.location.line}` : undefined,
+        };
+      }),
+    ];
+
+    const dirName = `${slug(test.title)}-${test.id.slice(0, 8)}-r${result.retry}`;
+    const dir = join(this.#dir, dirName);
+    mkdirSync(dir, { recursive: true });
+    const attachments: RunRecord['attachments'] = [];
+    let trace: string | undefined;
+    for (const a of result.attachments) {
+      if (a.name === 'trace' && a.path) {
+        trace = relative(dir, a.path);
+        continue;
+      }
+      if (a.path && existsSync(a.path)) {
+        const name = `${attachments.length}-${basename(a.path)}`;
+        mkdirSync(join(dir, 'attachments'), { recursive: true });
+        const target = join(dir, 'attachments', name);
+        if (/^text\/|json|markdown|xml/.test(a.contentType)) {
+          writeFileSync(target, this.#mask(readFileSync(a.path, 'utf8')));
+        } else copyFileSync(a.path, target);
+        attachments.push({ name: a.name, file: `attachments/${name}`, type: a.contentType });
+      } else if (a.body && a.body.length < 64 * 1024) {
+        attachments.push({ name: a.name, type: a.contentType });
+      }
+    }
+
+    const spec = this.#specText.get(test.location.file) ?? '';
+    if (spec) writeFileSync(join(dir, 'spec.ts'), spec);
+    const parent = /^\/\/ playblocks-branch-of: (\S+)/m.exec(spec)?.[1];
+    const record: RunRecord = {
+      v: 1,
+      id: `${this.#launch.id}/${dirName}`,
+      launch: this.#launch.id,
+      test: {
+        id: test.id,
+        title: test.title,
+        titlePath: test.titlePath().filter(Boolean),
+        file: relative(this.#root, test.location.file),
+        line: test.location.line,
+        project: test.parent.project()?.name ?? '',
+      },
+      retry: result.retry,
+      status: result.status,
+      expected: test.expectedStatus,
+      ok: result.status === test.expectedStatus,
+      startedAt: result.startTime.toISOString(),
+      ms: result.duration,
+      steps: st.steps,
+      errors,
+      entities,
+      logs: events
+        .filter((e) => e.type === 'log')
+        .map((e) => ({ at: e.at, msg: String(e.msg), level: e.level as string, step: e.step })),
+      events: events.filter((e) => !['entity', 'log', 'error'].includes(e.type)),
+      attachments,
+      trace,
+      parent,
+      rerunOf: this.#launch.rerunOf,
+      tags: test.tags,
+    };
+    writeFileSync(join(dir, 'record.json'), JSON.stringify(this.#mask(record), null, 1));
+  }
+
+  onEnd(result: FullResult): void {
+    this.#launch.endedAt = new Date().toISOString();
+    this.#launch.status = result.status;
+    this.#launch.counts = this.#counts;
+    this.#writeLaunch();
+  }
+}

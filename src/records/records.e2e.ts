@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { freshProject } from '../../scripts/testkit.ts';
+import { main } from '../cli/index.ts';
+import { runTests } from '../config/index.ts';
+import type { Envelope } from '../registry/index.ts';
+
+const SECRET = 's3cr3t-value-42';
+
+function sh(cwd: string, ...args: string[]) {
+  const r = spawnSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      GIT_AUTHOR_NAME: 't',
+      GIT_AUTHOR_EMAIL: 't@x',
+      GIT_COMMITTER_NAME: 't',
+      GIT_COMMITTER_EMAIL: 't@x',
+    },
+  });
+  assert.equal(r.status, 0, r.stderr);
+}
+
+async function cli(cwd: string, ...argv: string[]): Promise<Envelope> {
+  let line = '';
+  return main(argv, { out: (l) => (line = l), cwd, env: {} }).then((env) => {
+    assert.deepEqual(JSON.parse(line), JSON.parse(JSON.stringify(env)));
+    return env;
+  });
+}
+
+function allText(dir: string): string {
+  let out = '';
+  for (const n of readdirSync(dir)) {
+    const p = join(dir, n);
+    out += statSync(p).isDirectory() ? allText(p) : readFileSync(p, 'latin1');
+  }
+  return out;
+}
+
+test('a sample suite produces records; a record reruns at the same commit', async () => {
+  const dir = freshProject({
+    '.gitignore': 'node_modules\nplayblocks-results\ntest-results\n.playblocks\n',
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    'shop.spec.ts': `import { readFileSync } from 'node:fs';
+import { test, expect, step, entity, log, resolve } from 'playblocks';
+
+test('checkout', async ({ page }) => {
+  await step('open cart', async () => {
+    entity('account', 'ACC-1001', { role: 'buyer' });
+    log('cart opened');
+    await page.setContent('<button>Pay</button>');
+  });
+  await step('pay', async () => {
+    await page.getByRole('button', { name: 'Pay' }).click();
+    expect(readFileSync(new URL('./value.txt', import.meta.url), 'utf8').trim()).toBe('changed');
+  });
+});
+
+test('fails on an entity', async () => {
+  entity('case', 'CASE-77');
+  throw new Error('case CASE-77 not found');
+});
+
+test('uses a secret', async () => {
+  const pw = resolve('{{secret:password}}');
+  log('typing ' + pw);
+  expect(pw).toBe('${SECRET}');
+});
+`,
+    'package.json': '{ "type": "module" }\n',
+  });
+  sh(dir, 'init', '-q');
+  sh(dir, 'add', '-A');
+  sh(dir, 'commit', '-qm', 'base');
+  writeFileSync(join(dir, 'value.txt'), 'changed\n'); // uncommitted, untracked
+
+  const env = { ...process.env, PLAYBLOCKS_SECRET_PASSWORD: SECRET };
+  await assert.rejects(runTests(dir, {}, env), /1 failed, 2 passed/);
+
+  const list = await cli(dir, 'records', 'list');
+  assert.equal(list.items?.length, 3);
+  const checkout = (list.items as { id: string; title: string; ok: boolean }[]).find(
+    (r) => r.title === 'checkout',
+  )!;
+  assert.ok(checkout.ok);
+
+  const opened = await cli(dir, 'records', 'open', checkout.id.split('/')[1]);
+  const o = opened.items![0] as { steps: string[]; entities: string[] };
+  assert.deepEqual(o.steps, [
+    o.steps.find((s) => s.startsWith('ok open cart')),
+    o.steps.find((s) => s.startsWith('ok pay')),
+  ]);
+  assert.deepEqual(o.entities, ['account=ACC-1001 @ open cart']);
+
+  const ents = await cli(dir, 'records', 'entities', 'case');
+  assert.deepEqual(
+    (ents.items as { id: string }[]).map((e) => e.id),
+    ['CASE-77'],
+  );
+  const errs = await cli(dir, 'records', 'errors', '--scope', 'entity');
+  assert.equal(errs.items?.length, 1);
+
+  const html = await cli(dir, 'records', 'open', checkout.id, '--html');
+  assert.match(readFileSync((html.items![0] as { file: string }).file, 'utf8'), /ACC-1001/);
+
+  // Secrets never appear in clear text in records.
+  const results = join(dir, 'playblocks-results');
+  assert.ok(!allText(results).includes(SECRET));
+  const secretRec = (list.items as { id: string; title: string }[]).find((r) => r.title === 'uses a secret')!;
+  const rec = JSON.parse(readFileSync(join(results, secretRec.id, 'record.json'), 'utf8'));
+  assert.equal(rec.logs[0].msg, 'typing ******');
+
+  const launch = JSON.parse(readFileSync(join(results, checkout.id.split('/')[0], 'launch.json'), 'utf8'));
+  assert.equal(launch.git.dirty, true);
+  assert.equal(launch.counts.failed, 1);
+
+  const exp = await cli(dir, 'records', 'export', checkout.id);
+  assert.ok(exp.ok, JSON.stringify(exp.err));
+
+  const branched = await cli(dir, 'records', 'branch', checkout.id, '--name', 'shop-v2.spec.ts');
+  assert.match(readFileSync(join(dir, 'shop-v2.spec.ts'), 'utf8'), /^\/\/ playblocks-branch-of: /);
+  assert.ok(branched.ok);
+
+  const rerun = await cli(dir, 'records', 'rerun', checkout.id);
+  assert.ok(rerun.ok, JSON.stringify(rerun.err));
+  const rr = rerun.items![0] as { passed: number; launch: string };
+  assert.equal(rr.passed, 1);
+  const after = await cli(dir, 'records', 'list', '--launch', rr.launch);
+  const again = after.items![0] as { id: string; title: string };
+  assert.equal(again.title, 'checkout');
+  const againRec = JSON.parse(readFileSync(join(results, again.id, 'record.json'), 'utf8'));
+  assert.equal(againRec.rerunOf, checkout.id);
+});

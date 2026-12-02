@@ -2,6 +2,7 @@
 import { existsSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { REPORTER_PATH } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { defaultConfig, envConfig } from './defaults.ts';
 import { type Layer, mergeLayers, type Plain, type SourcedValue } from './merge.ts';
@@ -66,10 +67,16 @@ export function buildConfig(project: unknown, opts: BuildOptions): Plain {
       ...(p.outputDir ? { outputDir: abs(p.outputDir) } : {}),
     }));
   }
-  if (opts.summaryFile) {
-    const reporters = Array.isArray(merged.reporter) ? merged.reporter : [[merged.reporter]];
-    merged.reporter = [...reporters, ['json', { outputFile: opts.summaryFile }]];
-  }
+  const reporters = (Array.isArray(merged.reporter) ? merged.reporter : [[merged.reporter]]).map(
+    (r: unknown) => {
+      const entry = Array.isArray(r) ? r : [r];
+      return entry[0] === REPORTER_PATH
+        ? [REPORTER_PATH, { rootDir: opts.rootDir, ...(entry[1] ?? {}) }]
+        : entry;
+    },
+  );
+  if (opts.summaryFile) reporters.push(['json', { outputFile: opts.summaryFile }]);
+  merged.reporter = reporters;
   return merged;
 }
 

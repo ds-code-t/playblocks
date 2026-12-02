@@ -34,10 +34,22 @@ export function registerSecretProvider(fn: (name: string) => string | undefined)
   secretProviders.push(fn);
 }
 
+const secretListeners: ((value: string) => void)[] = [];
+
+/** Be told about each new secret value (run records use this to mask across processes). */
+export function onSecret(fn: (value: string) => void): void {
+  secretListeners.push(fn);
+}
+
 /** Remember a value so maskText hides it. Short values (under 3 characters) are not tracked. */
 export function addSecret(value: unknown): void {
-  if (typeof value === 'string' && value.length >= 3) knownSecrets.add(value);
-  else if (typeof value === 'number') addSecret(String(value));
+  if (typeof value === 'number') {
+    addSecret(String(value));
+    return;
+  }
+  if (typeof value !== 'string' || value.length < 3 || knownSecrets.has(value)) return;
+  knownSecrets.add(value);
+  for (const fn of secretListeners) fn(value);
 }
 
 /** Replace every known secret in text with ******. */

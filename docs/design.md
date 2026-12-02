@@ -311,3 +311,15 @@ Decisions made while building, recorded here so they stay reviewable.
 - Masking is value based: every secret or `mask`ed value resolved in a process is remembered, and `maskText`/`maskDeep` replace it wherever it appears (logs, records, request captures). Values shorter than 3 characters are not tracked, to avoid masking everything.
 - `config:` defaults to the running test's config with the project's `use` options under `use`.
 - A small tag function `` t`...` `` resolves a template inline.
+
+### Phase 5: run records
+
+- Split into two modules: `records` (library side: worker events and the reporter) and `record-tools` (workbench side: list, open, query, rerun, branch, export). Tests only load the small library part.
+- Workers and the reporter share no channel: workers append JSON lines to `<project outputDir>/.playblocks-events/<testId>-<retry>.jsonl` and the reporter reads that file when the attempt ends.
+- Kept steps are Playwright `test.step` steps and failed `expect` steps, with their nesting path (`outer > inner`). Fixture, hook, and API steps are left to the Playwright trace, which the record links to.
+- Record ids are `<launchId>/<test-slug>-<testId prefix>-r<retry>`; CLI commands accept any unique fragment and return `E_AMBIGUOUS` with candidates otherwise.
+- Masking in the reporter: `PLAYBLOCKS_SECRET_*` values directly, plus tokens whose SHA-256 prefix matches a hash a worker reported when it resolved a secret. Text attachments (such as Playwright's error context) are masked when copied. Images are copied as is.
+- `records rerun` makes a temporary Git worktree at the recorded commit, applies `changes.diff` (tracked and untracked changes), links the project's `node_modules`, runs the one test (`--grep` on its title), and writes the new records into the original results folder with `rerunOf` set. The worktree is removed afterwards unless `--keep`.
+- `records branch` writes the spec as it ran to a new file whose first line is `// playblocks-branch-of: <record id>`; records of that file carry `parent`.
+- `records export` writes `playblocks-results/exports/<name>.zip` with a small built-in zip writer (deflate from `node:zlib`).
+- Consumers who do not use `defineConfig` can add the reporter manually: `reporter: [['list'], ['playblocks/reporter']]`.

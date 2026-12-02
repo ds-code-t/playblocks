@@ -11,11 +11,11 @@ export type Mode = 'human' | 'full';
 
 export interface OpTags {
   /** How it acts. List both when the op has a mode setting. */
-  input: Tier[];
+  input: readonly Tier[];
   /** What it sees. */
-  view: View[];
+  view: readonly View[];
   /** Who can call it. */
-  on: Availability[];
+  on: readonly Availability[];
   effect: Effect;
 }
 
@@ -124,7 +124,7 @@ export class Registry {
 /** Compact one-line tag string, e.g. "in:h+c view:h+f on:lib,cli,mcp read". */
 export function tagString(op: OpDef): string {
   const t = op.tags;
-  const ab = (xs: string[]) => xs.map((x) => x[0]).join('+');
+  const ab = (xs: readonly string[]) => xs.map((x) => x[0]).join('+');
   const on = t.on.map((x) => (x === 'library' ? 'lib' : x)).join(',');
   return `in:${ab(t.input)} view:${ab(t.view)} on:${on} ${t.effect}`;
 }

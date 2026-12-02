@@ -1,0 +1,30 @@
+// Run records: worker-side events and the Playwright reporter that writes records.
+import { dirname, join } from 'node:path';
+
+export {
+  currentStepPath,
+  type ErrorScope,
+  EVENTS_DIR,
+  entity,
+  eventsFile,
+  hashSecret,
+  log,
+  type PbEvent,
+  recordError,
+  recordEvent,
+  type StampedEvent,
+} from './events.ts';
+export { type GitInfo, git, gitInfo } from './git.ts';
+export type { EntityRecord, ErrorRecord, LaunchRecord, RunRecord, StepRecord } from './model.ts';
+export { RESULTS_DIR } from './model.ts';
+export {
+  classifyError,
+  default as PlayBlocksReporter,
+  newLaunchId,
+  type ReporterOptions,
+  slug,
+} from './reporter.ts';
+export { type ZipEntry, zip } from './zip.ts';
+
+/** Absolute path of the reporter module, for Playwright's `reporter` option. */
+export const REPORTER_PATH = join(dirname(import.meta.filename), `reporter${import.meta.filename.slice(-3)}`);

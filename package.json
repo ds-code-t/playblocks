@@ -20,6 +20,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./reporter": {
+      "types": "./dist/records/reporter.d.ts",
+      "default": "./dist/records/reporter.js"
+    },
     "./package.json": "./package.json"
   },
   "bin": {

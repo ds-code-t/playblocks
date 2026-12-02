@@ -106,6 +106,15 @@ Done when: tests cover each feature, JSON and XML bodies, missing-reference erro
 
 Done when: a sample suite produces records, and one record reruns the same test at the same commit.
 
+### Phase 5 detailed scope
+
+- `records` module (library side). Worker side: `entity(kind, id, attrs?)`, `log(message)`, `recordError(error, scope)`, and `recordEvent(event)` append JSON lines to a per-attempt event file under the project's output folder (`.playblocks-events/<testId>-<retry>.jsonl`). Each event carries the current step path from the data scopes, so entities link to launch, test, and step automatically.
+- Reporter (`playblocks/reporter`, on by default through the config defaults): at the start of a launch writes `playblocks-results/<launchId>/launch.json` (commit, branch, uncommitted changes as `changes.diff` including untracked files, Node/Playwright/PlayBlocks versions, the merged config) and snapshots every spec file's text. At each test attempt's end writes one record folder: `record.json` (test identity, status, timing, steps with their nesting, errors with scope, entities, logs, attachments), `spec.ts` (the spec as it ran), copied screenshots, and a relative link to the Playwright trace. At the end it finalizes `launch.json` with counts.
+- Error scopes: `environmental` (network, server, and browser-launch failures), `entity` (message mentions a recorded entity id), else `universal`; `recordError` can set the scope explicitly.
+- Secrets: values from `PLAYBLOCKS_SECRET_*` are masked by the reporter directly; secrets resolved inside workers are reported as hashes, and the reporter masks any matching token. Records never hold secrets in clear text.
+- Ops: `records list`, `records open <id> [--html]` (compact summary, or a self-contained HTML report), `records entities`, `records errors`, `records rerun <id>` (Git worktree at the recorded commit, applies the recorded diff, runs that one test; the new record links back with `rerunOf`), `records branch <id> --name <file>` (writes the spec as it ran to a new spec file whose records link to the parent), and `records export <id|launchId>` (one zip, written with Node's zlib, no dependency).
+- Tests: unit tests for scoping of errors, masking, zip, and store queries; an end-to-end suite in a temporary Git repository that produces records with entities, steps, and errors, then reruns one record at the recorded commit with an uncommitted change applied.
+
 ## Phase 5b: Service calls
 
 - The call module with one request and response shape and the adapter interface.

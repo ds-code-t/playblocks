@@ -6,6 +6,7 @@ export {
   MASK,
   maskDeep,
   maskText,
+  onSecret,
   type ResolveOptions,
   registerSecretProvider,
   registerSource,

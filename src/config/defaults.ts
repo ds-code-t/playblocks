@@ -1,4 +1,5 @@
 // Default Playwright configuration shipped inside the Library.
+import { REPORTER_PATH } from '../records/index.ts';
 import { detectBrowsers } from './browsers.ts';
 import type { Plain } from './merge.ts';
 
@@ -19,7 +20,7 @@ export function defaultConfig(): Plain {
     forbidOnly: !!process.env.CI,
     retries: 0,
     outputDir: 'test-results',
-    reporter: [['list']],
+    reporter: [['list'], [REPORTER_PATH]],
     use,
   };
 }
