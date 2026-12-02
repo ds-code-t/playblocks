@@ -13,6 +13,8 @@ export const MODULE_LOADERS: Record<string, Loader> = {
   calls: () => import('../calls/index.ts'),
   describe: () => import('../describe/index.ts'),
   snapshot: () => import('../snapshot/index.ts'),
+  agent: () => import('../agent/index.ts'),
+  mcp: () => import('../mcp/index.ts'),
 };
 
 /** First op-name segment -> owning module. */
@@ -28,11 +30,27 @@ export const PREFIX_OWNER: Record<string, string> = {
   call: 'calls',
   describe: 'describe',
   snapshot: 'snapshot',
+  session: 'agent',
+  open: 'agent',
+  snap: 'agent',
+  find: 'agent',
+  act: 'agent',
+  reveal: 'agent',
+  wait: 'agent',
+  screenshot: 'agent',
+  eval: 'agent',
+  cdp: 'agent',
+  network: 'agent',
+  logs: 'agent',
+  host: 'agent',
+  mcp: 'mcp',
 };
 
 export async function loadRegistry(opWords?: string[]): Promise<Registry> {
   const reg = new Registry();
-  const owner = opWords?.length ? PREFIX_OWNER[opWords[0]] : undefined;
+  const first = opWords?.[0];
+  // Listing and generic run need every module; other ops load only their owner.
+  const owner = first && first !== 'ops' && first !== 'run' ? PREFIX_OWNER[first] : undefined;
   const keys = owner ? [...new Set(['cli', owner])] : Object.keys(MODULE_LOADERS);
   for (const k of keys) reg.add(...(await MODULE_LOADERS[k]()).ops);
   return reg;

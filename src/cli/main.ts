@@ -8,6 +8,7 @@ import {
   toErrorInfo,
 } from '../registry/index.ts';
 import { matchOp, parseArgs, toInput } from './args.ts';
+import { dirname, join } from 'node:path';
 import { loadRegistry } from './catalog.ts';
 
 export interface Io {
@@ -46,18 +47,30 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
     const mode = str('mode');
     if (mode && mode !== 'human' && mode !== 'full')
       throw new PbError('E_INPUT', 'mode must be human or full');
-    env = await invoke(reg, m!.name, toInput(op.params ?? {}, m!.rest, flags), {
-      surface: s,
+    const input = toInput(op.params ?? {}, m!.rest, flags);
+    const readOpts = {
       mode: mode as 'human' | 'full' | undefined,
       verbose: flags.get('verbose') === true,
-      cwd: io.cwd,
       fields: str('fields')?.split(','),
       where: str('where'),
       limit: num('limit'),
       next: str('next'),
       budget: num('budget'),
-      services: { registry: reg, surface: s, io },
-    });
+    };
+    if (op.host === 'session' && !io.env.PLAYBLOCKS_IN_HOST) {
+      // Sessions live in the local session host; forward the call there.
+      const bin = join(dirname(import.meta.filename), `bin${import.meta.filename.slice(-3)}`);
+      const { ensureHost, forward } = await import('../agent/index.ts');
+      const host = await ensureHost(io.cwd, bin);
+      env = await forward(host, { op: m!.name, input, opts: { ...readOpts, surface: s.name } });
+    } else {
+      env = await invoke(reg, m!.name, input, {
+        ...readOpts,
+        surface: s,
+        cwd: io.cwd,
+        services: { registry: reg, surface: s, io, loadRegistry: () => loadRegistry() },
+      });
+    }
   } catch (e) {
     env = { ok: false, op: pre.words.join('.') || 'ops', ms: 0, err: toErrorInfo(e) };
   }

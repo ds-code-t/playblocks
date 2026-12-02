@@ -7,6 +7,7 @@ import { CONTROLS, explicitLabel, LANDMARKS, nameOf, norm, roleOf, statesOf, con
 
 const NEVER_SHOWN = new Set([
   'head',
+  'pb-head',
   'script',
   'style',
   'template',
@@ -153,6 +154,7 @@ export class Snapshot {
     };
     walk(this.root, undefined, 0);
     for (const n of this.nodes) this.#level(n);
+    this.#chainReveals();
     this.#sections();
     this.#labels();
     this.#indexes();
@@ -211,7 +213,7 @@ export class Snapshot {
 
   #level(n: SNode): void {
     const el = n.el;
-    if (NEVER_SHOWN.has(n.tag) || el.closest('head, script, style, template, noscript')) {
+    if (NEVER_SHOWN.has(n.tag) || el.closest('head, pb-head, script, style, template, noscript')) {
       n.level = 'hidden';
       return;
     }
@@ -257,7 +259,10 @@ export class Snapshot {
         if (dx || dy) reveal.push({ action: 'scroll', target: a.ref, dx, dy });
         cur = { ...cur, x: cur.x - dx, y: cur.y - dy };
       }
-      if (!intersect(cur, this.viewport)) {
+      // A sliver at the edge (under 8 px and under half the element) counts as off screen.
+      const seen = intersect(cur, this.viewport);
+      const sliver = seen && ((seen.h < 8 && seen.h < cur.h / 2) || (seen.w < 8 && seen.w < cur.w / 2));
+      if (!seen || sliver) {
         const [sx, sy, sw, sh] = (
           this.root.getAttribute(ATTR.pageScroll) ?? `0,0,${this.viewport.w},${this.viewport.h}`
         )
@@ -289,6 +294,26 @@ export class Snapshot {
     }
     n.level = reveal.length ? 'reachable' : 'visible';
     if (reveal.length) n.reveal = reveal;
+  }
+
+  /** An expand/open target that is itself off screen must be revealed first. */
+  #chainReveals(): void {
+    for (const n of this.nodes) {
+      for (let guard = 0; guard < 5; guard++) {
+        const first = n.reveal?.[0];
+        if (!first || (first.action !== 'expand' && first.action !== 'open')) break;
+        const t = this.byRef.get(first.target);
+        if (!t || t.level === 'visible') break;
+        if (t.level === 'hidden') {
+          n.level = 'hidden';
+          n.reveal = undefined;
+          break;
+        }
+        const before = t.reveal ?? [];
+        n.reveal = [...before, ...n.reveal!];
+        if (before[0]?.action !== 'expand' && before[0]?.action !== 'open') break;
+      }
+    }
   }
 
   // ---------- pre-map: sections ----------

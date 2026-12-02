@@ -1,0 +1,172 @@
+// Live sessions: one browser page (or, later, desktop window) per session, with its
+// latest snapshot, console logs, and network log.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Browser, BrowserContext, Page } from '@playwright/test';
+import { detectBrowsers } from '../config/index.ts';
+import type { Driver } from '../driver/index.ts';
+import { BrowserDriver } from '../driver-browser/index.ts';
+import { PbError } from '../registry/index.ts';
+import { Snapshot } from '../snapshot/index.ts';
+
+export interface LogEntry {
+  at: number;
+  type: string;
+  text: string;
+}
+
+export interface NetEntry {
+  at: number;
+  method: string;
+  url: string;
+  status?: number;
+  type: string;
+  failed?: string;
+}
+
+export interface Session {
+  id: string;
+  kind: 'browser' | 'desktop';
+  driver: Driver;
+  page?: Page;
+  context?: BrowserContext;
+  browser?: Browser;
+  /** Latest snapshot. Refs from it are valid until the next one. */
+  last?: Snapshot;
+  lastFile?: string;
+  snaps: number;
+  logs: LogEntry[];
+  network: NetEntry[];
+  startedAt: string;
+}
+
+export interface StartOptions {
+  url?: string;
+  headed?: boolean;
+  channel?: string;
+  width?: number;
+  height?: number;
+}
+
+const MAX_LOG = 500;
+
+export class SessionManager {
+  readonly sessions = new Map<string, Session>();
+  current?: string;
+  #n = 0;
+  readonly cwd: string;
+
+  constructor(cwd = process.cwd()) {
+    this.cwd = cwd;
+  }
+
+  /** Add a session for a driver someone else created (desktop drivers, tests). */
+  adopt(driver: Driver, extra: Partial<Session> = {}): Session {
+    const id = `s${++this.#n}`;
+    const s: Session = {
+      id,
+      kind: driver.kind,
+      driver,
+      snaps: 0,
+      logs: [],
+      network: [],
+      startedAt: new Date().toISOString(),
+      ...extra,
+    };
+    this.sessions.set(id, s);
+    this.current = id;
+    return s;
+  }
+
+  async startBrowser(o: StartOptions = {}): Promise<Session> {
+    const { chromium } = await import('@playwright/test');
+    const found = detectBrowsers()[0];
+    const channel =
+      o.channel ??
+      process.env.PLAYBLOCKS_CHANNEL ??
+      (found && found.channel !== 'chromium' ? found.channel : undefined);
+    const browser = await chromium.launch({ headless: !o.headed, channel });
+    const context = await browser.newContext({
+      viewport: { width: o.width ?? 1280, height: o.height ?? 720 },
+    });
+    const page = await context.newPage();
+    const s = this.adopt(new BrowserDriver(page), { page, context, browser });
+    page.on('console', (m) => {
+      s.logs.push({ at: Date.now(), type: m.type(), text: m.text().slice(0, 1000) });
+      if (s.logs.length > MAX_LOG) s.logs.shift();
+    });
+    page.on('pageerror', (e) =>
+      s.logs.push({ at: Date.now(), type: 'pageerror', text: e.message.slice(0, 1000) }),
+    );
+    page.on('requestfinished', async (r) => {
+      const res = await r.response().catch(() => null);
+      s.network.push({
+        at: Date.now(),
+        method: r.method(),
+        url: r.url(),
+        status: res?.status(),
+        type: r.resourceType(),
+      });
+      if (s.network.length > MAX_LOG) s.network.shift();
+    });
+    page.on('requestfailed', (r) => {
+      s.network.push({
+        at: Date.now(),
+        method: r.method(),
+        url: r.url(),
+        type: r.resourceType(),
+        failed: r.failure()?.errorText,
+      });
+    });
+    if (o.url) await page.goto(o.url);
+    return s;
+  }
+
+  get(id?: string): Session {
+    const key = id ?? this.current;
+    const s = key ? this.sessions.get(key) : undefined;
+    if (!s) {
+      throw new PbError('E_STATE', id ? `no session "${id}"` : 'no session is running', {
+        fix: 'start one with: playblocks session start',
+        candidates: [...this.sessions.keys()],
+      });
+    }
+    return s;
+  }
+
+  /** Capture a snapshot, keep it as the session's latest, and save it to disk. */
+  async snap(s: Session): Promise<Snapshot> {
+    const file = await s.driver.snapshot();
+    const snap = new Snapshot(file);
+    s.last = snap;
+    s.snaps++;
+    const dir = join(this.cwd, '.playblocks', 'snapshots');
+    mkdirSync(dir, { recursive: true });
+    s.lastFile = join(dir, `${s.id}-${s.snaps}.json`);
+    writeFileSync(s.lastFile, JSON.stringify(file));
+    return snap;
+  }
+
+  async stop(id?: string): Promise<string> {
+    const s = this.get(id);
+    this.sessions.delete(s.id);
+    if (this.current === s.id) this.current = [...this.sessions.keys()].at(-1);
+    if (s.browser) await s.browser.close().catch(() => {});
+    else await s.driver.close().catch(() => {});
+    return s.id;
+  }
+
+  async stopAll(): Promise<void> {
+    for (const id of [...this.sessions.keys()]) await this.stop(id);
+  }
+
+  list(): { id: string; kind: string; url?: string; current: boolean; startedAt: string }[] {
+    return [...this.sessions.values()].map((s) => ({
+      id: s.id,
+      kind: s.kind,
+      url: s.page?.url(),
+      current: s.id === this.current,
+      startedAt: s.startedAt,
+    }));
+  }
+}

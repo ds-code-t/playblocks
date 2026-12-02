@@ -1,0 +1,74 @@
+import type { RevealAction, SnapshotFile } from '../snapshot/index.ts';
+
+export type ActionName =
+  | 'click'
+  | 'dblclick'
+  | 'rightclick'
+  | 'hover'
+  | 'focus'
+  | 'type'
+  | 'clear'
+  | 'fill'
+  | 'press'
+  | 'select'
+  | 'check'
+  | 'uncheck'
+  | 'scroll'
+  | 'upload';
+
+/** Actions a person can do. Everything else (fill) is control tier. */
+export const HUMAN_ACTIONS: ReadonlySet<ActionName> = new Set<ActionName>([
+  'click',
+  'dblclick',
+  'rightclick',
+  'hover',
+  'focus',
+  'type',
+  'clear',
+  'press',
+  'select',
+  'check',
+  'uncheck',
+  'scroll',
+  'upload',
+]);
+
+export const ACTION_NAMES: readonly ActionName[] = [...HUMAN_ACTIONS, 'fill'];
+
+export interface Action {
+  name: ActionName;
+  /** Text to type or fill. */
+  text?: string;
+  /** Key or chord for press, e.g. "Enter" or "Control+A". */
+  key?: string;
+  /** Option labels for select. */
+  values?: string[];
+  dx?: number;
+  dy?: number;
+  files?: string[];
+}
+
+export type WaitCondition =
+  | { ms: number }
+  | { text: string; gone?: boolean }
+  | { load: 'load' | 'domcontentloaded' | 'networkidle' };
+
+/**
+ * One interface for every target (browser pages, desktop windows). Drivers produce
+ * snapshot input and perform actions; querying, human view, and identity live in
+ * the snapshot engine.
+ */
+export interface Driver {
+  readonly kind: 'browser' | 'desktop';
+  /** Capture the canonical tree with capture attributes. Refs stay valid until the next snapshot. */
+  snapshot(): Promise<SnapshotFile>;
+  /** Count live matches of a native locator (CSS or XPath for browsers, native path for desktops). */
+  find(locator: string): Promise<number>;
+  /** Act on an element by ref from the latest snapshot. */
+  act(ref: string, action: Action): Promise<void>;
+  /** Perform reveal actions the way a person would. */
+  reveal(steps: RevealAction[]): Promise<void>;
+  wait(cond: WaitCondition, timeoutMs?: number): Promise<void>;
+  screenshot(opts?: { fullPage?: boolean }): Promise<Buffer>;
+  close(): Promise<void>;
+}

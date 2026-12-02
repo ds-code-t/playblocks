@@ -144,7 +144,7 @@ export function query(snap: Snapshot, q: string, opts: QueryOptions = {}): Match
     nodes.filter((n) => allowed.has(n) && (!opts.level || n.level === opts.level)).map(toMatch);
   const s = q.trim();
   const els = (list: Element[]) => list.map((e) => snap.byEl.get(e)).filter((n): n is SNode => !!n);
-  if (/^n\d+$|^[a-z]\d+$/.test(s) && snap.byRef.has(s)) return keep([snap.node(s)]);
+  if (/^(f\d+)?n\d+$/.test(s) && snap.byRef.has(s)) return keep([snap.node(s)]);
   if (s.startsWith('ref=')) return keep([snap.node(s.slice(4))]);
   if (s.startsWith('css=') || s.startsWith('css:')) {
     try {

@@ -169,6 +169,15 @@ Done when: fixture snapshots cover each level, reveal actions, label matching, i
 
 Done when: an agent can open a page, snap it, find an element that starts off screen, reveal it, and act on it through both the CLI and MCP, and human-mode filtering is verified.
 
+### Phase 7 detailed scope
+
+- `driver` module (library side): the driver interface (`snapshot`, `find`, `act`, `wait`, `screenshot`, `close`), shared action names, and the in-page capture script that serializes the flat tree (shadow roots flattened, same-origin and cross-origin frames stitched with offsets) with all `data-pb-*` capture attributes, five-point hit tests, colors, scroll state, and current values (password values masked). Refs live in an in-page map, so capturing never changes the page's DOM.
+- `driver-browser` module (library side): the Playwright driver. Human-tier actions use real mouse and keyboard input (click, double click, right click, hover, type, press, scroll with the wheel, select, check, uncheck); `fill` is control tier. Acting on a stale ref replays the element's identity in a fresh snapshot once before failing with `E_STALE_REF`.
+- `agent` module (workbench side): sessions (start, stop, list), and the agent operations `open`, `snap`, `find`, `act`, `reveal`, `wait`, `screenshot`, `eval`, `cdp`, `network`, and `logs`, each tagged once. `reveal` performs the snapshot's reveal actions as a person would (wheel scroll, click to expand or open, window resize, Escape to dismiss) and confirms the element is visible. `act` reveals automatically. Snapshots are saved under `.playblocks/snapshots/` for offline queries.
+- Sessions live in a session host. The CLI forwards session operations to a local host process (`playblocks host`, started on demand, bound to 127.0.0.1 with a random token stored in `.playblocks/host.json`); the MCP server and, later, the Workbench host sessions in their own process. Operations declare `host: 'session'` so every surface routes them the same way.
+- `mcp` module (workbench side): `playblocks mcp [--human]`, an MCP server over stdio (JSON-RPC 2.0, no SDK dependency) whose tools are the registry filtered by the MCP surface; parameters become JSON Schema, replies are the envelope.
+- End-to-end tests against a local page: through the CLI and through MCP, open, snap, find an off-screen button (reachable with reveal actions), reveal it, click it, and see the result; a human-mode MCP server lists no control operations and refuses them.
+
 ## Phase 8: Windows driver
 
 - Windows UI Automation driver behind the same interface, as an optional install with a swappable backend.

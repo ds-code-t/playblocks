@@ -1,0 +1,200 @@
+// In-page capture: serializes the flat tree (shadow roots flattened) into canonical
+// markup with data-pb-* capture attributes. It never changes the page's DOM: refs
+// are kept in a map on window under Symbol.for('playblocks.refs').
+//
+// This function runs inside the page (Playwright serializes it with toString), so it
+// must not reference anything outside its own body.
+
+export interface CaptureOptions {
+  /** Ref prefix for this frame, e.g. "" for the top frame, "f1" for the first child frame. */
+  prefix: string;
+  /** Offset of this frame's viewport inside the top viewport. */
+  offsetX: number;
+  offsetY: number;
+  /** Maximum elements that get a five-point hit test. */
+  maxHits: number;
+}
+
+export interface CaptureResult {
+  html: string;
+  viewport: { width: number; height: number };
+  url: string;
+  title: string;
+  count: number;
+}
+
+export function capturePage(opts: CaptureOptions): CaptureResult {
+  const w = window as any;
+  const key = Symbol.for('playblocks.refs');
+  const store = { byRef: new Map<string, Element>(), byEl: new WeakMap<Element, string>() };
+  w[key] = store;
+  let n = 0;
+  let hits = 0;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
+  const KEEP_ATTR =
+    /^(id|class|name|type|role|href|alt|title|placeholder|for|lang|dir|tabindex|hidden|disabled|readonly|required|multiple|size|open|selected|checked|aria-[\w-]+|data-(?!pb-)[\w-]+|value|min|max|step|maxlength|pattern|autocomplete|src|action|method|target|rel|scope|colspan|rowspan|contenteditable|draggable|label)$/i;
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const escA = (s: string) => esc(s).replace(/"/g, '&quot;');
+  const r1 = (x: number) => Math.round(x * 10) / 10;
+  const rgb = (c: string) => {
+    const m = c.match(/rgba?\(([^)]+)\)/);
+    if (!m) return undefined;
+    const p = m[1]
+      .split(/[ ,/]+/)
+      .filter(Boolean)
+      .map(Number);
+    return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+  };
+  const effectiveBg = (el: Element | null): string => {
+    for (let e = el; e; e = e.parentElement) {
+      const c = rgb(getComputedStyle(e).backgroundColor);
+      if (c && c.a > 0.5) return `${c.r},${c.g},${c.b}`;
+    }
+    return '255,255,255';
+  };
+  const isOverlay = (el: Element) => el.hasAttribute('data-pb-overlay');
+
+  const hitTest = (el: Element, b: DOMRect): { count: number; tested: number; cover?: Element } => {
+    const pts: [number, number][] = [
+      [b.left + b.width / 2, b.top + b.height / 2],
+      [b.left + Math.min(3, b.width / 4), b.top + Math.min(3, b.height / 4)],
+      [b.right - Math.min(3, b.width / 4), b.top + Math.min(3, b.height / 4)],
+      [b.left + Math.min(3, b.width / 4), b.bottom - Math.min(3, b.height / 4)],
+      [b.right - Math.min(3, b.width / 4), b.bottom - Math.min(3, b.height / 4)],
+    ];
+    let count = 0;
+    let tested = 0;
+    let cover: Element | undefined;
+    for (const [x, y] of pts) {
+      if (x < 0 || y < 0 || x >= vw || y >= vh) continue;
+      tested++;
+      let top = document.elementFromPoint(x, y);
+      while (top?.shadowRoot) {
+        const inner = top.shadowRoot.elementFromPoint(x, y);
+        if (!inner || inner === top) break;
+        top = inner;
+      }
+      if (!top) continue;
+      let inside = false;
+      for (
+        let t: Node | null = top;
+        t;
+        t = (t as Element).assignedSlot ?? t.parentNode ?? (t as ShadowRoot).host ?? null
+      ) {
+        if (t === el) {
+          inside = true;
+          break;
+        }
+      }
+      if (inside) count++;
+      else if (!cover && !isOverlay(top)) cover = top;
+    }
+    return { count, tested, cover };
+  };
+
+  const covers = new Map<string, Element>();
+
+  const ser = (el: Element, out: string[], hiddenAncestor: boolean) => {
+    if (SKIP.has(el.tagName) || isOverlay(el)) return;
+    const ref = `${opts.prefix}n${n++}`;
+    store.byRef.set(ref, el);
+    store.byEl.set(el, ref);
+    const tag = el.tagName.toLowerCase();
+    const cs = getComputedStyle(el);
+    const parts: string[] = [`<${tag} data-pb-id="${ref}"`];
+    for (const a of Array.from(el.attributes)) {
+      if (!KEEP_ATTR.test(a.name)) continue;
+      let v = a.value;
+      if (a.name === 'value' && (el as HTMLInputElement).type === 'password') v = '******';
+      if (a.name === 'src' && v.startsWith('data:')) v = 'data:…';
+      parts.push(` ${a.name}="${escA(v.slice(0, 500))}"`);
+    }
+    const displayNone = cs.display === 'none';
+    if (displayNone) parts.push(' data-pb-display="none"');
+    if (cs.visibility === 'hidden' || cs.visibility === 'collapse' || Number(cs.opacity) === 0)
+      parts.push(' data-pb-hidden="1"');
+    const hidden = hiddenAncestor || displayNone;
+    const b = el.getBoundingClientRect();
+    if (!hidden && (b.width > 0 || b.height > 0)) {
+      parts.push(
+        ` data-pb-box="${r1(b.left + opts.offsetX)},${r1(b.top + opts.offsetY)},${r1(b.width)},${r1(b.height)}"`,
+      );
+      const ov = cs.overflowY !== 'visible' ? cs.overflowY : cs.overflowX;
+      if (ov !== 'visible' && tag !== 'html' && tag !== 'body') {
+        parts.push(` data-pb-ov="${ov}"`);
+        parts.push(
+          ` data-pb-scroll="${r1(el.scrollLeft)},${r1(el.scrollTop)},${el.scrollWidth},${el.scrollHeight},${el.clientWidth},${el.clientHeight}"`,
+        );
+      }
+      const ownText = Array.from(el.childNodes).some((c) => c.nodeType === 3 && (c.textContent ?? '').trim());
+      if (ownText) {
+        const fg = rgb(cs.color);
+        if (fg) parts.push(` data-pb-fg="${fg.r},${fg.g},${fg.b}" data-pb-bg="${effectiveBg(el)}"`);
+      }
+      const inView = b.right > 0 && b.bottom > 0 && b.left < vw && b.top < vh;
+      const interesting =
+        ownText ||
+        /^(a|button|input|select|textarea|img|summary|label|option)$/.test(tag) ||
+        el.hasAttribute('role');
+      if (inView && interesting && hits < opts.maxHits && b.width >= 1 && b.height >= 1) {
+        hits++;
+        const h = hitTest(el, b);
+        // Only report a hit count when at least one point was inside the viewport.
+        if (h.tested) parts.push(` data-pb-hit="${h.count}"`);
+        if (h.tested && !h.count && h.cover) {
+          covers.set(ref, h.cover);
+          parts.push(`\u0001${ref}\u0001`);
+        }
+      }
+    }
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+      const f = el as HTMLInputElement;
+      if (f.type === 'checkbox' || f.type === 'radio') parts.push(` data-pb-checked="${f.checked}"`);
+      else if (tag === 'select') {
+        const s = el as HTMLSelectElement;
+        parts.push(` data-pb-value="${escA(s.selectedOptions[0]?.textContent?.trim() ?? '')}"`);
+      } else
+        parts.push(
+          ` data-pb-value="${escA(f.type === 'password' && f.value ? '******' : f.value.slice(0, 500))}"`,
+        );
+    }
+    if (document.activeElement === el) parts.push(' data-pb-focused="1"');
+    if (tag === 'iframe') parts.push(` data-pb-frame="${ref}"`);
+    if (tag === 'html') {
+      const se = document.scrollingElement ?? document.documentElement;
+      parts.push(
+        ` data-pb-page-scroll="${r1(window.scrollX)},${r1(window.scrollY)},${se.scrollWidth},${se.scrollHeight}"`,
+      );
+    }
+    parts.push('>');
+    out.push(parts.join(''));
+    const kids: Node[] = el.shadowRoot ? Array.from(el.shadowRoot.childNodes) : Array.from(el.childNodes);
+    for (const c of kids) serNode(c, out, hidden);
+    if (!/^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/.test(tag))
+      out.push(`</${tag}>`);
+  };
+
+  const serNode = (c: Node, out: string[], hidden: boolean) => {
+    if (c.nodeType === 3) out.push(esc(c.textContent ?? ''));
+    else if (c.nodeType === 1) {
+      const e = c as Element;
+      if (e.tagName === 'SLOT') {
+        const assigned = (e as HTMLSlotElement).assignedNodes();
+        const list = assigned.length ? assigned : Array.from(e.childNodes);
+        for (const a of list) serNode(a, out, hidden);
+      } else ser(e, out, hidden);
+    }
+  };
+
+  const out: string[] = [];
+  ser(document.documentElement, out, false);
+  // Name the element covering each covered element, now that every element has a ref.
+  const html = out.join('').replace(/\u0001([^\u0001]+)\u0001/g, (_m, ref: string) => {
+    let c: Element | null = covers.get(ref) ?? null;
+    while (c && !store.byEl.get(c)) c = c.parentElement;
+    return c ? ` data-pb-cover="${store.byEl.get(c)}"` : '';
+  });
+  return { html, viewport: { width: vw, height: vh }, url: location.href, title: document.title, count: n };
+}

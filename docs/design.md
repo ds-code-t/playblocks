@@ -345,3 +345,15 @@ Decisions made while building, recorded here so they stay reviewable.
 - Text matching in descriptions is exact (case-insensitive, whitespace-normalized) against the name, label, text, or value; `containing` switches to substring. Without an ordinal, `near` returns the nearest element only.
 - XPath is a documented subset implemented in the module (linkedom has no XPath).
 - Visual identity matches tag and text, then the nearest box within 40 px when it is clearly the closest.
+
+### Phase 7: browser driver, agent operations, MCP
+
+- The capture script runs in the page and keeps refs in a map on `window` under `Symbol.for('playblocks.refs')`; it never adds attributes to the live DOM. Shadow roots are flattened (slots replaced by their assigned nodes). Child frames are captured separately with their offsets and stitched inside their `<iframe>` as `<pb-frame>`/`<pb-body>`; their refs are prefixed (`f1n3`). Password values are always captured as `******`. Elements marked `data-pb-overlay` (PlayBlocks' own injected UI) are skipped, so overlays never appear in snapshots or the human view.
+- A hit count is written only when at least one of the five points falls inside the viewport. A sliver at the viewport edge (under 8 px and under half the element) counts as off screen, so it gets a scroll reveal.
+- Reveal steps that expand or open a target that is itself off screen are prefixed with that target's own reveal steps. `reveal` repeats up to four rounds, because expanding can push content below the fold.
+- Page scrolling uses the mouse wheel with the pointer at the viewport's top-left corner, so a scroll container under the cursor does not take the scroll. `dismiss` presses Escape. `resize` sets the viewport size.
+- `act` refuses non-human actions (`fill`) in human mode with `E_TIER`. If the page changed after the snapshot, `act` replays the element's identity once in a fresh snapshot before failing.
+- Operations carry `host: 'session'` when they need live sessions. The CLI forwards them to a session host process (`playblocks host serve`), started on demand, listening on 127.0.0.1 with a random token in `.playblocks/host.json`, and stopping after 30 idle minutes without sessions. MCP holds sessions in its own process.
+- The MCP server is implemented directly on JSON-RPC 2.0 over stdio (no SDK dependency). Tool names use underscores (`records_list`). Read options (`fields`, `where`, `limit`, `next`, `budget`) are accepted as extra tool arguments.
+- `snap` returns a header item followed by one outline line per item, so `limit` and `budget` trim it naturally.
+- Listing operations (`ops`, `run`) loads every module; any other command loads only the module that owns it. A unit test checks that every operation prefix has an owner.

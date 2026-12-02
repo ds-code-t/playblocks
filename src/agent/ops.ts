@@ -1,0 +1,371 @@
+// Agent operations over live sessions. Each is defined once and tagged; surfaces filter.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { type Action, type ActionName, ACTION_NAMES, HUMAN_ACTIONS } from '../driver/index.ts';
+import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../registry/index.ts';
+import {
+  identityOf,
+  outline,
+  query,
+  queryOne,
+  replay,
+  revealText,
+  type Snapshot,
+  type SNode,
+} from '../snapshot/index.ts';
+import type { Session, SessionManager } from './sessions.ts';
+
+const HUMAN_READ: OpTags = {
+  input: ['human', 'control'],
+  view: ['human', 'full'],
+  on: ['cli', 'mcp', 'gui'],
+  effect: 'read',
+};
+const HUMAN_WRITE: OpTags = { ...HUMAN_READ, effect: 'write' };
+const CONTROL_READ: OpTags = {
+  input: ['control'],
+  view: ['full'],
+  on: ['cli', 'mcp', 'gui'],
+  effect: 'read',
+};
+const CONTROL_WRITE: OpTags = { ...CONTROL_READ, effect: 'write' };
+
+const sessionParam = { session: { type: 'string', desc: 'session id (default: current)' } } as const;
+
+export function sessionsOf(ctx: OpContext): SessionManager {
+  const m = ctx.services.sessions as SessionManager | undefined;
+  if (!m) throw new PbError('E_STATE', 'this surface has no session host');
+  return m;
+}
+
+function brief(n: SNode): string {
+  let s = `${n.ref} ${n.role === 'generic' ? 'text' : n.role} ${JSON.stringify((n.name || n.text).slice(0, 60))}`;
+  if (n.level === 'reachable' && n.reveal) s += ` ~${revealText(n.reveal)}`;
+  if (n.level === 'hidden') s += ' !hidden';
+  return s;
+}
+
+/** Find one element: a ref from the latest snapshot, or any query on a fresh snapshot. */
+async function locate(
+  m: SessionManager,
+  s: Session,
+  target: string,
+  mode: 'human' | 'full',
+): Promise<{ snap: Snapshot; node: SNode }> {
+  const isRef = /^(f\d+)?n\d+$/.test(target);
+  const snap = isRef && s.last ? s.last : await m.snap(s);
+  const match = queryOne(snap, target, { mode });
+  return { snap, node: snap.node(match.ref) };
+}
+
+/**
+ * Perform reveal actions, re-snapshot, and find the same element again. Revealing can
+ * uncover new steps (expanding a section can push content below the fold), so this
+ * repeats a few times.
+ */
+async function revealNode(
+  m: SessionManager,
+  s: Session,
+  snap: Snapshot,
+  node: SNode,
+): Promise<{ snap: Snapshot; node: SNode; did: string }> {
+  const did: string[] = [];
+  let cur = { snap, node };
+  for (let round = 0; round < 4; round++) {
+    if (cur.node.level === 'visible' || !cur.node.reveal) return { ...cur, did: did.join(', ') };
+    const id = identityOf(cur.snap, cur.node.ref);
+    await s.driver.reveal(cur.node.reveal);
+    did.push(revealText(cur.node.reveal));
+    const fresh = await m.snap(s);
+    cur = { snap: fresh, node: fresh.node(replay(fresh, id).ref) };
+  }
+  if (cur.node.level === 'visible') return { ...cur, did: did.join(', ') };
+  throw new PbError('E_STATE', `${node.ref} is still not visible after: ${did.join(', ')}`, {
+    fix: cur.node.reveal ? `try: ${revealText(cur.node.reveal)}` : undefined,
+  });
+}
+
+export const sessionStart = defineOp({
+  name: 'session.start',
+  summary: 'Start a browser session (optionally open a URL)',
+  tags: HUMAN_WRITE,
+  host: 'session',
+  params: {
+    url: { type: 'string', pos: 0 },
+    headed: { type: 'boolean' },
+    channel: { type: 'string' },
+    width: { type: 'number' },
+    height: { type: 'number' },
+  },
+  async run(i: { url?: string; headed?: boolean; channel?: string; width?: number; height?: number }, ctx) {
+    const s = await sessionsOf(ctx).startBrowser(i);
+    return { session: s.id, url: s.page?.url() };
+  },
+});
+
+export const sessionStop = defineOp({
+  name: 'session.stop',
+  summary: 'Stop a session (or all with --all)',
+  tags: HUMAN_WRITE,
+  host: 'session',
+  params: { ...sessionParam, all: { type: 'boolean' } },
+  async run(i: { session?: string; all?: boolean }, ctx) {
+    const m = sessionsOf(ctx);
+    if (i.all) {
+      const n = m.sessions.size;
+      await m.stopAll();
+      return { stopped: n };
+    }
+    return { stopped: await m.stop(i.session) };
+  },
+});
+
+export const sessionList = defineOp({
+  name: 'session.list',
+  summary: 'List sessions',
+  tags: HUMAN_READ,
+  host: 'session',
+  run: (_i, ctx) => sessionsOf(ctx).list(),
+});
+
+export const open = defineOp({
+  name: 'open',
+  summary: 'Go to a URL in the session',
+  tags: HUMAN_WRITE,
+  host: 'session',
+  params: { url: { type: 'string', required: true, pos: 0 }, ...sessionParam },
+  async run(i: { url: string; session?: string }, ctx) {
+    const m = sessionsOf(ctx);
+    const s = m.sessions.size ? m.get(i.session) : await m.startBrowser();
+    if (!s.page) throw new PbError('E_UNSUPPORTED', 'open works on browser sessions');
+    const res = await s.page.goto(i.url);
+    return { session: s.id, url: s.page.url(), status: res?.status(), title: await s.page.title() };
+  },
+});
+
+export const snap = defineOp({
+  name: 'snap',
+  summary: 'Snapshot the session: compact outline (human mode: visible and reachable only)',
+  tags: HUMAN_READ,
+  host: 'session',
+  params: { ...sessionParam, max: { type: 'number', desc: 'maximum outline lines' } },
+  async run(i: { session?: string; max?: number }, ctx) {
+    const m = sessionsOf(ctx);
+    const s = m.get(i.session);
+    const sn = await m.snap(s);
+    const c = sn.levelCounts();
+    const head = {
+      url: sn.file.meta?.url,
+      title: sn.file.meta?.title,
+      file: relative(ctx.cwd, s.lastFile!),
+      visible: c.visible,
+      reachable: c.reachable,
+      ...(ctx.mode === 'full' ? { hidden: c.hidden } : {}),
+    };
+    return [head, ...outline(sn, { mode: ctx.mode, max: i.max }).split('\n')];
+  },
+});
+
+export const find = defineOp({
+  name: 'find',
+  summary:
+    'Find elements by description, role=, text=, css=, or XPath (reachable ones include reveal actions)',
+  tags: HUMAN_READ,
+  host: 'session',
+  params: { q: { type: 'string', required: true, pos: 0 }, ...sessionParam },
+  async run(i: { q: string; session?: string }, ctx) {
+    const m = sessionsOf(ctx);
+    const sn = await m.snap(m.get(i.session));
+    return query(sn, i.q, { mode: ctx.mode }).map((x) => brief(sn.node(x.ref)));
+  },
+});
+
+export const reveal = defineOp({
+  name: 'reveal',
+  summary: 'Bring a reachable element into view the way a person would (scroll, expand, open, resize)',
+  tags: HUMAN_WRITE,
+  host: 'session',
+  params: { target: { type: 'string', required: true, pos: 0 }, ...sessionParam },
+  async run(i: { target: string; session?: string }, ctx) {
+    const m = sessionsOf(ctx);
+    const s = m.get(i.session);
+    const { snap: sn, node } = await locate(m, s, i.target, ctx.mode);
+    const r = await revealNode(m, s, sn, node);
+    return { ref: r.node.ref, level: r.node.level, did: r.did || 'already visible' };
+  },
+});
+
+export const act = defineOp({
+  name: 'act',
+  summary:
+    'Act on an element: click, dblclick, rightclick, hover, focus, type, clear, press, select, check, uncheck, scroll, upload (fill is control tier)',
+  tags: HUMAN_WRITE,
+  host: 'session',
+  params: {
+    action: { type: 'string', required: true, pos: 0, enum: ACTION_NAMES },
+    target: {
+      type: 'string',
+      required: true,
+      pos: 1,
+      desc: 'ref, description, or query; "page" for page-level press',
+    },
+    text: { type: 'string' },
+    key: { type: 'string' },
+    values: { type: 'strings' },
+    dx: { type: 'number' },
+    dy: { type: 'number' },
+    files: { type: 'strings' },
+    ...sessionParam,
+  },
+  async run(i: { action: ActionName; target: string; session?: string } & Omit<Action, 'name'>, ctx) {
+    if (ctx.mode === 'human' && !HUMAN_ACTIONS.has(i.action)) {
+      throw new PbError('E_TIER', `"${i.action}" is not a human action`, {
+        fix: i.action === 'fill' ? 'use type' : undefined,
+      });
+    }
+    const m = sessionsOf(ctx);
+    const s = m.get(i.session);
+    const action: Action = {
+      name: i.action,
+      text: i.text,
+      key: i.key,
+      values: i.values,
+      dx: i.dx,
+      dy: i.dy,
+      files: i.files,
+    };
+    if (i.target === 'page') {
+      await s.driver.act('page', action);
+      return { target: 'page', action: i.action };
+    }
+    const loc = await locate(m, s, i.target, ctx.mode);
+    const r = await revealNode(m, s, loc.snap, loc.node);
+    try {
+      await s.driver.act(r.node.ref, action);
+    } catch (e) {
+      if ((e as PbError).code !== 'E_STALE_REF') throw e;
+      // The page changed since the snapshot: find the element again once.
+      const fresh = await m.snap(s);
+      const again = replay(fresh, identityOf(r.snap, r.node.ref));
+      await s.driver.act(again.ref, action);
+    }
+    return { ref: r.node.ref, action: i.action, ...(r.did ? { revealed: r.did } : {}), url: s.page?.url() };
+  },
+});
+
+export const wait = defineOp({
+  name: 'wait',
+  summary: 'Wait for text to appear (or disappear with --gone), a load state, or a number of milliseconds',
+  tags: HUMAN_READ,
+  host: 'session',
+  params: {
+    text: { type: 'string', pos: 0 },
+    gone: { type: 'boolean' },
+    load: { type: 'string', enum: ['load', 'domcontentloaded', 'networkidle'] },
+    ms: { type: 'number' },
+    timeout: { type: 'number' },
+    ...sessionParam,
+  },
+  async run(
+    i: { text?: string; gone?: boolean; load?: 'load'; ms?: number; timeout?: number; session?: string },
+    ctx,
+  ) {
+    const s = sessionsOf(ctx).get(i.session);
+    const t0 = Date.now();
+    if (i.ms !== undefined) await s.driver.wait({ ms: i.ms });
+    else if (i.load) await s.driver.wait({ load: i.load }, i.timeout);
+    else if (i.text) await s.driver.wait({ text: i.text, gone: i.gone }, i.timeout);
+    else throw new PbError('E_INPUT', 'wait needs text, --load, or --ms');
+    return { waited: Date.now() - t0 };
+  },
+});
+
+export const screenshot = defineOp({
+  name: 'screenshot',
+  summary: 'Save a screenshot of what is on screen (--full for the whole page)',
+  tags: HUMAN_READ,
+  host: 'session',
+  params: { path: { type: 'string', pos: 0 }, full: { type: 'boolean' }, ...sessionParam },
+  async run(i: { path?: string; full?: boolean; session?: string }, ctx) {
+    const s = sessionsOf(ctx).get(i.session);
+    const buf = await s.driver.screenshot({ fullPage: i.full });
+    const file = i.path
+      ? join(ctx.cwd, i.path)
+      : join(ctx.cwd, '.playblocks', 'screens', `${s.id}-${Date.now()}.png`);
+    mkdirSync(join(file, '..'), { recursive: true });
+    writeFileSync(file, buf);
+    return { file: relative(ctx.cwd, file), bytes: buf.length };
+  },
+});
+
+export const evalOp = defineOp({
+  name: 'eval',
+  summary: 'Evaluate JavaScript in the page (control tier)',
+  tags: CONTROL_WRITE,
+  host: 'session',
+  params: { js: { type: 'string', required: true, pos: 0 }, ...sessionParam },
+  async run(i: { js: string; session?: string }, ctx) {
+    const s = sessionsOf(ctx).get(i.session);
+    if (!s.page) throw new PbError('E_UNSUPPORTED', 'eval works on browser sessions');
+    const fn = /^\s*(async\s*)?(\(|function\b|\w+\s*=>)/.test(i.js) ? i.js : `() => (${i.js})`;
+    const value = await s.page.evaluate(`(${fn})()`);
+    return { value };
+  },
+});
+
+export const cdp = defineOp({
+  name: 'cdp',
+  summary: 'Send a Chrome DevTools Protocol command (control tier)',
+  tags: CONTROL_WRITE,
+  host: 'session',
+  params: {
+    method: { type: 'string', required: true, pos: 0 },
+    params: { type: 'json', default: {} },
+    ...sessionParam,
+  },
+  async run(i: { method: string; params: Record<string, unknown>; session?: string }, ctx) {
+    const s = sessionsOf(ctx).get(i.session);
+    if (!s.page || !s.context) throw new PbError('E_UNSUPPORTED', 'cdp works on browser sessions');
+    const client = await s.context.newCDPSession(s.page);
+    try {
+      return await client.send(i.method as never, i.params as never);
+    } finally {
+      await client.detach().catch(() => {});
+    }
+  },
+});
+
+export const network = defineOp({
+  name: 'network',
+  summary: 'Recent network requests of the session',
+  tags: CONTROL_READ,
+  host: 'session',
+  params: { ...sessionParam },
+  run: (i: { session?: string }, ctx) => [...sessionsOf(ctx).get(i.session).network].reverse(),
+});
+
+export const logs = defineOp({
+  name: 'logs',
+  summary: 'Console messages and page errors of the session',
+  tags: CONTROL_READ,
+  host: 'session',
+  params: { ...sessionParam },
+  run: (i: { session?: string }, ctx) => [...sessionsOf(ctx).get(i.session).logs].reverse(),
+});
+
+export const ops: OpDef[] = [
+  sessionStart,
+  sessionStop,
+  sessionList,
+  open,
+  snap,
+  find,
+  reveal,
+  act,
+  wait,
+  screenshot,
+  evalOp,
+  cdp,
+  network,
+  logs,
+];

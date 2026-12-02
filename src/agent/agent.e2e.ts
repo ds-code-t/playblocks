@@ -1,0 +1,161 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { after, before, test } from 'node:test';
+import { main } from '../cli/index.ts';
+import type { Envelope } from '../registry/index.ts';
+
+const PAGE = `<!doctype html><html><head><title>Agent page</title></head><body style="margin:0">
+<h1>Agent test</h1>
+<p id="out">nothing yet</p>
+<div style="height:1800px"></div>
+<button onclick="document.getElementById('out').textContent='deep clicked'">Deep</button>
+<details><summary>More</summary><button onclick="document.getElementById('out').textContent='inside clicked'">Inside</button></details>
+<input type="hidden" value="x"><div style="display:none">secret note</div>
+<script>console.log('page ready')</script>
+</body></html>`;
+
+let url = '';
+let close: () => void;
+before(async () => {
+  const server = createServer((_q, r) => r.writeHead(200, { 'content-type': 'text/html' }).end(PAGE));
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+  close = () => server.close();
+});
+after(() => close());
+
+const BIN = join(import.meta.dirname, '..', 'cli', 'bin.ts');
+
+test('CLI: open, snap, find off screen, reveal, act; human mode filtering', async () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'pb-agent-'));
+  const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
+  try {
+    assert.ok((await cli('session', 'start', url)).ok);
+    const snap = await cli('snap');
+    const lines = snap.items as (string | Record<string, unknown>)[];
+    assert.equal((lines[0] as { title: string }).title, 'Agent page');
+    assert.ok(lines.some((l) => typeof l === 'string' && /button "Deep" ~scroll page dy=\d+/.test(l)));
+    assert.ok(!lines.some((l) => typeof l === 'string' && l.includes('secret note')));
+    const found = await cli('find', 'the "Deep" Button');
+    assert.match(String(found.items![0]), /~scroll page/);
+    const ref = String(found.items![0]).split(' ')[0];
+    const rev = await cli('reveal', ref);
+    assert.equal((rev.items![0] as { level: string }).level, 'visible');
+    const clicked = await cli('act', 'click', 'the "Deep" Button');
+    assert.ok(clicked.ok, JSON.stringify(clicked.err));
+    assert.equal((await cli('find', 'text="deep clicked"')).items?.length, 1);
+    // A collapsed section is expanded the way a person would.
+    const inside = await cli('act', 'click', 'the "Inside" Button');
+    assert.ok(inside.ok, JSON.stringify(inside.err));
+    assert.equal((await cli('find', 'text="inside clicked"')).items?.length, 1);
+    // Human mode: control ops and control actions are refused; hidden content stays out.
+    const humanEval = await cli('eval', 'document.title', '--surface', 'agent-human');
+    assert.equal(humanEval.err?.code, 'E_TIER');
+    const humanFill = await cli(
+      'act',
+      'fill',
+      'the "Deep" Button',
+      '--text',
+      'x',
+      '--surface',
+      'agent-human',
+    );
+    assert.equal(humanFill.err?.code, 'E_TIER');
+    assert.deepEqual((await cli('find', 'text=secret note', '--surface', 'agent-human')).items, []);
+    assert.equal((await cli('find', 'text=secret note', '--mode', 'full')).items?.length, 1);
+    // Full access keeps everything.
+    assert.deepEqual((await cli('eval', 'document.title')).items, [{ value: 'Agent page' }]);
+    const logs = await cli('logs');
+    assert.ok((logs.items as { text: string }[]).some((l) => l.text === 'page ready'));
+    assert.ok((await cli('screenshot')).ok);
+  } finally {
+    await cli('host', 'stop');
+  }
+});
+
+class McpClient {
+  #id = 0;
+  #waiting = new Map<number, (v: any) => void>();
+  readonly proc;
+  constructor(args: string[], cwd: string) {
+    this.proc = spawn(process.execPath, [BIN, 'mcp', ...args], { cwd, stdio: ['pipe', 'pipe', 'inherit'] });
+    createInterface({ input: this.proc.stdout }).on('line', (l) => {
+      const m = JSON.parse(l);
+      if (m.id !== undefined) this.#waiting.get(m.id)?.(m);
+    });
+  }
+  request(method: string, params: unknown = {}): Promise<any> {
+    const id = ++this.#id;
+    return new Promise((res) => {
+      this.#waiting.set(id, res);
+      this.proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+    });
+  }
+  async tool(name: string, args: Record<string, unknown> = {}): Promise<Envelope> {
+    const r = await this.request('tools/call', { name, arguments: args });
+    return JSON.parse(r.result.content[0].text);
+  }
+  close(): Promise<void> {
+    this.proc.stdin.end();
+    return new Promise((r) => this.proc.on('close', () => r()));
+  }
+}
+
+test('MCP: same flow; human-mode server lists and runs only human tools', async () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'pb-mcp-'));
+  const c = new McpClient([], cwd);
+  try {
+    const init = await c.request('initialize', {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 't', version: '1' },
+    });
+    assert.equal(init.result.serverInfo.name, 'playblocks');
+    const tools = (await c.request('tools/list')).result.tools as {
+      name: string;
+      inputSchema: { required?: string[] };
+    }[];
+    const names = tools.map((t) => t.name);
+    for (const n of ['session_start', 'open', 'snap', 'find', 'act', 'reveal', 'eval', 'cdp'])
+      assert.ok(names.includes(n), n);
+    assert.deepEqual(tools.find((t) => t.name === 'act')!.inputSchema.required, ['action', 'target']);
+    assert.ok((await c.tool('open', { url })).ok);
+    const found = await c.tool('find', { q: 'the "Deep" Button' });
+    assert.match(String(found.items![0]), /~scroll page/);
+    const rev = await c.tool('reveal', { target: String(found.items![0]).split(' ')[0] });
+    assert.equal((rev.items![0] as { level: string }).level, 'visible');
+    assert.ok((await c.tool('act', { action: 'click', target: 'the "Deep" Button' })).ok);
+    assert.equal((await c.tool('find', { q: 'text="deep clicked"' })).items?.length, 1);
+    const cdp = await c.tool('cdp', {
+      method: 'Runtime.evaluate',
+      params: { expression: '6*7', returnByValue: true },
+    });
+    assert.equal((cdp.items![0] as any).result.value, 42);
+    const limited = await c.tool('snap', { limit: 2 });
+    assert.equal(limited.items?.length, 2);
+  } finally {
+    await c.close();
+  }
+  const h = new McpClient(['--human'], cwd);
+  try {
+    await h.request('initialize', { protocolVersion: '2025-06-18', capabilities: {} });
+    const names = ((await h.request('tools/list')).result.tools as { name: string }[]).map((t) => t.name);
+    for (const n of ['eval', 'cdp', 'network', 'logs', 'records_rerun', 'call'])
+      assert.ok(!names.includes(n), n);
+    for (const n of ['open', 'snap', 'find', 'act', 'reveal']) assert.ok(names.includes(n), n);
+    assert.equal((await h.tool('eval', { js: '1' })).err?.code, 'E_UNKNOWN_OP');
+    assert.ok((await h.tool('open', { url })).ok);
+    assert.equal(
+      (await h.tool('act', { action: 'fill', target: 'the "Deep" Button', text: 'x' })).err?.code,
+      'E_TIER',
+    );
+    assert.deepEqual((await h.tool('find', { q: 'text=secret note' })).items, []);
+  } finally {
+    await h.close();
+  }
+});

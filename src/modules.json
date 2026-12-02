@@ -9,7 +9,17 @@
   },
   "cli": {
     "side": "workbench",
-    "deps": ["registry", "config", "template", "record-tools", "calls", "describe", "snapshot"]
+    "deps": [
+      "registry",
+      "config",
+      "template",
+      "record-tools",
+      "calls",
+      "describe",
+      "snapshot",
+      "agent",
+      "mcp"
+    ]
   },
   "config": {
     "side": "library",
@@ -42,5 +52,21 @@
   "snapshot": {
     "side": "library",
     "deps": ["registry", "describe"]
+  },
+  "driver": {
+    "side": "library",
+    "deps": ["snapshot"]
+  },
+  "driver-browser": {
+    "side": "library",
+    "deps": ["registry", "driver", "snapshot"]
+  },
+  "agent": {
+    "side": "workbench",
+    "deps": ["registry", "config", "driver", "driver-browser", "snapshot"]
+  },
+  "mcp": {
+    "side": "workbench",
+    "deps": ["registry", "agent"]
   }
 }

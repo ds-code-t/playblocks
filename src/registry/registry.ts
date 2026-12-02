@@ -33,6 +33,8 @@ export interface OpDef<I = any> {
   summary: string;
   tags: OpTags;
   params?: Params;
+  /** Where the op must run. "session" ops run in the process that holds live sessions. */
+  host?: 'session';
   run(input: I, ctx: OpContext): unknown;
 }
 
