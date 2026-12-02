@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- AGENTS.md principles 12 and 13: plain runs never depend on the DoltLite library (records alone feed the dashboard); plain files are the source of truth and reusable items are referenced by key, not path.
 - The project library is on by default (`PLAYBLOCKS_LIBRARY=0` or `library: false` turns it off).
 - Lit is the standard for PlayBlocks' pages: the dashboard, the Workbench, and the chat window render with Lit templates (vendored `lit.js`); the in-page overlay keeps its DOM builder so it still works on strict Trusted Types pages.
 - Database adapters for service calls: Postgres, MySQL/MariaDB, SQL Server, Oracle, and MongoDB, each loading its optional driver only when used, chosen by the endpoint URL; real Postgres and MySQL tests in CI.
