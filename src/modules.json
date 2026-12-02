@@ -75,7 +75,8 @@
       "driver-windows",
       "dashboard",
       "record-tools",
-      "steps"
+      "steps",
+      "describe"
     ]
   },
   "mcp": {

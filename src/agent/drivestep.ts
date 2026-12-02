@@ -4,11 +4,67 @@
 import type { Action } from '../driver/index.ts';
 import { defineOp, PbError } from '../registry/index.ts';
 import { query } from '../snapshot/index.ts';
-import { parseSentence, type StepAction } from '../steps/index.ts';
+import { formatDescription } from '../describe/index.ts';
+import { parseSentence, type StepAction, type Target } from '../steps/index.ts';
 import { locate, revealNode, sessionsOf } from './ops.ts';
 import type { Session, SessionManager } from './sessions.ts';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Key names a person types (enter, ctrl+a) in the driver's spelling. */
+function keyName(k: string): string {
+  const names: Record<string, string> = {
+    enter: 'Enter',
+    return: 'Enter',
+    tab: 'Tab',
+    escape: 'Escape',
+    esc: 'Escape',
+    space: 'Space',
+    backspace: 'Backspace',
+    delete: 'Delete',
+    up: 'ArrowUp',
+    down: 'ArrowDown',
+    left: 'ArrowLeft',
+    right: 'ArrowRight',
+    home: 'Home',
+    end: 'End',
+    ctrl: 'Control',
+    control: 'Control',
+    shift: 'Shift',
+    alt: 'Alt',
+    meta: 'Meta',
+    cmd: 'Meta',
+  };
+  return k
+    .split('+')
+    .map((p) => names[p.toLowerCase()] ?? p)
+    .join('+');
+}
+
+function compare(op: StepAction['op'], left: string, right: string, numeric: boolean): boolean {
+  const [ln, rn] = [Number(left), Number(right)];
+  switch (op ?? 'is') {
+    case 'is':
+    case 'equals':
+      return numeric ? ln === rn : left === right;
+    case 'contains':
+      return left.includes(right);
+    case 'starts':
+      return left.startsWith(right);
+    case 'ends':
+      return left.endsWith(right);
+    case 'matches':
+      return new RegExp(`^(?:${right})$`).test(left);
+    case 'gt':
+      return ln > rn;
+    case 'gte':
+      return ln >= rn;
+    case 'lt':
+      return ln < rn;
+    case 'lte':
+      return ln <= rn;
+  }
+}
 
 /** Run one sentence on a session through its driver. Returns saved values. */
 export async function runOnDriver(
@@ -23,39 +79,70 @@ export async function runOnDriver(
   const done: string[] = [];
   const saved: Record<string, string> = {};
   let prev: string | undefined;
-  const desc = (a: StepAction): string => {
-    if (!a.target) throw new PbError('E_INPUT', `"${a.verb}" needs an element`);
-    if ('it' in a.target) {
+  // A leading context phrase ("in the X Table, ...") scopes the rest of the sentence.
+  let scope: string | undefined;
+  const words = (t: Target): string => {
+    if ('it' in t) {
       if (!prev) throw new PbError('E_INPUT', '"it" has nothing to refer to');
       return prev;
     }
-    // Back to words for the snapshot query (the grammar keeps the structure).
-    const d = a.target;
-    prev = [
-      'the',
-      d.ordinal === -1 ? 'last' : d.ordinal ? `${d.ordinal}th` : '',
-      ...d.states,
-      d.text !== undefined && d.exact ? JSON.stringify(d.text) : '',
-      d.category ?? '',
-      d.text !== undefined && !d.exact ? `containing ${JSON.stringify(d.text)}` : '',
-    ]
-      .filter(Boolean)
-      .join(' ');
+    // The description written back in words, context and all; the snapshot query reads it.
+    const d = formatDescription({ ...t, every: false });
+    return scope ? `${scope} >> ${d}` : d;
+  };
+  const desc = (a: StepAction): string => {
+    if (!a.target) throw new PbError('E_INPUT', `"${a.verb}" needs an element`);
+    prev = words(a.target);
     return prev;
   };
-  const target = async (a: StepAction) => {
-    const loc = await locate(m, s, desc(a), mode);
+  const target = async (q: string) => {
+    const loc = await locate(m, s, q, mode);
     return (await revealNode(m, s, loc.snap, loc.node)).node;
   };
   const act = async (a: StepAction, action: Action) => {
-    const n = await target(a);
+    const q = desc(a);
+    if (a.target && !('it' in a.target) && a.target.every) {
+      const refs = query(await m.snap(s), q, { mode }).map((h) => h.ref);
+      if (!refs.length) throw new PbError('E_NOT_FOUND', `nothing matches ${q}`);
+      for (const ref of refs.reverse()) await m.input(s, () => s.driver.act(ref, action));
+      return;
+    }
+    const n = await target(q);
     await m.input(s, () => s.driver.act(n.ref, action));
+  };
+  const until = async (what: string, ok: () => Promise<boolean>) => {
+    const end = Date.now() + timeout;
+    for (;;) {
+      if (await ok()) return;
+      if (Date.now() > end) throw new PbError('E_ASSERT', what);
+      await sleep(200);
+    }
+  };
+  const browserOnly = (verb: string) => {
+    if (!s.page)
+      throw new PbError(
+        'E_UNSUPPORTED',
+        `"${verb}" needs a browser session; this is a ${s.kind ?? 'desktop'} session`,
+      );
+    return s.page;
   };
   for (const a of plan.actions) {
     switch (a.verb) {
       case 'navigate':
-        if (!s.page) throw new PbError('E_UNSUPPORTED', 'navigate needs a browser session');
-        await s.page.goto(a.value!);
+        await browserOnly('navigate').goto(a.value!);
+        break;
+      case 'back':
+        await browserOnly('go back').goBack();
+        break;
+      case 'forward':
+        await browserOnly('go forward').goForward();
+        break;
+      case 'reload':
+        await browserOnly('reload').reload();
+        break;
+      case 'context':
+        scope = words(a.target!);
+        prev = undefined;
         break;
       case 'click':
       case 'dblclick':
@@ -69,19 +156,25 @@ export async function runOnDriver(
       case 'enter':
         await act(a, { name: mode === 'full' ? 'fill' : 'type', text: a.value });
         break;
+      case 'type':
+        await m.input(s, () => s.driver.act('page', { name: 'type', text: a.value }));
+        break;
       case 'overwrite':
         await act(a, { name: 'clear' });
         await act(a, { name: mode === 'full' ? 'fill' : 'type', text: a.value });
         break;
       case 'select':
-        await act(a, { name: 'select', values: [a.value!] });
+        await act(a, { name: 'select', values: a.values ?? [a.value!] });
         break;
       case 'press':
-        if (a.target) await act(a, { name: 'press', key: a.value });
-        else await m.input(s, () => s.driver.act('page', { name: 'press', key: a.value }));
+        for (let k = 0; k < (a.times ?? 1); k++)
+          for (const key of a.value!.trim().split(/\s+/).map(keyName)) {
+            if (a.target) await act(a, { name: 'press', key });
+            else await m.input(s, () => s.driver.act('page', { name: 'press', key }));
+          }
         break;
       case 'scroll':
-        if (a.target) await target(a);
+        if (a.target) await target(desc(a));
         else
           await m.input(s, () =>
             s.driver.act('page', { name: 'scroll', dy: (a.direction === 'up' ? -1 : 1) * (a.amount ?? 600) }),
@@ -95,66 +188,125 @@ export async function runOnDriver(
           await sleep(a.ms);
           break;
         }
-        const d = desc(a);
-        const end = Date.now() + timeout;
+        const d = a.loading ? 'css=[aria-busy="true"], [role="progressbar"], .loading, .spinner' : desc(a);
+        const gone = a.loading || a.gone;
+        const end = Date.now() + (a.timeout ?? timeout);
         for (;;) {
           const hits = query(await m.snap(s), d, { mode });
-          if (a.gone ? hits.length === 0 : hits.length > 0) break;
+          if (gone ? hits.length === 0 : hits.length > 0) break;
           if (Date.now() > end)
-            throw new PbError('E_TIMEOUT', `"${d}" did not ${a.gone ? 'disappear' : 'appear'}`);
+            throw new PbError('E_TIMEOUT', `"${d}" did not ${gone ? 'disappear' : 'appear'}`);
           await sleep(200);
         }
         break;
       }
-      case 'assert': {
-        if (a.expect === 'title' || a.expect === 'url') {
-          const snap = await m.snap(s);
-          const v = String((a.expect === 'title' ? snap.file.meta?.title : snap.file.meta?.url) ?? '');
-          if (a.op === 'is' ? v !== a.value : !v.includes(a.value!))
-            throw new PbError('E_ASSERT', `the ${a.expect} is "${v}"`);
+      case 'assert':
+        await check(a);
+        break;
+      case 'save': {
+        if (a.expect === 'count') {
+          saved[a.saveAs!] = String(query(await m.snap(s), desc(a), { mode }).length);
           break;
         }
-        const d = desc(a);
-        const end = Date.now() + timeout;
-        for (;;) {
-          const snap = await m.snap(s);
-          const hit = query(snap, d, { mode: 'full' })[0];
-          const n = hit ? snap.node(hit.ref) : undefined;
-          const text = `${n?.text ?? ''}`;
-          const ok =
-            a.expect === 'hidden'
-              ? n?.level !== 'visible'
-              : !!n &&
-                (a.expect === 'visible'
-                  ? n.level === 'visible'
-                  : a.expect === 'contains'
-                    ? text.includes(a.value!) || (n.value ?? '').includes(a.value!)
-                    : a.expect === 'text'
-                      ? text.trim() === a.value
-                      : a.expect === 'value'
-                        ? (n.value ?? '') === a.value
-                        : n.states.includes(a.expect!));
-          if (ok) break;
-          if (Date.now() > end)
-            throw new PbError(
-              'E_ASSERT',
-              `${d} is not ${a.expect}${a.value !== undefined ? ` "${a.value}"` : ''}`,
-            );
-          await sleep(200);
-        }
-        break;
-      }
-      case 'save': {
-        const v = a.target ? (await target(a)).text.trim() : a.value!;
+        const v = a.target ? (await target(desc(a))).text.trim() : a.value!;
         saved[a.saveAs!] = v;
         break;
       }
+      case 'drag':
+      case 'switch':
+      case 'close':
+      case 'dialog':
+      case 'open':
+      case 'run':
+        throw new PbError(
+          'E_UNSUPPORTED',
+          `"${a.verb}" steps are not supported by the ${s.kind ?? ''} driver yet; they run in tests (pb())`,
+        );
       default:
         throw new PbError('E_UNSUPPORTED', `"${a.verb}" steps run only in tests (pb())`);
     }
     done.push(a.verb);
   }
   return { done, saved };
+
+  async function check(a: StepAction): Promise<void> {
+    const not = !!a.not;
+    const v = a.value ?? '';
+    switch (a.expect) {
+      case 'title':
+      case 'url': {
+        const snap = await m.snap(s);
+        const have = String((a.expect === 'title' ? snap.file.meta?.title : snap.file.meta?.url) ?? '');
+        if (compare(a.op, have, v, false) === not)
+          throw new PbError('E_ASSERT', `the ${a.expect} is "${have}"`);
+        return;
+      }
+      case 'compare': {
+        const numeric = ['gt', 'gte', 'lt', 'lte'].includes(a.op ?? '') || !!a.numbers?.includes('value');
+        if (compare(a.op, a.subject ?? '', v, numeric) === not)
+          throw new PbError('E_ASSERT', `"${a.subject}" ${not ? 'not ' : ''}${a.op} "${v}" is false`);
+        return;
+      }
+      case 'count': {
+        const d = desc(a);
+        return until(`the number of ${d} is not ${a.op ?? 'is'} ${v}`, async () => {
+          const n = query(await m.snap(s), d, { mode }).length;
+          return compare(a.op === 'is' || !a.op ? 'equals' : a.op, String(n), v, true) !== not;
+        });
+      }
+      case 'none': {
+        const d = desc(a);
+        return until(`${d} is still there`, async () =>
+          query(await m.snap(s), d, { mode: 'full' }).every((h) => h.level !== 'visible'),
+        );
+      }
+      case 'dialog':
+        throw new PbError('E_UNSUPPORTED', 'dialog checks run in tests (pb())');
+    }
+    const d = desc(a);
+    return until(
+      `${d} is ${not ? 'not ' : ''}${a.expect}${a.value !== undefined ? ` "${a.value}"` : ''}`,
+      async () => {
+        const snap = await m.snap(s);
+        const hit = query(snap, d, { mode: 'full' })[0];
+        const n = hit ? snap.node(hit.ref) : undefined;
+        const text = `${n?.text ?? ''}`.trim();
+        let ok: boolean;
+        switch (a.expect) {
+          case 'exists':
+            ok = !!n;
+            break;
+          case 'hidden':
+            ok = n?.level !== 'visible';
+            break;
+          case 'visible':
+            ok = n?.level === 'visible';
+            break;
+          case 'contains':
+            ok = !!n && (text.includes(v) || (n.value ?? '').includes(v));
+            break;
+          case 'text':
+            ok = !!n && compare(a.op ?? 'is', text, v, false);
+            break;
+          case 'value':
+            ok = !!n && (n.value ?? '') === v;
+            break;
+          case 'enabled':
+            ok = !!n && !n.states.includes('disabled');
+            break;
+          case 'editable':
+            ok = !!n && !n.states.includes('disabled') && !n.states.includes('readonly');
+            break;
+          case 'empty':
+            ok = !!n && !n.value && !text;
+            break;
+          default:
+            ok = !!n && n.states.includes(a.expect!);
+        }
+        return ok !== not;
+      },
+    );
+  }
 }
 
 export const stepOp = defineOp({

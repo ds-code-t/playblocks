@@ -49,6 +49,16 @@ test('CLI: open, snap, find off screen, reveal, act; human mode filtering', asyn
     const clicked = await cli('act', 'click', 'the "Deep" Button');
     assert.ok(clicked.ok, JSON.stringify(clicked.err));
     assert.equal((await cli('find', 'text="deep clicked"')).items?.length, 1);
+    // Sentences run on the session through the driver, with the newer phrase forms.
+    const steps = await cli(
+      'step',
+      'ensure the title starts with "Agent", then ensure the "Deep" Button exists, then ensure the number of Buttons is at least 1, then ensure "3" is greater than 2, then ensure the "Nope" Button does not exist',
+    );
+    assert.ok(steps.ok, JSON.stringify(steps.err));
+    const bad = await cli('step', 'ensure the title is "Other"', '--timeout', '300');
+    assert.equal(bad.err?.code, 'E_ASSERT');
+    const unsupported = await cli('step', 'accept the next Dialog');
+    assert.equal(unsupported.err?.code, 'E_UNSUPPORTED');
     // A collapsed section is expanded the way a person would.
     const inside = await cli('act', 'click', 'the "Inside" Button');
     assert.ok(inside.ok, JSON.stringify(inside.err));
