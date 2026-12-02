@@ -2,6 +2,13 @@
 
 Dan asked for everything locked down to be built overnight, with every judgment call listed here for review in the morning. Each entry says what was decided, why, and where to change it.
 
+## Summary
+
+- **Built:** Phase 25 (reusable steps: the grammar as data, the new vocabulary, `pb.test`, actors, the phrase block, desktop parity), Phase 22 (the query language, end to end, including pictures and XPath 3), and Phase 23 (the data model: catalog, layers, history, expressions, named steps, the run step, records, pills, data editing, the log view, the flow map, step kind and tags).
+- **Regression:** every check and unit test, and all end-to-end tests, pass locally (Linux) and in CI on Ubuntu (Node 22 and 24) and Windows. Windows CI caught one path-separator bug in the data view, fixed.
+- **Not built (listed under each phase in `docs/plan.md`):** desktop actors inside tests; drag, tabs and dialogs on the desktop driver; `keys rename`; dragging layers into a custom order in the pill editor; nested-pill resolution and earlier-run comparison in the log view; a real nested workspace under the run step; actor restore at the end of groups and components.
+- **Needs your eyes first:** items 10 (sentences stay the spec format), 13 (unknown subjects are errors), 15 (login reuse), 18 (`I` needs the page fixture), 37 (`file:` keeps path reading), 38 (history indexes), 50 to 53 (pills, data view, log view, run step UI).
+
 ## Query language (Phase 22)
 
 1. **Operator words are capital only.** Lower-case `and`, `or`, `not` are plain text inside an operand (so `the "Terms and conditions" Link` and `click the "Save" Button and ...` keep working). Change in `src/select/parse.ts`.
