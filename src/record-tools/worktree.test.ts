@@ -4,6 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { type TestContext, test } from 'node:test';
+import { main } from '../cli/index.ts';
+import type { Envelope } from '../registry/index.ts';
 import { findLinks, isLink, linkDir, newRerunPath, removeLink, removeRerunWorktree } from './worktree.ts';
 
 function sh(cwd: string, ...args: string[]): string {
@@ -85,4 +87,70 @@ test('when the link cannot be removed, the worktree is left in place and the tar
   const again = removeRerunWorktree(repo, wt);
   assert.ok(again.removed, again.error);
   assert.equal(readFileSync(join(target, 'pkg', 'index.js'), 'utf8'), 'keep\n');
+});
+
+async function cli(...argv: string[]): Promise<Envelope> {
+  return main(argv, { out: () => {}, cwd: process.cwd(), env: {} });
+}
+
+test('records cleanup removes a kept worktree safely, and a second cleanup is a no-op', async (t) => {
+  const { repo, target, wt, link } = rerunFixture(t);
+  const r = await cli('records', 'cleanup', wt);
+  assert.ok(r.ok, JSON.stringify(r.err));
+  const res = r.items?.[0] as { removed: boolean; unlinked: string[]; parentRemoved: boolean };
+  assert.ok(res.removed);
+  assert.deepEqual(res.unlinked, [link]);
+  assert.ok(res.parentRemoved);
+  assert.ok(!existsSync(dirname(wt)));
+  assert.equal(readFileSync(join(target, 'pkg', 'index.js'), 'utf8'), 'keep\n');
+  assert.ok(!sh(repo, 'worktree', 'list', '--porcelain').includes(basename(dirname(wt))));
+
+  const again = await cli('records', 'cleanup', wt);
+  assert.ok(again.ok, JSON.stringify(again.err));
+  assert.deepEqual(again.items?.[0], { worktree: wt, removed: false, already: true, parentRemoved: true });
+});
+
+test('records cleanup accepts the pb-rerun-* folder too', async (t) => {
+  const { target, wt } = rerunFixture(t);
+  const r = await cli('records', 'cleanup', dirname(wt));
+  assert.ok(r.ok, JSON.stringify(r.err));
+  assert.ok(!existsSync(dirname(wt)));
+  assert.ok(existsSync(join(target, 'pkg', 'index.js')));
+});
+
+test('records cleanup refuses anything that is not a registered rerun worktree', async (t) => {
+  const { repo, target } = rerunFixture(t);
+  for (const p of [repo, target, tmpdir(), join(repo, '..'), join(tmpdir(), 'repo')]) {
+    const r = await cli('records', 'cleanup', p);
+    assert.equal(r.ok, false, p);
+    assert.equal(r.err?.code, 'E_INPUT', p);
+    assert.match(r.err?.msg ?? '', /not a worktree made by records rerun/);
+  }
+  assert.ok(existsSync(join(repo, 'a.txt')));
+
+  // Shaped like a rerun worktree but not a Git worktree: refused, and nothing is touched.
+  const fake = join(mkdtempSync(join(tmpdir(), 'pb-rerun-')), 'repo');
+  t.after(() => removeTemp(dirname(fake)));
+  mkdirSync(fake);
+  writeFileSync(join(fake, 'own.txt'), 'x');
+  linkDir(target, join(fake, 'node_modules'));
+  const r = await cli('records', 'cleanup', fake);
+  assert.equal(r.err?.code, 'E_STATE');
+  assert.match(r.err?.msg ?? '', /not a registered Git worktree/);
+  assert.ok(existsSync(join(fake, 'own.txt')));
+  assert.ok(isLink(join(fake, 'node_modules')));
+  assert.equal(readFileSync(join(target, 'pkg', 'index.js'), 'utf8'), 'keep\n');
+
+  // The main checkout of a repository placed at a rerun-shaped path is refused too.
+  const main2 = join(mkdtempSync(join(tmpdir(), 'pb-rerun-')), 'repo');
+  t.after(() => removeTemp(dirname(main2)));
+  mkdirSync(main2);
+  writeFileSync(join(main2, 'b.txt'), 'b\n');
+  sh(main2, 'init', '-q');
+  sh(main2, 'add', '-A');
+  sh(main2, 'commit', '-qm', 'base');
+  const m = await cli('records', 'cleanup', main2);
+  assert.equal(m.err?.code, 'E_STATE');
+  assert.match(m.err?.msg ?? '', /main worktree/);
+  assert.ok(existsSync(join(main2, 'b.txt')));
 });

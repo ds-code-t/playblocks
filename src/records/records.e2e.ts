@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, lstatSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { freshProject } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
@@ -136,4 +136,26 @@ test('uses a secret', async () => {
   assert.equal(again.title, 'checkout');
   const againRec = JSON.parse(readFileSync(join(results, again.id, 'record.json'), 'utf8'));
   assert.equal(againRec.rerunOf, checkout.id);
+
+  // --keep leaves the worktree and says that its node_modules is a link; records cleanup removes it
+  // without touching the project's own node_modules.
+  const kept = await cli(dir, 'records', 'rerun', checkout.id, '--keep');
+  assert.ok(kept.ok, JSON.stringify(kept.err));
+  const k = (
+    kept.items![0] as { kept: { worktree: string; link: string; linkTarget: string; warning: string } }
+  ).kept;
+  assert.equal(k.link, join(k.worktree, 'node_modules'));
+  assert.equal(k.linkTarget, join(dir, 'node_modules'));
+  assert.ok(lstatSync(k.link).isSymbolicLink());
+  assert.match(k.warning, /(junction|symbolic link) to /);
+  assert.ok(k.warning.includes(`playblocks records cleanup "${k.worktree}"`));
+  const refused = await cli(dir, 'records', 'cleanup', dir);
+  assert.equal(refused.err?.code, 'E_INPUT');
+  const cleaned = await cli(dir, 'records', 'cleanup', k.worktree);
+  assert.ok(cleaned.ok, JSON.stringify(cleaned.err));
+  assert.ok(!existsSync(dirname(k.worktree)));
+  assert.ok(existsSync(join(dir, 'node_modules', 'playblocks', 'package.json')));
+  assert.ok(existsSync(join(dir, 'node_modules', '@playwright', 'test', 'package.json')));
+  const twice = await cli(dir, 'records', 'cleanup', k.worktree);
+  assert.equal((twice.items![0] as { already: boolean }).already, true);
 });

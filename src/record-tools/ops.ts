@@ -1,11 +1,18 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { runTests } from '../config/index.ts';
 import { git, slug, zip, type ZipEntry } from '../records/index.ts';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import { recordHtml } from './html.ts';
 import { brief, findLaunch, findRecord, listLaunches, listRecords, recordDir, resultsDir } from './store.ts';
-import { discardRerunPath, linkDir, newRerunPath, removeRerunWorktree } from './worktree.ts';
+import {
+  discardRerunPath,
+  linkDir,
+  newRerunPath,
+  registeredWorktreeRoot,
+  removeRerunWorktree,
+  rerunWorktreePath,
+} from './worktree.ts';
 
 const READ = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 const WRITE = { ...READ, effect: 'write' } as const;
@@ -137,14 +144,19 @@ export const rerunOp = defineOp({
     }
     let reply: Record<string, unknown> | undefined;
     let failure: unknown;
+    let link: string | undefined;
+    let nm: string | undefined;
     try {
       if (g.diffFile) {
         const ap = git(wt, ['apply', '--whitespace=nowarn', join(dir, launch.id, g.diffFile)]);
         if (!ap.ok) throw new PbError('E_STATE', `could not apply recorded changes: ${ap.err.trim()}`);
       }
       const root = join(wt, relative(g.root, launch.rootDir));
-      const nm = join(launch.rootDir, 'node_modules');
-      if (existsSync(nm) && !existsSync(join(root, 'node_modules'))) linkDir(nm, join(root, 'node_modules'));
+      nm = join(launch.rootDir, 'node_modules');
+      if (existsSync(nm) && !existsSync(join(root, 'node_modules'))) {
+        linkDir(nm, join(root, 'node_modules'));
+        link = join(root, 'node_modules');
+      }
       const summary = await runTests(
         root,
         {
@@ -169,12 +181,45 @@ export const rerunOp = defineOp({
     // removed: on Windows, `git worktree remove` deletes through a junction and would empty the
     // project's own node_modules.
     const cleanup = i.keep ? undefined : removeRerunWorktree(g.root, wt);
+    const remove = `playblocks records cleanup "${wt}"`;
     if (failure) {
-      if (i.keep) throw withNote(failure, `worktree kept at ${wt}`);
+      if (i.keep) throw withNote(failure, `worktree kept at ${wt}; remove it with: ${remove}`);
       if (cleanup?.error) throw withNote(failure, `worktree not removed: ${cleanup.error}`);
       throw failure;
     }
-    return { ...reply, cleanup: cleanup?.error ? cleanup : undefined };
+    const kept = i.keep
+      ? {
+          worktree: wt,
+          link,
+          linkTarget: link ? nm : undefined,
+          warning: link
+            ? `${link} is a ${process.platform === 'win32' ? 'junction' : 'symbolic link'} to ${nm}. Deleting the worktree with a tool that follows links (git worktree remove does on Windows) deletes the project's own node_modules. Remove it with: ${remove}`
+            : `remove the worktree with: ${remove}`,
+        }
+      : undefined;
+    return { ...reply, kept, cleanup: cleanup?.error ? cleanup : undefined };
+  },
+});
+
+export const cleanupOp = defineOp({
+  name: 'records.cleanup',
+  summary:
+    'Remove a worktree kept by records rerun --keep (its node_modules link first, never the link target)',
+  tags: WRITE,
+  params: {
+    path: { type: 'string', required: true, pos: 0, desc: 'the worktree path from the rerun --keep reply' },
+  },
+  run(i: { path: string }) {
+    const wt = rerunWorktreePath(i.path);
+    if (!existsSync(wt)) {
+      // Already removed (or never created): only an empty pb-rerun-* folder may be left.
+      discardRerunPath(wt);
+      return { worktree: wt, removed: false, already: true, parentRemoved: !existsSync(dirname(wt)) };
+    }
+    const r = removeRerunWorktree(registeredWorktreeRoot(wt), wt);
+    if (r.error)
+      throw new PbError('E_STATE', r.error, { fix: 'close programs using the worktree and retry' });
+    return r;
   },
 });
 
@@ -244,4 +289,14 @@ export const exportOp = defineOp({
   },
 });
 
-export const ops: OpDef[] = [listOp, launchesOp, openOp, entitiesOp, errorsOp, rerunOp, branchOp, exportOp];
+export const ops: OpDef[] = [
+  listOp,
+  launchesOp,
+  openOp,
+  entitiesOp,
+  errorsOp,
+  rerunOp,
+  cleanupOp,
+  branchOp,
+  exportOp,
+];
