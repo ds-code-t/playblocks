@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { test } from 'node:test';
 import { chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
@@ -39,8 +39,8 @@ test('the built static site: list, filters, detail, timeline, extra source, live
     'fff0000aaa',
   );
 
-  const site = join(local, '..', `${local.split('/').pop()}-site`);
-  const sharedSite = join(shared, '..', `${shared.split('/').pop()}-site`);
+  const site = join(local, '..', `${basename(local)}-site`);
+  const sharedSite = join(shared, '..', `${basename(shared)}-site`);
   await buildSite(local, site);
   await buildSite(shared, sharedSite);
   const a = await listen(site);
@@ -110,7 +110,7 @@ test('the built static site: list, filters, detail, timeline, extra source, live
   // Live: the served dashboard picks up new records.
   const live = await serveDashboard({
     resultsDir: local,
-    outDir: join(local, '..', `${local.split('/').pop()}-live`),
+    outDir: join(local, '..', `${basename(local)}-live`),
     every: 200,
   });
   try {

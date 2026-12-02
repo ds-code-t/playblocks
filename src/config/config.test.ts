@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { buildConfig, deepMerge, defineConfig, mergeLayers, summarize } from './index.ts';
 
@@ -28,10 +29,13 @@ test('defineConfig keeps the raw project values for re-merging', () => {
   const merged = defineConfig({ timeout: 5 }) as Record<string, unknown>;
   assert.equal(merged.timeout, 5);
   assert.equal(merged.fullyParallel, true);
-  const built = buildConfig(merged, { rootDir: '/x', summaryFile: '/x/s.json' });
-  assert.equal(built.testDir, '/x');
+  // An absolute root on this platform (`/x` on POSIX, `C:\x` on Windows); the default testDir `.` resolves to it.
+  const root = resolve('/x');
+  const summaryFile = join(root, 's.json');
+  const built = buildConfig(merged, { rootDir: root, summaryFile });
+  assert.equal(built.testDir, root);
   assert.equal(built.timeout, 5);
-  assert.deepEqual((built.reporter as unknown[]).at(-1), ['json', { outputFile: '/x/s.json' }]);
+  assert.deepEqual((built.reporter as unknown[]).at(-1), ['json', { outputFile: summaryFile }]);
 });
 
 test('summary from a JSON report', () => {

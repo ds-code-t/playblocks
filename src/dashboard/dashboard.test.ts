@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { test } from 'node:test';
 import { writeLaunch } from './fakerecords.ts';
 import { buildIndex, recordsSignature } from './index.ts';
@@ -17,7 +17,7 @@ test('index is built from records and can be rebuilt', async () => {
       entity: ['case', 'CASE-7'],
     },
   ]);
-  const file = join(results, '..', `${results.split('/').pop()}-index.db`);
+  const file = join(results, '..', `${basename(results)}-index.db`);
   const s = await buildIndex(results, file);
   assert.deepEqual([s.launches, s.runs, s.entities, s.errors], [1, 2, 2, 1]);
   const { DatabaseSync } = await import('node:sqlite');
