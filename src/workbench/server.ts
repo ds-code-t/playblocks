@@ -10,6 +10,7 @@ import type { Registry } from '../registry/index.ts';
 import { queryOne } from '../snapshot/index.ts';
 import { parseSentence, runSentence } from '../steps/index.ts';
 import { Collab } from './collab.ts';
+import { isInside } from './ops.ts';
 
 export const SITE = join(dirname(import.meta.filename), 'site');
 
@@ -110,7 +111,7 @@ export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
     }
     const rel = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, '');
     const file = resolve(SITE, rel);
-    if (file.startsWith(resolve(SITE)) && existsSync(file) && statSync(file).isFile()) {
+    if (isInside(SITE, file) && existsSync(file) && statSync(file).isFile()) {
       res.writeHead(200, {
         'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
         'cache-control': 'no-cache',

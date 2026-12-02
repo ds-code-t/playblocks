@@ -2,7 +2,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { createRequire } from 'node:module';
-import { dirname, extname, join, normalize, resolve } from 'node:path';
+import { dirname, extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
 import { PbError } from '../registry/index.ts';
 import { buildIndex, type IndexStats } from './indexer.ts';
 
@@ -34,6 +34,12 @@ const TYPES: Record<string, string> = {
   '.png': 'image/png',
 };
 
+/** Whether `p` is `root` or inside it. A plain prefix test would also accept a sibling such as `root-other`. */
+function isInside(root: string, p: string): boolean {
+  const rel = relative(resolve(root), resolve(p));
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
 /** A plain static file server (what GitHub Pages does), with Last-Modified for live refresh. */
 export function staticServer(root: string): Server {
   return createServer((req, res) => {
@@ -41,7 +47,7 @@ export function staticServer(root: string): Server {
     let path = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, '');
     if (!path || path.endsWith('/')) path += 'index.html';
     const file = resolve(root, path);
-    if (!file.startsWith(resolve(root)) || !existsSync(file) || statSync(file).isDirectory()) {
+    if (!isInside(root, file) || !existsSync(file) || statSync(file).isDirectory()) {
       res.writeHead(404).end('not found');
       return;
     }

@@ -2,7 +2,7 @@
 // registry operation, so agents reach it through the CLI and MCP and the person through
 // the GUI. None of them is available to finished tests (no "library" tag).
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { locate, revealNode, type Session, type SessionManager, sessionsOf } from '../agent/index.ts';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../registry/index.ts';
 import { CATALOG, type Collab, type Placement, type PlacementKind } from './collab.ts';
@@ -40,9 +40,15 @@ function specFiles(dir: string, out: string[] = [], root = dir): string[] {
   return out.sort();
 }
 
+/** Whether `p` is `root` or inside it. A plain prefix test would also accept a sibling such as `root-other`. */
+export function isInside(root: string, p: string): boolean {
+  const rel = relative(resolve(root), resolve(p));
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
 function safePath(cwd: string, file: string): string {
   const p = resolve(cwd, file);
-  if (!p.startsWith(resolve(cwd))) throw new PbError('E_INPUT', 'file must be inside the project');
+  if (!isInside(cwd, p)) throw new PbError('E_INPUT', 'file must be inside the project');
   return p;
 }
 

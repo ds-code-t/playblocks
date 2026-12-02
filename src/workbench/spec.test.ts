@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { tempDir } from '../../scripts/testkit.ts';
+import { main } from '../cli/index.ts';
+import type { Envelope } from '../registry/index.ts';
 import { type Block, emitSpec, parseSpec, splitStatements } from './index.ts';
+import { isInside } from './ops.ts';
 
 const fixture = readFileSync(join(import.meta.dirname, 'fixtures', 'shop.spec.ts'), 'utf8');
 const find = (bs: Block[], pred: (b: Block) => boolean): Block | undefined => {
@@ -129,4 +133,27 @@ class A { m() { return \`\${1}}\` } }
   assert.equal(emitSpec(m), src);
   assert.ok(m.blocks.every((b) => b.kind === 'code' || b.kind === 'loop'));
   assert.ok(splitStatements('a\n.b()\nc()').stmts.length === 2);
+});
+
+test('spec files must be inside the project, not in a sibling folder that shares its name', async (t) => {
+  const base = tempDir(t, 'pb-wb-');
+  const proj = join(base, 'shop');
+  mkdirSync(proj);
+  writeFileSync(join(proj, 'a.spec.ts'), fixture);
+  mkdirSync(join(base, 'shop-other'));
+  writeFileSync(join(base, 'shop-other', 'b.spec.ts'), fixture);
+  const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd: proj, env: {} });
+  assert.ok((await cli('spec', 'open', 'a.spec.ts')).ok);
+  for (const f of [
+    '../shop-other/b.spec.ts',
+    join(base, 'shop-other', 'b.spec.ts'),
+    '../shop/../shop-other/b.spec.ts',
+  ]) {
+    const r = await cli('spec', 'open', f);
+    assert.equal(r.err?.code, 'E_INPUT', f);
+  }
+  assert.ok(isInside(proj, join(proj, 'sub', 'c.spec.ts')));
+  assert.ok(isInside(proj, proj));
+  assert.ok(!isInside(proj, join(base, 'shop-other')));
+  assert.ok(!isInside(proj, base));
 });

@@ -22,6 +22,7 @@
 - Child processes started for user-facing flows (the session host, the PowerShell UI Automation helper, `playblocks test`'s Playwright run, Git calls, and the Workbench's browser opener) use `windowsHide`, so no console window flashes on Windows; the option is ignored elsewhere.
 - `playblocks host stop` asks the session host to stop its sessions and exit (a token-protected request instead of a signal, which on Windows killed the host at once and left its browsers running and its `host.json` behind) and waits until the process has exited.
 - Tests remove their temporary folders when they end (`tempDir` and `freshProject` in `scripts/testkit.ts` remove links first, so nothing is deleted through a `node_modules` junction); the dashboard tests keep their built sites and index inside those folders; `closeDatabases()` (calls) closes the SQLite files that `sqlite` calls keep open; the PowerShell UI Automation helper removes its `pb-uia-*` script folder when it exits.
+- `spec open|save` refuse files in a sibling folder whose name starts with the project's name (the inside-the-project check was a plain prefix test); the dashboard's static server and the Workbench's site files use the same `relative()`-based check.
 - Recorded the agreed guiding principles and operation tagging model in `AGENTS.md`.
 - Recorded the agreed design decisions (packaging, setup, Library layers, visual editor, run records, dashboard) and open questions in `AGENTS.md`.
 - Added `docs/design.md` (design decisions) and `docs/plan.md` (draft build plan), and linked them from `AGENTS.md`.
