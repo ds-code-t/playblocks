@@ -41,7 +41,7 @@ test('filters and defaults', () => {
   assert.equal(r("{{nickname | default('Guest')}}"), 'Guest');
   assert.equal(r('{{nickname | default("a|b")}}'), 'a|b');
   assert.equal(r('{{customer.name | upper}}'), 'AVA');
-  assert.throws(() => r('{{count | nope}}'), /unknown filter/);
+  assert.throws(() => r('{{count | nope}}'), /unknown function "nope"/);
 });
 
 test('missing reference is an error with candidates', () => {

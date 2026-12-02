@@ -1,4 +1,5 @@
 import { PbError } from '../registry/index.ts';
+import { filesValue, finishedStep, overrideValue } from './layers.ts';
 import { isMissing, parsePath, walk } from './path.ts';
 
 export type ScopeKind = 'run' | 'worker' | 'test' | 'step';
@@ -8,6 +9,11 @@ export class Scope {
   readonly name: string;
   readonly parent?: Scope;
   readonly values = new Map<string, unknown>();
+  /**
+   * Every value saved to each top-level name, oldest first (data-model decision 9): a call or a
+   * loop that saves several times loses nothing. A plain read gives the latest.
+   */
+  readonly history = new Map<string, unknown[]>();
   #readonly = false;
 
   constructor(kind: ScopeKind, name: string, parent?: Scope, values?: Record<string, unknown>) {
@@ -36,6 +42,15 @@ export class Scope {
     }
     if (!key || /[.[\]]/.test(key)) throw new PbError('E_INPUT', `bad key "${key}": use a plain name`);
     this.values.set(key, value);
+    const h = this.history.get(key);
+    if (h) h.push(value);
+    else this.history.set(key, [value]);
+  }
+
+  /** Every value saved to a top-level name in the scope that holds it, oldest first. */
+  entries(key: string): unknown[] {
+    const o = this.owner(key);
+    return o ? (o.history.get(key) ?? [o.values.get(key)]) : [];
   }
 
   /** The scope that holds `key`, searching innermost first. */
@@ -54,11 +69,22 @@ export class Scope {
     return !isMissing(this.lookup(path));
   }
 
+  /**
+   * Look a path up through the layers: override, this scope and its parents (step, test,
+   * worker, run), finished named steps, then the files layer (the key catalog).
+   */
   lookup(path: string): unknown {
     const [head, ...rest] = parsePath(path);
-    const owner = this.owner(String(head));
-    if (!owner) return walk(undefined, [head]);
-    return walk(owner.values.get(String(head)), rest);
+    const k = String(head);
+    const o = overrideValue(k);
+    if (o.found) return walk(o.value, rest);
+    const owner = this.owner(k);
+    if (owner) return walk(owner.values.get(k), rest);
+    const fin = finishedStep(k);
+    if (fin) return walk(fin, rest);
+    const file = filesValue(k);
+    if (file !== undefined) return walk(file, rest);
+    return walk(undefined, [head]);
   }
 
   /** Every visible key, innermost wins. */

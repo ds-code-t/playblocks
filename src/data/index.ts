@@ -17,3 +17,24 @@ export { type DataHandle, data, runData } from './handle.ts';
 export { isMissing, type PathPart, parsePath, walk } from './path.ts';
 export { Scope, type ScopeKind } from './scope.ts';
 export { yaml } from './yaml.ts';
+export {
+  catalog,
+  catalogEntry,
+  catalogKeys,
+  type Entry,
+  type EntryKind,
+  entryValue,
+  fileValue,
+  ignoreInCatalog,
+  resetCatalog,
+} from './catalog.ts';
+export {
+  filesValue,
+  finishedStep,
+  finishedSteps,
+  finishStep,
+  OVERRIDE_ENV,
+  overrideValues,
+  resetLayers,
+  setOverride,
+} from './layers.ts';

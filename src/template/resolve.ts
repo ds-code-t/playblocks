@@ -1,9 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
 import { test as base } from '@playwright/test';
-import { currentScope, isMissing, parsePath, walk } from '../data/index.ts';
+import {
+  currentScope,
+  fileValue,
+  finishedStep,
+  isMissing,
+  overrideValues,
+  parsePath,
+  type Scope,
+  walk,
+} from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
-import { type Filter, parseFilter, scan, splitPipes } from './parse.ts';
+import { type Expr, formatExpr, LAYERS, type Layer, parseExpr } from './expr.ts';
+import { scan } from './parse.ts';
 
 export const MASK = '******';
 
@@ -114,14 +124,120 @@ interface Resolved {
   secret: boolean;
 }
 
-function lookupData(path: string, o: ResolveOptions): unknown {
-  const parts = parsePath(path);
-  if (o.values && String(parts[0]) in o.values) {
-    const v = walk(o.values, parts);
-    return isMissing(v) ? undefined : v;
+/** What a reference found: its value, its entries (history), and the layer that answered. */
+interface Found {
+  value: unknown;
+  entries?: unknown[];
+  layer: string;
+  secret?: boolean;
+}
+
+export interface ResolveEvent {
+  /** The reference as written (inside {{ }}). */
+  ref: string;
+  /** Layer or source that answered each key read by it. */
+  layers: string[];
+  value: unknown;
+  secret: boolean;
+}
+
+const resolveListeners: ((e: ResolveEvent) => void)[] = [];
+
+/** Be told about every resolved reference (run records keep them with their step). */
+export function onResolve(fn: (e: ResolveEvent) => void): void {
+  resolveListeners.push(fn);
+}
+
+const MISSING = Symbol('missing');
+
+/** Look a reference up through the layers, or only the layers it names. */
+function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions): Found | typeof MISSING {
+  const key = e.key;
+  if (e.source) {
+    const fn = sources.get(e.source);
+    if (!fn)
+      throw new PbError('E_TEMPLATE', `unknown source or layer "${e.source}:"`, {
+        candidates: [...sources.keys(), ...LAYERS].map((x) => `${x}:`),
+      });
+    // file: with a plain key reads the files layer (catalog); with a path it reads that file.
+    if (e.source === 'file' && !/[/\\#]|\.\w+$/.test(key)) {
+      const v = walkOrMissing(fileValue(key.split('.')[0]), key.split('.').slice(1));
+      return v === MISSING ? MISSING : { value: v, layer: 'file' };
+    }
+    const v = fn(key, o);
+    return v === undefined ? MISSING : { value: v, layer: e.source, secret: e.source === 'secret' };
   }
-  const v = currentScope().lookup(path);
-  return isMissing(v) ? undefined : v;
+  const head = key;
+  const rest = e.path;
+  // Values passed in by the caller come first (request bodies, step data).
+  if (!e.layers && o.values && head in o.values) {
+    const v = walkPath(o.values[head], rest, [o.values[head]]);
+    return v === MISSING ? MISSING : { value: v, layer: 'values' };
+  }
+  const scope = currentScope();
+  const want = (e.layers ?? ['override', 'step', 'test', 'run', 'steps', 'file']) as Layer[];
+  for (const layer of want) {
+    let base: unknown = MISSING;
+    let entries: unknown[] | undefined;
+    if (layer === 'override') {
+      const ov = overrideValues();
+      if (head in ov) base = ov[head];
+    } else if (layer === 'steps') {
+      const f = finishedStep(head);
+      if (f) base = f;
+    } else if (layer === 'file') {
+      const f = fileValue(head);
+      if (f !== undefined) base = f;
+    } else {
+      const kinds = layer === 'step' ? ['step'] : layer === 'test' ? ['test'] : ['worker', 'run'];
+      for (let s: Scope | undefined = scope; s; s = s.parent) {
+        if (kinds.includes(s.kind) && s.values.has(head)) {
+          base = s.values.get(head);
+          entries = s.history.get(head);
+          break;
+        }
+      }
+    }
+    if (base === MISSING) continue;
+    const v = walkPath(base, rest, entries ?? [base]);
+    return v === MISSING
+      ? MISSING
+      : { value: v, entries: rest.length ? undefined : (entries ?? [base]), layer };
+  }
+  return MISSING;
+}
+
+/**
+ * Walk a path. The first index after a key reaches its saved entries when the key was saved
+ * more than once ({{orderId[0]}}, {{orderId[-1]}}); [] gives every entry. Otherwise indexes go
+ * into the value ({{rows[1]}}).
+ */
+function walkPath(base: unknown, path: (string | number)[], entries: unknown[]): unknown {
+  let v = base;
+  let i = 0;
+  if (path[0] === '[]') {
+    v = entries;
+    i = 1;
+  } else if (typeof path[0] === 'number' && entries.length > 1) {
+    const n = path[0] < 0 ? entries.length + path[0] : path[0];
+    if (n < 0 || n >= entries.length) return MISSING;
+    v = entries[n];
+    i = 1;
+  }
+  return walkOrMissing(v, path.slice(i));
+}
+
+function walkOrMissing(base: unknown, path: (string | number)[]): unknown {
+  if (base === undefined) return MISSING;
+  const parts = path.map((p) => (typeof p === 'number' ? p : String(p)));
+  let v: unknown = base;
+  for (const p of parts) {
+    if (v === null || v === undefined) return MISSING;
+    if (typeof p === 'number' && Array.isArray(v)) v = v[p < 0 ? v.length + p : p];
+    else v = (v as Record<string, unknown>)[p];
+  }
+  if (v === undefined || isMissing(v)) return MISSING;
+  return v;
 }
 
 function candidates(o: ResolveOptions): string[] {
@@ -133,58 +249,135 @@ function toText(v: unknown): string {
   return typeof v === 'object' ? JSON.stringify(v) : String(v);
 }
 
-function applyFilter(f: Filter, r: Resolved): Resolved {
-  switch (f.name) {
-    case 'json':
-      return { ...r, value: JSON.stringify(r.value) };
-    case 'text':
-      return { ...r, value: toText(r.value) };
-    case 'upper':
-      return { ...r, value: toText(r.value).toUpperCase() };
-    case 'lower':
-      return { ...r, value: toText(r.value).toLowerCase() };
-    case 'trim':
-      return { ...r, value: toText(r.value).trim() };
-    case 'mask':
-      addSecret(r.value);
-      return { ...r, secret: true };
-    case 'default':
-      return r;
-    default:
-      throw new PbError('E_TEMPLATE', `unknown filter "${f.name}"`, {
-        candidates: ['json', 'text', 'default', 'mask', 'upper', 'lower', 'trim'],
-      });
+const empty = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
+const isNum = (v: unknown) =>
+  typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && !Number.isNaN(Number(v)));
+
+interface Val {
+  value: unknown;
+  entries?: unknown[];
+  secret: boolean;
+  missing?: string;
+  layers: string[];
+}
+
+type Fn = (args: Val[], call: Extract<Expr, { t: 'call' }>) => Val;
+
+const one = (v: unknown, from: Val[]): Val => ({
+  value: v,
+  secret: from.some((a) => a.secret),
+  layers: from.flatMap((a) => a.layers),
+});
+const need = (a: Val | undefined, fn: string): unknown => {
+  if (!a || a.missing !== undefined)
+    throw new PbError('E_TEMPLATE', `missing reference "${a?.missing ?? '?'}"`, {
+      fix: `set the value first, or add | default('...') (in ${fn})`,
+    });
+  return a.value;
+};
+const list = (a: Val) => a.entries ?? (Array.isArray(a.value) ? a.value : [a.value]);
+
+/** Functions and modifiers (decisions 10 and 15). A pipe passes the left side as the first argument. */
+export const FUNCTIONS: Record<string, Fn> = {
+  // history picks
+  all: ([a]) => one(a.entries ?? [need(a, 'all')], [a]),
+  first: ([a]) => one(list(a)[0], [a]),
+  last: ([a]) => one(list(a).at(-1), [a]),
+  at: ([a, n]) => one(list(a).at(Number(n.value)), [a]),
+  lastNonEmpty: ([a]) =>
+    one(
+      [...list(a)].reverse().find((x) => !empty(x)),
+      [a],
+    ),
+  firstNonEmpty: (args) => {
+    if (args.length === 1)
+      return one(
+        list(args[0]).find((x) => !empty(x)),
+        args,
+      );
+    const hit = args.find((x) => x.missing === undefined && !empty(x.value));
+    return hit ? one(hit.value, [hit]) : one(undefined, args);
+  },
+  firstNumber: (args) => {
+    const pool =
+      args.length === 1 ? list(args[0]) : args.filter((x) => x.missing === undefined).map((x) => x.value);
+    return one(pool.find(isNum), args);
+  },
+  count: ([a]) => one(list(a).length, [a]),
+  default: ([a, d]) => (a.missing !== undefined || empty(a.value) ? { ...d, layers: ['default'] } : a),
+  // conversions
+  json: ([a]) => one(JSON.stringify(need(a, 'json')), [a]),
+  text: ([a]) => one(toText(need(a, 'text')), [a]),
+  number: ([a]) => {
+    const v = need(a, 'number');
+    if (!isNum(v)) throw new PbError('E_TEMPLATE', `${JSON.stringify(v)} is not a number`);
+    return one(Number(v), [a]);
+  },
+  list: (args) => one(args.length === 1 ? list(args[0]) : args.map((x) => x.value), args),
+  upper: ([a]) => one(toText(need(a, 'upper')).toUpperCase(), [a]),
+  lower: ([a]) => one(toText(need(a, 'lower')).toLowerCase(), [a]),
+  trim: ([a]) => one(toText(need(a, 'trim')).trim(), [a]),
+  mask: ([a]) => {
+    addSecret(need(a, 'mask'));
+    return { ...a, secret: true };
+  },
+};
+
+/** Add a function for templates: registerFunction('slug', ([a]) => ...). */
+export function registerFunction(fname: string, fn: (...values: unknown[]) => unknown): void {
+  FUNCTIONS[fname] = (args) => one(fn(...args.map((a) => a.value)), args);
+}
+
+function evaluate(e: Expr, o: ResolveOptions, src: string): Val {
+  switch (e.t) {
+    case 'lit':
+      return { value: e.v, secret: false, layers: [] };
+    case 'list': {
+      const items = e.items.map((x) => evaluate(x, o, src));
+      return one(
+        items.map((x) => need(x, 'a list')),
+        items,
+      );
+    }
+    case 'obj': {
+      const vals = e.entries.map(([k, x]) => [k, evaluate(x, o, src)] as const);
+      return one(
+        Object.fromEntries(vals.map(([k, v]) => [k, need(v, 'an object')])),
+        vals.map(([, v]) => v),
+      );
+    }
+    case 'call': {
+      const fn = FUNCTIONS[e.name];
+      if (!fn)
+        throw new PbError('E_TEMPLATE', `unknown function "${e.name}" in {{${src}}}`, {
+          candidates: Object.keys(FUNCTIONS),
+        });
+      return fn(
+        e.args.map((x) => evaluate(x, o, src)),
+        e,
+      );
+    }
+    case 'ref': {
+      const f = lookupRef(e, o);
+      if (f === MISSING) return { value: undefined, missing: formatExpr(e), secret: false, layers: [] };
+      if (f.secret) addSecret(f.value);
+      return { value: f.value, entries: f.entries, secret: !!f.secret, layers: [f.layer] };
+    }
   }
 }
 
 function resolveRef(raw: string, o: ResolveOptions): Resolved {
   // Nested references resolve first: {{orders[{{index}}].id}}
   const inner = raw.includes('{{') ? String(resolveTemplate(raw, { ...o, display: false })) : raw;
-  const [refSrc, ...filterSrc] = splitPipes(inner);
-  const filters = filterSrc.map(parseFilter);
-  const m = /^([a-z][a-z0-9-]*):(.*)$/s.exec(refSrc);
-  let value: unknown;
-  let secret = false;
-  if (m && sources.has(m[1])) {
-    value = sources.get(m[1])!(m[2].trim(), o);
-    secret = m[1] === 'secret';
-  } else {
-    value = lookupData(refSrc, o);
+  const v = evaluate(parseExpr(inner), o, inner);
+  if (v.missing !== undefined) {
+    throw new PbError('E_TEMPLATE', `missing reference "${v.missing}"`, {
+      fix: "set the value first, or add | default('...')",
+      candidates: candidates(o),
+    });
   }
-  if (value === undefined) {
-    const dflt = filters.find((f) => f.name === 'default');
-    if (!dflt) {
-      throw new PbError('E_TEMPLATE', `missing reference "${refSrc}"`, {
-        fix: "set the value first, or add | default('...')",
-        candidates: m ? undefined : candidates(o),
-      });
-    }
-    value = dflt.args[0] ?? '';
-  }
-  if (secret) addSecret(value);
-  let r: Resolved = { value, secret };
-  for (const f of filters) r = applyFilter(f, r);
-  return r;
+  for (const l of resolveListeners) l({ ref: inner, layers: v.layers, value: v.value, secret: v.secret });
+  return { value: v.value, secret: v.secret };
 }
 
 function resolveTemplate(src: string, o: ResolveOptions): unknown {

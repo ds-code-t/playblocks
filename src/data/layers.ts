@@ -1,0 +1,74 @@
+// Layers outside the scope chain (data-model decision 2): the override layer on top, and the
+// finished-steps and files layers below the run. Lookup order, highest first: override, step
+// (and its parents), test, run, finished steps, files; a template default comes last.
+import { PbError } from '../registry/index.ts';
+import { catalogEntry, fileValue } from './catalog.ts';
+
+export const OVERRIDE_ENV = 'PLAYBLOCKS_OVERRIDE';
+
+let overrides: Map<string, unknown> | undefined;
+
+function overrideMap(): Map<string, unknown> {
+  if (!overrides) {
+    overrides = new Map();
+    const raw = process.env[OVERRIDE_ENV];
+    if (raw) {
+      try {
+        for (const [k, v] of Object.entries(JSON.parse(raw) as Record<string, unknown>)) overrides.set(k, v);
+      } catch {
+        throw new PbError('E_CONFIG', `${OVERRIDE_ENV} is not valid JSON`);
+      }
+    }
+  }
+  return overrides;
+}
+
+/** Values that win over every other layer for the whole run (command line, environment, config). */
+export function setOverride(key: string, value: unknown): void {
+  overrideMap().set(key, value);
+  // Workers inherit the environment, so overrides set before they start reach them too.
+  process.env[OVERRIDE_ENV] = JSON.stringify(Object.fromEntries(overrideMap()));
+}
+
+export function overrideValue(head: string): { found: boolean; value?: unknown } {
+  const m = overrideMap();
+  return m.has(head) ? { found: true, value: m.get(head) } : { found: false };
+}
+
+export function overrideValues(): Record<string, unknown> {
+  return Object.fromEntries(overrideMap());
+}
+
+// ---------- finished steps ----------
+
+const finished = new Map<string, Record<string, unknown>>();
+
+/**
+ * A named step finished: its saved values become reachable from anywhere by its name
+ * ({{createOrder.id}}). A name that is also a data key is an error naming both.
+ */
+export function finishStep(name: string, values: Record<string, unknown>): void {
+  const clash = catalogEntry(name);
+  if (clash)
+    throw new PbError('E_INPUT', `the step name "${name}" is also a data key (${clash.file}); rename one`);
+  finished.set(name, { ...(finished.get(name) ?? {}), ...values });
+}
+
+export function finishedStep(name: string): Record<string, unknown> | undefined {
+  return finished.get(name);
+}
+
+export function finishedSteps(): string[] {
+  return [...finished.keys()];
+}
+
+/** Test-only: forget finished steps and overrides. */
+export function resetLayers(): void {
+  finished.clear();
+  overrides = undefined;
+}
+
+/** The files layer: a top-level key from the catalog. */
+export function filesValue(head: string): unknown {
+  return fileValue(head);
+}
