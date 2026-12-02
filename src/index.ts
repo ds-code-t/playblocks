@@ -12,4 +12,12 @@ export {
   step,
   test,
 } from './data/index.ts';
+export {
+  maskText,
+  registerSecretProvider,
+  registerSource,
+  resolve,
+  resolveDeep,
+  t,
+} from './template/index.ts';
 export { PbError } from './registry/index.ts';

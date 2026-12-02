@@ -11,7 +11,7 @@ export default defineConfig({ globalSetup: './setup.ts', workers: 2, fullyParall
     'setup.ts': `import { runData } from 'playblocks';
 export default async () => { runData.set('env', 'qa'); runData.set('user', { name: 'Ava' }); };
 `,
-    'scopes.spec.ts': `import { test, expect, step, component, data } from 'playblocks';
+    'scopes.spec.ts': `import { test, expect, step, component, data, resolve } from 'playblocks';
 
 const addItem = component('add item', async (name: string) => {
   data.set('scratch', name);
@@ -43,6 +43,12 @@ test('run values are readable and read-only', async ({ data }) => {
   expect(() => data.run.set('env', 'prod')).toThrow(/read-only/);
 });
 
+test('templates read scopes and the running config', async ({ data }) => {
+  data.set('order', { id: 'A1' });
+  expect(resolve('{{user.name}} ordered {{order.id}}')).toBe('Ava ordered A1');
+  expect(resolve('{{config:use.headless}}')).toBe(true);
+});
+
 for (let i = 0; i < 4; i++) {
   test('worker and test isolation ' + i, async ({ data }, info) => {
     if (!data.worker.values.has('w')) data.worker.set('w', info.workerIndex);
@@ -55,5 +61,5 @@ for (let i = 0; i < 4; i++) {
 `,
   });
   const s = await runTests(dir, {});
-  assert.equal(s.passed, 7);
+  assert.equal(s.passed, 8);
 });

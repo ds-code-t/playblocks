@@ -87,6 +87,17 @@ Done when: tests cover parent and child step visibility, parallel workers, and r
 
 Done when: tests cover each feature, JSON and XML bodies, missing-reference errors, and masked output.
 
+### Phase 4 detailed scope
+
+- `template` module (library side, uses `data` for lookups): a small scanner (no regex-only parsing) for `{{ ref | filter | filter(args) }}` with nesting and `\{{` escapes.
+- References: data paths with indexes (current scope, innermost first, or an explicit `values` object), and source prefixes `env:`, `config:` (the running test's config and project `use`, or a supplied object), `file:path#json.path` (JSON files parsed, other files as text, relative to the working directory), `secret:` (registered secret providers, then `PLAYBLOCKS_SECRET_<NAME>`, then the environment variable itself), and `entity:` (a pluggable source that run records fill in Phase 5). Projects can register more sources.
+- Filters: `json`, `text`, `default(...)`, `mask`, `upper`, `lower`, `trim`.
+- A template that is exactly one reference keeps the value's type; otherwise every part becomes text (objects as JSON).
+- Missing references raise `E_TEMPLATE` naming the reference, with nearby keys as candidates.
+- Masking: every resolved secret and `mask`ed value is remembered for the process, and `maskText()` replaces them with `******`. `resolve(..., { display: true })` returns the masked form for logs. Records and dashboards use `maskText`.
+- `resolveDeep` walks objects and arrays (for JSON bodies). XML and HTML bodies are plain text and need no escaping.
+- `playblocks resolve "<template>" [--values <json>]` prints the masked result.
+
 ## Phase 5: Reporter and run records
 
 - The PlayBlocks reporter writes launch and test records automatically.

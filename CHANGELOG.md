@@ -6,6 +6,7 @@
 - Phase 1: operation registry (tags, surfaces, reply envelope, error codes, read options) and the `playblocks` CLI with `ops`, `run`, and `doctor`.
 - Phase 2: zero-setup test running (`config` module with defaults, `defineConfig`, `playblocks test`, and `playblocks config show` with sources).
 - Phase 3: data scoping (`data` module with run, worker, test, and step scopes, `step`, `component`, and `test`/`expect` with the `data` fixture).
+- Phase 4: templating (`template` module: `{{...}}` paths, sources, nesting, filters, defaults, masking, and `playblocks resolve`).
 - Recorded the agreed guiding principles and operation tagging model in `AGENTS.md`.
 - Recorded the agreed design decisions (packaging, setup, Library layers, visual editor, run records, dashboard) and open questions in `AGENTS.md`.
 - Added `docs/design.md` (design decisions) and `docs/plan.md` (draft build plan), and linked them from `AGENTS.md`.

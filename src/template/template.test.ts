@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { data, withScope } from '../data/index.ts';
+import { MASK, maskText, registerSource, resolve, resolveDeep, scan } from './index.ts';
+
+const values = {
+  customer: { name: 'Ava', address: { city: 'Tucson' } },
+  orders: [{ id: 'A1' }, { id: 'B2' }, { id: 'C3' }],
+  index: 1,
+  count: 3,
+  token: 'tok-12345',
+};
+const r = (s: string, extra = {}) => resolve(s, { values, ...extra });
+
+test('paths and indexes', () => {
+  assert.equal(r('{{customer.name}}'), 'Ava');
+  assert.equal(r('{{customer.address.city}}'), 'Tucson');
+  assert.equal(r('{{orders[0].id}}'), 'A1');
+  assert.equal(r('{{orders[-1].id}}'), 'C3');
+  assert.equal(r('Hi {{ customer.name }}!'), 'Hi Ava!');
+});
+
+test('single reference keeps type; mixed becomes text', () => {
+  assert.equal(r('{{count}}'), 3);
+  assert.deepEqual(r('{{customer}}'), values.customer);
+  assert.deepEqual(r('{{orders}}'), values.orders);
+  assert.equal(r('n={{count}}'), 'n=3');
+  assert.equal(r('c={{customer.address}}'), 'c={"city":"Tucson"}');
+});
+
+test('nested references', () => {
+  assert.equal(r('{{orders[{{index}}].id}}'), 'B2');
+});
+
+test('filters and defaults', () => {
+  assert.equal(r('{{customer | json}}'), '{"name":"Ava","address":{"city":"Tucson"}}');
+  assert.equal(r('{{count | text}}'), '3');
+  assert.equal(r("{{nickname | default('Guest')}}"), 'Guest');
+  assert.equal(r('{{nickname | default("a|b")}}'), 'a|b');
+  assert.equal(r('{{customer.name | upper}}'), 'AVA');
+  assert.throws(() => r('{{count | nope}}'), /unknown filter/);
+});
+
+test('missing reference is an error with candidates', () => {
+  assert.throws(
+    () => r('Hello {{custmer.name}}'),
+    (e: { code: string; message: string; candidates: string[] }) => {
+      assert.equal(e.code, 'E_TEMPLATE');
+      assert.match(e.message, /custmer\.name/);
+      assert.ok(e.candidates.includes('customer'));
+      return true;
+    },
+  );
+});
+
+test('escapes', () => {
+  assert.equal(r('\\{{customer.name}}'), '{{customer.name}}');
+  assert.deepEqual(scan('a\\{{b'), [{ kind: 'text', text: 'a{{b' }]);
+  assert.throws(() => r('{{customer.name'), /unclosed/);
+});
+
+test('JSON and XML bodies', () => {
+  const json = '{"name": "{{customer.name}}", "order": {{orders[0] | json}}, "n": {{count}}}';
+  assert.deepEqual(JSON.parse(r(json) as string), { name: 'Ava', order: { id: 'A1' }, n: 3 });
+  const xml = '<customer id="{{orders[0].id}}"><name>{{customer.name}}</name></customer>';
+  assert.equal(r(xml), '<customer id="A1"><name>Ava</name></customer>');
+  assert.deepEqual(resolveDeep({ a: ['{{count}}', 'x {{index}}'], b: 1 }, { values }), {
+    a: [3, 'x 1'],
+    b: 1,
+  });
+});
+
+test('source prefixes: env, config, file, secret, custom', () => {
+  process.env.PB_TEST_ENV = 'from-env';
+  assert.equal(r('{{env:PB_TEST_ENV}}'), 'from-env');
+  assert.equal(r('{{config:use.baseURL}}', { config: { use: { baseURL: 'http://x' } } }), 'http://x');
+  const dir = mkdtempSync(join(tmpdir(), 'pb-t-'));
+  writeFileSync(join(dir, 'user.json'), '{"user":{"name":"Bo"}}');
+  writeFileSync(join(dir, 'note.txt'), 'plain');
+  assert.equal(r('{{file:user.json#user.name}}', { cwd: dir }), 'Bo');
+  assert.equal(r('{{file:note.txt}}', { cwd: dir }), 'plain');
+  process.env.PLAYBLOCKS_SECRET_API_KEY = 'sk-secret-999';
+  assert.equal(r('{{secret:apiKey}}'), 'sk-secret-999');
+  registerSource('greek', (k) => ({ a: 'alpha' })[k]);
+  assert.equal(r('{{greek:a}}'), 'alpha');
+});
+
+test('masked output', () => {
+  process.env.PLAYBLOCKS_SECRET_PASSWORD = 'hunter22';
+  assert.equal(r('{{secret:password}}', { display: true }), MASK);
+  assert.equal(r('pw={{secret:password}}', { display: true }), `pw=${MASK}`);
+  assert.equal(r('pw={{secret:password}}'), 'pw=hunter22');
+  assert.equal(maskText('login with hunter22 ok'), `login with ${MASK} ok`);
+  assert.equal(r('t={{token | mask}}', { display: true }), `t=${MASK}`);
+  assert.equal(maskText('Bearer tok-12345'), `Bearer ${MASK}`);
+});
+
+test('data scopes are the default lookup', () => {
+  withScope('test', 't', () => {
+    data.set('user', { name: 'Cy' });
+    assert.equal(resolve('{{user.name}}'), 'Cy');
+  });
+});

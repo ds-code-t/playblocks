@@ -302,3 +302,12 @@ Decisions made while building, recorded here so they stay reviewable.
 - `component(name, fn, { box })` returns a function that runs `fn` as one `test.step` with its own scope. Arguments and the return value pass through unchanged.
 - Test files may import any module's `index.ts` without declaring the dependency; production code may not.
 - End-to-end projects get a copy of the built package inside `node_modules` (not a link), so Playwright treats it like a real install.
+
+### Phase 4: templating
+
+- Lookup order for a plain reference: the explicit `values` object (when its first key matches), then the data scopes.
+- `file:` takes `path#json.path`; `.json` files are parsed, other files are text.
+- `secret:name` asks registered secret providers first, then `PLAYBLOCKS_SECRET_<NAME>` (camelCase becomes SNAKE_CASE, so `apiKey` reads `PLAYBLOCKS_SECRET_API_KEY`), then the environment variable `name` itself.
+- Masking is value based: every secret or `mask`ed value resolved in a process is remembered, and `maskText`/`maskDeep` replace it wherever it appears (logs, records, request captures). Values shorter than 3 characters are not tracked, to avoid masking everything.
+- `config:` defaults to the running test's config with the project's `use` options under `use`.
+- A small tag function `` t`...` `` resolves a template inline.

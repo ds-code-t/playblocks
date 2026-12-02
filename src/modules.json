@@ -1,7 +1,7 @@
 {
   "$root": {
     "side": "library",
-    "deps": ["registry", "config", "data"]
+    "deps": ["registry", "config", "data", "template"]
   },
   "registry": {
     "side": "library",
@@ -9,7 +9,7 @@
   },
   "cli": {
     "side": "workbench",
-    "deps": ["registry", "config"]
+    "deps": ["registry", "config", "template"]
   },
   "config": {
     "side": "library",
@@ -18,5 +18,9 @@
   "data": {
     "side": "library",
     "deps": ["registry"]
+  },
+  "template": {
+    "side": "library",
+    "deps": ["registry", "data"]
   }
 }
