@@ -1,0 +1,216 @@
+// Query evaluation over node sets. The module knows nothing about pages, snapshots or desktop
+// trees: a backend supplies the nodes and runs each operand. Every part yields a node set;
+// AND keeps the overlap, OR adds, NOT removes from the current scope, >> searches inside.
+import { PbError } from '../registry/index.ts';
+import { formatQuery, type Node, parseQuery } from './parse.ts';
+
+/** Cost classes, cheapest first. Inside an AND, cheaper operands run first. */
+export const COSTS = ['index', 'dom', 'style', 'box', 'pixels', 'ocr'] as const;
+export type Cost = (typeof COSTS)[number];
+
+export interface Backend<N> {
+  /** Every node the query may see (the starting scope). */
+  all(): N[];
+  /** Nodes inside any of these nodes (not the nodes themselves). */
+  inside(nodes: N[]): N[];
+  /** Document order, for sorting results. */
+  order(n: N): number;
+  /** Short label for explain output (ref, role, name). */
+  label(n: N): string;
+  /** Cost class of an operand, so AND can order them. */
+  cost(src: string): Cost;
+  /**
+   * Run one operand against a scope and return the matching nodes from that scope. A reason
+   * may be returned for nodes that were dropped (for explain).
+   */
+  operand(src: string, scope: N[]): { nodes: N[]; reasons?: Map<N, string>; engine?: string };
+}
+
+export interface Stage {
+  /** The part of the query, as text. */
+  part: string;
+  op: Node['op'];
+  engine?: string;
+  in: number;
+  out: number;
+  ms: number;
+  /** Up to 8 dropped nodes with a reason. */
+  dropped?: { node: string; why: string }[];
+}
+
+export interface Result<N> {
+  nodes: N[];
+  query: string;
+  /** The grouping the parser read, with every parenthesis written. */
+  parsed: string;
+  stages: Stage[];
+  warnings: string[];
+}
+
+export interface SelectOptions {
+  /** Warn when NOT under OR adds more than this many nodes (default 50). */
+  wideLimit?: number;
+}
+
+/** Fully parenthesized form, to show the grouping that was read. */
+export function grouping(n: Node): string {
+  switch (n.op) {
+    case 'operand':
+      return n.src;
+    case 'not':
+      return `(NOT ${grouping(n.arg)})`;
+    case 'and':
+    case 'or':
+      return `(${n.args.map(grouping).join(n.op === 'and' ? ' AND ' : ' OR ')})`;
+    case 'within':
+      return `(${grouping(n.scope)} >> ${grouping(n.inner)})`;
+  }
+}
+
+const rank = (c: Cost) => COSTS.indexOf(c);
+
+const selectors = new Map<string, string>();
+
+/** Register a named selector, used in queries as @Name. */
+export function registerSelector(name: string, query: string): void {
+  if (!/^[\w-]+$/.test(name))
+    throw new PbError('E_INPUT', `selector names use letters, digits, _ and -: ${name}`);
+  parseQuery(query); // fail early on bad syntax
+  selectors.set(name, query);
+}
+
+export function namedSelectors(): Record<string, string> {
+  return Object.fromEntries(selectors);
+}
+
+/** Evaluate a query (text or tree) with a backend. */
+export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOptions = {}): Result<N> {
+  const tree = typeof q === 'string' ? parseQuery(q) : q;
+  const stages: Stage[] = [];
+  const warnings: string[] = [];
+  const wide = opts.wideLimit ?? 50;
+  const stack: string[] = [];
+
+  const costOf = (n: Node): number => {
+    if (n.op === 'operand') {
+      const named = /^@([\w-]+)$/.exec(n.src);
+      const body = named && selectors.get(named[1]);
+      return body ? costOf(parseQuery(body)) : rank(backend.cost(n.src));
+    }
+    if (n.op === 'not') return costOf(n.arg);
+    if (n.op === 'within') return Math.max(costOf(n.scope), costOf(n.inner));
+    return Math.max(...n.args.map(costOf));
+  };
+
+  const run = (n: Node, scope: N[], underOr: boolean): N[] => {
+    const t0 = performance.now();
+    let out: N[];
+    let engine: string | undefined;
+    let dropped: Stage['dropped'];
+    switch (n.op) {
+      case 'operand': {
+        const named = /^@([\w-]+)$/.exec(n.src);
+        if (named) {
+          const body = selectors.get(named[1]);
+          if (!body)
+            throw new PbError('E_INPUT', `unknown named selector @${named[1]}`, {
+              candidates: [...selectors.keys()].map((k) => `@${k}`),
+            });
+          if (stack.includes(named[1]))
+            throw new PbError('E_INPUT', `named selector cycle: @${[...stack, named[1]].join(' -> @')}`);
+          stack.push(named[1]);
+          out = run(parseQuery(body), scope, underOr);
+          stack.pop();
+          engine = `@${named[1]}`;
+          break;
+        }
+        const r = backend.operand(n.src, scope);
+        out = r.nodes;
+        engine = r.engine;
+        if (r.reasons?.size)
+          dropped = [...r.reasons].slice(0, 8).map(([node, why]) => ({ node: backend.label(node), why }));
+        break;
+      }
+      case 'not': {
+        const minus = new Set(run(n.arg, scope, false));
+        out = scope.filter((x) => !minus.has(x));
+        if (underOr && out.length > wide)
+          warnings.push(
+            `"${formatQuery(n)}" under OR adds ${out.length} elements (everything in scope except a few); did you mean AND NOT?`,
+          );
+        break;
+      }
+      case 'and': {
+        // Cheapest first; each later part only narrows what is left.
+        const parts = [...n.args].sort((a, b) => costOf(a) - costOf(b));
+        out = scope;
+        for (const p of parts) {
+          if (!out.length) break;
+          out = run(p, out, false);
+        }
+        break;
+      }
+      case 'or': {
+        const seen = new Set<N>();
+        for (const p of n.args) for (const x of run(p, scope, true)) seen.add(x);
+        out = [...seen];
+        break;
+      }
+      case 'within': {
+        const outer = run(n.scope, scope, false);
+        const inner = backend.inside(outer);
+        const allowed = new Set(scope);
+        out = run(
+          n.inner,
+          inner.filter((x) => allowed.has(x)),
+          false,
+        );
+        break;
+      }
+    }
+    out = [...new Set(out)].sort((a, b) => backend.order(a) - backend.order(b));
+    stages.push({
+      part: formatQuery(n),
+      op: n.op,
+      ...(engine ? { engine } : {}),
+      in: scope.length,
+      out: out.length,
+      ms: Math.round((performance.now() - t0) * 10) / 10,
+      ...(dropped?.length ? { dropped } : {}),
+    });
+    return out;
+  };
+
+  const nodes = run(tree, backend.all(), false);
+  return {
+    nodes,
+    query: typeof q === 'string' ? q : formatQuery(tree),
+    parsed: grouping(tree),
+    stages,
+    warnings,
+  };
+}
+
+/** Exactly one node, or a clear error naming the count and the first candidates. */
+export function selectOne<N>(backend: Backend<N>, q: string, opts: SelectOptions = {}): N {
+  const r = select(backend, q, opts);
+  if (r.nodes.length === 1) return r.nodes[0];
+  if (!r.nodes.length) throw new PbError('E_NOT_FOUND', `nothing matches ${q}`);
+  throw new PbError('E_AMBIGUOUS', `${r.nodes.length} elements match ${q}`, {
+    fix: 'narrow it with AND, an ordinal, or >>',
+    candidates: r.nodes.slice(0, 8).map((n) => backend.label(n)),
+  });
+}
+
+/** Text explanation, one line per stage, innermost first. */
+export function explainText<N>(r: Result<N>): string {
+  const lines = [`query: ${r.query}`, `read as: ${r.parsed}`];
+  for (const s of r.stages) {
+    lines.push(
+      `${s.in} -> ${s.out}  ${s.part}${s.engine ? `  [${s.engine}]` : ''}  ${s.ms}ms`,
+      ...(s.dropped ?? []).map((d) => `    dropped ${d.node}: ${d.why}`),
+    );
+  }
+  for (const w of r.warnings) lines.push(`warning: ${w}`);
+  return lines.join('\n');
+}

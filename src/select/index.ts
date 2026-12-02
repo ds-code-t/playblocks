@@ -1,0 +1,17 @@
+// The select module: a query in, a node set plus an explanation out. Backends (page,
+// snapshot, desktop) live with their own modules and plug in through the Backend interface.
+export {
+  type Backend,
+  COSTS,
+  type Cost,
+  explainText,
+  grouping,
+  namedSelectors,
+  registerSelector,
+  type Result,
+  type SelectOptions,
+  type Stage,
+  select,
+  selectOne,
+} from './eval.ts';
+export { formatQuery, isSimple, type Node, parseQuery, tokenize } from './parse.ts';

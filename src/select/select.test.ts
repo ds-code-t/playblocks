@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  type Backend,
+  explainText,
+  formatQuery,
+  parseQuery,
+  registerSelector,
+  select,
+  selectOne,
+  tokenize,
+} from './index.ts';
+
+// A tiny in-memory backend: nodes are numbers 1..12, "inside" is by tens of a parent map.
+const parent: Record<number, number | undefined> = {
+  1: undefined,
+  2: 1,
+  3: 1,
+  4: 2,
+  5: 2,
+  6: 3,
+  7: undefined,
+  8: 7,
+  9: 8,
+};
+const ids = Object.keys(parent).map(Number);
+const tags: Record<string, number[]> = {
+  a: [1, 2, 3, 4],
+  b: [3, 4, 5, 6],
+  c: [4, 8, 9],
+  even: [2, 4, 6, 8],
+};
+const ancestors = (n: number) => {
+  const out: number[] = [];
+  for (let p = parent[n]; p !== undefined; p = parent[p]) out.push(p);
+  return out;
+};
+const calls: string[] = [];
+const backend: Backend<number> = {
+  all: () => ids,
+  inside: (nodes) => ids.filter((n) => ancestors(n).some((a) => nodes.includes(a))),
+  order: (n) => n,
+  label: (n) => `#${n}`,
+  cost: (src) => (src === 'c' ? 'pixels' : src === 'b' ? 'style' : 'index'),
+  operand(src, scope) {
+    calls.push(`${src}:${scope.length}`);
+    const set = tags[src];
+    if (!set) throw new Error(`unknown ${src}`);
+    return { nodes: scope.filter((n) => set.includes(n)), engine: 'test' };
+  },
+};
+const q = (s: string) => select(backend, s).nodes;
+
+test('tokenize: operators are capital words and >> outside quotes and operand brackets', () => {
+  const t = tokenize('the "A AND B" Button AND near(x OR y) >> css=a[title="OR"]');
+  assert.deepEqual(
+    t.map((x) => ('src' in x ? x.src : x.t)),
+    ['the "A AND B" Button', 'and', 'near(x OR y)', 'within', 'css=a[title="OR"]'],
+  );
+  assert.deepEqual(
+    tokenize('NOT (a OR b)').map((x) => x.t),
+    ['not', 'lp', 'operand', 'or', 'operand', 'rp'],
+  );
+  assert.equal(tokenize('the and or button').length, 1, 'lower-case words are text');
+  assert.deepEqual(
+    tokenize('a\\ AND b').map((x) => x.t),
+    ['operand'],
+    'an escaped space keeps AND inside the operand',
+  );
+});
+
+test('parse: binding order NOT, AND, OR, >>', () => {
+  assert.equal(formatQuery(parseQuery('a OR b AND NOT c')), 'a OR b AND NOT c');
+  const tree = parseQuery('a OR b AND NOT c');
+  assert.equal(tree.op, 'or');
+  assert.equal(formatQuery(parseQuery('(a OR b) AND c')), '(a OR b) AND c');
+  const w = parseQuery('a OR b >> c');
+  assert.equal(w.op, 'within');
+  assert.equal(formatQuery(w), 'a OR b >> c');
+  assert.throws(() => parseQuery('a AND'), /expected an operand/);
+  assert.throws(() => parseQuery('(a OR b'), /expected "\)"/);
+  assert.throws(() => parseQuery('a "b'), /unclosed quote/);
+});
+
+test('evaluate: AND, OR, NOT, AND NOT, >>', () => {
+  assert.deepEqual(q('a AND b'), [3, 4]);
+  assert.deepEqual(q('a OR c'), [1, 2, 3, 4, 8, 9]);
+  assert.deepEqual(q('NOT a'), [5, 6, 7, 8, 9]);
+  assert.deepEqual(q('a AND NOT b'), [1, 2]);
+  assert.deepEqual(q('(a OR c) AND even'), [2, 4, 8]);
+  // even AND a = 2, 4; inside them are 4 and 5; both have b
+  assert.deepEqual(q('even AND a >> b'), [4, 5]);
+  assert.deepEqual(q('c >> c'), [9]);
+});
+
+test('evaluate: AND runs the cheapest part first and stops when empty', () => {
+  calls.length = 0;
+  q('c AND b AND a');
+  assert.deepEqual(
+    calls.map((c) => c.split(':')[0]),
+    ['a', 'b', 'c'],
+  );
+  calls.length = 0;
+  q('c AND NOT a AND NOT b AND even');
+  assert.equal(calls.at(-1)?.split(':')[0], 'c', 'pixels last');
+});
+
+test('explain: grouping, stages and the OR NOT warning', () => {
+  const r = select(backend, 'a OR NOT b', { wideLimit: 3 });
+  assert.equal(r.parsed, '(a OR (NOT b))');
+  assert.ok(r.warnings[0].includes('did you mean AND NOT'));
+  const text = explainText(r);
+  assert.ok(text.includes('read as: (a OR (NOT b))'));
+  assert.ok(text.includes('[test]'));
+  assert.equal(select(backend, 'a AND NOT b', { wideLimit: 0 }).warnings.length, 0);
+});
+
+test('named selectors expand, catch cycles and unknown names', () => {
+  registerSelector('AB', 'a AND b');
+  assert.deepEqual(q('@AB AND even'), [4]);
+  registerSelector('Loop1', '@Loop2');
+  registerSelector('Loop2', '@Loop1');
+  assert.throws(() => q('@Loop1'), /cycle/);
+  assert.throws(() => q('@Nope'), /unknown named selector/);
+  assert.throws(() => registerSelector('bad name', 'a'), /selector names/);
+});
+
+test('selectOne: one, none, many', () => {
+  assert.equal(selectOne(backend, 'a AND b AND even'), 4);
+  assert.throws(() => selectOne(backend, 'a AND c AND b AND NOT even'), /nothing matches/);
+  assert.throws(() => selectOne(backend, 'a'), /4 elements match/);
+});

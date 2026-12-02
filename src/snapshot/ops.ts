@@ -4,7 +4,9 @@ import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import { identityOf, replay } from './identity.ts';
 import type { SnapshotFile } from './model.ts';
 import { outline } from './outline.ts';
-import { query } from './query.ts';
+import { query, toMatch } from './query.ts';
+import { snapshotBackend } from './select.ts';
+import { explainText, select } from '../select/index.ts';
 import { Snapshot } from './snapshot.ts';
 
 export function loadSnapshot(file: string, cwd = process.cwd()): Snapshot {
@@ -38,6 +40,24 @@ export const queryOp = defineOp({
   },
   run(i: { file: string; q: string; level?: 'visible' | 'reachable' | 'hidden' }, ctx) {
     return query(loadSnapshot(i.file, ctx.cwd), i.q, { mode: ctx.mode, level: i.level });
+  },
+});
+
+export const selectOp = defineOp({
+  name: 'select',
+  summary:
+    'Run a query (AND, OR, NOT, >>, colours, named selectors) on a saved snapshot, with an explanation',
+  tags: READ,
+  params: {
+    file: { type: 'string', required: true, pos: 0 },
+    q: { type: 'string', required: true, pos: 1 },
+    explain: { type: 'boolean' },
+  },
+  run(i: { file: string; q: string; explain?: boolean }, ctx) {
+    const snap = loadSnapshot(i.file, ctx.cwd);
+    const r = select(snapshotBackend(snap, { mode: ctx.mode }), i.q);
+    const out = { matches: r.nodes.map(toMatch), parsed: r.parsed, warnings: r.warnings };
+    return i.explain ? { ...out, stages: r.stages, text: explainText(r) } : out;
   },
 });
 
@@ -84,4 +104,4 @@ export const replayOp = defineOp({
   },
 });
 
-export const ops: OpDef[] = [queryOp, outlineOp, nodeOp, replayOp];
+export const ops: OpDef[] = [queryOp, selectOp, outlineOp, nodeOp, replayOp];

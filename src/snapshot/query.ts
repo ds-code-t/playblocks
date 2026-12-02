@@ -4,6 +4,8 @@ import { PbError } from '../registry/index.ts';
 import type { Box, Level, RevealAction, SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
 import { xpath } from './xpath.ts';
+import { snapshotBackend } from './select.ts';
+import { select, tokenize as tokenizeQuery } from '../select/index.ts';
 
 export type QueryMode = 'human' | 'full';
 
@@ -72,7 +74,12 @@ function innermost(_snap: Snapshot, list: SNode[]): SNode[] {
   return list.filter((n) => !list.some((o) => o !== n && n.el.contains(o.el) && set.has(o)));
 }
 
-export function matchDescription(snap: Snapshot, d: Description, pool: SNode[]): SNode[] {
+export function matchDescription(
+  snap: Snapshot,
+  d: Description,
+  pool: SNode[],
+  ctxPool: SNode[] = pool,
+): SNode[] {
   const cat = d.category ? getCategory(d.category) : undefined;
   if (d.category && !cat) throw new PbError('E_INPUT', `unknown category "${d.category}"`);
   let list = pool.filter((n) => {
@@ -85,7 +92,7 @@ export function matchDescription(snap: Snapshot, d: Description, pool: SNode[]):
   if (!cat?.roles.length) list = innermost(snap, list);
   let sortByDistance: SNode[] | undefined;
   for (const c of d.context) {
-    const targets = matchDescription(snap, c.target, pool);
+    const targets = matchDescription(snap, c.target, ctxPool);
     if (!targets.length) return [];
     switch (c.rel) {
       case 'in':
@@ -143,6 +150,8 @@ export function query(snap: Snapshot, q: string, opts: QueryOptions = {}): Match
   const keep = (nodes: SNode[]) =>
     nodes.filter((n) => allowed.has(n) && (!opts.level || n.level === opts.level)).map(toMatch);
   const s = q.trim();
+  if (tokenizeQuery(s).some((t) => t.t === 'and' || t.t === 'or' || t.t === 'not' || t.t === 'within'))
+    return keep(select(snapshotBackend(snap, { mode, level: opts.level }), s).nodes);
   const els = (list: Element[]) => list.map((e) => snap.byEl.get(e)).filter((n): n is SNode => !!n);
   if (snap.byRef.has(s)) return keep([snap.node(s)]);
   if (s.startsWith('ref=')) return keep([snap.node(s.slice(4))]);

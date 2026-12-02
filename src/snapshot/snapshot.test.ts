@@ -228,3 +228,24 @@ test('CLI ops on saved snapshots', async (t) => {
   const d = await main(['describe', 'parse', 'the', '2nd', '"Save"', 'Button'], io);
   assert.equal((d.items![0] as { ordinal: number }).ordinal, 2);
 });
+
+test('select on snapshots: AND, OR, NOT, >>, colour, explain', async () => {
+  const { select, explainText } = await import('../select/index.ts');
+  const { snapshotBackend, deltaE, parseColor } = await import('./index.ts');
+  const b = snapshotBackend(shop, { mode: 'full' });
+  const names = (q: string) => select(b, q).nodes.map((n) => `${n.role}:${n.name}`);
+  assert.deepEqual(names('role=button[name="Save"] AND css=[data-testid]'), ['button:Save']);
+  assert.equal(names('role=button[name="Save"] AND NOT css=[data-testid]').length, 1);
+  assert.deepEqual(names('the "Orders" Table >> role=link'), ['link:View', 'link:View']);
+  assert.deepEqual(names('role=link[name="Home"] OR role=link[name="Orders"]'), ['link:Home', 'link:Orders']);
+  assert.deepEqual(
+    select(b, 'text=Invisible AND fg~white<2 AND bg~#fff').nodes.map((n) => n.text),
+    ['Invisible text'],
+  );
+  const r = select(b, 'text=Invisible AND fg~black');
+  assert.ok(explainText(r).includes('fg distance'));
+  assert.ok(deltaE(parseColor('#d32f2f'), parseColor('#d32f2f')) < 0.001);
+  assert.ok(deltaE(parseColor('red'), parseColor('blue')) > 40);
+  // query() routes queries with operators through select
+  assert.equal(query(shop, 'role=link[name="Home"] OR role=link[name="Orders"]').length, 2);
+});

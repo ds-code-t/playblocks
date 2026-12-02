@@ -16,4 +16,5 @@ export {
 } from './query.ts';
 export { CONTROLS, INTERACTIVE, LANDMARKS, nameOf, roleOf } from './roles.ts';
 export { contrastRatio, intersect, parseBox, Snapshot } from './snapshot.ts';
+export { type BackendOptions, COLOR_RE, deltaE, parseColor, snapshotBackend } from './select.ts';
 export { parseXPath, xpath } from './xpath.ts';

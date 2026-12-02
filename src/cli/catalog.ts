@@ -34,6 +34,7 @@ export const PREFIX_OWNER: Record<string, string> = {
   call: 'calls',
   describe: 'describe',
   snapshot: 'snapshot',
+  select: 'snapshot',
   session: 'agent',
   open: 'agent',
   snap: 'agent',

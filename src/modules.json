@@ -54,7 +54,7 @@
   },
   "snapshot": {
     "side": "library",
-    "deps": ["registry", "describe"]
+    "deps": ["registry", "describe", "select"]
   },
   "driver": {
     "side": "library",
@@ -97,5 +97,9 @@
   "steps": {
     "side": "library",
     "deps": ["registry", "data", "describe", "records", "template"]
+  },
+  "select": {
+    "side": "library",
+    "deps": ["registry"]
   }
 }
