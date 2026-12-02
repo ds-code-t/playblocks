@@ -438,7 +438,9 @@ export function installOverlay(): void {
   document.addEventListener(
     'click',
     (e) => {
-      if (inOverlay(e)) return;
+      // Only the person's input counts: the agent's own actions are not recorded and do not
+      // point or advance a walkthrough.
+      if (inOverlay(e) || w.__pbAgentActing) return;
       const el = e.target as Element;
       if (state.pointing) {
         e.preventDefault();
@@ -461,7 +463,7 @@ export function installOverlay(): void {
   document.addEventListener(
     'change',
     (e) => {
-      if (inOverlay(e)) return;
+      if (inOverlay(e) || w.__pbAgentActing) return;
       const el = e.target as HTMLInputElement;
       const tag = el.tagName.toLowerCase();
       if (state.walkTarget && state.walkAction && state.walkAction !== 'click') {
@@ -494,7 +496,7 @@ export function installOverlay(): void {
   document.addEventListener(
     'keydown',
     (e) => {
-      if (inOverlay(e) || !state.recording) return;
+      if (inOverlay(e) || w.__pbAgentActing || !state.recording) return;
       if (e.key === 'Enter' || e.key === 'Escape' || e.key === 'Tab')
         send({ type: 'rec', action: 'press', key: e.key, el: remember(e.target as Element) });
     },

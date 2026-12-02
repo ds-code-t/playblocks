@@ -200,3 +200,42 @@ test('values in password, card, and one-time-code fields are never recorded or c
   assert.ok(file.includes('Ava'), 'the capture keeps ordinary values');
   assert.ok(!file.includes('hunter22') && !file.includes('4111111111111111'));
 });
+
+test("the agent's own input is not recorded and does not advance a walkthrough", async (t) => {
+  const { agent, all, page } = await setup(t);
+  await agent('record', 'start');
+  await agent('act', 'click', 'the "Start" Button');
+  await page.waitForTimeout(400);
+  assert.equal((await all('record', 'list')).length, 0, 'an agent click is not a recorded step');
+  await page.click('#name');
+  await page.fill('#name', 'Bo');
+  await page.locator('#name').blur();
+  for (let i = 0; i < 50 && (await all('record', 'list')).length < 1; i++) await page.waitForTimeout(100);
+  const steps = JSON.stringify(await all('record', 'stop'));
+  assert.ok(steps.includes('Bo'), steps);
+  assert.ok(!steps.includes('Start'), `the agent's click stays out: ${steps}`);
+});
+
+test('after a reload the panel comes back with its chat, and placements are found again', async (t) => {
+  const { agent, page } = await setup(t);
+  await agent('chat', 'send', 'before the reload');
+  await agent('guide', 'place', '--items', '[{"kind":"highlight","target":"the \\"Start\\" Button"}]');
+  await page.reload();
+  await page.waitForFunction(() => !!(window as any).__pbOverlay?.host.shadowRoot);
+  const chat = await page.waitForFunction(() =>
+    (window as any).__pbOverlay.host.shadowRoot.textContent.includes('before the reload'),
+  );
+  assert.ok(chat);
+  const list = await agent('guide', 'list');
+  assert.deepEqual([list.kind, list.visible], ['highlight', true], JSON.stringify(list));
+});
+
+test("the agent's find does not see text that is only in PlayBlocks' own panel", async (t) => {
+  const { agent, all, page } = await setup(t);
+  await agent('chat', 'send', 'zebra only in the panel');
+  await page.waitForFunction(() =>
+    (window as any).__pbOverlay?.host.shadowRoot.textContent.includes('zebra only in the panel'),
+  );
+  const found = await all('find', 'text=zebra');
+  assert.equal(found.length, 0, 'panel text is not part of the page');
+});
