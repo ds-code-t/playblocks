@@ -25,6 +25,7 @@
 - `spec open|save` refuse files in a sibling folder whose name starts with the project's name (the inside-the-project check was a plain prefix test); the dashboard's static server and the Workbench's site files use the same `relative()`-based check.
 - `spec list` returns spec paths with `/` on every OS.
 - `records rerun` finds the project inside its worktree when the project path holds Windows 8.3 short names (such as a CI runner's `RUNNER~1` temp folder): Git reports long names, so both paths are compared as real paths.
+- CI also runs every check, the build, `doctor`, and the end-to-end tests on `windows-latest` (Node 22, Git Bash steps, preinstalled Chrome), and checks that text files are checked out with LF although the runner's Git uses `core.autocrlf=true`. The Ubuntu jobs (Node 22 and 24) are unchanged.
 - Recorded the agreed guiding principles and operation tagging model in `AGENTS.md`.
 - Recorded the agreed design decisions (packaging, setup, Library layers, visual editor, run records, dashboard) and open questions in `AGENTS.md`.
 - Added `docs/design.md` (design decisions) and `docs/plan.md` (draft build plan), and linked them from `AGENTS.md`.

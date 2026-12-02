@@ -21,3 +21,30 @@ jobs:
       - run: npm run build
       - run: node dist/cli/bin.js doctor
       - run: npm run test:e2e
+
+  # The same checks on Windows (one Node version keeps CI minutes low). The runner's Git has
+  # core.autocrlf=true, so this job also proves that .gitattributes keeps text files LF; its TEMP
+  # path holds an 8.3 short name (RUNNER~1), and it uses the preinstalled Chrome like the Ubuntu jobs.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Text files are checked out with LF despite core.autocrlf
+        run: |
+          echo "core.autocrlf=$(git config --get core.autocrlf || echo unset)"
+          if git ls-files --eol | grep -E '[[:space:]]w/(crlf|mixed)[[:space:]]'; then
+            echo "these files were checked out with CRLF"; exit 1
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - run: node dist/cli/bin.js doctor
+      - run: npm run test:e2e
