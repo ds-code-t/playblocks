@@ -103,6 +103,8 @@
     mixed: 'Text with references inside it.',
     source: 'A value from a source (env, secret, config).',
     expr: 'Raw JSONata, passed exactly as written: no automatic backticks, no positions, no path reading.',
+    current: 'Inside a repeat over a list: the item of this pass. A path reaches into it (current item.id).',
+    loop: 'Inside a repeat: which pass this is, counting from 1.',
   };
   const OPTION_HELP = {
     layers:
@@ -183,6 +185,7 @@
             if (k === 'plain' || k === 'live') Object.assign(st, { kind: k, value: v });
             else if (k === 'value') Object.assign(st, { kind: 'value', type: 'text', value: v });
             else if (k === 'file') Object.assign(st, { kind: 'file', path: '', reach: '' });
+            else if (k === 'current' || k === 'loop') Object.assign(st, { kind: k, path: '' });
             else if (k === 'ref')
               Object.assign(st, { kind: 'ref', layers: null, base: v, wraps: [], pick: '' });
             else Object.assign(st, { kind: k, base: v });
@@ -200,6 +203,8 @@
               ['key', 'key'],
               ['page', 'the page as data'],
               ['step', 'a step inline'],
+              ['current', 'current item (in a repeat)'],
+              ['loop', 'loop count (in a repeat, from 1)'],
               ...(st.kind === 'mixed' || st.kind === 'source' ? [[st.kind, st.kind]] : []),
             ].map(([v, l]) => html`<option value=${v} ?selected=${st.kind === v}>${l}</option>`)}
           </select></label>
@@ -265,6 +270,15 @@
                   st.base = e.target.value;
                   sync();
                 }}></label>`
+              : ''
+          }
+          ${
+            st.kind === 'current'
+              ? html`<label>Path into it <input id="pill-current-path" placeholder="id, or leave empty for the whole item"
+                  .value=${st.path ?? ''} @input=${(e) => {
+                    st.path = e.target.value.trim();
+                    sync();
+                  }}></label>`
               : ''
           }
           ${
@@ -1349,7 +1363,86 @@
   window.pbEditTable = editTable;
 
   /** slot: edit a block's own table (data.table) instead of a table block's rows. */
+  /**
+   * A table by name, for a repeat that names one (Dan, 2026-12-03, locked): a keyed table in this
+   * file, else a data key. Rows come back with the names along the top.
+   */
+  window.pbRefTable = async (key, ws = window.pbWorkspace) => {
+    const own = ws?.getAllBlocks(false).find((x) => x.type === 'pb_table' && x.getFieldValue('NAME') === key);
+    if (own) {
+      const d = window.pbBlocks.getData(own);
+      let rows = window.pbBlocks.decodeRows(d.rows ?? []);
+      if (d.header === 'side') {
+        const w = Math.max(0, ...rows.map((r) => r.length));
+        rows = Array.from({ length: w }, (_, c) => rows.map((r) => r[c]));
+      }
+      return { rows, from: 'this file', block: own };
+    }
+    // A keyed table written at the top of the file, outside any test (a code block).
+    for (const x of ws?.getAllBlocks(false) ?? []) {
+      const raw = window.pbBlocks.getData(x).raw ?? '';
+      const esc = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const m = new RegExp(`table\\((\\[\\[[\\s\\S]*?\\]\\])\\s*,\\s*\\{[^}]*key:\\s*['"]${esc}['"]`).exec(
+        raw,
+      );
+      if (!m) continue;
+      try {
+        return { rows: JSON.parse(m[1]), from: 'this file' };
+      } catch {}
+    }
+    try {
+      const [r] = await call('keys.show', { key });
+      const list = Array.isArray(r.value) ? r.value : [];
+      const names = [...new Set(list.flatMap((x) => (x && typeof x === 'object' ? Object.keys(x) : [])))];
+      return { rows: [names, ...list.map((x) => names.map((n) => x?.[n]))], from: r.file, file: r.file, key };
+    } catch {
+      return undefined;
+    }
+  };
+
+  /** The read-only view of a named table, with the two ways to change it. */
+  async function viewRefTable(b, key) {
+    const t = await window.pbRefTable(key, b.workspace);
+    if (!t) {
+      status(`No table named "${key}" yet`, true);
+      return;
+    }
+    const shown = (v) => (v === undefined ? '' : v === null ? 'null' : String(v));
+    draw(
+      html`<p class="warn" id="ref-table-note">This is the "${key}" table from ${t.from}. It is read-only here: editing it changes it everywhere it is used.</p>
+        <table class="grid readonly" id="table-grid"><tbody>${t.rows.map(
+          (r, i) =>
+            html`<tr>${r.map((v) => html`<td class=${i ? '' : 'name'}><input disabled .value=${live(shown(v))}></td>`)}</tr>`,
+        )}</tbody></table>
+        <p><button type="button" id="ref-table-original" @click=${() => {
+          if (!confirm(`Edit the original "${key}" table? The change applies everywhere it is used.`)) return;
+          $('#table-dialog').close('cancel');
+          if (t.block) {
+            t.block.select();
+            editTable(t.block);
+          } else openData(key);
+        }}>Edit the original…</button>
+        <button type="button" id="ref-table-copy" @click=${() => {
+          const all = { ...window.pbBlocks.getData(b), table: { rows: window.pbBlocks.encodeRows(t.rows) } };
+          window.pbBlocks.setData(b, all);
+          b.setFieldValue("''", 'VALUE');
+          window.pbBlocks.showRefTable(b);
+          window.pbBlocks.showTable(b);
+          changed(b);
+          $('#table-dialog').close('cancel');
+        }}>Make a local copy</button></p>`,
+      $('#table-body'),
+    );
+    $('#table-dialog').showModal();
+    $('#table-dialog').onclose = () => {};
+  }
+
   function editTable(b, slot) {
+    const key = slot === 'table' ? window.pbBlocks.refKey?.(b) : undefined;
+    if (key) {
+      viewRefTable(b, key);
+      return;
+    }
     const d0 = window.pbBlocks.getData(b);
     const d = slot ? (d0[slot] ?? {}) : d0;
     let rows = window.pbBlocks.decodeRows(d.rows ?? [['name'], ['']]).map((r) => [...r]);

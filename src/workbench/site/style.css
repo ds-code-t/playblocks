@@ -668,3 +668,10 @@ table.settings td.muted {
   max-height: 55vh;
   overflow: auto;
 }
+
+/* A table referenced by name: shown greyed out, read-only (Dan, 2026-12-03). */
+.blocklyText.pb-readonly,
+.pb-readonly {
+  fill: #8a8f98 !important;
+  font-style: italic;
+}

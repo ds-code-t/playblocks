@@ -213,6 +213,9 @@
       ifEmpty: undefined,
     };
     let core = tm[1].trim();
+    // The repeat's special pills (Dan, 2026-12-03, locked): the current item and the loop count.
+    const loop = /^\$(current|loop)((?:\.[\s\S]*)?)$/.exec(core);
+    if (loop) return { kind: loop[1], path: loop[2].replace(/^\./, '') };
     const pre = /^([a-z][a-z0-9-]*(?:\s*,\s*[a-z][a-z0-9-]*)*)\s*:([\s\S]*)$/.exec(core);
     if (pre) {
       const names = pre[1].split(',').map((x) => x.trim());
@@ -309,6 +312,10 @@
         if (p.type === 'bool') return `{{${v === true || v === 'true' ? 'true' : 'false'}}}`;
         return `{{${v}}}`;
       }
+      case 'current':
+        return `{{$current${p.path ? `.${p.path}` : ''}}}`;
+      case 'loop':
+        return '{{$loop}}';
       case 'file':
         // A file path is not a name, so a file pill carries no defaults (the data tree does).
         return `{{file:${p.path ?? ''}${p.reach ? `#${p.reach}` : ''}}}`;
@@ -394,6 +401,15 @@
         };
       case 'mixed':
         return { family: 'text', label: short(p.value), changed: false, parts: p };
+      case 'current':
+        return {
+          family: 'reference',
+          label: short(`current item${p.path ? `.${p.path}` : ''}`),
+          changed: false,
+          parts: p,
+        };
+      case 'loop':
+        return { family: 'number', label: 'loop count', changed: false, parts: p };
       default: {
         const inner = /^\{\{([\s\S]*)\}\}$/.exec(text.trim())?.[1].trim() ?? text;
         const family =

@@ -1168,13 +1168,25 @@ window.pbBlocks = (() => {
       this.setTooltip(
         'Repeat the steps inside: a number of times (counted down, it ends at zero), or while / until a condition holds. ' +
           'Checked at the top, before each pass, or at the bottom, after each pass (so the steps run once first). ' +
-          'Inside, {{pass}} is the pass number. Running out of the safety limit is an error.',
+          'Inside, {{pass}} is the pass number. Running out of the safety limit is an error. ' +
+          'For every / for any go through a list (elements, a saved list, a key, what a get reads): every needs at least one item, any allows none. ' +
+          'Inside, the "current item" and "loop count" pills read the item and its place; "use as context" makes the item the context of the steps inside.',
       );
       this.appendStatementInput('BODY');
       this.addSlot_(false, 'times', '3');
     },
-    addSlot_(bottom, mode, value) {
+    /** Modes over a list (every, any, rows) take what to go through; every and any can make the item the context. */
+    addSlot_(bottom, mode, value, context) {
       if (this.getInput('SLOT')) this.removeInput('SLOT');
+      const list = mode === 'every' || mode === 'any' || mode === 'rows';
+      const defaults = {
+        times: '3',
+        while: '\'the "Next" Button is enabled\'',
+        until: '\'the "Next" Button is enabled\'',
+        every: '\'the "Order" Rows\'',
+        any: "'{{orders}}'",
+        rows: "'shoppers'",
+      };
       const row = this.appendDummyInput('SLOT')
         .appendField(bottom ? 'repeat again' : 'repeat')
         .appendField(
@@ -1183,16 +1195,35 @@ window.pbBlocks = (() => {
               ['times', 'times'],
               ['while', 'while'],
               ['until', 'until'],
+              ['for every', 'every'],
+              ['for any', 'any'],
+              ['for every row of', 'rows'],
             ],
             (v) => {
-              this.setFieldValue(v === 'times' ? '3' : '\'the "Next" Button is enabled\'', 'VALUE');
+              const was = this.getFieldValue('MODE');
+              if (v === was) return v;
+              setTimeout(() => {
+                this.addSlot_(this.bottom_, v, defaults[v], this.getField('CONTEXT')?.getValueBoolean?.());
+                window.pbBlocks?.showRefTable?.(this);
+              });
               return v;
             },
           ),
           'MODE',
         )
-        .appendField(new B.FieldTextInput(value), 'VALUE')
         .appendField(
+          new B.FieldTextInput(value, (v) => {
+            setTimeout(() => showRefTable(this));
+            return v;
+          }),
+          'VALUE',
+        );
+      if (mode === 'every' || mode === 'any')
+        row
+          .appendField(new B.FieldCheckbox(context ? 'TRUE' : 'FALSE'), 'CONTEXT')
+          .appendField('use as context');
+      if (!list)
+        row.appendField(
           new B.FieldDropdown(
             [
               ['checked at the top', 'top'],
@@ -1209,10 +1240,10 @@ window.pbBlocks = (() => {
           ),
           'AT',
         );
-      this.bottom_ = bottom;
+      this.bottom_ = list ? false : bottom;
       this.setFieldValue(mode, 'MODE');
-      this.setFieldValue(bottom ? 'bottom' : 'top', 'AT');
-      if (!bottom) this.moveInputBefore('SLOT', 'BODY');
+      if (!list) this.setFieldValue(this.bottom_ ? 'bottom' : 'top', 'AT');
+      if (!this.bottom_) this.moveInputBefore('SLOT', 'BODY');
       if (this.rendered) this.render();
       return row;
     },
@@ -1221,7 +1252,12 @@ window.pbBlocks = (() => {
     },
     loadExtraState(st) {
       if (!!st.bottom !== !!this.bottom_)
-        this.addSlot_(!!st.bottom, this.getFieldValue('MODE'), this.getFieldValue('VALUE'));
+        this.addSlot_(
+          !!st.bottom,
+          this.getFieldValue('MODE'),
+          this.getFieldValue('VALUE'),
+          this.getField('CONTEXT')?.getValueBoolean?.(),
+        );
     },
   };
 
@@ -1366,6 +1402,41 @@ window.pbBlocks = (() => {
     );
     b.render?.();
   }
+  /**
+   * A repeat for every row of a named table (Dan, 2026-12-03, locked) shows that table greyed out
+   * and read-only under the block; "Table…" offers to edit the original (with a warning) or make
+   * a local copy.
+   */
+  function refKey(b) {
+    if (b.type !== 'pb_repeat' || b.getFieldValue('MODE') !== 'rows') return undefined;
+    if (getData(b).table?.rows?.length) return undefined;
+    return /^\s*['"]([\w.$-]+)['"]\s*$/.exec(b.getFieldValue('VALUE') ?? '')?.[1];
+  }
+  async function showRefTable(b) {
+    const key = refKey(b);
+    if (!key) {
+      if (b.getInput?.('REFTABLE')) {
+        b.removeInput('REFTABLE');
+        b.render?.();
+      }
+      return;
+    }
+    const t = await window.pbRefTable?.(key, b.workspace);
+    if (b.getInput('REFTABLE')) b.removeInput('REFTABLE');
+    const rows = t?.rows ?? [];
+    const names = rows[0] ?? [];
+    const n = Math.max(0, rows.length - 1);
+    b.appendDummyInput('REFTABLE').appendField(
+      new B.FieldLabelSerializable(
+        t
+          ? `▦ ${key} (read-only, from ${t.from}): ${names.join(', ')} · ${n} ${n === 1 ? 'row' : 'rows'}`
+          : `▦ ${key}: no table by that name yet`,
+        'pb-readonly',
+      ),
+      'REFLABEL',
+    );
+    b.render?.();
+  }
   const decodeRows = (rows) =>
     (rows ?? []).map((r) => r.map((v) => (v && typeof v === 'object' && v.blank ? undefined : v)));
   const setData = (b, d) => {
@@ -1446,7 +1517,7 @@ window.pbBlocks = (() => {
         setTimeout(() => b.loadPicture_(m.name));
         break;
       case 'repeat':
-        b.addSlot_(!!m.bottom, m.slot, m.value);
+        b.addSlot_(!!m.bottom, m.slot, m.value, !!m.context);
         if (m.counter) extra.counter = m.counter;
         if (m.extra) extra.extra = m.extra;
         if (m.params) extra.params = m.params;
@@ -1454,6 +1525,7 @@ window.pbBlocks = (() => {
         if (m.settings) extra.settings = m.settings;
         if (m.table)
           extra.table = { rows: encodeRows(m.table.rows), ...(m.table.header ? { header: 'side' } : {}) };
+        setTimeout(() => showRefTable(b));
         break;
       case 'log':
         b.setFieldValue(m.type ?? 'log', 'TYPE');
@@ -1602,6 +1674,7 @@ window.pbBlocks = (() => {
           kind: 'repeat',
           slot: f('MODE'),
           value: f('VALUE'),
+          ...(b.getField('CONTEXT')?.getValueBoolean() ? { context: true } : {}),
           ...(b.bottom_ ? { bottom: true } : {}),
           ...(d.counter ? { counter: d.counter } : {}),
           ...(d.extra ? { extra: d.extra } : {}),
@@ -1979,6 +2052,8 @@ window.pbBlocks = (() => {
     tablePreview,
     encodeRows,
     showTable,
+    showRefTable,
+    refKey,
     decodeRows,
   };
 })();

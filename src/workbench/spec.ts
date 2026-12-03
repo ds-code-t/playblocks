@@ -84,7 +84,9 @@ export type Block =
       /** The repeat block (Dan, 2026-12-03): a number, or a while / until condition, as written in code. */
       kind: 'repeat';
       /** rows: repeat for every row of its own table, or of the table named in value. */
-      slot: 'times' | 'while' | 'until' | 'rows';
+      slot: 'times' | 'while' | 'until' | 'rows' | 'every' | 'any';
+      /** every / any: the current item is the context of the steps inside. */
+      context?: boolean;
       value: string;
       /** The slot checked after each pass instead of before. */
       bottom?: boolean;
@@ -690,7 +692,10 @@ const REPEAT_HEAD = /^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+repeat\(/;
 function repeatSlot(
   arg: string,
 ):
-  | Pick<Extract<Block, { kind: 'repeat' }>, 'slot' | 'value' | 'bottom' | 'counter' | 'extra' | 'settings'>
+  | Pick<
+      Extract<Block, { kind: 'repeat' }>,
+      'slot' | 'value' | 'bottom' | 'counter' | 'extra' | 'settings' | 'context'
+    >
   | undefined {
   const a = arg.trim();
   if (!a.startsWith('{')) return { slot: 'times', value: a };
@@ -703,11 +708,25 @@ function repeatSlot(
       if (part.trim()) return undefined;
       continue;
     }
-    if (['times', 'while', 'until', 'check', 'counter', 'settings', 'forEveryRow'].includes(m[1]))
+    if (
+      [
+        'times',
+        'while',
+        'until',
+        'check',
+        'counter',
+        'settings',
+        'forEveryRow',
+        'forEvery',
+        'forAny',
+        'context',
+      ].includes(m[1])
+    )
       out[m[1]] = m[2];
     else extra.push(`${m[1]}: ${m[2]}`);
   }
-  const kinds = ['times', 'while', 'until', 'forEveryRow'].filter((k) => k in out);
+  if (out.context && out.context !== 'true' && out.context !== 'false') return undefined;
+  const kinds = ['times', 'while', 'until', 'forEveryRow', 'forEvery', 'forAny'].filter((k) => k in out);
   if (kinds.length !== 1) return undefined;
   let table: BlockTable | undefined;
   if (kinds[0] === 'forEveryRow' && /^table\(/.test(out.forEveryRow))
@@ -728,7 +747,15 @@ function repeatSlot(
   return {
     ...(settings ? { settings } : {}),
     ...(table ? { table } : {}),
-    slot: kinds[0] === 'forEveryRow' ? 'rows' : (kinds[0] as 'times'),
+    slot:
+      kinds[0] === 'forEveryRow'
+        ? 'rows'
+        : kinds[0] === 'forEvery'
+          ? 'every'
+          : kinds[0] === 'forAny'
+            ? 'any'
+            : (kinds[0] as 'times'),
+    ...(out.context === 'true' ? { context: true } : {}),
     value: table ? '' : out[kinds[0]],
     ...(out.check?.includes('bottom') ? { bottom: true } : {}),
     ...(out.counter ? { counter: out.counter.slice(1, -1) } : {}),
@@ -1237,7 +1264,9 @@ export function emitBlock(b: Block, depth: number): string {
       const first =
         b.slot === 'rows'
           ? `forEveryRow: ${b.table?.rows.length ? tableCode(b.table) : b.value}`
-          : `${b.slot}: ${b.value}`;
+          : b.slot === 'every' || b.slot === 'any'
+            ? `${b.slot === 'every' ? 'forEvery' : 'forAny'}: ${b.value}${b.context ? ', context: true' : ''}`
+            : `${b.slot}: ${b.value}`;
       const slot = b.slot === 'times' && !opts.length ? b.value : `{ ${[first, ...opts].join(', ')} }`;
       const head = keepFrame
         ? c.head
