@@ -3189,5 +3189,16 @@
       if (file) return open(file);
     })
     .catch((e) => status(e.message, true));
-  window.pbApp = { open, save, currentModel, listFiles, listSuites, listCategories, listData, openData };
+  window.pbApp = {
+    state,
+    status,
+    open,
+    save,
+    currentModel,
+    listFiles,
+    listSuites,
+    listCategories,
+    listData,
+    openData,
+  };
 })();

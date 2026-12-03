@@ -148,6 +148,11 @@ export interface PbOptions {
 
 const pages = new WeakMap<TestInfo, Page>();
 
+/** The running test's info, if any. */
+export function currentTestInfo(): TestInfo | undefined {
+  return info();
+}
+
 function info(): TestInfo | undefined {
   try {
     return base.info();

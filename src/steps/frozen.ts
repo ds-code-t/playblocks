@@ -347,6 +347,17 @@ export function frozenHtml(f: FrozenPage, assetBase: string): string {
   return f.html.replace(/pb-asset:([\w.]+)/g, (_m, n: string) => `${assetBase}${n}`);
 }
 
+/** The HTML with every asset inlined as a data URL, to show on its own (the Workbench's picture mode). */
+export function frozenHtmlInline(f: FrozenPage, cwd = process.cwd()): string {
+  const types = Object.fromEntries(Object.entries(EXT).map(([t, e]) => [e, t]));
+  return f.html.replace(/pb-asset:([\w.]+)/g, (_m, n: string) => {
+    const file = join(assetsDir(cwd), n);
+    if (!/^[\w]+\.\w+$/.test(n) || !existsSync(file)) return '';
+    const type = types[n.split('.').pop() ?? ''] ?? 'application/octet-stream';
+    return `data:${type};base64,${readFileSync(file).toString('base64')}`;
+  });
+}
+
 // ---------- comparing by meaning ----------
 
 const key = (i: PageItem) => `${i.role}|${i.name.toLowerCase()}`;
@@ -397,8 +408,19 @@ export function testFrozenDir(ti: TestInfo, cwd = process.cwd()): string {
   return join(frozenDir(cwd), spec, slug(ti.titlePath.slice(1).join(' > ') || ti.title));
 }
 
-interface StepIndex {
-  steps: { n: number; sentence: string; phrase: string; target?: string; file: string; hash: string }[];
+export interface StepIndex {
+  /** The test's title and its describe path, so the Workbench can find it. */
+  title?: string;
+  path?: string[];
+  steps: {
+    n: number;
+    sentence: string;
+    phrase: string;
+    target?: string;
+    url?: string;
+    file: string;
+    hash: string;
+  }[];
 }
 
 const counters = new WeakMap<TestInfo, number>();
@@ -437,8 +459,10 @@ export async function freezeForStep(
     writeFrozen(file, f);
     idx.steps = [
       ...idx.steps.filter((s) => s.n !== n),
-      { n, sentence, phrase, ...(target ? { target } : {}), file: name, hash: f.hash },
+      { n, sentence, phrase, ...(target ? { target } : {}), url: f.url, file: name, hash: f.hash },
     ].sort((a, b) => a.n - b.n);
+    idx.title = ti.title;
+    idx.path = ti.titlePath.slice(1);
     mkdirSync(dir, { recursive: true });
     writeFileSync(idxFile, `${JSON.stringify(idx, null, 1)}\n`);
   }
@@ -493,7 +517,16 @@ export async function checkPage(
       else {
         const was = readFrozen(file);
         const l = likeness(was.items, now.items);
-        if (l.score < closeness)
+        if (l.score < closeness) {
+          // The run keeps the page it saw, so the Run view can show it beside the saved one and
+          // accept it as the new saved page.
+          const { currentTestInfo } = await import('./run.ts');
+          await currentTestInfo()
+            ?.attach(`frozen check: ${name}`, {
+              body: gzipSync(Buffer.from(JSON.stringify(now))),
+              contentType: 'application/gzip',
+            })
+            .catch(() => {});
           throw new PbError(
             'E_ASSERT',
             `the page is ${Math.round(l.score * 100)}% alike to the frozen page "${name}" (needs ${Math.round(closeness * 100)}%)${
@@ -501,6 +534,7 @@ export async function checkPage(
             }${l.added.length ? `; new: ${l.added.slice(0, 8).join(', ')}` : ''}`,
             { fix: 'fix the page; if the change is intended, run with PLAYBLOCKS_FROZEN=update' },
           );
+        }
       }
       if (fn) await fn();
     },

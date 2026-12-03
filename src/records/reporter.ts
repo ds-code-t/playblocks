@@ -309,8 +309,22 @@ export default class PlayBlocksReporter implements Reporter {
           writeFileSync(target, this.#mask(readFileSync(a.path, 'utf8')));
         } else copyFileSync(a.path, target);
         attachments.push({ name: a.name, file: `attachments/${name}`, type: a.contentType });
-      } else if (a.body && a.body.length < 64 * 1024) {
-        attachments.push({ name: a.name, type: a.contentType });
+      } else if (a.body) {
+        // Attached as bytes (a frozen page, a note): kept as a file like the others.
+        const ext = /gzip/.test(a.contentType)
+          ? 'gz'
+          : /json/.test(a.contentType)
+            ? 'json'
+            : /^text\//.test(a.contentType)
+              ? 'txt'
+              : 'bin';
+        const name = `${attachments.length}-${slug(a.name).slice(0, 40) || 'attachment'}.${ext}`;
+        mkdirSync(join(dir, 'attachments'), { recursive: true });
+        const target = join(dir, 'attachments', name);
+        if (/^text\/|json|markdown|xml/.test(a.contentType))
+          writeFileSync(target, this.#mask(a.body.toString('utf8')));
+        else writeFileSync(target, a.body);
+        attachments.push({ name: a.name, file: `attachments/${name}`, type: a.contentType });
       }
     }
 

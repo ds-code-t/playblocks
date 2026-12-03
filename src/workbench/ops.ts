@@ -10,7 +10,13 @@ import { CATALOG, type Collab, describeAction, type Placement, type PlacementKin
 import { blockLabel, emitSpec, importedFlows, parseSpec, type SpecModel } from './spec.ts';
 import {
   blocksDir,
+  checkFile,
   flowsDir,
+  frozenDir,
+  frozenHtmlInline,
+  readFrozen,
+  type StepIndex,
+  writeFrozen,
   flowTestsFile,
   loadActorFiles,
   loadSelectorFiles,
@@ -405,6 +411,7 @@ export const runsLog = defineOp({
           title: r.test.title,
           dir: dirOf,
           attachments: (r.attachments ?? []).filter((a) => a.file && /^image\//.test(a.type)),
+          frozen: (r.attachments ?? []).filter((a) => a.file && /^frozen( check)?: /.test(a.name)),
           line: r.test.line,
           retry: r.retry ?? 0,
           status: r.status,
@@ -470,6 +477,108 @@ export const runsAttachment = defineOp({
       throw new PbError('E_NOT_FOUND', 'no such screenshot in the run records');
     const type = /\.png$/i.test(p) ? 'image/png' : 'image/jpeg';
     return { url: `data:${type};base64,${readFileSync(p).toString('base64')}` };
+  },
+});
+
+// ---------- picture mode (Dan, 2026-12-03, locked): the frozen page of each step ----------
+
+/** frozen/<spec without its extension>/ for a spec file in the project. */
+function specFrozenDir(cwd: string, file: string): string {
+  const p = safePath(cwd, file);
+  return join(
+    frozenDir(cwd),
+    relative(cwd, p)
+      .replaceAll(sep, '/')
+      .replace(/\.[cm]?[jt]s$/, ''),
+  );
+}
+
+export const frozenSteps = defineOp({
+  name: 'frozen.steps',
+  summary:
+    'The frozen page of each page step of each test in a spec, as the last run saved them (picture mode)',
+  tags: SPEC_READ,
+  params: { file: { type: 'string', required: true, pos: 0 } },
+  run(i: { file: string }, ctx) {
+    const dir = specFrozenDir(ctx.cwd, i.file);
+    if (!existsSync(dir)) return { tests: [] };
+    const tests: { test: string; title: string; path: string[]; steps: StepIndex['steps'] }[] = [];
+    for (const d of readdirSync(dir).sort()) {
+      const f = join(dir, d, 'index.json');
+      if (!existsSync(f)) continue;
+      try {
+        const idx = JSON.parse(readFileSync(f, 'utf8')) as StepIndex;
+        tests.push({ test: d, title: idx.title ?? d, path: idx.path ?? [idx.title ?? d], steps: idx.steps });
+      } catch {}
+    }
+    return { tests };
+  },
+});
+
+/** A run's attached frozen page (gzip JSON), checked to be inside the run records. */
+function runFrozenFile(cwd: string, launch: string, dir: string, file: string): string {
+  const results = process.env.PLAYBLOCKS_RESULTS_DIR ?? join(cwd, RESULTS_DIR);
+  const p = resolve(results, launch, dir, file);
+  if (!isInside(results, p) || !existsSync(p))
+    throw new PbError('E_NOT_FOUND', 'no such page in the run records');
+  return p;
+}
+
+export const frozenPage = defineOp({
+  name: 'frozen.page',
+  summary:
+    "One frozen page as HTML with its pictures and styles inlined: a test's saved step (file, test, n), a run's copy (launch, dir, attachment), or a named check (check)",
+  tags: SPEC_READ,
+  params: {
+    file: { type: 'string', desc: 'the spec file (with test and n)' },
+    test: { type: 'string', desc: "the test's folder, from frozen.steps" },
+    n: { type: 'number', desc: 'the step number' },
+    launch: { type: 'string', desc: 'a run (with dir and attachment)' },
+    dir: { type: 'string' },
+    attachment: { type: 'string', desc: "the attachment's file, from runs.log" },
+    check: { type: 'string', desc: 'the name of a frozen-page check' },
+  },
+  run(
+    i: {
+      file?: string;
+      test?: string;
+      n?: number;
+      launch?: string;
+      dir?: string;
+      attachment?: string;
+      check?: string;
+    },
+    ctx,
+  ) {
+    let p: string;
+    if (i.check !== undefined) p = checkFile(i.check, ctx.cwd);
+    else if (i.launch && i.dir && i.attachment) p = runFrozenFile(ctx.cwd, i.launch, i.dir, i.attachment);
+    else if (i.file && i.test && i.n !== undefined) {
+      const base = specFrozenDir(ctx.cwd, i.file);
+      p = join(base, i.test, `${String(i.n).padStart(3, '0')}.page.gz`);
+      if (!isInside(base, p)) throw new PbError('E_INPUT', 'no such test');
+    } else throw new PbError('E_INPUT', 'give file, test and n; or launch, dir and attachment; or check');
+    if (!existsSync(p)) throw new PbError('E_NOT_FOUND', 'no frozen page there yet: run the test first');
+    const f = readFrozen(p);
+    return { html: frozenHtmlInline(f, ctx.cwd), title: f.title, url: f.url, items: f.items, hash: f.hash };
+  },
+});
+
+export const frozenAccept = defineOp({
+  name: 'frozen.accept',
+  summary: "Accept the page a run saw as the check's new saved page (after a frozen-page check failed)",
+  tags: SPEC_WRITE,
+  params: {
+    check: { type: 'string', required: true },
+    launch: { type: 'string', required: true },
+    dir: { type: 'string', required: true },
+    attachment: { type: 'string', required: true },
+  },
+  run(i: { check: string; launch: string; dir: string; attachment: string }, ctx) {
+    const f = readFrozen(runFrozenFile(ctx.cwd, i.launch, i.dir, i.attachment));
+    const to = checkFile(i.check, ctx.cwd);
+    writeFrozen(to, f);
+    return { saved: relative(ctx.cwd, to).replaceAll(sep, '/') };
   },
 });
 
@@ -1593,6 +1702,9 @@ export const ops: OpDef[] = [
   pauseState,
   pauseResume,
   makeValues,
+  frozenSteps,
+  frozenPage,
+  frozenAccept,
   makeInto,
   makeRequests,
   chatPerson,
