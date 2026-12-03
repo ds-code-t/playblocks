@@ -30,3 +30,22 @@ export const checkout = flow('Checkout', async ({ name }) => {
   await pb('click the "Submit" Button');
   return { ...chosen, submitted: true };
 });
+
+/**
+ * Named sets of defaults (Dan, 2026-12-03, locked): a call picks one by name; its own map still
+ * overrides single values. With `test: true` the flow also runs as a top-level test, once per set
+ * (tests/flows.spec.ts registers them).
+ */
+export const greet = flow(
+  'Greet',
+  async ({ who, punctuation }) => {
+    await pb('navigate to the "Kitchen" Page');
+    await pb('enter "Hello {{who}}{{punctuation}}" into the "Full name" Textbox');
+    return `Hello ${who}${punctuation}`;
+  },
+  {
+    defaults: { punctuation: '!' },
+    sets: { admin: { who: 'Alice' }, guest: { who: 'Guest' } },
+    test: true,
+  },
+);

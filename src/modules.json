@@ -111,7 +111,8 @@
       "snapshot",
       "driver-browser",
       "calls",
-      "watch"
+      "watch",
+      "config"
     ]
   },
   "select": {

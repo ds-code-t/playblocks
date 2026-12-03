@@ -213,6 +213,10 @@ export interface StepAction {
   dialog?: 'accept' | 'dismiss';
   /** run "key" with "{{order}}": the input passed to the flow. */
   input?: string;
+  /** run "Checkout" with "admin": the flow's named set of defaults (Dan, 2026-12-03). */
+  set?: string;
+  /** run ... passing the parent's map: the values of the step it is nested in go in too. */
+  passParent?: boolean;
   /** For custom steps: the regex groups. */
   args?: string[];
   custom?: string;
@@ -1553,13 +1557,30 @@ function parseAction(raw: string): StepAction {
       atEnd: true,
       ...(m[4] !== undefined || m[5] !== undefined || m[6] !== undefined ? { input: qv(m, 4) } : {}),
     };
-  if ((m = new RegExp(`^run\\s+${QV}(?:\\s+with\\s+${QV})?(\\s+in\\s+the\\s+background)?$`, 'i').exec(s)))
+  // run "Checkout" [with "admin"] [and {{map}}] [passing the parent's map] [in the background]
+  // (Dan, 2026-12-03, locked): plain text after "with" names a set of defaults, a {{map}} is the
+  // input; "and" adds the map after a set.
+  if (
+    (m = new RegExp(
+      `^run\\s+${QV}(?:\\s+with\\s+${QV})?(?:\\s+and\\s+${QV})?(\\s+passing\\s+the\\s+parent'?s\\s+map)?(\\s+in\\s+the\\s+background)?$`,
+      'i',
+    ).exec(s))
+  ) {
+    const has = (k: number) => m![k] !== undefined || m![k + 1] !== undefined || m![k + 2] !== undefined;
+    const first = has(4) ? qv(m, 4) : undefined;
+    const second = has(7) ? qv(m, 7) : undefined;
+    const isMap = (v: string) => /\{\{[\s\S]*\}\}/.test(v) || /\u0002/.test(v);
+    const set = first !== undefined && (second !== undefined || !isMap(first)) ? first : undefined;
+    const input = second ?? (first !== undefined && set === undefined ? first : undefined);
     return {
       verb: 'run',
       value: qv(m, 1),
-      ...(m[4] !== undefined || m[5] !== undefined || m[6] !== undefined ? { input: qv(m, 4) } : {}),
-      ...(m[7] ? { background: true } : {}),
+      ...(set !== undefined ? { set } : {}),
+      ...(input !== undefined ? { input } : {}),
+      ...(m[10] ? { passParent: true } : {}),
+      ...(m[11] ? { background: true } : {}),
     };
+  }
   if (
     (m = new RegExp(
       `^wait\\s+(?:up\\s+to\\s+${DUR}\\s+)?until\\s+the\\s+${QV}\\s+step\\s+(has\\s+finished|is\\s+running|has\\s+passed|has\\s+failed)$`,
@@ -2007,7 +2028,9 @@ export function writeAction(a: StepAction): string {
       case 'run':
         if (a.atEnd)
           return `when the test ends, run ${V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}`;
-        return `run ${V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}${a.background ? ' in the background' : ''}`;
+        return `run ${V(a.value)}${a.set !== undefined ? ` with ${V(a.set)}` : ''}${
+          a.input !== undefined ? ` ${a.set !== undefined ? 'and' : 'with'} ${V(a.input)}` : ''
+        }${a.passParent ? " passing the parent's map" : ''}${a.background ? ' in the background' : ''}`;
       case 'assert':
         return `${a.check} ${checkText(a)}`;
       case 'save': {

@@ -241,6 +241,18 @@ export interface FlowOptions extends StepOptions {
   defaults?: Record<string, unknown>;
   /** Settings for every step in the flow (the step library reads them): { phrasePause: 200 }. */
   settings?: Record<string, unknown>;
+  /**
+   * Named sets of defaults (Dan, 2026-12-03, locked), like pickleball's tagged example rows:
+   * { admin: { user: 'alice' }, guest: { user: 'guest' } }. A call picks one by name
+   * (checkout({ name }, 'admin'), or run "Checkout" with "admin"); with none, the first set is
+   * used. The set goes over `defaults`, and the caller's map over both.
+   */
+  sets?: Record<string, Record<string, unknown>>;
+  /**
+   * Also run the flow as a regular top-level test (Dan, 2026-12-03, locked; off by default): once
+   * per named set ("Checkout as admin"), or once with its defaults. flowTests() registers them.
+   */
+  test?: boolean;
 }
 
 /** Inside a flow: the caller's values, reachable only on purpose. */
@@ -251,11 +263,15 @@ export interface FlowParent {
   readonly name: string;
 }
 
-export type Flow<R> = ((input?: FlowInput) => Promise<R>) & {
+export type Flow<R> = ((input?: FlowInput, set?: string) => Promise<R>) & {
   flowName: string;
   kind?: string;
   tags?: string[];
   defaults: Record<string, unknown>;
+  /** The named sets of defaults, in order. */
+  sets: Record<string, Record<string, unknown>>;
+  /** Runs as a top-level test too (flowTests()). */
+  asTest: boolean;
 };
 
 const flows = new Map<string, Flow<unknown>>();
@@ -302,14 +318,28 @@ export function flow<R>(
     });
   const opts = ((typeof fnOrOpts === 'function' ? maybeFn : fnOrOpts) ?? {}) as FlowOptions;
   const defaults = { ...(opts.defaults ?? {}) };
-  const run = async (input: FlowInput = {}) => {
+  const sets = { ...(opts.sets ?? {}) };
+  const run = async (input: FlowInput = {}, set?: string) => {
     if (input === null || typeof input !== 'object' || Array.isArray(input))
       throw new PbError('E_INPUT', `flow "${name}" takes a map of named values`, {
         fix: `${name}({ name: 'Ada' }), or in a sentence: run "${name}" with {{ {"name": "Ada"} }}`,
       });
+    const setNames = Object.keys(sets);
+    if (set !== undefined && !(set in sets))
+      throw new PbError(
+        'E_NOT_FOUND',
+        `flow "${name}" has no set of defaults named "${set}"${setNames.length ? '' : ' (it has none; values go in a map of named values)'}`,
+        {
+          candidates: setNames,
+          fix: setNames.length
+            ? `one of: ${setNames.join(', ')}`
+            : `run "${name}" with {{ {"name": "Ada"} }}, or give it sets: flow('${name}', fn, { sets: { ${set}: { ... } } })`,
+        },
+      );
+    const chosen = set ?? setNames[0];
     const caller = currentScope();
     const sealed = new Scope('step', name, getWorkerScope());
-    const values: Record<string, unknown> = { ...defaults };
+    const values: Record<string, unknown> = { ...defaults, ...(chosen ? sets[chosen] : {}) };
     for (const [k, v] of Object.entries(input)) if (k !== 'page' && v !== undefined) values[k] = v;
     for (const [k, v] of Object.entries(values)) sealed.set(k, v);
     const parent: FlowParent = { name: caller.name, get: (p) => caller.get(p) };
@@ -333,7 +363,14 @@ export function flow<R>(
       ),
     );
   };
-  const f = Object.assign(run, { flowName: name, kind: opts.kind, tags: opts.tags, defaults });
+  const f = Object.assign(run, {
+    flowName: name,
+    kind: opts.kind,
+    tags: opts.tags,
+    defaults,
+    sets,
+    asTest: !!opts.test,
+  });
   flows.set(name, f as Flow<unknown>);
   return f;
 }
@@ -345,6 +382,22 @@ export function flowNamed(name: string): Flow<unknown> | undefined {
 
 export function flowNames(): string[] {
   return [...flows.keys()];
+}
+
+/** Every flow defined so far (for flowTests and the Workbench). */
+export function allFlows(): Flow<unknown>[] {
+  return [...flows.values()];
+}
+
+/**
+ * The values of the step a call is nested in (Dan, 2026-12-03, locked: "pass the parent's map"),
+ * to pass into a flow, a test or a service call: inside a repeat for every row, the current row's
+ * values. Names starting with $ ($current, $loop) and the row itself are left out.
+ */
+export function parentMap(scope: Scope = currentScope()): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of scope.values) if (!k.startsWith('$') && k !== 'row' && k !== 'rows') out[k] = v;
+  return out;
 }
 
 /** Test-only: forget cached scopes. */

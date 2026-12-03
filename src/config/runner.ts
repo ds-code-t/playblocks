@@ -48,7 +48,7 @@ function selfModule(cwd: string): string {
  * The wrapper matches the project's module type, so a CommonJS project config
  * that requires playblocks is never mixed with ES module imports.
  */
-export function writeWrapper(cwd: string, summaryFile: string): string {
+export function writeWrapper(cwd: string, summaryFile: string, tag = ''): string {
   const dir = join(cwd, '.playblocks');
   mkdirSync(dir, { recursive: true });
   const project = findProjectConfig(cwd);
@@ -56,7 +56,7 @@ export function writeWrapper(cwd: string, summaryFile: string): string {
   const opts = `{ rootDir: ${JSON.stringify(cwd)}, summaryFile: ${JSON.stringify(summaryFile)} }`;
   const unwrap = "if (project && project.__esModule && 'default' in project) project = project.default;";
   const esm = projectIsEsm(cwd, project);
-  const file = join(dir, esm ? 'playwright.config.mjs' : 'playwright.config.cjs');
+  const file = join(dir, `playwright.config${tag}.${esm ? 'mjs' : 'cjs'}`);
   const lines = esm
     ? [
         project ? `const m = await import(${JSON.stringify(pathToFileURL(project).href)});` : 'const m = {};',
@@ -129,6 +129,11 @@ export interface TestOptions {
   headed?: boolean;
   workers?: number;
   stream?: boolean;
+  /**
+   * A run started from inside another run (a test called by path, Dan 2026-12-03): its own
+   * summary, config wrapper and output folder, and the outer run's web servers reused.
+   */
+  nested?: string;
 }
 
 export async function runTests(
@@ -136,9 +141,18 @@ export async function runTests(
   o: TestOptions,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<TestSummary> {
-  const summaryFile = join(cwd, '.playblocks', 'last-run.json');
+  const summaryFile = o.nested
+    ? join(cwd, '.playblocks', 'nested', o.nested, 'last-run.json')
+    : join(cwd, '.playblocks', 'last-run.json');
   rmSync(summaryFile, { force: true });
-  const config = writeWrapper(cwd, summaryFile);
+  if (o.nested) {
+    mkdirSync(dirname(summaryFile), { recursive: true });
+    env = {
+      ...env,
+      PLAYBLOCKS_NESTED_RUN: join(cwd, '.playblocks', 'nested', o.nested, 'test-results'),
+    };
+  }
+  const config = writeWrapper(cwd, summaryFile, o.nested ? `.${o.nested}` : '');
   const args = [resolvePlaywrightCli(cwd), 'test', '--config', config, ...(o.files ?? [])];
   if (o.grep) args.push('--grep', o.grep);
   if (o.project) args.push('--project', o.project);

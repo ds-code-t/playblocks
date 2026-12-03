@@ -1,0 +1,46 @@
+// Finding what a run step runs (Dan, 2026-12-03, locked): a plain name looks in the flows folder
+// (no import needed), a path reaches any flow or test, a named set of defaults is picked by name,
+// and "passing the parent's map" hands the enclosing step's values (a repeat's row) to the call.
+import { expect } from '@playwright/test';
+import { pb, repeat, resolve, table, test } from 'playblocks';
+
+test('a plain name finds the flow in the flows folder, without importing it', async () => {
+  await pb('navigate to the "Kitchen" Page');
+  await pb('run "Fill the name" with {{ {"name": "Folder"} }}', { name: 'filled' });
+  expect(resolve('{{filled}}')).toBe(6);
+  await pb('ensure the "Full name" Textbox has value "Folder"');
+});
+
+test('a named set of defaults, and the call map over it', async () => {
+  await pb('run "Greet" with "admin"', { name: 'a' });
+  expect(resolve('{{a}}')).toBe('Hello Alice!');
+  await pb('run "Greet" with "guest" and {{ {"punctuation": "?"} }}', { name: 'g' });
+  expect(resolve('{{g}}')).toBe('Hello Guest?');
+  // No set named: the first set.
+  await pb('run "Greet"', { name: 'first' });
+  expect(resolve('{{first}}')).toBe('Hello Alice!');
+  await expect(pb('run "Greet" with "nobody"')).rejects.toThrow(/no set of defaults named "nobody"/);
+});
+
+test('a path reaches a flow in any file', async () => {
+  await pb('run "flows/checkout.ts > Greet" with "guest"', { name: 'p' });
+  expect(resolve('{{p}}')).toBe('Hello Guest!');
+  await expect(pb('run "flows/nowhere.ts > Greet"')).rejects.toThrow(/no file/);
+});
+
+test("passing the parent's map: each row of a repeat goes into the call", async () => {
+  const seen: unknown[] = [];
+  await repeat({ forEveryRow: table([['who'], ['Ada'], ['Bo']]) }, async () => {
+    seen.push(await pb("run \"Greet\" passing the parent's map"));
+  });
+  expect(seen).toEqual(['Hello Ada!', 'Hello Bo!']);
+});
+
+test('a test called by path runs as its own run and gives back what it saved', async () => {
+  test.setTimeout(90_000);
+  await pb('run "tests/27-target.spec.ts > saves what it was given" with {{ {"given": "from the caller"} }}', {
+    name: 'nested',
+  });
+  // What the called test saved comes back as the step's result.
+  expect(resolve('{{nested}}')).toEqual({ echo: 'from the caller' });
+});

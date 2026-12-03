@@ -32,6 +32,7 @@ import {
   flowParent,
   useTable,
   useRow,
+  parentMap,
   onFlowStart,
   data,
   finishedStep,
@@ -67,6 +68,7 @@ import { afterTest } from './pacing.ts';
 import { inScreen, screenElement } from './screen.ts';
 import './convert.ts';
 import { watchPage, watchStep } from './watching.ts';
+import { isPathRef, loadFlows, pathTarget, runTestByPath } from './flows.ts';
 import {
   listOf,
   parseSentence,
@@ -1668,6 +1670,7 @@ async function runKeyed(ref: string, ctx: RunCtx): Promise<unknown> {
   const [head, ...rest] = ref.split('.');
   const pick = (v: unknown) =>
     rest.length ? resolve(`{{__k.${rest.join('.')}}}`, { values: { __k: v } }) : v;
+  if (!flowNamed(head)) await loadFlows();
   const c = flowNamed(head);
   if (c) return pick(await c());
   const sentence = namedSentences.get(head);
@@ -1870,6 +1873,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         const input = a.input !== undefined ? resolve(a.input) : undefined;
         const page = ctx.page;
         afterTest(key, async () => {
+          if (!flowNamed(key)) await loadFlows();
           const f = flowNamed(key);
           if (f) return f(input as Record<string, unknown> | undefined);
           const sentence = namedSentences.get(key);
@@ -1878,20 +1882,48 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         });
         return;
       }
-      const input = a.input !== undefined ? resolve(a.input) : undefined;
+      let input = a.input !== undefined ? resolve(a.input) : undefined;
+      if (input !== undefined && (input === null || typeof input !== 'object' || Array.isArray(input)))
+        throw new PbError('E_INPUT', `run "${key}" with ... needs a map of named values`, {
+          fix: `run "${key}" with {{ {"name": "Ada"} }}, or a saved map: run "${key}" with {{buyer}}`,
+        });
+      // "passing the parent's map": the values of the step this sentence is nested in, under the
+      // call's own map (Dan, 2026-12-03, locked).
+      if (a.passParent) input = { ...parentMap(ctx.caller), ...((input as Record<string, unknown>) ?? {}) };
+      const set = a.set !== undefined ? text(a.set) : undefined;
+      // A plain name looks in the flows folder; a path reaches any flow or test (Dan, 2026-12-03).
+      if (isPathRef(key)) {
+        const t = await pathTarget(key);
+        if (t.kind === 'test') {
+          const go = async () => {
+            const r = await runTestByPath(t.file, t.title, (input as Record<string, unknown>) ?? {});
+            return r.saved;
+          };
+          if (a.background) {
+            inBackground(key, go);
+            return undefined;
+          }
+          return go();
+        }
+        const f = t.flow;
+        if (a.background) {
+          inBackground(key, () => f(input as Record<string, unknown> | undefined, set));
+          return undefined;
+        }
+        return f(input as Record<string, unknown> | undefined, set);
+      }
+      if (!flowNamed(key)) await loadFlows();
       const c = flowNamed(key);
       if (c && a.background) {
         // Start it and move straight on; its record is live ({{Name.$status}}).
-        inBackground(key, () => c(input as Record<string, unknown> | undefined));
+        inBackground(key, () => c(input as Record<string, unknown> | undefined, set));
         return undefined;
       }
-      if (c) {
-        if (input !== undefined && (input === null || typeof input !== 'object' || Array.isArray(input)))
-          throw new PbError('E_INPUT', `run "${key}" with ... needs a map of named values`, {
-            fix: `run "${key}" with {{ {"name": "Ada"} }}, or a saved map: run "${key}" with {{buyer}}`,
-          });
-        return c(input as Record<string, unknown> | undefined);
-      }
+      if (c) return c(input as Record<string, unknown> | undefined, set);
+      if (set !== undefined)
+        throw new PbError('E_NOT_FOUND', `no flow called "${key}" (a set of defaults belongs to a flow)`, {
+          candidates: flowNames().slice(0, 20),
+        });
       const sentence = namedSentences.get(key);
       if (sentence && a.background) {
         inBackground(key, () => pb(sentence, { page: ctx.page }));

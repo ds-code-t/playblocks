@@ -1,0 +1,184 @@
+// Finding what a run step runs (Dan, 2026-12-03, locked). A plain name looks in the flows folder
+// (flows/ by default, or PLAYBLOCKS_FLOWS_DIR), the way service calls live in calls/. A full path
+// reaches any flow or test anywhere in the project: "flows/checkout.ts > Checkout" runs that flow
+// inside the calling test; "tests/pay.spec.ts > Pay by card" runs that test as its own separate run
+// (Playwright cannot start a test inside another), waits for it, and gives back its result and
+// what it saved. A flow with `test: true` also runs as a regular top-level test (flowTests()).
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve as resolvePath } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { runTests } from '../config/index.ts';
+import { allFlows, type Flow, flowNamed, flowNames } from '../data/index.ts';
+import { PbError } from '../registry/index.ts';
+import { test } from './fixture.ts';
+
+/** Where flows live: flows/ by default, or PLAYBLOCKS_FLOWS_DIR. */
+export function flowsDir(cwd = process.cwd()): string {
+  return resolvePath(cwd, process.env.PLAYBLOCKS_FLOWS_DIR ?? 'flows');
+}
+
+const loaded = new Set<string>();
+
+/** Load every TypeScript or JavaScript file in the flows folder, once per process. */
+export async function loadFlows(cwd = process.cwd()): Promise<void> {
+  const dir = flowsDir(cwd);
+  if (loaded.has(dir) || !existsSync(dir)) return;
+  loaded.add(dir);
+  const files: string[] = [];
+  const walk = (d: string, depth: number) => {
+    if (depth > 4) return;
+    for (const name of readdirSync(d).sort()) {
+      if (name.startsWith('.') || name === 'node_modules') continue;
+      const p = join(d, name);
+      if (statSync(p).isDirectory()) walk(p, depth + 1);
+      else if (/\.[cm]?[jt]s$/.test(name) && !/\.(d|test|spec|e2e)\.[cm]?[jt]s$/.test(name)) files.push(p);
+    }
+  };
+  walk(dir, 0);
+  for (const f of files) await import(pathToFileURL(f).href);
+}
+
+/** True when a run step names a file ("flows/checkout.ts > Checkout", "tests/a.spec.ts > Pay"). */
+export function isPathRef(ref: string): boolean {
+  return / > /.test(ref) || /\.[cm]?[jt]s$/.test(ref.trim());
+}
+
+const isSpec = (file: string) => /\.(spec|test)\.[cm]?[jt]s$/.test(file);
+
+/** What a path names: a flow (run in the calling test) or a test (run separately). */
+export type PathTarget =
+  | { kind: 'flow'; flow: Flow<unknown> }
+  | { kind: 'test'; file: string; title: string };
+
+/** Find what a path reference names. */
+export async function pathTarget(ref: string, cwd = process.cwd()): Promise<PathTarget> {
+  const at = ref.indexOf(' > ');
+  const file = (at < 0 ? ref : ref.slice(0, at)).trim();
+  const name = at < 0 ? undefined : ref.slice(at + 3).trim();
+  const abs = isAbsolute(file) ? file : resolvePath(cwd, file);
+  if (!existsSync(abs))
+    throw new PbError('E_NOT_FOUND', `no file "${file}" (from ${cwd})`, {
+      fix: 'a path from the project folder: run "flows/checkout.ts > Checkout"',
+    });
+  if (isSpec(abs)) {
+    if (!name) throw new PbError('E_INPUT', `say which test in ${file}: run "${file} > the test's title"`);
+    return { kind: 'test', file: relative(cwd, abs).replaceAll('\\', '/'), title: name };
+  }
+  const before = new Set(flowNames());
+  await import(pathToFileURL(abs).href);
+  if (name) {
+    const f = flowNamed(name);
+    if (!f)
+      throw new PbError('E_NOT_FOUND', `no flow "${name}" in ${file}`, {
+        candidates: flowNames().slice(0, 20),
+      });
+    return { kind: 'flow', flow: f };
+  }
+  const fresh = flowNames().filter((n) => !before.has(n));
+  if (fresh.length === 1) return { kind: 'flow', flow: flowNamed(fresh[0])! };
+  throw new PbError('E_INPUT', `say which flow in ${file}: run "${file} > Name"`, {
+    candidates: fresh.length ? fresh : flowNames().slice(0, 20),
+  });
+}
+
+let nestedN = 0;
+
+/**
+ * Run one test as its own separate run (Dan, 2026-12-03, locked), with the given values as run
+ * values, and wait for it. Gives back { status, saved }: its status and what it saved at test level.
+ */
+export async function runTestByPath(
+  file: string,
+  title: string,
+  input: Record<string, unknown> = {},
+  cwd = process.cwd(),
+): Promise<{ status: string; saved: Record<string, unknown> }> {
+  const tag = `n${process.pid}-${++nestedN}`;
+  const map = join(cwd, '.playblocks', `nested-${tag}.json`);
+  writeFileSync(map, JSON.stringify({ tests: {} }));
+  const runData = { ...JSON.parse(process.env.PLAYBLOCKS_RUN_DATA || '{}'), ...input };
+  const grep = `^.*${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`;
+  let failed = '';
+  try {
+    await runTests(
+      cwd,
+      { files: [file], grep, workers: 1, nested: tag },
+      {
+        // The outer run's worker variables would confuse the inner Playwright.
+        ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(TEST_|PW_)/.test(k))),
+        PLAYBLOCKS_SUITE_MAP: map,
+        PLAYBLOCKS_SUITE_STEP: title,
+        PLAYBLOCKS_RUN_DATA: JSON.stringify(runData),
+      },
+    );
+  } catch (e) {
+    failed = (e as Error).message;
+  }
+  let rec: { status?: string; saved?: Record<string, unknown> } = {};
+  try {
+    rec = JSON.parse(readFileSync(map, 'utf8')).tests?.[title] ?? {};
+  } catch {}
+  // The map and the config wrapper were only for this run; its results stay in .playblocks/nested/.
+  for (const f of readdirSync(join(cwd, '.playblocks')))
+    if (f === `nested-${tag}.json` || f.startsWith(`playwright.config.${tag}.`))
+      rmSync(join(cwd, '.playblocks', f), { force: true });
+  if (!rec.status && !failed)
+    throw new PbError('E_NOT_FOUND', `no test "${title}" ran in ${file}`, {
+      fix: "the test's full title, as the report shows it",
+    });
+  if (failed)
+    throw new PbError('E_ASSERT', `the test "${title}" (${file}) failed: ${failed}`, {
+      fix: 'its own run record has the details',
+    });
+  return { status: rec.status ?? 'passed', saved: rec.saved ?? {} };
+}
+
+/**
+ * Register every flow that has `test: true` as a regular top-level test (Dan, 2026-12-03,
+ * locked): once per named set of defaults ("Checkout as admin"), or once with its defaults.
+ * Playwright collects tests synchronously, so the spec file imports each flows file first, then
+ * calls flowTests().
+ * (The Workbench writes that file, tests/flows.spec.ts, when a flow's "run as a test" is ticked.)
+ */
+export function flowTests(): void {
+  for (const f of allFlows()) {
+    if (!f.asTest) continue;
+    const sets = Object.keys(f.sets);
+    for (const set of sets.length ? sets : [undefined]) {
+      test(set ? `${f.flowName} as ${set}` : f.flowName, async ({ page }) => {
+        void page;
+        await f({}, set);
+      });
+    }
+  }
+}
+
+/** The spec file that runs flows as tests: it imports every flows file, then calls flowTests(). */
+export function flowTestsFile(cwd = process.cwd(), specDir = 'tests'): string {
+  const dir = flowsDir(cwd);
+  const files: string[] = [];
+  const walk = (d: string, depth: number) => {
+    if (depth > 4 || !existsSync(d)) return;
+    for (const name of readdirSync(d).sort()) {
+      if (name.startsWith('.') || name === 'node_modules') continue;
+      const p = join(d, name);
+      if (statSync(p).isDirectory()) walk(p, depth + 1);
+      else if (/\.[cm]?[jt]s$/.test(name) && !/\.(d|test|spec|e2e)\.[cm]?[jt]s$/.test(name)) files.push(p);
+    }
+  };
+  walk(dir, 0);
+  const from = resolvePath(cwd, specDir);
+  const rel = (f: string) => {
+    const r = relative(from, f).replaceAll('\\', '/');
+    return r.startsWith('.') ? r : `./${r}`;
+  };
+  return [
+    '// Flows marked `test: true` also run as regular top-level tests (Dan, 2026-12-03, locked): once per',
+    '// named set of defaults ("Checkout as admin"). Written by PlayBlocks; the imports load the flows.',
+    ...files.map((f) => `import '${rel(f)}';`),
+    "import { flowTests } from 'playblocks';",
+    '',
+    'flowTests();',
+    '',
+  ].join('\n');
+}

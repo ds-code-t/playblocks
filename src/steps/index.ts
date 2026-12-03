@@ -37,6 +37,15 @@ export { captureScreen, type ScreenLook, type ScreenOptions, screen, screenDir }
 export { inBackground, settleBackground, waitFor, waitForState } from './background.ts';
 export { type RepeatCondition, type RepeatOptions, repeat } from './repeat.ts';
 export {
+  flowsDir,
+  flowTests,
+  flowTestsFile,
+  isPathRef,
+  loadFlows,
+  pathTarget,
+  runTestByPath,
+} from './flows.ts';
+export {
   currentSettings,
   type FocusRule,
   projectSettings,

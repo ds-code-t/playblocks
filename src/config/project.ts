@@ -76,6 +76,16 @@ export function buildConfig(project: unknown, opts: BuildOptions): Plain {
     },
   );
   if (opts.summaryFile) reporters.push(['json', { outputFile: opts.summaryFile }]);
+  // A run started from inside another run keeps its own output folder and reuses the outer run's
+  // web servers, which are already up.
+  const nested = process.env.PLAYBLOCKS_NESTED_RUN;
+  if (nested) {
+    merged.outputDir = nested;
+    if (merged.webServer)
+      merged.webServer = (Array.isArray(merged.webServer) ? merged.webServer : [merged.webServer]).map(
+        (w: Plain) => ({ ...w, reuseExistingServer: true }),
+      );
+  }
   merged.reporter = reporters;
   return merged;
 }

@@ -8,6 +8,8 @@ export {
   flow,
   flowNamed,
   flowNames,
+  allFlows,
+  parentMap,
   flowPage,
   flowParent,
   onFlowStart,
