@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test as base, type TestInfo } from '@playwright/test';
-import { currentScope, onSave, onStepMeta } from '../data/index.ts';
+import { currentScope, onSave, onSkip, onStepMeta } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { MASK, maskDeep, onResolve, onSecret } from '../template/index.ts';
 
@@ -82,6 +82,10 @@ onStepMeta((m) => {
 });
 onSave((e) => {
   recordEvent({ type: 'save', key: e.key, to: e.scope, value: cutValue(maskDeep(e.value)) });
+});
+// A value a name's filter rule skipped is not an error, but the log says why it never arrived.
+onSkip((e) => {
+  recordEvent({ type: 'skip', key: e.key, rule: e.rule, value: cutValue(maskDeep(e.value)) });
 });
 
 // Secrets resolved in this worker are reported as hashes so the reporter can mask them.

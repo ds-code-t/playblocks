@@ -85,6 +85,18 @@ export interface StepAction {
   /** Sides of a value check written as bare numbers (quoted numbers stay text). */
   numbers?: ('subject' | 'value')[];
   saveAs?: string;
+  /**
+   * How a save goes in (Dan, 2026-12-02): oneEntry keeps a list whole; single replaces every time;
+   * constant never changes; rules skip values that do not fit; insert adds one item to a list;
+   * overwrite replaces the whole history; set writes into every match of a query.
+   */
+  saveHow?: {
+    oneEntry?: boolean;
+    single?: boolean;
+    constant?: boolean;
+    rules?: ('non-null' | 'non-blank' | 'numbers' | 'text')[];
+    mode?: 'insert' | 'overwrite' | 'set';
+  };
   /** Where a save goes: step (default), parent, test, run, override. */
   saveTo?: 'step' | 'parent' | 'test' | 'run' | 'override';
   direction?: 'up' | 'down';
@@ -693,6 +705,11 @@ function durationMs(n: string, unit: string): number {
   return Number(n) * f;
 }
 
+function saveTarget(w?: string): { saveTo?: 'step' | 'parent' | 'test' | 'run' } {
+  if (!w) return {};
+  return { saveTo: w.toLowerCase().startsWith('parent') ? 'parent' : (w.toLowerCase() as 'test') };
+}
+
 /** Parse the part after ensure/verify. */
 function parseCheck(check: 'ensure' | 'verify', src: string): StepAction {
   let s = src;
@@ -889,7 +906,10 @@ function parseAction(raw: string): StepAction {
   if ((m = new RegExp(`^paste\\s+${QV}\\s+(?:into|in)\\s+(.+)$`, 'i').exec(s)))
     return { verb: 'paste', value: qv(m, 1), target: target(m[4]) };
   if ((m = new RegExp(`^type\\s+${QV}$`, 'i').exec(s))) return { verb: 'type', value: qv(m, 1) };
-  if ((m = new RegExp(`^overwrite\\s+(.+?)\\s+with\\s+${QV}$`, 'i').exec(s)))
+  if (
+    (m = new RegExp(`^overwrite\\s+(.+?)\\s+with\\s+${QV}$`, 'i').exec(s)) &&
+    !new RegExp(`^${QV}$`).test(m[1].trim())
+  )
     return { verb: 'overwrite', target: target(m[1]), value: qv(m, 2) };
   if ((m = /^clear\s+(.+)$/i.exec(s))) return { verb: 'clear', target: target(m[1]) };
   if (
@@ -970,6 +990,77 @@ function parseAction(raw: string): StepAction {
     };
   if ((m = /^(ensure|verify)\s+(?:that\s+)?(.+)$/i.exec(s)))
     return parseCheck(m[1].toLowerCase() as 'ensure', m[2]);
+  // insert "x" into "path": one item into a list at any path.
+  if (
+    (m = new RegExp(
+      `^insert\\s+${QV}\\s+into\\s+${QV}(?:\\s+(?:to|in)\\s+the\\s+(parent\\s+step|step|test|run))?$`,
+      'i',
+    ).exec(s))
+  )
+    return {
+      verb: 'save',
+      value: qv(m, 1),
+      saveAs: qv(m, 4),
+      saveHow: { mode: 'insert' },
+      ...saveTarget(m[7]),
+    };
+  // overwrite "name" with "x": the whole history becomes one entry (a bare quoted name is data;
+  // with a kind word it is an element).
+  if (
+    (m = new RegExp(
+      `^overwrite\\s+${QV}\\s+with\\s+${QV}(?:\\s+(?:to|in)\\s+the\\s+(parent\\s+step|step|test|run))?$`,
+      'i',
+    ).exec(s))
+  )
+    return {
+      verb: 'save',
+      value: qv(m, 4),
+      saveAs: qv(m, 1),
+      saveHow: { mode: 'overwrite' },
+      ...saveTarget(m[7]),
+    };
+  // set "users[role='admin'].status" to "active": into every match of a query.
+  if (
+    (m = new RegExp(
+      `^set\\s+${QV}\\s+to\\s+${QV}(?:\\s+(?:to|in)\\s+the\\s+(parent\\s+step|step|test|run))?$`,
+      'i',
+    ).exec(s))
+  )
+    return { verb: 'save', value: qv(m, 4), saveAs: qv(m, 1), saveHow: { mode: 'set' }, ...saveTarget(m[7]) };
+  if (
+    (m = new RegExp(
+      `^save\\s+(.+?)\\s+as\\s+(?:(a\\s+constant|a\\s+single\\s+value|one\\s+entry)\\s+)?${QV}(?:\\s+(as\\s+one\\s+entry|as\\s+a\\s+constant|as\\s+a\\s+single\\s+value))?(?:\\s+keeping\\s+((?:non-null|non-blank|numbers|text)(?:\\s*(?:,|and)\\s*(?:non-null|non-blank|numbers|text))*)\\s+only)?(?:\\s+(?:to|in)\\s+the\\s+(parent\\s+step|step|test|run|override))?$`,
+      'i',
+    ).exec(s))
+  ) {
+    const what = m[1].trim();
+    const how = `${m[2] ?? ''} ${m[6] ?? ''}`.toLowerCase();
+    const rules = m[7] ? (m[7].toLowerCase().split(/\s*(?:,|and)\s*/) as ('numbers' | 'text')[]) : undefined;
+    const saveHow = {
+      ...(/one\s+entry/.test(how) ? { oneEntry: true } : {}),
+      ...(/single/.test(how) ? { single: true } : {}),
+      ...(/constant/.test(how) ? { constant: true } : {}),
+      ...(rules ? { rules } : {}),
+    };
+    const to = m[8]
+      ? m[8].toLowerCase().startsWith('parent')
+        ? 'parent'
+        : (m[8].toLowerCase() as 'test')
+      : undefined;
+    const q = new RegExp(`^${QV}$`).exec(what);
+    const cnt = /^the\s+number\s+of\s+(.+)$/i.exec(what);
+    return {
+      verb: 'save',
+      ...(q
+        ? { value: qv(q, 1) }
+        : cnt
+          ? { target: target(cnt[1]), expect: 'count' }
+          : { target: target(what) }),
+      saveAs: qv(m, 3),
+      ...(Object.keys(saveHow).length ? { saveHow } : {}),
+      ...(to ? { saveTo: to } : {}),
+    };
+  }
   if (
     (m = new RegExp(
       `^save\\s+(.+?)\\s+as\\s+${QV}(?:\\s+(?:to|in)\\s+the\\s+(parent\\s+step|step|test|run|override))?$`,
@@ -1216,7 +1307,20 @@ export function writeAction(a: StepAction): string {
             : a.target
               ? T(a.target)
               : V(a.value);
-        return `save ${what} as ${V(a.saveAs)}${a.saveTo ? ` to ${SAVE_TARGETS[a.saveTo]}` : ''}`;
+        const to = a.saveTo ? ` to ${SAVE_TARGETS[a.saveTo]}` : '';
+        const h = a.saveHow;
+        if (h?.mode === 'insert') return `insert ${V(a.value)} into ${V(a.saveAs)}${to}`;
+        if (h?.mode === 'overwrite') return `overwrite ${V(a.saveAs)} with ${V(a.value)}${to}`;
+        if (h?.mode === 'set') return `set ${V(a.saveAs)} to ${V(a.value)}${to}`;
+        const mark = h?.constant
+          ? ' as a constant'
+          : h?.single
+            ? ' as a single value'
+            : h?.oneEntry
+              ? ' as one entry'
+              : '';
+        const keep = h?.rules?.length ? ` keeping ${h.rules.join(' and ')} only` : '';
+        return `save ${what} as ${V(a.saveAs)}${mark}${keep}${to}`;
       }
       case 'custom':
         throw new PbError('E_INPUT', 'a custom step is written from its own text');
@@ -1352,6 +1456,12 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'save', example: 'save "Ada" as "name"' },
   { verb: 'save', example: 'save the "Order ID" Text as "id" to the test' },
   { verb: 'save', example: 'save the number of Rows in the "Orders" Table as "rows"' },
+  { verb: 'save', example: 'save "{{rows}}" as "rows" as one entry' },
+  { verb: 'save', example: 'save "{{env}}" as "baseEnv" as a constant to the run' },
+  { verb: 'save', example: 'save the "Total" Text as "totals" keeping numbers only' },
+  { verb: 'save', example: 'insert "Ada" into "order.names"' },
+  { verb: 'save', example: 'overwrite "orderId" with "O-1"' },
+  { verb: 'save', example: 'set "users[role=\'admin\'].status" to "active"' },
 ];
 
 /** The phrase table plus the project's own sentences (defineStep patterns). */

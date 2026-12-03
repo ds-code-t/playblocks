@@ -20,3 +20,13 @@ export {
   type Source,
   t,
 } from './resolve.ts';
+export {
+  compileQuery,
+  queryFunctionNames,
+  queryName,
+  querySyntaxError,
+  type QueryFunction,
+  registerQueryFunction,
+  rootNames,
+  runQuery,
+} from './query.ts';

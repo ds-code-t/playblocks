@@ -2,6 +2,12 @@ import { PbError } from '../registry/index.ts';
 import { filesValue, finishedStep, overrideValue } from './layers.ts';
 import { isMissing, parsePath, walk } from './path.ts';
 
+/** Set by runstore.ts (which imports this file): a top-level name from the run store. */
+let runStoreValue: (k: string) => unknown = () => undefined;
+export function useRunStore(fn: (k: string) => unknown): void {
+  runStoreValue = fn;
+}
+
 export type ScopeKind = 'run' | 'worker' | 'test' | 'step';
 
 const saveListeners: ((e: { key: string; value: unknown; scope: ScopeKind; name: string }) => void)[] = [];
@@ -11,6 +17,11 @@ export function onSave(
   fn: (e: { key: string; value: unknown; scope: ScopeKind; name: string }) => void,
 ): void {
   saveListeners.push(fn);
+}
+
+/** Tell the save listeners about a save (the saving rules in save.ts use this too). */
+export function notifySave(e: { key: string; value: unknown; scope: ScopeKind; name: string }): void {
+  for (const fn of saveListeners) fn(e);
 }
 
 export class Scope {
@@ -92,6 +103,8 @@ export class Scope {
     if (owner) return walk(owner.values.get(k), rest);
     // Copies, so changing what a lookup returned never changes the shared layer.
     const copy = (v: unknown) => (v !== null && typeof v === 'object' ? structuredClone(v) : v);
+    const store = runStoreValue(k);
+    if (store !== undefined) return copy(walk(store, rest));
     const fin = finishedStep(k);
     if (fin) return copy(walk(fin, rest));
     const file = filesValue(k);

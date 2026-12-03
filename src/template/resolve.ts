@@ -11,6 +11,7 @@ import {
   isMissing,
   overrideValues,
   parsePath,
+  readRunStore,
   type Scope,
   strictRoot,
   treeValue,
@@ -217,6 +218,14 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions): Found | t
           break;
         }
       }
+      // The run store: saved "to the run" by any test in any worker (new call 5).
+      if (base === MISSING && layer === 'run') {
+        const d = readRunStore();
+        if (Object.hasOwn(d.values, head)) {
+          base = clone(d.values[head]);
+          entries = clone(d.history[head]);
+        }
+      }
     }
     if (base === MISSING) continue;
     const v = walkPath(base, rest, indexable ? (entries ?? [base]) : [base], entries ?? [base]);
@@ -224,6 +233,10 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions): Found | t
       ? MISSING
       : { value: v, entries: rest.length ? undefined : (entries ?? [base]), layer };
   }
+  if (want.length === 1 && want[0] === 'run')
+    throw new PbError('E_TEMPLATE', `nothing has saved "${head}" to the run yet`, {
+      fix: "tests in other workers run in no fixed order: make the step that saves it reusable (pb(sentence, { name, reuse: 'run' }))",
+    });
   return MISSING;
 }
 

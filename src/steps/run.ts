@@ -11,11 +11,22 @@ import {
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { componentNamed, componentNames, data, finishStep, onSave, type Scope, step } from '../data/index.ts';
+import {
+  componentNamed,
+  componentNames,
+  data,
+  finishStep,
+  onSave,
+  type Scope,
+  saveToRun,
+  saveValue,
+  step,
+  writeMatches,
+} from '../data/index.ts';
 import { type Description, formatDescription, getCategory } from '../describe/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
-import { resolve, resolveDeep } from '../template/index.ts';
+import { resolve, resolveDeep, rootNames, runQuery } from '../template/index.ts';
 import { compileQuery, hasPicture, locatePicture, registerEngine } from './pagequery.ts';
 import { parseSentence, registerSentence, type StepAction, type Target } from './grammar.ts';
 
@@ -581,6 +592,54 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   return checkState(e, loc, a.expect!, not, timeout);
 }
 
+/** Save by the saving rules: to the run store, or to a scope; with the sentence's marks. */
+function saveIt(ctx: RunCtx, a: StepAction, v: unknown): void {
+  const h = a.saveHow ?? {};
+  const mark =
+    h.single || h.constant || h.rules?.length
+      ? { single: h.single, constant: h.constant, rules: h.rules }
+      : undefined;
+  const opts = {
+    oneEntry: h.oneEntry,
+    how:
+      h.mode === 'insert' ? ('insert' as const) : h.mode === 'overwrite' ? ('overwrite' as const) : undefined,
+    mark,
+  };
+  if ((a.saveTo ?? 'step') === 'run') saveToRun(a.saveAs!, v, opts);
+  else saveValue(saveScope(ctx, a.saveTo), a.saveAs!, v, opts);
+}
+
+/** set "users[role='admin'].status" to "x": write into every match (all or nothing). */
+function writeInto(ctx: RunCtx, a: StepAction, v: unknown): void {
+  const path = a.saveAs!;
+  const dot = lastTopDot(path);
+  if (dot < 0) {
+    saveIt(ctx, { ...a, saveHow: { mode: 'overwrite' } }, v);
+    return;
+  }
+  const scope = saveScope(ctx, a.saveTo);
+  writeMatches(scope, path.slice(0, dot), path.slice(dot + 1).replace(/^`|`$/g, ''), v, runQuery, (q) =>
+    rootNames(q).map((r) => r.name),
+  );
+}
+
+function lastTopDot(p: string): number {
+  let depth = 0;
+  let quote = '';
+  let last = -1;
+  for (let i = 0; i < p.length; i++) {
+    const c = p[i];
+    if (quote) {
+      if (c === '\\') i++;
+      else if (c === quote) quote = '';
+    } else if (c === '"' || c === "'" || c === '`') quote = c;
+    else if (c === '[' || c === '(') depth++;
+    else if (c === ']' || c === ')') depth--;
+    else if (c === '.' && depth === 0) last = i;
+  }
+  return last;
+}
+
 /** The scope a save goes to (data-model decision 5). */
 function saveScope(ctx: RunCtx, to: StepAction['saveTo']): Scope {
   const c = ctx.caller;
@@ -592,7 +651,7 @@ function saveScope(ctx: RunCtx, to: StepAction['saveTo']): Scope {
     case 'test':
       return c.find('test') ?? c;
     case 'run':
-      // Run values are read-only in workers; the run layer is the worker's shared scope.
+      // Saves to the run go to the run store (saveIt); this is only reached for marks.
       return c.find('worker') ?? c.find('test') ?? c;
     case 'override':
       throw new PbError('E_UNSUPPORTED', 'saving to the override layer is not supported yet', {
@@ -940,12 +999,16 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     case 'save':
       if (!a.target) {
         const v = resolve(a.value ?? '');
-        saveScope(ctx, a.saveTo).set(a.saveAs!, v);
+        if (a.saveHow?.mode === 'set') {
+          writeInto(ctx, a, v);
+          return v;
+        }
+        saveIt(ctx, a, v);
         return v;
       }
       if (a.expect === 'count') {
         const n = await (await find(a.target, ctx)).count();
-        saveScope(ctx, a.saveTo).set(a.saveAs!, n);
+        saveIt(ctx, a, n);
         return n;
       }
       break;
@@ -1048,7 +1111,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
             : // biome-ignore lint/performance/useDomNodeTextContent: `save` keeps the rendered text a person sees (no hidden text, CSS-applied whitespace and case)
               (el as HTMLElement).innerText.trim();
         });
-        saveScope(ctx, a.saveTo).set(a.saveAs!, v);
+        saveIt(ctx, a, v);
         return v;
       }
     }
