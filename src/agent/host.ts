@@ -151,8 +151,15 @@ events:(on,topics='person')=>{const e=new EventSource(PB.base+'/events?t='+PB.to
         const r = JSON.parse(await body(req)) as InvokeRequest;
         // Generated pages act as the person in human mode, whatever they ask for.
         if (pageToken) r.opts = { ...r.opts, surface: 'gui-human' };
+        // A client that goes away (Ctrl+C on a long `act type`) cancels its call: the op stops at
+        // its next chance instead of typing on for minutes.
+        const gone = new AbortController();
+        res.on('close', () => {
+          if (!res.writableFinished) gone.abort();
+        });
         const env = await invoke(registry, r.op, r.input, {
           ...r.opts,
+          signal: gone.signal,
           surface: surfaceByName(r.opts.surface),
           cwd: opts.cwd,
           services: {

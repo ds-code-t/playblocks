@@ -283,7 +283,7 @@ export const reveal = defineOp({
 export const act = defineOp({
   name: 'act',
   summary:
-    'Act on an element: click, dblclick, rightclick, hover, focus, type, clear, press, select, check, uncheck, scroll, upload (fill is control tier)',
+    'Act on an element: click, dblclick, rightclick, hover, focus, type, paste, clear, press, select, check, uncheck, scroll, upload (fill is control tier)',
   tags: HUMAN_WRITE,
   host: 'session',
   params: {
@@ -308,7 +308,7 @@ export const act = defineOp({
         fix: i.action === 'fill' ? 'use type' : undefined,
       });
     }
-    if ((i.action === 'type' || i.action === 'fill') && i.text === undefined)
+    if ((i.action === 'type' || i.action === 'fill' || i.action === 'paste') && i.text === undefined)
       throw new PbError('E_INPUT', `${i.action} needs the text to enter`, { fix: 'add --text "..."' });
     const m = sessionsOf(ctx);
     const s = m.get(i.session);
@@ -320,6 +320,7 @@ export const act = defineOp({
       dx: i.dx,
       dy: i.dy,
       files: i.files,
+      signal: ctx.signal,
     };
     if (i.target === 'page') {
       m.gate?.(s, 'agent');

@@ -160,6 +160,9 @@ export async function runOnDriver(
       case 'enter':
         await act(a, { name: mode === 'full' ? 'fill' : 'type', text: a.value });
         break;
+      case 'paste':
+        await act(a, { name: 'paste', text: a.value });
+        break;
       case 'type':
         await m.input(s, () => s.driver.act('page', { name: 'type', text: a.value }));
         break;

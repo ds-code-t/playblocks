@@ -105,26 +105,36 @@ export class WindowsDriver implements Driver {
 
   /**
    * Type text and check that the element got exactly that text. A busy app can drop keys or
-   * read Shift late (R1b, R1c in the Windows HCR run), so the value is read back after typing.
-   * The text goes in large chunks at full speed while the read-back matches (most text arrives
-   * whole); when it does not, wrong or missing characters are removed with Backspace and the rest
-   * is typed in smaller, slower chunks, speeding up again after a clean chunk. If the text still
-   * does not arrive, act fails and says how much did. Elements with no readable value (a
-   * calculator display) are typed into unchecked.
+   * read Shift late (R1b, R1c in the Windows HCR run), so the value is read back after each chunk.
+   * Everything is counted in user-perceived characters (grapheme clusters): one Backspace removes a
+   * whole emoji, and a chunk never ends inside one (round 5: counting UTF-16 units deleted one good
+   * character per emoji and failed). Chunks start at 64 characters and grow to 256 after three
+   * clean chunks in a row. Before comparing, the driver waits for the app to catch up, with a time
+   * budget from the rate measured so far (about 15 ms a character in Notepad), so a slow app is not
+   * mistaken for a wrong one. On a real mismatch only the characters after the first wrong one are
+   * removed, and the rest is typed in smaller, slower chunks. If the text still does not arrive,
+   * act fails and says how much did. A cancelled call (the client went away) stops between chunks.
+   * Elements with no readable value (a calculator display) are typed into unchecked.
    */
-  async #typeChecked(rid: string, text: string): Promise<void> {
+  async #typeChecked(rid: string, text: string, signal?: AbortSignal): Promise<void> {
     const b = this.backend;
     const norm = (v: string | null) => (v ?? '').replace(/\r/g, '');
     const first = b.value ? await b.value(rid).catch(() => null) : null;
-    if (first === null || first === undefined) return b.type(text);
-    const before = norm(first);
-    const want = norm(text);
-    const read = async () => norm(await b.value!(rid));
+    if (first === null || first === undefined) {
+      for (const part of chunksOf(graphemes(text), 256)) {
+        cancelled(signal);
+        await b.type(part.join(''));
+      }
+      return;
+    }
+    const before = graphemes(norm(first));
+    const want = graphemes(norm(text));
+    const read = async () => graphemes(norm(await b.value!(rid)));
     // Where the typed text sits in the value: after `head` and before `tail` of what was there
     // (a selection that typing replaced is neither).
     let head: number | undefined;
     let tail = 0;
-    const middle = (v: string): string | undefined => {
+    const middle = (v: string[]): string[] | undefined => {
       if (head === undefined) {
         let p = 0;
         while (p < before.length && p < v.length && before[p] === v[p]) p++;
@@ -138,39 +148,59 @@ export class WindowsDriver implements Driver {
         head = p;
         tail = q;
       }
-      if (!v.startsWith(before.slice(0, head)) || !v.endsWith(before.slice(before.length - tail)))
-        return undefined;
+      if (v.length < head + tail) return undefined;
+      for (let k = 0; k < head; k++) if (v[k] !== before[k]) return undefined;
+      for (let k = 0; k < tail; k++)
+        if (v[v.length - 1 - k] !== before[before.length - 1 - k]) return undefined;
       return v.slice(head, v.length - tail);
     };
+    const same = (x: string[] | undefined, y: string[]) =>
+      !!x && x.length === y.length && x.every((c, i) => c === y[i]);
     let done = 0;
-    let size = 1000;
+    let size = 64;
     let slow = 0;
+    let clean = 0;
     let retries = 0;
+    // Milliseconds per character the app has taken so far (about 15 in Notepad).
+    let rate = 15;
     while (done < want.length) {
+      cancelled(signal);
       const chunk = want.slice(done, done + size);
-      await b.type(chunk, { slow });
+      const t0 = Date.now();
+      await b.type(chunk.join(''), { slow });
       const goal = want.slice(0, done + chunk.length);
-      // Wait for the app: until the text is right, or the value holds still for 500 ms.
-      const end = Date.now() + 1500 + 20 * chunk.length * (slow + 1);
+      // Wait for the app to catch up: until the text is right, or it has as many characters as
+      // expected, or it stops changing for a while, or the budget from the measured rate is spent.
+      const end = t0 + 1500 + 3 * rate * chunk.length * (slow + 1);
       let mid = middle(await read());
-      let last = mid;
+      let last = mid?.length;
       let still = Date.now();
-      while (mid !== goal && Date.now() < end && Date.now() - still < 500) {
+      while (
+        !same(mid, goal) &&
+        (mid === undefined || mid.length < goal.length) &&
+        Date.now() < end &&
+        Date.now() - still < Math.max(800, 4 * rate)
+      ) {
         await new Promise((r) => setTimeout(r, 30));
+        cancelled(signal);
         mid = middle(await read());
-        if (mid !== last) {
-          last = mid;
+        if (mid?.length !== last) {
+          last = mid?.length;
           still = Date.now();
         }
       }
-      if (mid === goal) {
+      if (same(mid, goal)) {
+        rate = Math.max(1, Math.min(100, (rate + (Date.now() - t0) / Math.max(1, chunk.length)) / 2));
         done = goal.length;
-        // A clean chunk: speed up again.
-        size = Math.min(1000, size * 2);
-        slow = Math.max(0, slow - 1);
         retries = 0;
+        if (++clean >= 3) {
+          size = Math.min(256, size * 2);
+          clean = 0;
+        }
+        slow = Math.max(0, slow - (clean === 0 ? 1 : 0));
         continue;
       }
+      clean = 0;
       if (mid === undefined)
         throw new PbError('E_STATE', 'the field changed in a way typing does not explain', {
           fix: 'check what else changed it; take a new snapshot',
@@ -180,8 +210,8 @@ export class WindowsDriver implements Driver {
       if (++retries > 6)
         throw new PbError(
           'E_STATE',
-          `typed text did not arrive: ${k} of ${want.length} characters are right (the field has ${JSON.stringify(mid.length > 80 ? `${mid.slice(0, 80)}...` : mid)})`,
-          { fix: 'the app may be busy or change what is typed; try again or type less at a time' },
+          `typed text did not arrive: ${k} of ${want.length} characters are right (the field has ${JSON.stringify(mid.length > 80 ? `${mid.slice(0, 80).join('')}...` : mid.join(''))})`,
+          { fix: 'the app may be busy or change what is typed; try again, or paste long text' },
         );
       if (mid.length > k) await b.type('\b'.repeat(mid.length - k), { slow: 1 });
       done = k;
@@ -190,16 +220,41 @@ export class WindowsDriver implements Driver {
     }
   }
 
+  /**
+   * Paste text as a person does: the helper puts it on the clipboard, presses Ctrl+V and puts the
+   * person's clipboard back. The field is read back when it has a value; text that does not
+   * arrive is an error, never a silent ok.
+   */
+  async #paste(rid: string, text: string): Promise<void> {
+    const b = this.backend;
+    if (!b.paste) throw new PbError('E_UNSUPPORTED', `the ${b.name} backend cannot paste`);
+    const norm = (v: string | null) => (v ?? '').replace(/\r/g, '');
+    const before = b.value ? await b.value(rid).catch(() => null) : null;
+    await b.paste(text);
+    if (before === null || before === undefined) return;
+    const want = norm(text);
+    const end = Date.now() + 3000 + text.length;
+    let now = norm(await b.value!(rid));
+    while (!now.includes(want) && Date.now() < end) {
+      await new Promise((r) => setTimeout(r, 50));
+      now = norm(await b.value!(rid));
+    }
+    if (!now.includes(want))
+      throw new PbError('E_STATE', 'the pasted text did not arrive', {
+        fix: 'the field may refuse pasting; use type instead',
+      });
+  }
+
   async act(ref: string, a: Action): Promise<void> {
     const b = this.backend;
     if (a.name === 'press' && ref === 'page') return b.keys(a.key ?? 'Enter');
-    if (a.name === 'type' && a.text === undefined)
-      throw new PbError('E_INPUT', 'type needs the text to type', { fix: 'add --text "..."' });
+    if ((a.name === 'type' || a.name === 'paste') && a.text === undefined)
+      throw new PbError('E_INPUT', `${a.name} needs the text`, { fix: 'add --text "..."' });
     const [x, y] = await this.#point(ref);
     // Clicking an element that already has the keyboard focus would move the caret or drop
     // a selection (Ctrl+A then Delete), so keys go straight to it.
     const focused =
-      (a.name === 'type' || a.name === 'press') &&
+      (a.name === 'type' || a.name === 'paste' || a.name === 'press') &&
       (b.hasFocus ? await b.hasFocus(this.#rid(ref)).catch(() => false) : this.#node(ref)?.focused === true);
     switch (a.name) {
       case 'click':
@@ -214,7 +269,10 @@ export class WindowsDriver implements Driver {
         return b.focus(this.#rid(ref));
       case 'type':
         if (!focused) await b.click(x, y);
-        return this.#typeChecked(this.#rid(ref), a.text ?? '');
+        return this.#typeChecked(this.#rid(ref), a.text ?? '', a.signal);
+      case 'paste':
+        if (!focused) await b.click(x, y);
+        return this.#paste(this.#rid(ref), a.text ?? '');
       case 'clear':
         await b.click(x, y);
         await b.keys('Control+A');
@@ -297,7 +355,25 @@ export class WindowsDriver implements Driver {
     return this.backend.screenshot(r);
   }
 
+  /** Stop the session: a window the session launched is closed; one it attached to stays open (C3). */
   close(): Promise<void> {
-    return this.backend.close(this.root);
+    return this.backend.close(this.root, { launched: !!this.target.app });
   }
+}
+
+const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/** Text as user-perceived characters: an emoji, a flag or a letter with its accents is one. */
+export function graphemes(text: string): string[] {
+  return Array.from(segmenter.segment(text), (s) => s.segment);
+}
+
+function chunksOf<T>(xs: T[], n: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n));
+  return out;
+}
+
+function cancelled(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new PbError('E_STATE', 'the call was cancelled (the client went away)');
 }

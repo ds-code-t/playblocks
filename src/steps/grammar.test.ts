@@ -28,6 +28,9 @@ test('vocabulary parses into actions', () => {
   assert.equal(one('hover over the "Menu" Button').verb, 'hover');
   assert.deepEqual(one('enter "Ava" into the "Name" Textbox').value, 'Ava');
   assert.equal(one('overwrite the "Name" Textbox with "Bo"').verb, 'overwrite');
+  const pasted = one('paste "a long text" into the "Notes" Textbox');
+  assert.equal(pasted.verb, 'paste');
+  assert.equal(writeAction(pasted), 'paste "a long text" into the "Notes" Textbox');
   assert.equal(one('clear the "Name" Textbox').verb, 'clear');
   assert.equal(one('select "Blue" from the "Color" Dropdown').value, 'Blue');
   assert.equal(one('check the "Terms" Checkbox').verb, 'check');

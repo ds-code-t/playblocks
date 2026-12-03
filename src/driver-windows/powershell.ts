@@ -52,14 +52,40 @@ public static class PbInput {
   [DllImport("user32.dll")] public static extern IntPtr GetKeyboardLayout(uint thread);
   [DllImport("user32.dll")] public static extern uint MapVirtualKeyEx(uint code, uint mapType, IntPtr hkl);
   [DllImport("user32.dll")] public static extern short GetKeyState(int vk);
+  // Windows drops input to a window of a higher integrity level (an app run as administrator)
+  // and SendInput then reports that nothing was sent (C10): say so instead of reporting ok.
   static void Send(System.Collections.Generic.List<INPUT> list, int batch, int gap) {
     int size = Marshal.SizeOf(typeof(INPUT));
     for (int k = 0; k < list.Count; k += batch) {
       INPUT[] chunk = list.GetRange(k, Math.Min(batch, list.Count - k)).ToArray();
-      SendInput((uint)chunk.Length, chunk, size);
+      uint sent = SendInput((uint)chunk.Length, chunk, size);
+      if (sent == 0 && chunk.Length > 0) { list.Clear(); throw new Exception("Windows blocked the input (the window may run as administrator; run PlayBlocks as administrator too)"); }
       if (gap > 0) System.Threading.Thread.Sleep(gap);
     }
     list.Clear();
+  }
+  // Mouse input through SendInput too, so a blocked click is reported like blocked keys.
+  public static void MouseInput(uint flags, int data) {
+    INPUT i = new INPUT(); i.type = 0; i.u.mi.dwFlags = flags; i.u.mi.mouseData = (uint)data;
+    var list = new System.Collections.Generic.List<INPUT>(); list.Add(i); Send(list, 1, 0);
+  }
+  [DllImport("kernel32.dll")] public static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+  [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
+  [DllImport("advapi32.dll")] public static extern bool OpenProcessToken(IntPtr p, uint access, out IntPtr token);
+  [DllImport("advapi32.dll")] public static extern bool GetTokenInformation(IntPtr token, int cls, out int info, int len, out int ret);
+  [DllImport("kernel32.dll")] public static extern IntPtr GetCurrentProcess();
+  static int Elevation(IntPtr proc) {
+    IntPtr tok; if (!OpenProcessToken(proc, 8, out tok)) return -1;
+    int e, r; bool ok = GetTokenInformation(tok, 20, out e, 4, out r); CloseHandle(tok);
+    return ok ? e : -1;
+  }
+  // True when the window's process runs elevated and this helper does not (its input would be dropped).
+  public static bool Elevated(uint pid) {
+    IntPtr p = OpenProcess(0x1000, false, pid);
+    if (p == IntPtr.Zero) return false; // unknown: the SendInput check still catches dropped input
+    int them = Elevation(p); CloseHandle(p);
+    int me = Elevation(GetCurrentProcess());
+    return them == 1 && me != 1;
   }
   // Type text as real key presses in the target window's keyboard layout. A character the layout
   // has no plain key for (CJK, emoji, AltGr or dead-key characters) goes as a Unicode packet, alone
@@ -163,11 +189,17 @@ function Dump($e, $depth) {
   }
   return $n
 }
-$RootH = [IntPtr]::Zero; $RootPid = 0
-# Input goes to the session's window only: bring it to the front first, and refuse a point that
-# another program's window covers (a click there would land in that program).
+$RootH = [IntPtr]::Zero; $RootPid = 0; $RootId = ''; $Elevated = $false
+# Input goes to the session's window only. A helper with no window (it restarted) refuses input
+# instead of sending it to whatever window is in front (C1).
+function Need {
+  if ($RootH -eq [IntPtr]::Zero) { throw 'no window is attached (the desktop helper restarted); start the session again' }
+  if ($Elevated) { throw 'the window runs as administrator, so Windows drops input from PlayBlocks; run PlayBlocks as administrator too' }
+}
+# Bring the window to the front first, and refuse a point that another program's window covers
+# (a click there would land in that program).
 function Front {
-  if ($RootH -eq [IntPtr]::Zero) { return }
+  Need
   # One of the program's own popups (an open menu) in front counts: activating the main window would close it.
   if ([PbInput]::PidOf([PbInput]::GetForegroundWindow()) -eq $RootPid) { return }
   for ($i = 0; $i -lt 10; $i++) { if ([PbInput]::Front($RootH)) { return }; Start-Sleep -Milliseconds 50 }
@@ -175,7 +207,7 @@ function Front {
   throw "Windows did not bring the session's window to the front (process $([PbInput]::PidOf($fg)) has it); click the window once and retry"
 }
 function Hit($x, $y) {
-  if ($RootH -eq [IntPtr]::Zero) { return }
+  Need
   $pt = New-Object PbInput+POINT; $pt.X = [int]$x; $pt.Y = [int]$y
   $h = [PbInput]::GetAncestor([PbInput]::WindowFromPoint($pt), 2)
   if ($h -eq $RootH) { return }
@@ -189,7 +221,16 @@ function ValueOf($e) {
   if ($p) { return [string]$p.Current.Value }
   return $null
 }
-function Mouse($flags, $data) { [PbInput]::mouse_event([uint32]$flags, 0, 0, [int]$data, [UIntPtr]::Zero) }
+function Mouse($flags, $data) { [PbInput]::MouseInput([uint32]$flags, [int]$data) }
+# Paste as a person does: keep the person's clipboard, put the text there, press Ctrl+V, give the
+# clipboard back once the app has read it.
+function Paste($text) {
+  $old = $null; try { if ([System.Windows.Forms.Clipboard]::ContainsText()) { $old = [System.Windows.Forms.Clipboard]::GetText() } } catch {}
+  [System.Windows.Forms.Clipboard]::SetText($text)
+  [System.Windows.Forms.SendKeys]::SendWait('^v')
+  Start-Sleep -Milliseconds 300
+  try { if ($old -ne $null) { [System.Windows.Forms.Clipboard]::SetText($old) } else { [System.Windows.Forms.Clipboard]::Clear() } } catch {}
+}
 # Requests and replies are UTF-8 both ways. [Console]::In used the OEM code page, so "café" arrived
 # as "cafÃ©" (R1d); the requests also carry non-ASCII as \u escapes, which any code page reads.
 $Utf8 = New-Object System.Text.UTF8Encoding $false
@@ -247,11 +288,17 @@ while ($true) {
         }
         if (-not $el) { throw 'window not found' }
         $script:RootH = [IntPtr]$el.Current.NativeWindowHandle; $script:RootPid = $procId
+        $script:Elevated = [PbInput]::Elevated([uint32]$procId)
         [void][PbInput]::Front($RootH)
-        $rid = Rid $el; $cache[$rid] = $el
+        $rid = Rid $el; $cache[$rid] = $el; $script:RootId = $rid
         $res.result = @{ pid = $procId; root = $rid }
       }
-      'tree' { $res.result = Dump $cache[$a.root] 0 }
+      'tree' {
+        # Keep only the root and the latest dump's elements (C9: the cache grew without bound).
+        $root = $cache[$a.root]; if (-not $root) { throw 'no window is attached (the desktop helper restarted); start the session again' }
+        $script:cache = @{}; $cache[$RootId] = $root; $cache[$a.root] = $root
+        $res.result = Dump $root 0
+      }
       'click' {
         Front; Hit $a.x $a.y
         [PbInput]::SetCursorPos([int]$a.x, [int]$a.y) | Out-Null
@@ -268,6 +315,7 @@ while ($true) {
       'keys' { Front; [System.Windows.Forms.SendKeys]::SendWait($a.keys) }
       'text' { Front; [PbInput]::TypeText([string]$a.text, $RootH, [int]$a.slow) }
       'value' { $res.result = ValueOf $cache[$a.id] }
+      'paste' { Front; Paste ([string]$a.text) }
       'front' { Front }
       'tap' { Front; [PbInput]::Tap([uint16]$a.vk) }
       'hasFocus' { $res.result = [bool]$cache[$a.id].Current.HasKeyboardFocus }
@@ -291,11 +339,12 @@ while ($true) {
         $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
         $res.result = [Convert]::ToBase64String($ms.ToArray())
       }
-      'close' { (Pat $cache[$a.root] ([System.Windows.Automation.WindowPattern]::Pattern)).Close() }
+      'close' { $e = $cache[$a.root]; if ($e) { (Pat $e ([System.Windows.Automation.WindowPattern]::Pattern)).Close() } }
       default { throw "unknown command $($q.cmd)" }
     }
   } catch { $res.ok = $false; $res.error = "$_" }
-  $PbOut.WriteLine(($res | ConvertTo-Json -Depth 64 -Compress))
+  # Each tree level is two JSON levels (the node, its children list): 40 levels need 82 (C8).
+  $PbOut.WriteLine(($res | ConvertTo-Json -Depth 100 -Compress))
 }
 `;
 
@@ -364,6 +413,10 @@ export function uiaScriptPath(env: NodeJS.ProcessEnv = process.env): string {
   return join(env.LOCALAPPDATA ?? tmpdir(), 'playblocks', 'uia', `uia-${hash}.ps1`);
 }
 
+function writeScriptFor(platform: string): string {
+  return platform === 'win32' && process.platform === 'win32' ? writeScript() : 'uia.ps1';
+}
+
 function writeScript(): string {
   const file = uiaScriptPath();
   if (!existsSync(file)) {
@@ -393,17 +446,62 @@ export function uiaSpawnOptions(): SpawnOptionsWithoutStdio {
   return { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true };
 }
 
+/** How the backend starts the helper; tests pass a fake that speaks the same JSON lines. */
+export type HelperSpawn = (
+  cmd: string,
+  args: string[],
+  opts: SpawnOptionsWithoutStdio,
+) => ChildProcessWithoutNullStreams;
+
+/** Per-command time limits in ms (C2): long enough for a slow app, short enough not to hang a session. */
+export function requestTimeout(cmd: string, args: Record<string, unknown> = {}): number {
+  if (cmd === 'attach' || cmd === 'tree') return 120_000;
+  if (cmd === 'text' || cmd === 'paste') return 30_000 + 200 * String(args.text ?? '').length;
+  return 30_000;
+}
+
 export class PowerShellUiaBackend implements UiaBackend {
   readonly name = 'powershell';
   #proc?: ChildProcessWithoutNullStreams;
   #id = 0;
-  #waiting = new Map<number, { res: (v: unknown) => void; rej: (e: Error) => void }>();
+  #waiting = new Map<number, { res: (v: unknown) => void; rej: (e: Error) => void; timer: NodeJS.Timeout }>();
+  #spawn: HelperSpawn;
+  #platform: string;
+  #timeout: typeof requestTimeout;
+  /** Set once a window is attached: a helper that dies after that cannot carry on (C1). */
+  #attached = false;
+  #dead?: PbError;
+
+  constructor(opts: { spawn?: HelperSpawn; platform?: string; timeout?: typeof requestTimeout } = {}) {
+    this.#spawn = opts.spawn ?? ((c, a, o) => spawn(c, a, o));
+    this.#platform = opts.platform ?? process.platform;
+    this.#timeout = opts.timeout ?? requestTimeout;
+  }
+
+  #fail(e: PbError): void {
+    for (const w of this.#waiting.values()) {
+      clearTimeout(w.timer);
+      w.rej(e);
+    }
+    this.#waiting.clear();
+  }
+
+  /** The helper is gone: every waiting call fails, and an attached session is dead (C1, C7). */
+  #lost(e: PbError, proc: ChildProcessWithoutNullStreams): void {
+    if (this.#proc !== proc) return;
+    this.#proc = undefined;
+    if (this.#attached)
+      this.#dead = new PbError('E_STATE', 'the desktop helper stopped; start the session again', {
+        fix: 'playblocks session stop, then session start (input never goes to an unchecked window)',
+      });
+    this.#fail(e);
+  }
 
   #start(): ChildProcessWithoutNullStreams {
     if (this.#proc) return this.#proc;
-    if (process.platform !== 'win32') throw new PbError('E_UNSUPPORTED', 'the Windows driver needs Windows');
-    const file = writeScript();
-    const proc = spawn('powershell.exe', uiaHelperArgs(file), uiaSpawnOptions());
+    if (this.#platform !== 'win32') throw new PbError('E_UNSUPPORTED', 'the Windows driver needs Windows');
+    const file = writeScriptFor(this.#platform);
+    const proc = this.#spawn('powershell.exe', uiaHelperArgs(file), uiaSpawnOptions());
     createInterface({ input: proc.stdout }).on('line', (line) => {
       let m: { id: number; ok: boolean; result?: unknown; error?: string };
       try {
@@ -414,29 +512,59 @@ export class PowerShellUiaBackend implements UiaBackend {
       const w = this.#waiting.get(m.id);
       this.#waiting.delete(m.id);
       if (!w) return;
+      clearTimeout(w.timer);
       if (m.ok) w.res(m.result);
       else w.rej(new PbError('E_STATE', `UI Automation: ${m.error}`));
     });
-    proc.on('exit', () => {
-      for (const w of this.#waiting.values()) w.rej(new PbError('E_IO', 'UI Automation helper exited'));
-      this.#waiting.clear();
-      this.#proc = undefined;
-    });
+    proc.on('error', (e: NodeJS.ErrnoException) =>
+      this.#lost(
+        e.code === 'ENOENT'
+          ? new PbError('E_UNSUPPORTED', 'powershell.exe could not be started', {
+              fix: 'check that Windows PowerShell is installed and not blocked',
+            })
+          : new PbError('E_IO', `UI Automation helper: ${e.message}`),
+        proc,
+      ),
+    );
+    proc.stdin.on('error', (e) =>
+      this.#lost(new PbError('E_IO', `UI Automation helper: ${e.message}`), proc),
+    );
+    proc.on('exit', () => this.#lost(new PbError('E_IO', 'UI Automation helper exited'), proc));
     this.#proc = proc;
     return proc;
   }
 
   request<T = unknown>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
-    const proc = this.#start();
+    if (this.#dead) return Promise.reject(this.#dead);
+    let proc: ChildProcessWithoutNullStreams;
+    try {
+      proc = this.#start();
+    } catch (e) {
+      return Promise.reject(e);
+    }
     const id = ++this.#id;
     return new Promise<T>((res, rej) => {
-      this.#waiting.set(id, { res: res as (v: unknown) => void, rej });
+      // A UI Automation call that never returns (a modal owned by another thread) would hang
+      // every later call: kill the helper and fail them all with the command's name (C2).
+      const timer = setTimeout(
+        () => {
+          this.#lost(
+            new PbError('E_TIMEOUT', `UI Automation "${cmd}" did not answer; the helper was stopped`),
+            proc,
+          );
+          proc.kill();
+        },
+        this.#timeout(cmd, args),
+      );
+      this.#waiting.set(id, { res: res as (v: unknown) => void, rej, timer });
       proc.stdin.write(`${asciiJson({ id, cmd, args })}\n`);
     });
   }
 
-  attach(t: WindowTarget) {
-    return this.request<{ pid: number; root: string }>('attach', { ...t });
+  async attach(t: WindowTarget) {
+    const r = await this.request<{ pid: number; root: string }>('attach', { ...t });
+    this.#attached = true;
+    return r;
   }
   tree(root: string) {
     return this.request<UiaNode>('tree', { root });
@@ -483,8 +611,25 @@ export class PowerShellUiaBackend implements UiaBackend {
       'base64',
     );
   }
-  async close(root: string) {
-    await this.request('close', { root }).catch(() => {});
-    this.#proc?.stdin.end();
+  async paste(text: string) {
+    await this.request('paste', { text });
+  }
+  /** Close the window only when the session launched it (C3); always end the helper, killing a stuck one. */
+  async close(root: string, opts: { launched?: boolean } = {}) {
+    const proc = this.#proc;
+    if (opts.launched && proc && !this.#dead) {
+      const timer = new Promise((r) => setTimeout(r, 5000).unref?.());
+      await Promise.race([this.request('close', { root }).catch(() => {}), timer]);
+    }
+    this.#attached = false;
+    this.#dead = undefined;
+    if (!proc) return;
+    proc.stdin.end();
+    const exited = new Promise<void>((r) => proc.once('exit', () => r()));
+    const t = setTimeout(() => proc.kill(), 2000);
+    t.unref?.();
+    await Promise.race([exited, new Promise((r) => setTimeout(r, 2500).unref?.())]);
+    clearTimeout(t);
+    if (this.#proc === proc) this.#proc = undefined;
   }
 }

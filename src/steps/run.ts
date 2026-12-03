@@ -820,6 +820,11 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
           return l.pressSequentially(text(a.value), { timeout });
         }
         return l.fill((await l.inputValue({ timeout })) + text(a.value), { timeout });
+      case 'paste':
+        // A person's paste: the whole text arrives at once where the caret is.
+        await l.click({ timeout });
+        await l.press('End');
+        return l.page().keyboard.insertText(text(a.value));
       case 'overwrite':
         if (human) {
           await l.click({ timeout });

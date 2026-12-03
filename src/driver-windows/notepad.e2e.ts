@@ -40,6 +40,17 @@ test('Notepad: typed text arrives exactly, mixed text included, and act waits fo
     // R1: "abc def ghi" came out as "abc iiiiiii" when Notepad was busy after the space.
     const text = 'abc def ghi, Hello World! 123 café 中文 ok';
     await ok('act', 'type', e.ref, '--text', text);
+    // Round 5: emoji-dense text (counting UTF-16 units deleted a good character per emoji).
+    const emoji = 'ab cd 😀 ef 👍🏽 gh 🎉 ij é 中 '.repeat(8);
+    await ok('act', 'clear', e.ref);
+    await ok('act', 'type', e.ref, '--text', emoji);
+    const afterEmoji = await editor();
+    if (afterEmoji.value !== undefined) assert.equal(afterEmoji.value.replace(/\r/g, ''), emoji);
+    // Paste: long text at once, read back by the driver.
+    await ok('act', 'clear', e.ref);
+    await ok('act', 'paste', e.ref, '--text', emoji);
+    await ok('act', 'clear', e.ref);
+    await ok('act', 'type', e.ref, '--text', text);
     e = await editor();
     if (e.value === undefined) {
       // No Value pattern here (the CI runner's reduced tree): the typing path ran; the read-back
@@ -55,6 +66,31 @@ test('Notepad: typed text arrives exactly, mixed text included, and act waits fo
     e = await editor();
     assert.equal((e.value ?? '').replace(/\r/g, ''), long);
     await ok('act', 'clear', e.ref);
+  } finally {
+    await cli('session', 'stop', '--all');
+    await cli('host', 'stop');
+  }
+});
+
+test('lock keys are real key presses: Caps Lock toggles and is put back', { skip: !windows }, async (t) => {
+  const { execFileSync } = await import('node:child_process');
+  const caps = () =>
+    execFileSync('powershell.exe', ['-NoProfile', '-Command', '[Console]::CapsLock'], {
+      encoding: 'utf8',
+    }).trim();
+  const cwd = tempDir(t, 'pb-locks-');
+  const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
+  try {
+    const start = await cli('session', 'start', '--app', 'notepad.exe');
+    assert.ok(start.ok, JSON.stringify(start.err));
+    const before = caps();
+    const pressed = await cli('act', 'press', 'page', '--key', 'CapsLock');
+    assert.ok(pressed.ok, JSON.stringify(pressed.err));
+    const toggled = caps();
+    assert.ok((await cli('act', 'press', 'page', '--key', 'capslock')).ok);
+    assert.equal(caps(), before, 'pressed twice, Caps Lock is back where it was');
+    if (toggled === before) t.diagnostic('Caps Lock did not toggle in this session (no interactive desktop)');
+    else assert.notEqual(toggled, before);
   } finally {
     await cli('session', 'stop', '--all');
     await cli('host', 'stop');

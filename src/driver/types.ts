@@ -9,6 +9,7 @@ export type ActionName =
   | 'type'
   | 'clear'
   | 'fill'
+  | 'paste'
   | 'press'
   | 'select'
   | 'check'
@@ -25,6 +26,7 @@ export const HUMAN_ACTIONS: ReadonlySet<ActionName> = new Set<ActionName>([
   'focus',
   'type',
   'clear',
+  'paste',
   'press',
   'select',
   'check',
@@ -46,6 +48,8 @@ export interface Action {
   dx?: number;
   dy?: number;
   files?: string[];
+  /** Stops a long action (typing) between chunks when the caller has gone (the client disconnected). */
+  signal?: AbortSignal;
 }
 
 export type WaitCondition =

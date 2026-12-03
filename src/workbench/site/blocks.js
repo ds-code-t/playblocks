@@ -180,6 +180,7 @@ window.pbBlocks = (() => {
     ['right click', 'rightclick', () => ({ verb: 'rightclick', target: EL() })],
     ['hover over', 'hover', () => ({ verb: 'hover', target: EL() })],
     ['enter', 'enter', () => ({ verb: 'enter', value: '', target: EL('Textbox') })],
+    ['paste', 'paste', () => ({ verb: 'paste', value: '', target: EL('Textbox') })],
     ['type', 'type', () => ({ verb: 'type', value: '' })],
     ['overwrite', 'overwrite', () => ({ verb: 'overwrite', target: EL('Textbox'), value: '' })],
     ['clear', 'clear', () => ({ verb: 'clear', target: EL('Textbox') })],
@@ -447,10 +448,13 @@ window.pbBlocks = (() => {
             text('VAL', a.value);
             break;
           case 'enter':
+          case 'paste':
           case 'select':
           case 'attach':
             text('VAL', a.value);
-            row.appendField(a.verb === 'enter' ? 'into' : a.verb === 'select' ? 'from' : 'to');
+            row.appendField(
+              a.verb === 'enter' || a.verb === 'paste' ? 'into' : a.verb === 'select' ? 'from' : 'to',
+            );
             this.elementFields_(row, p, '', a.target);
             break;
           case 'overwrite':

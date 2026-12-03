@@ -18,6 +18,7 @@ export type Verb =
   | 'rightclick'
   | 'hover'
   | 'enter'
+  | 'paste'
   | 'type'
   | 'overwrite'
   | 'clear'
@@ -197,6 +198,13 @@ export const VERBS: VerbSig[] = [
     slots: [{ slot: 'text', name: 'value' }, { joiner: 'into' }, { slot: 'element', name: 'target' }],
     drivers: ['browser', 'desktop'],
     example: 'enter "text" into the "Name" Textbox',
+  },
+  {
+    verb: 'paste',
+    words: ['paste'],
+    slots: [{ slot: 'text', name: 'value' }, { joiner: 'into' }, { slot: 'element', name: 'target' }],
+    drivers: ['browser', 'desktop'],
+    example: 'paste "a long text" into the "Notes" Textbox',
   },
   {
     verb: 'type',
@@ -805,6 +813,8 @@ function parseAction(raw: string): StepAction {
     return { verb: 'hover', target: target(m[1]) };
   if ((m = new RegExp(`^(?:enter|type)\\s+${QV}\\s+(?:into|in)\\s+(.+)$`, 'i').exec(s)))
     return { verb: 'enter', value: qv(m, 1), target: target(m[4]) };
+  if ((m = new RegExp(`^paste\\s+${QV}\\s+(?:into|in)\\s+(.+)$`, 'i').exec(s)))
+    return { verb: 'paste', value: qv(m, 1), target: target(m[4]) };
   if ((m = new RegExp(`^type\\s+${QV}$`, 'i').exec(s))) return { verb: 'type', value: qv(m, 1) };
   if ((m = new RegExp(`^overwrite\\s+(.+?)\\s+with\\s+${QV}$`, 'i').exec(s)))
     return { verb: 'overwrite', target: target(m[1]), value: qv(m, 2) };
@@ -1050,6 +1060,8 @@ export function writeAction(a: StepAction): string {
         return `hover over ${T(a.target)}`;
       case 'enter':
         return `enter ${V(a.value)} into ${T(a.target)}`;
+      case 'paste':
+        return `paste ${V(a.value)} into ${T(a.target)}`;
       case 'type':
         return `type ${V(a.value)}`;
       case 'overwrite':

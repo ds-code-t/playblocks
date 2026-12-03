@@ -33,7 +33,10 @@ export interface UiaBackend {
   focus(runtimeId: string): Promise<void>;
   resize(root: string, width: number, height: number): Promise<void>;
   screenshot(rect: [number, number, number, number]): Promise<Buffer>;
-  close(root: string): Promise<void>;
+  /** End the session: close the window only when the session launched it. */
+  close(root: string, opts?: { launched?: boolean }): Promise<void>;
+  /** Paste text as a person does: clipboard, Ctrl+V, the person's clipboard put back. */
+  paste?(text: string): Promise<void>;
   /** Bring the window to the front (restoring it when minimized). */
   front?(): Promise<void>;
   /** Whether the element has the keyboard focus now. */
@@ -115,8 +118,11 @@ export class RecordedUiaBackend implements UiaBackend {
       'base64',
     );
   }
-  close(root: string) {
-    this.calls.push({ fn: 'close', args: [root] });
+  paste(text: string) {
+    return this.#rec('paste', text);
+  }
+  close(root: string, opts: { launched?: boolean } = {}) {
+    this.calls.push({ fn: opts.launched ? 'close' : 'detach', args: [root] });
     return Promise.resolve();
   }
 }

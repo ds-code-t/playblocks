@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
+import type { ChildProcessWithoutNullStreams } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 import { SessionManager } from '../agent/index.ts';
 import { loadRegistry } from '../cli/index.ts';
-import { invoke, SURFACES } from '../registry/index.ts';
+import { invoke, type PbError, SURFACES } from '../registry/index.ts';
 import { identityOf, outline, query, queryOne, replay, Snapshot } from '../snapshot/index.ts';
 import {
+  graphemes,
   RecordedUiaBackend,
   sendKeysChord,
   sendKeysText,
@@ -14,7 +19,7 @@ import {
   uiaToMarkup,
   WindowsDriver,
 } from './index.ts';
-import { SCRIPT, uiaHelperArgs, uiaScriptPath, uiaSpawnOptions } from './powershell.ts';
+import { PowerShellUiaBackend, SCRIPT, uiaHelperArgs, uiaScriptPath, uiaSpawnOptions } from './powershell.ts';
 
 const fx = (n: string) => join(import.meta.dirname, 'fixtures', n);
 const states = (n: string) => (JSON.parse(readFileSync(fx(n), 'utf8')) as { states: UiaNode[] }).states;
@@ -197,8 +202,9 @@ class FlakyField extends RecordedUiaBackend {
   }
   override type(t: string) {
     this.typed.push(t);
+    // One Backspace removes one user-perceived character (a whole emoji), as on Windows.
     for (const ch of t) {
-      if (ch === '\b') this.text = this.text.slice(0, -1);
+      if (ch === '\b') this.text = graphemes(this.text).slice(0, -1).join('');
     }
     const plain = t.replace(/\x08/g, '');
     const f = plain ? this.faults.shift() : undefined;
@@ -235,9 +241,169 @@ test('typing is read back: lost keys and lost Shift are fixed, and a field that 
   );
 });
 
+test('typing counts whole characters: emoji-dense text arrives exactly, and chunks never split one', async () => {
+  const b = new FlakyField(states('notepad.uia.json'));
+  const d = await new WindowsDriver(b, { app: 'notepad.exe' }).attach();
+  const snap = new Snapshot(await d.snapshot());
+  const editor = queryOne(snap, 'the "Text Editor" Textbox').ref;
+  const want = 'ab cd 😀 ef 👍🏽 gh 🇺🇸 ij 👨‍👩‍👧 kl é '.repeat(8);
+  // Drop the last three characters of the first chunk once: the fix must remove only what is wrong.
+  b.faults.push((t) => graphemes(t).slice(0, -3).join(''));
+  await d.act(editor, { name: 'type', text: want });
+  assert.equal(b.text, `start ${want}`);
+  for (const t of b.typed) {
+    const plain = t.replace(/\x08/g, '');
+    assert.equal(graphemes(plain).join(''), plain);
+    assert.ok(
+      !/[\ud800-\udbff]$/.test(plain),
+      `a chunk ended inside an emoji: ${JSON.stringify(plain.slice(-4))}`,
+    );
+  }
+  // Chunks start small (64 characters) and never exceed 256.
+  assert.ok(graphemes(b.typed[0]).length <= 64);
+  assert.ok(b.typed.every((t) => graphemes(t).length <= 256));
+});
+
+test('a cancelled type stops between chunks', async () => {
+  const b = new FlakyField(states('notepad.uia.json'));
+  const d = await new WindowsDriver(b, { app: 'notepad.exe' }).attach();
+  const snap = new Snapshot(await d.snapshot());
+  const editor = queryOne(snap, 'the "Text Editor" Textbox').ref;
+  const ctrl = new AbortController();
+  const orig = b.type.bind(b);
+  b.type = (t: string) => {
+    ctrl.abort();
+    return orig(t);
+  };
+  await assert.rejects(
+    d.act(editor, { name: 'type', text: 'x'.repeat(1000), signal: ctrl.signal }),
+    /cancelled/,
+  );
+  assert.equal(b.typed.length, 1);
+});
+
+test('stopping a session closes a window it launched, and leaves a window it attached to open', async () => {
+  const launched = new RecordedUiaBackend(states('notepad.uia.json'));
+  await (await new WindowsDriver(launched, { app: 'notepad.exe' }).attach()).close();
+  assert.equal(launched.calls.at(-1)?.fn, 'close');
+  const attached = new RecordedUiaBackend(states('notepad.uia.json'));
+  await (await new WindowsDriver(attached, { window: 'Untitled' }).attach()).close();
+  assert.equal(attached.calls.at(-1)?.fn, 'detach');
+  assert.ok(!attached.calls.some((c) => c.fn === 'close'));
+});
+
 test('requests to the helper are plain ASCII: other characters go as \\u escapes', async () => {
   const { asciiJson } = await import('./powershell.ts');
   const j = asciiJson({ text: 'café 中文 😀' });
   assert.ok(/^[\x20-\x7e]*$/.test(j), j);
   assert.deepEqual(JSON.parse(j), { text: 'café 中文 😀' });
+});
+
+// A fake helper process that speaks the helper's JSON lines, so the backend's lifecycle (time
+// limits, restarts, spawn errors, close) is tested on any OS.
+class FakeHelper extends EventEmitter {
+  stdin: PassThrough;
+  stdout = new PassThrough();
+  stderr = new PassThrough();
+  killed = false;
+  requests: { id: number; cmd: string; args: Record<string, unknown> }[] = [];
+  /** Commands that never answer. */
+  stuck = new Set<string>();
+  constructor() {
+    super();
+    this.stdin = new PassThrough();
+    createInterface({ input: this.stdin }).on('line', (line) => {
+      const q = JSON.parse(line) as { id: number; cmd: string; args: Record<string, unknown> };
+      this.requests.push(q);
+      if (this.stuck.has(q.cmd)) return;
+      const result = q.cmd === 'attach' ? { pid: 7, root: '1.2' } : null;
+      this.stdout.write(`${JSON.stringify({ id: q.id, ok: true, result })}\n`);
+    });
+    this.stdin.on('finish', () => this.exit());
+  }
+  kill() {
+    this.killed = true;
+    this.exit();
+    return true;
+  }
+  exit() {
+    if (this.listenerCount('exit')) setImmediate(() => this.emit('exit', 0));
+  }
+}
+
+function fakeBackend(opts: { timeout?: number } = {}) {
+  const helpers: FakeHelper[] = [];
+  const b = new PowerShellUiaBackend({
+    platform: 'win32',
+    spawn: () => {
+      const h = new FakeHelper();
+      helpers.push(h);
+      return h as unknown as ChildProcessWithoutNullStreams;
+    },
+    timeout: opts.timeout ? () => opts.timeout! : undefined,
+  });
+  return { b, helpers };
+}
+
+test('the desktop helper: a command that never answers fails with E_TIMEOUT and stops the helper', async () => {
+  const { b, helpers } = fakeBackend({ timeout: 50 });
+  await b.attach({ app: 'notepad.exe' });
+  helpers[0].stuck.add('tree');
+  await assert.rejects(b.tree('1.2'), (e: PbError) => e.code === 'E_TIMEOUT' && /"tree"/.test(e.message));
+  assert.ok(helpers[0].killed);
+});
+
+test('the desktop helper: after it dies an attached session is dead, and input never goes to an unchecked window', async () => {
+  const { b, helpers } = fakeBackend();
+  await b.attach({ window: 'Untitled' });
+  helpers[0].kill();
+  await new Promise((r) => setImmediate(r));
+  await assert.rejects(
+    b.click(10, 10),
+    (e: PbError) => e.code === 'E_STATE' && /start the session again/.test(e.message),
+  );
+  assert.equal(helpers.length, 1, 'no new helper was started for the click');
+});
+
+test('the desktop helper: a spawn failure is a PbError, not an uncaught exception', async () => {
+  const b = new PowerShellUiaBackend({
+    platform: 'win32',
+    spawn: () => {
+      const h = new FakeHelper();
+      setImmediate(() =>
+        h.emit('error', Object.assign(new Error('spawn powershell.exe ENOENT'), { code: 'ENOENT' })),
+      );
+      h.stuck.add('attach');
+      return h as unknown as ChildProcessWithoutNullStreams;
+    },
+  });
+  await assert.rejects(b.attach({ app: 'notepad.exe' }), (e: PbError) => e.code === 'E_UNSUPPORTED');
+});
+
+test('the desktop helper: stopping leaves an attached window open and ends even a stuck helper', async () => {
+  const { b, helpers } = fakeBackend();
+  await b.attach({ window: 'Untitled' });
+  helpers[0].stuck.add('close');
+  await b.close('1.2');
+  assert.ok(!helpers[0].requests.some((q) => q.cmd === 'close'), 'an attached window is not closed');
+  const launched = fakeBackend();
+  await launched.b.attach({ app: 'notepad.exe' });
+  await launched.b.close('1.2', { launched: true });
+  assert.ok(launched.helpers[0].requests.some((q) => q.cmd === 'close'));
+});
+
+test('the helper script: JSON depth covers the tree depth, and input is refused without a window', () => {
+  const tree = Number(/\$depth -lt (\d+)/.exec(SCRIPT)![1]);
+  const json = Number(/ConvertTo-Json -Depth (\d+)/.exec(SCRIPT)![1]);
+  assert.ok(2 * tree + 2 <= json, `tree depth ${tree} needs JSON depth ${2 * tree + 2}, has ${json}`);
+  assert.match(SCRIPT, /function Front \{\s*Need/);
+  assert.match(SCRIPT, /function Hit\(\$x, \$y\) \{\s*Need/);
+  for (const cmd of ['click', 'move', 'wheel', 'keys', 'text', 'tap', 'paste']) {
+    const body = new RegExp(`'${cmd}' \\{([^\\n]*)`).exec(SCRIPT)?.[1] ?? '';
+    const next = SCRIPT.slice(SCRIPT.indexOf(`'${cmd}' {`), SCRIPT.indexOf(`'${cmd}' {`) + 200);
+    assert.ok(
+      /Front/.test(body) || /Front/.test(next),
+      `${cmd} goes through Front (which refuses without a window)`,
+    );
+  }
 });

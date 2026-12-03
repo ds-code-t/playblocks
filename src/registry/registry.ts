@@ -26,6 +26,8 @@ export interface OpContext {
   cwd: string;
   /** Shared services injected by the host (sessions, stores). Keyed by name. */
   services: Record<string, unknown>;
+  /** Aborted when the caller has gone (its connection closed); long ops stop at the next chance. */
+  signal?: AbortSignal;
 }
 
 export interface OpDef<I = any> {
@@ -158,6 +160,8 @@ export interface InvokeOptions extends ReadOptions {
   verbose?: boolean;
   cwd?: string;
   services?: Record<string, unknown>;
+  /** Passed to the op as ctx.signal (the hub aborts it when the client's connection closes). */
+  signal?: AbortSignal;
 }
 
 function getPath(obj: unknown, path: string): unknown {
@@ -236,6 +240,7 @@ export async function invoke(
       verbose: !!opts.verbose,
       cwd: opts.cwd ?? process.cwd(),
       services: opts.services ?? {},
+      signal: opts.signal,
     };
     const args = validate(op.params ?? {}, input);
     let items = toItems(await op.run(args, ctx));

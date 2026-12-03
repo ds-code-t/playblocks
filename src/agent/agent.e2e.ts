@@ -15,6 +15,7 @@ const PAGE = `<!doctype html><html><head><title>Agent page</title></head><body s
 <div style="height:1800px"></div>
 <button onclick="document.getElementById('out').textContent='deep clicked'">Deep</button>
 <details><summary>More</summary><button onclick="document.getElementById('out').textContent='inside clicked'">Inside</button></details>
+<label>Name <input id="name"></label>
 <input type="hidden" value="x"><div style="display:none">secret note</div>
 <script>console.log('page ready')</script>
 </body></html>`;
@@ -88,6 +89,17 @@ test('CLI: open, snap, find off screen, reveal, act; human mode filtering', asyn
     assert.deepEqual((await cli('eval', '(() => 5)()')).items, [{ value: 5 }]);
     assert.equal((await cli('cdp', 'Runtime.evaluate', '--params', '"1"')).err?.code, 'E_INPUT');
     assert.equal((await cli('act', 'press', 'page', '--key', 'Frobnicate')).err?.code, 'E_INPUT');
+    // Any letter case of a key name, and F13 to F24 (not in Playwright's keyboard) work.
+    for (const key of ['capslock', 'CapsLock', 'F13', 'f24', 'Control+F15']) {
+      const r = await cli('act', 'press', 'page', '--key', key);
+      assert.ok(r.ok, `${key}: ${JSON.stringify(r.err)}`);
+    }
+    // Paste puts the text in at once, as a person's Ctrl+V does.
+    const pasted = await cli('act', 'paste', 'the "Name" Textbox', '--text', 'pasted 😀 text');
+    assert.ok(pasted.ok, JSON.stringify(pasted.err));
+    assert.deepEqual((await cli('eval', 'document.getElementById("name").value')).items, [
+      { value: 'pasted 😀 text' },
+    ]);
     const logs = await cli('logs');
     assert.ok((logs.items as { text: string }[]).some((l) => l.text === 'page ready'));
     assert.ok((await cli('screenshot')).ok);

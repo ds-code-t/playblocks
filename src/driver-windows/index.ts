@@ -9,7 +9,7 @@ export {
   type UiaBackend,
   type WindowTarget,
 } from './backend.ts';
-export { WindowsDriver } from './driver.ts';
+export { graphemes, WindowsDriver } from './driver.ts';
 export { PowerShellUiaBackend, SCRIPT, sendKeysChord, sendKeysText } from './powershell.ts';
 export { type ConvertResult, type UiaNode, uiaToMarkup } from './uia.ts';
 

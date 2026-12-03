@@ -104,14 +104,18 @@ export class BrowserDriver implements Driver {
     const page = this.page;
     const timeout = this.timeout;
     // An unknown key name is the caller's mistake (E_INPUT), as on the desktop, not an internal error.
-    const press = (key: string) =>
-      page.keyboard.press(key).catch((e: Error) => {
+    const press = async (raw: string) => {
+      const key = browserKey(raw);
+      const fn = /^F(1[3-9]|2[0-4])$/.exec(key.split('+').at(-1) ?? '');
+      if (fn) return this.#extraFunctionKey(key);
+      return page.keyboard.press(key).catch((e: Error) => {
         if (/Unknown key/i.test(e.message))
           throw new PbError('E_INPUT', `unknown key "${key}"`, {
             fix: 'use a key name such as Enter, Tab, Escape, Backspace, Delete, ArrowDown, PageDown, F5, Control+A, or one character',
           });
         throw e;
       });
+    };
     if (a.name === 'press' && ref === 'page') {
       await press(a.key ?? 'Enter');
       return;
@@ -128,10 +132,17 @@ export class BrowserDriver implements Driver {
         return el.hover({ timeout });
       case 'focus':
         return el.focus();
-      case 'type':
+      case 'type': {
         await el.click({ timeout });
-        await page.keyboard.type(a.text ?? '');
+        // Long text goes in pieces, so a caller that has gone away stops it between them.
+        const chars = Array.from(a.text ?? '');
+        for (let i = 0; i < chars.length; i += 256) {
+          if (a.signal?.aborted)
+            throw new PbError('E_STATE', 'the call was cancelled (the client went away)');
+          await page.keyboard.type(chars.slice(i, i + 256).join(''));
+        }
         return;
+      }
       case 'clear':
         await el.click({ timeout });
         await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
@@ -139,6 +150,11 @@ export class BrowserDriver implements Driver {
         return;
       case 'fill':
         return el.fill(a.text ?? '', { timeout });
+      case 'paste':
+        // A person's paste: the text arrives at once, as one input event, where the caret is.
+        await el.click({ timeout });
+        await page.keyboard.insertText(a.text ?? '');
+        return;
       case 'press':
         await el.focus();
         await press(a.key ?? 'Enter');
@@ -163,6 +179,28 @@ export class BrowserDriver implements Driver {
       default:
         throw new PbError('E_INPUT', `unknown action "${(a as Action).name}"`);
     }
+  }
+
+  /** F13 to F24: Playwright's keyboard has no such keys, so Chromium gets them through CDP. */
+  async #extraFunctionKey(chord: string): Promise<void> {
+    const parts = chord.split('+');
+    const key = parts.pop()!;
+    const n = Number(key.slice(1));
+    const mods =
+      (parts.includes('Alt') ? 1 : 0) |
+      (parts.includes('Control') ? 2 : 0) |
+      (parts.includes('Meta') ? 4 : 0) |
+      (parts.includes('Shift') ? 8 : 0);
+    let cdp: import('@playwright/test').CDPSession;
+    try {
+      cdp = await this.page.context().newCDPSession(this.page);
+    } catch {
+      throw new PbError('E_UNSUPPORTED', `${key} needs a Chromium browser`);
+    }
+    const base = { key, code: key, windowsVirtualKeyCode: 0x7c + n - 13, modifiers: mods };
+    await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...base });
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
+    await cdp.detach().catch(() => {});
   }
 
   async reveal(steps: RevealAction[]): Promise<void> {
@@ -205,4 +243,40 @@ export class BrowserDriver implements Driver {
   async close(): Promise<void> {
     await this.page.close();
   }
+}
+
+const CANONICAL_KEYS = [
+  'CapsLock',
+  'NumLock',
+  'ScrollLock',
+  'Enter',
+  'Escape',
+  'Tab',
+  'Backspace',
+  'Delete',
+  'Insert',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Control',
+  'Shift',
+  'Alt',
+  'Meta',
+  'Space',
+];
+
+/** Key names in any letter case ("capslock", "f13") become the names the browser knows. */
+export function browserKey(chord: string): string {
+  return chord
+    .split('+')
+    .map((k) => {
+      if (/^f\d{1,2}$/i.test(k)) return k.toUpperCase();
+      return CANONICAL_KEYS.find((c) => c.toLowerCase() === k.toLowerCase()) ?? k;
+    })
+    .join('+');
 }

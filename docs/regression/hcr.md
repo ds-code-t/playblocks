@@ -447,6 +447,21 @@ Fixed after round 4:
 - An unknown key name in a browser session was E_INTERNAL; it is now E_INPUT, as on the desktop.
 - Possible recorder flake (the first `enter` after a reload missed once in 8 runs): the panel read the recording flag only when the Workbench's state arrived after the reload. It now keeps the flag in the page's sessionStorage (key `__pb_rec`) and reads it at once.
 
+### Results: round 5, 2026-12-02, commits 20d44d6 and 6a18a8f
+
+Grok Bot, same PC, 12:58 to 14:25 MST. Passed: lock keys (9 of 9 toggles by GetKeyState; Caps Lock typing exact), the browser's unknown key (E_INPUT), the recorder's first `enter` after a reload (20 of 20), short text (60 of 60 exact), Search + Enter (20 of 20), the question card (5 of 5), `host stop` with open questions (0.69 s, graceful), snap latency (Notepad 218 ms, browser 154 ms), `--text` with no value, `--wait 3`, the ` _ ` separator. Regressed: long text was exact or failed loudly but slow (800 characters 30 to 82 s; 2000 characters 100 to 127 s with 3 of 10 E_STATE; 5000 characters 1 of 3 exact), and emoji-dense text failed (89 characters with 6 emoji: 2 of 3 E_STATE). A client killed mid-type left the host typing for minutes.
+
+Fixed after round 5 (Phase 26):
+
+- Checked typing counts user-perceived characters (grapheme clusters): one Backspace removes one, and a chunk never ends inside an emoji (counting UTF-16 units deleted a good character per emoji: the E_STATE runs).
+- Before comparing, the driver waits for the app to catch up (a time budget from the measured rate), not the 500 ms hold-still rule that took a slow Notepad for a wrong one and cost the whole chunk typed, deleted and retyped.
+- Chunks start at 64 characters (round 4's size) and grow to at most 256 after three clean chunks in a row.
+- Long text: real key presses top out near 65 characters a second in Notepad, so 2000 characters in about 5 s is not reachable by typing. `act type` keeps typing key by key (it never switches method silently); the new human-tier action `paste` (and the sentence `paste "..." into ...`) puts the text on the clipboard, presses Ctrl+V, puts the person's clipboard back and reads the field back. `fill` (Value pattern) stays control tier.
+- A call whose client goes away is cancelled: the hub aborts it, and typing stops between chunks.
+- Browser key names: any letter case (`capslock`), and F13 to F24 (Chromium, through CDP).
+- Windows e2e: an emoji-dense 200-character string typed and pasted into Notepad (read back where the runner allows), and Caps Lock pressed twice and checked with `[Console]::CapsLock`.
+- From Grok Bot's code-review composite (C1, C2, C3, C7, C8, C9, C10): the helper has a time limit per request (E_TIMEOUT, the helper is stopped); a helper that stops after a window was attached makes the session dead (E_STATE) instead of restarting unattached, and the script refuses input with no window; spawn and pipe errors are PbErrors; `session stop` closes only a window the session launched and kills a stuck helper; JSON depth 100 for 40-level trees; the element cache keeps only the latest tree; input to an elevated window is an error instead of a silent ok.
+
 **PB-HCR-W01 Notepad through the agent ops (A)** — from HCR-72; plan Phase 12
 - Steps: A: `session start --app notepad.exe`, `snap`, `act type the "Text editor" Document --text hello` (use the target `snap` shows), `act click the "File" MenuItem`, `snap` (menu items now listed), `act press page --key Escape`, `screenshot w01.png`, `session stop`.
 - Pass: `snap` lists the window, menu bar, and document; the text appears in Notepad (Dan); after the File click the menu items appear in the next snap (or as reachable with an expand step before it); the screenshot is the Notepad window; `session stop` returns. Record what happens to Notepad on stop (still open with unsaved text, or a save prompt).
@@ -480,6 +495,30 @@ Fixed after round 4:
 **PB-HCR-W09 The Chrome catalog on Windows (A, P)** — smoke
 - Steps: on Dan's PC, run PB-HCR-07, 11, 18, 25, 28, and 31 in headed Chrome with the normal Setup, then `host stop`. The panel is added to the page by the first collaboration call on the session (`overlay inject`, `chat send`, `ask`, ...), so run Setup step 4 first.
 - Pass: the same results as on Linux or macOS; `host stop` is graceful, the browser closes, and Task Manager shows no `chrome.exe` or `node.exe` left from the run.
+
+**PB-HCR-W10 The helper stops mid-session (A)** — code review C1, C2
+- Steps: A: `session start --app notepad.exe`, `snap`; in Task Manager end the `powershell.exe` helper; A: `act type <editor> --text x`.
+- Pass: the act fails at once with `E_STATE` "the desktop helper stopped; start the session again"; nothing is typed into any other window. `session stop`, then `session start` works again.
+
+**PB-HCR-W11 Stopping a session leaves a window it did not start (A, Dan)** — code review C3
+- Steps: Dan opens Notepad by hand and types "mine". A: `session start --window "Untitled"` (or the title shown), `snap`, `session stop`.
+- Pass: Notepad stays open with "mine"; with `--app notepad.exe` instead, stop closes the window the session started.
+
+**PB-HCR-W12 Long text and emoji (A)** — round 5
+- Steps: A: in Notepad, `act type` an 800- and a 2000-character mixed text (10 runs each, emoji every ~25 characters in half of them); `act paste` the 2000- and 5000-character texts (5 runs each); one long `act type` killed with Ctrl+C after 2 s.
+- Pass: every run exact or a loud E_STATE (none expected); typing near round 4's speed or faster (2000 characters under 46 s); paste under 5 s and exact, with the person's clipboard text back afterwards; after Ctrl+C the typing stops within a second.
+
+**PB-HCR-W13 Display scaling (A, Dan)** — code review (unverifiable on CI)
+- Steps: Dan sets the display to 150% (and, if there are two monitors at different scales, moves Notepad to the other one). A: `snap`, `act click` the File menu, `screenshot`.
+- Pass: the click opens the menu and the screenshot shows the Notepad window, not an offset part of the screen. If either is off, record the scale and monitor layout.
+
+**PB-HCR-W14 An elevated window (A, Dan)** — code review C10
+- Steps: Dan starts Notepad with "Run as administrator". A (not elevated): `session start --window "Untitled"`, `act click` the File menu, `act type` the editor.
+- Pass: both fail with `E_STATE` saying the window runs as administrator; nothing is reported ok.
+
+**PB-HCR-W15 A hard-killed host leaves nothing behind (A, Dan)** — code review (unverifiable on CI)
+- Steps: A: `session start <url>` (headed Chrome) and `session start --app notepad.exe`; in Task Manager end the hub's `node.exe`.
+- Pass: record whether Chrome, the PowerShell helper and Notepad are still running after 10 s; the next CLI call starts a new hub cleanly.
 
 ## 4. Mapping from pickleball HCR
 
