@@ -395,3 +395,21 @@ test('t', async () => {
   assert.match(out, /\}, \{ type: 'container' \}\);/);
   assert.match(out, /await repeat\(\{ forEveryRow: table\(\[\["sku"\], \["Z-9"\]\]\) \}, async/);
 });
+
+test('screen blocks round-trip (Phase 53)', () => {
+  const src = `import { test, pb, screen } from 'playblocks';
+
+test('s', async () => {
+  await screen('Open account', async () => {
+    await pb('click the "Open" Button');
+  }, { look: 'layout' });
+});
+`;
+  const m = parseSpec(src);
+  assert.equal(emitSpec(m), src);
+  const t = m.blocks.find((b) => b.kind === 'test') as Extract<Block, { kind: 'test' }>;
+  const sc = t.body.find((b) => b.kind === 'screen') as Extract<Block, { kind: 'screen' }>;
+  assert.deepEqual([sc.name, sc.look], ['Open account', 'layout']);
+  sc.look = 'looks';
+  assert.match(emitSpec(m), /\}, \{ look: 'looks' \}\);/);
+});

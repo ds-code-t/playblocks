@@ -1103,6 +1103,59 @@ window.pbBlocks = (() => {
   // ---- calls to the project's own functions (new call 2) ----
   // A plain block titled with the function name; its parameters, read from the definition's
   // source, are argument pills. A function the Workbench can't find keeps one arguments field.
+  // ---- the screen block (Phase 53): steps written against a picture of the page ----
+  // Its face is the page's picture (screens/<name>/screen.png); the steps inside are ordinary
+  // steps. "look" picks what the picture checks: the elements, also their places, or also the looks.
+  B.Blocks.pb_screen = {
+    init() {
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setColour(COLORS.log);
+      this.setTooltip(
+        'A screen: the steps inside are written against a picture of the page. Each step must still act on the element it was written against; "layout" also checks where, "looks" also how the page looks. The first run records the picture.',
+      );
+      this.appendDummyInput('HEAD')
+        .appendField('on the screen')
+        .appendField(
+          new B.FieldTextInput('Open account', (v) => {
+            setTimeout(() => this.loadPicture_(v));
+            return v;
+          }),
+          'NAME',
+        )
+        .appendField('check')
+        .appendField(
+          new B.FieldDropdown([
+            ['the elements', 'elements'],
+            ['elements and layout', 'layout'],
+            ['elements, layout and looks', 'looks'],
+            ['nothing', 'none'],
+          ]),
+          'LOOK',
+        );
+      this.appendDummyInput('PIC').appendField(new B.FieldImage('', 1, 1, 'no picture yet'), 'PICTURE');
+      this.appendStatementInput('BODY');
+    },
+    /** Show the screen's picture, scaled to 240 px wide (none until the first run records it). */
+    async loadPicture_(name) {
+      try {
+        const [r] = (await window.pbApi?.call('screen.picture', { name })) ?? [];
+        if (this.isDisposed?.() || !r?.picture) return;
+        const img = new Image();
+        img.onload = () => {
+          const w = 240;
+          const h = Math.max(1, Math.round((img.height / img.width) * w));
+          const f = new B.FieldImage(r.picture, w, Math.min(h, 360), `the "${name}" screen`);
+          const inp = this.getInput('PIC');
+          inp.removeField('PICTURE');
+          inp.appendField(f, 'PICTURE');
+          this.render?.();
+        };
+        img.src = r.picture;
+      } catch {}
+    },
+  };
+
   // ---- the repeat block (Dan, 2026-12-03, locked) ----
   // One C-shaped block. Its slot takes a number (counted down) or a while / until condition, and
   // sits at the top (checked before each pass) or the bottom (checked after each pass): the flip
@@ -1385,6 +1438,12 @@ window.pbBlocks = (() => {
         extra.hasElse = !!m.else;
         break;
       }
+      case 'screen':
+        b.setFieldValue(m.name, 'NAME');
+        b.setFieldValue(m.look ?? 'elements', 'LOOK');
+        if (m.saveAs) extra.saveAs = m.saveAs;
+        setTimeout(() => b.loadPicture_(m.name));
+        break;
       case 'repeat':
         b.addSlot_(!!m.bottom, m.slot, m.value);
         if (m.counter) extra.counter = m.counter;
@@ -1528,6 +1587,14 @@ window.pbBlocks = (() => {
         });
       case 'pb_loop':
         return keep({ kind: 'loop', keyword: f('KEYWORD'), head_: f('HEAD'), body: body() });
+      case 'pb_screen':
+        return keep({
+          kind: 'screen',
+          name: f('NAME'),
+          ...(f('LOOK') !== 'elements' ? { look: f('LOOK') } : {}),
+          ...(d.saveAs ? { saveAs: d.saveAs } : {}),
+          body: body(),
+        });
       case 'pb_repeat':
         return keep({
           kind: 'repeat',
@@ -1879,6 +1946,7 @@ window.pbBlocks = (() => {
       'pb_flow',
       'pb_call',
       'pb_repeat',
+      'pb_screen',
       'pb_loop',
       'pb_if',
       'pb_log',

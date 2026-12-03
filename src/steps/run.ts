@@ -63,6 +63,7 @@ import { currentSettings, type SettingsPatch, setSettings } from './settings.ts'
 import { inBackground, markRunning, waitForState } from './background.ts';
 import { parseKeys } from './keys.ts';
 import { afterTest } from './pacing.ts';
+import { inScreen, screenElement } from './screen.ts';
 import './convert.ts';
 import { watchPage, watchStep } from './watching.ts';
 import {
@@ -1980,6 +1981,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   }
   const loc = await targetOf(a.target!, ctx);
   ctx.prev = loc;
+  // Inside a screen block, the element is checked against (or recorded for) the screen's picture.
+  if (inScreen() && !('it' in a.target!)) await screenElement(writeTarget(a.target!), loc);
   const act = async (l: Locator): Promise<unknown> => {
     switch (a.verb) {
       case 'click':

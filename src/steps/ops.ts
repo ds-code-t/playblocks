@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import YAML from 'yaml';
 import { resetCatalog } from '../data/index.ts';
+import { screenDir } from './screen.ts';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import { builtinCategory, categoryList, categoryNames, categoryQuery } from '../describe/index.ts';
 import { parseSentence, phraseTable, schema, type StepAction, writeSentence } from './grammar.ts';
@@ -174,7 +175,26 @@ export const categoriesResetOp = defineOp({
   },
 });
 
+export const screenPicture = defineOp({
+  name: 'screen.picture',
+  summary:
+    "A screen block's picture (as a data URL, scaled by the browser) and the elements its steps act on",
+  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  params: { name: { type: 'string', required: true, pos: 0 } },
+  run: (i: { name: string }, ctx) => {
+    const dir = screenDir(i.name, ctx.cwd);
+    const pic = join(dir, 'screen.png');
+    const els = join(dir, 'elements.json');
+    return {
+      name: i.name,
+      picture: existsSync(pic) ? `data:image/png;base64,${readFileSync(pic).toString('base64')}` : null,
+      elements: existsSync(els) ? JSON.parse(readFileSync(els, 'utf8')) : {},
+    };
+  },
+});
+
 export const ops: OpDef[] = [
+  screenPicture,
   parseOp,
   phrasesOp,
   schemaOp,

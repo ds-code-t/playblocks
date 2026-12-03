@@ -73,6 +73,14 @@ export type Block =
     })
   | (Container & { kind: 'loop'; keyword: 'for' | 'while'; head_: string })
   | (Container & {
+      /** A screen block (Phase 53): steps written against a picture of the page (screens/<name>/). */
+      kind: 'screen';
+      name: string;
+      /** What the picture checks: elements (default), layout, looks, none. */
+      look?: string;
+      saveAs?: string;
+    })
+  | (Container & {
       /** The repeat block (Dan, 2026-12-03): a number, or a while / until condition, as written in code. */
       kind: 'repeat';
       /** rows: repeat for every row of its own table, or of the table named in value. */
@@ -665,6 +673,10 @@ function logOptions(text: string | undefined): Partial<Extract<Block, { kind: 'l
   return out as Partial<Extract<Block, { kind: 'log' }>>;
 }
 
+const SCREEN_HEAD = new RegExp(
+  String.raw`^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+screen\(\s*${STR}\s*,\s*async\s*\(\s*\)\s*=>\s*\{`,
+);
+
 const REPEAT_HEAD = /^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+repeat\(/;
 
 /** await repeat(SLOT, async (params) => { ... }) -> the slot's parts, or undefined. */
@@ -757,6 +769,31 @@ export function parseStatement(stmt: string): Block {
     if (st) return container(st, stmt);
     const tb = tableCall(code);
     if (tb) return container(tb, stmt);
+    if ((m = SCREEN_HEAD.exec(code))) {
+      const p = tryBody(m, RE.closeLog);
+      const props = p?.cm[1] ? objectProps(p.cm[1].trim()) : new Map();
+      const look = props?.get('look');
+      const lookValue = look ? (fromLiteral(look.value) as string) : undefined;
+      if (
+        p &&
+        props &&
+        [...props.keys()].every((k) => k === 'look') &&
+        (!look || typeof lookValue === 'string')
+      )
+        return container(
+          {
+            kind: 'screen',
+            name: unquote(m[2]),
+            ...(lookValue && lookValue !== 'elements' ? { look: lookValue } : {}),
+            ...(m[1] ? { saveAs: m[1] } : {}),
+            body: p.body,
+            head: p.head,
+            tail: p.tail,
+            close: p.close,
+          },
+          stmt,
+        );
+    }
     if ((m = REPEAT_HEAD.exec(code))) {
       // await repeat(SLOT, async (...) => { ... });
       const open = m[0].length - 1;
@@ -1160,6 +1197,13 @@ export function emitBlock(b: Block, depth: number): string {
       const close = keepFrame ? c.close : `}${o.length ? `, { ${o.join(', ')} }` : ''});`;
       return `${head}${inner}${tail}${close}`;
     }
+    case 'screen': {
+      const head = keepFrame
+        ? c.head
+        : `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await screen(${quote(b.name)}, async () => {`;
+      const close = keepFrame ? c.close : `}${b.look ? `, { look: ${quote(b.look)} }` : ''});`;
+      return `${head}${inner}${tail}${close}`;
+    }
     case 'repeat': {
       const opts = [
         b.bottom ? `check: 'bottom'` : '',
@@ -1224,7 +1268,7 @@ export function emitSpec(model: SpecModel): string {
 }
 
 /** Names the blocks write that come from the package: added to its import when missing. */
-const PACKAGE_NAMES = ['log', 'works', 'isTrue', 'hasValue', 'hasNoValue', 'table', 'repeat'];
+const PACKAGE_NAMES = ['log', 'works', 'isTrue', 'hasValue', 'hasNoValue', 'table', 'repeat', 'screen'];
 
 function withImports(text: string): string {
   const used = PACKAGE_NAMES.filter((n) => new RegExp(String.raw`(?<![.\w$])${n}\(`).test(text));
@@ -1264,6 +1308,8 @@ export function blockLabel(b: Block): string {
       return b.saveAs ? `${b.sentence} → ${b.saveAs}` : b.sentence;
     case 'log':
       return `log: ${b.message}`;
+    case 'screen':
+      return `screen: ${b.name}`;
     case 'repeat':
       return `repeat ${b.slot === 'times' ? `${b.value} times` : b.slot === 'rows' ? 'for every row' : `${b.slot} ${b.value}`}`;
     case 'table':

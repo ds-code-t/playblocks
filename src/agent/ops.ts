@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 import { type Action, type ActionName, ACTION_NAMES, HUMAN_ACTIONS } from '../driver/index.ts';
 import { diagnose } from '../watch/index.ts';
+import { captureScreen } from '../steps/index.ts';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../registry/index.ts';
 import {
   identityOf,
@@ -527,7 +528,21 @@ export const diagnoseOp = defineOp({
   },
 });
 
+export const screenCapture = defineOp({
+  name: 'capture.screen',
+  summary: "Save the session's page as a screen block's picture (screens/<name>/screen.png)",
+  tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
+  host: 'session',
+  params: { ...sessionParam, name: { type: 'string', required: true, pos: 0 } },
+  async run(i: { session?: string; name: string }, ctx) {
+    const s = sessionsOf(ctx).get(i.session);
+    if (!s.page) throw new PbError('E_UNSUPPORTED', 'a screen picture needs a browser session');
+    return { file: await captureScreen(s.page, i.name, ctx.cwd) };
+  },
+});
+
 export const ops: OpDef[] = [
+  screenCapture,
   sessionStart,
   sessionStop,
   sessionList,

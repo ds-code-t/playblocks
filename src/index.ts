@@ -42,6 +42,8 @@ export {
   waitFor,
   afterTest,
   throttle,
+  screen,
+  type ScreenOptions,
   type Settings,
   type SettingsPatch,
   settings,
