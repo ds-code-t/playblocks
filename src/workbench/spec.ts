@@ -267,6 +267,7 @@ function sigOf(b: Block): string {
     elseTail: _et,
     phrase: _p,
     invalid: _i,
+    params: _pa,
     ...own
   } = b as unknown as Record<string, unknown>;
   return JSON.stringify(own);

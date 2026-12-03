@@ -16,6 +16,25 @@ window.pbBlocks = (() => {
     data: 330,
     code: 0,
   };
+  /**
+   * A block's title is never blank (new call 2): the comment above the code, else the function's
+   * name, else a short summary of the code.
+   */
+  const titleOf = (code) => {
+    const t = String(code || '').trim();
+    const c = /^(?:\/\/\s*(.+)|\/\*+\s*([\s\S]*?)\*\/)/.exec(t);
+    if (c) {
+      const text = (c[1] ?? c[2] ?? '')
+        .split('\n')
+        .map((l) => l.replace(/^\s*\*\s?/, '').trim())
+        .find(Boolean);
+      if (text) return `// ${text.length > 66 ? `${text.slice(0, 64)}…` : text}`;
+    }
+    const fn =
+      /^(?:export\s+)?(?:async\s+)?function\s+([\w$]+)|^(?:export\s+)?(?:const|let)\s+([\w$]+)\s*=/.exec(t);
+    if (fn) return `${fn[1] ?? fn[2]} (code)`;
+    return firstLine(t) || '(empty code)';
+  };
   const firstLine = (s) => {
     const l = String(s || '').split('\n')[0];
     return l.length > 70 ? `${l.slice(0, 67)}…` : l;
@@ -137,19 +156,6 @@ window.pbBlocks = (() => {
       nextStatement: null,
       colour: COLORS.data,
       tooltip: 'Data value: right-click → Edit text',
-    },
-    {
-      type: 'pb_call',
-      message0: 'run %1 ( %2 ) save as %3',
-      args0: [
-        { type: 'field_input', name: 'NAME', text: 'flow' },
-        { type: 'field_input', name: 'ARGS', text: 'page' },
-        { type: 'field_input', name: 'SAVEAS', text: '' },
-      ],
-      previousStatement: null,
-      nextStatement: null,
-      colour: COLORS.call,
-      tooltip: 'Run a component (a reusable flow) with its arguments',
     },
     {
       type: 'pb_code',
@@ -336,6 +342,14 @@ window.pbBlocks = (() => {
     ['to the run', 'run'],
   ];
   const LEVELS = ['trace', 'debug', 'info', 'warn', 'error'];
+  const svg = (body) =>
+    `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">${body}</svg>`)}`;
+  const PLUS_SVG = svg(
+    '<circle cx="8" cy="8" r="7" fill="#fff" opacity=".85"/><path d="M8 4v8M4 8h8" stroke="#2e7d32" stroke-width="2"/>',
+  );
+  const INFO_SVG = svg(
+    '<circle cx="8" cy="8" r="7" fill="#fff" opacity=".85"/><text x="8" y="12" font-size="10" text-anchor="middle" fill="#3949ab" font-family="serif" font-weight="bold">i</text>',
+  );
   const JOINS = [
     [', then', ', then '],
     ['then', ' then '],
@@ -603,11 +617,19 @@ window.pbBlocks = (() => {
           const j = this.joins_[i - 1] ?? (this.actions_[i - 1].verb === 'context' ? ', ' : ', then ');
           drop('JOIN', JOINS, j);
         }
+        const plus = () =>
+          row.appendField(
+            new B.FieldImage(PLUS_SVG, 14, 14, 'add a phrase after this one', () =>
+              window.pbOpenPicker?.({ phrase: this, row: i }),
+            ),
+            `${p}_PLUS`,
+          );
         if (!editable(a)) {
           row.appendField(
             new B.FieldLabelSerializable(a.verb === 'custom' ? '(project step)' : '(phrase kept as typed)'),
             `${p}_TXTONLY`,
           );
+          plus();
           this.appendEndRowInput(`${p}_END`);
           this.initial_[i] = JSON.stringify(this.fieldValues_(i));
           return;
@@ -626,7 +648,9 @@ window.pbBlocks = (() => {
         row.appendField(verb, `${p}_VERB`);
         this.setFieldValue(menuKey(a), `${p}_VERB`);
         // The info icon: the action's help from the schema (one place for every surface).
-        const info = new B.FieldLabelSerializable(' ⓘ');
+        const info = new B.FieldImage(INFO_SVG, 14, 14, 'help', () =>
+          window.pbShowHelp?.(help[this.actions_[i]?.verb] || ''),
+        );
         row.appendField(info, `${p}_INFO`);
         info.setTooltip?.(help[a.verb] || '');
         const text = (name, v) => pill(name, v);
@@ -780,10 +804,69 @@ window.pbBlocks = (() => {
           default:
             if (a.target) el('', a.target);
         }
+        plus();
         this.appendEndRowInput(`${p}_END`);
         // A row rebuilt because the person changed it is not "untouched".
         this.initial_[i] = i === changed ? '' : JSON.stringify(this.fieldValues_(i));
       });
+      if (this.rendered) this.render();
+    },
+  };
+
+  // ---- calls to the project's own functions (new call 2) ----
+  // A plain block titled with the function name; its parameters, read from the definition's
+  // source, are argument pills. A function the Workbench can't find keeps one arguments field.
+  B.Blocks.pb_call = {
+    init() {
+      this.params_ = null;
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setColour(COLORS.call);
+      this.setInputsInline(true);
+      this.setTooltip('Run a function or component with its arguments (right-click: open the definition)');
+      this.updateShape_('flow', 'page', '');
+    },
+    saveExtraState() {
+      return { params: this.params_ };
+    },
+    loadExtraState(st) {
+      this.params_ = st.params ?? null;
+      this.updateShape_(this.getFieldValue('NAME'), this.args_(), this.getFieldValue('SAVEAS'));
+    },
+    /** The arguments as written: the pills joined, or the one field. */
+    args_() {
+      if (!this.getInput('CALL')) return '';
+      if (this.getField('ARGS')) return this.getFieldValue('ARGS');
+      const out = [];
+      for (let k = 0; this.getField(`A${k}`); k++) out.push(this.getFieldValue(`A${k}`));
+      while (out.length && !out.at(-1).trim()) out.pop();
+      return out.join(', ');
+    },
+    setCall_(name, args, params, saveAs) {
+      this.params_ = params ?? null;
+      this.updateShape_(name, args, saveAs ?? '');
+    },
+    updateShape_(name, args, saveAs) {
+      for (const inp of [...this.inputList]) this.removeInput(inp.name);
+      const row = this.appendDummyInput('CALL')
+        .appendField('run')
+        .appendField(new B.FieldTextInput(name), 'NAME');
+      const given = window.pbPills.splitArgs(args || '');
+      if (this.params_?.length) {
+        row.appendField('(');
+        const n = Math.max(this.params_.length, given.length);
+        for (let k = 0; k < n; k++) {
+          const label = this.params_[k] ?? `arg ${k + 1}`;
+          row.appendField(new B.FieldLabelSerializable(`${k ? ', ' : ''}${label}:`), `L${k}`);
+          row.appendField(new B.FieldTextInput(given[k] ?? ''), `A${k}`);
+        }
+        row.appendField(')');
+      } else
+        row
+          .appendField('(')
+          .appendField(new B.FieldTextInput(args || ''), 'ARGS')
+          .appendField(')');
+      row.appendField('save as').appendField(new B.FieldTextInput(saveAs || ''), 'SAVEAS');
       if (this.rendered) this.render();
     },
   };
@@ -880,9 +963,7 @@ window.pbBlocks = (() => {
         b.setFieldValue(m.box ? 'TRUE' : 'FALSE', 'BOX');
         break;
       case 'call':
-        b.setFieldValue(m.name, 'NAME');
-        b.setFieldValue(m.args, 'ARGS');
-        b.setFieldValue(m.saveAs || '', 'SAVEAS');
+        b.setCall_(m.name, m.args, m.params, m.saveAs || '');
         break;
       case 'loop':
         b.setFieldValue(m.keyword, 'KEYWORD');
@@ -899,7 +980,7 @@ window.pbBlocks = (() => {
         extra.text = m.text;
         break;
       case 'code':
-        b.setFieldValue(firstLine(m.code), 'PREVIEW');
+        b.setFieldValue(titleOf(m.code), 'PREVIEW');
         extra.code = m.code;
         break;
     }
@@ -989,7 +1070,7 @@ window.pbBlocks = (() => {
         return keep({
           kind: 'call',
           name: f('NAME'),
-          args: f('ARGS'),
+          args: b.args_(),
           ...(f('SAVEAS') ? { saveAs: f('SAVEAS') } : {}),
         });
       case 'pb_loop':

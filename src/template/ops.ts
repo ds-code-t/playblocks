@@ -1,7 +1,7 @@
 import { defineOp, type OpDef } from '../registry/index.ts';
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join, relative } from 'node:path';
+import { basename, dirname, extname, join, relative } from 'node:path';
 import {
   catalogEntry,
   catalogKeys,
@@ -116,13 +116,30 @@ export const keysShow = defineOp({
   params: { key: { type: 'string', required: true, pos: 0 } },
   run(i: { key: string }, ctx) {
     const e = catalogEntry(i.key, 'data', ctx.cwd);
+    if (!e) {
+      // A path of the data tree (a file or folder name) opens the same way.
+      const t = treeFile(i.key, ctx.cwd);
+      let x = t ? treeValue(i.key.split('.')[0], ctx.cwd) : undefined;
+      for (const seg of i.key.split('.').slice(1)) x = (x as Record<string, unknown> | undefined)?.[seg];
+      if (t && x !== undefined) {
+        let ownKey: string | undefined;
+        if (x && typeof x === 'object' && !Array.isArray(x)) {
+          const { $key: k, ...rest } = x as Record<string, unknown>;
+          if (typeof k === 'string') ownKey = k;
+          x = rest;
+        }
+        return { key: i.key, file: posix(relative(ctx.cwd, t.file)), value: x, ownKey };
+      }
+    }
     if (!e)
       throw new PbError('E_NOT_FOUND', `no data key "${i.key}"`, {
         candidates: catalogKeys(ctx.cwd)
           .map((k) => k.key)
           .slice(0, 20),
       });
-    return { key: i.key, file: posix(relative(ctx.cwd, e.file)), value: entryValue(e, ctx.cwd) };
+    // A file that declares its own key ($key) names it here (a copy can't keep it).
+    const ownKey = basename(e.file).replace(/\.[^.]+$/, '') !== e.key ? e.key : undefined;
+    return { key: i.key, file: posix(relative(ctx.cwd, e.file)), value: entryValue(e, ctx.cwd), ownKey };
   },
 });
 
@@ -213,7 +230,7 @@ export const keysWrite = defineOp({
         if (plain(want) && plain(have)) {
           for (const k of Object.keys(have as object)) {
             // The file's own "key:" line is not part of its value; keep it.
-            if (!at.length && k === 'key') continue;
+            if (!at.length && (k === 'key' || k === '$key')) continue;
             if (!Object.hasOwn(want as object, k)) doc.deleteIn([...at, k]);
           }
           for (const [k, v] of Object.entries(want as object)) sync([...at, k], v);
@@ -349,9 +366,10 @@ function treeFile(path: string, cwd: string): { file: string; inner: string[] } 
     const file = names.find(
       (n) => /\.(ya?ml|json)$/i.test(n) && n.replace(/\.[^.]+$/, '').toLowerCase() === lower,
     );
-    return file && k < segs.length - 1 ? { file: join(dir, file), inner: segs.slice(k + 1) } : undefined;
+    return file ? { file: join(dir, file), inner: segs.slice(k + 1) } : undefined;
   }
-  return undefined;
+  // The whole path is a folder.
+  return { file: dir, inner: [] };
 }
 
 export const keysRename = defineOp({
@@ -368,7 +386,9 @@ export const keysRename = defineOp({
     if (!/^[\w$`-]+(\.[\w$`-]+)*$/.test(i.to)) throw new PbError('E_INPUT', `"${i.to}" is not a key or path`);
     const { re, places } = renamePlaces(i.from, i.to, ctx.cwd);
     const head = i.from.split('.')[0];
-    const entry = treeFile(i.from, ctx.cwd) ?? catalogEntry(head, 'data', ctx.cwd);
+    const declared = catalogEntry(head, 'data', ctx.cwd);
+    const isDeclared = !!declared && basename(declared.file).replace(/\.[^.]+$/, '') !== head;
+    const entry = (i.from.includes('.') || !isDeclared ? treeFile(i.from, ctx.cwd) : undefined) ?? declared;
     const last = i.from.split('.').at(-1)!;
     const newLast = i.to.split('.').at(-1)!;
     const sameParent = i.from.split('.').slice(0, -1).join('.') === i.to.split('.').slice(0, -1).join('.');
@@ -383,10 +403,18 @@ export const keysRename = defineOp({
       const full = join(ctx.cwd, f);
       writeFileSync(full, readFileSync(full, 'utf8').replace(re, `$1${i.to}`));
     }
-    // The entry itself: a nested key is renamed in its file (same parent only); a file's own
-    // $key line is changed in place.
+    // The entry itself: a tree file or folder is renamed on disk; a nested key is renamed in its
+    // file (same parent only); a file's own $key line is changed in place.
     let renamed: string | undefined;
-    if (entry && sameParent) {
+    const tree = entry && 'inner' in entry ? (entry as { file: string; inner: string[] }) : undefined;
+    if (tree && !tree.inner.length && sameParent) {
+      // A whole file or folder of the tree: rename it on disk (same folder, same extension).
+      const target = join(dirname(tree.file), newLast + extname(tree.file));
+      if (existsSync(target))
+        throw new PbError('E_STATE', `${posix(relative(ctx.cwd, target))} already exists`);
+      renameSync(tree.file, target);
+      renamed = posix(relative(ctx.cwd, target));
+    } else if (entry && sameParent) {
       const text = readFileSync(entry.file, 'utf8');
       // Path segments inside the file, with the file's own name first (as for catalog keys).
       const segs = 'inner' in entry ? [head, ...(entry.inner as string[])] : i.from.split('.');

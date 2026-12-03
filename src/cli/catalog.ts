@@ -65,6 +65,8 @@ export const PREFIX_OWNER: Record<string, string> = {
   parse: 'steps',
   phrases: 'steps',
   spec: 'workbench',
+  blocks: 'workbench',
+  code: 'workbench',
   overlay: 'workbench',
   chat: 'workbench',
   ask: 'workbench',

@@ -372,9 +372,14 @@
 
   /** A typed list pill: comma-separated items (quotes and brackets respected). */
   function listItems(src) {
-    const t = String(src)
-      .trim()
-      .replace(/^\[|\]$/g, '');
+    return splitArgs(
+      String(src)
+        .trim()
+        .replace(/^\[|\]$/g, ''),
+    );
+  }
+  /** Split at top-level commas (quotes and brackets respected): call arguments, list items. */
+  function splitArgs(t) {
     const out = [];
     let depth = 0;
     let qq = '';
@@ -413,6 +418,7 @@
     pathName,
     joinPath,
     listItems,
+    splitArgs,
     splitPipes,
   };
   globalThis.pbPills = api;

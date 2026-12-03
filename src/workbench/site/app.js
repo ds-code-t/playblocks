@@ -444,7 +444,12 @@
       if (dlg.returnValue === 'ok') block.setPill_(P.write(st));
     };
   }
-  /** The data a key points to: locked by default; unlock to edit the file, or copy it here. */
+  /**
+   * The data a key points to (decision 51): always opens locked. Unlocking warns that every test
+   * using it is affected, then edits the original in place; or make a copy (sandboxed until the
+   * step is saved). A copy cannot keep an explicit $key (keys are unique): remove it (the default)
+   * or give it a new key, red until unique. "Rename everywhere" lists every place first.
+   */
   async function openData(key, onCopy) {
     const dlg = $('#data-dialog');
     try {
@@ -463,14 +468,116 @@
       ta.value = JSON.stringify(d.value, null, 2);
       ta.readOnly = true;
       $('#data-save').hidden = true;
+      $('#data-warn').hidden = true;
+      $('#data-copykey').hidden = true;
+      $('#data-rename').hidden = true;
+      $('#data-unlock').textContent = 'Unlock to edit the file';
+      let warned = false;
       $('#data-unlock').onclick = () => {
+        if (!warned) {
+          warned = true;
+          $('#data-warn').hidden = false;
+          $('#data-warn').textContent =
+            `Editing ${d.file} changes it for every test that uses it (${w.used.length} place(s)). Click again to unlock.`;
+          $('#data-unlock').textContent = 'Unlock anyway';
+          return;
+        }
+        $('#data-warn').hidden = true;
         ta.readOnly = false;
         $('#data-save').hidden = false;
         ta.focus();
       };
+      const keys = new Set((await call('keys.list').catch(() => [])).map((k) => k.key));
       $('#data-copy').onclick = () => {
-        onCopy?.(JSON.parse(ta.value));
-        dlg.close('copy');
+        let copy;
+        try {
+          copy = JSON.parse(ta.value);
+        } catch (e) {
+          status(`Not valid JSON: ${e.message}`, true);
+          return;
+        }
+        const own =
+          (copy && typeof copy === 'object' && !Array.isArray(copy) ? copy.$key : undefined) ?? d.ownKey;
+        if (own === undefined) {
+          onCopy?.(copy);
+          dlg.close('copy');
+          return;
+        }
+        // A copy can't keep the original's $key.
+        const box = $('#data-copykey');
+        box.hidden = false;
+        let mode = 'remove';
+        let name = `${own}Copy`;
+        const drawBox = () =>
+          draw(
+            html`<p>This data has its own key <code>${own}</code>, and keys are unique.</p>
+              <label><input type="radio" name="ck" .checked=${live(mode === 'remove')} @change=${() => {
+                mode = 'remove';
+                drawBox();
+              }}> remove the key (the step refers to the copy by its path)</label><br>
+              <label><input type="radio" name="ck" .checked=${live(mode === 'new')} @change=${() => {
+                mode = 'new';
+                drawBox();
+              }}> give it a new key</label>
+              <input id="data-newkey" class=${mode === 'new' && (keys.has(name) || !name) ? 'bad-input' : ''} .value=${live(name)}
+                ?disabled=${mode !== 'new'} @input=${(e) => {
+                  name = e.target.value.trim();
+                  drawBox();
+                }}>
+              ${mode === 'new' && keys.has(name) ? html`<span class="bad">already used</span>` : ''}
+              <button type="button" id="data-copy-ok" ?disabled=${mode === 'new' && (keys.has(name) || !name)} @click=${() => {
+                const out = { ...copy };
+                if (mode === 'remove') delete out.$key;
+                else out.$key = name;
+                onCopy?.(out);
+                dlg.close('copy');
+              }}>Copy</button>`,
+            box,
+          );
+        drawBox();
+      };
+      $('#data-rename-open').onclick = () => {
+        const box = $('#data-rename');
+        box.hidden = false;
+        let to = key;
+        let places = null;
+        const drawRename = () =>
+          draw(
+            html`<label>Rename <code>${key}</code> to <input id="data-rename-to" .value=${live(to)} @input=${(
+              e,
+            ) => {
+              to = e.target.value.trim();
+              places = null;
+              drawRename();
+            }}></label>
+              <button type="button" id="data-rename-preview" @click=${async () => {
+                try {
+                  [places] = await call('keys.rename', { from: key, to });
+                } catch (e) {
+                  status(e.message, true);
+                }
+                drawRename();
+              }}>Show every place</button>
+              ${
+                places
+                  ? html`<ul class="places">${places.places.map(
+                      (p) => html`<li><code>${p.file}:${p.line}</code> ${p.after}</li>`,
+                    )}</ul>${places.entry ? html`<p>and the entry in <code>${places.entry}</code></p>` : ''}
+                  <button type="button" id="data-rename-apply" @click=${async () => {
+                    try {
+                      const [r] = await call('keys.rename', { from: key, to, apply: true });
+                      status(`Renamed ${key} to ${to} in ${r.changed} place(s)`);
+                      dlg.close('renamed');
+                      if (state.file) await open(state.file);
+                    } catch (e) {
+                      status(e.message, true);
+                    }
+                  }}>Rename in ${places.places.length} place(s)</button>`
+                  : ''
+              }`,
+            box,
+          );
+        drawRename();
       };
       dlg.returnValue = '';
       dlg.showModal();
@@ -501,6 +608,293 @@
   });
   window.pbEditPill = editPill;
   window.pbOpenData = openData;
+
+  /** The info icons: the help text from the schema, shown in the status line. */
+  window.pbShowHelp = (text) => status(text || 'No help for this yet.');
+
+  // ---- the add-step picker (Dan, 2026-12-02): +, / and Enter open one searchable list ----
+  // Type a sentence (read live by the grammar), or pick a built-in phrase, a project step, a flow,
+  // a service call, data, or a control block. Each entry shows its help. A new phrase goes after
+  // the row it was added from; a new step after the selected block.
+  async function pickerEntries() {
+    const sc = window.pbSchema || {};
+    const help = sc.help || {};
+    const out = [];
+    for (const [label, key] of window.pbBlocks.MENU) {
+      const fresh = window.pbBlocks.MENU.find((m) => m[1] === key)[2]();
+      out.push({ group: 'Phrase', label, help: help[fresh.verb] || '', action: fresh });
+    }
+    // The project's own steps and functions, read from source (never run), with their help.
+    const projectSteps = [...(sc.steps || [])];
+    try {
+      const defs = await call('blocks.list');
+      for (const d of defs) {
+        if (d.kind === 'step' && !projectSteps.some((x) => x.sentence === d.sentence)) projectSteps.push(d);
+        else if (d.kind === 'function') {
+          const args = d.params.map((p) => p.name).join(', ');
+          out.push({
+            group: 'Function',
+            label: `$${d.name}(${args})`,
+            help: d.help || '',
+            sentence: `save "{{$${d.name}(${args})}}" as "${d.name}"`,
+          });
+        }
+      }
+    } catch {}
+    for (const st of projectSteps)
+      out.push({
+        group: 'Project step',
+        label: st.sentence.replace(/\{(\w+)\}/g, '"$1"'),
+        help: [
+          st.help,
+          ...Object.entries(st.slots || {}).map(
+            ([k, v]) => `${k}: ${v.type}${v.values ? ` (${v.values.join(', ')})` : ''}`,
+          ),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        sentence: st.sentence.replace(/\{(\w+)\}/g, (_m, k) => `"${st.slots?.[k]?.values?.[0] ?? ''}"`),
+        text: true,
+      });
+    try {
+      const keys = await call('keys.list');
+      for (const k of keys) {
+        if (k.kind === 'flow')
+          out.push({
+            group: 'Flow',
+            label: k.key,
+            help: `Run the flow in ${k.file}`,
+            sentence: `run "${k.key}"`,
+          });
+        else if (k.kind === 'call')
+          out.push({
+            group: 'Service call',
+            label: k.key,
+            help: `Call the service defined in ${k.file}`,
+            sentence: `call the "${k.key}" Service`,
+          });
+        else if (k.kind === 'data')
+          out.push({
+            group: 'Data',
+            label: k.key,
+            help: `Save the value of ${k.key} (from ${k.file})`,
+            sentence: `save "{{${k.key}}}" as "${k.key}"`,
+          });
+      }
+    } catch {}
+    for (const folder of ['flows', 'calls']) {
+      try {
+        const [t] = await call('data.tree', { path: folder });
+        for (const x of t.parts)
+          out.push(
+            folder === 'flows'
+              ? {
+                  group: 'Flow',
+                  label: x.name,
+                  help: 'A flow from the data tree',
+                  sentence: `run "${x.name}"`,
+                }
+              : {
+                  group: 'Service call',
+                  label: x.name,
+                  help: 'A service call from the data tree',
+                  sentence: `call the "${x.name}" Service`,
+                },
+          );
+      } catch {}
+    }
+    for (const [type, label, h] of [
+      [
+        'pb_group',
+        'group (test.step)',
+        'A named step that holds other steps; shows as one step in the report.',
+      ],
+      ['pb_if', 'if', 'Run the steps inside only when the condition holds.'],
+      ['pb_loop', 'loop', 'Repeat the steps inside.'],
+      ['pb_test', 'test', 'A new test.'],
+      ['pb_code', 'code', 'Custom code, kept exactly.'],
+    ])
+      out.push({ group: 'Control', label, help: h, block: type });
+    return out;
+  }
+  let pickerTarget = null;
+  // The selected step (Blockly 13 tracks selection through focus).
+  const selectedStep = () => {
+    const b = Blockly.getSelected?.();
+    return b && !b.outputConnection && b.previousConnection !== undefined ? b : null;
+  };
+  async function openPicker(target) {
+    pickerTarget = target || { after: selectedStep() };
+    const dlg = $('#picker');
+    $('#picker-title').textContent = target?.phrase ? 'Add a phrase' : 'Add a step';
+    const entries = await pickerEntries();
+    let parsed = null;
+    let sel = 0;
+    const q = $('#picker-q');
+    q.value = '';
+    const shown = () => {
+      const t = q.value.trim().toLowerCase();
+      const hits = entries.filter(
+        (e) => !t || e.label.toLowerCase().includes(t) || e.group.toLowerCase().includes(t),
+      );
+      return parsed ? [parsed, ...hits] : hits;
+    };
+    const drawList = () => {
+      const list = shown();
+      sel = Math.min(sel, Math.max(0, list.length - 1));
+      draw(
+        html`${list.slice(0, 80).map(
+          (e, n) => html`<li class=${n === sel ? 'on' : ''} data-n=${n} @click=${() => choose(e)}>
+            <span class="group">${e.group}</span> ${e.label}
+            ${e.help ? html`<div class="muted">${e.help}</div>` : ''}</li>`,
+        )}`,
+        $('#picker-list'),
+      );
+    };
+    let timer;
+    q.oninput = () => {
+      clearTimeout(timer);
+      const text = q.value.trim();
+      parsed = null;
+      drawList();
+      if (!text) return;
+      // Read the typed sentence live: a sentence the grammar reads is offered first.
+      timer = setTimeout(async () => {
+        try {
+          const [r] = await call('parse', { sentence: text });
+          parsed = {
+            group: 'Sentence',
+            label: text,
+            help: `Reads as: ${r.phrases.join(' · ')}`,
+            sentence: text,
+          };
+        } catch (e) {
+          parsed = {
+            group: 'Sentence',
+            label: text,
+            help: `Not a built-in sentence (${e.message}); kept as a text step`,
+            sentence: text,
+            text: true,
+          };
+        }
+        drawList();
+      }, 200);
+    };
+    q.onkeydown = (e) => {
+      const list = shown();
+      if (e.key === 'ArrowDown') sel = Math.min(sel + 1, list.length - 1);
+      else if (e.key === 'ArrowUp') sel = Math.max(sel - 1, 0);
+      else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (list[sel]) choose(list[sel]);
+        return;
+      } else return;
+      e.preventDefault();
+      drawList();
+    };
+    drawList();
+    dlg.returnValue = '';
+    dlg.showModal();
+    q.focus();
+  }
+  async function choose(e) {
+    $('#picker').close('ok');
+    const t = pickerTarget || {};
+    let action = e.action;
+    if (!action && e.sentence && !e.text) {
+      try {
+        const [r] = await call('parse', { sentence: e.sentence });
+        if (r.actions.length === 1) action = r.actions[0];
+      } catch {}
+    }
+    // A phrase row's +: the new phrase goes after that row.
+    if (t.phrase) {
+      if (!action) {
+        status(`"${e.label}" is not one built-in phrase, so it can't join this sentence`, true);
+        return;
+      }
+      t.phrase.addPhrase_(t.row, action);
+      return;
+    }
+    let b;
+    if (e.block) b = ws.newBlock(e.block);
+    else if (action) {
+      b = ws.newBlock('pb_phrase');
+      b.loadExtraState({ actions: [action] });
+      window.pbBlocks.setData(b, { sentence: '', phrase: { actions: [], raw: { phrases: [], joins: [] } } });
+    } else {
+      b = ws.newBlock('pb_step');
+      b.setFieldValue(e.sentence, 'SENTENCE');
+    }
+    for (const d of b.getDescendants(false)) d.initSvg();
+    b.render();
+    const after = t.after?.previousConnection !== undefined ? t.after : null;
+    const stmt = after && !after.outputConnection ? after : null;
+    if (stmt?.nextConnection) {
+      const next = stmt.nextConnection.targetBlock();
+      if (next) next.previousConnection.disconnect();
+      stmt.nextConnection.connect(b.previousConnection);
+      if (next && b.nextConnection) b.nextConnection.connect(next.previousConnection);
+    } else {
+      // Nothing selected: the end of the first test, else the end of the file.
+      const test = ws
+        .getTopBlocks(true)
+        .flatMap((x) => x.getDescendants(true))
+        .find((x) => x.type === 'pb_test');
+      let c = test?.getInput('BODY').connection;
+      while (c?.targetBlock()) c = c.targetBlock().nextConnection;
+      if (c && b.previousConnection) c.connect(b.previousConnection);
+    }
+    b.select?.();
+    status(`Added: ${e.label}`);
+  }
+  window.pbOpenPicker = openPicker;
+  Blockly.ContextMenuRegistry.registry.register({
+    id: 'pb_add_after',
+    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+    displayText: 'Add a step after…',
+    preconditionFn: (s) => (s.block && !s.block.outputConnection ? 'enabled' : 'hidden'),
+    callback: (s) => openPicker({ after: s.block }),
+    weight: 2,
+  });
+  // "/" anywhere outside a text field, or Enter on a selected step, opens the picker.
+  document.addEventListener('keydown', (e) => {
+    if (document.querySelector('dialog[open]')) return;
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
+    if (typing) return;
+    const selected = selectedStep();
+    if (e.key === '/' || (e.key === 'Enter' && selected)) {
+      e.preventDefault();
+      openPicker({ after: selected });
+    }
+  });
+  // A + that follows the selected step.
+  const plusBtn = document.createElement('button');
+  plusBtn.id = 'step-plus';
+  plusBtn.type = 'button';
+  plusBtn.textContent = '+';
+  plusBtn.title = 'Add a step after this one (/ or Enter)';
+  plusBtn.hidden = true;
+  $('#blockly').appendChild(plusBtn);
+  plusBtn.onclick = () => openPicker({ after: selectedStep() });
+  ws.addChangeListener((e) => {
+    if (
+      e.type !== Blockly.Events.SELECTED &&
+      e.type !== Blockly.Events.VIEWPORT_CHANGE &&
+      e.type !== Blockly.Events.BLOCK_MOVE
+    )
+      return;
+    const b = selectedStep();
+    if (!b?.getSvgRoot) {
+      plusBtn.hidden = true;
+      return;
+    }
+    const r = b.getSvgRoot().getBoundingClientRect();
+    const host = $('#blockly').getBoundingClientRect();
+    plusBtn.hidden = false;
+    plusBtn.style.left = `${r.left - host.left}px`;
+    plusBtn.style.top = `${r.bottom - host.top + 2}px`;
+  });
 
   // ---- the query builder: blocks for a query, with live counts from the session ----
   let qws;
@@ -674,6 +1068,265 @@
     },
     1,
   );
+
+  // ---- the project's own code (new call 2): open the real TypeScript, save it to the file ----
+  async function openDefinition(name) {
+    try {
+      const [d] = await call('code.definition', { name });
+      $('#editor-title').textContent =
+        `${d.file}:${d.line} — ${d.title} (the project's own code; saved to the file)`;
+      setText('#editor-text', d.source);
+      $('#editor').returnValue = '';
+      $('#editor').showModal();
+      $('#editor').onclose = async () => {
+        if ($('#editor').returnValue !== 'ok') return;
+        try {
+          await call('code.save', { file: d.file, text: $('#editor-text').value });
+          status(`Saved ${d.file}`);
+        } catch (e) {
+          status(e.message, true);
+        }
+      };
+    } catch (e) {
+      status(e.message, true);
+    }
+  }
+  window.pbOpenDefinition = openDefinition;
+  Blockly.ContextMenuRegistry.registry.register({
+    id: 'pb_definition',
+    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+    displayText: 'Open the definition',
+    preconditionFn: (s) =>
+      s.block && (s.block.type === 'pb_call' || s.block.type === 'pb_step') ? 'enabled' : 'hidden',
+    callback: async (s) => {
+      const b = s.block;
+      if (b.type === 'pb_call') return openDefinition(b.getFieldValue('NAME'));
+      // A project step: find the definition whose sentence matches.
+      const defs = await call('blocks.list');
+      const sentence = b.getFieldValue('SENTENCE');
+      const hit = defs.find(
+        (d) =>
+          d.kind === 'step' &&
+          new RegExp(
+            `^${d.sentence
+              .split(/(\{\w+\})/)
+              .map((x) =>
+                /^\{\w+\}$/.test(x) ? `(?:"[^"]*"|'[^']*')` : x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+              )
+              .join('')}$`,
+            'i',
+          ).test(sentence),
+      );
+      if (hit) openDefinition(hit.sentence);
+      else status("This sentence is not one of the project's own steps (built-in steps are read-only)", true);
+    },
+    weight: 3,
+  });
+  // Every step can be shown as its text or as blocks.
+  Blockly.ContextMenuRegistry.registry.register({
+    id: 'pb_as_text',
+    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+    displayText: (s) => (s.block?.type === 'pb_phrase' ? 'Show as text' : 'Show as blocks'),
+    preconditionFn: (s) =>
+      s.block && (s.block.type === 'pb_phrase' || s.block.type === 'pb_step') ? 'enabled' : 'hidden',
+    callback: async (s) => toggleText(s.block),
+    weight: 4,
+  });
+  async function toggleText(b) {
+    const m = window.pbBlocks.toModel(b);
+    let fresh;
+    if (b.type === 'pb_phrase') {
+      const [{ text }] = await call('spec.emit', {
+        model: { blocks: [{ ...m, raw: undefined }], trailer: '' },
+      });
+      const sentence = /pb\((['"`])([\s\S]*)\1\)/.exec(text)?.[2]?.replace(/\\(.)/g, '$1') ?? m.sentence;
+      fresh = ws.newBlock('pb_step');
+      fresh.setFieldValue(sentence, 'SENTENCE');
+      fresh.setFieldValue(m.saveAs || '', 'SAVEAS');
+    } else {
+      try {
+        const [plan] = await call('parse', { sentence: m.sentence, raw: true });
+        fresh = ws.newBlock('pb_phrase');
+        fresh.loadExtraState({ actions: plan.actions, joins: plan.raw?.joins ?? [] });
+        window.pbBlocks.setData(fresh, {
+          sentence: m.sentence,
+          saveAs: m.saveAs,
+          phrase: { actions: plan.actions, raw: plan.raw },
+        });
+      } catch (e) {
+        status(`Stays text: ${e.message}`, true);
+        return;
+      }
+    }
+    for (const d of fresh.getDescendants(false)) d.initSvg();
+    fresh.render();
+    const prev = b.previousConnection?.targetConnection;
+    const xy = b.getRelativeToSurfaceXY();
+    // Take the block out (its next steps close the gap), then put the new one in its place.
+    b.unplug(true);
+    b.dispose(false);
+    if (prev) prev.connect(fresh.previousConnection);
+    else fresh.moveBy(xy.x, xy.y);
+  }
+  window.pbToggleText = toggleText;
+
+  // ---- the builder (one shared model): name, typed parameters with help, a body built from
+  // blocks, an optional return; saving writes an ordinary defineStep / defineFunction into blocks/.
+  let bws;
+  function openBuilder() {
+    const dlg = $('#builder');
+    const st = {
+      kind: 'step',
+      name: 'set the {theme} theme',
+      help: '',
+      params: [{ name: 'theme', type: 'choice', help: '', values: 'Light, Dark' }],
+      body: '',
+      returns: '',
+    };
+    const syncParams = () => {
+      if (st.kind !== 'step') return;
+      const names = (st.name.match(/\{(\w+)\}/g) ?? []).map((x) => x.slice(1, -1));
+      st.params = names.map(
+        (n) => st.params.find((p) => p.name === n) ?? { name: n, type: 'text', help: '', values: '' },
+      );
+    };
+    const TYPES = ['text', 'number', 'boolean', 'choice', 'colour', 'element', 'key', 'date'];
+    const drawB = () =>
+      draw(
+        html`<label>Make a <select id="builder-kind" @change=${(e) => {
+          st.kind = e.target.value;
+          if (st.kind === 'function' && /\s|\{/.test(st.name)) st.name = 'myFunction';
+          if (st.kind === 'step' && !/\s/.test(st.name)) st.name = 'do the {thing}';
+          syncParams();
+          drawB();
+          $('#builder-ws').hidden = st.kind !== 'step';
+        }}><option value="step" ?selected=${st.kind === 'step'}>step (a sentence)</option><option value="function" ?selected=${st.kind === 'function'}>function ($name in templates)</option></select></label>
+          <span class="info" title="A step is a sentence with {slots}; a function returns a value and is used as $name(...) inside {{ }}.">ⓘ</span><br>
+          <label>${st.kind === 'step' ? 'Sentence, with {slots}' : 'Name'} <input id="builder-name" size="40" .value=${live(st.name)} @input=${(
+            e,
+          ) => {
+            st.name = e.target.value;
+            syncParams();
+            drawB();
+          }}></label><br>
+          <label>Help <input id="builder-help" size="50" .value=${live(st.help)} @input=${(e) => {
+            st.help = e.target.value;
+          }}></label>
+          <table class="params"><tr><th>${st.kind === 'step' ? 'Slot' : 'Parameter'}</th><th>Type</th><th>Help</th><th>Choices</th></tr>
+          ${st.params.map(
+            (p, n) => html`<tr>
+              <td>${
+                st.kind === 'step'
+                  ? p.name
+                  : html`<input size="10" .value=${live(p.name)} @input=${(e) => {
+                      p.name = e.target.value;
+                    }}>`
+              }</td>
+              <td><select @change=${(e) => {
+                p.type = e.target.value;
+                drawB();
+              }}>${TYPES.map((t) => html`<option ?selected=${p.type === t}>${t}</option>`)}</select></td>
+              <td><input size="18" .value=${live(p.help)} @input=${(e) => {
+                p.help = e.target.value;
+              }}></td>
+              <td>${
+                p.type === 'choice'
+                  ? html`<input size="14" placeholder="a, b, c" .value=${live(p.values)} @input=${(e) => {
+                      p.values = e.target.value;
+                    }}>`
+                  : ''
+              }${
+                st.kind === 'function'
+                  ? html`<button type="button" @click=${() => {
+                      st.params.splice(n, 1);
+                      drawB();
+                    }}>×</button>`
+                  : ''
+              }</td></tr>`,
+          )}</table>
+          ${
+            st.kind === 'function'
+              ? html`<button type="button" @click=${() => {
+                  st.params.push({ name: `p${st.params.length + 1}`, type: 'text', help: '', values: '' });
+                  drawB();
+                }}>Add a parameter</button>
+          <label>Body (TypeScript) <textarea id="builder-code" rows="4" .value=${live(st.body)} @input=${(
+            e,
+          ) => {
+            st.body = e.target.value;
+          }}></textarea></label>`
+              : html`<p class="muted">Body: build it from blocks below; the slots are names you can use as {{slot}}.</p>`
+          }
+          <label>${st.kind === 'step' ? 'Return (optional template)' : 'Returns (help)'} <input id="builder-return" size="30" .value=${live(st.returns)} @input=${(
+            e,
+          ) => {
+            st.returns = e.target.value;
+          }}></label>`,
+        $('#builder-body'),
+      );
+    drawB();
+    dlg.returnValue = '';
+    dlg.showModal();
+    $('#builder-ws').hidden = false;
+    if (!bws)
+      bws = Blockly.inject('builder-ws', {
+        toolbox: {
+          kind: 'flyoutToolbox',
+          contents: ['pb_phrase', 'pb_step', 'pb_group', 'pb_if', 'pb_code'].map((type) => ({
+            kind: 'block',
+            type,
+          })),
+        },
+        trashcan: true,
+        zoom: { startScale: 0.75 },
+      });
+    else bws.clear();
+    window.pbBuilderWorkspace = bws;
+    $('#builder-save').onclick = async () => {
+      let body = st.body;
+      if (st.kind === 'step') {
+        const tops = bws.getTopBlocks(true).filter((b) => !b.outputConnection);
+        const blocks = tops.flatMap((t) => {
+          const out = [];
+          for (let b = t; b; b = b.getNextBlock()) out.push(window.pbBlocks.toModel(b));
+          return out;
+        });
+        const [{ text }] = await call('spec.emit', {
+          model: { blocks: blocks.map((m) => ({ ...m, raw: undefined })), trailer: '' },
+        });
+        body = text.trim();
+      }
+      const definition = {
+        kind: st.kind,
+        name: st.name.trim(),
+        help: st.help.trim() || undefined,
+        params: st.params.map((p) => ({
+          name: p.name,
+          type: p.type,
+          ...(p.help ? { help: p.help } : {}),
+          ...(p.type === 'choice' && p.values
+            ? {
+                values: p.values
+                  .split(',')
+                  .map((x) => x.trim())
+                  .filter(Boolean),
+              }
+            : {}),
+        })),
+        body,
+        returns: st.returns.trim() || undefined,
+      };
+      try {
+        const [r] = await call('blocks.write', { definition });
+        dlg.close('saved');
+        status(`Saved ${r.file}; it is now in the + picker`);
+      } catch (e) {
+        status(e.message, true);
+      }
+    };
+  }
+  window.pbOpenBuilder = openBuilder;
+  $('#build').onclick = () => openBuilder();
 
   // ---- step blocks: phrase rows and plan ----
   Blockly.ContextMenuRegistry.registry.register({

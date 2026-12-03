@@ -9,6 +9,7 @@ import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../r
 import { CATALOG, type Collab, type Placement, type PlacementKind } from './collab.ts';
 import { blockLabel, emitSpec, importedComponents, parseSpec, type SpecModel } from './spec.ts';
 import {
+  blocksDir,
   loadActorFiles,
   loadSelectorFiles,
   parseSentence,
@@ -55,6 +56,7 @@ function writeEditedSteps(model: SpecModel): void {
     delete b.invalid;
   });
 }
+import { type BuiltDefinition, definitionSource, projectDefinitions, saveDefinition } from './source.ts';
 import { openWindow } from './window.ts';
 
 const SPEC_READ: OpTags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' };
@@ -138,6 +140,7 @@ export const specOpen = defineOp({
     await loadSelectorFiles(ctx.cwd);
     if (!i.outline) {
       annotateSteps(model);
+      annotateCalls(model, ctx.cwd);
       return model;
     }
     const lines: string[] = [];
@@ -155,6 +158,23 @@ export const specOpen = defineOp({
     return lines;
   },
 });
+
+/** Calls to the project's own functions carry their parameter names (read from source) for argument pills. */
+function annotateCalls(model: SpecModel, cwd: string): void {
+  let defs: Map<string, string[]> | undefined;
+  const walk = (bs: SpecModel['blocks']) => {
+    for (const b of bs) {
+      if (b.kind === 'call') {
+        defs ??= new Map(projectDefinitions(cwd).map((d) => [d.name, d.params.map((p) => p.name)]));
+        const ps = defs.get(b.name);
+        if (ps) (b as { params?: string[] }).params = ps;
+      }
+      if ('body' in b) walk(b.body);
+      if (b.kind === 'if' && b.else) walk(b.else);
+    }
+  };
+  walk(model.blocks);
+}
 
 export const specSave = defineOp({
   name: 'spec.save',
@@ -1097,7 +1117,65 @@ export const recorded = defineOp({
   run: (_i, ctx) => collabOf(ctx).recorded,
 });
 
+export const blocksList = defineOp({
+  name: 'blocks.list',
+  summary:
+    "The project's own steps, functions, components and exported functions, with parameters and help, read from source (never run)",
+  tags: SPEC_READ,
+  run: (_i, ctx) => projectDefinitions(ctx.cwd).map(({ start: _s, end: _e, ...d }) => d),
+});
+
+export const blocksWrite = defineOp({
+  name: 'blocks.write',
+  summary:
+    'The builder: write a new step (defineStep with typed slots) or function (defineFunction with typed parameters) into the blocks folder',
+  tags: SPEC_WRITE,
+  params: {
+    definition: { type: 'json', required: true, pos: 0, desc: '{ kind, name, help, params, body, returns }' },
+    overwrite: { type: 'boolean' },
+  },
+  run(i: { definition: BuiltDefinition; overwrite?: boolean }, ctx) {
+    return saveDefinition(ctx.cwd, blocksDir(ctx.cwd), i.definition, i.overwrite);
+  },
+});
+
+export const codeDefinition = defineOp({
+  name: 'code.definition',
+  summary: "A project step's or function's real TypeScript, by name or sentence, to open in the code editor",
+  tags: SPEC_READ,
+  params: { name: { type: 'string', required: true, pos: 0 } },
+  run: (i: { name: string }, ctx) => {
+    const { start: _s, end: _e, ...d } = definitionSource(ctx.cwd, i.name);
+    return { ...d, source: readFileSync(safePath(ctx.cwd, d.file), 'utf8') };
+  },
+});
+
+export const codeSave = defineOp({
+  name: 'code.save',
+  summary:
+    "Save a project source file edited in the Workbench (the project's own code only; never PlayBlocks' built-in steps)",
+  tags: SPEC_WRITE,
+  params: { file: { type: 'string', required: true, pos: 0 }, text: { type: 'string', required: true } },
+  run(i: { file: string; text: string }, ctx) {
+    const p = safePath(ctx.cwd, i.file);
+    if (/(^|[\\/])node_modules[\\/]/.test(p) || !/\.(ts|mts|js|mjs)$/.test(p))
+      throw new PbError(
+        'E_INPUT',
+        "only the project's own TypeScript or JavaScript files can be saved here",
+        {
+          fix: "PlayBlocks' built-in steps are read-only; try a fix in a project step instead",
+        },
+      );
+    writeFileSync(p, i.text);
+    return { file: i.file, saved: true };
+  },
+});
+
 export const ops: OpDef[] = [
+  blocksList,
+  blocksWrite,
+  codeDefinition,
+  codeSave,
   checkOp,
   bookmarkOp,
   runsLog,

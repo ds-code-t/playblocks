@@ -13,12 +13,14 @@ export const parseOp = defineOp({
   params: {
     sentence: { type: 'string', required: true, pos: 0 },
     phrases: { type: 'boolean', desc: 'phrases only' },
+    raw: { type: 'boolean', desc: 'the actions with the phrases and joiners as typed (for blocks)' },
   },
-  async run(i: { sentence: string; phrases?: boolean }, ctx) {
+  async run(i: { sentence: string; phrases?: boolean; raw?: boolean }, ctx) {
     await loadActorFiles(ctx.cwd);
     await loadSelectorFiles(ctx.cwd);
     const plan = parseSentence(i.sentence);
     if (i.phrases) return plan.phrases;
+    if (i.raw) return { actions: plan.actions, raw: plan.raw };
     return ctx.verbose
       ? plan
       : { actions: plan.actions, phrases: plan.phrases.map((p) => `${p.kind}: ${p.text}`) };

@@ -54,13 +54,14 @@ test('component calls open as blocks and save back; the phrase editor offers eve
   await page.waitForSelector('body[data-opened="buy.spec.ts"]');
   const call = await page.evaluate(() => {
     const b = (window as any).pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_call');
-    return b && [b.getFieldValue('NAME'), b.getFieldValue('ARGS')];
+    return b && [b.getFieldValue('NAME'), b.args_(), b.getFieldValue('L1'), b.getFieldValue('A1')];
   });
-  assert.deepEqual(call, ['signIn', "page, 'ava'"]);
+  // The parameters are read from the component's source: one argument pill each.
+  assert.deepEqual(call, ['signIn', "page, 'ava'", ', user:', "'ava'"]);
   // Edit the call's arguments like a person, then save.
   await page.evaluate(() => {
     const b = (window as any).pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_call');
-    b.setFieldValue("page, 'bo'", 'ARGS');
+    b.setFieldValue("'bo'", 'A1');
   });
   await page.click('#save');
   await page.waitForFunction(() => document.querySelector('#status')!.textContent!.startsWith('Saved'));
@@ -134,6 +135,9 @@ test('component calls open as blocks and save back; the phrase editor offers eve
   await page.waitForSelector('#data-dialog[open]');
   assert.equal(await page.locator('#data-text').getAttribute('readonly'), '');
   assert.match((await page.textContent('#data-note')) ?? '', /data\/users.yaml.*Used in 1 place/);
+  // Unlocking warns first: every test using the data is affected.
+  await page.click('#data-unlock');
+  assert.match((await page.textContent('#data-warn')) ?? '', /every test that uses it \(1 place/);
   await page.click('#data-unlock');
   await page.fill('#data-text', '{ "admin": { "name": "Bo" } }');
   await page.click('#data-save');

@@ -17,6 +17,7 @@
     <button id="save" type="button" disabled>Save</button>
     <button id="code" type="button" disabled>Code</button>
     <button id="query" type="button">Query</button>
+    <button id="build" type="button" title="Make a new step or function, saved into blocks/">New step…</button>
     <button id="map" type="button" title="The project as a map of tests and flows">Map</button>
     <button id="log" type="button" disabled title="Show the last run on the blocks: off, templates, resolved values">Log: off</button>
     <button id="run" type="button" disabled>Run test</button>
@@ -70,9 +71,20 @@
 <dialog id="pill-dialog"><form method="dialog"><h3>Value</h3>
   <div id="pill-body"></div>
   <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok" id="pill-ok">OK</button></menu></form></dialog>
+<dialog id="builder"><form method="dialog"><h3>New step or function</h3>
+  <div id="builder-body"></div>
+  <div id="builder-ws" style="height: 220px"></div>
+  <menu><button type="submit" value="cancel">Cancel</button><button type="button" id="builder-save">Save into blocks/</button></menu></form></dialog>
+<dialog id="picker"><form method="dialog"><h3 id="picker-title">Add a step</h3>
+  <input id="picker-q" placeholder="type a sentence, or search steps, flows, calls, data" autocomplete="off" spellcheck="false">
+  <ul id="picker-list"></ul>
+  <menu><button type="submit" value="cancel">Cancel</button></menu></form></dialog>
 <dialog id="data-dialog"><form method="dialog"><h3 id="data-title">Data</h3>
-  <p id="data-note" class="muted"></p><textarea id="data-text" spellcheck="false" readonly></textarea>
+  <p id="data-note" class="muted"></p><p id="data-warn" class="bad" hidden></p><textarea id="data-text" spellcheck="false" readonly></textarea>
+  <div id="data-copykey" hidden></div>
+  <div id="data-rename" hidden></div>
   <menu><button type="button" id="data-unlock">Unlock to edit the file</button><button type="button" id="data-copy">Make a local copy</button>
+  <button type="button" id="data-rename-open">Rename everywhere…</button>
   <button type="submit" value="cancel">Close</button><button type="submit" id="data-save" value="save" hidden>Save to the file</button></menu></form></dialog>
 <script src="vendor/codemirror.js"></script>
 <script src="vendor/cytoscape.js"></script>
