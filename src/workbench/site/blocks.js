@@ -1492,6 +1492,28 @@ window.pbBlocks = (() => {
    * and read-only under the block; "Table…" offers to edit the original (with a warning) or make
    * a local copy.
    */
+  /**
+   * A flow's named sets of defaults and its "runs as a test" mark (Dan, 2026-12-03, locked), shown
+   * as one line under its head: "▤ sets: admin, guest · runs as a test".
+   */
+  function showFlowExtras(b) {
+    if (b.type !== 'pb_flow') return;
+    const d = getData(b);
+    if (b.getInput('EXTRAS')) b.removeInput('EXTRAS');
+    const names = Object.keys(d.sets ?? {});
+    const parts = [
+      names.length ? `sets of defaults: ${names.join(', ')}` : '',
+      d.asTest ? 'runs as a test' : '',
+    ].filter(Boolean);
+    if (parts.length) {
+      b.appendDummyInput('EXTRAS').appendField(
+        new B.FieldLabelSerializable(`▤ ${parts.join(' · ')}`),
+        'EXTRASLABEL',
+      );
+      if (b.getInput('BODY')) b.moveInputBefore('EXTRAS', 'BODY');
+    }
+    b.render?.();
+  }
   function refKey(b) {
     if (b.type !== 'pb_repeat' || b.getFieldValue('MODE') !== 'rows') return undefined;
     if (getData(b).table?.rows?.length) return undefined;
@@ -1588,6 +1610,10 @@ window.pbBlocks = (() => {
         b.setFieldValue(m.title, 'TITLE');
         b.setFieldValue(m.params, 'PARAMS');
         b.setFieldValue(m.box ? 'TRUE' : 'FALSE', 'BOX');
+        if (m.opts) extra.opts = m.opts;
+        if (m.sets) extra.sets = m.sets;
+        if (m.asTest) extra.asTest = true;
+        setTimeout(() => showFlowExtras(b));
         break;
       case 'call':
         b.setCall_(m.name, m.args, m.params, m.saveAs || '', m.map);
@@ -1796,6 +1822,9 @@ window.pbBlocks = (() => {
           params: f('PARAMS'),
           ...(d.exported ? { exported: true } : {}),
           ...(f('BOX') === 'TRUE' ? { box: true } : {}),
+          ...(d.opts ? { opts: d.opts } : {}),
+          ...(d.sets ? { sets: d.sets } : {}),
+          ...(d.asTest ? { asTest: true } : {}),
           body: body(),
         });
       case 'pb_call':
@@ -2201,6 +2230,7 @@ window.pbBlocks = (() => {
     encodeRows,
     showTable,
     showRefTable,
+    showFlowExtras,
     enableNesting,
     refKey,
     decodeRows,

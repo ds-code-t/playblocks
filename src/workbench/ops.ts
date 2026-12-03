@@ -10,6 +10,8 @@ import { CATALOG, type Collab, describeAction, type Placement, type PlacementKin
 import { blockLabel, emitSpec, importedFlows, parseSpec, type SpecModel } from './spec.ts';
 import {
   blocksDir,
+  flowsDir,
+  flowTestsFile,
   loadActorFiles,
   loadSelectorFiles,
   parseSentence,
@@ -88,6 +90,13 @@ function specFiles(dir: string, out: string[] = [], root = dir): string[] {
     if (statSync(p).isDirectory()) specFiles(p, out, root);
     // `/` on every OS, like record paths; spec open|save accept it on Windows too.
     else if (/\.(spec|test)\.[cm]?[jt]s$/.test(n)) out.push(relative(root, p).replaceAll(sep, '/'));
+    // The flows folder's files open as blocks too (Dan, 2026-12-03: flows live in flows/).
+    else if (
+      /\.[cm]?[jt]s$/.test(n) &&
+      !/\.d\.[cm]?ts$/.test(n) &&
+      resolve(p).startsWith(resolve(flowsDir(root)) + sep)
+    )
+      out.push(relative(root, p).replaceAll(sep, '/'));
   }
   return out.sort();
 }
@@ -585,6 +594,25 @@ export const flowsMap = defineOp({
       ),
     ].join('\n');
     return i.mermaid ? mermaid : { ...g, mermaid };
+  },
+});
+
+/**
+ * Flows that run as tests (Dan, 2026-12-03, locked): write the spec file that imports every flows
+ * file and calls flowTests(). It lives in tests/ when the project has that folder, else at the root.
+ */
+export const flowsTests = defineOp({
+  name: 'flows.tests',
+  summary: 'Write the spec file that runs flows marked `test: true` as top-level tests (tests/flows.spec.ts)',
+  tags: SPEC_WRITE,
+  params: {},
+  run(_i: Record<string, never>, ctx) {
+    const dir = existsSync(join(ctx.cwd, 'tests')) ? 'tests' : '.';
+    const file = join(ctx.cwd, dir, 'flows.spec.ts');
+    const text = flowTestsFile(ctx.cwd, dir);
+    const same = existsSync(file) && readFileSync(file, 'utf8') === text;
+    if (!same) writeFileSync(file, text);
+    return { file: relative(ctx.cwd, file).replaceAll('\\', '/'), changed: !same };
   },
 });
 
@@ -1459,6 +1487,7 @@ export const ops: OpDef[] = [
   bookmarkOp,
   runsLog,
   flowsMap,
+  flowsTests,
   chatPerson,
   chatShare,
   chatOpen,

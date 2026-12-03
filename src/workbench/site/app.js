@@ -1532,6 +1532,73 @@
     };
   }
   window.pbEditTable = editTable;
+
+  // A flow's named sets of defaults, edited as a table: one row per set, its name first
+  // (Dan, 2026-12-03, locked; pickleball's tagged example rows).
+  function editSets(b) {
+    const P = window.pbBlocks;
+    const d = P.getData(b);
+    const sets = d.sets ?? {};
+    const keys = [...new Set(Object.values(sets).flatMap((v) => Object.keys(v ?? {})))];
+    const rows = [
+      ['set', ...(keys.length ? keys : ['name'])],
+      ...Object.entries(sets).map(([n, v]) => [n, ...keys.map((k) => v?.[k])]),
+    ];
+    if (rows.length === 1) rows.push(['']);
+    P.setData(b, { ...d, setsTable: { rows: P.encodeRows(rows) } });
+    editTable(b, 'setsTable');
+    const done = $('#table-dialog').onclose;
+    $('#table-dialog').onclose = () => {
+      const ok = $('#table-dialog').returnValue === 'ok';
+      done?.();
+      const nd = { ...P.getData(b) };
+      const r = P.decodeRows(nd.setsTable?.rows ?? []);
+      delete nd.setsTable;
+      if (ok) {
+        const names = r[0]?.slice(1) ?? [];
+        const out = {};
+        for (const row of r.slice(1)) {
+          if (row[0] === undefined || row[0] === '') continue;
+          const v = {};
+          names.forEach((n, k) => {
+            if (n && row[k + 1] !== undefined) v[n] = row[k + 1];
+          });
+          out[String(row[0])] = v;
+        }
+        if (Object.keys(out).length) nd.sets = out;
+        else delete nd.sets;
+      }
+      P.setData(b, nd);
+      if (b.getInput('TABLE')) b.removeInput('TABLE');
+      P.showFlowExtras(b);
+      changed(b);
+    };
+  }
+  menu('pb_flow_sets', 'Sets of defaults…', ['pb_flow'], (b) => editSets(b), 2);
+  Blockly.ContextMenuRegistry.registry.register({
+    id: 'pb_flow_as_test',
+    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+    displayText: (s) =>
+      window.pbBlocks.getData(s.block).asTest ? 'Stop running it as a test' : 'Also run it as a test',
+    preconditionFn: (s) => (s.block?.type === 'pb_flow' ? 'enabled' : 'hidden'),
+    callback: async (s) => {
+      const b = s.block;
+      const d = { ...window.pbBlocks.getData(b) };
+      if (d.asTest) delete d.asTest;
+      else d.asTest = true;
+      window.pbBlocks.setData(b, d);
+      window.pbBlocks.showFlowExtras(b);
+      changed(b);
+      // The spec file that registers flows as tests (tests/flows.spec.ts) is kept up to date.
+      try {
+        const [r] = await call('flows.tests', {});
+        if (r.changed) status(`Wrote ${r.file}; save this file to keep the change`);
+      } catch (e) {
+        status(e.message, true);
+      }
+    },
+    weight: 2,
+  });
   menu(
     'pb_show_run',
     'Show what it runs',

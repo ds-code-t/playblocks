@@ -75,6 +75,12 @@ export type Block =
       params: string;
       box?: boolean;
       exported?: boolean;
+      /** The options object after the function ({ defaults, sets, test }), kept as written. */
+      opts?: string;
+      /** Named sets of defaults (Dan, 2026-12-03): { admin: { who: 'Alice' } }. */
+      sets?: Record<string, Record<string, unknown>>;
+      /** Also runs as a top-level test (flowTests()). */
+      asTest?: boolean;
     })
   | (Container & { kind: 'loop'; keyword: 'for' | 'while'; head_: string })
   | (Container & {
@@ -945,8 +951,21 @@ export function parseStatement(stmt: string): Block {
       }
     }
     if ((m = RE.flow.exec(code))) {
-      const p = tryBody(m, RE.closeCall);
-      if (p) {
+      // }, { box, defaults, sets, test }) after the function: kept as written, read for the block.
+      const p = tryBody(m, /^\}\s*(?:,\s*(\{[\s\S]*\}))?\s*,?\s*\)\s*;?\s*$/);
+      const props = p?.cm[1] ? objectProps(p.cm[1]) : undefined;
+      let sets: Record<string, Record<string, unknown>> | undefined;
+      let asTest = false;
+      let box = false;
+      let ok = !!p && (!p.cm[1] || !!props);
+      try {
+        if (props?.get('sets')) sets = fromLiteral(props.get('sets')!.value) as typeof sets;
+        if (props?.get('test')) asTest = fromLiteral(props.get('test')!.value) === true;
+        if (props?.get('box')) box = fromLiteral(props.get('box')!.value) === true;
+      } catch {
+        ok = false;
+      }
+      if (p && ok) {
         return container(
           {
             kind: 'flow',
@@ -954,7 +973,10 @@ export function parseStatement(stmt: string): Block {
             title: unquote(m[3]),
             params: m[4].trim(),
             ...(m[1] ? { exported: true } : {}),
-            ...(p.cm[1] ? { box: true } : {}),
+            ...(box ? { box: true } : {}),
+            ...(p.cm[1] ? { opts: p.cm[1] } : {}),
+            ...(sets ? { sets } : {}),
+            ...(asTest ? { asTest: true } : {}),
             body: p.body,
             head: p.head,
             tail: p.tail,
@@ -1317,7 +1339,21 @@ export function emitBlock(b: Block, depth: number): string {
       const head = keepFrame
         ? c.head
         : `${nl}${b.exported ? 'export ' : ''}const ${b.name} = flow(${quote(b.title)}, async (${b.params}) => {`;
-      return `${head}${inner}${tail}${keepFrame ? c.close : `}${b.box ? ', { box: true }' : ''});`}`;
+      // Options as written, with the parts the block edits (box, sets, test) brought up to date.
+      let opts = b.opts;
+      const was = (key: string) => {
+        try {
+          const v = opts ? objectProps(opts)?.get(key) : undefined;
+          return v ? fromLiteral(v.value) : undefined;
+        } catch {
+          return undefined;
+        }
+      };
+      if (!!was('box') !== !!b.box) opts = withProp(opts, 'box', b.box ? 'true' : undefined);
+      if (JSON.stringify(was('sets') ?? null) !== JSON.stringify(b.sets ?? null))
+        opts = withProp(opts, 'sets', b.sets && Object.keys(b.sets).length ? toLiteral(b.sets) : undefined);
+      if (!!was('test') !== !!b.asTest) opts = withProp(opts, 'test', b.asTest ? 'true' : undefined);
+      return `${head}${inner}${tail}${keepFrame ? c.close : `}${opts ? `, ${opts}` : ''});`}`;
     }
     case 'loop': {
       const head = keepFrame ? c.head : `${nl}${b.keyword} (${b.head_}) {`;
