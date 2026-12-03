@@ -440,4 +440,13 @@ Output: a short write-up of what pickleball had, what PlayBlocks already covers,
   - **Focus rules** can differ by operating system or driver.
   - **Screenshots:** by default after each page interaction; optionally during waits too, or never.
 - **Screenshot phrase and illustrated reports: locked (Dan, voice).** A phrase takes a screenshot with a caption ("take a screenshot as "Cart before checkout""), and a log step can carry one; a run's screenshots with their captions make an illustrated report.
+- **Suites and run blocks: locked (Dan, voice).** Settles research question 6.
+  - Test order lives in the suite: a suite is a list of run steps, each running a complete, independent test. A suite is never recorded as a test result itself; it shows as a grouping in the run and tags the tests it ran.
+  - Each run step has the normal "if it fails" setting (hard by default; try gives back true or false for an if). The suite's settings menu also holds exit conditions (for example "stop after three failures") so no if blocks are needed, and how many failures are acceptable; by default any failure makes the suite red.
+  - A suite map, separate from the run-wide store, keyed by test name: each test's status, return value and what was saved to it, plus live tallies (ran, passed, failed, skipped). Every test in the suite can read it (what ran before it, what passed, the saved values); the tallies are pills.
+  - A test can take starting values from the suite that runs it.
+  - One run block for everything that runs: a dropdown picks test, flow or service call (service calls look in the calls folder by default). Only "test" runs as a separate, independent test.
+  - Follow-up steps: any run block looks like a plain line until a block is dragged onto it; then it grows a slot underneath for steps that run after it finishes (in the caller's context, to pick out values and save them, for example to the suite map), and shrinks back when empty.
+  - Sharing values across separate runs: parked for later.
+- **"Flow", not "component": locked (Dan, voice).** One word everywhere. "Component" clashes with Playwright's component testing and with UI components; "flow" reads naturally ("the checkout flow") and nothing in Playwright uses it. `component()` is renamed `flow()` in the code, docs and Workbench (no compatibility alias: nobody uses PlayBlocks yet).
 
