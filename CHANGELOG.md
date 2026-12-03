@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Grok Bot's addendum after Phases 28 to 30: a phrase row's deferred reshape (after a verb or check change) runs only if the block and its row still exist, in the same event group as the field change, and is recorded as one mutation, so one undo restores the old value and shape together (code review C14, with an e2e test); AGENTS.md "Current state" names Phases 12 and 21, the attended checks still open (W02 as rewritten, W06, W13 to W15) and how desktop typing and stop work (C17); a unit test loads TypeScript data files, the demo project gains `data/plans.ts`, and its failure test covers `onSoftFailure` (checked from outside, since that test is expected to fail).
+
 - Round 6 follow-up (Grok Bot's Windows retest and code-review decisions):
   - Emoji-dense typing (R6-1): each UTF-16 unit goes as its own Unicode packet, and the helper waits for the app to take in what was sent (WaitForInputIdle) before and after each one, so two packets are never queued at once (Windows reads both as the second one, which left lone surrogate halves in Notepad). The repair treats a replacement character or a lone surrogate half as wrong, together with the character before it, and reads the field again until only the right part is left.
   - `session stop` on a dead desktop session closes the window the session launched through its process (R6-3).

@@ -49,5 +49,11 @@ test('the demo consumer project passes, through the public package only', async 
     throw e;
   });
   assert.equal(s.failed, 0);
+  // The soft-failure test is expected to fail, so its group order is checked here.
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'soft-order.json'), 'utf8')), [
+    'carried on',
+    'soft failure',
+    'failure',
+  ]);
   assert.ok(s.passed >= 7, `passed ${s.passed}`);
 });

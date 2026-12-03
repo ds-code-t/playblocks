@@ -11,11 +11,11 @@ on every line that shows something new. All of it runs green in PlayBlocks' own 
 | `tests/2-saving.spec.ts` | history, `as one entry`, single values, constants, filter rules, `insert`, `overwrite`, `set` into every match, the run store |
 | `tests/3-checks-and-lists.spec.ts` | compare modes from the quote style, margins, `all of (...)` and `any of (...)` |
 | `tests/4-users-and-browsers.spec.ts` | users as data, browsers as entities, logging in to an app, switching browsers, user scope |
-| `tests/5-failures.spec.ts` | step records (`$status`, `$error`), `attempt`, `walk` with run-condition groups, soft checks |
+| `tests/5-failures.spec.ts` | step records (`$status`, `$error`), `attempt`, `walk` with run-condition groups (`always`, `onFailure`, `onSoftFailure`, `onHardFailure`, `onPass`), soft checks |
 | `tests/6-steps-and-functions.spec.ts` | `return` and `$RETURN`, `key:` and `step:`, log steps, the project's own step and function, dynamic steps, a service call stored as data |
 | `tests/7-page-as-data.spec.ts` | `{{page: ...}}`: the page's elements read with JSONata |
 
-The data lives in `data/` (a folder per kind: `users/`, `apps/`, `catalog/`, `calls/`), and the
+The data lives in `data/` (a folder per kind: `users/`, `apps/`, `catalog/`, `calls/`; YAML, JSON and TypeScript files such as `data/plans.ts`), and the
 project's own steps and functions in `blocks/`.
 
 ## Run it

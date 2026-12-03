@@ -576,12 +576,42 @@ window.pbBlocks = (() => {
       this.edited_ = true;
       this.updateShape_();
     },
+    /**
+     * A validator must not reshape its block, so a reshape runs just after it (code review C14):
+     * only if the block and its row still exist, in the same event group as the field change (one
+     * undo puts back the old value and the old shape together), recorded as one mutation.
+     */
+    later_(i, reshape) {
+      const E = B.Events;
+      const own = !E.getGroup();
+      if (own) E.setGroup(true);
+      const group = E.getGroup();
+      setTimeout(() => {
+        try {
+          if (this.isDisposed() || !this.workspace || !this.readActions_()[i]) return;
+          E.setGroup(group);
+          const before = JSON.stringify(this.saveExtraState());
+          reshape();
+          const after = JSON.stringify(this.saveExtraState());
+          if (before !== after && E.isEnabled())
+            E.fire(new (E.get(E.BLOCK_CHANGE))(this, 'mutation', null, before, after));
+        } finally {
+          if (own || E.getGroup() === group) E.setGroup(false);
+        }
+      });
+    },
     /** Rebuild every row from this.actions_; rows whose fields are untouched read back as-is. */
     updateShape_(changed) {
       this.building_ = true;
+      // The row's own pill blocks come and go with the shape: the mutation event records the
+      // change, so their create and delete events are not recorded on their own.
+      const E = B.Events;
+      const was = E.isEnabled();
+      if (was) E.disable();
       try {
         this.buildRows_(changed);
       } finally {
+        if (was) E.enable();
         this.building_ = false;
       }
     },
@@ -664,7 +694,7 @@ window.pbBlocks = (() => {
           MENU.map(([label, key]) => [label, key]),
           (v) => {
             if (this.building_) return v;
-            if (v !== menuKey(this.readRow_(this.actions_[i], i))) setTimeout(() => this.setVerb_(i, v));
+            if (v !== menuKey(this.readRow_(this.actions_[i], i))) this.later_(i, () => this.setVerb_(i, v));
             return v;
           },
         );
@@ -772,7 +802,7 @@ window.pbBlocks = (() => {
                   if (this.building_) return v;
                   const needs = !!PRED[Number(v)][2];
                   if (needs !== !!this.getInput(`${p}_VAL`))
-                    setTimeout(() => {
+                    this.later_(i, () => {
                       this.actions_ = this.readActions_();
                       this.joins_ = this.readJoins_();
                       this.updateShape_(i);

@@ -12,6 +12,8 @@ test('the data tree: folders and file names make the path', async () => {
   // Matches flatten; [] keeps a list even for one match.
   expect(resolve('{{catalog.products[price > 2].name}}')).toEqual(['Ink', 'Pad']);
   expect(resolve('{{catalog.products[price > 3].name[]}}')).toEqual(['Ink']);
+  // TypeScript data files are data too (data/plans.ts).
+  expect(resolve('{{plans[seats > 1].name}}')).toBe('Team');
   // A name JSONata can't take bare (a hyphen) is written in backticks; bare, it would subtract.
   expect(resolve('{{`order-items`.first.sku}}')).toBe('P2');
 });

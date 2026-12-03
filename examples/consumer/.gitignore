@@ -1,0 +1,6 @@
+node_modules/
+playblocks-results/
+test-results/
+.playblocks/
+soft-order.json
+demo.db

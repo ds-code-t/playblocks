@@ -201,3 +201,42 @@ test('pills: grey and live, the editor, red on bad syntax; compare, save rules a
   );
   await save(page, dir, 'click the "Save" Button and log "done" as warn');
 });
+
+test('C14: a verb change reshapes safely, even when the block is deleted at once, and one undo restores it', async (t) => {
+  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'p.spec.ts': SPEC });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+  await page.click('[data-file="p.spec.ts"]');
+  await page.waitForSelector('body[data-opened="p.spec.ts"]');
+  // Change the verb and delete the block in the same tick: the deferred reshape must not run.
+  await blocks(page, `const b = ${phrase(3)}; b.setFieldValue('hover', 'R0_VERB'); b.dispose(true);`);
+  await page.waitForTimeout(300);
+  assert.deepEqual(errors, []);
+  // Change a verb (the row changes shape: enter has a value pill, click does not), then undo once.
+  const shape = () =>
+    blocks(
+      page,
+      `const b = ${phrase(0)}; return [b.getFieldValue('R0_VERB'), b.inputList.map((x) => x.name).join(' ')];`,
+    );
+  const before = (await shape()) as string[];
+  assert.equal(before[0], 'enter');
+  await blocks(page, `${phrase(0)}.setFieldValue('click', 'R0_VERB');`);
+  await page.waitForFunction(
+    `(() => { const ws = window.pbWorkspace; return !${phrase(0)}.getInput('R0_VAL'); })()`,
+  );
+  const changed = (await shape()) as string[];
+  assert.equal(changed[0], 'click');
+  await blocks(page, 'ws.undo(false);');
+  await page.waitForTimeout(200);
+  assert.deepEqual(await shape(), before, 'one undo puts back the old verb and the old shape together');
+  assert.deepEqual(errors, []);
+});

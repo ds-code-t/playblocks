@@ -1,6 +1,19 @@
 // Failures: soft checks, run-condition groups, try, and the record every step keeps.
+import { writeFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
-import { always, attempt, onFailure, onHardFailure, onPass, pb, resolve, softly, test, walk } from 'playblocks';
+import {
+  always,
+  attempt,
+  onFailure,
+  onHardFailure,
+  onPass,
+  onSoftFailure,
+  pb,
+  resolve,
+  softly,
+  test,
+  walk,
+} from 'playblocks';
 
 test('every step keeps a record: status, error, return value', async () => {
   await pb('navigate to the "Home" Page');
@@ -24,6 +37,9 @@ test('walk: after a hard failure the rest is skipped, and only the matching grou
     await onHardFailure(async () => {
       ran.push('hard failure');
     });
+    await onSoftFailure(async () => {
+      ran.push('soft failure'); // not run: this failure was hard
+    });
     await onFailure(async () => {
       ran.push('failure');
     });
@@ -37,11 +53,27 @@ test('walk: after a hard failure the rest is skipped, and only the matching grou
   expect(ran).toEqual(['hard failure', 'failure', 'always']);
 });
 
-test('soft checks record a failure and carry on', async () => {
+test('soft checks record a failure and carry on; on soft failure runs, on hard failure does not', async () => {
   test.fail(); // a test with soft failures ends failed (soft); here that is expected
   await pb('navigate to the "Home" Page');
-  await softly(async () => {
-    await pb('ensure the "Delete" Button is visible', { timeout: 300 });
-    await pb('ensure the "Save" Button is visible'); // still runs
-  });
+  const ran: string[] = [];
+  await walk(async () => {
+    await softly(async () => {
+      await pb('ensure the "Delete" Button is visible', { timeout: 300 });
+      await pb('ensure the "Save" Button is visible'); // still runs
+      ran.push('carried on');
+    });
+    await onSoftFailure(async () => {
+      ran.push('soft failure');
+    });
+    await onHardFailure(async () => {
+      ran.push('hard failure');
+    });
+    await onFailure(async () => {
+      ran.push('failure');
+    });
+  }).catch(() => {});
+  // This test is expected to fail, so a wrong order here would be hidden by test.fail(): it is
+  // written down, and PlayBlocks' own e2e test checks it (src/config/consumer.e2e.ts).
+  writeFileSync('soft-order.json', JSON.stringify(ran));
 });
