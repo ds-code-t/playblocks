@@ -424,4 +424,5 @@ Output: a short write-up of what pickleball had, what PlayBlocks already covers,
   - A number counts down under the hood: it is decremented each time it is reached and the loop ends at zero, never looping back. So "repeat 2" runs twice at the top or the bottom; the only difference is 0, which runs nothing at the top and once at the bottom. No special case is shown in the block; that is just how the logic works.
   - Every repeat gives its nested steps a counter pill (the pass number, from 1); a nested repeat has its own.
   - A safety limit (at most N passes, at most a time) sits in the block's settings, so a condition that never comes true can't loop forever.
+- **Running out: locked (Dan, voice).** Settles research question 2. A repeat or a wait that runs out of tries or time always throws an error. The step's "if it fails" setting (soft, or keep going and ignore it) is how to carry on instead. A wait that should never fail says so with a time choice: "wait for the "Done" Text or 20 seconds" ends when either happens and does not fail. Raised for question 4: a pill that combines several elements with "or" or "and", usable by click, wait and check alike.
 
