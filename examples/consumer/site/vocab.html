@@ -1,0 +1,32 @@
+<!doctype html><html><head><title>PB Test Site</title>
+<style>body { font: 16px sans-serif; } #spacer { height: 2200px; }</style></head><body>
+<h1>Shop</h1>
+<form onsubmit="return false" aria-label="Profile">
+  <label>Name <input id="name"></label>
+  <input placeholder="Email address" id="email">
+  <label>Color <select id="color"><option>Red</option><option>Blue</option></select></label>
+  <label><input type="checkbox" id="terms"> Terms</label>
+  <label><input type="checkbox" id="news" checked> News</label>
+  <label>Upload <input type="file" id="upload" onchange="document.getElementById('out').textContent='file: ' + this.files[0].name"></label>
+  <label>Search <input id="search" onkeydown="if (event.key === 'Enter') document.getElementById('out').textContent = 'searched: ' + this.value"></label>
+  <button type="button" disabled>Locked</button>
+  <button type="button" onclick="document.getElementById('out').textContent='saved'">Save</button>
+</form>
+<p id="out">idle</p>
+<p>Total <span id="total" style="color:#c62828">$12.50</span></p>
+<table aria-label="Orders">
+  <tr><td>A1</td><td><button type="button" onclick="document.getElementById('out').textContent='view A1'">View</button></td></tr>
+  <tr><td>B2</td><td><button type="button" onclick="document.getElementById('out').textContent='view B2'">View</button></td></tr>
+</table>
+<div role="button" tabindex="0" ondblclick="document.getElementById('out').textContent='twice done'">Twice</div>
+<button type="button" oncontextmenu="event.preventDefault(); document.getElementById('out').textContent='context menu'">Context</button>
+<button type="button" onmouseenter="document.getElementById('tip').hidden=false">Hover me</button>
+<span id="tip" hidden>Tooltip shown</span>
+<details><summary>More</summary><button type="button" onclick="document.getElementById('out').textContent='gem found'">Hidden gem</button></details>
+<button type="button" aria-expanded="false" aria-controls="panel" onclick="this.setAttribute('aria-expanded','true'); document.getElementById('panel').hidden=false">Show panel</button>
+<div id="panel" hidden><button type="button" onclick="document.getElementById('out').textContent='panel done'">Panel action</button></div>
+<button type="button" onclick="setTimeout(() => document.getElementById('done').remove(), 200)">Finish</button>
+<span id="done">Done</span>
+<div id="spacer"></div>
+<button type="button" onclick="document.getElementById('out').textContent='bottom reached'">Bottom</button>
+</body></html>

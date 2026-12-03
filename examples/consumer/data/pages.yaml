@@ -5,3 +5,7 @@ Account:
   url: 'http://127.0.0.1:{{env:PLAYBLOCKS_DEMO_PORT}}/account.html'
 Kitchen:
   url: 'http://127.0.0.1:{{env:PLAYBLOCKS_DEMO_PORT}}/kitchen.html'
+Vocabulary:
+  url: 'http://127.0.0.1:{{env:PLAYBLOCKS_DEMO_PORT}}/vocab.html'
+Phrases:
+  url: 'http://127.0.0.1:{{env:PLAYBLOCKS_DEMO_PORT}}/phrases.html'

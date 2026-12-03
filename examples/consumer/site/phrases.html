@@ -1,0 +1,27 @@
+<!doctype html><html><head><title>Main</title></head><body>
+<h1>Phrases</h1>
+<p id="out">idle</p>
+<a href="/phrases-second.html" target="_blank">Open second</a>
+<button type="button" onclick="alert('Saved!')">Alert me</button>
+<button type="button" onclick="document.getElementById('out').textContent = confirm('Sure?') ? 'yes' : 'no'">Confirm me</button>
+<button type="button" onclick="document.getElementById('out').textContent = 'hi ' + prompt('Name?')">Prompt me</button>
+<iframe title="Payment" srcdoc="<label>Card <input id=card></label><button onclick=&quot;document.getElementById('r').textContent='paid'&quot;>Pay</button><p id=r></p>"></iframe>
+<ul aria-label="Cart">
+  <li>Pen <button type="button" onclick="this.parentElement.remove()">Remove</button></li>
+  <li>Ink <button type="button" onclick="this.parentElement.remove()">Remove</button></li>
+  <li>Pad <button type="button" onclick="this.parentElement.remove()">Remove</button></li>
+</ul>
+<div role="combobox" aria-label="Fruit" tabindex="0" onclick="document.getElementById('fl').hidden=false">pick</div>
+<ul role="listbox" id="fl" hidden>
+  <li role="option" onclick="document.querySelector('[aria-label=Fruit]').textContent=this.textContent; this.parentElement.hidden=true">Apple</li>
+  <li role="option" onclick="document.querySelector('[aria-label=Fruit]').textContent=this.textContent; this.parentElement.hidden=true">Pear</li>
+</ul>
+<button type="button" aria-expanded="false" onclick="this.setAttribute('aria-expanded', String(this.getAttribute('aria-expanded') !== 'true'))">Details</button>
+<label>Code <input id="code" required></label>
+<div id="busy" aria-busy="true">Loading...</div>
+<script>setTimeout(() => document.getElementById('busy').remove(), 300)</script>
+<div id="src" draggable="true" style="width:80px;height:30px;background:#ccd" ondragstart="event.dataTransfer.setData('text', 'x')">Card A</div>
+<div id="dst" aria-label="Done" role="region" style="width:200px;height:60px;border:1px solid" ondragover="event.preventDefault()" ondrop="event.preventDefault(); this.textContent='dropped'">Drop here</div>
+<p>Price <span id="price">$12.50</span></p>
+<button type="button" style="background:#d32f2f;color:#fff;border:0;width:90px;height:34px" onclick="document.getElementById('out').textContent='red clicked'">Danger</button>
+</body></html>

@@ -1,0 +1,173 @@
+// The built-in step vocabulary, in human mode and in full mode (moved from PlayBlocks' own
+// steps.e2e.ts, Dan 2026-12-03): every test runs once per mode, on the demo site's vocabulary page.
+import { expect } from '@playwright/test';
+import { data, defineStep, locateQuery, pb, registerCategory, test } from 'playblocks';
+
+registerCategory('Row Action', { query: 'the "Orders" Table >> role=button AND NOT text=Delete' });
+
+defineStep(/greet "(.+)"/, async ({ page }, who) => {
+  await page.evaluate((w) => {
+    document.getElementById('out')!.textContent = `hello ${w}`;
+  }, who);
+});
+
+for (const mode of ['human', 'full'] as const) {
+  test.describe(`${mode} mode`, () => {
+    test.use({ playblocksMode: mode });
+
+    test.beforeEach(async ({ page }) => {
+      void page;
+      await pb('navigate to the "Vocabulary" Page');
+    });
+
+    test('navigation and page checks', async () => {
+      await pb('ensure the title is "PB Test Site"');
+      await pb('ensure the title contains "Test"');
+      await pb('ensure the URL contains "vocab.html"');
+      await pb('ensure the "Shop" Heading is visible');
+      await pb('verify the "Tooltip shown" Text is hidden');
+    });
+
+    test('typing: enter, overwrite, clear, values, keys', async () => {
+      await pb('enter "Ava" into the "Name" Textbox');
+      await pb('enter " Lee" into the "Name" Textbox');
+      await pb('ensure the "Name" Textbox has value "Ava Lee"');
+      await pb('overwrite the "Name" Textbox with "Bo"');
+      await pb('ensure the "Name" Textbox has value "Bo"');
+      await pb('clear the "Name" Textbox');
+      await pb('ensure the "Name" Textbox has value ""');
+      await pb('enter "a@b.c" into the "Email address" Textbox');
+      await pb('ensure the "Email address" Textbox has value "a@b.c"');
+      await pb('enter "pens" into the "Search" Textbox');
+      await pb('press "Enter" on the "Search" Textbox');
+      await pb('ensure the "searched: pens" Text is visible');
+      await pb('click the "Name" Textbox');
+      await pb('ensure the "Name" Textbox is focused');
+      await pb('press "Tab"');
+      await pb('ensure the "Email address" Textbox is focused');
+    });
+
+    test('select, check, uncheck', async () => {
+      await pb('select "Blue" from the "Color" Dropdown');
+      await pb('ensure the "Color" Dropdown has value "Blue"');
+      await pb('check the "Terms" Checkbox');
+      await pb('uncheck the "News" Checkbox');
+      await pb('ensure the "Terms" Checkbox is checked');
+      await pb('ensure the "News" Checkbox is unchecked');
+      await pb('ensure the checked "Terms" Checkbox is visible');
+    });
+
+    test('ordinals, context, and states', async () => {
+      await pb('click the 2nd "View" Button');
+      await pb('ensure the "view B2" Text is visible');
+      await pb('click the "View" Button near "A1"');
+      await pb('ensure the "view A1" Text is visible');
+      await pb('click the "View" Button after "B2"');
+      await pb('ensure the "view B2" Text is visible');
+      await pb('click the last "View" Button in the "Orders" Table');
+      await pb('click the "Save" Button in the "Profile" Form');
+      await pb('ensure the "saved" Text is visible');
+      await pb('ensure the "Locked" Button is disabled');
+      await pb('ensure the "Save" Button is enabled');
+      await pb('click the Button containing "Sav"');
+    });
+
+    test('queries: AND, OR, NOT, >>, colour, query categories', async ({ page }) => {
+      await expect(locateQuery('role=button[name="View"] AND NOT the "Orders" Table >> role=button')).toHaveCount(0);
+      await expect(locateQuery('the "Orders" Table >> role=button[name="View"]')).toHaveCount(2);
+      await expect(locateQuery('role=button[name="Save"] OR role=button[name="Locked"]')).toHaveCount(2);
+      await expect(locateQuery('role=button AND NOT css=[disabled] AND text=Locked')).toHaveCount(0);
+      await expect(locateQuery('css=p >> css=span AND fg~#c62828<5')).toHaveCount(1);
+      await expect(locateQuery('css=#total AND fg~blue<5')).toHaveCount(0);
+      await pb('click the 2nd "View" Row Action');
+      await pb('ensure the "view B2" Text is visible');
+      void page;
+    });
+
+    test('mouse: double click, right click, hover', async () => {
+      await pb('double click the "Twice" Button');
+      await pb('ensure the "twice done" Text is visible');
+      await pb('right click the "Context" Button');
+      await pb('ensure the "context menu" Text is visible');
+      await pb('hover over the "Hover me" Button');
+      await pb('ensure the "Tooltip shown" Text is visible');
+    });
+
+    test('collapsed content is revealed before acting', async () => {
+      await pb('click the "Hidden gem" Button');
+      await pb('ensure the "gem found" Text is visible');
+      await pb('click the "Panel action" Button');
+      await pb('ensure the "panel done" Text is visible');
+    });
+
+    test('scrolling', async ({ page }) => {
+      await pb('scroll to the "Bottom" Button');
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+      await pb('click the "Bottom" Button');
+      await pb('scroll up by 5000');
+      await pb('scroll down by 200');
+      await pb('ensure the "bottom reached" Text is visible');
+    });
+
+    test('attach and wait', async () => {
+      await pb('attach a new file "note.txt" with "hello" to the "Upload" Button');
+      await pb('ensure the "file: note.txt" Text is visible');
+      await pb('click the "Finish" Button');
+      await pb('wait for the "Done" Text to disappear');
+      await pb('wait 0.1 seconds');
+      await pb('wait for the "Shop" Heading');
+    });
+
+    test('save, templates, chains, it, and custom steps', async () => {
+      const total = await pb('save the "$12.50" Text as "total"');
+      expect(total).toBe('$12.50');
+      expect(data.get('total')).toBe('$12.50');
+      await pb('enter "{{total}}" into the "Name" Textbox');
+      await pb('ensure the "Name" Textbox has value "$12.50"');
+      await pb('save "Ada" as "who"');
+      await pb('click the "Name" Textbox, then clear it and enter "{{who}}" into it');
+      await pb('ensure the "Name" Textbox has value "Ada"');
+      await pb('greet "{{who}}"');
+      await pb('ensure the "hello Ada" Text is visible');
+    });
+  });
+}
+
+// Read through the public run output (playblocks-results/), as any project can: the report shows
+// the sentence as the step title, steps carry stable keys, and a project step names the
+// definition that ran it. The tests above ran first in this file (tests in a file run in order).
+test('run records keep each sentence, its plan, and stable keys', async () => {
+  const { existsSync, readdirSync, readFileSync, statSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  type St = { title: string; id?: string; def?: string };
+  type Rec = { steps: St[]; events: { type: string; sentence?: string }[] };
+  const find = (): Rec | undefined => {
+    const root = 'playblocks-results';
+    if (!existsSync(root)) return undefined;
+    const launches = readdirSync(root)
+      .filter((d) => !d.startsWith('.') && statSync(join(root, d)).isDirectory())
+      .sort((a, b) => statSync(join(root, b)).mtimeMs - statSync(join(root, a)).mtimeMs);
+    for (const l of launches.slice(0, 1))
+      for (const d of readdirSync(join(root, l))) {
+        const f = join(root, l, d, 'record.json');
+        if (!existsSync(f)) continue;
+        const r = JSON.parse(readFileSync(f, 'utf8')) as Rec;
+        if (r.steps?.some((s) => s.title === 'greet "{{who}}"')) return r;
+      }
+    return undefined;
+  };
+  let r: Rec | undefined;
+  for (let i = 0; i < 50 && !r; i++) {
+    r = find();
+    if (!r) await new Promise((ok) => setTimeout(ok, 200));
+  }
+  expect(r, 'a record of the "save, templates" test').toBeTruthy();
+  expect(r!.steps.some((s) => s.title === 'save the "$12.50" Text as "total"')).toBe(true);
+  const greet = r!.steps.find((s) => s.title === 'greet "{{who}}"')!;
+  expect(greet.id).toMatch(/^tests\/28-vocabulary\.spec\.ts:\d+:[0-9a-f]{12}$/);
+  expect(greet.def).toMatch(/^[0-9a-f]{12}$/);
+  expect(r!.steps.every((s) => s.title === 'greet "{{who}}"' || !s.def)).toBe(true);
+  expect(
+    r!.events.some((e) => e.type === 'plan' && e.sentence?.startsWith('click the "Name" Textbox, then')),
+  ).toBe(true);
+});
