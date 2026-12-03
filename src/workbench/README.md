@@ -39,4 +39,3 @@ The Workbench: build, debug, investigate, collaborate on, and teach tests. It on
 - "Pick elements": each click joins the palette instead of reaching the page. A palette item is the element as a step says it (`the "Buy" Button`), with its role, name and attributes (text, value, id, class, ...; a secret field's value is hidden); "Copy" copies the phrase and × removes it. The Workbench lists the palette (Palette section); clicking an item puts it into the selected step's first row. Agents: `palette.list`, `palette.add <target>`, `palette.clear [id]`.
 - The pretend cursor: `guide.place` with `{ kind: 'cursor', target, text }` glides a cursor to the element and shows a click ripple, in a loop, with a caption (still under reduced motion).
 - "Do it for me": each walkthrough step's card has the button (a typing step needs its `value`); the Workbench does the step the way a person would, and the walkthrough moves on.
-
