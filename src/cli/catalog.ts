@@ -18,6 +18,7 @@ export const MODULE_LOADERS: Record<string, Loader> = {
   dashboard: () => import('../dashboard/index.ts'),
   workbench: () => import('../workbench/index.ts'),
   steps: () => import('../steps/index.ts'),
+  sandbox: () => import('../sandbox/index.ts'),
 };
 
 /** First op-name segment -> owning module. */
@@ -68,6 +69,7 @@ export const PREFIX_OWNER: Record<string, string> = {
   settings: 'steps',
   categories: 'steps',
   watch: 'agent',
+  sandbox: 'sandbox',
   diagnose: 'agent',
   spec: 'workbench',
   blocks: 'workbench',

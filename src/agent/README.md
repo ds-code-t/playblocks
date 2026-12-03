@@ -21,3 +21,9 @@ A page acts as the person in human mode, and its token reaches only what the pag
 - event topics: by default `person` and `page.<name>`; `--topics` names others; the Workbench's `gui` topic is never allowed;
 - a file a page attaches (`chat.send --file`) must be inside the project, and a screenshot it saves goes into `.playblocks/screens`;
 - the page's CSP forbids form submission (`form-action 'none'`), alongside the sandbox and `connect-src` limited to the hub.
+
+## Watching the session (Phase 51)
+
+- `watch [--since --kinds --match --level --limit --fields --human --wait <ms>]`: the session's event stream (see `src/watch/`): console, page errors with stacks, network joined by id with status and timing, WebSockets, dialogs, downloads, navigation, the person's own input pushed at once, summarised DOM changes, Chromium's own log. `next` is the cursor; `--wait` returns as soon as a matching row arrives (`--human --wait 30000` waits for the person). Rows also spill to `.playblocks/watch/<session>-<time>.ndjson`.
+- `diagnose [--since]`: a short plain summary of what went wrong, for an agent.
+- Every op accepts `--lines`: the reply as `key=value` lines (one per item or row), smaller than JSON.

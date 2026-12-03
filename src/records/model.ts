@@ -14,6 +14,8 @@ export interface LaunchRecord {
   argv: string[];
   /** The suite this launch ran (playblocks suite.run). */
   suite?: string;
+  /** The sandbox the launch ran in (sandbox.run). */
+  sandbox?: string;
   git?: { commit: string; branch: string; dirty: boolean; diffFile?: string; root: string };
   versions: { node: string; playwright?: string; playblocks?: string };
   config: Record<string, unknown>;

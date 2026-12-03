@@ -14,7 +14,10 @@ export function defaultConfig(): Plain {
   if (browser && browser.channel !== 'chromium') use.channel = browser.channel;
   return {
     testDir: '.',
-    testIgnore: ['**/node_modules/**', '**/.playblocks/**'],
+    // A sandbox's tree lives inside .playblocks/: there, only the tree's own .playblocks is skipped.
+    testIgnore: process.env.PLAYBLOCKS_SANDBOX
+      ? ['**/node_modules/**', `${process.cwd().replaceAll('\\', '/')}/.playblocks/**`]
+      : ['**/node_modules/**', '**/.playblocks/**'],
     timeout: 30_000,
     fullyParallel: true,
     forbidOnly: !!process.env.CI,

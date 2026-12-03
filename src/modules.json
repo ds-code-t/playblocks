@@ -21,7 +21,8 @@
       "mcp",
       "dashboard",
       "workbench",
-      "steps"
+      "steps",
+      "sandbox"
     ]
   },
   "config": {
@@ -120,5 +121,9 @@
   "watch": {
     "side": "library",
     "deps": ["registry"]
+  },
+  "sandbox": {
+    "side": "workbench",
+    "deps": ["registry", "config"]
   }
 }
