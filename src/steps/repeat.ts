@@ -127,12 +127,17 @@ export async function repeat(
           fix: "repeat({ forEveryRow: table([...]) }, ...) or repeat({ forEveryRow: 'buyers' }, ...)",
         },
       );
-    rows = r as Record<string, unknown>[];
+    // Rows switched off are skipped.
+    rows = (r as Record<string, unknown>[]).filter((x) => !x?.$skip);
   }
   let list: Awaited<ReturnType<typeof itemsOf>> | undefined;
   const over = o.forEvery ?? o.forAny;
   if (over !== undefined) {
     list = await itemsOf(over);
+    if (!list.locs)
+      list.items = list.items.filter(
+        (x) => !(x && typeof x === 'object' && (x as { $skip?: unknown }).$skip),
+      );
     if (o.forEvery !== undefined && !list.items.length)
       throw new PbError(
         'E_NOT_FOUND',

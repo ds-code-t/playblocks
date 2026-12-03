@@ -36,6 +36,8 @@ export type Block =
       phrase?: { actions: unknown[]; raw: { phrases: string[]; joins: string[] }; edited?: unknown[] };
       /** Set when the sentence is not a built-in phrase step: why (it opens as a custom step). */
       invalid?: string;
+      /** Disabled: skip: true in its options. */
+      skip?: boolean;
       /** Steps nested under it (Dan, 2026-12-03, locked): pb(sentence, opts, async () => { ... }). */
       body?: Block[];
       /** The nested callback's parameters as written. */
@@ -98,6 +100,8 @@ export type Block =
       slot: 'times' | 'while' | 'until' | 'rows' | 'every' | 'any';
       /** every / any: the current item is the context of the steps inside. */
       context?: boolean;
+      /** Disabled: skip: true. */
+      skip?: boolean;
       value: string;
       /** The slot checked after each pass instead of before. */
       bottom?: boolean;
@@ -445,6 +449,7 @@ function stepCall(code: string): Extract<Block, { kind: 'step' }> | undefined {
     ...(opts ? { opts } : {}),
     ...(settingsIn(opts) ? { settings: settingsIn(opts) } : {}),
     ...(tableIn(opts) ? { table: tableIn(opts) } : {}),
+    ...(skipIn(opts) ? { skip: true } : {}),
     ...(nested
       ? { body: nested.body, tail: nested.tail, ...(nested.params ? { params: nested.params } : {}) }
       : {}),
@@ -582,6 +587,16 @@ function objectProps(
 }
 
 /** The settings literal inside an options object, if it has one. */
+/** skip: true in a step's options (Dan, 2026-12-03, locked: disabled, kept in the code). */
+function skipIn(opts: string | undefined): boolean {
+  const s = opts ? objectProps(opts)?.get('skip') : undefined;
+  try {
+    return !!s && fromLiteral(s.value) === true;
+  } catch {
+    return false;
+  }
+}
+
 function settingsIn(opts: string | undefined): Record<string, unknown> | undefined {
   const s = opts ? objectProps(opts)?.get('settings') : undefined;
   if (!s) return undefined;
@@ -718,7 +733,7 @@ function repeatSlot(
 ):
   | Pick<
       Extract<Block, { kind: 'repeat' }>,
-      'slot' | 'value' | 'bottom' | 'counter' | 'extra' | 'settings' | 'context'
+      'slot' | 'value' | 'bottom' | 'counter' | 'extra' | 'settings' | 'context' | 'skip'
     >
   | undefined {
   const a = arg.trim();
@@ -780,6 +795,7 @@ function repeatSlot(
             ? 'any'
             : (kinds[0] as 'times'),
     ...(out.context === 'true' ? { context: true } : {}),
+    ...(out.skip === 'true' ? { skip: true } : {}),
     value: table ? '' : out[kinds[0]],
     ...(out.check?.includes('bottom') ? { bottom: true } : {}),
     ...(out.counter ? { counter: out.counter.slice(1, -1) } : {}),
@@ -1237,6 +1253,7 @@ export function emitBlock(b: Block, depth: number): string {
             : withSettings(b.opts, b.settings);
         if (JSON.stringify(b.table ?? null) !== JSON.stringify(tableIn(b.opts) ?? null))
           opts = withProp(opts, 'table', b.table?.rows.length ? tableCode(b.table) : undefined);
+        if (!!b.skip !== skipIn(b.opts)) opts = withProp(opts, 'skip', b.skip ? 'true' : undefined);
         const head = `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await pb(${quote(pre + b.sentence)}${opts ? `, ${opts}` : ''}`;
         // Steps nested under it run after the sentence, inside its step.
         if (b.body?.length)
@@ -1304,6 +1321,7 @@ export function emitBlock(b: Block, depth: number): string {
         b.counter && b.counter !== 'pass' ? `counter: ${quote(b.counter)}` : '',
         b.extra ?? '',
         b.settings && Object.keys(b.settings).length ? `settings: ${toLiteral(b.settings)}` : '',
+        b.skip ? 'skip: true' : '',
       ].filter(Boolean);
       const first =
         b.slot === 'rows'

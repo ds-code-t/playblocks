@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { longText, table } from './values.ts';
+import { longText, rowsToRun, table } from './values.ts';
 
 test('a table: blank cells leave the field out; null and empty text stay', () => {
   // A hole is a blank cell, as in ['Bo', , ''].
@@ -29,4 +29,13 @@ test('long text is literal; escapes, line endings, normalization and encodings a
   assert.deepEqual([...longText('é', { encoding: 'latin1' })], [0xe9]);
   assert.throws(() => longText('€', { encoding: 'latin1' }), /no latin1 byte/);
   assert.equal(longText('Hi {{x}}', { references: (t) => t.replace('{{x}}', 'Ada') }), 'Hi Ada');
+});
+
+test('rows to run: numbers and ranges, counted from 1; a table row switched off is marked', () => {
+  assert.equal(rowsToRun(''), undefined);
+  assert.deepEqual([...rowsToRun('1 2 5 7-9')!], [1, 2, 5, 7, 8, 9]);
+  assert.deepEqual([...rowsToRun('3,1')!], [3, 1]);
+  assert.throws(() => rowsToRun('two'), /not a row number/);
+  const t = table([['name'], ['Ada'], ['Bo']], { off: [2] });
+  assert.deepEqual(t, [{ name: 'Ada' }, { name: 'Bo', $skip: true }]);
 });

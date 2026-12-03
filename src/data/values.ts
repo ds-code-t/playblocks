@@ -22,6 +22,29 @@ export interface TableOptions {
    * step ({{buyers}}, {{buyers[1].name}}). A duplicate key is a hard error.
    */
   key?: string;
+  /**
+   * Rows switched off (Dan, 2026-12-03, locked: disable anything): their numbers, counted from 1
+   * over the data rows. They stay in the table, marked `$skip: true`; row tests and repeats skip
+   * them, and reports show them as skipped.
+   */
+  off?: number[];
+}
+
+/** Rows to run, from PLAYBLOCKS_ROWS ("1 2 5 7-11", commas too), counted from 1; undefined: all. */
+export function rowsToRun(spec = process.env.PLAYBLOCKS_ROWS): Set<number> | undefined {
+  if (!spec?.trim()) return undefined;
+  const out = new Set<number>();
+  for (const part of spec.split(/[\s,]+/).filter(Boolean)) {
+    const m = /^(\d+)(?:-(\d+))?$/.exec(part);
+    if (!m)
+      throw new PbError('E_INPUT', `rows to run: "${part}" is not a row number or range`, {
+        fix: '"1 2 5 7-11"',
+      });
+    const a = Number(m[1]);
+    const b = m[2] ? Number(m[2]) : a;
+    for (let n = Math.min(a, b); n <= Math.max(a, b); n++) out.add(n);
+  }
+  return out;
 }
 
 /** A table as a list of records; blank cells are left out. */
@@ -48,6 +71,7 @@ export function table(rows: unknown[][], opts: TableOptions = {}): Record<string
     });
     return out;
   });
+  for (const n of opts.off ?? []) if (records[n - 1]) records[n - 1].$skip = true;
   if (opts.key) registerKeyedTable(opts.key, records, (k) => !!catalogEntry(k));
   return records;
 }

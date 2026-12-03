@@ -82,6 +82,7 @@ export {
   type LongTextOptions,
   longText,
   type TableOptions,
+  rowsToRun,
   table,
   useRow,
   useTable,

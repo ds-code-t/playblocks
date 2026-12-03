@@ -471,7 +471,12 @@ export async function forEachItem(
   body: (item: unknown, loop: number) => unknown | Promise<unknown>,
   ctx?: RunCtx,
 ): Promise<number> {
-  const { items, locs, page } = await itemsOf(what, ctx);
+  const got = await itemsOf(what, ctx);
+  const { locs, page } = got;
+  // Rows switched off are skipped.
+  const items = locs
+    ? got.items
+    : got.items.filter((x) => !(x && typeof x === 'object' && (x as { $skip?: unknown }).$skip));
   const shown = typeof what === 'string' ? what : 'the list';
   if (o.need === 'every' && !items.length)
     throw new PbError('E_NOT_FOUND', `repeat for every ${shown}: there is nothing to repeat for`, {

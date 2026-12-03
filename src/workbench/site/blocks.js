@@ -1679,6 +1679,8 @@ window.pbBlocks = (() => {
         break;
     }
     setData(b, extra);
+    // Disabled in the code (skip: true, test.skip): faded and skipped (Dan, 2026-12-03, locked).
+    if (m.skip || (m.kind === 'test' && m.mod === 'skip')) setDisabled(b, true);
     if (extra.table) showTable(b);
     if (extra.ifItFails) showFails(b);
     if (extra.trueWhen || m.kind === 'if') showTrueWhen(b);
@@ -1728,6 +1730,12 @@ window.pbBlocks = (() => {
     });
   }
 
+  function setDisabled(b, off) {
+    if (b.setDisabledReason) b.setDisabledReason(off, 'MANUALLY_DISABLED');
+    else b.setEnabled?.(!off);
+  }
+  const disabledOf = (b) => (b.isEnabled ? !b.isEnabled() : false);
+
   function connectList(ws, conn, list) {
     let c = conn;
     for (const m of list) {
@@ -1759,7 +1767,8 @@ window.pbBlocks = (() => {
           kind: 'test',
           title: f('TITLE'),
           fixtures: f('FIXTURES'),
-          ...(d.mod ? { mod: d.mod } : {}),
+          // A disabled test is test.skip; enabling it again drops the skip.
+          ...(disabledOf(b) ? { mod: 'skip' } : d.mod && d.mod !== 'skip' ? { mod: d.mod } : {}),
           body: body(),
         });
       case 'pb_describe':
@@ -1781,6 +1790,7 @@ window.pbBlocks = (() => {
             edited,
             joins,
           },
+          ...(disabledOf(b) ? { skip: true } : {}),
           ...nestedFrom(b),
         });
       }
@@ -1794,6 +1804,7 @@ window.pbBlocks = (() => {
           ...(d.opts ? { opts: d.opts } : {}),
           ...(d.settings ? { settings: d.settings } : {}),
           ...blockTable(d),
+          ...(disabledOf(b) ? { skip: true } : {}),
           ...nestedFrom(b),
         });
       case 'pb_step':
@@ -1805,6 +1816,7 @@ window.pbBlocks = (() => {
           ...(d.opts ? { opts: d.opts } : {}),
           ...(d.settings ? { settings: d.settings } : {}),
           ...blockTable(d),
+          ...(disabledOf(b) ? { skip: true } : {}),
           ...nestedFrom(b),
         });
       case 'pb_group':
@@ -1850,6 +1862,7 @@ window.pbBlocks = (() => {
           kind: 'repeat',
           slot: f('MODE'),
           value: f('VALUE'),
+          ...(disabledOf(b) ? { skip: true } : {}),
           ...(b.getField('CONTEXT')?.getValueBoolean() ? { context: true } : {}),
           ...(b.bottom_ ? { bottom: true } : {}),
           ...(d.counter ? { counter: d.counter } : {}),

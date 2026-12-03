@@ -2198,7 +2198,9 @@
     // While the run goes, the log view follows it: each step lights up as it runs.
     const timer = setInterval(() => logView.live(), 1500);
     try {
-      const [r] = await call('test', { files: [state.file], stream: false });
+      // Rows to run (Dan, 2026-12-03, locked): only those rows of table-driven tests.
+      const rows = $('#run-rows').value.trim();
+      const [r] = await call('test', { files: [state.file], stream: false, ...(rows ? { rows } : {}) });
       status(`${r.passed} passed, ${r.failed} failed (${r.ms} ms)`);
     } catch (e) {
       status(e.message, true);

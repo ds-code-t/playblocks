@@ -25,6 +25,10 @@ export const testRun = defineOp({
     headed: { type: 'boolean' },
     workers: { type: 'number' },
     stream: { type: 'boolean', desc: "show Playwright's own output live (default in a terminal)" },
+    rows: {
+      type: 'string',
+      desc: 'only these rows of table-driven tests, counted from 1: "1 2 5 7-11" (sets PLAYBLOCKS_ROWS)',
+    },
   },
   run(
     i: {
@@ -34,13 +38,16 @@ export const testRun = defineOp({
       headed?: boolean;
       workers?: number;
       stream?: boolean;
+      rows?: string;
     },
     ctx,
   ) {
-    return runTests(ctx.cwd, {
-      ...i,
-      stream: i.stream ?? (ctx.surface === 'agent' && !!process.stdout.isTTY),
-    });
+    const { rows, ...rest } = i;
+    return runTests(
+      ctx.cwd,
+      { ...rest, stream: i.stream ?? (ctx.surface === 'agent' && !!process.stdout.isTTY) },
+      rows ? { ...process.env, PLAYBLOCKS_ROWS: rows } : process.env,
+    );
   },
 });
 

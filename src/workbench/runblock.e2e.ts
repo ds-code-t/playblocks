@@ -94,3 +94,55 @@ test('the run block, and steps nested under a step', async (t) => {
     /await pb\('click the "Save" Button', async \(\) => \{\n {4}await pb\('save "\{\{\$RETURN\}\}" as "result"'\);\n {2}\}\);/,
   );
 });
+
+const DISABLED = `import { test, pb, repeat } from 'playblocks';
+
+test.skip('off', async ({ page }) => {
+  await pb('click the "Save" Button');
+});
+
+test('on', async ({ page }) => {
+  await pb('click the "Save" Button', { skip: true });
+  await repeat(2, async () => {
+    await pb('click the "Next" Button');
+  });
+});
+`;
+
+test('disabling: skip: true and test.skip open faded, and the switch saves back', async (t) => {
+  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'd.spec.ts': DISABLED });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+  await page.click('[data-file="d.spec.ts"]');
+  await page.waitForSelector('body[data-opened="d.spec.ts"]');
+  const state = await run(
+    page,
+    `const tests = ws.getTopBlocks(true).filter((x) => x.type === 'pb_test');
+     const on = tests[1];
+     const [click, rep] = [on.getInputTargetBlock('BODY'), on.getInputTargetBlock('BODY').getNextBlock()];
+     return [tests[0].isEnabled(), on.isEnabled(), click.isEnabled(), rep.isEnabled()];`,
+  );
+  assert.deepEqual(state, [false, true, false, true]);
+  // Switch them round: the first test on, the click on, the repeat off.
+  await run(
+    page,
+    `const tests = ws.getTopBlocks(true).filter((x) => x.type === 'pb_test');
+     const on = tests[1];
+     const click = on.getInputTargetBlock('BODY');
+     const rep = click.getNextBlock();
+     const set = (b, off) => (b.setDisabledReason ? b.setDisabledReason(off, 'MANUALLY_DISABLED') : b.setEnabled(!off));
+     set(tests[0], false); set(click, false); set(rep, true);`,
+  );
+  await page.click('#save');
+  await page.waitForFunction(() => /^Saved/.test(document.querySelector('#status')!.textContent ?? ''));
+  const out = readFileSync(join(dir, 'd.spec.ts'), 'utf8');
+  assert.match(out, /^test\('off', async/m);
+  assert.match(
+    out,
+    /await pb\('click the "Save" Button'\);\n {2}await repeat\(\{ times: 2, skip: true \}, async/,
+  );
+});

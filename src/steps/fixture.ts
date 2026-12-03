@@ -8,6 +8,7 @@ import {
   test as dataTest,
   type LongTextOptions,
   longText as rawLongText,
+  rowsToRun,
   table,
 } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -114,13 +115,18 @@ export function eachRow<R extends Record<string, unknown>>(
     );
   const seen = new Map<string, number>();
   const define = testAtCaller();
+  // Rows to run (PLAYBLOCKS_ROWS, or playblocks test --rows): only those, counted from 1.
+  const only = rowsToRun();
   list.forEach((row, i) => {
+    if (only && !only.has(i + 1)) return;
     let t = String(resolve(title, { values: { ...row, row } }));
     // Two rows with one title would clash in Playwright: the later ones say which row they are.
     const n = (seen.get(t) ?? 0) + 1;
     seen.set(t, n);
     if (n > 1) t = `${t} (row ${i + 1})`;
     define(t, async ({ page, context, browser, request }, testInfo) => {
+      // A row switched off stays listed, as skipped.
+      testInfo.skip(!!(row as Record<string, unknown>).$skip, 'this row is switched off');
       data.set('row', row);
       await fn({ page, context, browser, request, row }, testInfo);
     });
