@@ -398,3 +398,12 @@ test('combined pills and waits that end on time (Dan, 2026-12-03)', () => {
   // "and" before a verb still starts a new phrase.
   assert.equal(parseSentence('click the "A" Button and click the "B" Button').actions.length, 2);
 });
+
+test('run: a quoted {{reference}} after "with" is the map; plain text names a set of defaults', () => {
+  const a = parseSentence('run "Sign in" with "{{users.admin}}"').actions[0];
+  assert.equal(a.input, '{{users.admin}}');
+  assert.equal(a.set, undefined);
+  const b = parseSentence('run "Sign in" with "admin" and {{ {"name": "Ada"} }}').actions[0];
+  assert.equal(b.set, 'admin');
+  assert.equal(b.input, '{{ {"name": "Ada"} }}');
+});

@@ -1597,7 +1597,7 @@ function parseAction(raw: string): StepAction {
     const has = (k: number) => m![k] !== undefined || m![k + 1] !== undefined || m![k + 2] !== undefined;
     const first = has(4) ? qv(m, 4) : undefined;
     const second = has(7) ? qv(m, 7) : undefined;
-    const isMap = (v: string) => /\{\{[\s\S]*\}\}/.test(v) || /\u0002/.test(v);
+    const isMap = (v: string) => /\{\{[\s\S]*\}\}/.test(v) || /[\u0001\u0002]/.test(v);
     const set = first !== undefined && (second !== undefined || !isMap(first)) ? first : undefined;
     const input = second ?? (first !== undefined && set === undefined ? first : undefined);
     return {
