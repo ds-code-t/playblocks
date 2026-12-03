@@ -456,13 +456,19 @@ Dan, 2026-12-02 evening: build everything locked in `docs/review/overnight-2026-
 
 ### Phase 26: Windows reliability
 
+Status: built and pushed 2026-12-02 evening; CI green. Windows retest in round 6.
+
 Round 5 typing fixes (grapheme counting, catch-up wait from the measured rate, 64-character chunks growing to 256 after three clean ones, a human-tier `paste` action and `paste "..." into ...` sentence, cancel on client disconnect), code-review findings C1, C2, C7 (dead session with E_STATE, no silent re-attach), C3 (a session does not own windows it did not start), C8, C9, C10, a fake child-process harness for the helper, Windows e2e for emoji-dense text and lock keys, browser key names F13 to F24 and any-case lock keys, hcr.md round 5 results and the round 6 scope.
 
 ### Phase 27: Hub and page safety
 
+Status: built and pushed 2026-12-02 evening.
+
 C4 (page tokens: an allow-list of ops declared at publish time, by default answering the page's own questions, chat messages and its own event topic, with a named opt-in for more), C5, C16, C11 (`screenshot` tagged `write`), C6 (a queue per session; queued ops whose client disconnected are dropped; waits stay outside the queue), C12, C13.
 
 ### Phase 28: The language and the data model
+
+Status: built and pushed 2026-12-02 evening (parts 1 to 6); judgment calls listed in the review doc.
 
 1. Entities: users as information only, browsers as their own entities (`open a new Browser [as "X"]`, switch by name, title, order, previous or owner, `... in Alice's Browser`), AGENTS.md principle 16 (decoupled entities), call 18 (navigation opens a browser when none is open), login and navigation name their target, reuse as an option on any named step, user scope by level (call 6).
 2. Data root and kinds: `data/` by default (config or environment variable), kind folders (`users/`, `apps/`, `pages/`, `calls/`, `flows/`, `selectors/`, `categories/`) mounted wherever they live, the kind word only picks the folder, name clashes are a hard error (case-insensitive for file and folder names only), TypeScript data files, data files store references that resolve at use time (loops are errors), quotes mean text, typed `$VALUE` / `$TEXT` / `$NUMBER` / `$BOOLEAN` objects, YAML and XML rules.

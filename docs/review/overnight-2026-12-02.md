@@ -260,3 +260,18 @@ A separate review read the whole change set cold. Everything below was fixed, te
   - Phase 4, the Workbench: pills (grey and live, reference dropdown and tree, defaults, layer order with a changed marker), the data view (locked, unlock warning, copy key handling, rename everywhere), the log view (run selector, compare, resolution trace, replay), the run step (call 53), info icons, C14.
   - Phase 5, docs and clean-ups: C15, C17, READMEs, AGENTS.md principle 16, design.md, hcr.md scopes.
   - Each phase: tests first where practical, full regression, push, Grok Bot retests on the PC.
+
+## Combined build, Phase 28 (judgment calls for Dan)
+
+Built 2026-12-02 evening per Dan ("fully implement everything we already discussed now"). Each call below was not spelled out in the locks; change any of them by saying so.
+
+- **Run-condition groups need `walk()` to carry on.** Inside `walk(async () => { ... })` a hard failure marks the steps after it skipped (still listed in the log) and only the matching groups (`always`, `onFailure`, `onSoftFailure`, `onHardFailure`, `onPass`) run. Outside `walk()` a hard failure throws as Playwright does, so plain specs behave as before. Where: `src/steps/outcome.ts`.
+- **Step record fields are `$status`, `$error`, `$parent`, `$children`** (with `$RETURN`), so they can never clash with a user's own saved field called `status`. `key:checkout.$status` reads one. Where: `src/steps/outcome.ts`, `src/template/resolve.ts`.
+- **Case-insensitive matching covers the top-level name only** (a file or folder in the data tree, and `$key(obj, "name")` for one key); deeper paths are exact, as JSONata reads them. A case-only clash is an error naming both.
+- **`data.set` keeps one entry per call**; the flat-history rule (a saved list adds each item) applies to sentence saves and `saveValue`.
+- **JSONata 1.8.7, not 2.x:** 2.x evaluates asynchronously and templates resolve synchronously everywhere (a step's text, logs, checks). 1.8.7 is MIT, synchronous, and reads the same query syntax we use.
+- **Templates that run something (`key:`, `step:`, `page:`) are resolved before the step runs** and stored under a hidden name; everything else resolves synchronously when used.
+- **`{{page: query}}` reads the current browser page as data** (`elements`: every element in page order with role, name, text, value, states, and each state as a true field; `tree`: the same nested). A saved snapshot file anywhere in the data tree reads the same way. Desktop sessions are not yet reachable through `page:` (they are through saved snapshots).
+- **XML bodies:** a service call body that is a string starting with `<` escapes `&`, `<`, `>`, `"` and `'` in every inserted value. JSON and other bodies are unchanged.
+- **Help text:** every built-in action and pipe function has a one-line help in the schema (`phrases.schema` also lists project steps, project functions and the JSONata functions); the wording is Claude's and can be edited in `VERB_HELP` and `FUNCTION_HELP`.
+- **A pinned `run:` read of a name nothing saved yet is an error that suggests `reuse`** rather than null, because the usual cause is a test order assumption.

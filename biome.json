@@ -1,12 +1,7 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
   "files": {
-    "includes": [
-      "src/**",
-      "scripts/**",
-      "!**/fixtures/**",
-      "!**/vendor/**"
-    ]
+    "includes": ["src/**", "scripts/**", "!**/fixtures", "!**/vendor"]
   },
   "formatter": {
     "enabled": true,
@@ -45,10 +40,7 @@
   },
   "overrides": [
     {
-      "includes": [
-        "**/*.e2e.ts",
-        "**/*.test.ts"
-      ],
+      "includes": ["**/*.e2e.ts", "**/*.test.ts"],
       "linter": {
         "rules": {
           "performance": {
