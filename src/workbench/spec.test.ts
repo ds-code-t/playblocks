@@ -413,3 +413,21 @@ test('s', async () => {
   sc.look = 'looks';
   assert.match(emitSpec(m), /\}, \{ look: 'looks' \}\);/);
 });
+
+test('a flow call run in the background round-trips (Phase 47 in the Workbench)', () => {
+  const src = `import { test, flow, inBackground } from 'playblocks';
+
+const upload = flow('Upload', async ({ file }) => {});
+
+test('b', async () => {
+  inBackground('upload', () => upload({ file: 'a.txt' }));
+});
+`;
+  const m = parseSpec(src);
+  assert.equal(emitSpec(m), src);
+  const t = m.blocks.find((b) => b.kind === 'test') as Extract<Block, { kind: 'test' }>;
+  const c = t.body.find((b) => b.kind === 'call') as Extract<Block, { kind: 'call' }>;
+  assert.deepEqual([c.name, c.args, c.background], ['upload', "{ file: 'a.txt' }", 'upload']);
+  delete c.background;
+  assert.match(emitSpec(m), /\n {2}await upload\(\{ file: 'a\.txt' \}\);/);
+});

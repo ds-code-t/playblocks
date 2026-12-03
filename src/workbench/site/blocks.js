@@ -1426,6 +1426,7 @@ window.pbBlocks = (() => {
         break;
       case 'call':
         b.setCall_(m.name, m.args, m.params, m.saveAs || '', m.map);
+        if (m.background) extra.background = m.background;
         break;
       case 'loop':
         b.setFieldValue(m.keyword, 'KEYWORD');
@@ -1583,7 +1584,8 @@ window.pbBlocks = (() => {
           kind: 'call',
           name: f('NAME'),
           args: b.args_(),
-          ...(f('SAVEAS') ? { saveAs: f('SAVEAS') } : {}),
+          ...(f('SAVEAS') && !d.background ? { saveAs: f('SAVEAS') } : {}),
+          ...(d.background ? { background: d.background } : {}),
         });
       case 'pb_loop':
         return keep({ kind: 'loop', keyword: f('KEYWORD'), head_: f('HEAD'), body: body() });

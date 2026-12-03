@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The Workbench: a flow-call block can run in the background (`inBackground('name', () => flow({...}))`, read back as the same block). A recipe for agents: `docs/recipes/agent-debugging.md`.
+
 - Phase 49 (partly): the scoped-data run test moved into the consumer project (`25-scopes.spec.ts`, with `setup.ts` for run values).
 
 - Phase 53 (screen blocks): `screen(name, fn, { look })` with a recorded picture and the elements its steps act on (`screens/<name>/`), checking elements, layout or looks on later runs; `capture.screen` and `screen.picture`; the Workbench's screen block with the picture. The demo project gains `24-screens.spec.ts`; new e2e test `src/workbench/screen53.e2e.ts`.

@@ -1319,6 +1319,31 @@
   $('#settings').addEventListener('click', () => editSettings(null));
   window.pbEditSettings = editSettings;
   menu('pb_settings', 'Settings…', SETTINGS_BLOCKS, (b) => editSettings(b), 1);
+  // A flow call can run in the background (Dan, 2026-12-03, locked): the test moves straight on;
+  // its record ({{Name.$status}}) is live and "wait until the "Name" step has finished" waits on it.
+  menu(
+    'pb_call_background',
+    'Run in the background (on / off)',
+    ['pb_call'],
+    (b) => {
+      const d = { ...window.pbBlocks.getData(b) };
+      if (d.background) delete d.background;
+      else d.background = b.getFieldValue('NAME');
+      window.pbBlocks.setData(b, d);
+      b.setTooltip(
+        d.background
+          ? `Runs in the background as "${d.background}"`
+          : 'Run a function or flow with its arguments',
+      );
+      status(
+        d.background
+          ? `${b.getFieldValue('NAME')} runs in the background`
+          : `${b.getFieldValue('NAME')} runs in line`,
+      );
+      changed(b);
+    },
+    3,
+  );
   // Any block with steps, and any step, can carry a small table (Dan, 2026-12-03, locked).
   menu('pb_block_table', 'Table…', SETTINGS_BLOCKS, (b) => editTable(b, 'table'), 2);
   window.pbEditTable = editTable;

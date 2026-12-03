@@ -101,7 +101,14 @@ export type Block =
     })
   | (Container & { kind: 'if'; cond: string; else?: Block[]; elseHead?: string; elseTail?: string })
   | (Base & { kind: 'data'; name: string; format: 'json' | 'xml' | 'yaml'; text: string; exported?: boolean })
-  | (Base & { kind: 'call'; name: string; args: string; saveAs?: string })
+  | (Base & {
+      kind: 'call';
+      name: string;
+      args: string;
+      saveAs?: string;
+      /** Run in the background under this name: inBackground('name', () => flow(args)). */
+      background?: string;
+    })
   | (Base & { kind: 'code'; code: string });
 
 export interface SpecModel {
@@ -1022,8 +1029,23 @@ function flowNames(blocks: Block[], out = new Set<string>()): Set<string> {
 const CALL = /^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+([A-Za-z_$][\w$]*)\(/;
 
 /** A code block that awaits a known flow becomes a flow-call block. */
+const BACKGROUND = new RegExp(
+  String.raw`^inBackground\(\s*${STR}\s*,\s*(?:async\s*)?\(\s*\)\s*=>\s*([A-Za-z_$][\w$]*)\(`,
+);
+
 function asCall(b: Block, names: Set<string>): Block {
   if (b.kind !== 'code') return b;
+  // inBackground('Name', () => flow(args)): the flow's call block, run in the background.
+  const bg = BACKGROUND.exec(b.code);
+  if (bg && names.has(bg[2])) {
+    const open = bg[0].length - 1;
+    const close = matchBracket(b.code, open);
+    if (/^\)\s*\)\s*;?\s*$/.test(b.code.slice(close)))
+      return container(
+        { kind: 'call', name: bg[2], args: b.code.slice(open + 1, close).trim(), background: unquote(bg[1]) },
+        b.raw!,
+      );
+  }
   const m = CALL.exec(b.code);
   if (!m || !names.has(m[2])) return b;
   const open = m[0].length - 1;
@@ -1159,6 +1181,7 @@ export function emitBlock(b: Block, depth: number): string {
       return `${nl}await pb(${sentence}, {${nl}  with: {${nl}    table: table(${nl}  [\n${grid}\n${ind}  ]${b.header === 'side' ? ", { header: 'side' }" : ''}),${nl}  },${nl}});`;
     }
     case 'call':
+      if (b.background) return `${nl}inBackground(${quote(b.background)}, () => ${b.name}(${b.args}));`;
       return `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await ${b.name}(${b.args});`;
     case 'code':
       return `${nl}${reindent(b.code, ind).trimStart()}`;
@@ -1268,7 +1291,18 @@ export function emitSpec(model: SpecModel): string {
 }
 
 /** Names the blocks write that come from the package: added to its import when missing. */
-const PACKAGE_NAMES = ['log', 'works', 'isTrue', 'hasValue', 'hasNoValue', 'table', 'repeat', 'screen'];
+const PACKAGE_NAMES = [
+  'log',
+  'works',
+  'isTrue',
+  'hasValue',
+  'hasNoValue',
+  'table',
+  'repeat',
+  'screen',
+  'inBackground',
+  'waitFor',
+];
 
 function withImports(text: string): string {
   const used = PACKAGE_NAMES.filter((n) => new RegExp(String.raw`(?<![.\w$])${n}\(`).test(text));
@@ -1323,7 +1357,7 @@ export function blockLabel(b: Block): string {
     case 'flow':
       return `flow ${b.name}: ${b.title}`;
     case 'call':
-      return `run ${b.name}(${b.args})${b.saveAs ? ` → ${b.saveAs}` : ''}`;
+      return `run ${b.name}(${b.args})${b.background ? ' in the background' : ''}${b.saveAs ? ` → ${b.saveAs}` : ''}`;
     case 'loop':
       return `${b.keyword} (${b.head_})`;
     case 'if':
