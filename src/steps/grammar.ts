@@ -45,6 +45,9 @@ export type Verb =
   | 'call'
   | 'screenshot'
   | 'mouse'
+  | 'network'
+  | 'clock'
+  | 'download'
   | 'if'
   | 'elseif'
   | 'else'
@@ -162,6 +165,15 @@ export interface StepAction {
   mouse?: 'down' | 'up' | 'move';
   /** drag ... by 40, 0 / move the mouse by 10, -5: an offset in pixels. */
   by?: { x: number; y: number };
+  /**
+   * The network (Phase 52): answer matching requests with a value (and a status), block them,
+   * stop answering, go offline or online, or wait for a request's response.
+   */
+  net?: 'answer' | 'block' | 'stop' | 'offline' | 'online' | 'await';
+  /** An answer's HTTP status. */
+  status?: number;
+  /** The clock (Phase 52): set it to a time (fixed), pause it at a time, move it forward, or let it run. */
+  clock?: 'set' | 'pause' | 'forward' | 'resume';
   /** run ... in the background: start it and move straight on (Dan, 2026-12-03). */
   background?: boolean;
   /** wait until the "X" step has finished / is running / has passed / has failed. */
@@ -1001,10 +1013,10 @@ function splitTopCommas(src: string): string[] {
   return out;
 }
 
-const DUR = String.raw`(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|secs?|seconds?|m|mins?|minutes?)`;
+const DUR = String.raw`(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?)`;
 function durationMs(n: string, unit: string): number {
   const u = unit.toLowerCase();
-  const f = /^ms|^milli/.test(u) ? 1 : /^m(in|$)/.test(u) ? 60_000 : 1000;
+  const f = /^ms|^milli/.test(u) ? 1 : /^m(in|$)/.test(u) ? 60_000 : /^h/.test(u) ? 3_600_000 : 1000;
   return Number(n) * f;
 }
 
@@ -1233,6 +1245,47 @@ function parseAction(raw: string): StepAction {
   const s = raw.trim().replace(/^save\s+as\s+/i, 'save it as ');
   let m: RegExpExecArray | null;
   const W = (verb: Verb) => alt(wordsOf(verb));
+  // The network, the clock and downloads in steps (Phase 52).
+  if (
+    (m = new RegExp(
+      `^when\\s+the\\s+page\\s+calls\\s+${QV},?\\s+answer\\s+with\\s+(?:status\\s+(\\d{3})(?:\\s+and\\s+)?)?(?:${QV})?$`,
+      'i',
+    ).exec(s))
+  )
+    return {
+      verb: 'network',
+      net: 'answer',
+      value: qv(m, 1),
+      ...(m[4] ? { status: Number(m[4]) } : {}),
+      ...(m[5] !== undefined || m[6] !== undefined || m[7] !== undefined ? { input: qv(m, 5) } : {}),
+    };
+  if ((m = new RegExp(`^block\\s+(?:the\\s+)?requests\\s+to\\s+${QV}$`, 'i').exec(s)))
+    return { verb: 'network', net: 'block', value: qv(m, 1) };
+  if ((m = new RegExp(`^stop\\s+answering\\s+${QV}$`, 'i').exec(s)))
+    return { verb: 'network', net: 'stop', value: qv(m, 1) };
+  if ((m = /^go\s+(offline|online)$/i.exec(s)))
+    return { verb: 'network', net: m[1].toLowerCase() as 'offline' };
+  if (
+    (m = new RegExp(
+      `^wait\\s+(?:up\\s+to\\s+${DUR}\\s+)?for\\s+the\\s+(?:request|response)\\s+(?:to|from)\\s+${QV}$`,
+      'i',
+    ).exec(s))
+  )
+    return {
+      verb: 'network',
+      net: 'await',
+      value: qv(m, 3),
+      ...(m[1] ? { timeout: durationMs(m[1], m[2]) } : {}),
+    };
+  if ((m = new RegExp(`^set\\s+the\\s+(?:page's\\s+)?clock\\s+to\\s+${QV}$`, 'i').exec(s)))
+    return { verb: 'clock', clock: 'set', value: qv(m, 1) };
+  if ((m = new RegExp(`^pause\\s+the\\s+(?:page's\\s+)?clock\\s+at\\s+${QV}$`, 'i').exec(s)))
+    return { verb: 'clock', clock: 'pause', value: qv(m, 1) };
+  if ((m = new RegExp(`^move\\s+the\\s+(?:page's\\s+)?clock\\s+forward\\s+(?:by\\s+)?${DUR}$`, 'i').exec(s)))
+    return { verb: 'clock', clock: 'forward', ms: durationMs(m[1], m[2]) };
+  if ((m = /^(?:let\s+the\s+(?:page's\s+)?clock\s+run|resume\s+the\s+(?:page's\s+)?clock)$/i.exec(s)))
+    return { verb: 'clock', clock: 'resume' };
+  if ((m = /^wait\s+for\s+the\s+download$/i.exec(s))) return { verb: 'download' };
   // The mouse in the step language (Phase 52): modifier clicks, the middle button, pressing and
   // releasing the mouse, moving it, and dragging by an offset.
   if (
@@ -1781,6 +1834,25 @@ export function writeAction(a: StepAction): string {
         if (a.button === 'middle') return `middle-click ${T(a.target)}`;
         if (a.modifiers?.length) return `click ${T(a.target)} holding "${a.modifiers.join('+')}"`;
         return `click ${T(a.target)}`;
+      case 'network':
+        switch (a.net) {
+          case 'answer':
+            return `when the page calls ${V(a.value)}, answer with ${a.status ? `status ${a.status}${a.input !== undefined ? ' and ' : ''}` : ''}${a.input !== undefined ? V(a.input) : ''}`;
+          case 'block':
+            return `block requests to ${V(a.value)}`;
+          case 'stop':
+            return `stop answering ${V(a.value)}`;
+          case 'await':
+            return `wait ${a.timeout ? `up to ${secs(a.timeout)} ` : ''}for the request to ${V(a.value)}`;
+          default:
+            return `go ${a.net}`;
+        }
+      case 'clock':
+        if (a.clock === 'forward') return `move the clock forward ${secs(a.ms!)}`;
+        if (a.clock === 'resume') return 'let the clock run';
+        return `${a.clock === 'set' ? 'set the clock to' : 'pause the clock at'} ${V(a.value)}`;
+      case 'download':
+        return 'wait for the download';
       case 'mouse':
         if (a.mouse === 'down') return `press the mouse on ${T(a.target)}`;
         if (a.mouse === 'up') return `release the mouse${a.target ? ` on ${T(a.target)}` : ''}`;
@@ -2136,6 +2208,16 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'mouse', example: 'release the mouse on the "Bin" Region' },
   { verb: 'mouse', example: 'move the mouse by 40, 0' },
   { verb: 'drag', example: 'drag the "Slider" Slider by 40, 0' },
+  { verb: 'network', example: 'when the page calls "/api/orders", answer with "{{orders}}"' },
+  { verb: 'network', example: 'when the page calls "/api/pay", answer with status 500' },
+  { verb: 'network', example: 'block requests to "analytics"' },
+  { verb: 'network', example: 'stop answering "/api/orders"' },
+  { verb: 'network', example: 'go offline' },
+  { verb: 'network', example: 'wait for the request to "/api/save"' },
+  { verb: 'clock', example: 'set the clock to "2026-01-01T09:00:00"' },
+  { verb: 'clock', example: 'move the clock forward 2 minutes' },
+  { verb: 'clock', example: 'let the clock run' },
+  { verb: 'download', example: 'wait for the download' },
   { verb: 'select', example: 'select "Red", "Blue" from the "Colors" Listbox' },
   { verb: 'wait', example: 'wait for the "Loading" Text to disappear' },
   { verb: 'wait', example: 'wait up to 2 minutes for the "Report" Link' },
@@ -2262,6 +2344,10 @@ export const VERB_HELP: Record<string, string> = {
   context: 'Run the following steps inside a frame or region.',
   run: 'Run a named step or flow.',
   mouse: 'Press the mouse down on an element, release it, or move it (to an element or by an offset).',
+  network:
+    "Answer the page's requests with a value or a status, block them, go offline, or wait for a request.",
+  clock: "Control the page's clock: set it to a time, pause it, move it forward, let it run.",
+  download: 'Wait for the download the phrase before starts, and keep the file.',
   screenshot:
     'Take a screenshot with a caption; the captioned screenshots of a run make its illustrated report.',
   assert: 'Check something: an element state, a text, or two values compared.',

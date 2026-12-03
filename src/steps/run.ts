@@ -621,6 +621,128 @@ export function keyName(k: string): string {
     .map((p) => names[p.toLowerCase()] ?? (/^f\d+$/i.test(p) ? p.toUpperCase() : p))
     .join('+');
 }
+/** A waiter started before the phrase that triggers it (a download, a response). */
+const armed = new WeakMap<StepAction, Promise<() => Promise<unknown>>>();
+
+/** "/api/orders" matches any URL containing it; a pattern with * is a glob; re:... a regex. */
+function urlMatcher(pattern: string): (url: string) => boolean {
+  const p = String(resolve(pattern));
+  if (p.startsWith('re:')) {
+    const re = new RegExp(p.slice(3));
+    return (u) => re.test(u);
+  }
+  if (p.includes('*')) {
+    const re = new RegExp(
+      `^${p
+        .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+        .replace(/\*\*/g, '\u0000')
+        .replace(/\*/g, '[^/]*')
+        .replace(/\u0000/g, '.*')}$`,
+    );
+    return (u) => re.test(u);
+  }
+  return (u) => u.includes(p);
+}
+
+/** Start waiting for what the phrase waits for; the result is read when the phrase runs. */
+function armWait(a: StepAction, ctx: RunCtx): Promise<() => Promise<unknown>> {
+  const page = ctx.page;
+  const timeout = a.timeout ?? ctx.timeout ?? 30_000;
+  if (a.verb === 'download') {
+    const p = page.waitForEvent('download', { timeout });
+    p.catch(() => {});
+    return Promise.resolve(async () => {
+      const d = await p;
+      const name = d.suggestedFilename();
+      const file =
+        info()?.outputPath('downloads', name) ?? join(process.cwd(), '.playblocks', 'downloads', name);
+      await d.saveAs(file);
+      return { name, file, url: d.url() };
+    });
+  }
+  const match = urlMatcher(a.value ?? '');
+  const p = page.waitForResponse((r) => match(r.url()), { timeout });
+  p.catch(() => {});
+  return Promise.resolve(async () => {
+    const r = await p;
+    const text = await r.text().catch(() => '');
+    let body: unknown = text;
+    try {
+      body = JSON.parse(text);
+    } catch {}
+    return { url: r.url(), status: r.status(), body };
+  });
+}
+
+/** Answers and blocks per page and pattern, so "stop answering" can remove them. */
+const routes = new WeakMap<Page, Map<string, (u: URL) => boolean>>();
+
+/** The network in steps (Phase 52): answer, block, stop, offline, online, wait for a response. */
+async function runNetwork(a: StepAction, ctx: RunCtx): Promise<unknown> {
+  const page = ctx.page;
+  if (a.net === 'offline' || a.net === 'online') return page.context().setOffline(a.net === 'offline');
+  if (a.net === 'await') return (await (armed.get(a) ?? armWait(a, ctx)))();
+  const key = String(a.value);
+  const mine = routes.get(page) ?? new Map();
+  routes.set(page, mine);
+  const old = mine.get(key);
+  if (old) await page.unroute(old);
+  if (a.net === 'stop') {
+    mine.delete(key);
+    return;
+  }
+  const match = urlMatcher(key);
+  const fn = (u: URL) => match(u.toString());
+  mine.set(key, fn);
+  if (a.net === 'block') return page.route(fn, (r) => r.abort());
+  const body = a.input !== undefined ? resolve(a.input) : '';
+  const isText = typeof body === 'string';
+  await page.route(fn, (r) =>
+    r.fulfill({
+      status: a.status ?? 200,
+      // An answer is readable from any page (a mock never trips over CORS).
+      headers: { 'access-control-allow-origin': '*' },
+      contentType: isText ? 'text/plain' : 'application/json',
+      body: isText ? (body as string) : JSON.stringify(body),
+    }),
+  );
+}
+
+const clocks = new WeakSet<Page>();
+/** The page's clock (Phase 52), through Playwright's clock. */
+async function runClock(a: StepAction, ctx: RunCtx): Promise<void> {
+  const page = ctx.page;
+  const when = () => {
+    const v = resolve(a.value ?? '');
+    const d = new Date(v as string);
+    if (Number.isNaN(d.getTime()))
+      throw new PbError('E_INPUT', `can't read the time ${JSON.stringify(v)}`, {
+        fix: 'an ISO time: "2026-01-01T09:00:00"',
+      });
+    return d;
+  };
+  const install = async (time?: Date) => {
+    if (clocks.has(page)) return;
+    await page.clock.install(time ? { time } : {});
+    clocks.add(page);
+  };
+  switch (a.clock) {
+    case 'set':
+    case 'pause': {
+      // Set and pause both stop the clock at that time; moving it forward then starts from there.
+      const t = when();
+      await install(t);
+      return page.clock.pauseAt(t);
+    }
+    case 'forward':
+      await install();
+      return page.clock.fastForward(a.ms!);
+    default:
+      await install();
+      return page.clock.resume();
+  }
+}
+
 /** Where PlayBlocks last left the mouse on each page (for "move the mouse by ..."). */
 const mouseAt = new WeakMap<Page, { x: number; y: number }>();
 
@@ -1195,6 +1317,14 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       continue;
     }
     if (inIf && !active) continue;
+    // "click X, then wait for the download / the request to ...": start waiting before the click.
+    const after = actions[i + 1];
+    if (
+      after &&
+      a.verb !== after.verb &&
+      (after.verb === 'download' || (after.verb === 'network' && after.net === 'await'))
+    )
+      armed.set(after, armWait(after, ctx));
     // "click X and accept the Dialog": arm the handler before the click.
     const next = actions[i + 1];
     if (next?.verb === 'dialog' && a.verb !== 'dialog') {
@@ -1778,6 +1908,12 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       return runCheck(a, ctx);
     case 'mouse':
       return runMouse(a, ctx);
+    case 'network':
+      return runNetwork(a, ctx);
+    case 'clock':
+      return runClock(a, ctx);
+    case 'download':
+      return (armed.get(a) ?? armWait(a, ctx)).then((f) => f());
     case 'screenshot': {
       // Always taken, whatever the screenshots setting: it was asked for.
       const caption = a.value !== undefined ? text(a.value) : 'screenshot';
