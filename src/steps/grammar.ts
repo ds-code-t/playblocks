@@ -53,6 +53,7 @@ export type Verb =
   | 'if'
   | 'elseif'
   | 'else'
+  | 'repeat'
   | 'custom';
 
 export type Target = Description | { it: true };
@@ -159,6 +160,12 @@ export interface StepAction {
   orTime?: boolean;
   /** Joined to the phrase before by the chained joiner (;): no pause, focus kept (Dan, 2026-12-03). */
   chained?: boolean;
+  /**
+   * repeat for every / any <what> (Dan, 2026-12-03, locked): the rest of the sentence runs once per
+   * item. "every" needs at least one item; "any" allows none. A colon after it makes the current
+   * item the context of the phrases that follow.
+   */
+  each?: { need: 'every' | 'any'; what: string; context: boolean };
   /** Keys held during a click (shift-click, click ... holding "Control"). */
   modifiers?: string[];
   /** The mouse button of a click, when not the left one. */
@@ -729,7 +736,7 @@ export function splitWithJoins(sentence: string): { phrases: string[]; joins: st
     const w = /^\s*([A-Za-z][\w-]*)/.exec(rest)?.[1];
     if (!w) return false;
     if (VERB_WORDS.has(w.toLowerCase()) || w === 'I' || w === ACTOR_KEYWORD) return true;
-    return /^(ensure|verify|save|if|else|otherwise)$/i.test(w) || /^(ensure|verify|save)/i.test(w);
+    return /^(ensure|verify|save|if|else|otherwise|repeat)$/i.test(w) || /^(ensure|verify|save)/i.test(w);
   };
   let quote = '';
   while (i < s.length) {
@@ -768,6 +775,20 @@ export function splitWithJoins(sentence: string): { phrases: string[]; joins: st
       joins.push(chain[0]);
       cur = '';
       i += chain[0].length;
+      continue;
+    }
+    // "repeat for every <what>: ..." (Dan, 2026-12-03, locked): the colon ends the repeat phrase and
+    // makes the item the context. Outside {{ }} only, so a map's colons stay where they are.
+    const colon = /^:\s+/.exec(rest);
+    if (
+      colon &&
+      /^\s*repeat\s+for\s+(?:every|any)\b/i.test(cur) &&
+      (cur.match(/\{\{/g) ?? []).length === (cur.match(/\}\}/g) ?? []).length
+    ) {
+      phrases.push(cur.trim());
+      joins.push(colon[0]);
+      cur = '';
+      i += colon[0].length;
       continue;
     }
     const sep = /^\s+_\s+/.exec(rest);
@@ -1857,6 +1878,8 @@ export function writeAction(a: StepAction): string {
     switch (a.verb) {
       case 'screenshot':
         return `take a screenshot${a.value !== undefined ? ` as ${V(a.value)}` : ''}`;
+      case 'repeat':
+        return `repeat for ${a.each!.need} ${a.each!.what}`;
       case 'if':
         return `if ${conditionText(a)}`;
       case 'elseif':
@@ -2057,9 +2080,17 @@ export function writeSentence(actions: StepAction[], raw?: Plan['raw'], original
       ? '; '
       : prev === 'else'
         ? ' '
-        : prev === 'context' || prev === 'if' || prev === 'elseif' || a.verb === 'else' || a.verb === 'elseif'
-          ? ', '
-          : ', then ';
+        : prev === 'repeat'
+          ? actions[i - 1].each!.context
+            ? ': '
+            : ', '
+          : prev === 'context' ||
+              prev === 'if' ||
+              prev === 'elseif' ||
+              a.verb === 'else' ||
+              a.verb === 'elseif'
+            ? ', '
+            : ', then ';
     if (i) out += raw?.joins[i - 1] ?? join;
     out += text;
   });
@@ -2070,7 +2101,7 @@ export function writeSentence(actions: StepAction[], raw?: Plan['raw'], original
 
 function phraseOf(a: StepAction, raw: string): Phrase[] {
   if (a.verb === 'custom') return [{ kind: 'action', text: raw }];
-  if (a.verb === 'if' || a.verb === 'elseif' || a.verb === 'else')
+  if (a.verb === 'if' || a.verb === 'elseif' || a.verb === 'else' || a.verb === 'repeat')
     return [{ kind: 'action', text: writeAction(a) }];
   const p: Phrase[] = [];
   if (a.actor) p.push({ kind: 'actor', text: a.actor });
@@ -2200,6 +2231,12 @@ export function parseSentence(sentence: string): Plan {
   }
 }
 
+/** A what that is one quoted value ("{{orders}}") loses its quotes; anything else is kept as written. */
+const unquoteWhole = (s: string) => {
+  const m = /^"([^"]*)"$/.exec(s);
+  return m ? m[1] : s;
+};
+
 const tokensIn = (s: string) => s.includes('{{') || s.includes('[[');
 
 /** Raw phrase text as written: auto-quoted tokens lose the quotes they were given. */
@@ -2220,6 +2257,15 @@ function parseSealed(sentence: string): Plan {
       a = { verb: 'elseif', ...parseCondition(m[1]) };
     else if (/^(?:else|otherwise)$/i.test(raw)) a = { verb: 'else' };
     else if ((m = /^if\s+([\s\S]+)$/i.exec(raw))) a = { verb: 'if', ...parseCondition(m[1]) };
+    else if ((m = /^repeat\s+for\s+(every|any)\s+([\s\S]+)$/i.exec(raw)))
+      a = {
+        verb: 'repeat',
+        each: {
+          need: m[1].toLowerCase() as 'every' | 'any',
+          what: unquoteWhole(m[2].trim()),
+          context: /^:/.test(joins[i] ?? ''),
+        },
+      };
     else a = parsePhrase(raw);
     if (i && /^\s*;\s*$/.test(joins[i - 1] ?? '')) a.chained = true;
     if (a.verb === 'if' && ++ifs > 1)
@@ -2230,7 +2276,15 @@ function parseSealed(sentence: string): Plan {
       throw new PbError('E_INPUT', `"${raw}" has no "if" before it`);
     if (a.verb === 'else' && actions.some((x) => x.verb === 'else'))
       throw new PbError('E_INPUT', `two "else" parts in "${sentence}"`);
-    if (['if', 'elseif', 'else'].includes(a.verb) && i === parts.length - 1)
+    if (a.verb === 'repeat' && actions.some((x) => x.verb === 'repeat'))
+      throw new PbError('E_INPUT', `one "repeat" per sentence: "${sentence}"`, {
+        fix: 'nest a repeat block inside the repeat block for a loop inside a loop',
+      });
+    if ((a.verb === 'elseif' || a.verb === 'else') && actions.some((x) => x.verb === 'repeat'))
+      throw new PbError('E_INPUT', `"${raw}" after a repeat: the repeat covers the rest of the sentence`, {
+        fix: 'put the if before the repeat, or use blocks',
+      });
+    if (['if', 'elseif', 'else', 'repeat'].includes(a.verb) && i === parts.length - 1)
       throw new PbError('E_INPUT', `"${raw}" has no phrase after it`, {
         fix: 'if the "Cookie" Banner is visible, click the "Accept" Button',
       });
@@ -2247,7 +2301,18 @@ function parseSealed(sentence: string): Plan {
     if (a.verb === 'context' && i === parts.length - 1)
       throw new PbError('E_INPUT', `"${raw}" sets a context but no phrase follows it`);
     actions.push(a);
-    if (i) phrases.push({ kind: 'joiner', text: actions[i - 1].verb === 'context' ? ',' : 'then' });
+    if (i)
+      phrases.push({
+        kind: 'joiner',
+        text:
+          actions[i - 1].verb === 'repeat'
+            ? actions[i - 1].each!.context
+              ? ':'
+              : ','
+            : actions[i - 1].verb === 'context'
+              ? ','
+              : 'then',
+      });
     phrases.push(...phraseOf(a, raw));
   });
   return { sentence, actions, phrases, raw: { phrases: parts, joins } };

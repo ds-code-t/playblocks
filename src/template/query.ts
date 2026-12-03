@@ -116,6 +116,10 @@ export function rootNames(src: string): { name: string; indexed: boolean }[] {
         // can still start from root names.
         for (const s of n.steps?.slice(1) ?? []) if (s.type !== 'name') visit(s, true);
         return;
+      case 'variable':
+        // $current and $loop (a repeat's item and place) are read as variables in expressions.
+        if (root && (n.value === 'current' || n.value === 'loop')) out.set(`$${n.value}`, false);
+        return;
       case 'binary':
         visit(n.lhs as Node, root);
         visit(n.rhs, root);
@@ -166,7 +170,9 @@ export function rootNames(src: string): { name: string; indexed: boolean }[] {
 export function runQuery(src: string, input: Record<string, unknown>): unknown {
   const e = compileQuery(src);
   try {
-    const v = e.evaluate(input);
+    const vars: Record<string, unknown> = {};
+    for (const k of ['$current', '$loop']) if (k in input) vars[k.slice(1)] = input[k];
+    const v = Object.keys(vars).length ? e.evaluate(input, vars) : e.evaluate(input);
     return normalize(v);
   } catch (err) {
     const x = err as { message?: string };

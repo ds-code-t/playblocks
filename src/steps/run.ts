@@ -31,6 +31,7 @@ import {
   flowPage,
   flowParent,
   useTable,
+  useRow,
   onFlowStart,
   data,
   finishedStep,
@@ -386,9 +387,107 @@ export async function revealLocator(loc: Locator): Promise<void> {
   }
 }
 
+// ---------- repeat for every / any (Dan, 2026-12-03, locked) ----------
+
+/** The element the current item of a "repeat for ...:" with a colon scopes element queries to. */
+const eachRoot = new AsyncLocalStorage<{ page: Page; loc: Locator } | undefined>();
+
+function useEachRoot(ctx: RunCtx): void {
+  const r = eachRoot.getStore();
+  if (r && r.page === ctx.page) ctx.root = r.loc;
+}
+
+/** Run fn with element queries scoped to loc (the current item of a repeat with context). */
+export function eachScoped<T>(page: Page, loc: Locator, fn: () => T): T {
+  return eachRoot.run({ page, loc }, fn);
+}
+
+export interface EachOptions {
+  /** every: at least one item, else the step fails; any (the default): none is fine. */
+  need?: 'every' | 'any';
+  /** The current item becomes the context: its properties read directly, element queries search inside it. */
+  context?: boolean;
+}
+
+const toList = (v: unknown): unknown[] => (v === null || v === undefined ? [] : Array.isArray(v) ? v : [v]);
+
+/**
+ * The items a repeat goes through: a list as it is; a {{reference}}; a key or path of saved data
+ * ('buyers', 'order.lines'); or anything a get reads ("the "Order" Rows", "the "id" property from
+ * "{{data}}"", "the query "..." from ...", "\"x\" matching \"...\" from ..."). Elements come back as
+ * frozen copies, each with the live element it was copied from. The list is taken once, at the start.
+ */
+export async function itemsOf(
+  what: string | unknown[],
+  ctxIn?: RunCtx,
+): Promise<{ items: unknown[]; locs?: Locator[]; page?: Page }> {
+  if (Array.isArray(what)) return { items: what };
+  const src = what.trim().replace(/\[\[([\s\S]*?)\]\]/g, '$1');
+  if (/^\{\{[\s\S]*\}\}$/.test(src) && !/\}\}[\s\S]*\{\{/.test(src)) return { items: toList(resolve(src)) };
+  // A key or a path of saved data: a name with no quotes or spaces.
+  if (/^[A-Za-z_$][\w$.-]*(?:\[[^\]]*\])*(?:\.[\w$-]+)*$/.test(src)) {
+    const v = resolve(`{{${src}}}`);
+    if (v !== null && v !== undefined) return { items: toList(v) };
+  }
+  const plan = parseSentence(`get ${src}`);
+  const a = plan.actions[0];
+  if (plan.actions.length !== 1 || a.verb !== 'get' || !a.get)
+    throw new PbError('E_INPUT', `cannot read what to repeat for: ${what}`, {
+      fix: 'a list ({{orders}}), a saved key (buyers), elements (the "Order" Rows), or what a get reads',
+    });
+  const ctx = ctxIn ?? (await newCtx({}, info()));
+  const g = a.get;
+  if (g.from?.target && !g.items.length) {
+    const t = g.from.target;
+    if (!ctx.page) throw new PbError('E_STATE', 'repeating over elements needs a page');
+    const loc = await find('it' in t ? t : { ...t, every: true, ordinal: undefined }, ctx);
+    const items = await frozenCopies(loc);
+    const id = `e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    await loc.evaluateAll((els, k) => {
+      for (const [n, el] of els.entries()) el.setAttribute('data-pb-each', `${k}-${n}`);
+    }, id);
+    return {
+      items,
+      page: ctx.page,
+      locs: items.map((_, n) => ctx.page.locator(`[data-pb-each="${id}-${n}"]`)),
+    };
+  }
+  return { items: await runGet({ ...a, saveAs: '\u0000each' }, ctx, false) };
+}
+
+/**
+ * Run body once per item, in order (Dan, 2026-12-03, locked). Each pass saves the item as
+ * {{$current}} and its place as {{$loop}} (from 1). With context, a map's properties are also saved
+ * by name, and an element's queries search inside it. Gives back how many passes ran.
+ */
+export async function forEachItem(
+  what: string | unknown[],
+  o: EachOptions,
+  body: (item: unknown, loop: number) => unknown | Promise<unknown>,
+  ctx?: RunCtx,
+): Promise<number> {
+  const { items, locs, page } = await itemsOf(what, ctx);
+  const shown = typeof what === 'string' ? what : 'the list';
+  if (o.need === 'every' && !items.length)
+    throw new PbError('E_NOT_FOUND', `repeat for every ${shown}: there is nothing to repeat for`, {
+      fix: `repeat for any ${shown} allows none`,
+    });
+  for (let k = 0; k < items.length; k++) {
+    const item = items[k];
+    data.set('$current', item);
+    data.set('$loop', k + 1);
+    if (o.context && !locs && item && typeof item === 'object' && !Array.isArray(item))
+      useRow(item as Record<string, unknown>);
+    const go = () => body(item, k + 1);
+    if (o.context && locs && page) await eachScoped(page, locs[k], go);
+    else await go();
+  }
+  return items.length;
+}
+
 // ---------- running ----------
 
-interface RunCtx {
+export interface RunCtx {
   page: Page;
   mode: StepMode;
   timeout?: number;
@@ -1321,6 +1420,18 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       continue;
     }
     if (inIf && !active) continue;
+    if (a.verb === 'repeat') {
+      // The repeat covers the rest of the sentence: those phrases run once per item.
+      const rest = actions.slice(i + 1);
+      const e = a.each!;
+      await forEachItem(
+        e.what,
+        { need: e.need, context: e.context },
+        () => runActions(rest, { ...ctx, prev: undefined, root: eachRoot.getStore()?.loc ?? ctx.root }),
+        ctx,
+      );
+      return result;
+    }
     // "click X, then wait for the download / the request to ...": start waiting before the click.
     const after = actions[i + 1];
     if (
@@ -1488,7 +1599,7 @@ async function frozenCopies(loc: Locator): Promise<Record<string, unknown>[]> {
  * 2026-12-02, locked). Results come back as one flat list; each item's list is saved under its
  * own name (the match's name, the property's name) unless the step names a key.
  */
-async function runGet(a: StepAction, ctx: RunCtx): Promise<unknown[]> {
+async function runGet(a: StepAction, ctx: RunCtx, save = true): Promise<unknown[]> {
   const g = a.get!;
   let source: unknown;
   if (g.from?.target) {
@@ -1542,6 +1653,7 @@ async function runGet(a: StepAction, ctx: RunCtx): Promise<unknown[]> {
       named.push([name, found]);
     }
   }
+  if (!save) return all;
   if (a.saveAs !== undefined) saveIt(ctx, a, all);
   else for (const [name, found] of named) saveIt(ctx, { ...a, saveAs: name }, found);
   return all;
@@ -2211,11 +2323,13 @@ async function newCtx(
   const ctx: RunCtx = { page: page as Page, mode, timeout: opts.timeout, caller: data.scope, ti };
   if (opts.page) {
     registerTestSession(ti, opts.page);
+    useEachRoot(ctx);
     return ctx;
   }
   // Steps act in the browser in focus: the test's own page, or one a step opened. A sentence may
   // open its first browser itself.
   focusCtx(ctx);
+  useEachRoot(ctx);
   await watchPage(ti, ctx.page);
   void first; // a step with no browser either opens one (navigate, log in) or says so when it runs
   return ctx;

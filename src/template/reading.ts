@@ -21,6 +21,9 @@ const RECORD_FIELDS = new Set([
   '$parent',
   '$children',
   '$key',
+  // The current item of a repeat over a list, and its place from 1 (Dan, 2026-12-03, locked).
+  '$current',
+  '$loop',
 ]);
 
 const LITERAL = /^(?:-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|true|false|null)$/;
@@ -30,6 +33,9 @@ export function isExpression(src: string): boolean {
   const s = src.trim();
   if (!s) return false;
   if (LITERAL.test(s)) return true;
+  // A path that starts with a record field ({{$current.name}}, {{$loop}}) names that field.
+  const f = /^\$[A-Za-z_]\w*/.exec(s)?.[0];
+  if (f && RECORD_FIELDS.has(f) && /^(?:$|[.[])/.test(s.slice(f.length))) return false;
   // A path never starts with these; text that starts with a quote and goes on is an expression too.
   return /^[($[{"'`]/.test(s) && !/^`[^`]*`(?:$|[.[(])/.test(s);
 }

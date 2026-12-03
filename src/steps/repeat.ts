@@ -7,7 +7,7 @@
 import { data, step } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { resolve, truthy } from '../template/index.ts';
-import { pb } from './run.ts';
+import { eachScoped, itemsOf, pb } from './run.ts';
 import { currentSettings, type SettingsPatch, setSettings } from './settings.ts';
 import { currentScope, useRow } from '../data/index.ts';
 
@@ -26,6 +26,15 @@ export interface RepeatOptions {
    * reference ('buyers', '{{buyers}}'). Each pass reads that row's columns by name, and {{row}}.
    */
   forEveryRow?: Record<string, unknown>[] | string;
+  /**
+   * Repeat over any list (Dan, 2026-12-03, locked): a list, a {{reference}}, a saved key, elements
+   * ('the "Order" Rows') or what a get reads. forEvery needs at least one item; forAny allows none.
+   * Each pass saves {{$current}} and {{$loop}} (from 1).
+   */
+  forEvery?: unknown[] | string;
+  forAny?: unknown[] | string;
+  /** With forEvery / forAny: the current item is the context (a colon in a sentence). */
+  context?: boolean;
   /** Where the slot is checked: top (before each pass, the default) or bottom (after each pass). */
   check?: 'top' | 'bottom';
   /** The name the pass number is saved under, for the steps inside (default "pass"). */
@@ -68,12 +77,15 @@ async function holds(c: RepeatCondition): Promise<boolean> {
 
 function slotText(o: RepeatOptions): string {
   const c = o.while ?? o.until;
+  const over = o.forEvery ?? o.forAny;
   const what =
-    o.forEveryRow !== undefined
-      ? `for every row${typeof o.forEveryRow === 'string' ? ` of ${o.forEveryRow}` : ''}`
-      : o.times !== undefined
-        ? `${o.times} times`
-        : `${o.while !== undefined ? 'while' : 'until'} ${typeof c === 'function' ? 'the condition' : c}`;
+    over !== undefined
+      ? `for ${o.forEvery !== undefined ? 'every' : 'any'} ${typeof over === 'string' ? over : 'item of the list'}`
+      : o.forEveryRow !== undefined
+        ? `for every row${typeof o.forEveryRow === 'string' ? ` of ${o.forEveryRow}` : ''}`
+        : o.times !== undefined
+          ? `${o.times} times`
+          : `${o.while !== undefined ? 'while' : 'until'} ${typeof c === 'function' ? 'the condition' : c}`;
   return `repeat ${what}${o.check === 'bottom' ? ' (checked after each pass)' : ''}`;
 }
 
@@ -84,7 +96,7 @@ function slotText(o: RepeatOptions): string {
  */
 export async function repeat(
   slot: number | string | RepeatOptions,
-  fn: (it: { pass: number }) => unknown | Promise<unknown>,
+  fn: (it: { pass: number; item?: unknown }) => unknown | Promise<unknown>,
 ): Promise<number> {
   const o: RepeatOptions = typeof slot === 'object' ? slot : { times: slot };
   const kinds = [
@@ -92,6 +104,8 @@ export async function repeat(
     o.while !== undefined,
     o.until !== undefined,
     o.forEveryRow !== undefined,
+    o.forEvery !== undefined,
+    o.forAny !== undefined,
   ].filter(Boolean).length;
   let rows: Record<string, unknown>[] | undefined;
   if (o.forEveryRow !== undefined) {
@@ -109,11 +123,22 @@ export async function repeat(
       );
     rows = r as Record<string, unknown>[];
   }
+  let list: Awaited<ReturnType<typeof itemsOf>> | undefined;
+  const over = o.forEvery ?? o.forAny;
+  if (over !== undefined) {
+    list = await itemsOf(over);
+    if (o.forEvery !== undefined && !list.items.length)
+      throw new PbError(
+        'E_NOT_FOUND',
+        `repeat for every ${typeof over === 'string' ? over : 'item of the list'}: there is nothing to repeat for`,
+        { fix: 'forAny allows none' },
+      );
+  }
   if (kinds !== 1)
     throw new PbError('E_INPUT', 'repeat takes one of: a number of times, while, until, or forEveryRow', {
-      fix: "repeat(3, ...), repeat({ while: 'the \"Next\" Button is enabled' }, ...), repeat({ until: '{{done}}' }, ...)",
+      fix: "repeat(3, ...), repeat({ while: 'the \"Next\" Button is enabled' }, ...), repeat({ forAny: '{{orders}}' }, ...)",
     });
-  let left: number | undefined = rows?.length;
+  let left: number | undefined = rows?.length ?? list?.items.length;
   if (o.times !== undefined) {
     const n = Number(typeof o.times === 'string' ? resolve(o.times) : o.times);
     if (!Number.isFinite(n))
@@ -154,8 +179,24 @@ export async function repeat(
       // Passes share the repeat's own scope, so a value saved in one pass is seen by the next pass
       // and by the condition; nothing leaks out to the caller once the repeat ends.
       data.set(counter, pass);
-      if (rows) useRow(rows[pass - 1] ?? {}, currentScope());
-      await fn({ pass });
+      if (rows) {
+        data.set('$current', rows[pass - 1]);
+        data.set('$loop', pass);
+        useRow(rows[pass - 1] ?? {}, currentScope());
+      }
+      if (list) {
+        const item = list.items[pass - 1];
+        data.set('$current', item);
+        data.set('$loop', pass);
+        if (o.context && !list.locs && item && typeof item === 'object' && !Array.isArray(item))
+          useRow(item as Record<string, unknown>, currentScope());
+        if (o.context && list.locs && list.page) {
+          await eachScoped(list.page, list.locs[pass - 1], () => fn({ pass, item }));
+          if (bottom && !(await go())) break;
+          continue;
+        }
+      }
+      await fn({ pass, item: list?.items[pass - 1] ?? rows?.[pass - 1] });
       if (bottom && !(await go())) break;
     }
     return pass;
