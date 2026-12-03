@@ -19,6 +19,12 @@ export interface SuiteDefinition {
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** The names of the suites in the data tree. */
+export function suiteNames(cwd: string): string[] {
+  const all = resolve('{{data:suites}}', { cwd });
+  return all && typeof all === 'object' && !Array.isArray(all) ? Object.keys(all).sort() : [];
+}
+
 /** The suite's definition from the data tree. */
 export function suiteDefinition(cwd: string, name: string): SuiteDefinition {
   const v = resolve(`{{data:suites.\`${name.replace(/`/g, '')}\`}}`, { cwd }) as SuiteDefinition | null;

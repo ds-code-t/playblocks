@@ -102,6 +102,7 @@
     step: 'Run one sentence inline and use what it returns.',
     mixed: 'Text with references inside it.',
     source: 'A value from a source (env, secret, config).',
+    expr: 'Raw JSONata, passed exactly as written: no automatic backticks, no positions, no path reading.',
   };
   const OPTION_HELP = {
     layers:
@@ -190,6 +191,7 @@
               ['live', 'text as a variable (live)'],
               ['value', 'value'],
               ['ref', 'reference (name or query)'],
+              ['expr', 'expression (raw JSONata)'],
               ['file', 'file'],
               ['key', 'key'],
               ['page', 'the page as data'],
@@ -253,8 +255,8 @@
               : ''
           }
           ${
-            ['ref', 'key', 'page', 'step', 'source'].includes(st.kind)
-              ? html`<label>${st.kind === 'ref' ? 'Name or query' : st.kind === 'page' ? 'Query' : st.kind === 'step' ? 'Sentence' : 'Key'}
+            ['ref', 'key', 'page', 'step', 'source', 'expr'].includes(st.kind)
+              ? html`<label>${st.kind === 'ref' ? 'Name or query' : st.kind === 'page' || st.kind === 'expr' ? 'Query' : st.kind === 'step' ? 'Sentence' : 'Key'}
                 <input id="pill-value" spellcheck="false" .value=${live(st.base ?? '')} @input=${(e) => {
                   st.base = e.target.value;
                   sync();
@@ -400,7 +402,7 @@
               : ''
           }
           ${
-            !['plain', 'live', 'value', 'mixed', 'file', 'page'].includes(st.kind)
+            !['plain', 'live', 'value', 'mixed', 'file', 'page', 'expr'].includes(st.kind)
               ? html`<fieldset id="pill-defaults"><legend>Defaults</legend>
                 <label>When missing or null <input id="pill-def" .value=${live(st.def ?? '')} @input=${(
                   e,
@@ -985,6 +987,142 @@
     if (next) fresh.nextConnection.connect(next);
   };
   menu('pb_add_phrase', 'Add a phrase', ['pb_phrase'], (b) => b.addPhrase_(), 0);
+  // "If it fails" on every step, hidden while it is "stop the test" (a label shows otherwise).
+  // The block's data changed: Save sees it (its signature differs), so nothing else is needed.
+  const changed = (b) => b.render?.();
+  for (const [v, label] of [
+    ['stop', 'If it fails: stop the test'],
+    ['soft', 'If it fails: keep going but mark it failed'],
+    ['ignore', 'If it fails: keep going and ignore it'],
+  ])
+    menu(
+      `pb_fails_${v}`,
+      label,
+      ['pb_step', 'pb_phrase', 'pb_log'],
+      (b) => {
+        window.pbBlocks.setFails(b, v);
+        changed(b);
+      },
+      3,
+    );
+  // "True when" on the if block: shown only when changed.
+  for (const [v, label] of [
+    ['', 'True when: as written'],
+    ['isTrue', 'True when: is true'],
+    ['hasValue', 'True when: has a value'],
+    ['hasNoValue', 'True when: has no value'],
+    ['works', 'True when: it works'],
+  ])
+    menu(
+      `pb_when_${v || 'written'}`,
+      label,
+      ['pb_if'],
+      (b) => {
+        window.pbBlocks.setTrueWhen(b, v);
+        changed(b);
+      },
+      3,
+    );
+  menu('pb_table_edit', 'Edit table…', ['pb_table'], (b) => editTable(b), 0);
+  menu(
+    'pb_pattern_add',
+    'Add its patterns to the library',
+    ['pb_phrase'],
+    async (b) => {
+      const items = b
+        .readActions_()
+        .filter((a) => a.verb === 'get')
+        .flatMap((a) => a.get.items)
+        .filter((x) => 'match' in x && x.pattern);
+      if (!items.length) return status('This step has no typed pattern to add', true);
+      try {
+        for (const x of items) await call('keys.write', { path: `patterns.${x.match}`, value: x.pattern });
+        status(`Added to the pattern library: ${items.map((x) => x.match).join(', ')}`);
+      } catch (e) {
+        status(`${e.message} (the library is data/patterns.yaml)`, true);
+      }
+    },
+    3,
+  );
+
+  /** The table editor: add, insert and remove rows and columns, flip the header, special values. */
+  function editTable(b) {
+    const d = window.pbBlocks.getData(b);
+    let rows = window.pbBlocks.decodeRows(d.rows ?? [['name'], ['']]).map((r) => [...r]);
+    let header = d.header === 'side' ? 'side' : 'top';
+    const width = () => Math.max(1, ...rows.map((r) => r.length));
+    const shown = (v) => (v === undefined ? '' : v === null ? 'null' : v === '' ? 'empty' : String(v));
+    const special = (v) => v === null || v === '';
+    const redraw = () =>
+      draw(
+        html`<p class="muted">A blank cell means nothing at all: nothing is saved for it. Null and empty text are special values (they look different).</p>
+          <label>Names <select id="table-header" @change=${(e) => {
+            header = e.target.value;
+            redraw();
+          }}><option value="top" ?selected=${header === 'top'}>along the top</option><option value="side" ?selected=${header === 'side'}>down the side</option></select></label>
+          <table class="grid" id="table-grid"><tbody>${rows.map(
+            (r, i) =>
+              html`<tr>${Array.from({ length: width() }, (_, c) => {
+                const v = r[c];
+                const isName = header === 'top' ? i === 0 : c === 0;
+                return html`<td class=${isName ? 'name' : special(v) ? 'special' : ''}>${
+                  special(v)
+                    ? html`<span class="pill-special" title="a special value">${shown(v)}</span><button type="button" title="Make it blank" @click=${() => {
+                        r[c] = undefined;
+                        redraw();
+                      }}>×</button>`
+                    : html`<input data-r=${i} data-c=${c} .value=${live(v === undefined ? '' : String(v))} @input=${(
+                        e,
+                      ) => {
+                        r[c] = e.target.value === '' ? undefined : e.target.value;
+                      }}><button type="button" title="null" @click=${() => {
+                        r[c] = null;
+                        redraw();
+                      }}>∅</button><button type="button" title="empty text" @click=${() => {
+                        r[c] = '';
+                        redraw();
+                      }}>""</button>`
+                }</td>`;
+              })}<td><button type="button" title="Insert a row below" @click=${() => {
+                rows.splice(i + 1, 0, []);
+                redraw();
+              }}>+ row</button><button type="button" title="Remove this row" ?disabled=${rows.length < 2} @click=${() => {
+                rows.splice(i, 1);
+                redraw();
+              }}>− row</button></td></tr>`,
+          )}<tr>${Array.from(
+            { length: width() },
+            (_, c) =>
+              html`<td><button type="button" title="Insert a column after" @click=${() => {
+                for (const r of rows) r.splice(c + 1, 0, undefined);
+                rows[0][c + 1] = rows[0][c + 1] ?? '';
+                redraw();
+              }}>+ col</button><button type="button" title="Remove this column" ?disabled=${width() < 2} @click=${() => {
+                for (const r of rows) r.splice(c, 1);
+                redraw();
+              }}>− col</button></td>`,
+          )}</tr></tbody></table>`,
+        $('#table-body'),
+      );
+    redraw();
+    $('#table-dialog').showModal();
+    $('#table-dialog').onclose = () => {
+      if ($('#table-dialog').returnValue !== 'ok') return;
+      // Trailing blanks at the end of a row are dropped; the header row keeps its width.
+      rows = rows.map((r) => {
+        const out = Array.from(r);
+        while (out.length && out.at(-1) === undefined) out.pop();
+        return out;
+      });
+      const next = { ...window.pbBlocks.getData(b), rows: window.pbBlocks.encodeRows(rows) };
+      if (header === 'side') next.header = 'side';
+      else delete next.header;
+      window.pbBlocks.setData(b, next);
+      b.setFieldValue(window.pbBlocks.tablePreview(rows, next.header), 'PREVIEW');
+      changed(b);
+    };
+  }
+  window.pbEditTable = editTable;
   menu(
     'pb_show_run',
     'Show what it runs',
@@ -1425,6 +1563,30 @@
         ? html`${files.map((f) => html`<li><a href="#" data-file=${f}>${f}</a></li>`)}`
         : html`<li class="muted">no specs</li>`,
       $('#file-list'),
+    );
+  }
+  async function listSuites() {
+    let suites = [];
+    try {
+      // A list result comes back as the list itself.
+      suites = await call('suite.list');
+    } catch {}
+    draw(
+      suites.length
+        ? html`${suites.map(
+            (n) =>
+              html`<li>${n} <button type="button" data-suite=${n} title="Run each test of this suite on its own" @click=${async () => {
+                status(`Running the suite ${n}…`);
+                try {
+                  const [r] = await call('suite.run', { name: n });
+                  status(`Suite ${n}: ${r.passed} passed, ${r.failed} failed (${r.ms} ms)`);
+                } catch (e) {
+                  status(e.message, true);
+                }
+              }}>Run</button></li>`,
+          )}`
+        : html`<li class="muted">no suites (data/suites/)</li>`,
+      $('#suite-list'),
     );
   }
   async function open(file, quiet = false) {
@@ -2135,6 +2297,7 @@
     })
     .catch(() => {})
     .then(listFiles)
+    .then(listSuites)
     .then(sessions)
     .then(() => {
       document.body.dataset.ready = '1';
@@ -2142,5 +2305,5 @@
       if (file) return open(file);
     })
     .catch((e) => status(e.message, true));
-  window.pbApp = { open, save, currentModel, listFiles };
+  window.pbApp = { open, save, currentModel, listFiles, listSuites };
 })();

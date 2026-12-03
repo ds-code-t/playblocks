@@ -229,9 +229,17 @@
       out.base = ic;
       out.ignoreCase = true;
     } else out.base = base;
-    // A raw expression (it starts with a parenthesis) stays as typed.
-    if (!out.pick && !wraps.length && !ic && base.startsWith('(') && closing(base, 0) === base.length - 1)
-      out.raw = true;
+    // A raw expression (it starts with a parenthesis) stays as typed: the expression pill.
+    if (
+      !out.pick &&
+      !wraps.length &&
+      !ic &&
+      !out.layers &&
+      !hasWrappers(out) &&
+      base.startsWith('(') &&
+      closing(base, 0) === base.length - 1
+    )
+      return { kind: 'expr', base };
     if (!/^[A-Za-z_$`][\w.`$ -]*$/.test(out.base.replace(/`[^`]*`/g, 'x')) || /[[(=<>!+*/&]/.test(out.base))
       out.query = true;
     return out;
@@ -279,6 +287,11 @@
         return `{{file:${p.path ?? ''}${p.reach ? `#${p.reach}` : ''}}}`;
       case 'page':
         return `{{page: ${(p.base ?? '').trim()}}}`;
+      case 'expr': {
+        // Raw JSONata, exactly as written; text that would read as a path gets parentheses.
+        const x = (p.base ?? '').trim();
+        return `{{${/^[($[{"'`]/.test(x) ? x : `(${x})`}}}`;
+      }
       case 'key':
       case 'step':
         return `{{${p.kind}:${defaults(p, (p.base ?? '').trim())}}}`;

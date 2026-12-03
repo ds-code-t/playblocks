@@ -504,7 +504,7 @@ Every phrase returns a light record, the full result kept until the next phrase 
 
 Tables (blank cells save nothing, special values are their own pills, headers along the top or down the side, a save-table step), long text literal by default with encoding settings, tests run once for each row of a table, and suites (each test run as its own clean test).
 
-### Phase 34: The Workbench
+### Phase 34: The Workbench (done)
 
 Blocks for all of it: pill dropdowns that write `$` functions, the raw JSONata pill, the hidden "if it fails" setting, the log container, the if block's "true when", the table block, the get block, and suites.
 

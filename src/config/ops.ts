@@ -1,7 +1,7 @@
 import { defineOp, type OpDef } from '../registry/index.ts';
 import { showConfig } from './project.ts';
 import { runTests } from './runner.ts';
-import { runSuite, suiteDefinition, suiteGrep } from './suite.ts';
+import { runSuite, suiteDefinition, suiteGrep, suiteNames } from './suite.ts';
 
 export const configShow = defineOp({
   name: 'config.show',
@@ -71,4 +71,14 @@ export const suiteShow = defineOp({
   },
 });
 
-export const ops: OpDef[] = [configShow, testRun, suiteRun, suiteShow];
+export const suiteList = defineOp({
+  name: 'suite.list',
+  summary: 'The suites in the data tree (data/suites/)',
+  tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  params: {},
+  run(_i: Record<string, never>, ctx) {
+    return suiteNames(ctx.cwd);
+  },
+});
+
+export const ops: OpDef[] = [configShow, testRun, suiteRun, suiteShow, suiteList];

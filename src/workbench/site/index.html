@@ -28,7 +28,8 @@
   </div>
 </header>
 <div id="layout">
-  <nav id="files" aria-label="Spec files"><h2>Specs</h2><ul id="file-list"></ul></nav>
+  <nav id="files" aria-label="Spec files"><h2>Specs</h2><ul id="file-list"></ul>
+    <h2>Suites <span class="info" title="A suite is a list of tests picked by name, tag or folder (data/suites/). Running it runs each test on its own, grouped under one run.">ⓘ</span></h2><ul id="suite-list"></ul></nav>
   <main>
     <div id="replay" hidden>
       <button type="button" id="replay-first" title="First">⏮</button>
@@ -82,6 +83,9 @@
   <div id="query-ws"></div>
   <p><code id="query-text"></code> <span id="query-note" class="muted"></span></p>
   <menu><button type="button" id="query-check">Check on the session</button><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok">OK</button></menu></form></dialog>
+<dialog id="table-dialog"><form method="dialog"><h3>Table</h3>
+  <div id="table-body"></div>
+  <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok" id="table-ok">OK</button></menu></form></dialog>
 <dialog id="pill-dialog"><form method="dialog"><h3>Value</h3>
   <div id="pill-body"></div>
   <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok" id="pill-ok">OK</button></menu></form></dialog>

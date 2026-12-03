@@ -363,3 +363,14 @@ Output: a short write-up of what pickleball had, what PlayBlocks already covers,
 - Suites live in the data tree (`data/suites/<name>.yaml`: `tests` by title, `tags`, `folders` inside the test folder); a test is in the suite when any of them picks it (one Playwright grep). The launch record names the suite (`suite` in launch.json); the dashboard's grouping under a suite comes with the Workbench work.
 - Value checks (`ensure "{{a}}" equals "x"`) no longer need a browser.
 
+## Combined build, Phase 34 (judgment calls for Dan)
+
+- "If it fails" is changed from the block's right-click menu (three items), not a dropdown on the block, so the default stays invisible; a label appears on the block when it is soft or ignore. On a step it is written as the sentence's `softly ` / `try to ` prefix; on a log container as `ifItFails`. Calls to the project's own functions (the call block) don't have it yet: they would need a wrapper (`await log('...', () => fn(), { ifItFails })`); say if you want that.
+- "True when" has a fifth choice, "as written": an if condition typed as plain JavaScript (`if (x > 3)`) keeps JavaScript's own truthiness. New if blocks start "as written"; choosing "is true" writes `isTrue(...)` (the false-values rule). Say if new if blocks should start on "is true" instead.
+- The table block saves its table under a key (`save table as`), by the normal save rules. A step's own data table (a table handed to a project step rather than saved) is not a block yet; `pb(sentence, { with: { table: table([...]) } })` written in code is kept as a step with options.
+- In the table editor, typed cells are text (a number typed is the text "3"); numbers and true/false keep their type when they come from code. Special values are null and empty text; a blank cell is written as a hole (`["Bo", , ""]`), and trailing blanks are dropped.
+- The log container's name option (`name`, its record) and saving its true/false (`const ok = await log(...)`) are kept when present in code but have no field on the block.
+- "Add its patterns to the library" uses `keys.write`, so `data/patterns.yaml` (or another file with the `patterns` key) must exist; the error says so otherwise.
+- The suite list runs a suite from the Workbench; the dashboard does not group launches by suite yet (the launch record names it).
+- Get rows edit only gets that read from a value (or "it"); a get from elements opens as a phrase kept as typed.
+

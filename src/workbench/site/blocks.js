@@ -15,6 +15,8 @@ window.pbBlocks = (() => {
     if: 50,
     data: 330,
     code: 0,
+    log: 190,
+    table: 330,
   };
   /**
    * A block's title is never blank (new call 2): the comment above the code, else the function's
@@ -137,6 +139,41 @@ window.pbBlocks = (() => {
       colour: COLORS.if,
     },
     {
+      type: 'pb_log',
+      message0: 'log %1 when done %2 if it fails %3',
+      args0: [
+        { type: 'field_input', name: 'MESSAGE', text: 'Checking out' },
+        { type: 'field_input', name: 'DONE', text: '' },
+        { type: 'field_input', name: 'FAILED', text: '' },
+      ],
+      message1: '%1',
+      args1: [{ type: 'input_statement', name: 'BODY' }],
+      previousStatement: null,
+      nextStatement: null,
+      colour: COLORS.log,
+    },
+    {
+      type: 'pb_table',
+      message0: 'save table as %1 %2 %3',
+      args0: [
+        { type: 'field_input', name: 'NAME', text: 'rows' },
+        {
+          type: 'field_dropdown',
+          name: 'TO',
+          options: [
+            ['(this step)', ''],
+            ['to the parent step', 'parent step'],
+            ['to the test', 'test'],
+            ['to the run', 'run'],
+          ],
+        },
+        { type: 'field_label_serializable', name: 'PREVIEW', text: '' },
+      ],
+      previousStatement: null,
+      nextStatement: null,
+      colour: COLORS.table,
+    },
+    {
       type: 'pb_data',
       message0: '%1 %2 %3',
       args0: [
@@ -179,6 +216,10 @@ window.pbBlocks = (() => {
     pb_loop: 'Repeat the steps inside.',
     pb_if: 'Run the steps inside only when the condition holds; else the other ones.',
     pb_data: 'A value written in the spec (JSON, XML or YAML): right-click to edit it.',
+    pb_log:
+      'A log container: steps inside it, a message when it starts, one when it finishes and one if it fails. It gives back true or false; right-click for "if it fails".',
+    pb_table:
+      'A table saved by the normal save rules (each row one entry). A blank cell saves nothing; null and empty text are special values. Right-click: Edit table…',
   };
   for (const d of defs) if (!d.tooltip && BLOCK_HELP[d.type]) d.tooltip = BLOCK_HELP[d.type];
   B.defineBlocksWithJsonArray(defs);
@@ -239,6 +280,12 @@ window.pbBlocks = (() => {
     ],
     ['save the element', 'save', () => ({ verb: 'save', target: EL('Text'), saveAs: 'value' })],
     ['save the value', 'savevalue', () => ({ verb: 'save', value: '', saveAs: 'value' })],
+    ['save it (the phrase before)', 'saveit', () => ({ verb: 'save', fromIt: true, saveAs: 'value' })],
+    [
+      'get',
+      'get',
+      () => ({ verb: 'get', get: { items: [{ match: 'name', pattern: '' }], from: { value: '' } } }),
+    ],
     [
       'insert into',
       'insert',
@@ -267,7 +314,9 @@ window.pbBlocks = (() => {
     if (a.verb === 'call') return a.place === 'app' ? 'call' : null;
     if (a.verb === 'navigate') return a.place ? null : 'navigate';
     if (a.verb === 'assert') return a.expect === 'compare' ? `${a.check}value` : a.check;
+    if (a.verb === 'get') return a.get?.from?.target || !a.get?.items?.length ? null : 'get';
     if (a.verb === 'save') {
+      if (a.fromIt) return 'saveit';
       const m = a.saveHow?.mode;
       if (m === 'insert') return 'insert';
       if (m === 'overwrite') return 'overwritevalue';
@@ -419,6 +468,133 @@ window.pbBlocks = (() => {
     return b.text_ ?? '';
   }
 
+  // ---- get: what to collect, written as the sentence says it ----
+  const QV = '"((?:[^"\\\\]|\\\\.)*)"';
+  const unq = (x) => x.replace(/\\(.)/g, '$1');
+  const qq = (x) => `"${String(x).replace(/["\\]/g, '\\$&')}"`;
+  function getItemsText(items) {
+    return items
+      .map((x) =>
+        'match' in x
+          ? x.pattern === undefined
+            ? `the ${qq(x.match)} pattern`
+            : `${qq(x.match)} matching ${qq(x.pattern)}`
+          : 'property' in x
+            ? `the ${qq(x.property)} property`
+            : `the query ${qq(x.query)}`,
+      )
+      .join(', ');
+  }
+  /** The items typed in a get row, or undefined when one can't be read (the old ones stay). */
+  function parseGetItems(text) {
+    const parts = window.pbPills.splitArgs(text);
+    const out = [];
+    for (const p of parts) {
+      let m;
+      if ((m = new RegExp(`^${QV}\\s+matching\\s+${QV}$`, 'i').exec(p)))
+        out.push({ match: unq(m[1]), pattern: unq(m[2]) });
+      else if ((m = new RegExp(`^the\\s+${QV}\\s+pattern$`, 'i').exec(p))) out.push({ match: unq(m[1]) });
+      else if ((m = new RegExp(`^the\\s+${QV}\\s+propert(?:y|ies)$`, 'i').exec(p)))
+        out.push({ property: unq(m[1]) });
+      else if ((m = new RegExp(`^the\\s+query\\s+${QV}$`, 'i').exec(p))) out.push({ query: unq(m[1]) });
+      else return undefined;
+    }
+    return out.length ? out : undefined;
+  }
+
+  // ---- "if it fails" (hidden while it is "stop the test") and "true when" on the if block ----
+  const FAILS = {
+    soft: '⚠ if it fails: keep going, marked failed',
+    ignore: '↷ if it fails: ignore it (true or false)',
+  };
+  /** Show or hide the small label that says a block does not stop the test when it fails. */
+  function showFails(b) {
+    const v = getData(b).ifItFails;
+    let inp = b.getInput('FAILS');
+    if (!v || !FAILS[v]) {
+      if (inp) b.removeInput('FAILS');
+      return;
+    }
+    if (!inp) inp = b.appendDummyInput('FAILS');
+    if (!b.getField('FAILSLABEL')) inp.appendField(new B.FieldLabelSerializable(''), 'FAILSLABEL');
+    b.setFieldValue(FAILS[v], 'FAILSLABEL');
+  }
+  function setFails(b, v) {
+    const d = getData(b);
+    if (v && v !== 'stop') d.ifItFails = v;
+    else delete d.ifItFails;
+    setData(b, d);
+    showFails(b);
+    b.render?.();
+  }
+  const TRUE_WHEN = {
+    isTrue: 'true when: is true',
+    hasValue: 'true when: has a value',
+    hasNoValue: 'true when: has no value',
+    works: 'true when: it works',
+  };
+  /** isTrue(x) / hasValue(x) / hasNoValue(x) / await works(() => x) -> [setting, x]. */
+  function readCond(cond) {
+    const c = cond.trim();
+    let m = /^(isTrue|hasValue|hasNoValue)\(([\s\S]*)\)$/.exec(c);
+    if (m && balanced(m[2])) return [m[1], m[2].trim()];
+    m = /^await\s+works\(\s*(?:async\s*)?\(\s*\)\s*=>\s*([\s\S]*)\)$/.exec(c);
+    if (m && balanced(m[1])) return ['works', m[1].trim()];
+    return ['', cond];
+  }
+  function writeCond(how, inner) {
+    if (how === 'works') return `await works(() => ${inner})`;
+    return how ? `${how}(${inner})` : inner;
+  }
+  function balanced(t) {
+    let depth = 0;
+    let q = '';
+    for (let i = 0; i < t.length; i++) {
+      const ch = t[i];
+      if (q) {
+        if (ch === '\\') i++;
+        else if (ch === q) q = '';
+        continue;
+      }
+      if (ch === '"' || ch === "'" || ch === '`') q = ch;
+      else if ('([{'.includes(ch)) depth++;
+      else if (')]}'.includes(ch) && --depth < 0) return false;
+    }
+    return depth === 0 && !q;
+  }
+  function showTrueWhen(b) {
+    const v = getData(b).trueWhen;
+    let inp = b.getInput('WHEN');
+    if (!v) {
+      if (inp) b.removeInput('WHEN');
+      return;
+    }
+    if (!inp) {
+      inp = b.appendDummyInput('WHEN');
+      b.moveInputBefore('WHEN', 'BODY');
+    }
+    if (!b.getField('WHENLABEL')) inp.appendField(new B.FieldLabelSerializable(''), 'WHENLABEL');
+    b.setFieldValue(TRUE_WHEN[v], 'WHENLABEL');
+  }
+  function setTrueWhen(b, v) {
+    const d = getData(b);
+    if (v) d.trueWhen = v;
+    else delete d.trueWhen;
+    setData(b, d);
+    showTrueWhen(b);
+    b.render?.();
+  }
+
+  // ---- tables: rows of cells; a blank cell is nothing, null and empty text are special values ----
+  function tablePreview(rows, header) {
+    const r = rows ?? [];
+    const cols = Math.max(0, ...r.map((x) => x.length));
+    const names = header === 'side' ? r.map((x) => x[0]) : (r[0] ?? []);
+    const shown = names.map((x) => (x === undefined ? '?' : String(x))).join(' | ');
+    const count = header === 'side' ? Math.max(0, cols - 1) : Math.max(0, r.length - 1);
+    return `[ ${shown} ] ${count} row${count === 1 ? '' : 's'}${header === 'side' ? ' (names down the side)' : ''}`;
+  }
+
   B.Blocks.pb_phrase = {
     init() {
       this.actions_ = [{ verb: 'click', target: EL('Button', 'Save') }];
@@ -530,6 +706,12 @@ window.pbBlocks = (() => {
       if (f('TO') !== undefined) {
         if (f('TO')) out.saveTo = f('TO');
         else delete out.saveTo;
+      }
+      if (a.verb === 'get') {
+        const items = parseGetItems(f('WHAT') ?? '');
+        const from = f('FROM') ?? '';
+        out.get = { items: items ?? a.get.items, ...(from ? { from: { value: from } } : {}) };
+        if (!out.saveAs) delete out.saveAs;
       }
       return out;
     },
@@ -833,7 +1015,8 @@ window.pbBlocks = (() => {
               row.appendField('to');
               text('VAL', a.value);
             } else {
-              if (a.target) el('', a.target);
+              if (a.fromIt) row.appendField('it (the phrase before)');
+              else if (a.target) el('', a.target);
               else text('VAL', a.value);
               row.appendField('as');
               // The key-name pill, with how it saves and its rules beside it.
@@ -843,6 +1026,15 @@ window.pbBlocks = (() => {
             drop('TO', SAVE_TO, a.saveTo ?? '');
             break;
           }
+          case 'get':
+            // What to collect, as the sentence says it; where from; the key (blank: each its own name).
+            row.appendField(new B.FieldTextInput(getItemsText(a.get?.items ?? [])), `${p}_WHAT`);
+            row.appendField('from');
+            pill('FROM', a.get?.from?.value ?? '');
+            row.appendField('as');
+            pill('AS', a.saveAs ?? '');
+            drop('TO', SAVE_TO, a.saveTo ?? '');
+            break;
           case 'run':
             // Run and come back (decision 18): what to run, and an optional input.
             pill('VAL', a.value);
@@ -864,6 +1056,7 @@ window.pbBlocks = (() => {
         // A row rebuilt because the person changed it is not "untouched".
         this.initial_[i] = i === changed ? '' : JSON.stringify(this.fieldValues_(i));
       });
+      showFails(this);
       if (this.rendered) this.render();
     },
   };
@@ -966,6 +1159,11 @@ window.pbBlocks = (() => {
   };
 
   const getData = (b) => (b.data ? JSON.parse(b.data) : {});
+  // Block data is JSON, which has no undefined: a blank cell is kept as { blank: true }.
+  const encodeRows = (rows) =>
+    (rows ?? []).map((r) => Array.from(r, (v) => (v === undefined ? { blank: true } : v)));
+  const decodeRows = (rows) =>
+    (rows ?? []).map((r) => r.map((v) => (v && typeof v === 'object' && v.blank ? undefined : v)));
   const setData = (b, d) => {
     b.data = JSON.stringify(d);
   };
@@ -995,6 +1193,8 @@ window.pbBlocks = (() => {
         b.setFieldValue(m.title, 'TITLE');
         break;
       case 'step':
+        extra.ifItFails = m.ifItFails;
+        extra.opts = m.opts;
         if (phrase) {
           b.loadExtraState({ actions: phrase.actions, joins: phrase.raw?.joins ?? [] });
           extra.sentence = m.sentence;
@@ -1024,9 +1224,27 @@ window.pbBlocks = (() => {
         b.setFieldValue(m.keyword, 'KEYWORD');
         b.setFieldValue(m.head_, 'HEAD');
         break;
-      case 'if':
-        b.setFieldValue(m.cond, 'COND');
+      case 'if': {
+        const [how, inner] = readCond(m.cond);
+        b.setFieldValue(inner, 'COND');
+        extra.trueWhen = how || undefined;
         extra.hasElse = !!m.else;
+        break;
+      }
+      case 'log':
+        b.setFieldValue(m.message, 'MESSAGE');
+        b.setFieldValue(m.done ?? '', 'DONE');
+        b.setFieldValue(m.failed ?? '', 'FAILED');
+        extra.ifItFails = m.ifItFails;
+        extra.name = m.name;
+        extra.saveAs = m.saveAs;
+        break;
+      case 'table':
+        b.setFieldValue(m.saveAs, 'NAME');
+        b.setFieldValue(m.saveTo ?? '', 'TO');
+        b.setFieldValue(tablePreview(m.rows, m.header), 'PREVIEW');
+        extra.rows = encodeRows(m.rows);
+        extra.header = m.header;
         break;
       case 'data':
         b.setFieldValue(m.format, 'FORMAT');
@@ -1040,6 +1258,8 @@ window.pbBlocks = (() => {
         break;
     }
     setData(b, extra);
+    if (extra.ifItFails) showFails(b);
+    if (extra.trueWhen) showTrueWhen(b);
     if (m.body) connectList(ws, b.getInput('BODY').connection, m.body);
     if (m.kind === 'if' && m.else) connectList(ws, b.getInput('ELSE').connection, m.else);
     for (const d of b.getDescendants(false)) d.initSvg();
@@ -1090,6 +1310,8 @@ window.pbBlocks = (() => {
           kind: 'step',
           sentence: d.sentence ?? '',
           ...(d.saveAs ? { saveAs: d.saveAs } : {}),
+          ...(d.ifItFails ? { ifItFails: d.ifItFails } : {}),
+          ...(d.opts ? { opts: d.opts } : {}),
           phrase: {
             actions: d.phrase?.actions ?? [],
             raw: d.phrase?.raw ?? { phrases: [], joins: [] },
@@ -1103,6 +1325,8 @@ window.pbBlocks = (() => {
           kind: 'step',
           sentence: f('SENTENCE'),
           ...(f('SAVEAS') ? { saveAs: f('SAVEAS') } : {}),
+          ...(d.ifItFails ? { ifItFails: d.ifItFails } : {}),
+          ...(d.opts ? { opts: d.opts } : {}),
         });
       case 'pb_group':
         return keep({
@@ -1130,9 +1354,28 @@ window.pbBlocks = (() => {
         });
       case 'pb_loop':
         return keep({ kind: 'loop', keyword: f('KEYWORD'), head_: f('HEAD'), body: body() });
+      case 'pb_log':
+        return keep({
+          kind: 'log',
+          message: f('MESSAGE'),
+          ...(f('DONE') ? { done: f('DONE') } : {}),
+          ...(f('FAILED') ? { failed: f('FAILED') } : {}),
+          ...(d.ifItFails ? { ifItFails: d.ifItFails } : {}),
+          ...(d.name ? { name: d.name } : {}),
+          ...(d.saveAs ? { saveAs: d.saveAs } : {}),
+          body: body(),
+        });
+      case 'pb_table':
+        return keep({
+          kind: 'table',
+          saveAs: f('NAME'),
+          ...(f('TO') ? { saveTo: f('TO') } : {}),
+          ...(d.header === 'side' ? { header: 'side' } : {}),
+          rows: decodeRows(d.rows ?? [['name'], ['']]),
+        });
       case 'pb_if': {
         const elseFirst = b.getInputTargetBlock('ELSE');
-        const m = { kind: 'if', cond: f('COND'), body: body() };
+        const m = { kind: 'if', cond: writeCond(d.trueWhen, f('COND')), body: body() };
         if (elseFirst || d.hasElse) m.else = listFrom(elseFirst);
         return keep(m);
       }
@@ -1445,6 +1688,8 @@ window.pbBlocks = (() => {
       'pb_call',
       'pb_loop',
       'pb_if',
+      'pb_log',
+      'pb_table',
       'pb_data',
       'pb_code',
     ].map((type) => ({ kind: 'block', type })),
@@ -1465,5 +1710,11 @@ window.pbBlocks = (() => {
     pillKind,
     pillTextOf: textOf,
     MENU,
+    setFails,
+    setTrueWhen,
+    TRUE_WHEN,
+    tablePreview,
+    encodeRows,
+    decodeRows,
   };
 })();

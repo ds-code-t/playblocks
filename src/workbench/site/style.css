@@ -559,3 +559,30 @@ main {
   stroke: #3949ab !important;
   stroke-width: 4px !important;
 }
+
+/* The table editor (Phase 34). */
+table.grid {
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+}
+table.grid td {
+  border: 1px solid #ccc;
+  padding: 2px 4px;
+  white-space: nowrap;
+}
+table.grid td.name input {
+  font-weight: 600;
+}
+table.grid td input {
+  width: 7rem;
+}
+table.grid td button {
+  font-size: 0.75rem;
+  padding: 0 3px;
+}
+.pill-special {
+  background: #fde2e2;
+  border-radius: 8px;
+  padding: 0 6px;
+  font-style: italic;
+}

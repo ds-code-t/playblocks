@@ -101,7 +101,9 @@ test('defaults, picks and required are $ wrappers that resolve', () => {
   assert.equal(p.ifEmpty, 'e');
   assert.equal(p.required, true);
   assert.equal(p.base, 'n');
-  assert.equal(P.parse('{{(price * qty)}}').raw, true);
+  assert.equal(P.parse('{{(price * qty)}}').kind, 'expr');
+  assert.equal(P.write({ kind: 'expr', base: 'price * qty' }), '{{(price * qty)}}');
+  assert.equal(P.write({ kind: 'expr', base: '$sum(rows.total)' }), '{{$sum(rows.total)}}');
   assert.equal(P.look('{{(price * qty)}}').family, 'function');
   const t = P.write({ kind: 'ref', layers: null, base: 'nick', wraps: [], def: 'Guest', ifEmpty: 'none' });
   assert.equal(resolve(t, { values: {} }), 'Guest');

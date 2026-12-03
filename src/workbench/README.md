@@ -19,3 +19,15 @@ The Workbench: build, debug, investigate, collaborate on, and teach tests. It on
 - The data view opens locked; unlocking warns first. A copy can't keep a `$key`. "Rename everywhere…" lists every place before changing anything (`keys.rename`).
 - The log view: a run selector for the whole view, a second run to compare with (`≠` on changed values), the resolution trace on a resolved pill, and the replay bar (by step or by phrase, with the step's screenshot).
 - "Show what it runs" opens a run step's flow beside it, read-only. "Split…" opens a second spec or flow in the same workspace; Save writes each file its own blocks.
+
+## Blocks for references, steps and data (Phase 34)
+
+- Pills write PlayBlocks' `$` functions (`$default`, `$ifEmpty`, `$required`, the history picks) and read them back; the expression pill (kind "expression (raw JSONata)") passes its text exactly as written, adding parentheses only when the text would read as a path.
+- "If it fails" is on every step block and the log container (right-click): stop the test (the default, hidden), keep going but mark it failed (`softly ...`), keep going and ignore it (`try to ...`); a small label shows when it is not the default. A step's options object (`{ timeout: 300 }`) is kept as written.
+- The log container (`pb_log`): a message when it starts, one when it finishes and one if it fails, with steps inside; it writes `await log('...', async () => { ... }, { done, failed, ifItFails })`.
+- The if block's "true when" (right-click): as written, is true (`isTrue`), has a value, has no value, it works (`await works(() => ...)`); a label shows the rule when set.
+- The table block (`pb_table`, "save table as"): right-click "Edit table…" adds, inserts and removes rows and columns, flips the header (along the top or down the side) and sets special values (null, empty text) that look different from a blank cell; it writes `pb('save "{{table}}" as "name"', { with: { table: table([...]) } })`.
+- Phrase rows for `get` (what to collect, as the sentence says it; from; as; to) and "save it (the phrase before)"; "Add its patterns to the library" writes typed patterns into `data/patterns.yaml`.
+- Suites (`data/suites/`) are listed under the specs, each with a Run button (`suite.list`, `suite.run`).
+- An edited file gains the package imports its blocks now write (`log`, `works`, `isTrue`, `hasValue`, `hasNoValue`, `table`); an unchanged file is still saved byte for byte.
+

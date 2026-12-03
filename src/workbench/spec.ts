@@ -3,7 +3,7 @@
 // components, loops, conditions, data), and anything else becomes a code block that is
 // kept exactly. Unchanged blocks are written back byte for byte; edited blocks are
 // written in a predictable shape.
-import { parse as parseBabel } from '@babel/parser';
+import { parse as parseBabel, parseExpression } from '@babel/parser';
 import { PbError } from '../registry/index.ts';
 
 interface Base {
@@ -24,12 +24,34 @@ export type Block =
       kind: 'step';
       sentence: string;
       saveAs?: string;
+      /** "If it fails" when not "stop the test": written as the sentence's softly / try to. */
+      ifItFails?: 'soft' | 'ignore';
+      /** The options object after the sentence ({ name: 'x', timeout: 300 }), kept as written. */
+      opts?: string;
       /** Set when the sentence is a built-in phrase step: its actions and raw text (spec.open). */
       phrase?: { actions: unknown[]; raw: { phrases: string[]; joins: string[] }; edited?: unknown[] };
       /** Set when the sentence is not a built-in phrase step: why (it opens as a custom step). */
       invalid?: string;
     })
   | (Container & { kind: 'group'; title: string; box?: boolean })
+  | (Container & {
+      kind: 'log';
+      message: string;
+      done?: string;
+      failed?: string;
+      ifItFails?: 'soft' | 'ignore';
+      name?: string;
+      saveAs?: string;
+    })
+  | (Base & {
+      kind: 'table';
+      /** The key the table is saved under, and where (step by default). */
+      saveAs: string;
+      saveTo?: 'test' | 'run' | 'parent step';
+      header?: 'side';
+      /** Cells: text, numbers, true/false, null, or undefined for a blank cell. */
+      rows: unknown[][];
+    })
   | (Container & { kind: 'test'; title: string; fixtures: string; mod?: string })
   | (Container & { kind: 'describe'; title: string; mod?: string })
   | (Container & {
@@ -314,11 +336,122 @@ const RE = {
     String.raw`^(export\s+)?const\s+(\w+)\s*=\s*component\(\s*${STR}\s*,\s*async\s*\(([^)]*)\)\s*=>\s*\{`,
   ),
   closeCall: /^\}\s*(,\s*\{\s*box\s*:\s*true\s*\}\s*)?\)\s*;?\s*$/,
+  log: new RegExp(
+    String.raw`^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+log\(\s*${STR}\s*,\s*async\s*\(\s*\)\s*=>\s*\{`,
+  ),
+  closeLog: /^\}\s*(?:,\s*(\{[^{}]*\})\s*)?\)\s*;?\s*$/,
   closeTest: /^\}\s*\)\s*;?\s*$/,
   data: /^(export\s+)?const\s+(\w+)\s*=\s*([[{][\s\S]*[\]}])\s*;?\s*$/,
   xml: /^(export\s+)?const\s+(\w+)\s*=\s*`(\s*<[^`]*)`\s*;?\s*$/,
   yaml: /^(export\s+)?const\s+(\w+)\s*=\s*yaml`([^`]*)`\s*;?\s*$/,
 };
+
+const STEP_HEAD = new RegExp(String.raw`^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+pb\(\s*${STR}\s*`);
+const PREFIX = /^(softly|try\s+to)\s+/i;
+
+/** await pb('sentence'[, { options }]): a step; softly / try to become its "if it fails". */
+function stepCall(code: string): Extract<Block, { kind: 'step' }> | undefined {
+  const m = STEP_HEAD.exec(code);
+  if (!m || (m[2].startsWith('`') && m[2].includes('${'))) return undefined;
+  let rest = code.slice(m[0].length);
+  let opts: string | undefined;
+  if (rest.startsWith(',')) {
+    const o = rest.slice(1).trimStart();
+    if (!o.startsWith('{')) return undefined;
+    const at = code.length - o.length;
+    const end = matchBracket(code, at);
+    if (end < 0) return undefined;
+    opts = code.slice(at, end + 1);
+    rest = code.slice(end + 1);
+  }
+  if (!/^\s*\)\s*;?\s*$/.test(rest)) return undefined;
+  // A table saved by a step is the table block (tableCall), not a step with options.
+  if (opts && /\bwith\s*:\s*\{\s*table\s*:\s*table\(/.test(opts)) return undefined;
+  let sentence = unquote(m[2]);
+  const pre = PREFIX.exec(sentence);
+  const ifItFails = pre ? (/^softly$/i.test(pre[1]) ? ('soft' as const) : ('ignore' as const)) : undefined;
+  if (pre) sentence = sentence.slice(pre[0].length);
+  return {
+    kind: 'step',
+    sentence,
+    ...(m[1] ? { saveAs: m[1] } : {}),
+    ...(ifItFails ? { ifItFails } : {}),
+    ...(opts ? { opts } : {}),
+  };
+}
+
+/** A literal cell of a table: text, a number, true/false, null, or a blank (a hole or undefined). */
+function cellOf(n: { type: string; value?: unknown; name?: string } | null): unknown {
+  if (n === null) return undefined;
+  if (n.type === 'StringLiteral' || n.type === 'NumericLiteral' || n.type === 'BooleanLiteral')
+    return n.value;
+  if (n.type === 'NullLiteral') return null;
+  if (n.type === 'Identifier' && n.name === 'undefined') return undefined;
+  if (n.type === 'UnaryExpression') {
+    const u = n as unknown as { operator: string; argument: { type: string; value: number } };
+    if (u.operator === '-' && u.argument.type === 'NumericLiteral') return -u.argument.value;
+  }
+  throw new Error('not a literal cell');
+}
+
+const TABLE_CALL =
+  /^await\s+pb\(\s*'save "\{\{table\}\}" as "((?:[^"\\]|\\.)*)"(?: to the (test|run|parent step))?'\s*,\s*\{\s*with\s*:\s*\{\s*table\s*:\s*table\(/;
+
+/** await pb('save "{{table}}" as "users"', { with: { table: table([...]) } }): the table block. */
+function tableCall(code: string): Extract<Block, { kind: 'table' }> | undefined {
+  const m = TABLE_CALL.exec(code);
+  if (!m) return undefined;
+  const open = m[0].length - 1;
+  const close = matchBracket(code, open);
+  if (close < 0 || !/^\)\s*,?\s*\}\s*,?\s*\}\s*\)\s*;?\s*$/.test(code.slice(close))) return undefined;
+  try {
+    const args = parseExpression(`[${code.slice(open + 1, close)}]`) as unknown as {
+      elements: { type: string; elements?: unknown[]; properties?: unknown[] }[];
+    };
+    const [grid, opts] = args.elements;
+    if (grid?.type !== 'ArrayExpression') return undefined;
+    const rows = (grid.elements as { type: string; elements: never[] }[]).map((r) => {
+      if (r?.type !== 'ArrayExpression') throw new Error('a row is a list');
+      return r.elements.map(cellOf);
+    });
+    let header: 'side' | undefined;
+    if (opts) {
+      const props = (opts.properties ?? []) as { key: { name?: string }; value: { value?: string } }[];
+      if (opts.type !== 'ObjectExpression' || props.length !== 1 || props[0].key.name !== 'header')
+        return undefined;
+      if (props[0].value.value === 'side') header = 'side';
+      else if (props[0].value.value !== 'top') return undefined;
+    }
+    return {
+      kind: 'table',
+      saveAs: m[1].replace(/\\(.)/g, '$1'),
+      ...(m[2] ? { saveTo: m[2] as 'test' } : {}),
+      ...(header ? { header } : {}),
+      rows,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+/** The log container's options: done, failed, ifItFails and name, each a plain string. */
+function logOptions(text: string | undefined): Partial<Extract<Block, { kind: 'log' }>> | undefined {
+  if (!text) return {};
+  const out: Record<string, string> = {};
+  const body = text.trim().slice(1, -1).trim();
+  if (!body) return {};
+  const re = new RegExp(String.raw`^\s*(done|failed|ifItFails|name)\s*:\s*${STR}\s*(?:,|$)`);
+  let rest = body;
+  while (rest.trim()) {
+    const m = re.exec(rest);
+    if (!m) return undefined;
+    out[m[1]] = unquote(m[2]);
+    rest = rest.slice(m[0].length);
+  }
+  if (out.ifItFails === 'stop') delete out.ifItFails;
+  else if (out.ifItFails && !['soft', 'ignore'].includes(out.ifItFails)) return undefined;
+  return out as Partial<Extract<Block, { kind: 'log' }>>;
+}
 
 export function parseStatement(stmt: string): Block {
   const { code } = lead(stmt);
@@ -332,10 +465,27 @@ export function parseStatement(stmt: string): Block {
     return { head: stmt.slice(0, stmt.length - code.length) + h, body, tail, close: afterBrace, cm };
   };
   try {
-    if ((m = RE.step.exec(code))) {
-      if (!m[2].startsWith('`') || !m[2].includes('${')) {
-        return container({ kind: 'step', sentence: unquote(m[2]), ...(m[1] ? { saveAs: m[1] } : {}) }, stmt);
-      }
+    const st = stepCall(code);
+    if (st) return container(st, stmt);
+    const tb = tableCall(code);
+    if (tb) return container(tb, stmt);
+    if ((m = RE.log.exec(code))) {
+      const p = tryBody(m, RE.closeLog);
+      const o = p ? logOptions(p.cm[1]) : undefined;
+      if (p && o)
+        return container(
+          {
+            kind: 'log',
+            message: unquote(m[2]),
+            ...o,
+            ...(m[1] ? { saveAs: m[1] } : {}),
+            body: p.body,
+            head: p.head,
+            tail: p.tail,
+            close: p.close,
+          },
+          stmt,
+        );
     }
     if ((m = RE.group.exec(code))) {
       const p = tryBody(m, RE.closeCall);
@@ -638,8 +788,17 @@ export function emitBlock(b: Block, depth: number): string {
     return b.raw!;
   const nl = `\n${ind}`;
   switch (b.kind) {
-    case 'step':
-      return `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await pb(${quote(b.sentence)});`;
+    case 'step': {
+      const pre = b.ifItFails === 'soft' ? 'softly ' : b.ifItFails === 'ignore' ? 'try to ' : '';
+      return `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await pb(${quote(pre + b.sentence)}${b.opts ? `, ${b.opts}` : ''});`;
+    }
+    case 'table': {
+      const cell = (v: unknown) => (v === undefined ? '' : JSON.stringify(v));
+      const grid = b.rows.map((r) => `${ind}    [${r.map(cell).join(', ')}],`).join('\n');
+      const to = b.saveTo ? ` to the ${b.saveTo}` : '';
+      const sentence = quote(`save "{{table}}" as "${b.saveAs.replace(/["\\]/g, '\\$&')}"${to}`);
+      return `${nl}await pb(${sentence}, {${nl}  with: {${nl}    table: table(${nl}  [\n${grid}\n${ind}  ]${b.header === 'side' ? ", { header: 'side' }" : ''}),${nl}  },${nl}});`;
+    }
     case 'call':
       return `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await ${b.name}(${b.args});`;
     case 'code':
@@ -662,6 +821,19 @@ export function emitBlock(b: Block, depth: number): string {
   const inner = emitBody(c.body, depth + 1);
   const tail = keepFrame && c.tail !== undefined ? c.tail : `\n${ind}`;
   switch (b.kind) {
+    case 'log': {
+      const head = keepFrame
+        ? c.head
+        : `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await log(${quote(b.message)}, async () => {`;
+      const o = [
+        b.done ? `done: ${quote(b.done)}` : '',
+        b.failed ? `failed: ${quote(b.failed)}` : '',
+        b.ifItFails ? `ifItFails: '${b.ifItFails}'` : '',
+        b.name ? `name: ${quote(b.name)}` : '',
+      ].filter(Boolean);
+      const close = keepFrame ? c.close : `}${o.length ? `, { ${o.join(', ')} }` : ''});`;
+      return `${head}${inner}${tail}${close}`;
+    }
     case 'group': {
       const head = keepFrame ? c.head : `${nl}await step(${quote(b.title)}, async () => {`;
       const close = keepFrame ? c.close : `}${b.box ? ', { box: true }' : ''});`;
@@ -702,7 +874,43 @@ export function emitBlock(b: Block, depth: number): string {
 
 export function emitSpec(model: SpecModel): string {
   const out = emitBody(model.blocks, 0) + model.trailer;
-  return out.startsWith('\n') && !model.blocks[0]?.raw ? out.slice(1) : out;
+  const text = out.startsWith('\n') && !model.blocks[0]?.raw ? out.slice(1) : out;
+  // An unchanged file is written back byte for byte; an edited one gains the imports it needs.
+  return bodyChanged(model.blocks) ? withImports(text) : text;
+}
+
+/** Names the blocks write that come from the package: added to its import when missing. */
+const PACKAGE_NAMES = ['log', 'works', 'isTrue', 'hasValue', 'hasNoValue', 'table'];
+
+function withImports(text: string): string {
+  const used = PACKAGE_NAMES.filter((n) => new RegExp(String.raw`(?<![.\w$])${n}\(`).test(text));
+  if (!used.length) return text;
+  const imp = /import\s*\{([^}]*)\}\s*from\s*(['"])playblocks\2\s*;?/.exec(text);
+  if (!imp) return `import { ${used.join(', ')} } from 'playblocks';\n${text}`;
+  const have = imp[1]
+    .split(',')
+    .map(
+      (x) =>
+        x
+          .trim()
+          .split(/\s+as\s+/)
+          .pop()!,
+    )
+    .filter(Boolean);
+  const missing = used.filter((n) => !have.includes(n));
+  if (!missing.length) return text;
+  const names = [
+    ...imp[1]
+      .split(',')
+      .map((x) => x.trim())
+      .filter(Boolean),
+    ...missing,
+  ];
+  return (
+    text.slice(0, imp.index) +
+    `import { ${names.join(', ')} } from 'playblocks';` +
+    text.slice(imp.index + imp[0].length)
+  );
 }
 
 /** A short human label for a block (used by the editor and agents). */
@@ -710,6 +918,10 @@ export function blockLabel(b: Block): string {
   switch (b.kind) {
     case 'step':
       return b.saveAs ? `${b.sentence} → ${b.saveAs}` : b.sentence;
+    case 'log':
+      return `log: ${b.message}`;
+    case 'table':
+      return `save table as ${b.saveAs}`;
     case 'group':
       return `step: ${b.title}`;
     case 'test':
