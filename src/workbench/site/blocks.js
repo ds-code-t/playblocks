@@ -167,6 +167,20 @@ window.pbBlocks = (() => {
       tooltip: 'Custom code, kept exactly: right-click → Edit text',
     },
   ];
+  // Help on every block (the info the Workbench shows on hover).
+  const BLOCK_HELP = {
+    pb_test: 'A test: its steps run in a fresh browser; the second field lists what it uses ({ page }).',
+    pb_describe: 'A group of tests that share a title.',
+    pb_step:
+      'A step as text: a sentence PlayBlocks reads, or a project step; the second field saves what it returns.',
+    pb_group:
+      'A named step (test.step) that holds other steps; it shows as one step in the report. Boxed: errors point here.',
+    pb_component: 'A flow (component): a named, reusable set of steps with parameters.',
+    pb_loop: 'Repeat the steps inside.',
+    pb_if: 'Run the steps inside only when the condition holds; else the other ones.',
+    pb_data: 'A value written in the spec (JSON, XML or YAML): right-click to edit it.',
+  };
+  for (const d of defs) if (!d.tooltip && BLOCK_HELP[d.type]) d.tooltip = BLOCK_HELP[d.type];
   B.defineBlocksWithJsonArray(defs);
 
   // ---- the phrase-step block: a built-in sentence, locked into valid words ----

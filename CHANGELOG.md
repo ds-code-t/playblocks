@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Phase 29 (the Workbench, from the 2026-12-02 review; judgment calls in `docs/review/overnight-2026-12-02.md`):
+  - Pills in every slot: grey plain text, live `[[ ]]` variables, typed values, references with layers (untick and drag), two defaults, required, ignore case, positions (`#1,3-7`) and reach-into blocks, files, keys and the page as data; a changed lookup is marked; bad syntax turns a pill red. The pill editor has the click-in data tree, the file selector, list chips and info icons.
+  - Phrase rows: compare modes and margins on checks, value checks, how a save goes in with its rules and target, joiners, and log, return, call, log in and open Browser.
+  - The add-step picker (`+`, `/`, Enter), the builder for new steps and functions (written into `blocks/`), argument pills on calls read from the definition's source (Babel, never run), open and save the project's own TypeScript, text and blocks toggles, titles for code blocks.
+  - The data view: unlock warning, `$key` handling for copies, rename everywhere (`keys.rename`).
+  - The log view: run selector, compare, resolution trace, replay by step or phrase with screenshots; the run step's panel; split view.
+  - New ops: `template.check`, `data.tree`, `data.files`, `keys.rename`, `blocks.list`, `blocks.write`, `code.definition`, `code.save`, `runs.attachment`.
+
 - Phase 28 (the language and the data model, from the 2026-12-02 review; judgment calls in `docs/review/overnight-2026-12-02.md`):
   - Entities: users are data (`data/users`), browsers are their own entities (`open a new Browser as "X"`, switch by name, `... in Alice's Browser`, close), user scope by level, navigation opens a browser when none is open (call 18), `log in to the "CRM" App` runs the app's login steps, `reuse: 'run'` on any named step. AGENTS.md principle 16 (decoupled entities).
   - The data tree: `data/` by default, kind folders mounted by name, case-insensitive name clashes are errors, TypeScript data files, references inside data resolve when used (loops are errors), typed `$VALUE`/`$TEXT`/`$NUMBER`/`$BOOLEAN`.

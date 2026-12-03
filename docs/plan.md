@@ -478,6 +478,8 @@ Status: built and pushed 2026-12-02 evening (parts 1 to 6); judgment calls liste
 
 ### Phase 29: The Workbench
 
+Status: built and pushed 2026-12-02 evening (parts 1 to 3); judgment calls in the review doc.
+
 Pills (grey and live, kind dropdown with value types, reference tree, file selector, defaults, layer order by dragging with a changed marker, compare dropdown, rules on the key-name pill, list pills, position and reach-into blocks, red on bad syntax), call 2 (source read with Babel, custom function blocks with argument pills, C-shaped blocks, title fallback, text and blocks toggle, built-in steps read-only outside a sandbox), the builder for new steps and functions, the add-step picker (`+`, `/`, Enter), the data view (locked, unlock warning, copy key handling, rename everywhere), the log view (run selector, compare, resolution trace, replay with step and phrase stepping), the run step bubble and split view (call 53), info icons with help from the schema, C14.
 
 ### Phase 30: Demo consumer project, docs and regression

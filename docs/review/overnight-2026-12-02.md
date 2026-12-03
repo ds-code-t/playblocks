@@ -275,3 +275,17 @@ Built 2026-12-02 evening per Dan ("fully implement everything we already discuss
 - **XML bodies:** a service call body that is a string starting with `<` escapes `&`, `<`, `>`, `"` and `'` in every inserted value. JSON and other bodies are unchanged.
 - **Help text:** every built-in action and pipe function has a one-line help in the schema (`phrases.schema` also lists project steps, project functions and the JSONata functions); the wording is Claude's and can be edited in `VERB_HELP` and `FUNCTION_HELP`.
 - **A pinned `run:` read of a name nothing saved yet is an error that suggests `reuse`** rather than null, because the usual cause is a test order assumption.
+
+## Combined build, Phase 29 (judgment calls for Dan)
+
+- **The run step's "bubble" is a floating panel** beside the workspace holding its own read-only Blockly workspace with the flow's blocks, plus "Edit in its own tab". Blockly's internal mini-workspace bubble class is not a public API in 13.5, so it was not used.
+- **Argument pills on calls to the project's own functions are text fields per parameter** (each holds a JavaScript expression, `'ava'` or `page`), labelled with the parameter names read from the definition. They are not template pills, because a function argument is code, not template text.
+- **C-shaped blocks:** tests, `test.step` groups and components were already C-shaped. A plain function defined inside a spec stays a code block (with a title from its comment or name); the project's own steps and functions open their real TypeScript instead. A C-shaped block for every function definition would need the spec parser to treat functions as containers; not done yet.
+- **Unlocking shared data takes two clicks:** the first shows the warning with how many places use it, the second unlocks.
+- **Data files name their own key with `$key`** (the older top-level `key:` still works). `keys.show` also opens tree paths (`admin` for `data/admin.yaml`).
+- **Rename everywhere** renames the references in specs and data, and the entry itself: a nested key inside its file, a file's `$key` line, or, for a tree path that is a whole file or folder, the file or folder on disk (same folder, same extension).
+- **Replay screenshots:** a step shows the run's screenshot whose name includes the step's title; the last step shows the last screenshot. PlayBlocks does not yet take a screenshot after every step, so most steps have none.
+- **Compare** marks a pill whose value differs with `≠` and puts the other run's value in its tooltip and trace, and outlines a step whose pass or fail differs. A side-by-side view of two runs is not built; the highlight is.
+- **Joiners:** each phrase after the first has a dropdown: `, then`, `then`, `and`, `,`, `_`.
+- **Info icons:** every action row has an info icon (its help from the schema), every block has help on hover, and every option in the pill editor has an info icon. Individual dropdown choices show their help in the add-step picker, not inside Blockly's dropdown menu (Blockly has no per-choice tooltip).
+- **C14 and C17:** the text of these two code-review findings was not kept in the repo (only C1 to C13, C15 and C16 are described). Phase 29 reworked `blocks.js` as planned for C14; Grok Bot is asked in the round 6 list to restate C14 and C17 so they can be checked against the build.
