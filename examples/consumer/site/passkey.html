@@ -1,0 +1,29 @@
+<!doctype html>
+<html><head><title>Passkeys</title></head>
+<body>
+  <h1>Passkeys</h1>
+  <button type="button" id="reg">Create a passkey</button>
+  <button type="button" id="sign">Sign in with a passkey</button>
+  <p id="out" role="status">idle</p>
+  <script>
+    const out = document.getElementById('out');
+    const rand = () => crypto.getRandomValues(new Uint8Array(32));
+    document.getElementById('reg').onclick = async () => {
+      try {
+        await navigator.credentials.create({ publicKey: {
+          challenge: rand(), rp: { name: 'Demo', id: location.hostname },
+          user: { id: new TextEncoder().encode('ada'), name: 'ada', displayName: 'Ada' },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+          authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+        } });
+        out.textContent = 'passkey created';
+      } catch (e) { out.textContent = 'create failed: ' + e.name; }
+    };
+    document.getElementById('sign').onclick = async () => {
+      try {
+        await navigator.credentials.get({ publicKey: { challenge: rand(), rpId: location.hostname, userVerification: 'required' } });
+        out.textContent = 'signed in';
+      } catch (e) { out.textContent = 'sign-in failed: ' + e.name; }
+    };
+  </script>
+</body></html>

@@ -392,6 +392,64 @@ export async function revealLocator(loc: Locator): Promise<void> {
   }
 }
 
+// ---------- passkeys (Dan, 2026-12-03, locked) ----------
+
+const authenticators = new WeakMap<Page, { cdp: import('@playwright/test').CDPSession; id: string }>();
+
+/** The page's virtual passkey device: added on first use (Chromium's WebAuthn domain). */
+async function passkeyDevice(
+  page: Page,
+): Promise<{ cdp: import('@playwright/test').CDPSession; id: string }> {
+  const had = authenticators.get(page);
+  if (had) return had;
+  const name = page.context().browser()?.browserType().name();
+  if (name && name !== 'chromium')
+    throw new PbError('E_UNSUPPORTED', `passkey devices need Chromium; this browser is ${name}`, {
+      fix: 'run this test in Chromium, or skip it elsewhere: if {{about: browser}} is "chromium", ...',
+    });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+  const d = { cdp, id: authenticatorId };
+  authenticators.set(page, d);
+  return d;
+}
+
+async function runPasskey(a: StepAction, ctx: RunCtx): Promise<unknown> {
+  if (!ctx.page) throw new PbError('E_STATE', 'passkeys need a browser');
+  const d = await passkeyDevice(ctx.page);
+  if (a.passkey === 'add') return true;
+  if (a.passkey === 'save') {
+    const { credentials } = await d.cdp.send('WebAuthn.getCredentials', { authenticatorId: d.id });
+    // The passkeys are one value: a list kept whole.
+    saveIt(ctx, { ...a, saveHow: { ...(a.saveHow ?? {}), oneEntry: true } }, credentials);
+    return credentials;
+  }
+  const v = resolve((a.value ?? '').replace(/\[\[([\s\S]*?)\]\]/g, '$1'));
+  const list = Array.isArray(v) ? v : v ? [v] : [];
+  if (!list.length)
+    throw new PbError('E_INPUT', 'no passkeys to use', { fix: 'save the passkeys as "keys" first' });
+  for (const c of list) {
+    // A passkey as getCredentials gave it, all fields (the backup flags and user names included).
+    const credential = JSON.parse(JSON.stringify(c));
+    await d.cdp.send('WebAuthn.addCredential', { authenticatorId: d.id, credential }).catch((e: Error) => {
+      throw new PbError('E_STATE', `the browser would not take a passkey: ${e.message}`, {
+        fix: 'a passkey already in this browser cannot be added again; use the passkeys in a new browser',
+      });
+    });
+  }
+  return list.length;
+}
+
 // ---------- repeat for every / any (Dan, 2026-12-03, locked) ----------
 
 /** The element the current item of a "repeat for ...:" with a colon scopes element queries to. */
@@ -507,6 +565,8 @@ export interface RunCtx {
   root?: Root;
   /** The sentence being run (for frozen pages). */
   sentence?: string;
+  /** With a page passed on purpose: the browser in focus when the sentence started (not followed). */
+  pinnedFocus?: Session | null;
   session?: Session;
   ti?: TestInfo;
 }
@@ -1232,6 +1292,7 @@ export function pageInFocus(): Page | undefined {
 
 function focusCtx(ctx: RunCtx): void {
   const s = focusedBrowser(ctx.ti);
+  if (ctx.pinnedFocus !== undefined && (s ?? null) === ctx.pinnedFocus) return;
   if (s && s !== ctx.session) {
     ctx.session = s;
     ctx.page = s.current;
@@ -2113,6 +2174,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       return;
     case 'clock':
       return runClock(a, ctx);
+    case 'passkey':
+      return runPasskey(a, ctx);
     case 'download':
       return (armed.get(a) ?? armWait(a, ctx)).then((f) => f());
     case 'screenshot': {
@@ -2382,6 +2445,8 @@ async function newCtx(
   const ctx: RunCtx = { page: page as Page, mode, timeout: opts.timeout, caller: data.scope, ti };
   if (opts.page) {
     registerTestSession(ti, opts.page);
+    // A page passed on purpose stays the page; only a switch made in this sentence moves it.
+    ctx.pinnedFocus = focusedBrowser(ti) ?? null;
     useEachRoot(ctx);
     return ctx;
   }

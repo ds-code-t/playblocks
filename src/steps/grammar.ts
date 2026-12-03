@@ -47,6 +47,7 @@ export type Verb =
   | 'mouse'
   | 'network'
   | 'clock'
+  | 'passkey'
   | 'download'
   | 'end'
   | 'forget'
@@ -183,6 +184,8 @@ export interface StepAction {
   status?: number;
   /** The clock (Phase 52): set it to a time (fixed), pause it at a time, move it forward, or let it run. */
   clock?: 'set' | 'pause' | 'forward' | 'resume';
+  /** Passkeys (Dan, 2026-12-03, locked): add a virtual device, save the passkeys, use saved ones. */
+  passkey?: 'add' | 'save' | 'use';
   /** end: "end the test here" (passed) or "fail the test" (with a message). */
   outcome?: 'pass' | 'fail';
   /** attach a new file "notes.txt" with "...": the file is made first, with this text. */
@@ -1324,6 +1327,25 @@ function parseAction(raw: string): StepAction {
     return { verb: 'clock', clock: 'forward', ms: durationMs(m[1], m[2]) };
   if ((m = /^(?:let\s+the\s+(?:page's\s+)?clock\s+run|resume\s+the\s+(?:page's\s+)?clock)$/i.exec(s)))
     return { verb: 'clock', clock: 'resume' };
+  // Passkeys (Dan, 2026-12-03, locked): a virtual authenticator in the browser (Chromium).
+  if (/^add\s+a\s+passkey\s+device\s+to\s+the\s+browser$/i.test(s))
+    return { verb: 'passkey', passkey: 'add' };
+  if (
+    (m = new RegExp(
+      `^save\\s+the\\s+passkeys\\s+as\\s+${QV}(?:\\s+to\\s+the\\s+(parent\\s+step|step|test|run))?$`,
+      'i',
+    ).exec(s))
+  )
+    return {
+      verb: 'passkey',
+      passkey: 'save',
+      saveAs: qv(m, 1),
+      ...(m[4]
+        ? { saveTo: m[4].toLowerCase().startsWith('parent') ? 'parent' : (m[4].toLowerCase() as 'test') }
+        : {}),
+    };
+  if ((m = new RegExp(`^use\\s+the\\s+passkeys\\s+${QV}$`, 'i').exec(s)))
+    return { verb: 'passkey', passkey: 'use', value: qv(m, 1) };
   if ((m = /^wait\s+for\s+the\s+download$/i.exec(s))) return { verb: 'download' };
   // The mouse in the step language (Phase 52): modifier clicks, the middle button, pressing and
   // releasing the mouse, moving it, and dragging by an offset.
@@ -1952,6 +1974,12 @@ export function writeAction(a: StepAction): string {
         if (a.clock === 'forward') return `move the clock forward ${secs(a.ms!)}`;
         if (a.clock === 'resume') return 'let the clock run';
         return `${a.clock === 'set' ? 'set the clock to' : 'pause the clock at'} ${V(a.value)}`;
+      case 'passkey':
+        return a.passkey === 'add'
+          ? 'add a passkey device to the browser'
+          : a.passkey === 'save'
+            ? `save the passkeys as ${V(a.saveAs)}${a.saveTo ? ` to the ${a.saveTo === 'parent' ? 'parent step' : a.saveTo}` : ''}`
+            : `use the passkeys ${V(a.value)}`;
       case 'download':
         return 'wait for the download';
       case 'end':
@@ -2373,6 +2401,9 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'clock', example: 'set the clock to "2026-01-01T09:00:00"' },
   { verb: 'clock', example: 'move the clock forward 2 minutes' },
   { verb: 'clock', example: 'let the clock run' },
+  { verb: 'passkey', example: 'add a passkey device to the browser' },
+  { verb: 'passkey', example: 'save the passkeys as "keys"' },
+  { verb: 'passkey', example: 'use the passkeys "{{keys}}"' },
   { verb: 'download', example: 'wait for the download' },
   { verb: 'end', example: 'end the test here because "the feature is off"' },
   { verb: 'end', example: 'fail the test with "the order was not created"' },
@@ -2509,6 +2540,8 @@ export const VERB_HELP: Record<string, string> = {
   network:
     "Answer the page's requests with a value or a status, block them, go offline, or wait for a request.",
   clock: "Control the page's clock: set it to a time, pause it, move it forward, let it run.",
+  passkey:
+    'Passkeys without hardware (Chromium): add a virtual passkey device to the browser, save its passkeys, or use saved ones in another test.',
   download: 'Wait for the download the phrase before starts, and keep the file.',
   end: 'End the test here as passed (later steps are skipped), or fail it with a message.',
   forget: 'Forget saved values: the names are gone from the test (and its history).',
