@@ -21,10 +21,31 @@
   // The live dashboard is a page of the same hub.
   $('#dashboard').href = `/dashboard/?t=${window.PB?.token}`;
 
+  // Graphite and amber (Dan, 2026-12-03): the workspace is a dark board the blocks stand out on.
+  const THEME = Blockly.Theme.defineTheme('pb-graphite', {
+    base: Blockly.Themes.Classic,
+    componentStyles: {
+      workspaceBackgroundColour: '#1a1e26',
+      toolboxBackgroundColour: '#151920',
+      toolboxForegroundColour: '#e8ebf1',
+      flyoutBackgroundColour: '#212733',
+      flyoutForegroundColour: '#e8ebf1',
+      flyoutOpacity: 0.97,
+      scrollbarColour: '#4a5366',
+      scrollbarOpacity: 0.7,
+      insertionMarkerColour: '#f5a524',
+      insertionMarkerOpacity: 0.5,
+      cursorColour: '#f5a524',
+      selectedGlowColour: '#f5a524',
+    },
+    fontStyle: { family: 'system-ui, -apple-system, Segoe UI, sans-serif', weight: '500', size: 11 },
+  });
+  window.pbTheme = THEME;
   const ws = Blockly.inject('blockly', {
     toolbox: window.pbBlocks.TOOLBOX,
+    theme: THEME,
     trashcan: true,
-    grid: { spacing: 20, length: 2, colour: '#e6e9ef', snap: true },
+    grid: { spacing: 22, length: 2, colour: '#2b3240', snap: true },
     zoom: { controls: true, wheel: true, startScale: 0.9 },
     move: { scrollbars: true, drag: true, wheel: false },
   });
@@ -1083,6 +1104,7 @@
     if (!qws)
       qws = Blockly.inject('query-ws', {
         toolbox: window.pbBlocks.QUERY_TOOLBOX,
+        theme: window.pbTheme,
         trashcan: true,
         zoom: { controls: true, startScale: 0.9 },
       });
@@ -1885,6 +1907,7 @@
     $('#builder-ws').hidden = false;
     if (!bws)
       bws = Blockly.inject('builder-ws', {
+        theme: window.pbTheme,
         toolbox: {
           kind: 'flyoutToolbox',
           contents: ['pb_phrase', 'pb_step', 'pb_group', 'pb_if', 'pb_code'].map((type) => ({
@@ -2804,6 +2827,7 @@
     $('#run-panel').hidden = false;
     if (!rws)
       rws = Blockly.inject('run-panel-ws', {
+        theme: window.pbTheme,
         readOnly: true,
         zoom: { startScale: 0.7 },
         move: { scrollbars: true, drag: true },
