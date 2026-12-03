@@ -1,22 +1,17 @@
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { freshProject } from '../../scripts/testkit.ts';
-import { runTests } from '../config/index.ts';
+// Scoped data in a real parallel run (moved from PlayBlocks' own e2e tests, Phase 49): steps see
+// their parents' values, flows keep theirs inside, run values are read-only, and workers and tests
+// never share what they saved.
+import { expect } from '@playwright/test';
+import { data as dataHandle, flow, resolve, step, test } from 'playblocks';
 
-test('scoped data in a real parallel Playwright run', async (t) => {
-  const dir = freshProject(t, {
-    'playwright.config.ts': `import { defineConfig } from 'playblocks';
-export default defineConfig({ globalSetup: './setup.ts', workers: 2, fullyParallel: true });
-`,
-    'setup.ts': `import { runData } from 'playblocks';
-export default async () => { runData.set('env', 'qa'); runData.set('user', { name: 'Ava' }); };
-`,
-    'scopes.spec.ts': `import { test, expect, step, flow, data, resolve } from 'playblocks';
-
-const addItem = flow('add item', async ({ name }) => {
-  data.set('scratch', name);
-  return String(name).toUpperCase();
-}, { box: true });
+const addItem = flow(
+  'add item',
+  async ({ name }) => {
+    dataHandle.set('scratch', name);
+    return String(name).toUpperCase();
+  },
+  { box: true },
+);
 
 test('nested step visibility', async ({ data }) => {
   data.set('a', 1);
@@ -39,18 +34,18 @@ test('flows keep their values inside', async ({ data }) => {
 
 test('run values are readable and read-only', async ({ data }) => {
   expect(data.get('env')).toBe('qa');
-  expect(data.get('user.name')).toBe('Ava');
+  expect(data.get('runUser.name')).toBe('Ava');
   expect(() => data.run.set('env', 'prod')).toThrow(/read-only/);
 });
 
 test('templates read scopes and the running config', async ({ data }) => {
   data.set('order', { id: 'A1' });
-  expect(resolve('{{user.name}} ordered {{order.id}}')).toBe('Ava ordered A1');
+  expect(resolve('{{runUser.name}} ordered {{order.id}}')).toBe('Ava ordered A1');
   expect(resolve('{{config:use.headless}}')).toBe(true);
 });
 
 for (let i = 0; i < 4; i++) {
-  test('worker and test isolation ' + i, async ({ data }, info) => {
+  test(`worker and test isolation ${i}`, async ({ data }, info) => {
     if (!data.worker.values.has('w')) data.worker.set('w', info.workerIndex);
     expect(data.get('w')).toBe(info.workerIndex);
     expect(data.has('leak')).toBe(false);
@@ -58,8 +53,3 @@ for (let i = 0; i < 4; i++) {
     await new Promise((r) => setTimeout(r, 50));
   });
 }
-`,
-  });
-  const s = await runTests(dir, {});
-  assert.equal(s.passed, 8);
-});

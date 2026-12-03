@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Phase 49 (partly): the scoped-data run test moved into the consumer project (`25-scopes.spec.ts`, with `setup.ts` for run values).
+
 - Phase 53 (screen blocks): `screen(name, fn, { look })` with a recorded picture and the elements its steps act on (`screens/<name>/`), checking elements, layout or looks on later runs; `capture.screen` and `screen.picture`; the Workbench's screen block with the picture. The demo project gains `24-screens.spec.ts`; new e2e test `src/workbench/screen53.e2e.ts`.
 
 - Phase 52, part 5: tabs by position and by address; cleanup registered from a step (`when the test ends, run ...`, `afterTest()`); `throttle()` across workers; durations read `ms` correctly. The demo project gains `23-tabs-cleanup-throttle.spec.ts`.
