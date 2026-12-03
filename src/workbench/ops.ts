@@ -6,7 +6,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { locate, revealNode, type Session, type SessionManager, sessionsOf } from '../agent/index.ts';
 import { yaml } from '../data/index.ts';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../registry/index.ts';
-import { CATALOG, type Collab, type Placement, type PlacementKind } from './collab.ts';
+import { CATALOG, type Collab, describeAction, type Placement, type PlacementKind } from './collab.ts';
 import { blockLabel, emitSpec, importedComponents, parseSpec, type SpecModel } from './spec.ts';
 import {
   blocksDir,
@@ -695,6 +695,64 @@ export const chatOpen = defineOp({
   },
 });
 
+export const paletteList = defineOp({
+  name: 'palette.list',
+  summary: 'The elements picked into the palette: each as a step phrase, its role, name and attributes',
+  tags: COLLAB_READ,
+  host: 'session',
+  params: {},
+  run(_i: Record<string, never>, ctx) {
+    return collabOf(ctx).palette;
+  },
+});
+
+export const paletteAdd = defineOp({
+  name: 'palette.add',
+  summary: 'Add an element to the palette (the person sees it in the chat panel)',
+  tags: COLLAB,
+  host: 'session',
+  params: { target: { type: 'string', required: true, pos: 0 }, ...sessionParam },
+  async run(i: { target: string; session?: string }, ctx) {
+    const { s, c, m } = await sessionWithOverlay(ctx, i.session);
+    const { snap, node } = await locate(m, s, i.target, ctx.mode);
+    const sentence = describeAction(snap, node, 'click').sentence;
+    const attrs = (await s
+      .page!.evaluate(
+        ([ref, key]) => {
+          const el = (window as any)[Symbol.for(key)]?.byRef.get(ref) as Element | undefined;
+          if (!el) return {};
+          const out: Record<string, string> = {};
+          for (const a of Array.from(el.attributes)) out[a.name] = a.value.slice(0, 200);
+          const v = (el as HTMLInputElement).value;
+          if (typeof v === 'string') out.value = v.slice(0, 200);
+          out.text = (el.textContent ?? '').trim().slice(0, 200);
+          return out;
+        },
+        [node.ref, 'playblocks.refs'] as const,
+      )
+      .catch(() => ({}))) as Record<string, string>;
+    return c.addToPalette({
+      ...(sentence ? { phrase: sentence.replace(/^click /, '') } : {}),
+      role: node.role,
+      name: node.name ?? '',
+      attrs,
+      url: s.page?.url(),
+    });
+  },
+});
+
+export const paletteClear = defineOp({
+  name: 'palette.clear',
+  summary: 'Remove one element from the palette, or all of them',
+  tags: COLLAB,
+  host: 'session',
+  params: { id: { type: 'string', pos: 0 } },
+  async run(i: { id?: string }, ctx) {
+    await collabOf(ctx).removeFromPalette(i.id);
+    return { palette: collabOf(ctx).palette.length };
+  },
+});
+
 export const chatDock = defineOp({
   name: 'chat.dock',
   summary: 'Put a popped-out chat back into the page: the panel returns and the chat window closes',
@@ -919,6 +977,8 @@ interface WalkStep {
   target: string;
   text: string;
   action?: 'click' | 'type' | 'select' | 'check';
+  /** What to type or select, for "Do it for me". */
+  value?: string;
 }
 
 /** Run a guided walkthrough; each step ends when the person does its action on its target. */
@@ -946,6 +1006,22 @@ async function runWalk(
         ],
         { strict: true },
       );
+      // "Do it for me" on the step's card: the Workbench does it the way a person would.
+      const card = placed[2];
+      card.doIt = st.action !== 'type' || st.value !== undefined;
+      const ref = placed[0].ref!;
+      c.doers.clear();
+      c.doers.set(card.id, async () => {
+        const action = st.action ?? 'click';
+        await m.input(s, () =>
+          s.driver.act(ref, {
+            name: action,
+            ...(action === 'type' ? { text: st.value ?? '' } : {}),
+            ...(action === 'select' ? { values: [st.value ?? ''] } : {}),
+          }),
+        );
+        c.resolveDid(ref);
+      });
       await c.place(s, placed, true);
       await c.toPage(s, { type: 'walk', ref: placed[0].ref, action: st.action ?? 'click' });
       await c.waitDid(timeout);
@@ -957,6 +1033,7 @@ async function runWalk(
     c.log('guide.done', { id, steps: done.length, failed: (e as PbError).code ?? 'E_INTERNAL' });
     throw e;
   } finally {
+    c.doers.clear();
     await c.toPage(s, { type: 'walk', ref: '' });
     await c.place(s, [], true);
   }
@@ -970,7 +1047,11 @@ export const walkthrough = defineOp({
   tags: COLLAB,
   host: 'session',
   params: {
-    steps: { type: 'json', required: true, desc: '[{target, text, action?: click|type|select|check}]' },
+    steps: {
+      type: 'json',
+      required: true,
+      desc: '[{target, text, action?: click|type|select|check, value?}] (value: what "Do it for me" types or selects)',
+    },
     timeout: { type: 'number', default: 300_000, desc: 'ms per step' },
     wait: { type: 'boolean', desc: 'hold until the walkthrough ends' },
     ...sessionParam,
@@ -1269,6 +1350,9 @@ export const ops: OpDef[] = [
   chatShare,
   chatOpen,
   chatDock,
+  paletteList,
+  paletteAdd,
+  paletteClear,
   chatAnswer,
   chatMarkRead,
   questionsOpen,

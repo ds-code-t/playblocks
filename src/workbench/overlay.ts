@@ -70,6 +70,20 @@ export function installOverlay(): void {
     .chip { position: fixed; right: 16px; bottom: 16px; background: #1d2433; color: #fff; border-radius: 16px; padding: 4px 6px 4px 12px; display: flex; gap: 8px; align-items: center; pointer-events: auto; box-shadow: 0 4px 12px rgba(0,0,0,.2); }
     .chip button { background: #fff; color: #1d2433; border-radius: 12px; }
     .chip[hidden] { display: none; }
+    .palette { padding: 0 8px 8px; display: flex; flex-direction: column; gap: 4px; max-height: 30vh; overflow: auto; }
+    .palette:empty { display: none; }
+    .pal { display: flex; align-items: center; gap: 4px; border: 1px solid #ccd3e0; border-radius: 12px; padding: 2px 4px 2px 8px; background: #f5f7fc; }
+    .pal span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pal button { padding: 0 5px; font-size: 11px; }
+    .mag { position: fixed; pointer-events: none; }
+    .mag .reticle { position: absolute; border: 2px solid #e5484d; box-sizing: content-box; cursor: move; pointer-events: auto; background: transparent; touch-action: none; }
+    .mag canvas { position: absolute; border: 3px solid #2f5bd3; border-radius: 50%; background: #fff; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+    .fcur { position: fixed; width: 22px; height: 22px; pointer-events: none; animation: pbglide 2.6s ease-in-out infinite; }
+    .ripple { position: fixed; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; border: 3px solid #e5484d; pointer-events: none; animation: pbripple 2.6s ease-out infinite; }
+    @keyframes pbglide { 0% { transform: translate(-110px, -80px); opacity: 0; } 12% { opacity: 1; } 50% { transform: translate(0, 0); } 100% { transform: translate(0, 0); opacity: 1; } }
+    @keyframes pbripple { 0%, 52% { transform: scale(0.2); opacity: 0; } 58% { opacity: 0.9; } 100% { transform: scale(2.4); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .fcur, .ripple { animation: none; } }
+    .comment .doit { display: block; margin-top: 6px; background: #2f5bd3; color: #fff; border-color: #2f5bd3; }
     .bar b { flex: 1; }
     .badge { background: #e5484d; color: #fff; border-radius: 9px; padding: 0 6px; font-size: 11px; }
     .badge:empty { display: none; }
@@ -158,7 +172,20 @@ export function installOverlay(): void {
         { class: 'tools' },
         h('button', { id: 'pb-point', type: 'button', text: 'Point at element' }),
         h('button', { id: 'pb-rec', type: 'button', text: 'Record' }),
+        h('button', {
+          id: 'pb-mag',
+          type: 'button',
+          text: 'Magnifier',
+          title: 'A lens you drag over the page: it shows the spot under its square, enlarged',
+        }),
+        h('button', {
+          id: 'pb-pick',
+          type: 'button',
+          text: 'Pick elements',
+          title: 'Each element you click joins the palette below, for later steps',
+        }),
       ),
+      h('div', { class: 'palette', id: 'pb-palette' }),
       h(
         'div',
         { class: 'row' },
@@ -211,6 +238,14 @@ export function installOverlay(): void {
       }
     })(),
     control: '' as string,
+    picking: false,
+    palette: [] as {
+      id: string;
+      phrase?: string;
+      role: string;
+      name: string;
+      attrs: Record<string, string>;
+    }[],
     walkTarget: '' as string,
     walkAction: '' as string,
   };
@@ -493,6 +528,167 @@ export function installOverlay(): void {
   });
   $('pb-rec').addEventListener('click', () => send({ type: state.recording ? 'rec-stop' : 'rec-start' }));
 
+  // ---- picking elements into the palette (Phase 37) ----
+  const setPicking = (on: boolean) => {
+    state.picking = on;
+    $('pb-pick').classList.toggle('on', on);
+    $('pb-pick').textContent = on ? 'Done picking' : 'Pick elements';
+    document.documentElement.style.cursor = on ? 'copy' : '';
+  };
+  $('pb-pick').addEventListener('click', () => setPicking(!state.picking));
+  const attrsOf = (el: Element) => {
+    const out: Record<string, string> = {};
+    for (const a of Array.from(el.attributes)) out[a.name] = a.value.slice(0, 200);
+    const v = (el as HTMLInputElement).value;
+    if (typeof v === 'string' && !secret(el)) out.value = v.slice(0, 200);
+    else if (typeof v === 'string') out.value = '(hidden)';
+    out.text = (el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 200);
+    return out;
+  };
+  const copyText = async (t: string) => {
+    try {
+      await navigator.clipboard.writeText(t);
+      return true;
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = t;
+      root.append(ta);
+      ta.select();
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch {}
+      ta.remove();
+      return ok;
+    }
+  };
+  const renderPalette = () => {
+    $('pb-palette').replaceChildren(
+      ...state.palette.map((it) => {
+        const label = it.phrase ?? `${it.role} "${it.name}"`;
+        const attrs = Object.entries(it.attrs)
+          .map(([k, v]) => `${k}: ${v}`)
+          .join('\n');
+        return h(
+          'div',
+          { class: 'pal', 'data-pal': it.id, title: attrs },
+          h('span', { text: label }),
+          h('button', {
+            type: 'button',
+            'data-copy': label,
+            title: 'Copy it as a step says it',
+            text: 'Copy',
+          }),
+          h('button', { type: 'button', 'data-unpick': it.id, title: 'Remove it', text: '×' }),
+        );
+      }),
+    );
+  };
+  $('pb-palette').addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t.dataset.copy !== undefined)
+      void copyText(t.dataset.copy).then((ok) => {
+        t.textContent = ok ? 'Copied' : 'Copy failed';
+        setTimeout(() => (t.textContent = 'Copy'), 1200);
+      });
+    if (t.dataset.unpick) send({ type: 'unpick', id: t.dataset.unpick });
+  });
+
+  // ---- the magnifier: drag its square; the lens beside it shows that spot enlarged ----
+  const MAG = { r: 40, lens: 170 };
+  const reticle = h('div', {
+    class: 'reticle',
+    id: 'pb-reticle',
+    title: 'Drag me over what you want to see',
+  });
+  const lensCanvas = document.createElement('canvas');
+  lensCanvas.id = 'pb-lens';
+  lensCanvas.width = MAG.lens;
+  lensCanvas.height = MAG.lens;
+  const mag = h('div', { class: 'mag', id: 'pb-magbox', hidden: true }, reticle, lensCanvas);
+  root.append(mag);
+  const magAt = { x: innerWidth / 2, y: innerHeight / 2 };
+  let lastZoom = 0;
+  let zoomTimer = 0;
+  const askZoom = () => {
+    const now = Date.now();
+    clearTimeout(zoomTimer);
+    if (now - lastZoom < 90) {
+      zoomTimer = setTimeout(askZoom, 90) as unknown as number;
+      return;
+    }
+    lastZoom = now;
+    send({ type: 'zoom', x: Math.round(magAt.x), y: Math.round(magAt.y), r: MAG.r });
+  };
+  const layoutMag = () => {
+    const d = MAG.r * 2;
+    const x = Math.min(Math.max(MAG.r, magAt.x), innerWidth - MAG.r);
+    const y = Math.min(Math.max(MAG.r, magAt.y), innerHeight - MAG.r);
+    magAt.x = x;
+    magAt.y = y;
+    // The square's border sits just outside the spot that is magnified, so it never shows in it.
+    reticle.style.left = `${x - MAG.r - 2}px`;
+    reticle.style.top = `${y - MAG.r - 2}px`;
+    reticle.style.width = `${d}px`;
+    reticle.style.height = `${d}px`;
+    // The lens sits beside the square, never over it: right and up, flipped near an edge.
+    const right = x + MAG.r + 14 + MAG.lens <= innerWidth;
+    const lx = right ? x + MAG.r + 14 : x - MAG.r - 14 - MAG.lens;
+    const ly = Math.min(Math.max(0, y - MAG.lens / 2), innerHeight - MAG.lens);
+    lensCanvas.style.left = `${lx}px`;
+    lensCanvas.style.top = `${ly}px`;
+  };
+  let magDrag: { id: number; dx: number; dy: number } | null = null;
+  reticle.addEventListener('pointerdown', (e) => {
+    const pe = e as PointerEvent;
+    magDrag = { id: pe.pointerId, dx: magAt.x - pe.clientX, dy: magAt.y - pe.clientY };
+    try {
+      reticle.setPointerCapture(pe.pointerId);
+    } catch {}
+  });
+  reticle.addEventListener('pointermove', (e) => {
+    const pe = e as PointerEvent;
+    if (!magDrag || pe.pointerId !== magDrag.id) return;
+    magAt.x = pe.clientX + magDrag.dx;
+    magAt.y = pe.clientY + magDrag.dy;
+    layoutMag();
+    askZoom();
+  });
+  const endMag = () => {
+    if (!magDrag) return;
+    magDrag = null;
+    lastZoom = 0;
+    askZoom();
+  };
+  reticle.addEventListener('pointerup', endMag);
+  reticle.addEventListener('pointercancel', endMag);
+  const setMag = (on: boolean) => {
+    mag.hidden = !on;
+    $('pb-mag').classList.toggle('on', on);
+    if (on) {
+      layoutMag();
+      lastZoom = 0;
+      askZoom();
+    }
+  };
+  $('pb-mag').addEventListener('click', () => setMag(mag.hidden));
+  const showZoom = (b64: string) => {
+    try {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      // A canvas, not an image: strict pages (img-src) still show it.
+      void createImageBitmap(new Blob([bytes], { type: 'image/png' })).then((bmp) => {
+        const ctx = lensCanvas.getContext('2d');
+        if (!ctx) return;
+        ctx.imageSmoothingEnabled = false;
+        ctx.clearRect(0, 0, MAG.lens, MAG.lens);
+        ctx.drawImage(bmp, 0, 0, MAG.lens, MAG.lens);
+        lensCanvas.dataset.shown = String(Date.now());
+      });
+    } catch {}
+  };
+
   // ---- placements that follow their elements, redrawn only on change ----
   const reported = new Set<string>();
   const target = (ref?: string) => {
@@ -568,7 +764,31 @@ export function installOverlay(): void {
       if (p.kind === 'label') out.push(at(place('label', p.text ?? ''), r.left, Math.max(0, r.top - 26)));
       if (p.kind === 'arrow') out.push(at(place('arrow', '➜'), r.left - 34, r.top + r.height / 2 - 18));
       if (p.kind === 'badge') out.push(at(place('num', String(p.n ?? 1)), r.left - 12, r.top - 12));
-      if (p.kind === 'comment') out.push(at(place('comment', p.text ?? ''), r.right + 8, r.top));
+      if (p.kind === 'comment') {
+        const card = at(place('comment', p.text ?? ''), r.right + 8, r.top);
+        if ((p as { doIt?: boolean }).doIt)
+          card.append(h('button', { class: 'doit', type: 'button', 'data-do': p.id, text: 'Do it for me' }));
+        out.push(card);
+      }
+      if (p.kind === 'cursor') {
+        // A pretend cursor glides to the element's middle and clicks, again and again.
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        const NS = 'http://www.w3.org/2000/svg';
+        const svgEl = document.createElementNS(NS, 'svg');
+        svgEl.setAttribute('viewBox', '0 0 22 22');
+        svgEl.setAttribute('width', '22');
+        svgEl.setAttribute('height', '22');
+        const path = document.createElementNS(NS, 'path');
+        path.setAttribute('d', 'M2 1 L2 18 L7 13.5 L10.5 21 L13.5 19.6 L10 12.4 L17 12.4 Z');
+        path.setAttribute('fill', '#1d2433');
+        path.setAttribute('stroke', '#fff');
+        path.setAttribute('stroke-width', '1.5');
+        svgEl.append(path);
+        out.push(at(place('fcur'), cx - 2, cy - 1), at(place('ripple'), cx, cy));
+        drawn.get(p.id)![0].append(svgEl);
+        if (p.text) out.push(at(place('label', p.text), r.left, Math.max(0, r.bottom + 8)));
+      }
       if (p.kind === 'spotlight') {
         const vw = innerWidth;
         const vh = innerHeight;
@@ -651,7 +871,13 @@ export function installOverlay(): void {
   setInterval(schedule, 250);
 
   layer.addEventListener('click', (e) => {
-    if ((e.target as HTMLElement).id === 'pb-take') send({ type: 'take-control' });
+    const t = e.target as HTMLElement;
+    if (t.id === 'pb-take') send({ type: 'take-control' });
+    if (t.dataset.do) {
+      (t as HTMLButtonElement).disabled = true;
+      t.textContent = 'Doing it…';
+      send({ type: 'do', pid: t.dataset.do });
+    }
   });
   panel.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
@@ -726,6 +952,12 @@ export function installOverlay(): void {
       // point or advance a walkthrough.
       if (inOverlay(e) || w.__pbAgentActing) return;
       const el = e.target as Element;
+      if (state.picking) {
+        e.preventDefault();
+        e.stopPropagation();
+        send({ type: 'pick', el: remember(el), attrs: attrsOf(el), hint: hintOf(el) });
+        return;
+      }
       if (state.pointing) {
         e.preventDefault();
         e.stopPropagation();
@@ -826,6 +1058,10 @@ export function installOverlay(): void {
         state.msgs = msg.messages ?? state.msgs;
         state.control = msg.control ?? state.control;
         state.recording = !!msg.recording;
+        if (msg.palette) {
+          state.palette = msg.palette;
+          renderPalette();
+        }
         try {
           sessionStorage.setItem('__pb_rec', state.recording ? '1' : '');
         } catch {}
@@ -867,6 +1103,9 @@ export function installOverlay(): void {
       }
       case 'answered':
         panel.querySelector(`[data-q="${msg.qid}"]`)?.remove();
+        break;
+      case 'zoomed':
+        if (!mag.hidden) showZoom(String(msg.data));
         break;
       case 'docked':
         // The chat window was put back (its button, or closing it): the panel returns.

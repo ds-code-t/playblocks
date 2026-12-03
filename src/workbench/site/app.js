@@ -2272,6 +2272,46 @@
   const drawRecorded = () =>
     draw(html`${state.recorded.map((r) => html`<li>${r.sentence || r.code}</li>`)}`, $('#recorded'));
 
+  // ---- the palette: elements the person picked on the page, for later steps ----
+  let palette = [];
+  const drawPalette = () =>
+    draw(
+      palette.length
+        ? html`${palette.map(
+            (it) =>
+              html`<li><button type="button" class="pal" data-pal=${it.id} title=${Object.entries(
+                it.attrs || {},
+              )
+                .map(([k, v]) => `${k}: ${v}`)
+                .join(
+                  '\n',
+                )} @click=${() => usePaletteItem(it)}>${it.phrase || `${it.role} "${it.name}"`}</button></li>`,
+          )}`
+        : html`<li class="muted">nothing picked yet</li>`,
+      $('#palette'),
+    );
+  /** Put a picked element into the selected step's first row (its kind and its text). */
+  function usePaletteItem(it) {
+    navigator.clipboard?.writeText(it.phrase || it.name).catch(() => {});
+    const b = selectedStep();
+    if (!b || b.type !== 'pb_phrase' || !b.getField('R0_CAT')) {
+      status(`Copied: ${it.phrase || it.name}. Select a step with an element to use it there.`);
+      return;
+    }
+    const cat = it.category || '(any)';
+    const field = b.getField('R0_CAT');
+    const opts = field.getOptions(false).map((o) => o[1]);
+    if (!opts.includes(cat)) {
+      status(`"${cat}" is not a kind this step offers`, true);
+      return;
+    }
+    b.setFieldValue(cat, 'R0_CAT');
+    const pill = b.getInputTargetBlock('R0_TXT');
+    if (pill?.setPill_) pill.setPill_(it.name);
+    status(`The step now uses ${it.phrase || it.name}`);
+  }
+  window.pbUsePalette = usePaletteItem;
+
   // ---- chat and live events ----
   const chat = window.pbApi.chat(document);
   events((e) => {
@@ -2280,6 +2320,14 @@
       $('#control').textContent = e.control ? `${e.control} drives` : 'nobody drives';
       recording = !!e.recording;
       $('#rec').textContent = recording ? 'Stop recording' : 'Start recording';
+      if (e.palette) {
+        palette = e.palette;
+        drawPalette();
+      }
+    }
+    if (e.type === 'palette') {
+      palette = e.palette || [];
+      drawPalette();
     }
     if (e.type === 'recorded') {
       state.recorded.push(e.step);
@@ -2298,6 +2346,7 @@
     .catch(() => {})
     .then(listFiles)
     .then(listSuites)
+    .then(drawPalette)
     .then(sessions)
     .then(() => {
       document.body.dataset.ready = '1';

@@ -66,6 +66,7 @@ export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
     messages: collab.messages,
     control: collab.control,
     recording: collab.recording,
+    palette: collab.palette,
   }));
   collab.on('error', () => {});
   // Live steps typed in the overlay run right away on the page; a bare element

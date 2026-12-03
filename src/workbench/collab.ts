@@ -40,7 +40,8 @@ export type PlacementKind =
   | 'magnifier'
   | 'badge'
   | 'comment'
-  | 'checklist';
+  | 'checklist'
+  | 'cursor';
 
 export interface Placement {
   id: string;
@@ -51,6 +52,21 @@ export interface Placement {
   items?: { text: string; done?: boolean }[];
   /** Its element left the page and could not be found again. */
   lost?: boolean;
+  /** A "Do it for me" button on it: the Workbench does the step for the person. */
+  doIt?: boolean;
+}
+
+/** An element the person picked into the palette, kept for later steps. */
+export interface PaletteItem {
+  id: string;
+  /** The element as a step says it: the "Save" Button (when the grammar can say it). */
+  phrase?: string;
+  category?: string;
+  role: string;
+  name: string;
+  /** What the element showed and its attributes when it was picked. */
+  attrs: Record<string, string>;
+  url?: string;
 }
 
 export const CATALOG: { kind: PlacementKind | string; options: string; use: string }[] = [
@@ -63,6 +79,11 @@ export const CATALOG: { kind: PlacementKind | string; options: string; use: stri
   { kind: 'badge', options: 'target, n', use: 'numbered step badge' },
   { kind: 'comment', options: 'target, text', use: 'pinned comment card' },
   { kind: 'checklist', options: 'text, items[]', use: 'checklist card the person ticks off' },
+  {
+    kind: 'cursor',
+    options: 'target, text',
+    use: 'a pretend cursor that glides to the element and shows a click, in a loop, with a caption',
+  },
   { kind: 'chat', options: 'chat.send text [--file]', use: 'message in the chat panel' },
   {
     kind: 'question',
@@ -312,6 +333,65 @@ export class Collab extends EventEmitter {
     await this.push(s);
   }
 
+  /** Elements the person (or the agent) picked, for later steps. */
+  palette: PaletteItem[] = [];
+  /** "Do it for me" handlers, by placement id (set by a walkthrough step). */
+  readonly doers = new Map<string, () => Promise<void>>();
+  #zooming = false;
+  #zoomNext: { s: Session; x: number; y: number; r: number } | undefined;
+
+  /** The person's step done for them: the walkthrough waiting on it moves on. */
+  resolveDid(ref: string): void {
+    for (const w of [...this.#didWaiters]) w.resolve(ref);
+  }
+
+  async addToPalette(item: Omit<PaletteItem, 'id'>): Promise<PaletteItem> {
+    const it = { id: this.id('e'), ...item };
+    this.palette.push(it);
+    this.log('palette', { added: it.id, phrase: it.phrase ?? `${it.role} "${it.name}"` });
+    this.emit('event', { type: 'palette', palette: this.palette });
+    await this.push();
+    return it;
+  }
+
+  async removeFromPalette(id?: string): Promise<void> {
+    this.palette = id ? this.palette.filter((x) => x.id !== id) : [];
+    this.emit('event', { type: 'palette', palette: this.palette });
+    await this.push();
+  }
+
+  /** The magnifier: a fresh picture of the spot under the lens, newest request only. */
+  async zoom(s: Session, x: number, y: number, r: number): Promise<void> {
+    this.#zoomNext = { s, x, y, r };
+    if (this.#zooming) return;
+    this.#zooming = true;
+    try {
+      while (this.#zoomNext) {
+        const z = this.#zoomNext;
+        this.#zoomNext = undefined;
+        if (!z.s.page) continue;
+        const vp = z.s.page.viewportSize();
+        const half = Math.max(5, Math.min(200, z.r));
+        const left = Math.max(0, Math.min((vp?.width ?? 1e6) - half * 2, z.x - half));
+        const top = Math.max(0, Math.min((vp?.height ?? 1e6) - half * 2, z.y - half));
+        const png = await z.s.page
+          .screenshot({ clip: { x: left, y: top, width: half * 2, height: half * 2 }, scale: 'css' })
+          .catch(() => undefined);
+        if (png)
+          await z.s.page
+            .evaluate((m) => (window as any).__pbFromHost?.(m), {
+              type: 'zoomed',
+              x: left + half,
+              y: top + half,
+              data: png.toString('base64'),
+            })
+            .catch(() => {});
+      }
+    } finally {
+      this.#zooming = false;
+    }
+  }
+
   /** Opens the Workbench's chat window when a page can't pop its panel out (set by the Workbench). */
   onPopout?: () => Promise<unknown>;
 
@@ -331,6 +411,7 @@ export class Collab extends EventEmitter {
       messages: this.messages,
       control: this.control,
       recording: this.recording,
+      palette: this.palette,
     };
     this.emit('event', state);
     const targets = s ? [s] : [...this.sessions.sessions.values()];
@@ -551,6 +632,37 @@ export class Collab extends EventEmitter {
       case 'answer':
         await this.answer(String(msg.qid), msg.value);
         break;
+      case 'zoom':
+        await this.zoom(s, Number(msg.x), Number(msg.y), Number(msg.r ?? 40));
+        break;
+      case 'pick': {
+        const hit = await this.nodeOf(s, Number(msg.el)).catch(() => undefined);
+        const attrs = (msg.attrs ?? {}) as Record<string, string>;
+        const hint = msg.hint as { role: string; name: string; tag: string } | undefined;
+        const node = hit?.node;
+        const role = node?.role ?? hint?.role ?? 'generic';
+        const name = node?.name ?? hint?.name ?? '';
+        const sentence = hit ? describeAction(hit.snap, hit.node, 'click').sentence : undefined;
+        await this.addToPalette({
+          ...(sentence ? { phrase: sentence.replace(/^click /, '') } : {}),
+          ...(ROLE_CATEGORY[role] ? { category: ROLE_CATEGORY[role] } : {}),
+          role,
+          name,
+          attrs,
+          url: s.page?.url(),
+        });
+        break;
+      }
+      case 'unpick':
+        await this.removeFromPalette(String(msg.id));
+        break;
+      case 'do': {
+        const f = this.doers.get(String(msg.pid));
+        if (!f) break;
+        this.log('guide.do', { id: String(msg.pid) });
+        await f().catch((e: Error) => this.say('agent', `I couldn't do that step: ${e.message}`));
+        break;
+      }
       case 'popout':
         // The browser can't pop the panel out itself: the Workbench opens its chat window.
         this.log('chat', { popped: 'chat window' });

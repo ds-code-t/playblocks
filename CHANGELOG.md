@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Phase 37 (pointing tools): the magnifier (a draggable square with a lens beside it, from fresh screenshots of that spot); "Pick elements" into a palette of element pills with their attributes, in the page's panel and in the Workbench (which puts one into the selected step), with `palette.list`, `palette.add` and `palette.clear`; the `cursor` placement (a pretend cursor that glides to an element and clicks, in a loop, with a caption); "Do it for me" on walkthrough steps (steps take an optional `value`). New e2e test `src/workbench/tools37.e2e.ts`.
+
 - Phase 36 (the chat panel): drag by the title bar, resize from the corner, both kept for the session; pop out into an always-on-top window (Document Picture-in-Picture, else the Workbench's chat window with a chip on the page) and back (`chat.dock`); every pointer, mouse, touch, wheel, focus and context-menu event on PlayBlocks' UI stops at the overlay, so the page's own handlers never see it (the crash Dan saw in older builds). New e2e test `src/workbench/panel36.e2e.ts` with response-time budgets.
 
 - Phase 35: READMEs, `docs/design.md`, AGENTS.md and the plan brought up to date for Phases 31 to 34; full regression; the research write-up on pickleball's special steps (repetition, waits, chains, conditionals, lists of elements, running tests together) with proposed blocks and sentences, in `docs/research/special-steps.md`, for a final pass with Dan.

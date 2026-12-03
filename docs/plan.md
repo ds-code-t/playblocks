@@ -520,7 +520,7 @@ Dan asked (voice): the chat panel draggable, resizable, and able to pop out of t
 
 The panel is dragged by its title bar, resized from its corner, and remembers both for the session; a drag never toggles it. "Pop out" moves the panel into a separate always-on-top window (Document Picture-in-Picture where the browser has it, else the Workbench's chat window), and "Back into the page" (or closing that window) returns it. Every pointer, mouse, touch, wheel, focus and context-menu event on PlayBlocks' own UI stops at the overlay, so page handlers (close-on-outside-click menus, drag libraries, analytics) never see it; an e2e test with a page that throws on foreign events proves it. Responsiveness numbers (message round trip, placement redraw) are measured in the e2e test and kept as budgets.
 
-### Phase 37: Pointing tools
+### Phase 37: Pointing tools (done)
 
 A tools row in the panel: the magnifier (a draggable lens that shows the page under it at 2x, from a fresh screenshot of that spot), "Pick elements" (each click adds the element to the palette as an element pill: its category, name and attributes such as text, value, id, class and role, with "copy as a step phrase" and "copy an attribute reference"), and the palette itself (kept per session; the Workbench lists it and inserts a palette pill into a step). For the agent: `guide.cursor` shows a fake cursor that glides to an element, shows a click ripple, and repeats with a caption until cleared; walkthrough steps and instruction cards get a "Do it for me" button that runs that step for the person.
 
