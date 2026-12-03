@@ -484,6 +484,8 @@ Pills (grey and live, kind dropdown with value types, reference tree, file selec
 
 ### Phase 30: Demo consumer project, docs and regression
 
+Status: built 2026-12-02 evening; full regression green locally and in CI; round 6 retest list in `docs/regression/hcr.md`. C17's text was not kept, so it is asked of Grok Bot in round 6.
+
 `examples/consumer/`, using PlayBlocks only through its public package, with a self-explaining test for every syntax decided in the review; C15, C17; READMEs, `docs/design.md`, AGENTS.md, CHANGELOG; full regression locally and in CI, then a round 6 retest list for Grok Bot.
 
 ## Proposals under discussion

@@ -1,0 +1,4 @@
+- { sku: P1, name: Pen, price: 1.5, tags: [office] }
+- { sku: P2, name: Ink, price: 4, tags: [office, refill] }
+- { sku: P3, name: Pad, price: 2.25, tags: [paper] }
+- { sku: P4, name: Pencil, price: 0.75, tags: [office] }

@@ -44,6 +44,7 @@ export type Source = (key: string, opts: ResolveOptions) => unknown;
 const sources = new Map<string, Source>();
 const secretProviders: ((name: string) => string | undefined)[] = [];
 const knownSecrets = new Set<string>();
+let warnedShort = false;
 
 export function registerSource(prefix: string, fn: Source): void {
   if (!/^[a-z][a-z0-9-]*$/.test(prefix)) throw new PbError('E_INPUT', `bad source prefix "${prefix}"`);
@@ -66,6 +67,14 @@ export function addSecret(value: unknown): void {
   if (typeof value === 'number') {
     addSecret(String(value));
     return;
+  }
+  if (typeof value === 'string' && value.length > 0 && value.length < 3 && !warnedShort) {
+    // Code review C15: masking is unchanged, but say so once instead of staying silent.
+    warnedShort = true;
+    process.emitWarning(
+      'a secret shorter than 3 characters is masked where it is used as a secret, but not inside free text (logs, page text); use a longer secret',
+      { code: 'PLAYBLOCKS_SHORT_SECRET' },
+    );
   }
   if (typeof value !== 'string' || value.length < 3 || knownSecrets.has(value)) return;
   knownSecrets.add(value);
@@ -763,6 +772,16 @@ function resolveRefInner(raw: string, o: ResolveOptions): Resolved {
       expr = undefined;
     }
     v = expr ? evaluate(expr, o, head) : evaluateQuery(head, o);
+    // A path through a list (people.status over a saved list of people) maps over it, as JSONata
+    // does: when the plain reading finds nothing, the same path is read as a query.
+    if (expr && v.missing !== undefined && !hasPrefix(head) && head.includes('.')) {
+      try {
+        const q = evaluateQuery(head, o);
+        if (q.missing === undefined && q.value !== undefined && q.value !== null) v = q;
+      } catch {
+        // keep the plain reading's "nothing found"
+      }
+    }
   } else v = evaluateQuery(head, o);
   return finish(v, pipes, raw, inner, o);
 }

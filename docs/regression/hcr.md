@@ -520,6 +520,29 @@ Fixed after round 5 (Phase 26):
 - Steps: A: `session start <url>` (headed Chrome) and `session start --app notepad.exe`; in Task Manager end the hub's `node.exe`.
 - Pass: record whether Chrome, the PowerShell helper and Notepad are still running after 10 s; the next CLI call starts a new hub cleanly.
 
+### Round 6 retest list (after the combined build, Phases 26 to 30)
+
+For Grok Bot on Casita PC, at the commit that closes Phase 30 (see `CHANGELOG.md`). Pull main, `npm ci`, `npm run build`, then run each item and report pass, fail (with the reply), or blocked.
+
+1. **Phase 26 fixes (Windows):** W10, W11, W12, W13, W14, W15 above, then W01 and W02 again as a smoke test. W12 is the main one: emoji-dense text, long `act type`, `act paste` with the clipboard put back, and Ctrl+C stopping a long type.
+2. **Lock keys and browser keys:** round 5's lock-key check again (9 toggles), and `act press page --key capslock` (any case) and `--key F13` in Chrome.
+3. **Phase 27 (hub and page safety):**
+   - a. Two CLI calls started at the same moment in a fresh folder start one hub, not two (`.playblocks/host.json` has one pid).
+   - b. `host.json` is private to the user (check its permissions in Explorer: only Dan's account).
+   - c. `page.publish` without `--ops`: the page can answer its own questions and chat, but a call to `act` from the page is refused (E_TIER or a refusal naming the allowed ops).
+   - d. A long `act type` whose client is killed stops typing within a second (same as W12's last step).
+4. **Phase 28 (the language), in a browser on Windows:** copy `examples/consumer` to a scratch folder (outside the repo), `npm install` (it depends on `file:../..`, so point it at `C:\pb\playblocks`), `npx playwright install chromium`, `npx playblocks test`. Pass: all 22 tests pass (one is expected to fail and is reported as expected). Note the time taken.
+5. **Phase 29 (the Workbench), on Windows Chrome:** `npx playblocks workbench` in the demo folder, then by hand (or through the agent ops):
+   - a. Open `tests/4-users-and-browsers.spec.ts`: the element texts are grey pills; templates are coloured pills.
+   - b. Click a template pill: the pill editor opens; walk the data tree to `users > alice > name`; untick two layers and drag one; the pill shows a `•` marker; OK, Save; the sentence in the file carries the change.
+   - c. Type a bad template into a pill (`{{users[}}`): it turns red with the reason.
+   - d. Select a step, press `/`: the picker lists phrases, the project's own steps (`set the "theme" theme`) and control blocks; type a sentence and press Enter; Save.
+   - e. "New step…": make a step with one slot and a body block; Save; the file appears in `blocks/` and in the picker.
+   - f. Run the tests once from the Workbench, then Log twice (resolved values): pick a run in the run selector, compare with an older run, click a resolved pill (the trace opens), play the replay bar by step and by phrase.
+   - g. "Split…" with a second spec: drag a step across, Save: both files change.
+   - h. Record any Windows-only problem (paths with backslashes in the file selector or the picker are the likeliest).
+6. **Please restate C14 and C17** from the code-review composite: their text was not kept in the repo, so they could not be checked against the build (`docs/review/overnight-2026-12-02.md`, Phase 29 notes).
+
 ## 4. Mapping from pickleball HCR
 
 | Pickleball | PlayBlocks | Notes |

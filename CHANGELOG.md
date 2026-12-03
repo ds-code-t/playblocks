@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Phase 30 (the demo project, docs and regression): `examples/consumer/`, a project that uses PlayBlocks only through its package, with a self-explaining test for each part of the step language and the data model, run by the e2e suite (`src/config/consumer.e2e.ts`); a short secret warns once (code review C15); a path through a saved list maps over it (`{{people.status}}`); the run summary no longer lists a `test.fail()` test as a failure; READMEs, `docs/design.md`, AGENTS.md and the round 6 retest list in `docs/regression/hcr.md`.
+
 - Phase 29 (the Workbench, from the 2026-12-02 review; judgment calls in `docs/review/overnight-2026-12-02.md`):
   - Pills in every slot: grey plain text, live `[[ ]]` variables, typed values, references with layers (untick and drag), two defaults, required, ignore case, positions (`#1,3-7`) and reach-into blocks, files, keys and the page as data; a changed lookup is marked; bad syntax turns a pill red. The pill editor has the click-in data tree, the file selector, list chips and info icons.
   - Phrase rows: compare modes and margins on checks, value checks, how a save goes in with its rules and target, joiners, and log, return, call, log in and open Browser.

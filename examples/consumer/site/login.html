@@ -1,0 +1,7 @@
+<!doctype html>
+<html><head><title>Sign in</title></head>
+<body>
+  <label>User <input id="u"></label>
+  <label>Password <input id="p" type="password"></label>
+  <button type="button" onclick="document.cookie = 'user=' + document.getElementById('u').value + '; path=/'; location.href = '/account.html'">Sign in</button>
+</body></html>

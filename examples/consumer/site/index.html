@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><title>Demo shop</title></head>
+<body>
+  <h1>Demo shop</h1>
+  <p id="greeting">Hello   World</p>
+  <p>Total <span id="total">12.50</span></p>
+  <label>Name <input id="name"></label>
+  <label>Notes <textarea id="notes"></textarea></label>
+  <fieldset><legend>Notify me by</legend>
+    <label><input type="checkbox" checked> Email</label>
+    <label><input type="checkbox"> SMS</label>
+    <label><input type="checkbox" checked> Post</label>
+  </fieldset>
+  <table aria-label="Orders">
+    <tr><th>Order</th><th>Status</th></tr>
+    <tr><td>A-1</td><td>shipped</td></tr>
+    <tr><td>A-2</td><td>open</td></tr>
+  </table>
+  <button type="button" onclick="document.getElementById('out').textContent = 'Saved'">Save</button>
+  <button type="button" onclick="document.getElementById('out').textContent = 'Cancelled'">Cancel</button>
+  <button type="button" onclick="document.body.dataset.theme = this.textContent; document.getElementById('out').textContent = 'Theme: ' + this.textContent">Dark</button>
+  <p id="out" role="status"></p>
+</body></html>

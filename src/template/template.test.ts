@@ -105,3 +105,18 @@ test('data scopes are the default lookup', () => {
     assert.equal(resolve('{{user.name}}'), 'Cy');
   });
 });
+
+test('a short secret warns once (code review C15)', async () => {
+  const { addSecret } = await import('./resolve.ts');
+  const seen: string[] = [];
+  const on = (w: Error & { code?: string }) => {
+    if (w.code === 'PLAYBLOCKS_SHORT_SECRET') seen.push(w.message);
+  };
+  process.on('warning', on);
+  addSecret('ab');
+  addSecret('cd');
+  await new Promise((r) => setImmediate(r));
+  process.off('warning', on);
+  assert.equal(seen.length, 1);
+  assert.doesNotMatch(seen[0], /ab|cd/);
+});

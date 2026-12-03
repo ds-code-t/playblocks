@@ -1,0 +1,53 @@
+// Phase 30: the demo consumer project (examples/consumer) runs green using PlayBlocks only through
+// its public package: one self-explaining test for each piece of the language and the data model.
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { test } from 'node:test';
+import { freshProject } from '../../scripts/testkit.ts';
+import { runTests } from './index.ts';
+
+const DEMO = join(import.meta.dirname, '..', '..', 'examples', 'consumer');
+
+function files(dir: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const walk = (d: string) => {
+    for (const n of readdirSync(d)) {
+      if (n === 'node_modules' || n.startsWith('.') || n === 'playblocks-results' || n === 'test-results')
+        continue;
+      const p = join(d, n);
+      if (statSync(p).isDirectory()) walk(p);
+      else out[relative(dir, p).replaceAll('\\', '/')] = readFileSync(p, 'utf8');
+    }
+  };
+  walk(dir);
+  return out;
+}
+
+test('the demo consumer project passes, through the public package only', async (t) => {
+  const all = files(DEMO);
+  // The demo imports only "playblocks" (and Playwright's own expect), never PlayBlocks' sources.
+  for (const [name, text] of Object.entries(all))
+    if (/\.(ts|mjs)$/.test(name))
+      for (const m of text.matchAll(/from '([^']+)'/g))
+        assert.ok(
+          ['playblocks', '@playwright/test'].includes(m[1]) || m[1].startsWith('node:'),
+          `${name} imports ${m[1]}`,
+        );
+  const dir = freshProject(t, all);
+  const port = String(47000 + Math.floor(Math.random() * 900));
+  const s = await runTests(dir, {}, { ...process.env, PLAYBLOCKS_DEMO_PORT: port }).catch((e) => {
+    // Show each failed test's errors from its run record.
+    const res = join(dir, 'playblocks-results');
+    for (const l of readdirSync(res).filter((x) => !x.startsWith('.')))
+      for (const d of readdirSync(join(res, l))) {
+        try {
+          const r = JSON.parse(readFileSync(join(res, l, d, 'record.json'), 'utf8'));
+          if (!r.ok) console.log(r.test.title, JSON.stringify(r.errors).slice(0, 1500));
+        } catch {}
+      }
+    throw e;
+  });
+  assert.equal(s.failed, 0);
+  assert.ok(s.passed >= 7, `passed ${s.passed}`);
+});

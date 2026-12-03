@@ -1,0 +1,9 @@
+<!doctype html>
+<html><head><title>Account</title></head>
+<body>
+  <h1 id="who"></h1>
+  <script>
+    const m = /user=([^;]+)/.exec(document.cookie);
+    document.getElementById('who').textContent = m ? 'Hello ' + m[1] : 'Signed out';
+  </script>
+</body></html>

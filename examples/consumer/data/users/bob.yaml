@@ -1,0 +1,6 @@
+name: Bob
+role: viewer
+emails: [bob@example.com]
+credentials:
+  user: bob
+  password: bob-demo-password

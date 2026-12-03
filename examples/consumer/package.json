@@ -1,0 +1,12 @@
+{
+  "name": "playblocks-consumer-demo",
+  "private": true,
+  "type": "module",
+  "description": "A project that uses PlayBlocks only through its public package: one self-explaining test for each piece of the step language and the data model.",
+  "scripts": {
+    "test": "playblocks test"
+  },
+  "dependencies": {
+    "playblocks": "file:../.."
+  }
+}

@@ -59,6 +59,14 @@ Dropped from pickleball: default, override, singleton, and root-scenario maps.
 - `\{{` writes literal braces.
 - Secret and masked values show as `******` in logs, records, and dashboards.
 
+Updated by the 2026-12-02 review (built in Phase 28; the details and every judgment call are in `docs/review/overnight-2026-12-02.md`):
+
+- Every reference inside `{{ }}` is a JSONata query (version 1.8.7, synchronous) over the data tree and the saved values; a plain path is a lookup, filters and `$` functions just work, and a name JSONata can't take bare is backticked. Prefixes are read first: `key:` (a key a file declares with `$key`), `file:` (a strict path from the data root, `#` to reach in), `step:` (run a sentence inline), `page:` (the page's snapshot as data), `env:`, `secret:`, `config:`, and layer pins (`{{run,test:x}}`).
+- The data tree is `data/` (configurable): folder and file names make the path, kind folders are mounted wherever they live, names that differ only by case are an error, TypeScript data files are read, and references inside data resolve when used (loops are errors).
+- Nothing found is `null`, not an error; `| required` makes it fail, `| default(...)` fills a missing or null value and `| ifEmpty(...)` an empty one. Bad syntax is always an error.
+- Saving: a name keeps its history (a plain read gives the latest; a saved list adds each item), `as one entry`, single values, constants, filter rules, `insert ... into`, `overwrite`, `set ... to` (into every match of a query, all or nothing), and a run store shared by every worker.
+- In XML bodies every inserted value is escaped.
+
 Dropped from pickleball: about 20 `~DIRECTIVE;` conversions, merge and unresolved modes, special null and infinity markers, XML-safe bookends, and Java collection types. Pickleball-style query pipelines may come later as an optional module.
 
 ## Reusable steps
@@ -78,6 +86,7 @@ Dropped from pickleball: about 20 `~DIRECTIVE;` conversions, merge and unresolve
 - Element categories map onto Playwright role locators. Projects can register their own categories.
 - Conditions and loops are ordinary TypeScript, which is also what the visual editor generates. Pickleball's in-sentence conditions and block conditionals are dropped.
 - `playblocks parse "<sentence>"` prints the structured plan. The visual editor shows the same plan when a step block is expanded.
+- Added by the 2026-12-02 review (Phase 28): the quote style sets how text compares (`"` normal, `'` ignore case, `` ` `` exact, `~` letters only) with numbers and dates compared as values first and margins (`within 0.01`); explicit lists (`all of (...)`, `any of (...)`); `log` steps with levels (error fails); `return` and every step's record (`$RETURN`, `$status`, `$error`, `$parent`, `$children`); `key:` running a named step, flow or call; soft checks, `softly`, `walk` with run-condition groups (`always`, `onFailure`, `onSoftFailure`, `onHardFailure`, `onPass`) and `attempt` (try); dynamic steps (`{ dynamic: true }`); users as data and browsers as entities; `defineStep` with typed slots and `defineFunction`, loaded from `blocks/`.
 
 ## Components
 
@@ -261,6 +270,8 @@ A person and any AI agent in the consumer project (any agent that can use a CLI 
 - All injected UI lives in its own isolated layer, is excluded from snapshots, the human view, and recording, and is control tier and Workbench only.
 - Text shown to the person quotes concrete values (for example, enter "Ava" in this field).
 - Desktop apps use the separate chat window first. Overlays on desktop apps come later through a transparent overlay window driven by the desktop driver.
+
+Blocks, pills and the log view (2026-12-02 review, built in Phase 29): every slot is a pill (grey plain text, a live `[[ ]]` variable, a typed value, a reference with its layers, defaults and position, a file, a key, or the page as data), edited in one pill editor with the click-in data tree and the file selector; a changed lookup is marked and bad syntax turns a pill red. Steps are added from one searchable picker (`+`, `/`, Enter), new steps and functions are made in the builder and saved as ordinary code in `blocks/`, and the project's own code is read with Babel, never run. Shared data opens locked. The log view picks one run for the whole view, compares two runs, traces how a pill resolved, and replays a run by step or by phrase. A run step's flow opens beside it, and two files can be edited side by side. `src/workbench/README.md` lists the details.
 
 Kept from pickleball: chat in the page or a popup, question cards, read receipts, the visual placement components, guides, checklists, a UI catalog with batch apply, and one actor driving input at a time. Dropped: separate channels and cursors per surface, and per-component special cases.
 

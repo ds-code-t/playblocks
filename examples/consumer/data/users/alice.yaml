@@ -1,0 +1,8 @@
+# A user is plain data: what a field means comes from the step that uses it.
+name: Alice
+role: admin
+emails: [alice@example.com, a.smith@example.com]
+credentials:
+  user: alice
+  # Resolved when used, from the environment (PLAYBLOCKS_SECRET_ALICE_PASSWORD), and masked in logs.
+  password: '{{secret:alicePassword}}'

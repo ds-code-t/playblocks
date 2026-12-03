@@ -1,0 +1,2 @@
+# Patterns stored as text, turned into regular expressions with $regex(...).
+caseId: 'Case (\d+)-(\d+)'

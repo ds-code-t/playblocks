@@ -1,0 +1,6 @@
+# An app: its url, and the steps that log a user in (run by `log in to the "Shop" App`).
+# The url holds a reference that resolves when it is used.
+url: 'http://127.0.0.1:{{env:PLAYBLOCKS_DEMO_PORT}}/login.html'
+login:
+  steps:
+    - 'enter "{{user.credentials.user}}" into the "User" Textbox, then click the "Sign in" Button'

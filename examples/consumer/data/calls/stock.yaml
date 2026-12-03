@@ -1,0 +1,3 @@
+# A service call stored as data: a SQLite query whose {{ }} values become bound parameters.
+endpoint: demo.db
+sql: select {{qty}} * 2 as doubled

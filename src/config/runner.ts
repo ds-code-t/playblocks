@@ -89,7 +89,7 @@ interface JsonSuite {
     title: string;
     file: string;
     line: number;
-    tests: { results: { status: string; error?: { message?: string } }[] }[];
+    tests: { status?: string; results: { status: string; error?: { message?: string } }[] }[];
   }[];
   suites?: JsonSuite[];
 }
@@ -100,6 +100,8 @@ export function summarize(report: { stats: Record<string, number>; suites?: Json
     for (const spec of s.specs ?? []) {
       for (const t of spec.tests) {
         const last = t.results.at(-1);
+        // A test marked test.fail() that failed is expected, not a failure to list.
+        if (t.status === 'expected') continue;
         if (last && (last.status === 'failed' || last.status === 'timedOut')) {
           const msg = (last.error?.message ?? last.status).replace(/\u001b\[[0-9;]*m/g, '').split('\n')[0];
           failures.push(`${spec.file}:${spec.line} ${spec.title}: ${msg}`);

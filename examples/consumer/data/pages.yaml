@@ -1,0 +1,5 @@
+# Pages by name: `navigate to the "Home" Page`.
+Home:
+  url: 'http://127.0.0.1:{{env:PLAYBLOCKS_DEMO_PORT}}/'
+Account:
+  url: 'http://127.0.0.1:{{env:PLAYBLOCKS_DEMO_PORT}}/account.html'
