@@ -30,4 +30,3 @@ The Workbench: build, debug, investigate, collaborate on, and teach tests. It on
 - Phrase rows for `get` (what to collect, as the sentence says it; from; as; to) and "save it (the phrase before)"; "Add its patterns to the library" writes typed patterns into `data/patterns.yaml`.
 - Suites (`data/suites/`) are listed under the specs, each with a Run button (`suite.list`, `suite.run`).
 - An edited file gains the package imports its blocks now write (`log`, `works`, `isTrue`, `hasValue`, `hasNoValue`, `table`); an unchanged file is still saved byte for byte.
-

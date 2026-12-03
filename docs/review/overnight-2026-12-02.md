@@ -374,3 +374,8 @@ Output: a short write-up of what pickleball had, what PlayBlocks already covers,
 - The suite list runs a suite from the Workbench; the dashboard does not group launches by suite yet (the launch record names it).
 - Get rows edit only gets that read from a value (or "it"); a get from elements opens as a phrase kept as typed.
 
+## Phase 35 and the research assignment
+
+- The research write-up is `docs/research/special-steps.md`: what pickleball had, what PlayBlocks covers after Phases 31 to 34, the proposed blocks and sentences, and seven questions for the final pass. Nothing in it is built.
+- Grok Bot's round 7 results had not arrived when this build finished; they are integrated in a follow-up when they do.
+

@@ -2,7 +2,7 @@
 
 PlayBlocks adds reusable steps, templating, scoped data, service calls, run records, a dashboard, and an agent-ready Workbench to Playwright test suites. Finished tests are ordinary Playwright tests that run with `@playwright/test` and the PlayBlocks library alone.
 
-Status: Phases 0 to 15, 17 to 20 and 22 to 30, and most of 16, of `docs/plan.md` are built. Not yet published to npm. Pending: the round 6 Windows retest (`docs/regression/hcr.md`), and publishing the dashboard to GitHub Pages (see `docs/plan.md`).
+Status: Phases 0 to 15, 17 to 20 and 22 to 35, and most of 16, of `docs/plan.md` are built. Not yet published to npm. Pending: the round 6 Windows retest (`docs/regression/hcr.md`), and publishing the dashboard to GitHub Pages (see `docs/plan.md`).
 
 `examples/consumer/` is a demo project that uses PlayBlocks only through its package, with one self-explaining test for each part of the step language and the data model. Start there.
 
@@ -36,6 +36,9 @@ test('approval', async () => {
   await pb('enter "{{users.admin.name}}" into the "Name" Textbox');                       // data/users/admin.yaml
   await pb('ensure \'{{page: elements[checked].name}}\' contains \'email\'');               // the page as data, ignore case
   if (await pb.test('the "Cookie" Button is visible')) await pb('click it');
+  await pb('try to click the "Dismiss" Button');                                         // true or false, never fails
+  await pb('get "caseId" matching "Case (\\d+)" from "{{email.body}}"');                 // saved as caseId
+  await pb('save "{{$default(nickname, \"Guest\")}}" as "shown"');                       // $ functions, no pipes
 });
 ```
 

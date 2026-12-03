@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Phase 35: READMEs, `docs/design.md`, AGENTS.md and the plan brought up to date for Phases 31 to 34; full regression; the research write-up on pickleball's special steps (repetition, waits, chains, conditionals, lists of elements, running tests together) with proposed blocks and sentences, in `docs/research/special-steps.md`, for a final pass with Dan.
+
 - Phase 34 (the Workbench): the expression pill (raw JSONata); "if it fails" on every step and log container (a label when it is not "stop the test"; written as `softly` / `try to`); step options objects kept as written; the C-shaped log block; "true when" on the if block; the table block and its editor (rows, columns, header along the top or down the side, null and empty text as special values, blank cells written as holes); `get` and "save it" phrase rows and "Add its patterns to the library"; suites listed with a Run button (`suite.list`); edited files gain the imports their blocks write. New e2e test `src/workbench/steps34.e2e.ts`.
 
 - Phase 33 (data): `table()` (blank cells leave the field out, null and empty text are values, header along the top or down the side), `longText()` (literal by default; references, escapes, line endings, normalization and encodings as settings), values for one step (`pb(..., { with })`), `eachRow()` (a test per row of a list, a table or a data key, listed at its own spec line), suites (`data/suites/<name>.yaml`, `suite.run`, `suite.show`; the launch names its suite), value checks without a page, and the normal compare mode treats the two Unicode forms of a letter as one. The demo project gains `9-tables-and-rows.spec.ts` and a smoke suite.

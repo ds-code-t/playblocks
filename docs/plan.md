@@ -508,7 +508,7 @@ Tables (blank cells save nothing, special values are their own pills, headers al
 
 Blocks for all of it: pill dropdowns that write `$` functions, the raw JSONata pill, the hidden "if it fails" setting, the log container, the if block's "true when", the table block, the get block, and suites.
 
-### Phase 35: Docs, regression and research
+### Phase 35: Docs, regression and research (done; Grok Bot's round 7 results still to come)
 
 READMEs, `docs/design.md`, AGENTS.md, CHANGELOG; full regression locally and in CI; Grok Bot's round 7 results; the research write-up on pickleball's special steps (repeat, waits, chains, lists, running tests together) for a final pass with Dan.
 
