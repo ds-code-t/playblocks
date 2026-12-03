@@ -1,6 +1,6 @@
 // Live sessions: one browser page (or, later, desktop window) per session, with its
 // latest snapshot, console logs, and network log.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
@@ -49,6 +49,8 @@ export interface StartOptions {
 }
 
 const MAX_LOG = 500;
+/** Snapshot files kept per session. */
+export const MAX_SNAPS = 50;
 
 export class SessionManager {
   readonly sessions = new Map<string, Session>();
@@ -60,9 +62,27 @@ export class SessionManager {
   /** Optional wrapper around agent input (the Workbench marks agent input in the page). */
   wrapInput?: <T>(s: Session, fn: () => Promise<T>) => Promise<T>;
 
-  /** Run agent input through the wrapper, if any. */
-  input<T>(s: Session, fn: () => Promise<T>): Promise<T> {
-    return this.wrapInput ? this.wrapInput(s, fn) : fn();
+  readonly #chains = new Map<string, Promise<unknown>>();
+
+  /**
+   * Run agent input through the wrapper, if any, one at a time per session (C6): a second caller's
+   * input waits for the first instead of interleaving with it (checked typing reads back and
+   * retypes in a loop). Input whose caller has gone away while it waited is dropped. Reads
+   * (snap, find) and waits are not queued.
+   */
+  input<T>(s: Session, fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+    const run = (): Promise<T> => {
+      if (signal?.aborted) throw new PbError('E_STATE', 'the call was cancelled (the client went away)');
+      return this.wrapInput ? this.wrapInput(s, fn) : fn();
+    };
+    const prev = this.#chains.get(s.id) ?? Promise.resolve();
+    const p = prev.then(run, run);
+    const tail = p.catch(() => {});
+    this.#chains.set(s.id, tail);
+    void tail.then(() => {
+      if (this.#chains.get(s.id) === tail) this.#chains.delete(s.id);
+    });
+    return p;
   }
 
   constructor(cwd = process.cwd()) {
@@ -111,9 +131,10 @@ export class SessionManager {
       s.logs.push({ at: Date.now(), type: m.type(), text: m.text().slice(0, 1000) });
       if (s.logs.length > MAX_LOG) s.logs.shift();
     });
-    page.on('pageerror', (e) =>
-      s.logs.push({ at: Date.now(), type: 'pageerror', text: e.message.slice(0, 1000) }),
-    );
+    page.on('pageerror', (e) => {
+      s.logs.push({ at: Date.now(), type: 'pageerror', text: e.message.slice(0, 1000) });
+      if (s.logs.length > MAX_LOG) s.logs.shift();
+    });
     page.on('requestfinished', async (r) => {
       const res = await r.response().catch(() => null);
       s.network.push({
@@ -133,6 +154,7 @@ export class SessionManager {
         type: r.resourceType(),
         failed: r.failure()?.errorText,
       });
+      if (s.network.length > MAX_LOG) s.network.shift();
     });
     if (o.url) await page.goto(o.url);
     return s;
@@ -160,6 +182,8 @@ export class SessionManager {
     mkdirSync(dir, { recursive: true });
     s.lastFile = join(dir, `${s.id}-${s.snaps}.json`);
     writeFileSync(s.lastFile, JSON.stringify(file));
+    // Keep the last MAX_SNAPS snapshot files of a session (C12).
+    if (s.snaps > MAX_SNAPS) rmSync(join(dir, `${s.id}-${s.snaps - MAX_SNAPS}.json`), { force: true });
     return snap;
   }
 
@@ -169,6 +193,10 @@ export class SessionManager {
     if (this.current === s.id) this.current = [...this.sessions.keys()].at(-1);
     if (s.browser) await s.browser.close().catch(() => {});
     else await s.driver.close().catch(() => {});
+    // The session's snapshot files go with it.
+    const dir = join(this.cwd, '.playblocks', 'snapshots');
+    for (let n = Math.max(1, s.snaps - MAX_SNAPS + 1); n <= s.snaps; n++)
+      rmSync(join(dir, `${s.id}-${n}.json`), { force: true });
     return s.id;
   }
 

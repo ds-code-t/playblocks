@@ -1,7 +1,7 @@
 // Human and agent collaboration state: chat, questions, placements, pointing,
 // walkthroughs, recording, and shared control. One Collab per Workbench process.
 import { EventEmitter } from 'node:events';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { Hub, type HubEvent, type Session, type SessionManager } from '../agent/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -9,6 +9,9 @@ import { type Identity, identityOf, query, replay, type Snapshot, type SNode } f
 import { installOverlay } from './overlay.ts';
 
 /** Floating UI, vendored for overlay placements (see scripts/vendor.ts). */
+/** Largest chat attachment, in bytes (attachments are sent inline to every page). */
+export const ATTACHMENT_LIMIT = 5_000_000;
+
 const FLOATING = join(dirname(import.meta.filename), 'site', 'vendor', 'floating.js');
 
 export interface Message {
@@ -339,6 +342,16 @@ export class Collab extends EventEmitter {
   async say(from: 'agent' | 'person', text: string, file?: string): Promise<Message> {
     const m: Message = { id: this.id('m'), from, text, at: Date.now(), read: false };
     if (file) {
+      // Attachments travel inline to every page and subscriber, so they are kept small (C13).
+      const size = statSync(file).size;
+      if (size > ATTACHMENT_LIMIT)
+        throw new PbError(
+          'E_INPUT',
+          `the file is ${Math.round(size / 1e6)} MB; chat attachments are at most 5 MB`,
+          {
+            fix: 'share a link or a smaller file',
+          },
+        );
       const data = readFileSync(file);
       m.file = {
         name: basename(file),

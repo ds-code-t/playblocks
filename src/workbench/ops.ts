@@ -563,7 +563,13 @@ export const chatSend = defineOp({
       const s = m.get(i.session);
       if (s.page) await c.attach(s);
     }
-    const msg = await c.say('agent', i.text, i.file ? resolve(ctx.cwd, i.file) : undefined);
+    // A generated page may only attach files from the project (C4); agents may attach any file.
+    const file = i.file
+      ? ctx.services.page
+        ? safePath(ctx.cwd, i.file)
+        : resolve(ctx.cwd, i.file)
+      : undefined;
+    const msg = await c.say('agent', i.text, file);
     return { id: msg.id };
   },
 });

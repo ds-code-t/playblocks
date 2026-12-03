@@ -24,6 +24,23 @@ export interface WaitOptions {
   id?: string;
 }
 
+/**
+ * A generated page and what its token may do (C4): only the ops it declared when it was published
+ * (by default answering the person's questions and chat messages) and only the event topics it
+ * declared (by default the person's topic and its own), never the Workbench's state.
+ */
+export interface PageEntry {
+  html: string;
+  token: string;
+  ops: string[];
+  topics: string[];
+}
+
+/** What a page may call when it declares nothing. */
+export const PAGE_DEFAULT_OPS = ['chat.person', 'chat.answer', 'chat.seen', 'chat.questions'];
+/** Topics no page may read (they carry the Workbench's state, attachments included). */
+export const PAGE_FORBIDDEN_TOPICS = ['gui'];
+
 export class Hub {
   readonly events: HubEvent[] = [];
   readonly #waiters = new Set<() => void>();
@@ -33,7 +50,7 @@ export class Hub {
    * Pages an agent generated for the person (a form, a comparison, a report), served under
    * /pages/<name> with their own token. They can only call registry ops and read the stream.
    */
-  readonly pages = new Map<string, { html: string; token: string }>();
+  readonly pages = new Map<string, PageEntry>();
   /** What a new stream subscriber is sent first, per topic (such as the Workbench's current state). */
   readonly greet = new Map<string, () => Record<string, unknown>>();
 

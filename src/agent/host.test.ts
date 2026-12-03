@@ -8,11 +8,13 @@ import { type PbError, Registry } from '../registry/index.ts';
 import {
   connectionRefused,
   createHost,
+  ensureHost,
   type HostInfo,
   hostFile,
   hostSpawnOptions,
   probeHost,
   stopHost,
+  writeHost,
 } from './host.ts';
 
 test('the session host starts detached and silent, without a console window on Windows', () => {
@@ -254,4 +256,31 @@ test('a host that exits between /health and the signal is reported as already st
   assert.deepEqual(r, { stopped: PID, graceful: false, already: true, reason: 'exited' });
   assert.deepEqual(calls, ['SIGTERM']);
   assert.ok(!existsSync(hostFile(h.cwd)));
+});
+
+test('two CLI calls at once start one hub, host.json is private and whole, and a slow host is kept', async (t) => {
+  const cwd = tempDir(t, 'pb-ensure-');
+  let starts = 0;
+  const start = () => {
+    starts++;
+    setTimeout(() => writeHost(cwd, { port: 1, token: 'tok', pid: 4242, cwd }), 150);
+  };
+  const probe = async (h: HostInfo) => (h.pid === 4242 ? ('ours' as const) : ('gone' as const));
+  const [a, b] = await Promise.all([
+    ensureHost(cwd, 'bin', { start, probe }),
+    ensureHost(cwd, 'bin', { start, probe }),
+  ]);
+  assert.equal(starts, 1);
+  assert.equal(a.pid, b.pid);
+  assert.ok(!existsSync(join(cwd, '.playblocks', 'host.lock')), 'the start lock is released');
+  if (process.platform !== 'win32') {
+    const { statSync } = await import('node:fs');
+    assert.equal(statSync(hostFile(cwd)).mode & 0o777, 0o600);
+  }
+  // A probe that cannot tell (a busy host) never deletes host.json.
+  await assert.rejects(
+    ensureHost(cwd, 'bin', { start, probe: async () => 'unknown' }),
+    (e: PbError) => e.code === 'E_TIMEOUT',
+  );
+  assert.ok(existsSync(hostFile(cwd)));
 });

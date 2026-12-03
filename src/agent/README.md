@@ -5,3 +5,19 @@ Agent operations over live sessions: `session start|stop|list`, `open`, `snap`, 
 `act` and `reveal` accept a ref from the latest `snap`, or any query (`the "Save" Button`, `role=button[name="Save"]`, `css=...`). Reachable elements are revealed first, the way a person would.
 
 `host stop` never signals a process it cannot identify, because a recorded pid or port may belong to another process by now. It sends `POST /stop` with the token. When nothing listens on the port (connection refused), the host is already gone: the reply is `already: true` with `reason: "not-listening"`, the stale `host.json` is removed, and nothing is signalled. When something answers but `/stop` fails (such as an older host without the route), it sends `SIGTERM` only after `GET /health` with the `x-pb-token` header returns this host's `{ host: "playblocks", pid }`. A wrong-token 403 or another pid means the port now belongs to something else, so the file is treated as stale (`already: true`, `reason: "other-process"`); a host that exits between that check and the signal gives `reason: "exited"`; a reply without that identity (a timeout, an error, or an older host's plain `ok`) is refused with `E_STATE` and nothing is signalled. `host.json` is removed only while its `pid` and `port` still match. `/health` without a token stays a plain liveness ping; the CLI reuses a running host only when the token-checked `/health` confirms it.
+
+## One call at a time, cancelling, and starting the host
+
+- Input on one session runs one call at a time (a second `act` waits for the first; it does not interleave with it). Reads (`snap`, `find`) and waits are not queued. A queued call whose client has gone away is dropped.
+- A call whose client disconnects (Ctrl+C) is cancelled: the hub aborts it (`OpContext.signal`), and long input such as typing stops between chunks.
+- Two CLI calls at once start one hub: starting takes `.playblocks/host.lock`. `host.json` is written whole (renamed into place) and readable by its owner only (0600). A hub that is merely slow to answer is never forgotten.
+- Each session keeps its last 50 snapshot files and its last 500 log and network entries; its snapshot files go when it stops.
+
+## Generated pages (`page.publish`)
+
+A page acts as the person in human mode, and its token reaches only what the page declared when it was published:
+
+- ops: by default answering the person's questions and chat (`chat.person`, `chat.answer`, `chat.seen`, `chat.questions`); `--ops a,b` adds more, human-mode ops only;
+- event topics: by default `person` and `page.<name>`; `--topics` names others; the Workbench's `gui` topic is never allowed;
+- a file a page attaches (`chat.send --file`) must be inside the project, and a screenshot it saves goes into `.playblocks/screens`;
+- the page's CSP forbids form submission (`form-action 'none'`), alongside the sandbox and `connect-src` limited to the hub.

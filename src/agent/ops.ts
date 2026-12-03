@@ -1,7 +1,7 @@
 // Agent operations over live sessions. Each is defined once and tagged; surfaces filter.
 import { hasPicture, loadSelectorFiles } from '../steps/index.ts';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { basename, join, relative, resolve } from 'node:path';
 import { type Action, type ActionName, ACTION_NAMES, HUMAN_ACTIONS } from '../driver/index.ts';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../registry/index.ts';
 import {
@@ -324,20 +324,20 @@ export const act = defineOp({
     };
     if (i.target === 'page') {
       m.gate?.(s, 'agent');
-      await m.input(s, () => s.driver.act('page', action));
+      await m.input(s, () => s.driver.act('page', action), ctx.signal);
       return { target: 'page', action: i.action };
     }
     m.gate?.(s, 'agent');
     const loc = await locate(m, s, i.target, ctx.mode);
     const r = await revealNode(m, s, loc.snap, loc.node);
     try {
-      await m.input(s, () => s.driver.act(r.node.ref, action));
+      await m.input(s, () => s.driver.act(r.node.ref, action), ctx.signal);
     } catch (e) {
       if ((e as PbError).code !== 'E_STALE_REF') throw e;
       // The page changed since the snapshot: find the element again once.
       const fresh = await m.snap(s);
       const again = replay(fresh, identityOf(r.snap, r.node.ref));
-      await m.input(s, () => s.driver.act(again.ref, action));
+      await m.input(s, () => s.driver.act(again.ref, action), ctx.signal);
     }
     return { ref: r.node.ref, action: i.action, ...(r.did ? { revealed: r.did } : {}), url: s.page?.url() };
   },
@@ -373,15 +373,20 @@ export const wait = defineOp({
 export const screenshot = defineOp({
   name: 'screenshot',
   summary: 'Save a screenshot of what is on screen (--full for the whole page)',
-  tags: HUMAN_READ,
+  // It writes a file (C11).
+  tags: HUMAN_WRITE,
   host: 'session',
   params: { path: { type: 'string', pos: 0 }, full: { type: 'boolean' }, ...sessionParam },
   async run(i: { path?: string; full?: boolean; session?: string }, ctx) {
     const s = sessionsOf(ctx).get(i.session);
     const buf = await s.driver.screenshot({ fullPage: i.full });
+    const screens = join(ctx.cwd, '.playblocks', 'screens');
+    // A generated page may only write into the screens folder; agents may write anywhere.
     const file = i.path
-      ? resolve(ctx.cwd, i.path) // an absolute path (C:\shots\a.png) stays as given
-      : join(ctx.cwd, '.playblocks', 'screens', `${s.id}-${Date.now()}.png`);
+      ? ctx.services.page
+        ? join(screens, basename(i.path))
+        : resolve(ctx.cwd, i.path) // an absolute path (C:\shots\a.png) stays as given
+      : join(screens, `${s.id}-${Date.now()}.png`);
     mkdirSync(join(file, '..'), { recursive: true });
     writeFileSync(file, buf);
     return { file: relative(ctx.cwd, file), bytes: buf.length };

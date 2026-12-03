@@ -2,7 +2,17 @@
 // Kept free of the host's own dependencies (Playwright, drivers, the dashboard), so a CLI call
 // that only forwards to a running host starts quickly.
 import { type SpawnOptions, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { request } from 'node:http';
 import { join } from 'node:path';
 import { type Envelope, type InvokeOptions, PbError } from '../registry/index.ts';
@@ -84,10 +94,6 @@ export async function probeHost(h: HostInfo, f: typeof fetch = fetch, timeoutMs 
   return id.pid === h.pid ? 'ours' : 'other';
 }
 
-async function alive(h: HostInfo): Promise<boolean> {
-  return (await probeHost(h)) === 'ours';
-}
-
 /** How the session host is started: detached and silent, with no console window on Windows. */
 export function hostSpawnOptions(cwd: string, env: NodeJS.ProcessEnv = process.env): SpawnOptions {
   return {
@@ -99,25 +105,80 @@ export function hostSpawnOptions(cwd: string, env: NodeJS.ProcessEnv = process.e
   };
 }
 
-/** The running host for this folder, starting one if needed. */
-export async function ensureHost(cwd: string, bin: string): Promise<HostInfo> {
-  const existing = readHost(cwd);
-  if (existing && (await alive(existing))) return existing;
-  rmSync(hostFile(cwd), { force: true });
-  const child = spawn(process.execPath, [bin, 'host', 'serve'], hostSpawnOptions(cwd));
-  child.unref();
-  for (let i = 0; i < 100; i++) {
-    await new Promise((r) => setTimeout(r, 100));
-    const h = readHost(cwd);
-    if (h && (await alive(h))) return h;
+/**
+ * Take the folder's host-start lock (.playblocks/host.lock), so two CLI calls at once start one
+ * hub, not two (C5). A lock older than 30 s is left over from a crashed start and is taken over.
+ */
+async function withStartLock<T>(cwd: string, fn: () => Promise<T>): Promise<T> {
+  mkdirSync(join(cwd, '.playblocks'), { recursive: true });
+  const lock = join(cwd, '.playblocks', 'host.lock');
+  for (let i = 0; ; i++) {
+    try {
+      closeSync(openSync(lock, 'wx'));
+      break;
+    } catch {
+      let age = 0;
+      try {
+        age = Date.now() - statSync(lock).mtimeMs;
+      } catch {
+        continue;
+      }
+      if (age > 30_000) rmSync(lock, { force: true });
+      else if (i > 150) throw new PbError('E_TIMEOUT', 'another call is starting the session host');
+      else await new Promise((r) => setTimeout(r, 100));
+    }
   }
-  throw new PbError('E_TIMEOUT', 'the session host did not start', { fix: 'run: playblocks host serve' });
+  try {
+    return await fn();
+  } finally {
+    rmSync(lock, { force: true });
+  }
 }
 
-/** Record a hub in .playblocks/host.json, so CLI calls in this folder use it. */
+/** The running host for this folder, starting one if needed. */
+export async function ensureHost(
+  cwd: string,
+  bin: string,
+  opts: { start?: () => void; probe?: (h: HostInfo) => Promise<HostProbe> } = {},
+): Promise<HostInfo> {
+  const probe = opts.probe ?? ((h: HostInfo) => probeHost(h));
+  const existing = readHost(cwd);
+  if (existing && (await probe(existing)) === 'ours') return existing;
+  return withStartLock(cwd, async () => {
+    // Another call may have started it while this one waited for the lock.
+    const now = readHost(cwd);
+    if (now) {
+      const p = await probe(now);
+      if (p === 'ours') return now;
+      // A host that is merely slow to answer is not removed (its sessions would be lost).
+      if (p === 'unknown')
+        throw new PbError('E_TIMEOUT', 'the session host does not answer', {
+          fix: 'wait a moment and retry, or run: playblocks host stop',
+        });
+      rmSync(hostFile(cwd), { force: true });
+    }
+    if (opts.start) opts.start();
+    else spawn(process.execPath, [bin, 'host', 'serve'], hostSpawnOptions(cwd)).unref();
+    for (let i = 0; i < 100; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      const h = readHost(cwd);
+      if (h && (await probe(h)) === 'ours') return h;
+    }
+    throw new PbError('E_TIMEOUT', 'the session host did not start', { fix: 'run: playblocks host serve' });
+  });
+}
+
+/**
+ * Record a hub in .playblocks/host.json, so CLI calls in this folder use it. Written whole (a
+ * temporary file renamed into place, so a reader never sees half of it) and readable only by the
+ * owner, since it holds the hub's token (C5, C16).
+ */
 export function writeHost(cwd: string, info: HostInfo & Record<string, unknown>): void {
   mkdirSync(join(cwd, '.playblocks'), { recursive: true });
-  writeFileSync(hostFile(cwd), JSON.stringify(info));
+  const file = hostFile(cwd);
+  const part = `${file}.${process.pid}.tmp`;
+  writeFileSync(part, JSON.stringify(info), { mode: 0o600 });
+  renameSync(part, file);
 }
 
 /** Remove host.json only while it still describes this host (same pid and port). */

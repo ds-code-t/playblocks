@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { defineOp, type OpDef, PbError, type Registry } from '../registry/index.ts';
+import { defineOp, isHumanOp, type OpDef, PbError, type Registry } from '../registry/index.ts';
 import { type HubAddress, readHost, serveHost, stopHost } from './host.ts';
-import type { Hub } from './hub.ts';
+import { type Hub, PAGE_DEFAULT_OPS, PAGE_FORBIDDEN_TOPICS } from './hub.ts';
 
 const tags = { input: ['control'], view: ['full'], on: ['cli'], effect: 'write' } as const;
 
@@ -47,17 +47,32 @@ export const pagePublish = defineOp({
     name: { type: 'string', required: true, pos: 0, desc: 'short name, used in the link' },
     file: { type: 'string', desc: 'HTML file' },
     html: { type: 'string', desc: 'HTML text (instead of --file)' },
+    ops: {
+      type: 'strings',
+      desc: `more ops the page may call, besides answering the person (${PAGE_DEFAULT_OPS.join(', ')}); human-mode ops only`,
+    },
+    topics: { type: 'strings', desc: 'event topics the page may read (default: person and page.<name>)' },
   },
-  run(i: { name: string; file?: string; html?: string }, ctx) {
+  run(i: { name: string; file?: string; html?: string; ops?: string[]; topics?: string[] }, ctx) {
     const hub = ctx.services.hub as Hub | undefined;
     const h = ctx.services.hostInfo as HubAddress | undefined;
     if (!hub || !h?.port) throw new PbError('E_STATE', 'pages are served by the local hub');
     if (!/^[\w-]{1,60}$/.test(i.name)) throw new PbError('E_INPUT', 'name: letters, digits, - and _ only');
     const html = i.file ? readFileSync(resolve(ctx.cwd, i.file), 'utf8') : i.html;
     if (!html) throw new PbError('E_INPUT', 'give --file or --html');
+    const bad = (i.topics ?? []).filter((t) => PAGE_FORBIDDEN_TOPICS.includes(t));
+    if (bad.length) throw new PbError('E_INPUT', `a page may not read the ${bad.join(', ')} topic`);
+    const reg = ctx.services.registry as Registry | undefined;
+    for (const op of i.ops ?? []) {
+      const def = reg?.get(op);
+      if (def && !isHumanOp(def))
+        throw new PbError('E_TIER', `a page may only call human-mode ops, not "${op}"`);
+    }
     const token = hub.pages.get(i.name)?.token ?? randomBytes(16).toString('hex');
-    hub.pages.set(i.name, { html, token });
-    return { name: i.name, url: `http://127.0.0.1:${h.port}/pages/${i.name}?pt=${token}` };
+    const ops = [...new Set([...PAGE_DEFAULT_OPS, ...(i.ops ?? [])])];
+    const topics = i.topics?.length ? i.topics : ['person', `page.${i.name}`];
+    hub.pages.set(i.name, { html, token, ops, topics });
+    return { name: i.name, url: `http://127.0.0.1:${h.port}/pages/${i.name}?pt=${token}`, ops, topics };
   },
 });
 

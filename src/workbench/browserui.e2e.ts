@@ -74,12 +74,14 @@ test('a generated page reaches registry ops and the stream, and nothing else', a
   for (const [k, u] of [['dashboard', PB.base + '/dashboard/'], ['outside', 'https://example.com/'], ['stop', PB.base + '/stop']]) {
     try { await fetch(u, { method: k === 'stop' ? 'POST' : 'GET' }); out[k] = 'reached'; } catch { out[k] = 'blocked'; }
   }
-  const ev = await new Promise((res) => { const e = pb.events((m) => { e.close(); res(m.type); }, 'gui'); });
-  out.stream = ev;
+  const denied = await pb.call('chat.send', { text: 'x', file: '/etc/hosts' });
+  out.undeclared = denied.err && denied.err.code;
+  // The Workbench's state (topic gui) is never streamed to a page; its own topics are.
+  out.gui = await new Promise((res) => { const e = pb.events((m) => { e.close(); res(m.type); }, 'gui'); setTimeout(() => { e.close(); res('none'); }, 1500); });
   document.body.dataset.result = JSON.stringify(out);
 })();
 </script></body></html>`;
-  const pub = await agent('page', 'publish', 'report', '--html', html);
+  const pub = await agent('page', 'publish', 'report', '--html', html, '--ops', 'chat.read');
   assert.match(pub.url, new RegExp(`^http://127\\.0\\.0\\.1:${port}/pages/report\\?pt=[0-9a-f]{32}$`));
   const page = await browser.newPage();
   t.after(() => page.close());
@@ -91,8 +93,21 @@ test('a generated page reaches registry ops and the stream, and nothing else', a
     dashboard: 'blocked',
     outside: 'blocked',
     stop: 'blocked',
-    stream: 'state',
+    undeclared: 'E_TIER',
+    gui: 'none',
   });
+  // An op a page may call can still not reach files outside the project.
+  const pt0 = new URL(pub.url).searchParams.get('pt')!;
+  await agent('page', 'publish', 'report', '--html', html, '--ops', 'chat.read,chat.send');
+  const outside = await fetch(`http://127.0.0.1:${port}/invoke`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-pb-token': pt0 },
+    body: JSON.stringify({ op: 'chat.send', input: { text: 'x', file: '/etc/hosts' }, opts: {} }),
+  }).then((r) => r.json());
+  assert.equal(outside.err?.code, 'E_INPUT');
+  // Pages may not ask for the Workbench's topic or control-tier ops.
+  await assert.rejects(agent('page', 'publish', 'x', '--html', 'x', '--topics', 'gui'), /gui/);
+  await assert.rejects(agent('page', 'publish', 'x', '--html', 'x', '--ops', 'eval'), /human-mode/);
   // The page token opens nothing but the page, /invoke, and /events.
   const pt = new URL(pub.url).searchParams.get('pt')!;
   assert.equal((await fetch(`http://127.0.0.1:${port}/dashboard/?t=${pt}`)).status, 403);

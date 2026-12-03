@@ -24,7 +24,7 @@ import {
   stopHost,
   writeHost,
 } from './client.ts';
-import { Hub } from './hub.ts';
+import { Hub, PAGE_FORBIDDEN_TOPICS } from './hub.ts';
 import { SessionManager } from './sessions.ts';
 
 async function body(req: IncomingMessage): Promise<string> {
@@ -89,7 +89,9 @@ export function createHost(
       // A generated page runs in a sandbox (an opaque origin) and holds only its page token,
       // which reaches /invoke (human-mode ops) and /events, nothing else.
       const given = tokenOf(req, url);
-      const pageToken = !!given && given !== token && [...hub.pages.values()].some((p) => p.token === given);
+      const page =
+        given && given !== token ? [...hub.pages.values()].find((p) => p.token === given) : undefined;
+      const pageToken = !!page;
       if (pageToken) res.setHeader('access-control-allow-origin', '*');
       if (req.method === 'OPTIONS' && (url.pathname === '/invoke' || url.pathname === '/events')) {
         res
@@ -105,6 +107,12 @@ export function createHost(
         if (given !== token && !pageToken) {
           res.writeHead(403).end();
           return;
+        }
+        // A page reads only the topics it declared (never the Workbench's state).
+        if (page) {
+          const asked = url.searchParams.get('topics')?.split(',').filter(Boolean) ?? page.topics;
+          const allowed = asked.filter((t) => page.topics.includes(t) && !PAGE_FORBIDDEN_TOPICS.includes(t));
+          url.searchParams.set('topics', allowed.length ? allowed.join(',') : '-');
         }
         hub.stream(req, res, url);
         return;
@@ -126,7 +134,7 @@ events:(on,topics='person')=>{const e=new EventSource(PB.base+'/events?t='+PB.to
           .writeHead(200, {
             'content-type': 'text/html; charset=utf-8',
             'cache-control': 'no-store',
-            'content-security-policy': `sandbox allow-scripts allow-forms allow-modals allow-downloads; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src ${base}/invoke ${base}/events`,
+            'content-security-policy': `sandbox allow-scripts allow-forms allow-modals allow-downloads; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; form-action 'none'; connect-src ${base}/invoke ${base}/events`,
           })
           .end(html);
         return;
@@ -149,8 +157,25 @@ events:(on,topics='person')=>{const e=new EventSource(PB.base+'/events?t='+PB.to
           return;
         }
         const r = JSON.parse(await body(req)) as InvokeRequest;
-        // Generated pages act as the person in human mode, whatever they ask for.
-        if (pageToken) r.opts = { ...r.opts, surface: 'gui-human' };
+        // Generated pages act as the person in human mode, whatever they ask for, and only call
+        // the ops they declared when they were published (C4).
+        if (page) {
+          r.opts = { ...r.opts, surface: 'gui-human' };
+          if (!page.ops.includes(r.op)) {
+            const env = {
+              ok: false,
+              op: r.op,
+              ms: 0,
+              err: {
+                code: 'E_TIER',
+                message: `this page may not call "${r.op}"`,
+                fix: 'publish the page with --ops naming the ops it needs',
+              },
+            };
+            res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(env));
+            return;
+          }
+        }
         // A client that goes away (Ctrl+C on a long `act type`) cancels its call: the op stops at
         // its next chance instead of typing on for minutes.
         const gone = new AbortController();
@@ -169,6 +194,7 @@ events:(on,topics='person')=>{const e=new EventSource(PB.base+'/events?t='+PB.to
             hub,
             hostInfo: address,
             surface: surfaceByName(r.opts.surface),
+            ...(page ? { page: true } : {}),
           },
         });
         res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(env));
