@@ -925,9 +925,12 @@
 
   // ---- the query builder: blocks for a query, with live counts from the session ----
   let qws;
-  async function editQuery(initial, onOk) {
+  async function editQuery(initial, onOk, opts = {}) {
     const dlg = $('#query-dialog');
     dlg.returnValue = '';
+    // A category also says where it looks.
+    $('#query-where-row').hidden = opts.where === undefined;
+    if (opts.where !== undefined) $('#query-where').value = opts.where;
     dlg.showModal();
     if (!qws)
       qws = Blockly.inject('query-ws', {
@@ -978,7 +981,7 @@
     };
     dlg.onclose = () => {
       qws.removeChangeListener(show);
-      if (dlg.returnValue === 'ok') onOk?.(text());
+      if (dlg.returnValue === 'ok') onOk?.(text(), $('#query-where').value);
     };
   }
   $('#query').addEventListener('click', () =>
@@ -1719,6 +1722,54 @@
       $('#file-list'),
     );
   }
+  // ---- categories as editable blocks (Dan, 2026-12-03, locked) ----
+  async function listCategories() {
+    let cats = [];
+    try {
+      cats = await call('categories.list');
+    } catch {}
+    draw(
+      html`${cats.map(
+        (c) =>
+          html`<li data-category=${c.name} title=${`${c.query ?? '(any element, by text)'} · looks ${c.where === 'anywhere' ? 'anywhere on the page' : 'here only'}`}>
+            <button type="button" class="link" @click=${() => editCategory(c)}>${c.name}</button>${
+              c.source === 'project' ? html` <span class="muted">(project)</span>` : ''
+            }${c.where === 'anywhere' ? html` <span class="muted" title="looks anywhere on the page">⌖</span>` : ''}${
+              c.source === 'project' && c.builtIn
+                ? html` <button type="button" title="Back to PlayBlocks' defaults" @click=${async () => {
+                    try {
+                      await call('categories.reset', { name: c.name });
+                      status(`${c.name}: back to the defaults`);
+                      listCategories();
+                    } catch (e) {
+                      status(e.message, true);
+                    }
+                  }}>Reset</button>`
+                : ''
+            }</li>`,
+      )}`,
+      $('#category-list'),
+    );
+  }
+  /** Edit a category's query as blocks, then where it looks; saved into the project. */
+  function editCategory(c) {
+    editQuery(
+      c.query ?? '',
+      async (q, where) => {
+        if (!q) return;
+        try {
+          await call('categories.set', { name: c.name, query: q, where });
+          status(`Saved the category ${c.name} (${where === 'anywhere' ? 'anywhere' : 'here only'})`);
+          listCategories();
+        } catch (e) {
+          status(e.message, true);
+        }
+      },
+      { where: c.where ?? 'here' },
+    );
+  }
+  window.pbEditCategory = editCategory;
+
   async function listSuites() {
     let suites = [];
     try {
@@ -2611,6 +2662,7 @@
     .catch(() => {})
     .then(listFiles)
     .then(listSuites)
+    .then(listCategories)
     .then(drawPalette)
     .then(sessions)
     .then(() => {
@@ -2619,5 +2671,5 @@
       if (file) return open(file);
     })
     .catch((e) => status(e.message, true));
-  window.pbApp = { open, save, currentModel, listFiles, listSuites };
+  window.pbApp = { open, save, currentModel, listFiles, listSuites, listCategories };
 })();

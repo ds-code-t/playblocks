@@ -51,3 +51,4 @@ While it talks with the person, an agent changes what the Workbench window shows
 - The log block has a type: log, container, or a level.
 - Settings (toolbar for the project; "Settings…" on a log, repeat or step block): one row per setting, inherited values faint with where they come from, cleared fields inherit again. The project's settings go to `playblocks.settings.yaml`; a block's go into its code (`settings: { ... }`).
 - Tables on blocks: "Table…" on a step, log, container or repeat block opens the table editor; the table hangs off the block's bottom (its column names and row count). A repeat's slot can be "for every row" (its own table, or a table's key). Pills have "as JSON text".
+- Categories are listed under the suites: click one to edit its query as blocks and where it looks (the query dialog's "Where to look"); an edited built-in is marked "(project)" with a Reset button.

@@ -434,6 +434,8 @@ let selectorsSig: string | undefined;
  * named selector @checkout.saveIcon; a "categories:" map registers categories by query, and a
  * "thresholds:" map gives image thresholds per selector.
  */
+const fileCategories = new Set<string>();
+
 export async function loadSelectorFiles(root: string): Promise<void> {
   const { catalog, entryValue } = await import('../data/index.ts');
   // The catalog rescans on its own schedule; reload only when the selector files changed.
@@ -441,7 +443,10 @@ export async function loadSelectorFiles(root: string): Promise<void> {
   const sig = files.map((e) => `${e.file}:${statSync(e.file).mtimeMs}`).join('|');
   if (selectorsFrom === root && sig === selectorsSig) return;
   const { registerSelector } = await import('../select/index.ts');
-  const { registerCategory } = await import('../describe/index.ts');
+  const { registerCategory, unregisterCategory } = await import('../describe/index.ts');
+  // A category removed from a file (reset to its defaults) must not linger.
+  for (const n of fileCategories) unregisterCategory(n);
+  fileCategories.clear();
   for (const e of files) {
     const v = (entryValue(e, root) ?? {}) as Record<string, unknown>;
     const thresholds = (v.thresholds ?? {}) as Record<string, number>;
@@ -451,8 +456,18 @@ export async function loadSelectorFiles(root: string): Promise<void> {
         throw new PbError('E_INPUT', `${e.file}: selector "${k}" must be a query string`);
       registerSelector(`${e.key}.${k}`, q, thresholds[k] !== undefined ? { threshold: thresholds[k] } : {});
     }
-    for (const [name, q] of Object.entries((v.categories ?? {}) as Record<string, string>))
-      registerCategory(name, { query: q });
+    // A category is a query, or { query, where } (where to look: here or anywhere).
+    for (const [name, q] of Object.entries((v.categories ?? {}) as Record<string, unknown>)) {
+      const def = typeof q === 'string' ? { query: q } : (q as { query?: string; where?: string });
+      if (typeof def?.query !== 'string')
+        throw new PbError('E_INPUT', `${e.file}: category "${name}" needs a query`, {
+          fix: `${name}: css=.card   or   ${name}: { query: css=.card, where: anywhere }`,
+        });
+      if (def.where !== undefined && def.where !== 'here' && def.where !== 'anywhere')
+        throw new PbError('E_INPUT', `${e.file}: category "${name}": where is "here" or "anywhere"`);
+      registerCategory(name, { query: def.query, ...(def.where ? { where: def.where as 'here' } : {}) });
+      fileCategories.add(name);
+    }
   }
   selectorsFrom = root;
   selectorsSig = sig;

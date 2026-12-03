@@ -424,7 +424,67 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
     if (t.ordinal === undefined || t.every) return loc;
     return t.ordinal === -1 ? loc.last() : loc.nth(t.ordinal - 1);
   }
-  return locate(ctx.page, t, mode, ctx.root ?? ctx.page);
+  const here = await locate(ctx.page, t, mode, ctx.root ?? ctx.page);
+  return lookAnywhere(t, ctx, mode, here);
+}
+
+/** A category that looks anywhere on the page (Dan, 2026-12-03, locked): Loading, dialogs, pop-ups. */
+function looksAnywhere(t: Description): boolean {
+  return !!t.category && getCategory(t.category)?.where === 'anywhere';
+}
+
+/** Every place to look, in order: the current context, the top document, then every other frame. */
+function lookRoots(ctx: RunCtx): Root[] {
+  const roots: Root[] = [];
+  if (ctx.root && ctx.root !== ctx.page) roots.push(ctx.root);
+  roots.push(ctx.page);
+  for (const f of ctx.page.frames()) if (f !== ctx.page.mainFrame()) roots.push(f as unknown as Root);
+  return roots;
+}
+
+/**
+ * Where to look: a category set to "anywhere" is searched here first, then outwards to the top
+ * document, then in every other frame (open shadow roots are searched everywhere). The step's own
+ * context is untouched, so it is back where it was afterwards. Nothing found anywhere: the
+ * locator for here, so a wait keeps waiting and an error names the usual place.
+ */
+async function lookAnywhere(t: Description, ctx: RunCtx, mode: StepMode, here: Locator): Promise<Locator> {
+  if (!looksAnywhere(t) || typeof ctx.page.frames !== 'function') return here;
+  if (await here.count().catch(() => 0)) return here;
+  const searched = ctx.root ?? ctx.page;
+  for (const r of lookRoots(ctx)) {
+    if (r === searched) continue;
+    const l = await locate(ctx.page, t, mode, r);
+    if (await l.count().catch(() => 0)) return l;
+  }
+  return here;
+}
+
+/** Wait until an anywhere-category element is visible (or gone) in any frame. */
+async function waitAnywhere(
+  t: Description,
+  ctx: RunCtx,
+  gone: boolean,
+  timeout = 30_000,
+): Promise<Locator | undefined> {
+  const end = Date.now() + timeout;
+  for (;;) {
+    let seen: Locator | undefined;
+    for (const r of lookRoots(ctx)) {
+      const l = (await locate(ctx.page, t, ctx.mode, r)).filter({ visible: true });
+      if (await l.count().catch(() => 0)) {
+        seen = l;
+        break;
+      }
+    }
+    if (gone ? !seen : seen) return seen;
+    if (Date.now() > end)
+      throw new PbError(
+        'E_TIMEOUT',
+        `${gone ? 'still there' : 'not found'} anywhere on the page after ${timeout} ms: ${writeTarget(t)}`,
+      );
+    await ctx.page.waitForTimeout(100);
+  }
 }
 
 async function targetOf(t: Target, ctx: RunCtx): Promise<Locator> {
@@ -1589,13 +1649,29 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     case 'wait':
       if (a.ms !== undefined) return page.waitForTimeout(a.ms);
       if (a.loading) {
-        const busy = page.locator(
-          '[aria-busy="true"], [role="progressbar"], .loading, .spinner, [data-loading="true"]',
-        );
+        // The Loading category (editable in the project), looked for wherever it is set to look.
         try {
-          await expect(busy.filter({ visible: true })).toHaveCount(0, {
-            timeout: a.timeout ?? timeout ?? 30_000,
-          });
+          await waitAnywhere(
+            { category: 'Loading', exact: false, every: true, states: [], context: [] } as Description,
+            ctx,
+            true,
+            a.timeout ?? timeout ?? 30_000,
+          );
+        } catch (e) {
+          if (a.orTime) return false;
+          throw e;
+        }
+        return a.orTime ? true : undefined;
+      }
+      if (!('it' in a.target!) && looksAnywhere(a.target as Description) && !listOf(a.target)) {
+        try {
+          const l = await waitAnywhere(
+            a.target as Description,
+            ctx,
+            !!a.gone,
+            a.timeout ?? timeout ?? 30_000,
+          );
+          if (l) ctx.prev = l;
         } catch (e) {
           if (a.orTime) return false;
           throw e;

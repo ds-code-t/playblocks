@@ -13,6 +13,12 @@ export interface Category {
    * Set either query or roles/css, not both; roles and css are shorthand for a simple query.
    */
   query?: string;
+  /**
+   * Where to look (Dan, 2026-12-03, locked): here only (the current frame or context), or anywhere
+   * on the page (start here, work outwards to the top document, then every other frame and shadow
+   * root; the step returns to where it was afterwards).
+   */
+  where?: 'here' | 'anywhere';
 }
 
 /** The query a category stands for: its own query, or its roles/css written as one. */
@@ -54,8 +60,9 @@ const builtins: Record<string, Category> = {
   menu: { roles: ['menu', 'menubar'] },
   'menu item': { roles: ['menuitem', 'menuitemcheckbox', 'menuitemradio'] },
   menuitem: { roles: ['menuitem', 'menuitemcheckbox', 'menuitemradio'] },
-  dialog: { roles: ['dialog', 'alertdialog'] },
-  alert: { roles: ['alert', 'alertdialog'] },
+  dialog: { roles: ['dialog', 'alertdialog'], where: 'anywhere' },
+  alert: { roles: ['alert', 'alertdialog'], where: 'anywhere' },
+  popup: { roles: ['dialog', 'alertdialog', 'menu', 'listbox', 'tooltip'], where: 'anywhere' },
   image: { roles: ['img'] },
   icon: { roles: ['img'] },
   list: { roles: ['list'] },
@@ -90,12 +97,16 @@ const builtins: Record<string, Category> = {
   text: { roles: [], textOnly: true },
   textarea: { roles: [], css: 'textarea, [role="textbox"][aria-multiline="true"]' },
   toggle: { roles: [], query: 'role=switch OR css=[aria-pressed]' },
-  modal: { roles: ['dialog', 'alertdialog'] },
+  modal: { roles: ['dialog', 'alertdialog'], where: 'anywhere' },
   frame: { roles: [], css: 'iframe, frame' },
   iframe: { roles: [], css: 'iframe, frame' },
+  // Loading's defaults (Dan, 2026-12-03, locked): anything marked busy, progress bars, elements
+  // flagged as loading, and class names such as spinner and loading. Looked for anywhere.
   loading: {
     roles: [],
-    css: '[aria-busy="true"], [role="progressbar"], .loading, .spinner, [data-loading="true"]',
+    query:
+      'css=[aria-busy="true"] OR role=progressbar OR css=[data-loading="true"] OR css=.spinner OR css=.loading',
+    where: 'anywhere',
   },
   element: { roles: [] },
 };
@@ -123,6 +134,34 @@ export function getCategory(name: string): Category | undefined {
   }
   if (k.endsWith('s')) return custom.get(k.slice(0, -1)) ?? builtins[k.slice(0, -1)];
   return undefined;
+}
+
+/** A built-in category as PlayBlocks ships it (for "reset to defaults"). */
+export function builtinCategory(name: string): Category | undefined {
+  return builtins[key(name)];
+}
+
+/** Forget a project's own definition, so the built-in one (if any) is back. */
+export function unregisterCategory(name: string): void {
+  custom.delete(key(name));
+}
+
+/** Every category with where it comes from: built-in, or the project's (overriding a built-in or new). */
+export function categoryList(): {
+  name: string;
+  query?: string;
+  where: 'here' | 'anywhere';
+  source: 'built-in' | 'project';
+}[] {
+  return categoryNames().map((n) => {
+    const c = getCategory(n)!;
+    return {
+      name: n,
+      query: categoryQuery(c),
+      where: c.where ?? 'here',
+      source: custom.has(n) ? 'project' : 'built-in',
+    };
+  });
 }
 
 export function categoryNames(): string[] {

@@ -30,7 +30,8 @@
 </header>
 <div id="layout">
   <nav id="files" aria-label="Spec files"><h2>Specs</h2><ul id="file-list"></ul>
-    <h2>Suites <span class="info" title="A suite is a list of tests picked by name, tag or folder (data/suites/). Running it runs each test on its own, grouped under one run.">ⓘ</span></h2><ul id="suite-list"></ul></nav>
+    <h2>Suites <span class="info" title="A suite is a list of tests picked by name, tag or folder (data/suites/). Running it runs each test on its own, grouped under one run.">ⓘ</span></h2><ul id="suite-list"></ul>
+    <h2>Categories <span class="info" title="Every kind of element a step can name (Button, Loading, ...). Click one to edit its query as blocks and where it looks; an edited built-in becomes the project's own copy (categories.selectors.yaml) and can be reset to PlayBlocks' defaults.">ⓘ</span></h2><ul id="category-list"></ul></nav>
   <main>
     <div id="replay" hidden>
       <button type="button" id="replay-first" title="First">⏮</button>
@@ -85,6 +86,7 @@
   <p class="muted">Each block finds a set of elements; AND keeps the overlap, OR adds, NOT removes, and "inside" searches within. Counts come from the current session.</p>
   <div id="query-ws"></div>
   <p><code id="query-text"></code> <span id="query-note" class="muted"></span></p>
+  <p id="query-where-row" hidden><label>Where to look <select id="query-where"><option value="here">here only (the current frame or context)</option><option value="anywhere">anywhere on the page (here, then outwards, then every frame)</option></select></label></p>
   <menu><button type="button" id="query-check">Check on the session</button><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok">OK</button></menu></form></dialog>
 <dialog id="table-dialog"><form method="dialog"><h3>Table</h3>
   <div id="table-body"></div>

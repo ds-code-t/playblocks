@@ -1,5 +1,9 @@
-import { defineOp, type OpDef } from '../registry/index.ts';
-import { categoryNames } from '../describe/index.ts';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import YAML from 'yaml';
+import { resetCatalog } from '../data/index.ts';
+import { defineOp, type OpDef, PbError } from '../registry/index.ts';
+import { builtinCategory, categoryList, categoryNames, categoryQuery } from '../describe/index.ts';
 import { parseSentence, phraseTable, schema, type StepAction, writeSentence } from './grammar.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
 import { FUNCTION_DEFS } from './blocks.ts';
@@ -101,4 +105,83 @@ export const settingsSetOp = defineOp({
   },
 });
 
-export const ops: OpDef[] = [parseOp, phrasesOp, schemaOp, writeOp, settingsShowOp, settingsSetOp];
+/** The project's own category definitions (built-ins edited, and new ones). */
+export const CATEGORIES_FILE = 'categories.selectors.yaml';
+
+function editCategoriesFile(cwd: string, edit: (cats: YAML.YAMLMap) => void): void {
+  const file = join(cwd, CATEGORIES_FILE);
+  const doc = existsSync(file) ? YAML.parseDocument(readFileSync(file, 'utf8')) : new YAML.Document({});
+  if (!doc.has('categories')) doc.set('categories', doc.createNode({}));
+  edit(doc.get('categories') as YAML.YAMLMap);
+  // Queries stay on one line, however long.
+  writeFileSync(file, doc.toString({ lineWidth: 0 }));
+  resetCatalog();
+}
+
+export const categoriesListOp = defineOp({
+  name: 'categories.list',
+  summary: 'Every element category with its query, where it looks (here or anywhere) and where it comes from',
+  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  async run(_i, ctx) {
+    await loadSelectorFiles(ctx.cwd);
+    return categoryList().map((c) => {
+      const b = builtinCategory(c.name);
+      return { ...c, ...(b ? { builtIn: { query: categoryQuery(b), where: b.where ?? 'here' } } : {}) };
+    });
+  },
+});
+
+export const categoriesSetOp = defineOp({
+  name: 'categories.set',
+  summary: `Define or edit a category in the project (${CATEGORIES_FILE}); a built-in one becomes the project's own copy`,
+  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
+  params: {
+    name: { type: 'string', required: true, pos: 0 },
+    query: { type: 'string', required: true, pos: 1 },
+    where: { type: 'string', desc: 'here (default) or anywhere' },
+  },
+  async run(i: { name: string; query: string; where?: string }, ctx) {
+    if (i.where && i.where !== 'here' && i.where !== 'anywhere')
+      throw new PbError('E_INPUT', 'where is "here" or "anywhere"');
+    editCategoriesFile(ctx.cwd, (cats) => {
+      cats.set(i.name, i.where && i.where !== 'here' ? { query: i.query, where: i.where } : i.query);
+    });
+    await loadSelectorFiles(ctx.cwd);
+    return categoryList().find((c) => c.name === i.name.trim().toLowerCase().replace(/\s+/g, ' '));
+  },
+});
+
+export const categoriesResetOp = defineOp({
+  name: 'categories.reset',
+  summary:
+    "Remove the project's own definition of a category: a built-in one is back to PlayBlocks' defaults",
+  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
+  params: { name: { type: 'string', required: true, pos: 0 } },
+  async run(i: { name: string }, ctx) {
+    let found = false;
+    if (existsSync(join(ctx.cwd, CATEGORIES_FILE)))
+      editCategoriesFile(ctx.cwd, (cats) => {
+        for (const it of [...cats.items])
+          if (String((it.key as YAML.Scalar).value ?? it.key).toLowerCase() === i.name.toLowerCase()) {
+            cats.delete(it.key);
+            found = true;
+          }
+      });
+    if (!found)
+      throw new PbError('E_NOT_FOUND', `the project has no definition of "${i.name}" in ${CATEGORIES_FILE}`);
+    await loadSelectorFiles(ctx.cwd);
+    return categoryList().find((c) => c.name === i.name.trim().toLowerCase().replace(/\s+/g, ' '));
+  },
+});
+
+export const ops: OpDef[] = [
+  parseOp,
+  phrasesOp,
+  schemaOp,
+  writeOp,
+  settingsShowOp,
+  settingsSetOp,
+  categoriesListOp,
+  categoriesSetOp,
+  categoriesResetOp,
+];
