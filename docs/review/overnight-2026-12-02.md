@@ -418,3 +418,10 @@ Output: a short write-up of what pickleball had, what PlayBlocks already covers,
 - Decided: everything a project using PlayBlocks does is tested through the consumer project (it now has 13 test files and runs in every regression). The roughly 50 end-to-end tests of PlayBlocks' own machinery (the Workbench screens, the overlay, the CLI and MCP, drivers, records, the dashboard) stay in `src/`: they reach internals a consumer cannot, and moving them would mean either exporting those internals or rewriting each test through the public commands, which makes failures harder to trace. Say if you want them moved anyway.
 - Added coverage of every check state and of attributes in the consumer project. To read an attribute in a step, the page as data now carries each element's tag and attributes (`{{page: elements[name="Top"].attributes.title}}`); `get` copies already had them. This also answers the palette's "attribute reference" call above: a palette entry's attributes can be read through `{{page: ...}}` by its name.
 
+## Final pass on the research (Dan, voice, 2026-12-03 00:40)
+
+- **Repeat: locked (Dan, voice).** Settles research question 1. One C-shaped repeat block holds the nested steps. Its slot takes a number pill (typed, or worked out from a reference) or a `while` or `until` condition pill (the same "true when" kinds as the if block). The slot sits at the top (checked before each run) or the bottom (checked after each run, so the steps run once before the first check); a flip moves it.
+  - A number counts down under the hood: it is decremented each time it is reached and the loop ends at zero, never looping back. So "repeat 2" runs twice at the top or the bottom; the only difference is 0, which runs nothing at the top and once at the bottom. No special case is shown in the block; that is just how the logic works.
+  - Every repeat gives its nested steps a counter pill (the pass number, from 1); a nested repeat has its own.
+  - A safety limit (at most N passes, at most a time) sits in the block's settings, so a condition that never comes true can't loop forever.
+
