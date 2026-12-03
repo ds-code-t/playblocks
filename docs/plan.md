@@ -569,6 +569,20 @@ Functional end-to-end tests still in `src/` move to the consumer project and run
 
 ### Phase 50: Docs, HCR and the full regression
 
+## Overnight queue after Phase 50 (Dan, voice, 2026-12-03 02:34-02:35: "don't wait for me ... implement it fully, make your own judgment calls, keep track of them")
+
+Order: Phase 51, then Phases 49-50, then 52-54. Each in its own commit; calls go in `docs/review/build-2026-12-03.md`.
+
+### Phase 51: Watching the browser, logs for AI agents, and sandboxes
+Research pickleball's browser-event stream, push channel, reply envelope, control bridge and copy-on-write sandboxes (`docs/research/watch-and-sandboxes.md`), then build: one event stream per session and per test (console, page errors with stacks, network with timings, WebSockets, dialogs, downloads, navigation, human input and DOM changes pushed at once through a page binding), NDJSON spill, cursors, filters, field projection, a compact lines format, redaction, a diagnosis summary for agents, and sandboxes inside `.playblocks/` (create, write, run, diff, promote, drop, expiry).
+
+### Phase 52: The pickleball list (`docs/research/pickleball-features.md`)
+Held keys and nesting, the mouse in the same language, and the other items in order of usefulness.
+
+### Phase 53: Screen blocks (`docs/research/screen-blocks.md`)
+
+### Phase 54: Polish and debug pass
+
 ## Proposals under discussion
 
 Each is a research write-up with Dan's decisions recorded at the end.
