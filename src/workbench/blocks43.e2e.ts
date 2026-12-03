@@ -19,7 +19,7 @@ after(async () => {
   await browser?.close();
 });
 
-const SPEC = `import { test, pb, repeat } from 'playblocks';
+const SPEC = `import { test, pb, repeat, table } from 'playblocks';
 
 test('p', async ({ page }) => {
   await repeat(3, async () => {
@@ -28,6 +28,7 @@ test('p', async ({ page }) => {
   if (ok) {
     await pb('click the "Save" Button');
   }
+  await pb('enter "{{name}}" into the "Name" Textbox', { table: table([["name"], ["Ada"], ["Bo"]]) });
 });
 `;
 
@@ -53,6 +54,12 @@ test('the repeat block and the if block default', async (t) => {
        slotFirst: r.inputList[0].name, when: window.pbBlocks.getData(i).trueWhen ?? '' };`,
   )) as Record<string, string>;
   assert.deepEqual(opened, { mode: 'times', value: '3', at: 'top', slotFirst: 'SLOT', when: '' });
+  // A step's own table hangs off its bottom.
+  const label = await run(
+    page,
+    `return ${all}.filter((x) => x.type === 'pb_phrase').map((x) => x.getField('TABLELABEL')?.getValue()).filter(Boolean);`,
+  );
+  assert.deepEqual(label, ['▦ table: name · 2 rows']);
 
   // A new if block starts on "is true".
   const fresh = await run(
@@ -81,4 +88,5 @@ test('the repeat block and the if block default', async (t) => {
     /await repeat\(\{ times: 3, check: 'bottom' \}, async \(\) => \{\n {4}await pb\('click the "Next" Button'\);\n {2}\}\);/,
   );
   assert.match(out, /if \(ok\) \{/);
+  assert.match(out, /\{ table: table\(\[\["name"\], \["Ada"\], \["Bo"\]\]\) \}\);/);
 });

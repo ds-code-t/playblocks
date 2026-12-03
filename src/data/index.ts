@@ -75,4 +75,12 @@ export {
   writeMatches,
 } from './save.ts';
 export { type RunStoreData, readRunStore, runStoreFile, saveToRun, updateRunStore } from './runstore.ts';
-export { type LongTextOptions, longText, type TableOptions, table } from './values.ts';
+export {
+  codePage,
+  type LongTextOptions,
+  longText,
+  type TableOptions,
+  table,
+  useRow,
+  useTable,
+} from './values.ts';

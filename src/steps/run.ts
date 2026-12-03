@@ -29,6 +29,7 @@ import {
   flowNames,
   flowPage,
   flowParent,
+  useTable,
   onFlowStart,
   data,
   finishedStep,
@@ -127,6 +128,8 @@ export interface PbOptions {
   with?: Record<string, unknown>;
   /** Settings for this step and everything nested under it (Dan, 2026-12-03): { phrasePause: 200 }. */
   settings?: SettingsPatch;
+  /** The step's own table (Dan, 2026-12-03): each column reads the first row, {{row}}, {{rows}}. */
+  table?: Record<string, unknown>[];
 }
 
 const pages = new WeakMap<TestInfo, Page>();
@@ -1951,6 +1954,7 @@ export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknow
         () =>
           collecting.run(saved, async () => {
             if (opts.settings) setSettings(data.scope, opts.settings);
+            if (opts.table) useTable(opts.table, data.scope);
             if (opts.timeout === undefined) ctx.timeout = currentSettings().waitTime;
             for (const [k, v] of Object.entries(opts.with ?? {})) data.set(k, v);
             recordEvent({

@@ -111,6 +111,8 @@
     def: 'Used when nothing is found or the value is null.',
     ifEmpty: 'Used when the value is empty (blank text or an empty list).',
     required: 'Fail the step when nothing is found.',
+    asJson:
+      'Send the value as one string of JSON text instead of as data: for a service call field that needs an object written as text.',
     truth:
       'Read the value as true or false, wherever it is used: "is true" treats false, 0, "0", null, empty lists and objects, blank text and no/false/null/nil as false.',
     icase: 'Match the keys whatever their case (two keys that differ only by case are an error).',
@@ -436,6 +438,12 @@
                     ([v, l]) => html`<option value=${v} ?selected=${(st.truth ?? '') === v}>${l}</option>`,
                   )}
                 </select></label> <span class="info" title=${OPTION_HELP.truth}>ⓘ</span>
+                <label><input id="pill-asjson" type="checkbox" .checked=${live(!!st.asJson)} @change=${(
+                  e,
+                ) => {
+                  st.asJson = e.target.checked || undefined;
+                  sync();
+                }}> as JSON text</label> <span class="info" title=${OPTION_HELP.asJson}>ⓘ</span>
               </fieldset>`
               : ''
           }
@@ -1175,9 +1183,14 @@
   $('#settings').addEventListener('click', () => editSettings(null));
   window.pbEditSettings = editSettings;
   menu('pb_settings', 'Settings…', SETTINGS_BLOCKS, (b) => editSettings(b), 1);
+  // Any block with steps, and any step, can carry a small table (Dan, 2026-12-03, locked).
+  menu('pb_block_table', 'Table…', SETTINGS_BLOCKS, (b) => editTable(b, 'table'), 2);
+  window.pbEditTable = editTable;
 
-  function editTable(b) {
-    const d = window.pbBlocks.getData(b);
+  /** slot: edit a block's own table (data.table) instead of a table block's rows. */
+  function editTable(b, slot) {
+    const d0 = window.pbBlocks.getData(b);
+    const d = slot ? (d0[slot] ?? {}) : d0;
     let rows = window.pbBlocks.decodeRows(d.rows ?? [['name'], ['']]).map((r) => [...r]);
     let header = d.header === 'side' ? 'side' : 'top';
     const width = () => Math.max(1, ...rows.map((r) => r.length));
@@ -1244,6 +1257,17 @@
         while (out.length && out.at(-1) === undefined) out.pop();
         return out;
       });
+      if (slot) {
+        const all = { ...window.pbBlocks.getData(b) };
+        const empty = rows.length < 2 && rows.every((r) => r.every((c) => c === undefined || c === ''));
+        all[slot] = empty
+          ? { rows: [] }
+          : { rows: window.pbBlocks.encodeRows(rows), ...(header === 'side' ? { header: 'side' } : {}) };
+        window.pbBlocks.setData(b, all);
+        window.pbBlocks.showTable(b);
+        changed(b);
+        return;
+      }
       const next = { ...window.pbBlocks.getData(b), rows: window.pbBlocks.encodeRows(rows) };
       if (header === 'side') next.header = 'side';
       else delete next.header;

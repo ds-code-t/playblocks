@@ -12,7 +12,7 @@
 //   C-shaped log container, which replaces the try block, and works(fn) is "true when it works".
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { expect, test as base, type TestInfo } from '@playwright/test';
-import { currentScope, finishStep, step } from '../data/index.ts';
+import { currentScope, finishStep, step, useTable } from '../data/index.ts';
 import { type SettingsPatch, setSettings } from './settings.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -195,6 +195,8 @@ export interface LogOptions {
   settings?: SettingsPatch;
   /** Take a screenshot captioned with the message when it starts (for the illustrated report). */
   screenshot?: boolean;
+  /** The block's own table: each column reads the first row for the steps inside, {{row}}, {{rows}}. */
+  table?: Record<string, unknown>[];
 }
 
 type Level = 'trace' | 'debug' | 'info' | 'warn' | 'error';
@@ -228,6 +230,7 @@ export async function log(
   try {
     await step(message, async () => {
       if (opts.settings) setSettings(currentScope(), opts.settings);
+      if (opts.table) useTable(opts.table, currentScope());
       if (!container) recordEvent({ type: 'log', msg: message, level });
       if (opts.screenshot) await captioned(message);
       try {

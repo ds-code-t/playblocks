@@ -8,11 +8,20 @@
 // Long text (the doc-string equivalent) is literal by default: exactly as typed, nothing escaped,
 // no {{ }} references. Its settings, out of the way: references, escapes, line endings, Unicode
 // normalization, and an encoding for where the text leaves PlayBlocks (a file, a request body).
+import iconv from 'iconv-lite';
 import { PbError } from '../registry/index.ts';
+import { catalogEntry } from './catalog.ts';
+import { currentScope, registerKeyedTable } from './context.ts';
+import type { Scope } from './scope.ts';
 
 export interface TableOptions {
   /** Where the names are: along the top (default) or down the side. */
   header?: 'top' | 'side';
+  /**
+   * A standalone table with a key (Dan, 2026-12-03, locked): readable by key or path from any
+   * step ({{buyers}}, {{buyers[1].name}}). A duplicate key is a hard error.
+   */
+  key?: string;
 }
 
 /** A table as a list of records; blank cells are left out. */
@@ -30,7 +39,7 @@ export function table(rows: unknown[][], opts: TableOptions = {}): Record<string
   });
   if (new Set(names).size !== names.length)
     throw new PbError('E_INPUT', `the table names a column twice: ${names.join(', ')}`);
-  return body.map((r) => {
+  const records = body.map((r) => {
     const out: Record<string, unknown> = {};
     names.forEach((n, i) => {
       // Array.from reads holes as undefined: a blank cell.
@@ -39,6 +48,25 @@ export function table(rows: unknown[][], opts: TableOptions = {}): Record<string
     });
     return out;
   });
+  if (opts.key) registerKeyedTable(opts.key, records, (k) => !!catalogEntry(k));
+  return records;
+}
+
+/**
+ * A block's table (Dan, 2026-12-03, locked): its values go into the block's own map, so every
+ * step inside can use them. Each column reads the first row ({{name}}); {{row}} is that row and
+ * {{rows}} the whole table.
+ */
+export function useTable(rows: Record<string, unknown>[], scope: Scope = currentScope()): void {
+  if (!Array.isArray(rows)) throw new PbError('E_INPUT', 'a block table is a list of rows (table([...]))');
+  useRow(rows[0] ?? {}, scope);
+  scope.set('rows', rows);
+}
+
+/** One row's values into a scope: each column by name, and {{row}}. */
+export function useRow(row: Record<string, unknown>, scope: Scope = currentScope()): void {
+  for (const [k, v] of Object.entries(row)) if (/^[A-Za-z_][\w-]*$/.test(k)) scope.set(k, v);
+  scope.set('row', row);
 }
 
 /** Columns become rows (a table with its names down the side). */
@@ -57,10 +85,11 @@ export interface LongTextOptions {
   /** Unicode normalization: the same é can be stored two ways. */
   normalize?: 'NFC' | 'NFD' | 'NFKC' | 'NFKD';
   /**
-   * Bytes for where the text leaves PlayBlocks. utf-8 (default), utf-16le, utf-16be and latin1
-   * are built in; other code pages (Windows-1252, Shift-JIS) need a converter, not added yet.
+   * Bytes for where the text leaves PlayBlocks: utf-8 (default), utf-16le, utf-16be, latin1, or
+   * any code page iconv-lite knows (windows-1252, shift_jis, euc-kr, gb18030, iso-8859-15, ...).
+   * A character the code page has no byte for is an error, never a silent "?".
    */
-  encoding?: 'utf-8' | 'utf-16le' | 'utf-16be' | 'latin1';
+  encoding?: string;
 }
 
 /** Long text as typed, with its settings applied. With an encoding it is bytes (a Buffer). */
@@ -88,9 +117,26 @@ export function longText(text: string, opts: LongTextOptions = {}): string | Buf
     if (bad) throw new PbError('E_INPUT', `"${bad}" has no latin1 byte`, { fix: 'use utf-8 or utf-16' });
     return Buffer.from(t, 'latin1');
   }
-  throw new PbError('E_INPUT', `unknown encoding "${opts.encoding}"`, {
-    fix: 'utf-8, utf-16le, utf-16be or latin1',
-  });
+  return codePage(t, opts.encoding);
+}
+
+/** Text as bytes in a code page (iconv-lite), refusing characters it cannot hold. */
+export function codePage(t: string, encoding: string): Buffer {
+  if (!iconv.encodingExists(encoding))
+    throw new PbError('E_INPUT', `unknown encoding "${encoding}"`, {
+      fix: 'utf-8, utf-16le, utf-16be, latin1, or a code page such as windows-1252 or shift_jis',
+    });
+  const bytes = iconv.encode(t, encoding);
+  // A character with no byte in the code page comes back as "?": find it and say so.
+  const back = iconv.decode(bytes, encoding);
+  if (back !== t) {
+    const chars = [...t];
+    const again = [...back];
+    const bad = chars.find((c, i) => c !== again[i] && c !== '?');
+    if (bad)
+      throw new PbError('E_INPUT', `"${bad}" has no byte in ${encoding}`, { fix: 'use utf-8 or utf-16' });
+  }
+  return bytes;
 }
 
 function readEscapes(t: string): string {

@@ -1291,6 +1291,28 @@ window.pbBlocks = (() => {
   // Block data is JSON, which has no undefined: a blank cell is kept as { blank: true }.
   const encodeRows = (rows) =>
     (rows ?? []).map((r) => Array.from(r, (v) => (v === undefined ? { blank: true } : v)));
+  /** A block's own table in the model: { table: { rows, header } }, an empty one to remove it. */
+  const blockTable = (d) =>
+    d.table
+      ? { table: { rows: decodeRows(d.table.rows ?? []), ...(d.table.header ? { header: 'side' } : {}) } }
+      : {};
+  /**
+   * A block's table hangs off its bottom (Dan, 2026-12-03, locked): a row with its column names and
+   * how many rows it has; "Table…" in the block's menu edits it.
+   */
+  function showTable(b) {
+    const t = getData(b).table;
+    const rows = t ? decodeRows(t.rows ?? []) : [];
+    if (b.getInput('TABLE')) b.removeInput('TABLE');
+    if (!rows.length) return;
+    const names = t.header === 'side' ? rows.map((r) => r[0]) : rows[0];
+    const n = t.header === 'side' ? Math.max(0, ...rows.map((r) => r.length)) - 1 : rows.length - 1;
+    b.appendDummyInput('TABLE').appendField(
+      new B.FieldLabelSerializable(`▦ table: ${(names ?? []).join(', ')} · ${n} ${n === 1 ? 'row' : 'rows'}`),
+      'TABLELABEL',
+    );
+    b.render?.();
+  }
   const decodeRows = (rows) =>
     (rows ?? []).map((r) => r.map((v) => (v && typeof v === 'object' && v.blank ? undefined : v)));
   const setData = (b, d) => {
@@ -1325,6 +1347,8 @@ window.pbBlocks = (() => {
         extra.ifItFails = m.ifItFails;
         extra.opts = m.opts;
         if (m.settings) extra.settings = m.settings;
+        if (m.table)
+          extra.table = { rows: encodeRows(m.table.rows), ...(m.table.header ? { header: 'side' } : {}) };
         if (phrase) {
           b.loadExtraState({ actions: phrase.actions, joins: phrase.raw?.joins ?? [] });
           extra.sentence = m.sentence;
@@ -1368,6 +1392,8 @@ window.pbBlocks = (() => {
         if (m.params) extra.params = m.params;
         if (m.saveAs) extra.saveAs = m.saveAs;
         if (m.settings) extra.settings = m.settings;
+        if (m.table)
+          extra.table = { rows: encodeRows(m.table.rows), ...(m.table.header ? { header: 'side' } : {}) };
         break;
       case 'log':
         b.setFieldValue(m.type ?? 'log', 'TYPE');
@@ -1376,6 +1402,8 @@ window.pbBlocks = (() => {
         b.setFieldValue(m.failed ?? '', 'FAILED');
         if (m.settings) extra.settings = m.settings;
         if (m.screenshot) extra.screenshot = true;
+        if (m.table)
+          extra.table = { rows: encodeRows(m.table.rows), ...(m.table.header ? { header: 'side' } : {}) };
         extra.ifItFails = m.ifItFails;
         extra.name = m.name;
         extra.saveAs = m.saveAs;
@@ -1399,6 +1427,7 @@ window.pbBlocks = (() => {
         break;
     }
     setData(b, extra);
+    if (extra.table) showTable(b);
     if (extra.ifItFails) showFails(b);
     if (extra.trueWhen || m.kind === 'if') showTrueWhen(b);
     if (m.body) connectList(ws, b.getInput('BODY').connection, m.body);
@@ -1454,6 +1483,7 @@ window.pbBlocks = (() => {
           ...(d.ifItFails ? { ifItFails: d.ifItFails } : {}),
           ...(d.opts ? { opts: d.opts } : {}),
           ...(d.settings ? { settings: d.settings } : {}),
+          ...blockTable(d),
           phrase: {
             actions: d.phrase?.actions ?? [],
             raw: d.phrase?.raw ?? { phrases: [], joins: [] },
@@ -1470,6 +1500,7 @@ window.pbBlocks = (() => {
           ...(d.ifItFails ? { ifItFails: d.ifItFails } : {}),
           ...(d.opts ? { opts: d.opts } : {}),
           ...(d.settings ? { settings: d.settings } : {}),
+          ...blockTable(d),
         });
       case 'pb_group':
         return keep({
@@ -1508,6 +1539,7 @@ window.pbBlocks = (() => {
           ...(d.params ? { params: d.params } : {}),
           ...(d.saveAs ? { saveAs: d.saveAs } : {}),
           ...(d.settings ? { settings: d.settings } : {}),
+          ...blockTable(d),
           body: body(),
         });
       case 'pb_log':
@@ -1517,6 +1549,7 @@ window.pbBlocks = (() => {
           ...(f('TYPE') !== 'log' ? { type: f('TYPE') } : {}),
           ...(d.screenshot ? { screenshot: true } : {}),
           ...(d.settings ? { settings: d.settings } : {}),
+          ...blockTable(d),
           ...(f('DONE') ? { done: f('DONE') } : {}),
           ...(f('FAILED') ? { failed: f('FAILED') } : {}),
           ...(d.ifItFails ? { ifItFails: d.ifItFails } : {}),
@@ -1875,6 +1908,7 @@ window.pbBlocks = (() => {
     TRUE_WHEN,
     tablePreview,
     encodeRows,
+    showTable,
     decodeRows,
   };
 })();

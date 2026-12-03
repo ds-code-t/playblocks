@@ -139,3 +139,12 @@ test('a true-or-false pill carries its own rule (Dan, 2026-12-03)', () => {
   assert.equal(resolve('{{$asWritten("0")}}', { values: {} }), true);
   assert.equal(resolve('{{$hasNoValue(" ")}}', { values: {} }), true);
 });
+
+test('"as JSON text" is the outermost wrapper of a pill (Dan, 2026-12-03)', () => {
+  const t = '{{$jsonText($default(order, "x"))}}';
+  const p = P.parse(t);
+  assert.equal(p.asJson, true);
+  assert.equal(P.write(p), t);
+  assert.ok(P.changes(p).includes('sent as JSON text'));
+  assert.equal(resolve('{{$jsonText({"a": [1, 2]})}}', { values: {} }), '{"a":[1,2]}');
+});

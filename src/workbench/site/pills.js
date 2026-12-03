@@ -139,7 +139,14 @@
 
   /** True when the parts carry a default, a pick or required (written as $ wrappers). */
   function hasWrappers(p) {
-    return !!(p.pick || p.required || p.truth || (p.def ?? '') !== '' || (p.ifEmpty ?? '') !== '');
+    return !!(
+      p.pick ||
+      p.required ||
+      p.truth ||
+      p.asJson ||
+      (p.def ?? '') !== '' ||
+      (p.ifEmpty ?? '') !== ''
+    );
   }
 
   /**
@@ -156,7 +163,12 @@
       if (!s.startsWith(head) || closing(s, head.length - 1) !== s.length - 1) return undefined;
       return splitArgs(s.slice(head.length, -1));
     };
-    let a;
+    let a = call('jsonText');
+    if (a?.length === 1) {
+      // "As JSON text" (Dan, 2026-12-03, locked): the outermost wrapper.
+      out.asJson = true;
+      s = a[0].trim();
+    }
     for (const t of TRUTH) {
       a = call(t);
       if (a?.length === 1) {
@@ -327,6 +339,7 @@
     if (p.ifEmpty !== undefined && p.ifEmpty !== '') s = `$ifEmpty(${s}, ${q(p.ifEmpty)})`;
     if (p.required) s = `$required(${s})`;
     if (p.truth) s = `$${p.truth}(${s})`;
+    if (p.asJson) s = `$jsonText(${s})`;
     return s;
   }
 
@@ -347,6 +360,7 @@
     if (p.ifEmpty !== undefined && p.ifEmpty !== '') out.push(`"${p.ifEmpty}" when empty`);
     if (p.ignoreCase) out.push('ignores case');
     if (p.required) out.push('fails when nothing is found');
+    if (p.asJson) out.push('sent as JSON text');
     if (p.truth)
       out.push(
         `read as true or false: ${{ truthy: 'is true', hasValue: 'has a value', hasNoValue: 'has no value', asWritten: 'as written' }[p.truth]}`,

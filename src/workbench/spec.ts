@@ -30,6 +30,8 @@ export type Block =
       opts?: string;
       /** Its settings (read from opts; the settings panel edits them). */
       settings?: Record<string, unknown>;
+      /** Its own table (read from opts: table: table([...])). */
+      table?: BlockTable;
       /** Set when the sentence is a built-in phrase step: its actions and raw text (spec.open). */
       phrase?: { actions: unknown[]; raw: { phrases: string[]; joins: string[] }; edited?: unknown[] };
       /** Set when the sentence is not a built-in phrase step: why (it opens as a custom step). */
@@ -43,6 +45,7 @@ export type Block =
       type?: string;
       screenshot?: boolean;
       settings?: Record<string, unknown>;
+      table?: BlockTable;
       done?: string;
       failed?: string;
       ifItFails?: 'soft' | 'ignore';
@@ -72,7 +75,8 @@ export type Block =
   | (Container & {
       /** The repeat block (Dan, 2026-12-03): a number, or a while / until condition, as written in code. */
       kind: 'repeat';
-      slot: 'times' | 'while' | 'until';
+      /** rows: repeat for every row of its own table, or of the table named in value. */
+      slot: 'times' | 'while' | 'until' | 'rows';
       value: string;
       /** The slot checked after each pass instead of before. */
       bottom?: boolean;
@@ -84,6 +88,8 @@ export type Block =
       params?: string;
       saveAs?: string;
       settings?: Record<string, unknown>;
+      /** Its own table, for "repeat for every row". */
+      table?: BlockTable;
     })
   | (Container & { kind: 'if'; cond: string; else?: Block[]; elseHead?: string; elseTail?: string })
   | (Base & { kind: 'data'; name: string; format: 'json' | 'xml' | 'yaml'; text: string; exported?: boolean })
@@ -400,6 +406,7 @@ function stepCall(code: string): Extract<Block, { kind: 'step' }> | undefined {
     ...(ifItFails ? { ifItFails } : {}),
     ...(opts ? { opts } : {}),
     ...(settingsIn(opts) ? { settings: settingsIn(opts) } : {}),
+    ...(tableIn(opts) ? { table: tableIn(opts) } : {}),
   };
 }
 
@@ -544,17 +551,55 @@ function settingsIn(opts: string | undefined): Record<string, unknown> | undefin
   }
 }
 
-/** opts with its settings property replaced, added, or removed (empty settings). */
-function withSettings(
-  opts: string | undefined,
-  settings: Record<string, unknown> | undefined,
-): string | undefined {
-  const has = settings && Object.keys(settings).length;
+/** A block's table, as the table editor keeps it: rows of cells and where the names are. */
+export interface BlockTable {
+  rows: unknown[][];
+  header?: 'side';
+}
+
+/** table([...], { header }) written in code -> its rows; throws on anything else. */
+function tableOf(n: Lit): BlockTable {
+  const call = n as unknown as { type: string; callee?: { name?: string }; arguments?: Lit[] };
+  if (call.type !== 'CallExpression' || call.callee?.name !== 'table') throw new Error('not a table');
+  const [grid, opts] = call.arguments ?? [];
+  if (grid?.type !== 'ArrayExpression') throw new Error('not a table');
+  const rows = (grid.elements ?? []).map((r) => {
+    if (r?.type !== 'ArrayExpression') throw new Error('a row is a list');
+    return (r.elements ?? []).map((c) => cellOf(c as never));
+  });
+  let header: 'side' | undefined;
+  if (opts) {
+    const o = fromLiteral(opts) as { header?: string };
+    if (Object.keys(o).some((k) => k !== 'header')) throw new Error('not a block table');
+    if (o.header === 'side') header = 'side';
+  }
+  return { rows, ...(header ? { header } : {}) };
+}
+
+/** A block's table as code: table([...]) on one line per row. */
+export function tableCode(t: BlockTable): string {
+  const cell = (v: unknown) => (v === undefined ? '' : JSON.stringify(v));
+  return `table([${t.rows.map((r) => `[${r.map(cell).join(', ')}]`).join(', ')}]${t.header === 'side' ? ", { header: 'side' }" : ''})`;
+}
+
+/** The table inside an options object (table: table([...])), if it has one. */
+function tableIn(opts: string | undefined): BlockTable | undefined {
+  const p = opts ? objectProps(opts)?.get('table') : undefined;
+  if (!p) return undefined;
+  try {
+    return tableOf(p.value);
+  } catch {
+    return undefined;
+  }
+}
+
+/** opts with one property's value text replaced, added, or removed (text undefined). */
+function withProp(opts: string | undefined, key: string, text: string | undefined): string | undefined {
   const props = opts ? objectProps(opts) : undefined;
-  if (!opts || !props) return has ? `{ settings: ${toLiteral(settings)} }` : opts;
-  const cur = props.get('settings');
+  if (!opts || !props) return text !== undefined ? `{ ${key}: ${text} }` : opts;
+  const cur = props.get(key);
   if (cur) {
-    if (has) return opts.slice(0, cur.vs) + toLiteral(settings) + opts.slice(cur.ve);
+    if (text !== undefined) return opts.slice(0, cur.vs) + text + opts.slice(cur.ve);
     // Remove the property and one comma next to it.
     let a = cur.ps;
     let b = cur.pe;
@@ -567,9 +612,21 @@ function withSettings(
     const out = opts.slice(0, a) + opts.slice(b);
     return /^\{\s*\}$/.test(out) ? undefined : out;
   }
-  if (!has) return opts;
+  if (text === undefined) return opts;
   const inner = opts.slice(1).trimStart();
-  return `{ settings: ${toLiteral(settings)}${inner.startsWith('}') ? ' ' : ', '}${inner}`;
+  return `{ ${key}: ${text}${inner.startsWith('}') ? ' ' : ', '}${inner}`;
+}
+
+/** opts with its settings property replaced, added, or removed (empty settings). */
+function withSettings(
+  opts: string | undefined,
+  settings: Record<string, unknown> | undefined,
+): string | undefined {
+  return withProp(
+    opts,
+    'settings',
+    settings && Object.keys(settings).length ? toLiteral(settings) : undefined,
+  );
 }
 
 /**
@@ -582,6 +639,14 @@ function logOptions(text: string | undefined): Partial<Extract<Block, { kind: 'l
   if (!props) return undefined;
   const out: Record<string, unknown> = {};
   for (const [k, p] of props) {
+    if (k === 'table') {
+      try {
+        out.table = tableOf(p.value);
+        continue;
+      } catch {
+        return undefined;
+      }
+    }
     let v: unknown;
     try {
       v = fromLiteral(p.value);
@@ -619,11 +684,19 @@ function repeatSlot(
       if (part.trim()) return undefined;
       continue;
     }
-    if (['times', 'while', 'until', 'check', 'counter', 'settings'].includes(m[1])) out[m[1]] = m[2];
+    if (['times', 'while', 'until', 'check', 'counter', 'settings', 'forEveryRow'].includes(m[1]))
+      out[m[1]] = m[2];
     else extra.push(`${m[1]}: ${m[2]}`);
   }
-  const kinds = ['times', 'while', 'until'].filter((k) => k in out);
+  const kinds = ['times', 'while', 'until', 'forEveryRow'].filter((k) => k in out);
   if (kinds.length !== 1) return undefined;
+  let table: BlockTable | undefined;
+  if (kinds[0] === 'forEveryRow' && /^table\(/.test(out.forEveryRow))
+    try {
+      table = tableOf(parseExpression(out.forEveryRow) as unknown as Lit);
+    } catch {
+      return undefined;
+    }
   if (out.check && !/^['"](top|bottom)['"]$/.test(out.check)) return undefined;
   if (out.counter && !/^(['"])\w+\1$/.test(out.counter)) return undefined;
   let settings: Record<string, unknown> | undefined;
@@ -635,8 +708,9 @@ function repeatSlot(
     }
   return {
     ...(settings ? { settings } : {}),
-    slot: kinds[0] as 'times',
-    value: out[kinds[0]],
+    ...(table ? { table } : {}),
+    slot: kinds[0] === 'forEveryRow' ? 'rows' : (kinds[0] as 'times'),
+    value: table ? '' : out[kinds[0]],
     ...(out.check?.includes('bottom') ? { bottom: true } : {}),
     ...(out.counter ? { counter: out.counter.slice(1, -1) } : {}),
     ...(extra.length ? { extra: extra.join(', ') } : {}),
@@ -1031,10 +1105,12 @@ export function emitBlock(b: Block, depth: number): string {
     case 'step': {
       const pre = b.ifItFails === 'soft' ? 'softly ' : b.ifItFails === 'ignore' ? 'try to ' : '';
       {
-        const opts =
+        let opts =
           JSON.stringify(b.settings ?? {}) === JSON.stringify(settingsIn(b.opts) ?? {})
             ? b.opts
             : withSettings(b.opts, b.settings);
+        if (JSON.stringify(b.table ?? null) !== JSON.stringify(tableIn(b.opts) ?? null))
+          opts = withProp(opts, 'table', b.table?.rows.length ? tableCode(b.table) : undefined);
         return `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await pb(${quote(pre + b.sentence)}${opts ? `, ${opts}` : ''});`;
       }
     }
@@ -1079,6 +1155,7 @@ export function emitBlock(b: Block, depth: number): string {
         b.name ? `name: ${quote(b.name)}` : '',
         b.screenshot ? 'screenshot: true' : '',
         b.settings && Object.keys(b.settings).length ? `settings: ${toLiteral(b.settings)}` : '',
+        b.table?.rows.length ? `table: ${tableCode(b.table)}` : '',
       ].filter(Boolean);
       const close = keepFrame ? c.close : `}${o.length ? `, { ${o.join(', ')} }` : ''});`;
       return `${head}${inner}${tail}${close}`;
@@ -1090,8 +1167,11 @@ export function emitBlock(b: Block, depth: number): string {
         b.extra ?? '',
         b.settings && Object.keys(b.settings).length ? `settings: ${toLiteral(b.settings)}` : '',
       ].filter(Boolean);
-      const slot =
-        b.slot === 'times' && !opts.length ? b.value : `{ ${[`${b.slot}: ${b.value}`, ...opts].join(', ')} }`;
+      const first =
+        b.slot === 'rows'
+          ? `forEveryRow: ${b.table?.rows.length ? tableCode(b.table) : b.value}`
+          : `${b.slot}: ${b.value}`;
+      const slot = b.slot === 'times' && !opts.length ? b.value : `{ ${[first, ...opts].join(', ')} }`;
       const head = keepFrame
         ? c.head
         : `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await repeat(${slot}, async (${b.params ?? ''}) => {`;
@@ -1185,7 +1265,7 @@ export function blockLabel(b: Block): string {
     case 'log':
       return `log: ${b.message}`;
     case 'repeat':
-      return `repeat ${b.slot === 'times' ? `${b.value} times` : `${b.slot} ${b.value}`}`;
+      return `repeat ${b.slot === 'times' ? `${b.value} times` : b.slot === 'rows' ? 'for every row' : `${b.slot} ${b.value}`}`;
     case 'table':
       return `save table as ${b.saveAs}`;
     case 'group':

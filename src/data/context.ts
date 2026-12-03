@@ -61,8 +61,51 @@ export function getTestScope(info: TestInfo | undefined = currentTestInfo()): Sc
   if (!s) {
     s = new Scope('test', info.title, getWorkerScope());
     testScopes.set(info, s);
+    // Keyed tables defined at the top of the test's file are readable by key in its tests.
+    for (const [k, v] of fileTables.get(info.file) ?? []) s.values.set(k, v);
   }
   return s;
+}
+
+/** Keyed tables defined at the top level of a spec file: file -> key -> rows (Dan, 2026-12-03). */
+const fileTables = new Map<string, Map<string, unknown>>();
+const testTables = new WeakMap<Scope, Set<string>>();
+
+/**
+ * A standalone table with a key, readable by key or path from any step ({{buyers}},
+ * {{buyers[1].name}}): defined inside a test, it belongs to that test; at the top of a spec file,
+ * to every test in the file. A key used twice there is a hard error, as is a key a data file has.
+ */
+export function registerKeyedTable(key: string, rows: unknown, fileKeyExists: (k: string) => boolean): void {
+  if (!/^[A-Za-z_][\w-]*$/.test(key))
+    throw new PbError('E_INPUT', `bad table key "${key}": use a plain name`, {
+      fix: "table([...], { key: 'buyers' })",
+    });
+  if (fileKeyExists(key))
+    throw new PbError('E_INPUT', `two things have the key "${key}": this table and a data file`, {
+      fix: 'give the table another key',
+    });
+  const info = currentTestInfo();
+  if (info) {
+    const scope = getTestScope(info)!;
+    const seen = testTables.get(scope) ?? new Set<string>();
+    if (seen.has(key) || fileTables.get(info.file)?.has(key))
+      throw new PbError('E_INPUT', `the table key "${key}" is used twice in this test`, {
+        fix: 'give each table its own key',
+      });
+    seen.add(key);
+    testTables.set(scope, seen);
+    scope.set(key, rows);
+    return;
+  }
+  const file = callerLocation()?.file ?? '(no file)';
+  const m = fileTables.get(file) ?? new Map<string, unknown>();
+  if (m.has(key))
+    throw new PbError('E_INPUT', `the table key "${key}" is used twice in ${file}`, {
+      fix: 'give each table its own key',
+    });
+  m.set(key, rows);
+  fileTables.set(file, m);
 }
 
 /** The innermost scope: current step, else current test, else worker. */

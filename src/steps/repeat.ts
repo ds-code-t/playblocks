@@ -9,7 +9,7 @@ import { PbError } from '../registry/index.ts';
 import { resolve, truthy } from '../template/index.ts';
 import { pb } from './run.ts';
 import { currentSettings, type SettingsPatch, setSettings } from './settings.ts';
-import { currentScope } from '../data/index.ts';
+import { currentScope, useRow } from '../data/index.ts';
 
 /** A condition: a function (its value read by the false-values rule), a value ({{x}}), or a check phrase. */
 export type RepeatCondition = string | (() => unknown | Promise<unknown>);
@@ -21,6 +21,11 @@ export interface RepeatOptions {
   while?: RepeatCondition;
   /** Run until this holds. */
   until?: RepeatCondition;
+  /**
+   * Repeat for every row (Dan, 2026-12-03, locked): a table (table([...])) or a table's key or
+   * reference ('buyers', '{{buyers}}'). Each pass reads that row's columns by name, and {{row}}.
+   */
+  forEveryRow?: Record<string, unknown>[] | string;
   /** Where the slot is checked: top (before each pass, the default) or bottom (after each pass). */
   check?: 'top' | 'bottom';
   /** The name the pass number is saved under, for the steps inside (default "pass"). */
@@ -64,9 +69,11 @@ async function holds(c: RepeatCondition): Promise<boolean> {
 function slotText(o: RepeatOptions): string {
   const c = o.while ?? o.until;
   const what =
-    o.times !== undefined
-      ? `${o.times} times`
-      : `${o.while !== undefined ? 'while' : 'until'} ${typeof c === 'function' ? 'the condition' : c}`;
+    o.forEveryRow !== undefined
+      ? `for every row${typeof o.forEveryRow === 'string' ? ` of ${o.forEveryRow}` : ''}`
+      : o.times !== undefined
+        ? `${o.times} times`
+        : `${o.while !== undefined ? 'while' : 'until'} ${typeof c === 'function' ? 'the condition' : c}`;
   return `repeat ${what}${o.check === 'bottom' ? ' (checked after each pass)' : ''}`;
 }
 
@@ -80,12 +87,33 @@ export async function repeat(
   fn: (it: { pass: number }) => unknown | Promise<unknown>,
 ): Promise<number> {
   const o: RepeatOptions = typeof slot === 'object' ? slot : { times: slot };
-  const kinds = [o.times !== undefined, o.while !== undefined, o.until !== undefined].filter(Boolean).length;
+  const kinds = [
+    o.times !== undefined,
+    o.while !== undefined,
+    o.until !== undefined,
+    o.forEveryRow !== undefined,
+  ].filter(Boolean).length;
+  let rows: Record<string, unknown>[] | undefined;
+  if (o.forEveryRow !== undefined) {
+    const r =
+      typeof o.forEveryRow === 'string'
+        ? resolve(/\{\{/.test(o.forEveryRow) ? o.forEveryRow : `{{${o.forEveryRow}}}`)
+        : o.forEveryRow;
+    if (!Array.isArray(r))
+      throw new PbError(
+        'E_INPUT',
+        `repeat for every row needs a table, got ${JSON.stringify(r)?.slice(0, 80)}`,
+        {
+          fix: "repeat({ forEveryRow: table([...]) }, ...) or repeat({ forEveryRow: 'buyers' }, ...)",
+        },
+      );
+    rows = r as Record<string, unknown>[];
+  }
   if (kinds !== 1)
-    throw new PbError('E_INPUT', 'repeat takes one of: a number of times, while, or until', {
+    throw new PbError('E_INPUT', 'repeat takes one of: a number of times, while, until, or forEveryRow', {
       fix: "repeat(3, ...), repeat({ while: 'the \"Next\" Button is enabled' }, ...), repeat({ until: '{{done}}' }, ...)",
     });
-  let left: number | undefined;
+  let left: number | undefined = rows?.length;
   if (o.times !== undefined) {
     const n = Number(typeof o.times === 'string' ? resolve(o.times) : o.times);
     if (!Number.isFinite(n))
@@ -126,6 +154,7 @@ export async function repeat(
       // Passes share the repeat's own scope, so a value saved in one pass is seen by the next pass
       // and by the condition; nothing leaks out to the caller once the repeat ends.
       data.set(counter, pass);
+      if (rows) useRow(rows[pass - 1] ?? {}, currentScope());
       await fn({ pass });
       if (bottom && !(await go())) break;
     }

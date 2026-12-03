@@ -423,6 +423,7 @@ export const FUNCTION_HELP: Record<string, string> = {
     '$truthy(x): true or false by the condition rule ("no", "0", "false", "", null, [] and {} are false).',
   hasValue: '$hasValue(x): true unless x is missing, null or blank text (0 and false are values).',
   hasNoValue: '$hasNoValue(x): true when x is missing, null or blank text.',
+  jsonText: '$jsonText(x): x as one string of JSON text, for a field that needs an object sent as text.',
   asWritten:
     '$asWritten(x): true or false as plain JavaScript reads it (only false, 0, "", null and NaN are false).',
   count: "$count(name): how many values are saved under the name (JSONata's $count of a list).",
@@ -465,6 +466,7 @@ const asList = (v: unknown): unknown[] => (Array.isArray(v) ? [...v] : v === und
     hasValue: (x) => hasValue(x),
     hasNoValue: (x) => !hasValue(x),
     asWritten: (x) => Boolean(x),
+    jsonText: (x) => JSON.stringify(x === undefined ? null : x),
   };
   for (const [name, fn] of Object.entries(fns)) registerQueryFunction(name, { fn });
 }

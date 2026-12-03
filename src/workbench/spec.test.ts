@@ -357,3 +357,41 @@ test('s', async () => {
   (two.blocks[0] as Extract<Block, { kind: 'step' }>).settings = {};
   assert.equal(emitSpec(two).trimStart(), `await pb('click the "A" Button');\n`);
 });
+
+test('tables on blocks: steps, log blocks and repeat for every row (Dan, 2026-12-03)', () => {
+  const src = `import { test, pb, log, repeat, table } from 'playblocks';
+
+test('t', async () => {
+  await pb('enter "{{name}}" into the "Name" Textbox', { table: table([["name"], ["Ada"]]) });
+  await log('Fill', async () => {
+    await pb('click the "Next" Button');
+  }, { type: 'container', table: table([["size"], ["M"]]) });
+  await repeat({ forEveryRow: table([["sku"], ["A-1"], ["B-2"]]) }, async () => {
+    await pb('click the "{{sku}}" Link');
+  });
+  await repeat({ forEveryRow: 'buyers' }, async () => {
+    await pb('click the "{{name}}" Link');
+  });
+});
+`;
+  const m = parseSpec(src);
+  assert.equal(emitSpec(m), src);
+  const t = m.blocks.find((b) => b.kind === 'test') as Extract<Block, { kind: 'test' }>;
+  const [st, lg, r1, r2] = t.body.filter((b) => b.kind !== 'code') as [
+    Extract<Block, { kind: 'step' }>,
+    Extract<Block, { kind: 'log' }>,
+    Extract<Block, { kind: 'repeat' }>,
+    Extract<Block, { kind: 'repeat' }>,
+  ];
+  assert.deepEqual(st.table, { rows: [['name'], ['Ada']] });
+  assert.deepEqual(lg.table, { rows: [['size'], ['M']] });
+  assert.deepEqual([r1.slot, r1.table?.rows.length], ['rows', 3]);
+  assert.deepEqual([r2.slot, r2.value], ['rows', "'buyers'"]);
+  st.table = { rows: [['name'], ['Bo'], ['Cy']] };
+  delete lg.table;
+  r1.table = { rows: [['sku'], ['Z-9']] };
+  const out = emitSpec(m);
+  assert.match(out, /\{ table: table\(\[\["name"\], \["Bo"\], \["Cy"\]\]\) \}\);/);
+  assert.match(out, /\}, \{ type: 'container' \}\);/);
+  assert.match(out, /await repeat\(\{ forEveryRow: table\(\[\["sku"\], \["Z-9"\]\]\) \}, async/);
+});
