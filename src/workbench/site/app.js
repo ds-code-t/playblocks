@@ -3,7 +3,7 @@
 (() => {
   const { call, events } = window.pbApi;
   // Views are Lit templates (window.pbLit, vendored); Lit escapes every value.
-  const { html, render: draw } = window.pbLit;
+  const { html, render: draw, live } = window.pbLit;
   const $ = (s) => document.querySelector(s);
   const status = (t, bad) => {
     $('#status').textContent = t || '';
@@ -88,82 +88,360 @@
     weight: 1,
   });
 
-  // ---- pills: edit a value, its type, its layers, and how it comes back ----
-  const LAYERS = ['override', 'step', 'test', 'run', 'steps', 'data'];
-  function pillParts(t) {
-    const kind = window.pbBlocks.pillKind(t);
-    if (kind === 'text') return { kind, value: t, layers: [], pick: '' };
-    let x = t.trim().slice(2, -2).trim();
-    let pick = '';
-    const pm = /^(.*?)\s*\|\s*(all|first|lastNonEmpty|firstNonEmpty|firstNumber|count)$/.exec(x);
-    if (pm) [, x, pick] = pm;
-    let layers = [];
-    const lm = /^([a-z][a-z0-9-]*(?:\s*,\s*[a-z][a-z0-9-]*)*)\s*:(.*)$/.exec(x);
-    if (lm?.[1].split(',').every((l) => LAYERS.includes(l.trim()))) {
-      layers = lm[1].split(',').map((l) => l.trim());
-      x = lm[2].trim();
-    }
-    return { kind: kind === 'pinned' ? 'reference' : kind, value: x, layers, pick };
-  }
-  function pillText({ kind, value, layers, pick }) {
-    if (kind === 'text') return value;
-    if (kind === 'reference') {
-      const pre = layers.length && layers.length < LAYERS.length ? `${layers.join(',')}:` : '';
-      return `{{${pre}${value}${pick ? ` | ${pick}` : ''}}}`;
-    }
-    if (kind === 'empty') return '{{null}}';
-    return `{{${value}}}`;
-  }
-  function editPill(block) {
-    const st = pillParts(block.text_);
-    const dlg = $('#pill-dialog');
-    const sync = () => {
-      $('#pill-ref').hidden = st.kind !== 'reference';
-      $('#pill-text').textContent = pillText(st);
-    };
-    $('#pill-kind').value = st.kind;
-    $('#pill-value').value = st.value;
-    $('#pill-pick').value = st.pick;
-    draw(
-      html`${LAYERS.map(
-        (l) =>
-          html`<label><input type="checkbox" .checked=${!st.layers.length || st.layers.includes(l)} @change=${(
-            e,
-          ) => {
-            const on = LAYERS.filter((x) =>
-              x === l ? e.target.checked : !st.layers.length || st.layers.includes(x),
-            );
-            st.layers = on.length === LAYERS.length ? [] : on;
-            sync();
-          }}> ${l}</label>`,
-      )}`,
-      $('#pill-layers'),
+  // ---- pills: edit a value, its kind, its layers, defaults, position, and how it comes back ----
+  // The model lives in pills.js (shared with the blocks and unit tested); this is the editor.
+  const P = window.pbPills;
+  const KIND_HELP = {
+    plain: 'Plain text: the sentence stays plain English (a grey pill).',
+    live: 'The same text made a variable ([[ ]] in the sentence): a live pill that can be dragged and reused.',
+    value: 'A value with a type: text, a number, true/false, null, a list or an object.',
+    ref: 'A reference: a name or a JSONata query over the data tree, saved values and step records.',
+    file: 'A file under the data root, picked from the project; reach into it with a path after #.',
+    key: 'A key declared in a file with $key, unique across the project.',
+    page: 'The current page read as data: a snapshot of its elements, queried with JSONata.',
+    step: 'Run one sentence inline and use what it returns.',
+    mixed: 'Text with references inside it.',
+    source: 'A value from a source (env, secret, config).',
+  };
+  const OPTION_HELP = {
+    layers:
+      'Where a name is looked up, in order. Untick to skip a layer, drag to change the order. A changed order or a pinned layer marks the pill.',
+    pick: 'What a saved name gives back: the latest value by default, or its history.',
+    def: 'Used when nothing is found or the value is null.',
+    ifEmpty: 'Used when the value is empty (blank text or an empty list).',
+    required: 'Fail the step when nothing is found.',
+    icase: 'Match the keys whatever their case (two keys that differ only by case are an error).',
+    pos: 'Pick from every match: 2, a list (1,3), a range (3-7) or a mix, counted from 1.',
+    reach: 'Reach into the result: a path after it (addr.city).',
+  };
+  const checkTimers = new WeakMap();
+  /** Red on bad syntax: the hub checks the template (debounced per pill). */
+  window.pbCheckPill = (block) => {
+    clearTimeout(checkTimers.get(block));
+    checkTimers.set(
+      block,
+      setTimeout(async () => {
+        try {
+          const [r] = await call('template.check', { text: block.text_ });
+          block.setProblem_?.(r.problems[0] || '');
+        } catch {
+          // offline: no verdict
+        }
+      }, 250),
     );
-    $('#pill-kind').onchange = () => {
-      st.kind = $('#pill-kind').value;
-      sync();
+  };
+  function editPill(block) {
+    const st = P.parse(block.text_);
+    if (st.kind === 'ref' && !st.wraps) st.wraps = [];
+    const dlg = $('#pill-dialog');
+    const ref = () => st.kind === 'ref';
+    let treePath = [];
+    let filePath = '';
+    let fileHits = [];
+    let tree = { parts: [] };
+    const layersNow = () => st.layers ?? [...P.LAYERS];
+    const wrap0 = () => (st.wraps ??= []).at(-1) ?? null;
+    const sync = async (reload) => {
+      const text = P.write(st);
+      if (reload === 'tree' || reload === true) {
+        try {
+          [tree] =
+            st.kind === 'file' && filePath
+              ? await call('data.tree', { file: filePath, path: treePath.join('/') })
+              : await call('data.tree', { path: treePath.join('/') });
+        } catch (e) {
+          tree = { parts: [], error: e.message };
+        }
+      }
+      if (reload === 'files' || (reload === true && st.kind === 'file' && !filePath)) {
+        try {
+          const [r] = await call('data.files', { query: $('#pill-file-q').value });
+          fileHits = r.files;
+        } catch {
+          fileHits = [];
+        }
+      }
+      let problem = '';
+      if (text.includes('{{')) {
+        try {
+          const [r] = await call('template.check', { text });
+          problem = r.problems[0] || '';
+        } catch {}
+      }
+      const changes = P.changes(st);
+      draw(
+        html`
+          <label>Kind <select id="pill-kind" @change=${(e) => {
+            const k = e.target.value;
+            const v = st.value ?? st.base ?? '';
+            for (const x of Object.keys(st)) delete st[x];
+            if (k === 'plain' || k === 'live') Object.assign(st, { kind: k, value: v });
+            else if (k === 'value') Object.assign(st, { kind: 'value', type: 'text', value: v });
+            else if (k === 'file') Object.assign(st, { kind: 'file', path: '', reach: '' });
+            else if (k === 'ref')
+              Object.assign(st, { kind: 'ref', layers: null, base: v, wraps: [], pick: '' });
+            else Object.assign(st, { kind: k, base: v });
+            treePath = [];
+            filePath = '';
+            sync(true);
+          }}>
+            ${[
+              ['plain', 'plain text (grey)'],
+              ['live', 'text as a variable (live)'],
+              ['value', 'value'],
+              ['ref', 'reference (name or query)'],
+              ['file', 'file'],
+              ['key', 'key'],
+              ['page', 'the page as data'],
+              ['step', 'a step inline'],
+              ...(st.kind === 'mixed' || st.kind === 'source' ? [[st.kind, st.kind]] : []),
+            ].map(([v, l]) => html`<option value=${v} ?selected=${st.kind === v}>${l}</option>`)}
+          </select></label>
+          <span class="info" title=${KIND_HELP[st.kind] || ''}>ⓘ</span>
+          ${
+            st.kind === 'value'
+              ? html`<label>Type <select id="pill-vtype" @change=${(e) => {
+                  st.type = e.target.value;
+                  if (st.type === 'list' && !String(st.value).startsWith('['))
+                    st.value = `[${st.value ? JSON.stringify(st.value) : ''}]`;
+                  sync();
+                }}>${['text', 'number', 'bool', 'null', 'list', 'object'].map(
+                  (t) =>
+                    html`<option value=${t} ?selected=${st.type === t}>${t === 'bool' ? 'true / false' : t}</option>`,
+                )}</select></label>`
+              : ''
+          }
+          ${
+            st.kind === 'value' && st.type === 'list'
+              ? html`<div id="pill-list" class="chips">${P.listItems(st.value).map(
+                  (it, n, all) => html`<span class="chip" draggable="true"
+                  @dragstart=${(e) => e.dataTransfer.setData('text/plain', String(n))}
+                  @dragover=${(e) => e.preventDefault()}
+                  @drop=${(e) => {
+                    e.preventDefault();
+                    const from = Number(e.dataTransfer.getData('text/plain'));
+                    const items = [...all];
+                    const [x] = items.splice(from, 1);
+                    items.splice(n, 0, x);
+                    st.value = `[${items.join(', ')}]`;
+                    sync();
+                  }}>${it}<button type="button" title="Remove" @click=${() => {
+                    st.value = `[${all.filter((_, k) => k !== n).join(', ')}]`;
+                    sync();
+                  }}>×</button></span>`,
+                )}<input id="pill-list-add" placeholder="add an item, Enter" @keydown=${(e) => {
+                  if (e.key !== 'Enter' || !e.target.value.trim()) return;
+                  e.preventDefault();
+                  const raw = e.target.value.trim();
+                  const item = /^-?\d+(\.\d+)?$|^(true|false|null)$|^["'[{]/.test(raw)
+                    ? raw
+                    : JSON.stringify(raw);
+                  st.value = `[${[...P.listItems(st.value), item].join(', ')}]`;
+                  e.target.value = '';
+                  sync();
+                }}></div>`
+              : ''
+          }
+          ${
+            ['plain', 'live', 'value', 'mixed'].includes(st.kind) &&
+            !(st.kind === 'value' && (st.type === 'list' || st.type === 'null'))
+              ? html`<label>Value <input id="pill-value" spellcheck="false" .value=${live(String(st.value ?? ''))}
+                @input=${(e) => {
+                  st.value = e.target.value;
+                  sync();
+                }}></label>`
+              : ''
+          }
+          ${
+            ['ref', 'key', 'page', 'step', 'source'].includes(st.kind)
+              ? html`<label>${st.kind === 'ref' ? 'Name or query' : st.kind === 'page' ? 'Query' : st.kind === 'step' ? 'Sentence' : 'Key'}
+                <input id="pill-value" spellcheck="false" .value=${live(st.base ?? '')} @input=${(e) => {
+                  st.base = e.target.value;
+                  sync();
+                }}></label>`
+              : ''
+          }
+          ${
+            st.kind === 'file'
+              ? html`<fieldset id="pill-file"><legend>File <span class="info" title=${KIND_HELP.file}>ⓘ</span></legend>
+                ${
+                  filePath
+                    ? html`<p><code>${filePath}</code> <button type="button" @click=${() => {
+                        filePath = '';
+                        st.path = '';
+                        treePath = [];
+                        sync(true);
+                      }}>Choose another file</button></p>`
+                    : html`<input id="pill-file-q" placeholder="search files" @input=${() => sync('files')}>
+                    <ul class="tree">${fileHits.map(
+                      (f) =>
+                        html`<li><button type="button" class="file" @click=${() => {
+                          filePath = f;
+                          st.path = f;
+                          treePath = [];
+                          sync('tree');
+                        }}>${f}</button></li>`,
+                    )}</ul>`
+                }
+              </fieldset>`
+              : ''
+          }
+          ${
+            ref() || (st.kind === 'file' && filePath)
+              ? html`<fieldset id="pill-tree"><legend>${st.kind === 'file' ? 'Inside the file' : 'The data tree'}</legend>
+                <div class="crumbs"><button type="button" @click=${() => {
+                  treePath = [];
+                  sync('tree');
+                }}>${st.kind === 'file' ? filePath : tree.root || 'data'}</button>${treePath.map(
+                  (seg, n) =>
+                    html` › <button type="button" @click=${() => {
+                      treePath = treePath.slice(0, n + 1);
+                      sync('tree');
+                    }}>${seg}</button>`,
+                )}</div>
+                ${tree.error ? html`<p class="bad">${tree.error}</p>` : ''}
+                <ul class="tree">${(tree.parts || []).map(
+                  (x) => html`<li><button type="button" class=${x.kind} title=${x.preview}
+                    @click=${() => {
+                      treePath = [...treePath, x.name];
+                      const path = P.joinPath(treePath);
+                      if (st.kind === 'file') st.reach = treePath.join('.');
+                      else st.base = path;
+                      sync(x.kind === 'value' ? false : 'tree');
+                    }}>${x.name}</button> <span class="muted">${x.kind === 'value' ? x.preview : x.kind}</span></li>`,
+                )}</ul></fieldset>`
+              : ''
+          }
+          ${
+            ref()
+              ? html`<fieldset id="pill-ref"><legend>Lookup</legend>
+                <div>Layers <span class="info" title=${OPTION_HELP.layers}>ⓘ</span></div>
+                <ol id="pill-layers" class="layers">${[
+                  ...layersNow(),
+                  ...P.LAYERS.filter((l) => !layersNow().includes(l)),
+                ].map(
+                  (l) => html`<li draggable="true" data-layer=${l}
+                    @dragstart=${(e) => e.dataTransfer.setData('text/plain', l)}
+                    @dragover=${(e) => e.preventDefault()}
+                    @drop=${(e) => {
+                      e.preventDefault();
+                      const from = e.dataTransfer.getData('text/plain');
+                      const on = layersNow().filter((x) => x !== from);
+                      const at = on.indexOf(l);
+                      on.splice(at < 0 ? on.length : at, 0, from);
+                      st.layers = on.join() === P.LAYERS.join() ? null : on;
+                      sync();
+                    }}><label><input type="checkbox" .checked=${live(layersNow().includes(l))} @change=${(
+                      e,
+                    ) => {
+                      let on = layersNow().filter((x) => x !== l);
+                      if (e.target.checked) on = P.LAYERS.filter((x) => on.includes(x) || x === l);
+                      st.layers = on.length === P.LAYERS.length && on.join() === P.LAYERS.join() ? null : on;
+                      sync();
+                    }}> ${l}</label> <span class="grip">⠿</span></li>`,
+                )}</ol>
+                ${
+                  st.layers
+                    ? html`<button type="button" @click=${() => {
+                        st.layers = null;
+                        sync();
+                      }}>Standard order</button>`
+                    : ''
+                }
+                <label>Gives back <select id="pill-pick" @change=${(e) => {
+                  st.pick = e.target.value;
+                  sync();
+                }}>${[
+                  ['', 'the latest value'],
+                  ['all', 'every saved value (a list)'],
+                  ['first', 'the first value'],
+                  ['lastNonEmpty', 'the latest non-empty value'],
+                  ['firstNonEmpty', 'the first non-empty value'],
+                  ['firstNumber', 'the first number'],
+                  ['count', 'how many values'],
+                ].map(
+                  ([v, l]) => html`<option value=${v} ?selected=${(st.pick || '') === v}>${l}</option>`,
+                )}</select></label>
+                <span class="info" title=${OPTION_HELP.pick}>ⓘ</span>
+                <label><input id="pill-icase" type="checkbox" .checked=${live(!!st.ignoreCase)} @change=${(
+                  e,
+                ) => {
+                  st.ignoreCase = e.target.checked;
+                  sync();
+                }}> ignore case</label> <span class="info" title=${OPTION_HELP.icase}>ⓘ</span>
+                <label>Position # <input id="pill-pos" size="8" placeholder="all" .value=${live(wrap0()?.pos ?? '')} @change=${(
+                  e,
+                ) => {
+                  const v = e.target.value.trim();
+                  st.wraps = (st.wraps || []).filter((w) => w.reach);
+                  if (v) {
+                    try {
+                      P.positionIndex(v);
+                      st.wraps = [{ pos: v, ...(st.wraps[0] ? { reach: st.wraps[0].reach } : {}) }];
+                    } catch (err) {
+                      status(err.message, true);
+                    }
+                  }
+                  sync();
+                }}></label> <span class="info" title=${OPTION_HELP.pos}>ⓘ</span>
+                <label>Then <input id="pill-reach" size="14" placeholder=".path" .value=${live(wrap0()?.reach ?? '')} @change=${(
+                  e,
+                ) => {
+                  const v = e.target.value.trim().replace(/^\./, '');
+                  const w = wrap0();
+                  if (w) {
+                    if (v) w.reach = v;
+                    else delete w.reach;
+                    if (!w.pos && !w.reach) st.wraps.pop();
+                  } else if (v) st.wraps = [{ reach: v }];
+                  sync();
+                }}></label> <span class="info" title=${OPTION_HELP.reach}>ⓘ</span>
+              </fieldset>`
+              : ''
+          }
+          ${
+            !['plain', 'live', 'value', 'mixed'].includes(st.kind)
+              ? html`<fieldset id="pill-defaults"><legend>Defaults</legend>
+                <label>When missing or null <input id="pill-def" .value=${live(st.def ?? '')} @input=${(
+                  e,
+                ) => {
+                  st.def = e.target.value || undefined;
+                  sync();
+                }}></label> <span class="info" title=${OPTION_HELP.def}>ⓘ</span>
+                <label>When empty <input id="pill-empty" .value=${live(st.ifEmpty ?? '')} @input=${(e) => {
+                  st.ifEmpty = e.target.value || undefined;
+                  sync();
+                }}></label> <span class="info" title=${OPTION_HELP.ifEmpty}>ⓘ</span>
+                <label><input id="pill-required" type="checkbox" .checked=${live(!!st.required)} @change=${(
+                  e,
+                ) => {
+                  st.required = e.target.checked;
+                  sync();
+                }}> required</label> <span class="info" title=${OPTION_HELP.required}>ⓘ</span>
+              </fieldset>`
+              : ''
+          }
+          ${changes.length ? html`<p class="changed">• Changed from the standard lookup: ${changes.join('; ')}</p>` : ''}
+          ${problem ? html`<p id="pill-problem" class="bad">${problem}</p>` : ''}
+          <p><code id="pill-text">${P.write(st)}</code></p>
+          ${
+            ref() || st.kind === 'key'
+              ? html`<button type="button" id="pill-data" @click=${() =>
+                  openData((st.base || '').split(/[.[]/)[0], (copy) => {
+                    for (const x of Object.keys(st)) delete st[x];
+                    Object.assign(st, { kind: 'value', type: 'object', value: JSON.stringify(copy) });
+                    sync();
+                  })}>Open the data</button>`
+              : ''
+          }`,
+        $('#pill-body'),
+      );
     };
-    $('#pill-value').oninput = () => {
-      st.value = $('#pill-value').value;
-      sync();
-    };
-    $('#pill-pick').onchange = () => {
-      st.pick = $('#pill-pick').value;
-      sync();
-    };
-    $('#pill-data').onclick = () =>
-      openData(st.value.split('.')[0], (copy) => {
-        st.kind = 'object';
-        st.value = JSON.stringify(copy);
-        $('#pill-kind').value = 'object';
-        $('#pill-value').value = st.value;
-        sync();
-      });
-    sync();
+    sync(true);
     dlg.returnValue = '';
     dlg.showModal();
     dlg.onclose = () => {
-      if (dlg.returnValue === 'ok') block.setPill_(pillText(st));
+      if (dlg.returnValue === 'ok') block.setPill_(P.write(st));
     };
   }
   /** The data a key points to: locked by default; unlock to edit the file, or copy it here. */
@@ -910,6 +1188,8 @@
 
   call('phrases.schema')
     .then(([sc]) => {
+      // One help map for the blocks' info icons: each action's help, from the grammar.
+      sc.help = Object.fromEntries((sc.verbs || []).map((v) => [v.verb, v.help || '']));
       window.pbSchema = sc;
     })
     .catch(() => {})

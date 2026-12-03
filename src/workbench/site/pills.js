@@ -1,0 +1,419 @@
+/* The pill model (Dan, 2026-12-02): one value slot's text <-> the parts the pill editor shows.
+   Plain browser script, no dependencies; the Workbench loads it before blocks.js, and the unit
+   tests import it in Node. Every form it writes is ordinary template text:
+
+     Save                      a grey pill: plain text, the sentence stays plain English
+     [[Save]]                  a live pill (a variable) around plain text
+     {{42}} {{"x"}} {{true}}   a value with a type (number, text, true/false, null, list, object)
+     {{run,test:users.alice | default('x') | ifEmpty('y')}}
+                               a reference: layers in order, then the query, then the two defaults
+     {{(users[role="admin"])[[0,2..6]].addr}}
+                               a position (#1,3-7, counted from one) and a reach-into path
+     {{file:users/alice.yaml#name}}  {{key:adminUser.name}}  {{page: elements[checked].name}}
+*/
+(() => {
+  const LAYERS = ['override', 'step', 'test', 'run', 'steps', 'data'];
+  const PICKS = ['all', 'first', 'last', 'lastNonEmpty', 'firstNonEmpty', 'firstNumber', 'count'];
+  const PREFIXES = ['file', 'key', 'step', 'page', 'env', 'secret', 'config'];
+
+  /** Split at top-level pipes (not inside quotes, brackets or parentheses). */
+  function splitPipes(s) {
+    const out = [];
+    let depth = 0;
+    let q = '';
+    let cur = '';
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (q) {
+        cur += c;
+        if (c === '\\') cur += s[++i] ?? '';
+        else if (c === q) q = '';
+        continue;
+      }
+      if (c === '"' || c === "'" || c === '`') q = c;
+      else if ('([{'.includes(c)) depth++;
+      else if (')]}'.includes(c)) depth--;
+      else if (c === '|' && !depth) {
+        out.push(cur);
+        cur = '';
+        continue;
+      }
+      cur += c;
+    }
+    out.push(cur);
+    return out.map((x) => x.trim());
+  }
+
+  /** The index of the bracket closing the one at `at` (quotes skipped), or -1. */
+  function closing(s, at) {
+    const open = s[at];
+    const close = { '(': ')', '[': ']', '{': '}' }[open];
+    let depth = 0;
+    let q = '';
+    for (let i = at; i < s.length; i++) {
+      const c = s[i];
+      if (q) {
+        if (c === '\\') i++;
+        else if (c === q) q = '';
+        continue;
+      }
+      if (c === '"' || c === "'" || c === '`') q = c;
+      else if (c === open) depth++;
+      else if (c === close && !--depth) return i;
+    }
+    return -1;
+  }
+
+  /** "1,3-7" (counted from one) -> the zero-based JSONata index: [0] or [[0,2..6]]. */
+  function positionIndex(spec) {
+    const parts = String(spec)
+      .split(',')
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (!parts.length) throw new Error('a position needs a number');
+    const z = parts.map((p) => {
+      const r = /^(-?\d+)(?:\s*-\s*(\d+))?$/.exec(p);
+      if (!r) throw new Error(`"${p}" is not a position (use 2, 1,3 or 3-7)`);
+      const a = Number(r[1]);
+      const b = r[2] === undefined ? undefined : Number(r[2]);
+      if (a === 0 || b === 0) throw new Error('positions count from 1');
+      const zero = (n) => (n < 0 ? n : n - 1);
+      return b === undefined ? String(zero(a)) : `${zero(a)}..${zero(b)}`;
+    });
+    return z.length === 1 && !z[0].includes('..') ? `[${z[0]}]` : `[[${z.join(',')}]]`;
+  }
+
+  /** The zero-based index back to the one-based spec, or undefined when it is not one we write. */
+  function positionSpec(idx) {
+    const one = /^\[(-?\d+)\]$/.exec(idx);
+    const back = (n) => (Number(n) < 0 ? Number(n) : Number(n) + 1);
+    if (one) return String(back(one[1]));
+    const many = /^\[\[([-\d.,\s]+)\]\]$/.exec(idx);
+    if (!many) return undefined;
+    return many[1]
+      .split(',')
+      .map((p) => {
+        const [a, b] = p.trim().split('..');
+        return b === undefined ? String(back(a)) : `${back(a)}-${back(b)}`;
+      })
+      .join(',');
+  }
+
+  /** Peel position and reach-into wrappers: (q)[1].path -> { base: q, wraps: [{ pos, reach }] }. */
+  function unwrap(core) {
+    const wraps = [];
+    let s = core.trim();
+    for (;;) {
+      if (!s.startsWith('(')) break;
+      const end = closing(s, 0);
+      if (end < 0) break;
+      const rest = s.slice(end + 1);
+      const m = /^(\[\[[-\d.,\s]+\]\]|\[-?\d+\])?(?:\.(.+))?$/.exec(rest);
+      if (!m || (!m[1] && !m[2])) break;
+      const pos = m[1] ? positionSpec(m[1]) : undefined;
+      if (m[1] && pos === undefined) break;
+      wraps.unshift({ ...(pos ? { pos } : {}), ...(m[2] ? { reach: m[2] } : {}) });
+      s = s.slice(1, end).trim();
+    }
+    return { base: s, wraps };
+  }
+
+  function wrap(base, wraps) {
+    let s = base;
+    for (const w of wraps) {
+      s = `(${s})${w.pos ? positionIndex(w.pos) : ''}${w.reach ? `.${w.reach}` : ''}`;
+    }
+    return s;
+  }
+
+  /** a.b.c with "ignore case" -> $key($key(a, "b"), "c"); and back. */
+  function ignoreCasePath(path) {
+    const segs = path.split('.');
+    if (segs.length < 2 || segs.some((x) => !/^[A-Za-z_][\w]*$/.test(x))) return undefined;
+    return segs.slice(1).reduce((acc, seg) => `$key(${acc}, "${seg}")`, segs[0]);
+  }
+  function fromIgnoreCase(s) {
+    let x = s;
+    const tail = [];
+    for (;;) {
+      const m = /^\$key\(([\s\S]*),\s*"([A-Za-z_]\w*)"\)$/.exec(x);
+      if (!m) break;
+      tail.unshift(m[2]);
+      x = m[1].trim();
+    }
+    return tail.length && /^[A-Za-z_]\w*$/.test(x) ? [x, ...tail].join('.') : undefined;
+  }
+
+  const unq = (s) => {
+    const m = /^(['"])([\s\S]*)\1$/.exec(s.trim());
+    return m ? m[2].replace(/\\(.)/g, '$1') : undefined;
+  };
+  // Double quotes: a sentence's JavaScript string is single-quoted, so they need no escaping there.
+  const q = (s) => `"${String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+
+  /** The literal's type inside {{ }}, or undefined when it is a reference or a query. */
+  function literalType(x) {
+    const t = x.trim();
+    if (unq(t) !== undefined) return 'text';
+    if (/^-?\d+(\.\d+)?$/.test(t)) return 'number';
+    if (t === 'true' || t === 'false') return 'bool';
+    if (t === 'null') return 'null';
+    if (t.startsWith('[') && closing(t, 0) === t.length - 1) return 'list';
+    if (t.startsWith('{') && closing(t, 0) === t.length - 1) return 'object';
+    return undefined;
+  }
+
+  /** Text -> parts. Kinds: plain, live, value, ref, file, key, page, step, query, mixed. */
+  function parse(text) {
+    const t = String(text ?? '');
+    const live = /^\[\[([\s\S]*)\]\]$/.exec(t);
+    if (live && !live[1].includes(']]')) return { kind: 'live', value: live[1] };
+    const tm = /^\{\{([\s\S]*)\}\}$/.exec(t.trim());
+    if (!tm || closingBraces(t.trim()) !== t.trim().length - 2)
+      return t.includes('{{') || t.includes('[[') ? { kind: 'mixed', value: t } : { kind: 'plain', value: t };
+    const [head, ...pipes] = splitPipes(tm[1]);
+    const out = {
+      kind: 'ref',
+      layers: null,
+      base: '',
+      wraps: [],
+      pick: '',
+      def: undefined,
+      ifEmpty: undefined,
+    };
+    const extra = [];
+    for (const p of pipes) {
+      const m = /^(\w+)(?:\(([\s\S]*)\))?$/.exec(p);
+      if (m && m[1] === 'default' && m[2] !== undefined) out.def = unq(m[2]) ?? m[2];
+      else if (m && m[1] === 'ifEmpty' && m[2] !== undefined) out.ifEmpty = unq(m[2]) ?? m[2];
+      else if (m && m[1] === 'required' && m[2] === undefined) out.required = true;
+      else if (m && PICKS.includes(m[1]) && m[2] === undefined && !out.pick) out.pick = m[1];
+      else extra.push(p);
+    }
+    if (extra.length) out.pipes = extra;
+    let core = head.trim();
+    const pre = /^([a-z][a-z0-9-]*(?:\s*,\s*[a-z][a-z0-9-]*)*)\s*:([\s\S]*)$/.exec(core);
+    if (pre) {
+      const names = pre[1].split(',').map((x) => x.trim());
+      if (names.length === 1 && PREFIXES.includes(names[0])) {
+        const kind = names[0];
+        const rest = pre[2].trim();
+        if (kind === 'file') {
+          const [path, reach] = rest.split('#');
+          return { ...out, kind, path, reach: reach ?? '' };
+        }
+        return {
+          ...out,
+          kind: ['key', 'page', 'step'].includes(kind) ? kind : 'source',
+          source: kind,
+          base: rest,
+        };
+      }
+      if (names.every((n) => LAYERS.includes(n))) {
+        out.layers = names;
+        core = pre[2].trim();
+      }
+    }
+    const lt = !out.layers && !pipes.length ? literalType(core) : undefined;
+    if (lt) {
+      const v = lt === 'text' ? unq(core) : core;
+      return { kind: 'value', type: lt, value: v };
+    }
+    const { base, wraps } = unwrap(core);
+    out.wraps = wraps;
+    const ic = fromIgnoreCase(base);
+    if (ic) {
+      out.base = ic;
+      out.ignoreCase = true;
+    } else out.base = base;
+    if (!/^[A-Za-z_$`][\w.`$ -]*$/.test(out.base.replace(/`[^`]*`/g, 'x')) || /[[(=<>!+*/&]/.test(out.base))
+      out.query = true;
+    return out;
+  }
+  // The }} that closes a {{ at 0, counting nested pairs (inner pills inside a path).
+  function closingBraces(s) {
+    let depth = 0;
+    let q = '';
+    for (let i = 0; i < s.length - 1; i++) {
+      const c = s[i];
+      if (q) {
+        if (c === '\\') i++;
+        else if (c === q) q = '';
+        continue;
+      }
+      if ((c === '"' || c === "'") && depth) q = c;
+      else if (s.startsWith('{{', i)) {
+        depth++;
+        i++;
+      } else if (s.startsWith('}}', i)) {
+        if (!--depth) return i;
+        i++;
+      }
+    }
+    return -1;
+  }
+
+  /** Parts -> text (the inverse of parse). */
+  function write(p) {
+    switch (p.kind) {
+      case 'plain':
+      case 'mixed':
+        return p.value ?? '';
+      case 'live':
+        return `[[${p.value ?? ''}]]`;
+      case 'value': {
+        const v = p.value ?? '';
+        if (p.type === 'text') return `{{${q(v)}}}`;
+        if (p.type === 'null') return '{{null}}';
+        if (p.type === 'bool') return `{{${v === true || v === 'true' ? 'true' : 'false'}}}`;
+        return `{{${v}}}`;
+      }
+      case 'file':
+        return close(p, `file:${p.path ?? ''}${p.reach ? `#${p.reach}` : ''}`);
+      case 'key':
+      case 'page':
+      case 'step':
+        return close(p, `${p.kind}:${p.kind === 'page' ? ' ' : ''}${(p.base ?? '').trim()}`);
+      case 'source':
+        return close(p, `${p.source}:${p.base ?? ''}`);
+      default: {
+        const base = p.ignoreCase ? (ignoreCasePath(p.base) ?? p.base) : p.base;
+        const layers = p.layers?.length ? `${p.layers.join(',')}:` : '';
+        return close(p, `${layers}${wrap(base, p.wraps ?? [])}`);
+      }
+    }
+  }
+  function close(p, head) {
+    const pipes = [];
+    if (p.pick) pipes.push(p.pick);
+    for (const x of p.pipes ?? []) pipes.push(x);
+    if (p.def !== undefined && p.def !== '') pipes.push(`default(${q(p.def)})`);
+    if (p.ifEmpty !== undefined && p.ifEmpty !== '') pipes.push(`ifEmpty(${q(p.ifEmpty)})`);
+    if (p.required) pipes.push('required');
+    return `{{${head}${pipes.map((x) => ` | ${x}`).join('')}}}`;
+  }
+
+  /**
+   * What makes this pill's lookup differ from the standard one (reordered or skipped layers, a
+   * pinned layer, defaults, ignore case), for the small marker and its tooltip; empty when none.
+   */
+  function changes(p) {
+    const out = [];
+    if (p.layers?.length) {
+      const std = LAYERS.filter((l) => p.layers.includes(l));
+      if (p.layers.length === 1) out.push(`pinned to the ${p.layers[0]} layer`);
+      else if (std.join() !== p.layers.join()) out.push(`layers in a custom order: ${p.layers.join(', ')}`);
+      if (p.layers.length > 1 && p.layers.length < LAYERS.length)
+        out.push(`skips ${LAYERS.filter((l) => !p.layers.includes(l)).join(', ')}`);
+    }
+    if (p.def !== undefined && p.def !== '') out.push(`default "${p.def}" when missing or null`);
+    if (p.ifEmpty !== undefined && p.ifEmpty !== '') out.push(`"${p.ifEmpty}" when empty`);
+    if (p.ignoreCase) out.push('ignores case');
+    if (p.required) out.push('fails when nothing is found');
+    return out;
+  }
+
+  /** Colour family and short label for a pill. */
+  function look(text) {
+    const p = parse(text);
+    const short = (s) => (s.length > 32 ? `${s.slice(0, 30)}…` : s);
+    const changed = changes(p).length > 0;
+    switch (p.kind) {
+      case 'plain':
+        return { family: 'grey', label: short(`"${p.value}"`), changed: false, parts: p };
+      case 'live':
+        return { family: 'text', label: short(p.value), changed: false, parts: p };
+      case 'value':
+        return {
+          family: {
+            text: 'text',
+            number: 'number',
+            bool: 'bool',
+            null: 'empty',
+            list: 'list',
+            object: 'object',
+          }[p.type],
+          label: short(p.type === 'text' ? `"${p.value}"` : String(p.value)),
+          changed: false,
+          parts: p,
+        };
+      case 'mixed':
+        return { family: 'text', label: short(p.value), changed: false, parts: p };
+      default: {
+        const inner = /^\{\{([\s\S]*)\}\}$/.exec(text.trim())?.[1].trim() ?? text;
+        const family =
+          p.kind === 'ref'
+            ? p.layers
+              ? 'pinned'
+              : p.query || p.pipes
+                ? 'function'
+                : 'reference'
+            : p.kind === 'file' || p.kind === 'key'
+              ? 'pinned'
+              : 'function';
+        return { family, label: `${changed ? '• ' : ''}${short(inner)}`, changed, parts: p };
+      }
+    }
+  }
+
+  /** Names the user can't write bare in JSONata are backticked (the tree picker writes them). */
+  function pathName(name) {
+    return /^[A-Za-z_$][\w$]*$/.test(name) &&
+      !['i', 'm', 'and', 'or', 'in', 'true', 'false', 'null', 'function'].includes(name)
+      ? name
+      : `\`${name.replace(/`/g, '')}\``;
+  }
+  function joinPath(segs) {
+    return segs
+      .map((s) => (/^\d+$/.test(s) ? `[${s}]` : pathName(s)))
+      .join('.')
+      .replace(/\.\[/g, '[');
+  }
+
+  /** A typed list pill: comma-separated items (quotes and brackets respected). */
+  function listItems(src) {
+    const t = String(src)
+      .trim()
+      .replace(/^\[|\]$/g, '');
+    const out = [];
+    let depth = 0;
+    let qq = '';
+    let cur = '';
+    for (let i = 0; i < t.length; i++) {
+      const c = t[i];
+      if (qq) {
+        cur += c;
+        if (c === '\\') cur += t[++i] ?? '';
+        else if (c === qq) qq = '';
+        continue;
+      }
+      if (c === '"' || c === "'") qq = c;
+      else if ('([{'.includes(c)) depth++;
+      else if (')]}'.includes(c)) depth--;
+      else if (c === ',' && !depth) {
+        out.push(cur.trim());
+        cur = '';
+        continue;
+      }
+      cur += c;
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+  }
+
+  const api = {
+    LAYERS,
+    PICKS,
+    parse,
+    write,
+    changes,
+    look,
+    positionIndex,
+    positionSpec,
+    pathName,
+    joinPath,
+    listItems,
+    splitPipes,
+  };
+  globalThis.pbPills = api;
+})();

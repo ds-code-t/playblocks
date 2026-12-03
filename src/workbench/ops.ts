@@ -44,7 +44,10 @@ function writeEditedSteps(model: SpecModel): void {
   eachStep(model.blocks, (b) => {
     const p = b.phrase;
     if (p?.edited) {
-      const sentence = writeSentence(p.edited as StepAction[], p.raw, p.actions as StepAction[]);
+      // Joiners chosen in the block (then, and, a comma, _) replace the ones typed.
+      const joins = (p as { joins?: (string | null)[] }).joins;
+      const raw = joins ? { ...p.raw, joins: joins.map((j, k) => j ?? p.raw.joins[k]) } : p.raw;
+      const sentence = writeSentence(p.edited as StepAction[], raw, p.actions as StepAction[]);
       parseSentence(sentence);
       b.sentence = sentence;
     }

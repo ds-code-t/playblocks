@@ -172,6 +172,8 @@ window.pbBlocks = (() => {
   const EL = (category = 'Button', text = '') => ({ exact: true, states: [], context: [], text, category });
   const MENU = [
     ['navigate to', 'navigate', () => ({ verb: 'navigate', value: '' })],
+    ['log in to the App', 'login', () => ({ verb: 'login', value: '', place: 'app' })],
+    ['open a new Browser', 'openbrowser', () => ({ verb: 'open', kind: 'browser', value: '' })],
     ['go back', 'back', () => ({ verb: 'back' })],
     ['go forward', 'forward', () => ({ verb: 'forward' })],
     ['reload the page', 'reload', () => ({ verb: 'reload' })],
@@ -200,18 +202,59 @@ window.pbBlocks = (() => {
     ['dismiss the next Dialog', 'dismiss', () => ({ verb: 'dialog', dialog: 'dismiss' })],
     ['in (context)', 'context', () => ({ verb: 'context', target: EL('Region') })],
     ['run', 'run', () => ({ verb: 'run', value: '' })],
+    ['call the Service', 'call', () => ({ verb: 'call', value: '', place: 'app' })],
+    ['log', 'log', () => ({ verb: 'log', value: '', level: 'info' })],
+    ['return', 'return', () => ({ verb: 'return', value: '' })],
     ['ensure', 'ensure', () => ({ verb: 'assert', check: 'ensure', target: EL('Text'), expect: 'visible' })],
     ['verify', 'verify', () => ({ verb: 'assert', check: 'verify', target: EL('Text'), expect: 'visible' })],
-    ['save', 'save', () => ({ verb: 'save', target: EL('Text'), saveAs: 'value' })],
+    [
+      'ensure the value',
+      'ensurevalue',
+      () => ({ verb: 'assert', check: 'ensure', expect: 'compare', subject: '', op: 'equals', value: '' }),
+    ],
+    [
+      'verify the value',
+      'verifyvalue',
+      () => ({ verb: 'assert', check: 'verify', expect: 'compare', subject: '', op: 'equals', value: '' }),
+    ],
+    ['save the element', 'save', () => ({ verb: 'save', target: EL('Text'), saveAs: 'value' })],
+    ['save the value', 'savevalue', () => ({ verb: 'save', value: '', saveAs: 'value' })],
+    [
+      'insert into',
+      'insert',
+      () => ({ verb: 'save', value: '', saveAs: 'list', saveHow: { mode: 'insert' } }),
+    ],
+    [
+      'overwrite the saved',
+      'overwritevalue',
+      () => ({ verb: 'save', value: '', saveAs: 'value', saveHow: { mode: 'overwrite' } }),
+    ],
+    [
+      'set in every match',
+      'set',
+      () => ({ verb: 'save', value: '', saveAs: 'path', saveHow: { mode: 'set' } }),
+    ],
   ];
   const menuKey = (a) => {
     if (a.verb === 'scroll') return a.target ? 'scrollto' : null;
     if (a.verb === 'wait') return a.ms !== undefined ? 'waitms' : a.target ? 'waitfor' : null;
     if (a.verb === 'switch') return a.tab === 'new' ? 'tabnew' : a.tab === 'previous' ? 'tabprev' : null;
-    if (a.verb === 'close') return a.value === undefined && a.kind !== 'window' ? 'close' : null;
+    if (a.verb === 'close')
+      return a.value === undefined && a.kind !== 'window' && a.kind !== 'browser' ? 'close' : null;
     if (a.verb === 'dialog') return a.value === undefined ? a.dialog : null;
-    if (a.verb === 'assert') return a.check;
-    if (a.verb === 'save') return a.target && a.expect !== 'count' ? 'save' : null;
+    if (a.verb === 'open') return a.kind === 'browser' ? 'openbrowser' : null;
+    if (a.verb === 'login') return a.place === 'app' ? 'login' : null;
+    if (a.verb === 'call') return a.place === 'app' ? 'call' : null;
+    if (a.verb === 'navigate') return a.place ? null : 'navigate';
+    if (a.verb === 'assert') return a.expect === 'compare' ? `${a.check}value` : a.check;
+    if (a.verb === 'save') {
+      const m = a.saveHow?.mode;
+      if (m === 'insert') return 'insert';
+      if (m === 'overwrite') return 'overwritevalue';
+      if (m === 'set') return 'set';
+      if (a.expect === 'count') return null;
+      return a.target ? 'save' : 'savevalue';
+    }
     if (a.verb === 'select') return a.values ? null : 'select';
     if (a.verb === 'press') return a.target || a.times ? null : 'press';
     return MENU.some((m) => m[1] === a.verb) ? a.verb : null;
@@ -251,6 +294,55 @@ window.pbBlocks = (() => {
         !!f.not === !!a.not &&
         (f.op ?? undefined) === (a.op && a.op !== 'is' ? a.op : undefined),
     );
+  // Value checks: ensure "{{total}}" equals "12.50".
+  const VOPS = [
+    ['equals', 'equals'],
+    ['does not equal', 'equals!'],
+    ['contains', 'contains'],
+    ['does not contain', 'contains!'],
+    ['starts with', 'starts'],
+    ['ends with', 'ends'],
+    ['matches', 'matches'],
+    ['is greater than', 'gt'],
+    ['is at least', 'gte'],
+    ['is less than', 'lt'],
+    ['is at most', 'lte'],
+  ];
+  // How a check compares text (Dan, 2026-12-02); the sentence writes the quote style.
+  const COMPARE = [
+    ['normal', 'normal'],
+    ['ignore case', 'ignore-case'],
+    ['exact', 'exact'],
+    ['letters only', 'letters'],
+  ];
+  // How a save goes in, and the rules on the key name (one "rules" option on the key-name pill).
+  const HOW = [
+    ['(history)', 'normal'],
+    ['as one entry', 'oneEntry'],
+    ['as a single value', 'single'],
+    ['as a constant', 'constant'],
+  ];
+  const KEEP = [
+    ['keeping all', ''],
+    ['keeping non-null only', 'non-null'],
+    ['keeping non-blank only', 'non-blank'],
+    ['keeping numbers only', 'numbers'],
+    ['keeping text only', 'text'],
+  ];
+  const SAVE_TO = [
+    ['(this step)', ''],
+    ['to the parent step', 'parent'],
+    ['to the test', 'test'],
+    ['to the run', 'run'],
+  ];
+  const LEVELS = ['trace', 'debug', 'info', 'warn', 'error'];
+  const JOINS = [
+    [', then', ', then '],
+    ['then', ' then '],
+    ['and', ' and '],
+    [',', ', '],
+    ['_', ' _ '],
+  ];
   const ORDS = [
     ['', 'none'],
     ['1st', '1'],
@@ -265,13 +357,44 @@ window.pbBlocks = (() => {
   /** True when the block can show this action as fields (otherwise the phrase stays as text). */
   const editable = (a) => {
     if (a.verb === 'custom') return false;
+    if (a.target?.list || a.to?.list) return false;
+    if (a.verb === 'assert' && a.expect === 'compare') return !!VOPS.find((v) => v[1] === vopKey(a));
     if (a.verb === 'assert' && (predKey(a) < 0 || !a.target)) return false;
     return menuKey(a) !== null;
   };
+  const vopKey = (a) => `${a.op === 'is' ? 'equals' : a.op}${a.not ? '!' : ''}`;
+
+  /** The template text a slot's block holds: a pill, or a position / reach-into block around one. */
+  function pillTextOf(b) {
+    if (!b) return '';
+    if (b.type === 'pb_pill') return b.text_;
+    if (b.type === 'pb_pos' || b.type === 'pb_reach') {
+      const inner = pillTextOf(b.getInputTargetBlock('PILL'));
+      const parts = window.pbPills.parse(inner);
+      const ref =
+        parts.kind === 'ref'
+          ? parts
+          : parts.kind === 'plain' || parts.kind === 'live'
+            ? { kind: 'ref', layers: null, base: parts.value, wraps: [] }
+            : null;
+      if (!ref) return inner;
+      const w =
+        b.type === 'pb_pos'
+          ? { pos: b.getFieldValue('POS') || '1' }
+          : { reach: b.getFieldValue('PATH') || 'name' };
+      // ( pill ).path after a position block joins the same wrap: (q)[0].path
+      const last = ref.wraps.at(-1);
+      if (w.reach && last?.pos && !last.reach) last.reach = w.reach;
+      else ref.wraps.push(w);
+      return window.pbPills.write(ref);
+    }
+    return b.text_ ?? '';
+  }
 
   B.Blocks.pb_phrase = {
     init() {
       this.actions_ = [{ verb: 'click', target: EL('Button', 'Save') }];
+      this.joins_ = [];
       this.setInputsInline(true);
       this.setPreviousStatement(true);
       this.setNextStatement(true);
@@ -280,22 +403,30 @@ window.pbBlocks = (() => {
       this.updateShape_();
     },
     saveExtraState() {
-      return { actions: this.actions_ };
+      return { actions: this.actions_, joins: this.joins_ };
     },
     loadExtraState(st) {
       this.actions_ = st.actions;
+      this.joins_ = st.joins ?? [];
       this.updateShape_();
     },
     /** Read every row's fields back into actions (unchanged rows keep their original action). */
     readActions_() {
       return this.actions_.map((a, i) => this.readRow_(a, i));
     },
+    /** The joiner before each phrase after the first, as chosen in the row's dropdown. */
+    readJoins_() {
+      return this.actions_.slice(1).map((_, k) => {
+        const f = this.getField(`R${k + 1}_JOIN`);
+        return f ? f.getValue() : this.joins_[k];
+      });
+    },
     readRow_(a, i) {
       const p = `R${i}`;
       if (!this.getInput(`${p}_ROW`)) return a;
       const f = (n) => {
         const inp = this.getInput(`${p}_${n}`);
-        if (inp?.connection) return inp.connection.targetBlock()?.text_ ?? '';
+        if (inp?.connection) return pillTextOf(inp.connection.targetBlock());
         return this.getField(`${p}_${n}`) ? this.getFieldValue(`${p}_${n}`) : undefined;
       };
       const initial = this.initial_?.[i];
@@ -313,8 +444,8 @@ window.pbBlocks = (() => {
         const ord = this.getFieldValue(`${p}_${prefix}ORD`);
         if (ord === 'none') delete d.ordinal;
         else d.ordinal = Number(ord);
-        const t = this.getFieldValue(`${p}_${prefix}TXT`);
-        if (t === '') delete d.text;
+        const t = f(`${prefix}TXT`);
+        if (t === '' || t === undefined) delete d.text;
         else d.text = t;
         if (cat === '(any)') delete d.category;
         else d.category = cat;
@@ -323,8 +454,10 @@ window.pbBlocks = (() => {
       if (this.getField(`${p}_CAT`)) out.target = el('', a.target);
       if (this.getField(`${p}_2CAT`)) out.to = el('2', a.to);
       if (f('VAL') !== undefined) out.value = f('VAL');
+      if (f('SUBJ') !== undefined) out.subject = f('SUBJ');
       if (f('SEC') !== undefined) out.ms = Math.round(Number(f('SEC')) * 1000);
       if (f('AS') !== undefined) out.saveAs = f('AS');
+      if (f('LEVEL') !== undefined) out.level = f('LEVEL');
       if (this.getInput(`${p}_INPUT`)) {
         const v = f('INPUT');
         if (v) out.input = v;
@@ -339,6 +472,37 @@ window.pbBlocks = (() => {
         if (!withValue) delete out.value;
         else if (out.value === undefined) out.value = '';
       }
+      if (f('VOP') !== undefined) {
+        const v = f('VOP');
+        out.op = v.replace('!', '');
+        if (v.endsWith('!')) out.not = true;
+        else delete out.not;
+      }
+      if (f('CMP') !== undefined) {
+        if (f('CMP') === 'normal') delete out.compare;
+        else out.compare = f('CMP');
+      }
+      if (f('MARGIN') !== undefined) {
+        const m = String(f('MARGIN')).trim();
+        if (m && Number(m)) out.margin = Number(m);
+        else delete out.margin;
+      }
+      if (f('HOW') !== undefined || f('KEEP') !== undefined) {
+        const how = { ...(a.saveHow ?? {}) };
+        delete how.oneEntry;
+        delete how.single;
+        delete how.constant;
+        if (f('HOW') && f('HOW') !== 'normal') how[f('HOW')] = true;
+        const keep = f('KEEP');
+        if (keep === '') delete how.rules;
+        else if (keep && keep !== '(as typed)') how.rules = [keep];
+        if (Object.keys(how).length) out.saveHow = how;
+        else delete out.saveHow;
+      }
+      if (f('TO') !== undefined) {
+        if (f('TO')) out.saveTo = f('TO');
+        else delete out.saveTo;
+      }
       return out;
     },
     fieldValues_(i) {
@@ -347,12 +511,13 @@ window.pbBlocks = (() => {
       for (const inp of row) {
         for (const fld of inp.fieldRow) if (fld.name) out[fld.name] = fld.getValue();
         const child = inp.connection?.targetBlock();
-        if (child?.type === 'pb_pill') out[inp.name] = child.text_;
+        if (child) out[inp.name] = pillTextOf(child);
       }
       return out;
     },
     setVerb_(i, key) {
       this.actions_ = this.readActions_();
+      this.joins_ = this.readJoins_();
       const m = MENU.find((x) => x[1] === key);
       const fresh = m[2]();
       const old = this.actions_[i];
@@ -364,47 +529,44 @@ window.pbBlocks = (() => {
       this.actions_[i] = fresh;
       this.updateShape_(i);
     },
-    addPhrase_() {
+    /** Add a phrase after row `after` (default: at the end). */
+    addPhrase_(after, action) {
       this.actions_ = this.readActions_();
-      this.actions_.push({ verb: 'click', target: EL() });
-      this.updateShape_(this.actions_.length - 1);
+      this.joins_ = this.readJoins_();
+      const at = after === undefined ? this.actions_.length : after + 1;
+      this.actions_.splice(at, 0, action ?? { verb: 'click', target: EL() });
+      this.joins_.splice(Math.max(0, at - 1), 0, ', then ');
+      this.updateShape_(at);
     },
-    removePhrase_() {
+    removePhrase_(i) {
       if (this.actions_.length < 2) return;
       this.actions_ = this.readActions_();
-      this.actions_.pop();
+      this.joins_ = this.readJoins_();
+      const at = i === undefined ? this.actions_.length - 1 : i;
+      this.actions_.splice(at, 1);
+      this.joins_.splice(Math.max(0, at - 1), 1);
+      this.edited_ = true;
       this.updateShape_();
-    },
-    elementFields_(input, p, prefix, d) {
-      const cats = [
-        ...new Set([
-          '(any)',
-          'it',
-          ...(schema().categories || []).map((c) => c.replace(/\b\w/g, (x) => x.toUpperCase())),
-          ...(d?.category ? [d.category] : []),
-        ]),
-      ];
-      const isIt = d && 'it' in d;
-      input
-        .appendField(new B.FieldDropdown(ORDS.map(([l, v]) => [l || 'the', v])), `${p}_${prefix}ORD`)
-        .appendField(new B.FieldTextInput(isIt ? '' : (d?.text ?? '')), `${p}_${prefix}TXT`)
-        .appendField(new B.FieldDropdown(cats.map((c) => [c, c])), `${p}_${prefix}CAT`);
-      this.setFieldValue(isIt ? 'none' : ordOpt(d?.ordinal), `${p}_${prefix}ORD`);
-      this.setFieldValue(isIt ? 'it' : (d?.category ?? '(any)'), `${p}_${prefix}CAT`);
     },
     /** Rebuild every row from this.actions_; rows whose fields are untouched read back as-is. */
     updateShape_(changed) {
-      for (const inp of [...this.inputList]) this.removeInput(inp.name);
+      // The slot blocks (pills) go with their rows; their values are in this.actions_ already.
+      for (const inp of [...this.inputList]) {
+        inp.connection?.targetBlock()?.dispose(false);
+        this.removeInput(inp.name);
+      }
       // "User Alice" in the sentence; the dropdown shows the names ("User" alone is the test's own).
       const actors = ['(current)', 'I', 'User', ...(schema().actors || []).map((x) => x.name)];
+      const help = schema().help || {};
       this.initial_ = [];
       this.actions_.forEach((a, i) => {
         const p = `R${i}`;
         let row = this.appendDummyInput(`${p}_ROW`);
         let k = 0;
-        // A value slot holds a pill (data-model decision 15): text, a reference, a function...
-        const pill = (name, v) => {
-          const inp = this.appendValueInput(`${p}_${name}`).setCheck('Pill');
+        // A value slot holds a pill (data-model decision 15): grey plain text, a live variable,
+        // a typed value, a reference, a function... Never one string pill for the whole sentence.
+        const pill = (name, v, check = 'Pill') => {
+          const inp = this.appendValueInput(`${p}_${name}`).setCheck(check);
           if (this.workspace) {
             const pb = this.workspace.newBlock('pb_pill');
             pb.setPill_(v ?? '');
@@ -416,7 +578,31 @@ window.pbBlocks = (() => {
           }
           row = this.appendDummyInput(`${p}_D${k++}`);
         };
-        if (i) row.appendField(this.actions_[i - 1].verb === 'context' ? ',' : 'then');
+        const el = (prefix, d) => {
+          const cats = [
+            ...new Set([
+              '(any)',
+              'it',
+              ...(schema().categories || []).map((c) => c.replace(/\b\w/g, (x) => x.toUpperCase())),
+              ...(d?.category ? [d.category] : []),
+            ]),
+          ];
+          const isIt = d && 'it' in d;
+          row.appendField(new B.FieldDropdown(ORDS.map(([l, v]) => [l || 'the', v])), `${p}_${prefix}ORD`);
+          this.setFieldValue(isIt ? 'none' : ordOpt(d?.ordinal), `${p}_${prefix}ORD`);
+          pill(`${prefix}TXT`, isIt ? '' : (d?.text ?? ''));
+          row.appendField(new B.FieldDropdown(cats.map((c) => [c, c])), `${p}_${prefix}CAT`);
+          this.setFieldValue(isIt ? 'it' : (d?.category ?? '(any)'), `${p}_${prefix}CAT`);
+        };
+        const drop = (name, opts, value) => {
+          const all = opts.some((o) => o[1] === value) ? opts : [...opts, [String(value), String(value)]];
+          row.appendField(new B.FieldDropdown(all), `${p}_${name}`);
+          this.setFieldValue(value, `${p}_${name}`);
+        };
+        if (i) {
+          const j = this.joins_[i - 1] ?? (this.actions_[i - 1].verb === 'context' ? ', ' : ', then ');
+          drop('JOIN', JOINS, j);
+        }
         if (!editable(a)) {
           row.appendField(
             new B.FieldLabelSerializable(a.verb === 'custom' ? '(project step)' : '(phrase kept as typed)'),
@@ -439,13 +625,53 @@ window.pbBlocks = (() => {
         );
         row.appendField(verb, `${p}_VERB`);
         this.setFieldValue(menuKey(a), `${p}_VERB`);
-        const text = (name, v) =>
-          name === 'VAL' ? pill(name, v) : row.appendField(new B.FieldTextInput(v ?? ''), `${p}_${name}`);
+        // The info icon: the action's help from the schema (one place for every surface).
+        const info = new B.FieldLabelSerializable(' ⓘ');
+        row.appendField(info, `${p}_INFO`);
+        info.setTooltip?.(help[a.verb] || '');
+        const text = (name, v) => pill(name, v);
+        const saveRow = () => {
+          drop(
+            'HOW',
+            HOW,
+            a.saveHow?.constant
+              ? 'constant'
+              : a.saveHow?.single
+                ? 'single'
+                : a.saveHow?.oneEntry
+                  ? 'oneEntry'
+                  : 'normal',
+          );
+          const rules = a.saveHow?.rules ?? [];
+          drop('KEEP', KEEP, rules.length > 1 ? '(as typed)' : (rules[0] ?? ''));
+        };
         switch (a.verb) {
           case 'navigate':
           case 'type':
           case 'press':
+          case 'return':
             text('VAL', a.value);
+            break;
+          case 'login':
+            text('VAL', a.value);
+            row.appendField('App');
+            break;
+          case 'call':
+            text('VAL', a.value);
+            row.appendField('Service');
+            break;
+          case 'open':
+            row.appendField('as');
+            text('VAL', a.value ?? '');
+            break;
+          case 'log':
+            text('VAL', a.value);
+            row.appendField('as');
+            drop(
+              'LEVEL',
+              LEVELS.map((l) => [l, l]),
+              a.level ?? 'info',
+            );
             break;
           case 'enter':
           case 'paste':
@@ -455,38 +681,51 @@ window.pbBlocks = (() => {
             row.appendField(
               a.verb === 'enter' || a.verb === 'paste' ? 'into' : a.verb === 'select' ? 'from' : 'to',
             );
-            this.elementFields_(row, p, '', a.target);
+            el('', a.target);
             break;
           case 'overwrite':
-            this.elementFields_(row, p, '', a.target);
+            el('', a.target);
             row.appendField('with');
             text('VAL', a.value);
             break;
           case 'drag':
-            this.elementFields_(row, p, '', a.target);
+            el('', a.target);
             row.appendField('to');
-            this.elementFields_(row, p, '2', a.to);
+            el('2', a.to);
             break;
           case 'wait':
             if (a.ms !== undefined) {
               row.appendField(new B.FieldNumber(a.ms / 1000, 0), `${p}_SEC`).appendField('seconds');
             } else {
-              this.elementFields_(row, p, '', a.target);
+              el('', a.target);
               row
                 .appendField('to disappear')
                 .appendField(new B.FieldCheckbox(a.gone ? 'TRUE' : 'FALSE'), `${p}_GONE`);
             }
             break;
           case 'assert':
-            this.elementFields_(row, p, '', a.target);
+            if (a.expect === 'compare') {
+              pill('SUBJ', a.subject ?? '');
+              drop('VOP', VOPS, vopKey(a));
+              text('VAL', a.value);
+              drop('CMP', COMPARE, a.compare ?? 'normal');
+              row.appendField('within');
+              row.appendField(
+                new B.FieldTextInput(a.margin !== undefined ? String(a.margin) : ''),
+                `${p}_MARGIN`,
+              );
+              break;
+            }
+            el('', a.target);
             row.appendField(
               new B.FieldDropdown(
                 PRED.map(([l], k) => [l, String(k)]),
                 (v) => {
                   const needs = !!PRED[Number(v)][2];
-                  if (needs !== !!this.getField(`${p}_VAL`))
+                  if (needs !== !!this.getInput(`${p}_VAL`))
                     setTimeout(() => {
                       this.actions_ = this.readActions_();
+                      this.joins_ = this.readJoins_();
                       this.updateShape_(i);
                     });
                   return v;
@@ -495,13 +734,36 @@ window.pbBlocks = (() => {
               `${p}_PRED`,
             );
             this.setFieldValue(String(predKey(a)), `${p}_PRED`);
-            if (PRED[predKey(a)][2]) text('VAL', a.value);
+            if (PRED[predKey(a)][2]) {
+              text('VAL', a.value);
+              drop('CMP', COMPARE, a.compare ?? 'normal');
+            }
             break;
-          case 'save':
-            this.elementFields_(row, p, '', a.target);
-            row.appendField('as');
-            text('AS', a.saveAs);
+          case 'save': {
+            const mode = a.saveHow?.mode;
+            if (mode === 'insert') {
+              text('VAL', a.value);
+              row.appendField('into');
+              pill('AS', a.saveAs);
+            } else if (mode === 'overwrite') {
+              pill('AS', a.saveAs);
+              row.appendField('with');
+              text('VAL', a.value);
+            } else if (mode === 'set') {
+              pill('AS', a.saveAs);
+              row.appendField('to');
+              text('VAL', a.value);
+            } else {
+              if (a.target) el('', a.target);
+              else text('VAL', a.value);
+              row.appendField('as');
+              // The key-name pill, with how it saves and its rules beside it.
+              pill('AS', a.saveAs);
+              saveRow();
+            }
+            drop('TO', SAVE_TO, a.saveTo ?? '');
             break;
+          }
           case 'run':
             // Run and come back (decision 18): what to run, and an optional input.
             pill('VAL', a.value);
@@ -516,13 +778,52 @@ window.pbBlocks = (() => {
           case 'dialog':
             break;
           default:
-            if (a.target) this.elementFields_(row, p, '', a.target);
+            if (a.target) el('', a.target);
         }
         this.appendEndRowInput(`${p}_END`);
         // A row rebuilt because the person changed it is not "untouched".
         this.initial_[i] = i === changed ? '' : JSON.stringify(this.fieldValues_(i));
       });
       if (this.rendered) this.render();
+    },
+  };
+
+  // ---- position and reach-into blocks (Dan, 2026-12-02) ----
+  // A position block holds one pill and shows the position in front (#2, #1,3-7, counted from
+  // one); it writes the pill's whole query in parentheses with the zero-based index after it.
+  // A reach-into block draws real parentheses around the pill, then a dot and a path.
+  B.Blocks.pb_pos = {
+    init() {
+      this.appendValueInput('PILL')
+        .setCheck('Pill')
+        .appendField('#')
+        .appendField(
+          new B.FieldTextInput('1', (v) => {
+            try {
+              window.pbPills.positionIndex(v);
+              return v;
+            } catch {
+              return null;
+            }
+          }),
+          'POS',
+        );
+      this.setInputsInline(true);
+      this.setOutput(true, 'Pill');
+      this.setColour(PILL_COLORS.function);
+      this.setTooltip(
+        'Pick a position from every match: 2, a list (1,3), a range (3-7) or a mix, counted from 1',
+      );
+    },
+  };
+  B.Blocks.pb_reach = {
+    init() {
+      this.appendValueInput('PILL').setCheck('Pill').appendField('(');
+      this.appendDummyInput().appendField(').').appendField(new B.FieldTextInput('name'), 'PATH');
+      this.setInputsInline(true);
+      this.setOutput(true, 'Pill');
+      this.setColour(PILL_COLORS.function);
+      this.setTooltip('Reach into the result: a path after it, like (users[role="admin"])[0].addr.city');
     },
   };
 
@@ -557,7 +858,7 @@ window.pbBlocks = (() => {
         break;
       case 'step':
         if (phrase) {
-          b.loadExtraState({ actions: phrase.actions });
+          b.loadExtraState({ actions: phrase.actions, joins: phrase.raw?.joins ?? [] });
           extra.sentence = m.sentence;
           extra.saveAs = m.saveAs;
           extra.phrase = phrase;
@@ -648,6 +949,7 @@ window.pbBlocks = (() => {
         return keep({ kind: 'describe', title: f('TITLE'), ...(d.mod ? { mod: d.mod } : {}), body: body() });
       case 'pb_phrase': {
         const edited = b.readActions_();
+        const joins = b.readJoins_();
         return keep({
           kind: 'step',
           sentence: d.sentence ?? '',
@@ -656,6 +958,7 @@ window.pbBlocks = (() => {
             actions: d.phrase?.actions ?? [],
             raw: d.phrase?.raw ?? { phrases: [], joins: [] },
             edited,
+            joins,
           },
         });
       }
@@ -725,7 +1028,8 @@ window.pbBlocks = (() => {
 
   function save(ws, trailer) {
     // Top-level blocks keep file order (creation order); new ones go to the end.
-    const tops = ws.getTopBlocks(false);
+    // A loose pill (dragged out of its slot) is not a statement of the spec.
+    const tops = ws.getTopBlocks(false).filter((t) => !t.outputConnection);
     return { blocks: tops.flatMap((t) => listFrom(t)), trailer };
   }
 
@@ -733,6 +1037,7 @@ window.pbBlocks = (() => {
   // Compact by default and read like the text; colour says the type. Clicking opens the pill
   // editor (type, layers, how it comes back, and the data it points to).
   const PILL_COLORS = {
+    grey: '#9e9e9e',
     text: 160,
     number: 210,
     bool: 20,
@@ -742,32 +1047,19 @@ window.pbBlocks = (() => {
     reference: 260,
     pinned: 320,
     function: 30,
+    bad: '#d32f2f',
   };
+  /** The pill's family (kept for older callers): text, number, reference, ... */
   function pillKind(t) {
-    const m = /^\{\{([\s\S]*)\}\}$/.exec(t.trim());
-    if (!m || m[1].includes('}}')) return 'text';
-    const x = m[1].trim();
-    if (/^["']/.test(x)) return 'text';
-    if (/^-?\d/.test(x)) return 'number';
-    if (/^(true|false)$/.test(x)) return 'bool';
-    if (x === 'null') return 'empty';
-    if (x.startsWith('[')) return 'list';
-    if (x.startsWith('{')) return 'object';
-    if (/^[a-zA-Z_]\w*\s*\(/.test(x) || /\|/.test(x.replace(/\\\|/g, ''))) return 'function';
-    if (/^[a-z][a-z0-9-]*(\s*,\s*[a-z][a-z0-9-]*)*\s*:/.test(x)) return 'pinned';
-    return 'reference';
-  }
-  function pillLabel(t, kind) {
-    const short = (s) => (s.length > 32 ? `${s.slice(0, 30)}…` : s);
-    if (kind === 'text') return short(`"${t}"`);
-    return short(t.trim().slice(2, -2).trim());
+    const fam = window.pbPills.look(t).family;
+    return fam === 'grey' ? 'text' : fam;
   }
   B.Blocks.pb_pill = {
     init() {
       this.text_ = '';
       this.appendDummyInput().appendField(new B.FieldLabelSerializable('""'), 'LABEL');
       this.setOutput(true, 'Pill');
-      this.setColour(PILL_COLORS.text);
+      this.setColour(PILL_COLORS.grey);
     },
     saveExtraState() {
       return { text: this.text_ };
@@ -778,28 +1070,48 @@ window.pbBlocks = (() => {
     /** Log view: show the value this pill resolved to in the last run (or undefined to show the template). */
     showResolved_(info) {
       this.resolved_ = info;
-      const kind = this.kind_ ?? pillKind(this.text_);
+      const look = window.pbPills.look(this.text_);
       const shown = info
         ? typeof info.value === 'string'
           ? `"${info.value}"`
           : JSON.stringify(info.value)
-        : pillLabel(this.text_, kind);
+        : look.label;
       this.setFieldValue(shown.length > 34 ? `${shown.slice(0, 32)}…` : shown, 'LABEL');
       this.setTooltip(
         info
           ? `${this.text_} = ${JSON.stringify(info.value)} (from ${info.layers?.join(', ') || 'text'})`
-          : `${kind}: ${this.text_}`,
+          : this.tip_ || this.text_,
       );
+    },
+    /** A bad template turns the pill red with the reason (checked by the hub as you edit). */
+    setProblem_(problem) {
+      this.problem_ = problem || '';
+      if (problem) {
+        this.setColour(PILL_COLORS.bad);
+        this.setWarningText?.(problem);
+      } else {
+        this.setColour(PILL_COLORS[window.pbPills.look(this.text_).family]);
+        this.setWarningText?.(null);
+      }
     },
     setPill_(t) {
       this.text_ = t;
-      const kind = pillKind(t);
-      this.kind_ = kind;
-      this.setColour(PILL_COLORS[kind]);
-      this.setFieldValue(pillLabel(t, kind), 'LABEL');
-      this.setTooltip(`${kind}: ${t} (click to edit)`);
+      const look = window.pbPills.look(t);
+      this.kind_ = look.family === 'grey' ? 'text' : look.family;
+      this.setColour(PILL_COLORS[look.family]);
+      this.setFieldValue(look.label, 'LABEL');
+      const changes = window.pbPills.changes(look.parts);
+      this.tip_ =
+        look.family === 'grey'
+          ? `Plain text: ${t} (click to edit, or make it a variable)`
+          : `${t}${changes.length ? `\nChanged from the standard lookup: ${changes.join('; ')}` : ''} (click to edit)`;
+      this.setTooltip(this.tip_);
+      if (t.includes('{{')) window.pbCheckPill?.(this);
+      else if (this.problem_) this.setProblem_('');
     },
   };
+  /** The template text of a slot block (a pill or a wrapper around one). */
+  const textOf = (b) => pillTextOf(b);
 
   // ---- query blocks (query-language decision 8) ----
   // A query is built from blocks: operands, AND/OR groups (a nested block is a group, so no
@@ -977,6 +1289,8 @@ window.pbBlocks = (() => {
     contents: [
       'pb_phrase',
       'pb_pill',
+      'pb_pos',
+      'pb_reach',
       'pb_step',
       'pb_group',
       'pb_test',
@@ -1003,5 +1317,7 @@ window.pbBlocks = (() => {
     blocksToQuery,
     formatQuery,
     pillKind,
+    pillTextOf: textOf,
+    MENU,
   };
 })();

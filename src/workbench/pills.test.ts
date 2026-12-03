@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import './site/pills.js';
+import { resolve } from '../template/index.ts';
+
+type Parts = Record<string, unknown>;
+const P = (
+  globalThis as unknown as {
+    pbPills: {
+      parse(t: string): Parts;
+      write(p: Parts): string;
+      changes(p: Parts): string[];
+      look(t: string): { family: string; label: string; changed: boolean };
+      positionIndex(s: string): string;
+      positionSpec(s: string): string | undefined;
+      joinPath(s: string[]): string;
+      listItems(s: string): string[];
+    };
+  }
+).pbPills;
+
+test('every pill form reads back as written', () => {
+  for (const t of [
+    'Save',
+    '[[Save]]',
+    '{{"hello"}}',
+    '{{42}}',
+    '{{true}}',
+    '{{null}}',
+    '{{[1, 2]}}',
+    '{{users.alice.name}}',
+    '{{run,test:users.alice.name}}',
+    '{{nickname | default("Guest") | ifEmpty("none")}}',
+    '{{orderId | all}}',
+    '{{(users[role="admin"])[1]}}',
+    '{{(users[role="admin"])[[0,2..6]].addr.city}}',
+    '{{file:users/alice.yaml#name}}',
+    '{{key:adminUser.name}}',
+    '{{page: elements[checked].name}}',
+    '{{$key($key(users, "Alice"), "name")}}',
+    '{{x | required}}',
+  ])
+    assert.equal(P.write(P.parse(t)), t, t);
+});
+
+test('grey and live pills, values with types', () => {
+  assert.equal(P.look('Save').family, 'grey');
+  assert.equal(P.look('[[Save]]').family, 'text');
+  assert.deepEqual(P.parse('{{42}}'), { kind: 'value', type: 'number', value: '42' });
+  assert.deepEqual(P.parse("{{'a b'}}"), { kind: 'value', type: 'text', value: 'a b' });
+  assert.equal(P.write({ kind: 'value', type: 'text', value: 'say "hi"' }), '{{"say \\"hi\\""}}');
+  assert.equal(resolve(P.write({ kind: 'value', type: 'text', value: 'say "hi"' })), 'say "hi"');
+});
+
+test('positions count from one and write the zero-based form around the whole query', () => {
+  assert.equal(P.positionIndex('2'), '[1]');
+  assert.equal(P.positionIndex('1,3-7'), '[[0,2..6]]');
+  assert.equal(P.positionIndex('-1'), '[-1]');
+  assert.equal(P.positionSpec('[[0,2..6]]'), '1,3-7');
+  assert.throws(() => P.positionIndex('0'));
+  const t = P.write({ kind: 'ref', layers: null, base: 'nums', wraps: [{ pos: '1,3-4' }] });
+  assert.equal(t, '{{(nums)[[0,2..3]]}}');
+  assert.deepEqual(resolve(t, { values: { nums: [10, 20, 30, 40, 50] } }), [10, 30, 40]);
+  const reach = P.write({
+    kind: 'ref',
+    layers: null,
+    base: 'users[role="admin"]',
+    wraps: [{ pos: '1', reach: 'addr.city' }],
+  });
+  assert.equal(
+    resolve(reach, {
+      values: {
+        users: [
+          { role: 'admin', addr: { city: 'X' } },
+          { role: 'admin', addr: { city: 'Y' } },
+        ],
+      },
+    }),
+    'X',
+  );
+});
+
+test('a changed lookup carries a marker with the difference', () => {
+  assert.deepEqual(P.changes(P.parse('{{users.alice}}')), []);
+  assert.match(P.changes(P.parse('{{run,test:x}}')).join(), /custom order/);
+  assert.match(P.changes(P.parse('{{test,run:x}}')).join(), /skips/);
+  assert.match(P.changes(P.parse('{{data:x}}')).join(), /pinned/);
+  assert.match(P.changes(P.parse('{{x | default("a")}}')).join(), /default/);
+  assert.ok(P.look('{{run,test:x}}').changed);
+  assert.ok(P.look('{{run,test:x}}').label.startsWith('•'));
+});
+
+test('ignore case writes $key and reads back', () => {
+  const t = P.write({ kind: 'ref', layers: null, base: 'users.Alice.name', wraps: [], ignoreCase: true });
+  assert.equal(t, '{{$key($key(users, "Alice"), "name")}}');
+  assert.equal(resolve(t, { values: { users: { alice: { name: 'A' } } } }), 'A');
+  assert.equal(P.parse(t).ignoreCase, true);
+});
+
+test('tree paths backtick awkward names; list pills split items', () => {
+  assert.equal(P.joinPath(['order-items', '0', 'name']), '`order-items`[0].name');
+  assert.equal(P.joinPath(['users', 'i']), 'users.`i`');
+  assert.deepEqual(P.listItems('["a", "b,c", 3]'), ['"a"', '"b,c"', '3']);
+});

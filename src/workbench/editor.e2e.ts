@@ -79,13 +79,13 @@ test('component calls open as blocks and save back; the phrase editor offers eve
   const ws = (fn: string) => page.evaluate(fn);
   const fields = await ws(`(() => {
     const b = window.pbWorkspace.getAllBlocks(true).find((x) => x.type === 'pb_phrase');
-    return b && [b.getFieldValue('R0_VERB'), b.getFieldValue('R0_TXT'), b.getFieldValue('R0_CAT')];
+    return b && [b.getFieldValue('R0_VERB'), window.pbBlocks.pillTextOf(b.getInputTargetBlock('R0_TXT')), b.getFieldValue('R0_CAT')];
   })()`);
   assert.deepEqual(fields, ['click', 'Buy', 'Button']);
   // Change the text and add a "wait" phrase, then save: the sentence is written by the grammar.
   await ws(`(() => {
     const b = window.pbWorkspace.getAllBlocks(true).find((x) => x.type === 'pb_phrase');
-    b.setFieldValue('Pay', 'R0_TXT');
+    b.getInputTargetBlock('R0_TXT').setPill_('Pay');
     b.addPhrase_();
     b.setVerb_(1, 'waitms');
     document.querySelector('#status').textContent = '';
@@ -102,7 +102,7 @@ test('component calls open as blocks and save back; the phrase editor offers eve
   await page.waitForFunction(() =>
     (window as any).pbWorkspace
       .getAllBlocks(true)
-      .some((x: any) => x.type === 'pb_phrase' && x.getFieldValue('R0_TXT') === 'Pay'),
+      .some((x: any) => x.type === 'pb_phrase' && x.getInputTargetBlock('R0_TXT')?.text_ === 'Pay'),
   );
   // The query builder reads a typed query into blocks and writes the same text back.
   await page.evaluate(() =>
@@ -124,7 +124,9 @@ test('component calls open as blocks and save back; the phrase editor offers eve
   await page.click('[data-file="pills.spec.ts"]');
   await page.waitForSelector('body[data-opened="pills.spec.ts"]');
   const pill = await page.evaluate(() => {
-    const b = (window as any).pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_pill');
+    const b = (window as any).pbWorkspace
+      .getAllBlocks(true)
+      .find((x: any) => x.type === 'pb_pill' && x.text_.includes('{{'));
     return b && [b.kind_, b.getFieldValue('LABEL'), b.text_];
   });
   assert.deepEqual(pill, ['reference', 'users.admin.name', '{{users.admin.name}}']);
@@ -143,7 +145,9 @@ test('component calls open as blocks and save back; the phrase editor offers eve
   );
   // Change the pill to a pinned key with a history pick, save: the sentence carries it.
   await page.evaluate(() => {
-    const b = (window as any).pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_pill');
+    const b = (window as any).pbWorkspace
+      .getAllBlocks(true)
+      .find((x: any) => x.type === 'pb_pill' && x.text_.includes('{{'));
     b.setPill_('{{file:users.admin.name | lastNonEmpty}}');
     document.querySelector('#status')!.textContent = '';
   });

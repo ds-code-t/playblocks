@@ -29,6 +29,8 @@ export const PREFIX_OWNER: Record<string, string> = {
   test: 'config',
   resolve: 'template',
   keys: 'template',
+  template: 'template',
+  data: 'template',
   check: 'workbench',
   bookmark: 'workbench',
   runs: 'workbench',

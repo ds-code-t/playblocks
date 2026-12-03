@@ -671,7 +671,7 @@ export function templateProblem(raw: string, cwd: string = process.cwd()): strin
     const page = /^\s*page:([\s\S]*)$/.exec(head);
     if (page) {
       if (page[1].trim()) compileQuery(page[1].trim());
-    } else if (hasPrefix(head) || plainRef(head)) parseExpr(head);
+    } else if (hasPrefix(head) || (plainRef(head) && !head.includes('`'))) parseExpr(head);
     else {
       const text = head.replace(/(^|[^\w$.`])([A-Za-z_]\w*)\s*\(/g, (m, pre: string, name: string) => {
         const to = OLD_FUNCTIONS.get(name);

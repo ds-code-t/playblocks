@@ -2,7 +2,18 @@ import { defineOp, type OpDef } from '../registry/index.ts';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
-import { catalogEntry, catalogKeys, entryValue, IGNORED, resetCatalog } from '../data/index.ts';
+import {
+  catalogEntry,
+  catalogKeys,
+  dataFile,
+  dataRoot,
+  entryValue,
+  IGNORED,
+  resetCatalog,
+  resetTree,
+  treeNames,
+  treeValue,
+} from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { type Expr, parseExpr } from './expr.ts';
 import { scan } from './parse.ts';
@@ -223,4 +234,210 @@ export const keysWrite = defineOp({
   },
 });
 
-export const ops: OpDef[] = [resolveOp, keysList, keysShow, keysWhere, keysExplain, keysWrite];
+export const templateCheck = defineOp({
+  name: 'template.check',
+  summary:
+    'Problems in a {{ }} template (bad syntax, unknown functions, a name read as subtraction), for red pills',
+  tags: READ,
+  params: { text: { type: 'string', required: true, pos: 0 } },
+  run: (i: { text: string }, ctx) => ({ problems: checkTemplate(i.text, ctx.cwd) }),
+});
+
+/** One level of a value, for the click-in tree: name, kind and a short preview of each part. */
+function children(v: unknown): { name: string; kind: string; preview: string }[] {
+  const prev = (x: unknown) => {
+    const t = typeof x === 'string' ? JSON.stringify(x) : (JSON.stringify(x) ?? String(x));
+    return t.length > 60 ? `${t.slice(0, 58)}…` : t;
+  };
+  const kind = (x: unknown) => (Array.isArray(x) ? 'list' : x && typeof x === 'object' ? 'object' : 'value');
+  if (Array.isArray(v)) return v.map((x, n) => ({ name: String(n), kind: kind(x), preview: prev(x) }));
+  if (v && typeof v === 'object')
+    return Object.entries(v)
+      .filter(([k]) => k !== '$key')
+      .map(([k, x]) => ({ name: k, kind: kind(x), preview: prev(x) }));
+  return [];
+}
+
+export const dataTree = defineOp({
+  name: 'data.tree',
+  summary:
+    'One level of the data tree (or of a file) for the click-in reference picker: the parts under a path, each with its kind and a preview',
+  tags: READ,
+  params: {
+    path: { type: 'string', pos: 0, desc: 'segments joined by "/" (names may hold dots); empty for the top' },
+    file: { type: 'string', desc: 'a file path from the data root, to browse inside it instead' },
+  },
+  run(i: { path?: string; file?: string }, ctx) {
+    resetTree();
+    const segs = (i.path ?? '').split('/').filter(Boolean);
+    let v: unknown;
+    if (i.file) v = dataFile(i.file, ctx.cwd);
+    else if (!segs.length)
+      return {
+        root: posix(relative(ctx.cwd, dataRoot(ctx.cwd)) || '.'),
+        parts: treeNames(ctx.cwd).map((n) => {
+          const x = treeValue(n, ctx.cwd);
+          return {
+            name: n,
+            kind: Array.isArray(x) ? 'list' : x && typeof x === 'object' ? 'object' : 'value',
+            preview: '',
+          };
+        }),
+      };
+    else v = treeValue(segs[0], ctx.cwd);
+    for (const s of i.file ? segs : segs.slice(1)) {
+      if (v === null || typeof v !== 'object')
+        throw new PbError('E_NOT_FOUND', `nothing under ${segs.join('.')}`);
+      v = (v as Record<string, unknown>)[s];
+    }
+    return { path: segs, parts: children(v), value: v !== null && typeof v === 'object' ? undefined : v };
+  },
+});
+
+export const dataFiles = defineOp({
+  name: 'data.files',
+  summary: 'Files under the data root (searchable), for the file selector; files are only read, never run',
+  tags: READ,
+  params: { query: { type: 'string', pos: 0, desc: 'part of the path, any case' } },
+  run(i: { query?: string }, ctx) {
+    const root = dataRoot(ctx.cwd);
+    const q = (i.query ?? '').toLowerCase();
+    const files = sourceFiles(root)
+      .map((f) => posix(relative(root, f)))
+      .filter((f) => !q || f.toLowerCase().includes(q))
+      .sort()
+      .slice(0, 500);
+    return { root: posix(relative(ctx.cwd, root) || '.'), files };
+  },
+});
+
+/** Every {{ }} reference to `from` (a key or a dotted path) in the project's source and data. */
+function renamePlaces(from: string, to: string, cwd: string) {
+  const esc = from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // The name as a whole path step: after {{ or a layer pin or a prefix, before . [ | } space or (.
+  const re = new RegExp(`(\\{\\{\\s*(?:[a-z][a-z0-9,\\s-]*:\\s*)?)${esc}(?=[\\s.[|}()])`, 'g');
+  const out: { file: string; line: number; before: string; after: string }[] = [];
+  for (const f of sourceFiles(cwd)) {
+    const lines = readFileSync(f, 'utf8').split('\n');
+    lines.forEach((l, n) => {
+      if (!l.includes('{{')) return;
+      const after = l.replace(re, `$1${to}`);
+      if (after !== l)
+        out.push({ file: posix(relative(cwd, f)), line: n + 1, before: l.trim(), after: after.trim() });
+    });
+  }
+  return { re, places: out };
+}
+
+/** The data-tree file a dotted path lands in (users.alice.role -> data/users/alice.yaml, ["role"]). */
+function treeFile(path: string, cwd: string): { file: string; inner: string[] } | undefined {
+  const segs = path.split('.');
+  let dir = dataRoot(cwd);
+  for (let k = 0; k < segs.length; k++) {
+    let names: string[];
+    try {
+      names = readdirSync(dir);
+    } catch {
+      return undefined;
+    }
+    const lower = segs[k].toLowerCase();
+    const sub = names.find((n) => n.toLowerCase() === lower && statSync(join(dir, n)).isDirectory());
+    if (sub) {
+      dir = join(dir, sub);
+      continue;
+    }
+    const file = names.find(
+      (n) => /\.(ya?ml|json)$/i.test(n) && n.replace(/\.[^.]+$/, '').toLowerCase() === lower,
+    );
+    return file && k < segs.length - 1 ? { file: join(dir, file), inner: segs.slice(k + 1) } : undefined;
+  }
+  return undefined;
+}
+
+export const keysRename = defineOp({
+  name: 'keys.rename',
+  summary:
+    'Rename a key or a data path everywhere: lists every place first (dry run by default); with --apply changes each reference and the data entry',
+  tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
+  params: {
+    from: { type: 'string', required: true, pos: 0 },
+    to: { type: 'string', required: true, pos: 1 },
+    apply: { type: 'boolean', desc: 'make the changes (otherwise only list them)' },
+  },
+  run(i: { from: string; to: string; apply?: boolean }, ctx) {
+    if (!/^[\w$`-]+(\.[\w$`-]+)*$/.test(i.to)) throw new PbError('E_INPUT', `"${i.to}" is not a key or path`);
+    const { re, places } = renamePlaces(i.from, i.to, ctx.cwd);
+    const head = i.from.split('.')[0];
+    const entry = treeFile(i.from, ctx.cwd) ?? catalogEntry(head, 'data', ctx.cwd);
+    const last = i.from.split('.').at(-1)!;
+    const newLast = i.to.split('.').at(-1)!;
+    const sameParent = i.from.split('.').slice(0, -1).join('.') === i.to.split('.').slice(0, -1).join('.');
+    if (!i.apply)
+      return {
+        from: i.from,
+        to: i.to,
+        places,
+        entry: entry ? posix(relative(ctx.cwd, entry.file)) : undefined,
+      };
+    for (const f of new Set(places.map((p) => p.file))) {
+      const full = join(ctx.cwd, f);
+      writeFileSync(full, readFileSync(full, 'utf8').replace(re, `$1${i.to}`));
+    }
+    // The entry itself: a nested key is renamed in its file (same parent only); a file's own
+    // $key line is changed in place.
+    let renamed: string | undefined;
+    if (entry && sameParent) {
+      const text = readFileSync(entry.file, 'utf8');
+      // Path segments inside the file, with the file's own name first (as for catalog keys).
+      const segs = 'inner' in entry ? [head, ...(entry.inner as string[])] : i.from.split('.');
+      const own = new RegExp(
+        `^(\\s*\\$?key:\\s*['"]?)${head.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(['"]?\\s*)$`,
+        'm',
+      );
+      if (segs.length === 1 && own.test(text)) {
+        writeFileSync(entry.file, text.replace(own, `$1${i.to}$2`));
+        renamed = posix(relative(ctx.cwd, entry.file));
+      } else if (segs.length > 1 && !/\.json$/i.test(entry.file)) {
+        const Y = createRequire(import.meta.url)('yaml') as typeof import('yaml');
+        const doc = Y.parseDocument(text);
+        const parentPath = segs.slice(1, -1);
+        const parent = parentPath.length ? doc.getIn(parentPath, true) : doc.contents;
+        const pair = (parent as { items?: { key: { value?: unknown } }[] })?.items?.find(
+          (x) => x.key?.value === last,
+        );
+        if (pair) {
+          (pair.key as { value: unknown }).value = newLast;
+          writeFileSync(entry.file, doc.toString());
+          renamed = posix(relative(ctx.cwd, entry.file));
+        }
+      } else if (segs.length > 1) {
+        const v = JSON.parse(text);
+        let o = v;
+        for (const k of segs.slice(1, -1)) o = o?.[k];
+        if (o && Object.hasOwn(o, last)) {
+          const next = Object.fromEntries(Object.entries(o).map(([k, x]) => [k === last ? newLast : k, x]));
+          for (const k of Object.keys(o)) delete o[k];
+          Object.assign(o, next);
+          writeFileSync(entry.file, `${JSON.stringify(v, null, 2)}\n`);
+          renamed = posix(relative(ctx.cwd, entry.file));
+        }
+      }
+    }
+    resetCatalog();
+    resetTree();
+    return { from: i.from, to: i.to, changed: places.length, entry: renamed };
+  },
+});
+
+export const ops: OpDef[] = [
+  resolveOp,
+  keysList,
+  keysShow,
+  keysWhere,
+  keysExplain,
+  keysWrite,
+  keysRename,
+  templateCheck,
+  dataTree,
+  dataFiles,
+];

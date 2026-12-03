@@ -1,0 +1,203 @@
+// Phase 29: pills in the Workbench (grey and live, the editor's kinds, the click-in tree, layers,
+// defaults, position, red on bad syntax), compare and save rules on phrase rows, and joiners.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { type Browser, chromium, type Page } from '@playwright/test';
+import { freshProject } from '../../scripts/testkit.ts';
+import { loadRegistry } from '../cli/index.ts';
+import { detectBrowsers } from '../config/index.ts';
+import { startWorkbench } from './index.ts';
+
+let browser: Browser;
+before(async () => {
+  const ch = detectBrowsers()[0];
+  browser = await chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
+});
+after(async () => {
+  await browser?.close();
+});
+
+const SPEC = `import { test, pb } from 'playblocks';
+
+test('p', async ({ page }) => {
+  await pb('enter "{{users.admin.name}}" into the "Name" Textbox');
+  await pb('ensure "{{total}}" equals "12.50"');
+  await pb('save "{{total}}" as "kept"');
+  await pb('click the "Save" Button, then wait 1 second');
+});
+`;
+
+const blocks = (page: Page, fn: string) =>
+  page.evaluate(`(() => { const ws = window.pbWorkspace; ${fn} })()`);
+const phrase = (n: number) =>
+  `ws.getTopBlocks(true).flatMap((t) => t.getDescendants(true)).filter((x) => x.type === 'pb_phrase')[${n}]`;
+
+async function save(page: Page, dir: string, has: string | RegExp) {
+  await page.evaluate(() => {
+    document.querySelector('#status')!.textContent = '';
+  });
+  await page.click('#save');
+  await page.waitForFunction(() => document.querySelector('#status')!.textContent!.startsWith('Saved'));
+  const text = readFileSync(join(dir, 'p.spec.ts'), 'utf8');
+  if (typeof has === 'string') assert.ok(text.includes(has), `${has}\n---\n${text}`);
+  else assert.match(text, has);
+  return text;
+}
+
+test('pills: grey and live, the editor, red on bad syntax; compare, save rules and joiners', async (t) => {
+  const dir = freshProject(t, {
+    'package.json': '{ "type": "module" }\n',
+    'p.spec.ts': SPEC,
+    'data/users/admin.yaml': 'name: Ada\nrole: owner\n',
+    'data/order-items.json': '{"first": {"sku": "A1"}}',
+  });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+  await page.click('[data-file="p.spec.ts"]');
+  await page.waitForSelector('body[data-opened="p.spec.ts"]');
+
+  // Element text is a grey pill (plain text); a template is a live reference pill.
+  const looks = (await blocks(
+    page,
+    `const b = ${phrase(0)};
+     const v = b.getInputTargetBlock('R0_VAL'), e = b.getInputTargetBlock('R0_TXT');
+     return [v.text_, v.kind_, e.text_, e.getColour()];`,
+  )) as string[];
+  assert.deepEqual(looks.slice(0, 3), ['{{users.admin.name}}', 'reference', 'Name']);
+  assert.equal(looks[3].toLowerCase(), '#9e9e9e', 'plain text is grey');
+
+  // The editor: pick a kind, walk the data tree, change the layers, add defaults and a position.
+  await blocks(page, `window.pbEditPill(${phrase(0)}.getInputTargetBlock('R0_VAL'));`);
+  await page.waitForSelector('#pill-dialog[open] #pill-kind');
+  assert.equal(await page.inputValue('#pill-kind'), 'ref');
+  await page.locator('#pill-tree .crumbs button').first().click();
+  await page.locator('#pill-tree ul.tree button', { hasText: 'users' }).click();
+  await page.locator('#pill-tree ul.tree button', { hasText: 'admin' }).click();
+  await page.locator('#pill-tree ul.tree button', { hasText: 'role' }).click();
+  await page.waitForFunction(
+    () => document.querySelector('#pill-text')!.textContent === '{{users.admin.role}}',
+  );
+  await page.locator('#pill-layers li[data-layer="override"] input').uncheck();
+  await page.waitForFunction(() =>
+    /skips override/.test(document.querySelector('.changed')?.textContent ?? ''),
+  );
+  await page.locator('#pill-layers li[data-layer="step"] input').uncheck();
+  await page.waitForFunction(() =>
+    /skips override, step/.test(document.querySelector('.changed')?.textContent ?? ''),
+  );
+  // Drag "run" in front of "test": a custom order.
+  await page.dragAndDrop('#pill-layers li[data-layer="run"]', '#pill-layers li[data-layer="test"]');
+  await page.waitForFunction(() =>
+    document.querySelector('#pill-text')!.textContent!.startsWith('{{run,test,'),
+  );
+  await page.fill('#pill-def', 'nobody');
+  await page.waitForFunction(() =>
+    document.querySelector('#pill-text')!.textContent!.includes('default("nobody")'),
+  );
+  const written = await page.textContent('#pill-text');
+  assert.equal(written, '{{run,test,steps,data:users.admin.role | default("nobody")}}');
+  await page.click('#pill-ok');
+  await page.waitForSelector('#pill-dialog:not([open])', { state: 'attached' });
+  await page.waitForTimeout(100);
+  const marked = (await blocks(
+    page,
+    `return ${phrase(0)}.getInputTargetBlock('R0_VAL').getFieldValue('LABEL');`,
+  )) as string;
+  assert.ok(marked.startsWith('•'), `a changed lookup is marked: ${marked}`);
+  await save(
+    page,
+    dir,
+    `enter "{{run,test,steps,data:users.admin.role | default("nobody")}}" into the "Name" Textbox`,
+  );
+
+  // A value pill: the kind dropdown's value types write the literal forms.
+  await blocks(page, `window.pbEditPill(${phrase(0)}.getInputTargetBlock('R0_TXT'));`);
+  await page.waitForSelector('#pill-dialog[open] #pill-kind');
+  assert.equal(await page.inputValue('#pill-kind'), 'plain');
+  await page.selectOption('#pill-kind', 'live');
+  await page.waitForFunction(() => document.querySelector('#pill-text')!.textContent === '[[Name]]');
+  await page.click('#pill-ok');
+  await page.waitForSelector('#pill-dialog:not([open])', { state: 'attached' });
+  await page.waitForTimeout(100);
+  await save(page, dir, 'into the "[[Name]]" Textbox');
+
+  // The file selector: search, pick a file, click into it.
+  await blocks(page, `window.pbEditPill(${phrase(0)}.getInputTargetBlock('R0_VAL'));`);
+  await page.waitForSelector('#pill-dialog[open] #pill-kind');
+  await page.selectOption('#pill-kind', 'file');
+  await page.fill('#pill-file-q', 'ORDER');
+  await page.locator('#pill-file button.file', { hasText: 'order-items.json' }).click();
+  await page.locator('#pill-tree ul.tree button', { hasText: 'first' }).click();
+  await page.locator('#pill-tree ul.tree button', { hasText: 'sku' }).click();
+  await page.waitForFunction(
+    () => document.querySelector('#pill-text')!.textContent === '{{file:order-items.json#first.sku}}',
+  );
+  await page.click('#pill-dialog button[value="cancel"]');
+
+  // Red on bad syntax, with the reason; a hyphenated name that exists is flagged.
+  await blocks(page, `${phrase(0)}.getInputTargetBlock('R0_VAL').setPill_('{{users[}}');`);
+  await page.waitForFunction(
+    `(() => { const ws = window.pbWorkspace; return ${phrase(0)}.getInputTargetBlock('R0_VAL').problem_ })()`,
+  );
+  await blocks(page, `${phrase(0)}.getInputTargetBlock('R0_VAL').setPill_('{{order-items.first}}');`);
+  await page.waitForFunction(
+    `(() => { const ws = window.pbWorkspace; return /subtraction/.test(${phrase(0)}.getInputTargetBlock('R0_VAL').problem_) })()`,
+  );
+  await blocks(page, `${phrase(0)}.getInputTargetBlock('R0_VAL').setPill_('{{\`order-items\`.first.sku}}');`);
+  await page.waitForFunction(
+    `(() => { const ws = window.pbWorkspace; return ${phrase(0)}.getInputTargetBlock('R0_VAL').problem_ === '' })()`,
+  );
+
+  // A value check: its compare dropdown writes the quote style; a margin is a field.
+  const vrow = (await blocks(
+    page,
+    `const b = ${phrase(1)}; return [b.getFieldValue('R0_VERB'), b.getFieldValue('R0_VOP'), b.getFieldValue('R0_CMP')];`,
+  )) as string[];
+  assert.deepEqual(vrow, ['ensurevalue', 'equals', 'normal']);
+  await blocks(
+    page,
+    `const b = ${phrase(1)}; b.setFieldValue('ignore-case', 'R0_CMP'); b.setFieldValue('0.01', 'R0_MARGIN');`,
+  );
+  // Either side's style applies to both sides, so the writer styles both.
+  await save(page, dir, `ensure \\'{{total}}\\' equals \\'12.50\\' within 0.01`);
+
+  // Saving: how it saves and the rules, on the key-name pill's row.
+  await blocks(
+    page,
+    `const b = ${phrase(2)}; b.setFieldValue('constant', 'R0_HOW'); b.setFieldValue('numbers', 'R0_KEEP'); b.setFieldValue('run', 'R0_TO');`,
+  );
+  await save(page, dir, 'save "{{total}}" as "kept" as a constant keeping numbers only to the run');
+
+  // A position block around a pill writes the zero-based form around the whole query.
+  await blocks(
+    page,
+    `const b = ${phrase(2)};
+     const inp = b.getInput('R0_VAL');
+     const pill = inp.connection.targetBlock();
+     pill.unplug();
+     pill.setPill_('{{total}}');
+     const pos = ws.newBlock('pb_pos'); pos.initSvg(); pos.render();
+     pos.setFieldValue('1,3-4', 'POS');
+     pos.getInput('PILL').connection.connect(pill.outputConnection);
+     inp.connection.connect(pos.outputConnection);`,
+  );
+  await save(page, dir, 'save "{{(total)[[0,2..3]]}}" as "kept"');
+
+  // Joiners: the row's dropdown picks then, and, a comma or _.
+  await blocks(page, `${phrase(3)}.setFieldValue(' and ', 'R1_JOIN');`);
+  await save(page, dir, `await pb('click the "Save" Button and wait 1 second');`);
+
+  // New actions in the dropdown: log with a level, return, call, log in.
+  await blocks(page, `const b = ${phrase(3)}; b.setVerb_(1, 'log');`);
+  await blocks(
+    page,
+    `const b = ${phrase(3)}; b.getInputTargetBlock('R1_VAL').setPill_('done'); b.setFieldValue('warn', 'R1_LEVEL');`,
+  );
+  await save(page, dir, 'click the "Save" Button and log "done" as warn');
+});
