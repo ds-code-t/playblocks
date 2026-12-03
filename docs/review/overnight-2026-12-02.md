@@ -455,4 +455,11 @@ Output: a short write-up of what pickleball had, what PlayBlocks already covers,
   - No automatic guardrails: which browser a background flow uses is up to the flow's design (the browser and user blocks already open, pick and switch browsers); two flows sharing one page is allowed when a test wants that.
   - A background step's failure follows its own "if it fails" setting, as any step's does; it shows when something waits on it, and at the latest when the test ends, so it is never silently lost.
 - **Every condition uses the false-values rule by default: locked (Dan, voice).** New if blocks start on "is true", and so does every other place that reads a value as true or false (while, until, repeat conditions, waits on a value, a run's "run if"): `false`, the number 0, text that reads as 0 ("0", "0.0"), null, an empty list or object, blank text, and the words no, false, null, nil are false; everything else is true. "As written" (plain JavaScript) stays available as a choice.
+- **A true-or-false pill carries its own rule: locked (Dan, voice).** A boolean pill can hold its own "true when" rule, so the conversion travels with the value and works the same in an if, a while, a repeat or anywhere else, independent of where it is checked.
+- **Flows are sealed containers with explicit inputs: locked (Dan, voice).** Replaces positional arguments (the page first, then the input); settles the earlier call about flows started from a sentence.
+  - A flow is one big container step. It declares its own default values (pickleball's example table, as the idea).
+  - The run block passes an explicit map (a table, a map or named values) that overrides the defaults or adds values; it goes into the flow's own step map, and every step inside inherits it, as with any container.
+  - Nothing from the caller's context leaks in implicitly (too much bleed-over). A flow can reach its caller only on purpose, through an explicit parent reference.
+  - The browser and user follow the same rule: what is defined globally (the run's or project's settings) applies to every flow as usual; when the calling step has set its own browser or user in its own context, it passes that to the flow explicitly if the flow should use it.
+  - The page is never a positional argument.
 
