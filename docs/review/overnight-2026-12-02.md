@@ -449,4 +449,9 @@ Output: a short write-up of what pickleball had, what PlayBlocks already covers,
   - Follow-up steps: any run block looks like a plain line until a block is dragged onto it; then it grows a slot underneath for steps that run after it finishes (in the caller's context, to pick out values and save them, for example to the suite map), and shrinks back when empty.
   - Sharing values across separate runs: parked for later.
 - **"Flow", not "component": locked (Dan, voice).** One word everywhere. "Component" clashes with Playwright's component testing and with UI components; "flow" reads naturally ("the checkout flow") and nothing in Playwright uses it. `component()` is renamed `flow()` in the code, docs and Workbench (no compatibility alias: nobody uses PlayBlocks yet).
+- **Running in the background: locked (Dan, voice).** Settles research question 7; replaces the proposed "together" block, which is dropped.
+  - Any run block (test, flow or service call) has a "run in the background" option: the step starts it and the test moves straight on.
+  - Every step record carries a live status as ordinary values: running, finished, passed or failed, and how many times it ran (a step in a loop runs more than once). Waits, whiles, repeats and ifs use them like any value ("wait until the "Checkout" step has finished", "repeat while the "Upload" step is running").
+  - No automatic guardrails: which browser a background flow uses is up to the flow's design (the browser and user blocks already open, pick and switch browsers); two flows sharing one page is allowed when a test wants that.
+  - A background step's failure follows its own "if it fails" setting, as any step's does; it shows when something waits on it, and at the latest when the test ends, so it is never silently lost.
 
