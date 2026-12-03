@@ -59,14 +59,23 @@ export function installOverlay(): void {
   const CSS = `
     :host { all: initial; }
     * { box-sizing: border-box; font: 13px/1.4 system-ui, sans-serif; }
-    .panel { position: fixed; right: 16px; bottom: 16px; width: 320px; max-height: 60vh; display: flex; flex-direction: column; background: #fff; color: #1d2433; border: 1px solid #ccd3e0; border-radius: 10px; box-shadow: 0 8px 24px rgba(20,30,60,.18); pointer-events: auto; overflow: hidden; }
+    .panel { position: fixed; right: 16px; bottom: 16px; width: 320px; max-height: 90vh; min-width: 240px; min-height: 34px; display: flex; flex-direction: column; background: #fff; color: #1d2433; border: 1px solid #ccd3e0; border-radius: 10px; box-shadow: 0 8px 24px rgba(20,30,60,.18); pointer-events: auto; overflow: hidden; resize: both; }
+    .panel.min { height: auto !important; min-height: 0; resize: none; }
     .panel.min .body { display: none; }
-    .bar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: #1d2433; color: #fff; cursor: pointer; }
+    .panel.away { display: none; }
+    .panel.popped { position: static; width: 100% !important; height: 100vh !important; max-height: none; border: 0; border-radius: 0; resize: none; box-shadow: none; }
+    .bar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: #1d2433; color: #fff; cursor: grab; user-select: none; touch-action: none; }
+    .bar.dragging { cursor: grabbing; }
+    .bar .icon { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.35); padding: 0 6px; font-size: 12px; }
+    .chip { position: fixed; right: 16px; bottom: 16px; background: #1d2433; color: #fff; border-radius: 16px; padding: 4px 6px 4px 12px; display: flex; gap: 8px; align-items: center; pointer-events: auto; box-shadow: 0 4px 12px rgba(0,0,0,.2); }
+    .chip button { background: #fff; color: #1d2433; border-radius: 12px; }
+    .chip[hidden] { display: none; }
     .bar b { flex: 1; }
     .badge { background: #e5484d; color: #fff; border-radius: 9px; padding: 0 6px; font-size: 11px; }
     .badge:empty { display: none; }
-    .body { display: flex; flex-direction: column; min-height: 0; }
-    .log { flex: 1; overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; max-height: 40vh; }
+    .body { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+    .log { flex: 1; overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; min-height: 60px; max-height: 40vh; }
+    .panel.sized .log, .panel.popped .log { max-height: none; }
     .msg { padding: 6px 8px; border-radius: 8px; max-width: 90%; white-space: pre-wrap; }
     .msg.agent { background: #eef2fb; align-self: flex-start; }
     .msg.person { background: #dcf3e5; align-self: flex-end; }
@@ -132,6 +141,13 @@ export function installOverlay(): void {
       h('b', { text: 'PlayBlocks' }),
       h('span', { class: 'badge', id: 'pb-badge' }),
       h('span', { id: 'pb-who' }),
+      h('button', {
+        class: 'icon',
+        id: 'pb-pop',
+        type: 'button',
+        title: 'Pop the chat out into its own window',
+        text: '⧉',
+      }),
     ),
     h(
       'div',
@@ -157,8 +173,15 @@ export function installOverlay(): void {
       ),
     ),
   );
-  root.append(layer, panel);
-  const $ = (id: string) => root.getElementById(id) as HTMLElement;
+  const chip = h(
+    'div',
+    { class: 'chip', id: 'pb-chip', hidden: true },
+    'PlayBlocks chat is in its own window',
+    h('button', { id: 'pb-dock', type: 'button', text: 'Back' }),
+  );
+  root.append(layer, panel, chip);
+  // The panel may live in a pop-out window: look inside it first.
+  const $ = (id: string) => (panel.querySelector(`#${id}`) ?? root.getElementById(id)) as HTMLElement;
   const refs = () => w[Symbol.for('playblocks.refs')] as { byRef: Map<string, Element> } | undefined;
   const state = {
     msgs: [] as {
@@ -204,8 +227,46 @@ export function installOverlay(): void {
     );
   };
 
-  // Typing in the panel never reaches the page's own shortcuts.
-  for (const type of ['keydown', 'keyup', 'keypress', 'beforeinput', 'input', 'paste', 'copy', 'cut']) {
+  // Typing in the panel never reaches the page's own shortcuts, and pointing, clicking,
+  // scrolling or focusing PlayBlocks' own UI never reaches the page's handlers either (a page's
+  // "click outside closes the menu", drag libraries, focus traps). In older builds those events
+  // reached the page and could break it. PlayBlocks' own page listeners run in the capture phase,
+  // before this, and skip events from the overlay themselves.
+  for (const type of [
+    'keydown',
+    'keyup',
+    'keypress',
+    'beforeinput',
+    'input',
+    'change',
+    'paste',
+    'copy',
+    'cut',
+    'pointerdown',
+    'pointerup',
+    'pointermove',
+    'pointercancel',
+    'pointerover',
+    'pointerout',
+    'mousedown',
+    'mouseup',
+    'mousemove',
+    'mouseover',
+    'mouseout',
+    'click',
+    'dblclick',
+    'auxclick',
+    'contextmenu',
+    'wheel',
+    'touchstart',
+    'touchmove',
+    'touchend',
+    'focusin',
+    'focusout',
+    'dragstart',
+    'drop',
+    'selectstart',
+  ]) {
     root.addEventListener(type, (e) => e.stopPropagation());
   }
 
@@ -237,10 +298,179 @@ export function installOverlay(): void {
     log.scrollTop = 1e9;
     renderBadge();
   };
-  $('pb-bar').addEventListener('click', () => {
+  const toggle = () => {
     panel.classList.toggle('min');
     $('pb-log').scrollTop = 1e9; // a hidden log could not scroll; show the latest now
     markRead();
+  };
+  // ---- moving, sizing and popping out the panel (Phase 36) ----
+  // Dragged by its title bar (a press that does not move toggles it), resized from its corner;
+  // both are kept for the session.
+  const KEY = '__pb_panel';
+  const saved = (): { x?: number; y?: number; w?: number; h?: number } => {
+    try {
+      return JSON.parse(sessionStorage.getItem(KEY) ?? '{}');
+    } catch {
+      return {};
+    }
+  };
+  const save = (patch: Record<string, number>) => {
+    try {
+      sessionStorage.setItem(KEY, JSON.stringify({ ...saved(), ...patch }));
+    } catch {}
+  };
+  const placePanel = (x: number, y: number) => {
+    const bw = panel.offsetWidth || 320;
+    const cx = Math.round(Math.min(Math.max(0, x), Math.max(0, innerWidth - Math.min(bw, 80))));
+    const cy = Math.round(Math.min(Math.max(0, y), Math.max(0, innerHeight - 34)));
+    panel.style.left = `${cx}px`;
+    panel.style.top = `${cy}px`;
+    panel.style.right = 'auto';
+    panel.style.bottom = 'auto';
+    return { x: cx, y: cy };
+  };
+  {
+    const st = saved();
+    if (st.w) panel.style.width = `${st.w}px`;
+    if (st.h) {
+      panel.style.height = `${st.h}px`;
+      panel.classList.add('sized');
+    }
+    if (st.x !== undefined && st.y !== undefined) placePanel(st.x, st.y);
+  }
+  let drag: { id: number; x0: number; y0: number; left: number; top: number; moved: boolean } | null = null;
+  const bar = $('pb-bar');
+  bar.addEventListener('pointerdown', (e) => {
+    const pe = e as PointerEvent;
+    if (pe.button !== 0 || (pe.target as Element).closest('button') || panel.classList.contains('popped'))
+      return;
+    const r = panel.getBoundingClientRect();
+    drag = { id: pe.pointerId, x0: pe.clientX, y0: pe.clientY, left: r.left, top: r.top, moved: false };
+    try {
+      bar.setPointerCapture(pe.pointerId);
+    } catch {}
+  });
+  bar.addEventListener('pointermove', (e) => {
+    const pe = e as PointerEvent;
+    if (!drag || pe.pointerId !== drag.id) return;
+    const dx = pe.clientX - drag.x0;
+    const dy = pe.clientY - drag.y0;
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    drag.moved = true;
+    bar.classList.add('dragging');
+    placePanel(drag.left + dx, drag.top + dy);
+  });
+  const endDrag = (e: Event) => {
+    const d = drag;
+    drag = null;
+    bar.classList.remove('dragging');
+    if (!d) return;
+    if (!d.moved) {
+      if (e.type === 'pointerup') toggle();
+      return;
+    }
+    const r = panel.getBoundingClientRect();
+    save({ x: Math.round(r.left), y: Math.round(r.top) });
+  };
+  bar.addEventListener('pointerup', endDrag);
+  bar.addEventListener('pointercancel', endDrag);
+  // Keyboard: Enter or Space on the focused bar toggles it too.
+  bar.setAttribute('tabindex', '0');
+  bar.setAttribute('role', 'button');
+  bar.addEventListener('keydown', (e) => {
+    const k = (e as KeyboardEvent).key;
+    if ((k === 'Enter' || k === ' ') && e.target === bar) {
+      e.preventDefault();
+      toggle();
+    }
+  });
+  // A size the person gave it by the corner is kept; a minimised panel keeps its last size.
+  if (typeof ResizeObserver === 'function') {
+    let last = '';
+    new ResizeObserver(() => {
+      if (panel.classList.contains('min') || panel.classList.contains('popped')) return;
+      if (!panel.style.height && !panel.style.width) return;
+      const now = `${panel.offsetWidth}x${panel.offsetHeight}`;
+      if (now === last) return;
+      last = now;
+      panel.classList.toggle('sized', !!panel.style.height);
+      save({ w: panel.offsetWidth, ...(panel.style.height ? { h: panel.offsetHeight } : {}) });
+    }).observe(panel);
+  }
+  addEventListener(
+    'resize',
+    () => {
+      if (panel.style.left && !panel.classList.contains('popped'))
+        placePanel(panel.offsetLeft, panel.offsetTop);
+    },
+    { passive: true },
+  );
+  // Pop out: the panel itself moves into an always-on-top window (Document Picture-in-Picture);
+  // where the browser lacks it, the Workbench opens its chat window and a small chip stays here.
+  let pip: Window | null = null;
+  const dockHere = () => {
+    if (pip) {
+      const p = pip;
+      pip = null;
+      try {
+        p.close();
+      } catch {}
+    }
+    root.append(panel);
+    panel.classList.remove('popped', 'away');
+    chip.hidden = true;
+    $('pb-pop').textContent = '⧉';
+    $('pb-pop').title = 'Pop the chat out into its own window';
+    $('pb-log').scrollTop = 1e9;
+  };
+  const popOut = async () => {
+    const dpip = (w as { documentPictureInPicture?: { requestWindow(o: object): Promise<Window> } })
+      .documentPictureInPicture;
+    if (dpip) {
+      try {
+        const win = await dpip.requestWindow({ width: Math.max(300, panel.offsetWidth), height: 520 });
+        pip = win;
+        try {
+          const sheet = new (win as unknown as { CSSStyleSheet: typeof CSSStyleSheet }).CSSStyleSheet();
+          sheet.replaceSync(`${CSS}\nbody { margin: 0; }`);
+          win.document.adoptedStyleSheets = [sheet];
+        } catch {
+          const st = win.document.createElement('style');
+          st.textContent = CSS;
+          win.document.head.append(st);
+        }
+        win.document.title = 'PlayBlocks chat';
+        panel.classList.remove('min');
+        panel.classList.add('popped');
+        win.document.body.append(panel);
+        $('pb-pop').textContent = '⤓';
+        $('pb-pop').title = 'Back into the page';
+        // Closing the window brings the panel back.
+        win.addEventListener('pagehide', () => {
+          if (pip === win) {
+            pip = null;
+            dockHere();
+          }
+        });
+        send({ type: 'popped', how: 'window' });
+        return;
+      } catch {
+        // No user gesture or not allowed: the Workbench's window instead.
+      }
+    }
+    panel.classList.add('away');
+    chip.hidden = false;
+    send({ type: 'popout' });
+  };
+  $('pb-pop').addEventListener('click', () => {
+    if (pip) {
+      dockHere();
+      send({ type: 'dock' });
+    } else void popOut();
+  });
+  $('pb-dock').addEventListener('click', () => {
+    dockHere();
+    send({ type: 'dock' });
   });
   const sendText = () => {
     const t = ($('pb-text') as HTMLInputElement).value.trim();
@@ -420,14 +650,18 @@ export function installOverlay(): void {
   // CSS animations and transitions move elements without any event: check cheaply.
   setInterval(schedule, 250);
 
-  root.addEventListener('click', (e) => {
+  layer.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).id === 'pb-take') send({ type: 'take-control' });
+  });
+  panel.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
-    if (t.id === 'pb-take') send({ type: 'take-control' });
     const ans = t.closest('[data-answer]') as HTMLElement | null;
     if (ans) send({ type: 'answer', qid: ans.dataset.qid, value: ans.dataset.answer });
     const submit = t.closest('[data-submit]') as HTMLElement | null;
     if (submit) {
-      const input = root.querySelector(`[data-qinput="${submit.dataset.submit}"]`) as HTMLInputElement | null;
+      const input = panel.querySelector(
+        `[data-qinput="${submit.dataset.submit}"]`,
+      ) as HTMLInputElement | null;
       if (input?.type === 'file' && input.files?.[0]) {
         const f = input.files[0];
         const r = new FileReader();
@@ -441,7 +675,7 @@ export function installOverlay(): void {
       } else send({ type: 'answer', qid: submit.dataset.submit, value: input?.value ?? '' });
     }
   });
-  root.addEventListener('change', (e) => {
+  layer.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement;
     if (t.dataset.pid && t.dataset.i)
       send({ type: 'check', pid: t.dataset.pid, i: Number(t.dataset.i), done: t.checked });
@@ -450,7 +684,10 @@ export function installOverlay(): void {
   // ---- person input on the page: pointing, recording, walkthrough steps ----
   const CLICKABLE =
     'a[href], button, summary, input, select, textarea, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [role="checkbox"], [role="radio"], [role="switch"], [role="treeitem"], [onclick], [tabindex]:not([tabindex="-1"])';
-  const inOverlay = (e: Event) => e.composedPath().includes(host);
+  const inOverlay = (e: Event) => {
+    const path = e.composedPath();
+    return path.includes(host) || path.includes(panel);
+  };
   // Shared control: while the agent drives, the person's input on the page is held back.
   // The agent's own input is marked with window.__pbAgentActing.
   for (const type of [
@@ -629,7 +866,11 @@ export function installOverlay(): void {
         break;
       }
       case 'answered':
-        root.querySelector(`[data-q="${msg.qid}"]`)?.remove();
+        panel.querySelector(`[data-q="${msg.qid}"]`)?.remove();
+        break;
+      case 'docked':
+        // The chat window was put back (its button, or closing it): the panel returns.
+        if (panel.classList.contains('away')) dockHere();
         break;
       case 'place':
         state.placements = msg.placements;
@@ -727,7 +968,12 @@ export function installOverlay(): void {
       return r;
     });
   };
-  w.__pbOverlay = { host, report };
+  w.__pbOverlay = {
+    host,
+    report,
+    panel: () => panel,
+    popped: () => (pip ? 'window' : panel.classList.contains('away') ? 'chat window' : ''),
+  };
   const mount = () => {
     ensureMounted();
     new MutationObserver(changed).observe(document.documentElement, {

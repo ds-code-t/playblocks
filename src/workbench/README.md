@@ -30,3 +30,10 @@ The Workbench: build, debug, investigate, collaborate on, and teach tests. It on
 - Phrase rows for `get` (what to collect, as the sentence says it; from; as; to) and "save it (the phrase before)"; "Add its patterns to the library" writes typed patterns into `data/patterns.yaml`.
 - Suites (`data/suites/`) are listed under the specs, each with a Run button (`suite.list`, `suite.run`).
 - An edited file gains the package imports its blocks now write (`log`, `works`, `isTrue`, `hasValue`, `hasNoValue`, `table`); an unchanged file is still saved byte for byte.
+
+## The chat panel and pointing tools (Phases 36 and 37)
+
+- The panel is dragged by its title bar (a press that doesn't move opens or closes it; Enter or Space on the focused bar too), resized from its corner, and keeps its place and size for the session. It stays on screen when the window shrinks.
+- ⧉ pops the panel out: the same panel moves into an always-on-top window (Document Picture-in-Picture). Where the browser lacks that, the Workbench opens its chat window and a small chip stays on the page; "Back" on the chip, "Back into the page" in the chat window (`chat.dock`), or ⤓ in the pop-out window returns it, with whatever was typed.
+- Nothing done on PlayBlocks' own UI (pointer, mouse, touch, wheel, focus, context menu, keys) reaches the page's handlers, so a page's "click outside" menus, drag libraries and focus traps never see it.
+

@@ -312,6 +312,18 @@ export class Collab extends EventEmitter {
     await this.push(s);
   }
 
+  /** Opens the Workbench's chat window when a page can't pop its panel out (set by the Workbench). */
+  onPopout?: () => Promise<unknown>;
+
+  /** The chat window goes back into the page: every page's panel returns, the window closes. */
+  async dock(): Promise<void> {
+    this.log('chat', { docked: true });
+    for (const t of this.sessions.sessions.values())
+      if (t.page && this.attached.has(t.page))
+        await t.page.evaluate((m) => (window as any).__pbFromHost?.(m), { type: 'docked' }).catch(() => {});
+    this.emit('event', { type: 'docked' });
+  }
+
   /** Send the current state to the page overlay (if any) and to GUI listeners. */
   async push(s?: Session): Promise<void> {
     const state = {
@@ -538,6 +550,20 @@ export class Collab extends EventEmitter {
         break;
       case 'answer':
         await this.answer(String(msg.qid), msg.value);
+        break;
+      case 'popout':
+        // The browser can't pop the panel out itself: the Workbench opens its chat window.
+        this.log('chat', { popped: 'chat window' });
+        this.emit('event', { type: 'popped', how: 'chat window' });
+        await this.onPopout?.().catch(() => {});
+        break;
+      case 'popped':
+        this.log('chat', { popped: String(msg.how) });
+        this.emit('event', { type: 'popped', how: String(msg.how) });
+        break;
+      case 'dock':
+        this.log('chat', { docked: true });
+        this.emit('event', { type: 'docked' });
         break;
       case 'take-control':
         this.log('control', { who: 'person' });

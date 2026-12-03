@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Phase 36 (the chat panel): drag by the title bar, resize from the corner, both kept for the session; pop out into an always-on-top window (Document Picture-in-Picture, else the Workbench's chat window with a chip on the page) and back (`chat.dock`); every pointer, mouse, touch, wheel, focus and context-menu event on PlayBlocks' UI stops at the overlay, so the page's own handlers never see it (the crash Dan saw in older builds). New e2e test `src/workbench/panel36.e2e.ts` with response-time budgets.
+
 - Phase 35: READMEs, `docs/design.md`, AGENTS.md and the plan brought up to date for Phases 31 to 34; full regression; the research write-up on pickleball's special steps (repetition, waits, chains, conditionals, lists of elements, running tests together) with proposed blocks and sentences, in `docs/research/special-steps.md`, for a final pass with Dan.
 
 - Phase 34 (the Workbench): the expression pill (raw JSONata); "if it fails" on every step and log container (a label when it is not "stop the test"; written as `softly` / `try to`); step options objects kept as written; the C-shaped log block; "true when" on the if block; the table block and its editor (rows, columns, header along the top or down the side, null and empty text as special values, blank cells written as holes); `get` and "save it" phrase rows and "Add its patterns to the library"; suites listed with a Run button (`suite.list`); edited files gain the imports their blocks write. New e2e test `src/workbench/steps34.e2e.ts`.

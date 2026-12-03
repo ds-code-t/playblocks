@@ -695,6 +695,18 @@ export const chatOpen = defineOp({
   },
 });
 
+export const chatDock = defineOp({
+  name: 'chat.dock',
+  summary: 'Put a popped-out chat back into the page: the panel returns and the chat window closes',
+  tags: COLLAB,
+  host: 'session',
+  params: {},
+  async run(_i: Record<string, never>, ctx) {
+    await collabOf(ctx).dock();
+    return { docked: true };
+  },
+});
+
 export const chatWait = defineOp({
   name: 'chat.wait',
   summary: "Wait for the person's next reply (other operations keep working meanwhile)",
@@ -1256,6 +1268,7 @@ export const ops: OpDef[] = [
   chatPerson,
   chatShare,
   chatOpen,
+  chatDock,
   chatAnswer,
   chatMarkRead,
   questionsOpen,

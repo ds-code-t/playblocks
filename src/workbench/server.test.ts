@@ -143,3 +143,22 @@ test('a chat attachment over 5 MB is refused (C13)', async (t) => {
   const m = await c.say('person', 'small', ok);
   assert.equal(m.file?.name, 'small.txt');
 });
+
+test('popping the chat out opens the chat window; docking brings every panel back', async (t) => {
+  const { tempDir } = await import('../../scripts/testkit.ts');
+  const { SessionManager, Hub } = await import('../agent/index.ts');
+  const { Collab } = await import('./collab.ts');
+  const cwd = tempDir(t, 'pb-pop-');
+  const c = new Collab(new SessionManager(cwd), cwd, new Hub());
+  const events: string[] = [];
+  c.on('event', (e: { type: string }) => events.push(e.type));
+  let opened = 0;
+  c.onPopout = async () => {
+    opened++;
+  };
+  // biome-ignore lint/suspicious/noExplicitAny: a session stand-in with no page
+  await c.fromPage({} as any, { type: 'popout' });
+  assert.equal(opened, 1);
+  await c.dock();
+  assert.deepEqual(events, ['popped', 'docked']);
+});

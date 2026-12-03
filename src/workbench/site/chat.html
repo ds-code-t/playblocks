@@ -14,6 +14,7 @@
   <button id="chat-float" type="button" hidden title="Keep the chat on top of other windows">Float on top</button>
   <button id="chat-screen" type="button" hidden title="Send the agent a picture of a window or the screen">Share screen</button>
   <button id="chat-notify" type="button" hidden>Allow notifications</button>
+  <button id="chat-dock" type="button" hidden title="Put the chat back into the page">Back into the page</button>
 </div>
 <div id="chat-panel">
 <div id="chat"></div>
@@ -25,7 +26,12 @@
 <script>
   const api = window.pbApi;
   const chat = api.chat(document);
-  api.events((e) => chat.onEvent(e));
+  // Opened as the page's popped-out chat: a button puts it back, and it closes when the page takes it back.
+  const popout = new URLSearchParams(location.search).get('popout') === '1';
+  api.events((e) => {
+    if (popout && e.type === 'docked') window.close();
+    chat.onEvent(e);
+  });
   chat.renderQuestions();
   const $ = (s) => document.querySelector(s);
   $('#chat-float').hidden = !('documentPictureInPicture' in window);
@@ -34,6 +40,8 @@
   $('#chat-screen').onclick = () => api.shareScreen().catch(() => {});
   $('#chat-notify').hidden = !window.Notification || Notification.permission !== 'default';
   $('#chat-notify').onclick = () => Notification.requestPermission().then(() => ($('#chat-notify').hidden = true));
+  $('#chat-dock').hidden = !popout;
+  $('#chat-dock').onclick = () => api.call('chat.dock').then(() => window.close()).catch(() => {});
   document.body.dataset.ready = '1';
 </script>
 </body>

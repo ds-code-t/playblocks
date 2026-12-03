@@ -9,6 +9,7 @@ import { createHost, Hub, hostFile, hubMounts, readHost, SessionManager } from '
 import type { Registry } from '../registry/index.ts';
 import { queryOne } from '../snapshot/index.ts';
 import { parseSentence, runSentence } from '../steps/index.ts';
+import { openWindow } from './window.ts';
 import { Collab } from './collab.ts';
 import { isInside } from './ops.ts';
 
@@ -140,6 +141,8 @@ export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
   });
   await new Promise<void>((r) => server.listen(o.port ?? 0, '127.0.0.1', r));
   const port = (server.address() as { port: number }).port;
+  // A page that can't pop its chat panel out gets the Workbench's chat window instead.
+  collab.onPopout = () => openWindow(`http://127.0.0.1:${port}/chat?t=${token}&popout=1`, o.cwd, 'app');
   const becameHost = o.host !== false;
   let settle = (): void => {};
   const stopped = new Promise<void>((r) => {
