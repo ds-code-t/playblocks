@@ -419,6 +419,26 @@ Setup for 41 to 52: the HCR page (or `examples/consumer/site/kitchen.html`, serv
 - Steps: A-full runs `npm test` in `examples/consumer` twice in a row, then once with `--workers 8`.
 - Pass: every test passes each time (the soft-failure test is expected to fail); one test server is started per run (one `serve.mjs` process while it runs); no run reads another's orders or saved values.
 
+**PB-HCR-54 The settings panel (P)** — new (Phase 44)
+- Steps: P opens a spec in the Workbench, clicks Settings, sets "Pause between phrases" to 300 and OK; then right-clicks a step inside a container, Settings…, and sets Screenshots to never.
+- Pass: `playblocks.settings.yaml` holds the pause; the step's dialog shows 300 faintly with "project"; the step's code gains `settings: { screenshots: 'never' }`; running the test is visibly slower between phrases.
+
+**PB-HCR-55 The repeat and screen blocks (P)** — new (Phases 43 and 53)
+- Steps: P drags in a repeat block, flips "checked at the bottom", sets "until" with a check; drags in a screen block named after a page and runs the test twice.
+- Pass: the slot row moves below the steps; the saved code reads `await repeat({ until: ..., check: 'bottom' }, ...)`; after the first run the screen block shows the page's picture; changing the page so a step's description finds another element fails the second run naming both elements.
+
+**PB-HCR-56 Categories and data as blocks (P)** — new (Phases 46 and 48)
+- Steps: P clicks Loading under Categories, removes the `.loading` marker block, keeps "anywhere", OK; opens a data file under Data, unlocks it, edits one table cell, saves.
+- Pass: `categories.selectors.yaml` holds the edited Loading with `where: anywhere`, and Reset brings the defaults back; the data file changes only in that cell (comments and spacing unchanged).
+
+**PB-HCR-57 Watching what the person does (A + P)** — new (Phase 51)
+- Steps: A starts a session on a page and runs `playblocks watch --human --wait 60000 --lines`; P clicks a button and types in a field on that page; A runs `playblocks diagnose --lines` after the page logs an error.
+- Pass: A's wait returns within a second of P's click, as one line (`kind=input sub=click target=...`); typing shows as one `type` row with the character count, never the text; `diagnose` lists the page error with its first stack frame.
+
+**PB-HCR-58 Sandboxes (A)** — new (Phase 51)
+- Steps: A runs `sandbox.create try-fix`, `sandbox.write try-fix tests/x.spec.ts --from fixed.ts`, `sandbox.run try-fix tests/x.spec.ts`, `sandbox.diff try-fix`, then `sandbox.promote try-fix` and `sandbox.drop try-fix`.
+- Pass: the project's file is unchanged until promote; the run's launch in the dashboard names the sandbox; promote refuses when the project's file changed meanwhile (until `--force`); `.playblocks/sandboxes/try-fix` is gone after drop.
+
 ## 3b. Catalog: Windows desktop (attended, Dan's PC)
 
 Dan plays P. Run in a normal (non-elevated) PowerShell in a scratch folder. The Workbench is the hub as in Setup step 2 (no fixture server needed for W01 to W04). Notepad is Windows 11 Notepad unless noted. These are the pending verifications in `docs/plan.md` (Phases 8, 12, and 20).

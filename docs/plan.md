@@ -540,46 +540,46 @@ New HCR tests for everything in Phases 36 to 38 (panel drag, resize, pop-out and
 
 Every decision is in `docs/review/overnight-2026-12-02.md` ("Final pass on the research"). Judgment calls made while building go in `docs/review/build-2026-12-03.md`.
 
-### Phase 41: Flows (rename and sealed inputs)
+### Phase 41: Flows (rename and sealed inputs) (done)
 `component()` becomes `flow()` everywhere (code, docs, Workbench, data keys), with no alias. A flow declares its defaults; the caller passes an explicit map; nothing leaks from the caller except through an explicit parent reference; the browser and user pass explicitly unless global; the page is never positional.
 
-### Phase 42: True and false
+### Phase 42: True and false (done)
 The false-values rule is the default everywhere a value is read as true or false; "as written" stays a choice; a boolean pill carries its own rule. Inline ifs in sentences with else if and else.
 
-### Phase 43: Repeat, waits and combined elements
+### Phase 43: Repeat, waits and combined elements (done)
 The repeat block and `repeat()` (number, while, until; top or bottom; counter; safety limit). Running out always throws; "or N seconds" ends a wait without failing. Elements joined by "or" and "and" in one pill. The chained joiner.
 
-### Phase 44: Settings
+### Phase 44: Settings (done)
 Cascading settings (defaults, project, test or flow, any block) and the settings panel; the log block's type dropdown; the screenshot phrase and the illustrated report.
 
-### Phase 45: Tables and values
+### Phase 45: Tables and values (done)
 Tables on any block, repeat for every row, standalone keyed tables (duplicate key is an error), "as JSON text", and iconv-lite encodings.
 
-### Phase 46: Categories
+### Phase 46: Categories (done)
 Built-in categories as editable project blocks with reset, Loading's defaults, and "where to look" (here only, anywhere on the page).
 
-### Phase 47: Suites, run blocks and background runs
+### Phase 47: Suites, run blocks and background runs (done)
 The suite map with tallies, exit conditions and acceptable failures; starting values from the suite; one run block (test, flow, service call) with follow-up steps; run in the background; live step status as values.
 
-### Phase 48: Data files as blocks
+### Phase 48: Data files as blocks (done)
 YAML and JSON files shown as blocks in the Workbench (tables as table blocks, nested data folding, irregular data in a code editor), saved with only the edits changed.
 
-### Phase 49: Where tests live
+### Phase 49: Where tests live (partly done: see the review file)
 Functional end-to-end tests still in `src/` move to the consumer project and run through the public package only.
 
-### Phase 50: Docs, HCR and the full regression
+### Phase 50: Docs, HCR and the full regression (done: HCR-54 to 58)
 
 ## Overnight queue after Phase 50 (Dan, voice, 2026-12-03 02:34-02:35: "don't wait for me ... implement it fully, make your own judgment calls, keep track of them")
 
 Order: Phase 51, then Phases 49-50, then 52-54. Each in its own commit; calls go in `docs/review/build-2026-12-03.md`.
 
-### Phase 51: Watching the browser, logs for AI agents, and sandboxes
+### Phase 51: Watching the browser, logs for AI agents, and sandboxes (done)
 Research pickleball's browser-event stream, push channel, reply envelope, control bridge and copy-on-write sandboxes (`docs/research/watch-and-sandboxes.md`), then build: one event stream per session and per test (console, page errors with stacks, network with timings, WebSockets, dialogs, downloads, navigation, human input and DOM changes pushed at once through a page binding), NDJSON spill, cursors, filters, field projection, a compact lines format, redaction, a diagnosis summary for agents, and sandboxes inside `.playblocks/` (create, write, run, diff, promote, drop, expiry).
 
-### Phase 52: The pickleball list (`docs/research/pickleball-features.md`)
+### Phase 52: The pickleball list (`docs/research/pickleball-features.md`) (done for keys, mouse, network, clock, downloads, dates, conversions, endings, tabs, cleanup, throttle; the rest listed in the review file)
 Held keys and nesting, the mouse in the same language, and the other items in order of usefulness.
 
-### Phase 53: Screen blocks (`docs/research/screen-blocks.md`)
+### Phase 53: Screen blocks (`docs/research/screen-blocks.md`) (done: screenshot-based; the frozen DOM is the follow-up)
 
 ### Phase 54: Polish and debug pass
 
