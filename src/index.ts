@@ -40,6 +40,8 @@ export {
   repeat,
   inBackground,
   waitFor,
+  afterTest,
+  throttle,
   type Settings,
   type SettingsPatch,
   settings,

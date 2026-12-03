@@ -62,6 +62,7 @@ import { compileQuery, hasPicture, locatePicture, registerEngine } from './pageq
 import { currentSettings, type SettingsPatch, setSettings } from './settings.ts';
 import { inBackground, markRunning, waitForState } from './background.ts';
 import { parseKeys } from './keys.ts';
+import { afterTest } from './pacing.ts';
 import './convert.ts';
 import { watchPage, watchStep } from './watching.ts';
 import {
@@ -1751,6 +1752,19 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       // Run and come back (data-model decision 18): a flow by name, or a named sentence. A flow
       // gets an explicit map of named values (Dan, 2026-12-03, locked); nothing else.
       const key = text(a.value);
+      if (a.atEnd) {
+        // Resolved now (the values as they are), run when the test ends.
+        const input = a.input !== undefined ? resolve(a.input) : undefined;
+        const page = ctx.page;
+        afterTest(key, async () => {
+          const f = flowNamed(key);
+          if (f) return f(input as Record<string, unknown> | undefined);
+          const sentence = namedSentences.get(key);
+          if (sentence) return pb(sentence, { page });
+          throw new PbError('E_NOT_FOUND', `nothing to run called "${key}"`);
+        });
+        return;
+      }
       const input = a.input !== undefined ? resolve(a.input) : undefined;
       const c = flowNamed(key);
       if (c && a.background) {
@@ -1803,10 +1817,15 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         focusCtx(ctx);
         return;
       }
-      if (a.tab) {
+      if (a.tab || a.index !== undefined) {
         const s = ctx.session;
         if (!s) throw new PbError('E_STATE', "switching tabs needs PlayBlocks' test (or usePage)");
-        if (a.tab === 'new') {
+        if (a.index !== undefined) {
+          // The Nth tab, in the order they opened (Phase 52; pickleball's Index Window).
+          const t = s.pages.at(a.index > 0 ? a.index - 1 : a.index);
+          if (!t) throw new PbError('E_NOT_FOUND', `there is no tab ${a.index} (${s.pages.length} open)`);
+          s.current = t;
+        } else if (a.tab === 'new') {
           const others = s.pages.filter((p) => p !== s.current);
           let target = others.at(-1);
           if (!target) target = await s.context.waitForEvent('page', { timeout: timeout ?? 5000 });
@@ -2116,11 +2135,16 @@ async function switchTab(ctx: RunCtx, title: string, stay = false): Promise<void
   await expect
     .poll(
       async () => {
+        // By title, or by address (pickleball's Url Window).
         for (const p of s.pages)
-          if ((await p.title().catch(() => '')).toLowerCase().includes(want)) return (found = p) && true;
+          if (
+            (await p.title().catch(() => '')).toLowerCase().includes(want) ||
+            p.url().toLowerCase().includes(want)
+          )
+            return (found = p) && true;
         return false;
       },
-      { timeout: ctx.timeout ?? 5000, message: `a tab titled "${title}"` },
+      { timeout: ctx.timeout ?? 5000, message: `a tab titled "${title}" or at an address with it` },
     )
     .toBe(true);
   if (stay) {

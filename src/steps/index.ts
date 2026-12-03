@@ -32,6 +32,7 @@ export {
 } from './grammar.ts';
 export { blocksDir, defineFunction, FUNCTION_DEFS, type FunctionDef, loadBlocks } from './blocks.ts';
 export { ops } from './ops.ts';
+export { afterTest, throttle } from './pacing.ts';
 export { inBackground, settleBackground, waitFor, waitForState } from './background.ts';
 export { type RepeatCondition, type RepeatOptions, repeat } from './repeat.ts';
 export {

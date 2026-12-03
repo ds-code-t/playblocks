@@ -15,6 +15,7 @@ import { resolve } from '../template/index.ts';
 import { type StepMode, usePage } from './run.ts';
 import { closeTestSessions, registerBrowser, registerTestSession } from './session.ts';
 import { settleBackground } from './background.ts';
+import { runAfterTest } from './pacing.ts';
 import { finishWatch, watchPage } from './watching.ts';
 
 export interface StepFixtures {
@@ -54,6 +55,9 @@ export const test = dataTest.extend<StepFixtures>({
       try {
         await settleBackground(info);
       } finally {
+        await runAfterTest(info).catch((e) => {
+          throw e;
+        });
         recordForSuite(info);
         await finishWatch(info).catch(() => {});
         await closeTestSessions(info);

@@ -33,3 +33,4 @@ export {
   rootNames,
   runQuery,
 } from './query.ts';
+export { durationMs, formatTime, timeOf } from './times.ts';

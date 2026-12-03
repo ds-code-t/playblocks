@@ -180,6 +180,8 @@ export interface StepAction {
   outcome?: 'pass' | 'fail';
   /** attach a new file "notes.txt" with "...": the file is made first, with this text. */
   newFile?: boolean;
+  /** when the test ends, run ...: registered now, run at the end of the test. */
+  atEnd?: boolean;
   /** run ... in the background: start it and move straight on (Dan, 2026-12-03). */
   background?: boolean;
   /** wait until the "X" step has finished / is running / has passed / has failed. */
@@ -799,6 +801,12 @@ export function splitWithJoins(sentence: string): { phrases: string[]; joins: st
   }
   if (quote) throw new PbError('E_INPUT', `unclosed quote in "${sentence}"`);
   if (cur.trim()) phrases.push(cur.trim());
+  // "when the test ends, run ..." is one phrase.
+  for (let k = 0; k < phrases.length - 1; k++)
+    if (/^when\s+the\s+test\s+ends$/i.test(phrases[k])) {
+      phrases.splice(k, 2, `${phrases[k]}${joins[k]}${phrases[k + 1]}`);
+      joins.splice(k, 1);
+    }
   // "else click ..." (or "otherwise click ..."): the else marker and its first phrase are two parts.
   for (let k = 0; k < phrases.length; k++) {
     const e = /^(else|otherwise)\s+(?!if\b)(\S[\s\S]*)$/i.exec(phrases[k]);
@@ -1490,6 +1498,8 @@ function parseAction(raw: string): StepAction {
       ...(m[4] ? { gone: true } : { gone: false }),
       ...(m[1] ? { timeout: durationMs(m[1], m[2]) } : {}),
     };
+  if ((m = /^switch\s+to\s+the\s+(\d+)(?:st|nd|rd|th)\s+(tab|window)$/i.exec(s)))
+    return { verb: 'switch', kind: m[2].toLowerCase() as 'tab', index: Number(m[1]) };
   if ((m = /^switch\s+to\s+the\s+(new|previous|next|last)\s+(tab|window)$/i.exec(s)))
     return {
       verb: 'switch',
@@ -1514,6 +1524,14 @@ function parseAction(raw: string): StepAction {
       ...(m[2] !== undefined || m[3] !== undefined || m[4] !== undefined ? { value: qv(m, 2) } : {}),
     };
   if ((m = /^(?:in|inside|within)\s+(.+)$/i.exec(s))) return { verb: 'context', target: target(m[1]) };
+  // Cleanup registered from inside a step (Phase 52): it runs when the test ends, whatever happened.
+  if ((m = new RegExp(`^when\\s+the\\s+test\\s+ends,?\\s+run\\s+${QV}(?:\\s+with\\s+${QV})?$`, 'i').exec(s)))
+    return {
+      verb: 'run',
+      value: qv(m, 1),
+      atEnd: true,
+      ...(m[4] !== undefined || m[5] !== undefined || m[6] !== undefined ? { input: qv(m, 4) } : {}),
+    };
   if ((m = new RegExp(`^run\\s+${QV}(?:\\s+with\\s+${QV})?(\\s+in\\s+the\\s+background)?$`, 'i').exec(s)))
     return {
       verb: 'run',
@@ -1946,6 +1964,8 @@ export function writeAction(a: StepAction): string {
               : a.tab
                 ? `switch to the ${a.tab} Browser`
                 : `switch to the ${V(a.value)} Browser`;
+        if (a.index !== undefined)
+          return `switch to the ${ORDINAL(a.index)} ${a.kind === 'window' ? 'Window' : 'Tab'}`;
         return a.tab
           ? `switch to the ${a.tab} ${a.kind === 'window' ? 'Window' : 'Tab'}`
           : `switch to the ${V(a.value)} ${a.kind === 'window' ? 'Window' : 'Tab'}`;
@@ -1962,6 +1982,8 @@ export function writeAction(a: StepAction): string {
       case 'context':
         return `in ${T(a.target)}`;
       case 'run':
+        if (a.atEnd)
+          return `when the test ends, run ${V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}`;
         return `run ${V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}${a.background ? ' in the background' : ''}`;
       case 'assert':
         return `${a.check} ${checkText(a)}`;
@@ -2276,6 +2298,7 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'check', example: 'check the "Gift wrap" Checkbox and the "Express" Checkbox' },
   { verb: 'switch', example: 'switch to the previous Tab' },
   { verb: 'switch', example: 'switch to the "Checkout" Tab' },
+  { verb: 'switch', example: 'switch to the 2nd Tab' },
   { verb: 'open', example: 'open a new Browser' },
   { verb: 'open', example: 'open a new Browser as "Admin"' },
   { verb: 'switch', example: 'switch to the "Admin" Browser' },
@@ -2315,6 +2338,7 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'assert', example: 'ensure the Dialog says "Saved"' },
   { verb: 'run', example: 'run "Sign in" with "{{users.admin}}"' },
   { verb: 'run', example: 'run "Upload" in the background' },
+  { verb: 'run', example: 'when the test ends, run "Delete the order" with "{{order}}"' },
   { verb: 'wait', example: 'wait until the "Upload" step has finished' },
   { verb: 'wait', example: 'wait up to 2 minutes until the "Report" step has passed' },
   { verb: 'save', example: 'save "Ada" as "name"' },

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Phase 52, part 5: tabs by position and by address; cleanup registered from a step (`when the test ends, run ...`, `afterTest()`); `throttle()` across workers; durations read `ms` correctly. The demo project gains `23-tabs-cleanup-throttle.spec.ts`.
+
 - Phase 52, part 4: `$xmlToData`, `$dataToXml`, `$yamlToData`, `$dataToYaml`, `$jsonToData`, `$escapeXml`, `$deepMerge`.
 
 - Phase 52, part 3: dates and times as `$` functions (arithmetic, formats with zones, durations, business days, margins); `end the test here`, `fail the test with "..."`, `forget "x"`, and `attach a new file ... with ... to ...`. The demo project gains `22-dates-and-endings.spec.ts`.

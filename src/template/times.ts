@@ -32,8 +32,8 @@ export function durationMs(text: unknown): number {
   const re = /([+-]?\d+(?:\.\d+)?)\s*([a-z]+)/gi;
   let rest = t;
   for (const m of t.matchAll(re)) {
-    const u = m[2].toLowerCase().replace(/s$/, '');
-    const f = UNITS[u] ?? UNITS[m[2].toLowerCase()];
+    const w = m[2].toLowerCase();
+    const f = UNITS[w] ?? UNITS[w.replace(/s$/, '')];
     if (!f)
       throw new PbError('E_INPUT', `unknown time unit "${m[2]}" in "${t}"`, {
         fix: 'ms, seconds, minutes, hours, days, weeks (months and years: $addTime)',
