@@ -12,9 +12,11 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  catalogEntry,
   componentNamed,
   componentNames,
   data,
+  finishedStep,
   finishStep,
   onSave,
   type Scope,
@@ -26,7 +28,7 @@ import {
 import { type Description, formatDescription, getCategory } from '../describe/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
-import { resolve, resolveDeep, rootNames, runQuery } from '../template/index.ts';
+import { resolve, resolveDeep, rootNames, runQuery, scan as scanTemplate } from '../template/index.ts';
 import { compileQuery, hasPicture, locatePicture, registerEngine } from './pagequery.ts';
 import { parseSentence, registerSentence, type StepAction, type Target } from './grammar.ts';
 
@@ -75,6 +77,8 @@ export interface PbOptions {
   reuse?: 'run';
   /** With reuse: a check sentence that must pass after restoring, or the step runs again. */
   check?: string;
+  /** Resolve templates before reading the sentence, so they may supply verbs or phrases. */
+  dynamic?: boolean;
 }
 
 const pages = new WeakMap<TestInfo, Page>();
@@ -320,7 +324,20 @@ interface RunCtx {
   ti?: TestInfo;
 }
 
-const text = (v?: string) => String(resolve(v ?? ''));
+/**
+ * A slot's value when the step runs: [[pill]] markers are only marks, templates resolve. A value
+ * that is one template finding nothing is an error here, because the step needs a value (a blank
+ * template next to other text leaves a blank, and never changes how the sentence was read).
+ */
+const text = (v?: string) => {
+  const src = (v ?? '').replace(/\[\[([\s\S]*?)\]\]/g, '$1');
+  const r = resolve(src);
+  if ((r === null || r === undefined) && /^\s*\{\{[\s\S]*\}\}\s*$/.test(src))
+    throw new PbError('E_TEMPLATE', `the step needs a value, and ${src.trim()} found nothing`, {
+      fix: 'save the value first, or give it a default: {{x | default("...")}}',
+    });
+  return r === null || r === undefined ? '' : typeof r === 'object' ? JSON.stringify(r) : String(r);
+};
 
 async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
   if ('it' in t) {
@@ -770,13 +787,87 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       i++;
       continue;
     }
+    if (a.verb === 'return') {
+      // return "x": the sentence stops here and hands back the value.
+      await preResolve(a, ctx);
+      const r = resolve((a.value ?? '').replace(/\[\[([\s\S]*?)\]\]/g, '$1'));
+      return r === null ? undefined : r;
+    }
     result = await runAction(a, ctx);
   }
   return result;
 }
 
+/**
+ * {{key:name}} and {{step:sentence}} run something, which takes time, so they are resolved before
+ * the phrase runs (templates elsewhere resolve on their own, synchronously). key: runs a named
+ * step, a component or flow, or a service call, and gives what it returned ($RETURN); a plain data
+ * key just reads it. step: runs one sentence inline and gives its return value.
+ */
+let preN = 0;
+async function preResolve(a: StepAction, ctx: RunCtx): Promise<void> {
+  const fields = ['value', 'input', 'subject'] as const;
+  for (const f of fields) {
+    const v = a[f];
+    if (typeof v !== 'string' || !/\{\{\s*(key|step):/.test(v)) continue;
+    let out = '';
+    for (const p of scanTemplate(v)) {
+      if (p.kind === 'text') {
+        out += p.text;
+        continue;
+      }
+      const m = /^(key|step):([\s\S]*)$/.exec(p.raw.trim());
+      if (!m) {
+        out += `{{${p.raw}}}`;
+        continue;
+      }
+      const value = m[1] === 'step' ? await runInline(m[2].trim(), ctx) : await runKeyed(m[2].trim(), ctx);
+      const name = `__pb${++preN}`;
+      data.set(name, value);
+      out += `{{${name}}}`;
+    }
+    (a as unknown as Record<string, unknown>)[f] = out;
+  }
+}
+
+async function runInline(sentence: string, ctx: RunCtx): Promise<unknown> {
+  const plan = parseSentence(sentence);
+  return step(sentence, () => runActions(plan.actions, ctx), { box: true });
+}
+
+async function runKeyed(ref: string, ctx: RunCtx): Promise<unknown> {
+  const [head, ...rest] = ref.split('.');
+  const pick = (v: unknown) =>
+    rest.length ? resolve(`{{__k.${rest.join('.')}}}`, { values: { __k: v } }) : v;
+  const c = componentNamed(head);
+  if (c) return pick(await c(...((c as { arity?: number }).arity ? [ctx.page] : [])));
+  const sentence = namedSentences.get(head);
+  if (sentence) return pick(await pb(sentence, { page: ctx.page, name: head }));
+  const fin = finishedStep(head);
+  if (fin) return pick('$RETURN' in fin && !rest.length ? fin.$RETURN : fin);
+  const call = callEntry(head);
+  if (call) return pick(await call());
+  const v = resolve(`{{key:${ref}}}`);
+  if (v === null)
+    throw new PbError('E_NOT_FOUND', `nothing has the key "${head}"`, {
+      fix: 'name a step (pb(..., { name })), a component, a call in calls/, or a file with key: ' + head,
+    });
+  return v;
+}
+
+/** A service call by key (calls/ in the data tree, or a .call file), run when used. */
+function callEntry(key: string): (() => Promise<unknown>) | undefined {
+  const def = resolve(`{{data:calls.${key}}}`) ?? (catalogEntry(key, 'call') ? `call:${key}` : null);
+  if (def === null || def === undefined) return undefined;
+  return async () => {
+    const { call } = await import('../calls/index.ts');
+    return call(key);
+  };
+}
+
 async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   await pageForActor(a, ctx);
+  await preResolve(a, ctx);
   if (a.inBrowser) {
     // "... in Alice's Browser": that browser for this phrase, then back to the one in focus.
     const before = focusedBrowser(ctx.ti);
@@ -798,7 +889,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     await openBrowser(ctx.ti, { step: data.scope.name, by: currentActor(ctx.ti, ctx.caller) });
     focusCtx(ctx);
   }
-  if (!ctx.page && !['open', 'log', 'save', 'run', 'custom', 'switch'].includes(a.verb))
+  if (!ctx.page && !['open', 'log', 'save', 'run', 'custom', 'switch', 'call', 'return'].includes(a.verb))
     throw new PbError('E_STATE', 'there is no browser to act in', {
       fix: "start with 'open a new Browser' or a navigate step, or use the page fixture ({ page })",
     });
@@ -843,6 +934,14 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       if (login.check && !(await testPlan(parseSentence(login.check).actions, ctx, 5000, true)))
         throw new PbError('E_STATE', `logged in to "${name}", but the check "${login.check}" is still false`);
       return;
+    }
+    case 'call': {
+      // A service call by name (calls/ in the data tree), or a call definition given inline.
+      const { call } = await import('../calls/index.ts');
+      const raw = (a.value ?? '').replace(/\[\[([\s\S]*?)\]\]/g, '$1');
+      const v = resolve(raw);
+      const params = a.input !== undefined ? (resolve(a.input) as Record<string, unknown>) : {};
+      return call((v && typeof v === 'object' ? v : String(v)) as Parameters<typeof call>[0], params ?? {});
     }
     case 'log': {
       // A log step only logs; at the error level it also fails the step with its message.
@@ -1233,7 +1332,10 @@ export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknow
   await loadActorFiles(process.cwd());
   await loadUsersFromData(process.cwd());
   await loadSelectorFiles(process.cwd());
-  const plan = parseSentence(sentence);
+  // A dynamic step resolves its templates first and only then reads the sentence, so templates
+  // may supply verbs or whole phrases (Dan, 2026-12-02). Every other step is read first, and its
+  // templates only ever fill values.
+  const plan = parseSentence(opts.dynamic ? String(resolve(sentence)) : sentence);
   const ti = info();
   const ctx = await newCtx(opts, ti, plan.actions[0]);
   if (opts.reuse === 'run') {
@@ -1263,11 +1365,13 @@ export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknow
   );
   // A named step: what it saved is reachable by its name ({{createOrder.id}}) or its ID, and
   // the run step can run it again by name.
+  // What the step returned is its $RETURN: {{createOrder}} on its own gives it.
+  const done = result === undefined ? saved : { ...saved, $RETURN: result };
   if (opts.name) {
-    finishStep(opts.name, saved);
+    finishStep(opts.name, done);
     namedSentences.set(opts.name, sentence);
   }
-  if (opts.id) finishStep(`#${opts.id}`, saved);
+  if (opts.id) finishStep(`#${opts.id}`, done);
   return result;
 }
 

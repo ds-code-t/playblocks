@@ -114,7 +114,7 @@ registerSource('file', (key, o) => {
     if (!existsSync(full)) return undefined;
     if (!/\.(ya?ml|json|[cm]?[jt]s)$/i.test(file)) return pathValue(readFileSync(full, 'utf8'), path);
   }
-  return pathValue(dataFile(file, cwd), path);
+  return pathValue(resolveData(dataFile(file, cwd), o, file), path);
 });
 registerSource('key', (key, o) => {
   // A key a file declares for itself (key: createOrder), found anywhere in the project.
@@ -122,8 +122,46 @@ registerSource('key', (key, o) => {
   const [head, ...rest] = key.split('.');
   const e = [...catalog(cwd).values()].find((x) => x.key === head && x.kind === 'data');
   if (!e) return undefined;
-  return pathValue(entryValue(e, cwd), rest.join('.'));
+  return pathValue(resolveData(structuredClone(entryValue(e, cwd)), o, head), rest.join('.'));
 });
+
+/** References being resolved right now, to find loops (a -> b -> a). */
+const resolving: string[] = [];
+
+/**
+ * Data files store references, not values (Dan, 2026-12-02): a template in a data file resolves
+ * when the data is used, recursively, and a loop is an error naming it. In a data file anything in
+ * quotes is text, a template too; a one-property object {"$VALUE": "{{order.total}}"} keeps the
+ * result's own type, and $TEXT, $NUMBER and $BOOLEAN convert to that type (or fail clearly).
+ */
+export function resolveData(v: unknown, o: ResolveOptions = {}, where = 'data'): unknown {
+  if (typeof v === 'string') {
+    if (!v.includes('{{')) return v;
+    const r = resolve(v, o);
+    return r === null || r === undefined ? r : toText(r);
+  }
+  if (Array.isArray(v)) return v.map((x) => resolveData(x, o, where));
+  if (v && typeof v === 'object') {
+    const keys = Object.keys(v);
+    if (keys.length === 1 && /^\$(VALUE|TEXT|NUMBER|BOOLEAN)$/.test(keys[0])) {
+      const k = keys[0];
+      const inner = (v as Record<string, unknown>)[k];
+      const r =
+        typeof inner === 'string' && inner.includes('{{') ? resolve(inner, o) : resolveData(inner, o, where);
+      if (k === '$VALUE') return r;
+      if (k === '$TEXT') return toText(r);
+      if (k === '$NUMBER') {
+        if (!isNum(r)) throw new PbError('E_TEMPLATE', `${JSON.stringify(r)} is not a number (${where})`);
+        return Number(r);
+      }
+      if (typeof r === 'boolean') return r;
+      if (r === 'true' || r === 'false') return r === 'true';
+      throw new PbError('E_TEMPLATE', `${JSON.stringify(r)} is not true or false (${where})`);
+    }
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolveData(x, o, `${where}.${k}`)]));
+  }
+  return v;
+}
 
 /** The files layer: the data tree, and (only when the project has no data/ folder) file names. */
 function filesLayer(head: string, cwd: string): unknown {
@@ -173,7 +211,7 @@ export function onResolve(fn: (e: ResolveEvent) => void): void {
 const MISSING = Symbol('missing');
 
 /** Look a reference up through the layers, or only the layers it names. */
-function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions): Found | typeof MISSING {
+function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = false): Found | typeof MISSING {
   const key = e.key;
   if (e.source) {
     const fn = sources.get(e.source);
@@ -202,7 +240,8 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions): Found | t
       if (head in ov) base = ov[head];
     } else if (layer === 'steps') {
       const f = finishedStep(head);
-      if (f) base = clone(f);
+      // A named step on its own gives what it returned ($RETURN); a path reaches what it saved.
+      if (f) base = clone(!rest.length && !raw && '$RETURN' in f ? f.$RETURN : f);
     } else if (layer === 'data') {
       const f = filesLayer(head, o.cwd ?? process.cwd());
       if (f !== undefined) base = clone(f);
@@ -228,7 +267,10 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions): Found | t
       }
     }
     if (base === MISSING) continue;
-    const v = walkPath(base, rest, indexable ? (entries ?? [base]) : [base], entries ?? [base]);
+    let v = walkPath(base, rest, indexable ? (entries ?? [base]) : [base], entries ?? [base]);
+    // Data files hold references: only the part that is used resolves (so a file may refer to
+    // its own other values without looping).
+    if (layer === 'data' && v !== MISSING && !raw) v = resolveData(v, o, [head, ...rest].join('.'));
     return v === MISSING
       ? MISSING
       : { value: v, entries: rest.length ? undefined : (entries ?? [base]), layer };
@@ -569,14 +611,18 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[]): Val {
   const input: Record<string, unknown> = {};
   const used: string[] = [];
   let secret = false;
+  let fromData = false;
   for (const { name, indexed } of rootNames(text)) {
-    const f = lookupRef({ t: 'ref', key: name, path: [], ...(layers ? { layers } : {}) }, o);
+    const f = lookupRef({ t: 'ref', key: name, path: [], ...(layers ? { layers } : {}) }, o, true);
     if (f === MISSING) continue;
     used.push(f.layer);
+    if (f.layer === 'data') fromData = true;
     if (f.secret) secret = true;
     input[name] = indexed && f.entries && f.entries.length > 1 ? f.entries : f.value;
   }
-  const v = runQuery(text, input);
+  let v = runQuery(text, input);
+  // What came from data files resolves now: only the part the query returned.
+  if (fromData && v !== undefined) v = resolveData(v, o, src);
   return v === undefined
     ? { value: undefined, missing: src, secret, layers: used }
     : { value: v, secret, layers: used };
@@ -596,6 +642,23 @@ function applyPipe(val: Val, fnText: string, o: ResolveOptions, src: string): Va
 }
 
 function resolveRef(raw: string, o: ResolveOptions): Resolved {
+  if (resolving.includes(raw))
+    throw new PbError(
+      'E_TEMPLATE',
+      `reference loop: ${[...resolving.slice(resolving.indexOf(raw)), raw].join(' -> ')}`,
+      {
+        fix: 'one of these data values refers back to itself',
+      },
+    );
+  resolving.push(raw);
+  try {
+    return resolveRefInner(raw, o);
+  } finally {
+    resolving.pop();
+  }
+}
+
+function resolveRefInner(raw: string, o: ResolveOptions): Resolved {
   const inner = substituteNested(raw, o);
   const [head, ...pipes] = splitTopPipes(inner);
   let v: Val;

@@ -40,6 +40,8 @@ export type Verb =
   | 'save'
   | 'login'
   | 'log'
+  | 'return'
+  | 'call'
   | 'custom';
 
 export type Target = Description | { it: true };
@@ -192,6 +194,20 @@ export const VERBS: VerbSig[] = [
     slots: [{ slot: 'text', name: 'value' }],
     drivers: ['browser', 'desktop'],
     example: 'log "Order created"',
+  },
+  {
+    verb: 'call',
+    words: ['call'],
+    slots: [{ slot: 'text', name: 'value' }],
+    drivers: ['browser', 'desktop'],
+    example: 'call the "Create order" Service',
+  },
+  {
+    verb: 'return',
+    words: ['return'],
+    slots: [{ slot: 'text', name: 'value' }],
+    drivers: ['browser', 'desktop'],
+    example: 'return "{{order.id}}"',
   },
   { verb: 'back', words: ['go back'], slots: [], drivers: ['browser'], example: 'go back' },
   { verb: 'forward', words: ['go forward'], slots: [], drivers: ['browser'], example: 'go forward' },
@@ -879,6 +895,16 @@ function parseAction(raw: string): StepAction {
     return m[1] !== undefined || m[2] !== undefined || m[3] !== undefined
       ? { verb: 'login', value: qv(m, 1), place: 'app' }
       : { verb: 'login', value: qv(m, 4) };
+  // call the "X" Service: a service call kept in calls/ (or any value that is a call definition).
+  if ((m = new RegExp(`^call\\s+(?:the\\s+${QV}\\s+service|${QV})(?:\\s+with\\s+${QV})?$`, 'i').exec(s)))
+    return {
+      verb: 'call',
+      value: m[1] !== undefined || m[2] !== undefined || m[3] !== undefined ? qv(m, 1) : qv(m, 4),
+      ...(m[1] !== undefined || m[2] !== undefined || m[3] !== undefined ? { place: 'app' as const } : {}),
+      ...(m[7] !== undefined || m[8] !== undefined || m[9] !== undefined ? { input: qv(m, 7) } : {}),
+    };
+  // return "x": ends the sentence and hands back the value ($RETURN).
+  if ((m = new RegExp(`^return\\s+${QV}$`, 'i').exec(s))) return { verb: 'return', value: qv(m, 1) };
   if ((m = /^log\s+in$/i.exec(s)))
     throw new PbError('E_INPUT', 'say where to log in: log in to the "<name>" App', {
       fix: 'nothing assumes a default app',
@@ -1154,7 +1180,37 @@ const ORD = (d: Description) => formatDescription(d);
 const ORDINAL = (n: number) =>
   `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
 const T = (x?: Target) => (x ? ('it' in x ? 'it' : ORD(x)) : '');
-const V = (x?: string) => quote(x ?? '');
+/** A quoted value; templates and pills inside it are written as they are (they are sealed when read). */
+const V = (x?: string) => {
+  const v = x ?? '';
+  if (!/\{\{|\[\[/.test(v)) return quote(v);
+  let out = '';
+  let i = 0;
+  while (i < v.length) {
+    const open = v.startsWith('{{', i) ? '{{' : v.startsWith('[[', i) ? '[[' : '';
+    if (open) {
+      const close = open === '{{' ? '}}' : ']]';
+      let depth = 0;
+      let j = i;
+      for (; j < v.length; j++) {
+        if (v.startsWith(open, j)) {
+          depth++;
+          j++;
+        } else if (v.startsWith(close, j)) {
+          depth--;
+          j++;
+          if (!depth) break;
+        }
+      }
+      out += v.slice(i, j + 1);
+      i = j + 1;
+      continue;
+    }
+    const c = v[i++];
+    out += c === '"' || c === '\\' ? `\\${c}` : c;
+  }
+  return `"${out}"`;
+};
 const OPW = (op?: CheckOp) => OPS.find((o) => o.op === (op ?? 'is'))!.words[0];
 
 function secs(ms: number): string {
@@ -1231,6 +1287,10 @@ export function writeAction(a: StepAction): string {
         return a.place ? `log in to the ${V(a.value)} App` : `log in to ${V(a.value)}`;
       case 'log':
         return `log ${V(a.value)}${a.level && a.level !== 'info' ? ` as ${a.level}` : ''}`;
+      case 'return':
+        return `return ${V(a.value)}`;
+      case 'call':
+        return `call ${a.place ? `the ${V(a.value)} Service` : V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}`;
       case 'back':
         return 'go back';
       case 'forward':
@@ -1387,7 +1447,106 @@ function phraseOf(a: StepAction, raw: string): Phrase[] {
 }
 
 /** Parse a whole sentence (one or more chained phrases). */
+/**
+ * The first pass (Dan, 2026-12-02): templates ({{ }}) and pills ([[ ]]) are sealed into one token
+ * each before the sentence is read, so nothing inside them counts as syntax (a quote, a pipe, an
+ * underscore, a bracket). A sealed token outside quotes stands as a quoted value. After parsing,
+ * the tokens are put back as written.
+ */
+function seal(sentence: string): { text: string; restore: <T>(v: T) => T } {
+  const tokens: string[] = [];
+  let out = '';
+  let quote = '';
+  for (let i = 0; i < sentence.length; ) {
+    const c = sentence[i];
+    const open = sentence.startsWith('{{', i) ? '{{' : sentence.startsWith('[[', i) ? '[[' : '';
+    if (open) {
+      const close = open === '{{' ? '}}' : ']]';
+      let depth = 0;
+      let q = '';
+      let j = i;
+      for (; j < sentence.length; j++) {
+        const d = sentence[j];
+        if (q) {
+          if (d === '\\') j++;
+          else if (d === q) q = '';
+          continue;
+        }
+        if (open === '{{' && (d === '"' || d === "'")) q = d;
+        else if (sentence.startsWith(open, j)) {
+          depth++;
+          j++;
+        } else if (sentence.startsWith(close, j)) {
+          depth--;
+          j++;
+          if (!depth) break;
+        }
+      }
+      if (depth) {
+        out += c;
+        i++;
+        continue;
+      }
+      const tok = sentence.slice(i, j + 1);
+      tokens.push(tok);
+      out += quote ? `\u0001${tokens.length - 1}\u0001` : `"\u0002${tokens.length - 1}\u0002"`;
+      i = j + 1;
+      continue;
+    }
+    if (quote) {
+      if (c === '\\') {
+        out += c + (sentence[i + 1] ?? '');
+        i += 2;
+        continue;
+      }
+      if (c === quote || (quote === '“' && c === '”')) quote = '';
+    } else if (c === '"' || c === '“' || (c === "'" && !/\w/.test(sentence[i - 1] ?? ''))) quote = c;
+    out += c;
+    i++;
+  }
+  const restore = <T>(v: T): T => {
+    if (typeof v === 'string')
+      return (
+        /[\u0001\u0002]/.test(v)
+          ? v.replace(/[\u0001\u0002](\d+)[\u0001\u0002]/g, (_m, n: string) => tokens[Number(n)])
+          : v
+      ) as T;
+    if (Array.isArray(v)) return v.map(restore) as T;
+    if (v && typeof v === 'object')
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, restore(x)])) as T;
+    return v;
+  };
+  return { text: out, restore };
+}
+
 export function parseSentence(sentence: string): Plan {
+  if (!tokensIn(sentence)) return parseSealed(sentence);
+  const { text, restore } = seal(sentence);
+  try {
+    const p = parseSealed(text);
+    return restore({
+      ...p,
+      sentence,
+      raw: { phrases: p.raw.phrases.map((x) => unsealRaw(x, restore)), joins: p.raw.joins },
+    });
+  } catch (e) {
+    if (e instanceof PbError)
+      throw new PbError(e.code, restore(e.message), {
+        fix: restore(e.fix),
+        candidates: restore(e.candidates),
+      });
+    throw e;
+  }
+}
+
+const tokensIn = (s: string) => s.includes('{{') || s.includes('[[');
+
+/** Raw phrase text as written: auto-quoted tokens lose the quotes they were given. */
+function unsealRaw(x: string, restore: <T>(v: T) => T): string {
+  return restore(x.replace(/"(\u0002\d+\u0002)"/g, '$1'));
+}
+
+function parseSealed(sentence: string): Plan {
   const { phrases: parts, joins } = splitWithJoins(sentence);
   if (!parts.length) throw new PbError('E_INPUT', 'empty step');
   const actions: StepAction[] = [];

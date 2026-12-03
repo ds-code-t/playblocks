@@ -16,6 +16,7 @@ export {
   registerSecretProvider,
   registerSource,
   resolve,
+  resolveData,
   resolveDeep,
   type Source,
   t,

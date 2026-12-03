@@ -183,3 +183,27 @@ test('older keys keep working: spaces, other alphabets, a leading digit, Windows
     resetCatalog();
   }
 });
+
+test('data files hold references that resolve when used; $VALUE keeps the type; loops are errors', (t) => {
+  const dir = tempDir(t, 'pb-refs-');
+  mkdirSync(join(dir, 'data'), { recursive: true });
+  writeFileSync(
+    join(dir, 'data', 'order.yaml'),
+    'total: 120\nlabel: "Total {{order.total}}"\ntyped:\n  $VALUE: "{{order.total}}"\nasText:\n  $TEXT: "{{order.total}}"\nflag:\n  $BOOLEAN: "true"\n',
+  );
+  writeFileSync(join(dir, 'data', 'loop.yaml'), 'a: "{{loop.b}}"\nb: "{{loop.a}}"\n');
+  writeFileSync(join(dir, 'data', 'bad.yaml'), 'n:\n  $NUMBER: "abc"\n');
+  const cwd = process.cwd();
+  process.chdir(dir);
+  resetTree();
+  t.after(() => {
+    process.chdir(cwd);
+    resetTree();
+  });
+  assert.equal(resolve('{{order.label}}'), 'Total 120');
+  assert.equal(resolve('{{order.typed}}'), 120);
+  assert.equal(resolve('{{order.asText}}'), '120');
+  assert.equal(resolve('{{order.flag}}'), true);
+  assert.throws(() => resolve('{{loop.a}}'), /reference loop/);
+  assert.throws(() => resolve('{{bad.n}}'), /not a number/);
+});

@@ -99,7 +99,17 @@
   },
   "steps": {
     "side": "library",
-    "deps": ["registry", "data", "describe", "records", "template", "select", "snapshot", "driver-browser"]
+    "deps": [
+      "registry",
+      "data",
+      "describe",
+      "records",
+      "template",
+      "select",
+      "snapshot",
+      "driver-browser",
+      "calls"
+    ]
   },
   "select": {
     "side": "library",

@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve as resolvePath } from 'node:path';
 import { test as base } from '@playwright/test';
-import { data, step } from '../data/index.ts';
+import { data, step, treeValue } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { maskText, type ResolveOptions, resolve, resolveDeep, scan } from '../template/index.ts';
@@ -38,8 +38,22 @@ export function listDefinitions(cwd = process.cwd()): CallDefinition[] {
   return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** A call kept as data in the data tree's calls/ folder (data/calls/createOrder.yaml), by any letter case. */
+function treeDef(name: string, cwd: string): CallDefinition | undefined {
+  let all: unknown;
+  try {
+    all = treeValue('calls', cwd);
+  } catch {
+    return undefined;
+  }
+  if (!all || typeof all !== 'object') return undefined;
+  const k = Object.keys(all).find((x) => x.toLowerCase() === name.toLowerCase());
+  const def = k ? (all as Record<string, unknown>)[k] : undefined;
+  return def && typeof def === 'object' ? ({ name: k, ...(def as object) } as CallDefinition) : undefined;
+}
+
 export function getDefinition(name: string, cwd = process.cwd()): CallDefinition {
-  const d = defined.get(name) ?? fileDefs(cwd).find((x) => x.name === name);
+  const d = defined.get(name) ?? fileDefs(cwd).find((x) => x.name === name) ?? treeDef(name, cwd);
   if (!d) {
     throw new PbError('E_NOT_FOUND', `no call named "${name}"`, {
       fix: `add ${join(callsDir(cwd), `${name}.call.json`)} or defineCall()`,
