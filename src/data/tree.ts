@@ -115,6 +115,17 @@ function clashError(a: string, b: string, cwd: string): PbError {
 }
 
 /** Parse one data file (cached until it changes). */
+const shapes: { test: (v: unknown) => boolean; convert: (v: unknown) => unknown }[] = [];
+
+/**
+ * Teach the data tree a file shape it should present differently: a saved snapshot is read as
+ * its elements, so the same queries work on it (registered by the steps module).
+ */
+export function registerFileShape(test: (v: unknown) => boolean, convert: (v: unknown) => unknown): void {
+  shapes.push({ test, convert });
+  parsed.clear();
+}
+
 export function readDataFile(file: string): unknown {
   const mtime = statSync(file).mtimeMs;
   const have = parsed.get(file);
@@ -137,6 +148,7 @@ export function readDataFile(file: string): unknown {
       throw new PbError('E_INPUT', `cannot read ${file}: ${(e as Error).message}`);
     }
   }
+  for (const sh of shapes) if (sh.test(value)) value = sh.convert(value);
   parsed.set(file, { mtime, value });
   return value;
 }

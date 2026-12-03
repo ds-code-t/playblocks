@@ -1771,10 +1771,47 @@ export function joinPhrases(phrases: Phrase[]): string {
   return out;
 }
 
+/** One line of help for each action, shown by the Workbench's info icons and to agents. */
+export const VERB_HELP: Record<string, string> = {
+  navigate: 'Open a URL, or a named App or Page from the data tree, in the current browser.',
+  login: 'Log in to a named App with its login steps, as the current user.',
+  log: 'Write a message to the run log at a level; an error-level log fails the step.',
+  call: 'Run a service call (HTTP, SOAP, GraphQL or a database) defined in data/calls.',
+  return: "Stop the sentence and hand back a value: the step's $RETURN.",
+  reload: 'Reload the current page.',
+  back: "Go back to the previous page in the browser's history.",
+  forward: "Go forward to the next page in the browser's history.",
+  click: 'Click an element.',
+  dblclick: 'Double-click an element.',
+  rightclick: 'Right-click an element.',
+  hover: 'Move the mouse over an element.',
+  enter: 'Type text into a field, replacing what is there.',
+  paste: 'Paste text into a field in one go, as a person pasting from the clipboard.',
+  type: 'Type text key by key into a field, after what is there.',
+  overwrite: 'Replace the text of a field, or a saved value with a new one.',
+  clear: 'Empty a field.',
+  select: 'Pick an option in a dropdown or list.',
+  check: 'Tick a checkbox or switch on.',
+  uncheck: 'Untick a checkbox or switch off.',
+  press: 'Press a key or a key combination.',
+  scroll: 'Scroll the page or an element.',
+  drag: 'Drag one element onto another.',
+  attach: 'Attach a file to a file input.',
+  wait: 'Wait for a time, or until an element reaches a state.',
+  switch: 'Switch to another tab, window or browser.',
+  close: 'Close a tab, window or browser.',
+  dialog: 'Accept or dismiss the next dialog, optionally answering it.',
+  open: 'Open a browser for a user ("in Alice\'s Browser").',
+  context: 'Run the following steps inside a frame or region.',
+  run: 'Run a named step, component or flow.',
+  assert: 'Check something: an element state, a text, or two values compared.',
+  save: 'Save a value under a name (history, one entry or a constant), to the step, test or run.',
+};
+
 /** The schema the Workbench builds its blocks from. */
 export function schema() {
   return {
-    verbs: VERBS,
+    verbs: VERBS.map((v) => ({ ...v, help: VERB_HELP[v.verb] })),
     states: CHECK_STATES,
     ops: OPS,
     saveTargets: SAVE_TARGETS,

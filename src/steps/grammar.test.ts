@@ -318,3 +318,10 @@ test('" _ " separates two phrases wherever they would run together, and is writt
   // A blank template value cannot become a separator: values resolve after the split.
   assert.equal(parseSentence('enter "{{x}}" into the "Name" Textbox').actions.length, 1);
 });
+
+test('the schema has help for every action and pipe function', async () => {
+  const { schema } = await import('./grammar.ts');
+  const { FUNCTIONS, FUNCTION_HELP } = await import('../template/index.ts');
+  for (const v of schema().verbs) assert.ok(v.help, `no help for ${v.verb}`);
+  for (const f of Object.keys(FUNCTIONS)) assert.ok(FUNCTION_HELP[f], `no help for | ${f}`);
+});

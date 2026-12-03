@@ -366,6 +366,31 @@ const need = (a: Val | undefined, _fn: string): unknown => (!a || a.missing !== 
 const list = (a: Val) => a.entries ?? (Array.isArray(a.value) ? a.value : [a.value]);
 
 /** Functions and modifiers (decisions 10 and 15). A pipe passes the left side as the first argument. */
+/** One line of help for each pipe function (`{{name | first}}`), for the Workbench and agents. */
+export const FUNCTION_HELP: Record<string, string> = {
+  all: 'Every saved value of the name, oldest first (its history).',
+  first: 'The first saved value.',
+  last: 'The last saved value (what a plain read gives).',
+  at: 'The value at a position in the history (at 0 is the first, at -1 the last).',
+  lastNonEmpty: 'The last saved value that is not empty.',
+  firstNonEmpty: 'The first saved value that is not empty.',
+  firstNumber: 'The first saved value that is a number.',
+  count: 'How many values are saved under the name.',
+  default: 'A value to use when nothing is found or the value is null.',
+  json: 'The value written as JSON text.',
+  text: 'The value as text.',
+  number: 'The value as a number (an error when it is not one).',
+  list: 'The value as a list (one value becomes a list of one).',
+  upper: 'The text in capitals.',
+  lower: 'The text in small letters.',
+  trim: 'The text without spaces at either end.',
+  mask: 'Show the value masked in logs and records.',
+  firstNonNull: 'The first of the values given that is not null.',
+  firstNonBlank: 'The first of the values given that is not null or empty.',
+  ifEmpty: 'A value to use when the value is empty (blank text, an empty list).',
+  required: 'Fail the step when nothing is found.',
+};
+
 export const FUNCTIONS: Record<string, Fn> = {
   // history picks
   all: ([a]) => one(a.entries ?? [need(a, 'all')], [a]),
@@ -537,7 +562,7 @@ function plainRef(src: string): boolean {
 }
 
 /** Split off top-level pipes: {{orderId | all}} -> ["orderId", "all"]. */
-function splitTopPipes(src: string): string[] {
+export function splitTopPipes(src: string): string[] {
   const out: string[] = [];
   let depth = 0;
   let quote = '';
@@ -643,7 +668,10 @@ export function templateProblem(raw: string, cwd: string = process.cwd()): strin
   if (raw.includes('{{')) return undefined; // nested: checked when the inner value is known
   const [head, ...pipes] = splitTopPipes(raw);
   try {
-    if (hasPrefix(head) || plainRef(head)) parseExpr(head);
+    const page = /^\s*page:([\s\S]*)$/.exec(head);
+    if (page) {
+      if (page[1].trim()) compileQuery(page[1].trim());
+    } else if (hasPrefix(head) || plainRef(head)) parseExpr(head);
     else {
       const text = head.replace(/(^|[^\w$.`])([A-Za-z_]\w*)\s*\(/g, (m, pre: string, name: string) => {
         const to = OLD_FUNCTIONS.get(name);

@@ -49,6 +49,7 @@ export {
   dataRoot,
   KIND_FOLDERS,
   readDataFile,
+  registerFileShape,
   resetTree,
   setDataRoot,
   strictRoot,

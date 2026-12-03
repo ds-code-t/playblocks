@@ -208,6 +208,9 @@ test('the language: compare modes, lists, saving rules, return values, key: and 
   // A project function from blocks/.
   data.set('hi', 'hi');
   expect(resolve('{{$shout(hi)}}')).toBe('HI!');
+  // The page as data: a snapshot's elements, queried with JSONata.
+  await pb('save "{{page: $count(elements[role=\\"button\\" and name=\\"Remove\\"])}}" as "removes"');
+  expect(resolve('{{removes}}')).toBe(3);
   // A dynamic step: the template supplies the verb.
   data.set('verb', 'click');
   await pb('{{verb}} the "Alert me" Button', { dynamic: true });

@@ -21,6 +21,7 @@ import {
   finishedStep,
   finishStep,
   onSave,
+  registerFileShape,
   type Scope,
   saveToRun,
   saveValue,
@@ -29,8 +30,16 @@ import {
 } from '../data/index.ts';
 import { type Description, formatDescription, getCategory } from '../describe/index.ts';
 import { recordEvent } from '../records/index.ts';
+import { isSnapshotFile, Snapshot, type SnapshotFile, snapshotData } from '../snapshot/index.ts';
 import { PbError } from '../registry/index.ts';
-import { resolve, resolveDeep, rootNames, runQuery, scan as scanTemplate } from '../template/index.ts';
+import {
+  resolve,
+  resolveDeep,
+  rootNames,
+  runQuery,
+  scan as scanTemplate,
+  splitTopPipes,
+} from '../template/index.ts';
 import { compileQuery, hasPicture, locatePicture, registerEngine } from './pagequery.ts';
 import {
   listOf,
@@ -933,26 +942,48 @@ async function preResolve(a: StepAction, ctx: RunCtx): Promise<void> {
   const fields = ['value', 'input', 'subject'] as const;
   for (const f of fields) {
     const v = a[f];
-    if (typeof v !== 'string' || !/\{\{\s*(key|step):/.test(v)) continue;
+    if (typeof v !== 'string' || !/\{\{\s*(key|step|page):/.test(v)) continue;
     let out = '';
     for (const p of scanTemplate(v)) {
       if (p.kind === 'text') {
         out += p.text;
         continue;
       }
-      const m = /^(key|step):([\s\S]*)$/.exec(p.raw.trim());
+      const m = /^(key|step|page):([\s\S]*)$/.exec(p.raw.trim());
       if (!m) {
         out += `{{${p.raw}}}`;
         continue;
       }
-      const value = m[1] === 'step' ? await runInline(m[2].trim(), ctx) : await runKeyed(m[2].trim(), ctx);
+      let pipes = '';
+      let value: unknown;
+      if (m[1] === 'page') {
+        const [q, ...rest] = splitTopPipes(m[2]);
+        pipes = rest.length ? ` | ${rest.join(' | ')}` : '';
+        value = await pageData(q.trim(), ctx);
+      } else value = m[1] === 'step' ? await runInline(m[2].trim(), ctx) : await runKeyed(m[2].trim(), ctx);
       const name = `__pb${++preN}`;
       data.set(name, value);
-      out += `{{${name}}}`;
+      out += `{{${name}${pipes}}}`;
     }
     (a as unknown as Record<string, unknown>)[f] = out;
   }
 }
+
+/**
+ * {{page: query}} reads the current page as data: a snapshot's elements, queried with the same
+ * JSONata as any data (`{{page: elements[checked].name}}`, `{{page: $count(elements[role="row"])}}`).
+ * With no query it gives the whole snapshot data.
+ */
+async function pageData(q: string, ctx: RunCtx): Promise<unknown> {
+  if (!ctx.page) throw new PbError('E_INPUT', '{{page: ...}} needs a page');
+  const { BrowserDriver } = await import('../driver-browser/index.ts');
+  const snap = new Snapshot(await new BrowserDriver(ctx.page).snapshot());
+  const d = snapshotData(snap) as unknown as Record<string, unknown>;
+  return q ? (runQuery(q, d) ?? null) : d;
+}
+
+// A saved snapshot in the data tree reads as its elements, like a live page.
+registerFileShape(isSnapshotFile, (v) => snapshotData(new Snapshot(v as SnapshotFile)));
 
 async function runInline(sentence: string, ctx: RunCtx): Promise<unknown> {
   const plan = parseSentence(sentence);

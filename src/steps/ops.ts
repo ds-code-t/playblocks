@@ -1,6 +1,9 @@
 import { defineOp, type OpDef } from '../registry/index.ts';
 import { categoryNames } from '../describe/index.ts';
 import { parseSentence, phraseTable, schema, type StepAction, writeSentence } from './grammar.ts';
+import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
+import { FUNCTION_DEFS } from './blocks.ts';
+import { STEP_DEFS } from './run.ts';
 import { loadActorFiles, loadSelectorFiles } from './session.ts';
 
 export const parseOp = defineOp({
@@ -37,7 +40,14 @@ export const schemaOp = defineOp({
   async run(_i, ctx) {
     await loadActorFiles(ctx.cwd);
     await loadSelectorFiles(ctx.cwd);
-    return { ...schema(), categories: categoryNames() };
+    return {
+      ...schema(),
+      categories: categoryNames(),
+      steps: [...STEP_DEFS.values()],
+      functions: Object.fromEntries(FUNCTION_DEFS),
+      pipes: FUNCTION_HELP,
+      queryFunctions: queryFunctionNames(),
+    };
   },
 });
 
