@@ -113,6 +113,11 @@ export interface PbOptions {
    * try: pb gives back true or false). A sentence can start with "softly" or "try to" instead.
    */
   ifItFails?: IfItFails;
+  /**
+   * Values for this step only (the step layer): a table, long text, anything a block attaches.
+   * pb('save "{{users}}" as "users"', { with: { users: table([...]) } })
+   */
+  with?: Record<string, unknown>;
 }
 
 const pages = new WeakMap<TestInfo, Page>();
@@ -529,17 +534,19 @@ const keySeq = (v: string) => (/^\s*$/.test(v) ? [' '] : v.trim().split(/\s+/).m
 /**
  * Text as a compare mode sees it (Dan, 2026-12-02): normal cleans up spaces (odd spaces made plain,
  * runs collapsed, ends trimmed) and keeps case; ignore-case also folds case; exact changes nothing;
- * letters keeps letters only. Text with a line break inside keeps its breaks (CRLF made LF, ends
+ * letters keeps letters only; all but exact treat the two Unicode forms of a letter (é) as one. Text with a line break inside keeps its breaks (CRLF made LF, ends
  * trimmed, inner spaces kept).
  */
 export function compareText(v: unknown, mode: StepAction['compare'], multiline = false): string {
   const t = v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
   if (mode === 'exact') return t;
-  if (mode === 'letters') return t.replace(/[^\p{L}]+/gu, '');
-  const lines = multiline || /\S[\r\n]+\S/.test(t.trim());
+  // The two ways to store é (one character, or e and an accent) read as one.
+  const u = t.normalize('NFC');
+  if (mode === 'letters') return u.replace(/[^\p{L}]+/gu, '');
+  const lines = multiline || /\S[\r\n]+\S/.test(u.trim());
   const n = lines
-    ? t.replace(/\r\n?/g, '\n').trim()
-    : t
+    ? u.replace(/\r\n?/g, '\n').trim()
+    : u
         .replace(/[\u00a0\u2000-\u200b\u202f\u205f\u3000]/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
@@ -1259,7 +1266,9 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   if (
     !ctx.page &&
     !['open', 'log', 'save', 'run', 'custom', 'switch', 'call', 'return'].includes(a.verb) &&
-    !(a.verb === 'get' && !a.get?.from?.target)
+    !(a.verb === 'get' && !a.get?.from?.target) &&
+    // A value check compares two values; it needs no page.
+    !(a.verb === 'assert' && a.expect === 'compare')
   )
     throw new PbError('E_STATE', 'there is no browser to act in', {
       fix: "start with 'open a new Browser' or a navigate step, or use the page fixture ({ page })",
@@ -1779,6 +1788,7 @@ export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknow
         sentence,
         () =>
           collecting.run(saved, async () => {
+            for (const [k, v] of Object.entries(opts.with ?? {})) data.set(k, v);
             recordEvent({
               type: 'plan',
               sentence,

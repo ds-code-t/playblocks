@@ -1,4 +1,15 @@
-import { expect, test as dataTest } from '../data/index.ts';
+import { fileURLToPath } from 'node:url';
+import type { TestInfo } from '@playwright/test';
+import {
+  data,
+  expect,
+  test as dataTest,
+  type LongTextOptions,
+  longText as rawLongText,
+  table,
+} from '../data/index.ts';
+import { PbError } from '../registry/index.ts';
+import { resolve } from '../template/index.ts';
 import { type StepMode, usePage } from './run.ts';
 import { closeTestSessions, registerBrowser, registerTestSession } from './session.ts';
 
@@ -28,3 +39,94 @@ export const test = dataTest.extend<StepFixtures>({
 });
 
 export { expect };
+
+import type { APIRequestContext, Browser, BrowserContext, Page } from '@playwright/test';
+
+/** What a row test receives (Playwright needs the fixtures named, so these are the usual ones). */
+export interface RowFixtures {
+  page: Page;
+  context: BrowserContext;
+  browser: Browser;
+  request: APIRequestContext;
+}
+type Fixtures = RowFixtures;
+
+/**
+ * Run a test once for each row of some data (Dan, 2026-12-02 night, locked): each row is its own
+ * Playwright test, starting clean and listed separately in the report. The rows are a list of
+ * records, a table (rows of cells, header on top), or a data key read from the data tree. The title
+ * is a template over the row ({{row.name}} or {{name}}); inside, {{row}} and {{row.name}} read it.
+ */
+export function eachRow<R extends Record<string, unknown>>(
+  rows: R[] | unknown[][] | string,
+  title: string,
+  fn: (args: Fixtures & { row: R }, testInfo: TestInfo) => Promise<void>,
+): void {
+  const list = (
+    typeof rows === 'string'
+      ? resolve(`{{data:${rows}}}`)
+      : Array.isArray(rows) && rows.every((r) => Array.isArray(r))
+        ? table(rows as unknown[][])
+        : rows
+  ) as R[] | null;
+  if (!Array.isArray(list))
+    throw new PbError(
+      'E_INPUT',
+      `no rows to run: ${typeof rows === 'string' ? `nothing in the data tree at "${rows}"` : 'not a list'}`,
+      {
+        fix: 'a list of records, a table, or a data key that holds one',
+      },
+    );
+  const seen = new Map<string, number>();
+  const define = testAtCaller();
+  list.forEach((row, i) => {
+    let t = String(resolve(title, { values: { ...row, row } }));
+    // Two rows with one title would clash in Playwright: the later ones say which row they are.
+    const n = (seen.get(t) ?? 0) + 1;
+    seen.set(t, n);
+    if (n > 1) t = `${t} (row ${i + 1})`;
+    define(t, async ({ page, context, browser, request }, testInfo) => {
+      data.set('row', row);
+      await fn({ page, context, browser, request, row }, testInfo);
+    });
+  });
+}
+
+type TestBody = (args: RowFixtures, testInfo: TestInfo) => Promise<void>;
+
+/**
+ * test(), placed at the line that called eachRow, so the report lists each row test in the spec
+ * file and line that made it (and suites pick it by folder). Playwright takes a test's place from
+ * the frame that calls test(); its internal test type takes the place as an argument. When that
+ * internal is not there (another Playwright version), the test is created normally.
+ */
+function testAtCaller(): (title: string, body: TestBody) => void {
+  const here = import.meta.filename ?? '';
+  const frames = (new Error().stack ?? '').split('\n').slice(1);
+  const caller = frames
+    .map((f) => /\(?((?:file:\/\/)?[^()\s]+?):(\d+):(\d+)\)?\s*$/.exec(f))
+    .find((m) => m && !m[1].endsWith(here.split(/[\\/]/).pop()!) && !m[1].includes('node:'));
+  const sym = Object.getOwnPropertySymbols(test).find((x) => x.description === 'testType');
+  const impl = sym
+    ? (test as unknown as Record<symbol, { _createTest?: (...a: unknown[]) => void }>)[sym]
+    : undefined;
+  if (!caller || typeof impl?._createTest !== 'function')
+    return (t, body) => test(t, body as unknown as Parameters<typeof test>[2]);
+  const file = caller[1].startsWith('file://') ? fileURLToPath(caller[1]) : caller[1];
+  const location = { file, line: Number(caller[2]), column: Number(caller[3]) };
+  return (t, body) => impl._createTest!('default', location, t, body);
+}
+
+/** Long text, literal by default; references: true resolves its {{ }} when it is made. */
+export function longText(text: string, opts?: LongTextOptions): string;
+export function longText(
+  text: string,
+  opts: LongTextOptions & { encoding: NonNullable<LongTextOptions['encoding']> },
+): Buffer;
+export function longText(text: string, opts: LongTextOptions = {}): string | Buffer {
+  const o: LongTextOptions = {
+    ...opts,
+    references: opts.references === true ? (t: string) => String(resolve(t) ?? '') : opts.references,
+  };
+  return (rawLongText as (t: string, o: LongTextOptions) => string | Buffer)(text, o);
+}

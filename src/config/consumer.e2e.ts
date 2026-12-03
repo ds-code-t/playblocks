@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import { freshProject } from '../../scripts/testkit.ts';
-import { runTests } from './index.ts';
+import { runSuite, runTests } from './index.ts';
 
 const DEMO = join(import.meta.dirname, '..', '..', 'examples', 'consumer');
 
@@ -56,4 +56,15 @@ test('the demo consumer project passes, through the public package only', async 
     'failure',
   ]);
   assert.ok(s.passed >= 7, `passed ${s.passed}`);
+  // The suite: tests picked by title and tag, each its own test, under one launch named "smoke".
+  const before = new Set(readdirSync(join(dir, 'playblocks-results')));
+  const suite = await runSuite(dir, 'smoke', {}, { ...process.env, PLAYBLOCKS_DEMO_PORT: port });
+  assert.equal(suite.passed, 2, JSON.stringify(suite));
+  const launch = readdirSync(join(dir, 'playblocks-results')).find(
+    (x) => !before.has(x) && !x.startsWith('.'),
+  )!;
+  assert.equal(
+    JSON.parse(readFileSync(join(dir, 'playblocks-results', launch, 'launch.json'), 'utf8')).suite,
+    'smoke',
+  );
 });

@@ -26,7 +26,7 @@
   },
   "config": {
     "side": "library",
-    "deps": ["registry", "records"]
+    "deps": ["registry", "records", "template"]
   },
   "data": {
     "side": "library",

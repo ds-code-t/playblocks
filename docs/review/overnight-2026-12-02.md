@@ -354,3 +354,12 @@ Output: a short write-up of what pickleball had, what PlayBlocks already covers,
 - `attempt()` is removed; `log(message, fn, { done, failed, ifItFails, name })` replaces it, and the package's `log` is now this one (a plain `log(message, level)` still writes one line). Inside `walk()`, a soft or ignored failure never skips the steps after it.
 - "True when" in code: `isTrue(v)` (the false-values rule), `hasValue`, `hasNoValue`, `await works(fn)`; the if block's setting writes these in Phase 34.
 
+## Combined build, Phase 33 (judgment calls for Dan)
+
+- In code a blank cell is a hole or `undefined` (`['Bo', , '']`); the special values are plain `null` and `''`. The Workbench's table block (Phase 34) writes these, with the special-value pills.
+- A table or long text reaches a step through a new option, `pb(sentence, { with: { name: value } })`: values for that step only (the step layer). The "save table" block writes `pb('save "{{rows}}" as "users"', { with: { rows: table([...]) } })`, so a table is saved by the normal rules (each row an entry). No separate sentence was added.
+- Long text: `references: true` resolves its `{{ }}` when it is made; encodings built in are UTF-8, UTF-16 LE/BE and Latin-1. Windows-1252, Shift-JIS and other code pages need a converter library (for example iconv-lite, MIT); not added without your approval.
+- `eachRow` gives each row test `page`, `context`, `browser` and `request` (Playwright needs the fixtures named, so a row test always gets a page) and sets `{{row}}`; the title is a template over the row (`{{name}}` or `{{row.name}}`). Rows with the same title get "(row N)". To list each row test at the line that made it, eachRow uses Playwright's internal test type (`_createTest` with a location); on a Playwright without it, the tests are made normally and listed at PlayBlocks' file.
+- Suites live in the data tree (`data/suites/<name>.yaml`: `tests` by title, `tags`, `folders` inside the test folder); a test is in the suite when any of them picks it (one Playwright grep). The launch record names the suite (`suite` in launch.json); the dashboard's grouping under a suite comes with the Workbench work.
+- Value checks (`ensure "{{a}}" equals "x"`) no longer need a browser.
+

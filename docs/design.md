@@ -95,6 +95,13 @@ Updated by Phase 32 (locked 2026-12-02 night):
 - Every phrase gives back a value that fits it (a check true or false, a save what it saved, an element action a short reference to the element, a get what it collected) and keeps a light record in the run log (status, time, a value only when small). The full value lasts until the next phrase: `{{it}}` reads it and a bare `save as "x"` saves it.
 - `get` collects matches (typed or from the pattern library), properties wherever they are nested, JSONata query results, or frozen copies of elements; each list is saved under its own name by the normal save rules unless a key is given.
 - "If it fails" on every step: stop (default), soft (`softly ...`), ignore (`try to ...`, true or false, the error on the record). The C-shaped log container `log(message, fn, opts)` replaces the try block; "true when" is `isTrue`, `hasValue`, `hasNoValue` or `works`.
+
+Updated by Phase 33 (locked 2026-12-02 night):
+
+- Tables: `table(rows, { header: 'top' | 'side' })` gives records; a blank cell means nothing at all (no key), `null` and empty text are values. A table or long text goes to one step with `pb(sentence, { with: { ... } })` and is saved by the normal rules (`save "{{users}}" as "users"`).
+- Long text is literal by default; references, escapes, line endings (LF or CRLF), Unicode normalization and an encoding (UTF-8, UTF-16 LE or BE, Latin-1 built in) are settings. The normal compare mode treats the two Unicode forms of a letter as one.
+- `eachRow(rows, title, fn)`: a test per row of a list, a table or a data key, each its own Playwright test at the line that made it, `{{row.x}}` inside.
+- Suites: `data/suites/<name>.yaml` (tests, tags, folders); `suite.run` runs each picked test on its own under one launch named for the suite.
 ## Components
 
 - Playwright tests are independent and cannot call each other. A reusable flow is a component instead: a named function whose body is a mix of steps, sub-components, and custom code.

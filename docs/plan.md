@@ -500,7 +500,7 @@ How a typed reference is read (a literal; raw JSONata when it starts with `(` or
 
 Every phrase returns a light record, the full result kept until the next phrase (`it`, a bare `save as`), the get step, "if it fails" on every step (`softly`, `try to`), the C-shaped log step, and "true when" for conditions (is true, has a value, has no value, works).
 
-### Phase 33: Data
+### Phase 33: Data (done)
 
 Tables (blank cells save nothing, special values are their own pills, headers along the top or down the side, a save-table step), long text literal by default with encoding settings, tests run once for each row of a table, and suites (each test run as its own clean test).
 

@@ -145,6 +145,7 @@ export default class PlayBlocksReporter implements Reporter {
       rootDir: this.#root,
       cwd: process.cwd(),
       argv: process.argv.slice(2),
+      ...(process.env.PLAYBLOCKS_SUITE ? { suite: process.env.PLAYBLOCKS_SUITE } : {}),
       git: g
         ? {
             commit: g.commit,

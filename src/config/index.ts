@@ -20,3 +20,4 @@ export {
   showConfig,
 } from './project.ts';
 export { runTests, summarize, type TestOptions, type TestSummary } from './runner.ts';
+export { runSuite, type SuiteDefinition, suiteDefinition, suiteGrep } from './suite.ts';

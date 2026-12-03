@@ -1,6 +1,6 @@
 // Reusable steps: sentences passed to pb(), parsed with PlayBlocks' own grammar and run
 // on Playwright locators inside test.step.
-export { expect, type StepFixtures, test } from './fixture.ts';
+export { eachRow, expect, longText, type StepFixtures, test } from './fixture.ts';
 export {
   actorKey,
   actorNames,

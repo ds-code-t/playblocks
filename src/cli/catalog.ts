@@ -27,6 +27,7 @@ export const PREFIX_OWNER: Record<string, string> = {
   doctor: 'cli',
   config: 'config',
   test: 'config',
+  suite: 'config',
   resolve: 'template',
   keys: 'template',
   template: 'template',

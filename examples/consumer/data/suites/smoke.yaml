@@ -1,0 +1,6 @@
+# A suite: tests picked by title, tag or folder (inside tests/). `npx playblocks suite.run smoke`
+# runs each one as its own clean test, recorded under one launch that names the suite.
+tests:
+  - get matches from text
+tags:
+  - '@smoke'

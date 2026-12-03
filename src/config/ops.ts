@@ -1,6 +1,7 @@
 import { defineOp, type OpDef } from '../registry/index.ts';
 import { showConfig } from './project.ts';
 import { runTests } from './runner.ts';
+import { runSuite, suiteDefinition, suiteGrep } from './suite.ts';
 
 export const configShow = defineOp({
   name: 'config.show',
@@ -43,4 +44,31 @@ export const testRun = defineOp({
   },
 });
 
-export const ops: OpDef[] = [configShow, testRun];
+export const suiteRun = defineOp({
+  name: 'suite.run',
+  summary: 'Run a suite (data/suites/<name>.yaml): each test on its own, grouped under one launch',
+  tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
+  params: {
+    name: { type: 'string', pos: 0, required: true, desc: 'the suite' },
+    project: { type: 'string' },
+    headed: { type: 'boolean' },
+    workers: { type: 'number' },
+  },
+  run(i: { name: string; project?: string; headed?: boolean; workers?: number }, ctx) {
+    const { name, ...rest } = i;
+    return runSuite(ctx.cwd, name, rest);
+  },
+});
+
+export const suiteShow = defineOp({
+  name: 'suite.show',
+  summary: 'Show what a suite picks and the filter it runs with',
+  tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  params: { name: { type: 'string', pos: 0, required: true, desc: 'the suite' } },
+  run(i: { name: string }, ctx) {
+    const d = suiteDefinition(ctx.cwd, i.name);
+    return { ...d, grep: suiteGrep(d) };
+  },
+});
+
+export const ops: OpDef[] = [configShow, testRun, suiteRun, suiteShow];

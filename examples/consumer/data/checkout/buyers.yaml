@@ -1,0 +1,5 @@
+# Rows for a test that runs once per row (tests/9-tables-and-rows.spec.ts).
+- name: Ada
+  plan: pro
+- name: Bo
+  plan: basic
