@@ -12,7 +12,8 @@
 //   C-shaped log container, which replaces the try block, and works(fn) is "true when it works".
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { expect, test as base, type TestInfo } from '@playwright/test';
-import { finishStep, step } from '../data/index.ts';
+import { currentScope, finishStep, step } from '../data/index.ts';
+import { type SettingsPatch, setSettings } from './settings.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { registerName } from '../template/index.ts';
@@ -185,6 +186,24 @@ export interface LogOptions {
   /** Keep its record under this name ({{name}} is true or false, {{name.$error.message}}). */
   name?: string;
   level?: 'info' | 'warn' | 'error';
+  /**
+   * What the block is (Dan, 2026-12-03, locked): a plain container (holds steps and passes its
+   * settings on; logs nothing itself unless done or failed are set), or a log at a level.
+   */
+  type?: 'container' | 'log' | 'trace' | 'debug' | 'info' | 'warn' | 'error';
+  /** Settings for every step inside: { phrasePause: 300, screenshots: 'never' }. */
+  settings?: SettingsPatch;
+  /** Take a screenshot captioned with the message when it starts (for the illustrated report). */
+  screenshot?: boolean;
+}
+
+type Level = 'trace' | 'debug' | 'info' | 'warn' | 'error';
+const levelOf = (o: LogOptions): Level =>
+  (o.type && o.type !== 'container' && o.type !== 'log' ? o.type : (o.level ?? 'info')) as Level;
+
+async function captioned(message: string): Promise<void> {
+  const { attachScreenshot, pageInFocus } = await import('./run.ts');
+  await attachScreenshot(pageInFocus(), `screenshot: ${message}`);
 }
 
 /**
@@ -194,25 +213,31 @@ export interface LogOptions {
  */
 export async function log(
   message: string,
-  fn?: (() => Promise<unknown>) | LogOptions['level'],
+  fn?: (() => Promise<unknown>) | LogOptions['level'] | LogOptions,
   opts: LogOptions = {},
 ): Promise<boolean> {
   if (typeof fn !== 'function') {
-    recordEvent({ type: 'log', msg: message, level: fn ?? opts.level ?? 'info' });
+    const o = typeof fn === 'object' ? fn : { ...opts, ...(fn ? { level: fn } : {}) };
+    recordEvent({ type: 'log', msg: message, level: levelOf(o) });
+    if (o.screenshot) await captioned(message);
     return true;
   }
+  const container = opts.type === 'container';
+  const level = levelOf(opts);
   let r: Guarded<unknown> = { ok: true, status: 'passed' };
   try {
     await step(message, async () => {
-      recordEvent({ type: 'log', msg: message, level: opts.level ?? 'info' });
+      if (opts.settings) setSettings(currentScope(), opts.settings);
+      if (!container) recordEvent({ type: 'log', msg: message, level });
+      if (opts.screenshot) await captioned(message);
       try {
         r = await guarded(opts.ifItFails ?? 'stop', fn);
       } catch (e) {
         r = { ok: false, status: 'failed', error: { message: (e as Error).message } };
         throw e;
       } finally {
-        if (r.ok && opts.done) recordEvent({ type: 'log', msg: opts.done, level: opts.level ?? 'info' });
-        if (!r.ok)
+        if (r.ok && opts.done) recordEvent({ type: 'log', msg: opts.done, level });
+        if (!r.ok && (!container || opts.failed))
           recordEvent({
             type: 'log',
             msg: `${opts.failed ?? `${message}: failed`}${r.error ? ` (${r.error.message})` : ''}`,

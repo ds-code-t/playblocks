@@ -172,6 +172,8 @@ export type FlowInput = Record<string, unknown> & {
 export interface FlowOptions extends StepOptions {
   /** The flow's own default values; the caller's map overrides or adds to them. */
   defaults?: Record<string, unknown>;
+  /** Settings for every step in the flow (the step library reads them): { phrasePause: 200 }. */
+  settings?: Record<string, unknown>;
 }
 
 /** Inside a flow: the caller's values, reachable only on purpose. */
@@ -191,10 +193,10 @@ export type Flow<R> = ((input?: FlowInput) => Promise<R>) & {
 
 const flows = new Map<string, Flow<unknown>>();
 const flowInputs = new AsyncLocalStorage<{ page?: unknown; parent: Scope }>();
-const flowHooks: ((input: FlowInput, scope: Scope) => void)[] = [];
+const flowHooks: ((input: FlowInput, scope: Scope, opts: FlowOptions) => void)[] = [];
 
 /** For the step library: be told when a flow starts, with its input and its sealed scope. */
-export function onFlowStart(fn: (input: FlowInput, scope: Scope) => void): void {
+export function onFlowStart(fn: (input: FlowInput, scope: Scope, opts: FlowOptions) => void): void {
   flowHooks.push(fn);
 }
 
@@ -257,7 +259,7 @@ export function flow<R>(
       step(
         name,
         () => {
-          for (const h of flowHooks) h(input, sealed);
+          for (const h of flowHooks) h(input, sealed, opts);
           return fn({ ...values, ...(input.page ? { page: input.page } : {}), parent });
         },
         stepOpts,

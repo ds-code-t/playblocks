@@ -43,6 +43,7 @@ export type Verb =
   | 'return'
   | 'get'
   | 'call'
+  | 'screenshot'
   | 'if'
   | 'elseif'
   | 'else'
@@ -237,6 +238,13 @@ export const VERBS: VerbSig[] = [
     slots: [{ slot: 'text', name: 'value' }],
     drivers: ['browser', 'desktop'],
     example: 'log "Order created"',
+  },
+  {
+    verb: 'screenshot',
+    words: ['take a screenshot'],
+    slots: [{ joiner: 'as' }, { slot: 'text', name: 'value' }],
+    drivers: ['browser', 'desktop'],
+    example: 'take a screenshot as "Cart before checkout"',
   },
   {
     verb: 'call',
@@ -1224,6 +1232,13 @@ function parseAction(raw: string): StepAction {
     throw new PbError('E_INPUT', 'say where to log in: log in to the "<name>" App', {
       fix: 'nothing assumes a default app',
     });
+  // A captioned screenshot (Dan, 2026-12-03, locked): the run's captioned screenshots make the
+  // illustrated report.
+  if ((m = new RegExp(`^take\\s+a\\s+screenshot(?:\\s+as\\s+${QV})?$`, 'i').exec(s)))
+    return {
+      verb: 'screenshot',
+      ...(m[1] !== undefined || m[2] !== undefined || m[3] !== undefined ? { value: qv(m, 1) } : {}),
+    };
   if ((m = new RegExp(`^log\\s+${QV}(?:\\s+as\\s+(trace|debug|info|warn|warning|error))?$`, 'i').exec(s)))
     return {
       verb: 'log',
@@ -1655,6 +1670,8 @@ export function writeAction(a: StepAction): string {
   }
   const body = ((): string => {
     switch (a.verb) {
+      case 'screenshot':
+        return `take a screenshot${a.value !== undefined ? ` as ${V(a.value)}` : ''}`;
       case 'if':
         return `if ${conditionText(a)}`;
       case 'elseif':
@@ -2141,6 +2158,8 @@ export const VERB_HELP: Record<string, string> = {
   open: 'Open a browser for a user ("in Alice\'s Browser").',
   context: 'Run the following steps inside a frame or region.',
   run: 'Run a named step or flow.',
+  screenshot:
+    'Take a screenshot with a caption; the captioned screenshots of a run make its illustrated report.',
   assert: 'Check something: an element state, a text, or two values compared.',
   save: 'Save a value under a name (history, one entry or a constant), to the step, test or run.',
   get: 'Collect matches, properties or query results from text, data or elements; each list is saved under its own name.',

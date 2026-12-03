@@ -1,0 +1,81 @@
+// Phase 44: the settings panel. The project's settings from the toolbar (written to
+// playblocks.settings.yaml); a block's own settings from its menu, with inherited values shown
+// faintly and where they come from; the log block's type.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { type Browser, chromium, type Page } from '@playwright/test';
+import { freshProject } from '../../scripts/testkit.ts';
+import { loadRegistry } from '../cli/index.ts';
+import { detectBrowsers } from '../config/index.ts';
+import { startWorkbench } from './index.ts';
+
+let browser: Browser;
+before(async () => {
+  const ch = detectBrowsers()[0];
+  browser = await chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
+});
+after(async () => {
+  await browser?.close();
+});
+
+const SPEC = `import { test, pb, log } from 'playblocks';
+
+test('p', async ({ page }) => {
+  await log('Quiet part', async () => {
+    await pb('click the "Next" Button');
+  }, { type: 'container', settings: { stepPause: 20 } });
+});
+`;
+
+const run = (page: Page, fn: string) => page.evaluate(`(() => { const ws = window.pbWorkspace; ${fn} })()`);
+const all = `ws.getTopBlocks(true).flatMap((t) => t.getDescendants(true))`;
+const first = (type: string) => `${all}.find((x) => x.type === '${type}')`;
+
+test('the settings panel: project and block settings, inherited values and their sources', async (t) => {
+  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'p.spec.ts': SPEC });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+  await page.click('[data-file="p.spec.ts"]');
+  await page.waitForSelector('body[data-opened="p.spec.ts"]');
+  assert.equal(await run(page, `return ${first('pb_log')}.getFieldValue('TYPE');`), 'container');
+
+  // The project's settings, from the toolbar.
+  await page.click('#settings');
+  await page.waitForSelector('#settings-dialog[open]');
+  assert.match(
+    (await page.getAttribute('[data-setting="phrasePause"]', 'placeholder')) ?? '',
+    /^50 \(default\)$/,
+  );
+  await page.fill('[data-setting="phrasePause"]', '120');
+  await page.click('#settings-ok');
+  await page.waitForFunction(() =>
+    /^Saved playblocks\.settings\.yaml/.test(document.querySelector('#status')!.textContent ?? ''),
+  );
+  assert.match(readFileSync(join(dir, 'playblocks.settings.yaml'), 'utf8'), /phrasePause: 120/);
+
+  // The step inside the container inherits from the project and from the container.
+  await run(page, `window.pbEditSettings(${all}.find((x) => x.type === 'pb_phrase'));`);
+  await page.waitForSelector('#settings-dialog[open]');
+  assert.match(
+    (await page.getAttribute('[data-setting="phrasePause"]', 'placeholder')) ?? '',
+    /^120 \(project\)$/,
+  );
+  assert.match(
+    (await page.getAttribute('[data-setting="stepPause"]', 'placeholder')) ?? '',
+    /^20 \(container "Quiet part"\)$/,
+  );
+  await page.selectOption('[data-setting="screenshots"]', 'never');
+  await page.click('#settings-ok');
+  await page.waitForFunction(() => !document.querySelector('#settings-dialog')!.hasAttribute('open'));
+  await page.click('#save');
+  await page.waitForFunction(() => /^Saved/.test(document.querySelector('#status')!.textContent ?? ''));
+  const out = readFileSync(join(dir, 'p.spec.ts'), 'utf8');
+  assert.match(out, /await pb\('click the "Next" Button', \{ settings: \{ screenshots: 'never' \} \}\);/);
+  assert.match(out, /\}, \{ type: 'container', settings: \{ stepPause: 20 \} \}\);/);
+});

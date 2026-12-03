@@ -1,0 +1,64 @@
+// Settings that cascade (Dan, 2026-12-03, locked): PlayBlocks' defaults, the project, a test or
+// flow, any block with steps inside, and a single step; the nearest one wins. Also the screenshot
+// phrase and the log block's type.
+import { expect } from '@playwright/test';
+import { log, pb, settings, test } from 'playblocks';
+
+test.beforeEach(async () => {
+  await pb('navigate to the "Kitchen" Page');
+});
+
+const names = (t: { attachments: { name: string }[] }, prefix: string) =>
+  t.attachments.filter((a) => a.name.startsWith(prefix)).map((a) => a.name);
+
+test('a screenshot after each page interaction by default, and captioned ones on request', async ({}, testInfo) => {
+  await pb('click the "More details" Button');
+  expect(names(testInfo, 'after: ')).toContain('after: click the "More details" Button');
+  await pb('take a screenshot as "Details open"');
+  expect(names(testInfo, 'screenshot: ')).toEqual(['screenshot: Details open']);
+  await log('Cart', { screenshot: true });
+  expect(names(testInfo, 'screenshot: ')).toEqual(['screenshot: Details open', 'screenshot: Cart']);
+});
+
+test('a container block passes its settings to the steps inside, and only to them', async ({}, testInfo) => {
+  const before = names(testInfo, 'after: ').length;
+  await log(
+    'Quiet part',
+    async () => {
+      await pb('click the "More details" Button');
+    },
+    { type: 'container', settings: { screenshots: 'never' } },
+  );
+  expect(names(testInfo, 'after: ').length).toBe(before);
+  await pb('click the "More details" Button');
+  expect(names(testInfo, 'after: ').length).toBe(before + 1);
+});
+
+test('a test sets its own settings; a step sets them back for itself', async ({}, testInfo) => {
+  settings({ screenshots: 'never', phrasePause: 300 });
+  const shots = names(testInfo, 'after: ').length; // the navigation in beforeEach
+  const t0 = Date.now();
+  await pb('click the "More details" Button, then click the "More details" Button');
+  expect(Date.now() - t0).toBeGreaterThanOrEqual(300);
+  expect(names(testInfo, 'after: ')).toHaveLength(shots);
+  await pb('click the "More details" Button', { settings: { screenshots: 'interactions' } });
+  expect(names(testInfo, 'after: ')).toHaveLength(shots + 1);
+  // The chained joiner skips the pause.
+  const t1 = Date.now();
+  await pb('click the "More details" Button; click the "More details" Button');
+  expect(Date.now() - t1).toBeLessThan(300);
+});
+
+test('focus: the normal joiner drops it after a text field, the chained joiner keeps it', async () => {
+  await pb('enter "Ada" into the "Full name" Textbox, then ensure the "Full name" Textbox is not focused');
+  await pb('enter "Ada" into the "Full name" Textbox; ensure the "Full name" Textbox is focused');
+  await pb('enter "Bo" into the "Full name" Textbox, then ensure the "Full name" Textbox is focused', {
+    settings: { focus: { normal: 'never' } },
+  });
+});
+
+test('wait time: a step can wait less', async () => {
+  const t0 = Date.now();
+  await expect(pb('click the "Never shown" Button', { settings: { waitTime: 400 } })).rejects.toThrow();
+  expect(Date.now() - t0).toBeLessThan(5000);
+});

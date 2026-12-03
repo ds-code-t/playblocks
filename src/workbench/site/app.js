@@ -1062,6 +1062,120 @@
   );
 
   /** The table editor: add, insert and remove rows and columns, flip the header, special values. */
+  // ---- the settings panel (Dan, 2026-12-03, locked): one panel, the same everywhere ----
+  // Defaults, the project's global settings, and any block with settings (a log or container
+  // block, a repeat, a step). It stays out of the way until opened: from the toolbar for the
+  // project, from a block's menu for that block. Inherited values show faintly with their source.
+  const SETTINGS_BLOCKS = ['pb_log', 'pb_repeat', 'pb_phrase', 'pb_step'];
+  const SETTING_ROWS = [
+    ['phrasePause', 'Pause between phrases (normal joiner), ms', 'number'],
+    ['chainedPause', 'Pause with the chained joiner ";", ms', 'number'],
+    ['stepPause', 'Pause between steps, ms', 'number'],
+    ['waitTime', 'Wait time for elements and checks, ms', 'number'],
+    ['conditionLook', 'How long a condition looks, ms', 'number'],
+    ['focus.normal', 'Normal joiner drops focus', ['never', 'text', 'any']],
+    ['focus.chained', 'Chained joiner drops focus', ['never', 'text', 'any']],
+    ['screenshots', 'Screenshots', ['interactions', 'waits', 'never']],
+  ];
+  const getPath = (o, k) => k.split('.').reduce((x, p) => (x == null ? undefined : x[p]), o);
+  function setPath(o, k, v) {
+    const [a, b] = k.split('.');
+    if (!b) {
+      if (v === undefined) delete o[a];
+      else o[a] = v;
+      return;
+    }
+    o[a] = { ...(o[a] ?? {}) };
+    if (v === undefined) delete o[a][b];
+    else o[a][b] = v;
+    if (!Object.keys(o[a]).length) delete o[a];
+  }
+  function blockTitle(b) {
+    if (b.type === 'pb_log') return `${b.getFieldValue('TYPE')} "${b.getFieldValue('MESSAGE')}"`;
+    if (b.type === 'pb_repeat') return 'the repeat block';
+    if (b.type === 'pb_test') return 'the test';
+    return 'this step';
+  }
+  /** What a block inherits: defaults, project, then each enclosing block with settings, outermost first. */
+  async function inherited(block) {
+    const [info] = await call('settings.show');
+    const out = {};
+    const from = {};
+    for (const [k] of SETTING_ROWS) {
+      const d = getPath(info.defaults, k);
+      if (d !== undefined) [out[k], from[k]] = [d, 'default'];
+      const p = getPath(info.project, k);
+      if (p !== undefined) [out[k], from[k]] = [p, 'project'];
+    }
+    const chain = [];
+    for (let x = block?.getSurroundParent(); x; x = x.getSurroundParent()) chain.unshift(x);
+    for (const x of chain) {
+      const st = window.pbBlocks.getData(x).settings;
+      if (!st) continue;
+      for (const [k] of SETTING_ROWS) {
+        const v = getPath(st, k);
+        if (v !== undefined) [out[k], from[k]] = [v, blockTitle(x)];
+      }
+    }
+    return { info, values: out, from };
+  }
+  async function editSettings(block) {
+    const { info, values, from } = await inherited(block);
+    // The project's own values when editing the project; the block's own when editing a block.
+    const own = structuredClone(
+      block ? (window.pbBlocks.getData(block).settings ?? {}) : (info.project ?? {}),
+    );
+    if (!block)
+      for (const [k] of SETTING_ROWS)
+        if (from[k] === 'project') [values[k], from[k]] = [getPath(info.defaults, k), 'default'];
+    $('#settings-title').textContent = block
+      ? `Settings for ${blockTitle(block)}`
+      : `Project settings (${info.file})`;
+    const help = (k) => info.help[k] ?? '';
+    const redraw = () =>
+      draw(
+        html`<table class="settings"><tbody>${SETTING_ROWS.map(([k, label, kind]) => {
+          const mine = getPath(own, k);
+          const faint = values[k] === undefined ? 'unset' : `${values[k]} (${from[k]})`;
+          return html`<tr><th>${label} <span class="info" title=${help(k)}>ⓘ</span></th><td>${
+            Array.isArray(kind)
+              ? html`<select data-setting=${k} @change=${(e) => {
+                  setPath(own, k, e.target.value || undefined);
+                  redraw();
+                }}><option value="" ?selected=${mine === undefined}>inherit: ${faint}</option>${kind.map(
+                  (o) => html`<option value=${o} ?selected=${mine === o}>${o}</option>`,
+                )}</select>`
+              : html`<input type="number" min="0" data-setting=${k} placeholder=${faint} .value=${live(mine === undefined ? '' : String(mine))} @input=${(
+                  e,
+                ) => setPath(own, k, e.target.value === '' ? undefined : Number(e.target.value))}>`
+          }</td><td class="muted">${mine === undefined ? `inherited from ${from[k] ?? 'nowhere'}` : 'set here'}</td></tr>`;
+        })}</tbody></table>`,
+        $('#settings-body'),
+      );
+    redraw();
+    $('#settings-dialog').showModal();
+    $('#settings-dialog').onclose = async () => {
+      if ($('#settings-dialog').returnValue !== 'ok') return;
+      if (!block) {
+        try {
+          await call('settings.set', { settings: own });
+          status(`Saved ${info.file}`);
+        } catch (e) {
+          status(e.message, true);
+        }
+        return;
+      }
+      const next = { ...window.pbBlocks.getData(block) };
+      if (Object.keys(own).length) next.settings = own;
+      else if (next.settings) next.settings = {};
+      window.pbBlocks.setData(block, next);
+      changed(block);
+    };
+  }
+  $('#settings').addEventListener('click', () => editSettings(null));
+  window.pbEditSettings = editSettings;
+  menu('pb_settings', 'Settings…', SETTINGS_BLOCKS, (b) => editSettings(b), 1);
+
   function editTable(b) {
     const d = window.pbBlocks.getData(b);
     let rows = window.pbBlocks.decodeRows(d.rows ?? [['name'], ['']]).map((r) => [...r]);

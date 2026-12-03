@@ -57,6 +57,7 @@ import {
   scan as scanTemplate,
 } from '../template/index.ts';
 import { compileQuery, hasPicture, locatePicture, registerEngine } from './pagequery.ts';
+import { currentSettings, type SettingsPatch, setSettings } from './settings.ts';
 import {
   listOf,
   parseSentence,
@@ -124,6 +125,8 @@ export interface PbOptions {
    * pb('save "{{users}}" as "users"', { with: { users: table([...]) } })
    */
   with?: Record<string, unknown>;
+  /** Settings for this step and everything nested under it (Dan, 2026-12-03): { phrasePause: 200 }. */
+  settings?: SettingsPatch;
 }
 
 const pages = new WeakMap<TestInfo, Page>();
@@ -155,8 +158,9 @@ registerSource('parent', (key) => {
   return p.get(key);
 });
 // A flow given a user on purpose acts as that user (otherwise the test's user).
-onFlowStart((input, scope) => {
+onFlowStart((input, scope, opts) => {
   if (typeof input.user === 'string' && input.user) setActor(info(), keyOf(input.user), scope);
+  if (opts.settings) setSettings(scope, opts.settings as SettingsPatch);
 });
 
 export function currentPage(): Page | undefined {
@@ -868,6 +872,11 @@ function applyUser(ctx: RunCtx): void {
 }
 
 /** Act in the browser in focus. */
+/** The page steps act on now: a flow's own, else the browser in focus, else the test's page. */
+export function pageInFocus(): Page | undefined {
+  return (flowPage() as Page | undefined) ?? focusedBrowser(info())?.current ?? currentPage();
+}
+
 function focusCtx(ctx: RunCtx): void {
   const s = focusedBrowser(ctx.ti);
   if (s && s !== ctx.session) {
@@ -1000,6 +1009,10 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
     }
   }
   if (a.verb === 'assert' && status === 'passed') r = true;
+  // Screenshots by the setting: after each page interaction (the default), also after waits, or never.
+  const shots = currentSettings().screenshots;
+  if (shots !== 'never' && (PAGE_VERBS.has(a.verb) || (shots === 'waits' && a.verb === 'wait')))
+    await attachScreenshot(ctx.page, `after: ${phraseText(a)}`);
   if (r === undefined && ELEMENT_VERBS.has(a.verb) && a.target && ctx.prev)
     r = { element: writeTarget(a.target), locator: String(ctx.prev) };
   setIt(r);
@@ -1015,8 +1028,6 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
 }
 
 /** Run every action of a plan in order; dialog phrases are armed before the actions they follow. */
-/** How long an inline if's check looks before it counts as false (a quick look, not a wait). */
-const CONDITION_LOOK_MS = 250;
 
 /** An inline if's condition: a value by its rule, or a check that passes or fails at once. */
 async function conditionHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
@@ -1035,7 +1046,8 @@ async function conditionHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
   }
   await preResolve(a.cond, ctx);
   try {
-    await runCheck({ ...a.cond, check: 'ensure' }, { ...ctx, timeout: CONDITION_LOOK_MS });
+    // A quick look, not a wait: the "condition look" setting (250 ms by default).
+    await runCheck({ ...a.cond, check: 'ensure' }, { ...ctx, timeout: currentSettings().conditionLook });
     return true;
   } catch (e) {
     // A failed check is a false condition; a broken one (an unknown category, a bad value) is an error.
@@ -1086,8 +1098,46 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       return r === null ? undefined : r;
     }
     result = await runPhrase(a, ctx, () => runAction(a, ctx));
+    await betweenPhrases(a, actions[i + 1], ctx);
   }
   return result;
+}
+
+const TEXT_VERBS = new Set(['enter', 'type', 'paste', 'overwrite', 'clear']);
+const PAGE_VERBS = new Set([...ELEMENT_VERBS, 'navigate', 'back', 'forward', 'reload', 'login']);
+
+/**
+ * The joiner between two phrases (Dan, 2026-12-03, locked): after a page interaction, the normal
+ * joiner leaves a short pause for the page to react and may drop focus (by default after text
+ * fields); the chained joiner (;) goes straight on and keeps focus. Both are settings.
+ */
+async function betweenPhrases(a: StepAction, next: StepAction | undefined, ctx: RunCtx): Promise<void> {
+  if (!next || !ctx.page || !PAGE_VERBS.has(a.verb)) return;
+  const st = currentSettings();
+  const rule = next.chained ? st.focus.chained : st.focus.normal;
+  if (typeof ctx.page.evaluate !== 'function') return;
+  if (rule === 'any' || (rule === 'text' && TEXT_VERBS.has(a.verb)))
+    await ctx.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.()).catch(() => {});
+  const pause = next.chained ? st.chainedPause : st.phrasePause;
+  if (pause > 0) await ctx.page.waitForTimeout(pause);
+}
+
+let shotN = 0;
+/**
+ * A screenshot attached to the test (jpeg, the visible page). name starts with "after: " for the
+ * automatic ones and "screenshot: " for a captioned one, which the illustrated report lists.
+ */
+export async function attachScreenshot(page: Page | undefined, name: string): Promise<boolean> {
+  const ti = info();
+  if (!ti || !page || typeof page.screenshot !== 'function' || page.isClosed?.()) return false;
+  try {
+    const file = ti.outputPath(`pb-shots/${String(++shotN).padStart(4, '0')}.jpg`);
+    await page.screenshot({ path: file, type: 'jpeg', quality: 60, timeout: 3000 });
+    await ti.attach(name, { path: file, contentType: 'image/jpeg' });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -1581,6 +1631,12 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       return;
     case 'assert':
       return runCheck(a, ctx);
+    case 'screenshot': {
+      // Always taken, whatever the screenshots setting: it was asked for.
+      const caption = a.value !== undefined ? text(a.value) : 'screenshot';
+      await attachScreenshot(page, `screenshot: ${caption}`);
+      return caption;
+    }
     case 'get':
       return runGet(a, ctx);
     case 'save':
@@ -1894,6 +1950,8 @@ export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknow
         sentence,
         () =>
           collecting.run(saved, async () => {
+            if (opts.settings) setSettings(data.scope, opts.settings);
+            if (opts.timeout === undefined) ctx.timeout = currentSettings().waitTime;
             for (const [k, v] of Object.entries(opts.with ?? {})) data.set(k, v);
             recordEvent({
               type: 'plan',
@@ -1928,6 +1986,9 @@ export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknow
   // the run step can run it again by name. What it returned is its $RETURN: {{createOrder}} on
   // its own gives it. Its record holds its status, its parent and its children.
   const status = outcome().soft > softBefore ? 'soft-failed' : 'passed';
+  // The pause between steps (a setting; none by default).
+  const gap = currentSettings().stepPause;
+  if (gap > 0) await new Promise((r) => setTimeout(r, gap));
   const done = {
     ...saved,
     ...(result === undefined ? {} : { $RETURN: result }),

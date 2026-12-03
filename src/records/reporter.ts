@@ -313,6 +313,11 @@ export default class PlayBlocksReporter implements Reporter {
       }
     }
 
+    // The illustrated report (Dan, 2026-12-03, locked): the test's captioned screenshots, in order.
+    const captioned = attachments.filter((a) => a.file && a.name.startsWith('screenshot: '));
+    if (captioned.length)
+      writeFileSync(join(dir, 'illustrated.html'), illustrated(test.title, result.status, captioned));
+
     const spec = this.#specText.get(test.location.file) ?? '';
     if (spec) writeFileSync(join(dir, 'spec.ts'), spec);
     const parent = /^\/\/ playblocks-branch-of: (\S+)/m.exec(spec)?.[1];
@@ -370,4 +375,26 @@ export default class PlayBlocksReporter implements Reporter {
     }
     this.#writeLaunch();
   }
+}
+
+const esc = (t: string) =>
+  t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** One self-contained page: the title, the status, then each captioned screenshot with its caption. */
+function illustrated(title: string, status: string, shots: { name: string; file?: string }[]): string {
+  const items = shots
+    .map(
+      (a, i) =>
+        `<figure><img src="${esc(a.file!)}" alt="${esc(a.name.slice(12))}"><figcaption>${i + 1}. ${esc(a.name.slice(12))}</figcaption></figure>`,
+    )
+    .join('\n');
+  return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;max-width:1000px;margin:2rem auto;padding:0 1rem;color:#222}
+figure{margin:0 0 2rem}img{max-width:100%;border:1px solid #ccc;border-radius:4px}figcaption{margin-top:.4rem;font-weight:600}
+.status{color:#666}</style></head>
+<body><h1>${esc(title)}</h1><p class="status">${esc(status)}</p>
+${items}
+</body></html>
+`;
 }

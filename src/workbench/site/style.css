@@ -619,3 +619,18 @@ table.grid td button {
     filter: drop-shadow(0 0 6px #e5484d) brightness(1.15);
   }
 }
+
+/* The settings panel: inherited values are faint, set values are plain. */
+table.settings th {
+  text-align: left;
+  font-weight: normal;
+  padding-right: 1rem;
+}
+table.settings input::placeholder,
+table.settings option[value=""] {
+  color: #999;
+}
+table.settings td.muted {
+  font-size: 0.85em;
+  padding-left: 0.6rem;
+}

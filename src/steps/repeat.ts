@@ -8,6 +8,8 @@ import { data, step } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { resolve, truthy } from '../template/index.ts';
 import { pb } from './run.ts';
+import { currentSettings, type SettingsPatch, setSettings } from './settings.ts';
+import { currentScope } from '../data/index.ts';
 
 /** A condition: a function (its value read by the false-values rule), a value ({{x}}), or a check phrase. */
 export type RepeatCondition = string | (() => unknown | Promise<unknown>);
@@ -29,12 +31,12 @@ export interface RepeatOptions {
   maxTime?: number | string;
   /** The step title in the report (default: what the slot says). */
   title?: string;
+  /** Settings for every step inside (Dan, 2026-12-03). */
+  settings?: SettingsPatch;
 }
 
 const MAX_PASSES = 1000;
 const MAX_TIME = 10 * 60_000;
-/** A condition check looks once, briefly, like an inline if's. */
-const LOOK_MS = 250;
 
 function ms(v: number | string | undefined, fallback: number): number {
   if (v === undefined) return fallback;
@@ -55,7 +57,8 @@ async function holds(c: RepeatCondition): Promise<boolean> {
   if (typeof c === 'function') return truthy(await c());
   const t = c.trim();
   if (/^\{\{[\s\S]*\}\}$/.test(t)) return truthy(resolve(t));
-  return pb.test(t, { timeout: LOOK_MS });
+  // A condition check looks once, briefly, like an inline if's (the "condition look" setting).
+  return pb.test(t, { timeout: currentSettings().conditionLook });
 }
 
 function slotText(o: RepeatOptions): string {
@@ -107,6 +110,7 @@ export async function repeat(
     return o.while !== undefined ? holds(o.while) : !(await holds(o.until!));
   };
   return step(title, async () => {
+    if (o.settings) setSettings(currentScope(), o.settings);
     let pass = 0;
     for (;;) {
       if (!bottom && !(await go())) break;

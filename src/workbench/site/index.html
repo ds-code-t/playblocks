@@ -19,6 +19,7 @@
     <button id="query" type="button">Query</button>
     <button id="build" type="button" title="Make a new step or function, saved into blocks/">New step…</button>
     <button id="map" type="button" title="The project as a map of tests and flows">Map</button>
+    <button id="settings" type="button" title="The project's settings: pauses, focus, wait times, screenshots">Settings</button>
     <button id="log" type="button" disabled title="Show the last run on the blocks: off, templates, resolved values">Log: off</button>
     <select id="log-run" hidden title="The run the log view shows"></select>
     <select id="log-compare" hidden title="Compare with another run: what changed is marked"></select>
@@ -88,6 +89,10 @@
 <dialog id="table-dialog"><form method="dialog"><h3>Table</h3>
   <div id="table-body"></div>
   <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok" id="table-ok">OK</button></menu></form></dialog>
+<dialog id="settings-dialog"><form method="dialog"><h3 id="settings-title">Settings</h3>
+  <p class="muted">The nearest setting wins: PlayBlocks' defaults, the project, then each block around this one, then the block itself. Inherited values are shown faintly, with where they come from; clear a field to inherit again.</p>
+  <div id="settings-body"></div>
+  <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok" id="settings-ok">OK</button></menu></form></dialog>
 <dialog id="pill-dialog"><form method="dialog"><h3>Value</h3>
   <div id="pill-body"></div>
   <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok" id="pill-ok">OK</button></menu></form></dialog>

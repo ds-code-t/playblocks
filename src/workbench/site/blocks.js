@@ -141,8 +141,21 @@ window.pbBlocks = (() => {
     },
     {
       type: 'pb_log',
-      message0: 'log %1 when done %2 if it fails %3',
+      message0: '%1 %2 when done %3 if it fails %4',
       args0: [
+        {
+          type: 'field_dropdown',
+          name: 'TYPE',
+          options: [
+            ['log', 'log'],
+            ['container', 'container'],
+            ['trace', 'trace'],
+            ['debug', 'debug'],
+            ['info', 'info'],
+            ['warning', 'warn'],
+            ['error', 'error'],
+          ],
+        },
         { type: 'field_input', name: 'MESSAGE', text: 'Checking out' },
         { type: 'field_input', name: 'DONE', text: '' },
         { type: 'field_input', name: 'FAILED', text: '' },
@@ -218,7 +231,7 @@ window.pbBlocks = (() => {
     pb_if: 'Run the steps inside only when the condition holds; else the other ones.',
     pb_data: 'A value written in the spec (JSON, XML or YAML): right-click to edit it.',
     pb_log:
-      'A log container: steps inside it, a message when it starts, one when it finishes and one if it fails. It gives back true or false; right-click for "if it fails".',
+      'A log block: steps inside it, a message when it starts, one when it finishes and one if it fails; the type picks a level, or "container" (no messages: it holds steps and passes its settings to them). It gives back true or false. Right-click: "if it fails", Settings…',
     pb_table:
       'A table saved by the normal save rules (each row one entry). A blank cell saves nothing; null and empty text are special values. Right-click: Edit table…',
   };
@@ -1311,6 +1324,7 @@ window.pbBlocks = (() => {
       case 'step':
         extra.ifItFails = m.ifItFails;
         extra.opts = m.opts;
+        if (m.settings) extra.settings = m.settings;
         if (phrase) {
           b.loadExtraState({ actions: phrase.actions, joins: phrase.raw?.joins ?? [] });
           extra.sentence = m.sentence;
@@ -1353,11 +1367,15 @@ window.pbBlocks = (() => {
         if (m.extra) extra.extra = m.extra;
         if (m.params) extra.params = m.params;
         if (m.saveAs) extra.saveAs = m.saveAs;
+        if (m.settings) extra.settings = m.settings;
         break;
       case 'log':
+        b.setFieldValue(m.type ?? 'log', 'TYPE');
         b.setFieldValue(m.message, 'MESSAGE');
         b.setFieldValue(m.done ?? '', 'DONE');
         b.setFieldValue(m.failed ?? '', 'FAILED');
+        if (m.settings) extra.settings = m.settings;
+        if (m.screenshot) extra.screenshot = true;
         extra.ifItFails = m.ifItFails;
         extra.name = m.name;
         extra.saveAs = m.saveAs;
@@ -1435,6 +1453,7 @@ window.pbBlocks = (() => {
           ...(d.saveAs ? { saveAs: d.saveAs } : {}),
           ...(d.ifItFails ? { ifItFails: d.ifItFails } : {}),
           ...(d.opts ? { opts: d.opts } : {}),
+          ...(d.settings ? { settings: d.settings } : {}),
           phrase: {
             actions: d.phrase?.actions ?? [],
             raw: d.phrase?.raw ?? { phrases: [], joins: [] },
@@ -1450,6 +1469,7 @@ window.pbBlocks = (() => {
           ...(f('SAVEAS') ? { saveAs: f('SAVEAS') } : {}),
           ...(d.ifItFails ? { ifItFails: d.ifItFails } : {}),
           ...(d.opts ? { opts: d.opts } : {}),
+          ...(d.settings ? { settings: d.settings } : {}),
         });
       case 'pb_group':
         return keep({
@@ -1487,12 +1507,16 @@ window.pbBlocks = (() => {
           ...(d.extra ? { extra: d.extra } : {}),
           ...(d.params ? { params: d.params } : {}),
           ...(d.saveAs ? { saveAs: d.saveAs } : {}),
+          ...(d.settings ? { settings: d.settings } : {}),
           body: body(),
         });
       case 'pb_log':
         return keep({
           kind: 'log',
           message: f('MESSAGE'),
+          ...(f('TYPE') !== 'log' ? { type: f('TYPE') } : {}),
+          ...(d.screenshot ? { screenshot: true } : {}),
+          ...(d.settings ? { settings: d.settings } : {}),
           ...(f('DONE') ? { done: f('DONE') } : {}),
           ...(f('FAILED') ? { failed: f('FAILED') } : {}),
           ...(d.ifItFails ? { ifItFails: d.ifItFails } : {}),

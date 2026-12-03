@@ -43,3 +43,10 @@ The Workbench: build, debug, investigate, collaborate on, and teach tests. It on
 ## The agent drives the Workbench window (Phase 38)
 
 While it talks with the person, an agent changes what the Workbench window shows, and waits until it has: `wb.open <file>`, `wb.view blocks|code|log|log-templates [--run <launch>]`, `wb.select <text or #n>` (selects, scrolls to and flashes a block), `wb.dashboard [--text … --status … --tag … --entity … --error … --launch … --run … --view timeline] [--close]` (the dashboard in a panel beside the blocks), `wb.query <query>` (the query builder with counts from the session), and `wb.state` (what the window shows now). With no Workbench window open, each one fails after 15 seconds and says so.
+
+## Repeat, settings and the log block's type (Phases 42 to 44)
+
+- New if blocks start on "true when: is true"; an if read from code without a wrapper stays "as written". Pills have a "True or false" choice (is true, has a value, has no value, as written).
+- The repeat block: its slot (times, while, until; a value or a check) sits at the top or the bottom ("checked at the top / at the bottom" moves the row). It writes `await repeat(...)`.
+- The log block has a type: log, container, or a level.
+- Settings (toolbar for the project; "Settings…" on a log, repeat or step block): one row per setting, inherited values faint with where they come from, cleared fields inherit again. The project's settings go to `playblocks.settings.yaml`; a block's go into its code (`settings: { ... }`).

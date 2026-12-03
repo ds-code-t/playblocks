@@ -34,6 +34,20 @@ export { blocksDir, defineFunction, FUNCTION_DEFS, type FunctionDef, loadBlocks 
 export { ops } from './ops.ts';
 export { type RepeatCondition, type RepeatOptions, repeat } from './repeat.ts';
 export {
+  currentSettings,
+  type FocusRule,
+  projectSettings,
+  SETTINGS_DEFAULTS,
+  SETTINGS_FILE,
+  SETTINGS_HELP,
+  type Settings,
+  type SettingsPatch,
+  settings,
+  settingsWithSources,
+  setSettings,
+  writeProjectSettings,
+} from './settings.ts';
+export {
   always,
   guarded,
   type IfItFails,

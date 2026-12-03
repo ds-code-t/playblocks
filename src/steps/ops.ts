@@ -5,6 +5,14 @@ import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
 import { FUNCTION_DEFS } from './blocks.ts';
 import { STEP_DEFS } from './run.ts';
 import { loadActorFiles, loadSelectorFiles } from './session.ts';
+import {
+  projectSettings,
+  SETTINGS_DEFAULTS,
+  SETTINGS_FILE,
+  SETTINGS_HELP,
+  type SettingsPatch,
+  writeProjectSettings,
+} from './settings.ts';
 
 export const parseOp = defineOp({
   name: 'parse',
@@ -69,4 +77,28 @@ export const writeOp = defineOp({
   },
 });
 
-export const ops: OpDef[] = [parseOp, phrasesOp, schemaOp, writeOp];
+export const settingsShowOp = defineOp({
+  name: 'settings.show',
+  summary:
+    "PlayBlocks' default settings, the project's global settings, and help for each (the settings panel)",
+  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  run: (_i, ctx) => ({
+    defaults: SETTINGS_DEFAULTS,
+    project: projectSettings(ctx.cwd),
+    file: SETTINGS_FILE,
+    help: SETTINGS_HELP,
+  }),
+});
+
+export const settingsSetOp = defineOp({
+  name: 'settings.set',
+  summary: `Write the project's global settings (${SETTINGS_FILE}); the whole map, as the panel shows it`,
+  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
+  params: { settings: { type: 'json', required: true, pos: 0 } },
+  run: (i: { settings: SettingsPatch }, ctx) => {
+    writeProjectSettings(i.settings, ctx.cwd);
+    return { file: SETTINGS_FILE, project: projectSettings(ctx.cwd) };
+  },
+});
+
+export const ops: OpDef[] = [parseOp, phrasesOp, schemaOp, writeOp, settingsShowOp, settingsSetOp];

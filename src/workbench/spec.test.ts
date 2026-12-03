@@ -311,3 +311,49 @@ test('r', async () => {
     /const n = await repeat\(\{ while: 'the "Done" Text is visible', counter: 'round', max: 20 \}, async \(\{ round \}\) => \{/,
   );
 });
+
+test('settings on steps, log blocks and repeats: read from code and written back (Dan, 2026-12-03)', () => {
+  const src = `import { test, pb, log, repeat } from 'playblocks';
+
+test('s', async () => {
+  await pb('click the "A" Button', { name: 'a', settings: { phrasePause: 200 } });
+  await log('Quiet', async () => {
+    await pb('click the "B" Button');
+  }, { type: 'container', settings: { screenshots: 'never', focus: { normal: 'any' } } });
+  await repeat({ times: 2, settings: { stepPause: 10 } }, async () => {
+    await pb('click the "C" Button');
+  });
+});
+`;
+  const m = parseSpec(src);
+  assert.equal(emitSpec(m), src);
+  const t = m.blocks.find((b) => b.kind === 'test') as Extract<Block, { kind: 'test' }>;
+  const [st, lg, rp] = t.body.filter((b) => b.kind !== 'code') as [
+    Extract<Block, { kind: 'step' }>,
+    Extract<Block, { kind: 'log' }>,
+    Extract<Block, { kind: 'repeat' }>,
+  ];
+  assert.deepEqual(st.settings, { phrasePause: 200 });
+  assert.deepEqual([lg.type, lg.settings], ['container', { screenshots: 'never', focus: { normal: 'any' } }]);
+  assert.deepEqual(rp.settings, { stepPause: 10 });
+  st.settings = { phrasePause: 300, waitTime: 500 };
+  lg.settings = {};
+  delete rp.settings;
+  const out = emitSpec(m);
+  assert.match(
+    out,
+    /await pb\('click the "A" Button', \{ name: 'a', settings: \{ phrasePause: 300, waitTime: 500 \} \}\);/,
+  );
+  assert.match(out, /\}, \{ type: 'container' \}\);/);
+  assert.match(out, /await repeat\(2, async/);
+  // A step without options gains them; removing the only setting removes the options.
+  const one = parseSpec(`await pb('click the "A" Button');\n`);
+  (one.blocks[0] as Extract<Block, { kind: 'step' }>).settings = { screenshots: 'never' };
+  assert.equal(
+    emitSpec(one).trimStart(),
+    `await pb('click the "A" Button', { settings: { screenshots: 'never' } });\n`,
+  );
+  const two = parseSpec(`await pb('click the "A" Button', { settings: { screenshots: 'never' } });\n`);
+  (two.blocks[0] as Extract<Block, { kind: 'step' }>).settings = {};
+  assert.equal(emitSpec(two).trimStart(), `await pb('click the "A" Button');\n`);
+});

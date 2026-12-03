@@ -28,6 +28,8 @@ export type Block =
       ifItFails?: 'soft' | 'ignore';
       /** The options object after the sentence ({ name: 'x', timeout: 300 }), kept as written. */
       opts?: string;
+      /** Its settings (read from opts; the settings panel edits them). */
+      settings?: Record<string, unknown>;
       /** Set when the sentence is a built-in phrase step: its actions and raw text (spec.open). */
       phrase?: { actions: unknown[]; raw: { phrases: string[]; joins: string[] }; edited?: unknown[] };
       /** Set when the sentence is not a built-in phrase step: why (it opens as a custom step). */
@@ -37,6 +39,10 @@ export type Block =
   | (Container & {
       kind: 'log';
       message: string;
+      /** container, or a level (trace, debug, info, warn, error); unset is a plain log. */
+      type?: string;
+      screenshot?: boolean;
+      settings?: Record<string, unknown>;
       done?: string;
       failed?: string;
       ifItFails?: 'soft' | 'ignore';
@@ -77,6 +83,7 @@ export type Block =
       /** The callback's parameters as written ({ pass }). */
       params?: string;
       saveAs?: string;
+      settings?: Record<string, unknown>;
     })
   | (Container & { kind: 'if'; cond: string; else?: Block[]; elseHead?: string; elseTail?: string })
   | (Base & { kind: 'data'; name: string; format: 'json' | 'xml' | 'yaml'; text: string; exported?: boolean })
@@ -354,7 +361,7 @@ const RE = {
   log: new RegExp(
     String.raw`^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+log\(\s*${STR}\s*,\s*async\s*\(\s*\)\s*=>\s*\{`,
   ),
-  closeLog: /^\}\s*(?:,\s*(\{[^{}]*\})\s*)?\)\s*;?\s*$/,
+  closeLog: /^\}\s*(?:,\s*(\{[\s\S]*\})\s*)?\)\s*;?\s*$/,
   closeTest: /^\}\s*\)\s*;?\s*$/,
   data: /^(export\s+)?const\s+(\w+)\s*=\s*([[{][\s\S]*[\]}])\s*;?\s*$/,
   xml: /^(export\s+)?const\s+(\w+)\s*=\s*`(\s*<[^`]*)`\s*;?\s*$/,
@@ -392,6 +399,7 @@ function stepCall(code: string): Extract<Block, { kind: 'step' }> | undefined {
     ...(m[1] ? { saveAs: m[1] } : {}),
     ...(ifItFails ? { ifItFails } : {}),
     ...(opts ? { opts } : {}),
+    ...(settingsIn(opts) ? { settings: settingsIn(opts) } : {}),
   };
 }
 
@@ -449,22 +457,146 @@ function tableCall(code: string): Extract<Block, { kind: 'table' }> | undefined 
   }
 }
 
-/** The log container's options: done, failed, ifItFails and name, each a plain string. */
+type Lit = {
+  type: string;
+  value?: unknown;
+  properties?: Lit[];
+  key?: Lit & { name?: string };
+  elements?: Lit[];
+  start?: number;
+  end?: number;
+  argument?: Lit;
+  operator?: string;
+};
+
+/** A literal written in code ({ a: 1, b: 'x', c: { d: true } }) as data; throws on anything else. */
+function fromLiteral(n: Lit): unknown {
+  switch (n.type) {
+    case 'StringLiteral':
+    case 'NumericLiteral':
+    case 'BooleanLiteral':
+      return n.value;
+    case 'NullLiteral':
+      return null;
+    case 'UnaryExpression':
+      if (n.operator === '-' && n.argument?.type === 'NumericLiteral') return -(n.argument.value as number);
+      break;
+    case 'ArrayExpression':
+      return (n.elements ?? []).map(fromLiteral);
+    case 'ObjectExpression': {
+      const out: Record<string, unknown> = {};
+      for (const p of n.properties ?? []) {
+        if (p.type !== 'ObjectProperty' || !p.key) throw new Error('not a literal');
+        out[(p.key.name ?? p.key.value) as string] = fromLiteral(p.value as unknown as Lit);
+      }
+      return out;
+    }
+  }
+  throw new Error('not a literal');
+}
+
+/** Data written as a code literal, the way a person would: { phrasePause: 200, focus: { normal: 'never' } }. */
+export function toLiteral(v: unknown): string {
+  if (v === null || v === undefined) return 'null';
+  if (typeof v === 'string') return quote(v);
+  if (typeof v !== 'object') return String(v);
+  if (Array.isArray(v)) return `[${v.map(toLiteral).join(', ')}]`;
+  const parts = Object.entries(v).map(
+    ([k, x]) => `${/^[A-Za-z_$][\w$]*$/.test(k) ? k : quote(k)}: ${toLiteral(x)}`,
+  );
+  return parts.length ? `{ ${parts.join(', ')} }` : '{}';
+}
+
+/** The properties of an object literal written in code: key -> [value start, value end, property start, end]. */
+function objectProps(
+  text: string,
+): Map<string, { value: Lit; vs: number; ve: number; ps: number; pe: number }> | undefined {
+  let n: Lit;
+  try {
+    n = parseExpression(text) as unknown as Lit;
+  } catch {
+    return undefined;
+  }
+  if (n.type !== 'ObjectExpression') return undefined;
+  const out = new Map<string, { value: Lit; vs: number; ve: number; ps: number; pe: number }>();
+  for (const p of n.properties ?? []) {
+    if (p.type !== 'ObjectProperty' || !p.key) return undefined;
+    const v = (p as unknown as { value: Lit }).value;
+    out.set((p.key.name ?? p.key.value) as string, {
+      value: v,
+      vs: v.start!,
+      ve: v.end!,
+      ps: p.start!,
+      pe: p.end!,
+    });
+  }
+  return out;
+}
+
+/** The settings literal inside an options object, if it has one. */
+function settingsIn(opts: string | undefined): Record<string, unknown> | undefined {
+  const s = opts ? objectProps(opts)?.get('settings') : undefined;
+  if (!s) return undefined;
+  try {
+    return fromLiteral(s.value) as Record<string, unknown>;
+  } catch {
+    return undefined;
+  }
+}
+
+/** opts with its settings property replaced, added, or removed (empty settings). */
+function withSettings(
+  opts: string | undefined,
+  settings: Record<string, unknown> | undefined,
+): string | undefined {
+  const has = settings && Object.keys(settings).length;
+  const props = opts ? objectProps(opts) : undefined;
+  if (!opts || !props) return has ? `{ settings: ${toLiteral(settings)} }` : opts;
+  const cur = props.get('settings');
+  if (cur) {
+    if (has) return opts.slice(0, cur.vs) + toLiteral(settings) + opts.slice(cur.ve);
+    // Remove the property and one comma next to it.
+    let a = cur.ps;
+    let b = cur.pe;
+    const after = /^\s*,\s*/.exec(opts.slice(b));
+    if (after) b += after[0].length;
+    else {
+      const before = /,\s*$/.exec(opts.slice(0, a));
+      if (before) a -= before[0].length;
+    }
+    const out = opts.slice(0, a) + opts.slice(b);
+    return /^\{\s*\}$/.test(out) ? undefined : out;
+  }
+  if (!has) return opts;
+  const inner = opts.slice(1).trimStart();
+  return `{ settings: ${toLiteral(settings)}${inner.startsWith('}') ? ' ' : ', '}${inner}`;
+}
+
+/**
+ * The log container's options: done, failed, ifItFails, name and type (text), screenshot (true or
+ * false) and settings (a literal). Anything else keeps the whole call as code.
+ */
 function logOptions(text: string | undefined): Partial<Extract<Block, { kind: 'log' }>> | undefined {
   if (!text) return {};
-  const out: Record<string, string> = {};
-  const body = text.trim().slice(1, -1).trim();
-  if (!body) return {};
-  const re = new RegExp(String.raw`^\s*(done|failed|ifItFails|name)\s*:\s*${STR}\s*(?:,|$)`);
-  let rest = body;
-  while (rest.trim()) {
-    const m = re.exec(rest);
-    if (!m) return undefined;
-    out[m[1]] = unquote(m[2]);
-    rest = rest.slice(m[0].length);
+  const props = objectProps(text.trim());
+  if (!props) return undefined;
+  const out: Record<string, unknown> = {};
+  for (const [k, p] of props) {
+    let v: unknown;
+    try {
+      v = fromLiteral(p.value);
+    } catch {
+      return undefined;
+    }
+    if (['done', 'failed', 'ifItFails', 'name', 'type'].includes(k) && typeof v === 'string') out[k] = v;
+    else if (k === 'screenshot' && typeof v === 'boolean') out[k] = v;
+    else if (k === 'settings' && v && typeof v === 'object' && !Array.isArray(v)) out[k] = v;
+    else return undefined;
   }
   if (out.ifItFails === 'stop') delete out.ifItFails;
-  else if (out.ifItFails && !['soft', 'ignore'].includes(out.ifItFails)) return undefined;
+  else if (out.ifItFails && !['soft', 'ignore'].includes(out.ifItFails as string)) return undefined;
+  if (out.type === 'log') delete out.type;
+  if (out.screenshot === false) delete out.screenshot;
   return out as Partial<Extract<Block, { kind: 'log' }>>;
 }
 
@@ -473,7 +605,9 @@ const REPEAT_HEAD = /^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+repeat\(/;
 /** await repeat(SLOT, async (params) => { ... }) -> the slot's parts, or undefined. */
 function repeatSlot(
   arg: string,
-): Pick<Extract<Block, { kind: 'repeat' }>, 'slot' | 'value' | 'bottom' | 'counter' | 'extra'> | undefined {
+):
+  | Pick<Extract<Block, { kind: 'repeat' }>, 'slot' | 'value' | 'bottom' | 'counter' | 'extra' | 'settings'>
+  | undefined {
   const a = arg.trim();
   if (!a.startsWith('{')) return { slot: 'times', value: a };
   if (matchBracket(a, 0) !== a.length - 1) return undefined;
@@ -485,14 +619,22 @@ function repeatSlot(
       if (part.trim()) return undefined;
       continue;
     }
-    if (['times', 'while', 'until', 'check', 'counter'].includes(m[1])) out[m[1]] = m[2];
+    if (['times', 'while', 'until', 'check', 'counter', 'settings'].includes(m[1])) out[m[1]] = m[2];
     else extra.push(`${m[1]}: ${m[2]}`);
   }
   const kinds = ['times', 'while', 'until'].filter((k) => k in out);
   if (kinds.length !== 1) return undefined;
   if (out.check && !/^['"](top|bottom)['"]$/.test(out.check)) return undefined;
   if (out.counter && !/^(['"])\w+\1$/.test(out.counter)) return undefined;
+  let settings: Record<string, unknown> | undefined;
+  if (out.settings)
+    try {
+      settings = fromLiteral(parseExpression(out.settings) as unknown as Lit) as Record<string, unknown>;
+    } catch {
+      return undefined;
+    }
   return {
+    ...(settings ? { settings } : {}),
     slot: kinds[0] as 'times',
     value: out[kinds[0]],
     ...(out.check?.includes('bottom') ? { bottom: true } : {}),
@@ -888,7 +1030,13 @@ export function emitBlock(b: Block, depth: number): string {
   switch (b.kind) {
     case 'step': {
       const pre = b.ifItFails === 'soft' ? 'softly ' : b.ifItFails === 'ignore' ? 'try to ' : '';
-      return `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await pb(${quote(pre + b.sentence)}${b.opts ? `, ${b.opts}` : ''});`;
+      {
+        const opts =
+          JSON.stringify(b.settings ?? {}) === JSON.stringify(settingsIn(b.opts) ?? {})
+            ? b.opts
+            : withSettings(b.opts, b.settings);
+        return `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await pb(${quote(pre + b.sentence)}${opts ? `, ${opts}` : ''});`;
+      }
     }
     case 'table': {
       const cell = (v: unknown) => (v === undefined ? '' : JSON.stringify(v));
@@ -924,10 +1072,13 @@ export function emitBlock(b: Block, depth: number): string {
         ? c.head
         : `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await log(${quote(b.message)}, async () => {`;
       const o = [
+        b.type ? `type: ${quote(b.type)}` : '',
         b.done ? `done: ${quote(b.done)}` : '',
         b.failed ? `failed: ${quote(b.failed)}` : '',
         b.ifItFails ? `ifItFails: '${b.ifItFails}'` : '',
         b.name ? `name: ${quote(b.name)}` : '',
+        b.screenshot ? 'screenshot: true' : '',
+        b.settings && Object.keys(b.settings).length ? `settings: ${toLiteral(b.settings)}` : '',
       ].filter(Boolean);
       const close = keepFrame ? c.close : `}${o.length ? `, { ${o.join(', ')} }` : ''});`;
       return `${head}${inner}${tail}${close}`;
@@ -937,6 +1088,7 @@ export function emitBlock(b: Block, depth: number): string {
         b.bottom ? `check: 'bottom'` : '',
         b.counter && b.counter !== 'pass' ? `counter: ${quote(b.counter)}` : '',
         b.extra ?? '',
+        b.settings && Object.keys(b.settings).length ? `settings: ${toLiteral(b.settings)}` : '',
       ].filter(Boolean);
       const slot =
         b.slot === 'times' && !opts.length ? b.value : `{ ${[`${b.slot}: ${b.value}`, ...opts].join(', ')} }`;
