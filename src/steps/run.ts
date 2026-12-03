@@ -9,6 +9,8 @@ import {
   test as base,
 } from '@playwright/test';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { loadBlocks } from './blocks.ts';
+import { hardFail, isSoft, outcome, skipping, softFail, softly } from './outcome.ts';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -30,7 +32,14 @@ import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { resolve, resolveDeep, rootNames, runQuery, scan as scanTemplate } from '../template/index.ts';
 import { compileQuery, hasPicture, locatePicture, registerEngine } from './pagequery.ts';
-import { parseSentence, registerSentence, type StepAction, type Target } from './grammar.ts';
+import {
+  listOf,
+  parseSentence,
+  registerSentence,
+  type StepAction,
+  type Target,
+  writeAction,
+} from './grammar.ts';
 
 import {
   type StepMode,
@@ -384,14 +393,70 @@ export interface StepContext {
  * { override: true } is given. Example:
  *   defineStep(/log in as "(.+)"/, async ({ page }, user) => { ... });
  */
+/** A typed slot of a project step (Dan, 2026-12-02): the Workbench builds its field from this. */
+export interface SlotDef {
+  type: 'text' | 'number' | 'boolean' | 'choice' | 'colour' | 'element' | 'key' | 'date';
+  help?: string;
+  /** choice: the values the dropdown offers. */
+  values?: string[];
+}
+
+export interface StepDef {
+  help?: string;
+  slots?: Record<string, SlotDef>;
+  override?: boolean;
+}
+
+/** Every project step's sentence, help and typed slots (for the schema, the Workbench and agents). */
+export const STEP_DEFS = new Map<string, { sentence: string } & StepDef>();
+
+/**
+ * Add a project sentence. The pattern is a sentence with {named} slots, each a quoted value when
+ * written (defineStep('set the {theme} theme', { slots: { theme: { type: 'choice', values: [...] } } }, fn)),
+ * or a regular expression. A sentence that also matches a built-in step is an error unless
+ * { override: true } is given.
+ */
 export function defineStep(
-  pattern: RegExp,
-  fn: (ctx: StepContext, ...args: string[]) => unknown,
-  opts: { override?: boolean } = {},
+  pattern: RegExp | string,
+  fnOrDef: ((ctx: StepContext, ...args: string[]) => unknown) | StepDef,
+  fnOrOpts?: ((ctx: StepContext, ...args: string[]) => unknown) | { override?: boolean },
 ): void {
-  const name = `custom:${pattern.source}`;
-  registerSentence(name, pattern, opts);
-  handlers.set(name, fn);
+  const def: StepDef = typeof fnOrDef === 'function' ? ((fnOrOpts as StepDef) ?? {}) : fnOrDef;
+  const fn = (typeof fnOrDef === 'function' ? fnOrDef : fnOrOpts) as (
+    ctx: StepContext,
+    ...args: string[]
+  ) => unknown;
+  if (typeof fn !== 'function')
+    throw new PbError('E_INPUT', 'defineStep needs the function that runs the step');
+  const re =
+    typeof pattern === 'string'
+      ? new RegExp(
+          `^${pattern
+            .split(/(\{\w+\})/)
+            .map((part) =>
+              /^\{\w+\}$/.test(part)
+                ? `(?:"((?:\\\\.|[^"\\\\])*)"|'((?:\\\\.|[^'\\\\])*)')`
+                : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'),
+            )
+            .join('')}$`,
+          'i',
+        )
+      : pattern;
+  const name = `custom:${re.source}`;
+  registerSentence(name, re, { override: def.override });
+  // A string pattern's slots each capture double or single quotes: pass one value per slot.
+  const slots = typeof pattern === 'string' ? (pattern.match(/\{\w+\}/g) ?? []).length : 0;
+  handlers.set(
+    name,
+    slots
+      ? (ctx: StepContext, ...args: string[]) => {
+          const vals: string[] = [];
+          for (let i = 0; i < slots; i++) vals.push(args[2 * i] ?? args[2 * i + 1] ?? '');
+          return fn(ctx, ...vals);
+        }
+      : fn,
+  );
+  if (typeof pattern === 'string') STEP_DEFS.set(name, { sentence: pattern, ...def });
 }
 
 /** Normalize key names a person types (enter -> Enter, ctrl+a -> Control+a). */
@@ -436,15 +501,49 @@ export function keyName(k: string): string {
 /** A key sequence: "Control+A Backspace" presses two chords in turn. */
 const keySeq = (v: string) => (/^\s*$/.test(v) ? [' '] : v.trim().split(/\s+/).map(keyName));
 
-function compare(op: StepAction['op'], left: unknown, right: unknown, numeric: boolean): boolean {
+/**
+ * Text as a compare mode sees it (Dan, 2026-12-02): normal cleans up spaces (odd spaces made plain,
+ * runs collapsed, ends trimmed) and keeps case; ignore-case also folds case; exact changes nothing;
+ * letters keeps letters only. Text with a line break inside keeps its breaks (CRLF made LF, ends
+ * trimmed, inner spaces kept).
+ */
+export function compareText(v: unknown, mode: StepAction['compare'], multiline = false): string {
+  const t = v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+  if (mode === 'exact') return t;
+  if (mode === 'letters') return t.replace(/[^\p{L}]+/gu, '');
+  const lines = multiline || /\S[\r\n]+\S/.test(t.trim());
+  const n = lines
+    ? t.replace(/\r\n?/g, '\n').trim()
+    : t
+        .replace(/[\u00a0\u2000-\u200b\u202f\u205f\u3000]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+  return mode === 'ignore-case' ? n.toLowerCase() : n;
+}
+
+const isNumberish = (v: unknown) =>
+  typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && !Number.isNaN(Number(v)));
+
+function compare(
+  op: StepAction['op'],
+  left: unknown,
+  right: unknown,
+  numeric: boolean,
+  mode?: StepAction['compare'],
+  margin?: number,
+): boolean {
   const ln = Number(left);
   const rn = Number(right);
-  const L = String(left);
-  const R = String(right);
+  // Numbers compare as numbers first (12.50 equals 12.5), unless the comparison is exact text.
+  const asNumbers = numeric || (mode !== 'exact' && isNumberish(left) && isNumberish(right));
+  const multiline = [left, right].some((x) => typeof x === 'string' && /\S[\r\n]+\S/.test(x.trim()));
+  const L = compareText(left, mode, multiline);
+  const R = compareText(right, mode, multiline);
   switch (op ?? 'is') {
     case 'is':
     case 'equals':
-      return numeric ? ln === rn : L === R;
+      if (asNumbers) return margin !== undefined ? Math.abs(ln - rn) <= Math.abs(margin) : ln === rn;
+      return L === R;
     case 'contains':
       return L.includes(R);
     case 'starts':
@@ -452,7 +551,7 @@ function compare(op: StepAction['op'], left: unknown, right: unknown, numeric: b
     case 'ends':
       return L.endsWith(R);
     case 'matches':
-      return new RegExp(`^(?:${R})$`).test(L);
+      return new RegExp(`^(?:${String(right)})$`, mode === 'ignore-case' ? 'i' : '').test(L);
     case 'gt':
       return ln > rn;
     case 'gte':
@@ -557,7 +656,7 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
           'E_INPUT',
           `cannot compare as numbers: ${JSON.stringify(left)} and ${JSON.stringify(right)}`,
         );
-      const ok = compare(a.op, left, right, numeric);
+      const ok = compare(a.op, left, right, numeric, a.compare, a.margin);
       e(
         ok !== not,
         `${JSON.stringify(left)} ${not ? 'not ' : ''}${a.op ?? 'is'} ${JSON.stringify(right)}`,
@@ -596,6 +695,21 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   const loc = await find(a.target!, ctx);
   ctx.prev = loc;
   const x = not ? e(loc).not : e(loc);
+  // A compare mode other than normal reads the element's text and compares it that way.
+  if (a.compare && (a.expect === 'contains' || a.expect === 'text' || a.expect === 'value')) {
+    const read = () =>
+      a.expect === 'value'
+        ? loc.first().inputValue({ timeout })
+        : loc.first().evaluate((el) => (el as HTMLElement).innerText ?? el.textContent ?? '');
+    const op = a.expect === 'contains' ? 'contains' : (a.op ?? 'is');
+    await e
+      .poll(async () => compare(op, await read(), v, false, a.compare), {
+        timeout,
+        message: `${a.expect} ${op} ${JSON.stringify(v)} (${a.compare})`,
+      })
+      .toBe(!not);
+    return;
+  }
   switch (a.expect) {
     case 'exists':
       return x.toBeAttached({ timeout });
@@ -793,7 +907,16 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       const r = resolve((a.value ?? '').replace(/\[\[([\s\S]*?)\]\]/g, '$1'));
       return r === null ? undefined : r;
     }
-    result = await runAction(a, ctx);
+    try {
+      result = await runAction(a, ctx);
+    } catch (e) {
+      // A failed check inside softly() (or a "softly" sentence) is recorded; the steps go on.
+      if (a.verb === 'assert' && isSoft()) {
+        softFail(e as Error);
+        continue;
+      }
+      throw e;
+    }
   }
   return result;
 }
@@ -868,6 +991,33 @@ function callEntry(key: string): (() => Promise<unknown>) | undefined {
 async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   await pageForActor(a, ctx);
   await preResolve(a, ctx);
+  const list = listOf(a.target);
+  if (list) {
+    // An explicit list: "all of (...)" applies to every item; "any of (...)" passes on one.
+    const one = (t: Target): StepAction => ({ ...a, target: t });
+    if (list.quantifier === 'all') {
+      let r: unknown;
+      for (const t of list.items) r = await runAction(one(t), ctx);
+      return r;
+    }
+    for (const t of list.items)
+      if (
+        a.verb === 'assert' ? await testPlan([one(t)], ctx, Math.min(ctx.timeout ?? 5000, 2000), true) : true
+      ) {
+        if (a.verb !== 'assert') {
+          try {
+            return await runAction(one(t), ctx);
+          } catch {
+            continue;
+          }
+        }
+        return;
+      }
+    throw new PbError(
+      a.verb === 'assert' ? 'E_ASSERT' : 'E_NOT_FOUND',
+      `none of the ${list.items.length} items passed: ${writeAction(a)}`,
+    );
+  }
   if (a.inBrowser) {
     // "... in Alice's Browser": that browser for this phrase, then back to the one in focus.
     const before = focusedBrowser(ctx.ti);
@@ -1329,9 +1479,19 @@ export async function runSentence(
  * Runs as one test.step titled with the sentence; returns the last action's result.
  */
 export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknown> {
+  await loadBlocks(process.cwd());
   await loadActorFiles(process.cwd());
   await loadUsersFromData(process.cwd());
   await loadSelectorFiles(process.cwd());
+  // "softly ..." makes the checks of this sentence soft.
+  const softMatch = /^\s*softly\s+/i.exec(sentence);
+  if (softMatch) return softly(() => pb(sentence.slice(softMatch[0].length), opts));
+  // After a hard failure inside walk(), the following steps are skipped, and listed as skipped.
+  if (skipping()) {
+    recordEvent({ type: 'skipped', sentence });
+    if (opts.name) finishStep(opts.name, { $status: 'skipped' });
+    return undefined;
+  }
   // A dynamic step resolves its templates first and only then reads the sentence, so templates
   // may supply verbs or whole phrases (Dan, 2026-12-02). Every other step is read first, and its
   // templates only ever fill values.
@@ -1346,27 +1506,57 @@ export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknow
     return reuseStep(sentence, opts, ctx);
   }
   const saved: Record<string, unknown> = {};
-  const result = await step(
-    sentence,
-    () =>
-      collecting.run(saved, async () => {
-        recordEvent({
-          type: 'plan',
-          sentence,
-          plan: plan.actions,
-          actor: currentActor(ti, ctx.caller),
-          ...(opts.name ? { name: opts.name } : {}),
-          ...(opts.tags?.length ? { tags: opts.tags } : {}),
-          ...(opts.kind ? { kind: opts.kind } : {}),
-        });
-        return runActions(plan.actions, ctx);
-      }),
-    { box: opts.box ?? true, kind: opts.kind, tags: opts.tags },
-  );
+  const parent = namedStack.getStore();
+  const me = { name: opts.name ?? opts.id, children: [] as string[] };
+  const softBefore = outcome().soft;
+  let result: unknown;
+  try {
+    result = await namedStack.run(me.name ? me : parent, () =>
+      step(
+        sentence,
+        () =>
+          collecting.run(saved, async () => {
+            recordEvent({
+              type: 'plan',
+              sentence,
+              plan: plan.actions,
+              actor: currentActor(ti, ctx.caller),
+              ...(opts.name ? { name: opts.name } : {}),
+              ...(opts.tags?.length ? { tags: opts.tags } : {}),
+              ...(opts.kind ? { kind: opts.kind } : {}),
+            });
+            return runActions(plan.actions, ctx);
+          }),
+        { box: opts.box ?? true, kind: opts.kind, tags: opts.tags },
+      ),
+    );
+  } catch (e) {
+    // Every step keeps its record: status and error, reachable by key ({{name.$status}}).
+    const err = { message: (e as Error).message, ...(e instanceof PbError ? { code: e.code } : {}) };
+    const rec = {
+      ...saved,
+      $status: 'failed',
+      $error: err,
+      ...(parent?.name ? { $parent: parent.name } : {}),
+    };
+    if (opts.name) finishStep(opts.name, rec);
+    if (opts.id) finishStep(`#${opts.id}`, rec);
+    if (me.name && parent) parent.children.push(me.name);
+    if (hardFail(e as Error)) return undefined;
+    throw e;
+  }
   // A named step: what it saved is reachable by its name ({{createOrder.id}}) or its ID, and
-  // the run step can run it again by name.
-  // What the step returned is its $RETURN: {{createOrder}} on its own gives it.
-  const done = result === undefined ? saved : { ...saved, $RETURN: result };
+  // the run step can run it again by name. What it returned is its $RETURN: {{createOrder}} on
+  // its own gives it. Its record holds its status, its parent and its children.
+  const status = outcome().soft > softBefore ? 'soft-failed' : 'passed';
+  const done = {
+    ...saved,
+    ...(result === undefined ? {} : { $RETURN: result }),
+    $status: status,
+    ...(parent?.name ? { $parent: parent.name } : {}),
+    ...(me.children.length ? { $children: me.children } : {}),
+  };
+  if (me.name && parent) parent.children.push(me.name);
   if (opts.name) {
     finishStep(opts.name, done);
     namedSentences.set(opts.name, sentence);
@@ -1374,6 +1564,9 @@ export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknow
   if (opts.id) finishStep(`#${opts.id}`, done);
   return result;
 }
+
+/** The named step running now, so a named step inside it knows its parent. */
+const namedStack = new AsyncLocalStorage<{ name?: string; children: string[] } | undefined>();
 
 /**
  * A named step that opts in to running once per run (Dan, 2026-12-02: reuse is an option on any

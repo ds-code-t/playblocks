@@ -608,6 +608,9 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[]): Val {
     const to = OLD_FUNCTIONS.get(name);
     return to ? `${pre}$${to}(` : m;
   });
+  // Reserved record fields ($RETURN, $status, $error, $parent, $children) are names, not JSONata
+  // variables: createOrder.$status reads the field.
+  text = text.replace(/\.\$(RETURN|VALUE|status|error|parent|children|key)\b/g, '.`$$$1`');
   const input: Record<string, unknown> = {};
   const used: string[] = [];
   let secret = false;

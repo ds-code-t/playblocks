@@ -8,6 +8,8 @@ export {
   CHECK_STATES,
   type CheckOp,
   joinPhrases,
+  listOf,
+  type ListTarget,
   OPS,
   registerActorName,
   SAVE_TARGETS,
@@ -28,7 +30,18 @@ export {
   type Target,
   type Verb,
 } from './grammar.ts';
+export { blocksDir, defineFunction, FUNCTION_DEFS, type FunctionDef, loadBlocks } from './blocks.ts';
 export { ops } from './ops.ts';
+export {
+  always,
+  attempt,
+  onFailure,
+  onHardFailure,
+  onPass,
+  onSoftFailure,
+  softly,
+  walk,
+} from './outcome.ts';
 export { compileQuery, engineSource, hasPicture, locatePicture, registerEngine } from './pagequery.ts';
 export {
   actingAs,

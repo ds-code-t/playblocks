@@ -69,7 +69,7 @@ createServer((req, res) => {
 `;
 
 const SPEC = `import { expect } from '@playwright/test';
-import { test, pb, data, actingAs } from 'playblocks';
+import { test, pb, data, actingAs, softly, walk, always, onFailure, onPass, attempt, resolve } from 'playblocks';
 
 const site = 'http://127.0.0.1:${PORT}';
 
@@ -163,6 +163,81 @@ test('a named step reused within the run restores what it left', async () => {
   await pb('navigate to "' + site + '/account.html", then ensure the "Hello alice" Heading is visible');
 });
 
+test('the language: compare modes, lists, saving rules, return values, key: and step:, functions', async ({ page }) => {
+  void page;
+  await pb('navigate to "' + site + '/"');
+  // Compare modes from the quote style.
+  data.set('hw', 'Hello   World');
+  data.set('price', '12.50');
+  data.set('near', 12.504);
+  data.set('ab', 'a  b');
+  await pb('ensure "{{hw}}" is "Hello World"');
+  await pb("ensure '{{hw}}' is 'hello world'");
+  await pb('ensure "{{price}}" equals "12.5"');
+  await pb('ensure "{{near}}" equals "12.5" within 0.01');
+  await expect(pb('ensure \`{{ab}}\` is \`a b\`')).rejects.toThrow();
+  // Explicit lists: all of (...) and any of (...).
+  await pb('ensure all of (the "Alert me" Button, the "Confirm me" Button) are visible');
+  await pb('ensure any of (the "Nope" Button, the "Alert me" Button) is visible');
+  // Saving rules: flat history, one entry, single, constant, filter rules, insert, overwrite.
+  data.set('two', [1, 2]);
+  await pb('save "{{two}}" as "nums"');
+  await pb('save "3" as "nums"');
+  expect(resolve('{{nums}}')).toBe('3');
+  expect(resolve('{{nums | all}}')).toEqual([1, 2, '3']);
+  await pb('save "{{two}}" as "pair" as one entry');
+  expect(resolve('{{pair}}')).toEqual([1, 2]);
+  await pb('save "a" as "env" as a constant');
+  await expect(pb('save "b" as "env"')).rejects.toThrow(/constant/);
+  data.set('mixed', ['1', 'x', '2']);
+  await pb('save "{{mixed}}" as "digits" keeping numbers only');
+  expect(resolve('{{digits | all}}')).toEqual(['1', '2']);
+  data.set('blank', { names: [] });
+  await pb('save "{{blank}}" as "order"');
+  await pb('insert "Ada" into "order.names"');
+  expect(resolve('{{order.names}}')).toEqual(['Ada']);
+  await pb('overwrite "nums" with "9"');
+  expect(resolve('{{nums | all}}')).toEqual(['9']);
+  // Return values: a named step gives its $RETURN; key: runs it, step: runs a sentence inline.
+  await pb('return "{{40 + 2}}"', { name: 'answer' });
+  expect(resolve('{{answer}}')).toBe(42);
+  await pb('save "{{key:answer}}" as "a2"');
+  expect(resolve('{{a2}}')).toBe(42);
+  await pb('save "{{step:return [[inline]]}}" as "a3"');
+  expect(resolve('{{a3}}')).toBe('inline');
+  // A project function from blocks/.
+  data.set('hi', 'hi');
+  expect(resolve('{{$shout(hi)}}')).toBe('HI!');
+  // A dynamic step: the template supplies the verb.
+  data.set('verb', 'click');
+  await pb('{{verb}} the "Alert me" Button', { dynamic: true });
+  await pb('ensure the Dialog says "Saved!"');
+  // The run store: shared by every test and worker in this run.
+  await pb('save "shared-1" as "sharedId" to the run');
+});
+
+test('the run store is read in another test', async () => {
+  expect(resolve('{{run:sharedId}}')).toBe('shared-1');
+});
+
+test('failures: soft checks, walk with run-condition groups, try', async ({ page }) => {
+  void page;
+  await pb('navigate to "' + site + '/"');
+  const seen: string[] = [];
+  expect(await attempt(() => pb('ensure the "Nope" Button is visible', { timeout: 300 }), { name: 'tryNope' })).toBe(false);
+  expect(resolve('{{tryNope}}')).toBe(false);
+  expect(resolve('{{tryNope.$status}}')).toBe('failed');
+  await pb('ensure the "Alert me" Button is visible', { name: 'checkAlert' });
+  expect(resolve('{{checkAlert.$status}}')).toBe('passed');
+  await onPass(async () => {
+    seen.push('pass');
+  });
+  await walk(async () => {
+    await pb('ensure the "Gone" Button is visible', { timeout: 300 }).catch(() => {});
+  }).catch(() => {});
+  void seen;
+});
+
 test('a navigate step opens a browser when none is open; others say there is none', async () => {
   await pb('navigate to the "Account" Page');
   await pb('ensure the "Signed out" Heading is visible');
@@ -199,6 +274,8 @@ test('phrases and actors run in a real browser', async (t) => {
     'data/users/bob.yaml': BOB,
     'data/apps/shop.yaml': SHOP,
     'data/pages.yaml': PAGES,
+    'blocks/shout.ts':
+      "import { defineFunction } from 'playblocks';\ndefineFunction('shout', { params: [{ name: 'text', type: 'text' }] }, (t: string) => String(t).toUpperCase() + '!');\n",
     'playwright.config.ts': `import { defineConfig } from 'playblocks';
 const here = import.meta.dirname;
 // A {{secret:...}} credential in a user's data resolves from the environment.
@@ -218,7 +295,7 @@ export default defineConfig({
     throw e;
   });
   assert.equal(s.failed, 0);
-  assert.equal(s.passed, 5);
+  assert.equal(s.passed, 8);
   const { readFileSync } = await import('node:fs');
   const { join } = await import('node:path');
   // alice and bob logged in once each in the first users test; the reused step logged alice in

@@ -82,6 +82,13 @@ export interface StepAction {
   not?: boolean;
   /** Operator for text, title, URL, value and count checks. */
   op?: CheckOp;
+  /**
+   * How a check compares text (Dan, 2026-12-02), from the quote style or the compare dropdown:
+   * normal ("x": spaces cleaned up, case kept), ignore-case ('x'), exact (`x`), letters (~x~).
+   */
+  compare?: 'ignore-case' | 'exact' | 'letters';
+  /** ensure "{{total}}" equals "12.5" within 0.01: how far apart two numbers (or times) may be. */
+  margin?: number;
   /** Left side of a value check: ensure "{{total}}" equals "12.50". */
   subject?: string;
   /** Sides of a value check written as bare numbers (quoted numbers stay text). */
@@ -648,7 +655,12 @@ export function splitWithJoins(sentence: string): { phrases: string[]; joins: st
       continue;
     }
     // A ' opens a quote only at a word start, so "doesn't" and "O'Brien" stay words.
-    if (c === '"' || c === '“' || (c === "'" && /^$|[\s=(,]$/.test(s[i - 1] ?? ''))) {
+    if (
+      c === '"' ||
+      c === '“' ||
+      c === '`' ||
+      ((c === "'" || c === '~') && /^$|[\s=(,]$/.test(s[i - 1] ?? ''))
+    ) {
       quote = c;
       cur += c;
       i++;
@@ -710,8 +722,62 @@ const alt = (words: string[]) =>
     .join('|');
 const wordsOf = (verb: Verb) => VERBS.filter((v) => v.verb === verb).flatMap((v) => v.words);
 
+/**
+ * An explicit list of elements (Dan, 2026-12-02: no implicit carrying forward): "all of (the "A"
+ * Button, the "B" Button)" or "any of (...)". The action or check applies to every item (all) or
+ * passes when one item does (any); nothing is guessed from commas outside the parentheses.
+ */
+export interface ListTarget {
+  quantifier: 'all' | 'any';
+  items: Target[];
+}
+
 function target(src: string): Target {
-  return /^it$/i.test(src.trim()) ? { it: true } : parseDescription(src);
+  const t = src.trim();
+  const list = /^(all|any)\s+of\s+\(([\s\S]*)\)$/i.exec(t);
+  if (list) {
+    const items = splitTopCommas(list[2]).map((x) => target(x));
+    if (!items.length) throw new PbError('E_INPUT', `"${t}" lists nothing`);
+    return {
+      ...(items[0] as Description),
+      list: { quantifier: list[1].toLowerCase() as 'all', items },
+    } as Target;
+  }
+  // Optional parentheses around one element, for clarity: (the "Save" Button).
+  if (/^\(([\s\S]*)\)$/.test(t) && !/^\(\/\//.test(t)) return target(t.slice(1, -1));
+  return /^it$/i.test(t) ? { it: true } : parseDescription(t);
+}
+
+/** The list of a target written as "all of (...)" / "any of (...)", if it is one. */
+export function listOf(t?: Target): ListTarget | undefined {
+  return t && !('it' in t) ? (t as { list?: ListTarget }).list : undefined;
+}
+
+function splitTopCommas(src: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let quote = '';
+  let cur = '';
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (quote) {
+      cur += c;
+      if (c === '\\') cur += src[++i] ?? '';
+      else if (c === quote) quote = '';
+      continue;
+    }
+    if (c === '"' || c === '`' || (c === "'" && /^$|[\s(,]$/.test(src[i - 1] ?? ''))) quote = c;
+    if (c === '(') depth++;
+    if (c === ')') depth--;
+    if (c === ',' && depth === 0) {
+      if (cur.trim()) out.push(cur.trim().replace(/^and\s+/i, ''));
+      cur = '';
+      continue;
+    }
+    cur += c;
+  }
+  if (cur.trim()) out.push(cur.trim().replace(/^and\s+/i, ''));
+  return out;
 }
 
 const DUR = String.raw`(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|secs?|seconds?|m|mins?|minutes?)`;
@@ -727,8 +793,31 @@ function saveTarget(w?: string): { saveTo?: 'step' | 'parent' | 'test' | 'run' }
 }
 
 /** Parse the part after ensure/verify. */
-function parseCheck(check: 'ensure' | 'verify', src: string): StepAction {
-  let s = src;
+function parseCheck(check: 'ensure' | 'verify', src0: string): StepAction {
+  // The compare mode comes from the quote style; if either side uses one, both compare that way.
+  // `x` and ~x~ are read as "x" with the mode kept; 'x' is ignore-case.
+  let compare: StepAction['compare'];
+  let src = src0.replace(/`((?:\\.|[^`\\])*)`/g, (_m, x: string) => {
+    compare = 'exact';
+    return `"${x.replace(/"/g, '\\"')}"`;
+  });
+  src = src.replace(/(^|\s)~((?:\\.|[^~\\])*)~(?=\s|$)/g, (_m, pre: string, x: string) => {
+    compare ??= 'letters';
+    return `${pre}"${x.replace(/"/g, '\\"')}"`;
+  });
+  if (!compare && /(^|\s)'(?:\\.|[^'\\])*'(?=\s|$)/.test(src)) compare = 'ignore-case';
+  let margin: number | undefined;
+  src = src.replace(/\s+within\s+(-?\d+(?:\.\d+)?)\s*$/i, (_m, n: string) => {
+    margin = Number(n);
+    return '';
+  });
+  const a = parseCheckSrc(check, src);
+  return { ...a, ...(compare ? { compare } : {}), ...(margin !== undefined ? { margin } : {}) };
+}
+
+function parseCheckSrc(check: 'ensure' | 'verify', src: string): StepAction {
+  // A list reads as plural: "all of (...) are visible" is "... is visible" for each.
+  let s = /^(?:all|any)\s+of\s+\(/i.test(src) ? src.replace(/\)\s+are\s+/i, ') is ') : src;
   const base = { verb: 'assert' as const, check };
   let m: RegExpExecArray | null;
   // "is not" before a value means "is", negated.
@@ -1179,7 +1268,13 @@ function parsePhrase(raw: string): StepAction {
 const ORD = (d: Description) => formatDescription(d);
 const ORDINAL = (n: number) =>
   `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
-const T = (x?: Target) => (x ? ('it' in x ? 'it' : ORD(x)) : '');
+const T = (x?: Target): string => {
+  if (!x) return '';
+  if ('it' in x) return 'it';
+  const list = (x as { list?: ListTarget }).list;
+  if (list) return `${list.quantifier} of (${list.items.map((i) => T(i)).join(', ')})`;
+  return ORD(x);
+};
 /** A quoted value; templates and pills inside it are written as they are (they are sealed when read). */
 const V = (x?: string) => {
   const v = x ?? '';
@@ -1220,6 +1315,32 @@ function secs(ms: number): string {
 }
 
 function checkText(a: StepAction): string {
+  const t = checkTextPlain(a);
+  // Write the compare mode back as its quote style, and the margin.
+  // Only the compared values take the style (the value; for a value check the subject too), never
+  // an element's name.
+  let quoted = t;
+  if (a.compare) {
+    const spots = [...t.matchAll(/"((?:\\.|[^"\\])*)"/g)];
+    const pick = a.expect === 'compare' ? [spots[0], spots.at(-1)] : [spots.at(-1)];
+    for (const m of [...new Set(pick)].filter(Boolean).sort((x, y) => y!.index! - x!.index!)) {
+      const x = m![1].replace(/\\"/g, '"');
+      const w =
+        a.compare === 'exact'
+          ? `\`${x}\``
+          : a.compare === 'letters'
+            ? `~${x}~`
+            : /'/.test(x)
+              ? m![0]
+              : `'${x}'`;
+      quoted = quoted.slice(0, m!.index!) + w + quoted.slice(m!.index! + m![0].length);
+    }
+  }
+  const plural = listOf(a.target) ? quoted.replace(/\) is /, ') are ') : quoted;
+  return a.margin !== undefined ? `${plural} within ${a.margin}` : plural;
+}
+
+function checkTextPlain(a: StepAction): string {
   const not = a.not;
   switch (a.expect) {
     case 'title':
@@ -1500,7 +1621,13 @@ function seal(sentence: string): { text: string; restore: <T>(v: T) => T } {
         continue;
       }
       if (c === quote || (quote === '“' && c === '”')) quote = '';
-    } else if (c === '"' || c === '“' || (c === "'" && !/\w/.test(sentence[i - 1] ?? ''))) quote = c;
+    } else if (
+      c === '"' ||
+      c === '“' ||
+      c === '`' ||
+      ((c === "'" || c === '~') && !/\w/.test(sentence[i - 1] ?? ''))
+    )
+      quote = c;
     out += c;
     i++;
   }
