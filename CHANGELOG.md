@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The morning review's locks (Phase 55): repeat over any list (`forEvery`, `forAny`, `context`, `{{$current}}`, `{{$loop}}`, and `repeat for every|any ...[:]` in a sentence); the flows folder, paths to flows and tests (a test by path runs as its own run), named sets of defaults, `passing the parent's map`, flows as tests (`flowTests()`, `flows.tests`); nested steps under any step (`pb(sentence, opts, async () => {...})`); `skip: true`; the Workbench's run block, list repeats, current-item and loop-count pills, read-only named tables, flow sets and the run-as-a-test mark; the frozen page (`freezePage`, `frozen/`, the `frozenPages` setting, `checkPage`). Phase 49 done: the step-language tests moved into the consumer project (28, 29). The demo project gains tests 26, 27, 28, 29, 30 and `tests/flows.spec.ts`.
+
 - The Workbench: a flow-call block can run in the background (`inBackground('name', () => flow({...}))`, read back as the same block). A recipe for agents: `docs/recipes/agent-debugging.md`.
 
 - Phase 49 (partly): the scoped-data run test moved into the consumer project (`25-scopes.spec.ts`, with `setup.ts` for run values).

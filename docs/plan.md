@@ -564,7 +564,7 @@ The suite map with tallies, exit conditions and acceptable failures; starting va
 ### Phase 48: Data files as blocks (done)
 YAML and JSON files shown as blocks in the Workbench (tables as table blocks, nested data folding, irregular data in a code editor), saved with only the edits changed.
 
-### Phase 49: Where tests live (partly done: see the review file)
+### Phase 49: Where tests live (done: steps.e2e and phrases.e2e moved into the consumer project as tests 28 and 29, 2026-12-03)
 Functional end-to-end tests still in `src/` move to the consumer project and run through the public package only.
 
 ### Phase 50: Docs, HCR and the full regression (done: HCR-54 to 58)
@@ -581,7 +581,21 @@ Held keys and nesting, the mouse in the same language, and the other items in or
 
 ### Phase 53: Screen blocks (`docs/research/screen-blocks.md`) (done: screenshot-based; the frozen DOM is the follow-up)
 
-### Phase 54: Polish and debug pass
+### Phase 54: Polish and debug pass (done)
+
+### Phase 55: The morning review's locks (Dan, 2026-12-03; `docs/review/build-2026-12-03.md`, "Locked in the morning review")
+Done:
+- Repeat over any list: `repeat({ forEvery | forAny, context })` and `repeat for every|any <what>[:] ...` in a sentence; `{{$current}}`, `{{$loop}}`; the Workbench's "for every" / "for any" with "use as context", the current-item and loop-count pills, a named table shown read-only with a local copy on request.
+- Flows: the flows folder (found by name, no import), full paths (`run "flows/x.ts > Name"`, a test by path as its own run), named sets of defaults (`sets`, `run "X" with "admin"`), `passing the parent's map`, `test: true` with `flowTests()` and `flows.tests`; the Workbench shows and edits sets and the test mark.
+- The run block (flow, test or service call; set, map, parent's map, background) and nesting under any step (`pb(sentence, opts, async () => {...})`; a slot opens under every step while a block is dragged).
+- `skip: true` on steps, groups and repeats.
+- Phase 49's move.
+- The frozen page engine: `freezePage`, assets by content in `frozen/assets/`, a frozen page per element action in `frozen/<spec>/<test>/` (setting `frozenPages`), `checkPage(name, { closeness }, fn?)` by meaning.
+Next:
+- Picture mode and the Run panel in the Workbench, after Dan reviews the mockups (design canvas "PlayBlocks Workbench: Steps, Picture and Run").
+- The check block and "Mark as required" in picture mode.
+- Breakpoints; making recordings into flows, tests and service calls; rows to run (`PLAYBLOCKS_ROWS`); the "Disable" menu and table rows marked off; passkeys.
+Stored for the end of the review: multi-clause asserts ("and" before an element with its own verb), emulation and storage phrases, profiles (Playwright projects plus Workbench-only local preferences), `{{about: ...}}` facts about the run.
 
 ## Proposals under discussion
 
