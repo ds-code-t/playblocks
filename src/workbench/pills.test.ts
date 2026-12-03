@@ -148,3 +148,19 @@ test('"as JSON text" is the outermost wrapper of a pill (Dan, 2026-12-03)', () =
   assert.ok(P.changes(p).includes('sent as JSON text'));
   assert.equal(resolve('{{$jsonText({"a": [1, 2]})}}', { values: {} }), '{"a":[1,2]}');
 });
+
+test('reserved objects are their own pills, written back unchanged', () => {
+  for (const [text, label] of [
+    ['{{$SYSTEM.os.version}}', 'SYSTEM › os.version'],
+    ['{{$BROWSERS[owner = "alice"].tab.title}}', 'BROWSERS › [owner = "alice"].t…'],
+    ['{{$BUILD}}', 'BUILD'],
+  ]) {
+    const p = P.parse(text);
+    assert.equal(p.kind, 'reserved');
+    assert.equal(P.write(p), text);
+    assert.equal(P.look(text).family, 'reserved');
+    assert.equal(P.look(text).label, label);
+  }
+  // Lowercase $ names stay record fields and functions.
+  assert.notEqual(P.parse('{{$status}}').kind, 'reserved');
+});

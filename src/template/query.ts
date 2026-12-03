@@ -9,6 +9,7 @@
 // (override, step, test, run, finished steps, the data tree) before JSONata runs, so JSONata sees
 // one plain object. A saved top-level name is its history: a plain read gives the latest entry,
 // and an index right after the name ([0], [-1], []) reaches the entries.
+import { reservedValues } from './reserved.ts';
 import { createRequire } from 'node:module';
 import { PbError } from '../registry/index.ts';
 
@@ -172,6 +173,7 @@ export function runQuery(src: string, input: Record<string, unknown>): unknown {
   try {
     const vars: Record<string, unknown> = {};
     for (const k of ['$current', '$loop']) if (k in input) vars[k.slice(1)] = input[k];
+    if (/\$[A-Z]/.test(src)) Object.assign(vars, reservedValues(src));
     const v = Object.keys(vars).length ? e.evaluate(input, vars) : e.evaluate(input);
     return normalize(v);
   } catch (err) {

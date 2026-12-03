@@ -595,10 +595,20 @@ Done:
 - Passkeys (`add a passkey device to the browser`, `save the passkeys as`, `use the passkeys`).
 - Breakpoints for Workbench runs ("Pause here"; Continue, Step, Stop; `pause.state`, `pause.resume`).
 - "Make into…": steps into a flow or a test, a seen request into a service call (`make.values`, `make.into`, `make.requests`).
-Next:
-- Picture mode and the Run panel in the Workbench, after Dan reviews the mockups (design canvas "PlayBlocks Workbench: Steps, Picture and Run").
-- The check block and "Mark as required" in picture mode.
-Stored for the end of the review: multi-clause asserts ("and" before an element with its own verb), emulation and storage phrases, profiles (Playwright projects plus Workbench-only local preferences), `{{about: ...}}` facts about the run.
+- The Workbench in graphite and amber (Dan: "too white, washed out").
+- Picture mode and the Run view (mockups approved 15:54): Steps | Picture switch; the saved page of each page step with numbered markers; click an element to add a step after the shown one, right-click "Mark as required"; the flip-book; the Run view, view only, saved beside live, accepting a failed frozen-page check (`frozen.steps`, `frozen.page`, `frozen.accept`). Run records keep byte attachments as files.
+- Reserved objects: `{{$SYSTEM...}}` (constant, frozen in the main process for every worker), `{{$BROWSERS}}` and `{{$BROWSER}}` (live, setting `liveCache`, read afresh after each phrase), `defineConstant` and `defineLive`; reserved pills and the `reserved.list` op.
+Next (the afternoon locks, in this order; `docs/review/build-2026-12-03.md`):
+- Saving rules: the "if" action modifier, key rules that throw (with ignore), keep N with roll/ignore/error when full, single and constant as aliases, and the secret mark (Dan, voice, 15:58: works in steps, stars everywhere it could leak: logs, records, results, errors, the AI's view, frozen pages, the network watcher).
+- Commas end a phrase and the verb carries over; a missing comma is an error.
+- Lists in parentheses, the condition pill, context lists with "not in", `not`.
+- Folding blocks into pills, inline groups with return, the end block.
+- Error kind codes; ensure and verify blocks wrapping steps.
+- Built-in field suggestions from the schema and past runs.
+- Emulation set phrases on the browser, open-time properties, storage as browser properties.
+- The Playwright projects panel and picker.
+- The frozen-page check block and "Mark as required" as a check.
+- Last (Dan, voice, 15:58): instructions and docs for consumer projects, their AI agents and users; an efficient tool listing; fast two-way MCP and API calls; research into DevTools (network, console, Lighthouse, mutations, input) for listening and deep logs; role-play testing as user and agent to make start-up, chat and walkthrough overlays responsive.
 
 ## Proposals under discussion
 

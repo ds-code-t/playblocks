@@ -59,6 +59,9 @@ import {
   rootNames,
   runQuery,
   scan as scanTemplate,
+  defineBuiltIn,
+  refreshReserved,
+  staleReserved,
 } from '../template/index.ts';
 import { compileQuery, hasPicture, locatePicture, registerEngine } from './pagequery.ts';
 import { currentSettings, type SettingsPatch, setSettings } from './settings.ts';
@@ -92,6 +95,7 @@ import {
   loadActorFiles,
   loadUsersFromData,
   loadSelectorFiles,
+  allBrowsers,
   focusedBrowser,
   openBrowser,
   switchBrowser,
@@ -1412,6 +1416,9 @@ function lightValue(v: unknown): unknown {
  */
 async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
   const t0 = Date.now();
+  // Live reserved objects the step reads are worked out again (within their cache) before each phrase.
+  if (ctx.sentence && /\$[A-Z]/.test(ctx.sentence))
+    await refreshReserved(ctx.sentence, currentSettings().liveCache);
   let r: unknown;
   let status = 'passed';
   // The page an element action acts on is frozen first, for picture mode (Dan, 2026-12-03, locked).
@@ -1432,6 +1439,8 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
     ).catch(() => {});
   try {
     r = await run();
+    // What the browsers look like may have changed: $BROWSERS and $BROWSER are read afresh next time.
+    staleReserved(['BROWSERS', 'BROWSER']);
     // A page the phrase opened is watched from now on.
     await watchPage(ctx.ti, ctx.page);
   } catch (e) {
@@ -2543,6 +2552,7 @@ export async function pb(
   // A dynamic step resolves its templates first and only then reads the sentence, so templates
   // may supply verbs or whole phrases (Dan, 2026-12-02). Every other step is read first, and its
   // templates only ever fill values.
+  if (/\$[A-Z]/.test(sentence)) await refreshReserved(sentence, currentSettings().liveCache);
   const plan = parseSentence(opts.dynamic ? String(resolve(sentence)) : sentence);
   const ti = info();
   const ctx = await newCtx(opts, ti, plan.actions[0]);
@@ -2732,3 +2742,38 @@ export async function actingAs<T>(actor: string, fn: () => Promise<T>): Promise<
     return fn();
   });
 }
+
+// ---------- $BROWSERS and $BROWSER (Dan, 2026-12-03, locked): live, read with the normal syntax ----------
+
+async function browserFacts(s: Session, focus: Session | undefined, type?: string, version?: string) {
+  const tabs = await Promise.all(
+    s.pages
+      .filter((p) => !p.isClosed())
+      .map(async (p, index) => ({
+        index: index + 1,
+        title: await p.title().catch(() => ''),
+        url: p.url(),
+        current: p === s.current,
+      })),
+  );
+  return {
+    name: s.name ?? (s.key === 'main' ? 'main' : s.key),
+    session: s.key,
+    owner: s.openedBy,
+    type: type ?? '',
+    version: version ?? '',
+    current: s === focus,
+    tab: tabs.find((x) => x.current) ?? tabs[0] ?? null,
+    tabs,
+  };
+}
+
+defineBuiltIn('BROWSERS', 'live', async () => {
+  const { sessions, focus, type, version } = allBrowsers(info());
+  return Promise.all(sessions.map((s) => browserFacts(s, focus, type, version)));
+});
+defineBuiltIn('BROWSER', 'live', async () => {
+  const { sessions, focus, type, version } = allBrowsers(info());
+  const s = focus ?? sessions[0];
+  return s ? browserFacts(s, focus, type, version) : null;
+});

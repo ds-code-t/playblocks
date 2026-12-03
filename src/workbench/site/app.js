@@ -127,6 +127,8 @@
     expr: 'Raw JSONata, passed exactly as written: no automatic backticks, no positions, no path reading.',
     current: 'Inside a repeat over a list: the item of this pass. A path reaches into it (current item.id).',
     loop: 'Inside a repeat: which pass this is, counting from 1.',
+    reserved:
+      'A reserved object, in capitals: $SYSTEM (the machine and the run, fixed for the run), $BROWSERS and $BROWSER (live: the open browsers, the one in focus), or one the project defines with defineConstant or defineLive.',
   };
   const OPTION_HELP = {
     layers:
@@ -167,10 +169,15 @@
     let treePath = [];
     let filePath = '';
     let fileHits = [];
+    let reservedList = [];
     let tree = { parts: [] };
     const layersNow = () => st.layers ?? [...P.LAYERS];
     const wrap0 = () => (st.wraps ??= []).at(-1) ?? null;
     const sync = async (reload) => {
+      if (st.kind === 'reserved' && !reservedList.length)
+        try {
+          reservedList = await call('reserved.list');
+        } catch {}
       const text = P.write(st);
       if (reload === 'tree' || reload === true) {
         try {
@@ -208,6 +215,7 @@
             else if (k === 'value') Object.assign(st, { kind: 'value', type: 'text', value: v });
             else if (k === 'file') Object.assign(st, { kind: 'file', path: '', reach: '' });
             else if (k === 'current' || k === 'loop') Object.assign(st, { kind: k, path: '' });
+            else if (k === 'reserved') Object.assign(st, { kind: k, name: 'SYSTEM', path: '' });
             else if (k === 'ref')
               Object.assign(st, { kind: 'ref', layers: null, base: v, wraps: [], pick: '' });
             else Object.assign(st, { kind: k, base: v });
@@ -227,6 +235,7 @@
               ['step', 'a step inline'],
               ['current', 'current item (in a repeat)'],
               ['loop', 'loop count (in a repeat, from 1)'],
+              ['reserved', 'reserved object ($SYSTEM, $BROWSER, ...)'],
               ...(st.kind === 'mixed' || st.kind === 'source' ? [[st.kind, st.kind]] : []),
             ].map(([v, l]) => html`<option value=${v} ?selected=${st.kind === v}>${l}</option>`)}
           </select></label>
@@ -301,6 +310,23 @@
                     st.path = e.target.value.trim();
                     sync();
                   }}></label>`
+              : ''
+          }
+          ${
+            st.kind === 'reserved'
+              ? html`<label>Object <select id="pill-reserved" @change=${(e) => {
+                  st.name = e.target.value;
+                  sync();
+                }}>${reservedList.map(
+                  (r) =>
+                    html`<option value=${r.name} ?selected=${st.name === r.name}>$${r.name} · ${r.kind}${r.builtIn ? '' : ` (${r.file || 'project'})`}</option>`,
+                )}</select></label>
+                <label>Path into it <input id="pill-reserved-path" placeholder=${reservedList.find((r) => r.name === st.name)?.example || 'leave empty for all of it'}
+                  .value=${st.path ?? ''} @input=${(e) => {
+                    st.path = e.target.value.trim();
+                    sync();
+                  }}></label>
+                <p class="muted">${reservedList.find((r) => r.name === st.name)?.help || ''}</p>`
               : ''
           }
           ${

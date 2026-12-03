@@ -40,6 +40,7 @@ export const PREFIX_OWNER: Record<string, string> = {
   pause: 'workbench',
   make: 'workbench',
   frozen: 'workbench',
+  reserved: 'workbench',
   records: 'record-tools',
   library: 'record-tools',
   calls: 'calls',

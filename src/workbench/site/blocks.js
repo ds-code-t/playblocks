@@ -1959,6 +1959,7 @@ window.pbBlocks = (() => {
     reference: 260,
     pinned: 320,
     function: 30,
+    reserved: '#3fb6a8',
     bad: '#d32f2f',
   };
   /** The pill's family (kept for older callers): text, number, reference, ... */

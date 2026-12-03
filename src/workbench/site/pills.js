@@ -216,6 +216,9 @@
     // The repeat's special pills (Dan, 2026-12-03, locked): the current item and the loop count.
     const loop = /^\$(current|loop)((?:\.[\s\S]*)?)$/.exec(core);
     if (loop) return { kind: loop[1], path: loop[2].replace(/^\./, '') };
+    // Reserved objects (Dan, 2026-12-03, locked): $SYSTEM, $BROWSERS, $BROWSER and a project's own.
+    const reserved = /^\$([A-Z][A-Z0-9_]*)((?:[.[][\s\S]*)?)$/.exec(core);
+    if (reserved) return { kind: 'reserved', name: reserved[1], path: reserved[2].replace(/^\./, '') };
     const pre = /^([a-z][a-z0-9-]*(?:\s*,\s*[a-z][a-z0-9-]*)*)\s*:([\s\S]*)$/.exec(core);
     if (pre) {
       const names = pre[1].split(',').map((x) => x.trim());
@@ -316,6 +319,8 @@
         return `{{$current${p.path ? `.${p.path}` : ''}}}`;
       case 'loop':
         return '{{$loop}}';
+      case 'reserved':
+        return `{{$${p.name || 'SYSTEM'}${p.path ? (p.path.startsWith('[') ? p.path : `.${p.path}`) : ''}}}`;
       case 'file':
         // A file path is not a name, so a file pill carries no defaults (the data tree does).
         return `{{file:${p.path ?? ''}${p.reach ? `#${p.reach}` : ''}}}`;
@@ -410,6 +415,13 @@
         };
       case 'loop':
         return { family: 'number', label: 'loop count', changed: false, parts: p };
+      case 'reserved':
+        return {
+          family: 'reserved',
+          label: short(`${p.name}${p.path ? ` › ${p.path.replace(/^\[/, '[')}` : ''}`),
+          changed: false,
+          parts: p,
+        };
       default: {
         const inner = /^\{\{([\s\S]*)\}\}$/.exec(text.trim())?.[1].trim() ?? text;
         const family =

@@ -34,3 +34,16 @@ export {
   runQuery,
 } from './query.ts';
 export { durationMs, formatTime, timeOf } from './times.ts';
+export {
+  defineBuiltIn,
+  defineConstant,
+  defineLive,
+  freezeSystem,
+  refreshReserved,
+  reservedIn,
+  reservedNames,
+  reservedValues,
+  resetReserved,
+  staleReserved,
+  systemFacts,
+} from './reserved.ts';

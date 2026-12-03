@@ -73,6 +73,8 @@ export {
   usePage,
 } from './steps/index.ts';
 export {
+  defineConstant,
+  defineLive,
   hasNoValue,
   hasValue,
   maskText,

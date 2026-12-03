@@ -480,6 +480,79 @@ export const runsAttachment = defineOp({
   },
 });
 
+// ---------- reserved objects (Dan, 2026-12-03, locked) ----------
+
+const BUILT_IN_RESERVED = [
+  {
+    name: 'SYSTEM',
+    kind: 'constant',
+    builtIn: true,
+    example: 'os.version',
+    help: 'The machine and the run, worked out once at the start: os.name, os.version, user, host, ip, ci, vars.HOME (secret-looking names masked), run.tags, run.project, run.startedAt, run.trigger.',
+  },
+  {
+    name: 'BROWSERS',
+    kind: 'live',
+    builtIn: true,
+    example: "[owner = 'alice'].tab.title",
+    help: 'Every open browser in the test: name, owner, type, version, session, current, tab and tabs (index, title, url, current). Live: read again after each phrase.',
+  },
+  {
+    name: 'BROWSER',
+    kind: 'live',
+    builtIn: true,
+    example: 'tab.title',
+    help: 'The browser in focus here: the same fields as one of $BROWSERS.',
+  },
+];
+
+export const reservedList = defineOp({
+  name: 'reserved.list',
+  summary:
+    "The reserved objects: PlayBlocks' own ($SYSTEM, $BROWSERS, $BROWSER) and the project's (defineConstant, defineLive), found by reading its code without running it",
+  tags: SPEC_READ,
+  params: {},
+  run(_i: Record<string, never>, ctx) {
+    const out: {
+      name: string;
+      kind: string;
+      builtIn: boolean;
+      file?: string;
+      example?: string;
+      help?: string;
+    }[] = [...BUILT_IN_RESERVED];
+    const seen = new Set(out.map((r) => r.name));
+    const walk = (dir: string, depth: number) => {
+      if (depth > 6) return;
+      for (const n of readdirSync(dir)) {
+        if (n.startsWith('.') || ['node_modules', 'dist', 'test-results', RESULTS_DIR, 'frozen'].includes(n))
+          continue;
+        const p = join(dir, n);
+        if (statSync(p).isDirectory()) walk(p, depth + 1);
+        else if (/\.[cm]?[jt]s$/.test(n) && !n.endsWith('.d.ts')) {
+          const text = readFileSync(p, 'utf8');
+          for (const m of text.matchAll(/define(Constant|Live)\(\s*['"`]([A-Z][A-Z0-9_]*)['"`]/g)) {
+            if (seen.has(m[2])) continue;
+            seen.add(m[2]);
+            out.push({
+              name: m[2],
+              kind: m[1] === 'Constant' ? 'constant' : 'live',
+              builtIn: false,
+              file: relative(ctx.cwd, p).replaceAll(sep, '/'),
+              help:
+                m[1] === 'Constant'
+                  ? 'A constant of the project: worked out once, then fixed.'
+                  : 'A live value of the project: worked out again when read.',
+            });
+          }
+        }
+      }
+    };
+    walk(ctx.cwd, 0);
+    return out;
+  },
+});
+
 // ---------- picture mode (Dan, 2026-12-03, locked): the frozen page of each step ----------
 
 /** frozen/<spec without its extension>/ for a spec file in the project. */
@@ -1702,6 +1775,7 @@ export const ops: OpDef[] = [
   pauseState,
   pauseResume,
   makeValues,
+  reservedList,
   frozenSteps,
   frozenPage,
   frozenAccept,

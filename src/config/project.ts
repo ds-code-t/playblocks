@@ -4,6 +4,7 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { REPORTER_PATH } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
+import { freezeSystem } from '../template/index.ts';
 import { defaultConfig, envConfig } from './defaults.ts';
 import { type Layer, mergeLayers, type Plain, type SourcedValue } from './merge.ts';
 
@@ -40,6 +41,8 @@ export function layers(project: Plain, projectSource = 'project'): Layer[] {
  *   export default defineConfig({ timeout: 60_000 });
  */
 export function defineConfig<T extends object>(project: T = {} as T): T {
+  // $SYSTEM is worked out once, here in the main process, so every worker sees the same values.
+  freezeSystem();
   const { merged } = mergeLayers(layers(project as Plain));
   Object.defineProperty(merged, RAW, { value: rawProject(project), enumerable: false });
   return merged as T;

@@ -30,6 +30,8 @@ export interface Settings {
   screenshots: 'interactions' | 'waits' | 'never';
   /** Frozen pages for picture mode (Dan, 2026-12-03, locked): before each element action, or never. */
   frozenPages: 'actions' | 'never';
+  /** How long live reserved objects ($BROWSERS, $BROWSER, a project's defineLive) are kept, in ms. */
+  liveCache: number;
   /** Overrides for one operating system (windows, mac, linux). */
   byOs?: Partial<Record<'windows' | 'mac' | 'linux', SettingsPatch>>;
   /** Overrides for one driver (browser, windows). */
@@ -47,6 +49,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   focus: { normal: 'text', chained: 'never' },
   screenshots: 'interactions',
   frozenPages: 'actions',
+  liveCache: 250,
 };
 
 export const SETTINGS_HELP: Record<string, string> = {
@@ -61,6 +64,8 @@ export const SETTINGS_HELP: Record<string, string> = {
   screenshots: 'Screenshots after each page interaction (interactions), also after waits (waits), or never.',
   frozenPages:
     'Frozen pages for picture mode: the page each element action acts on, saved next to the test (actions), or never.',
+  liveCache:
+    'How long a live value ($BROWSERS, $BROWSER, a defineLive of the project) is kept before it is worked out again (ms; 0: always fresh).',
 };
 
 export const SETTINGS_FILE = 'playblocks.settings.yaml';
@@ -96,7 +101,7 @@ function check(p: unknown, where: string): SettingsPatch {
     if (!KEYS.has(k))
       throw new PbError('E_INPUT', `unknown setting "${k}" in ${where}`, { candidates: [...KEYS] });
     if (
-      ['phrasePause', 'chainedPause', 'stepPause', 'waitTime', 'conditionLook'].includes(k) &&
+      ['phrasePause', 'chainedPause', 'stepPause', 'waitTime', 'conditionLook', 'liveCache'].includes(k) &&
       typeof v !== 'number'
     )
       throw new PbError('E_INPUT', `setting "${k}" in ${where} is a number of ms`);

@@ -257,6 +257,23 @@ export function registerBrowser(info: TestInfo | undefined, browser: Browser): v
   stateOf(info).browser = browser;
 }
 
+/** Every browser the test has open, the one in focus marked. */
+export function allBrowsers(info: TestInfo | undefined): {
+  sessions: Session[];
+  focus?: Session;
+  type?: string;
+  version?: string;
+} {
+  const st = stateOf(info);
+  let type: string | undefined;
+  let version: string | undefined;
+  try {
+    type = st.browser?.browserType().name();
+    version = st.browser?.version();
+  } catch {}
+  return { sessions: st.browsers, focus: st.focus, type, version };
+}
+
 /** The browser in focus, if any. */
 export function focusedBrowser(info: TestInfo | undefined): Session | undefined {
   return stateOf(info).focus;
