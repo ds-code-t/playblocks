@@ -7,7 +7,7 @@ import { locate, revealNode, type Session, type SessionManager, sessionsOf } fro
 import { yaml } from '../data/index.ts';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../registry/index.ts';
 import { CATALOG, type Collab, describeAction, type Placement, type PlacementKind } from './collab.ts';
-import { blockLabel, emitSpec, importedComponents, parseSpec, type SpecModel } from './spec.ts';
+import { blockLabel, emitSpec, importedFlows, parseSpec, type SpecModel } from './spec.ts';
 import {
   blocksDir,
   loadActorFiles,
@@ -111,9 +111,9 @@ export const specList = defineOp({
   run: (_i, ctx) => specFiles(ctx.cwd),
 });
 
-/** Components a spec imports from the project's own files, so calls to them become blocks. */
-function projectComponents(cwd: string, file: string): string[] {
-  return importedComponents(readFileSync(file, 'utf8'), (spec) => {
+/** Flows a spec imports from the project's own files, so calls to them become blocks. */
+function projectFlows(cwd: string, file: string): string[] {
+  return importedFlows(readFileSync(file, 'utf8'), (spec) => {
     const base = resolve(dirname(file), spec);
     for (const p of [
       base,
@@ -135,7 +135,7 @@ export const specOpen = defineOp({
   },
   async run(i: { file: string; outline?: boolean }, ctx) {
     const file = safePath(ctx.cwd, i.file);
-    const model = parseSpec(readFileSync(file, 'utf8'), { components: projectComponents(ctx.cwd, file) });
+    const model = parseSpec(readFileSync(file, 'utf8'), { flows: projectFlows(ctx.cwd, file) });
     await loadActorFiles(ctx.cwd);
     await loadSelectorFiles(ctx.cwd);
     if (!i.outline) {
@@ -161,13 +161,15 @@ export const specOpen = defineOp({
 
 /** Calls to the project's own functions carry their parameter names (read from source) for argument pills. */
 function annotateCalls(model: SpecModel, cwd: string): void {
-  let defs: Map<string, string[]> | undefined;
+  let defs: Map<string, { params: string[]; map?: boolean }> | undefined;
   const walk = (bs: SpecModel['blocks']) => {
     for (const b of bs) {
       if (b.kind === 'call') {
-        defs ??= new Map(projectDefinitions(cwd).map((d) => [d.name, d.params.map((p) => p.name)]));
-        const ps = defs.get(b.name);
-        if (ps) (b as { params?: string[] }).params = ps;
+        defs ??= new Map(
+          projectDefinitions(cwd).map((d) => [d.name, { params: d.params.map((p) => p.name), map: d.map }]),
+        );
+        const d = defs.get(b.name);
+        if (d) Object.assign(b, { params: d.params, ...(d.map ? { map: true } : {}) });
       }
       if ('body' in b) walk(b.body);
       if (b.kind === 'if' && b.else) walk(b.else);
@@ -464,7 +466,7 @@ export const runsAttachment = defineOp({
 interface MapNode {
   id: string;
   label: string;
-  kind: 'test' | 'component' | 'target';
+  kind: 'test' | 'flow' | 'target';
   file?: string;
 }
 
@@ -495,13 +497,13 @@ function flowMap(cwd: string): { nodes: MapNode[]; edges: { from: string; to: st
     const text = readFileSync(f, 'utf8');
     let model: SpecModel | undefined;
     try {
-      model = parseSpec(text, { components: projectComponents(cwd, f) });
+      model = parseSpec(text, { flows: projectFlows(cwd, f) });
     } catch {
       model = undefined;
     }
     return { f, model };
   });
-  // Components first, so calls by variable name map to the component's own name.
+  // Flows first, so calls by variable name map to the flow's own name.
   const eachBlock = (bs: SpecModel['blocks'], fn: (b: SpecModel['blocks'][number]) => void) => {
     for (const b of bs) {
       fn(b);
@@ -512,12 +514,12 @@ function flowMap(cwd: string): { nodes: MapNode[]; edges: { from: string; to: st
   for (const { f, model } of models)
     if (model)
       eachBlock(model.blocks, (b) => {
-        if (b.kind !== 'component') return;
+        if (b.kind !== 'flow') return;
         byVar.set(b.name, b.title);
         nodes.set(`c:${b.title}`, {
           id: `c:${b.title}`,
           label: b.title,
-          kind: 'component',
+          kind: 'flow',
           file: relative(cwd, f).replaceAll(sep, '/'),
         });
       });
@@ -526,7 +528,7 @@ function flowMap(cwd: string): { nodes: MapNode[]; edges: { from: string; to: st
       if (b.kind === 'call') {
         const title = byVar.get(b.name) ?? b.name;
         if (!nodes.has(`c:${title}`))
-          nodes.set(`c:${title}`, { id: `c:${title}`, label: title, kind: 'component' });
+          nodes.set(`c:${title}`, { id: `c:${title}`, label: title, kind: 'flow' });
         edges.push({ from, to: `c:${title}`, how: 'calls' });
       } else if (b.kind === 'step') {
         let plan: ReturnType<typeof parseSentence> | undefined;
@@ -539,7 +541,7 @@ function flowMap(cwd: string): { nodes: MapNode[]; edges: { from: string; to: st
           if (a.verb !== 'run' || a.value === undefined) continue;
           const dynamic = a.value.includes('{{');
           const id = dynamic ? `t:${a.value}` : `c:${a.value}`;
-          if (!nodes.has(id)) nodes.set(id, { id, label: a.value, kind: dynamic ? 'target' : 'component' });
+          if (!nodes.has(id)) nodes.set(id, { id, label: a.value, kind: dynamic ? 'target' : 'flow' });
           edges.push({ from, to: id, how: dynamic ? 'runs (picked at run time)' : 'runs' });
         }
       }
@@ -551,7 +553,7 @@ function flowMap(cwd: string): { nodes: MapNode[]; edges: { from: string; to: st
         const id = `test:${relative(cwd, f).replaceAll(sep, '/')}:${b.title}`;
         nodes.set(id, { id, label: b.title, kind: 'test', file: relative(cwd, f).replaceAll(sep, '/') });
         linkFrom(id, b.body);
-      } else if (b.kind === 'component') linkFrom(`c:${b.title}`, b.body);
+      } else if (b.kind === 'flow') linkFrom(`c:${b.title}`, b.body);
     });
   }
   return { nodes: [...nodes.values()], edges };
@@ -559,8 +561,7 @@ function flowMap(cwd: string): { nodes: MapNode[]; edges: { from: string; to: st
 
 export const flowsMap = defineOp({
   name: 'flows.map',
-  summary:
-    'The project as a graph of tests, flows (components) and run steps, with a Mermaid version for docs',
+  summary: 'The project as a graph of tests, flows and run steps, with a Mermaid version for docs',
   tags: SPEC_READ,
   params: { mermaid: { type: 'boolean', desc: 'Mermaid text only' } },
   async run(i: { mermaid?: boolean }, ctx) {
@@ -604,9 +605,9 @@ export const specParse = defineOp({
   tags: SPEC_READ,
   params: {
     text: { type: 'string', required: true },
-    components: { type: 'strings', desc: 'names of components defined elsewhere' },
+    flows: { type: 'strings', desc: 'names of flows defined elsewhere' },
   },
-  run: (i: { text: string; components?: string[] }) => parseSpec(i.text, { components: i.components }),
+  run: (i: { text: string; flows?: string[] }) => parseSpec(i.text, { flows: i.flows }),
 });
 
 async function sessionWithOverlay(
@@ -1397,7 +1398,7 @@ export const recorded = defineOp({
 export const blocksList = defineOp({
   name: 'blocks.list',
   summary:
-    "The project's own steps, functions, components and exported functions, with parameters and help, read from source (never run)",
+    "The project's own steps, functions, flows and exported functions, with parameters and help, read from source (never run)",
   tags: SPEC_READ,
   run: (_i, ctx) => projectDefinitions(ctx.cwd).map(({ start: _s, end: _e, ...d }) => d),
 });

@@ -1916,7 +1916,7 @@ export const VERB_HELP: Record<string, string> = {
   dialog: 'Accept or dismiss the next dialog, optionally answering it.',
   open: 'Open a browser for a user ("in Alice\'s Browser").',
   context: 'Run the following steps inside a frame or region.',
-  run: 'Run a named step, component or flow.',
+  run: 'Run a named step or flow.',
   assert: 'Check something: an element state, a text, or two values compared.',
   save: 'Save a value under a name (history, one entry or a constant), to the step, test or run.',
   get: 'Collect matches, properties or query results from text, data or elements; each list is saved under its own name.',

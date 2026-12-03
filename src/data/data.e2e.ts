@@ -11,11 +11,11 @@ export default defineConfig({ globalSetup: './setup.ts', workers: 2, fullyParall
     'setup.ts': `import { runData } from 'playblocks';
 export default async () => { runData.set('env', 'qa'); runData.set('user', { name: 'Ava' }); };
 `,
-    'scopes.spec.ts': `import { test, expect, step, component, data, resolve } from 'playblocks';
+    'scopes.spec.ts': `import { test, expect, step, flow, data, resolve } from 'playblocks';
 
-const addItem = component('add item', async (name: string) => {
+const addItem = flow('add item', async ({ name }) => {
   data.set('scratch', name);
-  return name.toUpperCase();
+  return String(name).toUpperCase();
 }, { box: true });
 
 test('nested step visibility', async ({ data }) => {
@@ -32,8 +32,8 @@ test('nested step visibility', async ({ data }) => {
   expect(data.has('b')).toBe(false);
 });
 
-test('components keep their values inside', async ({ data }) => {
-  expect(await addItem('pen')).toBe('PEN');
+test('flows keep their values inside', async ({ data }) => {
+  expect(await addItem({ name: 'pen' })).toBe('PEN');
   expect(data.has('scratch')).toBe(false);
 });
 

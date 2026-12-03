@@ -16,9 +16,9 @@ after(async () => {
   await browser?.close();
 });
 
-const FLOWS = `import { component, pb } from 'playblocks';
-export const fill = component('Fill name', async (page) => {
-  await pb('enter "x" into the "Name" Textbox', { page });
+const FLOWS = `import { flow, pb } from 'playblocks';
+export const fill = flow('Fill name', async () => {
+  await pb('enter "x" into the "Name" Textbox');
 });
 `;
 
@@ -89,7 +89,7 @@ test('the log view shows the last run on the blocks, with resolved values and wh
       edges: cy.edges().length,
     };
   });
-  assert.deepEqual(g.nodes, ['component:Fill name:true', 'test:order:true']);
+  assert.deepEqual(g.nodes, ['flow:Fill name:true', 'test:order:true']);
   assert.equal(g.edges, 1);
   await page.click('#map-mermaid');
   await page.waitForSelector('#editor[open]');

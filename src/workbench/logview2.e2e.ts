@@ -19,9 +19,9 @@ after(async () => {
   await browser?.close();
 });
 
-const FLOWS = `import { component, pb } from 'playblocks';
-export const fill = component('Fill name', async (page) => {
-  await pb('enter "x" into the "Name" Textbox', { page });
+const FLOWS = `import { flow, pb } from 'playblocks';
+export const fill = flow('Fill name', async () => {
+  await pb('enter "x" into the "Name" Textbox');
 });
 `;
 

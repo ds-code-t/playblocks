@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { component, data, parsePath, RUN_DATA_ENV, resetScopes, Scope, step, withScope } from './index.ts';
+import { data, flow, parsePath, RUN_DATA_ENV, resetScopes, Scope, step, withScope } from './index.ts';
 
 test('paths', () => {
   assert.deepEqual(parsePath('customer.address.city'), ['customer', 'address', 'city']);
@@ -41,16 +41,25 @@ test('child step sees parent values; parent does not see child values', async ()
   });
 });
 
-test('components run in their own scope and return values', async () => {
-  const add = component('add', async (x: number) => {
-    data.set('tmp', x);
-    return x + (data.get<number>('base') ?? 0);
-  });
+test('flows are sealed: defaults, an explicit map, and the caller only through parent', async () => {
+  const add = flow(
+    'add',
+    async ({ x, step: by, parent }) => {
+      data.set('tmp', x);
+      // The caller's "base" does not leak in; it is reachable on purpose.
+      assert.equal(data.has('base'), false);
+      assert.equal(data.get('x'), x);
+      return (x as number) + (by as number) + (parent.get('base') as number);
+    },
+    { defaults: { step: 1 } },
+  );
   await withScope('test', 't', async () => {
     data.set('base', 5);
-    assert.equal(await add(2), 7);
+    assert.equal(await add({ x: 2 }), 8);
+    assert.equal(await add({ x: 2, step: 10 }), 17);
     assert.equal(data.has('tmp'), false);
-    assert.equal(add.componentName, 'add');
+    assert.equal(add.flowName, 'add');
+    await assert.rejects(() => add(3 as never), /map of named values/);
   });
 });
 

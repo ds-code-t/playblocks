@@ -5,14 +5,14 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { definitionsIn, projectDefinitions, saveDefinition, writeDefinition } from './source.ts';
 
-const SRC = `import { component, defineFunction, defineStep, pb } from 'playblocks';
+const SRC = `import { flow, defineFunction, defineStep, pb } from 'playblocks';
 
 /** Sign in as someone. */
 export async function signIn(page, user, password = 'x') {
   await pb('enter "{{user}}" into the "Name" Textbox');
 }
 
-export const checkout = component('Check out', async (page, cart) => {});
+export const checkout = flow('Check out', async (page, cart) => {});
 
 defineStep('set the {theme} theme', {
   help: 'Pick a colour theme.',
@@ -22,7 +22,7 @@ defineStep('set the {theme} theme', {
 defineFunction('shout', { help: 'Capitals and !', params: [{ name: 'text', type: 'text' }] }, (text) => text.toUpperCase());
 `;
 
-test('the source reader finds steps, functions, components and plain functions without running them', () => {
+test('the source reader finds steps, functions, flows and plain functions without running them', () => {
   const defs = definitionsIn(SRC, 'flows.ts');
   const by = Object.fromEntries(defs.map((d) => [d.name, d]));
   assert.deepEqual(
@@ -30,7 +30,7 @@ test('the source reader finds steps, functions, components and plain functions w
     ['page', 'user', 'password'],
   );
   assert.equal(by.signIn.title, 'Sign in as someone.');
-  assert.equal(by.checkout.kind, 'component');
+  assert.equal(by.checkout.kind, 'flow');
   assert.equal(by.checkout.title, 'Check out');
   assert.deepEqual(
     by.checkout.params.map((p) => p.name),

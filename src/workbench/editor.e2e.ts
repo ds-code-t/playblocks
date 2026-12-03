@@ -1,4 +1,4 @@
-// Phase 19: component-call blocks and the phrase table in the Workbench editor.
+// Phase 19: flow-call blocks and the phrase table in the Workbench editor.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,9 +19,9 @@ after(async () => {
   await browser?.close();
 });
 
-const FLOWS = `import { component, pb } from 'playblocks';
+const FLOWS = `import { flow, pb } from 'playblocks';
 
-export const signIn = component('Sign in', async (page, user) => {
+export const signIn = flow('Sign in', async ({ user }) => {
   await pb('enter "{{user}}" into the "Name" Textbox');
 });
 `;
@@ -30,13 +30,13 @@ const SPEC = `import { test, pb } from 'playblocks';
 import { signIn } from './flows.ts';
 
 test('buy', async ({ page }) => {
-  await signIn(page, 'ava');
+  await signIn({ user: 'ava' });
   await pb('click the "Buy" Button');
   await pb('dance with the "Buy" Button');
 });
 `;
 
-test('component calls open as blocks and save back; the phrase editor offers every phrase', async (t) => {
+test('flow calls open as blocks and save back; the phrase editor offers every phrase', async (t) => {
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
     'flows.ts': FLOWS,
@@ -54,14 +54,14 @@ test('component calls open as blocks and save back; the phrase editor offers eve
   await page.waitForSelector('body[data-opened="buy.spec.ts"]');
   const call = await page.evaluate(() => {
     const b = (window as any).pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_call');
-    return b && [b.getFieldValue('NAME'), b.args_(), b.getFieldValue('L1'), b.getFieldValue('A1')];
+    return b && [b.getFieldValue('NAME'), b.args_(), b.getFieldValue('L0'), b.getFieldValue('A0')];
   });
-  // The parameters are read from the component's source: one argument pill each.
-  assert.deepEqual(call, ['signIn', "page, 'ava'", ', user:', "'ava'"]);
+  // A flow takes one map: its keys are read from the flow's source, one pill each.
+  assert.deepEqual(call, ['signIn', "{ user: 'ava' }", 'user:', "'ava'"]);
   // Edit the call's arguments like a person, then save.
   await page.evaluate(() => {
     const b = (window as any).pbWorkspace.getAllBlocks(true).find((x: any) => x.type === 'pb_call');
-    b.setFieldValue("'bo'", 'A1');
+    b.setFieldValue("'bo'", 'A0');
   });
   await page.click('#save');
   await page.waitForFunction(() => document.querySelector('#status')!.textContent!.startsWith('Saved'));

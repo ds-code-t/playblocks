@@ -102,13 +102,13 @@ Updated by Phase 33 (locked 2026-12-02 night):
 - Long text is literal by default; references, escapes, line endings (LF or CRLF), Unicode normalization and an encoding (UTF-8, UTF-16 LE or BE, Latin-1 built in) are settings. The normal compare mode treats the two Unicode forms of a letter as one.
 - `eachRow(rows, title, fn)`: a test per row of a list, a table or a data key, each its own Playwright test at the line that made it, `{{row.x}}` inside.
 - Suites: `data/suites/<name>.yaml` (tests, tags, folders); `suite.run` runs each picked test on its own under one launch named for the suite.
-## Components
+## Flows
 
-- Playwright tests are independent and cannot call each other. A reusable flow is a component instead: a named function whose body is a mix of steps, sub-components, and custom code.
-- A component runs as one Playwright step (`test.step`) with its sub-steps nested inside it, at any depth. Reports show it as one named step that folds open.
-- Optionally, a component can be boxed, using Playwright's step `box` option, so a failure points at the component call instead of inside it.
-- A component's data lives in its step scope: it sees its caller's values, and its own values stay inside unless it returns them or saves them on purpose.
-- Components are defined in ordinary TypeScript files and imported by tests. Shared setup, such as logging in once, uses Playwright fixtures or setup projects.
+- Playwright tests are independent and cannot call each other. A reusable piece is a flow instead (called "component" until 2026-12-03; renamed because the word clashes with Playwright's component testing and UI components): a named function whose body is a mix of steps, other flows, and custom code.
+- A flow runs as one Playwright step (`test.step`) with its sub-steps nested inside it, at any depth. Reports show it as one named step that folds open.
+- Optionally, a flow can be boxed, using Playwright's step `box` option, so a failure points at the flow call instead of inside it.
+- A flow is sealed (Dan, 2026-12-03, locked): it declares its own defaults; the caller passes one explicit map of named values that overrides or adds to them, and every step inside sees them. Nothing else from the caller leaks in: the flow's scope hangs from the worker and run scopes, not the caller's test or steps. The caller is reachable only on purpose, through `parent` (`parent.get(key)`, `{{parent: key}}`). A browser (a `page`) or a user set in the caller's own context is passed in the map when the flow should use it; what is global (the test's browser in focus, the test's user, run and project settings) applies as usual. The page is never a positional argument. Its own values stay inside unless it returns them or saves them on purpose; once it finishes they are reachable by its name.
+- Flows are defined in ordinary TypeScript files and imported by tests. Shared setup, such as logging in once, uses Playwright fixtures or setup projects.
 
 ## Service calls
 
@@ -233,8 +233,8 @@ Dropped from pickleball: the rolling 100-change history, and database copies of 
 - Started with `npx playblocks workbench`, served locally, opened in a normal browser tab.
 - Blockly editor. The `.spec.ts` file is the single source of truth. Specs written in the PlayBlocks shape open back into blocks. Other code is kept as a custom code block.
 - Blocks show a friendly label and expand to show and edit their real code.
-- A component is a C-shaped block, like an if/else block, with a slot for its body. The body is a sequence of blocks in the same order as the code: a sub-step block, then a custom code block for any lines in between, then the next sub-step, and so on. Conditions and loops inside become their own C-shaped blocks. A step whose result is used later shows "save as" on its block.
-- A component block has three views: collapsed (one labelled block), expanded (its inner steps as full blocks with their own labels), and code (the raw source). Collapsing and code view are separate toggles on any block.
+- A flow is a C-shaped block, like an if/else block, with a slot for its body. The body is a sequence of blocks in the same order as the code: a sub-step block, then a custom code block for any lines in between, then the next sub-step, and so on. Conditions and loops inside become their own C-shaped blocks. A step whose result is used later shows "save as" on its block.
+- A flow block has three views: collapsed (one labelled block), expanded (its inner steps as full blocks with their own labels), and code (the raw source). Collapsing and code view are separate toggles on any block.
 - Code that cannot be split cleanly, such as a step call buried inside a larger expression, stays as one custom code block, so nothing is lost. This rule is to be revisited once the editor exists.
 - **Data blocks:** JSON, YAML, and XML values are blocks of their own with a built-in text editor. Small data can optionally be shown as a tree. The text editor stays the main view, because deeply nested data gets cluttered as blocks.
 - **Template pills:** references such as `{{customer.name}}` are rounded, draggable value pills that drop into any slot, including inside quoted text and inside data blocks.
@@ -327,7 +327,7 @@ Decisions made while building, recorded here so they stay reviewable.
 - Run values are set with `runData.set()` in `globalSetup`, which runs in Playwright's main process. They reach workers through the `PLAYBLOCKS_RUN_DATA` environment variable (JSON), and are frozen in workers. Setup projects run inside workers, so they share data through files or storage state instead.
 - The test scope is keyed by Playwright's `TestInfo`, so `data` works in plain `@playwright/test` code without the fixture. Step scopes use `AsyncLocalStorage`, so the innermost scope follows async code without passing a context around.
 - `data.set` writes to the innermost scope. Explicit scopes are `data.step`, `data.test`, `data.worker`, `data.run`. Keys are plain names; paths are for reading.
-- `component(name, fn, { box })` returns a function that runs `fn` as one `test.step` with its own scope. Arguments and the return value pass through unchanged.
+- `flow(name, fn, { defaults, box, kind, tags })` returns a function that takes one map of named values and runs `fn` as one `test.step` with its own sealed scope; `fn` gets the merged values plus `parent`. The return value passes through unchanged.
 - Test files may import any module's `index.ts` without declaring the dependency; production code may not.
 - End-to-end projects get a copy of the built package inside `node_modules` (not a link), so Playwright treats it like a real install.
 
@@ -412,7 +412,7 @@ Decisions made while building, recorded here so they stay reviewable.
 - Specs are parsed with a small purpose-built scanner (strings, template literals, comments, brackets, and statement ends) instead of the TypeScript compiler, to avoid a large runtime dependency. Recognition is deliberately narrow: anything outside the PlayBlocks shape becomes a code block, so nothing is lost. Each block keeps its original text and a signature of its fields; on save, a block whose fields did not change is written from its original text, and a container whose own fields did not change keeps its original head and closing text even when its children changed.
 - Top-level blocks keep file order; new top-level blocks go to the end. Blocks inside containers follow their position in the container.
 - Data blocks support JSON and XML. YAML data blocks would need a YAML parser dependency, so they are left out for now.
-- Component calls (`await login(...)`) stay code blocks; the component definition is the C-shaped block.
+- Flow calls (`await login({ user })`) are run blocks (below); the flow definition is the C-shaped block.
 - The overlay talks to the Workbench through a Playwright binding (`window.__pbToHost`) and page evaluation, not through network calls, so it works on any origin, including HTTPS pages.
 - Shared control is enforced on both sides: while the person drives, agent input operations fail with `E_STATE`; while the agent drives, the overlay holds back the person's pointer and keyboard events on the page, and agent input is marked in the page so it passes.
 - PlayBlocks' own overlay is skipped by capture and looked through by the hit test, so it never hides page elements from the human view.
@@ -439,7 +439,7 @@ Decisions made while building, recorded here so they stay reviewable.
 - Vendored browser libraries: CodeMirror 6 (the Workbench's code view and text editor, with JavaScript/TypeScript, JSON, XML, and YAML modes; the text areas keep the value) and Floating UI (injected with the overlay, so labels and comments flip and shift to stay on screen). They are bundled by `scripts/vendor.ts` (esbuild) into `src/workbench/site/vendor/`, like Blockly, so finished tests and the package's runtime dependencies do not change.
 - Database calls: one request shape for every database. SQL databases take `sql` and bound `params` (from `{{...}}` references); MongoDB takes `body: { collection, op, filter, doc, update, pipeline }`. Drivers (`pg`, `mysql2`, `mssql`, `oracledb`, `mongodb`) are the project's own optional packages, loaded only when used; a missing one is an `E_UNSUPPORTED` error naming the package to install.
 - YAML data blocks: `const users = yaml\`...\`` (the `yaml` tag from `playblocks`) sit beside JSON and XML data blocks; the YAML may be indented with the code.
-- Component-call blocks: `await name(args)` (optionally `const x = await ...`) becomes a "run component" block when `name` is a component defined in the spec or imported from the project's own files; other calls stay code blocks. Unchanged calls are saved byte for byte.
+- Flow-call blocks: `await name(args)` (optionally `const x = await ...`) becomes a "run" block when `name` is a flow defined in the spec or imported from the project's own files; other calls stay code blocks. A flow's call shows one pill per key of its map (the keys read from the flow's destructured input). Unchanged calls are saved byte for byte.
 - The steps grammar has a phrase table (`PHRASES`): one example of every sentence form, by verb, checked by a test that each parses. The `phrases` op returns it with the project's `defineStep` patterns, and the Workbench phrase editor offers them as "Add a phrase".
 - The browser is the interface: the Workbench and the chat open as Chrome or Edge app windows (`--app`, a profile of their own), with Playwright's Chromium as the fallback, and a normal tab as the last resort. The chat window can float on top of other apps (Document Picture-in-Picture), send the agent a picture of a window or the screen (`getDisplayMedia`, with the browser's own consent prompt), and raise system notifications. Desktop highlight boxes over other apps still need the native helper.
 - Generated pages: an agent publishes a one-off page through the hub (`page.publish`). It is served sandboxed, so it has an opaque origin and no cookies, with its own page token and a CSP that lets it connect only to `/invoke` and `/events`. Its token reaches only the ops it declared at publish time (by default `chat.person`, `chat.answer`, `chat.seen` and `chat.questions`; `--ops` adds human-mode ops) and the event topics `person` and `page.<name>`, never `gui`; those ops run in human mode. Pages go when the hub stops or on `page.remove`.
@@ -474,7 +474,7 @@ Decisions made while building, recorded here so they stay reviewable.
 - The key catalog lives in `data` and is scanned lazily per project root. Lookups fall through to it, so plain Playwright runs see file data with no setup. Two files with one key are reported when the key is used.
 - Lookup layers, highest first: override, the step and its parents, test, run (worker and run scopes), finished named steps, files, then a template default. `{{ }}` can pin one layer or a custom list.
 - Each scope keeps the history of each top-level key; the latest is what a plain read returns. Picks (`$all`, `$first`, `$lastNonEmpty`, ...) are JSONata functions PlayBlocks adds (Phase 31); `template/reading.ts` decides how a reference is read (literal, raw expression or path), and `template/expr.ts` now only reads a source prefix's plain key.
-- Named steps and components publish their saves as a layer by name when they finish; permanent IDs are written into the spec only by `playblocks bookmark`.
+- Named steps and flows publish their saves as a layer by name when they finish; permanent IDs are written into the spec only by `playblocks bookmark`.
 - Run records keep `resolve` events (reference, layers, value) and `save` events (key, layer, value), each with its step path, and `step` events for kind, tags, names and IDs, which the dashboard index stores in `stepmeta`.
 - The Workbench edits values as pills inside phrase blocks, opens file data locked (unlock writes the file through `keys.write`, which changes only differing values so YAML comments stay), shows the last run on the spec's blocks (`runs.log`), and draws a flow map (`flows.map`, Cytoscape.js, Mermaid export).
 

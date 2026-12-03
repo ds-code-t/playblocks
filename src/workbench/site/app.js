@@ -1688,8 +1688,8 @@
           // no runs yet
         }
       }
-      const colour = { test: '#0969da', component: '#8250df', target: '#bf8700' };
-      const shape = { test: 'round-rectangle', component: 'ellipse', target: 'hexagon' };
+      const colour = { test: '#0969da', flow: '#8250df', target: '#bf8700' };
+      const shape = { test: 'round-rectangle', flow: 'ellipse', target: 'hexagon' };
       this.cy?.destroy();
       this.cy = window.pbCytoscape({
         container: $('#flow-map-graph'),
@@ -2061,7 +2061,7 @@
       ...new Set([
         ...(files || []).map((f) => f.file ?? f),
         ...((await call('blocks.list').catch(() => [])) || [])
-          .filter((d) => d.kind === 'component')
+          .filter((d) => d.kind === 'flow')
           .map((d) => d.file),
       ]),
     ].filter((f) => f !== state.file);
@@ -2092,7 +2092,7 @@
   async function openRunPanel(name) {
     const defs = await call('blocks.list').catch(() => []);
     const def = defs.find(
-      (d) => (d.kind === 'component' || d.kind === 'code') && (d.name === name || d.title === name),
+      (d) => (d.kind === 'flow' || d.kind === 'code') && (d.name === name || d.title === name),
     );
     let file = def?.file;
     if (!file) {
@@ -2113,9 +2113,7 @@
       });
     try {
       const [model] = await call('spec.open', { file });
-      const own = model.blocks.filter(
-        (b) => b.kind !== 'component' || b.name === def?.name || b.title === name,
-      );
+      const own = model.blocks.filter((b) => b.kind !== 'flow' || b.name === def?.name || b.title === name);
       await window.pbBlocks.load(rws, { ...model, blocks: own.length ? own : model.blocks });
     } catch {
       rws.clear();

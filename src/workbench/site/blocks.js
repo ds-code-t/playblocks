@@ -9,7 +9,7 @@ window.pbBlocks = (() => {
     describe: 230,
     step: 140,
     group: 165,
-    component: 290,
+    flow: 290,
     call: 275,
     loop: 30,
     if: 50,
@@ -92,8 +92,8 @@ window.pbBlocks = (() => {
       colour: COLORS.group,
     },
     {
-      type: 'pb_component',
-      message0: 'component %1 %2 ( %3 ) boxed %4',
+      type: 'pb_flow',
+      message0: 'flow %1 %2 ( %3 ) boxed %4',
       args0: [
         { type: 'field_input', name: 'NAME', text: 'flow' },
         { type: 'field_input', name: 'TITLE', text: 'Flow' },
@@ -104,7 +104,7 @@ window.pbBlocks = (() => {
       args1: [{ type: 'input_statement', name: 'BODY' }],
       previousStatement: null,
       nextStatement: null,
-      colour: COLORS.component,
+      colour: COLORS.flow,
     },
     {
       type: 'pb_loop',
@@ -212,7 +212,7 @@ window.pbBlocks = (() => {
       'A step as text: a sentence PlayBlocks reads, or a project step; the second field saves what it returns.',
     pb_group:
       'A named step (test.step) that holds other steps; it shows as one step in the report. Boxed: errors point here.',
-    pb_component: 'A flow (component): a named, reusable set of steps with parameters.',
+    pb_flow: 'A flow: a named, reusable set of steps with parameters.',
     pb_loop: 'Repeat the steps inside.',
     pb_if: 'Run the steps inside only when the condition holds; else the other ones.',
     pb_data: 'A value written in the spec (JSON, XML or YAML): right-click to edit it.',
@@ -1061,6 +1061,22 @@ window.pbBlocks = (() => {
     },
   };
 
+  /** `{ name: 'Ada', size }` as key to value text (a shorthand key is its own value); null if not a map. */
+  function flowMap(args) {
+    const t = (args || '').trim();
+    if (!t) return {};
+    if (!t.startsWith('{') || !t.endsWith('}')) return null;
+    const out = {};
+    for (const part of window.pbPills.splitArgs(t.slice(1, -1))) {
+      const p = part.trim();
+      if (!p) continue;
+      const m = /^([A-Za-z_$][\w$]*)\s*(?::\s*([\s\S]*))?$/.exec(p);
+      if (!m) return null;
+      out[m[1]] = m[2] ?? m[1];
+    }
+    return out;
+  }
+
   // ---- calls to the project's own functions (new call 2) ----
   // A plain block titled with the function name; its parameters, read from the definition's
   // source, are argument pills. A function the Workbench can't find keeps one arguments field.
@@ -1071,27 +1087,37 @@ window.pbBlocks = (() => {
       this.setNextStatement(true);
       this.setColour(COLORS.call);
       this.setInputsInline(true);
-      this.setTooltip('Run a function or component with its arguments (right-click: open the definition)');
+      this.setTooltip('Run a function or flow with its arguments (right-click: open the definition)');
       this.updateShape_('flow', 'page', '');
     },
     saveExtraState() {
-      return { params: this.params_ };
+      return { params: this.params_, ...(this.map_ ? { map: true } : {}) };
     },
     loadExtraState(st) {
       this.params_ = st.params ?? null;
+      this.map_ = !!st.map;
       this.updateShape_(this.getFieldValue('NAME'), this.args_(), this.getFieldValue('SAVEAS'));
     },
-    /** The arguments as written: the pills joined, or the one field. */
+    /** The arguments as written: the pills joined, or the one field. A flow's are one map. */
     args_() {
       if (!this.getInput('CALL')) return '';
       if (this.getField('ARGS')) return this.getFieldValue('ARGS');
+      if (this.map_) {
+        const parts = [];
+        for (let k = 0; this.getField(`A${k}`); k++) {
+          const v = this.getFieldValue(`A${k}`).trim();
+          if (v) parts.push(`${this.keys_[k]}: ${v}`);
+        }
+        return parts.length ? `{ ${parts.join(', ')} }` : '';
+      }
       const out = [];
       for (let k = 0; this.getField(`A${k}`); k++) out.push(this.getFieldValue(`A${k}`));
       while (out.length && !out.at(-1).trim()) out.pop();
       return out.join(', ');
     },
-    setCall_(name, args, params, saveAs) {
+    setCall_(name, args, params, saveAs, map) {
       this.params_ = params ?? null;
+      this.map_ = !!map;
       this.updateShape_(name, args, saveAs ?? '');
     },
     updateShape_(name, args, saveAs) {
@@ -1099,8 +1125,19 @@ window.pbBlocks = (() => {
       const row = this.appendDummyInput('CALL')
         .appendField('run')
         .appendField(new B.FieldTextInput(name), 'NAME');
-      const given = window.pbPills.splitArgs(args || '');
-      if (this.params_?.length) {
+      let given = window.pbPills.splitArgs(args || '');
+      // A flow's call is one map ({ name: 'Ada' }): a pill per key, the flow's keys first.
+      const map = this.map_ ? flowMap(args) : null;
+      if (map) {
+        const own = this.params_ ?? [];
+        this.keys_ = [...own, ...Object.keys(map).filter((k) => !own.includes(k))];
+        row.appendField('with');
+        this.keys_.forEach((key, k) => {
+          row.appendField(new B.FieldLabelSerializable(`${k ? ', ' : ''}${key}:`), `L${k}`);
+          row.appendField(new B.FieldTextInput(map[key] ?? ''), `A${k}`);
+        });
+        given = null;
+      } else if (this.params_?.length) {
         row.appendField('(');
         const n = Math.max(this.params_.length, given.length);
         for (let k = 0; k < n; k++) {
@@ -1109,7 +1146,7 @@ window.pbBlocks = (() => {
           row.appendField(new B.FieldTextInput(given[k] ?? ''), `A${k}`);
         }
         row.appendField(')');
-      } else
+      } else if (given)
         row
           .appendField('(')
           .appendField(new B.FieldTextInput(args || ''), 'ARGS')
@@ -1211,14 +1248,14 @@ window.pbBlocks = (() => {
         b.setFieldValue(m.title, 'TITLE');
         b.setFieldValue(m.box ? 'TRUE' : 'FALSE', 'BOX');
         break;
-      case 'component':
+      case 'flow':
         b.setFieldValue(m.name, 'NAME');
         b.setFieldValue(m.title, 'TITLE');
         b.setFieldValue(m.params, 'PARAMS');
         b.setFieldValue(m.box ? 'TRUE' : 'FALSE', 'BOX');
         break;
       case 'call':
-        b.setCall_(m.name, m.args, m.params, m.saveAs || '');
+        b.setCall_(m.name, m.args, m.params, m.saveAs || '', m.map);
         break;
       case 'loop':
         b.setFieldValue(m.keyword, 'KEYWORD');
@@ -1335,9 +1372,9 @@ window.pbBlocks = (() => {
           ...(f('BOX') === 'TRUE' ? { box: true } : {}),
           body: body(),
         });
-      case 'pb_component':
+      case 'pb_flow':
         return keep({
-          kind: 'component',
+          kind: 'flow',
           name: f('NAME'),
           title: f('TITLE'),
           params: f('PARAMS'),
@@ -1684,7 +1721,7 @@ window.pbBlocks = (() => {
       'pb_group',
       'pb_test',
       'pb_describe',
-      'pb_component',
+      'pb_flow',
       'pb_call',
       'pb_loop',
       'pb_if',

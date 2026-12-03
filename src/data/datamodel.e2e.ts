@@ -8,11 +8,11 @@ import { freshProject } from '../../scripts/testkit.ts';
 import { runTests } from '../config/index.ts';
 
 const SPEC = `import { expect } from '@playwright/test';
-import { test, pb, data, component, resolve, step } from 'playblocks';
+import { test, pb, data, flow, resolve, step } from 'playblocks';
 
-const signIn = component('Sign in', { kind: 'service', tags: ['auth'] }, async (page, user) => {
-  await pb('enter "' + user.name + '" into the "Name" Textbox', { page });
-  data.set('signedIn', user.name);
+const signIn = flow('Sign in', { kind: 'service', tags: ['auth'] }, async ({ name }) => {
+  await pb('enter "{{name}}" into the "Name" Textbox');
+  data.set('signedIn', name);
 });
 
 test('catalog, layers, history, named steps, run step', async ({ page }) => {
@@ -31,7 +31,7 @@ test('catalog, layers, history, named steps, run step', async ({ page }) => {
     data.set('local', 1);
   }, { name: 'maker' });
   expect(resolve('{{maker.local}}')).toBe(1);
-  // The run step runs a component by name with an input, then comes back.
+  // The run step runs a flow by name with a map of values, then comes back.
   await pb('run "Sign in" with "{{users.admin}}"');
   await pb('ensure the "Name" Textbox has value "Ada"');
   expect(resolve('{{Sign in.signedIn}}')).toBe('Ada');

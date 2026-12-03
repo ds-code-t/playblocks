@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import type { Envelope } from '../registry/index.ts';
-import { type Block, emitSpec, importedComponents, parseSpec, splitStatements } from './index.ts';
+import { type Block, emitSpec, importedFlows, parseSpec, splitStatements } from './index.ts';
 import { isInside } from './ops.ts';
 import { yaml } from '../data/index.ts';
 
@@ -32,7 +32,7 @@ test('a spec opens as blocks and saves back byte for byte', () => {
     ]);
   assert.deepEqual(
     new Set(kinds(m.blocks)),
-    new Set(['call', 'code', 'component', 'step', 'data', 'describe', 'test', 'loop', 'if', 'group']),
+    new Set(['call', 'code', 'flow', 'step', 'data', 'describe', 'test', 'loop', 'if', 'group']),
   );
 });
 
@@ -164,11 +164,11 @@ test('spec files must be inside the project, not in a sibling folder that shares
   assert.ok(!isInside(proj, base));
 });
 
-test('calls to components become component-call blocks and round-trip', () => {
-  const src = `import { test, component, pb } from 'playblocks';
+test('calls to flows become flow-call blocks and round-trip', () => {
+  const src = `import { test, flow, pb } from 'playblocks';
 import { login as signIn } from './flows.ts';
 
-const checkout = component('Checkout', async (page, item) => {
+const checkout = flow('Checkout', async (page, item) => {
   await pb('click the "Pay" Button');
 });
 
@@ -178,7 +178,7 @@ test('buy', async ({ page }) => {
   await other(page);
 });
 `;
-  const model = parseSpec(src, { components: ['signIn'] });
+  const model = parseSpec(src, { flows: ['signIn'] });
   const body = (model.blocks.find((b) => b.kind === 'test') as { body: { kind: string }[] }).body;
   assert.deepEqual(
     body.map((b) => b.kind),
@@ -207,12 +207,12 @@ test('buy', async ({ page }) => {
   );
 });
 
-test('components imported from the project are found by name and alias', () => {
+test('flows imported from the project are found by name and alias', () => {
   const files: Record<string, string> = {
-    './flows.ts': "export const login = component('Log in', async (page) => {});\nexport const helper = 1;\n",
+    './flows.ts': "export const login = flow('Log in', async (page) => {});\nexport const helper = 1;\n",
   };
   assert.deepEqual(
-    importedComponents(
+    importedFlows(
       "import { login as signIn, helper } from './flows.ts';\nimport { x } from 'pkg';",
       (p) => files[p],
     ),

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Phase 41 (flows; breaking): `component()` is now `flow()`, everywhere (code, Workbench, docs), with no alias. A flow is sealed: it declares `defaults`, takes one map of named values from its caller (`checkout({ name: 'Ada' })`, `run "Checkout" with {{buyer}}`), and sees nothing else of the caller's except through `parent` (`parent.get(key)`, `{{parent: key}}`). A `page` or `user` in the map is used by the flow's steps. The page is no longer a positional argument. The Workbench's run block shows a pill per key of a flow's map. Research write-ups: `docs/research/pickleball-features.md` (pickleball functionality PlayBlocks lacks) and `docs/research/screen-blocks.md` (steps written on a frozen copy of the page).
+
 - The page as data carries each element's tag and attributes (`{{page: elements[name="Top"].attributes.title}}`); the demo project gains `13-states.spec.ts` (every check state, attributes read off the page and from `get`).
 
 - Phase 40: the HCR gains PB-HCR-41 to 53 (moving, sizing and popping out the panel; PlayBlocks' UI never reaching the page; responsiveness; the magnifier; the palette; the pretend cursor; "Do it for me"; the agent showing the person specs, runs, the dashboard and queries while they talk; the consumer-project regression), with the automated tests that cover each; full regression locally and in CI.

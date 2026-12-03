@@ -9,9 +9,12 @@ export {
 } from './calls/index.ts';
 export { defineConfig } from './config/index.ts';
 export {
-  type Component,
-  component,
   type DataHandle,
+  type Flow,
+  type FlowInput,
+  type FlowOptions,
+  type FlowParent,
+  flow,
   data,
   type LongTextOptions,
   type TableOptions,

@@ -1,6 +1,6 @@
 // Reading the project's own code for the Workbench (Dan, 2026-12-02, new call 2): source text only,
 // through the Babel parser, never running it. It finds the project's steps (defineStep), functions
-// (defineFunction), components and plain exported functions, with their parameters and help, so
+// (defineFunction), flows and plain exported functions, with their parameters and help, so
 // the Workbench can show them as blocks with argument pills and open their real TypeScript.
 // The builder writes new ones as ordinary defineStep / defineFunction code into blocks/.
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -17,13 +17,15 @@ type N = { type: string; start: number; end: number; loc?: { start: { line: numb
 >;
 
 export interface Definition {
-  kind: 'step' | 'function' | 'component' | 'code';
+  kind: 'step' | 'function' | 'flow' | 'code';
   /** The function's name, or a step's sentence. */
   name: string;
   sentence?: string;
   help?: string;
   slots?: Record<string, { type: string; help?: string; values?: string[] }>;
   params: { name: string; type?: string; help?: string }[];
+  /** A flow takes one map of named values: its params are the map's keys. */
+  map?: boolean;
   returns?: string;
   /** A title for the block: its label, else the comment above it, else its name. */
   title: string;
@@ -92,6 +94,19 @@ function paramsOf(fn: N | undefined): { name: string }[] {
       name: x.type === 'Identifier' ? (x.name as string) : x.type === 'ObjectPattern' ? '{ … }' : '…',
     };
   });
+}
+
+/** A flow's input keys, read from its destructured map ({ name, size }); parent and page are left out. */
+function flowKeys(fn: N | undefined): { name: string }[] {
+  const p = Array.isArray(fn?.params) ? (fn!.params as N[])[0] : undefined;
+  const pat = p?.type === 'AssignmentPattern' ? (p.left as N) : p;
+  if (pat?.type !== 'ObjectPattern') return [];
+  return (pat.properties as N[])
+    .map((x) =>
+      x.type === 'ObjectProperty' && (x.key as N).type === 'Identifier' ? ((x.key as N).name as string) : '',
+    )
+    .filter((n) => n && n !== 'parent' && n !== 'page')
+    .map((name) => ({ name }));
 }
 
 function commentAbove(n: N): string | undefined {
@@ -163,15 +178,16 @@ export function definitionsIn(src: string, file: string): Definition[] {
             title: def?.help ?? name,
             ...at(stmt ?? node),
           });
-      } else if (fname === 'component' && outer?.type === 'VariableDeclaration') {
+      } else if (fname === 'flow' && outer?.type === 'VariableDeclaration') {
         const decl = (outer.declarations as N[])[0];
         const id = decl?.id as N;
         const title = literal(args[0]);
         if (id?.type === 'Identifier')
           out.push({
-            kind: 'component',
+            kind: 'flow',
             name: id.name as string,
-            params: paramsOf(args.at(-1)),
+            params: flowKeys(args.at(-1)),
+            map: true,
             title: typeof title === 'string' ? title : (id.name as string),
             ...at(outer),
           });
@@ -232,12 +248,12 @@ function sourceFiles(cwd: string): string[] {
   return out;
 }
 
-/** Every step, function, component and exported function the project defines (read, never run). */
+/** Every step, function, flow and exported function the project defines (read, never run). */
 export function projectDefinitions(cwd: string): Definition[] {
   const out: Definition[] = [];
   for (const f of sourceFiles(cwd)) {
     const src = readFileSync(f, 'utf8');
-    if (!/defineStep|defineFunction|component\(|function|=>/.test(src)) continue;
+    if (!/defineStep|defineFunction|flow\(|function|=>/.test(src)) continue;
     for (const d of definitionsIn(src, posix(relative(cwd, f)))) out.push(d);
   }
   return out;

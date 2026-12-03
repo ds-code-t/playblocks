@@ -1,6 +1,6 @@
 // Spec files as blocks. The .spec.ts file is the single source of truth: it is parsed
 // into blocks in the PlayBlocks shape (pb sentences, groups, tests, describes,
-// components, loops, conditions, data), and anything else becomes a code block that is
+// flows, loops, conditions, data), and anything else becomes a code block that is
 // kept exactly. Unchanged blocks are written back byte for byte; edited blocks are
 // written in a predictable shape.
 import { parse as parseBabel, parseExpression } from '@babel/parser';
@@ -55,7 +55,7 @@ export type Block =
   | (Container & { kind: 'test'; title: string; fixtures: string; mod?: string })
   | (Container & { kind: 'describe'; title: string; mod?: string })
   | (Container & {
-      kind: 'component';
+      kind: 'flow';
       name: string;
       title: string;
       params: string;
@@ -332,8 +332,8 @@ const RE = {
   describe: new RegExp(
     String.raw`^test\.describe(\.only|\.skip|\.serial|\.parallel)?\(\s*${STR}\s*,\s*(?:async\s*)?\(\s*\)\s*=>\s*\{`,
   ),
-  component: new RegExp(
-    String.raw`^(export\s+)?const\s+(\w+)\s*=\s*component\(\s*${STR}\s*,\s*async\s*\(([^)]*)\)\s*=>\s*\{`,
+  flow: new RegExp(
+    String.raw`^(export\s+)?const\s+(\w+)\s*=\s*flow\(\s*${STR}\s*,\s*async\s*\(([^)]*)\)\s*=>\s*\{`,
   ),
   closeCall: /^\}\s*(,\s*\{\s*box\s*:\s*true\s*\}\s*)?\)\s*;?\s*$/,
   log: new RegExp(
@@ -539,12 +539,12 @@ export function parseStatement(stmt: string): Block {
         );
       }
     }
-    if ((m = RE.component.exec(code))) {
+    if ((m = RE.flow.exec(code))) {
       const p = tryBody(m, RE.closeCall);
       if (p) {
         return container(
           {
-            kind: 'component',
+            kind: 'flow',
             name: m[2],
             title: unquote(m[3]),
             params: m[4].trim(),
@@ -656,19 +656,19 @@ export function parseStatement(stmt: string): Block {
   return container({ kind: 'code', code: code.replace(/\s+$/, '') }, stmt);
 }
 
-/** Names of the components defined anywhere in the blocks. */
-function componentNames(blocks: Block[], out = new Set<string>()): Set<string> {
+/** Names of the flows defined anywhere in the blocks. */
+function flowNames(blocks: Block[], out = new Set<string>()): Set<string> {
   for (const b of blocks) {
-    if (b.kind === 'component') out.add(b.name);
-    if ('body' in b) componentNames(b.body, out);
-    if (b.kind === 'if' && b.else) componentNames(b.else, out);
+    if (b.kind === 'flow') out.add(b.name);
+    if ('body' in b) flowNames(b.body, out);
+    if (b.kind === 'if' && b.else) flowNames(b.else, out);
   }
   return out;
 }
 
 const CALL = /^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+([A-Za-z_$][\w$]*)\(/;
 
-/** A code block that awaits a known component becomes a component-call block. */
+/** A code block that awaits a known flow becomes a flow-call block. */
 function asCall(b: Block, names: Set<string>): Block {
   if (b.kind !== 'code') return b;
   const m = CALL.exec(b.code);
@@ -702,26 +702,24 @@ function linkCalls(blocks: Block[], names: Set<string>): Block[] {
 }
 
 /**
- * Parse a spec into blocks. Calls to components (defined in the file, or named in
- * `components`, such as ones imported from the project's own flow files) become
- * component-call blocks.
+ * Parse a spec into blocks. Calls to flows (defined in the file, or named in
+ * `flows`, such as ones imported from the project's own flow files) become
+ * flow-call blocks.
  */
-export function parseSpec(src: string, opts: { components?: string[] } = {}): SpecModel {
+export function parseSpec(src: string, opts: { flows?: string[] } = {}): SpecModel {
   const { stmts, trailer } = splitStatements(src);
   const blocks = stmts.map(parseStatement);
-  const names = componentNames(blocks, new Set(opts.components));
+  const names = flowNames(blocks, new Set(opts.flows));
   return { blocks: names.size ? linkCalls(blocks, names) : blocks, trailer };
 }
 
-/** Components a spec imports from the project's own files (relative imports that define them). */
-export function importedComponents(src: string, read: (spec: string) => string | undefined): string[] {
+/** Flows a spec imports from the project's own files (relative imports that define them). */
+export function importedFlows(src: string, read: (spec: string) => string | undefined): string[] {
   const out: string[] = [];
   for (const m of src.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"](\.[^'"]+)['"]/g)) {
     const text = read(m[2]);
     if (!text) continue;
-    const defined = new Set(
-      [...text.matchAll(/(?:export\s+)?const\s+(\w+)\s*=\s*component\(/g)].map((x) => x[1]),
-    );
+    const defined = new Set([...text.matchAll(/(?:export\s+)?const\s+(\w+)\s*=\s*flow\(/g)].map((x) => x[1]));
     for (const part of m[1].split(',')) {
       const [orig, alias] = part.trim().split(/\s+as\s+/);
       if (orig && defined.has(orig)) out.push(alias ?? orig);
@@ -851,10 +849,10 @@ export function emitBlock(b: Block, depth: number): string {
         : `${nl}test.describe${b.mod ? `.${b.mod}` : ''}(${quote(b.title)}, () => {`;
       return `${head}${inner}${tail}${keepFrame ? c.close : '});'}`;
     }
-    case 'component': {
+    case 'flow': {
       const head = keepFrame
         ? c.head
-        : `${nl}${b.exported ? 'export ' : ''}const ${b.name} = component(${quote(b.title)}, async (${b.params}) => {`;
+        : `${nl}${b.exported ? 'export ' : ''}const ${b.name} = flow(${quote(b.title)}, async (${b.params}) => {`;
       return `${head}${inner}${tail}${keepFrame ? c.close : `}${b.box ? ', { box: true }' : ''});`}`;
     }
     case 'loop': {
@@ -928,8 +926,8 @@ export function blockLabel(b: Block): string {
       return `test: ${b.title}`;
     case 'describe':
       return `describe: ${b.title}`;
-    case 'component':
-      return `component ${b.name}: ${b.title}`;
+    case 'flow':
+      return `flow ${b.name}: ${b.title}`;
     case 'call':
       return `run ${b.name}(${b.args})${b.saveAs ? ` → ${b.saveAs}` : ''}`;
     case 'loop':

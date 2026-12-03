@@ -89,6 +89,11 @@ export interface StepOptions {
   kind?: string;
   /** Free labels for filtering; they do not select what runs. */
   tags?: string[];
+  /**
+   * The scope this step's own scope hangs from (a flow's sealed scope); by default the current
+   * scope, so a step sees everything its callers saved.
+   */
+  scope?: Scope;
 }
 
 export interface StepMeta {
@@ -130,7 +135,7 @@ export function callerLocation(): { file: string; line: number; column: number }
 
 /** A Playwright step with its own data scope. Outside a test it just runs fn in a child scope. */
 export async function step<T>(title: string, fn: () => T | Promise<T>, opts: StepOptions = {}): Promise<T> {
-  const child = currentScope().child('step', title);
+  const child = opts.scope ?? currentScope().child('step', title);
   const meta = opts.name || opts.id || opts.kind || opts.tags?.length;
   const body = () =>
     als.run(child, async () => {
@@ -156,39 +161,121 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
   return base.step(title, body, { box: opts.box, ...(location ? { location } : {}) });
 }
 
-export type Component<A extends unknown[], R> = ((...args: A) => Promise<R>) & { componentName: string };
+/** What a flow is called with: named values (a map), plus the reserved keys below. */
+export type FlowInput = Record<string, unknown> & {
+  /** A page for the flow's steps, passed on purpose (otherwise the test's browser in focus). */
+  page?: unknown;
+  /** A user for the flow's steps, passed on purpose (otherwise the test's user). */
+  user?: string;
+};
 
-/** A named reusable flow that runs as one step, with sub-steps nested inside. */
-const components = new Map<string, Component<unknown[], unknown>>();
+export interface FlowOptions extends StepOptions {
+  /** The flow's own default values; the caller's map overrides or adds to them. */
+  defaults?: Record<string, unknown>;
+}
+
+/** Inside a flow: the caller's values, reachable only on purpose. */
+export interface FlowParent {
+  /** A value the caller can see (its nearest saved value for the key or path). */
+  get(path: string): unknown;
+  /** The caller's name (the test's title, or the flow or step that ran this one). */
+  readonly name: string;
+}
+
+export type Flow<R> = ((input?: FlowInput) => Promise<R>) & {
+  flowName: string;
+  kind?: string;
+  tags?: string[];
+  defaults: Record<string, unknown>;
+};
+
+const flows = new Map<string, Flow<unknown>>();
+const flowInputs = new AsyncLocalStorage<{ page?: unknown; parent: Scope }>();
+const flowHooks: ((input: FlowInput, scope: Scope) => void)[] = [];
+
+/** For the step library: be told when a flow starts, with its input and its sealed scope. */
+export function onFlowStart(fn: (input: FlowInput, scope: Scope) => void): void {
+  flowHooks.push(fn);
+}
+
+/** The page a flow was given on purpose, if any (the step library reads it). */
+export function flowPage(): unknown {
+  return flowInputs.getStore()?.page;
+}
+
+/** The current flow's caller, reachable on purpose ({{parent: key}} or input.parent). */
+export function flowParent(): FlowParent | undefined {
+  const f = flowInputs.getStore();
+  if (!f) return undefined;
+  return { name: f.parent.name, get: (path) => f.parent.get(path) };
+}
 
 /**
- * A named reusable flow that runs as one step, with sub-steps nested inside. Its name is its
- * address: the run step finds it (run "Sign in"), and its saved values are reachable by name
- * once it finishes. Options can give a kind (service for a service call) and tags.
+ * A flow: a named, sealed container step (Dan, 2026-12-03, locked). It declares its own
+ * defaults; the caller passes an explicit map that overrides or adds to them, and every step
+ * inside sees those values. Nothing else from the caller leaks in: the flow's scope hangs from
+ * the worker and run scopes, not from the caller's test or steps. The caller is reachable only
+ * on purpose, through `parent` ({{parent: key}}). A page or user is passed in the map when the
+ * flow should use one other than the test's own. Its name is its address: the run step finds it
+ * (run "Sign in"), and once it finishes its saved values are reachable by name.
  */
-export function component<A extends unknown[], R>(
+export function flow<R>(
   name: string,
-  fnOrOpts: ((...args: A) => R | Promise<R>) | StepOptions,
-  maybeFn?: ((...args: A) => R | Promise<R>) | StepOptions,
-): Component<A, R> {
-  const fn = (typeof fnOrOpts === 'function' ? fnOrOpts : maybeFn) as (...args: A) => R | Promise<R>;
-  const opts = ((typeof fnOrOpts === 'function' ? maybeFn : fnOrOpts) ?? {}) as StepOptions;
-  // The component's own name is its address unless it clashes with a data key.
-  const stepOpts = { ...opts, name: opts.name ?? name };
-  if (!opts.name) implicitNames.add(stepOpts);
-  const run = (...args: A) => step(name, () => fn(...args), stepOpts);
-  const c = Object.assign(run, { componentName: name, kind: opts.kind, tags: opts.tags, arity: fn.length });
-  components.set(name, c as unknown as Component<unknown[], unknown>);
-  return c;
+  fnOrOpts: ((input: FlowInput & { parent: FlowParent }) => R | Promise<R>) | FlowOptions,
+  maybeFn?: ((input: FlowInput & { parent: FlowParent }) => R | Promise<R>) | FlowOptions,
+): Flow<R> {
+  const fn = (typeof fnOrOpts === 'function' ? fnOrOpts : maybeFn) as (
+    input: FlowInput & { parent: FlowParent },
+  ) => R | Promise<R>;
+  if (typeof fn !== 'function')
+    throw new PbError('E_INPUT', `flow "${name}" needs a function`, {
+      fix: "flow('Checkout', async ({ name }) => { ... })",
+    });
+  const opts = ((typeof fnOrOpts === 'function' ? maybeFn : fnOrOpts) ?? {}) as FlowOptions;
+  const defaults = { ...(opts.defaults ?? {}) };
+  const run = async (input: FlowInput = {}) => {
+    if (input === null || typeof input !== 'object' || Array.isArray(input))
+      throw new PbError('E_INPUT', `flow "${name}" takes a map of named values`, {
+        fix: `${name}({ name: 'Ada' }), or in a sentence: run "${name}" with {{ {"name": "Ada"} }}`,
+      });
+    const caller = currentScope();
+    const sealed = new Scope('step', name, getWorkerScope());
+    const values: Record<string, unknown> = { ...defaults };
+    for (const [k, v] of Object.entries(input)) if (k !== 'page' && v !== undefined) values[k] = v;
+    for (const [k, v] of Object.entries(values)) sealed.set(k, v);
+    const parent: FlowParent = { name: caller.name, get: (p) => caller.get(p) };
+    const stepOpts: StepOptions = {
+      box: opts.box,
+      kind: opts.kind,
+      tags: opts.tags,
+      id: opts.id,
+      name: opts.name ?? name,
+      scope: sealed,
+    };
+    if (!opts.name) implicitNames.add(stepOpts);
+    return flowInputs.run({ page: input.page, parent: caller }, () =>
+      step(
+        name,
+        () => {
+          for (const h of flowHooks) h(input, sealed);
+          return fn({ ...values, ...(input.page ? { page: input.page } : {}), parent });
+        },
+        stepOpts,
+      ),
+    );
+  };
+  const f = Object.assign(run, { flowName: name, kind: opts.kind, tags: opts.tags, defaults });
+  flows.set(name, f as Flow<unknown>);
+  return f;
 }
 
-/** A component by name (for the run step). */
-export function componentNamed(name: string): Component<unknown[], unknown> | undefined {
-  return components.get(name);
+/** A flow by name (for the run step). */
+export function flowNamed(name: string): Flow<unknown> | undefined {
+  return flows.get(name);
 }
 
-export function componentNames(): string[] {
-  return [...components.keys()];
+export function flowNames(): string[] {
+  return [...flows.keys()];
 }
 
 /** Test-only: forget cached scopes. */

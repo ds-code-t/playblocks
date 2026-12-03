@@ -536,6 +536,39 @@ The demo project becomes the regression's home: a kitchen-sink page with every c
 
 New HCR tests for everything in Phases 36 to 38 (panel drag, resize, pop-out and back; isolation; responsiveness; magnifier; picking into the palette; the fake cursor; "Do it for me"; the agent driving the Workbench and dashboard from the chat). The automated parts run in the e2e suite; the HCR stays a manual catalog that is run only when Dan asks. Full regression locally and in CI, docs and CHANGELOG.
 
+## Phases 41 to 50: the build of the 2026-12-03 locks (Dan, voice, 01:40: "start the full build of what we already locked in")
+
+Every decision is in `docs/review/overnight-2026-12-02.md` ("Final pass on the research"). Judgment calls made while building go in `docs/review/build-2026-12-03.md`.
+
+### Phase 41: Flows (rename and sealed inputs)
+`component()` becomes `flow()` everywhere (code, docs, Workbench, data keys), with no alias. A flow declares its defaults; the caller passes an explicit map; nothing leaks from the caller except through an explicit parent reference; the browser and user pass explicitly unless global; the page is never positional.
+
+### Phase 42: True and false
+The false-values rule is the default everywhere a value is read as true or false; "as written" stays a choice; a boolean pill carries its own rule. Inline ifs in sentences with else if and else.
+
+### Phase 43: Repeat, waits and combined elements
+The repeat block and `repeat()` (number, while, until; top or bottom; counter; safety limit). Running out always throws; "or N seconds" ends a wait without failing. Elements joined by "or" and "and" in one pill. The chained joiner.
+
+### Phase 44: Settings
+Cascading settings (defaults, project, test or flow, any block) and the settings panel; the log block's type dropdown; the screenshot phrase and the illustrated report.
+
+### Phase 45: Tables and values
+Tables on any block, repeat for every row, standalone keyed tables (duplicate key is an error), "as JSON text", and iconv-lite encodings.
+
+### Phase 46: Categories
+Built-in categories as editable project blocks with reset, Loading's defaults, and "where to look" (here only, anywhere on the page).
+
+### Phase 47: Suites, run blocks and background runs
+The suite map with tallies, exit conditions and acceptable failures; starting values from the suite; one run block (test, flow, service call) with follow-up steps; run in the background; live step status as values.
+
+### Phase 48: Data files as blocks
+YAML and JSON files shown as blocks in the Workbench (tables as table blocks, nested data folding, irregular data in a code editor), saved with only the edits changed.
+
+### Phase 49: Where tests live
+Functional end-to-end tests still in `src/` move to the consumer project and run through the public package only.
+
+### Phase 50: Docs, HCR and the full regression
+
 ## Proposals under discussion
 
 Each is a research write-up with Dan's decisions recorded at the end.

@@ -25,8 +25,11 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import {
   catalogEntry,
-  componentNamed,
-  componentNames,
+  flowNamed,
+  flowNames,
+  flowPage,
+  flowParent,
+  onFlowStart,
   data,
   finishedStep,
   finishStep,
@@ -44,6 +47,7 @@ import { isSnapshotFile, Snapshot, type SnapshotFile, snapshotData } from '../sn
 import { PbError } from '../registry/index.ts';
 import {
   nameForQuery,
+  registerSource,
   resolve,
   resolveDeep,
   rootNames,
@@ -139,7 +143,24 @@ export function usePage(page: Page, testInfo: TestInfo | undefined = info()): vo
 
 let defaultPage: Page | undefined;
 
+// Inside a flow, the caller is reachable only on purpose: {{parent: key}} (Dan, 2026-12-03).
+registerSource('parent', (key) => {
+  const p = flowParent();
+  if (!p)
+    throw new PbError('E_STATE', `{{parent: ${key}}} is only for steps inside a flow`, {
+      fix: 'run the step inside flow("Name", ...), or read the value directly',
+    });
+  return p.get(key);
+});
+// A flow given a user on purpose acts as that user (otherwise the test's user).
+onFlowStart((input, scope) => {
+  if (typeof input.user === 'string' && input.user) setActor(info(), keyOf(input.user), scope);
+});
+
 export function currentPage(): Page | undefined {
+  // A flow given a page on purpose uses it (Dan, 2026-12-03, locked).
+  const fp = flowPage() as Page | undefined;
+  if (fp) return fp;
   const ti = info();
   return (ti && pages.get(ti)) ?? defaultPage;
 }
@@ -1025,7 +1046,7 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
 /**
  * {{key:name}} and {{step:sentence}} run something, which takes time, so they are resolved before
  * the phrase runs (templates elsewhere resolve on their own, synchronously). key: runs a named
- * step, a component or flow, or a service call, and gives what it returned ($RETURN); a plain data
+ * step, a flow, or a service call, and gives what it returned ($RETURN); a plain data
  * key just reads it. step: runs one sentence inline and gives its return value.
  */
 let preN = 0;
@@ -1186,8 +1207,8 @@ async function runKeyed(ref: string, ctx: RunCtx): Promise<unknown> {
   const [head, ...rest] = ref.split('.');
   const pick = (v: unknown) =>
     rest.length ? resolve(`{{__k.${rest.join('.')}}}`, { values: { __k: v } }) : v;
-  const c = componentNamed(head);
-  if (c) return pick(await c(...((c as { arity?: number }).arity ? [ctx.page] : [])));
+  const c = flowNamed(head);
+  if (c) return pick(await c());
   const sentence = namedSentences.get(head);
   if (sentence) return pick(await pb(sentence, { page: ctx.page, name: head }));
   const fin = finishedStep(head);
@@ -1197,7 +1218,7 @@ async function runKeyed(ref: string, ctx: RunCtx): Promise<unknown> {
   const v = resolve(`{{key:${ref}}}`);
   if (v === null)
     throw new PbError('E_NOT_FOUND', `nothing has the key "${head}"`, {
-      fix: 'name a step (pb(..., { name })), a component, a call in calls/, or a file with key: ' + head,
+      fix: 'name a step (pb(..., { name })), a flow, a call in calls/, or a file with key: ' + head,
     });
   return v;
 }
@@ -1355,20 +1376,23 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         `"open the ... App" needs a desktop session; the browser driver cannot open apps`,
       );
     case 'run': {
-      // Run and come back (data-model decision 18): a component by name, or a named sentence.
+      // Run and come back (data-model decision 18): a flow by name, or a named sentence. A flow
+      // gets an explicit map of named values (Dan, 2026-12-03, locked); nothing else.
       const key = text(a.value);
       const input = a.input !== undefined ? resolve(a.input) : undefined;
-      const c = componentNamed(key);
+      const c = flowNamed(key);
       if (c) {
-        const args: unknown[] = (c as { arity?: number }).arity ? [ctx.page] : [];
-        if (input !== undefined) args.push(input);
-        return c(...args);
+        if (input !== undefined && (input === null || typeof input !== 'object' || Array.isArray(input)))
+          throw new PbError('E_INPUT', `run "${key}" with ... needs a map of named values`, {
+            fix: `run "${key}" with {{ {"name": "Ada"} }}, or a saved map: run "${key}" with {{buyer}}`,
+          });
+        return c(input as Record<string, unknown> | undefined);
       }
       const sentence = namedSentences.get(key);
       if (sentence) return pb(sentence, { page: ctx.page });
       throw new PbError('E_NOT_FOUND', `nothing to run called "${key}"`, {
-        fix: 'name a component (component("Name", ...)) or a step (pb(..., { name }))',
-        candidates: [...componentNames(), ...namedSentences.keys()].slice(0, 20),
+        fix: 'name a flow (flow("Name", ...)) or a step (pb(..., { name }))',
+        candidates: [...flowNames(), ...namedSentences.keys()].slice(0, 20),
       });
     }
     case 'context': {

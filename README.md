@@ -57,7 +57,7 @@ npx playblocks ops               # every operation with its tags
 | --- | --- |
 | `registry`, `cli` | One operation registry with tags; the `playblocks` command; JSON reply envelopes |
 | `config` | Zero-setup defaults, `defineConfig`, `playblocks test`, `config show` |
-| `data` | Run, worker, test, and step scopes; `step`, `component`; the key catalog (any YAML/JSON file is data); lookup layers; save history; named steps |
+| `data` | Run, worker, test, and step scopes; `step`, `flow` (sealed reusable flows); the key catalog (any YAML/JSON file is data); lookup layers; save history; named steps |
 | `template` | `{{...}}` references on JSONata over the data tree and saved values; prefixes (`key:`, `file:`, `step:`, `page:`, `env:`, `secret:`, layer pins), defaults, masking |
 | `select` | The query language: AND, OR, NOT, `>>`, colours, images, XPath 3, named selectors, explain |
 | `records`, `record-tools` | Reporter and run records; list, open, rerun at the recorded commit, branch, export |

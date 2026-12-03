@@ -1,7 +1,7 @@
-import { test, expect, pb, step, component, data } from 'playblocks';
+import { test, expect, pb, step, flow, data } from 'playblocks';
 
 // Reusable login flow.
-const login = component('Log in', async (user: string) => {
+const login = flow('Log in', async ({ user }) => {
   await pb('enter "{{user}}" into the "Email" Textbox');
   await pb('click the "Sign in" Button');
 }, { box: true });
@@ -16,7 +16,7 @@ const envelope = `<GetCustomer><id>{{id}}</id></GetCustomer>`;
 test.describe('shop', () => {
   test('checkout', async ({ page }) => {
     await page.goto('/');
-    await login('ava@example.com');
+    await login({ user: 'ava@example.com' });
     await pb("click the \"Add\" Button");
     for (const item of ['pen', 'ink']) {
       await pb('enter "{{item}}" into the "Search" Textbox');

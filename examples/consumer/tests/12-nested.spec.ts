@@ -1,13 +1,26 @@
 // Nesting: flows inside flows, named steps inside named steps, a flow run by a sentence,
 // describe blocks inside describe blocks, and test steps grouped with step().
 import { expect } from '@playwright/test';
-import { pb, resolve, step, test } from 'playblocks';
-import { checkout } from '../flows/checkout.ts';
+import { data, flow, pb, resolve, step, test } from 'playblocks';
+import { checkout, chooseAndFill } from '../flows/checkout.ts';
+
+// A flow that reports what it can see, to prove the seal.
+const peek = flow(
+  'Peek',
+  async ({ parent }) => ({
+    note: data.get('note') ?? 'unset',
+    secret: data.has('secret'),
+    fromParent: parent.get('secret'),
+    viaTemplate: resolve('{{parent: secret}}'),
+  }),
+  { defaults: { note: 'default note' } },
+);
 
 test.describe('checkout', () => {
   test.describe('nested flows', () => {
     test('a flow calls a flow that calls a flow; each gives back a value', async ({ page }) => {
-      const r = await checkout(page, 'Ada');
+      void page;
+      const r = await checkout({ name: 'Ada' });
       expect(r).toEqual({ size: 'Medium', letters: 3, submitted: true });
       await pb('ensure the "submitted Ada" Text is visible');
       // Each flow's values are reachable by its name once it finishes.
@@ -16,10 +29,26 @@ test.describe('checkout', () => {
 
     test('a sentence runs a flow by name and uses what it gave back', async () => {
       await pb('navigate to the "Kitchen" Page');
-      await pb('run "Fill the name" with "Grace"', { name: 'ran' });
+      await pb('save "Grace" as "who"');
+      await pb('run "Fill the name" with {{ {"name": who} }}', { name: 'ran' });
       expect(resolve('{{ran}}')).toBe(5);
       await pb('ensure the "Full name" Textbox has value "Grace"');
     });
+  });
+
+  test('a flow is sealed: defaults, an explicit map, and the caller only through parent', async () => {
+    data.set('secret', 's3');
+    expect(await peek()).toEqual({ note: 'default note', secret: false, fromParent: 's3', viaTemplate: 's3' });
+    expect((await peek({ note: 'given' })).note).toBe('given');
+    await expect(pb('run "Peek" with "just text"')).rejects.toThrow(/map of named values/);
+  });
+
+  test('a flow takes a page passed on purpose', async ({ browser }) => {
+    const other = await browser.newPage();
+    await pb('navigate to the "Kitchen" Page', { page: other });
+    await chooseAndFill({ name: 'Bo', page: other });
+    await expect(other.getByLabel('Full name')).toHaveValue('Bo');
+    await other.close();
   });
 
   test('named steps inside a named group: each keeps its record and what it saved', async () => {
