@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Phase 52, part 4: `$xmlToData`, `$dataToXml`, `$yamlToData`, `$dataToYaml`, `$jsonToData`, `$escapeXml`, `$deepMerge`.
+
 - Phase 52, part 3: dates and times as `$` functions (arithmetic, formats with zones, durations, business days, margins); `end the test here`, `fail the test with "..."`, `forget "x"`, and `attach a new file ... with ... to ...`. The demo project gains `22-dates-and-endings.spec.ts`.
 
 - Phase 52, part 2 (the network, the clock, downloads): answering, blocking and waiting for requests, going offline, the page's clock, and downloads, as phrases; durations in hours. The demo project gains `21-network-clock-downloads.spec.ts`.

@@ -62,6 +62,7 @@ import { compileQuery, hasPicture, locatePicture, registerEngine } from './pageq
 import { currentSettings, type SettingsPatch, setSettings } from './settings.ts';
 import { inBackground, markRunning, waitForState } from './background.ts';
 import { parseKeys } from './keys.ts';
+import './convert.ts';
 import { watchPage, watchStep } from './watching.ts';
 import {
   listOf,
