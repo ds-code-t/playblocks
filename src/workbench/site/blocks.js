@@ -137,6 +137,7 @@ window.pbBlocks = (() => {
       previousStatement: null,
       nextStatement: null,
       colour: COLORS.if,
+      extensions: ['pb_if_starts_true'],
     },
     {
       type: 'pb_log',
@@ -222,6 +223,15 @@ window.pbBlocks = (() => {
       'A table saved by the normal save rules (each row one entry). A blank cell saves nothing; null and empty text are special values. Right-click: Edit table…',
   };
   for (const d of defs) if (!d.tooltip && BLOCK_HELP[d.type]) d.tooltip = BLOCK_HELP[d.type];
+  // A new if block starts on "is true" (the false-values rule; Dan, 2026-12-03, locked). An if
+  // read from code keeps what the code says: no wrapper is "as written".
+  if (!B.Extensions.isRegistered?.('pb_if_starts_true'))
+    B.Extensions.register('pb_if_starts_true', function () {
+      this.data = JSON.stringify({ trueWhen: 'isTrue' });
+      setTimeout(() => {
+        if (!this.isDisposed?.() && this.workspace) showTrueWhen(this);
+      });
+    });
   B.defineBlocksWithJsonArray(defs);
 
   // ---- the phrase-step block: a built-in sentence, locked into valid words ----
@@ -1296,7 +1306,7 @@ window.pbBlocks = (() => {
     }
     setData(b, extra);
     if (extra.ifItFails) showFails(b);
-    if (extra.trueWhen) showTrueWhen(b);
+    if (extra.trueWhen || m.kind === 'if') showTrueWhen(b);
     if (m.body) connectList(ws, b.getInput('BODY').connection, m.body);
     if (m.kind === 'if' && m.else) connectList(ws, b.getInput('ELSE').connection, m.else);
     for (const d of b.getDescendants(false)) d.initSvg();

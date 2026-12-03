@@ -139,8 +139,14 @@
 
   /** True when the parts carry a default, a pick or required (written as $ wrappers). */
   function hasWrappers(p) {
-    return !!(p.pick || p.required || (p.def ?? '') !== '' || (p.ifEmpty ?? '') !== '');
+    return !!(p.pick || p.required || p.truth || (p.def ?? '') !== '' || (p.ifEmpty ?? '') !== '');
   }
+
+  /**
+   * A true-or-false pill carries its own rule (Dan, 2026-12-03, locked): the outermost wrapper.
+   * truthy is "is true" (the false-values rule), asWritten is plain JavaScript.
+   */
+  const TRUTH = ['truthy', 'hasValue', 'hasNoValue', 'asWritten'];
 
   /** Take the outer $required, $ifEmpty and $default wrappers off, into the parts. */
   function peel(src, out) {
@@ -150,7 +156,16 @@
       if (!s.startsWith(head) || closing(s, head.length - 1) !== s.length - 1) return undefined;
       return splitArgs(s.slice(head.length, -1));
     };
-    let a = call('required');
+    let a;
+    for (const t of TRUTH) {
+      a = call(t);
+      if (a?.length === 1) {
+        out.truth = t;
+        s = a[0].trim();
+        break;
+      }
+    }
+    a = call('required');
     if (a?.length === 1) {
       out.required = true;
       s = a[0];
@@ -311,6 +326,7 @@
     if (p.def !== undefined && p.def !== '') s = `$default(${s}, ${q(p.def)})`;
     if (p.ifEmpty !== undefined && p.ifEmpty !== '') s = `$ifEmpty(${s}, ${q(p.ifEmpty)})`;
     if (p.required) s = `$required(${s})`;
+    if (p.truth) s = `$${p.truth}(${s})`;
     return s;
   }
 
@@ -331,6 +347,10 @@
     if (p.ifEmpty !== undefined && p.ifEmpty !== '') out.push(`"${p.ifEmpty}" when empty`);
     if (p.ignoreCase) out.push('ignores case');
     if (p.required) out.push('fails when nothing is found');
+    if (p.truth)
+      out.push(
+        `read as true or false: ${{ truthy: 'is true', hasValue: 'has a value', hasNoValue: 'has no value', asWritten: 'as written' }[p.truth]}`,
+      );
     return out;
   }
 

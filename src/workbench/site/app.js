@@ -111,6 +111,8 @@
     def: 'Used when nothing is found or the value is null.',
     ifEmpty: 'Used when the value is empty (blank text or an empty list).',
     required: 'Fail the step when nothing is found.',
+    truth:
+      'Read the value as true or false, wherever it is used: "is true" treats false, 0, "0", null, empty lists and objects, blank text and no/false/null/nil as false.',
     icase: 'Match the keys whatever their case (two keys that differ only by case are an error).',
     pos: 'Pick from every match: 2, a list (1,3), a range (3-7) or a mix, counted from 1.',
     reach: 'Reach into the result: a path after it (addr.city).',
@@ -420,6 +422,20 @@
                   st.required = e.target.checked;
                   sync();
                 }}> required</label> <span class="info" title=${OPTION_HELP.required}>ⓘ</span>
+                <label>True or false <select id="pill-truth" @change=${(e) => {
+                  st.truth = e.target.value || undefined;
+                  sync();
+                }}>
+                  ${[
+                    ['', 'no (the value itself)'],
+                    ['truthy', 'is true'],
+                    ['hasValue', 'has a value'],
+                    ['hasNoValue', 'has no value'],
+                    ['asWritten', 'as written (JavaScript)'],
+                  ].map(
+                    ([v, l]) => html`<option value=${v} ?selected=${(st.truth ?? '') === v}>${l}</option>`,
+                  )}
+                </select></label> <span class="info" title=${OPTION_HELP.truth}>ⓘ</span>
               </fieldset>`
               : ''
           }

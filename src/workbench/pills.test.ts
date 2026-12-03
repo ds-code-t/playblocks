@@ -122,3 +122,20 @@ test('tree paths backtick awkward names; list pills split items', () => {
   assert.equal(P.joinPath(['users', 'i']), 'users.`i`');
   assert.deepEqual(P.listItems('["a", "b,c", 3]'), ['"a"', '"b,c"', '3']);
 });
+
+test('a true-or-false pill carries its own rule (Dan, 2026-12-03)', () => {
+  for (const [t, truth] of [
+    ['{{$truthy(loggedIn)}}', 'truthy'],
+    ['{{$hasValue($default(note, "x"))}}', 'hasValue'],
+    ['{{$hasNoValue(note)}}', 'hasNoValue'],
+    ['{{$asWritten(n)}}', 'asWritten'],
+  ] as const) {
+    const p = P.parse(t);
+    assert.equal(p.truth, truth, t);
+    assert.equal(P.write(p), t);
+    assert.ok(P.changes(p).some((c) => c.startsWith('read as true or false')));
+  }
+  assert.equal(resolve('{{$truthy("0.0")}}', { values: {} }), false);
+  assert.equal(resolve('{{$asWritten("0")}}', { values: {} }), true);
+  assert.equal(resolve('{{$hasNoValue(" ")}}', { values: {} }), true);
+});

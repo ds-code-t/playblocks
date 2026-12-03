@@ -46,8 +46,10 @@ import { recordEvent } from '../records/index.ts';
 import { isSnapshotFile, Snapshot, type SnapshotFile, snapshotData } from '../snapshot/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
+  hasValue,
   nameForQuery,
   registerSource,
+  truthy,
   resolve,
   resolveDeep,
   rootNames,
@@ -1013,11 +1015,56 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
 }
 
 /** Run every action of a plan in order; dialog phrases are armed before the actions they follow. */
+/** How long an inline if's check looks before it counts as false (a quick look, not a wait). */
+const CONDITION_LOOK_MS = 250;
+
+/** An inline if's condition: a value by its rule, or a check that passes or fails at once. */
+async function conditionHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
+  if (!a.cond) {
+    const v = resolve(a.value ?? '');
+    switch (a.truth ?? 'true') {
+      case 'false':
+        return !truthy(v);
+      case 'value':
+        return hasValue(v);
+      case 'novalue':
+        return !hasValue(v);
+      default:
+        return truthy(v);
+    }
+  }
+  await preResolve(a.cond, ctx);
+  try {
+    await runCheck({ ...a.cond, check: 'ensure' }, { ...ctx, timeout: CONDITION_LOOK_MS });
+    return true;
+  } catch (e) {
+    // A failed check is a false condition; a broken one (an unknown category, a bad value) is an error.
+    if (e instanceof PbError) throw e;
+    return false;
+  }
+}
+
 async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> {
   applyUser(ctx);
   let result: unknown;
+  // Inline ifs (Dan, 2026-12-03, locked): the if covers the rest of the sentence, split by else
+  // if and else; phrases before it always run.
+  let inIf = false;
+  let active = true;
+  let taken = false;
   for (let i = 0; i < actions.length; i++) {
     const a = actions[i];
+    if (a.verb === 'if' || a.verb === 'elseif' || a.verb === 'else') {
+      if (a.verb === 'if') {
+        inIf = true;
+        active = await conditionHolds(a, ctx);
+      } else if (a.verb === 'elseif') active = !taken && (await conditionHolds(a, ctx));
+      else active = !taken;
+      taken ||= active;
+      recordEvent({ type: 'condition', text: writeAction(a), holds: active });
+      continue;
+    }
+    if (inIf && !active) continue;
     // "click X and accept the Dialog": arm the handler before the click.
     const next = actions[i + 1];
     if (next?.verb === 'dialog' && a.verb !== 'dialog') {

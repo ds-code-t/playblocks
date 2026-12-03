@@ -114,6 +114,13 @@ test('playblocks parse', async () => {
 test('every example in the phrase table parses to its verb', () => {
   for (const p of PHRASES) {
     const plan = parseSentence(p.example);
+    if (p.verb === 'if') {
+      assert.ok(
+        plan.actions.some((a) => a.verb === 'if'),
+        p.example,
+      );
+      continue;
+    }
     assert.equal(plan.actions.length, p.verb === 'context' ? 2 : 1, p.example);
     const v = plan.actions[0].verb;
     assert.equal(v, p.verb, `${p.example}: ${v}`);
@@ -343,4 +350,24 @@ test('get reads what to collect, where from, and the key; a bare save as saves "
   assert.equal(s.fromIt, true);
   assert.equal(writeSentence([s]), 'save as "btn"');
   assert.equal(parseSentence('save it as "x"').actions[0].fromIt, true);
+});
+
+test('inline ifs: if, else if and else split the rest of the sentence (Dan, 2026-12-03)', () => {
+  const p = parseSentence(
+    'click the "Menu" Button, if the "Plan" Text has text "Pro", click the "Upgrade" Link, otherwise click the "Buy" Button',
+  );
+  assert.deepEqual(
+    p.actions.map((a) => a.verb),
+    ['click', 'if', 'click', 'else', 'click'],
+  );
+  assert.equal(p.actions[1].cond?.verb, 'assert');
+  const v = parseSentence('if {{x}} has no value, save "1" as "x"');
+  assert.equal(v.actions[0].truth, 'novalue');
+  assert.equal(v.actions[0].value, '{{x}}');
+  assert.throws(() => parseSentence('else click the "A" Button'), /no "if" before it/);
+  assert.throws(
+    () => parseSentence('if {{a}}, click the "A" Button, if {{b}}, click the "B" Button'),
+    /one "if"/,
+  );
+  assert.throws(() => parseSentence('click the "A" Button, if {{a}}'), /no phrase after it/);
 });

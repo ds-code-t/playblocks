@@ -43,6 +43,9 @@ export type Verb =
   | 'return'
   | 'get'
   | 'call'
+  | 'if'
+  | 'elseif'
+  | 'else'
   | 'custom';
 
 export type Target = Description | { it: true };
@@ -83,6 +86,13 @@ export interface StepAction {
   to?: Target;
   /** Text, URL, option, key, file, or app name (may contain {{...}}). */
   value?: string;
+  /**
+   * Inline ifs (Dan, 2026-12-03, locked): an if or else if marker holds its condition, either a
+   * check (the "if" phrase read as a check) or a value (value) read by a true-or-false rule.
+   */
+  cond?: StepAction;
+  /** How a value condition is read: is true (the false-values rule, default), is false, has a value, has no value. */
+  truth?: 'true' | 'false' | 'value' | 'novalue';
   /** Several options (select "a", "b" from ...). */
   values?: string[];
   /** ensure = hard check, verify = soft check. */
@@ -664,7 +674,7 @@ export function splitWithJoins(sentence: string): { phrases: string[]; joins: st
     const w = /^\s*([A-Za-z][\w-]*)/.exec(rest)?.[1];
     if (!w) return false;
     if (VERB_WORDS.has(w.toLowerCase()) || w === 'I' || w === ACTOR_KEYWORD) return true;
-    return /^(ensure|verify|save)/i.test(w);
+    return /^(ensure|verify|save|if|else|otherwise)$/i.test(w) || /^(ensure|verify|save)/i.test(w);
   };
   let quote = '';
   while (i < s.length) {
@@ -726,7 +736,60 @@ export function splitWithJoins(sentence: string): { phrases: string[]; joins: st
   }
   if (quote) throw new PbError('E_INPUT', `unclosed quote in "${sentence}"`);
   if (cur.trim()) phrases.push(cur.trim());
+  // "else click ..." (or "otherwise click ..."): the else marker and its first phrase are two parts.
+  for (let k = 0; k < phrases.length; k++) {
+    const e = /^(else|otherwise)\s+(?!if\b)(\S[\s\S]*)$/i.exec(phrases[k]);
+    if (e && startsPhrase(e[2])) {
+      phrases.splice(k, 1, e[1], e[2]);
+      joins.splice(k, 0, ' ');
+    }
+  }
   return { phrases, joins };
+}
+
+/** The condition of an inline if: a value read by a rule, or a check phrase. */
+function parseCondition(c: string): Pick<StepAction, 'cond' | 'value' | 'truth'> {
+  const t = c.trim();
+  const rules: [RegExp, NonNullable<StepAction['truth']>][] = [
+    [/\s+is\s+true$/i, 'true'],
+    [/\s+is\s+false$/i, 'false'],
+    [/\s+has\s+a\s+value$/i, 'value'],
+    [/\s+has\s+no\s+value$/i, 'novalue'],
+  ];
+  // A value on its own ({{loggedIn}}, "{{x}}"), optionally with a rule after it.
+  for (const [re, truth] of [...rules, [/$/, 'true'] as [RegExp, NonNullable<StepAction['truth']>]]) {
+    const head = t.replace(re, '');
+    if (head === t && truth !== 'true') continue;
+    if (/^\u0002\d+\u0002$/.test(head) || /^"[^"]*"$/.test(head) || /^\{\{[\s\S]*\}\}$/.test(head))
+      return { value: head.replace(/^"([\s\S]*)"$/, '$1'), truth };
+  }
+  let a: StepAction;
+  try {
+    a = parsePhrase(`ensure ${t}`);
+  } catch (e) {
+    const err = e as PbError;
+    throw new PbError(err.code ?? 'E_INPUT', `in the condition "if ${t}": ${err.message}`, {
+      fix:
+        err.fix ??
+        'write a check after "if" (if the "Accept" Button is visible, ...) or a value (if {{x}}, ...)',
+      candidates: err.candidates,
+    });
+  }
+  if (a.verb !== 'assert')
+    throw new PbError('E_INPUT', `can't read the condition "if ${t}"`, {
+      fix: 'write a check after "if" (if the "Cookie" Banner is visible, ...) or a value (if {{loggedIn}}, ...)',
+    });
+  return { cond: a };
+}
+
+/** The condition as written after "if". */
+function conditionText(a: StepAction): string {
+  if (a.cond) return writeAction(a.cond).replace(/^ensure\s+/, '');
+  const rule = { true: '', false: ' is false', value: ' has a value', novalue: ' has no value' }[
+    a.truth ?? 'true'
+  ];
+  const v = a.value ?? '';
+  return `${/^\{\{[\s\S]*\}\}$/.test(v) && !v.slice(2, -2).includes('}}') ? v : V(v)}${rule}`;
 }
 
 /** Split a sentence into phrases (see splitWithJoins). */
@@ -1490,6 +1553,12 @@ export function writeAction(a: StepAction): string {
   }
   const body = ((): string => {
     switch (a.verb) {
+      case 'if':
+        return `if ${conditionText(a)}`;
+      case 'elseif':
+        return `else if ${conditionText(a)}`;
+      case 'else':
+        return 'else';
       case 'navigate':
         return a.place
           ? `navigate to the ${V(a.value)} ${a.place === 'app' ? 'App' : 'Page'}`
@@ -1636,7 +1705,14 @@ export function writeSentence(actions: StepAction[], raw?: Plan['raw'], original
   actions.forEach((a, i) => {
     const same = raw && original?.[i] && JSON.stringify(original[i]) === JSON.stringify(a);
     const text = same ? raw.phrases[i] : a.verb === 'custom' ? (raw?.phrases[i] ?? '') : writeAction(a);
-    if (i) out += raw?.joins[i - 1] ?? (actions[i - 1].verb === 'context' ? ', ' : ', then ');
+    const prev = actions[i - 1]?.verb;
+    const join =
+      prev === 'else'
+        ? ' '
+        : prev === 'context' || prev === 'if' || prev === 'elseif' || a.verb === 'else' || a.verb === 'elseif'
+          ? ', '
+          : ', then ';
+    if (i) out += raw?.joins[i - 1] ?? join;
     out += text;
   });
   return out;
@@ -1646,6 +1722,8 @@ export function writeSentence(actions: StepAction[], raw?: Plan['raw'], original
 
 function phraseOf(a: StepAction, raw: string): Phrase[] {
   if (a.verb === 'custom') return [{ kind: 'action', text: raw }];
+  if (a.verb === 'if' || a.verb === 'elseif' || a.verb === 'else')
+    return [{ kind: 'action', text: writeAction(a) }];
   const p: Phrase[] = [];
   if (a.actor) p.push({ kind: 'actor', text: a.actor });
   const text = writeAction({ ...a, actor: undefined });
@@ -1786,11 +1864,33 @@ function parseSealed(sentence: string): Plan {
   if (!parts.length) throw new PbError('E_INPUT', 'empty step');
   const actions: StepAction[] = [];
   const phrases: Phrase[] = [];
+  let ifs = 0;
   parts.forEach((raw, i) => {
-    const a = parsePhrase(raw);
+    let a: StepAction;
+    let m: RegExpExecArray | null;
+    if ((m = /^(?:else|otherwise)\s+if\s+([\s\S]+)$/i.exec(raw)))
+      a = { verb: 'elseif', ...parseCondition(m[1]) };
+    else if (/^(?:else|otherwise)$/i.test(raw)) a = { verb: 'else' };
+    else if ((m = /^if\s+([\s\S]+)$/i.exec(raw))) a = { verb: 'if', ...parseCondition(m[1]) };
+    else a = parsePhrase(raw);
+    if (a.verb === 'if' && ++ifs > 1)
+      throw new PbError('E_INPUT', `one "if" per sentence: "${sentence}"`, {
+        fix: 'split it into two steps, or use the if block for ifs inside ifs',
+      });
+    if ((a.verb === 'elseif' || a.verb === 'else') && !actions.some((x) => x.verb === 'if'))
+      throw new PbError('E_INPUT', `"${raw}" has no "if" before it`);
+    if (a.verb === 'else' && actions.some((x) => x.verb === 'else'))
+      throw new PbError('E_INPUT', `two "else" parts in "${sentence}"`);
+    if (['if', 'elseif', 'else'].includes(a.verb) && i === parts.length - 1)
+      throw new PbError('E_INPUT', `"${raw}" has no phrase after it`, {
+        fix: 'if the "Cookie" Banner is visible, click the "Accept" Button',
+      });
     const named = (x?: Target) => x && !('it' in x);
     const refers = (x?: Target) => x && 'it' in x;
-    if ((refers(a.target) || refers(a.to)) && !actions.some((x) => named(x.target) || named(x.to))) {
+    if (
+      (refers(a.target) || refers(a.to)) &&
+      !actions.some((x) => named(x.target) || named(x.to) || named(x.cond?.target))
+    ) {
       throw new PbError('E_INPUT', `"it" in "${raw}" has nothing to refer to`, {
         fix: 'name the element first',
       });
@@ -1828,6 +1928,17 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'switch', example: "switch to Alice's Browser" },
   { verb: 'close', example: 'close the Browser' },
   { verb: 'dialog', example: 'accept the next Dialog with "Ava"' },
+  { verb: 'if', example: 'if the "Accept cookies" Button is visible, click it' },
+  {
+    verb: 'if',
+    example:
+      'if the "Plan" Text has text "Pro", click the "Upgrade" Link, else if {{trial}}, click the "Extend" Link, else click the "Buy" Button',
+  },
+  {
+    verb: 'if',
+    example:
+      'click the "Menu" Button, then if {{note}} has a value, enter "{{note}}" into the "Note" Textbox',
+  },
   { verb: 'dialog', example: 'dismiss the next Dialog' },
   { verb: 'click', example: 'click every "Remove" Button' },
   { verb: 'click', example: 'click the Button starting with "Sav"' },
