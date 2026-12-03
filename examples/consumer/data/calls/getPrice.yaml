@@ -1,0 +1,5 @@
+# A SOAP call stored as data.
+protocol: soap
+endpoint: 'http://127.0.0.1:{{env:PLAYBLOCKS_DEMO_PORT}}/soap'
+action: GetPrice
+body: '<GetPrice><item>{{item}}</item></GetPrice>'

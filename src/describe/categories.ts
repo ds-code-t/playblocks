@@ -26,8 +26,11 @@ export function categoryQuery(cat: Category): string | undefined {
 const builtins: Record<string, Category> = {
   button: { roles: ['button'] },
   link: { roles: ['link'] },
-  textbox: { roles: ['textbox', 'searchbox'] },
-  'text box': { roles: ['textbox', 'searchbox'] },
+  // A number field (spinbutton) is a text box to a person, too.
+  textbox: { roles: ['textbox', 'searchbox', 'spinbutton'] },
+  'text box': { roles: ['textbox', 'searchbox', 'spinbutton'] },
+  spinbutton: { roles: ['spinbutton'] },
+  'number field': { roles: ['spinbutton'] },
   field: { roles: ['textbox', 'searchbox', 'combobox', 'spinbutton'] },
   input: { roles: ['textbox', 'searchbox', 'spinbutton', 'checkbox', 'radio', 'combobox', 'slider'] },
   searchbox: { roles: ['searchbox'] },

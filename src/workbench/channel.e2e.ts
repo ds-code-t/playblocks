@@ -76,7 +76,9 @@ async function setup(t: { after(fn: () => void | Promise<void>): void }) {
 
 const comment = (page: Page, text: string) =>
   page.waitForFunction(
-    (t) => (window as any).__pbOverlay?.host.shadowRoot.querySelector('.comment')?.textContent === t,
+    // The card's own text (a "Do it for me" button may follow it).
+    (t) =>
+      (window as any).__pbOverlay?.host.shadowRoot.querySelector('.comment')?.firstChild?.textContent === t,
     text,
   );
 

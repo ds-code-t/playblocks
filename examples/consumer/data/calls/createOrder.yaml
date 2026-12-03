@@ -1,0 +1,12 @@
+# A REST call stored as data: the body's {{ }} values come from the step's input or saved values.
+protocol: http
+method: POST
+endpoint: 'http://127.0.0.1:{{env:PLAYBLOCKS_DEMO_PORT}}/api/orders'
+headers:
+  content-type: application/json
+body:
+  item: '{{item}}'
+  qty: '{{qty}}'
+  ref: '{{ref}}'
+expect:
+  status: 201

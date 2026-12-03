@@ -15,6 +15,9 @@ on every line that shows something new. All of it runs green in PlayBlocks' own 
 | `tests/6-steps-and-functions.spec.ts` | `return` and `$RETURN`, `key:` and `step:`, log steps, the project's own step and function, dynamic steps, a service call stored as data |
 | `tests/7-page-as-data.spec.ts` | `{{page: ...}}`: the page's elements read with JSONata |
 | `tests/8-get-and-it.spec.ts` | `get` (matches, the pattern library, properties, queries, frozen element copies), `{{it}}` and a bare `save as` |
+| `tests/10-kitchen-sink.spec.ts` | every kind of control on one page (`site/kitchen.html`): form controls, uploads, rich text, a custom dropdown, tables, alerts, confirms and a modal, frames, shadow DOM, page tabs and browser tabs, loading, drag and drop, hover |
+| `tests/11-service-calls.spec.ts` | REST and SOAP calls stored as data (`data/calls/`) against the same test server, a call from code, SQLite, a slow service |
+| `tests/12-nested.spec.ts` | flows inside flows (`flows/checkout.ts`), a flow run by a sentence, named steps inside a named group, nested describes and `test.step` groups |
 | `tests/9-tables-and-rows.spec.ts` | `table()` (blank cells, null, header down the side), `longText()` and its settings, `eachRow` (a test per row), values for one step (`with`); the suite in `data/suites/smoke.yaml` (`npx playblocks suite.run smoke`) |
 
 The data lives in `data/` (a folder per kind: `users/`, `apps/`, `catalog/`, `calls/`, `suites/`; YAML, JSON and TypeScript files such as `data/plans.ts`), and the
@@ -28,5 +31,5 @@ npx playwright install chromium
 npx playblocks test
 ```
 
-`serve.mjs` serves the demo site on port 4791 (`PLAYBLOCKS_DEMO_PORT` changes it). Open the
+`serve.mjs` is the one test server: the site's pages and the services the tests call (REST under `/api`, SOAP at `/soap`), on port 4791 (`PLAYBLOCKS_DEMO_PORT` changes it). Playwright starts it once for the whole run and the four workers share it; it keeps no state a test could step on, so tests in parallel never see each other's data. This project is also PlayBlocks' own regression: its e2e suite runs it (`src/config/consumer.e2e.ts`). Open the
 Workbench with `npx playblocks workbench` to see the same tests as blocks.

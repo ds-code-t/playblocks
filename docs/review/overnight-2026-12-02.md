@@ -402,3 +402,11 @@ Output: a short write-up of what pickleball had, what PlayBlocks already covers,
 - The dashboard is shown in a panel inside the Workbench (an iframe), with a button to open it in its own tab; a browser blocks opening a tab without the person's click.
 - `wb.select` takes a step's text (exact, else the first block whose text contains it) or `#n` for the nth step; it doesn't take block ids.
 
+### Phase 39: the consumer project as the regression
+- The existing `src/**/*.e2e.ts` tests stay where they are (they test PlayBlocks' insides: the Workbench, drivers, the CLI); the consumer project gained what a consumer uses (every control, service calls, nesting) rather than having tests moved out of `src/`. The e2e suite runs the whole consumer project, so it is part of every regression.
+- The demo now runs with 4 workers. Tests in one file still run in order in one worker (the run-store tests depend on that); files run in parallel. The server keeps no shared state: an order's id comes from the request.
+- "Textbox" now also matches number fields (role spinbutton), since a person calls them text boxes; "Spinbutton" and "Number field" name them alone.
+- A flow (component) that a sentence runs with `run "Name" with "..."` takes the page first, then the input (the existing convention, now shown in `flows/checkout.ts`). A flow written to take only its input would get the page as its first argument; that convention is easy to trip on. Say if you want the run step to pass the input only.
+- A named `step(..., { name })` group does not set `$parent` on the named `pb` steps inside it (only a named `pb` step inside a named `pb` step does). The nested test checks what works today.
+- The demo's REST call reads its record as `{{order.$RETURN.status}}`: a named step's own name gives its record, and the response is its return value.
+

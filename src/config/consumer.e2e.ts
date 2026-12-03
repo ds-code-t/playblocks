@@ -26,12 +26,14 @@ function files(dir: string): Record<string, string> {
 
 test('the demo consumer project passes, through the public package only', async (t) => {
   const all = files(DEMO);
-  // The demo imports only "playblocks" (and Playwright's own expect), never PlayBlocks' sources.
+  // The demo imports only "playblocks" (and Playwright's own expect) and its own files, never PlayBlocks' sources.
   for (const [name, text] of Object.entries(all))
     if (/\.(ts|mjs)$/.test(name))
       for (const m of text.matchAll(/from '([^']+)'/g))
         assert.ok(
-          ['playblocks', '@playwright/test'].includes(m[1]) || m[1].startsWith('node:'),
+          ['playblocks', '@playwright/test'].includes(m[1]) ||
+            m[1].startsWith('node:') ||
+            m[1].startsWith('.'),
           `${name} imports ${m[1]}`,
         );
   const dir = freshProject(t, all);

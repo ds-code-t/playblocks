@@ -528,7 +528,7 @@ A tools row in the panel: the magnifier (a draggable lens that shows the page un
 
 Ops for the Workbench as a GUI (`wb.open` a spec, `wb.view` blocks, code or the log view with a run, `wb.select` a block and point at it, `wb.dashboard` a dashboard view or query, `wb.state`), so an agent can show the person things while they talk; the Workbench follows them and the person sees each change.
 
-### Phase 39: The consumer project as the regression
+### Phase 39: The consumer project as the regression (done)
 
 The demo project becomes the regression's home: a kitchen-sink page with every component the step language covers (forms and every control, custom dropdowns, tables, dialogs, frames, shadow DOM, tabs, loading spinners, drag and drop, uploads), service-call endpoints (REST, SOAP, a SQLite file) served by the same server, nested flows and tests, and parallel workers sharing one server that Playwright starts once. Existing e2e coverage that a consumer would use moves there.
 

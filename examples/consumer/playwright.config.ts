@@ -8,7 +8,9 @@ process.env.PLAYBLOCKS_SECRET_ALICE_PASSWORD ??= 'alice-demo-password';
 
 export default defineConfig({
   testDir: 'tests',
-  workers: 1,
+  // Several workers share the one test server below, which Playwright starts once for the run.
+  // Tests in a file run in order in one worker; files run in parallel.
+  workers: 4,
   webServer: {
     command: 'node serve.mjs',
     cwd: import.meta.dirname,

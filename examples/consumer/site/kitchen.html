@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Kitchen sink</title>
+<style>
+  body { font: 15px system-ui, sans-serif; margin: 1rem; }
+  section { border: 1px solid #ccd; border-radius: 6px; padding: .6rem; margin: .6rem 0; }
+  #spinner { display: none; }
+  [role="listbox"] { border: 1px solid #99a; padding: 2px; }
+  [role="listbox"][hidden] { display: none; }
+  .tip { visibility: hidden; }
+  #hovered:hover + .tip { visibility: visible; }
+</style>
+</head>
+<body>
+<h1>Kitchen sink</h1>
+<p>Every kind of control the step language works with, on one page.</p>
+
+<section aria-label="Form controls">
+  <h2>Form controls</h2>
+  <label>Full name <input name="fullName"></label>
+  <label>Email <input type="email" name="email"></label>
+  <label>Password <input type="password" name="password"></label>
+  <label>Quantity <input type="number" name="qty" value="1"></label>
+  <label>Delivery date <input type="date" name="date"></label>
+  <label>Notes <textarea name="notes"></textarea></label>
+  <label>Size <select name="size"><option>Small</option><option>Medium</option><option>Large</option></select></label>
+  <label>Toppings <select name="toppings" multiple><option>Cheese</option><option>Olives</option><option>Basil</option></select></label>
+  <fieldset><legend>Speed</legend>
+    <label><input type="radio" name="speed" value="standard" checked> Standard</label>
+    <label><input type="radio" name="speed" value="express"> Express</label>
+  </fieldset>
+  <label><input type="checkbox" name="gift"> Gift wrap</label>
+  <button type="button" role="switch" aria-checked="false" aria-label="Dark mode"
+    onclick="this.setAttribute('aria-checked', String(this.getAttribute('aria-checked') !== 'true'))">Dark</button>
+  <label>Volume <input type="range" name="volume" min="0" max="10" value="5"></label>
+  <label>Upload <input type="file" name="upload" onchange="document.getElementById('uploaded').textContent = 'file: ' + this.files[0].name"></label>
+  <p id="uploaded"></p>
+  <div contenteditable="true" role="textbox" aria-label="Rich text" style="border:1px solid #ccd;min-height:1.5em"></div>
+  <button type="button" onclick="document.getElementById('formOut').textContent = 'submitted ' + document.querySelector('[name=fullName]').value">Submit</button>
+  <p id="formOut"></p>
+</section>
+
+<section aria-label="Custom dropdown">
+  <h2>Custom dropdown</h2>
+  <button type="button" role="combobox" aria-label="Fruit" aria-expanded="false" aria-controls="fruits" id="fruit"
+    onclick="const l = document.getElementById('fruits'); l.hidden = !l.hidden; this.setAttribute('aria-expanded', String(!l.hidden));">Choose</button>
+  <ul role="listbox" id="fruits" hidden>
+    <li role="option" onclick="pick(this)">Apple</li>
+    <li role="option" onclick="pick(this)">Pear</li>
+    <li role="option" onclick="pick(this)">Plum</li>
+  </ul>
+</section>
+
+<section aria-label="Orders">
+  <h2>Orders</h2>
+  <table aria-label="Orders">
+    <tr><th>Order</th><th>Status</th><th></th></tr>
+    <tr><td>A-1</td><td>shipped</td><td><button type="button" onclick="view('A-1')">View</button></td></tr>
+    <tr><td>A-2</td><td>open</td><td><button type="button" onclick="view('A-2')">View</button></td></tr>
+    <tr><td>A-3</td><td>open</td><td><button type="button" onclick="view('A-3')">View</button></td></tr>
+  </table>
+  <p id="viewed"></p>
+</section>
+
+<section aria-label="Dialogs">
+  <h2>Dialogs</h2>
+  <button type="button" onclick="alert('Saved!')">Alert me</button>
+  <button type="button" onclick="document.getElementById('dlgOut').textContent = confirm('Sure?') ? 'yes' : 'no'">Confirm me</button>
+  <button type="button" onclick="document.getElementById('modal').showModal()">Open modal</button>
+  <dialog id="modal" aria-label="Settings"><p>Settings</p><button type="button" onclick="this.closest('dialog').close(); document.getElementById('dlgOut').textContent = 'modal closed'">Close settings</button></dialog>
+  <p id="dlgOut"></p>
+</section>
+
+<section aria-label="Frames and shadow DOM">
+  <h2>Frames and shadow DOM</h2>
+  <iframe title="Payment" srcdoc="<label>Card <input id=card></label><button onclick=&quot;document.getElementById('r').textContent='paid'&quot;>Pay</button><p id=r></p>"></iframe>
+  <pb-counter></pb-counter>
+</section>
+
+<section aria-label="Tabs">
+  <h2>Tabs</h2>
+  <div role="tablist" aria-label="Account">
+    <button role="tab" aria-selected="true" aria-controls="p-profile" id="t-profile" onclick="tab(this)">Profile</button>
+    <button role="tab" aria-selected="false" aria-controls="p-billing" id="t-billing" onclick="tab(this)">Billing</button>
+  </div>
+  <div role="tabpanel" id="p-profile" aria-labelledby="t-profile">Profile panel</div>
+  <div role="tabpanel" id="p-billing" aria-labelledby="t-billing" hidden>Billing panel</div>
+  <a href="second.html" target="_blank">Open second page</a>
+</section>
+
+<section aria-label="Loading">
+  <h2>Loading</h2>
+  <button type="button" onclick="load()">Load report</button>
+  <div id="spinner" role="progressbar" aria-busy="true" aria-label="Loading">Loading…</div>
+  <p id="report"></p>
+</section>
+
+<section aria-label="Drag and hover">
+  <h2>Drag and hover</h2>
+  <div draggable="true" style="width:90px;height:30px;background:#ccd" ondragstart="event.dataTransfer.setData('text', 'x')">Card A</div>
+  <div aria-label="Done" role="region" style="width:200px;height:50px;border:1px solid" ondragover="event.preventDefault()" ondrop="event.preventDefault(); this.textContent = 'dropped'">Drop here</div>
+  <button type="button" id="hovered">Hover me</button><span class="tip">Tooltip shown</span>
+</section>
+
+<script>
+  function pick(li) {
+    document.getElementById('fruit').textContent = li.textContent;
+    document.getElementById('fruits').hidden = true;
+    document.getElementById('fruit').setAttribute('aria-expanded', 'false');
+  }
+  function view(id) { document.getElementById('viewed').textContent = 'viewing ' + id; }
+  function tab(t) {
+    for (const x of document.querySelectorAll('[role=tab]')) {
+      x.setAttribute('aria-selected', String(x === t));
+      document.getElementById(x.getAttribute('aria-controls')).hidden = x !== t;
+    }
+  }
+  function load() {
+    const s = document.getElementById('spinner');
+    s.style.display = 'block';
+    setTimeout(() => { s.style.display = 'none'; document.getElementById('report').textContent = 'report ready'; }, 600);
+  }
+  // A custom element with its own (open) shadow root.
+  customElements.define('pb-counter', class extends HTMLElement {
+    connectedCallback() {
+      const r = this.attachShadow({ mode: 'open' });
+      const b = document.createElement('button');
+      b.textContent = 'Count';
+      const out = document.createElement('span');
+      out.textContent = 'count 0';
+      let n = 0;
+      b.onclick = () => { out.textContent = 'count ' + (++n); };
+      r.append(b, out);
+    }
+  });
+</script>
+</body>
+</html>

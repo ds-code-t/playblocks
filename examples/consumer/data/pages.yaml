@@ -3,3 +3,5 @@ Home:
   url: 'http://127.0.0.1:{{env:PLAYBLOCKS_DEMO_PORT}}/'
 Account:
   url: 'http://127.0.0.1:{{env:PLAYBLOCKS_DEMO_PORT}}/account.html'
+Kitchen:
+  url: 'http://127.0.0.1:{{env:PLAYBLOCKS_DEMO_PORT}}/kitchen.html'
