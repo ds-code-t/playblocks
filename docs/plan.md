@@ -488,6 +488,30 @@ Status: built 2026-12-02 evening; full regression green locally and in CI; round
 
 `examples/consumer/`, using PlayBlocks only through its public package, with a self-explaining test for every syntax decided in the review; C15, C17; READMEs, `docs/design.md`, AGENTS.md, CHANGELOG; full regression locally and in CI, then a round 6 retest list for Grok Bot.
 
+## Roadmap: Phases 31 to 35 (the build of the 2026-12-02 night review)
+
+Dan, 2026-12-02 22:42 (voice): build everything locked since Phase 30 (`docs/review/overnight-2026-12-02.md`, from "Expressions inside {{ }}" on), in this order, each phase with a full regression and a push. Judgment calls go into the review doc.
+
+### Phase 31: References
+
+How a typed reference is read (a literal; raw JSONata when it starts with `(` or `$`; else a path whose names are backticked automatically), the old reader's fallback dropped, pipes replaced by PlayBlocks' own `$` functions (`$default`, `$ifEmpty`, `$required`, the history picks), the false-values rule for conditions, and the demo project, tests and docs to match.
+
+### Phase 32: Steps
+
+Every phrase returns a light record, the full result kept until the next phrase (`it`, a bare `save as`), the get step, "if it fails" on every step (`softly`, `try to`), the C-shaped log step, and "true when" for conditions (is true, has a value, has no value, works).
+
+### Phase 33: Data
+
+Tables (blank cells save nothing, special values are their own pills, headers along the top or down the side, a save-table step), long text literal by default with encoding settings, tests run once for each row of a table, and suites (each test run as its own clean test).
+
+### Phase 34: The Workbench
+
+Blocks for all of it: pill dropdowns that write `$` functions, the raw JSONata pill, the hidden "if it fails" setting, the log container, the if block's "true when", the table block, the get block, and suites.
+
+### Phase 35: Docs, regression and research
+
+READMEs, `docs/design.md`, AGENTS.md, CHANGELOG; full regression locally and in CI; Grok Bot's round 7 results; the research write-up on pickleball's special steps (repeat, waits, chains, lists, running tests together) for a final pass with Dan.
+
 ## Proposals under discussion
 
 Each is a research write-up with Dan's decisions recorded at the end.
