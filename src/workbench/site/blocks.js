@@ -564,6 +564,14 @@ window.pbBlocks = (() => {
     },
     /** Rebuild every row from this.actions_; rows whose fields are untouched read back as-is. */
     updateShape_(changed) {
+      this.building_ = true;
+      try {
+        this.buildRows_(changed);
+      } finally {
+        this.building_ = false;
+      }
+    },
+    buildRows_(changed) {
       // The slot blocks (pills) go with their rows; their values are in this.actions_ already.
       for (const inp of [...this.inputList]) {
         inp.connection?.targetBlock()?.dispose(false);
@@ -641,6 +649,7 @@ window.pbBlocks = (() => {
         const verb = new B.FieldDropdown(
           MENU.map(([label, key]) => [label, key]),
           (v) => {
+            if (this.building_) return v;
             if (v !== menuKey(this.readRow_(this.actions_[i], i))) setTimeout(() => this.setVerb_(i, v));
             return v;
           },
@@ -745,6 +754,8 @@ window.pbBlocks = (() => {
               new B.FieldDropdown(
                 PRED.map(([l], k) => [l, String(k)]),
                 (v) => {
+                  // Setting the value while the row is being built is not a change.
+                  if (this.building_) return v;
                   const needs = !!PRED[Number(v)][2];
                   if (needs !== !!this.getInput(`${p}_VAL`))
                     setTimeout(() => {
@@ -1094,23 +1105,33 @@ window.pbBlocks = (() => {
     }
   }
 
-  async function load(ws, model) {
-    ws.clear();
+  /**
+   * Load a spec model into a workspace. With { append, file, dx } the blocks join what is there
+   * (split view): each top block remembers its file, so Save writes each file its own blocks.
+   */
+  async function load(ws, model, opts = {}) {
+    if (!opts.append) ws.clear();
     const tops = model.blocks.map((m) => toBlockly(ws, m));
+    if (opts.file) for (const t of tops) setData(t, { ...getData(t), file: opts.file });
     // Wait for rendering, then lay top-level blocks out in source order.
     if (Blockly.renderManagement?.finishQueuedRenders) await Blockly.renderManagement.finishQueuedRenders();
     let y = 20;
+    const x0 = 20 + (opts.dx ?? 0);
     for (const b of tops) {
       const xy = b.getRelativeToSurfaceXY();
-      b.moveBy(20 - xy.x, y - xy.y);
+      b.moveBy(x0 - xy.x, y - xy.y);
       y += b.getHeightWidth().height + 20;
     }
   }
 
-  function save(ws, trailer) {
+  /** The model of one file: `file` picks a split file's blocks, null the main file's (untagged). */
+  function save(ws, trailer, file) {
     // Top-level blocks keep file order (creation order); new ones go to the end.
     // A loose pill (dragged out of its slot) is not a statement of the spec.
-    const tops = ws.getTopBlocks(false).filter((t) => !t.outputConnection);
+    const tops = ws
+      .getTopBlocks(false)
+      .filter((t) => !t.outputConnection)
+      .filter((t) => file === undefined || (getData(t).file ?? null) === file);
     return { blocks: tops.flatMap((t) => listFrom(t)), trailer };
   }
 

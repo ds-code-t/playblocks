@@ -505,3 +505,57 @@ ul.places {
   width: 100%;
   font-family: monospace;
 }
+
+/* The log view's replay bar, the resolution trace, the run panel, split view. */
+#replay {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  padding: 0.3rem 0.5rem;
+  background: #f3f5fb;
+  border-bottom: 1px solid #dde;
+  flex-wrap: wrap;
+}
+#replay-shot {
+  max-height: 6rem;
+  border: 1px solid #ccd;
+}
+#trace,
+#run-panel {
+  position: absolute;
+  right: 0.6rem;
+  top: 3.2rem;
+  z-index: 6;
+  background: #fff;
+  border: 1px solid #ccd;
+  border-radius: 0.4rem;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 15%);
+  padding: 0.5rem 0.8rem;
+  max-width: 30rem;
+  max-height: 70vh;
+  overflow: auto;
+}
+#run-panel {
+  width: 36rem;
+}
+#run-panel-ws {
+  height: 18rem;
+}
+#trace ol {
+  padding-left: 1.2rem;
+}
+#trace code {
+  background: #f3f5fb;
+  padding: 0 0.2rem;
+}
+main {
+  position: relative;
+}
+.pb-log-changed > .blocklyPath {
+  stroke: #f9a825 !important;
+  stroke-width: 3px !important;
+}
+.pb-replay-now > .blocklyPath {
+  stroke: #3949ab !important;
+  stroke-width: 4px !important;
+}

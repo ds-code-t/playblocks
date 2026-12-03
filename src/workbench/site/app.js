@@ -603,6 +603,7 @@
           `${b.text_} = ${JSON.stringify(b.resolved_.value)} (from ${b.resolved_.layers?.join(', ')})${set ? `; set in "${set.step}"` : ''}`,
         );
         if (set) logView.jumpTo(set.step);
+        openTrace(b);
       } else if (b?.type === 'pb_pill') editPill(b);
     }
   });
@@ -1432,7 +1433,8 @@
     state.trailer = model.trailer;
     await window.pbBlocks.load(ws, model);
     $('#file-name').textContent = file;
-    for (const id of ['#save', '#code', '#run', '#log']) $(id).disabled = false;
+    for (const id of ['#save', '#code', '#run', '#log', '#split']) $(id).disabled = false;
+    state.split = undefined;
     logView.data = undefined;
     if (logView.mode !== 'off') logView.refresh().catch(() => {});
     $('#code-view').hidden = true;
@@ -1442,11 +1444,21 @@
     if (!quiet) status(`Opened ${file}`);
     document.body.dataset.opened = file;
   }
-  const currentModel = () => window.pbBlocks.save(ws, state.trailer);
+  const currentModel = () => window.pbBlocks.save(ws, state.trailer, state.split ? null : undefined);
   async function save() {
+    const split = state.split;
     const [r] = await call('spec.save', { file: state.file, model: currentModel() });
+    let r2;
+    if (split)
+      [r2] = await call('spec.save', {
+        file: split.file,
+        model: window.pbBlocks.save(ws, split.trailer, split.file),
+      });
     await open(state.file, true);
-    status(r.changed ? `Saved ${state.file}` : 'No changes');
+    if (split) await openSplit(split.file);
+    status(
+      r.changed || r2?.changed ? `Saved ${state.file}${split ? ` and ${split.file}` : ''}` : 'No changes',
+    );
     return r;
   }
   $('#file-list').addEventListener('click', (e) => {
@@ -1600,6 +1612,13 @@
   const logView = {
     mode: 'off', // off, template, resolved
     data: undefined,
+    /** The run the whole view shows (a launch id), or '' for the latest run of each test. */
+    launch: '',
+    /** A second run to compare with: what changed is marked. */
+    compare: '',
+    cmp: undefined,
+    /** Replay: show the run up to this moment (ms); undefined shows all of it. */
+    upTo: undefined,
     sentenceOf(b) {
       const d = window.pbBlocks.getData(b);
       return b.type === 'pb_step' ? b.getFieldValue('SENTENCE') : d.sentence;
@@ -1623,43 +1642,89 @@
     },
     async refresh() {
       if (!state.file) return;
-      const [d] = await call('runs.log', { file: state.file });
+      const [d] = await call('runs.log', {
+        file: state.file,
+        ...(this.launch ? { launch: this.launch } : {}),
+      });
       this.data = d;
+      this.cmp = this.compare
+        ? (await call('runs.log', { file: state.file, launch: this.compare }))[0]
+        : undefined;
+      this.drawSelectors();
       this.apply();
+    },
+    drawSelectors() {
+      const on = this.mode !== 'off';
+      $('#log-run').hidden = !on;
+      $('#log-compare').hidden = !on;
+      const runs = this.data?.launches ?? [];
+      const label = (r) => `${r.startedAt ? new Date(r.startedAt).toLocaleString() : r.launch} · ${r.status}`;
+      draw(
+        html`<option value="" ?selected=${!this.launch}>latest run of each test</option>${runs.map(
+          (r) => html`<option value=${r.launch} ?selected=${this.launch === r.launch}>${label(r)}</option>`,
+        )}`,
+        $('#log-run'),
+      );
+      draw(
+        html`<option value="" ?selected=${!this.compare}>compare with…</option>${runs.map(
+          (r) => html`<option value=${r.launch} ?selected=${this.compare === r.launch}>${label(r)}</option>`,
+        )}`,
+        $('#log-compare'),
+      );
+    },
+    /** The step record and the values of one block, in a given run's data. */
+    stepOf(data, test, sentence, nth) {
+      const t = test === undefined ? undefined : data?.tests.find((x) => x.title === test);
+      const st = (t?.steps ?? []).filter((x) => x.title === sentence)[nth];
+      const inStep = (v) =>
+        st && typeof v.at === 'number' && typeof st.start === 'number'
+          ? v.at >= st.start && v.at <= st.start + (st.ms ?? 0) + 5
+          : String(v.step ?? '').endsWith(sentence);
+      let vals = st ? (t?.values ?? []).filter(inStep) : [];
+      if (st && !vals.length) vals = (t?.values ?? []).filter((v) => String(v.step ?? '').endsWith(sentence));
+      return { t, st, vals };
     },
     apply() {
       const counts = new Map();
       for (const { b, test } of this.stepBlocks()) {
         const sentence = this.sentenceOf(b);
-        // Only this test's own run: a block outside a test, or a test with no run, shows nothing.
-        const t = test === undefined ? undefined : this.data?.tests.find((x) => x.title === test);
         const key = `${test}|${sentence}`;
         const nth = counts.get(key) ?? 0;
         counts.set(key, nth + 1);
-        const steps = (t?.steps ?? []).filter((x) => x.title === sentence);
-        const st = steps[nth];
+        const { t, st: st0, vals } = this.stepOf(this.data, test, sentence, nth);
+        // In a replay, steps after the current moment are not shown yet.
+        const st = st0 && this.upTo !== undefined && st0.start > this.upTo ? undefined : st0;
         const off = this.mode === 'off' || !st;
-        b.setWarningText?.(off ? null : st.ok ? null : `Failed in the last run: ${st.err ?? ''}`);
+        b.setWarningText?.(off ? null : st.ok ? null : `Failed in this run: ${st.err ?? ''}`);
         b.getSvgRoot()?.classList.toggle('pb-log-ok', !off && st.ok);
         b.getSvgRoot()?.classList.toggle('pb-log-bad', !off && !st.ok);
-        // Pills show the value each reference resolved to, in order.
-        // The nth block with this sentence takes the values of the nth run of it (by time).
-        const inStep = (v) =>
-          st && typeof v.at === 'number' && typeof st.start === 'number'
-            ? v.at >= st.start && v.at <= st.start + (st.ms ?? 0) + 5
-            : String(v.step ?? '').endsWith(sentence);
-        let vals = st ? (t?.values ?? []).filter(inStep) : [];
-        if (st && !vals.length)
-          vals = (t?.values ?? []).filter((v) => String(v.step ?? '').endsWith(sentence));
+        const other = this.cmp ? this.stepOf(this.cmp, test, sentence, nth) : undefined;
+        b.getSvgRoot()?.classList.toggle('pb-log-changed', !off && !!other?.st && other.st.ok !== st.ok);
+        // Pills show the value each reference resolved to, in order (nested ones resolve first).
         let k = 0;
-        for (const pill of b.getDescendants(false).filter((x) => x.type === 'pb_pill')) {
+        // This block's own pills only (getDescendants would include the steps after it).
+        const own = b.inputList
+          .map((inp) => inp.connection?.targetBlock())
+          .filter((c) => c?.outputConnection)
+          .flatMap((c) => c.getDescendants(false))
+          .filter((x) => x.type === 'pb_pill');
+        for (const pill of own) {
           const refs = (pill.text_.match(/\{\{/g) ?? []).length;
-          const info = refs === 1 && this.mode === 'resolved' ? vals[k] : undefined;
+          const at = k + refs - 1;
+          const info = refs >= 1 && this.mode === 'resolved' && st ? vals[at] : undefined;
+          const before = other?.vals[at];
+          pill.trace_ = info
+            ? { template: pill.text_, refs: vals.slice(k, k + refs), compare: before }
+            : undefined;
           if (info)
             pill.setter_ = (t?.saves ?? []).find(
               (sv) => pill.text_.includes(`{{${sv.key}`) || pill.text_.includes(sv.key),
             );
           pill.showResolved_(info);
+          if (info && before && JSON.stringify(before.value) !== JSON.stringify(info.value)) {
+            pill.setFieldValue(`≠ ${pill.getFieldValue('LABEL')}`, 'LABEL');
+            pill.setTooltip(`${pill.tooltip}\nIn the compared run: ${JSON.stringify(before.value)}`);
+          }
           k += refs;
         }
       }
@@ -1668,8 +1733,16 @@
       this.mode = this.mode === 'off' ? 'template' : this.mode === 'template' ? 'resolved' : 'off';
       $('#log').textContent =
         `Log: ${this.mode === 'off' ? 'off' : this.mode === 'template' ? 'templates' : 'resolved values'}`;
+      $('#replay').hidden = this.mode === 'off';
+      if (this.mode === 'off') {
+        this.upTo = undefined;
+        replay.stop();
+      }
       if (this.mode !== 'off' && !this.data) await this.refresh();
-      else this.apply();
+      else {
+        this.drawSelectors();
+        this.apply();
+      }
     },
     async live() {
       try {
@@ -1679,6 +1752,9 @@
         const name = String(last.step).split(' > ').at(-1);
         const hit = this.stepBlocks().find(({ b }) => this.sentenceOf(b) === name);
         if (hit) hit.b.select();
+        // The replay bar follows the running step.
+        $('#replay').hidden = false;
+        $('#replay-label').textContent = `Running: ${name}`;
       } catch {
         // the run may not have written anything yet
       }
@@ -1698,6 +1774,220 @@
       return false;
     },
   };
+  $('#log-run').addEventListener('change', (e) => {
+    logView.launch = e.target.value;
+    logView.refresh().catch((err) => status(err.message, true));
+  });
+  $('#log-compare').addEventListener('change', (e) => {
+    logView.compare = e.target.value;
+    logView.refresh().catch((err) => status(err.message, true));
+  });
+
+  /** Clicking a resolved pill: the template as written, each reference with its value and layer, each function applied, the final value. */
+  function openTrace(pill) {
+    const tr = pill.trace_;
+    if (!tr) return;
+    const show = (v) => (v === undefined ? '—' : JSON.stringify(v));
+    draw(
+      html`<p>Template: <code>${tr.template}</code></p>
+        <ol>${tr.refs.map(
+          (r) => html`<li><code>{{${r.ref}}}</code>
+            ${
+              r.trace
+                ? html`found <code>${show(r.found)}</code> (${(r.layers || []).join(', ') || 'text'})
+                  ${r.trace.map((x) => html`<br>→ <code>| ${x.fn}</code> gives <code>${show(x.value)}</code>`)}`
+                : html`= <code>${show(r.value)}</code> (from ${(r.layers || []).join(', ') || 'text'})`
+            }</li>`,
+        )}</ol>
+        <p>Final value: <code>${show(tr.refs.at(-1)?.value)}</code></p>
+        ${tr.compare ? html`<p class="changed">In the compared run: <code>${show(tr.compare.value)}</code></p>` : ''}`,
+      $('#trace-body'),
+    );
+    $('#trace').hidden = false;
+  }
+  $('#trace-close').onclick = () => {
+    $('#trace').hidden = true;
+  };
+  window.pbOpenTrace = openTrace;
+
+  // ---- the replay bar: play a recorded run, step by step or phrase by phrase ----
+  const replay = {
+    at: -1,
+    timer: undefined,
+    /** The moments of the run in order: each step, and each phrase inside it. */
+    timeline() {
+      const tests = logView.data?.tests ?? [];
+      const by = $('#replay-by').value;
+      const out = [];
+      for (const t of tests) {
+        const steps = [...(t.steps ?? [])]
+          .filter((x) => typeof x.start === 'number')
+          .sort((a, b) => a.start - b.start);
+        for (const st of steps) {
+          const depth = String(st.path ?? '').split(' > ').length;
+          const isPhrase = steps.some((p) => p !== st && String(st.path ?? '').startsWith(`${p.path} > `));
+          if (by === 'step' && isPhrase) continue;
+          out.push({ test: t, st, depth, isPhrase });
+        }
+      }
+      return out;
+    },
+    async show(n) {
+      const tl = this.timeline();
+      if (!tl.length) {
+        $('#replay-label').textContent = 'No recorded run for this spec yet';
+        return;
+      }
+      this.at = Math.max(0, Math.min(n, tl.length - 1));
+      const cur = tl[this.at];
+      logView.upTo = cur.st.start;
+      if (logView.mode === 'off') await logView.toggle();
+      logView.apply();
+      for (const { b } of logView.stepBlocks()) b.getSvgRoot()?.classList.remove('pb-replay-now');
+      const name = cur.isPhrase ? String(cur.st.path).split(' > ').at(-2) : cur.st.title;
+      const hit =
+        logView
+          .stepBlocks()
+          .find(({ b, test }) => test === cur.test.title && logView.sentenceOf(b) === name) ??
+        logView.stepBlocks().find(({ b }) => logView.sentenceOf(b) === cur.st.title);
+      hit?.b.getSvgRoot()?.classList.add('pb-replay-now');
+      $('#replay-label').textContent =
+        `${this.at + 1} / ${tl.length} · ${cur.isPhrase ? 'phrase' : 'step'}: ${cur.st.title}${cur.st.ok ? '' : ' (failed)'}`;
+      // That step's screenshot, when the run kept one.
+      const shot =
+        (cur.test.attachments ?? []).find((a) => a.name.includes(cur.st.title)) ??
+        (this.at === tl.length - 1 ? cur.test.attachments?.at(-1) : undefined);
+      $('#replay-shot').hidden = !shot;
+      if (shot) {
+        try {
+          const [r] = await call('runs.attachment', {
+            launch: cur.test.launch,
+            dir: cur.test.dir,
+            file: shot.file,
+          });
+          $('#replay-shot').src = r.url;
+        } catch {
+          $('#replay-shot').hidden = true;
+        }
+      }
+    },
+    play() {
+      if (this.timer) return this.stop();
+      $('#replay-play').textContent = '⏸';
+      if (this.at >= this.timeline().length - 1) this.at = -1;
+      this.timer = setInterval(() => {
+        if (this.at >= this.timeline().length - 1) return this.stop();
+        this.show(this.at + 1);
+      }, 900);
+    },
+    stop() {
+      clearInterval(this.timer);
+      this.timer = undefined;
+      $('#replay-play').textContent = '▶';
+    },
+  };
+  $('#replay-first').onclick = () => replay.show(0);
+  $('#replay-back').onclick = () => replay.show(replay.at - 1);
+  $('#replay-next').onclick = () => replay.show(replay.at + 1);
+  $('#replay-play').onclick = () => replay.play();
+  $('#replay-by').onchange = () => replay.show(0);
+  window.pbReplay = replay;
+
+  // ---- split view (call 53): a second spec or flow beside this one; Save writes both ----
+  $('#split').onclick = async () => {
+    const files = await call('spec.list');
+    const all = [
+      ...new Set([
+        ...(files || []).map((f) => f.file ?? f),
+        ...((await call('blocks.list').catch(() => [])) || [])
+          .filter((d) => d.kind === 'component')
+          .map((d) => d.file),
+      ]),
+    ].filter((f) => f !== state.file);
+    draw(html`${all.map((f) => html`<option value=${f}>${f}</option>`)}`, $('#split-file'));
+    const dlg = $('#split-dialog');
+    dlg.returnValue = '';
+    dlg.showModal();
+    dlg.onclose = () => {
+      if (dlg.returnValue === 'ok' && $('#split-file').value)
+        openSplit($('#split-file').value).catch((e) => status(e.message, true));
+    };
+  };
+  async function openSplit(file) {
+    const [model] = await call('spec.open', { file });
+    state.split = { file, trailer: model.trailer };
+    // Beside the open spec: to the right of its widest block.
+    const right = Math.max(
+      0,
+      ...ws.getTopBlocks(false).map((t) => t.getRelativeToSurfaceXY().x + t.getHeightWidth().width),
+    );
+    await window.pbBlocks.load(ws, model, { append: true, file, dx: right + 120 });
+    status(`Opened ${file} beside ${state.file}; Save writes both`);
+  }
+  window.pbOpenSplit = openSplit;
+
+  // ---- the run step's panel (call 53): the flow's own blocks beside it, read-only ----
+  let rws;
+  async function openRunPanel(name) {
+    const defs = await call('blocks.list').catch(() => []);
+    const def = defs.find(
+      (d) => (d.kind === 'component' || d.kind === 'code') && (d.name === name || d.title === name),
+    );
+    let file = def?.file;
+    if (!file) {
+      const keys = await call('keys.list').catch(() => []);
+      file = keys.find((k) => k.kind === 'flow' && k.key === name)?.file;
+    }
+    if (!file) {
+      status(`Can't find the flow "${name}" in the project`, true);
+      return;
+    }
+    $('#run-panel-title').textContent = `${name} (${file}, read-only)`;
+    $('#run-panel').hidden = false;
+    if (!rws)
+      rws = Blockly.inject('run-panel-ws', {
+        readOnly: true,
+        zoom: { startScale: 0.7 },
+        move: { scrollbars: true, drag: true },
+      });
+    try {
+      const [model] = await call('spec.open', { file });
+      const own = model.blocks.filter(
+        (b) => b.kind !== 'component' || b.name === def?.name || b.title === name,
+      );
+      await window.pbBlocks.load(rws, { ...model, blocks: own.length ? own : model.blocks });
+    } catch {
+      rws.clear();
+    }
+    window.pbRunWorkspace = rws;
+    $('#run-panel-edit').onclick = () =>
+      window.open(
+        `${location.pathname}${location.search.replace(/[?&]file=[^&]*/, '')}${location.search ? '&' : '?'}file=${encodeURIComponent(file)}`,
+        '_blank',
+      );
+  }
+  $('#run-panel-close').onclick = () => {
+    $('#run-panel').hidden = true;
+  };
+  window.pbOpenRunPanel = openRunPanel;
+  Blockly.ContextMenuRegistry.registry.register({
+    id: 'pb_run_panel',
+    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+    displayText: 'Show what it runs',
+    preconditionFn: (s) => {
+      const b = s.block;
+      if (b?.type === 'pb_call') return 'enabled';
+      return b?.type === 'pb_phrase' && b.actions_.some((a) => a.verb === 'run') ? 'enabled' : 'hidden';
+    },
+    callback: (s) => {
+      const b = s.block;
+      if (b.type === 'pb_call') return openRunPanel(b.getFieldValue('NAME'));
+      const i = b.actions_.findIndex((a) => a.verb === 'run');
+      const name = window.pbBlocks.pillTextOf(b.getInputTargetBlock(`R${i}_VAL`)) || b.actions_[i].value;
+      return openRunPanel(name);
+    },
+    weight: 5,
+  });
   $('#log').addEventListener('click', () => logView.toggle().catch((e) => status(e.message, true)));
   window.pbLogView = logView;
 

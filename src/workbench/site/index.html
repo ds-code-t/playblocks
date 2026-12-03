@@ -20,6 +20,9 @@
     <button id="build" type="button" title="Make a new step or function, saved into blocks/">New step…</button>
     <button id="map" type="button" title="The project as a map of tests and flows">Map</button>
     <button id="log" type="button" disabled title="Show the last run on the blocks: off, templates, resolved values">Log: off</button>
+    <select id="log-run" hidden title="The run the log view shows"></select>
+    <select id="log-compare" hidden title="Compare with another run: what changed is marked"></select>
+    <button id="split" type="button" disabled title="Open a second spec or flow side by side; drag steps across">Split…</button>
     <button id="run" type="button" disabled>Run test</button>
     <a id="dashboard" href="/dashboard/" target="_blank" rel="noopener">Dashboard</a>
   </div>
@@ -27,6 +30,17 @@
 <div id="layout">
   <nav id="files" aria-label="Spec files"><h2>Specs</h2><ul id="file-list"></ul></nav>
   <main>
+    <div id="replay" hidden>
+      <button type="button" id="replay-first" title="First">⏮</button>
+      <button type="button" id="replay-back" title="Step back">◀</button>
+      <button type="button" id="replay-play" title="Play or pause">▶</button>
+      <button type="button" id="replay-next" title="Step forward">▶|</button>
+      <select id="replay-by"><option value="step">by step</option><option value="phrase">by phrase</option></select>
+      <span id="replay-label" class="muted"></span>
+      <img id="replay-shot" alt="" hidden>
+    </div>
+    <aside id="trace" hidden><h3>Resolution trace <button type="button" id="trace-close" title="Close">×</button></h3><div id="trace-body"></div></aside>
+    <aside id="run-panel" hidden><h3><span id="run-panel-title"></span> <button type="button" id="run-panel-edit">Edit in its own tab</button> <button type="button" id="run-panel-close" title="Close">×</button></h3><div id="run-panel-ws"></div></aside>
     <div id="blockly"></div>
       <div id="flow-map" hidden><div id="flow-map-bar"><button id="map-mermaid" type="button">Copy as Mermaid</button> <span class="muted">Tests are boxes, flows are rounded, steps picked at run time are hexagons; the last run of the open spec is highlighted. Click a node to open its file.</span></div><div id="flow-map-graph"></div></div>
     <div id="code-view" hidden>
@@ -75,6 +89,9 @@
   <div id="builder-body"></div>
   <div id="builder-ws" style="height: 220px"></div>
   <menu><button type="submit" value="cancel">Cancel</button><button type="button" id="builder-save">Save into blocks/</button></menu></form></dialog>
+<dialog id="split-dialog"><form method="dialog"><h3>Side by side</h3><p class="muted">Open a second spec (or a flow file) beside this one. Dragging a step from one to the other moves it; Duplicate first to copy. Save writes both files.</p>
+  <select id="split-file"></select>
+  <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok">Open beside</button></menu></form></dialog>
 <dialog id="picker"><form method="dialog"><h3 id="picker-title">Add a step</h3>
   <input id="picker-q" placeholder="type a sentence, or search steps, flows, calls, data" autocomplete="off" spellcheck="false">
   <ul id="picker-list"></ul>

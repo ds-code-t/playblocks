@@ -202,6 +202,10 @@ export interface ResolveEvent {
   layers: string[];
   value: unknown;
   secret: boolean;
+  /** What the reference found before its pipes ran (for the resolution trace). */
+  found?: unknown;
+  /** Each pipe function applied, with the value after it. */
+  trace?: { fn: string; value: unknown }[];
 }
 
 const resolveListeners: ((e: ResolveEvent) => void)[] = [];
@@ -766,9 +770,15 @@ function resolveRefInner(raw: string, o: ResolveOptions): Resolved {
 /** Apply the pipes, then: nothing found is null (the pill's default), unless | required says fail. */
 function finish(v0: Val, pipes: string[], raw: string, inner: string, o: ResolveOptions): Resolved {
   let v = v0;
-  for (const p of pipes) v = applyPipe(v, p, o, inner);
+  const trace: { fn: string; value: unknown }[] = [];
+  for (const p of pipes) {
+    v = applyPipe(v, p, o, inner);
+    trace.push({ fn: p.trim(), value: v.missing !== undefined ? null : v.value });
+  }
   const value = v.missing !== undefined ? null : v.value;
-  for (const l of resolveListeners) l({ ref: inner, layers: v.layers, value, secret: v.secret });
+  const found = v0.missing !== undefined ? null : v0.value;
+  for (const l of resolveListeners)
+    l({ ref: inner, layers: v.layers, value, secret: v.secret, ...(pipes.length ? { found, trace } : {}) });
   void raw;
   return { value, secret: v.secret };
 }

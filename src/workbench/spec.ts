@@ -619,9 +619,21 @@ export function emitBlock(b: Block, depth: number): string {
   const ind = '  '.repeat(depth);
   const own = b.raw !== undefined && sigOf(b) === b.sig;
   const isContainer = 'body' in b;
+  // A body whose steps were moved in from elsewhere, removed or reordered is changed too, even when
+  // every step kept its own text: its steps' text, in order, must still be what the raw text holds.
+  const parts = b as { head?: string; tail?: string; close?: string; else?: Block[] };
+  const sameMembers = (list: Block[] | undefined) =>
+    parts.head !== undefined && !parts.else && list === (b as Container).body
+      ? `${parts.head}${(list ?? []).map((x) => x.raw ?? '').join('')}${parts.tail ?? ''}${parts.close ?? ''}` ===
+        b.raw
+      : !list?.length || b.raw!.includes(list.map((x) => x.raw ?? '').join(''));
   if (
     own &&
-    (!isContainer || (!bodyChanged((b as Container).body) && !bodyChanged((b as { else?: Block[] }).else)))
+    (!isContainer ||
+      (!bodyChanged((b as Container).body) &&
+        !bodyChanged((b as { else?: Block[] }).else) &&
+        sameMembers((b as Container).body) &&
+        sameMembers((b as { else?: Block[] }).else)))
   )
     return b.raw!;
   const nl = `\n${ind}`;

@@ -312,8 +312,12 @@ export const runsLog = defineOp({
   params: {
     file: { type: 'string', required: true, pos: 0 },
     live: { type: 'boolean', desc: 'also read the events of a run in progress' },
+    launch: {
+      type: 'string',
+      desc: 'one launch only (the run selector); default: the latest run of each test',
+    },
   },
-  run(i: { file: string; live?: boolean }, ctx) {
+  run(i: { file: string; live?: boolean; launch?: string }, ctx) {
     const want = i.file.replaceAll('\\', '/');
     const results = process.env.PLAYBLOCKS_RESULTS_DIR ?? join(ctx.cwd, RESULTS_DIR);
     const tests: Record<string, unknown>[] = [];
@@ -324,7 +328,26 @@ export const runsLog = defineOp({
           .sort()
           .reverse()
       : [];
+    // The launches that ran this spec, newest first, for the run selector.
+    const ran: { launch: string; startedAt?: string; status: string; tests: number }[] = [];
     for (const l of launches) {
+      let n = 0;
+      let failed = 0;
+      let at: string | undefined;
+      for (const d of readdirSync(join(results, l))) {
+        const f = join(results, l, d, 'record.json');
+        if (!existsSync(f)) continue;
+        try {
+          const r = JSON.parse(readFileSync(f, 'utf8')) as RunRecord;
+          if (r.test.file.replaceAll('\\', '/') !== want) continue;
+          n++;
+          if (!r.ok) failed++;
+          at ??= r.startedAt;
+        } catch {}
+      }
+      if (n) ran.push({ launch: l, startedAt: at, status: failed ? `${failed} failed` : 'passed', tests: n });
+    }
+    for (const l of i.launch ? launches.filter((x) => x === i.launch) : launches) {
       // Within one launch a test may have several attempts: keep the last retry.
       const best = new Map<string, RunRecord>();
       for (const d of readdirSync(join(results, l))) {
@@ -344,9 +367,18 @@ export const runsLog = defineOp({
       for (const [id, r] of best) {
         seen.add(id);
         const ev = r.events as { type: string; step?: string; [k: string]: unknown }[];
+        const dirOf = readdirSync(join(results, l)).find((d) => {
+          try {
+            return JSON.parse(readFileSync(join(results, l, d, 'record.json'), 'utf8')).id === r.id;
+          } catch {
+            return false;
+          }
+        });
         tests.push({
           id,
           title: r.test.title,
+          dir: dirOf,
+          attachments: (r.attachments ?? []).filter((a) => a.file && /^image\//.test(a.type)),
           line: r.test.line,
           retry: r.retry ?? 0,
           status: r.status,
@@ -363,7 +395,14 @@ export const runsLog = defineOp({
           })),
           values: ev
             .filter((e) => e.type === 'resolve')
-            .map((e) => ({ step: e.step, at: e.at, ref: e.ref, value: e.value, layers: e.layers })),
+            .map((e) => ({
+              step: e.step,
+              at: e.at,
+              ref: e.ref,
+              value: e.value,
+              layers: e.layers,
+              ...(e.trace ? { found: e.found, trace: e.trace } : {}),
+            })),
           saves: ev
             .filter((e) => e.type === 'save')
             .map((e) => ({ step: e.step, at: e.at, key: e.key, value: e.value, to: e.to })),
@@ -385,7 +424,26 @@ export const runsLog = defineOp({
             .map((l) => JSON.parse(l));
       }
     }
-    return { file: i.file, tests, ...(live ? { live } : {}) };
+    return { file: i.file, tests, launches: ran, ...(live ? { live } : {}) };
+  },
+});
+
+export const runsAttachment = defineOp({
+  name: 'runs.attachment',
+  summary: 'A screenshot kept with a run record, as a data URL (for the replay bar)',
+  tags: SPEC_READ,
+  params: {
+    launch: { type: 'string', required: true },
+    dir: { type: 'string', required: true },
+    file: { type: 'string', required: true },
+  },
+  run(i: { launch: string; dir: string; file: string }, ctx) {
+    const results = process.env.PLAYBLOCKS_RESULTS_DIR ?? join(ctx.cwd, RESULTS_DIR);
+    const p = resolve(results, i.launch, i.dir, i.file);
+    if (!isInside(results, p) || !/\.(png|jpe?g)$/i.test(p) || !existsSync(p))
+      throw new PbError('E_NOT_FOUND', 'no such screenshot in the run records');
+    const type = /\.png$/i.test(p) ? 'image/png' : 'image/jpeg';
+    return { url: `data:${type};base64,${readFileSync(p).toString('base64')}` };
   },
 });
 
@@ -1172,6 +1230,7 @@ export const codeSave = defineOp({
 });
 
 export const ops: OpDef[] = [
+  runsAttachment,
   blocksList,
   blocksWrite,
   codeDefinition,
