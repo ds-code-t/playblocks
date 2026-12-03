@@ -361,6 +361,64 @@ Each test lists its pickleball source (`from HCR-nn`) for the mapping table. "A�
 - Steps: P closes the session's browser window by hand. A: `snap`, `chat send "still there?"`, `session list`.
 - Pass: record the replies. Expected at least: a clear error on `snap` (not a hang), and `session list` tells the closed session apart. No written rule covers this yet.
 
+### The chat panel, pointing tools, and the agent driving the Workbench (Phases 36 to 38)
+
+Setup for 41 to 52: the HCR page (or `examples/consumer/site/kitchen.html`, served by the consumer project's `serve.mjs`) open in a session with the overlay, and the Workbench open in a second Chrome window for 49 to 52. P works only with the mouse and keyboard; A uses the human surface.
+
+**PB-HCR-41 Moving and sizing the panel (P)** — new (Phase 36)
+- Steps: P opens the panel, drags it by its title bar to the top left, then past the screen's edge; resizes it from its bottom-right corner to about twice its size; types a message; reloads the page and opens the panel again.
+- Pass: the panel follows the drag and stays on screen at the edge; a press that does not move opens or closes it, a drag never does; the size holds and the chat log grows with it; after the reload it is in the same place at the same size (P screenshots before and after). Typing still works after the resize.
+
+**PB-HCR-42 Popping the panel out and back (P, A)** — new (Phase 36)
+- Steps: P types a half-written message, then clicks ⧉. A: `chat send "while popped out"`. P reads it in the pop-out window and replies from there. P clicks ⤓ (or closes the window). Then P pops it out again and A runs `chat dock`.
+- Pass: the panel leaves the page and appears in an always-on-top window with the half-written message kept; the page shows no panel (or, without Picture-in-Picture, a chip saying the chat is in its own window and the Workbench's chat window opens); A's message arrives there and P's reply reaches A (`events wait`); ⤓, closing the window, or `chat dock` brings the same panel back into the page. Record which way the browser popped it out.
+
+**PB-HCR-43 PlayBlocks' UI never reaches the page (P)** — new (Phase 36); Dan's report of clicks on the panel and overlays breaking the page in older builds
+- Steps: on a page with a menu that closes on any outside click, a drag library, and a focus trap (the kitchen sink's modal works for the trap): P opens the menu, then clicks the panel, types in it, scrolls its log with the wheel, right-clicks it, drags it, uses the magnifier, and clicks a comment card's button. A-full: `logs`.
+- Pass: the menu stays open, nothing on the page moves or reacts, the modal keeps focus only when P clicks the page; `logs` shows no page errors. Then P clicks the page itself: the page reacts as usual.
+
+**PB-HCR-44 The panel keeps up (P, A)** — new (Phase 36)
+- Steps: A sends 20 messages in a row (`chat send` in a loop). P scrolls the page fast with a highlight and a label placed, then types and sends five messages quickly.
+- Pass: every message shows, in order, without the page stuttering; the highlight stays on its element while scrolling (P screenshots mid-scroll); A receives P's five messages in order within a second or two each (`events wait` timestamps). Note any lag P can see.
+
+**PB-HCR-45 The magnifier (P)** — new (Phase 37)
+- Steps: P turns on Magnifier, drags its red square over small text, a coloured box and an image, then near each edge of the window.
+- Pass: the lens beside the square shows the spot under it, enlarged and readable, updating while P drags (P screenshot); the lens never covers the square and flips to the other side near an edge; turning it off removes both.
+
+**PB-HCR-46 Picking elements into the palette (P→A)** — new (Phase 37)
+- Steps: P turns on Pick elements and clicks a button, a text box with text in it, a password field, and a table cell; then turns it off. P hovers a palette entry, clicks Copy, and pastes into the chat composer; removes one entry with ×. A: `palette list`, then `palette add 'the "Submit" Button'`.
+- Pass: each pick adds an entry and does not press the button or change the page; entries read as steps say them (`the "Buy" Button`); hovering shows the attributes (text, value, id, class…), and the password's value shows as `(hidden)`; Copy puts the phrase on the clipboard; `palette list` matches what P sees; A's added entry appears in P's palette. In the Workbench, P selects a step and clicks a palette entry: the step's first row now uses that element.
+
+**PB-HCR-47 The pretend cursor (A→P)** — new (Phase 37)
+- Steps: A: `guide place --items '[{"kind":"cursor","target":"the \"Buy\" Button","text":"Click Buy to finish"}]'`. P watches for ten seconds, then scrolls. A: `guide clear`.
+- Pass: a cursor glides to the button's middle, a ripple shows the click, and it repeats, with the caption below the button; it follows the button when P scrolls; it never clicks anything (the page does not react); `guide clear` removes it.
+
+**PB-HCR-48 "Do it for me" (A→P→A)** — new (Phase 37)
+- Steps: A starts a walkthrough of three steps: type an email (with a `value`), pick a size (`select`, with a `value`), press Submit. P does the first step by hand, clicks "Do it for me" on the second and third.
+- Pass: the first step advances when P types; on the others the Workbench does the step (the field and the page change as if a person did it) and the walkthrough moves on; `events wait` shows `guide.do` for steps 2 and 3 and `guide.done` with 3 steps. A step whose element is gone answers in the chat instead of hanging.
+
+**PB-HCR-49 The agent shows the person a spec (A→P)** — new (Phase 38)
+- Steps: A (human surface): `wb open <spec>`, `wb select '#3'`, `chat send "this is the step I mean"`; then `wb view code`, `wb view blocks`.
+- Pass: P sees the spec open, the third step selected and flashing, and the message; then the code, then the blocks again. `wb state` says what P sees at each point.
+
+**PB-HCR-50 The agent shows the person a run (A→P)** — new (Phase 38)
+- Steps: A-full runs the spec (`test <spec>`). A: `wb view log`, then `wb dashboard --text "<test title>"`, then `wb dashboard --view timeline`, then `wb dashboard --close`.
+- Pass: P sees the log view with resolved values on the steps; then the dashboard beside the blocks, filtered to that test; then the timeline; then it closes. P can open the dashboard in its own tab from the panel's ↗.
+
+**PB-HCR-51 The agent shows the person a query (A→P)** — new (Phase 38)
+- Steps: A: `wb query 'Button AND text~Save'`. P reads the counts on the query blocks, changes the query, and clicks OK.
+- Pass: the query builder opens with the query as blocks and counts from the session; P's change is P's own (A's next `wb state` is unaffected by it).
+
+**PB-HCR-52 The agent and the person talk while the agent drives the Workbench (A↔P)** — new (Phase 38); a full conversation
+- Steps: P asks in the page's chat panel: "why did the last run fail?" A answers in the chat while it runs `wb view log`, `wb select` on the failing step, `wb dashboard --status failed`, and `guide place` a highlight on the element on the page; P asks a follow-up; A pops the answer's evidence into the chat (`chat send --file` a screenshot).
+- Pass: every change shows in the Workbench and on the page as A says it; the chat stays responsive throughout; nothing A does in the Workbench changes the page under test. Record the time from each of P's questions to A's first visible change.
+
+### The consumer project (Phase 39)
+
+**PB-HCR-53 The regression through the consumer project (A)** — new (Phase 39)
+- Steps: A-full runs `npm test` in `examples/consumer` twice in a row, then once with `--workers 8`.
+- Pass: every test passes each time (the soft-failure test is expected to fail); one test server is started per run (one `serve.mjs` process while it runs); no run reads another's orders or saved values.
+
 ## 3b. Catalog: Windows desktop (attended, Dan's PC)
 
 Dan plays P. Run in a normal (non-elevated) PowerShell in a scratch folder. The Workbench is the hub as in Setup step 2 (no fixture server needed for W01 to W04). Notepad is Windows 11 Notepad unless noted. These are the pending verifications in `docs/plan.md` (Phases 8, 12, and 20).
@@ -686,6 +744,10 @@ Checks from pickleball's scoreboards (`3.0.0-regression-scoreboard.md`, `3.0.0-w
 | App windows use installed Chrome or Edge | covered by `src/workbench/window.test.ts`: "app windows use the installed Chrome or Edge with --app and their own profile" |
 | Desktop ops on a recorded Notepad tree | covered by `src/driver-windows/windows.test.ts`: "the same agent operations work on a desktop session (recorded Notepad)" and the other driver tests (offline, recorded trees); the live PowerShell backend is **not covered** by any automated test: W01 to W03 stand in until a Windows CI test can drive Notepad |
 | A desktop `pb()` or `step` sentence | covered by `src/workbench/browserui.e2e.ts`: "step sentences run through the driver (the way desktop steps run)" (browser driver); live Windows is W02 |
+| The panel is dragged, resized, popped out and back; nothing on it reaches the page; it answers quickly | covered by `src/workbench/panel36.e2e.ts` (headless: the Picture-in-Picture path runs where the browser has it, else the chat-window path); HCR-41 to 44 check them headed |
+| Magnifier, palette, pretend cursor, "Do it for me" | covered by `src/workbench/tools37.e2e.ts`; HCR-45 to 48 check them with a person's eyes |
+| The agent drives the Workbench and the dashboard | covered by `src/workbench/gui38.e2e.ts`; HCR-49 to 52 |
+| The consumer project as the regression (every control, service calls, nesting, parallel workers) | covered by `src/config/consumer.e2e.ts` (runs the whole project); HCR-53 |
 | CLI reply time while other clients run | **not covered**: pickleball measured 3 to 30 s per CLI call under load; suggest a timing check that 20 forwarded calls to a running hub stay under a budget |
 
 Added on 2026-12-02: the overlay after a reload, agent input not taken for the person's, and panel text kept out of the page (all in `channel.e2e.ts`). Still suggested: the overlay after reload and navigation; agent input not taken for the person's (G2); a JavaScript dialog during a session; a closed browser under a session; no process left after `host stop` on Windows; own UI not recorded; the agent `wait` op ignoring panel text.

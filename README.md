@@ -2,9 +2,9 @@
 
 PlayBlocks adds reusable steps, templating, scoped data, service calls, run records, a dashboard, and an agent-ready Workbench to Playwright test suites. Finished tests are ordinary Playwright tests that run with `@playwright/test` and the PlayBlocks library alone.
 
-Status: Phases 0 to 15, 17 to 20 and 22 to 35, and most of 16, of `docs/plan.md` are built. Not yet published to npm. Pending: the round 6 Windows retest (`docs/regression/hcr.md`), and publishing the dashboard to GitHub Pages (see `docs/plan.md`).
+Status: Phases 0 to 15, 17 to 20 and 22 to 40, and most of 16, of `docs/plan.md` are built. Not yet published to npm. Pending: the round 6 Windows retest (`docs/regression/hcr.md`), and publishing the dashboard to GitHub Pages (see `docs/plan.md`).
 
-`examples/consumer/` is a demo project that uses PlayBlocks only through its package, with one self-explaining test for each part of the step language and the data model. Start there.
+`examples/consumer/` is a demo project that uses PlayBlocks only through its package, with one self-explaining test for each part of the step language and the data model, a kitchen-sink page with every kind of control, and service calls against its own test server. It is also PlayBlocks' regression. Start there.
 
 ## A test
 

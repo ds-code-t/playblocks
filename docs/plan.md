@@ -532,7 +532,7 @@ Ops for the Workbench as a GUI (`wb.open` a spec, `wb.view` blocks, code or the 
 
 The demo project becomes the regression's home: a kitchen-sink page with every component the step language covers (forms and every control, custom dropdowns, tables, dialogs, frames, shadow DOM, tabs, loading spinners, drag and drop, uploads), service-call endpoints (REST, SOAP, a SQLite file) served by the same server, nested flows and tests, and parallel workers sharing one server that Playwright starts once. Existing e2e coverage that a consumer would use moves there.
 
-### Phase 40: The HCR and the full regression
+### Phase 40: The HCR and the full regression (done)
 
 New HCR tests for everything in Phases 36 to 38 (panel drag, resize, pop-out and back; isolation; responsiveness; magnifier; picking into the palette; the fake cursor; "Do it for me"; the agent driving the Workbench and dashboard from the chat). The automated parts run in the e2e suite; the HCR stays a manual catalog that is run only when Dan asks. Full regression locally and in CI, docs and CHANGELOG.
 

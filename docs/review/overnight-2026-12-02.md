@@ -410,3 +410,7 @@ Output: a short write-up of what pickleball had, what PlayBlocks already covers,
 - A named `step(..., { name })` group does not set `$parent` on the named `pb` steps inside it (only a named `pb` step inside a named `pb` step does). The nested test checks what works today.
 - The demo's REST call reads its record as `{{order.$RETURN.status}}`: a named step's own name gives its record, and the response is its return value.
 
+### Phase 40: the HCR
+- The new HCR tests (PB-HCR-41 to 53) are written for a person's eyes and real timing; the automated parts of each already run in the e2e suite (`panel36`, `tools37`, `gui38`, `consumer`). As before, the HCR runs only when you ask for it.
+- HCR-52 (a whole conversation while the agent drives the Workbench) records time to each first visible change instead of a fixed budget; budgets can follow once we have numbers from a headed run.
+
