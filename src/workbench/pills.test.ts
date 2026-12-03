@@ -30,15 +30,19 @@ test('every pill form reads back as written', () => {
     '{{[1, 2]}}',
     '{{users.alice.name}}',
     '{{run,test:users.alice.name}}',
-    '{{nickname | default("Guest") | ifEmpty("none")}}',
-    '{{orderId | all}}',
+    '{{$ifEmpty($default(nickname, "Guest"), "none")}}',
+    '{{$all(orderId)}}',
+    '{{run,test:$default(users.admin.role, "nobody")}}',
+    '{{key:$default(appSettings.nickname, "Guest")}}',
+    '{{(price * qty)}}',
+    '{{($all(nums))[1]}}',
     '{{(users[role="admin"])[1]}}',
     '{{(users[role="admin"])[[0,2..6]].addr.city}}',
     '{{file:users/alice.yaml#name}}',
     '{{key:adminUser.name}}',
     '{{page: elements[checked].name}}',
     '{{$key($key(users, "Alice"), "name")}}',
-    '{{x | required}}',
+    '{{$required(x)}}',
   ])
     assert.equal(P.write(P.parse(t)), t, t);
 });
@@ -85,9 +89,23 @@ test('a changed lookup carries a marker with the difference', () => {
   assert.match(P.changes(P.parse('{{run,test:x}}')).join(), /custom order/);
   assert.match(P.changes(P.parse('{{test,run:x}}')).join(), /skips/);
   assert.match(P.changes(P.parse('{{data:x}}')).join(), /pinned/);
-  assert.match(P.changes(P.parse('{{x | default("a")}}')).join(), /default/);
+  assert.match(P.changes(P.parse('{{$default(x, "a")}}')).join(), /default/);
   assert.ok(P.look('{{run,test:x}}').changed);
   assert.ok(P.look('{{run,test:x}}').label.startsWith('•'));
+});
+
+test('defaults, picks and required are $ wrappers that resolve', () => {
+  const p = P.parse('{{$required($ifEmpty($default($all(n), "d"), "e"))}}');
+  assert.equal(p.pick, 'all');
+  assert.equal(p.def, 'd');
+  assert.equal(p.ifEmpty, 'e');
+  assert.equal(p.required, true);
+  assert.equal(p.base, 'n');
+  assert.equal(P.parse('{{(price * qty)}}').raw, true);
+  assert.equal(P.look('{{(price * qty)}}').family, 'function');
+  const t = P.write({ kind: 'ref', layers: null, base: 'nick', wraps: [], def: 'Guest', ifEmpty: 'none' });
+  assert.equal(resolve(t, { values: {} }), 'Guest');
+  assert.equal(resolve(t, { values: { nick: '' } }), 'none');
 });
 
 test('ignore case writes $key and reads back', () => {

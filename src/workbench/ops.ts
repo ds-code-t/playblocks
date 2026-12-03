@@ -199,8 +199,9 @@ export const specSave = defineOp({
     check(i.model.blocks);
     writeEditedSteps(i.model);
     // Templates must be valid before they are written (unknown functions, bad escapes).
+    const known = projectFunctions(ctx.cwd);
     eachStep(i.model.blocks, (b) => {
-      const bad = checkTemplate(b.sentence);
+      const bad = checkTemplate(b.sentence, ctx.cwd, known);
       if (bad.length) throw new PbError('E_INPUT', `step "${b.sentence}": ${bad[0]}`);
     });
     const text = emitSpec(i.model);
@@ -212,8 +213,21 @@ export const specSave = defineOp({
 });
 
 /** Every pb() sentence and {{ }} template in a spec, checked; problems with their line. */
+/** The project's own $ functions (defineFunction), read from source. */
+function projectFunctions(cwd?: string): string[] {
+  if (!cwd) return [];
+  try {
+    return projectDefinitions(cwd)
+      .filter((d) => d.kind === 'function')
+      .map((d) => d.name);
+  } catch {
+    return [];
+  }
+}
+
 function checkSpecText(text: string, cwd?: string): { line: number; problem: string; sentence?: string }[] {
   const out: { line: number; problem: string; sentence?: string }[] = [];
+  const known = projectFunctions(cwd);
   const lines = text.split('\n');
   const re = /\bpb(?:\.test)?\(\s*(['"])((?:\\.|(?!\1).)*)\1/g;
   lines.forEach((l, n) => {
@@ -234,7 +248,7 @@ function checkSpecText(text: string, cwd?: string): { line: number; problem: str
           sentence,
         });
       }
-      for (const p of checkTemplate(sentence, cwd)) out.push({ line: n + 1, problem: p, sentence });
+      for (const p of checkTemplate(sentence, cwd, known)) out.push({ line: n + 1, problem: p, sentence });
     }
   });
   return out;
@@ -401,7 +415,7 @@ export const runsLog = defineOp({
               ref: e.ref,
               value: e.value,
               layers: e.layers,
-              ...(e.trace ? { found: e.found, trace: e.trace } : {}),
+              ...(e.inputs ? { inputs: e.inputs } : {}),
             })),
           saves: ev
             .filter((e) => e.type === 'save')

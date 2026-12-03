@@ -34,9 +34,9 @@ test('typed values: quoted numbers stay text, bare numbers are numbers', () => {
   assert.equal(resolve('{{"42"}}'), '42');
   assert.equal(resolve('{{42}}'), 42);
   assert.deepEqual(resolve('{{[1, "a"]}}'), [1, 'a']);
-  assert.equal(resolve('{{"42" | number}}'), 42);
-  assert.throws(() => resolve('{{"abc" | number}}'), /not a number/);
-  assert.throws(() => resolve('{{x | nope}}'), /unknown function "nope"/);
+  assert.equal(resolve('{{$number("42")}}'), 42);
+  assert.throws(() => resolve('{{$number("abc")}}'));
+  assert.throws(() => resolve('{{$nope(x)}}'), /nope/);
 });
 
 test('history: saves keep every entry; reads give the latest; picks reach the rest', () => {
@@ -50,19 +50,23 @@ test('history: saves keep every entry; reads give the latest; picks reach the re
   w.set('orderId', 'C3');
   w.set('rows', [10, 20]);
   assert.equal(resolve('{{orderId}}'), 'C3');
-  assert.deepEqual(resolve('{{orderId | all}}'), ['A1', '', 'C3']);
+  assert.deepEqual(resolve('{{$all(orderId)}}'), ['A1', '', 'C3']);
   assert.deepEqual(resolve('{{orderId[]}}'), ['A1', '', 'C3']);
-  assert.equal(resolve('{{orderId | at(0)}}'), 'A1');
-  assert.equal(resolve('{{orderId | at(-2)}}'), '');
-  assert.equal(resolve('{{orderId | first}}'), 'A1');
-  assert.equal(resolve('{{orderId | count}}'), 3);
+  assert.equal(resolve('{{$at(orderId, 0)}}'), 'A1');
+  assert.equal(resolve('{{$at(orderId, -2)}}'), '');
+  assert.equal(resolve('{{$first(orderId)}}'), 'A1');
+  assert.equal(resolve('{{$last(orderId)}}'), 'C3');
+  assert.equal(resolve('{{$count(orderId)}}'), 3);
+  assert.equal(resolve('{{$lastNonEmpty(orderId)}}'), 'C3');
   assert.deepEqual(resolve('{{rows}}'), [10, 20], 'a saved list is one entry');
   assert.equal(resolve('{{rows[1]}}'), 20, 'one entry: indexes go into the value');
   w.set('mixed', 'x');
   w.set('mixed', '7');
-  assert.equal(resolve('{{mixed | firstNumber}}'), '7');
-  assert.equal(resolve('{{firstNonEmpty(nothing, "", "Guest")}}'), 'Guest');
-  assert.equal(resolve('{{nothing | default("none")}}'), 'none');
+  assert.equal(resolve('{{$firstNumber(mixed)}}'), '7');
+  assert.equal(resolve('{{$firstNonEmpty(nothing, "", "Guest")}}'), 'Guest');
+  assert.equal(resolve('{{$default(nothing, "none")}}'), 'none');
+  // A pick reads the history: rows was saved once, as one list.
+  assert.deepEqual(resolve('{{$first(rows)}}'), [10, 20]);
 });
 
 test('layers: override first, step, test, run, finished steps, the data tree; pinned and custom lists', (t) => {
@@ -120,13 +124,14 @@ test('JSONata inside {{ }}: filters, functions, positions, reaching into a resul
   assert.equal(r('(users[role="admin"])[0].addr.city'), 'X');
   assert.deepEqual(r('(users.name)[[0,2]]'), ['a', 'c']);
   assert.equal(r('$count(users[role="admin"])'), 2);
-  assert.equal(r('total > 100 ? "big" : "small"'), 'big');
+  assert.equal(r('(total > 100 ? "big" : "small")'), 'big', 'an expression at the top starts with (');
   assert.deepEqual(r('$match(s, $regex(patterns.caseId)).groups'), ['12', '34']);
   assert.equal(r('users[name="nobody"].email'), null, 'nothing found is null');
-  assert.equal(r('firstNonEmpty(users[name="nobody"].email, "x")'), 'x', 'old calls work without $');
-  assert.equal(resolve('{{users[name="nobody"] | default("none")}}', { values }), 'none');
-  assert.throws(() => r('users['), /bad query/);
-  assert.throws(() => resolve('{{nothing | required}}'), /nothing found/);
+  assert.equal(r('$firstNonEmpty(users[name="nobody"].email, "x")'), 'x');
+  assert.throws(() => r('firstNonEmpty(users.email, "x")'), /functions start with \$/);
+  assert.equal(resolve('{{$default(users[name="nobody"], "none")}}', { values }), 'none');
+  assert.throws(() => r('users['), /not closed/);
+  assert.throws(() => resolve('{{$required(nothing)}}'), /nothing found for "nothing"/);
 });
 
 test('a value from a nested reference is used as a name, never as syntax', () => {
@@ -144,21 +149,23 @@ test('history indexes stay within a test; worker values index into the value', (
     'B2',
     'another test saving the same worker key does not shift indexes',
   );
-  assert.equal(resolve('{{orders2 | count}}'), 2);
+  assert.equal(resolve('{{$count(orders2)}}'), 2);
   withScope('step', 's', () => {
     const s = getWorkerScope().child('test', 't').child('step', 'x');
     void s;
   });
 });
 
-test('older keys keep working: spaces, other alphabets, a leading digit, Windows file paths', (t) => {
+test('names a path reads as written: spaces, other alphabets, a leading digit, hyphens; Windows file paths', (t) => {
   const vals = { customer: { 'First Name': 'Ann', straße: 'Haupt' }, '2fa': { code: '123' } };
   assert.equal(resolve('{{customer.First Name}}', { values: vals }), 'Ann');
   assert.equal(resolve('{{customer.straße}}', { values: vals }), 'Haupt');
   assert.equal(resolve('{{2fa.code}}', { values: vals }), '123');
-  assert.equal(resolve("{{nothing | default('x')}}"), 'x');
+  assert.equal(resolve('{{order-items.first}}', { values: { 'order-items': { first: 2 } } }), 2);
+  assert.equal(resolve('{{(a - b)}}', { values: { a: 5, b: 3 } }), 2, 'subtraction goes in parentheses');
+  assert.equal(resolve("{{$default(nothing, 'x')}}"), 'x');
   assert.equal(
-    resolve("{{empty | default('x')}}", { values: { empty: '' } }),
+    resolve("{{$default(empty, 'x')}}", { values: { empty: '' } }),
     '',
     'an empty value is not missing',
   );

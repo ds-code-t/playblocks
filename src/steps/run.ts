@@ -32,14 +32,7 @@ import { type Description, formatDescription, getCategory } from '../describe/in
 import { recordEvent } from '../records/index.ts';
 import { isSnapshotFile, Snapshot, type SnapshotFile, snapshotData } from '../snapshot/index.ts';
 import { PbError } from '../registry/index.ts';
-import {
-  resolve,
-  resolveDeep,
-  rootNames,
-  runQuery,
-  scan as scanTemplate,
-  splitTopPipes,
-} from '../template/index.ts';
+import { resolve, resolveDeep, rootNames, runQuery, scan as scanTemplate } from '../template/index.ts';
 import { compileQuery, hasPicture, locatePicture, registerEngine } from './pagequery.ts';
 import {
   listOf,
@@ -352,7 +345,7 @@ const text = (v?: string) => {
   const r = resolve(src);
   if ((r === null || r === undefined) && /^\s*\{\{[\s\S]*\}\}\s*$/.test(src))
     throw new PbError('E_TEMPLATE', `the step needs a value, and ${src.trim()} found nothing`, {
-      fix: 'save the value first, or give it a default: {{x | default("...")}}',
+      fix: 'save the value first, or give it a default: {{$default(x, "...")}}',
     });
   return r === null || r === undefined ? '' : typeof r === 'object' ? JSON.stringify(r) : String(r);
 };
@@ -954,16 +947,12 @@ async function preResolve(a: StepAction, ctx: RunCtx): Promise<void> {
         out += `{{${p.raw}}}`;
         continue;
       }
-      let pipes = '';
       let value: unknown;
-      if (m[1] === 'page') {
-        const [q, ...rest] = splitTopPipes(m[2]);
-        pipes = rest.length ? ` | ${rest.join(' | ')}` : '';
-        value = await pageData(q.trim(), ctx);
-      } else value = m[1] === 'step' ? await runInline(m[2].trim(), ctx) : await runKeyed(m[2].trim(), ctx);
+      if (m[1] === 'page') value = await pageData(m[2].trim(), ctx);
+      else value = m[1] === 'step' ? await runInline(m[2].trim(), ctx) : await runKeyed(m[2].trim(), ctx);
       const name = `__pb${++preN}`;
       data.set(name, value);
-      out += `{{${name}${pipes}}}`;
+      out += `{{${name}}}`;
     }
     (a as unknown as Record<string, unknown>)[f] = out;
   }

@@ -31,7 +31,7 @@ import { fill } from './flows.ts';
 test('order', async ({ page }) => {
   await page.setContent('<label>Name <input id="n"></label>');
   await pb('save "{{person.name}}" as "who"');
-  await pb('enter "{{who | upper}}" into the "Name" Textbox, then ensure the "Name" Textbox has value "{{who | upper}}"');
+  await pb('enter "{{$uppercase(who)}}" into the "Name" Textbox, then ensure the "Name" Textbox has value "{{$uppercase(who)}}"');
   await pb('run "Fill name"');
   void fill;
 });
@@ -76,7 +76,7 @@ test('run selector, compare, trace, replay, the run panel and split view', async
     page.evaluate(() =>
       (window as any).pbWorkspace
         .getAllBlocks(true)
-        .find((b: any) => b.type === 'pb_pill' && b.text_ === '{{who | upper}}')
+        .find((b: any) => b.type === 'pb_pill' && b.text_ === '{{$uppercase(who)}}')
         ?.getFieldValue('LABEL'),
     );
   await page.waitForFunction(() =>
@@ -84,7 +84,7 @@ test('run selector, compare, trace, replay, the run panel and split view', async
       .getAllBlocks(true)
       .some(
         (b: any) =>
-          b.type === 'pb_pill' && b.text_ === '{{who | upper}}' && /"BO"/.test(b.getFieldValue('LABEL')),
+          b.type === 'pb_pill' && b.text_ === '{{$uppercase(who)}}' && /"BO"/.test(b.getFieldValue('LABEL')),
       ),
   );
   // Pick the older run for the whole view, and compare with the newer one: the change is marked.
@@ -99,25 +99,27 @@ test('run selector, compare, trace, replay, the run panel and split view', async
       .getAllBlocks(true)
       .some(
         (b: any) =>
-          b.type === 'pb_pill' && b.text_ === '{{who | upper}}' && /^≠ "ADA"/.test(b.getFieldValue('LABEL')),
+          b.type === 'pb_pill' &&
+          b.text_ === '{{$uppercase(who)}}' &&
+          /^≠ "ADA"/.test(b.getFieldValue('LABEL')),
       ),
   );
   assert.match(String(await pillLabel()), /≠ "ADA"/);
 
-  // The resolution trace: the template, what the reference found and where, each function, the final value.
+  // The resolution trace: the template, the names it read and where, the final value.
   await page.evaluate(() => {
     const w = window as any;
     w.pbOpenTrace(
       w.pbWorkspace
         .getAllBlocks(true)
-        .find((b: any) => b.type === 'pb_pill' && b.text_ === '{{who | upper}}'),
+        .find((b: any) => b.type === 'pb_pill' && b.text_ === '{{$uppercase(who)}}'),
     );
   });
   await page.waitForSelector('#trace:not([hidden])');
   const trace = (await page.textContent('#trace-body')) ?? '';
-  assert.match(trace, /Template: \{\{who \| upper\}\}/);
-  assert.match(trace, /found "ada"/);
-  assert.match(trace, /\| upper gives "ADA"/);
+  assert.match(trace, /Template: \{\{\$uppercase\(who\)\}\}/);
+  assert.match(trace, /read who = "ada"/);
+  assert.match(trace, /= "ADA"/);
   assert.match(trace, /compared run: "BO"/);
   await page.click('#trace-close');
 

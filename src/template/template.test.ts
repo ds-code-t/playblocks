@@ -35,20 +35,23 @@ test('nested references', () => {
   assert.equal(r('{{orders[{{index}}].id}}'), 'B2');
 });
 
-test('filters and defaults', () => {
-  assert.equal(r('{{customer | json}}'), '{"name":"Ava","address":{"city":"Tucson"}}');
-  assert.equal(r('{{count | text}}'), '3');
-  assert.equal(r("{{nickname | default('Guest')}}"), 'Guest');
-  assert.equal(r('{{nickname | default("a|b")}}'), 'a|b');
-  assert.equal(r('{{customer.name | upper}}'), 'AVA');
-  assert.throws(() => r('{{count | nope}}'), /unknown function "nope"/);
+test("functions: PlayBlocks' own $ functions and JSONata's; the old pipes are an error that says what to write", () => {
+  assert.equal(r('{{$string(customer)}}'), '{"name":"Ava","address":{"city":"Tucson"}}');
+  assert.equal(r('{{$string(count)}}'), '3');
+  assert.equal(r("{{$default(nickname, 'Guest')}}"), 'Guest');
+  assert.equal(r('{{$default(nickname, "a|b")}}'), 'a|b');
+  assert.equal(r('{{$uppercase(customer.name)}}'), 'AVA');
+  assert.equal(r('{{$ifEmpty(blankOne, "none")}}', { values: { ...values, blankOne: '  ' } }), 'none');
+  assert.throws(() => r('{{$nope(count)}}'), /nope/);
+  assert.throws(() => r('{{count | text}}'), /old pipe form: write \$text/);
+  assert.throws(() => r('{{customer.name | upper}}'), /old pipe form/);
 });
 
-test("nothing found is null (the pill's default); | required makes it fail", () => {
+test("nothing found is null (the pill's default); $required makes it fail", () => {
   assert.equal(r('{{custmer.name}}'), null);
   assert.equal(r('Hello {{custmer.name}}!'), 'Hello !');
   assert.throws(
-    () => r('{{custmer.name | required}}'),
+    () => r('{{$required(custmer.name)}}'),
     (e: { code: string; message: string }) => {
       assert.equal(e.code, 'E_TEMPLATE');
       assert.match(e.message, /custmer\.name/);
@@ -64,7 +67,7 @@ test('escapes', () => {
 });
 
 test('JSON and XML bodies', () => {
-  const json = '{"name": "{{customer.name}}", "order": {{orders[0] | json}}, "n": {{count}}}';
+  const json = '{"name": "{{customer.name}}", "order": {{$string(orders[0])}}, "n": {{count}}}';
   assert.deepEqual(JSON.parse(r(json) as string), { name: 'Ava', order: { id: 'A1' }, n: 3 });
   const xml = '<customer id="{{orders[0].id}}"><name>{{customer.name}}</name></customer>';
   assert.equal(r(xml), '<customer id="A1"><name>Ava</name></customer>');
@@ -95,7 +98,7 @@ test('masked output', () => {
   assert.equal(r('pw={{secret:password}}', { display: true }), `pw=${MASK}`);
   assert.equal(r('pw={{secret:password}}'), 'pw=hunter22');
   assert.equal(maskText('login with hunter22 ok'), `login with ${MASK} ok`);
-  assert.equal(r('t={{token | mask}}', { display: true }), `t=${MASK}`);
+  assert.equal(r('t={{$mask(token)}}', { display: true }), `t=${MASK}`);
   assert.equal(maskText('Bearer tok-12345'), `Bearer ${MASK}`);
 });
 

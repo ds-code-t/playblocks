@@ -75,10 +75,13 @@ onResolve((e) => {
     ref: e.ref,
     layers: e.layers,
     value: e.secret ? MASK : cutValue(maskDeep(e.value)),
-    ...(e.trace
+    ...(e.inputs
       ? {
-          found: e.secret ? MASK : cutValue(maskDeep(e.found)),
-          trace: e.trace.map((t) => ({ fn: t.fn, value: e.secret ? MASK : cutValue(maskDeep(t.value)) })),
+          inputs: e.inputs.map((x) => ({
+            name: x.name,
+            layer: x.layer,
+            value: e.secret ? MASK : cutValue(maskDeep(x.value), 300),
+          })),
         }
       : {}),
   });

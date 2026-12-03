@@ -1,13 +1,13 @@
 // Templating: {{path}}, source prefixes, nesting, filters, defaults, and masking.
 export { type Expr, formatExpr, LAYERS, type Layer, parseExpr } from './expr.ts';
 export { checkTemplate, ops } from './ops.ts';
+export { hasValue, isExpression, nameForQuery, pathToQuery, toQuery, truthy } from './reading.ts';
 export { type Filter, hasRefs, type Part, parseFilter, scan, splitPipes } from './parse.ts';
 export {
   addSecret,
   MASK,
   maskDeep,
   FUNCTION_HELP,
-  FUNCTIONS,
   maskText,
   onResolve,
   registerFunction,
@@ -17,7 +17,6 @@ export {
   registerSecretProvider,
   registerSource,
   resolve,
-  splitTopPipes,
   resolveData,
   resolveDeep,
   type Source,

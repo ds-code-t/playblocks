@@ -1,0 +1,178 @@
+// How a typed reference is read (Dan, 2026-12-02 night, locked). Everything inside {{ }} is
+// JSONata, run by one engine; this only decides who writes the backticks:
+//
+//   - a reference that is wholly a literal (a number, quoted text, true, false, null) is that value;
+//   - one that starts with ( or $ (or [ or {, a list or an object) is raw JSONata, as written;
+//   - anything else is a path: each bare part between dots is a name, backticked when it needs it,
+//     so {{2fa.code}}, {{order-items.first}} and {{my key.name}} work. Square-bracket filters and
+//     parenthesised groups inside a path are raw JSONata, where backticks are written by hand.
+//
+// So a-b outside parentheses is a name and (a - b) is subtraction. The Workbench's path pill and
+// expression pill write these forms; nobody has to type them.
+import { PbError } from '../registry/index.ts';
+
+/** Record fields a path may name ($RETURN, $status, ...): names, not JSONata variables. */
+const RECORD_FIELDS = new Set(['$RETURN', '$VALUE', '$status', '$error', '$parent', '$children', '$key']);
+
+const LITERAL = /^(?:-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|true|false|null)$/;
+
+/** True when the reference is raw JSONata rather than a path. */
+export function isExpression(src: string): boolean {
+  const s = src.trim();
+  if (!s) return false;
+  if (LITERAL.test(s)) return true;
+  // A path never starts with these; text that starts with a quote and goes on is an expression too.
+  return /^[($[{"'`]/.test(s) && !/^`[^`]*`(?:$|[.[(])/.test(s);
+}
+
+/** The index of the bracket that closes the one at `at` (quotes and backticks skipped), or -1. */
+function closing(s: string, at: number): number {
+  const open = s[at];
+  const close = ({ '(': ')', '[': ']', '{': '}' } as Record<string, string>)[open];
+  let depth = 0;
+  let q = '';
+  for (let i = at; i < s.length; i++) {
+    const c = s[i];
+    if (q) {
+      if (c === '\\' && q !== '`') i++;
+      else if (c === q) q = '';
+      continue;
+    }
+    if (c === '"' || c === "'" || c === '`') q = c;
+    else if (c === open) depth++;
+    else if (c === close && !--depth) return i;
+  }
+  return -1;
+}
+
+/** A name as JSONata reads it: bare when it can be, else in backticks. */
+export function nameForQuery(name: string): string {
+  if (/^[A-Za-z_][\w]*$/.test(name) && !/^(?:and|or|in|true|false|null|function|i|m)$/.test(name))
+    return name;
+  if (name.includes('`'))
+    throw new PbError(
+      'E_TEMPLATE',
+      `the name ${JSON.stringify(name)} holds a backtick, which a path cannot name`,
+    );
+  return `\`${name}\``;
+}
+
+/**
+ * Turn a path into the JSONata that reads it: every bare name backticked when it needs it,
+ * filters and groups kept as written. users.order-items[0].(a - b) -> users.`order-items`[0].(a - b)
+ */
+export function pathToQuery(src: string): string {
+  const s = src.trim();
+  let out = '';
+  let i = 0;
+  let segmentStart = true;
+  const fail = (why: string): never => {
+    throw new PbError('E_TEMPLATE', `in {{${src}}}: ${why}`, {
+      fix: 'a path is names joined by dots; an expression starts with ( or $',
+    });
+  };
+  while (i < s.length) {
+    const c = s[i];
+    if (segmentStart) {
+      segmentStart = false;
+      if (c === '`') {
+        const end = s.indexOf('`', i + 1);
+        if (end < 0) fail('a backtick is not closed');
+        out += s.slice(i, end + 1);
+        i = end + 1;
+      } else if (c === '(' || c === '[' || c === '{') {
+        const end = closing(s, i);
+        if (end < 0) fail(`"${c}" is not closed`);
+        out += s.slice(i, end + 1);
+        i = end + 1;
+      } else if (c === '$') {
+        // A record field ($status) is a name; anything else with $ ($sum(...), $x) is JSONata.
+        const m = /^\$[A-Za-z_]\w*/.exec(s.slice(i))!;
+        if (m && RECORD_FIELDS.has(m[0]) && !/^\s*\(/.test(s.slice(i + m[0].length))) {
+          out += `\`${m[0]}\``;
+          i += m[0].length;
+        } else {
+          const name = m?.[0] ?? '$';
+          let j = i + name.length;
+          if (s[j] === '(') {
+            const end = closing(s, j);
+            if (end < 0) fail('"(" is not closed');
+            j = end + 1;
+          }
+          out += s.slice(i, j);
+          i = j;
+        }
+      } else if (c === '*' || c === '%') {
+        const wild = s.startsWith('**', i) ? '**' : c;
+        out += wild;
+        i += wild.length;
+      } else {
+        // A bare name: everything up to the next dot, bracket or parenthesis.
+        let j = i;
+        while (j < s.length && !'.[('.includes(s[j])) j++;
+        const name = s.slice(i, j).trim();
+        if (!name) fail('a name is missing');
+        if (s[j] === '(')
+          fail(`"${name}(" looks like a function: functions start with $, as in $${name}(...)`);
+        // A name holding an operator is almost always an expression typed without its
+        // parentheses (or the old pipe form): say so instead of looking up an odd name.
+        const op = /[|=<>&!?;,"'*+/~:^]/.exec(name);
+        if (op)
+          fail(
+            op[0] === '|'
+              ? `"|" is the old pipe form: write $${/\|\s*(\w+)/.exec(name)?.[1] ?? 'default'}(...) around the value`
+              : `"${op[0]}" in the name "${name}": an expression goes inside parentheses, (${name}); a name with that character goes in backticks`,
+          );
+        out += nameForQuery(name);
+        i = j;
+      }
+      continue;
+    }
+    if (c === '[' || c === '(') {
+      const end = closing(s, i);
+      if (end < 0) fail(`"${c}" is not closed`);
+      out += s.slice(i, end + 1);
+      i = end + 1;
+    } else if (c === '.') {
+      out += '.';
+      i++;
+      segmentStart = true;
+    } else if (/\s/.test(c)) {
+      i++;
+    } else if (c === '|')
+      fail('"|" is the old pipe form: write $default(...), $all(...) and so on around the value');
+    else fail(`unexpected "${c}" after a name (write operators inside parentheses: (a - b))`);
+  }
+  if (segmentStart && s.length) fail('the path ends with a dot');
+  return out;
+}
+
+/** The JSONata a reference is read as, by the rule above. */
+export function toQuery(src: string): string {
+  return isExpression(src) ? src.trim() : pathToQuery(src);
+}
+
+/**
+ * What counts as false in a condition (Dan, 2026-12-02 night, locked): the real false, 0, null, an
+ * empty list and an empty object; text that reads as a number is that number (so "0.0" is false);
+ * other text is cleaned (all but letters and digits removed, lowercased) and is false when nothing
+ * is left or it says false, no, null or nil. Everything else is true.
+ */
+export function truthy(v: unknown): boolean {
+  if (v === undefined || v === null || v === false) return false;
+  if (typeof v === 'number') return v !== 0 && !Number.isNaN(v);
+  if (typeof v === 'string') {
+    const t = v.trim();
+    if (t !== '' && !Number.isNaN(Number(t))) return Number(t) !== 0;
+    const clean = t.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+    return !['', 'false', 'no', 'null', 'nil'].includes(clean);
+  }
+  if (Array.isArray(v)) return v.length > 0;
+  if (typeof v === 'object') return Object.keys(v).length > 0;
+  return Boolean(v);
+}
+
+/** "Has a value": anything but missing, null or blank text (so 0 and false are values). */
+export function hasValue(v: unknown): boolean {
+  return !(v === undefined || v === null || (typeof v === 'string' && v.trim() === ''));
+}

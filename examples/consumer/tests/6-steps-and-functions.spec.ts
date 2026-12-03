@@ -4,7 +4,7 @@ import { data, pb, resolve, test } from 'playblocks';
 
 test('return values, key: and step:', async () => {
   // A named step's return value is its $RETURN; key: runs it again and gives what it returned.
-  await pb('return "{{40 + 2}}"', { name: 'answer' });
+  await pb('return "{{(40 + 2)}}"', { name: 'answer' });
   expect(resolve('{{answer}}')).toBe(42);
   await pb('save "{{key:answer}}" as "a2"');
   expect(resolve('{{a2}}')).toBe(42);

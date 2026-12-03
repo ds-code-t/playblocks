@@ -60,9 +60,14 @@ test('the click-in tree, the file selector, red pills and rename everywhere', (t
     [],
   );
   assert.equal(run<{ problems: string[] }>(templateCheck, { text: '{{users[}}' }, dir).problems.length, 1);
+  // A hyphenated name is a name in a path (Dan, 2026-12-02 night); subtraction goes in parentheses.
+  assert.deepEqual(
+    run<{ problems: string[] }>(templateCheck, { text: '{{order-items.first}}' }, dir).problems,
+    [],
+  );
   assert.match(
-    run<{ problems: string[] }>(templateCheck, { text: '{{order-items.first}}' }, dir).problems[0],
-    /subtraction/,
+    run<{ problems: string[] }>(templateCheck, { text: '{{x | upper}}' }, dir).problems[0],
+    /old pipe form/,
   );
   const dry = run<{ places: { file: string }[] }>(
     keysRename,

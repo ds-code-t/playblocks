@@ -400,7 +400,7 @@
               : ''
           }
           ${
-            !['plain', 'live', 'value', 'mixed'].includes(st.kind)
+            !['plain', 'live', 'value', 'mixed', 'file', 'page'].includes(st.kind)
               ? html`<fieldset id="pill-defaults"><legend>Defaults</legend>
                 <label>When missing or null <input id="pill-def" .value=${live(st.def ?? '')} @input=${(
                   e,
@@ -1783,7 +1783,7 @@
     logView.refresh().catch((err) => status(err.message, true));
   });
 
-  /** Clicking a resolved pill: the template as written, each reference with its value and layer, each function applied, the final value. */
+  /** Clicking a resolved pill: the template as written, each reference with its value and layer, the names it read, the final value. */
   function openTrace(pill) {
     const tr = pill.trace_;
     if (!tr) return;
@@ -1792,12 +1792,10 @@
       html`<p>Template: <code>${tr.template}</code></p>
         <ol>${tr.refs.map(
           (r) => html`<li><code>{{${r.ref}}}</code>
-            ${
-              r.trace
-                ? html`found <code>${show(r.found)}</code> (${(r.layers || []).join(', ') || 'text'})
-                  ${r.trace.map((x) => html`<br>→ <code>| ${x.fn}</code> gives <code>${show(x.value)}</code>`)}`
-                : html`= <code>${show(r.value)}</code> (from ${(r.layers || []).join(', ') || 'text'})`
-            }</li>`,
+            = <code>${show(r.value)}</code> (from ${(r.layers || []).join(', ') || 'text'})
+            ${(r.inputs ?? []).map(
+              (x) => html`<br>read <code>${x.name}</code> = <code>${show(x.value)}</code> (${x.layer})`,
+            )}</li>`,
         )}</ol>
         <p>Final value: <code>${show(tr.refs.at(-1)?.value)}</code></p>
         ${tr.compare ? html`<p class="changed">In the compared run: <code>${show(tr.compare.value)}</code></p>` : ''}`,

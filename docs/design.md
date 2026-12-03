@@ -53,9 +53,8 @@ Dropped from pickleball: default, override, singleton, and root-scenario maps.
 - Paths and indexes: `{{customer.address.city}}`, `{{orders[0].id}}`, `{{orders[-1].id}}`.
 - Source prefixes: `config:`, `env:`, `file:`, `entity:`, `secret:`.
 - Nested references: `{{orders[{{index}}].id}}`.
-- A few filters: `{{payload | json}}`, `{{value | text}}`, `{{name | default('Guest')}}`, `{{token | mask}}`.
 - A string that is exactly one reference keeps the value's type (object, number, list). A reference inside other text becomes text.
-- A missing reference is an error, never a silent blank. Use `default(...)` when blank is acceptable.
+- A missing reference is an error, never a silent blank. Use `$default(...)` when blank is acceptable.
 - `\{{` writes literal braces.
 - Secret and masked values show as `******` in logs, records, and dashboards.
 
@@ -63,9 +62,11 @@ Updated by the 2026-12-02 review (built in Phase 28; the details and every judgm
 
 - Every reference inside `{{ }}` is a JSONata query (version 1.8.7, synchronous) over the data tree and the saved values; a plain path is a lookup, filters and `$` functions just work, and a name JSONata can't take bare is backticked. Prefixes are read first: `key:` (a key a file declares with `$key`), `file:` (a strict path from the data root, `#` to reach in), `step:` (run a sentence inline), `page:` (the page's snapshot as data), `env:`, `secret:`, `config:`, and layer pins (`{{run,test:x}}`).
 - The data tree is `data/` (configurable): folder and file names make the path, kind folders are mounted wherever they live, names that differ only by case are an error, TypeScript data files are read, and references inside data resolve when used (loops are errors).
-- Nothing found is `null`, not an error; `| required` makes it fail, `| default(...)` fills a missing or null value and `| ifEmpty(...)` an empty one. Bad syntax is always an error.
+- Nothing found is `null`, not an error; `$required(x)` makes it fail, `$default(x, v)` fills a missing or null value and `$ifEmpty(x, v)` an empty one. Bad syntax is always an error.
 - Saving: a name keeps its history (a plain read gives the latest; a saved list adds each item), `as one entry`, single values, constants, filter rules, `insert ... into`, `overwrite`, `set ... to` (into every match of a query, all or nothing), and a run store shared by every worker.
 - In XML bodies every inserted value is escaped.
+
+Updated by Phase 31 (locked 2026-12-02 night): pipes are gone. Inside `{{ }}` a literal is a value, text starting with `(` or `$` (or `[`, `{`, a quote) is raw JSONata, and anything else is a path whose bare names are backticked for you (`{{2fa.code}}`, `{{order-items.first}}`); `(a - b)` is subtraction, `a-b` is a name. Defaults, picks and required are `$` functions; a source prefix can take an expression (`{{key:$default(x, "Guest")}}`). The resolution trace lists the names each reference read.
 
 Dropped from pickleball: about 20 `~DIRECTIVE;` conversions, merge and unresolved modes, special null and infinity markers, XML-safe bookends, and Java collection types. Pickleball-style query pipelines may come later as an optional module.
 

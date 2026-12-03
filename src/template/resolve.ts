@@ -21,7 +21,15 @@ import {
 import { PbError } from '../registry/index.ts';
 import { type Expr, formatExpr, LAYERS, type Layer, parseExpr } from './expr.ts';
 import { scan } from './parse.ts';
-import { compileQuery, queryName, registerQueryFunction, rootNames, runQuery } from './query.ts';
+import {
+  compileQuery,
+  queryFunctionNames,
+  queryName,
+  registerQueryFunction,
+  rootNames,
+  runQuery,
+} from './query.ts';
+import { hasValue, toQuery, truthy } from './reading.ts';
 
 export const MASK = '******';
 
@@ -202,6 +210,8 @@ interface Found {
   entries?: unknown[];
   layer: string;
   secret?: boolean;
+  /** False for worker and run values: an index goes into the value, not the history. */
+  indexable?: boolean;
 }
 
 export interface ResolveEvent {
@@ -211,10 +221,8 @@ export interface ResolveEvent {
   layers: string[];
   value: unknown;
   secret: boolean;
-  /** What the reference found before its pipes ran (for the resolution trace). */
-  found?: unknown;
-  /** Each pipe function applied, with the value after it. */
-  trace?: { fn: string; value: unknown }[];
+  /** The root values the reference read, each with the layer that answered (the resolution trace). */
+  inputs?: { name: string; value: unknown; layer: string }[];
 }
 
 const resolveListeners: ((e: ResolveEvent) => void)[] = [];
@@ -289,7 +297,7 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = fals
     if (layer === 'data' && v !== MISSING && !raw) v = resolveData(v, o, [head, ...rest].join('.'));
     return v === MISSING
       ? MISSING
-      : { value: v, entries: rest.length ? undefined : (entries ?? [base]), layer };
+      : { value: v, entries: rest.length ? undefined : (entries ?? [base]), layer, indexable };
   }
   if (want.length === 1 && want[0] === 'run')
     throw new PbError('E_TEMPLATE', `nothing has saved "${head}" to the run yet`, {
@@ -378,131 +386,72 @@ const one = (v: unknown, from: Val[]): Val => ({
 const need = (a: Val | undefined, _fn: string): unknown => (!a || a.missing !== undefined ? null : a.value);
 const list = (a: Val) => a.entries ?? (Array.isArray(a.value) ? a.value : [a.value]);
 
-/** Functions and modifiers (decisions 10 and 15). A pipe passes the left side as the first argument. */
-/** One line of help for each pipe function (`{{name | first}}`), for the Workbench and agents. */
+/**
+ * PlayBlocks' own $ functions (Dan, 2026-12-02 night: pipes are gone). They cover what JSONata
+ * lacks; everything else is JSONata's own ($uppercase, $trim, $string, $number, $count, ...).
+ * The history picks read the saved history of the name they are given, not only its latest value.
+ */
 export const FUNCTION_HELP: Record<string, string> = {
-  all: 'Every saved value of the name, oldest first (its history).',
-  first: 'The first saved value.',
-  last: 'The last saved value (what a plain read gives).',
-  at: 'The value at a position in the history (at 0 is the first, at -1 the last).',
-  lastNonEmpty: 'The last saved value that is not empty.',
-  firstNonEmpty: 'The first saved value that is not empty.',
-  firstNumber: 'The first saved value that is a number.',
-  count: 'How many values are saved under the name.',
-  default: 'A value to use when nothing is found or the value is null.',
-  json: 'The value written as JSON text.',
-  text: 'The value as text.',
-  number: 'The value as a number (an error when it is not one).',
-  list: 'The value as a list (one value becomes a list of one).',
-  upper: 'The text in capitals.',
-  lower: 'The text in small letters.',
-  trim: 'The text without spaces at either end.',
-  mask: 'Show the value masked in logs and records.',
-  firstNonNull: 'The first of the values given that is not null.',
-  firstNonBlank: 'The first of the values given that is not null or empty.',
-  ifEmpty: 'A value to use when the value is empty (blank text, an empty list).',
-  required: 'Fail the step when nothing is found.',
+  default: '$default(x, "Guest"): the second value when x is missing or null.',
+  ifEmpty: '$ifEmpty(x, "none"): the second value when x is blank (empty text, only spaces, an empty list).',
+  required: '$required(x): fail the step when x is missing or null.',
+  all: '$all(name): every saved value of the name, oldest first (its history).',
+  first: '$first(name): the first saved value (or the first item of a list).',
+  last: '$last(name): the last saved value (what a plain read gives).',
+  at: '$at(name, 0): the saved value at a position (0 is the first, -1 the last).',
+  lastNonEmpty: '$lastNonEmpty(name): the last saved value that is not empty.',
+  firstNonEmpty: '$firstNonEmpty(name), or $firstNonEmpty(a, b, "x"): the first value that is not empty.',
+  firstNumber: '$firstNumber(name), or of several values: the first one that is a number.',
+  firstNonNull: '$firstNonNull(a, b, "x"): the first value that is not null.',
+  firstNonBlank: '$firstNonBlank(a, b, "x"): the first value that is not null or blank text.',
+  mask: '$mask(x): x, masked in logs and records from now on.',
+  truthy:
+    '$truthy(x): true or false by the condition rule ("no", "0", "false", "", null, [] and {} are false).',
+  hasValue: '$hasValue(x): true unless x is missing, null or blank text (0 and false are values).',
+  count: "$count(name): how many values are saved under the name (JSONata's $count of a list).",
+  regex: '$regex(text): stored text as a regular expression, for $match, $contains, $replace.',
+  key: '$key(object, "Name"): the value under a key whatever its letter case (two keys differing only by case are an error).',
 };
 
-export const FUNCTIONS: Record<string, Fn> = {
-  // history picks
-  all: ([a]) => one(a.entries ?? [need(a, 'all')], [a]),
-  first: ([a]) => one(list(a)[0], [a]),
-  last: ([a]) => one(list(a).at(-1), [a]),
-  at: ([a, n]) => one(list(a).at(Number(n.value)), [a]),
-  lastNonEmpty: ([a]) =>
-    one(
-      [...list(a)].reverse().find((x) => !empty(x)),
-      [a],
-    ),
-  firstNonEmpty: (args) => {
-    if (args.length === 1)
-      return one(
-        list(args[0]).find((x) => !empty(x)),
-        args,
-      );
-    const hit = args.find((x) => x.missing === undefined && !empty(x.value));
-    return hit ? one(hit.value, [hit]) : one(undefined, args);
-  },
-  firstNumber: (args) => {
-    const pool =
-      args.length === 1 ? list(args[0]) : args.filter((x) => x.missing === undefined).map((x) => x.value);
-    return one(pool.find(isNum), args);
-  },
-  count: ([a]) => one(list(a).length, [a]),
-  // Only a missing value takes the default (as before); firstNonEmpty also skips empty ones.
-  default: ([a, d]) =>
-    a.missing !== undefined || a.value === null || a.value === undefined ? { ...d, layers: ['default'] } : a,
-  // conversions
-  json: ([a]) => one(JSON.stringify(need(a, 'json')), [a]),
-  text: ([a]) => one(toText(need(a, 'text')), [a]),
-  number: ([a]) => {
-    const v = need(a, 'number');
-    if (!isNum(v)) throw new PbError('E_TEMPLATE', `${JSON.stringify(v)} is not a number`);
-    return one(Number(v), [a]);
-  },
-  list: (args) => one(args.length === 1 ? list(args[0]) : args.map((x) => x.value), args),
-  upper: ([a]) => one(toText(need(a, 'upper')).toUpperCase(), [a]),
-  lower: ([a]) => one(toText(need(a, 'lower')).toLowerCase(), [a]),
-  trim: ([a]) => one(toText(need(a, 'trim')).trim(), [a]),
-  mask: ([a]) => {
-    addSecret(need(a, 'mask'));
-    return { ...a, secret: true };
-  },
-  // The first argument that is not null (nor missing), in order; a literal at the end is the fallback.
-  firstNonNull: (args) => {
-    const hit = args.find((x) => x.missing === undefined && x.value !== null && x.value !== undefined);
-    return hit ? one(hit.value, [hit]) : one(null, args);
-  },
-  // The first argument with text that is not only spaces.
-  firstNonBlank: (args) => {
-    const hit = args.find((x) => x.missing === undefined && !blank(x.value));
-    return hit ? one(hit.value, [hit]) : one(null, args);
-  },
-  // The second default (Dan, 2026-12-02): a blank value (empty text, only spaces, an empty list).
-  ifEmpty: ([a, d]) => (a.missing === undefined && !blank(a.value) ? a : { ...d, layers: ['default'] }),
-  // A pill set to fail when nothing is found.
-  required: ([a]) => {
-    if (a.missing !== undefined || a.value === null || a.value === undefined)
-      throw new PbError('E_TEMPLATE', `nothing found for "${a.missing ?? 'the value'}"`, {
-        fix: 'save the value first, or give the pill a default',
-      });
-    return a;
-  },
-};
+/** The history picks: a name given to them alone stands for its saved history (see evaluateQuery). */
+const HISTORY_PICKS = ['all', 'first', 'last', 'at', 'lastNonEmpty', 'firstNonEmpty', 'firstNumber', 'count'];
 
 const blank = (v: unknown) =>
   v === undefined || v === null || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length);
+const asList = (v: unknown): unknown[] => (Array.isArray(v) ? [...v] : v === undefined ? [] : [v]);
 
-// The same functions inside JSONata expressions, as $firstNonEmpty(a, b, "x") and so on.
 {
-  const asVal = (v: unknown): Val =>
-    v === undefined
-      ? { value: undefined, missing: '?', secret: false, layers: [] }
-      : { value: v, secret: false, layers: [] };
-  for (const name of [
-    'firstNonEmpty',
-    'firstNonNull',
-    'firstNonBlank',
-    'firstNumber',
-    'default',
-    'ifEmpty',
-    'json',
-    'text',
-    'list',
-  ]) {
-    registerQueryFunction(name, {
-      fn: (...args: unknown[]) => {
-        const r = FUNCTIONS[name](args.map(asVal), { t: 'call', name, args: [] });
-        return r.missing !== undefined ? undefined : r.value;
-      },
-    });
-  }
+  const fns: Record<string, (...a: unknown[]) => unknown> = {
+    default: (x, d) => (x === undefined || x === null ? d : x),
+    ifEmpty: (x, d) => (blank(x) ? d : x),
+    required: (x, what) => {
+      if (x === undefined || x === null)
+        throw new PbError('E_TEMPLATE', `nothing found for ${what ? `"${what}"` : 'a required value'}`, {
+          fix: 'save the value first, or give it a default with $default',
+        });
+      return x;
+    },
+    all: (l) => asList(l),
+    first: (l) => asList(l)[0],
+    last: (l) => asList(l).at(-1),
+    at: (l, n) => asList(l).at(Number(n)),
+    lastNonEmpty: (l) => [...asList(l)].reverse().find((x) => !empty(x)),
+    firstNonEmpty: (...args) => (args.length === 1 ? asList(args[0]) : args).find((x) => !empty(x)),
+    firstNumber: (...args) => (args.length === 1 ? asList(args[0]) : args).find(isNum),
+    firstNonNull: (...args) => args.find((x) => x !== undefined && x !== null) ?? null,
+    firstNonBlank: (...args) => args.find((x) => !blank(x)) ?? null,
+    mask: (x) => {
+      addSecret(x);
+      return x;
+    },
+    truthy: (x) => truthy(x),
+    hasValue: (x) => hasValue(x),
+  };
+  for (const [name, fn] of Object.entries(fns)) registerQueryFunction(name, { fn });
 }
 
-/** Add a function for templates: registerFunction('slug', ([a]) => ...). */
+/** Add a function for templates, used as $name(...): registerFunction('slug', (a) => ...). */
 export function registerFunction(fname: string, fn: (...values: unknown[]) => unknown): void {
-  FUNCTIONS[fname] = (args) => one(fn(...args.map((a) => a.value)), args);
   registerQueryFunction(fname, { fn });
 }
 
@@ -524,17 +473,14 @@ function evaluate(e: Expr, o: ResolveOptions, src: string): Val {
         vals.map(([, v]) => v),
       );
     }
-    case 'call': {
-      const fn = FUNCTIONS[e.name];
-      if (!fn)
-        throw new PbError('E_TEMPLATE', `unknown function "${e.name}" in {{${src}}}`, {
-          candidates: Object.keys(FUNCTIONS),
-        });
-      return fn(
-        e.args.map((x) => evaluate(x, o, src)),
-        e,
+    case 'call':
+      throw new PbError(
+        'E_TEMPLATE',
+        `in {{${src}}}: functions start with $ and are written as an expression`,
+        {
+          fix: `write {{$${e.name}(...)}}`,
+        },
       );
-    }
     case 'ref': {
       const f = lookupRef(e, o);
       if (f === MISSING) return { value: undefined, missing: formatExpr(e), secret: false, layers: [] };
@@ -544,60 +490,9 @@ function evaluate(e: Expr, o: ResolveOptions, src: string): Val {
   }
 }
 
-/** Old function names written without $ ({{firstNonEmpty(a, "x")}}): JSONata needs the $. */
-const OLD_FUNCTIONS = new Map<string, string>([
-  ['firstNonEmpty', 'firstNonEmpty'],
-  ['firstNonNull', 'firstNonNull'],
-  ['firstNonBlank', 'firstNonBlank'],
-  ['firstNumber', 'firstNumber'],
-  ['default', 'default'],
-  ['ifEmpty', 'ifEmpty'],
-  ['json', 'json'],
-  ['text', 'text'],
-  ['upper', 'uppercase'],
-  ['lower', 'lowercase'],
-  ['trim', 'trim'],
-  ['number', 'number'],
-  ['count', 'count'],
-  ['list', 'list'],
-]);
-
 /** Text with its quoted parts blanked out (so characters inside strings are not read as syntax). */
 const unquoted = (src: string) =>
   src.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`[^`]*`/g, (m) => '_'.repeat(m.length));
-
-/** A reference the original grammar reads exactly as JSONata would (plain paths, literals, old calls). */
-function plainRef(src: string): boolean {
-  const u = unquoted(src).replace(/\[-?\d+\]|\[\]/g, '');
-  if (/[-=<>!*/+%&?~$`]/.test(u.replace(/^-?\d+(\.\d+)?$/, ''))) return false;
-  if (/\[/.test(u)) return false;
-  return true;
-}
-
-/** Split off top-level pipes: {{orderId | all}} -> ["orderId", "all"]. */
-export function splitTopPipes(src: string): string[] {
-  const out: string[] = [];
-  let depth = 0;
-  let quote = '';
-  let start = 0;
-  for (let i = 0; i < src.length; i++) {
-    const c = src[i];
-    if (quote) {
-      if (c === '\\') i++;
-      else if (c === quote) quote = '';
-      continue;
-    }
-    if (c === '"' || c === "'" || c === '`') quote = c;
-    else if (c === '(' || c === '[' || c === '{') depth++;
-    else if (c === ')' || c === ']' || c === '}') depth--;
-    else if (c === '|' && depth === 0 && src[i + 1] !== '|' && src[i - 1] !== '|') {
-      out.push(src.slice(start, i).trim());
-      start = i + 1;
-    }
-  }
-  out.push(src.slice(start).trim());
-  return out;
-}
 
 /** A source or a layer list at the start: env:, secret:, file:, key:, run,test: ... */
 const PREFIX = /^([a-z][a-z0-9-]*(?:\s*,\s*[a-z][a-z0-9-]*)*)\s*:(?!\/)/;
@@ -642,34 +537,117 @@ function substituteNested(raw: string, o: ResolveOptions): string {
 }
 
 /** Evaluate a JSONata expression, its root names looked up through the layers. */
-function evaluateQuery(src: string, o: ResolveOptions, layers?: string[]): Val {
+function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source?: string): Val {
   let text = src;
-  // Old calls without $: firstNonEmpty(a, "x") -> $firstNonEmpty(a, "x").
-  text = text.replace(/(^|[^\w$.`])([A-Za-z_]\w*)\s*\(/g, (m, pre: string, name: string) => {
-    const to = OLD_FUNCTIONS.get(name);
-    return to ? `${pre}$${to}(` : m;
-  });
   // Reserved record fields ($RETURN, $status, $error, $parent, $children) are names, not JSONata
   // variables: createOrder.$status reads the field.
-  text = text.replace(/\.\$(RETURN|VALUE|status|error|parent|children|key)\b/g, '.`$$$1`');
+  text = text.replace(/\.\$(RETURN|VALUE|status|error|parent|children|key)\b(?!\s*\()/g, '.`$$$1`');
+  // A history pick given a name alone reads that name's saved history: $all(orderId).
+  const histories = new Map<string, string>();
+  text = text.replace(
+    new RegExp(`\\$(${HISTORY_PICKS.join('|')})\\(\\s*(\`[^\`]+\`|[A-Za-z_]\\w*)\\s*(?=[,)])`, 'g'),
+    (_m, fn: string, name: string) => {
+      const plain = name.replace(/^`|`$/g, '');
+      const alias = `__pbHistory${histories.size}`;
+      histories.set(alias, plain);
+      return `$${fn}(${alias}`;
+    },
+  );
+  // $required(x) names what was missing in its message.
+  text = withRequiredNames(text);
   const input: Record<string, unknown> = {};
   const used: string[] = [];
+  const inputs: { name: string; value: unknown; layer: string }[] = [];
   let secret = false;
   let fromData = false;
+  for (const [alias, name] of histories) {
+    const f = lookupRef(
+      { t: 'ref', key: name, path: [], ...(layers ? { layers } : {}), ...(source ? { source } : {}) },
+      o,
+      true,
+    );
+    if (f === MISSING) continue;
+    used.push(f.layer);
+    if (f.secret) secret = true;
+    input[alias] = f.entries && f.layer !== 'data' ? f.entries : f.value;
+    inputs.push({ name: `${name} (history)`, value: input[alias], layer: f.layer });
+  }
   for (const { name, indexed } of rootNames(text)) {
-    const f = lookupRef({ t: 'ref', key: name, path: [], ...(layers ? { layers } : {}) }, o, true);
+    if (histories.has(name)) continue;
+    const f = lookupRef(
+      { t: 'ref', key: name, path: [], ...(layers ? { layers } : {}), ...(source ? { source } : {}) },
+      o,
+      true,
+    );
     if (f === MISSING) continue;
     used.push(f.layer);
     if (f.layer === 'data') fromData = true;
     if (f.secret) secret = true;
-    input[name] = indexed && f.entries && f.entries.length > 1 ? f.entries : f.value;
+    // An index right after a name reaches its saved entries (history is per test: a worker or
+    // run value shared by many tests is indexed into the value itself).
+    // name[] is every saved entry, wherever the name was saved.
+    const everything = new RegExp(
+      `(^|[^\\w.\`$])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\[\\s*\\]`,
+    ).test(text);
+    input[name] =
+      indexed && f.entries && (everything || (f.indexable !== false && f.entries.length > 1))
+        ? f.entries
+        : f.value;
+    inputs.push({ name, value: input[name], layer: f.layer });
   }
   let v = runQuery(text, input);
+  // A named step on its own gives what it returned ($RETURN); a path reaches its record.
+  const alone = /^`?([^`]+)`?$/.exec(text.trim())?.[1];
+  if (
+    alone &&
+    inputs.some((x) => x.name === alone && x.layer === 'steps') &&
+    v &&
+    typeof v === 'object' &&
+    '$RETURN' in v
+  )
+    v = (v as { $RETURN: unknown }).$RETURN;
   // What came from data files resolves now: only the part the query returned.
   if (fromData && v !== undefined) v = resolveData(v, o, src);
+  lastInputs = inputs;
   return v === undefined
     ? { value: undefined, missing: src, secret, layers: used }
     : { value: v, secret, layers: used };
+}
+
+/** The root values the last query read, for the resolution trace. */
+let lastInputs: { name: string; value: unknown; layer: string }[] = [];
+
+/** $required(x) -> $required(x, "x"), so the error says what was missing. */
+function withRequiredNames(text: string): string {
+  let out = '';
+  let i = 0;
+  for (;;) {
+    const at = text.indexOf('$required(', i);
+    if (at < 0) return out + text.slice(i);
+    const open = at + '$required'.length;
+    let depth = 0;
+    let q = '';
+    let end = -1;
+    for (let j = open; j < text.length; j++) {
+      const c = text[j];
+      if (q) {
+        if (c === '\\' && q !== '`') j++;
+        else if (c === q) q = '';
+        continue;
+      }
+      if (c === '"' || c === "'" || c === '`') q = c;
+      else if (c === '(') depth++;
+      else if (c === ')' && !--depth) {
+        end = j;
+        break;
+      }
+    }
+    if (end < 0) return out + text.slice(i);
+    const arg = text.slice(open + 1, end);
+    out +=
+      text.slice(i, open + 1) + (arg.includes(',') ? arg : `${arg}, ${JSON.stringify(arg.trim())}`) + ')';
+    i = end + 1;
+  }
 }
 
 /**
@@ -677,32 +655,56 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[]): Val {
  * pill): bad syntax, an unknown function, or a bare hyphenated name that exists as a name (JSONata
  * reads order-items as order minus items; the name needs backticks).
  */
-export function templateProblem(raw: string, cwd: string = process.cwd()): string | undefined {
+/** JSONata's own functions (version 1.8). */
+const JSONATA_FUNCTIONS = new Set(
+  (
+    'sum count max min average string substring substringBefore substringAfter lowercase uppercase length trim pad ' +
+    'match contains replace split join formatNumber formatBase formatInteger parseInteger number abs floor ceil round ' +
+    'power sqrt random boolean not exists map zip filter single reduce sift keys lookup append spread merge reverse ' +
+    'each error assert type sort shuffle distinct base64encode base64decode encodeUrlComponent encodeUrl ' +
+    'decodeUrlComponent decodeUrl eval toMillis fromMillis now millis clone'
+  ).split(' '),
+);
+
+/**
+ * What is wrong with a reference, without running it. `known` adds the project's own functions
+ * (read from its source by the Workbench, which never runs it).
+ */
+export function templateProblem(
+  raw: string,
+  _cwd: string = process.cwd(),
+  known: string[] = [],
+): string | undefined {
   if (raw.includes('{{')) return undefined; // nested: checked when the inner value is known
-  const [head, ...pipes] = splitTopPipes(raw);
+  const head = raw.trim();
+  const pipe =
+    /(?:^|[^|])\|\s*(all|first|last|at|count|default|ifEmpty|required|lastNonEmpty|firstNonEmpty|firstNumber|json|text|number|list|upper|lower|trim|mask)\b/.exec(
+      unquoted(head),
+    );
+  if (pipe)
+    return `"| ${pipe[1]}" is the old pipe form: write $${pipe[1] === 'upper' ? 'uppercase' : pipe[1] === 'lower' ? 'lowercase' : pipe[1]}(...) instead`;
   try {
-    const page = /^\s*page:([\s\S]*)$/.exec(head);
+    const page = /^page:([\s\S]*)$/.exec(head);
+    const pm = PREFIX.exec(head);
     if (page) {
       if (page[1].trim()) compileQuery(page[1].trim());
-    } else if (hasPrefix(head) || (plainRef(head) && !head.includes('`'))) parseExpr(head);
-    else {
-      const text = head.replace(/(^|[^\w$.`])([A-Za-z_]\w*)\s*\(/g, (m, pre: string, name: string) => {
-        const to = OLD_FUNCTIONS.get(name);
-        return to ? `${pre}$${to}(` : m;
-      });
-      compileQuery(text);
-      const names = new Set(treeNamesSafe(cwd));
-      for (const m of unquoted(head).matchAll(/(?<![\w`$.])([A-Za-z_]\w*(?:-\w+)+)/g))
-        if (names.has(m[1])) return `"${m[1]}" reads as a subtraction; write \`${m[1]}\` for the name`;
-    }
+    } else if (pm && hasPrefix(head)) {
+      const parts = pm[1].split(',').map((p) => p.trim());
+      const isLayers =
+        parts.every((p) => (LAYERS as readonly string[]).includes(p)) && !sources.has(parts[0]);
+      const rest = head.slice(pm[0].length).trim();
+      if (isLayers) compileQuery(toQuery(rest));
+      else if (parts.length === 1 && sources.has(parts[0]) && /^[($]/.test(rest)) compileQuery(rest);
+      else parseExpr(head);
+    } else compileQuery(toQuery(head));
   } catch (e) {
     return (e as Error).message;
   }
-  for (const p of pipes) {
-    const name = /^([A-Za-z_]\w*)/.exec(p.trim())?.[1];
-    if (!name || !FUNCTIONS[name])
-      return `unknown function "${name ?? p}" (known: ${Object.keys(FUNCTIONS).join(', ')})`;
-  }
+  // A function nobody defined: an error now, not when the step runs.
+  const ours = new Set([...queryFunctionNames(), ...known]);
+  for (const m of unquoted(head).matchAll(/\$([A-Za-z_]\w*)\s*\(/g))
+    if (!JSONATA_FUNCTIONS.has(m[1]) && !ours.has(m[1]))
+      return `unknown function "${m[1]}" ($${m[1]}(...)): not JSONata's, PlayBlocks' or the project's`;
   return undefined;
 }
 
@@ -712,19 +714,6 @@ function treeNamesSafe(cwd: string): string[] {
   } catch {
     return [];
   }
-}
-
-/** Apply a pipe function ({{x | default("a")}}) to a value. */
-function applyPipe(val: Val, fnText: string, o: ResolveOptions, src: string): Val {
-  const m = /^([A-Za-z_]\w*)\s*(?:\((.*)\))?$/s.exec(fnText.trim());
-  if (!m) throw new PbError('E_TEMPLATE', `"${fnText}" is not a function in {{${src}}}`);
-  const fn = FUNCTIONS[m[1]];
-  if (!fn)
-    throw new PbError('E_TEMPLATE', `unknown function "${m[1]}" in {{${src}}}`, {
-      candidates: Object.keys(FUNCTIONS),
-    });
-  const args = m[2]?.trim() ? (parseExpr(`list(${m[2]})`) as Extract<Expr, { t: 'call' }>).args : [];
-  return fn([val, ...args.map((a) => evaluate(a, o, src))], { t: 'call', name: m[1], args: [], piped: true });
 }
 
 function resolveRef(raw: string, o: ResolveOptions): Resolved {
@@ -744,61 +733,31 @@ function resolveRef(raw: string, o: ResolveOptions): Resolved {
   }
 }
 
+/**
+ * Read one reference: prefixes first (a source such as env:, secret:, file:, key:, or a list of
+ * layers), then by the reading rule (a literal, an expression, or a path; see reading.ts).
+ * Nothing found is null.
+ */
 function resolveRefInner(raw: string, o: ResolveOptions): Resolved {
-  const inner = substituteNested(raw, o);
-  const [head, ...pipes] = splitTopPipes(inner);
+  const inner = substituteNested(raw, o).trim();
+  lastInputs = [];
   let v: Val;
-  if (hasPrefix(head) || plainRef(head)) {
-    // Sources, layer lists and plain paths: the original grammar, which knows histories and
-    // keys JSONata cannot write bare ({{2fa.code}}).
-    let expr: Expr | undefined;
-    try {
-      expr = parseExpr(head);
-    } catch (err) {
-      if (hasPrefix(head)) {
-        const pm = PREFIX.exec(head)!;
-        const parts = pm[1].split(',').map((p) => p.trim());
-        const isLayers =
-          parts.every((p) => (LAYERS as readonly string[]).includes(p)) && !sources.has(parts[0]);
-        if (!isLayers) throw err;
-        v = evaluateQuery(head.slice(pm[0].length).trim(), o, parts);
-        return finish(v, pipes, raw, inner, o);
-      }
-      const lp = legacyPath(head, o);
-      if (lp !== MISSING) {
-        for (const l of resolveListeners) l({ ref: inner, layers: ['path'], value: lp, secret: false });
-        return { value: lp, secret: false };
-      }
-      expr = undefined;
-    }
-    v = expr ? evaluate(expr, o, head) : evaluateQuery(head, o);
-    // A path through a list (people.status over a saved list of people) maps over it, as JSONata
-    // does: when the plain reading finds nothing, the same path is read as a query.
-    if (expr && v.missing !== undefined && !hasPrefix(head) && head.includes('.')) {
-      try {
-        const q = evaluateQuery(head, o);
-        if (q.missing === undefined && q.value !== undefined && q.value !== null) v = q;
-      } catch {
-        // keep the plain reading's "nothing found"
-      }
-    }
-  } else v = evaluateQuery(head, o);
-  return finish(v, pipes, raw, inner, o);
-}
-
-/** Apply the pipes, then: nothing found is null (the pill's default), unless | required says fail. */
-function finish(v0: Val, pipes: string[], raw: string, inner: string, o: ResolveOptions): Resolved {
-  let v = v0;
-  const trace: { fn: string; value: unknown }[] = [];
-  for (const p of pipes) {
-    v = applyPipe(v, p, o, inner);
-    trace.push({ fn: p.trim(), value: v.missing !== undefined ? null : v.value });
-  }
+  const pm = PREFIX.exec(inner);
+  if (pm && hasPrefix(inner)) {
+    const parts = pm[1].split(',').map((p) => p.trim());
+    const isLayers = parts.every((p) => (LAYERS as readonly string[]).includes(p)) && !sources.has(parts[0]);
+    v = isLayers
+      ? evaluateQuery(toQuery(inner.slice(pm[0].length)), o, parts)
+      : // A source with an expression after it reads every name from that source:
+        // {{key:$default(appSettings.nickname, "Guest")}}.
+        parts.length === 1 && sources.has(parts[0]) && /^[($]/.test(inner.slice(pm[0].length).trim())
+        ? evaluateQuery(inner.slice(pm[0].length).trim(), o, undefined, parts[0])
+        : evaluate(parseExpr(inner), o, inner);
+  } else v = evaluateQuery(toQuery(inner), o);
   const value = v.missing !== undefined ? null : v.value;
-  const found = v0.missing !== undefined ? null : v0.value;
+  const inputs = lastInputs;
   for (const l of resolveListeners)
-    l({ ref: inner, layers: v.layers, value, secret: v.secret, ...(pipes.length ? { found, trace } : {}) });
-  void raw;
+    l({ ref: inner, layers: v.layers, value, secret: v.secret, ...(inputs.length ? { inputs } : {}) });
   return { value, secret: v.secret };
 }
 

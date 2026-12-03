@@ -15,7 +15,9 @@ import {
   treeValue,
 } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
-import { type Expr, parseExpr } from './expr.ts';
+import { LAYERS, parseExpr } from './expr.ts';
+import { rootNames } from './query.ts';
+import { toQuery } from './reading.ts';
 import { scan } from './parse.ts';
 import { onResolve, resolve, templateProblem } from './resolve.ts';
 
@@ -30,7 +32,7 @@ const READ = {
 } as const;
 
 /** Problems in one template: bad syntax or unknown functions (for checks before a run). */
-export function checkTemplate(text: string, cwd?: string): string[] {
+export function checkTemplate(text: string, cwd?: string, known: string[] = []): string[] {
   const out: string[] = [];
   let parts: ReturnType<typeof scan>;
   try {
@@ -40,7 +42,7 @@ export function checkTemplate(text: string, cwd?: string): string[] {
   }
   for (const p of parts) {
     if (p.kind !== 'ref') continue;
-    const problem = templateProblem(p.raw, cwd);
+    const problem = templateProblem(p.raw, cwd, known);
     if (problem) out.push(problem);
   }
   return out;
@@ -49,17 +51,18 @@ export function checkTemplate(text: string, cwd?: string): string[] {
 /** The top-level keys a line's {{ }} references read. */
 function refHeads(line: string): string[] {
   const out: string[] = [];
-  const walk = (e: Expr) => {
-    if (e.t === 'ref') out.push(e.source === 'file' ? e.key.split('.')[0] : e.source ? '' : e.key);
-    else if (e.t === 'call') e.args.forEach(walk);
-    else if (e.t === 'list') e.items.forEach(walk);
-    else if (e.t === 'obj') for (const [, v] of e.entries) walk(v);
-  };
   try {
     for (const p of scan(line)) {
-      if (p.kind !== 'ref') continue;
+      if (p.kind !== 'ref' || p.raw.includes('{{')) continue;
+      const raw = p.raw.trim();
       try {
-        walk(parseExpr(p.raw));
+        const pin = /^([a-z][a-z0-9-]*(?:\s*,\s*[a-z][a-z0-9-]*)*)\s*:(?!\/)/.exec(raw);
+        if (pin && pin[1].split(',').every((x) => (LAYERS as readonly string[]).includes(x.trim())))
+          out.push(...rootNames(toQuery(raw.slice(pin[0].length))).map((r) => r.name));
+        else if (pin) {
+          const e = parseExpr(raw);
+          if (e.t === 'ref' && e.source === 'file') out.push(e.key.split('.')[0]);
+        } else out.push(...rootNames(toQuery(raw)).map((r) => r.name));
       } catch {
         // a bad reference is reported by check, not here
       }

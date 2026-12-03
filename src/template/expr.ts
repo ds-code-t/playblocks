@@ -1,11 +1,10 @@
-// Expressions inside {{ }} (data-model decisions 3, 4, 10, 14, 15, 17).
+// The reference forms a source prefix takes (env:, secret:, file:, key:, config:). Everything else
+// inside {{ }} is JSONata, read by reading.ts and resolve.ts (Phase 31); pipes are gone.
 //
 //   {{users.admin.name}}                      a key, looked up through the layers
 //   {{data:users.admin.name}}  {{run,data:x}} pinned to one layer, or a custom list of layers
 //   {{file:apps/crm.yaml#prod.url}}            a file by its path from the data root
 //   {{env:HOME}} {{secret:API_KEY}}           a source
-//   {{orderId | all}} {{orderId[0]}}          history picks; a pipe passes the left side first
-//   {{firstNonEmpty(user.name, "Guest")}}      functions take values, which nest
 //   "text", 42, 4.2, true, false, null, [a, b], {name: "x"}   literal values
 //
 // A backslash makes the next character plain: \| \} \. \, \: in keys, \" or \' in quoted text.

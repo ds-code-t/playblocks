@@ -331,3 +331,14 @@ Deep, focused research on pickleball's reusable and special steps, as ideas only
 - lists of elements: "check whether this, this or this is displayed", getting several lists at once.
 - added by Dan (voice, 22:42): running tests from other tests beyond the locked suite: several tests at the same time, in sequence, or one waiting for another to finish; which blocks that needs.
 Output: a short write-up of what pickleball had, what PlayBlocks already covers, and proposed blocks and sentences, for a final pass with Dan.
+
+## Combined build, Phase 31 (judgment calls for Dan)
+
+- Maths at the top level needs parentheses, numbers included: `{{1 + 1}}` is now an error naming the fix, `{{(1 + 1)}}` works. A reference starting with a digit is read as a path because names like `2fa` exist.
+- A source prefix takes an expression after it: `{{key:$default(appSettings.nickname, "Guest")}}`, `{{env:$uppercase(HOME)}}`; every name in it is read from that source. Layer pins already worked that way (`{{run,test:$default(x, "n")}}`).
+- `file:` and `page:` pills carry no defaults (a file path is not a name); the pill editor hides the Defaults box for them. Use the data tree path (`{{$default(users.admin.name, "x")}}`) when a file value needs one.
+- The pill editor writes the wrappers in a fixed order, innermost first: the history pick, positions and reach-into, then `$default`, `$ifEmpty`, `$required`: `{{$required($ifEmpty($default($all(n), "d"), "e"))}}`. Text written by hand in another order still runs; the editor shows it as an expression pill.
+- A named step read on its own still gives what it returned (`{{tryDelete}}` is `$RETURN`); a path reaches its record (`{{tryDelete.$status}}`).
+- Backslash escapes inside names are gone with the old reader: `{{Sign in.signedIn}}` reads the step named "Sign in"; a name with an operator character goes in backticks.
+- The resolution trace now lists the names a reference read, with their values and layers, instead of each pipe step.
+- Source prefixes followed by a plain key (`env:HOME`, `file:a.yaml#x`) still use the small old reader for that key only.

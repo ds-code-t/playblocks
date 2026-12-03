@@ -47,7 +47,7 @@ export const schemaOp = defineOp({
       categories: categoryNames(),
       steps: [...STEP_DEFS.values()],
       functions: Object.fromEntries(FUNCTION_DEFS),
-      pipes: FUNCTION_HELP,
+      functionHelp: FUNCTION_HELP,
       queryFunctions: queryFunctionNames(),
     };
   },

@@ -23,7 +23,7 @@ test('catalog, layers, history, named steps, run step', async ({ page }) => {
   // A loop saves several times: the latest is read, every entry is kept.
   for (const id of ['A1', 'B2', 'C3']) await pb('save "' + id + '" as "orderId"');
   expect(resolve('{{orderId}}')).toBe('C3');
-  expect(resolve('{{orderId | all}}')).toEqual(['A1', 'B2', 'C3']);
+  expect(resolve('{{$all(orderId)}}')).toEqual(['A1', 'B2', 'C3']);
   // A named step: what it saved is reachable by name once it finished.
   await pb('save the "Order O-77" Text as "id"', { name: 'createOrder' });
   expect(resolve('{{createOrder.id}}')).toBe('Order O-77');
@@ -34,7 +34,7 @@ test('catalog, layers, history, named steps, run step', async ({ page }) => {
   // The run step runs a component by name with an input, then comes back.
   await pb('run "Sign in" with "{{users.admin}}"');
   await pb('ensure the "Name" Textbox has value "Ada"');
-  expect(resolve('{{Sign\\\\ in.signedIn}}')).toBe('Ada');
+  expect(resolve('{{Sign in.signedIn}}')).toBe('Ada');
   // Named selectors and categories from a selectors file.
   await pb('ensure the @ui.nameBox is visible');
   await pb('ensure the "Name" Entry has value "Ada"');

@@ -19,7 +19,7 @@ test('keys, check, and bookmark through the CLI', async (t) => {
       `  await pb('enter "{{users.admin.name}}" into the "Name" Textbox');`,
       `  await pb('save the "Id" Text as "id"');`,
       `  await pb('dance with the "Save" Button');`,
-      `  await pb('enter "{{users | nope}}" into the "Name" Textbox');`,
+      `  await pb('enter "{{$nope(users)}}" into the "Name" Textbox');`,
       '});',
       '',
     ].join('\n'),

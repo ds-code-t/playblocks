@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Phase 31 (references; breaking, nobody uses PlayBlocks yet): inside `{{ }}` a literal is a value, text starting with `(` or `$` is raw JSONata, and anything else is a path whose bare names are backticked automatically (`{{2fa.code}}`, `{{order-items.first}}`). Pipes are removed: `$default`, `$ifEmpty`, `$required`, `$all`, `$first`, `$last`, `$at`, `$lastNonEmpty`, `$firstNonEmpty`, `$firstNumber`, `$count`, `$truthy`, `$hasValue` and the rest are `$` functions, and JSONata's own replace `upper`, `trim`, `text` and friends. An old pipe, an operator inside a path and an unknown `$function` are reported by `check` with the fix. A source prefix takes an expression (`{{key:$default(x, "Guest")}}`). The Workbench pills write and read the new forms, the resolution trace shows the names each reference read, and the demo project, tests and docs match.
+
 - Grok Bot's addendum after Phases 28 to 30: a phrase row's deferred reshape (after a verb or check change) runs only if the block and its row still exist, in the same event group as the field change, and is recorded as one mutation, so one undo restores the old value and shape together (code review C14, with an e2e test); AGENTS.md "Current state" names Phases 12 and 21, the attended checks still open (W02 as rewritten, W06, W13 to W15) and how desktop typing and stop work (C17); a unit test loads TypeScript data files, the demo project gains `data/plans.ts`, and its failure test covers `onSoftFailure` (checked from outside, since that test is expected to fail).
 
 - Round 6 follow-up (Grok Bot's Windows retest and code-review decisions):

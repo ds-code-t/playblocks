@@ -152,14 +152,14 @@ test('component calls open as blocks and save back; the phrase editor offers eve
     const b = (window as any).pbWorkspace
       .getAllBlocks(true)
       .find((x: any) => x.type === 'pb_pill' && x.text_.includes('{{'));
-    b.setPill_('{{file:users.admin.name | lastNonEmpty}}');
+    b.setPill_('{{$lastNonEmpty(users.admin.name)}}');
     document.querySelector('#status')!.textContent = '';
   });
   await page.click('#save');
   await page.waitForFunction(() => document.querySelector('#status')!.textContent!.startsWith('Saved'));
   assert.match(
     readFileSync(join(dir, 'pills.spec.ts'), 'utf8'),
-    /await pb\('enter "\{\{file:users\.admin\.name \| lastNonEmpty\}\}" into the "Name" Textbox'\);/,
+    /await pb\('enter "\{\{\$lastNonEmpty\(users\.admin\.name\)\}\}" into the "Name" Textbox'\);/,
   );
   await page.click('[data-file="buy.spec.ts"]');
   await page.waitForSelector('body[data-opened="buy.spec.ts"]');

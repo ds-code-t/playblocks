@@ -5,8 +5,10 @@
      Save                      a grey pill: plain text, the sentence stays plain English
      [[Save]]                  a live pill (a variable) around plain text
      {{42}} {{"x"}} {{true}}   a value with a type (number, text, true/false, null, list, object)
-     {{run,test:users.alice | default('x') | ifEmpty('y')}}
-                               a reference: layers in order, then the query, then the two defaults
+     {{run,test:$ifEmpty($default(users.alice, "x"), "y")}}
+                               a reference: layers in order, then the query wrapped in the
+                               defaults ($default, $ifEmpty, $required) and a history pick ($all)
+     {{(price * qty)}}         a raw expression, written as typed
      {{(users[role="admin"])[[0,2..6]].addr}}
                                a position (#1,3-7, counted from one) and a reach-into path
      {{file:users/alice.yaml#name}}  {{key:adminUser.name}}  {{page: elements[checked].name}}
@@ -15,34 +17,6 @@
   const LAYERS = ['override', 'step', 'test', 'run', 'steps', 'data'];
   const PICKS = ['all', 'first', 'last', 'lastNonEmpty', 'firstNonEmpty', 'firstNumber', 'count'];
   const PREFIXES = ['file', 'key', 'step', 'page', 'env', 'secret', 'config'];
-
-  /** Split at top-level pipes (not inside quotes, brackets or parentheses). */
-  function splitPipes(s) {
-    const out = [];
-    let depth = 0;
-    let q = '';
-    let cur = '';
-    for (let i = 0; i < s.length; i++) {
-      const c = s[i];
-      if (q) {
-        cur += c;
-        if (c === '\\') cur += s[++i] ?? '';
-        else if (c === q) q = '';
-        continue;
-      }
-      if (c === '"' || c === "'" || c === '`') q = c;
-      else if ('([{'.includes(c)) depth++;
-      else if (')]}'.includes(c)) depth--;
-      else if (c === '|' && !depth) {
-        out.push(cur);
-        cur = '';
-        continue;
-      }
-      cur += c;
-    }
-    out.push(cur);
-    return out.map((x) => x.trim());
-  }
 
   /** The index of the bracket closing the one at `at` (quotes skipped), or -1. */
   function closing(s, at) {
@@ -163,6 +137,37 @@
     return undefined;
   }
 
+  /** True when the parts carry a default, a pick or required (written as $ wrappers). */
+  function hasWrappers(p) {
+    return !!(p.pick || p.required || (p.def ?? '') !== '' || (p.ifEmpty ?? '') !== '');
+  }
+
+  /** Take the outer $required, $ifEmpty and $default wrappers off, into the parts. */
+  function peel(src, out) {
+    let s = src.trim();
+    const call = (name) => {
+      const head = `$${name}(`;
+      if (!s.startsWith(head) || closing(s, head.length - 1) !== s.length - 1) return undefined;
+      return splitArgs(s.slice(head.length, -1));
+    };
+    let a = call('required');
+    if (a?.length === 1) {
+      out.required = true;
+      s = a[0];
+    }
+    a = call('ifEmpty');
+    if (a?.length === 2 && unq(a[1]) !== undefined) {
+      out.ifEmpty = unq(a[1]);
+      s = a[0];
+    }
+    a = call('default');
+    if (a?.length === 2 && unq(a[1]) !== undefined) {
+      out.def = unq(a[1]);
+      s = a[0];
+    }
+    return s;
+  }
+
   /** Text -> parts. Kinds: plain, live, value, ref, file, key, page, step, query, mixed. */
   function parse(text) {
     const t = String(text ?? '');
@@ -171,7 +176,6 @@
     const tm = /^\{\{([\s\S]*)\}\}$/.exec(t.trim());
     if (!tm || closingBraces(t.trim()) !== t.trim().length - 2)
       return t.includes('{{') || t.includes('[[') ? { kind: 'mixed', value: t } : { kind: 'plain', value: t };
-    const [head, ...pipes] = splitPipes(tm[1]);
     const out = {
       kind: 'ref',
       layers: null,
@@ -181,17 +185,7 @@
       def: undefined,
       ifEmpty: undefined,
     };
-    const extra = [];
-    for (const p of pipes) {
-      const m = /^(\w+)(?:\(([\s\S]*)\))?$/.exec(p);
-      if (m && m[1] === 'default' && m[2] !== undefined) out.def = unq(m[2]) ?? m[2];
-      else if (m && m[1] === 'ifEmpty' && m[2] !== undefined) out.ifEmpty = unq(m[2]) ?? m[2];
-      else if (m && m[1] === 'required' && m[2] === undefined) out.required = true;
-      else if (m && PICKS.includes(m[1]) && m[2] === undefined && !out.pick) out.pick = m[1];
-      else extra.push(p);
-    }
-    if (extra.length) out.pipes = extra;
-    let core = head.trim();
+    let core = tm[1].trim();
     const pre = /^([a-z][a-z0-9-]*(?:\s*,\s*[a-z][a-z0-9-]*)*)\s*:([\s\S]*)$/.exec(core);
     if (pre) {
       const names = pre[1].split(',').map((x) => x.trim());
@@ -202,11 +196,13 @@
           const [path, reach] = rest.split('#');
           return { ...out, kind, path, reach: reach ?? '' };
         }
+        // A source reads names from itself, so its defaults wrap the name after the prefix.
+        const base = kind === 'page' ? rest : peel(rest, out);
         return {
           ...out,
           kind: ['key', 'page', 'step'].includes(kind) ? kind : 'source',
           source: kind,
-          base: rest,
+          base,
         };
       }
       if (names.every((n) => LAYERS.includes(n))) {
@@ -214,18 +210,28 @@
         core = pre[2].trim();
       }
     }
-    const lt = !out.layers && !pipes.length ? literalType(core) : undefined;
+    core = peel(core, out);
+    const lt = !out.layers && !hasWrappers(out) ? literalType(core) : undefined;
     if (lt) {
       const v = lt === 'text' ? unq(core) : core;
       return { kind: 'value', type: lt, value: v };
     }
-    const { base, wraps } = unwrap(core);
+    const { base: unwrapped, wraps } = unwrap(core);
     out.wraps = wraps;
+    let base = unwrapped;
+    const pm = /^\$(\w+)\(([\s\S]*)\)$/.exec(base);
+    if (pm && PICKS.includes(pm[1]) && closing(base, pm[1].length + 1) === base.length - 1) {
+      out.pick = pm[1];
+      base = pm[2].trim();
+    }
     const ic = fromIgnoreCase(base);
     if (ic) {
       out.base = ic;
       out.ignoreCase = true;
     } else out.base = base;
+    // A raw expression (it starts with a parenthesis) stays as typed.
+    if (!out.pick && !wraps.length && !ic && base.startsWith('(') && closing(base, 0) === base.length - 1)
+      out.raw = true;
     if (!/^[A-Za-z_$`][\w.`$ -]*$/.test(out.base.replace(/`[^`]*`/g, 'x')) || /[[(=<>!+*/&]/.test(out.base))
       out.query = true;
     return out;
@@ -269,28 +275,30 @@
         return `{{${v}}}`;
       }
       case 'file':
-        return close(p, `file:${p.path ?? ''}${p.reach ? `#${p.reach}` : ''}`);
-      case 'key':
+        // A file path is not a name, so a file pill carries no defaults (the data tree does).
+        return `{{file:${p.path ?? ''}${p.reach ? `#${p.reach}` : ''}}}`;
       case 'page':
+        return `{{page: ${(p.base ?? '').trim()}}}`;
+      case 'key':
       case 'step':
-        return close(p, `${p.kind}:${p.kind === 'page' ? ' ' : ''}${(p.base ?? '').trim()}`);
+        return `{{${p.kind}:${defaults(p, (p.base ?? '').trim())}}}`;
       case 'source':
-        return close(p, `${p.source}:${p.base ?? ''}`);
+        return `{{${p.source}:${defaults(p, p.base ?? '')}}}`;
       default: {
-        const base = p.ignoreCase ? (ignoreCasePath(p.base) ?? p.base) : p.base;
+        let base = p.ignoreCase ? (ignoreCasePath(p.base) ?? p.base) : p.base;
+        if (p.pick) base = `$${p.pick}(${base})`;
         const layers = p.layers?.length ? `${p.layers.join(',')}:` : '';
-        return close(p, `${layers}${wrap(base, p.wraps ?? [])}`);
+        return `{{${layers}${defaults(p, wrap(base, p.wraps ?? []))}}}`;
       }
     }
   }
-  function close(p, head) {
-    const pipes = [];
-    if (p.pick) pipes.push(p.pick);
-    for (const x of p.pipes ?? []) pipes.push(x);
-    if (p.def !== undefined && p.def !== '') pipes.push(`default(${q(p.def)})`);
-    if (p.ifEmpty !== undefined && p.ifEmpty !== '') pipes.push(`ifEmpty(${q(p.ifEmpty)})`);
-    if (p.required) pipes.push('required');
-    return `{{${head}${pipes.map((x) => ` | ${x}`).join('')}}}`;
+  /** Wrap a query in the defaults it carries, innermost first: $default, $ifEmpty, $required. */
+  function defaults(p, query) {
+    let s = query;
+    if (p.def !== undefined && p.def !== '') s = `$default(${s}, ${q(p.def)})`;
+    if (p.ifEmpty !== undefined && p.ifEmpty !== '') s = `$ifEmpty(${s}, ${q(p.ifEmpty)})`;
+    if (p.required) s = `$required(${s})`;
+    return s;
   }
 
   /**
@@ -345,7 +353,7 @@
           p.kind === 'ref'
             ? p.layers
               ? 'pinned'
-              : p.query || p.pipes
+              : p.query || p.raw || p.pick
                 ? 'function'
                 : 'reference'
             : p.kind === 'file' || p.kind === 'key'
@@ -419,7 +427,6 @@
     joinPath,
     listItems,
     splitArgs,
-    splitPipes,
   };
   globalThis.pbPills = api;
 })();

@@ -97,11 +97,9 @@ test('pills: grey and live, the editor, red on bad syntax; compare, save rules a
     document.querySelector('#pill-text')!.textContent!.startsWith('{{run,test,'),
   );
   await page.fill('#pill-def', 'nobody');
-  await page.waitForFunction(() =>
-    document.querySelector('#pill-text')!.textContent!.includes('default("nobody")'),
-  );
+  await page.waitForFunction(() => document.querySelector('#pill-text')!.textContent!.includes('$default('));
   const written = await page.textContent('#pill-text');
-  assert.equal(written, '{{run,test,steps,data:users.admin.role | default("nobody")}}');
+  assert.equal(written, '{{run,test,steps,data:$default(users.admin.role, "nobody")}}');
   await page.click('#pill-ok');
   await page.waitForSelector('#pill-dialog:not([open])', { state: 'attached' });
   await page.waitForTimeout(100);
@@ -113,7 +111,7 @@ test('pills: grey and live, the editor, red on bad syntax; compare, save rules a
   await save(
     page,
     dir,
-    `enter "{{run,test,steps,data:users.admin.role | default("nobody")}}" into the "Name" Textbox`,
+    `enter "{{run,test,steps,data:$default(users.admin.role, "nobody")}}" into the "Name" Textbox`,
   );
 
   // A value pill: the kind dropdown's value types write the literal forms.
@@ -140,16 +138,16 @@ test('pills: grey and live, the editor, red on bad syntax; compare, save rules a
   );
   await page.click('#pill-dialog button[value="cancel"]');
 
-  // Red on bad syntax, with the reason; a hyphenated name that exists is flagged.
+  // Red on bad syntax, with the reason; an operator in a path asks for parentheses; a hyphen is a name.
   await blocks(page, `${phrase(0)}.getInputTargetBlock('R0_VAL').setPill_('{{users[}}');`);
   await page.waitForFunction(
     `(() => { const ws = window.pbWorkspace; return ${phrase(0)}.getInputTargetBlock('R0_VAL').problem_ })()`,
   );
-  await blocks(page, `${phrase(0)}.getInputTargetBlock('R0_VAL').setPill_('{{order-items.first}}');`);
+  await blocks(page, `${phrase(0)}.getInputTargetBlock('R0_VAL').setPill_('{{order+items.first}}');`);
   await page.waitForFunction(
-    `(() => { const ws = window.pbWorkspace; return /subtraction/.test(${phrase(0)}.getInputTargetBlock('R0_VAL').problem_) })()`,
+    `(() => { const ws = window.pbWorkspace; return /parentheses/.test(${phrase(0)}.getInputTargetBlock('R0_VAL').problem_) })()`,
   );
-  await blocks(page, `${phrase(0)}.getInputTargetBlock('R0_VAL').setPill_('{{\`order-items\`.first.sku}}');`);
+  await blocks(page, `${phrase(0)}.getInputTargetBlock('R0_VAL').setPill_('{{order-items.first.sku}}');`);
   await page.waitForFunction(
     `(() => { const ws = window.pbWorkspace; return ${phrase(0)}.getInputTargetBlock('R0_VAL').problem_ === '' })()`,
   );

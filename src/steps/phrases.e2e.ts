@@ -184,22 +184,22 @@ test('the language: compare modes, lists, saving rules, return values, key: and 
   await pb('save "{{two}}" as "nums"');
   await pb('save "3" as "nums"');
   expect(resolve('{{nums}}')).toBe('3');
-  expect(resolve('{{nums | all}}')).toEqual([1, 2, '3']);
+  expect(resolve('{{$all(nums)}}')).toEqual([1, 2, '3']);
   await pb('save "{{two}}" as "pair" as one entry');
   expect(resolve('{{pair}}')).toEqual([1, 2]);
   await pb('save "a" as "env" as a constant');
   await expect(pb('save "b" as "env"')).rejects.toThrow(/constant/);
   data.set('mixed', ['1', 'x', '2']);
   await pb('save "{{mixed}}" as "digits" keeping numbers only');
-  expect(resolve('{{digits | all}}')).toEqual(['1', '2']);
+  expect(resolve('{{$all(digits)}}')).toEqual(['1', '2']);
   data.set('blank', { names: [] });
   await pb('save "{{blank}}" as "order"');
   await pb('insert "Ada" into "order.names"');
   expect(resolve('{{order.names}}')).toEqual(['Ada']);
   await pb('overwrite "nums" with "9"');
-  expect(resolve('{{nums | all}}')).toEqual(['9']);
+  expect(resolve('{{$all(nums)}}')).toEqual(['9']);
   // Return values: a named step gives its $RETURN; key: runs it, step: runs a sentence inline.
-  await pb('return "{{40 + 2}}"', { name: 'answer' });
+  await pb('return "{{(40 + 2)}}"', { name: 'answer' });
   expect(resolve('{{answer}}')).toBe(42);
   await pb('save "{{key:answer}}" as "a2"');
   expect(resolve('{{a2}}')).toBe(42);

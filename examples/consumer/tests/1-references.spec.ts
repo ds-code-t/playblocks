@@ -43,9 +43,9 @@ test('nothing found, defaults and required', async () => {
   // Nothing found is null, never a guess.
   expect(resolve('{{users.carol.name}}')).toBe(null);
   // Two defaults: one for missing or null, one for empty.
-  expect(resolve('{{key:appSettings.nickname | default("Guest")}}')).toBe('Guest');
-  expect(resolve('{{key:appSettings.motto | ifEmpty("(none)")}}')).toBe('(none)');
-  expect(() => resolve('{{users.carol.name | required}}')).toThrow();
+  expect(resolve('{{key:$default(appSettings.nickname, "Guest")}}')).toBe('Guest');
+  expect(resolve('{{key:$ifEmpty(appSettings.motto, "(none)")}}')).toBe('(none)');
+  expect(() => resolve('{{$required(users.carol.name)}}')).toThrow();
   // First-of functions (prefixes like key: stand alone; inside a query, use the tree path).
   expect(resolve('{{$firstNonNull(users.carol.name, users.bob.name)}}')).toBe('Bob');
   expect(resolve('{{$firstNonBlank(settings.motto, "fallback")}}')).toBe('fallback');
@@ -64,5 +64,5 @@ test('ignore case, stored patterns, typed literals', async () => {
   expect(resolve('{{"42"}}')).toBe('42');
   expect(resolve('{{[1, 2]}}')).toEqual([1, 2]);
   // Text around a template makes the whole value text.
-  expect(resolve('Total: {{1 + 1}}')).toBe('Total: 2');
+  expect(resolve('Total: {{(1 + 1)}}')).toBe('Total: 2');
 });

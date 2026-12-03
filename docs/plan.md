@@ -492,7 +492,7 @@ Status: built 2026-12-02 evening; full regression green locally and in CI; round
 
 Dan, 2026-12-02 22:42 (voice): build everything locked since Phase 30 (`docs/review/overnight-2026-12-02.md`, from "Expressions inside {{ }}" on), in this order, each phase with a full regression and a push. Judgment calls go into the review doc.
 
-### Phase 31: References
+### Phase 31: References (done)
 
 How a typed reference is read (a literal; raw JSONata when it starts with `(` or `$`; else a path whose names are backticked automatically), the old reader's fallback dropped, pipes replaced by PlayBlocks' own `$` functions (`$default`, `$ifEmpty`, `$required`, the history picks), the false-values rule for conditions, and the demo project, tests and docs to match.
 

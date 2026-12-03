@@ -546,7 +546,7 @@ export const SYMBOLS = {
   separator: ' _ ',
   /** Quotes around values (also “ ”). */
   quotes: ['"', "'", '“'],
-  /** Templates inside values: {{key}}, {{file:key}}, {{key | fn}}. */
+  /** Templates inside values: {{key}}, {{file:key}}, {{$fn(key)}}. */
   template: ['{{', '}}'],
   /** Names an actor: `User Alice clicks ...`; a plain `User` is the test's own. */
   actor: 'User',

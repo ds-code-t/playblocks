@@ -7,9 +7,9 @@ test('history: a plain read gives the latest; a list adds each item', async () =
   await pb('save "{{two}}" as "nums"');
   await pb('save "3" as "nums"');
   expect(resolve('{{nums}}')).toBe('3');
-  expect(resolve('{{nums | all}}')).toEqual([1, 2, '3']);
-  expect(resolve('{{nums | first}}')).toBe(1);
-  expect(resolve('{{nums | count}}')).toBe(3);
+  expect(resolve('{{$all(nums)}}')).toEqual([1, 2, '3']);
+  expect(resolve('{{$first(nums)}}')).toBe(1);
+  expect(resolve('{{$count(nums)}}')).toBe(3);
   // "as one entry" keeps a list whole.
   await pb('save "{{two}}" as "pair" as one entry');
   expect(resolve('{{pair}}')).toEqual([1, 2]);
@@ -19,14 +19,14 @@ test('single, constant and rules on a name', async () => {
   // A single value is replaced by every save; it never grows into a list.
   await pb('save "a" as "mode" as a single value');
   await pb('save "b" as "mode"');
-  expect(resolve('{{mode | all}}')).toEqual(['b']);
+  expect(resolve('{{$all(mode)}}')).toEqual(['b']);
   // A constant can't change afterwards: a later save is an error naming where it was set.
   await pb('save "prod" as "env" as a constant');
   await expect(pb('save "dev" as "env"')).rejects.toThrow(/constant/);
   // Filter rules skip what doesn't fit (and the run log says why), without failing.
   data.set('mixed', ['1', 'x', '2']);
   await pb('save "{{mixed}}" as "digits" keeping numbers only');
-  expect(resolve('{{digits | all}}')).toEqual(['1', '2']);
+  expect(resolve('{{$all(digits)}}')).toEqual(['1', '2']);
 });
 
 test('insert, overwrite, and writing into every match', async () => {
@@ -40,7 +40,7 @@ test('insert, overwrite, and writing into every match', async () => {
   await pb('save "1" as "count"');
   await pb('save "2" as "count"');
   await pb('overwrite "count" with "9"');
-  expect(resolve('{{count | all}}')).toEqual(['9']);
+  expect(resolve('{{$all(count)}}')).toEqual(['9']);
   // set ... writes into every match of a query, all or nothing.
   data.set('team', [
     { name: 'A', role: 'admin', status: 'new' },
