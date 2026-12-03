@@ -35,18 +35,20 @@ test('a container block passes its settings to the steps inside, and only to the
 });
 
 test('a test sets its own settings; a step sets them back for itself', async ({}, testInfo) => {
-  settings({ screenshots: 'never', phrasePause: 300 });
+  settings({ screenshots: 'never', phrasePause: 600 });
   const shots = names(testInfo, 'after: ').length; // the navigation in beforeEach
   const t0 = Date.now();
   await pb('click the "More details" Button, then click the "More details" Button');
-  expect(Date.now() - t0).toBeGreaterThanOrEqual(300);
+  const normal = Date.now() - t0;
+  expect(normal).toBeGreaterThanOrEqual(600);
   expect(names(testInfo, 'after: ')).toHaveLength(shots);
   await pb('click the "More details" Button', { settings: { screenshots: 'interactions' } });
   expect(names(testInfo, 'after: ')).toHaveLength(shots + 1);
-  // The chained joiner skips the pause.
+  // The chained joiner skips the pause (compared with the same two clicks above, so a slow machine
+  // does not matter).
   const t1 = Date.now();
   await pb('click the "More details" Button; click the "More details" Button');
-  expect(Date.now() - t1).toBeLessThan(300);
+  expect(Date.now() - t1).toBeLessThan(normal - 400);
 });
 
 test('focus: the normal joiner drops it after a text field, the chained joiner keeps it', async () => {
