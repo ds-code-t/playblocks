@@ -4,7 +4,7 @@ import { createServer, type RequestListener, type Server } from 'node:http';
 import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
-import { type PbError, Registry } from '../registry/index.ts';
+import { defineOp, type PbError, Registry } from '../registry/index.ts';
 import {
   connectionRefused,
   createHost,
@@ -283,4 +283,41 @@ test('two CLI calls at once start one hub, host.json is private and whole, and a
     (e: PbError) => e.code === 'E_TIMEOUT',
   );
   assert.ok(existsSync(hostFile(cwd)));
+});
+
+test('a client that goes away cancels its call: the op sees its signal aborted (round 5)', async (t) => {
+  let aborted = false;
+  let started: () => void = () => {};
+  const began = new Promise<void>((r) => {
+    started = r;
+  });
+  const op = defineOp({
+    name: 'test.slow',
+    summary: 'waits until cancelled',
+    tags: { input: ['control'], view: ['full'], on: ['cli'], effect: 'read' },
+    async run(_i, ctx) {
+      started();
+      await new Promise<void>((r) => {
+        if (ctx.signal?.aborted) r();
+        ctx.signal?.addEventListener('abort', () => r());
+        setTimeout(r, 5000).unref();
+      });
+      aborted = !!ctx.signal?.aborted;
+      return {};
+    },
+  });
+  const { server, token } = createHost(new Registry().add(op), { cwd: tempDir(t, 'pb-host-wd-') });
+  const port = await listen(t, server);
+  const ctrl = new AbortController();
+  const req = fetch(`http://127.0.0.1:${port}/invoke`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-pb-token': token },
+    body: JSON.stringify({ op: 'test.slow', input: {}, opts: { surface: 'cli' } }),
+    signal: ctrl.signal,
+  }).catch(() => undefined);
+  await began;
+  ctrl.abort();
+  await req;
+  for (let k = 0; k < 50 && !aborted; k++) await new Promise((r) => setTimeout(r, 20));
+  assert.ok(aborted, 'the op was cancelled when its client went away');
 });

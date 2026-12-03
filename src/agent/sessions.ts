@@ -48,7 +48,14 @@ export interface StartOptions {
   height?: number;
 }
 
-const MAX_LOG = 500;
+/** Console lines and network entries kept per session (C12): the newest ones. */
+export const MAX_LOG = 500;
+
+/** Add an entry, dropping the oldest once the list holds `max`. */
+export function pushCapped<T>(list: T[], item: T, max = MAX_LOG): void {
+  list.push(item);
+  while (list.length > max) list.shift();
+}
 /** Snapshot files kept per session. */
 export const MAX_SNAPS = 50;
 
@@ -128,33 +135,29 @@ export class SessionManager {
     const page = await context.newPage();
     const s = this.adopt(new BrowserDriver(page), { page, context, browser });
     page.on('console', (m) => {
-      s.logs.push({ at: Date.now(), type: m.type(), text: m.text().slice(0, 1000) });
-      if (s.logs.length > MAX_LOG) s.logs.shift();
+      pushCapped(s.logs, { at: Date.now(), type: m.type(), text: m.text().slice(0, 1000) });
     });
     page.on('pageerror', (e) => {
-      s.logs.push({ at: Date.now(), type: 'pageerror', text: e.message.slice(0, 1000) });
-      if (s.logs.length > MAX_LOG) s.logs.shift();
+      pushCapped(s.logs, { at: Date.now(), type: 'pageerror', text: e.message.slice(0, 1000) });
     });
     page.on('requestfinished', async (r) => {
       const res = await r.response().catch(() => null);
-      s.network.push({
+      pushCapped(s.network, {
         at: Date.now(),
         method: r.method(),
         url: r.url(),
         status: res?.status(),
         type: r.resourceType(),
       });
-      if (s.network.length > MAX_LOG) s.network.shift();
     });
     page.on('requestfailed', (r) => {
-      s.network.push({
+      pushCapped(s.network, {
         at: Date.now(),
         method: r.method(),
         url: r.url(),
         type: r.resourceType(),
         failed: r.failure()?.errorText,
       });
-      if (s.network.length > MAX_LOG) s.network.shift();
     });
     if (o.url) await page.goto(o.url);
     return s;

@@ -197,11 +197,25 @@ class FlakyField extends RecordedUiaBackend {
   text = 'start ';
   faults: ((t: string) => string)[] = [];
   typed: string[] = [];
+  /** An app that is behind: for this long after each type, the value lacks the newest characters. */
+  lag = 0;
+  #lagUntil = 0;
+  #shown = '';
+  /** What a paste puts in (the pasted text by default). */
+  pasteFault?: (t: string) => string;
   value() {
-    return Promise.resolve(this.text);
+    return Promise.resolve(Date.now() < this.#lagUntil ? this.#shown : this.text);
+  }
+  override async paste(text: string, landed?: () => Promise<void>) {
+    this.text += this.pasteFault ? this.pasteFault(text) : text;
+    return super.paste(text, landed);
   }
   override type(t: string) {
     this.typed.push(t);
+    if (this.lag) {
+      this.#shown = this.text;
+      this.#lagUntil = Date.now() + this.lag;
+    }
     // One Backspace removes one user-perceived character (a whole emoji), as on Windows.
     for (const ch of t) {
       if (ch === '\b') this.text = graphemes(this.text).slice(0, -1).join('');
@@ -262,6 +276,84 @@ test('typing counts whole characters: emoji-dense text arrives exactly, and chun
   // Chunks start small (64 characters) and never exceed 256.
   assert.ok(graphemes(b.typed[0]).length <= 64);
   assert.ok(b.typed.every((t) => graphemes(t).length <= 256));
+});
+
+test('round 6: broken halves of an emoji in the field are removed, with the character before them', async () => {
+  const b = new FlakyField(states('notepad.uia.json'));
+  const d = await new WindowsDriver(b, { app: 'notepad.exe' }).attach();
+  const snap = new Snapshot(await d.snapshot());
+  const editor = queryOne(snap, 'the "Text Editor" Textbox').ref;
+  const want = 'wx yz 12 ❤️ gh ij café ok 34 👨‍👩‍👧 qr st uv 🇺🇸 中 ';
+  // Notepad got the flag's two low halves where the whole flag belongs (DDFA DDFA D83C DDF8),
+  // and a replacement character before the family.
+  b.faults.push((t) => t.replace('🇺🇸', '\udDFA\uDDFA\uD83C\uDDF8').replace('👨', '\uFFFD\uFFFD👨'));
+  await d.act(editor, { name: 'type', text: want });
+  assert.equal(b.text, `start ${want}`);
+  const { broken, rightPrefix } = await import('./driver.ts');
+  assert.ok(broken('\uDDFA') && broken('\uFFFD') && !broken('🇺🇸'));
+  // The grapheme before a broken half is not trusted either.
+  assert.equal(rightPrefix(['a', 'b', '\uDDFA', 'c'], ['a', 'b', '🇺🇸', 'c']), 1);
+  assert.equal(rightPrefix(['a', 'b', 'x'], ['a', 'b', 'c']), 2);
+});
+
+test('the catch-up wait: an app that is behind is waited for, not repaired', async () => {
+  const b = new FlakyField(states('notepad.uia.json'));
+  b.lag = 400;
+  const d = await new WindowsDriver(b, { app: 'notepad.exe' }).attach();
+  const snap = new Snapshot(await d.snapshot());
+  const editor = queryOne(snap, 'the "Text Editor" Textbox').ref;
+  const want = 'the quick brown fox jumps over the lazy dog. '.repeat(3);
+  await d.act(editor, { name: 'type', text: want });
+  assert.equal(b.text, `start ${want}`);
+  assert.ok(!b.typed.some((t) => t.includes('\b')), 'nothing was deleted: the driver waited');
+});
+
+test('chunks grow from 64 to 128 to 256 after three clean chunks each', async () => {
+  const b = new FlakyField(states('notepad.uia.json'));
+  const d = await new WindowsDriver(b, { app: 'notepad.exe' }).attach();
+  const snap = new Snapshot(await d.snapshot());
+  const editor = queryOne(snap, 'the "Text Editor" Textbox').ref;
+  await d.act(editor, { name: 'type', text: 'a'.repeat(64 * 3 + 128 * 3 + 256 * 2) });
+  assert.deepEqual(
+    b.typed.map((t) => t.length),
+    [64, 64, 64, 128, 128, 128, 256, 256],
+  );
+  // A mismatch starts again with smaller chunks.
+  const c = new FlakyField(states('notepad.uia.json'));
+  const d2 = await new WindowsDriver(c, { app: 'notepad.exe' }).attach();
+  await d2.snapshot();
+  c.faults.push(
+    (t) => t,
+    (t) => t,
+    (t) => t,
+    (t) => t.slice(0, -1),
+  );
+  await d2.act(editor, { name: 'type', text: 'b'.repeat(600) });
+  assert.equal(c.text, `start ${'b'.repeat(600)}`);
+  const lens = c.typed.filter((t) => !t.includes('\b')).map((t) => t.length);
+  assert.ok(lens[4] < 128, `after a mismatch the next chunk is smaller (${lens.join(',')})`);
+});
+
+test('paste: the exact text must arrive (text already there does not count); the clipboard comes back after', async () => {
+  const b = new FlakyField(states('notepad.uia.json'));
+  b.text = 'hello world';
+  const d = await new WindowsDriver(b, { app: 'notepad.exe' }).attach();
+  const snap = new Snapshot(await d.snapshot());
+  const editor = queryOne(snap, 'the "Text Editor" Textbox').ref;
+  await d.act(editor, { name: 'paste', text: ' ok' });
+  assert.equal(b.text, 'hello world ok');
+  const calls = b.calls.map((c) => c.fn);
+  assert.ok(
+    calls.indexOf('pasteDone') > calls.indexOf('paste'),
+    'the clipboard is given back after the paste',
+  );
+  // "world" is already in the field, but the paste lost a character: an error, not ok.
+  b.pasteFault = (t) => t.slice(1);
+  await assert.rejects(
+    d.act(editor, { name: 'paste', text: 'world' }),
+    (e: PbError) => e.code === 'E_STATE' && /did not arrive as sent/.test(e.message),
+  );
+  assert.equal(b.calls.at(-1)?.fn, 'pasteDone', 'the clipboard is given back after a failed paste too');
 });
 
 test('a cancelled type stops between chunks', async () => {
@@ -390,6 +482,47 @@ test('the desktop helper: stopping leaves an attached window open and ends even 
   await launched.b.attach({ app: 'notepad.exe' });
   await launched.b.close('1.2', { launched: true });
   assert.ok(launched.helpers[0].requests.some((q) => q.cmd === 'close'));
+});
+
+test('round 6: stopping a dead session still closes the window it launched (by its process)', async () => {
+  const closed: number[] = [];
+  const helpers: FakeHelper[] = [];
+  const b = new PowerShellUiaBackend({
+    platform: 'win32',
+    spawn: () => {
+      const h = new FakeHelper();
+      helpers.push(h);
+      return h as unknown as ChildProcessWithoutNullStreams;
+    },
+    closePid: (pid) => closed.push(pid),
+  });
+  await b.attach({ app: 'notepad.exe' });
+  helpers[0].kill();
+  await new Promise((r) => setImmediate(r));
+  await b.close('1.2', { launched: true });
+  assert.deepEqual(closed, [7]);
+  // A window the session only attached to is never closed, dead or not.
+  const c = fakeBackend();
+  await c.b.attach({ window: 'Untitled' });
+  c.helpers[0].kill();
+  await new Promise((r) => setImmediate(r));
+  await c.b.close('1.2');
+});
+
+test('the helper script: Unicode packets go one at a time, and paste keeps every clipboard format', () => {
+  assert.match(SCRIPT, /WaitForInputIdle/);
+  assert.match(
+    SCRIPT,
+    /Send\(list, 2, 0\);\s*Idle\(proc, 250\)/,
+    'one UTF-16 unit per packet, then wait for the app',
+  );
+  assert.match(SCRIPT, /GetFormats\(\$false\)/, 'every clipboard format is kept, not only text');
+  assert.match(SCRIPT, /'pasteDone' \{ PasteDone \}/);
+  assert.doesNotMatch(
+    SCRIPT,
+    /function Paste[\s\S]{0,400}Start-Sleep -Milliseconds 300/,
+    'no fixed pause before the clipboard comes back',
+  );
 });
 
 test('the helper script: JSON depth covers the tree depth, and input is refused without a window', () => {

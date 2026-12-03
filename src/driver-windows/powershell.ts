@@ -10,6 +10,7 @@ import {
   type ChildProcessWithoutNullStreams,
   type SpawnOptionsWithoutStdio,
   spawn,
+  spawnSync,
 } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
@@ -87,58 +88,75 @@ public static class PbInput {
     int me = Elevation(GetCurrentProcess());
     return them == 1 && me != 1;
   }
+  [DllImport("user32.dll")] public static extern uint WaitForInputIdle(IntPtr process, uint ms);
+  // Wait (at most ms milliseconds) until the app has taken in the input sent so far and waits for more.
+  static void Idle(IntPtr proc, int ms) {
+    if (proc != IntPtr.Zero) WaitForInputIdle(proc, (uint)ms);
+  }
   // Type text as real key presses in the target window's keyboard layout. A character the layout
-  // has no plain key for (CJK, emoji, AltGr or dead-key characters) goes as a Unicode packet, alone
-  // and with a pause: Windows turns queued packets into characters only when the app reads them,
-  // and a busy app read every queued packet as the last one ("abc def ghi" became "abc iiiiiii").
-  // Shift is pressed and released on its own with pauses around the key, because an app that is
-  // behind may read the Shift state when it gets to the key, not when the key was sent. "slow"
-  // (0 to 3) spaces the keys further; the driver raises it when a check finds missing characters.
+  // has no plain key for (CJK, emoji, AltGr or dead-key characters) goes as Unicode packets.
+  // Windows keeps the character of a packet in one place per app until the app reads it, so two
+  // packets in the queue at once both read as the second one. A busy app read "abc def ghi" as
+  // "abc iiiiiii" (round 1), and the two halves of an emoji as two low halves, which no Backspace
+  // fixes (round 6). So each UTF-16 unit goes as its own packet, and before and after each one the
+  // helper waits until the app has taken in what was sent (WaitForInputIdle), with a short pause
+  // as a floor. Shift is pressed and released on its own with pauses around the key, because an
+  // app that is behind may read the Shift state when it gets to the key, not when the key was
+  // sent. "slow" (0 to 3) spaces the keys further; the driver raises it after a mismatch.
   public static void TypeText(string s, IntPtr target, int slow) {
     uint pid; IntPtr hkl = GetKeyboardLayout(GetWindowThreadProcessId(target, out pid));
-    bool caps = (GetKeyState(0x14) & 1) != 0;
-    int batch = slow == 0 ? 16 : 2, gap = slow == 0 ? 1 : 2 * slow, shiftGap = 3 + 8 * slow;
-    var list = new System.Collections.Generic.List<INPUT>();
-    ushort ssc = (ushort)MapVirtualKeyEx(0x10, 0, hkl);
-    // Shift stays down across a run of shifted characters ("ABC", "!?"), with a pause after
-    // pressing and before releasing it, so an app that is behind still sees it for each key.
-    bool held = false;
-    for (int k = 0; k < s.Length; k++) {
-      char c = s[k];
-      if (c == '\r') continue;
-      bool plainKey = c == '\n' || c == '\t' || c == '\b';
-      short r = plainKey || char.IsSurrogate(c) ? (short)-1 : VkKeyScanEx(c, hkl);
-      int vk = r & 0xff, mods = (r >> 8) & 0xff;
-      bool dead = r != -1 && (MapVirtualKeyEx((uint)vk, 2, hkl) & 0x80000000) != 0;
-      bool keyed = r != -1 && (mods & 6) == 0 && !dead;
-      bool shift = keyed && (mods & 1) != 0;
-      if (keyed && caps && char.IsLetter(c)) shift = !shift;
-      if (held && !shift) {
-        Send(list, batch, gap); System.Threading.Thread.Sleep(shiftGap);
-        list.Add(Key(0x10, ssc, 2)); Send(list, 1, gap); held = false;
-      }
-      if (plainKey) {
-        ushort key = c == '\n' ? (ushort)0x0D : c == '\t' ? (ushort)0x09 : (ushort)0x08;
-        list.Add(Key(key, 0, 0)); list.Add(Key(key, 0, 2)); continue;
-      }
-      if (keyed) {
-        if (shift && !held) {
-          Send(list, batch, gap);
-          list.Add(Key(0x10, ssc, 0)); Send(list, 1, shiftGap); held = true;
+    IntPtr proc = OpenProcess(0x00100000 | 0x0400, false, pid);
+    try {
+      bool caps = (GetKeyState(0x14) & 1) != 0;
+      int batch = slow == 0 ? 16 : 2, gap = slow == 0 ? 1 : 2 * slow, shiftGap = 3 + 8 * slow;
+      var list = new System.Collections.Generic.List<INPUT>();
+      ushort ssc = (ushort)MapVirtualKeyEx(0x10, 0, hkl);
+      // Shift stays down across a run of shifted characters ("ABC", "!?"), with a pause after
+      // pressing and before releasing it, so an app that is behind still sees it for each key.
+      bool held = false;
+      for (int k = 0; k < s.Length; k++) {
+        char c = s[k];
+        if (c == '\r') continue;
+        bool plainKey = c == '\n' || c == '\t' || c == '\b';
+        short r = plainKey || char.IsSurrogate(c) ? (short)-1 : VkKeyScanEx(c, hkl);
+        int vk = r & 0xff, mods = (r >> 8) & 0xff;
+        bool dead = r != -1 && (MapVirtualKeyEx((uint)vk, 2, hkl) & 0x80000000) != 0;
+        bool keyed = r != -1 && (mods & 6) == 0 && !dead;
+        bool shift = keyed && (mods & 1) != 0;
+        if (keyed && caps && char.IsLetter(c)) shift = !shift;
+        if (held && !shift) {
+          Send(list, batch, gap); Idle(proc, 100); System.Threading.Thread.Sleep(shiftGap);
+          list.Add(Key(0x10, ssc, 2)); Send(list, 1, gap); held = false;
         }
-        ushort sc = (ushort)MapVirtualKeyEx((uint)vk, 0, hkl);
-        list.Add(Key((ushort)vk, sc, 0)); list.Add(Key((ushort)vk, sc, 2));
-        continue;
+        if (plainKey) {
+          ushort key = c == '\n' ? (ushort)0x0D : c == '\t' ? (ushort)0x09 : (ushort)0x08;
+          list.Add(Key(key, 0, 0)); list.Add(Key(key, 0, 2)); continue;
+        }
+        if (keyed) {
+          if (shift && !held) {
+            Send(list, batch, gap); Idle(proc, 100);
+            list.Add(Key(0x10, ssc, 0)); Send(list, 1, shiftGap); held = true;
+          }
+          ushort sc = (ushort)MapVirtualKeyEx((uint)vk, 0, hkl);
+          list.Add(Key((ushort)vk, sc, 0)); list.Add(Key((ushort)vk, sc, 2));
+          continue;
+        }
+        // A packet: the keys before it are taken in first (round 6: plain keys right before a
+        // packet were overtaken), then one UTF-16 unit at a time.
+        Send(list, batch, gap); Idle(proc, 250);
+        int n = char.IsHighSurrogate(c) && k + 1 < s.Length && char.IsLowSurrogate(s[k + 1]) ? 2 : 1;
+        for (int j = 0; j < n; j++) {
+          list.Add(Key(0, s[k + j], 4)); list.Add(Key(0, s[k + j], 4 | 2)); Send(list, 2, 0);
+          Idle(proc, 250);
+          System.Threading.Thread.Sleep(6 + 10 * slow);
+        }
+        k += n - 1;
       }
+      if (held) { Send(list, batch, gap); Idle(proc, 100); System.Threading.Thread.Sleep(shiftGap); list.Add(Key(0x10, ssc, 2)); }
       Send(list, batch, gap);
-      int n = char.IsHighSurrogate(c) && k + 1 < s.Length ? 2 : 1;
-      for (int j = 0; j < n; j++) { list.Add(Key(0, s[k + j], 4)); list.Add(Key(0, s[k + j], 4 | 2)); }
-      k += n - 1;
-      Send(list, 4, 0);
-      System.Threading.Thread.Sleep(25 + 15 * slow);
+    } finally {
+      if (proc != IntPtr.Zero) CloseHandle(proc);
     }
-    if (held) { Send(list, batch, gap); System.Threading.Thread.Sleep(shiftGap); list.Add(Key(0x10, ssc, 2)); }
-    Send(list, batch, gap);
   }
   // Press and release one virtual key (Caps Lock, Num Lock, Scroll Lock: SendKeys puts these back).
   public static void Tap(ushort vk) {
@@ -222,14 +240,34 @@ function ValueOf($e) {
   return $null
 }
 function Mouse($flags, $data) { [PbInput]::MouseInput([uint32]$flags, [int]$data) }
-# Paste as a person does: keep the person's clipboard, put the text there, press Ctrl+V, give the
-# clipboard back once the app has read it.
+# Paste as a person does: keep the person's clipboard (every format it holds: text, an image, a
+# file list), put the text there and press Ctrl+V. The clipboard is given back by a second request
+# once the driver has seen the text arrive in the field (pasteDone), not after a fixed pause.
+$SavedClip = $null
+function SaveClipboard {
+  $copy = New-Object System.Windows.Forms.DataObject
+  $any = $false
+  try {
+    $d = [System.Windows.Forms.Clipboard]::GetDataObject()
+    if ($d) {
+      foreach ($f in $d.GetFormats($false)) {
+        try { $v = $d.GetData($f, $false); if ($v -ne $null) { $copy.SetData($f, $false, $v); $any = $true } } catch {}
+      }
+    }
+  } catch {}
+  if ($any) { return $copy } else { return $null }
+}
 function Paste($text) {
-  $old = $null; try { if ([System.Windows.Forms.Clipboard]::ContainsText()) { $old = [System.Windows.Forms.Clipboard]::GetText() } } catch {}
+  $script:SavedClip = SaveClipboard
   [System.Windows.Forms.Clipboard]::SetText($text)
   [System.Windows.Forms.SendKeys]::SendWait('^v')
-  Start-Sleep -Milliseconds 300
-  try { if ($old -ne $null) { [System.Windows.Forms.Clipboard]::SetText($old) } else { [System.Windows.Forms.Clipboard]::Clear() } } catch {}
+}
+function PasteDone {
+  try {
+    if ($script:SavedClip -ne $null) { [System.Windows.Forms.Clipboard]::SetDataObject($script:SavedClip, $true, 5, 100) }
+    else { [System.Windows.Forms.Clipboard]::Clear() }
+  } catch {}
+  $script:SavedClip = $null
 }
 # Requests and replies are UTF-8 both ways. [Console]::In used the OEM code page, so "café" arrived
 # as "cafÃ©" (R1d); the requests also carry non-ASCII as \u escapes, which any code page reads.
@@ -316,6 +354,7 @@ while ($true) {
       'text' { Front; [PbInput]::TypeText([string]$a.text, $RootH, [int]$a.slow) }
       'value' { $res.result = ValueOf $cache[$a.id] }
       'paste' { Front; Paste ([string]$a.text) }
+      'pasteDone' { PasteDone }
       'front' { Front }
       'tap' { Front; [PbInput]::Tap([uint16]$a.vk) }
       'hasFocus' { $res.result = [bool]$cache[$a.id].Current.HasKeyboardFocus }
@@ -471,9 +510,25 @@ export class PowerShellUiaBackend implements UiaBackend {
   /** Set once a window is attached: a helper that dies after that cannot carry on (C1). */
   #attached = false;
   #dead?: PbError;
+  /** The attached window's process, to close a launched window when the helper is gone (R6-3). */
+  #pid?: number;
+  #closePid: (pid: number) => void;
 
-  constructor(opts: { spawn?: HelperSpawn; platform?: string; timeout?: typeof requestTimeout } = {}) {
+  constructor(
+    opts: {
+      spawn?: HelperSpawn;
+      platform?: string;
+      timeout?: typeof requestTimeout;
+      closePid?: (pid: number) => void;
+    } = {},
+  ) {
     this.#spawn = opts.spawn ?? ((c, a, o) => spawn(c, a, o));
+    // Without /F: the program is asked to close its windows, as clicking X would.
+    this.#closePid =
+      opts.closePid ??
+      ((pid) => {
+        spawnSync('taskkill.exe', ['/PID', String(pid)], { windowsHide: true, timeout: 5000 });
+      });
     this.#platform = opts.platform ?? process.platform;
     this.#timeout = opts.timeout ?? requestTimeout;
   }
@@ -564,6 +619,7 @@ export class PowerShellUiaBackend implements UiaBackend {
   async attach(t: WindowTarget) {
     const r = await this.request<{ pid: number; root: string }>('attach', { ...t });
     this.#attached = true;
+    this.#pid = r?.pid || undefined;
     return r;
   }
   tree(root: string) {
@@ -611,8 +667,14 @@ export class PowerShellUiaBackend implements UiaBackend {
       'base64',
     );
   }
-  async paste(text: string) {
+  async paste(text: string, landed?: () => Promise<void>) {
     await this.request('paste', { text });
+    try {
+      await landed?.();
+    } finally {
+      // The person's clipboard comes back once the text has landed (or the paste failed).
+      await this.request('pasteDone', {}).catch(() => {});
+    }
   }
   /** Close the window only when the session launched it (C3); always end the helper, killing a stuck one. */
   async close(root: string, opts: { launched?: boolean } = {}) {
@@ -620,9 +682,17 @@ export class PowerShellUiaBackend implements UiaBackend {
     if (opts.launched && proc && !this.#dead) {
       const timer = new Promise((r) => setTimeout(r, 5000).unref?.());
       await Promise.race([this.request('close', { root }).catch(() => {}), timer]);
+    } else if (opts.launched && this.#pid && (this.#dead || !proc)) {
+      // The helper is gone (R6-3): close the window the session launched through its process.
+      try {
+        this.#closePid(this.#pid);
+      } catch {
+        // already gone
+      }
     }
     this.#attached = false;
     this.#dead = undefined;
+    this.#pid = undefined;
     if (!proc) return;
     proc.stdin.end();
     const exited = new Promise<void>((r) => proc.once('exit', () => r()));

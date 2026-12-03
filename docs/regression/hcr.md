@@ -351,6 +351,7 @@ Each test lists its pickleball source (`from HCR-nn`) for the mapping table. "A�
 **PB-HCR-38 A page made for the person (A→P→A)** — new (PlayBlocks `page.publish`)
 - Steps: A-full writes `form.html` with a field and a button that calls `pb.call('chat.person', { text: value })`, then `page publish form --file form.html` (A may use `--surface agent-human` for this op; it is tagged human). P opens the link, types `from the form`, and submits. A: `events wait --after <cursor>`. A: `page remove form`, and P reloads the link.
 - Pass: the link is `/pages/form?pt=…`; the message arrives as a `chat` event; after removal the page returns 403.
+- Page token allow-list (code review C4, locked by Grok Bot): A publishes a second page without `--ops` whose buttons call `pb.call('act', ...)`, `pb.call('eval', ...)` and `pb.call('chat.send', ...)`, and open `events` with `topics=gui`. Pass: each call replies `E_TIER` naming the op ("this page may not call ..."); the event stream for `gui` delivers nothing; `chat.person` from the same page still works. Then `page publish ... --ops act`: `act` works in human mode, `eval` is still refused at publish (control tier) with `E_TIER`, and `--topics gui` is refused at publish.
 
 **PB-HCR-39 The dashboard while a session is up (P)** — from pickleball's "dashboard while the page is up"
 - Steps: P opens the link from `dashboard`. A-full writes a one-line spec in the run folder and runs `npx playblocks test`.
@@ -520,7 +521,25 @@ Fixed after round 5 (Phase 26):
 - Steps: A: `session start <url>` (headed Chrome) and `session start --app notepad.exe`; in Task Manager end the hub's `node.exe`.
 - Pass: record whether Chrome, the PowerShell helper and Notepad are still running after 10 s; the next CLI call starts a new hub cleanly.
 
-### Round 6 retest list (after the combined build, Phases 26 to 30)
+### Results: round 6, 2026-12-02, commit b1fabe6 (Phases 26 and 27)
+
+Grok Bot, same PC, 6:30 to 8:00 PM MST. Not clean. Passed: long `act type` of ASCII text (25 of 25 exact; 2000 characters in 35.6 to 46.6 s) and mixed text (24 of 25; median 52 s for 2000, over W12's 46 s target), `act paste` (30 of 30 exact in about 0.6 s, the clipboard's text put back), a killed client stops typing within 0.5 s, a second op on a busy session queues, the helper lifecycle (W10, C1, C2), lock keys in any case on the desktop and in the browser (with real keydowns), F13 to F24, short texts 60 of 60, the recorder, the question card, `host stop`, ` _ `, snap timings. No silent wrong text in 105 long runs.
+
+- **R6-1 (blocker):** emoji-dense text failed every time (0 of 25, all loud E_STATE). Notepad ended up with lone surrogate halves (`DDFA DDFA D83C DDF8` where 🇺🇸 belongs) that the repair could not remove; plain keys right before a Unicode packet were sometimes overtaken. Each kind of emoji alone was exact.
+- **R6-2:** one mixed 2000-character run failed loudly (9 of 10 exact).
+- **R6-3 (minor):** `session stop` after the helper died left the launched Notepad open.
+- Paste: an image on the clipboard was lost (only text was kept); the read-back accepted text already in the field; the clipboard came back after a fixed 300 ms.
+- Not run: W11 with a hand-opened Notepad and `notepad.e2e.ts` on the PC (Notepad hung, restoring a test tab, from about 7:51 PM); W13, W14, W15 (need Dan).
+
+Fixed after round 6:
+
+- Each UTF-16 unit goes as its own Unicode packet, and the helper waits until the app has taken in what was sent (WaitForInputIdle, with a short pause as a floor) before and after each packet. Windows keeps a packet's character in one place per app until the app reads it, so two queued packets both read as the second: that is how a busy Notepad got two low halves. The keys before a packet are taken in first, and Shift changes wait for the app too.
+- The repair treats a replacement character or a lone surrogate half as wrong, with the character before it (Notepad may have joined them), and reads the field again after the Backspaces until only the right part is left.
+- `session stop` on a dead session closes the launched window through its process (`taskkill /PID`, without `/F`, so the program is asked to close as with its X button).
+- `paste` keeps every clipboard format (text, an image, a file list), gives the clipboard back only when the pasted text is in the field (or the paste failed), and requires exactly the pasted text between the unchanged start and end of the old value.
+- Tests: see the CHANGELOG (round 6 follow-up). `notepad.e2e.ts` is strict on a real desktop: the emoji read-back and both Caps Lock presses must work; only `PLAYBLOCKS_NO_DESKTOP=1` (set by the CI runner) turns those into diagnostics.
+
+### The combined-build list (written for round 6; items 3 to 5 carry into round 7)
 
 For Grok Bot on Casita PC, at the commit that closes Phase 30 (see `CHANGELOG.md`). Pull main, `npm ci`, `npm run build`, then run each item and report pass, fail (with the reply), or blocked.
 
@@ -542,6 +561,20 @@ For Grok Bot on Casita PC, at the commit that closes Phase 30 (see `CHANGELOG.md
    - g. "Split…" with a second spec: drag a step across, Save: both files change.
    - h. Record any Windows-only problem (paths with backslashes in the file selector or the picker are the likeliest).
 6. **Please restate C14 and C17** from the code-review composite: their text was not kept in the repo, so they could not be checked against the build (`docs/review/overnight-2026-12-02.md`, Phase 29 notes).
+
+### Round 7 retest list (after the round 6 follow-up)
+
+For Grok Bot on Casita PC, at the commit that closes the round 6 follow-up (see `CHANGELOG.md`). If Notepad still opens "Not responding", sign out and back in (or reboot) first. Pull main, `npm ci`, `npm run build`, `npm run check`, then:
+
+1. **R6-1:** the emoji-dense 800, 2000 and 5000 sets (10, 10 and 5 runs) and round 5's e800 files with `act type`; the s110 repro 10 times. Pass: every run exact (an E_STATE is a failure now). Record times.
+2. **R6-2:** the mixed 2000 set (10 runs, t2000_8 included). Pass: 10 of 10 exact; record the median against W12's 46 s target.
+3. **ASCII long text:** 800 and 2000, 5 runs each, to check the extra waits did not slow plain text (round 6: 2000 in 35.6 to 46.6 s).
+4. **Paste:** the 2000 and 5000 texts; then with an image on the clipboard (put it there from another program, not the test's own PowerShell, which hung in round 6), and with a file list copied in Explorer. Pass: exact in about a second; afterwards the clipboard holds the same image or file list. Also paste into a field that already holds the text: the read-back must still pass only when the paste itself arrived.
+5. **R6-3:** `session start --app notepad.exe`, kill the helper's powershell.exe, `session stop`. Pass: Notepad closes (it may ask to save); the next `session start` takes about 1.3 s.
+6. **W11** with a hand-opened Notepad, and the repo's `notepad.e2e.ts` on the PC without `PLAYBLOCKS_NO_DESKTOP` (strict: emoji read-back, Caps Lock toggles each press).
+7. **PB-HCR-38** with its new C4 checks.
+8. **Items 3 to 5 of the combined-build list above** (the Phase 27 hub checks, the demo project, the Workbench), not reached in round 6 because it tested b1fabe6. Item 6 there (C14 and C17) is answered in the summary for this follow-up.
+9. W13, W14 and W15 when Dan is at the PC.
 
 ## 4. Mapping from pickleball HCR
 

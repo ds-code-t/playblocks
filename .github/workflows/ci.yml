@@ -68,3 +68,6 @@ jobs:
       - run: npm run build
       - run: node dist/cli/bin.js doctor
       - run: npm run test:e2e
+        # The runner has no interactive desktop: Notepad's value and lock-key checks are diagnostics there.
+        env:
+          PLAYBLOCKS_NO_DESKTOP: '1'

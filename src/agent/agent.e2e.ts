@@ -90,10 +90,18 @@ test('CLI: open, snap, find off screen, reveal, act; human mode filtering', asyn
     assert.equal((await cli('cdp', 'Runtime.evaluate', '--params', '"1"')).err?.code, 'E_INPUT');
     assert.equal((await cli('act', 'press', 'page', '--key', 'Frobnicate')).err?.code, 'E_INPUT');
     // Any letter case of a key name, and F13 to F24 (not in Playwright's keyboard) work.
+    // The page records every keydown it sees, so a key that was accepted but never sent fails.
+    await cli(
+      'eval',
+      '() => { window.__keys = []; addEventListener("keydown", (e) => window.__keys.push(e.key + "/" + e.keyCode + (e.ctrlKey ? "+ctrl" : ""))); }',
+    );
     for (const key of ['capslock', 'CapsLock', 'F13', 'f24', 'Control+F15']) {
       const r = await cli('act', 'press', 'page', '--key', key);
       assert.ok(r.ok, `${key}: ${JSON.stringify(r.err)}`);
     }
+    const seen = ((await cli('eval', 'window.__keys')).items![0] as { value: string[] }).value;
+    for (const want of ['CapsLock/20', 'F13/124', 'F24/135', 'F15/126+ctrl'])
+      assert.ok(seen.includes(want), `keydown ${want} arrived (saw ${seen.join(', ')})`);
     // Paste puts the text in at once, as a person's Ctrl+V does.
     const pasted = await cli('act', 'paste', 'the "Name" Textbox', '--text', 'pasted 😀 text');
     assert.ok(pasted.ok, JSON.stringify(pasted.err));

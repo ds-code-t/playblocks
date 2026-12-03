@@ -36,7 +36,11 @@ export interface UiaBackend {
   /** End the session: close the window only when the session launched it. */
   close(root: string, opts?: { launched?: boolean }): Promise<void>;
   /** Paste text as a person does: clipboard, Ctrl+V, the person's clipboard put back. */
-  paste?(text: string): Promise<void>;
+  /**
+   * Paste text (clipboard, Ctrl+V). `landed` resolves once the text is in the field; the person's
+   * clipboard (every format) is given back after it, also when it throws.
+   */
+  paste?(text: string, landed?: () => Promise<void>): Promise<void>;
   /** Bring the window to the front (restoring it when minimized). */
   front?(): Promise<void>;
   /** Whether the element has the keyboard focus now. */
@@ -118,8 +122,13 @@ export class RecordedUiaBackend implements UiaBackend {
       'base64',
     );
   }
-  paste(text: string) {
-    return this.#rec('paste', text);
+  async paste(text: string, landed?: () => Promise<void>) {
+    await this.#rec('paste', text);
+    try {
+      await landed?.();
+    } finally {
+      this.calls.push({ fn: 'pasteDone', args: [] });
+    }
   }
   close(root: string, opts: { launched?: boolean } = {}) {
     this.calls.push({ fn: opts.launched ? 'close' : 'detach', args: [root] });

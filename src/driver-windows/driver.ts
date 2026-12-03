@@ -205,8 +205,7 @@ export class WindowsDriver implements Driver {
         throw new PbError('E_STATE', 'the field changed in a way typing does not explain', {
           fix: 'check what else changed it; take a new snapshot',
         });
-      let k = 0;
-      while (k < mid.length && k < goal.length && mid[k] === goal[k]) k++;
+      let k = rightPrefix(mid, goal);
       if (++retries > 6)
         throw new PbError(
           'E_STATE',
@@ -214,6 +213,21 @@ export class WindowsDriver implements Driver {
           { fix: 'the app may be busy or change what is typed; try again, or paste long text' },
         );
       if (mid.length > k) await b.type('\b'.repeat(mid.length - k), { slow: 1 });
+      // A broken half of an emoji (round 6) may not go away with the Backspaces counted for it:
+      // read the field again and remove whatever is still wrong after the right part.
+      for (let again = 0; again < 3; again++) {
+        await new Promise((r) => setTimeout(r, 60 + 4 * rate));
+        const now = middle(await read());
+        if (now === undefined) break;
+        const ok = rightPrefix(now, goal);
+        if (now.length <= ok && ok <= k) {
+          k = ok;
+          break;
+        }
+        const cut = Math.min(ok, k);
+        if (now.length > cut) await b.type('\b'.repeat(now.length - cut), { slow: 1 });
+        k = cut;
+      }
       done = k;
       size = Math.max(8, Math.floor(size / 4));
       slow = Math.min(3, slow + 1);
@@ -230,19 +244,40 @@ export class WindowsDriver implements Driver {
     if (!b.paste) throw new PbError('E_UNSUPPORTED', `the ${b.name} backend cannot paste`);
     const norm = (v: string | null) => (v ?? '').replace(/\r/g, '');
     const before = b.value ? await b.value(rid).catch(() => null) : null;
-    await b.paste(text);
-    if (before === null || before === undefined) return;
-    const want = norm(text);
-    const end = Date.now() + 3000 + text.length;
-    let now = norm(await b.value!(rid));
-    while (!now.includes(want) && Date.now() < end) {
-      await new Promise((r) => setTimeout(r, 50));
-      now = norm(await b.value!(rid));
+    if (before === null || before === undefined) {
+      // No readable value: give the app a moment to read the clipboard before it is put back.
+      await b.paste(text, () => new Promise((r) => setTimeout(r, 500)));
+      return;
     }
-    if (!now.includes(want))
-      throw new PbError('E_STATE', 'the pasted text did not arrive', {
-        fix: 'the field may refuse pasting; use type instead',
-      });
+    const was = norm(before);
+    const want = norm(text);
+    // The text that arrived: what is new between the unchanged start and end of the old value
+    // (a selection the paste replaced is neither). Text already in the field does not count.
+    const arrived = (now: string): string => {
+      let p = 0;
+      while (p < was.length && p < now.length && was[p] === now[p]) p++;
+      let q = 0;
+      while (q < was.length - p && q < now.length - p && was[was.length - 1 - q] === now[now.length - 1 - q])
+        q++;
+      return now.slice(p, now.length - q);
+    };
+    await b.paste(text, async () => {
+      // Wait for the paste to land (the clipboard is given back only after it has).
+      const end = Date.now() + 3000 + text.length;
+      let got = arrived(norm(await b.value!(rid)));
+      while (got !== want && Date.now() < end) {
+        await new Promise((r) => setTimeout(r, 30));
+        got = arrived(norm(await b.value!(rid)));
+      }
+      if (got !== want)
+        throw new PbError(
+          'E_STATE',
+          got
+            ? `the pasted text did not arrive as sent (${got.length} of ${want.length} characters, ${JSON.stringify(got.slice(0, 40))})`
+            : 'the pasted text did not arrive',
+          { fix: 'the field may refuse or change pasted text; use type instead' },
+        );
+    });
   }
 
   async act(ref: string, a: Action): Promise<void> {
@@ -366,6 +401,24 @@ const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 /** Text as user-perceived characters: an emoji, a flag or a letter with its accents is one. */
 export function graphemes(text: string): string[] {
   return Array.from(segmenter.segment(text), (s) => s.segment);
+}
+
+/** A grapheme that is not a whole character: a replacement character or a lone surrogate half. */
+export function broken(g: string): boolean {
+  return /\uFFFD|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(g);
+}
+
+/**
+ * How many graphemes at the start of the field are right. A broken half of an emoji counts as
+ * wrong, and so does the grapheme before it (the app may have joined them into one character, so
+ * Backspaces counted per grapheme leave a piece behind).
+ */
+export function rightPrefix(have: string[], goal: string[]): number {
+  let k = 0;
+  while (k < have.length && k < goal.length && have[k] === goal[k] && !broken(have[k])) k++;
+  const bad = have.findIndex((g) => broken(g));
+  if (bad >= 0 && bad <= k + 1) k = Math.max(0, Math.min(k, bad) - 1);
+  return k;
 }
 
 function chunksOf<T>(xs: T[], n: number): T[][] {

@@ -49,3 +49,19 @@ test('a session keeps its last snapshot files only, and removes them when it sto
   await m.stop(s.id);
   assert.equal(readdirSync(dir).length, 0);
 });
+
+test('a session keeps its newest 500 console lines and network entries (C12)', async () => {
+  const { MAX_LOG, pushCapped } = await import('./sessions.ts');
+  assert.equal(MAX_LOG, 500);
+  const logs: number[] = [];
+  for (let i = 0; i < 600; i++) pushCapped(logs, i);
+  assert.equal(logs.length, 500);
+  assert.equal(logs[0], 100, 'the oldest 100 were dropped');
+  assert.equal(logs.at(-1), 599);
+});
+
+test('screenshot is tagged as writing (it saves a file) (C11)', async () => {
+  const { loadRegistry } = await import('../cli/index.ts');
+  const reg = await loadRegistry();
+  assert.equal(reg.get('screenshot').tags.effect, 'write');
+});

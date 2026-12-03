@@ -7,6 +7,10 @@ import { main } from '../cli/index.ts';
 import type { Envelope } from '../registry/index.ts';
 
 const windows = process.platform === 'win32';
+// On a real desktop (a person's PC) every check is strict. The CI runner has no interactive
+// desktop: its Notepad shows no value and lock keys do not toggle, so it sets PLAYBLOCKS_NO_DESKTOP=1
+// and those checks are reported as diagnostics there, never skipped silently on a PC.
+const strict = process.env.PLAYBLOCKS_NO_DESKTOP !== '1';
 
 test('Notepad: typed text arrives exactly, mixed text included, and act waits for it', {
   skip: !windows,
@@ -45,7 +49,14 @@ test('Notepad: typed text arrives exactly, mixed text included, and act waits fo
     await ok('act', 'clear', e.ref);
     await ok('act', 'type', e.ref, '--text', emoji);
     const afterEmoji = await editor();
+    if (strict) assert.notEqual(afterEmoji.value, undefined, 'the editor exposes its value on a desktop');
     if (afterEmoji.value !== undefined) assert.equal(afterEmoji.value.replace(/\r/g, ''), emoji);
+    // Round 6: emoji every few characters, with flags, skin tones, a family and a heart with VS16.
+    const dense = 'wx yz 12 中文 go ❤️ gh ij café ok 34 👨‍👩‍👧 qr st uv 🇺🇸 中 '.repeat(4);
+    await ok('act', 'clear', e.ref);
+    await ok('act', 'type', e.ref, '--text', dense);
+    const afterDense = await editor();
+    if (afterDense.value !== undefined) assert.equal(afterDense.value.replace(/\r/g, ''), dense);
     // Paste: long text at once, read back by the driver.
     await ok('act', 'clear', e.ref);
     await ok('act', 'paste', e.ref, '--text', emoji);
@@ -54,8 +65,9 @@ test('Notepad: typed text arrives exactly, mixed text included, and act waits fo
     e = await editor();
     if (e.value === undefined) {
       // No Value pattern here (the CI runner's reduced tree): the typing path ran; the read-back
-      // is checked on a real desktop (PB-HCR-W01).
-      t.diagnostic('the editor exposes no value here; read-back skipped');
+      // is checked on a real desktop, where this is a failure.
+      assert.ok(!strict, 'the editor exposes no value');
+      t.diagnostic('the editor exposes no value here (PLAYBLOCKS_NO_DESKTOP=1); read-back skipped');
       return;
     }
     assert.equal(e.value.replace(/\r/g, ''), text);
@@ -87,10 +99,14 @@ test('lock keys are real key presses: Caps Lock toggles and is put back', { skip
     const pressed = await cli('act', 'press', 'page', '--key', 'CapsLock');
     assert.ok(pressed.ok, JSON.stringify(pressed.err));
     const toggled = caps();
+    // Each press must change the state: "back where it was" after two presses would also pass if
+    // neither press did anything.
+    if (strict) assert.notEqual(toggled, before, 'the first press toggled Caps Lock');
+    else if (toggled === before) t.diagnostic('Caps Lock did not toggle (PLAYBLOCKS_NO_DESKTOP=1)');
     assert.ok((await cli('act', 'press', 'page', '--key', 'capslock')).ok);
-    assert.equal(caps(), before, 'pressed twice, Caps Lock is back where it was');
-    if (toggled === before) t.diagnostic('Caps Lock did not toggle in this session (no interactive desktop)');
-    else assert.notEqual(toggled, before);
+    const again = caps();
+    if (strict) assert.notEqual(again, toggled, 'the second press toggled it back');
+    assert.equal(again, before, 'pressed twice, Caps Lock is back where it was');
   } finally {
     await cli('session', 'stop', '--all');
     await cli('host', 'stop');

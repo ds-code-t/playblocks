@@ -121,3 +121,25 @@ test('host stop against a Workbench that is the session host is graceful and nev
   assert.equal(closed(), 1, 'the session browser was closed');
   assert.ok(!existsSync(hostFile(cwd)));
 });
+
+test('a chat attachment over 5 MB is refused (C13)', async (t) => {
+  const { writeFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tempDir } = await import('../../scripts/testkit.ts');
+  const { SessionManager } = await import('../agent/index.ts');
+  const { Hub } = await import('../agent/index.ts');
+  const { ATTACHMENT_LIMIT, Collab } = await import('./collab.ts');
+  const cwd = tempDir(t, 'pb-attach-');
+  const c = new Collab(new SessionManager(cwd), cwd, new Hub());
+  const big = join(cwd, 'big.bin');
+  writeFileSync(big, Buffer.alloc(ATTACHMENT_LIMIT + 1));
+  await assert.rejects(
+    c.say('person', 'here', big),
+    (e: Error & { code?: string }) => e.code === 'E_INPUT' && /at most 5 MB/.test(e.message),
+  );
+  assert.equal(c.messages.length, 0, 'nothing was sent');
+  const ok = join(cwd, 'small.txt');
+  writeFileSync(ok, 'hi');
+  const m = await c.say('person', 'small', ok);
+  assert.equal(m.file?.name, 'small.txt');
+});
