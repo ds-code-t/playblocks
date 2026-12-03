@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Phase 52, part 1 (keys and the mouse): key expressions with holds and nested holds (`press "Control+Shift[A Alt[B]]"`), key names in any case, unknown keys an error, held keys always released; modifier clicks, middle-click, pressing, moving and releasing the mouse, and dragging by an offset. The demo project gains `20-keys-and-mouse.spec.ts`.
+
 - Phase 51 (watching, logs for agents, sandboxes): new module `watch`: one event stream per page (console, page errors with stacks, network joined by id with timing, WebSockets, dialogs, downloads, navigation, popups, the person's own trusted input pushed at once through a page binding, summarised DOM changes, Chromium's log through CDP, and the running step on every row), redacted, in a ring with an NDJSON spill; ops `watch` (cursor, kinds, text or regex, level, newest N, fields, the person only, long-poll wait) and `diagnose`; every test's pages are watched and the rows go into its run record as `watch.ndjson`, with `diagnosis.md` for a failed test (`PLAYBLOCKS_WATCH=0` turns it off); `--lines` output for every op. New module `sandbox`: throw-away branches of the project files in `.playblocks/sandboxes/` (`sandbox.create`, `write`, `read`, `delete`, `diff`, `run`, `promote`, `drop`, `list`, `clean`); sandbox launches are named in their records. Research: `docs/research/watch-and-sandboxes.md`.
 
 - Phase 48 (data files as blocks): the Workbench's Data section and block view of data files (tables, folding blocks with type labels, irregular data as JSON, text view); `keys.write` patches a changed value in the file's text, so everything else stays byte for byte, and recurses into lists of the same length. New e2e test `src/workbench/data48.e2e.ts`.

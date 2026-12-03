@@ -44,6 +44,7 @@ export type Verb =
   | 'get'
   | 'call'
   | 'screenshot'
+  | 'mouse'
   | 'if'
   | 'elseif'
   | 'else'
@@ -153,6 +154,14 @@ export interface StepAction {
   orTime?: boolean;
   /** Joined to the phrase before by the chained joiner (;): no pause, focus kept (Dan, 2026-12-03). */
   chained?: boolean;
+  /** Keys held during a click (shift-click, click ... holding "Control"). */
+  modifiers?: string[];
+  /** The mouse button of a click, when not the left one. */
+  button?: 'middle';
+  /** The mouse phrases: press the mouse down, release it, or move it. */
+  mouse?: 'down' | 'up' | 'move';
+  /** drag ... by 40, 0 / move the mouse by 10, -5: an offset in pixels. */
+  by?: { x: number; y: number };
   /** run ... in the background: start it and move straight on (Dan, 2026-12-03). */
   background?: boolean;
   /** wait until the "X" step has finished / is running / has passed / has failed. */
@@ -242,6 +251,13 @@ export const VERBS: VerbSig[] = [
     slots: [{ slot: 'text', name: 'value' }],
     drivers: ['browser', 'desktop'],
     example: 'log "Order created"',
+  },
+  {
+    verb: 'mouse',
+    words: ['press the mouse on', 'release the mouse', 'move the mouse'],
+    slots: [{ slot: 'element', name: 'target' }],
+    drivers: ['browser'],
+    example: 'press the mouse on the "Handle" Button',
   },
   {
     verb: 'screenshot',
@@ -776,6 +792,31 @@ export function splitWithJoins(sentence: string): { phrases: string[]; joins: st
   return { phrases, joins };
 }
 
+/** "Shift+Control" or "shift-ctrl" -> Playwright's modifier names. */
+function modifiersOf(t: string): string[] {
+  const names: Record<string, string> = {
+    shift: 'Shift',
+    control: 'Control',
+    ctrl: 'Control',
+    alt: 'Alt',
+    option: 'Alt',
+    meta: 'Meta',
+    command: 'Meta',
+    cmd: 'Meta',
+  };
+  return t
+    .split(/[+\s-]+/)
+    .filter(Boolean)
+    .map((k) => {
+      const n = names[k.toLowerCase()];
+      if (!n)
+        throw new PbError('E_INPUT', `"${k}" is not a key that can be held for a click`, {
+          fix: 'Shift, Control, Alt or Meta',
+        });
+      return n;
+    });
+}
+
 /** The condition of an inline if: a value read by a rule, or a check phrase. */
 function parseCondition(c: string): Pick<StepAction, 'cond' | 'value' | 'truth'> {
   const t = c.trim();
@@ -1192,6 +1233,29 @@ function parseAction(raw: string): StepAction {
   const s = raw.trim().replace(/^save\s+as\s+/i, 'save it as ');
   let m: RegExpExecArray | null;
   const W = (verb: Verb) => alt(wordsOf(verb));
+  // The mouse in the step language (Phase 52): modifier clicks, the middle button, pressing and
+  // releasing the mouse, moving it, and dragging by an offset.
+  if (
+    (m =
+      /^((?:shift|control|ctrl|alt|meta|command|cmd|option)(?:[+-](?:shift|control|ctrl|alt|meta|command|cmd|option))*)[- ]click\s+(.+)$/i.exec(
+        s,
+      ))
+  )
+    return { verb: 'click', target: target(m[2]), modifiers: modifiersOf(m[1]) };
+  if ((m = new RegExp(`^click\\s+(.+?)\\s+(?:while\\s+)?holding\\s+${QV}$`, 'i').exec(s)))
+    return { verb: 'click', target: target(m[1]), modifiers: modifiersOf(qv(m, 2)) };
+  if ((m = /^middle[- ]click\s+(.+)$/i.exec(s)))
+    return { verb: 'click', target: target(m[1]), button: 'middle' };
+  if ((m = /^press\s+the\s+mouse\s+(?:down\s+)?on\s+(.+)$/i.exec(s)))
+    return { verb: 'mouse', mouse: 'down', target: target(m[1]) };
+  if ((m = /^release\s+the\s+mouse(?:\s+(?:on|over)\s+(.+))?$/i.exec(s)))
+    return { verb: 'mouse', mouse: 'up', ...(m[1] ? { target: target(m[1]) } : {}) };
+  if ((m = /^move\s+the\s+mouse\s+by\s+(-?\d+)\s*,\s*(-?\d+)$/i.exec(s)))
+    return { verb: 'mouse', mouse: 'move', by: { x: Number(m[1]), y: Number(m[2]) } };
+  if ((m = /^move\s+the\s+mouse\s+(?:to|over)\s+(.+)$/i.exec(s)))
+    return { verb: 'mouse', mouse: 'move', target: target(m[1]) };
+  if ((m = /^drag\s+(.+?)\s+by\s+(-?\d+)\s*,\s*(-?\d+)$/i.exec(s)))
+    return { verb: 'drag', target: target(m[1]), by: { x: Number(m[2]), y: Number(m[3]) } };
   if ((m = new RegExp(`^(?:${W('back')})$`, 'i').exec(s))) return { verb: 'back' };
   if ((m = new RegExp(`^(?:${W('forward')})$`, 'i').exec(s))) return { verb: 'forward' };
   if ((m = new RegExp(`^(?:${W('reload')})$`, 'i').exec(s))) return { verb: 'reload' };
@@ -1714,7 +1778,13 @@ export function writeAction(a: StepAction): string {
       case 'reload':
         return 'reload the page';
       case 'click':
+        if (a.button === 'middle') return `middle-click ${T(a.target)}`;
+        if (a.modifiers?.length) return `click ${T(a.target)} holding "${a.modifiers.join('+')}"`;
         return `click ${T(a.target)}`;
+      case 'mouse':
+        if (a.mouse === 'down') return `press the mouse on ${T(a.target)}`;
+        if (a.mouse === 'up') return `release the mouse${a.target ? ` on ${T(a.target)}` : ''}`;
+        return a.by ? `move the mouse by ${a.by.x}, ${a.by.y}` : `move the mouse to ${T(a.target)}`;
       case 'dblclick':
         return `double click ${T(a.target)}`;
       case 'rightclick':
@@ -1741,7 +1811,7 @@ export function writeAction(a: StepAction): string {
       case 'scroll':
         return a.target ? `scroll to ${T(a.target)}` : `scroll ${a.direction} by ${a.amount}`;
       case 'drag':
-        return `drag ${T(a.target)} to ${T(a.to)}`;
+        return a.by ? `drag ${T(a.target)} by ${a.by.x}, ${a.by.y}` : `drag ${T(a.target)} to ${T(a.to)}`;
       case 'attach':
         return `attach ${V(a.value)} to ${T(a.target)}`;
       case 'wait':
@@ -2059,6 +2129,13 @@ export const PHRASES: { verb: string; example: string }[] = [
   ...VERBS.map((v) => ({ verb: v.verb, example: v.example })),
   { verb: 'press', example: 'press "Enter" on the "Search" Textbox' },
   { verb: 'press', example: 'press "Tab" 3 times' },
+  { verb: 'press', example: 'press "Control[A C]" on the "Notes" Textbox' },
+  { verb: 'press', example: 'press "Control+Shift[ArrowLeft ArrowLeft]"' },
+  { verb: 'click', example: 'click the "Row 3" Cell holding "Shift"' },
+  { verb: 'click', example: 'middle-click the "Docs" Link' },
+  { verb: 'mouse', example: 'release the mouse on the "Bin" Region' },
+  { verb: 'mouse', example: 'move the mouse by 40, 0' },
+  { verb: 'drag', example: 'drag the "Slider" Slider by 40, 0' },
   { verb: 'select', example: 'select "Red", "Blue" from the "Colors" Listbox' },
   { verb: 'wait', example: 'wait for the "Loading" Text to disappear' },
   { verb: 'wait', example: 'wait up to 2 minutes for the "Report" Link' },
@@ -2184,6 +2261,7 @@ export const VERB_HELP: Record<string, string> = {
   open: 'Open a browser for a user ("in Alice\'s Browser").',
   context: 'Run the following steps inside a frame or region.',
   run: 'Run a named step or flow.',
+  mouse: 'Press the mouse down on an element, release it, or move it (to an element or by an offset).',
   screenshot:
     'Take a screenshot with a caption; the captioned screenshots of a run make its illustrated report.',
   assert: 'Check something: an element state, a text, or two values compared.',

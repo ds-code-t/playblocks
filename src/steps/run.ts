@@ -60,6 +60,7 @@ import {
 import { compileQuery, hasPicture, locatePicture, registerEngine } from './pagequery.ts';
 import { currentSettings, type SettingsPatch, setSettings } from './settings.ts';
 import { inBackground, markRunning, waitForState } from './background.ts';
+import { parseKeys } from './keys.ts';
 import { watchPage, watchStep } from './watching.ts';
 import {
   listOf,
@@ -620,8 +621,58 @@ export function keyName(k: string): string {
     .map((p) => names[p.toLowerCase()] ?? (/^f\d+$/i.test(p) ? p.toUpperCase() : p))
     .join('+');
 }
-/** A key sequence: "Control+A Backspace" presses two chords in turn. */
-const keySeq = (v: string) => (/^\s*$/.test(v) ? [' '] : v.trim().split(/\s+/).map(keyName));
+/** Where PlayBlocks last left the mouse on each page (for "move the mouse by ..."). */
+const mouseAt = new WeakMap<Page, { x: number; y: number }>();
+
+/** The mouse phrases (Phase 52): press it on an element, release it, move it. */
+async function runMouse(a: StepAction, ctx: RunCtx): Promise<void> {
+  const page = ctx.page;
+  const centre = async (t: Target) => {
+    const loc = (await targetOf(t, ctx)).first();
+    await loc.scrollIntoViewIfNeeded({ timeout: ctx.timeout });
+    const box = await loc.boundingBox({ timeout: ctx.timeout });
+    if (!box) throw new PbError('E_STATE', `${writeTarget(t)} has no box on the page`);
+    ctx.prev = loc;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const go = async (p: { x: number; y: number }) => {
+    await page.mouse.move(p.x, p.y, { steps: 5 });
+    mouseAt.set(page, p);
+  };
+  if (a.mouse === 'move') {
+    if (a.by) {
+      const at = mouseAt.get(page) ?? { x: 0, y: 0 };
+      return go({ x: at.x + a.by.x, y: at.y + a.by.y });
+    }
+    return go(await centre(a.target!));
+  }
+  if (a.target) await go(await centre(a.target));
+  if (a.mouse === 'down') await page.mouse.down();
+  else await page.mouse.up();
+}
+
+/**
+ * A key expression (Phase 52): "Control+A Backspace" presses two chords in turn; "Control[A B]"
+ * holds Control while A then B are pressed; holds nest. A key held when something fails is
+ * released, so the page is never left with a key down.
+ */
+async function runKeys(page: Page, expr: string): Promise<void> {
+  const held: string[] = [];
+  try {
+    for (const op of parseKeys(expr)) {
+      if ('press' in op) await page.keyboard.press(op.press);
+      else if ('down' in op) {
+        await page.keyboard.down(op.down);
+        held.push(op.down);
+      } else {
+        await page.keyboard.up(op.up);
+        held.splice(held.lastIndexOf(op.up), 1);
+      }
+    }
+  } finally {
+    for (const k of held.reverse()) await page.keyboard.up(k).catch(() => {});
+  }
+}
 
 /**
  * Text as a compare mode sees it (Dan, 2026-12-02): normal cleans up spaces (odd spaces made plain,
@@ -1715,8 +1766,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       break;
     case 'press':
       if (!a.target) {
-        for (let k = 0; k < (a.times ?? 1); k++)
-          for (const key of keySeq(text(a.value))) await page.keyboard.press(key);
+        for (let k = 0; k < (a.times ?? 1); k++) await runKeys(page, text(a.value));
         return;
       }
       break;
@@ -1726,6 +1776,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       return;
     case 'assert':
       return runCheck(a, ctx);
+    case 'mouse':
+      return runMouse(a, ctx);
     case 'screenshot': {
       // Always taken, whatever the screenshots setting: it was asked for.
       const caption = a.value !== undefined ? text(a.value) : 'screenshot';
@@ -1766,6 +1818,12 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const act = async (l: Locator): Promise<unknown> => {
     switch (a.verb) {
       case 'click':
+        if (a.modifiers?.length || a.button)
+          return l.click({
+            timeout,
+            ...(a.button ? { button: a.button } : {}),
+            modifiers: a.modifiers as ('Shift' | 'Control' | 'Alt' | 'Meta')[],
+          });
         if (!human && !(await l.isVisible())) return l.dispatchEvent('click');
         return l.click({ timeout });
       case 'dblclick':
@@ -1824,8 +1882,9 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       case 'uncheck':
         return l.uncheck({ timeout, force: !human });
       case 'press':
-        for (let k = 0; k < (a.times ?? 1); k++)
-          for (const key of keySeq(text(a.value))) await l.press(key, { timeout });
+        // Focus the element, then the keys (holds included) go to it.
+        await l.focus({ timeout });
+        for (let k = 0; k < (a.times ?? 1); k++) await runKeys(page, text(a.value));
         return;
       case 'scroll':
         if (human) {
@@ -1846,6 +1905,19 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         }
         return l.scrollIntoViewIfNeeded({ timeout });
       case 'drag': {
+        if (a.by) {
+          // Drag by an offset: press at the centre, move in steps, release (a person's drag).
+          const box = await l.boundingBox({ timeout });
+          if (!box) throw new PbError('E_STATE', `${writeTarget(a.target!)} has no box to drag`);
+          const x = box.x + box.width / 2;
+          const y = box.y + box.height / 2;
+          await page.mouse.move(x, y);
+          await page.mouse.down();
+          await page.mouse.move(x + a.by.x, y + a.by.y, { steps: 8 });
+          await page.mouse.up();
+          mouseAt.set(page, { x: x + a.by.x, y: y + a.by.y });
+          return;
+        }
         const to = await targetOf(a.to!, ctx);
         return l.dragTo(to, { timeout });
       }
