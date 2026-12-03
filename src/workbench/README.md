@@ -39,3 +39,7 @@ The Workbench: build, debug, investigate, collaborate on, and teach tests. It on
 - "Pick elements": each click joins the palette instead of reaching the page. A palette item is the element as a step says it (`the "Buy" Button`), with its role, name and attributes (text, value, id, class, ...; a secret field's value is hidden); "Copy" copies the phrase and × removes it. The Workbench lists the palette (Palette section); clicking an item puts it into the selected step's first row. Agents: `palette.list`, `palette.add <target>`, `palette.clear [id]`.
 - The pretend cursor: `guide.place` with `{ kind: 'cursor', target, text }` glides a cursor to the element and shows a click ripple, in a loop, with a caption (still under reduced motion).
 - "Do it for me": each walkthrough step's card has the button (a typing step needs its `value`); the Workbench does the step the way a person would, and the walkthrough moves on.
+
+## The agent drives the Workbench window (Phase 38)
+
+While it talks with the person, an agent changes what the Workbench window shows, and waits until it has: `wb.open <file>`, `wb.view blocks|code|log|log-templates [--run <launch>]`, `wb.select <text or #n>` (selects, scrolls to and flashes a block), `wb.dashboard [--text … --status … --tag … --entity … --error … --launch … --run … --view timeline] [--close]` (the dashboard in a panel beside the blocks), `wb.query <query>` (the query builder with counts from the session), and `wb.state` (what the window shows now). With no Workbench window open, each one fails after 15 seconds and says so.

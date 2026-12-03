@@ -379,3 +379,26 @@ Output: a short write-up of what pickleball had, what PlayBlocks already covers,
 - The research write-up is `docs/research/special-steps.md`: what pickleball had, what PlayBlocks covers after Phases 31 to 34, the proposed blocks and sentences, and seven questions for the final pass. Nothing in it is built.
 - Grok Bot's round 7 results had not arrived when this build finished; they are integrated in a follow-up when they do.
 
+## Phases 36 to 40 (Dan, voice, 23:40: "make your judgment calls … keep a record of them")
+
+### Phase 36: the chat panel
+- A press on the title bar that moves less than 4 px opens or closes the panel; more is a drag. Enter or Space on the focused bar toggles it too.
+- Resizing uses the browser's own corner handle (bottom right). Place and size are kept in the page's session storage, so they last for the tab, not across browsers or days.
+- Pop-out uses Document Picture-in-Picture (the same panel moves into an always-on-top window, keeping what was typed). Where the browser lacks it, the Workbench opens its own chat window and a chip stays on the page. The chat window's address carries the Workbench token, so the Workbench opens it itself; the page never sees the token.
+- Event isolation stops pointer, mouse, touch, wheel, focus, context-menu, key and clipboard events at the overlay (bubbling). A page listener in the capture phase on window or document still sees them first; a browser offers no way to stop those without also stopping PlayBlocks' own buttons.
+- Response budgets in the e2e test: an agent message on screen within 100 ms, a placement following its element after a scroll within 300 ms.
+
+### Phase 37: pointing tools
+- The magnifier shows the page from a fresh screenshot of the spot (about 2x), requested at most every 90 ms while dragging, newest request only. It doesn't show live animation between requests.
+- A pick turns the click into a palette entry: the page's own click does not happen (its mousedown still does, as with pointing).
+- A palette entry's "attribute reference" is the attribute's value shown on the entry (hover) and kept in `palette.list`; there is no `{{ }}` form for "the value of this element" yet. Say if you want one (for example `{{palette.e3.value}}`).
+- The palette lives in the Workbench for the run of the Workbench; it is not saved to a file.
+- Clicking a palette item in the Workbench sets the selected step's first row (its kind and its text). It does not add a new step.
+- "Do it for me" on a typing step needs the step's `value`; without one the button is not shown.
+
+### Phase 38: the agent drives the Workbench
+- The `wb.*` ops are collaboration tools: an agent in human mode may use them (they change what the person's Workbench shows, never the page under test).
+- Every open Workbench window answers; the first answer wins. With none open, a call fails after 15 seconds with a message saying to open it.
+- The dashboard is shown in a panel inside the Workbench (an iframe), with a button to open it in its own tab; a browser blocks opening a tab without the person's click.
+- `wb.select` takes a step's text (exact, else the first block whose text contains it) or `#n` for the nth step; it doesn't take block ids.
+

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Phase 38 (the agent drives the Workbench): `wb.open`, `wb.view` (blocks, code, the log view of a run), `wb.select` (by text or position, with a flash), `wb.dashboard` (filtered, or the timeline, in a panel beside the blocks), `wb.query`, `wb.state`; the window answers each one when it is done (`wb.done`) and reports what it shows (`wb.report`). New e2e test `src/workbench/gui38.e2e.ts`.
+
 - Phase 37 (pointing tools): the magnifier (a draggable square with a lens beside it, from fresh screenshots of that spot); "Pick elements" into a palette of element pills with their attributes, in the page's panel and in the Workbench (which puts one into the selected step), with `palette.list`, `palette.add` and `palette.clear`; the `cursor` placement (a pretend cursor that glides to an element and clicks, in a loop, with a caption); "Do it for me" on walkthrough steps (steps take an optional `value`). New e2e test `src/workbench/tools37.e2e.ts`.
 
 - Phase 36 (the chat panel): drag by the title bar, resize from the corner, both kept for the session; pop out into an always-on-top window (Document Picture-in-Picture, else the Workbench's chat window with a chip on the page) and back (`chat.dock`); every pointer, mouse, touch, wheel, focus and context-menu event on PlayBlocks' UI stops at the overlay, so the page's own handlers never see it (the crash Dan saw in older builds). New e2e test `src/workbench/panel36.e2e.ts` with response-time budgets.

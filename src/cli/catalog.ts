@@ -73,6 +73,7 @@ export const PREFIX_OWNER: Record<string, string> = {
   ask: 'workbench',
   guide: 'workbench',
   palette: 'workbench',
+  wb: 'workbench',
   events: 'workbench',
   point: 'workbench',
   demo: 'workbench',

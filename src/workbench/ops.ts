@@ -753,6 +753,118 @@ export const paletteClear = defineOp({
   },
 });
 
+// ---- the Workbench as a GUI the agent drives while it talks with the person (Phase 38) ----
+// Each op asks the open Workbench window to change what it shows and waits until it has; the
+// person sees every change. wb.report and wb.done are how the window answers.
+
+export const wbOpen = defineOp({
+  name: 'wb.open',
+  summary: 'Open a spec (or flow) in the Workbench window, as blocks',
+  tags: COLLAB,
+  host: 'session',
+  params: { file: { type: 'string', required: true, pos: 0 } },
+  run: (i: { file: string }, ctx) => collabOf(ctx).gui({ action: 'open', file: i.file }),
+});
+
+export const wbView = defineOp({
+  name: 'wb.view',
+  summary:
+    'Switch the Workbench view: blocks, code, or the log view (templates or resolved values) of a run (--run <launch id>, default the latest)',
+  tags: COLLAB,
+  host: 'session',
+  params: {
+    mode: { type: 'string', required: true, pos: 0, enum: ['blocks', 'code', 'log', 'log-templates'] },
+    run: { type: 'string', desc: 'a launch id for the log view' },
+  },
+  run: (i: { mode: string; run?: string }, ctx) =>
+    collabOf(ctx).gui({ action: 'view', mode: i.mode, ...(i.run ? { run: i.run } : {}) }),
+});
+
+export const wbSelect = defineOp({
+  name: 'wb.select',
+  summary:
+    'Select a block in the Workbench, scroll to it and make it flash (by its text, or the nth step: #3)',
+  tags: COLLAB,
+  host: 'session',
+  params: { block: { type: 'string', required: true, pos: 0 } },
+  run: (i: { block: string }, ctx) => collabOf(ctx).gui({ action: 'select', block: i.block }),
+});
+
+export const wbDashboard = defineOp({
+  name: 'wb.dashboard',
+  summary:
+    'Show the dashboard in the Workbench window, filtered (text, status, tag, entity, error, launch, run) or as the timeline',
+  tags: COLLAB,
+  host: 'session',
+  params: {
+    view: { type: 'string', enum: ['list', 'timeline'], default: 'list' },
+    text: { type: 'string' },
+    status: { type: 'string' },
+    tag: { type: 'string' },
+    entity: { type: 'string' },
+    error: { type: 'string' },
+    launch: { type: 'string' },
+    run: { type: 'string' },
+    close: { type: 'boolean', desc: 'close the dashboard panel' },
+  },
+  run: (i: Record<string, string | boolean | undefined>, ctx) => {
+    const { close, ...filters } = i;
+    const query = Object.fromEntries(
+      Object.entries(filters).filter(
+        ([k, v]) => v !== undefined && v !== '' && !(k === 'view' && v === 'list'),
+      ),
+    );
+    return collabOf(ctx).gui(close ? { action: 'dashboard', close: true } : { action: 'dashboard', query });
+  },
+});
+
+export const wbQuery = defineOp({
+  name: 'wb.query',
+  summary: 'Open the query builder in the Workbench with a query, its counts checked on the session',
+  tags: COLLAB,
+  host: 'session',
+  params: { q: { type: 'string', required: true, pos: 0 } },
+  run: (i: { q: string }, ctx) => collabOf(ctx).gui({ action: 'query', q: i.q }),
+});
+
+export const wbState = defineOp({
+  name: 'wb.state',
+  summary: 'What the Workbench window shows now: the file, the view, the selected block, the dashboard',
+  tags: COLLAB_READ,
+  host: 'session',
+  params: {},
+  run: (_i: Record<string, never>, ctx) => collabOf(ctx).guiState,
+});
+
+export const wbReport = defineOp({
+  name: 'wb.report',
+  summary: 'The Workbench window reports what it shows (used by the window itself)',
+  tags: COLLAB,
+  host: 'session',
+  params: { state: { type: 'json', required: true } },
+  run(i: { state: Record<string, unknown> }, ctx) {
+    collabOf(ctx).guiState = i.state;
+    return { ok: true };
+  },
+});
+
+export const wbDone = defineOp({
+  name: 'wb.done',
+  summary: 'The Workbench window finished an action (used by the window itself)',
+  tags: COLLAB,
+  host: 'session',
+  params: {
+    id: { type: 'string', required: true },
+    ok: { type: 'boolean', default: true },
+    result: { type: 'json' },
+    err: { type: 'string' },
+  },
+  run(i: { id: string; ok: boolean; result?: unknown; err?: string }, ctx) {
+    collabOf(ctx).guiDone(i.id, i.ok, i.result, i.err);
+    return { ok: true };
+  },
+});
+
 export const chatDock = defineOp({
   name: 'chat.dock',
   summary: 'Put a popped-out chat back into the page: the panel returns and the chat window closes',
@@ -1353,6 +1465,14 @@ export const ops: OpDef[] = [
   paletteList,
   paletteAdd,
   paletteClear,
+  wbOpen,
+  wbView,
+  wbSelect,
+  wbDashboard,
+  wbQuery,
+  wbState,
+  wbReport,
+  wbDone,
   chatAnswer,
   chatMarkRead,
   questionsOpen,

@@ -524,7 +524,7 @@ The panel is dragged by its title bar, resized from its corner, and remembers bo
 
 A tools row in the panel: the magnifier (a draggable lens that shows the page under it at 2x, from a fresh screenshot of that spot), "Pick elements" (each click adds the element to the palette as an element pill: its category, name and attributes such as text, value, id, class and role, with "copy as a step phrase" and "copy an attribute reference"), and the palette itself (kept per session; the Workbench lists it and inserts a palette pill into a step). For the agent: `guide.cursor` shows a fake cursor that glides to an element, shows a click ripple, and repeats with a caption until cleared; walkthrough steps and instruction cards get a "Do it for me" button that runs that step for the person.
 
-### Phase 38: The agent drives the Workbench and the dashboard
+### Phase 38: The agent drives the Workbench and the dashboard (done)
 
 Ops for the Workbench as a GUI (`wb.open` a spec, `wb.view` blocks, code or the log view with a run, `wb.select` a block and point at it, `wb.dashboard` a dashboard view or query, `wb.state`), so an agent can show the person things while they talk; the Workbench follows them and the person sees each change.
 

@@ -237,6 +237,11 @@ export class Collab extends EventEmitter {
       q.reject(gone());
     }
     this.questions.clear();
+    for (const g of this.#gui.values()) {
+      clearTimeout(g.timer);
+      g.reject(gone());
+    }
+    this.#gui.clear();
     for (const set of [this.#replyWaiters, this.#pointWaiters, this.#didWaiters] as Set<Waiter<unknown>>[]) {
       for (const w of set) {
         clearTimeout(w.timer);
@@ -390,6 +395,42 @@ export class Collab extends EventEmitter {
     } finally {
       this.#zooming = false;
     }
+  }
+
+  // ---- the Workbench as a GUI the agent drives (Phase 38) ----
+  /** What the Workbench window shows now, as it last reported it. */
+  guiState: Record<string, unknown> = {};
+  readonly #gui = new Map<
+    string,
+    { resolve(v: unknown): void; reject(e: Error): void; timer: NodeJS.Timeout }
+  >();
+
+  /** Ask the open Workbench window to do something; it answers when done (or the call times out). */
+  gui(action: Record<string, unknown>, ms = 15_000): Promise<unknown> {
+    const id = this.id('w');
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.#gui.delete(id);
+        reject(
+          new PbError('E_TIMEOUT', 'no Workbench window answered', {
+            fix: 'open the Workbench in a browser (npx playblocks workbench prints its address)',
+          }),
+        );
+      }, ms);
+      this.#gui.set(id, { resolve, reject, timer });
+      this.log('wb', { id, ...action });
+      this.emit('event', { type: 'wb', id, ...action });
+    });
+  }
+
+  /** The Workbench window finished an action. */
+  guiDone(id: string, ok: boolean, result?: unknown, err?: string): void {
+    const p = this.#gui.get(id);
+    if (!p) return;
+    this.#gui.delete(id);
+    clearTimeout(p.timer);
+    if (ok) p.resolve(result ?? {});
+    else p.reject(new PbError('E_INPUT', err ?? 'the Workbench could not do that'));
   }
 
   /** Opens the Workbench's chat window when a page can't pop its panel out (set by the Workbench). */

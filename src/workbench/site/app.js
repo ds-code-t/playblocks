@@ -1605,6 +1605,7 @@
     pills(model);
     if (!quiet) status(`Opened ${file}`);
     document.body.dataset.opened = file;
+    window.pbReportGui?.();
   }
   const currentModel = () => window.pbBlocks.save(ws, state.trailer, state.split ? null : undefined);
   async function save() {
@@ -2312,6 +2313,117 @@
   }
   window.pbUsePalette = usePaletteItem;
 
+  // ---- the agent drives this window (wb.* ops, Phase 38): every change is one the person sees ----
+  let dashQuery = null;
+  const viewNow = () =>
+    !$('#code-view').hidden
+      ? 'code'
+      : logView.mode === 'off'
+        ? 'blocks'
+        : logView.mode === 'template'
+          ? 'log-templates'
+          : 'log';
+  /** A step's text as a block shows it, to find a block by what it says. */
+  const blockText = (b) => {
+    if (b.type === 'pb_phrase' || b.type === 'pb_step')
+      return logView.sentenceOf(b) || window.pbBlocks.toModel(b).sentence || '';
+    return ['TITLE', 'MESSAGE', 'NAME', 'COND', 'PREVIEW']
+      .map((f) => (b.getField(f) ? b.getFieldValue(f) : ''))
+      .join(' ');
+  };
+  const reportGui = () =>
+    call('wb.report', {
+      state: {
+        file: state.file || null,
+        view: viewNow(),
+        run: logView.launch || null,
+        selected: selectedStep() ? blockText(selectedStep()) : null,
+        dashboard: dashQuery,
+      },
+    }).catch(() => {});
+  ws.addChangeListener((e) => {
+    if (e.type === Blockly.Events.SELECTED) reportGui();
+  });
+  async function setView(mode, run) {
+    const until = async (ok) => {
+      for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 50));
+    };
+    if (mode === 'code') {
+      if ($('#code-view').hidden) $('#code').click();
+      await until(() => !$('#code-view').hidden);
+      return;
+    }
+    if (!$('#code-view').hidden) {
+      $('#code').click();
+      await until(() => $('#code-view').hidden);
+    }
+    const want = mode === 'blocks' ? 'off' : mode === 'log-templates' ? 'template' : 'resolved';
+    if (run !== undefined) logView.launch = run;
+    for (let i = 0; i < 3 && logView.mode !== want; i++) await logView.toggle();
+    if (want !== 'off') await logView.refresh();
+  }
+  function selectBlock(spec) {
+    const steps = ws.getAllBlocks(true).filter((b) => !b.outputConnection);
+    const nth = /^#(\d+)$/.exec(spec.trim());
+    const phraseSteps = steps.filter((b) => b.type === 'pb_phrase' || b.type === 'pb_step');
+    const b = nth
+      ? phraseSteps[Number(nth[1]) - 1]
+      : (steps.find((x) => blockText(x) === spec) ??
+        steps.find((x) => blockText(x).toLowerCase().includes(spec.toLowerCase())));
+    if (!b) throw new Error(`no block says "${spec}"`);
+    if (Blockly.common?.setSelected) Blockly.common.setSelected(b);
+    else b.select?.();
+    ws.centerOnBlock(b.id);
+    const svg = b.getSvgRoot();
+    svg.classList.remove('pb-flash');
+    void svg.getBBox();
+    svg.classList.add('pb-flash');
+    return { block: blockText(b), type: b.type };
+  }
+  function showDashboard(query) {
+    dashQuery = query;
+    const p = new URLSearchParams({ t: window.PB?.token ?? '', ...query });
+    const src = `/dashboard/?${p}`;
+    $('#dash-frame').src = src;
+    $('#dash-open').onclick = () => window.open(src, '_blank', 'noopener');
+    $('#dash-panel').hidden = false;
+    return { shown: src.replace(/t=[^&]*&?/, '') };
+  }
+  $('#dash-close').onclick = () => {
+    $('#dash-panel').hidden = true;
+    dashQuery = null;
+    reportGui();
+  };
+  async function onGui(e) {
+    try {
+      let result = {};
+      if (e.action === 'open') {
+        await open(e.file);
+        result = { file: state.file };
+      } else if (e.action === 'view') {
+        if (!state.file && e.mode !== 'blocks') throw new Error('no spec is open: wb.open <file> first');
+        await setView(e.mode, e.run);
+        result = { view: viewNow() };
+      } else if (e.action === 'select') result = selectBlock(e.block);
+      else if (e.action === 'dashboard') {
+        if (e.close) $('#dash-close').click();
+        else result = showDashboard(e.query || {});
+      } else if (e.action === 'query') {
+        editQuery(e.q);
+        result = { query: e.q };
+        setTimeout(() => $('#query-check')?.click(), 300);
+      } else throw new Error(`unknown action ${e.action}`);
+      status(
+        `Agent: ${e.action}${e.file ? ` ${e.file}` : e.mode ? ` ${e.mode}` : e.block ? ` "${e.block}"` : ''}`,
+      );
+      await reportGui();
+      await call('wb.done', { id: e.id, ok: true, result });
+    } catch (err) {
+      await call('wb.done', { id: e.id, ok: false, err: err.message }).catch(() => {});
+    }
+  }
+  window.pbReportGui = reportGui;
+
   // ---- chat and live events ----
   const chat = window.pbApi.chat(document);
   events((e) => {
@@ -2325,6 +2437,7 @@
         drawPalette();
       }
     }
+    if (e.type === 'wb' && e.id) onGui(e);
     if (e.type === 'palette') {
       palette = e.palette || [];
       drawPalette();
