@@ -12,7 +12,7 @@ export async function signIn(page, user, password = 'x') {
   await pb('enter "{{user}}" into the "Name" Textbox');
 }
 
-export const checkout = flow('Check out', async (page, cart) => {});
+export const checkout = flow('Check out', async ({ cart, coupon, parent }) => {});
 
 defineStep('set the {theme} theme', {
   help: 'Pick a colour theme.',
@@ -34,7 +34,7 @@ test('the source reader finds steps, functions, flows and plain functions withou
   assert.equal(by.checkout.title, 'Check out');
   assert.deepEqual(
     by.checkout.params.map((p) => p.name),
-    ['page', 'cart'],
+    ['cart', 'coupon'],
   );
   const step = by['set the {theme} theme'];
   assert.equal(step.kind, 'step');
