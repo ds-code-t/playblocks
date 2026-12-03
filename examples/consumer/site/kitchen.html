@@ -40,6 +40,23 @@
   <p id="formOut"></p>
 </section>
 
+<section aria-label="States">
+  <h2>States and attributes</h2>
+  <label>Locked code <input name="locked" value="L-1" disabled></label>
+  <label>Account id <input name="acct" value="A-77" readonly></label>
+  <label>Postcode <input name="postcode" required placeholder="e.g. 85001"></label>
+  <label>Empty box <input name="emptyBox"></label>
+  <button type="button" disabled>Archive</button>
+  <button type="button" aria-expanded="false" aria-controls="more" onclick="const m = document.getElementById('more'); m.hidden = !m.hidden; this.setAttribute('aria-expanded', String(!m.hidden))">More details</button>
+  <div id="more" hidden>Extra details</div>
+  <ul role="listbox" aria-label="Plans">
+    <li role="option" aria-selected="true">Basic</li>
+    <li role="option" aria-selected="false">Pro</li>
+  </ul>
+  <a href="#top" title="Back to the top" data-kind="nav" class="link small">Top</a>
+  <p style="display:none">Invisible note</p>
+</section>
+
 <section aria-label="Custom dropdown">
   <h2>Custom dropdown</h2>
   <button type="button" role="combobox" aria-label="Fruit" aria-expanded="false" aria-controls="fruits" id="fruit"

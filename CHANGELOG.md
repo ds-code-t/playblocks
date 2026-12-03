@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The page as data carries each element's tag and attributes (`{{page: elements[name="Top"].attributes.title}}`); the demo project gains `13-states.spec.ts` (every check state, attributes read off the page and from `get`).
+
 - Phase 40: the HCR gains PB-HCR-41 to 53 (moving, sizing and popping out the panel; PlayBlocks' UI never reaching the page; responsiveness; the magnifier; the palette; the pretend cursor; "Do it for me"; the agent showing the person specs, runs, the dashboard and queries while they talk; the consumer-project regression), with the automated tests that cover each; full regression locally and in CI.
 
 - Phase 39 (the consumer project as the regression): a kitchen-sink page (`site/kitchen.html`) and tests for every kind of control; REST and SOAP services served by the same test server and called through calls stored as data; nested flows (`flows/checkout.ts`) and nested groups; four workers sharing one server that Playwright starts once. The Textbox category also matches number fields (spinbutton), and new Spinbutton and Number field categories.

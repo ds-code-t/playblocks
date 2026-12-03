@@ -11,6 +11,9 @@ export interface ElementData {
   name: string;
   text: string;
   value?: string;
+  /** The element's tag and its own attributes (PlayBlocks' capture marks left out). */
+  tag: string;
+  attributes: Record<string, string>;
   /** Each state is also a true field (`elements[checked].name`). */
   states: string[];
   level: string;
@@ -31,6 +34,18 @@ export interface SnapshotData {
   tree: ElementData[];
 }
 
+/** An element's own attributes, without the marks PlayBlocks' capture writes (data-pb-*). */
+function attributesOf(n: SNode): Record<string, string> {
+  const out: Record<string, string> = {};
+  const el = n.el as Element | undefined;
+  if (!el?.getAttributeNames) return out;
+  for (const k of el.getAttributeNames()) {
+    if (k.startsWith('data-pb-')) continue;
+    out[k] = String(el.getAttribute(k) ?? '').slice(0, 500);
+  }
+  return out;
+}
+
 /** The snapshot's elements as plain JSON-ready data (no DOM objects). */
 export function snapshotData(snap: Snapshot): SnapshotData {
   const made = new Map<string, ElementData>();
@@ -42,6 +57,8 @@ export function snapshotData(snap: Snapshot): SnapshotData {
       role: n.role,
       name: n.name,
       text: n.text,
+      tag: n.tag,
+      attributes: attributesOf(n),
       states: [...n.states],
       level: n.level,
       depth: n.depth,

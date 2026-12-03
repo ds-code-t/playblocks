@@ -18,6 +18,7 @@ on every line that shows something new. All of it runs green in PlayBlocks' own 
 | `tests/10-kitchen-sink.spec.ts` | every kind of control on one page (`site/kitchen.html`): form controls, uploads, rich text, a custom dropdown, tables, alerts, confirms and a modal, frames, shadow DOM, page tabs and browser tabs, loading, drag and drop, hover |
 | `tests/11-service-calls.spec.ts` | REST and SOAP calls stored as data (`data/calls/`) against the same test server, a call from code, SQLite, a slow service |
 | `tests/12-nested.spec.ts` | flows inside flows (`flows/checkout.ts`), a flow run by a sentence, named steps inside a named group, nested describes and `test.step` groups |
+| `tests/13-states.spec.ts` | every state a check can test (disabled, read-only, editable, required, empty, hidden, expanded, collapsed, selected, focused) and attributes read off the page (`{{page: ...}}`, `get`) |
 | `tests/9-tables-and-rows.spec.ts` | `table()` (blank cells, null, header down the side), `longText()` and its settings, `eachRow` (a test per row), values for one step (`with`); the suite in `data/suites/smoke.yaml` (`npx playblocks suite.run smoke`) |
 
 The data lives in `data/` (a folder per kind: `users/`, `apps/`, `catalog/`, `calls/`, `suites/`; YAML, JSON and TypeScript files such as `data/plans.ts`), and the
