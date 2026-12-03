@@ -2193,19 +2193,81 @@
     Blockly.svgResize(ws);
     status('Code applied to blocks (save to write the file)');
   });
+  // Breakpoints (Dan, 2026-12-03, locked): "Pause here" on a step marks it (red outline); a
+  // Workbench run stops before it with the page open. Never saved in the test file.
+  const breakpoints = new Set();
+  const testOf = (b) => {
+    for (let p = b; p; p = p.getSurroundParent()) if (p.type === 'pb_test') return p.getFieldValue('TITLE');
+    return undefined;
+  };
+  const markBreak = (b) => b.getSvgRoot?.()?.classList.toggle('pb-breakpoint', breakpoints.has(b.id));
+  Blockly.ContextMenuRegistry.registry.register({
+    id: 'pb_breakpoint',
+    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+    displayText: (s) => (breakpoints.has(s.block.id) ? 'Remove the pause' : 'Pause here'),
+    preconditionFn: (s) =>
+      ['pb_phrase', 'pb_step', 'pb_run'].includes(s.block?.type) ? 'enabled' : 'hidden',
+    callback: (s) => {
+      if (breakpoints.has(s.block.id)) breakpoints.delete(s.block.id);
+      else breakpoints.add(s.block.id);
+      markBreak(s.block);
+    },
+    weight: 1,
+  });
+  window.pbBreakpoints = breakpoints;
+  const breakList = () =>
+    [...breakpoints]
+      .map((id) => ws.getBlockById(id))
+      .filter(Boolean)
+      .map((b) => ({ sentence: logView.sentenceOf(b), ...(testOf(b) ? { test: testOf(b) } : {}) }));
+  for (const [id, action] of [
+    ['#pause-continue', 'continue'],
+    ['#pause-step', 'step'],
+    ['#pause-stop', 'stop'],
+  ])
+    $(id).addEventListener('click', async () => {
+      $('#pause-bar').hidden = true;
+      await call('pause.resume', { action });
+    });
+  const watchPause = async () => {
+    try {
+      const [p] = await call('pause.state', {});
+      if (!p) {
+        $('#pause-bar').hidden = true;
+        return;
+      }
+      $('#pause-where').textContent = `Paused before: ${p.sentence}${p.test ? ` (in "${p.test}")` : ''}`;
+      $('#pause-bar').hidden = false;
+      const hit = logView.stepBlocks().find(({ b }) => logView.sentenceOf(b) === p.sentence);
+      if (hit) {
+        if (Blockly.common?.setSelected) Blockly.common.setSelected(hit.b);
+        ws.centerOnBlock(hit.b.id);
+      }
+    } catch {}
+  };
+
   $('#run').addEventListener('click', async () => {
     status(`Running ${state.file}…`);
     // While the run goes, the log view follows it: each step lights up as it runs.
     const timer = setInterval(() => logView.live(), 1500);
+    const pauses = setInterval(watchPause, 500);
     try {
       // Rows to run (Dan, 2026-12-03, locked): only those rows of table-driven tests.
       const rows = $('#run-rows').value.trim();
-      const [r] = await call('test', { files: [state.file], stream: false, ...(rows ? { rows } : {}) });
+      const bps = breakList();
+      const [r] = await call('test', {
+        files: [state.file],
+        stream: false,
+        ...(rows ? { rows } : {}),
+        ...(bps.length ? { breakpoints: JSON.stringify(bps) } : {}),
+      });
       status(`${r.passed} passed, ${r.failed} failed (${r.ms} ms)`);
     } catch (e) {
       status(e.message, true);
     } finally {
       clearInterval(timer);
+      clearInterval(pauses);
+      $('#pause-bar').hidden = true;
       if (logView.mode !== 'off') await logView.refresh();
     }
   });

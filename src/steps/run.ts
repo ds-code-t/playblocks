@@ -67,6 +67,7 @@ import { parseKeys } from './keys.ts';
 import { afterTest } from './pacing.ts';
 import { inScreen, screenElement } from './screen.ts';
 import { freezeForStep } from './frozen.ts';
+import { maybePause } from './breakpoints.ts';
 import './convert.ts';
 import { watchPage, watchStep } from './watching.ts';
 import { isPathRef, loadFlows, pathTarget, runTestByPath } from './flows.ts';
@@ -2541,6 +2542,8 @@ export async function pb(
   const ti = info();
   const ctx = await newCtx(opts, ti, plan.actions[0]);
   ctx.sentence = sentence;
+  // A Workbench run may stop here first (a breakpoint, or stepping).
+  await maybePause(sentence, ti, ctx.page);
   if (opts.reuse === 'run') {
     if (!opts.name)
       throw new PbError('E_INPUT', 'reuse needs a named step', {

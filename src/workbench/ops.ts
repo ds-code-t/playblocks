@@ -616,6 +616,38 @@ export const flowsTests = defineOp({
   },
 });
 
+/** Where a Workbench run is paused at a breakpoint (Dan, 2026-12-03, locked), or null. */
+export const pauseState = defineOp({
+  name: 'pause.state',
+  summary: 'Where the running test is paused at a breakpoint, or null',
+  tags: SPEC_READ,
+  params: {},
+  run(_i: Record<string, never>, ctx) {
+    const f = join(ctx.cwd, '.playblocks', 'paused.json');
+    if (!existsSync(f)) return null;
+    try {
+      return JSON.parse(readFileSync(f, 'utf8'));
+    } catch {
+      return null;
+    }
+  },
+});
+
+/** Go on from a breakpoint: continue, step (stop at the next step) or stop the test. */
+export const pauseResume = defineOp({
+  name: 'pause.resume',
+  summary: 'Go on from a breakpoint: continue, step (to the next step), or stop the test',
+  tags: SPEC_WRITE,
+  params: { action: { type: 'string', required: true, pos: 0, desc: 'continue, step or stop' } },
+  run(i: { action: string }, ctx) {
+    if (!['continue', 'step', 'stop'].includes(i.action))
+      throw new PbError('E_INPUT', `"${i.action}" is not continue, step or stop`);
+    mkdirSync(join(ctx.cwd, '.playblocks'), { recursive: true });
+    writeFileSync(join(ctx.cwd, '.playblocks', 'resume.json'), JSON.stringify({ action: i.action }));
+    return { action: i.action };
+  },
+});
+
 export const specEmit = defineOp({
   name: 'spec.emit',
   summary: 'Turn blocks into spec text without saving',
@@ -1488,6 +1520,8 @@ export const ops: OpDef[] = [
   runsLog,
   flowsMap,
   flowsTests,
+  pauseState,
+  pauseResume,
   chatPerson,
   chatShare,
   chatOpen,

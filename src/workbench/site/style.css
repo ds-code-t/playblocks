@@ -675,3 +675,20 @@ table.settings td.muted {
   fill: #8a8f98 !important;
   font-style: italic;
 }
+
+/* Breakpoints (Dan, 2026-12-03): a red outline on a block the Workbench run stops before. */
+.pb-breakpoint > .blocklyPath {
+  stroke: #c62828 !important;
+  stroke-width: 3px !important;
+}
+#pause-bar {
+  padding: 8px 16px;
+  background: #fff4e5;
+  border-bottom: 1px solid #f0b46c;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#pause-bar[hidden] {
+  display: none;
+}

@@ -29,6 +29,10 @@ export const testRun = defineOp({
       type: 'string',
       desc: 'only these rows of table-driven tests, counted from 1: "1 2 5 7-11" (sets PLAYBLOCKS_ROWS)',
     },
+    breakpoints: {
+      type: 'string',
+      desc: 'Workbench runs: steps to stop before, as JSON [{"sentence": "...", "test": "..."}] (sets PLAYBLOCKS_BREAKPOINTS)',
+    },
   },
   run(
     i: {
@@ -39,14 +43,19 @@ export const testRun = defineOp({
       workers?: number;
       stream?: boolean;
       rows?: string;
+      breakpoints?: string;
     },
     ctx,
   ) {
-    const { rows, ...rest } = i;
+    const { rows, breakpoints, ...rest } = i;
     return runTests(
       ctx.cwd,
       { ...rest, stream: i.stream ?? (ctx.surface === 'agent' && !!process.stdout.isTTY) },
-      rows ? { ...process.env, PLAYBLOCKS_ROWS: rows } : process.env,
+      {
+        ...process.env,
+        ...(rows ? { PLAYBLOCKS_ROWS: rows } : {}),
+        ...(breakpoints ? { PLAYBLOCKS_BREAKPOINTS: breakpoints } : {}),
+      },
     );
   },
 });
