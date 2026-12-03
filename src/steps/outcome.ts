@@ -22,6 +22,8 @@ interface Outcome {
   soft: number;
   hard?: Error;
   walking: boolean;
+  /** "end the test here": every later PlayBlocks step is skipped and the test passes. */
+  ended?: string;
 }
 
 const outcomes = new WeakMap<object, Outcome>();
@@ -81,6 +83,7 @@ export function softly<T>(fn: () => Promise<T>): Promise<T> {
 /** Whether a step should be skipped now (a hard failure earlier inside walk(), outside a group). */
 export function skipping(): boolean {
   const o = outcome();
+  if (o.ended !== undefined) return true;
   return !!o.hard && o.walking && !groupZone.getStore();
 }
 
@@ -262,4 +265,10 @@ export async function log(
 /** "True when ... works": true unless it throws; the error is suppressed, as a try. */
 export async function works(fn: () => Promise<unknown>): Promise<boolean> {
   return (await guarded('ignore', fn)).ok;
+}
+
+/** End the test here, as passed (Phase 52): the later PlayBlocks steps are skipped and recorded so. */
+export function endTest(why = ''): void {
+  outcome().ended = why;
+  recordEvent({ type: 'log', msg: `the test ends here${why ? `: ${why}` : ''}`, level: 'info' });
 }

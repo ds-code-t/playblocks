@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { TIME_FUNCTIONS } from './times.ts';
 import { resolve as resolvePath } from 'node:path';
 import { test as base } from '@playwright/test';
 import {
@@ -482,6 +483,11 @@ const asList = (v: unknown): unknown[] => (Array.isArray(v) ? [...v] : v === und
     jsonText: (x) => JSON.stringify(x === undefined ? null : x),
   };
   for (const [name, fn] of Object.entries(fns)) registerQueryFunction(name, { fn });
+  // Dates and times (Phase 52).
+  for (const [name, [fn, help]] of Object.entries(TIME_FUNCTIONS)) {
+    registerQueryFunction(name, { fn });
+    FUNCTION_HELP[name] = help;
+  }
 }
 
 /** Add a function for templates, used as $name(...): registerFunction('slug', (a) => ...). */

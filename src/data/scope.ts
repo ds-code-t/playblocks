@@ -121,6 +121,14 @@ export class Scope {
     return out;
   }
 
+  /** Forget a name here, with its history; true when it was here. */
+  forget(key: string): boolean {
+    if (this.#readonly) return false;
+    const had = this.values.delete(key);
+    this.history.delete(key);
+    return had;
+  }
+
   child(kind: ScopeKind, name: string): Scope {
     return new Scope(kind, name, this);
   }

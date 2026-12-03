@@ -48,6 +48,8 @@ export type Verb =
   | 'network'
   | 'clock'
   | 'download'
+  | 'end'
+  | 'forget'
   | 'if'
   | 'elseif'
   | 'else'
@@ -174,6 +176,10 @@ export interface StepAction {
   status?: number;
   /** The clock (Phase 52): set it to a time (fixed), pause it at a time, move it forward, or let it run. */
   clock?: 'set' | 'pause' | 'forward' | 'resume';
+  /** end: "end the test here" (passed) or "fail the test" (with a message). */
+  outcome?: 'pass' | 'fail';
+  /** attach a new file "notes.txt" with "...": the file is made first, with this text. */
+  newFile?: boolean;
   /** run ... in the background: start it and move straight on (Dan, 2026-12-03). */
   background?: boolean;
   /** wait until the "X" step has finished / is running / has passed / has failed. */
@@ -1417,6 +1423,33 @@ function parseAction(raw: string): StepAction {
   if ((m = /^scroll\s+(?:to\s+)?(.+)$/i.exec(s))) return { verb: 'scroll', target: target(m[1]) };
   if ((m = /^drag\s+(.+?)\s+(?:to|onto)\s+(.+)$/i.exec(s)))
     return { verb: 'drag', target: target(m[1]), to: target(m[2]) };
+  // Ending the test, forgetting saved values, and a file made on the spot (Phase 52).
+  if ((m = new RegExp(`^end\\s+the\\s+test(?:\\s+here)?(?:\\s+because\\s+${QV})?$`, 'i').exec(s)))
+    return {
+      verb: 'end',
+      outcome: 'pass',
+      ...(m[1] !== undefined || m[2] !== undefined || m[3] !== undefined ? { value: qv(m, 1) } : {}),
+    };
+  if ((m = new RegExp(`^fail\\s+the\\s+test(?:\\s+with\\s+${QV})?$`, 'i').exec(s)))
+    return {
+      verb: 'end',
+      outcome: 'fail',
+      ...(m[1] !== undefined || m[2] !== undefined || m[3] !== undefined ? { value: qv(m, 1) } : {}),
+    };
+  if ((m = new RegExp(`^forget\\s+(?:the\\s+saved\\s+)?${QV}((?:\\s*,\\s*${QV})*)$`, 'i').exec(s))) {
+    const names = [
+      qv(m, 1),
+      ...[...(m[4] ?? '').matchAll(new RegExp(QV, 'g'))].map((x) => unq(x[1] ?? x[2] ?? x[3] ?? '')),
+    ];
+    return { verb: 'forget', values: names };
+  }
+  if (
+    (m = new RegExp(
+      `^(?:attach|upload)\\s+a\\s+new\\s+file\\s+${QV}\\s+with\\s+${QV}\\s+to\\s+(.+)$`,
+      'i',
+    ).exec(s))
+  )
+    return { verb: 'attach', newFile: true, value: qv(m, 1), input: qv(m, 4), target: target(m[7]) };
   if ((m = new RegExp(`^(?:attach|upload)\\s+${QV}\\s+to\\s+(.+)$`, 'i').exec(s)))
     return { verb: 'attach', value: qv(m, 1), target: target(m[4]) };
   if (
@@ -1853,6 +1886,12 @@ export function writeAction(a: StepAction): string {
         return `${a.clock === 'set' ? 'set the clock to' : 'pause the clock at'} ${V(a.value)}`;
       case 'download':
         return 'wait for the download';
+      case 'end':
+        return a.outcome === 'fail'
+          ? `fail the test${a.value !== undefined ? ` with ${V(a.value)}` : ''}`
+          : `end the test here${a.value !== undefined ? ` because ${V(a.value)}` : ''}`;
+      case 'forget':
+        return `forget ${(a.values ?? []).map(V).join(', ')}`;
       case 'mouse':
         if (a.mouse === 'down') return `press the mouse on ${T(a.target)}`;
         if (a.mouse === 'up') return `release the mouse${a.target ? ` on ${T(a.target)}` : ''}`;
@@ -1885,6 +1924,7 @@ export function writeAction(a: StepAction): string {
       case 'drag':
         return a.by ? `drag ${T(a.target)} by ${a.by.x}, ${a.by.y}` : `drag ${T(a.target)} to ${T(a.to)}`;
       case 'attach':
+        if (a.newFile) return `attach a new file ${V(a.value)} with ${V(a.input)} to ${T(a.target)}`;
         return `attach ${V(a.value)} to ${T(a.target)}`;
       case 'wait':
         if (a.stepState)
@@ -2218,6 +2258,10 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'clock', example: 'move the clock forward 2 minutes' },
   { verb: 'clock', example: 'let the clock run' },
   { verb: 'download', example: 'wait for the download' },
+  { verb: 'end', example: 'end the test here because "the feature is off"' },
+  { verb: 'end', example: 'fail the test with "the order was not created"' },
+  { verb: 'forget', example: 'forget "token", "orderId"' },
+  { verb: 'attach', example: 'attach a new file "notes.txt" with "{{notes}}" to the "Upload" Button' },
   { verb: 'select', example: 'select "Red", "Blue" from the "Colors" Listbox' },
   { verb: 'wait', example: 'wait for the "Loading" Text to disappear' },
   { verb: 'wait', example: 'wait up to 2 minutes for the "Report" Link' },
@@ -2348,6 +2392,8 @@ export const VERB_HELP: Record<string, string> = {
     "Answer the page's requests with a value or a status, block them, go offline, or wait for a request.",
   clock: "Control the page's clock: set it to a time, pause it, move it forward, let it run.",
   download: 'Wait for the download the phrase before starts, and keep the file.',
+  end: 'End the test here as passed (later steps are skipped), or fail it with a message.',
+  forget: 'Forget saved values: the names are gone from the test (and its history).',
   screenshot:
     'Take a screenshot with a caption; the captioned screenshots of a run make its illustrated report.',
   assert: 'Check something: an element state, a text, or two values compared.',

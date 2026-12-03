@@ -8,6 +8,8 @@ export interface DataHandle {
   /** Like get, but throws E_NOT_FOUND with the visible keys as candidates. */
   require<T = unknown>(path: string): T;
   has(path: string): boolean;
+  /** Forget a saved name in every step scope up to the test (not run or worker values). */
+  forget(key: string): boolean;
   /** Set a value in the innermost scope (current step, else test). */
   set(key: string, value: unknown): void;
   /** Every visible value, innermost wins. */
@@ -39,6 +41,16 @@ export const data: DataHandle = {
     return s.get(path) as never;
   },
   has: (path) => currentScope().has(path),
+  forget: (key) => {
+    let gone = false;
+    for (
+      let s: Scope | undefined = currentScope();
+      s && (s.kind === 'step' || s.kind === 'test');
+      s = s.parent
+    )
+      gone = s.forget(key) || gone;
+    return gone;
+  },
   set: (key, value) => currentScope().set(key, value),
   all: () => currentScope().all(),
   get scope() {

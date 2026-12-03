@@ -12,6 +12,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { loadBlocks } from './blocks.ts';
 import {
   currentIt,
+  endTest,
   guarded,
   hardFail,
   type IfItFails,
@@ -1654,7 +1655,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   }
   if (
     !ctx.page &&
-    !['open', 'log', 'save', 'run', 'custom', 'switch', 'call', 'return'].includes(a.verb) &&
+    !['open', 'log', 'save', 'run', 'custom', 'switch', 'call', 'return', 'end', 'forget'].includes(a.verb) &&
     !(a.verb === 'get' && !a.get?.from?.target) &&
     // Waiting on a step's status needs no page.
     !(a.verb === 'wait' && a.stepState) &&
@@ -1910,6 +1911,14 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       return runMouse(a, ctx);
     case 'network':
       return runNetwork(a, ctx);
+    case 'end':
+      if (a.outcome === 'fail')
+        throw new PbError('E_ASSERT', a.value !== undefined ? text(a.value) : 'the test failed on purpose');
+      endTest(a.value !== undefined ? text(a.value) : '');
+      return;
+    case 'forget':
+      for (const n of a.values ?? []) data.forget(text(n));
+      return;
     case 'clock':
       return runClock(a, ctx);
     case 'download':
@@ -2057,8 +2066,22 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         const to = await targetOf(a.to!, ctx);
         return l.dragTo(to, { timeout });
       }
-      case 'attach':
+      case 'attach': {
+        if (a.newFile) {
+          // A file made on the spot, in the test's output folder (or .playblocks/files outside a test).
+          const name = text(a.value);
+          const file = info()?.outputPath('files', name) ?? join(process.cwd(), '.playblocks', 'files', name);
+          mkdirSync(join(file, '..'), { recursive: true });
+          const body = resolve(a.input ?? '');
+          writeFileSync(
+            file,
+            typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body, null, 2),
+          );
+          await l.setInputFiles(file, { timeout });
+          return { name, file };
+        }
         return l.setInputFiles(text(a.value), { timeout });
+      }
       case 'save': {
         const v = await l.evaluate((e) => {
           const el = e as HTMLInputElement;
