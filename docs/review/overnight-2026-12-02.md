@@ -320,6 +320,8 @@ Built 2026-12-02 evening per Dan ("fully implement everything we already discuss
   - The principle, as for every option above: the basics are what a block shows; rare options live in a settings menu nobody has to open.
 - **A raw JSONata pill: locked (Dan, voice).** The escape hatch: the pill passes its text to JSONata exactly as written, with no automatic backticks, no position shorthand and no path reading. In typed text a reference that starts with `(` or `$` already reads this way; the pill makes it obvious in blocks.
 
+- **Suites: locked (Dan, voice).** A suite is a list of tests picked by name, tag or folder. Running it starts each test as its own clean Playwright test, recorded on the dashboard exactly as if it were run alone, grouped under the suite's run. Unlike calling a flow, which runs as steps inside one test.
+
 ### Research assignment (Dan, voice, 2026-12-02 22:39), to report after the next build
 
 Deep, focused research on pickleball's reusable and special steps, as ideas only (pickleball's code is a mess; import the ideas, not the complexity), proposed as decoupled Blockly blocks in business language:
@@ -327,4 +329,5 @@ Deep, focused research on pickleball's reusable and special steps, as ideas only
 - waits: for an element to appear, for one to disappear (the "loading" category: spinners, progress bars, anything marked as loading), chains of waits ("until this or that"), timeouts;
 - chaining and conditionals between phrases, and anything unusual not listed here;
 - lists of elements: "check whether this, this or this is displayed", getting several lists at once.
+- added by Dan (voice, 22:42): running tests from other tests beyond the locked suite: several tests at the same time, in sequence, or one waiting for another to finish; which blocks that needs.
 Output: a short write-up of what pickleball had, what PlayBlocks already covers, and proposed blocks and sentences, for a final pass with Dan.
