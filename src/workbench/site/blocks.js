@@ -214,7 +214,7 @@ window.pbBlocks = (() => {
     pb_group:
       'A named step (test.step) that holds other steps; it shows as one step in the report. Boxed: errors point here.',
     pb_flow: 'A flow: a named, reusable set of steps with parameters.',
-    pb_loop: 'Repeat the steps inside.',
+    pb_loop: 'A JavaScript loop (for / while) around the steps inside.',
     pb_if: 'Run the steps inside only when the condition holds; else the other ones.',
     pb_data: 'A value written in the spec (JSON, XML or YAML): right-click to edit it.',
     pb_log:
@@ -1090,6 +1090,75 @@ window.pbBlocks = (() => {
   // ---- calls to the project's own functions (new call 2) ----
   // A plain block titled with the function name; its parameters, read from the definition's
   // source, are argument pills. A function the Workbench can't find keeps one arguments field.
+  // ---- the repeat block (Dan, 2026-12-03, locked) ----
+  // One C-shaped block. Its slot takes a number (counted down) or a while / until condition, and
+  // sits at the top (checked before each pass) or the bottom (checked after each pass): the flip
+  // moves the slot row itself. The steps inside read the pass number as {{pass}}.
+  B.Blocks.pb_repeat = {
+    init() {
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setColour(COLORS.loop);
+      this.setTooltip(
+        'Repeat the steps inside: a number of times (counted down, it ends at zero), or while / until a condition holds. ' +
+          'Checked at the top, before each pass, or at the bottom, after each pass (so the steps run once first). ' +
+          'Inside, {{pass}} is the pass number. Running out of the safety limit is an error.',
+      );
+      this.appendStatementInput('BODY');
+      this.addSlot_(false, 'times', '3');
+    },
+    addSlot_(bottom, mode, value) {
+      if (this.getInput('SLOT')) this.removeInput('SLOT');
+      const row = this.appendDummyInput('SLOT')
+        .appendField(bottom ? 'repeat again' : 'repeat')
+        .appendField(
+          new B.FieldDropdown(
+            [
+              ['times', 'times'],
+              ['while', 'while'],
+              ['until', 'until'],
+            ],
+            (v) => {
+              this.setFieldValue(v === 'times' ? '3' : '\'the "Next" Button is enabled\'', 'VALUE');
+              return v;
+            },
+          ),
+          'MODE',
+        )
+        .appendField(new B.FieldTextInput(value), 'VALUE')
+        .appendField(
+          new B.FieldDropdown(
+            [
+              ['checked at the top', 'top'],
+              ['checked at the bottom', 'bottom'],
+            ],
+            (v) => {
+              const want = v === 'bottom';
+              if (want !== this.bottom_)
+                setTimeout(() =>
+                  this.addSlot_(want, this.getFieldValue('MODE'), this.getFieldValue('VALUE')),
+                );
+              return v;
+            },
+          ),
+          'AT',
+        );
+      this.bottom_ = bottom;
+      this.setFieldValue(mode, 'MODE');
+      this.setFieldValue(bottom ? 'bottom' : 'top', 'AT');
+      if (!bottom) this.moveInputBefore('SLOT', 'BODY');
+      if (this.rendered) this.render();
+      return row;
+    },
+    saveExtraState() {
+      return { bottom: !!this.bottom_ };
+    },
+    loadExtraState(st) {
+      if (!!st.bottom !== !!this.bottom_)
+        this.addSlot_(!!st.bottom, this.getFieldValue('MODE'), this.getFieldValue('VALUE'));
+    },
+  };
+
   B.Blocks.pb_call = {
     init() {
       this.params_ = null;
@@ -1278,6 +1347,13 @@ window.pbBlocks = (() => {
         extra.hasElse = !!m.else;
         break;
       }
+      case 'repeat':
+        b.addSlot_(!!m.bottom, m.slot, m.value);
+        if (m.counter) extra.counter = m.counter;
+        if (m.extra) extra.extra = m.extra;
+        if (m.params) extra.params = m.params;
+        if (m.saveAs) extra.saveAs = m.saveAs;
+        break;
       case 'log':
         b.setFieldValue(m.message, 'MESSAGE');
         b.setFieldValue(m.done ?? '', 'DONE');
@@ -1401,6 +1477,18 @@ window.pbBlocks = (() => {
         });
       case 'pb_loop':
         return keep({ kind: 'loop', keyword: f('KEYWORD'), head_: f('HEAD'), body: body() });
+      case 'pb_repeat':
+        return keep({
+          kind: 'repeat',
+          slot: f('MODE'),
+          value: f('VALUE'),
+          ...(b.bottom_ ? { bottom: true } : {}),
+          ...(d.counter ? { counter: d.counter } : {}),
+          ...(d.extra ? { extra: d.extra } : {}),
+          ...(d.params ? { params: d.params } : {}),
+          ...(d.saveAs ? { saveAs: d.saveAs } : {}),
+          body: body(),
+        });
       case 'pb_log':
         return keep({
           kind: 'log',
@@ -1733,6 +1821,7 @@ window.pbBlocks = (() => {
       'pb_describe',
       'pb_flow',
       'pb_call',
+      'pb_repeat',
       'pb_loop',
       'pb_if',
       'pb_log',

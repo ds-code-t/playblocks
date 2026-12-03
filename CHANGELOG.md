@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Phase 43 (repeat, waits and combined elements): `repeat()` and the Workbench's repeat block (a number counted down, or while / until; the slot at the top or the bottom, flipped in the block; `{{pass}}`; a safety limit that throws); `wait for ... or 20 seconds` ends on either without failing; element pills joined by `or` (watched at once, the first ready wins) or `and` (each in order); the chained joiner `;`. The demo project gains `15-repeat-and-waits.spec.ts`; new e2e test `src/workbench/blocks43.e2e.ts`.
+
 - Phase 42 (true and false): inline ifs in a sentence with `else if` and `else` (`otherwise`); the false-values rule is the default wherever a value is read as true or false, and new if blocks start on "is true"; a value carries its own rule with `$truthy`, `$hasValue`, `$hasNoValue` or `$asWritten` (the pill editor's "True or false" choice). The demo project gains `14-conditions.spec.ts`.
 
 - Phase 41 (flows; breaking): `component()` is now `flow()`, everywhere (code, Workbench, docs), with no alias. A flow is sealed: it declares `defaults`, takes one map of named values from its caller (`checkout({ name: 'Ada' })`, `run "Checkout" with {{buyer}}`), and sees nothing else of the caller's except through `parent` (`parent.get(key)`, `{{parent: key}}`). A `page` or `user` in the map is used by the flow's steps. The page is no longer a positional argument. The Workbench's run block shows a pill per key of a flow's map. Research write-ups: `docs/research/pickleball-features.md` (pickleball functionality PlayBlocks lacks) and `docs/research/screen-blocks.md` (steps written on a frozen copy of the page).

@@ -1,0 +1,130 @@
+// The repeat block (Dan, 2026-12-03, locked): one container that runs its steps again and again.
+// Its slot takes a number (counted down: it is decremented each time it is reached and the loop
+// ends at zero) or a while / until condition. The slot sits at the top (checked before each pass)
+// or the bottom (checked after each pass, so the steps run once before the first check). Every
+// pass gives its steps a counter (the pass number, from 1). A safety limit (passes and time) makes
+// a condition that never comes true an error instead of an endless loop: running out always throws.
+import { data, step } from '../data/index.ts';
+import { PbError } from '../registry/index.ts';
+import { resolve, truthy } from '../template/index.ts';
+import { pb } from './run.ts';
+
+/** A condition: a function (its value read by the false-values rule), a value ({{x}}), or a check phrase. */
+export type RepeatCondition = string | (() => unknown | Promise<unknown>);
+
+export interface RepeatOptions {
+  /** How many passes: a number, or a reference that gives one ("{{rows.count}}"). */
+  times?: number | string;
+  /** Run while this holds. */
+  while?: RepeatCondition;
+  /** Run until this holds. */
+  until?: RepeatCondition;
+  /** Where the slot is checked: top (before each pass, the default) or bottom (after each pass). */
+  check?: 'top' | 'bottom';
+  /** The name the pass number is saved under, for the steps inside (default "pass"). */
+  counter?: string;
+  /** Safety limit: the most passes (default 1000). */
+  max?: number;
+  /** Safety limit: the most time, in ms or as text ("5 minutes"; default 10 minutes). */
+  maxTime?: number | string;
+  /** The step title in the report (default: what the slot says). */
+  title?: string;
+}
+
+const MAX_PASSES = 1000;
+const MAX_TIME = 10 * 60_000;
+/** A condition check looks once, briefly, like an inline if's. */
+const LOOK_MS = 250;
+
+function ms(v: number | string | undefined, fallback: number): number {
+  if (v === undefined) return fallback;
+  if (typeof v === 'number') return v;
+  const m = /^\s*(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|secs?|seconds?|m|mins?|minutes?|h|hours?)?\s*$/i.exec(
+    v,
+  );
+  if (!m)
+    throw new PbError('E_INPUT', `can't read the time "${v}"`, {
+      fix: 'a number of ms, or "30 seconds", "5 minutes"',
+    });
+  const u = (m[2] ?? 'ms').toLowerCase();
+  const f = /^ms|^milli/.test(u) ? 1 : /^h/.test(u) ? 3_600_000 : /^m/.test(u) ? 60_000 : 1000;
+  return Number(m[1]) * f;
+}
+
+async function holds(c: RepeatCondition): Promise<boolean> {
+  if (typeof c === 'function') return truthy(await c());
+  const t = c.trim();
+  if (/^\{\{[\s\S]*\}\}$/.test(t)) return truthy(resolve(t));
+  return pb.test(t, { timeout: LOOK_MS });
+}
+
+function slotText(o: RepeatOptions): string {
+  const c = o.while ?? o.until;
+  const what =
+    o.times !== undefined
+      ? `${o.times} times`
+      : `${o.while !== undefined ? 'while' : 'until'} ${typeof c === 'function' ? 'the condition' : c}`;
+  return `repeat ${what}${o.check === 'bottom' ? ' (checked after each pass)' : ''}`;
+}
+
+/**
+ * Run fn again and again: repeat(3, fn), repeat({ while: 'the "Next" Button is enabled' }, fn),
+ * repeat({ until: () => done, check: 'bottom' }, fn). fn gets { pass } (from 1); the steps inside
+ * read it as {{pass}} (or the name in `counter`). Gives back how many passes ran.
+ */
+export async function repeat(
+  slot: number | string | RepeatOptions,
+  fn: (it: { pass: number }) => unknown | Promise<unknown>,
+): Promise<number> {
+  const o: RepeatOptions = typeof slot === 'object' ? slot : { times: slot };
+  const kinds = [o.times !== undefined, o.while !== undefined, o.until !== undefined].filter(Boolean).length;
+  if (kinds !== 1)
+    throw new PbError('E_INPUT', 'repeat takes one of: a number of times, while, or until', {
+      fix: "repeat(3, ...), repeat({ while: 'the \"Next\" Button is enabled' }, ...), repeat({ until: '{{done}}' }, ...)",
+    });
+  let left: number | undefined;
+  if (o.times !== undefined) {
+    const n = Number(typeof o.times === 'string' ? resolve(o.times) : o.times);
+    if (!Number.isFinite(n))
+      throw new PbError('E_INPUT', `repeat needs a number of times, got ${JSON.stringify(o.times)}`);
+    left = Math.floor(n);
+  }
+  const bottom = o.check === 'bottom';
+  const max = o.max ?? MAX_PASSES;
+  const until = Date.now() + ms(o.maxTime, MAX_TIME);
+  const counter = o.counter ?? 'pass';
+  const title = o.title ?? slotText(o);
+  // The slot: a number is decremented each time it is reached, and the loop ends at zero. At the
+  // top it is checked before the decrement (2 runs twice, 0 never); at the bottom after it (2 runs
+  // twice, 0 once).
+  const go = async (): Promise<boolean> => {
+    if (left !== undefined) {
+      if (bottom) return --left > 0;
+      if (left <= 0) return false;
+      left--;
+      return true;
+    }
+    return o.while !== undefined ? holds(o.while) : !(await holds(o.until!));
+  };
+  return step(title, async () => {
+    let pass = 0;
+    for (;;) {
+      if (!bottom && !(await go())) break;
+      if (pass >= max || Date.now() > until)
+        throw new PbError(
+          'E_TIMEOUT',
+          `${title} ran out: ${pass} passes${Date.now() > until ? ', out of time' : ''}`,
+          {
+            fix: 'raise max or maxTime in the repeat settings, or check the condition',
+          },
+        );
+      pass++;
+      // Passes share the repeat's own scope, so a value saved in one pass is seen by the next pass
+      // and by the condition; nothing leaks out to the caller once the repeat ends.
+      data.set(counter, pass);
+      await fn({ pass });
+      if (bottom && !(await go())) break;
+    }
+    return pass;
+  });
+}

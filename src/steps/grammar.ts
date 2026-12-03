@@ -145,6 +145,13 @@ export interface StepAction {
   /** wait up to N for ...: the time limit. */
   timeout?: number;
   gone?: boolean;
+  /**
+   * wait for ... or 20 seconds (Dan, 2026-12-03, locked): the wait ends when either happens and
+   * never fails; it gives back true when the thing happened, false when the time ran out.
+   */
+  orTime?: boolean;
+  /** Joined to the phrase before by the chained joiner (;): no pause, focus kept (Dan, 2026-12-03). */
+  chained?: boolean;
   /** wait for loading to finish */
   loading?: boolean;
   /** switch to: new, previous, or a titled Tab/Window (in target). */
@@ -705,6 +712,16 @@ export function splitWithJoins(sentence: string): { phrases: string[]; joins: st
     const rest = s.slice(i);
     // " _ " (an underscore with spaces around it) always ends a phrase: a separator for when two
     // phrases could run together. It is kept as the joiner, so the sentence is written back as typed.
+    // ";" is the chained joiner (Dan, 2026-12-03, locked): the next phrase runs at once, with no
+    // pause and focus kept where it is.
+    const chain = /^\s*;\s*/.exec(rest);
+    if (chain && cur.trim()) {
+      phrases.push(cur.trim());
+      joins.push(chain[0]);
+      cur = '';
+      i += chain[0].length;
+      continue;
+    }
     const sep = /^\s+_\s+/.exec(rest);
     if (sep && cur.trim()) {
       phrases.push(cur.trim());
@@ -819,6 +836,12 @@ const wordsOf = (verb: Verb) => VERBS.filter((v) => v.verb === verb).flatMap((v)
 export interface ListTarget {
   quantifier: 'all' | 'any';
   items: Target[];
+  /**
+   * Written as a combined pill (Dan, 2026-12-03, locked): "the "A" Button or the "B" Link" (any:
+   * every item is watched at once and the first one ready is used) or "... and ..." (all: each in
+   * order, straight after another).
+   */
+  joined?: 'or' | 'and';
 }
 
 function target(src: string): Target {
@@ -832,9 +855,65 @@ function target(src: string): Target {
       list: { quantifier: list[1].toLowerCase() as 'all', items },
     } as Target;
   }
+  // A combined pill: "the "A" Button or the "B" Link", "the "A" Box and the "B" Box".
+  const joined = splitJoined(t);
+  if (joined) {
+    const items = joined.parts.map((x) => target(x));
+    return {
+      ...(items[0] as Description),
+      list: { quantifier: joined.by === 'or' ? 'any' : 'all', items, joined: joined.by },
+    } as Target;
+  }
   // Optional parentheses around one element, for clarity: (the "Save" Button).
   if (/^\(([\s\S]*)\)$/.test(t) && !/^\(\/\//.test(t)) return target(t.slice(1, -1));
   return /^it$/i.test(t) ? { it: true } : parseDescription(t);
+}
+
+/**
+ * " or " / " and " between elements, outside quotes and brackets, where the next part starts an
+ * element (the, a, an, @name, it). Mixing or and and in one pill is an error (use all of / any of).
+ */
+function splitJoined(t: string): { by: 'or' | 'and'; parts: string[] } | undefined {
+  const parts: string[] = [];
+  const bys = new Set<string>();
+  let depth = 0;
+  let q = '';
+  let start = 0;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) {
+      if (c === '\\') i++;
+      else if (c === q || (q === '“' && c === '”')) q = '';
+      continue;
+    }
+    if (
+      c === '"' ||
+      c === '“' ||
+      c === '`' ||
+      ((c === "'" || c === '~') && /^$|[\s=(,]$/.test(t[i - 1] ?? ''))
+    ) {
+      q = c;
+      continue;
+    }
+    if ('([{'.includes(c)) depth++;
+    else if (')]}'.includes(c)) depth--;
+    else if (!depth && /\s/.test(c)) {
+      const m = /^\s+(or|and)\s+(?=(?:the|an?)\s|@|it\b)/i.exec(t.slice(i));
+      if (m) {
+        parts.push(t.slice(start, i).trim());
+        bys.add(m[1].toLowerCase());
+        i += m[0].length - 1;
+        start = i + 1;
+      }
+    }
+  }
+  if (!bys.size) return undefined;
+  parts.push(t.slice(start).trim());
+  if (bys.size > 1)
+    throw new PbError('E_INPUT', `"${t}" mixes "or" and "and"`, {
+      fix: 'use one joiner per pill, or all of (...) / any of (...) with parentheses',
+    });
+  return { by: [...bys][0] as 'or' | 'and', parts };
 }
 
 /** The list of a target written as "all of (...)" / "any of (...)", if it is one. */
@@ -1204,8 +1283,30 @@ function parseAction(raw: string): StepAction {
     return { verb: 'drag', target: target(m[1]), to: target(m[2]) };
   if ((m = new RegExp(`^(?:attach|upload)\\s+${QV}\\s+to\\s+(.+)$`, 'i').exec(s)))
     return { verb: 'attach', value: qv(m, 1), target: target(m[4]) };
-  if ((m = /^wait\s+for\s+(?:the\s+)?(?:page\s+)?loading\s+to\s+finish$/i.exec(s)))
-    return { verb: 'wait', loading: true };
+  if (
+    (m = new RegExp(
+      `^wait\\s+for\\s+(?:the\\s+)?(?:page\\s+)?loading\\s+to\\s+finish(?:\\s+or\\s+${DUR})?$`,
+      'i',
+    ).exec(s))
+  )
+    return {
+      verb: 'wait',
+      loading: true,
+      ...(m[1] ? { timeout: durationMs(m[1], m[2]), orTime: true } : {}),
+    };
+  if (
+    (m = new RegExp(
+      `^wait\\s+for\\s+(.+?)(\\s+to\\s+(?:disappear|be\\s+hidden|go\\s+away))?\\s+or\\s+${DUR}$`,
+      'i',
+    ).exec(s))
+  )
+    return {
+      verb: 'wait',
+      target: target(m[1]),
+      gone: !!m[2],
+      timeout: durationMs(m[3], m[4]),
+      orTime: true,
+    };
   if ((m = new RegExp(`^wait(?:\\s+for)?\\s+${DUR}$`, 'i').exec(s)))
     return { verb: 'wait', ms: durationMs(m[1], m[2]) };
   if (
@@ -1423,6 +1524,7 @@ const T = (x?: Target): string => {
   if (!x) return '';
   if ('it' in x) return 'it';
   const list = (x as { list?: ListTarget }).list;
+  if (list?.joined) return list.items.map((i) => T(i)).join(` ${list.joined} `);
   if (list) return `${list.quantifier} of (${list.items.map((i) => T(i)).join(', ')})`;
   return ORD(x);
 };
@@ -1609,8 +1711,9 @@ export function writeAction(a: StepAction): string {
       case 'attach':
         return `attach ${V(a.value)} to ${T(a.target)}`;
       case 'wait':
-        if (a.loading) return 'wait for loading to finish';
+        if (a.loading) return `wait for loading to finish${a.orTime ? ` or ${secs(a.timeout!)}` : ''}`;
         if (a.ms !== undefined) return `wait ${secs(a.ms)}`;
+        if (a.orTime) return `wait for ${T(a.target)}${a.gone ? ' to disappear' : ''} or ${secs(a.timeout!)}`;
         return `wait ${a.timeout ? `up to ${secs(a.timeout)} ` : ''}for ${T(a.target)}${a.gone ? ' to disappear' : ''}`;
       case 'switch':
         if (a.kind === 'browser')
@@ -1706,8 +1809,9 @@ export function writeSentence(actions: StepAction[], raw?: Plan['raw'], original
     const same = raw && original?.[i] && JSON.stringify(original[i]) === JSON.stringify(a);
     const text = same ? raw.phrases[i] : a.verb === 'custom' ? (raw?.phrases[i] ?? '') : writeAction(a);
     const prev = actions[i - 1]?.verb;
-    const join =
-      prev === 'else'
+    const join = a.chained
+      ? '; '
+      : prev === 'else'
         ? ' '
         : prev === 'context' || prev === 'if' || prev === 'elseif' || a.verb === 'else' || a.verb === 'elseif'
           ? ', '
@@ -1873,6 +1977,7 @@ function parseSealed(sentence: string): Plan {
     else if (/^(?:else|otherwise)$/i.test(raw)) a = { verb: 'else' };
     else if ((m = /^if\s+([\s\S]+)$/i.exec(raw))) a = { verb: 'if', ...parseCondition(m[1]) };
     else a = parsePhrase(raw);
+    if (i && /^\s*;\s*$/.test(joins[i - 1] ?? '')) a.chained = true;
     if (a.verb === 'if' && ++ifs > 1)
       throw new PbError('E_INPUT', `one "if" per sentence: "${sentence}"`, {
         fix: 'split it into two steps, or use the if block for ifs inside ifs',
@@ -1918,6 +2023,14 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'wait', example: 'wait for the "Loading" Text to disappear' },
   { verb: 'wait', example: 'wait up to 2 minutes for the "Report" Link' },
   { verb: 'wait', example: 'wait for loading to finish' },
+  { verb: 'wait', example: 'wait for the "Done" Text or 20 seconds' },
+  {
+    verb: 'hover',
+    example: 'hover over the "File" Menuitem; hover over the "Export" Menuitem; click the "PDF" Menuitem',
+  },
+  { verb: 'wait', example: 'wait for the "Saved" Text or the "Error" Text' },
+  { verb: 'click', example: 'click the "Accept" Button or the "OK" Button' },
+  { verb: 'check', example: 'check the "Gift wrap" Checkbox and the "Express" Checkbox' },
   { verb: 'switch', example: 'switch to the previous Tab' },
   { verb: 'switch', example: 'switch to the "Checkout" Tab' },
   { verb: 'open', example: 'open a new Browser' },

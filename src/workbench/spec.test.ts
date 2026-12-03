@@ -275,3 +275,39 @@ function id<T extends { a: number }>(x: T): T {
   assert.ok(out.includes('const re = /[)"}{]/g; // a regex with brackets and a quote'));
   assert.equal(out.replace('"Send"', '"Save"'), src);
 });
+
+test('repeat blocks: a number or a while / until slot, at the top or the bottom (Dan, 2026-12-03)', () => {
+  const src = `import { test, pb, repeat } from 'playblocks';
+
+test('r', async () => {
+  await repeat(3, async () => {
+    await pb('click the "Next" Button');
+  });
+  const n = await repeat({ until: 'the "Done" Text is visible', check: 'bottom', counter: 'round', max: 20 }, async ({ round }) => {
+    await pb('click the "More" Button');
+  });
+});
+`;
+  const m = parseSpec(src);
+  assert.equal(emitSpec(m), src);
+  const t = m.blocks.find((b) => b.kind === 'test') as Extract<Block, { kind: 'test' }>;
+  const [a, b] = t.body.filter((x) => x.kind === 'repeat') as Extract<Block, { kind: 'repeat' }>[];
+  assert.deepEqual([a.slot, a.value, a.bottom], ['times', '3', undefined]);
+  assert.deepEqual(
+    [b.slot, b.value, b.bottom, b.counter, b.extra, b.saveAs],
+    ['until', '\'the "Done" Text is visible\'', true, 'round', 'max: 20', 'n'],
+  );
+  // Edit: move the slot to the bottom of the first; flip the second to while at the top.
+  a.bottom = true;
+  b.slot = 'while';
+  delete b.bottom;
+  const out = emitSpec(m);
+  assert.match(
+    out,
+    /await repeat\(\{ times: 3, check: 'bottom' \}, async \(\) => \{\n {4}await pb\('click the "Next" Button'\);/,
+  );
+  assert.match(
+    out,
+    /const n = await repeat\(\{ while: 'the "Done" Text is visible', counter: 'round', max: 20 \}, async \(\{ round \}\) => \{/,
+  );
+});

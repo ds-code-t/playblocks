@@ -32,6 +32,7 @@ export {
 } from './grammar.ts';
 export { blocksDir, defineFunction, FUNCTION_DEFS, type FunctionDef, loadBlocks } from './blocks.ts';
 export { ops } from './ops.ts';
+export { type RepeatCondition, type RepeatOptions, repeat } from './repeat.ts';
 export {
   always,
   guarded,

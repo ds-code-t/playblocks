@@ -63,6 +63,21 @@ export type Block =
       exported?: boolean;
     })
   | (Container & { kind: 'loop'; keyword: 'for' | 'while'; head_: string })
+  | (Container & {
+      /** The repeat block (Dan, 2026-12-03): a number, or a while / until condition, as written in code. */
+      kind: 'repeat';
+      slot: 'times' | 'while' | 'until';
+      value: string;
+      /** The slot checked after each pass instead of before. */
+      bottom?: boolean;
+      /** The counter's name when not "pass". */
+      counter?: string;
+      /** Other settings as written (max: 50, maxTime: '5 minutes'). */
+      extra?: string;
+      /** The callback's parameters as written ({ pass }). */
+      params?: string;
+      saveAs?: string;
+    })
   | (Container & { kind: 'if'; cond: string; else?: Block[]; elseHead?: string; elseTail?: string })
   | (Base & { kind: 'data'; name: string; format: 'json' | 'xml' | 'yaml'; text: string; exported?: boolean })
   | (Base & { kind: 'call'; name: string; args: string; saveAs?: string })
@@ -453,6 +468,63 @@ function logOptions(text: string | undefined): Partial<Extract<Block, { kind: 'l
   return out as Partial<Extract<Block, { kind: 'log' }>>;
 }
 
+const REPEAT_HEAD = /^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+repeat\(/;
+
+/** await repeat(SLOT, async (params) => { ... }) -> the slot's parts, or undefined. */
+function repeatSlot(
+  arg: string,
+): Pick<Extract<Block, { kind: 'repeat' }>, 'slot' | 'value' | 'bottom' | 'counter' | 'extra'> | undefined {
+  const a = arg.trim();
+  if (!a.startsWith('{')) return { slot: 'times', value: a };
+  if (matchBracket(a, 0) !== a.length - 1) return undefined;
+  const out: Record<string, string> = {};
+  const extra: string[] = [];
+  for (const part of splitTopLevel(a.slice(1, -1))) {
+    const m = /^\s*(\w+)\s*:\s*([\s\S]+?)\s*$/.exec(part);
+    if (!m) {
+      if (part.trim()) return undefined;
+      continue;
+    }
+    if (['times', 'while', 'until', 'check', 'counter'].includes(m[1])) out[m[1]] = m[2];
+    else extra.push(`${m[1]}: ${m[2]}`);
+  }
+  const kinds = ['times', 'while', 'until'].filter((k) => k in out);
+  if (kinds.length !== 1) return undefined;
+  if (out.check && !/^['"](top|bottom)['"]$/.test(out.check)) return undefined;
+  if (out.counter && !/^(['"])\w+\1$/.test(out.counter)) return undefined;
+  return {
+    slot: kinds[0] as 'times',
+    value: out[kinds[0]],
+    ...(out.check?.includes('bottom') ? { bottom: true } : {}),
+    ...(out.counter ? { counter: out.counter.slice(1, -1) } : {}),
+    ...(extra.length ? { extra: extra.join(', ') } : {}),
+  };
+}
+
+/** Split on top-level commas (outside brackets and strings). */
+function splitTopLevel(src: string): string[] {
+  const out: string[] = [];
+  let start = 0;
+  for (let j = 0; j < src.length; ) {
+    const c = src[j];
+    if (c === '"' || c === "'" || c === '`') {
+      j = skipString(src, j);
+      continue;
+    }
+    if ('([{'.includes(c)) {
+      j = matchBracket(src, j) + 1;
+      continue;
+    }
+    if (c === ',') {
+      out.push(src.slice(start, j));
+      start = j + 1;
+    }
+    j++;
+  }
+  out.push(src.slice(start));
+  return out;
+}
+
 export function parseStatement(stmt: string): Block {
   const { code } = lead(stmt);
   let m: RegExpExecArray | null;
@@ -469,6 +541,34 @@ export function parseStatement(stmt: string): Block {
     if (st) return container(st, stmt);
     const tb = tableCall(code);
     if (tb) return container(tb, stmt);
+    if ((m = REPEAT_HEAD.exec(code))) {
+      // await repeat(SLOT, async (...) => { ... });
+      const open = m[0].length - 1;
+      const close = matchBracket(code, open);
+      const args = splitTopLevel(code.slice(open + 1, close));
+      const fn = args.length === 2 ? /^\s*async\s*\(([^)]*)\)\s*=>\s*\{/.exec(args[1]) : null;
+      const slot = fn ? repeatSlot(args[0]) : undefined;
+      if (fn && slot && /^\)\s*;?\s*$/.test(code.slice(close))) {
+        const braceAt = open + 1 + args[0].length + 1 + fn[0].length - 1;
+        const { head: h, inner, afterBrace } = bodyParts(code, braceAt);
+        if (/^\}\s*\)\s*;?\s*$/.test(afterBrace)) {
+          const { body, tail } = parseBody(inner);
+          return container(
+            {
+              kind: 'repeat',
+              ...slot,
+              ...(fn[1].trim() ? { params: fn[1].trim() } : {}),
+              ...(m[1] ? { saveAs: m[1] } : {}),
+              body,
+              head: stmt.slice(0, stmt.length - code.length) + h,
+              tail,
+              close: afterBrace,
+            },
+            stmt,
+          );
+        }
+      }
+    }
     if ((m = RE.log.exec(code))) {
       const p = tryBody(m, RE.closeLog);
       const o = p ? logOptions(p.cm[1]) : undefined;
@@ -832,6 +932,20 @@ export function emitBlock(b: Block, depth: number): string {
       const close = keepFrame ? c.close : `}${o.length ? `, { ${o.join(', ')} }` : ''});`;
       return `${head}${inner}${tail}${close}`;
     }
+    case 'repeat': {
+      const opts = [
+        b.bottom ? `check: 'bottom'` : '',
+        b.counter && b.counter !== 'pass' ? `counter: ${quote(b.counter)}` : '',
+        b.extra ?? '',
+      ].filter(Boolean);
+      const slot =
+        b.slot === 'times' && !opts.length ? b.value : `{ ${[`${b.slot}: ${b.value}`, ...opts].join(', ')} }`;
+      const head = keepFrame
+        ? c.head
+        : `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await repeat(${slot}, async (${b.params ?? ''}) => {`;
+      const close = keepFrame ? c.close : '});';
+      return `${head}${inner}${tail}${close}`;
+    }
     case 'group': {
       const head = keepFrame ? c.head : `${nl}await step(${quote(b.title)}, async () => {`;
       const close = keepFrame ? c.close : `}${b.box ? ', { box: true }' : ''});`;
@@ -878,7 +992,7 @@ export function emitSpec(model: SpecModel): string {
 }
 
 /** Names the blocks write that come from the package: added to its import when missing. */
-const PACKAGE_NAMES = ['log', 'works', 'isTrue', 'hasValue', 'hasNoValue', 'table'];
+const PACKAGE_NAMES = ['log', 'works', 'isTrue', 'hasValue', 'hasNoValue', 'table', 'repeat'];
 
 function withImports(text: string): string {
   const used = PACKAGE_NAMES.filter((n) => new RegExp(String.raw`(?<![.\w$])${n}\(`).test(text));
@@ -918,6 +1032,8 @@ export function blockLabel(b: Block): string {
       return b.saveAs ? `${b.sentence} → ${b.saveAs}` : b.sentence;
     case 'log':
       return `log: ${b.message}`;
+    case 'repeat':
+      return `repeat ${b.slot === 'times' ? `${b.value} times` : `${b.slot} ${b.value}`}`;
     case 'table':
       return `save table as ${b.saveAs}`;
     case 'group':

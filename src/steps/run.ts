@@ -1292,23 +1292,46 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       for (const t of list.items) r = await runAction(one(t), ctx);
       return r;
     }
-    for (const t of list.items)
-      if (
-        a.verb === 'assert' ? await testPlan([one(t)], ctx, Math.min(ctx.timeout ?? 5000, 2000), true) : true
-      ) {
-        if (a.verb !== 'assert') {
-          try {
-            return await runAction(one(t), ctx);
-          } catch {
-            continue;
-          }
-        }
-        return;
+    // Any (or): every item is watched at once; the first one ready is used (Dan, 2026-12-03).
+    const n = list.items.length;
+    const fail = () =>
+      new PbError(
+        a.verb === 'assert' ? 'E_ASSERT' : 'E_NOT_FOUND',
+        `none of the ${n} items passed: ${writeAction(a)}`,
+      );
+    if (a.verb === 'assert') {
+      try {
+        await Promise.any(list.items.map((t) => runCheck({ ...a, target: t, check: 'ensure' }, ctx)));
+      } catch {
+        throw fail();
       }
-    throw new PbError(
-      a.verb === 'assert' ? 'E_ASSERT' : 'E_NOT_FOUND',
-      `none of the ${list.items.length} items passed: ${writeAction(a)}`,
-    );
+      return;
+    }
+    const locs = await Promise.all(list.items.map((t) => find(t, ctx)));
+    const state = a.verb === 'wait' && a.gone ? 'hidden' : 'visible';
+    const wait = a.verb === 'wait' ? (a.timeout ?? ctx.timeout) : ctx.timeout;
+    let first: number;
+    try {
+      first = await Promise.any(
+        locs.map((l, i) =>
+          l
+            .first()
+            .waitFor({ state, timeout: wait })
+            .then(() => i),
+        ),
+      );
+    } catch (e) {
+      if (a.verb === 'wait' && a.orTime) {
+        setIt(false);
+        return false;
+      }
+      throw Object.assign(fail(), { cause: e });
+    }
+    if (a.verb === 'wait') {
+      ctx.prev = locs[first];
+      return a.orTime ? true : undefined;
+    }
+    return runAction(one(list.items[first]), ctx);
   }
   if (a.inBrowser) {
     // "... in Alice's Browser": that browser for this phrase, then back to the one in focus.
@@ -1516,15 +1539,27 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         const busy = page.locator(
           '[aria-busy="true"], [role="progressbar"], .loading, .spinner, [data-loading="true"]',
         );
-        await expect(busy.filter({ visible: true })).toHaveCount(0, {
-          timeout: a.timeout ?? timeout ?? 30_000,
-        });
-        return;
+        try {
+          await expect(busy.filter({ visible: true })).toHaveCount(0, {
+            timeout: a.timeout ?? timeout ?? 30_000,
+          });
+        } catch (e) {
+          if (a.orTime) return false;
+          throw e;
+        }
+        return a.orTime ? true : undefined;
       }
       {
         const loc = await find(a.target!, ctx);
-        await loc.first().waitFor({ state: a.gone ? 'hidden' : 'visible', timeout: a.timeout ?? timeout });
+        try {
+          await loc.first().waitFor({ state: a.gone ? 'hidden' : 'visible', timeout: a.timeout ?? timeout });
+        } catch (e) {
+          // "or 20 seconds": the time running out is an answer, not a failure (Dan, 2026-12-03).
+          if (a.orTime) return false;
+          throw e;
+        }
         ctx.prev = loc;
+        if (a.orTime) return true;
       }
       return;
     case 'scroll':

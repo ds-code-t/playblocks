@@ -121,6 +121,14 @@ test('every example in the phrase table parses to its verb', () => {
       );
       continue;
     }
+    if (p.example.includes(';')) {
+      assert.equal(plan.actions[0].verb, p.verb, p.example);
+      assert.ok(
+        plan.actions.slice(1).every((a) => a.chained),
+        p.example,
+      );
+      continue;
+    }
     assert.equal(plan.actions.length, p.verb === 'context' ? 2 : 1, p.example);
     const v = plan.actions[0].verb;
     assert.equal(v, p.verb, `${p.example}: ${v}`);
@@ -370,4 +378,23 @@ test('inline ifs: if, else if and else split the rest of the sentence (Dan, 2026
     /one "if"/,
   );
   assert.throws(() => parseSentence('click the "A" Button, if {{a}}'), /no phrase after it/);
+});
+
+test('combined pills and waits that end on time (Dan, 2026-12-03)', () => {
+  const or = parseSentence('click the "Accept" Button or the "OK" Button').actions[0];
+  assert.equal((or.target as { list?: { quantifier: string; joined: string } }).list?.quantifier, 'any');
+  const and = parseSentence('check the "A" Checkbox and the "B" Checkbox').actions[0];
+  assert.equal((and.target as { list?: { joined: string; items: unknown[] } }).list?.items.length, 2);
+  assert.throws(
+    () => parseSentence('click the "A" Button or the "B" Button and the "C" Button'),
+    /mixes "or" and "and"/,
+  );
+  const w = parseSentence('wait for the "Done" Text or the "Error" Text or 20 seconds').actions[0];
+  assert.equal(w.orTime, true);
+  assert.equal(w.timeout, 20_000);
+  assert.equal((w.target as { list?: { items: unknown[] } }).list?.items.length, 2);
+  const l = parseSentence('wait for loading to finish or 5 seconds').actions[0];
+  assert.deepEqual([l.loading, l.orTime, l.timeout], [true, true, 5000]);
+  // "and" before a verb still starts a new phrase.
+  assert.equal(parseSentence('click the "A" Button and click the "B" Button').actions.length, 2);
 });

@@ -36,6 +36,8 @@ export {
   type IfItFails,
   log,
   type LogOptions,
+  type RepeatOptions,
+  repeat,
   defineFunction,
   defineStep,
   onFailure,
