@@ -217,7 +217,7 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
               ...Object.fromEntries(child.values),
               $status: 'failed',
               $runs: runs,
-              $ok: false,
+              $passed: false,
               // The same shape as a sentence step's error: { message, code }.
               $error: {
                 message: e instanceof Error ? e.message : String(e),
@@ -238,7 +238,7 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
             ...(out === undefined ? {} : { $RETURN: out }),
             $status: 'passed',
             $runs: runs,
-            $ok: true,
+            $passed: true,
           },
           { quiet: implicitNames.has(opts) },
         );

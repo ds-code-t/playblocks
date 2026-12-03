@@ -73,13 +73,13 @@ test("a named step's record: status, runs, result, worked and error", async () =
   await pb('save "2" as "x"', { name: 'Saver' });
   expect(resolve('{{Saver.$status}}')).toBe('passed');
   expect(resolve('{{Saver.$runs}}')).toBe(2);
-  expect(resolve('{{Saver.$ok}}')).toBe(true);
+  expect(resolve('{{Saver.$passed}}')).toBe(true);
   await pb('run "Greet" with "admin"', { name: 'Greeting' });
   expect(resolve('{{Greeting.$RETURN}}')).toBe('Hello Alice!');
-  expect(resolve('{{Greeting.$ok}}')).toBe(true);
+  expect(resolve('{{Greeting.$passed}}')).toBe(true);
   await pb('ensure the "Nowhere" Text is visible', { name: 'Missing', ifItFails: 'ignore', timeout: 300 });
   expect(resolve('{{Missing.$status}}')).toBe('failed');
-  expect(resolve('{{Missing.$ok}}')).toBe(false);
+  expect(resolve('{{Missing.$passed}}')).toBe(false);
   expect(String(resolve('{{Missing.$error.message}}'))).toMatch(/Nowhere/);
   // A group (step()) records the same fields.
   const { step } = await import('playblocks');
@@ -89,7 +89,7 @@ test("a named step's record: status, runs, result, worked and error", async () =
     }, { name: 'Breaks' }),
   ).rejects.toThrow('on purpose');
   expect(resolve('{{Breaks.$status}}')).toBe('failed');
-  expect(resolve('{{Breaks.$ok}}')).toBe(false);
+  expect(resolve('{{Breaks.$passed}}')).toBe(false);
   expect(resolve('{{Breaks.$error.message}}')).toBe('on purpose');
   expect(resolve('{{Breaks.$runs}}')).toBe(1);
 });
