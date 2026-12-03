@@ -36,6 +36,11 @@ export type Block =
       phrase?: { actions: unknown[]; raw: { phrases: string[]; joins: string[] }; edited?: unknown[] };
       /** Set when the sentence is not a built-in phrase step: why (it opens as a custom step). */
       invalid?: string;
+      /** Steps nested under it (Dan, 2026-12-03, locked): pb(sentence, opts, async () => { ... }). */
+      body?: Block[];
+      /** The nested callback's parameters as written. */
+      params?: string;
+      tail?: string;
     })
   | (Container & { kind: 'group'; title: string; box?: boolean })
   | (Container & {
@@ -400,7 +405,7 @@ function stepCall(code: string): Extract<Block, { kind: 'step' }> | undefined {
   if (!m || (m[2].startsWith('`') && m[2].includes('${'))) return undefined;
   let rest = code.slice(m[0].length);
   let opts: string | undefined;
-  if (rest.startsWith(',')) {
+  if (rest.startsWith(',') && !/^,\s*async\b/.test(rest)) {
     const o = rest.slice(1).trimStart();
     if (!o.startsWith('{')) return undefined;
     const at = code.length - o.length;
@@ -408,6 +413,16 @@ function stepCall(code: string): Extract<Block, { kind: 'step' }> | undefined {
     if (end < 0) return undefined;
     opts = code.slice(at, end + 1);
     rest = code.slice(end + 1);
+  }
+  // Steps nested under it: , async (...) => { ... })
+  let nested: { body: Block[]; tail: string; params: string } | undefined;
+  const fn = /^\s*,\s*async\s*\(([^)]*)\)\s*=>\s*\{/.exec(rest);
+  if (fn) {
+    const braceAt = code.length - rest.length + fn[0].length - 1;
+    const { inner, afterBrace } = bodyParts(code, braceAt);
+    if (!/^\}\s*\)\s*;?\s*$/.test(afterBrace)) return undefined;
+    nested = { ...parseBody(inner), params: fn[1].trim() };
+    rest = ')';
   }
   if (!/^\s*\)\s*;?\s*$/.test(rest)) return undefined;
   // A table saved by a step is the table block (tableCall), not a step with options.
@@ -424,6 +439,9 @@ function stepCall(code: string): Extract<Block, { kind: 'step' }> | undefined {
     ...(opts ? { opts } : {}),
     ...(settingsIn(opts) ? { settings: settingsIn(opts) } : {}),
     ...(tableIn(opts) ? { table: tableIn(opts) } : {}),
+    ...(nested
+      ? { body: nested.body, tail: nested.tail, ...(nested.params ? { params: nested.params } : {}) }
+      : {}),
   };
 }
 
@@ -1047,7 +1065,7 @@ export function parseStatement(stmt: string): Block {
 function flowNames(blocks: Block[], out = new Set<string>()): Set<string> {
   for (const b of blocks) {
     if (b.kind === 'flow') out.add(b.name);
-    if ('body' in b) flowNames(b.body, out);
+    if ('body' in b) flowNames(b.body ?? [], out);
     if (b.kind === 'if' && b.else) flowNames(b.else, out);
   }
   return out;
@@ -1094,7 +1112,7 @@ function linkCalls(blocks: Block[], names: Set<string>): Block[] {
     const c = asCall(b, names);
     if ('body' in c) {
       const before = sigOf(c);
-      c.body = linkCalls(c.body, names);
+      c.body = linkCalls(c.body ?? [], names);
       if (c.kind === 'if' && c.else) c.else = linkCalls(c.else, names);
       // Signatures cover own fields only; keep the parse-time one.
       (c as Base).sig = before;
@@ -1197,7 +1215,11 @@ export function emitBlock(b: Block, depth: number): string {
             : withSettings(b.opts, b.settings);
         if (JSON.stringify(b.table ?? null) !== JSON.stringify(tableIn(b.opts) ?? null))
           opts = withProp(opts, 'table', b.table?.rows.length ? tableCode(b.table) : undefined);
-        return `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await pb(${quote(pre + b.sentence)}${opts ? `, ${opts}` : ''});`;
+        const head = `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await pb(${quote(pre + b.sentence)}${opts ? `, ${opts}` : ''}`;
+        // Steps nested under it run after the sentence, inside its step.
+        if (b.body?.length)
+          return `${head}, async (${b.params ?? ''}) => {${emitBody(b.body, depth + 1)}${own && b.tail !== undefined ? b.tail : `\n${ind}`}});`;
+        return `${head});`;
       }
     }
     case 'table': {

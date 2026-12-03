@@ -14,7 +14,7 @@ const find = (bs: Block[], pred: (b: Block) => boolean): Block | undefined => {
   for (const b of bs) {
     if (pred(b)) return b;
     const inner =
-      ('body' in b ? find(b.body, pred) : undefined) ??
+      ('body' in b ? find(b.body ?? [], pred) : undefined) ??
       (b.kind === 'if' && b.else ? find(b.else, pred) : undefined);
     if (inner) return inner;
   }
@@ -27,7 +27,7 @@ test('a spec opens as blocks and saves back byte for byte', () => {
   const kinds = (bs: Block[]): string[] =>
     bs.flatMap((b) => [
       b.kind,
-      ...('body' in b ? kinds(b.body) : []),
+      ...('body' in b ? kinds(b.body ?? []) : []),
       ...(b.kind === 'if' && b.else ? kinds(b.else) : []),
     ]);
   assert.deepEqual(

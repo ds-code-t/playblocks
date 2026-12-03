@@ -140,6 +140,8 @@ export interface PbOptions {
   settings?: SettingsPatch;
   /** The step's own table (Dan, 2026-12-03): each column reads the first row, {{row}}, {{rows}}. */
   table?: Record<string, unknown>[];
+  /** Disabled (Dan, 2026-12-03, locked): kept in the code and skipped, with anything nested under it. */
+  skip?: boolean;
 }
 
 const pages = new WeakMap<TestInfo, Page>();
@@ -1830,7 +1832,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       const { call } = await import('../calls/index.ts');
       const raw = (a.value ?? '').replace(/\[\[([\s\S]*?)\]\]/g, '$1');
       const v = resolve(raw);
-      const params = a.input !== undefined ? (resolve(a.input) as Record<string, unknown>) : {};
+      let params = a.input !== undefined ? (resolve(a.input) as Record<string, unknown>) : {};
+      if (a.passParent) params = { ...parentMap(ctx.caller), ...(params ?? {}) };
       return call((v && typeof v === 'object' ? v : String(v)) as Parameters<typeof call>[0], params ?? {});
     }
     case 'log': {
@@ -2383,7 +2386,21 @@ export async function runSentence(
  * Run a reusable step sentence, e.g. await pb('click the "Save" Button').
  * Runs as one test.step titled with the sentence; returns the last action's result.
  */
-export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknown> {
+export async function pb(
+  sentence: string,
+  optsOrThen: PbOptions | ((result: unknown) => unknown | Promise<unknown>) = {},
+  maybeThen?: (result: unknown) => unknown | Promise<unknown>,
+): Promise<unknown> {
+  // Steps nested under a step (Dan, 2026-12-03, locked): pb(sentence, opts, async () => { ... }).
+  // They run after the sentence, inside its step and scope; its result is "it" and {{$RETURN}}.
+  const opts: PbOptions = typeof optsOrThen === 'function' ? {} : optsOrThen;
+  const then = typeof optsOrThen === 'function' ? optsOrThen : maybeThen;
+  if (opts.skip) {
+    // Disabled (Dan, 2026-12-03, locked): kept in the code, skipped, and reported as skipped.
+    recordEvent({ type: 'skipped', sentence, disabled: true });
+    if (opts.name) finishStep(opts.name, { $status: 'skipped' });
+    return undefined;
+  }
   await loadBlocks(process.cwd());
   await loadActorFiles(process.cwd());
   await loadUsersFromData(process.cwd());
@@ -2391,10 +2408,11 @@ export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknow
   // "softly ..." and "try to ..." set the sentence's "if it fails" (Dan, 2026-12-02, locked).
   const prefix = /^\s*(softly|try\s+to)\s+/i.exec(sentence);
   if (prefix)
-    return pb(sentence.slice(prefix[0].length), {
-      ...opts,
-      ifItFails: /^softly$/i.test(prefix[1]) ? 'soft' : 'ignore',
-    });
+    return pb(
+      sentence.slice(prefix[0].length),
+      { ...opts, ifItFails: /^softly$/i.test(prefix[1]) ? 'soft' : 'ignore' },
+      then,
+    );
   const how = opts.ifItFails ?? 'stop';
   if (how !== 'stop') {
     // Soft: keep going but mark it failed. Ignore: a try, giving back true or false.
@@ -2403,7 +2421,7 @@ export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknow
       if (opts.name) finishStep(opts.name, { $status: 'skipped' });
       return undefined;
     }
-    const r = await guarded(how, () => pb(sentence, { ...opts, ifItFails: 'stop' }));
+    const r = await guarded(how, () => pb(sentence, { ...opts, ifItFails: 'stop' }, then));
     const fixRecord = (k: string) => {
       const rec = finishedStep(k) ?? {};
       finishStep(k, {
@@ -2468,7 +2486,13 @@ export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknow
               ...(opts.tags?.length ? { tags: opts.tags } : {}),
               ...(opts.kind ? { kind: opts.kind } : {}),
             });
-            return runActions(plan.actions, ctx);
+            const r = await runActions(plan.actions, ctx);
+            if (then) {
+              setIt(r);
+              if (r !== undefined) data.set('$RETURN', r);
+              await then(r);
+            }
+            return r;
           }),
         { box: opts.box ?? true, kind: opts.kind, tags: opts.tags },
       ),

@@ -823,6 +823,8 @@ window.pbBlocks = (() => {
     buildRows_(changed) {
       // The slot blocks (pills) go with their rows; their values are in this.actions_ already.
       for (const inp of [...this.inputList]) {
+        // Steps nested under this one (THEN) stay where they are.
+        if (inp.name === 'THEN') continue;
         inp.connection?.targetBlock()?.dispose(false);
         this.removeInput(inp.name);
       }
@@ -1201,7 +1203,8 @@ window.pbBlocks = (() => {
             ],
             (v) => {
               const was = this.getFieldValue('MODE');
-              if (v === was) return v;
+              // Setting the mode while the slot is being built is not a change.
+              if (v === was || this.slotting_) return v;
               setTimeout(() => {
                 this.addSlot_(this.bottom_, v, defaults[v], this.getField('CONTEXT')?.getValueBoolean?.());
                 window.pbBlocks?.showRefTable?.(this);
@@ -1241,7 +1244,12 @@ window.pbBlocks = (() => {
           'AT',
         );
       this.bottom_ = list ? false : bottom;
-      this.setFieldValue(mode, 'MODE');
+      this.slotting_ = true;
+      try {
+        this.setFieldValue(mode, 'MODE');
+      } finally {
+        this.slotting_ = false;
+      }
       if (!list) this.setFieldValue(this.bottom_ ? 'bottom' : 'top', 'AT');
       if (!this.bottom_) this.moveInputBefore('SLOT', 'BODY');
       if (this.rendered) this.render();
@@ -1258,6 +1266,83 @@ window.pbBlocks = (() => {
           this.getFieldValue('VALUE'),
           this.getField('CONTEXT')?.getValueBoolean?.(),
         );
+    },
+  };
+
+  // ---- the run block (Dan, 2026-12-03, locked) ----
+  // One block runs a flow, a test or a service call that lives elsewhere: it starts it and waits
+  // (or runs it in the background). Nothing of the called thing is nested in it; steps dragged
+  // under it are ordinary nesting and run after it, with its result. A flow takes a named set of
+  // defaults and a map; "pass the parent's map" hands it the values of the step it sits in.
+  B.Blocks.pb_run = {
+    init() {
+      this.setPreviousStatement(true);
+      this.setNextStatement(true);
+      this.setColour(COLORS.call);
+      this.setTooltip(
+        'Run a flow (by name from the flows folder, or a path: flows/x.ts > Name), a test (tests/a.spec.ts > its title, as its own run), ' +
+          'or a service call (from calls/). It waits until it is done unless it runs in the background. ' +
+          "Defaults: a named set of the flow's defaults. With: a map of values. Steps dragged under it run after it.",
+      );
+      this.appendDummyInput('HEAD')
+        .appendField(
+          new B.FieldDropdown(
+            [
+              ['run the flow', 'flow'],
+              ['run the test', 'test'],
+              ['call the service', 'call'],
+            ],
+            (v) => {
+              setTimeout(() => this.updateShape_(v));
+              return v;
+            },
+          ),
+          'KIND',
+        )
+        .appendField(new B.FieldTextInput('Checkout'), 'NAME');
+      this.appendDummyInput('OPTS')
+        .appendField('defaults', 'SETLABEL')
+        .appendField(new B.FieldTextInput(''), 'SET')
+        .appendField('with')
+        .appendField(new B.FieldTextInput(''), 'MAP')
+        .appendField(new B.FieldCheckbox('FALSE'), 'PARENT')
+        .appendField("pass the parent's map")
+        .appendField(new B.FieldCheckbox('FALSE'), 'BG')
+        .appendField('in the background', 'BGLABEL')
+        .appendField('→')
+        .appendField(new B.FieldTextInput(''), 'SAVEAS');
+    },
+    updateShape_(kind) {
+      const flow = kind === 'flow';
+      for (const n of ['SETLABEL', 'SET']) this.getField(n)?.setVisible(flow);
+      for (const n of ['BG', 'BGLABEL']) this.getField(n)?.setVisible(kind !== 'call');
+      if (this.rendered) this.render();
+    },
+    /** The sentence this block writes. */
+    sentence_() {
+      const f = (n) => this.getFieldValue(n);
+      const kind = f('KIND');
+      const q = (v) => `"${String(v).replace(/(["\\])/g, '\\$1')}"`;
+      const map = f('MAP').trim();
+      const parent = f('PARENT') === 'TRUE' ? " passing the parent's map" : '';
+      if (kind === 'call') return `call the ${q(f('NAME'))} Service${map ? ` with ${q(map)}` : ''}${parent}`;
+      const set = kind === 'flow' ? f('SET').trim() : '';
+      return `run ${q(f('NAME'))}${set ? ` with ${q(set)}` : ''}${map ? ` ${set ? 'and' : 'with'} ${q(map)}` : ''}${parent}${
+        f('BG') === 'TRUE' ? ' in the background' : ''
+      }`;
+    },
+    /** Fill the fields from the sentence's one run or call phrase. */
+    setFrom_(a) {
+      const kind =
+        a.verb === 'call' ? 'call' : /\.(spec|test)\.[cm]?[jt]s\s*>/.test(a.value ?? '') ? 'test' : 'flow';
+      this.setFieldValue(kind, 'KIND');
+      this.setFieldValue(a.value ?? '', 'NAME');
+      this.setFieldValue(a.set ?? '', 'SET');
+      this.setFieldValue(a.input ?? '', 'MAP');
+      this.setFieldValue(a.passParent ? 'TRUE' : 'FALSE', 'PARENT');
+      this.setFieldValue(a.background ? 'TRUE' : 'FALSE', 'BG');
+      this.updateShape_(kind);
+      this.loaded_ = this.sentence_();
     },
   };
 
@@ -1446,7 +1531,10 @@ window.pbBlocks = (() => {
   /** Model block -> Blockly block (recursively). */
   function toBlockly(ws, m) {
     const phrase = m.kind === 'step' && m.phrase;
-    const type = phrase ? 'pb_phrase' : `pb_${m.kind}`;
+    // A sentence that is one run or call phrase opens as the run block.
+    const one = phrase && phrase.actions?.length === 1 ? phrase.actions[0] : undefined;
+    const runner = one && ((one.verb === 'run' && !one.atEnd) || one.verb === 'call') ? one : undefined;
+    const type = runner ? 'pb_run' : phrase ? 'pb_phrase' : `pb_${m.kind}`;
     const b = ws.newBlock(type);
     const extra = {
       raw: m.raw,
@@ -1473,6 +1561,12 @@ window.pbBlocks = (() => {
         if (m.settings) extra.settings = m.settings;
         if (m.table)
           extra.table = { rows: encodeRows(m.table.rows), ...(m.table.header ? { header: 'side' } : {}) };
+        if (runner) {
+          b.setFrom_(runner);
+          b.setFieldValue(m.saveAs || '', 'SAVEAS');
+          extra.sentence = m.sentence;
+          break;
+        }
         if (phrase) {
           b.loadExtraState({ actions: phrase.actions, joins: phrase.raw?.joins ?? [] });
           extra.sentence = m.sentence;
@@ -1562,11 +1656,50 @@ window.pbBlocks = (() => {
     if (extra.table) showTable(b);
     if (extra.ifItFails) showFails(b);
     if (extra.trueWhen || m.kind === 'if') showTrueWhen(b);
-    if (m.body) connectList(ws, b.getInput('BODY').connection, m.body);
+    if (m.body && m.kind === 'step') {
+      // Steps nested under a step (Dan, 2026-12-03, locked): the step opens into an L.
+      if (m.body.length) connectList(ws, thenInput(b).connection, m.body);
+    } else if (m.body) connectList(ws, b.getInput('BODY').connection, m.body);
     if (m.kind === 'if' && m.else) connectList(ws, b.getInput('ELSE').connection, m.else);
     for (const d of b.getDescendants(false)) d.initSvg();
     b.render();
     return b;
+  }
+
+  // ---- nesting under any step (Dan, 2026-12-03, locked) ----
+  // Every step block is a plain line. While a block is dragged, each step opens a slot under it
+  // (an upside-down L); a slot left empty when the drag ends closes again.
+  const NESTABLE = new Set(['pb_phrase', 'pb_step', 'pb_run']);
+  function thenInput(b) {
+    let inp = b.getInput('THEN');
+    if (!inp) {
+      inp = b.appendStatementInput('THEN');
+      b.moveInputBefore('THEN', null);
+    }
+    return inp;
+  }
+  function nestedFrom(b) {
+    const first = b.getInputTargetBlock?.('THEN');
+    return first ? { body: listFrom(first) } : {};
+  }
+  function enableNesting(ws) {
+    ws.addChangeListener((e) => {
+      if (e.type !== B.Events.BLOCK_DRAG) return;
+      const dragged = ws.getBlockById(e.blockId);
+      const moving = new Set(dragged ? dragged.getDescendants(false).map((x) => x.id) : []);
+      for (const b of ws.getAllBlocks(false)) {
+        if (!NESTABLE.has(b.type) || moving.has(b.id)) continue;
+        if (e.isStart) {
+          if (!b.getInput('THEN')) {
+            thenInput(b);
+            b.render?.();
+          }
+        } else if (b.getInput('THEN') && !b.getInputTargetBlock('THEN')) {
+          b.removeInput('THEN');
+          b.render?.();
+        }
+      }
+    });
   }
 
   function connectList(ws, conn, list) {
@@ -1622,8 +1755,21 @@ window.pbBlocks = (() => {
             edited,
             joins,
           },
+          ...nestedFrom(b),
         });
       }
+      case 'pb_run':
+        return keep({
+          kind: 'step',
+          // Unchanged fields keep the sentence exactly as it was written.
+          sentence: b.sentence_() === b.loaded_ && d.sentence ? d.sentence : b.sentence_(),
+          ...(f('SAVEAS') ? { saveAs: f('SAVEAS') } : {}),
+          ...(d.ifItFails ? { ifItFails: d.ifItFails } : {}),
+          ...(d.opts ? { opts: d.opts } : {}),
+          ...(d.settings ? { settings: d.settings } : {}),
+          ...blockTable(d),
+          ...nestedFrom(b),
+        });
       case 'pb_step':
         return keep({
           kind: 'step',
@@ -1633,6 +1779,7 @@ window.pbBlocks = (() => {
           ...(d.opts ? { opts: d.opts } : {}),
           ...(d.settings ? { settings: d.settings } : {}),
           ...blockTable(d),
+          ...nestedFrom(b),
         });
       case 'pb_group':
         return keep({
@@ -2020,6 +2167,7 @@ window.pbBlocks = (() => {
       'pb_describe',
       'pb_flow',
       'pb_call',
+      'pb_run',
       'pb_repeat',
       'pb_screen',
       'pb_loop',
@@ -2053,6 +2201,7 @@ window.pbBlocks = (() => {
     encodeRows,
     showTable,
     showRefTable,
+    enableNesting,
     refKey,
     decodeRows,
   };

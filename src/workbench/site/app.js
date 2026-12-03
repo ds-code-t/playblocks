@@ -29,6 +29,7 @@
     move: { scrollbars: true, drag: true, wheel: false },
   });
   window.pbWorkspace = ws;
+  window.pbBlocks.enableNesting?.(ws);
 
   // ---- editing code and data blocks, and viewing any block's code ----
   function editText(block) {
@@ -1172,7 +1173,7 @@
     menu(
       `pb_fails_${v}`,
       label,
-      ['pb_step', 'pb_phrase', 'pb_log'],
+      ['pb_step', 'pb_phrase', 'pb_log', 'pb_run'],
       (b) => {
         window.pbBlocks.setFails(b, v);
         changed(b);
@@ -1224,7 +1225,7 @@
   // Defaults, the project's global settings, and any block with settings (a log or container
   // block, a repeat, a step). It stays out of the way until opened: from the toolbar for the
   // project, from a block's menu for that block. Inherited values show faintly with their source.
-  const SETTINGS_BLOCKS = ['pb_log', 'pb_repeat', 'pb_phrase', 'pb_step'];
+  const SETTINGS_BLOCKS = ['pb_log', 'pb_repeat', 'pb_phrase', 'pb_step', 'pb_run'];
   const SETTING_ROWS = [
     ['phrasePause', 'Pause between phrases (normal joiner), ms', 'number'],
     ['chainedPause', 'Pause with the chained joiner ";", ms', 'number'],
@@ -2256,6 +2257,7 @@
     upTo: undefined,
     sentenceOf(b) {
       const d = window.pbBlocks.getData(b);
+      if (b.type === 'pb_run') return d.sentence ?? b.sentence_();
       return b.type === 'pb_step' ? b.getFieldValue('SENTENCE') : d.sentence;
     },
     /** Steps of the spec in order, each with the test it is in. */
@@ -2264,7 +2266,8 @@
       const walk = (b, test) => {
         for (let x = b; x; x = x.getNextBlock()) {
           const t = x.type === 'pb_test' ? x.getFieldValue('TITLE') : test;
-          if (x.type === 'pb_phrase' || x.type === 'pb_step') out.push({ b: x, test: t });
+          if (x.type === 'pb_phrase' || x.type === 'pb_step' || x.type === 'pb_run')
+            out.push({ b: x, test: t });
           for (const inp of x.inputList) {
             const c = inp.connection?.targetBlock();
             if (c && inp.type === Blockly.inputs?.inputTypes?.STATEMENT) walk(c, t);
@@ -2607,12 +2610,13 @@
     displayText: 'Show what it runs',
     preconditionFn: (s) => {
       const b = s.block;
-      if (b?.type === 'pb_call') return 'enabled';
+      if (b?.type === 'pb_call' || (b?.type === 'pb_run' && b.getFieldValue('KIND') === 'flow'))
+        return 'enabled';
       return b?.type === 'pb_phrase' && b.actions_.some((a) => a.verb === 'run') ? 'enabled' : 'hidden';
     },
     callback: (s) => {
       const b = s.block;
-      if (b.type === 'pb_call') return openRunPanel(b.getFieldValue('NAME'));
+      if (b.type === 'pb_call' || b.type === 'pb_run') return openRunPanel(b.getFieldValue('NAME'));
       const i = b.actions_.findIndex((a) => a.verb === 'run');
       const name = window.pbBlocks.pillTextOf(b.getInputTargetBlock(`R${i}_VAL`)) || b.actions_[i].value;
       return openRunPanel(name);
@@ -2795,7 +2799,7 @@
           : 'log';
   /** A step's text as a block shows it, to find a block by what it says. */
   const blockText = (b) => {
-    if (b.type === 'pb_phrase' || b.type === 'pb_step')
+    if (b.type === 'pb_phrase' || b.type === 'pb_step' || b.type === 'pb_run')
       return logView.sentenceOf(b) || window.pbBlocks.toModel(b).sentence || '';
     return ['TITLE', 'MESSAGE', 'NAME', 'COND', 'PREVIEW']
       .map((f) => (b.getField(f) ? b.getFieldValue(f) : ''))
@@ -2835,7 +2839,7 @@
   function selectBlock(spec) {
     const steps = ws.getAllBlocks(true).filter((b) => !b.outputConnection);
     const nth = /^#(\d+)$/.exec(spec.trim());
-    const phraseSteps = steps.filter((b) => b.type === 'pb_phrase' || b.type === 'pb_step');
+    const phraseSteps = steps.filter((b) => ['pb_phrase', 'pb_step', 'pb_run'].includes(b.type));
     const b = nth
       ? phraseSteps[Number(nth[1]) - 1]
       : (steps.find((x) => blockText(x) === spec) ??

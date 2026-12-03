@@ -47,6 +47,8 @@ export interface RepeatOptions {
   title?: string;
   /** Settings for every step inside (Dan, 2026-12-03). */
   settings?: SettingsPatch;
+  /** Disabled (Dan, 2026-12-03, locked): kept in the code and skipped, with the steps inside. */
+  skip?: boolean;
 }
 
 const MAX_PASSES = 1000;
@@ -99,6 +101,10 @@ export async function repeat(
   fn: (it: { pass: number; item?: unknown }) => unknown | Promise<unknown>,
 ): Promise<number> {
   const o: RepeatOptions = typeof slot === 'object' ? slot : { times: slot };
+  if (o.skip) {
+    await step(`${o.title ?? slotText(o)}`, () => 0, { skip: true });
+    return 0;
+  }
   const kinds = [
     o.times !== undefined,
     o.while !== undefined,

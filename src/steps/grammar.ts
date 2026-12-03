@@ -1377,12 +1377,18 @@ function parseAction(raw: string): StepAction {
       ? { verb: 'login', value: qv(m, 1), place: 'app' }
       : { verb: 'login', value: qv(m, 4) };
   // call the "X" Service: a service call kept in calls/ (or any value that is a call definition).
-  if ((m = new RegExp(`^call\\s+(?:the\\s+${QV}\\s+service|${QV})(?:\\s+with\\s+${QV})?$`, 'i').exec(s)))
+  if (
+    (m = new RegExp(
+      `^call\\s+(?:the\\s+${QV}\\s+service|${QV})(?:\\s+with\\s+${QV})?(\\s+passing\\s+the\\s+parent'?s\\s+map)?$`,
+      'i',
+    ).exec(s))
+  )
     return {
       verb: 'call',
       value: m[1] !== undefined || m[2] !== undefined || m[3] !== undefined ? qv(m, 1) : qv(m, 4),
       ...(m[1] !== undefined || m[2] !== undefined || m[3] !== undefined ? { place: 'app' as const } : {}),
       ...(m[7] !== undefined || m[8] !== undefined || m[9] !== undefined ? { input: qv(m, 7) } : {}),
+      ...(m[10] ? { passParent: true } : {}),
     };
   const got = parseGet(s);
   if (got) return got;
@@ -1918,7 +1924,7 @@ export function writeAction(a: StepAction): string {
       case 'return':
         return `return ${V(a.value)}`;
       case 'call':
-        return `call ${a.place ? `the ${V(a.value)} Service` : V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}`;
+        return `call ${a.place ? `the ${V(a.value)} Service` : V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}${a.passParent ? " passing the parent's map" : ''}`;
       case 'back':
         return 'go back';
       case 'forward':

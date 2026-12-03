@@ -137,6 +137,8 @@ export interface StepOptions {
    * scope, so a step sees everything its callers saved.
    */
   scope?: Scope;
+  /** Disabled (Dan, 2026-12-03, locked): kept in the code and skipped, with everything inside it. */
+  skip?: boolean;
 }
 
 export interface StepMeta {
@@ -178,6 +180,11 @@ export function callerLocation(): { file: string; line: number; column: number }
 
 /** A Playwright step with its own data scope. Outside a test it just runs fn in a child scope. */
 export async function step<T>(title: string, fn: () => T | Promise<T>, opts: StepOptions = {}): Promise<T> {
+  if (opts.skip) {
+    if (opts.name) finishStep(opts.name, { $status: 'skipped' }, { quiet: true });
+    if (currentTestInfo()) await base.step(`${title} (disabled)`, async () => {});
+    return undefined as T;
+  }
   const child = opts.scope ?? currentScope().child('step', title);
   const meta = opts.name || opts.id || opts.kind || opts.tags?.length;
   // A named step's record is live (Dan, 2026-12-03): running while it runs, then passed or failed,

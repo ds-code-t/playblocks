@@ -1,0 +1,96 @@
+// The run block and nesting under any step (Dan, 2026-12-03, locked): one block runs a flow, a
+// test or a service call; steps dragged under any step open it into an L and run after it.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { type Browser, chromium, type Page } from '@playwright/test';
+import { freshProject } from '../../scripts/testkit.ts';
+import { loadRegistry } from '../cli/index.ts';
+import { detectBrowsers } from '../config/index.ts';
+import { startWorkbench } from './index.ts';
+
+let browser: Browser;
+before(async () => {
+  const ch = detectBrowsers()[0];
+  browser = await chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
+});
+after(async () => {
+  await browser?.close();
+});
+
+const SPEC = `import { test, pb } from 'playblocks';
+
+test('p', async ({ page }) => {
+  await pb("run \\"Checkout\\" with \\"admin\\" passing the parent's map", async () => {
+    await pb('save "{{$RETURN}}" as "result"');
+  });
+  await pb('call the "Get user" Service');
+  await pb('click the "Save" Button');
+});
+`;
+
+const run = (page: Page, fn: string) => page.evaluate(`(() => { const ws = window.pbWorkspace; ${fn} })()`);
+const tops = `ws.getTopBlocks(true).find((t) => t.type === 'pb_test')`;
+const steps = `(() => { const out = []; for (let b = ${tops}.getInputTargetBlock('BODY'); b; b = b.getNextBlock()) out.push(b); return out; })()`;
+
+test('the run block, and steps nested under a step', async (t) => {
+  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'p.spec.ts': SPEC });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+  await page.click('[data-file="p.spec.ts"]');
+  await page.waitForSelector('body[data-opened="p.spec.ts"]');
+
+  const opened = (await run(
+    page,
+    `const [a, b, c] = ${steps};
+     const f = (x, n) => x.getFieldValue(n);
+     return {
+       a: [a.type, f(a, 'KIND'), f(a, 'NAME'), f(a, 'SET'), f(a, 'PARENT'), a.getInputTargetBlock('THEN')?.type],
+       b: [b.type, f(b, 'KIND'), f(b, 'NAME')],
+       c: [c.type, !!c.getInput('THEN')],
+     };`,
+  )) as Record<string, unknown[]>;
+  assert.deepEqual(opened.a, ['pb_run', 'flow', 'Checkout', 'admin', 'TRUE', 'pb_phrase']);
+  assert.deepEqual(opened.b, ['pb_run', 'call', 'Get user']);
+  assert.deepEqual(opened.c, ['pb_phrase', false]);
+
+  // While a block is dragged (with the blocks below it), every other step opens a slot under it;
+  // an empty slot closes again when the drag ends.
+  const during = await run(
+    page,
+    `const [a, b, c] = ${steps};
+     ws.fireChangeListener(new Blockly.Events.BlockDrag(c, true, []));
+     const open = [a, b, c].map((x) => !!x.getInput('THEN'));
+     ws.fireChangeListener(new Blockly.Events.BlockDrag(c, false, []));
+     return { open, after: [a, b, c].map((x) => !!x.getInput('THEN')) };`,
+  );
+  assert.deepEqual(during, { open: [true, true, false], after: [true, false, false] });
+
+  // Run the flow in the background, nest a step under the click, and save.
+  await run(
+    page,
+    `const [a, , c] = ${steps};
+     a.setFieldValue('TRUE', 'BG');
+     const inner = a.getInputTargetBlock('THEN');
+     inner.unplug();
+     const slot = c.appendStatementInput('THEN');
+     slot.connection.connect(inner.previousConnection);`,
+  );
+  await page.click('#save');
+  await page.waitForFunction(() => /^Saved/.test(document.querySelector('#status')!.textContent ?? ''));
+  const out = readFileSync(join(dir, 'p.spec.ts'), 'utf8');
+  assert.match(
+    out,
+    /await pb\('run "Checkout" with "admin" passing the parent\\'s map in the background'\);/,
+  );
+  assert.match(out, /await pb\('call the "Get user" Service'\);/);
+  assert.match(
+    out,
+    /await pb\('click the "Save" Button', async \(\) => \{\n {4}await pb\('save "\{\{\$RETURN\}\}" as "result"'\);\n {2}\}\);/,
+  );
+});

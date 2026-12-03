@@ -44,3 +44,24 @@ test('a test called by path runs as its own run and gives back what it saved', a
   // What the called test saved comes back as the step's result.
   expect(resolve('{{nested}}')).toEqual({ echo: 'from the caller' });
 });
+
+test('steps nested under a step run after it, inside it, with its result', async () => {
+  let given: unknown;
+  await pb('run "Greet" with "guest"', async (result) => {
+    given = result;
+    // Saved inside the step: "to the test" makes it visible after the step.
+    await pb('save "{{$RETURN}}" as "got" to the test');
+  });
+  expect(given).toBe('Hello Guest!');
+  expect(resolve('{{got}}')).toBe('Hello Guest!');
+});
+
+test('a disabled step is skipped, with everything nested under it', async () => {
+  let ran = false;
+  await pb('save "x" as "never"', { skip: true }, async () => {
+    ran = true;
+  });
+  expect(ran).toBe(false);
+  expect(resolve('{{never}}')).toBeNull();
+  expect(await repeat({ times: 3, skip: true }, () => {})).toBe(0);
+});

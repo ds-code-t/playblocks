@@ -23,7 +23,7 @@ type Blocks = SpecModel['blocks'];
 const eachStep = (bs: Blocks, fn: (b: Extract<Blocks[number], { kind: 'step' }>) => void) => {
   for (const b of bs) {
     if (b.kind === 'step') fn(b);
-    if ('body' in b) eachStep(b.body, fn);
+    if ('body' in b) eachStep(b.body ?? [], fn);
     if (b.kind === 'if' && b.else) eachStep(b.else, fn);
   }
 };
@@ -147,7 +147,7 @@ export const specOpen = defineOp({
     const walk = (bs: SpecModel['blocks'], d: number) => {
       for (const b of bs) {
         lines.push(`${'  '.repeat(d)}${b.kind}: ${blockLabel(b)}`);
-        if ('body' in b) walk(b.body, d + 1);
+        if ('body' in b) walk(b.body ?? [], d + 1);
         if (b.kind === 'if' && b.else) {
           lines.push(`${'  '.repeat(d)}else`);
           walk(b.else, d + 1);
@@ -171,7 +171,7 @@ function annotateCalls(model: SpecModel, cwd: string): void {
         const d = defs.get(b.name);
         if (d) Object.assign(b, { params: d.params, ...(d.map ? { map: true } : {}) });
       }
-      if ('body' in b) walk(b.body);
+      if ('body' in b) walk(b.body ?? []);
       if (b.kind === 'if' && b.else) walk(b.else);
     }
   };
@@ -194,7 +194,7 @@ export const specSave = defineOp({
             throw new PbError('E_INPUT', `YAML data "${b.name}": ${(e as Error).message}`);
           }
         }
-        if ('body' in b) check(b.body);
+        if ('body' in b) check(b.body ?? []);
         if (b.kind === 'if' && b.else) check(b.else);
       }
     };
@@ -507,7 +507,7 @@ function flowMap(cwd: string): { nodes: MapNode[]; edges: { from: string; to: st
   const eachBlock = (bs: SpecModel['blocks'], fn: (b: SpecModel['blocks'][number]) => void) => {
     for (const b of bs) {
       fn(b);
-      if ('body' in b) eachBlock(b.body, fn);
+      if ('body' in b) eachBlock(b.body ?? [], fn);
       if (b.kind === 'if' && b.else) eachBlock(b.else, fn);
     }
   };
