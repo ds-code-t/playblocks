@@ -591,10 +591,13 @@ Done:
 - `skip: true` on steps, groups and repeats.
 - Phase 49's move.
 - The frozen page engine: `freezePage`, assets by content in `frozen/assets/`, a frozen page per element action in `frozen/<spec>/<test>/` (setting `frozenPages`), `checkPage(name, { closeness }, fn?)` by meaning.
+- Rows to run (`PLAYBLOCKS_ROWS`, `test --rows`, the Workbench's rows field); table rows switched off (`table(rows, { off })`); disabling in the Workbench (`skip: true`, `test.skip`).
+- Passkeys (`add a passkey device to the browser`, `save the passkeys as`, `use the passkeys`).
+- Breakpoints for Workbench runs ("Pause here"; Continue, Step, Stop; `pause.state`, `pause.resume`).
+- "Make into…": steps into a flow or a test, a seen request into a service call (`make.values`, `make.into`, `make.requests`).
 Next:
 - Picture mode and the Run panel in the Workbench, after Dan reviews the mockups (design canvas "PlayBlocks Workbench: Steps, Picture and Run").
 - The check block and "Mark as required" in picture mode.
-- Breakpoints; making recordings into flows, tests and service calls; rows to run (`PLAYBLOCKS_ROWS`); the "Disable" menu and table rows marked off; passkeys.
 Stored for the end of the review: multi-clause asserts ("and" before an element with its own verb), emulation and storage phrases, profiles (Playwright projects plus Workbench-only local preferences), `{{about: ...}}` facts about the run.
 
 ## Proposals under discussion
