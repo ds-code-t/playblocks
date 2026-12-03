@@ -157,6 +157,34 @@ const PAGE_SCRIPT = `(() => {
 type Waiter = (row: WatchRow) => void;
 
 /** One page's (or one session's) event stream. */
+/**
+ * A fetch or XHR request's body, for agents and for "Make a service call" (Dan, 2026-12-03):
+ * at most 4 KB, and in JSON any field whose name looks secret is masked.
+ */
+function bodyOf(body: string | null, hit: Set<string>): { body?: string } {
+  if (!body) return {};
+  let out = body;
+  try {
+    const j = JSON.parse(body) as unknown;
+    const mask = (v: unknown): unknown =>
+      Array.isArray(v)
+        ? v.map(mask)
+        : v && typeof v === 'object'
+          ? Object.fromEntries(
+              Object.entries(v).map(([k, x]) => {
+                if (/pass|secret|token|api.?key|auth|otp|pin\b/i.test(k)) {
+                  hit.add(k);
+                  return [k, '***'];
+                }
+                return [k, mask(x)];
+              }),
+            )
+          : v;
+    out = JSON.stringify(mask(j));
+  } catch {}
+  return { body: out.length > 4096 ? `${out.slice(0, 4096)}…` : out };
+}
+
 export class Watch {
   readonly rows: WatchRow[] = [];
   #seq = 0;
@@ -283,7 +311,7 @@ export class Watch {
         url: redactUrl(r.url(), hit),
         type: r.resourceType(),
         ...(r.resourceType() === 'fetch' || r.resourceType() === 'xhr'
-          ? { headers: headers(r.headers(), hit) }
+          ? { headers: headers(r.headers(), hit), ...bodyOf(r.postData(), hit) }
           : {}),
         ...(hit.size ? { redacted: [...hit] } : {}),
       });

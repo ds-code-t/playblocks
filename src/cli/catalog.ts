@@ -38,6 +38,7 @@ export const PREFIX_OWNER: Record<string, string> = {
   runs: 'workbench',
   flows: 'workbench',
   pause: 'workbench',
+  make: 'workbench',
   records: 'record-tools',
   library: 'record-tools',
   calls: 'calls',

@@ -146,3 +146,40 @@ test('disabling: skip: true and test.skip open faded, and the switch saves back'
     /await pb\('click the "Save" Button'\);\n {2}await repeat\(\{ times: 2, skip: true \}, async/,
   );
 });
+
+const RECORDED = `import { test, pb } from 'playblocks';
+
+test('recorded', async ({ page }) => {
+  await pb('navigate to "about:blank"');
+  await pb('enter "Ada" into the "Full name" Textbox');
+  await pb('click the "Submit" Button');
+});
+`;
+
+test('make steps into a flow: values become inputs, the steps become a run of it', async (t) => {
+  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'r.spec.ts': RECORDED });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+  await page.click('[data-file="r.spec.ts"]');
+  await page.waitForSelector('body[data-opened="r.spec.ts"]');
+  await run(page, `const [, second] = ${steps}; window.pbMakeInto(second);`);
+  await page.waitForSelector('#make-values li');
+  await page.fill('#make-name', 'Fill and submit');
+  await page.click('#make-ok');
+  await page.waitForFunction(() =>
+    /^Made flows\/fill-and-submit\.ts/.test(document.querySelector('#status')!.textContent ?? ''),
+  );
+  const flow = readFileSync(join(dir, 'flows/fill-and-submit.ts'), 'utf8');
+  assert.match(flow, /\{ defaults: \{ fullName: 'Ada' \} \}/);
+  await page.click('#save');
+  await page.waitForFunction(() => /^Saved/.test(document.querySelector('#status')!.textContent ?? ''));
+  const out = readFileSync(join(dir, 'r.spec.ts'), 'utf8');
+  assert.match(
+    out,
+    /await pb\('navigate to "about:blank"'\);\n {2}await pb\('run "Fill and submit"'\);\n\}\);/,
+  );
+});

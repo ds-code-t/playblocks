@@ -2193,6 +2193,97 @@
     Blockly.svgResize(ws);
     status('Code applied to blocks (save to write the file)');
   });
+  // "Make into…" (Dan, 2026-12-03, locked): this step and the ones below it become a flow (values
+  // typed become inputs with defaults; the steps are replaced by a run of the flow) or a new test
+  // (values become a table); or a request the last run saw becomes a service call.
+  async function makeInto(first) {
+    const blocks = [];
+    for (let b = first; b; b = b.getNextBlock())
+      if (['pb_phrase', 'pb_step', 'pb_run'].includes(b.type)) blocks.push(b);
+    const sentences = blocks.map((b) => window.pbBlocks.toModel(b).sentence);
+    let values = [];
+    let requests = [];
+    try {
+      // A list result comes back as its items.
+      values = await call('make.values', { sentences });
+    } catch {}
+    const st = { kind: 'flow', name: '', picked: values.map(() => true), request: 0 };
+    const redraw = () =>
+      draw(
+        html`<label>Make a <select id="make-kind" @change=${async (e) => {
+          st.kind = e.target.value;
+          if (st.kind === 'call' && !requests.length)
+            try {
+              requests = await call('make.requests', {});
+            } catch {}
+          redraw();
+        }}><option value="flow" ?selected=${st.kind === 'flow'}>flow</option><option value="test" ?selected=${st.kind === 'test'}>test</option><option value="call" ?selected=${st.kind === 'call'}>service call</option></select></label>
+          <label>Name <input id="make-name" .value=${live(st.name)} @input=${(e) => {
+            st.name = e.target.value;
+          }}></label>
+          ${
+            st.kind === 'call'
+              ? html`<p class="muted">A request the last run saw:</p>${
+                  requests.length
+                    ? html`<select id="make-request" @change=${(e) => {
+                        st.request = Number(e.target.value);
+                      }}>${requests.map((r, n) => html`<option value=${n}>${r.method} ${r.url}</option>`)}</select>`
+                    : html`<p>No fetch or XHR requests in the last run.</p>`
+                }`
+              : html`<p class="muted">${blocks.length} step${blocks.length === 1 ? '' : 's'}. Values typed become ${
+                  st.kind === 'flow' ? 'inputs, with these values as defaults' : 'a table, one row now'
+                }; untick one to keep it fixed.</p>
+                <ul id="make-values">${values.map(
+                  (v, n) =>
+                    html`<li><label><input type="checkbox" .checked=${st.picked[n]} @change=${(e) => {
+                      st.picked[n] = e.target.checked;
+                    }}> "${v.value}" as </label><input .value=${live(v.name)} @input=${(e) => {
+                      v.name = e.target.value.trim() || v.name;
+                    }}></li>`,
+                )}</ul>`
+          }`,
+        $('#make-body'),
+      );
+    redraw();
+    $('#make-dialog').showModal();
+    $('#make-dialog').onclose = async () => {
+      if ($('#make-dialog').returnValue !== 'ok' || !st.name.trim()) return;
+      try {
+        if (st.kind === 'call') {
+          const req = requests[st.request];
+          if (!req) return status('No request to make a service call from', true);
+          const [r] = await call('make.into', { kind: 'call', name: st.name, request: req });
+          return status(`Made ${r.file}: ${r.call}`);
+        }
+        const inputs = values.filter((_, n) => st.picked[n]);
+        const [r] = await call('make.into', { kind: st.kind, name: st.name, sentences, inputs });
+        if (st.kind === 'flow') {
+          // The steps are replaced by a run of the new flow.
+          const prev = first.previousConnection?.targetConnection;
+          const last = blocks.at(-1);
+          const next = last.nextConnection?.targetConnection;
+          const xy = first.getRelativeToSurfaceXY();
+          last.nextConnection?.disconnect();
+          first.unplug();
+          const run = window.pbBlocks.fromModel(ws, {
+            kind: 'step',
+            sentence: r.run,
+            phrase: { actions: [{ verb: 'run', value: st.name }], raw: { phrases: [r.run], joins: [] } },
+          });
+          first.dispose(false);
+          if (prev) prev.connect(run.previousConnection);
+          else run.moveBy(xy.x, xy.y);
+          if (next) run.nextConnection.connect(next);
+        }
+        status(`Made ${r.file}${st.kind === 'flow' ? '; save this file to keep the run step' : ''}`);
+      } catch (e) {
+        status(e.message, true);
+      }
+    };
+  }
+  menu('pb_make_into', 'Make into…', ['pb_phrase', 'pb_step', 'pb_run'], (b) => makeInto(b), 1);
+  window.pbMakeInto = makeInto;
+
   // Breakpoints (Dan, 2026-12-03, locked): "Pause here" on a step marks it (red outline); a
   // Workbench run stops before it with the page open. Never saved in the test file.
   const breakpoints = new Set();

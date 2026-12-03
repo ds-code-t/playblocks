@@ -60,6 +60,7 @@ function writeEditedSteps(model: SpecModel): void {
 }
 import { type BuiltDefinition, definitionSource, projectDefinitions, saveDefinition } from './source.ts';
 import { openWindow } from './window.ts';
+import { makeCall, makeFlow, makeTest, type SeenRequest, type StepValue, stepValues } from './makeinto.ts';
 
 const SPEC_READ: OpTags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' };
 const SPEC_WRITE: OpTags = { ...SPEC_READ, effect: 'write' };
@@ -613,6 +614,75 @@ export const flowsTests = defineOp({
     const same = existsSync(file) && readFileSync(file, 'utf8') === text;
     if (!same) writeFileSync(file, text);
     return { file: relative(ctx.cwd, file).replaceAll('\\', '/'), changed: !same };
+  },
+});
+
+/** The fixed values in some steps, each with a suggested input name ("Make into…", Dan 2026-12-03). */
+export const makeValues = defineOp({
+  name: 'make.values',
+  summary: 'The fixed values some steps type or pick, each with a suggested input name',
+  tags: SPEC_READ,
+  params: { sentences: { type: 'strings', required: true, pos: 0 } },
+  run: (i: { sentences: string[] }) => stepValues(i.sentences),
+});
+
+/** Make steps into a flow or a test, or a seen request into a service call (Dan, 2026-12-03, locked). */
+export const makeInto = defineOp({
+  name: 'make.into',
+  summary:
+    'Make steps into a flow (values become inputs with defaults) or a test (values become a table), or a request into a service call',
+  tags: SPEC_WRITE,
+  params: {
+    kind: { type: 'string', required: true, pos: 0, desc: 'flow, test or call' },
+    name: { type: 'string', required: true, pos: 1 },
+    sentences: { type: 'strings', desc: 'the steps (flow, test)' },
+    inputs: { type: 'json', desc: 'the values that become inputs: [{ step, phrase, value, name }]' },
+    request: { type: 'json', desc: 'the request (call): { method, url, headers, body }' },
+  },
+  run(
+    i: { kind: string; name: string; sentences?: string[]; inputs?: StepValue[]; request?: SeenRequest },
+    ctx,
+  ) {
+    if (i.kind === 'flow') return makeFlow(ctx.cwd, i.name, i.sentences ?? [], i.inputs ?? []);
+    if (i.kind === 'test') return makeTest(ctx.cwd, i.name, i.sentences ?? [], i.inputs ?? []);
+    if (i.kind === 'call') {
+      if (!i.request) throw new PbError('E_INPUT', 'a service call is made from a request: give request');
+      return makeCall(ctx.cwd, i.name, i.request);
+    }
+    throw new PbError('E_INPUT', `"${i.kind}" is not flow, test or call`);
+  },
+});
+
+/** The fetch and XHR requests the latest run saw (from its watch rows), newest run first. */
+export const makeRequests = defineOp({
+  name: 'make.requests',
+  summary: "The fetch and XHR requests the latest run saw, from its tests' watch rows",
+  tags: SPEC_READ,
+  params: {},
+  run(_i: Record<string, never>, ctx) {
+    const root = join(ctx.cwd, RESULTS_DIR);
+    if (!existsSync(root)) return [];
+    const launches = readdirSync(root)
+      .filter((d) => !d.startsWith('.') && statSync(join(root, d)).isDirectory())
+      .sort((a, b) => statSync(join(root, b)).mtimeMs - statSync(join(root, a)).mtimeMs);
+    const out: (SeenRequest & { test: string })[] = [];
+    const walk = (d: string, test: string, depth: number) => {
+      if (depth > 4) return;
+      for (const n of readdirSync(d)) {
+        const p = join(d, n);
+        if (statSync(p).isDirectory()) walk(p, depth ? test : n, depth + 1);
+        else if (/watch.*\.ndjson$/.test(n))
+          for (const line of readFileSync(p, 'utf8').split('\n')) {
+            try {
+              const r = JSON.parse(line);
+              if (r.kind === 'net' && r.sub === 'request' && r.headers)
+                out.push({ method: r.method, url: r.url, headers: r.headers, body: r.body, test });
+            } catch {}
+          }
+      }
+    };
+    if (launches[0]) walk(join(root, launches[0]), '', 0);
+    return out;
   },
 });
 
@@ -1522,6 +1592,9 @@ export const ops: OpDef[] = [
   flowsTests,
   pauseState,
   pauseResume,
+  makeValues,
+  makeInto,
+  makeRequests,
   chatPerson,
   chatShare,
   chatOpen,

@@ -2223,6 +2223,7 @@ window.pbBlocks = (() => {
 
   return {
     load,
+    fromModel: toBlockly,
     save,
     toModel,
     getData,
