@@ -66,6 +66,7 @@ import { inBackground, markRunning, waitForState } from './background.ts';
 import { parseKeys } from './keys.ts';
 import { afterTest } from './pacing.ts';
 import { inScreen, screenElement } from './screen.ts';
+import { freezeForStep } from './frozen.ts';
 import './convert.ts';
 import { watchPage, watchStep } from './watching.ts';
 import { isPathRef, loadFlows, pathTarget, runTestByPath } from './flows.ts';
@@ -499,6 +500,8 @@ export interface RunCtx {
   prev?: Locator;
   /** The element or frame a leading context phrase scoped the following phrases to. */
   root?: Root;
+  /** The sentence being run (for frozen pages). */
+  sentence?: string;
   session?: Session;
   ti?: TestInfo;
 }
@@ -1339,6 +1342,22 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
   const t0 = Date.now();
   let r: unknown;
   let status = 'passed';
+  // The page an element action acts on is frozen first, for picture mode (Dan, 2026-12-03, locked).
+  if (
+    ELEMENT_VERBS.has(a.verb) &&
+    ctx.page &&
+    ctx.ti &&
+    typeof ctx.page.evaluate === 'function' &&
+    !ctx.page.isClosed?.() &&
+    currentSettings().frozenPages !== 'never'
+  )
+    await freezeForStep(
+      ctx.page,
+      ctx.ti,
+      ctx.sentence ?? phraseText(a),
+      phraseText(a),
+      a.target && !('it' in a.target) ? writeTarget(a.target) : undefined,
+    ).catch(() => {});
   try {
     r = await run();
     // A page the phrase opened is watched from now on.
@@ -2451,6 +2470,7 @@ export async function pb(
   const plan = parseSentence(opts.dynamic ? String(resolve(sentence)) : sentence);
   const ti = info();
   const ctx = await newCtx(opts, ti, plan.actions[0]);
+  ctx.sentence = sentence;
   if (opts.reuse === 'run') {
     if (!opts.name)
       throw new PbError('E_INPUT', 'reuse needs a named step', {

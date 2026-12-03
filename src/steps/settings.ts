@@ -28,6 +28,8 @@ export interface Settings {
   focus: { normal: FocusRule; chained: FocusRule };
   /** Screenshots: after each page interaction (default), also during waits, or never. */
   screenshots: 'interactions' | 'waits' | 'never';
+  /** Frozen pages for picture mode (Dan, 2026-12-03, locked): before each element action, or never. */
+  frozenPages: 'actions' | 'never';
   /** Overrides for one operating system (windows, mac, linux). */
   byOs?: Partial<Record<'windows' | 'mac' | 'linux', SettingsPatch>>;
   /** Overrides for one driver (browser, windows). */
@@ -44,6 +46,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   conditionLook: 250,
   focus: { normal: 'text', chained: 'never' },
   screenshots: 'interactions',
+  frozenPages: 'actions',
 };
 
 export const SETTINGS_HELP: Record<string, string> = {
@@ -56,6 +59,8 @@ export const SETTINGS_HELP: Record<string, string> = {
     'When the normal joiner drops focus between phrases: never, after text fields (text), or after any interaction (any).',
   'focus.chained': 'When the chained joiner drops focus: never (default), text, or any.',
   screenshots: 'Screenshots after each page interaction (interactions), also after waits (waits), or never.',
+  frozenPages:
+    'Frozen pages for picture mode: the page each element action acts on, saved next to the test (actions), or never.',
 };
 
 export const SETTINGS_FILE = 'playblocks.settings.yaml';
@@ -97,6 +102,8 @@ function check(p: unknown, where: string): SettingsPatch {
       throw new PbError('E_INPUT', `setting "${k}" in ${where} is a number of ms`);
     if (k === 'screenshots' && !['interactions', 'waits', 'never'].includes(v as string))
       throw new PbError('E_INPUT', `setting "screenshots" in ${where} is interactions, waits or never`);
+    if (k === 'frozenPages' && !['actions', 'never'].includes(v as string))
+      throw new PbError('E_INPUT', `setting "frozenPages" in ${where} is actions or never`);
     if (k === 'focus')
       for (const [j, r] of Object.entries(v as object))
         if (!['normal', 'chained'].includes(j) || !RULES.includes(r as string))

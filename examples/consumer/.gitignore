@@ -4,3 +4,4 @@ test-results/
 .playblocks/
 soft-order.json
 demo.db
+frozen/

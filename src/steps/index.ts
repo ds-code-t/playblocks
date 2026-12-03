@@ -46,6 +46,22 @@ export {
   runTestByPath,
 } from './flows.ts';
 export {
+  assetsDir,
+  type CheckPageOptions,
+  checkFile,
+  checkPage,
+  type FrozenPage,
+  freezePage,
+  frozenDir,
+  frozenHtml,
+  likeness,
+  type PageItem,
+  readFrozen,
+  storeAsset,
+  testFrozenDir,
+  writeFrozen,
+} from './frozen.ts';
+export {
   currentSettings,
   type FocusRule,
   projectSettings,
