@@ -38,6 +38,8 @@ export type Verb =
   | 'run'
   | 'assert'
   | 'save'
+  | 'login'
+  | 'log'
   | 'custom';
 
 export type Target = Description | { it: true };
@@ -98,7 +100,17 @@ export interface StepAction {
   /** switch to: new, previous, or a titled Tab/Window (in target). */
   tab?: 'new' | 'previous';
   /** What switch/close acts on. */
-  kind?: 'tab' | 'window' | 'app';
+  kind?: 'tab' | 'window' | 'app' | 'browser';
+  /** switch to the 2nd Browser: its place in the order browsers were opened (1-based). */
+  index?: number;
+  /** A user's browser: the one that user opened ("switch to Alice's Browser"). */
+  owner?: string;
+  /** "... in Alice's Browser" / "... in the \"Admin\" Browser": the browser for this phrase only. */
+  inBrowser?: { owner?: string; name?: string };
+  /** navigate / login: a named place (kind App or Page, read from apps/ or pages/) rather than a URL. */
+  place?: 'app' | 'page';
+  /** log: the level (trace, debug, info, warn, error; error fails the step). */
+  level?: 'trace' | 'debug' | 'info' | 'warn' | 'error';
   /** dialog: accept or dismiss the next dialog; value is the prompt text. */
   dialog?: 'accept' | 'dismiss';
   /** run "key" with "{{order}}": the input passed to the flow. */
@@ -154,6 +166,20 @@ export const VERBS: VerbSig[] = [
     slots: [{ slot: 'url', name: 'value' }],
     drivers: ['browser'],
     example: 'navigate to "https://example.com"',
+  },
+  {
+    verb: 'login',
+    words: ['log in to'],
+    slots: [{ slot: 'text', name: 'value' }],
+    drivers: ['browser'],
+    example: 'log in to the "CRM" App',
+  },
+  {
+    verb: 'log',
+    words: ['log'],
+    slots: [{ slot: 'text', name: 'value' }],
+    drivers: ['browser', 'desktop'],
+    example: 'log "Order created"',
   },
   { verb: 'back', words: ['go back'], slots: [], drivers: ['browser'], example: 'go back' },
   { verb: 'forward', words: ['go forward'], slots: [], drivers: ['browser'], example: 'go forward' },
@@ -501,6 +527,9 @@ export const SYMBOLS = {
  */
 export const ACTOR_KEYWORD = SYMBOLS.actor;
 
+/** "switch to Alice's Browser", "in User Mary Ann's Browser": the browser a user opened. */
+const BROWSER_OF = /^(?:switch\s+to|in)\s+(?:User\s+)?([A-Z][\w-]*(?:\s+[A-Z][\w-]*)*)'s\s+browser$/i;
+
 /** Split off a leading subject ("User Alice clicks ..." / "I click ..."): the actor and the rest in base form. */
 function subjectOf(raw: string): { actor?: string; rest: string } {
   const s = raw.trim();
@@ -523,11 +552,18 @@ function subjectOf(raw: string): { actor?: string; rest: string } {
       return { actor: words.slice(0, n.length), rest: base(`${extra ? `${extra} ` : ''}${after}`) };
     }
   }
+  // Users are data (users/alice.yaml): a name nobody registered yet is all the capitalized words.
+  // Whether that user exists is checked when the step runs (keyOf), against the data.
+  return { actor: words, rest: base(after) };
+}
+
+/** The error for a user nobody defined, listing the known ones. */
+export function unknownUser(words: string): PbError {
   const known = actorNames().map((a) => a.name);
-  throw new PbError('E_INPUT', `unknown actor "${words}" in "${s}"`, {
+  return new PbError('E_INPUT', `unknown user "${words}"`, {
     fix: known.length
-      ? `known actors: ${known.map((k) => `${ACTOR_KEYWORD} ${k}`).join(', ')} (or I / ${ACTOR_KEYWORD} for the test's own)`
-      : 'define the actor (actors.yaml or defineActor), or leave the subject out',
+      ? `known users: ${known.map((k) => `${ACTOR_KEYWORD} ${k}`).join(', ')} (or I / ${ACTOR_KEYWORD} for the test's own)`
+      : 'add data/users/<name>.yaml (or an entry in data/users.yaml), or leave the subject out',
     candidates: ['I', ACTOR_KEYWORD, ...known.map((k) => `${ACTOR_KEYWORD} ${k}`)],
   });
 }
@@ -801,8 +837,45 @@ function parseAction(raw: string): StepAction {
   if ((m = new RegExp(`^(?:${W('back')})$`, 'i').exec(s))) return { verb: 'back' };
   if ((m = new RegExp(`^(?:${W('forward')})$`, 'i').exec(s))) return { verb: 'forward' };
   if ((m = new RegExp(`^(?:${W('reload')})$`, 'i').exec(s))) return { verb: 'reload' };
+  // Browsers (separate from users: AGENTS.md principle 16).
+  if ((m = new RegExp(`^open\\s+(?:a\\s+)?new\\s+browser(?:\\s+as\\s+${QV})?$`, 'i').exec(s)))
+    return {
+      verb: 'open',
+      kind: 'browser',
+      ...(m[1] !== undefined || m[2] !== undefined || m[3] !== undefined ? { value: qv(m, 1) } : {}),
+    };
+  if ((m = /^switch\s+to\s+the\s+(new|previous|other|next|last)\s+browser$/i.exec(s)))
+    return { verb: 'switch', kind: 'browser', tab: /previous|other/i.test(m[1]) ? 'previous' : 'new' };
+  if ((m = /^switch\s+to\s+the\s+(\d+)(?:st|nd|rd|th)\s+browser$/i.exec(s)))
+    return { verb: 'switch', kind: 'browser', index: Number(m[1]) };
+  if ((m = new RegExp(`^switch\\s+to\\s+(?:the\\s+)?${QV}\\s+browser$`, 'i').exec(s)))
+    return { verb: 'switch', kind: 'browser', value: qv(m, 1) };
+  if ((m = BROWSER_OF.exec(s)) && /^(?:switch\s+to|in)\s+/i.test(s))
+    return { verb: 'switch', kind: 'browser', owner: m[1] };
+  if (/^close\s+the\s+browser$/i.test(s)) return { verb: 'close', kind: 'browser' };
   if ((m = /^open\s+the\s+(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)')\s+app$/i.exec(s)))
     return { verb: 'open', kind: 'app', value: unq(m[1] ?? m[2]) };
+  // A named place: the kind word picks the folder (apps/, pages/); the action decides what is read.
+  if ((m = new RegExp(`^(?:navigate\\s+to|go\\s+to|visit)\\s+the\\s+${QV}\\s+(app|page)$`, 'i').exec(s)))
+    return { verb: 'navigate', value: qv(m, 1), place: m[4].toLowerCase() as 'app' | 'page' };
+  if ((m = new RegExp(`^log\\s+in(?:to|\\s+to)\\s+(?:the\\s+${QV}\\s+app|${QV})$`, 'i').exec(s)))
+    return m[1] !== undefined || m[2] !== undefined || m[3] !== undefined
+      ? { verb: 'login', value: qv(m, 1), place: 'app' }
+      : { verb: 'login', value: qv(m, 4) };
+  if ((m = /^log\s+in$/i.exec(s)))
+    throw new PbError('E_INPUT', 'say where to log in: log in to the "<name>" App', {
+      fix: 'nothing assumes a default app',
+    });
+  if ((m = new RegExp(`^log\\s+${QV}(?:\\s+as\\s+(trace|debug|info|warn|warning|error))?$`, 'i').exec(s)))
+    return {
+      verb: 'log',
+      value: qv(m, 1),
+      level: (m[4]
+        ? m[4].toLowerCase() === 'warning'
+          ? 'warn'
+          : m[4].toLowerCase()
+        : 'info') as StepAction['level'],
+    };
   if ((m = new RegExp(`^(?:navigate\\s+to|go\\s+to|open|visit)\\s+${QV}$`, 'i').exec(s)))
     return { verb: 'navigate', value: qv(m, 1) };
   if ((m = /^(double[ -]click|right[ -]click|click)(?:\s+on)?\s+(.+)$/i.exec(s))) {
@@ -942,8 +1015,18 @@ function parsePhrase(raw: string): StepAction {
   }
   let builtIn: StepAction | undefined;
   let err: unknown;
+  // "... in Alice's Browser" / "... in the "Admin" Browser" at the end: that browser, for this phrase.
+  let inBrowser: StepAction['inBrowser'];
+  const tail =
+    /\s+in\s+(?:User\s+)?([A-Z][\w-]*(?:\s+[A-Z][\w-]*)*)'s\s+Browser$/.exec(rest) ??
+    new RegExp(`\\s+in\\s+the\\s+${QV}\\s+Browser$`).exec(rest);
+  if (tail && !/^(?:switch|open|close)\b/i.test(rest)) {
+    inBrowser = tail[0].includes("'s") ? { owner: tail[1] } : { name: qv(tail, 1) };
+    rest = rest.slice(0, tail.index);
+  }
   try {
     builtIn = parseAction(rest);
+    if (inBrowser) builtIn = { ...builtIn, inBrowser };
   } catch (e) {
     err = e;
   }
@@ -977,6 +1060,8 @@ function parsePhrase(raw: string): StepAction {
 // ---------- writing ----------
 
 const ORD = (d: Description) => formatDescription(d);
+const ORDINAL = (n: number) =>
+  `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
 const T = (x?: Target) => (x ? ('it' in x ? 'it' : ORD(x)) : '');
 const V = (x?: string) => quote(x ?? '');
 const OPW = (op?: CheckOp) => OPS.find((o) => o.op === (op ?? 'is'))!.words[0];
@@ -1040,10 +1125,21 @@ function checkText(a: StepAction): string {
 
 /** Write one action in canonical words (with the subject and agreeing verb, if any). */
 export function writeAction(a: StepAction): string {
+  if (a.inBrowser) {
+    const { inBrowser, ...rest } = a;
+    const where = inBrowser.owner ? `${inBrowser.owner}'s Browser` : `the ${V(inBrowser.name)} Browser`;
+    return `${writeAction(rest)} in ${where}`;
+  }
   const body = ((): string => {
     switch (a.verb) {
       case 'navigate':
-        return `navigate to ${V(a.value)}`;
+        return a.place
+          ? `navigate to the ${V(a.value)} ${a.place === 'app' ? 'App' : 'Page'}`
+          : `navigate to ${V(a.value)}`;
+      case 'login':
+        return a.place ? `log in to the ${V(a.value)} App` : `log in to ${V(a.value)}`;
+      case 'log':
+        return `log ${V(a.value)}${a.level && a.level !== 'info' ? ` as ${a.level}` : ''}`;
       case 'back':
         return 'go back';
       case 'forward':
@@ -1086,16 +1182,26 @@ export function writeAction(a: StepAction): string {
         if (a.ms !== undefined) return `wait ${secs(a.ms)}`;
         return `wait ${a.timeout ? `up to ${secs(a.timeout)} ` : ''}for ${T(a.target)}${a.gone ? ' to disappear' : ''}`;
       case 'switch':
+        if (a.kind === 'browser')
+          return a.index !== undefined
+            ? `switch to the ${ORDINAL(a.index)} Browser`
+            : a.owner
+              ? `switch to ${a.owner}'s Browser`
+              : a.tab
+                ? `switch to the ${a.tab} Browser`
+                : `switch to the ${V(a.value)} Browser`;
         return a.tab
           ? `switch to the ${a.tab} ${a.kind === 'window' ? 'Window' : 'Tab'}`
           : `switch to the ${V(a.value)} ${a.kind === 'window' ? 'Window' : 'Tab'}`;
       case 'close':
         return a.value !== undefined
           ? `close the ${V(a.value)} ${a.kind === 'window' ? 'Window' : a.kind === 'app' ? 'App' : 'Tab'}`
-          : `close the ${a.kind === 'window' ? 'Window' : 'Tab'}`;
+          : `close the ${a.kind === 'window' ? 'Window' : a.kind === 'browser' ? 'Browser' : 'Tab'}`;
       case 'dialog':
         return `${a.dialog} the next Dialog${a.value !== undefined ? ` with ${V(a.value)}` : ''}`;
       case 'open':
+        if (a.kind === 'browser')
+          return `open a new Browser${a.value !== undefined ? ` as ${V(a.value)}` : ''}`;
         return `open the ${V(a.value)} App`;
       case 'context':
         return `in ${T(a.target)}`;
@@ -1216,6 +1322,13 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'wait', example: 'wait for loading to finish' },
   { verb: 'switch', example: 'switch to the previous Tab' },
   { verb: 'switch', example: 'switch to the "Checkout" Tab' },
+  { verb: 'open', example: 'open a new Browser' },
+  { verb: 'open', example: 'open a new Browser as "Admin"' },
+  { verb: 'switch', example: 'switch to the "Admin" Browser' },
+  { verb: 'switch', example: 'switch to the previous Browser' },
+  { verb: 'switch', example: 'switch to the 2nd Browser' },
+  { verb: 'switch', example: "switch to Alice's Browser" },
+  { verb: 'close', example: 'close the Browser' },
   { verb: 'dialog', example: 'accept the next Dialog with "Ava"' },
   { verb: 'dialog', example: 'dismiss the next Dialog' },
   { verb: 'click', example: 'click every "Remove" Button' },

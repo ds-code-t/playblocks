@@ -8,6 +8,7 @@ import {
   getWorkerScope,
   resetCatalog,
   resetLayers,
+  resetTree,
   setOverride,
   withScope,
 } from '../data/index.ts';
@@ -17,7 +18,7 @@ test('the expression grammar: values, lists, objects, functions, pipes, escapes'
   const round = (s: string) => formatExpr(parseExpr(s));
   assert.equal(round('orderId | all'), 'orderId | all');
   assert.equal(round('firstNonEmpty(user.name, "Guest")'), 'firstNonEmpty(user.name, "Guest")');
-  assert.equal(round('run,file:users.admin.name'), 'run,file:users.admin.name');
+  assert.equal(round('run,data:users.admin.name'), 'run,data:users.admin.name');
   assert.equal(round('[1, "two", true, null, {a: 1}]'), '[1, "two", true, null, {a: 1}]');
   assert.equal(round('orderId | default("none")'), 'orderId | default("none")');
   assert.equal(round('a\\|b'), 'a\\|b', 'an escaped pipe stays in the key');
@@ -64,31 +65,31 @@ test('history: saves keep every entry; reads give the latest; picks reach the re
   assert.equal(resolve('{{nothing | default("none")}}'), 'none');
 });
 
-test('layers: override first, step, test, run, finished steps, files; pinned and custom lists', (t) => {
+test('layers: override first, step, test, run, finished steps, the data tree; pinned and custom lists', (t) => {
   const dir = tempDir(t, 'pb-layers-');
   mkdirSync(join(dir, 'data', 'deep'), { recursive: true });
-  writeFileSync(join(dir, 'data', 'deep', 'users.yaml'), 'admin:\n  name: Ada\n  role: owner\n');
+  writeFileSync(join(dir, 'data', 'users.yaml'), 'admin:\n  name: Ada\n  role: owner\n');
+  writeFileSync(join(dir, 'data', 'deep', 'more.yaml'), 'x: 1\n');
   writeFileSync(join(dir, 'package.json'), '{"name":"x"}');
   const cwd = process.cwd();
   process.chdir(dir);
   resetCatalog();
+  resetTree();
   t.after(() => {
     process.chdir(cwd);
     resetCatalog();
+    resetTree();
     resetLayers();
   });
-  assert.equal(resolve('{{users.admin.name}}'), 'Ada', 'files layer, folders are not part of the key');
-  assert.equal(resolve('{{file:users.admin.role}}'), 'owner');
-  assert.throws(() => resolve('{{package.name}}'), /missing reference/, 'project files are not data');
+  assert.equal(resolve('{{users.admin.name}}'), 'Ada', 'the data tree: data/users.yaml is users');
+  assert.equal(resolve('{{deep.more.x}}'), 1, 'folders are part of the path');
+  assert.equal(resolve('{{file:users.yaml#admin.role}}'), 'owner', 'file: is a path from the data root');
+  assert.equal(resolve('{{package.name}}'), null, 'files outside the data root need file: or key:');
   const w = getWorkerScope();
   w.set('users', { admin: { name: 'RunAda' } });
-  assert.equal(resolve('{{users.admin.name}}'), 'RunAda', 'run (worker) beats files');
-  assert.equal(resolve('{{file:users.admin.name}}'), 'Ada', 'pinned to files');
-  assert.equal(resolve('{{test,file:users.admin.name}}'), 'Ada', 'a custom list skips the run layer');
-  withScope('step', 's', () => {
-    getWorkerScope();
-    (globalThis as { __s?: unknown }).__s = 1;
-  });
+  assert.equal(resolve('{{users.admin.name}}'), 'RunAda', 'run (worker) beats the data tree');
+  assert.equal(resolve('{{data:users.admin.name}}'), 'Ada', 'pinned to the data tree');
+  assert.equal(resolve('{{test,data:users.admin.name}}'), 'Ada', 'a custom list skips the run layer');
   setOverride('users', { admin: { name: 'Override' } });
   assert.equal(resolve('{{users.admin.name}}'), 'Override');
   assert.equal(resolve('{{run:users.admin.name}}'), 'RunAda');
@@ -96,9 +97,42 @@ test('layers: override first, step, test, run, finished steps, files; pinned and
   assert.equal(resolve('{{createOrder.id}}'), 'O-9');
   assert.equal(resolve('{{steps:createOrder.id}}'), 'O-9');
   assert.throws(() => finishStep('users', { x: 1 }), /also a data key/);
-  writeFileSync(join(dir, 'users.json'), '{"x":1}');
-  resetCatalog();
-  assert.throws(() => resolve('{{file:users.x}}'), /two files claim the key "users"/);
+  // Two entries in one folder with one name (case and extension ignored) are an error naming both.
+  writeFileSync(join(dir, 'data', 'Users.json'), '{"x":1}');
+  resetTree();
+  assert.throws(() => resolve('{{data:users.x}}'), /two entries share one name/);
+});
+
+test('JSONata inside {{ }}: filters, functions, positions, reaching into a result', () => {
+  const values = {
+    users: [
+      { name: 'a', emails: ['a1', 'a2'], role: 'admin', addr: { city: 'X' } },
+      { name: 'b', emails: ['b1'], role: 'admin', addr: { city: 'Y' } },
+      { name: 'c', emails: ['c1'], role: 'x', addr: { city: 'Z' } },
+    ],
+    total: 120,
+    s: 'Case 12-ab and Case 34-cd',
+    patterns: { caseId: 'Case (\\d+)' },
+  };
+  const r = (q: string) => resolve(`{{${q}}}`, { values });
+  assert.deepEqual(r('users[role="admin"].emails'), ['a1', 'a2', 'b1']);
+  assert.deepEqual(r('users[role="admin"].[emails]'), [['a1', 'a2'], ['b1']]);
+  assert.equal(r('(users[role="admin"])[0].addr.city'), 'X');
+  assert.deepEqual(r('(users.name)[[0,2]]'), ['a', 'c']);
+  assert.equal(r('$count(users[role="admin"])'), 2);
+  assert.equal(r('total > 100 ? "big" : "small"'), 'big');
+  assert.deepEqual(r('$match(s, $regex(patterns.caseId)).groups'), ['12', '34']);
+  assert.equal(r('users[name="nobody"].email'), null, 'nothing found is null');
+  assert.equal(r('firstNonEmpty(users[name="nobody"].email, "x")'), 'x', 'old calls work without $');
+  assert.equal(resolve('{{users[name="nobody"] | default("none")}}', { values }), 'none');
+  assert.throws(() => r('users['), /bad query/);
+  assert.throws(() => resolve('{{nothing | required}}'), /nothing found/);
+});
+
+test('a value from a nested reference is used as a name, never as syntax', () => {
+  const values = { users: { 'a-b': { email: 'x@y' }, 'o"r': { email: 'q' } }, who: 'a-b', odd: 'o"r' };
+  assert.equal(resolve('{{users.{{who}}.email}}', { values }), 'x@y');
+  assert.equal(resolve('{{users.{{odd}}.email}}', { values }), 'q');
 });
 
 test('history indexes stay within a test; worker values index into the value', () => {
@@ -129,11 +163,11 @@ test('older keys keep working: spaces, other alphabets, a leading digit, Windows
     'an empty value is not missing',
   );
   const dir = tempDir(t, 'pb-fp-');
-  mkdirSync(join(dir, 'data'));
-  writeFileSync(join(dir, 'data', 'users.json'), '{"a":1}');
+  mkdirSync(join(dir, 'sub'));
+  writeFileSync(join(dir, 'sub', 'users.json'), '{"a":1}');
   writeFileSync(join(dir, 'queries.sql'), 'select 1');
-  if (process.platform === 'win32') assert.equal(resolve('{{file:data\\users.json#a}}', { cwd: dir }), 1);
-  assert.equal(resolve('{{file:data/users.json#a}}', { cwd: dir }), 1);
+  if (process.platform === 'win32') assert.equal(resolve('{{file:sub\\users.json#a}}', { cwd: dir }), 1);
+  assert.equal(resolve('{{file:sub/users.json#a}}', { cwd: dir }), 1);
   assert.equal(resolve('{{file:queries.sql}}', { cwd: dir }), 'select 1');
   // Changing an object a template returned does not change the files layer.
   writeFileSync(join(dir, 'shared.json'), '{"x":{"n":1}}');

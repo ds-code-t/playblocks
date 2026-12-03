@@ -1,7 +1,8 @@
 // Expressions inside {{ }} (data-model decisions 3, 4, 10, 14, 15, 17).
 //
 //   {{users.admin.name}}                      a key, looked up through the layers
-//   {{file:users.admin.name}}  {{run,file:x}} pinned to one layer, or a custom list of layers
+//   {{data:users.admin.name}}  {{run,data:x}} pinned to one layer, or a custom list of layers
+//   {{file:apps/crm.yaml#prod.url}}            a file by its path from the data root
 //   {{env:HOME}} {{secret:API_KEY}}           a source
 //   {{orderId | all}} {{orderId[0]}}          history picks; a pipe passes the left side first
 //   {{firstNonEmpty(user.name, "Guest")}}      functions take values, which nest
@@ -18,7 +19,8 @@ export type Expr =
   | { t: 'ref'; layers?: string[]; source?: string; key: string; path: (string | number)[] };
 
 /** Layers a reference can be pinned to (decisions 3 and 4). */
-export const LAYERS = ['override', 'step', 'test', 'run', 'steps', 'file'] as const;
+/** Layers a reference can be pinned to; `data` is the data tree (file: is a file path, not a layer). */
+export const LAYERS = ['override', 'step', 'test', 'run', 'steps', 'data'] as const;
 export type Layer = (typeof LAYERS)[number];
 
 class Reader {
@@ -139,8 +141,7 @@ function primary(r: Reader): Expr {
   const pre = /^([a-z][a-z0-9-]*(?:\s*,\s*[a-z][a-z0-9-]*)*)\s*:(?!\/)/.exec(r.s.slice(r.i));
   if (pre) {
     const parts = pre[1].split(',').map((p) => p.trim());
-    // A single file: is the file source; it reads a file by path, or the files layer by key
-    // (decided when it resolves). A list with file in it is a layer list.
+    // A single file: is the file source (a path from the data root).
     if (parts.length === 1 && parts[0] === 'file') source = 'file';
     else if (parts.every((p) => (LAYERS as readonly string[]).includes(p))) layers = parts;
     else if (parts.length === 1) source = parts[0];

@@ -39,7 +39,7 @@ test('catalog, layers, history, named steps, run step', async ({ page }) => {
   await pb('ensure the @ui.nameBox is visible');
   await pb('ensure the "Name" Entry has value "Ada"');
   // Pinned layers.
-  expect(resolve('{{file:users.admin.name}}')).toBe('Ada');
+  expect(resolve('{{data:users.admin.name}}')).toBe('Ada');
   void signIn;
 });
 `;
@@ -47,7 +47,7 @@ test('catalog, layers, history, named steps, run step', async ({ page }) => {
 test('the data model runs in a plain Playwright run and is recorded', async (t) => {
   const dir = freshProject(t, {
     'package.json': '{ "type": "module" }\n',
-    'data/people/users.yaml': 'admin:\n  name: Ada\n  role: owner\n',
+    'data/users.yaml': 'admin:\n  name: Ada\n  role: owner\n',
     'ui.selectors.yaml': 'nameBox: css=#n\ncategories:\n  Entry: role=textbox\n',
     'playwright.config.ts': "import { defineConfig } from 'playblocks';\nexport default defineConfig({});\n",
     'dm.spec.ts': SPEC,
@@ -64,7 +64,7 @@ test('the data model runs in a plain Playwright run and is recorded', async (t) 
   const r = JSON.parse(readFileSync(join(results, launch, rec, 'record.json'), 'utf8'));
   const events = r.events as { type: string; [k: string]: unknown }[];
   const resolved = events.find((e) => e.type === 'resolve' && e.ref === 'users.admin.name');
-  assert.deepEqual(resolved?.layers, ['file']);
+  assert.deepEqual(resolved?.layers, ['data']);
   assert.ok(events.some((e) => e.type === 'save' && e.key === 'orderId' && e.value === 'B2'));
   assert.ok(
     events.some((e) => e.type === 'step' && e.kind === 'service' && (e.tags as string[])?.includes('auth')),

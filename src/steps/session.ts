@@ -1,18 +1,16 @@
-// Who acts and where: actors, their browser sessions, tabs, and dialogs.
+// Users and browsers: two separate kinds of entity that may refer to each other but never
+// depend on each other (AGENTS.md principle 16, Dan 2026-12-02).
 //
-// An actor is a named profile ("Alice") with its own browser context, settings, and login.
-// "I" is the default actor: the test's own page. Steps that name an actor run in that actor's
-// session, and the actor stays current until another is named or the enclosing actingAs ends.
-import {
-  closeSync,
-  existsSync,
-  mkdirSync,
-  openSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-} from 'node:fs';
+// A user ("User Alice" in a sentence; called an actor in the code and in actors.yaml) is
+// information only: a name, credentials, settings, any other fields. Naming a user makes that
+// information the current user ({{user.*}}) for the steps that follow, until another is named or
+// the enclosing actingAs ends. "I" and a plain "User" are the test's own default user.
+//
+// A browser is its own entity: the test's own page is the first one, and "open a new Browser"
+// adds more (each a separate Playwright browser context with its own cookies and tabs). Steps act
+// in the browser in focus. A browser remembers which user and step opened it, so it can be found
+// by name, title, order, or by who opened it ("in Alice's Browser"), but nothing requires that.
+import { closeSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
   Browser,
@@ -23,7 +21,8 @@ import type {
   TestInfo,
 } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
-import { actorKey, registerActorName } from './grammar.ts';
+import { KIND_FOLDERS, treeValue } from '../data/index.ts';
+import { actorKey, registerActorName, unknownUser } from './grammar.ts';
 
 export type StepMode = 'human' | 'full';
 
@@ -32,24 +31,17 @@ export interface ActorDef {
   name?: string;
   /** browser (default) or desktop. */
   target?: 'browser' | 'desktop';
-  /** Options for the actor's browser context (baseURL, locale, viewport, ...). */
+  /**
+   * Browser settings as information (baseURL, locale, viewport, ...): a browser opened while this
+   * user is current starts with them.
+   */
   browser?: BrowserContextOptions;
   mode?: StepMode;
-  /** Free data for the login steps ({{actor.credentials.user}}); secrets as {{secret:...}} references. */
+  /** Credentials ({{user.credentials.password}}); secrets as {{secret:...}} references. */
   credentials?: Record<string, unknown>;
-  login?: {
-    /** Sentences run as the actor to log in. */
-    steps?: string[];
-    /** A check sentence that is true when the saved login still works. */
-    check?: string;
-    /**
-     * Every test starts clean (Dan, 2026-12-02): by default (`test`) the actor logs in fresh in
-     * each test and nothing is saved. `run` opts in to sharing one login across the tests of a
-     * run (checked before each reuse, and deleted when the next run starts). `never` is `test`.
-     */
-    reuse?: 'run' | 'test' | 'never';
-  };
   color?: string;
+  /** Any other information about the user ({{user.app}}, {{user.endpoint}}, ...). */
+  [key: string]: unknown;
 }
 
 const defs = new Map<string, ActorDef>();
@@ -57,7 +49,7 @@ const defs = new Map<string, ActorDef>();
 const cap = (k: string) =>
   k.replace(/(^|[-_ ])(\w)/g, (_m, s: string, c: string) => `${s ? ' ' : ''}${c.toUpperCase()}`);
 
-/** Define an actor by key, for example defineActor('alice', { login: { steps: [...] } }). */
+/** Define a user by key, for example defineActor('alice', { credentials: { user: 'alice' } }). */
 export function defineActor(key: string, def: ActorDef = {}): void {
   if (key === 'me') {
     defs.set('me', def);
@@ -117,11 +109,45 @@ export async function loadActorFiles(root: string): Promise<void> {
   loadedSig = sig;
 }
 
-// ---------- sessions ----------
+/**
+ * Users are ordinary data (Dan, 2026-12-02): `User Alice` reads users.alice from the data tree
+ * (data/users/alice.yaml, or an alice entry in data/users.yaml). Their names are registered so
+ * sentences can name them; their fields are read when they are named.
+ */
+export async function loadUsersFromData(root: string): Promise<void> {
+  let users: unknown;
+  try {
+    users = treeValue(KIND_FOLDERS.user, root);
+  } catch {
+    return; // a clash is reported when a user is named
+  }
+  if (!users || typeof users !== 'object' || Array.isArray(users)) return;
+  for (const [key, def] of Object.entries(users as Record<string, ActorDef>)) {
+    const k = key.toLowerCase();
+    const name = typeof def?.name === 'string' && /^[A-Z]/.test(def.name) ? def.name : cap(key);
+    if (!defs.has(k))
+      try {
+        registerActorName(name, k);
+      } catch {
+        // a name that is a sentence keyword can still be read as users.<key>
+      }
+    dataUsers.set(k, { root, key });
+  }
+}
+
+/** Users found in the data tree: where to read their information. */
+const dataUsers = new Map<string, { root: string; key: string }>();
+
+// ---------- browsers ----------
 
 export interface Session {
+  /** "main" for the test's own page, then b2, b3, ... in the order they were opened. */
   key: string;
-  name: string;
+  /** A name given when it was opened ("open a new Browser as \"Admin\""). */
+  name?: string;
+  /** The user that was current when it was opened, and the step that opened it. */
+  openedBy: string;
+  openedIn?: string;
   context: BrowserContext;
   pages: Page[];
   current: Page;
@@ -134,8 +160,11 @@ export interface Session {
 interface TestState {
   info?: TestInfo;
   browser?: Browser;
-  actor: string;
-  sessions: Map<string, Session>;
+  user: string;
+  browsers: Session[];
+  focus?: Session;
+  /** Browsers in the order they were focused (for "the previous Browser"). */
+  focused: Session[];
 }
 
 const states = new WeakMap<object, TestState>();
@@ -145,7 +174,7 @@ function stateOf(info: TestInfo | undefined): TestState {
   const k = info ?? NO_TEST;
   let s = states.get(k);
   if (!s) {
-    s = { info, actor: 'me', sessions: new Map() };
+    s = { info, user: 'me', browsers: [], focused: [] };
     states.set(k, s);
   }
   return s;
@@ -172,8 +201,22 @@ function watch(page: Page, s: Session): void {
   });
 }
 
-function makeSession(key: string, name: string, context: BrowserContext, page: Page): Session {
-  const s: Session = { key, name, context, pages: [...context.pages()], current: page, history: [page] };
+function makeSession(
+  key: string,
+  context: BrowserContext,
+  page: Page,
+  by: string,
+  extra: Partial<Session> = {},
+): Session {
+  const s: Session = {
+    key,
+    openedBy: by,
+    context,
+    pages: [...context.pages()],
+    current: page,
+    history: [page],
+    ...extra,
+  };
   if (!s.pages.includes(page)) s.pages.push(page);
   for (const p of s.pages) watch(p, s);
   context.on('page', (p) => {
@@ -183,52 +226,178 @@ function makeSession(key: string, name: string, context: BrowserContext, page: P
   return s;
 }
 
-/** Register the test's own page as the default actor's session (done by PlayBlocks' test). */
+function focus(st: TestState, s: Session): void {
+  st.focus = s;
+  st.focused = [...st.focused.filter((x) => x !== s), s];
+}
+
+/** Register the test's own page as the first browser (done by PlayBlocks' test). */
 export function registerTestSession(info: TestInfo | undefined, page: Page, browser?: Browser): void {
   const st = stateOf(info);
   st.browser = browser ?? st.browser;
-  const old = st.sessions.get('me');
+  const old = st.browsers.find((b) => b.key === 'main');
   if (old && old.current === page) return;
-  st.sessions.set('me', makeSession('me', 'I', page.context(), page));
+  const s = makeSession('main', page.context(), page, 'me');
+  st.browsers = [s, ...st.browsers.filter((b) => b.key !== 'main')];
+  if (!st.focus || st.focus === old) focus(st, s);
 }
 
-/** Close every actor context a test opened (the default actor's context belongs to Playwright). */
+/** Close every browser a test opened (the test's own belongs to Playwright). */
 export async function closeTestSessions(info: TestInfo | undefined): Promise<void> {
   const st = stateOf(info);
-  for (const [k, s] of st.sessions) if (k !== 'me') await s.context.close().catch(() => {});
-  st.sessions.clear();
-  st.actor = 'me';
+  for (const s of st.browsers) if (s.key !== 'main') await s.context.close().catch(() => {});
+  st.browsers = [];
+  st.focused = [];
+  st.focus = undefined;
+  st.user = 'me';
 }
 
-export function hasSession(info: TestInfo | undefined, key: string): boolean {
-  return stateOf(info).sessions.has(key);
-}
-
-/** Remember the browser for actor sessions (PlayBlocks' test does this for every test). */
+/** Remember Playwright's browser, for opening more browser contexts (PlayBlocks' test does this). */
 export function registerBrowser(info: TestInfo | undefined, browser: Browser): void {
   stateOf(info).browser = browser;
 }
 
-export function currentActor(info: TestInfo | undefined): string {
-  return stateOf(info).actor;
+/** The browser in focus, if any. */
+export function focusedBrowser(info: TestInfo | undefined): Session | undefined {
+  return stateOf(info).focus;
 }
 
-export function setActor(info: TestInfo | undefined, key: string): void {
-  stateOf(info).actor = key;
+/** Open a new browser (a new context with one page) and focus it. */
+export async function openBrowser(
+  info: TestInfo | undefined,
+  opts: { name?: string; step?: string; by?: string } = {},
+): Promise<Session> {
+  const st = stateOf(info);
+  const by = opts.by ?? st.user;
+  if (opts.name && st.browsers.some((b) => b.name === opts.name))
+    throw new PbError('E_INPUT', `there is already a Browser named "${opts.name}"`);
+  const browser = st.browser ?? st.browsers[0]?.context.browser() ?? undefined;
+  if (!browser)
+    throw new PbError('E_STATE', 'cannot open a browser here', {
+      fix: "use PlayBlocks' test (import { test } from 'playblocks') so the browser is known",
+    });
+  // The current user's browser settings are information the new browser starts with.
+  const context = await browser.newContext({ ...((userInfo(by).browser as object | undefined) ?? {}) });
+  const page = await context.newPage();
+  const n = st.browsers.length + 1;
+  const s = makeSession(`b${n}`, context, page, by, { name: opts.name, openedIn: opts.step });
+  st.browsers.push(s);
+  focus(st, s);
+  return s;
 }
 
-/** Resolve an actor as written in a sentence ("I", "Alice") to its key. */
+/** Which browser: by name or title, by order, the new or previous one, or the one a user opened. */
+export interface BrowserPick {
+  /** The browser's own key (main, b2, ...). */
+  key?: string;
+  name?: string;
+  index?: number;
+  which?: 'new' | 'previous';
+  user?: string;
+}
+
+export async function switchBrowser(info: TestInfo | undefined, pick: BrowserPick): Promise<Session> {
+  const st = stateOf(info);
+  const all = st.browsers;
+  if (!all.length) throw new PbError('E_STATE', 'no browser is open', { fix: 'open a new Browser' });
+  let s: Session | undefined;
+  if (pick.key !== undefined) s = all.find((b) => b.key === pick.key);
+  else if (pick.index !== undefined) s = all[pick.index - 1];
+  else if (pick.which === 'new') s = all.at(-1);
+  else if (pick.which === 'previous')
+    s = [...st.focused].reverse().find((b) => b !== st.focus && all.includes(b));
+  else if (pick.user) s = [...all].reverse().find((b) => b.openedBy === pick.user);
+  else if (pick.name !== undefined) {
+    const want = pick.name.toLowerCase();
+    s = all.find((b) => b.name?.toLowerCase() === want);
+    if (!s)
+      for (const b of all) {
+        const t = (await b.current.title().catch(() => '')).toLowerCase();
+        if (t === want || t.startsWith(want)) {
+          s = b;
+          break;
+        }
+      }
+  }
+  if (!s) {
+    const names = await Promise.all(
+      all.map(async (b, i) => `${i + 1}: ${b.name ?? (await b.current.title().catch(() => '')) ?? b.key}`),
+    );
+    throw new PbError('E_NOT_FOUND', 'no such Browser', { fix: `open browsers: ${names.join('; ')}` });
+  }
+  focus(st, s);
+  await s.current.bringToFront().catch(() => {});
+  return s;
+}
+
+/** Close the browser in focus (not the test's own), and focus the one before it. */
+export async function closeBrowser(info: TestInfo | undefined): Promise<Session | undefined> {
+  const st = stateOf(info);
+  const s = st.focus;
+  if (!s) throw new PbError('E_STATE', 'no browser is open');
+  if (s.key === 'main')
+    throw new PbError('E_INPUT', "the test's own browser is closed by Playwright", {
+      fix: 'close its tabs instead',
+    });
+  await s.context.close().catch(() => {});
+  st.browsers = st.browsers.filter((b) => b !== s);
+  st.focused = st.focused.filter((b) => b !== s);
+  st.focus = st.focused.at(-1) ?? st.browsers.at(-1);
+  return st.focus;
+}
+
+// ---------- users ----------
+
+/**
+ * Who is current, by level (Dan, 2026-12-02, call 6): naming a user marks the group the sentence
+ * runs in, so it holds for the rest of that group and the groups nested in it. When the group
+ * ends its mark goes with it, and the user of the level above is current again, without any step
+ * naming it. A later group at the same depth is a different group: it starts from its parent.
+ */
+const userMarks = new WeakMap<object, string>();
+
+export function currentActor(info: TestInfo | undefined, scope?: { parent?: unknown }): string {
+  for (let s = scope as { parent?: unknown } | undefined; s; s = s.parent as typeof s)
+    if (userMarks.has(s)) return userMarks.get(s)!;
+  return stateOf(info).user;
+}
+
+export function setActor(info: TestInfo | undefined, key: string, scope?: object): void {
+  if (scope) userMarks.set(scope, key);
+  else stateOf(info).user = key;
+}
+
+/** Resolve a user as written in a sentence ("I", "User", "Alice") to its key. */
 export function keyOf(name: string): string {
   const k = actorKey(name);
-  if (!k) throw new PbError('E_INPUT', `unknown actor "${name}"`);
+  if (!k) throw unknownUser(name);
   return k;
 }
 
-function authDir(): string {
-  return join(process.env.PLAYBLOCKS_RESULTS_DIR ?? join(process.cwd(), 'playblocks-results'), '.auth');
+/** A user's information as data ({{user.*}}): its fields, with its key and name. */
+export function userInfo(key: string): Record<string, unknown> {
+  const fromData = dataUsers.get(key);
+  let def: Record<string, unknown> = defs.get(key) ?? {};
+  if (fromData) {
+    // Read at use time, so an edited file is seen (and references in it resolve later).
+    const all = treeValue(KIND_FOLDERS.user, fromData.root) as Record<string, Record<string, unknown>>;
+    def = { ...def, ...(all?.[fromData.key] ?? {}) };
+  }
+  return { ...def, key, name: (def.name as string) ?? (key === 'me' ? 'I' : cap(key)) };
 }
 
-async function withLock<T>(file: string, fn: () => Promise<T>): Promise<T> {
+// ---------- reuse within a run ----------
+
+function reuseDir(): string {
+  return join(process.env.PLAYBLOCKS_RESULTS_DIR ?? join(process.cwd(), 'playblocks-results'), '.reuse');
+}
+
+export function reuseFile(name: string): string {
+  return join(reuseDir(), `${name.replace(/[^\w.-]+/g, '_')}.json`);
+}
+
+/** Run fn holding a lock on file, so parallel workers take turns (stale locks expire). */
+export async function withLock<T>(file: string, fn: () => Promise<T>): Promise<T> {
   mkdirSync(join(file, '..'), { recursive: true });
   const lock = `${file}.lock`;
   const start = Date.now();
@@ -243,7 +412,7 @@ async function withLock<T>(file: string, fn: () => Promise<T>): Promise<T> {
         // gone already
       }
       if (Date.now() - start > 120_000)
-        throw new PbError('E_TIMEOUT', `waited too long for the login lock ${lock}`);
+        throw new PbError('E_TIMEOUT', `waited too long for the lock ${lock}`);
       await new Promise((r) => setTimeout(r, 100));
     }
   }
@@ -252,73 +421,6 @@ async function withLock<T>(file: string, fn: () => Promise<T>): Promise<T> {
   } finally {
     rmSync(lock, { force: true });
   }
-}
-
-export type LoginRunner = (
-  sentence: string,
-  session: Session,
-  def: ActorDef,
-  check: boolean,
-) => Promise<unknown>;
-
-/** The session for an actor in the current test, created (and logged in) on first use. */
-export async function sessionFor(
-  info: TestInfo | undefined,
-  key: string,
-  run: LoginRunner,
-): Promise<Session> {
-  const st = stateOf(info);
-  const have = st.sessions.get(key);
-  if (have) return have;
-  if (key === 'me')
-    throw new PbError('E_STATE', 'the default actor has no page', {
-      fix: "import test from 'playblocks', or pass { page }",
-    });
-  const def = defs.get(key);
-  if (!def) throw new PbError('E_INPUT', `unknown actor "${key}"`);
-  if (def.target === 'desktop')
-    throw new PbError(
-      'E_UNSUPPORTED',
-      `actor "${key}" is a desktop actor; desktop actors run through the desktop driver (playblocks step --session)`,
-    );
-  const browser = st.browser ?? st.sessions.get('me')?.context.browser() ?? undefined;
-  if (!browser)
-    throw new PbError('E_STATE', `cannot open a browser for actor "${key}"`, {
-      fix: "use PlayBlocks' test so the browser is known",
-    });
-  const name = def.name ?? cap(key);
-  const file = join(authDir(), `${key}.json`);
-  const reuse = def.login?.reuse ?? 'test';
-  const open = async (state?: string) => {
-    const context = await browser.newContext({
-      ...(def.browser ?? {}),
-      ...(state ? { storageState: state } : {}),
-    });
-    const page = await context.newPage();
-    const s = makeSession(key, name, context, page);
-    st.sessions.set(key, s);
-    return s;
-  };
-  if (!def.login?.steps?.length) return open();
-  const login = async () => {
-    let s: Session | undefined;
-    if (reuse === 'run' && existsSync(file)) {
-      s = await open(file);
-      if (!def.login?.check || (await run(def.login.check, s, def, true))) return s;
-      await s.context.close();
-      st.sessions.delete(key);
-    }
-    s = await open();
-    for (const sentence of def.login?.steps ?? []) await run(sentence, s, def, false);
-    if (def.login?.check && !(await run(def.login.check, s, def, true)))
-      throw new PbError(
-        'E_STATE',
-        `actor "${name}" logged in, but the check "${def.login.check}" is still false`,
-      );
-    if (reuse === 'run') await s.context.storageState({ path: file });
-    return s;
-  };
-  return reuse === 'run' ? withLock(file, login) : login();
 }
 
 // ---------- selector files ----------

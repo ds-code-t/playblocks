@@ -8,7 +8,7 @@ import { main } from '../cli/index.ts';
 test('keys, check, and bookmark through the CLI', async (t) => {
   const cwd = tempDir(t, 'pb-keys-');
   mkdirSync(join(cwd, 'data', 'deep'), { recursive: true });
-  writeFileSync(join(cwd, 'data', 'deep', 'users.yaml'), 'admin:\n  name: Ada\n');
+  writeFileSync(join(cwd, 'data', 'users.yaml'), 'admin:\n  name: Ada\n');
   writeFileSync(join(cwd, 'orders.call.json'), '{"method":"GET","url":"/x"}');
   writeFileSync(join(cwd, 'package.json'), '{"name":"x"}');
   writeFileSync(
@@ -43,15 +43,15 @@ test('keys, check, and bookmark through the CLI', async (t) => {
     refs: { layers: string[] }[];
   };
   assert.equal(ex.value, 'Ada');
-  assert.deepEqual(ex.refs[0].layers, ['file']);
+  assert.deepEqual(ex.refs[0].layers, ['data']);
   const problems = (await cli('check')).items as { line: number; problem: string }[];
   assert.ok(problems.some((p) => p.line === 5 && /custom step/.test(p.problem)));
   assert.ok(problems.some((p) => p.line === 6 && /unknown function "nope"/.test(p.problem)));
   // keys.write changes one value and keeps comments.
-  writeFileSync(join(cwd, 'data', 'deep', 'users.yaml'), '# people\nadmin:\n  name: Ada # the owner\n');
+  writeFileSync(join(cwd, 'data', 'users.yaml'), '# people\nadmin:\n  name: Ada # the owner\n');
   assert.ok((await cli('keys.write', 'users.admin.name', '"Bo"')).ok);
   assert.equal(
-    readFileSync(join(cwd, 'data', 'deep', 'users.yaml'), 'utf8'),
+    readFileSync(join(cwd, 'data', 'users.yaml'), 'utf8'),
     '# people\nadmin:\n  name: Bo # the owner\n',
   );
   const b = (await cli('bookmark', 'a.spec.ts', '4', '--name', 'saveId')).items![0] as { id: string };

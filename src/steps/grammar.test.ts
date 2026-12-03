@@ -268,7 +268,8 @@ test('actors: subjects, agreement, unknown names, clashes', () => {
   assert.equal(writeAction(p.actions[0]), 'User Alice clicks the "Send" Button');
   assert.equal(writeAction({ ...p.actions[0], actor: 'I' }), 'I click the "Send" Button');
   assert.equal(writeAction({ ...p.actions[0], actor: 'User' }), 'User clicks the "Send" Button');
-  assert.throws(() => parseSentence('User Alicia clicks the "Save" Button'), /unknown actor "Alicia"/);
+  // Users are data: an unknown name parses (it may be in data/users/), and fails when it runs.
+  assert.equal(a('User Alicia clicks the "Save" Button').actor, 'Alicia');
   // Without the keyword, a capitalized first word is not an actor: the old form says how to write it.
   assert.throws(() => parseSentence('Alice clicks the "Save" Button'), /write "User Alice clicks/);
   assert.throws(() => registerActorName('Click'), /keyword/);
@@ -291,7 +292,7 @@ test('a project sentence that reads like "Word verbs ..." is not an unknown acto
   const a = parseSentence('Cart totals "12"').actions[0];
   assert.equal(a.verb, 'custom');
   assert.deepEqual(a.args, ['12']);
-  assert.throws(() => parseSentence('User Alicia clicks the "Save" Button'), /unknown actor/);
+  assert.equal(parseSentence('User Alicia clicks the "Save" Button').actions[0].actor, 'Alicia');
 });
 
 test('quoted values keep backslashes that do not escape a quote', () => {

@@ -89,7 +89,7 @@
   });
 
   // ---- pills: edit a value, its type, its layers, and how it comes back ----
-  const LAYERS = ['override', 'step', 'test', 'run', 'steps', 'file'];
+  const LAYERS = ['override', 'step', 'test', 'run', 'steps', 'data'];
   function pillParts(t) {
     const kind = window.pbBlocks.pillKind(t);
     if (kind === 'text') return { kind, value: t, layers: [], pick: '' };

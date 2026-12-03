@@ -44,13 +44,14 @@ test('filters and defaults', () => {
   assert.throws(() => r('{{count | nope}}'), /unknown function "nope"/);
 });
 
-test('missing reference is an error with candidates', () => {
+test("nothing found is null (the pill's default); | required makes it fail", () => {
+  assert.equal(r('{{custmer.name}}'), null);
+  assert.equal(r('Hello {{custmer.name}}!'), 'Hello !');
   assert.throws(
-    () => r('Hello {{custmer.name}}'),
-    (e: { code: string; message: string; candidates: string[] }) => {
+    () => r('{{custmer.name | required}}'),
+    (e: { code: string; message: string }) => {
       assert.equal(e.code, 'E_TEMPLATE');
       assert.match(e.message, /custmer\.name/);
-      assert.ok(e.candidates.includes('customer'));
       return true;
     },
   );

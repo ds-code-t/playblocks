@@ -43,3 +43,16 @@ export {
   resetLayers,
   setOverride,
 } from './layers.ts';
+export {
+  DATA_ROOT_ENV,
+  dataFile,
+  dataRoot,
+  KIND_FOLDERS,
+  readDataFile,
+  resetTree,
+  setDataRoot,
+  strictRoot,
+  treeEntry,
+  treeNames,
+  treeValue,
+} from './tree.ts';

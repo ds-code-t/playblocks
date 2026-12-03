@@ -131,44 +131,60 @@ test('frames, every, custom dropdowns, drag, keys, waits', async ({ page }) => {
   await pb('ensure the "red clicked" Text is visible');
 });
 
-test('actors: separate sessions, login once, actingAs', async ({ page }) => {
+test('users and browsers: separate entities, login names its app, user scope by level', async ({ page }) => {
   void page;
   await pb('navigate to "' + site + '/account.html"');
   await pb('ensure the "Signed out" Heading is visible');
-  await pb('User Alice navigates to "' + site + '/account.html"');
+  // A user is information; a browser is its own entity. Naming a user does not change the browser.
+  await pb('User Alice opens a new Browser as "Shop A", then User Alice logs in to the "Shop" App');
   await pb('ensure the "Hello alice" Heading is visible');
-  await pb('User Bob navigates to "' + site + '/account.html", then User Bob ensures the "Hello bob" Heading is visible');
+  await pb('User Bob opens a new Browser, then User Bob logs in to the "Shop" App');
   await pb('ensure the "Hello bob" Heading is visible');
+  await pb("switch to Alice's Browser");
+  await pb('ensure the "Hello alice" Heading is visible');
+  await pb('ensure the "Hello bob" Heading is visible in Bob\\'s Browser');
+  await pb('switch to the 1st Browser, then ensure the "Signed out" Heading is visible');
+  await pb('switch to the "Shop A" Browser, then ensure the title is "Account"');
+  // The current user holds for its group, and the user of the level above comes back after it.
+  await pb('User Bob ensures "{{user.name}}" is "Bob"');
   await actingAs('alice', async () => {
-    await pb('ensure the "Hello alice" Heading is visible');
+    await pb('ensure "{{user.name}}" is "Alice"');
   });
-  await pb('ensure the "Hello bob" Heading is visible');
-  await pb('I ensure the "Signed out" Heading is visible');
+  await pb('ensure "{{user.name}}" is "Bob"');
 });
 
-test('actors: the saved login is reused', async () => {
-  await pb('User Alice navigates to "' + site + '/account.html"');
-  await pb('User Alice ensures the "Hello alice" Heading is visible');
+test('a named step reused within the run restores what it left', async () => {
+  await pb('User Alice opens a new Browser');
+  await pb('User Alice logs in to the "Shop" App', {
+    name: 'aliceLogin',
+    reuse: 'run',
+    check: 'navigate to "' + site + '/account.html", then ensure the "Hello alice" Heading is visible',
+  });
+  await pb('navigate to "' + site + '/account.html", then ensure the "Hello alice" Heading is visible');
+});
+
+test('a navigate step opens a browser when none is open; others say there is none', async () => {
+  await pb('navigate to the "Account" Page');
+  await pb('ensure the "Signed out" Heading is visible');
+  await pb('log "the account page is open"');
+  await expect(pb('log "this fails the step" as error')).rejects.toThrow(/this fails the step/);
 });
 `;
 
-const ACTORS = `alice:
-  login:
-    reuse: run
-    steps:
-      - 'navigate to "http://127.0.0.1:${PORT}/login.html"'
-      - 'enter "{{actor.credentials.user}}" into the "User" Textbox, then click the "Sign in" Button'
-    check: 'navigate to "http://127.0.0.1:${PORT}/account.html", then ensure the "Hello alice" Heading is visible'
-  credentials:
-    user: '{{secret:aliceUser}}'
-  browser:
-    baseURL: http://127.0.0.1:${PORT}
-bob:
-  login:
-    steps:
-      - 'navigate to "http://127.0.0.1:${PORT}/login.html"'
-      - 'enter "bob" into the "User" Textbox, then click the "Sign in" Button'
-    reuse: never
+const ALICE = `name: Alice
+credentials:
+  user: '{{secret:aliceUser}}'
+`;
+const BOB = `credentials:
+  user: bob
+`;
+const SHOP = `url: http://127.0.0.1:${PORT}/login.html
+login:
+  steps:
+    - 'enter "{{user.credentials.user}}" into the "User" Textbox, then click the "Sign in" Button'
+`;
+const PAGES = `Account:
+  url: http://127.0.0.1:${PORT}/account.html
 `;
 
 test('phrases and actors run in a real browser', async (t) => {
@@ -179,10 +195,13 @@ test('phrases and actors run in a real browser', async (t) => {
     'site/login.html': LOGIN,
     'site/account.html': ACCOUNT,
     'serve.mjs': SERVE,
-    'actors.yaml': ACTORS,
+    'data/users/alice.yaml': ALICE,
+    'data/users/bob.yaml': BOB,
+    'data/apps/shop.yaml': SHOP,
+    'data/pages.yaml': PAGES,
     'playwright.config.ts': `import { defineConfig } from 'playblocks';
 const here = import.meta.dirname;
-// A {{secret:...}} credential in actors.yaml resolves from the environment.
+// A {{secret:...}} credential in a user's data resolves from the environment.
 process.env.PLAYBLOCKS_SECRET_ALICE_USER = 'alice';
 export default defineConfig({
   workers: 1,
@@ -199,14 +218,13 @@ export default defineConfig({
     throw e;
   });
   assert.equal(s.failed, 0);
-  assert.equal(s.passed, 4);
+  assert.equal(s.passed, 5);
   const { readFileSync } = await import('node:fs');
   const { join } = await import('node:path');
-  // alice logged in once (reused in the second test); bob (reuse: never) once.
+  // alice and bob logged in once each in the first users test; the reused step logged alice in
+  // once more (the first time it ran in this run) and kept the result for later tests.
   const logins = readFileSync(join(dir, 'logins.txt'), 'utf8').trim().split('\n').length;
-  assert.equal(logins, 2);
-  // Only an actor that opts in (reuse: run) keeps a login, and only for this run.
+  assert.equal(logins, 3);
   const { existsSync } = await import('node:fs');
-  assert.ok(existsSync(join(dir, 'playblocks-results', '.auth', 'alice.json')));
-  assert.ok(!existsSync(join(dir, 'playblocks-results', '.auth', 'bob.json')));
+  assert.ok(existsSync(join(dir, 'playblocks-results', '.reuse', 'aliceLogin.json')));
 });

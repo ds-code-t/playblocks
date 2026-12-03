@@ -9,6 +9,8 @@ import {
   test as base,
 } from '@playwright/test';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { componentNamed, componentNames, data, finishStep, onSave, type Scope, step } from '../data/index.ts';
 import { type Description, formatDescription, getCategory } from '../describe/index.ts';
 import { recordEvent } from '../records/index.ts';
@@ -19,16 +21,23 @@ import { parseSentence, registerSentence, type StepAction, type Target } from '.
 
 import {
   type StepMode,
-  hasSession,
   registerTestSession,
   type Session,
-  sessionFor,
   currentActor,
   setActor,
   keyOf,
   actorDef,
   loadActorFiles,
+  loadUsersFromData,
   loadSelectorFiles,
+  focusedBrowser,
+  openBrowser,
+  switchBrowser,
+  closeBrowser,
+  type BrowserPick,
+  userInfo,
+  reuseFile,
+  withLock,
 } from './session.ts';
 export type { StepMode };
 
@@ -47,6 +56,14 @@ export interface PbOptions {
   tags?: string[];
   /** The kind of step (plain by default; service for service calls). */
   kind?: string;
+  /**
+   * Every test starts clean (AGENTS.md principle 15). `run` opts this named step in to running once
+   * per run: later tests (in any worker) restore what it left, the browser's cookies and storage and
+   * the values it saved, instead of running it again. Saved results are deleted when a run starts.
+   */
+  reuse?: 'run';
+  /** With reuse: a check sentence that must pass after restoring, or the step runs again. */
+  check?: string;
 }
 
 const pages = new WeakMap<TestInfo, Page>();
@@ -584,52 +601,100 @@ function saveScope(ctx: RunCtx, to: StepAction['saveTo']): Scope {
   }
 }
 
+/**
+ * Naming a user makes its information current ({{user.*}}) for this and the following steps; it
+ * does not change the browser (users and browsers are separate entities, AGENTS.md principle 16).
+ */
 async function pageForActor(a: StepAction, ctx: RunCtx): Promise<void> {
-  if (!a.actor) return;
-  const key = keyOf(a.actor);
-  setActor(ctx.ti, key);
-  await useActor(ctx, key);
+  if (a.actor) {
+    setActor(ctx.ti, keyOf(a.actor), ctx.caller);
+    applyUser(ctx);
+  }
+  focusCtx(ctx);
 }
 
-async function useActor(ctx: RunCtx, key: string): Promise<void> {
-  if (key === 'me' && !ctx.ti) return;
-  const s = await sessionFor(ctx.ti, key, loginRunner(ctx));
-  if (s !== ctx.session) {
+/** The current user's information as {{user.*}} in the running step ({{secret:...}} resolved). */
+function applyUser(ctx: RunCtx): void {
+  const key = currentActor(ctx.ti, ctx.caller);
+  data.set('user', resolveDeep(userInfo(key)));
+  const mode = actorDef(key)?.mode;
+  if (mode) ctx.mode = mode;
+}
+
+/** Act in the browser in focus. */
+function focusCtx(ctx: RunCtx): void {
+  const s = focusedBrowser(ctx.ti);
+  if (s && s !== ctx.session) {
     ctx.session = s;
     ctx.page = s.current;
     ctx.prev = undefined;
     ctx.root = undefined;
-    const def = actorDef(key);
-    if (def?.mode) ctx.mode = def.mode;
   }
 }
 
-function loginRunner(ctx: RunCtx) {
-  return async (sentence: string, s: Session, def: ReturnType<typeof actorDef>, check: boolean) => {
-    return step(`${check ? 'check login of' : 'log in as'} ${s.name}: ${sentence}`, async () => {
-      // The actor's settings are a value in this step's layer: {{actor.credentials.user}}.
-      // {{secret:...}} references in actors.yaml resolve here, and become masked values.
-      // The login sentences stay templates: they are resolved when they run, against this value.
-      const { login, ...rest } = def ?? {};
-      data.set('actor', { ...resolveDeep(rest), ...(login ? { login } : {}) });
-      const sub: RunCtx = {
-        ...ctx,
-        page: s.current,
-        session: s,
-        prev: undefined,
-        root: undefined,
-        caller: data.scope,
-      };
-      const plan = parseSentence(sentence);
-      if (check) return testPlan(plan.actions, sub, 2000, true);
-      for (const x of plan.actions) await runAction(x, sub);
-      return true;
-    });
+function browserPick(a: StepAction): BrowserPick {
+  if (a.index !== undefined) return { index: a.index };
+  if (a.owner) return { user: keyOf(a.owner) };
+  if (a.tab) return { which: a.tab };
+  return { name: text(a.value) };
+}
+
+/** Apply a saved browser state (cookies, local storage) to a browser that is already open. */
+async function restoreState(
+  s: Session,
+  state: {
+    cookies?: Parameters<Session['context']['addCookies']>[0];
+    origins?: { origin: string; localStorage: { name: string; value: string }[] }[];
+  },
+): Promise<void> {
+  if (state.cookies?.length) await s.context.addCookies(state.cookies);
+  for (const o of state.origins ?? []) {
+    const put = (x: { origin: string; items: { name: string; value: string }[] }) => {
+      if (location.origin !== x.origin) return;
+      for (const i of x.items) localStorage.setItem(i.name, i.value);
+    };
+    const arg = { origin: o.origin, items: o.localStorage };
+    await s.context.addInitScript(put, arg);
+    for (const p of s.pages) await p.evaluate(put, arg).catch(() => {});
+  }
+}
+
+/**
+ * A named place: the current user's own definition first (users/alice.yaml apps: crm: ...), else
+ * the data tree's apps/ or pages/ folder; a place nobody defined is an error. A place is a URL, or
+ * an object with url (an app also its login steps); a page may give app and path instead.
+ */
+function placeOf(
+  kind: 'app' | 'page',
+  name: string,
+  ctx: RunCtx,
+): { url: string; def: Record<string, unknown> } {
+  const folder = kind === 'app' ? 'apps' : 'pages';
+  const pick = (all: unknown): unknown => {
+    if (!all || typeof all !== 'object') return undefined;
+    const k = Object.keys(all).find((x) => x.toLowerCase() === name.toLowerCase());
+    return k ? (all as Record<string, unknown>)[k] : undefined;
   };
+  const user = userInfo(currentActor(ctx.ti, ctx.caller));
+  let def = pick(user[folder]) ?? pick(resolve(`{{data:${folder}}}`));
+  if (def === undefined)
+    throw new PbError('E_NOT_FOUND', `the "${name}" ${kind === 'app' ? 'App' : 'Page'} does not exist`, {
+      fix: `add data/${folder}/${name.toLowerCase()}.yaml with a url`,
+    });
+  def = resolveDeep(def);
+  const d = (typeof def === 'string' ? { url: def } : def) as Record<string, unknown>;
+  let url = typeof d.url === 'string' ? d.url : '';
+  if (!url && kind === 'page' && typeof d.app === 'string') {
+    const base = placeOf('app', d.app, ctx).url.replace(/\/$/, '');
+    url = `${base}/${String(d.path ?? '').replace(/^\//, '')}`;
+  }
+  if (!url) throw new PbError('E_INPUT', `the "${name}" ${kind === 'app' ? 'App' : 'Page'} has no url`);
+  return { url, def: d };
 }
 
 /** Run every action of a plan in order; dialog phrases are armed before the actions they follow. */
 async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> {
+  applyUser(ctx);
   let result: unknown;
   for (let i = 0; i < actions.length; i++) {
     const a = actions[i];
@@ -653,6 +718,31 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
 
 async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   await pageForActor(a, ctx);
+  if (a.inBrowser) {
+    // "... in Alice's Browser": that browser for this phrase, then back to the one in focus.
+    const before = focusedBrowser(ctx.ti);
+    await switchBrowser(
+      ctx.ti,
+      a.inBrowser.owner ? { user: keyOf(a.inBrowser.owner) } : { name: text(a.inBrowser.name) },
+    );
+    const { inBrowser: _i, ...rest } = a;
+    try {
+      return await runAction(rest, ctx);
+    } finally {
+      if (before) await switchBrowser(ctx.ti, { key: before.key });
+      focusCtx(ctx);
+    }
+  }
+  // A step that says where to go opens a browser when none is open (Dan, 2026-12-02, call 18):
+  // it knows the destination. Any other step with no browser fails with a clear error.
+  if (!ctx.page && (a.verb === 'navigate' || a.verb === 'login')) {
+    await openBrowser(ctx.ti, { step: data.scope.name, by: currentActor(ctx.ti, ctx.caller) });
+    focusCtx(ctx);
+  }
+  if (!ctx.page && !['open', 'log', 'save', 'run', 'custom', 'switch'].includes(a.verb))
+    throw new PbError('E_STATE', 'there is no browser to act in', {
+      fix: "start with 'open a new Browser' or a navigate step, or use the page fixture ({ page })",
+    });
   const { mode } = ctx;
   const page = ctx.page;
   const timeout = ctx.timeout;
@@ -666,9 +756,43 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         ...(a.args ?? []).map((x) => text(x)),
       );
     }
-    case 'navigate':
-      await page.goto(text(a.value));
+    case 'navigate': {
+      if (!a.place) {
+        await page.goto(text(a.value));
+        return;
+      }
+      const p = placeOf(a.place, text(a.value), ctx);
+      await page.goto(p.url);
       return;
+    }
+    case 'login': {
+      // Logging in is ordinary steps (Dan, 2026-12-02): the app's login sentences, run with the
+      // current user's information ({{user.credentials.user}}) and the app's ({{app.url}}).
+      const name = text(a.value);
+      const app = a.place ? placeOf('app', name, ctx) : { url: name, def: {} as Record<string, unknown> };
+      await page.goto(app.url);
+      const login = (app.def.login ?? {}) as { steps?: string[]; check?: string };
+      if (!login.steps?.length)
+        throw new PbError('E_INPUT', `the "${name}" App has no login steps`, {
+          fix: `add login: { steps: [...] } to apps/${name}`,
+        });
+      data.set('app', { ...app.def, url: app.url });
+      for (const sentence of login.steps) {
+        const plan = parseSentence(sentence);
+        for (const x of plan.actions) await runAction(x, ctx);
+      }
+      if (login.check && !(await testPlan(parseSentence(login.check).actions, ctx, 5000, true)))
+        throw new PbError('E_STATE', `logged in to "${name}", but the check "${login.check}" is still false`);
+      return;
+    }
+    case 'log': {
+      // A log step only logs; at the error level it also fails the step with its message.
+      const msg = text(a.value);
+      const level = a.level ?? 'info';
+      recordEvent({ type: 'log', level, text: msg });
+      if (level === 'error') throw new PbError('E_ASSERT', msg);
+      return;
+    }
     case 'back':
       await page.goBack();
       return;
@@ -679,6 +803,15 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       await page.reload();
       return;
     case 'open':
+      if (a.kind === 'browser') {
+        await openBrowser(ctx.ti, {
+          name: a.value !== undefined ? text(a.value) : undefined,
+          step: data.scope.name,
+          by: currentActor(ctx.ti, ctx.caller),
+        });
+        focusCtx(ctx);
+        return;
+      }
       throw new PbError(
         'E_UNSUPPORTED',
         `"open the ... App" needs a desktop session; the browser driver cannot open apps`,
@@ -706,6 +839,12 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         await switchTab(ctx, text(t.text));
         return;
       }
+      if (t.category && /^browsers?$/i.test(t.category.trim()) && t.text !== undefined) {
+        // "in the "Admin" Browser, ...": that browser for the phrases that follow.
+        await switchBrowser(ctx.ti, { name: text(t.text) });
+        focusCtx(ctx);
+        return;
+      }
       const loc = (await targetOf(a.target!, ctx)).first();
       ctx.root = isFrame(t) ? loc.contentFrame() : loc;
       ctx.prev = undefined;
@@ -716,6 +855,11 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       ctx.session.armed = { action: a.dialog!, text: a.value !== undefined ? text(a.value) : undefined };
       return;
     case 'switch':
+      if (a.kind === 'browser') {
+        await switchBrowser(ctx.ti, browserPick(a));
+        focusCtx(ctx);
+        return;
+      }
       if (a.tab) {
         const s = ctx.session;
         if (!s) throw new PbError('E_STATE', "switching tabs needs PlayBlocks' test (or usePage)");
@@ -739,6 +883,12 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       await switchTab(ctx, text(a.value), true);
       return;
     case 'close': {
+      if (a.kind === 'browser') {
+        await closeBrowser(ctx.ti);
+        ctx.session = undefined;
+        focusCtx(ctx);
+        return;
+      }
       const s = ctx.session;
       if (a.kind === 'app') throw new PbError('E_UNSUPPORTED', 'closing an app needs a desktop session');
       if (a.value !== undefined) await switchTab(ctx, text(a.value));
@@ -993,15 +1143,10 @@ async function newCtx(
     registerTestSession(ti, opts.page);
     return ctx;
   }
-  // The actor named first, else the current one; "I" needs the test's page.
-  const named = first?.actor ? keyOf(first.actor) : undefined;
-  const actor = named ?? currentActor(ti);
-  if (actor !== 'me' || hasSession(ti, 'me')) await useActor(ctx, actor);
-  if (!ctx.page) {
-    throw new PbError('E_STATE', 'pb() has no page', {
-      fix: "import test from 'playblocks' and use the page fixture, or pass { page }, or call usePage(page)",
-    });
-  }
+  // Steps act in the browser in focus: the test's own page, or one a step opened. A sentence may
+  // open its first browser itself.
+  focusCtx(ctx);
+  void first; // a step with no browser either opens one (navigate, log in) or says so when it runs
   return ctx;
 }
 
@@ -1023,10 +1168,18 @@ export async function runSentence(
  */
 export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknown> {
   await loadActorFiles(process.cwd());
+  await loadUsersFromData(process.cwd());
   await loadSelectorFiles(process.cwd());
   const plan = parseSentence(sentence);
   const ti = info();
   const ctx = await newCtx(opts, ti, plan.actions[0]);
+  if (opts.reuse === 'run') {
+    if (!opts.name)
+      throw new PbError('E_INPUT', 'reuse needs a named step', {
+        fix: "pb(sentence, { name: 'logIn', reuse: 'run' })",
+      });
+    return reuseStep(sentence, opts, ctx);
+  }
   const saved: Record<string, unknown> = {};
   const result = await step(
     sentence,
@@ -1036,7 +1189,7 @@ export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknow
           type: 'plan',
           sentence,
           plan: plan.actions,
-          actor: currentActor(ti),
+          actor: currentActor(ti, ctx.caller),
           ...(opts.name ? { name: opts.name } : {}),
           ...(opts.tags?.length ? { tags: opts.tags } : {}),
           ...(opts.kind ? { kind: opts.kind } : {}),
@@ -1055,6 +1208,57 @@ export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknow
   return result;
 }
 
+/**
+ * A named step that opts in to running once per run (Dan, 2026-12-02: reuse is an option on any
+ * named step). The first test in the run runs it and keeps what it left: the browser's cookies
+ * and storage, and the values it saved. Later tests (in any worker) restore those instead of
+ * running it again, after the optional check passes. Workers take turns through a lock; the
+ * reporter deletes kept results when a run starts, so nothing carries to the next run.
+ */
+async function reuseStep(sentence: string, opts: PbOptions, ctx: RunCtx): Promise<unknown> {
+  const name = opts.name!;
+  const file = reuseFile(name);
+  return withLock(file, async () => {
+    if (existsSync(file)) {
+      const kept = JSON.parse(readFileSync(file, 'utf8')) as {
+        state?: Parameters<typeof restoreState>[1];
+        values?: Record<string, unknown>;
+      };
+      return step(`${sentence} (kept from earlier in this run)`, async () => {
+        const s = focusedBrowser(ctx.ti);
+        if (s && kept.state) await restoreState(s, kept.state);
+        for (const [k, v] of Object.entries(kept.values ?? {})) data.set(k, v);
+        finishStep(name, kept.values ?? {});
+        if (opts.check && !(await testPlan(parseSentence(opts.check).actions, ctx, 5000, true))) {
+          // What was kept no longer works: run the step again and keep the new result.
+          rmSync(file, { force: true });
+          return runAndKeep();
+        }
+        return undefined;
+      });
+    }
+    return runAndKeep();
+  });
+  async function runAndKeep(): Promise<unknown> {
+    const saved: Record<string, unknown> = {};
+    const result = await step(
+      sentence,
+      () => collecting.run(saved, () => runActions(parseSentence(sentence).actions, ctx)),
+      {
+        box: opts.box ?? true,
+        kind: opts.kind,
+        tags: opts.tags,
+      },
+    );
+    finishStep(name, saved);
+    const s = focusedBrowser(ctx.ti);
+    const state = s ? await s.context.storageState() : undefined;
+    mkdirSync(join(file, '..'), { recursive: true });
+    writeFileSync(file, JSON.stringify({ state, values: saved }));
+    return result;
+  }
+}
+
 const collecting = new AsyncLocalStorage<Record<string, unknown>>();
 const namedSentences = new Map<string, string>();
 onSave((e) => {
@@ -1069,6 +1273,7 @@ onSave((e) => {
  */
 pb.test = async (sentence: string, opts: { page?: Page; timeout?: number } = {}): Promise<boolean> => {
   await loadActorFiles(process.cwd());
+  await loadUsersFromData(process.cwd());
   await loadSelectorFiles(process.cwd());
   const plan = parseSentence(/^\s*(ensure|verify)\b/i.test(sentence) ? sentence : `ensure ${sentence}`);
   const ti = info();
@@ -1085,15 +1290,12 @@ pb.test = async (sentence: string, opts: { page?: Page; timeout?: number } = {})
 export async function actingAs<T>(actor: string, fn: () => Promise<T>): Promise<T> {
   const ti = info();
   await loadActorFiles(process.cwd());
+  await loadUsersFromData(process.cwd());
   const key = actor === 'I' || actor === 'me' ? 'me' : actorDef(actor) ? actor : keyOf(actor);
-  const before = currentActor(ti);
   const name = key === 'me' ? 'me' : (actorDef(key)?.name ?? key);
+  // The user holds for this group only: when it ends, the user of the level above is back.
   return step(`as ${name}`, async () => {
-    setActor(ti, key);
-    try {
-      return await fn();
-    } finally {
-      setActor(ti, before);
-    }
+    setActor(ti, key, data.scope);
+    return fn();
   });
 }
