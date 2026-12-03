@@ -88,7 +88,6 @@ export function addTime(t: unknown, what: unknown): string {
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /** The parts of a time in a zone (IANA name, "UTC" or "local"). */
 function partsIn(d: Date, zone = 'UTC') {
