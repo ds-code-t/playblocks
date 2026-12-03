@@ -325,3 +325,22 @@ test("the schema has help for every action and every one of PlayBlocks' $ functi
   for (const v of schema().verbs) assert.ok(v.help, `no help for ${v.verb}`);
   for (const f of queryFunctionNames()) assert.ok(FUNCTION_HELP[f], `no help for $${f}`);
 });
+
+test('get reads what to collect, where from, and the key; a bare save as saves "it"', () => {
+  const g = parseSentence(
+    'get "ref" matching "R-\\\\d+", the "caseId" pattern from "{{email}}" as "all" to the test',
+  ).actions[0];
+  assert.equal(g.verb, 'get');
+  assert.deepEqual(g.get?.items, [{ match: 'ref', pattern: 'R-\\d+' }, { match: 'caseId' }]);
+  assert.deepEqual(g.get?.from, { value: '{{email}}' });
+  assert.equal(g.saveAs, 'all');
+  assert.equal(g.saveTo, 'test');
+  const el = parseSentence('get every Row as "rows"').actions[0];
+  assert.equal(el.get?.items.length, 0);
+  assert.ok(el.get?.from?.target);
+  assert.throws(() => parseSentence('get the thing from "{{x}}"'), /cannot read what to get/);
+  const s = parseSentence('click the "Save" Button, then save as "btn"').actions[1];
+  assert.equal(s.fromIt, true);
+  assert.equal(writeSentence([s]), 'save as "btn"');
+  assert.equal(parseSentence('save it as "x"').actions[0].fromIt, true);
+});

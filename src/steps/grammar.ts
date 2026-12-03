@@ -41,10 +41,25 @@ export type Verb =
   | 'login'
   | 'log'
   | 'return'
+  | 'get'
   | 'call'
   | 'custom';
 
 export type Target = Description | { it: true };
+
+/**
+ * One thing a get step collects: matches of a pattern (typed, or a name from the pattern library
+ * at patterns.<name> in the data tree), a property wherever it is nested, or what a JSONata query
+ * finds. Each result list is saved under its own name unless the step names a key.
+ */
+export type GetItem = { match: string; pattern?: string } | { property: string } | { query: string };
+
+export interface GetSpec {
+  /** What to collect; empty when the step collects elements themselves (frozen copies). */
+  items: GetItem[];
+  /** Where from: a value (text or data), or elements found on the page; none means "it". */
+  from?: { value?: string; target?: Target };
+}
 
 /** Check operators for values, text, title and URL. */
 export type CheckOp =
@@ -94,6 +109,10 @@ export interface StepAction {
   /** Sides of a value check written as bare numbers (quoted numbers stay text). */
   numbers?: ('subject' | 'value')[];
   saveAs?: string;
+  /** save as "x" (or save it as "x"): the full result of the phrase just before. */
+  fromIt?: boolean;
+  /** get ...: what is collected and where from (Dan, 2026-12-02, locked). */
+  get?: GetSpec;
   /**
    * How a save goes in (Dan, 2026-12-02): oneEntry keeps a list whole; single replaces every time;
    * constant never changes; rules skip values that do not fit; insert adds one item to a list;
@@ -208,6 +227,13 @@ export const VERBS: VerbSig[] = [
     slots: [{ slot: 'text', name: 'value' }],
     drivers: ['browser', 'desktop'],
     example: 'call the "Create order" Service',
+  },
+  {
+    verb: 'get',
+    words: ['get'],
+    slots: [{ slot: 'text', name: 'value' }],
+    drivers: ['browser', 'desktop'],
+    example: 'get "caseId" matching "CASE-\\\\d+" from "{{email.body}}"',
   },
   {
     verb: 'return',
@@ -952,8 +978,64 @@ function opOf(words: string, negated: boolean): { op: CheckOp; not?: boolean } {
   return { op: found.op, ...(negated ? { not: true } : {}) };
 }
 
+/**
+ * get <what>[, <what>...] [from <value or elements>] [as "key"] [to the test|run|...]
+ *   get "caseId" matching "CASE-\\d+" from "{{email.body}}"
+ *   get the "caseId" pattern, the "email" property from "{{inbox}}"
+ *   get the query "users[active].name" from "{{data}}" as "names"
+ *   get every Row in the "Orders" Table as "rows"        (frozen copies of the elements)
+ */
+function parseGet(s: string): StepAction | undefined {
+  const m = new RegExp(
+    `^get\\s+(.+?)(?:\\s+from\\s+(.+?))?(?:\\s+as\\s+${QV})?(?:\\s+(?:to|in)\\s+the\\s+(parent\\s+step|step|test|run))?$`,
+    'i',
+  ).exec(s);
+  if (!m) return undefined;
+  const saveAs = m[3] !== undefined || m[4] !== undefined || m[5] !== undefined ? qv(m, 3) : undefined;
+  const to = m[6]
+    ? m[6].toLowerCase().startsWith('parent')
+      ? 'parent'
+      : (m[6].toLowerCase() as 'test')
+    : undefined;
+  const parts = splitTopCommas(m[1]);
+  const items: GetItem[] = [];
+  for (const p of parts) {
+    let x: RegExpExecArray | null;
+    if ((x = new RegExp(`^${QV}\\s+matching\\s+${QV}$`, 'i').exec(p)))
+      items.push({ match: qv(x, 1), pattern: qv(x, 4) });
+    else if ((x = new RegExp(`^the\\s+${QV}\\s+pattern$`, 'i').exec(p))) items.push({ match: qv(x, 1) });
+    else if ((x = new RegExp(`^the\\s+${QV}\\s+propert(?:y|ies)$`, 'i').exec(p)))
+      items.push({ property: qv(x, 1) });
+    else if ((x = new RegExp(`^the\\s+query\\s+${QV}$`, 'i').exec(p))) items.push({ query: qv(x, 1) });
+    else if (parts.length === 1 && !m[2]) {
+      // Elements themselves: saved as frozen copies.
+      return {
+        verb: 'get',
+        get: { items: [], from: { target: target(p) } },
+        ...(saveAs !== undefined ? { saveAs } : {}),
+        ...(to ? { saveTo: to } : {}),
+      };
+    } else
+      throw new PbError('E_INPUT', `cannot read what to get: ${p}`, {
+        fix: '"name" matching "pattern", the "name" pattern, the "name" property, or the query "..."',
+      });
+  }
+  let from: GetSpec['from'];
+  if (m[2]) {
+    const q = new RegExp(`^${QV}$`).exec(m[2].trim());
+    from = q ? { value: qv(q, 1) } : { target: target(m[2].trim()) };
+  }
+  return {
+    verb: 'get',
+    get: { items, ...(from ? { from } : {}) },
+    ...(saveAs !== undefined ? { saveAs } : {}),
+    ...(to ? { saveTo: to } : {}),
+  };
+}
+
 function parseAction(raw: string): StepAction {
-  const s = raw.trim();
+  // A bare "save as" saves the phrase just before: the same as "save it as".
+  const s = raw.trim().replace(/^save\s+as\s+/i, 'save it as ');
   let m: RegExpExecArray | null;
   const W = (verb: Verb) => alt(wordsOf(verb));
   if ((m = new RegExp(`^(?:${W('back')})$`, 'i').exec(s))) return { verb: 'back' };
@@ -992,6 +1074,8 @@ function parseAction(raw: string): StepAction {
       ...(m[1] !== undefined || m[2] !== undefined || m[3] !== undefined ? { place: 'app' as const } : {}),
       ...(m[7] !== undefined || m[8] !== undefined || m[9] !== undefined ? { input: qv(m, 7) } : {}),
     };
+  const got = parseGet(s);
+  if (got) return got;
   // return "x": ends the sentence and hands back the value ($RETURN).
   if ((m = new RegExp(`^return\\s+${QV}$`, 'i').exec(s))) return { verb: 'return', value: qv(m, 1) };
   if ((m = /^log\s+in$/i.exec(s)))
@@ -1166,11 +1250,13 @@ function parseAction(raw: string): StepAction {
     const cnt = /^the\s+number\s+of\s+(.+)$/i.exec(what);
     return {
       verb: 'save',
-      ...(q
-        ? { value: qv(q, 1) }
-        : cnt
-          ? { target: target(cnt[1]), expect: 'count' }
-          : { target: target(what) }),
+      ...(/^it$/i.test(what)
+        ? { fromIt: true }
+        : q
+          ? { value: qv(q, 1) }
+          : cnt
+            ? { target: target(cnt[1]), expect: 'count' }
+            : { target: target(what) }),
       saveAs: qv(m, 3),
       ...(Object.keys(saveHow).length ? { saveHow } : {}),
       ...(to ? { saveTo: to } : {}),
@@ -1192,11 +1278,13 @@ function parseAction(raw: string): StepAction {
     const cnt = /^the\s+number\s+of\s+(.+)$/i.exec(what);
     return {
       verb: 'save',
-      ...(q
-        ? { value: qv(q, 1) }
-        : cnt
-          ? { target: target(cnt[1]), expect: 'count' }
-          : { target: target(what) }),
+      ...(/^it$/i.test(what)
+        ? { fromIt: true }
+        : q
+          ? { value: qv(q, 1) }
+          : cnt
+            ? { target: target(cnt[1]), expect: 'count' }
+            : { target: target(what) }),
       saveAs: qv(m, 2),
       ...(to ? { saveTo: to } : {}),
     };
@@ -1275,6 +1363,8 @@ const T = (x?: Target): string => {
   if (list) return `${list.quantifier} of (${list.items.map((i) => T(i)).join(', ')})`;
   return ORD(x);
 };
+/** An element target as a sentence writes it (the "Save" Button, every Row, it). */
+export const writeTarget = (x?: Target): string => T(x);
 /** A quoted value; templates and pills inside it are written as they are (they are sealed when read). */
 const V = (x?: string) => {
   const v = x ?? '';
@@ -1482,8 +1572,9 @@ export function writeAction(a: StepAction): string {
       case 'assert':
         return `${a.check} ${checkText(a)}`;
       case 'save': {
-        const what =
-          a.expect === 'count'
+        const what = a.fromIt
+          ? ''
+          : a.expect === 'count'
             ? `the number of ${T(a.target).replace(/^the /, '')}`
             : a.target
               ? T(a.target)
@@ -1501,7 +1592,24 @@ export function writeAction(a: StepAction): string {
               ? ' as one entry'
               : '';
         const keep = h?.rules?.length ? ` keeping ${h.rules.join(' and ')} only` : '';
-        return `save ${what} as ${V(a.saveAs)}${mark}${keep}${to}`;
+        return `save ${what ? `${what} ` : ''}as ${V(a.saveAs)}${mark}${keep}${to}`;
+      }
+      case 'get': {
+        const g = a.get!;
+        const items = g.items.map((x) =>
+          'match' in x
+            ? x.pattern === undefined
+              ? `the ${V(x.match)} pattern`
+              : `${V(x.match)} matching ${V(x.pattern)}`
+            : 'property' in x
+              ? `the ${V(x.property)} property`
+              : `the query ${V(x.query)}`,
+        );
+        const what = items.length ? items.join(', ') : T(g.from?.target);
+        const from =
+          items.length && g.from ? ` from ${g.from.target ? T(g.from.target) : V(g.from.value)}` : '';
+        const to = a.saveTo ? ` to ${SAVE_TARGETS[a.saveTo]}` : '';
+        return `get ${what}${from}${a.saveAs !== undefined ? ` as ${V(a.saveAs)}` : ''}${to}`;
       }
       case 'custom':
         throw new PbError('E_INPUT', 'a custom step is written from its own text');
@@ -1740,6 +1848,11 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'assert', example: 'ensure the Dialog says "Saved"' },
   { verb: 'run', example: 'run "Sign in" with "{{users.admin}}"' },
   { verb: 'save', example: 'save "Ada" as "name"' },
+  { verb: 'save', example: 'save as "total"' },
+  { verb: 'get', example: 'get "caseId" matching "CASE-\\\\d+" from "{{email.body}}"' },
+  { verb: 'get', example: 'get the "email" property from "{{inbox}}" as "mails"' },
+  { verb: 'get', example: 'get the query "users[active].name" from "{{data}}" as "names"' },
+  { verb: 'get', example: 'get every Row in the "Orders" Table as "rows"' },
   { verb: 'save', example: 'save the "Order ID" Text as "id" to the test' },
   { verb: 'save', example: 'save the number of Rows in the "Orders" Table as "rows"' },
   { verb: 'save', example: 'save "{{rows}}" as "rows" as one entry' },
@@ -1806,6 +1919,7 @@ export const VERB_HELP: Record<string, string> = {
   run: 'Run a named step, component or flow.',
   assert: 'Check something: an element state, a text, or two values compared.',
   save: 'Save a value under a name (history, one entry or a constant), to the step, test or run.',
+  get: 'Collect matches, properties or query results from text, data or elements; each list is saved under its own name.',
 };
 
 /** The schema the Workbench builds its blocks from. */

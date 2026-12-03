@@ -34,13 +34,17 @@ export { blocksDir, defineFunction, FUNCTION_DEFS, type FunctionDef, loadBlocks 
 export { ops } from './ops.ts';
 export {
   always,
-  attempt,
+  guarded,
+  type IfItFails,
+  log,
+  type LogOptions,
   onFailure,
   onHardFailure,
   onPass,
   onSoftFailure,
   softly,
   walk,
+  works,
 } from './outcome.ts';
 export { compileQuery, engineSource, hasPicture, locatePicture, registerEngine } from './pagequery.ts';
 export {

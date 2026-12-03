@@ -1,9 +1,10 @@
-// Failures: soft checks, run-condition groups, try, and the record every step keeps.
+// Failures: "if it fails" on every step (stop, softly, try to), the log container, run-condition
+// groups, and the record every step keeps.
 import { writeFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
 import {
   always,
-  attempt,
+  log,
   onFailure,
   onHardFailure,
   onPass,
@@ -13,17 +14,36 @@ import {
   softly,
   test,
   walk,
+  works,
 } from 'playblocks';
 
 test('every step keeps a record: status, error, return value', async () => {
   await pb('navigate to the "Home" Page');
   await pb('ensure the "Save" Button is visible', { name: 'saveShown' });
   expect(resolve('{{saveShown.$status}}')).toBe('passed');
-  // attempt (the try block): its $RETURN is true or false, and an ignored error is kept on its record.
-  expect(await attempt(() => pb('ensure the "Delete" Button is visible', { timeout: 300 }), { name: 'tryDelete' })).toBe(false);
+  // "try to ...": the step gives back true or false, and an ignored error is kept on its record.
+  expect(await pb('try to ensure the "Delete" Button is visible', { timeout: 300, name: 'tryDelete' })).toBe(false);
   expect(resolve('{{tryDelete}}')).toBe(false);
   expect(resolve('{{tryDelete.$status}}')).toBe('failed');
   expect(String(resolve('{{tryDelete.$error.message}}'))).toMatch(/Delete/);
+  // The same as an option: { ifItFails: 'ignore' }; a passing try gives true.
+  expect(await pb('ensure the "Save" Button is visible', { ifItFails: 'ignore' })).toBe(true);
+  // Every phrase gives back a value: a check true, a click the element; {{it}} is the phrase just before.
+  expect(await pb('ensure the "Save" Button is visible')).toBe(true);
+  await pb('click the "Save" Button, then save as "clicked"');
+  expect(resolve('{{clicked.element}}')).toBe('the "Save" Button');
+  // The log container: steps inside, a message when it starts, finishes or fails; true or false.
+  expect(
+    await log('Look for Delete', () => pb('ensure the "Delete" Button is visible', { timeout: 300 }), {
+      failed: 'Delete is not there',
+      ifItFails: 'ignore',
+      name: 'lookForDelete',
+    }),
+  ).toBe(false);
+  expect(resolve('{{lookForDelete.$error.message}}')).toMatch(/Delete/);
+  expect(await log('Save is there', () => pb('ensure the "Save" Button is visible'), { done: 'found it' })).toBe(true);
+  // "True when it works": no error means true.
+  expect(await works(() => pb('ensure the "Delete" Button is visible', { timeout: 300 }))).toBe(false);
 });
 
 test('walk: after a hard failure the rest is skipped, and only the matching groups run', async () => {

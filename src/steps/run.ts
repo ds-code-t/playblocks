@@ -10,7 +10,17 @@ import {
 } from '@playwright/test';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { loadBlocks } from './blocks.ts';
-import { hardFail, isSoft, outcome, skipping, softFail, softly } from './outcome.ts';
+import {
+  currentIt,
+  guarded,
+  hardFail,
+  type IfItFails,
+  isSoft,
+  outcome,
+  setIt,
+  skipping,
+  softFail,
+} from './outcome.ts';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -32,7 +42,14 @@ import { type Description, formatDescription, getCategory } from '../describe/in
 import { recordEvent } from '../records/index.ts';
 import { isSnapshotFile, Snapshot, type SnapshotFile, snapshotData } from '../snapshot/index.ts';
 import { PbError } from '../registry/index.ts';
-import { resolve, resolveDeep, rootNames, runQuery, scan as scanTemplate } from '../template/index.ts';
+import {
+  nameForQuery,
+  resolve,
+  resolveDeep,
+  rootNames,
+  runQuery,
+  scan as scanTemplate,
+} from '../template/index.ts';
 import { compileQuery, hasPicture, locatePicture, registerEngine } from './pagequery.ts';
 import {
   listOf,
@@ -41,6 +58,7 @@ import {
   type StepAction,
   type Target,
   writeAction,
+  writeTarget,
 } from './grammar.ts';
 
 import {
@@ -90,6 +108,11 @@ export interface PbOptions {
   check?: string;
   /** Resolve templates before reading the sentence, so they may supply verbs or phrases. */
   dynamic?: boolean;
+  /**
+   * If it fails: stop the test (default), soft (keep going but mark it failed), or ignore (a
+   * try: pb gives back true or false). A sentence can start with "softly" or "try to" instead.
+   */
+  ifItFails?: IfItFails;
 }
 
 const pages = new WeakMap<TestInfo, Page>();
@@ -885,6 +908,82 @@ function placeOf(
   return { url, def: d };
 }
 
+/** Verbs that act on an element: their phrase gives back the element (a short reference). */
+const ELEMENT_VERBS = new Set([
+  'click',
+  'dblclick',
+  'rightclick',
+  'hover',
+  'enter',
+  'type',
+  'paste',
+  'overwrite',
+  'clear',
+  'select',
+  'check',
+  'uncheck',
+  'press',
+  'scroll',
+  'drag',
+  'attach',
+]);
+
+/** A phrase as text for its record (a project step is named by its pattern's name). */
+function phraseText(a: StepAction): string {
+  if (a.verb === 'custom') return a.custom ?? 'custom step';
+  try {
+    return writeAction(a);
+  } catch {
+    return a.verb;
+  }
+}
+
+/** A phrase's value kept on its light record: small values only, elements as a short reference. */
+function lightValue(v: unknown): unknown {
+  if (v === undefined) return undefined;
+  const t = JSON.stringify(v);
+  return t === undefined || t.length <= 200 ? v : { size: t.length };
+}
+
+/**
+ * Every phrase gives back a value that fits it (Dan, 2026-12-02, locked): a check true or false,
+ * a save what it saved, an element action the element (a short reference, never a copy), a get
+ * what it collected. The full value is kept until the next phrase ({{it}}, a bare "save as"); the
+ * phrase's light record (status, time, a small value) goes to the run log.
+ */
+async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
+  const t0 = Date.now();
+  let r: unknown;
+  let status = 'passed';
+  try {
+    r = await run();
+  } catch (e) {
+    // A failed check inside softly() (or a "softly" sentence) is recorded; the steps go on.
+    if (a.verb === 'assert' && isSoft()) {
+      softFail(e as Error);
+      r = false;
+      status = 'soft-failed';
+    } else {
+      recordEvent({ type: 'phrase', phrase: phraseText(a), status: 'failed', ms: Date.now() - t0 });
+      setIt(undefined);
+      throw e;
+    }
+  }
+  if (a.verb === 'assert' && status === 'passed') r = true;
+  if (r === undefined && ELEMENT_VERBS.has(a.verb) && a.target && ctx.prev)
+    r = { element: writeTarget(a.target), locator: String(ctx.prev) };
+  setIt(r);
+  const value = lightValue(r);
+  recordEvent({
+    type: 'phrase',
+    phrase: phraseText(a),
+    status,
+    ms: Date.now() - t0,
+    ...(value === undefined ? {} : { value }),
+  });
+  return r;
+}
+
 /** Run every action of a plan in order; dialog phrases are armed before the actions they follow. */
 async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> {
   applyUser(ctx);
@@ -900,7 +999,7 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
           action: next.dialog!,
           text: next.value !== undefined ? text(next.value) : undefined,
         };
-      result = await runAction(a, ctx);
+      result = await runPhrase(a, ctx, () => runAction(a, ctx));
       i++;
       continue;
     }
@@ -908,18 +1007,10 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       // return "x": the sentence stops here and hands back the value.
       await preResolve(a, ctx);
       const r = resolve((a.value ?? '').replace(/\[\[([\s\S]*?)\]\]/g, '$1'));
+      setIt(r === null ? undefined : r);
       return r === null ? undefined : r;
     }
-    try {
-      result = await runAction(a, ctx);
-    } catch (e) {
-      // A failed check inside softly() (or a "softly" sentence) is recorded; the steps go on.
-      if (a.verb === 'assert' && isSoft()) {
-        softFail(e as Error);
-        continue;
-      }
-      throw e;
-    }
+    result = await runPhrase(a, ctx, () => runAction(a, ctx));
   }
   return result;
 }
@@ -973,6 +1064,111 @@ async function pageData(q: string, ctx: RunCtx): Promise<unknown> {
 
 // A saved snapshot in the data tree reads as its elements, like a live page.
 registerFileShape(isSnapshotFile, (v) => snapshotData(new Snapshot(v as SnapshotFile)));
+
+/** Every text leaf in a value, wherever it is nested (a value that is not text becomes text). */
+function leaves(v: unknown, out: string[] = []): string[] {
+  if (v === null || v === undefined) return out;
+  if (Array.isArray(v)) for (const x of v) leaves(x, out);
+  else if (typeof v === 'object') for (const x of Object.values(v)) leaves(x, out);
+  else out.push(String(v));
+  return out;
+}
+
+/** Every value of a property, wherever it is nested. */
+function propertyValues(v: unknown, name: string, out: unknown[] = []): unknown[] {
+  if (Array.isArray(v)) for (const x of v) propertyValues(x, name, out);
+  else if (v && typeof v === 'object') {
+    for (const [k, x] of Object.entries(v)) {
+      if (k === name) out.push(x);
+      else propertyValues(x, name, out);
+    }
+  }
+  return out;
+}
+
+/** Frozen copies of elements: what they showed and their attributes at that moment. */
+async function frozenCopies(loc: Locator): Promise<Record<string, unknown>[]> {
+  return loc.evaluateAll((els) =>
+    els.map((e) => {
+      const el = e as HTMLElement & { value?: string; checked?: boolean };
+      const attributes: Record<string, string> = {};
+      for (const at of Array.from(el.attributes)) attributes[at.name] = at.value;
+      return {
+        tag: el.tagName.toLowerCase(),
+        text: (el.innerText ?? el.textContent ?? '').trim(),
+        ...(el.value !== undefined && typeof el.value === 'string' ? { value: el.value } : {}),
+        ...(typeof el.checked === 'boolean' && /^(checkbox|radio)$/.test(el.getAttribute('type') ?? '')
+          ? { checked: el.checked }
+          : {}),
+        attributes,
+      };
+    }),
+  );
+}
+
+/**
+ * get: collect matches, properties or query results from text, data or elements (Dan,
+ * 2026-12-02, locked). Results come back as one flat list; each item's list is saved under its
+ * own name (the match's name, the property's name) unless the step names a key.
+ */
+async function runGet(a: StepAction, ctx: RunCtx): Promise<unknown[]> {
+  const g = a.get!;
+  let source: unknown;
+  if (g.from?.target) {
+    source = await frozenCopies(await find(g.from.target, ctx));
+    if (!g.items.length) {
+      const name = a.saveAs;
+      if (name === undefined)
+        throw new PbError('E_INPUT', 'say where to save the elements: get ... as "name"', {
+          fix: `${writeAction(a)} as "rows"`,
+        });
+      saveIt(ctx, { ...a, saveAs: name }, source);
+      return source as unknown[];
+    }
+  } else if (g.from?.value !== undefined) {
+    source = resolve(g.from.value.replace(/\[\[([\s\S]*?)\]\]/g, '$1'));
+  } else {
+    source = currentIt();
+    if (source === undefined)
+      throw new PbError('E_INPUT', 'say where to get it from: get ... from "{{value}}"', {
+        fix: 'the phrase before returned nothing, so there is no "it" to read',
+      });
+  }
+  const all: unknown[] = [];
+  const named: [string, unknown[]][] = [];
+  for (const item of g.items) {
+    let found: unknown[];
+    let name: string | undefined;
+    if ('match' in item) {
+      name = item.match;
+      const pattern = item.pattern ?? resolve(`{{data:patterns.${nameForQuery(item.match)}}}`);
+      if (typeof pattern !== 'string' || !pattern)
+        throw new PbError('E_NOT_FOUND', `no pattern named "${item.match}" in the pattern library`, {
+          fix: `add it to data/patterns (${item.match}: "...") or write "${item.match}" matching "..."`,
+        });
+      const re = new RegExp(pattern, 'g');
+      // One capturing group gives that group; otherwise the whole match.
+      found = leaves(source).flatMap((t) => [...t.matchAll(re)].map((m) => (m.length === 2 ? m[1] : m[0])));
+    } else if ('property' in item) {
+      name = item.property;
+      found = propertyValues(source, item.property);
+    } else {
+      const r = runQuery(item.query, source as Record<string, unknown>);
+      found = r === undefined ? [] : Array.isArray(r) ? r : [r];
+    }
+    all.push(...found);
+    if (a.saveAs === undefined) {
+      if (name === undefined)
+        throw new PbError('E_INPUT', 'a query result needs a name: get the query "..." as "name"', {
+          fix: `${writeAction(a)} as "results"`,
+        });
+      named.push([name, found]);
+    }
+  }
+  if (a.saveAs !== undefined) saveIt(ctx, a, all);
+  else for (const [name, found] of named) saveIt(ctx, { ...a, saveAs: name }, found);
+  return all;
+}
 
 async function runInline(sentence: string, ctx: RunCtx): Promise<unknown> {
   const plan = parseSentence(sentence);
@@ -1060,7 +1256,11 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     await openBrowser(ctx.ti, { step: data.scope.name, by: currentActor(ctx.ti, ctx.caller) });
     focusCtx(ctx);
   }
-  if (!ctx.page && !['open', 'log', 'save', 'run', 'custom', 'switch', 'call', 'return'].includes(a.verb))
+  if (
+    !ctx.page &&
+    !['open', 'log', 'save', 'run', 'custom', 'switch', 'call', 'return'].includes(a.verb) &&
+    !(a.verb === 'get' && !a.get?.from?.target)
+  )
     throw new PbError('E_STATE', 'there is no browser to act in', {
       fix: "start with 'open a new Browser' or a navigate step, or use the page fixture ({ page })",
     });
@@ -1266,7 +1466,19 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       return;
     case 'assert':
       return runCheck(a, ctx);
+    case 'get':
+      return runGet(a, ctx);
     case 'save':
+      if (a.fromIt) {
+        // save as "x": the full result of the phrase just before.
+        const v = currentIt();
+        if (v === undefined)
+          throw new PbError('E_INPUT', 'the phrase before returned nothing to save', {
+            fix: 'save a value or an element instead: save "{{x}}" as "y", save the "Total" Text as "y"',
+          });
+        saveIt(ctx, a, v);
+        return v;
+      }
       if (!a.target) {
         const v = resolve(a.value ?? '');
         if (a.saveHow?.mode === 'set') {
@@ -1504,9 +1716,39 @@ export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknow
   await loadActorFiles(process.cwd());
   await loadUsersFromData(process.cwd());
   await loadSelectorFiles(process.cwd());
-  // "softly ..." makes the checks of this sentence soft.
-  const softMatch = /^\s*softly\s+/i.exec(sentence);
-  if (softMatch) return softly(() => pb(sentence.slice(softMatch[0].length), opts));
+  // "softly ..." and "try to ..." set the sentence's "if it fails" (Dan, 2026-12-02, locked).
+  const prefix = /^\s*(softly|try\s+to)\s+/i.exec(sentence);
+  if (prefix)
+    return pb(sentence.slice(prefix[0].length), {
+      ...opts,
+      ifItFails: /^softly$/i.test(prefix[1]) ? 'soft' : 'ignore',
+    });
+  const how = opts.ifItFails ?? 'stop';
+  if (how !== 'stop') {
+    // Soft: keep going but mark it failed. Ignore: a try, giving back true or false.
+    if (skipping()) {
+      recordEvent({ type: 'skipped', sentence });
+      if (opts.name) finishStep(opts.name, { $status: 'skipped' });
+      return undefined;
+    }
+    const r = await guarded(how, () => pb(sentence, { ...opts, ifItFails: 'stop' }));
+    const fixRecord = (k: string) => {
+      const rec = finishedStep(k) ?? {};
+      finishStep(k, {
+        ...rec,
+        $status: r.status,
+        ...(how === 'ignore' ? { $RETURN: r.ok } : {}),
+        ...(r.error ? { $error: r.error } : {}),
+      });
+    };
+    if (opts.name) fixRecord(opts.name);
+    if (opts.id) fixRecord(`#${opts.id}`);
+    if (how === 'ignore') {
+      setIt(r.ok);
+      return r.ok;
+    }
+    return r.value;
+  }
   // After a hard failure inside walk(), the following steps are skipped, and listed as skipped.
   if (skipping()) {
     recordEvent({ type: 'skipped', sentence });

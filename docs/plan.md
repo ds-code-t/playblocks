@@ -496,7 +496,7 @@ Dan, 2026-12-02 22:42 (voice): build everything locked since Phase 30 (`docs/rev
 
 How a typed reference is read (a literal; raw JSONata when it starts with `(` or `$`; else a path whose names are backticked automatically), the old reader's fallback dropped, pipes replaced by PlayBlocks' own `$` functions (`$default`, `$ifEmpty`, `$required`, the history picks), the false-values rule for conditions, and the demo project, tests and docs to match.
 
-### Phase 32: Steps
+### Phase 32: Steps (done)
 
 Every phrase returns a light record, the full result kept until the next phrase (`it`, a bare `save as`), the get step, "if it fails" on every step (`softly`, `try to`), the C-shaped log step, and "true when" for conditions (is true, has a value, has no value, works).
 

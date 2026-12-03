@@ -69,7 +69,7 @@ createServer((req, res) => {
 `;
 
 const SPEC = `import { expect } from '@playwright/test';
-import { test, pb, data, actingAs, softly, walk, always, onFailure, onPass, attempt, resolve } from 'playblocks';
+import { test, pb, data, actingAs, softly, walk, always, onFailure, onPass, log, resolve } from 'playblocks';
 
 const site = 'http://127.0.0.1:${PORT}';
 
@@ -227,7 +227,7 @@ test('failures: soft checks, walk with run-condition groups, try', async ({ page
   void page;
   await pb('navigate to "' + site + '/"');
   const seen: string[] = [];
-  expect(await attempt(() => pb('ensure the "Nope" Button is visible', { timeout: 300 }), { name: 'tryNope' })).toBe(false);
+  expect(await log('try Nope', () => pb('ensure the "Nope" Button is visible', { timeout: 300 }), { name: 'tryNope', ifItFails: 'ignore' })).toBe(false);
   expect(resolve('{{tryNope}}')).toBe(false);
   expect(resolve('{{tryNope.$status}}')).toBe('failed');
   await pb('ensure the "Alert me" Button is visible', { name: 'checkAlert' });

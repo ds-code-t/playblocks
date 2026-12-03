@@ -24,8 +24,10 @@ export {
   actingAs,
   type ActorDef,
   always,
-  attempt,
   defineActor,
+  type IfItFails,
+  log,
+  type LogOptions,
   defineFunction,
   defineStep,
   onFailure,
@@ -34,6 +36,7 @@ export {
   onSoftFailure,
   softly,
   walk,
+  works,
   expect,
   locatePicture,
   locateQuery,
@@ -45,7 +48,10 @@ export {
   usePage,
 } from './steps/index.ts';
 export {
+  hasNoValue,
+  hasValue,
   maskText,
+  truthy as isTrue,
   registerSecretProvider,
   registerSource,
   resolve,
@@ -53,5 +59,5 @@ export {
   t,
 } from './template/index.ts';
 export { explainText, registerSelector, select, setImageThreshold } from './select/index.ts';
-export { entity, log, recordError, recordEvent } from './records/index.ts';
+export { entity, recordError, recordEvent } from './records/index.ts';
 export { PbError } from './registry/index.ts';

@@ -176,3 +176,8 @@ export function truthy(v: unknown): boolean {
 export function hasValue(v: unknown): boolean {
   return !(v === undefined || v === null || (typeof v === 'string' && v.trim() === ''));
 }
+
+/** The opposite of hasValue: missing, null or blank text. */
+export function hasNoValue(v: unknown): boolean {
+  return !hasValue(v);
+}

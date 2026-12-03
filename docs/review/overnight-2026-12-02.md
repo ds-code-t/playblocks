@@ -342,3 +342,15 @@ Output: a short write-up of what pickleball had, what PlayBlocks already covers,
 - Backslash escapes inside names are gone with the old reader: `{{Sign in.signedIn}}` reads the step named "Sign in"; a name with an operator character goes in backticks.
 - The resolution trace now lists the names a reference read, with their values and layers, instead of each pipe step.
 - Source prefixes followed by a plain key (`env:HOME`, `file:a.yaml#x`) still use the small old reader for that key only.
+
+## Combined build, Phase 32 (judgment calls for Dan)
+
+- `it` is a reserved name, read before every layer: a key saved as "it" can't be read bare (pin a layer: `{{test:it}}`).
+- A check phrase gives back `true`; a soft check that fails gives back `false` and the steps go on. An element action gives back `{ element: 'the "Save" Button', locator: ... }`; `select` gives back what was selected.
+- Phrase records are events in the run log (`type: 'phrase'`: the phrase, status, time, and the value when its JSON is 200 characters or less, else only its size). Named steps keep their addressable records as before; phrases are not addressable by key.
+- `get` with no `from` reads `it`. A query and the element form need a key (`as "name"`), since they have no name of their own. A pattern with one capturing group gives that group; otherwise the whole match. The pattern library is `patterns` in the data tree (`data/patterns.yaml`); "add to the library" comes with the Workbench block (Phase 34).
+- Frozen element copies hold `tag`, `text`, `value` (fields), `checked` (checkboxes and radios) and every attribute.
+- `softly ...` now makes any failure in the sentence soft, not only checks ("keep going but mark it failed"). `try to ...` records status `failed` (as the try block did), returns true or false, and `{{it}}` is that true or false.
+- `attempt()` is removed; `log(message, fn, { done, failed, ifItFails, name })` replaces it, and the package's `log` is now this one (a plain `log(message, level)` still writes one line). Inside `walk()`, a soft or ignored failure never skips the steps after it.
+- "True when" in code: `isTrue(v)` (the false-values rule), `hasValue`, `hasNoValue`, `await works(fn)`; the if block's setting writes these in Phase 34.
+

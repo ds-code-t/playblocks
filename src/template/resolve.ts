@@ -54,6 +54,12 @@ const secretProviders: ((name: string) => string | undefined)[] = [];
 const knownSecrets = new Set<string>();
 let warnedShort = false;
 
+/** Names answered before any layer ({{it}}: the phrase just before); undefined means none now. */
+const providedNames = new Map<string, () => unknown>();
+export function registerName(name: string, fn: () => unknown): void {
+  providedNames.set(name, fn);
+}
+
 export function registerSource(prefix: string, fn: Source): void {
   if (!/^[a-z][a-z0-9-]*$/.test(prefix)) throw new PbError('E_INPUT', `bad source prefix "${prefix}"`);
   sources.set(prefix, fn);
@@ -248,6 +254,14 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = fals
   }
   const head = key;
   const rest = e.path;
+  const provided = !e.layers ? providedNames.get(head) : undefined;
+  if (provided) {
+    const v = provided();
+    if (v !== undefined) {
+      const w = walkPath(v, rest, [v]);
+      return w === MISSING ? MISSING : { value: w, layer: head, indexable: false };
+    }
+  }
   // Values passed in by the caller come first (request bodies, step data).
   if (!e.layers && o.values && head in o.values) {
     const v = walkPath(o.values[head], rest, [o.values[head]]);

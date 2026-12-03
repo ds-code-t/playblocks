@@ -8,13 +8,14 @@
 // - walk(fn): after a hard failure inside it, the following steps are skipped (but still walked
 //   and listed as skipped), and only the matching groups run; the failure is reported at the end.
 //   Outside walk(), a hard failure stops the test where it happens, as in plain Playwright.
-// - attempt(fn) is the try block: it runs what is inside without failing the test, gives back
-//   true or false, and keeps the error on its record for later steps to read.
+// - Every step has an "if it fails" setting (stop, soft, ignore); log(message, fn, opts) is the
+//   C-shaped log container, which replaces the try block, and works(fn) is "true when it works".
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { expect, test as base, type TestInfo } from '@playwright/test';
-import { data, finishStep, step } from '../data/index.ts';
+import { finishStep, step } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
+import { registerName } from '../template/index.ts';
 
 interface Outcome {
   soft: number;
@@ -44,6 +45,19 @@ export function outcome(): Outcome {
   }
   return o;
 }
+
+/**
+ * A phrase's full result, kept until the next phrase runs (Dan, 2026-12-02, locked): {{it}} and a
+ * bare "save as" take it; then only the phrase's light record stays. One per test.
+ */
+const its = new WeakMap<object, { value: unknown }>();
+export function setIt(value: unknown): void {
+  its.set(info() ?? NO_TEST, { value });
+}
+export function currentIt(): unknown {
+  return its.get(info() ?? NO_TEST)?.value;
+}
+registerName('it', currentIt);
 
 /** True when checks here are soft (inside softly(), or a sentence that starts with "softly"). */
 export function isSoft(): boolean {
@@ -116,28 +130,108 @@ export const onPass = <T>(fn: () => Promise<T>) =>
   group('on pass', () => outcome().soft === 0 && !outcome().hard, fn);
 
 /**
- * The try block: run what is inside without failing the test. Gives back true or false; with a
- * name, its record ({{name}} is the true or false, {{name.$status}}, {{name.$error.message}}) is
- * kept for later steps. An ignored error does not set a failed status.
+ * "If it fails" (Dan, 2026-12-02, locked), on every step, call, flow and log container:
+ * stop (the default: a hard failure goes all the way up), soft (keep going but mark it failed:
+ * the test ends failed, soft), or ignore (a try: the step gives back true or false and its error
+ * stays on its record).
  */
-export async function attempt(fn: () => Promise<unknown>, opts: { name?: string } = {}): Promise<boolean> {
-  let ok = true;
-  let error: { message: string; code?: string } | undefined;
-  await step(opts.name ? `try ${opts.name}` : 'try', async () => {
-    try {
-      await groupZone.run(true, fn);
-    } catch (e) {
-      ok = false;
-      error = { message: (e as Error).message, ...(e instanceof PbError ? { code: e.code } : {}) };
-      recordEvent({ type: 'attempt-failed', message: error.message });
+export type IfItFails = 'stop' | 'soft' | 'ignore';
+
+export interface Guarded<T> {
+  ok: boolean;
+  value?: T;
+  error?: { message: string; code?: string };
+  /** passed, soft-failed or failed. */
+  status: 'passed' | 'soft-failed' | 'failed';
+}
+
+/**
+ * Run fn with an "if it fails" setting. Soft and ignore run it guarded: inside walk() a failure
+ * there never skips the steps after it. Stop rethrows; soft records a soft failure; ignore keeps
+ * the error only on the record.
+ */
+export async function guarded<T>(how: IfItFails, fn: () => Promise<T>): Promise<Guarded<T>> {
+  const o = outcome();
+  const softBefore = o.soft;
+  const hardBefore = o.hard;
+  try {
+    const value =
+      how === 'stop'
+        ? await fn()
+        : await groupZone.run(true, () => (how === 'soft' ? softZone.run(true, fn) : fn()));
+    if (o.hard !== hardBefore)
+      return { ok: false, value, status: 'failed', error: { message: o.hard!.message } };
+    if (o.soft > softBefore) return { ok: false, value, status: 'soft-failed' };
+    return { ok: true, value, status: 'passed' };
+  } catch (e) {
+    const error = { message: (e as Error).message, ...(e instanceof PbError ? { code: e.code } : {}) };
+    if (how === 'stop') throw e;
+    if (how === 'soft') {
+      softFail(e as Error);
+      return { ok: false, error, status: 'soft-failed' };
     }
-  });
-  if (opts.name)
-    finishStep(opts.name, {
-      $RETURN: ok,
-      $status: ok ? 'passed' : 'failed',
-      ...(error ? { $error: error } : {}),
+    recordEvent({ type: 'attempt-failed', message: error.message });
+    return { ok: false, error, status: 'failed' };
+  }
+}
+
+export interface LogOptions {
+  /** Logged when the steps inside finish without failing. */
+  done?: string;
+  /** Logged when something inside fails (the error's message follows it). */
+  failed?: string;
+  /** Hard by default; soft, or ignore (a try). */
+  ifItFails?: IfItFails;
+  /** Keep its record under this name ({{name}} is true or false, {{name.$error.message}}). */
+  name?: string;
+  level?: 'info' | 'warn' | 'error';
+}
+
+/**
+ * The log container (Dan, 2026-12-02, locked; it replaces the separate try block): steps nest
+ * inside it, with a message when it starts, an optional one when it finishes and one if it fails.
+ * It gives back true or false. Without steps it is a plain one-line log.
+ */
+export async function log(
+  message: string,
+  fn?: (() => Promise<unknown>) | LogOptions['level'],
+  opts: LogOptions = {},
+): Promise<boolean> {
+  if (typeof fn !== 'function') {
+    recordEvent({ type: 'log', msg: message, level: fn ?? opts.level ?? 'info' });
+    return true;
+  }
+  let r: Guarded<unknown> = { ok: true, status: 'passed' };
+  try {
+    await step(message, async () => {
+      recordEvent({ type: 'log', msg: message, level: opts.level ?? 'info' });
+      try {
+        r = await guarded(opts.ifItFails ?? 'stop', fn);
+      } catch (e) {
+        r = { ok: false, status: 'failed', error: { message: (e as Error).message } };
+        throw e;
+      } finally {
+        if (r.ok && opts.done) recordEvent({ type: 'log', msg: opts.done, level: opts.level ?? 'info' });
+        if (!r.ok)
+          recordEvent({
+            type: 'log',
+            msg: `${opts.failed ?? `${message}: failed`}${r.error ? ` (${r.error.message})` : ''}`,
+            level: 'error',
+          });
+      }
     });
-  data.set('$attempt', { ok, ...(error ? { error } : {}) });
-  return ok;
+  } finally {
+    if (opts.name)
+      finishStep(opts.name, {
+        $RETURN: r.ok,
+        $status: r.status,
+        ...(r.error ? { $error: r.error } : {}),
+      });
+  }
+  return r.ok;
+}
+
+/** "True when ... works": true unless it throws; the error is suppressed, as a try. */
+export async function works(fn: () => Promise<unknown>): Promise<boolean> {
+  return (await guarded('ignore', fn)).ok;
 }

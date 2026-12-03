@@ -89,6 +89,12 @@ Dropped from pickleball: about 20 `~DIRECTIVE;` conversions, merge and unresolve
 - `playblocks parse "<sentence>"` prints the structured plan. The visual editor shows the same plan when a step block is expanded.
 - Added by the 2026-12-02 review (Phase 28): the quote style sets how text compares (`"` normal, `'` ignore case, `` ` `` exact, `~` letters only) with numbers and dates compared as values first and margins (`within 0.01`); explicit lists (`all of (...)`, `any of (...)`); `log` steps with levels (error fails); `return` and every step's record (`$RETURN`, `$status`, `$error`, `$parent`, `$children`); `key:` running a named step, flow or call; soft checks, `softly`, `walk` with run-condition groups (`always`, `onFailure`, `onSoftFailure`, `onHardFailure`, `onPass`) and `attempt` (try); dynamic steps (`{ dynamic: true }`); users as data and browsers as entities; `defineStep` with typed slots and `defineFunction`, loaded from `blocks/`.
 
+
+Updated by Phase 32 (locked 2026-12-02 night):
+
+- Every phrase gives back a value that fits it (a check true or false, a save what it saved, an element action a short reference to the element, a get what it collected) and keeps a light record in the run log (status, time, a value only when small). The full value lasts until the next phrase: `{{it}}` reads it and a bare `save as "x"` saves it.
+- `get` collects matches (typed or from the pattern library), properties wherever they are nested, JSONata query results, or frozen copies of elements; each list is saved under its own name by the normal save rules unless a key is given.
+- "If it fails" on every step: stop (default), soft (`softly ...`), ignore (`try to ...`, true or false, the error on the record). The C-shaped log container `log(message, fn, opts)` replaces the try block; "true when" is `isTrue`, `hasValue`, `hasNoValue` or `works`.
 ## Components
 
 - Playwright tests are independent and cannot call each other. A reusable flow is a component instead: a named function whose body is a mix of steps, sub-components, and custom code.
