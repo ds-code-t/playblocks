@@ -512,6 +512,30 @@ Blocks for all of it: pill dropdowns that write `$` functions, the raw JSONata p
 
 READMEs, `docs/design.md`, AGENTS.md, CHANGELOG; full regression locally and in CI; Grok Bot's round 7 results; the research write-up on pickleball's special steps (repeat, waits, chains, lists, running tests together) for a final pass with Dan.
 
+## Phases 36 to 40: collaboration tools, the consumer-project regression, and the HCR (Dan, voice, 2026-12-02 23:40)
+
+Dan asked (voice): the chat panel draggable, resizable, and able to pop out of the page entirely and back in; more pointing tools (a draggable magnifying glass, picking elements into a palette of element pills with their attributes for later steps, a fake cursor that moves to a target and shows a click ripple in a loop while explaining the action, and a "do it for me" button on instructions); every overlay and the chat panel responsive, with clicks on them never reaching or breaking the page (seen in older versions); the agent able to drive every part of the Workbench as a GUI and bring up logs, dashboard views and queries while it talks in the chat panel; all of it in the HCR; and the whole regression (service calls, nested flows and tests, everything) run through the consumer project, with one shared test server that starts once and is safe for parallel workers, and a test page that exercises every component. "Implement it in whatever schedule or roadmap you feel is appropriate. Just do it."
+
+### Phase 36: The chat panel and overlay isolation
+
+The panel is dragged by its title bar, resized from its corner, and remembers both for the session; a drag never toggles it. "Pop out" moves the panel into a separate always-on-top window (Document Picture-in-Picture where the browser has it, else the Workbench's chat window), and "Back into the page" (or closing that window) returns it. Every pointer, mouse, touch, wheel, focus and context-menu event on PlayBlocks' own UI stops at the overlay, so page handlers (close-on-outside-click menus, drag libraries, analytics) never see it; an e2e test with a page that throws on foreign events proves it. Responsiveness numbers (message round trip, placement redraw) are measured in the e2e test and kept as budgets.
+
+### Phase 37: Pointing tools
+
+A tools row in the panel: the magnifier (a draggable lens that shows the page under it at 2x, from a fresh screenshot of that spot), "Pick elements" (each click adds the element to the palette as an element pill: its category, name and attributes such as text, value, id, class and role, with "copy as a step phrase" and "copy an attribute reference"), and the palette itself (kept per session; the Workbench lists it and inserts a palette pill into a step). For the agent: `guide.cursor` shows a fake cursor that glides to an element, shows a click ripple, and repeats with a caption until cleared; walkthrough steps and instruction cards get a "Do it for me" button that runs that step for the person.
+
+### Phase 38: The agent drives the Workbench and the dashboard
+
+Ops for the Workbench as a GUI (`wb.open` a spec, `wb.view` blocks, code or the log view with a run, `wb.select` a block and point at it, `wb.dashboard` a dashboard view or query, `wb.state`), so an agent can show the person things while they talk; the Workbench follows them and the person sees each change.
+
+### Phase 39: The consumer project as the regression
+
+The demo project becomes the regression's home: a kitchen-sink page with every component the step language covers (forms and every control, custom dropdowns, tables, dialogs, frames, shadow DOM, tabs, loading spinners, drag and drop, uploads), service-call endpoints (REST, SOAP, a SQLite file) served by the same server, nested flows and tests, and parallel workers sharing one server that Playwright starts once. Existing e2e coverage that a consumer would use moves there.
+
+### Phase 40: The HCR and the full regression
+
+New HCR tests for everything in Phases 36 to 38 (panel drag, resize, pop-out and back; isolation; responsiveness; magnifier; picking into the palette; the fake cursor; "Do it for me"; the agent driving the Workbench and dashboard from the chat). The automated parts run in the e2e suite; the HCR stays a manual catalog that is run only when Dan asks. Full regression locally and in CI, docs and CHANGELOG.
+
 ## Proposals under discussion
 
 Each is a research write-up with Dan's decisions recorded at the end.
