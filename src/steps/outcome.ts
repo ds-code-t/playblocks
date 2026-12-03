@@ -256,6 +256,7 @@ export async function log(
       finishStep(opts.name, {
         $RETURN: r.ok,
         $status: r.status,
+        $ok: r.status === 'passed',
         ...(r.error ? { $error: r.error } : {}),
       });
   }

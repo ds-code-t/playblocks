@@ -2597,6 +2597,7 @@ export async function pb(
       ...saved,
       ...(runs ? { $runs: runs } : {}),
       $status: 'failed',
+      $ok: false,
       $error: err,
       ...(parent?.name ? { $parent: parent.name } : {}),
     };
@@ -2618,6 +2619,8 @@ export async function pb(
     ...(runs ? { $runs: runs } : {}),
     ...(result === undefined ? {} : { $RETURN: result }),
     $status: status,
+    // Worked: passed with no soft failure inside.
+    $ok: status === 'passed',
     ...(parent?.name ? { $parent: parent.name } : {}),
     ...(me.children.length ? { $children: me.children } : {}),
   };

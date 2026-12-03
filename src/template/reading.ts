@@ -24,6 +24,8 @@ const RECORD_FIELDS = new Set([
   // The current item of a repeat over a list, and its place from 1 (Dan, 2026-12-03, locked).
   '$current',
   '$loop',
+  // A named step worked: true or false (Dan, 2026-12-03, locked).
+  '$ok',
 ]);
 
 const LITERAL = /^(?:-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|true|false|null)$/;

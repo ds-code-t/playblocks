@@ -65,3 +65,31 @@ test('a disabled step is skipped, with everything nested under it', async () => 
   expect(resolve('{{never}}')).toBeNull();
   expect(await repeat({ times: 3, skip: true }, () => {})).toBe(0);
 });
+
+// The named step as an entity (Dan, 2026-12-03, locked): status, runs from 1, result, worked and
+// error, the same shape whether the step is a sentence, a group or a flow.
+test("a named step's record: status, runs, result, worked and error", async () => {
+  await pb('save "1" as "x"', { name: 'Saver' });
+  await pb('save "2" as "x"', { name: 'Saver' });
+  expect(resolve('{{Saver.$status}}')).toBe('passed');
+  expect(resolve('{{Saver.$runs}}')).toBe(2);
+  expect(resolve('{{Saver.$ok}}')).toBe(true);
+  await pb('run "Greet" with "admin"', { name: 'Greeting' });
+  expect(resolve('{{Greeting.$RETURN}}')).toBe('Hello Alice!');
+  expect(resolve('{{Greeting.$ok}}')).toBe(true);
+  await pb('ensure the "Nowhere" Text is visible', { name: 'Missing', ifItFails: 'ignore', timeout: 300 });
+  expect(resolve('{{Missing.$status}}')).toBe('failed');
+  expect(resolve('{{Missing.$ok}}')).toBe(false);
+  expect(String(resolve('{{Missing.$error.message}}'))).toMatch(/Nowhere/);
+  // A group (step()) records the same fields.
+  const { step } = await import('playblocks');
+  await expect(
+    step('Breaks', async () => {
+      throw new Error('on purpose');
+    }, { name: 'Breaks' }),
+  ).rejects.toThrow('on purpose');
+  expect(resolve('{{Breaks.$status}}')).toBe('failed');
+  expect(resolve('{{Breaks.$ok}}')).toBe(false);
+  expect(resolve('{{Breaks.$error.message}}')).toBe('on purpose');
+  expect(resolve('{{Breaks.$runs}}')).toBe(1);
+});

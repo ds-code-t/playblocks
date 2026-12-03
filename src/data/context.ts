@@ -213,7 +213,17 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
         if (opts.name)
           finishStep(
             opts.name,
-            { ...Object.fromEntries(child.values), $status: 'failed', $runs: runs },
+            {
+              ...Object.fromEntries(child.values),
+              $status: 'failed',
+              $runs: runs,
+              $ok: false,
+              // The same shape as a sentence step's error: { message, code }.
+              $error: {
+                message: e instanceof Error ? e.message : String(e),
+                ...(e && typeof e === 'object' && 'code' in e ? { code: (e as { code: unknown }).code } : {}),
+              },
+            },
             { quiet: true },
           );
         throw e;
@@ -223,7 +233,13 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
       if (opts.name)
         finishStep(
           opts.name,
-          { ...values, ...(out === undefined ? {} : { $RETURN: out }), $status: 'passed', $runs: runs },
+          {
+            ...values,
+            ...(out === undefined ? {} : { $RETURN: out }),
+            $status: 'passed',
+            $runs: runs,
+            $ok: true,
+          },
           { quiet: implicitNames.has(opts) },
         );
       if (opts.id) finishStep(`#${opts.id}`, values);
