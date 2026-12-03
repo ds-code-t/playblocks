@@ -2,6 +2,6 @@
 import { runData } from 'playblocks';
 
 export default async () => {
-  runData.set('env', 'qa');
+  runData.set('runEnv', 'qa');
   runData.set('runUser', { name: 'Ava' });
 };

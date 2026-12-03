@@ -139,6 +139,8 @@ test('flow calls open as blocks and save back; the phrase editor offers every ph
   await page.click('#data-unlock');
   assert.match((await page.textContent('#data-warn')) ?? '', /every test that uses it \(1 place/);
   await page.click('#data-unlock');
+  // The data opens as blocks; the text view edits the whole value.
+  await page.click('#data-view');
   await page.fill('#data-text', '{ "admin": { "name": "Bo" } }');
   await page.click('#data-save');
   for (let k = 0; k < 50 && !readFileSync(join(dir, 'data', 'users.yaml'), 'utf8').includes('Bo'); k++)

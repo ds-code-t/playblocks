@@ -33,9 +33,9 @@ test('flows keep their values inside', async ({ data }) => {
 });
 
 test('run values are readable and read-only', async ({ data }) => {
-  expect(data.get('env')).toBe('qa');
+  expect(data.get('runEnv')).toBe('qa');
   expect(data.get('runUser.name')).toBe('Ava');
-  expect(() => data.run.set('env', 'prod')).toThrow(/read-only/);
+  expect(() => data.run.set('runEnv', 'prod')).toThrow(/read-only/);
 });
 
 test('templates read scopes and the running config', async ({ data }) => {

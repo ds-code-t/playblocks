@@ -8,6 +8,8 @@ process.env.PLAYBLOCKS_SECRET_ALICE_PASSWORD ??= 'alice-demo-password';
 
 export default defineConfig({
   testDir: 'tests',
+  // Tests in a file run in order, in one worker (2-saving reads in one test what the test before saved).
+  fullyParallel: false,
   // Run-wide values (runData), set once before the workers start.
   globalSetup: './setup.ts',
   // Several workers share the one test server below, which Playwright starts once for the run.
