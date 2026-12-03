@@ -69,4 +69,22 @@ test('the demo consumer project passes, through the public package only', async 
     JSON.parse(readFileSync(join(dir, 'playblocks-results', launch, 'launch.json'), 'utf8')).suite,
     'smoke',
   );
+  // The ordered suite: run steps in order, the suite map read by later tests, an ignored failure,
+  // and a run step skipped by its condition (Dan, 2026-12-03, locked).
+  const ordered = (await runSuite(
+    dir,
+    'ordered',
+    {},
+    { ...process.env, PLAYBLOCKS_DEMO_PORT: port },
+  )) as Awaited<ReturnType<typeof runSuite>> & {
+    ok: boolean;
+    map: { tests: Record<string, { status: string }>; ran: number; skipped: number };
+  };
+  assert.equal(ordered.ok, true, JSON.stringify(ordered));
+  assert.deepEqual(Object.fromEntries(Object.entries(ordered.map.tests).map(([k, v]) => [k, v.status])), {
+    'suite step one': 'passed',
+    'suite step that fails': 'failed',
+    'suite step two': 'passed',
+    'suite step never': 'skipped',
+  });
 });

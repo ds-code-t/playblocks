@@ -129,6 +129,19 @@ function pathValue(root: unknown, path: string): unknown {
 
 // Built-in sources.
 registerSource('env', (key) => process.env[key]);
+// In an ordered suite, the suite map (Dan, 2026-12-03): {{suite: tests.Login.status}}, {{suite: passed}}.
+registerSource('suite', (key, o) => {
+  const file = process.env.PLAYBLOCKS_SUITE_MAP;
+  if (!file || !existsSync(file))
+    throw new PbError('E_STATE', `{{suite: ${key}}} is only for tests run by an ordered suite`, {
+      fix: 'run the test through its suite (suite.run <name>), with run: in the suite file',
+    });
+  // A path into the map, or an expression over it ({{suite: (failed > 2)}}).
+  return resolve(`{{(__m.${key.trim()})}}`, {
+    ...o,
+    values: { __m: JSON.parse(readFileSync(file, 'utf8')) },
+  });
+});
 registerSource('config', (key, o) => pathValue(o.config ?? testConfig(), key));
 registerSource('file', (key, o) => {
   // A file by its path from the data root (file:apps/crm.yaml#prod.url), read strictly.
@@ -562,7 +575,7 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
   let text = src;
   // Reserved record fields ($RETURN, $status, $error, $parent, $children) are names, not JSONata
   // variables: createOrder.$status reads the field.
-  text = text.replace(/\.\$(RETURN|VALUE|status|error|parent|children|key)\b(?!\s*\()/g, '.`$$$1`');
+  text = text.replace(/\.\$(RETURN|VALUE|status|runs|error|parent|children|key)\b(?!\s*\()/g, '.`$$$1`');
   // A history pick given a name alone reads that name's saved history: $all(orderId).
   const histories = new Map<string, string>();
   text = text.replace(

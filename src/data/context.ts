@@ -4,7 +4,7 @@ import { dirname, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test as base, type TestInfo } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
-import { finishStep } from './layers.ts';
+import { finishedStep, finishStep } from './layers.ts';
 import { Scope, type ScopeKind } from './scope.ts';
 
 export const RUN_DATA_ENV = 'PLAYBLOCKS_RUN_DATA';
@@ -180,6 +180,14 @@ export function callerLocation(): { file: string; line: number; column: number }
 export async function step<T>(title: string, fn: () => T | Promise<T>, opts: StepOptions = {}): Promise<T> {
   const child = opts.scope ?? currentScope().child('step', title);
   const meta = opts.name || opts.id || opts.kind || opts.tags?.length;
+  // A named step's record is live (Dan, 2026-12-03): running while it runs, then passed or failed,
+  // with how many times it ran.
+  let runs = 0;
+  if (opts.name) {
+    const prev = (finishedStep(opts.name) ?? {}) as Record<string, unknown>;
+    runs = Number(prev.$runs ?? 0) + 1;
+    finishStep(opts.name, { ...prev, $status: 'running', $runs: runs }, { quiet: true });
+  }
   const body = () =>
     als.run(child, async () => {
       if (meta)
@@ -191,10 +199,26 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
             ...(opts.kind ? { kind: opts.kind } : {}),
             ...(opts.tags?.length ? { tags: opts.tags } : {}),
           });
-      const out = await fn();
+      let out: T;
+      try {
+        out = await fn();
+      } catch (e) {
+        if (opts.name)
+          finishStep(
+            opts.name,
+            { ...Object.fromEntries(child.values), $status: 'failed', $runs: runs },
+            { quiet: true },
+          );
+        throw e;
+      }
       // A named step's saved values become its own layer, reachable by name.
       const values = Object.fromEntries(child.values);
-      if (opts.name) finishStep(opts.name, values, { quiet: implicitNames.has(opts) });
+      if (opts.name)
+        finishStep(
+          opts.name,
+          { ...values, ...(out === undefined ? {} : { $RETURN: out }), $status: 'passed', $runs: runs },
+          { quiet: implicitNames.has(opts) },
+        );
       if (opts.id) finishStep(`#${opts.id}`, values);
       return out;
     }) as Promise<T>;

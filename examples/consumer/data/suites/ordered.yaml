@@ -1,0 +1,12 @@
+# An ordered suite (Dan, 2026-12-03, locked): the suite decides the order; each run step is a
+# complete, independent test. Later tests read the suite map: {{suite: tests.<step>.status}},
+# what earlier tests saved, and the tallies.
+run:
+  - test: suite step one
+    with: { coupon: SAVE10 }
+  - test: suite step that fails
+    ifItFails: ignore
+  - test: suite step two
+  - test: suite step never
+    if: "{{suite: (failed > 5)}}"
+acceptableFailures: 0

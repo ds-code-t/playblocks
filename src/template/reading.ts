@@ -12,7 +12,16 @@
 import { PbError } from '../registry/index.ts';
 
 /** Record fields a path may name ($RETURN, $status, ...): names, not JSONata variables. */
-const RECORD_FIELDS = new Set(['$RETURN', '$VALUE', '$status', '$error', '$parent', '$children', '$key']);
+const RECORD_FIELDS = new Set([
+  '$RETURN',
+  '$VALUE',
+  '$status',
+  '$runs',
+  '$error',
+  '$parent',
+  '$children',
+  '$key',
+]);
 
 const LITERAL = /^(?:-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|true|false|null)$/;
 

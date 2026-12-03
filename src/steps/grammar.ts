@@ -153,6 +153,10 @@ export interface StepAction {
   orTime?: boolean;
   /** Joined to the phrase before by the chained joiner (;): no pause, focus kept (Dan, 2026-12-03). */
   chained?: boolean;
+  /** run ... in the background: start it and move straight on (Dan, 2026-12-03). */
+  background?: boolean;
+  /** wait until the "X" step has finished / is running / has passed / has failed. */
+  stepState?: 'finished' | 'running' | 'passed' | 'failed';
   /** wait for loading to finish */
   loading?: boolean;
   /** switch to: new, previous, or a titled Tab/Window (in target). */
@@ -1360,11 +1364,24 @@ function parseAction(raw: string): StepAction {
       ...(m[2] !== undefined || m[3] !== undefined || m[4] !== undefined ? { value: qv(m, 2) } : {}),
     };
   if ((m = /^(?:in|inside|within)\s+(.+)$/i.exec(s))) return { verb: 'context', target: target(m[1]) };
-  if ((m = new RegExp(`^run\\s+${QV}(?:\\s+with\\s+${QV})?$`, 'i').exec(s)))
+  if ((m = new RegExp(`^run\\s+${QV}(?:\\s+with\\s+${QV})?(\\s+in\\s+the\\s+background)?$`, 'i').exec(s)))
     return {
       verb: 'run',
       value: qv(m, 1),
       ...(m[4] !== undefined || m[5] !== undefined || m[6] !== undefined ? { input: qv(m, 4) } : {}),
+      ...(m[7] ? { background: true } : {}),
+    };
+  if (
+    (m = new RegExp(
+      `^wait\\s+(?:up\\s+to\\s+${DUR}\\s+)?until\\s+the\\s+${QV}\\s+step\\s+(has\\s+finished|is\\s+running|has\\s+passed|has\\s+failed)$`,
+      'i',
+    ).exec(s))
+  )
+    return {
+      verb: 'wait',
+      value: qv(m, 3),
+      stepState: m[6].split(/\s+/)[1].toLowerCase() as 'finished',
+      ...(m[1] ? { timeout: durationMs(m[1], m[2]) } : {}),
     };
   if ((m = /^(ensure|verify)\s+(?:that\s+)?(.+)$/i.exec(s)))
     return parseCheck(m[1].toLowerCase() as 'ensure', m[2]);
@@ -1728,6 +1745,12 @@ export function writeAction(a: StepAction): string {
       case 'attach':
         return `attach ${V(a.value)} to ${T(a.target)}`;
       case 'wait':
+        if (a.stepState)
+          return `wait ${a.timeout ? `up to ${secs(a.timeout)} ` : ''}until the ${V(a.value)} step ${
+            { finished: 'has finished', running: 'is running', passed: 'has passed', failed: 'has failed' }[
+              a.stepState
+            ]
+          }`;
         if (a.loading) return `wait for loading to finish${a.orTime ? ` or ${secs(a.timeout!)}` : ''}`;
         if (a.ms !== undefined) return `wait ${secs(a.ms)}`;
         if (a.orTime) return `wait for ${T(a.target)}${a.gone ? ' to disappear' : ''} or ${secs(a.timeout!)}`;
@@ -1757,7 +1780,7 @@ export function writeAction(a: StepAction): string {
       case 'context':
         return `in ${T(a.target)}`;
       case 'run':
-        return `run ${V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}`;
+        return `run ${V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}${a.background ? ' in the background' : ''}`;
       case 'assert':
         return `${a.check} ${checkText(a)}`;
       case 'save': {
@@ -2088,6 +2111,9 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'assert', example: 'ensure "{{count}}" is greater than 3' },
   { verb: 'assert', example: 'ensure the Dialog says "Saved"' },
   { verb: 'run', example: 'run "Sign in" with "{{users.admin}}"' },
+  { verb: 'run', example: 'run "Upload" in the background' },
+  { verb: 'wait', example: 'wait until the "Upload" step has finished' },
+  { verb: 'wait', example: 'wait up to 2 minutes until the "Report" step has passed' },
   { verb: 'save', example: 'save "Ada" as "name"' },
   { verb: 'save', example: 'save as "total"' },
   { verb: 'get', example: 'get "caseId" matching "CASE-\\\\d+" from "{{email.body}}"' },

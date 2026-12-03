@@ -1,8 +1,10 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { TestInfo } from '@playwright/test';
 import {
   data,
   expect,
+  getTestScope,
   test as dataTest,
   type LongTextOptions,
   longText as rawLongText,
@@ -12,12 +14,32 @@ import { PbError } from '../registry/index.ts';
 import { resolve } from '../template/index.ts';
 import { type StepMode, usePage } from './run.ts';
 import { closeTestSessions, registerBrowser, registerTestSession } from './session.ts';
+import { settleBackground } from './background.ts';
 
 export interface StepFixtures {
   /** Internal: remembers the browser so actors can open their own sessions. */
   _pbActors: undefined;
   /** "human" (default) or "full"; set per project in playwright.config.ts: use: { playblocksMode: 'full' }. */
   playblocksMode: StepMode;
+}
+
+/** In an ordered suite, what this test saved goes into the suite map, under its run step. */
+function recordForSuite(info: TestInfo): void {
+  const file = process.env.PLAYBLOCKS_SUITE_MAP;
+  const name = process.env.PLAYBLOCKS_SUITE_STEP;
+  if (!file || !name || !existsSync(file)) return;
+  try {
+    const map = JSON.parse(readFileSync(file, 'utf8'));
+    const saved = Object.fromEntries(getTestScope(info)?.values ?? []);
+    map.tests[name] = {
+      ...(map.tests[name] ?? {}),
+      saved: JSON.parse(JSON.stringify(saved)),
+      status: info.status,
+    };
+    writeFileSync(file, JSON.stringify(map, null, 1));
+  } catch {
+    // The suite map is a convenience for later tests; never fail the test over it.
+  }
 }
 
 /** Playwright's test with scoped data and the page registered for pb(). */
@@ -27,7 +49,13 @@ export const test = dataTest.extend<StepFixtures>({
     async ({ browser }, use, info) => {
       registerBrowser(info, browser);
       await use(undefined);
-      await closeTestSessions(info);
+      // Background runs finish (and report a lost failure) before the browsers close.
+      try {
+        await settleBackground(info);
+      } finally {
+        recordForSuite(info);
+        await closeTestSessions(info);
+      }
     },
     { auto: true },
   ],

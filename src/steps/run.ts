@@ -59,6 +59,7 @@ import {
 } from '../template/index.ts';
 import { compileQuery, hasPicture, locatePicture, registerEngine } from './pagequery.ts';
 import { currentSettings, type SettingsPatch, setSettings } from './settings.ts';
+import { inBackground, markRunning, waitForState } from './background.ts';
 import {
   listOf,
   parseSentence,
@@ -1471,6 +1472,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     !ctx.page &&
     !['open', 'log', 'save', 'run', 'custom', 'switch', 'call', 'return'].includes(a.verb) &&
     !(a.verb === 'get' && !a.get?.from?.target) &&
+    // Waiting on a step's status needs no page.
+    !(a.verb === 'wait' && a.stepState) &&
     // A value check compares two values; it needs no page.
     !(a.verb === 'assert' && a.expect === 'compare')
   )
@@ -1564,6 +1567,11 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       const key = text(a.value);
       const input = a.input !== undefined ? resolve(a.input) : undefined;
       const c = flowNamed(key);
+      if (c && a.background) {
+        // Start it and move straight on; its record is live ({{Name.$status}}).
+        inBackground(key, () => c(input as Record<string, unknown> | undefined));
+        return undefined;
+      }
       if (c) {
         if (input !== undefined && (input === null || typeof input !== 'object' || Array.isArray(input)))
           throw new PbError('E_INPUT', `run "${key}" with ... needs a map of named values`, {
@@ -1572,6 +1580,10 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         return c(input as Record<string, unknown> | undefined);
       }
       const sentence = namedSentences.get(key);
+      if (sentence && a.background) {
+        inBackground(key, () => pb(sentence, { page: ctx.page }));
+        return undefined;
+      }
       if (sentence) return pb(sentence, { page: ctx.page });
       throw new PbError('E_NOT_FOUND', `nothing to run called "${key}"`, {
         fix: 'name a flow (flow("Name", ...)) or a step (pb(..., { name }))',
@@ -1647,6 +1659,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       return;
     }
     case 'wait':
+      if (a.stepState) return waitForState(text(a.value), a.stepState, a.timeout ?? timeout ?? 30_000);
       if (a.ms !== undefined) return page.waitForTimeout(a.ms);
       if (a.loading) {
         // The Loading category (editable in the project), looked for wherever it is set to look.
@@ -2019,6 +2032,9 @@ export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknow
     return reuseStep(sentence, opts, ctx);
   }
   const saved: Record<string, unknown> = {};
+  // A named step's record is live: running now, and how many times it has run.
+  if (opts.name) markRunning(opts.name);
+  const runs = opts.name ? Number(finishedStep(opts.name)?.$runs ?? 1) : undefined;
   const parent = namedStack.getStore();
   const me = { name: opts.name ?? opts.id, children: [] as string[] };
   const softBefore = outcome().soft;
@@ -2052,6 +2068,7 @@ export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknow
     const err = { message: (e as Error).message, ...(e instanceof PbError ? { code: e.code } : {}) };
     const rec = {
       ...saved,
+      ...(runs ? { $runs: runs } : {}),
       $status: 'failed',
       $error: err,
       ...(parent?.name ? { $parent: parent.name } : {}),
@@ -2071,6 +2088,7 @@ export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknow
   if (gap > 0) await new Promise((r) => setTimeout(r, gap));
   const done = {
     ...saved,
+    ...(runs ? { $runs: runs } : {}),
     ...(result === undefined ? {} : { $RETURN: result }),
     $status: status,
     ...(parent?.name ? { $parent: parent.name } : {}),

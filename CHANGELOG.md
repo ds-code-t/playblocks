@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Phase 47 (suites and background runs): `run "X" in the background` and `inBackground()` with `waitFor()`; live step records (`$status` running/passed/failed, `$runs`) and `wait until the "X" step has finished`; background failures surface when waited on or at the end of the test. Ordered suites (`run:` with `ifItFails`, `if`, `with`, `stopAfter`, `acceptableFailures`) and the suite map (`{{suite: ...}}`). The demo project gains `19-suites-and-background.spec.ts` and `data/suites/ordered.yaml`.
+
 - Phase 46 (categories): built-in categories editable in the project (`categories.list`, `categories.set`, `categories.reset`; `categories.selectors.yaml`), Loading's defaults as a query, and where a category looks (here only, or anywhere: here, outwards, then every frame), with Loading, dialogs, modals, alerts and pop-ups looking anywhere. The Workbench lists categories and edits them as query blocks. The demo project gains `18-categories.spec.ts`; new e2e test `src/workbench/categories46.e2e.ts`.
 
 - Phase 45 (tables and values): tables on steps, log and container blocks (`table` option; columns read the first row, `{{row}}`, `{{rows}}`), `repeat({ forEveryRow })`, standalone keyed tables (`table([...], { key })`, a duplicate key is a hard error), `$jsonText` ("as JSON text" on pills), and code pages for long text through iconv-lite (new dependency, MIT). The Workbench's "Table…" on blocks. The demo project gains `17-tables-on-blocks.spec.ts`.

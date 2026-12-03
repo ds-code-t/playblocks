@@ -1,0 +1,161 @@
+// Running in the background (Dan, 2026-12-03, locked): any run (a flow, a step, a service call)
+// can start and let the test move straight on. Every step record carries a live status as
+// ordinary values ($status: running, passed, failed, soft-failed; $runs: how many times it ran),
+// so waits, whiles, repeats and ifs can use them ("wait until the "Upload" step has finished").
+// A background run's failure follows its own "if it fails" setting; it shows when something waits
+// on it, and at the latest when the test ends, so it is never lost.
+import { test as base, type TestInfo } from '@playwright/test';
+import { finishedStep, finishStep } from '../data/index.ts';
+import { PbError } from '../registry/index.ts';
+import { guarded, type IfItFails } from './outcome.ts';
+
+interface Pending {
+  promise: Promise<unknown>;
+  error?: Error;
+  how: IfItFails;
+  reported?: boolean;
+}
+
+const pending = new WeakMap<TestInfo, Map<string, Pending>>();
+const outside = new Map<string, Pending>();
+
+function info(): TestInfo | undefined {
+  try {
+    return base.info();
+  } catch {
+    return undefined;
+  }
+}
+
+function table(): Map<string, Pending> {
+  const ti = info();
+  if (!ti) return outside;
+  let m = pending.get(ti);
+  if (!m) {
+    m = new Map();
+    pending.set(ti, m);
+  }
+  return m;
+}
+
+/** Mark a named step as started: $status running, $runs one more. Keeps what it had. */
+export function markRunning(name: string): void {
+  const rec = (finishedStep(name) ?? {}) as Record<string, unknown>;
+  finishStep(name, { ...rec, $status: 'running', $runs: Number(rec.$runs ?? 0) + 1 }, { quiet: true });
+}
+
+/**
+ * Start fn in the background under a name and move on: inBackground('Upload', () => upload({ file })).
+ * Its record ({{Upload.$status}}, {{Upload.$RETURN}}) is live; waitFor('Upload') waits for it.
+ */
+export function inBackground(
+  name: string,
+  fn: () => Promise<unknown>,
+  opts: { ifItFails?: IfItFails } = {},
+): void {
+  const t = table();
+  if (t.get(name) && finishedStep(name)?.$status === 'running')
+    throw new PbError('E_STATE', `"${name}" is already running in the background`, {
+      fix: 'wait for it first, or give the second run its own name',
+    });
+  // Running now. The count goes up once per run: by the named step or flow it runs, or here when
+  // it runs plain code.
+  const runsBefore = Number(finishedStep(name)?.$runs ?? 0);
+  finishStep(name, { ...(finishedStep(name) ?? {}), $status: 'running' }, { quiet: true });
+  const how = opts.ifItFails ?? 'stop';
+  const entry: Pending = { how, promise: Promise.resolve() };
+  entry.promise = (async () => {
+    const r = await guarded(how === 'stop' ? 'ignore' : how, fn);
+    const rec = (finishedStep(name) ?? {}) as Record<string, unknown>;
+    const failed = !r.ok;
+    finishStep(name, {
+      ...rec,
+      $runs: Number(rec.$runs ?? 0) > runsBefore ? rec.$runs : runsBefore + 1,
+      $status: failed ? (how === 'soft' ? 'soft-failed' : 'failed') : 'passed',
+      ...(r.value !== undefined ? { $RETURN: r.value } : {}),
+      ...(r.error ? { $error: r.error } : {}),
+    });
+    if (failed && how === 'stop')
+      entry.error = new PbError('E_ASSERT', `"${name}" failed in the background: ${r.error?.message}`);
+    return r.value;
+  })();
+  t.set(name, entry);
+}
+
+/** Wait for a background run to finish; gives back what it returned, or throws its failure. */
+export async function waitFor(name: string, opts: { timeout?: number } = {}): Promise<unknown> {
+  const p = table().get(name);
+  if (!p) {
+    const rec = finishedStep(name);
+    if (!rec)
+      throw new PbError('E_NOT_FOUND', `nothing named "${name}" has run`, {
+        fix: 'name the run, or check the spelling',
+      });
+    return rec.$RETURN;
+  }
+  const timeout = opts.timeout;
+  const value = await (timeout
+    ? Promise.race([
+        p.promise,
+        new Promise((_, rej) =>
+          setTimeout(
+            () => rej(new PbError('E_TIMEOUT', `"${name}" was still running after ${timeout} ms`)),
+            timeout,
+          ),
+        ),
+      ])
+    : p.promise);
+  if (p.error) {
+    p.reported = true;
+    throw p.error;
+  }
+  return value;
+}
+
+/**
+ * Wait until a named step is in a state: finished (passed, failed or soft-failed), running,
+ * passed, failed. Used by "wait until the "X" step has finished".
+ */
+export async function waitForState(
+  name: string,
+  state: 'finished' | 'running' | 'passed' | 'failed',
+  timeout = 30_000,
+): Promise<string> {
+  const end = Date.now() + timeout;
+  for (;;) {
+    const s = String(finishedStep(name)?.$status ?? '');
+    const done = s && s !== 'running';
+    if (
+      (state === 'finished' && done) ||
+      (state === 'running' && s === 'running') ||
+      (state === 'passed' && s === 'passed') ||
+      (state === 'failed' && (s === 'failed' || s === 'soft-failed'))
+    ) {
+      // A background failure surfaces when something waits on it.
+      const p = table().get(name);
+      if (p?.error && state !== 'failed') {
+        p.reported = true;
+        throw p.error;
+      }
+      return s;
+    }
+    if (state !== 'running' && done && state !== 'finished')
+      throw new PbError('E_ASSERT', `"${name}" ${s}, not ${state}`);
+    if (Date.now() > end)
+      throw new PbError(
+        'E_TIMEOUT',
+        `"${name}" did not reach "${state}" in ${timeout} ms (it is ${s || 'not started'})`,
+      );
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+/** At the end of a test: wait for every background run, and throw the first unreported failure. */
+export async function settleBackground(ti: TestInfo): Promise<void> {
+  const m = pending.get(ti);
+  if (!m) return;
+  await Promise.allSettled([...m.values()].map((p) => p.promise));
+  const lost = [...m.values()].find((p) => p.error && !p.reported);
+  pending.delete(ti);
+  if (lost) throw lost.error;
+}

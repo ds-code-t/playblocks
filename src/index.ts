@@ -38,6 +38,8 @@ export {
   type LogOptions,
   type RepeatOptions,
   repeat,
+  inBackground,
+  waitFor,
   type Settings,
   type SettingsPatch,
   settings,
