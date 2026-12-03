@@ -196,3 +196,21 @@ registerQueryFunction('regex', {
   },
   sig: '<s?s?:f>',
 });
+
+/**
+ * A key looked up ignoring letter case ($key(users, "ALICE")): keys match exactly by default, and
+ * this is the pill's "ignore case" option. Two keys that differ only by case are an error naming
+ * both, never a guess.
+ */
+registerQueryFunction('key', {
+  fn: (obj: unknown, name: unknown) => {
+    if (!obj || typeof obj !== 'object' || typeof name !== 'string') return undefined;
+    const hits = Object.keys(obj).filter((k) => k.toLowerCase() === name.toLowerCase());
+    if (hits.length > 1)
+      throw new PbError(
+        'E_INPUT',
+        `"${name}" matches ${hits.map((h) => `"${h}"`).join(' and ')}, which differ only by case`,
+      );
+    return hits.length ? (obj as Record<string, unknown>)[hits[0]] : undefined;
+  },
+});

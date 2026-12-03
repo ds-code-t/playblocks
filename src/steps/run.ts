@@ -700,7 +700,8 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     const read = () =>
       a.expect === 'value'
         ? loc.first().inputValue({ timeout })
-        : loc.first().evaluate((el) => (el as HTMLElement).innerText ?? el.textContent ?? '');
+        : // biome-ignore lint/performance/useDomNodeTextContent: compare the text a person sees (no hidden text)
+          loc.first().evaluate((el) => (el as HTMLElement).innerText ?? el.textContent ?? '');
     const op = a.expect === 'contains' ? 'contains' : (a.op ?? 'is');
     await e
       .poll(async () => compare(op, await read(), v, false, a.compare), {

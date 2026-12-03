@@ -14,13 +14,14 @@ import {
   readRunStore,
   type Scope,
   strictRoot,
+  treeNames,
   treeValue,
   walk,
 } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { type Expr, formatExpr, LAYERS, type Layer, parseExpr } from './expr.ts';
 import { scan } from './parse.ts';
-import { queryName, registerQueryFunction, rootNames, runQuery } from './query.ts';
+import { compileQuery, queryName, registerQueryFunction, rootNames, runQuery } from './query.ts';
 
 export const MASK = '******';
 
@@ -33,6 +34,8 @@ export interface ResolveOptions {
   cwd?: string;
   /** Mask secret and masked values, for logs and records. */
   display?: boolean;
+  /** Applied to each inserted value in text (an XML body escapes <, & and quotes). */
+  escape?: (text: string) => string;
 }
 
 /** A source returns the value for a key, or undefined when it has none. */
@@ -631,6 +634,45 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[]): Val {
     : { value: v, secret, layers: used };
 }
 
+/**
+ * What is wrong with a reference, without running it (the check command and the Workbench's red
+ * pill): bad syntax, an unknown function, or a bare hyphenated name that exists as a name (JSONata
+ * reads order-items as order minus items; the name needs backticks).
+ */
+export function templateProblem(raw: string, cwd: string = process.cwd()): string | undefined {
+  if (raw.includes('{{')) return undefined; // nested: checked when the inner value is known
+  const [head, ...pipes] = splitTopPipes(raw);
+  try {
+    if (hasPrefix(head) || plainRef(head)) parseExpr(head);
+    else {
+      const text = head.replace(/(^|[^\w$.`])([A-Za-z_]\w*)\s*\(/g, (m, pre: string, name: string) => {
+        const to = OLD_FUNCTIONS.get(name);
+        return to ? `${pre}$${to}(` : m;
+      });
+      compileQuery(text);
+      const names = new Set(treeNamesSafe(cwd));
+      for (const m of unquoted(head).matchAll(/(?<![\w`$.])([A-Za-z_]\w*(?:-\w+)+)/g))
+        if (names.has(m[1])) return `"${m[1]}" reads as a subtraction; write \`${m[1]}\` for the name`;
+    }
+  } catch (e) {
+    return (e as Error).message;
+  }
+  for (const p of pipes) {
+    const name = /^([A-Za-z_]\w*)/.exec(p.trim())?.[1];
+    if (!name || !FUNCTIONS[name])
+      return `unknown function "${name ?? p}" (known: ${Object.keys(FUNCTIONS).join(', ')})`;
+  }
+  return undefined;
+}
+
+function treeNamesSafe(cwd: string): string[] {
+  try {
+    return treeNames(cwd);
+  } catch {
+    return [];
+  }
+}
+
 /** Apply a pipe function ({{x | default("a")}}) to a value. */
 function applyPipe(val: Val, fnText: string, o: ResolveOptions, src: string): Val {
   const m = /^([A-Za-z_]\w*)\s*(?:\((.*)\))?$/s.exec(fnText.trim());
@@ -714,7 +756,8 @@ function resolveTemplate(src: string, o: ResolveOptions): unknown {
     if (p.kind === 'text') out += p.text;
     else {
       const r = resolveRef(p.raw, o);
-      out += o.display && r.secret ? MASK : toText(r.value);
+      const t = o.display && r.secret ? MASK : toText(r.value);
+      out += o.escape ? o.escape(t) : t;
     }
   }
   return out;

@@ -189,13 +189,15 @@ export const specSave = defineOp({
 });
 
 /** Every pb() sentence and {{ }} template in a spec, checked; problems with their line. */
-function checkSpecText(text: string): { line: number; problem: string; sentence?: string }[] {
+function checkSpecText(text: string, cwd?: string): { line: number; problem: string; sentence?: string }[] {
   const out: { line: number; problem: string; sentence?: string }[] = [];
   const lines = text.split('\n');
   const re = /\bpb(?:\.test)?\(\s*(['"])((?:\\.|(?!\1).)*)\1/g;
   lines.forEach((l, n) => {
     for (const m of l.matchAll(re)) {
       const sentence = m[2].replace(/\\(.)/g, '$1');
+      // A dynamic step's shape is known only when it runs: its grammar is not checked here.
+      if (/dynamic:\s*true/.test(l.slice(m.index))) continue;
       try {
         parseSentence(
           /^\s*pb\.test/.test(l.slice(m.index)) && !/^(ensure|verify)\b/i.test(sentence)
@@ -209,7 +211,7 @@ function checkSpecText(text: string): { line: number; problem: string; sentence?
           sentence,
         });
       }
-      for (const p of checkTemplate(sentence)) out.push({ line: n + 1, problem: p, sentence });
+      for (const p of checkTemplate(sentence, cwd)) out.push({ line: n + 1, problem: p, sentence });
     }
   });
   return out;
@@ -226,7 +228,7 @@ export const checkOp = defineOp({
     await loadSelectorFiles(ctx.cwd);
     const files = i.file ? [i.file] : specFiles(ctx.cwd);
     return files.flatMap((f) =>
-      checkSpecText(readFileSync(safePath(ctx.cwd, f), 'utf8')).map((p) => ({ file: f, ...p })),
+      checkSpecText(readFileSync(safePath(ctx.cwd, f), 'utf8'), ctx.cwd).map((p) => ({ file: f, ...p })),
     );
   },
 });

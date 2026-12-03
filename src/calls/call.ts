@@ -105,6 +105,14 @@ export function bindSql(sql: string, opts: ResolveOptions): { sql: string; param
 }
 
 /** Resolve templates in a request. */
+const xmlEscape = (t: string) =>
+  t
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+
 export function resolveRequest(def: CallRequest, opts: ResolveOptions): CallRequest {
   const { sql, params, ...rest } = def as CallDefinition;
   const req = resolveDeep(
@@ -115,6 +123,10 @@ export function resolveRequest(def: CallRequest, opts: ResolveOptions): CallRequ
     ),
     opts,
   ) as CallRequest;
+  // In XML everything is text, so each inserted value is escaped (Dan, 2026-12-02).
+  const raw = (rest as { body?: unknown }).body;
+  if (typeof raw === 'string' && /^\s*</.test(raw))
+    req.body = resolve(raw, { ...opts, escape: xmlEscape }) as CallRequest['body'];
   if (sql !== undefined) {
     const bound = bindSql(sql, opts);
     if (bound.params.length && params?.length) {

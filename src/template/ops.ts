@@ -6,7 +6,7 @@ import { catalogEntry, catalogKeys, entryValue, IGNORED, resetCatalog } from '..
 import { PbError } from '../registry/index.ts';
 import { type Expr, parseExpr } from './expr.ts';
 import { scan } from './parse.ts';
-import { FUNCTIONS, onResolve, resolve } from './resolve.ts';
+import { onResolve, resolve, templateProblem } from './resolve.ts';
 
 /** Paths are shown with / on every OS. */
 const posix = (p: string) => p.replaceAll('\\', '/');
@@ -19,7 +19,7 @@ const READ = {
 } as const;
 
 /** Problems in one template: bad syntax or unknown functions (for checks before a run). */
-export function checkTemplate(text: string): string[] {
+export function checkTemplate(text: string, cwd?: string): string[] {
   const out: string[] = [];
   let parts: ReturnType<typeof scan>;
   try {
@@ -27,21 +27,10 @@ export function checkTemplate(text: string): string[] {
   } catch (e) {
     return [(e as Error).message];
   }
-  const walk = (e: Expr) => {
-    if (e.t === 'call') {
-      if (!FUNCTIONS[e.name])
-        out.push(`unknown function "${e.name}" (known: ${Object.keys(FUNCTIONS).join(', ')})`);
-      e.args.forEach(walk);
-    } else if (e.t === 'list') e.items.forEach(walk);
-    else if (e.t === 'obj') for (const [, v] of e.entries) walk(v);
-  };
   for (const p of parts) {
-    if (p.kind !== 'ref' || p.raw.includes('{{')) continue;
-    try {
-      walk(parseExpr(p.raw));
-    } catch (e) {
-      out.push((e as Error).message);
-    }
+    if (p.kind !== 'ref') continue;
+    const problem = templateProblem(p.raw, cwd);
+    if (problem) out.push(problem);
   }
   return out;
 }

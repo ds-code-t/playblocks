@@ -5,7 +5,7 @@ import { after, before, test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { main } from '../cli/index.ts';
 import { data, withScope } from '../data/index.ts';
-import { bindSql, call, closeDatabases, defineCall, parseXml } from './index.ts';
+import { bindSql, call, closeDatabases, defineCall, parseXml, resolveRequest } from './index.ts';
 import { startServer } from './testserver.ts';
 
 let url = '';
@@ -149,4 +149,14 @@ test('CLI: calls list and call with a declarative definition', async (t) => {
   );
   const r = await main(['call', 'getCustomer', '--params', '{"id":"1"}', '--read-only'], io);
   assert.equal((r.items![0] as { status: number }).status, 200);
+});
+
+test('an XML body escapes each inserted value', () => {
+  const r = resolveRequest(
+    { endpoint: 'http://x', body: '<a n="{{q}}">{{name}}</a>' },
+    { values: { name: 'A & <B>', q: '"hi"' } },
+  );
+  assert.equal(r.body, '<a n="&quot;hi&quot;">A &amp; &lt;B&gt;</a>');
+  const j = resolveRequest({ endpoint: 'http://x', body: '{{name}}' }, { values: { name: 'A & <B>' } });
+  assert.equal(j.body, 'A & <B>');
 });
