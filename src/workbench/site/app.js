@@ -476,6 +476,103 @@
    * step is saved). A copy cannot keep an explicit $key (keys are unique): remove it (the default)
    * or give it a new key, red until unique. "Rename everywhere" lists every place first.
    */
+  // ---- data files as blocks (Dan, 2026-12-03, locked) ----
+  // The file stays YAML or JSON on disk; here it shows in block style. A list of records with the
+  // same simple fields is a table; other simple nested data folds open, each block with its key on
+  // top and a small type label; irregular or deeply nested data is its JSON in a small editor.
+  const kindOf = (v) =>
+    v === null
+      ? 'null'
+      : Array.isArray(v)
+        ? 'list'
+        : typeof v === 'object'
+          ? 'map'
+          : typeof v === 'boolean'
+            ? 'true/false'
+            : typeof v;
+  const scalar = (v) => v === null || typeof v !== 'object';
+  function depth(v) {
+    if (scalar(v)) return 0;
+    return 1 + Math.max(0, ...Object.values(v).map(depth));
+  }
+  /** A list of records whose fields are all simple values: shown as a table. */
+  function isTable(v) {
+    return (
+      Array.isArray(v) &&
+      v.length > 0 &&
+      v.every((r) => r && typeof r === 'object' && !Array.isArray(r) && Object.values(r).every(scalar))
+    );
+  }
+  /** Mixed lists, lists of lists, or deep nesting: shown as JSON text. */
+  function irregular(v) {
+    if (scalar(v)) return false;
+    if (depth(v) > 4) return true;
+    if (Array.isArray(v)) {
+      if (isTable(v) || v.every(scalar)) return false;
+      const kinds = new Set(v.map(kindOf));
+      return kinds.size > 1 || v.some(Array.isArray);
+    }
+    return false;
+  }
+  function parseScalar(text, was) {
+    if (typeof was === 'number' && text.trim() !== '' && !Number.isNaN(Number(text))) return Number(text);
+    if (typeof was === 'boolean' && /^(true|false)$/.test(text)) return text === 'true';
+    if (was === null && text === 'null') return null;
+    return text;
+  }
+  function dataBlocks(root, onChange, editable) {
+    const set = (path, v) => {
+      if (!path.length) return onChange(v);
+      let o = root;
+      for (const k of path.slice(0, -1)) o = o[k];
+      o[path.at(-1)] = v;
+      onChange(root);
+    };
+    const label = (k, v) => html`<span class="dkey">${k}</span> <span class="dtype">${kindOf(v)}</span>`;
+    const node = (k, v, path) => {
+      if (scalar(v))
+        return html`<div class="dblock dscalar" data-path=${path.join('.')}>${label(k, v)}
+          <input .value=${live(v === null ? 'null' : String(v))} ?readonly=${!editable()} @change=${(e) =>
+            set(path, parseScalar(e.target.value, v))}></div>`;
+      if (irregular(v))
+        return html`<details class="dblock" open data-path=${path.join('.')}><summary>${label(k, v)} <span class="muted">(irregular: as JSON)</span></summary>
+          <textarea class="djson" spellcheck="false" ?readonly=${!editable()} .value=${live(JSON.stringify(v, null, 2))} @change=${(
+            e,
+          ) => {
+            try {
+              set(path, JSON.parse(e.target.value));
+              e.target.classList.remove('bad-input');
+            } catch {
+              e.target.classList.add('bad-input');
+            }
+          }}></textarea></details>`;
+      if (isTable(v)) {
+        const cols = [...new Set(v.flatMap((r) => Object.keys(r)))];
+        return html`<details class="dblock" open data-path=${path.join('.')}><summary>${label(k, v)} <span class="muted">table, ${v.length} rows</span></summary>
+          <table class="grid dtable"><thead><tr>${cols.map((c) => html`<th>${c}</th>`)}</tr></thead><tbody>${v.map(
+            (r, i) =>
+              html`<tr>${cols.map(
+                (c) =>
+                  html`<td><input .value=${live(r[c] === undefined ? '' : r[c] === null ? 'null' : String(r[c]))} ?readonly=${!editable()} @change=${(
+                    e,
+                  ) => {
+                    if (e.target.value === '' && r[c] === undefined) return;
+                    r[c] = parseScalar(e.target.value, r[c]);
+                    onChange(root);
+                  }}></td>`,
+              )}</tr>`,
+          )}</tbody></table></details>`;
+      }
+      const entries = Array.isArray(v)
+        ? v.map((x, i) => [`#${i + 1}`, x, i])
+        : Object.entries(v).map(([a, b]) => [a, b, a]);
+      return html`<details class="dblock" open data-path=${path.join('.')}><summary>${label(k, v)}</summary>${entries.map(
+        ([kk, vv, key]) => node(kk, vv, [...path, key]),
+      )}</details>`;
+    };
+    return node('(file)', root, []);
+  }
+
   async function openData(key, onCopy) {
     const dlg = $('#data-dialog');
     try {
@@ -493,6 +590,41 @@
       const ta = $('#data-text');
       ta.value = JSON.stringify(d.value, null, 2);
       ta.readOnly = true;
+      // Blocks first; "Show as text" switches to the whole file's JSON.
+      let current = structuredClone(d.value);
+      let unlocked = false;
+      const drawData = () =>
+        draw(
+          dataBlocks(
+            current,
+            (v) => {
+              current = v;
+              ta.value = JSON.stringify(current, null, 2);
+              drawData();
+            },
+            () => unlocked,
+          ),
+          $('#data-blocks'),
+        );
+      drawData();
+      $('#data-blocks').hidden = false;
+      ta.hidden = true;
+      $('#data-view').textContent = 'Show as text';
+      $('#data-view').onclick = () => {
+        const toText = ta.hidden;
+        if (!toText) {
+          try {
+            current = JSON.parse(ta.value);
+          } catch (e) {
+            status(`Not valid JSON: ${e.message}`, true);
+            return;
+          }
+          drawData();
+        }
+        ta.hidden = !toText;
+        $('#data-blocks').hidden = toText;
+        $('#data-view').textContent = toText ? 'Show as blocks' : 'Show as text';
+      };
       $('#data-save').hidden = true;
       $('#data-warn').hidden = true;
       $('#data-copykey').hidden = true;
@@ -510,8 +642,9 @@
         }
         $('#data-warn').hidden = true;
         ta.readOnly = false;
+        unlocked = true;
+        drawData();
         $('#data-save').hidden = false;
-        ta.focus();
       };
       const keys = new Set((await call('keys.list').catch(() => [])).map((k) => k.key));
       $('#data-copy').onclick = () => {
@@ -1770,6 +1903,22 @@
   }
   window.pbEditCategory = editCategory;
 
+  async function listData() {
+    let keys = [];
+    try {
+      keys = (await call('keys.list')).filter((k) => !k.kind || k.kind === 'data');
+    } catch {}
+    draw(
+      keys.length
+        ? html`${keys.map(
+            (k) =>
+              html`<li data-key=${k.key}><button type="button" class="link" title=${k.file ?? ''} @click=${() => openData(k.key)}>${k.key}</button></li>`,
+          )}`
+        : html`<li class="muted">no data files</li>`,
+      $('#data-list'),
+    );
+  }
+
   async function listSuites() {
     let suites = [];
     try {
@@ -2663,6 +2812,7 @@
     .then(listFiles)
     .then(listSuites)
     .then(listCategories)
+    .then(listData)
     .then(drawPalette)
     .then(sessions)
     .then(() => {
@@ -2671,5 +2821,5 @@
       if (file) return open(file);
     })
     .catch((e) => status(e.message, true));
-  window.pbApp = { open, save, currentModel, listFiles, listSuites, listCategories };
+  window.pbApp = { open, save, currentModel, listFiles, listSuites, listCategories, listData, openData };
 })();

@@ -31,6 +31,7 @@
 <div id="layout">
   <nav id="files" aria-label="Spec files"><h2>Specs</h2><ul id="file-list"></ul>
     <h2>Suites <span class="info" title="A suite is a list of tests picked by name, tag or folder (data/suites/). Running it runs each test on its own, grouped under one run.">ⓘ</span></h2><ul id="suite-list"></ul>
+    <h2>Data <span class="info" title="Every data file in the project (YAML or JSON), shown as blocks: tables as tables, nested data as folding blocks with a type label, irregular data as its JSON in a small editor. Opens locked.">ⓘ</span></h2><ul id="data-list"></ul>
     <h2>Categories <span class="info" title="Every kind of element a step can name (Button, Loading, ...). Click one to edit its query as blocks and where it looks; an edited built-in becomes the project's own copy (categories.selectors.yaml) and can be reset to PlayBlocks' defaults.">ⓘ</span></h2><ul id="category-list"></ul></nav>
   <main>
     <div id="replay" hidden>
@@ -110,7 +111,9 @@
   <ul id="picker-list"></ul>
   <menu><button type="submit" value="cancel">Cancel</button></menu></form></dialog>
 <dialog id="data-dialog"><form method="dialog"><h3 id="data-title">Data</h3>
-  <p id="data-note" class="muted"></p><p id="data-warn" class="bad" hidden></p><textarea id="data-text" spellcheck="false" readonly></textarea>
+  <p id="data-note" class="muted"></p><p id="data-warn" class="bad" hidden></p>
+  <p><button type="button" id="data-view">Show as text</button></p>
+  <div id="data-blocks"></div><textarea id="data-text" spellcheck="false" readonly hidden></textarea>
   <div id="data-copykey" hidden></div>
   <div id="data-rename" hidden></div>
   <menu><button type="button" id="data-unlock">Unlock to edit the file</button><button type="button" id="data-copy">Make a local copy</button>

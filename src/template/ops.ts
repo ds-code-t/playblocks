@@ -228,16 +228,43 @@ export const keysWrite = defineOp({
         n && typeof (n as { toJSON?: () => unknown }).toJSON === 'function'
           ? (n as { toJSON: () => unknown }).toJSON()
           : n;
+      // A changed value is patched in the text itself where it can be (a scalar replaced by a
+      // scalar), so everything else in the file stays byte for byte; adding or removing keys
+      // re-writes the file through the YAML library (comments kept).
+      const edits: { start: number; end: number; text: string }[] = [];
+      let structural = false;
+      const scalarText = (want: unknown, node: { type?: string }): string => {
+        if (typeof want !== 'string') return String(want);
+        const plainOk =
+          node.type === 'PLAIN' &&
+          /^[\w .@/+-]+$/.test(want) &&
+          !/^\s|\s$/.test(want) &&
+          !/^(true|false|null|~|yes|no|on|off)$/i.test(want) &&
+          Number.isNaN(Number(want));
+        return plainOk ? want : JSON.stringify(want);
+      };
       const sync = (at: (string | number)[], want: unknown) => {
         const have = js(at.length ? doc.getIn(at, true) : doc.contents);
         if (plain(want) && plain(have)) {
           for (const k of Object.keys(have as object)) {
             // The file's own "key:" line is not part of its value; keep it.
             if (!at.length && (k === 'key' || k === '$key')) continue;
-            if (!Object.hasOwn(want as object, k)) doc.deleteIn([...at, k]);
+            if (!Object.hasOwn(want as object, k)) {
+              doc.deleteIn([...at, k]);
+              structural = true;
+            }
           }
           for (const [k, v] of Object.entries(want as object)) sync([...at, k], v);
+        } else if (Array.isArray(want) && Array.isArray(have) && want.length === have.length) {
+          for (const [n, v] of want.entries()) sync([...at, n], v);
         } else if (JSON.stringify(have) !== JSON.stringify(want)) {
+          const node = (at.length ? doc.getIn(at, true) : doc.contents) as
+            | { range?: [number, number, number]; type?: string; value?: unknown }
+            | undefined;
+          const isScalar = (v: unknown) => v === null || typeof v !== 'object';
+          if (node?.range && isScalar(want) && isScalar(have) && 'value' in node && have !== undefined)
+            edits.push({ start: node.range[0], end: node.range[1], text: scalarText(want, node) });
+          else structural = true;
           if (at.length) doc.setIn(at, want);
           else doc.contents = doc.createNode(want) as never;
         }
@@ -246,7 +273,12 @@ export const keysWrite = defineOp({
         rest.map((k) => (/^\d+$/.test(k) ? Number(k) : k)),
         i.value,
       );
-      out = doc.toString();
+      if (structural) out = doc.toString();
+      else {
+        out = text;
+        for (const ed of edits.sort((a, b) => b.start - a.start))
+          out = out.slice(0, ed.start) + ed.text + out.slice(ed.end);
+      }
     }
     writeFileSync(e.file, out);
     resetCatalog();

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Phase 48 (data files as blocks): the Workbench's Data section and block view of data files (tables, folding blocks with type labels, irregular data as JSON, text view); `keys.write` patches a changed value in the file's text, so everything else stays byte for byte, and recurses into lists of the same length. New e2e test `src/workbench/data48.e2e.ts`.
+
 - Phase 47 (suites and background runs): `run "X" in the background` and `inBackground()` with `waitFor()`; live step records (`$status` running/passed/failed, `$runs`) and `wait until the "X" step has finished`; background failures surface when waited on or at the end of the test. Ordered suites (`run:` with `ifItFails`, `if`, `with`, `stopAfter`, `acceptableFailures`) and the suite map (`{{suite: ...}}`). The demo project gains `19-suites-and-background.spec.ts` and `data/suites/ordered.yaml`.
 
 - Phase 46 (categories): built-in categories editable in the project (`categories.list`, `categories.set`, `categories.reset`; `categories.selectors.yaml`), Loading's defaults as a query, and where a category looks (here only, or anywhere: here, outwards, then every frame), with Loading, dialogs, modals, alerts and pop-ups looking anywhere. The Workbench lists categories and edits them as query blocks. The demo project gains `18-categories.spec.ts`; new e2e test `src/workbench/categories46.e2e.ts`.

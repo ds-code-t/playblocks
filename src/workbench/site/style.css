@@ -634,3 +634,37 @@ table.settings td.muted {
   font-size: 0.85em;
   padding-left: 0.6rem;
 }
+
+/* Data files as blocks: each block has its key on top and a small type label. */
+.dblock {
+  border-left: 3px solid #8aa4c8;
+  margin: 0.25rem 0 0.25rem 0.6rem;
+  padding-left: 0.4rem;
+}
+.dblock summary,
+.dscalar {
+  cursor: default;
+}
+.dkey {
+  font-weight: 600;
+}
+.dtype {
+  font-size: 0.75em;
+  color: #fff;
+  background: #8aa4c8;
+  border-radius: 3px;
+  padding: 0 4px;
+}
+.dscalar input {
+  margin-left: 0.4rem;
+  min-width: 12rem;
+}
+.djson {
+  width: 100%;
+  min-height: 6rem;
+  font-family: monospace;
+}
+#data-blocks {
+  max-height: 55vh;
+  overflow: auto;
+}
