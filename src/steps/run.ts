@@ -44,6 +44,8 @@ import {
   saveValue,
   step,
   writeMatches,
+  fitsRule,
+  type Rule,
 } from '../data/index.ts';
 import { type Description, formatDescription, getCategory } from '../describe/index.ts';
 import { recordEvent } from '../records/index.ts';
@@ -82,6 +84,7 @@ import {
   type Target,
   writeAction,
   writeTarget,
+  ONLY_IF_RULES,
 } from './grammar.ts';
 
 import {
@@ -1209,9 +1212,22 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
 /** Save by the saving rules: to the run store, or to a scope; with the sentence's marks. */
 function saveIt(ctx: RunCtx, a: StepAction, v: unknown): void {
   const h = a.saveHow ?? {};
+  // "save ... if non-blank": a value that does not fit is not saved, quietly.
+  if (a.onlyIf && (ONLY_IF_RULES as string[]).includes(a.onlyIf) && !fitsRule(v, a.onlyIf as Rule)) {
+    recordEvent({ type: 'condition', text: `save as ${a.saveAs} if ${a.onlyIf}`, holds: false });
+    return;
+  }
   const mark =
-    h.single || h.constant || h.rules?.length
-      ? { single: h.single, constant: h.constant, rules: h.rules }
+    h.single || h.constant || h.rules?.length || h.ignore?.length || h.keep !== undefined || h.secret
+      ? {
+          single: h.single,
+          constant: h.constant,
+          rules: h.rules,
+          ignore: h.ignore,
+          keep: h.keep,
+          whenFull: h.whenFull,
+          secret: h.secret,
+        }
       : undefined;
   const opts = {
     oneEntry: h.oneEntry,
@@ -1503,6 +1519,29 @@ async function conditionHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
   }
 }
 
+/** The "if" on an action (Dan, 2026-12-03, locked): a state of its element, or a rule on its value. */
+async function onlyIfHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
+  const w = a.onlyIf!;
+  if ((ONLY_IF_RULES as string[]).includes(w)) {
+    // A save checks the value it is about to save (saveIt); anything else checks its own value.
+    if (a.verb === 'save') return true;
+    return fitsRule(resolve(a.value ?? ''), w as Rule);
+  }
+  if (!a.target || 'it' in a.target)
+    throw new PbError('E_INPUT', `"if ${w}" needs an element to look at`, {
+      fix: 'click the "Cookie" Button if visible',
+    });
+  const not = w.startsWith('not ');
+  const state = w.replace(/^not\s+/, '');
+  const cond: StepAction = {
+    verb: 'assert',
+    target: a.target,
+    expect: state === 'present' ? 'exists' : state,
+    ...(not ? { not: true } : {}),
+  };
+  return conditionHolds({ verb: 'if', cond }, ctx);
+}
+
 async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> {
   applyUser(ctx);
   let result: unknown;
@@ -1524,6 +1563,15 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       continue;
     }
     if (inIf && !active) continue;
+    // "... if visible", "... if non-blank": a miss skips this action, quietly.
+    if (a.onlyIf && !(await onlyIfHolds(a, ctx))) {
+      recordEvent({
+        type: 'condition',
+        text: `${writeAction({ ...a, onlyIf: undefined })} if ${a.onlyIf}`,
+        holds: false,
+      });
+      continue;
+    }
     if (a.verb === 'repeat') {
       // The repeat covers the rest of the sentence: those phrases run once per item.
       const rest = actions.slice(i + 1);

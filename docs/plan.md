@@ -598,8 +598,8 @@ Done:
 - The Workbench in graphite and amber (Dan: "too white, washed out").
 - Picture mode and the Run view (mockups approved 15:54): Steps | Picture switch; the saved page of each page step with numbered markers; click an element to add a step after the shown one, right-click "Mark as required"; the flip-book; the Run view, view only, saved beside live, accepting a failed frozen-page check (`frozen.steps`, `frozen.page`, `frozen.accept`). Run records keep byte attachments as files.
 - Reserved objects: `{{$SYSTEM...}}` (constant, frozen in the main process for every worker), `{{$BROWSERS}}` and `{{$BROWSER}}` (live, setting `liveCache`, read afresh after each phrase), `defineConstant` and `defineLive`; reserved pills and the `reserved.list` op.
+- Saving rules: "if" on an action (`click ... if visible`, `save ... if non-blank`; a miss skips it); rules on a key throw (`requiring non-blank`) unless ignored (`keeping non-blank only`); keep N (`keeping the last 3` rolls, `keeping the first 3` ignores, `keeping 3 at most` errors); single and constant unchanged; secret keys (`as a secret`: masked in logs, records, frozen pages, the watcher). Test 34.
 Next (the afternoon locks, in this order; `docs/review/build-2026-12-03.md`):
-- Saving rules: the "if" action modifier, key rules that throw (with ignore), keep N with roll/ignore/error when full, single and constant as aliases, and the secret mark (Dan, voice, 15:58: works in steps, stars everywhere it could leak: logs, records, results, errors, the AI's view, frozen pages, the network watcher).
 - Commas end a phrase and the verb carries over; a missing comma is an error.
 - Lists in parentheses, the condition pill, context lists with "not in", `not`.
 - Folding blocks into pills, inline groups with return, the end block.

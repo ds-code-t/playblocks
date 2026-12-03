@@ -413,6 +413,7 @@ window.pbBlocks = (() => {
     ['as one entry', 'oneEntry'],
     ['as a single value', 'single'],
     ['as a constant', 'constant'],
+    ['as a secret', 'secret'],
   ];
   const KEEP = [
     ['keeping all', ''],
@@ -420,6 +421,10 @@ window.pbBlocks = (() => {
     ['keeping non-blank only', 'non-blank'],
     ['keeping numbers only', 'numbers'],
     ['keeping text only', 'text'],
+    ['requiring non-null', 'req:non-null'],
+    ['requiring non-blank', 'req:non-blank'],
+    ['requiring numbers', 'req:numbers'],
+    ['requiring text', 'req:text'],
   ];
   const SAVE_TO = [
     ['(this step)', ''],
@@ -719,10 +724,18 @@ window.pbBlocks = (() => {
         delete how.oneEntry;
         delete how.single;
         delete how.constant;
+        delete how.secret;
         if (f('HOW') && f('HOW') !== 'normal') how[f('HOW')] = true;
         const keep = f('KEEP');
-        if (keep === '') delete how.rules;
-        else if (keep && keep !== '(as typed)') how.rules = [keep];
+        if (keep === '') {
+          delete how.rules;
+          delete how.ignore;
+        } else if (keep && keep !== '(as typed)') {
+          delete how.rules;
+          delete how.ignore;
+          if (keep.startsWith('req:')) how.rules = [keep.slice(4)];
+          else how.ignore = [keep];
+        }
         if (Object.keys(how).length) out.saveHow = how;
         else delete out.saveHow;
       }
@@ -920,14 +933,25 @@ window.pbBlocks = (() => {
             HOW,
             a.saveHow?.constant
               ? 'constant'
-              : a.saveHow?.single
-                ? 'single'
-                : a.saveHow?.oneEntry
-                  ? 'oneEntry'
-                  : 'normal',
+              : a.saveHow?.secret
+                ? 'secret'
+                : a.saveHow?.single
+                  ? 'single'
+                  : a.saveHow?.oneEntry
+                    ? 'oneEntry'
+                    : 'normal',
           );
-          const rules = a.saveHow?.rules ?? [];
-          drop('KEEP', KEEP, rules.length > 1 ? '(as typed)' : (rules[0] ?? ''));
+          const req = a.saveHow?.rules ?? [];
+          const ign = a.saveHow?.ignore ?? [];
+          drop(
+            'KEEP',
+            KEEP,
+            req.length + ign.length > 1 || a.saveHow?.keep !== undefined
+              ? '(as typed)'
+              : req[0]
+                ? `req:${req[0]}`
+                : (ign[0] ?? ''),
+          );
         };
         switch (a.verb) {
           case 'navigate':

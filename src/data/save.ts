@@ -5,9 +5,13 @@
 // replaces that one value, so objects are never mangled.
 //
 // Marks belong to a name (a top-level name or an exact path, never a property name wherever it
-// appears): single (every save replaces), constant (a single that can never change, everything
-// under it frozen), and filter rules (non-null, non-blank, numbers only, text only) that skip a
-// value that does not fit, without an error, and say so in the run log.
+// appears). The saving rules (Dan, 2026-12-03, locked at 13:29):
+// - keep N with "when full": roll (drop the oldest), ignore (leave it as it is) or error (throw).
+//   single is keep 1, roll; constant is keep 1, error (and everything under it frozen).
+// - rules (non-null, non-blank, numbers, text) are a contract: a value that breaks one throws,
+//   unless that rule is marked "ignore" (the value is skipped, said in the run log, the key keeps
+//   its value). "keeping non-blank only" in a sentence is the ignore form; "requiring" throws.
+// - secret (Dan, voice, 15:58): the value works as usual and is masked wherever it could leak.
 import { PbError } from '../registry/index.ts';
 import { parsePath } from './path.ts';
 import { notifySave, type Scope } from './scope.ts';
@@ -23,10 +27,20 @@ export interface SaveOptions {
   mark?: Mark;
 }
 
+export type WhenFull = 'roll' | 'ignore' | 'error';
+
 export interface Mark {
   single?: boolean;
   constant?: boolean;
+  /** Rules that throw when broken. */
   rules?: Rule[];
+  /** Rules whose broken values are skipped quietly instead ("keeping non-blank only"). */
+  ignore?: Rule[];
+  /** How many saved values the key holds (unlimited by default). */
+  keep?: number;
+  whenFull?: WhenFull;
+  /** Masked everywhere it could leak; works as usual in steps. */
+  secret?: boolean;
 }
 
 interface MarkEntry extends Mark {
@@ -35,6 +49,13 @@ interface MarkEntry extends Mark {
 }
 
 const marks = new WeakMap<Scope, Map<string, MarkEntry>>();
+
+const secretListeners: ((value: unknown) => void)[] = [];
+
+/** Be told about each value saved under a secret key (the template module masks it from then on). */
+export function onSecretValue(fn: (value: unknown) => void): void {
+  secretListeners.push(fn);
+}
 
 const skipListeners: ((e: { key: string; value: unknown; rule: Rule; scope: string }) => void)[] = [];
 
@@ -55,6 +76,7 @@ export function markName(scope: Scope, path: string, mark: Mark, where = scope.n
     ...prev,
     ...mark,
     rules: [...new Set([...(prev?.rules ?? []), ...(mark.rules ?? [])])],
+    ignore: [...new Set([...(prev?.ignore ?? []), ...(mark.ignore ?? [])])],
     where,
   });
 }
@@ -75,7 +97,8 @@ export function marksOf(scope: Scope, path: string): MarkEntry[] {
   return out;
 }
 
-function fits(v: unknown, rule: Rule): boolean {
+/** Whether a value fits a rule (the "if non-blank" modifier uses this too). */
+export function fitsRule(v: unknown, rule: Rule): boolean {
   switch (rule) {
     case 'non-null':
       return v !== null && v !== undefined;
@@ -112,16 +135,27 @@ export function saveValue(scope: Scope, path: string, value: unknown, opts: Save
     throw new PbError('E_STATE', `"${path}" is a constant (set in ${constant.where}) and cannot change`, {
       fix: 'save under another name',
     });
-  // Filter rules: what does not fit is skipped, not an error.
-  const rules = ms.flatMap((m) => m.rules ?? []);
+  // Rules are a contract: a broken one throws, unless it is marked ignore (then the value is skipped).
+  const ignored = new Set(ms.flatMap((m) => m.ignore ?? []));
+  const rules = [...new Set([...ms.flatMap((m) => m.rules ?? []), ...ignored])];
   const items =
     Array.isArray(value) && !opts.oneEntry && opts.how !== 'insert' && parts.length === 1 ? value : [value];
   const kept = items.filter((v) => {
-    const broken = rules.find((r) => !fits(v, r));
-    if (broken) for (const fn of skipListeners) fn({ key: path, value: v, rule: broken, scope: scope.name });
-    return !broken;
+    const broken = rules.find((r) => !fitsRule(v, r));
+    if (!broken) return true;
+    if (!ignored.has(broken))
+      throw new PbError(
+        'E_ASSERT',
+        `"${path}" takes ${broken} values only; got ${JSON.stringify(v) ?? 'nothing'}`,
+        {
+          fix: `save something that fits, or mark the rule "ignore" to skip such values (keeping ${broken} only)`,
+        },
+      );
+    for (const fn of skipListeners) fn({ key: path, value: v, rule: broken, scope: scope.name });
+    return false;
   });
   if (!kept.length) return [];
+  if (ms.some((m) => m.secret)) for (const fn of secretListeners) for (const v of kept) fn(v);
   if (parts.length > 1) {
     // A nested path changes one value inside the name's latest entry.
     const owner = scope.owner(head) ?? scope;
@@ -156,14 +190,28 @@ export function saveValue(scope: Scope, path: string, value: unknown, opts: Save
     notifySave({ key: head, value: v, scope: scope.kind, name: scope.name });
     return [v];
   }
+  // keep N, and what happens when it is full.
+  const limited = [...ms].reverse().find((m) => m.keep !== undefined);
+  const keep = limited?.keep;
+  const full: WhenFull = limited?.whenFull ?? 'roll';
+  const saved: unknown[] = [];
   for (const v of kept) {
+    const h = scope.history.get(head) ?? [];
+    if (keep !== undefined && h.length >= keep) {
+      if (full === 'ignore') continue;
+      if (full === 'error')
+        throw new PbError('E_STATE', `"${path}" keeps ${keep} value${keep === 1 ? '' : 's'} and is full`, {
+          fix: 'save under another name, or let it roll (drop the oldest)',
+        });
+      h.splice(0, h.length - keep + 1);
+    }
+    h.push(v);
+    scope.history.set(head, h);
     scope.values.set(head, v);
-    const h = scope.history.get(head);
-    if (h) h.push(v);
-    else scope.history.set(head, [v]);
+    saved.push(v);
     notifySave({ key: head, value: v, scope: scope.kind, name: scope.name });
   }
-  return kept;
+  return saved;
 }
 
 /**

@@ -2,6 +2,7 @@
 export {
   diagnose,
   redactText,
+  setWatchMasker,
   Watch,
   type WatchKind,
   type WatchOptions,

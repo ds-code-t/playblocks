@@ -66,14 +66,17 @@ export {
   treeValue,
 } from './tree.ts';
 export {
+  fitsRule,
   type Mark,
   markName,
   marksOf,
+  onSecretValue,
   onSkip,
   type Rule,
   type SaveHow,
   type SaveOptions,
   saveValue,
+  type WhenFull,
   writeMatches,
 } from './save.ts';
 export { type RunStoreData, readRunStore, runStoreFile, saveToRun, updateRunStore } from './runstore.ts';

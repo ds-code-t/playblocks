@@ -5,6 +5,7 @@ import { test as base } from '@playwright/test';
 import {
   catalog,
   currentScope,
+  onSecretValue,
   dataFile,
   entryValue,
   fileValue,
@@ -95,6 +96,13 @@ export function addSecret(value: unknown): void {
   knownSecrets.add(value);
   for (const fn of secretListeners) fn(value);
 }
+
+// A value saved under a secret key is masked from then on (Dan, voice, 2026-12-03).
+onSecretValue(function maskSaved(v: unknown): void {
+  if (typeof v === 'string' || typeof v === 'number') addSecret(v);
+  else if (Array.isArray(v)) v.forEach(maskSaved);
+  else if (v && typeof v === 'object') Object.values(v).forEach(maskSaved);
+});
 
 /** Replace every known secret in text with ******. */
 export function maskText(text: string): string {

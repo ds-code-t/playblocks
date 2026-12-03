@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { compileQuery, rootNames } from '../template/index.ts';
-import { onSkip, readRunStore, Scope, saveToRun, saveValue, writeMatches } from './index.ts';
+import { onSecretValue, onSkip, readRunStore, Scope, saveToRun, saveValue, writeMatches } from './index.ts';
 
 test('a saved top-level name is a flat history: lists add their items, one entry keeps them whole', () => {
   const s = new Scope('test', 't');
@@ -31,7 +31,7 @@ test('nested paths replace one value; insert adds to a list; overwrite keeps one
   assert.deepEqual(s.history.get('orderId'), ['C']);
 });
 
-test('marks: single replaces, a constant never changes, filter rules skip and say so', () => {
+test('marks: single replaces, a constant never changes, ignored rules skip and say so', () => {
   const s = new Scope('test', 't');
   saveValue(s, 'last', 'a', { mark: { single: true } });
   saveValue(s, 'last', 'b');
@@ -41,9 +41,28 @@ test('marks: single replaces, a constant never changes, filter rules skip and sa
   assert.throws(() => saveValue(s, 'env.url', 'y'), /constant/);
   const skipped: string[] = [];
   onSkip((e) => skipped.push(`${e.key}:${String(e.value)}:${e.rule}`));
-  saveValue(s, 'totals', ['12', 'n/a', 3], { mark: { rules: ['numbers'] } });
+  saveValue(s, 'totals', ['12', 'n/a', 3], { mark: { ignore: ['numbers'] } });
   assert.deepEqual(s.history.get('totals'), ['12', 3]);
   assert.deepEqual(skipped, ['totals:n/a:numbers']);
+});
+
+test('saving rules (Dan, 2026-12-03): rules throw, keep N rolls, ignores or errors, secrets are told', () => {
+  const s = new Scope('test', 't');
+  saveValue(s, 'name', 'Ada', { mark: { rules: ['non-blank'] } });
+  assert.throws(() => saveValue(s, 'name', '  '), /non-blank values only/);
+  assert.deepEqual(s.history.get('name'), ['Ada']);
+  saveValue(s, 'recent', [1, 2, 3, 4], { mark: { keep: 3 } });
+  assert.deepEqual(s.history.get('recent'), [2, 3, 4]);
+  saveValue(s, 'first', [1, 2, 3], { mark: { keep: 2, whenFull: 'ignore' } });
+  assert.deepEqual(s.history.get('first'), [1, 2]);
+  saveValue(s, 'locked', [1, 2], { mark: { keep: 2, whenFull: 'error' } });
+  assert.throws(() => saveValue(s, 'locked', 3), /keeps 2 values and is full/);
+  const told: unknown[] = [];
+  onSecretValue((v) => told.push(v));
+  saveValue(s, 'pw', 's3cret!', { mark: { secret: true } });
+  saveValue(s, 'pw', 'again!');
+  assert.deepEqual(told, ['s3cret!', 'again!']);
+  assert.equal(s.values.get('pw'), 'again!');
 });
 
 test('writing into every match is all or nothing, and only into stored data', () => {

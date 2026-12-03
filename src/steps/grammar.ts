@@ -141,9 +141,23 @@ export interface StepAction {
     oneEntry?: boolean;
     single?: boolean;
     constant?: boolean;
+    /** Rules that throw when broken ("requiring non-blank"). */
     rules?: ('non-null' | 'non-blank' | 'numbers' | 'text')[];
+    /** Rules whose broken values are skipped ("keeping non-blank only"). */
+    ignore?: ('non-null' | 'non-blank' | 'numbers' | 'text')[];
+    /** keep N: "keeping the last 3" (roll), "keeping the first 3" (ignore), "keeping 3 at most" (error). */
+    keep?: number;
+    whenFull?: 'roll' | 'ignore' | 'error';
+    /** "as a secret": masked wherever it could leak. */
+    secret?: boolean;
     mode?: 'insert' | 'overwrite' | 'set';
   };
+  /**
+   * "if" on an action (Dan, 2026-12-03, locked): a quiet condition on what it works on. A state
+   * of its element (click the "Cookie" Button if visible) or a rule on its value (save ... if
+   * non-blank); a miss skips the action.
+   */
+  onlyIf?: string;
   /** Where a save goes: step (default), parent, test, run, override. */
   saveTo?: 'step' | 'parent' | 'test' | 'run' | 'override';
   direction?: 'up' | 'down';
@@ -1662,23 +1676,40 @@ function parseAction(raw: string): StepAction {
     return { verb: 'save', value: qv(m, 4), saveAs: qv(m, 1), saveHow: { mode: 'set' }, ...saveTarget(m[7]) };
   if (
     (m = new RegExp(
-      `^save\\s+(.+?)\\s+as\\s+(?:(a\\s+constant|a\\s+single\\s+value|one\\s+entry)\\s+)?${QV}(?:\\s+(as\\s+one\\s+entry|as\\s+a\\s+constant|as\\s+a\\s+single\\s+value))?(?:\\s+keeping\\s+((?:non-null|non-blank|numbers|text)(?:\\s*(?:,|and)\\s*(?:non-null|non-blank|numbers|text))*)\\s+only)?(?:\\s+(?:to|in)\\s+the\\s+(parent\\s+step|step|test|run|override))?$`,
+      `^save\\s+(.+?)\\s+as\\s+(?:(a\\s+constant|a\\s+single\\s+value|one\\s+entry)\\s+)?${QV}(?:\\s+(as\\s+one\\s+entry|as\\s+a\\s+constant|as\\s+a\\s+single\\s+value))?(?<secret>\\s+as\\s+a\\s+secret)?(?:\\s+keeping\\s+(?<keepHow>the\\s+last|the\\s+first)\\s+(?<keepN>\\d+)|\\s+keeping\\s+(?<keepMax>\\d+)\\s+at\\s+most)?(?:\\s+keeping\\s+(?<only>(?:non-null|non-blank|numbers|text)(?:\\s*(?:,|and)\\s*(?:non-null|non-blank|numbers|text))*)\\s+only)?(?:\\s+requiring\\s+(?<req>(?:non-null|non-blank|numbers|text)(?:\\s*(?:,|and)\\s*(?:non-null|non-blank|numbers|text))*))?(?:\\s+(?:to|in)\\s+the\\s+(?<to>parent\\s+step|step|test|run|override))?$`,
       'i',
     ).exec(s))
   ) {
     const what = m[1].trim();
     const how = `${m[2] ?? ''} ${m[6] ?? ''}`.toLowerCase();
-    const rules = m[7] ? (m[7].toLowerCase().split(/\s*(?:,|and)\s*/) as ('numbers' | 'text')[]) : undefined;
+    const g = m.groups ?? {};
+    type R = 'non-null' | 'non-blank' | 'numbers' | 'text';
+    const list = (x?: string) => (x ? (x.toLowerCase().split(/\s*(?:,|and)\s*/) as R[]) : undefined);
+    const ignore = list(g.only);
+    const rules = list(g.req);
+    const keepN = g.keepN ?? g.keepMax;
     const saveHow = {
       ...(/one\s+entry/.test(how) ? { oneEntry: true } : {}),
       ...(/single/.test(how) ? { single: true } : {}),
       ...(/constant/.test(how) ? { constant: true } : {}),
+      ...(g.secret ? { secret: true } : {}),
+      ...(keepN
+        ? {
+            keep: Number(keepN),
+            whenFull: g.keepMax
+              ? ('error' as const)
+              : /first/i.test(g.keepHow ?? '')
+                ? ('ignore' as const)
+                : ('roll' as const),
+          }
+        : {}),
+      ...(ignore ? { ignore } : {}),
       ...(rules ? { rules } : {}),
     };
-    const to = m[8]
-      ? m[8].toLowerCase().startsWith('parent')
+    const to = g.to
+      ? g.to.toLowerCase().startsWith('parent')
         ? 'parent'
-        : (m[8].toLowerCase() as 'test')
+        : (g.to.toLowerCase() as 'test')
       : undefined;
     const q = new RegExp(`^${QV}$`).exec(what);
     const cnt = /^the\s+number\s+of\s+(.+)$/i.exec(what);
@@ -1728,6 +1759,20 @@ function parseAction(raw: string): StepAction {
   });
 }
 
+/** What "if" can follow an action with: states of its element, or rules on its value. */
+export const ONLY_IF_STATES = [
+  'visible',
+  'hidden',
+  'enabled',
+  'disabled',
+  'checked',
+  'unchecked',
+  'present',
+  'not present',
+];
+export const ONLY_IF_RULES = ['non-blank', 'non-null', 'numbers', 'text'];
+const ONLY_IF = [...ONLY_IF_STATES, ...ONLY_IF_RULES].map((w) => w.replace(/ /g, '\\s+'));
+
 function parsePhrase(raw: string): StepAction {
   let actor: string | undefined;
   let rest: string;
@@ -1743,6 +1788,13 @@ function parsePhrase(raw: string): StepAction {
   }
   let builtIn: StepAction | undefined;
   let err: unknown;
+  // "... if visible", "... if non-blank" at the end: a quiet condition on what the action works on.
+  let onlyIf: string | undefined;
+  const cond = new RegExp(`\\s+if\\s+(${ONLY_IF.join('|')})$`, 'i').exec(rest);
+  if (cond && !/^(?:if|else|ensure|verify)\b/i.test(rest)) {
+    onlyIf = cond[1].toLowerCase().replace(/\s+/g, ' ');
+    rest = rest.slice(0, cond.index);
+  }
   // "... in Alice's Browser" / "... in the "Admin" Browser" at the end: that browser, for this phrase.
   let inBrowser: StepAction['inBrowser'];
   const tail =
@@ -1755,6 +1807,7 @@ function parsePhrase(raw: string): StepAction {
   try {
     builtIn = parseAction(rest);
     if (inBrowser) builtIn = { ...builtIn, inBrowser };
+    if (onlyIf) builtIn = { ...builtIn, onlyIf };
   } catch (e) {
     err = e;
   }
@@ -1918,6 +1971,10 @@ function checkTextPlain(a: StepAction): string {
 
 /** Write one action in canonical words (with the subject and agreeing verb, if any). */
 export function writeAction(a: StepAction): string {
+  if (a.onlyIf) {
+    const { onlyIf, ...rest } = a;
+    return `${writeAction(rest)} if ${onlyIf}`;
+  }
   if (a.inBrowser) {
     const { inBrowser, ...rest } = a;
     const where = inBrowser.owner ? `${inBrowser.owner}'s Browser` : `the ${V(inBrowser.name)} Browser`;
@@ -2087,8 +2144,16 @@ export function writeAction(a: StepAction): string {
             : h?.oneEntry
               ? ' as one entry'
               : '';
-        const keep = h?.rules?.length ? ` keeping ${h.rules.join(' and ')} only` : '';
-        return `save ${what ? `${what} ` : ''}as ${V(a.saveAs)}${mark}${keep}${to}`;
+        const secret = h?.secret ? ' as a secret' : '';
+        const n =
+          h?.keep === undefined
+            ? ''
+            : h.whenFull === 'error'
+              ? ` keeping ${h.keep} at most`
+              : ` keeping the ${h.whenFull === 'ignore' ? 'first' : 'last'} ${h.keep}`;
+        const only = h?.ignore?.length ? ` keeping ${h.ignore.join(' and ')} only` : '';
+        const req = h?.rules?.length ? ` requiring ${h.rules.join(' and ')}` : '';
+        return `save ${what ? `${what} ` : ''}as ${V(a.saveAs)}${mark}${secret}${n}${only}${req}${to}`;
       }
       case 'get': {
         const g = a.get!;

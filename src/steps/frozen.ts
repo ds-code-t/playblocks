@@ -15,6 +15,7 @@ import { dirname, join, relative } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Page, TestInfo } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
+import { maskText } from '../template/index.ts';
 import { log, type LogOptions } from './outcome.ts';
 
 /** Where frozen pages live: frozen/ in the project (PLAYBLOCKS_FROZEN_DIR changes it). */
@@ -323,7 +324,9 @@ export async function freezePage(page: Page, cwd = process.cwd()): Promise<Froze
       .replace(/pb-shot:(\d+)/g, (_m, i: string) => (shots[i] ? `pb-asset:${shots[i]}` : ''));
   const css = swap(raw.css);
   const body = swap(raw.body);
-  const html = `<!doctype html><html${raw.lang ? ` lang="${raw.lang}"` : ''} data-pb-frozen="${raw.url.replace(/"/g, '&quot;')}"><head>${raw.head}<style>${css}</style><style>[data-pb-hidden]:not(html):not(body){visibility:hidden!important}</style></head>${body}</html>`;
+  const html0 = `<!doctype html><html${raw.lang ? ` lang="${raw.lang}"` : ''} data-pb-frozen="${raw.url.replace(/"/g, '&quot;')}"><head>${raw.head}<style>${css}</style><style>[data-pb-hidden]:not(html):not(body){visibility:hidden!important}</style></head>${body}</html>`;
+  // Values saved under secret keys (and secret sources) never reach a frozen page (Dan, 2026-12-03).
+  const html = maskText(html0);
   const hash = createHash('sha1')
     .update(JSON.stringify(raw.items))
     .update(body.replace(/\s+/g, ' '))

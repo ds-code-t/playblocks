@@ -161,9 +161,15 @@ type Waiter = (row: WatchRow) => void;
  * A fetch or XHR request's body, for agents and for "Make a service call" (Dan, 2026-12-03):
  * at most 4 KB, and in JSON any field whose name looks secret is masked.
  */
+let masker: (text: string) => string = (s) => s;
+/** Mask known secrets (values saved under secret keys, secret sources) in what the watch keeps. */
+export function setWatchMasker(fn: (text: string) => string): void {
+  masker = fn;
+}
+
 function bodyOf(body: string | null, hit: Set<string>): { body?: string } {
   if (!body) return {};
-  let out = body;
+  let out = masker(body);
   try {
     const j = JSON.parse(body) as unknown;
     const mask = (v: unknown): unknown =>
