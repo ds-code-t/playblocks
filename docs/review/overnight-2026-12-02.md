@@ -319,3 +319,12 @@ Built 2026-12-02 evening per Dan ("fully implement everything we already discuss
   - Characters and encodings: inside PlayBlocks every text is Unicode, so any language works as typed. Encoding matters only where text leaves PlayBlocks: a file written, a service call body, an older system that expects UTF-16 or a regional code page (Windows-1252, Shift-JIS). The default is UTF-8; other encodings, line endings (LF or CRLF) and Unicode normalization (the same é stored two ways) are tucked-away settings on the step that writes the text. The "normal" compare mode also treats the two forms of é as equal.
   - The principle, as for every option above: the basics are what a block shows; rare options live in a settings menu nobody has to open.
 - **A raw JSONata pill: locked (Dan, voice).** The escape hatch: the pill passes its text to JSONata exactly as written, with no automatic backticks, no position shorthand and no path reading. In typed text a reference that starts with `(` or `$` already reads this way; the pill makes it obvious in blocks.
+
+### Research assignment (Dan, voice, 2026-12-02 22:39), to report after the next build
+
+Deep, focused research on pickleball's reusable and special steps, as ideas only (pickleball's code is a mess; import the ideas, not the complexity), proposed as decoupled Blockly blocks in business language:
+- repetition: repeat N times, repeat until, a do-while form (do first, then check), loops that wait until something happens;
+- waits: for an element to appear, for one to disappear (the "loading" category: spinners, progress bars, anything marked as loading), chains of waits ("until this or that"), timeouts;
+- chaining and conditionals between phrases, and anything unusual not listed here;
+- lists of elements: "check whether this, this or this is displayed", getting several lists at once.
+Output: a short write-up of what pickleball had, what PlayBlocks already covers, and proposed blocks and sentences, for a final pass with Dan.
