@@ -3,6 +3,7 @@ import { hasPicture, loadSelectorFiles } from '../steps/index.ts';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 import { type Action, type ActionName, ACTION_NAMES, HUMAN_ACTIONS } from '../driver/index.ts';
+import { diagnose } from '../watch/index.ts';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../registry/index.ts';
 import {
   identityOf,
@@ -457,6 +458,75 @@ export const logs = defineOp({
   run: (i: { session?: string }, ctx) => [...sessionsOf(ctx).get(i.session).logs].reverse(),
 });
 
+/** The session's watch, or an error that says why there is none. */
+function watchOf(ctx: Parameters<typeof sessionsOf>[0], id?: string) {
+  const s = sessionsOf(ctx).get(id);
+  if (!s.watch)
+    throw new PbError('E_UNSUPPORTED', `session ${s.id} has no event stream`, {
+      fix: 'start a browser session',
+    });
+  return s.watch;
+}
+
+export const watch = defineOp({
+  name: 'watch',
+  summary:
+    "The session's event stream: console, errors (with stacks), network (joined by id), WebSockets, dialogs, downloads, navigation, the person's own input and DOM changes. --since is the cursor; --wait returns as soon as a matching row arrives",
+  tags: CONTROL_READ,
+  host: 'session',
+  params: {
+    ...sessionParam,
+    since: { type: 'number', desc: 'rows after this seq (the cursor from next)' },
+    kinds: { type: 'strings', desc: 'console,error,net,ws,dialog,download,nav,popup,input,dom,log,step' },
+    match: { type: 'string', desc: 'text anywhere in the row, or re:<regex>' },
+    level: { type: 'string', desc: 'lowest level: debug, info, warn, error' },
+    limit: { type: 'number', desc: 'the newest N matching rows' },
+    fields: { type: 'strings', desc: 'keep only these keys of each row' },
+    human: { type: 'boolean', desc: "only the person's own input" },
+    wait: { type: 'number', desc: 'wait up to this many ms for a matching row' },
+  },
+  async run(
+    i: {
+      session?: string;
+      since?: number;
+      kinds?: string[];
+      match?: string;
+      level?: string;
+      limit?: number;
+      fields?: string[];
+      human?: boolean;
+      wait?: number;
+    },
+    ctx,
+  ) {
+    const w = watchOf(ctx, i.session);
+    const q = {
+      since: i.since,
+      kinds: i.kinds,
+      match: i.match,
+      level: i.level,
+      limit: i.limit,
+      fields: i.fields,
+      human: i.human,
+    };
+    const r = i.wait ? await w.wait(q, i.wait) : w.read(q);
+    return { rows: r.rows, next: r.next };
+  },
+});
+
+export const diagnoseOp = defineOp({
+  name: 'diagnose',
+  summary:
+    'A short summary of what went wrong in the session, for an agent: page errors with their first frame, failed and 4xx/5xx requests, console errors and warnings, the last input',
+  tags: CONTROL_READ,
+  host: 'session',
+  params: { ...sessionParam, since: { type: 'number', desc: 'only rows after this seq' } },
+  run: (i: { session?: string; since?: number }, ctx) => {
+    const w = watchOf(ctx, i.session);
+    return { text: diagnose(w.rows.filter((r) => r.seq > (i.since ?? 0))) };
+  },
+});
+
 export const ops: OpDef[] = [
   sessionStart,
   sessionStop,
@@ -473,4 +543,6 @@ export const ops: OpDef[] = [
   cdp,
   network,
   logs,
+  watch,
+  diagnoseOp,
 ];

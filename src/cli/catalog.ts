@@ -67,6 +67,8 @@ export const PREFIX_OWNER: Record<string, string> = {
   phrases: 'steps',
   settings: 'steps',
   categories: 'steps',
+  watch: 'agent',
+  diagnose: 'agent',
   spec: 'workbench',
   blocks: 'workbench',
   code: 'workbench',

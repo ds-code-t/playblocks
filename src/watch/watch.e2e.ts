@@ -1,0 +1,60 @@
+// Phase 51: a real page watched: console, page errors with stacks, network joined by id, a failed
+// request, a dialog, the person's own (trusted) clicks and typing pushed at once, and DOM changes.
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { type Browser, chromium } from '@playwright/test';
+import { detectBrowsers } from '../config/index.ts';
+import { Watch } from './index.ts';
+
+let browser: Browser;
+before(async () => {
+  const ch = detectBrowsers()[0];
+  browser = await chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
+});
+after(async () => {
+  await browser?.close();
+});
+
+test('a watched page reports what happened, as rows an agent can filter', async () => {
+  const page = await browser.newPage();
+  await page.route('**/api/**', (r) =>
+    r.request().url().includes('broken') ? r.abort() : r.fulfill({ status: 500, body: '{"error":"no"}' }),
+  );
+  await page.goto('data:text/html,<p>start</p>');
+  const w = new Watch();
+  await w.attach(page);
+  await page.setContent(`
+    <label>Name <input id="n"></label><button id="b" onclick="document.body.append(document.createElement('div'));fetch('https://shop.test/api/orders?token=abc')">Buy</button>
+    <script>console.warn('slow start'); setTimeout(() => { throw new Error('kaboom') }, 10); fetch('https://shop.test/api/broken').catch(() => {});</script>`);
+  await page.waitForTimeout(300);
+  const before = w.seq;
+  // The person types and clicks (trusted events): rows arrive at once.
+  const waiting = w.wait({ since: before, human: true, match: '"sub":"click"' }, 3000);
+  await page.click('#n');
+  const first = await waiting;
+  assert.equal(first.rows[0].sub, 'click');
+  await page.keyboard.type('Ada');
+  await page.click('#b');
+  await page.waitForTimeout(800);
+  const rows = w.read({ limit: 500 }).rows;
+  const has = (pred: (r: (typeof rows)[number]) => boolean, what: string) => assert.ok(rows.some(pred), what);
+  has((r) => r.kind === 'console' && r.level === 'warn' && r.text === 'slow start', 'console warning');
+  has(
+    (r) => r.kind === 'error' && String(r.text).includes('kaboom') && Array.isArray(r.stack),
+    'page error with stack',
+  );
+  has((r) => r.kind === 'net' && r.sub === 'failed', 'a failed request');
+  has((r) => r.kind === 'net' && r.sub === 'response' && r.status === 500, 'a 500 response');
+  has(
+    (r) => r.kind === 'net' && r.sub === 'request' && String(r.url).includes('token=%5Bredacted%5D'),
+    'redacted token',
+  );
+  has((r) => r.kind === 'input' && r.sub === 'type' && r.chars === 3, 'typing summarised');
+  has((r) => r.kind === 'input' && r.sub === 'click' && String(r.target).includes('Buy'), 'the click on Buy');
+  has((r) => r.kind === 'dom' && Number(r.added) >= 1, 'a DOM change');
+  // Script clicks are not the person.
+  await page.evaluate(() => (document.querySelector('#b') as HTMLButtonElement).click());
+  await page.waitForTimeout(300);
+  assert.equal(w.read({ since: w.seq - 5, human: true }).rows.filter((r) => r.sub === 'click').length, 0);
+  await page.close();
+});

@@ -15,6 +15,7 @@ import { resolve } from '../template/index.ts';
 import { type StepMode, usePage } from './run.ts';
 import { closeTestSessions, registerBrowser, registerTestSession } from './session.ts';
 import { settleBackground } from './background.ts';
+import { finishWatch, watchPage } from './watching.ts';
 
 export interface StepFixtures {
   /** Internal: remembers the browser so actors can open their own sessions. */
@@ -54,6 +55,7 @@ export const test = dataTest.extend<StepFixtures>({
         await settleBackground(info);
       } finally {
         recordForSuite(info);
+        await finishWatch(info).catch(() => {});
         await closeTestSessions(info);
       }
     },
@@ -61,6 +63,7 @@ export const test = dataTest.extend<StepFixtures>({
   ],
   page: async ({ page, browser }, use, info) => {
     usePage(page, info);
+    await watchPage(info, page);
     registerTestSession(info, page, browser);
     await use(page);
   },

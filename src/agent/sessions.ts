@@ -8,6 +8,7 @@ import type { Driver } from '../driver/index.ts';
 import { BrowserDriver } from '../driver-browser/index.ts';
 import { PbError } from '../registry/index.ts';
 import { Snapshot } from '../snapshot/index.ts';
+import { Watch } from '../watch/index.ts';
 
 export interface LogEntry {
   at: number;
@@ -37,6 +38,8 @@ export interface Session {
   snaps: number;
   logs: LogEntry[];
   network: NetEntry[];
+  /** The page's event stream (Phase 51): console, errors, network, input, DOM, ... */
+  watch?: Watch;
   startedAt: string;
 }
 
@@ -134,6 +137,8 @@ export class SessionManager {
     });
     const page = await context.newPage();
     const s = this.adopt(new BrowserDriver(page), { page, context, browser });
+    s.watch = new Watch({ file: join(this.cwd, '.playblocks', 'watch', `${s.id}-${Date.now()}.ndjson`) });
+    await s.watch.attach(page);
     page.on('console', (m) => {
       pushCapped(s.logs, { at: Date.now(), type: m.type(), text: m.text().slice(0, 1000) });
     });

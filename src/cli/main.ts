@@ -58,7 +58,10 @@ function pickSurface(name: string | undefined): Surface {
 export async function main(argv: string[], io: Io = defaultIo, registry?: Registry): Promise<Envelope> {
   const pre = parseArgs(argv);
   const pretty = pre.flags.get('pretty') === true;
-  const print = (env: Envelope) => io.out(pretty ? JSON.stringify(env, null, 2) : JSON.stringify(env));
+  // --lines: the envelope as key=value lines (Phase 51), smaller than JSON for an agent to read.
+  const lines = pre.flags.get('lines') === true;
+  const print = (env: Envelope) =>
+    io.out(lines ? asLines(env) : pretty ? JSON.stringify(env, null, 2) : JSON.stringify(env));
   let env: Envelope;
   let opName: string | undefined;
   try {
@@ -108,4 +111,38 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
   }
   print(env);
   return env;
+}
+
+/** A value as a bare token when that is unambiguous, else as JSON. */
+function token(v: unknown): string {
+  if (typeof v === 'string' && /^[\w./:@+-]+$/.test(v) && !/^(true|false|null|-?\d[\d.e+-]*)$/.test(v))
+    return v;
+  return JSON.stringify(v);
+}
+
+/** One item as key=value pairs (nested values as JSON); a plain value as itself. */
+function itemLine(it: unknown): string {
+  if (it === null || typeof it !== 'object' || Array.isArray(it)) return token(it);
+  return Object.entries(it as Record<string, unknown>)
+    .filter(([, v]) => v !== undefined)
+    .map(([k, v]) => `${k}=${token(v)}`)
+    .join(' ');
+}
+
+/** The envelope as lines: a head line, then one line per item, then next and truncation. */
+export function asLines(env: Envelope): string {
+  const out = [`ok=${env.ok} op=${env.op} ms=${env.ms}`];
+  if (env.err) out.push(`err ${itemLine(env.err)}`);
+  // A single result with rows (watch) or text (diagnose) prints those directly.
+  const only = env.items?.length === 1 ? (env.items[0] as Record<string, unknown> | null) : undefined;
+  const rows =
+    only && typeof only === 'object' && Array.isArray(only.rows) ? (only.rows as unknown[]) : undefined;
+  if (rows) for (const it of rows) out.push(itemLine(it));
+  else if (only && typeof only === 'object' && typeof only.text === 'string')
+    out.push(String(only.text).trimEnd());
+  else for (const it of env.items ?? []) out.push(itemLine(it));
+  const next = env.next ?? (only && typeof only === 'object' ? only.next : undefined);
+  if (next !== undefined) out.push(`next=${token(next)}`);
+  if (env.trunc) out.push(`trunc ${itemLine(env.trunc)}`);
+  return out.join('\n');
 }

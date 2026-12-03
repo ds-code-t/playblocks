@@ -103,3 +103,14 @@ test('a switch followed by a number is an error, not part of the text', () => {
   assert.equal(parseArgs(['x', '--wait', 'false'], p).flags.get('wait'), 'false');
   assert.equal(parseArgs(['x', '--wait'], p).flags.get('wait'), true);
 });
+
+test('--lines prints the envelope as key=value lines (Phase 51)', async () => {
+  const { asLines } = await import('./main.ts');
+  const out = asLines({
+    ok: true,
+    op: 'watch',
+    ms: 3,
+    items: [{ rows: [{ seq: 1, kind: 'console', text: 'hello world' }], next: 1 }],
+  });
+  assert.equal(out, 'ok=true op=watch ms=3\nseq=1 kind=console text="hello world"\nnext=1');
+});

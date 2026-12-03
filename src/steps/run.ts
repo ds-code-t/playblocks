@@ -60,6 +60,7 @@ import {
 import { compileQuery, hasPicture, locatePicture, registerEngine } from './pagequery.ts';
 import { currentSettings, type SettingsPatch, setSettings } from './settings.ts';
 import { inBackground, markRunning, waitForState } from './background.ts';
+import { watchPage, watchStep } from './watching.ts';
 import {
   listOf,
   parseSentence,
@@ -1060,6 +1061,8 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
   let status = 'passed';
   try {
     r = await run();
+    // A page the phrase opened is watched from now on.
+    await watchPage(ctx.ti, ctx.page);
   } catch (e) {
     // A failed check inside softly() (or a "softly" sentence) is recorded; the steps go on.
     if (a.verb === 'assert' && isSoft()) {
@@ -1954,6 +1957,7 @@ async function newCtx(
   // Steps act in the browser in focus: the test's own page, or one a step opened. A sentence may
   // open its first browser itself.
   focusCtx(ctx);
+  await watchPage(ti, ctx.page);
   void first; // a step with no browser either opens one (navigate, log in) or says so when it runs
   return ctx;
 }
@@ -2045,6 +2049,7 @@ export async function pb(sentence: string, opts: PbOptions = {}): Promise<unknow
         sentence,
         () =>
           collecting.run(saved, async () => {
+            watchStep(ti, sentence);
             if (opts.settings) setSettings(data.scope, opts.settings);
             if (opts.table) useTable(opts.table, data.scope);
             if (opts.timeout === undefined) ctx.timeout = currentSettings().waitTime;

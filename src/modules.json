@@ -78,7 +78,8 @@
       "record-tools",
       "steps",
       "describe",
-      "select"
+      "select",
+      "watch"
     ]
   },
   "mcp": {
@@ -108,10 +109,15 @@
       "select",
       "snapshot",
       "driver-browser",
-      "calls"
+      "calls",
+      "watch"
     ]
   },
   "select": {
+    "side": "library",
+    "deps": ["registry"]
+  },
+  "watch": {
     "side": "library",
     "deps": ["registry"]
   }

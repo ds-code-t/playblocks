@@ -1,0 +1,496 @@
+// Watching the browser (Phase 51): one event stream per page, shaped for agents to read cheaply.
+// Every row is one flat JSON object: seq (the cursor), at, kind, sub, the kind's own fields, and
+// the step that was running. Kinds: console, error, net, ws, dialog, download, nav, popup, input
+// (the person's own trusted clicks, keys, typing, changes and submits, pushed at once through a
+// page binding), dom (summarised mutations), log (Chromium's violations and interventions), step.
+// Rows live in a ring and can spill to an NDJSON file; secrets are redacted before anything is kept.
+import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from 'node:fs';
+import { dirname } from 'node:path';
+import type { Page, Request } from '@playwright/test';
+
+export type WatchKind =
+  | 'console'
+  | 'error'
+  | 'net'
+  | 'ws'
+  | 'dialog'
+  | 'download'
+  | 'nav'
+  | 'popup'
+  | 'input'
+  | 'dom'
+  | 'log'
+  | 'step';
+
+export interface WatchRow {
+  seq: number;
+  at: string;
+  kind: WatchKind;
+  sub?: string;
+  [field: string]: unknown;
+}
+
+/** A row before it is numbered and timed. */
+export interface WatchInput {
+  kind: WatchKind;
+  sub?: string;
+  [field: string]: unknown;
+}
+
+export interface WatchOptions {
+  /** Rows kept in memory (default 5000). */
+  ring?: number;
+  /** Spill every row to this NDJSON file (rotated once at maxKb). */
+  file?: string;
+  maxKb?: number;
+  /** Kinds to keep (default all). */
+  kinds?: WatchKind[];
+  /** Watch the person's input and DOM changes inside the page (default true). */
+  page?: boolean;
+}
+
+const TEXT_CAP = 2000;
+const SECRET_HEADER =
+  /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|x-auth-token|x-csrf-token)$/i;
+const SECRET_NAME = /(pass(word)?|pwd|token|secret|api[-_]?key|session|auth|credential)/i;
+
+/** Text with credentials and secret-looking pairs replaced; names what was replaced. */
+export function redactText(t: string, hit: Set<string>): string {
+  return t
+    .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/g, (_m, k) => {
+      hit.add(k.toLowerCase());
+      return `${k} [redacted]`;
+    })
+    .replace(
+      /([?&;\s"']|^)([\w-]*(?:pass(?:word)?|pwd|token|secret|api[-_]?key|session)[\w-]*)(["']?\s*[=:]\s*["']?)([^&\s"',;]+)/gi,
+      (_m, pre, k, eq) => {
+        hit.add(k);
+        return `${pre}${k}${eq}[redacted]`;
+      },
+    );
+}
+
+function redactUrl(u: string, hit: Set<string>): string {
+  try {
+    const url = new URL(u);
+    for (const k of [...url.searchParams.keys()])
+      if (SECRET_NAME.test(k)) {
+        url.searchParams.set(k, '[redacted]');
+        hit.add(k);
+      }
+    if (url.password) {
+      url.password = '[redacted]';
+      hit.add('password');
+    }
+    return url.toString();
+  } catch {
+    return redactText(u, hit);
+  }
+}
+
+function headers(h: Record<string, string>, hit: Set<string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(h)) {
+    if (SECRET_HEADER.test(k) || SECRET_NAME.test(k)) {
+      out[k] = '[redacted]';
+      hit.add(k);
+    } else out[k] = v.length > 300 ? `${v.slice(0, 300)}…` : v;
+  }
+  return out;
+}
+
+const cap = (t: string) => (t.length > TEXT_CAP ? `${t.slice(0, TEXT_CAP)}…` : t);
+
+/** The in-page half: trusted input and mutation summaries, pushed to the binding at once. */
+const PAGE_SCRIPT = `(() => {
+  // Marked on the document's root: a rewritten document (document.open) gets the listeners again.
+  const root = document.documentElement;
+  if (!root || root.__pbWatch) return;
+  root.__pbWatch = true;
+  const send = (row) => { try { window.__pbWatchPush(JSON.stringify(row)); } catch {} };
+  const ours = (el) => el && el.closest && el.closest('[data-pb-overlay]');
+  const name = (el) => {
+    if (!el || el.nodeType !== 1) return '';
+    const label = el.getAttribute('aria-label') || (el.labels && el.labels[0] && el.labels[0].textContent) || el.getAttribute('placeholder') || el.getAttribute('name') || (el.textContent || '').trim();
+    const role = el.getAttribute('role') || el.tagName.toLowerCase();
+    return role + (label ? ' "' + String(label).trim().slice(0, 60) + '"' : '') + (el.id ? ' #' + el.id : '');
+  };
+  const secret = (el) => el && (el.type === 'password' || /pass|secret|token|card|cvc|ssn/i.test((el.name || '') + (el.id || '') + (el.autocomplete || '')));
+  for (const t of ['click', 'dblclick', 'contextmenu', 'change', 'submit', 'focusin']) {
+    addEventListener(t, (e) => {
+      if (!e.isTrusted || ours(e.target)) return;
+      const el = e.target;
+      const row = { kind: 'input', sub: t === 'focusin' ? 'focus' : t, target: name(el) };
+      if (t === 'change' && 'value' in el) row.value = secret(el) ? '[redacted]' : String(el.value).slice(0, 200);
+      send(row);
+    }, true);
+  }
+  let typed = null;
+  addEventListener('keydown', (e) => {
+    if (!e.isTrusted || ours(e.target)) return;
+    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // Typing is summarised: one row when the person stops (or moves on).
+      if (!typed) typed = { target: e.target, n: 0 };
+      typed.n++;
+      clearTimeout(typed.timer);
+      typed.timer = setTimeout(() => { send({ kind: 'input', sub: 'type', target: name(typed.target), chars: typed.n }); typed = null; }, 400);
+      return;
+    }
+    const mods = ['Control', 'Shift', 'Alt', 'Meta'].filter((m) => e.getModifierState(m));
+    send({ kind: 'input', sub: 'key', key: [...mods, e.key].join('+'), target: name(e.target) });
+  }, true);
+  let added = 0, removed = 0, attrs = 0, where = new Set(), timer = null;
+  const flush = () => { timer = null; if (added || removed || attrs) send({ kind: 'dom', sub: 'mutation', added, removed, attrs, where: [...where].slice(0, 5) }); added = removed = attrs = 0; where = new Set(); };
+  const mo = new MutationObserver((list) => {
+    for (const m of list) {
+      const el = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+      if (ours(el)) continue;
+      added += m.addedNodes.length; removed += m.removedNodes.length; if (m.type === 'attributes') attrs++;
+      if (el && where.size < 5) where.add(name(el).slice(0, 80));
+    }
+    if (!timer) timer = setTimeout(flush, 250);
+  });
+  mo.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'aria-expanded', 'aria-busy', 'disabled', 'open'] });
+})();`;
+
+/** Listeners waiting for rows (long polls). */
+type Waiter = (row: WatchRow) => void;
+
+/** One page's (or one session's) event stream. */
+export class Watch {
+  readonly rows: WatchRow[] = [];
+  #seq = 0;
+  #ring: number;
+  #file?: string;
+  #maxKb: number;
+  #kinds?: Set<WatchKind>;
+  #waiters = new Set<Waiter>();
+  #step?: string;
+  #pages = new WeakSet<Page>();
+
+  constructor(o: WatchOptions = {}) {
+    this.#ring = o.ring ?? 5000;
+    this.#file = o.file;
+    this.#maxKb = o.maxKb ?? 8192;
+    this.#kinds = o.kinds ? new Set(o.kinds) : undefined;
+    if (this.#file) mkdirSync(dirname(this.#file), { recursive: true });
+  }
+
+  get seq(): number {
+    return this.#seq;
+  }
+
+  /** The step now running: every row carries it until the next one. */
+  step(title: string | undefined): void {
+    this.#step = title;
+    if (title) this.push({ kind: 'step', sub: 'start', title });
+  }
+
+  push(r: WatchInput): WatchRow | undefined {
+    if (this.#kinds && !this.#kinds.has(r.kind)) return undefined;
+    const row: WatchRow = {
+      seq: ++this.#seq,
+      at: new Date().toISOString(),
+      ...r,
+      ...(this.#step && r.kind !== 'step' ? { step: this.#step } : {}),
+    } as WatchRow;
+    for (const [k, v] of Object.entries(row)) if (v === undefined || v === '') delete row[k];
+    this.rows.push(row);
+    if (this.rows.length > this.#ring) this.rows.splice(0, this.rows.length - this.#ring);
+    if (this.#file) {
+      try {
+        if (existsSync(this.#file) && statSync(this.#file).size > this.#maxKb * 1024)
+          renameSync(this.#file, `${this.#file}.1`);
+        appendFileSync(this.#file, `${JSON.stringify(row)}\n`);
+      } catch {
+        // A full disk must not break the test being watched.
+      }
+    }
+    for (const w of this.#waiters) w(row);
+    return row;
+  }
+
+  /** Rows after a cursor, filtered: kinds, a text or re: pattern, a lowest level; the newest `limit`. */
+  read(q: WatchQuery = {}): { rows: WatchRow[]; next: number } {
+    let out = this.rows.filter((r) => matches(r, q));
+    if (q.limit && q.limit > 0) out = out.slice(-q.limit);
+    else out = out.slice(0, 200);
+    const next = out.length ? out[out.length - 1].seq : Math.max(q.since ?? 0, 0);
+    return { rows: q.fields?.length ? out.map((r) => project(r, q.fields!)) : out, next };
+  }
+
+  /** Wait until a matching row arrives (or the time is up); gives back the matching rows. */
+  async wait(q: WatchQuery, ms: number): Promise<{ rows: WatchRow[]; next: number }> {
+    const now = this.read(q);
+    if (now.rows.length) return now;
+    return new Promise((res) => {
+      const done = () => {
+        clearTimeout(t);
+        this.#waiters.delete(w);
+        res(this.read(q));
+      };
+      const w: Waiter = (row) => {
+        if (matches(row, q)) setTimeout(done, 0);
+      };
+      const t = setTimeout(done, ms);
+      this.#waiters.add(w);
+    });
+  }
+
+  /** Watch a page: Playwright events, the in-page script, and Chromium's own log. */
+  async attach(page: Page, o: { page?: boolean } = {}): Promise<void> {
+    if (this.#pages.has(page)) return;
+    this.#pages.add(page);
+    const req = new WeakMap<Request, { id: number; t0: number }>();
+    let ids = 0;
+    page.on('console', (m) => {
+      const hit = new Set<string>();
+      const loc = m.location();
+      this.push({
+        kind: 'console',
+        sub: m.type(),
+        level: levelOf(m.type()),
+        text: cap(redactText(m.text(), hit)),
+        ...(loc?.url ? { where: `${loc.url}:${loc.lineNumber + 1}` } : {}),
+        ...(hit.size ? { redacted: [...hit] } : {}),
+      });
+    });
+    page.on('pageerror', (e) => {
+      const hit = new Set<string>();
+      const frames = (e.stack ?? '')
+        .split('\n')
+        .slice(1)
+        .map((l) => l.trim().replace(/^at\s+/, ''))
+        .filter(Boolean)
+        .slice(0, 20);
+      this.push({
+        kind: 'error',
+        sub: 'exception',
+        level: 'error',
+        text: cap(redactText(e.message.split('\n')[0], hit)),
+        ...(frames.length ? { stack: frames } : {}),
+      });
+    });
+    page.on('request', (r) => {
+      const hit = new Set<string>();
+      const id = ++ids;
+      req.set(r, { id, t0: Date.now() });
+      this.push({
+        kind: 'net',
+        sub: 'request',
+        id,
+        method: r.method(),
+        url: redactUrl(r.url(), hit),
+        type: r.resourceType(),
+        ...(r.resourceType() === 'fetch' || r.resourceType() === 'xhr'
+          ? { headers: headers(r.headers(), hit) }
+          : {}),
+        ...(hit.size ? { redacted: [...hit] } : {}),
+      });
+    });
+    page.on('response', (res) => {
+      const r = res.request();
+      const m = req.get(r);
+      this.push({
+        kind: 'net',
+        sub: 'response',
+        id: m?.id,
+        status: res.status(),
+        ...(res.status() >= 400 ? { level: res.status() >= 500 ? 'error' : 'warn' } : {}),
+        ms: m ? Date.now() - m.t0 : undefined,
+        mime: res.headers()['content-type']?.split(';')[0],
+        url: m ? undefined : redactUrl(r.url(), new Set()),
+      });
+    });
+    page.on('requestfinished', async (r) => {
+      const m = req.get(r);
+      const size = await r.sizes().catch(() => undefined);
+      this.push({
+        kind: 'net',
+        sub: 'finished',
+        id: m?.id,
+        ms: m ? Date.now() - m.t0 : undefined,
+        bytes: size?.responseBodySize,
+      });
+    });
+    page.on('requestfailed', (r) => {
+      const m = req.get(r);
+      this.push({
+        kind: 'net',
+        sub: 'failed',
+        level: 'error',
+        id: m?.id,
+        method: r.method(),
+        url: redactUrl(r.url(), new Set()),
+        text: r.failure()?.errorText,
+      });
+    });
+    page.on('websocket', (ws) => {
+      const url = redactUrl(ws.url(), new Set());
+      this.push({ kind: 'ws', sub: 'opened', url });
+      const frame = (sub: string) => (f: { payload: string | Buffer }) =>
+        this.push({ kind: 'ws', sub, url, text: String(f.payload).slice(0, 200), bytes: f.payload.length });
+      ws.on('framesent', frame('sent'));
+      ws.on('framereceived', frame('received'));
+      ws.on('close', () => this.push({ kind: 'ws', sub: 'closed', url }));
+    });
+    page.on('dialog', (d) => this.push({ kind: 'dialog', sub: d.type(), text: cap(d.message()) }));
+    page.on('download', (d) =>
+      this.push({ kind: 'download', sub: 'started', file: d.suggestedFilename(), url: d.url() }),
+    );
+    page.on('popup', (p) => {
+      this.push({ kind: 'popup', sub: 'opened', url: p.url() });
+      void this.attach(p, o);
+    });
+    page.on('framenavigated', (f) => {
+      if (f === page.mainFrame())
+        this.push({ kind: 'nav', sub: 'committed', url: redactUrl(f.url(), new Set()) });
+    });
+    page.on('close', () => this.push({ kind: 'nav', sub: 'closed' }));
+    if (o.page !== false) {
+      // The person's own input and DOM changes, pushed the moment they happen.
+      await page
+        .exposeBinding('__pbWatchPush', (_src, json: string) => {
+          try {
+            const r = JSON.parse(json) as WatchInput;
+            if (r.kind === 'input' || r.kind === 'dom')
+              this.push({ ...r, ...(r.kind === 'input' ? { person: true } : {}) });
+          } catch {}
+        })
+        .catch(() => {});
+      await page
+        .addInitScript(`addEventListener('DOMContentLoaded', () => { ${PAGE_SCRIPT} }); ${PAGE_SCRIPT}`)
+        .catch(() => {});
+      await page.evaluate(PAGE_SCRIPT).catch(() => {});
+      // A document written in place (setContent, document.open) gets the listeners again.
+      page.on('load', () => void page.evaluate(PAGE_SCRIPT).catch(() => {}));
+      page.on('domcontentloaded', () => void page.evaluate(PAGE_SCRIPT).catch(() => {}));
+    }
+    // Chromium's own log: violations, interventions, deprecations.
+    try {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Log.enable');
+      cdp.on(
+        'Log.entryAdded',
+        (e: { entry: { source: string; level: string; text: string; url?: string } }) => {
+          if (
+            e.entry.source === 'javascript' ||
+            e.entry.source === 'console-api' ||
+            e.entry.source === 'network'
+          )
+            return;
+          this.push({
+            kind: 'log',
+            sub: e.entry.source,
+            level: levelOf(e.entry.level),
+            text: cap(redactText(e.entry.text, new Set())),
+            ...(e.entry.url ? { where: e.entry.url } : {}),
+          });
+        },
+      );
+    } catch {
+      // Not Chromium: Playwright's own events still cover the rest.
+    }
+  }
+}
+
+export interface WatchQuery {
+  since?: number;
+  kinds?: string[];
+  /** Text anywhere in the row, or re:<regular expression>. */
+  match?: string;
+  /** The lowest level: debug, info, warn, error. */
+  level?: string;
+  limit?: number;
+  fields?: string[];
+  /** Only the person's own input (and chat answers recorded as input rows). */
+  human?: boolean;
+}
+
+const LEVELS = ['debug', 'info', 'warn', 'error'];
+function levelOf(t: string): string {
+  if (/err|assert|severe/i.test(t)) return 'error';
+  if (/warn/i.test(t)) return 'warn';
+  if (/debug|verbose|trace/i.test(t)) return 'debug';
+  return 'info';
+}
+
+function matches(r: WatchRow, q: WatchQuery): boolean {
+  if (q.since !== undefined && r.seq <= q.since) return false;
+  if (q.kinds?.length && !q.kinds.includes(r.kind)) return false;
+  if (q.human && !(r.kind === 'input' && r.person)) return false;
+  if (q.level) {
+    const want = LEVELS.indexOf(q.level);
+    const have = LEVELS.indexOf(String(r.level ?? 'info'));
+    if (want > 0 && have < want) return false;
+  }
+  if (q.match) {
+    const text = JSON.stringify(r);
+    if (q.match.startsWith('re:')) {
+      if (!new RegExp(q.match.slice(3), 'i').test(text)) return false;
+    } else if (!text.toLowerCase().includes(q.match.toLowerCase())) return false;
+  }
+  return true;
+}
+
+function project(r: WatchRow, fields: string[]): WatchRow {
+  const out: Record<string, unknown> = {};
+  for (const f of fields) if (f in r) out[f] = r[f];
+  return out as WatchRow;
+}
+
+/**
+ * A short diagnosis for an agent: what failed, then the evidence most likely to explain it
+ * (errors with their first frame, failed and 4xx/5xx requests, console errors and warnings, the
+ * person's last input, what was running), as plain lines.
+ */
+export function diagnose(
+  rows: WatchRow[],
+  failure?: { title?: string; message?: string; step?: string },
+): string {
+  const lines: string[] = [];
+  if (failure) {
+    lines.push(`failure: ${failure.title ?? ''}${failure.step ? ` at step "${failure.step}"` : ''}`.trim());
+    if (failure.message) lines.push(`message: ${failure.message.split('\n')[0].slice(0, 300)}`);
+  }
+  const reqs = new Map<number, WatchRow>();
+  for (const r of rows) if (r.kind === 'net' && r.sub === 'request') reqs.set(r.id as number, r);
+  const errors = rows.filter((r) => r.kind === 'error');
+  const badNet = rows.filter(
+    (r) => r.kind === 'net' && (r.sub === 'failed' || (r.sub === 'response' && Number(r.status) >= 400)),
+  );
+  const consoleBad = rows.filter(
+    (r) => (r.kind === 'console' || r.kind === 'log') && (r.level === 'error' || r.level === 'warn'),
+  );
+  const input = rows.filter((r) => r.kind === 'input' && r.person).slice(-3);
+  const steps = rows.filter((r) => r.kind === 'step').slice(-3);
+  if (errors.length) {
+    lines.push(`page errors (${errors.length}):`);
+    for (const e of errors.slice(-5))
+      lines.push(
+        `  #${e.seq} ${e.text}${(e.stack as string[] | undefined)?.[0] ? ` @ ${(e.stack as string[])[0]}` : ''}${e.step ? ` [${e.step}]` : ''}`,
+      );
+  }
+  if (badNet.length) {
+    lines.push(`requests that failed or returned an error (${badNet.length}):`);
+    for (const n of badNet.slice(-8)) {
+      const rq = reqs.get(n.id as number);
+      lines.push(
+        `  #${n.seq} ${rq?.method ?? n.method ?? ''} ${rq?.url ?? n.url ?? ''} -> ${n.status ?? n.text ?? 'failed'}${n.ms !== undefined ? ` (${n.ms} ms)` : ''}`,
+      );
+    }
+  }
+  if (consoleBad.length) {
+    lines.push(`console errors and warnings (${consoleBad.length}):`);
+    for (const c of consoleBad.slice(-6))
+      lines.push(`  #${c.seq} ${c.level} ${String(c.text).slice(0, 200)}${c.where ? ` @ ${c.where}` : ''}`);
+  }
+  if (input.length) {
+    lines.push('the person did last:');
+    for (const i of input) lines.push(`  #${i.seq} ${i.sub} ${i.target ?? ''}${i.key ? ` ${i.key}` : ''}`);
+  }
+  if (steps.length) lines.push(`last steps: ${steps.map((s) => `"${s.title}"`).join(' -> ')}`);
+  if (lines.length <= (failure ? 2 : 0))
+    lines.push('nothing unusual in the page: no errors, failed requests or console errors');
+  return `${lines.join('\n')}\n`;
+}
