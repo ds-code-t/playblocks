@@ -450,6 +450,34 @@ Added 2026-12-02 when Dan asked for the reusable steps to be built overnight. Th
 - Run every check, unit test and end-to-end test in CI on Ubuntu (Node 22 and 24) and Windows, plus the attended Windows checks on Dan's PC.
 - Fix anything found, then update `README.md`, `docs/design.md` and `CHANGELOG.md`.
 
+## Roadmap: Phases 26 to 30 (the combined build of the 2026-12-02 review)
+
+Dan, 2026-12-02 evening: build everything locked in `docs/review/overnight-2026-12-02.md` as one implementation, in the merged-roadmap order. Not in scope (still open with Dan): expressions inside `{{ }}` beyond plain JSONata, the get-and-save chaining proposal, smaller calls 56, 57, 39 and 47 as touched by the JSONata decisions, and pickleball's data-table steps. Page tokens: Grok Bot was asked to decide; until it does, the build uses Claude's recommendation (an allow-list by default), flagged in the review notes.
+
+### Phase 26: Windows reliability
+
+Round 5 typing fixes (grapheme counting, catch-up wait from the measured rate, 64-character chunks growing to 256 after three clean ones, a human-tier `paste` action and `paste "..." into ...` sentence, cancel on client disconnect), code-review findings C1, C2, C7 (dead session with E_STATE, no silent re-attach), C3 (a session does not own windows it did not start), C8, C9, C10, a fake child-process harness for the helper, Windows e2e for emoji-dense text and lock keys, browser key names F13 to F24 and any-case lock keys, hcr.md round 5 results and the round 6 scope.
+
+### Phase 27: Hub and page safety
+
+C4 (page tokens: an allow-list of ops declared at publish time, by default answering the page's own questions, chat messages and its own event topic, with a named opt-in for more), C5, C16, C11 (`screenshot` tagged `write`), C6 (a queue per session; queued ops whose client disconnected are dropped; waits stay outside the queue), C12, C13.
+
+### Phase 28: The language and the data model
+
+1. Entities: users as information only, browsers as their own entities (`open a new Browser [as "X"]`, switch by name, title, order, previous or owner, `... in Alice's Browser`), AGENTS.md principle 16 (decoupled entities), call 18 (navigation opens a browser when none is open), login and navigation name their target, reuse as an option on any named step, user scope by level (call 6).
+2. Data root and kinds: `data/` by default (config or environment variable), kind folders (`users/`, `apps/`, `pages/`, `calls/`, `flows/`, `selectors/`, `categories/`) mounted wherever they live, the kind word only picks the folder, name clashes are a hard error (case-insensitive for file and folder names only), TypeScript data files, data files store references that resolve at use time (loops are errors), quotes mean text, typed `$VALUE` / `$TEXT` / `$NUMBER` / `$BOOLEAN` objects, YAML and XML rules.
+3. References on JSONata: one engine for every `{{ }}` reference (plain paths, filters, `$` functions), prefixes `key:`, `file:` (strict, from the data root, `#` to reach in), `step:` (an inline sentence) read first; awkward names backticked by the writer only; bad syntax is an error; no match gives the pill's default (null unless changed); first-of functions; key lookups exact with an ignore-case option and a case-only clash error; `$regex(...)` for stored patterns; snapshots queryable as data.
+4. Saving: flat history, `save ... as one entry`, `insert into`, `overwrite`, single and constant names, marks on top-level names or exact paths, filter rules that skip and log, writing into every match of a query (all or nothing), an empty query saves nothing, the run store shared by all workers with locking (cleared when the next run starts; reading an unsaved value suggests reuse).
+5. Steps: templates are values, dynamic steps marked `{ dynamic: true }`, a first pass that seals primitives, `[[ ]]` pill markers, two defaults per pill, `$RETURN` on every step, `key:` running a step, flow or call by key, inline service calls, compare modes from the quote style (`"` normal, `'` ignore case, `` ` `` exact, `~` letters only) with number and date comparison first, margins, line breaks kept and full-match `matches`, explicit list slots with all / any (no implicit carrying forward), optional parentheses for grouping, log steps with levels (error fails), soft checks and `softly` groups, run-condition groups (`always`, `on failure`, `on soft failure`, `on hard failure`, `on pass`), step records (status, error, parent, children) reachable by key, the `try` block, `defineFunction` and the `blocks/` folder, the shared step model.
+
+### Phase 29: The Workbench
+
+Pills (grey and live, kind dropdown with value types, reference tree, file selector, defaults, layer order by dragging with a changed marker, compare dropdown, rules on the key-name pill, list pills, position and reach-into blocks, red on bad syntax), call 2 (source read with Babel, custom function blocks with argument pills, C-shaped blocks, title fallback, text and blocks toggle, built-in steps read-only outside a sandbox), the builder for new steps and functions, the add-step picker (`+`, `/`, Enter), the data view (locked, unlock warning, copy key handling, rename everywhere), the log view (run selector, compare, resolution trace, replay with step and phrase stepping), the run step bubble and split view (call 53), info icons with help from the schema, C14.
+
+### Phase 30: Demo consumer project, docs and regression
+
+`examples/consumer/`, using PlayBlocks only through its public package, with a self-explaining test for every syntax decided in the review; C15, C17; READMEs, `docs/design.md`, AGENTS.md, CHANGELOG; full regression locally and in CI, then a round 6 retest list for Grok Bot.
+
 ## Proposals under discussion
 
 Each is a research write-up with Dan's decisions recorded at the end.
