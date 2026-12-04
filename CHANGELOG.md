@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Lighthouse audits: new dependencies `lighthouse` and `chrome-launcher` (axe-core's MPL-2.0 allowed as a named exception in the licence check); `audit` and `audit.report` ops (a core MCP tool), the Workbench's "Audit page" button, and the temporary `audit the page` step for sandbox runs (never saved).
+- Lighthouse audits: new dependency `lighthouse` (axe-core's MPL-2.0 allowed as a named exception in the licence check); `audit` and `audit.report` ops (a core MCP tool), the Workbench's "Audit page" button, and the temporary `audit the page` step for sandbox runs (never saved).
 
 - Dropdown options: `ensure the "Color" Dropdown has [exactly] the options ("Red", and "Blue")` (at least these in any order, or exactly these in order; the quotes' match mode); in picture mode, "Mark as required" on a dropdown opens a small editor of its options. The demo project gains test 41.
 

@@ -71,22 +71,21 @@ export async function auditPage(
     if (!(AUDIT_CATEGORIES as readonly string[]).includes(c))
       throw new PbError('E_INPUT', `no audit category "${c}"`, { candidates: [...AUDIT_CATEGORIES] });
   const t0 = Date.now();
-  const [{ default: lighthouse }, launcher, { chromium }] = await Promise.all([
+  const [{ default: lighthouse }, { chromium }] = await Promise.all([
     import('lighthouse'),
-    import('chrome-launcher'),
     import('@playwright/test'),
   ]);
-  // A port of our own: reading Chrome's chosen port from its log fails on Windows.
+  // Playwright starts the browser (the same way on every system); a debugging port of our own lets
+  // Lighthouse in.
   const port = await freePort();
-  const chrome = await launcher.launch({
-    port,
-    chromePath: opts.chromePath ?? chromium.executablePath(),
-    chromeFlags: ['--headless=new', '--no-sandbox', '--disable-gpu'],
+  const browser = await chromium.launch({
+    ...(opts.chromePath ? { executablePath: opts.chromePath } : {}),
+    args: [`--remote-debugging-port=${port}`, '--remote-debugging-address=127.0.0.1'],
   });
   try {
     const cookie = (opts.cookies ?? []).map((c) => `${c.name}=${c.value}`).join('; ');
     const r = (await lighthouse(url, {
-      port: chrome.port,
+      port,
       output: 'html',
       logLevel: 'error',
       onlyCategories: cats,
@@ -127,6 +126,6 @@ export async function auditPage(
       ms: Date.now() - t0,
     };
   } finally {
-    await chrome.kill();
+    await browser.close();
   }
 }
