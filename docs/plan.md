@@ -601,9 +601,9 @@ Done:
 - Saving rules: "if" on an action (`click ... if visible`, `save ... if non-blank`; a miss skips it); rules on a key throw (`requiring non-blank`) unless ignored (`keeping non-blank only`); keep N (`keeping the last 3` rolls, `keeping the first 3` ignores, `keeping 3 at most` errors); single and constant unchanged; secret keys (`as a secret`: masked in logs, records, frozen pages, the watcher). Test 34.
 - Commas: a phrase with no verb of its own after a comma carries the verb before it (with its actor); "... and the X ..." with no comma is an error giving the fixed sentence. Commas inside parentheses and quotes, and get's item list, stay. Test 35.
 - Lists in parentheses (`(A, B, or C)`, two items `(A or B)`) for elements and for compared values; check chains under ensure, verify, if and else if (`(A is visible, or {{x}})`); `not` on any condition; a phrase as a condition (true when it works); context lists (`in (A, or B)`, `(in A, and not in B)`), `not in`, and under (below), above and near with their opposites. Plural "are" in state checks. Test 36.
+- The end step: `end this flow | the test | "Block"` `as passed [anyway] | failed | soft failed`, `returning ...`, `because ...`, `without cleanup`; caught by the flow or the named block (pb names, log containers, flows), the run going on after it. Records: `$passed` is false after a soft failure inside (status `soft-failed`, `$error.soft`), unless forced; `$error.kind` is not-found, not-visible, not-enabled, covered, timed-out, check-failed or error. `ensure(title, fn)` and `verify(title, fn)` around steps, also as the log block's type in the Workbench. Test 37.
 Next (the afternoon locks, in this order; `docs/review/build-2026-12-03.md`):
-- Folding blocks into pills, inline groups with return, the end block.
-- Error kind codes; ensure and verify blocks wrapping steps.
+- Folding blocks into pills and inline groups with return (Workbench).
 - Built-in field suggestions from the schema and past runs.
 - Emulation set phrases on the browser, open-time properties, storage as browser properties.
 - The Playwright projects panel and picker.

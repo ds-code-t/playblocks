@@ -139,6 +139,49 @@ export interface StepOptions {
   scope?: Scope;
   /** Disabled (Dan, 2026-12-03, locked): kept in the code and skipped, with everything inside it. */
   skip?: boolean;
+  /** The name an end step can end this block by, when it has no record name (internal). */
+  endName?: string;
+  /** This block is a flow: "end this flow" ends it (internal). */
+  isFlow?: boolean;
+}
+
+/**
+ * The end step (Dan, 2026-12-03, locked): ends this flow (whatever is running now), or a named
+ * block the step is inside, as passed, failed or soft failed, with an optional value. Thrown by
+ * the step and caught by that block, which finishes there; the run goes on right after it.
+ */
+export class EndSignal extends Error {
+  /** 'flow', or a block's name. */
+  readonly target: string;
+  readonly outcome: 'pass' | 'fail' | 'soft';
+  readonly value: unknown;
+  readonly why: string;
+  /** Pass even after soft failures inside ("as passed anyway"). */
+  readonly force: boolean;
+  constructor(target: string, outcome: 'pass' | 'fail' | 'soft', value: unknown, why: string, force = false) {
+    super(`end ${target === 'flow' ? 'this flow' : `"${target}"`}${why ? `: ${why}` : ''}`);
+    this.target = target;
+    this.outcome = outcome;
+    this.value = value;
+    this.why = why;
+    this.force = force;
+  }
+}
+
+const blockChain = new AsyncLocalStorage<{ names: string[]; flows: number }>();
+
+/** The named blocks (and flows) around the current step, innermost last. */
+export function enclosingBlocks(): { names: string[]; inFlow: boolean } {
+  const c = blockChain.getStore();
+  return { names: c?.names ?? [], inFlow: (c?.flows ?? 0) > 0 };
+}
+
+let softCount: () => number = () => 0;
+let softEnd: (why: string) => void = () => {};
+/** The step library tells a block how many soft failures there were so far, and how to add one. */
+export function setSoftHooks(count: () => number, add: (why: string) => void): void {
+  softCount = count;
+  softEnd = add;
 }
 
 export interface StepMeta {
@@ -195,56 +238,92 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
     runs = Number(prev.$runs ?? 0) + 1;
     finishStep(opts.name, { ...prev, $status: 'running', $runs: runs }, { quiet: true });
   }
+  const myName = opts.name ?? opts.endName;
+  const outer = blockChain.getStore() ?? { names: [], flows: 0 };
+  const chain = {
+    names: myName ? [...outer.names, myName] : outer.names,
+    flows: outer.flows + (opts.isFlow ? 1 : 0),
+  };
+  const softBefore = softCount();
+  let forced = false;
   const body = () =>
-    als.run(child, async () => {
-      if (meta)
-        for (const l of stepListeners)
-          l({
-            title,
-            ...(opts.name ? { name: opts.name } : {}),
-            ...(opts.id ? { id: opts.id } : {}),
-            ...(opts.kind ? { kind: opts.kind } : {}),
-            ...(opts.tags?.length ? { tags: opts.tags } : {}),
-          });
-      let out: T;
-      try {
-        out = await fn();
-      } catch (e) {
+    blockChain.run(chain, () =>
+      als.run(child, async () => {
+        if (meta)
+          for (const l of stepListeners)
+            l({
+              title,
+              ...(opts.name ? { name: opts.name } : {}),
+              ...(opts.id ? { id: opts.id } : {}),
+              ...(opts.kind ? { kind: opts.kind } : {}),
+              ...(opts.tags?.length ? { tags: opts.tags } : {}),
+            });
+        let out: T;
+        try {
+          try {
+            out = await fn();
+          } catch (e) {
+            // An end step aimed at this block (by name, or "this flow" at the innermost flow).
+            const mine =
+              e instanceof EndSignal &&
+              ((myName && e.target === myName) || (e.target === 'flow' && opts.isFlow));
+            if (!mine) throw e;
+            const end = e as EndSignal;
+            if (end.outcome === 'fail')
+              throw new PbError('E_ASSERT', end.why || `"${myName ?? title}" ended as failed`);
+            if (end.outcome === 'soft') softEnd(end.why || `"${myName ?? title}" ended as soft failed`);
+            forced = end.force;
+            out = end.value as T;
+          }
+        } catch (e) {
+          if (opts.name)
+            finishStep(
+              opts.name,
+              {
+                ...Object.fromEntries(child.values),
+                $status: 'failed',
+                $runs: runs,
+                $passed: false,
+                // The same shape as a sentence step's error: { message, code }.
+                $error: {
+                  message: e instanceof Error ? e.message : String(e),
+                  ...(e && typeof e === 'object' && 'code' in e
+                    ? { code: (e as { code: unknown }).code }
+                    : {}),
+                  ...(e && typeof e === 'object' && 'kind' in e
+                    ? { kind: (e as { kind: unknown }).kind }
+                    : {}),
+                  soft: false,
+                },
+              },
+              { quiet: true },
+            );
+          throw e;
+        }
+        // A named step's saved values become its own layer, reachable by name. Passed means no error
+        // and no soft failure inside (unless an end step forced a pass).
+        const values = Object.fromEntries(child.values);
+        const softs = softCount() - softBefore;
+        const soft = softs > 0 && !forced;
         if (opts.name)
           finishStep(
             opts.name,
             {
-              ...Object.fromEntries(child.values),
-              $status: 'failed',
+              ...values,
+              ...(out === undefined ? {} : { $RETURN: out }),
+              $status: soft ? 'soft-failed' : 'passed',
               $runs: runs,
-              $passed: false,
-              // The same shape as a sentence step's error: { message, code }.
-              $error: {
-                message: e instanceof Error ? e.message : String(e),
-                ...(e && typeof e === 'object' && 'code' in e ? { code: (e as { code: unknown }).code } : {}),
-              },
+              $passed: !soft,
+              ...(soft
+                ? { $error: { message: `${softs} soft failure${softs === 1 ? '' : 's'} inside`, soft: true } }
+                : {}),
             },
-            { quiet: true },
+            { quiet: implicitNames.has(opts) },
           );
-        throw e;
-      }
-      // A named step's saved values become its own layer, reachable by name.
-      const values = Object.fromEntries(child.values);
-      if (opts.name)
-        finishStep(
-          opts.name,
-          {
-            ...values,
-            ...(out === undefined ? {} : { $RETURN: out }),
-            $status: 'passed',
-            $runs: runs,
-            $passed: true,
-          },
-          { quiet: implicitNames.has(opts) },
-        );
-      if (opts.id) finishStep(`#${opts.id}`, values);
-      return out;
-    }) as Promise<T>;
+        if (opts.id) finishStep(`#${opts.id}`, values);
+        return out;
+      }),
+    ) as Promise<T>;
   if (!currentTestInfo()) return body();
   // Steps are located at the test's call, so records can key them by spec file and line.
   const location = callerLocation();
@@ -373,6 +452,7 @@ export function flow<R>(
       id: opts.id,
       name: opts.name ?? name,
       scope: sealed,
+      isFlow: true,
     };
     if (!opts.name) implicitNames.add(stepOpts);
     return flowInputs.run({ page: input.page, parent: caller }, () =>

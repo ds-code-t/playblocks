@@ -71,10 +71,22 @@ export function afterTest(title: string, fn: () => unknown): void {
   cleanups.set(ti, list);
 }
 
+const skipped = new WeakSet<TestInfo>();
+/** "end the test ... without cleanup": the cleanup steps of this test are skipped. */
+export function skipCleanups(): void {
+  const ti = info();
+  if (ti) skipped.add(ti);
+}
+
 /** The fixture calls this at the end of a test; a failing cleanup is reported, the rest still run. */
 export async function runAfterTest(ti: TestInfo): Promise<void> {
   const list = cleanups.get(ti) ?? [];
   cleanups.delete(ti);
+  if (skipped.has(ti)) {
+    for (const c of list)
+      await base.step(`after the test: ${c.title} (skipped: ended without cleanup)`, async () => {});
+    return;
+  }
   const errors: string[] = [];
   for (const c of list.reverse()) {
     try {

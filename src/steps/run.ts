@@ -46,6 +46,8 @@ import {
   writeMatches,
   fitsRule,
   type Rule,
+  EndSignal,
+  enclosingBlocks,
 } from '../data/index.ts';
 import { type Description, formatDescription, getCategory } from '../describe/index.ts';
 import { recordEvent } from '../records/index.ts';
@@ -69,7 +71,7 @@ import { compileQuery, hasPicture, locatePicture, registerEngine } from './pageq
 import { currentSettings, type SettingsPatch, setSettings } from './settings.ts';
 import { inBackground, markRunning, waitForState } from './background.ts';
 import { parseKeys } from './keys.ts';
-import { afterTest } from './pacing.ts';
+import { afterTest, skipCleanups } from './pacing.ts';
 import { inScreen, screenElement } from './screen.ts';
 import { freezeForStep } from './frozen.ts';
 import { maybePause } from './breakpoints.ts';
@@ -2383,11 +2385,28 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       return runMouse(a, ctx);
     case 'network':
       return runNetwork(a, ctx);
-    case 'end':
-      if (a.outcome === 'fail')
-        throw new PbError('E_ASSERT', a.value !== undefined ? text(a.value) : 'the test failed on purpose');
-      endTest(a.value !== undefined ? text(a.value) : '');
-      return;
+    case 'end': {
+      const why = a.value !== undefined ? text(a.value) : '';
+      const value = a.returns !== undefined ? resolve(a.returns) : undefined;
+      const blocks = enclosingBlocks();
+      // "end this flow" outside any flow ends the test, the same as "end the test".
+      const target = a.endTarget === 'flow' && !blocks.inFlow ? 'test' : (a.endTarget ?? 'test');
+      if (target !== 'test') {
+        if (target !== 'flow' && !blocks.names.includes(target))
+          throw new PbError('E_NOT_FOUND', `this step is not inside a block named "${target}"`, {
+            candidates: blocks.names,
+            fix: blocks.names.length
+              ? `end one of the blocks around it: ${blocks.names.map((n) => `"${n}"`).join(', ')}`
+              : 'end this flow, or end the test',
+          });
+        throw new EndSignal(target, a.outcome ?? 'pass', value, why, !!a.force);
+      }
+      if (a.noCleanup) skipCleanups();
+      if (a.outcome === 'fail') throw new PbError('E_ASSERT', why || 'the test failed on purpose');
+      if (a.outcome === 'soft') softFail(new Error(why || 'the test ended as soft failed'));
+      endTest(why);
+      return value;
+    }
     case 'forget':
       for (const n of a.values ?? []) data.forget(text(n));
       return;
@@ -2735,8 +2754,12 @@ export async function pb(
       finishStep(k, {
         ...rec,
         $status: r.status,
+        $passed: r.status === 'passed',
         ...(how === 'ignore' ? { $RETURN: r.ok } : {}),
-        ...(r.error ? { $error: r.error } : {}),
+        // The step's own record has the fuller error (with its kind); keep it.
+        ...(r.error
+          ? { $error: { ...r.error, ...((rec.$error as object) ?? {}), soft: how === 'soft' } }
+          : {}),
       });
     };
     if (opts.name) fixRecord(opts.name);
@@ -2806,12 +2829,26 @@ export async function pb(
             }
             return r;
           }),
-        { box: opts.box ?? true, kind: opts.kind, tags: opts.tags },
+        { box: opts.box ?? true, kind: opts.kind, tags: opts.tags, endName: opts.name },
       ),
     );
   } catch (e) {
-    // Every step keeps its record: status and error, reachable by key ({{name.$status}}).
-    const err = { message: (e as Error).message, ...(e instanceof PbError ? { code: e.code } : {}) };
+    // An end step aimed at a block around this one: this step did its job; the block handles it.
+    if (e instanceof EndSignal) {
+      const rec = { ...saved, ...(runs ? { $runs: runs } : {}), $status: 'passed', $passed: true };
+      if (opts.name) finishStep(opts.name, rec);
+      throw e;
+    }
+    // Every step keeps its record: status and error, reachable by key ({{name.$status}}), with a
+    // kind code saying why (Dan, 2026-12-03, locked).
+    const kind = errorKind(e);
+    if (e && typeof e === 'object' && !('kind' in e)) Object.assign(e, { kind });
+    const err = {
+      message: (e as Error).message,
+      ...(e instanceof PbError ? { code: e.code } : {}),
+      kind,
+      soft: false,
+    };
     const rec = {
       ...saved,
       ...(runs ? { $runs: runs } : {}),
@@ -2850,6 +2887,30 @@ export async function pb(
   }
   if (opts.id) finishStep(`#${opts.id}`, done);
   return result;
+}
+
+/**
+ * Why a step failed, as a fixed code (Dan, 2026-12-03, locked): not-found, not-visible,
+ * not-enabled, covered, timed-out, check-failed, or error.
+ */
+export function errorKind(e: unknown): string {
+  const m = e instanceof Error ? e.message : String(e);
+  if (/intercepts pointer events|is covered|obscured/i.test(m)) return 'covered';
+  if (/not enabled|is disabled|toBeEnabled|to be enabled/i.test(m)) return 'not-enabled';
+  if (
+    /not visible|toBeVisible|to be visible|element is hidden/i.test(m) &&
+    !/element\(s\) not found/i.test(m)
+  )
+    return 'not-visible';
+  if (/not found|resolved to 0 elements|element\(s\) not found|no element|E_NOT_FOUND/i.test(m))
+    return 'not-found';
+  // A wait that never found its element at all.
+  if (/exceeded/i.test(m) && /waiting for/i.test(m) && !/resolved to|locator resolved/i.test(m))
+    return 'not-found';
+  if (/timeout|timed out|exceeded/i.test(m)) return 'timed-out';
+  if (e instanceof PbError && e.code === 'E_ASSERT') return 'check-failed';
+  if (/expect\(|toBe|toHave|toEqual/.test(m)) return 'check-failed';
+  return 'error';
 }
 
 /** The named step running now, so a named step inside it knows its parent. */

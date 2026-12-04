@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The end step, error kinds, ensure and verify (Phase 55): `end this flow` / `end "Name"` / `end the test` with an outcome, a return value and `without cleanup` (`EndSignal`, `enclosingBlocks`); records gain `$error.kind` and `$error.soft`, and a block with a soft failure inside is no longer `$passed`; `ensure()` and `verify()` wrap steps. The demo project gains test 37.
+
 - Lists and conditions (Phase 55): lists in parentheses for elements and compared values (`ensure 5 is greater than (6, 5, or 4)`), chains of checks (`ensure (A, or B)`, `if (A, and not B), ...`), `not`, a phrase as a condition (`if click the "X" Button, ...`), context lists and `not in`. The demo project gains test 36.
 
 - Commas (Phase 55): `ensure A is checked, B is enabled` is two checks, the verb carried over (any verb, with its actor); two phrases joined by "and" without a comma are an error with the fix. The demo project gains test 35.

@@ -397,7 +397,7 @@ const RE = {
   ),
   closeCall: /^\}\s*(,\s*\{\s*box\s*:\s*true\s*\}\s*)?\)\s*;?\s*$/,
   log: new RegExp(
-    String.raw`^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+log\(\s*${STR}\s*,\s*async\s*\(\s*\)\s*=>\s*\{`,
+    String.raw`^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+(log|ensure|verify)\(\s*${STR}\s*,\s*async\s*\(\s*\)\s*=>\s*\{`,
   ),
   closeLog: /^\}\s*(?:,\s*(\{[\s\S]*\})\s*)?\)\s*;?\s*$/,
   closeTest: /^\}\s*\)\s*;?\s*$/,
@@ -903,8 +903,10 @@ export function parseStatement(stmt: string): Block {
         return container(
           {
             kind: 'log',
-            message: unquote(m[2]),
+            message: unquote(m[3]),
             ...o,
+            // ensure(...) and verify(...) wrap steps (Dan, 2026-12-03, locked): the log block's type.
+            ...(m[2] !== 'log' ? { type: m[2] } : {}),
             ...(m[1] ? { saveAs: m[1] } : {}),
             body: p.body,
             head: p.head,
@@ -1294,9 +1296,9 @@ export function emitBlock(b: Block, depth: number): string {
     case 'log': {
       const head = keepFrame
         ? c.head
-        : `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await log(${quote(b.message)}, async () => {`;
+        : `${nl}${b.saveAs ? `const ${b.saveAs} = ` : ''}await ${b.type === 'ensure' || b.type === 'verify' ? b.type : 'log'}(${quote(b.message)}, async () => {`;
       const o = [
-        b.type ? `type: ${quote(b.type)}` : '',
+        b.type && b.type !== 'ensure' && b.type !== 'verify' ? `type: ${quote(b.type)}` : '',
         b.done ? `done: ${quote(b.done)}` : '',
         b.failed ? `failed: ${quote(b.failed)}` : '',
         b.ifItFails ? `ifItFails: '${b.ifItFails}'` : '',
@@ -1398,6 +1400,8 @@ export function emitSpec(model: SpecModel): string {
 /** Names the blocks write that come from the package: added to its import when missing. */
 const PACKAGE_NAMES = [
   'log',
+  'ensure',
+  'verify',
   'works',
   'isTrue',
   'hasValue',

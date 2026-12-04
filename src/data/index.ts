@@ -1,5 +1,8 @@
 // Data scoping: values shared per run, worker, test, or step.
 export {
+  EndSignal,
+  enclosingBlocks,
+  setSoftHooks,
   currentScope,
   type Flow,
   type FlowInput,

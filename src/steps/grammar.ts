@@ -213,7 +213,16 @@ export interface StepAction {
   /** Passkeys (Dan, 2026-12-03, locked): add a virtual device, save the passkeys, use saved ones. */
   passkey?: 'add' | 'save' | 'use';
   /** end: "end the test here" (passed) or "fail the test" (with a message). */
-  outcome?: 'pass' | 'fail';
+  outcome?: 'pass' | 'fail' | 'soft';
+  /**
+   * The end step (Dan, 2026-12-03, locked): what ends (the test by default, this flow, or a named
+   * block the step is inside), a value it returns, forcing a pass after soft failures, and
+   * skipping cleanup steps.
+   */
+  endTarget?: string;
+  returns?: string;
+  force?: boolean;
+  noCleanup?: boolean;
   /** attach a new file "notes.txt" with "...": the file is made first, with this text. */
   newFile?: boolean;
   /** when the test ends, run ...: registered now, run at the end of the test. */
@@ -659,6 +668,8 @@ function disagree(phrase: string): string | undefined {
 
 const VERB_WORDS = new Set(
   VERBS.flatMap((v) => v.words.map((w) => w.split(' ')[0].toLowerCase())).concat([
+    'end',
+    'fail',
     'double',
     'right',
     'reload',
@@ -988,6 +999,8 @@ export function splitPhrases(sentence: string): string[] {
 
 const Q = String.raw`"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|“([^”]*)”`;
 const QV = `(?:${Q})`;
+/** A quoted value without capturing groups (for patterns with named groups). */
+const QNC = String.raw`(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|“[^”]*”)`;
 const unq = (s: string) => s.replace(/\\(["'`\\])/g, '$1');
 const qv = (m: RegExpExecArray, at: number) => unq(m[at] ?? m[at + 1] ?? m[at + 2] ?? '');
 const alt = (words: string[]) =>
@@ -1662,6 +1675,28 @@ function parseAction(raw: string): StepAction {
   if ((m = /^drag\s+(.+?)\s+(?:to|onto)\s+(.+)$/i.exec(s)))
     return { verb: 'drag', target: target(m[1]), to: target(m[2]) };
   // Ending the test, forgetting saved values, and a file made on the spot (Phase 52).
+  if (
+    (m = new RegExp(
+      `^end\\s+(?<what>this\\s+flow|the\\s+test|${QV})(?:\\s+here)?(?:\\s+as\\s+(?<how>passed(?:\\s+anyway)?|failed|soft\\s+failed))?(?:\\s+returning\\s+(?<ret>${QNC}|\\{\\{[\\s\\S]*?\\}\\}))?(?:\\s+because\\s+(?<why>${QNC}))?(?<nc>\\s+without\\s+cleanup)?$`,
+      'i',
+    ).exec(s)) &&
+    (m.groups?.how || m.groups?.ret || m.groups?.nc || !/^the\s+test$/i.test(m.groups?.what ?? ''))
+  ) {
+    const g = m.groups ?? {};
+    const what = /^this\s+flow$/i.test(g.what) ? 'flow' : /^the\s+test$/i.test(g.what) ? 'test' : qv(m, 2);
+    const how = (g.how ?? 'passed').toLowerCase();
+    const strip = (x?: string) =>
+      x === undefined ? undefined : unq(x.replace(/^["'“]([\s\S]*)["'”]$/, '$1'));
+    return {
+      verb: 'end',
+      endTarget: what,
+      outcome: /soft/.test(how) ? 'soft' : /fail/.test(how) ? 'fail' : 'pass',
+      ...(/anyway/.test(how) ? { force: true } : {}),
+      ...(g.ret !== undefined ? { returns: strip(g.ret) } : {}),
+      ...(g.why !== undefined ? { value: strip(g.why) } : {}),
+      ...(g.nc ? { noCleanup: true } : {}),
+    };
+  }
   if ((m = new RegExp(`^end\\s+the\\s+test(?:\\s+here)?(?:\\s+because\\s+${QV})?$`, 'i').exec(s)))
     return {
       verb: 'end',
@@ -2239,6 +2274,26 @@ export function writeAction(a: StepAction): string {
       case 'download':
         return 'wait for the download';
       case 'end':
+        if (
+          a.endTarget &&
+          (a.endTarget !== 'test' ||
+            a.outcome === 'soft' ||
+            a.force ||
+            a.returns !== undefined ||
+            a.noCleanup ||
+            a.outcome === 'fail')
+        )
+          return `end ${a.endTarget === 'flow' ? 'this flow' : a.endTarget === 'test' ? 'the test' : V(a.endTarget)}${
+            a.outcome === 'fail'
+              ? ' as failed'
+              : a.outcome === 'soft'
+                ? ' as soft failed'
+                : a.force
+                  ? ' as passed anyway'
+                  : ''
+          }${a.returns !== undefined ? ` returning ${/^\{\{[\s\S]*\}\}$/.test(a.returns) ? a.returns : V(a.returns)}` : ''}${
+            a.value !== undefined ? ` because ${V(a.value)}` : ''
+          }${a.noCleanup ? ' without cleanup' : ''}`;
         return a.outcome === 'fail'
           ? `fail the test${a.value !== undefined ? ` with ${V(a.value)}` : ''}`
           : `end the test here${a.value !== undefined ? ` because ${V(a.value)}` : ''}`;

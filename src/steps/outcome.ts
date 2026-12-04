@@ -12,7 +12,7 @@
 //   C-shaped log container, which replaces the try block, and works(fn) is "true when it works".
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { expect, test as base, type TestInfo } from '@playwright/test';
-import { currentScope, finishStep, step, useTable } from '../data/index.ts';
+import { currentScope, EndSignal, finishStep, setSoftHooks, step, useTable } from '../data/index.ts';
 import { type SettingsPatch, setSettings } from './settings.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -61,6 +61,12 @@ export function currentIt(): unknown {
   return its.get(info() ?? NO_TEST)?.value;
 }
 registerName('it', currentIt);
+
+// Blocks (data's step) count soft failures inside them for their records, and the end step adds one.
+setSoftHooks(
+  () => outcome().soft,
+  (why) => softFail(new Error(why)),
+);
 
 /** True when checks here are soft (inside softly(), or a sentence that starts with "softly"). */
 export function isSoft(): boolean {
@@ -168,6 +174,8 @@ export async function guarded<T>(how: IfItFails, fn: () => Promise<T>): Promise<
     if (o.soft > softBefore) return { ok: false, value, status: 'soft-failed' };
     return { ok: true, value, status: 'passed' };
   } catch (e) {
+    // An end step passes through: it is not a failure, and the block it names handles it.
+    if (e instanceof EndSignal) throw e;
     const error = { message: (e as Error).message, ...(e instanceof PbError ? { code: e.code } : {}) };
     if (how === 'stop') throw e;
     if (how === 'soft') {
@@ -231,26 +239,30 @@ export async function log(
   const level = levelOf(opts);
   let r: Guarded<unknown> = { ok: true, status: 'passed' };
   try {
-    await step(message, async () => {
-      if (opts.settings) setSettings(currentScope(), opts.settings);
-      if (opts.table) useTable(opts.table, currentScope());
-      if (!container) recordEvent({ type: 'log', msg: message, level });
-      if (opts.screenshot) await captioned(message);
-      try {
-        r = await guarded(opts.ifItFails ?? 'stop', fn);
-      } catch (e) {
-        r = { ok: false, status: 'failed', error: { message: (e as Error).message } };
-        throw e;
-      } finally {
-        if (r.ok && opts.done) recordEvent({ type: 'log', msg: opts.done, level });
-        if (!r.ok && (!container || opts.failed))
-          recordEvent({
-            type: 'log',
-            msg: `${opts.failed ?? `${message}: failed`}${r.error ? ` (${r.error.message})` : ''}`,
-            level: 'error',
-          });
-      }
-    });
+    await step(
+      message,
+      async () => {
+        if (opts.settings) setSettings(currentScope(), opts.settings);
+        if (opts.table) useTable(opts.table, currentScope());
+        if (!container) recordEvent({ type: 'log', msg: message, level });
+        if (opts.screenshot) await captioned(message);
+        try {
+          r = await guarded(opts.ifItFails ?? 'stop', fn);
+        } catch (e) {
+          r = { ok: false, status: 'failed', error: { message: (e as Error).message } };
+          throw e;
+        } finally {
+          if (r.ok && opts.done) recordEvent({ type: 'log', msg: opts.done, level });
+          if (!r.ok && (!container || opts.failed))
+            recordEvent({
+              type: 'log',
+              msg: `${opts.failed ?? `${message}: failed`}${r.error ? ` (${r.error.message})` : ''}`,
+              level: 'error',
+            });
+        }
+      },
+      { endName: opts.name ?? message },
+    );
   } finally {
     if (opts.name)
       finishStep(opts.name, {
@@ -272,4 +284,24 @@ export async function works(fn: () => Promise<unknown>): Promise<boolean> {
 export function endTest(why = ''): void {
   outcome().ended = why;
   recordEvent({ type: 'log', msg: `the test ends here${why ? `: ${why}` : ''}`, level: 'info' });
+}
+
+/**
+ * Ensure and verify as blocks around steps (Dan, 2026-12-03, locked): any step inside that fails
+ * makes ensure fail the test (hard) and verify record a soft failure, the test going on.
+ */
+export function ensure(
+  title: string,
+  fn: () => Promise<unknown>,
+  opts: Omit<LogOptions, 'type' | 'ifItFails'> = {},
+): Promise<boolean> {
+  return log(title, fn, { ...opts, type: 'container' });
+}
+
+export function verify(
+  title: string,
+  fn: () => Promise<unknown>,
+  opts: Omit<LogOptions, 'type' | 'ifItFails'> = {},
+): Promise<boolean> {
+  return log(title, fn, { ...opts, type: 'container', ifItFails: 'soft' });
 }

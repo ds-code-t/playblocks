@@ -149,6 +149,8 @@ window.pbBlocks = (() => {
           options: [
             ['log', 'log'],
             ['container', 'container'],
+            ['ensure', 'ensure'],
+            ['verify', 'verify'],
             ['trace', 'trace'],
             ['debug', 'debug'],
             ['info', 'info'],
