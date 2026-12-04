@@ -91,6 +91,14 @@
     "side": "library",
     "deps": ["registry", "driver", "snapshot"]
   },
+  "driver-mac": {
+    "side": "library",
+    "deps": ["registry", "driver-windows"]
+  },
+  "driver-linux": {
+    "side": "library",
+    "deps": ["registry", "driver-windows"]
+  },
   "dashboard": {
     "side": "workbench",
     "deps": ["registry", "record-tools", "describe", "calls"]
@@ -112,6 +120,8 @@
       "driver",
       "driver-browser",
       "driver-windows",
+      "driver-mac",
+      "driver-linux",
       "calls",
       "watch",
       "config"

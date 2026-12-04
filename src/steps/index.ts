@@ -132,6 +132,7 @@ export {
   closeTestApps,
   desktopTurn,
   focusedApp,
+  makeDriver as desktopDriver,
   notePersonInput,
   setDesktopDriverFactory,
 } from './apps.ts';

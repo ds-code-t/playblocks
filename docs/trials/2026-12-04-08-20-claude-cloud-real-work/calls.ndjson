@@ -1,0 +1,39 @@
+{"at":1796372399935,"op":"trial.start","surface":"cli","actor":"agent","ms":486,"bytes":154,"ok":true,"call":"trial start --agent claude-cloud --script real-work"}
+{"at":1796372405251,"op":"parse","surface":"cli","actor":"agent","ms":587,"bytes":437,"ok":true,"call":"parse click the \"Billing\" Tab, then ensure the \"Billing panel\" Text is visible"}
+{"at":1796372410953,"op":"test","surface":"cli","actor":"agent","ms":4439,"bytes":163,"ok":true,"call":"test tests/90-trial-claude.spec.ts"}
+{"at":1796372418726,"op":"test","surface":"cli","actor":"agent","ms":9254,"bytes":289,"ok":false,"err":{"code":"E_ASSERT","msg":"1 failed, 0 passed: 90-trial-claude.spec.ts:8 trial: tabs, details, modal and disabled states: Error: expect(locator).toHaveValue(expected) failed"},"call":"test tests/90-trial-claude.spec.ts"}
+{"at":1796372432848,"op":"triage","surface":"cli","actor":"agent","ms":518,"bytes":798,"ok":true,"call":"triage trial: tabs, details, modal and disabled states"}
+{"at":1796372433627,"op":"records.list","surface":"cli","actor":"agent","ms":520,"bytes":621,"ok":true,"call":"records list --limit 3"}
+{"at":1796372437048,"op":"records.diagnosis","surface":"cli","actor":"agent","ms":483,"bytes":806,"ok":true,"call":"records diagnosis 20261204-012020-cb0b/trial-tabs-details-modal-and-disabled-st-6e69ebdd-r0"}
+{"at":1796372437788,"op":"records.show.20261204-012020-cb0b/trial-tabs-details-modal-and-disabled-st-6e69ebdd-r0","surface":"cli","actor":"agent","ms":447,"bytes":319,"ok":false,"err":{"code":"E_UNKNOWN_OP","msg":"unknown operation \"records.show.20261204-012020-cb0b/trial-tabs-details-modal-and-disabled-st-6e69ebdd-r0\""},"call":"records show 20261204-012020-cb0b/trial-tabs-details-modal-and-disabled-st-6e69ebdd-r0 --budget 3000"}
+{"at":1796372440803,"op":"ops","surface":"cli","actor":"agent","ms":590,"bytes":28975,"ok":true,"call":"ops"}
+{"at":1796372444121,"op":"ops","surface":"cli","actor":"agent","ms":489,"bytes":3585,"ok":true,"call":"ops --fields op"}
+{"at":1796372444873,"op":"ops","surface":"cli","actor":"agent","ms":503,"bytes":28975,"ok":true,"call":"ops"}
+{"at":1796372450170,"op":"agents.guide","surface":"cli","actor":"agent","ms":459,"bytes":1537,"ok":true,"call":"agents guide trials"}
+{"at":1796372450886,"op":"agents.guide","surface":"cli","actor":"agent","ms":552,"bytes":24526,"ok":true,"call":"agents guide operations"}
+{"at":1796372451714,"op":"records.errors","surface":"cli","actor":"agent","ms":472,"bytes":275,"ok":true,"call":"records errors --limit 3"}
+{"at":1796372452456,"op":"records.open","surface":"cli","actor":"agent","ms":456,"bytes":1205,"ok":true,"call":"records open 20261204-012020-cb0b/trial-tabs-details-modal-and-disabled-st-6e69ebdd-r0 --budget 2500"}
+{"at":1796372453166,"op":"runs.log","surface":"cli","actor":"agent","ms":499,"bytes":148,"ok":false,"err":{"code":"E_INPUT","msg":"unknown parameter \"lines\""},"call":"runs log 20261204-012020-cb0b/trial-tabs-details-modal-and-disabled-st-6e69ebdd-r0 --lines 30"}
+{"at":1796372457708,"op":"diagnose","surface":"cli","actor":"agent","ms":666,"bytes":153,"ok":false,"err":{"code":"E_STATE","msg":"no session is running"},"call":"diagnose"}
+{"at":1796372458621,"op":"dashboard","surface":"cli","actor":"agent","ms":42,"bytes":110,"ok":false,"err":{"code":"E_INPUT","msg":"unknown parameter \"arg0\""},"call":"dashboard query --limit 3"}
+{"at":1796372462120,"op":"dashboard.query","surface":"cli","actor":"agent","ms":511,"bytes":563,"ok":true,"call":"dashboard.query --limit 3"}
+{"at":1796372462915,"op":"dashboard.build","surface":"cli","actor":"agent","ms":593,"bytes":180,"ok":true,"call":"dashboard.build"}
+{"at":1796372468989,"op":"test","surface":"cli","actor":"agent","ms":9143,"bytes":282,"ok":false,"err":{"code":"E_ASSERT","msg":"1 failed, 0 passed: 90-trial-claude.spec.ts:8 trial: tabs, details, modal and disabled states: Error: expect(locator).toBeDisabled() failed"},"call":"test tests/90-trial-claude.spec.ts"}
+{"at":1796372478454,"op":"records.list","surface":"cli","actor":"agent","ms":486,"bytes":142,"ok":true,"call":"records list --limit 1 --fields id"}
+{"at":1796372479216,"op":"records.diagnosis","surface":"cli","actor":"agent","ms":525,"bytes":824,"ok":true,"call":"records diagnosis 20261204-012110-58eb/trial-tabs-details-modal-and-disabled-st-6e69ebdd-r0"}
+{"at":1796372483444,"op":"test","surface":"cli","actor":"agent","ms":4521,"bytes":163,"ok":true,"call":"test tests/90-trial-claude.spec.ts"}
+{"at":1796372492475,"op":"triage","surface":"cli","actor":"agent","ms":493,"bytes":775,"ok":true,"call":"triage toBeDisabled"}
+{"at":1796372493247,"op":"phrases","surface":"cli","actor":"agent","ms":467,"bytes":9104,"ok":true,"call":"phrases"}
+{"at":1796372494021,"op":"phrases","surface":"cli","actor":"agent","ms":506,"bytes":226,"ok":true,"call":"phrases --limit 3"}
+{"at":1796372494777,"op":"check","surface":"cli","actor":"agent","ms":4845,"bytes":4382,"ok":true,"call":"check"}
+{"at":1796372499943,"op":"doctor","surface":"cli","actor":"agent","ms":453,"bytes":246,"ok":true,"call":"doctor"}
+{"at":1796372504715,"op":"check","surface":"cli","actor":"agent","ms":825,"bytes":44,"ok":true,"call":"check tests/90-trial-claude.spec.ts"}
+{"at":1796372505812,"op":"check","surface":"cli","actor":"agent","ms":4742,"bytes":4382,"ok":true,"call":"check"}
+{"at":1796372511954,"op":"session.start","surface":"cli","actor":"agent","ms":551,"bytes":111,"ok":true,"call":"session start http://127.0.0.1:4791/kitchen.html"}
+{"at":1796372512796,"op":"find","surface":"cli","actor":"agent","ms":141,"bytes":42,"ok":true,"call":"find the \"Archived\" Button"}
+{"at":1796372513227,"op":"find.explain","surface":"cli","actor":"agent","ms":87,"bytes":354,"ok":true,"call":"find.explain the \"Archived\" Button"}
+{"at":1796372516777,"op":"find","surface":"cli","actor":"agent","ms":119,"bytes":66,"ok":true,"call":"find the \"Archive\" Button"}
+{"at":1796372517267,"op":"snap","surface":"cli","actor":"agent","ms":104,"bytes":1483,"ok":true,"call":"snap --budget 1500"}
+{"at":1796372517676,"op":"step","surface":"cli","actor":"agent","ms":5228,"bytes":191,"ok":false,"err":{"code":"E_ASSERT","msg":"expected the \"Account id\" Textbox to be value \"A-78\", but it has value \"A-77\" and is visible, readonly"},"call":"step ensure the \"Account id\" Textbox has value \"A-78\""}
+{"at":1796372523190,"op":"session.stop","surface":"cli","actor":"agent","ms":133,"bytes":66,"ok":true,"call":"session stop"}
+{"at":1796372542516,"op":"trial.report","surface":"cli","actor":"agent","ms":457,"bytes":113,"ok":true,"call":"trial report --answers {\n  \"cold\": true,\n  \"missing\": [\n    \"Failure output from a test run (test's err.msg, records_diagnosis, records_open) never shows the expected or the actual value or that the e"}

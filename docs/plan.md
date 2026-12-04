@@ -647,11 +647,12 @@ Sentences on any driver from the Library (`src/steps/ondriver.ts`); apps as enti
 ### Phase 63: Agent field trials (done 2026-12-04)
 `trial init` (the kit: `trials/README.md` with the three scripts, `trials/report.schema.json`), `trial start --agent --script`, `trial report --answers`, `trial stop`, `trial list`; every CLI and MCP call logged while a trial runs; the report (fixed JSON plus a page: time to the first useful action, dead ends with the exact call and reply, per-tool time and size with slow and wordy flagged, channel round trips, the agent's own words); the dashboard's Trials page; the person-side input path (`--as person`, `mcp --person`: human-mode tools whose input the Workbench takes as the person's). Tests: `src/record-tools/trial.test.ts`, `trial.e2e.ts`, the Workbench e2e.
 
-### Phase 64: Mac, Linux, and polish
+### Phase 64: Mac, Linux, and polish (Mac and Linux done 2026-12-04; polish below)
+One desktop driver over three accessibility APIs: Windows (UI Automation), Mac (`src/driver-mac`: JavaScript for Automation through System Events, Core Graphics input) and Linux (`src/driver-linux`: AT-SPI through a Python helper, X11 input). Each platform's tree is mapped into the one shape the driver reads; apps as contexts and the Workbench's desktop sessions pick the platform's backend. Linux runs on real apps in CI (`linux-desktop` job: gedit on a virtual display); the Mac backend is checked on recorded trees and waits for a real Mac. Instructions: `docs/desktop-mac.md`, `docs/desktop-linux.md`. The first field trial's findings were fixed where they were plain bugs (`docs/trials/`).
 
 ## Tech debt
 
-- Mac and Linux desktop drivers brought to 100% (Dan, 2026-12-04): backends, the full desktop regression and CI on both; Windows comes first and is the only desktop platform tested to 100% for now. Missing equivalents on a platform (Linux especially) are accepted and listed.
+- Mac and Linux desktop drivers brought to 100% (Dan, 2026-12-04): the backends are built (Phase 64); still to do: the Mac backend's first run on a real Mac, the full desktop regression on both (a Mac and a Linux test app like the WinForms one), Wayland, paste on both, and CI on a Mac. Windows is the only desktop platform tested to 100% for now. Missing equivalents on a platform are accepted and listed in `docs/desktop-mac.md` and `docs/desktop-linux.md`.
 
 - Two packages when PlayBlocks is published (Dan, 2026-12-03): one codebase, a small core (steps, data, runner) and full PlayBlocks wrapping it with the Workbench, AI tools and Lighthouse.
 

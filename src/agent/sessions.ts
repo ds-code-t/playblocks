@@ -119,8 +119,9 @@ export class SessionManager {
 
   /** Start a desktop session on a Windows app or window. */
   async startDesktop(target: { app?: string; window?: string; pid?: number }): Promise<Session> {
-    const { WindowsDriver, defaultBackend } = await import('../driver-windows/index.ts');
-    const driver = await new WindowsDriver(defaultBackend(), target).attach();
+    // Windows, Mac or Linux: the platform's accessibility API behind one desktop driver (Phase 64).
+    const { desktopDriver } = await import('../steps/index.ts');
+    const driver = await desktopDriver(target);
     return this.adopt(driver);
   }
 

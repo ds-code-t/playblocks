@@ -33,7 +33,7 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 | G18 | Event listeners of the failing element in the diagnosis | build review Phase 57 | built: Phase 61 (`diagnosis/listeners.json`: the element, its ancestors and the window, with each handler and where it is defined; a failed app phrase attaches the app's outline and window) |
 | G19 | Playwright's own trace set per failure-recording level | build review Phase 57 | not possible from inside a test (the runner's option); stays as the config sets it, listed for Dan |
 | G20 | Publishing the dashboard to GitHub Pages | plan Phase 9 | needs Dan (publishing needs his explicit approval) |
-| G21 | Mac and Linux desktop drivers | design; plan "Later" | tech debt (designed; built after Windows if time allows: Phase 64) |
+| G21 | Mac and Linux desktop drivers | design; plan "Later" | tech debt: Phase 64 built both (Linux tested on real apps in CI; Mac checked on recorded trees only, its first real run is attended); their full regression and CI on a Mac stay tech debt |
 | G22 | Overlays on desktop apps through a transparent window | design | not locked |
 | G23 | Expressions beyond plain JSONata, get-and-save chaining, calls 39, 47, 56 and 57, pickleball's data-table steps | plan Phases 26 to 30; AGENTS.md | not locked (still open with Dan) |
 | G24 | WSDL-generated SOAP calls; GraphQL, gRPC and queue adapters | design | not locked |

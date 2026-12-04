@@ -1,4 +1,4 @@
-// Copy non-TypeScript assets (src/**/site/*) into dist after tsc.
+// Copy non-TypeScript assets (src/**/site/*, desktop helper scripts) into dist after tsc.
 import { cpSync, existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -9,6 +9,11 @@ const DIST = join(import.meta.dirname, '..', 'dist');
 function walk(dir: string): void {
   for (const n of readdirSync(dir)) {
     const p = join(dir, n);
+    // Desktop helper scripts (Phase 64: driver-linux/helper.py, driver-mac/helper.jxa) ship as they are.
+    if (!statSync(p).isDirectory() && /\.(py|jxa)$/.test(n)) {
+      cpSync(p, join(DIST, relative(SRC, p)));
+      continue;
+    }
     if (!statSync(p).isDirectory() || n === 'fixtures') continue;
     if (n === 'site') cpSync(p, join(DIST, relative(SRC, p)), { recursive: true });
     else walk(p);

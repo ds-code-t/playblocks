@@ -60,15 +60,30 @@ function stateOf(info: TestInfo | undefined): AppState {
   return s;
 }
 
-/** Programs for the apps every Windows machine has, by the name a person uses. */
-export const BUILT_IN_PROGRAMS: Record<string, string> = {
-  notepad: 'notepad.exe',
-  calculator: 'calc.exe',
-  paint: 'mspaint.exe',
-  wordpad: 'write.exe',
-  'command prompt': 'cmd.exe',
-  powershell: 'powershell.exe',
-  'character map': 'charmap.exe',
+/** Programs for the apps every machine has, by the name a person uses, per platform. */
+export const BUILT_IN_PROGRAMS: Record<string, Record<string, string>> = {
+  win32: {
+    notepad: 'notepad.exe',
+    calculator: 'calc.exe',
+    paint: 'mspaint.exe',
+    wordpad: 'write.exe',
+    'command prompt': 'cmd.exe',
+    powershell: 'powershell.exe',
+    'character map': 'charmap.exe',
+  },
+  darwin: {
+    notepad: 'TextEdit',
+    textedit: 'TextEdit',
+    calculator: 'Calculator',
+    terminal: 'Terminal',
+    finder: 'Finder',
+  },
+  linux: {
+    notepad: 'gedit',
+    'text editor': 'gedit',
+    calculator: 'gnome-calculator',
+    terminal: 'gnome-terminal',
+  },
 };
 
 export interface DesktopTarget {
@@ -86,14 +101,22 @@ export function setDesktopDriverFactory(f: DriverFactory | undefined): void {
   factory = f;
 }
 
-async function makeDriver(t: DesktopTarget): Promise<Driver & { pid?: number }> {
+/** A desktop driver attached to an app's window, on this platform's accessibility API. */
+export async function makeDriver(t: DesktopTarget): Promise<Driver & { pid?: number }> {
   if (factory) return factory(t);
-  if (process.platform !== 'win32' && !process.env.PLAYBLOCKS_UIA_FIXTURE)
-    throw new PbError('E_UNSUPPORTED', `desktop apps run on Windows for now (this is ${process.platform})`, {
-      fix: 'run this test on a Windows machine; Mac and Linux are in the plan (docs/plan.md, tech debt)',
-    });
   const { WindowsDriver, defaultBackend } = await import('../driver-windows/index.ts');
-  return new WindowsDriver(defaultBackend(), t).attach();
+  if (process.env.PLAYBLOCKS_UIA_FIXTURE) return new WindowsDriver(defaultBackend(), t).attach();
+  // One desktop driver; the backend is the platform's accessibility API (Phase 64).
+  if (process.platform === 'win32') return new WindowsDriver(defaultBackend(), t).attach();
+  if (process.platform === 'darwin') {
+    const { jxaBackend } = await import('../driver-mac/index.ts');
+    return new WindowsDriver(jxaBackend(), t).attach();
+  }
+  if (process.platform === 'linux') {
+    const { atspiBackend } = await import('../driver-linux/index.ts');
+    return new WindowsDriver(atspiBackend(), t).attach();
+  }
+  throw new PbError('E_UNSUPPORTED', `desktop apps do not run on ${process.platform}`);
 }
 
 // ---------- taking turns ----------
@@ -238,7 +261,7 @@ export async function openApp(
   info: TestInfo | undefined,
   o: { name: string; program?: string; window?: string; by: string; step?: string; cwd: string },
 ): Promise<App> {
-  let program = o.program ?? BUILT_IN_PROGRAMS[o.name.toLowerCase()] ?? o.name;
+  let program = o.program ?? BUILT_IN_PROGRAMS[process.platform]?.[o.name.toLowerCase()] ?? o.name;
   // A path in the project (apps/TestApp.exe) is read from the project folder.
   if (/[\\/]/.test(program) && !isAbsolute(program)) program = resolvePath(o.cwd, program);
   const app = await adopt(

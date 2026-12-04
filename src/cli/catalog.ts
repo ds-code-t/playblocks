@@ -78,6 +78,7 @@ export const PREFIX_OWNER: Record<string, string> = {
   mcp: 'mcp',
   dashboard: 'dashboard',
   xref: 'dashboard',
+  entities: 'dashboard',
   overlap: 'dashboard',
   workbench: 'workbench',
   parse: 'steps',

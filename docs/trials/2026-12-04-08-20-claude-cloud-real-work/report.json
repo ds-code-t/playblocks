@@ -1,0 +1,414 @@
+{
+ "version": 1,
+ "trial": {
+  "id": "2026-12-04-08-20-claude-cloud-real-work",
+  "agent": "claude-cloud",
+  "script": "real-work",
+  "startedAt": "2026-12-04T08:20:00.420Z",
+  "endedAt": "2026-12-04T08:22:23.714Z",
+  "cold": true
+ },
+ "orientation": {
+  "msToFirstUseful": 10533,
+  "callsBefore": 2,
+  "charsReadBefore": 591,
+  "firstUseful": "test tests/90-trial-claude.spec.ts"
+ },
+ "deadEnds": [
+  {
+   "at": 1796372418726,
+   "kind": "error",
+   "call": "test tests/90-trial-claude.spec.ts",
+   "reply": "E_ASSERT: 1 failed, 0 passed: 90-trial-claude.spec.ts:8 trial: tabs, details, modal and disabled states: Error: expect(locator).toHaveValue(expected) failed"
+  },
+  {
+   "at": 1796372437788,
+   "kind": "error",
+   "call": "records show 20261204-012020-cb0b/trial-tabs-details-modal-and-disabled-st-6e69ebdd-r0 --budget 3000",
+   "reply": "E_UNKNOWN_OP: unknown operation \"records.show.20261204-012020-cb0b/trial-tabs-details-modal-and-disabled-st-6e69ebdd-r0\""
+  },
+  {
+   "at": 1796372440803,
+   "kind": "wordy",
+   "call": "ops",
+   "reply": "28975 characters"
+  },
+  {
+   "at": 1796372444873,
+   "kind": "wordy",
+   "call": "ops",
+   "reply": "28975 characters"
+  },
+  {
+   "at": 1796372450886,
+   "kind": "wordy",
+   "call": "agents guide operations",
+   "reply": "24526 characters"
+  },
+  {
+   "at": 1796372453166,
+   "kind": "error",
+   "call": "runs log 20261204-012020-cb0b/trial-tabs-details-modal-and-disabled-st-6e69ebdd-r0 --lines 30",
+   "reply": "E_INPUT: unknown parameter \"lines\""
+  },
+  {
+   "at": 1796372457708,
+   "kind": "error",
+   "call": "diagnose",
+   "reply": "E_STATE: no session is running"
+  },
+  {
+   "at": 1796372458621,
+   "kind": "error",
+   "call": "dashboard query --limit 3",
+   "reply": "E_INPUT: unknown parameter \"arg0\""
+  },
+  {
+   "at": 1796372468989,
+   "kind": "error",
+   "call": "test tests/90-trial-claude.spec.ts",
+   "reply": "E_ASSERT: 1 failed, 0 passed: 90-trial-claude.spec.ts:8 trial: tabs, details, modal and disabled states: Error: expect(locator).toBeDisabled() failed"
+  },
+  {
+   "at": 1796372468989,
+   "kind": "retry",
+   "call": "test tests/90-trial-claude.spec.ts"
+  },
+  {
+   "at": 1796372483444,
+   "kind": "retry",
+   "call": "test tests/90-trial-claude.spec.ts"
+  },
+  {
+   "at": 1796372517676,
+   "kind": "error",
+   "call": "step ensure the \"Account id\" Textbox has value \"A-78\"",
+   "reply": "E_ASSERT: expected the \"Account id\" Textbox to be value \"A-78\", but it has value \"A-77\" and is visible, readonly"
+  }
+ ],
+ "tools": [
+  {
+   "op": "test",
+   "calls": 4,
+   "msTotal": 27357,
+   "msAvg": 6839,
+   "charsMax": 289,
+   "errors": 2,
+   "slow": true,
+   "wordy": false
+  },
+  {
+   "op": "check",
+   "calls": 3,
+   "msTotal": 10412,
+   "msAvg": 3471,
+   "charsMax": 4382,
+   "errors": 0,
+   "slow": true,
+   "wordy": false
+  },
+  {
+   "op": "step",
+   "calls": 1,
+   "msTotal": 5228,
+   "msAvg": 5228,
+   "charsMax": 191,
+   "errors": 1,
+   "slow": true,
+   "wordy": false
+  },
+  {
+   "op": "ops",
+   "calls": 3,
+   "msTotal": 1582,
+   "msAvg": 527,
+   "charsMax": 28975,
+   "errors": 0,
+   "slow": false,
+   "wordy": true
+  },
+  {
+   "op": "triage",
+   "calls": 2,
+   "msTotal": 1011,
+   "msAvg": 506,
+   "charsMax": 798,
+   "errors": 0,
+   "slow": false,
+   "wordy": false
+  },
+  {
+   "op": "agents.guide",
+   "calls": 2,
+   "msTotal": 1011,
+   "msAvg": 506,
+   "charsMax": 24526,
+   "errors": 0,
+   "slow": false,
+   "wordy": true
+  },
+  {
+   "op": "records.diagnosis",
+   "calls": 2,
+   "msTotal": 1008,
+   "msAvg": 504,
+   "charsMax": 824,
+   "errors": 0,
+   "slow": false,
+   "wordy": false
+  },
+  {
+   "op": "records.list",
+   "calls": 2,
+   "msTotal": 1006,
+   "msAvg": 503,
+   "charsMax": 621,
+   "errors": 0,
+   "slow": false,
+   "wordy": false
+  },
+  {
+   "op": "phrases",
+   "calls": 2,
+   "msTotal": 973,
+   "msAvg": 487,
+   "charsMax": 9104,
+   "errors": 0,
+   "slow": false,
+   "wordy": false
+  },
+  {
+   "op": "diagnose",
+   "calls": 1,
+   "msTotal": 666,
+   "msAvg": 666,
+   "charsMax": 153,
+   "errors": 1,
+   "slow": false,
+   "wordy": false
+  },
+  {
+   "op": "dashboard.build",
+   "calls": 1,
+   "msTotal": 593,
+   "msAvg": 593,
+   "charsMax": 180,
+   "errors": 0,
+   "slow": false,
+   "wordy": false
+  },
+  {
+   "op": "parse",
+   "calls": 1,
+   "msTotal": 587,
+   "msAvg": 587,
+   "charsMax": 437,
+   "errors": 0,
+   "slow": false,
+   "wordy": false
+  },
+  {
+   "op": "session.start",
+   "calls": 1,
+   "msTotal": 551,
+   "msAvg": 551,
+   "charsMax": 111,
+   "errors": 0,
+   "slow": false,
+   "wordy": false
+  },
+  {
+   "op": "dashboard.query",
+   "calls": 1,
+   "msTotal": 511,
+   "msAvg": 511,
+   "charsMax": 563,
+   "errors": 0,
+   "slow": false,
+   "wordy": false
+  },
+  {
+   "op": "runs.log",
+   "calls": 1,
+   "msTotal": 499,
+   "msAvg": 499,
+   "charsMax": 148,
+   "errors": 1,
+   "slow": false,
+   "wordy": false
+  },
+  {
+   "op": "trial.start",
+   "calls": 1,
+   "msTotal": 486,
+   "msAvg": 486,
+   "charsMax": 154,
+   "errors": 0,
+   "slow": false,
+   "wordy": false
+  },
+  {
+   "op": "records.errors",
+   "calls": 1,
+   "msTotal": 472,
+   "msAvg": 472,
+   "charsMax": 275,
+   "errors": 0,
+   "slow": false,
+   "wordy": false
+  },
+  {
+   "op": "trial.report",
+   "calls": 1,
+   "msTotal": 457,
+   "msAvg": 457,
+   "charsMax": 113,
+   "errors": 0,
+   "slow": false,
+   "wordy": false
+  },
+  {
+   "op": "records.open",
+   "calls": 1,
+   "msTotal": 456,
+   "msAvg": 456,
+   "charsMax": 1205,
+   "errors": 0,
+   "slow": false,
+   "wordy": false
+  },
+  {
+   "op": "doctor",
+   "calls": 1,
+   "msTotal": 453,
+   "msAvg": 453,
+   "charsMax": 246,
+   "errors": 0,
+   "slow": false,
+   "wordy": false
+  },
+  {
+   "op": "records.show.20261204-012020-cb0b/trial-tabs-details-modal-and-disabled-st-6e69ebdd-r0",
+   "calls": 1,
+   "msTotal": 447,
+   "msAvg": 447,
+   "charsMax": 319,
+   "errors": 1,
+   "slow": false,
+   "wordy": false
+  },
+  {
+   "op": "find",
+   "calls": 2,
+   "msTotal": 260,
+   "msAvg": 130,
+   "charsMax": 66,
+   "errors": 0,
+   "slow": false,
+   "wordy": false
+  },
+  {
+   "op": "session.stop",
+   "calls": 1,
+   "msTotal": 133,
+   "msAvg": 133,
+   "charsMax": 66,
+   "errors": 0,
+   "slow": false,
+   "wordy": false
+  },
+  {
+   "op": "snap",
+   "calls": 1,
+   "msTotal": 104,
+   "msAvg": 104,
+   "charsMax": 1483,
+   "errors": 0,
+   "slow": false,
+   "wordy": false
+  },
+  {
+   "op": "find.explain",
+   "calls": 1,
+   "msTotal": 87,
+   "msAvg": 87,
+   "charsMax": 354,
+   "errors": 0,
+   "slow": false,
+   "wordy": false
+  },
+  {
+   "op": "dashboard",
+   "calls": 1,
+   "msTotal": 42,
+   "msAvg": 42,
+   "charsMax": 110,
+   "errors": 1,
+   "slow": false,
+   "wordy": false
+  }
+ ],
+ "channels": {
+  "roundTrips": [],
+  "medianMs": null
+ },
+ "totals": {
+  "calls": 39,
+  "errors": 7,
+  "ms": 56392,
+  "chars": 116815,
+  "personCalls": 0
+ },
+ "words": {
+  "cold": true,
+  "missing": [
+   "Failure output from a test run (test's err.msg, records_diagnosis, records_open) never shows the expected or the actual value or that the element was not found. For has value \"A-78\" I got only 'expect(locator).toHaveValue(expected) failed'. The real value (\"A-77\") was only in last-run.json, wrapped in ANSI codes. The interactive `step` op gives exactly the right message ('expected ... \"A-78\", but it has value \"A-77\" and is visible, readonly'); runs and diagnosis should reuse it.",
+   "A misspelled element ('the \"Archived\" Button') fails as 'toBeDisabled() failed' after a 5 s timeout, with no 'no element matched' and no near-miss suggestion (\"Archive\"). find and find.explain also return [] / '121 -> 0' with no close matches.",
+   "test's err for a failure names neither the failing sentence nor the record id. I had to run records list and then records open or records diagnosis to see which step failed.",
+   "The guide README lists the chapters 'trials' and 'operations', but node_modules/playblocks/guide/ has no trials.md or operations.md. They exist only through `agents guide <chapter>`.",
+   "Triage's 'the test changed' verdict names no changed line or diff (no git here). Saying 'line 15 changed: A-77 -> A-78' would close the loop."
+  ],
+  "unclear": [
+   "The README says the CLI takes `<op words>` with spaces ('records list'), but 'dashboard query' fails with 'unknown parameter arg0' because 'dashboard' is also an op. Only 'dashboard.query' works.",
+   "The README says --lines keeps replies small, but `runs log` rejects --lines ('unknown parameter').",
+   "parse shows \"exact\":true for a plain \"double-quoted\" target, but the writing chapter says double quotes mean a normal match and backticks mean exact.",
+   "records_diagnosis says 'the person did last:' for a headless automated run, with no person involved. It should say 'the page saw' or 'actions'.",
+   "Which run the dashboard shows: dashboard.build writes a playblocks-dashboard/ folder into the project root without saying so in the guide. The guide does not say whether to build, serve or query when there is no browser."
+  ],
+  "shorter": [
+   "`ops` is about 29 KB. A default of names plus a one-line summary, with --fields op hinted in the guide, would be enough.",
+   "records_diagnosis includes a favicon.ico 404 console error on every run. Filter out known-noise resources.",
+   "Merge `records open` and `records diagnosis`: I needed the step list from one and the console and actions from the other."
+  ],
+  "wished": [
+   {
+    "tool": "test --explain (or failures[] in the test reply with sentence, expected, actual, record id, and the closest element)",
+    "why": "One call instead of test -> records list -> records open/diagnosis -> grep last-run.json",
+    "savesSeconds": 60
+   },
+   {
+    "tool": "find --near / 'did you mean' on zero matches",
+    "why": "Misspelled names are the most common failure when writing sentences",
+    "savesSeconds": 30
+   },
+   {
+    "tool": "check <file> mentioned in the guide's writing table (it works, but I found it by guessing)",
+    "why": "Checking the whole project lists 19 unrelated problems in other specs",
+    "savesSeconds": 10
+   },
+   {
+    "tool": "triage --diff showing the changed sentence between the last pass and the first failure",
+    "why": "Turns the 'the test changed' verdict into the fix",
+    "savesSeconds": 20
+   }
+  ],
+  "sluggish": [
+   "A failed assertion always waits the full 5 s before failing, which makes a broken run take about 9 s against about 4.7 s for a pass. Fine, but a hint that the target matched nothing could fail faster.",
+   "`check` over the whole project takes about 5 s. Everything else replied in under 1 s, which is very good.",
+   "dashboard.query and dashboard.build print a Node 'SQLite is experimental' warning to stderr on every call."
+  ],
+  "orientation": 2,
+  "score": 4,
+  "notes": "Real-work loop: parse -> write -> test (passed first try, 4.7 s) -> broke a value, then an element name -> triage, records diagnosis/open/errors, dashboard.query/build -> fixed -> green. The sentence language was easy to write from writing.md plus the existing kitchen spec. Writing and running felt excellent. The weakest link is failure reporting from test runs: the interactive `step` op already produces the ideal message, but test runs do not show it. Also tried: doctor, phrases --limit, check <file>, session start/snap/find/find.explain/step, agents guide trials/operations, ops."
+ }
+}

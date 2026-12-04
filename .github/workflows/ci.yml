@@ -42,6 +42,25 @@ jobs:
       - run: node dist/cli/bin.js doctor
       - run: npm run test:e2e
 
+  # The Linux desktop backend on real apps (Phase 64): gedit through AT-SPI on a virtual display
+  # with its own accessibility bus.
+  linux-desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb dbus-x11 at-spi2-core gir1.2-atspi-2.0 python3-gi gedit xdotool imagemagick
+      - run: npm ci
+      - run: npx playwright install chromium
+      - run: npm run build
+      - name: Desktop tests on a virtual display
+        run: |
+          xvfb-run -a dbus-run-session -- bash -c '/usr/libexec/at-spi-bus-launcher --launch-immediately & sleep 1; node --test --test-concurrency=1 --test-force-exit src/driver-linux/linux.e2e.ts'
+
   # The same checks on Windows (one Node version keeps CI minutes low). The runner's Git has
   # core.autocrlf=true, so this job also proves that .gitattributes keeps text files LF; its TEMP
   # path holds an 8.3 short name (RUNNER~1), and it uses the preinstalled Chrome like the Ubuntu jobs.

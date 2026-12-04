@@ -20,8 +20,10 @@ export const GLOBAL_FLAGS = [
   'input',
   // Act as the person: an agent playing the person in a field trial (human-mode tools).
   'as',
+  // The envelope as key=value lines (main.ts), for every op.
+  'lines',
 ];
-const GLOBAL_BOOL = new Set(['verbose', 'pretty']);
+const GLOBAL_BOOL = new Set(['verbose', 'pretty', 'lines']);
 
 /** Split argv into leading words and flags. `params` tells which flags are boolean. */
 export function parseArgs(argv: string[], params: Params = {}): RawArgs {

@@ -517,11 +517,28 @@ export function diagnose(
   const reqs = new Map<number, WatchRow>();
   for (const r of rows) if (r.kind === 'net' && r.sub === 'request') reqs.set(r.id as number, r);
   const errors = rows.filter((r) => r.kind === 'error');
+  // A missing favicon is the browser asking on its own, never the page's fault (field trial
+  // 2026-12-04: it showed in every diagnosis).
+  const favicon = (r: WatchRow) =>
+    /\/favicon\.ico(\?|$)/.test(String(reqs.get(r.id as number)?.url ?? r.url ?? ''));
   const badNet = rows.filter(
-    (r) => r.kind === 'net' && (r.sub === 'failed' || (r.sub === 'response' && Number(r.status) >= 400)),
+    (r) =>
+      r.kind === 'net' &&
+      (r.sub === 'failed' || (r.sub === 'response' && Number(r.status) >= 400)) &&
+      !favicon(r),
+  );
+  const faviconGone = rows.some(
+    (r) => r.kind === 'net' && r.sub === 'response' && Number(r.status) === 404 && favicon(r),
   );
   const consoleBad = rows.filter(
-    (r) => (r.kind === 'console' || r.kind === 'log') && (r.level === 'error' || r.level === 'warn'),
+    (r) =>
+      (r.kind === 'console' || r.kind === 'log') &&
+      (r.level === 'error' || r.level === 'warn') &&
+      !(
+        faviconGone &&
+        /Failed to load resource: .*404/.test(String(r.text)) &&
+        badNet.every((n) => Number(n.status) !== 404)
+      ),
   );
   const input = rows.filter((r) => r.kind === 'input' && r.person).slice(-3);
   const steps = rows.filter((r) => r.kind === 'step').slice(-3);
@@ -547,7 +564,8 @@ export function diagnose(
       lines.push(`  #${c.seq} ${c.level} ${String(c.text).slice(0, 200)}${c.where ? ` @ ${c.where}` : ''}`);
   }
   if (input.length) {
-    lines.push('the person did last:');
+    // In a test run this is the test's own input; in the Workbench, the person's.
+    lines.push('the last input on the page:');
     for (const i of input) lines.push(`  #${i.seq} ${i.sub} ${i.target ?? ''}${i.key ? ` ${i.key}` : ''}`);
   }
   if (steps.length) lines.push(`last steps: ${steps.map((s) => `"${s.title}"`).join(' -> ')}`);

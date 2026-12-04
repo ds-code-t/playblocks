@@ -283,6 +283,17 @@ export class WindowsDriver implements Driver {
   async act(ref: string, a: Action): Promise<void> {
     const b = this.backend;
     if (a.name === 'press' && ref === 'page') return b.keys(a.key ?? 'Enter');
+    // Typing with no element: into whatever has the keyboard focus, as a person types.
+    if (a.name === 'type' && ref === 'page') {
+      if (a.text === undefined)
+        throw new PbError('E_INPUT', 'type needs the text', { fix: 'add --text "..."' });
+      await b.front?.();
+      return b.type(a.text);
+    }
+    if (a.name === 'scroll' && ref === 'page') {
+      const [x, y] = this.#center('n0');
+      return b.wheel(x, y, a.dx ?? 0, a.dy ?? 300);
+    }
     if ((a.name === 'type' || a.name === 'paste') && a.text === undefined)
       throw new PbError('E_INPUT', `${a.name} needs the text`, { fix: 'add --text "..."' });
     const [x, y] = await this.#point(ref);

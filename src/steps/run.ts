@@ -1507,6 +1507,62 @@ function appOpts(ctx: RunCtx): { by: string; step?: string; cwd: string } {
   return { by: currentActor(ctx.ti, ctx.caller), step: data.scope.name, cwd: process.cwd() };
 }
 
+/** Edit distance, for "did you mean". */
+function distance(a: string, b: string): number {
+  const d = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = d[0];
+    d[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cur = d[j];
+      d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+  }
+  return d[b.length];
+}
+
+/** Close names on the page for a description that matched nothing, added to the error. */
+async function suggestNames(e: Error, a: StepAction, ctx: RunCtx): Promise<void> {
+  const t = a.target;
+  if (!t || 'it' in t || !t.text || !ctx.page || ctx.page.isClosed()) return;
+  if (!/element\(s\) not found|not found|nothing matches|to be visible|Timeout/i.test(e.message)) return;
+  if (/did you mean/.test(e.message)) return;
+  const want = t.text.toLowerCase();
+  const names = (await ctx.page.evaluate(() => {
+    const out = new Set<string>();
+    const add = (s: string | null | undefined) => {
+      const v = (s ?? '').replace(/\s+/g, ' ').trim();
+      if (v && v.length <= 80) out.add(v);
+    };
+    for (const el of Array.from(
+      document.querySelectorAll(
+        'button, a, label, h1, h2, h3, h4, [role], input, select, textarea, summary, legend, th, option',
+      ),
+    )) {
+      add(el.getAttribute('aria-label'));
+      add(el.getAttribute('placeholder'));
+      add(el.getAttribute('title'));
+      if (!['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName)) add(el.textContent);
+    }
+    return [...out];
+  })) as string[];
+  const close = names
+    .map((n) => ({ n, d: distance(want, n.toLowerCase()) }))
+    .filter(
+      ({ n, d }) =>
+        n.toLowerCase() !== want &&
+        (d <= Math.max(2, Math.floor(want.length / 3)) ||
+          n.toLowerCase().includes(want) ||
+          want.includes(n.toLowerCase())),
+    )
+    .sort((x, y) => x.d - y.d)
+    .slice(0, 3)
+    .map(({ n }) => `"${n}"`);
+  if (close.length)
+    e.message = `${e.message}\nDid you mean ${close.join(' or ')}? Nothing on the page is named "${t.text}".`;
+}
+
 /** Verbs a phrase can do inside a desktop app (anything else goes to the browser, or is an error). */
 function actsInApp(a: StepAction): boolean {
   switch (a.verb) {
@@ -1675,6 +1731,9 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
       setIt(undefined);
       // The element the phrase was acting on: what listens to it (G18), when the recording is on.
       if (ctx.acted) await noteFailingElement(ctx.ti, ctx.page, ctx.acted);
+      // Nothing matched the description: name what is there with a close name (field trial,
+      // 2026-12-04: a misspelt "Archived" failed only as "toBeDisabled() failed").
+      await suggestNames(e as Error, a, ctx).catch(() => {});
       // Hooks after a failed phrase still run (a hook may want the failure); the phrase's own error wins.
       await runHooks(
         'afterPhrase',
@@ -2364,7 +2423,9 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     // Waiting on a step's status needs no page.
     !(a.verb === 'wait' && a.stepState) &&
     // A value check compares two values; it needs no page.
-    !(a.verb === 'assert' && a.expect === 'compare')
+    !(a.verb === 'assert' && a.expect === 'compare') &&
+    // Closing a desktop app needs no browser either.
+    !(a.verb === 'close' && a.kind === 'app')
   )
     throw new PbError('E_STATE', 'there is no browser to act in', {
       fix: "start with 'open a new Browser' or a navigate step, or use the page fixture ({ page })",

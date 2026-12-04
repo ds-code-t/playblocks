@@ -16,6 +16,7 @@ const SITE_FILES = [
   'app.js',
   'services.js',
   'trials.js',
+  'entities.js',
   'style.css',
   'vendor/lit.js',
 ];

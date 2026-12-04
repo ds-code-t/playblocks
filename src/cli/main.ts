@@ -69,7 +69,10 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
   try {
     const words = pre.words.length ? pre.words : ['ops'];
     const man = registry || io.env.PLAYBLOCKS_IN_HOST ? null : readManifest();
-    const fast = man ? matchOp(words, (n) => man.get(n)?.host === 'session') : null;
+    // The longest op name that matches wins ("dashboard query" is dashboard.query, not "dashboard"
+    // with an argument: field trial 2026-12-04); only a session op takes the fast path.
+    const longest = man ? matchOp(words, (n) => man.has(n)) : null;
+    const fast = longest && man!.get(longest.name)?.host === 'session' ? longest : null;
     const reg = fast ? undefined : (registry ?? (await loadRegistry(pre.words)));
     const m = fast ?? matchOp(words, (n) => reg!.has(n));
     if (!m) reg!.get(words.join('.')); // throws E_UNKNOWN_OP with candidates

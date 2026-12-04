@@ -114,6 +114,10 @@ export function triage(cwd: string, target: string): Triage {
   };
   const atPass = src(lastPass);
   const atFail = src(firstFail);
+  const raw = (r: RunRecord | undefined) => {
+    const s = r && specOf(results, r);
+    return (s ? testSource(s, title) : undefined) ?? '';
+  };
   const atNow = now ? norm(testSource(now, title)) : undefined;
   if (lastPass && atPass && atFail) {
     if (atPass === atFail)
@@ -121,6 +125,8 @@ export function triage(cwd: string, target: string): Triage {
     else {
       changed = true;
       lines.push('Not the same test: its code changed between the last pass and the first failure.');
+      // Which lines (field trial 2026-12-04: the verdict named no line).
+      lines.push(...changedLines(raw(lastPass), raw(firstFail)).map((l) => `  ${l}`));
     }
   }
   if (atFail && atNow && atFail !== atNow) lines.push('Its code has changed again since the first failure.');
@@ -211,3 +217,16 @@ export const triageOp = defineOp({
   },
   run: (i: { target: string }, ctx) => triage(ctx.cwd, i.target),
 });
+
+/** The lines that differ between two versions of a test: removed (-) and added (+), at most 8. */
+export function changedLines(before: string, after: string): string[] {
+  const a = before.split('\n').map((l) => l.trim());
+  const b = after.split('\n').map((l) => l.trim());
+  const inB = new Set(b);
+  const inA = new Set(a);
+  const out = [
+    ...a.filter((l) => l && !inB.has(l)).map((l) => `- ${l}`),
+    ...b.filter((l) => l && !inA.has(l)).map((l) => `+ ${l}`),
+  ];
+  return out.length > 8 ? [...out.slice(0, 8), `(${out.length - 8} more)`] : out;
+}

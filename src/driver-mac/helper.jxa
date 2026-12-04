@@ -1,0 +1,268 @@
+// PlayBlocks' Mac desktop helper (Phase 64): JavaScript for Automation (osascript -l JavaScript).
+// The tree comes from System Events (the macOS accessibility API); input is real: Core Graphics
+// mouse events and System Events key strokes. One JSON request per line on stdin, one JSON answer
+// per line on stdout, the same commands as the Windows helper. Element ids are paths of child
+// indexes from the attached window ("0.3.1").
+//
+// It needs the Accessibility permission (and Screen Recording, for pictures) for the program that
+// runs it: System Settings > Privacy & Security. See docs/desktop-mac.md.
+ObjC.import('Foundation');
+ObjC.import('CoreGraphics');
+
+const SE = Application('System Events');
+const app = Application.currentApplication();
+app.includeStandardAdditions = true;
+
+let ROOT = null; // the attached window (a System Events UI element)
+let PROC = null; // its process
+let LAUNCHED = null; // the app we launched, by name
+const MAX_NODES = 4000;
+
+const stdin = $.NSFileHandle.fileHandleWithStandardInput;
+const stdout = $.NSFileHandle.fileHandleWithStandardOutput;
+let buf = '';
+
+function readLine() {
+  for (;;) {
+    const i = buf.indexOf('\n');
+    if (i >= 0) {
+      const line = buf.slice(0, i);
+      buf = buf.slice(i + 1);
+      return line;
+    }
+    const data = stdin.availableData;
+    if (data.length === 0) return null;
+    buf += $.NSString.alloc.initWithDataEncoding(data, $.NSUTF8StringEncoding).js;
+  }
+}
+
+function out(o) {
+  stdout.writeData($(JSON.stringify(o) + '\n').dataUsingEncoding($.NSUTF8StringEncoding));
+}
+
+function attr(el, name) {
+  try {
+    return el.attributes.byName(name).value();
+  } catch (e) {
+    return undefined;
+  }
+}
+
+function node(el, id, budget) {
+  budget.n--;
+  let p = {};
+  try {
+    p = el.properties();
+  } catch (e) {}
+  const n = { id: id, role: p.role || 'AXUnknown' };
+  if (p.subrole) n.subrole = p.subrole;
+  if (p.title) n.title = String(p.title);
+  if (p.description && p.description !== p.roleDescription) n.description = String(p.description);
+  if (p.value !== undefined && p.value !== null && typeof p.value !== 'object') n.value = String(p.value).slice(0, 2000);
+  const ident = attr(el, 'AXIdentifier');
+  if (ident) n.identifier = String(ident);
+  if (p.position && p.size) n.rect = [p.position[0], p.position[1], p.size[0], p.size[1]];
+  if (p.enabled === false) n.enabled = false;
+  if (p.focused) n.focused = true;
+  if (p.selected) n.selected = true;
+  const exp = attr(el, 'AXExpanded');
+  if (exp !== undefined && exp !== null) n.expanded = !!exp;
+  let kids = [];
+  try {
+    kids = el.uiElements();
+  } catch (e) {}
+  const out = [];
+  for (let i = 0; i < kids.length && i < 500 && budget.n > 0; i++) out.push(node(kids[i], id + '.' + i, budget));
+  if (out.length) n.children = out;
+  return n;
+}
+
+function find(id) {
+  if (!ROOT) throw new Error('no window is attached');
+  let el = ROOT;
+  const parts = id.split('.').slice(1);
+  for (const p of parts) el = el.uiElements()[Number(p)];
+  return el;
+}
+
+function processFor(name) {
+  const base = name.replace(/^.*\//, '').replace(/\.app$/, '');
+  const ps = SE.processes.whose({ name: base })();
+  return ps.length ? ps[0] : null;
+}
+
+function attach(a) {
+  if (a.app) {
+    app.doShellScript('open -a ' + quoted(a.app));
+    LAUNCHED = a.app.replace(/^.*\//, '').replace(/\.app$/, '');
+    for (let i = 0; i < 150; i++) {
+      const p = processFor(a.app);
+      if (p) {
+        const ws = p.windows();
+        const w = a.window ? ws.find((x) => String(x.name()).indexOf(a.window) === 0) : ws[0];
+        if (w) {
+          PROC = p;
+          ROOT = w;
+          return { pid: p.unixId(), root: '0' };
+        }
+      }
+      delay(0.1);
+    }
+    throw new Error('the app started but no window of it appeared');
+  }
+  if (a.desktop) {
+    // The desktop: the Dock (its items) and, through the menu bar, the system's menus.
+    const dock = processFor('Dock');
+    if (!dock) throw new Error('the Dock is not running');
+    PROC = dock;
+    ROOT = dock.uiElements()[0];
+    return { pid: dock.unixId(), root: '0' };
+  }
+  const ps = SE.processes.whose({ backgroundOnly: false })();
+  for (const p of ps) {
+    if (a.pid && p.unixId() !== a.pid) continue;
+    for (const w of p.windows()) {
+      if (!a.window || String(w.name()).indexOf(a.window) === 0) {
+        PROC = p;
+        ROOT = w;
+        return { pid: p.unixId(), root: '0' };
+      }
+    }
+  }
+  throw new Error('window not found');
+}
+
+function quoted(s) {
+  return "'" + String(s).replace(/'/g, "'\\''") + "'";
+}
+
+function mouse(type, x, y, button, clicks) {
+  const e = $.CGEventCreateMouseEvent($(), type, $.CGPointMake(x, y), button);
+  if (clicks) $.CGEventSetIntegerValueField(e, $.kCGMouseEventClickState, clicks);
+  $.CGEventPost($.kCGHIDEventTap, e);
+}
+
+function click(a) {
+  const right = a.button === 'right';
+  const down = right ? $.kCGEventRightMouseDown : $.kCGEventLeftMouseDown;
+  const up = right ? $.kCGEventRightMouseUp : $.kCGEventLeftMouseUp;
+  const btn = right ? $.kCGMouseButtonRight : $.kCGMouseButtonLeft;
+  mouse($.kCGEventMouseMoved, a.x, a.y, btn, 0);
+  const n = Math.max(1, a.count || 1);
+  for (let i = 1; i <= n; i++) {
+    mouse(down, a.x, a.y, btn, i);
+    mouse(up, a.x, a.y, btn, i);
+  }
+}
+
+// Key codes for the keys System Events cannot type as characters.
+const CODES = {
+  enter: 36, return: 36, tab: 48, escape: 53, backspace: 51, delete: 117, home: 115, end: 119,
+  pageup: 116, pagedown: 121, arrowleft: 123, arrowright: 124, arrowdown: 125, arrowup: 126, space: 49,
+  f1: 122, f2: 120, f3: 99, f4: 118, f5: 96, f6: 97, f7: 98, f8: 100, f9: 101, f10: 109, f11: 103, f12: 111,
+};
+// "Control" in a sentence is the platform's main modifier: Command on a Mac (Control+A selects all).
+// "MacControl" is the Control key itself.
+const MODS = { control: 'command down', meta: 'command down', shift: 'shift down', alt: 'option down', maccontrol: 'control down' };
+
+function keys(chord) {
+  const parts = chord.split('+').map((p) => p.trim());
+  const key = parts.pop();
+  const using = parts.map((m) => MODS[m.toLowerCase()]).filter(Boolean);
+  const code = CODES[key.toLowerCase()];
+  if (code !== undefined) SE.keyCode(code, { using: using });
+  else SE.keystroke(key.length === 1 ? key.toLowerCase() : key, { using: using });
+}
+
+function screenshot(a) {
+  const f = $.NSTemporaryDirectory().js + 'playblocks-shot.png';
+  app.doShellScript('screencapture -x -R' + [a.x, a.y, a.w, a.h].join(',') + ' ' + quoted(f));
+  const data = $.NSData.dataWithContentsOfFile(f);
+  return data.base64EncodedStringWithOptions(0).js;
+}
+
+function front() {
+  if (PROC) PROC.frontmost = true;
+}
+
+for (;;) {
+  const line = readLine();
+  if (line === null) break;
+  if (!line.trim()) continue;
+  const q = JSON.parse(line);
+  let res = { id: q.id, ok: true };
+  const a = q.args || {};
+  try {
+    switch (q.cmd) {
+      case 'attach':
+        res.result = attach(a);
+        break;
+      case 'tree':
+        res.result = node(find('0'), '0', { n: MAX_NODES });
+        break;
+      case 'click':
+        front();
+        click(a);
+        break;
+      case 'move':
+        mouse($.kCGEventMouseMoved, a.x, a.y, $.kCGMouseButtonLeft, 0);
+        break;
+      case 'drag': {
+        front();
+        mouse($.kCGEventMouseMoved, a.x1, a.y1, $.kCGMouseButtonLeft, 0);
+        mouse($.kCGEventLeftMouseDown, a.x1, a.y1, $.kCGMouseButtonLeft, 1);
+        for (let i = 1; i <= 12; i++) {
+          mouse($.kCGEventLeftMouseDragged, a.x1 + ((a.x2 - a.x1) * i) / 12, a.y1 + ((a.y2 - a.y1) * i) / 12, $.kCGMouseButtonLeft, 0);
+          delay(0.02);
+        }
+        mouse($.kCGEventLeftMouseUp, a.x2, a.y2, $.kCGMouseButtonLeft, 1);
+        break;
+      }
+      case 'wheel': {
+        mouse($.kCGEventMouseMoved, a.x, a.y, $.kCGMouseButtonLeft, 0);
+        const steps = Math.max(1, Math.round(Math.abs(a.dy || 0) / 100));
+        for (let i = 0; i < steps; i++) SE.keyCode(a.dy > 0 ? 125 : 126);
+        break;
+      }
+      case 'text':
+        front();
+        SE.keystroke(a.text);
+        break;
+      case 'keys':
+        front();
+        keys(a.keys);
+        break;
+      case 'value': {
+        const v = find(a.id).value();
+        res.result = v === undefined || v === null ? null : String(v);
+        break;
+      }
+      case 'hasFocus':
+        res.result = !!find(a.id).focused();
+        break;
+      case 'setValue':
+        find(a.id).value = a.value;
+        break;
+      case 'focus':
+        find(a.id).focused = true;
+        break;
+      case 'front':
+        front();
+        break;
+      case 'resize':
+        ROOT.size = [a.width, a.height];
+        break;
+      case 'screenshot':
+        res.result = screenshot(a);
+        break;
+      case 'close':
+        if (LAUNCHED) Application(LAUNCHED).quit();
+        break;
+      default:
+        throw new Error('unknown command ' + q.cmd);
+    }
+  } catch (e) {
+    res = { id: q.id, ok: false, error: String(e && e.message ? e.message : e) };
+  }
+  out(res);
+}

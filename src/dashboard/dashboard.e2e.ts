@@ -85,6 +85,23 @@ test('the built static site: list, filters, detail, timeline, extra source, live
     assert.match(page.url(), /commit=abc1234def/);
     await page.click('#f-clear');
 
+    // Entities: the failing one first; its card links its tests and runs back to the list.
+    await page.click('#view-entities');
+    await page.waitForSelector('[data-entity-row]');
+    assert.equal(
+      await page.locator('[data-entity-row]').first().getAttribute('data-entity-row'),
+      'case=CASE-7',
+    );
+    await page.click('[data-entity-row="case=CASE-7"] [data-open-entity]');
+    await page.waitForSelector('[data-entity-card="case=CASE-7"]');
+    assert.match(await page.locator('[data-entity-card]').innerText(), /1 failed/);
+    const title = await page.getAttribute('[data-entity-card] [data-test]', 'data-test');
+    await page.click('[data-entity-card] [data-test]');
+    assert.equal(await page.inputValue('#f-text'), title);
+    assert.equal(await page.locator('#entities-view').isHidden(), true);
+    await page.fill('#f-text', '');
+    await page.locator('#f-text').dispatchEvent('input');
+
     // Timeline: rewind to the start and play forward.
     await page.click('#view-timeline');
     assert.equal(await page.locator('#timeline .lane').count(), 3);

@@ -16,6 +16,8 @@ export function writeLaunch(
     title: string;
     status: string;
     entity?: [string, string] | [string, string, string];
+    /** More entities the run used (for links between entities). */
+    also?: [string, string][];
     error?: [string, string];
     tag?: string;
     ms?: number;
@@ -78,9 +80,20 @@ export function writeLaunch(
           },
         ],
         errors: r.error ? [{ scope: r.error[0], msg: r.error[1] }] : [],
-        entities: r.entity
-          ? [{ kind: r.entity[0], id: r.entity[1], use: r.entity[2] ?? 'mention', step: 'open', at: t + 50 }]
-          : [],
+        entities: [
+          ...(r.entity
+            ? [
+                {
+                  kind: r.entity[0],
+                  id: r.entity[1],
+                  use: r.entity[2] ?? 'mention',
+                  step: 'open',
+                  at: t + 50,
+                },
+              ]
+            : []),
+          ...(r.also ?? []).map(([kind, id]) => ({ kind, id, use: 'mention', step: 'open', at: t + 60 })),
+        ],
         logs: [{ at: t + 20, msg: 'hello', step: 'open' }],
         events: [
           {

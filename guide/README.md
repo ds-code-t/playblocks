@@ -32,4 +32,4 @@ PlayBlocks makes Playwright tests whose steps are plain sentences: `await pb('cl
 
 ## Chapters
 
-`running` · `writing` · `design` · `blocks` · `workbench` · `debugging` · `triage` · `strategies` · `trials` · `operations` (every operation, generated from this installed version).
+`running` · `writing` · `design` · `blocks` · `workbench` · `debugging` · `triage` · `strategies` · `trials` · `operations` (every operation, generated from this installed version: it has no file, only `agents guide operations`).

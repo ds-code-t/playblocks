@@ -1,3 +1,4 @@
+import { entitiesOp } from './entities.ts';
 import { servicesOps } from './services.ts';
 import { triageOp } from './triage.ts';
 import { join, relative, resolve } from 'node:path';
@@ -69,5 +70,6 @@ export const ops: OpDef[] = [
   xrefOp,
   overlapOp,
   triageOp,
+  entitiesOp,
   ...servicesOps,
 ];

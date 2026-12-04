@@ -84,14 +84,77 @@ export interface TestSummary {
   report?: string;
 }
 
+interface JsonStep {
+  title: string;
+  error?: unknown;
+  steps?: JsonStep[];
+}
+
+/** The innermost step that failed: for pb(), the phrase or sentence. */
+function failedStep(steps: JsonStep[] | undefined): string | undefined {
+  for (const st of steps ?? []) {
+    if (!st.error) continue;
+    return failedStep(st.steps) ?? st.title;
+  }
+  return undefined;
+}
+
 interface JsonSuite {
   specs?: {
     title: string;
     file: string;
     line: number;
-    tests: { status?: string; results: { status: string; error?: { message?: string } }[] }[];
+    tests: {
+      status?: string;
+      results: {
+        status: string;
+        error?: { message?: string; stack?: string; location?: { file: string; line: number } };
+        steps?: JsonStep[];
+      }[];
+    }[];
   }[];
   suites?: JsonSuite[];
+}
+
+/**
+ * One failure in a line an agent can act on (field trial 2026-12-04, findings 1 and 3): the error's
+ * first line, what was expected and what the page had, and where it failed, with the sentence.
+ */
+export function failureText(
+  error: { message?: string; stack?: string; location?: { file: string; line: number } } | undefined,
+  status: string,
+  step?: string,
+): string {
+  const lines = (error?.message ?? status).replace(/\u001b\[[0-9;]*m/g, '').split('\n');
+  const parts = [lines[0].trim()];
+  const pick = (label: string) =>
+    lines.find((l) => new RegExp(`^\\s*${label}( string| pattern| value)?:`, 'i').test(l));
+  const exp = pick('Expected');
+  const got = pick('Received');
+  if (exp) parts.push(exp.trim().replace(/\s+/g, ' '));
+  if (got) parts.push(got.trim().replace(/\s+/g, ' '));
+  const mean = lines.find((l) => /^Did you mean /.test(l.trim()));
+  if (mean) parts.push(mean.trim());
+  // Nothing matched the description: say so plainly.
+  if (lines.some((l) => /element\(s\) not found/i.test(l)) && !/not found/i.test(parts.join(' ')))
+    parts.push('the element was not found');
+  // Where: the spec's own line in the stack (not PlayBlocks' or Playwright's), and the sentence.
+  const frame = (error?.stack ?? '')
+    .split('\n')
+    .map((l) => /\(?((?:[A-Za-z]:)?[^()\s]+\.(?:spec|test)\.[cm]?[jt]sx?):(\d+):\d+\)?\s*$/.exec(l))
+    .find((m) => m && !/node_modules/.test(m[1]));
+  const loc = error?.location ?? (frame ? { file: frame[1], line: Number(frame[2]) } : undefined);
+  if (loc) parts.push(`at ${loc.file.replace(/\\/g, '/').split('/').slice(-2).join('/')}:${loc.line}`);
+  if (step) parts.push(`in "${step.slice(0, 160)}"`);
+  else if (loc)
+    try {
+      const src = readFileSync(loc.file, 'utf8').split('\n')[loc.line - 1] ?? '';
+      const m = /\bpb\(\s*(['"`])((?:\\.|(?!\1).)*)\1/.exec(src);
+      if (m) parts.push(`in "${m[2].slice(0, 160)}"`);
+    } catch {
+      // the source may have moved
+    }
+  return parts.join('; ');
 }
 
 export function summarize(report: { stats: Record<string, number>; suites?: JsonSuite[] }): TestSummary {
@@ -103,8 +166,9 @@ export function summarize(report: { stats: Record<string, number>; suites?: Json
         // A test marked test.fail() that failed is expected, not a failure to list.
         if (t.status === 'expected') continue;
         if (last && (last.status === 'failed' || last.status === 'timedOut')) {
-          const msg = (last.error?.message ?? last.status).replace(/\u001b\[[0-9;]*m/g, '').split('\n')[0];
-          failures.push(`${spec.file}:${spec.line} ${spec.title}: ${msg}`);
+          failures.push(
+            `${spec.file}:${spec.line} ${spec.title}: ${failureText(last.error, last.status, failedStep(last.steps))}`,
+          );
         }
       }
     }

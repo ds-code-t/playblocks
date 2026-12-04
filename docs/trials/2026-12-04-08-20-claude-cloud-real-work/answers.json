@@ -1,0 +1,52 @@
+{
+ "cold": true,
+ "missing": [
+  "Failure output from a test run (test's err.msg, records_diagnosis, records_open) never shows the expected or the actual value or that the element was not found. For has value \"A-78\" I got only 'expect(locator).toHaveValue(expected) failed'. The real value (\"A-77\") was only in last-run.json, wrapped in ANSI codes. The interactive `step` op gives exactly the right message ('expected ... \"A-78\", but it has value \"A-77\" and is visible, readonly'); runs and diagnosis should reuse it.",
+  "A misspelled element ('the \"Archived\" Button') fails as 'toBeDisabled() failed' after a 5 s timeout, with no 'no element matched' and no near-miss suggestion (\"Archive\"). find and find.explain also return [] / '121 -> 0' with no close matches.",
+  "test's err for a failure names neither the failing sentence nor the record id. I had to run records list and then records open or records diagnosis to see which step failed.",
+  "The guide README lists the chapters 'trials' and 'operations', but node_modules/playblocks/guide/ has no trials.md or operations.md. They exist only through `agents guide <chapter>`.",
+  "Triage's 'the test changed' verdict names no changed line or diff (no git here). Saying 'line 15 changed: A-77 -> A-78' would close the loop."
+ ],
+ "unclear": [
+  "The README says the CLI takes `<op words>` with spaces ('records list'), but 'dashboard query' fails with 'unknown parameter arg0' because 'dashboard' is also an op. Only 'dashboard.query' works.",
+  "The README says --lines keeps replies small, but `runs log` rejects --lines ('unknown parameter').",
+  "parse shows \"exact\":true for a plain \"double-quoted\" target, but the writing chapter says double quotes mean a normal match and backticks mean exact.",
+  "records_diagnosis says 'the person did last:' for a headless automated run, with no person involved. It should say 'the page saw' or 'actions'.",
+  "Which run the dashboard shows: dashboard.build writes a playblocks-dashboard/ folder into the project root without saying so in the guide. The guide does not say whether to build, serve or query when there is no browser."
+ ],
+ "shorter": [
+  "`ops` is about 29 KB. A default of names plus a one-line summary, with --fields op hinted in the guide, would be enough.",
+  "records_diagnosis includes a favicon.ico 404 console error on every run. Filter out known-noise resources.",
+  "Merge `records open` and `records diagnosis`: I needed the step list from one and the console and actions from the other."
+ ],
+ "wished": [
+  {
+   "tool": "test --explain (or failures[] in the test reply with sentence, expected, actual, record id, and the closest element)",
+   "why": "One call instead of test -> records list -> records open/diagnosis -> grep last-run.json",
+   "savesSeconds": 60
+  },
+  {
+   "tool": "find --near / 'did you mean' on zero matches",
+   "why": "Misspelled names are the most common failure when writing sentences",
+   "savesSeconds": 30
+  },
+  {
+   "tool": "check <file> mentioned in the guide's writing table (it works, but I found it by guessing)",
+   "why": "Checking the whole project lists 19 unrelated problems in other specs",
+   "savesSeconds": 10
+  },
+  {
+   "tool": "triage --diff showing the changed sentence between the last pass and the first failure",
+   "why": "Turns the 'the test changed' verdict into the fix",
+   "savesSeconds": 20
+  }
+ ],
+ "sluggish": [
+  "A failed assertion always waits the full 5 s before failing, which makes a broken run take about 9 s against about 4.7 s for a pass. Fine, but a hint that the target matched nothing could fail faster.",
+  "`check` over the whole project takes about 5 s. Everything else replied in under 1 s, which is very good.",
+  "dashboard.query and dashboard.build print a Node 'SQLite is experimental' warning to stderr on every call."
+ ],
+ "orientation": 2,
+ "score": 4,
+ "notes": "Real-work loop: parse -> write -> test (passed first try, 4.7 s) -> broke a value, then an element name -> triage, records diagnosis/open/errors, dashboard.query/build -> fixed -> green. The sentence language was easy to write from writing.md plus the existing kitchen spec. Writing and running felt excellent. The weakest link is failure reporting from test runs: the interactive `step` op already produces the ideal message, but test runs do not show it. Also tried: doctor, phrases --limit, check <file>, session start/snap/find/find.explain/step, agents guide trials/operations, ops."
+}

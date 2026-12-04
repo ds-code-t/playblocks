@@ -12,7 +12,9 @@
   let dbs = [];
   const versions = new Map();
   const state = {
-    view: ['timeline', 'services', 'trials'].includes(params.get('view')) ? params.get('view') : 'list',
+    view: ['timeline', 'services', 'trials', 'entities'].includes(params.get('view'))
+      ? params.get('view')
+      : 'list',
     selected: null,
     runs: [],
     cursor: 1000,
@@ -60,6 +62,9 @@
     }
     return out;
   }
+
+  // The Entities page (entities.js) asks the same index.
+  window.pbQ = q;
 
   async function load() {
     SQL = SQL || (await initSqlJs({ locateFile: (f) => f }));
@@ -483,17 +488,23 @@ ${e.msg}</pre>`,
     $('#timeline-view').hidden = state.view !== 'timeline';
     $('#services-view').hidden = state.view !== 'services';
     $('#trials-view').hidden = state.view !== 'trials';
-    $('#filters').hidden = state.view === 'services' || state.view === 'trials';
+    $('#entities-view').hidden = state.view !== 'entities';
+    $('#filters').hidden = ['services', 'trials', 'entities'].includes(state.view);
     $('#view-list').classList.toggle('on', state.view === 'list');
     $('#view-timeline').classList.toggle('on', state.view === 'timeline');
     $('#view-services').classList.toggle('on', state.view === 'services');
     $('#view-trials').classList.toggle('on', state.view === 'trials');
+    $('#view-entities').classList.toggle('on', state.view === 'entities');
     if (state.view === 'services') {
       window.pbServices?.render();
       return;
     }
     if (state.view === 'trials') {
       window.pbTrials?.render();
+      return;
+    }
+    if (state.view === 'entities') {
+      window.pbEntities?.render();
       return;
     }
     if (state.view === 'list') renderList();
@@ -534,6 +545,23 @@ ${e.msg}</pre>`,
     state.view = 'trials';
     refresh();
   });
+  $('#view-entities').addEventListener('click', () => {
+    state.view = 'entities';
+    refresh();
+  });
+  // From the Entities page: a run opens in the list, a test filters the list by its title.
+  window.pbApp = {
+    showRun(id) {
+      state.view = 'list';
+      state.selected = id;
+      refresh();
+    },
+    showTest(title) {
+      state.view = 'list';
+      $('#f-text').value = title;
+      refresh();
+    },
+  };
   document.addEventListener('click', (e) => {
     const lh = e.target.closest('[data-launch]');
     if (lh) {
@@ -544,7 +572,8 @@ ${e.msg}</pre>`,
       return;
     }
     const ent = e.target.closest('[data-entity]');
-    if (ent) {
+    // Inside the Entities page a chip opens that entity instead of filtering the list.
+    if (ent && !ent.closest('#entities-view')) {
       e.preventDefault();
       $('#f-entity').value = ent.dataset.entity;
       refresh();

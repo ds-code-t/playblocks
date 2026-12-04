@@ -31,6 +31,8 @@ interface TagSpec {
 
 const MAP: Record<string, TagSpec> = {
   Window: { tag: 'pb-window' },
+  // Not a UI Automation type: the Mac and Linux backends' dialogs and sheets.
+  Dialog: { tag: 'pb-window', attrs: { role: 'dialog' } },
   Pane: { tag: 'pb-pane' },
   Group: { tag: 'pb-pane', attrs: { role: 'group' } },
   Custom: { tag: 'pb-pane' },

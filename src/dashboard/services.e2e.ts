@@ -63,7 +63,8 @@ test('service health @health', async () => {
   // Run 1 passes; run 2 fails (the button is renamed in the spec: not the same test).
   assert.equal((await runTests(dir, {}, env)).failed, 0);
   writeFileSync(join(dir, 'a.spec.ts'), spec('Buy'));
-  await assert.rejects(runTests(dir, {}, env), /2 failed/);
+  // The run's reply says where it failed and names what is there with a close name.
+  await assert.rejects(runTests(dir, {}, env), /2 failed.*Did you mean "Pay"\?/s);
 
   // Triage by title: failing since run 2, not the same test, and another test failed the same way.
   const tr = await cli('triage', 'checkout');
@@ -73,6 +74,10 @@ test('service health @health', async () => {
   const text = r.lines.join('\n');
   assert.match(text, /Failing the last 1 run/);
   assert.match(text, /Not the same test: its code changed/);
+  // The changed lines themselves.
+  assert.match(text, /- await pb\('click the "Pay" Button'/);
+  assert.match(text, /\+ await pb\('click the "Buy" Button'/);
+
   assert.match(text, /1 other test failed in the same launch with the same message: another/);
   assert.equal(r.verdict, 'the test changed');
   // By the error's text: two tests match, so it asks which.

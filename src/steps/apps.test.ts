@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { RecordedUiaBackend, WindowsDriver } from '../driver-windows/index.ts';
 import {
   allApps,
+  BUILT_IN_PROGRAMS,
   closeApp,
   closeTestApps,
   desktopTurn,
@@ -108,7 +109,8 @@ test('apps: open, find by title, switch, close; launched ones close at the end, 
     const info = {} as never;
     const o = { by: 'me', cwd: process.cwd() };
     const np = await openApp(info, { name: 'Notepad', ...o });
-    assert.deepEqual(made[0].t, { app: 'notepad.exe' });
+    // Notepad is the platform's own text editor (notepad.exe, TextEdit, gedit).
+    assert.deepEqual(made[0].t, { app: BUILT_IN_PROGRAMS[process.platform].notepad });
     assert.equal(np.title, 'Untitled - Notepad');
     assert.equal(focusedApp(info), np);
     // Found by its window's title, without launching another.

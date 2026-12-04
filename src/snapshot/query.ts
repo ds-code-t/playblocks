@@ -213,14 +213,53 @@ export function queryOne(snap: Snapshot, q: string, opts: QueryOptions = {}): Ma
   if (m.length === 1) return m[0];
   if (!m.length) {
     const hidden = (opts.mode ?? 'human') === 'human' ? query(snap, q, { mode: 'full' }) : [];
+    const close = hidden.length ? [] : closeNames(snap, q);
     throw new PbError('E_NOT_FOUND', `nothing matches ${q}`, {
       fix: hidden.length
         ? `${hidden.length} match(es) exist but are not visible or reachable (full view only)`
-        : undefined,
+        : close.length
+          ? `did you mean ${close.map((c) => `"${c}"`).join(' or ')}?`
+          : undefined,
+      ...(close.length ? { candidates: close } : {}),
     });
   }
   throw new PbError('E_AMBIGUOUS', `${m.length} elements match ${q}`, {
     fix: 'add an ordinal (the 2nd ...) or a context (in the "..." Table)',
     candidates: m.slice(0, 8).map((x) => `${x.ref} ${x.role} "${x.name}"`),
   });
+}
+
+function editDistance(a: string, b: string): number {
+  const d = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = d[0];
+    d[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cur = d[j];
+      d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+  }
+  return d[b.length];
+}
+
+/**
+ * Names in the snapshot close to the quoted text of a query that matched nothing ("Archived" ->
+ * "Archive"), for the error's fix (field trial 2026-12-04).
+ */
+export function closeNames(snap: Snapshot, q: string): string[] {
+  const m = /["'`~]([^"'`~]+)["'`~]/.exec(q);
+  if (!m) return [];
+  const want = m[1].toLowerCase();
+  const names = [...new Set(snap.nodes.map((n) => (n.name || '').trim()).filter((n) => n && n.length <= 80))];
+  return names
+    .map((n) => ({ n, d: editDistance(want, n.toLowerCase()) }))
+    .filter(
+      ({ n, d }) =>
+        n.toLowerCase() !== want &&
+        (d <= Math.max(2, Math.floor(want.length / 3)) || n.toLowerCase().includes(want)),
+    )
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 3)
+    .map(({ n }) => n);
 }
