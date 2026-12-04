@@ -61,8 +61,11 @@ test('Calculator: 7 + 8 = 15 by clicking its buttons', async () => {
 test('the test app: fields, a check box, a list, a dialog, tabs, a table and drag and drop', async () => {
   await pb('open the "Test App" App');
   await pb('ensure "{{$APP.title}}" is "PlayBlocks Test App"');
-  await pb('ensure the "Save" Button is visible, then ensure the "I agree" Checkbox is visible');
-  await pb('ensure the "Lists" Tab is visible');
+  // The CI runner's session has no screen: the controls are there but not shown, so they exist
+  // rather than being visible.
+  const shown = desktop ? 'is visible' : 'exists';
+  await pb(`ensure the "Save" Button ${shown}, then ensure the "I agree" Checkbox ${shown}`);
+  await pb(`ensure the "Lists" Tab ${shown}`);
   if (desktop) {
     await pb('enter "Ada" into the "Full name" Textbox, then check the "I agree" Checkbox');
     await pb('select "Green" in the "Colour" Combobox');
