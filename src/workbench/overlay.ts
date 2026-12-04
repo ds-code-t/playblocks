@@ -67,26 +67,35 @@ export function installOverlay(): void {
     if (!el || el.nodeType !== 1) return false;
     const attr = (n: string) => (el.getAttribute(n) || '').toLowerCase();
     if (attr('type') === 'password') return true;
-    if (/\b(cc-[a-z-]+|one-time-code|current-password|new-password)\b/.test(attr('autocomplete')))
-      return true;
-    // Whole words only (round 9, R9-1): name, id, label and placeholder split at non-letters,
-    // camelCase and letter-digit joins, so otpCode, user_pin and password2 match, secretary does not.
-    const raw = ['name', 'aria-label', 'placeholder'].map((n) => el.getAttribute(n) || '');
+    // Card number, security code and expiry; not the card's type or the holder's name (round 10).
+    const ac = attr('autocomplete');
+    if (/\b(cc-(number|csc|exp[a-z-]*)|one-time-code|current-password|new-password)\b/.test(ac)) return true;
+    // Whole words (round 9, R9-1) of everything that names the field (round 10, R10-1): its name, id,
+    // aria-label, placeholder and title, the text of its <label>s and of what aria-labelledby points at.
+    // Split at non-letters, camelCase and letter-digit joins: otpCode, user_pin, password2 match,
+    // secretary does not.
+    const texts = ['name', 'aria-label', 'placeholder', 'title'].map((n) => el.getAttribute(n) || '');
+    for (const l of Array.from(el.labels || [])) texts.push((l as any).textContent || '');
+    for (const id of (el.getAttribute('aria-labelledby') || '').split(/\s+/))
+      if (id) texts.push(el.ownerDocument?.getElementById(id)?.textContent || '');
     const split = (s: string) =>
       s
         .replace(/([a-z])([A-Z])/g, '$1 $2')
         .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
         .replace(/([a-zA-Z])(?=\d)|(\d)(?=[a-zA-Z])/g, '$1$2 ');
-    const words = ` ${split([...raw, el.id || ''].join(' '))
+    const words = ` ${split([...texts, el.id || ''].join(' '))
       .toLowerCase()
       .split(/[^a-z0-9]+/)
+      .filter(Boolean)
       .join(' ')} `;
     const list =
-      'password|passwd|pwd|passcode|passphrase|otp|totp|mfa|2 fa|two fa|two factor|pin|cvv|cvc|csc|ssn|social security|' +
-      'security code|verification code|sms code|auth code|one time|card number|card no|cc num|cc number|' +
-      'card expiry|security answer|api key|apikey|auth key|api token|auth token|access token|' +
-      'refresh token|bearer|secret|credentials?';
-    return new RegExp(` (${list}) `).test(words);
+      'password|passwd|pwd|passcode|passphrase|otp|totp|hotp|mfa|2 fa|two fa|two factor|authenticator|pin|' +
+      'cvv|cvc|csc|ssn|social security|security code|verification code|sms code|auth code|one time|' +
+      'card number|card no|cc num|cc number|card expiry|security answer|api key|apikey|auth key|' +
+      'api token|auth token|access token|refresh token|bearer|secret|credentials?';
+    // A word that only names something about the secret is not one: secret santa, the security
+    // question, an API key's name, a password hint (round 10).
+    return new RegExp(` (${list})(?! (?:name|label|hint|question|santa|type)(?: |$)) `).test(words);
   };
   const secret = (el: Element) => isSecretField(el);
   // The agent's own typing (round 9, R9-8): a field the agent typed into keeps the value it left;
@@ -1465,8 +1474,11 @@ export function installOverlay(): void {
     // Measured where the placements end up: after Floating UI has moved them (R9-5).
     await renderPlacements();
     await positioned;
-    const nameOf = (e: Element) =>
-      `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}${(e.textContent ?? '').trim() ? ` "${(e.textContent ?? '').trim().slice(0, 30)}"` : ''}`;
+    // With the name a person reads: a field's label, aria-label or placeholder too (round 10).
+    const nameOf = (e: Element) => {
+      const n = (hintOf(e)?.name ?? '').slice(0, 30);
+      return `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}${n ? ` "${n}"` : ''}`;
+    };
     const boxes = (id: string) => (drawn.get(id) ?? []).map((d) => d.getBoundingClientRect());
     const hit = (a: DOMRect, b: DOMRect) =>
       a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;

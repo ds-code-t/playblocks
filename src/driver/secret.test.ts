@@ -5,10 +5,13 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { isSecretField } from './secret.ts';
 
-const field = (attrs: Record<string, string>, id = '') => ({
+// A field; `label` is the text of its <label>, `by` the text aria-labelledby points at.
+const field = (attrs: Record<string, string>, id = '', o: { label?: string; by?: string } = {}) => ({
   nodeType: 1,
   id,
-  getAttribute: (n: string) => attrs[n] ?? null,
+  getAttribute: (n: string) => (n === 'aria-labelledby' && o.by !== undefined ? 'lbl' : (attrs[n] ?? null)),
+  labels: o.label !== undefined ? [{ textContent: o.label }] : [],
+  ownerDocument: { getElementById: (x: string) => (x === 'lbl' ? { textContent: o.by ?? '' } : null) },
 });
 
 // Round 9 (R9-1): whole words, not substrings. Each row is [attributes, id, secret?].
@@ -72,6 +75,43 @@ const TABLE: [Record<string, string>, string, boolean][] = [
   // The old numeric-and-"code" rule is gone (R9-1): a bare "code" is not enough.
   [{ inputmode: 'numeric', placeholder: 'Enter the code we sent' }, '', false],
 ];
+
+// Round 10 (R10-1): everything that names the field, and words that only name something about a
+// secret. Each row is [attributes, label text, labelledby text, secret?].
+const NAMED: [Record<string, string>, string | undefined, string | undefined, boolean][] = [
+  [{}, 'Verification code', undefined, true],
+  [{}, 'API key', undefined, true],
+  [{}, undefined, 'One-time code', true],
+  [{ title: 'Password' }, undefined, undefined, true],
+  [{}, 'Code from your authenticator app', undefined, true],
+  [{ name: 'hotp' }, undefined, undefined, true],
+  [{}, 'Email', undefined, false],
+  [{}, undefined, 'Shipping address', false],
+  [{ title: 'Your nickname' }, undefined, undefined, false],
+  // False friends.
+  [{ name: 'secret_santa' }, undefined, undefined, false],
+  [{ name: 'secret_question' }, undefined, undefined, false],
+  [{ name: 'api_key_name' }, undefined, undefined, false],
+  [{ name: 'password_hint' }, undefined, undefined, false],
+  [{}, 'Card type', undefined, false],
+  [{ autocomplete: 'cc-type' }, undefined, undefined, false],
+  [{ autocomplete: 'cc-name' }, undefined, undefined, false],
+  [{ autocomplete: 'cc-csc' }, undefined, undefined, true],
+  [{ autocomplete: 'cc-exp' }, undefined, undefined, true],
+  // Left in clear on purpose: "pass" alone is a boarding pass as often as a password.
+  [{ name: 'pass' }, undefined, undefined, false],
+  // Masked on purpose: an Indian postal "PIN code" reads like a PIN (documented).
+  [{ name: 'pin_code' }, undefined, undefined, true],
+];
+
+test('secret fields are named by their label, labelledby and title too, not by false friends (R10-1)', () => {
+  for (const [attrs, label, by, want] of NAMED)
+    assert.equal(
+      isSecretField(field(attrs, '', { label, by })),
+      want,
+      JSON.stringify({ attrs, label, by, want }),
+    );
+});
 
 test('secret fields are found by whole words, table-driven', () => {
   for (const [attrs, id, want] of TABLE)

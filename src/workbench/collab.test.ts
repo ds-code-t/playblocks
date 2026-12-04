@@ -17,3 +17,12 @@ test("a live step's error is the reason, without Playwright's call log", () => {
   const pb = new PbError('E_NOT_FOUND', 'nothing matches the "Nope" Button', { fix: 'did you mean "Go"?' });
   assert.equal(shortError(pb), 'nothing matches the "Nope" Button (did you mean "Go"?)');
 });
+
+test('a page is its origin and path: query and hash changes are the same page (R10-2)', async () => {
+  const { pageKey } = await import('./collab.ts');
+  const a = 'http://127.0.0.1:8765/r10.html';
+  for (const u of [`${a}?tab=3`, `${a}#x`, `${a}?x=1#y`]) assert.equal(pageKey(u), pageKey(a), u);
+  assert.notEqual(pageKey('http://127.0.0.1:8765/next.html'), pageKey(a));
+  assert.notEqual(pageKey('http://localhost:8765/r10.html'), pageKey(a));
+  assert.equal(pageKey('about:blank'), 'about:blank');
+});

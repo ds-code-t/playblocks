@@ -5,20 +5,20 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { freshProject, logTimings, readTree } from '../../scripts/testkit.ts';
+import { freePort, freshProject, logTimings, readTree } from '../../scripts/testkit.ts';
 import { runSuite } from './index.ts';
 
 const DEMO = join(import.meta.dirname, '..', '..', 'examples', 'consumer');
 
 test("the demo consumer project's suites: by title and tag, and in order", async (t) => {
   const dir = freshProject(t, readTree(DEMO));
-  const port = String(47000 + Math.floor(Math.random() * 900));
+  const port = String(await freePort());
   // The suite: tests picked by title and tag, each its own test, under one launch named "smoke".
   const results = join(dir, 'playblocks-results');
   const before = new Set(existsSync(results) ? readdirSync(results) : []);
   let t0 = Date.now();
   const suite = await runSuite(dir, 'smoke', {}, { ...process.env, PLAYBLOCKS_DEMO_PORT: port });
-  logTimings('consumer: suite smoke', t0);
+  logTimings('consumer: suite smoke', t0, suite.report, 15);
   assert.equal(suite.passed, 2, JSON.stringify(suite));
   const launch = readdirSync(join(dir, 'playblocks-results')).find(
     (x) => !before.has(x) && !x.startsWith('.'),
@@ -39,7 +39,7 @@ test("the demo consumer project's suites: by title and tag, and in order", async
     ok: boolean;
     map: { tests: Record<string, { status: string }>; ran: number; skipped: number };
   };
-  logTimings('consumer: suite ordered', t0);
+  logTimings('consumer: suite ordered', t0, undefined, 30);
   assert.equal(ordered.ok, true, JSON.stringify(ordered));
   assert.deepEqual(Object.fromEntries(Object.entries(ordered.map.tests).map(([k, v]) => [k, v.status])), {
     'suite step one': 'passed',

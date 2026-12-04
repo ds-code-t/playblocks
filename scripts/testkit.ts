@@ -15,6 +15,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
@@ -156,26 +157,67 @@ export function readTree(dir: string): Record<string, string> {
 }
 
 /**
- * Where a long test's time goes, in the log: the phase's time and, from Playwright's JSON report,
- * the slowest tests (round 9: to see what grew on the Windows runner).
+ * Where a long test's time goes, in the log: the phase's time; from Playwright's JSON report, how
+ * long it took to start (the process and its config, then the web server and workers until the first
+ * test began), and the slowest tests (round 9 and round 10, R10-4: the Windows runner). A phase over
+ * its budget says so, so growth shows before the file's time limit is reached.
  */
-export function logTimings(label: string, t0: number, report?: string): void {
-  const lines = [`timing: ${label} ${Math.round((Date.now() - t0) / 100) / 10}s`];
+export function logTimings(label: string, t0: number, report?: string, budgetS?: number): void {
+  const s1 = (ms: number) => `${Math.round(ms / 100) / 10}s`;
+  const total = Date.now() - t0;
+  const lines = [`timing: ${label} ${s1(total)}`];
   try {
-    const rows: { t: string; ms: number }[] = [];
+    const rows: { t: string; ms: number; start: number }[] = [];
     type Suite = {
-      specs?: { file: string; title: string; tests?: { results?: { duration?: number }[] }[] }[];
+      specs?: {
+        file: string;
+        title: string;
+        tests?: { results?: { duration?: number; startTime?: string }[] }[];
+      }[];
       suites?: Suite[];
     };
     const walk = (s: Suite) => {
       for (const sp of s.specs ?? [])
         for (const t of sp.tests ?? [])
-          for (const r of t.results ?? []) rows.push({ t: `${sp.file} ${sp.title}`, ms: r.duration ?? 0 });
+          for (const r of t.results ?? [])
+            rows.push({
+              t: `${sp.file} ${sp.title}`,
+              ms: r.duration ?? 0,
+              start: r.startTime ? Date.parse(r.startTime) : Number.NaN,
+            });
       for (const c of s.suites ?? []) walk(c);
     };
-    if (report) for (const s of (JSON.parse(readFileSync(report, 'utf8')) as Suite).suites ?? []) walk(s);
-    for (const r of rows.sort((a, b) => b.ms - a.ms).slice(0, 10))
-      lines.push(`  ${Math.round(r.ms / 100) / 10}s ${r.t}`);
+    if (report) {
+      const json = JSON.parse(readFileSync(report, 'utf8')) as Suite & {
+        stats?: { startTime?: string; duration?: number };
+      };
+      for (const s of json.suites ?? []) walk(s);
+      const begun = json.stats?.startTime ? Date.parse(json.stats.startTime) : Number.NaN;
+      const first = Math.min(...rows.map((r) => r.start).filter((x) => !Number.isNaN(x)));
+      if (!Number.isNaN(begun) && Number.isFinite(first))
+        lines.push(
+          `  start: ${s1(begun - t0)} until Playwright began, ${s1(first - begun)} more until the first test (web server, workers)`,
+        );
+    }
+    for (const r of rows.sort((a, b) => b.ms - a.ms).slice(0, 10)) lines.push(`  ${s1(r.ms)} ${r.t}`);
   } catch {}
+  if (budgetS !== undefined && total > budgetS * 1000)
+    lines.push(`  WARNING: over its ${budgetS}s budget; the file's time limit is a backstop only`);
   console.log(lines.join('\n'));
+}
+
+/**
+ * A port nothing listens on now, from the system (round 10, R10-3: a random port in a fixed range
+ * was sometimes taken, and the demo's web server could not start). Asked for on 127.0.0.1, where
+ * the demo's server listens.
+ */
+export function freePort(): Promise<number> {
+  return new Promise((res, rej) => {
+    const s = createServer();
+    s.once('error', rej);
+    s.listen(0, '127.0.0.1', () => {
+      const port = (s.address() as { port: number }).port;
+      s.close(() => res(port));
+    });
+  });
 }

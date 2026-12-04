@@ -104,3 +104,31 @@ test('a missing @playwright/test at CLI start is E_CONFIG with the install line 
   const other = Object.assign(new Error("Cannot find module './gone.js'"), { code: 'ERR_MODULE_NOT_FOUND' });
   assert.equal(toErrorInfo(other).code, 'E_INTERNAL');
 });
+
+test('a web server that did not start says what it printed; a missing spec file is named (R10-3)', async () => {
+  const { loadError } = await import('./runner.ts');
+  const noTests = { stats: { expected: 0, unexpected: 0 } };
+  const out = [
+    'Running 3 tests using 1 worker',
+    '[WebServer] node:events:497',
+    '[WebServer]       throw er; // Unhandled error event',
+    '[WebServer] Error: listen EADDRINUSE: address already in use 127.0.0.1:47123',
+    '',
+  ].join('\n');
+  const e = loadError(
+    {
+      ...noTests,
+      errors: [{ message: 'Error: Process from config.webServer was not able to start. Exit code: 1' }],
+    },
+    1,
+    out,
+  );
+  assert.match(
+    e!.message,
+    /was not able to start\. Exit code: 1 \(.*EADDRINUSE: address already in use 127\.0\.0\.1:47123\)/,
+  );
+  const gone = loadError({ ...noTests, errors: [{ message: 'Error: No tests found' }] }, 1, '', [
+    'tests/nothing-here.spec.ts',
+  ]);
+  assert.match(gone!.message, /No tests found \(not found: tests\/nothing-here\.spec\.ts\)/);
+});

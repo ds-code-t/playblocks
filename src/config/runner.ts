@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PbError } from '../registry/index.ts';
 import { findProjectConfig } from './project.ts';
@@ -194,6 +194,9 @@ export function noReport(code: number, output: string): PbError {
 export function loadError(
   report: { stats: Record<string, number>; errors?: { message?: string }[] },
   code: number,
+  output = '',
+  files: string[] = [],
+  cwd = '.',
 ): PbError | undefined {
   const errors = (report.errors ?? []).filter((e) => e?.message);
   const st = report.stats ?? {};
@@ -209,9 +212,25 @@ export function loadError(
     .message!.replace(/\u001b\[[0-9;]*m/g, '')
     .split('\n')[0]
     .trim();
+  const said: string[] = [];
+  // A web server that did not start: what it printed says why (round 10, R10-3).
+  if (/webServer/.test(first))
+    said.push(
+      ...output
+        .replace(/\u001b\[[0-9;]*m/g, '')
+        .split('\n')
+        .map((l) => l.trim())
+        .filter((l) => /^\[WebServer\]/.test(l) && l.replace(/^\[WebServer\]/, '').trim())
+        .slice(-3),
+    );
+  // Spec files given that are not there (round 10 suggestion).
+  if (/No tests found/i.test(first)) {
+    const gone = files.filter((x) => !existsSync(isAbsolute(x) ? x : join(cwd, x)));
+    if (gone.length) said.push(`not found: ${gone.join(', ')}`);
+  }
   return new PbError(
     'E_CONFIG',
-    `playwright could not load the tests: ${first}${errors.length > 1 ? ` (and ${errors.length - 1} more)` : ''}${
+    `playwright could not load the tests: ${first}${said.length ? ` (${said.join(' | ')})` : ''}${errors.length > 1 ? ` (and ${errors.length - 1} more)` : ''}${
       ran ? `; the rest ran: ${st.unexpected ?? 0} failed, ${st.expected ?? 0} passed` : ''
     }`,
     { fix: e.fix },
@@ -308,7 +327,7 @@ export async function runTests(
   });
   if (!existsSync(summaryFile)) throw noReport(code, tail);
   const report = JSON.parse(readFileSync(summaryFile, 'utf8'));
-  const bad = loadError(report, code);
+  const bad = loadError(report, code, tail, o.files, cwd);
   if (bad) throw bad;
   const summary = summarize(report);
   summary.report = summaryFile;

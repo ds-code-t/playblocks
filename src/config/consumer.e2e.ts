@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { freshProject, logTimings, readTree } from '../../scripts/testkit.ts';
+import { freePort, freshProject, logTimings, readTree } from '../../scripts/testkit.ts';
 import { runTests } from './index.ts';
 
 const DEMO = join(import.meta.dirname, '..', '..', 'examples', 'consumer');
@@ -24,7 +24,7 @@ test('the demo consumer project passes, through the public package only', async 
           `${name} imports ${m[1]}`,
         );
   const dir = freshProject(t, all);
-  const port = String(47000 + Math.floor(Math.random() * 900));
+  const port = String(await freePort());
   const t0 = Date.now();
   const s = await runTests(dir, {}, { ...process.env, PLAYBLOCKS_DEMO_PORT: port }).catch((e) => {
     // Show each failed test's errors from its run record.
@@ -38,7 +38,7 @@ test('the demo consumer project passes, through the public package only', async 
       }
     throw e;
   });
-  logTimings('consumer: whole demo', t0, s.report);
+  logTimings('consumer: whole demo', t0, s.report, 90);
   assert.equal(s.failed, 0);
   // The soft-failure test is expected to fail, so its group order is checked here.
   assert.deepEqual(JSON.parse(readFileSync(join(dir, 'soft-order.json'), 'utf8')), [

@@ -57,7 +57,7 @@ export interface Placement {
   lost?: boolean;
   /** A "Do it for me" button on it: the Workbench does the step for the person. */
   doIt?: boolean;
-  /** The page it was placed on (no hash): drawn only there, found again there after a reload. */
+  /** The page it was placed on (origin and path, R10-2): drawn only there, found again there after a reload. */
   url?: string;
   /**
    * The page's document when it was placed (R9-4): a same-document navigation (pushState, a
@@ -82,8 +82,19 @@ export function shortError(e: Error): string {
   return fix ? `${first} (${fix})` : first;
 }
 
-/** A page's address without its hash, for telling pages apart. */
-const pageKey = (u: string) => u.replace(/#.*$/, '');
+/**
+ * Which page an address is, for placements: its origin and path. The query and hash are left out
+ * (round 10, R10-2): a reload after pushState('?tab=3'), or coming back with another query, is the
+ * same page, whatever was pushed to the overlay in between. Another path is another page.
+ */
+export const pageKey = (u: string): string => {
+  try {
+    const x = new URL(u);
+    return x.origin === 'null' ? u.replace(/[?#].*$/, '') : `${x.origin}${x.pathname}`;
+  } catch {
+    return u.replace(/[?#].*$/, '');
+  }
+};
 
 /** An element the person picked into the palette, kept for later steps. */
 export interface PaletteItem {
@@ -578,18 +589,15 @@ export class Collab extends EventEmitter {
 
   /**
    * The placements as one page shows them. One made in this document stays, wherever script moved
-   * the address since (pushState, a new query; R9-4), and follows the new address. One made in an
-   * earlier document is away when that document was another page: never drawn on a page that only
-   * looks the same (R8-9). On its own page again it is found by its identity (reanchor).
+   * the address since (pushState, a new query; R9-4). One made in an earlier document is away when
+   * the page now has another path than where it was placed: never drawn on a page that only looks
+   * the same (R8-9). On its own path again it is found by its identity (reanchor).
    */
   placementsFor(s: Session): (Placement & { away?: boolean })[] {
     const here = s.page && !s.page.isClosed() ? pageKey(s.page.url()) : '';
     const gen = this.docGen(s);
     return this.placements.map((p) => {
-      if (p.gen === undefined || p.gen === gen) {
-        if (here && p.url) p.url = here;
-        return p;
-      }
+      if (p.gen === undefined || p.gen === gen) return p;
       return p.url && here && p.url !== here ? { ...p, away: true } : p;
     });
   }
