@@ -113,8 +113,7 @@ AI agents in a consumer project test PlayBlocks the way its users will, and repo
    at a time. Right?
 2. Mac and Linux: design now, build after Windows is complete?
 3. The desktop test app for CI: a small WinForms app in the repo, built on CI's Windows machine?
-4. How a test reaches the desktop: desktop actors, the `desktop` fixture, and the window context
-   phrase, all three?
+4. How a test reaches the desktop (answered: apps are contexts, like browsers; decision 4).
 5. Desktop tests run one at a time per machine by default (one mouse and keyboard)?
 6. Agent trials: start from only the one-line pointer, to measure orientation?
 7. The report's shape: the fixed JSON plus a readable page, collected in a Trials page in the
@@ -140,3 +139,11 @@ AI agents in a consumer project test PlayBlocks the way its users will, and repo
    control types the built-in apps lack (checkboxes, lists, trees, tables, dropdowns, dialogs) and
    behaves the same on every machine, so CI's Windows machine runs the full desktop regression
    unattended.
+4. **Apps are contexts, like browsers (00:19):** a Windows app follows exactly the pattern of a
+   browser. It is an entity: opened by a step (`open the "Calculator" App`, owned by the user in
+   context, as a browser is), found when it is already open or opening (by title or name), switched
+   to (`switch to the "Calculator" App`), closed, and used as the context of the steps that follow
+   (`in the "Calculator" App, click the "7" Button`), the same as `in the "Orders" Table` or a
+   browser named by its title. `{{$APPS}}` and `{{$APP}}` mirror `{{$BROWSERS}}` and `{{$BROWSER}}`.
+   No separate desktop actors and no desktop-only code object: the same sentences, blocks and
+   reasoning as the browser, with only the driver underneath different.
