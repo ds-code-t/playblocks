@@ -759,6 +759,11 @@ export function splitWithJoins(sentence: string): { phrases: string[]; joins: st
     if (VERB_WORDS.has(w.toLowerCase()) || w === 'I' || w === ACTOR_KEYWORD) return true;
     return /^(ensure|verify|save|if|else|otherwise|repeat)$/i.test(w) || /^(ensure|verify|save)/i.test(w);
   };
+  // A phrase with no verb of its own after a comma carries the verb before it (Dan, 2026-12-03,
+  // locked): "ensure the "Terms" Checkbox is checked, the "Pay" Button is enabled".
+  const startsTarget = (rest: string) =>
+    /^\s*(?:the|a|an|all\s+of|any\s+of|every|no)\s/i.test(rest) && !startsPhrase(rest);
+  let depth = 0;
   let quote = '';
   while (i < s.length) {
     const c = s[i];
@@ -781,6 +786,13 @@ export function splitWithJoins(sentence: string): { phrases: string[]; joins: st
       ((c === "'" || c === '~') && /^$|[\s=(,]$/.test(s[i - 1] ?? ''))
     ) {
       quote = c;
+      cur += c;
+      i++;
+      continue;
+    }
+    if (c === '(') depth++;
+    else if (c === ')') depth = Math.max(0, depth - 1);
+    if (depth) {
       cur += c;
       i++;
       continue;
@@ -829,7 +841,9 @@ export function splitWithJoins(sentence: string): { phrases: string[]; joins: st
       const isComma = /^,\s*$/.test(m[0]);
       const isAnd = /and\s+$/i.test(m[0]) && !isThen;
       // "then" always splits; "and" and a bare comma only before a new phrase.
-      if (isThen || ((isAnd || isComma) && startsPhrase(after))) {
+      // (get lists what it collects with commas: "get "ref" matching "...", the "caseId" pattern".)
+      const carries = isComma && startsTarget(after) && !/^\s*get\s/i.test(cur);
+      if (isThen || ((isAnd || isComma) && startsPhrase(after)) || carries) {
         // A leading context line ("in the X Table, click ...") also splits at its comma.
         phrases.push(cur.trim());
         joins.push(m[0]);
@@ -2366,11 +2380,70 @@ function unsealRaw(x: string, restore: <T>(v: T) => T): string {
   return restore(x.replace(/"(\u0002\d+\u0002)"/g, '$1'));
 }
 
+const startsWithVerb = (raw: string) => {
+  const w = /^\s*([A-Za-z][\w-]*)/.exec(raw)?.[1];
+  return (
+    !!w &&
+    (VERB_WORDS.has(w.toLowerCase()) ||
+      w === 'I' ||
+      w === ACTOR_KEYWORD ||
+      /^(if|else|otherwise|repeat)$/i.test(w))
+  );
+};
+
+/** The words of `prev` that make `raw` a phrase: its verb (with an actor before it, if any). */
+function verbPrefix(prev: string, raw: string): string {
+  const words = prev.trim().split(/\s+/);
+  for (let n = 1; n <= Math.min(5, words.length - 1); n++) {
+    const prefix = words.slice(0, n).join(' ');
+    try {
+      parsePhrase(`${prefix} ${raw}`);
+      return prefix;
+    } catch {}
+  }
+  throw new PbError('E_INPUT', `"${raw}" has no verb, and the one before it ("${prev}") doesn't fit it`, {
+    fix: `write its verb: "ensure ${raw}"`,
+  });
+}
+
+function carryVerb(prev: string, raw: string): StepAction {
+  return parsePhrase(`${verbPrefix(prev, raw)} ${raw}`);
+}
+
+/**
+ * Parse a phrase; when it fails because two phrases ran together with "and" and no comma, say so
+ * (Dan, 2026-12-03, locked: a missing comma is an error with a hint, never a guess).
+ */
+function parsePhraseOrHint(raw: string): StepAction {
+  try {
+    return parsePhrase(raw);
+  } catch (e) {
+    // A more precise error already says what is wrong ("mixes or and and").
+    if (/mixes/.test((e as Error).message)) throw e;
+    const re = /\s+and\s+(?=(?:the|a|an|all\s+of|any\s+of)\s)/gi;
+    for (let m = re.exec(raw); m; m = re.exec(raw)) {
+      const left = raw.slice(0, m.index);
+      const right = raw.slice(m.index + m[0].length);
+      try {
+        parsePhrase(left);
+        carryVerb(left, right);
+      } catch {
+        continue;
+      }
+      throw new PbError('E_INPUT', `two phrases run together in "${raw}": a comma separates them`, {
+        fix: `${left}, ${right}`,
+      });
+    }
+    throw e;
+  }
+}
+
 function parseSealed(sentence: string): Plan {
   const { phrases: parts, joins } = splitWithJoins(sentence);
   if (!parts.length) throw new PbError('E_INPUT', 'empty step');
   const actions: StepAction[] = [];
   const phrases: Phrase[] = [];
+  const carried: string[] = [];
   let ifs = 0;
   parts.forEach((raw, i) => {
     let a: StepAction;
@@ -2388,7 +2461,12 @@ function parseSealed(sentence: string): Plan {
           context: /^:/.test(joins[i] ?? ''),
         },
       };
-    else a = parsePhrase(raw);
+    else if (i && /^,\s*$/.test(joins[i - 1] ?? '') && !startsWithVerb(raw)) {
+      // No verb of its own after a comma: the verb before it carries over.
+      const prev = carried[i - 1] ?? parts[i - 1];
+      a = carryVerb(prev, raw);
+      carried[i] = `${verbPrefix(prev, raw)} ${raw}`;
+    } else a = parsePhraseOrHint(raw);
     if (i && /^\s*;\s*$/.test(joins[i - 1] ?? '')) a.chained = true;
     if (a.verb === 'if' && ++ifs > 1)
       throw new PbError('E_INPUT', `one "if" per sentence: "${sentence}"`, {

@@ -407,3 +407,28 @@ test('run: a quoted {{reference}} after "with" is the map; plain text names a se
   assert.equal(b.set, 'admin');
   assert.equal(b.input, '{{ {"name": "Ada"} }}');
 });
+
+test('a comma ends a phrase and the verb carries over; a missing comma is an error (Dan, 2026-12-03)', () => {
+  const p = parseSentence('ensure the "Terms" Checkbox is checked, the "Pay" Button is enabled');
+  assert.deepEqual(
+    p.actions.map((a) => [a.verb, a.check, a.expect]),
+    [
+      ['assert', 'ensure', 'checked'],
+      ['assert', 'ensure', 'enabled'],
+    ],
+  );
+  assert.deepEqual(
+    parseSentence('User Alice clicks the "A" Button, the "B" Button').actions.map((a) => [a.verb, a.actor]),
+    [
+      ['click', 'Alice'],
+      ['click', 'Alice'],
+    ],
+  );
+  assert.throws(
+    () => parseSentence('ensure the "Terms" Checkbox is checked and the "Pay" Button is enabled'),
+    /a comma separates them/,
+  );
+  // Commas inside parentheses and quotes stay where they are.
+  assert.equal(parseSentence('ensure all of (the "A" Button, the "B" Button) are visible').actions.length, 1);
+  assert.equal(parseSentence('enter "a, the b" into the "Name" Textbox').actions.length, 1);
+});

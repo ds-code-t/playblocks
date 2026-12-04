@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Commas (Phase 55): `ensure A is checked, B is enabled` is two checks, the verb carried over (any verb, with its actor); two phrases joined by "and" without a comma are an error with the fix. The demo project gains test 35.
+
 - Saving rules (Phase 55): `... if visible` / `... if non-blank` on any action; key rules throw (`requiring ...`) unless marked ignore (`keeping ... only`, which used to be the only form); keep N with `keeping the last N`, `keeping the first N`, `keeping N at most` (`Mark.keep`, `Mark.whenFull`); secret keys (`as a secret`, `Mark.secret`), masked in run records, frozen pages and the network watcher. **Changed:** `Mark.rules` now throws when broken; use `Mark.ignore` for the old skipping. The demo project gains test 34.
 
 - Phase 55, afternoon: the Workbench in graphite and amber; picture mode (the saved page of each page step, numbered markers, click to add a step, "Mark as required", the flip-book) and the Run view (one run, view only, saved beside live, accept a failed frozen-page check); ops `frozen.steps`, `frozen.page`, `frozen.accept`, `reserved.list`. Reserved objects `{{$SYSTEM}}`, `{{$BROWSERS}}`, `{{$BROWSER}}`, with `defineConstant` and `defineLive` and the `liveCache` setting. Run records keep attachments given as bytes as files. The demo project gains test 33.
