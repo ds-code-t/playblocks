@@ -118,6 +118,13 @@
   <p class="muted">Profiles are the project's Playwright projects, in its config: run them anywhere with <code>npx playwright test --project=name</code>. Tick the ones Workbench runs use. Your own preferences below apply to Workbench runs only and are never committed.</p>
   <div id="profiles-body"></div>
   <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok" id="profiles-ok">Save</button></menu></form></dialog>
+<dialog id="pic-options-dialog"><form method="dialog"><h3 id="pic-options-title">Required options</h3>
+  <p class="muted">Tick the options this dropdown must have. By default it must have at least these, in any order.</p>
+  <ul id="pic-options-list"></ul>
+  <label><input type="checkbox" id="pic-options-exact"> Exactly these, in this order</label>
+  <label><input type="checkbox" id="pic-options-case"> Any case ('single quotes')</label>
+  <p><code id="pic-options-preview"></code></p>
+  <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok" id="pic-options-ok">Add the check</button></menu></form></dialog>
 <dialog id="make-dialog"><form method="dialog"><h3>Make into…</h3>
   <div id="make-body"></div>
   <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok" id="make-ok">Make it</button></menu></form></dialog>

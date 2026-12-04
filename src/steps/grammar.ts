@@ -123,6 +123,8 @@ export interface StepAction {
   store?: 'cookie' | 'local' | 'session';
   site?: string;
   props?: [string, string][];
+  /** has exactly the options (...): the same options, in the same order (default: at least these, any order). */
+  exactOptions?: boolean;
   /** check the frozen page "Receipt" [at least 70% alike]: closeness from 0 to 1. */
   closeness?: number;
   /** A value compared with each of a list: 5 is greater than (6, 5, or 4). */
@@ -1269,11 +1271,11 @@ function parseCheck(check: 'ensure' | 'verify', src0: string): StepAction {
     compare = 'exact';
     return `"${x.replace(/"/g, '\\"')}"`;
   });
-  src = src.replace(/(^|\s)~((?:\\.|[^~\\])*)~(?=\s|$)/g, (_m, pre: string, x: string) => {
+  src = src.replace(/(^|[\s(,])~((?:\\.|[^~\\])*)~(?=[\s,)]|$)/g, (_m, pre: string, x: string) => {
     compare ??= 'letters';
     return `${pre}"${x.replace(/"/g, '\\"')}"`;
   });
-  if (!compare && /(^|\s)'(?:\\.|[^'\\])*'(?=\s|$)/.test(src)) compare = 'ignore-case';
+  if (!compare && /(^|[\s(,])'(?:\\.|[^'\\])*'(?=[\s,)]|$)/.test(src)) compare = 'ignore-case';
   let margin: number | undefined;
   src = src.replace(/\s+within\s+(-?\d+(?:\.\d+)?)\s*$/i, (_m, n: string) => {
     margin = Number(n);
@@ -1377,6 +1379,27 @@ function parseCheckSrc(check: 'ensure' | 'verify', src: string): StepAction {
       ...opOf(m[6], !!m[5]),
       value: right,
       ...(numbers.length ? { numbers } : {}),
+    };
+  }
+  // <el> has [exactly] the options (...) (Dan, 2026-12-03, locked): a dropdown's options; at least
+  // these, in any order, or exactly these, in this order.
+  if ((m = /^(.+?)\s+(has|does\s+not\s+have)\s+(exactly\s+)?the\s+options?\s+([\s\S]+)$/i.exec(s))) {
+    const listSrc = m[4].trim();
+    const pl = parenList(listSrc);
+    const items = pl ? pl.items : [listSrc];
+    const values = items.map((x) => {
+      const q = new RegExp(`^${QV}$`).exec(x.trim());
+      if (!q)
+        throw new PbError('E_INPUT', `each option is quoted: ${x}`, { fix: '("Red", "Blue", or "Green")' });
+      return qv(q, 1);
+    });
+    return {
+      ...base,
+      expect: 'options',
+      target: target(m[1]),
+      values,
+      ...(m[3] ? { exactOptions: true } : {}),
+      ...(/not/i.test(m[2]) ? { not: true } : {}),
     };
   }
   // <el> exists / does not exist
@@ -2272,6 +2295,11 @@ function checkTextPlain(a: StepAction): string {
           )
         : num('value', a.value);
       return `${left} ${n} ${right}`;
+    }
+    case 'options': {
+      const list = (a.values ?? []).map((x) => V(x));
+      const l = list.length === 1 ? list[0] : writeParenList(list, 'and');
+      return `${T(a.target)} ${not ? 'does not have' : 'has'} ${a.exactOptions ? 'exactly ' : ''}the options ${l}`;
     }
     case 'exists':
       return `${T(a.target)} ${not ? 'does not exist' : 'exists'}`;

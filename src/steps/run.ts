@@ -56,6 +56,7 @@ import {
   hasLineBreak,
   namePattern,
   normalizeText,
+  textMatches,
 } from '../describe/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { isSnapshotFile, Snapshot, type SnapshotFile, snapshotData } from '../snapshot/index.ts';
@@ -1168,6 +1169,54 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
       await e
         .poll(() => s?.lastDialog ?? '', { timeout, message: 'the last dialog message' })
         [a.op === 'contains' ? 'toContain' : 'toBe'](v!);
+      return;
+    }
+    case 'options': {
+      // A dropdown's options (Dan, 2026-12-03, locked): at least these, in any order, or exactly
+      // these, in this order; each compared in the quotes' match mode.
+      const loc = (await find(a.target!, ctx)).first();
+      ctx.prev = loc;
+      const want = (a.values ?? []).map((x) => text(x));
+      const mode = a.compare ?? 'normal';
+      const read = () =>
+        loc.evaluate((el) => {
+          const own =
+            el instanceof HTMLSelectElement
+              ? Array.from(el.options)
+              : Array.from(el.querySelectorAll('[role="option"], option'));
+          const ctrl = el.getAttribute('aria-controls') || el.getAttribute('aria-owns');
+          const list = !own.length && ctrl ? document.getElementById(ctrl) : null;
+          const opts = own.length
+            ? own
+            : list
+              ? Array.from(list.querySelectorAll('[role="option"], option'))
+              : [];
+          return opts.map((o) => (o as HTMLElement).innerText ?? o.textContent ?? '');
+        });
+      const holds = (have: string[]) =>
+        a.exactOptions
+          ? have.length === want.length && want.every((w, k) => textMatches(have[k], w, mode))
+          : want.every((w) => have.some((h) => textMatches(h, w, mode)));
+      let seen: string[] = [];
+      await e
+        .poll(
+          async () => {
+            seen = await read();
+            return holds(seen);
+          },
+          {
+            timeout,
+            message: `${a.exactOptions ? 'exactly ' : ''}the options ${JSON.stringify(want)}`,
+          },
+        )
+        .toBe(!not)
+        .catch(() => {
+          throw new PbError(
+            'E_ASSERT',
+            `${writeTarget(a.target!)} ${not ? 'has' : 'does not have'} ${a.exactOptions ? 'exactly ' : ''}the options ${JSON.stringify(want)}; it has ${JSON.stringify(seen)}`,
+            { fix: a.exactOptions ? 'drop "exactly" to allow other options and any order' : undefined },
+          );
+        });
       return;
     }
     case 'none': {

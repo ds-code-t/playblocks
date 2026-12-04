@@ -21,7 +21,7 @@ after(async () => {
 const SPEC = `import { test, pb } from 'playblocks';
 
 test('pays', async ({ page }) => {
-  await page.setContent('<h1>Pay for your order</h1><label>Card number <input id="c"></label> <label>Expiry <input id="e"></label> <button>Pay</button> <a href="#help">Help</a>');
+  await page.setContent('<h1>Pay for your order</h1><label>Card number <input id="c"></label> <label>Expiry <input id="e"></label> <button>Pay</button> <a href="#help">Help</a> <label>Color <select><option>Red</option><option>Blue</option><option>Green</option></select></label>');
   await pb('enter "4242" into the "Card number" Textbox');
   await pb('enter "12/30" into the "Expiry" Textbox');
   await pb('click the "Pay" Button');
@@ -111,7 +111,24 @@ test('picture mode shows the saved page of each step; the Run view shows a run',
       document.querySelector('#status')!.textContent ?? '',
     ),
   );
-  assert.equal(await count(), before + 3);
+  // Mark a dropdown as required: a small editor of its options; the check lists the ones ticked.
+  await frame.locator('select').click({ button: 'right' });
+  await page.click('#pic-required');
+  await page.waitForSelector('#pic-options-dialog[open]');
+  assert.equal(await page.locator('#pic-options-list li').count(), 3);
+  await page.uncheck('.pic-opt[data-k="2"]');
+  await page.check('#pic-options-exact');
+  assert.equal(
+    await page.textContent('#pic-options-preview'),
+    'ensure the "Color" Dropdown has exactly the options ("Red", and "Blue")',
+  );
+  await page.click('#pic-options-ok');
+  await page.waitForFunction(() =>
+    /Added: ensure the "Color" Dropdown has exactly the options/.test(
+      document.querySelector('#status')!.textContent ?? '',
+    ),
+  );
+  assert.equal(await count(), before + 4);
 
   // The flip-book plays the steps, then stops.
   await page.click('#pic-flip');

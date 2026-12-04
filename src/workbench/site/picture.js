@@ -181,6 +181,52 @@
     status(`Added: ${sentence}${step ? ` (after step ${step.n})` : ''}. Save to keep it.`);
   }
 
+  // ---------- required dropdowns: their options (Dan, 2026-12-03, locked) ----------
+
+  /** A small editor of the dropdown's options: tick the required ones, then add the check. */
+  function requireOptions(select) {
+    const name = nameOf(select);
+    const opts = Array.from(select.options)
+      .map((o) => clean(o.text))
+      .filter(Boolean);
+    const dlg = $('#pic-options-dialog');
+    $('#pic-options-title').textContent = `Required options of the "${name}" Dropdown`;
+    draw(
+      html`${opts.map(
+        (o, k) =>
+          html`<li><label><input type="checkbox" class="pic-opt" data-k=${String(k)} checked> <span class="opt-pill">${o}</span></label></li>`,
+      )}`,
+      $('#pic-options-list'),
+    );
+    $('#pic-options-exact').checked = false;
+    $('#pic-options-case').checked = false;
+    const sentence = () => {
+      const picked = Array.from(dlg.querySelectorAll('.pic-opt:checked')).map(
+        (x) => opts[Number(x.dataset.k)],
+      );
+      const q = $('#pic-options-case').checked ? (v) => `'${v.replace(/'/g, '')}'` : quote;
+      const items = picked.map(q);
+      const list =
+        items.length === 0
+          ? ''
+          : items.length === 1
+            ? items[0]
+            : items.length === 2
+              ? `(${items[0]}, and ${items[1]})`
+              : `(${items.slice(0, -1).join(', ')}, and ${items.at(-1)})`;
+      return items.length
+        ? `ensure the ${quote(name)} Dropdown has ${$('#pic-options-exact').checked ? 'exactly ' : ''}the options ${list}`
+        : '';
+    };
+    const preview = () => ($('#pic-options-preview').textContent = sentence() || 'Tick at least one option.');
+    dlg.oninput = preview;
+    preview();
+    dlg.showModal();
+    dlg.onclose = () => {
+      if (dlg.returnValue === 'ok' && sentence()) addStep(sentence());
+    };
+  }
+
   // ---------- picture mode ----------
 
   function setMode(mode) {
@@ -335,6 +381,8 @@
         menu.hidden = false;
         $('#pic-required').onclick = () => {
           menu.hidden = true;
+          const control = e.target.closest(CONTROLS) || e.target;
+          if (control.matches('select')) return requireOptions(control);
           addStep(s);
         };
         // The frozen-page check (explicit, never automatic): this page by meaning, 70% alike by default.

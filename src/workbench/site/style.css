@@ -1086,3 +1086,18 @@ table.profiles td {
   border: 2px dashed #f5e9c8;
   border-style: dashed;
 }
+#pic-options-list {
+  list-style: none;
+  padding: 0;
+}
+#pic-options-list .opt-pill {
+  display: inline-block;
+  padding: 0.05rem 0.6rem;
+  border-radius: 999px;
+  background: var(--raised-2);
+  border: 1px solid var(--line);
+}
+#pic-options-dialog label {
+  display: block;
+  margin: 0.25rem 0;
+}

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Dropdown options: `ensure the "Color" Dropdown has [exactly] the options ("Red", and "Blue")` (at least these in any order, or exactly these in order; the quotes' match mode); in picture mode, "Mark as required" on a dropdown opens a small editor of its options. The demo project gains test 41.
+
 - One set of match modes everywhere (`describe/match.ts`: `normalizeText`, `textMatches`, `namePattern`): the quotes of an element's name now decide how it matches, like a value's: "x" normal (whitespace tidied, case kept), 'x' any case, `x` exact, ~x~ letters only. **Changed:** element names in double quotes now match case (they ignored it before); use single quotes for any case. The line-break rule: line breaks count only when the expected text has one. Desktop checks use the same modes. The demo project gains test 40.
 
 - The value-style dictionary: pills marked as external references, run constants, constants, fixed at opening, live or secret, with a legend; setting a property fixed at opening is flagged on its block; browser property phrases are editable rows.
