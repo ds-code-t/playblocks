@@ -7,6 +7,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -396,7 +397,10 @@ export default class PlayBlocksReporter implements Reporter {
       tags: test.tags,
     };
     const masked = this.#mask(record);
-    writeFileSync(join(dir, 'record.json'), JSON.stringify(masked, null, 1));
+    // Written whole or not at all: a reader (the dashboard, a test reading results) never sees half
+    // a file (CI, 2026-12-04: "Unexpected end of JSON input").
+    writeFileSync(join(dir, 'record.json.tmp'), JSON.stringify(masked, null, 1));
+    renameSync(join(dir, 'record.json.tmp'), join(dir, 'record.json'));
     if (this.#lib) {
       const files = record.attachments
         .filter((a) => a.file)
