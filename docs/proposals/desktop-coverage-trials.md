@@ -120,3 +120,10 @@ AI agents in a consumer project test PlayBlocks the way its users will, and repo
 7. The report's shape: the fixed JSON plus a readable page, collected in a Trials page in the
    dashboard?
 8. Who plays the person in the collaboration role-play: you, a second agent, or both?
+
+## 7. Decisions (Dan, voice, 2026-12-04)
+
+1. **Gaps and judgment calls (00:12):** locked items are built without asking. Anything undecided
+   that comes up, in the gap audit or while building, small or big, is decided by Claude when it has
+   a clear view of what it should be, built, and listed for Dan's review afterwards ("we can always
+   undo it later"). Only something with no clear answer waits for Dan.
