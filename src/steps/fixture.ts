@@ -18,6 +18,7 @@ import { closeTestSessions, registerBrowser, registerTestSession } from './sessi
 import { settleBackground } from './background.ts';
 import { runAfterTest } from './pacing.ts';
 import { finishWatch, watchPage } from './watching.ts';
+import { finishRecording } from './recording.ts';
 
 export interface StepFixtures {
   /** Internal: remembers the browser so actors can open their own sessions. */
@@ -71,6 +72,8 @@ export const test = dataTest.extend<StepFixtures>({
     await watchPage(info, page);
     registerTestSession(info, page, browser);
     await use(page);
+    // While the pages are still open: save the failure recording, or just stop it (Phase 57).
+    await finishRecording(info).catch(() => undefined);
   },
 });
 

@@ -63,6 +63,7 @@
     <section id="runview" hidden data-layout="side" aria-label="Run view">
       <div id="run-banner"><span id="run-banner-text"></span> <select id="run-test" aria-label="Test"></select>
         <span id="run-layout" class="segmented"><button type="button" data-layout="side" aria-pressed="true">Side by side</button><button type="button" data-layout="live" aria-pressed="false">Live only</button></span>
+        <button id="run-diagnosis" type="button" hidden title="What the run recorded about its failure">Diagnosis</button>
         <button id="run-back" type="button">Back to the steps</button></div>
       <ol id="run-steps"></ol>
       <div id="run-pages">
@@ -114,6 +115,9 @@
   <p><code id="query-text"></code> <span id="query-note" class="muted"></span></p>
   <p id="query-where-row" hidden><label>Where to look <select id="query-where"><option value="here">here only (the current frame or context)</option><option value="anywhere">anywhere on the page (here, then outwards, then every frame)</option></select></label></p>
   <menu><button type="button" id="query-check">Check on the session</button><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok">OK</button></menu></form></dialog>
+<dialog id="diag-dialog"><form method="dialog"><h3 id="diag-title">Diagnosis</h3>
+  <div id="diag-files"></div><pre id="diag-text"></pre>
+  <menu><button type="button" id="diag-perf" hidden>Read the performance trace</button><button type="submit" value="ok">Close</button></menu></form></dialog>
 <dialog id="profiles-dialog"><form method="dialog"><h3>Profiles</h3>
   <p class="muted">Profiles are the project's Playwright projects, in its config: run them anywhere with <code>npx playwright test --project=name</code>. Tick the ones Workbench runs use. Your own preferences below apply to Workbench runs only and are never committed.</p>
   <div id="profiles-body"></div>

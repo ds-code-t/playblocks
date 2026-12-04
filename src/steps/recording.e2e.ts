@@ -1,0 +1,105 @@
+// Phase 57: the failure recording. Off by default; light keeps slow work and the accessibility
+// view; full adds the last seconds of the screen and Chrome's performance trace. Saved only when a
+// test fails, into its run record's diagnosis folder; `records diagnosis --perf` reads the trace
+// with the DevTools trace engine.
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { freshProject } from '../../scripts/testkit.ts';
+import { main } from '../cli/index.ts';
+import { runTests } from '../config/index.ts';
+import type { Envelope } from '../registry/index.ts';
+
+const PAGE = `<!doctype html><title>Slow</title>
+<button onclick="const t = Date.now(); while (Date.now() - t < 180); document.body.insertAdjacentHTML('afterbegin', '<p>' + 'moved '.repeat(80) + '</p>')">Slow</button>
+<label>Name <input></label>`;
+
+const SPEC = (level: string) => `import { pb, settings, test } from 'playblocks';
+test.beforeEach(async ({ page }) => { await page.setContent(${JSON.stringify(PAGE)}); });
+test('passes', async () => {
+  ${level === 'block' ? '' : `settings({ diagnosis: '${level}' });`}
+  await pb('click the "Slow" Button');
+});
+test('fails', async () => {
+  ${level === 'block' ? '' : `settings({ diagnosis: '${level}' });`}
+  await pb('click the "Slow" Button, then click the "Slow" Button', ${level === 'block' ? "{ settings: { diagnosis: 'full' } }" : '{}'});
+  await pb('ensure the "Missing" Button is visible', { timeout: 500 });
+});
+`;
+
+async function cli(cwd: string, ...argv: string[]): Promise<Envelope> {
+  return main(argv, { out: () => {}, cwd, env: {} });
+}
+
+function records(dir: string): { title: string; dir: string; record: Record<string, unknown> }[] {
+  const res = join(dir, 'playblocks-results');
+  const out = [];
+  for (const l of readdirSync(res).filter((x) => !x.startsWith('.') && x !== 'exports'))
+    for (const d of readdirSync(join(res, l))) {
+      const f = join(res, l, d, 'record.json');
+      if (!existsSync(f)) continue;
+      const record = JSON.parse(readFileSync(f, 'utf8'));
+      out.push({ title: record.test.title as string, dir: join(res, l, d), record });
+    }
+  return out;
+}
+
+async function run(t: test.TestContext, level: string) {
+  const dir = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    'r.spec.ts': SPEC(level),
+  });
+  await assert.rejects(runTests(dir, {}), /1 failed/);
+  return dir;
+}
+
+test('the failure recording: off by default, light, full, and raised by one step', async (t) => {
+  // Off: no diagnosis folder at all.
+  {
+    const dir = await run(t, 'off');
+    for (const r of records(dir)) assert.ok(!existsSync(join(r.dir, 'diagnosis')), r.title);
+  }
+  // Light: slow work and the accessibility view, no screen, no trace; nothing kept for the passing test.
+  {
+    const dir = await run(t, 'light');
+    const recs = records(dir);
+    assert.ok(!existsSync(join(recs.find((r) => r.title === 'passes')!.dir, 'diagnosis')));
+    const failed = recs.find((r) => r.title === 'fails')!;
+    const files = readdirSync(join(failed.dir, 'diagnosis')).sort();
+    assert.deepEqual(files, ['aria.yaml', 'slow-work.json']);
+    assert.match(readFileSync(join(failed.dir, 'diagnosis', 'aria.yaml'), 'utf8'), /button "Slow"/);
+    const slow = JSON.parse(readFileSync(join(failed.dir, 'diagnosis', 'slow-work.json'), 'utf8'));
+    assert.ok(
+      slow.some((e: { kind: string }) => e.kind === 'frame'),
+      JSON.stringify(slow).slice(0, 300),
+    );
+    const md = (failed.record.attachments as { name: string; file: string }[]).find(
+      (a) => a.name === 'diagnosis.md',
+    )!;
+    const text = readFileSync(join(failed.dir, md.file), 'utf8');
+    assert.match(text, /## Failure recording \(light\)/);
+    assert.match(text, /slow frame \d+ ms/);
+  }
+  // Full: also the screen's last seconds (a flip-book) and Chrome's trace; --perf reads it.
+  {
+    const dir = await run(t, 'full');
+    const failed = records(dir).find((r) => r.title === 'fails')!;
+    const files = readdirSync(join(failed.dir, 'diagnosis')).sort();
+    assert.ok(files.includes('perf-trace.json.gz'), files.join(','));
+    assert.ok(files.includes('screen.html') && files.includes('screen'), files.join(','));
+    assert.ok(readdirSync(join(failed.dir, 'diagnosis', 'screen')).length >= 1);
+    const env = await cli(dir, 'records', 'diagnosis', failed.record.id as string, '--perf');
+    assert.ok(env.ok, JSON.stringify(env.err));
+    const item = env.items[0] as { perf: string; text: string };
+    assert.match(item.text, /Failure recording \(full\)/);
+    assert.match(item.perf, /^- /);
+  }
+  // A single step raises it for itself: the test is off, the step is full.
+  {
+    const dir = await run(t, 'block');
+    const failed = records(dir).find((r) => r.title === 'fails')!;
+    assert.ok(readdirSync(join(failed.dir, 'diagnosis')).includes('perf-trace.json.gz'));
+  }
+});

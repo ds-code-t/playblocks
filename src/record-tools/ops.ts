@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { runTests } from '../config/index.ts';
 import { git, slug, zip, type ZipEntry } from '../records/index.ts';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
@@ -66,6 +67,92 @@ export const openOp = defineOp({
       parent: r.parent,
       rerunOf: r.rerunOf,
     };
+  },
+});
+
+/** The DevTools trace engine's findings for a saved performance trace (loaded only when asked). */
+export async function perfFindings(file: string): Promise<string[]> {
+  const text = gunzipSync(readFileSync(file)).toString('utf8');
+  const json = JSON.parse(text) as { traceEvents?: unknown[] } | unknown[];
+  const events = (Array.isArray(json) ? json : (json.traceEvents ?? [])) as {
+    name?: string;
+    dur?: number;
+    ph?: string;
+  }[];
+  const out: string[] = [];
+  try {
+    // The engine Chrome's Performance panel uses (BSD-3, installed with Lighthouse).
+    const mod = '@paulirish/trace_engine/analyze-trace.mjs';
+    const { analyzeEvents } = (await import(mod)) as {
+      analyzeEvents: (e: unknown[]) => Promise<{
+        parsedTrace: {
+          insights?: Map<
+            string,
+            {
+              url?: URL;
+              model: Record<
+                string,
+                { state?: string; strings?: { title?: string }; metricSavings?: Record<string, number> }
+              >;
+            }
+          >;
+        };
+      }>;
+    };
+    const { parsedTrace } = await analyzeEvents(events);
+    for (const [, set] of parsedTrace.insights ?? []) {
+      for (const [name, m] of Object.entries(set.model)) {
+        if (m.state !== 'fail') continue;
+        const savings = Object.entries(m.metricSavings ?? {})
+          .filter(([, v]) => v > 0)
+          .map(([k, v]) => `${k} ${Math.round(v)}`)
+          .join(', ');
+        out.push(`- ${m.strings?.title ?? name}${savings ? ` (could save ${savings})` : ''}`);
+      }
+    }
+    if (!out.length) out.push('- The trace engine found nothing failing in this stretch.');
+  } catch (e) {
+    out.push(
+      `- The trace engine could not read the trace (${(e as Error).message}); the longest tasks instead:`,
+    );
+  }
+  // Always: the longest tasks on the main thread, from the raw events.
+  const tasks = events
+    .filter((e) => e.name === 'RunTask' && (e.dur ?? 0) > 50_000)
+    .sort((a, b) => (b.dur ?? 0) - (a.dur ?? 0))
+    .slice(0, 5);
+  if (tasks.length)
+    out.push(`- Longest tasks: ${tasks.map((t) => `${Math.round((t.dur ?? 0) / 1000)} ms`).join(', ')}`);
+  return out;
+}
+
+export const diagnosisOp = defineOp({
+  name: 'records.diagnosis',
+  summary:
+    "A failed run's diagnosis (diagnosis.md) and its failure recording's files; --perf adds the DevTools trace engine's findings from the saved performance trace",
+  tags: READ,
+  params: {
+    id: { type: 'string', required: true, pos: 0, desc: 'a record id or a unique part of one' },
+    perf: { type: 'boolean', desc: "read Chrome's performance trace with the DevTools trace engine" },
+  },
+  async run(i: { id: string; perf?: boolean }, ctx) {
+    const dir = resultsDir(ctx.cwd);
+    const r = findRecord(dir, i.id);
+    const rd = recordDir(dir, r);
+    const md = r.attachments.find((a) => a.name === 'diagnosis.md' && a.file);
+    const text = md ? readFileSync(join(rd, md.file!), 'utf8') : '';
+    const ddir = join(rd, 'diagnosis');
+    const files = existsSync(ddir) ? readdirSync(ddir).map((f) => `diagnosis/${f}`) : [];
+    const out: Record<string, unknown> = { record: r.id, status: r.status, text, files };
+    if (i.perf) {
+      const f = join(ddir, 'perf-trace.json.gz');
+      if (!existsSync(f))
+        throw new PbError('E_NOT_FOUND', 'this run has no performance trace', {
+          fix: "set diagnosis: 'full' (or PLAYBLOCKS_DIAGNOSIS=full) and run the test again",
+        });
+      out.perf = (await perfFindings(f)).join('\n');
+    }
+    return out;
   },
 });
 
@@ -296,6 +383,7 @@ export const ops: OpDef[] = [
   listOp,
   launchesOp,
   openOp,
+  diagnosisOp,
   entitiesOp,
   errorsOp,
   rerunOp,

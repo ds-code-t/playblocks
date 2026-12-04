@@ -40,6 +40,7 @@ test('checkout', async ({ page }) => {
 
 - Tools: the MCP server lists the common tools; \`ops\` lists every operation and \`op\` runs any of them by name. Every reply is \`{ok, items, err}\`; on an error, read \`err.fix\` first.
 - Look before acting: \`open\` a URL, \`snap\` for an outline with refs (n12), \`find\` to check what a description matches, then \`act\` or \`step\`.
+- A test failed: \`records_diagnosis <record>\` gives its diagnosis.md and any failure recording (\`--perf\` adds Chrome's performance findings). For a failure that is hard to reproduce, run it again with \`PLAYBLOCKS_DIAGNOSIS=full\` (or \`settings({ diagnosis: 'full' })\` on the block): the last seconds of the screen, slow work and the accessibility view are saved when it fails. It is off by default; switch it on only for that.
 - When something goes wrong, read before guessing: \`watch\` (console, errors, network with bodies, page issues such as CORS, dialogs, DOM changes, the person's input), \`diagnose\` for a failed step, \`runs_log\` for every step of the last run with the values it used, \`records_errors\` for failures across runs, \`vitals\` for load timings and Web Vitals, \`audit\` for a Lighthouse report (scores and what to fix first; 10 to 30 s).
 - Run tests with \`test\` (\`rows\` for table rows, \`project\` for Playwright projects); a test of yours should leave the project as it found it.
 - Change specs as text or with \`spec_open\` / \`spec_save\` (the same model the Workbench edits). Keep sentences in the grammar; put reusable steps in flows.

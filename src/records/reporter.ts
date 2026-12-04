@@ -1,6 +1,15 @@
 // The PlayBlocks Playwright reporter: writes launch and run records automatically.
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import type {
   FullConfig,
@@ -325,6 +334,25 @@ export default class PlayBlocksReporter implements Reporter {
           writeFileSync(target, this.#mask(a.body.toString('utf8')));
         else writeFileSync(target, a.body);
         attachments.push({ name: a.name, file: `attachments/${name}`, type: a.contentType });
+      }
+    }
+
+    // The failure recording (Phase 57): its folder is copied whole, so the flip-book's frames and
+    // the trace stay next to the page that shows them.
+    const diag = result.attachments.find((a) => a.name.startsWith('diagnosis: ') && a.path)?.path;
+    if (diag) {
+      // Playwright copies attachments into <output>/attachments/; the folder sits in <output>.
+      let out = dirname(diag);
+      if (basename(out) === 'attachments' || basename(out) === 'diagnosis') out = dirname(out);
+      const from = join(out, 'diagnosis');
+      if (existsSync(from)) {
+        const to = join(dir, 'diagnosis');
+        cpSync(from, to, { recursive: true });
+        for (const f of readdirSync(to))
+          if (/\.(ya?ml|json|md|txt)$/.test(f)) {
+            const p = join(to, f);
+            writeFileSync(p, this.#mask(readFileSync(p, 'utf8')));
+          }
       }
     }
 

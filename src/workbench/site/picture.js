@@ -592,6 +592,7 @@
       ? new Date(t.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       : '';
     const failed = t.steps.findIndex((s) => !s.ok);
+    $('#run-diagnosis').hidden = t.status === 'passed';
     $('#run-banner-text').textContent = `Run of ${at} · ${t.title} · ${
       t.status === 'passed' ? 'passed' : failed >= 0 ? `failed at step ${failed + 1}` : t.status
     } · view only`;
@@ -626,6 +627,42 @@
   });
   $('#runs').addEventListener('click', openRun);
   $('#run-back').addEventListener('click', closeRun);
+  // The Diagnosis tab (Phase 57): the failure's diagnosis, its recording's files, and the trace's findings.
+  $('#run-diagnosis').addEventListener('click', async () => {
+    const t = run.test;
+    const id = `${t.launch}/${t.dir}`;
+    let d;
+    try {
+      [d] = await call('records.diagnosis', { id });
+    } catch (e) {
+      return status(e.message, true);
+    }
+    const base = `/dashboard/records/${t.launch}/${t.dir}/`;
+    $('#diag-title').textContent = `Diagnosis · ${t.title}`;
+    const shown = d.files.filter((f) => !/\/\d+\.jpg$/.test(f) && f !== 'diagnosis/screen');
+    draw(
+      html`${
+        shown.length
+          ? html`<p>${shown.map((f) => html`<a href=${base + f} target="_blank" rel="noopener">${f.slice(10)}</a> `)}</p>`
+          : html`<p class="muted">No failure recording for this run (setting <code>diagnosis</code>: light or full).</p>`
+      }`,
+      $('#diag-files'),
+    );
+    $('#diag-text').textContent = d.text || 'No diagnosis.md for this run.';
+    $('#diag-perf').hidden = !d.files.includes('diagnosis/perf-trace.json.gz');
+    $('#diag-perf').onclick = async () => {
+      $('#diag-perf').disabled = true;
+      try {
+        const [p] = await call('records.diagnosis', { id, perf: true });
+        $('#diag-text').textContent = `${d.text}\n\n## Performance findings\n\n${p.perf}`;
+      } catch (e) {
+        status(e.message, true);
+      } finally {
+        $('#diag-perf').disabled = false;
+      }
+    };
+    $('#diag-dialog').showModal();
+  });
   $('#run-test').addEventListener('change', async (e) => {
     run.test = run.tests.find((t) => t.title === e.target.value) || run.test;
     try {

@@ -32,12 +32,26 @@ export interface Settings {
    * element action are two hooks on by default.
    */
   hooks: Hooks;
+  /**
+   * The failure recording (Dan, 2026-12-03, locked at 21:24; Phase 57): a rolling recording kept
+   * while a test runs and saved into the diagnosis when it fails. Off everywhere by default.
+   */
+  diagnosis: DiagnosisLevel | DiagnosisSetting;
   /** How long live reserved objects ($BROWSERS, $BROWSER, a project's defineLive) are kept, in ms. */
   liveCache: number;
   /** Overrides for one operating system (windows, mac, linux). */
   byOs?: Partial<Record<'windows' | 'mac' | 'linux', SettingsPatch>>;
   /** Overrides for one driver (browser, windows). */
   byDriver?: Partial<Record<'browser' | 'windows', SettingsPatch>>;
+}
+
+export type DiagnosisLevel = 'off' | 'light' | 'full';
+export interface DiagnosisSetting {
+  level: DiagnosisLevel;
+  /** The short screen recording (on in full, off in light unless set). */
+  screen?: boolean;
+  /** How far back the recording reaches: "30 seconds" or ms. */
+  window?: string | number;
 }
 
 /** The four moments a hook can run at. */
@@ -84,6 +98,7 @@ export const SETTINGS_DEFAULTS: Settings = {
     beforePhrase: { 'freeze page': { do: 'freeze page', when: { kinds: ['element'] } } },
     afterPhrase: { screenshot: { do: 'screenshot', when: { kinds: ['page'] } } },
   },
+  diagnosis: 'off',
   liveCache: 250,
 };
 
@@ -98,6 +113,8 @@ export const SETTINGS_HELP: Record<string, string> = {
   'focus.chained': 'When the chained joiner drops focus: never (default), text, or any.',
   hooks:
     'Hooks before and after each phrase and each step, by name: built-in items (do: screenshot, freeze page, ...) or a sentence (step: ...). Name: off switches an inherited one off; inherit: false starts a moment empty. On by default: "screenshot" after each page interaction and "freeze page" before each element action.',
+  diagnosis:
+    "The failure recording, saved into the diagnosis when a test fails: off (default), light (slow frames, layout shifts, the accessibility view), or full (also the last seconds of the screen and Chrome's performance trace). Or { level, screen, window }. PLAYBLOCKS_DIAGNOSIS sets it for a whole run (CI included).",
   liveCache:
     'How long a live value ($BROWSERS, $BROWSER, a defineLive of the project) is kept before it is worked out again (ms; 0: always fresh).',
 };
@@ -140,6 +157,14 @@ function check(p: unknown, where: string): SettingsPatch {
     )
       throw new PbError('E_INPUT', `setting "${k}" in ${where} is a number of ms`);
     if (k === 'hooks') checkHooks(v, where);
+    if (k === 'diagnosis') {
+      const lv = typeof v === 'string' ? v : (v as DiagnosisSetting)?.level;
+      if (!['off', 'light', 'full'].includes(lv as string))
+        throw new PbError(
+          'E_INPUT',
+          `setting "diagnosis" in ${where} is off, light or full (or { level, screen, window })`,
+        );
+    }
     if (k === 'focus')
       for (const [j, r] of Object.entries(v as object))
         if (!['normal', 'chained'].includes(j) || !RULES.includes(r as string))
@@ -286,6 +311,12 @@ export function settingsWithSources(
   const project = projectSettings();
   s = merge(s, project);
   note(project, 'project');
+  // The failure recording for a whole run (CI included): PLAYBLOCKS_DIAGNOSIS=light|full.
+  const diag = process.env.PLAYBLOCKS_DIAGNOSIS;
+  if (diag === 'off' || diag === 'light' || diag === 'full') {
+    s = merge(s, { diagnosis: diag });
+    sources.diagnosis = 'PLAYBLOCKS_DIAGNOSIS';
+  }
   // A Workbench run's own pace (the person's preference): the pause between steps, in ms.
   const pace = Number(process.env.PLAYBLOCKS_PACE);
   if (pace > 0) {

@@ -5,6 +5,7 @@ import { writeFileSync } from 'node:fs';
 import type { Page, TestInfo } from '@playwright/test';
 import { maskText } from '../template/index.ts';
 import { diagnose, setWatchMasker, Watch } from '../watch/index.ts';
+import { recordingLines, recordPage } from './recording.ts';
 
 setWatchMasker(maskText);
 
@@ -26,6 +27,8 @@ export function testWatch(ti: TestInfo | undefined): Watch | undefined {
 export async function watchPage(ti: TestInfo | undefined, page: Page | undefined): Promise<void> {
   if (!page || typeof page.on !== 'function') return;
   await testWatch(ti)?.attach(page);
+  // The failure recording, when the setting asks for it (Phase 57).
+  await recordPage(ti, page).catch(() => undefined);
 }
 
 /** Mark the step that is running, so every row carries it. */
@@ -36,9 +39,18 @@ export function watchStep(ti: TestInfo | undefined, title: string): void {
 /** At the end of a test: attach the rows, and a diagnosis when it failed. */
 export async function finishWatch(ti: TestInfo): Promise<void> {
   const w = watches.get(ti);
-  if (!w) return;
+  const extra = recordingLines(ti);
+  if (!w || !w.seq) {
+    if (w) watches.delete(ti);
+    // No watch rows (watching off), but a failure recording: its own short diagnosis.
+    if (extra.length && ti.status !== ti.expectedStatus) {
+      const file = ti.outputPath('diagnosis.md');
+      writeFileSync(file, `# ${ti.title}\n${extra.join('\n')}\n`);
+      await ti.attach('diagnosis.md', { path: file, contentType: 'text/markdown' });
+    }
+    return;
+  }
   watches.delete(ti);
-  if (!w.seq) return;
   await ti.attach('watch.ndjson', {
     path: ti.outputPath('watch.ndjson'),
     contentType: 'application/x-ndjson',
@@ -52,7 +64,7 @@ export async function finishWatch(ti: TestInfo): Promise<void> {
         title: ti.title,
         message: err?.message?.replace(/\u001b\[[0-9;]*m/g, ''),
         step: undefined,
-      }),
+      }) + (extra.length ? `${extra.join('\n')}\n` : ''),
     );
     await ti.attach('diagnosis.md', { path: file, contentType: 'text/markdown' });
   }

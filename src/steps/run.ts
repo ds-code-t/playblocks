@@ -94,6 +94,7 @@ import { maybePause } from './breakpoints.ts';
 import { type HookInfo, type HookKit, runHooks } from './hooks.ts';
 import './convert.ts';
 import { watchPage, watchStep } from './watching.ts';
+import { recordPage } from './recording.ts';
 import { isPathRef, loadFlows, pathTarget, runTestByPath } from './flows.ts';
 import {
   listOf,
@@ -3003,6 +3004,8 @@ export async function pb(
           collecting.run(saved, async () => {
             watchStep(ti, sentence);
             if (opts.settings) setSettings(data.scope, opts.settings);
+            // A block or step may raise the failure recording for itself (Phase 57).
+            await recordPage(ti, ctx.page).catch(() => undefined);
             if (opts.table) useTable(opts.table, data.scope);
             if (opts.timeout === undefined) ctx.timeout = currentSettings().waitTime;
             for (const [k, v] of Object.entries(opts.with ?? {})) data.set(k, v);
