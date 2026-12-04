@@ -1027,3 +1027,12 @@ fieldset.segmented {
   padding: 0;
   min-width: 0;
 }
+#pill-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0.4rem 0;
+}
+#pill-fields .chip.run {
+  border-color: var(--accent-2);
+}

@@ -20,8 +20,11 @@ import {
   flowTestsFile,
   loadActorFiles,
   loadSelectorFiles,
+  ERROR_KINDS,
   parseSentence,
+  RECORD_BASE,
   type StepAction,
+  VERB_RESULT,
   writeSentence,
 } from '../steps/index.ts';
 import { checkTemplate } from '../template/index.ts';
@@ -477,6 +480,106 @@ export const runsAttachment = defineOp({
       throw new PbError('E_NOT_FOUND', 'no such screenshot in the run records');
     const type = /\.png$/i.test(p) ? 'image/png' : 'image/jpeg';
     return { url: `data:${type};base64,${readFileSync(p).toString('base64')}` };
+  },
+});
+
+// ---------- field suggestions (Dan, 2026-12-03, locked at 15:37): schema, then past runs ----------
+
+/** Every path in a value, with a short sample (lists by their first item). */
+function pathsOf(v: unknown, at = '', out: { path: string; sample: string }[] = [], depth = 0): typeof out {
+  if (depth > 5 || out.length > 200) return out;
+  if (Array.isArray(v)) {
+    if (at) out.push({ path: at, sample: `${v.length} item${v.length === 1 ? '' : 's'}` });
+    if (v.length) pathsOf(v[0], `${at}[0]`, out, depth + 1);
+    return out;
+  }
+  if (v && typeof v === 'object') {
+    for (const [k, x] of Object.entries(v)) pathsOf(x, at ? `${at}.${k}` : k, out, depth + 1);
+    return out;
+  }
+  if (at) out.push({ path: at, sample: JSON.stringify(v)?.slice(0, 60) ?? 'nothing' });
+  return out;
+}
+
+export const fieldsSuggest = defineOp({
+  name: 'fields.suggest',
+  summary:
+    'The fields of a named step, to reach into its pill: the base fields every step has, what its action returns (the schema), and fields seen in past runs with a sample value (records are only read)',
+  tags: SPEC_READ,
+  params: {
+    name: { type: 'string', required: true, pos: 0, desc: "the step's name" },
+    file: { type: 'string', desc: 'the spec it is in (to find its action)' },
+  },
+  run(i: { name: string; file?: string }, ctx) {
+    const fields: { path: string; label: string; help?: string; sample?: string; from: 'schema' | 'run' }[] =
+      RECORD_BASE.map((r) => ({ path: r.field, label: r.label, help: r.help, from: 'schema' as const }));
+    // The action: the named step's sentence in the spec, read by the grammar.
+    let result: { shape: string; fields?: string[] } | undefined;
+    let known = false;
+    if (i.file) {
+      try {
+        const text = readFileSync(safePath(ctx.cwd, i.file), 'utf8');
+        const re = new RegExp(
+          String.raw`pb\(\s*(['"\`])((?:\\.|(?!\1).)*)\1\s*,\s*\{[^}]*name:\s*(['"\`])${i.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\3`,
+        );
+        const m = re.exec(text);
+        if (m) {
+          known = true;
+          const plan = parseSentence(m[2].replace(/\\(['"`\\])/g, '$1'));
+          const last = plan.actions.at(-1);
+          result = last ? VERB_RESULT[last.verb] : undefined;
+          for (const f of result?.fields ?? [])
+            fields.push({ path: `$RETURN.${f}`, label: `result ${f}`, help: result!.shape, from: 'schema' });
+        }
+      } catch {}
+    }
+    // Past runs: the latest record of this name, newest launch first.
+    const results = process.env.PLAYBLOCKS_RESULTS_DIR ?? join(ctx.cwd, RESULTS_DIR);
+    if (existsSync(results)) {
+      const launches = readdirSync(results)
+        .filter((d) => !d.startsWith('.'))
+        .sort()
+        .reverse();
+      search: for (const l of launches.slice(0, 20)) {
+        const dir = join(results, l);
+        if (!statSync(dir).isDirectory()) continue;
+        for (const d of readdirSync(dir)) {
+          const f = join(dir, d, 'record.json');
+          if (!existsSync(f)) continue;
+          let r: RunRecord;
+          try {
+            r = JSON.parse(readFileSync(f, 'utf8')) as RunRecord;
+          } catch {
+            continue;
+          }
+          const ev = (
+            r.events as { type: string; name?: string; record?: Record<string, unknown> }[]
+          ).findLast((e) => e.type === 'step-record' && e.name === i.name);
+          if (!ev?.record) continue;
+          known = true;
+          const have = new Set(fields.map((x) => x.path));
+          for (const p of pathsOf(ev.record)) {
+            const known = fields.find((x) => x.path === p.path);
+            if (known) known.sample ??= p.sample;
+            else if (!have.has(p.path))
+              fields.push({
+                path: p.path,
+                label: p.path.replace(/^\$RETURN/, 'result'),
+                sample: p.sample,
+                from: 'run',
+              });
+          }
+          break search;
+        }
+      }
+    }
+    return {
+      name: i.name,
+      known,
+      ...(result ? { result: result.shape } : {}),
+      errorKinds: ERROR_KINDS,
+      fields,
+    };
   },
 });
 
@@ -1776,6 +1879,7 @@ export const ops: OpDef[] = [
   pauseResume,
   makeValues,
   reservedList,
+  fieldsSuggest,
   frozenSteps,
   frozenPage,
   frozenAccept,

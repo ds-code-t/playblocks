@@ -58,6 +58,14 @@ export function finishStep(
     throw new PbError('E_INPUT', `the step name "${name}" is also a data key (${clash.file}); rename one`);
   }
   finished.set(name, { ...(finished.get(name) ?? {}), ...values });
+  if (!opts.quiet && values.$status !== 'running')
+    for (const fn of recordListeners) fn(name, finished.get(name)!);
+}
+
+const recordListeners: ((name: string, record: Record<string, unknown>) => void)[] = [];
+/** Be told when a named step's record is final (run records keep it, for field suggestions). */
+export function onStepRecord(fn: (name: string, record: Record<string, unknown>) => void): void {
+  recordListeners.push(fn);
 }
 
 export function finishedStep(name: string): Record<string, unknown> | undefined {

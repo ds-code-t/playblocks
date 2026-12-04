@@ -49,6 +49,7 @@ export {
   finishedStep,
   finishedSteps,
   finishStep,
+  onStepRecord,
   OVERRIDE_ENV,
   overrideValues,
   resetLayers,

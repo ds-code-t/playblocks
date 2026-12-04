@@ -12,7 +12,15 @@
 //   C-shaped log container, which replaces the try block, and works(fn) is "true when it works".
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { expect, test as base, type TestInfo } from '@playwright/test';
-import { currentScope, EndSignal, finishStep, setSoftHooks, step, useTable } from '../data/index.ts';
+import {
+  currentScope,
+  EndSignal,
+  finishStep,
+  onStepRecord,
+  setSoftHooks,
+  step,
+  useTable,
+} from '../data/index.ts';
 import { type SettingsPatch, setSettings } from './settings.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -61,6 +69,15 @@ export function currentIt(): unknown {
   return its.get(info() ?? NO_TEST)?.value;
 }
 registerName('it', currentIt);
+
+// A named step's final record goes into the run record (small values only), so the Workbench can
+// suggest its fields with a sample from a past run (Dan, 2026-12-03, locked).
+onStepRecord((name, record) => {
+  const small = JSON.stringify(record, (_k, v) =>
+    typeof v === 'string' && v.length > 300 ? `${v.slice(0, 300)}…` : v,
+  );
+  if (small && small.length <= 20_000) recordEvent({ type: 'step-record', name, record: JSON.parse(small) });
+});
 
 // Blocks (data's step) count soft failures inside them for their records, and the end step adds one.
 setSoftHooks(

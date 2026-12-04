@@ -2951,10 +2951,62 @@ export const VERB_HELP: Record<string, string> = {
   get: 'Collect matches, properties or query results from text, data or elements; each list is saved under its own name.',
 };
 
+/**
+ * What every step's record holds (Dan, 2026-12-03, locked), in the words blocks show: the same
+ * base fields for every step. Error kinds are a fixed list.
+ */
+export const RECORD_BASE: { field: string; label: string; help: string }[] = [
+  { field: '$status', label: 'status', help: 'running, passed, soft-failed, failed or skipped' },
+  {
+    field: '$passed',
+    label: 'passed',
+    help: 'true when it ran to the end with no error and no soft failure inside',
+  },
+  { field: '$runs', label: 'runs', help: 'how many times it ran, from 1' },
+  { field: '$RETURN', label: 'result', help: 'what it returned (see its action for the shape)' },
+  { field: '$error.message', label: 'error message', help: 'why it failed' },
+  {
+    field: '$error.kind',
+    label: 'error kind',
+    help: 'not-found, not-visible, not-enabled, covered, timed-out, check-failed or error',
+  },
+  { field: '$error.soft', label: 'error was soft', help: 'true when only soft failures happened' },
+];
+export const ERROR_KINDS = [
+  'not-found',
+  'not-visible',
+  'not-enabled',
+  'covered',
+  'timed-out',
+  'check-failed',
+  'error',
+];
+
+/** What each action returns (its result's shape), next to its help: one schema for every surface. */
+export const VERB_RESULT: Record<string, { shape: string; fields?: string[] }> = {
+  click: { shape: 'the element', fields: ['name', 'role', 'text'] },
+  enter: { shape: 'the element', fields: ['name', 'role', 'value'] },
+  select: { shape: 'the element', fields: ['name', 'role', 'value'] },
+  check: { shape: 'the element', fields: ['name', 'role', 'checked'] },
+  assert: { shape: 'true or false' },
+  save: { shape: 'what it saved' },
+  get: { shape: 'a list of what it collected' },
+  call: { shape: 'the response', fields: ['status', 'body', 'headers'] },
+  run: { shape: "the flow's or test's return value" },
+  return: { shape: 'the value handed back' },
+  navigate: { shape: 'the address', fields: ['url', 'title'] },
+};
+
 /** The schema the Workbench builds its blocks from. */
 export function schema() {
   return {
-    verbs: VERBS.map((v) => ({ ...v, help: VERB_HELP[v.verb] })),
+    verbs: VERBS.map((v) => ({
+      ...v,
+      help: VERB_HELP[v.verb],
+      ...(VERB_RESULT[v.verb] ? { result: VERB_RESULT[v.verb] } : {}),
+    })),
+    record: RECORD_BASE,
+    errorKinds: ERROR_KINDS,
     states: CHECK_STATES,
     ops: OPS,
     saveTargets: SAVE_TARGETS,

@@ -170,10 +170,23 @@
     let filePath = '';
     let fileHits = [];
     let reservedList = [];
+    let fieldHints;
     let tree = { parts: [] };
     const layersNow = () => st.layers ?? [...P.LAYERS];
     const wrap0 = () => (st.wraps ??= []).at(-1) ?? null;
     const sync = async (reload) => {
+      // Reaching into a named step: its fields from the schema and past runs (no AI).
+      const head = st.kind === 'ref' ? /^`?([^`.[]+)`?/.exec(String(st.base ?? '').trim())?.[1]?.trim() : '';
+      if (head && head !== fieldHints?.name) {
+        try {
+          [fieldHints] = await call('fields.suggest', {
+            name: head,
+            ...(state.file ? { file: state.file } : {}),
+          });
+        } catch {
+          fieldHints = undefined;
+        }
+      } else if (!head) fieldHints = undefined;
       if (st.kind === 'reserved' && !reservedList.length)
         try {
           reservedList = await call('reserved.list');
@@ -310,6 +323,20 @@
                     st.path = e.target.value.trim();
                     sync();
                   }}></label>`
+              : ''
+          }
+          ${
+            st.kind === 'ref' && fieldHints?.known
+              ? html`<div id="pill-fields"><span class="muted">Fields of ${fieldHints.name}${fieldHints.result ? ` (result: ${fieldHints.result})` : ''}:</span>
+                ${fieldHints.fields.map(
+                  (
+                    f,
+                  ) => html`<button type="button" class=${`chip ${f.from}`} title=${`${f.help ?? ''}${f.sample ? ` · e.g. ${f.sample}` : ''}${f.from === 'run' ? ' (seen in a past run)' : ''}`}
+                    @click=${() => {
+                      st.base = `${/\s/.test(fieldHints.name) ? `\`${fieldHints.name}\`` : fieldHints.name}.${f.path}`;
+                      sync();
+                    }}>${f.label}${f.sample ? html` <span class="muted">${f.sample}</span>` : ''}</button>`,
+                )}</div>`
               : ''
           }
           ${

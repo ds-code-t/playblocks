@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Field suggestions: `fields.suggest` (the schema's base fields and result shapes, plus fields seen in past runs with samples); run records keep named steps' final records; the schema gains `record`, `errorKinds` and each verb's `result`.
+
 - The Workbench folds step blocks into pills (`{{step: ...}}`, several steps as one group) and unfolds a step pill dragged out back into blocks.
 
 - The end step, error kinds, ensure and verify (Phase 55): `end this flow` / `end "Name"` / `end the test` with an outcome, a return value and `without cleanup` (`EndSignal`, `enclosingBlocks`); records gain `$error.kind` and `$error.soft`, and a block with a soft failure inside is no longer `$passed`; `ensure()` and `verify()` wrap steps. The demo project gains test 37.
