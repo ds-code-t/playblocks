@@ -3,8 +3,22 @@
 // from the Workbench or an agent (this op), or in a sandbox run; plain Playwright runs never load
 // Lighthouse (it is imported only here, when an audit is asked for).
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { type AddressInfo, createServer } from 'node:net';
 import { join } from 'node:path';
 import { PbError } from '../registry/index.ts';
+
+/** A free local port. */
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const s = createServer();
+    s.unref();
+    s.on('error', reject);
+    s.listen(0, '127.0.0.1', () => {
+      const { port } = s.address() as AddressInfo;
+      s.close(() => resolve(port));
+    });
+  });
+}
 
 export const AUDIT_CATEGORIES = ['performance', 'accessibility', 'best-practices', 'seo'] as const;
 
@@ -62,7 +76,10 @@ export async function auditPage(
     import('chrome-launcher'),
     import('@playwright/test'),
   ]);
+  // A port of our own: reading Chrome's chosen port from its log fails on Windows.
+  const port = await freePort();
   const chrome = await launcher.launch({
+    port,
     chromePath: opts.chromePath ?? chromium.executablePath(),
     chromeFlags: ['--headless=new', '--no-sandbox', '--disable-gpu'],
   });

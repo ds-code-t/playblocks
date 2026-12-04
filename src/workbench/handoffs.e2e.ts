@@ -134,6 +134,7 @@ test('each hand-off between the person and the agent lands quickly (Dan, 2026-12
   assert.match(asked.id, /^q\d+$/);
   // Generous bounds (slow CI machines); the point is to catch a hand-off that starts waiting on a timer.
   console.log(`hand-offs (ms): ${JSON.stringify(laps)}`);
+  // Start-up on a cold Windows CI machine has taken 15 s; the hand-offs themselves stay well under 2 s.
   for (const [k, ms] of Object.entries(laps))
-    assert.ok(ms < (k === 'start' ? 15_000 : 2_000), `${k}: ${ms} ms`);
+    assert.ok(ms < (k === 'start' ? 60_000 : 2_000), `${k}: ${ms} ms`);
 });
