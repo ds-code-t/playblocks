@@ -64,7 +64,13 @@ test('the test app: fields, a check box, a list, a dialog, tabs, a table and dra
   // The CI runner's session has no screen: the controls are there but not shown, so they exist
   // rather than being visible.
   const shown = desktop ? 'is visible' : 'exists';
-  await pb(`ensure the "Save" Button ${shown}, then ensure the "I agree" Checkbox ${shown}`);
+  try {
+    await pb(`ensure the "Save" Button ${shown}, then ensure the "I agree" Checkbox ${shown}`);
+  } catch (e) {
+    // Show what the app's tree held (the CI runner's session gives UI Automation a reduced tree).
+    const outline = test.info().attachments.find((a) => a.name === 'app: Test App (outline)')?.body;
+    throw new Error(`${(e as Error).message}\n${String(outline ?? 'no outline').slice(0, 1500)}`);
+  }
   await pb(`ensure the "Lists" Tab ${shown}`);
   if (desktop) {
     await pb('enter "Ada" into the "Full name" Textbox, then check the "I agree" Checkbox');
