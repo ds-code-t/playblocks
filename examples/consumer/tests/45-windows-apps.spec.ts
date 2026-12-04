@@ -5,7 +5,7 @@
 // The CI runner has no interactive desktop (PLAYBLOCKS_NO_DESKTOP=1): typed text does not show up
 // in the controls there, so the checks that need it run only on a real desktop.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { version } from 'node:os';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
@@ -68,8 +68,9 @@ test('the test app: fields, a check box, a list, a dialog, tabs, a table and dra
     await pb(`ensure the "Save" Button ${shown}, then ensure the "I agree" Checkbox ${shown}`);
   } catch (e) {
     // Show what the app's tree held (the CI runner's session gives UI Automation a reduced tree).
-    const outline = test.info().attachments.find((a) => a.name === 'app: Test App (outline)')?.body;
-    throw new Error(`${(e as Error).message}\n${String(outline ?? 'no outline').slice(0, 1500)}`);
+    const att = test.info().attachments.find((a) => a.name === 'app: Test App (outline)');
+    const outline = att?.path ? readFileSync(att.path, 'utf8') : String(att?.body ?? 'no outline');
+    throw new Error(`${(e as Error).message} | ${outline.replace(/\n/g, ' | ').slice(0, 1500)}`);
   }
   await pb(`ensure the "Lists" Tab ${shown}`);
   if (desktop) {
