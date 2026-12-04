@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Lists and conditions (Phase 55): lists in parentheses for elements and compared values (`ensure 5 is greater than (6, 5, or 4)`), chains of checks (`ensure (A, or B)`, `if (A, and not B), ...`), `not`, a phrase as a condition (`if click the "X" Button, ...`), context lists and `not in`. The demo project gains test 36.
+
 - Commas (Phase 55): `ensure A is checked, B is enabled` is two checks, the verb carried over (any verb, with its actor); two phrases joined by "and" without a comma are an error with the fix. The demo project gains test 35.
 
 - Saving rules (Phase 55): `... if visible` / `... if non-blank` on any action; key rules throw (`requiring ...`) unless marked ignore (`keeping ... only`, which used to be the only form); keep N with `keeping the last N`, `keeping the first N`, `keeping N at most` (`Mark.keep`, `Mark.whenFull`); secret keys (`as a secret`, `Mark.secret`), masked in run records, frozen pages and the network watcher. **Changed:** `Mark.rules` now throws when broken; use `Mark.ignore` for the old skipping. The demo project gains test 34.

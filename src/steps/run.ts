@@ -576,6 +576,8 @@ export interface RunCtx {
   prev?: Locator;
   /** The element or frame a leading context phrase scoped the following phrases to. */
   root?: Root;
+  /** Areas left out by "not in" (tokens marked on the page). */
+  exclude?: string[];
   /** The sentence being run (for frozen pages). */
   sentence?: string;
   /** With a page passed on purpose: the browser in focus when the sentence started (not followed). */
@@ -615,7 +617,7 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
     if (t.ordinal === undefined || t.every) return loc;
     return t.ordinal === -1 ? loc.last() : loc.nth(t.ordinal - 1);
   }
-  const here = await locate(ctx.page, t, mode, ctx.root ?? ctx.page);
+  const here = withoutExcluded(await locate(ctx.page, t, mode, ctx.root ?? ctx.page), ctx);
   return lookAnywhere(t, ctx, mode, here);
 }
 
@@ -1115,6 +1117,7 @@ async function checkState(
 }
 
 async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
+  if (a.chain) return runChain(a, ctx);
   const { page } = ctx;
   const timeout = ctx.timeout;
   const e = a.check === 'verify' ? expect.soft : expect;
@@ -1141,11 +1144,14 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
           'E_INPUT',
           `cannot compare as numbers: ${JSON.stringify(left)} and ${JSON.stringify(right)}`,
         );
-      const ok = compare(a.op, left, right, numeric, a.compare, a.margin);
-      e(
-        ok !== not,
-        `${JSON.stringify(left)} ${not ? 'not ' : ''}${a.op ?? 'is'} ${JSON.stringify(right)}`,
-      ).toBe(true);
+      // A list of values (5 is greater than (6, 5, or 4)): each compared, joined by and or or.
+      const rights = a.valueList ? a.valueList.values.map((x) => resolve(x)) : [right];
+      const each = rights.map((r) => compare(a.op, left, r, numeric, a.compare, a.margin));
+      const ok = a.valueList?.by === 'or' ? each.some(Boolean) : each.every(Boolean);
+      const shown = a.valueList
+        ? `(${rights.map((r) => JSON.stringify(r)).join(a.valueList.by === 'or' ? ', or ' : ', and ')})`
+        : JSON.stringify(right);
+      e(ok !== not, `${JSON.stringify(left)} ${not ? 'not ' : ''}${a.op ?? 'is'} ${shown}`).toBe(true);
       return;
     }
     case 'dialog': {
@@ -1492,8 +1498,109 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
 
 /** Run every action of a plan in order; dialog phrases are armed before the actions they follow. */
 
+let notTokens = 0;
+
+/**
+ * Context lists (Dan, 2026-12-03, locked): areas to look in, joined by "and" (all of them
+ * combined) or "or" (the first that exists), and areas to leave out ("not in"). Left-out areas are
+ * marked on the page with a token only this step uses, and every search afterwards skips them.
+ */
+async function applyContexts(list: NonNullable<StepAction['contexts']>, ctx: RunCtx): Promise<void> {
+  const areas: Locator[] = [];
+  let by = list.by;
+  for (const item of list.items) {
+    const l = listOf(item.target);
+    const targets = l ? l.items : [item.target!];
+    if (l && list.items.length === 1) by = l.joined === 'or' || l.quantifier === 'any' ? 'or' : 'and';
+    for (const x of targets) {
+      const loc = await targetOf(x, ctx);
+      if (item.not) {
+        const token = `n${++notTokens}`;
+        await loc
+          .evaluateAll((els, tok) => {
+            for (const el of els) {
+              const had = el.getAttribute('data-pb-not');
+              el.setAttribute('data-pb-not', had ? `${had} ${tok}` : tok);
+            }
+          }, token)
+          .catch(() => {});
+        ctx.exclude = [...(ctx.exclude ?? []), token];
+      } else areas.push(loc);
+    }
+  }
+  ctx.prev = undefined;
+  if (!areas.length) return;
+  if (by === 'or') {
+    for (const a of areas)
+      if (await a.count().catch(() => 0)) {
+        ctx.root = a.first();
+        return;
+      }
+    ctx.root = areas[0].first();
+    return;
+  }
+  ctx.root = areas.reduce((u, a) => u.or(a));
+}
+
+/** Leave out the areas marked by "not in" (see applyContexts). */
+function withoutExcluded(loc: Locator, ctx: RunCtx): Locator {
+  if (!ctx.exclude?.length || typeof ctx.page?.locator !== 'function') return loc;
+  const sel = ctx.exclude.map((t) => `:not([data-pb-not~="${t}"] *):not([data-pb-not~="${t}"])`).join('');
+  return loc.and(ctx.page.locator(sel));
+}
+
+/**
+ * A chain of checks under ensure or verify (Dan, 2026-12-03, locked): looked at in quick rounds
+ * until all hold (and) or one holds (or), or the wait time runs out.
+ */
+async function runChain(a: StepAction, ctx: RunCtx): Promise<void> {
+  const ch = a.chain!;
+  const timeout = ctx.timeout ?? currentSettings().waitTime ?? 5000;
+  const end = Date.now() + timeout;
+  let seen: boolean[] = [];
+  for (;;) {
+    seen = [];
+    for (const item of ch.items) seen.push(await conditionHolds({ verb: 'if', ...item }, ctx));
+    const ok = ch.by === 'or' ? seen.some(Boolean) : seen.every(Boolean);
+    if (ok) return;
+    if (Date.now() >= end) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  const text = writeAction({ ...a, check: 'ensure' }).replace(/^ensure\s+/, '');
+  const failed = ch.items.filter((_x, i) => !seen[i]).length;
+  const msg = `${text}: ${ch.by === 'or' ? 'none of them held' : `${failed} of ${ch.items.length} did not hold`} after ${timeout} ms`;
+  if (a.check === 'verify') expect.soft(false, msg).toBe(true);
+  else throw new PbError('E_ASSERT', msg);
+}
+
 /** An inline if's condition: a value by its rule, or a check that passes or fails at once. */
 async function conditionHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
+  if (a.negate) return !(await conditionHolds({ ...a, negate: false }, ctx));
+  if (a.chain) {
+    for (const item of a.chain.items) {
+      const h = await conditionHolds({ verb: 'if', ...item }, ctx);
+      if (a.chain.by === 'or' && h) return true;
+      if (a.chain.by === 'and' && !h) return false;
+    }
+    return a.chain.by === 'and';
+  }
+  if (a.works) {
+    // A phrase as a condition: true when it works; its failure is kept, never thrown.
+    try {
+      await runPhrase(a.works, ctx, () =>
+        runAction(a.works!, { ...ctx, timeout: currentSettings().conditionLook }),
+      );
+      return true;
+    } catch (e) {
+      recordEvent({
+        type: 'condition',
+        text: writeAction(a.works),
+        holds: false,
+        error: (e as Error).message,
+      });
+      return false;
+    }
+  }
   if (!a.cond) {
     const v = resolve(a.value ?? '');
     switch (a.truth ?? 'true') {
@@ -2087,6 +2194,10 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       });
     }
     case 'context': {
+      if (a.contexts) {
+        await applyContexts(a.contexts, ctx);
+        return;
+      }
       const t = a.target as Description;
       if (t.category && /^(tab|window)s?$/i.test(t.category.trim()) && t.text !== undefined) {
         await switchTab(ctx, text(t.text));
@@ -2098,9 +2209,13 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         focusCtx(ctx);
         return;
       }
-      const loc = (await targetOf(a.target!, ctx)).first();
-      ctx.root = isFrame(t) ? loc.contentFrame() : loc;
-      ctx.prev = undefined;
+      if (!a.not && !listOf(a.target)) {
+        const loc = (await targetOf(a.target!, ctx)).first();
+        ctx.root = isFrame(t) ? loc.contentFrame() : loc;
+        ctx.prev = undefined;
+        return;
+      }
+      await applyContexts({ by: 'and', items: [a] }, ctx);
       return;
     }
     case 'dialog':

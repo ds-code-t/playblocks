@@ -100,6 +100,16 @@ export interface StepAction {
    * check (the "if" phrase read as a check) or a value (value) read by a true-or-false rule.
    */
   cond?: StepAction;
+  /** A chain of conditions (if (A, or B), ...; ensure (A, and B)): each is a cond-like part. */
+  chain?: { by: 'and' | 'or'; items: Pick<StepAction, 'cond' | 'value' | 'truth' | 'negate' | 'works'>[] };
+  /** "not": flips a true-or-false condition. */
+  negate?: boolean;
+  /** A phrase used as a condition: true when it works, false when it fails. */
+  works?: StepAction;
+  /** Context phrases in a list: (in A, and not in B). */
+  contexts?: { by: 'and' | 'or'; items: StepAction[] };
+  /** A value compared with each of a list: 5 is greater than (6, 5, or 4). */
+  valueList?: { by: 'and' | 'or'; values: string[] };
   /** How a value condition is read: is true (the false-values rule, default), is false, has a value, has no value. */
   truth?: 'true' | 'false' | 'value' | 'novalue';
   /** Several options (select "a", "b" from ...). */
@@ -512,7 +522,7 @@ export const VERBS: VerbSig[] = [
   },
   {
     verb: 'context',
-    words: ['in', 'inside', 'within'],
+    words: ['in', 'inside', 'within', 'not in'],
     slots: [{ slot: 'element', name: 'target' }],
     drivers: ['browser', 'desktop'],
     example: 'in the "Orders" Table, click the 2nd "View" Link',
@@ -900,8 +910,22 @@ function modifiersOf(t: string): string[] {
 }
 
 /** The condition of an inline if: a value read by a rule, or a check phrase. */
-function parseCondition(c: string): Pick<StepAction, 'cond' | 'value' | 'truth'> {
+function parseCondition(
+  c: string,
+): Pick<StepAction, 'cond' | 'value' | 'truth' | 'negate' | 'chain' | 'works'> {
   const t = c.trim();
+  // "not" flips a true-or-false value (Dan, 2026-12-03, locked).
+  const not = /^not\s+([\s\S]+)$/i.exec(t);
+  if (not) {
+    const inner = parseCondition(not[1]);
+    return { ...inner, negate: !inner.negate };
+  }
+  // A chain in parentheses: (the "A" Button is visible, or {{x}} is true).
+  const chain = parenList(t);
+  if (chain) return { chain: { by: chain.by, items: chain.items.map((x) => parseCondition(x)) } };
+  // A phrase as a condition: true when it works, false when it fails, never throwing.
+  const w = /^([A-Za-z][\w-]*)/.exec(t)?.[1]?.toLowerCase();
+  if (w && VERB_WORDS.has(w) && !/^(ensure|verify)$/.test(w)) return { works: parsePhrase(t) };
   const rules: [RegExp, NonNullable<StepAction['truth']>][] = [
     [/\s+is\s+true$/i, 'true'],
     [/\s+is\s+false$/i, 'false'],
@@ -935,7 +959,16 @@ function parseCondition(c: string): Pick<StepAction, 'cond' | 'value' | 'truth'>
 }
 
 /** The condition as written after "if". */
-function conditionText(a: StepAction): string {
+function conditionText(
+  a: Pick<StepAction, 'cond' | 'value' | 'truth' | 'negate' | 'chain' | 'works'>,
+): string {
+  if (a.negate) return `not ${conditionText({ ...a, negate: false })}`;
+  if (a.chain)
+    return writeParenList(
+      a.chain.items.map((x) => conditionText(x)),
+      a.chain.by,
+    );
+  if (a.works) return writeAction(a.works);
   if (a.cond) return writeAction(a.cond).replace(/^ensure\s+/, '');
   const rule = { true: '', false: ' is false', value: ' has a value', novalue: ' has no value' }[
     a.truth ?? 'true'
@@ -977,6 +1010,57 @@ export interface ListTarget {
    * order, straight after another).
    */
   joined?: 'or' | 'and';
+  /** Written as a list in parentheses (Dan, 2026-12-03, locked): (A, B, or C). */
+  paren?: boolean;
+}
+
+/**
+ * A list in parentheses (Dan, 2026-12-03, locked at 15:00): every item followed by a comma, the
+ * last introduced by "and" or "or": (6, 5, or 4), (the "Save" Button, or the "OK" Button). Two
+ * items may skip the comma: (A or B). Gives undefined when the text is not such a list.
+ */
+export function parenList(src: string): { by: 'and' | 'or'; items: string[] } | undefined {
+  const t = src.trim();
+  if (!/^\(([\s\S]*)\)$/.test(t) || matchingParen(t) !== t.length - 1) return undefined;
+  const inner = t.slice(1, -1);
+  const parts = splitTopCommasRaw(inner);
+  if (parts.length < 2) {
+    const two = /^([\s\S]+?)\s+(and|or)\s+([\s\S]+)$/i.exec(inner);
+    if (!two || splitJoinedSafe(inner)) return undefined;
+    return { by: two[2].toLowerCase() as 'and' | 'or', items: [two[1].trim(), two[3].trim()] };
+  }
+  const last = /^(and|or)\s+([\s\S]+)$/i.exec(parts.at(-1)!);
+  if (!last)
+    throw new PbError('E_INPUT', `the list "${t}" needs "and" or "or" before its last item`, {
+      fix: `(${parts.slice(0, -1).join(', ')}, or ${parts.at(-1)})`,
+    });
+  return { by: last[1].toLowerCase() as 'and' | 'or', items: [...parts.slice(0, -1), last[2].trim()] };
+}
+
+/** Where the bracket opened at 0 closes (quotes skipped). */
+function matchingParen(s: string): number {
+  let depth = 0;
+  let q = '';
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (q) {
+      if (c === '\\') i++;
+      else if (c === q) q = '';
+      continue;
+    }
+    if (c === '"' || c === '`' || (c === "'" && /^$|[\s(,]$/.test(s[i - 1] ?? ''))) q = c;
+    else if (c === '(') depth++;
+    else if (c === ')' && !--depth) return i;
+  }
+  return -1;
+}
+
+function splitJoinedSafe(t: string): boolean {
+  try {
+    return !!splitJoined(t);
+  } catch {
+    return false;
+  }
 }
 
 function target(src: string): Target {
@@ -997,6 +1081,15 @@ function target(src: string): Target {
     return {
       ...(items[0] as Description),
       list: { quantifier: joined.by === 'or' ? 'any' : 'all', items, joined: joined.by },
+    } as Target;
+  }
+  // A list in parentheses: (the "Save" Button, or the "OK" Button).
+  const pl = !/^\(\/\//.test(t) ? parenList(t) : undefined;
+  if (pl) {
+    const items = pl.items.map((x) => target(x));
+    return {
+      ...(items[0] as Description),
+      list: { quantifier: pl.by === 'or' ? 'any' : 'all', items, joined: pl.by, paren: true },
     } as Target;
   }
   // Optional parentheses around one element, for clarity: (the "Save" Button).
@@ -1054,6 +1147,34 @@ function splitJoined(t: string): { by: 'or' | 'and'; parts: string[] } | undefin
 /** The list of a target written as "all of (...)" / "any of (...)", if it is one. */
 export function listOf(t?: Target): ListTarget | undefined {
   return t && !('it' in t) ? (t as { list?: ListTarget }).list : undefined;
+}
+
+/** Top-level comma parts, as written. */
+function splitTopCommasRaw(src: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let quote = '';
+  let cur = '';
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (quote) {
+      cur += c;
+      if (c === '\\') cur += src[++i] ?? '';
+      else if (c === quote) quote = '';
+      continue;
+    }
+    if (c === '"' || c === '`' || (c === "'" && /^$|[\s(,]$/.test(src[i - 1] ?? ''))) quote = c;
+    if (c === '(' || c === '{') depth++;
+    if (c === ')' || c === '}') depth--;
+    if (c === ',' && depth === 0) {
+      out.push(cur.trim());
+      cur = '';
+      continue;
+    }
+    cur += c;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
 }
 
 function splitTopCommas(src: string): string[] {
@@ -1114,6 +1235,32 @@ function parseCheck(check: 'ensure' | 'verify', src0: string): StepAction {
     margin = Number(n);
     return '';
   });
+  // A chain of checks in parentheses (Dan, 2026-12-03, locked): (A is visible, or B is hidden).
+  const chain = parenList(src);
+  if (chain)
+    try {
+      return {
+        verb: 'assert',
+        check,
+        chain: { by: chain.by, items: chain.items.map((x) => parseCondition(x)) },
+      };
+    } catch {}
+  // A value compared with a list of values: 5 is greater than (6, 5, or 4).
+  const vl = /^((?:"(?:\\.|[^"\\])*"|-?\d+(?:\.\d+)?)\s[\s\S]*?)\s+(\([\s\S]*\))$/.exec(src);
+  const list = vl ? parenList(vl[2]) : undefined;
+  if (vl && list) {
+    const a = parseCheckSrc(check, `${vl[1]} "\u0003"`);
+    if (a.expect === 'compare') {
+      const values = list.items.map((x) => x.replace(/^"([\s\S]*)"$/, '$1'));
+      return {
+        ...a,
+        value: values[0],
+        valueList: { by: list.by, values },
+        ...(compare ? { compare } : {}),
+        ...(margin !== undefined ? { margin } : {}),
+      };
+    }
+  }
   const a = parseCheckSrc(check, src);
   return { ...a, ...(compare ? { compare } : {}), ...(margin !== undefined ? { margin } : {}) };
 }
@@ -1192,7 +1339,7 @@ function parseCheckSrc(check: 'ensure' | 'verify', src: string): StepAction {
   if ((m = /^(.+?)\s+(exists|does\s+not\s+exist|is\s+present|is\s+not\s+present)$/i.exec(s)))
     return { ...base, expect: 'exists', target: target(m[1]), ...(/not/i.test(m[2]) ? { not: true } : {}) };
   // <el> is [not] <state>
-  if ((m = new RegExp(`^(.+?)\\s+(?:is\\s+)?(not\\s+)?(${CHECK_STATES.join('|')})$`, 'i').exec(s))) {
+  if ((m = new RegExp(`^(.+?)\\s+(?:(?:is|are)\\s+)?(not\\s+)?(${CHECK_STATES.join('|')})$`, 'i').exec(s))) {
     const raw = m[3].toLowerCase();
     const st =
       raw === 'shown'
@@ -1604,7 +1751,16 @@ function parseAction(raw: string): StepAction {
       dialog: m[1].toLowerCase() as 'accept',
       ...(m[2] !== undefined || m[3] !== undefined || m[4] !== undefined ? { value: qv(m, 2) } : {}),
     };
-  if ((m = /^(?:in|inside|within)\s+(.+)$/i.exec(s))) return { verb: 'context', target: target(m[1]) };
+  if ((m = /^(not\s+)?(?:in|inside|within)\s+(.+)$/i.exec(s)))
+    return { verb: 'context', target: target(m[2]), ...(m[1] ? { not: true } : {}) };
+  // Context phrases in a list (Dan, 2026-12-03, locked): (in the "A" Section, and not in the "B" Section).
+  const ctxList = /^\(\s*(?:not\s+)?(?:in|inside|within)\s/i.test(s) ? parenList(s) : undefined;
+  if (ctxList) {
+    const items = ctxList.items.map((x) => parseAction(x));
+    if (items.some((x) => x.verb !== 'context'))
+      throw new PbError('E_INPUT', `every item of "${s}" is a context phrase (in ..., not in ...)`);
+    return { verb: 'context', contexts: { by: ctxList.by, items } };
+  }
   // Cleanup registered from inside a step (Phase 52): it runs when the test ends, whatever happened.
   if ((m = new RegExp(`^when\\s+the\\s+test\\s+ends,?\\s+run\\s+${QV}(?:\\s+with\\s+${QV})?$`, 'i').exec(s)))
     return {
@@ -1854,6 +2010,12 @@ function parsePhrase(raw: string): StepAction {
 
 // ---------- writing ----------
 
+/** (A, B, or C); two items: (A or B). */
+export function writeParenList(items: string[], by: 'and' | 'or'): string {
+  if (items.length === 2) return `(${items[0]} ${by} ${items[1]})`;
+  return `(${items.slice(0, -1).join(', ')}, ${by} ${items.at(-1)})`;
+}
+
 const ORD = (d: Description) => formatDescription(d);
 const ORDINAL = (n: number) =>
   `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
@@ -1861,6 +2023,11 @@ const T = (x?: Target): string => {
   if (!x) return '';
   if ('it' in x) return 'it';
   const list = (x as { list?: ListTarget }).list;
+  if (list?.paren)
+    return writeParenList(
+      list.items.map((i) => T(i)),
+      list.joined ?? 'and',
+    );
   if (list?.joined) return list.items.map((i) => T(i)).join(` ${list.joined} `);
   if (list) return `${list.quantifier} of (${list.items.map((i) => T(i)).join(', ')})`;
   return ORD(x);
@@ -1963,7 +2130,13 @@ function checkTextPlain(a: StepAction): string {
             ? 'is not'
             : `does not ${w.replace(/^(contain|start|end|match|equal)(e?s)/, '$1')}`
         : w;
-      return `${left} ${n} ${num('value', a.value)}`;
+      const right = a.valueList
+        ? writeParenList(
+            a.valueList.values.map((x) => (/^-?\d+(?:\.\d+)?$/.test(x) ? x : V(x))),
+            a.valueList.by,
+          )
+        : num('value', a.value);
+      return `${left} ${n} ${right}`;
     }
     case 'exists':
       return `${T(a.target)} ${not ? 'does not exist' : 'exists'}`;
@@ -2129,7 +2302,12 @@ export function writeAction(a: StepAction): string {
           return `open a new Browser${a.value !== undefined ? ` as ${V(a.value)}` : ''}`;
         return `open the ${V(a.value)} App`;
       case 'context':
-        return `in ${T(a.target)}`;
+        if (a.contexts)
+          return writeParenList(
+            a.contexts.items.map((x) => writeAction(x)),
+            a.contexts.by,
+          );
+        return `${a.not ? 'not ' : ''}in ${T(a.target)}`;
       case 'run':
         if (a.atEnd)
           return `when the test ends, run ${V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}`;
@@ -2137,6 +2315,11 @@ export function writeAction(a: StepAction): string {
           a.input !== undefined ? ` ${a.set !== undefined ? 'and' : 'with'} ${V(a.input)}` : ''
         }${a.passParent ? " passing the parent's map" : ''}${a.background ? ' in the background' : ''}`;
       case 'assert':
+        if (a.chain)
+          return `${a.check} ${writeParenList(
+            a.chain.items.map((x) => conditionText(x)),
+            a.chain.by,
+          )}`;
         return `${a.check} ${checkText(a)}`;
       case 'save': {
         const what = a.fromIt
@@ -2245,7 +2428,9 @@ function phraseOf(a: StepAction, raw: string): Phrase[] {
   const t = a.target ? T(a.target) : '';
   const v = a.value !== undefined ? V(a.value) : '';
   // Split the canonical text into action words, values and targets for the phrase rows.
-  if (a.verb === 'context') return [...p, { kind: 'context', text: 'in' }, { kind: 'target', text: t }];
+  if (a.verb === 'context' && a.contexts) return [...p, { kind: 'context', text: writeAction(a) }];
+  if (a.verb === 'context')
+    return [...p, { kind: 'context', text: a.not ? 'not in' : 'in' }, { kind: 'target', text: t }];
   if (a.verb === 'assert')
     return [...p, { kind: 'action', text: a.check! }, { kind: 'check', text: checkText(a) }];
   const at = t ? text.indexOf(t) : -1;
