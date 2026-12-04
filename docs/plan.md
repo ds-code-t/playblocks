@@ -611,7 +611,12 @@ Done:
 - Agents and responsiveness (Dan, voice, 15:58), the last phase: the MCP server lists 43 core tools plus `op` (about 4.4k tokens instead of 13.5k; `PLAYBLOCKS_MCP_TOOLS=all` for every tool) with seven lines of instructions; `agents.guide` (and `playblocks agents guide --write` into a project's AGENTS.md); page issues (CORS, mixed content, cookies) in the watch stream; `vitals`; a blinking caret where to type in walkthroughs; a role-play test timing each hand-off (`handoffs.e2e.ts`; all under 0.15 s in the cloud); research and measurements in `docs/research/devtools-for-agents.md`.
 Next:
 - On Dan's Windows PC: the same role-play timed there, and an agent connected over MCP rather than CLI calls (each CLI call starts Node, about 0.4 s).
-- From the research, by value: a Lighthouse snapshot or timespan around a step (a new dependency: Dan approves), a trace summary for one step, an element's event listeners in find_explain.
+- Locked for the next build (Dan, voice, 18:20 to 18:31; `docs/review/build-2026-12-03.md`): one set of match modes everywhere, with whitespace normalized under double and single quotes and the line-break rule; required dropdowns check their options (at least these, any order by default; exact as an option); Lighthouse bundled with the Workbench, audits in the sandbox only, never saved in scripts.
+- From the research, after that: a trace summary for one step, an element's event listeners in find_explain.
+
+## Tech debt
+
+- Two packages when PlayBlocks is published (Dan, 2026-12-03): one codebase, a small core (steps, data, runner) and full PlayBlocks wrapping it with the Workbench, AI tools and Lighthouse.
 
 ## Proposals under discussion
 
