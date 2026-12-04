@@ -114,7 +114,7 @@ AI agents in a consumer project test PlayBlocks the way its users will, and repo
 2. Mac and Linux: design now, build after Windows is complete?
 3. The desktop test app for CI: a small WinForms app in the repo, built on CI's Windows machine?
 4. How a test reaches the desktop (answered: apps are contexts, like browsers; decision 4).
-5. Desktop tests run one at a time per machine by default (one mouse and keyboard)?
+5. Desktop steps take turns per machine (answered: decision 5).
 6. Agent trials: start from only the one-line pointer, to measure orientation?
 7. The report's shape: the fixed JSON plus a readable page, collected in a Trials page in the
    dashboard?
@@ -146,4 +146,10 @@ AI agents in a consumer project test PlayBlocks the way its users will, and repo
    (`in the "Calculator" App, click the "7" Button`), the same as `in the "Orders" Table` or a
    browser named by its title. `{{$APPS}}` and `{{$APP}}` mirror `{{$BROWSERS}}` and `{{$BROWSER}}`.
    No separate desktop actors and no desktop-only code object: the same sentences, blocks and
-   reasoning as the browser, with only the driver underneath different.
+   reasoning as the browser, with only the driver underneath different. Things outside any app
+   (the taskbar, the Start menu, a notification) have a context of their own: `on the desktop, ...`.
+5. **Desktop steps take turns (00:20):** desktop steps use the machine's real mouse and keyboard, so
+   they run one at a time per machine (a lock shared by every worker, held for a desktop step and
+   released after it), and also wait while the person is using the machine through shared control.
+   Browser steps are unaffected (Playwright sends their input straight into the browser) and keep
+   running in parallel alongside.
