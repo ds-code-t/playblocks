@@ -1,7 +1,7 @@
 # Proposal: desktop steps everywhere, tests for everything, and agent field trials
 
-Status: draft from Dan's voice notes of 2026-12-04 00:00 to 00:09, to be gone through with Dan one
-question at a time (section 6) and locked before anything is built.
+Status: locked (Dan, voice, 2026-12-04 00:12 to 00:24; the decisions are section 7 and win over the
+sections before them). Not built yet.
 
 ## 0. Why there is a gap at all
 
@@ -117,7 +117,7 @@ AI agents in a consumer project test PlayBlocks the way its users will, and repo
 5. Desktop steps take turns per machine (answered: decision 5).
 6. The trial's entry point (answered: decision 6).
 7. The report's shape (answered: decision 7).
-8. Who plays the person in the collaboration role-play: you, a second agent, or both?
+8. Who plays the person (answered: decision 8).
 
 ## 7. Decisions (Dan, voice, 2026-12-04)
 
@@ -169,3 +169,9 @@ AI agents in a consumer project test PlayBlocks the way its users will, and repo
    - **In the agent's own words**: what was missing or unclear in the guide, what could be shorter,
      which tools or calls it wished existed and the time each would have saved, anything that felt
      sluggish, and whether it started cold (decision 6).
+8. **One agent plays both sides (00:24):** in the collaboration role-play, the same agent plays the
+   person and the agent. As the person it uses only the human-mode tools: the human view (what a
+   person could see) and real mouse and keyboard input, which the Workbench must treat as the
+   person's own (not marked as agent input). As the agent it uses its usual tools, so one trial checks
+   both sides: what each sees, the two-way channels and how responsive they are. Two agents (one per
+   side) are supported when a setup allows it, but are not the default. No human plays the person.
