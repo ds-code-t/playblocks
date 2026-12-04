@@ -1,3 +1,5 @@
+import { servicesOps } from './services.ts';
+import { triageOp } from './triage.ts';
 import { join, relative, resolve } from 'node:path';
 import { resultsDir } from '../record-tools/index.ts';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
@@ -58,4 +60,14 @@ export const serveOp = defineOp({
   },
 });
 
-export const ops: OpDef[] = [buildOp, openOp, serveOp, queryOp, stepsOp, xrefOp, overlapOp];
+export const ops: OpDef[] = [
+  buildOp,
+  openOp,
+  serveOp,
+  queryOp,
+  stepsOp,
+  xrefOp,
+  overlapOp,
+  triageOp,
+  ...servicesOps,
+];

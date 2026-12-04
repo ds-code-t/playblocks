@@ -1,0 +1,25 @@
+# Writing tests
+
+```ts
+import { test, pb, flow, log, repeat, settings } from 'playblocks';
+
+test('checkout', async ({ page }) => {
+  await pb('navigate to the "Shop" Page');
+  await pb('enter "{{user.email}}" into the "Email" Textbox, then click the "Sign in" Button');
+  await pb('ensure the "Terms" Checkbox is checked, the "Pay" Button is enabled');
+  await pb('save the "Order ID" Text as "orderId" to the test');
+});
+```
+
+- Elements: `the "Name" Category` (Button, Link, Textbox, Checkbox, Dropdown, Heading, Text, Row, ...), `the 2nd ...`, `in the "Orders" Table, ...`, `under the "Ads" Heading, ...`. Quotes set how text matches: `"x"` normal, `'x'` any case, `` `x` `` exact, `~x~` letters only.
+- A comma ends a phrase; a phrase with no verb takes the one before. Lists go in parentheses: `click (the "Save" Button, or the "OK" Button)`.
+- Values: `{{name}}` (data files under `data/`, saved values, named steps' records) or JSONata (`{{orders[status="open"].id}}`). Reserved objects are capitals: `{{$SYSTEM.os.name}}`, `{{$BROWSER.tab.title}}`.
+- Conditions and loops: `... if visible`, `if <condition>, ...`, `else ...`, `repeat for every {{rows}}: ...`, `repeat(n, fn)`; `softly ...` and `try to ...` change what a failure does; `end this flow`, `end the test ...`.
+- Saving: `save "{{x}}" as "k"`, `as a single value`, `as a constant`, `as a secret`, `keeping the last 3`, `requiring non-blank`.
+- Named steps (`pb(sentence, { name: 'Pay' })`) have a record: `{{Pay.$status}}`, `$passed`, `$RETURN`, `$error.kind`.
+- Flows (`flows/`, `flow('Checkout', fn, { defaults, sets })`) are called by name: `run "Checkout" with "admin"`. Service calls live in `calls/`: `call('getOrders')`.
+- Settings cascade (project file `playblocks.settings.yaml`, a test's `settings({...})`, a flow, any block, one step): pauses, wait time, focus rules, `hooks`, `diagnosis`, `audit`. `settings_show` lists them with help.
+- Hooks: `settings({ hooks: { afterPhrase: { screenshot: { when: { position: 'last' } } }, afterStep: { onFail: { step: 'log "failed"', if: '{{$HOOK.failed}}' } } } })`. By name; `name: 'off'` switches one off; `inherit: false` empties a moment; `{{$HOOK}}` says where it runs. Never put work the test depends on into a Workbench-only item.
+- Check before running: `parse "<sentence>"`, `check` (every sentence and template in the project), `phrases` (every form with an example).
+- Data keys: `keys_list`, `keys_show`, `keys_where` (where a key is used), `keys_explain`, `keys_write`, `keys_rename`; `resolve "<template>"` shows what a `{{...}}` gives.
+- Bookmarks: `bookmark` writes a permanent id on a step, so its saved values and record can be reached by that id.

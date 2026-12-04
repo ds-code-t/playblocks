@@ -33,5 +33,14 @@ export {
   setDriverLoader,
 } from './dbadapters.ts';
 export { ops } from './ops.ts';
+export {
+  type CheckResult,
+  checkService,
+  checkServices,
+  HEALTH_SPEC,
+  readServices,
+  SERVICES_FILE,
+  type Service,
+} from './services.ts';
 export type { Adapter, AdapterOptions, CallDefinition, CallRequest, CallResponse } from './types.ts';
 export { escapeXml, parseXml } from './xml.ts';

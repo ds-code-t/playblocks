@@ -12,7 +12,7 @@
   let dbs = [];
   const versions = new Map();
   const state = {
-    view: params.get('view') === 'timeline' ? 'timeline' : 'list',
+    view: ['timeline', 'services'].includes(params.get('view')) ? params.get('view') : 'list',
     selected: null,
     runs: [],
     cursor: 1000,
@@ -481,8 +481,15 @@ ${e.msg}</pre>`,
   function render() {
     $('#list-view').hidden = state.view !== 'list';
     $('#timeline-view').hidden = state.view !== 'timeline';
+    $('#services-view').hidden = state.view !== 'services';
+    $('#filters').hidden = state.view === 'services';
     $('#view-list').classList.toggle('on', state.view === 'list');
     $('#view-timeline').classList.toggle('on', state.view === 'timeline');
+    $('#view-services').classList.toggle('on', state.view === 'services');
+    if (state.view === 'services') {
+      window.pbServices?.render();
+      return;
+    }
     if (state.view === 'list') renderList();
     else renderTimeline();
     renderDetail();
@@ -511,6 +518,10 @@ ${e.msg}</pre>`,
   });
   $('#view-timeline').addEventListener('click', () => {
     state.view = 'timeline';
+    refresh();
+  });
+  $('#view-services').addEventListener('click', () => {
+    state.view = 'services';
     refresh();
   });
   document.addEventListener('click', (e) => {

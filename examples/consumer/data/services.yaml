@@ -1,0 +1,8 @@
+# The services this project's tests depend on (PlayBlocks' standard list, read by the health test
+# and the dashboard's Services page). Edit freely; `playblocks services harvest` proposes entries.
+demo-site:
+  address: 'http://127.0.0.1:{{env:PLAYBLOCKS_DEMO_PORT}}/'
+  notes: the demo site and its REST and SOAP endpoints (serve.mjs)
+prices:
+  address: 'http://127.0.0.1:{{env:PLAYBLOCKS_DEMO_PORT}}/soap'
+  calls: [getPrice]

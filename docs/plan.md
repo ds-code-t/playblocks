@@ -628,7 +628,7 @@ Source: `docs/proposals/diagnosis-hooks-audit.md`, sections 7 and 8 (the decisio
 ### Phase 58: The audit toggle (done 2026-12-03; the spike passed: Lighthouse attaches to the test's own browser in about half a second)
 Spike (a debugging port per worker in Workbench runs, `puppeteer-core` attaching to the test's tab), then `audit` by block (innermost block that set it owns the moment; submenu: performance, accessibility, best practices, SEO, end snapshot, all on), the flow report, scores in the record but never readable by steps; the `audit the page` step, its grammar and its save refusal removed.
 
-### Phase 59: The agents' guide, triage and services
+### Phase 59: The agents' guide, triage and services (done 2026-12-03)
 `playblocks init` (a pointer in the consumer's AGENTS.md and CLAUDE.md, the MCP entry), the layered guide shipped in the package (first page plus chapters), `triage`, `machine`, the standard health test and its starter, `data/services.yaml` with `services.harvest`, the dashboard's Services page with Rerun (live dashboard only); a test fails when an op is missing from the guide.
 
 ## Tech debt

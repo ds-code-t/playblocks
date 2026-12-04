@@ -1,3 +1,4 @@
+import { availableParallelism, freemem, loadavg, platform, totalmem } from 'node:os';
 import { defineOp, type OpDef } from '../registry/index.ts';
 import { findProjectConfig, loadProject, showConfig } from './project.ts';
 import { runTests } from './runner.ts';
@@ -71,6 +72,39 @@ export const testRun = defineOp({
         ...(wb ? { PLAYBLOCKS_RUN_KIND: 'workbench' } : {}),
       },
     );
+  },
+});
+
+/**
+ * How many workers this machine can take (Dan, 2026-12-03, locked at 22:05: a suggestion the agent
+ * weighs, never applied by itself). Roughly the cores less one, held back by free memory at about
+ * 1 GB per Chrome worker, and by the load already on the machine.
+ */
+export function suggestWorkers(m: { cores: number; freeGb: number; load: number }): number {
+  const byCores = Math.max(1, m.cores - 1 - Math.floor(Math.max(0, m.load - 1)));
+  const byMemory = Math.max(1, Math.floor(m.freeGb / 1));
+  return Math.max(1, Math.min(byCores, byMemory));
+}
+
+export const machineOp = defineOp({
+  name: 'machine',
+  summary:
+    'This machine: CPU cores, free memory and load, and a suggested number of workers for a wide parallel run (a suggestion; test --workers stays as given)',
+  tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  run() {
+    const cores = availableParallelism();
+    const freeGb = Math.round((freemem() / 2 ** 30) * 10) / 10;
+    const totalGb = Math.round((totalmem() / 2 ** 30) * 10) / 10;
+    const load = Math.round((platform() === 'win32' ? 0 : loadavg()[0]) * 100) / 100;
+    const workers = suggestWorkers({ cores, freeGb, load });
+    return {
+      cores,
+      freeGb,
+      totalGb,
+      load,
+      workers,
+      why: `${cores} cores less one${load > 1 ? `, less the load already running (${load})` : ''}, and about 1 GB of free memory per Chrome worker (${freeGb} GB free)`,
+    };
   },
 });
 
@@ -163,4 +197,4 @@ export const projectsList = defineOp({
   },
 });
 
-export const ops: OpDef[] = [configShow, testRun, suiteRun, suiteShow, suiteList, projectsList];
+export const ops: OpDef[] = [configShow, testRun, suiteRun, suiteShow, suiteList, projectsList, machineOp];

@@ -151,7 +151,7 @@ export const MCP_INSTRUCTIONS = [
   'Tests: test runs specs (rows, project, headed); runs_log shows each step with resolved values; records_errors lists failures with kinds (not-found, not-visible, not-enabled, covered, timed-out).',
   'Project: spec_list/spec_open/spec_save read and write specs; parse checks a sentence; phrases lists the grammar; flows_map shows tests and flows; data_tree and keys_list the data; doctor checks the setup.',
   'The person: chat_send/chat_wait/chat_read talk in the Workbench chat; ask asks a question with choices; point and guide_walkthrough show them where on the page; wb_open and wb_state open and read the Workbench.',
-  'New here? agents_guide gives the full guide (how tests read, the tools, the Workbench panels).',
+  'New here? agents_guide gives the first page (what PlayBlocks is, the Workbench boundary, the first tool for each task); agents_guide <chapter> gives a chapter.',
   'More: ops lists every operation (ops with a prefix, verbose for params); op runs any of them by name. Replies are JSON envelopes {ok, items, err: {code, msg, fix}}; follow err.fix.',
 ].join('\n');
 

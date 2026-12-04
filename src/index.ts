@@ -4,6 +4,7 @@ export {
   type CallRequest,
   type CallResponse,
   call,
+  checkServices,
   defineCall,
   registerAdapter,
 } from './calls/index.ts';

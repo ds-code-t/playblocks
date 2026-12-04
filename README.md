@@ -48,7 +48,10 @@ npx playblocks records list      # run records: steps, entities, errors, calls, 
 npx playblocks dashboard         # link to the live dashboard (served by the local hub)
 npx playblocks workbench         # visual editor, live sessions, collaboration with agents
 npx playblocks mcp               # MCP server for AI agents (core tools + `op`; PLAYBLOCKS_MCP_TOOLS=all for every tool)
-npx playblocks agents guide --write   # put the guide for AI agents into this project's AGENTS.md
+npx playblocks init              # point this project's AGENTS.md and CLAUDE.md at the installed guide, add the MCP server
+npx playblocks agents guide [chapter]   # the guide for AI agents (it ships in node_modules/playblocks/guide/)
+npx playblocks triage "<test or error>" # a failure's history, what changed, and what failed with it
+npx playblocks services init     # the standard service health test and data/services.yaml
 npx playblocks ops               # every operation with its tags
 ```
 

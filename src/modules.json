@@ -93,7 +93,7 @@
   },
   "dashboard": {
     "side": "workbench",
-    "deps": ["registry", "record-tools", "describe"]
+    "deps": ["registry", "record-tools", "describe", "calls"]
   },
   "workbench": {
     "side": "workbench",

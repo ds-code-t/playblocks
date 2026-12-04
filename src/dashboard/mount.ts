@@ -4,6 +4,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { updateIndex } from './indexer.ts';
+import { writeServicesJson } from './services.ts';
 import { buildSite, recordsSignature, sendFile } from './site.ts';
 
 export interface DashboardMountOptions {
@@ -31,6 +32,7 @@ export function dashboardMount(o: DashboardMountOptions) {
         building = true;
         try {
           const st = await updateIndex(o.resultsDir, join(o.outDir, 'index.db'));
+          writeServicesJson(o.resultsDir, o.outDir);
           sig = now;
           o.publish('records.changed', { launches: st.launches, runs: st.runs });
         } catch {
