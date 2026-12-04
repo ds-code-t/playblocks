@@ -1,13 +1,13 @@
 # PlayBlocks build report, 3 December 2026
 
-**Status: done.** Everything locked in the review on 3 December is built and on main. The last
-commit is e4285ae.
+**Status: done.** Everything locked on 3 December, the evening items included, is built and on
+main, and CI passes on Linux and Windows.
 
 ## Verified
 
 - The project check (types, lint, module boundaries, licences, unit tests) passes.
-- The demo project passes all 183 of its tests.
-- The Workbench end-to-end tests pass, 53 of 53.
+- The demo project passes all 186 of its tests.
+- The Workbench end-to-end tests pass, 54 of 54, and the audit test passes on Linux and Windows.
 - The other end-to-end tests pass: 18 passed and 4 skipped. The skipped ones only run on Windows.
 - CI on GitHub passed for every commit, the last one included.
 
@@ -66,11 +66,20 @@ commit is e4285ae.
     run constant ◆, constant ◇, fixed at opening 🔒, live ∿, secret •••. A legend sits under
     References. Setting a browser property that is fixed at opening is flagged on its block.
 
+15. **Match modes, the same everywhere** (evening build). Values, element names, desktop labels
+    and dropdown options all follow the quotes: "x" normal (whitespace tidied, case kept), 'x' any
+    case, `x` exact, ~x~ letters only. Line breaks only count when the expected text has one.
+    Element names in double quotes now match case.
+16. **Dropdown options.** `ensure the "Color" Dropdown has [exactly] the options (...)`; in
+    picture mode, "Mark as required" on a dropdown opens a small editor of its options.
+17. **Lighthouse audits.** The `audit` tool for agents (MCP, command line, API), an "Audit page"
+    button in the Workbench (scores, main metrics, what to fix first, the full report), and a
+    temporary `audit the page` step that runs only in sandbox runs and is never saved. axe-core's
+    MPL-2.0 licence is allowed as a named exception, as you approved.
+
 ## Not done yet (known gaps)
 
-- Marking a dropdown as required "with these options" only checks that the dropdown is visible.
-- A Lighthouse audit around a step would need a new package (Apache-2.0 licence, so allowed). Adding it needs your approval.
-- The timing test hasn't been run on your Windows PC yet. The delay you noticed is likely start-up on your PC, the 0.4 seconds each command-line call spends starting Node, or the agent's own thinking time between calls. Connecting the agent over MCP avoids the Node start-up.
+- The timing test hasn't been run on your PC yet. On a Windows CI machine every hand-off took under 0.1 s (start-up about 2 s, once 15 s cold). The delay you noticed is likely start-up on your PC, the 0.4 seconds each command-line call spends starting Node, or the agent's own thinking time between calls. Connecting the agent over MCP avoids the Node start-up.
 
 ## No open issues
 
