@@ -295,8 +295,8 @@ Each test lists its pickleball source (`from HCR-nn`) for the mapping table. "A�
 - Pass: the steps are sentences such as `click the "Go" Button` and `enter "rec@example.com" into the "Email" Textbox` (Playwright code only where no sentence fits); nothing from the panel is recorded; the iframe click is recorded as `click the "Inner" Button` (round 8, R8-12); the replay reproduces the page state (P screenshot). P can also start and stop recording with `#pb-rec`; check once that it does.
 
 **PB-HCR-26 Secret fields are never recorded or shown (A, P)** — from pickleball's masking checks
-- Steps: A: `record start`. P types `hunter2` into Password and `123456` into One-time code. A: `record stop`, `snap`, `find the "Password" Textbox`.
-- Pass: the recorded steps use `{{secret:...}}` instead of the values; snapshots show `******`; neither value appears in any reply or in `.playblocks/`.
+- Steps: A: `record start`. P types `hunter2` into Password and `123456` into One-time code, then `94107` into a numeric Zip code field if the page has one. A: `record stop`, `snap`, `find the "Password" Textbox`.
+- Pass: the recorded steps use `{{secret:...}}` instead of the password and the code; snapshots show `******`; neither value appears in any reply or in `.playblocks/`. A field is secret by whole words in its name, id, label or placeholder (`otp_code`, `pinCode`, `api_key`; round 9, R9-1): the zip code keeps its value, and so do `secretary`, `tokens` and `boarding_pass`.
 
 **PB-HCR-27 The agent's own input is not taken for the person's (A)** — from HCR-40's agent-acting rule
 - Steps: A: `record start`, then `act click the "Go" Button`; `record stop`. Then a one-step walkthrough on Go, and A clicks Go itself with `act`.

@@ -92,28 +92,40 @@ export function toInput(
   const positional = Object.entries(params)
     .filter(([, p]) => p.pos !== undefined)
     .sort((a, b) => a[1].pos! - b[1].pos!);
-  // A list that takes the trailing words (round 8, R8-17: `sandbox run NAME FILE` joined the file
-  // into the name). With one, each positional is one word and the rest go to the list.
+  // A positional given as a flag takes no word (round 9, R9-10: `sandbox run --name fix a.spec.ts`
+  // dropped the file); the words go to the positionals that are left, in order.
   const tail = Object.entries(params).find(([, p]) => p.rest && p.type === 'strings');
-  if (tail && rest.length > positional.length) {
-    for (let i = 0; i < positional.length; i++) input[positional[i][0]] = rest[i];
-    input[tail[0]] = rest.slice(positional.length);
+  const free = positional.filter(([k]) => !flags.has(k) && k !== tail?.[0]);
+  if (tail) {
+    // A list that takes the trailing words (round 8, R8-17): each positional is one word, the rest
+    // go to the list, after any given with the flag (R9-10: --files and words are both kept).
+    const words = rest.slice(free.length);
+    for (let i = 0; i < Math.min(free.length, rest.length); i++) input[free[i][0]] = rest[i];
+    const flag = flags.get(tail[0]);
+    const listed =
+      typeof flag === 'string'
+        ? flag
+            .split(',')
+            .map((x) => x.trim())
+            .filter(Boolean)
+        : [];
+    if (words.length || listed.length) input[tail[0]] = [...listed, ...words];
     for (const [k, v] of flags)
-      if (!GLOBAL_FLAGS.includes(k) || (k === 'input' && opTakesInput)) input[k] = v;
+      if (k !== tail[0] && (!GLOBAL_FLAGS.includes(k) || (k === 'input' && opTakesInput))) input[k] = v;
     return input;
   }
   for (let i = 0; i < rest.length; i++) {
-    const p = positional[i];
+    const p = free[i];
     if (!p) {
       input[`arg${i}`] = rest[i]; // rejected by validation with a clear message
       continue;
     }
     // The last positional text param takes the remaining words.
-    if (i === positional.length - 1 && p[1].type === 'strings') {
+    if (i === free.length - 1 && p[1].type === 'strings') {
       input[p[0]] = rest.slice(i);
       break;
     }
-    if (i === positional.length - 1 && p[1].type === 'string') {
+    if (i === free.length - 1 && p[1].type === 'string') {
       input[p[0]] = rest.slice(i).join(' ');
       break;
     }

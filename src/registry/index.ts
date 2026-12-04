@@ -1,6 +1,13 @@
 // Operation registry: every operation is defined once with its schema and tags.
 // Surfaces (CLI, MCP, GUI, Library) are filters over the registry.
-export { ERROR_CODES, type ErrorCode, type ErrorInfo, PbError, toErrorInfo } from './errors.ts';
+export {
+  ERROR_CODES,
+  type ErrorCode,
+  type ErrorInfo,
+  missingPlaywright,
+  PbError,
+  toErrorInfo,
+} from './errors.ts';
 export {
   type Availability,
   allows,

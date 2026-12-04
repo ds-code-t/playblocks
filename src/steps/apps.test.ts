@@ -1,10 +1,8 @@
 // Desktop apps as contexts (Phase 61): the Library's sentence runner on a recorded Windows app,
 // the app list, and the machine-wide turn every desktop input takes.
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { RecordedUiaBackend, WindowsDriver } from '../driver-windows/index.ts';
 import {
   allApps,
@@ -21,9 +19,11 @@ import {
 } from './apps.ts';
 import { parseSentence, writeAction } from './grammar.ts';
 import { driverHost, runOnDriver } from './ondriver.ts';
+import { tempDir } from '../../scripts/testkit.ts';
 
 const FIXTURE = join(import.meta.dirname, '..', 'driver-windows', 'fixtures', 'notepad.uia.json');
-process.env.PLAYBLOCKS_DESKTOP_DIR = mkdtempSync(join(tmpdir(), 'pb-desktop-'));
+// Removed after the file's tests (round 9, R9-11: it was left in the temp folder).
+process.env.PLAYBLOCKS_DESKTOP_DIR = tempDir({ after }, 'pb-desktop-');
 
 async function notepad() {
   const b = RecordedUiaBackend.fromFile(FIXTURE);

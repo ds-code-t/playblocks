@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { makeCall, makeFlow, makeTest, nameFrom, stepValues } from './makeinto.ts';
+import { tempDir } from '../../scripts/testkit.ts';
 
 const STEPS = [
   'navigate to the "Kitchen" Page',
@@ -24,8 +24,8 @@ test('values typed become inputs with names from what they go into', () => {
   );
 });
 
-test('a flow: inputs with defaults; a test: the values as a table; a call: query and body as inputs', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'pb-make-'));
+test('a flow: inputs with defaults; a test: the values as a table; a call: query and body as inputs', (ctx) => {
+  const dir = tempDir(ctx, 'pb-make-');
   const v = stepValues(STEPS);
   const f = makeFlow(dir, 'Order a shirt', STEPS, v);
   assert.equal(f.file, 'flows/order-a-shirt.ts');

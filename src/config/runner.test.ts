@@ -44,3 +44,63 @@ test('Playwright exiting without a report says why, with a fix for a missing pac
   assert.equal(e.fix, 'install it in this project: npm i -D @playwright/test');
   assert.match(noReport(2, 'Error: boom\nmore').fix ?? '', /npx playwright test/);
 });
+
+test('a report whose tests could not load is a configuration error, not "0 failed, 0 passed" (R9-9)', async () => {
+  const { loadError } = await import('./runner.ts');
+  const noTests = { stats: { expected: 0, unexpected: 0, flaky: 0, skipped: 0 } };
+  // Playwright's own report when a spec imports a package that is not installed.
+  const missing = loadError(
+    {
+      ...noTests,
+      errors: [
+        {
+          message:
+            "Error: Cannot find package '@playwright/test' imported from /p/tests/a.spec.ts\n\n   at a.spec.ts:1",
+        },
+      ],
+    },
+    1,
+  );
+  assert.equal(missing?.code, 'E_CONFIG');
+  assert.match(missing!.message, /could not load the tests: Error: Cannot find package '@playwright\/test'/);
+  assert.equal(missing!.fix, 'install it in this project: npm i -D @playwright/test');
+  // Another package: its own install line.
+  const other = loadError({ ...noTests, errors: [{ message: "Error: Cannot find module 'left-pad'" }] }, 1);
+  assert.equal(other!.fix, 'install it in this project: npm i -D left-pad');
+  // A syntax error in a spec: the message, and how to see more.
+  const syntax = loadError(
+    { ...noTests, errors: [{ message: 'SyntaxError: Unexpected token (3:4)' }, { message: 'Error: two' }] },
+    1,
+  );
+  assert.match(syntax!.message, /SyntaxError: Unexpected token \(3:4\) \(and 1 more\)/);
+  assert.match(syntax!.fix ?? '', /npx playwright test/);
+  // Nothing ran, nothing said: still not a pass.
+  const none = loadError(noTests, 1);
+  assert.equal(none?.code, 'E_CONFIG');
+  assert.match(none!.message, /no tests ran/);
+  // One file failed to load while others ran: the counts are kept.
+  const part = loadError({ stats: { expected: 2, unexpected: 1 }, errors: [{ message: 'Error: boom' }] }, 1);
+  assert.match(part!.message, /the rest ran: 1 failed, 2 passed/);
+  // A normal run: nothing to say.
+  assert.equal(loadError({ stats: { expected: 3, unexpected: 1 }, errors: [] }, 1), undefined);
+});
+
+test('a missing @playwright/test at CLI start is E_CONFIG with the install line (R9-9)', async () => {
+  const { toErrorInfo } = await import('../registry/index.ts');
+  const e = Object.assign(
+    new Error(
+      "Cannot find package '@playwright/test' imported from /p/node_modules/playblocks/dist/driver-browser/driver.js",
+    ),
+    { code: 'ERR_MODULE_NOT_FOUND' },
+  );
+  const info = toErrorInfo(e);
+  assert.equal(info.code, 'E_CONFIG');
+  assert.equal(info.fix, 'install it in this project: npm i -D @playwright/test');
+  const sub = Object.assign(new Error("Cannot find module 'playwright-core/lib/server'"), {
+    code: 'MODULE_NOT_FOUND',
+  });
+  assert.equal(toErrorInfo(sub).code, 'E_CONFIG');
+  // Another missing module is still an internal error.
+  const other = Object.assign(new Error("Cannot find module './gone.js'"), { code: 'ERR_MODULE_NOT_FOUND' });
+  assert.equal(toErrorInfo(other).code, 'E_INTERNAL');
+});

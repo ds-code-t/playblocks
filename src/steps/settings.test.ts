@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { withScope } from '../data/index.ts';
@@ -11,9 +10,10 @@ import {
   settingsWithSources,
   writeProjectSettings,
 } from './settings.ts';
+import { tempDir } from '../../scripts/testkit.ts';
 
-test('settings cascade: defaults, project, then each scope; the nearest wins and says where it came from', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'pb-settings-'));
+test('settings cascade: defaults, project, then each scope; the nearest wins and says where it came from', (t) => {
+  const dir = tempDir(t, 'pb-settings-');
   const cwd = process.cwd();
   process.chdir(dir);
   try {

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { deflateSync } from 'node:zlib';
 import { Snapshot, snapshotBackend } from '../snapshot/index.ts';
 import { crop, decodePng, type Image, registerSelector, select, ssim } from './index.ts';
+import { tempDir } from '../../scripts/testkit.ts';
 
 const crcTable = Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -80,8 +80,8 @@ test('PNG round trip, crop, and SSIM', () => {
   assert.ok(ssim(t, blank(16, 16)) < 0.2, 'blank does not match');
 });
 
-test('image and paint operands on a snapshot with its screenshot', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'pb-px-'));
+test('image and paint operands on a snapshot with its screenshot', (ctx) => {
+  const dir = tempDir(ctx, 'pb-px-');
   const shot = blank(300, 100);
   icon(shot, 10, 10, 2, [20, 20, 20]); // icon button 1 at (10,10) 32x32
   icon(shot, 100, 10, 2, [211, 47, 47]); // red icon button 2

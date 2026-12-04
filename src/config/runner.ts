@@ -186,6 +186,38 @@ export function noReport(code: number, output: string): PbError {
   );
 }
 
+/**
+ * Playwright wrote a report but could not load the tests (round 9, R9-9: a missing package in a
+ * spec showed as "0 failed, 0 passed"). Load errors, or no test run at all, are a configuration
+ * error with the first message and the same fix as noReport.
+ */
+export function loadError(
+  report: { stats: Record<string, number>; errors?: { message?: string }[] },
+  code: number,
+): PbError | undefined {
+  const errors = (report.errors ?? []).filter((e) => e?.message);
+  const st = report.stats ?? {};
+  const ran = (st.expected ?? 0) + (st.unexpected ?? 0) + (st.flaky ?? 0) + (st.skipped ?? 0);
+  if (!errors.length && ran > 0) return undefined;
+  if (!errors.length) {
+    return new PbError('E_CONFIG', `no tests ran (playwright exited ${code})`, {
+      fix: 'check the spec file names and --grep; run npx playwright test --list here to see what is found',
+    });
+  }
+  const e = noReport(code, errors.map((x) => x.message).join('\n'));
+  const first = errors[0]
+    .message!.replace(/\u001b\[[0-9;]*m/g, '')
+    .split('\n')[0]
+    .trim();
+  return new PbError(
+    'E_CONFIG',
+    `playwright could not load the tests: ${first}${errors.length > 1 ? ` (and ${errors.length - 1} more)` : ''}${
+      ran ? `; the rest ran: ${st.unexpected ?? 0} failed, ${st.expected ?? 0} passed` : ''
+    }`,
+    { fix: e.fix },
+  );
+}
+
 export function summarize(report: { stats: Record<string, number>; suites?: JsonSuite[] }): TestSummary {
   const failures: string[] = [];
   const walk = (s: JsonSuite) => {
@@ -275,7 +307,10 @@ export async function runTests(
     child.on('close', (c) => res(c ?? 1));
   });
   if (!existsSync(summaryFile)) throw noReport(code, tail);
-  const summary = summarize(JSON.parse(readFileSync(summaryFile, 'utf8')));
+  const report = JSON.parse(readFileSync(summaryFile, 'utf8'));
+  const bad = loadError(report, code);
+  if (bad) throw bad;
+  const summary = summarize(report);
   summary.report = summaryFile;
   if (summary.failed || code !== 0) {
     const shown = summary.failures.slice(0, 5).join('; ');

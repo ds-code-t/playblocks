@@ -14,12 +14,22 @@ export const isSecretField = (el: FieldLike | null | undefined): boolean => {
   const attr = (n: string) => (el.getAttribute(n) || '').toLowerCase();
   if (attr('type') === 'password') return true;
   if (/\b(cc-[a-z-]+|one-time-code|current-password|new-password)\b/.test(attr('autocomplete'))) return true;
-  const hint = [attr('name'), el.id || '', attr('aria-label'), attr('placeholder')].join(' ');
-  if (
-    /pass(word|code|phrase)?\b|secret|token|card.?(number|no\b)|cc.?num|\bcvv|\bcvc|\bssn\b|security.?code|\botp\b|one.?time|verification.?code|\bpin\b/i.test(
-      hint,
-    )
-  )
-    return true;
-  return attr('inputmode') === 'numeric' && /code/i.test(hint);
+  // Whole words only (round 9, R9-1): name, id, label and placeholder split at non-letters,
+  // camelCase and letter-digit joins, so otpCode, user_pin and password2 match, secretary does not.
+  const raw = ['name', 'aria-label', 'placeholder'].map((n) => el.getAttribute(n) || '');
+  const split = (s: string) =>
+    s
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
+      .replace(/([a-zA-Z])(?=\d)|(\d)(?=[a-zA-Z])/g, '$1$2 ');
+  const words = ` ${split([...raw, el.id || ''].join(' '))
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .join(' ')} `;
+  const list =
+    'password|passwd|pwd|passcode|passphrase|otp|totp|mfa|2 fa|two fa|two factor|pin|cvv|cvc|csc|ssn|social security|' +
+    'security code|verification code|sms code|auth code|one time|card number|card no|cc num|cc number|' +
+    'card expiry|security answer|api key|apikey|auth key|api token|auth token|access token|' +
+    'refresh token|bearer|secret|credentials?';
+  return new RegExp(` (${list}) `).test(words);
 };

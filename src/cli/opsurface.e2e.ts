@@ -57,6 +57,15 @@ test('sandbox ops: create, write, read, delete, diff, list, run, promote, drop, 
   // The documented form: the spec files after the name (round 8, R8-17).
   const run = (await ok('sandbox.run', 'fix', 'a.spec.ts'))[0] as { passed: number };
   assert.equal(run.passed, 1);
+  // The form with no files runs the whole sandbox (kept alongside, round 9 test-change note).
+  const whole = (await ok('sandbox', 'run', 'fix'))[0] as { passed: number };
+  assert.equal(whole.passed, 1);
+  // The name as a flag keeps the file word (R9-10): a file that is not there says so.
+  const flagged = (await ok('sandbox', 'run', '--name', 'fix', 'a.spec.ts'))[0] as { passed: number };
+  assert.equal(flagged.passed, 1);
+  const missingFile = await cli('sandbox', 'run', '--name', 'fix', 'nothing-here.spec.ts');
+  assert.equal(missingFile.ok, false, 'the file word is used, not dropped');
+  assert.equal(missingFile.err?.code, 'E_CONFIG', JSON.stringify(missingFile.err));
   // The project is untouched until the change is promoted.
   assert.match(readFileSync(join(dir, 'a.spec.ts'), 'utf8'), /toBe\(2\)/);
   await ok('sandbox', 'promote', 'fix');

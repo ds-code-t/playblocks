@@ -127,10 +127,71 @@ test('a list param takes the words after the positional ones (R8-17: sandbox run
     files: ['tests/3.spec.ts'],
   });
   assert.deepEqual(toInput(p, ['try-fix', 'a.spec.ts', 'b.spec.ts'], none).files, ['a.spec.ts', 'b.spec.ts']);
+  // The flag alone gives the same list as the word (round 9 reads the flag into the list).
   assert.deepEqual(toInput(p, ['try-fix'], new Map([['files', 'a.spec.ts']])), {
     name: 'try-fix',
-    files: 'a.spec.ts',
+    files: ['a.spec.ts'],
   });
+  // No files at all: no list, the whole project runs.
+  assert.deepEqual(toInput(p, ['try-fix'], none), { name: 'try-fix' });
   // Without a rest list, the last text positional still takes the remaining words (sentences).
   assert.equal(toInput({ q: { type: 'string', pos: 0 } }, ['click', 'it'], none).q, 'click it');
+});
+
+test('no word is dropped when positionals come as flags or the list comes both ways (R9-10)', () => {
+  const p = {
+    name: { type: 'string', required: true, pos: 0 },
+    files: { type: 'strings', rest: true },
+    grep: { type: 'string' },
+  } as const;
+  // `sandbox run --name fix a.spec.ts`: the name from the flag, every word a file.
+  assert.deepEqual(toInput(p, ['a.spec.ts'], new Map([['name', 'fix']])), {
+    name: 'fix',
+    files: ['a.spec.ts'],
+  });
+  assert.deepEqual(toInput(p, ['a.spec.ts', 'b.spec.ts'], new Map([['name', 'fix']])).files, [
+    'a.spec.ts',
+    'b.spec.ts',
+  ]);
+  // `sandbox run fix a.spec.ts --files b.spec.ts,c.spec.ts`: all three.
+  assert.deepEqual(toInput(p, ['fix', 'a.spec.ts'], new Map([['files', 'b.spec.ts,c.spec.ts']])), {
+    name: 'fix',
+    files: ['b.spec.ts', 'c.spec.ts', 'a.spec.ts'],
+  });
+  // Without a rest list: the words fill the positionals not given as flags, in order.
+  const two = { a: { type: 'string', pos: 0 }, b: { type: 'string', pos: 1 } } as const;
+  assert.deepEqual(toInput(two, ['y'], new Map([['a', 'x']])), { a: 'x', b: 'y' });
+  // A word with no place left is kept as argN, which validation rejects by name (never dropped).
+  const one = { q: { type: 'string', pos: 0 } } as const;
+  assert.deepEqual(toInput(one, ['extra'], new Map([['q', 'given']])), { q: 'given', arg0: 'extra' });
+});
+
+test('the command without @playwright/test prints E_CONFIG with the install line, not a stack (R9-9)', () => {
+  // A loader hook that makes @playwright/test (and Playwright itself) unresolvable, as in a project
+  // that never installed it.
+  const hook = `data:text/javascript,${encodeURIComponent(`
+    import { register } from 'node:module';
+    register('data:text/javascript,' + encodeURIComponent(\`
+      export async function resolve(spec, ctx, next) {
+        if (/^(@playwright\\\\/test|playwright|playwright-core)(\\\\/|$)/.test(spec)) {
+          const e = new Error("Cannot find package '" + spec + "' imported from " + ctx.parentURL);
+          e.code = 'ERR_MODULE_NOT_FOUND';
+          throw e;
+        }
+        return next(spec, ctx);
+      }\`));`)}`;
+  const r = spawnSync(
+    process.execPath,
+    ['--import', hook, join(import.meta.dirname, 'bin.ts'), 'sandbox', 'run', 'x'],
+    {
+      encoding: 'utf8',
+      cwd: process.cwd(),
+    },
+  );
+  assert.equal(r.status, 1, r.stderr);
+  assert.doesNotMatch(r.stderr, /at .*\(/, 'no stack trace');
+  const env = JSON.parse(r.stdout.trim().split('\n').at(-1)!);
+  assert.equal(env.ok, false);
+  assert.equal(env.err.code, 'E_CONFIG');
+  assert.equal(env.err.fix, 'install it in this project: npm i -D @playwright/test');
 });

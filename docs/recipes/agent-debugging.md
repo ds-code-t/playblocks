@@ -28,11 +28,11 @@ playblocks diagnose --lines
 ```
 playblocks sandbox.create fix-pay --owner agent
 playblocks sandbox.write fix-pay tests/pay.spec.ts --from /tmp/pay.spec.ts
-playblocks sandbox.run fix-pay tests/pay.spec.ts --lines   # spec files after the name (or --files)
+playblocks sandbox.run fix-pay tests/pay.spec.ts --lines   # spec files after the name, --files, or both
 playblocks sandbox.diff fix-pay --lines
 ```
 
-When it passes, show the person the diff; `sandbox.promote fix-pay` copies the change into the project (it refuses files the project changed meanwhile), and `sandbox.drop fix-pay` cleans up. Sandboxes expire after 24 hours (`sandbox.clean`).
+With no files it runs the whole sandbox. When Playwright cannot load the tests (a package a spec imports is missing, a syntax error), the reply is `E_CONFIG` with Playwright's first error and a fix such as `npm i -D @playwright/test`, not "0 failed, 0 passed" (round 9, R9-9). When it passes, show the person the diff; `sandbox.promote fix-pay` copies the change into the project (it refuses files the project changed meanwhile), and `sandbox.drop fix-pay` cleans up. Sandboxes expire after 24 hours (`sandbox.clean`).
 
 ## 4. Ask the person, and wait for them
 

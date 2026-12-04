@@ -56,5 +56,27 @@ export function toErrorInfo(e: unknown): ErrorInfo {
   if (e instanceof PbError) return e.toInfo();
   const err = e as { name?: string; message?: string };
   if (err?.name === 'TimeoutError') return { code: 'E_TIMEOUT', msg: String(err.message), retry: true };
+  const missing = missingPlaywright(e);
+  if (missing) return missing.toInfo();
   return { code: 'E_INTERNAL', msg: String(err?.message ?? e), retry: false };
+}
+
+/**
+ * Playwright's package missing where it is loaded (round 9, R9-9): a configuration error with the
+ * install line, not an internal error or a stack trace. Any other missing module stays internal.
+ */
+export function missingPlaywright(e: unknown): PbError | undefined {
+  const err = e as { code?: string; message?: string };
+  const msg = String(err?.message ?? '');
+  if (
+    err?.code !== 'ERR_MODULE_NOT_FOUND' &&
+    err?.code !== 'MODULE_NOT_FOUND' &&
+    !/Cannot find (module|package)/.test(msg)
+  )
+    return undefined;
+  if (!/['"](@playwright\/test|playwright|playwright-core)(\/[^'"]*)?['"]/.test(msg)) return undefined;
+  return new PbError('E_CONFIG', `@playwright/test is not installed here: ${msg.split('\n')[0]}`, {
+    fix: 'install it in this project: npm i -D @playwright/test',
+    cause: e,
+  });
 }
