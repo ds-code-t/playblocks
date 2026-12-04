@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type ErrorInfo, PbError, toErrorInfo } from './errors.ts';
@@ -28,6 +29,12 @@ export interface OpContext {
   services: Record<string, unknown>;
   /** Aborted when the caller has gone (its connection closed); long ops stop at the next chance. */
   signal?: AbortSignal;
+  /**
+   * Who the call acts for (desktop-coverage-trials decision 8): the agent (default), or the person,
+   * when an agent plays the person in a trial with the human-mode tools. The Workbench treats the
+   * person's input as the person's own: not marked as agent input, never refused by shared control.
+   */
+  actor?: 'agent' | 'person';
 }
 
 export interface OpDef<I = any> {
@@ -162,6 +169,8 @@ export interface InvokeOptions extends ReadOptions {
   services?: Record<string, unknown>;
   /** Passed to the op as ctx.signal (the hub aborts it when the client's connection closes). */
   signal?: AbortSignal;
+  /** Who the call acts for: the agent (default) or the person (human-mode surfaces only). */
+  actor?: 'agent' | 'person';
 }
 
 function getPath(obj: unknown, path: string): unknown {
@@ -212,6 +221,13 @@ function toItems(result: unknown): unknown[] {
   return Array.isArray(result) ? result : [result];
 }
 
+const actorStore = new AsyncLocalStorage<'agent' | 'person'>();
+
+/** Who the op being run acts for (the agent unless a person-side call said otherwise). */
+export function invokeActor(): 'agent' | 'person' {
+  return actorStore.getStore() ?? 'agent';
+}
+
 /** Run an op through a surface and wrap the outcome in the reply envelope. Never throws. */
 export async function invoke(
   reg: Registry,
@@ -234,7 +250,12 @@ export async function invoke(
     }
     const mode: Mode = s.mode === 'human' ? 'human' : (opts.mode ?? (isHumanOp(op) ? 'human' : 'full'));
     if (mode === 'human' && !isHumanOp(op)) throw new PbError('E_TIER', `"${name}" has no human mode`);
+    if (opts.actor === 'person' && s.mode !== 'human')
+      throw new PbError('E_TIER', 'acting as the person needs a human-mode surface', {
+        fix: 'use the human surface: --surface cli-human (or the MCP server with --person)',
+      });
     const ctx: OpContext = {
+      actor: opts.actor ?? 'agent',
       mode,
       surface: s.name,
       verbose: !!opts.verbose,
@@ -243,7 +264,7 @@ export async function invoke(
       signal: opts.signal,
     };
     const args = validate(op.params ?? {}, input);
-    let items = toItems(await op.run(args, ctx));
+    let items = toItems(await actorStore.run(ctx.actor!, () => op.run(args, ctx)));
     if (opts.where) items = applyWhere(items, opts.where);
     const offset = opts.next ? Number.parseInt(opts.next, 10) || 0 : 0;
     if (offset) items = items.slice(offset);

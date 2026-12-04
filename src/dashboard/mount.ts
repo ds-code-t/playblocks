@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { updateIndex } from './indexer.ts';
 import { writeServicesJson } from './services.ts';
+import { writeTrialsJson } from './trials.ts';
 import { buildSite, recordsSignature, sendFile } from './site.ts';
 
 export interface DashboardMountOptions {
@@ -33,6 +34,7 @@ export function dashboardMount(o: DashboardMountOptions) {
         try {
           const st = await updateIndex(o.resultsDir, join(o.outDir, 'index.db'));
           writeServicesJson(o.resultsDir, o.outDir);
+          writeTrialsJson(o.resultsDir, o.outDir);
           sig = now;
           o.publish('records.changed', { launches: st.launches, runs: st.runs });
         } catch {
@@ -48,6 +50,11 @@ export function dashboardMount(o: DashboardMountOptions) {
     prefix: '/dashboard/',
     async handle(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
       if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+      // The Trials page reads the trials as they are now (a trial stops without any new record).
+      if (url.pathname === '/dashboard/trials.json') {
+        await start();
+        writeTrialsJson(o.resultsDir, o.outDir);
+      }
       if (url.pathname === '/dashboard') {
         res.writeHead(302, { location: `/dashboard/${url.search}` }).end();
         return true;

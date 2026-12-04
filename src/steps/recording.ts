@@ -14,7 +14,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import type { CDPSession, Page, TestInfo } from '@playwright/test';
+import type { CDPSession, Locator, Page, TestInfo } from '@playwright/test';
 import { durationMs, maskText } from '../template/index.ts';
 import { currentSettings, type DiagnosisLevel, type DiagnosisSetting } from './settings.ts';
 
@@ -57,9 +57,114 @@ interface Rec {
   off: Map<string, string>;
   /** What was saved, for diagnosis.md. */
   summary?: string[];
+  /** What listens to the element a failed phrase acted on (G18). */
+  listeners?: Listening[];
 }
 
 const recs = new WeakMap<TestInfo, Rec>();
+
+/** One element (or the window) and what listens on it. */
+interface Listening {
+  element: string;
+  listeners: {
+    type: string;
+    capture: boolean;
+    passive: boolean;
+    once: boolean;
+    handler: string;
+    at?: string;
+  }[];
+}
+
+/**
+ * The element a failed phrase was acting on: the event listeners on it, its ancestors and the
+ * window, with where each handler is defined (G18). Chromium only; read at once, while the element
+ * is still there, and written with the rest of the recording.
+ */
+export async function noteFailingElement(
+  ti: TestInfo | undefined,
+  page: Page | undefined,
+  loc: Locator,
+): Promise<void> {
+  const rec = ti ? recs.get(ti) : undefined;
+  if (!rec || rec.level === 'off' || !page || page.isClosed?.()) return;
+  let cdp: CDPSession | undefined;
+  try {
+    cdp = await page.context().newCDPSession(page);
+  } catch {
+    rec.off.set('event listeners', 'Chromium only');
+    return;
+  }
+  try {
+    const urls = new Map<string, string>();
+    cdp.on('Debugger.scriptParsed', (e: { scriptId: string; url: string }) => urls.set(e.scriptId, e.url));
+    await cdp.send('Debugger.enable');
+    await loc.first().evaluate((el) => el.setAttribute('data-pb-failing', ''), undefined, { timeout: 1000 });
+    const name =
+      'function(){return this===window?"window":this.nodeType===9?"document":this.tagName.toLowerCase()+(this.id?"#"+this.id:"")+(typeof this.className==="string"&&this.className?"."+this.className.trim().split(/\\s+/).slice(0,2).join("."):"")}';
+    const out: Listening[] = [];
+    const read = async (objectId: string) => {
+      let { listeners } = (await cdp!.send('DOMDebugger.getEventListeners', { objectId })) as {
+        listeners: {
+          type: string;
+          useCapture: boolean;
+          passive: boolean;
+          once: boolean;
+          scriptId: string;
+          lineNumber: number;
+          columnNumber: number;
+          handler?: { description?: string };
+        }[];
+      };
+      // PlayBlocks' and Playwright's own listeners are not the page's.
+      listeners = listeners.filter((l) => !l.type.startsWith('__playwright'));
+      if (!listeners.length) return;
+      const who = (await cdp!.send('Runtime.callFunctionOn', {
+        objectId,
+        functionDeclaration: name,
+        returnByValue: true,
+      })) as { result: { value: string } };
+      out.push({
+        element: who.result.value,
+        listeners: listeners.map((l) => ({
+          type: l.type,
+          capture: l.useCapture,
+          passive: l.passive,
+          once: l.once,
+          handler: (l.handler?.description ?? '').replace(/\s+/g, ' ').slice(0, 160),
+          ...(urls.get(l.scriptId)
+            ? { at: `${urls.get(l.scriptId)}:${l.lineNumber + 1}:${l.columnNumber + 1}` }
+            : {}),
+        })),
+      });
+    };
+    let { result } = (await cdp.send('Runtime.evaluate', {
+      expression: 'document.querySelector("[data-pb-failing]")',
+      objectGroup: 'pb',
+    })) as { result: { objectId?: string } };
+    for (let depth = 0; result.objectId && depth < 30; depth++) {
+      await read(result.objectId);
+      ({ result } = (await cdp.send('Runtime.callFunctionOn', {
+        objectId: result.objectId,
+        functionDeclaration: 'function(){return this.parentNode}',
+        objectGroup: 'pb',
+      })) as { result: { objectId?: string } });
+    }
+    const win = (await cdp.send('Runtime.evaluate', { expression: 'window', objectGroup: 'pb' })) as {
+      result: { objectId?: string };
+    };
+    if (win.result.objectId) await read(win.result.objectId);
+    await loc
+      .first()
+      .evaluate((el) => el.removeAttribute('data-pb-failing'), undefined, { timeout: 1000 })
+      .catch(() => {});
+    rec.listeners = out;
+  } catch (e) {
+    rec.off.set('event listeners', (e as Error).message.split('\n')[0]);
+  } finally {
+    await cdp.detach().catch(() => {});
+  }
+}
 
 /** In the page: a small ring of slow frames, layout shifts and slow interactions. */
 const OBSERVER = `(() => {
@@ -377,6 +482,16 @@ export async function finishRecording(ti: TestInfo): Promise<void> {
       rec.off.set('performance trace', (e as Error).message.split('\n')[0]);
     }
     await rec.trace.cdp.detach().catch(() => undefined);
+  }
+  if (failed && rec.listeners) {
+    mkdirSync(dir, { recursive: true });
+    const f = join(dir, 'listeners.json');
+    writeFileSync(f, JSON.stringify(rec.listeners, null, 1));
+    await attach('diagnosis: event listeners', f, 'application/json');
+    const types = [...new Set(rec.listeners.flatMap((x) => x.listeners.map((l) => l.type)))];
+    lines.push(
+      `- What listens to the element the failed phrase acted on (and its ancestors): ${types.slice(0, 12).join(', ') || 'nothing'} in \`diagnosis/listeners.json\``,
+    );
   }
   if (failed) {
     for (const [part, why] of rec.off) lines.push(`- Not recorded: ${part} (${why})`);

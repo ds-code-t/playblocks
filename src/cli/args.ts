@@ -18,6 +18,8 @@ export const GLOBAL_FLAGS = [
   'next',
   'budget',
   'input',
+  // Act as the person: an agent playing the person in a field trial (human-mode tools).
+  'as',
 ];
 const GLOBAL_BOOL = new Set(['verbose', 'pretty']);
 

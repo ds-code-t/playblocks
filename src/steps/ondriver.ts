@@ -1,0 +1,505 @@
+// Step sentences run on any driver (browser or desktop) through the snapshot engine: each phrase
+// finds its element in a fresh snapshot and acts by ref. Saved tests use it for desktop apps
+// (Phase 61: apps are contexts like browsers) and the Workbench's `step` tool uses it for its
+// sessions, so a phrase means the same thing in both places (AGENTS.md principle 17).
+import type { Page } from '@playwright/test';
+import type { Action, Driver } from '../driver/index.ts';
+import { PbError } from '../registry/index.ts';
+import { identityOf, query, queryOne, replay, revealText, Snapshot, type SNode } from '../snapshot/index.ts';
+import { formatDescription, type MatchMode, textMatches } from '../describe/index.ts';
+import { parseSentence, type StepAction, type Target } from './grammar.ts';
+import { hasPicture } from './pagequery.ts';
+import { loadSelectorFiles } from './session.ts';
+
+/** What a sentence needs from where it runs: a driver, fresh snapshots, and a way to give input. */
+export interface DriverHost {
+  driver: Driver;
+  kind: 'browser' | 'desktop';
+  /** The project folder (selector files, picture operands). */
+  cwd: string;
+  page?: Page;
+  /** The latest snapshot, for refs. */
+  last?: Snapshot;
+  /** Take a fresh snapshot (and keep it as the latest). */
+  snap(): Promise<Snapshot>;
+  /** Give input: the place to take turns (the desktop lock) or check shared control. */
+  input<T>(fn: () => Promise<T>): Promise<T>;
+  /** "accept the next Dialog" on a desktop: what to do with the next dialog that opens. */
+  armed?: { action: 'accept' | 'dismiss'; text?: string };
+}
+
+/** What carries over from one phrase to the next in a sentence (or a pb() call). */
+export interface DriverState {
+  /** A leading context phrase ("in the X Table, ...") scopes the rest. */
+  scope?: string;
+  /** What "it" refers to. */
+  prev?: string;
+}
+
+export interface DriverRunOptions {
+  mode?: 'human' | 'full';
+  /** ms for waits and checks. */
+  timeout?: number;
+  /** Resolve a value as written ({{templates}}); the Workbench passes values through as they are. */
+  text?: (v: string) => string;
+  /** Where a "save ... as" phrase keeps its value. */
+  save?: (name: string, value: string, a: StepAction) => void;
+  state?: DriverState;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const KEYS: Record<string, string> = {
+  enter: 'Enter',
+  return: 'Enter',
+  tab: 'Tab',
+  escape: 'Escape',
+  esc: 'Escape',
+  space: 'Space',
+  backspace: 'Backspace',
+  delete: 'Delete',
+  del: 'Delete',
+  up: 'ArrowUp',
+  down: 'ArrowDown',
+  left: 'ArrowLeft',
+  right: 'ArrowRight',
+  home: 'Home',
+  end: 'End',
+  pgup: 'PageUp',
+  pgdn: 'PageDown',
+  ctrl: 'Control',
+  control: 'Control',
+  shift: 'Shift',
+  alt: 'Alt',
+  option: 'Alt',
+  meta: 'Meta',
+  cmd: 'Meta',
+  command: 'Meta',
+  win: 'Meta',
+};
+
+/** Key names a person types (enter, ctrl+a) in the driver's spelling. */
+export function driverKey(k: string): string {
+  return k
+    .split('+')
+    .map((p) => KEYS[p.trim().toLowerCase()] ?? p.trim())
+    .join('+');
+}
+
+/** The same match modes as the browser (describe/match.ts): "x" normal, 'x' any case, `x` exact, ~x~ letters. */
+export function compareValues(
+  op: StepAction['op'],
+  left: string,
+  right: string,
+  numeric: boolean,
+  mode: MatchMode = 'normal',
+): boolean {
+  const [ln, rn] = [Number(left), Number(right)];
+  switch (op ?? 'is') {
+    case 'is':
+    case 'equals':
+      return numeric ? ln === rn : textMatches(left, right, mode, 'is');
+    case 'contains':
+      return textMatches(left, right, mode, 'contains');
+    case 'starts':
+      return textMatches(left, right, mode, 'starts');
+    case 'ends':
+      return textMatches(left, right, mode, 'ends');
+    case 'matches':
+      return new RegExp(`^(?:${right})$`, mode === 'ignore-case' ? 'i' : '').test(left);
+    case 'gt':
+      return ln > rn;
+    case 'gte':
+      return ln >= rn;
+    case 'lt':
+      return ln < rn;
+    case 'lte':
+      return ln <= rn;
+  }
+}
+
+/** Find one element: a ref from the latest snapshot, or any query on a fresh snapshot. */
+export async function locateOn(
+  h: DriverHost,
+  target: string,
+  mode: 'human' | 'full',
+): Promise<{ snap: Snapshot; node: SNode }> {
+  const isRef = /^(f\d+)?n\d+$/.test(target);
+  await loadSelectorFiles(h.cwd);
+  const snap = isRef && h.last ? h.last : await h.snap();
+  if (isRef && !snap.byRef.has(target))
+    throw new PbError('E_STALE_REF', `no element ${target} in the latest snapshot`, {
+      fix: 'take a new snapshot (snap) and use one of its refs',
+    });
+  if (!isRef && hasPicture(target)) {
+    // Picture operands score crops of the screenshot (the viewport, or the app's window).
+    const { decodePng, selectOne } = await import('../select/index.ts');
+    const { snapshotBackend } = await import('../snapshot/index.ts');
+    const shot = decodePng(await h.driver.screenshot());
+    const n = selectOne(snapshotBackend(snap, { mode, screenshot: shot, cwd: h.cwd }), target);
+    return { snap, node: n };
+  }
+  const match = queryOne(snap, target, { mode });
+  return { snap, node: snap.node(match.ref) };
+}
+
+/**
+ * Perform reveal actions, re-snapshot, and find the same element again. Revealing can uncover
+ * new steps (expanding a section can push content below the fold), so this repeats a few times.
+ */
+export async function revealOn(
+  h: DriverHost,
+  snap: Snapshot,
+  node: SNode,
+): Promise<{ snap: Snapshot; node: SNode; did: string }> {
+  const did: string[] = [];
+  let cur = { snap, node };
+  for (let round = 0; round < 4; round++) {
+    if (cur.node.level === 'visible' || !cur.node.reveal) return { ...cur, did: did.join(', ') };
+    const id = identityOf(cur.snap, cur.node.ref);
+    const steps = cur.node.reveal;
+    await h.input(() => h.driver.reveal(steps));
+    did.push(revealText(cur.node.reveal));
+    const fresh = await h.snap();
+    cur = { snap: fresh, node: fresh.node(replay(fresh, id).ref) };
+  }
+  if (cur.node.level === 'visible') return { ...cur, did: did.join(', ') };
+  throw new PbError('E_STATE', `${node.ref} is still not visible after: ${did.join(', ')}`, {
+    fix: cur.node.reveal ? `try: ${revealText(cur.node.reveal)}` : undefined,
+  });
+}
+
+/** A host over a bare driver (tests, scripts): snapshots kept in memory, input given straight away. */
+export function driverHost(driver: Driver, cwd = process.cwd(), page?: Page): DriverHost {
+  const h: DriverHost = {
+    driver,
+    kind: driver.kind,
+    cwd,
+    page,
+    async snap() {
+      h.last = new Snapshot(await driver.snapshot());
+      return h.last;
+    },
+    input: (fn) => fn(),
+  };
+  return h;
+}
+
+/** Run one sentence (or parsed phrases) on a driver. Returns the verbs done and the values saved. */
+export async function runOnDriver(
+  h: DriverHost,
+  sentence: string | StepAction[],
+  opts: DriverRunOptions = {},
+): Promise<{ done: string[]; saved: Record<string, string> }> {
+  const mode = opts.mode ?? 'human';
+  const timeout = opts.timeout ?? 5000;
+  const T = (v: string | undefined) => (v === undefined ? '' : opts.text ? opts.text(v) : v);
+  const actions = typeof sentence === 'string' ? parseSentence(sentence).actions : sentence;
+  const st = opts.state ?? {};
+  const done: string[] = [];
+  const saved: Record<string, string> = {};
+  const words = (t: Target): string => {
+    if ('it' in t) {
+      if (!st.prev) throw new PbError('E_INPUT', '"it" has nothing to refer to');
+      return st.prev;
+    }
+    // The description written back in words, context and all; the snapshot query reads it.
+    const d = formatDescription({ ...t, every: false });
+    return st.scope ? `${st.scope} >> ${d}` : d;
+  };
+  const desc = (a: StepAction, t = a.target): string => {
+    if (!t) throw new PbError('E_INPUT', `"${a.verb}" needs an element`);
+    st.prev = words(t);
+    return st.prev;
+  };
+  const target = async (q: string) => {
+    const loc = await locateOn(h, q, mode);
+    return (await revealOn(h, loc.snap, loc.node)).node;
+  };
+  const act = async (a: StepAction, action: Action) => {
+    const q = desc(a);
+    if (a.target && !('it' in a.target) && a.target.every) {
+      const refs = query(await h.snap(), q, { mode }).map((x) => x.ref);
+      if (!refs.length) throw new PbError('E_NOT_FOUND', `nothing matches ${q}`);
+      for (const ref of refs.reverse()) await h.input(() => h.driver.act(ref, action));
+      return;
+    }
+    const n = await target(q);
+    await h.input(() => h.driver.act(n.ref, action));
+  };
+  const until = async (what: string, ok: () => Promise<boolean>, seen?: () => string | undefined) => {
+    const end = Date.now() + timeout;
+    for (;;) {
+      if (await ok()) return;
+      if (Date.now() > end) {
+        // Say what was there, not only what was expected.
+        const got = seen?.();
+        throw new PbError('E_ASSERT', got ? `${what}, but ${got}` : what);
+      }
+      await sleep(200);
+    }
+  };
+  const browserOnly = (verb: string) => {
+    if (!h.page)
+      throw new PbError('E_UNSUPPORTED', `"${verb}" needs a browser; this is a ${h.kind} app`, {
+        fix: 'switch to a Browser first ("switch to the 1st Browser")',
+      });
+    return h.page;
+  };
+  const key = (k: string) => h.input(() => h.driver.act('page', { name: 'press', key: driverKey(k) }));
+  for (const a of actions) {
+    switch (a.verb) {
+      case 'navigate':
+        await browserOnly('navigate').goto(T(a.value));
+        break;
+      case 'back':
+        await browserOnly('go back').goBack();
+        break;
+      case 'forward':
+        await browserOnly('go forward').goForward();
+        break;
+      case 'reload':
+        await browserOnly('reload').reload();
+        break;
+      case 'context':
+        if (a.contexts) throw new PbError('E_UNSUPPORTED', 'a list of contexts runs only in a browser');
+        st.scope = words(a.target!);
+        st.prev = undefined;
+        break;
+      case 'click':
+      case 'dblclick':
+      case 'rightclick':
+      case 'hover':
+      case 'check':
+      case 'uncheck':
+      case 'clear':
+        await act(a, { name: a.verb });
+        break;
+      case 'enter':
+        await act(a, { name: mode === 'full' ? 'fill' : 'type', text: T(a.value) });
+        break;
+      case 'paste':
+        await act(a, { name: 'paste', text: T(a.value) });
+        break;
+      case 'type':
+        await h.input(() => h.driver.act('page', { name: 'type', text: T(a.value) }));
+        break;
+      case 'overwrite':
+        await act(a, { name: 'clear' });
+        await act(a, { name: mode === 'full' ? 'fill' : 'type', text: T(a.value) });
+        break;
+      case 'select':
+        await act(a, { name: 'select', values: a.values?.map(T) ?? [T(a.value)] });
+        break;
+      case 'press':
+        for (let k = 0; k < (a.times ?? 1); k++)
+          for (const one of T(a.value).trim().split(/\s+/).map(driverKey)) {
+            if (a.target) await act(a, { name: 'press', key: one });
+            else await key(one);
+          }
+        break;
+      case 'scroll':
+        if (a.target) await target(desc(a));
+        else
+          await h.input(() =>
+            h.driver.act('page', { name: 'scroll', dy: (a.direction === 'up' ? -1 : 1) * (a.amount ?? 600) }),
+          );
+        break;
+      case 'attach':
+        await act(a, { name: 'upload', files: [T(a.value)] });
+        break;
+      case 'drag': {
+        if (!h.driver.drag) throw new PbError('E_UNSUPPORTED', `this ${h.kind} driver cannot drag`);
+        const from = await target(desc(a));
+        const to = a.to ? await target(desc(a, a.to)) : undefined;
+        await h.input(() =>
+          h.driver.drag!(from.ref, to ? { ref: to.ref } : { dx: a.by?.x ?? 0, dy: a.by?.y ?? 0 }),
+        );
+        st.prev = undefined;
+        break;
+      }
+      case 'switch':
+        // Tabs inside an app (Notepad's tabs on Windows 11): click the tab, as a person does.
+        if (a.kind === 'tab' && a.value !== undefined) {
+          const n = await target(`the ${JSON.stringify(T(a.value))} Tab`);
+          await h.input(() => h.driver.act(n.ref, { name: 'click' }));
+          break;
+        }
+        if (a.kind === 'tab' && a.tab) {
+          await key(a.tab === 'previous' ? 'Control+Shift+Tab' : 'Control+Tab');
+          break;
+        }
+        throw new PbError(
+          'E_UNSUPPORTED',
+          `"${a.verb}" to a ${a.kind ?? 'window'} is not a step inside an app`,
+        );
+      case 'close':
+        if (a.kind === 'tab') {
+          if (a.value !== undefined) {
+            const n = await target(`the ${JSON.stringify(T(a.value))} Tab`);
+            await h.input(() => h.driver.act(n.ref, { name: 'click' }));
+          }
+          await key('Control+W');
+          break;
+        }
+        throw new PbError('E_UNSUPPORTED', `closing a ${a.kind ?? 'window'} is not a step inside an app`);
+      case 'dialog':
+        // A browser's own dialogs are answered by the test's page handler (pb()), not here.
+        if (h.kind !== 'desktop')
+          throw new PbError('E_UNSUPPORTED', '"accept the next Dialog" runs in tests (pb()) for a browser');
+        h.armed = { action: a.dialog!, text: a.value !== undefined ? T(a.value) : undefined };
+        break;
+      case 'wait': {
+        if (a.ms !== undefined) {
+          await sleep(a.ms);
+          break;
+        }
+        const d = a.loading ? 'css=[aria-busy="true"], [role="progressbar"], .loading, .spinner' : desc(a);
+        const gone = a.loading || a.gone;
+        const end = Date.now() + (a.timeout ?? timeout);
+        for (;;) {
+          const hits = query(await h.snap(), d, { mode });
+          if (gone ? hits.length === 0 : hits.length > 0) break;
+          if (Date.now() > end)
+            throw new PbError('E_TIMEOUT', `"${d}" did not ${gone ? 'disappear' : 'appear'}`);
+          await sleep(200);
+        }
+        break;
+      }
+      case 'assert':
+        await check(a);
+        break;
+      case 'save': {
+        let v: string;
+        if (a.expect === 'count') v = String(query(await h.snap(), desc(a), { mode }).length);
+        else if (a.target) {
+          // What a person reads: a field's value, else the element's name, else its text.
+          const n = await target(desc(a));
+          const field = /^(textbox|searchbox|combobox|spinbutton)$/.test(n.role);
+          v = (field ? (n.value ?? '') : n.name || n.text).trim();
+        } else v = T(a.value);
+        saved[a.saveAs!] = v;
+        opts.save?.(a.saveAs!, v, a);
+        break;
+      }
+      case 'open':
+      case 'run':
+        throw new PbError('E_UNSUPPORTED', `"${a.verb}" steps run only in tests (pb())`);
+      default:
+        throw new PbError('E_UNSUPPORTED', `"${a.verb}" steps run only in a browser`);
+    }
+    if (h.armed && a.verb !== 'dialog') await answerDialog();
+    done.push(a.verb);
+  }
+  return { done, saved };
+
+  /**
+   * A desktop dialog is a window inside the app's tree: once the phrase after "accept the next
+   * Dialog" is done, wait briefly for one, type the answer if asked, and press Enter (accept) or
+   * Escape (dismiss). No dialog in that time leaves the answer armed for the next phrase.
+   */
+  async function answerDialog(): Promise<void> {
+    if (h.kind !== 'desktop') return;
+    const arm = h.armed!;
+    const end = Date.now() + Math.min(timeout, 3000);
+    for (;;) {
+      const hit = query(await h.snap(), 'dialog', { mode }).at(-1);
+      if (hit) {
+        h.armed = undefined;
+        if (arm.text !== undefined)
+          await h.input(() => h.driver.act('page', { name: 'type', text: arm.text }));
+        await key(arm.action === 'accept' ? 'Enter' : 'Escape');
+        return;
+      }
+      if (Date.now() > end) return;
+      await sleep(200);
+    }
+  }
+
+  async function check(a: StepAction): Promise<void> {
+    const not = !!a.not;
+    const v = T(a.value);
+    switch (a.expect) {
+      case 'title':
+      case 'url': {
+        const snap = await h.snap();
+        const have = String((a.expect === 'title' ? snap.file.meta?.title : snap.file.meta?.url) ?? '');
+        if (compareValues(a.op, have, v, false, a.compare) === not)
+          throw new PbError('E_ASSERT', `the ${a.expect} is "${have}"`);
+        return;
+      }
+      case 'compare': {
+        const numeric = ['gt', 'gte', 'lt', 'lte'].includes(a.op ?? '') || !!a.numbers?.includes('value');
+        const subject = T(a.subject);
+        if (compareValues(a.op, subject, v, numeric, a.compare) === not)
+          throw new PbError('E_ASSERT', `"${subject}" ${not ? 'not ' : ''}${a.op} "${v}" is false`);
+        return;
+      }
+      case 'count': {
+        const d = desc(a);
+        return until(`the number of ${d} is not ${a.op ?? 'is'} ${v}`, async () => {
+          const n = query(await h.snap(), d, { mode }).length;
+          return compareValues(a.op === 'is' || !a.op ? 'equals' : a.op, String(n), v, true) !== not;
+        });
+      }
+      case 'none': {
+        const d = desc(a);
+        return until(`${d} is still there`, async () =>
+          query(await h.snap(), d, { mode: 'full' }).every((x) => x.level !== 'visible'),
+        );
+      }
+      case 'dialog':
+        throw new PbError('E_UNSUPPORTED', 'dialog checks run only in a browser');
+    }
+    const d = desc(a);
+    let last: string | undefined;
+    return until(
+      `expected ${d} ${not ? 'not ' : ''}to be ${a.expect}${a.value !== undefined ? ` "${v}"` : ''}`,
+      async () => {
+        const snap = await h.snap();
+        const hit = query(snap, d, { mode: 'full' })[0];
+        const n = hit ? snap.node(hit.ref) : undefined;
+        // A text field's text is what is typed in it.
+        const field = !!n && /^(textbox|searchbox|combobox|spinbutton)$/.test(n.role);
+        const text = `${n?.text || (field ? (n?.value ?? '') : '')}`.trim();
+        last = !n
+          ? 'nothing matches it'
+          : `it has ${n.value !== undefined && n.value !== '' ? `value "${n.value}"` : `text "${text}"`} and is ${n.level}${n.states.length ? `, ${n.states.join(', ')}` : ''}`;
+        let ok: boolean;
+        switch (a.expect) {
+          case 'exists':
+            ok = !!n;
+            break;
+          case 'hidden':
+            ok = n?.level !== 'visible';
+            break;
+          case 'visible':
+            ok = n?.level === 'visible';
+            break;
+          case 'contains':
+            ok = !!n && (text.includes(v) || (n.value ?? '').includes(v));
+            break;
+          case 'text':
+            ok = !!n && compareValues(a.op ?? 'is', text, v, false, a.compare);
+            break;
+          case 'value':
+            ok = !!n && (n.value ?? '') === v;
+            break;
+          case 'enabled':
+            ok = !!n && !n.states.includes('disabled');
+            break;
+          case 'editable':
+            ok = !!n && !n.states.includes('disabled') && !n.states.includes('readonly');
+            break;
+          case 'empty':
+            ok = !!n && !n.value && !text;
+            break;
+          default:
+            ok = !!n && n.states.includes(a.expect!);
+        }
+        return ok !== not;
+      },
+      () => last,
+    );
+  }
+}

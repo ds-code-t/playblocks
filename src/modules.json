@@ -109,7 +109,9 @@
       "template",
       "select",
       "snapshot",
+      "driver",
       "driver-browser",
+      "driver-windows",
       "calls",
       "watch",
       "config"

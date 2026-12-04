@@ -5,6 +5,7 @@ import {
   type Registry,
   SURFACES,
   type Surface,
+  noteTrialCall,
   toErrorInfo,
 } from '../registry/index.ts';
 import { matchOp, parseArgs, toInput } from './args.ts';
@@ -56,6 +57,7 @@ function pickSurface(name: string | undefined): Surface {
 
 /** Run one CLI invocation. Returns the envelope; prints it unless the op printed its own output. */
 export async function main(argv: string[], io: Io = defaultIo, registry?: Registry): Promise<Envelope> {
+  const t0 = Date.now();
   const pre = parseArgs(argv);
   const pretty = pre.flags.get('pretty') === true;
   // --lines: the envelope as key=value lines (Phase 51), smaller than JSON for an agent to read.
@@ -75,14 +77,18 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
     opName = m!.name;
     const { flags } = parseArgs(argv, op.params);
     const surfaceName = (flags.get('surface') as string | undefined) ?? io.env.PLAYBLOCKS_SURFACE;
-    const s = pickSurface(surfaceName);
+    // Acting as the person (an agent playing the person in a trial) means the human-mode tools.
+    const s = flags.get('as') === 'person' && !surfaceName ? SURFACES.agentHuman : pickSurface(surfaceName);
     const num = (k: string) => (flags.has(k) ? Number(flags.get(k)) : undefined);
     const str = (k: string) => (typeof flags.get(k) === 'string' ? (flags.get(k) as string) : undefined);
     const mode = str('mode');
     if (mode && mode !== 'human' && mode !== 'full')
       throw new PbError('E_INPUT', 'mode must be human or full');
     const input = toInput(op.params ?? {}, m!.rest, flags);
+    const as = str('as');
+    if (as && as !== 'person' && as !== 'agent') throw new PbError('E_INPUT', '--as must be person or agent');
     const readOpts = {
+      ...(as ? { actor: as as 'person' | 'agent' } : {}),
       mode: mode as 'human' | 'full' | undefined,
       verbose: flags.get('verbose') === true,
       fields: str('fields')?.split(','),
@@ -110,6 +116,18 @@ export async function main(argv: string[], io: Io = defaultIo, registry?: Regist
     env = { ok: false, op: opName ?? (pre.words.join('.') || 'ops'), ms: 0, err: toErrorInfo(e) };
   }
   print(env);
+  // An agent field trial in this project logs every call (Phase 63).
+  noteTrialCall(io.cwd, {
+    at: t0,
+    op: env.op,
+    surface: (pre.flags.get('surface') as string | undefined) ?? io.env.PLAYBLOCKS_SURFACE ?? 'cli',
+    actor: pre.flags.get('as') === 'person' ? 'person' : 'agent',
+    ms: Math.max(env.ms, Date.now() - t0),
+    bytes: (lines ? asLines(env) : JSON.stringify(env)).length,
+    ok: env.ok,
+    ...(env.err ? { err: { code: env.err.code, msg: env.err.msg } } : {}),
+    call: argv.join(' '),
+  });
   return env;
 }
 

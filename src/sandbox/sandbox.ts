@@ -130,9 +130,15 @@ export function writeSandboxFile(cwd: string, name: string, path: string, text: 
 export function deleteSandboxFile(cwd: string, name: string, path: string): string {
   const m = readMeta(cwd, name);
   const r = rel(cwd, path);
+  rmSync(join(dirOf(cwd, name), 'files', r), { force: true });
+  // A file the sandbox added and the project never had is simply gone: nothing to delete there.
+  if (!existsSync(join(cwd, r))) {
+    delete m.base[r];
+    writeMeta(cwd, m);
+    return r;
+  }
   if (!(r in m.base)) m.base[r] = hash(join(cwd, r));
   if (!m.deleted.includes(r)) m.deleted.push(r);
-  rmSync(join(dirOf(cwd, name), 'files', r), { force: true });
   writeMeta(cwd, m);
   return r;
 }

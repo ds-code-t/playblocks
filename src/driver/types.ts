@@ -70,6 +70,11 @@ export interface Driver {
   find(locator: string): Promise<number>;
   /** Act on an element by ref from the latest snapshot. */
   act(ref: string, action: Action): Promise<void>;
+  /**
+   * Press on an element and move to another element (to.ref) or by an offset (to.dx, to.dy), then
+   * let go, the way a person drags (Phase 61).
+   */
+  drag?(ref: string, to: { ref?: string; dx?: number; dy?: number }): Promise<void>;
   /** Perform reveal actions the way a person would. */
   reveal(steps: RevealAction[]): Promise<void>;
   wait(cond: WaitCondition, timeoutMs?: number): Promise<void>;

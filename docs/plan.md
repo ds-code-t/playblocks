@@ -638,12 +638,14 @@ Source: `docs/proposals/desktop-coverage-trials.md` (decisions 1 to 8). Dan: bui
 ### Phase 60: The gap audit (done 2026-12-04)
 `docs/review/gaps.md` (every written-down gap with its status, checked by a test). Built: disabling groups and log blocks (G13), `bookmark` over several lines (G15). Found already built: layer order (G8), user scope by level (G7).
 
-### Phase 61: Windows apps as contexts in tests
-Sentences on any driver from the Library; apps as entities like browsers (open, find by title, switch, close, `in the "X" App, ...`, `on the desktop, ...`, `$APPS`, `$APP`); desktop steps take turns per machine; drag, tabs and dialogs on the desktop driver; desktop diagnosis; the built-in apps with version branches and a test app for CI's Windows machine.
+### Phase 61: Windows apps as contexts in tests (done 2026-12-04; judgment calls in `docs/review/build-2026-12-04.md`)
+Sentences on any driver from the Library (`src/steps/ondriver.ts`); apps as entities like browsers (open, find by title, switch, close, `in the "X" App, ...`, `on the desktop, ...`, `$APPS`, `$APP`); desktop steps take turns per machine; drag, tabs and dialogs on the desktop driver; desktop diagnosis (the app's outline and window on failure) and the failing element's event listeners (G18); the built-in apps with version branches and a WinForms test app compiled on the spot for CI's Windows machine. Tests: `src/steps/apps.test.ts`, consumer tests 44 (a recorded Notepad, every machine) and 45 (real Notepad, Calculator and the test app, Windows only).
 
-### Phase 62: The coverage map and the missing tests
+### Phase 62: The coverage map and the missing tests (done 2026-12-04)
+`playblocks coverage` (`--write` saves `docs/regression/coverage.md`, `--missing`): every phrase form, operation and setting with the test files that exercise it (consumer, Workbench, other), read from the test sources. `src/cli/coverage.test.ts` fails on any feature with no test unless `docs/regression/coverage-exceptions.md` gives a reason. The 31 gaps it found are tested (consumer test 46, `src/cli/opsurface.e2e.ts`, the Workbench and records e2e).
 
-### Phase 63: Agent field trials
+### Phase 63: Agent field trials (done 2026-12-04)
+`trial init` (the kit: `trials/README.md` with the three scripts, `trials/report.schema.json`), `trial start --agent --script`, `trial report --answers`, `trial stop`, `trial list`; every CLI and MCP call logged while a trial runs; the report (fixed JSON plus a page: time to the first useful action, dead ends with the exact call and reply, per-tool time and size with slow and wordy flagged, channel round trips, the agent's own words); the dashboard's Trials page; the person-side input path (`--as person`, `mcp --person`: human-mode tools whose input the Workbench takes as the person's). Tests: `src/record-tools/trial.test.ts`, `trial.e2e.ts`, the Workbench e2e.
 
 ### Phase 64: Mac, Linux, and polish
 

@@ -13,10 +13,10 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 | Id | Item | Where it was written | Status |
 | --- | --- | --- | --- |
-| G1 | Desktop steps inside saved Playwright tests (desktop actors, open question 8) | plan Phase 25; reusable-steps 4.6 | to build: Phase 61 (apps as contexts, decision 4) |
-| G2 | Drag, tabs and dialogs on the desktop driver | plan Phase 25 | to build: Phase 61 |
-| G3 | Desktop picture operands checked on real Windows | plan Phase 22 | to build: Phase 61 (Windows CI) |
-| G4 | Real-Windows checks of the PowerShell backend | plan Phase 8; design | to build: Phase 61 (Windows CI runs the desktop regression); attended rest below |
+| G1 | Desktop steps inside saved Playwright tests (desktop actors, open question 8) | plan Phase 25; reusable-steps 4.6 | built: Phase 61 (apps as contexts: `open the "X" App`, `in the "X" App, ...`, `$APPS`; consumer tests 44 and 45) |
+| G2 | Drag, tabs and dialogs on the desktop driver | plan Phase 25 | built: Phase 61 (drag by offset or onto an element, tabs by click and Ctrl+Tab/W, dialogs answered with Enter or Escape) |
+| G3 | Desktop picture operands checked on real Windows | plan Phase 22 | built: Phase 61 (desktop phrases use the same picture scoring on the window's screenshot; checked in tests/45 on a real desktop, since the CI runner has none: attended part with G5) |
+| G4 | Real-Windows checks of the PowerShell backend | plan Phase 8; design | built: Phase 61 (the Windows CI job runs tests/45: Notepad, and the WinForms test app compiled on the spot); attended rest below |
 | G5 | Attended Windows checks W02, W06, W13 (display scaling), W14 (elevated window), W15 (hard-killed host), round 7 retest | hcr.md; AGENTS.md | attended (Grok Bot); W02 and W06 also automated in Phase 61 where CI allows |
 | G6 | `keys rename` | plan Phase 23 | built (`keys.rename`) |
 | G7 | Restoring the user at the end of groups and flows (call 6, scope by level) | plan Phase 23; overnight review 19 | built (`steps/session.ts`, users marked on scopes) |
@@ -30,7 +30,7 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 | G15 | Multi-line `pb()` for `bookmark` | overnight review | built (Phase 60: `bookmark` reads a call over several lines, nested options and nested steps included) |
 | G16 | Screen blocks: markers on the picture, relative layout checks, masks for "looks" | build review Phase 53 | superseded (picture mode and the frozen page replaced screen pictures; markers are in picture mode); masks not locked |
 | G17 | The frozen DOM for screen blocks | build review Phase 53 | superseded (the frozen page, Phase 55) |
-| G18 | Event listeners of the failing element in the diagnosis | build review Phase 57 | to build: Phase 61 (desktop and browser diagnosis pass) |
+| G18 | Event listeners of the failing element in the diagnosis | build review Phase 57 | built: Phase 61 (`diagnosis/listeners.json`: the element, its ancestors and the window, with each handler and where it is defined; a failed app phrase attaches the app's outline and window) |
 | G19 | Playwright's own trace set per failure-recording level | build review Phase 57 | not possible from inside a test (the runner's option); stays as the config sets it, listed for Dan |
 | G20 | Publishing the dashboard to GitHub Pages | plan Phase 9 | needs Dan (publishing needs his explicit approval) |
 | G21 | Mac and Linux desktop drivers | design; plan "Later" | tech debt (designed; built after Windows if time allows: Phase 64) |

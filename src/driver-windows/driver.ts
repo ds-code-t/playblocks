@@ -347,6 +347,15 @@ export class WindowsDriver implements Driver {
     }
   }
 
+  /** Drag an element onto another one, or by an offset in pixels (Phase 61). */
+  async drag(ref: string, to: { ref?: string; dx?: number; dy?: number }): Promise<void> {
+    const b = this.backend;
+    if (!b.drag) throw new PbError('E_UNSUPPORTED', `the ${b.name} backend cannot drag`);
+    const [x1, y1] = await this.#point(ref);
+    const [x2, y2] = to.ref ? await this.#point(to.ref) : [x1 + (to.dx ?? 0), y1 + (to.dy ?? 0)];
+    return b.drag(x1, y1, x2, y2);
+  }
+
   async reveal(steps: RevealAction[]): Promise<void> {
     const b = this.backend;
     for (const s of steps) {

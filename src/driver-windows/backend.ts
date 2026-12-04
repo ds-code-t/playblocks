@@ -9,6 +9,8 @@ export interface WindowTarget {
   /** Window title (exact or starting text). */
   window?: string;
   pid?: number;
+  /** The desktop itself: the taskbar (and Start, once opened from it). */
+  desktop?: boolean;
 }
 
 export type MouseButton = 'left' | 'right';
@@ -21,6 +23,8 @@ export interface UiaBackend {
   tree(root: string): Promise<UiaNode>;
   click(x: number, y: number, opts?: { button?: MouseButton; count?: number }): Promise<void>;
   move(x: number, y: number): Promise<void>;
+  /** Press the left button at one point, move to another in small steps, let go (Phase 61). */
+  drag?(x1: number, y1: number, x2: number, y2: number): Promise<void>;
   wheel(x: number, y: number, dx: number, dy: number): Promise<void>;
   /** Type text as keystrokes; `slow` (0 to 3) spaces them further. */
   type(text: string, opts?: { slow?: number }): Promise<void>;
@@ -95,6 +99,9 @@ export class RecordedUiaBackend implements UiaBackend {
   move(x: number, y: number) {
     this.calls.push({ fn: 'move', args: [x, y] });
     return Promise.resolve();
+  }
+  drag(x1: number, y1: number, x2: number, y2: number) {
+    return this.#rec('drag', x1, y1, x2, y2);
   }
   wheel(x: number, y: number, dx: number, dy: number) {
     return this.#rec('wheel', x, y, dx, dy);

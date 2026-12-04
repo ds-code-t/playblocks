@@ -5,6 +5,7 @@ import type { Readable, Writable } from 'node:stream';
 import {
   type Envelope,
   invoke,
+  noteTrialCall,
   type OpDef,
   type Params,
   type Registry,
@@ -133,6 +134,8 @@ const READ_OPTS = ['fields', 'where', 'limit', 'next', 'budget'] as const;
 export interface McpOptions {
   registry: Registry;
   human?: boolean;
+  /** An agent playing the person: human-mode tools, and its input counts as the person's. */
+  person?: boolean;
   cwd?: string;
   services?: Record<string, unknown>;
   input?: Readable;
@@ -157,7 +160,8 @@ export const MCP_INSTRUCTIONS = [
 
 /** Serve MCP on stdin/stdout until stdin closes. */
 export async function serveMcp(o: McpOptions): Promise<void> {
-  const surface = o.human ? SURFACES.mcpHuman : SURFACES.mcp;
+  // --person: an agent playing the person in a trial (human-mode tools, its input the person's).
+  const surface = o.human || o.person ? SURFACES.mcpHuman : SURFACES.mcp;
   const out = o.output ?? process.stdout;
   const send = (msg: unknown) => out.write(JSON.stringify(msg) + '\n');
   const byTool = new Map(o.registry.list(surface).map((op) => [toolName(op.name), op.name]));
@@ -210,12 +214,18 @@ export async function serveMcp(o: McpOptions): Promise<void> {
             delete args[k];
           }
         }
+        const t0 = Date.now();
         const run = (async () => {
           const env = op
             ? o.forward && o.registry.get(op).host === 'session'
-              ? await o.forward(op, args, { ...readOpts, surface: surface.name })
+              ? await o.forward(op, args, {
+                  ...readOpts,
+                  surface: surface.name,
+                  ...(o.person ? { actor: 'person' } : {}),
+                })
               : await invoke(o.registry, op, args, {
                   ...readOpts,
+                  ...(o.person ? { actor: 'person' as const } : {}),
                   surface,
                   cwd: o.cwd ?? process.cwd(),
                   services: { ...o.services, registry: o.registry, surface },
@@ -226,7 +236,20 @@ export async function serveMcp(o: McpOptions): Promise<void> {
                 ms: 0,
                 err: { code: 'E_UNKNOWN_OP', msg: `unknown tool ${name}`, retry: false },
               };
-          reply({ content: [{ type: 'text', text: JSON.stringify(env) }], isError: !env.ok });
+          const text = JSON.stringify(env);
+          reply({ content: [{ type: 'text', text }], isError: !env.ok });
+          // An agent field trial in this project logs every call (Phase 63).
+          noteTrialCall(o.cwd ?? process.cwd(), {
+            at: t0,
+            op: env.op,
+            surface: surface.name,
+            actor: o.person ? 'person' : 'agent',
+            ms: Date.now() - t0,
+            bytes: text.length,
+            ok: env.ok,
+            ...(env.err ? { err: { code: env.err.code, msg: env.err.msg } } : {}),
+            call: `${name} ${JSON.stringify(args)}`,
+          });
         })();
         pending.push(run);
         break;

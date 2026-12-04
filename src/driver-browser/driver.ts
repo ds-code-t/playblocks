@@ -203,6 +203,24 @@ export class BrowserDriver implements Driver {
     await cdp.detach().catch(() => {});
   }
 
+  /** Drag an element onto another one, or by an offset in pixels, with the real mouse (Phase 61). */
+  async drag(ref: string, to: { ref?: string; dx?: number; dy?: number }): Promise<void> {
+    const centre = async (r: string) => {
+      const el = await this.handle(r);
+      await el.scrollIntoViewIfNeeded().catch(() => {});
+      const b = await el.boundingBox();
+      if (!b) throw new PbError('E_STATE', `element ${r} is not on screen`);
+      return [b.x + b.width / 2, b.y + b.height / 2] as const;
+    };
+    const [x1, y1] = await centre(ref);
+    const [x2, y2] = to.ref ? await centre(to.ref) : [x1 + (to.dx ?? 0), y1 + (to.dy ?? 0)];
+    const m = this.page.mouse;
+    await m.move(x1, y1);
+    await m.down();
+    await m.move(x2, y2, { steps: 12 });
+    await m.up();
+  }
+
   async reveal(steps: RevealAction[]): Promise<void> {
     const page = this.page;
     for (const s of steps) {

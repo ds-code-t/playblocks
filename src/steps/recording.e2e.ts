@@ -103,3 +103,37 @@ test('the failure recording: off by default, light, full, and raised by one step
     assert.ok(readdirSync(join(failed.dir, 'diagnosis')).includes('perf-trace.json.gz'));
   }
 });
+
+test('a failed phrase records what listens to the element it acted on (G18)', async (t) => {
+  const page = `<!doctype html><title>Covered</title>
+<button id="go">Go</button><div style="position:fixed;inset:0;background:transparent"></div>
+<script>document.getElementById('go').addEventListener('click', function onGo() {});
+document.addEventListener('pointerdown', function track() {}, true);</script>`;
+  const dir = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    'r.spec.ts': `import { pb, settings, test } from 'playblocks';
+test('covered', async ({ page }) => {
+  settings({ diagnosis: 'light' });
+  await page.setContent(${JSON.stringify(page)});
+  await pb('click the "Go" Button', { timeout: 800 });
+});
+`,
+  });
+  await assert.rejects(runTests(dir, {}), /1 failed/);
+  const failed = records(dir)[0];
+  const listeners = JSON.parse(readFileSync(join(failed.dir, 'diagnosis', 'listeners.json'), 'utf8')) as {
+    element: string;
+    listeners: { type: string; handler: string; capture: boolean }[];
+  }[];
+  const go = listeners.find((x) => x.element === 'button#go');
+  assert.ok(
+    go?.listeners.some((l) => l.type === 'click' && /onGo/.test(l.handler)),
+    JSON.stringify(listeners),
+  );
+  const doc = listeners.find((x) => x.element === 'document');
+  assert.ok(
+    doc?.listeners.some((l) => l.type === 'pointerdown' && l.capture),
+    JSON.stringify(listeners),
+  );
+});

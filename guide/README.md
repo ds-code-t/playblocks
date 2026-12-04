@@ -26,8 +26,10 @@ PlayBlocks makes Playwright tests whose steps are plain sentences: `await pb('cl
 | Slow or hard-to-use page | `vitals`, `audit`; the audit toggle on a block | `debugging` |
 | Try a risky change | `sandbox_create`, `sandbox_write`, `sandbox_run` | `running` |
 | Edit the Workbench's blocks | `wb_open`, `wb_view`, `wb_select` | `blocks` |
+| Desktop apps (Windows) | `open the "Calculator" App` in a sentence; `session_start --app notepad.exe` | `writing` |
+| Try PlayBlocks and report on it | `trial_start` | `trials` |
 | Find a tool you don't see | `ops` | `operations` |
 
 ## Chapters
 
-`running` · `writing` · `design` · `blocks` · `workbench` · `debugging` · `triage` · `strategies` · `operations` (every operation, generated from this installed version).
+`running` · `writing` · `design` · `blocks` · `workbench` · `debugging` · `triage` · `strategies` · `trials` · `operations` (every operation, generated from this installed version).

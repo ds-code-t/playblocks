@@ -1,5 +1,6 @@
 // Agent operations over live sessions. Each is defined once and tagged; surfaces filter.
-import { hasPicture, loadSelectorFiles } from '../steps/index.ts';
+import { hasPicture, locateOn, revealOn } from '../steps/index.ts';
+import { sessionHost } from './drivestep.ts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 import { type Action, type ActionName, ACTION_NAMES, HUMAN_ACTIONS } from '../driver/index.ts';
@@ -10,7 +11,6 @@ import {
   identityOf,
   outline,
   query,
-  queryOne,
   replay,
   revealText,
   type Snapshot,
@@ -82,51 +82,17 @@ async function locate(
   target: string,
   mode: 'human' | 'full',
 ): Promise<{ snap: Snapshot; node: SNode }> {
-  const isRef = /^(f\d+)?n\d+$/.test(target);
-  await loadSelectorFiles(m.cwd);
-  const snap = isRef && s.last ? s.last : await m.snap(s);
-  if (isRef && !snap.byRef.has(target))
-    throw new PbError('E_STALE_REF', `no element ${target} in the latest snapshot`, {
-      fix: 'take a new snapshot (snap) and use one of its refs',
-    });
-  if (!isRef && hasPicture(target)) {
-    // Picture operands score crops of the session's screenshot (viewport or window).
-    const { decodePng, selectOne } = await import('../select/index.ts');
-    const { snapshotBackend } = await import('../snapshot/index.ts');
-    const shot = decodePng(await s.driver.screenshot());
-    const n = selectOne(snapshotBackend(snap, { mode, screenshot: shot, cwd: m.cwd }), target);
-    return { snap, node: n };
-  }
-  const match = queryOne(snap, target, { mode });
-  return { snap, node: snap.node(match.ref) };
+  return locateOn(sessionHost(m, s), target, mode);
 }
 
-/**
- * Perform reveal actions, re-snapshot, and find the same element again. Revealing can
- * uncover new steps (expanding a section can push content below the fold), so this
- * repeats a few times.
- */
+/** Perform reveal actions, re-snapshot, and find the same element again (the Library's revealOn). */
 async function revealNode(
   m: SessionManager,
   s: Session,
   snap: Snapshot,
   node: SNode,
 ): Promise<{ snap: Snapshot; node: SNode; did: string }> {
-  const did: string[] = [];
-  let cur = { snap, node };
-  for (let round = 0; round < 4; round++) {
-    if (cur.node.level === 'visible' || !cur.node.reveal) return { ...cur, did: did.join(', ') };
-    const id = identityOf(cur.snap, cur.node.ref);
-    const steps = cur.node.reveal;
-    await m.input(s, () => s.driver.reveal(steps));
-    did.push(revealText(cur.node.reveal));
-    const fresh = await m.snap(s);
-    cur = { snap: fresh, node: fresh.node(replay(fresh, id).ref) };
-  }
-  if (cur.node.level === 'visible') return { ...cur, did: did.join(', ') };
-  throw new PbError('E_STATE', `${node.ref} is still not visible after: ${did.join(', ')}`, {
-    fix: cur.node.reveal ? `try: ${revealText(cur.node.reveal)}` : undefined,
-  });
+  return revealOn(sessionHost(m, s), snap, node);
 }
 
 export const sessionStart = defineOp({

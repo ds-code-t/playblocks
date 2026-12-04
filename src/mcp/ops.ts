@@ -5,10 +5,13 @@ import { serveMcp } from './server.ts';
 export const mcpServe = defineOp({
   name: 'mcp',
   summary:
-    'Run the MCP server on stdio (--human limits it to human-mode tools). It joins the running hub (Workbench or session host) or becomes the hub itself',
+    "Run the MCP server on stdio (--human limits it to human-mode tools; --person also makes its input the person's own, for an agent playing the person in a trial). It joins the running hub (Workbench or session host) or becomes the hub itself",
   tags: { input: ['control'], view: ['full'], on: ['cli'], effect: 'write' },
-  params: { human: { type: 'boolean' } },
-  async run(i: { human?: boolean }, ctx) {
+  params: {
+    human: { type: 'boolean' },
+    person: { type: 'boolean', desc: 'act as the person (human-mode tools; input not marked as the agent)' },
+  },
+  async run(i: { human?: boolean; person?: boolean }, ctx) {
     const load = ctx.services.loadRegistry as () => Promise<Registry>;
     const registry = await load();
     const agent = await import('../agent/index.ts');
@@ -19,6 +22,7 @@ export const mcpServe = defineOp({
       await serveMcp({
         registry,
         human: i.human,
+        person: i.person,
         cwd: ctx.cwd,
         services: { loadRegistry: load },
         forward: (op, input, opts) =>
@@ -43,6 +47,7 @@ export const mcpServe = defineOp({
       await serveMcp({
         registry,
         human: i.human,
+        person: i.person,
         cwd: ctx.cwd,
         services: { sessions, hub, hostInfo: host.address, loadRegistry: load },
       });

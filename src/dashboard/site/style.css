@@ -404,3 +404,15 @@ p.ok {
 p.bad {
   color: #d64545;
 }
+
+/* The Trials page (Phase 63). */
+table.trials {
+  border-collapse: collapse;
+  width: 100%;
+}
+table.trials th,
+table.trials td {
+  text-align: left;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line, #2a3140);
+}

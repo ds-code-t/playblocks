@@ -318,6 +318,11 @@ while ($true) {
             if ($el) { $procId = $el.Current.ProcessId }
             elseif (-not $p.HasExited) { try { $p.Kill() } catch {} }
           }
+        } elseif ($a.desktop) {
+          # The desktop: the taskbar window (Start, the search box, pinned and running apps).
+          $c = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::ClassNameProperty), 'Shell_TrayWnd'
+          $el = $AE::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, $c)
+          if ($el) { $procId = $el.Current.ProcessId }
         } else {
           foreach ($w in $AE::RootElement.FindAll($TopScope, $TopCond)) {
             if (($a.window -and $w.Current.Name -like "$($a.window)*") -or ($a.pid -and $w.Current.ProcessId -eq $a.pid)) { $el = $w; break }
@@ -344,6 +349,17 @@ while ($true) {
         for ($i = 0; $i -lt [Math]::Max(1, [int]$a.count); $i++) { Mouse $down 0; Mouse $up 0 }
       }
       'move' { Front; Hit $a.x $a.y; [PbInput]::SetCursorPos([int]$a.x, [int]$a.y) | Out-Null }
+      'drag' {
+        # Press, move in small steps (apps start a drag only after the mouse moves a little), let go.
+        Front; Hit $a.x1 $a.y1
+        [PbInput]::SetCursorPos([int]$a.x1, [int]$a.y1) | Out-Null
+        Mouse 2 0; Start-Sleep -Milliseconds 60
+        for ($i = 1; $i -le 12; $i++) {
+          [PbInput]::SetCursorPos([int]($a.x1 + ($a.x2 - $a.x1) * $i / 12), [int]($a.y1 + ($a.y2 - $a.y1) * $i / 12)) | Out-Null
+          Start-Sleep -Milliseconds 25
+        }
+        Start-Sleep -Milliseconds 60; Mouse 4 0
+      }
       'wheel' {
         Front; Hit $a.x $a.y
         [PbInput]::SetCursorPos([int]$a.x, [int]$a.y) | Out-Null
@@ -630,6 +646,9 @@ export class PowerShellUiaBackend implements UiaBackend {
   }
   async move(x: number, y: number) {
     await this.request('move', { x, y });
+  }
+  async drag(x1: number, y1: number, x2: number, y2: number) {
+    await this.request('drag', { x1, y1, x2, y2 });
   }
   async wheel(x: number, y: number, dx: number, dy: number) {
     await this.request('wheel', { x, y, dx, dy });

@@ -1,0 +1,4 @@
+# A desktop app: the program to launch and its window's title (Phase 61). tests/45-windows-apps.spec.ts
+# compiles winapp/TestApp.cs into this program on Windows.
+program: .playblocks/apps/TestApp.exe
+window: PlayBlocks Test App

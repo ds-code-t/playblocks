@@ -1,3 +1,4 @@
+import { trialOps } from './trial.ts';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -391,4 +392,5 @@ export const ops: OpDef[] = [
   branchOp,
   exportOp,
   ...libraryOps,
+  ...trialOps,
 ];

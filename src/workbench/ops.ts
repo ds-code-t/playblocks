@@ -705,12 +705,26 @@ const BUILT_IN_RESERVED = [
     example: 'tab.title',
     help: 'The browser in focus here: the same fields as one of $BROWSERS.',
   },
+  {
+    name: 'APPS',
+    kind: 'live',
+    builtIn: true,
+    example: "[name = 'Notepad'].title",
+    help: 'Every desktop app the test opened or found: name, title, program, owner, session, current, launched, desktop, pid. Live: read again after each phrase.',
+  },
+  {
+    name: 'APP',
+    kind: 'live',
+    builtIn: true,
+    example: 'title',
+    help: 'The app in focus (or the last one opened): the same fields as one of $APPS.',
+  },
 ];
 
 export const reservedList = defineOp({
   name: 'reserved.list',
   summary:
-    "The reserved objects: PlayBlocks' own ($SYSTEM, $BROWSERS, $BROWSER) and the project's (defineConstant, defineLive), found by reading its code without running it",
+    "The reserved objects: PlayBlocks' own ($SYSTEM, $BROWSERS, $BROWSER, $APPS, $APP) and the project's (defineConstant, defineLive), found by reading its code without running it",
   tags: SPEC_READ,
   params: {},
   run(_i: Record<string, never>, ctx) {

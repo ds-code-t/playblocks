@@ -15,6 +15,7 @@ import { PbError } from '../registry/index.ts';
 import { resolve } from '../template/index.ts';
 import { type StepMode, usePage } from './run.ts';
 import { closeTestSessions, registerBrowser, registerTestSession } from './session.ts';
+import { closeTestApps } from './apps.ts';
 import { settleBackground } from './background.ts';
 import { runAfterTest } from './pacing.ts';
 import { finishWatch, watchPage } from './watching.ts';
@@ -64,6 +65,8 @@ export const test = dataTest.extend<StepFixtures>({
         recordForSuite(info);
         await finishWatch(info).catch(() => {});
         await closeTestSessions(info);
+        // Apps the test launched are closed; windows it only found stay open (Phase 61).
+        await closeTestApps(info);
       }
     },
     { auto: true },

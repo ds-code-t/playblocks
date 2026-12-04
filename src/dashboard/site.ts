@@ -7,9 +7,18 @@ import { listRecords } from '../record-tools/index.ts';
 import { PbError } from '../registry/index.ts';
 import { buildIndex, type IndexStats } from './indexer.ts';
 import { writeServicesJson } from './services.ts';
+import { writeTrialsJson } from './trials.ts';
 
 export const SITE_DIR = join(dirname(import.meta.filename), 'site');
-const SITE_FILES = ['index.html', 'timeline.js', 'app.js', 'services.js', 'style.css', 'vendor/lit.js'];
+const SITE_FILES = [
+  'index.html',
+  'timeline.js',
+  'app.js',
+  'services.js',
+  'trials.js',
+  'style.css',
+  'vendor/lit.js',
+];
 
 function sqljsDir(): string {
   const req = createRequire(import.meta.filename);
@@ -28,6 +37,7 @@ export async function buildSite(resultsDir: string, outDir: string): Promise<Ind
   const stats = await buildIndex(resultsDir, join(outDir, 'index.db'));
   // The Services page's data (Phase 59): the services list with its health history.
   writeServicesJson(resultsDir, outDir);
+  writeTrialsJson(resultsDir, outDir);
   // Screenshots travel with a static site, so run details can show them anywhere.
   for (const r of listRecords(resultsDir)) {
     for (const a of r.attachments ?? []) {

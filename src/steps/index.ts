@@ -114,3 +114,24 @@ export {
 } from './run.ts';
 export { type ActorDef, defineActor, loadActorFiles, loadSelectorFiles } from './session.ts';
 export { AUDIT_CATEGORIES, type AuditSummary, auditPage } from './audit.ts';
+export {
+  compareValues,
+  type DriverHost,
+  driverHost,
+  type DriverRunOptions,
+  type DriverState,
+  driverKey,
+  locateOn,
+  revealOn,
+  runOnDriver,
+} from './ondriver.ts';
+export {
+  type App,
+  appFacts,
+  BUILT_IN_PROGRAMS,
+  closeTestApps,
+  desktopTurn,
+  focusedApp,
+  notePersonInput,
+  setDesktopDriverFactory,
+} from './apps.ts';

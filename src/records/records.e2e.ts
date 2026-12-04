@@ -208,6 +208,10 @@ test('fails with a screenshot', async ({ page }) => {
     const diff = (await cli(dir, 'library', 'diff', launchId)).items as { path: string; change: string }[];
     assert.deepEqual(diff, [{ path: 'notes.txt', change: 'added' }]);
   }
+  // A branch at the launch, for edits made from one of its runs (DoltLite only; plainly refused without).
+  const br = await cli(dir, 'library', 'branch', launchId, 'fix-from-run');
+  if (doltlite) assert.deepEqual(br.items, [{ branch: 'fix-from-run' }]);
+  else assert.equal(br.err?.code, 'E_UNSUPPORTED');
   const restored = await cli(dir, 'library', 'restore', launchId, '--out', 'restored');
   assert.ok(restored.ok, JSON.stringify(restored.err));
   assert.equal(readFileSync(join(dir, 'restored', 'notes.txt'), 'utf8'), 'uncommitted\n');

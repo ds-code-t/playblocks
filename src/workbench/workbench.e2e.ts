@@ -131,6 +131,9 @@ test('collaboration: chat, questions, guides, pointing, recording, demo, walkthr
     await o('#pb-bar').click();
     await page.waitForFunction(() => true);
     assert.match(await o('#pb-log').innerText(), /help you test the store/);
+    // Docking a chat that is not popped out changes nothing and says so.
+    assert.deepEqual(await ok(agent('chat', 'dock')), [{ docked: true }]);
+    assert.deepEqual(await ok(agent('palette', 'clear')), [{ palette: 0 }]);
     const history = await ok(agent('chat', 'read'));
     assert.equal((history[0] as { read: boolean }).read, true);
     const waiting = agent('chat', 'wait', '--timeout', '20000');
@@ -202,9 +205,33 @@ test('collaboration: chat, questions, guides, pointing, recording, demo, walkthr
 
     // Shared control: while the person drives, agent input is refused.
     await ok(agent('control', 'take', '--who', 'person'));
+    const who = (await ok(agent('control', 'status'))) as unknown[];
+    assert.match(JSON.stringify(who), /person/);
     const refused = await agent('act', 'click', 'the "Buy" Button');
     assert.equal(refused.err?.code, 'E_STATE');
+    // An agent playing the person (a trial's role-play): its input is the person's own, so shared
+    // control lets it through (Phase 63, decision 8). Only a human-mode surface may act as the person.
+    await ok(agent('act', 'click', 'the "Buy" Button', '--as', 'person'));
+    assert.equal(
+      (await agent('act', 'click', 'the "Buy" Button', '--as', 'person', '--surface', 'agent')).err?.code,
+      'E_TIER',
+    );
+    // While the person has control, desktop steps of tests on this machine wait their turn (Phase 61).
+    const { statSync } = await import('node:fs');
+    const { join: pj } = await import('node:path');
+    const { tmpdir } = await import('node:os');
+    const noted = statSync(
+      pj(process.env.PLAYBLOCKS_DESKTOP_DIR ?? pj(tmpdir(), 'playblocks-desktop'), 'person'),
+    );
+    assert.ok(Date.now() - noted.mtimeMs < 5000);
     await ok(agent('control', 'release'));
+    // The page does not mark the person-side input as the agent's: recording keeps it as the person's
+    // step, and leaves the agent's own click out.
+    await ok(agent('record', 'start'));
+    await ok(agent('act', 'click', 'the "Buy" Button'));
+    await ok(agent('act', 'click', 'the "Buy" Button', '--as', 'person'));
+    await page.waitForTimeout(300);
+    assert.deepEqual(await ok(agent('record', 'stop')), ['click the "Buy" Button']);
 
     // Demonstration, then a guided walkthrough the person performs.
     await page.evaluate(() => {

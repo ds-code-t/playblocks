@@ -2,3 +2,4 @@
 export { recordHtml } from './html.ts';
 export { ops } from './ops.ts';
 export { brief, findLaunch, findRecord, listLaunches, listRecords, recordDir, resultsDir } from './store.ts';
+export { trialReports, type TrialReport } from './trial.ts';

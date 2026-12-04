@@ -12,7 +12,7 @@
   let dbs = [];
   const versions = new Map();
   const state = {
-    view: ['timeline', 'services'].includes(params.get('view')) ? params.get('view') : 'list',
+    view: ['timeline', 'services', 'trials'].includes(params.get('view')) ? params.get('view') : 'list',
     selected: null,
     runs: [],
     cursor: 1000,
@@ -482,12 +482,18 @@ ${e.msg}</pre>`,
     $('#list-view').hidden = state.view !== 'list';
     $('#timeline-view').hidden = state.view !== 'timeline';
     $('#services-view').hidden = state.view !== 'services';
-    $('#filters').hidden = state.view === 'services';
+    $('#trials-view').hidden = state.view !== 'trials';
+    $('#filters').hidden = state.view === 'services' || state.view === 'trials';
     $('#view-list').classList.toggle('on', state.view === 'list');
     $('#view-timeline').classList.toggle('on', state.view === 'timeline');
     $('#view-services').classList.toggle('on', state.view === 'services');
+    $('#view-trials').classList.toggle('on', state.view === 'trials');
     if (state.view === 'services') {
       window.pbServices?.render();
+      return;
+    }
+    if (state.view === 'trials') {
+      window.pbTrials?.render();
       return;
     }
     if (state.view === 'list') renderList();
@@ -522,6 +528,10 @@ ${e.msg}</pre>`,
   });
   $('#view-services').addEventListener('click', () => {
     state.view = 'services';
+    refresh();
+  });
+  $('#view-trials').addEventListener('click', () => {
+    state.view = 'trials';
     refresh();
   });
   document.addEventListener('click', (e) => {

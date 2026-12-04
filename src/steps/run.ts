@@ -59,7 +59,7 @@ import {
   textMatches,
 } from '../describe/index.ts';
 import { recordEvent } from '../records/index.ts';
-import { isSnapshotFile, Snapshot, type SnapshotFile, snapshotData } from '../snapshot/index.ts';
+import { isSnapshotFile, outline, Snapshot, type SnapshotFile, snapshotData } from '../snapshot/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
   hasValue,
@@ -94,9 +94,22 @@ import { maybePause } from './breakpoints.ts';
 import { type HookInfo, type HookKit, runHooks } from './hooks.ts';
 import './convert.ts';
 import { watchPage, watchStep } from './watching.ts';
-import { recordPage } from './recording.ts';
+import { noteFailingElement, recordPage } from './recording.ts';
 import { syncAudit } from './auditblock.ts';
 import { isPathRef, loadFlows, pathTarget, runTestByPath } from './flows.ts';
+import {
+  type App,
+  allApps,
+  appFacts,
+  closeApp,
+  findApp,
+  focusedApp,
+  newAppState,
+  openApp,
+  switchApp,
+  unfocusApps,
+} from './apps.ts';
+import { type DriverState, runOnDriver } from './ondriver.ts';
 import {
   listOf,
   parseSentence,
@@ -610,6 +623,12 @@ export interface RunCtx {
   pinnedFocus?: Session | null;
   session?: Session;
   ti?: TestInfo;
+  /** "in the \"Calculator\" App," / "on the desktop,": the app for the rest of this sentence. */
+  app?: App;
+  /** The element the phrase in progress found and is acting on (for the failure recording). */
+  acted?: Locator;
+  /** What carries over between phrases run in an app ("in the X Table," inside it, "it"). */
+  appState?: DriverState;
 }
 
 /**
@@ -1458,6 +1477,114 @@ function placeOf(
   return { url, def: d };
 }
 
+/**
+ * A desktop app's own definition, if the project has one: data/apps/<name>.yaml (or the user's
+ * apps:) with a program (and the window's title, when it differs from the name). An app with only
+ * a url is a web app: it is navigated to, not opened.
+ */
+function desktopDef(name: string, ctx: RunCtx): { program?: string; window?: string } {
+  const pick = (all: unknown): unknown => {
+    if (!all || typeof all !== 'object') return undefined;
+    // "Test App" is data/apps/test-app.yaml (or test_app, TestApp).
+    const key = (x: string) => x.toLowerCase().replace(/[\s_-]+/g, '');
+    const k = Object.keys(all).find((x) => key(x) === key(name));
+    return k ? (all as Record<string, unknown>)[k] : undefined;
+  };
+  const def = pick(userInfo(currentActor(ctx.ti, ctx.caller)).apps) ?? pick(resolve('{{data:apps}}'));
+  if (!def || typeof def !== 'object') return {};
+  const d = resolveDeep(def) as Record<string, unknown>;
+  if (typeof d.program !== 'string' && typeof d.url === 'string')
+    throw new PbError('E_INPUT', `the "${name}" App is a web app (it has a url and no program)`, {
+      fix: `navigate to the "${name}" App, or give data/apps/${name.toLowerCase()}.yaml a program`,
+    });
+  return {
+    ...(typeof d.program === 'string' ? { program: d.program } : {}),
+    ...(typeof d.window === 'string' ? { window: d.window } : {}),
+  };
+}
+
+function appOpts(ctx: RunCtx): { by: string; step?: string; cwd: string } {
+  return { by: currentActor(ctx.ti, ctx.caller), step: data.scope.name, cwd: process.cwd() };
+}
+
+/** Verbs a phrase can do inside a desktop app (anything else goes to the browser, or is an error). */
+function actsInApp(a: StepAction): boolean {
+  switch (a.verb) {
+    case 'click':
+    case 'dblclick':
+    case 'rightclick':
+    case 'hover':
+    case 'check':
+    case 'uncheck':
+    case 'clear':
+    case 'enter':
+    case 'paste':
+    case 'type':
+    case 'overwrite':
+    case 'select':
+    case 'press':
+    case 'scroll':
+    case 'drag':
+    case 'dialog':
+    case 'navigate':
+    case 'back':
+    case 'forward':
+    case 'reload':
+      return true;
+    case 'context':
+      return !!a.target && !a.contexts;
+    case 'wait':
+      return !a.stepState;
+    case 'assert':
+      return a.expect !== 'compare';
+    case 'save':
+      return !!a.target;
+    case 'switch':
+    case 'close':
+      return a.kind === 'tab';
+    default:
+      return false;
+  }
+}
+
+/** Run one phrase in a desktop app, through its driver (src/steps/ondriver.ts). */
+async function runInApp(a: StepAction, app: App, ctx: RunCtx, state: DriverState): Promise<unknown> {
+  let savedValue: unknown;
+  try {
+    await runAppPhrase();
+  } catch (e) {
+    // What the app looked like when the phrase failed: its accessibility outline and its window.
+    const ti = ctx.ti;
+    if (ti) {
+      const snap = await app.host.snap().catch(() => undefined);
+      if (snap)
+        await ti
+          .attach(`app: ${app.name} (outline)`, {
+            body: outline(snap, { max: 400 }),
+            contentType: 'text/plain',
+          })
+          .catch(() => {});
+      const shot = await app.driver.screenshot().catch(() => undefined);
+      if (shot) await ti.attach(`app: ${app.name}`, { body: shot, contentType: 'image/png' }).catch(() => {});
+    }
+    throw e;
+  }
+  return savedValue;
+
+  function runAppPhrase() {
+    return runOnDriver(app.host, [a], {
+      mode: ctx.mode === 'human' ? 'human' : 'full',
+      timeout: ctx.timeout,
+      text: (v) => text(v),
+      save: (_name, v, act) => {
+        savedValue = v;
+        saveIt(ctx, act, v);
+      },
+      state,
+    });
+  }
+}
+
 /** Verbs that act on an element: their phrase gives back the element (a short reference). */
 const ELEMENT_VERBS = new Set([
   'click',
@@ -1530,10 +1657,11 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
   });
   const kit = phraseKit(a, ctx);
   await runHooks('beforePhrase', hookInfo({}), kit);
+  ctx.acted = undefined;
   try {
     r = await run();
     // What the browsers look like may have changed: $BROWSERS and $BROWSER are read afresh next time.
-    staleReserved(['BROWSERS', 'BROWSER']);
+    staleReserved(['BROWSERS', 'BROWSER', 'APPS', 'APP']);
     // A page the phrase opened is watched from now on.
     await watchPage(ctx.ti, ctx.page);
   } catch (e) {
@@ -1545,6 +1673,8 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
     } else {
       recordEvent({ type: 'phrase', phrase: phraseText(a), status: 'failed', ms: Date.now() - t0 });
       setIt(undefined);
+      // The element the phrase was acting on: what listens to it (G18), when the recording is on.
+      if (ctx.acted) await noteFailingElement(ctx.ti, ctx.page, ctx.acted);
       // Hooks after a failed phrase still run (a hook may want the failure); the phrase's own error wins.
       await runHooks(
         'afterPhrase',
@@ -2200,6 +2330,27 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       focusCtx(ctx);
     }
   }
+  // Desktop apps are contexts like browsers (Phase 61).
+  if (a.inApp) {
+    const app = await findApp(ctx.ti, a.inApp, appOpts(ctx));
+    const { inApp: _a, ...rest } = a;
+    return runInApp(rest, app, ctx, newAppState());
+  }
+  if (a.verb === 'context' && a.app) {
+    ctx.app = await findApp(ctx.ti, a.app, appOpts(ctx));
+    ctx.appState = newAppState();
+    return;
+  }
+  {
+    const app = ctx.app ?? (ctx.pinnedFocus === undefined ? focusedApp(ctx.ti) : undefined);
+    if (app && actsInApp(a)) {
+      if (ctx.app !== app || !ctx.appState) {
+        ctx.app = app;
+        ctx.appState = newAppState();
+      }
+      return runInApp(a, app, ctx, ctx.appState);
+    }
+  }
   // A step that says where to go opens a browser when none is open (Dan, 2026-12-02, call 18):
   // it knows the destination. Any other step with no browser fails with a clear error.
   if (!ctx.page && (a.verb === 'navigate' || a.verb === 'login')) {
@@ -2289,6 +2440,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     case 'open':
       if (a.kind === 'browser') {
         const props = (a.props ?? []).map(([k, v]) => [text(k), text(v)] as [string, string]);
+        unfocusApps(ctx.ti);
+        ctx.app = undefined;
         await openBrowser(ctx.ti, {
           name: a.value !== undefined ? text(a.value) : undefined,
           step: data.scope.name,
@@ -2300,10 +2453,18 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         focusCtx(ctx);
         return;
       }
-      throw new PbError(
-        'E_UNSUPPORTED',
-        `"open the ... App" needs a desktop session; the browser driver cannot open apps`,
-      );
+      {
+        const name = text(a.value);
+        const d = desktopDef(name, ctx);
+        ctx.app = undefined;
+        await openApp(ctx.ti, {
+          name,
+          program: d.program,
+          window: d.window,
+          ...appOpts(ctx),
+        });
+        return;
+      }
     case 'frozen':
       return checkPage(text(a.value ?? ''), a.closeness !== undefined ? { closeness: a.closeness } : {});
     case 'browser': {
@@ -2427,7 +2588,18 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       ctx.session.armed = { action: a.dialog!, text: a.value !== undefined ? text(a.value) : undefined };
       return;
     case 'switch':
+      if (a.kind === 'app') {
+        const app = await findApp(ctx.ti, a.app ?? { name: text(a.value) }, {
+          ...appOpts(ctx),
+          window: a.value !== undefined ? desktopDef(text(a.value), ctx).window : undefined,
+        });
+        switchApp(ctx.ti, app);
+        ctx.app = undefined;
+        return;
+      }
       if (a.kind === 'browser') {
+        unfocusApps(ctx.ti);
+        ctx.app = undefined;
         await switchBrowser(ctx.ti, browserPick(a));
         focusCtx(ctx);
         return;
@@ -2467,7 +2639,13 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         return;
       }
       const s = ctx.session;
-      if (a.kind === 'app') throw new PbError('E_UNSUPPORTED', 'closing an app needs a desktop session');
+      if (a.kind === 'app') {
+        const app =
+          a.value !== undefined ? await findApp(ctx.ti, { name: text(a.value) }, appOpts(ctx)) : undefined;
+        await closeApp(ctx.ti, app ?? ctx.app);
+        ctx.app = undefined;
+        return;
+      }
       if (a.value !== undefined) await switchTab(ctx, text(a.value));
       const p = ctx.page;
       await p.close();
@@ -2614,6 +2792,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   }
   const loc = await targetOf(a.target!, ctx);
   ctx.prev = loc;
+  ctx.acted = loc;
   // Inside a screen block, the element is checked against (or recorded for) the screen's picture.
   if (inScreen() && !('it' in a.target!)) await screenElement(writeTarget(a.target!), loc);
   const act = async (l: Locator): Promise<unknown> => {
@@ -3253,6 +3432,15 @@ async function browserFacts(s: Session, focus: Session | undefined, type?: strin
   };
 }
 
+defineBuiltIn('APPS', 'live', async () => {
+  const { apps, focus } = allApps(info());
+  return apps.map((a) => appFacts(a, focus));
+});
+defineBuiltIn('APP', 'live', async () => {
+  const { apps, focus } = allApps(info());
+  const a = focus ?? apps.at(-1);
+  return a ? appFacts(a, focus) : null;
+});
 defineBuiltIn('BROWSERS', 'live', async () => {
   const { sessions, focus, type, version } = allBrowsers(info());
   return Promise.all(sessions.map((s) => browserFacts(s, focus, type, version)));

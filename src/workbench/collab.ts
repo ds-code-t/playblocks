@@ -4,7 +4,8 @@ import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { Hub, type HubEvent, type Session, type SessionManager } from '../agent/index.ts';
-import { PbError } from '../registry/index.ts';
+import { invokeActor, PbError } from '../registry/index.ts';
+import { notePersonInput } from '../steps/index.ts';
 import { type Identity, identityOf, query, replay, type Snapshot, type SNode } from '../snapshot/index.ts';
 import { installOverlay } from './overlay.ts';
 
@@ -222,7 +223,25 @@ export class Collab extends EventEmitter {
   >();
   placements: Placement[] = [];
   /** Who drives input: "agent", "person", or "" (nobody claimed it). */
-  control: 'agent' | 'person' | '' = '';
+  #control: 'agent' | 'person' | '' = '';
+  #personTimer?: NodeJS.Timeout;
+  /**
+   * Who has control. While the person has it, desktop steps of tests on this machine wait their
+   * turn (desktop-coverage-trials decision 5): the person's use of the machine is noted for them.
+   */
+  get control(): 'agent' | 'person' | '' {
+    return this.#control;
+  }
+  set control(v: 'agent' | 'person' | '') {
+    this.#control = v;
+    clearInterval(this.#personTimer);
+    this.#personTimer = undefined;
+    if (v === 'person') {
+      notePersonInput();
+      this.#personTimer = setInterval(() => notePersonInput(), 500);
+      this.#personTimer.unref();
+    }
+  }
   recording = false;
   readonly recorded: RecordedStep[] = [];
   readonly attached = new WeakSet<object>();
@@ -275,8 +294,11 @@ export class Collab extends EventEmitter {
     this.hub = hub;
     this.sessions = sessions;
     this.cwd = cwd;
-    // Shared control: agent input is refused while the person drives.
+    // Shared control: agent input is refused while the person drives. Input made for the person (an
+    // agent playing the person in a trial, through the human-mode tools) is the person's own: it is
+    // not marked as the agent's, so the page reports it as the person's, and it is never refused.
     sessions.wrapInput = async (s, fn) => {
+      if (invokeActor() === 'person') return fn();
       const mark = (on: boolean) =>
         s.page?.evaluate((v) => ((window as any).__pbAgentActing = v), on).catch(() => {});
       await mark(true);
@@ -287,7 +309,7 @@ export class Collab extends EventEmitter {
       }
     };
     sessions.gate = (_s, actor) => {
-      if (actor === 'agent' && this.control === 'person') {
+      if (actor === 'agent' && invokeActor() !== 'person' && this.control === 'person') {
         throw new PbError('E_STATE', 'the person has control', {
           fix: 'ask them to hand it back, or wait for control.status',
         });

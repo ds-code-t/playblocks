@@ -260,6 +260,13 @@ export interface StepAction {
   owner?: string;
   /** "... in Alice's Browser" / "... in the \"Admin\" Browser": the browser for this phrase only. */
   inBrowser?: { owner?: string; name?: string };
+  /**
+   * A desktop app as the context (Phase 61: apps are contexts like browsers). On a context phrase
+   * ("in the \"Calculator\" App," / "on the desktop,") it holds for the rest of the sentence; as
+   * inApp at the end of a phrase ("... in the \"Calculator\" App") for that phrase only.
+   */
+  app?: AppRef;
+  inApp?: AppRef;
   /** navigate / login: a named place (kind App or Page, read from apps/ or pages/) rather than a URL. */
   place?: 'app' | 'page';
   /** log: the level (trace, debug, info, warn, error; error fails the step). */
@@ -734,6 +741,12 @@ export const SYMBOLS = {
  * elements, lists and project sentences.
  */
 export const ACTOR_KEYWORD = SYMBOLS.actor;
+
+/** A desktop app by name (its window's title or its program), or the desktop itself (taskbar, Start). */
+export interface AppRef {
+  name?: string;
+  desktop?: boolean;
+}
 
 /** "switch to Alice's Browser", "in User Mary Ann's Browser": the browser a user opened. */
 const BROWSER_OF = /^(?:switch\s+to|in)\s+(?:User\s+)?([A-Z][\w-]*(?:\s+[A-Z][\w-]*)*)'s\s+browser$/i;
@@ -1889,8 +1902,16 @@ function parseAction(raw: string): StepAction {
     };
   if ((m = new RegExp(`^switch\\s+to\\s+(?:the\\s+)?${QV}\\s+(tab|window)$`, 'i').exec(s)))
     return { verb: 'switch', kind: m[4].toLowerCase() as 'tab', value: qv(m, 1) };
-  if ((m = /^close\s+the\s+(tab|window)$/i.exec(s)))
+  if ((m = /^close\s+the\s+(tab|window|app)$/i.exec(s)))
     return { verb: 'close', kind: m[1].toLowerCase() as 'tab' };
+  // Desktop apps are contexts like browsers (Phase 61).
+  if ((m = new RegExp(`^switch\\s+to\\s+(?:the\\s+)?${QV}\\s+app$`, 'i').exec(s)))
+    return { verb: 'switch', kind: 'app', value: qv(m, 1) };
+  if (/^switch\s+to\s+the\s+desktop$/i.test(s))
+    return { verb: 'switch', kind: 'app', app: { desktop: true } };
+  if ((m = new RegExp(`^in\\s+the\\s+${QV}\\s+app$`, 'i').exec(s)))
+    return { verb: 'context', app: { name: qv(m, 1) } };
+  if (/^on\s+the\s+desktop$/i.test(s)) return { verb: 'context', app: { desktop: true } };
   if ((m = new RegExp(`^close\\s+(?:the\\s+)?${QV}\\s+(tab|window|app)$`, 'i').exec(s)))
     return { verb: 'close', kind: m[4].toLowerCase() as 'tab', value: qv(m, 1) };
   if (
@@ -2137,9 +2158,18 @@ function parsePhrase(raw: string): StepAction {
     inBrowser = tail[0].includes("'s") ? { owner: tail[1] } : { name: qv(tail, 1) };
     rest = rest.slice(0, tail.index);
   }
+  // "... in the "Calculator" App" / "... on the desktop" at the end: that app, for this phrase.
+  let inApp: StepAction['inApp'];
+  const appTail =
+    new RegExp(`\\s+in\\s+the\\s+${QV}\\s+App$`).exec(rest) ?? /\s+on\s+the\s+desktop$/.exec(rest);
+  if (!inBrowser && appTail && !/^(?:switch|open|close|in|on)\b/i.test(rest)) {
+    inApp = appTail[0].includes('desktop') ? { desktop: true } : { name: qv(appTail, 1) };
+    rest = rest.slice(0, appTail.index);
+  }
   try {
     builtIn = parseAction(rest);
     if (inBrowser) builtIn = { ...builtIn, inBrowser };
+    if (inApp) builtIn = { ...builtIn, inApp };
     if (onlyIf) builtIn = { ...builtIn, onlyIf };
   } catch (e) {
     err = e;
@@ -2335,6 +2365,10 @@ export function writeAction(a: StepAction): string {
     const where = inBrowser.owner ? `${inBrowser.owner}'s Browser` : `the ${V(inBrowser.name)} Browser`;
     return `${writeAction(rest)} in ${where}`;
   }
+  if (a.inApp) {
+    const { inApp, ...rest } = a;
+    return `${writeAction(rest)} ${inApp.desktop ? 'on the desktop' : `in the ${V(inApp.name)} App`}`;
+  }
   const body = ((): string => {
     switch (a.verb) {
       case 'screenshot':
@@ -2484,6 +2518,8 @@ export function writeAction(a: StepAction): string {
         if (a.orTime) return `wait for ${T(a.target)}${a.gone ? ' to disappear' : ''} or ${secs(a.timeout!)}`;
         return `wait ${a.timeout ? `up to ${secs(a.timeout)} ` : ''}for ${T(a.target)}${a.gone ? ' to disappear' : ''}`;
       case 'switch':
+        if (a.kind === 'app')
+          return a.app?.desktop ? 'switch to the desktop' : `switch to the ${V(a.value)} App`;
         if (a.kind === 'browser')
           return a.index !== undefined
             ? `switch to the ${ORDINAL(a.index)} Browser`
@@ -2500,7 +2536,7 @@ export function writeAction(a: StepAction): string {
       case 'close':
         return a.value !== undefined
           ? `close the ${V(a.value)} ${a.kind === 'window' ? 'Window' : a.kind === 'app' ? 'App' : 'Tab'}`
-          : `close the ${a.kind === 'window' ? 'Window' : a.kind === 'browser' ? 'Browser' : 'Tab'}`;
+          : `close the ${a.kind === 'window' ? 'Window' : a.kind === 'browser' ? 'Browser' : a.kind === 'app' ? 'App' : 'Tab'}`;
       case 'dialog':
         return `${a.dialog} the next Dialog${a.value !== undefined ? ` with ${V(a.value)}` : ''}`;
       case 'open':
@@ -2510,6 +2546,7 @@ export function writeAction(a: StepAction): string {
           }`;
         return `open the ${V(a.value)} App`;
       case 'context':
+        if (a.app) return a.app.desktop ? 'on the desktop' : `in the ${V(a.app.name)} App`;
         if (a.contexts)
           return writeParenList(
             a.contexts.items.map((x) => writeAction(x)),
@@ -2971,6 +3008,14 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'switch', example: 'switch to the 2nd Browser' },
   { verb: 'switch', example: "switch to Alice's Browser" },
   { verb: 'close', example: 'close the Browser' },
+  // Desktop apps are contexts like browsers (Phase 61).
+  { verb: 'switch', example: 'switch to the "Calculator" App' },
+  { verb: 'switch', example: 'switch to the desktop' },
+  { verb: 'context', example: 'in the "Calculator" App, click the "Seven" Button' },
+  { verb: 'context', example: 'on the desktop, click the "Start" Button' },
+  { verb: 'click', example: 'click the "Seven" Button in the "Calculator" App' },
+  { verb: 'close', example: 'close the App' },
+  { verb: 'close', example: 'close the "Notepad" App' },
   { verb: 'dialog', example: 'accept the next Dialog with "Ava"' },
   { verb: 'if', example: 'if the "Accept cookies" Button is visible, click it' },
   {
