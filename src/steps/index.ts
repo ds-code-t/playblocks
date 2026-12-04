@@ -113,3 +113,4 @@ export {
   usePage,
 } from './run.ts';
 export { type ActorDef, defineActor, loadActorFiles, loadSelectorFiles } from './session.ts';
+export { AUDIT_CATEGORIES, type AuditSummary, auditPage } from './audit.ts';

@@ -16,6 +16,15 @@ export const ALLOWED = new Set([
   'BlueOak-1.0.0',
 ]);
 
+/**
+ * Named exceptions, each approved by Dan: the package, the licence it may have, and why.
+ * axe-core is Lighthouse's accessibility checker (Dan, 2026-12-03: bundle Lighthouse with the
+ * Workbench); it is used unchanged, and MPL-2.0 only asks that changes to its own files are shared.
+ */
+export const EXCEPTIONS: Record<string, string> = {
+  'axe-core': 'MPL-2.0',
+};
+
 /** True when an SPDX expression is satisfied by the allowed set. */
 export function licenseAllowed(expr: string | undefined): boolean {
   if (!expr) return false;
@@ -41,6 +50,8 @@ export function checkLicenses(root: string): string[] {
   const problems: string[] = [];
   for (const [path, entry] of Object.entries(lock.packages)) {
     if (path === '' || entry.dev || entry.devOptional) continue;
+    const name = path.replace(/^.*node_modules\//, '');
+    if (EXCEPTIONS[name] && EXCEPTIONS[name] === entry.license) continue;
     if (!licenseAllowed(entry.license)) {
       problems.push(
         `${path.replace(/^.*node_modules\//, '')}@${entry.version}: ${entry.license ?? 'no license'}`,

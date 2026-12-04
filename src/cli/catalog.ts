@@ -63,6 +63,7 @@ export const PREFIX_OWNER: Record<string, string> = {
   eval: 'agent',
   cdp: 'agent',
   vitals: 'agent',
+  audit: 'agent',
   network: 'agent',
   logs: 'agent',
   host: 'agent',

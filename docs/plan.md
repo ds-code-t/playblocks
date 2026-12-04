@@ -612,7 +612,7 @@ Done:
 Next:
 - On Dan's Windows PC: the same role-play timed there, and an agent connected over MCP rather than CLI calls (each CLI call starts Node, about 0.4 s).
 - Built (Dan, voice, 18:20 to 18:31): one set of match modes everywhere, with whitespace tidied under double and single quotes and the line-break rule (test 40); required dropdowns check their options, with an options editor in picture mode (test 41).
-- Waiting on Dan: Lighthouse bundled with the Workbench (audits in the sandbox only, never saved in scripts). Its dependencies include axe-core (MPL-2.0) and graceful-fs (BlueOak-1.0.0), outside the licences AGENTS.md allows; about 98 MB installed.
+- Lighthouse (Dan approved axe-core's MPL-2.0 as a named exception, 19:22): bundled; the `audit` tool (CLI, MCP, API) and the Workbench's "Audit page" give scores, the main metrics, what to fix first and the full report (`audit.report`); `audit the page [for ...]` runs only in sandbox runs, is flagged on its block, and spec.save refuses to keep it (`src/agent/audit.e2e.ts`).
 - From the research, after that: a trace summary for one step, an element's event listeners in find_explain.
 
 ## Tech debt

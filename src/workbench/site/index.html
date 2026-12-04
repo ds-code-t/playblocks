@@ -82,7 +82,7 @@
     <section><h2>Sessions</h2>
       <div class="row"><input id="url" placeholder="https://… or file:///…"><button id="start" type="button">Open</button></div>
       <ul id="sessions"></ul>
-      <div class="row"><button id="overlay" type="button">Editor on page</button><button id="snap" type="button">Snapshot</button></div>
+      <div class="row"><button id="overlay" type="button">Editor on page</button><button id="snap" type="button">Snapshot</button><button id="audit" type="button" title="A Lighthouse audit of the session's page: performance, accessibility, best practices, SEO (10 to 30 s)">Audit page</button></div>
       <pre id="outline"></pre>
     </section>
     <section><h2>Control</h2>
@@ -125,6 +125,9 @@
   <label><input type="checkbox" id="pic-options-case"> Any case ('single quotes')</label>
   <p><code id="pic-options-preview"></code></p>
   <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok" id="pic-options-ok">Add the check</button></menu></form></dialog>
+<dialog id="audit-dialog"><form method="dialog"><h3>Lighthouse audit</h3>
+  <div id="audit-body"></div>
+  <menu><button type="button" id="audit-report">Open the full report</button><button type="submit" value="ok">Close</button></menu></form></dialog>
 <dialog id="make-dialog"><form method="dialog"><h3>Make into…</h3>
   <div id="make-body"></div>
   <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok" id="make-ok">Make it</button></menu></form></dialog>

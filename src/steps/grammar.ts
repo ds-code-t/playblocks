@@ -51,6 +51,7 @@ export type Verb =
   | 'passkey'
   | 'browser'
   | 'frozen'
+  | 'audit'
   | 'download'
   | 'end'
   | 'forget'
@@ -547,6 +548,13 @@ export const VERBS: VerbSig[] = [
     slots: [{ slot: 'app', name: 'value' }, { joiner: 'App' }],
     drivers: ['desktop'],
     example: 'open the "Notepad" App',
+  },
+  {
+    verb: 'audit',
+    words: ['audit the page'],
+    slots: [],
+    drivers: ['browser'],
+    example: 'audit the page for ("performance", "accessibility", and "seo")',
   },
   {
     verb: 'frozen',
@@ -1634,6 +1642,16 @@ function parseAction(raw: string): StepAction {
       ...(props.length ? { props } : {}),
     };
   }
+  // A Lighthouse audit (Dan, 2026-12-03, locked): temporary, for sandbox runs only; never saved.
+  if ((m = /^audit\s+the\s+page(?:\s+for\s+([\s\S]+))?$/i.exec(s))) {
+    const src = m[1]?.trim();
+    const items = src ? (parenList(src)?.items ?? [src]) : [];
+    const values = items.map((x) => {
+      const q = new RegExp(`^${QV}$`).exec(x.trim());
+      return q ? qv(q, 1) : x.trim();
+    });
+    return { verb: 'audit', ...(values.length ? { values } : {}) };
+  }
   // The frozen-page check as a sentence (Dan, 2026-12-03, locked): explicit, never automatic.
   if (
     (m = new RegExp(
@@ -2389,6 +2407,10 @@ export function writeAction(a: StepAction): string {
             : `use the passkeys ${V(a.value)}`;
       case 'download':
         return 'wait for the download';
+      case 'audit': {
+        const v = (a.values ?? []).map((x) => V(x));
+        return `audit the page${v.length ? ` for ${v.length === 1 ? v[0] : writeParenList(v, 'and')}` : ''}`;
+      }
       case 'frozen':
         return `check the frozen page ${V(a.value)}${a.closeness !== undefined ? ` at least ${Math.round(a.closeness * 100)}% alike` : ''}`;
       case 'browser': {
@@ -3040,6 +3062,8 @@ export function joinPhrases(phrases: Phrase[]): string {
 
 /** One line of help for each action, shown by the Workbench's info icons and to agents. */
 export const VERB_HELP: Record<string, string> = {
+  audit:
+    'A Lighthouse audit of the page (performance, accessibility, best practices, SEO), attached to the run. Temporary: it runs only in sandbox runs and is never saved in a test; the Workbench\'s "Audit page" and the audit tool do the same at any time.',
   frozen:
     'Compare the page now with its saved copy by meaning (the same controls, labels and key text in about the same order); the first run saves it. Steps nested under it run only when it holds.',
   browser:

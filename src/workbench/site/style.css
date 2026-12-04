@@ -1101,3 +1101,31 @@ table.profiles td {
   display: block;
   margin: 0.25rem 0;
 }
+.audit-scores {
+  display: flex;
+  gap: 0.6rem;
+}
+.audit-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 3px solid var(--line);
+  border-radius: 50%;
+  width: 5rem;
+  height: 5rem;
+  justify-content: center;
+  font-size: 0.75rem;
+  text-transform: capitalize;
+}
+.audit-score b {
+  font-size: 1.4rem;
+}
+.audit-score.good {
+  border-color: var(--good);
+}
+.audit-score.warn {
+  border-color: var(--warn);
+}
+.audit-score.bad {
+  border-color: var(--bad);
+}

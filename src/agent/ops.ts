@@ -1,10 +1,10 @@
 // Agent operations over live sessions. Each is defined once and tagged; surfaces filter.
 import { hasPicture, loadSelectorFiles } from '../steps/index.ts';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 import { type Action, type ActionName, ACTION_NAMES, HUMAN_ACTIONS } from '../driver/index.ts';
 import { diagnose } from '../watch/index.ts';
-import { captureScreen } from '../steps/index.ts';
+import { auditPage, captureScreen } from '../steps/index.ts';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../registry/index.ts';
 import {
   identityOf,
@@ -549,6 +549,42 @@ export const vitals = defineOp({
   },
 });
 
+export const audit = defineOp({
+  name: 'audit',
+  summary:
+    "A Lighthouse audit of the session's page (performance, accessibility, best practices, SEO): scores, the main metrics, what to fix first, and the full report. Takes 10 to 30 s; Workbench and agents only, never part of a saved test",
+  tags: CONTROL_READ,
+  host: 'session',
+  params: {
+    categories: {
+      type: 'strings',
+      desc: 'only these: performance, accessibility, best-practices, seo (default: all)',
+    },
+    url: { type: 'string', desc: "a page to audit instead of the session's" },
+    ...sessionParam,
+  },
+  async run(i: { categories?: string[]; url?: string; session?: string }, ctx) {
+    const s = sessionsOf(ctx).get(i.session);
+    if (!s.page || !s.context) throw new PbError('E_UNSUPPORTED', 'audits work on browser sessions');
+    const url = i.url ?? s.page.url();
+    const cookies = await s.context.cookies(url).catch(() => []);
+    return auditPage(url, { categories: i.categories, cookies, cwd: ctx.cwd });
+  },
+});
+
+export const auditReport = defineOp({
+  name: 'audit.report',
+  summary: 'The full Lighthouse report of an audit, as HTML (the report path that audit returned)',
+  tags: CONTROL_READ,
+  params: { file: { type: 'string', required: true, pos: 0 } },
+  run(i: { file: string }, ctx) {
+    const dir = resolve(ctx.cwd, '.playblocks', 'audits');
+    const p = resolve(ctx.cwd, i.file);
+    if (!p.startsWith(dir) || !existsSync(p)) throw new PbError('E_NOT_FOUND', 'no such audit report');
+    return { html: readFileSync(p, 'utf8') };
+  },
+});
+
 export const network = defineOp({
   name: 'network',
   summary: 'Recent network requests of the session',
@@ -665,6 +701,8 @@ export const ops: OpDef[] = [
   evalOp,
   cdp,
   vitals,
+  audit,
+  auditReport,
   network,
   logs,
   watch,

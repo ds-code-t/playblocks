@@ -2227,6 +2227,41 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         'E_UNSUPPORTED',
         `"open the ... App" needs a desktop session; the browser driver cannot open apps`,
       );
+    case 'audit': {
+      // Lighthouse (Dan, 2026-12-03, locked): temporary steps, for sandbox runs only.
+      if (!process.env.PLAYBLOCKS_SANDBOX)
+        throw new PbError(
+          'E_STATE',
+          'audit steps run only in sandbox runs; they are never part of a saved test',
+          {
+            fix: 'use the Workbench\'s "Audit page", the audit tool (playblocks audit), or run the test in a sandbox',
+          },
+        );
+      if (!page) throw new PbError('E_STATE', 'an audit needs a page');
+      const { auditPage } = await import('./audit.ts');
+      const r = await auditPage(page.url(), {
+        categories: (a.values ?? []).map((x) => text(x)),
+        cookies: await page.context().cookies(page.url()),
+        cwd: process.cwd(),
+      });
+      const ti = info();
+      if (ti) {
+        await ti
+          .attach('audit', { body: JSON.stringify(r, null, 1), contentType: 'application/json' })
+          .catch(() => {});
+        await ti
+          .attach('audit report', { path: join(process.cwd(), r.report), contentType: 'text/html' })
+          .catch(() => {});
+      }
+      recordEvent({
+        type: 'log',
+        level: 'info',
+        msg: `audit: ${Object.entries(r.scores)
+          .map(([k, v]) => `${k} ${v}`)
+          .join(', ')}`,
+      });
+      return r;
+    }
     case 'frozen':
       return checkPage(text(a.value ?? ''), a.closeness !== undefined ? { closeness: a.closeness } : {});
     case 'browser': {

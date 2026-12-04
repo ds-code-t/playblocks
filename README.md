@@ -58,7 +58,7 @@ npx playblocks ops               # every operation with its tags
 | --- | --- |
 | `registry`, `cli` | One operation registry with tags; the `playblocks` command; JSON reply envelopes |
 | `config` | Zero-setup defaults, `defineConfig`, `playblocks test`, `config show` |
-| `watch` | One event stream per page for agents and run records: console, errors with stacks, network, WebSockets, dialogs, downloads, navigation, the person's input, DOM changes, page issues (CORS, mixed content, cookies); cursors, filters, redaction, `diagnose`, `vitals`, `--lines` |
+| `watch` | One event stream per page for agents and run records: console, errors with stacks, network, WebSockets, dialogs, downloads, navigation, the person's input, DOM changes, page issues (CORS, mixed content, cookies); cursors, filters, redaction, `diagnose`, `vitals`, `audit` (Lighthouse), `--lines` |
 | `sandbox` | Throw-away branches of the project files in `.playblocks/sandboxes/`: write, diff, run, promote, drop, expire |
 | `data` | Run, worker, test, and step scopes; `step`, `flow` (sealed reusable flows); the key catalog (any YAML/JSON file is data); lookup layers; save history; named steps |
 | `template` | `{{...}}` references on JSONata over the data tree and saved values; prefixes (`key:`, `file:`, `step:`, `page:`, `env:`, `secret:`, layer pins), defaults, masking |

@@ -20,3 +20,8 @@ test('a dropdown has the options', async ({ page }) => {
     pb('ensure the "Color" Dropdown has the options ("red", and "blue")', { settings: { waitTime: 300 } }),
   ).rejects.toThrow(/does not have the options/);
 });
+
+test('an audit step runs only in sandbox runs, never in a saved test', async ({ page }) => {
+  await page.setContent('<p>x</p>');
+  await expect(pb('audit the page for "accessibility"')).rejects.toThrow(/only in sandbox runs/);
+});

@@ -3087,6 +3087,36 @@
     }
   });
 
+  // ---- Lighthouse audits (Dan, 2026-12-03): bundled with the Workbench, never part of a saved test ----
+  $('#audit').addEventListener('click', async () => {
+    status('Auditing the page with Lighthouse (10 to 30 s)…');
+    $('#audit').disabled = true;
+    try {
+      const [r] = await call('audit');
+      const tone = (n) => (n === null ? '' : n >= 90 ? 'good' : n >= 50 ? 'warn' : 'bad');
+      draw(
+        html`<p class="muted">${r.url} · ${Math.round(r.ms / 1000)} s</p>
+          <div class="audit-scores">${Object.entries(r.scores).map(
+            ([k, v]) =>
+              html`<div class=${`audit-score ${tone(v)}`}><b>${v ?? '–'}</b><span>${k.replace('-', ' ')}</span></div>`,
+          )}</div>
+          <p>${Object.entries(r.metrics).map(([k, v]) => html`<span class="chip">${k} ${v}</span> `)}</p>
+          ${r.fix.length ? html`<h4>Fix first</h4><ul>${r.fix.map((f) => html`<li><span class="muted">${f.category}</span> ${f.title}${f.value ? html` <b>${f.value}</b>` : ''}</li>`)}</ul>` : html`<p>Nothing to fix.</p>`}`,
+        $('#audit-body'),
+      );
+      $('#audit-report').onclick = async () => {
+        const [rep] = await call('audit.report', { file: r.report });
+        window.open(URL.createObjectURL(new Blob([rep.html], { type: 'text/html' })), '_blank');
+      };
+      $('#audit-dialog').showModal();
+      status('');
+    } catch (e) {
+      status(e.message, true);
+    } finally {
+      $('#audit').disabled = false;
+    }
+  });
+
   // ---- shared control ----
   $('#take').addEventListener('click', () =>
     call('control.take', { who: 'person' }).catch((e) => status(e.message, true)),
