@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The Workbench folds step blocks into pills (`{{step: ...}}`, several steps as one group) and unfolds a step pill dragged out back into blocks.
+
 - The end step, error kinds, ensure and verify (Phase 55): `end this flow` / `end "Name"` / `end the test` with an outcome, a return value and `without cleanup` (`EndSignal`, `enclosingBlocks`); records gain `$error.kind` and `$error.soft`, and a block with a soft failure inside is no longer `$passed`; `ensure()` and `verify()` wrap steps. The demo project gains test 37.
 
 - Lists and conditions (Phase 55): lists in parentheses for elements and compared values (`ensure 5 is greater than (6, 5, or 4)`), chains of checks (`ensure (A, or B)`, `if (A, and not B), ...`), `not`, a phrase as a condition (`if click the "X" Button, ...`), context lists and `not in`. The demo project gains test 36.

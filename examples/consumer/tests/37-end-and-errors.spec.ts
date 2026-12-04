@@ -52,3 +52,10 @@ test.fail('verify around steps records a soft failure and goes on', async ({ pag
   await verify('Nice to have', () => pb('ensure the "Nope" Button is visible', { settings: { waitTime: 300 } }));
   await pb('ensure the "OK" Button is visible');
 });
+
+test('a group of steps folded into a pill gives what its return phrase returns', async () => {
+  await pb('save "{{step: save "5" as "n", then return "{{n}}"}}" as "total"');
+  expect(resolve('{{total}}')).toBe('5');
+  await pb('save "{{step: save "7" as "m"}}" as "last"');
+  expect(resolve('{{last}}')).toBe('7');
+});

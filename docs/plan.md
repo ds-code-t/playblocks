@@ -602,8 +602,8 @@ Done:
 - Commas: a phrase with no verb of its own after a comma carries the verb before it (with its actor); "... and the X ..." with no comma is an error giving the fixed sentence. Commas inside parentheses and quotes, and get's item list, stay. Test 35.
 - Lists in parentheses (`(A, B, or C)`, two items `(A or B)`) for elements and for compared values; check chains under ensure, verify, if and else if (`(A is visible, or {{x}})`); `not` on any condition; a phrase as a condition (true when it works); context lists (`in (A, or B)`, `(in A, and not in B)`), `not in`, and under (below), above and near with their opposites. Plural "are" in state checks. Test 36.
 - The end step: `end this flow | the test | "Block"` `as passed [anyway] | failed | soft failed`, `returning ...`, `because ...`, `without cleanup`; caught by the flow or the named block (pb names, log containers, flows), the run going on after it. Records: `$passed` is false after a soft failure inside (status `soft-failed`, `$error.soft`), unless forced; `$error.kind` is not-found, not-visible, not-enabled, covered, timed-out, check-failed or error. `ensure(title, fn)` and `verify(title, fn)` around steps, also as the log block's type in the Workbench. Test 37.
+- Folding: a step block, or a run of them, dropped on a pill becomes `{{step: a, then b, then return ...}}` (an inline group: its return phrase's value, else its last phrase's); a step pill dragged onto the board becomes blocks again (`folding.e2e.ts`).
 Next (the afternoon locks, in this order; `docs/review/build-2026-12-03.md`):
-- Folding blocks into pills and inline groups with return (Workbench).
 - Built-in field suggestions from the schema and past runs.
 - Emulation set phrases on the browser, open-time properties, storage as browser properties.
 - The Playwright projects panel and picker.

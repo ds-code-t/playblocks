@@ -1736,9 +1736,69 @@ window.pbBlocks = (() => {
     const first = b.getInputTargetBlock?.('THEN');
     return first ? { body: listFrom(first) } : {};
   }
+  /** A step block's sentence (phrase blocks keep it in their data). */
+  function stepSentence(b) {
+    if (b.type === 'pb_step') return b.getFieldValue('SENTENCE');
+    if (b.type === 'pb_run') return getData(b).sentence ?? b.sentence_();
+    return getData(b).sentence;
+  }
+
+  /**
+   * Folding (Dan, 2026-12-03, locked): a step block (or a run of steps) dropped on a pill becomes
+   * that pill, {{step: ...}}, giving the slot what it returns (a return phrase inside, else its
+   * last phrase). A step pill dragged out onto the board becomes a block again.
+   */
+  function foldOrUnfold(ws, dragged) {
+    if (!dragged) return;
+    if (NESTABLE.has(dragged.type)) {
+      const box = dragged.getBoundingRectangle?.();
+      if (!box) return;
+      const pill = ws.getAllBlocks(false).find((p) => {
+        if (p.type !== 'pb_pill' || dragged.getDescendants(false).includes(p)) return false;
+        const r = p.getBoundingRectangle();
+        return box.left >= r.left - 8 && box.left <= r.right && box.top >= r.top - 8 && box.top <= r.bottom;
+      });
+      if (!pill) return;
+      const steps = [];
+      for (let x = dragged; x; x = x.getNextBlock()) {
+        if (!NESTABLE.has(x.type) || x.getInputTargetBlock?.('THEN')) return;
+        const s = stepSentence(x);
+        if (!s) return;
+        steps.push(s);
+      }
+      pill.setPill_(`{{step: ${steps.join(', then ')}}}`);
+      B.Events.setGroup(true);
+      dragged.dispose(false);
+      B.Events.setGroup(false);
+      pill.getParent()?.render?.();
+      window.dispatchEvent(new CustomEvent('pb-folded', { detail: { pill: pill.id, steps } }));
+      return;
+    }
+    if (dragged.type === 'pb_pill' && !dragged.getParent()) {
+      const m = /^\{\{\s*step:\s*([\s\S]*)\}\}$/.exec(dragged.text_ || '');
+      if (!m) return;
+      const xy = dragged.getRelativeToSurfaceXY();
+      let prev = null;
+      let first = null;
+      for (const s of m[1].split(/,\s*then\s+/i)) {
+        const b = ws.newBlock('pb_step');
+        b.setFieldValue(s.trim(), 'SENTENCE');
+        b.initSvg();
+        b.render();
+        if (prev) prev.nextConnection.connect(b.previousConnection);
+        else first = b;
+        prev = b;
+      }
+      first?.moveTo?.(xy) ?? first?.moveBy(xy.x, xy.y);
+      dragged.dispose(false);
+      window.dispatchEvent(new CustomEvent('pb-unfolded', { detail: { block: first?.id } }));
+    }
+  }
+
   function enableNesting(ws) {
     ws.addChangeListener((e) => {
       if (e.type !== B.Events.BLOCK_DRAG) return;
+      if (!e.isStart) setTimeout(() => foldOrUnfold(ws, ws.getBlockById(e.blockId)), 0);
       const dragged = ws.getBlockById(e.blockId);
       const moving = new Set(dragged ? dragged.getDescendants(false).map((x) => x.id) : []);
       for (const b of ws.getAllBlocks(false)) {
@@ -2251,6 +2311,7 @@ window.pbBlocks = (() => {
   return {
     load,
     fromModel: toBlockly,
+    foldOrUnfold,
     save,
     toModel,
     getData,
