@@ -4,7 +4,7 @@ The cheapest path for an AI agent, in the order it usually pays off. Every comma
 
 ## 1. Read what the run already recorded
 
-A failed test's run record holds `diagnosis.md` (page errors with their first stack frame, failed and 4xx/5xx requests, console errors and warnings, the person's last input, the last steps) and `watch.ndjson` (every browser event, one JSON object per line, each with the step that was running). Start with the diagnosis; grep the NDJSON for the request id or the step it names.
+The `test` reply already names, for each failure, what was expected and what the page had, the sentence that failed, and close names on the page ("Did you mean ...?"). A failed test's run record holds `diagnosis.md` (page errors with their first stack frame, failed and 4xx/5xx requests, console errors and warnings (a missing favicon left out), the last input on the page, the last steps) and `watch.ndjson` (every browser event, one JSON object per line, each with the step that was running). Start with the diagnosis; grep the NDJSON for the request id or the step it names.
 
 ```
 playblocks records.list --lines
@@ -28,7 +28,7 @@ playblocks diagnose --lines
 ```
 playblocks sandbox.create fix-pay --owner agent
 playblocks sandbox.write fix-pay tests/pay.spec.ts --from /tmp/pay.spec.ts
-playblocks sandbox.run fix-pay tests/pay.spec.ts --lines
+playblocks sandbox.run fix-pay tests/pay.spec.ts --lines   # spec files after the name (or --files)
 playblocks sandbox.diff fix-pay --lines
 ```
 

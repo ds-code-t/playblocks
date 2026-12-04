@@ -1,5 +1,6 @@
 // Human and agent collaboration state: chat, questions, placements, pointing,
 // walkthroughs, recording, and shared control. One Collab per Workbench process.
+import type { Frame } from '@playwright/test';
 import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -56,7 +57,28 @@ export interface Placement {
   lost?: boolean;
   /** A "Do it for me" button on it: the Workbench does the step for the person. */
   doIt?: boolean;
+  /** The page it was placed on (no hash): drawn only there, found again there after a reload. */
+  url?: string;
 }
+
+/** An error as a person reads it: the reason, without Playwright's call log or stack. */
+export function shortError(e: Error): string {
+  const fix = (e as { fix?: string }).fix;
+  const first = e.message
+    .replace(/\u001b\[[0-9;]*m/g, '')
+    .split(/\n\s*Call log:|\n\s*=+ logs =+/)[0]
+    .split('\n')
+    .filter((l) => l.trim() && !/^\s+at /.test(l))
+    .slice(0, 3)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 300);
+  return fix ? `${first} (${fix})` : first;
+}
+
+/** A page's address without its hash, for telling pages apart. */
+const pageKey = (u: string) => u.replace(/#.*$/, '');
 
 /** An element the person picked into the palette, kept for later steps. */
 export interface PaletteItem {
@@ -344,8 +366,9 @@ export class Collab extends EventEmitter {
       );
     if (!this.attached.has(page)) {
       this.attached.add(page);
-      await page.exposeBinding('__pbToHost', (_src, msg: Record<string, unknown>) => {
-        void this.fromPage(s, msg).catch((e) => this.emit('error', e));
+      await page.exposeBinding('__pbToHost', (src, msg: Record<string, unknown>) => {
+        // A child frame's recorder says which frame it is in, so its element is looked up there.
+        void this.fromPage(s, msg, msg.frame ? src.frame : undefined).catch((e) => this.emit('error', e));
       });
       if (this.overlayOpen)
         await page.addInitScript(() => {
@@ -353,7 +376,14 @@ export class Collab extends EventEmitter {
         });
       if (existsSync(FLOATING)) await page.addInitScript({ path: FLOATING });
       await page.addInitScript(installOverlay);
-      page.on('load', () => void this.push(s).catch(() => {}));
+      page.on(
+        'load',
+        () =>
+          void this.reanchor(s)
+            .catch(() => {})
+            .then(() => this.push(s))
+            .catch(() => {}),
+      );
     }
     if (this.overlayOpen)
       await page
@@ -488,8 +518,47 @@ export class Collab extends EventEmitter {
       if (!t.page || !this.attached.has(t.page)) continue;
       await t.page.evaluate((m) => (window as any).__pbFromHost?.(m), state).catch(() => {});
       await t.page
-        .evaluate((m) => (window as any).__pbFromHost?.(m), { type: 'place', placements: this.placements })
+        .evaluate((m) => (window as any).__pbFromHost?.(m), {
+          type: 'place',
+          placements: this.placementsFor(t),
+        })
         .catch(() => {});
+      // Questions still open come back after a reload or a navigation (round 8, R8-9).
+      for (const q of this.questions.values()) {
+        const { resolve: _r, reject: _j, timer: _t, ...question } = q;
+        await t.page
+          .evaluate((m) => (window as any).__pbFromHost?.(m), { type: 'question', question })
+          .catch(() => {});
+      }
+    }
+  }
+
+  /** The placements as one page shows them: those made on another page are marked away. */
+  placementsFor(s: Session): (Placement & { away?: boolean })[] {
+    const here = s.page && !s.page.isClosed() ? pageKey(s.page.url()) : '';
+    return this.placements.map((p) => (p.url && here && p.url !== here ? { ...p, away: true } : p));
+  }
+
+  /**
+   * After a load: the placements made on this page find their elements again (the page's refs
+   * are new after a reload; R8-9: a comment stayed lost after going back to its page).
+   */
+  async reanchor(s: Session): Promise<void> {
+    if (!s.page || s.page.isClosed()) return;
+    const here = pageKey(s.page.url());
+    const mine = this.placements.filter((p) => p.ref && p.url === here && this.#ids.has(p.id));
+    if (!mine.length) return;
+    const snap = await this.sessions.snap(s).catch(() => undefined);
+    if (!snap) return;
+    for (const p of mine) {
+      try {
+        const ref = replay(snap, this.#ids.get(p.id)!).ref;
+        p.ref = ref;
+        p.lost = undefined;
+        this.#ids.set(p.id, identityOf(snap, ref));
+      } catch {
+        p.lost = true;
+      }
     }
   }
 
@@ -585,12 +654,14 @@ export class Collab extends EventEmitter {
   // ---- placements, pointing, walkthroughs ----
 
   async place(s: Session, items: Placement[], replace: boolean): Promise<Placement[]> {
+    const url = s.page && !s.page.isClosed() ? pageKey(s.page.url()) : undefined;
+    for (const p of items) if (p.ref && url && !p.url) p.url = url;
     this.placements = replace ? items : [...this.placements, ...items];
     if (replace) this.#ids.clear();
     for (const p of items) {
       if (p.ref && s.last?.nodes.some((n) => n.ref === p.ref)) this.#ids.set(p.id, identityOf(s.last, p.ref));
     }
-    await this.toPage(s, { type: 'place', placements: this.placements });
+    await this.toPage(s, { type: 'place', placements: this.placementsFor(s) });
     return this.placements;
   }
 
@@ -622,7 +693,7 @@ export class Collab extends EventEmitter {
       this.log('lost', { id, ref: p.ref });
       this.emit('event', { type: 'lost', id, ref: p.ref });
     }
-    await this.toPage(s, { type: 'place', placements: this.placements });
+    await this.toPage(s, { type: 'place', placements: this.placementsFor(s) });
   }
 
   /** Whether each placement can be seen, why not, and what it overlaps (from the page). */
@@ -643,9 +714,19 @@ export class Collab extends EventEmitter {
   }
 
   /** Map an element the overlay remembered (window.__pbRecEls[i]) to a snapshot node. */
-  async nodeOf(s: Session, index: number): Promise<{ snap: Snapshot; node: SNode } | undefined> {
+  /** Start a new recording: the steps of the last one are gone (the panel and record start). */
+  startRecording(): void {
+    this.recorded.length = 0;
+    this.recording = true;
+  }
+
+  async nodeOf(
+    s: Session,
+    index: number,
+    frame?: Frame,
+  ): Promise<{ snap: Snapshot; node: SNode } | undefined> {
     const snap = await this.sessions.snap(s);
-    const ref = await s.page!.evaluate(
+    const ref = await (frame ?? s.page!).evaluate(
       ([i, key]) =>
         (window as any)[Symbol.for(key)]?.byEl.get((window as any).__pbRecEls?.[i]) as string | undefined,
       [index, 'playblocks.refs'] as const,
@@ -658,8 +739,8 @@ export class Collab extends EventEmitter {
     return { snap, node: n?.name ? n : snap.node(ref) };
   }
 
-  async #record(s: Session, msg: Record<string, unknown>): Promise<void> {
-    let hit = await this.nodeOf(s, Number(msg.el)).catch(() => undefined);
+  async #record(s: Session, msg: Record<string, unknown>, frame?: Frame): Promise<void> {
+    let hit = await this.nodeOf(s, Number(msg.el), frame).catch(() => undefined);
     const hint = msg.hint as { role: string; name: string; tag: string } | undefined;
     if (!hit && hint?.name) {
       // The page moved on (a submit navigated): describe the element from what the page saw.
@@ -687,7 +768,7 @@ export class Collab extends EventEmitter {
 
   // ---- messages from the page ----
 
-  async fromPage(s: Session, msg: Record<string, unknown>): Promise<void> {
+  async fromPage(s: Session, msg: Record<string, unknown>, frame?: Frame): Promise<void> {
     switch (msg.type) {
       case 'ready':
         await this.push(s);
@@ -780,7 +861,8 @@ export class Collab extends EventEmitter {
         break;
       }
       case 'rec-start':
-        this.recording = true;
+        // The panel's Record button starts afresh, as the agent's record start does (R8-12).
+        this.startRecording();
         await this.push();
         break;
       case 'rec-stop':
@@ -788,15 +870,21 @@ export class Collab extends EventEmitter {
         await this.push();
         break;
       case 'rec': {
+        // A child frame's recorder always sends; it counts only while recording.
+        if (!this.recording) break;
         // One recorded action at a time, in the order the page sent them.
-        const run = this.#recQueue.then(() => this.#record(s, msg));
+        const run = this.#recQueue.then(() => this.#record(s, msg, frame));
         this.#recQueue = run.catch(() => {});
         await run;
         break;
       }
       case 'live': {
         const out = this.live
-          ? await this.live(s, String(msg.sentence)).catch((e: Error) => `failed: ${e.message}`)
+          ? await this.live(s, String(msg.sentence)).catch((e: Error) => {
+              // The person reads the reason; Playwright's call log goes to the log (R8-19d).
+              this.log('live-error', { sentence: msg.sentence, error: e.message });
+              return `failed: ${shortError(e)}`;
+            })
           : 'live steps are not available';
         await this.say('agent', out);
         break;

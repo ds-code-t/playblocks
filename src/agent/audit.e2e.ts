@@ -20,21 +20,25 @@ test('audit a page: scores, metrics, what to fix, and the report', { timeout: 12
   const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
   const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n' });
   const agent = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd: dir, env: {} });
-  t.after(() => agent('host', 'stop'));
-  assert.ok((await agent('open', url)).ok);
-  const e = await agent('audit', '--categories', 'accessibility,seo');
-  assert.ok(e.ok, JSON.stringify(e.err));
-  const r = e.items![0] as {
-    scores: Record<string, number>;
-    fix: { category: string; title: string }[];
-    report: string;
-  };
-  assert.deepEqual(Object.keys(r.scores).sort(), ['accessibility', 'seo']);
-  assert.ok(
-    r.fix.some((f) => /alt/i.test(f.title)),
-    JSON.stringify(r.fix),
-  );
-  assert.ok(existsSync(join(dir, r.report)));
-  const rep = await agent('audit', 'report', r.report);
-  assert.ok(rep.ok && /Lighthouse/.test((rep.items![0] as { html: string }).html));
+  try {
+    assert.ok((await agent('open', url)).ok);
+    const e = await agent('audit', '--categories', 'accessibility,seo');
+    assert.ok(e.ok, JSON.stringify(e.err));
+    const r = e.items![0] as {
+      scores: Record<string, number>;
+      fix: { category: string; title: string }[];
+      report: string;
+    };
+    assert.deepEqual(Object.keys(r.scores).sort(), ['accessibility', 'seo']);
+    assert.ok(
+      r.fix.some((f) => /alt/i.test(f.title)),
+      JSON.stringify(r.fix),
+    );
+    assert.ok(existsSync(join(dir, r.report)));
+    const rep = await agent('audit', 'report', r.report);
+    assert.ok(rep.ok && /Lighthouse/.test((rep.items![0] as { html: string }).html));
+  } finally {
+    // Before the testkit removes the folder (R8-8).
+    await agent('host', 'stop');
+  }
 });

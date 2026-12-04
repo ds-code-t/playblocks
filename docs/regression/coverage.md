@@ -19,19 +19,19 @@ Phrase forms tested: 69 of 69. Operations tested: 179 of 179. Settings tested: 9
 | `back` (go back) | 1 |  |  |  |
 | `forward` (go forward) | 2 |  |  |  |
 | `reload` (reload the page) | 1 |  |  |  |
-| `click` (click the "Save" Button) | 26 | 17 | 7 |  |
+| `click` (click the "Save" Button) | 27 | 17 | 7 |  |
 | `dblclick` (double click the "Row 1" Cell) | 1 |  |  |  |
 | `rightclick` (right click the "File" Link) | 1 |  |  |  |
 | `hover` (hover over the "Menu" Button) | 3 |  |  |  |
 | `enter` (enter "text" into the "Name" Textbox) | 15 | 15 | 2 |  |
 | `paste` (paste "a long text" into the "Notes" Textbox) | 1 |  |  |  |
-| `type` (type "hello") | 4 |  | 1 |  |
+| `type` (type "hello") | 5 |  | 1 |  |
 | `overwrite` (overwrite the "Name" Textbox with "text") | 2 |  |  |  |
 | `clear` (clear the "Name" Textbox) | 1 |  |  |  |
 | `select` (select "Large" from the "Size" Dropdown) | 6 |  |  |  |
 | `check` (check the "Agree" Checkbox) | 4 | 1 |  |  |
 | `uncheck` (uncheck the "Agree" Checkbox) | 1 |  |  |  |
-| `press` (press "Enter") | 4 |  | 1 |  |
+| `press` (press "Enter") | 5 |  | 1 |  |
 | `scroll` (scroll down by 600) | 1 |  |  |  |
 | `drag` (drag the "Card 1" Item to the "Done" Region) | 4 |  |  |  |
 | `attach` (attach "file.pdf" to the "Upload" Button) | 3 |  |  |  |
@@ -39,12 +39,12 @@ Phrase forms tested: 69 of 69. Operations tested: 179 of 179. Settings tested: 9
 | `switch:tab` (switch to the new Tab) | 4 |  |  |  |
 | `close:tab` (close the Tab) | 2 |  |  |  |
 | `dialog` (accept the next Dialog) | 3 | 1 |  |  |
-| `open:app` (open the "Notepad" App) | 2 |  | 1 |  |
+| `open:app` (open the "Notepad" App) | 3 |  | 1 |  |
 | `frozen` (check the frozen page "Receipt" at least 70% alike) | 1 |  |  |  |
 | `browser:set` (set the browser's "Screen size" to "375x812") | 1 |  |  |  |
 | `context` (in the "Orders" Table, click the 2nd "View" Link) | 5 |  |  |  |
 | `run` (run "checkout.payByCard") | 4 | 2 | 1 |  |
-| `assert:visible` (ensure the "Save" Button is visible) | 25 | 2 | 3 |  |
+| `assert:visible` (ensure the "Save" Button is visible) | 26 | 2 | 3 |  |
 | `save` (save the "Total" Text as "total") | 28 | 13 | 1 |  |
 | `mouse:up` (release the mouse on the "Bin" Region) | 1 |  |  |  |
 | `mouse:move` (move the mouse by 40, 0) | 1 |  |  |  |
@@ -61,20 +61,20 @@ Phrase forms tested: 69 of 69. Operations tested: 179 of 179. Settings tested: 9
 | `switch:app:app` (switch to the desktop) | 1 |  |  |  |
 | `context:app` (in the "Calculator" App, click the "Seven" Button) | 1 |  |  |  |
 | `click:app` (click the "Seven" Button in the "Calculator" App) | 1 |  |  |  |
-| `close:app` (close the App) | 2 |  | 1 |  |
+| `close:app` (close the App) | 3 |  | 1 |  |
 | `if` (if the "Accept cookies" Button is visible, click it) | 5 |  |  |  |
 | `elseif` (if the "Plan" Text has text "Pro", click the "Upgrade" Link, else if {{trial}}, click the "Extend" Link, else click the "Buy" Button) | 1 |  |  |  |
 | `else` (if the "Plan" Text has text "Pro", click the "Upgrade" Link, else if {{trial}}, click the "Extend" Link, else click the "Buy" Button) | 2 |  |  |  |
 | `assert:contains` (verify the "Total" Text contains "12") | 1 |  |  |  |
 | `assert:text` (ensure the "Total" Text has text "$12.50") | 4 |  |  |  |
-| `assert:value` (ensure the "Name" Textbox has value "Ada") | 11 | 2 | 2 |  |
+| `assert:value` (ensure the "Name" Textbox has value "Ada") | 12 | 2 | 2 |  |
 | `assert:expanded` (ensure the "Panel" Button is expanded) | 2 |  |  |  |
 | `assert:exists` (ensure the "Draft" Text exists) | 1 | 1 |  |  |
 | `assert:title` (ensure the title is "Shop") | 4 | 2 |  |  |
 | `assert:url` (verify the URL contains "/cart") | 2 |  |  |  |
 | `assert:count` (ensure the number of Rows in the "Orders" Table is 3) | 3 | 1 |  |  |
 | `assert:none` (ensure there is no "Error" Text) | 2 |  |  |  |
-| `assert:compare` (ensure "{{total}}" equals "12.50") | 14 | 3 | 1 |  |
+| `assert:compare` (ensure "{{total}}" equals "12.50") | 15 | 3 | 1 |  |
 | `assert:dialog` (ensure the Dialog says "Saved") | 2 |  |  |  |
 | `save:count` (save the number of Rows in the "Orders" Table as "rows") | 2 |  |  |  |
 
@@ -82,15 +82,15 @@ Phrase forms tested: 69 of 69. Operations tested: 179 of 179. Settings tested: 9
 
 | operation | consumer | Workbench | other | note |
 |---|---|---|---|---|
-| `act` | 2 | 6 | 7 |  |
+| `act` | 2 | 6 | 8 |  |
 | `agents.guide` |  |  | 3 |  |
-| `ask` |  | 4 |  |  |
+| `ask` |  | 6 |  |  |
 | `audit` | 2 | 3 | 1 |  |
 | `audit.report` |  | 2 |  |  |
 | `blocks.list` |  | 1 |  |  |
 | `blocks.write` |  | 1 |  |  |
 | `bookmark` |  | 1 |  |  |
-| `call` | 4 | 20 | 9 |  |
+| `call` | 4 | 22 | 9 |  |
 | `calls.list` |  |  | 1 |  |
 | `capture.screen` |  |  | 1 |  |
 | `categories.list` |  | 1 |  |  |
@@ -128,10 +128,10 @@ Phrase forms tested: 69 of 69. Operations tested: 179 of 179. Settings tested: 9
 | `diagnose` |  |  | 1 |  |
 | `doctor` |  |  | 2 |  |
 | `entities` | 2 |  | 8 |  |
-| `eval` |  | 4 | 1 |  |
-| `events.wait` |  | 3 | 1 |  |
+| `eval` |  | 5 | 1 |  |
+| `events.wait` |  | 4 | 1 |  |
 | `fields.suggest` |  | 1 |  |  |
-| `find` | 2 | 21 | 20 |  |
+| `find` | 2 | 23 | 21 |  |
 | `find.explain` |  | 2 |  |  |
 | `flows.map` |  | 1 |  |  |
 | `flows.tests` |  | 2 |  |  |
@@ -140,11 +140,11 @@ Phrase forms tested: 69 of 69. Operations tested: 179 of 179. Settings tested: 9
 | `frozen.steps` |  | 1 |  |  |
 | `guide.catalog` |  |  | 1 |  |
 | `guide.clear` |  | 2 |  |  |
-| `guide.list` |  | 2 |  |  |
-| `guide.place` |  | 4 |  |  |
+| `guide.list` |  | 3 |  |  |
+| `guide.place` |  | 6 |  |  |
 | `guide.walkthrough` |  | 4 |  |  |
 | `host.serve` |  | 1 |  |  |
-| `host.stop` |  | 3 | 1 |  |
+| `host.stop` |  | 3 | 3 |  |
 | `init` | 1 | 2 | 7 |  |
 | `keys.explain` |  | 1 |  |  |
 | `keys.list` |  | 2 |  |  |
@@ -164,7 +164,7 @@ Phrase forms tested: 69 of 69. Operations tested: 179 of 179. Settings tested: 9
 | `make.values` |  | 1 |  |  |
 | `mcp` |  | 2 | 4 |  |
 | `network` | 1 | 2 | 2 |  |
-| `open` | 11 | 29 | 16 |  |
+| `open` | 12 | 31 | 16 |  |
 | `ops` |  | 6 | 8 |  |
 | `overlap` |  |  | 1 |  |
 | `overlay.inject` |  | 3 |  |  |
@@ -173,7 +173,7 @@ Phrase forms tested: 69 of 69. Operations tested: 179 of 179. Settings tested: 9
 | `palette.add` |  | 1 |  |  |
 | `palette.clear` |  | 1 |  |  |
 | `palette.list` |  | 1 |  |  |
-| `parse` | 2 | 16 | 27 |  |
+| `parse` | 2 | 17 | 28 |  |
 | `pause.resume` |  | 1 |  |  |
 | `pause.state` |  | 1 |  |  |
 | `phrases` | 3 | 6 | 3 |  |
@@ -184,8 +184,8 @@ Phrase forms tested: 69 of 69. Operations tested: 179 of 179. Settings tested: 9
 | `prefs.set` |  | 1 |  |  |
 | `projects.list` |  | 1 |  |  |
 | `record.list` |  | 1 |  |  |
-| `record.start` |  | 3 |  |  |
-| `record.stop` |  | 3 |  |  |
+| `record.start` |  | 4 |  |  |
+| `record.stop` |  | 4 |  |  |
 | `records.branch` |  |  | 1 |  |
 | `records.diagnosis` |  | 1 | 1 |  |
 | `records.entities` |  |  | 1 |  |
@@ -198,7 +198,7 @@ Phrase forms tested: 69 of 69. Operations tested: 179 of 179. Settings tested: 9
 | `records.rerun-cleanup` |  |  | 2 |  |
 | `reserved.list` |  | 1 |  |  |
 | `resolve` | 29 | 4 | 12 |  |
-| `reveal` |  | 2 | 3 |  |
+| `reveal` |  | 2 | 4 |  |
 | `run` | 23 | 29 | 32 |  |
 | `runs.attachment` |  | 1 |  |  |
 | `runs.log` |  | 2 |  |  |
@@ -222,7 +222,7 @@ Phrase forms tested: 69 of 69. Operations tested: 179 of 179. Settings tested: 9
 | `services.init` | 1 |  | 1 |  |
 | `services.list` |  |  | 1 |  |
 | `session.list` |  | 1 |  |  |
-| `session.start` |  | 8 | 4 |  |
+| `session.start` |  | 9 | 4 |  |
 | `session.stop` |  |  | 4 |  |
 | `settings.set` |  | 1 |  |  |
 | `settings.show` |  | 1 |  |  |
@@ -232,16 +232,16 @@ Phrase forms tested: 69 of 69. Operations tested: 179 of 179. Settings tested: 9
 | `snapshot.query` |  |  | 1 |  |
 | `snapshot.replay` |  |  | 1 |  |
 | `spec.emit` |  | 1 |  |  |
-| `spec.list` |  | 2 |  |  |
+| `spec.list` |  | 3 |  |  |
 | `spec.open` |  | 2 |  |  |
 | `spec.parse` |  | 1 |  |  |
 | `spec.save` |  | 3 |  |  |
-| `step` | 25 | 32 | 18 |  |
+| `step` | 25 | 33 | 18 |  |
 | `suite.list` |  | 1 |  |  |
 | `suite.run` |  | 1 |  |  |
 | `suite.show` |  |  | 1 |  |
 | `template.check` |  | 1 |  |  |
-| `test` | 50 | 48 | 67 |  |
+| `test` | 51 | 50 | 69 |  |
 | `triage` |  |  | 3 |  |
 | `trial.init` |  |  | 2 |  |
 | `trial.list` |  |  | 1 |  |
@@ -249,8 +249,8 @@ Phrase forms tested: 69 of 69. Operations tested: 179 of 179. Settings tested: 9
 | `trial.start` |  |  | 2 |  |
 | `trial.stop` |  |  | 1 |  |
 | `vitals` |  |  | 1 |  |
-| `wait` | 9 | 14 | 8 |  |
-| `watch` |  | 1 | 1 |  |
+| `wait` | 9 | 15 | 8 |  |
+| `watch` |  | 1 | 2 |  |
 | `wb.dashboard` |  | 1 |  |  |
 | `wb.done` |  | 1 |  |  |
 | `wb.open` |  | 1 |  |  |
@@ -259,7 +259,7 @@ Phrase forms tested: 69 of 69. Operations tested: 179 of 179. Settings tested: 9
 | `wb.select` |  | 1 |  |  |
 | `wb.state` |  | 1 |  |  |
 | `wb.view` |  | 1 |  |  |
-| `workbench` |  | 3 | 5 |  |
+| `workbench` |  | 3 | 6 |  |
 | `xref` |  |  | 1 |  |
 
 ## Settings

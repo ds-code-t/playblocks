@@ -49,6 +49,79 @@ export function installOverlay(): void {
     if (msg?.type === 'rec' && typeof msg.el === 'number') msg.hint = hintOf(w.__pbRecEls?.[msg.el]);
     return w.__pbToHost?.(msg);
   };
+  // Passwords, card numbers, security codes, and one-time codes are never recorded.
+  // The same text as src/driver/secret.ts (in-page code cannot import it; a test checks they match).
+  const isSecretField = (el: any): boolean => {
+    if (!el || el.nodeType !== 1) return false;
+    const attr = (n: string) => (el.getAttribute(n) || '').toLowerCase();
+    if (attr('type') === 'password') return true;
+    if (/\b(cc-[a-z-]+|one-time-code|current-password|new-password)\b/.test(attr('autocomplete')))
+      return true;
+    const hint = [attr('name'), el.id || '', attr('aria-label'), attr('placeholder')].join(' ');
+    if (
+      /pass(word|code|phrase)?\b|secret|token|card.?(number|no\b)|cc.?num|\bcvv|\bcvc|\bssn\b|security.?code|\botp\b|one.?time|verification.?code|\bpin\b/i.test(
+        hint,
+      )
+    )
+      return true;
+    return attr('inputmode') === 'numeric' && /code/i.test(hint);
+  };
+  const secret = (el: Element) => isSecretField(el);
+  // A child frame gets no panel (round 8, R8-3: a second bar was drawn inside iframes), only the
+  // recorder: the person's clicks, changes and keys there are sent up as recorded actions, and the
+  // Workbench keeps them only while it records (R8-12). The element is looked up in this frame.
+  if (window !== window.top) {
+    const agentActing = () => {
+      try {
+        return !!w.__pbAgentActing || !!(window.top as any).__pbAgentActing;
+      } catch {
+        return !!w.__pbAgentActing;
+      }
+    };
+    const els: Element[] = [];
+    w.__pbRecEls = els;
+    const keep = (el: Element) => els.push(el) - 1;
+    const FRAME_CLICKABLE =
+      'a[href], button, summary, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="option"], [onclick]';
+    document.addEventListener(
+      'click',
+      (e) => {
+        if (!e.isTrusted || agentActing()) return;
+        const hit = (e.target as Element).closest?.(FRAME_CLICKABLE);
+        if (hit) send({ type: 'rec', action: 'click', el: keep(hit), frame: true });
+      },
+      true,
+    );
+    document.addEventListener(
+      'change',
+      (e) => {
+        if (!e.isTrusted || agentActing()) return;
+        const el = e.target as HTMLInputElement;
+        const tag = el.tagName.toLowerCase();
+        if (tag === 'select')
+          send({
+            type: 'rec',
+            action: 'select',
+            el: keep(el),
+            value: (el as unknown as HTMLSelectElement).selectedOptions[0]?.textContent?.trim(),
+            frame: true,
+          });
+        else if (el.type === 'checkbox' || el.type === 'radio')
+          send({ type: 'rec', action: el.checked ? 'check' : 'uncheck', el: keep(el), frame: true });
+        else
+          send({
+            type: 'rec',
+            action: 'fill',
+            el: keep(el),
+            value: secret(el) ? '{{secret:value}}' : el.value,
+            frame: true,
+          });
+      },
+      true,
+    );
+    w.__pbOverlay = { frame: true };
+    return;
+  }
   const host = document.createElement('div');
   host.setAttribute('data-pb-overlay', '');
   host.style.cssText =
@@ -110,7 +183,8 @@ export function installOverlay(): void {
     .arrow { font-size: 28px; color: #e5484d; }
     .dim { background: rgba(10,15,30,.55); }
     .num { width: 24px; height: 24px; border-radius: 12px; background: #e5484d; color: #fff; text-align: center; line-height: 24px; font-weight: 700; }
-    .comment { background: #fffdf0; border: 1px solid #e2c766; border-radius: 8px; padding: 6px 8px; max-width: 240px; box-shadow: 0 4px 12px rgba(0,0,0,.12); pointer-events: auto; }
+    .comment { background: #fffdf0; border: 1px solid #e2c766; border-radius: 8px; padding: 6px 8px; max-width: 240px; box-shadow: 0 4px 12px rgba(0,0,0,.12); pointer-events: none; }
+    .comment button { pointer-events: auto; }
     .lens { border: 3px solid #2f5bd3; border-radius: 50%; overflow: hidden; background: #fff; }
     .checklist { position: fixed; left: 16px; bottom: 16px; width: 260px; background: #fff; border: 1px solid #ccd3e0; border-radius: 10px; padding: 8px 10px; pointer-events: auto; box-shadow: 0 8px 24px rgba(20,30,60,.18); }
     .shield { position: fixed; inset: 0; pointer-events: none; outline: 4px solid rgba(47,91,211,.5); outline-offset: -4px; }
@@ -252,24 +326,6 @@ export function installOverlay(): void {
     walkTarget: '' as string,
     walkAction: '' as string,
   };
-  // Passwords, card numbers, security codes, and one-time codes are never recorded.
-  // The same text as src/driver/secret.ts (in-page code cannot import it; a test checks they match).
-  const isSecretField = (el: any): boolean => {
-    if (!el || el.nodeType !== 1) return false;
-    const attr = (n: string) => (el.getAttribute(n) || '').toLowerCase();
-    if (attr('type') === 'password') return true;
-    if (/\b(cc-[a-z-]+|one-time-code|current-password|new-password)\b/.test(attr('autocomplete')))
-      return true;
-    const hint = [attr('name'), el.id || '', attr('aria-label'), attr('placeholder')].join(' ');
-    if (
-      /pass(word|code|phrase)?\b|secret|token|card.?(number|no\b)|cc.?num|\bcvv|\bcvc|\bssn\b|security.?code|\botp\b|one.?time|verification.?code|\bpin\b/i.test(
-        hint,
-      )
-    )
-      return true;
-    return attr('inputmode') === 'numeric' && /code/i.test(hint);
-  };
-  const secret = (el: Element) => isSecretField(el);
 
   // Typing in the panel never reaches the page's own shortcuts, and pointing, clicking,
   // scrolling or focusing PlayBlocks' own UI never reaches the page's handlers either (a page's
@@ -346,7 +402,21 @@ export function installOverlay(): void {
     panel.classList.toggle('min');
     $('pb-log').scrollTop = 1e9; // a hidden log could not scroll; show the latest now
     markRead();
+    refit();
   };
+  // An open panel fits on screen whole, so its composer and resize corner can be reached, however
+  // far its bar was dragged while closed (round 8, R8-19b). Checked on opening and on resizing.
+  const refit = () => {
+    if (!panel.style.left || panel.classList.contains('popped') || panel.classList.contains('min')) return;
+    const r = panel.getBoundingClientRect();
+    const x = Math.min(Math.max(0, r.left), Math.max(0, innerWidth - r.width));
+    const y = Math.min(Math.max(0, r.top), Math.max(0, innerHeight - r.height));
+    if (Math.round(x) !== Math.round(r.left) || Math.round(y) !== Math.round(r.top)) {
+      panel.style.left = `${Math.round(x)}px`;
+      panel.style.top = `${Math.round(y)}px`;
+    }
+  };
+  window.addEventListener('resize', () => refit());
   // ---- moving, sizing and popping out the panel (Phase 36) ----
   // Dragged by its title bar (a press that does not move toggles it), resized from its corner;
   // both are kept for the session.
@@ -650,11 +720,24 @@ export function installOverlay(): void {
   let magDrag: { id: number; dx: number; dy: number } | null = null;
   reticle.addEventListener('pointerdown', (e) => {
     const pe = e as PointerEvent;
+    // No text selection or native drag, which would cancel the capture mid-drag.
+    pe.preventDefault();
     magDrag = { id: pe.pointerId, dx: magAt.x - pe.clientX, dy: magAt.y - pe.clientY };
     try {
       reticle.setPointerCapture(pe.pointerId);
     } catch {}
   });
+  // A fast drag can outrun the reticle: the window follows the same pointer too (R8-19c).
+  const followMag = (e: Event) => {
+    const pe = e as PointerEvent;
+    if (!magDrag || pe.pointerId !== magDrag.id) return;
+    magAt.x = pe.clientX + magDrag.dx;
+    magAt.y = pe.clientY + magDrag.dy;
+    layoutMag();
+    askZoom();
+  };
+  window.addEventListener('pointermove', followMag, true);
+  window.addEventListener('pointerup', () => endMag(), true);
   reticle.addEventListener('pointermove', (e) => {
     const pe = e as PointerEvent;
     if (!magDrag || pe.pointerId !== magDrag.id) return;
@@ -700,9 +783,54 @@ export function installOverlay(): void {
 
   // ---- placements that follow their elements, redrawn only on change ----
   const reported = new Set<string>();
+  // A ref from a child frame (f1n3) lives in that frame's own registry (round 8, R8-13).
+  const findRef = (win: Window, ref: string, depth = 0): Element | undefined => {
+    try {
+      const el = (win as any)[Symbol.for('playblocks.refs')]?.byRef.get(ref);
+      if (el) return el;
+      if (depth > 4) return undefined;
+      for (const f of Array.from(win.document.querySelectorAll('iframe, frame'))) {
+        const cw = (f as HTMLIFrameElement).contentWindow;
+        const x = cw && findRef(cw, ref, depth + 1);
+        if (x) return x;
+      }
+    } catch {
+      // another origin: not reachable from here
+    }
+    return undefined;
+  };
   const target = (ref?: string) => {
-    const el = ref ? refs()?.byRef.get(ref) : undefined;
+    const el = ref
+      ? (refs()?.byRef.get(ref) ?? (/^f\d/.test(ref) ? findRef(window, ref) : undefined))
+      : undefined;
     return el?.isConnected ? el : undefined;
+  };
+  /** An element's box in the top page's viewport, through any frames it is in. */
+  const rectOf = (el: Element): DOMRect => {
+    const r = el.getBoundingClientRect();
+    let x = r.left;
+    let y = r.top;
+    let win: Window | null = el.ownerDocument.defaultView;
+    while (win && win !== window) {
+      const fe = win.frameElement as HTMLElement | null;
+      if (!fe) break;
+      const fr = fe.getBoundingClientRect();
+      x += fr.left + fe.clientLeft;
+      y += fr.top + fe.clientTop;
+      win = fe.ownerDocument.defaultView;
+    }
+    return new DOMRect(x, y, r.width, r.height);
+  };
+  /** Whether a holds b, across shadow roots and frames (contains() stops at both; R8-13). */
+  const holds = (a: Node, b: Node | null): boolean => {
+    for (let n: Node | null = b; n; ) {
+      if (n === a) return true;
+      if (n.parentNode) n = n.parentNode;
+      else if (n instanceof ShadowRoot || (n as ShadowRoot).host) n = (n as ShadowRoot).host;
+      else if (n.nodeType === 9) n = ((n as Document).defaultView?.frameElement as Node | null) ?? null;
+      else n = null;
+    }
+    return false;
   };
   let lastKey = '';
   const drawn = new Map<string, HTMLElement[]>();
@@ -730,7 +858,7 @@ export function installOverlay(): void {
         observed.add(el);
         sizes.observe(el);
       }
-      const r = el.getBoundingClientRect();
+      const r = rectOf(el);
       rects.set(p.id, r);
       parts.push(`${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`);
     }
@@ -947,6 +1075,11 @@ export function installOverlay(): void {
     'keyup',
     'input',
     'wheel',
+    // Text that arrives without keys: IME and dictation, paste, drag and drop (round 8, R8-6).
+    'beforeinput',
+    'paste',
+    'drop',
+    'compositionstart',
   ]) {
     window.addEventListener(
       type,
@@ -1100,6 +1233,8 @@ export function installOverlay(): void {
         break;
       case 'question': {
         const q = msg.question;
+        // Open questions are sent again after a reload or a navigation: one card each (R8-9).
+        if (panel.querySelector(`[data-q="${q.id}"]`)) break;
         const body: Node[] =
           q.choices?.length > 0
             ? q.choices.map((c: string) =>
@@ -1129,11 +1264,14 @@ export function installOverlay(): void {
         if (!mag.hidden) showZoom(String(msg.data));
         break;
       case 'docked':
-        // The chat window was put back (its button, or closing it): the panel returns.
-        if (panel.classList.contains('away')) dockHere();
+        // The chat window was put back (its button, or closing it): the panel returns, also from
+        // a Picture-in-Picture window (round 8, R8-10).
+        if (pip || panel.classList.contains('away')) dockHere();
         break;
       case 'place':
-        state.placements = msg.placements;
+        // A placement made on another page is not drawn here (R8-9: a label re-anchored itself
+        // to whatever had the same ref on the next page).
+        state.placements = (msg.placements as { away?: boolean }[]).filter((p) => !p.away) as never;
         renderPlacements(true);
         break;
       case 'walk':
@@ -1198,7 +1336,7 @@ export function installOverlay(): void {
       if (p.kind === 'checklist') return { ...r, visible: true };
       const el = target(p.ref);
       if (!el) return { ...r, visible: false, why: 'gone' };
-      const b = el.getBoundingClientRect();
+      const b = rectOf(el);
       if (b.width === 0 || b.height === 0) return { ...r, visible: false, why: 'hidden' };
       if (b.bottom <= 0 || b.right <= 0 || b.top >= innerHeight || b.left >= innerWidth)
         return { ...r, visible: false, why: 'offscreen' };
@@ -1212,12 +1350,32 @@ export function installOverlay(): void {
           r.why = 'covered';
           r.by = inner.closest('#pb-panel') ? 'PlayBlocks panel' : 'PlayBlocks placement';
         }
-      } else if (top && top !== el && !el.contains(top) && !top.contains(el)) {
+      } else if (top && top !== el && !holds(el, top) && !holds(top, el)) {
         r.visible = false;
         r.why = 'covered';
         r.by = nameOf(top);
       }
       if (r.visible === undefined) r.visible = true;
+      // A comment card lets clicks through to the page, except on its own buttons; say which of
+      // the page's controls it sits over (round 8, R8-11).
+      if (p.kind === 'comment') {
+        const covers = new Set<string>();
+        for (const c of boxes(p.id))
+          for (const [fx, fy] of [
+            [0.1, 0.2],
+            [0.5, 0.5],
+            [0.9, 0.2],
+            [0.1, 0.8],
+            [0.9, 0.8],
+          ]) {
+            const under = document
+              .elementsFromPoint(c.left + c.width * fx, c.top + c.height * fy)
+              .find((e) => e !== host && !host.contains(e));
+            const ctl = under?.closest(CLICKABLE);
+            if (ctl && ctl !== el && !holds(ctl, el) && !holds(el, ctl)) covers.add(nameOf(ctl));
+          }
+        if (covers.size) r.covers = [...covers];
+      }
       if (p.kind !== 'spotlight') {
         const mine = boxes(p.id);
         const over = solid

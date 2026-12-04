@@ -1826,8 +1826,7 @@ export const recordStart = defineOp({
   params: { ...sessionParam },
   async run(i: { session?: string }, ctx) {
     const { c } = await sessionWithOverlay(ctx, i.session);
-    c.recorded.length = 0;
-    c.recording = true;
+    c.startRecording();
     await c.push();
     return { recording: true };
   },

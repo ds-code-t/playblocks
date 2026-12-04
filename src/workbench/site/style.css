@@ -601,7 +601,8 @@ ul.places {
   position: absolute;
   right: 0.6rem;
   top: 3.2rem;
-  z-index: 6;
+  /* Above Blockly's toolbox flyout (z-index 20) and its scrollbars, below its dropdowns (round 8, R8-7). */
+  z-index: 40;
   background: var(--raised);
   border: 1px solid var(--line);
   border-radius: 0.4rem;
@@ -670,7 +671,7 @@ table.grid td button {
   top: 3.2rem;
   bottom: 0.6rem;
   width: min(60rem, 60vw);
-  z-index: 7;
+  z-index: 41;
   background: var(--raised);
   border: 1px solid var(--line);
   border-radius: 0.4rem;
