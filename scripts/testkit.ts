@@ -10,12 +10,13 @@ import {
   readdirSync,
   rmdirSync,
   rmSync,
+  statSync,
   symlinkSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 
 export const REPO = resolve(import.meta.dirname, '..');
 
@@ -136,4 +137,45 @@ export function freshProject(t: Cleanup, files: Record<string, string>): string 
     writeFileSync(join(dir, name), text);
   }
   return dir;
+}
+
+/** A folder's text files by relative path (with /), leaving out dependencies, results and dot files. */
+export function readTree(dir: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const walk = (d: string) => {
+    for (const n of readdirSync(d)) {
+      if (n === 'node_modules' || n.startsWith('.') || n === 'playblocks-results' || n === 'test-results')
+        continue;
+      const p = join(d, n);
+      if (statSync(p).isDirectory()) walk(p);
+      else out[relative(dir, p).replaceAll('\\', '/')] = readFileSync(p, 'utf8');
+    }
+  };
+  walk(dir);
+  return out;
+}
+
+/**
+ * Where a long test's time goes, in the log: the phase's time and, from Playwright's JSON report,
+ * the slowest tests (round 9: to see what grew on the Windows runner).
+ */
+export function logTimings(label: string, t0: number, report?: string): void {
+  const lines = [`timing: ${label} ${Math.round((Date.now() - t0) / 100) / 10}s`];
+  try {
+    const rows: { t: string; ms: number }[] = [];
+    type Suite = {
+      specs?: { file: string; title: string; tests?: { results?: { duration?: number }[] }[] }[];
+      suites?: Suite[];
+    };
+    const walk = (s: Suite) => {
+      for (const sp of s.specs ?? [])
+        for (const t of sp.tests ?? [])
+          for (const r of t.results ?? []) rows.push({ t: `${sp.file} ${sp.title}`, ms: r.duration ?? 0 });
+      for (const c of s.suites ?? []) walk(c);
+    };
+    if (report) for (const s of (JSON.parse(readFileSync(report, 'utf8')) as Suite).suites ?? []) walk(s);
+    for (const r of rows.sort((a, b) => b.ms - a.ms).slice(0, 10))
+      lines.push(`  ${Math.round(r.ms / 100) / 10}s ${r.t}`);
+  } catch {}
+  console.log(lines.join('\n'));
 }
