@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The frozen-page check as a sentence (`check the frozen page "X" at least N% alike`) and "Check this page here" in picture mode. The demo project gains test 39.
+
 - Profiles: the Workbench's Profiles panel over the config's Playwright projects (`projects.list`), with one's own preferences for Workbench runs (`prefs.get`, `prefs.set`); `test` takes several projects (`--project a,b`), `baseUrl` and `pace`.
 
 - The browser's properties and storage (Phase 55): emulation with `set the browser's "..." to "..."`, properties fixed at open (`open a new Browser ... with "Device" "iPhone 13"`), cookies and local and session storage (set, save, clear, and `$BROWSER.cookies` and friends). The demo project gains test 38.

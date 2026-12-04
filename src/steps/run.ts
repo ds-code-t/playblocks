@@ -81,7 +81,7 @@ import {
   storedFacts,
 } from './browserprops.ts';
 import { inScreen, screenElement } from './screen.ts';
-import { freezeForStep } from './frozen.ts';
+import { checkPage, freezeForStep } from './frozen.ts';
 import { maybePause } from './breakpoints.ts';
 import './convert.ts';
 import { watchPage, watchStep } from './watching.ts';
@@ -2177,6 +2177,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         'E_UNSUPPORTED',
         `"open the ... App" needs a desktop session; the browser driver cannot open apps`,
       );
+    case 'frozen':
+      return checkPage(text(a.value ?? ''), a.closeness !== undefined ? { closeness: a.closeness } : {});
     case 'browser': {
       // The browser's properties and storage (Dan, 2026-12-03, locked).
       const s = ctx.session ?? focusedBrowser(ctx.ti);

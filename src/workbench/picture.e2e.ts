@@ -104,7 +104,14 @@ test('picture mode shows the saved page of each step; the Run view shows a run',
       document.querySelector('#status')!.textContent ?? '',
     ),
   );
-  assert.equal(await count(), before + 2);
+  await frame.locator('h1').click({ button: 'right' });
+  await page.click('#pic-checkpage');
+  await page.waitForFunction(() =>
+    /Added: check the frozen page ".*" at least 70% alike/.test(
+      document.querySelector('#status')!.textContent ?? '',
+    ),
+  );
+  assert.equal(await count(), before + 3);
 
   // The flip-book plays the steps, then stops.
   await page.click('#pic-flip');

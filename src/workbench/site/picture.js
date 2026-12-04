@@ -337,6 +337,20 @@
           menu.hidden = true;
           addStep(s);
         };
+        // The frozen-page check (explicit, never automatic): this page by meaning, 70% alike by default.
+        $('#pic-checkpage').onclick = () => {
+          menu.hidden = true;
+          const title =
+            clean(doc.title) ||
+            (() => {
+              try {
+                return new URL(doc.documentElement.dataset.pbFrozen || '').pathname;
+              } catch {
+                return 'page';
+              }
+            })();
+          addStep(`check the frozen page ${quote(title)} at least 70% alike`);
+        };
       },
       true,
     );

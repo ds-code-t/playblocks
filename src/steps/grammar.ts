@@ -49,6 +49,7 @@ export type Verb =
   | 'clock'
   | 'passkey'
   | 'browser'
+  | 'frozen'
   | 'download'
   | 'end'
   | 'forget'
@@ -121,6 +122,8 @@ export interface StepAction {
   store?: 'cookie' | 'local' | 'session';
   site?: string;
   props?: [string, string][];
+  /** check the frozen page "Receipt" [at least 70% alike]: closeness from 0 to 1. */
+  closeness?: number;
   /** A value compared with each of a list: 5 is greater than (6, 5, or 4). */
   valueList?: { by: 'and' | 'or'; values: string[] };
   /** How a value condition is read: is true (the false-values rule, default), is false, has a value, has no value. */
@@ -541,6 +544,13 @@ export const VERBS: VerbSig[] = [
     slots: [{ slot: 'app', name: 'value' }, { joiner: 'App' }],
     drivers: ['desktop'],
     example: 'open the "Notepad" App',
+  },
+  {
+    verb: 'frozen',
+    words: ['check the frozen page'],
+    slots: [{ slot: 'text', name: 'value' }],
+    drivers: ['browser'],
+    example: 'check the frozen page "Receipt" at least 70% alike',
   },
   {
     verb: 'browser',
@@ -1600,6 +1610,14 @@ function parseAction(raw: string): StepAction {
       ...(props.length ? { props } : {}),
     };
   }
+  // The frozen-page check as a sentence (Dan, 2026-12-03, locked): explicit, never automatic.
+  if (
+    (m = new RegExp(
+      `^check\\s+the\\s+frozen\\s+page\\s+${QV}(?:\\s+(?:at\\s+least\\s+)?(\\d+(?:\\.\\d+)?)\\s*%\\s+alike)?$`,
+      'i',
+    ).exec(s))
+  )
+    return { verb: 'frozen', value: qv(m, 1), ...(m[4] ? { closeness: Number(m[4]) / 100 } : {}) };
   // The browser's properties and storage (Dan, 2026-12-03, locked).
   const STORE = String.raw`(cookie|local\s+storage|session\s+storage)`;
   const storeOf = (x: string) =>
@@ -2342,6 +2360,8 @@ export function writeAction(a: StepAction): string {
             : `use the passkeys ${V(a.value)}`;
       case 'download':
         return 'wait for the download';
+      case 'frozen':
+        return `check the frozen page ${V(a.value)}${a.closeness !== undefined ? ` at least ${Math.round(a.closeness * 100)}% alike` : ''}`;
       case 'browser': {
         const store =
           a.store === 'cookie'
@@ -2991,6 +3011,8 @@ export function joinPhrases(phrases: Phrase[]): string {
 
 /** One line of help for each action, shown by the Workbench's info icons and to agents. */
 export const VERB_HELP: Record<string, string> = {
+  frozen:
+    'Compare the page now with its saved copy by meaning (the same controls, labels and key text in about the same order); the first run saves it. Steps nested under it run only when it holds.',
   browser:
     'The browser\'s properties: set its "Screen size", "Colour scheme", "Location" and more (Device, Time zone and Language only when it opens), and its storage: set, save or clear a cookie, local storage or session storage.',
   navigate: 'Open a URL, or a named App or Page from the data tree, in the current browser.',
