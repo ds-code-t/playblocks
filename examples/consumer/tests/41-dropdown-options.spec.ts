@@ -21,7 +21,7 @@ test('a dropdown has the options', async ({ page }) => {
   ).rejects.toThrow(/does not have the options/);
 });
 
-test('an audit step runs only in sandbox runs, never in a saved test', async ({ page }) => {
+test('there is no audit step: audits are a setting on blocks (Phase 58)', async ({ page }) => {
   await page.setContent('<p>x</p>');
-  await expect(pb('audit the page for "accessibility"')).rejects.toThrow(/only in sandbox runs/);
+  await expect(pb('audit the page for "accessibility"')).rejects.toThrow(/no "audit the page" step/);
 });

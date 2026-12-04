@@ -1151,12 +1151,6 @@ window.pbBlocks = (() => {
           default:
             if (a.target) el('', a.target);
         }
-        // Audit steps are temporary (Dan, 2026-12-03): flagged, and saving refuses to keep them.
-        if (a.verb === 'audit') {
-          this.auditWarning_ =
-            'Temporary: a Lighthouse audit runs only in sandbox runs and is never saved. Remove it before saving; "Audit page" does the same at any time.';
-          this.setWarningText?.(this.auditWarning_, 'audit');
-        }
         plus();
         this.appendEndRowInput(`${p}_END`);
         // A row rebuilt because the person changed it is not "untouched".

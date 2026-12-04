@@ -88,4 +88,22 @@ test('the settings panel: project and block settings, inherited values and their
   // The block now carries the hook badge.
   await page.waitForSelector('g.pb-hooked[data-hooks="afterPhrase"]', { state: 'attached' });
   assert.match(out, /\}, \{ type: 'container', settings: \{ stepPause: 20 \} \}\);/);
+
+  // The audit toggle (Phase 58) on the container: on, then its submenu leaves out SEO and the end snapshot.
+  await run(page, `window.pbEditSettings(${first('pb_log')});`);
+  await page.waitForSelector('#settings-dialog[open]');
+  await page.selectOption('[data-setting="audit"]', 'on');
+  await page.waitForSelector('[data-audit-menu]');
+  await page.click('[data-audit-cat="seo"]');
+  await page.click('[data-audit-snapshot]');
+  await page.selectOption('[data-setting="diagnosis"]', 'full');
+  await page.click('#settings-ok');
+  await page.waitForFunction(() => !document.querySelector('#settings-dialog')!.hasAttribute('open'));
+  await page.click('#save');
+  await page.waitForFunction(() => /^Saved/.test(document.querySelector('#status')!.textContent ?? ''));
+  const out2 = readFileSync(join(dir, 'p.spec.ts'), 'utf8');
+  assert.match(
+    out2,
+    /settings: \{ stepPause: 20, audit: \{ categories: \['performance', 'accessibility', 'best-practices'\], snapshot: false \}, diagnosis: 'full' \}/,
+  );
 });

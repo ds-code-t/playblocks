@@ -1142,3 +1142,9 @@ table.profiles td {
 .hook-moment {
   margin: 6px 0 10px;
 }
+.audit-menu {
+  margin: 8px 0;
+}
+.audit-menu label {
+  margin-right: 10px;
+}

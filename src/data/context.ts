@@ -222,6 +222,28 @@ export function callerLocation(): { file: string; line: number; column: number }
 }
 
 /** A Playwright step with its own data scope. Outside a test it just runs fn in a child scope. */
+const scopeEnders = new WeakMap<Scope, (() => Promise<void>)[]>();
+
+/**
+ * Run fn when a block's scope ends (passed or failed), before its step closes: for work that spans
+ * a block, such as an audit (Phase 58). Errors in fn are ignored.
+ */
+export function onScopeEnd(scope: Scope, fn: () => Promise<void>): void {
+  const list = scopeEnders.get(scope) ?? [];
+  list.push(fn);
+  scopeEnders.set(scope, list);
+}
+
+async function endingScope<T>(scope: Scope, fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } finally {
+    const list = scopeEnders.get(scope);
+    scopeEnders.delete(scope);
+    for (const e of list ?? []) await e().catch(() => undefined);
+  }
+}
+
 export async function step<T>(title: string, fn: () => T | Promise<T>, opts: StepOptions = {}): Promise<T> {
   if (opts.skip) {
     if (opts.name) finishStep(opts.name, { $status: 'skipped' }, { quiet: true });
@@ -248,81 +270,88 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
   let forced = false;
   const body = () =>
     blockChain.run(chain, () =>
-      als.run(child, async () => {
-        if (meta)
-          for (const l of stepListeners)
-            l({
-              title,
-              ...(opts.name ? { name: opts.name } : {}),
-              ...(opts.id ? { id: opts.id } : {}),
-              ...(opts.kind ? { kind: opts.kind } : {}),
-              ...(opts.tags?.length ? { tags: opts.tags } : {}),
-            });
-        let out: T;
-        try {
+      als.run(child, () =>
+        endingScope(child, async () => {
+          if (meta)
+            for (const l of stepListeners)
+              l({
+                title,
+                ...(opts.name ? { name: opts.name } : {}),
+                ...(opts.id ? { id: opts.id } : {}),
+                ...(opts.kind ? { kind: opts.kind } : {}),
+                ...(opts.tags?.length ? { tags: opts.tags } : {}),
+              });
+          let out: T;
           try {
-            out = await fn();
+            try {
+              out = await fn();
+            } catch (e) {
+              // An end step aimed at this block (by name, or "this flow" at the innermost flow).
+              const mine =
+                e instanceof EndSignal &&
+                ((myName && e.target === myName) || (e.target === 'flow' && opts.isFlow));
+              if (!mine) throw e;
+              const end = e as EndSignal;
+              if (end.outcome === 'fail')
+                throw new PbError('E_ASSERT', end.why || `"${myName ?? title}" ended as failed`);
+              if (end.outcome === 'soft') softEnd(end.why || `"${myName ?? title}" ended as soft failed`);
+              forced = end.force;
+              out = end.value as T;
+            }
           } catch (e) {
-            // An end step aimed at this block (by name, or "this flow" at the innermost flow).
-            const mine =
-              e instanceof EndSignal &&
-              ((myName && e.target === myName) || (e.target === 'flow' && opts.isFlow));
-            if (!mine) throw e;
-            const end = e as EndSignal;
-            if (end.outcome === 'fail')
-              throw new PbError('E_ASSERT', end.why || `"${myName ?? title}" ended as failed`);
-            if (end.outcome === 'soft') softEnd(end.why || `"${myName ?? title}" ended as soft failed`);
-            forced = end.force;
-            out = end.value as T;
+            if (opts.name)
+              finishStep(
+                opts.name,
+                {
+                  ...Object.fromEntries(child.values),
+                  $status: 'failed',
+                  $runs: runs,
+                  $passed: false,
+                  // The same shape as a sentence step's error: { message, code }.
+                  $error: {
+                    message: e instanceof Error ? e.message : String(e),
+                    ...(e && typeof e === 'object' && 'code' in e
+                      ? { code: (e as { code: unknown }).code }
+                      : {}),
+                    ...(e && typeof e === 'object' && 'kind' in e
+                      ? { kind: (e as { kind: unknown }).kind }
+                      : {}),
+                    soft: false,
+                  },
+                },
+                { quiet: true },
+              );
+            throw e;
           }
-        } catch (e) {
+          // A named step's saved values become its own layer, reachable by name. Passed means no error
+          // and no soft failure inside (unless an end step forced a pass).
+          const values = Object.fromEntries(child.values);
+          const softs = softCount() - softBefore;
+          const soft = softs > 0 && !forced;
           if (opts.name)
             finishStep(
               opts.name,
               {
-                ...Object.fromEntries(child.values),
-                $status: 'failed',
+                ...values,
+                ...(out === undefined ? {} : { $RETURN: out }),
+                $status: soft ? 'soft-failed' : 'passed',
                 $runs: runs,
-                $passed: false,
-                // The same shape as a sentence step's error: { message, code }.
-                $error: {
-                  message: e instanceof Error ? e.message : String(e),
-                  ...(e && typeof e === 'object' && 'code' in e
-                    ? { code: (e as { code: unknown }).code }
-                    : {}),
-                  ...(e && typeof e === 'object' && 'kind' in e
-                    ? { kind: (e as { kind: unknown }).kind }
-                    : {}),
-                  soft: false,
-                },
+                $passed: !soft,
+                ...(soft
+                  ? {
+                      $error: {
+                        message: `${softs} soft failure${softs === 1 ? '' : 's'} inside`,
+                        soft: true,
+                      },
+                    }
+                  : {}),
               },
-              { quiet: true },
+              { quiet: implicitNames.has(opts) },
             );
-          throw e;
-        }
-        // A named step's saved values become its own layer, reachable by name. Passed means no error
-        // and no soft failure inside (unless an end step forced a pass).
-        const values = Object.fromEntries(child.values);
-        const softs = softCount() - softBefore;
-        const soft = softs > 0 && !forced;
-        if (opts.name)
-          finishStep(
-            opts.name,
-            {
-              ...values,
-              ...(out === undefined ? {} : { $RETURN: out }),
-              $status: soft ? 'soft-failed' : 'passed',
-              $runs: runs,
-              $passed: !soft,
-              ...(soft
-                ? { $error: { message: `${softs} soft failure${softs === 1 ? '' : 's'} inside`, soft: true } }
-                : {}),
-            },
-            { quiet: implicitNames.has(opts) },
-          );
-        if (opts.id) finishStep(`#${opts.id}`, values);
-        return out;
-      }),
+          if (opts.id) finishStep(`#${opts.id}`, values);
+          return out;
+        }),
+      ),
     ) as Promise<T>;
   if (!currentTestInfo()) return body();
   // Steps are located at the test's call, so records can key them by spec file and line.

@@ -224,15 +224,6 @@ export const specSave = defineOp({
     eachStep(i.model.blocks, (b) => {
       const bad = checkTemplate(b.sentence, ctx.cwd, known);
       if (bad.length) throw new PbError('E_INPUT', `step "${b.sentence}": ${bad[0]}`);
-      // Audit steps are temporary (Dan, 2026-12-03, locked): never kept in a saved test.
-      if (/(^|,\s*|then\s+)audit\s+the\s+page\b/i.test(b.sentence))
-        throw new PbError(
-          'E_INPUT',
-          `"${b.sentence}" is an audit step: audits are temporary and never saved in a test`,
-          {
-            fix: 'remove the audit step before saving; audit with "Audit page" in the Workbench, the audit tool, or in a sandbox run',
-          },
-        );
     });
     const text = emitSpec(i.model);
     const p = safePath(ctx.cwd, i.file);

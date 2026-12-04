@@ -55,7 +55,7 @@ test('a Workbench-only item is skipped quietly on a plain run, and a passive fai
     hooks: {
       afterPhrase: {
         inherit: false,
-        audit: { do: 'audit' },
+        audit: { do: 'audit snapshot' },
         tiny: { do: 'accessibility snapshot' },
       },
     },

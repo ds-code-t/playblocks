@@ -12,6 +12,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { defineBuiltIn, refreshReserved, resolve, truthy } from '../template/index.ts';
+import { auditSnapshot } from './auditblock.ts';
 import { currentSettings, type HookItem, type HookMoment } from './settings.ts';
 
 /** "workbench" for every run the Workbench starts (sandbox or not); "plain" for everything else. */
@@ -51,10 +52,11 @@ export const HOOK_CATALOG: Record<string, HookKind> = {
     summary: 'wait for loading to finish (the Loading category)',
   },
   wait: { where: 'everywhere', effect: 'active', summary: 'wait a number of ms (ms)' },
-  audit: {
+  'audit snapshot': {
     where: 'workbench',
     effect: 'passive',
-    summary: "a Lighthouse audit of the page's address now (categories); Workbench runs only",
+    summary:
+      "a Lighthouse snapshot of the page as it stands (categories), in the test's audit report; Workbench runs only",
   },
   pause: {
     where: 'workbench',
@@ -224,21 +226,10 @@ async function runItem(name: string, item: HookItem, info: HookInfo, kit: HookKi
     case 'wait':
       if (kit.page && item.ms) await kit.page.waitForTimeout(item.ms);
       return;
-    case 'audit': {
-      if (!kit.page || !kit.ti) return;
-      const { auditPage } = await import('./audit.ts');
-      const cookies = await kit.page.context().cookies(kit.page.url());
-      const r = await auditPage(kit.page.url(), {
-        categories: item.categories,
-        cookies: cookies.map((c) => ({ name: c.name, value: c.value })),
-        cwd: process.cwd(),
-      });
-      await kit.ti.attach(`audit: ${label}`, {
-        body: JSON.stringify(r, null, 1),
-        contentType: 'application/json',
-      });
+    case 'audit snapshot':
+      if (kit.page && kit.ti)
+        await auditSnapshot(kit.ti, kit.page, `${info.moment}: ${label}`, item.categories);
       return;
-    }
     case 'pause':
       await kit.pause();
       return;

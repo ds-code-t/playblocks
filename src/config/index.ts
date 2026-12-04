@@ -1,6 +1,6 @@
 // Zero-setup configuration: defaults inside the Library, merged with the project.
 export { detectBrowsers, type FoundBrowser } from './browsers.ts';
-export { defaultConfig, envConfig } from './defaults.ts';
+export { cdpPort, defaultConfig, envConfig } from './defaults.ts';
 export {
   deepMerge,
   flatten,

@@ -37,6 +37,12 @@ export interface Settings {
    * while a test runs and saved into the diagnosis when it fails. Off everywhere by default.
    */
   diagnosis: DiagnosisLevel | DiagnosisSetting;
+  /**
+   * The audit toggle (Dan, 2026-12-03, locked at 21:24; Phase 58): a Lighthouse timespan from the
+   * start of the block that switches it on to its end, covering everything nested; a nested block
+   * can switch it off or start its own. Workbench runs only: nothing at all on plain runs.
+   */
+  audit: 'off' | 'on' | AuditSetting;
   /** How long live reserved objects ($BROWSERS, $BROWSER, a project's defineLive) are kept, in ms. */
   liveCache: number;
   /** Overrides for one operating system (windows, mac, linux). */
@@ -53,6 +59,13 @@ export interface DiagnosisSetting {
   /** How far back the recording reaches: "30 seconds" or ms. */
   window?: string | number;
 }
+
+/** The audit toggle's submenu: Lighthouse categories and the snapshot at the block's end (all on by default). */
+export interface AuditSetting {
+  categories?: ('performance' | 'accessibility' | 'best-practices' | 'seo')[];
+  snapshot?: boolean;
+}
+export const AUDIT_CATEGORIES = ['performance', 'accessibility', 'best-practices', 'seo'] as const;
 
 /** The four moments a hook can run at. */
 export const HOOK_MOMENTS = ['beforePhrase', 'afterPhrase', 'beforeStep', 'afterStep'] as const;
@@ -99,6 +112,7 @@ export const SETTINGS_DEFAULTS: Settings = {
     afterPhrase: { screenshot: { do: 'screenshot', when: { kinds: ['page'] } } },
   },
   diagnosis: 'off',
+  audit: 'off',
   liveCache: 250,
 };
 
@@ -115,6 +129,8 @@ export const SETTINGS_HELP: Record<string, string> = {
     'Hooks before and after each phrase and each step, by name: built-in items (do: screenshot, freeze page, ...) or a sentence (step: ...). Name: off switches an inherited one off; inherit: false starts a moment empty. On by default: "screenshot" after each page interaction and "freeze page" before each element action.',
   diagnosis:
     "The failure recording, saved into the diagnosis when a test fails: off (default), light (slow frames, layout shifts, the accessibility view), or full (also the last seconds of the screen and Chrome's performance trace). Or { level, screen, window }. PLAYBLOCKS_DIAGNOSIS sets it for a whole run (CI included).",
+  audit:
+    'The audit toggle (Workbench runs only): on runs a Lighthouse audit from the start of this block to its end, covering everything nested; off here switches an inherited one off for this block. Or { categories, snapshot }: which categories (performance, accessibility, best-practices, seo; all by default) and whether to audit the page as it stands at the end (on by default; accessibility and SEO come only from that). Never readable by steps.',
   liveCache:
     'How long a live value ($BROWSERS, $BROWSER, a defineLive of the project) is kept before it is worked out again (ms; 0: always fresh).',
 };
@@ -157,6 +173,15 @@ function check(p: unknown, where: string): SettingsPatch {
     )
       throw new PbError('E_INPUT', `setting "${k}" in ${where} is a number of ms`);
     if (k === 'hooks') checkHooks(v, where);
+    if (k === 'audit' && v !== 'on' && v !== 'off') {
+      if (v === null || typeof v !== 'object' || Array.isArray(v))
+        throw new PbError('E_INPUT', `setting "audit" in ${where} is on, off or { categories, snapshot }`);
+      for (const c of (v as AuditSetting).categories ?? [])
+        if (!(AUDIT_CATEGORIES as readonly string[]).includes(c))
+          throw new PbError('E_INPUT', `no audit category "${c}" in ${where}`, {
+            candidates: [...AUDIT_CATEGORIES],
+          });
+    }
     if (k === 'diagnosis') {
       const lv = typeof v === 'string' ? v : (v as DiagnosisSetting)?.level;
       if (!['off', 'light', 'full'].includes(lv as string))
@@ -249,6 +274,11 @@ function merge(into: Settings, p: SettingsPatch | undefined): Settings {
     ...(byOs ? { byOs: { ...into.byOs, ...byOs } } : {}),
     ...(byDriver ? { byDriver: { ...into.byDriver, ...byDriver } } : {}),
   } as Settings;
+}
+
+/** The settings a scope set itself (not inherited). */
+export function ownSettings(scope: Scope): SettingsPatch | undefined {
+  return marks.get(scope);
 }
 
 /** Set settings on a scope (a test, a flow, a block or a step); they apply to everything inside it. */

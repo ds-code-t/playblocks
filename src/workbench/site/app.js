@@ -1309,7 +1309,10 @@
     ['conditionLook', 'How long a condition looks, ms', 'number'],
     ['focus.normal', 'Normal joiner drops focus', ['never', 'text', 'any']],
     ['focus.chained', 'Chained joiner drops focus', ['never', 'text', 'any']],
+    ['diagnosis', 'Failure recording (saved when a test fails)', ['off', 'light', 'full']],
+    ['audit', 'Audit this block (Workbench runs only)', ['on', 'off']],
   ];
+  const AUDIT_CATS = ['performance', 'accessibility', 'best-practices', 'seo'];
   // Hooks (Phase 56): before and after each phrase and each step, items by name. Each item says
   // where it can run (everywhere, or Workbench only) and whether it affects the test.
   const HOOK_LABELS = {
@@ -1420,7 +1423,8 @@
     const redraw = () =>
       draw(
         html`<table class="settings"><tbody>${SETTING_ROWS.map(([k, label, kind]) => {
-          const mine = getPath(own, k);
+          const raw = getPath(own, k);
+          const mine = raw && typeof raw === 'object' ? (k === 'audit' ? 'on' : raw.level) : raw;
           const faint = values[k] === undefined ? 'unset' : `${values[k]} (${from[k]})`;
           return html`<tr><th>${label} <span class="info" title=${help(k)}>ⓘ</span></th><td>${
             Array.isArray(kind)
@@ -1434,7 +1438,7 @@
                   e,
                 ) => setPath(own, k, e.target.value === '' ? undefined : Number(e.target.value))}>`
           }</td><td class="muted">${mine === undefined ? `inherited from ${from[k] ?? 'nowhere'}` : 'set here'}</td></tr>`;
-        })}</tbody></table>${hooksSection()}`,
+        })}</tbody></table>${auditSection()}${hooksSection()}`,
         $('#settings-body'),
       );
     // Hooks: inherited items (faint, with where they come from, switch off here) and this level's own.
@@ -1464,6 +1468,32 @@
       );
       if (!what) return;
       setHook(m, n, catalog[what] ? { do: what } : { step: what });
+    }
+    // The audit toggle's submenu (Phase 58): which categories, and the snapshot at the block's end.
+    function auditSection() {
+      const a = own.audit;
+      if (a === undefined || a === 'off') return '';
+      const cats = a && typeof a === 'object' && a.categories?.length ? a.categories : AUDIT_CATS;
+      const snap = !(a && typeof a === 'object' && a.snapshot === false);
+      const write = (nextCats, nextSnap) => {
+        const all = nextCats.length === AUDIT_CATS.length;
+        own.audit =
+          all && nextSnap
+            ? 'on'
+            : { ...(all ? {} : { categories: nextCats }), ...(nextSnap ? {} : { snapshot: false }) };
+        redraw();
+      };
+      return html`<div class="audit-menu" data-audit-menu><b>Audit covers</b> ${AUDIT_CATS.map(
+        (c) =>
+          html`<label><input type="checkbox" data-audit-cat=${c} .checked=${cats.includes(c)} @change=${(e) =>
+            write(
+              e.target.checked
+                ? AUDIT_CATS.filter((x) => x === c || cats.includes(x))
+                : cats.filter((x) => x !== c),
+              snap,
+            )}> ${c.replace('-', ' ')}</label> `,
+      )}<label><input type="checkbox" data-audit-snapshot .checked=${snap} @change=${(e) => write(cats, e.target.checked)}> the page at the block's end</label>
+        <p class="muted">Lighthouse watches this block from its start to its end, nested blocks included. Accessibility and SEO come from the page at the end. Workbench runs only; scores go to the run's report, never to steps.</p></div>`;
     }
     function hooksSection() {
       const inh = values.hooks ?? {};
@@ -1531,6 +1561,27 @@
   $('#settings').addEventListener('click', () => editSettings(null));
   window.pbEditSettings = editSettings;
   menu('pb_settings', 'Settings…', SETTINGS_BLOCKS, (b) => editSettings(b), 1);
+  // The audit toggle (Phase 58): one click on any block; its submenu is in Settings….
+  menu(
+    'pb_audit',
+    'Audit this block (on / off)',
+    SETTINGS_BLOCKS,
+    (b) => {
+      const d = { ...window.pbBlocks.getData(b) };
+      const st = { ...(d.settings ?? {}) };
+      if (st.audit !== undefined && st.audit !== 'off') delete st.audit;
+      else st.audit = 'on';
+      d.settings = st;
+      window.pbBlocks.setData(b, d);
+      status(
+        st.audit
+          ? "Audited from this block's start to its end (Workbench runs)"
+          : 'Audit removed from this block',
+      );
+      changed(b);
+    },
+    1,
+  );
   // A flow call can run in the background (Dan, 2026-12-03, locked): the test moves straight on;
   // its record ({{Name.$status}}) is live and "wait until the "Name" step has finished" waits on it.
   menu(

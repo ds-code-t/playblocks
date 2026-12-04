@@ -625,7 +625,7 @@ Source: `docs/proposals/diagnosis-hooks-audit.md`, sections 7 and 8 (the decisio
 ### Phase 57: Failure recordings (done 2026-12-03; measured on the demo project, 191 tests on 4 workers: off 99 s, light 96 s, full 114 s)
 `diagnosis: off | light | full` (off everywhere by default), the recorders (in-page slow frames, accessibility snapshot, screencast ring, CDP continuous performance trace, Playwright trace snapshots per level, event listeners), the failure's `diagnosis/` folder, `diagnose --perf` with the DevTools trace engine, the Run view's Diagnosis tab. Measure the demo project at each level.
 
-### Phase 58: The audit toggle
+### Phase 58: The audit toggle (done 2026-12-03; the spike passed: Lighthouse attaches to the test's own browser in about half a second)
 Spike (a debugging port per worker in Workbench runs, `puppeteer-core` attaching to the test's tab), then `audit` by block (innermost block that set it owns the moment; submenu: performance, accessibility, best practices, SEO, end snapshot, all on), the flow report, scores in the record but never readable by steps; the `audit the page` step, its grammar and its save refusal removed.
 
 ### Phase 59: The agents' guide, triage and services

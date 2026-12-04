@@ -22,6 +22,7 @@ export {
   RUN_DATA_ENV,
   resetScopes,
   onStepMeta,
+  onScopeEnd,
   type StepMeta,
   type StepOptions,
   step,
