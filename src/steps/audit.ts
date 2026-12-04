@@ -5,6 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { type AddressInfo, createServer } from 'node:net';
 import { join } from 'node:path';
+import { detectBrowsers } from '../config/index.ts';
 import { PbError } from '../registry/index.ts';
 
 /** A free local port. */
@@ -78,8 +79,10 @@ export async function auditPage(
   // Playwright starts the browser (the same way on every system); a debugging port of our own lets
   // Lighthouse in.
   const port = await freePort();
+  // An installed Chrome or Edge when there is one (as the rest of PlayBlocks does), else Playwright's Chromium.
+  const found = detectBrowsers()[0];
   const browser = await chromium.launch({
-    ...(opts.chromePath ? { executablePath: opts.chromePath } : {}),
+    ...(opts.chromePath ? { executablePath: opts.chromePath } : found ? { executablePath: found.path } : {}),
     args: [`--remote-debugging-port=${port}`, '--remote-debugging-address=127.0.0.1'],
   });
   try {
