@@ -274,7 +274,7 @@ Each test lists its pickleball source (`from HCR-nn`) for the mapping table. "Aâ
 
 **PB-HCR-21 The panel and placements after reload and navigation (A, P check)** â€” from HCR-22, 33, 43
 - Steps: A sends a chat message and places a label on Go and a comment on Email. A: `open http://127.0.0.1:8765/hcr.html` (reload), then `open http://127.0.0.1:8765/next.html`, then `open http://127.0.0.1:8765/hcr.html`. After each, A runs `guide list` and P takes a screenshot.
-- Pass: after each load the panel is back and the chat history is kept (P). Record, for each page, which placements show, which `guide list` reports as `lost`, and whether they come back on hcr.html; no written rule covers placements across pages, so this records the behavior for Dan.
+- Pass: after each load the panel is back and the chat history is kept (P). The rule (round 8, R8-9; round 9, R9-4): a placement stays while the page keeps its document, also when script changes the address (`history.pushState`, a new query); on a new document of another page it is kept but not drawn, and `guide list` marks it `away: true`; back on its own page it is found again by its identity, and `lost: true` when it is not there. Check once with A-full: `eval "history.pushState({}, '', '?tab=2')"` keeps the label drawn (P).
 
 ### Pointing, demonstration, live steps, recording
 
@@ -300,7 +300,7 @@ Each test lists its pickleball source (`from HCR-nn`) for the mapping table. "Aâ
 
 **PB-HCR-27 The agent's own input is not taken for the person's (A)** â€” from HCR-40's agent-acting rule
 - Steps: A: `record start`, then `act click the "Go" Button`; `record stop`. Then a one-step walkthrough on Go, and A clicks Go itself with `act`.
-- Pass: the recording is empty and the walkthrough does not advance. **Likely gap** (from reading `src/workbench/overlay.ts`): the page listeners for recording, pointing, and walkthrough steps do not check the agent-input mark, so the agent's clicks are probably recorded and do advance the walkthrough. Record what happens.
+- Pass: the recording is empty and the walkthrough does not advance (fixed 2026-12-02, G2). Also (round 9, R9-3, R9-8): A types into Search with `act`, P then clicks elsewhere on the page, and the recording still has no step for A's text; P then adds to that text and presses Tab, and that is recorded with the whole value. A's clicks inside the iframe are not recorded either, also in a frame from another origin.
 
 ### Shared control
 
@@ -310,7 +310,7 @@ Each test lists its pickleball source (`from HCR-nn`) for the mapping table. "Aâ
 
 **PB-HCR-29 The agent drives; the person is held back (A, P)** â€” new (PlayBlocks shared control)
 - Steps: A: `control take`. P clicks Send and types in Search. A: `act click the "Go" Button`. A: `control release`. P clicks Send again.
-- Pass: while A drives, P's click and typing have no effect (`Sent: no`, Search empty) and the page shows the shield; A's act works; after release, P's click works.
+- Pass: while A drives, P's click and typing have no effect (`Sent: no`, Search empty) and the page shows the shield; A's act works; after release, P's click works. The same holds inside the iframe (round 9, R9-2: P clicks Inner and types there, nothing happens), and for text from an input method (a Japanese or Chinese IME, or dictation): it may show while composing, and is taken out when it ends.
 
 **PB-HCR-30 Human mode and shared control are separate (A)** â€” from HCR-74
 - Steps: with `--surface agent-human`, A runs `control take`, `control status`, `control release`; A-full runs the same.
@@ -725,7 +725,7 @@ New in PlayBlocks (no pickleball source): PB-HCR-23, 29, 31, 32, 34, 38, 40, W05
 - **G2 (fixed 2026-12-02)** The agent's own clicks counted as the person's in recording, pointing, and walkthroughs (PB-HCR-27). The overlay now ignores input marked as the agent's; covered by `channel.e2e.ts`.
 - **G3** No way to steer or cancel a running walkthrough (PB-HCR-20).
 - **G4** A page alert is dismissed before the person sees it, and the agent cannot answer one on a session (PB-HCR-35).
-- **G5** No rule yet for placements across navigation (PB-HCR-21) or for a browser the person closed (PB-HCR-40).
+- **G5** Placements across navigation have a rule now (PB-HCR-21; rounds 8 and 9). Still none for a browser the person closed (PB-HCR-40).
 - **G6** Desktop: no placements, pointing, walkthroughs, highlight boxes, or input shield (W07, W08).
 - Smaller, from the mapping table: sensitive text cards, toast and progress cards, placement time-to-live, a blocking overlay, a panel-state read, snapshot deltas, DOM mutation and console follow streams, an element watch, and the file-input offer.
 

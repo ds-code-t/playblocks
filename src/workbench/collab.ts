@@ -59,6 +59,11 @@ export interface Placement {
   doIt?: boolean;
   /** The page it was placed on (no hash): drawn only there, found again there after a reload. */
   url?: string;
+  /**
+   * The page's document when it was placed (R9-4): a same-document navigation (pushState, a
+   * query or hash change by script) keeps it, a new document does not.
+   */
+  gen?: number;
 }
 
 /** An error as a person reads it: the reason, without Playwright's call log or stack. */
@@ -272,6 +277,14 @@ export class Collab extends EventEmitter {
   readonly #pointWaiters = new Set<Waiter<Record<string, unknown>>>();
   readonly #didWaiters = new Set<Waiter<string>>();
   #recQueue: Promise<void> = Promise.resolve();
+  /** The agent's input in progress: what a frame records meanwhile is the agent's own. */
+  #agentActing = 0;
+  /** Each page's document, counted: a new one on every main-frame load of a new document (R9-4). */
+  readonly #gen = new WeakMap<object, number>();
+  /** The page's current document number. */
+  docGen(s: Session): number {
+    return (s.page && this.#gen.get(s.page)) || 0;
+  }
 
   /**
    * End everything still waiting on the person (open questions, chat waits, pointing, walkthrough
@@ -321,13 +334,22 @@ export class Collab extends EventEmitter {
     // not marked as the agent's, so the page reports it as the person's, and it is never refused.
     sessions.wrapInput = async (s, fn) => {
       if (invokeActor() === 'person') return fn();
-      const mark = (on: boolean) =>
-        s.page?.evaluate((v) => ((window as any).__pbAgentActing = v), on).catch(() => {});
+      // Every frame carries the mark: a frame from another origin cannot read the top page's (R9-3).
+      const mark = async (on: boolean) => {
+        if (!s.page || s.page.isClosed()) return;
+        await Promise.all(
+          s.page
+            .frames()
+            .map((f) => f.evaluate((v) => ((window as any).__pbAgentActing = v), on).catch(() => {})),
+        );
+      };
+      this.#agentActing++;
       await mark(true);
       try {
         return await fn();
       } finally {
         await mark(false);
+        this.#agentActing--;
       }
     };
     sessions.gate = (_s, actor) => {
@@ -376,6 +398,9 @@ export class Collab extends EventEmitter {
         });
       if (existsSync(FLOATING)) await page.addInitScript({ path: FLOATING });
       await page.addInitScript(installOverlay);
+      // A new document (not a pushState or hash change, which do not fire it).
+      this.#gen.set(page, 1);
+      page.on('domcontentloaded', () => this.#gen.set(page, (this.#gen.get(page) ?? 0) + 1));
       page.on(
         'load',
         () =>
@@ -393,6 +418,9 @@ export class Collab extends EventEmitter {
         .catch(() => {});
     if (existsSync(FLOATING)) await page.evaluate(readFileSync(FLOATING, 'utf8')).catch(() => {});
     await page.evaluate(installOverlay).catch(() => {});
+    // Frames already on the page get their recorder and shield now; new ones get them at load.
+    for (const f of page.frames())
+      if (f !== page.mainFrame()) await f.evaluate(installOverlay).catch(() => {});
     await this.push(s);
   }
 
@@ -517,6 +545,7 @@ export class Collab extends EventEmitter {
     for (const t of targets) {
       if (!t.page || !this.attached.has(t.page)) continue;
       await t.page.evaluate((m) => (window as any).__pbFromHost?.(m), state).catch(() => {});
+      await this.toFrames(t);
       await t.page
         .evaluate((m) => (window as any).__pbFromHost?.(m), {
           type: 'place',
@@ -533,10 +562,36 @@ export class Collab extends EventEmitter {
     }
   }
 
-  /** The placements as one page shows them: those made on another page are marked away. */
+  /** Who drives, to the page's child frames, whose shield holds the person's input there (R9-2). */
+  async toFrames(s: Session, only?: Frame): Promise<void> {
+    if (!s.page || s.page.isClosed()) return;
+    const main = s.page.mainFrame();
+    const frames = only ? [only] : s.page.frames().filter((f) => f !== main);
+    await Promise.all(
+      frames.map((f) =>
+        f
+          .evaluate((m) => (window as any).__pbFromHost?.(m), { type: 'state', control: this.control })
+          .catch(() => {}),
+      ),
+    );
+  }
+
+  /**
+   * The placements as one page shows them. One made in this document stays, wherever script moved
+   * the address since (pushState, a new query; R9-4), and follows the new address. One made in an
+   * earlier document is away when that document was another page: never drawn on a page that only
+   * looks the same (R8-9). On its own page again it is found by its identity (reanchor).
+   */
   placementsFor(s: Session): (Placement & { away?: boolean })[] {
     const here = s.page && !s.page.isClosed() ? pageKey(s.page.url()) : '';
-    return this.placements.map((p) => (p.url && here && p.url !== here ? { ...p, away: true } : p));
+    const gen = this.docGen(s);
+    return this.placements.map((p) => {
+      if (p.gen === undefined || p.gen === gen) {
+        if (here && p.url) p.url = here;
+        return p;
+      }
+      return p.url && here && p.url !== here ? { ...p, away: true } : p;
+    });
   }
 
   /**
@@ -546,6 +601,7 @@ export class Collab extends EventEmitter {
   async reanchor(s: Session): Promise<void> {
     if (!s.page || s.page.isClosed()) return;
     const here = pageKey(s.page.url());
+    const gen = this.docGen(s);
     const mine = this.placements.filter((p) => p.ref && p.url === here && this.#ids.has(p.id));
     if (!mine.length) return;
     const snap = await this.sessions.snap(s).catch(() => undefined);
@@ -555,6 +611,7 @@ export class Collab extends EventEmitter {
         const ref = replay(snap, this.#ids.get(p.id)!).ref;
         p.ref = ref;
         p.lost = undefined;
+        p.gen = gen;
         this.#ids.set(p.id, identityOf(snap, ref));
       } catch {
         p.lost = true;
@@ -655,7 +712,11 @@ export class Collab extends EventEmitter {
 
   async place(s: Session, items: Placement[], replace: boolean): Promise<Placement[]> {
     const url = s.page && !s.page.isClosed() ? pageKey(s.page.url()) : undefined;
-    for (const p of items) if (p.ref && url && !p.url) p.url = url;
+    const gen = this.docGen(s);
+    for (const p of items) {
+      if (p.ref && url && !p.url) p.url = url;
+      if (p.gen === undefined) p.gen = gen;
+    }
     this.placements = replace ? items : [...this.placements, ...items];
     if (replace) this.#ids.clear();
     for (const p of items) {
@@ -754,6 +815,11 @@ export class Collab extends EventEmitter {
         hit = { snap, node: { ref: '', role: hint.role, name: hint.name, tag: hint.tag, text: '' } as SNode };
     }
     if (!hit) return;
+    // The name the element had when the person acted: the snapshot is taken after the page's own
+    // handler ran, and a button that renames itself ("Save" to "Saved") would be recorded by its
+    // new name (R9-7).
+    if (hint?.name && hit.node.name !== hint.name && hit.node.role === hint.role)
+      hit = { snap: hit.snap, node: { ...hit.node, name: hint.name } };
     const step = describeAction(
       hit.snap,
       hit.node,
@@ -771,7 +837,9 @@ export class Collab extends EventEmitter {
   async fromPage(s: Session, msg: Record<string, unknown>, frame?: Frame): Promise<void> {
     switch (msg.type) {
       case 'ready':
-        await this.push(s);
+        // A child frame's recorder and shield: it only needs to know who drives (R9-2).
+        if (frame) await this.toFrames(s, frame);
+        else await this.push(s);
         break;
       case 'chat':
         await this.say('person', String(msg.text));
@@ -872,6 +940,9 @@ export class Collab extends EventEmitter {
       case 'rec': {
         // A child frame's recorder always sends; it counts only while recording.
         if (!this.recording) break;
+        // In a frame from another origin the agent's mark may not be read in time: what a frame
+        // sends while the agent acts is the agent's own (R9-3).
+        if (frame && this.#agentActing > 0) break;
         // One recorded action at a time, in the order the page sent them.
         const run = this.#recQueue.then(() => this.#record(s, msg, frame));
         this.#recQueue = run.catch(() => {});

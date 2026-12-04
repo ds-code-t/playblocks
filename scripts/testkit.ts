@@ -15,7 +15,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 
 export const REPO = resolve(import.meta.dirname, '..');
 
@@ -57,14 +57,32 @@ function unlinkAll(dir: string): void {
  */
 export function removeTemp(dir: string): void {
   if (!existsSync(dir)) return;
+  // Windows cannot delete the folder a process is in: a test that changed into it changes back in
+  // its own cleanup, which may run after this one (round 9, R9-11: left on the Windows runner).
+  const norm = (p: string) => (process.platform === 'win32' ? p.toLowerCase() : p);
+  const cwd = norm(process.cwd());
+  if (cwd === norm(dir) || cwd.startsWith(norm(dir) + sep)) process.chdir(tmpdir());
   unlinkAll(dir);
   try {
     rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-  } catch (e) {
-    // Leftover temp folders are not a test result; say so instead of failing an otherwise green test.
-    process.stderr.write(`testkit: could not remove ${dir}: ${(e as Error).message}\n`);
+  } catch {
+    // Still open (a database the test closes in a later cleanup, on Windows): try again when the
+    // test file's process ends, after every cleanup has run.
+    later.add(dir);
+    if (later.size === 1)
+      process.on('exit', () => {
+        for (const d of later) {
+          try {
+            rmSync(d, { recursive: true, force: true });
+          } catch (e) {
+            // Leftover temp folders are not a test result here; scripts/check-temp.ts reports them.
+            process.stderr.write(`testkit: could not remove ${d}: ${(e as Error).message}\n`);
+          }
+        }
+      });
   }
 }
+const later = new Set<string>();
 
 /**
  * Stop a Workbench host that a test's CLI calls started in this folder and left running (round 8,

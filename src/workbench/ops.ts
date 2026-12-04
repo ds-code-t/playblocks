@@ -1605,15 +1605,17 @@ export const guideClear = defineOp({
 export const guideList = defineOp({
   name: 'guide.list',
   summary:
-    'List the current placements with visibility (why not, covered by what) and overlaps; lost: true marks one whose element left the page',
+    'List the current placements with visibility (why not, covered by what) and overlaps; lost: true marks one whose element left the page, away: true one made on another page',
   tags: COLLAB,
   host: 'session',
   params: { ...sessionParam },
   async run(i: { session?: string }, ctx) {
     const { s, c } = await sessionWithOverlay(ctx, i.session);
     const seen = await c.report(s);
-    return c.placements.map((p) => {
+    // A placement made on another page is away: kept, not drawn here (R9-4).
+    return c.placementsFor(s).map((p) => {
       const { id: _id, ...view } = seen[p.id] ?? {};
+      if (p.away) return { id: p.id, kind: p.kind, ref: p.ref, away: true };
       return { id: p.id, kind: p.kind, ref: p.ref, ...(p.lost ? { lost: true } : view) };
     });
   },

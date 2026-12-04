@@ -40,10 +40,22 @@ export function installOverlay(): void {
                       : 'textbox'
                 : 'generic');
     const label = (el as HTMLInputElement).labels?.[0]?.textContent?.trim();
+    const by = (el.getAttribute('aria-labelledby') ?? '')
+      .split(/\s+/)
+      .map((id) => (id ? el.ownerDocument.getElementById(id)?.textContent?.trim() : ''))
+      .filter(Boolean)
+      .join(' ');
     const name =
       el.getAttribute('aria-label') ??
-      (label || el.getAttribute('placeholder') || el.getAttribute('title') || el.textContent?.trim() || '');
-    return { role, name: name.slice(0, 80), tag };
+      (by ||
+        label ||
+        el.getAttribute('placeholder') ||
+        el.getAttribute('title') ||
+        el.textContent?.trim() ||
+        '');
+    // Read when the person acted, before the page's own handler runs: a button that renames
+    // itself on click ("Save" to "Saved") is recorded by the name the person clicked (R9-7).
+    return { role, name: name.replace(/\s+/g, ' ').slice(0, 80), tag };
   };
   const send = (msg: any) => {
     if (msg?.type === 'rec' && typeof msg.el === 'number') msg.hint = hintOf(w.__pbRecEls?.[msg.el]);
@@ -77,20 +89,115 @@ export function installOverlay(): void {
     return new RegExp(` (${list}) `).test(words);
   };
   const secret = (el: Element) => isSecretField(el);
+  // The agent's own typing (round 9, R9-8): a field the agent typed into keeps the value it left;
+  // the change event when it loses focus later is not the person's, unless the value changed since.
+  const agentTyped = new WeakMap<Element, string>();
+  document.addEventListener(
+    'input',
+    (e) => {
+      const t = e.target as HTMLInputElement;
+      if (w.__pbAgentActing && t && typeof t.value === 'string') agentTyped.set(t, t.value);
+    },
+    true,
+  );
+  const byAgent = (el: Element) => {
+    const v = (el as HTMLInputElement).value;
+    return agentTyped.has(el) && agentTyped.get(el) === v;
+  };
+  // Shared control: while the agent drives, the person's input on the page is held back (in the
+  // top page and in every frame, R9-2). The agent's own input is marked with __pbAgentActing.
+  const SHIELDED = [
+    'pointerdown',
+    'mousedown',
+    'mouseup',
+    'click',
+    'dblclick',
+    'keydown',
+    'keyup',
+    'input',
+    'wheel',
+    // Text that arrives without keys: IME and dictation, paste, drag and drop (round 8, R8-6).
+    'beforeinput',
+    'paste',
+    'drop',
+    'compositionstart',
+  ];
+  const textOf = (el: Element | null): string | undefined => {
+    if (!el) return undefined;
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return el.value;
+    return (el as HTMLElement).isContentEditable ? el.innerHTML : undefined;
+  };
+  const setText = (el: Element, v: string) => {
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      if (el.value !== v) el.value = v;
+    } else if ((el as HTMLElement).isContentEditable && el.innerHTML !== v) el.innerHTML = v;
+  };
+  const installShield = (shielded: () => boolean, inOverlay: (e: Event) => boolean) => {
+    // An input method's composition cannot be cancelled (R9-2): the field's text is kept, focus
+    // leaves the field (which ends the composition), and whatever was composed is taken back out.
+    // These run before the blocking listeners below, which stop the events for everything else.
+    const held = new WeakMap<Element, string>();
+    window.addEventListener(
+      'compositionstart',
+      (e) => {
+        if (!shielded() || inOverlay(e)) return;
+        const t = e.target as HTMLElement;
+        const v = textOf(t);
+        if (v === undefined) return;
+        held.set(t, v);
+        setTimeout(() => t.blur?.(), 0);
+      },
+      true,
+    );
+    for (const type of ['compositionupdate', 'compositionend', 'input']) {
+      window.addEventListener(
+        type,
+        (e) => {
+          const t = e.target as Element;
+          if (!held.has(t)) return;
+          setText(t, held.get(t)!);
+          if (type === 'compositionend' || (type === 'input' && !(e as InputEvent).isComposing))
+            setTimeout(() => {
+              if (held.has(t)) setText(t, held.get(t)!);
+              held.delete(t);
+            }, 30);
+        },
+        true,
+      );
+    }
+    for (const type of SHIELDED) {
+      window.addEventListener(
+        type,
+        (e) => {
+          if (shielded() && !inOverlay(e)) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+          }
+        },
+        { capture: true, passive: false },
+      );
+    }
+  };
   // A child frame gets no panel (round 8, R8-3: a second bar was drawn inside iframes), only the
   // recorder: the person's clicks, changes and keys there are sent up as recorded actions, and the
   // Workbench keeps them only while it records (R8-12). The element is looked up in this frame.
   if (window !== window.top) {
-    const agentActing = () => {
-      try {
-        return !!w.__pbAgentActing || !!(window.top as any).__pbAgentActing;
-      } catch {
-        return !!w.__pbAgentActing;
-      }
+    // Each frame carries its own flag: the Workbench sets it in every frame while the agent acts,
+    // since a frame from another origin cannot read the top page's (R9-3).
+    const agentActing = () => !!w.__pbAgentActing;
+    // Who drives, sent by the Workbench to every frame (R9-2: the shield held only the top page).
+    let control = '';
+    w.__pbFromHost = (msg: any) => {
+      if (msg?.type === 'state' && typeof msg.control === 'string') control = msg.control;
     };
+    installShield(
+      () => control === 'agent' && !agentActing(),
+      () => false,
+    );
     const els: Element[] = [];
     w.__pbRecEls = els;
     const keep = (el: Element) => els.push(el) - 1;
+    const flushed = new WeakMap<Element, string>();
     const FRAME_CLICKABLE =
       'a[href], button, summary, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="option"], [onclick]';
     document.addEventListener(
@@ -118,7 +225,7 @@ export function installOverlay(): void {
           });
         else if (el.type === 'checkbox' || el.type === 'radio')
           send({ type: 'rec', action: el.checked ? 'check' : 'uncheck', el: keep(el), frame: true });
-        else
+        else if (flushed.get(el) !== el.value && !byAgent(el))
           send({
             type: 'rec',
             action: 'fill',
@@ -129,7 +236,34 @@ export function installOverlay(): void {
       },
       true,
     );
+    // Enter, Escape and Tab, with the field's text recorded first (R9-3), as in the top page.
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        if (!e.isTrusted || agentActing()) return;
+        if (e.key !== 'Enter' && e.key !== 'Escape' && e.key !== 'Tab') return;
+        const t = e.target as HTMLInputElement;
+        const typed =
+          (t instanceof HTMLInputElement &&
+            !/^(checkbox|radio|button|submit|reset|image|file|range|color)$/.test(t.type)) ||
+          t instanceof HTMLTextAreaElement;
+        if (typed && t.value !== t.defaultValue && flushed.get(t) !== t.value && !byAgent(t)) {
+          flushed.set(t, t.value);
+          send({
+            type: 'rec',
+            action: 'fill',
+            el: keep(t),
+            value: secret(t) ? '{{secret:value}}' : t.value,
+            frame: true,
+          });
+        }
+        send({ type: 'rec', action: 'press', key: e.key, el: keep(t), frame: true });
+      },
+      true,
+    );
     w.__pbOverlay = { frame: true };
+    // The Workbench answers with who drives now.
+    send({ type: 'ready', frame: true });
     return;
   }
   const host = document.createElement('div');
@@ -461,6 +595,7 @@ export function installOverlay(): void {
       panel.classList.add('sized');
     }
     if (st.x !== undefined && st.y !== undefined) placePanel(st.x, st.y);
+    refit();
   }
   let drag: { id: number; x0: number; y0: number; left: number; top: number; moved: boolean } | null = null;
   const bar = $('pb-bar');
@@ -493,6 +628,8 @@ export function installOverlay(): void {
       if (e.type === 'pointerup') toggle();
       return;
     }
+    // An open panel ends its drag whole on screen; the 80 px rule is for the bar alone (R9-6).
+    refit();
     const r = panel.getBoundingClientRect();
     save({ x: Math.round(r.left), y: Math.round(r.top) });
   };
@@ -512,6 +649,8 @@ export function installOverlay(): void {
   if (typeof ResizeObserver === 'function') {
     let last = '';
     new ResizeObserver(() => {
+      // Grown by new messages or a question card: still whole on screen (R9-6).
+      refit();
       if (panel.classList.contains('min') || panel.classList.contains('popped')) return;
       if (!panel.style.height && !panel.style.width) return;
       const now = `${panel.offsetWidth}x${panel.offsetHeight}`;
@@ -846,7 +985,10 @@ export function installOverlay(): void {
   const drawn = new Map<string, HTMLElement[]>();
   const observed = new Set<Element>();
   const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(() => schedule()) : undefined;
-  const renderPlacements = (force = false) => {
+  // Settles once Floating UI has placed the last drawing's labels and comments (R9-5: covers and
+  // overlaps were measured before they moved).
+  let positioned: Promise<unknown> = Promise.resolve();
+  const renderPlacements = (force = false): Promise<unknown> => {
     const rects = new Map<string, DOMRect>();
     const parts: string[] = [state.control, String(innerWidth), String(innerHeight)];
     for (const p of state.placements) {
@@ -873,7 +1015,7 @@ export function installOverlay(): void {
       parts.push(`${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`);
     }
     const key = parts.join('|');
-    if (!force && key === lastKey) return;
+    if (!force && key === lastKey) return positioned;
     lastKey = key;
     const out: HTMLElement[] = [];
     drawn.clear();
@@ -987,6 +1129,7 @@ export function installOverlay(): void {
     layer.replaceChildren(...out);
     // Labels and comments stay on screen: Floating UI flips and shifts them when it is loaded.
     const fl = w.pbFloating;
+    const moves: Promise<unknown>[] = [];
     if (fl) {
       for (const p of state.placements) {
         if (p.kind !== 'label' && p.kind !== 'comment') continue;
@@ -996,25 +1139,30 @@ export function installOverlay(): void {
         // Measure at a neutral spot, so the box is not squeezed against the edge first.
         box.style.left = '0px';
         box.style.top = '0px';
-        fl.computePosition(el, box, {
-          strategy: 'fixed',
-          placement: p.kind === 'label' ? 'top-start' : 'right-start',
-          middleware: [
-            fl.offset(p.kind === 'label' ? 4 : 8),
-            // The page is the boundary: the overlay's own layer covers the viewport and clips nothing.
-            fl.flip({
-              boundary: document.documentElement,
-              fallbackPlacements:
-                p.kind === 'label' ? ['bottom-start'] : ['left-start', 'bottom-start', 'top-start'],
-            }),
-            fl.shift({ padding: 4, boundary: document.documentElement }),
-          ],
-        }).then(({ x, y }: { x: number; y: number }) => {
-          box.style.left = `${x}px`;
-          box.style.top = `${y}px`;
-        });
+        const move = fl
+          .computePosition(el, box, {
+            strategy: 'fixed',
+            placement: p.kind === 'label' ? 'top-start' : 'right-start',
+            middleware: [
+              fl.offset(p.kind === 'label' ? 4 : 8),
+              // The page is the boundary: the overlay's own layer covers the viewport and clips nothing.
+              fl.flip({
+                boundary: document.documentElement,
+                fallbackPlacements:
+                  p.kind === 'label' ? ['bottom-start'] : ['left-start', 'bottom-start', 'top-start'],
+              }),
+              fl.shift({ padding: 4, boundary: document.documentElement }),
+            ],
+          })
+          .then(({ x, y }: { x: number; y: number }) => {
+            box.style.left = `${x}px`;
+            box.style.top = `${y}px`;
+          });
+        moves.push(move.catch(() => {}));
       }
     }
+    positioned = Promise.all(moves);
+    return positioned;
   };
   let pending = 0;
   const schedule = () => {
@@ -1073,35 +1221,10 @@ export function installOverlay(): void {
     const path = e.composedPath();
     return path.includes(host) || path.includes(panel);
   };
-  // Shared control: while the agent drives, the person's input on the page is held back.
-  // The agent's own input is marked with window.__pbAgentActing.
-  for (const type of [
-    'pointerdown',
-    'mousedown',
-    'mouseup',
-    'click',
-    'dblclick',
-    'keydown',
-    'keyup',
-    'input',
-    'wheel',
-    // Text that arrives without keys: IME and dictation, paste, drag and drop (round 8, R8-6).
-    'beforeinput',
-    'paste',
-    'drop',
-    'compositionstart',
-  ]) {
-    window.addEventListener(
-      type,
-      (e) => {
-        if (state.control === 'agent' && !w.__pbAgentActing && !inOverlay(e)) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-        }
-      },
-      { capture: true, passive: false },
-    );
-  }
+  installShield(
+    () => state.control === 'agent' && !w.__pbAgentActing,
+    (e) => inOverlay(e),
+  );
   const flushed = new WeakMap<Element, string>();
   const recEls: Element[] = [];
   w.__pbRecEls = recEls;
@@ -1169,6 +1292,8 @@ export function installOverlay(): void {
       if (!state.recording) return;
       // Already recorded when Tab or Enter left the field (so the steps keep their order).
       if (flushed.get(el) === el.value) return;
+      // The agent typed this and the person did not change it (R9-8).
+      if (tag !== 'select' && el.type !== 'checkbox' && el.type !== 'radio' && byAgent(el)) return;
       if (tag === 'select')
         send({
           type: 'rec',
@@ -1200,7 +1325,7 @@ export function installOverlay(): void {
           (t instanceof HTMLInputElement &&
             !/^(checkbox|radio|button|submit|reset|image|file|range|color)$/.test(t.type)) ||
           t instanceof HTMLTextAreaElement;
-        if (typed && t.value !== t.defaultValue && flushed.get(t) !== t.value) {
+        if (typed && t.value !== t.defaultValue && flushed.get(t) !== t.value && !byAgent(t)) {
           flushed.set(t, t.value);
           send({
             type: 'rec',
@@ -1238,6 +1363,7 @@ export function installOverlay(): void {
         break;
       case 'open':
         panel.classList.remove('min');
+        refit();
         $('pb-log').scrollTop = 1e9;
         markRead();
         break;
@@ -1262,6 +1388,8 @@ export function installOverlay(): void {
         const card = h('div', { class: 'card', 'data-q': q.id }, h('div', { text: q.text }), ...body);
         $('pb-log').append(card);
         panel.classList.remove('min');
+        // Opened where it was left, maybe off screen after a reload or a smaller window (R9-6).
+        refit();
         // Show the new card (after opening the panel: a hidden log cannot scroll). Below a long
         // chat it sat under the panel's buttons, where a click landed on them instead (B14).
         $('pb-log').scrollTop = 1e9;
@@ -1333,8 +1461,10 @@ export function installOverlay(): void {
     });
   };
   // Whether each placement can be seen, why not, and which other placements it overlaps.
-  const report = () => {
-    renderPlacements(true);
+  const report = async () => {
+    // Measured where the placements end up: after Floating UI has moved them (R9-5).
+    await renderPlacements();
+    await positioned;
     const nameOf = (e: Element) =>
       `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}${(e.textContent ?? '').trim() ? ` "${(e.textContent ?? '').trim().slice(0, 30)}"` : ''}`;
     const boxes = (id: string) => (drawn.get(id) ?? []).map((d) => d.getBoundingClientRect());
