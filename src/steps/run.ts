@@ -1616,7 +1616,7 @@ async function runInApp(a: StepAction, app: App, ctx: RunCtx, state: DriverState
       if (snap)
         await ti
           .attach(`app: ${app.name} (outline)`, {
-            body: outline(snap, { max: 400 }),
+            body: outline(snap, { max: 400, mode: 'full' }),
             contentType: 'text/plain',
           })
           .catch(() => {});
