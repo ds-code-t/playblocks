@@ -116,8 +116,7 @@ AI agents in a consumer project test PlayBlocks the way its users will, and repo
 4. How a test reaches the desktop (answered: apps are contexts, like browsers; decision 4).
 5. Desktop steps take turns per machine (answered: decision 5).
 6. The trial's entry point (answered: decision 6).
-7. The report's shape: the fixed JSON plus a readable page, collected in a Trials page in the
-   dashboard?
+7. The report's shape (answered: decision 7).
 8. Who plays the person in the collaboration role-play: you, a second agent, or both?
 
 ## 7. Decisions (Dan, voice, 2026-12-04)
@@ -158,3 +157,15 @@ AI agents in a consumer project test PlayBlocks the way its users will, and repo
    project any more; the guide is always read from the installed package). An agent that remembers
    earlier sessions says so in its report, so a trial with prior knowledge is told apart from a cold
    start.
+7. **The report (00:23):** a fixed JSON shape that compares across runs, plus a readable page, both
+   collected on a Trials page in the dashboard. What it holds, measured where possible rather than
+   asked:
+   - **Time to the first useful action**: how many calls and how much reading (characters of guide
+     and replies) before the agent first did something that counted (measured).
+   - **Every dead end**: a wrong tool tried, an unclear error, a retry, a reply it had to page through,
+     each with the exact call and reply (measured).
+   - **Per tool**: calls, time, reply size, errors; slow or wordy ones flagged against budgets
+     (measured).
+   - **In the agent's own words**: what was missing or unclear in the guide, what could be shorter,
+     which tools or calls it wished existed and the time each would have saved, anything that felt
+     sluggish, and whether it started cold (decision 6).
