@@ -578,6 +578,8 @@ export interface RunCtx {
   root?: Root;
   /** Areas left out by "not in" (tokens marked on the page). */
   exclude?: string[];
+  /** Positions looked in (under, above, near): tokens marked on the page. */
+  within?: string[];
   /** The sentence being run (for frozen pages). */
   sentence?: string;
   /** With a page passed on purpose: the browser in focus when the sentence started (not followed). */
@@ -1514,6 +1516,38 @@ async function applyContexts(list: NonNullable<StepAction['contexts']>, ctx: Run
     if (l && list.items.length === 1) by = l.joined === 'or' || l.quantifier === 'any' ? 'or' : 'and';
     for (const x of targets) {
       const loc = await targetOf(x, ctx);
+      if (item.relation) {
+        // Under, above or near: every element placed so is marked; "not" leaves them out instead.
+        const token = `r${++notTokens}`;
+        await loc
+          .first()
+          .evaluate(
+            (anchor, [rel, tok]) => {
+              const a = anchor.getBoundingClientRect();
+              for (const el of Array.from(document.body.querySelectorAll('*'))) {
+                if (el === anchor || el.contains(anchor) || anchor.contains(el)) continue;
+                const r = el.getBoundingClientRect();
+                if (!r.width && !r.height) continue;
+                const dx = Math.max(a.left - r.right, r.left - a.right, 0);
+                const dy = Math.max(a.top - r.bottom, r.top - a.bottom, 0);
+                const hit =
+                  rel === 'under'
+                    ? r.top >= a.bottom - 1
+                    : rel === 'above'
+                      ? r.bottom <= a.top + 1
+                      : Math.hypot(dx, dy) <= 50;
+                if (!hit) continue;
+                const had = el.getAttribute('data-pb-area');
+                el.setAttribute('data-pb-area', had ? `${had} ${tok}` : tok);
+              }
+            },
+            [item.relation, token] as const,
+          )
+          .catch(() => {});
+        if (item.not) ctx.exclude = [...(ctx.exclude ?? []), `area:${token}`];
+        else ctx.within = [...(ctx.within ?? []), token];
+        continue;
+      }
       if (item.not) {
         const token = `n${++notTokens}`;
         await loc
@@ -1544,9 +1578,16 @@ async function applyContexts(list: NonNullable<StepAction['contexts']>, ctx: Run
 
 /** Leave out the areas marked by "not in" (see applyContexts). */
 function withoutExcluded(loc: Locator, ctx: RunCtx): Locator {
-  if (!ctx.exclude?.length || typeof ctx.page?.locator !== 'function') return loc;
-  const sel = ctx.exclude.map((t) => `:not([data-pb-not~="${t}"] *):not([data-pb-not~="${t}"])`).join('');
-  return loc.and(ctx.page.locator(sel));
+  if ((!ctx.exclude?.length && !ctx.within?.length) || typeof ctx.page?.locator !== 'function') return loc;
+  const out = (ctx.exclude ?? [])
+    .map((t) =>
+      t.startsWith('area:')
+        ? `:not([data-pb-area~="${t.slice(5)}"])`
+        : `:not([data-pb-not~="${t}"] *):not([data-pb-not~="${t}"])`,
+    )
+    .join('');
+  const inside = (ctx.within ?? []).map((t) => `[data-pb-area~="${t}"]`).join('');
+  return loc.and(ctx.page.locator(`${inside}${out}` || '*'));
 }
 
 /**
@@ -2209,7 +2250,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         focusCtx(ctx);
         return;
       }
-      if (!a.not && !listOf(a.target)) {
+      if (!a.not && !a.relation && !listOf(a.target)) {
         const loc = (await targetOf(a.target!, ctx)).first();
         ctx.root = isFrame(t) ? loc.contentFrame() : loc;
         ctx.prev = undefined;

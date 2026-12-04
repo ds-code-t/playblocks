@@ -106,6 +106,8 @@ export interface StepAction {
   negate?: boolean;
   /** A phrase used as a condition: true when it works, false when it fails. */
   works?: StepAction;
+  /** A context by position (Dan, 2026-12-03, locked): under (below), above or near the target. */
+  relation?: 'under' | 'above' | 'near';
   /** Context phrases in a list: (in A, and not in B). */
   contexts?: { by: 'and' | 'or'; items: StepAction[] };
   /** A value compared with each of a list: 5 is greater than (6, 5, or 4). */
@@ -522,7 +524,7 @@ export const VERBS: VerbSig[] = [
   },
   {
     verb: 'context',
-    words: ['in', 'inside', 'within', 'not in'],
+    words: ['in', 'inside', 'within', 'not in', 'under', 'below', 'above', 'near'],
     slots: [{ slot: 'element', name: 'target' }],
     drivers: ['browser', 'desktop'],
     example: 'in the "Orders" Table, click the 2nd "View" Link',
@@ -1751,10 +1753,20 @@ function parseAction(raw: string): StepAction {
       dialog: m[1].toLowerCase() as 'accept',
       ...(m[2] !== undefined || m[3] !== undefined || m[4] !== undefined ? { value: qv(m, 2) } : {}),
     };
-  if ((m = /^(not\s+)?(?:in|inside|within)\s+(.+)$/i.exec(s)))
-    return { verb: 'context', target: target(m[2]), ...(m[1] ? { not: true } : {}) };
+  if ((m = /^(not\s+)?(in|inside|within|under|below|above|near)\s+(.+)$/i.exec(s))) {
+    const w = m[2].toLowerCase();
+    const relation = w === 'below' ? 'under' : ['under', 'above', 'near'].includes(w) ? w : undefined;
+    return {
+      verb: 'context',
+      target: target(m[3]),
+      ...(m[1] ? { not: true } : {}),
+      ...(relation ? { relation: relation as 'under' } : {}),
+    };
+  }
   // Context phrases in a list (Dan, 2026-12-03, locked): (in the "A" Section, and not in the "B" Section).
-  const ctxList = /^\(\s*(?:not\s+)?(?:in|inside|within)\s/i.test(s) ? parenList(s) : undefined;
+  const ctxList = /^\(\s*(?:not\s+)?(?:in|inside|within|under|below|above|near)\s/i.test(s)
+    ? parenList(s)
+    : undefined;
   if (ctxList) {
     const items = ctxList.items.map((x) => parseAction(x));
     if (items.some((x) => x.verb !== 'context'))
@@ -2307,7 +2319,7 @@ export function writeAction(a: StepAction): string {
             a.contexts.items.map((x) => writeAction(x)),
             a.contexts.by,
           );
-        return `${a.not ? 'not ' : ''}in ${T(a.target)}`;
+        return `${a.not ? 'not ' : ''}${a.relation ?? 'in'} ${T(a.target)}`;
       case 'run':
         if (a.atEnd)
           return `when the test ends, run ${V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}`;
@@ -2430,7 +2442,11 @@ function phraseOf(a: StepAction, raw: string): Phrase[] {
   // Split the canonical text into action words, values and targets for the phrase rows.
   if (a.verb === 'context' && a.contexts) return [...p, { kind: 'context', text: writeAction(a) }];
   if (a.verb === 'context')
-    return [...p, { kind: 'context', text: a.not ? 'not in' : 'in' }, { kind: 'target', text: t }];
+    return [
+      ...p,
+      { kind: 'context', text: `${a.not ? 'not ' : ''}${a.relation ?? 'in'}` },
+      { kind: 'target', text: t },
+    ];
   if (a.verb === 'assert')
     return [...p, { kind: 'action', text: a.check! }, { kind: 'check', text: checkText(a) }];
   const at = t ? text.indexOf(t) : -1;
