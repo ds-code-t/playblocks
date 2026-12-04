@@ -130,7 +130,8 @@ test('flow calls open as blocks and save back; the phrase editor offers every ph
       .find((x: any) => x.type === 'pb_pill' && x.text_.includes('{{'));
     return b && [b.kind_, b.getFieldValue('LABEL'), b.text_];
   });
-  assert.deepEqual(pill, ['reference', 'users.admin.name', '{{users.admin.name}}']);
+  // A data-file key is an external reference (the value-style dictionary): its label carries ↗.
+  assert.deepEqual(pill, ['reference', '↗ users.admin.name', '{{users.admin.name}}']);
   await page.evaluate(() => (window as any).pbOpenData('users'));
   await page.waitForSelector('#data-dialog[open]');
   assert.equal(await page.locator('#data-text').getAttribute('readonly'), '');

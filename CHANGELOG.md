@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The value-style dictionary: pills marked as external references, run constants, constants, fixed at opening, live or secret, with a legend; setting a property fixed at opening is flagged on its block; browser property phrases are editable rows.
+
 - Agents and responsiveness: the MCP server lists core tools plus a generic `op` tool (`PLAYBLOCKS_MCP_TOOLS=all` for all), with short working instructions; `agents.guide` (`--write` adds it to a project's AGENTS.md); the watch stream gains page issues (Audits: CORS, mixed content, cookies); new `vitals` op; walkthrough typing steps show a blinking caret (new `caret` placement); `handoffs.e2e.ts` times each person-agent hand-off; research in `docs/research/devtools-for-agents.md`.
 
 - The frozen-page check as a sentence (`check the frozen page "X" at least N% alike`) and "Check this page here" in picture mode. The demo project gains test 39.

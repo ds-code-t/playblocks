@@ -2220,6 +2220,7 @@
     Blockly.svgResize(ws);
     pills(model);
     if (!quiet) status(`Opened ${file}`);
+    refreshValueStyles();
     document.body.dataset.opened = file;
     window.pbReportGui?.();
   }
@@ -2447,6 +2448,38 @@
       if (logView.mode !== 'off') await logView.refresh();
     }
   });
+
+  // ---- the value-style dictionary (Dan, 2026-12-03, voice): where a value comes from, whether it can change ----
+  let styleFacts;
+  async function refreshValueStyles() {
+    const known = window.pbPills.known;
+    styleFacts ??= Promise.all([
+      call('reserved.list').catch(() => []),
+      call('keys.list').catch(() => []),
+    ]).then(([reserved, keys]) => {
+      for (const r of reserved) known.reserved[r.name] = r.kind;
+      for (const k of keys) if (k.kind === 'data') known.dataKeys.add(String(k.key).split('.')[0]);
+    });
+    await styleFacts;
+    // Keys this spec saves as constants or secrets.
+    known.constants.clear();
+    known.secrets.clear();
+    for (const b of ws.getAllBlocks(false))
+      for (const a of b.actions_ ?? [])
+        if (a.verb === 'save' && a.saveAs) {
+          if (a.saveHow?.constant) known.constants.add(a.saveAs);
+          if (a.saveHow?.secret) known.secrets.add(a.saveAs);
+        }
+    for (const b of ws.getAllBlocks(false)) if (b.type === 'pb_pill' && !b.hint_) b.setPill_(b.text_);
+  }
+  window.pbRefreshValueStyles = refreshValueStyles;
+  draw(
+    html`${Object.entries(window.pbPills.STYLES).map(
+      ([id, s]) =>
+        html`<li data-style=${id}><span class=${`swatch style-${id}`}>${s.glyph || 'Aa'}</span> <b>${s.label}</b> <span class="muted">${s.help}</span></li>`,
+    )}`,
+    $('#value-styles-list'),
+  );
 
   // ---- profiles (Dan, 2026-12-03, locked): the config's Playwright projects, and your own preferences ----
   async function openProfiles() {

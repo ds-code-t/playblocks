@@ -1051,3 +1051,38 @@ table.profiles td {
   display: block;
   margin: 0.3rem 0;
 }
+#value-styles-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+}
+#value-styles-list li {
+  margin: 0.35rem 0;
+}
+#value-styles-list .swatch {
+  display: inline-block;
+  min-width: 2.2rem;
+  text-align: center;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--raised-2);
+  border: 1px solid #f5e9c8;
+}
+.swatch.style-normal {
+  border-color: var(--line);
+}
+.swatch.style-external {
+  border: 2px dashed #f5e9c8;
+}
+.swatch.style-run-constant,
+.swatch.style-constant {
+  border: 3px solid #f5e9c8;
+}
+.swatch.style-fixed {
+  border: 2px dotted #f5e9c8;
+}
+.swatch.style-live {
+  border: 2px dashed #f5e9c8;
+  border-style: dashed;
+}

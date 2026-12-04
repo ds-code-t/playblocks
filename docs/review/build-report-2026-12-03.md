@@ -61,9 +61,13 @@ commit is e4285ae.
     - **Blinking cursor:** walkthroughs show one where to type.
     - **Timing test:** a test times each hand-off between the agent and the person. Each took under 0.15 seconds in the cloud.
 
+14. **The value-style dictionary** (asked for by voice at 18:16). A pill's outline and a small
+    mark now show where its value comes from and whether it can change: external reference ↗,
+    run constant ◆, constant ◇, fixed at opening 🔒, live ∿, secret •••. A legend sits under
+    References. Setting a browser property that is fixed at opening is flagged on its block.
+
 ## Not done yet (known gaps)
 
-- The Workbench doesn't yet show browser properties fixed at opening as greyed out. Changing one does give a clear error.
 - Marking a dropdown as required "with these options" only checks that the dropdown is visible.
 - A Lighthouse audit around a step would need a new package (Apache-2.0 licence, so allowed). Adding it needs your approval.
 - The timing test hasn't been run on your Windows PC yet. The delay you noticed is likely start-up on your PC, the 0.4 seconds each command-line call spends starting Node, or the agent's own thinking time between calls. Connecting the agent over MCP avoids the Node start-up.

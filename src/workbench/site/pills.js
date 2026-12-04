@@ -489,7 +489,90 @@
     return out;
   }
 
+  /**
+   * The value-style dictionary (Dan, 2026-12-03, voice): how a pill shows where its value comes
+   * from and whether it can change, on top of its colour (its type). One place, so every surface
+   * draws them the same way; the legend in the Workbench lists them.
+   */
+  const STYLES = {
+    normal: {
+      label: 'Normal',
+      glyph: '',
+      dash: '',
+      width: 1,
+      help: 'A value used here, as written or looked up when the step runs.',
+    },
+    external: {
+      label: 'External reference',
+      glyph: '↗',
+      dash: '6 3',
+      width: 2,
+      help: 'Points into another file (a data file, a key): it is edited there, and every step using it sees the change.',
+    },
+    'run-constant': {
+      label: 'Run constant',
+      glyph: '◆',
+      dash: '',
+      width: 3,
+      help: 'Set once when the run starts and the same in every test and worker ($SYSTEM, defineConstant).',
+    },
+    constant: {
+      label: 'Constant',
+      glyph: '◇',
+      dash: '',
+      width: 3,
+      help: 'Saved as a constant: set once, and an error if anything tries to change it.',
+    },
+    fixed: {
+      label: 'Fixed at opening',
+      glyph: '🔒',
+      dash: '1 3',
+      width: 2,
+      help: 'Set only when its browser opens (Device, Time zone, Language, ...): read-only afterwards. Give it on the step that opens the browser.',
+    },
+    live: {
+      label: 'Live',
+      glyph: '∿',
+      dash: '10 3',
+      width: 2,
+      help: 'Worked out again each time it is read ($BROWSER, $BROWSERS, defineLive).',
+    },
+    secret: {
+      label: 'Secret',
+      glyph: '•••',
+      dash: '',
+      width: 2,
+      help: 'Saved as a secret: it works in steps, and shows as stars in logs, records and pages.',
+    },
+  };
+
+  /** Facts the Workbench knows about names: reserved kinds, keys saved as constants or secrets. */
+  const known = { reserved: {}, constants: new Set(), secrets: new Set(), dataKeys: new Set() };
+
+  /** The style of a pill's value (see STYLES). */
+  function styleOf(text) {
+    const p = parse(text);
+    if (p.kind === 'reserved') {
+      const k =
+        known.reserved[p.name] ??
+        (p.name === 'SYSTEM' ? 'constant' : /^BROWSERS?$/.test(p.name) ? 'live' : '');
+      return k === 'live' ? 'live' : k === 'constant' ? 'run-constant' : 'normal';
+    }
+    if (p.kind === 'file' || p.kind === 'key') return 'external';
+    if (p.kind === 'ref') {
+      const head = /^`?([^`.[\s]+)/.exec(String(p.base ?? '').trim())?.[1];
+      if (head && known.secrets.has(head)) return 'secret';
+      if (head && known.constants.has(head)) return 'constant';
+      // A name that is a key in a data file points into that file.
+      if (head && known.dataKeys.has(head) && !p.layers) return 'external';
+    }
+    return 'normal';
+  }
+
   const api = {
+    STYLES,
+    known,
+    styleOf,
     LAYERS,
     PICKS,
     parse,

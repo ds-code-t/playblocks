@@ -164,3 +164,36 @@ test('reserved objects are their own pills, written back unchanged', () => {
   // Lowercase $ names stay record fields and functions.
   assert.notEqual(P.parse('{{$status}}').kind, 'reserved');
 });
+
+test('the value-style dictionary: where a value comes from and whether it can change', () => {
+  const S = P as unknown as {
+    styleOf(t: string): string;
+    known: {
+      reserved: Record<string, string>;
+      constants: Set<string>;
+      secrets: Set<string>;
+      dataKeys: Set<string>;
+    };
+    STYLES: Record<string, { label: string; help: string }>;
+  };
+  S.known.reserved.BUILD = 'constant';
+  S.known.reserved.CART = 'live';
+  S.known.constants.add('baseEnv');
+  S.known.secrets.add('pw');
+  S.known.dataKeys.add('users');
+  const cases: [string, string][] = [
+    ['{{$SYSTEM.os.name}}', 'run-constant'],
+    ['{{$BUILD.version}}', 'run-constant'],
+    ['{{$BROWSER.tab.title}}', 'live'],
+    ['{{$CART}}', 'live'],
+    ['{{file: data/users.yaml#ada}}', 'external'],
+    ['{{users.ada.email}}', 'external'],
+    ['{{baseEnv}}', 'constant'],
+    ['{{pw}}', 'secret'],
+    ['{{total}}', 'normal'],
+    ['plain words', 'normal'],
+  ];
+  for (const [t, want] of cases) assert.equal(S.styleOf(t), want, t);
+  for (const id of ['normal', 'external', 'run-constant', 'constant', 'fixed', 'live', 'secret'])
+    assert.ok(S.STYLES[id]?.help, id);
+});

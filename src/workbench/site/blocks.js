@@ -287,6 +287,17 @@ window.pbBlocks = (() => {
     ['accept the next Dialog', 'accept', () => ({ verb: 'dialog', dialog: 'accept' })],
     ['dismiss the next Dialog', 'dismiss', () => ({ verb: 'dialog', dialog: 'dismiss' })],
     ['in (context)', 'context', () => ({ verb: 'context', target: EL('Region') })],
+    [
+      "set the browser's",
+      'browserset',
+      () => ({ verb: 'browser', browserOp: 'set', prop: 'Screen size', value: '375x812' }),
+    ],
+    [
+      "save the browser's",
+      'browsersave',
+      () => ({ verb: 'browser', browserOp: 'save', prop: 'token', store: 'cookie', saveAs: 'token' }),
+    ],
+    ["clear the browser's", 'browserclear', () => ({ verb: 'browser', browserOp: 'clear', store: 'cookie' })],
     ['run', 'run', () => ({ verb: 'run', value: '' })],
     ['call the Service', 'call', () => ({ verb: 'call', value: '', place: 'app' })],
     ['log', 'log', () => ({ verb: 'log', value: '', level: 'info' })],
@@ -335,6 +346,7 @@ window.pbBlocks = (() => {
       return a.value === undefined && a.kind !== 'window' && a.kind !== 'browser' ? 'close' : null;
     if (a.verb === 'dialog') return a.value === undefined ? a.dialog : null;
     if (a.verb === 'open') return a.kind === 'browser' ? 'openbrowser' : null;
+    if (a.verb === 'browser') return a.site !== undefined ? null : `browser${a.browserOp}`;
     if (a.verb === 'login') return a.place === 'app' ? 'login' : null;
     if (a.verb === 'call') return a.place === 'app' ? 'call' : null;
     if (a.verb === 'navigate') return a.place ? null : 'navigate';
@@ -688,6 +700,12 @@ window.pbBlocks = (() => {
       if (this.getField(`${p}_CAT`)) out.target = el('', a.target);
       if (this.getField(`${p}_2CAT`)) out.to = el('2', a.to);
       if (f('VAL') !== undefined) out.value = f('VAL');
+      if (f('PROP') !== undefined) out.prop = f('PROP');
+      if (f('PK0') !== undefined) {
+        const props = [];
+        for (let n = 0; f(`PK${n}`) !== undefined; n++) props.push([f(`PK${n}`), f(`PV${n}`) ?? '']);
+        out.props = props;
+      }
       if (f('SUBJ') !== undefined) out.subject = f('SUBJ');
       if (f('SEC') !== undefined) out.ms = Math.round(Number(f('SEC')) * 1000);
       if (f('AS') !== undefined) out.saveAs = f('AS');
@@ -853,10 +871,11 @@ window.pbBlocks = (() => {
         let k = 0;
         // A value slot holds a pill (data-model decision 15): grey plain text, a live variable,
         // a typed value, a reference, a function... Never one string pill for the whole sentence.
-        const pill = (name, v, check = 'Pill') => {
+        const pill = (name, v, check = 'Pill', hint) => {
           const inp = this.appendValueInput(`${p}_${name}`).setCheck(check);
           if (this.workspace) {
             const pb = this.workspace.newBlock('pb_pill');
+            if (hint) pb.hint_ = hint;
             pb.setPill_(v ?? '');
             if (this.rendered) {
               pb.initSvg();
@@ -973,7 +992,37 @@ window.pbBlocks = (() => {
           case 'open':
             row.appendField('as');
             text('VAL', a.value ?? '');
+            // Properties given when the browser opens are fixed afterwards (the fixed style).
+            (a.props ?? []).forEach(([k, v], n) => {
+              row.appendField(n ? 'and' : 'with');
+              pill(`PK${n}`, k, 'Pill', 'fixed');
+              pill(`PV${n}`, v, 'Pill', 'fixed');
+            });
             break;
+          case 'browser': {
+            const STORE = { cookie: 'cookie', local: 'local storage', session: 'session storage' };
+            if (a.browserOp === 'clear') {
+              row.appendField(a.store === 'cookie' ? 'cookies' : STORE[a.store]);
+              break;
+            }
+            const prop = (schema().browserProps ?? []).find((x) =>
+              x.names.some((n) => n.toLowerCase() === String(a.prop ?? '').toLowerCase()),
+            );
+            pill('PROP', a.prop ?? '', 'Pill', !a.store && prop?.openOnly ? 'fixed' : undefined);
+            if (a.store) row.appendField(STORE[a.store]);
+            if (a.browserOp === 'save') {
+              row.appendField('as');
+              text('AS', a.saveAs);
+            } else {
+              row.appendField('to');
+              text('VAL', a.value);
+            }
+            if (!a.store && prop?.openOnly) {
+              this.fixedWarning_ = `"${prop.name}" is fixed when a browser opens: give it on the step that opens the browser (open a new Browser with "${prop.name}" "...").`;
+              this.setWarningText?.(this.fixedWarning_, 'fixed');
+            }
+            break;
+          }
           case 'log':
             text('VAL', a.value);
             row.appendField('as');
@@ -2061,10 +2110,27 @@ window.pbBlocks = (() => {
       this.setColour(PILL_COLORS.grey);
     },
     saveExtraState() {
-      return { text: this.text_ };
+      return { text: this.text_, ...(this.hint_ ? { hint: this.hint_ } : {}) };
     },
     loadExtraState(st) {
+      this.hint_ = st.hint;
       this.setPill_(st.text);
+    },
+    /** The outline of the pill's style: dashed for external references, dotted when fixed, ... */
+    applyStyle_() {
+      const st = window.pbPills.STYLES[this.style_ ?? 'normal'] ?? window.pbPills.STYLES.normal;
+      const path = this.pathObject?.svgPath;
+      if (!path) return;
+      if (st.dash) path.setAttribute('stroke-dasharray', st.dash);
+      else path.removeAttribute('stroke-dasharray');
+      path.setAttribute('stroke-width', String(st.width));
+      if (this.style_ && this.style_ !== 'normal') path.setAttribute('stroke', '#f5e9c8');
+      path.setAttribute('data-pb-style', this.style_ ?? 'normal');
+    },
+    render(...args) {
+      const r = B.BlockSvg.prototype.render.apply(this, args);
+      this.applyStyle_?.();
+      return r;
     },
     /** Log view: show the value this pill resolved to in the last run (or undefined to show the template). */
     showResolved_(info) {
@@ -2098,12 +2164,17 @@ window.pbBlocks = (() => {
       const look = window.pbPills.look(t);
       this.kind_ = look.family === 'grey' ? 'text' : look.family;
       this.setColour(PILL_COLORS[look.family]);
-      this.setFieldValue(look.label, 'LABEL');
+      // Where the value comes from and whether it can change (the value-style dictionary).
+      this.style_ = this.hint_ ?? window.pbPills.styleOf(t);
+      const st = window.pbPills.STYLES[this.style_] ?? window.pbPills.STYLES.normal;
+      this.setFieldValue(st.glyph ? `${st.glyph} ${look.label}` : look.label, 'LABEL');
+      this.applyStyle_();
       const changes = window.pbPills.changes(look.parts);
       this.tip_ =
         look.family === 'grey'
           ? `Plain text: ${t} (click to edit, or make it a variable)`
           : `${t}${changes.length ? `\nChanged from the standard lookup: ${changes.join('; ')}` : ''} (click to edit)`;
+      if (this.style_ !== 'normal') this.tip_ = `${st.label}: ${st.help}\n${this.tip_}`;
       this.setTooltip(this.tip_);
       if (t.includes('{{')) window.pbCheckPill?.(this);
       else if (this.problem_) this.setProblem_('');

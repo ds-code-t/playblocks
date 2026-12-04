@@ -5,6 +5,7 @@
 // The schema (VERBS, CHECKS, keyword lists) is data: the parser reads its words from it, the
 // writer writes its canonical words, and the Workbench builds its dropdowns from it, so the
 // blocks can only offer what the parser reads.
+import { BROWSER_PROPS } from './browserprops.ts';
 import { type Description, formatDescription, parseDescription, quote, tokenize } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
 
@@ -3118,6 +3119,12 @@ export function schema() {
     })),
     record: RECORD_BASE,
     errorKinds: ERROR_KINDS,
+    browserProps: BROWSER_PROPS.map((p) => ({
+      name: p.names[0],
+      names: p.names,
+      openOnly: !!p.openOnly,
+      help: p.help,
+    })),
     states: CHECK_STATES,
     ops: OPS,
     saveTargets: SAVE_TARGETS,
