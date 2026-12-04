@@ -157,6 +157,35 @@ export function failureText(
   return parts.join('; ');
 }
 
+/**
+ * Playwright exited before writing a report: say why. The first error line (where the cause is,
+ * such as "Cannot find module '@playwright/test'") and the last lines, and a fix for a missing
+ * package (round 8, R8-16: only the last three stack frames were kept).
+ */
+export function noReport(code: number, output: string): PbError {
+  const lines = output
+    .replace(/\u001b\[[0-9;]*m/g, '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const first = lines.find((l) =>
+    /^(\w*Error|Error:)|Cannot find (module|package)|ERR_MODULE_NOT_FOUND/.test(l),
+  );
+  const tail = lines.filter((l) => l !== first && !/^at /.test(l)).slice(-3);
+  const missing = /Cannot find (?:module|package) '([^']+)'/.exec(output)?.[1];
+  const pkg =
+    missing && (missing.startsWith('@') ? missing.split('/').slice(0, 2).join('/') : missing.split('/')[0]);
+  return new PbError(
+    'E_CONFIG',
+    `playwright exited ${code} without a report: ${[first, ...tail].filter(Boolean).join(' | ')}`,
+    {
+      fix: pkg
+        ? `install it in this project: npm i -D ${pkg}`
+        : 'run npx playwright test here to see the whole output',
+    },
+  );
+}
+
 export function summarize(report: { stats: Record<string, number>; suites?: JsonSuite[] }): TestSummary {
   const failures: string[] = [];
   const walk = (s: JsonSuite) => {
@@ -245,12 +274,7 @@ export async function runTests(
     child.on('error', rej);
     child.on('close', (c) => res(c ?? 1));
   });
-  if (!existsSync(summaryFile)) {
-    throw new PbError(
-      'E_CONFIG',
-      `playwright exited ${code} without a report: ${tail.trim().split('\n').slice(-3).join(' | ')}`,
-    );
-  }
+  if (!existsSync(summaryFile)) throw noReport(code, tail);
   const summary = summarize(JSON.parse(readFileSync(summaryFile, 'utf8')));
   summary.report = summaryFile;
   if (summary.failed || code !== 0) {

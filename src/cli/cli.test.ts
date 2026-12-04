@@ -114,3 +114,23 @@ test('--lines prints the envelope as key=value lines (Phase 51)', async () => {
   });
   assert.equal(out, 'ok=true op=watch ms=3\nseq=1 kind=console text="hello world"\nnext=1');
 });
+
+test('a list param takes the words after the positional ones (R8-17: sandbox run NAME FILE)', () => {
+  const p = {
+    name: { type: 'string', required: true, pos: 0 },
+    files: { type: 'strings', rest: true },
+    grep: { type: 'string' },
+  } as const;
+  const none = new Map<string, string | true>();
+  assert.deepEqual(toInput(p, ['try-fix', 'tests/3.spec.ts'], none), {
+    name: 'try-fix',
+    files: ['tests/3.spec.ts'],
+  });
+  assert.deepEqual(toInput(p, ['try-fix', 'a.spec.ts', 'b.spec.ts'], none).files, ['a.spec.ts', 'b.spec.ts']);
+  assert.deepEqual(toInput(p, ['try-fix'], new Map([['files', 'a.spec.ts']])), {
+    name: 'try-fix',
+    files: 'a.spec.ts',
+  });
+  // Without a rest list, the last text positional still takes the remaining words (sentences).
+  assert.equal(toInput({ q: { type: 'string', pos: 0 } }, ['click', 'it'], none).q, 'click it');
+});

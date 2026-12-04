@@ -8,3 +8,4 @@ export {
   HUMAN_ACTIONS,
   type WaitCondition,
 } from './types.ts';
+export { type FieldLike, isSecretField } from './secret.ts';

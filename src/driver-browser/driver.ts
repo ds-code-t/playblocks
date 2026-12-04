@@ -120,6 +120,17 @@ export class BrowserDriver implements Driver {
       await press(a.key ?? 'Enter');
       return;
     }
+    // The page itself scrolls with the wheel, as a person scrolls it (round 8, R8-18; HCR-02).
+    if (a.name === 'scroll' && ref === 'page') {
+      const vp = this.page.viewportSize() ?? { width: 1280, height: 720 };
+      await this.page.mouse.move(vp.width / 2, vp.height / 2);
+      await this.page.mouse.wheel(a.dx ?? 0, a.dy ?? 400);
+      return;
+    }
+    if (a.name === 'type' && ref === 'page') {
+      await this.page.keyboard.type(a.text ?? '');
+      return;
+    }
     const el = await this.handle(ref);
     switch (a.name) {
       case 'click':
@@ -248,8 +259,11 @@ export class BrowserDriver implements Driver {
   async wait(c: WaitCondition, timeoutMs = this.timeout): Promise<void> {
     if ('ms' in c) return this.page.waitForTimeout(c.ms);
     if ('load' in c) return this.page.waitForLoadState(c.load, { timeout: timeoutMs });
+    // The page's own text: PlayBlocks' panel, labels and chat never satisfy a wait (round 8, R8-5;
+    // the same rule steps use).
     await this.page
       .getByText(c.text)
+      .and(this.page.locator(':not([data-pb-overlay], [data-pb-overlay] *)'))
       .first()
       .waitFor({ state: c.gone ? 'hidden' : 'visible', timeout: timeoutMs });
   }

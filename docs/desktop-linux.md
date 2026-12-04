@@ -30,6 +30,9 @@ sudo apt install python3-gi gir1.2-atspi-2.0 at-spi2-core xdotool imagemagick
 
 ## Known limits
 
+- Typing: any Unicode text works (accents, dashes, emoji). Characters that are not on the keyboard
+  map are typed one at a time with a short pause between them (each borrows a spare key code), so
+  long non-ASCII text types more slowly than plain ASCII.
 - With no window manager (a bare virtual display), bringing a window to the front does nothing; the
   pointer decides where keys go, and clicks still land.
 - Pasting is not built (typing is).

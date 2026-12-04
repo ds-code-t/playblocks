@@ -49,7 +49,9 @@ const hash = (file: string) =>
 function checkName(name: string): void {
   if (!NAME.test(name))
     throw new PbError('E_INPUT', `bad sandbox name "${name}"`, {
-      fix: 'lowercase letters, digits and dashes, up to 48',
+      fix: /\s/.test(name)
+        ? 'a sandbox name is one word; spec files go after it (sandbox run NAME FILE...) or in --files'
+        : 'lowercase letters, digits and dashes, up to 48',
     });
 }
 

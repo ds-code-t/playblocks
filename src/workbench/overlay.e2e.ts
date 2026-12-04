@@ -313,3 +313,30 @@ test('a comment next to the right edge flips to stay on screen (Floating UI)', a
     await page.close();
   }
 });
+
+test("the agent's wait for a text is not satisfied by the panel's chat or a label (R8-5)", async (t) => {
+  const url = await serve(t, `<button id="b">Go</button><p id="out">idle</p>`);
+  const { page } = await overlayPage(url);
+  try {
+    await page.evaluate(() => {
+      const w = window as any;
+      w[Symbol.for('playblocks.refs')] = { byRef: new Map([['e1', document.getElementById('b')]]) };
+      w.__pbFromHost({ type: 'state', messages: [{ id: 'm1', from: 'agent', text: 'Ready to load' }] });
+      w.__pbFromHost({ type: 'open' });
+      w.__pbFromHost({
+        type: 'place',
+        placements: [{ id: 'p1', kind: 'label', ref: 'e1', text: 'Ready to load' }],
+      });
+    });
+    await o(page, '.msg.agent').waitFor();
+    const { BrowserDriver } = await import('../driver-browser/index.ts');
+    const d = new BrowserDriver(page);
+    await assert.rejects(d.wait({ text: 'Ready to load' }, 800), /Timeout/);
+    await page.evaluate(() => {
+      document.getElementById('out')!.textContent = 'Ready to load';
+    });
+    await d.wait({ text: 'Ready to load' }, 2000);
+  } finally {
+    await page.close();
+  }
+});

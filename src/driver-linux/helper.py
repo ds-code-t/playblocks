@@ -186,6 +186,25 @@ def keys(chord):
         return
     raise Exception('key chords need xdotool (sudo apt install xdotool)')
 
+def type_text(text):
+    # Characters on the keyboard map (plain ASCII) go in runs. Every other character makes AT-SPI
+    # remap one spare keycode, and a later remap overwrites it before the app has read the earlier
+    # press (round 8, R8-1: "Grüße" came out "Gréée"). So those go one at a time, with a pause for
+    # the X round trip between them.
+    run = ''
+    for ch in text:
+        if 32 <= ord(ch) < 127 or ch in '\n\t':
+            run += ch
+            continue
+        if run:
+            Atspi.generate_keyboard_event(0, run, Atspi.KeySynthType.STRING)
+            run = ''
+        time.sleep(0.03)
+        Atspi.generate_keyboard_event(0, ch, Atspi.KeySynthType.STRING)
+        time.sleep(0.06)
+    if run:
+        Atspi.generate_keyboard_event(0, run, Atspi.KeySynthType.STRING)
+
 def screenshot(a):
     if shutil.which('import'):
         geo = '%dx%d+%d+%d' % (a['w'], a['h'], a['x'], a['y'])
@@ -234,7 +253,7 @@ for line in sys.stdin:
                 mouse(a['x'], a['y'], 'b5c' if dy > 0 else 'b4c')
         elif cmd == 'text':
             front()
-            Atspi.generate_keyboard_event(0, a['text'], Atspi.KeySynthType.STRING)
+            type_text(a['text'])
         elif cmd == 'keys':
             front()
             keys(a['keys'])

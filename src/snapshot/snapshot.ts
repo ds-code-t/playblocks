@@ -52,7 +52,21 @@ export function intersect(a: Box, b: Box): Box | undefined {
 }
 
 /** Pixels to scroll so `b` fits in `clip` (negative = up/left), limited by what can be scrolled. */
-function scrollDelta(b: Box, clip: Box, axis: 'x' | 'y', min: number, max: number): number | undefined {
+/**
+ * How far to scroll a box into a clip along one axis, or undefined when the scroll range does not
+ * reach. The range never goes below zero: a page a scrollbar's width narrower than the window has
+ * nothing to scroll sideways, not a negative amount (round 8, R8-2: that sent headed sessions to
+ * resize the window).
+ */
+export function scrollDelta(
+  b: Box,
+  clip: Box,
+  axis: 'x' | 'y',
+  min: number,
+  max: number,
+): number | undefined {
+  min = Math.min(0, min);
+  max = Math.max(0, max);
   const [p, size, cp, csize] = axis === 'x' ? [b.x, b.w, clip.x, clip.w] : [b.y, b.h, clip.y, clip.h];
   let d = 0;
   if (p < cp) d = p - cp;
@@ -267,13 +281,16 @@ export class Snapshot {
       const seen = intersect(cur, this.viewport);
       const sliver = seen && ((seen.h < 8 && seen.h < cur.h / 2) || (seen.w < 8 && seen.w < cur.w / 2));
       if (!seen || sliver) {
-        const [sx, sy, sw, sh] = (
+        const [sx, sy, sw, sh, pcw, pch] = (
           this.root.getAttribute(ATTR.pageScroll) ?? `0,0,${this.viewport.w},${this.viewport.h}`
         )
           .split(',')
           .map(Number);
-        const dx = scrollDelta(cur, this.viewport, 'x', -sx, sw - this.viewport.w - sx);
-        const dy = scrollDelta(cur, this.viewport, 'y', -sy, sh - this.viewport.h - sy);
+        // The page's own visible size (the window less its scrollbars), when the capture gave it.
+        const vw = pcw || this.viewport.w;
+        const vh = pch || this.viewport.h;
+        const dx = scrollDelta(cur, this.viewport, 'x', -sx, sw - vw - sx);
+        const dy = scrollDelta(cur, this.viewport, 'y', -sy, sh - vh - sy);
         if (dx !== undefined && dy !== undefined) {
           reveal.push({ action: 'scroll', target: 'page', dx, dy });
         } else {

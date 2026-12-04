@@ -33,6 +33,10 @@ test('desktop', async () => {
   await pb('ensure "{{$APP.program}}" is "gedit", then ensure "{{$APP.title}}" contains "gedit"');
   await pb('type "hello from PlayBlocks"');
   await pb('ensure the 1st Textbox has value "hello from PlayBlocks"');
+  // Characters off the keyboard map, several in a row (round 8, R8-1).
+  await pb('press "Control+A", then press "Delete"');
+  await pb('type "Grüße — naïve café 👍"');
+  await pb('ensure the 1st Textbox has value "Grüße — naïve café 👍"');
   await pb('click the 1st "Menu" Button, then ensure the "Save As…" Button is visible');
   await pb('press "Escape", then ensure the "Save As…" Button is not visible');
   await pb('close the App, then ensure "{{$count($APPS)}}" is "0"');
@@ -72,5 +76,7 @@ test('Linux: a desktop session through the CLI (snap, find, step)', { skip: why 
     assert.ok(shot.ok || shot.err?.code === 'E_UNKNOWN_OP', JSON.stringify(shot.err));
   } finally {
     await cli('session', 'stop', '--all');
+    // The host the CLI started for the session goes too (round 8, R8-8).
+    await cli('host', 'stop');
   }
 });

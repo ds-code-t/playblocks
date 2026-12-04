@@ -108,7 +108,13 @@ function specFiles(dir: string, out: string[] = [], root = dir): string[] {
     )
       out.push(relative(root, p).replaceAll(sep, '/'));
   }
-  return out.sort();
+  // Natural order: tests/2-x before tests/10-x (round 8, R8-19e).
+  return out.sort(naturalCompare);
+}
+
+/** Compare names with their numbers as numbers: "2-a" before "10-a". */
+export function naturalCompare(a: string, b: string): number {
+  return a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' }) || (a < b ? -1 : a > b ? 1 : 0);
 }
 
 /** Whether `p` is `root` or inside it. A plain prefix test would also accept a sibling such as `root-other`. */

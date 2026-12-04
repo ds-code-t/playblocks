@@ -99,17 +99,23 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
   const covers = new Map<string, Element>();
 
   // Passwords, card numbers, security codes, and one-time codes are never captured.
-  const secret = (el: Element) => {
-    const f = el as HTMLInputElement;
-    if (f.type === 'password') return true;
-    const ac = (el.getAttribute('autocomplete') ?? '').toLowerCase();
-    if (/\b(cc-number|cc-csc|cc-exp(-month|-year)?|one-time-code|current-password|new-password)\b/.test(ac))
+  // The same text as src/driver/secret.ts (in-page code cannot import it; a test checks they match).
+  const isSecretField = (el: any): boolean => {
+    if (!el || el.nodeType !== 1) return false;
+    const attr = (n: string) => (el.getAttribute(n) || '').toLowerCase();
+    if (attr('type') === 'password') return true;
+    if (/\b(cc-[a-z-]+|one-time-code|current-password|new-password)\b/.test(attr('autocomplete')))
       return true;
-    const hint = `${el.getAttribute('name') ?? ''} ${el.id} ${el.getAttribute('aria-label') ?? ''} ${el.getAttribute('placeholder') ?? ''}`;
-    return /card.?(number|no\b)|cc.?num|\bcvv|\bcvc|security.?code|\botp\b|one.?time|passcode|verification.?code|\bpin\b/i.test(
-      hint,
-    );
+    const hint = [attr('name'), el.id || '', attr('aria-label'), attr('placeholder')].join(' ');
+    if (
+      /pass(word|code|phrase)?\b|secret|token|card.?(number|no\b)|cc.?num|\bcvv|\bcvc|\bssn\b|security.?code|\botp\b|one.?time|verification.?code|\bpin\b/i.test(
+        hint,
+      )
+    )
+      return true;
+    return attr('inputmode') === 'numeric' && /code/i.test(hint);
   };
+  const secret = (el: Element) => isSecretField(el);
   const ser = (el: Element, out: string[], hiddenAncestor: boolean) => {
     if (SKIP.has(el.tagName) || isOverlay(el)) return;
     const ref = `${opts.prefix}n${n++}`;
@@ -176,7 +182,7 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     if (tag === 'html') {
       const se = document.scrollingElement ?? document.documentElement;
       parts.push(
-        ` data-pb-page-scroll="${r1(window.scrollX)},${r1(window.scrollY)},${se.scrollWidth},${se.scrollHeight}"`,
+        ` data-pb-page-scroll="${r1(window.scrollX)},${r1(window.scrollY)},${se.scrollWidth},${se.scrollHeight},${Math.round(window.visualViewport?.width ?? document.documentElement.clientWidth)},${Math.round(window.visualViewport?.height ?? document.documentElement.clientHeight)}"`,
       );
     }
     parts.push('>');

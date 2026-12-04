@@ -1,6 +1,7 @@
 // Helpers for tests: temporary folders that are removed when the test ends, and temporary consumer
 // projects that use the built package.
 import {
+  readFileSync,
   cpSync,
   existsSync,
   lstatSync,
@@ -65,10 +66,34 @@ export function removeTemp(dir: string): void {
   }
 }
 
+/**
+ * Stop a Workbench host that a test's CLI calls started in this folder and left running (round 8,
+ * R8-8: hosts outlived their deleted folders). An in-process Workbench (this test's own pid) is
+ * the test's to stop. `scripts/check-leaks.ts` catches any host this does not.
+ */
+export function stopLeftHost(dir: string): void {
+  let pid: number | undefined;
+  try {
+    pid = (JSON.parse(readFileSync(join(dir, '.playblocks', 'host.json'), 'utf8')) as { pid?: number }).pid;
+  } catch {
+    return;
+  }
+  if (!pid || pid === process.pid) return;
+  try {
+    process.kill(pid);
+    process.stderr.write(`testkit: stopped a Workbench host (pid ${pid}) left running in ${dir}\n`);
+  } catch {
+    // already gone
+  }
+}
+
 /** A new folder `<tmp>/<prefix>XXXXXX`, removed (links first) when the test ends. */
 export function tempDir(t: Cleanup, prefix: string): string {
   const dir = mkdtempSync(join(tmpdir(), prefix));
-  t.after(() => removeTemp(dir));
+  t.after(() => {
+    stopLeftHost(dir);
+    removeTemp(dir);
+  });
   return dir;
 }
 

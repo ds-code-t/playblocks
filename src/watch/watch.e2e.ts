@@ -58,3 +58,36 @@ test('a watched page reports what happened, as rows an agent can filter', async 
   assert.equal(w.read({ since: w.seq - 5, human: true }).rows.filter((r) => r.sub === 'click').length, 0);
   await page.close();
 });
+
+test('a one-time code typed by the person is redacted in the change row (R8-4)', async () => {
+  const page = await browser.newPage();
+  await page.goto('data:text/html,<p>start</p>');
+  const w = new Watch();
+  await w.attach(page);
+  await page.setContent(`<label>One-time code <input id="otp" autocomplete="one-time-code" inputmode="numeric"></label>
+    <label>PIN <input name="pin"></label><label>Note <input id="note"></label>`);
+  await page.waitForTimeout(200);
+  for (const [sel, text] of [
+    ['#otp', '123456'],
+    ['[name=pin]', '4321'],
+    ['#note', 'hello'],
+  ]) {
+    await page.click(sel);
+    await page.keyboard.type(text);
+    await page.keyboard.press('Tab');
+  }
+  await page.waitForTimeout(400);
+  const changes = w.read({ limit: 500 }).rows.filter((r) => r.kind === 'input' && r.sub === 'change');
+  const dump = JSON.stringify(changes);
+  assert.ok(!dump.includes('123456') && !dump.includes('4321'), dump);
+  assert.ok(
+    changes.some((r) => String(r.target).includes('#otp') && r.value === '[redacted]'),
+    dump,
+  );
+  // Ordinary fields keep their value (intended).
+  assert.ok(
+    changes.some((r) => r.value === 'hello'),
+    dump,
+  );
+  await page.close();
+});

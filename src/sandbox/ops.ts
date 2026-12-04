@@ -93,7 +93,7 @@ export const sandboxRun = defineOp({
   tags: WRITE,
   params: {
     name,
-    files: { type: 'strings', desc: 'spec files' },
+    files: { type: 'strings', rest: true, desc: 'spec files (also as words after the name)' },
     grep: { type: 'string' },
   },
   run: (i: { name: string; files?: string[]; grep?: string }, ctx) =>

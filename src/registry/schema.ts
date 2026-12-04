@@ -13,6 +13,11 @@ export interface ParamSpec {
   enum?: readonly string[];
   /** Position when passed without a flag on the CLI (0-based). */
   pos?: number;
+  /**
+   * A list that takes the words after the positional ones on the CLI (`sandbox run NAME FILE...`).
+   * An op with one has single-word positionals: extra words go here, not into the last positional.
+   */
+  rest?: boolean;
 }
 
 export type Params = Record<string, ParamSpec>;

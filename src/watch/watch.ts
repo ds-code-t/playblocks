@@ -4,6 +4,7 @@
 // (the person's own trusted clicks, keys, typing, changes and submits, pushed at once through a
 // page binding), dom (summarised mutations), log (Chromium's violations and interventions), step.
 // Rows live in a ring and can spill to an NDJSON file; secrets are redacted before anything is kept.
+import { isSecretField } from '../driver/index.ts';
 import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Page, Request } from '@playwright/test';
@@ -115,7 +116,8 @@ const PAGE_SCRIPT = `(() => {
     const role = el.getAttribute('role') || el.tagName.toLowerCase();
     return role + (label ? ' "' + String(label).trim().slice(0, 60) + '"' : '') + (el.id ? ' #' + el.id : '');
   };
-  const secret = (el) => el && (el.type === 'password' || /pass|secret|token|card|cvc|ssn/i.test((el.name || '') + (el.id || '') + (el.autocomplete || '')));
+  // The one rule for secret fields (src/driver/secret.ts, round 8, R8-4).
+  const secret = ${isSecretField.toString()};
   for (const t of ['click', 'dblclick', 'contextmenu', 'change', 'submit', 'focusin']) {
     addEventListener(t, (e) => {
       if (!e.isTrusted || ours(e.target)) return;

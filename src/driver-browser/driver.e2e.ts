@@ -49,3 +49,25 @@ test('capture flattens shadow roots, stitches frames, masks passwords, and acts 
     await browser.close();
   }
 });
+
+test('a page with classic scrollbars reveals a far element by scrolling, not by growing the window (R8-2)', async () => {
+  const ch = detectBrowsers()[0];
+  // Headless Chrome hides scrollbars; showing them gives the classic ones a headed window has.
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+    ignoreDefaultArgs: ['--hide-scrollbars'],
+  });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    // Styled scrollbars take room in the layout, as a headed window's classic ones do.
+    await page.setContent(`<!doctype html><style>::-webkit-scrollbar { width: 15px; height: 15px; background: #ddd }</style>
+      <h1>Top</h1><div style="height:2200px"></div><button>Deep</button>`);
+    const file = await new BrowserDriver(page).snapshot();
+    assert.match(file.html, /data-pb-page-scroll="0,0,1265,\d+,1265,800"/);
+    const deep = queryOne(new Snapshot(file), 'the "Deep" Button', { mode: 'full' });
+    assert.equal(deep.reveal?.[0].action, 'scroll');
+    assert.equal(deep.reveal?.[0].target, 'page');
+  } finally {
+    await browser.close();
+  }
+});

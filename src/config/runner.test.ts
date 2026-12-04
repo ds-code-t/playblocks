@@ -27,3 +27,20 @@ test('a failure names what was expected, what was there, a close name, and the s
   assert.match(t, /the element was not found/);
   assert.match(t, /at tests\/a\.spec\.ts:7/);
 });
+
+test('Playwright exiting without a report says why, with a fix for a missing package (R8-16)', async () => {
+  const { noReport } = await import('./runner.ts');
+  const out = [
+    'node:internal/modules/package_json_reader:255',
+    "Error: Cannot find module '@playwright/test'",
+    'Require stack:',
+    '- /p/playwright.config.ts',
+    '    at Module._resolveFilename (node:internal/modules/cjs/loader:1225:15)',
+    '    at Module._load (node:internal/modules/cjs/loader:1051:27)',
+    '    at Object.<anonymous> (/p/playwright.config.ts:1:1)',
+  ].join('\n');
+  const e = noReport(1, out);
+  assert.match(e.message, /Cannot find module '@playwright\/test'/);
+  assert.equal(e.fix, 'install it in this project: npm i -D @playwright/test');
+  assert.match(noReport(2, 'Error: boom\nmore').fix ?? '', /npx playwright test/);
+});

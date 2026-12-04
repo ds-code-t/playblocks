@@ -260,7 +260,7 @@ export const act = defineOp({
       type: 'string',
       required: true,
       pos: 1,
-      desc: 'ref, description, or query; "page" for page-level press',
+      desc: 'ref, description, or query; "page" for the page itself (press, type, scroll)',
     },
     text: { type: 'string' },
     key: { type: 'string' },

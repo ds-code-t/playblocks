@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { join } from 'node:path';
-import { invoke, type Registry, SURFACES, type Surface } from '../registry/index.ts';
+import { type Envelope, invoke, type Registry, SURFACES, type Surface } from '../registry/index.ts';
 import { dashboardMount } from '../dashboard/index.ts';
 import { resultsDir } from '../record-tools/index.ts';
 import {
@@ -40,6 +40,24 @@ function surfaceByName(name?: string): Surface {
 type Res = import('node:http').ServerResponse;
 
 /** A route group served by the hub under a path prefix, such as the dashboard under /dashboard/. */
+/**
+ * A generated page asking for an op it did not declare: the same envelope as every other refusal
+ * (msg, fix, retry; round 8, R8-15).
+ */
+export function pageRefusal(op: string): Envelope {
+  return {
+    ok: false,
+    op,
+    ms: 0,
+    err: {
+      code: 'E_TIER',
+      msg: `this page may not call "${op}"`,
+      fix: 'publish the page with --ops naming the ops it needs',
+      retry: false,
+    },
+  };
+}
+
 export interface Mount {
   prefix: string;
   handle(req: IncomingMessage, res: Res, url: URL): boolean | Promise<boolean>;
@@ -162,16 +180,7 @@ events:(on,topics='person')=>{const e=new EventSource(PB.base+'/events?t='+PB.to
         if (page) {
           r.opts = { ...r.opts, surface: 'gui-human' };
           if (!page.ops.includes(r.op)) {
-            const env = {
-              ok: false,
-              op: r.op,
-              ms: 0,
-              err: {
-                code: 'E_TIER',
-                message: `this page may not call "${r.op}"`,
-                fix: 'publish the page with --ops naming the ops it needs',
-              },
-            };
+            const env = pageRefusal(r.op);
             res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(env));
             return;
           }

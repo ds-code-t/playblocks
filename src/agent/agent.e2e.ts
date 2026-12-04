@@ -102,6 +102,13 @@ test('CLI: open, snap, find off screen, reveal, act; human mode filtering', asyn
     const seen = ((await cli('eval', 'window.__keys')).items![0] as { value: string[] }).value;
     for (const want of ['CapsLock/20', 'F13/124', 'F24/135', 'F15/126+ctrl'])
       assert.ok(seen.includes(want), `keydown ${want} arrived (saw ${seen.join(', ')})`);
+    // The page itself scrolls (round 8, R8-18: `act scroll page --dy 400` said "unknown ref page").
+    await cli('eval', '() => window.scrollTo(0, 0)');
+    const scrolled = await cli('act', 'scroll', 'page', '--dy', '400');
+    assert.ok(scrolled.ok, JSON.stringify(scrolled.err));
+    await new Promise((r) => setTimeout(r, 300));
+    const y = ((await cli('eval', 'window.scrollY')).items![0] as { value: number }).value;
+    assert.ok(y > 0, `the page scrolled (scrollY ${y})`);
     // Paste puts the text in at once, as a person's Ctrl+V does.
     const pasted = await cli('act', 'paste', 'the "Name" Textbox', '--text', 'pasted 😀 text');
     assert.ok(pasted.ok, JSON.stringify(pasted.err));
@@ -193,7 +200,9 @@ test('MCP: same flow; human-mode server lists and runs only human tools', async 
     for (const n of ['eval', 'cdp', 'network', 'logs', 'records_rerun', 'call'])
       assert.ok(!names.includes(n), n);
     for (const n of ['open', 'snap', 'find', 'act', 'reveal']) assert.ok(names.includes(n), n);
-    assert.equal((await h.tool('eval', { js: '1' })).err?.code, 'E_UNKNOWN_OP');
+    // A known tool outside the human tier says so (round 8, R8-14; it used to say "unknown tool").
+    assert.equal((await h.tool('eval', { js: '1' })).err?.code, 'E_TIER');
+    assert.equal((await h.tool('no_such_tool', {})).err?.code, 'E_UNKNOWN_OP');
     assert.ok((await h.tool('open', { url })).ok);
     assert.equal(
       (await h.tool('act', { action: 'fill', target: 'the "Deep" Button', text: 'x' })).err?.code,

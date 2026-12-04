@@ -90,7 +90,10 @@ export const CORE_TOOLS = new Set([
   'chat.wait',
   'chat.read',
   'ask',
+  // ask's answer and every other hand-off arrive as events (round 8, R8-14)
+  'events.wait',
   'point',
+  'guide.place',
   'guide.walkthrough',
   'wb.open',
   'wb.state',
@@ -165,6 +168,8 @@ export async function serveMcp(o: McpOptions): Promise<void> {
   const out = o.output ?? process.stdout;
   const send = (msg: unknown) => out.write(JSON.stringify(msg) + '\n');
   const byTool = new Map(o.registry.list(surface).map((op) => [toolName(op.name), op.name]));
+  // Every operation by tool name, to tell "not in this tier" from "no such tool" (R8-14).
+  const anyTool = new Map(o.registry.list().map((op) => [toolName(op.name), op.name]));
   const mode = (o.tools ?? process.env.PLAYBLOCKS_MCP_TOOLS) === 'all' ? 'all' : 'core';
   const rl = createInterface({ input: o.input ?? process.stdin });
   const pending: Promise<void>[] = [];
@@ -230,12 +235,24 @@ export async function serveMcp(o: McpOptions): Promise<void> {
                   cwd: o.cwd ?? process.cwd(),
                   services: { ...o.services, registry: o.registry, surface },
                 })
-            : {
-                ok: false,
-                op: name,
-                ms: 0,
-                err: { code: 'E_UNKNOWN_OP', msg: `unknown tool ${name}`, retry: false },
-              };
+            : anyTool.has(name)
+              ? {
+                  ok: false,
+                  op: anyTool.get(name)!,
+                  ms: 0,
+                  err: {
+                    code: 'E_TIER',
+                    msg: `${anyTool.get(name)} is not one of the ${surface.mode}-mode tools`,
+                    fix: 'a person cannot do this; the agent can, through the MCP server without --human',
+                    retry: false,
+                  },
+                }
+              : {
+                  ok: false,
+                  op: name,
+                  ms: 0,
+                  err: { code: 'E_UNKNOWN_OP', msg: `unknown tool ${name}`, retry: false },
+                };
           const text = JSON.stringify(env);
           reply({ content: [{ type: 'text', text }], isError: !env.ok });
           // An agent field trial in this project logs every call (Phase 63).

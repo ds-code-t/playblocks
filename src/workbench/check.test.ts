@@ -93,3 +93,25 @@ test('keys, check, and bookmark through the CLI', async (t) => {
   writeFileSync(join(cwd, 'data', 'deep', 'cfg.json'), '{"a":{"key":"zzz"}}');
   assert.ok(((await cli('keys.list')).items as { key: string }[]).some((k) => k.key === 'cfg'));
 });
+
+test('the spec list is in natural order: 2 before 10 (R8-19e)', async () => {
+  const { mkdirSync, writeFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const dir = mkdtempSync(join(tmpdir(), 'pb-natural-'));
+  try {
+    mkdirSync(join(dir, 'tests'));
+    for (const n of ['1-a', '10-b', '2-c', '11-d']) writeFileSync(join(dir, 'tests', `${n}.spec.ts`), '');
+    const { main } = await import('../cli/index.ts');
+    const e = await main(['spec', 'list'], { out: () => {}, cwd: dir, env: {} });
+    assert.deepEqual(e.items, [
+      'tests/1-a.spec.ts',
+      'tests/2-c.spec.ts',
+      'tests/10-b.spec.ts',
+      'tests/11-d.spec.ts',
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

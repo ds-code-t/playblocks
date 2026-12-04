@@ -92,6 +92,16 @@ export function toInput(
   const positional = Object.entries(params)
     .filter(([, p]) => p.pos !== undefined)
     .sort((a, b) => a[1].pos! - b[1].pos!);
+  // A list that takes the trailing words (round 8, R8-17: `sandbox run NAME FILE` joined the file
+  // into the name). With one, each positional is one word and the rest go to the list.
+  const tail = Object.entries(params).find(([, p]) => p.rest && p.type === 'strings');
+  if (tail && rest.length > positional.length) {
+    for (let i = 0; i < positional.length; i++) input[positional[i][0]] = rest[i];
+    input[tail[0]] = rest.slice(positional.length);
+    for (const [k, v] of flags)
+      if (!GLOBAL_FLAGS.includes(k) || (k === 'input' && opTakesInput)) input[k] = v;
+    return input;
+  }
   for (let i = 0; i < rest.length; i++) {
     const p = positional[i];
     if (!p) {

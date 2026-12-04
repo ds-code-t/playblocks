@@ -54,7 +54,8 @@ test('sandbox ops: create, write, read, delete, diff, list, run, promote, drop, 
     list.map((s) => s.name),
     ['fix'],
   );
-  const run = (await ok('sandbox', 'run', 'fix'))[0] as { passed: number };
+  // The documented form: the spec files after the name (round 8, R8-17).
+  const run = (await ok('sandbox.run', 'fix', 'a.spec.ts'))[0] as { passed: number };
   assert.equal(run.passed, 1);
   // The project is untouched until the change is promoted.
   assert.match(readFileSync(join(dir, 'a.spec.ts'), 'utf8'), /toBe\(2\)/);
@@ -103,7 +104,7 @@ test('session tools: vitals and a screen picture of a browser session', async (t
   t.after(() => server.close());
   const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
   const dir = freshProject(t, PROJECT);
-  const { ok } = cliIn(dir);
+  const { cli, ok } = cliIn(dir);
   try {
     await ok('session', 'start', url);
     const v = (await ok('vitals'))[0] as Record<string, unknown>;
@@ -112,5 +113,7 @@ test('session tools: vitals and a screen picture of a browser session', async (t
     assert.ok(existsSync(join(dir, shot.file)) || existsSync(shot.file), JSON.stringify(shot));
   } finally {
     await ok('session', 'stop', '--all');
+    // The host the CLI started for the session goes too (round 8, R8-8).
+    await cli('host', 'stop');
   }
 });

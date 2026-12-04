@@ -16,7 +16,7 @@ const desktop = process.env.PLAYBLOCKS_NO_DESKTOP !== '1';
 const server = /server/i.test(version());
 
 test.describe.configure({ mode: 'serial' });
-test.skip(!windows, 'desktop apps run on Windows (Mac and Linux are in the plan)');
+test.skip(!windows, 'these are Windows apps; tests/47-linux-apps.spec.ts is the Linux twin');
 
 test.beforeAll(() => {
   // Compile the test app with PowerShell's Add-Type: no SDK, only the .NET Framework in Windows.

@@ -321,3 +321,20 @@ test('a client that goes away cancels its call: the op sees its signal aborted (
   for (let k = 0; k < 50 && !aborted; k++) await new Promise((r) => setTimeout(r, 20));
   assert.ok(aborted, 'the op was cancelled when its client went away');
 });
+
+test("a generated page's refused op has the same envelope as every other refusal (R8-15)", async () => {
+  const { pageRefusal } = await import('./host.ts');
+  const { invoke, Registry, SURFACES } = await import('../registry/index.ts');
+  const env = pageRefusal('eval');
+  // The shape every envelope has: an unknown op through the registry, for comparison.
+  const other = await invoke(new Registry(), 'nope', {}, { surface: SURFACES.agent });
+  assert.deepEqual(Object.keys(env).sort(), ['err', 'ms', 'ok', 'op']);
+  assert.deepEqual(
+    Object.keys(env.err!).sort(),
+    Object.keys({ ...other.err!, fix: '' })
+      .filter((k) => k !== 'candidates')
+      .sort(),
+  );
+  assert.equal(env.err!.retry, false);
+  assert.match(env.err!.msg, /may not call "eval"/);
+});

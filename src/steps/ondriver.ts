@@ -164,8 +164,15 @@ export async function revealOn(
     cur = { snap: fresh, node: fresh.node(replay(fresh, id).ref) };
   }
   if (cur.node.level === 'visible') return { ...cur, did: did.join(', ') };
+  // Never suggest what was just tried and failed (round 8, R8-19a: "try: dismiss n40" after four
+  // dismisses had failed).
+  const next = cur.node.reveal ? revealText(cur.node.reveal) : undefined;
+  const tried = next !== undefined && did.includes(next);
   throw new PbError('E_STATE', `${node.ref} is still not visible after: ${did.join(', ')}`, {
-    fix: cur.node.reveal ? `try: ${revealText(cur.node.reveal)}` : undefined,
+    fix:
+      next && !tried
+        ? `try: ${next}`
+        : 'what covers it does not go away by itself: close it with its own button, or act on it first',
   });
 }
 

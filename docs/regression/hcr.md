@@ -191,7 +191,7 @@ Each test lists its pickleball source (`from HCR-nn`) for the mapping table. "A�
 
 **PB-HCR-02 Human input forms (A→P)** — from HCR-03, 41
 - Proves: every human action works through the human surface and lands on the page.
-- Steps (A): `act type the "Email" Textbox --text ava@example.com`, `act select the "Size" Dropdown --values Large`, `act check the "Agree" Checkbox`, `act hover the "Go" Button`, `act press page --key Tab`, `act scroll page --dy 400`, `act upload the "Attachments" Textbox --files hand-off.txt` (use the target `find` shows for the file input), `act click the "Go" Button`, `act dblclick`, `act rightclick`, `act focus`, `act clear` on the Email field. Then `act click the "Deep" Button` (far below the fold).
+- Steps (A): `act type the "Email" Textbox --text ava@example.com`, `act select the "Size" Dropdown --values Large`, `act check the "Agree" Checkbox`, `act hover the "Go" Button`, `act press page --key Tab`, `act scroll page --dy 400` (`page` is the page itself: press, type and scroll), `act upload the "Attachments" Textbox --files hand-off.txt` (use the target `find` shows for the file input), `act click the "Go" Button`, `act dblclick`, `act rightclick`, `act focus`, `act clear` on the Email field. Then `act click the "Deep" Button` (far below the fold).
 - Pass (P): screenshots show the typed email, Large, the ticked box, `Went: ava@example.com`, and the page scrolled. P's `snap` shows the Agree checkbox checked. The Deep click succeeds without a manual scroll (A's reply). A records any action whose reply is `ok` but whose effect P cannot see.
 
 **PB-HCR-03 Hidden, covered, and reachable elements (A, P check)** — from HCR-05
@@ -210,7 +210,7 @@ Each test lists its pickleball source (`from HCR-nn`) for the mapping table. "A�
 
 **PB-HCR-06 The human MCP server (A)** — from HCR-75
 - Steps: start `npx playblocks mcp --human` in the run folder (it joins the Workbench hub) and send `tools/list`, then call `snap`, `chat_send`, and `eval`.
-- Pass: the list has `chat_send`, `ask`, `events_wait`, `guide_place`, `point`, `snap`, `act`, and not `eval`, `cdp`, `overlay_inject`, `spec_save`; `snap` and `chat_send` work on the same session as the CLI; `eval` is refused.
+- Pass: the list has `chat_send`, `ask`, `events_wait`, `guide_place`, `point`, `snap`, `act`, and not `eval`, `cdp`, `overlay_inject`, `spec_save` (the human list is the human-tier ops among `CORE_TOOLS` in `src/mcp/server.ts`, plus `op`); `snap` and `chat_send` work on the same session as the CLI; `eval` is refused with `E_TIER` (not `E_UNKNOWN_OP`).
 
 ### Chat
 
@@ -345,7 +345,7 @@ Each test lists its pickleball source (`from HCR-nn`) for the mapping table. "A�
 ### The hub and the person's pages
 
 **PB-HCR-37 One hub for CLI, MCP, Workbench, and dashboard (A)** — from HCR-73 (sessions), and pickleball's shared-session checks
-- Steps: A: `session list` from the CLI and `session_list` from `mcp --human`; `dashboard` (returns the link); A sends a chat message from MCP and reads it from the CLI.
+- Steps: A: `session list` from the CLI and `session_list` from `mcp --human`; `dashboard --surface agent` (returns the link; `dashboard` is a control-tier op, so A uses the agent surface for it); A sends a chat message from MCP and reads it from the CLI.
 - Pass: one session, seen by both; the dashboard link uses the Workbench's port; the message is in both histories.
 
 **PB-HCR-38 A page made for the person (A→P→A)** — new (PlayBlocks `page.publish`)
@@ -391,7 +391,7 @@ Setup for 41 to 52: the HCR page (or `examples/consumer/site/kitchen.html`, serv
 
 **PB-HCR-47 The pretend cursor (A→P)** — new (Phase 37)
 - Steps: A: `guide place --items '[{"kind":"cursor","target":"the \"Buy\" Button","text":"Click Buy to finish"}]'`. P watches for ten seconds, then scrolls. A: `guide clear`.
-- Pass: a cursor glides to the button's middle, a ripple shows the click, and it repeats, with the caption below the button; it follows the button when P scrolls; it never clicks anything (the page does not react); `guide clear` removes it.
+- Pass: a cursor glides to the button's middle, a ripple shows the click, and it repeats, with the caption next to the button (above it when there is room, below when not); it follows the button when P scrolls; it never clicks anything (the page does not react); `guide clear` removes it.
 
 **PB-HCR-48 "Do it for me" (A→P→A)** — new (Phase 37)
 - Steps: A starts a walkthrough of three steps: type an email (with a `value`), pick a size (`select`, with a `value`), press Submit. P does the first step by hand, clicks "Do it for me" on the second and third.
@@ -432,7 +432,7 @@ Setup for 41 to 52: the HCR page (or `examples/consumer/site/kitchen.html`, serv
 - Pass: `categories.selectors.yaml` holds the edited Loading with `where: anywhere`, and Reset brings the defaults back; the data file changes only in that cell (comments and spacing unchanged).
 
 **PB-HCR-57 Watching what the person does (A + P)** — new (Phase 51)
-- Steps: A starts a session on a page and runs `playblocks watch --human --wait 60000 --lines`; P clicks a button and types in a field on that page; A runs `playblocks diagnose --lines` after the page logs an error.
+- Steps: A starts a session on a page, runs `playblocks watch --lines` once and notes the last row's `seq`, then runs `playblocks watch --human --since <seq> --wait 60000 --lines` (without `--since` the wait returns the whole backlog at once); P clicks a button and types in a field on that page; A runs `playblocks diagnose --lines` after the page logs an error.
 - Pass: A's wait returns within a second of P's click, as one line (`kind=input sub=click target=...`); typing shows as one `type` row with the character count, never the text; `diagnose` lists the page error with its first stack frame.
 
 **PB-HCR-58 Sandboxes (A)** — new (Phase 51)

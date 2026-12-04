@@ -275,3 +275,16 @@ test('XPath engine choice ignores words inside string literals', async () => {
   assert.equal(xpathEngine('(//li)[2]')?.engine, 'xpath1');
   assert.equal(xpathEngine("//a[matches(@href, 'x')]")?.engine, 'xpath3');
 });
+
+test('scrolling never needs a negative range: a page a scrollbar narrower than the window (R8-2)', async () => {
+  const { scrollDelta } = await import('./snapshot.ts');
+  // 1265 px of page in a 1280 px window: the sideways range is 0, not -15, and nothing moves.
+  assert.equal(
+    scrollDelta({ x: 10, y: 2200, w: 80, h: 30 }, { x: 0, y: 0, w: 1280, h: 800 }, 'x', 0, 1265 - 1280),
+    0,
+  );
+  assert.equal(
+    scrollDelta({ x: 10, y: 2200, w: 80, h: 30 }, { x: 0, y: 0, w: 1280, h: 800 }, 'y', 0, 2267 - 785),
+    1430,
+  );
+});
