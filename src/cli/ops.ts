@@ -1,4 +1,5 @@
 import { existsSync, accessSync, constants } from 'node:fs';
+import { agentsGuide } from './agentguide.ts';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import {
@@ -131,4 +132,4 @@ export const doctor = defineOp({
   },
 });
 
-export const ops: OpDef[] = [opsList, runOp, doctor];
+export const ops: OpDef[] = [opsList, runOp, doctor, agentsGuide];

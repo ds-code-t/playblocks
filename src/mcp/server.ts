@@ -38,16 +38,94 @@ export function inputSchema(params: Params = {}): Record<string, unknown> {
   return { type: 'object', properties, ...(required.length ? { required } : {}) };
 }
 
+/**
+ * The tools listed by default (Dan, 2026-12-03, locked: an efficient listing for agents): the
+ * ones an agent working in a project uses most, about a quarter of the catalog and of its tokens.
+ * Every other operation is still there: `ops` lists them (by prefix, with params when verbose) and
+ * `op` runs any of them by name. PLAYBLOCKS_MCP_TOOLS=all lists every operation as its own tool.
+ */
+export const CORE_TOOLS = new Set([
+  // the page
+  'session.start',
+  'session.list',
+  'session.stop',
+  'open',
+  'snap',
+  'find',
+  'act',
+  'reveal',
+  'step',
+  'wait',
+  'screenshot',
+  // what happened
+  'watch',
+  'network',
+  'logs',
+  'diagnose',
+  'vitals',
+  'cdp',
+  'eval',
+  // tests and runs
+  'test',
+  'runs.log',
+  'records.errors',
+  'check',
+  'parse',
+  'resolve',
+  'fields.suggest',
+  'frozen.steps',
+  // the project
+  'spec.list',
+  'spec.open',
+  'spec.save',
+  'flows.map',
+  'data.tree',
+  'keys.list',
+  'phrases',
+  'doctor',
+  'agents.guide',
+  // talking with the person
+  'chat.send',
+  'chat.wait',
+  'chat.read',
+  'ask',
+  'point',
+  'guide.walkthrough',
+  'wb.open',
+  'wb.state',
+  // the catalog
+  'ops',
+]);
+
+/** The generic tool: run any operation by name. */
+const OP_TOOL = {
+  name: 'op',
+  description:
+    'Run any PlayBlocks operation by name, including ones not listed as tools: {"name": "keys.rename", "input": {...}}. Find them with the ops tool (a prefix narrows it; verbose adds params).',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      name: { type: 'string', description: 'the operation, e.g. records.open' },
+      input: { type: 'object', description: "the operation's input" },
+    },
+    required: ['name'],
+  },
+  annotations: { readOnlyHint: false },
+};
+
 export function toolList(
   reg: Registry,
   s: Surface,
+  mode: 'core' | 'all' = 'all',
 ): { name: string; description: string; inputSchema: Record<string, unknown> }[] {
-  return reg.list(s).map((op: OpDef) => ({
+  const ops = reg.list(s).filter((op) => mode === 'all' || CORE_TOOLS.has(op.name));
+  const tools = ops.map((op: OpDef) => ({
     name: toolName(op.name),
     description: `${op.summary} [${tagString(op)}]`,
     inputSchema: inputSchema(op.params),
     annotations: { readOnlyHint: op.tags.effect === 'read' },
   }));
+  return mode === 'core' ? [...tools, OP_TOOL] : tools;
 }
 
 const READ_OPTS = ['fields', 'where', 'limit', 'next', 'budget'] as const;
@@ -59,9 +137,23 @@ export interface McpOptions {
   services?: Record<string, unknown>;
   input?: Readable;
   output?: Writable;
+  /** core (default): the most used tools plus `op`; all: every operation as its own tool. */
+  tools?: 'core' | 'all';
   /** Run session ops in another process (the local hub) instead of here. */
   forward?: (op: string, input: Record<string, unknown>, opts: Record<string, unknown>) => Promise<Envelope>;
 }
+
+/** What an agent reads first: how to work, in the fewest words that get it right. */
+export const MCP_INSTRUCTIONS = [
+  'PlayBlocks: Playwright tests written as plain sentences (pb("click the \\"Save\\" Button")), with a Workbench for people.',
+  'Page: open (or session_start) a URL, then snap for an outline with refs (n12); find, act and reveal take a ref or a description like the "Save" Button; step runs a whole sentence.',
+  'What happened: watch (console, network, errors, page issues such as CORS, dialogs, DOM mutations and input as one stream), network, logs, diagnose; vitals for load timings and Web Vitals; cdp and eval for anything lower level.',
+  'Tests: test runs specs (rows, project, headed); runs_log shows each step with resolved values; records_errors lists failures with kinds (not-found, not-visible, not-enabled, covered, timed-out).',
+  'Project: spec_list/spec_open/spec_save read and write specs; parse checks a sentence; phrases lists the grammar; flows_map shows tests and flows; data_tree and keys_list the data; doctor checks the setup.',
+  'The person: chat_send/chat_wait/chat_read talk in the Workbench chat; ask asks a question with choices; point and guide_walkthrough show them where on the page; wb_open and wb_state open and read the Workbench.',
+  'New here? agents_guide gives the full guide (how tests read, the tools, the Workbench panels).',
+  'More: ops lists every operation (ops with a prefix, verbose for params); op runs any of them by name. Replies are JSON envelopes {ok, items, err: {code, msg, fix}}; follow err.fix.',
+].join('\n');
 
 /** Serve MCP on stdin/stdout until stdin closes. */
 export async function serveMcp(o: McpOptions): Promise<void> {
@@ -69,6 +161,7 @@ export async function serveMcp(o: McpOptions): Promise<void> {
   const out = o.output ?? process.stdout;
   const send = (msg: unknown) => out.write(JSON.stringify(msg) + '\n');
   const byTool = new Map(o.registry.list(surface).map((op) => [toolName(op.name), op.name]));
+  const mode = (o.tools ?? process.env.PLAYBLOCKS_MCP_TOOLS) === 'all' ? 'all' : 'core';
   const rl = createInterface({ input: o.input ?? process.stdin });
   const pending: Promise<void>[] = [];
   for await (const line of rl) {
@@ -90,8 +183,7 @@ export async function serveMcp(o: McpOptions): Promise<void> {
           protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: 'playblocks', version: '0.0.0' },
-          instructions:
-            'PlayBlocks tools. Start with session_start or open, then snap for an outline with refs (n12). find/act/reveal accept refs or descriptions like the "Save" Button. Replies are JSON envelopes {ok, items, err}.',
+          instructions: MCP_INSTRUCTIONS,
         });
         break;
       }
@@ -99,12 +191,18 @@ export async function serveMcp(o: McpOptions): Promise<void> {
         reply({});
         break;
       case 'tools/list':
-        reply({ tools: toolList(o.registry, surface) });
+        reply({ tools: toolList(o.registry, surface, mode) });
         break;
       case 'tools/call': {
-        const name = String(msg.params?.name ?? '');
+        let name = String(msg.params?.name ?? '');
+        let args = { ...(msg.params?.arguments ?? {}) } as Record<string, unknown>;
+        // The generic tool runs an operation by its name (dots or underscores).
+        if (name === 'op') {
+          const n = String(args.name ?? '');
+          name = byTool.has(n) ? n : toolName(n);
+          args = { ...((args.input as Record<string, unknown>) ?? {}) };
+        }
         const op = byTool.get(name);
-        const args = { ...(msg.params?.arguments ?? {}) } as Record<string, unknown>;
         const readOpts: Record<string, unknown> = {};
         for (const k of READ_OPTS) {
           if (k in args && !(o.registry.has(op ?? '') && k in (o.registry.get(op!).params ?? {}))) {

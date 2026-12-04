@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Agents and responsiveness: the MCP server lists core tools plus a generic `op` tool (`PLAYBLOCKS_MCP_TOOLS=all` for all), with short working instructions; `agents.guide` (`--write` adds it to a project's AGENTS.md); the watch stream gains page issues (Audits: CORS, mixed content, cookies); new `vitals` op; walkthrough typing steps show a blinking caret (new `caret` placement); `handoffs.e2e.ts` times each person-agent hand-off; research in `docs/research/devtools-for-agents.md`.
+
 - The frozen-page check as a sentence (`check the frozen page "X" at least N% alike`) and "Check this page here" in picture mode. The demo project gains test 39.
 
 - Profiles: the Workbench's Profiles panel over the config's Playwright projects (`projects.list`), with one's own preferences for Workbench runs (`prefs.get`, `prefs.set`); `test` takes several projects (`--project a,b`), `baseUrl` and `pace`.

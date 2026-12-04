@@ -441,6 +441,114 @@ export const cdp = defineOp({
   },
 });
 
+/**
+ * The page's vital signs, short: load timings, Core Web Vitals so far (LCP, CLS, INP from the
+ * person's or the agent's input), long tasks, and Chromium's own counters (Performance domain).
+ * A quick read for an agent; a full trace or a Lighthouse audit is a job for DevTools itself.
+ */
+export const vitals = defineOp({
+  name: 'vitals',
+  summary:
+    "The page's vital signs, short: load timings, LCP, CLS, INP so far, long tasks, DOM size and JS heap (read with Performance observers and the DevTools Performance domain)",
+  tags: CONTROL_READ,
+  host: 'session',
+  params: { ...sessionParam },
+  async run(i: { session?: string }, ctx) {
+    const s = sessionsOf(ctx).get(i.session);
+    if (!s.page || !s.context) throw new PbError('E_UNSUPPORTED', 'vitals works on browser sessions');
+    const web = await s.page.evaluate(
+      () =>
+        new Promise<Record<string, unknown>>((done) => {
+          const out: Record<string, unknown> = {};
+          const nav = performance.getEntriesByType('navigation')[0] as
+            | PerformanceNavigationTiming
+            | undefined;
+          if (nav) {
+            out.ttfbMs = Math.round(nav.responseStart);
+            out.domContentLoadedMs = Math.round(nav.domContentLoadedEventEnd);
+            out.loadMs = Math.round(nav.loadEventEnd);
+          }
+          const fcp = performance.getEntriesByName('first-contentful-paint')[0];
+          if (fcp) out.fcpMs = Math.round(fcp.startTime);
+          let cls = 0;
+          let lcp = 0;
+          let inp = 0;
+          let longTasks = 0;
+          const read = (type: string, fn: (e: PerformanceEntry) => void) => {
+            try {
+              new PerformanceObserver((l) => l.getEntries().forEach(fn)).observe({
+                type,
+                buffered: true,
+              } as PerformanceObserverInit);
+            } catch {}
+          };
+          read('largest-contentful-paint', (e) => (lcp = Math.max(lcp, e.startTime)));
+          read('layout-shift', (e) => {
+            const x = e as PerformanceEntry & { value: number; hadRecentInput: boolean };
+            if (!x.hadRecentInput) cls += x.value;
+          });
+          read('event', (e) => (inp = Math.max(inp, e.duration)));
+          read('longtask', () => longTasks++);
+          setTimeout(() => {
+            if (lcp) out.lcpMs = Math.round(lcp);
+            out.cls = Math.round(cls * 1000) / 1000;
+            if (inp) out.inpMs = Math.round(inp);
+            out.longTasks = longTasks;
+            out.domNodes = document.getElementsByTagName('*').length;
+            done(out);
+          }, 50);
+        }),
+    );
+    const client = await s.context.newCDPSession(s.page);
+    let chrome: Record<string, number> = {};
+    try {
+      await client.send('Performance.enable');
+      const m = (await client.send('Performance.getMetrics')) as {
+        metrics: { name: string; value: number }[];
+      };
+      const want = [
+        'JSHeapUsedSize',
+        'Nodes',
+        'JSEventListeners',
+        'LayoutCount',
+        'RecalcStyleCount',
+        'ScriptDuration',
+        'TaskDuration',
+      ];
+      chrome = Object.fromEntries(
+        m.metrics
+          .filter((x) => want.includes(x.name))
+          .map((x) => [
+            x.name,
+            /Duration/.test(x.name)
+              ? Math.round(x.value * 1000)
+              : x.name === 'JSHeapUsedSize'
+                ? Math.round(x.value / 1024)
+                : x.value,
+          ]),
+      );
+    } catch {
+      // Not Chromium.
+    } finally {
+      await client.detach().catch(() => {});
+    }
+    return {
+      url: s.page.url(),
+      ...web,
+      ...(Object.keys(chrome).length
+        ? {
+            jsHeapKb: chrome.JSHeapUsedSize,
+            listeners: chrome.JSEventListeners,
+            layouts: chrome.LayoutCount,
+            styleRecalcs: chrome.RecalcStyleCount,
+            scriptMs: chrome.ScriptDuration,
+            taskMs: chrome.TaskDuration,
+          }
+        : {}),
+    };
+  },
+});
+
 export const network = defineOp({
   name: 'network',
   summary: 'Recent network requests of the session',
@@ -556,6 +664,7 @@ export const ops: OpDef[] = [
   screenshot,
   evalOp,
   cdp,
+  vitals,
   network,
   logs,
   watch,

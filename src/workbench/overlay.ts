@@ -82,7 +82,10 @@ export function installOverlay(): void {
     .ripple { position: fixed; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; border: 3px solid #e5484d; pointer-events: none; animation: pbripple 2.6s ease-out infinite; }
     @keyframes pbglide { 0% { transform: translate(-110px, -80px); opacity: 0; } 12% { opacity: 1; } 50% { transform: translate(0, 0); } 100% { transform: translate(0, 0); opacity: 1; } }
     @keyframes pbripple { 0%, 52% { transform: scale(0.2); opacity: 0; } 58% { opacity: 0.9; } 100% { transform: scale(2.4); opacity: 0; } }
-    @media (prefers-reduced-motion: reduce) { .fcur, .ripple { animation: none; } }
+    .caret { position: fixed; width: 2px; background: #e5484d; pointer-events: none; animation: pbblink 1s steps(1) infinite; }
+    .ghost { position: fixed; pointer-events: none; color: rgba(29,36,51,.45); font: inherit; white-space: nowrap; overflow: hidden; }
+    @keyframes pbblink { 50% { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .fcur, .ripple, .caret { animation: none; } }
     .comment .doit { display: block; margin-top: 6px; background: #2f5bd3; color: #fff; border-color: #2f5bd3; }
     .bar b { flex: 1; }
     .badge { background: #e5484d; color: #fff; border-radius: 9px; padding: 0 6px; font-size: 11px; }
@@ -788,6 +791,18 @@ export function installOverlay(): void {
         out.push(at(place('fcur'), cx - 2, cy - 1), at(place('ripple'), cx, cy));
         drawn.get(p.id)![0].append(svgEl);
         if (p.text) out.push(at(place('label', p.text), r.left, Math.max(0, r.bottom + 8)));
+      }
+      if (p.kind === 'caret') {
+        // Where to type: a blinking caret at the start of the field, the text to type shown faintly.
+        const pad = Math.min(10, r.width / 4);
+        const hgt = Math.min(r.height - 6, 22);
+        const y = r.top + (r.height - hgt) / 2;
+        out.push(at(place('caret'), r.left + pad, y, 2, hgt));
+        if (p.text) {
+          const g = at(place('ghost', p.text), r.left + pad + 5, y, Math.max(0, r.width - pad * 2 - 5), hgt);
+          g.style.lineHeight = `${hgt}px`;
+          out.push(g);
+        }
       }
       if (p.kind === 'spotlight') {
         const vw = innerWidth;

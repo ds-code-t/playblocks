@@ -41,7 +41,8 @@ export type PlacementKind =
   | 'badge'
   | 'comment'
   | 'checklist'
-  | 'cursor';
+  | 'cursor'
+  | 'caret';
 
 export interface Placement {
   id: string;
@@ -83,6 +84,11 @@ export const CATALOG: { kind: PlacementKind | string; options: string; use: stri
     kind: 'cursor',
     options: 'target, text',
     use: 'a pretend cursor that glides to the element and shows a click, in a loop, with a caption',
+  },
+  {
+    kind: 'caret',
+    options: 'target, text',
+    use: 'a blinking caret in a field, showing where to type; text appears faintly as what to type',
   },
   { kind: 'chat', options: 'chat.send text [--file]', use: 'message in the chat panel' },
   {

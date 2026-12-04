@@ -607,8 +607,11 @@ Done:
 - The browser's properties: `set the browser's "Screen size" | "Colour scheme" | "Location" | "Reduced motion" | "Media" | "Offline" to ...`; open-time ones (`Device`, `Time zone`, `Language`, `User agent`, `Scale`, `Mobile`, `Touch`) given as `open a new Browser as "X" with "Device" "iPhone 13" and ...`, read-only after; storage: set / save / clear the browser's cookie (current site, or `for "url"`), local storage, session storage; `$BROWSER.properties`, `.fixed`, `.cookies`, `.localStorage`, `.sessionStorage`. Test 38. Still to do: showing fixed properties greyed out in the Workbench.
 - Profiles: `projects.list` shows the config's Playwright projects and what each sets; the Workbench's Profiles panel picks the ones its runs use and keeps your own preferences (headed, base URL, pace) in `.playblocks/prefs.json` (`prefs.get`, `prefs.set`; ignored by git); `test --project a,b`, `--baseUrl` (PLAYBLOCKS_BASE_URL), `--pace` (PLAYBLOCKS_PACE) (`profiles.e2e.ts`).
 - The frozen-page check as a step: `check the frozen page "Receipt" at least 70% alike`, with steps nested under it like any step (they run when it holds; `softly` lets them run after a soft failure); picture mode's right-click offers "Mark as required" (an ensure step) and "Check this page here". Test 39.
-Next (the afternoon locks, in this order; `docs/review/build-2026-12-03.md`):
-- Last (Dan, voice, 15:58): instructions and docs for consumer projects, their AI agents and users; an efficient tool listing; fast two-way MCP and API calls; research into DevTools (network, console, Lighthouse, mutations, input) for listening and deep logs; role-play testing as user and agent to make start-up, chat and walkthrough overlays responsive.
+- Agents and responsiveness (Dan, voice, 15:58), the last phase: the MCP server lists 43 core tools plus `op` (about 4.4k tokens instead of 13.5k; `PLAYBLOCKS_MCP_TOOLS=all` for every tool) with seven lines of instructions; `agents.guide` (and `playblocks agents guide --write` into a project's AGENTS.md); page issues (CORS, mixed content, cookies) in the watch stream; `vitals`; a blinking caret where to type in walkthroughs; a role-play test timing each hand-off (`handoffs.e2e.ts`; all under 0.15 s in the cloud); research and measurements in `docs/research/devtools-for-agents.md`.
+Next:
+- On Dan's Windows PC: the same role-play timed there, and an agent connected over MCP rather than CLI calls (each CLI call starts Node, about 0.4 s).
+- Fixed browser properties shown greyed out in the Workbench.
+- From the research, by value: a Lighthouse snapshot or timespan around a step (a new dependency: Dan approves), a trace summary for one step, an element's event listeners in find_explain.
 
 ## Proposals under discussion
 

@@ -1584,6 +1584,10 @@ async function runWalk(
           { kind: 'spotlight', target: st.target },
           { kind: 'badge', target: st.target, n: k + 1 },
           { kind: 'comment', target: st.target, text: st.text },
+          // A typing step shows where to type: a blinking caret, with the value to type faintly.
+          ...(st.action === 'type'
+            ? [{ kind: 'caret' as const, target: st.target, text: st.value ?? '' }]
+            : []),
         ],
         { strict: true },
       );

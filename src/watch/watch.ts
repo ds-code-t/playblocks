@@ -422,6 +422,33 @@ export class Watch {
           });
         },
       );
+      // DevTools' Issues panel (Audits): CORS, mixed content, cookies, forms without labels, ...
+      // An agent asked "why don't these images load?" reads the answer here.
+      await cdp.send('Audits.enable').catch(() => {});
+      cdp.on('Audits.issueAdded', (payload) => {
+        const e = payload as unknown as { issue: { code: string; details?: Record<string, unknown> } };
+        const d = e.issue.details ?? {};
+        const inner = Object.values(d)[0] as Record<string, unknown> | undefined;
+        const url =
+          (inner?.request as { url?: string } | undefined)?.url ??
+          (inner?.blockedURL as string | undefined) ??
+          (inner?.insecureURL as string | undefined) ??
+          (inner?.cookieUrl as string | undefined);
+        const cors = (inner?.corsErrorStatus as { corsError?: string } | undefined)?.corsError;
+        const why0 = Object.entries(inner ?? {})
+          .filter(([k, v]) => typeof v === 'string' && /reason|status|type|violat/i.test(k))
+          .map(([k, v]) => `${k}: ${v}`)
+          .slice(0, 3)
+          .join('; ');
+        const why = [cors, why0].filter(Boolean).join('; ');
+        this.push({
+          kind: 'log',
+          sub: 'issue',
+          level: 'warn',
+          text: cap(`${e.issue.code.replace(/Issue$/, '')}${why ? ` (${why})` : ''}`),
+          ...(url ? { where: cap(redactText(url, new Set())) } : {}),
+        });
+      });
     } catch {
       // Not Chromium: Playwright's own events still cover the rest.
     }
