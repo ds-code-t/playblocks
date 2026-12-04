@@ -58,7 +58,16 @@ Dropped from pickleball: default, override, singleton, and root-scenario maps.
 - `\{{` writes literal braces.
 - Secret and masked values show as `******` in logs, records, and dashboards. Masking is of text only: screenshots, screencasts and Playwright traces show the page as it was, secret fields included, so a published dashboard's screenshots or a shared trace can show them.
 
-Updated by the 2026-12-02 review (built in Phase 28; the details and every judgment call are in `docs/review/overnight-2026-12-02.md`):
+Masking (Dan, voice, 2026-12-04 11:06 to 11:58; decided, not built yet):
+
+- Masking has two parts, both on by default: text (logs, records, frozen pages, the watch stream, the dashboard's index: what `secret` does today) and screenshots. Either part can be switched off.
+- The mark goes on a key (the existing `secret`, which becomes masking) or on a value typed into a step, a literal or a reference (a pill option).
+- One mechanism: every value that gets the mark is put in a mask map under its own fixed, generated id, and stays there. A masked key is live: each value saved under it later is added too, and its old values stay masked. A masked literal is locked to that one value.
+- Lists, maps and nested values are walked down: each single value goes in on its own, so each is found wherever it shows alone or inside text. (Today `addSecret` takes only single text or numbers, so a list saved under a secret key is not masked at all; this closes that.)
+- How long and how widely a masked value lives is not part of masking: it follows the key's own scope. A value saved for the test is masked in that test; one saved for the run is masked in every test of the run. The two attributes are independent and combine.
+- Screenshots: just before each shot (the default `afterPhrase.screenshot` hook, the explicit screenshot step, a log step's screenshot), the page's text and field values are searched for the masked values, blanked for that instant, and restored after the shot. Masking works by value, not by where it was typed: a value submitted in one field and shown elsewhere later is blanked there too. No OCR; canvas is the one place text cannot be found.
+- Values shorter than 3 characters stay out of free-text masking by default (masking every "4" would wreck the logs); a setting, off by default and cascading like the others, turns it on.
+ the details and every judgment call are in `docs/review/overnight-2026-12-02.md`):
 
 - Every reference inside `{{ }}` is a JSONata query (version 1.8.7, synchronous) over the data tree and the saved values; a plain path is a lookup, filters and `$` functions just work, and a name JSONata can't take bare is backticked. Prefixes are read first: `key:` (a key a file declares with `$key`), `file:` (a strict path from the data root, `#` to reach in), `step:` (run a sentence inline), `page:` (the page's snapshot as data), `env:`, `secret:`, `config:`, and layer pins (`{{run,test:x}}`).
 - The data tree is `data/` (configurable): folder and file names make the path, kind folders are mounted wherever they live, names that differ only by case are an error, TypeScript data files are read, and references inside data resolve when used (loops are errors).

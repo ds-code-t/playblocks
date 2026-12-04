@@ -650,6 +650,14 @@ Sentences on any driver from the Library (`src/steps/ondriver.ts`); apps as enti
 ### Phase 64: Mac, Linux, and polish (Mac and Linux done 2026-12-04; polish below)
 One desktop driver over three accessibility APIs: Windows (UI Automation), Mac (`src/driver-mac`: JavaScript for Automation through System Events, Core Graphics input) and Linux (`src/driver-linux`: AT-SPI through a Python helper, X11 input). Each platform's tree is mapped into the one shape the driver reads; apps as contexts and the Workbench's desktop sessions pick the platform's backend. Linux runs on real apps in CI (`linux-desktop` job: gedit on a virtual display); the Mac backend is checked on recorded trees and waits for a real Mac. Instructions: `docs/desktop-mac.md`, `docs/desktop-linux.md`. The first field trial's findings were fixed where they were plain bugs (`docs/trials/`).
 
+## Roadmap in progress (Dan, voice, 2026-12-04 from 10:42)
+
+Built from the test bot's three investigation reports and round 10 (the open items are listed in the session of 2026-12-04 10:42), one topic at a time with Dan.
+
+- Masking: decided (`docs/design.md`, Templating, "Masking"). To build: the mask map with fixed ids, values walked down, the screenshot part, the short-value setting, and the mark on values typed into steps.
+- Obscured content and the passive detector: investigated (`docs/research/obscured-contexts.md`: DevTools reaches closed shadow roots and every kind of frame; an isolated world records and shields passively, also in sandboxed frames without scripts). Waiting for Dan: build order.
+- Still to talk over: dashboard search, versions and links; business entities; Workbench settings; memory while paused; call overlays and the payload editor; the Windows by-path slowness.
+
 ## Tech debt
 
 - Mac and Linux desktop drivers brought to 100% (Dan, 2026-12-04): the backends are built (Phase 64); still to do: the Mac backend's first run on a real Mac, the full desktop regression on both (a Mac and a Linux test app like the WinForms one), Wayland, paste on both, and CI on a Mac. Windows is the only desktop platform tested to 100% for now. Missing equivalents on a platform are accepted and listed in `docs/desktop-mac.md` and `docs/desktop-linux.md`.
