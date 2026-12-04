@@ -127,3 +127,8 @@ AI agents in a consumer project test PlayBlocks the way its users will, and repo
    that comes up, in the gap audit or while building, small or big, is decided by Claude when it has
    a clear view of what it should be, built, and listed for Dan's review afterwards ("we can always
    undo it later"). Only something with no clear answer waits for Dan.
+2. **Windows first, Mac and Linux designed (00:13):** Windows is implemented fully and tested to 100%,
+   with all its regression. Mac and Linux are designed against the same driver interface; their
+   backends are built only if time allows, and where a platform has no equivalent (Linux especially),
+   that limitation is accepted and written down. Their regression is not duplicated now. Tech debt:
+   Mac and Linux brought to 100% (backends, regression, CI), later.

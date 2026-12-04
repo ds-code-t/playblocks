@@ -633,6 +633,8 @@ Spike (a debugging port per worker in Workbench runs, `puppeteer-core` attaching
 
 ## Tech debt
 
+- Mac and Linux desktop drivers brought to 100% (Dan, 2026-12-04): backends, the full desktop regression and CI on both; Windows comes first and is the only desktop platform tested to 100% for now. Missing equivalents on a platform (Linux especially) are accepted and listed.
+
 - Two packages when PlayBlocks is published (Dan, 2026-12-03): one codebase, a small core (steps, data, runner) and full PlayBlocks wrapping it with the Workbench, AI tools and Lighthouse.
 
 ## Proposals under discussion
