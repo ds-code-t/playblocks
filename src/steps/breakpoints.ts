@@ -42,11 +42,12 @@ export async function maybePause(
   sentence: string,
   ti: TestInfo | undefined,
   page: Page | undefined,
+  force = false,
 ): Promise<void> {
   const list = breakpoints();
-  if (!list.length && !stepping) return;
+  if (!force && !list.length && !stepping) return;
   const title = ti?.title;
-  const hit = stepping || list.some((b) => b.sentence === sentence && (!b.test || b.test === title));
+  const hit = force || stepping || list.some((b) => b.sentence === sentence && (!b.test || b.test === title));
   if (!hit) return;
   stepping = false;
   const cwd = process.cwd();

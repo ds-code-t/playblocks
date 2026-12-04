@@ -1309,8 +1309,38 @@
     ['conditionLook', 'How long a condition looks, ms', 'number'],
     ['focus.normal', 'Normal joiner drops focus', ['never', 'text', 'any']],
     ['focus.chained', 'Chained joiner drops focus', ['never', 'text', 'any']],
-    ['screenshots', 'Screenshots', ['interactions', 'waits', 'never']],
   ];
+  // Hooks (Phase 56): before and after each phrase and each step, items by name. Each item says
+  // where it can run (everywhere, or Workbench only) and whether it affects the test.
+  const HOOK_LABELS = {
+    beforePhrase: 'Before each phrase',
+    afterPhrase: 'After each phrase',
+    beforeStep: 'Before each step',
+    afterStep: 'After each step',
+  };
+  /** Hooks merged by name, as the runner does: add, merge, off, inherit: false. */
+  function mergeHooksJs(into, p) {
+    if (!p) return into;
+    const out = { ...into };
+    for (const m of Object.keys(HOOK_LABELS)) {
+      const patch = p[m];
+      if (!patch) continue;
+      const base = patch.inherit === false ? {} : { ...(into[m] ?? {}) };
+      for (const [n, it] of Object.entries(patch)) {
+        if (n === 'inherit') continue;
+        if (it === 'off' || it === false) base[n] = 'off';
+        else base[n] = base[n] && base[n] !== 'off' ? { ...base[n], ...it } : { ...it };
+      }
+      out[m] = base;
+    }
+    return out;
+  }
+  const hookSummary = (it) =>
+    it === 'off'
+      ? 'off'
+      : `${it.step ? `step: ${it.step}` : it.run ? `run "${it.run}"` : it.do}${
+          it.when?.position && it.when.position !== 'any' ? `, ${it.when.position} phrase` : ''
+        }${it.when?.kinds?.length ? `, on ${it.when.kinds.join('/')}` : ''}${it.if ? `, if ${it.if}` : ''}`;
   const getPath = (o, k) => k.split('.').reduce((x, p) => (x == null ? undefined : x[p]), o);
   function setPath(o, k, v) {
     const [a, b] = k.split('.');
@@ -1343,6 +1373,27 @@
     }
     const chain = [];
     for (let x = block?.getSurroundParent(); x; x = x.getSurroundParent()) chain.unshift(x);
+    // Hooks inherited by name, each with where it was last set.
+    let hooks = mergeHooksJs({}, info.defaults.hooks);
+    const hookFrom = {};
+    const noteHooks = (p, where) => {
+      for (const [m, items] of Object.entries(p ?? {}))
+        for (const n of Object.keys(items ?? {})) if (n !== 'inherit') hookFrom[`${m}.${n}`] = where;
+    };
+    noteHooks(info.defaults.hooks, 'default');
+    if (block) {
+      hooks = mergeHooksJs(hooks, info.project?.hooks);
+      noteHooks(info.project?.hooks, 'project');
+    }
+    for (const x of chain) {
+      const st = window.pbBlocks.getData(x).settings;
+      if (st?.hooks) {
+        hooks = mergeHooksJs(hooks, st.hooks);
+        noteHooks(st.hooks, blockTitle(x));
+      }
+    }
+    out.hooks = hooks;
+    from.hooks = hookFrom;
     for (const x of chain) {
       const st = window.pbBlocks.getData(x).settings;
       if (!st) continue;
@@ -1383,9 +1434,80 @@
                   e,
                 ) => setPath(own, k, e.target.value === '' ? undefined : Number(e.target.value))}>`
           }</td><td class="muted">${mine === undefined ? `inherited from ${from[k] ?? 'nowhere'}` : 'set here'}</td></tr>`;
-        })}</tbody></table>`,
+        })}</tbody></table>${hooksSection()}`,
         $('#settings-body'),
       );
+    // Hooks: inherited items (faint, with where they come from, switch off here) and this level's own.
+    const catalog = info.hooks?.catalog ?? {};
+    const flags = (it) => {
+      if (it === 'off') return '';
+      const k = it.step || it.run ? { where: 'everywhere', effect: 'active' } : catalog[it.do];
+      return k
+        ? `${k.where === 'workbench' ? 'Workbench only' : 'everywhere'} · ${k.effect}`
+        : 'unknown item';
+    };
+    function setHook(m, n, v) {
+      own.hooks = { ...(own.hooks ?? {}) };
+      own.hooks[m] = { ...(own.hooks[m] ?? {}) };
+      if (v === undefined) delete own.hooks[m][n];
+      else own.hooks[m][n] = v;
+      if (!Object.keys(own.hooks[m]).length) delete own.hooks[m];
+      if (!Object.keys(own.hooks).length) delete own.hooks;
+      redraw();
+    }
+    function addHook(m) {
+      const n = prompt('Name for the new hook item (for example "shot" or "cart")');
+      if (!n) return;
+      const what = prompt(
+        `What it does: a built-in item (${Object.keys(catalog).join(', ')}), or a sentence to run as a step`,
+        'screenshot',
+      );
+      if (!what) return;
+      setHook(m, n, catalog[what] ? { do: what } : { step: what });
+    }
+    function hooksSection() {
+      const inh = values.hooks ?? {};
+      const mineAll = own.hooks ?? {};
+      return html`<h4 class="hooks-title">Hooks</h4>${Object.entries(HOOK_LABELS).map(([m, label]) => {
+        const names = [...new Set([...Object.keys(inh[m] ?? {}), ...Object.keys(mineAll[m] ?? {})])].filter(
+          (n) => n !== 'inherit',
+        );
+        return html`<div class="hook-moment" data-hook-moment=${m}><b>${label}</b>
+          ${mineAll[m]?.inherit === false ? html`<span class="muted"> (nothing inherited)</span>` : ''}
+          <table class="settings"><tbody>${names.map((n) => {
+            const mine = mineAll[m]?.[n];
+            const it =
+              mine !== undefined
+                ? inh[m]?.[n] && mine !== 'off' && inh[m][n] !== 'off'
+                  ? { ...inh[m][n], ...mine }
+                  : mine
+                : inh[m]?.[n];
+            const position = it && it !== 'off' ? (it.when?.position ?? 'any') : 'any';
+            return html`<tr data-hook=${n}><th>${n}</th>
+              <td class=${mine === undefined ? 'muted' : ''}>${hookSummary(it)}
+                <span class="muted"> (${flags(it)})</span></td>
+              <td>${
+                it && it !== 'off'
+                  ? html`<select data-hook-position=${n} title="Which phrase of the sentence" @change=${(e) =>
+                      setHook(m, n, {
+                        ...(mine && mine !== 'off' ? mine : {}),
+                        when: { ...((mine && mine !== 'off' && mine.when) || {}), position: e.target.value },
+                      })}>${['any', 'first', 'last', 'only'].map(
+                      (o) =>
+                        html`<option value=${o} ?selected=${position === o}>${o === 'any' ? 'every phrase' : `${o} phrase`}</option>`,
+                    )}</select>`
+                  : ''
+              }</td>
+              <td class="muted">${mine === undefined ? `from ${from.hooks?.[`${m}.${n}`] ?? 'default'}` : 'set here'}</td>
+              <td>${
+                mine === undefined
+                  ? html`<button data-hook-off=${n} @click=${() => setHook(m, n, 'off')}>Off here</button>`
+                  : html`<button data-hook-reset=${n} @click=${() => setHook(m, n, undefined)}>${inh[m]?.[n] ? 'Inherit' : 'Remove'}</button>`
+              }</td></tr>`;
+          })}</tbody></table>
+          <button data-hook-add=${m} @click=${() => addHook(m)}>+ Add</button></div>`;
+      })}`;
+    }
     redraw();
     $('#settings-dialog').showModal();
     $('#settings-dialog').onclose = async () => {
@@ -2431,6 +2553,7 @@
       const [r] = await call('test', {
         files: [state.file],
         stream: false,
+        workbench: true,
         ...(prefs?.projects?.length ? { project: prefs.projects.join(',') } : {}),
         ...(prefs?.headed ? { headed: true } : {}),
         ...(prefs?.baseUrl ? { baseUrl: prefs.baseUrl } : {}),
@@ -3246,6 +3369,21 @@
     }).catch(() => {});
   ws.addChangeListener((e) => {
     if (e.type === Blockly.Events.SELECTED) reportGui();
+  });
+  // The hook badge (Phase 56): a block that sets or switches off hooks shows a mark and says so.
+  let hookMarks = 0;
+  ws.addChangeListener(() => {
+    clearTimeout(hookMarks);
+    hookMarks = setTimeout(() => {
+      for (const b of ws.getAllBlocks(false)) {
+        const h = window.pbBlocks.getData(b)?.settings?.hooks;
+        const root = b.getSvgRoot?.();
+        if (!root) continue;
+        root.classList.toggle('pb-hooked', !!h);
+        if (h) root.setAttribute('data-hooks', Object.keys(h).join(','));
+        else root.removeAttribute('data-hooks');
+      }
+    }, 100);
   });
   async function setView(mode, run) {
     const until = async (ok) => {

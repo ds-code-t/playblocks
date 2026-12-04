@@ -5,7 +5,7 @@
 // in frozen/assets/ and shared by every frozen page, test and run; a page itself is compressed
 // HTML. Things that don't freeze (canvas, video, frames) become pictures inside it.
 //
-// Each page action in a run freezes the page it acts on (the "frozenPages" setting; on by
+// Each page action in a run freezes the page it acts on (the default "freeze page" hook; on by
 // default). The pages are saved next to the tests, in frozen/<spec file>/, one per step, and kept
 // in the run's record; a run that sees a page changed updates the file (the run keeps the old).
 // checkPage(name, { closeness }) compares the page now with a frozen page by meaning.

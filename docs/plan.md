@@ -619,7 +619,7 @@ Next:
 
 Source: `docs/proposals/diagnosis-hooks-audit.md`, sections 7 and 8 (the decisions). Dan: build on main.
 
-### Phase 56: Groundwork and hooks
+### Phase 56: Groundwork and hooks (done 2026-12-03; judgment calls in `docs/review/build-2026-12-03.md`)
 `runKind()` (`PLAYBLOCKS_RUN_KIND=workbench` for every run the Workbench starts, sandbox or not), capability probes with `diag` rows, the cascading `hooks` setting (beforePhrase, afterPhrase, beforeStep, afterStep; items by name; add, switch off, `inherit: false`), `{{$HOOK}}`, the built-in item catalog with both flags (where: everywhere or Workbench only; effect: passive or active), screenshots and frozen pages as default hooks (the `screenshots` and `frozenPages` settings go), the settings panel's Before and After sections and the hook badge. Passive hook items never fail a test; active ones fail like any step.
 
 ### Phase 57: Failure recordings

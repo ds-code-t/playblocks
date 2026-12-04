@@ -65,8 +65,13 @@ export function defineLive(name: string, fn: Fn, opts: { cache?: number } = {}):
 }
 
 /** PlayBlocks' own (SYSTEM here; BROWSERS and BROWSER from the steps). */
-export function defineBuiltIn(name: string, kind: 'constant' | 'live', fn: Fn): void {
-  define(name, { kind, fn, builtIn: true });
+export function defineBuiltIn(
+  name: string,
+  kind: 'constant' | 'live',
+  fn: Fn,
+  opts: { cache?: number } = {},
+): void {
+  define(name, { kind, fn, builtIn: true, cache: opts.cache });
 }
 
 /** The reserved names, with their kind: for the Workbench's styling and suggestions. */

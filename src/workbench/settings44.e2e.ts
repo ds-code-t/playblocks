@@ -70,12 +70,22 @@ test('the settings panel: project and block settings, inherited values and their
     (await page.getAttribute('[data-setting="stepPause"]', 'placeholder')) ?? '',
     /^20 \(container "Quiet part"\)$/,
   );
-  await page.selectOption('[data-setting="screenshots"]', 'never');
+  // Hooks (Phase 56): the default screenshot is listed, inherited, and switched off for this step.
+  assert.match(
+    (await page.textContent('[data-hook-moment="afterPhrase"] [data-hook="screenshot"]')) ?? '',
+    /screenshot[\s\S]*everywhere · passive[\s\S]*from default/,
+  );
+  await page.click('[data-hook-moment="afterPhrase"] [data-hook-off="screenshot"]');
   await page.click('#settings-ok');
   await page.waitForFunction(() => !document.querySelector('#settings-dialog')!.hasAttribute('open'));
   await page.click('#save');
   await page.waitForFunction(() => /^Saved/.test(document.querySelector('#status')!.textContent ?? ''));
   const out = readFileSync(join(dir, 'p.spec.ts'), 'utf8');
-  assert.match(out, /await pb\('click the "Next" Button', \{ settings: \{ screenshots: 'never' \} \}\);/);
+  assert.match(
+    out,
+    /await pb\('click the "Next" Button', \{ settings: \{ hooks: \{ afterPhrase: \{ screenshot: 'off' \} \} \} \}\);/,
+  );
+  // The block now carries the hook badge.
+  await page.waitForSelector('g.pb-hooked[data-hooks="afterPhrase"]', { state: 'attached' });
   assert.match(out, /\}, \{ type: 'container', settings: \{ stepPause: 20 \} \}\);/);
 });

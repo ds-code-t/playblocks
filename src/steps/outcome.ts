@@ -219,7 +219,7 @@ export interface LogOptions {
    * settings on; logs nothing itself unless done or failed are set), or a log at a level.
    */
   type?: 'container' | 'log' | 'trace' | 'debug' | 'info' | 'warn' | 'error';
-  /** Settings for every step inside: { phrasePause: 300, screenshots: 'never' }. */
+  /** Settings for every step inside: { phrasePause: 300, hooks: { afterPhrase: { screenshot: 'off' } } }. */
   settings?: SettingsPatch;
   /** Take a screenshot captioned with the message when it starts (for the illustrated report). */
   screenshot?: boolean;

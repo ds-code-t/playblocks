@@ -27,7 +27,7 @@ test('a container block passes its settings to the steps inside, and only to the
     async () => {
       await pb('click the "More details" Button');
     },
-    { type: 'container', settings: { screenshots: 'never' } },
+    { type: 'container', settings: { hooks: { afterPhrase: { screenshot: 'off' } } } },
   );
   expect(names(testInfo, 'after: ').length).toBe(before);
   await pb('click the "More details" Button');
@@ -35,14 +35,16 @@ test('a container block passes its settings to the steps inside, and only to the
 });
 
 test('a test sets its own settings; a step sets them back for itself', async ({}, testInfo) => {
-  settings({ screenshots: 'never', phrasePause: 600 });
+  settings({ hooks: { afterPhrase: { screenshot: 'off' } }, phrasePause: 600 });
   const shots = names(testInfo, 'after: ').length; // the navigation in beforeEach
   const t0 = Date.now();
   await pb('click the "More details" Button, then click the "More details" Button');
   const normal = Date.now() - t0;
   expect(normal).toBeGreaterThanOrEqual(600);
   expect(names(testInfo, 'after: ')).toHaveLength(shots);
-  await pb('click the "More details" Button', { settings: { screenshots: 'interactions' } });
+  await pb('click the "More details" Button', {
+    settings: { hooks: { afterPhrase: { screenshot: { do: 'screenshot', when: { kinds: ['page'] } } } } },
+  });
   expect(names(testInfo, 'after: ')).toHaveLength(shots + 1);
   // The chained joiner skips the pause (compared with the same two clicks above, so a slow machine
   // does not matter).

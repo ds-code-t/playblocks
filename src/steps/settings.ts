@@ -26,10 +26,12 @@ export interface Settings {
   conditionLook: number;
   /** Whether each joiner drops focus between phrases, and when. */
   focus: { normal: FocusRule; chained: FocusRule };
-  /** Screenshots: after each page interaction (default), also during waits, or never. */
-  screenshots: 'interactions' | 'waits' | 'never';
-  /** Frozen pages for picture mode (Dan, 2026-12-03, locked): before each element action, or never. */
-  frozenPages: 'actions' | 'never';
+  /**
+   * Hooks before and after each phrase and each step (Dan, 2026-12-03, locked at 21:24): named
+   * items per moment. The screenshot after each page interaction and the frozen page before each
+   * element action are two hooks on by default.
+   */
+  hooks: Hooks;
   /** How long live reserved objects ($BROWSERS, $BROWSER, a project's defineLive) are kept, in ms. */
   liveCache: number;
   /** Overrides for one operating system (windows, mac, linux). */
@@ -38,8 +40,39 @@ export interface Settings {
   byDriver?: Partial<Record<'browser' | 'windows', SettingsPatch>>;
 }
 
+/** The four moments a hook can run at. */
+export const HOOK_MOMENTS = ['beforePhrase', 'afterPhrase', 'beforeStep', 'afterStep'] as const;
+export type HookMoment = (typeof HOOK_MOMENTS)[number];
+
+/** One hook item: a built-in action (do), or a sentence to run (step, or run "<flow>"). */
+export interface HookItem {
+  do?: string;
+  step?: string;
+  run?: string;
+  caption?: string;
+  message?: string;
+  ms?: number;
+  categories?: string[];
+  when?: {
+    position?: 'first' | 'last' | 'only' | 'any';
+    verbs?: string[];
+    kinds?: ('page' | 'element' | 'check' | 'wait')[];
+    status?: 'passed' | 'failed';
+  };
+  if?: string;
+  ifItFails?: 'stop' | 'soft' | 'ignore';
+}
+
+/** Hooks by moment, each a map of named items; 'off' switches an inherited item off. */
+export type Hooks = Partial<Record<HookMoment, Record<string, HookItem | 'off'>>>;
+/** Hooks as a block sets them: also inherit: false to start a moment empty. */
+export type HooksPatch = Partial<Record<HookMoment, Record<string, HookItem | 'off' | boolean>>>;
+
 /** Part of the settings, as a project, test, flow, block or step sets them. */
-export type SettingsPatch = Partial<Omit<Settings, 'focus'>> & { focus?: Partial<Settings['focus']> };
+export type SettingsPatch = Partial<Omit<Settings, 'focus' | 'hooks'>> & {
+  focus?: Partial<Settings['focus']>;
+  hooks?: HooksPatch;
+};
 
 export const SETTINGS_DEFAULTS: Settings = {
   phrasePause: 50,
@@ -47,8 +80,10 @@ export const SETTINGS_DEFAULTS: Settings = {
   stepPause: 0,
   conditionLook: 250,
   focus: { normal: 'text', chained: 'never' },
-  screenshots: 'interactions',
-  frozenPages: 'actions',
+  hooks: {
+    beforePhrase: { 'freeze page': { do: 'freeze page', when: { kinds: ['element'] } } },
+    afterPhrase: { screenshot: { do: 'screenshot', when: { kinds: ['page'] } } },
+  },
   liveCache: 250,
 };
 
@@ -61,9 +96,8 @@ export const SETTINGS_HELP: Record<string, string> = {
   'focus.normal':
     'When the normal joiner drops focus between phrases: never, after text fields (text), or after any interaction (any).',
   'focus.chained': 'When the chained joiner drops focus: never (default), text, or any.',
-  screenshots: 'Screenshots after each page interaction (interactions), also after waits (waits), or never.',
-  frozenPages:
-    'Frozen pages for picture mode: the page each element action acts on, saved next to the test (actions), or never.',
+  hooks:
+    'Hooks before and after each phrase and each step, by name: built-in items (do: screenshot, freeze page, ...) or a sentence (step: ...). Name: off switches an inherited one off; inherit: false starts a moment empty. On by default: "screenshot" after each page interaction and "freeze page" before each element action.',
   liveCache:
     'How long a live value ($BROWSERS, $BROWSER, a defineLive of the project) is kept before it is worked out again (ms; 0: always fresh).',
 };
@@ -105,10 +139,7 @@ function check(p: unknown, where: string): SettingsPatch {
       typeof v !== 'number'
     )
       throw new PbError('E_INPUT', `setting "${k}" in ${where} is a number of ms`);
-    if (k === 'screenshots' && !['interactions', 'waits', 'never'].includes(v as string))
-      throw new PbError('E_INPUT', `setting "screenshots" in ${where} is interactions, waits or never`);
-    if (k === 'frozenPages' && !['actions', 'never'].includes(v as string))
-      throw new PbError('E_INPUT', `setting "frozenPages" in ${where} is actions or never`);
+    if (k === 'hooks') checkHooks(v, where);
     if (k === 'focus')
       for (const [j, r] of Object.entries(v as object))
         if (!['normal', 'chained'].includes(j) || !RULES.includes(r as string))
@@ -119,12 +150,76 @@ function check(p: unknown, where: string): SettingsPatch {
   return p as SettingsPatch;
 }
 
+const HOOK_KEYS = new Set([
+  'do',
+  'step',
+  'run',
+  'caption',
+  'message',
+  'ms',
+  'categories',
+  'when',
+  'if',
+  'ifItFails',
+]);
+
+function checkHooks(v: unknown, where: string): void {
+  if (v === null || typeof v !== 'object' || Array.isArray(v))
+    throw new PbError('E_INPUT', `setting "hooks" in ${where} is a map of moments`);
+  for (const [m, items] of Object.entries(v)) {
+    if (!(HOOK_MOMENTS as readonly string[]).includes(m))
+      throw new PbError('E_INPUT', `no hook moment "${m}" in ${where}`, { candidates: [...HOOK_MOMENTS] });
+    if (items === null || typeof items !== 'object' || Array.isArray(items))
+      throw new PbError('E_INPUT', `hooks.${m} in ${where} is a map of named items`);
+    for (const [name, it] of Object.entries(items)) {
+      if (name === 'inherit') {
+        if (typeof it !== 'boolean')
+          throw new PbError('E_INPUT', `hooks.${m}.inherit in ${where} is true or false`);
+        continue;
+      }
+      if (it === 'off') continue;
+      if (it === null || typeof it !== 'object' || Array.isArray(it))
+        throw new PbError('E_INPUT', `hook "${name}" in ${where} is a map (do, step, when, ...) or off`);
+      for (const k of Object.keys(it))
+        if (!HOOK_KEYS.has(k))
+          throw new PbError('E_INPUT', `hook "${name}" in ${where} has an unknown field "${k}"`, {
+            candidates: [...HOOK_KEYS],
+          });
+      const item = it as HookItem;
+      if (item.ifItFails && !['stop', 'soft', 'ignore'].includes(item.ifItFails))
+        throw new PbError('E_INPUT', `hook "${name}" in ${where}: ifItFails is stop, soft or ignore`);
+    }
+  }
+}
+
+/** Merge hooks by name: a patch adds items, merges into an inherited item of the same name, switches one off, or starts a moment empty. */
+export function mergeHooks(into: Hooks, p: HooksPatch | undefined): Hooks {
+  if (!p) return into;
+  const out: Hooks = { ...into };
+  for (const m of HOOK_MOMENTS) {
+    const patch = p[m];
+    if (!patch) continue;
+    const base: Record<string, HookItem | 'off'> = patch.inherit === false ? {} : { ...(into[m] ?? {}) };
+    for (const [name, it] of Object.entries(patch)) {
+      if (name === 'inherit') continue;
+      if (it === 'off' || it === false) base[name] = 'off';
+      else if (it && typeof it === 'object') {
+        const had = base[name];
+        base[name] = had && had !== 'off' ? { ...had, ...it } : { ...it };
+      }
+    }
+    out[m] = base;
+  }
+  return out;
+}
+
 function merge(into: Settings, p: SettingsPatch | undefined): Settings {
   if (!p) return into;
-  const { focus, byOs, byDriver, ...rest } = p;
+  const { focus, byOs, byDriver, hooks, ...rest } = p;
   return {
     ...into,
     ...rest,
+    hooks: mergeHooks(into.hooks, hooks),
     focus: { ...into.focus, ...(focus ?? {}) },
     ...(byOs ? { byOs: { ...into.byOs, ...byOs } } : {}),
     ...(byDriver ? { byDriver: { ...into.byDriver, ...byDriver } } : {}),
@@ -133,10 +228,24 @@ function merge(into: Settings, p: SettingsPatch | undefined): Settings {
 
 /** Set settings on a scope (a test, a flow, a block or a step); they apply to everything inside it. */
 export function setSettings(scope: Scope, patch: SettingsPatch): void {
-  marks.set(
-    scope,
-    merge({ ...(marks.get(scope) as Settings) } as Settings, check(patch, 'a step')) as SettingsPatch,
-  );
+  const had = marks.get(scope);
+  const { hooks, ...rest } = check(patch, 'a step');
+  const merged = merge({ ...(had as Settings) } as Settings, rest) as SettingsPatch;
+  // Two patches on one scope: hooks patches combine by name, keeping "inherit: false".
+  const hp: HooksPatch = { ...(had?.hooks ?? {}) };
+  for (const m of HOOK_MOMENTS) {
+    const n = hooks?.[m];
+    if (!n) continue;
+    const into: Record<string, HookItem | 'off' | boolean> = n.inherit === false ? {} : { ...(hp[m] ?? {}) };
+    for (const [name, it] of Object.entries(n)) {
+      const had = into[name];
+      into[name] = it && typeof it === 'object' && had && typeof had === 'object' ? { ...had, ...it } : it;
+    }
+    hp[m] = into;
+  }
+  if (Object.keys(hp).length) merged.hooks = hp;
+  else delete merged.hooks;
+  marks.set(scope, merged);
 }
 
 /** Set settings for the rest of the current test, flow or block: settings({ phrasePause: 200 }). */
@@ -159,12 +268,19 @@ export function settingsWithSources(
     if (!p) return;
     for (const [k, v] of Object.entries(p)) {
       if (k === 'focus') for (const j of Object.keys(v as object)) sources[`focus.${j}`] = from;
-      else if (k !== 'byOs' && k !== 'byDriver') sources[k] = from;
+      else if (k === 'hooks') {
+        for (const [m, items] of Object.entries(v as object))
+          for (const n of Object.keys(items as object))
+            if (n !== 'inherit') sources[`hooks.${m}.${n}`] = from;
+      } else if (k !== 'byOs' && k !== 'byDriver') sources[k] = from;
     }
   };
   for (const k of Object.keys(SETTINGS_DEFAULTS)) {
     if (k === 'focus') for (const j of ['normal', 'chained']) sources[`focus.${j}`] = 'default';
-    else sources[k] = 'default';
+    else if (k === 'hooks') {
+      for (const [m, items] of Object.entries(SETTINGS_DEFAULTS.hooks))
+        for (const n of Object.keys(items ?? {})) sources[`hooks.${m}.${n}`] = 'default';
+    } else sources[k] = 'default';
   }
   let s = merge(structuredClone(SETTINGS_DEFAULTS), undefined);
   const project = projectSettings();

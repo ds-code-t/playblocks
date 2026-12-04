@@ -1129,3 +1129,16 @@ table.profiles td {
 .audit-score.bad {
   border-color: var(--bad);
 }
+
+/* The hook badge (Phase 56): a block that sets hooks gets a dashed amber edge. */
+.pb-hooked > .blocklyPath {
+  stroke: #f2a93b;
+  stroke-width: 2px;
+  stroke-dasharray: 5 3;
+}
+.hooks-title {
+  margin: 14px 0 4px;
+}
+.hook-moment {
+  margin: 6px 0 10px;
+}

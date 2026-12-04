@@ -319,7 +319,7 @@ test('s', async () => {
   await pb('click the "A" Button', { name: 'a', settings: { phrasePause: 200 } });
   await log('Quiet', async () => {
     await pb('click the "B" Button');
-  }, { type: 'container', settings: { screenshots: 'never', focus: { normal: 'any' } } });
+  }, { type: 'container', settings: { hooks: { afterPhrase: { screenshot: 'off' } }, focus: { normal: 'any' } } });
   await repeat({ times: 2, settings: { stepPause: 10 } }, async () => {
     await pb('click the "C" Button');
   });
@@ -334,7 +334,10 @@ test('s', async () => {
     Extract<Block, { kind: 'repeat' }>,
   ];
   assert.deepEqual(st.settings, { phrasePause: 200 });
-  assert.deepEqual([lg.type, lg.settings], ['container', { screenshots: 'never', focus: { normal: 'any' } }]);
+  assert.deepEqual(
+    [lg.type, lg.settings],
+    ['container', { hooks: { afterPhrase: { screenshot: 'off' } }, focus: { normal: 'any' } }],
+  );
   assert.deepEqual(rp.settings, { stepPause: 10 });
   st.settings = { phrasePause: 300, waitTime: 500 };
   lg.settings = {};
@@ -348,12 +351,16 @@ test('s', async () => {
   assert.match(out, /await repeat\(2, async/);
   // A step without options gains them; removing the only setting removes the options.
   const one = parseSpec(`await pb('click the "A" Button');\n`);
-  (one.blocks[0] as Extract<Block, { kind: 'step' }>).settings = { screenshots: 'never' };
+  (one.blocks[0] as Extract<Block, { kind: 'step' }>).settings = {
+    hooks: { beforePhrase: { 'freeze page': 'off' } },
+  };
   assert.equal(
     emitSpec(one).trimStart(),
-    `await pb('click the "A" Button', { settings: { screenshots: 'never' } });\n`,
+    `await pb('click the "A" Button', { settings: { hooks: { beforePhrase: { 'freeze page': 'off' } } } });\n`,
   );
-  const two = parseSpec(`await pb('click the "A" Button', { settings: { screenshots: 'never' } });\n`);
+  const two = parseSpec(
+    `await pb('click the "A" Button', { settings: { hooks: { beforePhrase: { 'freeze page': 'off' } } } });\n`,
+  );
   (two.blocks[0] as Extract<Block, { kind: 'step' }>).settings = {};
   assert.equal(emitSpec(two).trimStart(), `await pb('click the "A" Button');\n`);
 });

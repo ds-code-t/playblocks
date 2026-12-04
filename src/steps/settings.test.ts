@@ -24,22 +24,60 @@ test('settings cascade: defaults, project, then each scope; the nearest wins and
     });
     assert.equal(projectSettings().phrasePause, 120);
     withScope('test', 't', () => {
-      settings({ screenshots: 'never' });
+      settings({ hooks: { afterPhrase: { screenshot: 'off' } } });
       withScope('step', 'inner', () => {
-        settings({ screenshots: 'waits', stepPause: 10 });
+        settings({
+          hooks: { afterPhrase: { screenshot: { do: 'screenshot', when: { kinds: ['page', 'wait'] } } } },
+          stepPause: 10,
+        });
         const { settings: s, sources } = settingsWithSources();
-        assert.equal(s.screenshots, 'waits');
-        assert.equal(sources.screenshots, 'step "inner"');
+        assert.deepEqual(s.hooks.afterPhrase?.screenshot, {
+          do: 'screenshot',
+          when: { kinds: ['page', 'wait'] },
+        });
+        assert.equal(sources['hooks.afterPhrase.screenshot'], 'step "inner"');
         assert.equal(s.focus.normal, 'any');
         assert.equal(sources['focus.normal'], 'project');
         assert.equal(s.focus.chained, SETTINGS_DEFAULTS.focus.chained);
         assert.match(sources.phrasePause, /^for (windows|mac|linux)$/);
       });
-      assert.equal(settingsWithSources().settings.screenshots, 'never');
+      assert.equal(settingsWithSources().settings.hooks.afterPhrase?.screenshot, 'off');
     });
     writeFileSync(join(dir, 'playblocks.settings.yaml'), 'phrasePaus: 1\n');
     assert.throws(() => projectSettings(), /unknown setting "phrasePaus"/);
   } finally {
     process.chdir(cwd);
   }
+});
+
+test('hooks merge by name: add, merge into an inherited item, switch off, start a moment empty', () => {
+  const d = SETTINGS_DEFAULTS.hooks;
+  assert.ok(d.afterPhrase?.screenshot && d.beforePhrase?.['freeze page']);
+  withScope('test', 'hooks', () => {
+    settings({ hooks: { afterStep: { cart: { step: 'log "cart"' } } } });
+    withScope('step', 'a', () => {
+      settings({ hooks: { afterPhrase: { screenshot: { when: { position: 'last' } } } } });
+      const h = settingsWithSources().settings.hooks;
+      assert.deepEqual(h.afterPhrase?.screenshot, { do: 'screenshot', when: { position: 'last' } });
+      assert.deepEqual(h.afterStep?.cart, { step: 'log "cart"' });
+      assert.ok(h.beforePhrase?.['freeze page']);
+      withScope('step', 'b', () => {
+        settings({ hooks: { afterStep: { inherit: false }, beforePhrase: { 'freeze page': 'off' } } });
+        const g = settingsWithSources().settings.hooks;
+        assert.deepEqual(g.afterStep, {});
+        assert.equal(g.beforePhrase?.['freeze page'], 'off');
+      });
+    });
+  });
+  assert.throws(
+    () => withScope('test', 'bad', () => settings({ hooks: { afterClick: {} } as never })),
+    /no hook moment "afterClick"/,
+  );
+  assert.throws(
+    () =>
+      withScope('test', 'bad2', () =>
+        settings({ hooks: { afterStep: { x: { doo: 'screenshot' } as never } } }),
+      ),
+    /unknown field "doo"/,
+  );
 });

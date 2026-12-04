@@ -32,6 +32,7 @@ test('checkout', async ({ page }) => {
 - \`end this flow\`, \`end "Block name" returning {{x}}\`, \`end the test as soft failed because "..."\`.
 - Saving: \`save "{{x}}" as "k"\` (history), \`as a single value\`, \`as a constant\`, \`as a secret\` (masked everywhere), \`keeping the last 3\`, \`requiring non-blank\`.
 - A named step (\`pb(sentence, { name: 'Pay' })\`) has a record: \`{{Pay.$status}}\`, \`$passed\`, \`$RETURN\`, \`$error.message\`, \`$error.kind\` (not-found, not-visible, not-enabled, covered, timed-out, check-failed, error).
+- Hooks: \`settings({ hooks: { afterPhrase: { screenshot: { when: { position: 'last' } } }, afterStep: { onFail: { step: 'log "failed"', if: '{{$HOOK.failed}}' } } } })\`; by name, \`name: 'off'\` switches one off, \`inherit: false\` empties a moment; \`{{$HOOK}}\` says where a hook is. Workbench-only items (audit, pause) are skipped on plain runs; never put work a test depends on into a Workbench-only item.
 - Flows (\`flows/\`, \`flow('Checkout', fn, { defaults, sets })\`) are called by name: \`run "Checkout" with "admin"\`.
 - \`playblocks phrases\` (or the phrases tool) lists every phrase with an example; \`playblocks parse "<sentence>"\` checks one without running it.
 

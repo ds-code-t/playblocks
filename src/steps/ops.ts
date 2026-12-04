@@ -1,3 +1,4 @@
+import { HOOK_CATALOG } from './hooks.ts';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import YAML from 'yaml';
@@ -12,6 +13,7 @@ import { STEP_DEFS } from './run.ts';
 import { loadActorFiles, loadSelectorFiles } from './session.ts';
 import {
   projectSettings,
+  HOOK_MOMENTS,
   SETTINGS_DEFAULTS,
   SETTINGS_FILE,
   SETTINGS_HELP,
@@ -92,6 +94,8 @@ export const settingsShowOp = defineOp({
     project: projectSettings(ctx.cwd),
     file: SETTINGS_FILE,
     help: SETTINGS_HELP,
+    // Hooks (Phase 56): the moments and the built-in items, each with its two flags.
+    hooks: { moments: HOOK_MOMENTS, catalog: HOOK_CATALOG },
   }),
 });
 

@@ -91,6 +91,7 @@ import {
 import { inScreen, screenElement } from './screen.ts';
 import { checkPage, freezeForStep } from './frozen.ts';
 import { maybePause } from './breakpoints.ts';
+import { type HookInfo, type HookKit, runHooks } from './hooks.ts';
 import './convert.ts';
 import { watchPage, watchStep } from './watching.ts';
 import { isPathRef, loadFlows, pathTarget, runTestByPath } from './flows.ts';
@@ -1505,22 +1506,28 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
     await refreshReserved(ctx.sentence, currentSettings().liveCache);
   let r: unknown;
   let status = 'passed';
-  // The page an element action acts on is frozen first, for picture mode (Dan, 2026-12-03, locked).
-  if (
-    ELEMENT_VERBS.has(a.verb) &&
-    ctx.page &&
-    ctx.ti &&
-    typeof ctx.page.evaluate === 'function' &&
-    !ctx.page.isClosed?.() &&
-    currentSettings().frozenPages !== 'never'
-  )
-    await freezeForStep(
-      ctx.page,
-      ctx.ti,
-      ctx.sentence ?? phraseText(a),
-      phraseText(a),
-      a.target && !('it' in a.target) ? writeTarget(a.target) : undefined,
-    ).catch(() => {});
+  // Hooks before the phrase (Phase 56): by default, the page an element action acts on is frozen
+  // first, for picture mode.
+  const pos = phrasePos.get(a);
+  const hookInfo = (extra: Partial<HookInfo>): HookInfo => ({
+    moment: 'beforePhrase',
+    kind: 'phrase',
+    verb: a.verb,
+    phrase: phraseText(a),
+    sentence: ctx.sentence,
+    ...(pos
+      ? {
+          index: pos.index,
+          count: pos.count,
+          first: pos.index === 1,
+          last: pos.index === pos.count,
+          only: pos.count === 1,
+        }
+      : {}),
+    ...extra,
+  });
+  const kit = phraseKit(a, ctx);
+  await runHooks('beforePhrase', hookInfo({}), kit);
   try {
     r = await run();
     // What the browsers look like may have changed: $BROWSERS and $BROWSER are read afresh next time.
@@ -1536,14 +1543,38 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
     } else {
       recordEvent({ type: 'phrase', phrase: phraseText(a), status: 'failed', ms: Date.now() - t0 });
       setIt(undefined);
+      // Hooks after a failed phrase still run (a hook may want the failure); the phrase's own error wins.
+      await runHooks(
+        'afterPhrase',
+        hookInfo({
+          moment: 'afterPhrase',
+          status: 'failed',
+          passed: false,
+          failed: true,
+          error: { message: (e as Error).message, kind: errorKind(e) },
+          ms: Date.now() - t0,
+        }),
+        kit,
+      ).catch((h) =>
+        recordEvent({ type: 'hook', moment: 'afterPhrase', status: 'failed', message: (h as Error).message }),
+      );
       throw e;
     }
   }
   if (a.verb === 'assert' && status === 'passed') r = true;
-  // Screenshots by the setting: after each page interaction (the default), also after waits, or never.
-  const shots = currentSettings().screenshots;
-  if (shots !== 'never' && (PAGE_VERBS.has(a.verb) || (shots === 'waits' && a.verb === 'wait')))
-    await attachScreenshot(ctx.page, `after: ${phraseText(a)}`);
+  // Hooks after the phrase (Phase 56): by default, a screenshot after each page interaction.
+  await runHooks(
+    'afterPhrase',
+    hookInfo({
+      moment: 'afterPhrase',
+      status,
+      passed: status === 'passed',
+      failed: status !== 'passed',
+      ms: Date.now() - t0,
+      result: lightValue(r),
+    }),
+    kit,
+  );
   if (r === undefined && ELEMENT_VERBS.has(a.verb) && a.target && ctx.prev)
     r = { element: writeTarget(a.target), locator: String(ctx.prev) };
   setIt(r);
@@ -1750,8 +1781,15 @@ async function onlyIfHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
   return conditionHolds({ verb: 'if', cond }, ctx);
 }
 
+/** Each phrase's place in its sentence (from 1), for hooks: conditions (if, else) are not phrases. */
+const phrasePos = new WeakMap<StepAction, { index: number; count: number }>();
+
 async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> {
   applyUser(ctx);
+  if (actions[0] && !phrasePos.has(actions[0])) {
+    const real = actions.filter((x) => x.verb !== 'if' && x.verb !== 'elseif' && x.verb !== 'else');
+    for (const [i, x] of real.entries()) phrasePos.set(x, { index: i + 1, count: real.length });
+  }
   let result: unknown;
   // Inline ifs (Dan, 2026-12-03, locked): the if covers the rest of the sentence, split by else
   // if and else; phrases before it always run.
@@ -1843,6 +1881,43 @@ async function betweenPhrases(a: StepAction, next: StepAction | undefined, ctx: 
     await ctx.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.()).catch(() => {});
   const pause = next.chained ? st.chainedPause : st.phrasePause;
   if (pause > 0) await ctx.page.waitForTimeout(pause);
+}
+
+/** What hooks around one phrase work with. */
+function phraseKit(a: StepAction, ctx: RunCtx): HookKit {
+  const kinds = new Set<'page' | 'element' | 'check' | 'wait'>();
+  if (PAGE_VERBS.has(a.verb)) kinds.add('page');
+  if (ELEMENT_VERBS.has(a.verb)) kinds.add('element');
+  if (a.verb === 'assert') kinds.add('check');
+  if (a.verb === 'wait') kinds.add('wait');
+  return {
+    page: ctx.page,
+    ti: ctx.ti,
+    kinds,
+    screenshot: (caption) => attachScreenshot(ctx.page, caption),
+    freeze: async () => {
+      if (!ctx.page || !ctx.ti || typeof ctx.page.evaluate !== 'function' || ctx.page.isClosed?.()) return;
+      await freezeForStep(
+        ctx.page,
+        ctx.ti,
+        ctx.sentence ?? phraseText(a),
+        phraseText(a),
+        a.target && !('it' in a.target) ? writeTarget(a.target) : undefined,
+      );
+    },
+    sentence: (t, ifItFails, title) => hookSentence(t, ifItFails, title, ctx.page),
+    pause: () => maybePause(ctx.sentence ?? phraseText(a), ctx.ti, ctx.page, true),
+  };
+}
+
+/** A hook's sentence: an ordinary step of its own, shown as "<moment>: <name>" in the report. */
+async function hookSentence(
+  t: string,
+  ifItFails: 'stop' | 'soft' | 'ignore',
+  title: string,
+  page: Page | undefined,
+): Promise<unknown> {
+  return step(title, () => pb(t, { ifItFails, ...(page ? { page } : {}) }));
 }
 
 let shotN = 0;
@@ -2536,7 +2611,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     case 'download':
       return (armed.get(a) ?? armWait(a, ctx)).then((f) => f());
     case 'screenshot': {
-      // Always taken, whatever the screenshots setting: it was asked for.
+      // Always taken, whatever the hooks say: it was asked for.
       const caption = a.value !== undefined ? text(a.value) : 'screenshot';
       await attachScreenshot(page, `screenshot: ${caption}`);
       return caption;
@@ -2940,7 +3015,57 @@ export async function pb(
               ...(opts.tags?.length ? { tags: opts.tags } : {}),
               ...(opts.kind ? { kind: opts.kind } : {}),
             });
-            const r = await runActions(plan.actions, ctx);
+            // Hooks before and after the step (Phase 56).
+            const stepInfo: HookInfo = {
+              moment: 'beforeStep',
+              kind: 'step',
+              sentence,
+              ...(opts.name ? { name: opts.name } : {}),
+            };
+            const stepKit = phraseKit(plan.actions[0] ?? { verb: 'custom' }, ctx);
+            stepKit.kinds.clear();
+            await runHooks('beforeStep', stepInfo, stepKit);
+            const t0 = Date.now();
+            let r: unknown;
+            try {
+              r = await runActions(plan.actions, ctx);
+            } catch (e) {
+              if (!(e instanceof EndSignal))
+                await runHooks(
+                  'afterStep',
+                  {
+                    ...stepInfo,
+                    moment: 'afterStep',
+                    status: 'failed',
+                    passed: false,
+                    failed: true,
+                    error: { message: (e as Error).message, kind: errorKind(e) },
+                    ms: Date.now() - t0,
+                  },
+                  stepKit,
+                ).catch((h) =>
+                  recordEvent({
+                    type: 'hook',
+                    moment: 'afterStep',
+                    status: 'failed',
+                    message: (h as Error).message,
+                  }),
+                );
+              throw e;
+            }
+            await runHooks(
+              'afterStep',
+              {
+                ...stepInfo,
+                moment: 'afterStep',
+                status: 'passed',
+                passed: true,
+                failed: false,
+                ms: Date.now() - t0,
+                result: lightValue(r),
+              },
+              stepKit,
+            );
             if (then) {
               setIt(r);
               if (r !== undefined) data.set('$RETURN', r);

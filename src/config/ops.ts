@@ -35,6 +35,10 @@ export const testRun = defineOp({
       type: 'string',
       desc: 'Workbench runs: steps to stop before, as JSON [{"sentence": "...", "test": "..."}] (sets PLAYBLOCKS_BREAKPOINTS)',
     },
+    workbench: {
+      type: 'boolean',
+      desc: 'a Workbench run: Workbench-only hooks and audits take part (sets PLAYBLOCKS_RUN_KIND=workbench; always on when the Workbench starts the run)',
+    },
   },
   run(
     i: {
@@ -48,10 +52,13 @@ export const testRun = defineOp({
       breakpoints?: string;
       baseUrl?: string;
       pace?: number;
+      workbench?: boolean;
     },
     ctx,
   ) {
-    const { rows, breakpoints, baseUrl, pace, ...rest } = i;
+    const { rows, breakpoints, baseUrl, pace, workbench, ...rest } = i;
+    // Every run the Workbench starts is a Workbench run (Dan, 2026-12-03); a plain CLI or CI run is not.
+    const wb = workbench ?? (ctx.surface === 'gui' || ctx.surface === 'gui-human');
     return runTests(
       ctx.cwd,
       { ...rest, stream: i.stream ?? (ctx.surface === 'agent' && !!process.stdout.isTTY) },
@@ -61,6 +68,7 @@ export const testRun = defineOp({
         ...(breakpoints ? { PLAYBLOCKS_BREAKPOINTS: breakpoints } : {}),
         ...(baseUrl ? { PLAYBLOCKS_BASE_URL: baseUrl } : {}),
         ...(pace ? { PLAYBLOCKS_PACE: String(pace) } : {}),
+        ...(wb ? { PLAYBLOCKS_RUN_KIND: 'workbench' } : {}),
       },
     );
   },

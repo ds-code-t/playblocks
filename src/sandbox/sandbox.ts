@@ -208,7 +208,7 @@ export async function runSandbox(
   const results = join(tree, 'playblocks-results');
   let summary: TestSummary;
   try {
-    summary = await runTests(tree, o, { ...env, PLAYBLOCKS_SANDBOX: name });
+    summary = await runTests(tree, o, { ...env, PLAYBLOCKS_SANDBOX: name, PLAYBLOCKS_RUN_KIND: 'workbench' });
   } finally {
     if (existsSync(results))
       for (const launch of readdirSync(results).filter((x) => !x.startsWith('.')))
