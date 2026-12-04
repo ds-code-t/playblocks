@@ -29,12 +29,62 @@ export async function openIndex(ctx: OpContext): Promise<Db> {
 const iso = (ms: unknown) =>
   typeof ms === 'number' && Number.isFinite(ms) ? new Date(ms).toISOString() : undefined;
 
+/** Keys of the one-line search (`status:failed tag:@smoke entity:account=ACC-1 since:2d "free text"`). */
+export const SEARCH_KEYS = [
+  'status',
+  'title',
+  'test',
+  'entity',
+  'tag',
+  'kind',
+  'steptag',
+  'error',
+  'launch',
+  'since',
+  'commit',
+] as const;
+
+/**
+ * Read a one-line search into filters (Phase 64 polish): `key:value` pairs (quotes allowed:
+ * `error:"card declined"`), `-key:value` is not, and any other words search the title. The same
+ * syntax in the dashboard's search box and in `dashboard query --q`.
+ */
+export function parseSearch(q: string): {
+  filters: Record<string, string>;
+  not: Record<string, string>;
+  text: string;
+} {
+  const filters: Record<string, string> = {};
+  const not: Record<string, string> = {};
+  const words: string[] = [];
+  for (const m of q.matchAll(/(-?)([a-z]+):("([^"]*)"|\S+)|"([^"]*)"|(\S+)/gi)) {
+    if (m[2] && (SEARCH_KEYS as readonly string[]).includes(m[2].toLowerCase())) {
+      const k = m[2].toLowerCase() === 'test' ? 'title' : m[2].toLowerCase();
+      (m[1] ? not : filters)[k] = m[4] ?? m[3];
+    } else words.push(m[5] ?? m[0]);
+  }
+  if (words.length) filters.title = [filters.title, words.join(' ')].filter(Boolean).join(' ');
+  return { filters, not, text: words.join(' ') };
+}
+
+/** A time span ("2d", "6h", "30m", "1w") as ms. */
+function spanMs(s: string): number {
+  const m = /^(\d+(?:\.\d+)?)\s*([mhdw])$/i.exec(s.trim());
+  if (!m) throw new PbError('E_INPUT', `"${s}" is not a time span`, { fix: 'use 30m, 6h, 2d or 1w' });
+  return Number(m[1]) * { m: 60_000, h: 3_600_000, d: 86_400_000, w: 604_800_000 }[m[2].toLowerCase() as 'm'];
+}
+
 export const queryOp = defineOp({
   name: 'dashboard.query',
   summary:
-    'Runs from the index, newest first, with the total count (filters: status, title, entity, tag, error, launch)',
+    "Runs from the index, newest first, with the total count (filters: status, title, entity, tag, error, launch; or one line: --q 'status:failed tag:@smoke entity:account=ACC-1 since:2d -error:timeout checkout')",
   tags: READ,
   params: {
+    q: {
+      type: 'string',
+      pos: 0,
+      desc: 'one-line search: key:value (status, test, entity, tag, kind, steptag, error, launch, since, commit), -key:value for not, other words in the title',
+    },
     status: { type: 'string', desc: 'passed, failed, ...' },
     title: { type: 'string', desc: 'title contains' },
     entity: { type: 'string', desc: 'kind=id, or an id' },
@@ -43,10 +93,15 @@ export const queryOp = defineOp({
     stepTag: { type: 'string', desc: 'runs with a step carrying this tag' },
     error: { type: 'string', desc: 'error text contains' },
     launch: { type: 'string', desc: 'launch id (or its start)' },
+    since: { type: 'string', desc: 'only runs this recent: 30m, 6h, 2d, 1w' },
+    commit: { type: 'string', desc: 'commit (or its start)' },
     max: { type: 'number', default: 20, desc: 'runs to return' },
   },
   async run(
     i: {
+      q?: string;
+      since?: string;
+      commit?: string;
       status?: string;
       title?: string;
       entity?: string;
@@ -63,6 +118,43 @@ export const queryOp = defineOp({
     try {
       const where: string[] = [];
       const p: unknown[] = [];
+      const neg: string[] = [];
+      if (i.q) {
+        const s = parseSearch(i.q);
+        const f = s.filters as Record<string, string>;
+        i = {
+          ...i,
+          ...(f.status ? { status: f.status } : {}),
+          ...(f.title ? { title: f.title } : {}),
+          ...(f.entity ? { entity: f.entity } : {}),
+          ...(f.tag ? { tag: f.tag } : {}),
+          ...(f.kind ? { kind: f.kind } : {}),
+          ...(f.steptag ? { stepTag: f.steptag } : {}),
+          ...(f.error ? { error: f.error } : {}),
+          ...(f.launch ? { launch: f.launch } : {}),
+          ...(f.since ? { since: f.since } : {}),
+          ...(f.commit ? { commit: f.commit } : {}),
+        };
+        for (const [k, v] of Object.entries(s.not)) {
+          if (k === 'status') neg.push('r.status != ?') && p.push(v);
+          else if (k === 'title') neg.push("r.title NOT LIKE ? ESCAPE '\\'") && p.push(`%${likeEsc(v)}%`);
+          else if (k === 'tag') neg.push('r.id NOT IN (SELECT run FROM tags WHERE tag = ?)') && p.push(v);
+          else if (k === 'error')
+            neg.push("r.id NOT IN (SELECT run FROM errors WHERE msg LIKE ? ESCAPE '\\')") &&
+              p.push(`%${likeEsc(v)}%`);
+          else if (k === 'entity')
+            neg.push('r.id NOT IN (SELECT run FROM entities WHERE entity_id = ?)') &&
+              p.push(v.split('=').at(-1));
+          else
+            throw new PbError('E_INPUT', `-${k}: is not supported`, {
+              fix: 'use -status, -test, -tag, -error or -entity',
+            });
+        }
+      }
+      if (i.since) where.push('r.start_ms >= ?') && p.push(Date.now() - spanMs(i.since));
+      if (i.commit)
+        where.push("r.launch IN (SELECT id FROM launches WHERE commit_sha LIKE ? ESCAPE '\\')") &&
+          p.push(`${likeEsc(i.commit)}%`);
       if (i.status) where.push('r.status = ?') && p.push(i.status);
       if (i.title) where.push("r.title LIKE ? ESCAPE '\\'") && p.push(`%${likeEsc(i.title)}%`);
       if (i.launch) where.push("r.launch LIKE ? ESCAPE '\\'") && p.push(`${likeEsc(i.launch)}%`);
@@ -79,7 +171,9 @@ export const queryOp = defineOp({
         where.push(`r.id IN (SELECT run FROM entities WHERE entity_id = ?${kind ? ' AND kind = ?' : ''})`);
         p.push(id, ...(kind ? [kind] : []));
       }
-      const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
+      // The negated parts' values were pushed first: keep the order the SQL reads them in.
+      const all = [...neg, ...where];
+      const w = all.length ? `WHERE ${all.join(' AND ')}` : '';
       const total = Number(db.prepare(`SELECT count(*) AS n FROM runs r ${w}`).get(...p)?.n ?? 0);
       const runs = db
         .prepare(

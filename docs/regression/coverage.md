@@ -107,7 +107,7 @@ Phrase forms tested: 69 of 69. Operations tested: 179 of 179. Settings tested: 9
 | `chat.send` |  | 5 | 1 |  |
 | `chat.share` |  | 1 |  |  |
 | `chat.wait` |  | 1 | 1 |  |
-| `check` | 17 | 13 | 10 |  |
+| `check` | 17 | 13 | 11 |  |
 | `code.definition` |  | 1 |  |  |
 | `code.save` |  | 1 |  |  |
 | `config.show` |  |  | 1 |  |
@@ -115,9 +115,9 @@ Phrase forms tested: 69 of 69. Operations tested: 179 of 179. Settings tested: 9
 | `control.status` |  | 1 |  |  |
 | `control.take` |  | 2 |  |  |
 | `coverage` | 2 |  | 2 |  |
-| `dashboard` | 1 | 4 | 9 |  |
+| `dashboard` | 1 | 4 | 10 |  |
 | `dashboard.build` |  |  | 2 |  |
-| `dashboard.query` |  |  | 1 |  |
+| `dashboard.query` |  |  | 2 |  |
 | `dashboard.serve` |  |  | 1 |  |
 | `dashboard.steps` |  |  | 1 |  |
 | `data.files` |  | 1 |  |  |

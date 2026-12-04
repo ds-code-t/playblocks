@@ -26,7 +26,7 @@
   </nav>
 </header>
 <section id="filters" aria-label="Filters">
-  <label>Search <input id="f-text" type="search" placeholder="title or file"></label>
+  <label>Search <input id="f-text" type="search" placeholder="title, or status:failed tag:@smoke since:2d" title="Words search titles and files; key:value filters (status, tag, entity, error, launch, commit, run, scope, test, since: 30m 6h 2d 1w); -key:value excludes"></label>
   <label>Status <select id="f-status"><option value="">any</option><option value="passed">passed</option><option value="failed">failed</option><option value="skipped">skipped</option><option value="timedOut">timed out</option></select></label>
   <label>Tag <select id="f-tag"></select></label>
   <label>Entity <input id="f-entity" placeholder="account=ACC-1"></label>

@@ -114,9 +114,39 @@
     );
   }
 
+  // The search box also reads the one-line search of `dashboard query` (Phase 64 polish):
+  // status:failed tag:@smoke entity:account=ACC-1 error:"card declined" since:2d -status:passed.
+  const KEYS = {
+    status: 'status',
+    tag: 'tag',
+    entity: 'entity',
+    error: 'error',
+    launch: 'launch',
+    commit: 'commit',
+    run: 'run',
+    scope: 'scope',
+    test: 'text',
+    since: 'since',
+  };
+  function search(text) {
+    const set = {};
+    const not = {};
+    const words = [];
+    for (const m of text.matchAll(/(-?)([a-z]+):("([^"]*)"|\S+)|(\S+)/gi)) {
+      const k = m[2] && KEYS[m[2].toLowerCase()];
+      if (k) (m[1] ? not : set)[k] = m[4] ?? m[3];
+      else words.push(m[0]);
+    }
+    return { set, not, text: words.join(' ') };
+  }
+
   function filters() {
     const f = {};
     for (const k of FILTERS) f[k] = $(`#f-${k}`).value.trim();
+    const s = search(f.text);
+    f.text = [s.set.text, s.text].filter(Boolean).join(' ');
+    for (const [k, v] of Object.entries(s.set)) if (k !== 'text' && !f[k]) f[k] = v;
+    f.not = s.not;
     return f;
   }
 
@@ -126,6 +156,32 @@
     if (f.text) {
       w.push('(r.title LIKE ? OR r.file LIKE ? OR r.title_path LIKE ?)');
       a.push(`%${f.text}%`, `%${f.text}%`, `%${f.text}%`);
+    }
+    if (f.since) {
+      const m = /^(\d+(?:\.\d+)?)([mhdw])$/i.exec(f.since);
+      if (m) {
+        w.push('r.start_ms >= ?');
+        a.push(
+          Date.now() - Number(m[1]) * { m: 60e3, h: 3600e3, d: 86400e3, w: 604800e3 }[m[2].toLowerCase()],
+        );
+      }
+    }
+    const NOT = {
+      text: ['r.title NOT LIKE ?', (v) => `%${v}%`],
+      tag: ['r.id NOT IN (SELECT run FROM tags WHERE tag = ?)', (v) => v],
+      error: ['r.id NOT IN (SELECT run FROM errors WHERE msg LIKE ?)', (v) => `%${v}%`],
+      entity: ['r.id NOT IN (SELECT run FROM entities WHERE entity_id = ?)', (v) => v.split('=').pop()],
+    };
+    for (const [k, v] of Object.entries(f.not || {})) {
+      if (k === 'status' && v === 'failed') {
+        w.push("r.status NOT IN ('failed','timedOut','interrupted')");
+      } else if (k === 'status') {
+        w.push('r.status != ?');
+        a.push(v);
+      } else if (NOT[k]) {
+        w.push(NOT[k][0]);
+        a.push(NOT[k][1](v));
+      }
     }
     if (f.status === 'failed') w.push("r.status IN ('failed','timedOut','interrupted')");
     else if (f.status) {

@@ -85,6 +85,17 @@ test('the built static site: list, filters, detail, timeline, extra source, live
     assert.match(page.url(), /commit=abc1234def/);
     await page.click('#f-clear');
 
+    // The search box reads the one-line search: key:value filters and plain words.
+    const all = await rows(page);
+    await page.fill('#f-text', 'status:failed');
+    await page.locator('#f-text').dispatchEvent('input');
+    assert.equal(await rows(page), 1);
+    await page.fill('#f-text', '-status:failed');
+    await page.locator('#f-text').dispatchEvent('input');
+    assert.equal(await rows(page), all - 1);
+    await page.fill('#f-text', '');
+    await page.locator('#f-text').dispatchEvent('input');
+
     // Entities: the failing one first; its card links its tests and runs back to the list.
     await page.click('#view-entities');
     await page.waitForSelector('[data-entity-row]');

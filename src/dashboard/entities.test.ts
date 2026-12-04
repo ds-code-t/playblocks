@@ -56,3 +56,36 @@ test('entities: the most often failing first, and everything linked to one', asy
   const none: Envelope = await main(['entities', 'nope'], { out: () => {}, cwd, env: {} });
   assert.equal(none.err?.code, 'E_NOT_FOUND');
 });
+
+test('the one-line search: key:value, -key:value, quotes, and plain words for the title', async (t) => {
+  const { parseSearch } = await import('./query.ts');
+  assert.deepEqual(parseSearch('status:failed tag:@smoke error:"card declined" -test:flaky check out'), {
+    filters: { status: 'failed', tag: '@smoke', error: 'card declined', title: 'check out' },
+    not: { title: 'flaky' },
+    text: 'check out',
+  });
+  const cwd = tempDir(t, 'pb-search-');
+  const results = join(cwd, 'playblocks-results');
+  writeLaunch(results, 'L1', Date.now() - 3_600_000, [
+    {
+      title: 'pay',
+      status: 'failed',
+      entity: ['account', 'ACC-1'],
+      error: ['entity', 'card declined'],
+      tag: '@smoke',
+    },
+    { title: 'pay again', status: 'failed', error: ['entity', 'timeout'] },
+    { title: 'browse', status: 'passed' },
+  ]);
+  writeLaunch(results, 'L0', Date.now() - 10 * 86_400_000, [{ title: 'pay', status: 'failed' }]);
+  const q = async (s: string) => {
+    const e: Envelope = await main(['dashboard', 'query', s], { out: () => {}, cwd, env: {} });
+    assert.ok(e.ok, JSON.stringify(e.err));
+    return (e.items![0] as { runs: { title: string }[] }).runs.map((r) => r.title).sort();
+  };
+  assert.deepEqual(await q('status:failed since:2d'), ['pay', 'pay again']);
+  assert.deepEqual(await q('status:failed -error:timeout since:1d'), ['pay']);
+  assert.deepEqual(await q('entity:account=ACC-1'), ['pay']);
+  assert.deepEqual(await q('pay'), ['pay', 'pay', 'pay again']);
+  assert.deepEqual(await q('tag:@smoke'), ['pay']);
+});
