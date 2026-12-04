@@ -1,0 +1,122 @@
+# Proposal: desktop steps everywhere, tests for everything, and agent field trials
+
+Status: draft from Dan's voice notes of 2026-12-04 00:00 to 00:09, to be gone through with Dan one
+question at a time (section 6) and locked before anything is built.
+
+## 0. Why there is a gap at all
+
+Desktop steps were designed in the reusable-steps proposal (section 4.6, "desktop actors": an
+actor with `target: desktop` gets a desktop session, and `Ops clicks the "Approve" Button` runs on
+it). The overnight build of 2026-12-02 built the sentences on desktop sessions for agents and the
+Workbench (the `step` op, `runOnDriver`), but stopped short of saved Playwright tests: a desktop
+actor fails there with a message pointing to `playblocks step --session`. It was listed as "not
+built yet (open question 8)" in the plan and the review files, but never brought back to Dan as a
+decision. The same happened to a handful of smaller items. Section 1 fixes the process, not just
+these items.
+
+## 1. Close every written-down gap (and stop new ones)
+
+- A gap audit: every "not built", "pending", "later" and "still to do" in the plan, the design, the
+  proposals and the review files, checked against the code, into one list
+  (`docs/review/gaps.md`): built since, still missing, or never decided.
+- Everything locked but missing is built in this plan. Anything never decided comes to Dan as a
+  question, one at a time.
+- From now on: a build may not leave a locked item unbuilt silently. If something can't be built in
+  a phase, the build report says so in its first lines, with the reason, and asks Dan what to do.
+  A unit test reads `docs/review/gaps.md` and fails when a locked item has no status.
+
+## 2. Desktop steps inside Playwright tests (Windows first)
+
+What a desktop test looks like (the same sentences, the context picks the driver):
+
+```ts
+test('approve an order in the desktop app', async ({ page, desktop }) => {
+  await pb('navigate to the "Orders" Page, then click the "Submit" Button');
+  await desktop.open('OrdersAdmin.exe');            // or desktop.attach('Orders Admin')
+  await pb('Ops clicks the "Approve" Button');       // an actor with target: desktop
+  await pb('in the "Orders Admin" Window, ensure the "Status" Text has text "Approved"');
+});
+```
+
+- **One runner for sentences on any driver, in the Library.** Today the code that runs a sentence on
+  a snapshot (`runOnDriver`) lives in the Workbench side (`agent`). It moves to the Library side, so a
+  saved test and the Workbench run the very same code.
+- **Ways in:** desktop actors (`actors.yaml`: `target: desktop`, `app` or `window`), a `desktop`
+  fixture (`open`, `attach`, `close`), and a context phrase (`in the "Notepad" Window, ...`).
+- **Everything the browser steps do, on the desktop where it makes sense:** checks, waits, saves,
+  gets, ifs, repeats over elements, keys and the mouse, drag, tabs, dialogs, settings, hooks,
+  screenshots, the failure recording (screen frames and the desktop snapshot), frozen desktop
+  snapshots for picture mode, named step records, and the run record.
+- **Composite snapshots** stay the one format: a desktop window reads like a web page (roles, names,
+  states, boxes, visible and reachable levels), the same queries work on both, and a test can mix a
+  browser page and a desktop window in one step list.
+- **One screen, one mouse:** desktop actors in human mode take turns (the shared-control rule), and
+  a desktop test runs in one worker at a time on a machine unless it says otherwise.
+- **The Workbench** shows desktop steps as blocks, in picture mode (the window's snapshot) and in the
+  Run view, exactly as browser steps.
+- **Mac and Linux**: the driver interface is already shared. Each needs a backend: macOS through its
+  accessibility API (a small helper, as PowerShell is for Windows), Linux through AT-SPI. Designed
+  now; built after Windows is complete (question 2).
+
+## 3. Every feature tested where it runs
+
+- **A coverage map** (`docs/regression/coverage.md`, generated): every feature, with the tests that
+  cover it in three places: as a plain Playwright test in the consumer project (everything a saved
+  test can use), in the Workbench's end-to-end tests (everything the Workbench does, including the
+  shared features driven from its GUI), and in the human collaboration regression (HCR: attended,
+  with a person or an agent playing one).
+- **Shared features are tested both ways**: once as a plain test in the consumer project, once from
+  the Workbench.
+- **Desktop**: the same consumer tests have desktop twins against a small Windows test app shipped
+  with the repo (built from a WinForms or WPF sample, so CI's Windows machine runs them unattended),
+  plus attended checks on Casita PC for what CI can't do (display scaling, elevated windows).
+- A test fails when a feature in the map has no test where it runs.
+
+## 4. Agent field trials (consumer projects)
+
+AI agents in a consumer project test PlayBlocks the way its users will, and report back.
+
+- **The trial kit** (`playblocks trial init` writes it into a consumer project): instructions for the
+  agent, starting from nothing but the one-line pointer (to measure how well it gets oriented), and
+  three trial scripts:
+  1. **Human collaboration role-play**: the agent works with a person (or a second agent playing the
+     person) through the Workbench: chat, questions, walkthroughs, pointing, shared control, in
+     human mode.
+  2. **Every tool**: the agent tries literally every operation over MCP and the CLI (the list comes
+     from the registry), on the demo site and the desktop test app.
+  3. **Real work**: write, run, break and fix tests; triage a planted failure; use the dashboard.
+- **Metrics recorded automatically** (`playblocks trial start|stop`): every call's time, reply size,
+  errors and retries; round trips on the two-way channels (chat, events, walkthroughs); time to the
+  first useful action; the agent's own resource use where it can be seen.
+- **The report** (a fixed JSON shape plus a readable page), answered by the agent: how hard it was to
+  get oriented from the pointer; per tool: did it know about it, did it work, how fast, was the reply
+  the right size and shape; the channels; the syntax and data structures; anything slow, sluggish or
+  wasteful; what was missing or unclear in the instructions; what could be shorter; the tools or calls
+  it wished existed, with the time each would have saved; an overall score.
+- **Where reports go**: `trials/<date>-<agent>/` in the consumer project, and a Trials page in the
+  dashboard comparing runs, so improvements show over time. Each trial's findings become items for
+  Dan to review, one at a time.
+- **Who runs them**: a Claude agent here (cloud, Linux, browser only) and Grok Bot on Casita PC
+  (Windows, desktop included).
+
+## 5. Order
+
+1. Gap audit (section 1), built items closed.
+2. Desktop steps in Playwright tests on Windows (section 2), with the desktop test app.
+3. The coverage map and the missing tests (section 3).
+4. The trial kit, metrics and reports (section 4); first trials run.
+5. Mac and Linux backends (after Dan's go-ahead).
+
+## 6. Questions for Dan (one at a time)
+
+1. The gap audit's rule: locked items are built without asking; items never decided come to you one
+   at a time. Right?
+2. Mac and Linux: design now, build after Windows is complete?
+3. The desktop test app for CI: a small WinForms app in the repo, built on CI's Windows machine?
+4. How a test reaches the desktop: desktop actors, the `desktop` fixture, and the window context
+   phrase, all three?
+5. Desktop tests run one at a time per machine by default (one mouse and keyboard)?
+6. Agent trials: start from only the one-line pointer, to measure orientation?
+7. The report's shape: the fixed JSON plus a readable page, collected in a Trials page in the
+   dashboard?
+8. Who plays the person in the collaboration role-play: you, a second agent, or both?
