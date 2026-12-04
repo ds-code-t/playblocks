@@ -132,3 +132,11 @@ AI agents in a consumer project test PlayBlocks the way its users will, and repo
    backends are built only if time allows, and where a platform has no equivalent (Linux especially),
    that limitation is accepted and written down. Their regression is not duplicated now. Tech debt:
    Mac and Linux brought to 100% (backends, regression, CI), later.
+3. **Test apps (00:15):** both. The built-in Windows apps (Notepad, Calculator and others) are
+   tested as they are, and their differences between Windows versions are part of the test: the tests
+   branch on the system's properties (`{{$SYSTEM.os.version}}`, or what the window itself shows, such
+   as Notepad's tabs on Windows 11), the same way a consumer project would, in plain tests and in the
+   Workbench. That also tests conditions on system properties. A small test app in the repo adds the
+   control types the built-in apps lack (checkboxes, lists, trees, tables, dropdowns, dialogs) and
+   behaves the same on every machine, so CI's Windows machine runs the full desktop regression
+   unattended.
