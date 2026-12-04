@@ -72,6 +72,14 @@ import { currentSettings, type SettingsPatch, setSettings } from './settings.ts'
 import { inBackground, markRunning, waitForState } from './background.ts';
 import { parseKeys } from './keys.ts';
 import { afterTest, skipCleanups } from './pacing.ts';
+import {
+  clearStored,
+  getStored,
+  openOptions,
+  setBrowserProp,
+  setStored,
+  storedFacts,
+} from './browserprops.ts';
 import { inScreen, screenElement } from './screen.ts';
 import { freezeForStep } from './frozen.ts';
 import { maybePause } from './breakpoints.ts';
@@ -2153,10 +2161,14 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       return;
     case 'open':
       if (a.kind === 'browser') {
+        const props = (a.props ?? []).map(([k, v]) => [text(k), text(v)] as [string, string]);
         await openBrowser(ctx.ti, {
           name: a.value !== undefined ? text(a.value) : undefined,
           step: data.scope.name,
           by: currentActor(ctx.ti, ctx.caller),
+          ...(props.length
+            ? { options: openOptions(props) as Record<string, unknown>, props: Object.fromEntries(props) }
+            : {}),
         });
         focusCtx(ctx);
         return;
@@ -2165,6 +2177,26 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         'E_UNSUPPORTED',
         `"open the ... App" needs a desktop session; the browser driver cannot open apps`,
       );
+    case 'browser': {
+      // The browser's properties and storage (Dan, 2026-12-03, locked).
+      const s = ctx.session ?? focusedBrowser(ctx.ti);
+      if (!s) throw new PbError('E_STATE', 'no browser is open', { fix: 'navigate to a page first' });
+      const site = a.site !== undefined ? text(a.site) : undefined;
+      if (a.browserOp === 'clear') return clearStored(s, a.store!);
+      if (a.browserOp === 'save') {
+        const v = await getStored(s, a.store!, text(a.prop!), site);
+        if (v === undefined) return undefined; // nothing found: nothing saved
+        saveIt(ctx, a, v);
+        return v;
+      }
+      if (a.store) {
+        const v = resolve(a.value ?? '');
+        await setStored(s, a.store, text(a.prop!), v, site);
+        return v;
+      }
+      await setBrowserProp(s, text(a.prop!), text(a.value ?? ''));
+      return text(a.value ?? '');
+    }
     case 'run': {
       // Run and come back (data-model decision 18): a flow by name, or a named sentence. A flow
       // gets an explicit map of named values (Dan, 2026-12-03, locked); nothing else.
@@ -3021,7 +3053,12 @@ async function browserFacts(s: Session, focus: Session | undefined, type?: strin
         current: p === s.current,
       })),
   );
+  const stored = await storedFacts(s).catch(() => ({ cookies: {}, localStorage: {}, sessionStorage: {} }));
+  const size = s.current.viewportSize?.();
   return {
+    ...stored,
+    properties: { ...(size ? { 'Screen size': `${size.width}x${size.height}` } : {}), ...(s.props ?? {}) },
+    fixed: s.fixed ?? [],
     name: s.name ?? (s.key === 'main' ? 'main' : s.key),
     session: s.key,
     owner: s.openedBy,

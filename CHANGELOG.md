@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The browser's properties and storage (Phase 55): emulation with `set the browser's "..." to "..."`, properties fixed at open (`open a new Browser ... with "Device" "iPhone 13"`), cookies and local and session storage (set, save, clear, and `$BROWSER.cookies` and friends). The demo project gains test 38.
+
 - Field suggestions: `fields.suggest` (the schema's base fields and result shapes, plus fields seen in past runs with samples); run records keep named steps' final records; the schema gains `record`, `errorKinds` and each verb's `result`.
 
 - The Workbench folds step blocks into pills (`{{step: ...}}`, several steps as one group) and unfolds a step pill dragged out back into blocks.

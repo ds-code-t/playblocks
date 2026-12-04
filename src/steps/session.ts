@@ -155,6 +155,10 @@ export interface Session {
   history: Page[];
   armed?: { action: 'accept' | 'dismiss'; text?: string };
   lastDialog?: string;
+  /** Properties given when it opened or set since (Screen size, Device, ...), as written. */
+  props?: Record<string, string>;
+  /** Properties fixed when it opened (read-only now). */
+  fixed?: string[];
 }
 
 interface TestState {
@@ -282,7 +286,14 @@ export function focusedBrowser(info: TestInfo | undefined): Session | undefined 
 /** Open a new browser (a new context with one page) and focus it. */
 export async function openBrowser(
   info: TestInfo | undefined,
-  opts: { name?: string; step?: string; by?: string } = {},
+  opts: {
+    name?: string;
+    step?: string;
+    by?: string;
+    /** Context options from the opening step's properties (Device, Time zone, ...). */
+    options?: Record<string, unknown>;
+    props?: Record<string, string>;
+  } = {},
 ): Promise<Session> {
   const st = stateOf(info);
   const by = opts.by ?? st.user;
@@ -294,10 +305,17 @@ export async function openBrowser(
       fix: "use PlayBlocks' test (import { test } from 'playblocks') so the browser is known",
     });
   // The current user's browser settings are information the new browser starts with.
-  const context = await browser.newContext({ ...((userInfo(by).browser as object | undefined) ?? {}) });
+  const context = await browser.newContext({
+    ...((userInfo(by).browser as object | undefined) ?? {}),
+    ...(opts.options ?? {}),
+  });
   const page = await context.newPage();
   const n = st.browsers.length + 1;
-  const s = makeSession(`b${n}`, context, page, by, { name: opts.name, openedIn: opts.step });
+  const s = makeSession(`b${n}`, context, page, by, {
+    name: opts.name,
+    openedIn: opts.step,
+    ...(opts.props ? { props: opts.props, fixed: Object.keys(opts.props) } : {}),
+  });
   st.browsers.push(s);
   focus(st, s);
   return s;

@@ -48,6 +48,7 @@ export type Verb =
   | 'network'
   | 'clock'
   | 'passkey'
+  | 'browser'
   | 'download'
   | 'end'
   | 'forget'
@@ -110,6 +111,16 @@ export interface StepAction {
   relation?: 'under' | 'above' | 'near';
   /** Context phrases in a list: (in A, and not in B). */
   contexts?: { by: 'and' | 'or'; items: StepAction[] };
+  /**
+   * The browser's properties (Dan, 2026-12-03, locked): set the browser's "Screen size" to ...;
+   * storage: set / save / clear the browser's "token" cookie, local storage, session storage.
+   * On open: open a new Browser with "Device" "iPhone 13" and "Time zone" "Asia/Tokyo".
+   */
+  browserOp?: 'set' | 'save' | 'clear';
+  prop?: string;
+  store?: 'cookie' | 'local' | 'session';
+  site?: string;
+  props?: [string, string][];
   /** A value compared with each of a list: 5 is greater than (6, 5, or 4). */
   valueList?: { by: 'and' | 'or'; values: string[] };
   /** How a value condition is read: is true (the false-values rule, default), is false, has a value, has no value. */
@@ -530,6 +541,13 @@ export const VERBS: VerbSig[] = [
     slots: [{ slot: 'app', name: 'value' }, { joiner: 'App' }],
     drivers: ['desktop'],
     example: 'open the "Notepad" App',
+  },
+  {
+    verb: 'browser',
+    words: ["set the browser's", "save the browser's", "clear the browser's"],
+    slots: [{ slot: 'text', name: 'prop' }, { joiner: 'to' }, { slot: 'text', name: 'value' }],
+    drivers: ['browser'],
+    example: 'set the browser\'s "Screen size" to "375x812"',
   },
   {
     verb: 'context',
@@ -1564,12 +1582,63 @@ function parseAction(raw: string): StepAction {
   if ((m = new RegExp(`^(?:${W('forward')})$`, 'i').exec(s))) return { verb: 'forward' };
   if ((m = new RegExp(`^(?:${W('reload')})$`, 'i').exec(s))) return { verb: 'reload' };
   // Browsers (separate from users: AGENTS.md principle 16).
-  if ((m = new RegExp(`^open\\s+(?:a\\s+)?new\\s+browser(?:\\s+as\\s+${QV})?$`, 'i').exec(s)))
+  if (
+    (m = new RegExp(
+      `^open\\s+(?:a\\s+)?new\\s+browser(?:\\s+as\\s+${QV})?(?<props>\\s+with\\s+${QNC}\\s+${QNC}(?:\\s*(?:,|and)\\s+${QNC}\\s+${QNC})*)?$`,
+      'i',
+    ).exec(s))
+  ) {
+    const props: [string, string][] = [];
+    const q = [...(m.groups?.props ?? '').matchAll(new RegExp(QV, 'g'))].map((x) =>
+      unq(x[1] ?? x[2] ?? x[3] ?? ''),
+    );
+    for (let k = 0; k + 1 < q.length; k += 2) props.push([q[k], q[k + 1]]);
     return {
       verb: 'open',
       kind: 'browser',
       ...(m[1] !== undefined || m[2] !== undefined || m[3] !== undefined ? { value: qv(m, 1) } : {}),
+      ...(props.length ? { props } : {}),
     };
+  }
+  // The browser's properties and storage (Dan, 2026-12-03, locked).
+  const STORE = String.raw`(cookie|local\s+storage|session\s+storage)`;
+  const storeOf = (x: string) =>
+    (/^cookie/i.test(x) ? 'cookie' : /^local/i.test(x) ? 'local' : 'session') as 'cookie';
+  if (
+    (m = new RegExp(
+      `^set\\s+the\\s+browser's\\s+${QV}\\s+${STORE}(?:\\s+for\\s+${QV})?\\s+to\\s+${QV}$`,
+      'i',
+    ).exec(s))
+  )
+    return {
+      verb: 'browser',
+      browserOp: 'set',
+      prop: qv(m, 1),
+      store: storeOf(m[4]),
+      ...(m[5] !== undefined || m[6] !== undefined || m[7] !== undefined ? { site: qv(m, 5) } : {}),
+      value: qv(m, 8),
+    };
+  if ((m = new RegExp(`^set\\s+the\\s+browser's\\s+${QV}\\s+to\\s+${QV}$`, 'i').exec(s)))
+    return { verb: 'browser', browserOp: 'set', prop: qv(m, 1), value: qv(m, 4) };
+  if (
+    (m = new RegExp(
+      `^save\\s+the\\s+browser's\\s+${QV}\\s+${STORE}(?:\\s+for\\s+${QV})?\\s+as\\s+${QV}(?:\\s+(?:to|in)\\s+the\\s+(parent\\s+step|step|test|run))?$`,
+      'i',
+    ).exec(s))
+  )
+    return {
+      verb: 'browser',
+      browserOp: 'save',
+      prop: qv(m, 1),
+      store: storeOf(m[4]),
+      ...(m[5] !== undefined || m[6] !== undefined || m[7] !== undefined ? { site: qv(m, 5) } : {}),
+      saveAs: qv(m, 8),
+      ...(m[11]
+        ? { saveTo: (m[11].toLowerCase().startsWith('parent') ? 'parent' : m[11].toLowerCase()) as 'test' }
+        : {}),
+    };
+  if ((m = /^clear\s+the\s+browser's\s+(cookies|local\s+storage|session\s+storage)$/i.exec(s)))
+    return { verb: 'browser', browserOp: 'clear', store: storeOf(m[1]) };
   if ((m = /^switch\s+to\s+the\s+(new|previous|other|next|last)\s+browser$/i.exec(s)))
     return { verb: 'switch', kind: 'browser', tab: /previous|other/i.test(m[1]) ? 'previous' : 'new' };
   if ((m = /^switch\s+to\s+the\s+(\d+)(?:st|nd|rd|th)\s+browser$/i.exec(s)))
@@ -2273,6 +2342,22 @@ export function writeAction(a: StepAction): string {
             : `use the passkeys ${V(a.value)}`;
       case 'download':
         return 'wait for the download';
+      case 'browser': {
+        const store =
+          a.store === 'cookie'
+            ? ' cookie'
+            : a.store === 'local'
+              ? ' local storage'
+              : a.store === 'session'
+                ? ' session storage'
+                : '';
+        const site = a.site !== undefined ? ` for ${V(a.site)}` : '';
+        if (a.browserOp === 'clear')
+          return `clear the browser's ${a.store === 'cookie' ? 'cookies' : a.store === 'local' ? 'local storage' : 'session storage'}`;
+        if (a.browserOp === 'save')
+          return `save the browser's ${V(a.prop)}${store}${site} as ${V(a.saveAs)}${a.saveTo ? ` to ${SAVE_TARGETS[a.saveTo]}` : ''}`;
+        return `set the browser's ${V(a.prop)}${store}${site} to ${V(a.value)}`;
+      }
       case 'end':
         if (
           a.endTarget &&
@@ -2366,7 +2451,9 @@ export function writeAction(a: StepAction): string {
         return `${a.dialog} the next Dialog${a.value !== undefined ? ` with ${V(a.value)}` : ''}`;
       case 'open':
         if (a.kind === 'browser')
-          return `open a new Browser${a.value !== undefined ? ` as ${V(a.value)}` : ''}`;
+          return `open a new Browser${a.value !== undefined ? ` as ${V(a.value)}` : ''}${
+            a.props?.length ? ` with ${a.props.map(([k, v]) => `${V(k)} ${V(v)}`).join(' and ')}` : ''
+          }`;
         return `open the ${V(a.value)} App`;
       case 'context':
         if (a.contexts)
@@ -2904,6 +2991,8 @@ export function joinPhrases(phrases: Phrase[]): string {
 
 /** One line of help for each action, shown by the Workbench's info icons and to agents. */
 export const VERB_HELP: Record<string, string> = {
+  browser:
+    'The browser\'s properties: set its "Screen size", "Colour scheme", "Location" and more (Device, Time zone and Language only when it opens), and its storage: set, save or clear a cookie, local storage or session storage.',
   navigate: 'Open a URL, or a named App or Page from the data tree, in the current browser.',
   login: 'Log in to a named App with its login steps, as the current user.',
   log: 'Write a message to the run log at a level; an error-level log fails the step.',
