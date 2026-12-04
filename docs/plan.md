@@ -615,6 +615,22 @@ Next:
 - Lighthouse (Dan approved axe-core's MPL-2.0 as a named exception, 19:22): bundled; the `audit` tool (CLI, MCP, API) and the Workbench's "Audit page" give scores, the main metrics, what to fix first and the full report (`audit.report`); `audit the page [for ...]` runs only in sandbox runs, is flagged on its block, and spec.save refuses to keep it (`src/agent/audit.e2e.ts`).
 - From the research, after that: a trace summary for one step, an element's event listeners in find_explain.
 
+## Phases 56 to 59: hooks, failure recordings, the audit toggle, and the agents' guide (Dan, voice, 2026-12-03 21:00 to 22:15)
+
+Source: `docs/proposals/diagnosis-hooks-audit.md`, sections 7 and 8 (the decisions). Dan: build on main.
+
+### Phase 56: Groundwork and hooks
+`runKind()` (`PLAYBLOCKS_RUN_KIND=workbench` for every run the Workbench starts, sandbox or not), capability probes with `diag` rows, the cascading `hooks` setting (beforePhrase, afterPhrase, beforeStep, afterStep; items by name; add, switch off, `inherit: false`), `{{$HOOK}}`, the built-in item catalog with both flags (where: everywhere or Workbench only; effect: passive or active), screenshots and frozen pages as default hooks (the `screenshots` and `frozenPages` settings go), the settings panel's Before and After sections and the hook badge. Passive hook items never fail a test; active ones fail like any step.
+
+### Phase 57: Failure recordings
+`diagnosis: off | light | full` (off everywhere by default), the recorders (in-page slow frames, accessibility snapshot, screencast ring, CDP continuous performance trace, Playwright trace snapshots per level, event listeners), the failure's `diagnosis/` folder, `diagnose --perf` with the DevTools trace engine, the Run view's Diagnosis tab. Measure the demo project at each level.
+
+### Phase 58: The audit toggle
+Spike (a debugging port per worker in Workbench runs, `puppeteer-core` attaching to the test's tab), then `audit` by block (innermost block that set it owns the moment; submenu: performance, accessibility, best practices, SEO, end snapshot, all on), the flow report, scores in the record but never readable by steps; the `audit the page` step, its grammar and its save refusal removed.
+
+### Phase 59: The agents' guide, triage and services
+`playblocks init` (a pointer in the consumer's AGENTS.md and CLAUDE.md, the MCP entry), the layered guide shipped in the package (first page plus chapters), `triage`, `machine`, the standard health test and its starter, `data/services.yaml` with `services.harvest`, the dashboard's Services page with Rerun (live dashboard only); a test fails when an op is missing from the guide.
+
 ## Tech debt
 
 - Two packages when PlayBlocks is published (Dan, 2026-12-03): one codebase, a small core (steps, data, runner) and full PlayBlocks wrapping it with the Workbench, AI tools and Lighthouse.
