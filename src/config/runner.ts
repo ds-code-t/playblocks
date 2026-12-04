@@ -82,6 +82,13 @@ export interface TestSummary {
   ms: number;
   failures: string[];
   report?: string;
+  /**
+   * Where a run's time went (round 10, R10-4: a nested run is about 6 times slower on Windows):
+   * starting Playwright and loading its config, then until the first test began (web server,
+   * worker, browser), the first test's setup (fixtures such as the browser), the tests, and
+   * from the last test's end until Playwright exited (reporters, records, shutdown).
+   */
+  timing?: Record<string, number>;
 }
 
 interface JsonStep {
@@ -237,6 +244,45 @@ export function loadError(
   );
 }
 
+/** Where a run's time went, from Playwright's JSON report and the process's start and exit. */
+export function runTiming(
+  report: { stats?: { startTime?: string }; suites?: JsonSuite[] },
+  spawnedAt: number,
+  exitedAt: number,
+): Record<string, number> {
+  const results: { start: number; ms: number; setup: number }[] = [];
+  const setupOf = (steps: { title?: string; duration?: number }[] = []) =>
+    steps.filter((st) => /^Before Hooks$/i.test(st.title ?? '')).reduce((n, st) => n + (st.duration ?? 0), 0);
+  const walk = (su: JsonSuite) => {
+    for (const sp of su.specs ?? [])
+      for (const t of sp.tests ?? [])
+        for (const r of t.results ?? []) {
+          const x = r as {
+            startTime?: string;
+            duration?: number;
+            steps?: { title?: string; duration?: number }[];
+          };
+          if (x.startTime)
+            results.push({ start: Date.parse(x.startTime), ms: x.duration ?? 0, setup: setupOf(x.steps) });
+        }
+    su.suites?.forEach(walk);
+  };
+  report.suites?.forEach(walk);
+  const begun = report.stats?.startTime ? Date.parse(report.stats.startTime) : Number.NaN;
+  const out: Record<string, number> = { totalMs: exitedAt - spawnedAt };
+  if (!Number.isNaN(begun)) out.startMs = begun - spawnedAt;
+  if (results.length) {
+    results.sort((a, b) => a.start - b.start);
+    const first = results[0];
+    const lastEnd = Math.max(...results.map((r) => r.start + r.ms));
+    if (!Number.isNaN(begun)) out.toFirstTestMs = first.start - begun;
+    out.firstSetupMs = first.setup;
+    out.testsMs = lastEnd - first.start;
+    out.afterMs = exitedAt - lastEnd;
+  }
+  return out;
+}
+
 export function summarize(report: { stats: Record<string, number>; suites?: JsonSuite[] }): TestSummary {
   const failures: string[] = [];
   const walk = (s: JsonSuite) => {
@@ -309,6 +355,7 @@ export async function runTests(
   if (o.headed) args.push('--headed');
   if (o.workers) args.push('--workers', String(o.workers));
   let tail = '';
+  const spawnedAt = Date.now();
   const code = await new Promise<number>((res, rej) => {
     const child = spawn(process.execPath, args, {
       cwd,
@@ -326,11 +373,18 @@ export async function runTests(
     child.on('close', (c) => res(c ?? 1));
   });
   if (!existsSync(summaryFile)) throw noReport(code, tail);
+  const exitedAt = Date.now();
   const report = JSON.parse(readFileSync(summaryFile, 'utf8'));
   const bad = loadError(report, code, tail, o.files, cwd);
   if (bad) throw bad;
   const summary = summarize(report);
   summary.report = summaryFile;
+  summary.timing = runTiming(report, spawnedAt, exitedAt);
+  if (o.nested)
+    writeFileSync(
+      join(dirname(summaryFile), 'timing.json'),
+      JSON.stringify({ file: o.files, ...summary.timing }),
+    );
   if (summary.failed || code !== 0) {
     const shown = summary.failures.slice(0, 5).join('; ');
     throw new PbError(

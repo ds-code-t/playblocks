@@ -1,7 +1,7 @@
 // A failure in one line an agent can act on (field trial 2026-12-04, findings 1 to 3).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { failureText } from './runner.ts';
+import { failureText, runTiming } from './runner.ts';
 
 test('a failure names what was expected, what was there, a close name, and the sentence', () => {
   const message = [
@@ -131,4 +131,56 @@ test('a web server that did not start says what it printed; a missing spec file 
     'tests/nothing-here.spec.ts',
   ]);
   assert.match(gone!.message, /No tests found \(not found: tests\/nothing-here\.spec\.ts\)/);
+});
+
+test('runTiming splits a run into start, first test, setup, tests and after (round 10, R10-4)', () => {
+  const at = (ms: number) => new Date(1_000_000 + ms).toISOString();
+  const report = {
+    stats: { startTime: at(1500) },
+    suites: [
+      {
+        specs: [
+          {
+            title: 'a',
+            file: 'a.spec.ts',
+            line: 1,
+            tests: [
+              {
+                results: [
+                  {
+                    status: 'passed',
+                    startTime: at(4000),
+                    duration: 3000,
+                    steps: [{ title: 'Before Hooks', duration: 1200 }, { title: 'x' }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+        suites: [
+          {
+            specs: [
+              {
+                title: 'b',
+                file: 'a.spec.ts',
+                line: 2,
+                tests: [{ results: [{ status: 'passed', startTime: at(7000), duration: 500 }] }],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  assert.deepEqual(runTiming(report as never, 1_000_000, 1_000_000 + 9000), {
+    totalMs: 9000,
+    startMs: 1500,
+    toFirstTestMs: 2500,
+    firstSetupMs: 1200,
+    testsMs: 3500,
+    afterMs: 1500,
+  });
+  // No report details: only the whole time.
+  assert.deepEqual(runTiming({}, 0, 42), { totalMs: 42 });
 });

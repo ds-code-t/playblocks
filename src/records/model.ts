@@ -23,6 +23,11 @@ export interface LaunchRecord {
   rerunOf?: string;
   /** The project library entry for this launch, when the library is on. */
   library?: { commit?: string; versioned?: boolean; error?: string };
+  /**
+   * Milliseconds the runner spent on its own bookkeeping (round 10, R10-4): reading Git, opening
+   * the project library, recording the launch in it, and waiting for that at the end of the run.
+   */
+  timing?: { gitMs?: number; libraryOpenMs?: number; librarySnapshotMs?: number; endWaitMs?: number };
 }
 
 export interface StepRecord {

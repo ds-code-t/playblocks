@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { freePort, freshProject, logTimings, readTree } from '../../scripts/testkit.ts';
+import { freePort, freshProject, logBookkeeping, logTimings, readTree } from '../../scripts/testkit.ts';
 import { runTests } from './index.ts';
 
 const DEMO = join(import.meta.dirname, '..', '..', 'examples', 'consumer');
@@ -39,6 +39,7 @@ test('the demo consumer project passes, through the public package only', async 
     throw e;
   });
   logTimings('consumer: whole demo', t0, s.report, 90);
+  logBookkeeping('consumer: whole demo', dir);
   assert.equal(s.failed, 0);
   // The soft-failure test is expected to fail, so its group order is checked here.
   assert.deepEqual(JSON.parse(readFileSync(join(dir, 'soft-order.json'), 'utf8')), [

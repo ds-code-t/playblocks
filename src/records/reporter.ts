@@ -146,7 +146,9 @@ export default class PlayBlocksReporter implements Reporter {
     rmSync(join(resolve(this.#root, out), '.run-store'), { recursive: true, force: true });
     this.#dir = join(resolve(this.#root, out), id);
     mkdirSync(this.#dir, { recursive: true });
+    const gitAt = Date.now();
     const g = gitInfo(this.#root);
+    const gitMs = Date.now() - gitAt;
     if (g?.dirty) writeFileSync(join(this.#dir, 'changes.diff'), maskText(g.diff));
     this.#launch = {
       v: 1,
@@ -178,15 +180,20 @@ export default class PlayBlocksReporter implements Reporter {
         })),
       }),
       rerunOf: process.env.PLAYBLOCKS_RERUN_OF || undefined,
+      timing: { gitMs },
     };
     const useLibrary = process.env.PLAYBLOCKS_LIBRARY
       ? process.env.PLAYBLOCKS_LIBRARY !== '0'
       : this.#opts.library !== false;
     if (useLibrary) {
       const root = this.#root;
+      const openAt = Date.now();
       this.#lib = openLibrary(root)
         .then((lib) => {
+          const snapAt = Date.now();
+          if (this.#launch.timing) this.#launch.timing.libraryOpenMs = snapAt - openAt;
           const s = snapshotLaunch(lib, { id, root, launch: { id } });
+          if (this.#launch.timing) this.#launch.timing.librarySnapshotMs = Date.now() - snapAt;
           this.#launch.library = { commit: s.commit, versioned: lib.versioned };
           return lib;
         })
@@ -417,7 +424,9 @@ export default class PlayBlocksReporter implements Reporter {
     this.#launch.status = result.status;
     this.#launch.counts = this.#counts;
     if (this.#lib) {
+      const waitAt = Date.now();
       const lib = await this.#lib.catch(() => undefined);
+      if (this.#launch.timing) this.#launch.timing.endWaitMs = Date.now() - waitAt;
       lib?.close();
     }
     this.#writeLaunch();

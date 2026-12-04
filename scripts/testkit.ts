@@ -207,6 +207,46 @@ export function logTimings(label: string, t0: number, report?: string, budgetS?:
 }
 
 /**
+ * Where each run's own bookkeeping went (round 10, R10-4): for each launch under a project folder,
+ * the runner's Git and library time, and for each nested run (a test called by path), its start,
+ * first-test, setup, test and after-test time.
+ */
+export function logBookkeeping(label: string, dir: string): void {
+  const lines = [`timing: ${label} bookkeeping`];
+  const s1 = (ms: number) => `${Math.round(ms / 100) / 10}s`;
+  const fmt = (o: Record<string, unknown>) =>
+    Object.entries(o)
+      .filter(([, v]) => typeof v === 'number')
+      .map(([k, v]) => `${k.replace(/Ms$/, '')} ${s1(v as number)}`)
+      .join(', ');
+  const walk = (d: string, depth: number) => {
+    if (depth > 6) return;
+    let names: string[] = [];
+    try {
+      names = readdirSync(d);
+    } catch {
+      return;
+    }
+    for (const n of names) {
+      if (n === 'node_modules' || n === '.git') continue;
+      const p = join(d, n);
+      if (n === 'launch.json' || (n === 'timing.json' && d.includes('nested'))) {
+        try {
+          const j = JSON.parse(readFileSync(p, 'utf8'));
+          const t = n === 'launch.json' ? j.timing : j;
+          if (t) lines.push(`  ${relative(dir, d).split(sep).join('/')} ${n}: ${fmt(t)}`);
+        } catch {}
+      } else
+        try {
+          if (statSync(p).isDirectory()) walk(p, depth + 1);
+        } catch {}
+    }
+  };
+  walk(dir, 0);
+  console.log(lines.join('\n'));
+}
+
+/**
  * A port nothing listens on now, from the system (round 10, R10-3: a random port in a fixed range
  * was sometimes taken, and the demo's web server could not start). Asked for on 127.0.0.1, where
  * the demo's server listens.
