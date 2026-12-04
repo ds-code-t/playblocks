@@ -631,6 +631,22 @@ Spike (a debugging port per worker in Workbench runs, `puppeteer-core` attaching
 ### Phase 59: The agents' guide, triage and services (done 2026-12-03)
 `playblocks init` (a pointer in the consumer's AGENTS.md and CLAUDE.md, the MCP entry), the layered guide shipped in the package (first page plus chapters), `triage`, `machine`, the standard health test and its starter, `data/services.yaml` with `services.harvest`, the dashboard's Services page with Rerun (live dashboard only); a test fails when an op is missing from the guide.
 
+## Phases 60 to 64: desktop steps everywhere, tests for everything, agent field trials (Dan, voice, 2026-12-04 00:12 to 00:27)
+
+Source: `docs/proposals/desktop-coverage-trials.md` (decisions 1 to 8). Dan: build it all unattended, make the judgment calls and list them (`docs/review/build-2026-12-04.md`); after that Mac, then Linux, then polish (the dashboard, the query language, how entities link).
+
+### Phase 60: The gap audit (done 2026-12-04)
+`docs/review/gaps.md` (every written-down gap with its status, checked by a test). Built: disabling groups and log blocks (G13), `bookmark` over several lines (G15). Found already built: layer order (G8), user scope by level (G7).
+
+### Phase 61: Windows apps as contexts in tests
+Sentences on any driver from the Library; apps as entities like browsers (open, find by title, switch, close, `in the "X" App, ...`, `on the desktop, ...`, `$APPS`, `$APP`); desktop steps take turns per machine; drag, tabs and dialogs on the desktop driver; desktop diagnosis; the built-in apps with version branches and a test app for CI's Windows machine.
+
+### Phase 62: The coverage map and the missing tests
+
+### Phase 63: Agent field trials
+
+### Phase 64: Mac, Linux, and polish
+
 ## Tech debt
 
 - Mac and Linux desktop drivers brought to 100% (Dan, 2026-12-04): backends, the full desktop regression and CI on both; Windows comes first and is the only desktop platform tested to 100% for now. Missing equivalents on a platform (Linux especially) are accepted and listed.

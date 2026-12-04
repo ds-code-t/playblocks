@@ -1959,6 +1959,7 @@ window.pbBlocks = (() => {
           kind: 'group',
           title: f('TITLE'),
           ...(f('BOX') === 'TRUE' ? { box: true } : {}),
+          ...(disabledOf(b) ? { skip: true } : {}),
           body: body(),
         });
       case 'pb_flow':
@@ -2021,6 +2022,7 @@ window.pbBlocks = (() => {
           ...(d.ifItFails ? { ifItFails: d.ifItFails } : {}),
           ...(d.name ? { name: d.name } : {}),
           ...(d.saveAs ? { saveAs: d.saveAs } : {}),
+          ...(disabledOf(b) ? { skip: true } : {}),
           body: body(),
         });
       case 'pb_table':

@@ -438,3 +438,31 @@ test('b', async () => {
   delete c.background;
   assert.match(emitSpec(m), /\n {2}await upload\(\{ file: 'a\.txt' \}\);/);
 });
+
+test('disabling groups and log blocks (Phase 60, G13): skip: true reads and writes back', () => {
+  const src = `import { test, pb, log, step } from 'playblocks';
+
+test('t', async ({ page }) => {
+  await step('Group', async () => {
+    await pb('click the "A" Button');
+  }, { skip: true });
+  await log('Quiet', async () => {
+    await pb('click the "B" Button');
+  }, { type: 'container', skip: true });
+});
+`;
+  const m = parseSpec(src);
+  const t = m.blocks.find((b) => b.kind === 'test') as Extract<Block, { kind: 'test' }>;
+  const [g, l] = t.body as [Extract<Block, { kind: 'group' }>, Extract<Block, { kind: 'log' }>];
+  assert.equal(g.kind, 'group');
+  assert.equal(g.skip, true);
+  assert.equal(l.kind, 'log');
+  assert.equal(l.skip, true);
+  assert.equal(emitSpec(m), src);
+  g.skip = false;
+  l.skip = false;
+  g.head = undefined as never;
+  const out = emitSpec(m);
+  assert.match(out, /await step\('Group', async \(\) => \{[\s\S]*?\}\);/);
+  assert.doesNotMatch(out, /skip: true/);
+});

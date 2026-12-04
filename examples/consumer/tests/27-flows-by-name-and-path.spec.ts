@@ -2,7 +2,7 @@
 // (no import needed), a path reaches any flow or test, a named set of defaults is picked by name,
 // and "passing the parent's map" hands the enclosing step's values (a repeat's row) to the call.
 import { expect } from '@playwright/test';
-import { pb, repeat, resolve, table, test } from 'playblocks';
+import { log, pb, repeat, resolve, step, table, test } from 'playblocks';
 
 test('a plain name finds the flow in the flows folder, without importing it', async () => {
   await pb('navigate to the "Kitchen" Page');
@@ -64,6 +64,14 @@ test('a disabled step is skipped, with everything nested under it', async () => 
   expect(ran).toBe(false);
   expect(resolve('{{never}}')).toBeNull();
   expect(await repeat({ times: 3, skip: true }, () => {})).toBe(0);
+  // Groups and log blocks too (Phase 60).
+  await step('Off group', async () => {
+    ran = true;
+  }, { skip: true });
+  await log('Off block', async () => {
+    ran = true;
+  }, { type: 'container', skip: true });
+  expect(ran).toBe(false);
 });
 
 // The named step as an entity (Dan, 2026-12-03, locked): status, runs from 1, result, worked and

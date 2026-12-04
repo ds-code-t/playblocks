@@ -44,7 +44,7 @@ export type Block =
       params?: string;
       tail?: string;
     })
-  | (Container & { kind: 'group'; title: string; box?: boolean })
+  | (Container & { kind: 'group'; title: string; box?: boolean; skip?: boolean })
   | (Container & {
       kind: 'log';
       message: string;
@@ -58,6 +58,8 @@ export type Block =
       ifItFails?: 'soft' | 'ignore';
       name?: string;
       saveAs?: string;
+      /** Disabled: skip: true (with everything inside). */
+      skip?: boolean;
     })
   | (Base & {
       kind: 'table';
@@ -395,7 +397,7 @@ const RE = {
   flow: new RegExp(
     String.raw`^(export\s+)?const\s+(\w+)\s*=\s*flow\(\s*${STR}\s*,\s*async\s*\(([^)]*)\)\s*=>\s*\{`,
   ),
-  closeCall: /^\}\s*(,\s*\{\s*box\s*:\s*true\s*\}\s*)?\)\s*;?\s*$/,
+  closeCall: /^\}\s*(?:,\s*\{\s*(box\s*:\s*true)?\s*,?\s*(skip\s*:\s*true)?\s*\}\s*)?\)\s*;?\s*$/,
   log: new RegExp(
     String.raw`^(?:(?:const|let)\s+(\w+)\s*=\s*)?await\s+(log|ensure|verify)\(\s*${STR}\s*,\s*async\s*\(\s*\)\s*=>\s*\{`,
   ),
@@ -710,7 +712,7 @@ function logOptions(text: string | undefined): Partial<Extract<Block, { kind: 'l
       return undefined;
     }
     if (['done', 'failed', 'ifItFails', 'name', 'type'].includes(k) && typeof v === 'string') out[k] = v;
-    else if (k === 'screenshot' && typeof v === 'boolean') out[k] = v;
+    else if ((k === 'screenshot' || k === 'skip') && typeof v === 'boolean') out[k] = v;
     else if (k === 'settings' && v && typeof v === 'object' && !Array.isArray(v)) out[k] = v;
     else return undefined;
   }
@@ -718,6 +720,7 @@ function logOptions(text: string | undefined): Partial<Extract<Block, { kind: 'l
   else if (out.ifItFails && !['soft', 'ignore'].includes(out.ifItFails as string)) return undefined;
   if (out.type === 'log') delete out.type;
   if (out.screenshot === false) delete out.screenshot;
+  if (out.skip === false) delete out.skip;
   return out as Partial<Extract<Block, { kind: 'log' }>>;
 }
 
@@ -924,6 +927,7 @@ export function parseStatement(stmt: string): Block {
             kind: 'group',
             title: unquote(m[1]),
             ...(p.cm[1] ? { box: true } : {}),
+            ...(p.cm[2] ? { skip: true } : {}),
             body: p.body,
             head: p.head,
             tail: p.tail,
@@ -1306,6 +1310,7 @@ export function emitBlock(b: Block, depth: number): string {
         b.screenshot ? 'screenshot: true' : '',
         b.settings && Object.keys(b.settings).length ? `settings: ${toLiteral(b.settings)}` : '',
         b.table?.rows.length ? `table: ${tableCode(b.table)}` : '',
+        b.skip ? 'skip: true' : '',
       ].filter(Boolean);
       const close = keepFrame ? c.close : `}${o.length ? `, { ${o.join(', ')} }` : ''});`;
       return `${head}${inner}${tail}${close}`;
@@ -1340,7 +1345,8 @@ export function emitBlock(b: Block, depth: number): string {
     }
     case 'group': {
       const head = keepFrame ? c.head : `${nl}await step(${quote(b.title)}, async () => {`;
-      const close = keepFrame ? c.close : `}${b.box ? ', { box: true }' : ''});`;
+      const go = [b.box ? 'box: true' : '', b.skip ? 'skip: true' : ''].filter(Boolean);
+      const close = keepFrame ? c.close : `}${go.length ? `, { ${go.join(', ')} }` : ''});`;
       return `${head}${inner}${tail}${close}`;
     }
     case 'test': {

@@ -315,15 +315,20 @@ export const bookmarkOp = defineOp({
     const lines = text.split('\n');
     const l = lines[i.line - 1];
     if (l === undefined) throw new PbError('E_INPUT', `${i.file} has no line ${i.line}`);
-    const m = /\bpb\(\s*(['"`])((?:\\.|(?!\1).)*)\1\s*(,\s*\{([^}]*)\})?\s*\)/.exec(l);
-    if (!m) throw new PbError('E_INPUT', `line ${i.line} has no one-line pb() call`);
-    const existing = m[4] ? /\bid\s*:\s*['"]([\w-]+)['"]/.exec(m[4])?.[1] : undefined;
+    // The call may run over several lines (Phase 60, G15): the sentence, its options object (nested
+    // braces and strings included) and steps nested under it after that.
+    const lineStart = lines.slice(0, i.line - 1).join('\n').length + (i.line > 1 ? 1 : 0);
+    const call = findPbCall(text, lineStart, lineStart + l.length);
+    if (!call) throw new PbError('E_INPUT', `line ${i.line} has no pb() call`);
+    const opts = call.opts;
+    const existing = opts ? /\bid\s*:\s*['"]([\w-]+)['"]/.exec(opts.text)?.[1] : undefined;
     const id = existing ?? newStepId(text);
     if (existing && !i.name) return { file: i.file, line: i.line, id, changed: false };
     // Keep the other options as typed (commas inside their strings included); drop only the
     // id (and the name being replaced), then add ours as quoted string literals.
     const drop = i.name ? '(?:id|name)' : 'id';
-    const others = (m[4] ?? '')
+    const inner = (opts?.text ?? '{}').slice(1, -1);
+    const others = inner
       .replace(new RegExp(`\\b${drop}\\s*:\\s*(['"\`])(?:\\\\.|(?!\\1).)*\\1\\s*,?`, 'g'), '')
       .trim()
       .replace(/,\s*$/, '');
@@ -332,12 +337,52 @@ export const bookmarkOp = defineOp({
       `id: '${id}'`,
       ...(i.name ? [`name: '${i.name.replace(/[\\']/g, '\\$&').replace(/\n/g, '\\n')}'`] : []),
     ];
-    const call = `pb(${m[1]}${m[2]}${m[1]}, { ${fields.join(', ')} })`;
-    lines[i.line - 1] = l.slice(0, m.index) + call + l.slice(m.index + m[0].length);
-    writeFileSync(p, lines.join('\n'));
+    const obj = `{ ${fields.join(', ')} }`;
+    const next = opts
+      ? text.slice(0, opts.start) + obj + text.slice(opts.end)
+      : `${text.slice(0, call.afterSentence)}, ${obj}${text.slice(call.afterSentence)}`;
+    writeFileSync(p, next);
     return { file: i.file, line: i.line, id, changed: true };
   },
 });
+
+/** A pb() call starting between from and to: where its sentence ends and its options object, if any. */
+export function findPbCall(
+  text: string,
+  from: number,
+  to: number,
+): { afterSentence: number; opts?: { start: number; end: number; text: string } } | undefined {
+  const re = /\bpb\(\s*/g;
+  re.lastIndex = from;
+  const m = re.exec(text);
+  if (!m || m.index >= to) return undefined;
+  let k = m.index + m[0].length;
+  const q = text[k];
+  if (q !== "'" && q !== '"' && q !== '`') return undefined;
+  for (k++; k < text.length && text[k] !== q; k++) if (text[k] === '\\') k++;
+  if (k >= text.length) return undefined;
+  const afterSentence = k + 1;
+  let j = afterSentence;
+  while (/\s/.test(text[j] ?? '')) j++;
+  if (text[j] !== ',') return { afterSentence };
+  j++;
+  while (/\s/.test(text[j] ?? '')) j++;
+  if (text[j] !== '{') return { afterSentence };
+  const start = j;
+  let depth = 0;
+  let quote = '';
+  for (; j < text.length; j++) {
+    const c = text[j];
+    if (quote) {
+      if (c === '\\') j++;
+      else if (c === quote) quote = '';
+    } else if (c === "'" || c === '"' || c === '`') quote = c;
+    else if (c === '{') depth++;
+    else if (c === '}' && --depth === 0)
+      return { afterSentence, opts: { start, end: j + 1, text: text.slice(start, j + 1) } };
+  }
+  return undefined;
+}
 
 export const runsLog = defineOp({
   name: 'runs.log',

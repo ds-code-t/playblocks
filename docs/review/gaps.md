@@ -1,0 +1,40 @@
+# Gaps: everything written down as not built, checked against the code
+
+Phase 60 (Dan, voice, 2026-12-04, decision 1 of `docs/proposals/desktop-coverage-trials.md`): every
+"not built", "pending", "later" and "still to do" in the plan, the design, the proposals and the
+review files, checked against the code on 2026-12-04. A build may not leave a locked item unbuilt
+silently: when it can't build one, its report says so first. `src/cli/gaps.test.ts` fails when a row
+has no status from the list below.
+
+Statuses: **built** (in the code, with the place), **to build** (locked, missing; the phase that
+builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita PC), **needs Dan**
+(an action AGENTS.md reserves for Dan), **not locked** (an idea never decided; stays an idea),
+**superseded** (a later lock replaced it), **tech debt** (in the plan's tech debt list), **not possible** (can't be done as written; the reason given).
+
+| Id | Item | Where it was written | Status |
+| --- | --- | --- | --- |
+| G1 | Desktop steps inside saved Playwright tests (desktop actors, open question 8) | plan Phase 25; reusable-steps 4.6 | to build: Phase 61 (apps as contexts, decision 4) |
+| G2 | Drag, tabs and dialogs on the desktop driver | plan Phase 25 | to build: Phase 61 |
+| G3 | Desktop picture operands checked on real Windows | plan Phase 22 | to build: Phase 61 (Windows CI) |
+| G4 | Real-Windows checks of the PowerShell backend | plan Phase 8; design | to build: Phase 61 (Windows CI runs the desktop regression); attended rest below |
+| G5 | Attended Windows checks W02, W06, W13 (display scaling), W14 (elevated window), W15 (hard-killed host), round 7 retest | hcr.md; AGENTS.md | attended (Grok Bot); W02 and W06 also automated in Phase 61 where CI allows |
+| G6 | `keys rename` | plan Phase 23 | built (`keys.rename`) |
+| G7 | Restoring the user at the end of groups and flows (call 6, scope by level) | plan Phase 23; overnight review 19 | built (`steps/session.ts`, users marked on scopes) |
+| G8 | Dragging layers into a custom order in the pill editor | plan Phase 23; data-model decision | built (the pill editor's layer list is draggable and writes `{{a,b:x}}`; lookups follow the written order, `template/resolve.ts`) |
+| G9 | Level-by-level resolution of nested pills in the log view's trace | plan Phase 23 | superseded (references became JSONata in Phase 31: no nested `{{ }}` inside a reference; the trace lists every name a reference read, with its value and layer) |
+| G10 | Comparison with an earlier run in the log view | plan Phase 23 | built (the log view's Compare: changed pills marked ≠, the other value in the tooltip) |
+| G11 | A nested workspace dropping down under a run step | plan Phase 23; overnight review 53 | built differently (the flow opens beside the step in a split view, read-only first); kept, listed for Dan |
+| G12 | The single run block (test, flow or service call, follow-up slot, background) | build review Phase 47 | built (Phase 55) |
+| G13 | Disabling groups, logs and flows in the Workbench ("Disable anything", 12:05) | build review, afternoon | built (Phase 60: groups and log blocks take `skip: true`; steps, run blocks, repeats and tests were built; a flow is disabled where it is called) |
+| G14 | Fixed browser properties shown greyed out in the Workbench | plan Phase 55 | built (the value-style dictionary marks them fixed at opening and flags a change on the block) |
+| G15 | Multi-line `pb()` for `bookmark` | overnight review | built (Phase 60: `bookmark` reads a call over several lines, nested options and nested steps included) |
+| G16 | Screen blocks: markers on the picture, relative layout checks, masks for "looks" | build review Phase 53 | superseded (picture mode and the frozen page replaced screen pictures; markers are in picture mode); masks not locked |
+| G17 | The frozen DOM for screen blocks | build review Phase 53 | superseded (the frozen page, Phase 55) |
+| G18 | Event listeners of the failing element in the diagnosis | build review Phase 57 | to build: Phase 61 (desktop and browser diagnosis pass) |
+| G19 | Playwright's own trace set per failure-recording level | build review Phase 57 | not possible from inside a test (the runner's option); stays as the config sets it, listed for Dan |
+| G20 | Publishing the dashboard to GitHub Pages | plan Phase 9 | needs Dan (publishing needs his explicit approval) |
+| G21 | Mac and Linux desktop drivers | design; plan "Later" | tech debt (designed; built after Windows if time allows: Phase 64) |
+| G22 | Overlays on desktop apps through a transparent window | design | not locked |
+| G23 | Expressions beyond plain JSONata, get-and-save chaining, calls 39, 47, 56 and 57, pickleball's data-table steps | plan Phases 26 to 30; AGENTS.md | not locked (still open with Dan) |
+| G24 | WSDL-generated SOAP calls; GraphQL, gRPC and queue adapters | design | not locked |
+| G25 | A side-by-side view of two runs | overnight review | built differently (the Run view shows the saved page beside the run's; the log view marks changes) |

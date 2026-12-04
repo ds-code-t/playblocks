@@ -73,6 +73,16 @@ test('keys, check, and bookmark through the CLI', async (t) => {
     readFileSync(join(cwd, 'b.spec.ts'), 'utf8'),
     `  await pb('click the "Save" Button', { timeout: 500, note: 'a, b', id: '${c.id}', name: 'Bo\\'s id' });\n`,
   );
+  // A call over several lines, with nested options and steps nested under it (Phase 60, G15).
+  writeFileSync(
+    join(cwd, 'c.spec.ts'),
+    `  await pb(\n    'click the "Save" Button',\n    { settings: { stepPause: 5 } },\n    async () => {\n      await pb('click the "OK" Button');\n    },\n  );\n`,
+  );
+  const d = (await cli('bookmark', 'c.spec.ts', '1')).items![0] as { id: string };
+  assert.equal(
+    readFileSync(join(cwd, 'c.spec.ts'), 'utf8'),
+    `  await pb(\n    'click the "Save" Button',\n    { settings: { stepPause: 5 }, id: '${d.id}' },\n    async () => {\n      await pb('click the "OK" Button');\n    },\n  );\n`,
+  );
   // keys.write refuses prototype keys, and a whole-file write keeps the file's own key line.
   const bad = await cli('keys.write', 'users.__proto__.x', '1');
   assert.match(JSON.stringify(bad), /not a writable key path/);

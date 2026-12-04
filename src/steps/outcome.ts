@@ -225,6 +225,8 @@ export interface LogOptions {
   screenshot?: boolean;
   /** The block's own table: each column reads the first row for the steps inside, {{row}}, {{rows}}. */
   table?: Record<string, unknown>[];
+  /** Disabled (Dan, 2026-12-03, locked): kept in the code, skipped with everything inside, reported as skipped. */
+  skip?: boolean;
 }
 
 type Level = 'trace' | 'debug' | 'info' | 'warn' | 'error';
@@ -250,6 +252,10 @@ export async function log(
     const o = typeof fn === 'object' ? fn : { ...opts, ...(fn ? { level: fn } : {}) };
     recordEvent({ type: 'log', msg: message, level: levelOf(o) });
     if (o.screenshot) await captioned(message);
+    return true;
+  }
+  if (opts.skip) {
+    await step(message, async () => undefined, { skip: true });
     return true;
   }
   const container = opts.type === 'container';
