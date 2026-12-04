@@ -115,7 +115,7 @@ AI agents in a consumer project test PlayBlocks the way its users will, and repo
 3. The desktop test app for CI: a small WinForms app in the repo, built on CI's Windows machine?
 4. How a test reaches the desktop (answered: apps are contexts, like browsers; decision 4).
 5. Desktop steps take turns per machine (answered: decision 5).
-6. Agent trials: start from only the one-line pointer, to measure orientation?
+6. The trial's entry point (answered: decision 6).
 7. The report's shape: the fixed JSON plus a readable page, collected in a Trials page in the
    dashboard?
 8. Who plays the person in the collaboration role-play: you, a second agent, or both?
@@ -153,3 +153,8 @@ AI agents in a consumer project test PlayBlocks the way its users will, and repo
    released after it), and also wait while the person is using the machine through shared control.
    Browser steps are unaffected (Playwright sends their input straight into the browser) and keep
    running in parallel alongside.
+6. **The trial's entry point is the pointer (00:21):** a trial starts a fresh agent session whose only
+   lead is the one-line pointer in the project's AGENTS.md and CLAUDE.md (nothing is copied into a
+   project any more; the guide is always read from the installed package). An agent that remembers
+   earlier sessions says so in its report, so a trial with prior knowledge is told apart from a cold
+   start.
