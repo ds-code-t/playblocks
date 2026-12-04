@@ -49,7 +49,14 @@ import {
   EndSignal,
   enclosingBlocks,
 } from '../data/index.ts';
-import { type Description, formatDescription, getCategory } from '../describe/index.ts';
+import {
+  type Description,
+  formatDescription,
+  getCategory,
+  hasLineBreak,
+  namePattern,
+  normalizeText,
+} from '../describe/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { isSnapshotFile, Snapshot, type SnapshotFile, snapshotData } from '../snapshot/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -214,14 +221,17 @@ export function currentPage(): Page | undefined {
 
 const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-function nameMatcher(text: string, exact: boolean, d?: Pick<Description, 'match' | 'caseSensitive'>): RegExp {
+function nameMatcher(
+  text: string,
+  exact: boolean,
+  d?: Pick<Description, 'match' | 'caseSensitive' | 'mode'>,
+): RegExp {
   const raw = String(resolve(text));
-  const flags = d?.caseSensitive ? '' : 'i';
-  if (d?.match === 'regex') return new RegExp(`^(?:${raw})$`, flags);
-  const t = escRe(raw).replace(/\s+/g, '\\s+');
-  if (d?.match === 'starts') return new RegExp(`^\\s*${t}`, flags);
-  if (d?.match === 'ends') return new RegExp(`${t}\\s*$`, flags);
-  return exact ? new RegExp(`^\\s*${t}\\s*$`, flags) : new RegExp(t, flags);
+  // The quotes decide the match (Dan, 2026-12-03, locked): "x" normal, 'x' any case, `x` exact, ~x~ letters.
+  const mode = d?.mode ?? 'normal';
+  if (d?.match === 'regex') return new RegExp(`^(?:${raw})$`, mode === 'ignore-case' ? 'i' : '');
+  const how = d?.match === 'starts' ? 'starts' : d?.match === 'ends' ? 'ends' : exact ? 'is' : 'contains';
+  return namePattern(raw, mode, how);
 }
 
 /** Where elements are looked for: a page, an element, or the inside of a frame. */
@@ -999,25 +1009,11 @@ async function runKeys(page: Page, expr: string): Promise<void> {
 }
 
 /**
- * Text as a compare mode sees it (Dan, 2026-12-02): normal cleans up spaces (odd spaces made plain,
- * runs collapsed, ends trimmed) and keeps case; ignore-case also folds case; exact changes nothing;
- * letters keeps letters only; all but exact treat the two Unicode forms of a letter (é) as one. Text with a line break inside keeps its breaks (CRLF made LF, ends
- * trimmed, inner spaces kept).
+ * Text as a compare mode sees it: one set of modes everywhere (describe/match.ts, Dan, 2026-12-03).
+ * `lines`: the expected text has a line break, so line breaks count.
  */
-export function compareText(v: unknown, mode: StepAction['compare'], multiline = false): string {
-  const t = v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
-  if (mode === 'exact') return t;
-  // The two ways to store é (one character, or e and an accent) read as one.
-  const u = t.normalize('NFC');
-  if (mode === 'letters') return u.replace(/[^\p{L}]+/gu, '');
-  const lines = multiline || /\S[\r\n]+\S/.test(u.trim());
-  const n = lines
-    ? u.replace(/\r\n?/g, '\n').trim()
-    : u
-        .replace(/[\u00a0\u2000-\u200b\u202f\u205f\u3000]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-  return mode === 'ignore-case' ? n.toLowerCase() : n;
+export function compareText(v: unknown, mode: StepAction['compare'], lines = false): string {
+  return normalizeText(v, mode ?? 'normal', lines);
 }
 
 const isNumberish = (v: unknown) =>
@@ -1035,7 +1031,8 @@ function compare(
   const rn = Number(right);
   // Numbers compare as numbers first (12.50 equals 12.5), unless the comparison is exact text.
   const asNumbers = numeric || (mode !== 'exact' && isNumberish(left) && isNumberish(right));
-  const multiline = [left, right].some((x) => typeof x === 'string' && /\S[\r\n]+\S/.test(x.trim()));
+  // The line-break rule: line breaks count only when the expected text (the right side) has one.
+  const multiline = typeof right === 'string' && hasLineBreak(right);
   const L = compareText(left, mode, multiline);
   const R = compareText(right, mode, multiline);
   switch (op ?? 'is') {
@@ -1199,7 +1196,11 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   ctx.prev = loc;
   const x = not ? e(loc).not : e(loc);
   // A compare mode other than normal reads the element's text and compares it that way.
-  if (a.compare && (a.expect === 'contains' || a.expect === 'text' || a.expect === 'value')) {
+  // An expected text with a line break is compared the same way: its line breaks must line up.
+  if (
+    (a.compare || (v !== undefined && hasLineBreak(v))) &&
+    (a.expect === 'contains' || a.expect === 'text' || a.expect === 'value')
+  ) {
     const read = () =>
       a.expect === 'value'
         ? loc.first().inputValue({ timeout })

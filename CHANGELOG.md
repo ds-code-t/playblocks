@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- One set of match modes everywhere (`describe/match.ts`: `normalizeText`, `textMatches`, `namePattern`): the quotes of an element's name now decide how it matches, like a value's: "x" normal (whitespace tidied, case kept), 'x' any case, `x` exact, ~x~ letters only. **Changed:** element names in double quotes now match case (they ignored it before); use single quotes for any case. The line-break rule: line breaks count only when the expected text has one. Desktop checks use the same modes. The demo project gains test 40.
+
 - The value-style dictionary: pills marked as external references, run constants, constants, fixed at opening, live or secret, with a legend; setting a property fixed at opening is flagged on its block; browser property phrases are editable rows.
 
 - Agents and responsiveness: the MCP server lists core tools plus a generic `op` tool (`PLAYBLOCKS_MCP_TOOLS=all` for all), with short working instructions; `agents.guide` (`--write` adds it to a project's AGENTS.md); the watch stream gains page issues (Audits: CORS, mixed content, cookies); new `vitals` op; walkthrough typing steps show a blinking caret (new `caret` placement); `handoffs.e2e.ts` times each person-agent hand-off; research in `docs/research/devtools-for-agents.md`.

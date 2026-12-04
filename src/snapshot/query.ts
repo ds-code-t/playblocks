@@ -1,5 +1,11 @@
 // Queries on the canonical tree: CSS, XPath, role, text, refs, and element descriptions.
-import { type Description, getCategory, parseDescription } from '../describe/index.ts';
+import {
+  type Description,
+  getCategory,
+  type MatchMode,
+  parseDescription,
+  textMatches,
+} from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { Box, Level, RevealAction, SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
@@ -47,10 +53,10 @@ function distance(a: SNode, b: SNode): number {
   return Math.abs(a.order - b.order) * 40;
 }
 
-function textMatches(n: SNode, text: string, exact: boolean): boolean {
-  const want = normText(text);
-  const fields = [n.name, n.label?.text ?? '', n.text, n.value ?? ''].map(normText);
-  return exact ? fields.some((f) => f === want) : fields.some((f) => f.includes(want));
+/** A node's name, label, text or value against the text, in the quotes' match mode (describe/match.ts). */
+function nodeTextMatches(n: SNode, text: string, exact: boolean, mode: MatchMode = 'normal'): boolean {
+  const fields = [n.name, n.label?.text ?? '', n.text, n.value ?? ''];
+  return fields.some((f) => textMatches(f, text, mode, exact ? 'is' : 'contains'));
 }
 
 function stateOk(n: SNode, s: string): boolean {
@@ -90,7 +96,7 @@ export function matchDescription(
     if (n.tag === 'html' || n.tag === 'body' || n.tag === 'head') return false;
     if (cat?.css && !n.el.matches(cat.css)) return false;
     if (cat?.roles.length && !cat.roles.includes(n.role)) return false;
-    if (d.text !== undefined && !textMatches(n, d.text, d.exact)) return false;
+    if (d.text !== undefined && !nodeTextMatches(n, d.text, d.exact, d.mode)) return false;
     return d.states.every((s) => stateOk(n, s));
   });
   if (!cat?.roles.length) list = innermost(snap, list);

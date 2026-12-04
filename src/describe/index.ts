@@ -21,3 +21,13 @@ export {
   type Token,
   tokenize,
 } from './parse.ts';
+export {
+  hasLineBreak,
+  type MatchHow,
+  type MatchMode,
+  modeOfQuote,
+  namePattern,
+  normalizeText,
+  quotesOf,
+  textMatches,
+} from './match.ts';

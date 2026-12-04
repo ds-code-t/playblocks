@@ -4,7 +4,7 @@
 import type { Action } from '../driver/index.ts';
 import { defineOp, PbError } from '../registry/index.ts';
 import { query } from '../snapshot/index.ts';
-import { formatDescription } from '../describe/index.ts';
+import { formatDescription, type MatchMode, textMatches } from '../describe/index.ts';
 import { parseSentence, type StepAction, type Target } from '../steps/index.ts';
 import { locate, revealNode, sessionsOf } from './ops.ts';
 import type { Session, SessionManager } from './sessions.ts';
@@ -41,20 +41,27 @@ function keyName(k: string): string {
     .join('+');
 }
 
-function compare(op: StepAction['op'], left: string, right: string, numeric: boolean): boolean {
+/** The same match modes as the browser (describe/match.ts): "x" normal, 'x' any case, `x` exact, ~x~ letters. */
+function compare(
+  op: StepAction['op'],
+  left: string,
+  right: string,
+  numeric: boolean,
+  mode: MatchMode = 'normal',
+): boolean {
   const [ln, rn] = [Number(left), Number(right)];
   switch (op ?? 'is') {
     case 'is':
     case 'equals':
-      return numeric ? ln === rn : left === right;
+      return numeric ? ln === rn : textMatches(left, right, mode, 'is');
     case 'contains':
-      return left.includes(right);
+      return textMatches(left, right, mode, 'contains');
     case 'starts':
-      return left.startsWith(right);
+      return textMatches(left, right, mode, 'starts');
     case 'ends':
-      return left.endsWith(right);
+      return textMatches(left, right, mode, 'ends');
     case 'matches':
-      return new RegExp(`^(?:${right})$`).test(left);
+      return new RegExp(`^(?:${right})$`, mode === 'ignore-case' ? 'i' : '').test(left);
     case 'gt':
       return ln > rn;
     case 'gte':
@@ -244,13 +251,13 @@ export async function runOnDriver(
       case 'url': {
         const snap = await m.snap(s);
         const have = String((a.expect === 'title' ? snap.file.meta?.title : snap.file.meta?.url) ?? '');
-        if (compare(a.op, have, v, false) === not)
+        if (compare(a.op, have, v, false, a.compare) === not)
           throw new PbError('E_ASSERT', `the ${a.expect} is "${have}"`);
         return;
       }
       case 'compare': {
         const numeric = ['gt', 'gte', 'lt', 'lte'].includes(a.op ?? '') || !!a.numbers?.includes('value');
-        if (compare(a.op, a.subject ?? '', v, numeric) === not)
+        if (compare(a.op, a.subject ?? '', v, numeric, a.compare) === not)
           throw new PbError('E_ASSERT', `"${a.subject}" ${not ? 'not ' : ''}${a.op} "${v}" is false`);
         return;
       }
@@ -299,7 +306,7 @@ export async function runOnDriver(
             ok = !!n && (text.includes(v) || (n.value ?? '').includes(v));
             break;
           case 'text':
-            ok = !!n && compare(a.op ?? 'is', text, v, false);
+            ok = !!n && compare(a.op ?? 'is', text, v, false, a.compare);
             break;
           case 'value':
             ok = !!n && (n.value ?? '') === v;

@@ -3,6 +3,7 @@
 //   the last "View" Link in the "Orders" Table
 //   the checked "Remember me" Checkbox
 //   the Textbox near "Email"        the Button containing "Sav"
+import { type MatchMode, quotesOf } from './match.ts';
 import { PbError } from '../registry/index.ts';
 import { getCategory } from './categories.ts';
 
@@ -19,6 +20,8 @@ export interface Description {
   match?: 'starts' | 'ends' | 'regex';
   /** "exactly": case-sensitive (otherwise any case). */
   caseSensitive?: boolean;
+  /** How the text matches, from its quotes (Dan, 2026-12-03, locked): 'x' any case, `x` exact, ~x~ letters only; "x" normal. */
+  mode?: MatchMode;
   /** A query that narrows the matches ("where" followed by a quoted query). */
   where?: string;
   /** A named selector (@key) standing for the whole element. */
@@ -80,15 +83,27 @@ const REL_WORDS: Record<string, Relation> = {
 export interface Token {
   text: string;
   quoted: boolean;
+  /** The match mode its quotes stand for (normal for double quotes). */
+  mode?: MatchMode;
 }
 
 export function tokenize(src: string): Token[] {
   const out: Token[] = [];
-  const re = /"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|“([^”]*)”|(\S+)/g;
+  const re =
+    /"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|“([^”]*)”|`((?:\\.|[^`\\])*)`|~((?:\\.|[^~\\])*)~(?=\s|$)|(\S+)/g;
   for (const m of src.matchAll(re)) {
-    const q = m[1] ?? m[2] ?? m[3];
-    if (q !== undefined) out.push({ text: q.replace(/\\(.)/g, '$1'), quoted: true });
-    else out.push({ text: m[4], quoted: false });
+    const q = m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[5];
+    if (q !== undefined) {
+      const mode: MatchMode =
+        m[2] !== undefined
+          ? 'ignore-case'
+          : m[4] !== undefined
+            ? 'exact'
+            : m[5] !== undefined
+              ? 'letters'
+              : 'normal';
+      out.push({ text: q.replace(/\\(.)/g, '$1'), quoted: true, ...(mode !== 'normal' ? { mode } : {}) });
+    } else out.push({ text: m[6], quoted: false });
   }
   return out;
 }
@@ -129,6 +144,7 @@ function parseHead(tokens: Token[], src: string): Description {
     if (t.quoted) {
       if (d.text !== undefined) throw new PbError('E_INPUT', `two texts in "${src}"`);
       d.text = t.text;
+      if (t.mode) d.mode = t.mode;
       continue;
     }
     if (t.text.startsWith('@') && t.text.length > 1) {
@@ -222,7 +238,10 @@ const ORD_TEXT = (n: number) =>
     : `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
 
 /** Quote text for a sentence: double quotes, with inner quotes and backslashes escaped. */
-export const quote = (s: string): string => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+export const quote = (s: string, mode?: MatchMode): string => {
+  const [a, b] = quotesOf(mode);
+  return `${a}${s.replace(/\\/g, '\\\\').replace(new RegExp(a === '"' ? '"' : `\\${a}`, 'g'), `\\${a}`)}${b}`;
+};
 
 /** Format a description back into words. */
 export function formatDescription(d: Description): string {
@@ -231,7 +250,7 @@ export function formatDescription(d: Description): string {
   if (d.ordinal !== undefined) parts.push(ORD_TEXT(d.ordinal));
   parts.push(...d.states);
   if (d.caseSensitive) parts.push('exactly');
-  if (d.text !== undefined && d.exact) parts.push(quote(d.text));
+  if (d.text !== undefined && d.exact) parts.push(quote(d.text, d.mode));
   if (d.category) parts.push(d.category);
   if (d.text !== undefined && !d.exact) {
     const word =
@@ -242,7 +261,7 @@ export function formatDescription(d: Description): string {
           : d.match === 'regex'
             ? 'matching'
             : 'containing';
-    parts.push(word, quote(d.text));
+    parts.push(word, quote(d.text, d.mode));
   }
   if (d.where !== undefined) parts.push('where', quote(d.where));
   for (const c of d.context) parts.push(c.rel, formatDescription(c.target));
