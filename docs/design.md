@@ -194,7 +194,8 @@ Kept from pickleball: reusable named calls, one request and response structure, 
 
 - One driver interface for every target: snapshot, find, act, wait, screenshot. A driver produces snapshot input for the snapshot engine and performs actions. Querying, human view, and identity live in the engine, not in drivers.
 - The browser driver uses Playwright.
-- A Windows driver comes next, using Windows UI Automation through a swappable backend (for example an Appium Windows driver or a small native helper). macOS and Linux drivers come later on the same interface.
+- One desktop driver (built as the Windows driver) over a backend per platform (Phase 64): Windows UI Automation (a PowerShell helper), macOS accessibility (a JavaScript for Automation helper through System Events) and Linux AT-SPI (a Python helper). Each backend dumps its platform's tree and maps it into UI Automation's shape, so the driver, the snapshot and the queries have no platform branches. Input is always real (mouse and keyboard events), never a pattern call, except fill in full mode.
+- Desktop apps are contexts like browsers in saved tests (Phase 61): `open the "X" App`, `switch to`, `in the "X" App, ...`, `on the desktop, ...`, `$APPS` and `$APP`. Sentences run on an app's driver through the Library's runner (`src/steps/ondriver.ts`), the same runner the Workbench's `step` tool uses. Desktop input takes turns per machine (a lock file every worker shares) and waits while the person has control in the Workbench.
 - The step's context selects the driver. Steps, agent operations, and snapshots never know which driver is underneath.
 - Desktop drivers are optional installs.
 
@@ -271,7 +272,8 @@ Dropped from pickleball: the rolling 100-change history, and database copies of 
 - A query index is built from records and can always be rebuilt.
 - The dashboard is one static web app. The same build runs locally and on GitHub Pages, and it can be published from CI.
 - The dashboard loads the index in the browser and queries it with SQLite compiled for the browser. It filters by tag, entity, error, run, launch, time range, and commit.
-- Views: a live, rewindable timeline and a list, sharing the same filters.
+- Views: a live, rewindable timeline and a list, sharing the same filters; Services (Phase 59); Entities (each business entity with how often its runs failed, and everything linked to it: tests, runs, steps, other entities in the same runs, calls, errors); Trials (agents' field trials).
+- One search syntax for runs, in `dashboard query` and the search box: `key:value` (status, test, entity, tag, kind, steptag, error, launch, since, commit), `-key:value`, plain words for the title.
 - No server for now. A server can be added later on the same code if it is ever needed.
 
 ## Workbench
