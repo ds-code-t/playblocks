@@ -170,6 +170,12 @@ export function settingsWithSources(
   const project = projectSettings();
   s = merge(s, project);
   note(project, 'project');
+  // A Workbench run's own pace (the person's preference): the pause between steps, in ms.
+  const pace = Number(process.env.PLAYBLOCKS_PACE);
+  if (pace > 0) {
+    s = merge(s, { stepPause: pace });
+    sources.stepPause = 'your Workbench preferences';
+  }
   for (const sc of chain) {
     const p = marks.get(sc);
     s = merge(s, p);

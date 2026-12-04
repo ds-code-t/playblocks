@@ -1036,3 +1036,18 @@ fieldset.segmented {
 #pill-fields .chip.run {
   border-color: var(--accent-2);
 }
+table.profiles {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.85rem;
+}
+table.profiles th,
+table.profiles td {
+  border-bottom: 1px solid var(--line);
+  padding: 0.3rem 0.5rem;
+  text-align: left;
+}
+#profiles-dialog fieldset label {
+  display: block;
+  margin: 0.3rem 0;
+}

@@ -2422,9 +2422,18 @@
       // Rows to run (Dan, 2026-12-03, locked): only those rows of table-driven tests.
       const rows = $('#run-rows').value.trim();
       const bps = breakList();
+      // Your own preferences (Profiles): which Playwright projects, headed, base URL, pace.
+      let prefs = {};
+      try {
+        [prefs] = await call('prefs.get');
+      } catch {}
       const [r] = await call('test', {
         files: [state.file],
         stream: false,
+        ...(prefs?.projects?.length ? { project: prefs.projects.join(',') } : {}),
+        ...(prefs?.headed ? { headed: true } : {}),
+        ...(prefs?.baseUrl ? { baseUrl: prefs.baseUrl } : {}),
+        ...(prefs?.pace ? { pace: prefs.pace } : {}),
         ...(rows ? { rows } : {}),
         ...(bps.length ? { breakpoints: JSON.stringify(bps) } : {}),
       });
@@ -2438,6 +2447,64 @@
       if (logView.mode !== 'off') await logView.refresh();
     }
   });
+
+  // ---- profiles (Dan, 2026-12-03, locked): the config's Playwright projects, and your own preferences ----
+  async function openProfiles() {
+    let list = { projects: [] };
+    let prefs = {};
+    try {
+      [list] = await call('projects.list');
+      [prefs] = await call('prefs.get');
+    } catch (e) {
+      return status(e.message, true);
+    }
+    const picked = new Set(prefs.projects ?? []);
+    const cell = (v) =>
+      v === undefined
+        ? html`<span class="muted">·</span>`
+        : typeof v === 'object'
+          ? JSON.stringify(v)
+          : String(v);
+    draw(
+      html`${
+        list.projects.length
+          ? html`<table class="profiles"><thead><tr><th>Run</th><th>Project</th><th>Browser</th><th>Base URL</th><th>Screen</th><th>Traits</th><th>Workers</th><th>Settings</th></tr></thead><tbody>
+          ${list.projects.map(
+            (
+              p,
+            ) => html`<tr><td><input type="checkbox" class="profile-pick" data-name=${p.name} ?checked=${picked.has(p.name)}></td>
+              <td><b>${p.name}</b></td><td>${p.browser}</td><td>${cell(p.baseURL)}</td><td>${cell(p.screen)}</td>
+              <td>${[p.mobile ? 'mobile' : '', p.touch ? 'touch' : '', p.language ?? '', p.timeZone ?? '', p.headed ? 'headed' : ''].filter(Boolean).join(', ') || html`<span class="muted">·</span>`}</td>
+              <td>${cell(p.workers ?? list.workers)}</td><td>${cell(p.settings)}</td></tr>`,
+          )}</tbody></table><p class="muted">None ticked: every project runs, as the config says.</p>`
+          : html`<p class="muted">The config (${list.config ?? 'none'}) has no projects: one default profile (${list.defaults?.browser ?? 'chromium'}${list.defaults?.baseURL ? `, ${list.defaults.baseURL}` : ''}). Add projects to playwright.config.ts to have several.</p>`
+      }
+      <fieldset><legend>Your own, for Workbench runs</legend>
+        <label><input type="checkbox" id="pref-headed" ?checked=${!!prefs.headed}> Show the browser (headed)</label>
+        <label>Base URL <input id="pref-base" placeholder="the config's" .value=${prefs.baseUrl ?? ''}></label>
+        <label>Pace between steps <input id="pref-pace" type="number" min="0" style="width:6rem" .value=${String(prefs.pace ?? 0)}> ms</label>
+      </fieldset>`,
+      $('#profiles-body'),
+    );
+    const dlg = $('#profiles-dialog');
+    dlg.showModal();
+    dlg.onclose = async () => {
+      if (dlg.returnValue !== 'ok') return;
+      try {
+        await call('prefs.set', {
+          projects: [...document.querySelectorAll('.profile-pick:checked')].map((x) => x.dataset.name),
+          headed: $('#pref-headed').checked,
+          baseUrl: $('#pref-base').value.trim(),
+          pace: Number($('#pref-pace').value) || 0,
+        });
+        status('Your preferences are saved; Workbench runs use them.');
+      } catch (e) {
+        status(e.message, true);
+      }
+    };
+  }
+  $('#profiles').addEventListener('click', openProfiles);
+  window.pbOpenProfiles = openProfiles;
 
   // ---- the flow map (data-model decision 19): tests and flows as a zoomable, draggable graph ----
   const flowMap = {

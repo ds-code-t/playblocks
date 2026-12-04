@@ -33,5 +33,7 @@ export function envConfig(env: Record<string, string | undefined> = process.env)
   const use: Plain = {};
   if (env.PLAYBLOCKS_CHANNEL) use.channel = env.PLAYBLOCKS_CHANNEL;
   if (env.PLAYBLOCKS_HEADED === '1') use.headless = false;
+  // A Workbench person's own base URL (their preferences, never committed).
+  if (env.PLAYBLOCKS_BASE_URL) use.baseURL = env.PLAYBLOCKS_BASE_URL;
   return Object.keys(use).length ? { use } : {};
 }

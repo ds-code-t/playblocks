@@ -1,5 +1,5 @@
 import { defineOp, type OpDef } from '../registry/index.ts';
-import { showConfig } from './project.ts';
+import { findProjectConfig, loadProject, showConfig } from './project.ts';
 import { runTests } from './runner.ts';
 import { runSuite, suiteDefinition, suiteGrep, suiteNames } from './suite.ts';
 
@@ -29,6 +29,8 @@ export const testRun = defineOp({
       type: 'string',
       desc: 'only these rows of table-driven tests, counted from 1: "1 2 5 7-11" (sets PLAYBLOCKS_ROWS)',
     },
+    baseUrl: { type: 'string', desc: "a base URL of one's own for this run (sets PLAYBLOCKS_BASE_URL)" },
+    pace: { type: 'number', desc: 'a pause between steps for this run, in ms (sets PLAYBLOCKS_PACE)' },
     breakpoints: {
       type: 'string',
       desc: 'Workbench runs: steps to stop before, as JSON [{"sentence": "...", "test": "..."}] (sets PLAYBLOCKS_BREAKPOINTS)',
@@ -44,10 +46,12 @@ export const testRun = defineOp({
       stream?: boolean;
       rows?: string;
       breakpoints?: string;
+      baseUrl?: string;
+      pace?: number;
     },
     ctx,
   ) {
-    const { rows, breakpoints, ...rest } = i;
+    const { rows, breakpoints, baseUrl, pace, ...rest } = i;
     return runTests(
       ctx.cwd,
       { ...rest, stream: i.stream ?? (ctx.surface === 'agent' && !!process.stdout.isTTY) },
@@ -55,6 +59,8 @@ export const testRun = defineOp({
         ...process.env,
         ...(rows ? { PLAYBLOCKS_ROWS: rows } : {}),
         ...(breakpoints ? { PLAYBLOCKS_BREAKPOINTS: breakpoints } : {}),
+        ...(baseUrl ? { PLAYBLOCKS_BASE_URL: baseUrl } : {}),
+        ...(pace ? { PLAYBLOCKS_PACE: String(pace) } : {}),
       },
     );
   },
@@ -97,4 +103,56 @@ export const suiteList = defineOp({
   },
 });
 
-export const ops: OpDef[] = [configShow, testRun, suiteRun, suiteShow, suiteList];
+/** What a Playwright project sets, for the Workbench's panel (Dan, 2026-12-03, locked). */
+export const projectsList = defineOp({
+  name: 'projects.list',
+  summary:
+    "The project's Playwright projects (profiles) and what each sets: browser, base URL, screen, device traits, workers, PlayBlocks settings. Run them with test --project a,b",
+  tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  params: {},
+  async run(_i: Record<string, never>, ctx) {
+    const file = findProjectConfig(ctx.cwd);
+    const cfg = (await loadProject(file)) as {
+      projects?: {
+        name?: string;
+        use?: Record<string, unknown>;
+        workers?: number;
+        testDir?: string;
+        retries?: number;
+      }[];
+      use?: Record<string, unknown>;
+      workers?: number | string;
+    };
+    const top = cfg.use ?? {};
+    const show = (use: Record<string, unknown>) => {
+      const vp = use.viewport as { width: number; height: number } | null | undefined;
+      const pb = (use.playblocks ?? use.settings) as Record<string, unknown> | undefined;
+      return {
+        browser: String(use.channel ?? use.browserName ?? use.defaultBrowserType ?? 'chromium'),
+        ...(use.baseURL ? { baseURL: String(use.baseURL) } : {}),
+        ...(vp ? { screen: `${vp.width}x${vp.height}` } : {}),
+        ...(use.isMobile ? { mobile: true } : {}),
+        ...(use.hasTouch ? { touch: true } : {}),
+        ...(use.locale ? { language: String(use.locale) } : {}),
+        ...(use.timezoneId ? { timeZone: String(use.timezoneId) } : {}),
+        ...(use.headless === false ? { headed: true } : {}),
+        ...(pb ? { settings: pb } : {}),
+      };
+    };
+    const projects = (cfg.projects ?? []).map((p) => ({
+      name: p.name ?? '(unnamed)',
+      ...show({ ...top, ...(p.use ?? {}) }),
+      ...(p.workers !== undefined ? { workers: p.workers } : {}),
+      ...(p.retries !== undefined ? { retries: p.retries } : {}),
+      ...(p.testDir ? { testDir: p.testDir } : {}),
+    }));
+    return {
+      config: file ? file.slice(ctx.cwd.length + 1) : undefined,
+      ...(cfg.workers !== undefined ? { workers: cfg.workers } : {}),
+      projects,
+      ...(projects.length ? {} : { defaults: show(top) }),
+    };
+  },
+});
+
+export const ops: OpDef[] = [configShow, testRun, suiteRun, suiteShow, suiteList, projectsList];

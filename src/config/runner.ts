@@ -155,7 +155,13 @@ export async function runTests(
   const config = writeWrapper(cwd, summaryFile, o.nested ? `.${o.nested}` : '');
   const args = [resolvePlaywrightCli(cwd), 'test', '--config', config, ...(o.files ?? [])];
   if (o.grep) args.push('--grep', o.grep);
-  if (o.project) args.push('--project', o.project);
+  // One or several Playwright projects (Dan, 2026-12-03, locked: profiles are Playwright projects).
+  if (o.project)
+    for (const p of o.project
+      .split(',')
+      .map((x) => x.trim())
+      .filter(Boolean))
+      args.push('--project', p);
   if (o.headed) args.push('--headed');
   if (o.workers) args.push('--workers', String(o.workers));
   let tail = '';

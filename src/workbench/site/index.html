@@ -20,6 +20,7 @@
     <button id="query" type="button">Query</button>
     <button id="build" type="button" title="Make a new step or function, saved into blocks/">New step…</button>
     <button id="map" type="button" title="The project as a map of tests and flows">Map</button>
+    <button id="profiles" type="button" title="The project's Playwright projects (profiles), and your own preferences for Workbench runs">Profiles</button>
     <button id="settings" type="button" title="The project's settings: pauses, focus, wait times, screenshots">Settings</button>
     <button id="log" type="button" disabled title="Show the last run on the blocks: off, templates, resolved values">Log: off</button>
     <select id="log-run" hidden title="The run the log view shows"></select>
@@ -112,6 +113,10 @@
   <p><code id="query-text"></code> <span id="query-note" class="muted"></span></p>
   <p id="query-where-row" hidden><label>Where to look <select id="query-where"><option value="here">here only (the current frame or context)</option><option value="anywhere">anywhere on the page (here, then outwards, then every frame)</option></select></label></p>
   <menu><button type="button" id="query-check">Check on the session</button><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok">OK</button></menu></form></dialog>
+<dialog id="profiles-dialog"><form method="dialog"><h3>Profiles</h3>
+  <p class="muted">Profiles are the project's Playwright projects, in its config: run them anywhere with <code>npx playwright test --project=name</code>. Tick the ones Workbench runs use. Your own preferences below apply to Workbench runs only and are never committed.</p>
+  <div id="profiles-body"></div>
+  <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok" id="profiles-ok">Save</button></menu></form></dialog>
 <dialog id="make-dialog"><form method="dialog"><h3>Make into…</h3>
   <div id="make-body"></div>
   <menu><button type="submit" value="cancel">Cancel</button><button type="submit" value="ok" id="make-ok">Make it</button></menu></form></dialog>

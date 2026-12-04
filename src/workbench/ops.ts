@@ -483,6 +483,59 @@ export const runsAttachment = defineOp({
   },
 });
 
+// ---------- personal preferences (Dan, 2026-12-03, locked): Workbench runs only, never committed ----------
+
+interface Prefs {
+  projects?: string[];
+  headed?: boolean;
+  baseUrl?: string;
+  pace?: number;
+}
+const prefsFile = (cwd: string) => join(cwd, '.playblocks', 'prefs.json');
+
+function readPrefs(cwd: string): Prefs {
+  try {
+    return JSON.parse(readFileSync(prefsFile(cwd), 'utf8')) as Prefs;
+  } catch {
+    return {};
+  }
+}
+
+export const prefsGet = defineOp({
+  name: 'prefs.get',
+  summary:
+    'Your own Workbench preferences (.playblocks/prefs.json, not committed): projects to run, headed, base URL, pace',
+  tags: SPEC_READ,
+  params: {},
+  run(_i: Record<string, never>, ctx) {
+    return readPrefs(ctx.cwd);
+  },
+});
+
+export const prefsSet = defineOp({
+  name: 'prefs.set',
+  summary: 'Change your own Workbench preferences; they apply to Workbench runs only',
+  tags: SPEC_WRITE,
+  params: {
+    projects: { type: 'strings', desc: 'Playwright projects to run (empty: as the config says)' },
+    headed: { type: 'boolean' },
+    baseUrl: { type: 'string', desc: "your own base URL (empty: the config's)" },
+    pace: { type: 'number', desc: 'a pause between steps, in ms (0: none)' },
+  },
+  run(i: Prefs, ctx) {
+    const next: Prefs = { ...readPrefs(ctx.cwd), ...i };
+    if (!next.projects?.length) delete next.projects;
+    if (!next.baseUrl) delete next.baseUrl;
+    if (!next.pace) delete next.pace;
+    if (!next.headed) delete next.headed;
+    mkdirSync(dirname(prefsFile(ctx.cwd)), { recursive: true });
+    const gi = join(ctx.cwd, '.playblocks', '.gitignore');
+    if (!existsSync(gi)) writeFileSync(gi, '*\n');
+    writeFileSync(prefsFile(ctx.cwd), `${JSON.stringify(next, null, 1)}\n`);
+    return next;
+  },
+});
+
 // ---------- field suggestions (Dan, 2026-12-03, locked at 15:37): schema, then past runs ----------
 
 /** Every path in a value, with a short sample (lists by their first item). */
@@ -1880,6 +1933,8 @@ export const ops: OpDef[] = [
   makeValues,
   reservedList,
   fieldsSuggest,
+  prefsGet,
+  prefsSet,
   frozenSteps,
   frozenPage,
   frozenAccept,
