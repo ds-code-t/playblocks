@@ -411,3 +411,20 @@ Lessons:
 - **Inherit scroll positions, or the levels are wrong.** An early run scrolled the live page and the top elements correctly became "reachable by scrolling". Levels describe a moment, so the copy must carry the page's, frames' and boxes' scroll positions, and does.
 - **Hit tests and same-process frames:** in a separate check, DevTools' hit test returned a same-process child frame's root instead of its button. The probe falls back to paint order inside that frame. It was not needed in the final run, but stays as a guard.
 - **Check the answer key.** One "wrong" answer was my fixture: a button I marked visible sat below the visible part of its 70 px box. Both methods had it right.
+
+## Round 8 (16:45): checking Grok's lazy-engineer session, and what it means for the complete copy
+
+Script: `scripts/scale-experiments.mjs`, Chrome. The test page has a header, a table of N rows with an Edit button each, and a closed shadow root.
+
+| Rows | Fingerprint (node count, content height) | Cut walk (cut at 500 children) | Full `getDocument` (pierce) | DOMSnapshot with rects and paint order |
+| --- | --- | --- | --- | --- |
+| 1,000 | 11 ms | 15 ms, cut `TBODY:1000` | 38 ms | 67 ms |
+| 10,000 | 7 ms | 23 ms | 340 ms | 775 ms |
+| 20,000 | 14 ms | 10 ms | 675 ms | 1,991 ms |
+| 50,000 | 5 ms | 11 ms | 1,825 ms | 5,007 ms |
+
+- **DOM change events are silent until the tree is pulled:** 0 events before `DOM.getDocument`, 4 after. It confirms Grok.
+- **The fingerprint** stayed put when idle and moved when text wrapped onto a new line. It **did not move** for a text change inside the cut table that kept the node count and the height. A change gate needs a second signal: DOM events after the pull, or a frozen screenshot hash.
+- **The complete copy on big pages.** The full outside read the locked copy uses costs about 6.8 s at 50,000 rows. The cut walk keeps the page's structure in about 10 to 20 ms at any size. Copying the cut container as plain markup (`DOM.getOuterHTML` of the 50,000-row table body) took 65 ms. So a budgeted copy can be about 100 times cheaper on such a page. Inside the cut container it loses typed values and closed shadows. The copy marks the container as copied plainly, and a step that needs more there can ask for a full read of just that container.
+
+This goes into the copy's build as its time budget and limits (Dan's 15:57 settings): a child-count cut, plain markup for cut containers, and a full read only where asked.

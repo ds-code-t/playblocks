@@ -56,6 +56,9 @@ Status words:
 | M42 | Overlays: a uniform 64 or 32 px grid missed a 22 px badge; 16 px found all at 3,072 calls; a blind adaptive quadtree found none (5 calls); five points per control found all three in 480 calls and named the 10 controls they cover. | ours, run (Q3) |
 | M43 | On the 60-query corpus with harder changes (reorder, twins, moves, banners, rename and reorder), the built C9 matcher made no wrong picks except where a twin kept the renamed element's old name (ill-posed); it refused 57 times rather than guess. The old first-hit way picked wrong 54 times. | ours, run (`scripts/identity-stress.ts`); confirms C9 as built |
 | M44 | A complete offline copy built from outside in 52 ms holds every frame (a cross-origin one included), every closed shadow root (one inside the cross-origin frame included), typed values, scroll positions and the canvas as a picture; it differs from the live viewport by 0.24% of pixels. Human levels (visible, covered, reachable by scrolling, hidden): 19 of 19 right from outside on the live page, and 19 of 19 on the copy. Locked by Dan (design, gap G37). | ours, run (`scripts/full-copy.mjs`) |
+| M45 | A walk that cuts any node with more than 500 children reads the rest of a page in 10 to 23 ms at 1k to 50k rows, against 0.3 to 6.8 s for a full DevTools read (`getDocument` plus DOMSnapshot with rects). The cut container copies as plain markup in 65 ms at 50k rows (`DOM.getOuterHTML`). A node-count and height fingerprint stays put when idle, moves when text wraps, and misses a same-line text change inside the cut table. | ours, run (`scripts/scale-experiments.mjs`); refines G33 |
+| M46 | DOM change events: 0 before `DOM.getDocument`, 4 after. | ours, run; confirms G34 |
+| M47 | Full outside read for the complete copy: `getDocument` 38 / 340 / 675 / 1,825 ms and DOMSnapshot with rects 67 / 775 / 1,991 / 5,007 ms at 1k / 10k / 20k / 50k rows. | ours, run; with G39 |
 | M9 | The probe's "open popover reads hidden" was not a reader bug. The probe's `page.check` click light-dismissed the popover, as a real click would; `fill` and `selectOption` did not. | ours, run (`.tmp` check, 2026-12-05 13:10); answers Grok open question 6 |
 
 ## Grok round 1: five tracks (PR #1, `docs/research/non-intrusive-capture-grok-2026-12.md`, based on commit 640dd68)
@@ -109,6 +112,23 @@ Overall: a careful report. Grok Bot checked sources and ran its own experiments,
 
 All blocks from both rounds are in one master list: `docs/research/composite-building-blocks.md`. Everything is summarized in `docs/research/composite-compendium.md`.
 
+## Grok round 3, session 3: the lazy engineer (PR #3, `grok-round3-lazy-engineer.md`)
+
+Grok Bot reran its five cheapest results on Chrome 156: 4 held and 1 held only at larger sizes. Rows with output but no code are marked UNVERIFIED in its file, and stay leads here. Our verdicts below; our own reruns are round 8 in `own-experiments-2026-12-05.md`.
+
+| # | Grok finding | Our verdict |
+| --- | --- | --- |
+| G33 | Cut any node with too many children (500) and keep the top of a 20k-row page in about 20 to 50 ms; a fingerprint (node count, content height) stays put when idle and moves on a text edit. | Grok, rerun; **ours, rerun (M45)**: the cut walk takes 10 to 23 ms at 1k to 50k rows. Refined: the fingerprint did **not** move on a same-line text change inside the cut table (same node count, same height). It needs DOM events or a screenshot hash beside it. |
+| G34 | DOM change events stay silent until `DOM.getDocument` has been called. | Grok only at first; **ours, rerun (M46)**: 0 events before, 4 after. |
+| G35 | The first partial accessibility call on a 10k-row page is slow (200 to 300 ms), then 1 to 13 ms; at 50k it stays about 140 ms (Build only). | Grok, rerun at 10k. Accept: C8's per-candidate naming should warm up once and stay capped on huge pages. |
+| G36 | `display:none` on a huge table you are not photographing makes later screenshots 3 to 5 times faster (50k and 100k rows; not at 10k). | Grok, rerun. It is a page change on a live page, so it belongs on the copy, where it is free. |
+| G37 | A full accessibility tree at 50k rows: 15.5 s and 550,000 nodes; a second one killed Chrome on a 4 GB machine. `printToPDF` fails at 20k rows there. | Build only. Consistent with M15 and `composite-deep-research.md` (the full tree is the wrong bulk source). |
+| G38 | `printToPDF` at 1k rows works; the page sees print events per call. | Grok, rerun. Confirms M15. |
+| G39 | DOMSnapshot costs: bare about linear (4.8 s at 800k nodes); with rects about twice that, and it ran out of memory at 100k rows on 4 GB; paint order adds almost nothing. `computedStyles` must be passed (an empty list is fine). | Rects and `computedStyles` parts rerun (ours: 5.0 s with rects at 50k rows, M47). Accept. Resolves G8: its 2.3 to 2.5 s were with rects. |
+| G40 | Adaptive hit sampling was not cheaper and found no more. | Build only; agrees with M42. |
+| G41 | A frozen-animation screenshot hash stays put when idle and misses an off-screen edit. | Grok, rerun. Confirms M11. |
+| G42 | The cheapest three sources (string table, a 10x10 hit grid, one hash) cannot tell ghost text, canvas words, a closed-shadow button and off-screen text apart. | Build only. Refines M20: the evidence matrix needs layout text, colours and per-element hit tests, not the cheapest three. |
+
 ## Changes made to our own research doc after round 1
 
 - `Runtime.enable`: the classic check is dead on Chrome 137 and later; other Playwright marks remain (G1).
@@ -118,7 +138,7 @@ All blocks from both rounds are in one master list: `docs/research/composite-bui
 
 ## Still open
 
-- Grok round 3 (eight parallel experiment sessions in isolation) was sent; prompt in `grok-prompt-round3-2026-12-05.md`.
+- Grok round 3 (eight parallel experiment sessions in isolation, plus four add-on sessions) was sent; prompts in `grok-prompt-round3-2026-12-05.md` and `grok-prompt-round3b-2026-12-05.md`. Session 3 is in (PR #3, G33 to G42); the others are pending.
 
 - Done: the freeze sequence, hit-test grid and REST counts (M11 to M13). Next: desktop rows on Dan's PC or Casita (window capture behind other windows, the UIA cache, AT-SPI `GetItems`).
 - Dan's calls: `outside` as the default for plain runs; moving masks to our side; capture from a static copy; agents at `any` (agreed: principle 19, locked 14:21; the exact level names are still open).

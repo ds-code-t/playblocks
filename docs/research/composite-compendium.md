@@ -181,6 +181,7 @@ How the interfaces above are put to work. Grouped by what they are for.
 | Patched static copy | Plus typed values, ticks, selections, closed shadows (DOM domain), constructed sheets (CSS domain), canvas as a picture, a freeze sheet. | ran. 0.31% of pixels differ from live, against 2.95% raw. |
 | Replayed copy ("mini server") | The page's own scripts from the HAR, REST stubbed. | ran. Gives the first load, not the test's state; the place to probe. |
 | Lifted parts | Each frame (same- and cross-origin) and shadow root as its own full-size page. | ran. 21 ms to gather all, 70 to 90 ms each to render. |
+| Budgeted copy for big pages | A cut walk (nodes with too many children cut) plus plain markup for the cut containers. | ran (M45). 10 to 20 ms walk at any size, 65 ms for a 50,000-row table, against about 6.8 s for a full read. |
 | **Complete offline copy (locked)** | Every frame (cross-origin, nested), every shadow root (closed too) as open declarative shadow DOM, state kept, scripts removed, built from outside; human levels worked out on live and copy. | ran (M44). 52 ms to build; 0.24% pixels off; levels 19 of 19 on both. |
 
 ### 3.2 Lenses (views made on request, on the copy)
@@ -238,6 +239,7 @@ How the interfaces above are put to work. Grouped by what they are for.
 | Margin between best and second best as confidence | 1.8 to 3.1 here |
 | Unstable-text masking before hashing | Without it, every reload looked like a new state |
 | Change counter (0.7 ms) gating recapture; viewport-first; frames in parallel | Earlier research, `composite-as-default.md` |
+| Outside change gate: node-count and height fingerprint, plus DOM events (only after the tree is pulled) or a frozen screenshot hash | The fingerprint alone misses same-size text changes (M45); DOM events are silent until `getDocument` (M46). |
 
 ## 4. Key results, with numbers
 
@@ -266,7 +268,7 @@ The measurements worth remembering. Single runs unless stated; Chrome on Linux, 
     - Blind grids miss small overlays.
     - A blind quadtree never starts refining.
     - Five points per control found every blocking overlay.
-12. **The complete offline copy (locked):** built from outside in 52 ms with a cross-origin frame and closed shadows inside it; 0.24% of pixels off the live view; human levels 19 of 19 right on the live page from outside and on the copy (M44).
+12. **The complete offline copy (locked):** built from outside in 52 ms with a cross-origin frame and closed shadows inside it; 0.24% of pixels off the live view; human levels 19 of 19 right on the live page from outside and on the copy (M44). On a 50,000-row page a full read costs about 6.8 s; a cut walk plus plain markup for the huge table costs about 80 ms (M45, M47).
 13. **Identity:** the built C9 matcher never picked a wrong element on reorders, moves, banners, or renames with reorders. It refuses where twins can't be told apart. The old first-hit way picked wrong 54 times over the same changes.
 14. **Effect maps:** 0.36 s per element with fresh copies, 0.24 s reloading, 0.14 s on four parallel copies. Depth-2 exploration: 17 states in 28 s.
 15. **Lenses:**
@@ -321,6 +323,8 @@ Places where one finding overturned another, kept so they are not repeated.
 | `content({ includeShadow })` includes closed shadows (our first check in Firefox and WebKit) | It doesn't; the text was in the page's own script | ours |
 | Mozilla bug 293834 explains lost typed values | Wrong source; `outerHTML` has no typed values | Grok, checked |
 | Grok's sessions: "DOMSnapshot can show as a long task", `accessibility.snapshot()`, Cypress's override order | Not shown, removed API, unsupported | Grok Bot's own check |
+| A node-count and height fingerprint moves on any text edit (Grok round 3) | Not on a same-size change inside a cut table | ours (M45) |
+| G8: 2.3 to 2.5 s per snapshot at 140,000 elements | Correct with rects; a bare snapshot is about half | Grok round 3 (G39) |
 
 A general lesson from three of these: **check copies with scripts stripped, and check fixtures for rule order.** Inline scripts contain the page's text, and a CSS rule written before its override silently does nothing. Both fooled us once.
 
@@ -385,18 +389,18 @@ Next tests:
 - Angular, Svelte and Lit internals (Grok round 3 add-on);
 - the desktop rows on Dan's PC or Casita: window capture behind others, the UIA cache, AT-SPI `GetItems`.
 
-Waiting on Grok: round 3 (eight sessions) and its add-on (four sessions).
+Waiting on Grok: the rest of round 3 and its add-on. Session 3 (lazy engineer) is in and evaluated (G33 to G42).
 
 ## 10. Where everything lives
 
 | What | Where |
 | --- | --- |
 | Every source and tool, in detail, with the "Recombining" section | `docs/research/composite-building-blocks.md` |
-| Every finding with its verdict (M1 to M44, G1 to G32) | `docs/research/composite-findings-ledger.md` |
-| Our experiment rounds 1 to 7 | `docs/research/own-experiments-2026-12-05.md` |
+| Every finding with its verdict (M1 to M47, G1 to G42) | `docs/research/composite-findings-ledger.md` |
+| Our experiment rounds 1 to 8 | `docs/research/own-experiments-2026-12-05.md` |
 | Non-intrusive capture and the copy | `docs/research/non-intrusive-capture.md` |
-| Grok reports | PR #1 (`non-intrusive-capture-grok-2026-12.md`), PR #2 (`wild-experiments-grok-2026-12.md`) |
+| Grok reports | PR #1 (`non-intrusive-capture-grok-2026-12.md`), PR #2 (`wild-experiments-grok-2026-12.md`), PR #3 (round 3: `grok-round3-lazy-engineer.md`, summary stub) |
 | Grok prompts | `grok-prompt-round3-2026-12-05.md`, `grok-prompt-round3b-2026-12-05.md` |
 | Earlier composite research | `composite-universal.md`, `composite-as-default.md`, `composite-deep-research.md`, `compositing-principles.md`, `obscured-contexts.md`, `devtools-for-agents.md`, `screen-blocks.md` |
 | The design as built | `docs/design.md`, "Composite snapshots" |
-| Scripts | `scripts/nonintrusive-probe.ts`, `replay-probe.ts`, `composite-experiments.mjs`, `viewport-experiments.mjs`, `probe-experiments.mjs`, `probe-experiments-2.mjs`, `lens-experiments.mjs`, `identity-stress.ts`, `full-copy.mjs`; `docs/research/composite/` and `docs/research/obscured/` |
+| Scripts | `scripts/nonintrusive-probe.ts`, `replay-probe.ts`, `composite-experiments.mjs`, `viewport-experiments.mjs`, `probe-experiments.mjs`, `probe-experiments-2.mjs`, `lens-experiments.mjs`, `identity-stress.ts`, `full-copy.mjs`, `scale-experiments.mjs`; `docs/research/composite/` and `docs/research/obscured/` |

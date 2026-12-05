@@ -255,7 +255,7 @@ Measured on the test page (round 7): 52 ms to build the copy from outside, 13 ms
 
 Known caveats (to handle in the build):
 - **Secrets:** DOMSnapshot returns passwords as plain text, so masking happens in our process before the copy is stored or shown.
-- **Size:** a copy carries the page's markup and inline pictures; retention follows the run-record settings.
+- **Size and time:** a copy carries the page's markup and inline pictures; retention follows the run-record settings. A full outside read costs about 6.8 s at 50,000 table rows (research round 8). A walk that cuts any node with very many children keeps the rest in about 10 to 20 ms, and the cut container is copied as plain markup (65 ms at 50,000 rows) without its typed values or closed shadows. That container is marked as plainly copied and can be read fully on request; the cut size is one of the copy's settings.
 - **Same-process frames:** DevTools' hit test can stop at a same-process child frame's root. Paint order inside that frame decides then (built into the probe).
 - **Holes:**
   - lazy images never loaded;
