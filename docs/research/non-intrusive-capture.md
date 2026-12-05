@@ -138,13 +138,12 @@ What this shows:
 2. **A self-check.** We compare a screenshot of the copy with a screenshot of the live viewport, which needs no page call. If they differ (fonts, media queries, missing assets, canvas), we mark the copy as unreliable for that step and fall back to the next allowed level.
 3. **Lazy copies.** A copy is only made when a step needs a level the live page cannot give from outside (such as the under-the-hood picture), and it is reused until the page changes. The change is seen from network events and DOM change events, both from outside.
 4. **Replay for later diagnosis.** We keep the HAR and the serialized DOM with a failed run. The Workbench could then open "the page as it was" offline, as a static copy, or as a replay with scripts on, so an agent can probe it without the live app or the backend.
-5. **Freezing time in the copy.** With scripts off, animations and timers stop, so pictures of the copy are the same every time. That helps picture comparisons.
+5. **Freezing time in the copy.** With scripts off, timers stop, but CSS animations keep running (Grok, and our rerun). The copy also needs a freeze sheet (`animation: none; transition: none`); then pictures of the copy are the same every time.
 
 Sources for this section:
 - [Playwright: mock with HAR](https://playwright.dev/docs/mock) (strict matching by URL, method and POST body);
 - [rrweb guide](https://github.com/rrweb-io/rrweb/blob/main/guide.md) (record and replay as separate parts);
 - [Datadog session replay troubleshooting](https://docs.datadoghq.com/session_replay/troubleshooting/) (canvas and cross-origin limits of DOM replay);
-- [Mozilla bug 293834](https://bugzilla.mozilla.org/show_bug.cgi?id=293834) (saved pages lose typed form values);
 - [Mozilla bug 1744729](https://bugzilla.mozilla.org/show_bug.cgi?id=1744729) (saved pages lose shadow DOM);
 - [shinytest2 issue 367](https://www.github.com/rstudio/shinytest2/issues/367) (the full-page path in Chrome resizes the page).
 

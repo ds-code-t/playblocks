@@ -21,6 +21,7 @@ Status words:
 | M6 | An unfolded copy (scroll boxes opened, hidden panels shown, fixed header made static) gives one tall picture of everything, in all three browsers. | ours, run |
 | M7 | Chrome's full-page screenshot fires `resize` on the live page (raw `captureBeyondViewport`: 2 `resize` and 2 ResizeObserver). Firefox and WebKit fire nothing. | ours, run; Grok, rerun (same numbers) |
 | M8 | Neither path reads text drawn on a canvas; a screenshot plus OCR gives approximate words. | ours, run |
+| M10 | Virtual time paused (`Emulation.setVirtualTimePolicy`) stops page timers but not CSS animations: two shots 300 ms apart differed. `Animation.setPlaybackRate` 0 froze CSS animations (shots identical, no DOM change), though the page sees its animation clock stop. With both on, `Page.captureScreenshot` failed. | ours, run (2026-12-05 14:40) |
 | M9 | The probe's "open popover reads hidden" was not a reader bug. The probe's `page.check` click light-dismissed the popover, as a real click would; `fill` and `selectOption` did not. | ours, run (`.tmp` check, 2026-12-05 13:10); answers Grok open question 6 |
 
 ## Grok round 1: five tracks (PR #1, `docs/research/non-intrusive-capture-grok-2026-12.md`, based on commit 640dd68)
@@ -45,6 +46,35 @@ Overall: a careful report. Grok Bot checked sources and ran its own experiments,
 | G14 | Proposed defaults: `pageAccess` outside / isolated / page / any; change log by snapshot comparison; masks as pixels; viewport shots by default; no in-page observer at `outside`. | Our view: sound. One change: Grok puts agents at `page`; Dan agreed (14:21) agents may go as far as they need, at a declared tier that is recorded (AGENTS.md principle 19). |
 | G15 | Claims it marked wrong in its own Grok sessions: "can appear as a long task", `__pwInitScripts`, Cypress's override order, OpenAI "watch mode". | Noted; not used. |
 
+## Grok round 1, Track 6: copying the page out (PR #1, second commit)
+
+| # | Grok finding | Our verdict |
+| --- | --- | --- |
+| G16 | Scripts off does not stop CSS animations; a copy needs a freeze sheet. | Grok, rerun; matches M10. Our "time stops in the copy" was wrong for CSS. Corrected. |
+| G17 | Chrome's live full-page event counts vary: `fullPage` is 1 `resize` and 1 visual-viewport `resize`; `captureBeyondViewport` is usually 1, 1, 0, sometimes 2, 2, 2. | Grok, rerun. Accept: M7's numbers are one run, not a constant. The finding (the page sees it) stands. |
+| G18 | A multi-channel copy: DOMSnapshot or `content({ includeShadow })`, values written in, constructed stylesheet text, canvas clips, freeze sheet, then a viewport self-check. | Grok, partly rerun. Accept as the recipe for the static copy. |
+| G19 | `page.content()` runs in Playwright's utility world (main-world hooks saw nothing). | Grok, checked in source. Accept: it is `iso`, not `page`. |
+| G20 | MHTML writes `shadowmode`, not `shadowrootmode`, and drops values and canvas. | Grok, rerun. Accept. |
+| G21 | Mozilla bug 293834 was the wrong citation (fixed long ago). | Grok, checked. Accept; citation removed. |
+| G22 | Virtual lists unfold into blank space; `<details>` needs `open` written in for Firefox and WebKit; lazy images may be missing from the HAR; service workers make HAR replay unstable. | Build only. Leads, not facts. |
+
+## Grok round 2: wild experiments (PR #2, `docs/research/wild-experiments-grok-2026-12.md`)
+
+| # | Grok finding | Our verdict |
+| --- | --- | --- |
+| G23 | Sources disagree, and the disagreement is data: `aria-hidden` and `inert` text is in layout and pixels but not the accessibility tree; `visibility: hidden` text is in layout only; canvas ink is in pixels only. | Grok, rerun. Accept. It fits the composite's provenance. |
+| G24 | With a modal open, the full accessibility tree collapses to the dialog (`activeModalDialog`). | Grok, rerun. Accept: a cheap modal signal, not a page source. |
+| G25 | `getNodeForLocation` takes whole numbers only; fractions fail. | Grok, rerun. Accept: round before calling. |
+| G26 | Virtual time pause is a cheap freeze, and captures still work while paused. | Grok, rerun. Accept for timers. **Our rerun: it does not freeze CSS animations** (M10). |
+| G27 | Closed shadow roots: locators find nothing; snapshot, accessibility tree and `pierce` walks see them. | Grok, rerun. Confirms M1. |
+| G28 | M7's "2 and 2" is a first-run number; usually 1 `resize` and 0 ResizeObserver. | Grok, rerun. Accept (same as G17). |
+| G29 | `backendNodeId` stays the same while a modal opens and closes. | Grok, rerun within one page. Accept within a page only. |
+| G30 | LayerTree, the screencast, `Animation.setPaused`, begin-frame control and WebAudio failed or were weak. | Build only; begin-frame is missing in full Chrome (Grok, rerun). Recombined in `composite-building-blocks.md`. |
+| G31 | Desktop and platform ideas (AT-SPI bulk, screen readers, window capture, Java Access Bridge, Wayland capture) are untested. | Source checks only. In the master list. |
+| G32 | Hacks (render hooks, memory reads, provider injection) are top tier only. | Agree; listed at `any`, not recommended. |
+
+All blocks from both rounds are in one master list: `docs/research/composite-building-blocks.md`.
+
 ## Changes made to our own research doc after round 1
 
 - `Runtime.enable`: the classic check is dead on Chrome 137 and later; other Playwright marks remain (G1).
@@ -54,10 +84,10 @@ Overall: a careful report. Grok Bot checked sources and ran its own experiments,
 
 ## Still open
 
-- Grok round 2 (Track 6, copying the page out) has not arrived.
+- Cheap tests next, from the master list: a freeze sequence (animations to 0, screenshot, then virtual time), a hit-test grid, REST counts against virtual lists.
 - Dan's calls: `outside` as the default for plain runs; moving masks to our side; capture from a static copy; agents at `any` (agreed: principle 19, locked 14:21; the exact level names are still open).
 - To test next, on our side:
   - `content-visibility` in both capture paths (G6);
   - the backdrop cover (G4) in the DevTools path;
   - typed values and closed shadow roots in the static copy (M5).
-- PR #1 is ready to merge as a research doc; it is left for Dan.
+- PRs #1 and #2 are ready to merge as research docs; they are left for Dan.
