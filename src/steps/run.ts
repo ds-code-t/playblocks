@@ -2868,6 +2868,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         return;
       }
       let input = a.input !== undefined ? resolve(a.input) : undefined;
+      const inputHoles = takeHoles();
       if (input !== undefined && (input === null || typeof input !== 'object' || Array.isArray(input)))
         throw new PbError('E_INPUT', `run "${key}" with ... needs a map of named values`, {
           fix: `run "${key}" with {{ {"name": "Ada"} }}, or a saved map: run "${key}" with {{buyer}}`,
@@ -2877,12 +2878,14 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       if (a.passParent) input = { ...parentMap(ctx.caller), ...((input as Record<string, unknown>) ?? {}) };
       const set = a.set !== undefined ? text(a.set) : undefined;
       // The run block's toggles: bring my settings (on by default), run as if nested.
-      const how =
-        a.callSettings === 'without'
+      const how = {
+        ...(a.callSettings === 'without'
           ? { bringSettings: false }
           : a.callSettings === 'nested'
             ? { asIfNested: true }
-            : {};
+            : {}),
+        ...(inputHoles.length ? { holes: inputHoles } : {}),
+      };
       // A plain name looks in the flows folder; a path reaches any flow or test (Dan, 2026-12-03).
       if (isPathRef(key)) {
         const t = await pathTarget(key);
@@ -3164,11 +3167,14 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       }
       if (!a.target) {
         const v = resolve(a.value ?? '');
+        const holes = takeHoles();
         if (a.saveHow?.mode === 'set') {
           writeInto(ctx, a, v);
           return v;
         }
         saveIt(ctx, a, v);
+        // Text saved with templates still unfilled keeps them, to fill when it is read later.
+        if (a.saveAs && typeof v === 'string') data.scope.owner(a.saveAs)?.markHoles(a.saveAs, holes);
         return v;
       }
       if (a.expect === 'count') {

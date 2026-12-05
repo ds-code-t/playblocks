@@ -28,8 +28,7 @@ Dan asked (02:23 to 02:27) for everything locked to be finished overnight. He al
    - A missing reference inside text stays as written. It is noted from the parse (`takeHoles`), never found by scanning for braces.
    - Typing, filling, selecting, navigating and service-call requests fail on unfilled templates and name them.
    - The new setting `unresolved` is `error` by default; `allow` switches the check off per block.
-9. **Not built yet:**
-   - Steps 4 to 6: carrying the unfilled list on saved keys and through flow inputs, so text saved now is filled when read later. Today a saved `Hi {{name}}` reads back as literal text.
+9. **Steps 4 to 6 built later the same night:** saved text keeps its unfilled list and is resolved again when read; flow inputs carry it (a template that appears verbatim in an input value is taken to be that value's). **Not built yet:**
    - The "is fully resolved" phrase.
    - The read-but-never-checked hint.
    - Open for Dan: the same-name collision, and braces in data-tree payloads.

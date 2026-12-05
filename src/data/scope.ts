@@ -22,6 +22,11 @@ export interface ValueMeta {
   from: string;
   test?: string;
   attrs: string[];
+  /**
+   * Templates the saved text still holds unfilled (2026-12-05, unfilled templates, Grok's step 4):
+   * the text is resolved again when read, so a template filled since then fills in.
+   */
+  holes?: string[];
 }
 
 let metaSeq = 0;
@@ -173,6 +178,17 @@ export class Scope {
       ...(by.test ? { test: by.test } : {}),
       attrs: had?.attrs ?? [],
     });
+  }
+
+  /** Note the templates a saved text still holds unfilled (a new save replaces the list). */
+  markHoles(key: string, holes: string[]): void {
+    const m = this.meta.get(key);
+    if (m) m.holes = holes.length ? [...new Set(holes)] : undefined;
+  }
+
+  /** The unfilled templates of the text saved under a name here, if any. */
+  holesOf(key: string): string[] | undefined {
+    return this.meta.get(key)?.holes;
   }
 
   /** Add an attribute to a name's value map entry here (masked, remembered …). */

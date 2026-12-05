@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Unfilled templates, save now and fill later: text saved with templates still unfilled keeps them (on its value-map entry) and is resolved again when read, so `save "Dear {{guest}}" as "greeting"`, then `save "Bo" as "guest"`, then typing `{{greeting}}` types "Dear Bo"; typed before `guest` exists, it fails naming `{{guest}}`. Flow inputs carry them the same way. Braces that came in as data stay text.
 - Composite rebuild, step C10 (Windows): the desktop helper reads words from the window with Windows' own OCR (best effort; it needs an OCR language). When a desktop tree is reduced and nothing matches, the step tries OCR first: each word becomes a node of its own (`@ocr` in the full outline), found as in human mode and clicked by position with the usual covered check. OCR words never label tree controls. Nodes a merge adds get refs of their own.
 - Composite rebuild, step C8 (first parts): `snapshot at FILE X Y` (and `Snapshot.at`) gives what is at a point, top-most first, visible only unless in full view; a test confirms cross-origin (out-of-process) frames are captured with their own refs and offsets.
 - Composite rebuild, step C12 (more): `snapshot outline --reading` lists nodes in reading order (rows, left to right) and `--boxes` ends each line with its box for pairing with a screenshot; `Snapshot.readingOrder()` and `Snapshot.subtreeHash(ref)` (has this part of the screen changed?).

@@ -22,3 +22,13 @@ test('a block can allow it', async () => {
   await pb('enter "Hi {{nobody2}}" into the "Full name" Textbox', { settings: { unresolved: 'allow' } });
   await pb('ensure the "Full name" Textbox has value "Hi {{nobody2}}"', { settings: { unresolved: 'allow' } });
 });
+
+test('text saved now is filled when it is read later', async () => {
+  await pb('save "Dear {{guest}}" as "greeting"');
+  await expect(pb('enter "{{greeting}}" into the "Full name" Textbox', { timeout: 500 })).rejects.toThrow(
+    /\{\{guest\}\} is not filled/,
+  );
+  await pb('save "Bo" as "guest"');
+  await pb('enter "{{greeting}}" into the "Full name" Textbox');
+  await pb('ensure the "Full name" Textbox has value "Dear Bo"');
+});

@@ -130,3 +130,18 @@ test('block timings: a named step keeps when it started and ended; took and sinc
     assert.equal(finishedStep('Login')!.$runs, 2);
   });
 });
+
+test('a flow input that still holds unfilled templates fills them when read inside the flow', async () => {
+  const { resolve } = await import('../template/index.ts');
+  await withScope('test', 'holes', async () => {
+    const greet = flow('Greet', async () => {
+      data.set('who', 'Ada'); // filled inside the flow
+      return resolve('{{line}}');
+    });
+    const out = await greet({ line: 'Hi {{who}}' }, undefined, { holes: ['{{who}}'] });
+    assert.equal(out, 'Hi Ada');
+    const plain = flow('Plain', async () => resolve('{{line}}'));
+    // Braces that came in as data (no holes given) stay text.
+    assert.equal(await plain({ line: 'Hi {{who}}' }), 'Hi {{who}}');
+  });
+});

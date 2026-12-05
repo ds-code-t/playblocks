@@ -423,6 +423,11 @@ export interface FlowParent {
 export interface FlowCallOptions {
   bringSettings?: boolean;
   asIfNested?: boolean;
+  /**
+   * Templates still unfilled in the input as it was resolved (unfilled templates, Grok's step 6):
+   * the input values that hold them keep them, to fill when read inside the flow.
+   */
+  holes?: string[];
 }
 
 export type Flow<R> = ((input?: FlowInput, set?: string, call?: FlowCallOptions) => Promise<R>) & {
@@ -510,7 +515,13 @@ export function flow<R>(
     if (call.bringSettings !== false && !call.asIfNested) sealed.settingsParent = caller;
     const values: Record<string, unknown> = { ...defaults, ...(chosen ? sets[chosen] : {}) };
     for (const [k, v] of Object.entries(input)) if (k !== 'page' && v !== undefined) values[k] = v;
-    for (const [k, v] of Object.entries(values)) sealed.set(k, v);
+    for (const [k, v] of Object.entries(values)) {
+      sealed.set(k, v);
+      if (call.holes?.length && typeof v === 'string') {
+        const mine = call.holes.filter((h) => v.includes(h));
+        if (mine.length) sealed.markHoles(k, mine);
+      }
+    }
     const parent: FlowParent = { name: caller.name, get: (p) => caller.get(p) };
     const stepOpts: StepOptions = {
       box: opts.box,

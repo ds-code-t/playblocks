@@ -402,6 +402,9 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = fals
       for (let s: Scope | undefined = scope; s; s = s.parent) {
         if (kinds.includes(s.kind) && s.values.has(head)) {
           base = s.values.get(head);
+          // Saved text with templates still unfilled is read again, so they fill in now if they can
+          // (the parts still missing stay as written, and are noted again).
+          if (typeof base === 'string' && s.holesOf?.(head)?.length) base = resolveTemplate(base, o);
           // History is per test: worker and run values are shared by many tests, so their
           // indexes go into the value, never into saves made by other tests.
           entries = s.history.get(head);
