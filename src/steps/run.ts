@@ -111,10 +111,18 @@ import {
   unfocusApps,
 } from './apps.ts';
 import { resolveKeys } from '../driver/index.ts';
-import { type DriverState, runOnDriver } from './ondriver.ts';
+import { compareValues, type DriverState, runOnDriver } from './ondriver.ts';
 import { recall, remember, rememberScope, type RememberOptions } from './remember.ts';
 import { withMaskedPage } from './maskshot.ts';
 import { track } from './tracked.ts';
+import {
+  type ChangeEntry,
+  changesSince,
+  entryMatches,
+  lastBlockStart,
+  noteBlockStart,
+  recordChanges,
+} from './tense.ts';
 import {
   fireTriggersAt,
   stopIfTold,
@@ -1182,6 +1190,7 @@ async function checkState(
 
 async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   if (a.chain) return runChain(a, ctx);
+  if (a.tense) return runTensedCheck(a, ctx);
   const { page } = ctx;
   const timeout = ctx.timeout;
   const e = a.check === 'verify' ? expect.soft : expect;
@@ -1754,6 +1763,8 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
     // A page the phrase opened is watched from now on (and its loads counted, for triggers).
     await watchPage(ctx.ti, ctx.page);
     watchLoads(ctx.page);
+    // The change log, for past and new checks (2026-12-04).
+    await recordChanges(ctx.page);
   } catch (e) {
     // A failed check inside softly() (or a "softly" sentence) is recorded; the steps go on.
     if (a.verb === 'assert' && isSoft()) {
@@ -2139,6 +2150,64 @@ function couldNotSee(e: Error): boolean {
   return /not found|not visible|hidden|not.*reach|covered|intercepts pointer events|outside of the viewport|element is not|resolved to 0 elements|waiting for .* to be visible/i.test(
     e.message,
   );
+}
+
+/**
+ * A past or new check (2026-12-04, locked): was visible, had value "x" (at some moment since the
+ * last block, now included), has appeared, has become "x" (not so when the window began, so at some
+ * moment after), each negatable, over the default window (since the last block) or its own.
+ */
+async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
+  const page = ctx.page;
+  if (!page) throw new PbError('E_STATE', 'there is no browser to look back in');
+  const t = a.target;
+  if (!t || 'it' in t)
+    throw new PbError('E_INPUT', 'a past or new check names its element', {
+      fix: 'the "Saved" Text was visible',
+    });
+  const d = t as Description;
+  const since = a.within !== undefined ? Date.now() - a.within : lastBlockStart(ctx.ti);
+  const roles = d.category ? getCategory(d.category)?.roles : undefined;
+  const v = a.value !== undefined ? text(a.value) : undefined;
+  const fits = (e: ChangeEntry): boolean => {
+    if (e.kind === 'hide') return false;
+    switch (a.expect) {
+      case 'value':
+        return e.value !== undefined && compareValues('is', e.value, v ?? '', false, a.compare);
+      case 'text':
+        return compareValues(a.op ?? 'is', e.text, v ?? '', false, a.compare);
+      case 'contains':
+        return e.text.includes(v ?? '');
+      default:
+        return true;
+    }
+  };
+  const entries = (await changesSince(page, since)).filter((e) => entryMatches(e, d, roles));
+  let holds: boolean;
+  if (a.tense === 'new')
+    holds = entries.some((e) =>
+      a.expect === 'visible' || a.expect === 'exists' ? e.kind === 'appear' : fits(e),
+    );
+  else {
+    holds = entries.some(fits);
+    // What holds now held a moment ago too.
+    if (!holds)
+      holds = await testPlan(
+        [{ ...a, tense: undefined, within: undefined, not: false, check: 'ensure' }],
+        ctx,
+        200,
+      );
+  }
+  if (a.not) holds = !holds;
+  const said = writeAction(a);
+  if (!holds) {
+    const err = new PbError(
+      'E_ASSERT',
+      `${said}: no${a.not ? ', it did' : ''} (looked back to ${new Date(since).toISOString().slice(11, 23)}; ${entries.length} change${entries.length === 1 ? '' : 's'} of that element seen)`,
+    );
+    if (a.check === 'verify') softFail(err);
+    else throw err;
+  }
 }
 
 const inTrigger = new AsyncLocalStorage<true>();
@@ -3370,6 +3439,9 @@ export async function pb(
         () =>
           collecting.run(saved, async () => {
             watchStep(ti, sentence);
+            // "Since the last block" starts at the step before this one (past and new checks).
+            noteBlockStart(ti);
+            await recordChanges(ctx.page);
             // Watchdog triggers on this step's time (running alongside; 2026-12-04).
             myScope = data.scope;
             {

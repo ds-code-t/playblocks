@@ -432,3 +432,21 @@ test('a comma ends a phrase and the verb carries over; a missing comma is an err
   assert.equal(parseSentence('ensure all of (the "A" Button, the "B" Button) are visible').actions.length, 1);
   assert.equal(parseSentence('enter "a, the b" into the "Name" Textbox').actions.length, 1);
 });
+
+test('tense and the time window on checks read and write back (2026-12-04)', () => {
+  for (const s of [
+    'ensure the "Saved" Text was visible',
+    'ensure the "Saved" Text was not visible in the last 5 seconds',
+    'ensure the "Saved" Text has appeared',
+    'ensure the "Saved" Text has not appeared in the last 2 minutes',
+    'ensure the "Status" Text has become "Done"',
+    'ensure the "Name" Textbox had value "Ada"',
+    'verify the "Cart" Region did not contain "pen"',
+    'ensure the "Cart" Region contained "pen"',
+  ])
+    assert.equal(writeSentence(parseSentence(s).actions), s);
+  assert.throws(
+    () => parseSentence('ensure "{{a}}" is "b" in the last 5 seconds'),
+    /a time window goes with a past or new check/,
+  );
+});

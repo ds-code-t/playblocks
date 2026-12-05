@@ -389,6 +389,11 @@ window.pbBlocks = (() => {
   const PRED = [
     ['is visible', { expect: 'visible' }],
     ['is not visible', { expect: 'visible', not: true }],
+    // Tense (2026-12-04): at some moment since the last block, or newly so since it began.
+    ['was visible', { expect: 'visible', tense: 'past' }],
+    ['was not visible', { expect: 'visible', tense: 'past', not: true }],
+    ['has appeared', { expect: 'visible', tense: 'new' }],
+    ['has not appeared', { expect: 'visible', tense: 'new', not: true }],
     ['is hidden', { expect: 'hidden' }],
     ['is enabled', { expect: 'enabled' }],
     ['is disabled', { expect: 'disabled' }],
@@ -418,6 +423,7 @@ window.pbBlocks = (() => {
       ([, f]) =>
         f.expect === a.expect &&
         !!f.not === !!a.not &&
+        (f.tense ?? undefined) === (a.tense ?? undefined) &&
         (f.op ?? undefined) === (a.op && a.op !== 'is' ? a.op : undefined),
     );
   // Value checks: ensure "{{total}}" equals "12.50".
@@ -750,6 +756,7 @@ window.pbBlocks = (() => {
       if (f('PRED') !== undefined) {
         const [, fields, withValue] = PRED[Number(f('PRED'))];
         delete out.not;
+        delete out.tense;
         delete out.op;
         Object.assign(out, fields);
         if (!withValue) delete out.value;

@@ -154,3 +154,20 @@ regression once at the end.
 - **Picking several blocks** is shift-click (Blockly selects one block at a time); picked blocks
   get a dashed blue outline. `wb.state` now carries `selectedStyles` and `picked` (each block's text
   and styles).
+- **Tense** reads `was`/`were` + a state, `had text|value`, `did not have …`, `contained`, `has
+  appeared`, `has become "x"` and their negations, plus `in the last N seconds|minutes` as the
+  window; it is written back the same way. A tensed check must name an element (the title, a value
+  comparison and so on stay present only); a window without a tense is an error.
+- **The change log** runs in every page PlayBlocks watches (an init script with a
+  MutationObserver): it notes an element appearing, changing (text or value) and going away, with
+  its text, accessible name and role, capped at 2000 entries and 200 elements per batch, reading
+  textContent so it forces no layout. This always-on log is what lets a check in a new step look
+  back; the look-ahead of the plan (watching a known target closely) is not needed separately.
+- **"Since the last block"** begins when the step before the current one started (each pb step
+  notes its start). A past check is true when the log has a matching entry in the window or the
+  present check holds now; a new check needs an "appeared" entry (for visibility) or a change to the
+  value in the window. Elements are matched on text or accessible name and the category's roles.
+- **States in the past** (`was enabled` …) read the present only, since the log does not keep
+  states yet; visibility, text, contains and value look back.
+- **Blocks**: the check's dropdown gains was visible, was not visible, has appeared, has not
+  appeared. The "since last block" label next to the tense is still to come with the block UI work.

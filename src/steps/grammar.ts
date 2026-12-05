@@ -9,6 +9,7 @@ import { BROWSER_PROPS } from './browserprops.ts';
 import { type Description, formatDescription, parseDescription, quote, tokenize } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { KeysBySystem, System } from '../driver/index.ts';
+import { type Tense, windowMs } from './tense.ts';
 
 export type Verb =
   | 'navigate'
@@ -145,6 +146,10 @@ export interface StepAction {
   expect?: string;
   /** Negated check (is not, does not contain, does not exist). */
   not?: boolean;
+  /** The check's tense (2026-12-04): past (was, had) or new (has appeared, has become). */
+  tense?: Tense;
+  /** A past or new check's time window in ms ("in the last 5 seconds"); default: since the last block. */
+  within?: number;
   /** Operator for text, title, URL, value and count checks. */
   op?: CheckOp;
   /**
@@ -1368,7 +1373,83 @@ function parseCheck(check: 'ensure' | 'verify', src0: string): StepAction {
   return { ...a, ...(compare ? { compare } : {}), ...(margin !== undefined ? { margin } : {}) };
 }
 
+/**
+ * Tense and the time window on a check (Dan, voice, 2026-12-04 12:56 to 13:06, locked): read the
+ * past or new form as its present form plus a tense, and "in the last N seconds" as a window.
+ */
 function parseCheckSrc(check: 'ensure' | 'verify', src: string): StepAction {
+  let s = src;
+  let within: number | undefined;
+  const win = /\s+in\s+the\s+last\s+(\d+)\s+(ms|milliseconds?|seconds?|minutes?|hours?)$/i.exec(s);
+  if (win) {
+    within = windowMs(Number(win[1]), win[2]);
+    s = s.slice(0, win.index);
+  }
+  let tense: Tense | undefined;
+  let t: RegExpExecArray | null;
+  if ((t = /^(.+?)\s+(?:has|have)\s+(not\s+)?appeared$/i.exec(s))) {
+    tense = 'new';
+    s = `${t[1]} is ${t[2] ? 'not ' : ''}visible`;
+  } else if ((t = new RegExp(`^(.+?)\\s+(?:has|have)\\s+(not\\s+)?become\\s+(${QNC})$`, 'i').exec(s))) {
+    tense = 'new';
+    s = `${t[1]} ${t[2] ? 'does not have' : 'has'} text ${t[3]}`;
+  } else if (
+    (t = new RegExp(`^(.+?)\\s+(?:was|were)\\s+(not\\s+)?(${CHECK_STATES.join('|')})$`, 'i').exec(s))
+  ) {
+    tense = 'past';
+    s = `${t[1]} is ${t[2] ? 'not ' : ''}${t[3]}`;
+  } else if ((t = new RegExp(`^(.+?)\\s+had\\s+(text|value)\\s+(${QNC})$`, 'i').exec(s))) {
+    tense = 'past';
+    s = `${t[1]} has ${t[2].toLowerCase()} ${t[3]}`;
+  } else if (
+    (t = new RegExp(`^(.+?)\\s+did\\s+not\\s+(have\\s+text|have\\s+value|contain)\\s+(${QNC})$`, 'i').exec(s))
+  ) {
+    tense = 'past';
+    s = `${t[1]} does not ${t[2].toLowerCase().replace(/\s+/g, ' ')} ${t[3]}`;
+  } else if ((t = new RegExp(`^(.+?)\\s+contained\\s+(${QNC})$`, 'i').exec(s))) {
+    tense = 'past';
+    s = `${t[1]} contains ${t[2]}`;
+  }
+  const a = parseCheckPresent(check, s);
+  if (tense && !a.target)
+    throw new PbError('E_INPUT', `"${src}": a past or new check is about an element on the page`, {
+      fix: 'the "Saved" Text was visible, the "Name" Textbox had value "Ada", the "Saved" Text has appeared',
+    });
+  if (within !== undefined && !tense)
+    throw new PbError('E_INPUT', `"${src}": a time window goes with a past or new check`, {
+      fix: 'the "Saved" Text was visible in the last 5 seconds',
+    });
+  return { ...a, ...(tense ? { tense } : {}), ...(within !== undefined ? { within } : {}) };
+}
+
+/** A check written back in its tense, with its window. */
+function tensed(text: string, a: StepAction): string {
+  if (!a.tense) return text;
+  let out = text;
+  if (a.tense === 'new') {
+    out = out
+      .replace(/ is not visible$/, ' has not appeared')
+      .replace(/ is visible$/, ' has appeared')
+      .replace(/ does not have text (\S.*)$/, ' has not become $1')
+      .replace(/ has text (\S.*)$/, ' has become $1');
+  } else {
+    out = out
+      .replace(/ is (not )?(\S+)$/, ' was $1$2')
+      .replace(/ has (text|value) (\S.*)$/, ' had $1 $2')
+      .replace(/ does not (have text|have value|contain) (\S.*)$/, ' did not $1 $2')
+      .replace(/ contains (\S.*)$/, ' contained $1');
+  }
+  if (a.within !== undefined) {
+    const s = a.within / 1000;
+    out +=
+      Number.isInteger(s / 60) && s >= 60
+        ? ` in the last ${s / 60} minute${s === 60 ? '' : 's'}`
+        : ` in the last ${s} second${s === 1 ? '' : 's'}`;
+  }
+  return out;
+}
+
+function parseCheckPresent(check: 'ensure' | 'verify', src: string): StepAction {
   // A list reads as plural: "all of (...) are visible" is "... is visible" for each.
   let s = /^(?:all|any)\s+of\s+\(/i.test(src) ? src.replace(/\)\s+are\s+/i, ') is ') : src;
   const base = { verb: 'assert' as const, check };
@@ -2364,7 +2445,7 @@ function checkText(a: StepAction): string {
     }
   }
   const plural = listOf(a.target) ? quoted.replace(/\) is /, ') are ') : quoted;
-  return a.margin !== undefined ? `${plural} within ${a.margin}` : plural;
+  return tensed(a.margin !== undefined ? `${plural} within ${a.margin}` : plural, a);
 }
 
 function checkTextPlain(a: StepAction): string {
@@ -3123,6 +3204,11 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'assert', example: 'ensure the "Total" Text starts with "$"' },
   { verb: 'assert', example: 'ensure the "Name" Textbox has value "Ada"' },
   { verb: 'assert', example: 'ensure the "Error" Text is not visible' },
+  { verb: 'assert', example: 'ensure the "Saved" Text was visible' },
+  { verb: 'assert', example: 'ensure the "Saved" Text has appeared' },
+  { verb: 'assert', example: 'ensure the "Error" Text was not visible in the last 5 seconds' },
+  { verb: 'assert', example: 'ensure the "Status" Text has become "Done"' },
+  { verb: 'assert', example: 'ensure the "Name" Textbox had value "Ada"' },
   { verb: 'assert', example: 'ensure the "Panel" Button is expanded' },
   { verb: 'assert', example: 'ensure the "Draft" Text exists' },
   { verb: 'assert', example: 'ensure the "Cart" Region does not contain "pen"' },
