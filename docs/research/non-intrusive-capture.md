@@ -65,7 +65,7 @@ It runs through Playwright's `evaluate`, in the page's own (main) world. That is
 
 ## What Playwright itself already shows a page
 
-Playwright, like Puppeteer, sends the DevTools command `Runtime.enable` during normal operation. Anti-bot systems detect that through the way V8 then serializes objects; the effect has been widely documented since 2024. Datadome and Castle report it as a known signal, and patched forks such as rebrowser-patches and Patchright exist only to avoid it. Sources below.
+Playwright, like Puppeteer, sends the DevTools command `Runtime.enable` during normal operation. The classic check (an error's `stack` getter run when the console serializes it) was widely used from 2024 but stopped working after V8 changes in May 2025 (Chrome 137); newer variants exist, and Playwright leaves other marks: `__playwright__binding__`, its utility world name, and a `__playwright_mark_target__` event on each action (Grok cross-check, PR #1). Datadome and Castle report it as a known signal, and patched forks such as rebrowser-patches and Patchright exist only to avoid it. Sources below.
 
 So "invisible" is not a goal PlayBlocks can reach by itself on top of stock Playwright. What it can do:
 - add nothing of its own that a page can see or trip over;
@@ -79,10 +79,10 @@ So "invisible" is not a goal PlayBlocks can reach by itself on top of stock Play
 | Closed shadow roots (`exposeClosedRoots`) | Hands the roots to a page global | DOMSnapshot flattens them already. |
 | Unnamed controls named by the accessibility tree (C8) | Finds elements through the `window` symbol | Pass the node to `Accessibility.getPartialAXTree` by backend node id instead. |
 | Canvas text (`canvastext.ts`) | Patches the canvas drawing methods before the page loads | A screenshot of the canvas plus OCR (C10). Exact text needs the patch, so it should be opt-in. |
-| Masked screenshots (`maskshot.ts`) | Blanks masked values in the live DOM for the instant of the picture | Blank the boxes in the picture on our side (the boxes are known). This is the most intrusive part today, since it changes the page. |
+| Masked screenshots (`maskshot.ts`) | Blanks masked values in the live DOM for the instant of the picture | Blank the boxes in the picture on our side (the boxes are known). Playwright's own `mask` is no better: it adds an `<x-pw-glass>` element (6 mutations seen). This is the most intrusive part today, since it changes the page. |
 | Tense on checks (`tense.ts`: "has appeared", "was visible") | A mutation log, installed before the page loads | `DOM.enable` events (child nodes, attributes, text) or a DOMSnapshot each phrase, compared on our side. |
 | The watch stream (`watch.ts`) | Event listeners and a binding (`__pbWatchPush`) | Input from `Input`/`DOM` events cannot all be seen from outside; this is a recording tool, Workbench-side, so in-page is acceptable there. |
-| The failure recording (`recording.ts`) | A performance observer, and a `data-pb-failing` mark on the failing element | Tracing and `Performance` events from outside; the mark is for the picture, done on our side. |
+| The failure recording (`recording.ts`) | A performance observer, and a `data-pb-failing` mark on the failing element | `PerformanceTimeline` events and Chrome's own trace from outside; Playwright tracing with snapshots is *not* outside (it adds a main-world global). The mark is drawn on the picture, on our side. |
 | Frozen pages (`frozen.ts`) | Walks the page and its style sheets | DOMSnapshot plus `Page.captureSnapshot` (MHTML) for assets. |
 | Picture queries, screen blocks | Screenshots only | Already from outside. |
 | Blur between phrases (`focus` setting) | Calls `blur()` on the active element | A person would click elsewhere: a click on empty space, or nothing. |
@@ -191,6 +191,8 @@ They already share one cascade, and since 2026-12-05 one row each in the Workben
 The rule would stay the one we have: a setting is a setting on a block, inherited, overridable and pinnable, with the same name in code, as a `PLAYBLOCKS_` variable and in the Workbench. Agents and people reach the same ones.
 
 ## Open questions for Dan
+
+Findings, ours and Grok's, are tracked in `docs/research/composite-findings-ledger.md`.
 
 1. Should `outside` be the default for plain runs on Chromium, even though exact canvas text and "has appeared" then need a setting? Both could switch to `page` for one step on their own, with a note.
 2. Should masked screenshots move to our side now? That is the only place where PlayBlocks changes the page without being asked.
