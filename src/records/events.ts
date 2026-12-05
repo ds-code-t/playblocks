@@ -45,7 +45,9 @@ function info(): TestInfo | undefined {
 export function currentStepPath(): string {
   const titles: string[] = [];
   for (let s: ReturnType<typeof currentScope> | undefined = currentScope(); s; s = s.parent) {
-    if (s.kind === 'step') titles.unshift(s.name);
+    // The master block holds every test (2026-12-04); it is not a step of the test's own.
+    const master = s.name === 'master block' && (s.parent?.kind === 'worker' || s.parent?.kind === 'run');
+    if (s.kind === 'step' && !master) titles.unshift(s.name);
   }
   return titles.join(' > ');
 }
