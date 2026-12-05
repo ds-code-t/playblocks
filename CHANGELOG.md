@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Outline with provenance shows which source corrected a node's fields (`@role=override,name=override`), not only the nodes a source added (composite deep test).
 - The frozen snapshot (composite deep test): a frozen page keeps each element's box and the window's size and scroll, so `snapshot query`, `outline` and the other snapshot commands read a `.page.gz` directly, with the human view (what was on screen, what needed a scroll or an expand). Boxes are left out of the page's change hash. Pages frozen earlier read as before, without geometry. A page element hidden by a stylesheet (`data-pb-hidden` with no value, as frozen pages write it) now counts as hidden. Picture mode's step outline is marked `data-pb-outline` (it was `data-pb-box`, which now means a box).
 - Finding an element again (C9, composite deep test): an element that looks like others on the page (a "Delete" button in every row) keeps the text of its row, list item or card in its fingerprint. It is found in its own row after rows are added or reordered, and is reported gone when its row is removed, instead of quietly matching the "Delete" button that moved into its place.
 - Names from content keep block parts and cells apart, as a browser does: a table row reads "Ann Delete", not "AnnDelete" (composite deep test). Node text follows the same rule. The composite corpus finds two more WinForms queries (baseline rewritten: 59 right, 2 wrong, 2 missed).

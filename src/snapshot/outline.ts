@@ -90,6 +90,11 @@ export function outline(snap: Snapshot, opts: OutlineOptions = {}): string {
     if (opts.boxes && n.box) line += ` [${[n.box.x, n.box.y, n.box.w, n.box.h].map(Math.round).join(',')}]`;
     if (opts.provenance ?? mode === 'full') {
       if (n.src) line += ` @${n.src}`;
+      // A field another source corrected (an override, OCR, pixels): which source gave it.
+      else if (n.from && Object.keys(n.from).length)
+        line += ` @${Object.entries(n.from)
+          .map(([k, v]) => `${k}=${v}`)
+          .join(',')}`;
       if (n.suspect?.length) line += ` ?${n.suspect.join(',')}`;
       if (n.cut) line += ` cut:${n.cut}`;
     }

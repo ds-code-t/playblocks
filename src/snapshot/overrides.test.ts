@@ -28,6 +28,7 @@ test('overrides correct a bad tree and add what it lacks, marked as overrides (C
   assert.equal(out.sources?.at(-1)?.name, 'override');
   assert.doesNotMatch(out.html, /never/);
   assert.match(outline(snap, { mode: 'full' }), /"Cancel" @override/);
+  assert.match(outline(snap, { mode: 'full' }), /"Save" @role=override,name=override/);
   assert.equal(applyOverrides(file, []), file, 'nothing to apply: the same file');
 });
 
