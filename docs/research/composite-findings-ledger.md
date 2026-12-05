@@ -54,6 +54,7 @@ Status words:
 | M40 | OCR of faint 10 px text: 53% of words right plain, 65% with forced colours, 100% at a 3x device scale (with or without forced colours), at similar cost. | ours, run (`scripts/lens-experiments.mjs`, Q1) |
 | M41 | Breakpoints by a coarse sweep plus bisection on a layout signature: all four found exactly in 40 renders (168 ms), against 1,280. | ours, run (Q2) |
 | M42 | Overlays: a uniform 64 or 32 px grid missed a 22 px badge; 16 px found all at 3,072 calls; a blind adaptive quadtree found none (5 calls); five points per control found all three in 480 calls and named the 10 controls they cover. | ours, run (Q3) |
+| M43 | On the 60-query corpus with harder changes (reorder, twins, moves, banners, rename and reorder), the built C9 matcher made no wrong picks except where a twin kept the renamed element's old name (ill-posed); it refused 57 times rather than guess. The old first-hit way picked wrong 54 times. | ours, run (`scripts/identity-stress.ts`); confirms C9 as built |
 | M9 | The probe's "open popover reads hidden" was not a reader bug. The probe's `page.check` click light-dismissed the popover, as a real click would; `fill` and `selectOption` did not. | ours, run (`.tmp` check, 2026-12-05 13:10); answers Grok open question 6 |
 
 ## Grok round 1: five tracks (PR #1, `docs/research/non-intrusive-capture-grok-2026-12.md`, based on commit 640dd68)

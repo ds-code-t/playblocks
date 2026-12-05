@@ -233,6 +233,7 @@ How the interfaces above are put to work. Grouped by what they are for.
 | Approach | Key number |
 | --- | --- |
 | Scored matching, all targets at once (name, neighbour text, position) | 4 of 4 right after a page change; first exact hit 1 of 4 |
+| Built C9 matcher (exact stable hit, then scored with a margin) on the 60-query corpus with harder changes | 285 right, 18 wrong (all ill-posed), 57 refused, against 278 / 54 / 28 for first hit (M43). Already locked and built: confirmed, no change needed. |
 | Margin between best and second best as confidence | 1.8 to 3.1 here |
 | Unstable-text masking before hashing | Without it, every reload looked like a new state |
 | Change counter (0.7 ms) gating recapture; viewport-first; frames in parallel | Earlier research, `composite-as-default.md` |
@@ -264,17 +265,18 @@ The measurements worth remembering. Single runs unless stated; Chrome on Linux, 
     - Blind grids miss small overlays.
     - A blind quadtree never starts refining.
     - Five points per control found every blocking overlay.
-12. **Effect maps:** 0.36 s per element with fresh copies, 0.24 s reloading, 0.14 s on four parallel copies. Depth-2 exploration: 17 states in 28 s.
-13. **Lenses:**
+12. **Identity:** the built C9 matcher never picked a wrong element on reorders, moves, banners, or renames with reorders. It refuses where twins can't be told apart. The old first-hit way picked wrong 54 times over the same changes.
+13. **Effect maps:** 0.36 s per element with fresh copies, 0.24 s reloading, 0.14 s on four parallel copies. Depth-2 exploration: 17 states in 28 s.
+14. **Lenses:**
     - giant widths show truncated text in full;
     - phone and tablet modes show hover menus as lists;
     - forced colours make faint buttons readable;
     - reduced motion freezes respectful pages;
     - stripping CSS lists hidden content;
     - breakpoint search finds every breakpoint in 40 renders.
-14. **Frameworks:** React fibres and Vue instances give component names, state and handlers in a replayed copy. Vue production builds keep handlers and lose names. Scripts off removes client-drawn UI entirely.
-15. **Pinch zoom breaks Playwright's own click.** A device scale factor is harmless and sharper.
-16. **Earlier research** (`composite-as-default.md`, `obscured-contexts.md`):
+15. **Frameworks:** React fibres and Vue instances give component names, state and handlers in a replayed copy. Vue production builds keep handlers and lose names. Scripts off removes client-drawn UI entirely.
+16. **Pinch zoom breaks Playwright's own click.** A device scale factor is harmless and sharper.
+17. **Earlier research** (`composite-as-default.md`, `obscured-contexts.md`):
     - the in-page composite costs 18 ms on a small page against a 36 ms screenshot;
     - a change counter costs 0.7 ms;
     - real input at DevTools-mapped positions reaches closed shadows and sandboxed frames;
@@ -388,11 +390,11 @@ Waiting on Grok: round 3 (eight sessions) and its add-on (four sessions).
 | What | Where |
 | --- | --- |
 | Every source and tool, in detail, with the "Recombining" section | `docs/research/composite-building-blocks.md` |
-| Every finding with its verdict (M1 to M42, G1 to G32) | `docs/research/composite-findings-ledger.md` |
-| Our experiment rounds 1 to 5 | `docs/research/own-experiments-2026-12-05.md` |
+| Every finding with its verdict (M1 to M43, G1 to G32) | `docs/research/composite-findings-ledger.md` |
+| Our experiment rounds 1 to 6 | `docs/research/own-experiments-2026-12-05.md` |
 | Non-intrusive capture and the copy | `docs/research/non-intrusive-capture.md` |
 | Grok reports | PR #1 (`non-intrusive-capture-grok-2026-12.md`), PR #2 (`wild-experiments-grok-2026-12.md`) |
 | Grok prompts | `grok-prompt-round3-2026-12-05.md`, `grok-prompt-round3b-2026-12-05.md` |
 | Earlier composite research | `composite-universal.md`, `composite-as-default.md`, `composite-deep-research.md`, `compositing-principles.md`, `obscured-contexts.md`, `devtools-for-agents.md`, `screen-blocks.md` |
 | The design as built | `docs/design.md`, "Composite snapshots" |
-| Scripts | `scripts/nonintrusive-probe.ts`, `replay-probe.ts`, `composite-experiments.mjs`, `viewport-experiments.mjs`, `probe-experiments.mjs`, `probe-experiments-2.mjs`, `lens-experiments.mjs`; `docs/research/composite/` and `docs/research/obscured/` |
+| Scripts | `scripts/nonintrusive-probe.ts`, `replay-probe.ts`, `composite-experiments.mjs`, `viewport-experiments.mjs`, `probe-experiments.mjs`, `probe-experiments-2.mjs`, `lens-experiments.mjs`, `identity-stress.ts`; `docs/research/composite/` and `docs/research/obscured/` |

@@ -348,3 +348,25 @@ The theory lesson: blind sampling, uniform or adaptive, cannot see anything smal
 - A 3x copy as the default lens for OCR and close-ups of components.
 - Breakpoint search as a cheap first step before any viewport lens.
 - Hit tests guided by controls (five points per control) instead of a uniform grid, for the reachable level.
+
+## Round 6 (15:55): a harder test of finding elements again, on the real corpus
+
+Script: `scripts/identity-stress.ts`. It uses the composite corpus (`src/snapshot/corpus/`, 60 queries over real and synthetic web and desktop captures). Each query's element was changed in ways the CI metrics do not test. Two matchers were compared:
+- **built**: the locked C9 design: an exact stable hit first, then scored matching that must win by a margin;
+- **old**: the ordered strategies, first unique hit.
+
+| Change | Built: right / wrong / refused | Old: right / wrong / refused |
+| --- | --- | --- |
+| Siblings reordered | 60 / 0 / 0 | 60 / 0 / 0 |
+| An exact twin added beside it | 24 / **0** / 36 | 24 / **18** / 18 |
+| Moved to the end of the page | 57 / 0 / 3 | 57 / 0 / 3 |
+| A banner inserted at the top | 60 / 0 / 0 | 60 / 0 / 0 |
+| Renamed and siblings reordered | **60 / 0 / 0** | 53 / **7** / 0 |
+| Renamed, and a twin with the old name added | 24 / 18 / 18 | 24 / 29 / 7 |
+| **Total** | **285 / 18 / 57** | 278 / 54 / 28 |
+
+What it means:
+- **The built design holds up.** It never picked a wrong element except in the last row, and that row is ill-posed: the original was renamed and a twin kept the old name. A person would also say the element with the old name is the one meant.
+- **Where it can't tell two elements apart, it refuses** ("could be either of two elements") instead of guessing. The old way guessed wrong in half of those cases. Refusing is the safe answer for a test.
+- **The 36 refusals on exact twins are the cost of that safety.** Twins with identical context (same row, same section) can't be told apart by any matcher without a stable id. Real pages usually differ by row context, which the identity already uses.
+- My round 1 experiment (E7) and this corpus agree. So scored matching, already locked and built as C9, needs no change. An earlier remark that it "touches a locked decision" was wrong: it **is** the locked decision.
