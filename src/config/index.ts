@@ -21,3 +21,4 @@ export {
 } from './project.ts';
 export { runTests, summarize, type TestOptions, type TestSummary } from './runner.ts';
 export { runSuite, type SuiteDefinition, suiteDefinition, suiteGrep } from './suite.ts';
+export { setWorkbenchLaunch, type WorkbenchLaunch, workbenchLaunch } from './launch.ts';

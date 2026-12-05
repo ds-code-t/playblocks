@@ -1,7 +1,7 @@
 // Profiles (Dan, 2026-12-03, locked): the config's Playwright projects shown in a panel, the ones
 // Workbench runs use picked there, with one's own preferences kept in .playblocks/ (not committed).
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';
@@ -60,11 +60,23 @@ test('the profiles panel lists the projects; Workbench runs use the ones picked'
   await page.fill('#pref-pace', '10');
   await page.click('#profiles-ok');
   await page.waitForFunction(() =>
-    /preferences are saved/.test(document.querySelector('#status')!.textContent ?? ''),
+    /choices are in the launch block/.test(document.querySelector('#status')!.textContent ?? ''),
   );
-  const prefs = JSON.parse(readFileSync(join(dir, '.playblocks', 'prefs.json'), 'utf8'));
-  assert.deepEqual(prefs, { projects: ['phone'], pace: 10 });
-  assert.ok(existsSync(join(dir, '.playblocks', '.gitignore')));
+  // The launch block's Workbench layer (2026-12-04): kept while the Workbench runs, never in a file.
+  const [launch] = await page.evaluate(() => (window as any).pbApi.call('launch.show'));
+  assert.deepEqual(launch.own, { projects: ['phone'], settings: { stepPause: 10 } });
+  const pace = launch.rows.find((r: { key: string }) => r.key === 'stepPause');
+  assert.equal(pace.from, 'Workbench');
+  assert.equal(pace.value, 10);
+  assert.ok(!existsSync(join(dir, '.playblocks', 'prefs.json')));
+  // The dialog shows the row with its source tag.
+  await page.click('#profiles');
+  await page.waitForSelector('#profiles-dialog[open] [data-launch="stepPause"]');
+  assert.match(
+    (await page.textContent('[data-launch="stepPause"]')) ?? '',
+    /10[\s\S]*Workbench[\s\S]*default: 0/,
+  );
+  await page.click('#profiles-dialog button[value="cancel"]');
 
   // One project picked: the test runs once (both would run it twice).
   await page.click('#run');

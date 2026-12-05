@@ -49,7 +49,7 @@ export const PREFIX_OWNER: Record<string, string> = {
   frozen: 'workbench',
   reserved: 'workbench',
   fields: 'workbench',
-  prefs: 'workbench',
+  launch: 'workbench',
   records: 'record-tools',
   trial: 'record-tools',
   library: 'record-tools',

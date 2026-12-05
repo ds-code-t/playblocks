@@ -4,14 +4,9 @@
 // back. A setting on a step applies to that step itself (its own phrases) and to everything nested
 // under it, the way values saved to a step are seen by its nested steps: settings ride on the same
 // scope chain.
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import type * as YAMLTypes from 'yaml';
 import { currentScope, type Scope } from '../data/index.ts';
-import { PbError, lazyModule } from '../registry/index.ts';
-
-// Loaded on first use: importing PlayBlocks stays light (round 10, R10-4).
-const YAML = lazyModule<typeof YAMLTypes>('yaml');
+import { PbError } from '../registry/index.ts';
+import { MASTER_FILE, MASTER_NAME, readMaster, writeMasterHeader } from './master.ts';
 
 /** When a joiner drops focus: never, only after text fields and text areas, or after any page interaction. */
 export type FocusRule = 'never' | 'text' | 'any';
@@ -53,10 +48,6 @@ export interface Settings {
    * follows it, in ms (Dan, voice, 2026-12-04 17:30, locked: an ordinary setting, 3 s by default).
    */
   dialogWait: number;
-  /** Overrides for one operating system (windows, mac, linux). */
-  byOs?: Partial<Record<'windows' | 'mac' | 'linux', SettingsPatch>>;
-  /** Overrides for one driver (browser, windows). */
-  byDriver?: Partial<Record<'browser' | 'windows', SettingsPatch>>;
 }
 
 export type DiagnosisLevel = 'off' | 'light' | 'full';
@@ -146,31 +137,98 @@ export const SETTINGS_HELP: Record<string, string> = {
     'How long a live value ($BROWSERS, $BROWSER, a defineLive of the project) is kept before it is worked out again (ms; 0: always fresh).',
 };
 
-export const SETTINGS_FILE = 'playblocks.settings.yaml';
-
 const marks = new WeakMap<Scope, SettingsPatch>();
-let projectCache: { dir: string; mtime: number; value: SettingsPatch } | undefined;
 
-/** The project's global settings (playblocks.settings.yaml in the project folder). */
-export function projectSettings(dir = process.cwd()): SettingsPatch {
-  const file = join(dir, SETTINGS_FILE);
-  if (!existsSync(file)) return {};
-  const { mtimeMs } = statSync(file);
-  if (projectCache?.dir === dir && projectCache.mtime === mtimeMs) return projectCache.value;
-  const value = check(YAML.parse(readFileSync(file, 'utf8')) ?? {}, SETTINGS_FILE);
-  projectCache = { dir, mtime: mtimeMs, value };
-  return value;
+/**
+ * The launch block (Dan, voice, 2026-12-04 16:23 to 16:33, locked): it always sits between the
+ * master block and every test and is never saved to any file. Each run fills it from outside:
+ * PLAYBLOCKS_ variables (`PLAYBLOCKS_DIAGNOSIS=full`, `PLAYBLOCKS_DIALOG_WAIT=5000`; maps such as
+ * hooks or focus as JSON), then, in the Workbench, the person's own choices (passed to the run as
+ * PLAYBLOCKS_LAUNCH, the Workbench layer). Each layer overrides the one before: the master block,
+ * then the environment, then the Workbench. A value set or pinned on a test or step beats them all.
+ */
+export const LAUNCH_ENV = 'PLAYBLOCKS_LAUNCH';
+
+/** A setting's variable: dialogWait -> PLAYBLOCKS_DIALOG_WAIT, focus.normal -> PLAYBLOCKS_FOCUS_NORMAL. */
+export function settingEnvName(key: string): string {
+  return `PLAYBLOCKS_${key
+    .replace(/\./g, '_')
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .toUpperCase()}`;
 }
 
-/** Write the project's global settings (the Workbench's settings panel). */
-export function writeProjectSettings(patch: SettingsPatch, dir = process.cwd()): void {
-  check(patch, SETTINGS_FILE);
-  writeFileSync(join(dir, SETTINGS_FILE), YAML.stringify(patch));
-  projectCache = undefined;
+const envValue = (raw: string): unknown => {
+  const t = raw.trim();
+  if (/^-?\d+(\.\d+)?$/.test(t)) return Number(t);
+  if (t === 'true' || t === 'false') return t === 'true';
+  if (/^[[{]/.test(t)) {
+    try {
+      return JSON.parse(t);
+    } catch {}
+  }
+  return t;
+};
+
+/** The environment's layer: each setting's PLAYBLOCKS_ variable, with the variable it came from. */
+export function envLayer(env: NodeJS.ProcessEnv = process.env): {
+  patch: SettingsPatch;
+  from: Record<string, string>;
+} {
+  const patch: Record<string, unknown> = {};
+  const from: Record<string, string> = {};
+  for (const key of [...Object.keys(SETTINGS_DEFAULTS), 'waitTime']) {
+    const name = settingEnvName(key);
+    if (env[name] !== undefined && env[name] !== '') {
+      patch[key] = envValue(env[name]!);
+      from[key] = name;
+    }
+  }
+  for (const j of ['normal', 'chained']) {
+    const name = settingEnvName(`focus.${j}`);
+    if (env[name]) {
+      patch.focus = { ...((patch.focus as object) ?? {}), [j]: env[name] };
+      from[`focus.${j}`] = name;
+    }
+  }
+  for (const [key, name] of Object.entries(from))
+    try {
+      const top = key.split('.')[0];
+      check({ [top]: patch[top] }, name);
+    } catch (e) {
+      throw new PbError('E_CONFIG', `${name}: ${(e as Error).message}`, { fix: `check ${name}` });
+    }
+  return { patch: patch as SettingsPatch, from };
 }
 
-const KEYS = new Set([...Object.keys(SETTINGS_DEFAULTS), 'waitTime', 'byOs', 'byDriver']);
+/** The Workbench's layer: the person's own choices for a Workbench run (PLAYBLOCKS_LAUNCH, JSON). */
+export function workbenchLayer(env: NodeJS.ProcessEnv = process.env): SettingsPatch {
+  const raw = env[LAUNCH_ENV];
+  if (!raw) return {};
+  try {
+    return check(JSON.parse(raw), 'the Workbench (your own choices)');
+  } catch (e) {
+    throw new PbError('E_CONFIG', `${LAUNCH_ENV}: ${(e as Error).message}`);
+  }
+}
+
+/** The master block's header, checked. */
+export function masterSettings(root = process.cwd()): SettingsPatch {
+  return check(readMaster(root).header, MASTER_FILE);
+}
+
+/** Write the master block's header (the Workbench's settings panel). */
+export function writeMasterSettings(patch: SettingsPatch, root = process.cwd()): string {
+  check(patch, MASTER_FILE);
+  return writeMasterHeader(root, patch as Record<string, unknown>);
+}
+
+const KEYS = new Set([...Object.keys(SETTINGS_DEFAULTS), 'waitTime']);
 const RULES = ['never', 'text', 'any'];
+
+/** Check a settings map: known keys, the right kinds of value. */
+export function checkSettings(p: unknown, where: string): SettingsPatch {
+  return check(p, where);
+}
 
 function check(p: unknown, where: string): SettingsPatch {
   if (p === null || typeof p !== 'object' || Array.isArray(p))
@@ -213,8 +271,6 @@ function check(p: unknown, where: string): SettingsPatch {
       for (const [j, r] of Object.entries(v as object))
         if (!['normal', 'chained'].includes(j) || !RULES.includes(r as string))
           throw new PbError('E_INPUT', `setting "focus.${j}" in ${where} is never, text or any`);
-    if (k === 'byOs' || k === 'byDriver')
-      for (const [j, sub] of Object.entries(v as object)) check(sub, `${where} ${k}.${j}`);
   }
   return p as SettingsPatch;
 }
@@ -284,14 +340,12 @@ export function mergeHooks(into: Hooks, p: HooksPatch | undefined): Hooks {
 
 function merge(into: Settings, p: SettingsPatch | undefined): Settings {
   if (!p) return into;
-  const { focus, byOs, byDriver, hooks, ...rest } = p;
+  const { focus, hooks, ...rest } = p;
   return {
     ...into,
     ...rest,
     hooks: mergeHooks(into.hooks, hooks),
     focus: { ...into.focus, ...(focus ?? {}) },
-    ...(byOs ? { byOs: { ...into.byOs, ...byOs } } : {}),
-    ...(byDriver ? { byDriver: { ...into.byDriver, ...byDriver } } : {}),
   } as Settings;
 }
 
@@ -327,16 +381,17 @@ export function settings(patch: SettingsPatch): void {
   setSettings(currentScope(), patch);
 }
 
-const osName = (): 'windows' | 'mac' | 'linux' =>
-  process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'mac' : 'linux';
-
-/** Where each value came from: default, project, or the scope (test, flow, block or step) that set it. */
+/**
+ * Where each value came from: default, the master block (its header, or its body), the
+ * environment (the PLAYBLOCKS_ variable), the Workbench (your own choices), or the scope (test,
+ * flow, block or step) that set it. A flow run with "bring my settings" takes its caller's chain.
+ */
 export function settingsWithSources(
   scope: Scope = currentScope(),
-  driver: 'browser' | 'windows' = 'browser',
+  _driver: 'browser' | 'windows' = 'browser',
 ): { settings: Settings; sources: Record<string, string> } {
   const chain: Scope[] = [];
-  for (let s: Scope | undefined = scope; s; s = s.parent) chain.unshift(s);
+  for (let s: Scope | undefined = scope; s; s = s.settingsParent ?? s.parent) chain.unshift(s);
   const sources: Record<string, string> = {};
   const note = (p: SettingsPatch | undefined, from: string) => {
     if (!p) return;
@@ -346,7 +401,7 @@ export function settingsWithSources(
         for (const [m, items] of Object.entries(v as object))
           for (const n of Object.keys(items as object))
             if (n !== 'inherit') sources[`hooks.${m}.${n}`] = from;
-      } else if (k !== 'byOs' && k !== 'byDriver') sources[k] = from;
+      } else sources[k] = from;
     }
   };
   for (const k of Object.keys(SETTINGS_DEFAULTS)) {
@@ -357,34 +412,63 @@ export function settingsWithSources(
     } else sources[k] = 'default';
   }
   let s = merge(structuredClone(SETTINGS_DEFAULTS), undefined);
-  const project = projectSettings();
-  s = merge(s, project);
-  note(project, 'project');
-  // The failure recording for a whole run (CI included): PLAYBLOCKS_DIAGNOSIS=light|full.
-  const diag = process.env.PLAYBLOCKS_DIAGNOSIS;
-  if (diag === 'off' || diag === 'light' || diag === 'full') {
-    s = merge(s, { diagnosis: diag });
-    sources.diagnosis = 'PLAYBLOCKS_DIAGNOSIS';
-  }
-  // A Workbench run's own pace (the person's preference): the pause between steps, in ms.
-  const pace = Number(process.env.PLAYBLOCKS_PACE);
-  if (pace > 0) {
-    s = merge(s, { stepPause: pace });
-    sources.stepPause = 'your Workbench preferences';
-  }
-  for (const sc of chain) {
+  const header = masterSettings();
+  s = merge(s, header);
+  note(header, 'master');
+  // The run, the worker and the master block's body come before the launch block; the test and
+  // its steps after it.
+  const before = chain.filter((sc) => sc.kind === 'run' || sc.kind === 'worker' || sc.name === MASTER_NAME);
+  const after = chain.filter((sc) => !before.includes(sc));
+  const fromScope = (sc: Scope) => (sc.name === MASTER_NAME ? 'master' : `${sc.kind} "${sc.name}"`);
+  for (const sc of before) {
     const p = marks.get(sc);
     s = merge(s, p);
-    note(p, `${sc.kind} "${sc.name}"`);
+    note(p, fromScope(sc));
   }
-  // The operating system's and the driver's own rules, from wherever they were set.
-  const os = s.byOs?.[osName()];
-  const dr = s.byDriver?.[driver];
-  s = merge(s, os);
-  note(os, `for ${osName()}`);
-  s = merge(s, dr);
-  note(dr, `for the ${driver} driver`);
+  const env = envLayer();
+  s = merge(s, env.patch);
+  for (const [k, name] of Object.entries(env.from)) sources[k] = `environment (${name})`;
+  const wb = workbenchLayer();
+  s = merge(s, wb);
+  note(wb, 'Workbench');
+  for (const sc of after) {
+    const p = marks.get(sc);
+    s = merge(s, p);
+    note(p, fromScope(sc));
+  }
   return { settings: s, sources };
+}
+
+/**
+ * The launch block as rows (the Workbench shows it between the master block and the tests): each
+ * setting's final value before any test changes it, the layer it came from, and every layer's own
+ * value in order (the overridden ones are those before the last).
+ */
+export function launchRows(root = process.cwd()): {
+  key: string;
+  value: unknown;
+  from: string;
+  layers: { layer: string; value: unknown }[];
+}[] {
+  const flat = (p: SettingsPatch): Record<string, unknown> => {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(p))
+      if (k === 'focus') for (const [j, r] of Object.entries(v as object)) out[`focus.${j}`] = r;
+      else out[k] = v;
+    return out;
+  };
+  const layers: [string, Record<string, unknown>][] = [
+    ['default', flat(SETTINGS_DEFAULTS as SettingsPatch)],
+    ['master', flat(masterSettings(root))],
+    ['environment', flat(envLayer().patch)],
+    ['Workbench', flat(workbenchLayer())],
+  ];
+  const keys = [...new Set(layers.flatMap(([, p]) => Object.keys(p)))];
+  return keys.map((key) => {
+    const has = layers.filter(([, p]) => key in p).map(([layer, p]) => ({ layer, value: p[key] }));
+    const last = has.at(-1)!;
+    return { key, value: last.value, from: last.layer, layers: has };
+  });
 }
 
 /** The settings in force here. */

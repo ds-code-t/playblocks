@@ -3,7 +3,7 @@
 // of the caller's except through `parent`. Each is a named step in the report, holds its own
 // values, and gives back a value its caller uses. A sentence runs one the same way:
 // run "Fill the name" with {{ {"name": "Grace"} }}.
-import { data, flow, pb } from 'playblocks';
+import { data, flow, pb, settingsWithSources } from 'playblocks';
 
 /** Fill the form: the innermost flow. */
 export const fillName = flow('Fill the name', async ({ name }) => {
@@ -49,3 +49,12 @@ export const greet = flow(
     test: true,
   },
 );
+
+/**
+ * The run block's toggles (Dan, 2026-12-04, locked): a flow brings its caller's settings by
+ * default ("without my settings" leaves them out); "as if nested" passes saved values too.
+ */
+export const readPause = flow('Read my pause', async () => ({
+  pause: settingsWithSources().settings.stepPause,
+  callerValue: data.get('onlyTheCaller') ?? null,
+}));

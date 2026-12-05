@@ -2,7 +2,7 @@
 // (no import needed), a path reaches any flow or test, a named set of defaults is picked by name,
 // and "passing the parent's map" hands the enclosing step's values (a repeat's row) to the call.
 import { expect } from '@playwright/test';
-import { log, pb, repeat, resolve, step, table, test } from 'playblocks';
+import { data, log, pb, repeat, resolve, settings, step, table, test } from 'playblocks';
 
 test('a plain name finds the flow in the flows folder, without importing it', async () => {
   await pb('navigate to the "Kitchen" Page');
@@ -100,4 +100,15 @@ test("a named step's record: status, runs, result, worked and error", async () =
   expect(resolve('{{Breaks.$passed}}')).toBe(false);
   expect(resolve('{{Breaks.$error.message}}')).toBe('on purpose');
   expect(resolve('{{Breaks.$runs}}')).toBe(1);
+});
+
+test('a flow brings the caller\'s settings; "without my settings" and "as if nested" change that', async () => {
+  settings({ stepPause: 7 });
+  data.set('onlyTheCaller', 'mine');
+  await pb('run "Read my pause"', { name: 'brought' });
+  expect(resolve('{{brought}}')).toEqual({ pause: 7, callerValue: null });
+  await pb('run "Read my pause" without my settings', { name: 'without' });
+  expect(resolve('{{without}}')).toEqual({ pause: 0, callerValue: null });
+  await pb('run "Read my pause" as if nested', { name: 'nested' });
+  expect(resolve('{{nested}}')).toEqual({ pause: 7, callerValue: 'mine' });
 });

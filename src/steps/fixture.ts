@@ -21,6 +21,7 @@ import { runAfterTest } from './pacing.ts';
 import { finishWatch, watchPage } from './watching.ts';
 import { finishRecording } from './recording.ts';
 import { finishAudits } from './auditblock.ts';
+import { runMasterBody } from './master.ts';
 
 export interface StepFixtures {
   /** Internal: remembers the browser so actors can open their own sessions. */
@@ -54,6 +55,8 @@ export const test = dataTest.extend<StepFixtures>({
   _pbActors: [
     async ({ browser }, use, info) => {
       registerBrowser(info, browser);
+      // The master block's body runs first, inside the master block: every test runs nested in it.
+      await runMasterBody(info);
       await use(undefined);
       // Background runs finish (and report a lost failure) before the browsers close.
       try {

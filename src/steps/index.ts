@@ -67,19 +67,24 @@ export {
   writeFrozen,
 } from './frozen.ts';
 export {
+  checkSettings,
   currentSettings,
   type FocusRule,
-  projectSettings,
+  envLayer,
+  LAUNCH_ENV,
+  launchRows,
+  masterSettings,
   SETTINGS_DEFAULTS,
-  SETTINGS_FILE,
   SETTINGS_HELP,
+  settingEnvName,
   type Settings,
   type SettingsPatch,
   settings,
   settingsWithSources,
   setSettings,
-  writeProjectSettings,
+  writeMasterSettings,
 } from './settings.ts';
+export { MASTER_FILE, type MasterBlock, master, runMasterBody } from './master.ts';
 export {
   always,
   guarded,

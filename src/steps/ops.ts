@@ -15,14 +15,15 @@ import { FUNCTION_DEFS } from './blocks.ts';
 import { STEP_DEFS } from './run.ts';
 import { loadActorFiles, loadSelectorFiles } from './session.ts';
 import {
-  projectSettings,
+  launchRows,
+  masterSettings,
   HOOK_MOMENTS,
   SETTINGS_DEFAULTS,
-  SETTINGS_FILE,
   SETTINGS_HELP,
   type SettingsPatch,
-  writeProjectSettings,
+  writeMasterSettings,
 } from './settings.ts';
+import { MASTER_FILE } from './master.ts';
 
 export const parseOp = defineOp({
   name: 'parse',
@@ -143,12 +144,13 @@ export const writeOp = defineOp({
 export const settingsShowOp = defineOp({
   name: 'settings.show',
   summary:
-    "PlayBlocks' default settings, the project's global settings, and help for each (the settings panel)",
+    "PlayBlocks' default settings, the master block's (the project's global settings, pb_settings/master.ts), the launch block's rows (each setting's value before any test, and the layer it came from: master, environment, Workbench), and help for each (the settings panel)",
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   run: (_i, ctx) => ({
     defaults: SETTINGS_DEFAULTS,
-    project: projectSettings(ctx.cwd),
-    file: SETTINGS_FILE,
+    project: masterSettings(ctx.cwd),
+    file: MASTER_FILE,
+    launch: launchRows(ctx.cwd),
     help: SETTINGS_HELP,
     // Hooks (Phase 56): the moments and the built-in items, each with its two flags.
     hooks: { moments: HOOK_MOMENTS, catalog: HOOK_CATALOG },
@@ -157,12 +159,12 @@ export const settingsShowOp = defineOp({
 
 export const settingsSetOp = defineOp({
   name: 'settings.set',
-  summary: `Write the project's global settings (${SETTINGS_FILE}); the whole map, as the panel shows it`,
+  summary: `Write the master block's settings (${MASTER_FILE}, its header; its body is kept); the whole map, as the panel shows it`,
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: { settings: { type: 'json', required: true, pos: 0 } },
   run: (i: { settings: SettingsPatch }, ctx) => {
-    writeProjectSettings(i.settings, ctx.cwd);
-    return { file: SETTINGS_FILE, project: projectSettings(ctx.cwd) };
+    const file = writeMasterSettings(i.settings, ctx.cwd);
+    return { file, project: masterSettings(ctx.cwd) };
   },
 });
 

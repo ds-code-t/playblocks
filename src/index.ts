@@ -30,6 +30,8 @@ export {
 export { type Category, registerCategory } from './describe/index.ts';
 // Keys by system: a project's own shortcuts, made like the built-in ones (2026-12-04).
 export { defineShortcut, type KeysBySystem, shortcutList } from './steps/index.ts';
+// The master block: the project's global settings (pb_settings/master.ts).
+export { type MasterBlock, master } from './steps/index.ts';
 export {
   actingAs,
   type ActorDef,
@@ -58,6 +60,7 @@ export {
   type Settings,
   type SettingsPatch,
   settings,
+  settingsWithSources,
   defineFunction,
   defineStep,
   onFailure,

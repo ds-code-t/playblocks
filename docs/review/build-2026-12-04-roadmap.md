@@ -13,6 +13,9 @@ regression once at the end.
 3. The dialog wait as a setting (`dialogWait`, 3000 ms).
 4. Keys by system: `Control` is Control everywhere, the built-in shortcuts, the key block.
 
+5. Settings architecture: the master block (`pb_settings/master.ts`), the launch block (environment
+   and Workbench layers), "bring my settings" and "as if nested" on flow runs.
+
 ## Judgment calls
 
 - **Op groups.** Eleven groups (page, sessions, sentences, running, records, dashboard, data,
@@ -45,3 +48,31 @@ regression once at the end.
   shrank. Saving the cache at exit costs Windows more than it saves; the lighter import stays.
 - **The Workbench's picker** asks `parse` for the raw shape (`raw: true`), since the default reply
   is now the readable one; CI caught it (`builder.e2e.ts`).
+- **The master block's file** is `pb_settings/master.ts`: `export default master(header, body?)`.
+  The header must be plain values (literals, lists and maps), so the Workbench and the settings op
+  read and write it without running it; a worked-out value belongs in the body. Writing the header
+  replaces the first argument's text and keeps everything else (the body, comments around it);
+  comments inside the header itself are not kept.
+- **The body** runs once per test, before the test's steps, inside a "master block" scope that is
+  the test scope's parent. It is given `{ system: { os } }`. Values it saves are read in the test like
+  values from a parent block. It runs in plain Playwright runs, sandboxes and Workbench runs alike;
+  it does not run for the Workbench's live steps on a session (they read the header only).
+- **Flows** hang from the test's master block scope (they used to hang from the worker), so the
+  master block's body values reach them; `bringSettings` makes the caller's scope chain the flow's
+  settings chain (`Scope.settingsParent`) without letting values through.
+- **Environment variables** are one per setting, `PLAYBLOCKS_` plus the name in upper snake case
+  (`dialogWait` → `PLAYBLOCKS_DIALOG_WAIT`, `focus.normal` → `PLAYBLOCKS_FOCUS_NORMAL`); numbers,
+  true/false and JSON maps are read as such. A bad value is `E_CONFIG` naming the variable.
+  `PLAYBLOCKS_DIAGNOSIS` keeps its name. `PLAYBLOCKS_PACE` is gone: the pace is `stepPause`
+  (`PLAYBLOCKS_STEP_PAUSE`, or the Workbench's own choice).
+- **The Workbench's layer** lives in the hub while the Workbench runs (no file), and the `test` op
+  adds it to every Workbench run: settings through `PLAYBLOCKS_LAUNCH`, and projects, headed, base
+  URL and workers as the run's options unless the call gives its own. It is lost when the
+  Workbench stops.
+- **Order of layers**: defaults, the master block's header, the master block's body, the
+  environment, the Workbench, then the test, flows, blocks and steps. A value set on a test or step
+  beats the launch block, as a pin would; there is no second kind of pin.
+- **Sources** read `master`, `environment (PLAYBLOCKS_X)`, `Workbench`, or the scope as before.
+- **`settingsWithSources`** is now public: tests use it to check where a value came from.
+- **The sentence forms** for the run block's toggles: `run "X" without my settings` and
+  `run "X" as if nested`, after the other options.

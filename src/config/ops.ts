@@ -1,6 +1,7 @@
 import { availableParallelism, freemem, loadavg, platform, totalmem } from 'node:os';
 import { defineOp, type OpDef } from '../registry/index.ts';
 import { findProjectConfig, loadProject, showConfig } from './project.ts';
+import { workbenchLaunch } from './launch.ts';
 import { runTests } from './runner.ts';
 import { runSuite, suiteDefinition, suiteGrep, suiteNames } from './suite.ts';
 
@@ -31,7 +32,6 @@ export const testRun = defineOp({
       desc: 'only these rows of table-driven tests, counted from 1: "1 2 5 7-11" (sets PLAYBLOCKS_ROWS)',
     },
     baseUrl: { type: 'string', desc: "a base URL of one's own for this run (sets PLAYBLOCKS_BASE_URL)" },
-    pace: { type: 'number', desc: 'a pause between steps for this run, in ms (sets PLAYBLOCKS_PACE)' },
     breakpoints: {
       type: 'string',
       desc: 'Workbench runs: steps to stop before, as JSON [{"sentence": "...", "test": "..."}] (sets PLAYBLOCKS_BREAKPOINTS)',
@@ -52,23 +52,32 @@ export const testRun = defineOp({
       rows?: string;
       breakpoints?: string;
       baseUrl?: string;
-      pace?: number;
       workbench?: boolean;
     },
     ctx,
   ) {
-    const { rows, breakpoints, baseUrl, pace, workbench, ...rest } = i;
+    const { rows, breakpoints, baseUrl, workbench, ...rest } = i;
     // Every run the Workbench starts is a Workbench run (Dan, 2026-12-03); a plain CLI or CI run is not.
     const wb = workbench ?? (ctx.surface === 'gui' || ctx.surface === 'gui-human');
+    // A Workbench run's launch block ends with the person's own choices (2026-12-04, locked); what
+    // the call gives itself still wins.
+    const own = wb ? workbenchLaunch(ctx.cwd) : {};
+    const base = baseUrl ?? own.baseUrl;
     return runTests(
       ctx.cwd,
-      { ...rest, stream: i.stream ?? (ctx.surface === 'agent' && !!process.stdout.isTTY) },
+      {
+        ...rest,
+        ...(rest.project === undefined && own.projects?.length ? { project: own.projects.join(',') } : {}),
+        ...(rest.headed === undefined && own.headed ? { headed: true } : {}),
+        ...(rest.workers === undefined && own.workers ? { workers: own.workers } : {}),
+        stream: i.stream ?? (ctx.surface === 'agent' && !!process.stdout.isTTY),
+      },
       {
         ...process.env,
         ...(rows ? { PLAYBLOCKS_ROWS: rows } : {}),
         ...(breakpoints ? { PLAYBLOCKS_BREAKPOINTS: breakpoints } : {}),
-        ...(baseUrl ? { PLAYBLOCKS_BASE_URL: baseUrl } : {}),
-        ...(pace ? { PLAYBLOCKS_PACE: String(pace) } : {}),
+        ...(base ? { PLAYBLOCKS_BASE_URL: base } : {}),
+        ...(own.settings ? { PLAYBLOCKS_LAUNCH: JSON.stringify(own.settings) } : {}),
         ...(wb ? { PLAYBLOCKS_RUN_KIND: 'workbench' } : {}),
       },
     );

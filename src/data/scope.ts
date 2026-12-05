@@ -30,6 +30,12 @@ export class Scope {
   readonly parent?: Scope;
   readonly values = new Map<string, unknown>();
   /**
+   * Where settings, hooks and triggers come from when that is not the parent (2026-12-04, locked):
+   * a flow run with "bring my settings" (on by default) takes its caller's, while its values stay
+   * sealed (its parent is the master block, not the caller).
+   */
+  settingsParent?: Scope;
+  /**
    * Every value saved to each top-level name, oldest first (data-model decision 9): a call or a
    * loop that saves several times loses nothing. A plain read gives the latest.
    */

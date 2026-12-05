@@ -9,4 +9,4 @@
 - Results: every run writes `playblocks-results/<launch>/<test>/` (record.json, the spec as it ran, attachments, diagnosis). `records_list`, `records_open <id>`, `records_rerun <id>` (at the recorded commit), `records_branch`.
 - The failure recording (off by default): `PLAYBLOCKS_DIAGNOSIS=light|full` for one run, or `settings({ diagnosis: 'full' })` on a test or block. Switch it on only to chase a failure that is hard to reproduce.
 - Setup and health of the tools: `doctor` (Node, Playwright, a browser, a writable folder); `host_stop` stops the hub (the Workbench or the session host) gracefully.
-- Your own Workbench preferences (headed, base URL, pace, which Playwright projects): `prefs_get`, `prefs_set`; they are never committed.
+- The launch block, between the master block (`pb_settings/master.ts`) and every test, never in a file: `PLAYBLOCKS_` variables set any setting for one run (`PLAYBLOCKS_DIALOG_WAIT=5000`, `PLAYBLOCKS_DIAGNOSIS=full`), and a person's own choices for Workbench runs (headed, base URL, pace, which Playwright projects): `launch_show` gives each setting with the layer it comes from, `launch_set` changes the Workbench's own layer.

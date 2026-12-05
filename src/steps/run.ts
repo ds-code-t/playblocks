@@ -2589,6 +2589,13 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       // call's own map (Dan, 2026-12-03, locked).
       if (a.passParent) input = { ...parentMap(ctx.caller), ...((input as Record<string, unknown>) ?? {}) };
       const set = a.set !== undefined ? text(a.set) : undefined;
+      // The run block's toggles: bring my settings (on by default), run as if nested.
+      const how =
+        a.callSettings === 'without'
+          ? { bringSettings: false }
+          : a.callSettings === 'nested'
+            ? { asIfNested: true }
+            : {};
       // A plain name looks in the flows folder; a path reaches any flow or test (Dan, 2026-12-03).
       if (isPathRef(key)) {
         const t = await pathTarget(key);
@@ -2605,19 +2612,19 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         }
         const f = t.flow;
         if (a.background) {
-          inBackground(key, () => f(input as Record<string, unknown> | undefined, set));
+          inBackground(key, () => f(input as Record<string, unknown> | undefined, set, how));
           return undefined;
         }
-        return f(input as Record<string, unknown> | undefined, set);
+        return f(input as Record<string, unknown> | undefined, set, how);
       }
       if (!flowNamed(key)) await loadFlows();
       const c = flowNamed(key);
       if (c && a.background) {
         // Start it and move straight on; its record is live ({{Name.$status}}).
-        inBackground(key, () => c(input as Record<string, unknown> | undefined, set));
+        inBackground(key, () => c(input as Record<string, unknown> | undefined, set, how));
         return undefined;
       }
-      if (c) return c(input as Record<string, unknown> | undefined, set);
+      if (c) return c(input as Record<string, unknown> | undefined, set, how);
       if (set !== undefined)
         throw new PbError('E_NOT_FOUND', `no flow called "${key}" (a set of defaults belongs to a flow)`, {
           candidates: flowNames().slice(0, 20),

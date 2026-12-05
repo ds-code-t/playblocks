@@ -1311,6 +1311,9 @@
     ['focus.chained', 'Chained joiner drops focus', ['never', 'text', 'any']],
     ['diagnosis', 'Failure recording (saved when a test fails)', ['off', 'light', 'full']],
     ['audit', 'Audit this block (Workbench runs only)', ['on', 'off']],
+    ['dialogWait', 'How long "accept the next Dialog" waits for a desktop dialog, ms', 'number'],
+    // Every setting is a row here, with no exceptions (Dan, 2026-12-04 16:22); advanced ones last.
+    ['liveCache', 'Advanced: how long a live value ($BROWSER …) is kept, ms', 'number'],
   ];
   const AUDIT_CATS = ['performance', 'accessibility', 'best-practices', 'seo'];
   // Hooks (Phase 56): before and after each phrase and each step, items by name. Each item says
@@ -1363,7 +1366,11 @@
     if (b.type === 'pb_test') return 'the test';
     return 'this step';
   }
-  /** What a block inherits: defaults, project, then each enclosing block with settings, outermost first. */
+  /**
+   * What a block inherits: defaults, the master block, the launch block (the environment's
+   * PLAYBLOCKS_ variables, then your own Workbench choices), then each enclosing block with
+   * settings, outermost first.
+   */
   async function inherited(block) {
     const [info] = await call('settings.show');
     const out = {};
@@ -1372,7 +1379,10 @@
       const d = getPath(info.defaults, k);
       if (d !== undefined) [out[k], from[k]] = [d, 'default'];
       const p = getPath(info.project, k);
-      if (p !== undefined) [out[k], from[k]] = [p, 'project'];
+      if (p !== undefined) [out[k], from[k]] = [p, 'master'];
+      const row = info.launch?.find((r) => r.key === k);
+      if (block && row && (row.from === 'environment' || row.from === 'Workbench'))
+        [out[k], from[k]] = [row.value, row.from];
     }
     const chain = [];
     for (let x = block?.getSurroundParent(); x; x = x.getSurroundParent()) chain.unshift(x);
@@ -1386,7 +1396,7 @@
     noteHooks(info.defaults.hooks, 'default');
     if (block) {
       hooks = mergeHooksJs(hooks, info.project?.hooks);
-      noteHooks(info.project?.hooks, 'project');
+      noteHooks(info.project?.hooks, 'master');
     }
     for (const x of chain) {
       const st = window.pbBlocks.getData(x).settings;
@@ -1415,10 +1425,10 @@
     );
     if (!block)
       for (const [k] of SETTING_ROWS)
-        if (from[k] === 'project') [values[k], from[k]] = [getPath(info.defaults, k), 'default'];
+        if (from[k] === 'master') [values[k], from[k]] = [getPath(info.defaults, k), 'default'];
     $('#settings-title').textContent = block
       ? `Settings for ${blockTitle(block)}`
-      : `Project settings (${info.file})`;
+      : `The master block's settings (${info.file})`;
     const help = (k) => info.help[k] ?? '';
     const redraw = () =>
       draw(
@@ -2596,19 +2606,11 @@
       // Rows to run (Dan, 2026-12-03, locked): only those rows of table-driven tests.
       const rows = $('#run-rows').value.trim();
       const bps = breakList();
-      // Your own preferences (Profiles): which Playwright projects, headed, base URL, pace.
-      let prefs = {};
-      try {
-        [prefs] = await call('prefs.get');
-      } catch {}
+      // Your own choices (the launch block's Workbench layer) are added by the run itself.
       const [r] = await call('test', {
         files: [state.file],
         stream: false,
         workbench: true,
-        ...(prefs?.projects?.length ? { project: prefs.projects.join(',') } : {}),
-        ...(prefs?.headed ? { headed: true } : {}),
-        ...(prefs?.baseUrl ? { baseUrl: prefs.baseUrl } : {}),
-        ...(prefs?.pace ? { pace: prefs.pace } : {}),
         ...(rows ? { rows } : {}),
         ...(bps.length ? { breakpoints: JSON.stringify(bps) } : {}),
       });
@@ -2658,13 +2660,14 @@
   // ---- profiles (Dan, 2026-12-03, locked): the config's Playwright projects, and your own preferences ----
   async function openProfiles() {
     let list = { projects: [] };
-    let prefs = {};
+    let launch = { rows: [], own: {} };
     try {
       [list] = await call('projects.list');
-      [prefs] = await call('prefs.get');
+      [launch] = await call('launch.show');
     } catch (e) {
       return status(e.message, true);
     }
+    const prefs = { ...launch.own, pace: launch.own.settings?.stepPause };
     const picked = new Set(prefs.projects ?? []);
     const cell = (v) =>
       v === undefined
@@ -2686,7 +2689,24 @@
           )}</tbody></table><p class="muted">None ticked: every project runs, as the config says.</p>`
           : html`<p class="muted">The config (${list.config ?? 'none'}) has no projects: one default profile (${list.defaults?.browser ?? 'chromium'}${list.defaults?.baseURL ? `, ${list.defaults.baseURL}` : ''}). Add projects to playwright.config.ts to have several.</p>`
       }
-      <fieldset><legend>Your own, for Workbench runs</legend>
+      <fieldset><legend>The launch block: each setting for the next Workbench run, and where it comes from</legend>
+        <table class="launch"><tbody>${launch.rows
+          .filter((r) => r.from !== 'default')
+          .map(
+            (
+              r,
+            ) => html`<tr data-launch=${r.key}><td>${r.key}</td><td><b>${typeof r.value === 'object' ? JSON.stringify(r.value) : String(r.value)}</b></td>
+              <td><span class=${`tag from-${r.from}`}>${r.from}</span></td>
+              <td class="muted">${r.layers
+                .slice(0, -1)
+                .map(
+                  (l) =>
+                    html`<s>${l.layer}: ${typeof l.value === 'object' ? JSON.stringify(l.value) : String(l.value)}</s> `,
+                )}</td></tr>`,
+          )}</tbody></table>
+        ${launch.rows.some((r) => r.from !== 'default') ? '' : html`<p class="muted">Every setting has its default value.</p>`}
+      </fieldset>
+      <fieldset><legend>Your own, for Workbench runs (the launch block's last layer; never saved to a file)</legend>
         <label><input type="checkbox" id="pref-headed" ?checked=${!!prefs.headed}> Show the browser (headed)</label>
         <label>Base URL <input id="pref-base" placeholder="the config's" .value=${prefs.baseUrl ?? ''}></label>
         <label>Pace between steps <input id="pref-pace" type="number" min="0" style="width:6rem" .value=${String(prefs.pace ?? 0)}> ms</label>
@@ -2698,13 +2718,17 @@
     dlg.onclose = async () => {
       if (dlg.returnValue !== 'ok') return;
       try {
-        await call('prefs.set', {
+        const pace = Number($('#pref-pace').value) || 0;
+        const settings = { ...(launch.own.settings ?? {}) };
+        if (pace) settings.stepPause = pace;
+        else delete settings.stepPause;
+        await call('launch.set', {
           projects: [...document.querySelectorAll('.profile-pick:checked')].map((x) => x.dataset.name),
           headed: $('#pref-headed').checked,
           baseUrl: $('#pref-base').value.trim(),
-          pace: Number($('#pref-pace').value) || 0,
+          settings,
         });
-        status('Your preferences are saved; Workbench runs use them.');
+        status('Your choices are in the launch block; Workbench runs use them.');
       } catch (e) {
         status(e.message, true);
       }

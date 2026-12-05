@@ -285,6 +285,12 @@ export interface StepAction {
   set?: string;
   /** run ... passing the parent's map: the values of the step it is nested in go in too. */
   passParent?: boolean;
+  /**
+   * The run block's toggles (Dan, voice, 2026-12-04 16:16, locked): "without my settings" (the
+   * caller's settings, hooks and triggers stay out; they come in by default), "as if nested"
+   * (everything passes, saved values included).
+   */
+  callSettings?: 'without' | 'nested';
   /** For custom steps: the regex groups. */
   args?: string[];
   custom?: string;
@@ -2007,7 +2013,7 @@ function parseAction(raw: string): StepAction {
   // input; "and" adds the map after a set.
   if (
     (m = new RegExp(
-      `^run\\s+${QV}(?:\\s+with\\s+${QV})?(?:\\s+and\\s+${QV})?(\\s+passing\\s+the\\s+parent'?s\\s+map)?(\\s+in\\s+the\\s+background)?$`,
+      `^run\\s+${QV}(?:\\s+with\\s+${QV})?(?:\\s+and\\s+${QV})?(\\s+passing\\s+the\\s+parent'?s\\s+map)?(\\s+in\\s+the\\s+background)?(\\s+without\\s+my\\s+settings|\\s+as\\s+if\\s+nested)?$`,
       'i',
     ).exec(s))
   ) {
@@ -2024,6 +2030,7 @@ function parseAction(raw: string): StepAction {
       ...(input !== undefined ? { input } : {}),
       ...(m[10] ? { passParent: true } : {}),
       ...(m[11] ? { background: true } : {}),
+      ...(m[12] ? { callSettings: /nested/i.test(m[12]) ? ('nested' as const) : ('without' as const) } : {}),
     };
   }
   if (
@@ -2607,7 +2614,13 @@ export function writeAction(a: StepAction): string {
           return `when the test ends, run ${V(a.value)}${a.input !== undefined ? ` with ${V(a.input)}` : ''}`;
         return `run ${V(a.value)}${a.set !== undefined ? ` with ${V(a.set)}` : ''}${
           a.input !== undefined ? ` ${a.set !== undefined ? 'and' : 'with'} ${V(a.input)}` : ''
-        }${a.passParent ? " passing the parent's map" : ''}${a.background ? ' in the background' : ''}`;
+        }${a.passParent ? " passing the parent's map" : ''}${a.background ? ' in the background' : ''}${
+          a.callSettings === 'without'
+            ? ' without my settings'
+            : a.callSettings === 'nested'
+              ? ' as if nested'
+              : ''
+        }`;
       case 'assert':
         if (a.chain)
           return `${a.check} ${writeParenList(
@@ -3099,6 +3112,8 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'assert', example: 'ensure the Dialog says "Saved"' },
   { verb: 'run', example: 'run "Sign in" with "{{users.admin}}"' },
   { verb: 'run', example: 'run "Upload" in the background' },
+  { verb: 'run', example: 'run "Greet" without my settings' },
+  { verb: 'run', example: 'run "Greet" as if nested' },
   { verb: 'run', example: 'when the test ends, run "Delete the order" with "{{order}}"' },
   { verb: 'wait', example: 'wait until the "Upload" step has finished' },
   { verb: 'wait', example: 'wait up to 2 minutes until the "Report" step has passed' },

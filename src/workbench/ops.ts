@@ -26,7 +26,11 @@ import {
   type StepAction,
   VERB_RESULT,
   writeSentence,
+  checkSettings,
+  LAUNCH_ENV,
+  launchRows,
 } from '../steps/index.ts';
+import { setWorkbenchLaunch, type WorkbenchLaunch, workbenchLaunch } from '../config/index.ts';
 import { checkTemplate } from '../template/index.ts';
 import { RESULTS_DIR, type RunRecord } from '../records/index.ts';
 
@@ -534,56 +538,47 @@ export const runsAttachment = defineOp({
   },
 });
 
-// ---------- personal preferences (Dan, 2026-12-03, locked): Workbench runs only, never committed ----------
+// ---------- the launch block (Dan, voice, 2026-12-04 16:23 to 16:33, locked) ----------
+// It replaces the personal preferences file (.playblocks/prefs.json): the person's own choices are
+// the launch block's Workbench layer, kept while the Workbench runs and never saved to a file.
 
-interface Prefs {
-  projects?: string[];
-  headed?: boolean;
-  baseUrl?: string;
-  pace?: number;
-}
-const prefsFile = (cwd: string) => join(cwd, '.playblocks', 'prefs.json');
-
-function readPrefs(cwd: string): Prefs {
-  try {
-    return JSON.parse(readFileSync(prefsFile(cwd), 'utf8')) as Prefs;
-  } catch {
-    return {};
-  }
-}
-
-export const prefsGet = defineOp({
-  name: 'prefs.get',
+export const launchShow = defineOp({
+  name: 'launch.show',
   summary:
-    'Your own Workbench preferences (.playblocks/prefs.json, not committed): projects to run, headed, base URL, pace',
+    "The launch block: each setting's value for the next Workbench run with the layer it comes from (master, environment, Workbench) and every layer underneath, plus your own choices for Workbench runs (projects, headed, base URL, workers)",
   tags: SPEC_READ,
   params: {},
   run(_i: Record<string, never>, ctx) {
-    return readPrefs(ctx.cwd);
+    const own = workbenchLaunch(ctx.cwd);
+    const env = { ...process.env, ...(own.settings ? { [LAUNCH_ENV]: JSON.stringify(own.settings) } : {}) };
+    const keep = process.env[LAUNCH_ENV];
+    // The rows read the environment as a run would see it.
+    process.env[LAUNCH_ENV] = env[LAUNCH_ENV] ?? '';
+    try {
+      return { rows: launchRows(ctx.cwd), own };
+    } finally {
+      if (keep === undefined) delete process.env[LAUNCH_ENV];
+      else process.env[LAUNCH_ENV] = keep;
+    }
   },
 });
 
-export const prefsSet = defineOp({
-  name: 'prefs.set',
-  summary: 'Change your own Workbench preferences; they apply to Workbench runs only',
+export const launchSet = defineOp({
+  name: 'launch.set',
+  summary:
+    "Change your own choices for Workbench runs (the launch block's Workbench layer, never saved to a file): projects, headed, base URL, workers, and settings such as the pace between steps (stepPause)",
   tags: SPEC_WRITE,
   params: {
     projects: { type: 'strings', desc: 'Playwright projects to run (empty: as the config says)' },
     headed: { type: 'boolean' },
     baseUrl: { type: 'string', desc: "your own base URL (empty: the config's)" },
-    pace: { type: 'number', desc: 'a pause between steps, in ms (0: none)' },
+    workers: { type: 'number' },
+    settings: { type: 'json', desc: 'PlayBlocks settings for Workbench runs, e.g. {"stepPause": 300}' },
   },
-  run(i: Prefs, ctx) {
-    const next: Prefs = { ...readPrefs(ctx.cwd), ...i };
-    if (!next.projects?.length) delete next.projects;
-    if (!next.baseUrl) delete next.baseUrl;
-    if (!next.pace) delete next.pace;
-    if (!next.headed) delete next.headed;
-    mkdirSync(dirname(prefsFile(ctx.cwd)), { recursive: true });
-    const gi = join(ctx.cwd, '.playblocks', '.gitignore');
-    if (!existsSync(gi)) writeFileSync(gi, '*\n');
-    writeFileSync(prefsFile(ctx.cwd), `${JSON.stringify(next, null, 1)}\n`);
-    return next;
+  run(i: WorkbenchLaunch, ctx) {
+    const next = { ...workbenchLaunch(ctx.cwd), ...i };
+    if (next.settings) checkSettings(next.settings, 'your Workbench choices');
+    return setWorkbenchLaunch(ctx.cwd, next);
   },
 });
 
@@ -2003,8 +1998,8 @@ export const ops: OpDef[] = [
   makeValues,
   reservedList,
   fieldsSuggest,
-  prefsGet,
-  prefsSet,
+  launchShow,
+  launchSet,
   frozenSteps,
   frozenPage,
   frozenAccept,

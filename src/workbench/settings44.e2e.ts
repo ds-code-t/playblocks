@@ -1,5 +1,5 @@
-// Phase 44: the settings panel. The project's settings from the toolbar (written to
-// playblocks.settings.yaml); a block's own settings from its menu, with inherited values shown
+// Phase 44: the settings panel. The project's settings from the toolbar (written to the master
+// block, pb_settings/master.ts, since 2026-12-04); a block's own settings from its menu, with inherited values shown
 // faintly and where they come from; the log block's type.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -55,16 +55,16 @@ test('the settings panel: project and block settings, inherited values and their
   await page.fill('[data-setting="phrasePause"]', '120');
   await page.click('#settings-ok');
   await page.waitForFunction(() =>
-    /^Saved playblocks\.settings\.yaml/.test(document.querySelector('#status')!.textContent ?? ''),
+    /^Saved pb_settings\/master\.ts/.test(document.querySelector('#status')!.textContent ?? ''),
   );
-  assert.match(readFileSync(join(dir, 'playblocks.settings.yaml'), 'utf8'), /phrasePause: 120/);
+  assert.match(readFileSync(join(dir, 'pb_settings', 'master.ts'), 'utf8'), /phrasePause: 120,/);
 
   // The step inside the container inherits from the project and from the container.
   await run(page, `window.pbEditSettings(${all}.find((x) => x.type === 'pb_phrase'));`);
   await page.waitForSelector('#settings-dialog[open]');
   assert.match(
     (await page.getAttribute('[data-setting="phrasePause"]', 'placeholder')) ?? '',
-    /^120 \(project\)$/,
+    /^120 \(master\)$/,
   );
   assert.match(
     (await page.getAttribute('[data-setting="stepPause"]', 'placeholder')) ?? '',

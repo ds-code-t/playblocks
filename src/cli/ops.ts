@@ -88,7 +88,7 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
       'init',
       'config',
       'settings',
-      'prefs',
+      'launch',
       'doctor',
       'machine',
       'projects',

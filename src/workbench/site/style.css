@@ -1149,3 +1149,24 @@ table.profiles td {
 .audit-menu label {
   margin-right: 10px;
 }
+
+/* The launch block's rows (2026-12-04): a setting's value, the layer it came from, the ones under it. */
+table.launch td {
+  padding: 2px 8px;
+}
+table.launch .tag {
+  font-size: 11px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: #3d4659;
+  color: #fff;
+}
+table.launch .tag.from-environment {
+  background: #7a5a12;
+}
+table.launch .tag.from-Workbench {
+  background: #b3741c;
+}
+table.launch .tag.from-master {
+  background: #3d4659;
+}

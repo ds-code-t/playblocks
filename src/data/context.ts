@@ -55,11 +55,25 @@ function currentTestInfo(): TestInfo | undefined {
   }
 }
 
+/**
+ * The master block (2026-12-04, locked): every test runs as if nested inside it. The step library
+ * gives each test a master block scope, which becomes the parent of the test's own scope.
+ */
+let masterScopeOf: ((info: TestInfo) => Scope | undefined) | undefined;
+export function useMasterScope(fn: (info: TestInfo) => Scope | undefined): void {
+  masterScopeOf = fn;
+}
+
+/** Run fn with scope as the current scope (the master block's body runs in its own scope). */
+export function runInScope<T>(scope: Scope, fn: () => T): T {
+  return als.run(scope, fn);
+}
+
 export function getTestScope(info: TestInfo | undefined = currentTestInfo()): Scope | undefined {
   if (!info) return undefined;
   let s = testScopes.get(info);
   if (!s) {
-    s = new Scope('test', info.title, getWorkerScope());
+    s = new Scope('test', info.title, masterScopeOf?.(info) ?? getWorkerScope());
     testScopes.set(info, s);
     // Keyed tables defined at the top of the test's file are readable by key in its tests.
     for (const [k, v] of fileTables.get(info.file) ?? []) s.values.set(k, v);
@@ -394,7 +408,18 @@ export interface FlowParent {
   readonly name: string;
 }
 
-export type Flow<R> = ((input?: FlowInput, set?: string) => Promise<R>) & {
+/**
+ * The run block's two toggles (Dan, voice, 2026-12-04 16:16, locked). bringSettings (on by
+ * default): the caller's settings, hooks and triggers reach the flow; its values stay sealed.
+ * asIfNested (off by default, tucked away): everything passes, saved values included, exactly as if
+ * the flow were a block nested in the caller.
+ */
+export interface FlowCallOptions {
+  bringSettings?: boolean;
+  asIfNested?: boolean;
+}
+
+export type Flow<R> = ((input?: FlowInput, set?: string, call?: FlowCallOptions) => Promise<R>) & {
   flowName: string;
   kind?: string;
   tags?: string[];
@@ -450,7 +475,7 @@ export function flow<R>(
   const opts = ((typeof fnOrOpts === 'function' ? maybeFn : fnOrOpts) ?? {}) as FlowOptions;
   const defaults = { ...(opts.defaults ?? {}) };
   const sets = { ...(opts.sets ?? {}) };
-  const run = async (input: FlowInput = {}, set?: string) => {
+  const run = async (input: FlowInput = {}, set?: string, call: FlowCallOptions = {}) => {
     if (input === null || typeof input !== 'object' || Array.isArray(input))
       throw new PbError('E_INPUT', `flow "${name}" takes a map of named values`, {
         fix: `${name}({ name: 'Ada' }), or in a sentence: run "${name}" with {{ {"name": "Ada"} }}`,
@@ -469,7 +494,14 @@ export function flow<R>(
       );
     const chosen = set ?? setNames[0];
     const caller = currentScope();
-    const sealed = new Scope('step', name, getWorkerScope());
+    // Sealed: the flow hangs from the master block (every test and flow runs inside it), not from
+    // the caller, unless it runs as if nested.
+    const sealed = new Scope(
+      'step',
+      name,
+      call.asIfNested ? caller : (getTestScope()?.parent ?? getWorkerScope()),
+    );
+    if (call.bringSettings !== false && !call.asIfNested) sealed.settingsParent = caller;
     const values: Record<string, unknown> = { ...defaults, ...(chosen ? sets[chosen] : {}) };
     for (const [k, v] of Object.entries(input)) if (k !== 'page' && v !== undefined) values[k] = v;
     for (const [k, v] of Object.entries(values)) sealed.set(k, v);

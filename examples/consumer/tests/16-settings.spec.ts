@@ -2,7 +2,7 @@
 // flow, any block with steps inside, and a single step; the nearest one wins. Also the screenshot
 // phrase and the log block's type.
 import { expect } from '@playwright/test';
-import { log, pb, settings, test } from 'playblocks';
+import { log, pb, settings, settingsWithSources, test } from 'playblocks';
 
 test.beforeEach(async () => {
   await pb('navigate to the "Kitchen" Page');
@@ -66,4 +66,14 @@ test('wait time: a step can wait less', async () => {
   const t0 = Date.now();
   await expect(pb('click the "Never shown" Button', { settings: { waitTime: 400 } })).rejects.toThrow();
   expect(Date.now() - t0).toBeLessThan(5000);
+});
+
+test('the master block (pb_settings/master.ts): its header and body reach every test', async () => {
+  const { settings: s, sources } = settingsWithSources();
+  const os = process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'mac' : 'linux';
+  // The body's condition: 5 s on Windows only; elsewhere the header's 3 s.
+  expect(s.dialogWait).toBe(os === 'windows' ? 5000 : 3000);
+  expect(sources.dialogWait).toBe('master');
+  // A value the body saved is read like one from a parent block.
+  await pb(`ensure "{{masterSystem}}" is "${os}"`);
 });
