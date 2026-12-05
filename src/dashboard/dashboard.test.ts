@@ -133,3 +133,26 @@ test('the static server serves nested files and the index', async (t) => {
   assert.equal(await (await fetch(`${base}/vendor/lit.js`)).text(), 'lit');
   assert.equal((await fetch(`${base}/..%2F..%2Fetc%2Fpasswd`)).status, 404);
 });
+
+test('dashboard build with no runs yet: one fixed folder in .playblocks, its page path given', async (t) => {
+  const { buildOp, DASHBOARD_DIR } = await import('./ops.ts');
+  const cwd = tempDir(t, 'pb-dash-');
+  const err = process.stderr.write;
+  let said = '';
+  process.stderr.write = ((s: string) => {
+    said += s;
+    return true;
+  }) as typeof process.stderr.write;
+  let r: { out: string; page: string; runs: number };
+  try {
+    r = (await buildOp.run({ out: DASHBOARD_DIR }, { cwd } as never)) as typeof r;
+  } finally {
+    process.stderr.write = err;
+  }
+  assert.equal(r.out, join('.playblocks', 'dashboard'));
+  assert.equal(r.runs, 0);
+  assert.equal(r.page, join(cwd, '.playblocks', 'dashboard', 'index.html'));
+  assert.ok(readdirSync(join(cwd, '.playblocks', 'dashboard')).includes('index.html'));
+  assert.match(said, /PlayBlocks dashboard: .*index\.html \(no runs yet\)/);
+  assert.match(readFileSync(join(import.meta.dirname, 'site', 'app.js'), 'utf8'), /No runs yet/);
+});

@@ -218,6 +218,24 @@ export function uncovered(rows: CoverageRow[]): CoverageRow[] {
   return rows.filter((r) => !tested(r) && !r.excused);
 }
 
+/**
+ * The strict full-coverage check (Dan, voice, 17:35, locked): run only when asked, never on every
+ * build. Every sentence form and every setting needs a test in the demo project (written as a user
+ * would) and one through the Workbench; every operation needs one through the Workbench, the agent
+ * tools or MCP (operations are not something a demo test calls). An excuse still counts.
+ */
+export function strictGaps(rows: CoverageRow[]): { kind: string; name: string; missing: string[] }[] {
+  return rows
+    .filter((r) => !r.excused)
+    .map((r) => {
+      const missing: string[] = [];
+      if (r.kind !== 'op' && !r.where.consumer.length) missing.push('consumer');
+      if (!r.where.workbench.length) missing.push('workbench');
+      return { kind: r.kind, name: r.name, missing };
+    })
+    .filter((g) => g.missing.length);
+}
+
 export const coverageOp = defineOp({
   name: 'coverage',
   summary:
@@ -226,10 +244,15 @@ export const coverageOp = defineOp({
   params: {
     write: { type: 'boolean', desc: 'write docs/regression/coverage.md' },
     missing: { type: 'boolean', desc: 'only the features with no test' },
+    strict: {
+      type: 'boolean',
+      desc: 'the full-coverage check, run on request: features without a test in the demo project and through the Workbench',
+    },
   },
-  async run(i: { write?: boolean; missing?: boolean }, ctx) {
+  async run(i: { write?: boolean; missing?: boolean; strict?: boolean }, ctx) {
     const root = ctx.cwd;
     const rows = await coverageMap(root);
+    if (i.strict) return strictGaps(rows);
     if (i.write) writeFileSync(join(root, 'docs', 'regression', 'coverage.md'), coverageMarkdown(rows));
     const show = i.missing ? uncovered(rows) : rows;
     return show.map((r) => ({

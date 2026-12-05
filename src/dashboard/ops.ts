@@ -7,16 +7,23 @@ import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import { overlapOp, queryOp, stepsOp, xrefOp } from './query.ts';
 import { buildSite, serveDashboard } from './site.ts';
 
+/** Where the static dashboard is built and served from, inside the project. */
+export const DASHBOARD_DIR = '.playblocks/dashboard';
+
 const tags = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' } as const;
 
 export const buildOp = defineOp({
   name: 'dashboard.build',
   summary: 'Build the static dashboard (app plus index.db) from run records',
   tags,
-  params: { out: { type: 'string', default: 'playblocks-dashboard', desc: 'output folder' } },
+  // One fixed folder inside .playblocks, its path always given (field trial 2026-12-04; Dan, voice,
+  // 17:41, locked). With no runs yet it is still built, and says so.
+  params: { out: { type: 'string', default: DASHBOARD_DIR, desc: 'output folder' } },
   async run(i: { out: string }, ctx) {
     const r = await buildSite(resultsDir(ctx.cwd), resolve(ctx.cwd, i.out));
-    return { ...r, out: relative(ctx.cwd, r.out) || '.', file: relative(ctx.cwd, r.file) };
+    const page = join(r.out, 'index.html');
+    process.stderr.write(`PlayBlocks dashboard: ${page}${r.runs ? '' : ' (no runs yet)'}\n`);
+    return { ...r, out: relative(ctx.cwd, r.out) || '.', file: relative(ctx.cwd, r.file), page };
   },
 });
 
@@ -43,7 +50,7 @@ export const serveOp = defineOp({
   tags: { ...tags, on: ['cli'] },
   params: {
     port: { type: 'number', default: 4173 },
-    out: { type: 'string', default: '.playblocks/dashboard-static' },
+    out: { type: 'string', default: DASHBOARD_DIR },
   },
   async run(i: { port: number; out: string }, ctx) {
     const d = await serveDashboard({

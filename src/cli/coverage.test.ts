@@ -4,7 +4,15 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { coverageMap, coverageMarkdown, placeOf, sentencesIn, signature, uncovered } from './coverage.ts';
+import {
+  coverageMap,
+  coverageMarkdown,
+  placeOf,
+  sentencesIn,
+  signature,
+  strictGaps,
+  uncovered,
+} from './coverage.ts';
 import { parseSentence } from '../steps/index.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
@@ -34,4 +42,27 @@ test('the map reads sentences from tests and tells forms apart', () => {
   assert.equal(placeOf('examples/consumer/tests/1.spec.ts'), 'consumer');
   assert.equal(placeOf('src/workbench/x.e2e.ts'), 'workbench');
   assert.equal(placeOf('src/steps/x.test.ts'), 'other');
+});
+
+test('the strict check asks for a demo and a Workbench test, and never for an op in the demo', () => {
+  const row = (kind: 'phrase' | 'op' | 'setting', consumer: number, workbench: number, excused?: string) => ({
+    kind,
+    name: `${kind}-${consumer}${workbench}`,
+    example: '',
+    where: { consumer: Array(consumer).fill('a'), workbench: Array(workbench).fill('b'), other: [] },
+    ...(excused ? { excused } : {}),
+  });
+  assert.deepEqual(
+    strictGaps([
+      row('phrase', 1, 0),
+      row('phrase', 1, 1),
+      row('op', 0, 1),
+      row('op', 0, 0),
+      row('setting', 0, 0, 'why'),
+    ]),
+    [
+      { kind: 'phrase', name: 'phrase-10', missing: ['workbench'] },
+      { kind: 'op', name: 'op-00', missing: ['workbench'] },
+    ],
+  );
 });

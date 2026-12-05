@@ -292,6 +292,19 @@
       }${show('errors') ? html`<th>Errors</th>` : nothing}${show('logs') ? html`<th>Logs</th>` : nothing}<th>Launch</th>`,
       $('#runs thead tr'),
     );
+    // An empty dashboard says why (field trial 2026-12-04): no runs at all yet, or none match.
+    if (n === 0) {
+      const total = q('SELECT count(*) AS n FROM runs')[0]?.n ?? 0;
+      draw(
+        html`<tr class="empty"><td colspan="9">${
+          total
+            ? 'No runs match the search.'
+            : 'No runs yet. Run the tests (npx playblocks test), then build or refresh the dashboard.'
+        }</td></tr>`,
+        $('#runs tbody'),
+      );
+      return;
+    }
     draw(
       html`${pad(from * ROW)}${state.runs.slice(from, to).map(
         (r) => html`<tr data-run=${r.id} class=${r.id === state.selected ? 'sel' : ''}>

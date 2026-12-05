@@ -14,7 +14,7 @@ How to ask for it:
 |---|---|
 | `Run the PlayBlocks HCR` | The whole catalog. Only when Dan asks for it explicitly. Finishing a phase or a full regression does not trigger it. |
 | `Run PB-HCR-12` (any id) | That one test. An agent may also run a few single tests without asking when a change may have affected what they cover; it records why it picked each one. |
-| `Run the PlayBlocks HCR, Windows section` | PB-HCR-W01 to W08, attended, on Dan's PC. |
+| `Run the PlayBlocks HCR, Windows section` | PB-HCR-W01 to W08, attended, on Dan's PC. Part of the attended regression (`attended.md`). |
 
 Failures: let the run finish and collect every failure. Fix them together, each with a reproducing automated test where one can exist, then rerun only the tests that failed.
 

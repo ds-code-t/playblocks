@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Envelope } from '../registry/index.ts';
@@ -87,6 +89,21 @@ test('ops is a short index of groups; a group lists its operations; every operat
   // One operation by its full name shows its parameters.
   const one = await run(['ops', 'find']);
   assert.ok((one.items as { op: string; params?: object }[]).find((o) => o.op === 'find')?.params);
+});
+
+test('the dashboard tools print no SQLite notice (field trial 2026-12-04)', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'pb-cli-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const r = spawnSync(
+    process.execPath,
+    [join(import.meta.dirname, 'bin.ts'), 'dashboard', 'query', 'status:failed'],
+    {
+      cwd,
+      encoding: 'utf8',
+    },
+  );
+  assert.equal(JSON.parse(r.stdout).ok, true, r.stdout);
+  assert.doesNotMatch(r.stderr, /SQLite is an experimental/);
 });
 
 test('unknown op gives candidates; exit code from bin', () => {
