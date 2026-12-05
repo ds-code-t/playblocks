@@ -1,5 +1,8 @@
-// Ways to find an element again, in order: stable attribute, native path,
-// visual fingerprint, structural path. Replay stops at the first unique hit.
+// Finding an element again (composite rebuild C9; Dan, 2026-12-05, locked): an exact, unique,
+// stable hit first (a unique id, test id or AutomationId, or the native desktop path); otherwise
+// every node is scored on weighted features (role, tag, name, text, ids, native path, position,
+// size, section, structure, whether it is on screen), as the Similo study does, and the best wins
+// only by a clear margin over the next. The ordered strategies stay in the identity as features.
 import { PbError } from '../registry/index.ts';
 import { ATTR, type Box, type SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
@@ -11,9 +14,33 @@ export type Strategy =
   | { kind: 'visual'; tag: string; text: string; box?: Box; hash?: string }
   | { kind: 'structure'; path: string };
 
+export interface Fingerprint {
+  tag: string;
+  role: string;
+  name: string;
+  text: string;
+  box?: Box;
+  section?: string;
+  ids: Record<string, string>;
+  native?: string;
+  structure: string;
+  visible: boolean;
+}
+
 export interface Identity {
   ref: string;
   strategies: Strategy[];
+  /** What the element looked like, for scoring (absent in identities saved before C9). */
+  fingerprint?: Fingerprint;
+}
+
+/** How a replay found the element: tracking (found), with the score and the margin over the next. */
+export interface ReplayResult {
+  ref: string;
+  strategy: Strategy['kind'] | 'scored';
+  state: 'tracking';
+  score?: number;
+  margin?: number;
 }
 
 const cssEsc = (s: string) => s.replace(/(["\\])/g, '\\$1');
@@ -54,9 +81,74 @@ export function identityOf(snap: Snapshot, ref: string): Identity {
     box: n.box,
     hash: el.getAttribute(ATTR.hash) ?? undefined,
   });
-  s.push({ kind: 'structure', path: structuralPath(n) });
-  return { ref, strategies: s };
+  const structure = structuralPath(n);
+  s.push({ kind: 'structure', path: structure });
+  const ids: Record<string, string> = {};
+  for (const a of ID_ATTRS) {
+    const v = el.getAttribute(a);
+    if (v) ids[a] = v;
+  }
+  return {
+    ref,
+    strategies: s,
+    fingerprint: {
+      tag: n.tag,
+      role: n.role,
+      name: n.name,
+      text: n.text.slice(0, 80),
+      box: n.box,
+      section: n.section,
+      ids,
+      native: path ?? undefined,
+      structure,
+      visible: n.level === 'visible',
+    },
+  };
 }
+
+const ID_ATTRS = ['data-testid', 'data-test', 'data-qa', 'id', 'automationid', 'name'];
+
+/** Word overlap of two texts, 0 to 1. */
+function similar(a: string, b: string): number {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  const wa = new Set(a.toLowerCase().split(/\W+/).filter(Boolean));
+  const wb = new Set(b.toLowerCase().split(/\W+/).filter(Boolean));
+  if (!wa.size || !wb.size) return 0;
+  let both = 0;
+  for (const w of wa) if (wb.has(w)) both++;
+  return both / Math.max(wa.size, wb.size);
+}
+
+/** A node's score as the element a fingerprint describes (higher is likelier). */
+export function scoreNode(snap: Snapshot, f: Fingerprint, n: SNode): number {
+  let s = 0;
+  if (n.role === f.role) s += 1.5;
+  if (n.tag === f.tag) s += 0.5;
+  if (f.name) s += n.name === f.name ? 2 : 1.5 * similar(f.name, n.name);
+  if (f.text) s += similar(f.text, n.text.slice(0, 80));
+  for (const [a, v] of Object.entries(f.ids)) {
+    const w = n.el.getAttribute(a);
+    if (w === v) s += a === 'name' ? 1 : 2;
+    else if (w) s -= 1;
+  }
+  if (f.native && n.el.getAttribute(ATTR.path) === f.native) s += 1.5;
+  if (f.box && n.box) {
+    const d = Math.hypot(n.box.x - f.box.x, n.box.y - f.box.y);
+    s += 1.5 * Math.max(0, 1 - d / 200) + (d <= 4 ? 1 : 0);
+    const area = (b: Box) => Math.max(1, b.w * b.h);
+    s += (0.5 * Math.min(area(n.box), area(f.box))) / Math.max(area(n.box), area(f.box));
+  }
+  if (f.section && n.section === f.section) s += 0.5;
+  if (structuralPath(n) === f.structure) s += 0.5;
+  if (f.visible && n.level === 'hidden') s -= 2;
+  void snap;
+  return s;
+}
+
+/** Lowest score that counts as found, and the margin the best needs over the next. */
+export const SCORE_MIN = 3;
+export const SCORE_MARGIN = 0.75;
 
 function find(snap: Snapshot, st: Strategy): SNode[] {
   switch (st.kind) {
@@ -94,11 +186,40 @@ function find(snap: Snapshot, st: Strategy): SNode[] {
   }
 }
 
-/** Find an element of an older snapshot in a newer one. Reports which strategy matched. */
-export function replay(snap: Snapshot, id: Identity): { ref: string; strategy: Strategy['kind'] } {
+/** Find an element of an older snapshot in a newer one. Reports how it was found. */
+export function replay(snap: Snapshot, id: Identity): ReplayResult {
+  // Exact, unique, stable hits first.
   for (const st of id.strategies) {
+    if (st.kind !== 'attr' && st.kind !== 'native') continue;
     const hits = find(snap, st);
-    if (hits.length === 1) return { ref: hits[0].ref, strategy: st.kind };
+    if (hits.length === 1) return { ref: hits[0].ref, strategy: st.kind, state: 'tracking' };
+  }
+  const f = id.fingerprint;
+  if (!f) {
+    // An identity saved before scoring: the ordered strategies, first unique hit.
+    for (const st of id.strategies) {
+      const hits = find(snap, st);
+      if (hits.length === 1) return { ref: hits[0].ref, strategy: st.kind, state: 'tracking' };
+    }
+  } else {
+    const ranked = snap.nodes
+      .filter((n) => n.tag !== 'html' && n.tag !== 'body' && n.tag !== 'head')
+      .map((n) => ({ n, s: scoreNode(snap, f, n) }))
+      .sort((a, b) => b.s - a.s);
+    const [best, next] = ranked;
+    const margin = best ? best.s - (next?.s ?? 0) : 0;
+    if (best && best.s >= SCORE_MIN && margin >= SCORE_MARGIN)
+      return {
+        ref: best.n.ref,
+        strategy: 'scored',
+        state: 'tracking',
+        score: Math.round(best.s * 100) / 100,
+        margin: Math.round(margin * 100) / 100,
+      };
+    if (best && best.s >= SCORE_MIN)
+      throw new PbError('E_STALE_REF', `element ${id.ref} could be either of two elements now`, {
+        fix: `take a new snapshot and describe the element again (${best.n.ref} and ${next.n.ref} score alike)`,
+      });
   }
   throw new PbError('E_STALE_REF', `element ${id.ref} is no longer on the page`, {
     fix: 'take a new snapshot and describe the element again',

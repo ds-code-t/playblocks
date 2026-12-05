@@ -153,18 +153,20 @@ test('identity replay: each strategy, and stale refs', () => {
   const saveMain = queryOne(shop, 'css=[data-testid=save-main]');
   assert.deepEqual(replay(moved, identityOf(shop, saveMain.ref)).strategy, 'attr');
   const heading = queryOne(shop, 'the "Checkout" Heading');
+  // Without a unique stable id, nodes are scored (C9), and the best wins by a margin.
   const r = replay(moved, identityOf(shop, heading.ref));
-  assert.equal(r.strategy, 'role');
+  assert.equal(r.strategy, 'scored');
+  assert.ok(r.margin! >= 0.75);
   assert.equal(moved.node(r.ref).name, 'Checkout');
-  // Two "View" links share role and name; the visual fingerprint (text + position) tells them apart.
+  // Two "View" links share role and name; position tells them apart.
   const view2 = query(shop, 'the "View" Link')[1];
   const v = replay(moved, identityOf(shop, view2.ref));
-  assert.equal(v.strategy, 'visual');
   assert.equal(moved.node(v.ref).el.getAttribute('href'), '/b2');
-  // Structure is the last resort.
+  // An identity saved before scoring (no fingerprint) replays its strategies, first unique hit.
   const anon = shop.nodes.find((n) => n.tag === 'tr' && n.text.startsWith('A1'))!;
   const id = identityOf(shop, anon.ref);
   id.strategies = id.strategies.filter((s) => s.kind === 'structure');
+  delete id.fingerprint;
   assert.equal(replay(moved, id).strategy, 'structure');
   const gone = new Snapshot({ ...shopFile, html: '<p>empty</p>' });
   assert.throws(

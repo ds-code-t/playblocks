@@ -140,8 +140,8 @@
      "missed": 0
     },
     "renamed+shifted": {
-     "right": 4,
-     "wrong": 1,
+     "right": 5,
+     "wrong": 0,
      "missed": 0
     }
    }
@@ -386,8 +386,8 @@
    },
    "refind": {
     "renamed": {
-     "right": 0,
-     "wrong": 3,
+     "right": 3,
+     "wrong": 0,
      "missed": 0
     },
     "shifted": {
@@ -401,8 +401,8 @@
      "missed": 0
     },
     "renamed+shifted": {
-     "right": 0,
-     "wrong": 3,
+     "right": 3,
+     "wrong": 0,
      "missed": 0
     }
    }

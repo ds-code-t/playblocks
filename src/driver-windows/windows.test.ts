@@ -86,7 +86,7 @@ test('native path identity survives renamed elements', () => {
   const file = queryOne(s1, 'the "File" Menu item');
   const r = replay(s2, identityOf(s1, file.ref));
   assert.equal(s2.node(r.ref).name, 'Datei');
-  assert.ok(['visual', 'structure', 'native'].includes(r.strategy));
+  assert.ok(['scored', 'native'].includes(r.strategy));
 });
 
 test('actions use real input at element centers; fill uses the Value pattern', async () => {

@@ -2,7 +2,17 @@
 // windows, with levels (visible, reachable, hidden), pre-map, queries, and identity.
 // No Playwright and no driver dependency; works offline on saved snapshots.
 export { type ElementData, isSnapshotFile, type SnapshotData, snapshotData } from './asdata.ts';
-export { type Identity, identityOf, replay, type Strategy } from './identity.ts';
+export {
+  type Fingerprint,
+  type Identity,
+  identityOf,
+  type ReplayResult,
+  replay,
+  SCORE_MARGIN,
+  SCORE_MIN,
+  scoreNode,
+  type Strategy,
+} from './identity.ts';
 export {
   applyBox,
   applyPoint,

@@ -248,12 +248,13 @@ Full view includes all three levels. Snapshots label every node with its level, 
 
 ### Finding an element again
 
-Each node records an ordered list of ways to find it again. Replay stops at the first hit and reports which one matched:
+Built 2026-12-05 (composite rebuild C9, Dan's lock). Each node's identity keeps its ways to be found and a fingerprint (role, tag, name, text, ids, native path, box, section, structural path, whether it was on screen). Replay:
 
-1. a stable attribute: `id`, test id, AutomationId, or role plus name plus section
-2. the native desktop accessibility path (desktop only)
-3. a visual fingerprint: image hash, text, and position relative to the viewport or window
-4. the structural path (last resort)
+1. an exact, unique, stable hit: `id`, test id, AutomationId (`attr`), or the native desktop accessibility path (`native`);
+2. otherwise every node is scored on the fingerprint's weighted features (`scoreNode`), and the best is the element when it scores at least `SCORE_MIN` and leads the next by `SCORE_MARGIN`; a near tie is reported as "could be either of two elements", never guessed (`scored`, with score and margin);
+3. identities saved before scoring replay their strategies in order, first unique hit.
+
+The corpus (`scripts/composite-metrics.ts`) measures it on changed copies (renamed, shifted, ids gone, both): first hit found 197 of 204 right with 7 wrong; scoring finds 204 right and none wrong.
 
 ### Offline queries and OCR
 
@@ -275,7 +276,7 @@ Build order and steps in `docs/plan.md`, "Composite rebuild". The decisions:
 - A reduced snapshot tries pixels and OCR first, then fails with the named reason.
 - "Pixels agree" is part of human-mode visibility, computed lazily for nodes a step acts on or checks.
 - The frozen page, screen blocks, picture queries, masked screenshots, the closed-root and canvas-text stand-ins, the tense change log, the watch stream and the human view are views or exports of one capture.
-- Finding an element again changes from first hit to scoring: exact unique stable hits first, then a weighted score with a margin and tracking states (supersedes the list below once built).
+- Finding an element again changes from first hit to scoring: exact unique stable hits first, then a weighted score with a margin (built; see "Finding an element again").
 - OCR is a plugin, OS engines first. Embedded web content in launched Electron and WebView2 apps is grafted in through a local DevTools port.
 - Provenance shows in agent and full views and as colours in the Workbench overlay, not in the default human view.
 - Test authors get an override layer for bad trees, as data files next to `*.selectors.yaml`.
