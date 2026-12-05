@@ -23,6 +23,7 @@ export {
   registerName,
   registerSource,
   resolve,
+  takeHoles,
   resolveData,
   resolveDeep,
   type Source,

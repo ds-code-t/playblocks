@@ -160,3 +160,15 @@ test('an XML body escapes each inserted value', () => {
   const j = resolveRequest({ endpoint: 'http://x', body: '{{name}}' }, { values: { name: 'A & <B>' } });
   assert.equal(j.body, 'A & <B>');
 });
+
+test('a request with unfilled templates fails, unless the block allows it (2026-12-05)', () => {
+  assert.throws(
+    () => resolveRequest({ endpoint: 'http://x/{{id}}', body: { note: 'for {{who}}' } }, { values: {} }),
+    /unfilled templates: \{\{id\}\}, \{\{who\}\}/,
+  );
+  const ok = resolveRequest({ endpoint: 'http://x/{{id}}' }, { values: {} }, 'allow');
+  assert.equal((ok as { endpoint: string }).endpoint, 'http://x/{{id}}');
+  // Braces that arrive inside a value are sent as they are.
+  const j = resolveRequest({ endpoint: 'http://x', body: '{{tpl}}' }, { values: { tpl: 'Hi {{name}}' } });
+  assert.equal((j as { body: string }).body, 'Hi {{name}}');
+});

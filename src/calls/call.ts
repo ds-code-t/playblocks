@@ -4,7 +4,7 @@ import { test as base } from '@playwright/test';
 import { data, step, treeValue } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
-import { maskText, type ResolveOptions, resolve, resolveDeep, scan } from '../template/index.ts';
+import { maskText, type ResolveOptions, resolve, resolveDeep, scan, takeHoles } from '../template/index.ts';
 import { getAdapter } from './adapters.ts';
 import type { AdapterOptions, CallDefinition, CallRequest, CallResponse } from './types.ts';
 
@@ -113,7 +113,11 @@ const xmlEscape = (t: string) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&apos;');
 
-export function resolveRequest(def: CallRequest, opts: ResolveOptions): CallRequest {
+export function resolveRequest(
+  def: CallRequest,
+  opts: ResolveOptions,
+  unresolved: 'error' | 'allow' = 'error',
+): CallRequest {
   const { sql, params, ...rest } = def as CallDefinition;
   const req = resolveDeep(
     Object.fromEntries(
@@ -123,10 +127,22 @@ export function resolveRequest(def: CallRequest, opts: ResolveOptions): CallRequ
     ),
     opts,
   ) as CallRequest;
+  const unfilled = takeHoles();
   // In XML everything is text, so each inserted value is escaped (Dan, 2026-12-02).
   const raw = (rest as { body?: unknown }).body;
-  if (typeof raw === 'string' && /^\s*</.test(raw))
+  if (typeof raw === 'string' && /^\s*</.test(raw)) {
     req.body = resolve(raw, { ...opts, escape: xmlEscape }) as CallRequest['body'];
+    unfilled.push(...takeHoles());
+  }
+  // A request leaves PlayBlocks: templates still unfilled in it are an error (2026-12-05, locked).
+  if (unfilled.length && unresolved !== 'allow')
+    throw new PbError(
+      'E_TEMPLATE',
+      `the request still has unfilled templates: ${[...new Set(unfilled)].join(', ')}`,
+      {
+        fix: 'save the values first, give them defaults ({{$default(x, "...")}}), or set unresolved: allow on this block',
+      },
+    );
   if (sql !== undefined) {
     const bound = bindSql(sql, opts);
     if (bound.params.length && params?.length) {
@@ -183,6 +199,8 @@ async function capture(name: string, req: CallRequest, res: CallResponse, effect
 
 export interface CallOptions extends AdapterOptions {
   cwd?: string;
+  /** Unfilled templates in the request: an error (default) or sent as written. */
+  unresolved?: 'error' | 'allow';
   /** Refuse calls that write. */
   readOnly?: boolean;
 }
@@ -216,7 +234,7 @@ export async function call(
       req = { protocol: 'code' };
       res = { ...(await def.run(values, opts)), ms: 0 };
     } else {
-      req = resolveRequest(def, ropts);
+      req = resolveRequest(def, ropts, opts.unresolved);
       const adapter = getAdapter(protocolOf(req));
       effect = adapter.effect(req);
       if (opts.readOnly && effect === 'write') {

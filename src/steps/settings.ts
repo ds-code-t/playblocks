@@ -68,6 +68,8 @@ export interface Settings {
    */
   humanMode: 'strict' | 'fallback' | 'full';
   /** Local run records older than this many days are pruned at the start of a run (2026-12-05). */
+  /** Templates still unfilled where a value leaves PlayBlocks: an error (default) or sent as written. */
+  unresolved: 'error' | 'allow';
   keepRunsDays: number;
   /** ...or once all records together pass this size ("2GB", "500MB", or bytes). */
   keepRunsSize: number | string;
@@ -141,6 +143,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   maskShortValues: false,
   triggers: DEFAULT_TRIGGERS,
   humanMode: 'strict',
+  unresolved: 'error',
   keepRunsDays: 3,
   keepRunsSize: '2GB',
 };
@@ -160,6 +163,8 @@ export const SETTINGS_HELP: Record<string, string> = {
     "The failure recording, saved into the diagnosis when a test fails: off (default), light (slow frames, layout shifts, the accessibility view), or full (also the last seconds of the screen and Chrome's performance trace). Or { level, screen, window }. PLAYBLOCKS_DIAGNOSIS sets it for a whole run (CI included).",
   audit:
     'The audit toggle (Workbench runs only): on runs a Lighthouse audit from the start of this block to its end, covering everything nested; off here switches an inherited one off for this block. Or { categories, snapshot }: which categories (performance, accessibility, best-practices, seo; all by default) and whether to audit the page as it stands at the end (on by default; accessibility and SEO come only from that). Never readable by steps.',
+  unresolved:
+    'Templates still unfilled when a value leaves PlayBlocks (typed, selected, navigated to, sent in a service call): error (default; the step fails and names them) or allow (sent as written, for text that means to hold the braces).',
   keepRunsDays:
     'Local run records older than this many days are removed at the start of a run, oldest first (the newest run and pinned runs are kept; the published dashboard is not affected).',
   keepRunsSize:

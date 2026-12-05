@@ -320,6 +320,8 @@ registerSource('secret', (key) => {
 interface Resolved {
   value: unknown;
   secret: boolean;
+  /** Nothing was found (a null value is a value). */
+  missing?: boolean;
 }
 
 /** What a reference found: its value, its entries (history), and the layer that answered. */
@@ -896,7 +898,24 @@ function resolveRefInner(raw: string, o: ResolveOptions): Resolved {
   const inputs = lastInputs;
   for (const l of resolveListeners)
     l({ ref: inner, layers: v.layers, value, secret: v.secret, ...(inputs.length ? { inputs } : {}) });
-  return { value, secret: v.secret };
+  return { value, secret: v.secret, ...(v.missing !== undefined ? { missing: true } : {}) };
+}
+
+/**
+ * Unfilled templates (Dan, 2026-12-05 02:03 to 02:09, locked; design from
+ * docs/research/unfilled-templates-grok.md): a missing reference inside text stays as written, and
+ * each one is noted here, from the parse, never by scanning the result for braces, so double
+ * braces that arrive inside a value (JSON, Angular, Handlebars, page text) are never mistaken for
+ * templates. Steps read the list right after resolving, where the value leaves PlayBlocks.
+ */
+let holes: string[] = [];
+let holeDepth = 0;
+
+/** The unfilled templates of the last top-level resolve (and clears the list). */
+export function takeHoles(): string[] {
+  const h = holes;
+  holes = [];
+  return h;
 }
 
 function resolveTemplate(src: string, o: ResolveOptions): unknown {
@@ -910,6 +929,12 @@ function resolveTemplate(src: string, o: ResolveOptions): unknown {
     if (p.kind === 'text') out += p.text;
     else {
       const r = resolveRef(p.raw, o);
+      if (r.missing) {
+        // Stays as written, to be filled later (a later resolve of the saved text fills it).
+        out += `{{${p.raw}}}`;
+        holes.push(`{{${p.raw.trim()}}}`);
+        continue;
+      }
       const t = o.display && r.secret ? MASK : toText(r.value);
       out += o.escape ? o.escape(t) : t;
     }
@@ -923,12 +948,29 @@ function resolveTemplate(src: string, o: ResolveOptions): unknown {
  */
 export function resolve<T = unknown>(template: unknown, opts: ResolveOptions = {}): T {
   if (typeof template !== 'string') return template as T;
-  const v = resolveTemplate(template, opts);
-  return (opts.display && typeof v === 'string' ? maskText(v) : v) as T;
+  if (holeDepth === 0) holes = [];
+  holeDepth++;
+  try {
+    const v = resolveTemplate(template, opts);
+    return (opts.display && typeof v === 'string' ? maskText(v) : v) as T;
+  } finally {
+    holeDepth--;
+  }
 }
 
 /** Resolve every string inside objects and arrays (for request bodies and step data). */
 export function resolveDeep<T>(value: T, opts: ResolveOptions = {}): T {
+  // One list of unfilled templates for the whole value (a request body, step data).
+  if (holeDepth === 0) holes = [];
+  holeDepth++;
+  try {
+    return resolveDeepInner(value, opts);
+  } finally {
+    holeDepth--;
+  }
+}
+
+function resolveDeepInner<T>(value: T, opts: ResolveOptions): T {
   if (typeof value === 'string') return resolve(value, opts) as T;
   // A delta on a reference: the original as it is now, with the changes laid on top.
   if (isDelta(value)) {

@@ -77,6 +77,7 @@ import {
   refreshReserved,
   staleReserved,
   maskText,
+  takeHoles,
 } from '../template/index.ts';
 import { compileQuery, hasPicture, locatePicture, registerEngine } from './pagequery.ts';
 import { currentSettings, type SettingsPatch, setSettings, triggersInForce } from './settings.ts';
@@ -682,6 +683,25 @@ const text = (v?: string) => {
       fix: 'save the value first, or give it a default: {{$default(x, "...")}}',
     });
   return r === null || r === undefined ? '' : typeof r === 'object' ? JSON.stringify(r) : String(r);
+};
+
+/**
+ * A value that leaves PlayBlocks (typed, selected, navigated to): templates still unfilled in it
+ * are an error naming them, unless the block's `unresolved` setting is `allow` (2026-12-05, locked).
+ * Only templates from the step's own parse count, never braces that came inside a value.
+ */
+const textOut = (v?: string) => {
+  const out = text(v);
+  const unfilled = [...new Set(takeHoles())];
+  if (unfilled.length && currentSettings().unresolved !== 'allow')
+    throw new PbError(
+      'E_TEMPLATE',
+      `${unfilled.join(', ')} ${unfilled.length > 1 ? 'are' : 'is'} not filled`,
+      {
+        fix: 'save the value first, give it a default ({{$default(x, "...")}}), or set unresolved: allow on this block',
+      },
+    );
+  return out;
 };
 
 async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
@@ -2565,7 +2585,7 @@ function callEntry(key: string): (() => Promise<unknown>) | undefined {
   if (def === null || def === undefined) return undefined;
   return async () => {
     const { call } = await import('../calls/index.ts');
-    return call(key);
+    return call(key, {}, { unresolved: currentSettings().unresolved });
   };
 }
 
@@ -2713,7 +2733,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     }
     case 'navigate': {
       if (!a.place) {
-        await page.goto(text(a.value));
+        await page.goto(textOut(a.value));
         return;
       }
       const p = placeOf(a.place, text(a.value), ctx);
@@ -2758,7 +2778,9 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       const v = resolve(raw);
       let params = a.input !== undefined ? (resolve(a.input) as Record<string, unknown>) : {};
       if (a.passParent) params = { ...parentMap(ctx.caller), ...(params ?? {}) };
-      return call((v && typeof v === 'object' ? v : String(v)) as Parameters<typeof call>[0], params ?? {});
+      return call((v && typeof v === 'object' ? v : String(v)) as Parameters<typeof call>[0], params ?? {}, {
+        unresolved: currentSettings().unresolved,
+      });
     }
     case 'log': {
       // A log step only logs; at the error level it also fails the step with its message.
@@ -2867,7 +2889,9 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         if (t.kind === 'call') {
           const { call } = await import('../calls/index.ts');
           const go = () =>
-            call(t.def as Parameters<typeof call>[0], (input as Record<string, unknown>) ?? {});
+            call(t.def as Parameters<typeof call>[0], (input as Record<string, unknown>) ?? {}, {
+              unresolved: currentSettings().unresolved,
+            });
           if (a.background) {
             inBackground(key, go);
             return undefined;
@@ -3074,8 +3098,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       }
       break;
     case 'type':
-      if (human) await page.keyboard.type(text(a.value));
-      else await page.keyboard.insertText(text(a.value));
+      if (human) await page.keyboard.type(textOut(a.value));
+      else await page.keyboard.insertText(textOut(a.value));
       return;
     case 'assert':
       return runCheck(a, ctx);
@@ -3180,9 +3204,9 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         if (human) {
           await l.click({ timeout });
           await l.press('End');
-          return l.pressSequentially(text(a.value), { timeout });
+          return l.pressSequentially(textOut(a.value), { timeout });
         }
-        return l.fill((await l.inputValue({ timeout })) + text(a.value), { timeout });
+        return l.fill((await l.inputValue({ timeout })) + textOut(a.value), { timeout });
       case 'paste':
         // A person's paste: the whole text arrives at once where the caret is.
         await l.click({ timeout });
@@ -3192,9 +3216,9 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         if (human) {
           await l.click({ timeout });
           await l.press('ControlOrMeta+a');
-          return l.pressSequentially(text(a.value), { timeout });
+          return l.pressSequentially(textOut(a.value), { timeout });
         }
-        return l.fill(text(a.value), { timeout });
+        return l.fill(textOut(a.value), { timeout });
       case 'clear':
         if (human) {
           await l.click({ timeout });
@@ -3203,7 +3227,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         }
         return l.fill('', { timeout });
       case 'select': {
-        const opts = (a.values ?? [a.value ?? '']).map((x) => text(x));
+        const opts = (a.values ?? [a.value ?? '']).map((x) => textOut(x));
         const native = await l.evaluate((e) => e.tagName === 'SELECT').catch(() => false);
         if (native)
           return l.selectOption(

@@ -49,7 +49,8 @@ test("functions: PlayBlocks' own $ functions and JSONata's; the old pipes are an
 
 test("nothing found is null (the pill's default); $required makes it fail", () => {
   assert.equal(r('{{custmer.name}}'), null);
-  assert.equal(r('Hello {{custmer.name}}!'), 'Hello !');
+  // Inside text it stays as written, to be filled later (2026-12-05), and is noted as unfilled.
+  assert.equal(r('Hello {{custmer.name}}!'), 'Hello {{custmer.name}}!');
   assert.throws(
     () => r('{{$required(custmer.name)}}'),
     (e: { code: string; message: string }) => {
@@ -151,4 +152,18 @@ test("the mask map: fixed ids, walked down, a test's own values leave with it, s
   } finally {
     useMaskShort(() => false);
   }
+});
+
+test('unfilled templates are noted from the parse, never from braces inside a value (2026-12-05)', async () => {
+  const { takeHoles, resolveDeep } = await import('./index.ts');
+  r('Hi {{name}}, from {{city}}', { values: { city: 'Rome' } });
+  assert.deepEqual(takeHoles(), ['{{name}}']);
+  // A value that holds braces (JSON, Angular, Handlebars) is not a template: nothing noted.
+  assert.equal(r('Body: {{payload}}', { values: { payload: '{"tpl":"{{x}}"}' } }), 'Body: {"tpl":"{{x}}"}');
+  assert.deepEqual(takeHoles(), []);
+  // A deep resolve gathers them from the whole value.
+  resolveDeep({ a: 'x {{one}}', b: ['{{two}} y', '{{three}}'] }, { values: { three: 3 } });
+  assert.deepEqual(takeHoles(), ['{{one}}', '{{two}}']);
+  // Filled later: the saved text resolves again.
+  assert.equal(r(r('Hi {{name}}') as string, { values: { name: 'Ada' } }), 'Hi Ada');
 });

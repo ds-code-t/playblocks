@@ -763,7 +763,7 @@ Locked from `docs/research/composite-deep-research.md`, `docs/research/compositi
 
 ## Missing references (Dan, 2026-12-05 02:03, locked; `docs/design.md`, Templating)
 
-- To build: a whole-value missing reference reads as `null` (as today); one inside text stays as written (today it becomes blank); the `unresolved` setting (default `error`) fails typing, selecting, navigating and service calls on unfilled templates, naming them; the check phrase "is fully resolved"; the hint for a key read but never checked.
+- Built 2026-12-05 (judgment call, after Grok's `docs/research/unfilled-templates-grok.md`, which agrees with the locked rule and gives the design): a missing reference inside text stays as written and is noted from the parse (`takeHoles`), never by scanning for braces; typing, filling, selecting and navigating fail on unfilled templates and name them (`textOut`), and so does a service call's request; the `unresolved` setting (`error` by default, `allow`) switches it off per block. Not built yet (Grok's steps 4 to 6): carrying the unfilled list on a saved key and through flow inputs, so text saved now is filled when read later; the "is fully resolved" check phrase; the hint for a key read but never checked. Open for Dan (from Grok): the same-name collision after joining marked and unmarked text, and whether braces in a data-tree payload count as templates.
 
 ## Tech debt
 
