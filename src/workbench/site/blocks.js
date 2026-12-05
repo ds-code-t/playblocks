@@ -2363,12 +2363,16 @@ window.pbBlocks = (() => {
     drawSwitch_() {
       const g = this.getSvgRoot?.();
       if (!g) return;
-      g.querySelector(':scope > .pb-switch')?.remove();
+      const had = g.querySelector(':scope > .pb-switch');
+      // Kept as it is when nothing changed, so renders do not churn the page.
+      if (had && had.getAttribute('data-on') === String(this.switch_ === 'true') && this.switch_) return;
+      had?.remove();
       if (!this.switch_) return;
       const NS = 'http://www.w3.org/2000/svg';
       const on = this.switch_ === 'true';
       const sw = document.createElementNS(NS, 'g');
       sw.setAttribute('class', 'pb-switch');
+      sw.setAttribute('data-on', String(on));
       sw.setAttribute('transform', 'translate(10, 6)');
       const track = document.createElementNS(NS, 'rect');
       for (const [k, v] of Object.entries({
