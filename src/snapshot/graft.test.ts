@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { graftHost, graftPage } from './graft.ts';
+import { queryOne } from './query.ts';
+import { Snapshot } from './snapshot.ts';
+
+const desktop = {
+  v: 1 as const,
+  kind: 'desktop' as const,
+  viewport: { width: 800, height: 600 },
+  html: `<pb-window data-pb-id="n0" aria-label="Shop App" data-pb-box="0,0,800,600">
+    <button data-pb-id="n1" aria-label="Back" data-pb-box="0,0,60,40">Back</button>
+    <pb-pane data-pb-id="n2" aria-label="Web" data-pb-box="0,40,800,560"><pb-text data-pb-id="n3" data-pb-box="10,50,100,20">Buy</pb-text></pb-pane>
+  </pb-window>`,
+};
+const page = {
+  v: 1 as const,
+  kind: 'browser' as const,
+  viewport: { width: 400, height: 280 },
+  meta: { url: 'app://shop/', title: 'Shop' },
+  html: `<html><body><h1 data-pb-id="n1" data-pb-box="10,10,200,30">Shop</h1>
+    <button data-pb-id="n2" data-pb-box="20,100,80,30" data-pb-hit="0" data-pb-cover="n3">Hidden</button>
+    <button data-pb-id="n3" data-pb-box="10,90,200,60">Buy</button></body></html>`,
+};
+
+test('the embedded web graft: the page replaces the tree view of it, moved and scaled into the window (C11)', () => {
+  const host = graftHost(
+    [
+      { ref: 'n0', type: 'Window', rect: [0, 0, 800, 600] },
+      { ref: 'n2', type: 'Pane', rect: [0, 40, 800, 560] },
+    ],
+    page.viewport,
+    2,
+  );
+  assert.deepEqual(host, { ref: 'n2', rect: [0, 40, 800, 560] });
+  const merged = new Snapshot(graftPage(desktop, page, 'w0', { host: 'n2', x: 0, y: 40, scale: 2 }));
+  const buy = merged.node(queryOne(merged, 'the "Buy" Button').ref);
+  assert.equal(buy.ref, 'w0n3');
+  assert.deepEqual(buy.box, { x: 20, y: 220, w: 400, h: 120 });
+  // The tree's own copy of the web content gave way; the window's own controls stay.
+  assert.equal(merged.nodes.filter((n) => n.text === 'Buy' || n.name === 'Buy').length, 1);
+  assert.ok(merged.byRef.has('n1'));
+  // Covers keep pointing inside the page.
+  assert.equal(merged.node('w0n2').reveal?.[0]?.target, 'w0n3');
+  assert.equal(merged.file.sources?.at(-1)?.name, 'cdp');
+  assert.ok(merged.nodes.some((n) => n.src === 'cdp'));
+});

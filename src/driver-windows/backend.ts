@@ -11,6 +11,10 @@ export interface WindowTarget {
   pid?: number;
   /** The desktop itself: the taskbar (and Start, once opened from it). */
   desktop?: boolean;
+  /** Arguments for the launched app (the embedded web graft's DevTools port, C11). */
+  args?: string[];
+  /** Environment for the launched app only (WebView2's browser arguments, C11). */
+  env?: Record<string, string>;
 }
 
 export type MouseButton = 'left' | 'right';

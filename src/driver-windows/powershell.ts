@@ -472,8 +472,17 @@ while ($true) {
           # (Casita retest 2026-12-05: Start-Process could not start ms-settings: itself).
           $isUri = $a.app -match '^[A-Za-z][A-Za-z0-9+.-]+:'
           $fgBefore = [PbInput]::GetForegroundWindow()
-          if ($isUri) { $p = Start-Process -FilePath 'explorer.exe' -ArgumentList $a.app -PassThru }
-          else { $p = Start-Process -FilePath $a.app -PassThru }
+          # The embedded web graft (C11): the launched app's own arguments and environment (a
+          # DevTools port for an Electron or WebView2 app), for this child only.
+          $envKept = @{}
+          if ($a.env) { foreach ($k in $a.env.PSObject.Properties.Name) { $envKept[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, [string]$a.env.$k) } }
+          try {
+            if ($isUri) { $p = Start-Process -FilePath 'explorer.exe' -ArgumentList $a.app -PassThru }
+            elseif ($a.args -and @($a.args).Count) { $p = Start-Process -FilePath $a.app -ArgumentList @($a.args) -PassThru }
+            else { $p = Start-Process -FilePath $a.app -PassThru }
+          } finally {
+            foreach ($k in $envKept.Keys) { [Environment]::SetEnvironmentVariable($k, $envKept[$k]) }
+          }
           # One deadline for opening an app (R13-3), well under a test's own limit, and one loop
           # that takes whichever shows first: the started process's main window (the only thing
           # looked for in the first 2 s while it runs); else (packaged

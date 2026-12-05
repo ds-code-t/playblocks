@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The embedded web graft (composite rebuild C11, locked 2026-12-05):
+  - An app PlayBlocks launches that is built on Chromium (Electron, or a Chromium browser as an app) gets a DevTools port on 127.0.0.1, random and for that child only. On Windows every launched app also gets WebView2's `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, which only WebView2 reads. The port is noted in the record (`graft`).
+  - Each snapshot then captures the app's visible pages through the port with the browser driver and grafts them in (`graftPage`, `graftHost` in the snapshot module). A page replaces the node of its size in the accessibility tree, with refs prefixed (`w0n12`), boxes scaled and moved into the window, and provenance `cdp`.
+  - Acting on a grafted ref goes through the page, as in a browser. An app that never opens the port stops being asked after 20 s, and the connection closes with the app.
+  - Windows and Linux for now; the Mac helper launches with `open` and gets it later.
 - The publish block (Dan, voice, 2026-12-05 10:18 to 10:30, locked and built):
   - A `publish` setting on any block: `pages:owner/repo` or `folder:path`, or `{ to, token }` with the token's environment variable. It is off by default and there is never a default target.
   - When the block that sets it finishes, its results are added to the target: a step, block or flow at its end, a test at its end, the master or launch block at the end of the run. The worker notes the request in the record; the reporter publishes once the record is written, through the `playblocks` command as a child process, so a plain run never imports the dashboard. Each publish is noted in `launch.json`, and a failure is a warning, never a failed run.

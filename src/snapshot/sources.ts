@@ -111,6 +111,13 @@ for (const s of [
     what: "MSAA (oleacc) roles of a control's window, a second opinion on roles",
   },
   { name: 'ax-mac', surfaces: ['desktop'], cost: 'medium', what: 'macOS Accessibility (AX)' },
+  {
+    name: 'cdp',
+    surfaces: ['desktop'],
+    cost: 'medium',
+    derivedFrom: ['dom'],
+    what: "an Electron or WebView2 app's own page, captured through its DevTools port and grafted in (C11)",
+  },
   { name: 'atspi', surfaces: ['desktop'], cost: 'medium', what: 'Linux AT-SPI' },
   {
     name: 'pixels',

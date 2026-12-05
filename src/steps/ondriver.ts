@@ -170,7 +170,7 @@ export async function locateOn(
   mode: 'human' | 'full',
   ordinal?: number,
 ): Promise<{ snap: Snapshot; node: SNode }> {
-  const isRef = /^(f\d+)?n\d+$/.test(target);
+  const isRef = /^(w\d+)?(f\d+)*n\d+$/.test(target);
   await loadSelectorFiles(h.cwd);
   const snap = isRef && h.last ? h.last : await h.snap();
   if (isRef && !snap.byRef.has(target))

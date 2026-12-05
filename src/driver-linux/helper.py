@@ -123,7 +123,9 @@ def attach(a):
         for w in windows(app):
             before.add((app.get_process_id(), w.get_name()))
     if a.get('app'):
-        PROC = subprocess.Popen([a['app']], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        # The embedded web graft (C11): the app's own arguments and environment (a DevTools port).
+        env = dict(os.environ, **(a.get('env') or {}))
+        PROC = subprocess.Popen([a['app']] + list(a.get('args') or []), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, env=env)
         base = os.path.basename(a['app'])
         for _ in range(150):
             for app in apps():

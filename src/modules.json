@@ -87,7 +87,7 @@
   },
   "driver-windows": {
     "side": "library",
-    "deps": ["registry", "driver", "snapshot"]
+    "deps": ["registry", "driver", "driver-browser", "snapshot"]
   },
   "driver-mac": {
     "side": "library",

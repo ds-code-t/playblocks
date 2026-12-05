@@ -3,6 +3,7 @@
 // No Playwright and no driver dependency; works offline on saved snapshots.
 export { type ElementData, isSnapshotFile, type SnapshotData, snapshotData } from './asdata.ts';
 export { type FrozenLike, fromFrozen } from './frozen.ts';
+export { type GraftPlace, graftHost, graftPage } from './graft.ts';
 export {
   type Fingerprint,
   type Identity,

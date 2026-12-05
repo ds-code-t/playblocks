@@ -1,7 +1,7 @@
 // Windows UI Automation driver behind the shared driver interface.
 import { type Action, type Driver, resolveKeys, type WaitCondition } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
-import type { RevealAction, SnapshotFile } from '../snapshot/index.ts';
+import { graftHost, graftPage, type RevealAction, type SnapshotFile } from '../snapshot/index.ts';
 import type { UiaBackend, WindowTarget } from './backend.ts';
 import { type ConvertResult, type UiaNode, uiaToMarkup } from './uia.ts';
 
@@ -23,6 +23,114 @@ export class WindowsDriver implements Driver {
   /** How the window was found when the app was opened, and how long it took (R13-3). */
   opened?: { found?: string; ms?: number };
 
+  /**
+   * The embedded web graft (C11): the DevTools port an Electron or WebView2 app PlayBlocks
+   * launched listens on (127.0.0.1 only). Its pages replace the accessibility tree's view of them.
+   */
+  graft?: { port: number };
+  #cdp?: { browser: import('@playwright/test').Browser };
+  #graftSince?: number;
+  /** Grafted pages by prefix (w0, w1, ...): their browser drivers act on their refs. */
+  #pages = new Map<string, import('../driver-browser/index.ts').BrowserDriver>();
+
+  /** The app's pages through its DevTools port, connected once; nothing when it does not answer. */
+  async #webPages(): Promise<import('@playwright/test').Page[]> {
+    if (!this.graft) return [];
+    if (!this.#cdp?.browser.isConnected()) {
+      // A quick knock first: an app with no web content never opens the port, and asking it again
+      // on every snapshot would only cost time. After 20 s without an answer it is not asked again.
+      const answered = await fetch(`http://127.0.0.1:${this.graft.port}/json/version`, {
+        signal: AbortSignal.timeout(500),
+      })
+        .then((r) => r.ok)
+        .catch(() => false);
+      if (!answered) {
+        this.#graftSince ??= Date.now();
+        if (Date.now() - this.#graftSince > 20_000) this.graft = undefined;
+        return [];
+      }
+      const { chromium } = await import('@playwright/test');
+      const browser = await chromium.connectOverCDP(`http://127.0.0.1:${this.graft.port}`, { timeout: 3000 });
+      this.#cdp = { browser };
+    }
+    const pages = this.#cdp.browser.contexts().flatMap((c) => c.pages());
+    const shown: import('@playwright/test').Page[] = [];
+    for (const p of pages)
+      if (await p.evaluate(() => document.visibilityState === 'visible').catch(() => false)) shown.push(p);
+    return shown;
+  }
+
+  /** Graft the app's visible pages into the snapshot, each at the node that shows it (C11). */
+  async #graft(file: SnapshotFile, tree: UiaNode, c: ConvertResult): Promise<SnapshotFile> {
+    let pages: import('@playwright/test').Page[];
+    try {
+      pages = await this.#webPages();
+    } catch (e) {
+      return {
+        ...file,
+        sources: [
+          ...(file.sources ?? []),
+          {
+            name: 'cdp',
+            ms: 0,
+            nodes: 0,
+            note: `port ${this.graft?.port} not reachable: ${(e as Error).message.split('\n')[0]}`,
+          },
+        ],
+      };
+    }
+    if (!pages.length) return file;
+    const { BrowserDriver } = await import('../driver-browser/index.ts');
+    const [ox, oy] = tree.rect ?? [0, 0];
+    const byRid = new Map<string, UiaNode>();
+    const walk = (n: UiaNode) => {
+      byRid.set(n.runtimeId, n);
+      for (const k of n.children ?? []) walk(k);
+    };
+    walk(tree);
+    const nodes = [...c.refs].map(([ref, rid]) => {
+      const n = byRid.get(rid);
+      const r = c.rects.get(ref);
+      return {
+        ref,
+        type: n?.type ?? '',
+        rect: r && ([r[0] - ox, r[1] - oy, r[2], r[3]] as [number, number, number, number]),
+      };
+    });
+    this.#pages.clear();
+    let out = file;
+    for (const [k, page] of pages.entries()) {
+      const prefix = `w${k}`;
+      const d = new BrowserDriver(page);
+      const pf = await d.snapshot();
+      const dpr = (await page.evaluate(() => window.devicePixelRatio).catch(() => 1)) || 1;
+      const host = graftHost(nodes, pf.viewport, dpr);
+      // No node the size of the page: the page fills the bottom of the window (the app's own
+      // controls, if any, above it).
+      const rw = tree.rect?.[2] ?? pf.viewport.width * dpr;
+      const rh = tree.rect?.[3] ?? pf.viewport.height * dpr;
+      const at = host
+        ? { host: host.ref, x: host.rect[0], y: host.rect[1], scale: host.rect[2] / pf.viewport.width }
+        : {
+            x: Math.max(0, (rw - pf.viewport.width * dpr) / 2),
+            y: Math.max(0, rh - pf.viewport.height * dpr),
+            scale: dpr,
+          };
+      out = graftPage(out, pf, prefix, at);
+      this.#pages.set(prefix, d);
+    }
+    return out;
+  }
+
+  /** A grafted ref (w0n12): the page's driver and its own ref. */
+  #webRef(
+    ref: string,
+  ): { driver: import('../driver-browser/index.ts').BrowserDriver; ref: string } | undefined {
+    const m = /^(w\d+)(.+)$/.exec(ref);
+    const driver = m && this.#pages.get(m[1]);
+    return driver ? { driver, ref: m![2] } : undefined;
+  }
+
   async attach(): Promise<this> {
     const r = (await this.backend.attach(this.target)) as {
       pid: number;
@@ -43,7 +151,7 @@ export class WindowsDriver implements Driver {
     this.#tree = tree;
     const c = uiaToMarkup(tree);
     this.#last = c;
-    return {
+    const file: SnapshotFile = {
       v: 1,
       kind: 'desktop',
       viewport: c.viewport,
@@ -72,6 +180,7 @@ export class WindowsDriver implements Driver {
         treeAt,
       },
     };
+    return this.graft ? this.#graft(file, tree, c) : file;
   }
 
   /** Count elements whose native path matches (exact, or prefix with a trailing *). */
@@ -349,6 +458,9 @@ export class WindowsDriver implements Driver {
   }
 
   async act(ref: string, a: Action): Promise<void> {
+    // Grafted web content (C11) is acted on through the page, as in a browser.
+    const web = this.#webRef(ref);
+    if (web) return web.driver.act(web.ref, a);
     const b = this.backend;
     if (a.name === 'press' && ref === 'page') return b.keys(a.key ?? 'Enter');
     // Typing with no element: into whatever has the keyboard focus, as a person types.
@@ -445,6 +557,11 @@ export class WindowsDriver implements Driver {
   async reveal(steps: RevealAction[]): Promise<void> {
     const b = this.backend;
     for (const s of steps) {
+      const web = s.target ? this.#webRef(s.target) : undefined;
+      if (web) {
+        await web.driver.reveal([{ ...s, target: web.ref }]);
+        continue;
+      }
       if (s.action === 'scroll') {
         const [x, y] = s.target === 'page' ? this.#center('n0') : this.#center(s.target);
         await b.wheel(x, y, s.dx ?? 0, s.dy ?? 0);
@@ -486,7 +603,10 @@ export class WindowsDriver implements Driver {
   }
 
   /** Stop the session: a window the session launched is closed; one it attached to stays open (C3). */
-  close(): Promise<void> {
+  async close(): Promise<void> {
+    // The DevTools connection to grafted pages goes first (it would keep the process alive).
+    await this.#cdp?.browser.close().catch(() => {});
+    this.#cdp = undefined;
     return this.backend.close(this.root, { launched: !!this.target.app });
   }
 }

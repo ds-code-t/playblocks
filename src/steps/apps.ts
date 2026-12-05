@@ -20,6 +20,7 @@ import { PbError } from '../registry/index.ts';
 import { applyOverrides, Snapshot } from '../snapshot/index.ts';
 import type { AppRef } from './grammar.ts';
 import type { DriverHost, DriverState } from './ondriver.ts';
+import { graftPlan } from './graft.ts';
 import { acquire, holdForTest, machineName } from './lock.ts';
 
 export interface App {
@@ -112,19 +113,29 @@ export async function makeDriver(t: DesktopTarget): Promise<Driver & { pid?: num
   return d;
 }
 
-async function makeDriverOn(t: DesktopTarget): Promise<Driver & { pid?: number }> {
-  if (factory) return factory(t);
+async function makeDriverOn(t0: DesktopTarget): Promise<Driver & { pid?: number }> {
+  if (factory) return factory(t0);
   const { WindowsDriver, defaultBackend } = await import('../driver-windows/index.ts');
-  if (process.env.PLAYBLOCKS_UIA_FIXTURE) return new WindowsDriver(defaultBackend(), t).attach();
+  if (process.env.PLAYBLOCKS_UIA_FIXTURE) return new WindowsDriver(defaultBackend(), t0).attach();
+  // The embedded web graft (C11): a launched Electron, WebView2 or Chromium app opens a DevTools
+  // port for its own pages, noted in the record. Not on a Mac yet (its helper launches with open).
+  const plan =
+    t0.app && process.platform !== 'darwin' ? await graftPlan(t0.app).catch(() => undefined) : undefined;
+  const t = plan ? { ...t0, args: plan.args, env: plan.env } : t0;
+  if (plan) recordEvent({ type: 'graft', app: t0.app, port: plan.port, args: plan.args.length > 0 });
+  const graft = <D extends { graft?: { port: number } }>(d: D): D => {
+    if (plan) d.graft = { port: plan.port };
+    return d;
+  };
   // One desktop driver; the backend is the platform's accessibility API (Phase 64).
-  if (process.platform === 'win32') return new WindowsDriver(defaultBackend(), t).attach();
+  if (process.platform === 'win32') return graft(await new WindowsDriver(defaultBackend(), t).attach());
   if (process.platform === 'darwin') {
     const { jxaBackend } = await import('../driver-mac/index.ts');
     return new WindowsDriver(jxaBackend(), t).attach();
   }
   if (process.platform === 'linux') {
     const { atspiBackend } = await import('../driver-linux/index.ts');
-    return new WindowsDriver(atspiBackend(), t).attach();
+    return graft(await new WindowsDriver(atspiBackend(), t).attach());
   }
   throw new PbError('E_UNSUPPORTED', `desktop apps do not run on ${process.platform}`);
 }

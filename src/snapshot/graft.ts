@@ -1,0 +1,100 @@
+// The embedded web graft (composite rebuild C11, locked 2026-12-05): an Electron or WebView2 app
+// PlayBlocks launched opens a DevTools port on 127.0.0.1; the page's own capture (the browser
+// driver's, with roles, names, hit tests and boxes) replaces the accessibility tree's copy of the
+// web content inside the desktop snapshot, at the host element, scaled and moved into the window.
+// Pure: no driver, no Playwright.
+import type * as Linkedom from 'linkedom';
+import { lazyModule } from '../registry/index.ts';
+import { ATTR, type SnapshotFile } from './model.ts';
+
+const linkedom = lazyModule<typeof Linkedom>('linkedom');
+
+export interface GraftPlace {
+  /** The desktop node that shows the web content (a Document or a pane); none: the window itself. */
+  host?: string;
+  /** Where the page's (0, 0) is in the window, and the window pixels per page pixel. */
+  x: number;
+  y: number;
+  scale: number;
+}
+
+const ID_ATTRS = [ATTR.id, ATTR.cover] as const;
+
+/**
+ * Put a page's capture into a desktop snapshot. Its refs get the prefix (`w0` + `n12` = `w0n12`),
+ * its boxes are moved into the window's coordinates, and the host's own children (the same content
+ * as the accessibility tree saw it) give way to it. The grafted root says where it came from.
+ */
+export function graftPage(
+  desktop: SnapshotFile,
+  page: SnapshotFile,
+  prefix: string,
+  at: GraftPlace,
+): SnapshotFile {
+  const { document: d } = linkedom.parseHTML(
+    /<html[\s>]/i.test(desktop.html) ? desktop.html : `<html><body>${desktop.html}</body></html>`,
+  );
+  const { document: p } = linkedom.parseHTML(page.html);
+  const host = at.host ? d.querySelector(`[${ATTR.id}="${at.host}"]`) : d.body.firstElementChild;
+  if (!host) return desktop;
+  const box = (v: string) =>
+    v
+      .split(',')
+      .map(Number)
+      .map((n, i) => Math.round((i < 2 ? (i ? at.y : at.x) + n * at.scale : n * at.scale) * 10) / 10)
+      .join(',');
+  for (const el of [...p.querySelectorAll('*')]) {
+    for (const a of ID_ATTRS) {
+      const v = el.getAttribute(a);
+      if (v) el.setAttribute(a, `${prefix}${v}`);
+    }
+    const b = el.getAttribute(ATTR.box);
+    if (b) el.setAttribute(ATTR.box, box(b));
+  }
+  const root = d.createElement('pb-web');
+  root.setAttribute(ATTR.src, 'cdp');
+  root.setAttribute('aria-label', page.meta?.title ?? 'web content');
+  root.setAttribute('role', 'document');
+  if (page.meta?.url) root.setAttribute('data-pb-url', page.meta.url);
+  root.innerHTML = p.body.innerHTML;
+  if (at.host) {
+    // The host itself gives way (a Document reads as a text area, which holds no elements): the
+    // graft takes its place, its ref, box and native path.
+    for (const a of [ATTR.id, ATTR.box, 'data-pb-path']) {
+      const v = host.getAttribute(a);
+      if (v) root.setAttribute(a, v);
+    }
+    host.replaceWith(root);
+  } else host.appendChild(root);
+  const html = d.body.innerHTML;
+  return {
+    ...desktop,
+    html,
+    sources: [
+      ...(desktop.sources ?? []),
+      {
+        name: 'cdp',
+        ms: page.sources?.reduce((n, s) => n + (s.ms ?? 0), 0) ?? 0,
+        nodes: p.querySelectorAll(`[${ATTR.id}]`).length,
+        note: `graft ${prefix} ${page.meta?.url ?? ''}`.trim(),
+      },
+    ],
+  };
+}
+
+/** Which desktop node shows a page of this size: a document (or pane) as big as its viewport. */
+export function graftHost(
+  nodes: { ref: string; type: string; rect?: [number, number, number, number] }[],
+  viewport: { width: number; height: number },
+  dpr: number,
+): { ref: string; rect: [number, number, number, number] } | undefined {
+  const w = viewport.width * dpr;
+  const h = viewport.height * dpr;
+  let best: { ref: string; rect: [number, number, number, number]; d: number } | undefined;
+  for (const n of nodes) {
+    if (!n.rect || !/^(Document|Pane|Group|Custom)$/.test(n.type)) continue;
+    const d = Math.abs(n.rect[2] - w) + Math.abs(n.rect[3] - h) + (n.type === 'Document' ? 0 : 4);
+    if (d <= 16 && (!best || d < best.d)) best = { ref: n.ref, rect: n.rect, d };
+  }
+  return best && { ref: best.ref, rect: best.rect };
+}
