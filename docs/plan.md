@@ -755,6 +755,8 @@ Locked from `docs/research/composite-deep-research.md`, `docs/research/compositi
 
 ## Tech debt
 
+- Investigate (Dan, voice, 2026-12-05 02:20; parked until after the composite rebuild): `any`, `all` and `none` with zero matches, and where the list pill's brackets sit. Dan's question: does `any` around a set that comes out empty count as true? Cases to settle: `ensure any (Checkbox) is checked` with one unchecked box (false), and `ensure any (Checkbox is checked)` with one unchecked box (today false, since an empty result is false; Dan's reading was true: "the unchecked one is not one we look for"). Today: everything is a filter, `contains` and `containing` are one filter, a check passes when something is left, and `every X is Y` passes with no X. Write the cases out as a table with a recommendation before deciding.
+
 - Investigate in depth (Dan, 2026-12-05 02:09): tracking which templates are real when checking for unfilled ones. The rule is locked (only templates parsed from the step and not filled are flagged; double braces from data, payloads or pages are not), but whether tracking survives text being saved, joined, passed to flows and read back, without getting too complicated, is not known. Settle before building the `unresolved` check.
 
 - Mac and Linux desktop drivers brought to 100% (Dan, 2026-12-04): the backends are built (Phase 64); still to do: the Mac backend's first run on a real Mac, the full desktop regression on both (a Mac and a Linux test app like the WinForms one), Wayland, paste on both, and CI on a Mac. Windows is the only desktop platform tested to 100% for now. Missing equivalents on a platform are accepted and listed in `docs/desktop-mac.md` and `docs/desktop-linux.md`.
