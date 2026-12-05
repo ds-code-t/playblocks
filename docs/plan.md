@@ -745,6 +745,7 @@ Locked from `docs/research/composite-deep-research.md`, `docs/research/compositi
 ## Publish block (Dan, 2026-12-05 01:59, locked; design in `docs/design.md`, "Index and dashboard")
 
 - To build: the publish block (GitHub Pages or a folder), off by default, token by name from a local secret. Parked: workflows as blocks.
+- To build: switch pills, a true-or-false value drawn as a switch (Dan, 02:01, locked; `docs/design.md`, Workbench).
 
 ## Tech debt
 
