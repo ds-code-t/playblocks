@@ -1185,3 +1185,19 @@ g.pb-picked > .blocklyPath {
   stroke-width: 2px;
   stroke-dasharray: 6 3;
 }
+
+/* Memory while paused: the value maps, editable where not masked. */
+#pause-values {
+  display: inline-block;
+  margin-left: 0.5em;
+}
+#pause-values table {
+  margin-top: 0.3em;
+  border-collapse: collapse;
+}
+#pause-values td {
+  padding: 0.1em 0.4em;
+}
+#pause-values input.pb-edited {
+  outline: 2px solid var(--accent, #2a6fdb);
+}

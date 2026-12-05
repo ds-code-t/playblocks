@@ -2630,8 +2630,45 @@
   ])
     $(id).addEventListener('click', async () => {
       $('#pause-bar').hidden = true;
-      await call('pause.resume', { action });
+      // Values changed while paused go with the resume and are saved into the current step.
+      const edits = [...document.querySelectorAll('#pause-table input.pb-edited')].map((i) => {
+        let value = i.value;
+        try {
+          value = JSON.parse(i.value);
+        } catch {}
+        return { key: i.dataset.key, value };
+      });
+      pausedAt = '';
+      await call('pause.resume', { action, ...(edits.length ? { edits } : {}) });
     });
+  // Memory while paused (Dan, 2026-12-04, locked): the test's values as a table; masked ones shown
+  // masked and not editable; a changed box is marked and sent on resume.
+  let pausedAt = '';
+  const showValues = (p) => {
+    if (pausedAt === `${p.at}`) return;
+    pausedAt = `${p.at}`;
+    const t = $('#pause-table');
+    t.replaceChildren();
+    for (const [where, list] of [
+      ['test', p.values?.test ?? []],
+      ['run', p.values?.run ?? []],
+    ])
+      for (const e of list) {
+        const tr = document.createElement('tr');
+        const k = document.createElement('td');
+        k.textContent = where === 'run' ? `${e.key} (run)` : e.key;
+        const v = document.createElement('td');
+        const i = document.createElement('input');
+        i.value = typeof e.value === 'string' ? e.value : JSON.stringify(e.value);
+        i.dataset.key = e.key;
+        i.disabled = where === 'run' || e.masked === true;
+        i.addEventListener('input', () => i.classList.add('pb-edited'));
+        v.append(i);
+        tr.append(k, v);
+        t.append(tr);
+      }
+    $('#pause-values').hidden = !t.children.length;
+  };
   const watchPause = async () => {
     try {
       const [p] = await call('pause.state', {});
@@ -2641,6 +2678,7 @@
       }
       $('#pause-where').textContent = `Paused before: ${p.sentence}${p.test ? ` (in "${p.test}")` : ''}`;
       $('#pause-bar').hidden = false;
+      showValues(p);
       const hit = logView.stepBlocks().find(({ b }) => logView.sentenceOf(b) === p.sentence);
       if (hit) {
         if (Blockly.common?.setSelected) Blockly.common.setSelected(hit.b);

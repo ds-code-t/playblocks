@@ -218,3 +218,11 @@ regression once at the end.
   flows and tests, read from the files without running anything (names found by reading
   `flow('…')` and `test('…')` in the source). The kind folders (`data/calls/`) still work; the
   Workbench's run block list is to be wired to `targets` with the block UI work.
+- **Memory while paused**: `paused.json` now carries the value maps (masked values masked, and
+  marked `masked`). The Workbench pause bar has a "Values" table: the test's values are editable,
+  the run's and masked ones are not; changed boxes go with Continue/Step/Stop as `edits` in
+  `resume.json` and are saved into the current step before it goes on, each logged as a
+  `personEdit` event. A box is read as JSON when it parses, else as text. For agents:
+  `pause.values` gives names, ids and attributes only; with keys, just those values (masked
+  stay masked); `pause.resume --edits` writes. Edits to the run map are not offered (the run
+  store is shared across tests; a person changing it mid-test is out of scope for now).

@@ -1107,13 +1107,52 @@ export const pauseResume = defineOp({
   name: 'pause.resume',
   summary: 'Go on from a breakpoint: continue, step (to the next step), or stop the test',
   tags: SPEC_WRITE,
-  params: { action: { type: 'string', required: true, pos: 0, desc: 'continue, step or stop' } },
-  run(i: { action: string }, ctx) {
+  params: {
+    action: { type: 'string', required: true, pos: 0, desc: 'continue, step or stop' },
+    edits: {
+      type: 'json',
+      desc: 'values changed while paused, saved into the current step before it goes on: [{"key": "total", "value": 12}]',
+    },
+  },
+  run(i: { action: string; edits?: { key: string; value: unknown }[] }, ctx) {
     if (!['continue', 'step', 'stop'].includes(i.action))
       throw new PbError('E_INPUT', `"${i.action}" is not continue, step or stop`);
     mkdirSync(join(ctx.cwd, '.playblocks'), { recursive: true });
-    writeFileSync(join(ctx.cwd, '.playblocks', 'resume.json'), JSON.stringify({ action: i.action }));
-    return { action: i.action };
+    writeFileSync(
+      join(ctx.cwd, '.playblocks', 'resume.json'),
+      JSON.stringify({ action: i.action, ...(i.edits?.length ? { edits: i.edits } : {}) }),
+    );
+    return { action: i.action, edits: i.edits?.length ?? 0 };
+  },
+});
+
+/**
+ * Memory while paused, for agents (Dan, voice, 2026-12-04 16:42, locked): small reads of named keys,
+ * masked, never a full dump. Without keys: the names and ids only.
+ */
+export const pauseValues = defineOp({
+  name: 'pause.values',
+  summary:
+    "While a test is paused: the value maps' names (and ids); with keys, those values (masked ones stay masked). Change them with pause.resume --edits",
+  tags: SPEC_READ,
+  params: { keys: { type: 'strings', pos: 0, desc: 'the names to read' } },
+  run(i: { keys?: string[] }, ctx) {
+    const f = join(ctx.cwd, '.playblocks', 'paused.json');
+    if (!existsSync(f)) throw new PbError('E_STATE', 'no test is paused');
+    const p = JSON.parse(readFileSync(f, 'utf8')) as {
+      values?: {
+        test: { key: string; id: string; value: unknown; attrs: string[] }[];
+        run: { key: string; id: string; value: unknown; attrs: string[] }[];
+      };
+    };
+    const maps = p.values ?? { test: [], run: [] };
+    const pick = (l: { key: string; id: string; value: unknown; attrs: string[] }[]) =>
+      i.keys?.length
+        ? l
+            .filter((e) => i.keys!.includes(e.key))
+            .map((e) => ({ key: e.key, id: e.id, value: e.value, attrs: e.attrs }))
+        : l.map((e) => ({ key: e.key, id: e.id, attrs: e.attrs }));
+    return { test: pick(maps.test), run: pick(maps.run) };
   },
 });
 
@@ -2037,6 +2076,7 @@ export const ops: OpDef[] = [
   launchShow,
   launchSet,
   wbStyles,
+  pauseValues,
   frozenSteps,
   frozenPage,
   frozenAccept,

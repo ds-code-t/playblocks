@@ -4,6 +4,9 @@
 // so a normal run never pauses. While paused, .playblocks/paused.json says where; the Workbench
 // writes .playblocks/resume.json with what to do.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { data } from '../data/index.ts';
+import { recordEvent } from '../records/index.ts';
+import { valueMap } from './valuemap.ts';
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
@@ -53,6 +56,14 @@ export async function maybePause(
   const cwd = process.cwd();
   mkdirSync(join(cwd, '.playblocks'), { recursive: true });
   rmSync(resumeFile(cwd), { force: true });
+  // Memory while paused (Dan, voice, 2026-12-04 16:40, locked): the value maps go with where the run
+  // stopped, masked values masked, so the Workbench shows them as a tree.
+  let values: unknown;
+  try {
+    values = valueMap();
+  } catch {
+    values = undefined;
+  }
   writeFileSync(
     pausedFile(cwd),
     JSON.stringify({
@@ -61,20 +72,34 @@ export async function maybePause(
       file: ti?.file,
       url: page?.url?.(),
       at: new Date().toISOString(),
+      ...(values ? { values } : {}),
     }),
   );
   // A paused step waits as long as the person needs; the test's own timeout would end it first.
   ti?.setTimeout(0);
   let action = '';
+  let edits: { key: string; value: unknown }[] = [];
   while (!action) {
     await new Promise((r) => setTimeout(r, 200));
     if (existsSync(resumeFile(cwd))) {
       try {
-        action = String(JSON.parse(readFileSync(resumeFile(cwd), 'utf8')).action ?? '');
+        const r = JSON.parse(readFileSync(resumeFile(cwd), 'utf8')) as {
+          action?: string;
+          edits?: typeof edits;
+        };
+        action = String(r.action ?? '');
+        edits = Array.isArray(r.edits) ? r.edits : [];
       } catch {
         action = 'continue';
       }
     }
+  }
+  // The person's edits ride along in the resume file: saved into the current step's map before it
+  // goes on, so they reach everything below like any other save, each logged as the person's own.
+  for (const e of edits) {
+    if (!e || typeof e.key !== 'string') continue;
+    data.set(e.key, e.value);
+    recordEvent({ type: 'personEdit', key: e.key, sentence });
   }
   rmSync(resumeFile(cwd), { force: true });
   rmSync(pausedFile(cwd), { force: true });

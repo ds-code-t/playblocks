@@ -7,14 +7,21 @@ import { maskDeep } from '../template/index.ts';
 export interface ValueEntry extends ValueMeta {
   key: string;
   value: unknown;
+  /** Set when any part of the value was masked: shown masked, never edited back in. */
+  masked?: boolean;
 }
+
+const shown = (v: unknown): { value: unknown; masked?: boolean } => {
+  const m = maskDeep(v);
+  return JSON.stringify(m) === JSON.stringify(v) ? { value: m } : { value: m, masked: true };
+};
 
 const entriesOf = (s: Scope | undefined): ValueEntry[] =>
   s
     ? [...s.values.keys()].map((key) => ({
         key,
         ...(s.meta.get(key) ?? { id: '', at: '', from: '', attrs: [] }),
-        value: maskDeep(s.values.get(key)),
+        ...shown(s.values.get(key)),
       }))
     : [];
 
@@ -26,7 +33,7 @@ export function valueMap(from: Scope = currentScope()): { test: ValueEntry[]; ru
   const run: ValueEntry[] = Object.entries(d.values).map(([key, v]) => ({
     key,
     ...(d.meta?.[key] ?? { id: '', at: '', from: '', attrs: [] }),
-    value: maskDeep(v),
+    ...shown(v),
   }));
   return { test: [...entriesOf(master), ...entriesOf(t)], run };
 }
