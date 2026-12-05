@@ -256,6 +256,14 @@ export function uiaToMarkup(root: UiaNode): ConvertResult {
     if (collapsed && kids.length) a.push(`aria-controls="pb-c-${ref}"`);
     out.push(`<${spec.tag} ${a.join(' ')}>`);
     if (spec.void) return;
+    // A textarea holds raw text in HTML: markup inside it would become its text (a document's
+    // scroll bars, once UI Automation's providers load, showed up as Notepad's typed value). Its
+    // children go right after it instead.
+    if (spec.tag === 'textarea') {
+      out.push('</textarea>');
+      for (const c of kids) walk(c, myPath, kids);
+      return;
+    }
     if (spec.text && n.name) out.push(esc(n.name));
     if (collapsed && kids.length)
       out.push(`<pb-pane id="pb-c-${ref}" data-pb-id="w${ref}" data-pb-display="none">`);

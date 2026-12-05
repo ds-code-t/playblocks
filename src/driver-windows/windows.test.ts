@@ -662,3 +662,27 @@ test('MSAA roles type bare Windows Forms panes (Casita PC, R16-1)', () => {
     'no MSAA: the class',
   );
 });
+
+test('a document with children keeps its own text as its value (children after it, not inside)', () => {
+  const c = uiaToMarkup({
+    type: 'Window',
+    name: 'Untitled - Notepad',
+    runtimeId: '1',
+    rect: [0, 0, 400, 300],
+    children: [
+      {
+        type: 'Document',
+        name: 'Text editor',
+        runtimeId: '2',
+        rect: [0, 30, 400, 250],
+        value: 'typed',
+        children: [
+          { type: 'ScrollBar', name: 'Horizontal Scroll Bar', runtimeId: '3', rect: [0, 260, 400, 20] },
+        ],
+      },
+    ],
+  });
+  const snap = new Snapshot({ v: 1, kind: 'desktop', viewport: c.viewport, html: c.html } as never);
+  assert.equal(snap.node(queryOne(snap, 'the "Text editor" Textbox').ref).value, 'typed');
+  assert.ok(snap.nodes.some((n) => n.name === 'Horizontal Scroll Bar'));
+});
