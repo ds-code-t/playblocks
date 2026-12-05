@@ -19,7 +19,7 @@ Status words:
 | M4 | Offline replay from a HAR (scripts on) reloads the page in about 0.1 to 0.2 s in Chrome, Firefox and WebKit, but only as it first loaded. Clicks and typing are lost; dates and random values change. | ours, run (`scripts/replay-probe.ts`) |
 | M5 | A static copy (serialized DOM, assets from the HAR, scripts off) keeps the state the test reached, in all three browsers. It loses typed values; closed shadow roots and canvas pixels need extra steps. | ours, run |
 | M6 | An unfolded copy (scroll boxes opened, hidden panels shown, fixed header made static) gives one tall picture of everything, in all three browsers. | ours, run |
-| M7 | Chrome's full-page screenshot fires `resize` on the live page (raw `captureBeyondViewport`: 2 `resize` and 2 ResizeObserver). Firefox and WebKit fire nothing. | ours, run; Grok, rerun (same numbers) |
+| M7 | Chrome's full-page screenshot fires `resize` on the live page. `fullPage`: 1 `resize` and 1 visual-viewport `resize` every run; raw `captureBeyondViewport`: usually 1 `resize` and 0 ResizeObserver, 2 and 2 only in some first runs (corrected after G17 and G28). Firefox and WebKit fire nothing (M18). | ours, run; Grok, rerun |
 | M8 | Neither path reads text drawn on a canvas; a screenshot plus OCR gives approximate words. | ours, run |
 | M10 | Virtual time paused (`Emulation.setVirtualTimePolicy`) stops page timers but not CSS animations: two shots 300 ms apart differed. `Animation.setPlaybackRate` 0 froze CSS animations (shots identical, no DOM change), though the page sees its animation clock stop. With both on, `Page.captureScreenshot` failed. | ours, run (2026-12-05 14:40) |
 | M11 | Freeze in sequence works on Chromium: animations to rate 0, then virtual time paused; snapshot, accessibility tree and screenshots all ran; no timer ticks; pictures identical. | ours, run (`scripts/composite-experiments.mjs`, E1) |
@@ -32,6 +32,12 @@ Status words:
 | M18 | Firefox and WebKit: a live `fullPage` shot fires no resize events; `content({ includeShadow })` leaves out closed roots. Copies must be checked with scripts stripped. | ours, run (E8); confirms G22's Build result for events |
 | M19 | White-on-white and transparent text are found from one snapshot (text colour against the parent's blended background). | ours, run (E9a) |
 | M20 | An evidence matrix (six sources against ten tokens) tells apart visible, off screen, invisible colour, assistive-technology hidden, closed shadow, typed value, canvas-only and virtual-not-drawn. | ours, run (E9b); theory in `own-experiments-2026-12-05.md` |
+| M21 | Unfolding a virtual list in a copy gives a tall blank (6 rows, 4,800 px) in Chrome, Firefox and WebKit. | ours, run (`scripts/viewport-experiments.mjs`); closes G22's virtual-list item: confirmed |
+| M22 | A lazy image never scrolled into view is missing from the HAR in all three browsers (Build said Chromium had it). | ours, run; closes G22's lazy-image item: confirmed, and wider |
+| M23 | Service workers under HAR replay differ by browser, and blocking them broke the page's own code that waited for the worker. | ours, run; closes G22's service-worker item: confirmed |
+| M24 | One copy at six viewport shapes (0.1 to 0.35 s each): giant widths show text the page cut off with an ellipsis, and content shown only at extreme sizes; phone widths show the collapsed menu. A giant viewport does not open scroll boxes or hidden panels. | ours, run (V1) |
+| M25 | Pinch zoom (`Emulation.setPageScaleFactor`) made Playwright's own click miss and fired a visual-viewport `resize`. CSS zoom kept clicks working but is a page change. A device scale factor of 2 gave 2x pictures with no effect on clicks or the page. | ours, run (V2) |
+| M26 | From outside, the DOM domain gives each same-origin frame, cross-origin frame (own session) and closed shadow root (21 ms for all); each renders alone at full size in 70 to 90 ms, scroll boxes unfolded. | ours, run (V3) |
 | M9 | The probe's "open popover reads hidden" was not a reader bug. The probe's `page.check` click light-dismissed the popover, as a real click would; `fill` and `selectOption` did not. | ours, run (`.tmp` check, 2026-12-05 13:10); answers Grok open question 6 |
 
 ## Grok round 1: five tracks (PR #1, `docs/research/non-intrusive-capture-grok-2026-12.md`, based on commit 640dd68)
@@ -66,7 +72,7 @@ Overall: a careful report. Grok Bot checked sources and ran its own experiments,
 | G19 | `page.content()` runs in Playwright's utility world (main-world hooks saw nothing). | Grok, checked in source. Accept: it is `iso`, not `page`. |
 | G20 | MHTML writes `shadowmode`, not `shadowrootmode`, and drops values and canvas. | Grok, rerun. Accept. |
 | G21 | Mozilla bug 293834 was the wrong citation (fixed long ago). | Grok, checked. Accept; citation removed. |
-| G22 | Virtual lists unfold into blank space; `<details>` needs `open` written in for Firefox and WebKit; lazy images may be missing from the HAR; service workers make HAR replay unstable. | Build only. Leads, not facts. |
+| G22 | Virtual lists unfold into blank space; `<details>` needs `open` written in for Firefox and WebKit; lazy images may be missing from the HAR; service workers make HAR replay unstable. | Build only at first. Now rerun by us: virtual lists, lazy images and service workers confirmed (M21 to M23); `<details>` not yet rerun. Firefox and WebKit full-page events confirmed in M18. |
 
 ## Grok round 2: wild experiments (PR #2, `docs/research/wild-experiments-grok-2026-12.md`)
 

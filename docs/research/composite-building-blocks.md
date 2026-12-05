@@ -29,7 +29,7 @@ The findings behind each row are in `composite-findings-ledger.md`, `non-intrusi
 
 | Block | What it gives | Tier | Status, and catches |
 | --- | --- | --- | --- |
-| `DOMSnapshot.captureSnapshot` | Whole DOM in one call: layout boxes, chosen computed styles, paint order, text boxes, scroll and client rects, typed values, checked and selected states, closed shadow roots, same-process frames, `isClickable` (includes JavaScript click listeners). | out | ours (matched today's capture on 32,038 elements); Grok. Experimental domain. No `::backdrop` node. `content-visibility` children have no box. About 2.4 s at 140,000 elements; no viewport filter. |
+| `DOMSnapshot.captureSnapshot` | Whole DOM in one call: layout boxes, chosen computed styles, paint order, text boxes, scroll and client rects, typed values, checked and selected states, closed shadow roots, same-process frames, `isClickable` (includes JavaScript click listeners). | out | ours (matched today's capture on 32,038 elements); Grok. Experimental domain. No `::backdrop` node. `content-visibility` children have no box. About 2.4 s at 140,000 elements; no viewport filter. Passwords come back as raw text: mask on our side before storing. |
 | `DOM.getNodeForLocation` | A hit test at a point; `ignorePointerEventsNone` gives the second answer. | out | ours, Grok. Whole-number coordinates only. Finds the modal backdrop and inert areas. |
 | `DOM.getTopLayerElements` | Open modal dialogs, popovers, full screen, and the backdrop. | out | ours, Grok. It came back empty on one Chromium 159 build (Build), so a hit test is the fallback. |
 | `DOM.getDocument` with `pierce` | The DOM tree including closed shadow roots and frames, with no layout. | out | Grok. Heavy on big pages. |
@@ -51,6 +51,7 @@ The findings behind each row are in `composite-findings-ledger.md`, `non-intrusi
 | `Animation.setPlaybackRate` 0 | Freezes CSS animations without touching the DOM. | visible (the page sees its animation clock stop) | ours. Set it before pausing virtual time: in that order the full freeze works (E1); in the other order the screenshot failed. |
 | `Animation.setPaused` | Pauses chosen animations. | out | Build: stopped the picture, not `currentTime`. |
 | `HeadlessExperimental.beginFrame` | Frame-by-frame control. | n/a | dead: missing in full Chrome 156; hangs screenshots in the headless shell. |
+| `Emulation.setPageScaleFactor` (pinch zoom) | Browser-level zoom. | visible (visual-viewport `resize`) | ours (M25): made Playwright's own click miss. Not for live pages. |
 | `Emulation.setEmulatedMedia`, `setEmulatedVisionDeficiency`, forced colors | Pixel filters: CSS colours change, canvas ink does not (and the other way round). | visible (media queries fire) | Build. Separates canvas ink from CSS paint. |
 | `LayerTree` | Composited layers with reasons (canvas, video, iframe, `will-change`, overlap). | out | Build: reasons are coarse; a dialog's layer was viewport-sized. A hint for where to look, not a box source. |
 | `Overlay.highlightNode` and friends | Draws over the page in the browser's own overlay, not in the DOM. | out | source. Workbench and agents only. |
@@ -117,6 +118,9 @@ Nothing in this group touches the live page once the copy is taken. All of it wo
 | Self-check: copy against a live viewport screenshot | Says when the copy can't be trusted. | ours (E4): raw copy 2.95% of pixels different, patched copy 0.31%. |
 | Replay with scripts from the HAR ("mini server") | The page as it first loaded, running. | ours. Loses the test's state; good for diagnosis. |
 | Input replay (rrweb model) | The test's state, rebuilt by replaying clicks and typing. | idea; not run. |
+| Viewport shapes on the copy (phone, giant wide, tall narrow) | Responsive variants; full text of cut-off lines; content shown only at extreme sizes. 0.1 to 0.35 s per shape. | ours (M24). |
+| Device scale factor 2 or 3 on the copy | Sharper pictures for OCR and close-ups; no effect on clicks or the page. | ours (M25). |
+| Lifting frames and shadow roots out | Each frame (same- or cross-origin) and shadow root as its own full-size page and picture. 21 ms to gather, 70 to 90 ms each to render. | ours (M26). Inherited styles and relative links need copying. |
 | Any page-tier measuring script, run in the copy | Everything section D gives, with the live page untouched. | idea. |
 
 ## F. Pixels and vision

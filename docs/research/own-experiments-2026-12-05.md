@@ -93,3 +93,80 @@ How the sources combine, put formally enough to build on, but in plain terms.
 - Make the static copy the patched kind (E4) and keep the pixel self-check. That is now measured: 0.31% against 2.95%.
 - Add print to PDF to the master list, as a copy-side source of all rendered words, or a page-tier source on the live page.
 - Store the evidence vector per node and derive level and reason from it (theory points 2 and 3).
+
+## Round 2 (14:50): closing Grok Build's gaps, and Dan's viewport idea
+
+Script: `scripts/viewport-experiments.mjs`. Same machine and browsers as round 1.
+
+### Closing gaps that only Grok Build had run (G22 in the ledger)
+
+| Claim | Chrome | Firefox | WebKit | Verdict |
+| --- | --- | --- | --- | --- |
+| A virtual list unfolded in a copy is a tall blank, not the missing rows | 6 rows, 4,800 px high, last row "virt 5" | same | same | **Confirmed.** Unfolding cannot invent rows. The recorded API data (round 1, E3) is how the true list is known. |
+| Lazy images never shown are missing from the HAR | missing | missing | missing | **Confirmed, and wider than Build said:** Build saw Chromium fetch it; here no browser did. A copy will have holes where lazy images were never on screen. |
+| Service workers make HAR replay unstable | live: answered by the worker; replay with workers allowed: by the worker again, fed from the HAR; blocked: the page's code never got an answer | live: answered by the network, not the worker (first load); the HAR had no worker script | live: network; the HAR had the worker script | **Confirmed.** It differs by browser. Blocking workers is predictable for Playwright, but here it broke the page's own code that waited for the worker. So replay needs "block" plus a note, and the static copy (scripts off) avoids the question. |
+
+### Dan's idea: many viewport shapes, zoom kinds, and lifting frames and shadow roots out
+
+Everything here ran on a **copy** (scripts off), except the zoom test, which deliberately ran on a live page to see what breaks.
+
+**V1, one copy at six viewport shapes.** The test page has:
+- a nav bar that collapses to a menu under 600 px;
+- a side panel that hides under 900 px;
+- a card grid;
+- a status line cut off with an ellipsis;
+- content shown only on very tall or very wide screens.
+
+| Shape | Render and shot | Nav links / menu | Side panel | Cards per row | Status line cut off | Tall-only | Wide-only | Page bottom on screen |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Phone 360x800 | 96 ms | menu | hidden | 1 | yes | no | no | no |
+| Desktop 1280x800 | 112 ms | links | shown | 4 | yes | no | no | no |
+| Giant wide 4000x800 | 151 ms | links | shown | 17 | **no** | no | **yes** | no |
+| Short wide 1280x200 | 105 ms | links | shown | 4 | yes | no | no | no |
+| Tall narrow 600x3000 | 131 ms | menu | hidden | 2 | yes | **yes** | no | **yes** |
+| Giant 4000x3000 | 336 ms | links | shown | 17 | no | yes | yes | yes |
+
+What it gives:
+- **Text the page cuts off can be read whole.** At a giant width the ellipsis is gone and the full status line, `SECRET-TAIL` included, is in layout and in the picture. That is a non-intrusive way to read truncated text.
+- **Responsive variants become data.** The phone shape shows the menu instead of the links and hides the side panel, so an agent or a test can learn "this control exists only on small screens" without resizing the live window.
+- **Content that only appears at extreme sizes is found.**
+- **A giant viewport is not "everything".** Scroll boxes, hidden panels and virtual lists stay as they are. It complements the unfold sheet; it does not replace it.
+- **Cost is about 0.1 to 0.35 s per shape**, so this is a lazy, on-request view, not something for every step.
+
+**V2, zoom kinds on a live page.** Each kind was applied, then two clicks: Playwright's own click on "Card C", and a mouse click at coordinates read from the page.
+
+| Kind | What the page saw | Clicks that landed | Picture |
+| --- | --- | --- | --- |
+| None | nothing | both | 1280x800 |
+| CSS zoom 1.5 (a style on the page) | nothing from resize | both | 1280x800 |
+| Pinch zoom (`Emulation.setPageScaleFactor` 1.5) | a visual-viewport `resize` | **Playwright's own click on "Card C" did not land**; the coordinate click did | 1280x800 |
+| Device scale factor 2 (set when the context is made) | nothing | both | **2560x1600** |
+
+What it gives:
+- Browser-level pinch zoom breaks Playwright's clicks and is visible to the page: avoid it on a live page. This matches Dan's memory of zoom breaking clicks in Selenium.
+- CSS zoom changes the page itself (page tier).
+- **A device scale factor of 2 or 3 gives sharper pictures with no effect on clicks or the page.** It is set when a context is made, so it belongs on the copy: a 2x copy for OCR and close-up pictures.
+
+**V3, lifting each frame and shadow root out as its own page.** From outside, the DOM domain gave:
+- the same-origin frame's document;
+- the closed shadow root's children;
+- the cross-origin frame's document, through its own session.
+
+That took 21 ms for all three. Each part was then rendered alone, scripts off, with its scroll boxes unfolded:
+
+| Part | Render alone | Full-size picture | Text |
+| --- | --- | --- | --- |
+| Same-origin frame (shown 300x120 in the page) | 93 ms | 400x950: the whole frame, top to bottom | "Frame top", "Frame bottom text" |
+| Cross-origin frame (300x120 in the page) | 87 ms | 400x721, button at the bottom included | "Cross frame top", "Cross frame button at the bottom" |
+| Closed shadow root (scroll box of 80 px) | 69 ms | all four lines, the fourth no longer hidden by scroll | "Shadow line 1" to "Shadow line 4 hidden by scroll" |
+
+Each frame and shadow root becomes its own small model, with its own picture and text, without touching the page. Catches:
+- A lifted part loses styles inherited from its host and the page's fonts unless they are copied in.
+- Relative asset links need the frame's own address as a base.
+- Positions in the lifted picture are its own, so a hit in it maps back by the frame's or host's box.
+
+### What this adds to the proposals (not locked)
+
+- Viewport shapes, a 2x device scale and lifted frames and shadow roots are **lazy views on the copy**: made when a query or a person asks, cached with the copy.
+- Never pinch-zoom the live page. Use a device scale factor on the copy for sharper pictures.
+- The copy should note its holes: lazy images never loaded, virtual-list rows never drawn, and service-worker content.

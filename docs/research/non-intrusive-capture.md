@@ -44,7 +44,7 @@ The test page holds everything that makes capture hard:
 | Time (200 rows) | 74 ms | 48 ms (snapshot 18, markup 6, 25 hit tests 24) |
 | Time (2,000 rows) | 280 ms | 245 ms (178, 48, 19) |
 | Time (8,000 rows) | 1,314 ms | 1,014 ms (760, 209, 45) |
-| Typed text, password, check box | yes | yes; the password value reaches our process and is masked there |
+| Typed text, password, check box | yes | yes. DOMSnapshot returns passwords as raw text, so masking must happen in our process before anything is stored or shown (the probe masks them). |
 | Closed shadow roots | yes, through a DevTools hand-over that leaves a global | yes, with nothing left behind |
 | Same-origin iframe | yes | yes, in the same snapshot |
 | Cross-origin (out-of-process) iframe | yes | yes, with one DevTools session per frame (tested: the main snapshot does not include it; a session on the frame does) |
@@ -120,7 +120,7 @@ The test clicks the second tab and types into the box, as a test would. The cont
 | **Static copy**: the live DOM serialized, served with assets from the HAR, scripts off | 60 items, Notes tab still open | same | same |
 | Static copy keeps the typed text | no (`page.content()` does not carry input values) | no | no |
 | **Unfolded copy**: our own style sheet opens scroll boxes, shows hidden panels (dashed red) and stops the header being fixed | all 60 box rows, the hidden panel, and text below the fold in one picture (3,936 px) | same (4,061 px) | same (4,195 px) |
-| Full-page screenshot of the **live** page: events the page saw | `resize` 1, visual viewport `resize` 1 (raw `captureBeyondViewport`: `resize` 2, `ResizeObserver` 2) | none | none |
+| Full-page screenshot of the **live** page: events the page saw (a separate check, not `replay-probe.ts`; now repeatable as E8 in `scripts/composite-experiments.mjs`) | `fullPage`: `resize` 1, visual viewport `resize` 1. Raw `captureBeyondViewport`: usually `resize` 1, ResizeObserver 0; sometimes 2 and 2 (counts vary by run, Grok PR #1) | none | none |
 
 What this shows:
 
