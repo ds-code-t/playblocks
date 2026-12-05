@@ -110,8 +110,18 @@ export function projectFiles(root: string): string[] {
 }
 
 function commit(lib: Library, message: string): string {
-  const r = lib.db.prepare("SELECT dolt_commit('-Am', ?) AS h").get(message) as { h: string };
-  return r.h;
+  try {
+    const r = lib.db.prepare("SELECT dolt_commit('-Am', ?) AS h").get(message) as { h: string };
+    return r.h;
+  } catch (e) {
+    // Nothing changed since the last commit (two runs in a row on the same files, or a nested run
+    // right after its caller recorded the launch): the head already is this state.
+    if (/nothing to commit/i.test((e as Error).message)) {
+      const h = head(lib);
+      if (h) return h;
+    }
+    throw e;
+  }
 }
 
 function head(lib: Library): string | undefined {

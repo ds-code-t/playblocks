@@ -114,20 +114,23 @@ function literal(n: Node, file: string): unknown {
   });
 }
 
-let headerCache: { file: string; mtime: number; header: Record<string, unknown>; body: boolean } | undefined;
+let headerCache:
+  | { file: string; mtime: number; size: number; header: Record<string, unknown>; body: boolean }
+  | undefined;
 
 /** The master block's header (its settings) and whether it has a body; {} without the file. */
 export function readMaster(root: string): { header: Record<string, unknown>; body: boolean; file?: string } {
   const file = masterPath(root);
   if (!existsSync(file)) return { header: {}, body: false };
-  const mtime = statSync(file).mtimeMs;
-  if (headerCache?.file === file && headerCache.mtime === mtime)
+  // Time and size: a quick second write on Windows can keep the same time.
+  const { mtimeMs: mtime, size } = statSync(file);
+  if (headerCache?.file === file && headerCache.mtime === mtime && headerCache.size === size)
     return { header: headerCache.header, body: headerCache.body, file };
   const { args } = masterCall(readFileSync(file, 'utf8'), MASTER_FILE);
   const header = args[0] ? (literal(args[0], MASTER_FILE) as Record<string, unknown>) : {};
   if (header === null || typeof header !== 'object' || Array.isArray(header))
     throw new PbError('E_CONFIG', `${MASTER_FILE}: the header is a map of settings`);
-  headerCache = { file, mtime, header, body: args.length > 1 };
+  headerCache = { file, mtime, size, header, body: args.length > 1 };
   return { header, body: args.length > 1, file };
 }
 

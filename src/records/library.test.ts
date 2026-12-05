@@ -131,3 +131,20 @@ test('plain SQLite fallback: one snapshot per launch, no branches', async (t) =>
   mkdirSync(join(dir, 'out'));
   assert.equal(restore(lib, { launch: 'L2' }, join(dir, 'out')), 3);
 });
+
+test('recording the same files twice in a row is not an error (nothing to commit)', async (t) => {
+  const { openLibrary, snapshotLaunch } = await import('./library.ts');
+  const { tempDir } = await import('../../scripts/testkit.ts');
+  const { writeFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const dir = tempDir(t, 'pb-lib-');
+  writeFileSync(join(dir, 'a.txt'), 'same');
+  const lib = await openLibrary(dir);
+  try {
+    const a = snapshotLaunch(lib, { id: 'L1', root: dir, files: ['a.txt'] });
+    const b = snapshotLaunch(lib, { id: 'L2', root: dir, files: ['a.txt'] });
+    if (lib.versioned) assert.ok(a.commit && b.commit);
+  } finally {
+    lib.close();
+  }
+});
