@@ -1262,6 +1262,23 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
       else await x.toHaveURL(m, { timeout });
       return;
     }
+    case 'resolved': {
+      // Every template written in the text is filled (2026-12-05): only templates from the parse
+      // count, never braces that came inside a value.
+      resolve(a.subject ?? '');
+      const unfilled = [...new Set(takeHoles())];
+      if (!unfilled.length === !!not) {
+        const err = new PbError(
+          'E_ASSERT',
+          not
+            ? `"${a.subject}" is fully resolved`
+            : `${unfilled.join(', ')} ${unfilled.length > 1 ? 'are' : 'is'} not filled`,
+        );
+        if (a.check === 'verify') softFail(err);
+        else throw err;
+      }
+      return;
+    }
     case 'compare': {
       const left = resolve(a.subject ?? '');
       const right = resolve(a.value ?? '');
@@ -2053,6 +2070,8 @@ async function conditionHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
   }
   if (!a.cond) {
     const v = resolve(a.value ?? '');
+    const unfilled = takeHoles();
+    if (a.truth === 'resolved') return !unfilled.length;
     switch (a.truth ?? 'true') {
       case 'false':
         return !truthy(v);

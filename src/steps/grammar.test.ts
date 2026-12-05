@@ -468,3 +468,13 @@ test('colons and periods (2026-12-04): a colon after a context phrase, at the en
     (e: Error & { fix?: string }) => /end it with a colon/.test(e.fix ?? ''),
   );
 });
+
+test('"is fully resolved" reads and writes back, as a check and as a condition', () => {
+  const back = (s: string) => parseSentence(s).actions.map(writeAction).join(', ');
+  assert.equal(back('ensure "Hi {{x}}" is fully resolved'), 'ensure "Hi {{x}}" is fully resolved');
+  assert.equal(back('verify "{{m}}" is not fully resolved'), 'verify "{{m}}" is not fully resolved');
+  assert.match(
+    back('if "{{m}}" is fully resolved, click the "A" Button'),
+    /^if \{\{m\}\} is fully resolved, click/,
+  );
+});

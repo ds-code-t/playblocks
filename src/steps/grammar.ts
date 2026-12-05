@@ -133,7 +133,7 @@ export interface StepAction {
   /** A value compared with each of a list: 5 is greater than (6, 5, or 4). */
   valueList?: { by: 'and' | 'or'; values: string[] };
   /** How a value condition is read: is true (the false-values rule, default), is false, has a value, has no value. */
-  truth?: 'true' | 'false' | 'value' | 'novalue';
+  truth?: 'true' | 'false' | 'value' | 'novalue' | 'resolved';
   /** Several options (select "a", "b" from ...). */
   values?: string[];
   /** ensure = hard check, verify = soft check. */
@@ -1020,6 +1020,7 @@ function parseCondition(
     [/\s+is\s+false$/i, 'false'],
     [/\s+has\s+a\s+value$/i, 'value'],
     [/\s+has\s+no\s+value$/i, 'novalue'],
+    [/\s+is\s+fully\s+resolved$/i, 'resolved'],
   ];
   // A value on its own ({{loggedIn}}, "{{x}}"), optionally with a rule after it.
   for (const [re, truth] of [...rules, [/$/, 'true'] as [RegExp, NonNullable<StepAction['truth']>]]) {
@@ -1059,9 +1060,13 @@ function conditionText(
     );
   if (a.works) return writeAction(a.works);
   if (a.cond) return writeAction(a.cond).replace(/^ensure\s+/, '');
-  const rule = { true: '', false: ' is false', value: ' has a value', novalue: ' has no value' }[
-    a.truth ?? 'true'
-  ];
+  const rule = {
+    true: '',
+    false: ' is false',
+    value: ' has a value',
+    novalue: ' has no value',
+    resolved: ' is fully resolved',
+  }[a.truth ?? 'true'];
   const v = a.value ?? '';
   return `${/^\{\{[\s\S]*\}\}$/.test(v) && !v.slice(2, -2).includes('}}') ? v : V(v)}${rule}`;
 }
@@ -1495,6 +1500,9 @@ function parseCheckPresent(check: 'ensure' | 'verify', src: string): StepAction 
   // there is no <el> / no <el> is visible
   if ((m = /^there\s+(?:is|are)\s+no\s+(.+)$/i.exec(s)))
     return { ...base, expect: 'none', target: target(`the ${m[1]}`) };
+  // "<text>" is fully resolved: no template in it is still unfilled (2026-12-05, locked).
+  if ((m = new RegExp(`^${QV}\\s+is\\s+(not\\s+)?fully\\s+resolved$`, 'i').exec(s)))
+    return { ...base, expect: 'resolved', subject: qv(m, 1), ...(m[4] ? { not: true } : {}) };
   // the Dialog says / contains "x"
   if ((m = new RegExp(`^the\\s+(?:last\\s+)?dialog\\s+(says|contains|said)\\s+${QV}$`, 'i').exec(s)))
     return { ...base, expect: 'dialog', op: /contain/i.test(m[1]) ? 'contains' : 'is', value: qv(m, 2) };
@@ -2499,6 +2507,8 @@ function checkTextPlain(a: StepAction): string {
       return `there is no ${T(a.target).replace(/^the /, '')}`;
     case 'dialog':
       return `the Dialog ${a.op === 'contains' ? 'contains' : 'says'} ${V(a.value)}`;
+    case 'resolved':
+      return `${V(a.subject)} is ${not ? 'not ' : ''}fully resolved`;
     case 'compare': {
       const num = (side: 'subject' | 'value', x?: string) => (a.numbers?.includes(side) ? (x ?? '') : V(x));
       const left = num('subject', a.subject);
