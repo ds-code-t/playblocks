@@ -1,0 +1,14 @@
+lists tab ref n20
+{"type":"Table","local":"table","name":"Orders","cls":"WindowsForms10.Window.8.app.0.34f5582_r7_ad1","aid":"Orders"}
+  {"type":"Custom","local":"","name":"Top Row","value":"Top Row","cls":"","aid":""}
+    {"type":"Header","local":"header","name":"Top Left Header Cell","cls":"","aid":""}
+    {"type":"Header","local":"header","name":"Id","value":"Id","cls":"","aid":""}
+    {"type":"Header","local":"header","name":"Item","value":"Item","cls":"","aid":""}
+  {"type":"Custom","local":"","name":"Row 0","value":"1;Tea","cls":"","aid":""}
+    {"type":"Header","local":"header","name":"Row 0","cls":"","aid":""}
+    {"type":"Custom","local":"","name":"Id Row 0","value":"1","cls":"","aid":""}
+    {"type":"Custom","local":"","name":"Item Row 0","value":"Tea","cls":"","aid":""}
+  {"type":"Custom","local":"","name":"Row 1","value":"2;Coffee","cls":"","aid":""}
+    {"type":"Header","local":"header","name":"Row 1","cls":"","aid":""}
+    {"type":"Custom","local":"","name":"Id Row 1","value":"2","cls":"","aid":""}
+    {"type":"Custom","local":"","name":"Item Row 1","value":"Coffee","cls":"","aid":""}
