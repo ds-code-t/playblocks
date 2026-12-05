@@ -633,7 +633,8 @@
     const id = `${t.launch}/${t.dir}`;
     let d;
     try {
-      [d] = await call('records.diagnosis', { id });
+      const [r] = await call('records.open', { id });
+      d = r.diagnosis ?? { text: '', files: [] };
     } catch (e) {
       return status(e.message, true);
     }
@@ -653,8 +654,8 @@
     $('#diag-perf').onclick = async () => {
       $('#diag-perf').disabled = true;
       try {
-        const [p] = await call('records.diagnosis', { id, perf: true });
-        $('#diag-text').textContent = `${d.text}\n\n## Performance findings\n\n${p.perf}`;
+        const [p] = await call('records.open', { id, perf: true });
+        $('#diag-text').textContent = `${d.text}\n\n## Performance findings\n\n${p.diagnosis.perf}`;
       } catch (e) {
         status(e.message, true);
       } finally {

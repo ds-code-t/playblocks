@@ -17,33 +17,166 @@ import {
 const CLI_TAGS = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'read' } as const;
 const tags = (t: Partial<OpDef['tags']> = {}): OpDef['tags'] => ({ ...CLI_TAGS, ...t });
 
+/**
+ * The broad groups of operations (field trial 2026-12-04: the full list was about 29 KB; Dan,
+ * voice, 17:38, locked): `ops` shows this short index, `ops <group>` the operations in a group,
+ * `ops <operation>` one operation with its parameters, and `ops --all` everything. Every
+ * operation belongs to a group (a test checks it), matched by the start of its name.
+ */
+export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
+  {
+    group: 'page',
+    summary: 'Look at and act on the open page or app: find, snapshot, act, wait, screenshots, network',
+    ops: [
+      'act',
+      'find',
+      'snapshot',
+      'snap',
+      'select',
+      'screenshot',
+      'screen',
+      'capture',
+      'reveal',
+      'point',
+      'eval',
+      'cdp',
+      'frozen',
+      'wait',
+      'events',
+      'network',
+      'vitals',
+      'watch',
+      'overlay',
+      'overlap',
+      'open',
+      'describe',
+    ],
+  },
+  {
+    group: 'sessions',
+    summary:
+      'Browser and desktop sessions, the Workbench, recording, the chat with the person, guides and control',
+    ops: [
+      'session',
+      'host',
+      'control',
+      'record',
+      'chat',
+      'guide',
+      'wb',
+      'workbench',
+      'palette',
+      'pause',
+      'ask',
+    ],
+  },
+  {
+    group: 'sentences',
+    summary:
+      'The step language: parse and check sentences, run one step, specs, blocks, categories, templates',
+    ops: ['parse', 'phrases', 'step', 'spec', 'check', 'template', 'resolve', 'categories', 'code', 'blocks'],
+  },
+  {
+    group: 'running',
+    summary: 'Run tests and suites, sandboxes, project set-up, settings and health checks',
+    ops: [
+      'test',
+      'suite',
+      'sandbox',
+      'demo',
+      'coverage',
+      'init',
+      'config',
+      'settings',
+      'prefs',
+      'doctor',
+      'machine',
+      'projects',
+      'mcp',
+      'agents',
+    ],
+  },
+  {
+    group: 'records',
+    summary:
+      'What runs left behind: records, logs, failures and their diagnosis, triage, the project library',
+    ops: ['records', 'runs', 'triage', 'diagnose', 'logs', 'library', 'entities', 'bookmark', 'xref'],
+  },
+  {
+    group: 'dashboard',
+    summary: 'The dashboard: search runs, build or serve it, publish pages',
+    ops: ['dashboard', 'page'],
+  },
+  {
+    group: 'data',
+    summary: 'Data files and keys, flows, values made from requests, reserved values',
+    ops: ['data', 'keys', 'make', 'fields', 'flows', 'reserved'],
+  },
+  {
+    group: 'calls',
+    summary: 'Service calls and the services list',
+    ops: ['call', 'calls', 'services'],
+  },
+  { group: 'audit', summary: 'Lighthouse audits of pages and blocks', ops: ['audit'] },
+  { group: 'trials', summary: 'Agent field trials: start, stop, report, compare', ops: ['trial'] },
+  { group: 'tools', summary: 'This index, and running any operation by name', ops: ['ops', 'run'] },
+];
+
+/** The group an operation belongs to, by the first word of its name. */
+export function groupOf(op: string): string | undefined {
+  const first = op.split('.')[0];
+  return OP_GROUPS.find((g) => g.ops.includes(first))?.group;
+}
+
 export const opsList = defineOp({
   name: 'ops',
-  summary: 'List operations with their tags',
+  summary: 'The operations: a short index of groups; a group, an operation (with its parameters), or --all',
   tags: tags({ input: ['human', 'control'], view: ['human', 'full'] }),
   params: {
-    prefix: { type: 'string', pos: 0, desc: 'only ops starting with this' },
+    prefix: {
+      type: 'string',
+      pos: 0,
+      desc: 'a group (page, sessions, …), an operation for its parameters, or the start of operation names',
+    },
+    all: { type: 'boolean', desc: 'every operation, not the index' },
     for: {
       type: 'string',
       desc: 'list for another surface: agent, agent-human, mcp, mcp-human, gui, gui-human, library',
     },
   },
-  run(i: { prefix?: string; for?: string }, ctx) {
+  run(i: { prefix?: string; all?: boolean; for?: string }, ctx) {
     const reg = ctx.services.registry as Registry;
     const caller = ctx.services.surface as Surface | undefined;
     const target = i.for
       ? (Object.values(SURFACES) as Surface[]).find((s) => s.name === i.for)
       : (caller ?? SURFACES.agent);
     if (!target) throw new PbError('E_INPUT', `unknown surface "${i.for}"`);
+    const listed = reg.list(target);
+    const item = (op: OpDef, params = false) => {
+      const it: Record<string, unknown> = { op: op.name, tags: tagString(op), summary: op.summary };
+      if ((params || ctx.verbose) && op.params) it.params = op.params;
+      return it;
+    };
+    if (!i.prefix && !i.all)
+      return OP_GROUPS.map((g) => {
+        const ops = listed.filter((op) => groupOf(op.name) === g.group);
+        return { group: g.group, summary: g.summary, count: ops.length };
+      })
+        .filter((g) => g.count > 0)
+        .concat([
+          {
+            group: '(how to read on)',
+            summary:
+              'ops <group> lists a group; ops <operation> shows its parameters; ops --all lists everything',
+            count: listed.length,
+          },
+        ]);
     const prefix = i.prefix?.replace(/ /g, '.');
-    return reg
-      .list(target)
+    if (prefix && OP_GROUPS.some((g) => g.group === prefix))
+      return listed.filter((op) => groupOf(op.name) === prefix).map((op) => item(op));
+    return listed
       .filter((op) => !prefix || op.name.startsWith(prefix))
-      .map((op) => {
-        const item: Record<string, unknown> = { op: op.name, tags: tagString(op), summary: op.summary };
-        if (ctx.verbose && op.params) item.params = op.params;
-        return item;
-      });
+      .map((op) => item(op, op.name === prefix));
   },
 });
 

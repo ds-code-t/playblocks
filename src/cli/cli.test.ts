@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import type { Envelope } from '../registry/index.ts';
 import { matchOp, parseArgs, toInput } from './args.ts';
 import { main } from './main.ts';
-import { playwrightInRange } from './ops.ts';
+import { groupOf, playwrightInRange } from './ops.ts';
 
 const run = async (argv: string[]) => {
   const lines: string[] = [];
@@ -64,10 +64,29 @@ test('ops lists tags compactly and run forwards', async () => {
   ]);
   const r = await run(['run', 'ops', '--input', '{"prefix":"doctor"}']);
   assert.equal((r.items as { op: string }[])[0].op, 'doctor');
-  const forMcpHuman = await run(['ops', '--for', 'mcp-human', '--fields', 'op']);
+  const forMcpHuman = await run(['ops', '--all', '--for', 'mcp-human', '--fields', 'op']);
   assert.ok(!(forMcpHuman.items as { op: string }[]).some((o) => o.op === 'eval'));
-  const human = await run(['ops', '--surface', 'agent-human']);
+  const human = await run(['ops', '--all', '--surface', 'agent-human']);
+  assert.ok((human.items as { op: string }[]).length > 10);
   assert.ok(!(human.items as { op: string }[]).some((o) => o.op === 'doctor'));
+});
+
+test('ops is a short index of groups; a group lists its operations; every operation has a group', async () => {
+  const index = await run(['ops']);
+  const groups = index.items as { group: string; summary: string; count: number }[];
+  assert.ok(groups.some((g) => g.group === 'page' && g.count > 5));
+  assert.ok(JSON.stringify(index).length < 3000, `index is ${JSON.stringify(index).length} bytes`);
+  const page = await run(['ops', 'page']);
+  const names = (page.items as { op: string }[]).map((o) => o.op);
+  assert.ok(names.includes('act') && names.includes('snapshot.query'), names.join(' '));
+  for (const surface of ['library', 'agent', 'mcp', 'gui']) {
+    const all = await run(['ops', '--all', '--for', surface]);
+    const missing = (all.items as { op: string }[]).map((o) => o.op).filter((op) => !groupOf(op));
+    assert.deepEqual(missing, [], `operations on ${surface} without a group in OP_GROUPS`);
+  }
+  // One operation by its full name shows its parameters.
+  const one = await run(['ops', 'find']);
+  assert.ok((one.items as { op: string; params?: object }[]).find((o) => o.op === 'find')?.params);
 });
 
 test('unknown op gives candidates; exit code from bin', () => {

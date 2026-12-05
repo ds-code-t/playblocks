@@ -45,32 +45,6 @@ export const launchesOp = defineOp({
     })),
 });
 
-export const openOp = defineOp({
-  name: 'records.open',
-  summary: 'Show one record (or write it as an HTML report with --html)',
-  tags: READ,
-  params: { id: { type: 'string', required: true, pos: 0 }, html: { type: 'boolean' } },
-  run(i: { id: string; html?: boolean }, ctx) {
-    const dir = resultsDir(ctx.cwd);
-    const r = findRecord(dir, i.id);
-    if (i.html) {
-      const file = join(recordDir(dir, r), 'report.html');
-      writeFileSync(file, recordHtml(r));
-      return { file };
-    }
-    if (ctx.verbose) return r;
-    return {
-      ...brief(r),
-      steps: r.steps.map((s) => `${s.ok ? 'ok' : 'FAIL'} ${s.path} (${s.ms}ms)${s.err ? `: ${s.err}` : ''}`),
-      errors: r.errors.map((e) => `[${e.scope}] ${e.msg.split('\n')[0]}`),
-      entities: r.entities.map((e) => `${e.kind}=${e.id}${e.step ? ` @ ${e.step}` : ''}`),
-      trace: r.trace,
-      parent: r.parent,
-      rerunOf: r.rerunOf,
-    };
-  },
-});
-
 /** The DevTools trace engine's findings for a saved performance trace (loaded only when asked). */
 export async function perfFindings(file: string): Promise<string[]> {
   const text = gunzipSync(readFileSync(file)).toString('utf8');
@@ -127,33 +101,55 @@ export async function perfFindings(file: string): Promise<string[]> {
   return out;
 }
 
-export const diagnosisOp = defineOp({
-  name: 'records.diagnosis',
+/**
+ * One record, with its failure diagnosis when it failed (field trial 2026-12-04: agents kept
+ * mixing up two commands; Dan, voice, 17:44, locked: one command). The diagnosis is the failure's
+ * diagnosis.md and its failure recording's files; --perf adds the DevTools trace engine's
+ * findings from the saved performance trace.
+ */
+export const openOp = defineOp({
+  name: 'records.open',
   summary:
-    "A failed run's diagnosis (diagnosis.md) and its failure recording's files; --perf adds the DevTools trace engine's findings from the saved performance trace",
+    'Show one record, with its diagnosis (diagnosis.md and the failure recording) when it failed; --perf reads the performance trace; --html writes a report',
   tags: READ,
   params: {
     id: { type: 'string', required: true, pos: 0, desc: 'a record id or a unique part of one' },
+    html: { type: 'boolean' },
     perf: { type: 'boolean', desc: "read Chrome's performance trace with the DevTools trace engine" },
   },
-  async run(i: { id: string; perf?: boolean }, ctx) {
+  async run(i: { id: string; html?: boolean; perf?: boolean }, ctx) {
     const dir = resultsDir(ctx.cwd);
     const r = findRecord(dir, i.id);
     const rd = recordDir(dir, r);
+    if (i.html) {
+      const file = join(rd, 'report.html');
+      writeFileSync(file, recordHtml(r));
+      return { file };
+    }
     const md = r.attachments.find((a) => a.name === 'diagnosis.md' && a.file);
-    const text = md ? readFileSync(join(rd, md.file!), 'utf8') : '';
     const ddir = join(rd, 'diagnosis');
     const files = existsSync(ddir) ? readdirSync(ddir).map((f) => `diagnosis/${f}`) : [];
-    const out: Record<string, unknown> = { record: r.id, status: r.status, text, files };
+    const diagnosis: Record<string, unknown> | undefined =
+      md || files.length ? { text: md ? readFileSync(join(rd, md.file!), 'utf8') : '', files } : undefined;
     if (i.perf) {
       const f = join(ddir, 'perf-trace.json.gz');
       if (!existsSync(f))
         throw new PbError('E_NOT_FOUND', 'this run has no performance trace', {
           fix: "set diagnosis: 'full' (or PLAYBLOCKS_DIAGNOSIS=full) and run the test again",
         });
-      out.perf = (await perfFindings(f)).join('\n');
+      diagnosis!.perf = (await perfFindings(f)).join('\n');
     }
-    return out;
+    if (ctx.verbose) return { ...r, ...(diagnosis ? { diagnosis } : {}) };
+    return {
+      ...brief(r),
+      steps: r.steps.map((s) => `${s.ok ? 'ok' : 'FAIL'} ${s.path} (${s.ms}ms)${s.err ? `: ${s.err}` : ''}`),
+      errors: r.errors.map((e) => `[${e.scope}] ${e.msg.split('\n')[0]}`),
+      entities: r.entities.map((e) => `${e.kind}=${e.id}${e.step ? ` @ ${e.step}` : ''}`),
+      trace: r.trace,
+      parent: r.parent,
+      rerunOf: r.rerunOf,
+      ...(diagnosis ? { diagnosis } : {}),
+    };
   },
 });
 
@@ -384,7 +380,6 @@ export const ops: OpDef[] = [
   listOp,
   launchesOp,
   openOp,
-  diagnosisOp,
   entitiesOp,
   errorsOp,
   rerunOp,

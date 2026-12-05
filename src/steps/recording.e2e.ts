@@ -1,6 +1,6 @@
 // Phase 57: the failure recording. Off by default; light keeps slow work and the accessibility
 // view; full adds the last seconds of the screen and Chrome's performance trace. Saved only when a
-// test fails, into its run record's diagnosis folder; `records diagnosis --perf` reads the trace
+// test fails, into its run record's diagnosis folder; `records open --perf` reads the trace
 // with the DevTools trace engine.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -90,9 +90,10 @@ test('the failure recording: off by default, light, full, and raised by one step
     assert.ok(files.includes('perf-trace.json.gz'), files.join(','));
     assert.ok(files.includes('screen.html') && files.includes('screen'), files.join(','));
     assert.ok(readdirSync(join(failed.dir, 'diagnosis', 'screen')).length >= 1);
-    const env = await cli(dir, 'records', 'diagnosis', failed.record.id as string, '--perf');
+    const env = await cli(dir, 'records', 'open', failed.record.id as string, '--perf');
     assert.ok(env.ok, JSON.stringify(env.err));
-    const item = env.items?.[0] as { perf: string; text: string };
+    // One command: the record with its diagnosis (field trial 2026-12-04).
+    const item = (env.items![0] as { diagnosis: { perf: string; text: string } }).diagnosis;
     assert.match(item.text, /Failure recording \(full\)/);
     assert.match(item.perf, /^- /);
   }

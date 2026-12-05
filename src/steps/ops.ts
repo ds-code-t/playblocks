@@ -41,9 +41,62 @@ export const parseOp = defineOp({
     if (i.raw) return { actions: plan.actions, raw: plan.raw };
     return ctx.verbose
       ? plan
-      : { actions: plan.actions, phrases: plan.phrases.map((p) => `${p.kind}: ${p.text}`) };
+      : { actions: readableActions(plan.actions), phrases: plan.phrases.map((p) => `${p.kind}: ${p.text}`) };
   },
 });
+
+const QUOTES: Record<string, { quotes: string; rule: string }> = {
+  normal: { quotes: 'double', rule: 'case kept; extra spaces and line breaks ignored' },
+  'ignore-case': { quotes: 'single', rule: 'any case; extra spaces and line breaks ignored' },
+  exact: { quotes: 'backtick', rule: 'exactly as written' },
+  letters: { quotes: 'tilde', rule: 'letters only; everything else ignored' },
+};
+
+/**
+ * The parse reply an agent reads (field trial 2026-12-04; Dan, voice, 17:40, locked): a quoted
+ * part is a `value` with its quote kind, the matching rule its quotes give and its role (an
+ * element's text, one of its attributes, or a value of its own); never the internal `exact`,
+ * which only says whole text or part of it. `--raw` keeps the shape the blocks use.
+ */
+export function readableActions(actions: unknown): unknown {
+  const walk = (x: unknown): unknown => {
+    if (Array.isArray(x)) return x.map(walk);
+    if (!x || typeof x !== 'object') return x;
+    const o = x as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    const isElement = Array.isArray(o.states) && Array.isArray(o.context) && 'exact' in o;
+    for (const [k, v] of Object.entries(o)) {
+      if (
+        isElement &&
+        (k === 'exact' || k === 'mode' || k === 'text' || k === 'match' || k === 'caseSensitive')
+      )
+        continue;
+      out[k] = walk(v);
+    }
+    if (isElement && typeof o.text === 'string') {
+      const q = QUOTES[(o.mode as string) ?? 'normal'] ?? QUOTES.normal;
+      const how =
+        o.match === 'starts'
+          ? 'starts with'
+          : o.match === 'ends'
+            ? 'ends with'
+            : o.match === 'regex'
+              ? 'matches the pattern'
+              : o.exact
+                ? 'whole text'
+                : 'contains';
+      out.value = {
+        text: o.text,
+        ...q,
+        compare: how,
+        ...(o.caseSensitive ? { caseSensitive: true } : {}),
+        role: 'element text',
+      };
+    }
+    return out;
+  };
+  return walk(actions);
+}
 
 export const phrasesOp = defineOp({
   name: 'phrases',

@@ -52,7 +52,7 @@ npx playblocks init              # point this project's AGENTS.md and CLAUDE.md 
 npx playblocks agents guide [chapter]   # the guide for AI agents (it ships in node_modules/playblocks/guide/)
 npx playblocks triage "<test or error>" # a failure's history, what changed, and what failed with it
 npx playblocks services init     # the standard service health test and data/services.yaml
-npx playblocks ops               # every operation with its tags
+npx playblocks ops               # a short index of groups; ops <group>, ops <op>, ops --all
 ```
 
 ## Parts
