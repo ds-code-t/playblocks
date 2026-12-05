@@ -20,6 +20,7 @@ import type {
   Page,
   TestInfo,
 } from '@playwright/test';
+import { canvasTextRecorder } from './canvastext.ts';
 import { PbError } from '../registry/index.ts';
 import { KIND_FOLDERS, treeValue } from '../data/index.ts';
 import { actorKey, registerActorName, unknownUser } from './grammar.ts';
@@ -309,6 +310,8 @@ export async function openBrowser(
     ...((userInfo(by).browser as object | undefined) ?? {}),
     ...(opts.options ?? {}),
   });
+  // Canvas text is noted as it is drawn (steps/canvastext.ts), from the first page on.
+  await context.addInitScript(canvasTextRecorder).catch(() => undefined);
   const page = await context.newPage();
   const n = st.browsers.length + 1;
   const s = makeSession(`b${n}`, context, page, by, {

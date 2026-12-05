@@ -101,6 +101,8 @@ import { syncAudit } from './auditblock.ts';
 import { namedSelectors } from '../select/index.ts';
 import { appFlow, appsNamedIn, appValues, prepareApp } from './appfolders.ts';
 import { noteAppVersion } from './appversion.ts';
+import { recordCanvasText } from './canvastext.ts';
+import { checkStandIn, findInClosed, isStandIn } from './closedfind.ts';
 import { isPathRef, loadFlows, pathTarget, runTestByPath } from './flows.ts';
 import {
   type App,
@@ -696,6 +698,20 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
   }
   const here = withoutExcluded(await locate(ctx.page, t, mode, ctx.root ?? ctx.page), ctx);
   const loc = await lookAnywhere(t, ctx, mode, here);
+  // Nothing found the ordinary way: what sits in closed shadow roots, through DevTools (Chromium).
+  if (
+    !t.selector &&
+    !t.where &&
+    typeof ctx.page?.context === 'function' &&
+    (await loc.count().catch(() => 1)) === 0
+  ) {
+    const closed = await findInClosed(ctx.page, t, mode).catch(() => undefined);
+    if (closed) {
+      if (t.ordinal !== undefined && !t.every)
+        return t.ordinal === -1 ? closed.last() : closed.nth(t.ordinal - 1);
+      return isMany(t) ? closed : closed.first();
+    }
+  }
   // With no position given, the first match in reading order (Dan, voice, 2026-12-04 15:34,
   // locked: as people speak; "the Last name Textbox" though another sits further down).
   return isMany(t) || t.ordinal !== undefined ? loc : loc.first();
@@ -1323,6 +1339,8 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   }
   const loc = await find(a.target!, ctx);
   ctx.prev = loc;
+  // Inside a closed shadow root or drawn on a canvas: checked by polling (expect cannot take it).
+  if (isStandIn(loc)) return checkStandIn(loc, a.expect!, not, v, timeout);
   const x = not ? e(loc).not : e(loc);
   // A compare mode other than normal reads the element's text and compares it that way.
   // An expected text with a line break is compared the same way: its line breaks must line up.
@@ -1787,6 +1805,7 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
     watchLoads(ctx.page);
     // The change log, for past and new checks (2026-12-04).
     await recordChanges(ctx.page);
+    await recordCanvasText(ctx.page);
   } catch (e) {
     // A failed check inside softly() (or a "softly" sentence) is recorded; the steps go on.
     if (a.verb === 'assert' && isSoft()) {
@@ -3574,6 +3593,7 @@ export async function pb(
             // "Since the last block" starts at the step before this one (past and new checks).
             noteBlockStart(ti);
             await recordChanges(ctx.page);
+            await recordCanvasText(ctx.page);
             // Watchdog triggers on this step's time (running alongside; 2026-12-04).
             myScope = data.scope;
             {

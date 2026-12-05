@@ -97,6 +97,8 @@ export const test = dataTest.extend<StepFixtures>({
   page: async ({ page, browser }, use, info) => {
     usePage(page, info);
     watchLoads(page);
+    // Canvas text is noted as it is drawn, so from before the first page loads.
+    await recordCanvasText(page);
     await watchPage(info, page);
     registerTestSession(info, page, browser);
     await use(page);
@@ -108,6 +110,7 @@ export const test = dataTest.extend<StepFixtures>({
 });
 
 export { expect };
+import { recordCanvasText } from './canvastext.ts';
 
 import type { APIRequestContext, Browser, BrowserContext, Page } from '@playwright/test';
 

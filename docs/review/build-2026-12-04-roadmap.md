@@ -269,3 +269,31 @@ regression once at the end.
   Playwright's trace viewer for a `.zip` inside the project; on GitHub Pages (no hub) the command
   is copied instead.
 - **Look**: the dashboard takes the Workbench's graphite-and-amber palette (dark), links in teal.
+- **Root `apps/` vs `data/apps`** (a CI failure after "apps as folders"): the project's `apps/`
+  folder holds app folders and is no longer mounted into the data tree when `data/` has its own
+  `apps`; before, the two clashed and every app step failed.
+- **Obscured content, the snapshot through DevTools**: before each capture (Chromium), DevTools
+  lists every closed shadow root (nested, declarative, in same-process frames; out-of-process
+  frames through their own session) and hands each to the capture through a WeakMap on its window
+  under `Symbol.for('playblocks.closed')`, keyed by host. The capture walks closed roots like open
+  ones, marks what is inside `data-pb-closed="1"`, hit-tests through them, and now stitches frames
+  that sit in closed roots. Judgment: the map lives in the page's own world, not an isolated world
+  (a page could find it under the registered symbol); moving capture into an isolated world would
+  mean moving the ref store and every handle lookup with it, which is the recorder/shield work
+  still open below.
+- **Human mode on top of it**: when a step's element is not found the ordinary way, the page is
+  asked (cheaply, cached two seconds when there is nothing) whether it has closed roots or canvas
+  notes; if so the description is looked up in the snapshot among only those elements, and the
+  step gets a stand-in locator over element handles (real input, through Playwright's handle
+  actions). Checks on a stand-in are polled (visible, hidden, exists, text, contains, value);
+  anything else says it is not available there. `PLAYBLOCKS_OBSCURED=0` turns the fallback off.
+  The demo took the same time with it on and off (89 s and 92 s locally).
+- **Canvas text**: an init script (on the test page before its first load, and on every new
+  browser context) notes `fillText`/`strokeText` per canvas with the transform in force, replaces
+  a note drawn again at the same place, drops notes under `clearRect`, keeps 500 per canvas, and
+  always calls the page's own drawing. The capture adds `pb-canvas-text` children with boxes; a
+  step can find, read, check and click/double-click/hover the text where it is drawn. Text drawn
+  before the script was on the page is not known.
+- Not built in this pass: moving the recorder and the shield into an isolated world in every frame
+  (the research's step 4). The fallback above covers acting; recording a person's clicks inside
+  a no-script sandbox still misses them.

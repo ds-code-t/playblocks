@@ -55,6 +55,10 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     return '255,255,255';
   };
   const isOverlay = (el: Element) => el.hasAttribute('data-pb-overlay');
+  // Closed shadow roots, handed over by DevTools before the capture (driver-browser/closed.ts).
+  const closed = w[Symbol.for('playblocks.closed')] as WeakMap<Element, ShadowRoot> | undefined;
+  const rootOf = (el: Element): ShadowRoot | null => el.shadowRoot ?? closed?.get(el) ?? null;
+  let inClosed = 0;
 
   const hitTest = (el: Element, b: DOMRect): { count: number; tested: number; cover?: Element } => {
     const pts: [number, number][] = [
@@ -73,8 +77,8 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
       // PlayBlocks' own overlay is not part of the page a person is testing: look through it.
       let top: Element | null =
         document.elementsFromPoint(x, y).find((e) => !e.closest('[data-pb-overlay]')) ?? null;
-      while (top?.shadowRoot) {
-        const inner = top.shadowRoot.elementFromPoint(x, y);
+      while (top && rootOf(top)) {
+        const inner = rootOf(top)!.elementFromPoint(x, y);
         if (!inner || inner === top) break;
         top = inner;
       }
@@ -143,6 +147,8 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     const tag = el.tagName.toLowerCase();
     const cs = getComputedStyle(el);
     const parts: string[] = [`<${tag} data-pb-id="${ref}"`];
+    // Inside a closed shadow root: only DevTools showed it; acting there uses real input.
+    if (inClosed) parts.push(' data-pb-closed="1"');
     for (const a of Array.from(el.attributes)) {
       if (!KEEP_ATTR.test(a.name)) continue;
       let v = a.value;
@@ -206,8 +212,31 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     }
     parts.push('>');
     out.push(parts.join(''));
-    const kids: Node[] = el.shadowRoot ? Array.from(el.shadowRoot.childNodes) : Array.from(el.childNodes);
+    const sr = rootOf(el);
+    const kids: Node[] = sr ? Array.from(sr.childNodes) : Array.from(el.childNodes);
+    const closedHere = !!sr && !el.shadowRoot;
+    if (closedHere) inClosed++;
     for (const c of kids) serNode(c, out, hidden);
+    if (closedHere) inClosed--;
+    // Text drawn on a canvas (recorded as it was drawn, see steps/canvastext.ts): each piece is a
+    // pb-canvas-text child with its box on the page, so it can be found, read and clicked at.
+    if (tag === 'canvas' && !hidden) {
+      const texts = (
+        w[Symbol.for('playblocks.canvas')] as
+          | WeakMap<Element, { text: string; x: number; y: number; w: number; h: number }[]>
+          | undefined
+      )?.get(el);
+      const cb = el.getBoundingClientRect();
+      const sx = (el as HTMLCanvasElement).width ? cb.width / (el as HTMLCanvasElement).width : 1;
+      const sy = (el as HTMLCanvasElement).height ? cb.height / (el as HTMLCanvasElement).height : 1;
+      (texts ?? []).forEach((t, i) => {
+        const bx = cb.left + t.x * sx + opts.offsetX;
+        const by = cb.top + t.y * sy + opts.offsetY;
+        out.push(
+          `<pb-canvas-text data-pb-id="${ref}c${i}" data-pb-canvas="${ref}" data-pb-box="${r1(bx)},${r1(by)},${r1(t.w * sx)},${r1(t.h * sy)}">${esc(t.text)}</pb-canvas-text>`,
+        );
+      });
+    }
     if (!/^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/.test(tag))
       out.push(`</${tag}>`);
   };

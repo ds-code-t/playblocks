@@ -9,6 +9,7 @@ import {
   type WaitCondition,
 } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
+import { exposeClosedRoots } from './closed.ts';
 import type { RevealAction, SnapshotFile } from '../snapshot/index.ts';
 
 const REFS = 'playblocks.refs';
@@ -40,6 +41,8 @@ export class BrowserDriver implements Driver {
     const main = page.mainFrame();
     this.#frames = new Map([['', main]]);
     const opts: CaptureOptions = { prefix: '', offsetX: 0, offsetY: 0, maxHits: 2000 };
+    // Closed shadow roots and what sits in them, through DevTools (Chromium).
+    await exposeClosedRoots(page).catch(() => 0);
     const top = (await main.evaluate(capturePage, opts)) as CaptureResult;
     let html = top.html;
     let k = 1;

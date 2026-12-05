@@ -12,3 +12,5 @@ Phrases:
 # A passkey's site must be a name, not an address: localhost.
 Passkeys:
   url: 'http://localhost:{{env:PLAYBLOCKS_DEMO_PORT}}/passkey.html'
+Closed:
+  url: 'http://127.0.0.1:{{env:PLAYBLOCKS_DEMO_PORT}}/closed.html'

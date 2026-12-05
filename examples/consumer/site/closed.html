@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Closed widgets</title></head>
+<body>
+<h1>Closed widgets</h1>
+<p id="out">Nothing yet</p>
+<!-- A widget whose shadow root is closed: no page script and no locator can reach inside. -->
+<pay-widget></pay-widget>
+<canvas id="chart" width="220" height="60" aria-label="Chart"></canvas>
+<script>
+  customElements.define(
+    'pay-widget',
+    class extends HTMLElement {
+      constructor() {
+        super();
+        const r = this.attachShadow({ mode: 'closed' });
+        r.innerHTML = `<label>Card number <input name="card"></label>
+          <button type="button">Pay now</button>
+          <div class="deep"></div>`;
+        const out = document.getElementById('out');
+        r.querySelector('button').addEventListener('click', () => {
+          out.textContent = `Paid with ${r.querySelector('input').value || 'nothing'}`;
+        });
+        const deep = r.querySelector('.deep').attachShadow({ mode: 'closed' });
+        deep.innerHTML = '<a href="#terms">Read the terms</a>';
+        deep.querySelector('a').addEventListener('click', (e) => {
+          e.preventDefault();
+          out.textContent = 'Terms read';
+        });
+      }
+    },
+  );
+  const g = document.getElementById('chart').getContext('2d');
+  g.font = '20px sans-serif';
+  g.fillText('Total 42', 10, 35);
+  g.fillText('Refresh', 120, 35);
+  // The canvas knows where its words are; the DOM does not.
+  document.getElementById('chart').addEventListener('click', (e) => {
+    const x = e.offsetX;
+    document.getElementById('out').textContent = x > 115 ? 'Refreshed' : 'Total clicked';
+  });
+</script>
+</body>
+</html>
