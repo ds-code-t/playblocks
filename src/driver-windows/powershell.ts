@@ -209,8 +209,9 @@ function Dump($e, $depth) {
     $w = [System.Windows.Automation.TreeWalker]::ControlViewWalker
     $ch = $w.GetFirstChild($e)
     while ($ch -ne $null -and $kids.Count -lt 2000) { [void]$kids.Add((Dump $ch ($depth + 1))); $ch = $w.GetNextSibling($ch) }
+    if ($ch -ne $null) { $n.cut = 'children' }
     if ($kids.Count) { $n.children = $kids }
-  }
+  } elseif ([System.Windows.Automation.TreeWalker]::ControlViewWalker.GetFirstChild($e) -ne $null) { $n.cut = 'children' }
   return $n
 }
 # Bulk fetching (composite rebuild C5): one cache request brings every property of every element
@@ -247,9 +248,9 @@ function DumpCached($e, $depth) {
   $cache[$n.runtimeId] = $e
   if ($depth -lt 40) {
     $kids = New-Object System.Collections.ArrayList
-    foreach ($ch in $e.CachedChildren) { if ($kids.Count -ge 2000) { break }; [void]$kids.Add((DumpCached $ch ($depth + 1))) }
+    foreach ($ch in $e.CachedChildren) { if ($kids.Count -ge 2000) { $n.cut = 'children'; break }; [void]$kids.Add((DumpCached $ch ($depth + 1))) }
     if ($kids.Count) { $n.children = $kids }
-  }
+  } elseif ($e.CachedChildren.Count) { $n.cut = 'children' }
   return $n
 }
 function DumpBulk($root) {

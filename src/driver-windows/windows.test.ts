@@ -620,3 +620,20 @@ test('real dumps (composite corpus): classic combo box value, label colons, nowh
   assert.match(notepad.reduced ?? '', /looks reduced/);
   assert.throws(() => queryOne(notepad, 'the "File" Menu item'), /looks reduced/);
 });
+
+test('helper cuts reach the snapshot as cut marks (C3)', () => {
+  const c = uiaToMarkup({
+    type: 'Window',
+    name: 'Big',
+    runtimeId: '1',
+    rect: [0, 0, 400, 300],
+    children: [
+      { type: 'List', name: 'Rows', runtimeId: '2', rect: [0, 0, 400, 300], cut: 'children' },
+      { type: 'Edit', name: 'Log', runtimeId: '3', rect: [0, 0, 100, 20], value: 'x'.repeat(600) },
+    ],
+  });
+  const snap = new Snapshot({ v: 1, kind: 'desktop', viewport: c.viewport, html: c.html } as never);
+  assert.equal(snap.nodes.find((n) => n.name === 'Rows')?.cut, 'children');
+  assert.equal(snap.nodes.find((n) => n.name === 'Log')?.cut, 'value');
+  assert.match(outline(snap, { mode: 'full' }), /"Rows" cut:children/);
+});

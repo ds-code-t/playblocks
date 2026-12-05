@@ -12,6 +12,8 @@ export interface AtspiNode {
   states?: string[];
   value?: string;
   children?: AtspiNode[];
+  /** What the helper cut here: "children" (over its node budget), "value" (over its length). */
+  cut?: string;
 }
 
 const ROLES: Record<string, string> = {
@@ -96,6 +98,7 @@ export function atspiToUia(n: AtspiNode, parent?: AtspiNode): UiaNode {
     ...(st.has('selected') ? { selected: true } : {}),
     ...(n.value !== undefined ? { value: n.value } : {}),
     ...(n.role === 'password text' ? { password: true } : {}),
+    ...(n.cut ? { cut: n.cut } : {}),
   };
   // A label's text is its name when it has none.
   if (!out.name && type === 'Text' && n.value) out.name = n.value;

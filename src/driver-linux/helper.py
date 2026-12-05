@@ -82,13 +82,19 @@ def node(acc, id, budget):
         v = value_of(acc)
         if v is not None:
             n['value'] = v[:2000]
+            if len(v) > 2000:
+                n['cut'] = 'value'
     kids = []
     try:
         count = acc.get_child_count()
     except Exception:
         count = 0
+    # Over a budget, say so on the node instead of stopping silently (composite rebuild C3).
+    if count > 500:
+        n['cut'] = 'children'
     for i in range(min(count, 500)):
         if budget[0] <= 0:
+            n['cut'] = 'children'
             break
         try:
             c = acc.get_child_at_index(i)

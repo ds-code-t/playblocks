@@ -23,6 +23,8 @@ export interface UiaNode {
   children?: UiaNode[];
   /** On the root: how the helper fetched the tree ("cache" in one request, or "walk"). */
   bulk?: string;
+  /** What the helper cut here: "children" (a budget), "value" (a length). */
+  cut?: string;
 }
 
 interface TagSpec {
@@ -202,6 +204,7 @@ export function uiaToMarkup(root: UiaNode): ConvertResult {
       if (!n.password && value.length > 500) a.push('data-pb-cut="value"');
     }
     if (n.password) a.push('data-pb-password="1"');
+    if (n.cut && !a.some((x) => x.startsWith('data-pb-cut='))) a.push(`data-pb-cut="${escA(n.cut)}"`);
     if (n.scroll && (n.scroll.v >= 0 || n.scroll.h >= 0) && n.rect) {
       const [, , w, h] = n.rect;
       const sh = n.scroll.vView > 0 && n.scroll.vView < 100 ? Math.round((h * 100) / n.scroll.vView) : h;
