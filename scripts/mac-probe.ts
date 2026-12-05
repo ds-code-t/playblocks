@@ -80,7 +80,7 @@ for (const app of ['TextEdit', 'Calculator']) {
       const t0 = (await b.tree(root)) as { rect?: [number, number, number, number] };
       writeFileSync(join(dir, 'TextEdit-after-typing.png'), await b.screenshot(t0.rect ?? [0, 0, 600, 500]));
       const t = JSON.stringify(await b.tree(root));
-      if (!t.includes('hello from PlayBlocks')) {
+      if (!/hello from PlayBlocks/i.test(t)) {
         const front = sh('osascript', [
           '-e',
           'tell application "System Events" to name of first process whose frontmost is true',

@@ -63,7 +63,10 @@ function node(el, id, budget) {
   const desc = p.description || attr(el, 'AXDescription');
   if (desc && desc !== p.roleDescription) n.description = String(desc);
   let value = p.value;
-  if (value === undefined || value === null) value = attr(el, 'AXValue');
+  if (value === undefined || value === null || value === '') {
+    const v = attr(el, 'AXValue');
+    if (v !== undefined && v !== null) value = v;
+  }
   if (value !== undefined && value !== null && typeof value !== 'object') {
     n.value = String(value).slice(0, 2000);
     if (String(value).length > 2000) n.cut = 'value';
