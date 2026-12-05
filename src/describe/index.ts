@@ -7,6 +7,8 @@ export {
   categoryNames,
   categoryQuery,
   getCategory,
+  categoryWord,
+  suggestPlural,
   registerCategory,
   unregisterCategory,
 } from './categories.ts';

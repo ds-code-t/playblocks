@@ -5,7 +5,7 @@
 //   the Textbox near "Email"        the Button containing "Sav"
 import { type MatchMode, quotesOf } from './match.ts';
 import { PbError } from '../registry/index.ts';
-import { getCategory } from './categories.ts';
+import { categoryWord, getCategory } from './categories.ts';
 
 export type Relation = 'in' | 'near' | 'after' | 'before' | 'above' | 'below' | 'left of' | 'right of';
 
@@ -26,8 +26,15 @@ export interface Description {
   where?: string;
   /** A named selector (@key) standing for the whole element. */
   selector?: string;
-  /** "every": all matches (for actions that allow many). */
+  /** "every" (or "all", the same; 2026-12-04): each match. */
   every?: boolean;
+  /**
+   * How many (Dan, voice, 2026-12-04 15:36 to 16:01, locked): "any" (at least one; an action uses
+   * one if there is one), "no" (none), or exactly a number.
+   */
+  quantity?: 'any' | 'no' | number;
+  /** Written as a plural ("Buttons"): more than one, as in plain English. */
+  plural?: boolean;
   /** Spellings kept for writing the description back as it was typed. */
   spelling?: { article?: string; textWord?: string };
   /** 1-based; -1 is last. */
@@ -132,9 +139,17 @@ function parseHead(tokens: Token[], src: string): Description {
   const d: Description = { exact: true, states: [], context: [] };
   const words: string[] = [];
   let i = 0;
-  if (tokens[0] && !tokens[0].quoted && /^every$/i.test(tokens[0].text)) {
+  const w0 = tokens[0] && !tokens[0].quoted ? tokens[0].text.toLowerCase() : '';
+  if (w0 === 'every' || w0 === 'all') {
     d.every = true;
+    if (w0 === 'all') d.spelling = { article: 'all' };
     i++;
+  } else if (w0 === 'any' || w0 === 'no') {
+    d.quantity = w0;
+    i++;
+  } else if (w0 === 'exactly' && tokens[1] && /^\d+$/.test(tokens[1].text)) {
+    d.quantity = Number(tokens[1].text);
+    i += 2;
   } else if (tokens[0] && !tokens[0].quoted && /^(the|a|an)$/i.test(tokens[0].text)) {
     if (tokens[0].text !== 'the') d.spelling = { article: tokens[0].text };
     i++;
@@ -201,6 +216,8 @@ function parseHead(tokens: Token[], src: string): Description {
       });
     }
     d.category = name;
+    // A declared plural means more than one (Dan, voice, 2026-12-04 15:59, locked).
+    if (categoryWord(name)?.plural) d.plural = true;
   }
   if (d.category === undefined && d.text === undefined && !d.selector && !d.where) {
     throw new PbError('E_INPUT', `"${src}" names no element`, {
@@ -243,15 +260,49 @@ export const quote = (s: string, mode?: MatchMode): string => {
   return `${a}${s.replace(/\\/g, '\\\\').replace(new RegExp(a === '"' ? '"' : `\\${a}`, 'g'), `\\${a}`)}${b}`;
 };
 
+/**
+ * The type's word as the quantity reads (2026-12-04): all Buttons, no Buttons, exactly 3 Buttons;
+ * any Button, every Button, exactly 1 Button; a plain plural stays a plural. The name keeps the
+ * spelling it was typed in (an alias stays an alias), only its number changes.
+ */
+function typeWord(d: Description): string {
+  const w = d.category ? categoryWord(d.category) : undefined;
+  if (!w || !d.category) return d.category ?? '';
+  const many = d.every
+    ? d.spelling?.article === 'all'
+    : d.quantity === 'no'
+      ? true
+      : typeof d.quantity === 'number'
+        ? d.quantity !== 1
+        : d.quantity === 'any'
+          ? false
+          : !!d.plural;
+  if (many === w.plural) return d.category;
+  const word = many ? w.pluralWord : w.singular;
+  // Keep the typed capitals: each word starts as the typed one did.
+  const typed = d.category.split(/\s+/);
+  return word
+    .split(' ')
+    .map((x, i) => (/^[A-Z]/.test(typed[i] ?? typed[0]) ? x[0].toUpperCase() + x.slice(1) : x))
+    .join(' ');
+}
+
 /** Format a description back into words. */
 export function formatDescription(d: Description): string {
-  if (d.selector) return `${d.every ? 'every' : (d.spelling?.article ?? 'the')} @${d.selector}`;
-  const parts = [d.every ? 'every' : (d.spelling?.article ?? 'the')];
+  const lead = (): string => {
+    if (d.every) return d.spelling?.article === 'all' ? 'all' : 'every';
+    if (d.quantity === 'any' || d.quantity === 'no') return d.quantity;
+    if (typeof d.quantity === 'number') return `exactly ${d.quantity}`;
+    if (d.plural) return '';
+    return d.spelling?.article ?? 'the';
+  };
+  if (d.selector) return `${lead() || 'the'} @${d.selector}`;
+  const parts = [lead()].filter(Boolean);
   if (d.ordinal !== undefined) parts.push(ORD_TEXT(d.ordinal));
   parts.push(...d.states);
   if (d.caseSensitive) parts.push('exactly');
   if (d.text !== undefined && d.exact) parts.push(quote(d.text, d.mode));
-  if (d.category) parts.push(d.category);
+  if (d.category) parts.push(typeWord(d));
   if (d.text !== undefined && !d.exact) {
     const word =
       d.match === 'starts'

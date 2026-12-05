@@ -171,3 +171,25 @@ regression once at the end.
   states yet; visibility, text, contains and value look back.
 - **Blocks**: the check's dropdown gains was visible, was not visible, has appeared, has not
   appeared. The "since last block" label next to the tense is still to come with the block UI work.
+- **Element types**: built-in duplicates became aliases (Text box, Number field, Radio button,
+  Select, menuitem, Icon, Modal, iframe). `plural` is declared; for built-ins and aliases the
+  suggestion (s, es, ies) is filled in when the type is defined; a typed word is matched only
+  against those names (no more stripping a trailing s). `extends` with `also` (OR) and `only` (AND)
+  folds the base type's query in at lookup, so a change to the base reaches its relatives. Toggle
+  now extends Checkbox, also matching switches and pressed buttons (it used to match only those
+  two). `categories.set` takes aliases, plural, extends, also and only; the selectors file reads
+  them.
+- **Quantities**: `every`/`all` (same), `any`, `no`, `exactly N` lead a description; a declared
+  plural sets `plural`. Writing back follows the quantity's grammar (all Buttons, any Button …) and
+  the verb agrees (are, have, do, contain, exist). Actions: every/all act on each (none at all is
+  fine, as decided at 13:15), a plain plural needs two or more, any uses one if there is one and
+  never fails on none, exactly N checks the count first, no is an error for an action. Checks: each
+  element is checked on its own, then the quantity judges (every: all of them, vacuously true when
+  there are none; plural: two or more, all; any; no; exactly N), looking again until the wait runs
+  out. `none of (...)` is a new list for checks.
+- **First match**: with no position, a single description takes the first match in reading
+  (document) order, after areas and exclusions are applied; the old "N elements match" error for
+  relation filters is gone too. "The data category takes the last" has nothing to apply to yet:
+  there is no data element type until element types become flows.
+- **Still to come with the block UI**: the quantifier dropdown at the front of the element pill and
+  the plural shown with its s in another colour, and the "since last block" label on tensed checks.

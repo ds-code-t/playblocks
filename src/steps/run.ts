@@ -54,6 +54,7 @@ import {
   type Description,
   formatDescription,
   getCategory,
+  categoryWord,
   hasLineBreak,
   namePattern,
   normalizeText,
@@ -371,6 +372,8 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
 async function pick(loc: Locator, d: Description, page: Page, mode: StepMode): Promise<Locator> {
   const rels = d.context.filter((c) => c.rel !== 'in');
   if (!rels.length) {
+    // No position: every match here; find() takes the first in reading order once every filter
+    // (areas, exclusions) is applied.
     if (d.ordinal === undefined) return loc;
     return d.ordinal === -1 ? loc.last() : loc.nth(d.ordinal - 1);
   }
@@ -424,9 +427,7 @@ async function pick(loc: Locator, d: Description, page: Page, mode: StepMode): P
   if (!idx.length) throw new PbError('E_NOT_FOUND', 'no element matches the description and its context');
   const at = d.ordinal === undefined ? 0 : d.ordinal === -1 ? idx.length - 1 : d.ordinal - 1;
   if (idx[at] === undefined) throw new PbError('E_NOT_FOUND', `there is no element number ${d.ordinal}`);
-  if (d.ordinal === undefined && !sorted && idx.length > 1) {
-    throw new PbError('E_AMBIGUOUS', `${idx.length} elements match`, { fix: 'add an ordinal (the 2nd ...)' });
-  }
+  // Several matches and no position: the first in reading order (2026-12-04, locked).
   return loc.nth(idx[at]);
 }
 
@@ -443,7 +444,7 @@ export async function locate(
     root = isFrame(c.target) ? inner.contentFrame() : inner;
   }
   const loc = candidates(root, d, mode);
-  return d.every ? loc : pick(loc, d, page, mode);
+  return d.every || d.plural || d.quantity !== undefined ? loc : pick(loc, d, page, mode);
 }
 
 /** Expand collapsed ancestors the way a person would, so the element can be seen. */
@@ -691,7 +692,10 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
     return t.ordinal === -1 ? loc.last() : loc.nth(t.ordinal - 1);
   }
   const here = withoutExcluded(await locate(ctx.page, t, mode, ctx.root ?? ctx.page), ctx);
-  return lookAnywhere(t, ctx, mode, here);
+  const loc = await lookAnywhere(t, ctx, mode, here);
+  // With no position given, the first match in reading order (Dan, voice, 2026-12-04 15:34,
+  // locked: as people speak; "the Last name Textbox" though another sits further down).
+  return isMany(t) || t.ordinal !== undefined ? loc : loc.first();
 }
 
 /** A category that looks anywhere on the page (Dan, 2026-12-03, locked): Loading, dialogs, pop-ups. */
@@ -1191,6 +1195,16 @@ async function checkState(
 async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   if (a.chain) return runChain(a, ctx);
   if (a.tense) return runTensedCheck(a, ctx);
+  const tg = a.target;
+  if (
+    tg &&
+    !('it' in tg) &&
+    !listOf(tg) &&
+    isMany(tg as Description) &&
+    a.expect !== 'count' &&
+    a.expect !== 'none'
+  )
+    return runQuantifiedCheck(a, ctx);
   const { page } = ctx;
   const timeout = ctx.timeout;
   const e = a.check === 'verify' ? expect.soft : expect;
@@ -2510,6 +2524,22 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       for (const t of list.items) r = await runAction(one(t), ctx);
       return r;
     }
+    // None of (2026-12-04): a check holds when it holds for no item; an action cannot do "none".
+    if (list.quantifier === 'none') {
+      if (a.verb !== 'assert')
+        throw new PbError('E_INPUT', `"none of (...)" goes with a check, not with ${a.verb}`, {
+          fix: 'ensure none of (the "A" Link, the "B" Button) are visible',
+        });
+      const passed: string[] = [];
+      for (const t of list.items)
+        if (await testPlan([{ ...a, target: t, check: 'ensure' }], ctx, 300)) passed.push(writeTarget(t));
+      if (passed.length) {
+        const err = new PbError('E_ASSERT', `${writeAction(a)}: it holds for ${passed.join(', ')}`);
+        if (a.check === 'verify') softFail(err);
+        else throw err;
+      }
+      return;
+    }
     // Any (or): every item is watched at once; the first one ready is used (Dan, 2026-12-03).
     const n = list.items.length;
     const fail = () =>
@@ -3191,14 +3221,79 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     throw new PbError('E_INPUT', `unknown action "${a.verb}"`);
   };
   const t = a.target as Target;
-  if (!('it' in t) && (t as Description).every) {
+  if (!('it' in t) && isMany(t as Description)) {
+    const d = t as Description;
+    if (d.quantity === 'no')
+      throw new PbError('E_INPUT', `"no ${d.category ?? 'elements'}" goes with a check, not with ${a.verb}`, {
+        fix: 'ensure no Buttons are visible',
+      });
+    // Elements that are still coming: wait a little for the first, never failing here.
+    if (d.quantity !== 'any')
+      await loc
+        .first()
+        .waitFor({ state: 'attached', timeout: ctx.timeout ?? 5000 })
+        .catch(() => {});
     const n = await loc.count();
-    if (!n) throw new PbError('E_NOT_FOUND', 'no element matches');
+    // any: one if there is one, and no failure when there is none (2026-12-04, locked).
+    if (d.quantity === 'any') return n ? act(loc.first()) : undefined;
+    if (typeof d.quantity === 'number' && n !== d.quantity)
+      throw new PbError('E_ASSERT', `exactly ${d.quantity} expected, ${n} found: ${writeTarget(d)}`);
+    // A plural means more than one, as in plain English (2026-12-04, locked); every has no minimum.
+    if (d.plural && !d.every && n < 2)
+      throw new PbError('E_NOT_FOUND', `"${d.category}" means more than one; ${n} found: ${writeTarget(d)}`, {
+        fix: n
+          ? `the ${categoryWord(d.category!)?.singular ?? 'element'} (one), or any ${categoryWord(d.category!)?.singular ?? 'element'}`
+          : undefined,
+      });
     // Act from the last match back, so removing an element does not shift the ones left.
     for (let i = n - 1; i >= 0; i--) await act(loc.nth(i));
     return;
   }
   return act(loc);
+}
+
+/**
+ * A check on several elements (Dan, voice, 2026-12-04 15:36 to 16:01, locked): each element is
+ * checked on its own, then the quantity judges: every / all (each one; none at all is fine), a
+ * plural (more than one, each one), any (at least one), no (none), exactly N (that many). It looks
+ * again until it holds or the wait runs out, like any check.
+ */
+async function runQuantifiedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
+  const d = a.target as Description;
+  const loc = await find(d, ctx);
+  const end = Date.now() + (ctx.timeout ?? 5000);
+  let n = 0;
+  let ok = 0;
+  for (;;) {
+    n = await loc.count();
+    ok = 0;
+    for (let i = 0; i < n; i++)
+      if (await testPlan([{ ...a, target: { it: true }, check: 'ensure' }], { ...ctx, prev: loc.nth(i) }, 50))
+        ok++;
+    const holds = d.every
+      ? ok === n
+      : d.quantity === 'any'
+        ? ok > 0
+        : d.quantity === 'no'
+          ? ok === 0
+          : typeof d.quantity === 'number'
+            ? ok === d.quantity
+            : n >= 2 && ok === n;
+    if (holds) return;
+    if (Date.now() > end) break;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  const err = new PbError(
+    'E_ASSERT',
+    `${writeAction(a)}: it holds for ${ok} of ${n} ${d.category ?? 'elements'}`,
+  );
+  if (a.check === 'verify') softFail(err);
+  else throw err;
+}
+
+/** A description of several elements: every / all, a plural, any, no, or exactly N (2026-12-04). */
+function isMany(d: Description): boolean {
+  return !!d.every || !!d.plural || d.quantity !== undefined;
 }
 
 async function switchTab(ctx: RunCtx, title: string, stay = false): Promise<void> {

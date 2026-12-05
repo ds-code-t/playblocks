@@ -8,7 +8,13 @@ import { defineOp, type OpDef, PbError, lazyModule } from '../registry/index.ts'
 
 // Loaded on first use: importing PlayBlocks stays light (round 10, R10-4).
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
-import { builtinCategory, categoryList, categoryNames, categoryQuery } from '../describe/index.ts';
+import {
+  builtinCategory,
+  categoryList,
+  categoryNames,
+  categoryQuery,
+  suggestPlural,
+} from '../describe/index.ts';
 import { parseSentence, phraseTable, schema, type StepAction, writeSentence } from './grammar.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
 import { FUNCTION_DEFS } from './blocks.ts';
@@ -200,14 +206,51 @@ export const categoriesSetOp = defineOp({
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
     name: { type: 'string', required: true, pos: 0 },
-    query: { type: 'string', required: true, pos: 1 },
+    query: { type: 'string', pos: 1, desc: 'how it is found (unless it extends another type)' },
     where: { type: 'string', desc: 'here (default) or anywhere' },
+    aliases: { type: 'strings', desc: 'other names for the same type (Text box for Textbox)' },
+    plural: {
+      type: 'string',
+      desc: 'its plural (default: the suggestion, s or es); nothing else is read as one',
+    },
+    extends: { type: 'string', desc: 'a close relative it builds on (Toggle extends Checkbox)' },
+    also: { type: 'string', desc: 'with extends: also match this query' },
+    only: { type: 'string', desc: 'keep only what matches this query' },
   },
-  async run(i: { name: string; query: string; where?: string }, ctx) {
+  async run(
+    i: {
+      name: string;
+      query?: string;
+      where?: string;
+      aliases?: string[];
+      plural?: string;
+      extends?: string;
+      also?: string;
+      only?: string;
+    },
+    ctx,
+  ) {
     if (i.where && i.where !== 'here' && i.where !== 'anywhere')
       throw new PbError('E_INPUT', 'where is "here" or "anywhere"');
+    if (!i.query && !i.extends) throw new PbError('E_INPUT', 'a type needs a query, or extends another type');
+    // The plural is declared: the suggestion is filled in unless one is given (2026-12-04).
+    const plural = i.plural ?? suggestPlural(i.name);
+    const simple = i.query && !i.where && !i.aliases?.length && !i.extends && !i.also && !i.only && !i.plural;
     editCategoriesFile(ctx.cwd, (cats) => {
-      cats.set(i.name, i.where && i.where !== 'here' ? { query: i.query, where: i.where } : i.query);
+      cats.set(
+        i.name,
+        simple
+          ? i.query
+          : {
+              ...(i.query ? { query: i.query } : {}),
+              ...(i.where && i.where !== 'here' ? { where: i.where } : {}),
+              ...(i.aliases?.length ? { aliases: i.aliases } : {}),
+              plural,
+              ...(i.extends ? { extends: i.extends } : {}),
+              ...(i.also ? { also: i.also } : {}),
+              ...(i.only ? { only: i.only } : {}),
+            },
+      );
     });
     await loadSelectorFiles(ctx.cwd);
     return categoryList().find((c) => c.name === i.name.trim().toLowerCase().replace(/\s+/g, ' '));

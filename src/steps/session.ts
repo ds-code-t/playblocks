@@ -491,16 +491,33 @@ export async function loadSelectorFiles(root: string): Promise<void> {
         throw new PbError('E_INPUT', `${e.file}: selector "${k}" must be a query string`);
       registerSelector(`${e.key}.${k}`, q, thresholds[k] !== undefined ? { threshold: thresholds[k] } : {});
     }
-    // A category is a query, or { query, where } (where to look: here or anywhere).
+    // A category is a query, or { query, where, aliases, plural, extends, also, only } (2026-12-04:
+    // other names, a declared plural, and a close relative it builds on).
     for (const [name, q] of Object.entries((v.categories ?? {}) as Record<string, unknown>)) {
-      const def = typeof q === 'string' ? { query: q } : (q as { query?: string; where?: string });
-      if (typeof def?.query !== 'string')
-        throw new PbError('E_INPUT', `${e.file}: category "${name}" needs a query`, {
-          fix: `${name}: css=.card   or   ${name}: { query: css=.card, where: anywhere }`,
+      const def = (typeof q === 'string' ? { query: q } : q) as {
+        query?: string;
+        where?: string;
+        aliases?: string[];
+        plural?: string;
+        extends?: string;
+        also?: string;
+        only?: string;
+      };
+      if (typeof def?.query !== 'string' && typeof def?.extends !== 'string')
+        throw new PbError('E_INPUT', `${e.file}: category "${name}" needs a query (or extends)`, {
+          fix: `${name}: css=.card   or   ${name}: { query: css=.card, where: anywhere }   or   ${name}: { extends: Checkbox, also: role=switch }`,
         });
       if (def.where !== undefined && def.where !== 'here' && def.where !== 'anywhere')
         throw new PbError('E_INPUT', `${e.file}: category "${name}": where is "here" or "anywhere"`);
-      registerCategory(name, { query: def.query, ...(def.where ? { where: def.where as 'here' } : {}) });
+      registerCategory(name, {
+        ...(def.query ? { query: def.query } : {}),
+        ...(def.where ? { where: def.where as 'here' } : {}),
+        ...(def.aliases ? { aliases: def.aliases } : {}),
+        ...(def.plural ? { plural: def.plural } : {}),
+        ...(def.extends ? { extends: def.extends } : {}),
+        ...(def.also ? { also: def.also } : {}),
+        ...(def.only ? { only: def.only } : {}),
+      });
       fileCategories.add(name);
     }
   }

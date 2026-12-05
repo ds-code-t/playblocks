@@ -19,6 +19,29 @@ export interface Category {
    * root; the step returns to where it was afterwards).
    */
   where?: 'here' | 'anywhere';
+  /**
+   * Element types (Dan, voice, 2026-12-04 16:01 to 16:07, locked for this build): other names for
+   * the same type (Text box for Textbox), its declared plural (Checkboxes; nothing is guessed from a
+   * typed word), and a close relative it builds on: `extends` a type, `also` matching another query
+   * (OR) and `only` keeping what matches a query (AND), so one definition serves several names.
+   */
+  aliases?: string[];
+  plural?: string;
+  extends?: string;
+  also?: string;
+  only?: string;
+}
+
+/** The plural PlayBlocks suggests for a name (box -> boxes, entry -> entries, button -> buttons). */
+export function suggestPlural(name: string): string {
+  const words = name.trim().split(/\s+/);
+  const last = words.pop() ?? '';
+  const pl = /(s|x|z|ch|sh)$/i.test(last)
+    ? `${last}es`
+    : /[^aeiou]y$/i.test(last)
+      ? `${last.slice(0, -1)}ies`
+      : `${last}s`;
+  return [...words, pl].join(' ');
 }
 
 /** The query a category stands for: its own query, or its roles/css written as one. */
@@ -33,19 +56,15 @@ const builtins: Record<string, Category> = {
   button: { roles: ['button'] },
   link: { roles: ['link'] },
   // A number field (spinbutton) is a text box to a person, too.
-  textbox: { roles: ['textbox', 'searchbox', 'spinbutton'] },
-  'text box': { roles: ['textbox', 'searchbox', 'spinbutton'] },
-  spinbutton: { roles: ['spinbutton'] },
-  'number field': { roles: ['spinbutton'] },
+  textbox: { roles: ['textbox', 'searchbox', 'spinbutton'], aliases: ['text box'], plural: 'textboxes' },
+  spinbutton: { roles: ['spinbutton'], aliases: ['number field'] },
   field: { roles: ['textbox', 'searchbox', 'combobox', 'spinbutton'] },
   input: { roles: ['textbox', 'searchbox', 'spinbutton', 'checkbox', 'radio', 'combobox', 'slider'] },
   searchbox: { roles: ['searchbox'] },
   checkbox: { roles: ['checkbox'] },
-  radio: { roles: ['radio'] },
-  'radio button': { roles: ['radio'] },
+  radio: { roles: ['radio'], aliases: ['radio button'] },
   switch: { roles: ['switch'] },
-  dropdown: { roles: ['combobox', 'listbox'] },
-  select: { roles: ['combobox', 'listbox'] },
+  dropdown: { roles: ['combobox', 'listbox'], aliases: ['select'] },
   combobox: { roles: ['combobox'] },
   listbox: { roles: ['listbox'] },
   option: { roles: ['option'] },
@@ -58,13 +77,11 @@ const builtins: Record<string, Category> = {
   tab: { roles: ['tab'] },
   tabpanel: { roles: ['tabpanel'] },
   menu: { roles: ['menu', 'menubar'] },
-  'menu item': { roles: ['menuitem', 'menuitemcheckbox', 'menuitemradio'] },
-  menuitem: { roles: ['menuitem', 'menuitemcheckbox', 'menuitemradio'] },
-  dialog: { roles: ['dialog', 'alertdialog'], where: 'anywhere' },
+  'menu item': { roles: ['menuitem', 'menuitemcheckbox', 'menuitemradio'], aliases: ['menuitem'] },
+  dialog: { roles: ['dialog', 'alertdialog'], where: 'anywhere', aliases: ['modal'] },
   alert: { roles: ['alert', 'alertdialog'], where: 'anywhere' },
   popup: { roles: ['dialog', 'alertdialog', 'menu', 'listbox', 'tooltip'], where: 'anywhere' },
-  image: { roles: ['img'] },
-  icon: { roles: ['img'] },
+  image: { roles: ['img'], aliases: ['icon'] },
   list: { roles: ['list'] },
   item: { roles: ['listitem', 'option', 'menuitem', 'treeitem'] },
   'list item': { roles: ['listitem'] },
@@ -96,10 +113,10 @@ const builtins: Record<string, Category> = {
   label: { roles: [], css: 'label' },
   text: { roles: [], textOnly: true },
   textarea: { roles: [], css: 'textarea, [role="textbox"][aria-multiline="true"]' },
-  toggle: { roles: [], query: 'role=switch OR css=[aria-pressed]' },
-  modal: { roles: ['dialog', 'alertdialog'], where: 'anywhere' },
-  frame: { roles: [], css: 'iframe, frame' },
-  iframe: { roles: [], css: 'iframe, frame' },
+  // A close relative (2026-12-04): a Toggle is found the way a Checkbox is, and also as a switch or a
+  // pressed button.
+  toggle: { roles: [], extends: 'checkbox', also: 'role=switch OR css=[aria-pressed]' },
+  frame: { roles: [], css: 'iframe, frame', aliases: ['iframe'] },
   // Loading's defaults (Dan, 2026-12-03, locked): anything marked busy, progress bars, elements
   // flagged as loading, and class names such as spinner and loading. Looked for anywhere.
   loading: {
@@ -117,33 +134,98 @@ function key(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
-/** Register or override a category, for example registerCategory('Card', { roles: [], css: '.card' }). */
+/** Every name a type answers to: its own, its aliases, and each one's plural (declared or suggested). */
+function namesOf(own: string, c: Category): { singular: string[]; plural: string[] } {
+  const singular = [own, ...(c.aliases ?? [])].map(key);
+  const plural = singular.map((n, i) => key(i === 0 && c.plural ? c.plural : suggestPlural(n)));
+  return { singular, plural };
+}
+
+let index: Map<string, { own: string; plural: boolean }> | undefined;
+
+/** Name -> type, rebuilt when a project registers a type. Project types win over built-in names. */
+function names(): Map<string, { own: string; plural: boolean }> {
+  if (index) return index;
+  const m = new Map<string, { own: string; plural: boolean }>();
+  const add = (own: string, c: Category) => {
+    const n = namesOf(own, c);
+    for (const x of n.singular) m.set(x, { own, plural: false });
+    for (const x of n.plural) if (!n.singular.includes(x)) m.set(x, { own, plural: true });
+  };
+  for (const [k, c] of Object.entries(builtins)) add(k, c);
+  for (const [k, c] of custom) add(k, c);
+  index = m;
+  return m;
+}
+
+/**
+ * Register or override a category, for example registerCategory('Card', { roles: [], css: '.card' }).
+ * With aliases, a declared plural, or extends / also / only (2026-12-04).
+ */
 export function registerCategory(name: string, cat: Omit<Category, 'roles'> & { roles?: string[] }): void {
   if (cat.query && ((cat.roles?.length ?? 0) > 0 || cat.css))
     throw new PbError('E_INPUT', `category "${name}" sets both query and roles/css; set one or the other`);
-  custom.set(key(name), { ...cat, roles: cat.roles ?? [] });
+  if (cat.extends && !builtins[key(cat.extends)] && !custom.has(key(cat.extends)))
+    throw new PbError('E_INPUT', `category "${name}" extends "${cat.extends}", which is no element type`);
+  custom.set(key(name), {
+    ...cat,
+    roles: cat.roles ?? [],
+    ...(cat.plural ? { plural: key(cat.plural) } : {}),
+  });
+  index = undefined;
 }
 
-/** Look up a category by name; plural forms are accepted. */
+/** A type with what it builds on folded in: the base's query, then also (OR) and only (AND). */
+function resolved(c: Category, seen = new Set<Category>()): Category {
+  if (!c.extends && !c.also && !c.only) return c;
+  if (seen.has(c)) throw new PbError('E_INPUT', 'element types extend each other in a loop');
+  seen.add(c);
+  const base = c.extends ? (custom.get(key(c.extends)) ?? builtins[key(c.extends)]) : undefined;
+  const from = base ? resolved(base, seen) : c;
+  let q = categoryQuery({ ...from, also: undefined, only: undefined, extends: undefined } as Category);
+  if (c.also) q = q ? `(${q}) OR (${c.also})` : c.also;
+  if (c.only) q = q ? `(${q}) AND (${c.only})` : c.only;
+  return {
+    roles: [],
+    ...(q ? { query: q } : {}),
+    where: c.where ?? from.where,
+    ...(c.aliases ? { aliases: c.aliases } : {}),
+    ...(c.plural ? { plural: c.plural } : {}),
+  };
+}
+
+/** Look up a category by any name it answers to: its own, an alias, or a declared plural. */
 export function getCategory(name: string): Category | undefined {
+  const hit = names().get(key(name));
+  if (!hit) return undefined;
+  const c = custom.get(hit.own) ?? builtins[hit.own];
+  return c ? resolved(c) : undefined;
+}
+
+/** Whether a typed type name is a plural ("Buttons"), and the singular and plural it stands for. */
+export function categoryWord(
+  name: string,
+): { own: string; plural: boolean; singular: string; pluralWord: string } | undefined {
   const k = key(name);
-  const found = custom.get(k) ?? builtins[k];
-  if (found) return found;
-  if (k.endsWith('es') && (custom.get(k.slice(0, -2)) ?? builtins[k.slice(0, -2)])) {
-    return custom.get(k.slice(0, -2)) ?? builtins[k.slice(0, -2)];
-  }
-  if (k.endsWith('s')) return custom.get(k.slice(0, -1)) ?? builtins[k.slice(0, -1)];
-  return undefined;
+  const hit = names().get(k);
+  if (!hit) return undefined;
+  const c = custom.get(hit.own) ?? builtins[hit.own];
+  const n = namesOf(hit.own, c!);
+  // The name as typed (an alias stays an alias), in its singular and plural.
+  const at = hit.plural ? n.plural.indexOf(k) : n.singular.indexOf(k);
+  const i = at < 0 ? 0 : at;
+  return { own: hit.own, plural: hit.plural, singular: n.singular[i], pluralWord: n.plural[i] };
 }
 
 /** A built-in category as PlayBlocks ships it (for "reset to defaults"). */
 export function builtinCategory(name: string): Category | undefined {
-  return builtins[key(name)];
+  return builtins[key(name)] ?? builtins[names().get(key(name))?.own ?? ''];
 }
 
 /** Forget a project's own definition, so the built-in one (if any) is back. */
 export function unregisterCategory(name: string): void {
   custom.delete(key(name));
+  index = undefined;
 }
 
 /** Every category with where it comes from: built-in, or the project's (overriding a built-in or new). */

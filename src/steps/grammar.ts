@@ -851,7 +851,7 @@ export function splitWithJoins(sentence: string): { phrases: string[]; joins: st
   // A phrase with no verb of its own after a comma carries the verb before it (Dan, 2026-12-03,
   // locked): "ensure the "Terms" Checkbox is checked, the "Pay" Button is enabled".
   const startsTarget = (rest: string) =>
-    /^\s*(?:the|a|an|all\s+of|any\s+of|every|no)\s/i.test(rest) && !startsPhrase(rest);
+    /^\s*(?:the|a|an|all\s+of|any\s+of|none\s+of|every|no)\s/i.test(rest) && !startsPhrase(rest);
   let depth = 0;
   let quote = '';
   while (i < s.length) {
@@ -1110,7 +1110,8 @@ const wordsOf = (verb: Verb) => VERBS.filter((v) => v.verb === verb).flatMap((v)
  * passes when one item does (any); nothing is guessed from commas outside the parentheses.
  */
 export interface ListTarget {
-  quantifier: 'all' | 'any';
+  /** all of, any of, none of (2026-12-04: none of is new); each item keeps its own quantity. */
+  quantifier: 'all' | 'any' | 'none';
   items: Target[];
   /**
    * Written as a combined pill (Dan, 2026-12-03, locked): "the "A" Button or the "B" Link" (any:
@@ -1173,7 +1174,7 @@ function splitJoinedSafe(t: string): boolean {
 
 function target(src: string): Target {
   const t = src.trim();
-  const list = /^(all|any)\s+of\s+\(([\s\S]*)\)$/i.exec(t);
+  const list = /^(all|any|none)\s+of\s+\(([\s\S]*)\)$/i.exec(t);
   if (list) {
     const items = splitTopCommas(list[2]).map((x) => target(x));
     if (!items.length) throw new PbError('E_INPUT', `"${t}" lists nothing`);
@@ -1451,7 +1452,7 @@ function tensed(text: string, a: StepAction): string {
 
 function parseCheckPresent(check: 'ensure' | 'verify', src: string): StepAction {
   // A list reads as plural: "all of (...) are visible" is "... is visible" for each.
-  let s = /^(?:all|any)\s+of\s+\(/i.test(src) ? src.replace(/\)\s+are\s+/i, ') is ') : src;
+  let s = /^(?:all|any|none)\s+of\s+\(/i.test(src) ? src.replace(/\)\s+are\s+/i, ') is ') : src;
   const base = { verb: 'assert' as const, check };
   let m: RegExpExecArray | null;
   // "is not" before a value means "is", negated.
@@ -2444,7 +2445,28 @@ function checkText(a: StepAction): string {
       quoted = quoted.slice(0, m!.index!) + w + quoted.slice(m!.index! + m![0].length);
     }
   }
-  const plural = listOf(a.target) ? quoted.replace(/\) is /, ') are ') : quoted;
+  let plural = listOf(a.target) ? quoted.replace(/\) is /, ') are ') : quoted;
+  // More than one element reads as a plural (2026-12-04): Buttons are visible, all Buttons have.
+  const tg = a.target && !('it' in a.target) && !listOf(a.target) ? (a.target as Description) : undefined;
+  const many =
+    !!tg &&
+    (tg.plural ||
+      tg.quantity === 'no' ||
+      (typeof tg.quantity === 'number' && tg.quantity !== 1) ||
+      (tg.every && tg.spelling?.article === 'all'));
+  if (many && tg) {
+    const head = T(tg);
+    if (plural.startsWith(head))
+      plural =
+        head +
+        plural
+          .slice(head.length)
+          .replace(
+            /^ (is|has|does|was|exists|contains|had)\b/,
+            (_m, v: string) =>
+              ` ${({ is: 'are', has: 'have', does: 'do', was: 'were', exists: 'exist', contains: 'contain', had: 'had' } as Record<string, string>)[v]}`,
+          );
+  }
   return tensed(a.margin !== undefined ? `${plural} within ${a.margin}` : plural, a);
 }
 
