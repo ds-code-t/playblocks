@@ -187,7 +187,10 @@ export class Snapshot {
         hits.push(...kept);
       }
     }
-    hits.sort((p, q) => q.depth - p.depth || q.order - p.order);
+    // Paint order (C8): the top layer (a modal dialog, an open popover, full screen) paints above
+    // everything, whatever its place in the page; then inner before outer, later before earlier.
+    const top = (n: SNode) => (n.el.closest('[data-pb-top="1"]') ? 1 : 0);
+    hits.sort((p, q) => top(q) - top(p) || q.depth - p.depth || q.order - p.order);
     return opts.count ? hits.slice(0, opts.count) : hits;
   }
 

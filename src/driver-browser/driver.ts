@@ -48,6 +48,18 @@ export class BrowserDriver implements Driver {
     let nodes = top.count;
     let skipped = top.skippedHits;
     let html = top.html;
+    // Controls the markup gives no name (icon buttons): Chromium's accessibility tree names them,
+    // one candidate at a time (C8), marked as named by that source.
+    const axAt = performance.now();
+    const named: Record<string, string> = top.noName?.length
+      ? await axNames(page, top.noName).catch(() => ({}))
+      : {};
+    for (const [ref, name] of Object.entries(named))
+      html = html.replace(
+        new RegExp(`(<[a-z][\\w-]*\\s+data-pb-id="${ref}")`),
+        `$1 aria-label="${escAttr(name)}" data-pb-from="name=ax-browser"`,
+      );
+    const axMs = Math.round(performance.now() - axAt);
     const frames: NestedFrame[] = [];
     let k = 1;
     for (const frame of page.frames()) {
@@ -97,6 +109,16 @@ export class BrowserDriver implements Driver {
               }
             : {}),
         },
+        ...(top.noName?.length
+          ? [
+              {
+                name: 'ax-browser',
+                ms: axMs,
+                nodes: Object.keys(named).length,
+                note: `${top.noName.length} unnamed controls asked`,
+              },
+            ]
+          : []),
       ],
       ...(frames.length ? { frames } : {}),
     };
@@ -356,4 +378,36 @@ export function browserKey(chord: string): string {
       return CANONICAL_KEYS.find((c) => c.toLowerCase() === k.toLowerCase()) ?? k;
     })
     .join('+');
+}
+
+const escAttr = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+/** Names Chromium's accessibility tree computes for these refs (Chromium only; others: none). */
+async function axNames(
+  page: import('@playwright/test').Page,
+  refs: string[],
+): Promise<Record<string, string>> {
+  const cdp = await page.context().newCDPSession(page);
+  const out: Record<string, string> = {};
+  try {
+    for (const ref of refs) {
+      const r = (await cdp.send('Runtime.evaluate', {
+        expression: `window[Symbol.for('playblocks.refs')]?.byRef.get(${JSON.stringify(ref)})`,
+      })) as { result: { objectId?: string } };
+      const id = r.result.objectId;
+      if (!id) continue;
+      const ax = (await cdp.send('Accessibility.getPartialAXTree', {
+        objectId: id,
+        fetchRelatives: false,
+      })) as {
+        nodes?: { ignored?: boolean; name?: { value?: unknown } }[];
+      };
+      const name = ax.nodes?.find((n) => !n.ignored)?.name?.value;
+      if (typeof name === 'string' && name.trim()) out[ref] = name.trim().slice(0, 200);
+      await cdp.send('Runtime.releaseObject', { objectId: id }).catch(() => {});
+    }
+  } finally {
+    await cdp.detach().catch(() => {});
+  }
+  return out;
 }

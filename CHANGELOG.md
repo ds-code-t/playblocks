@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Composite C8, more of it (2026-12-05):
+  - A control the markup gives no name (an icon button) is named by Chromium's accessibility tree, one candidate at a time, at most 50 per capture. The node is marked `data-pb-from="name=ax-browser"` and the capture reports the `ax-browser` source.
+  - The top layer (a modal dialog, an open popover, full screen) is marked `data-pb-top`, and `at()` puts it first in paint order.
+  - DOMSnapshot as the capture's base is still not built.
 - The embedded web graft (composite rebuild C11, locked 2026-12-05):
   - An app PlayBlocks launches that is built on Chromium (Electron, or a Chromium browser as an app) gets a DevTools port on 127.0.0.1, random and for that child only. On Windows every launched app also gets WebView2's `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, which only WebView2 reads. The port is noted in the record (`graft`).
   - Each snapshot then captures the app's visible pages through the port with the browser driver and grafts them in (`graftPage`, `graftHost` in the snapshot module). A page replaces the node of its size in the accessibility tree, with refs prefixed (`w0n12`), boxes scaled and moved into the window, and provenance `cdp`.

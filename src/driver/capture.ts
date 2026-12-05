@@ -27,6 +27,11 @@ export interface CaptureResult {
   at: number;
   /** Elements in view left without a hit test because the budget (maxHits) ran out. */
   skippedHits: number;
+  /**
+   * Controls a person can act on that the markup gives no name (an icon button): their refs, for
+   * Chromium's accessibility tree to name, per candidate (C8).
+   */
+  noName: string[];
 }
 
 export function capturePage(opts: CaptureOptions): CaptureResult {
@@ -155,6 +160,29 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     return [...texts, el.id || ''].some((t) => re.test(wordsOf(t)));
   };
   const secret = (el: Element) => isSecretField(el);
+  const noName: string[] = [];
+  // A control with nothing in the markup to name it: text, a label, aria, a title or an image's alt.
+  const CONTROL = /^(button|a|input|select|textarea|summary)$/;
+  const CONTROL_ROLE = /^(button|link|tab|menuitem|checkbox|radio|switch|option|combobox)$/;
+  const unnamedControl = (el: Element): boolean => {
+    const tag = el.tagName.toLowerCase();
+    const role = el.getAttribute('role') ?? '';
+    if (!CONTROL.test(tag) && !CONTROL_ROLE.test(role)) return false;
+    if (tag === 'a' && !el.hasAttribute('href') && !role) return false;
+    if (tag === 'input' && (el as HTMLInputElement).type === 'hidden') return false;
+    if (el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.getAttribute('title'))
+      return false;
+    if ((el.textContent ?? '').trim()) return false;
+    if (el.querySelector('img[alt]:not([alt=""]), svg title')) return false;
+    const i = el as HTMLInputElement;
+    if (
+      tag === 'input' &&
+      (i.labels?.length || i.placeholder || (/^(button|submit|reset)$/.test(i.type) && i.value))
+    )
+      return false;
+    if ((tag === 'select' || tag === 'textarea') && (el as HTMLSelectElement).labels?.length) return false;
+    return true;
+  };
   const ser = (el: Element, out: string[], hiddenAncestor: boolean) => {
     if (SKIP.has(el.tagName) || isOverlay(el)) return;
     const ref = `${opts.prefix}n${n++}`;
@@ -183,9 +211,13 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
       !(el as Element & { checkVisibility: () => boolean }).checkVisibility();
     try {
       if (el.matches(':modal')) parts.push(' data-pb-modal="1"');
+      // The top layer (C8): modal dialogs, open popovers and full-screen elements paint above
+      // everything else, whatever their place in the page.
+      if (el.matches(':modal, :popover-open, :fullscreen')) parts.push(' data-pb-top="1"');
     } catch {
-      // Older engines without :modal.
+      // Older engines without :modal or :popover-open.
     }
+    if (noName.length < 50 && unnamedControl(el)) noName.push(ref);
     const hidden = hiddenAncestor || displayNone || unpainted;
     const b = el.getBoundingClientRect();
     if (!hidden && (b.width > 0 || b.height > 0)) {
@@ -300,6 +332,7 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     title: document.title,
     count: n,
     skippedHits: skipped,
+    noName,
     scroll: { x: window.scrollX, y: window.scrollY },
     dpr: window.devicePixelRatio || 1,
     at: Date.now(),

@@ -165,3 +165,27 @@ test('content of a closed details has no box, so it does not sit on the next ele
     await browser.close();
   }
 });
+
+test('C8: an unnamed control is named by the accessibility tree; the top layer paints first', async () => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  try {
+    const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+    await page.setContent(`<button id="g"><i class="icon" aria-label="Settings"></i></button>
+      <div style="position:relative;z-index:1"><button>Under</button></div>
+      <div popover id="p" style="position:fixed;inset:0 auto auto 0;margin:0;width:200px;height:80px">Menu</div>`);
+    await page.evaluate(() => (document.getElementById('p') as any).showPopover());
+    const file = await new BrowserDriver(page).snapshot();
+    const snap = new Snapshot(file);
+    const g = queryOne(snap, 'the "Settings" Button');
+    assert.equal(g.ref, snap.nodes.find((n) => n.el.getAttribute('id') === 'g')?.ref);
+    assert.ok(file.sources?.some((s) => s.name === 'ax-browser'));
+    assert.equal(snap.node(g.ref).from?.name, 'ax-browser');
+    const pop = snap.nodes.find((n) => n.el.getAttribute('id') === 'p')!;
+    assert.equal(snap.at(pop.box!.x + 5, pop.box!.y + 5, { all: true })[0].ref, pop.ref);
+  } finally {
+    await browser.close();
+  }
+});
