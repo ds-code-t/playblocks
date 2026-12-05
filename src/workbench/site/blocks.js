@@ -255,6 +255,15 @@ window.pbBlocks = (() => {
   // sentences the parser reads. The server writes the sentence back (phrases.write), keeping
   // unchanged phrases exactly as they were typed.
   const schema = () => window.pbSchema || { verbs: [], states: [], ops: [], actors: [], categories: [] };
+  /** The block's styles, from the one style dictionary agents read too (2026-12-04). */
+  const stylesNote = (block) => {
+    const ids = window.pbStylesOf?.(block) ?? [];
+    const dict = window.pbStyleDictionary?.blocks ?? {};
+    const lines = ids
+      .filter((id) => dict[id])
+      .map((id) => `${dict[id].label} (${dict[id].look}): ${dict[id].help}`);
+    return lines.length ? `\n\nHow this block looks:\n${lines.join('\n')}` : '';
+  };
   const EL = (category = 'Button', text = '') => ({ exact: true, states: [], context: [], text, category });
   const MENU = [
     ['navigate to', 'navigate', () => ({ verb: 'navigate', value: '' })],
@@ -965,7 +974,7 @@ window.pbBlocks = (() => {
         this.setFieldValue(menuKey(a), `${p}_VERB`);
         // The info icon: the action's help from the schema (one place for every surface).
         const info = new B.FieldImage(INFO_SVG, 14, 14, 'help', () =>
-          window.pbShowHelp?.(help[this.actions_[i]?.verb] || ''),
+          window.pbShowHelp?.((help[this.actions_[i]?.verb] || '') + stylesNote(this)),
         );
         row.appendField(info, `${p}_INFO`);
         info.setTooltip?.(help[a.verb] || '');

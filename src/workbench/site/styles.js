@@ -1,0 +1,89 @@
+// The style dictionary (Dan, voice, 2026-12-04 17:10, locked): every visual style in the blocks has
+// one entry with its meaning. The Workbench's block info shows it, and agents read the same entry
+// (wb.styles, and the styles of the selected and picked blocks in wb.state), so both always explain
+// a style the same way. Plain JSON after the assignment: the server reads this file too.
+globalThis.pbStyleDictionary = {
+  pills: {
+    normal: {
+      label: 'Normal',
+      glyph: '',
+      dash: '',
+      width: 1,
+      help: 'A value used here, as written or looked up when the step runs.',
+    },
+    external: {
+      label: 'External reference',
+      glyph: '↗',
+      dash: '6 3',
+      width: 2,
+      help: 'Points into another file (a data file, a key): it is edited there, and every step using it sees the change.',
+    },
+    'run-constant': {
+      label: 'Run constant',
+      glyph: '◆',
+      dash: '',
+      width: 3,
+      help: 'Set once when the run starts and the same in every test and worker ($SYSTEM, defineConstant).',
+    },
+    constant: {
+      label: 'Constant',
+      glyph: '◇',
+      dash: '',
+      width: 3,
+      help: 'Saved as a constant: set once, and an error if anything tries to change it.',
+    },
+    fixed: {
+      label: 'Fixed at opening',
+      glyph: '🔒',
+      dash: '1 3',
+      width: 2,
+      help: 'Set only when its browser opens (Device, Time zone, Language, ...): read-only afterwards. Give it on the step that opens the browser.',
+    },
+    live: {
+      label: 'Live',
+      glyph: '∿',
+      dash: '10 3',
+      width: 2,
+      help: 'Worked out again each time it is read ($BROWSER, $BROWSERS, defineLive).',
+    },
+    secret: {
+      label: 'Secret',
+      glyph: '•••',
+      dash: '',
+      width: 2,
+      help: 'Saved as a secret: it works in steps, and shows as stars in logs, records and pages.',
+    },
+  },
+  blocks: {
+    'full-mode': {
+      label: 'Full mode',
+      look: 'an amber outline',
+      help: 'This block runs in full mode: it can find and act on elements a person cannot see or reach (hidden, covered). Set by the humanMode setting here or on a block around it; the block info says where.',
+    },
+    'full-mode-source': {
+      label: 'Full mode starts here',
+      look: 'a thicker amber outline',
+      help: 'This block sets full mode itself (its humanMode setting); the blocks inside inherit it.',
+    },
+    hooked: {
+      label: 'Hooks set here',
+      look: 'a small hook badge',
+      help: 'This block sets or switches off hooks (before and after each phrase or step); open its settings to see them.',
+    },
+    picked: {
+      label: 'Picked',
+      look: 'a blue dashed outline',
+      help: 'You picked this block (shift-click, several at once): agents see the picked blocks, so "what is going on here" or "test this block" refers to them.',
+    },
+    inherited: {
+      label: 'Inherited',
+      look: 'faint text with "from …"',
+      help: 'A setting or hook this block does not set itself: it comes from the block named, the master block, or the launch block. Pin here copies it onto the block.',
+    },
+    disabled: {
+      label: 'Switched off',
+      look: 'faded',
+      help: 'This block is skipped when the test runs, with everything inside it (skip: true).',
+    },
+  },
+};

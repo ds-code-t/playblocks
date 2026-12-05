@@ -2087,10 +2087,58 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
     }
     // A watchdog trigger stopped the step: stop here, before the next phrase (never mid-phrase).
     stopIfTold();
-    result = await runPhrase(a, ctx, () => runAction(a, ctx));
+    result = await runPhrase(a, ctx, () => inHumanMode(a, ctx));
     await betweenPhrases(a, actions[i + 1], ctx);
   }
   return result;
+}
+
+/**
+ * Human mode as a setting (Dan, voice, 2026-12-04 17:00 to 17:10, locked). It covers everything that
+ * touches the screen: finding, checking and acting on elements. "human, strict" (the default):
+ * a step that cannot see its element fails. "human with fallback": that step runs in full mode
+ * instead, with a warning in the log. "full": full mode throughout. A project's playblocksMode or
+ * a step's own mode still decides when given.
+ */
+async function inHumanMode(a: StepAction, ctx: RunCtx): Promise<unknown> {
+  const how = currentSettings().humanMode;
+  if (ctx.mode === 'full' || how === 'strict' || (!ELEMENT_VERBS.has(a.verb) && a.verb !== 'assert'))
+    return runAction(a, ctx);
+  if (how === 'full') {
+    ctx.mode = 'full';
+    try {
+      return await runAction(a, ctx);
+    } finally {
+      ctx.mode = 'human';
+    }
+  }
+  // Fallback: a person could not see or reach it; full mode can.
+  try {
+    return await runAction(a, ctx);
+  } catch (e) {
+    if (!couldNotSee(e as Error)) throw e;
+    ctx.mode = 'full';
+    try {
+      const r = await runAction(a, ctx);
+      const why = (e as Error).message.split('\n')[0];
+      recordEvent({ type: 'humanFallback', phrase: phraseText(a), reason: why });
+      recordEvent({
+        type: 'log',
+        level: 'warn',
+        msg: `full mode: a person could not do "${phraseText(a)}" (${why})`,
+      });
+      return r;
+    } finally {
+      ctx.mode = 'human';
+    }
+  }
+}
+
+/** An error that says a person could not see or reach the element (not a wrong value). */
+function couldNotSee(e: Error): boolean {
+  return /not found|not visible|hidden|not.*reach|covered|intercepts pointer events|outside of the viewport|element is not|resolved to 0 elements|waiting for .* to be visible/i.test(
+    e.message,
+  );
 }
 
 const inTrigger = new AsyncLocalStorage<true>();

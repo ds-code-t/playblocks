@@ -1170,3 +1170,18 @@ table.launch .tag.from-Workbench {
 table.launch .tag.from-master {
   background: #3d4659;
 }
+
+/* Full mode and picked blocks (2026-12-04; meanings in styles.js, the style dictionary). */
+g.pb-full > .blocklyPath {
+  stroke: #e0a03a;
+  stroke-width: 2px;
+}
+g.pb-full-source > .blocklyPath {
+  stroke: #e0a03a;
+  stroke-width: 4px;
+}
+g.pb-picked > .blocklyPath {
+  stroke: #4a90e2;
+  stroke-width: 2px;
+  stroke-dasharray: 6 3;
+}

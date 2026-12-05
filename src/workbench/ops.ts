@@ -1365,6 +1365,38 @@ export const wbState = defineOp({
   run: (_i: Record<string, never>, ctx) => collabOf(ctx).guiState,
 });
 
+/** The style dictionary (src/workbench/site/styles.js), read by the server as the page reads it. */
+export function styleDictionary(): {
+  pills: Record<string, { label: string; help: string }>;
+  blocks: Record<string, { label: string; look: string; help: string }>;
+} {
+  const text = readFileSync(join(import.meta.dirname, 'site', 'styles.js'), 'utf8');
+  return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+}
+
+export const wbStyles = defineOp({
+  name: 'wb.styles',
+  summary:
+    'The style dictionary: what each visual style in the Workbench blocks means (full-mode outline, picked, hooked, inherited, the value styles of pills); the block info shows the same entries',
+  tags: COLLAB_READ,
+  params: { style: { type: 'string', pos: 0, desc: 'one style by its id' } },
+  run(i: { style?: string }) {
+    const d = styleDictionary();
+    const all = {
+      ...Object.fromEntries(Object.entries(d.blocks).map(([k, v]) => [k, { ...v, on: 'block' }])),
+      ...Object.fromEntries(
+        Object.entries(d.pills).map(([k, v]) => [k, { label: v.label, help: v.help, on: 'value' }]),
+      ),
+    };
+    if (i.style) {
+      const one = all[i.style];
+      if (!one) throw new PbError('E_NOT_FOUND', `no style "${i.style}"`, { candidates: Object.keys(all) });
+      return { id: i.style, ...one };
+    }
+    return Object.entries(all).map(([id, v]) => ({ id, ...v }));
+  },
+});
+
 export const wbReport = defineOp({
   name: 'wb.report',
   summary: 'The Workbench window reports what it shows (used by the window itself)',
@@ -2000,6 +2032,7 @@ export const ops: OpDef[] = [
   fieldsSuggest,
   launchShow,
   launchSet,
+  wbStyles,
   frozenSteps,
   frozenPage,
   frozenAccept,

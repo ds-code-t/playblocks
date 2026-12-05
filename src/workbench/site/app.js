@@ -1311,6 +1311,7 @@
     ['focus.chained', 'Chained joiner drops focus', ['never', 'text', 'any']],
     ['diagnosis', 'Failure recording (saved when a test fails)', ['off', 'light', 'full']],
     ['audit', 'Audit this block (Workbench runs only)', ['on', 'off']],
+    ['humanMode', 'Human mode (when a person could not see the element)', ['strict', 'fallback', 'full']],
     ['dialogWait', 'How long "accept the next Dialog" waits for a desktop dialog, ms', 'number'],
     // Every setting is a row here, with no exceptions (Dan, 2026-12-04 16:22); advanced ones last.
     ['maskScreenshots', 'Blank masked values in screenshots', 'boolean'],
@@ -3483,6 +3484,22 @@
       .map((f) => (b.getField(f) ? b.getFieldValue(f) : ''))
       .join(' ');
   };
+  // Picked blocks (Dan, voice, 2026-12-04 17:10, locked): shift-click picks several; agents see them.
+  const picked = new Set();
+  let shiftDown = false;
+  window.addEventListener('pointerdown', (e) => (shiftDown = e.shiftKey), true);
+  /** The style dictionary's block styles a block shows now (agents read the same ids). */
+  const stylesOf = (b) => {
+    const root = b.getSvgRoot?.();
+    const out = [];
+    if (root?.classList.contains('pb-full')) out.push('full-mode');
+    if (root?.classList.contains('pb-full-source')) out.push('full-mode-source');
+    if (root?.classList.contains('pb-hooked')) out.push('hooked');
+    if (picked.has(b.id)) out.push('picked');
+    if (window.pbBlocks.getData(b)?.skip || b.isEnabled?.() === false) out.push('disabled');
+    return out;
+  };
+  window.pbStylesOf = stylesOf;
   const reportGui = () =>
     call('wb.report', {
       state: {
@@ -3490,11 +3507,52 @@
         view: viewNow(),
         run: logView.launch || null,
         selected: selectedStep() ? blockText(selectedStep()) : null,
+        selectedStyles: selectedStep() ? stylesOf(selectedStep()) : [],
+        picked: [...picked]
+          .map((id) => ws.getBlockById(id))
+          .filter(Boolean)
+          .map((b) => ({ block: blockText(b), styles: stylesOf(b) })),
         dashboard: dashQuery,
       },
     }).catch(() => {});
+  window.pbReportGui = reportGui;
   ws.addChangeListener((e) => {
+    if (e.type === Blockly.Events.CLICK && e.blockId && shiftDown) {
+      const b = ws.getBlockById(e.blockId);
+      if (picked.has(e.blockId)) picked.delete(e.blockId);
+      else picked.add(e.blockId);
+      b?.getSvgRoot?.().classList.toggle('pb-picked', picked.has(e.blockId));
+      reportGui();
+    }
     if (e.type === Blockly.Events.SELECTED) reportGui();
+  });
+  // Full mode shows (Dan, voice, 2026-12-04 17:05, locked): every block running in full mode has an
+  // outline, whether it sets full mode or inherits it; the block that sets it, a stronger one.
+  let masterMode = 'strict';
+  call('settings.show')
+    .then(([info]) => {
+      const row = info.launch?.find((r) => r.key === 'humanMode');
+      masterMode = row?.value ?? info.project?.humanMode ?? 'strict';
+    })
+    .catch(() => {});
+  const markFullMode = () => {
+    for (const b of ws.getAllBlocks(false)) {
+      const root = b.getSvgRoot?.();
+      if (!root) continue;
+      const own = window.pbBlocks.getData(b)?.settings?.humanMode;
+      let mode = own;
+      for (let x = b.getSurroundParent(); mode === undefined && x; x = x.getSurroundParent())
+        mode = window.pbBlocks.getData(x)?.settings?.humanMode;
+      mode ??= masterMode;
+      root.classList.toggle('pb-full', mode === 'full');
+      root.classList.toggle('pb-full-source', own === 'full');
+    }
+  };
+  window.pbMarkFullMode = markFullMode;
+  let fullMarks = 0;
+  ws.addChangeListener(() => {
+    clearTimeout(fullMarks);
+    fullMarks = setTimeout(markFullMode, 120);
   });
   // The hook badge (Phase 56): a block that sets or switches off hooks shows a mark and says so.
   let hookMarks = 0;

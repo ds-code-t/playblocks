@@ -138,3 +138,19 @@ regression once at the end.
   outside a test (Workbench sessions) one action holds it. The person-busy check stays per action.
 - **`$MACHINE`** = `{ name, here }`: name is a remote browser's host (from `connectOptions`) or
   this machine's name; `here` is always this machine.
+- **Human mode** is the `humanMode` setting (strict, fallback, full; strict by default). It is read
+  per phrase, so a step's or block's own setting applies to its phrases. Fallback retries a phrase
+  that failed with a "could not see or reach" error (not found, not visible, hidden, covered,
+  intercepted) once in full mode, and logs a warning plus a `humanFallback` event; a wrong value
+  still fails. Only element actions and checks are affected; navigation, data, calls and flows are
+  not. A project's `playblocksMode: 'full'` or a step's own `mode` still wins.
+- **The full-mode outline**: amber outline on every block whose own setting or an enclosing
+  block's (else the master block's or the launch block's) is full; thicker on the block that sets
+  it. The info icon of a phrase block lists the styles the block shows, from the dictionary.
+- **The style dictionary** is `src/workbench/site/styles.js`: plain JSON after one assignment, so
+  the page and the server read the same file. It holds the value styles of pills (moved out of
+  `pills.js`) and the block styles (full mode, full mode starts here, hooked, picked, inherited,
+  switched off). `wb.styles` gives it to agents.
+- **Picking several blocks** is shift-click (Blockly selects one block at a time); picked blocks
+  get a dashed blue outline. `wb.state` now carries `selectedStyles` and `picked` (each block's text
+  and styles).

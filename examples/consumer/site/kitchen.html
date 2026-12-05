@@ -117,6 +117,8 @@
   <div draggable="true" style="width:90px;height:30px;background:#ccd" ondragstart="event.dataTransfer.setData('text', 'x')">Card A</div>
   <div aria-label="Done" role="region" style="width:200px;height:50px;border:1px solid" ondragover="event.preventDefault()" ondrop="event.preventDefault(); this.textContent = 'dropped'">Drop here</div>
   <button type="button" id="hovered">Hover me</button><span class="tip">Tooltip shown</span>
+  <!-- A button no person can see (human mode as a setting, 2026-12-04): full mode can still use it. -->
+  <button type="button" id="ghost" style="visibility: hidden" onclick="document.getElementById('ghost-out').textContent = 'Ghost clicked'">Ghost</button><span id="ghost-out"></span>
 </section>
 
 <script>

@@ -62,6 +62,11 @@ export interface Settings {
    * (src/steps/triggers.ts). One built in: "loop limit", the repeat block's passes and time.
    */
   triggers: Triggers;
+  /**
+   * Human mode (Dan, voice, 2026-12-04, locked): strict (default: a step that cannot see its element
+   * fails), fallback (that step runs in full mode, with a warning), or full (full mode throughout).
+   */
+  humanMode: 'strict' | 'fallback' | 'full';
 }
 
 export type DiagnosisLevel = 'off' | 'light' | 'full';
@@ -131,6 +136,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   maskScreenshots: true,
   maskShortValues: false,
   triggers: DEFAULT_TRIGGERS,
+  humanMode: 'strict',
 };
 
 export const SETTINGS_HELP: Record<string, string> = {
@@ -148,6 +154,8 @@ export const SETTINGS_HELP: Record<string, string> = {
     "The failure recording, saved into the diagnosis when a test fails: off (default), light (slow frames, layout shifts, the accessibility view), or full (also the last seconds of the screen and Chrome's performance trace). Or { level, screen, window }. PLAYBLOCKS_DIAGNOSIS sets it for a whole run (CI included).",
   audit:
     'The audit toggle (Workbench runs only): on runs a Lighthouse audit from the start of this block to its end, covering everything nested; off here switches an inherited one off for this block. Or { categories, snapshot }: which categories (performance, accessibility, best-practices, seo; all by default) and whether to audit the page as it stands at the end (on by default; accessibility and SEO come only from that). Never readable by steps.',
+  humanMode:
+    'Human mode for everything that touches the screen: strict (default: a step that cannot see its element fails), fallback (that step runs in full mode, with a warning in the log), or full (full mode throughout; the blocks show an outline).',
   triggers:
     'Triggers by name: { on: each phrase | each step | url change | page load | page change | every (seconds) | step time | test time (over: ms; onLimit: fail | end step; cleanup) | loop (passes, over), with step: a sentence, run: a flow, or do: a built-in item; once, gap, delay, if, reach (this, nested, after) }. Name: off switches an inherited one off. Built in: "loop limit" (1000 passes, 10 minutes).',
   maskScreenshots:
@@ -276,6 +284,8 @@ function check(p: unknown, where: string): SettingsPatch {
       throw new PbError('E_INPUT', `setting "${k}" in ${where} is true or false`);
     if (k === 'hooks') checkHooks(v, where);
     if (k === 'triggers') checkTriggers(v, where);
+    if (k === 'humanMode' && !['strict', 'fallback', 'full'].includes(v as string))
+      throw new PbError('E_INPUT', `setting "humanMode" in ${where} is strict, fallback or full`);
     if (k === 'audit' && v !== 'on' && v !== 'off') {
       if (v === null || typeof v !== 'object' || Array.isArray(v))
         throw new PbError('E_INPUT', `setting "audit" in ${where} is on, off or { categories, snapshot }`);
