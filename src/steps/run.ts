@@ -1040,9 +1040,19 @@ async function runClock(a: StepAction, ctx: RunCtx): Promise<void> {
     case 'set':
     case 'pause': {
       // Set and pause both stop the clock at that time; moving it forward then starts from there.
+      // The clock starts a second early: pausing at the time itself can race the running clock
+      // ("Cannot fast-forward to the past" on a slow machine, CI 2026-12-05). A clock already past
+      // the time is set back first.
       const t = when();
-      await install(t);
-      return page.clock.pauseAt(t);
+      const before = new Date(t.getTime() - 1000);
+      await install(before);
+      try {
+        return await page.clock.pauseAt(t);
+      } catch (e) {
+        if (!/past/i.test((e as Error).message)) throw e;
+        await page.clock.setSystemTime(before);
+        return page.clock.pauseAt(t);
+      }
     }
     case 'forward':
       await install();
