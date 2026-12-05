@@ -40,7 +40,7 @@ export async function loadFlows(cwd = process.cwd()): Promise<void> {
 
 /** True when a run step names a file ("flows/checkout.ts > Checkout", "tests/a.spec.ts > Pay"). */
 export function isPathRef(ref: string): boolean {
-  return / > /.test(ref) || /\.[cm]?[jt]s$/.test(ref.trim());
+  return / > /.test(ref) || /\.[cm]?[jt]s$/.test(ref.trim()) || /\.(ya?ml|json)$/.test(ref.trim());
 }
 
 const isSpec = (file: string) => /\.(spec|test)\.[cm]?[jt]s$/.test(file);
@@ -48,7 +48,9 @@ const isSpec = (file: string) => /\.(spec|test)\.[cm]?[jt]s$/.test(file);
 /** What a path names: a flow (run in the calling test) or a test (run separately). */
 export type PathTarget =
   | { kind: 'flow'; flow: Flow<unknown> }
-  | { kind: 'test'; file: string; title: string };
+  | { kind: 'test'; file: string; title: string }
+  /** A service call kept as data (2026-12-04: calls are ordinary things the run block runs). */
+  | { kind: 'call'; def: Record<string, unknown>; file: string };
 
 /** Find what a path reference names. */
 export async function pathTarget(ref: string, cwd = process.cwd()): Promise<PathTarget> {
@@ -60,6 +62,19 @@ export async function pathTarget(ref: string, cwd = process.cwd()): Promise<Path
     throw new PbError('E_NOT_FOUND', `no file "${file}" (from ${cwd})`, {
       fix: 'a path from the project folder: run "flows/checkout.ts > Checkout"',
     });
+  // A call definition kept as data: the one run block runs it like a flow (2026-12-04, locked).
+  if (/\.(ya?ml|json)$/.test(abs)) {
+    const text = readFileSync(abs, 'utf8');
+    const def = (abs.endsWith('.json') ? JSON.parse(text) : (await import('yaml')).parse(text)) as Record<
+      string,
+      unknown
+    >;
+    if (!def || typeof def !== 'object' || !('protocol' in def || 'endpoint' in def || 'url' in def))
+      throw new PbError('E_INPUT', `${file} is data, not a call: nothing to run`, {
+        fix: 'a call file has a protocol, an endpoint or a url',
+      });
+    return { kind: 'call', def, file: relative(cwd, abs).replaceAll('\\', '/') };
+  }
   if (isSpec(abs)) {
     if (!name) throw new PbError('E_INPUT', `say which test in ${file}: run "${file} > the test's title"`);
     return { kind: 'test', file: relative(cwd, abs).replaceAll('\\', '/'), title: name };

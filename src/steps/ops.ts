@@ -1,6 +1,6 @@
 import { HOOK_CATALOG } from './hooks.ts';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { basename, join, relative, sep } from 'node:path';
 import type * as YAMLTypes from 'yaml';
 import { resetCatalog } from '../data/index.ts';
 import { screenDir } from './screen.ts';
@@ -30,6 +30,7 @@ import {
   writeMasterSettings,
 } from './settings.ts';
 import { MASTER_FILE } from './master.ts';
+import { appFolders, flowNamesIn, testTitlesIn } from './appfolders.ts';
 
 export const parseOp = defineOp({
   name: 'parse',
@@ -310,3 +311,47 @@ export const ops: OpDef[] = [
   categoriesSetOp,
   categoriesResetOp,
 ];
+
+/**
+ * What the one run block can run (Dan, voice, 2026-12-04 14:18, locked), read from the folders as
+ * they are, with no running: calls (by app folder when they sit in one), apps and their flows, the
+ * flows folder, and every test. Each item has the reference a run step takes ("path > name").
+ */
+export const runTargetsOp = defineOp({
+  name: 'targets',
+  summary:
+    'What a run step can run, read from the folders without running anything: calls, apps and their flows, flows, tests; each with the reference to write in run "..."',
+  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  run(_i, ctx) {
+    const rel = (p: string) => relative(ctx.cwd, p).replaceAll('\\', '/');
+    const walk = (dir: string, keep: (f: string) => boolean, out: string[] = [], depth = 0): string[] => {
+      if (!existsSync(dir) || depth > 5) return out;
+      for (const n of readdirSync(dir).sort()) {
+        if (n.startsWith('.') || n === 'node_modules' || n === 'playblocks-results') continue;
+        const p = join(dir, n);
+        if (statSync(p).isDirectory()) walk(p, keep, out, depth + 1);
+        else if (keep(p)) out.push(p);
+      }
+      return out;
+    };
+    const calls = walk(join(ctx.cwd, 'data', 'calls'), (f) => /\.(ya?ml|json)$/.test(f))
+      .concat(walk(join(ctx.cwd, 'calls'), (f) => /\.(ya?ml|json)$/.test(f)))
+      .map((f) => ({ ref: rel(f), name: basename(f).replace(/\.(ya?ml|json)$/, '') }));
+    const apps = appFolders(ctx.cwd).map((a) => ({
+      app: a.name,
+      flows: a.flowFiles.flatMap((f) => flowNamesIn(f).map((n) => ({ ref: `${rel(f)} > ${n}`, name: n }))),
+      data: a.dataFiles.map(rel),
+    }));
+    const flows = walk(
+      join(ctx.cwd, 'flows'),
+      (f) => /\.[cm]?[jt]s$/.test(f) && !/\.(d|test|spec)\./.test(f),
+    ).flatMap((f) => flowNamesIn(f).map((n) => ({ ref: `${rel(f)} > ${n}`, name: n })));
+    const tests = walk(
+      ctx.cwd,
+      (f) => /\.(spec|test)\.[cm]?[jt]s$/.test(f) && !f.includes(`${sep}src${sep}`),
+    ).flatMap((f) => testTitlesIn(f).map((n) => ({ ref: `${rel(f)} > ${n}`, name: n })));
+    return { calls, apps, flows, tests };
+  },
+});
+
+ops.push(runTargetsOp);

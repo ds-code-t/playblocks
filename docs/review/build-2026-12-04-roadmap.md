@@ -206,3 +206,15 @@ regression once at the end.
   them load when a sentence names an unknown `@name`. The `*.selectors.yaml` files still load: the
   project's element types (categories) live there, and removing the file type would leave them
   nowhere until element types become flows (still a draft).
+- **Apps as folders**: `apps/<Name>/` at the project root (the suggested layout; a one-file app in
+  `data/apps/` still works). Every `.yaml`/`.json` in it is merged into the app's values; a flow
+  named `values` in it works values out once per test, before the first step that names the app;
+  both are reached as `{{Name.…}}`. `log in to the "Name" App` runs the folder's `log in` flow
+  (with the values) after going to `url`, when there is one; else the old `login.steps`. App
+  flows are registered under their own names, so two apps with a `log in` flow share that name in
+  the flows list; each app's own is still found through its folder.
+- **The one run block** now also runs a call kept as data by its path (`run "data/calls/x.yaml"
+  with …`), in the background too. `targets` lists calls, app folders with their flows and data,
+  flows and tests, read from the files without running anything (names found by reading
+  `flow('…')` and `test('…')` in the source). The kind folders (`data/calls/`) still work; the
+  Workbench's run block list is to be wired to `targets` with the block UI work.

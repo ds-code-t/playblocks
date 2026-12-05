@@ -1,0 +1,3 @@
+# An app is a folder (2026-12-04): its typed values, reached as {{Portal.url}} from anywhere.
+name: Portal
+url: 'http://127.0.0.1:{{env:PLAYBLOCKS_DEMO_PORT}}/login.html'

@@ -99,6 +99,7 @@ import { watchPage, watchStep } from './watching.ts';
 import { noteFailingElement, recordPage } from './recording.ts';
 import { syncAudit } from './auditblock.ts';
 import { namedSelectors } from '../select/index.ts';
+import { appFlow, appsNamedIn, appValues, prepareApp } from './appfolders.ts';
 import { isPathRef, loadFlows, pathTarget, runTestByPath } from './flows.ts';
 import {
   type App,
@@ -1518,6 +1519,11 @@ function placeOf(
   };
   const user = userInfo(currentActor(ctx.ti, ctx.caller));
   let def = pick(user[folder]) ?? pick(resolve(`{{data:${folder}}}`));
+  // An app folder (apps/<Name>/, 2026-12-04): its typed values and what its values flow worked out.
+  if (def === undefined && kind === 'app') {
+    const v = appValues(name);
+    if (Object.keys(v).length) def = v;
+  }
   if (def === undefined)
     throw new PbError('E_NOT_FOUND', `the "${name}" ${kind === 'app' ? 'App' : 'Page'} does not exist`, {
       fix: `add data/${folder}/${name.toLowerCase()}.yaml with a url`,
@@ -2668,6 +2674,14 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       // Logging in is ordinary steps (Dan, 2026-12-02): the app's login sentences, run with the
       // current user's information ({{user.credentials.user}}) and the app's ({{app.url}}).
       const name = text(a.value);
+      // An app folder's own "log in" flow (2026-12-04): its steps, with the app's values.
+      const own = a.place ? appFlow(name, 'log in') : undefined;
+      if (own) {
+        const v = appValues(name);
+        if (typeof v.url === 'string' && page) await page.goto(String(resolve(v.url)));
+        await own({ ...v });
+        return;
+      }
       const app = a.place ? placeOf('app', name, ctx) : { url: name, def: {} as Record<string, unknown> };
       await page.goto(app.url);
       const login = (app.def.login ?? {}) as { steps?: string[]; check?: string };
@@ -2797,6 +2811,16 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       // A plain name looks in the flows folder; a path reaches any flow or test (Dan, 2026-12-03).
       if (isPathRef(key)) {
         const t = await pathTarget(key);
+        if (t.kind === 'call') {
+          const { call } = await import('../calls/index.ts');
+          const go = () =>
+            call(t.def as Parameters<typeof call>[0], (input as Record<string, unknown>) ?? {});
+          if (a.background) {
+            inBackground(key, go);
+            return undefined;
+          }
+          return go();
+        }
         if (t.kind === 'test') {
           const go = async () => {
             const r = await runTestByPath(t.file, t.title, (input as Record<string, unknown>) ?? {});
@@ -3427,6 +3451,8 @@ export async function pb(
   await loadActorFiles(process.cwd());
   await loadUsersFromData(process.cwd());
   await loadSelectorFiles(process.cwd());
+  // Apps as folders (2026-12-04): an app the sentence names is loaded, its values worked out.
+  for (const n of appsNamedIn(sentence)) await prepareApp(n, info());
   // A named selector may be a small flow in the flows folder (2026-12-04): load them when one is named.
   if (
     /(^|[\s"'(])@[\w.-]+/.test(sentence) &&
