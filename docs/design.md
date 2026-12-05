@@ -210,6 +210,8 @@ Kept from pickleball: reusable named calls, one request and response structure, 
 
 ## Composite snapshots
 
+- Obscured content (2026-12-04): before a capture, DevTools hands every closed shadow root (and those in frames) to the capture, which walks them like open ones and marks what is inside; frames inside closed roots are stitched. Text drawn on a canvas is noted as it is drawn and appears as `pb-canvas-text` children with boxes. When a step cannot find its element the ordinary way, it looks there, and acts through element handles or at the drawn text's position. Chromium only for closed roots.
+
 The composite snapshot is the shared foundation that every target maps into, so one query language and one human view work on browser pages and desktop apps alike. The snapshot engine is its own module. It does not depend on Playwright or on any driver, and it can be tested entirely offline from fixture files.
 
 ### One canonical tree
@@ -282,7 +284,9 @@ Dropped from pickleball: the rolling 100-change history, and database copies of 
 - The dashboard is one static web app. The same build runs locally and on GitHub Pages, and it can be published from CI.
 - The dashboard loads the index in the browser and queries it with SQLite compiled for the browser. It filters by tag, entity, error, run, launch, time range, and commit.
 - Views: a live, rewindable timeline and a list, sharing the same filters; Services (Phase 59); Entities (each business entity with how often its runs failed, and everything linked to it: tests, runs, steps, other entities in the same runs, calls, errors); Trials (agents' field trials).
-- One search syntax for runs, in `dashboard query` and the search box: `key:value` (status, test, entity, tag, kind, steptag, error, launch, since, commit), `-key:value`, plain words for the title.
+- One search, one module (`src/dashboard/site/search.js`, plain JavaScript that runs in the browser and in Node and only builds SQL): `dashboard query` and the search box use the same file. Keys: status, test, tag, entity, kind, steptag, error, scope, log, launch, commit, run, version, since, from, to; `-key:value` is NOT of the same condition; plain words search the title, file and title path. Tests run every search on node:sqlite and sql.js and compare.
+- Versions: each launch keeps its Node, Playwright and PlayBlocks versions; an app's own version is read where its definition says (`version:` with `meta`, `text`, `url` and `pattern`, or written down) once per test, and kept as run metadata.
+- Links: a run's parent, reruns and launch are links when the index has them. On the timeline, clicking a run picks it: it opens into its steps (bars as wide as the time taken), what it links to lights up with why (parent, rerun, shared entity), the rest dims; the details open along the bottom. A trace opens directly when the hub serves the dashboard, and is a copyable command elsewhere.
 - No server for now. A server can be added later on the same code if it is ever needed.
 
 ## Workbench
@@ -297,6 +301,9 @@ Dropped from pickleball: the rolling 100-change history, and database copies of 
 - **Template pills:** references such as `{{customer.name}}` are rounded, draggable value pills that drop into any slot, including inside quoted text and inside data blocks.
 - **Phrase rows:** a reusable step is a horizontal row of phrase blocks snapped side by side (action, target, context, and so on) that together form one sentence. The code still holds the plain sentence string. The editor splits it into phrases using the step grammar and joins the phrases back into the sentence on save.
 - Agents reach every Workbench capability through the CLI and MCP.
+- Hints (2026-12-04): one registry of rules over steps in order, each a message and optionally a one-click fix; shown on the block, dismissable and switchable by kind; the same hints come back from `hints` and `parse`. Plain runs never see them.
+- The master block is E-shaped (Playwright's config fixed in its top slot, PlayBlocks' settings in the header, tests and flows inside). Playwright's plain values are fields written back into `playwright.config.ts` in place; the rest is text.
+- Deltas on references: `{ $delta: "<reference>", changes, use, base }` anywhere a value goes; laid on the original when used; `base` pins the original's Git commit and hash. The payload editor patches only what was touched in JSON, YAML and XML originals.
 
 ### In-page editor and recording
 
