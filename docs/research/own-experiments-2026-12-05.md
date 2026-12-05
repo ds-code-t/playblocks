@@ -170,3 +170,109 @@ Each frame and shadow root becomes its own small model, with its own picture and
 - Viewport shapes, a 2x device scale and lifted frames and shadow roots are **lazy views on the copy**: made when a query or a person asks, cached with the copy.
 - Never pinch-zoom the live page. Use a device scale factor on the copy for sharper pictures.
 - The copy should note its holes: lazy images never loaded, virtual-list rows never drawn, and service-worker content.
+
+## Round 3 (15:00): probing everything offline, device and accessibility modes, CSS and frameworks stripped
+
+Dan, 14:52. The idea: offline, nothing we do can harm the app, so we can probe every element in every way. Script: `scripts/probe-experiments.mjs`, Chrome.
+
+Setup:
+- The live page is opened once and recorded as a HAR at the network level.
+- Every probe then runs in a **replayed copy**: the page's own scripts run, served from the HAR. Its REST calls are answered by a stub, never by the real backend.
+- The test page has:
+  - a React 18 toolbar;
+  - a hover-only menu;
+  - a button shown only to touch screens;
+  - a pulsing animation;
+  - content shown only under reduced motion or more contrast;
+  - a faint button that sends a tracking call;
+  - a button covered by another element;
+  - a `<span>` that acts as a link;
+  - a hidden tab;
+  - plain text;
+  - a banner shown only to phone user agents.
+
+### P1, what each element can do
+
+**From outside, on the live page** (`DOMDebugger.getEventListeners`, DOMSnapshot's `isClickable`, cursor style):
+
+| Element | Own listeners | `isClickable` | Cursor |
+| --- | --- | --- | --- |
+| React "Save draft" button | click | yes | default |
+| Faint tracking button | click | yes | default |
+| Covered native button (no listener) | none | **no** | default |
+| `<span>` acting as a link | click | yes | **pointer** |
+| Plain text | none | no | auto |
+
+`isClickable` reflects listeners, not HTML meaning: a native button with no listener reads "no". So the composite needs both: the role says what a control is, the listener says whether anything is wired to it. A `<span>` with a click listener and a pointer cursor is a link in all but name, and this finds it without touching the page.
+
+**Click everything, in fresh replayed copies.** Each candidate gets a new copy and a dispatched click (fired on the element itself, ignoring anything on top). Then we record changes, requests, the address and new text. 7 elements took 2.9 s, about 0.4 s each.
+
+| Element | What clicking it did |
+| --- | --- |
+| React "Save draft" | 1 change: "Saved 0" became "Saved 1" |
+| Faint button | no visible change; sent `POST /api/track` (answered by the stub) |
+| Covered button | nothing: no handler |
+| `<span>` acting as a link | revealed "Second tab content" |
+| Plain text, menu label | nothing |
+| "Log out" link | changed the address to `#logout` |
+
+This gives an **effect map**: per element, what it changes, which calls it makes, and where it goes. It is learned without the live app or its backend ever seeing a click. A faint button that silently calls an API is exactly what a person would miss.
+
+**In context against alone** (in the copy):
+- The covered button is not on top at its centre in context, but is on top once everything else is hidden. So it exists and is clickable, but something covers it.
+- The hover menu's items have no box in either case until their menu is shown.
+
+### P2, device modes (replayed copy, Playwright's device profiles)
+
+| Mode | Hover menu items always shown | Touch-only "Call support" | "Get the mobile app" banner (user-agent sniffing) |
+| --- | --- | --- | --- |
+| Desktop | no | no | no |
+| Phone (iPhone 13) | **yes** | **yes** | **yes** |
+| Tablet (iPad) | **yes** | **yes** | no |
+
+Device modes reveal real content:
+- Pages that serve touch screens show hover-only menus as plain lists, so their items can be read without hovering.
+- Touch-only and phone-only controls appear.
+- Content picked by the user agent needs the page's scripts, so it shows only in a replayed copy, not a scripts-off copy.
+
+### P3, accessibility modes (replayed copy)
+
+| Mode | Animation stopped | Content that appears | Other changes |
+| --- | --- | --- | --- |
+| Normal | no | none | faint button grey (153,153,153) |
+| Reduced motion | **yes** | "Animations reduced" | none |
+| Forced colours | no | none | faint button text turns **black**: low-contrast controls become readable |
+| More contrast | no | "High contrast hint" | none |
+
+- Reduced motion is a free freeze for pages that respect it. It is honest, because the page itself chose what to stop.
+- Forced colours make faint controls readable, so OCR and pixel detectors find them.
+- Each mode can show content only that mode shows.
+
+On a live page each mode is visible to the page (media query changes), so these belong on the copy.
+
+### P4, CSS stripped, and CSS overridden to reveal
+
+Both stripping every style sheet and adding a "reveal" sheet (`display: revert`, visibility and opacity forced on) brought out the same six hidden texts:
+- the hover menu's "Profile" and "Log out";
+- the touch-only button;
+- the reduced-motion note;
+- the contrast hint;
+- the hidden tab.
+
+That gives a cheap list of everything the styles hide, in document order, which is the order a screen reader would read. The two ways agree here; on bigger pages they will differ (stripping also collapses layouts), so both are worth keeping as lenses.
+
+### P5, scripts and frameworks
+
+- **Scripts off:** the React toolbar does not exist at all (its root is empty), because the page draws it in the browser. A scripts-off copy is faithful only when made from the live DOM, as our static copy is. It is not faithful when made from the server's raw HTML.
+- **React's own view**, read in the replayed copy from React's internal fields on each element:
+  - component names: the button is `SaveButton` inside `Toolbar`;
+  - handler names (`onClick`).
+
+  Component names are strong role and identity hints ("this is a `DatePicker`"). Reading them needs scripts in the page's own world, so it is page tier on a live page, and free in a replayed copy.
+
+### What round 3 adds (proposals, not locked)
+
+- **An effect map per element** from click-everything in replayed copies: a lazy, Workbench or agent tool (0.4 s per element), stored with the copy.
+- **Listener and cursor facts from outside** on the live page, joined with the role, to find controls that are not marked up as controls.
+- **Lenses on the copy:** device modes, accessibility modes, CSS stripped, a reveal sheet, scripts off. Each one is a view that reveals content the default view hides.
+- **Framework internals as a source:** React first; Angular and Vue have similar internal fields. Read in replayed copies only.

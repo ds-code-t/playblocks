@@ -36,7 +36,7 @@ The findings behind each row are in `composite-findings-ledger.md`, `non-intrusi
 | `DOM.describeNode`, `getBoxModel`, `getContentQuads` | One node's details; the box before and after a transform (rotated boxes). | out | Build for the quads. |
 | `DOM.getOuterHTML` | One node's markup from outside. | out | Grok: leaves out closed shadow content. |
 | DOM change events (`childNodeInserted`, `attributeModified`, `characterDataModified`, `topLayerElementsUpdated`) | A change log without a MutationObserver in the page. | out | source. Events show presence, not visibility. Only for nodes the client has already seen (Grok only). |
-| `DOMDebugger.getEventListeners` | Which listeners a node has: a hint for what is clickable or hoverable. | out | source. |
+| `DOMDebugger.getEventListeners` | Which listeners a node has: a hint for what is clickable or hoverable. | out | ours (M27): with `isClickable` and the cursor style, finds a `<span>` acting as a link. |
 | `Accessibility.getPartialAXTree` | Accessible role and name for one candidate. | out | built (C8, at most 50 per capture). Turning the domain on costs performance until it is turned off. |
 | `Accessibility.getFullAXTree` | The whole accessibility tree. | out | ours, Grok. Wrong as a bulk source: 791 ms and 16 MB on a big table. Collapses to the dialog while a modal is open (24 to 7 nodes): useful as a modal signal, wrong as the page. |
 | `Accessibility.queryAXTree` | Find by accessible role and name inside a subtree. | out | source. |
@@ -121,6 +121,12 @@ Nothing in this group touches the live page once the copy is taken. All of it wo
 | Viewport shapes on the copy (phone, giant wide, tall narrow) | Responsive variants; full text of cut-off lines; content shown only at extreme sizes. 0.1 to 0.35 s per shape. | ours (M24). |
 | Device scale factor 2 or 3 on the copy | Sharper pictures for OCR and close-ups; no effect on clicks or the page. | ours (M25). |
 | Lifting frames and shadow roots out | Each frame (same- or cross-origin) and shadow root as its own full-size page and picture. 21 ms to gather, 70 to 90 ms each to render. | ours (M26). Inherited styles and relative links need copying. |
+| Click everything in replayed copies | An effect map per element: changes, calls, navigation, revealed text. About 0.4 s per element. | ours (M28). REST stubbed, so the backend never sees it. |
+| In context against alone | Tells "covered" from "missing" or "broken". | ours (M29). |
+| Device modes (phone, tablet) on a replayed copy | Hover menus shown as lists, touch-only controls, user-agent content. | ours (M30). |
+| Accessibility modes (reduced motion, forced colours, more contrast) on the copy | A free freeze on respectful pages; faint controls made readable; mode-only content. | ours (M31). |
+| CSS stripped, or a reveal sheet | Everything the styles hide, in reading order. | ours (M32). |
+| Framework internals (React fibres; Angular and Vue similar) in a replayed copy | Component names and handler names as role and identity hints. | ours for React (M33). Page tier on a live page. |
 | Any page-tier measuring script, run in the copy | Everything section D gives, with the live page untouched. | idea. |
 
 ## F. Pixels and vision

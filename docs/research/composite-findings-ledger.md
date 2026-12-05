@@ -38,6 +38,13 @@ Status words:
 | M24 | One copy at six viewport shapes (0.1 to 0.35 s each): giant widths show text the page cut off with an ellipsis, and content shown only at extreme sizes; phone widths show the collapsed menu. A giant viewport does not open scroll boxes or hidden panels. | ours, run (V1) |
 | M25 | Pinch zoom (`Emulation.setPageScaleFactor`) made Playwright's own click miss and fired a visual-viewport `resize`. CSS zoom kept clicks working but is a page change. A device scale factor of 2 gave 2x pictures with no effect on clicks or the page. | ours, run (V2) |
 | M26 | From outside, the DOM domain gives each same-origin frame, cross-origin frame (own session) and closed shadow root (21 ms for all); each renders alone at full size in 70 to 90 ms, scroll boxes unfolded. | ours, run (V3) |
+| M27 | From outside: `getEventListeners`, `isClickable` and the cursor style find a `<span>` acting as a link; `isClickable` reflects listeners, so a native button with no listener reads "no". | ours, run (`scripts/probe-experiments.mjs`, P1a) |
+| M28 | Click-everything in fresh replayed copies (scripts from the HAR, REST stubbed): 0.4 s per element, with an effect map: state change, a hidden API call, revealed content, address change, or nothing. | ours, run (P1b) |
+| M29 | In context against alone: a covered button is not on top in context but is on top alone, so "exists, works, covered" is measurable. | ours, run (P1c) |
+| M30 | Phone and tablet modes show hover-only menus as lists and touch-only controls; phone user agents show sniffed content (replayed copy only). | ours, run (P2) |
+| M31 | Reduced motion stopped the animation and showed mode-only content; forced colours turned a faint grey button black; more contrast showed mode-only content. | ours, run (P3) |
+| M32 | Stripping CSS, or a reveal sheet, lists everything the styles hide (six texts here, the same six both ways). | ours, run (P4) |
+| M33 | With scripts off, a client-drawn React toolbar does not exist; in a replayed copy React's internal fields give component names and handler names. | ours, run (P5) |
 | M9 | The probe's "open popover reads hidden" was not a reader bug. The probe's `page.check` click light-dismissed the popover, as a real click would; `fill` and `selectOption` did not. | ours, run (`.tmp` check, 2026-12-05 13:10); answers Grok open question 6 |
 
 ## Grok round 1: five tracks (PR #1, `docs/research/non-intrusive-capture-grok-2026-12.md`, based on commit 640dd68)
