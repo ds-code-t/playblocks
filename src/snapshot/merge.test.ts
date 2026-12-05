@@ -128,3 +128,34 @@ test('reading order, boxes in the outline, and subtree hashes (C12)', () => {
   assert.equal(snap.subtreeHash('n1'), again.subtreeHash('n1'), 'unchanged');
   assert.notEqual(snap.subtreeHash('n0'), again.subtreeHash('n0'), 'a change inside shows at the top');
 });
+
+test('what is at a point: top-most first, visible only unless all (C8)', async (t) => {
+  const snap = new Snapshot(
+    desktop(`<pb-window aria-label="App" data-pb-id="n0" data-pb-box="0,0,400,300">
+      <pb-pane aria-label="Panel" data-pb-id="n1" data-pb-box="0,0,200,200">
+        <button aria-label="Go" data-pb-id="n2" data-pb-box="10,10,80,30">Go</button>
+      </pb-pane>
+    </pb-window>`),
+  );
+  assert.deepEqual(
+    snap.at(20, 20).map((n) => n.name),
+    ['Go', 'Panel', 'App'],
+  );
+  assert.deepEqual(
+    snap.at(95, 20, { buffer: 6, count: 1 }).map((n) => n.name),
+    ['Go'],
+  );
+  assert.deepEqual(snap.at(500, 500), []);
+  const { tempDir } = await import('../../scripts/testkit.ts');
+  const { writeFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { main } = await import('../cli/index.ts');
+  const cwd = tempDir(t, 'pb-at-');
+  writeFileSync(join(cwd, 's.json'), JSON.stringify(snap.file));
+  const r = await main(['snapshot', 'at', 's.json', '20', '20', '--count', '1'], {
+    out: () => {},
+    cwd,
+    env: {},
+  });
+  assert.equal((r.items?.[0] as { name: string }).name, 'Go');
+});

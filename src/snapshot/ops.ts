@@ -122,6 +122,25 @@ export const outlineOp = defineOp({
   },
 });
 
+export const atOp = defineOp({
+  name: 'snapshot.at',
+  summary: 'What is at a point of a saved snapshot: the nodes there, top-most first',
+  tags: READ,
+  params: {
+    file: { type: 'string', required: true, pos: 0 },
+    x: { type: 'number', required: true, pos: 1 },
+    y: { type: 'number', required: true, pos: 2 },
+    count: { type: 'number', desc: 'at most this many (default all)' },
+    buffer: { type: 'number', desc: 'widen each box by this many pixels' },
+  },
+  run(i: { file: string; x: number; y: number; count?: number; buffer?: number }, ctx) {
+    const snap = loadSnapshot(i.file, ctx.cwd);
+    return snap
+      .at(i.x, i.y, { all: ctx.mode === 'full', count: i.count, buffer: i.buffer })
+      .map((n) => ({ ref: n.ref, role: n.role, name: n.name, level: n.level, box: n.box }));
+  },
+});
+
 export const nodeOp = defineOp({
   name: 'snapshot.node',
   summary: 'Details of one node: role, name, level, reveal, label, identity',
@@ -155,4 +174,4 @@ export const replayOp = defineOp({
   },
 });
 
-export const ops: OpDef[] = [queryOp, selectOp, selectParse, selectFormat, outlineOp, nodeOp, replayOp];
+export const ops: OpDef[] = [queryOp, selectOp, selectParse, selectFormat, outlineOp, atOp, nodeOp, replayOp];

@@ -149,6 +149,28 @@ export class Snapshot {
   }
 
   /**
+   * What is at a point (composite rebuild C8; shaped like a map server's "what is here"): nodes whose
+   * box holds (x, y), the top-most first (inner before outer, then later in the page), and only those
+   * a person could see there unless `all`. `buffer` widens each box by that many units.
+   */
+  at(x: number, y: number, opts: { all?: boolean; buffer?: number; count?: number } = {}): SNode[] {
+    const b = opts.buffer ?? 0;
+    const hits = this.nodes.filter(
+      (n) =>
+        n.box &&
+        n.tag !== 'html' &&
+        n.tag !== 'body' &&
+        (opts.all || n.level === 'visible') &&
+        x >= n.box.x - b &&
+        x <= n.box.x + n.box.w + b &&
+        y >= n.box.y - b &&
+        y <= n.box.y + n.box.h + b,
+    );
+    hits.sort((p, q) => q.depth - p.depth || q.order - p.order);
+    return opts.count ? hits.slice(0, opts.count) : hits;
+  }
+
+  /**
    * Nodes in reading order (composite rebuild C12): rows from the top, each row left to right, as a
    * person reads the screen; beside document order, which CSS order, grids and absolute positioning
    * can scramble. Two boxes share a row when their vertical middles are within half the smaller

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Composite rebuild, step C8 (first parts): `snapshot at FILE X Y` (and `Snapshot.at`) gives what is at a point, top-most first, visible only unless in full view; a test confirms cross-origin (out-of-process) frames are captured with their own refs and offsets.
 - Composite rebuild, step C12 (more): `snapshot outline --reading` lists nodes in reading order (rows, left to right) and `--boxes` ends each line with its box for pairing with a screenshot; `Snapshot.readingOrder()` and `Snapshot.subtreeHash(ref)` (has this part of the screen changed?).
 - Publishing the dashboard (Dan, 2026-12-05, locked): `dashboard publish --to pages:owner/repo` builds the dashboard and pushes it to that repository's `gh-pages` branch (on top of what is there, never a force push), or `--to folder:path` copies it for any static host. Off until a target is given (`--to` or `PLAYBLOCKS_PUBLISH_TO`); the token is read by name from the environment (`GITHUB_TOKEN` in GitHub Actions, otherwise `PLAYBLOCKS_PUBLISH_TOKEN` or `--token NAME`) and never shows in errors. `--dry-run` says what would be published.
 - Block timings (Dan, 2026-12-05, locked): a named step's record keeps `$startedAt` and `$endedAt` (fixed once set) beside `$runs`, and works out `$took` (ms; growing while it runs) and `$since` (ms since it ended) when read: `{{Login.$took}}`.
