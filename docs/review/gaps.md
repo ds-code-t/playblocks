@@ -32,9 +32,20 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 | G17 | The frozen DOM for screen blocks | build review Phase 53 | superseded (the frozen page, Phase 55) |
 | G18 | Event listeners of the failing element in the diagnosis | build review Phase 57 | built: Phase 61 (`diagnosis/listeners.json`: the element, its ancestors and the window, with each handler and where it is defined; a failed app phrase attaches the app's outline and window) |
 | G19 | Playwright's own trace set per failure-recording level | build review Phase 57 | not possible from inside a test (the runner's option); stays as the config sets it, listed for Dan |
-| G20 | Publishing the dashboard to GitHub Pages | plan Phase 9 | needs Dan (publishing needs his explicit approval) |
+| G20 | Publishing the dashboard to GitHub Pages | plan Phase 9 | built: the `dashboard.publish` operation (2026-12-05, `src/dashboard/publish.ts`); its Workbench block is G26 |
 | G21 | Mac and Linux desktop drivers | design; plan "Later" | tech debt: Phase 64 built both (Linux tested on real apps in CI; Mac checked on recorded trees only, its first real run is attended); their full regression and CI on a Mac stay tech debt |
 | G22 | Overlays on desktop apps through a transparent window | design | not locked |
 | G23 | Expressions beyond plain JSONata, get-and-save chaining, calls 39, 47, 56 and 57, pickleball's data-table steps | plan Phases 26 to 30; AGENTS.md | not locked (still open with Dan) |
 | G24 | WSDL-generated SOAP calls; GraphQL, gRPC and queue adapters | design | not locked |
 | G25 | A side-by-side view of two runs | overnight review | built differently (the Run view shows the saved page beside the run's; the log view marks changes) |
+| G26 | The publish block (publishing at the end of a run) | plan "Publishing" (2026-12-05) | needs Dan: a plain run may not depend on the Workbench side, so where a run publishes is his call (question in `docs/review/project-review-2026-12-05.md`); `npx playblocks dashboard publish` works from the CLI and CI meanwhile |
+| G27 | Casita retests 1 to 3 (2026-12-05): picture operands, foreground with a Store app in front, `ms-settings:` already in front, open dialogs, `hwnd` conversion, labels, selected state, plain typing, message boxes, disabled elements, grid cells | `docs/review/casita-retest*-2026-12-05.md` | built (judgment calls 18 to 30); attended: Grok's retest on Casita confirms the Windows parts |
+| G28 | Notepad brings back unsaved tabs after `close the App` | Casita retests | not possible (Windows 11 Notepad's own session restore; PlayBlocks does not delete another program's files): documented in `src/driver-windows/README.md` |
+| G29 | `paint~` on a scaled screen (`PLAYBLOCKS_DPI_AWARE=1` trial) | judgment call 22 | attended (needs a scaled screen; the 100% case was the step path, fixed in G27) |
+| G30 | Composite deep test open items: canvas text outside tests, hit tests in frozen pages, closed `<details>` boxes, covers in `at()`, modal dialogs | `docs/review/composite-deep-test-2026-12-05.md` | built (2026-12-05) |
+| G31 | Rows answering to their first cell; lookalike rows whose text changes completely | composite deep test, questions 1 and 4 | needs Dan (design questions; today a row matches its whole name, and a lookalike in a renamed row is reported gone) |
+| G32 | Composite C6 per-node pixel check and C7 desktop events | plan "Composite rebuild" | attended (need a real desktop to tune) |
+| G33 | Composite C8 rest: DOMSnapshot as the base, top layer, partial accessibility per candidate, paint order | plan "Composite rebuild" | to build (no failing case yet; the point query, frames and covers are built) |
+| G34 | Composite C11: embedded web content of Electron and WebView2 apps grafted into the desktop snapshot | plan "Composite rebuild" | to build (needs an Electron or WebView2 test app in CI to build against) |
+| G35 | Composite C5 on Linux (`GetItems`) and the Mac helper's bulk read | plan "Composite rebuild" | tech debt (with G21: a Linux desktop to develop against, a Mac) |
+| G36 | Splitting `src/steps/run.ts` and `grammar.ts` by verb family; 129 features short of a test on every surface | `docs/review/project-review-2026-12-05.md` | tech debt |

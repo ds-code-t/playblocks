@@ -64,3 +64,13 @@ Dan asked (02:23 to 02:27) for everything locked to be finished overnight. He al
 26. **Disabled means wait, then fail.** A desktop click, typing or other input on a disabled element waits for it to be enabled (the step's wait time) and then fails with "is disabled", as Playwright does on a page. Before, the click went to the disabled form behind a message box and the step passed.
 27. **URIs and an app already open.** After opening a URI, the window that comes to the front is taken. A window that was already in front is not, so nothing is attached by mistake.
 28. **`paint~` with 7 matches at 100% scale.** Not a DPI cause. Not fixed: the next retest should save the window picture the query scored (`composite-dump --desktop`) and run the query on that dump with `--explain`, to see each button's paint share. One guess to check first: the picture was taken while another window (Settings) was in front.
+
+## From the Casita retest 3 (`docs/review/casita-retest3-2026-12-05.md`, Grok; Dan's request 09:30)
+
+29. **Picture operands on the desktop.** A desktop step writes its target as `X AND (paint~...)`, as the page path does, so the picture is scored (Grok's three-line fix, done with ordinals, `every` and checks too). Test from Grok's saved Test App tree and picture.
+30. **Foreground in three tiers.** The usual call four times, then with a tap of Alt (Grok: works with Settings in front), then once a minimize and restore. The Alt tap goes to the window in front, which may enter its menu mode for a moment.
+31. **A Store app already in front.** After opening a link, if nothing changed in front for 2 s and the window in front is a Store app frame (`ApplicationFrameWindow`), it is taken. A desktop program in front (a terminal, an editor) never is.
+32. **"the next Dialog" answers one already open;** "the Dialog" (no "next") answers the one open now and fails when none shows.
+33. **Grid cells.** A UI Automation `Custom` element whose type word is "row" or "cell" reads as a row or cell; a cell named like "Item Row 0" is named by its value. Spec 45 now checks `the "Tea" Cell` on a real desktop: unconfirmed until Grok's retest, since the CI runner shows no controls.
+34. **Notepad's restored tabs** are documented, not cleared: deleting another program's state is not PlayBlocks' place.
+35. **Deep test items closed:** agent sessions record canvas text; frozen pages keep hit tests. Left for Dan: rows answering to their first cell, and lookalikes in renamed rows (gaps G31). The publish block stays a question (G26).
