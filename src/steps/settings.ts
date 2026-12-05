@@ -6,6 +6,7 @@
 // scope chain.
 import { currentScope, type Scope } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
+import { useMaskShort } from '../template/index.ts';
 import { MASTER_FILE, MASTER_NAME, readMaster, writeMasterHeader } from './master.ts';
 
 /** When a joiner drops focus: never, only after text fields and text areas, or after any page interaction. */
@@ -48,6 +49,13 @@ export interface Settings {
    * follows it, in ms (Dan, voice, 2026-12-04 17:30, locked: an ordinary setting, 3 s by default).
    */
   dialogWait: number;
+  /**
+   * Masking in screenshots (2026-12-04): masked values are blanked on the page for the instant of
+   * each screenshot. On by default; text masking (logs, records) is always on.
+   */
+  maskScreenshots: boolean;
+  /** Mask values shorter than 3 characters in free text too (off: masking every "4" wrecks logs). */
+  maskShortValues: boolean;
 }
 
 export type DiagnosisLevel = 'off' | 'light' | 'full';
@@ -114,6 +122,8 @@ export const SETTINGS_DEFAULTS: Settings = {
   audit: 'off',
   liveCache: 250,
   dialogWait: 3000,
+  maskScreenshots: true,
+  maskShortValues: false,
 };
 
 export const SETTINGS_HELP: Record<string, string> = {
@@ -131,6 +141,10 @@ export const SETTINGS_HELP: Record<string, string> = {
     "The failure recording, saved into the diagnosis when a test fails: off (default), light (slow frames, layout shifts, the accessibility view), or full (also the last seconds of the screen and Chrome's performance trace). Or { level, screen, window }. PLAYBLOCKS_DIAGNOSIS sets it for a whole run (CI included).",
   audit:
     'The audit toggle (Workbench runs only): on runs a Lighthouse audit from the start of this block to its end, covering everything nested; off here switches an inherited one off for this block. Or { categories, snapshot }: which categories (performance, accessibility, best-practices, seo; all by default) and whether to audit the page as it stands at the end (on by default; accessibility and SEO come only from that). Never readable by steps.',
+  maskScreenshots:
+    'Blank masked values (secret keys, $mask(...)) on the page for the instant of each screenshot (on by default). Canvas text cannot be found.',
+  maskShortValues:
+    'Also mask values shorter than 3 characters inside free text (logs, page text); off by default, since masking every "4" wrecks the logs.',
   dialogWait:
     'How long "accept the next Dialog" (or dismiss) waits for a desktop dialog after the next phrase before leaving the answer for a later one (ms).',
   liveCache:
@@ -249,6 +263,8 @@ function check(p: unknown, where: string): SettingsPatch {
       typeof v !== 'number'
     )
       throw new PbError('E_INPUT', `setting "${k}" in ${where} is a number of ms`);
+    if ((k === 'maskScreenshots' || k === 'maskShortValues') && typeof v !== 'boolean')
+      throw new PbError('E_INPUT', `setting "${k}" in ${where} is true or false`);
     if (k === 'hooks') checkHooks(v, where);
     if (k === 'audit' && v !== 'on' && v !== 'off') {
       if (v === null || typeof v !== 'object' || Array.isArray(v))
@@ -475,3 +491,19 @@ export function launchRows(root = process.cwd()): {
 export function currentSettings(scope?: Scope, driver?: 'browser' | 'windows'): Settings {
   return settingsWithSources(scope, driver).settings;
 }
+
+// The short-value rule follows the settings where the masking happens (cached per scope).
+const shortByScope = new WeakMap<Scope, boolean>();
+useMaskShort(() => {
+  const sc = currentScope();
+  let v = shortByScope.get(sc);
+  if (v === undefined) {
+    try {
+      v = currentSettings(sc).maskShortValues;
+    } catch {
+      v = false;
+    }
+    shortByScope.set(sc, v);
+  }
+  return v;
+});

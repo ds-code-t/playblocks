@@ -56,9 +56,9 @@ Dropped from pickleball: default, override, singleton, and root-scenario maps.
 - A string that is exactly one reference keeps the value's type (object, number, list). A reference inside other text becomes text.
 - A missing reference is an error, never a silent blank. Use `$default(...)` when blank is acceptable.
 - `\{{` writes literal braces.
-- Secret and masked values show as `******` in logs, records, and dashboards. Masking is of text only: screenshots, screencasts and Playwright traces show the page as it was, secret fields included, so a published dashboard's screenshots or a shared trace can show them.
+- Secret and masked values show as `******` in logs, records, and dashboards, and are blanked on the page for the instant of each PlayBlocks screenshot (the `maskScreenshots` setting, on by default). Screencasts, Playwright's own screenshots and traces, and canvas text still show the page as it was, so a shared trace can show them.
 
-Masking (Dan, voice, 2026-12-04 11:06 to 11:58; decided, not built yet):
+Masking (Dan, voice, 2026-12-04 11:06 to 11:58; decided; built 2026-12-04: the mask map in `src/template/resolve.ts` (`addSecret`, `maskMap`, `dropMasks`), the screenshot part in `src/steps/maskshot.ts`, the settings `maskScreenshots` and `maskShortValues`, and the Workbench pill option "Mask this value" (`{{$mask(...)}}`)):
 
 - Masking has two parts, both on by default: text (logs, records, frozen pages, the watch stream, the dashboard's index: what `secret` does today) and screenshots. Either part can be switched off.
 - The mark goes on a key (the existing `secret`, which becomes masking) or on a value typed into a step, a literal or a reference (a pill option).

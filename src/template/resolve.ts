@@ -53,8 +53,6 @@ export type Source = (key: string, opts: ResolveOptions) => unknown;
 
 const sources = new Map<string, Source>();
 const secretProviders: ((name: string) => string | undefined)[] = [];
-const knownSecrets = new Set<string>();
-let warnedShort = false;
 
 /** Names answered before any layer ({{it}}: the phrase just before); undefined means none now. */
 const providedNames = new Map<string, () => unknown>();
@@ -78,36 +76,125 @@ export function onSecret(fn: (value: string) => void): void {
   secretListeners.push(fn);
 }
 
-/** Remember a value so maskText hides it. Short values (under 3 characters) are not tracked. */
-export function addSecret(value: unknown): void {
-  if (typeof value === 'number') {
-    addSecret(String(value));
+/**
+ * The mask map (Dan, voice, 2026-12-04 11:06 to 11:58, decided): every value that gets the mark
+ * (a value saved under a secret key, $mask(...), a secret: reference, a PLAYBLOCKS_SECRET_ variable)
+ * goes in under its own fixed, generated id and stays there. A value's life follows the key's
+ * scope: one saved for a test is dropped when that test ends, one for the run stays. Each entry
+ * says whether it is also blanked in screenshots and whether it is masked in any case.
+ */
+export interface MaskEntry {
+  id: string;
+  value: string;
+  /** Blanked on the page for the instant of each screenshot (on by default). */
+  screens: boolean;
+  /** Masked whatever its case ("Hunter2" and "HUNTER2"). */
+  anyCase: boolean;
+  /** The test it belongs to; none: the whole run. */
+  owner?: object;
+}
+
+const masks = new Map<string, MaskEntry>();
+let maskSeq = 0;
+let warnedShort = false;
+let maskShort: () => boolean = () => false;
+
+/** Whether values shorter than 3 characters are masked in free text (the maskShortValues setting). */
+export function useMaskShort(fn: () => boolean): void {
+  maskShort = fn;
+}
+
+export interface MaskOptions {
+  screens?: boolean;
+  anyCase?: boolean;
+  owner?: object;
+}
+
+/** Put a value in the mask map (lists and maps are walked down: each single value goes in). */
+export function addSecret(value: unknown, o: MaskOptions = {}): void {
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    addSecret(String(value), o);
     return;
   }
-  if (typeof value === 'string' && value.length > 0 && value.length < 3 && !warnedShort) {
-    // Code review C15: masking is unchanged, but say so once instead of staying silent.
+  if (Array.isArray(value)) {
+    for (const v of value) addSecret(v, o);
+    return;
+  }
+  if (value && typeof value === 'object') {
+    for (const v of Object.values(value)) addSecret(v, o);
+    return;
+  }
+  if (typeof value !== 'string' || !value.length) return;
+  if (value.length < 3 && !warnedShort && !maskShort()) {
+    // Code review C15: say so once instead of staying silent.
     warnedShort = true;
     process.emitWarning(
-      'a secret shorter than 3 characters is masked where it is used as a secret, but not inside free text (logs, page text); use a longer secret',
+      'a secret shorter than 3 characters is masked where it is used as a secret, but not inside free text (logs, page text) unless the maskShortValues setting is on',
       { code: 'PLAYBLOCKS_SHORT_SECRET' },
     );
   }
-  if (typeof value !== 'string' || value.length < 3 || knownSecrets.has(value)) return;
-  knownSecrets.add(value);
-  for (const fn of secretListeners) fn(value);
+  const had = masks.get(value);
+  if (had) {
+    // Once masked for the run, it stays masked for the run.
+    if (!o.owner) had.owner = undefined;
+    if (o.anyCase) had.anyCase = true;
+    if (o.screens === false) had.screens = false;
+    return;
+  }
+  masks.set(value, {
+    id: `m${++maskSeq}`,
+    value,
+    screens: o.screens !== false,
+    anyCase: !!o.anyCase,
+    ...(o.owner ? { owner: o.owner } : {}),
+  });
+  if (value.length >= 3) for (const fn of secretListeners) fn(value);
 }
 
-// A value saved under a secret key is masked from then on (Dan, voice, 2026-12-03).
-onSecretValue(function maskSaved(v: unknown): void {
-  if (typeof v === 'string' || typeof v === 'number') addSecret(v);
-  else if (Array.isArray(v)) v.forEach(maskSaved);
-  else if (v && typeof v === 'object') Object.values(v).forEach(maskSaved);
-});
+/** The mask map without its values: id, length, and the two attributes. */
+export function maskMap(): {
+  id: string;
+  length: number;
+  screens: boolean;
+  anyCase: boolean;
+  run: boolean;
+}[] {
+  return [...masks.values()].map((m) => ({
+    id: m.id,
+    length: m.value.length,
+    screens: m.screens,
+    anyCase: m.anyCase,
+    run: !m.owner,
+  }));
+}
 
-/** Replace every known secret in text with ******. */
+/** The values to blank on the page for a screenshot (only inside this process; never logged). */
+export function screenMasks(): { value: string; anyCase: boolean }[] {
+  const short = maskShort();
+  return [...masks.values()]
+    .filter((m) => m.screens && (short || m.value.length >= 3))
+    .map((m) => ({ value: m.value, anyCase: m.anyCase }));
+}
+
+/** A test ended: its own masked values leave the map (a run's stay). */
+export function dropMasks(owner: object): void {
+  for (const [v, m] of masks) if (m.owner === owner) masks.delete(v);
+}
+
+// A value saved under a secret key is masked from then on (Dan, voice, 2026-12-03), for as long
+// as the key's scope lives.
+onSecretValue((v: unknown, owner?: object) => addSecret(v, owner ? { owner } : {}));
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Replace every masked value in text with ******. */
 export function maskText(text: string): string {
   let out = text;
-  for (const s of [...knownSecrets].sort((a, b) => b.length - a.length)) out = out.split(s).join(MASK);
+  const short = maskShort();
+  for (const m of [...masks.values()].sort((a, b) => b.value.length - a.value.length)) {
+    if (m.value.length < 3 && !short) continue;
+    out = m.anyCase ? out.replace(new RegExp(escapeRe(m.value), 'gi'), MASK) : out.split(m.value).join(MASK);
+  }
   return out;
 }
 

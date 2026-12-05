@@ -123,3 +123,32 @@ test('a short secret warns once (code review C15)', async () => {
   assert.equal(seen.length, 1);
   assert.doesNotMatch(seen[0], /ab|cd/);
 });
+
+test("the mask map: fixed ids, walked down, a test's own values leave with it, short values by setting", async () => {
+  const { addSecret, dropMasks, maskMap, maskText, useMaskShort } = await import('./resolve.ts');
+  const owner = {};
+  addSecret({ cards: ['4111-0000-1111', { pin: 'zq9v' }] }, { owner });
+  const ids = maskMap().map((m) => m.id);
+  addSecret('4111-0000-1111', { owner });
+  assert.deepEqual(
+    maskMap().map((m) => m.id),
+    ids,
+    'a value keeps its id',
+  );
+  assert.equal(maskText('card 4111-0000-1111, pin zq9v'), 'card ******, pin ******');
+  dropMasks(owner);
+  assert.equal(maskText('card 4111-0000-1111'), 'card 4111-0000-1111');
+  // Kept for the run: no owner.
+  addSecret('run-wide-token');
+  dropMasks(owner);
+  assert.equal(maskText('run-wide-token'), '******');
+  // Short values: only with the setting.
+  addSecret('7q');
+  assert.equal(maskText('code 7q'), 'code 7q');
+  useMaskShort(() => true);
+  try {
+    assert.equal(maskText('code 7q'), 'code ******');
+  } finally {
+    useMaskShort(() => false);
+  }
+});

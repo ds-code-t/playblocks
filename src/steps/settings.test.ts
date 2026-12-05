@@ -206,3 +206,19 @@ test('a flow with "bring my settings" takes its caller\'s settings; its values s
   });
   void getTestScope;
 });
+
+test('masking settings: maskScreenshots on by default; maskShortValues masks short values where it is set', async () => {
+  const { addSecret, maskText } = await import('../template/index.ts');
+  assert.equal(SETTINGS_DEFAULTS.maskScreenshots, true);
+  assert.equal(SETTINGS_DEFAULTS.maskShortValues, false);
+  addSecret('k9');
+  withScope('test', 'short', () => {
+    assert.equal(maskText('pin k9'), 'pin k9');
+    withScope('step', 'strict', () => {
+      settings({ maskShortValues: true, maskScreenshots: false });
+      assert.equal(maskText('pin k9'), 'pin ******');
+      assert.equal(settingsWithSources().settings.maskScreenshots, false);
+    });
+    assert.throws(() => settings({ maskScreenshots: 'yes' as never }), /true or false/);
+  });
+});

@@ -4,6 +4,7 @@
 // or the bottom (checked after each pass, so the steps run once before the first check). Every
 // pass gives its steps a counter (the pass number, from 1). A safety limit (passes and time) makes
 // a condition that never comes true an error instead of an endless loop: running out always throws.
+import { markLoop } from './remember.ts';
 import { data, step } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { resolve, truthy } from '../template/index.ts';
@@ -174,6 +175,8 @@ export async function repeat(
     return o.while !== undefined ? holds(o.while) : !(await holds(o.until!));
   };
   return step(title, async () => {
+    // "Remember within the loop" finds this scope (Dan, 2026-12-04).
+    markLoop(currentScope());
     if (o.settings) setSettings(currentScope(), o.settings);
     let pass = 0;
     for (;;) {

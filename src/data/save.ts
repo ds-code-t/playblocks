@@ -50,10 +50,13 @@ interface MarkEntry extends Mark {
 
 const marks = new WeakMap<Scope, Map<string, MarkEntry>>();
 
-const secretListeners: ((value: unknown) => void)[] = [];
+const secretListeners: ((value: unknown, owner?: object) => void)[] = [];
 
-/** Be told about each value saved under a secret key (the template module masks it from then on). */
-export function onSecretValue(fn: (value: unknown) => void): void {
+/**
+ * Be told about each value saved under a secret key (the template module masks it from then on),
+ * with the test it belongs to (none: a run or worker value, masked for the rest of the run).
+ */
+export function onSecretValue(fn: (value: unknown, owner?: object) => void): void {
   secretListeners.push(fn);
 }
 
@@ -155,7 +158,11 @@ export function saveValue(scope: Scope, path: string, value: unknown, opts: Save
     return false;
   });
   if (!kept.length) return [];
-  if (ms.some((m) => m.secret)) for (const fn of secretListeners) for (const v of kept) fn(v);
+  if (ms.some((m) => m.secret)) {
+    let owner: Scope | undefined;
+    for (let x: Scope | undefined = scope; x; x = x.parent) if (x.kind === 'test') owner = x;
+    for (const fn of secretListeners) for (const v of kept) fn(v, owner);
+  }
   if (parts.length > 1) {
     // A nested path changes one value inside the name's latest entry.
     const owner = scope.owner(head) ?? scope;

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 // Format conversions and a deep merge as $ functions (Phase 52; pickleball's ~XML, ~YAML and
 // ~merge directives as the idea): read XML or YAML text as data, write data as XML or YAML text,
 // and merge one object into another.
@@ -59,6 +60,10 @@ const FNS: Record<string, [(...a: unknown[]) => unknown, string]> = {
   dataToYaml: [(v) => YAML.stringify(v), '$dataToYaml(data): data as YAML text.'],
   jsonToData: [(t) => JSON.parse(String(t)), '$jsonToData(text): JSON text as data.'],
   escapeXml: [(t) => escapeXml(String(t)), '$escapeXml(text): text safe inside XML.'],
+  uuid: [
+    () => randomUUID(),
+    '$uuid(): a new random ID (a version 4 UUID). Remember it on its block to keep one per loop, step or test.',
+  ],
   deepMerge: [
     deepMerge,
     "$deepMerge(a, b): b merged into a, all the way down; lists are joined (JSONata's own $merge is shallow).",

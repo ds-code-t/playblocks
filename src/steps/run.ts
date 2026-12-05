@@ -40,6 +40,7 @@ import {
   onSave,
   registerFileShape,
   type Scope,
+  type ScopeKind,
   saveToRun,
   saveValue,
   step,
@@ -111,6 +112,8 @@ import {
 } from './apps.ts';
 import { resolveKeys } from '../driver/index.ts';
 import { type DriverState, runOnDriver } from './ondriver.ts';
+import { recall, remember, rememberScope, type RememberOptions } from './remember.ts';
+import { withMaskedPage } from './maskshot.ts';
 import {
   listOf,
   parseSentence,
@@ -186,6 +189,12 @@ export interface PbOptions {
   table?: Record<string, unknown>[];
   /** Disabled (Dan, 2026-12-03, locked): kept in the code and skipped, with anything nested under it. */
   skip?: boolean;
+  /**
+   * Remember (Dan, 2026-12-04, locked): the step's value is worked out once and reused while
+   * inside the chosen block (the nearest loop, the parent step, or the test), with an optional
+   * maximum age. { within: 'loop', maxAge: '5m' }
+   */
+  remember?: RememberOptions;
 }
 
 const pages = new WeakMap<TestInfo, Page>();
@@ -2135,7 +2144,10 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
   if (!ti || !page || typeof page.screenshot !== 'function' || page.isClosed?.()) return false;
   try {
     const file = ti.outputPath(`pb-shots/${String(++shotN).padStart(4, '0')}.jpg`);
-    await page.screenshot({ path: file, type: 'jpeg', quality: 60, timeout: 3000 });
+    // Masked values are blanked on the page for the instant of the shot (2026-12-04).
+    await withMaskedPage(page, currentSettings().maskScreenshots, () =>
+      page.screenshot({ path: file, type: 'jpeg', quality: 60, timeout: 3000 }),
+    );
     await ti.attach(name, { path: file, contentType: 'image/jpeg' });
     return true;
   } catch {
@@ -3219,6 +3231,36 @@ export async function pb(
       });
     return reuseStep(sentence, opts, ctx);
   }
+  // Remembered: the value this step worked out earlier inside the chosen block, saved again as it
+  // was, without running the step.
+  let keepIn: Scope | undefined;
+  const keepKey = opts.id ?? opts.name ?? sentence;
+  const keepSaves: { key: string; value: unknown; kind: ScopeKind; name: string }[] = [];
+  if (opts.remember) {
+    keepIn = rememberScope(opts.remember);
+    const k = recall(opts.remember, keepKey, keepIn);
+    if (k)
+      return step(
+        sentence,
+        () => {
+          for (const sv of k.saves) {
+            let target: Scope | undefined = data.scope;
+            for (let x: Scope | undefined = data.scope; x; x = x.parent)
+              if (x.kind === sv.kind && (x.kind !== 'step' || x.name === sv.name)) {
+                target = x;
+                break;
+              }
+            if (sv.kind === 'run') continue;
+            target.set(sv.key, sv.value);
+          }
+          recordEvent({ type: 'remembered', sentence, within: opts.remember!.within });
+          if (opts.name) finishStep(opts.name, Object.fromEntries(k.saves.map((x) => [x.key, x.value])));
+          return k.result;
+        },
+        { box: opts.box ?? true, kind: opts.kind, tags: opts.tags },
+      );
+  }
+  const stopKeeping = opts.remember ? onSaveDuring(keepSaves) : undefined;
   const saved: Record<string, unknown> = {};
   // A named step's record is live: running now, and how many times it has run.
   if (opts.name) markRunning(opts.name);
@@ -3340,6 +3382,7 @@ export async function pb(
     if (opts.name) finishStep(opts.name, rec);
     if (opts.id) finishStep(`#${opts.id}`, rec);
     if (me.name && parent) parent.children.push(me.name);
+    stopKeeping?.();
     if (hardFail(e as Error)) return undefined;
     throw e;
   }
@@ -3366,6 +3409,8 @@ export async function pb(
     namedSentences.set(opts.name, sentence);
   }
   if (opts.id) finishStep(`#${opts.id}`, done);
+  stopKeeping?.();
+  if (keepIn && opts.remember) remember(keepIn, keepKey, { result, saves: keepSaves });
   return result;
 }
 
@@ -3448,6 +3493,16 @@ async function reuseStep(sentence: string, opts: PbOptions, ctx: RunCtx): Promis
 }
 
 const collecting = new AsyncLocalStorage<Record<string, unknown>>();
+
+/** Every save while a remembered step runs (with the scope it went to), until stopped. */
+const keepers = new Set<{ key: string; value: unknown; kind: ScopeKind; name: string }[]>();
+function onSaveDuring(into: { key: string; value: unknown; kind: ScopeKind; name: string }[]): () => void {
+  keepers.add(into);
+  return () => keepers.delete(into);
+}
+onSave((e) => {
+  for (const k of keepers) k.push({ key: e.key, value: e.value, kind: e.scope, name: e.name });
+});
 const namedSentences = new Map<string, string>();
 onSave((e) => {
   const store = collecting.getStore();

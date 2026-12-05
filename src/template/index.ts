@@ -5,6 +5,11 @@ export { hasNoValue, hasValue, isExpression, nameForQuery, pathToQuery, toQuery,
 export { type Filter, hasRefs, type Part, parseFilter, scan, splitPipes } from './parse.ts';
 export {
   addSecret,
+  dropMasks,
+  type MaskEntry,
+  maskMap,
+  screenMasks,
+  useMaskShort,
   MASK,
   maskDeep,
   FUNCTION_HELP,

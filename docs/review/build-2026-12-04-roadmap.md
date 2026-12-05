@@ -79,3 +79,22 @@ regression once at the end.
 - **"Pin here"** is a button on every inherited row and inherited hook in a block's settings
   dialog: it copies the inherited value (or hook item) onto the block, which then shows it as set
   here. It is not shown in the master block's own dialog (nothing is above it).
+- **Remember** is a step option, `pb(sentence, { remember: { within: 'loop' | 'parent' | 'test',
+  maxAge } })`. A remembered step does not run again inside its block: its saves are made again
+  (into the same kind of scope) and its result is returned. Its key is the step's id, else its name,
+  else its sentence. "The loop" is the nearest repeat block; a step in no loop with `within: 'loop'`
+  is an error. `$uuid()` is new, for the GUID case. The Workbench block toggle for it is still to
+  come with the other block UI work.
+- **The mask map** keeps each masked value under a fixed id (`m1`, `m2` …); its listing never shows
+  values. Values saved under a secret key while a test runs belong to that test and leave the map
+  when it ends; run and worker values stay for the run. Records (in the reporter's process) keep
+  masking every value they were told about, so a record never shows one later.
+- **Text masking stays always on** (logs, records, the dashboard); only the screenshot part is a
+  setting (`maskScreenshots`). Switching text masking off was in the design ("either part can be
+  switched off") but would need the setting in two processes at once; left out for now.
+- **The screenshot part** covers the screenshots PlayBlocks takes (`attachScreenshot`: the
+  default after-phrase hook, the screenshot step, a log step's screenshot). Values are replaced by
+  `●●●●●●` in text nodes, input and text area values, open shadow roots and every frame.
+- **`maskShortValues`** cascades like any setting; it is read where the masking happens.
+- **The pill option** "Mask this value" wraps a pill in `{{$mask(...)}}` (the function existed) and
+  unwraps it again.

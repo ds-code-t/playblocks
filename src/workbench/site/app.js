@@ -1313,6 +1313,8 @@
     ['audit', 'Audit this block (Workbench runs only)', ['on', 'off']],
     ['dialogWait', 'How long "accept the next Dialog" waits for a desktop dialog, ms', 'number'],
     // Every setting is a row here, with no exceptions (Dan, 2026-12-04 16:22); advanced ones last.
+    ['maskScreenshots', 'Blank masked values in screenshots', 'boolean'],
+    ['maskShortValues', 'Also mask values under 3 characters in free text', 'boolean'],
     ['liveCache', 'Advanced: how long a live value ($BROWSER …) is kept, ms', 'number'],
   ];
   const AUDIT_CATS = ['performance', 'accessibility', 'best-practices', 'seo'];
@@ -1437,16 +1439,26 @@
           const mine = raw && typeof raw === 'object' ? (k === 'audit' ? 'on' : raw.level) : raw;
           const faint = values[k] === undefined ? 'unset' : `${values[k]} (${from[k]})`;
           return html`<tr><th>${label} <span class="info" title=${help(k)}>ⓘ</span></th><td>${
-            Array.isArray(kind)
+            kind === 'boolean'
               ? html`<select data-setting=${k} @change=${(e) => {
-                  setPath(own, k, e.target.value || undefined);
+                  setPath(own, k, e.target.value === '' ? undefined : e.target.value === 'on');
                   redraw();
-                }}><option value="" ?selected=${mine === undefined}>inherit: ${faint}</option>${kind.map(
-                  (o) => html`<option value=${o} ?selected=${mine === o}>${o}</option>`,
+                }}><option value="" ?selected=${mine === undefined}>inherit: ${values[k] === undefined ? 'unset' : `${values[k] ? 'on' : 'off'} (${from[k]})`}</option>${[
+                  'on',
+                  'off',
+                ].map(
+                  (o) => html`<option value=${o} ?selected=${mine === (o === 'on')}>${o}</option>`,
                 )}</select>`
-              : html`<input type="number" min="0" data-setting=${k} placeholder=${faint} .value=${live(mine === undefined ? '' : String(mine))} @input=${(
-                  e,
-                ) => setPath(own, k, e.target.value === '' ? undefined : Number(e.target.value))}>`
+              : Array.isArray(kind)
+                ? html`<select data-setting=${k} @change=${(e) => {
+                    setPath(own, k, e.target.value || undefined);
+                    redraw();
+                  }}><option value="" ?selected=${mine === undefined}>inherit: ${faint}</option>${kind.map(
+                    (o) => html`<option value=${o} ?selected=${mine === o}>${o}</option>`,
+                  )}</select>`
+                : html`<input type="number" min="0" data-setting=${k} placeholder=${faint} .value=${live(mine === undefined ? '' : String(mine))} @input=${(
+                    e,
+                  ) => setPath(own, k, e.target.value === '' ? undefined : Number(e.target.value))}>`
           }</td><td class="muted">${
             mine === undefined
               ? html`inherited from ${from[k] ?? 'nowhere'}${
@@ -1849,6 +1861,29 @@
     };
   }
   menu('pb_flow_sets', 'Sets of defaults…', ['pb_flow'], (b) => editSets(b), 2);
+  // The mark on a value typed into a step (masking, 2026-12-04): the pill's value goes in the mask
+  // map, so it shows as ****** in logs and is blanked in screenshots; the step uses it as usual.
+  Blockly.ContextMenuRegistry.registry.register({
+    id: 'pb_pill_mask',
+    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+    displayText: (s) =>
+      /^\{\{\$mask\(/.test(s.block?.text_ ?? '') ? 'Stop masking this value' : 'Mask this value',
+    preconditionFn: (s) => (s.block?.type === 'pb_pill' ? 'enabled' : 'hidden'),
+    callback: (s) => {
+      const b = s.block;
+      const t = b.text_ ?? '';
+      const m = /^\{\{\$mask\(([\s\S]*)\)\}\}$/.exec(t);
+      if (m) {
+        const inner = m[1];
+        // A literal comes back as typed; a reference back as {{path}}.
+        b.setPill_(/^"(.*)"$/s.test(inner) ? JSON.parse(inner) : `{{${inner}}}`);
+      } else {
+        const ref = /^\{\{([\s\S]*)\}\}$/.exec(t);
+        b.setPill_(`{{$mask(${ref ? ref[1] : JSON.stringify(t)})}}`);
+      }
+      changed(b.getParent() ?? b);
+    },
+  });
   Blockly.ContextMenuRegistry.registry.register({
     id: 'pb_flow_as_test',
     scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
