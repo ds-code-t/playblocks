@@ -108,7 +108,12 @@ export function recordsSignature(resultsDir: string): string {
       const p = join(resultsDir, d);
       try {
         const l = statSync(join(p, 'launch.json'));
-        return `${d}:${l.mtimeMs}:${readdirSync(p).length}`;
+        // Finished records, not folders: a test's folder appears before its record.json is in it,
+        // and a rebuild in between would never be followed by another (Windows CI, 2026-12-05).
+        const records = readdirSync(p, { withFileTypes: true }).filter(
+          (e) => e.isDirectory() && existsSync(join(p, e.name, 'record.json')),
+        ).length;
+        return `${d}:${l.mtimeMs}:${readdirSync(p).length}:${records}`;
       } catch {
         return d;
       }

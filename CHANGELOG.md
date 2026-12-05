@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The served dashboard's change check counts finished records, so a rebuild that ran while a test's folder had no record.json yet is always followed by another (the live-refresh flake on Windows CI). The publish footer is drawn right after the Settings dialog closes (it waited for a workspace event Windows did not send).
 - Locks: when the wait runs out while the pool's last-entry file cannot be read, the error names that file (on a slow machine the plain time-out used to come first; CI flake).
 - Composite C8, more of it (2026-12-05):
   - A control the markup gives no name (an icon button) is named by Chromium's accessibility tree, one candidate at a time, at most 50 per capture. The node is marked `data-pb-from="name=ax-browser"` and the capture reports the `ax-browser` source.

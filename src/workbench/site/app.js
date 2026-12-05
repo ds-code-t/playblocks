@@ -1621,6 +1621,8 @@
       else if (next.settings) next.settings = {};
       window.pbBlocks.setData(block, next);
       changed(block);
+      // The block's footer follows its end actions at once (no workspace event carries a data change).
+      window.pbMarkEnds?.();
     };
   }
   $('#settings').addEventListener('click', () => editSettings(null));
@@ -3891,6 +3893,7 @@
     }
   };
   window.pbMarkEnds = markEnds;
+  setTimeout(markEnds, 300);
   let endMarks = 0;
   ws.addChangeListener((e) => {
     if (e.isUiEvent) return;
