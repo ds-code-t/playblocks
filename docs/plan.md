@@ -760,7 +760,7 @@ Locked from `docs/research/composite-deep-research.md`, `docs/research/compositi
 
 ## Publish block (Dan, 2026-12-05 01:59, locked; design in `docs/design.md`, "Index and dashboard")
 
-- Built 2026-12-05 as the `dashboard.publish` operation (`src/dashboard/publish.ts`): GitHub Pages or a folder, off without a target, token by name from the environment, no force push. Still to do: the Workbench block for it (a run-target step at the end of a run). Parked: workflows as blocks.
+- Built 2026-12-05 as the `dashboard.publish` operation (`src/dashboard/publish.ts`): GitHub Pages or a folder, off without a target, token by name from the environment, no force push. Still to do: the Workbench block for it. Open question for Dan (2026-12-05, `docs/review/project-review-2026-12-05.md`): publishing is Workbench-side and a plain run must not depend on it, so should `playblocks test` publish after a run when the master block has a `publish` setting (CI using a workflow step)? Parked: workflows as blocks.
 - Switch pills (Dan, 02:01, locked): built 2026-12-05 (`drawSwitch_`, `toggleSwitch_` in the Workbench; `src/workbench/switchpill.e2e.ts`).
 
 ## Missing references (Dan, 2026-12-05 02:03, locked; `docs/design.md`, Templating)
