@@ -58,6 +58,7 @@ export {
   frozenDir,
   frozenHtml,
   frozenHtmlInline,
+  frozenSnapshot,
   likeness,
   type PageItem,
   readFrozen,

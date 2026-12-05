@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { dirname, join, resolve } from 'node:path';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import { identityOf, replay } from './identity.ts';
@@ -15,19 +16,23 @@ import {
   parseQuery,
   select,
 } from '../select/index.ts';
+import { type FrozenLike, fromFrozen } from './frozen.ts';
 import { Snapshot } from './snapshot.ts';
 
 export function loadSnapshot(file: string, cwd = process.cwd()): Snapshot {
   const path = resolve(cwd, file);
   let text: string;
   try {
-    text = readFileSync(path, 'utf8');
+    const bytes = readFileSync(path);
+    // A frozen page (`.page.gz`) reads as a snapshot too: the frozen snapshot.
+    text = (bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes).toString('utf8');
   } catch {
     throw new PbError('E_NOT_FOUND', `no snapshot file ${file}`);
   }
   if (/^\s*</.test(text))
     return new Snapshot({ v: 1, kind: 'browser', viewport: { width: 1280, height: 720 }, html: text });
-  return new Snapshot(JSON.parse(text) as SnapshotFile);
+  const data = JSON.parse(text) as SnapshotFile | FrozenLike;
+  return new Snapshot('v' in data ? data : fromFrozen(data));
 }
 
 const READ = {

@@ -281,7 +281,7 @@ Build order and steps in `docs/plan.md`, "Composite rebuild". The decisions:
 - A node found only by pixels or OCR counts as found in human mode, marked `from: pixels`, acted on by position with a hit test and a fresh look afterwards.
 - A reduced snapshot tries pixels and OCR first, then fails with the named reason.
 - "Pixels agree" is part of human-mode visibility, computed lazily for nodes a step acts on or checks.
-- The frozen page, screen blocks, picture queries, masked screenshots, the closed-root and canvas-text stand-ins, the tense change log, the watch stream and the human view are views or exports of one capture.
+- The frozen page, screen blocks, picture queries, masked screenshots, the closed-root and canvas-text stand-ins, the tense change log, the watch stream and the human view are views or exports of one capture. A frozen page is also a snapshot (2026-12-05, deep test): it keeps boxes and the window's size, and the snapshot commands read a `.page.gz` as a snapshot file.
 - Finding an element again changes from first hit to scoring: exact unique stable hits first, then a weighted score with a margin (built; see "Finding an element again").
 - OCR is a plugin, OS engines first. Embedded web content in launched Electron and WebView2 apps is grafted in through a local DevTools port.
 - Provenance shows in agent and full views and as colours in the Workbench overlay, not in the default human view.

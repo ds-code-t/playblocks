@@ -317,7 +317,7 @@
       [data-pb-marks]{position:absolute;inset:0 auto auto 0;pointer-events:none;z-index:2147483647}
       [data-pb-mark]{position:absolute;font:700 11px/18px system-ui,sans-serif;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#f5a524;color:#1b1303;text-align:center;box-shadow:0 1px 4px rgb(0 0 0/.35)}
       [data-pb-mark].other{background:#2a3140;color:#f5c66b}
-      [data-pb-box]{position:absolute;border:3px solid #f5a524;border-radius:6px;box-shadow:0 0 0 4px rgb(245 165 36/.25)}
+      [data-pb-outline]{position:absolute;border:3px solid #f5a524;border-radius:6px;box-shadow:0 0 0 4px rgb(245 165 36/.25)}
       html{cursor:crosshair}`;
     doc.head?.append(style);
     const layer = doc.createElement('div');
@@ -344,7 +344,7 @@
       if (s.n === pic.n) {
         current = el;
         const box = doc.createElement('div');
-        box.setAttribute('data-pb-box', '');
+        box.setAttribute('data-pb-outline', '');
         Object.assign(box.style, {
           left: `${r.x - 4}px`,
           top: `${r.y - 4}px`,

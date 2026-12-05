@@ -2,6 +2,7 @@
 // windows, with levels (visible, reachable, hidden), pre-map, queries, and identity.
 // No Playwright and no driver dependency; works offline on saved snapshots.
 export { type ElementData, isSnapshotFile, type SnapshotData, snapshotData } from './asdata.ts';
+export { type FrozenLike, fromFrozen } from './frozen.ts';
 export {
   type Fingerprint,
   type Identity,

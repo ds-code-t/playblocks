@@ -68,7 +68,7 @@ test('picture mode shows the saved page of each step; the Run view shows a run',
   // All three steps are on the same page; the first one is outlined, and each has its number.
   assert.equal(await page.locator('#pic-steps li').count(), 3);
   const frame = page.frameLocator('#pic-frame');
-  await frame.locator('[data-pb-box]').waitFor();
+  await frame.locator('[data-pb-outline]').waitFor();
   assert.deepEqual(await frame.locator('[data-pb-mark]').allTextContents(), ['1', '2', '3']);
   // The saved page keeps what was typed before step 3.
   await page.click('#pic-all li:nth-child(3) button');

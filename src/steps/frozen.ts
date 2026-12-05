@@ -15,6 +15,7 @@ import { dirname, join, relative } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Page, TestInfo } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
+import { fromFrozen, type SnapshotFile } from '../snapshot/index.ts';
 import { maskText } from '../template/index.ts';
 import { log, type LogOptions } from './outcome.ts';
 
@@ -41,6 +42,12 @@ export interface FrozenPage {
   items: PageItem[];
   /** A hash of the page's structure, to see whether it changed. */
   hash: string;
+  /**
+   * The window's size when frozen (absent in pages frozen before 2026-12-05). Elements carry their
+   * boxes then (`data-pb-box`, as a live capture writes them), so `frozenSnapshot` gives a frozen
+   * page the human view: what was on screen, what needed a scroll, what lay under a cover.
+   */
+  viewport?: { width: number; height: number };
 }
 
 const EXT: Record<string, string> = {
@@ -170,6 +177,7 @@ export async function freezePage(page: Page, cwd = process.cwd()): Promise<Froze
     const SKIP = new Set(['script', 'noscript', 'template', 'style', 'link', 'base']);
     const focused = document.activeElement;
     const out: string[] = [];
+    const r1 = (v: number) => Math.round(v * 10) / 10;
     const visible = (el: Element) => {
       const h = el as HTMLElement;
       if (!h.getClientRects || !h.getClientRects().length) return false;
@@ -238,6 +246,14 @@ export async function freezePage(page: Page, cwd = process.cwd()): Promise<Froze
       if (!visible(el) && tag !== 'option' && tag !== 'head' && !el.closest('head'))
         parts.push('data-pb-hidden');
       if (el === focused && el !== document.body) parts.push('data-pb-focused');
+      // Where it sat in the window, as a live capture writes it (the snapshot's human view).
+      {
+        const r = el.getBoundingClientRect();
+        // Not for what the browser lays out but does not paint (inside a closed <details>).
+        const painted = (el as Element & { checkVisibility?: () => boolean }).checkVisibility?.() !== false;
+        if (painted && (r.width > 0 || r.height > 0))
+          parts.push(`data-pb-box="${r1(r.left)},${r1(r.top)},${r1(r.width)},${r1(r.height)}"`);
+      }
       out.push(`<${parts.join(' ')}>`);
       if (VOID.has(tag)) return;
       if (tag === 'textarea') out.push(esc((el as HTMLTextAreaElement).value));
@@ -311,6 +327,11 @@ export async function freezePage(page: Page, cwd = process.cwd()): Promise<Froze
       urls: [...urls],
       items,
       lang: document.documentElement.lang,
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      pageScroll: (() => {
+        const se = document.scrollingElement ?? document.documentElement;
+        return `${r1(window.scrollX)},${r1(window.scrollY)},${se.scrollWidth},${se.scrollHeight},${se.clientWidth},${se.clientHeight}`;
+      })(),
     };
   });
   const names = new Map<string, string | null>();
@@ -324,15 +345,21 @@ export async function freezePage(page: Page, cwd = process.cwd()): Promise<Froze
       .replace(/pb-shot:(\d+)/g, (_m, i: string) => (shots[i] ? `pb-asset:${shots[i]}` : ''));
   const css = swap(raw.css);
   const body = swap(raw.body);
-  const html0 = `<!doctype html><html${raw.lang ? ` lang="${raw.lang}"` : ''} data-pb-frozen="${raw.url.replace(/"/g, '&quot;')}"><head>${raw.head}<style>${css}</style><style>[data-pb-hidden]:not(html):not(body){visibility:hidden!important}</style></head>${body}</html>`;
+  const html0 = `<!doctype html><html${raw.lang ? ` lang="${raw.lang}"` : ''} data-pb-frozen="${raw.url.replace(/"/g, '&quot;')}" data-pb-page-scroll="${raw.pageScroll}"><head>${raw.head}<style>${css}</style><style>[data-pb-hidden]:not(html):not(body){visibility:hidden!important}</style></head>${body}</html>`;
   // Values saved under secret keys (and secret sources) never reach a frozen page (Dan, 2026-12-03).
   const html = maskText(html0);
   const hash = createHash('sha1')
     .update(JSON.stringify(raw.items))
-    .update(body.replace(/\s+/g, ' '))
+    // Boxes move with every pixel of layout: they are not what makes a page different.
+    .update(body.replace(/ data-pb-box="[^"]*"/g, '').replace(/\s+/g, ' '))
     .digest('hex')
     .slice(0, 16);
-  return { html, title: raw.title, url: raw.url, items: raw.items, hash };
+  return { html, title: raw.title, url: raw.url, items: raw.items, hash, viewport: raw.viewport };
+}
+
+/** A frozen page as a snapshot (the "frozen snapshot"; see `fromFrozen`). */
+export function frozenSnapshot(f: FrozenPage): SnapshotFile {
+  return fromFrozen(f);
 }
 
 /** The frozen page's file, compressed. */

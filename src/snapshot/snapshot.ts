@@ -394,7 +394,7 @@ export class Snapshot {
       return;
     }
     const collapsed = this.#collapsedReveal(n);
-    if (collapsed.blocked || el.closest(`[${ATTR.hidden}="1"]`)) {
+    if (collapsed.blocked || el.closest(`[${ATTR.hidden}]:not([${ATTR.hidden}="0"])`)) {
       n.level = 'hidden';
       return;
     }
