@@ -313,6 +313,11 @@ export interface Phrase {
 export interface Plan {
   sentence: string;
   actions: StepAction[];
+  /**
+   * The sentence ends with a colon (Dan, voice, 2026-12-04 13:48, locked): what its last phrase
+   * found is the element context of the steps nested under it.
+   */
+  colon?: boolean;
   phrases: Phrase[];
   /** Each phrase as typed, and the joiner typed before each phrase after the first. */
   raw: { phrases: string[]; joins: string[] };
@@ -836,6 +841,9 @@ export function registerSentence(name: string, pattern: RegExp, opts: { override
  * Split a sentence into phrases at " _ ", ", then", " then", " and then", " and <verb>", and a bare
  * "," before a verb or a subject, outside quotes. Returns the phrases and the joiners as typed.
  */
+const CONTEXT_START =
+  /^\s*(?:not\s+)?(?:in|inside|within|under|over|above|below|near|next\s+to|after|before|left\s+of|right\s+of)\s/i;
+
 export function splitWithJoins(sentence: string): { phrases: string[]; joins: string[] } {
   const phrases: string[] = [];
   const joins: string[] = [];
@@ -902,9 +910,11 @@ export function splitWithJoins(sentence: string): { phrases: string[]; joins: st
     // "repeat for every <what>: ..." (Dan, 2026-12-03, locked): the colon ends the repeat phrase and
     // makes the item the context. Outside {{ }} only, so a map's colons stay where they are.
     const colon = /^:\s+/.exec(rest);
+    // A colon after a phrase that finds something (Dan, voice, 2026-12-04 13:48, locked): a context
+    // phrase or a repeat over elements passes what it found as the context of what follows.
     if (
       colon &&
-      /^\s*repeat\s+for\s+(?:every|any)\b/i.test(cur) &&
+      (/^\s*repeat\s+for\s+(?:every|any)\b/i.test(cur) || CONTEXT_START.test(cur)) &&
       (cur.match(/\{\{/g) ?? []).length === (cur.match(/\}\}/g) ?? []).length
     ) {
       phrases.push(cur.trim());
@@ -3058,7 +3068,13 @@ function parsePhraseOrHint(raw: string): StepAction {
   }
 }
 
-function parseSealed(sentence: string): Plan {
+function parseSealed(full: string): Plan {
+  // Periods mean nothing (2026-12-04, locked): a stray one at the end is left out. A colon at the
+  // end hands what the last phrase found to the nested steps.
+  let sentence = full.trimEnd();
+  if (/[^.]\.$/.test(sentence) && !/\.\.$/.test(sentence)) sentence = sentence.slice(0, -1).trimEnd();
+  const colon = sentence.endsWith(':');
+  if (colon) sentence = sentence.slice(0, -1).trimEnd();
   const { phrases: parts, joins } = splitWithJoins(sentence);
   if (!parts.length) throw new PbError('E_INPUT', 'empty step');
   const actions: StepAction[] = [];
@@ -3118,8 +3134,18 @@ function parseSealed(sentence: string): Plan {
         fix: 'name the element first',
       });
     }
-    if (a.verb === 'context' && i === parts.length - 1)
-      throw new PbError('E_INPUT', `"${raw}" sets a context but no phrase follows it`);
+    if (a.verb === 'context' && i === parts.length - 1 && !colon)
+      throw new PbError('E_INPUT', `"${raw}" sets a context but no phrase follows it`, {
+        fix: 'end it with a colon to make it the context of the steps nested under it',
+      });
+    if (colon && i === parts.length - 1 && a.verb === 'run')
+      throw new PbError('E_INPUT', `"${raw}:" a step that runs a flow takes no colon`, {
+        fix: 'a flow is sealed and gets only its map; steps nested under it are ordinary follow-ups',
+      });
+    if (colon && i === parts.length - 1 && a.verb !== 'context')
+      throw new PbError('E_INPUT', `"${raw}:" a colon goes after a phrase that finds something`, {
+        fix: 'in the "Orders" Table:   (then the nested steps act inside it)',
+      });
     actions.push(a);
     if (i)
       phrases.push({
@@ -3135,7 +3161,13 @@ function parseSealed(sentence: string): Plan {
       });
     phrases.push(...phraseOf(a, raw));
   });
-  return { sentence, actions, phrases, raw: { phrases: parts, joins } };
+  return {
+    sentence: full,
+    actions,
+    phrases,
+    raw: { phrases: parts, joins },
+    ...(colon ? { colon: true } : {}),
+  };
 }
 
 // ---------- the phrase table ----------

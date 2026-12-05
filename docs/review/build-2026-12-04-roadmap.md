@@ -193,3 +193,11 @@ regression once at the end.
   there is no data element type until element types become flows.
 - **Still to come with the block UI**: the quantifier dropdown at the front of the element pill and
   the plural shown with its s in another colour, and the "since last block" label on tensed checks.
+- **Colons**: after a context phrase (in, inside, within, under, above, below, near, next to,
+  after, before, left of, right of) the colon joins like the comma did, and is kept as typed; at
+  the end of a sentence it hands the context to the steps nested under it
+  (`pb('in the 2nd Row:', async () => { ... })`). A colon after a run step, or after a phrase
+  that finds nothing to pass, is an error that says why. `writeSentence` from actions alone writes
+  the context's joiner as a comma (same meaning); the blocks keep the colon through their raw text.
+- **Periods**: one stray period at the end of a sentence is left out (two or more, an ellipsis,
+  stay).

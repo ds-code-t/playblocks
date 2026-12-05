@@ -450,3 +450,16 @@ test('tense and the time window on checks read and write back (2026-12-04)', () 
     /a time window goes with a past or new check/,
   );
 });
+
+test('colons and periods (2026-12-04): a colon after a context phrase, at the end too; a stray period is left out', () => {
+  const p = parseSentence('in the "Orders" Table: click the "View" Button');
+  assert.deepEqual(p.raw.joins, [': ']);
+  assert.equal(p.actions[0].verb, 'context');
+  assert.equal(parseSentence('in the "Orders" Table:').colon, true);
+  assert.equal(writeSentence(parseSentence('click the "Save" Button.').actions), 'click the "Save" Button');
+  assert.throws(() => parseSentence('run "Checkout":'), /takes no colon/);
+  assert.throws(
+    () => parseSentence('in the "Orders" Table'),
+    (e: Error & { fix?: string }) => /end it with a colon/.test(e.fix ?? ''),
+  );
+});

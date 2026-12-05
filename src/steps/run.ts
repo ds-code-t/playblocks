@@ -3616,7 +3616,11 @@ export async function pb(
             if (then) {
               setIt(r);
               if (r !== undefined) data.set('$RETURN', r);
-              await then(r);
+              // A colon at the end (2026-12-04): what the last phrase found is the nested steps'
+              // element context, as the repeat's colon does for its rows.
+              if (plan.colon && ctx.root && ctx.root !== ctx.page)
+                await eachScoped(ctx.page, ctx.root as Locator, () => then(r));
+              else await then(r);
             }
             return r;
           }),
