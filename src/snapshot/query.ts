@@ -214,7 +214,7 @@ export function queryOne(snap: Snapshot, q: string, opts: QueryOptions = {}): Ma
   if (!m.length) {
     const hidden = (opts.mode ?? 'human') === 'human' ? query(snap, q, { mode: 'full' }) : [];
     const close = hidden.length ? [] : closeNames(snap, q);
-    throw new PbError('E_NOT_FOUND', `nothing matches ${q}`, {
+    throw new PbError('E_NOT_FOUND', `nothing matches ${q}${snap.reduced ? ` (${snap.reduced})` : ''}`, {
       fix: hidden.length
         ? `${hidden.length} match(es) exist but are not visible or reachable (full view only)`
         : close.length

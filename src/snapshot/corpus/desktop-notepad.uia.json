@@ -1,0 +1,52 @@
+{
+  "meta": {
+    "real": true,
+    "os": "win32",
+    "app": "notepad.exe",
+    "ms": 40,
+    "capturedAt": "2026-12-05T08:06:35.641Z"
+  },
+  "states": [
+    {
+      "type": "Window",
+      "name": "Untitled - Notepad",
+      "automationId": "",
+      "className": "Notepad",
+      "localType": "window",
+      "enabled": true,
+      "offscreen": false,
+      "focused": true,
+      "password": false,
+      "runtimeId": "42.4588084",
+      "rect": [78, 78, 768, 519],
+      "children": [
+        {
+          "type": "Pane",
+          "name": "",
+          "automationId": "15",
+          "className": "Edit",
+          "localType": "pane",
+          "enabled": true,
+          "offscreen": false,
+          "focused": true,
+          "password": false,
+          "runtimeId": "42.5309114",
+          "rect": [86, 129, 752, 437]
+        },
+        {
+          "type": "Pane",
+          "name": "",
+          "automationId": "1025",
+          "className": "msctls_statusbar32",
+          "localType": "pane",
+          "enabled": true,
+          "offscreen": false,
+          "focused": false,
+          "password": false,
+          "runtimeId": "42.4325656",
+          "rect": [86, 566, 752, 23]
+        }
+      ]
+    }
+  ]
+}

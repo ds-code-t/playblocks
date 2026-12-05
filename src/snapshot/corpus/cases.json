@@ -399,6 +399,90 @@
           }
         }
       ]
+    },
+    {
+      "name": "real-notepad-ci",
+      "file": "desktop-notepad.uia.json",
+      "format": "uia",
+      "queries": [
+        {
+          "q": "the \"File\" Menu item",
+          "expect": {
+            "role": "menuitem",
+            "name": "File"
+          }
+        },
+        {
+          "q": "the \"Text editor\" Textbox",
+          "expect": {
+            "role": "textbox",
+            "name": "Text editor"
+          }
+        }
+      ]
+    },
+    {
+      "name": "real-charmap",
+      "file": "desktop-charmap.uia.json",
+      "format": "uia",
+      "queries": [
+        {
+          "q": "the \"Select\" Button",
+          "expect": {
+            "role": "button",
+            "name": "Select"
+          }
+        },
+        {
+          "q": "the \"Copy\" Button",
+          "expect": {
+            "role": "button",
+            "name": "Copy"
+          }
+        },
+        {
+          "q": "the \"Characters to copy\" Textbox",
+          "expect": {
+            "role": "textbox",
+            "name": "Characters to copy"
+          }
+        },
+        {
+          "q": "the \"Font\" Combobox",
+          "expect": {
+            "role": "combobox",
+            "name": "Font"
+          }
+        }
+      ]
+    },
+    {
+      "name": "real-gedit",
+      "file": "desktop-gedit.uia.json",
+      "format": "uia",
+      "queries": [
+        {
+          "q": "the \"Save\" Button",
+          "expect": {
+            "role": "button",
+            "name": "Save"
+          }
+        },
+        {
+          "q": "the \"Open\" Button",
+          "expect": {
+            "role": "button",
+            "name": "Open"
+          }
+        },
+        {
+          "q": "the \"Create a new document\" Button",
+          "expect": {
+            "role": "button",
+            "name": "Create a new document"
+          }
+        }
+      ]
     }
   ]
 }

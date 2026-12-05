@@ -1,0 +1,3698 @@
+{
+  "meta": {
+    "real": true,
+    "os": "linux",
+    "app": "gedit",
+    "ms": 252,
+    "capturedAt": "2026-12-05T07:58:12.289Z"
+  },
+  "states": [
+    {
+      "type": "Window",
+      "runtimeId": "0",
+      "name": "Untitled Document 1 - gedit",
+      "rect": [0, 0, 910, 756],
+      "enabled": true,
+      "children": [
+        {
+          "type": "Pane",
+          "runtimeId": "0.0",
+          "rect": [5, 5, 900, 46],
+          "enabled": true,
+          "children": [
+            {
+              "type": "Pane",
+              "runtimeId": "0.0.0",
+              "enabled": true,
+              "offscreen": true,
+              "children": [
+                {
+                  "type": "Pane",
+                  "runtimeId": "0.0.0.0",
+                  "rect": [-2147483648, -2147483648, 1, 1],
+                  "enabled": true,
+                  "children": [
+                    {
+                      "type": "Separator",
+                      "runtimeId": "0.0.0.0.0",
+                      "enabled": true,
+                      "offscreen": true
+                    },
+                    {
+                      "type": "Button",
+                      "runtimeId": "0.0.0.0.1",
+                      "name": "Minimize",
+                      "rect": [-2147483648, -2147483648, 1, 1],
+                      "enabled": true
+                    },
+                    {
+                      "type": "Button",
+                      "runtimeId": "0.0.0.0.2",
+                      "name": "Maximize",
+                      "rect": [-2147483648, -2147483648, 1, 1],
+                      "enabled": true
+                    },
+                    {
+                      "type": "Button",
+                      "runtimeId": "0.0.0.0.3",
+                      "name": "Close",
+                      "rect": [-2147483648, -2147483648, 1, 1],
+                      "enabled": true
+                    }
+                  ]
+                },
+                {
+                  "type": "Pane",
+                  "runtimeId": "0.0.0.1",
+                  "rect": [-2147483648, -2147483648, 1, 1],
+                  "enabled": true,
+                  "children": [
+                    {
+                      "type": "Button",
+                      "runtimeId": "0.0.0.1.0",
+                      "name": "Documents",
+                      "rect": [-2147483648, -2147483648, 1, 1],
+                      "enabled": true,
+                      "toggle": "Off"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Pane",
+              "runtimeId": "0.0.1",
+              "rect": [10, 4, 890, 46],
+              "enabled": true,
+              "children": [
+                {
+                  "type": "Pane",
+                  "runtimeId": "0.0.1.0",
+                  "rect": [774, 3, 121, 46],
+                  "enabled": true,
+                  "children": [
+                    {
+                      "type": "Separator",
+                      "runtimeId": "0.0.1.0.0",
+                      "rect": [774, 3, 1, 46],
+                      "enabled": true
+                    },
+                    {
+                      "type": "Button",
+                      "runtimeId": "0.0.1.0.1",
+                      "name": "Minimize",
+                      "rect": [781, 11, 34, 30],
+                      "enabled": true
+                    },
+                    {
+                      "type": "Button",
+                      "runtimeId": "0.0.1.0.2",
+                      "name": "Maximize",
+                      "rect": [821, 11, 34, 30],
+                      "enabled": true
+                    },
+                    {
+                      "type": "Button",
+                      "runtimeId": "0.0.1.0.3",
+                      "name": "Close",
+                      "rect": [861, 11, 34, 30],
+                      "enabled": true
+                    }
+                  ]
+                },
+                {
+                  "type": "Button",
+                  "runtimeId": "0.0.1.1",
+                  "name": "Save",
+                  "rect": [660, 3, 66, 46],
+                  "enabled": true
+                },
+                {
+                  "type": "Button",
+                  "runtimeId": "0.0.1.2",
+                  "name": "Menu",
+                  "rect": [732, 3, 36, 46],
+                  "enabled": true,
+                  "toggle": "Off"
+                },
+                {
+                  "type": "Pane",
+                  "runtimeId": "0.0.1.3",
+                  "rect": [365, 17, 179, 17],
+                  "enabled": true,
+                  "children": [
+                    {
+                      "type": "Text",
+                      "runtimeId": "0.0.1.3.0",
+                      "name": "Untitled Document 1",
+                      "rect": [365, 17, 179, 17],
+                      "enabled": true,
+                      "value": "Untitled Document 1"
+                    },
+                    {
+                      "type": "Text",
+                      "runtimeId": "0.0.1.3.1",
+                      "enabled": true,
+                      "offscreen": true,
+                      "value": ""
+                    }
+                  ]
+                },
+                {
+                  "type": "Button",
+                  "runtimeId": "0.0.1.4",
+                  "name": "Create a new document",
+                  "rect": [124, 3, 36, 46],
+                  "enabled": true
+                },
+                {
+                  "type": "Pane",
+                  "runtimeId": "0.0.1.5",
+                  "rect": [15, 3, 103, 46],
+                  "enabled": true,
+                  "children": [
+                    {
+                      "type": "Button",
+                      "runtimeId": "0.0.1.5.0",
+                      "name": "Open",
+                      "rect": [15, 3, 67, 46],
+                      "enabled": true
+                    },
+                    {
+                      "type": "Button",
+                      "runtimeId": "0.0.1.5.1",
+                      "name": "Menu",
+                      "rect": [82, 3, 36, 46],
+                      "enabled": true,
+                      "toggle": "Off",
+                      "children": [
+                        {
+                          "type": "MenuItem",
+                          "runtimeId": "0.0.1.5.1.0",
+                          "name": "No items found",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": false
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Pane",
+          "runtimeId": "0.1",
+          "rect": [5, 51, 900, 700],
+          "enabled": true,
+          "children": [
+            {
+              "type": "Pane",
+              "runtimeId": "0.1.0",
+              "rect": [5, 51, 900, 700],
+              "enabled": true,
+              "children": [
+                {
+                  "type": "Pane",
+                  "runtimeId": "0.1.0.0",
+                  "rect": [5, 51, 900, 700],
+                  "enabled": true,
+                  "children": [
+                    {
+                      "type": "Pane",
+                      "runtimeId": "0.1.0.0.0",
+                      "enabled": true,
+                      "offscreen": true,
+                      "children": [
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.1.0.0.0.0",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.1.0.0.0.0.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Pane",
+                                  "runtimeId": "0.1.0.0.0.0.0.0",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "children": [
+                                    {
+                                      "type": "Pane",
+                                      "runtimeId": "0.1.0.0.0.0.0.0.0",
+                                      "rect": [-2147483648, -2147483648, 1, 1],
+                                      "enabled": true,
+                                      "children": [
+                                        {
+                                          "type": "Pane",
+                                          "runtimeId": "0.1.0.0.0.0.0.0.0.0",
+                                          "rect": [-2147483648, -2147483648, 1, 1],
+                                          "enabled": true,
+                                          "children": [
+                                            {
+                                              "type": "List",
+                                              "runtimeId": "0.1.0.0.0.0.0.0.0.0.0",
+                                              "rect": [-2147483648, -2147483648, 1, 1],
+                                              "enabled": true,
+                                              "children": [
+                                                {
+                                                  "type": "ListItem",
+                                                  "runtimeId": "0.1.0.0.0.0.0.0.0.0.0.0",
+                                                  "enabled": true,
+                                                  "offscreen": true,
+                                                  "children": [
+                                                    {
+                                                      "type": "Pane",
+                                                      "runtimeId": "0.1.0.0.0.0.0.0.0.0.0.0.0",
+                                                      "rect": [-2147483648, -2147483648, 1, 1],
+                                                      "enabled": true,
+                                                      "children": [
+                                                        {
+                                                          "type": "Pane",
+                                                          "runtimeId": "0.1.0.0.0.0.0.0.0.0.0.0.0.0",
+                                                          "rect": [-2147483648, -2147483648, 1, 1],
+                                                          "enabled": true,
+                                                          "children": [
+                                                            {
+                                                              "type": "Text",
+                                                              "runtimeId": "0.1.0.0.0.0.0.0.0.0.0.0.0.0.0",
+                                                              "name": "Tab Group 1",
+                                                              "rect": [-2147483648, -2147483648, 1, 1],
+                                                              "enabled": true,
+                                                              "value": "Tab Group 1"
+                                                            },
+                                                            {
+                                                              "type": "Text",
+                                                              "runtimeId": "0.1.0.0.0.0.0.0.0.0.0.0.0.0.1",
+                                                              "enabled": true,
+                                                              "offscreen": true,
+                                                              "value": ""
+                                                            },
+                                                            {
+                                                              "type": "Button",
+                                                              "runtimeId": "0.1.0.0.0.0.0.0.0.0.0.0.0.0.2",
+                                                              "rect": [-2147483648, -2147483648, 1, 1],
+                                                              "enabled": true
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "type": "ListItem",
+                                                  "runtimeId": "0.1.0.0.0.0.0.0.0.0.0.1",
+                                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                                  "enabled": true,
+                                                  "selected": true,
+                                                  "children": [
+                                                    {
+                                                      "type": "Pane",
+                                                      "runtimeId": "0.1.0.0.0.0.0.0.0.0.0.1.0",
+                                                      "rect": [-2147483648, -2147483648, 1, 1],
+                                                      "enabled": true,
+                                                      "children": [
+                                                        {
+                                                          "type": "Pane",
+                                                          "runtimeId": "0.1.0.0.0.0.0.0.0.0.0.1.0.0",
+                                                          "rect": [-2147483648, -2147483648, 1, 1],
+                                                          "enabled": true,
+                                                          "children": [
+                                                            {
+                                                              "type": "Pane",
+                                                              "runtimeId": "0.1.0.0.0.0.0.0.0.0.0.1.0.0.0",
+                                                              "rect": [-2147483648, -2147483648, 1, 1],
+                                                              "enabled": true,
+                                                              "children": [
+                                                                {
+                                                                  "type": "Image",
+                                                                  "runtimeId": "0.1.0.0.0.0.0.0.0.0.0.1.0.0.0.0",
+                                                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                                                  "enabled": true
+                                                                }
+                                                              ]
+                                                            },
+                                                            {
+                                                              "type": "Text",
+                                                              "runtimeId": "0.1.0.0.0.0.0.0.0.0.0.1.0.0.1",
+                                                              "name": "Untitled Document 1",
+                                                              "rect": [-2147483648, -2147483648, 1, 1],
+                                                              "enabled": true,
+                                                              "value": "Untitled Document 1"
+                                                            },
+                                                            {
+                                                              "type": "Text",
+                                                              "runtimeId": "0.1.0.0.0.0.0.0.0.0.0.1.0.0.2",
+                                                              "enabled": true,
+                                                              "offscreen": true,
+                                                              "value": ""
+                                                            },
+                                                            {
+                                                              "type": "Button",
+                                                              "runtimeId": "0.1.0.0.0.0.0.0.0.0.0.1.0.0.3",
+                                                              "rect": [-2147483648, -2147483648, 1, 1],
+                                                              "enabled": true
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "type": "ScrollBar",
+                                          "runtimeId": "0.1.0.0.0.0.0.0.0.1",
+                                          "rect": [-2147483648, -2147483648, 1, 1],
+                                          "enabled": true
+                                        },
+                                        {
+                                          "type": "ScrollBar",
+                                          "runtimeId": "0.1.0.0.0.0.0.0.0.2",
+                                          "rect": [-2147483648, -2147483648, 1, 1],
+                                          "enabled": true
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Pane",
+                      "runtimeId": "0.1.0.0.1",
+                      "rect": [5, 51, 900, 700],
+                      "enabled": true,
+                      "children": [
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.1.0.0.1.0",
+                          "rect": [5, 51, 900, 675],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.1.0.0.1.0.0",
+                              "rect": [5, 51, 900, 675],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Tab",
+                                  "runtimeId": "0.1.0.0.1.0.0.0",
+                                  "rect": [5, 51, 900, 675],
+                                  "enabled": true,
+                                  "children": [
+                                    {
+                                      "type": "TabItem",
+                                      "runtimeId": "0.1.0.0.1.0.0.0.0",
+                                      "rect": [-1, -1, -1, -1],
+                                      "enabled": true,
+                                      "selected": true,
+                                      "children": [
+                                        {
+                                          "type": "Pane",
+                                          "runtimeId": "0.1.0.0.1.0.0.0.0.0",
+                                          "rect": [5, 51, 900, 675],
+                                          "enabled": true,
+                                          "children": [
+                                            {
+                                              "type": "Pane",
+                                              "runtimeId": "0.1.0.0.1.0.0.0.0.0.0",
+                                              "rect": [5, 51, 900, 675],
+                                              "enabled": true,
+                                              "children": [
+                                                {
+                                                  "type": "Pane",
+                                                  "runtimeId": "0.1.0.0.1.0.0.0.0.0.0.0",
+                                                  "rect": [5, 51, 900, 675],
+                                                  "enabled": true,
+                                                  "children": [
+                                                    {
+                                                      "type": "Document",
+                                                      "runtimeId": "0.1.0.0.1.0.0.0.0.0.0.0.0",
+                                                      "rect": [5, 51, 900, 675],
+                                                      "enabled": true,
+                                                      "focused": true,
+                                                      "value": ""
+                                                    },
+                                                    {
+                                                      "type": "ScrollBar",
+                                                      "runtimeId": "0.1.0.0.1.0.0.0.0.0.0.0.1",
+                                                      "rect": [-2147483648, -2147483648, 1, 1],
+                                                      "enabled": true
+                                                    },
+                                                    {
+                                                      "type": "ScrollBar",
+                                                      "runtimeId": "0.1.0.0.1.0.0.0.0.0.0.0.2",
+                                                      "rect": [-2147483648, -2147483648, 1, 1],
+                                                      "enabled": true
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "type": "Pane",
+                                                  "runtimeId": "0.1.0.0.1.0.0.0.0.0.0.1",
+                                                  "rect": [655, 51, 238, 1],
+                                                  "enabled": true,
+                                                  "children": [
+                                                    {
+                                                      "type": "Pane",
+                                                      "runtimeId": "0.1.0.0.1.0.0.0.0.0.0.1.0",
+                                                      "rect": [-2147483648, -2147483648, 238, 34],
+                                                      "enabled": true,
+                                                      "children": [
+                                                        {
+                                                          "type": "Pane",
+                                                          "runtimeId": "0.1.0.0.1.0.0.0.0.0.0.1.0.0",
+                                                          "rect": [-2147483648, -2147483648, 238, 34],
+                                                          "enabled": true,
+                                                          "children": [
+                                                            {
+                                                              "type": "Edit",
+                                                              "runtimeId": "0.1.0.0.1.0.0.0.0.0.0.1.0.0.0",
+                                                              "name": "Search",
+                                                              "rect": [-2147483648, -2147483648, 167, 34],
+                                                              "enabled": true,
+                                                              "value": "",
+                                                              "children": [
+                                                                {
+                                                                  "type": "Image",
+                                                                  "runtimeId": "0.1.0.0.1.0.0.0.0.0.0.1.0.0.0.0",
+                                                                  "name": "edit-find-symbolic",
+                                                                  "rect": [-2147483648, -2147483648, 167, 34],
+                                                                  "enabled": true
+                                                                }
+                                                              ]
+                                                            },
+                                                            {
+                                                              "type": "Button",
+                                                              "runtimeId": "0.1.0.0.1.0.0.0.0.0.0.1.0.0.1",
+                                                              "rect": [-2147483648, -2147483648, 35, 34],
+                                                              "enabled": true
+                                                            },
+                                                            {
+                                                              "type": "Button",
+                                                              "runtimeId": "0.1.0.0.1.0.0.0.0.0.0.1.0.0.2",
+                                                              "rect": [-2147483648, -2147483648, 36, 34],
+                                                              "enabled": true
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.1.0.0.1.0.1",
+                              "enabled": true,
+                              "offscreen": true,
+                              "children": [
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.1.0.0.1.0.1.0",
+                                  "name": "Close",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                },
+                                {
+                                  "type": "Tab",
+                                  "runtimeId": "0.1.0.0.1.0.1.1",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "StatusBar",
+                          "runtimeId": "0.1.0.0.1.1",
+                          "rect": [5, 726, 900, 25],
+                          "enabled": true
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Pane",
+              "runtimeId": "0.1.1",
+              "enabled": true,
+              "offscreen": true,
+              "children": [
+                {
+                  "type": "Pane",
+                  "runtimeId": "0.1.1.0",
+                  "rect": [-2147483648, -2147483648, 1, 1],
+                  "enabled": true,
+                  "children": [
+                    {
+                      "type": "Pane",
+                      "runtimeId": "0.1.1.0.0",
+                      "rect": [-2147483648, -2147483648, 1, 1],
+                      "enabled": true,
+                      "children": [
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.1.1.0.0.0",
+                          "name": "Save",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true
+                        },
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.1.1.0.0.1",
+                          "name": "Menu",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "toggle": "Off"
+                        },
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.1.1.0.0.2",
+                          "name": "Leave Fullscreen",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true
+                        },
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.1.1.0.0.3",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Text",
+                              "runtimeId": "0.1.1.0.0.3.0",
+                              "name": "Untitled Document 1",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "value": "Untitled Document 1"
+                            },
+                            {
+                              "type": "Text",
+                              "runtimeId": "0.1.1.0.0.3.1",
+                              "enabled": true,
+                              "offscreen": true,
+                              "value": ""
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.1.1.0.0.4",
+                          "name": "Create a new document",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true
+                        },
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.1.1.0.0.5",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Button",
+                              "runtimeId": "0.1.1.0.0.5.0",
+                              "name": "Open",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true
+                            },
+                            {
+                              "type": "Button",
+                              "runtimeId": "0.1.1.0.0.5.1",
+                              "name": "Menu",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "toggle": "Off",
+                              "children": [
+                                {
+                                  "type": "MenuItem",
+                                  "runtimeId": "0.1.1.0.0.5.1.0",
+                                  "name": "No items found",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": false
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Pane",
+          "runtimeId": "0.2",
+          "enabled": true,
+          "offscreen": true,
+          "children": [
+            {
+              "type": "Pane",
+              "runtimeId": "0.2.0",
+              "rect": [-2147483648, -2147483648, 1, 1],
+              "enabled": true,
+              "children": [
+                {
+                  "type": "Pane",
+                  "runtimeId": "0.2.0.0",
+                  "rect": [-2147483648, -2147483648, 1, 1],
+                  "enabled": true,
+                  "children": [
+                    {
+                      "type": "Pane",
+                      "runtimeId": "0.2.0.0.0",
+                      "rect": [-2147483648, -2147483648, 1, 1],
+                      "enabled": true,
+                      "children": [
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.2.0.0.0.0",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.2.0.0.0.0.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.2.0.0.0.0.0.0",
+                                  "name": "Reload",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": false
+                                },
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.2.0.0.0.0.0.1",
+                                  "name": "Print…",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                },
+                                {
+                                  "type": "CheckBox",
+                                  "runtimeId": "0.2.0.0.0.0.0.2",
+                                  "name": "Fullscreen",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "toggle": "Off"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.2.0.0.0.1",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.2.0.0.0.1.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.2.0.0.0.1.0.0",
+                                  "name": "New Window",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.2.0.0.0.2",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.2.0.0.0.2.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.2.0.0.0.3",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Separator",
+                              "runtimeId": "0.2.0.0.0.3.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true
+                            },
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.2.0.0.0.3.1",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.2.0.0.0.3.1.0",
+                                  "name": "Save As…",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                },
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.2.0.0.0.3.1.1",
+                                  "name": "Save All",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.2.0.0.0.4",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.2.0.0.0.4.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.2.0.0.0.5",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.2.0.0.0.5.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.2.0.0.0.6",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Separator",
+                              "runtimeId": "0.2.0.0.0.6.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true
+                            },
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.2.0.0.0.6.1",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.2.0.0.0.6.1.0",
+                                  "name": "Find…",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                },
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.2.0.0.0.6.1.1",
+                                  "name": "Find and Replace…",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                },
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.2.0.0.0.6.1.2",
+                                  "name": "Clear Highlight",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": false
+                                },
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.2.0.0.0.6.1.3",
+                                  "name": "Go to Line…",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.2.0.0.0.7",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Separator",
+                              "runtimeId": "0.2.0.0.0.7.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true
+                            },
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.2.0.0.0.7.1",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.2.0.0.0.7.1.0",
+                                  "name": "View",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                },
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.2.0.0.0.7.1.1",
+                                  "name": "Tools",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.2.0.0.0.8",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Separator",
+                              "runtimeId": "0.2.0.0.0.8.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true
+                            },
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.2.0.0.0.8.1",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.2.0.0.0.8.1.0",
+                                  "name": "Preferences",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.2.0.0.0.9",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Separator",
+                              "runtimeId": "0.2.0.0.0.9.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true
+                            },
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.2.0.0.0.9.1",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.2.0.0.0.9.1.0",
+                                  "name": "Keyboard Shortcuts",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                },
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.2.0.0.0.9.1.1",
+                                  "name": "Help",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                },
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.2.0.0.0.9.1.2",
+                                  "name": "About gedit",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Pane",
+          "runtimeId": "0.3",
+          "enabled": true,
+          "offscreen": true,
+          "children": [
+            {
+              "type": "Pane",
+              "runtimeId": "0.3.0",
+              "rect": [-2147483648, -2147483648, 1, 1],
+              "enabled": true,
+              "children": [
+                {
+                  "type": "Pane",
+                  "runtimeId": "0.3.0.0",
+                  "rect": [-2147483648, -2147483648, 1, 1],
+                  "enabled": true,
+                  "children": [
+                    {
+                      "type": "Pane",
+                      "runtimeId": "0.3.0.0.0",
+                      "rect": [-2147483648, -2147483648, 1, 1],
+                      "enabled": true,
+                      "children": [
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.3.0.0.0.0",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.3.0.0.0.0.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.3.0.0.0.0.0.0",
+                                  "name": "Reload",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": false
+                                },
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.3.0.0.0.0.0.1",
+                                  "name": "Print…",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                },
+                                {
+                                  "type": "CheckBox",
+                                  "runtimeId": "0.3.0.0.0.0.0.2",
+                                  "name": "Fullscreen",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "toggle": "Off"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.3.0.0.0.1",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.3.0.0.0.1.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.3.0.0.0.1.0.0",
+                                  "name": "New Window",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.3.0.0.0.2",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.3.0.0.0.2.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.3.0.0.0.3",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Separator",
+                              "runtimeId": "0.3.0.0.0.3.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true
+                            },
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.3.0.0.0.3.1",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.3.0.0.0.3.1.0",
+                                  "name": "Save As…",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                },
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.3.0.0.0.3.1.1",
+                                  "name": "Save All",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.3.0.0.0.4",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.3.0.0.0.4.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.3.0.0.0.5",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.3.0.0.0.5.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.3.0.0.0.6",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Separator",
+                              "runtimeId": "0.3.0.0.0.6.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true
+                            },
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.3.0.0.0.6.1",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.3.0.0.0.6.1.0",
+                                  "name": "Find…",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                },
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.3.0.0.0.6.1.1",
+                                  "name": "Find and Replace…",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                },
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.3.0.0.0.6.1.2",
+                                  "name": "Clear Highlight",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": false
+                                },
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.3.0.0.0.6.1.3",
+                                  "name": "Go to Line…",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.3.0.0.0.7",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Separator",
+                              "runtimeId": "0.3.0.0.0.7.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true
+                            },
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.3.0.0.0.7.1",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.3.0.0.0.7.1.0",
+                                  "name": "View",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                },
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.3.0.0.0.7.1.1",
+                                  "name": "Tools",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.3.0.0.0.8",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Separator",
+                              "runtimeId": "0.3.0.0.0.8.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true
+                            },
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.3.0.0.0.8.1",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.3.0.0.0.8.1.0",
+                                  "name": "Preferences",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.3.0.0.0.9",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Separator",
+                              "runtimeId": "0.3.0.0.0.9.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true
+                            },
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.3.0.0.0.9.1",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.3.0.0.0.9.1.0",
+                                  "name": "Keyboard Shortcuts",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                },
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.3.0.0.0.9.1.1",
+                                  "name": "Help",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                },
+                                {
+                                  "type": "Button",
+                                  "runtimeId": "0.3.0.0.0.9.1.2",
+                                  "name": "About gedit",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Pane",
+          "runtimeId": "0.4",
+          "enabled": true,
+          "offscreen": true,
+          "children": [
+            {
+              "type": "Pane",
+              "runtimeId": "0.4.0",
+              "rect": [-2147483648, -2147483648, 1, 1],
+              "enabled": true,
+              "children": [
+                {
+                  "type": "Pane",
+                  "runtimeId": "0.4.0.0",
+                  "rect": [-2147483648, -2147483648, 1, 1],
+                  "enabled": true,
+                  "children": [
+                    {
+                      "type": "Pane",
+                      "runtimeId": "0.4.0.0.0",
+                      "rect": [-2147483648, -2147483648, 1, 1],
+                      "enabled": true,
+                      "children": [
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.4.0.0.0.0",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.4.0.0.0.0.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "RadioButton",
+                                  "runtimeId": "0.4.0.0.0.0.0.0",
+                                  "name": "2",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "toggle": "Off"
+                                },
+                                {
+                                  "type": "RadioButton",
+                                  "runtimeId": "0.4.0.0.0.0.0.1",
+                                  "name": "4",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "toggle": "Off"
+                                },
+                                {
+                                  "type": "RadioButton",
+                                  "runtimeId": "0.4.0.0.0.0.0.2",
+                                  "name": "8",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "toggle": "Off"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.4.0.0.0.1",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Separator",
+                              "runtimeId": "0.4.0.0.0.1.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true
+                            },
+                            {
+                              "type": "Pane",
+                              "runtimeId": "0.4.0.0.0.1.1",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "CheckBox",
+                                  "runtimeId": "0.4.0.0.0.1.1.0",
+                                  "name": "Use Spaces",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "toggle": "Off"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Pane",
+          "runtimeId": "0.5",
+          "enabled": true,
+          "offscreen": true,
+          "children": [
+            {
+              "type": "Pane",
+              "runtimeId": "0.5.0",
+              "rect": [-2147483648, -2147483648, 1, 1],
+              "enabled": true,
+              "children": [
+                {
+                  "type": "Pane",
+                  "runtimeId": "0.5.0.0",
+                  "rect": [-2147483648, -2147483648, 1, 1],
+                  "enabled": true,
+                  "children": [
+                    {
+                      "type": "Pane",
+                      "runtimeId": "0.5.0.0.0",
+                      "rect": [-2147483648, -2147483648, 1, 1],
+                      "enabled": true,
+                      "children": [
+                        {
+                          "type": "List",
+                          "runtimeId": "0.5.0.0.0.0",
+                          "rect": [-2147483648, -2147483648, 1, 1],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.0",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "selected": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.0.0",
+                                  "name": "Plain Text",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Plain Text"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.1",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.1.0",
+                                  "name": ".desktop",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": ".desktop"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.2",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.2.0",
+                                  "name": ".ini",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": ".ini"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.3",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.3.0",
+                                  "name": "ABNF",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "ABNF"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.4",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.4.0",
+                                  "name": "ANS-Forth94",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "ANS-Forth94"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.5",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.5.0",
+                                  "name": "ASP",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "ASP"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.6",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.6.0",
+                                  "name": "ActionScript",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "ActionScript"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.7",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.7.0",
+                                  "name": "Ada",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Ada"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.8",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.8.0",
+                                  "name": "Automake",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Automake"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.9",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.9.0",
+                                  "name": "BennuGD",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "BennuGD"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.10",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.10.0",
+                                  "name": "BibTeX",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "BibTeX"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.11",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.11.0",
+                                  "name": "Bluespec SystemVerilog",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Bluespec SystemVerilog"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.12",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.12.0",
+                                  "name": "Boo",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Boo"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.13",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.13.0",
+                                  "name": "C",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "C"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.14",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.14.0",
+                                  "name": "C#",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "C#"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.15",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.15.0",
+                                  "name": "C++",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "C++"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.16",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.16.0",
+                                  "name": "C++ Header",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "C++ Header"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.17",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.17.0",
+                                  "name": "C/ObjC Header",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "C/ObjC Header"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.18",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.18.0",
+                                  "name": "CG Shader Language",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "CG Shader Language"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.19",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.19.0",
+                                  "name": "CMake",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "CMake"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.20",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.20.0",
+                                  "name": "COBOL",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "COBOL"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.21",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.21.0",
+                                  "name": "CSS",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "CSS"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.22",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.22.0",
+                                  "name": "CSV",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "CSV"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.23",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.23.0",
+                                  "name": "CUDA",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "CUDA"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.24",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.24.0",
+                                  "name": "ChangeLog",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "ChangeLog"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.25",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.25.0",
+                                  "name": "D",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "D"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.26",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.26.0",
+                                  "name": "DOS Batch",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "DOS Batch"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.27",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.27.0",
+                                  "name": "DPatch",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "DPatch"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.28",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.28.0",
+                                  "name": "DTD",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "DTD"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.29",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.29.0",
+                                  "name": "Diff",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Diff"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.30",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.30.0",
+                                  "name": "Django Template",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Django Template"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.31",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.31.0",
+                                  "name": "DocBook",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "DocBook"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.32",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.32.0",
+                                  "name": "Eiffel",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Eiffel"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.33",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.33.0",
+                                  "name": "Erlang",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Erlang"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.34",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.34.0",
+                                  "name": "F#",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "F#"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.35",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.35.0",
+                                  "name": "FCL",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "FCL"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.36",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.36.0",
+                                  "name": "Forth",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Forth"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.37",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.37.0",
+                                  "name": "Fortran 95",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Fortran 95"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.38",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.38.0",
+                                  "name": "GAP",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "GAP"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.39",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.39.0",
+                                  "name": "GDB Log",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "GDB Log"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.40",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.40.0",
+                                  "name": "Genie",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Genie"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.41",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.41.0",
+                                  "name": "Go",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Go"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.42",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.42.0",
+                                  "name": "Graphviz Dot",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Graphviz Dot"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.43",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.43.0",
+                                  "name": "Groovy",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Groovy"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.44",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.44.0",
+                                  "name": "GtkRC",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "GtkRC"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.45",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.45.0",
+                                  "name": "HTML",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "HTML"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.46",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.46.0",
+                                  "name": "Haskell",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Haskell"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.47",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.47.0",
+                                  "name": "Haxe",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Haxe"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.48",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.48.0",
+                                  "name": "IDL",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "IDL"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.49",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.49.0",
+                                  "name": "IDL-Exelis",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "IDL-Exelis"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.50",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.50.0",
+                                  "name": "ImageJ",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "ImageJ"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.51",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.51.0",
+                                  "name": "J",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "J"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.52",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.52.0",
+                                  "name": "JSON",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "JSON"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.53",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.53.0",
+                                  "name": "Jade",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Jade"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.54",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.54.0",
+                                  "name": "Java",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Java"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.55",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.55.0",
+                                  "name": "JavaScript",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "JavaScript"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.56",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.56.0",
+                                  "name": "Julia",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Julia"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.57",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.57.0",
+                                  "name": "Kotlin",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Kotlin"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.58",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.58.0",
+                                  "name": "LLVM IR",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "LLVM IR"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.59",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.59.0",
+                                  "name": "LaTeX",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "LaTeX"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.60",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.60.0",
+                                  "name": "Less",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Less"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.61",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.61.0",
+                                  "name": "Lex",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Lex"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.62",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.62.0",
+                                  "name": "Literate Haskell",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Literate Haskell"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.63",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.63.0",
+                                  "name": "Lua",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Lua"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.64",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.64.0",
+                                  "name": "MXML",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "MXML"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.65",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.65.0",
+                                  "name": "Makefile",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Makefile"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.66",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.66.0",
+                                  "name": "Mallard",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Mallard"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.67",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.67.0",
+                                  "name": "Markdown",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Markdown"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.68",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.68.0",
+                                  "name": "Matlab",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Matlab"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.69",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.69.0",
+                                  "name": "Maxima",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Maxima"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.70",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.70.0",
+                                  "name": "MediaWiki",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "MediaWiki"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.71",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.71.0",
+                                  "name": "Meson",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Meson"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.72",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.72.0",
+                                  "name": "Modelica",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Modelica"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.73",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.73.0",
+                                  "name": "NSIS",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "NSIS"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.74",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.74.0",
+                                  "name": "Nemerle",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Nemerle"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.75",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.75.0",
+                                  "name": "NetRexx",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "NetRexx"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.76",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.76.0",
+                                  "name": "Nix",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Nix"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.77",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.77.0",
+                                  "name": "OCL",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "OCL"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.78",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.78.0",
+                                  "name": "OCaml",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "OCaml"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.79",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.79.0",
+                                  "name": "OOC",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "OOC"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.80",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.80.0",
+                                  "name": "Objective-C",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Objective-C"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.81",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.81.0",
+                                  "name": "Objective-J",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Objective-J"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.82",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.82.0",
+                                  "name": "Octave",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Octave"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.83",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.83.0",
+                                  "name": "Opal",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Opal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.84",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.84.0",
+                                  "name": "OpenCL",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "OpenCL"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.85",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.85.0",
+                                  "name": "OpenGL Shading Language",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "OpenGL Shading Language"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.86",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.86.0",
+                                  "name": "PHP",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "PHP"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.87",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.87.0",
+                                  "name": "Pascal",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Pascal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.88",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.88.0",
+                                  "name": "Perl",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Perl"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.89",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.89.0",
+                                  "name": "Pig",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Pig"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.90",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.90.0",
+                                  "name": "Prolog",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Prolog"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.91",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.91.0",
+                                  "name": "Protobuf",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Protobuf"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.92",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.92.0",
+                                  "name": "Puppet",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Puppet"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.93",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.93.0",
+                                  "name": "Python",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Python"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.94",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.94.0",
+                                  "name": "Python 3",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Python 3"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.95",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.95.0",
+                                  "name": "R",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "R"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.96",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.96.0",
+                                  "name": "RPM spec",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "RPM spec"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.97",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.97.0",
+                                  "name": "Ruby",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Ruby"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.98",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.98.0",
+                                  "name": "Rust",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Rust"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.99",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.99.0",
+                                  "name": "SCSS",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "SCSS"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.100",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.100.0",
+                                  "name": "SPARQL",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "SPARQL"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.101",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.101.0",
+                                  "name": "SQL",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "SQL"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.102",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.102.0",
+                                  "name": "Scala",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Scala"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.103",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.103.0",
+                                  "name": "Scheme",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Scheme"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.104",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.104.0",
+                                  "name": "Scilab",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Scilab"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.105",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.105.0",
+                                  "name": "Standard ML",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Standard ML"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.106",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.106.0",
+                                  "name": "Sweave",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Sweave"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.107",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.107.0",
+                                  "name": "Swift",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Swift"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.108",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.108.0",
+                                  "name": "SystemVerilog",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "SystemVerilog"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.109",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.109.0",
+                                  "name": "TOML",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "TOML"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.110",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.110.0",
+                                  "name": "Tcl",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Tcl"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.111",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.111.0",
+                                  "name": "Tera Template",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Tera Template"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.112",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.112.0",
+                                  "name": "Texinfo",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Texinfo"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.113",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.113.0",
+                                  "name": "Thrift",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Thrift"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.114",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.114.0",
+                                  "name": "VB.NET",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "VB.NET"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.115",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.115.0",
+                                  "name": "VHDL",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "VHDL"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.116",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.116.0",
+                                  "name": "Vala",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Vala"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.117",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.117.0",
+                                  "name": "Verilog",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Verilog"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.118",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.118.0",
+                                  "name": "XML",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "XML"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.119",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.119.0",
+                                  "name": "XSLT",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "XSLT"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.120",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.120.0",
+                                  "name": "YAML",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "YAML"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.121",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.121.0",
+                                  "name": "Yacc",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "Yacc"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.122",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.122.0",
+                                  "name": "awk",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "awk"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.123",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.123.0",
+                                  "name": "gettext translation",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "gettext translation"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.124",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.124.0",
+                                  "name": "libtool",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "libtool"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.125",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.125.0",
+                                  "name": "logcat",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "logcat"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.126",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.126.0",
+                                  "name": "m4",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "m4"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.127",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.127.0",
+                                  "name": "pkg-config",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "pkg-config"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.128",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.128.0",
+                                  "name": "reStructuredText",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "reStructuredText"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.129",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.129.0",
+                                  "name": "sh",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "sh"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ListItem",
+                              "runtimeId": "0.5.0.0.0.0.130",
+                              "rect": [-2147483648, -2147483648, 1, 1],
+                              "enabled": true,
+                              "children": [
+                                {
+                                  "type": "Text",
+                                  "runtimeId": "0.5.0.0.0.0.130.0",
+                                  "name": "txt2tags",
+                                  "rect": [-2147483648, -2147483648, 1, 1],
+                                  "enabled": true,
+                                  "value": "txt2tags"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "ScrollBar",
+                      "runtimeId": "0.5.0.0.1",
+                      "rect": [-2147483648, -2147483648, 1, 1],
+                      "enabled": true
+                    },
+                    {
+                      "type": "ScrollBar",
+                      "runtimeId": "0.5.0.0.2",
+                      "rect": [-2147483648, -2147483648, 1, 1],
+                      "enabled": true
+                    }
+                  ]
+                },
+                {
+                  "type": "Edit",
+                  "runtimeId": "0.5.0.1",
+                  "name": "Search",
+                  "rect": [-2147483648, -2147483648, 1, 1],
+                  "enabled": true,
+                  "value": "",
+                  "children": [
+                    {
+                      "type": "Image",
+                      "runtimeId": "0.5.0.1.0",
+                      "name": "edit-find-symbolic",
+                      "rect": [-2147483648, -2147483648, 1, 1],
+                      "enabled": false
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Pane",
+          "runtimeId": "0.6",
+          "enabled": false,
+          "offscreen": true,
+          "children": [
+            {
+              "type": "Pane",
+              "runtimeId": "0.6.0",
+              "rect": [-2147483648, -2147483648, 1, 1],
+              "enabled": false,
+              "children": [
+                {
+                  "type": "Table",
+                  "runtimeId": "0.6.0.0",
+                  "rect": [-2147483648, -2147483648, 1, 1],
+                  "enabled": false,
+                  "children": [
+                    {
+                      "type": "HeaderItem",
+                      "runtimeId": "0.6.0.0.0",
+                      "rect": [-2147483648, -2147483648, 1, 1],
+                      "enabled": false
+                    },
+                    {
+                      "type": "HeaderItem",
+                      "runtimeId": "0.6.0.0.1",
+                      "rect": [-2147483648, -2147483648, 1, 1],
+                      "enabled": false
+                    },
+                    {
+                      "type": "DataItem",
+                      "runtimeId": "0.6.0.0.2",
+                      "rect": [4, 103, 0, 0],
+                      "enabled": true,
+                      "selected": true
+                    },
+                    {
+                      "type": "DataItem",
+                      "runtimeId": "0.6.0.0.3",
+                      "name": "Bookmarks",
+                      "rect": [4, 103, 0, 0],
+                      "enabled": true,
+                      "selected": true
+                    }
+                  ]
+                },
+                {
+                  "type": "ScrollBar",
+                  "runtimeId": "0.6.0.1",
+                  "rect": [-2147483648, -2147483648, 1, 1],
+                  "enabled": false
+                },
+                {
+                  "type": "ScrollBar",
+                  "runtimeId": "0.6.0.2",
+                  "rect": [-2147483648, -2147483648, 1, 1],
+                  "enabled": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Pane",
+          "runtimeId": "0.7",
+          "enabled": true,
+          "offscreen": true,
+          "children": [
+            {
+              "type": "Pane",
+              "runtimeId": "0.7.0",
+              "rect": [-2147483648, -2147483648, 1, 1],
+              "enabled": true,
+              "children": [
+                {
+                  "type": "Button",
+                  "runtimeId": "0.7.0.0",
+                  "name": "File Browser",
+                  "rect": [-2147483648, -2147483648, 1, 1],
+                  "enabled": true,
+                  "toggle": "Off"
+                },
+                {
+                  "type": "Button",
+                  "runtimeId": "0.7.0.1",
+                  "name": "Documents",
+                  "rect": [-2147483648, -2147483648, 1, 1],
+                  "enabled": true,
+                  "toggle": "On"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

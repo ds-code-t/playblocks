@@ -1,0 +1,183 @@
+{
+  "meta": {
+    "real": true,
+    "os": "win32",
+    "app": "charmap.exe",
+    "ms": 102,
+    "capturedAt": "2026-12-05T08:06:39.020Z"
+  },
+  "states": [
+    {
+      "type": "Window",
+      "name": "Character Map",
+      "automationId": "",
+      "className": "#32770",
+      "localType": "window",
+      "enabled": true,
+      "offscreen": false,
+      "focused": true,
+      "password": false,
+      "runtimeId": "42.4653620",
+      "rect": [15, 65, 491, 437],
+      "children": [
+        {
+          "type": "Pane",
+          "name": "U+00F5: Latin Small Letter O With Tilde",
+          "automationId": "",
+          "className": "tooltips_class32",
+          "localType": "pane",
+          "enabled": true,
+          "offscreen": false,
+          "focused": false,
+          "password": false,
+          "runtimeId": "42.1572932",
+          "rect": [462, 366, 219, 20]
+        },
+        {
+          "type": "Pane",
+          "name": "Character Grid",
+          "automationId": "108",
+          "className": "CharGridWClass",
+          "localType": "pane",
+          "enabled": true,
+          "offscreen": false,
+          "focused": false,
+          "password": false,
+          "runtimeId": "42.6292042",
+          "rect": [46, 138, 423, 253]
+        },
+        {
+          "type": "Pane",
+          "name": "Characters to copy :",
+          "automationId": "107",
+          "className": "Static",
+          "localType": "pane",
+          "enabled": true,
+          "offscreen": false,
+          "focused": false,
+          "password": false,
+          "runtimeId": "42.5177910",
+          "rect": [34, 406, 120, 39]
+        },
+        {
+          "type": "Edit",
+          "name": "Characters to copy :",
+          "automationId": "104",
+          "className": "RICHEDIT50W",
+          "localType": "edit",
+          "enabled": true,
+          "offscreen": false,
+          "focused": false,
+          "password": false,
+          "runtimeId": "42.983584",
+          "rect": [158, 405, 165, 26],
+          "value": "\r"
+        },
+        {
+          "type": "Pane",
+          "name": "Select",
+          "automationId": "103",
+          "className": "Button",
+          "localType": "pane",
+          "enabled": true,
+          "offscreen": false,
+          "focused": false,
+          "password": false,
+          "runtimeId": "42.3080794",
+          "rect": [329, 405, 75, 23]
+        },
+        {
+          "type": "Pane",
+          "name": "Copy",
+          "automationId": "102",
+          "className": "Button",
+          "localType": "pane",
+          "enabled": false,
+          "offscreen": false,
+          "focused": false,
+          "password": false,
+          "runtimeId": "42.6095488",
+          "rect": [410, 405, 75, 23]
+        },
+        {
+          "type": "Pane",
+          "name": "Advanced view",
+          "automationId": "119",
+          "className": "Button",
+          "localType": "pane",
+          "enabled": true,
+          "offscreen": false,
+          "focused": false,
+          "password": false,
+          "runtimeId": "42.4391192",
+          "rect": [34, 449, 192, 20]
+        },
+        {
+          "type": "Pane",
+          "name": "Font :",
+          "automationId": "141",
+          "className": "Static",
+          "localType": "pane",
+          "enabled": true,
+          "offscreen": false,
+          "focused": false,
+          "password": false,
+          "runtimeId": "42.3473940",
+          "rect": [34, 107, 53, 20]
+        },
+        {
+          "type": "Pane",
+          "name": "Arial",
+          "automationId": "105",
+          "className": "ComboBox",
+          "localType": "pane",
+          "enabled": true,
+          "offscreen": false,
+          "focused": true,
+          "password": false,
+          "runtimeId": "42.2687536",
+          "rect": [86, 106, 321, 19]
+        },
+        {
+          "type": "Pane",
+          "name": "Help",
+          "automationId": "100",
+          "className": "Button",
+          "localType": "pane",
+          "enabled": true,
+          "offscreen": false,
+          "focused": false,
+          "password": false,
+          "runtimeId": "42.2359978",
+          "rect": [413, 106, 75, 23]
+        },
+        {
+          "type": "Pane",
+          "name": "",
+          "automationId": "204",
+          "className": "ScrollBar",
+          "localType": "pane",
+          "enabled": true,
+          "offscreen": false,
+          "focused": false,
+          "password": false,
+          "runtimeId": "42.2032238",
+          "rect": [470, 139, 21, 251]
+        },
+        {
+          "type": "Pane",
+          "name": "U+0021: Exclamation Mark",
+          "automationId": "1002",
+          "className": "msctls_statusbar32",
+          "localType": "pane",
+          "enabled": true,
+          "offscreen": false,
+          "focused": false,
+          "password": false,
+          "runtimeId": "42.3277334",
+          "rect": [23, 471, 475, 23]
+        }
+      ]
+    }
+  ]
+}

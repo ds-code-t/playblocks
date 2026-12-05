@@ -3,7 +3,17 @@
 import type * as Linkedom from 'linkedom';
 import { lazyModule, PbError } from '../registry/index.ts';
 import { ATTR, type Box, type Level, type RevealAction, type SNode, type SnapshotFile } from './model.ts';
-import { CONTROLS, explicitLabel, LANDMARKS, nameOf, norm, roleOf, statesOf, controlValue } from './roles.ts';
+import {
+  CONTROLS,
+  controlValue,
+  explicitLabel,
+  INTERACTIVE,
+  LANDMARKS,
+  nameOf,
+  norm,
+  roleOf,
+  statesOf,
+} from './roles.ts';
 
 // Loaded on first use: importing PlayBlocks stays light (round 10, R10-4).
 const linkedom = lazyModule<typeof Linkedom>('linkedom');
@@ -123,6 +133,19 @@ export class Snapshot {
     this.viewport = { x: 0, y: 0, w: file.viewport?.width ?? 1280, h: file.viewport?.height ?? 720 };
     this.hasGeometry = !!this.doc.querySelector(`[${ATTR.box}]`);
     this.#build();
+  }
+
+  /**
+   * Why this snapshot looks reduced, if it does (C3): a desktop window of real size that shows
+   * fewer than two controls. Steps name it when nothing matches, instead of a bare "not found".
+   */
+  get reduced(): string | undefined {
+    if (this.file.kind !== 'desktop') return undefined;
+    const root = this.nodes.find((n) => n.box && n.tag !== 'html' && n.tag !== 'body');
+    if (!root?.box || root.box.w < 200 || root.box.h < 200) return undefined;
+    const controls = this.nodes.filter((n) => INTERACTIVE.has(n.role) && n.level !== 'hidden').length;
+    if (controls >= 2) return undefined;
+    return `the window shows ${controls} control${controls === 1 ? '' : 's'}: its accessibility tree looks reduced (a locked or hidden desktop, or an app that exposes little)`;
   }
 
   static fromJson(json: string | SnapshotFile): Snapshot {

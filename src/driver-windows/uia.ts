@@ -159,13 +159,28 @@ export function uiaToMarkup(root: UiaNode): ConvertResult {
     const myPath = `${path}/${pathStep(n, siblings)}`;
     const a: string[] = [`data-pb-id="${ref}"`];
     for (const [k, v] of Object.entries(spec.attrs ?? {})) a.push(`${k}="${escA(v)}"`);
-    if (n.name) a.push(`aria-label="${escA(n.name)}"`);
+    // Classifiers (C3, found by the corpus's real dumps):
+    // - a classic Win32 combo box (a Pane typed by its class) has its selected text as its UIA name:
+    //   that is its value, and the label beside it names it;
+    // - a name ends with the colon of the label it was taken from ("Font :"): a person leaves it out.
+    let name = n.name;
+    let value = n.value;
+    if (eff === 'ComboBox' && n.type !== 'ComboBox' && value === undefined && name) {
+      value = name;
+      name = '';
+    }
+    if (name) name = name.replace(/\s*[:\uff1a]\s*$/, '');
+    if (name) a.push(`aria-label="${escA(name)}"`);
     if (n.automationId) a.push(`automationid="${escA(n.automationId)}"`);
     if (n.className) a.push(`class="${escA(n.className)}"`);
     a.push(`data-pb-path="${escA(myPath)}"`);
     // Provenance (C3): the role came from the window class or local type word, not UIA's own type.
     if (eff !== n.type) a.push('data-pb-from="role=uia-class"');
-    if (n.rect && n.rect[2] > 0 && n.rect[3] > 0 && !n.offscreen) {
+    // A rect at the far edge of the coordinate space (-2147483648 in AT-SPI and UIA) means "not
+    // laid out": no box, and not on screen (C3; gedit's hidden fullscreen toolbar).
+    const nowhere = !!n.rect && (n.rect[0] < -100_000 || n.rect[1] < -100_000);
+    if (nowhere) a.push('data-pb-display="none"');
+    else if (n.rect && n.rect[2] > 0 && n.rect[3] > 0 && !n.offscreen) {
       rects.set(ref, n.rect);
       a.push(`data-pb-box="${n.rect[0] - ox},${n.rect[1] - oy},${n.rect[2]},${n.rect[3]}"`);
     } else if (n.offscreen && n.rect && n.rect[2] > 0) {
@@ -180,9 +195,9 @@ export function uiaToMarkup(root: UiaNode): ConvertResult {
     if (n.expand === 'Collapsed') a.push('aria-expanded="false"');
     if (n.expand === 'Expanded' || n.expand === 'PartiallyExpanded') a.push('aria-expanded="true"');
     if (n.selected) a.push('aria-selected="true"');
-    if (n.value !== undefined) {
-      a.push(`data-pb-value="${escA(n.password ? '******' : n.value.slice(0, 500))}"`);
-      if (!n.password && n.value.length > 500) a.push('data-pb-cut="value"');
+    if (value !== undefined) {
+      a.push(`data-pb-value="${escA(n.password ? '******' : value.slice(0, 500))}"`);
+      if (!n.password && value.length > 500) a.push('data-pb-cut="value"');
     }
     if (n.password) a.push('data-pb-password="1"');
     if (n.scroll && (n.scroll.v >= 0 || n.scroll.h >= 0) && n.rect) {

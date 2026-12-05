@@ -319,6 +319,93 @@
      "missed": 0
     }
    }
+  },
+  "real-notepad-ci": {
+   "queries": {
+    "right": 0,
+    "wrong": 0,
+    "missed": 2
+   },
+   "refind": {
+    "renamed": {
+     "right": 0,
+     "wrong": 0,
+     "missed": 0
+    },
+    "shifted": {
+     "right": 0,
+     "wrong": 0,
+     "missed": 0
+    },
+    "ids-gone": {
+     "right": 0,
+     "wrong": 0,
+     "missed": 0
+    },
+    "renamed+shifted": {
+     "right": 0,
+     "wrong": 0,
+     "missed": 0
+    }
+   }
+  },
+  "real-charmap": {
+   "queries": {
+    "right": 4,
+    "wrong": 0,
+    "missed": 0
+   },
+   "refind": {
+    "renamed": {
+     "right": 4,
+     "wrong": 0,
+     "missed": 0
+    },
+    "shifted": {
+     "right": 4,
+     "wrong": 0,
+     "missed": 0
+    },
+    "ids-gone": {
+     "right": 4,
+     "wrong": 0,
+     "missed": 0
+    },
+    "renamed+shifted": {
+     "right": 4,
+     "wrong": 0,
+     "missed": 0
+    }
+   }
+  },
+  "real-gedit": {
+   "queries": {
+    "right": 3,
+    "wrong": 0,
+    "missed": 0
+   },
+   "refind": {
+    "renamed": {
+     "right": 0,
+     "wrong": 3,
+     "missed": 0
+    },
+    "shifted": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "ids-gone": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "renamed+shifted": {
+     "right": 0,
+     "wrong": 3,
+     "missed": 0
+    }
+   }
   }
  }
 }

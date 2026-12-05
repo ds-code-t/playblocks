@@ -600,3 +600,23 @@ test('WinForms controls reported as UIA Panes are typed from their window class 
   assert.equal(snap.nodes.find((n) => n.role === 'slider')?.name ?? '', '');
   assert.equal(snap.nodes.find((n) => n.role === 'textbox')?.name, 'Full name');
 });
+
+test('real dumps (composite corpus): classic combo box value, label colons, nowhere rects, reduced trees', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const load = (f: string) => {
+    const raw = JSON.parse(readFileSync(join(import.meta.dirname, '../snapshot/corpus', f), 'utf8'));
+    const c = uiaToMarkup(raw.states[0]);
+    return new Snapshot({ v: 1, kind: 'desktop', viewport: c.viewport, html: c.html } as never);
+  };
+  const charmap = load('desktop-charmap.uia.json');
+  const font = queryOne(charmap, 'the "Font" Combobox');
+  assert.equal(charmap.node(font.ref).value, 'Arial', "a classic combo box's UIA name is its value");
+  assert.equal(queryOne(charmap, 'the "Characters to copy" Textbox').name, 'Characters to copy');
+  assert.equal(charmap.reduced, undefined);
+  const gedit = load('desktop-gedit.uia.json');
+  assert.equal(queryOne(gedit, 'the "Save" Button').level, 'visible', 'the copy laid out nowhere is hidden');
+  const notepad = load('desktop-notepad.uia.json');
+  assert.match(notepad.reduced ?? '', /looks reduced/);
+  assert.throws(() => queryOne(notepad, 'the "File" Menu item'), /looks reduced/);
+});
