@@ -24,3 +24,8 @@ test('a step that runs a flow takes no colon; a colon after a plain action is an
   await expect(pb('run "Greet":')).rejects.toThrow(/takes no colon/);
   await expect(pb('click the "View" Button:')).rejects.toThrow(/a colon goes after a phrase that finds something/);
 });
+
+test('a named selector that is a small flow, found by its key', async () => {
+  await pb('in the 4th Row: click the @kitchen.viewButton');
+  await pb('ensure the "viewing A-3" Text is visible');
+});

@@ -98,6 +98,7 @@ import './convert.ts';
 import { watchPage, watchStep } from './watching.ts';
 import { noteFailingElement, recordPage } from './recording.ts';
 import { syncAudit } from './auditblock.ts';
+import { namedSelectors } from '../select/index.ts';
 import { isPathRef, loadFlows, pathTarget, runTestByPath } from './flows.ts';
 import {
   type App,
@@ -3426,6 +3427,12 @@ export async function pb(
   await loadActorFiles(process.cwd());
   await loadUsersFromData(process.cwd());
   await loadSelectorFiles(process.cwd());
+  // A named selector may be a small flow in the flows folder (2026-12-04): load them when one is named.
+  if (
+    /(^|[\s"'(])@[\w.-]+/.test(sentence) &&
+    !Object.keys(namedSelectors()).some((k) => sentence.includes(`@${k}`))
+  )
+    await loadFlows();
   // "softly ..." and "try to ..." set the sentence's "if it fails" (Dan, 2026-12-02, locked).
   const prefix = /^\s*(softly|try\s+to)\s+/i.exec(sentence);
   if (prefix)

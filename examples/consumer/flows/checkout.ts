@@ -3,7 +3,7 @@
 // of the caller's except through `parent`. Each is a named step in the report, holds its own
 // values, and gives back a value its caller uses. A sentence runs one the same way:
 // run "Fill the name" with {{ {"name": "Grace"} }}.
-import { data, flow, pb, settingsWithSources } from 'playblocks';
+import { data, flow, pb, selector, settingsWithSources } from 'playblocks';
 
 /** Fill the form: the innermost flow. */
 export const fillName = flow('Fill the name', async ({ name }) => {
@@ -58,3 +58,11 @@ export const readPause = flow('Read my pause', async () => ({
   pause: settingsWithSources().settings.stepPause,
   callerValue: data.get('onlyTheCaller') ?? null,
 }));
+
+/**
+ * A named selector as a small flow (Dan, 2026-12-04, agreed): it returns a query, chosen afresh each
+ * time it is used (by app, browser or environment). Used as @kitchen.viewButton.
+ */
+export const viewButton = selector('kitchen.viewButton', () =>
+  process.env.PLAYBLOCKS_DEMO_WIDE === '1' ? 'role=button[name="View all"]' : 'role=button[name="View"]',
+);

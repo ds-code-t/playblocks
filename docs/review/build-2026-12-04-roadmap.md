@@ -201,3 +201,8 @@ regression once at the end.
   the context's joiner as a comma (same meaning); the blocks keep the colon through their raw text.
 - **Periods**: one stray period at the end of a sentence is left out (two or more, an ellipsis,
   stay).
+- **Named selectors as flows**: `selector(name, () => query)` registers a small function that
+  returns the query and runs every time `@name` is used (never cached). Flow files that define
+  them load when a sentence names an unknown `@name`. The `*.selectors.yaml` files still load: the
+  project's element types (categories) live there, and removing the file type would leave them
+  nowhere until element types become flows (still a draft).

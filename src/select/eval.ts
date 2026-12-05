@@ -75,7 +75,23 @@ export function grouping(n: Node): string {
 
 const rank = (c: Cost) => COSTS.indexOf(c);
 
-const selectors = new Map<string, string>();
+const selectors = new Map<string, string | (() => string)>();
+
+/**
+ * A named selector's query now (Dan, voice, 2026-12-04 14:50, agreed): a fixed query, or a small
+ * flow that returns one, free to choose by app, browser or environment. Not cached: it runs each
+ * time it is used.
+ */
+function selectorBody(name: string): string | undefined {
+  const s = selectors.get(name);
+  if (typeof s !== 'function') return s;
+  const q = s();
+  if (typeof q !== 'string' || !q.trim())
+    throw new PbError('E_INPUT', `the selector flow "${name}" gave no query`, {
+      fix: "return a query such as 'role=button'",
+    });
+  return q;
+}
 const selectorThresholds = new Map<string, number>();
 let projectThreshold: number | undefined;
 
@@ -104,7 +120,27 @@ export function registerSelector(name: string, query: string, opts: { threshold?
 }
 
 export function namedSelectors(): Record<string, string> {
-  return Object.fromEntries(selectors);
+  // A selector flow that fails says so where it is used; the list still lists it.
+  const body = (k: string) => {
+    try {
+      return selectorBody(k) ?? '';
+    } catch {
+      return '';
+    }
+  };
+  return Object.fromEntries([...selectors.keys()].map((k) => [k, body(k)]));
+}
+
+/**
+ * A named selector as a small flow (2026-12-04): selector('checkout.saveIcon', () => $APP is
+ * "Shop" ? 'role=button[name="Save"]' : 'image=icons/save.png@0.8'). Used as @checkout.saveIcon.
+ */
+export function selector(name: string, fn: () => string, opts: { threshold?: number } = {}): () => string {
+  if (!/^[\w.-]+$/.test(name))
+    throw new PbError('E_INPUT', `selector names use letters, digits, ., _ and -: ${name}`);
+  selectors.set(name, fn);
+  if (opts.threshold !== undefined) selectorThresholds.set(name, opts.threshold);
+  return fn;
 }
 
 /** Evaluate a query (text or tree) with a backend. */
@@ -119,7 +155,7 @@ export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOpt
   const costOf = (n: Node): number => {
     if (n.op === 'operand') {
       const named = /^@([\w.-]+)$/.exec(n.src);
-      const body = named && selectors.get(named[1]);
+      const body = named && selectorBody(named[1]);
       return body ? costOf(parseQuery(body)) : rank(backend.cost(n.src));
     }
     if (n.op === 'not') return costOf(n.arg);
@@ -137,7 +173,7 @@ export function select<N>(backend: Backend<N>, q: string | Node, opts: SelectOpt
       case 'operand': {
         const named = /^@([\w.-]+)$/.exec(n.src);
         if (named) {
-          const body = selectors.get(named[1]);
+          const body = selectorBody(named[1]);
           if (!body)
             throw new PbError('E_INPUT', `unknown named selector @${named[1]}`, {
               candidates: [...selectors.keys()].map((k) => `@${k}`),

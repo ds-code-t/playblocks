@@ -99,6 +99,6 @@ export {
   resolveDeep,
   t,
 } from './template/index.ts';
-export { explainText, registerSelector, select, setImageThreshold } from './select/index.ts';
+export { explainText, registerSelector, select, selector, setImageThreshold } from './select/index.ts';
 export { entity, recordError, recordEvent } from './records/index.ts';
 export { PbError } from './registry/index.ts';

@@ -9,6 +9,7 @@ export {
   imageThreshold,
   namedSelectors,
   registerSelector,
+  selector,
   type Result,
   type SelectOptions,
   type Stage,

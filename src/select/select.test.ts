@@ -143,3 +143,13 @@ test('apostrophes inside words are not quotes; "(//a)[2]" is one operand', () =>
   assert.deepEqual(parseQuery("text='a OR b'"), { op: 'operand', src: "text='a OR b'" });
   assert.deepEqual(parseQuery('(//li)[2]'), { op: 'operand', src: '(//li)[2]' });
 });
+
+test('a named selector as a small flow: worked out each time it is used, never cached (2026-12-04)', async () => {
+  const { namedSelectors, selector } = await import('./eval.ts');
+  let n = 0;
+  selector('flow.pick', () => (++n % 2 ? 'role=button' : 'role=link'));
+  assert.equal(namedSelectors()['flow.pick'], 'role=button');
+  assert.equal(namedSelectors()['flow.pick'], 'role=link');
+  selector('flow.empty', () => '');
+  assert.equal(namedSelectors()['flow.empty'], '', 'listed, without a query');
+});
