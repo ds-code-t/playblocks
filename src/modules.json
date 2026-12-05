@@ -43,7 +43,7 @@
   },
   "record-tools": {
     "side": "workbench",
-    "deps": ["registry", "records", "config", "template"]
+    "deps": ["registry", "records", "config"]
   },
   "calls": {
     "side": "library",
@@ -74,11 +74,9 @@
       "driver",
       "driver-browser",
       "snapshot",
-      "driver-windows",
       "dashboard",
       "record-tools",
       "steps",
-      "describe",
       "select",
       "watch"
     ]
@@ -93,11 +91,11 @@
   },
   "driver-mac": {
     "side": "library",
-    "deps": ["registry", "driver-windows"]
+    "deps": ["driver-windows"]
   },
   "driver-linux": {
     "side": "library",
-    "deps": ["registry", "driver-windows"]
+    "deps": ["driver-windows"]
   },
   "dashboard": {
     "side": "workbench",
@@ -133,7 +131,7 @@
   },
   "watch": {
     "side": "library",
-    "deps": ["registry", "driver"]
+    "deps": ["driver"]
   },
   "sandbox": {
     "side": "workbench",

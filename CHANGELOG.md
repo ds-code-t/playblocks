@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Project review: modules no longer declare dependencies they do not use (`record-tools` on `template`, `agent` on `driver-windows` and `describe`, the Mac and Linux drivers and `watch` on `registry`), so the boundary check holds them to what they really need.
 - Project review: six exported helpers that nothing called (`currentCapture`, `dropCapture`, `captureStats`, `describeKeys`, `resetApps`, `sandboxSize`) are removed.
 - The one condition block (Dan, 2026-12-05): the Workbench's if block has a dropdown (if, try, verify). Try and verify ask whether the steps in their "when these work" slot work; the steps inside run on yes, else on no. Code: `if (await attempt('title', async () => { ... })) { ... }` and `if (await verify(...))`, read back into the same block. New in the package: `attempt(title, fn)`, true when the steps work, false with the failure on the record.
 - Windows trial switch `PLAYBLOCKS_DPI_AWARE=1`: the desktop helper runs per-monitor DPI aware, to test whether the window picture and the boxes disagree on a scaled screen (the Casita retest's `paint~` matched 7 to 10 buttons instead of one). Off by default until a scaled-screen run confirms it.
