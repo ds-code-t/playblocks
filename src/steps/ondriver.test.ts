@@ -31,3 +31,34 @@ test('a cover that does not go away: the fix is not the reveal that just failed'
   );
   assert.ok(done.length >= 1);
 });
+
+test('a reduced desktop tree: the step looks at the pixels before failing (C6)', async () => {
+  const { encodePng } = await import('../select/index.ts');
+  const reduced = JSON.parse(
+    readFileSync(join(import.meta.dirname, '..', 'snapshot', 'corpus', 'desktop-notepad.uia.json'), 'utf8'),
+  );
+  const { uiaToMarkup } = await import('../driver-windows/index.ts');
+  const c = uiaToMarkup(reduced.states[0]);
+  const flat = { width: 4, height: 4, data: new Uint8Array(64).fill(255) };
+  const busy = {
+    width: 4,
+    height: 4,
+    data: new Uint8Array(64).map((_, i) => (i % 4 === 3 || i % 8 >= 4 ? 255 : 0)),
+  };
+  for (const [img, said] of [
+    [flat, /one flat colour too/],
+    [busy, /shows content the tree does not/],
+  ] as const) {
+    const driver = {
+      kind: 'desktop',
+      snapshot: async () => ({ v: 1, kind: 'desktop', viewport: c.viewport, html: c.html }),
+      screenshot: async () => encodePng(img as never),
+      act: async () => {},
+    } as unknown as Driver;
+    await assert.rejects(runOnDriver(driverHost(driver), 'click the "File" Menu item'), (e: Error) => {
+      assert.match(e.message, /looks reduced/);
+      assert.match(e.message, said);
+      return true;
+    });
+  }
+});

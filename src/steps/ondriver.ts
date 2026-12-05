@@ -141,8 +141,25 @@ export async function locateOn(
     const n = selectOne(snapshotBackend(snap, { mode, screenshot: shot, cwd: h.cwd }), target);
     return { snap, node: n };
   }
-  const match = queryOne(snap, target, { mode });
-  return { snap, node: snap.node(match.ref) };
+  try {
+    const match = queryOne(snap, target, { mode });
+    return { snap, node: snap.node(match.ref) };
+  } catch (e) {
+    // A reduced tree (C3, C6): look at the window's pixels before failing, and say what they show.
+    if ((e as PbError).code !== 'E_NOT_FOUND' || !snap.reduced) throw e;
+    const seen = await windowPixels(h).catch(() => undefined);
+    if (seen) (e as PbError).message += `; ${seen}`;
+    throw e;
+  }
+}
+
+/** What a desktop window's picture shows, in a few words, when its tree is reduced. */
+async function windowPixels(h: DriverHost): Promise<string> {
+  const { decodePng, spread } = await import('../select/index.ts');
+  const s = spread(decodePng(await h.driver.screenshot()));
+  return s < 2
+    ? "the window's picture is one flat colour too: nothing is drawn (a locked or minimized desktop?)"
+    : "the window's picture shows content the tree does not: text from the picture needs the OCR plugin";
 }
 
 /**

@@ -17,5 +17,15 @@ export {
   selectOne,
   setImageThreshold,
 } from './eval.ts';
-export { crop, decodePng, grey, type Image, paintShare, ssim } from './pixels.ts';
+export {
+  crop,
+  decodePng,
+  encodePng,
+  grey,
+  type Image,
+  paintShare,
+  pixelsAgree,
+  spread,
+  ssim,
+} from './pixels.ts';
 export { formatQuery, isSimple, type Node, parseQuery, tokenize } from './parse.ts';

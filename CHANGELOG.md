@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Composite rebuild, step C6 (first part): when a desktop step finds nothing in a reduced tree, it looks at the window's picture and says what it shows (one flat colour: nothing drawn, a locked or minimized desktop; content: text the tree lacks, for the OCR plugin). `pixelsAgree` and `spread` (`playblocks/select`) tell a blank crop from a drawn one; `encodePng` is public.
 - Desktop helpers say where they stopped short: a list over 2,000 (Windows) or 500 (Linux) children, a tree deeper than 40 levels or over the node budget, and a Linux value over 2,000 characters are marked `cut` on the node (`cut:children`, `cut:value` in the full outline) instead of ending silently.
 - Composite rebuild, step C5 (Windows): the desktop helper fetches the whole window tree with one UI Automation cache request instead of about 15 calls per element, and falls back to the walk if the request fails (`PLAYBLOCKS_UIA_CACHE=0` forces the walk). The snapshot's source report says which ran.
 - Composite rebuild, step C9: finding an element again scores candidates (role, name, text, ids, native path, position, size, section, structure, on screen) after exact unique ids, and wins only by a clear margin; a near tie is an error that names both. On the corpus's changed copies: 204 of 204 right, where first hit had 7 wrong (gedit's hidden duplicate buttons, a moved "Twice" button). `replay` reports `strategy: 'scored'` with `score` and `margin`.

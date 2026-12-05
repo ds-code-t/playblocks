@@ -1,6 +1,6 @@
 // Pixels for picture operands: decode PNG (no dependency; node:zlib inflates), crop, scale,
 // compare with structural similarity (SSIM), and measure how much of a crop is one colour.
-import { inflateSync } from 'node:zlib';
+import { deflateSync, inflateSync } from 'node:zlib';
 import { PbError } from '../registry/index.ts';
 
 /** An RGBA image, 8 bits per channel. */
@@ -230,4 +230,64 @@ export function paintShare(
     seen++;
   }
   return hit / seen;
+}
+
+/** How much a picture varies: the standard deviation of its grey levels (0 = one flat colour). */
+export function spread(img: Image): number {
+  const g = grey(img);
+  if (!g.length) return 0;
+  let sum = 0;
+  for (const v of g) sum += v;
+  const mean = sum / g.length;
+  let sq = 0;
+  for (const v of g) sq += (v - mean) * (v - mean);
+  return Math.sqrt(sq / g.length);
+}
+
+/**
+ * Do the pixels agree with what the tree says is there (composite rebuild C6)? "blank" when a node
+ * that claims text or a name shows one flat colour (nothing drawn: a locked desktop, a window not
+ * painted yet), "agree" otherwise. Text against text needs OCR, a plugin (C10).
+ */
+export function pixelsAgree(img: Image, claimsText: boolean): { verdict: 'agree' | 'blank'; spread: number } {
+  const s = Math.round(spread(img) * 10) / 10;
+  return { verdict: claimsText && s < 2 ? 'blank' : 'agree', spread: s };
+}
+
+const crcTable = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+const crc = (b: Uint8Array) => {
+  let c = 0xffffffff;
+  for (const x of b) c = crcTable[(c ^ x) & 255] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+};
+/** A minimal RGBA PNG encoder (fixtures, crops kept with a snapshot). */
+export function encodePng(img: Image): Buffer {
+  const chunk = (type: string, body: Uint8Array) => {
+    const b = Buffer.alloc(12 + body.length);
+    b.writeUInt32BE(body.length, 0);
+    b.write(type, 4, 'ascii');
+    Buffer.from(body).copy(b, 8);
+    b.writeUInt32BE(crc(b.subarray(4, 8 + body.length)), 8 + body.length);
+    return b;
+  };
+  const hdr = Buffer.alloc(13);
+  hdr.writeUInt32BE(img.width, 0);
+  hdr.writeUInt32BE(img.height, 4);
+  hdr.set([8, 6, 0, 0, 0], 8);
+  const raw = Buffer.alloc((img.width * 4 + 1) * img.height);
+  for (let y = 0; y < img.height; y++)
+    Buffer.from(img.data.subarray(y * img.width * 4, (y + 1) * img.width * 4)).copy(
+      raw,
+      y * (img.width * 4 + 1) + 1,
+    );
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', hdr),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', new Uint8Array()),
+  ]);
 }

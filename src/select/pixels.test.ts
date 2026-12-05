@@ -2,48 +2,10 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { deflateSync } from 'node:zlib';
 import { pictureTransform, Snapshot, snapshotBackend } from '../snapshot/index.ts';
-import { crop, decodePng, type Image, registerSelector, select, ssim } from './index.ts';
+import { crop, decodePng, encodePng, type Image, registerSelector, select, ssim } from './index.ts';
 import { tempDir } from '../../scripts/testkit.ts';
 
-const crcTable = Array.from({ length: 256 }, (_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c >>> 0;
-});
-const crc = (b: Uint8Array) => {
-  let c = 0xffffffff;
-  for (const x of b) c = crcTable[(c ^ x) & 255] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-};
-/** A minimal RGBA PNG encoder for fixtures. */
-function encodePng(img: Image): Buffer {
-  const chunk = (type: string, body: Uint8Array) => {
-    const b = Buffer.alloc(12 + body.length);
-    b.writeUInt32BE(body.length, 0);
-    b.write(type, 4, 'ascii');
-    Buffer.from(body).copy(b, 8);
-    b.writeUInt32BE(crc(b.subarray(4, 8 + body.length)), 8 + body.length);
-    return b;
-  };
-  const hdr = Buffer.alloc(13);
-  hdr.writeUInt32BE(img.width, 0);
-  hdr.writeUInt32BE(img.height, 4);
-  hdr.set([8, 6, 0, 0, 0], 8);
-  const raw = Buffer.alloc((img.width * 4 + 1) * img.height);
-  for (let y = 0; y < img.height; y++)
-    Buffer.from(img.data.subarray(y * img.width * 4, (y + 1) * img.width * 4)).copy(
-      raw,
-      y * (img.width * 4 + 1) + 1,
-    );
-  return Buffer.concat([
-    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    chunk('IHDR', hdr),
-    chunk('IDAT', deflateSync(raw)),
-    chunk('IEND', new Uint8Array()),
-  ]);
-}
 const blank = (w: number, h: number, rgb = [255, 255, 255]): Image => {
   const data = new Uint8Array(w * h * 4);
   for (let i = 0; i < w * h; i++) data.set([...rgb, 255], i * 4);
