@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Service health checks send read-only calls without values, their templates as written, since the probe only asks whether the service answers.
 - Windows: a document control's children (its scroll bars, now that the client-side providers load) are written after it, not inside it, so they no longer become its typed text.
 - Unfilled templates (Dan, 2026-12-05, locked): a missing reference inside text now stays as written (`Hi {{name}}`, was `Hi `), and where text leaves PlayBlocks (typed, filled, selected, navigated to, sent in a service call) a template still unfilled fails the step and is named. Only templates from the step's own parse count; braces that arrive inside a value are left alone. The `unresolved` setting (`error`, `allow`) switches the check off per block.
 - `every` and `all` need at least one element (judgment call from `docs/research/zero-matches.md` and Grok's answer): `ensure every Checkbox is checked` no longer passes on a page with none (or one that has not drawn them yet), and `click every Button` with none is an error, as `repeat for every` already was. The error says how to write "none is fine" with `no`.
