@@ -1052,7 +1052,7 @@
     let action = e.action;
     if (!action && e.sentence && !e.text) {
       try {
-        const [r] = await call('parse', { sentence: e.sentence });
+        const [r] = await call('parse', { sentence: e.sentence, raw: true });
         if (r.actions.length === 1) action = r.actions[0];
       } catch {}
     }

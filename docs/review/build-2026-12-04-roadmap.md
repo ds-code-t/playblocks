@@ -40,3 +40,8 @@ regression once at the end.
 - **Built-in shortcuts**: Select all, Copy, Cut, Paste, Undo, Redo, Save, Find, Reload, New tab,
   Close tab, Next tab, Previous tab. `defineShortcut` (public API) adds a project's own; in the
   next steps of this build shortcuts become data in the master block.
+- **Node's compile cache removed again.** Two Windows CI runs with it: the whole demo took 127 s and
+  130 s (90 to 96 s before) and a nested run's end grew from 2 s to 6 to 11 s, while its start
+  shrank. Saving the cache at exit costs Windows more than it saves; the lighter import stays.
+- **The Workbench's picker** asks `parse` for the raw shape (`raw: true`), since the default reply
+  is now the readable one; CI caught it (`builder.e2e.ts`).
