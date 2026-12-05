@@ -263,6 +263,24 @@ Each node records an ordered list of ways to find it again. Replay stops at the 
 
 Dropped from pickleball: dual v1/v2 schema support, multiple coordinate-space fields (one box plus an image scale is enough), the Java XPath and CSS engines, and a built-in OCR runtime.
 
+### The rebuild (Dan, 2026-12-05, locked)
+
+Build order and steps in `docs/plan.md`, "Composite rebuild". The decisions:
+
+- Layers stay separate and are joined explicitly: native ids, one recorded frame of reference per snapshot (viewport, scroll, pixel ratio, window origin, monitor scale, capture times), nested frames as offset and scale to their parent, and explicit orders (paint order, reading order).
+- Drivers emit source records; one merge engine in `src/snapshot` merges them, runs classifiers once, and writes provenance (`from`, `suspect` with a numeric residual, `cut`, `sources[]` with timing and budgets).
+- Source precedence lives in one per-field policy table. A disagreement is kept as alternatives with their sources in full view and run records, and as a short reason in human view. Sources derived from each other do not confirm each other.
+- Structure owns the nodes. Pixels and OCR fill holes and cross-check; they never rebuild hierarchy.
+- A node found only by pixels or OCR counts as found in human mode, marked `from: pixels`, acted on by position with a hit test and a fresh look afterwards.
+- A reduced snapshot tries pixels and OCR first, then fails with the named reason.
+- "Pixels agree" is part of human-mode visibility, computed lazily for nodes a step acts on or checks.
+- The frozen page, screen blocks, picture queries, masked screenshots, the closed-root and canvas-text stand-ins, the tense change log, the watch stream and the human view are views or exports of one capture.
+- Finding an element again changes from first hit to scoring: exact unique stable hits first, then a weighted score with a margin and tracking states (supersedes the list below once built).
+- OCR is a plugin, OS engines first. Embedded web content in launched Electron and WebView2 apps is grafted in through a local DevTools port.
+- Provenance shows in agent and full views and as colours in the Workbench overlay, not in the default human view.
+- Test authors get an override layer for bad trees, as data files next to `*.selectors.yaml`.
+- Licences: BlueOak-1.0.0 stays allowed as AGENTS.md says; caches are still hand-written to keep dependencies few.
+
 ### Relationship to finished tests
 
 Finished Playwright tests use Playwright's own locators for speed. The snapshot engine powers agents, the Workbench, desktop steps, the `reveal` behavior, and snapshots stored in run records.
