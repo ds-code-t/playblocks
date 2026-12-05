@@ -33,3 +33,30 @@ test('had value: what a field held at some moment, now included', async () => {
   await pb('ensure the "Full name" Textbox had value "Bo"');
   await pb('ensure the "Full name" Textbox did not have value "Cy" in the last 10 seconds');
 });
+
+test('a secret field keeps no past values, and the log is not on the page (R12-1)', async ({ page }) => {
+  await pb('enter "hunter2-r12" into the "Password" Textbox');
+  // Now included, the field still holds it; once cleared, nothing in the past does.
+  await pb('ensure the "Password" Textbox had value "hunter2-r12"');
+  await pb('clear the "Password" Textbox');
+  await expect(pb('ensure the "Password" Textbox had value "hunter2-r12" in the last 10 seconds')).rejects.toThrow();
+  // Nothing a page script can read: no global, no value anywhere on the window.
+  const found = await page.evaluate(() => {
+    const w = window as unknown as Record<string | symbol, unknown>;
+    const plain = Object.getOwnPropertyNames(w).some((k) => {
+      try {
+        const v = w[k];
+        return typeof v === 'object' && v !== null && !(v instanceof Node) && (JSON.stringify(v)?.includes('hunter2') ?? false);
+      } catch {
+        return false;
+      }
+    });
+    // PlayBlocks' reader sits under a symbol and gives nothing without its token.
+    const bySymbol = Object.getOwnPropertySymbols(w).some((k) => {
+      const v = w[k];
+      return typeof v === 'function' && JSON.stringify((v as (t: string) => unknown)('guess')).includes('hunter2');
+    });
+    return plain || bySymbol;
+  });
+  expect(found).toBe(false);
+});

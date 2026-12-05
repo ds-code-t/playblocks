@@ -12,7 +12,7 @@
 // lock on the machine, exclusive, held for the whole test; "at most 5 browsers on this VDI" is a
 // lock on the machine with 5 slots; a weak QA portal is a lock on its host.
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test as base } from '@playwright/test';
@@ -90,7 +90,58 @@ function holders(dir: string): { file: string; h: Holder }[] {
 
 const lastHere = new Map<string, number>();
 
+/**
+ * The pool's last entry (R12-4a): 0 when there is none yet; undefined when the file is there but
+ * could not be read this instant (a transient lock on Windows, a write in progress): the caller
+ * waits and tries again rather than skipping the gap.
+ */
+function lastEntry(dir: string): number | undefined {
+  try {
+    const n = Number(readFileSync(join(dir, 'last'), 'utf8'));
+    return Number.isFinite(n) && n > 0 ? n : undefined;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'ENOENT' ? 0 : undefined;
+  }
+}
+
+/** Write a file whole or not at all (a temp file renamed over it). */
+function writeAtomic(file: string, text: string): void {
+  const tmp = `${file}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`;
+  writeFileSync(tmp, text);
+  try {
+    renameSync(tmp, file);
+  } catch (e) {
+    rmSync(tmp, { force: true });
+    throw e;
+  }
+}
+
+// Pools nobody has used for a while are removed (R12-5): checked at most once a minute.
+const POOL_IDLE_MS = 10 * 60_000;
+let swept = 0;
+function sweepPools(): void {
+  if (Date.now() - swept < 60_000) return;
+  swept = Date.now();
+  let names: string[];
+  try {
+    names = readdirSync(lockDir());
+  } catch {
+    return;
+  }
+  for (const n of names) {
+    const d = join(lockDir(), n);
+    try {
+      const files = readdirSync(d);
+      if (files.some((f) => f.endsWith('.hold') || f === '.mutex')) continue;
+      const newest = Math.max(statSync(d).mtimeMs, ...files.map((f) => statSync(join(d, f)).mtimeMs));
+      if (Date.now() - newest > POOL_IDLE_MS) rmSync(d, { recursive: true, force: true });
+    } catch {}
+  }
+}
+
 export interface Held {
+  /** When this holder entered the pool (the moment the gap is kept from). */
+  readonly enteredAt: number;
   release(): void;
 }
 
@@ -102,12 +153,17 @@ export async function acquire(o: LockOptions): Promise<Held> {
   if (weight > slots)
     throw new PbError('E_INPUT', `a lock with ${slots} slot(s) cannot take a weight of ${weight}`);
   const dir = poolDir(o.key);
-  mkdirSync(dir, { recursive: true });
+  sweepPools();
   const me = join(dir, `${randomUUID()}.hold`);
   const start = Date.now();
   const maxWait = o.maxWait ?? 600_000;
   let waited = false;
+  let enteredAt = 0;
   for (;;) {
+    // The pool may have been removed while we waited (its last holder left): make it again.
+    mkdirSync(dir, { recursive: true });
+    // How long to wait before looking again: until the gap ends, when that is what holds us back.
+    let wake = 0;
     const got = mutex(dir, () => {
       const list = holders(dir);
       const used = list.reduce((n, x) => n + x.h.weight, 0);
@@ -115,19 +171,29 @@ export async function acquire(o: LockOptions): Promise<Held> {
       let gap = o.gap ?? 0;
       if (o.slowDown && used > o.slowDown.inUse) gap = Math.max(gap, o.slowDown.gap);
       if (gap) {
-        // The last entry: from the pool's file (every process), and this process's own memory, in
-        // case the file could not be read at that instant (seen on Windows).
-        let last = lastHere.get(dir) ?? 0;
-        try {
-          last = Math.max(last, Number(readFileSync(join(dir, 'last'), 'utf8')) || 0);
-        } catch {}
-        if (Date.now() - last < gap) return false;
+        // The last entry: from the pool's file (every process), and this process's own memory.
+        const fromFile = lastEntry(dir);
+        if (fromFile === undefined) return false;
+        const last = Math.max(lastHere.get(dir) ?? 0, fromFile);
+        const left = last + gap - Date.now();
+        if (left > 0) {
+          wake = left;
+          return false;
+        }
       }
       const h: Holder = { weight, key: o.key, host: hostname(), pid: process.pid, at: Date.now() };
       writeFileSync(me, JSON.stringify(h));
-      const now = Date.now();
-      lastHere.set(dir, now);
-      writeFileSync(join(dir, 'last'), String(now));
+      // The entry is stamped once, here: the gap is kept between entries (R12-3), and the holder is
+      // told when it entered. A failure after the hold was written takes the hold back (R12-4b).
+      try {
+        const now = Date.now();
+        writeAtomic(join(dir, 'last'), String(now));
+        lastHere.set(dir, now);
+        enteredAt = now;
+      } catch (e) {
+        rmSync(me, { force: true });
+        throw e;
+      }
       return true;
     });
     if (got) break;
@@ -143,7 +209,9 @@ export async function acquire(o: LockOptions): Promise<Held> {
           fix: 'fewer workers, more slots, or a shorter hold',
         },
       );
-    await new Promise((r) => setTimeout(r, 50 + Math.random() * 50));
+    // Woken when the gap ends (a few ms spread, so waiters in other processes do not collide);
+    // otherwise looked at again soon, for a slot to free.
+    await new Promise((r) => setTimeout(r, wake ? wake + Math.random() * 5 : 20 + Math.random() * 30));
   }
   recordEvent({ type: 'lock', key: o.key, status: 'held', waitedMs: Date.now() - start });
   // Keep the holder alive while it holds (a crashed worker's slot frees itself).
@@ -155,21 +223,31 @@ export async function acquire(o: LockOptions): Promise<Held> {
   beat.unref?.();
   let done = false;
   return {
+    enteredAt,
     release() {
       if (done) return;
       done = true;
       clearInterval(beat);
       rmSync(me, { force: true });
+      // The last one out removes the pool (R12-5), unless a gap still has to be kept from its
+      // last entry (then it goes with the next sweep).
+      if (!o.gap && !o.slowDown)
+        mutex(dir, () => {
+          if (!holders(dir).length) rmSync(dir, { recursive: true, force: true });
+        });
       recordEvent({ type: 'lock', key: o.key, status: 'released' });
     },
   };
 }
 
-/** The lock block: hold the lock while fn runs. */
-export async function lock<T>(o: LockOptions, fn: () => T | Promise<T>): Promise<T> {
+/** The lock block: hold the lock while fn runs; fn is told when it entered. */
+export async function lock<T>(
+  o: LockOptions,
+  fn: (entry: { enteredAt: number }) => T | Promise<T>,
+): Promise<T> {
   const held = await acquire(o);
   try {
-    return await fn();
+    return await fn({ enteredAt: held.enteredAt });
   } finally {
     held.release();
   }

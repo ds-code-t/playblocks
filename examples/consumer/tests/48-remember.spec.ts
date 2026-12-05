@@ -49,5 +49,8 @@ test('the value map: each saved value with its fixed id, when and where it was s
   expect(ticket.test).toBe('the value map: each saved value with its fixed id, when and where it was saved, and its attributes');
   expect(Date.parse(ticket.at)).toBeGreaterThan(0);
   expect(pin.value).toBe('******');
+  // Where it was saved from is the sentence, with the secret masked in it too (R12-7).
+  expect(pin.from).not.toContain('s3cr3t-value');
+  expect(JSON.stringify(valueMap())).not.toContain('s3cr3t-value');
   expect(pin.attrs).toEqual(['masked in logs', 'masked in screenshots']);
 });

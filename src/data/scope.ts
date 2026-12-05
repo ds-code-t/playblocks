@@ -32,6 +32,12 @@ export function nextValueId(): string {
 
 /** Set by context.ts: the step or flow a save is made from, and the current test's title. */
 let savingFrom: () => { from: string; test?: string } = () => ({ from: '' });
+// Where a value was saved from is a sentence, which may hold a secret typed into it (R12-7): the
+// template module hands in its masking, which data cannot import.
+let maskFrom: (s: string) => string = (s) => s;
+export function useFromMask(fn: (s: string) => string): void {
+  maskFrom = fn;
+}
 export function useSavingFrom(fn: () => { from: string; test?: string }): void {
   savingFrom = fn;
 }
@@ -163,7 +169,7 @@ export class Scope {
     this.meta.set(key, {
       id: had?.id ?? nextValueId(),
       at: new Date().toISOString(),
-      from: by.from,
+      from: maskFrom(by.from),
       ...(by.test ? { test: by.test } : {}),
       attrs: had?.attrs ?? [],
     });

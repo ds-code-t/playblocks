@@ -222,3 +222,20 @@ test('masking settings: maskScreenshots on by default; maskShortValues masks sho
     assert.throws(() => settings({ maskScreenshots: 'yes' as never }), /true or false/);
   });
 });
+
+test('a mistyped PLAYBLOCKS_ variable is named, with the closest known one (R12-9)', async () => {
+  const { unknownEnv } = await import('./settings.ts');
+  assert.deepEqual(
+    unknownEnv({
+      PLAYBLOCKS_PHRASE_PAUS: '1',
+      PLAYBLOCKS_DIALOG_WAIT: '5000',
+      PLAYBLOCKS_LOCK_DIR: '/x',
+      PLAYBLOCKS_SECRET_API_KEY: 'k',
+      PLAYBLOCKS_WHATEVER_ELSE: '1',
+    }),
+    [
+      { name: 'PLAYBLOCKS_PHRASE_PAUS', didYouMean: 'PLAYBLOCKS_PHRASE_PAUSE' },
+      { name: 'PLAYBLOCKS_WHATEVER_ELSE' },
+    ],
+  );
+});

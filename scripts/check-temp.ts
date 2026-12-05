@@ -5,8 +5,19 @@
 import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const ours = () => new Set(readdirSync(tmpdir()).filter((n) => n.startsWith('pb-')));
+// Lock pools (R12-5): a pool goes when its last holder leaves, or, with a gap to keep, after ten
+// idle minutes; new ones left behind are reported (not failed: a gap pool may wait its ten minutes).
+const pools = () => {
+  try {
+    return new Set(readdirSync(join(tmpdir(), 'playblocks-locks')));
+  } catch {
+    return new Set<string>();
+  }
+};
+const poolsBefore = pools();
 const at = process.argv.indexOf('--');
 const [cmd, ...args] = process.argv.slice(at + 1);
 if (at < 0 || !cmd) {
@@ -16,6 +27,11 @@ if (at < 0 || !cmd) {
 const before = ours();
 const r = spawnSync(cmd === 'node' ? process.execPath : cmd, args, { stdio: 'inherit' });
 const left = [...ours()].filter((n) => !before.has(n)).sort();
+const leftPools = [...pools()].filter((n) => !poolsBefore.has(n));
+if (leftPools.length)
+  console.error(
+    `note: ${leftPools.length} lock pool(s) left in ${join(tmpdir(), 'playblocks-locks')} (removed after ten idle minutes): ${leftPools.join(', ')}`,
+  );
 if (left.length) {
   console.error(`${left.length} temp folder(s) left by the tests in ${tmpdir()}:`);
   for (const n of left) console.error(`  ${n}`);

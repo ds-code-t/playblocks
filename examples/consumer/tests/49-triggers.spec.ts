@@ -12,10 +12,14 @@ test('a page-load trigger fires where the page loaded; once means once', async (
     },
   });
   const before = trackedValues('load').length;
-  await pb('navigate to the "Kitchen" Page');
-  await pb('navigate to the "Kitchen" Page');
-  await pb('navigate to the "Kitchen" Page');
-  expect(trackedValues('load').length - before).toBeGreaterThanOrEqual(2);
+  // Each load counts, the first included (R12-2): 1, 2, 3.
+  const seen: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    await pb('navigate to the "Kitchen" Page');
+    seen.push(trackedValues('load').length - before);
+    if (i === 0) expect(trackedValues('first load').length).toBe(1);
+  }
+  expect(seen).toEqual([1, 2, 3]);
   expect(trackedValues('first load').length).toBe(1);
 });
 

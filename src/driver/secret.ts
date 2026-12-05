@@ -10,6 +10,7 @@ export interface FieldLike {
   /** A form field's <label> elements. */
   labels?: ArrayLike<{ textContent: string | null }> | null;
   ownerDocument?: { getElementById(id: string): { textContent: string | null } | null } | null;
+  getRootNode?(): unknown;
 }
 
 export const isSecretField = (el: FieldLike | null | undefined): boolean => {
@@ -26,17 +27,25 @@ export const isSecretField = (el: FieldLike | null | undefined): boolean => {
   const texts = ['name', 'aria-label', 'placeholder', 'title'].map((n) => el.getAttribute(n) || '');
   for (const l of Array.from(el.labels || [])) texts.push((l as any).textContent || '');
   for (const id of (el.getAttribute('aria-labelledby') || '').split(/\s+/))
-    if (id) texts.push(el.ownerDocument?.getElementById(id)?.textContent || '');
+    if (id)
+      texts.push(
+        (el.getRootNode?.() as any)?.getElementById?.(id)?.textContent ??
+          el.ownerDocument?.getElementById(id)?.textContent ??
+          '',
+      );
   const split = (s: string) =>
     s
       .replace(/([a-z])([A-Z])/g, '$1 $2')
       .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
       .replace(/([a-zA-Z])(?=\d)|(\d)(?=[a-zA-Z])/g, '$1$2 ');
-  const words = ` ${split([...texts, el.id || ''].join(' '))
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean)
-    .join(' ')} `;
+  // Each source on its own (R11-1): a word never runs into the next source's first word, so a
+  // name "otp" and a placeholder "Type the code" do not read as "otp type".
+  const wordsOf = (t: string) =>
+    ` ${split(t)
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean)
+      .join(' ')} `;
   const list =
     'password|passwd|pwd|passcode|passphrase|otp|totp|hotp|mfa|2 fa|two fa|two factor|authenticator|pin|' +
     'cvv|cvc|csc|ssn|social security|security code|verification code|sms code|auth code|one time|' +
@@ -44,5 +53,6 @@ export const isSecretField = (el: FieldLike | null | undefined): boolean => {
     'api token|auth token|access token|refresh token|bearer|secret|credentials?';
   // A word that only names something about the secret is not one: secret santa, the security
   // question, an API key's name, a password hint (round 10).
-  return new RegExp(` (${list})(?! (?:name|label|hint|question|santa|type)(?: |$)) `).test(words);
+  const re = new RegExp(` (${list})(?! (?:name|label|hint|question|santa|type) ) `);
+  return [...texts, el.id || ''].some((t) => re.test(wordsOf(t)));
 };

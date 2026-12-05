@@ -34,7 +34,7 @@ export {
 export { type DataFixtures, expect, test } from './fixture.ts';
 export { type DataHandle, data, runData } from './handle.ts';
 export { isMissing, type PathPart, parsePath, walk } from './path.ts';
-export { onSave, Scope, type ScopeKind, type ValueMeta } from './scope.ts';
+export { onSave, Scope, type ScopeKind, useFromMask, type ValueMeta } from './scope.ts';
 export { yaml } from './yaml.ts';
 export {
   catalog,

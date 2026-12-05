@@ -71,3 +71,51 @@ test('a page with classic scrollbars reveals a far element by scrolling, not by 
     await browser.close();
   }
 });
+
+test('closed shadow roots through DevTools, and text drawn on a canvas, in the snapshot', async () => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  try {
+    const page = await browser.newPage();
+    const { canvasTextRecorder } = await import('../steps/index.ts');
+    await page.addInitScript(canvasTextRecorder);
+    await page.route('http://pb.test/**', (r) =>
+      r.fulfill({
+        contentType: 'text/html',
+        body: `<div id="h"></div><canvas id="c" width="200" height="50"></canvas><script>
+          const r = document.getElementById('h').attachShadow({ mode: 'closed' });
+          r.innerHTML = '<button>Inside</button><div id="d"></div><iframe srcdoc="<button>In frame</button>"></iframe>';
+          r.getElementById('d').attachShadow({ mode: 'closed' }).innerHTML = '<a href="#x">Deeper</a>';
+          const g = document.getElementById('c').getContext('2d');
+          g.font = '20px sans-serif';
+          g.fillText('Total 42', 10, 30);
+          g.fillText('Gone soon', 110, 30);
+          g.clearRect(100, 0, 100, 50);
+        </script>`,
+      }),
+    );
+    await page.goto('http://pb.test/');
+    const d = new BrowserDriver(page);
+    const file = await d.snapshot();
+    const snap = new Snapshot(file);
+    // Inside closed roots (one inside another), marked; a frame in a closed root is stitched.
+    assert.match(file.html, /<button data-pb-id="n\d+" data-pb-closed="1"[^>]*>Inside<\/button>/);
+    assert.match(file.html, /<a data-pb-id="n\d+" data-pb-closed="1" href="#x"[^>]*>Deeper<\/a>/);
+    assert.match(file.html, /<button data-pb-id="f1n\d+"[^>]*>In frame<\/button>/);
+    const b = queryOne(snap, 'the "Inside" Button');
+    await d.act(b.ref, { name: 'click' });
+    // Canvas text with a box inside the canvas; cleared text is gone.
+    const t =
+      /<pb-canvas-text data-pb-id="([^"]+)" data-pb-canvas="[^"]+" data-pb-box="([^"]+)">Total 42</.exec(
+        file.html,
+      );
+    assert.ok(t, file.html.slice(0, 600));
+    const [x, y, w, h] = t[2]!.split(',').map(Number);
+    assert.ok(x! >= 8 && y! > 0 && w! > 40 && h! > 5, t[2]);
+    assert.doesNotMatch(file.html, /Gone soon/);
+  } finally {
+    await browser.close();
+  }
+});

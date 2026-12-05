@@ -131,6 +131,7 @@ import {
 } from './tense.ts';
 import {
   fireTriggersAt,
+  notePhraseStart,
   stopIfTold,
   TriggerStop,
   triggersHere,
@@ -1768,6 +1769,18 @@ function lightValue(v: unknown): unknown {
  */
 async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
   const t0 = Date.now();
+  watchLoads(ctx.page);
+  if (!inTrigger.getStore()) {
+    const { triggers } = triggersInForce();
+    const items = Object.values(triggers).filter((t) => t !== 'off');
+    // Before its first phrase a step has no page of its own yet: the test's page is the one.
+    if (items.length)
+      await notePhraseStart(
+        ctx.ti,
+        ctx.page ?? currentPage(),
+        items.some((t) => (t as { on?: string }).on === 'page load'),
+      );
+  }
   // Live reserved objects the step reads are worked out again (within their cache) before each phrase.
   if (ctx.sentence && /\$[A-Z]/.test(ctx.sentence))
     await refreshReserved(ctx.sentence, currentSettings().liveCache);

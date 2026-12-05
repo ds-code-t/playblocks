@@ -156,3 +156,45 @@ test('dashboard build with no runs yet: one fixed folder in .playblocks, its pag
   assert.match(said, /PlayBlocks dashboard: .*index\.html \(no runs yet\)/);
   assert.match(readFileSync(join(import.meta.dirname, 'site', 'app.js'), 'utf8'), /No runs yet/);
 });
+
+test('an index of an older schema is rebuilt whole, with the new tables (SCHEMA_VERSION)', async (t) => {
+  const { SCHEMA_VERSION } = await import('./indexer.ts');
+  const dir = tempDir(t, 'pb-schema-');
+  const results = join(dir, 'results');
+  writeLaunch(
+    results,
+    'L1',
+    Date.now(),
+    [{ title: 'a', status: 'passed', appVersion: ['Portal', '1.2'] }],
+    'abc',
+    {
+      node: '24.1.0',
+      playwright: '1.56.1',
+    },
+  );
+  const file = join(dir, 'index.db');
+  await buildIndex(results, file);
+  const { DatabaseSync } = await import('node:sqlite');
+  // Make it look like an index from before the versions (schema 3, no appversions table).
+  const old = new DatabaseSync(file);
+  old.exec("UPDATE meta SET v = '3' WHERE k = 'schema'; DROP TABLE appversions;");
+  old.close();
+  await updateIndex(results, file);
+  const db = new DatabaseSync(file, { readOnly: true });
+  t.after(() => db.close());
+  assert.equal(
+    (db.prepare("SELECT v FROM meta WHERE k = 'schema'").get() as { v: string }).v,
+    SCHEMA_VERSION,
+  );
+  assert.deepEqual(
+    db
+      .prepare('SELECT app, version FROM appversions')
+      .all()
+      .map((r) => ({ ...r })),
+    [{ app: 'Portal', version: '1.2' }],
+  );
+  assert.equal(
+    (db.prepare('SELECT playwright_v FROM launches').get() as { playwright_v: string }).playwright_v,
+    '1.56.1',
+  );
+});

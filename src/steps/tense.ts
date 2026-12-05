@@ -12,8 +12,10 @@
 // The change log: every page PlayBlocks watches keeps a small log of elements that appeared,
 // changed or went away (a MutationObserver, capped), so a check can ask about the past, even about a
 // toast that showed for a moment between two steps.
+import { randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import type { Description } from '../describe/index.ts';
+import { isSecretField } from '../driver/index.ts';
 
 export type Tense = 'past' | 'new';
 
@@ -26,12 +28,22 @@ export interface ChangeEntry {
   value?: string;
 }
 
-/** Runs in the page: keep a capped log of what appeared, changed or went away. */
-export function changeRecorder(): void {
-  const w = window as unknown as { __pbChanges?: ChangeEntry[]; __pbChangeObs?: MutationObserver };
-  if (w.__pbChangeObs) return;
-  const log: ChangeEntry[] = (w.__pbChanges = []);
+/**
+ * Runs in the page: keep a capped log of what appeared, changed or went away.
+ *
+ * Kept private (R12-1): the log lives in this closure, not on the page's window; the one way in is
+ * a reader under a registered symbol that hands the log only to a caller with this process's
+ * token. Values of secret fields (the one rule PlayBlocks uses everywhere: passwords, card numbers,
+ * one-time codes ...) are never kept: their entries say "[redacted]".
+ */
+export function changeRecorder(o: { key: string; token: string }, isSecret: (el: Element) => boolean): void {
+  const w = window as unknown as Record<symbol, unknown>;
+  const k = Symbol.for(o.key);
+  if (w[k]) return;
+  const log: ChangeEntry[] = [];
+  Object.defineProperty(w, k, { value: (t: string) => (t === o.token ? log.slice() : []) });
   const shown = new WeakMap<Element, string>();
+  let lastEl: Element | undefined;
   const ROLE: Record<string, string> = {
     BUTTON: 'button',
     A: 'link',
@@ -54,10 +66,11 @@ export function changeRecorder(): void {
     if (!(el instanceof HTMLElement) || el.id === 'pb-layer') return;
     // textContent, not innerText: no layout is forced for the log.
     const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
-    const value =
+    const raw =
       'value' in el && typeof (el as HTMLInputElement).value === 'string'
         ? (el as HTMLInputElement).value
         : undefined;
+    const value = raw !== undefined && raw !== '' && isSecret(el) ? '[redacted]' : raw;
     const sig = `${text}|${value ?? ''}`;
     const was = shown.get(el);
     const now = visible(el);
@@ -68,7 +81,11 @@ export function changeRecorder(): void {
         el.getAttribute('aria-label') ||
         (el.getAttribute('aria-labelledby') || '')
           .split(/\s+/)
-          .map((id) => document.getElementById(id)?.textContent ?? '')
+          .map(
+            (id) =>
+              ((el.getRootNode() as Document).getElementById?.(id) ?? document.getElementById(id))
+                ?.textContent ?? '',
+          )
           .join(' ')
           .trim() ||
         [...((el as HTMLInputElement).labels ?? [])]
@@ -83,10 +100,26 @@ export function changeRecorder(): void {
       ...(value !== undefined ? { value } : {}),
     };
     if (now && was === undefined) log.push({ ...entry, kind: 'appear' });
-    else if (now && was !== sig) log.push({ ...entry, kind: 'change' });
-    else if (!now && was !== undefined) log.push({ ...entry, kind: 'hide' });
+    else if (now && was !== sig) {
+      // Typing changes a field once per key: typing on into the same field within a second is one
+      // entry (the latest), so a typed word is not twenty entries and the cap lasts (R12-1). A
+      // value that does not carry on from the last one (cleared, replaced) is its own entry.
+      const last = log[log.length - 1];
+      const typingOn =
+        last?.kind === 'change' &&
+        lastEl === el &&
+        entry.t - last.t < 1000 &&
+        last.value !== undefined &&
+        entry.value !== undefined &&
+        entry.value !== '[redacted]' &&
+        entry.value.startsWith(last.value) &&
+        entry.text === last.text;
+      if (typingOn) log[log.length - 1] = { ...entry, kind: 'change' };
+      else log.push({ ...entry, kind: 'change' });
+    } else if (!now && was !== undefined) log.push({ ...entry, kind: 'hide' });
     if (now) shown.set(el, sig);
     else shown.delete(el);
+    lastEl = el;
     if (log.length > 2000) log.splice(0, log.length - 2000);
   };
   const sweep = (root: Element) => {
@@ -118,7 +151,6 @@ export function changeRecorder(): void {
       queueMicrotask(flush);
     }
   });
-  w.__pbChangeObs = obs;
   const start = () => {
     if (!document.documentElement) return;
     obs.observe(document.documentElement, {
@@ -146,19 +178,33 @@ export function changeRecorder(): void {
 }
 
 const installed = new WeakSet<Page>();
+// This process's key and token for the change log's reader (R12-1).
+const LOG = {
+  key: `playblocks.changes.${randomBytes(6).toString('hex')}`,
+  token: randomBytes(16).toString('hex'),
+};
+const script = () => `(${changeRecorder.toString()})(${JSON.stringify(LOG)}, ${isSecretField.toString()})`;
 
 /** Keep the change log on a page (from its next document on, and on the one it shows now). */
 export async function recordChanges(page: Page | undefined): Promise<void> {
   if (!page || installed.has(page) || typeof page.addInitScript !== 'function') return;
   installed.add(page);
-  await page.addInitScript(changeRecorder).catch(() => undefined);
-  await page.evaluate(changeRecorder).catch(() => undefined);
+  await page.addInitScript({ content: script() }).catch(() => undefined);
+  await page.evaluate(script()).catch(() => undefined);
 }
 
 /** The page's change log since a moment. */
 export async function changesSince(page: Page, since: number): Promise<ChangeEntry[]> {
   const all = await page
-    .evaluate(() => (window as unknown as { __pbChanges?: ChangeEntry[] }).__pbChanges ?? [])
+    .evaluate(
+      ([key, token]) => {
+        const read = (window as unknown as Record<symbol, ((t: string) => ChangeEntry[]) | undefined>)[
+          Symbol.for(key)
+        ];
+        return read ? read(token) : [];
+      },
+      [LOG.key, LOG.token] as const,
+    )
     .catch(() => [] as ChangeEntry[]);
   return all.filter((e) => e.t >= since);
 }

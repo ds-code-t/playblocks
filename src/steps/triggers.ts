@@ -133,7 +133,7 @@ interface State {
   fired: number;
   lastAt: number;
   url?: string;
-  loads?: number;
+  doc?: number;
   print?: string;
 }
 
@@ -146,6 +146,35 @@ const watched = new WeakSet<Page>();
 export function triggerTestStart(ti: TestInfo): void {
   started.set(ti, Date.now());
   states.set(ti, new Map());
+}
+
+// What the page was when the current phrase began (R12-2): a trigger first checked at the end of
+// that phrase takes its baseline from here, so the load or URL change the phrase itself caused
+// counts (the first navigation fires a page-load trigger).
+const phraseStart = new WeakMap<object, { doc?: number; url?: string; noPage?: boolean }>();
+
+/** Which document a page shows: a new one after every load (its time origin). */
+const docOf = (page: Page | undefined): Promise<number | undefined> =>
+  page && !page.isClosed()
+    ? page.evaluate(() => performance.timeOrigin).catch(() => undefined)
+    : Promise.resolve(undefined);
+
+/**
+ * A phrase begins: note the page's address, and which document it shows when a page-load trigger
+ * is in force (one quick page call then; none otherwise).
+ */
+export async function notePhraseStart(
+  ti: TestInfo | undefined,
+  page: Page | undefined,
+  loads: boolean,
+): Promise<void> {
+  if (!ti) return;
+  phraseStart.set(ti, {
+    url: page && !page.isClosed() ? page.url() : undefined,
+    // No page yet: the first page this phrase opens and loads is a load (and a URL change).
+    ...(!page ? { noPage: true, doc: 0, url: '' } : {}),
+    ...(loads && page ? { doc: await docOf(page) } : {}),
+  });
 }
 
 /** Count page loads on a page (cheap: one listener). */
@@ -203,8 +232,12 @@ export async function fireTriggersAt(
   const t0 = started.get(ti) ?? Date.now();
   for (const { name, item } of list) {
     if (['step time', 'test time', 'loop'].includes(item.on)) continue;
-    const s = st.get(name) ?? { fired: 0, lastAt: 0 };
-    st.set(name, s);
+    let s = st.get(name);
+    if (!s) {
+      const base = phraseStart.get(ti);
+      s = { fired: 0, lastAt: 0, ...(base ? { doc: base.doc, url: base.url } : {}) };
+      st.set(name, s);
+    }
     const now = Date.now();
     if (item.delay && now - t0 < item.delay) continue;
     if (item.once && s.fired) continue;
@@ -223,9 +256,11 @@ export async function fireTriggersAt(
         break;
       }
       case 'page load': {
-        const n = kit.page ? (loadCounts.get(kit.page) ?? 0) : 0;
-        holds = s.loads !== undefined && n !== s.loads;
-        s.loads = n;
+        // A new document since the last look is a load (its time origin is new). Read from the
+        // page, not from Playwright's load event, which can arrive after the navigation returns.
+        const d = await docOf(kit.page);
+        holds = s.doc !== undefined && d !== undefined && d !== s.doc;
+        if (d !== undefined) s.doc = d;
         break;
       }
       case 'page change': {

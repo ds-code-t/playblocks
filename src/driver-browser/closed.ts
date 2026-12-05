@@ -66,6 +66,21 @@ const sessions = new WeakMap<Page, CDPSession | null>();
  * Returns how many were handed over; 0 outside Chromium.
  */
 export async function exposeClosedRoots(page: Page): Promise<number> {
+  // Never a reason for a step to stall (R12-6): DevTools that does not answer in time (a page busy
+  // navigating, a dialog open) counts as nothing found this time.
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<number>((r) => {
+    timer = setTimeout(() => r(0), 1500);
+    timer.unref?.();
+  });
+  try {
+    return await Promise.race([exposeAll(page), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function exposeAll(page: Page): Promise<number> {
   let cdp = sessions.get(page);
   if (cdp === null) return 0;
   if (!cdp) {

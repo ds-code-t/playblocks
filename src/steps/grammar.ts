@@ -3072,7 +3072,13 @@ function parseSealed(full: string): Plan {
   // Periods mean nothing (2026-12-04, locked): a stray one at the end is left out. A colon at the
   // end hands what the last phrase found to the nested steps.
   let sentence = full.trimEnd();
-  if (/[^.]\.$/.test(sentence) && !/\.\.$/.test(sentence)) sentence = sentence.slice(0, -1).trimEnd();
+  // More than one at the end is a slip, said as one (R12-10), not read as part of the last word.
+  const dots = /\.{2,}$/.exec(sentence);
+  if (dots)
+    throw new PbError('E_INPUT', `a sentence can end in one period; remove the extra "${dots[0]}"`, {
+      fix: sentence.slice(0, -dots[0].length),
+    });
+  if (/[^.]\.$/.test(sentence)) sentence = sentence.slice(0, -1).trimEnd();
   const colon = sentence.endsWith(':');
   if (colon) sentence = sentence.slice(0, -1).trimEnd();
   const { phrases: parts, joins } = splitWithJoins(sentence);

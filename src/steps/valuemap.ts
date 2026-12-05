@@ -1,8 +1,18 @@
 // The value map (Dan, voice, 2026-12-04 14:52 to 15:06, locked): one map for the run and one for the
 // current test. Each entry has its fixed id, its value, when it was saved, where it was saved from,
 // for the run map which test saved it last, and its attributes. Masked values stay masked here.
-import { currentScope, getTestScope, readRunStore, type Scope, type ValueMeta } from '../data/index.ts';
-import { maskDeep } from '../template/index.ts';
+import {
+  currentScope,
+  getTestScope,
+  readRunStore,
+  type Scope,
+  useFromMask,
+  type ValueMeta,
+} from '../data/index.ts';
+import { maskDeep, maskText } from '../template/index.ts';
+
+// A sentence a value was saved from shows with its secrets masked, as logs do (R12-7).
+useFromMask(maskText);
 
 export interface ValueEntry extends ValueMeta {
   key: string;
@@ -16,11 +26,13 @@ const shown = (v: unknown): { value: unknown; masked?: boolean } => {
   return JSON.stringify(m) === JSON.stringify(v) ? { value: m } : { value: m, masked: true };
 };
 
+const withMaskedFrom = (m: ValueMeta): ValueMeta => ({ ...m, from: maskText(m.from) });
+
 const entriesOf = (s: Scope | undefined): ValueEntry[] =>
   s
     ? [...s.values.keys()].map((key) => ({
         key,
-        ...(s.meta.get(key) ?? { id: '', at: '', from: '', attrs: [] }),
+        ...withMaskedFrom(s.meta.get(key) ?? { id: '', at: '', from: '', attrs: [] }),
         ...shown(s.values.get(key)),
       }))
     : [];
@@ -32,7 +44,7 @@ export function valueMap(from: Scope = currentScope()): { test: ValueEntry[]; ru
   const d = readRunStore();
   const run: ValueEntry[] = Object.entries(d.values).map(([key, v]) => ({
     key,
-    ...(d.meta?.[key] ?? { id: '', at: '', from: '', attrs: [] }),
+    ...withMaskedFrom(d.meta?.[key] ?? { id: '', at: '', from: '', attrs: [] }),
     ...shown(v),
   }));
   return { test: [...entriesOf(master), ...entriesOf(t)], run };

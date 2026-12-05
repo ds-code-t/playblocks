@@ -26,6 +26,8 @@ export interface HintRule {
 export interface StepInfo {
   sentence: string;
   actions: StepAction[];
+  /** Why the sentence does not read, when it does not. */
+  error?: string;
 }
 
 const rules = new Map<string, HintRule>();
@@ -44,8 +46,8 @@ export function hintsFor(sentences: string[], off: string[] = []): Hint[] {
   const steps: StepInfo[] = sentences.map((sentence) => {
     try {
       return { sentence, actions: parseSentence(sentence).actions };
-    } catch {
-      return { sentence, actions: [] };
+    } catch (e) {
+      return { sentence, actions: [], error: (e as Error).message };
     }
   });
   const out: Hint[] = [];
@@ -61,6 +63,16 @@ export function hintsFor(sentences: string[], off: string[] = []): Hint[] {
 
 const cap = (w: string) => w.replace(/\b\w/g, (x) => x.toUpperCase());
 const pluralOf = (word: string) => cap(categoryWord(word)?.pluralWord ?? suggestPlural(word));
+
+// A sentence that does not read gets a hint saying why (R12-8), so no hint is never silent.
+defineHint({
+  id: 'does-not-read',
+  about: 'a step the grammar cannot read',
+  check(steps, i) {
+    const e = steps[i]!.error;
+    return e ? { message: `This step does not read, so nothing else can be checked: ${e}` } : undefined;
+  },
+});
 
 // A repeat over every item has no minimum: zero items means zero passes (13:15 to 13:24). To need
 // at least one, a count check goes before it; the Workbench offers it, filled in.

@@ -9,7 +9,7 @@
 // is not in docs/regression/coverage-exceptions.md with a reason.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { defineOp } from '../registry/index.ts';
+import { defineOp, PbError } from '../registry/index.ts';
 import { parseSentence, PHRASES, SETTINGS_DEFAULTS, type StepAction } from '../steps/index.ts';
 import { loadRegistry } from './catalog.ts';
 
@@ -252,7 +252,17 @@ export const coverageOp = defineOp({
   async run(i: { write?: boolean; missing?: boolean; strict?: boolean }, ctx) {
     const root = ctx.cwd;
     const rows = await coverageMap(root);
-    if (i.strict) return strictGaps(rows);
+    if (i.strict) {
+      // A gate: it fails while anything is short of full coverage (R12-11), as
+      // `npm run regression:coverage` does.
+      const gaps = strictGaps(rows);
+      if (gaps.length)
+        throw new PbError('E_ASSERT', `${gaps.length} features short of full coverage`, {
+          fix: 'add a test in the demo project and one through the Workbench for each',
+          candidates: gaps.map((g) => `${g.kind} ${g.name}: no ${g.missing.join(' and no ')} test`),
+        });
+      return [];
+    }
     if (i.write) writeFileSync(join(root, 'docs', 'regression', 'coverage.md'), coverageMarkdown(rows));
     const show = i.missing ? uncovered(rows) : rows;
     return show.map((r) => ({

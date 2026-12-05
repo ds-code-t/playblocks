@@ -207,6 +207,7 @@ export function envLayer(env: NodeJS.ProcessEnv = process.env): {
 } {
   const patch: Record<string, unknown> = {};
   const from: Record<string, string> = {};
+  if (env === process.env) warnUnknownEnv(env);
   for (const key of [...Object.keys(SETTINGS_DEFAULTS), 'waitTime']) {
     const name = settingEnvName(key);
     if (env[name] !== undefined && env[name] !== '') {
@@ -229,6 +230,63 @@ export function envLayer(env: NodeJS.ProcessEnv = process.env): {
       throw new PbError('E_CONFIG', `${name}: ${(e as Error).message}`, { fix: `check ${name}` });
     }
   return { patch: patch as SettingsPatch, from };
+}
+
+// PLAYBLOCKS_ variables that are not settings (R12-9: the rest are checked for typos).
+const OTHER_ENV = new Set(
+  (
+    'BASE_URL BLOCKS_DIR BREAKPOINTS CALLS_DIR CDP_BASE CHANNEL DATA_ROOT DEMO_PORT DESKTOP_DIR DESKTOP_WAIT_MS ' +
+    'FROZEN FROZEN_DIR HEADED IN_HOST LAUNCH LIBRARY LOCK_DIR MCP_TOOLS NESTED_RUN NO_DESKTOP OBSCURED OVERLAY ' +
+    'OVERRIDE PERSON_IDLE_MS PROJECT PYTHON RERUN_OF RESULTS_DIR ROWS RUN_DATA RUN_KIND RUN_STARTED SANDBOX ' +
+    'SCREENS SUITE SUITE_MAP SUITE_STEP SURFACE SYSTEM TAGS TRIGGER UIA_FIXTURE WATCH SHORT_SECRET'
+  )
+    .split(' ')
+    .map((n) => `PLAYBLOCKS_${n}`),
+);
+const warnedEnv = new Set<string>();
+
+const distance = (a: string, b: string): number => {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0]![j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++)
+      d[i]![j] = Math.min(
+        d[i - 1]![j]! + 1,
+        d[i]![j - 1]! + 1,
+        d[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+  return d[a.length]![b.length]!;
+};
+
+/**
+ * PLAYBLOCKS_ variables PlayBlocks does not know (R12-9): a typo would otherwise be ignored without
+ * a word. Each comes back with the closest known name, when one is close.
+ */
+export function unknownEnv(env: NodeJS.ProcessEnv = process.env): { name: string; didYouMean?: string }[] {
+  const known = [
+    ...[...Object.keys(SETTINGS_DEFAULTS), 'waitTime', 'focus.normal', 'focus.chained'].map(settingEnvName),
+    ...OTHER_ENV,
+  ];
+  const out: { name: string; didYouMean?: string }[] = [];
+  for (const name of Object.keys(env)) {
+    if (!name.startsWith('PLAYBLOCKS_') || known.includes(name)) continue;
+    if (/^PLAYBLOCKS_(SECRET|TEST)_/.test(name)) continue;
+    const best = known.map((k) => ({ k, d: distance(name, k) })).sort((a, b) => a.d - b.d)[0];
+    out.push({ name, ...(best && best.d <= 3 ? { didYouMean: best.k } : {}) });
+  }
+  return out;
+}
+
+/** Warn once per process about each unknown PLAYBLOCKS_ variable. */
+export function warnUnknownEnv(env: NodeJS.ProcessEnv = process.env): void {
+  for (const u of unknownEnv(env)) {
+    if (warnedEnv.has(u.name)) continue;
+    warnedEnv.add(u.name);
+    process.emitWarning(
+      `${u.name} is not a PlayBlocks setting or variable, so it is ignored${u.didYouMean ? `; did you mean ${u.didYouMean}?` : ''}`,
+      { code: 'PLAYBLOCKS_UNKNOWN_ENV' },
+    );
+  }
 }
 
 /** The Workbench's layer: the person's own choices for a Workbench run (PLAYBLOCKS_LAUNCH, JSON). */

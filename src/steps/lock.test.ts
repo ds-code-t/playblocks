@@ -1,7 +1,7 @@
 // Locks (2026-12-04): one pool per key; slots, weight, a gap between entries, and a longer gap
 // under heavy use. Holders that stop beating their heart free their slots.
 import assert from 'node:assert/strict';
-import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
@@ -69,4 +69,23 @@ test('a gap between entries, longer under heavy use; a stale holder frees its sl
   utimesSync(ghost, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000));
   (await acquire({ key: 'ghostly', slots: 1, maxWait: 2000 })).release();
   assert.ok(pool.startsWith(lockDir()));
+});
+
+test('R12: the gap between entries, told to the block; an unreadable last entry waits; the last one out removes the pool', async (t) => {
+  process.env.PLAYBLOCKS_LOCK_DIR = tempDir(t, 'pb-locks-');
+  t.after(() => delete process.env.PLAYBLOCKS_LOCK_DIR);
+  const at: number[] = [];
+  await Promise.all(
+    [1, 2, 3].map(() => lock({ key: 'gap', slots: 3, gap: 100 }, ({ enteredAt }) => void at.push(enteredAt))),
+  );
+  at.sort((a, b) => a - b);
+  assert.ok(at[1]! - at[0]! >= 100 && at[2]! - at[1]! >= 100, JSON.stringify(at));
+  assert.ok(at[2]! - at[0]! < 400, `woken at the gap's end, not much later: ${at[2]! - at[0]!}`);
+  // A last-entry file that cannot be read is not "no gap": the entry waits.
+  const dir = poolDir('unreadable');
+  mkdirSync(join(dir, 'last'), { recursive: true });
+  await assert.rejects(acquire({ key: 'unreadable', gap: 50, maxWait: 300 }), /waited too long/);
+  // Without a gap, the pool goes when its last holder leaves.
+  await lock({ key: 'tidy' }, () => {});
+  assert.equal(existsSync(poolDir('tidy')), false);
 });

@@ -27,3 +27,7 @@ Who runs the first Mac check is held for the next build (Dan, 17:46).
 ## Linux
 
 Linux desktop checks run in CI (`linux-desktop` job, gedit on a virtual display) and need no attended part today.
+
+## The full-coverage gate (R12-11)
+
+`npm run regression:coverage` and `playblocks coverage --strict` are the same gate and both fail (a non-zero exit) while any phrase form, operation or setting lacks a test in the demo project and one through the Workbench. The repository is not expected to pass it today: on 2026-12-04 it lists about 120 features short (for example the `dialogWait`, `maskScreenshots` and `maskShortValues` settings). It is a goal measured on request, not a check that `npm run check` or CI runs; the per-feature check in `npm run check` (every feature has some test, or a written reason) is the one that must pass.

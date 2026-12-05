@@ -9,13 +9,19 @@ test.beforeEach(async () => {
   await pb('navigate to the "Kitchen" Page');
 });
 
-test('form controls: text, email, numbers, dates, text areas, selects, radios, checkboxes, switches', async () => {
+// Two tests for the form (R12-6: one long test on Windows came near its 30 s limit).
+test('form controls: text, email, numbers, text areas', async () => {
   await pb('enter "Ada Lovelace" into the "Full name" Textbox');
   await pb('enter "ada@example.com" into the "Email" Textbox');
   await pb('enter "{{secret:alicePassword}}" into the "Password" Textbox');
   await pb('overwrite the "Quantity" Spinbutton with "3"');
   await pb('ensure the "Quantity" Spinbutton has value "3"');
   await pb('enter "Leave it at the door" into the "Notes" Textbox');
+  await pb('ensure the "Notes" Textbox has value "Leave it at the door"');
+});
+
+test('form controls: selects, radios, checkboxes, switches, and sending the form', async () => {
+  await pb('enter "Ada Lovelace" into the "Full name" Textbox');
   await pb('select "Large" from the "Size" Dropdown');
   await pb('ensure the "Size" Dropdown has value "Large"');
   await pb('select "Cheese", "Basil" from the "Toppings" Listbox');

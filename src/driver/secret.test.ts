@@ -123,7 +123,7 @@ test('the capture and the overlay carry the same rule, word for word', () => {
   const squash = (s: string) => s.replace(/\s+/g, '').replace(/\(el:[^)]*\):boolean=>/, '(el):boolean=>');
   const canon = readFileSync(join(import.meta.dirname, 'secret.ts'), 'utf8');
   const body = (s: string) => {
-    const m = /const isSecretField = [\s\S]*?\.test\(words\);/.exec(s);
+    const m = /const isSecretField = [\s\S]*?re\.test\(wordsOf\(t\)\)\);/.exec(s);
     assert.ok(m, 'isSecretField not found');
     return squash(m[0]);
   };
@@ -132,4 +132,23 @@ test('the capture and the overlay carry the same rule, word for word', () => {
     join(import.meta.dirname, '..', 'workbench', 'overlay.ts'),
   ])
     assert.equal(body(readFileSync(f, 'utf8')), body(canon), f);
+});
+
+test('R11: words of one source never run into the next; aria-labelledby inside a shadow root', () => {
+  const f = (
+    a: Record<string, string>,
+    root?: { getElementById(id: string): { textContent: string } | null },
+  ) => ({
+    nodeType: 1,
+    getAttribute: (n: string) => a[n] ?? null,
+    ...(root ? { getRootNode: () => root } : {}),
+  });
+  // "otp" then "Type the code": a one-time code field, not "otp type".
+  assert.equal(isSecretField(f({ name: 'otp', placeholder: 'Type the code' })), true);
+  assert.equal(isSecretField(f({ name: 'pin', title: 'Name on the card' })), true);
+  // Within one source the exclusions still hold.
+  assert.equal(isSecretField(f({ name: 'card_type' })), false);
+  // A label in the same shadow root.
+  const root = { getElementById: (id: string) => (id === 'l1' ? { textContent: 'Security code' } : null) };
+  assert.equal(isSecretField(f({ 'aria-labelledby': 'l1' }, root)), true);
 });

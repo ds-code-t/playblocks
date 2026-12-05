@@ -221,6 +221,31 @@ test('an open panel dragged far off screen comes back whole (R8-19b)', async (t)
   }
 });
 
+test('a closed panel keeps its bar on screen when the window gets smaller (R11-5)', async (t) => {
+  const url = await serve(t);
+  const { page } = await overlayPage(url);
+  try {
+    const closed = await page.evaluate(() =>
+      ((window as any).__pbOverlay.panel() as HTMLElement).classList.contains('min'),
+    );
+    if (!closed) await o(page, '#pb-bar').click();
+    await page.evaluate(() => {
+      const p = (window as any).__pbOverlay.panel() as HTMLElement;
+      p.style.left = '900px';
+      p.style.top = '650px';
+      p.style.right = 'auto';
+      p.style.bottom = 'auto';
+    });
+    await page.setViewportSize({ width: 700, height: 500 });
+    await page.waitForFunction(() => {
+      const b = ((window as any).__pbOverlay.panel() as HTMLElement).getBoundingClientRect();
+      return b.right <= 700 && b.bottom <= 500;
+    });
+  } finally {
+    await page.close();
+  }
+});
+
 test('questions and placements across reloads and pages; recording from the panel and in frames (R8-9, R8-12)', async (t) => {
   const url = await serve(t);
   const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n' });

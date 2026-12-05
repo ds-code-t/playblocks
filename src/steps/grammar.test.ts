@@ -458,6 +458,11 @@ test('colons and periods (2026-12-04): a colon after a context phrase, at the en
   assert.equal(parseSentence('in the "Orders" Table:').colon, true);
   assert.equal(writeSentence(parseSentence('click the "Save" Button.').actions), 'click the "Save" Button');
   assert.throws(() => parseSentence('run "Checkout":'), /takes no colon/);
+  // Two at the end: said plainly (R12-10).
+  assert.throws(
+    () => parseSentence('click the "Save" Button..'),
+    /can end in one period; remove the extra "\.\."/,
+  );
   assert.throws(
     () => parseSentence('in the "Orders" Table'),
     (e: Error & { fix?: string }) => /end it with a colon/.test(e.fix ?? ''),

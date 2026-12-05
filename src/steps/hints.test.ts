@@ -34,8 +34,11 @@ test('hints: a repeat with no count check before it (with its fix), a plain plur
   assert.equal(hintsFor(['click any Button', 'click every Button', 'click the Button']).length, 0);
   assert.deepEqual(
     hintKinds().map((k) => k.id),
-    ['repeat-without-count', 'plural-means-two'],
+    ['does-not-read', 'repeat-without-count', 'plural-means-two'],
   );
+  // A step that does not read says why (R12-8).
+  const bad = hintsFor(['click the Button..']);
+  assert.equal(bad[0]?.id, 'does-not-read');
   // The agents' tools return the same hints.
   const out: string[] = [];
   const e = await main(['parse', 'click Buttons'], { out: (s) => out.push(s), cwd: process.cwd(), env: {} });
