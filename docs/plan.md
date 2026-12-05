@@ -753,6 +753,8 @@ Locked from `docs/research/composite-deep-research.md`, `docs/research/compositi
 
 ## Tech debt
 
+- Investigate in depth (Dan, 2026-12-05 02:09): tracking which templates are real when checking for unfilled ones. The rule is locked (only templates parsed from the step and not filled are flagged; double braces from data, payloads or pages are not), but whether tracking survives text being saved, joined, passed to flows and read back, without getting too complicated, is not known. Settle before building the `unresolved` check.
+
 - Mac and Linux desktop drivers brought to 100% (Dan, 2026-12-04): the backends are built (Phase 64); still to do: the Mac backend's first run on a real Mac, the full desktop regression on both (a Mac and a Linux test app like the WinForms one), Wayland, paste on both, and CI on a Mac. Windows is the only desktop platform tested to 100% for now. Missing equivalents on a platform are accepted and listed in `docs/desktop-mac.md` and `docs/desktop-linux.md`.
 
 - Two packages when PlayBlocks is published (Dan, 2026-12-03): one codebase, a small core (steps, data, runner) and full PlayBlocks wrapping it with the Workbench, AI tools and Lighthouse.

@@ -58,6 +58,7 @@ Dropped from pickleball: default, override, singleton, and root-scenario maps.
   - A reference that is the whole value (`{{user.email}}`) reads as `null`, so a step can check whether it exists, and a `null` field is left out of a payload.
   - A reference inside text stays as written (`Hi {{name}}`) instead of becoming blank, so text can be built and saved now and filled in later.
   - Nothing fails while text is built, saved or passed around. It fails where the value leaves PlayBlocks: typed or selected in the app, navigated to, or sent in a service call. The error names each template still unfilled. This check is on by default and can be switched off per block for the rare case that means to send the braces (the `unresolved` setting: `error`, the default, or `allow`).
+  - Only real templates count (Dan, 02:09, locked, to investigate in depth before building): PlayBlocks remembers which templates it parsed from the step and failed to fill, and flags only those. Double braces that arrive in data, a payload or page text (JSON, Angular, Handlebars) are never taken for templates. See `docs/plan.md`, Tech debt.
   - A check phrase asks for it explicitly anywhere (`ensure "{{message}}" is fully resolved`), and a hint marks a step that reads a key that does not exist and never checks it (likely a typo).
   - `$default(...)` fills a value in; `$required(...)` fails at once.
 - `\{{` writes literal braces.
