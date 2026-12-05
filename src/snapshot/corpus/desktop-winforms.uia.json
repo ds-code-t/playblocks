@@ -1,0 +1,214 @@
+{
+  "meta": {
+    "real": true,
+    "os": "win32",
+    "app": "C:\\pb\\playblocks\\examples\\consumer\\.playblocks\\apps\\TestApp.exe",
+    "ms": 72,
+    "bulk": "cache",
+    "capturedAt": "2026-12-05T09:28:47.119Z"
+  },
+  "states": [
+    {
+      "type": "Window",
+      "name": "PlayBlocks Test App",
+      "automationId": "",
+      "className": "WindowsForms10.Window.8.app.0.34f5582_r7_ad1",
+      "localType": "window",
+      "enabled": true,
+      "offscreen": false,
+      "focused": true,
+      "password": false,
+      "runtimeId": "42.8195132",
+      "rect": [632, 256, 656, 519],
+      "children": [
+        {
+          "type": "Pane",
+          "name": "",
+          "automationId": "1",
+          "className": "WindowsForms10.SysTabControl32.app.0.34f5582_r7_ad1",
+          "localType": "pane",
+          "enabled": true,
+          "offscreen": false,
+          "focused": true,
+          "password": false,
+          "runtimeId": "42.10685552",
+          "rect": [640, 287, 640, 480],
+          "children": [
+            {
+              "type": "Pane",
+              "name": "Form",
+              "automationId": "6359574",
+              "className": "WindowsForms10.Window.8.app.0.34f5582_r7_ad1",
+              "localType": "pane",
+              "enabled": true,
+              "offscreen": false,
+              "focused": false,
+              "password": false,
+              "runtimeId": "42.6359574",
+              "rect": [644, 309, 632, 454],
+              "children": [
+                {
+                  "type": "Pane",
+                  "name": "Full name",
+                  "automationId": "7931322",
+                  "className": "WindowsForms10.STATIC.app.0.34f5582_r7_ad1",
+                  "localType": "pane",
+                  "enabled": true,
+                  "offscreen": false,
+                  "focused": false,
+                  "password": false,
+                  "runtimeId": "42.7931322",
+                  "rect": [660, 325, 54, 17]
+                },
+                {
+                  "type": "Pane",
+                  "name": "",
+                  "automationId": "8851458",
+                  "className": "WindowsForms10.EDIT.app.0.34f5582_r7_ad1",
+                  "localType": "pane",
+                  "enabled": true,
+                  "offscreen": false,
+                  "focused": false,
+                  "password": false,
+                  "runtimeId": "42.8851458",
+                  "rect": [764, 321, 220, 20]
+                },
+                {
+                  "type": "Pane",
+                  "name": "I agree",
+                  "automationId": "2949904",
+                  "className": "WindowsForms10.BUTTON.app.0.34f5582_r7_ad1",
+                  "localType": "pane",
+                  "enabled": true,
+                  "offscreen": false,
+                  "focused": false,
+                  "password": false,
+                  "runtimeId": "42.2949904",
+                  "rect": [660, 357, 58, 18]
+                },
+                {
+                  "type": "Pane",
+                  "name": "Small",
+                  "automationId": "7015552",
+                  "className": "WindowsForms10.BUTTON.app.0.34f5582_r7_ad1",
+                  "localType": "pane",
+                  "enabled": true,
+                  "offscreen": false,
+                  "focused": false,
+                  "password": false,
+                  "runtimeId": "42.7015552",
+                  "rect": [660, 389, 51, 18]
+                },
+                {
+                  "type": "Pane",
+                  "name": "Large",
+                  "automationId": "12127046",
+                  "className": "WindowsForms10.BUTTON.app.0.34f5582_r7_ad1",
+                  "localType": "pane",
+                  "enabled": true,
+                  "offscreen": false,
+                  "focused": false,
+                  "password": false,
+                  "runtimeId": "42.12127046",
+                  "rect": [744, 389, 51, 18]
+                },
+                {
+                  "type": "Pane",
+                  "name": "Colour",
+                  "automationId": "5442220",
+                  "className": "WindowsForms10.STATIC.app.0.34f5582_r7_ad1",
+                  "localType": "pane",
+                  "enabled": true,
+                  "offscreen": false,
+                  "focused": false,
+                  "password": false,
+                  "runtimeId": "42.5442220",
+                  "rect": [660, 425, 38, 17]
+                },
+                {
+                  "type": "Pane",
+                  "name": "",
+                  "automationId": "16321722",
+                  "className": "WindowsForms10.COMBOBOX.app.0.34f5582_r7_ad1",
+                  "localType": "pane",
+                  "enabled": true,
+                  "offscreen": false,
+                  "focused": false,
+                  "password": false,
+                  "runtimeId": "42.16321722",
+                  "rect": [764, 421, 160, 21]
+                },
+                {
+                  "type": "Pane",
+                  "name": "",
+                  "automationId": "8457106",
+                  "className": "WindowsForms10.msctls_trackbar32.app.0.34f5582_r7_ad1",
+                  "localType": "pane",
+                  "enabled": true,
+                  "offscreen": false,
+                  "focused": false,
+                  "password": false,
+                  "runtimeId": "42.8457106",
+                  "rect": [660, 457, 200, 45]
+                },
+                {
+                  "type": "Pane",
+                  "name": "Save",
+                  "automationId": "3412202",
+                  "className": "WindowsForms10.BUTTON.app.0.34f5582_r7_ad1",
+                  "localType": "pane",
+                  "enabled": true,
+                  "offscreen": false,
+                  "focused": false,
+                  "password": false,
+                  "runtimeId": "42.3412202",
+                  "rect": [660, 509, 90, 23]
+                },
+                {
+                  "type": "Pane",
+                  "name": "Delete",
+                  "automationId": "9109774",
+                  "className": "WindowsForms10.BUTTON.app.0.34f5582_r7_ad1",
+                  "localType": "pane",
+                  "enabled": true,
+                  "offscreen": false,
+                  "focused": false,
+                  "password": false,
+                  "runtimeId": "42.9109774",
+                  "rect": [764, 509, 90, 23]
+                },
+                {
+                  "type": "Pane",
+                  "name": "Danger",
+                  "automationId": "11142640",
+                  "className": "WindowsForms10.BUTTON.app.0.34f5582_r7_ad1",
+                  "localType": "pane",
+                  "enabled": true,
+                  "offscreen": false,
+                  "focused": false,
+                  "password": false,
+                  "runtimeId": "42.11142640",
+                  "rect": [884, 509, 90, 40]
+                },
+                {
+                  "type": "Pane",
+                  "name": "Ready",
+                  "automationId": "12061224",
+                  "className": "WindowsForms10.STATIC.app.0.34f5582_r7_ad1",
+                  "localType": "pane",
+                  "enabled": true,
+                  "offscreen": false,
+                  "focused": false,
+                  "password": false,
+                  "runtimeId": "42.12061224",
+                  "rect": [660, 549, 37, 17]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "bulk": "cache"
+    }
+  ]
+}
