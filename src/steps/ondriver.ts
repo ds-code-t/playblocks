@@ -8,12 +8,15 @@ import { PbError } from '../registry/index.ts';
 import {
   applyOverrides,
   identityOf,
+  mergeRecords,
   query,
   queryOne,
   replay,
   revealText,
   Snapshot,
+  type SnapshotFile,
   type SNode,
+  type SourceRecord,
 } from '../snapshot/index.ts';
 import { formatDescription, type MatchMode, textMatches } from '../describe/index.ts';
 import { parseSentence, type StepAction, type Target } from './grammar.ts';
@@ -156,10 +159,37 @@ export async function locateOn(
   } catch (e) {
     // A reduced tree (C3, C6): look at the window's pixels before failing, and say what they show.
     if ((e as PbError).code !== 'E_NOT_FOUND' || !snap.reduced) throw e;
+    // A reduced tree tries OCR first (Dan, 2026-12-05, locked): words read from the window become
+    // nodes of their own, found as in human mode and acted on by position.
+    const viaOcr = await ocrFallback(h, snap, target, mode).catch((x: Error) => x);
+    if (viaOcr && !(viaOcr instanceof Error)) return viaOcr;
     const seen = await windowPixels(h).catch(() => undefined);
+    if (viaOcr instanceof Error) (e as PbError).message += `; OCR: ${viaOcr.message}`;
     if (seen) (e as PbError).message += `; ${seen}`;
     throw e;
   }
+}
+
+/** The reduced tree with the window's OCR words merged in, and the target found there. */
+async function ocrFallback(
+  h: DriverHost,
+  snap: Snapshot,
+  target: string,
+  mode: 'human' | 'full',
+): Promise<{ snap: Snapshot; node: SNode } | undefined> {
+  const d = h.driver as unknown as {
+    ocrRecords?: () => Promise<SourceRecord[] | undefined>;
+    adoptFound?: (f: SnapshotFile) => void;
+  };
+  const recs = await d.ocrRecords?.();
+  if (!recs?.length) return undefined;
+  const t0 = Date.now();
+  const merged = mergeRecords(snap.file, recs, { name: 'ocr', ms: Date.now() - t0, nodes: recs.length }).file;
+  d.adoptFound?.(merged);
+  const fresh = new Snapshot(merged);
+  h.last = fresh;
+  const m = queryOne(fresh, target, { mode });
+  return { snap: fresh, node: fresh.node(m.ref) };
 }
 
 /** What a desktop window's picture shows, in a few words, when its tree is reduced. */

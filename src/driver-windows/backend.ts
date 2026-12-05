@@ -37,6 +37,10 @@ export interface UiaBackend {
   focus(runtimeId: string): Promise<void>;
   resize(root: string, width: number, height: number): Promise<void>;
   screenshot(rect: [number, number, number, number]): Promise<Buffer>;
+  /** Words read from the screen by the system's OCR, when the backend has it (C10). */
+  ocr?(
+    rect: [number, number, number, number],
+  ): Promise<{ text: string; line: string; rect: [number, number, number, number] }[]>;
   /** End the session: close the window only when the session launched it. */
   close(root: string, opts?: { launched?: boolean }): Promise<void>;
   /** Paste text as a person does: clipboard, Ctrl+V, the person's clipboard put back. */

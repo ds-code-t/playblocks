@@ -88,3 +88,30 @@ test('overrides in a selectors file fix a bad desktop tree for steps (C12)', asy
   assert.equal(acted.length, 1);
   assert.equal(h.last?.node(acted[0]).from?.name, 'override');
 });
+
+test('a reduced desktop tree tries OCR first: the word becomes a node, acted on by position (C10)', async () => {
+  const reduced = JSON.parse(
+    readFileSync(join(import.meta.dirname, '..', 'snapshot', 'corpus', 'desktop-notepad.uia.json'), 'utf8'),
+  );
+  const { uiaToMarkup } = await import('../driver-windows/index.ts');
+  const c = uiaToMarkup(reduced.states[0]);
+  const acted: string[] = [];
+  const found = new Map<string, number[]>();
+  const driver = {
+    kind: 'desktop',
+    snapshot: async () => ({ v: 1, kind: 'desktop', viewport: c.viewport, html: c.html }),
+    ocrRecords: async () => [
+      { source: 'ocr', key: 'w0', name: 'File', text: 'File', box: { x: 10, y: 35, w: 30, h: 16 } },
+      { source: 'ocr', key: 'w1', name: 'Edit', text: 'Edit', box: { x: 50, y: 35, w: 30, h: 16 } },
+    ],
+    adoptFound: (f: { html: string }) => {
+      for (const m of f.html.matchAll(/<pb-found\b[^>]*data-pb-id="([^"]+)"/g)) found.set(m[1], []);
+    },
+    act: async (ref: string) => void acted.push(ref),
+  } as unknown as Driver;
+  const h = driverHost(driver);
+  await runOnDriver(h, 'click the "File" Text');
+  assert.equal(acted.length, 1);
+  assert.ok(found.has(acted[0]), 'acted on the node OCR found');
+  assert.equal(h.last?.node(acted[0]).src, 'ocr');
+});

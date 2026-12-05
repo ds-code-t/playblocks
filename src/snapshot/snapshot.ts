@@ -516,8 +516,11 @@ export class Snapshot {
   }
 
   #labels(): void {
+    // Text found only in pixels (OCR) never names a tree control: a menu word read above an editor
+    // is not its label.
     const texts = this.nodes.filter(
-      (n) => n.level !== 'hidden' && !CONTROLS.has(n.role) && n.role !== 'button' && this.#ownText(n),
+      (n) =>
+        n.level !== 'hidden' && !CONTROLS.has(n.role) && n.role !== 'button' && !n.src && this.#ownText(n),
     );
     const pairs: { c: SNode; t: SNode; s: number }[] = [];
     for (const c of this.nodes) {

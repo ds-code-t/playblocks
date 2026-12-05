@@ -21,6 +21,13 @@ import { PbError } from '../registry/index.ts';
 import type { MouseButton, UiaBackend, WindowTarget } from './backend.ts';
 import type { UiaNode } from './uia.ts';
 
+/** A word read by OCR: its text, its line, and its box in screen pixels. */
+export interface OcrWord {
+  text: string;
+  line: string;
+  rect: [number, number, number, number];
+}
+
 export const SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
@@ -298,6 +305,38 @@ function DumpBulk($root) {
     $t = Dump $root 0; $t.bulk = "walk ($($_.Exception.Message))"; $t.providers = $ProvidersNote; return $t
   }
 }
+# OCR through WinRT from Windows PowerShell 5.1 (composite rebuild C10): load the types, then wait
+# on WinRT's async calls through .NET's AsTask.
+function OcrAwait($op, [Type]$t) {
+  $m = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -like 'IAsyncOperation*' } | Select-Object -First 1
+  $task = $m.MakeGenericMethod($t).Invoke($null, @($op))
+  $task.Wait(-1) | Out-Null
+  return $task.Result
+}
+function OcrWords([byte[]]$bytes, [int]$ox, [int]$oy) {
+  Add-Type -AssemblyName System.Runtime.WindowsRuntime
+  $null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
+  $null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics, ContentType = WindowsRuntime]
+  $null = [Windows.Storage.Streams.InMemoryRandomAccessStream, Windows.Storage.Streams, ContentType = WindowsRuntime]
+  $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+  if (-not $engine) { throw 'Windows OCR is not available here (no OCR language installed)' }
+  $stream = New-Object Windows.Storage.Streams.InMemoryRandomAccessStream
+  $writer = New-Object Windows.Storage.Streams.DataWriter($stream)
+  $writer.WriteBytes($bytes)
+  $null = OcrAwait ($writer.StoreAsync()) ([UInt32])
+  $stream.Seek(0)
+  $decoder = OcrAwait ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
+  $bitmap = OcrAwait ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+  $result = OcrAwait ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
+  $words = New-Object System.Collections.ArrayList
+  foreach ($line in $result.Lines) {
+    foreach ($w in $line.Words) {
+      $r = $w.BoundingRect
+      [void]$words.Add([ordered]@{ text = $w.Text; line = $line.Text; rect = @([int]($r.X + $ox), [int]($r.Y + $oy), [int]$r.Width, [int]$r.Height) })
+    }
+  }
+  return $words
+}
 $RootH = [IntPtr]::Zero; $RootPid = 0; $RootId = ''; $Elevated = $false
 # Input goes to the session's window only. A helper with no window (it restarted) refuses input
 # instead of sending it to whatever window is in front (C1).
@@ -508,6 +547,17 @@ while ($true) {
         $r = $e.Current.BoundingRectangle
         if ($r.IsEmpty -or [double]::IsInfinity($r.X) -or [double]::IsInfinity($r.Y)) { throw 'the window has no position on screen' }
         [PbInput]::MoveWindow($h, [int]$r.X, [int]$r.Y, [int]$a.width, [int]$a.height, $true) | Out-Null
+      }
+      'ocr' {
+        # Windows' own OCR (composite rebuild C10; best effort, never required: Microsoft supports it
+        # only for apps with package identity). Words with their boxes, in screen pixels.
+        Need
+        $bmp = New-Object System.Drawing.Bitmap ([int]$a.w), ([int]$a.h)
+        $g = [System.Drawing.Graphics]::FromImage($bmp)
+        $g.CopyFromScreen([int]$a.x, [int]$a.y, 0, 0, $bmp.Size)
+        $ms = New-Object System.IO.MemoryStream
+        $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Bmp)
+        $res.result = OcrWords $ms.ToArray() ([int]$a.x) ([int]$a.y)
       }
       'screenshot' {
         Front
@@ -805,6 +855,10 @@ export class PowerShellUiaBackend implements UiaBackend {
   }
   async resize(root: string, width: number, height: number) {
     await this.request('resize', { root, width, height });
+  }
+  /** Words read from the screen by Windows' own OCR, best effort (composite rebuild C10). */
+  async ocr(r: [number, number, number, number]): Promise<OcrWord[]> {
+    return this.request<OcrWord[]>('ocr', { x: r[0], y: r[1], w: r[2], h: r[3] });
   }
   async screenshot(r: [number, number, number, number]) {
     return Buffer.from(

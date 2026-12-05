@@ -89,6 +89,46 @@ export class WindowsDriver implements Driver {
       : paths.filter((p) => p === locator).length;
   }
 
+  /**
+   * Words the system's OCR reads in the window (composite rebuild C10), as source records with boxes
+   * relative to the window, ready for the merge engine. Undefined when the backend has no OCR.
+   */
+  async ocrRecords(): Promise<
+    | {
+        source: string;
+        key: string;
+        name: string;
+        text: string;
+        box: { x: number; y: number; w: number; h: number };
+      }[]
+    | undefined
+  > {
+    if (!this.backend.ocr) return undefined;
+    const rect = this.#tree?.rect;
+    if (!rect) return undefined;
+    const words = await this.backend.ocr(rect);
+    return words.map((w, i) => ({
+      source: 'ocr',
+      key: `w${i}`,
+      name: w.text,
+      text: w.text,
+      box: { x: w.rect[0] - rect[0], y: w.rect[1] - rect[1], w: w.rect[2], h: w.rect[3] },
+    }));
+  }
+
+  /**
+   * Nodes a merge added (found only by pixels or OCR) get positions, so actions can go there by
+   * position, with the same covered check as any click (C3, C10).
+   */
+  adoptFound(file: SnapshotFile): void {
+    const [ox, oy] = this.#tree?.rect ?? [0, 0];
+    for (const m of file.html.matchAll(/<pb-found\b[^>]*>/g)) {
+      const id = /data-pb-id="([^"]+)"/.exec(m[0])?.[1];
+      const box = /data-pb-box="([^"]+)"/.exec(m[0])?.[1]?.split(',').map(Number);
+      if (id && box && this.#last) this.#last.rects.set(id, [box[0] + ox, box[1] + oy, box[2], box[3]]);
+    }
+  }
+
   #center(ref: string): [number, number] {
     const r = this.#last?.rects.get(ref);
     if (!r)

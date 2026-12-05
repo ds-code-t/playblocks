@@ -171,6 +171,13 @@ function addNode(doc: Document, els: { el: Element; box: Box }[], r: SourceRecor
     }
   }
   const n = doc.createElement('pb-found');
+  // A ref of its own, after every ref the snapshot has, so a driver can be told where it is.
+  let max = 0;
+  for (const e of doc.querySelectorAll(`[${ATTR.id}]`)) {
+    const m = /^n(\d+)$/.exec(e.getAttribute(ATTR.id) ?? '');
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  n.setAttribute(ATTR.id, `n${max + 1}`);
   if (r.role) n.setAttribute('role', r.role);
   if (r.name) n.setAttribute('aria-label', r.name);
   n.setAttribute(ATTR.box, `${r.box!.x},${r.box!.y},${r.box!.w},${r.box!.h}`);
