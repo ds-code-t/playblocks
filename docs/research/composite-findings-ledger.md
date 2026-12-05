@@ -94,6 +94,8 @@ All blocks from both rounds are in one master list: `docs/research/composite-bui
 
 ## Still open
 
+- Grok round 3 (eight parallel experiment sessions in isolation) was sent; prompt in `grok-prompt-round3-2026-12-05.md`.
+
 - Done: the freeze sequence, hit-test grid and REST counts (M11 to M13). Next: desktop rows on Dan's PC or Casita (window capture behind other windows, the UIA cache, AT-SPI `GetItems`).
 - Dan's calls: `outside` as the default for plain runs; moving masks to our side; capture from a static copy; agents at `any` (agreed: principle 19, locked 14:21; the exact level names are still open).
 - To test next, on our side:
