@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Windows trial switch `PLAYBLOCKS_DPI_AWARE=1`: the desktop helper runs per-monitor DPI aware, to test whether the window picture and the boxes disagree on a scaled screen (the Casita retest's `paint~` matched 7 to 10 buttons instead of one). Off by default until a scaled-screen run confirms it.
 - Windows (Casita retest, 2026-12-05): a label whose accessible name differs from what it shows (a WinForms label named "Status" showing "Saved Ada") keeps its name and takes its caption (`WM_GETTEXT`) as its text, so `has text` and `save` read what a person sees. The selected tab, radio or list item reads as selected in the bulk capture too (the live element is asked when the cache leaves it out). `open the "ms-settings:" App` (any URI) opens through Explorer. Typing with no element named (`type "..."`) is read back and retyped like typing into an element, when the focused element has a value to read.
 - `set the clock to` (and `pause the clock at`) starts the page's clock a second early and pauses at the time, so a slow machine no longer fails with "Cannot fast-forward to the past"; a clock already past the time is set back first. The settings spec's chained-joiner timing check uses a longer pause and a wider margin (Windows CI flake).
 - Outline with provenance shows which source corrected a node's fields (`@role=override,name=override`), not only the nodes a source added (composite deep test).

@@ -235,8 +235,13 @@ public static class PbInput {
     if (joined) AttachThreadInput(me, fgThread, false);
     return GetForegroundWindow() == h;
   }
+  [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr ctx);
 }
 "@
+# Trial switch (Casita retest 2026-12-05: on a scaled screen, paint~ matched 7 to 10 buttons, not
+# one): with PLAYBLOCKS_DPI_AWARE=1 the helper is per-monitor DPI aware, so UI Automation boxes,
+# the mouse and the window picture all use the screen's real pixels.
+if ($env:PLAYBLOCKS_DPI_AWARE -eq '1') { try { [void][PbInput]::SetProcessDpiAwarenessContext([IntPtr](-4)) } catch { } }
 # PowerShell names are not case-sensitive: this must not be called $A, or $a = $q.args below replaces it.
 $AE = [System.Windows.Automation.AutomationElement]
 $TopCond = [System.Windows.Automation.Condition]::TrueCondition
