@@ -251,10 +251,10 @@ Full view includes all three levels. Snapshots label every node with its level, 
 Built 2026-12-05 (composite rebuild C9, Dan's lock). Each node's identity keeps its ways to be found and a fingerprint (role, tag, name, text, ids, native path, box, section, structural path, whether it was on screen). Replay:
 
 1. an exact, unique, stable hit: `id`, test id, AutomationId (`attr`), or the native desktop accessibility path (`native`);
-2. otherwise every node is scored on the fingerprint's weighted features (`scoreNode`), and the best is the element when it scores at least `SCORE_MIN` and leads the next by `SCORE_MARGIN`; a near tie is reported as "could be either of two elements", never guessed (`scored`, with score and margin);
+2. otherwise every node that shares something identifying (`identifies`: a similar name or text, an equal id or native path, or the same role at the same place and tree position; never a hidden copy of an element that was on screen) is scored on the fingerprint's weighted features (`scoreNode`), and the best is the element when it scores at least `SCORE_MIN` and leads the next by `SCORE_MARGIN`; a near tie is reported as "could be either of two elements", never guessed (`scored`, with score and margin);
 3. identities saved before scoring replay their strategies in order, first unique hit.
 
-The corpus (`scripts/composite-metrics.ts`) measures it on changed copies (renamed, shifted, ids gone, both): first hit found 197 of 204 right with 7 wrong; scoring finds 204 right and none wrong.
+The corpus (`scripts/composite-metrics.ts`) measures it on changed copies (renamed, shifted, ids gone, both, and removed, where "not found" is right): first hit found 197 of 204 right with 7 wrong; scoring finds all 255 right.
 
 ### Offline queries and OCR
 

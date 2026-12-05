@@ -108,7 +108,7 @@ export function identityOf(snap: Snapshot, ref: string): Identity {
 
 const ID_ATTRS = ['data-testid', 'data-test', 'data-qa', 'id', 'automationid', 'name'];
 
-/** Word overlap of two texts, 0 to 1. */
+/** Word overlap of two texts, 0 to 1: the share of the shorter one's words found in the other. */
 function similar(a: string, b: string): number {
   if (!a || !b) return 0;
   if (a === b) return 1;
@@ -117,7 +117,7 @@ function similar(a: string, b: string): number {
   if (!wa.size || !wb.size) return 0;
   let both = 0;
   for (const w of wa) if (wb.has(w)) both++;
-  return both / Math.max(wa.size, wb.size);
+  return both / Math.min(wa.size, wb.size);
 }
 
 /** A node's score as the element a fingerprint describes (higher is likelier). */
@@ -144,6 +144,26 @@ export function scoreNode(snap: Snapshot, f: Fingerprint, n: SNode): number {
   if (f.visible && n.level === 'hidden') s -= 2;
   void snap;
   return s;
+}
+
+/**
+ * Whether a node shares something that identifies the element, beyond looking like it: a similar
+ * name or text, an equal id or native path, or the same role at the same place and tree position. Without one, a lookalike nearby is not the element (a "Buy" button that
+ * is gone is not the "Drop" button beside it).
+ */
+export function identifies(f: Fingerprint, n: SNode): boolean {
+  // A hidden copy is not the element that was on screen (gedit keeps a hidden duplicate toolbar).
+  if (f.visible && n.level === 'hidden') return false;
+  if (f.name && similar(f.name, n.name) > 0.5) return true;
+  if (f.text && similar(f.text, n.text.slice(0, 80)) > 0.5) return true;
+  for (const [a, v] of Object.entries(f.ids)) if (a !== 'name' && n.el.getAttribute(a) === v) return true;
+  if (f.native && n.el.getAttribute(ATTR.path) === f.native) return true;
+  // The same role, at the same place, in the same spot of the tree: renamed, not replaced. (A
+  // different element that moved into the place, like "Redraw" after "Buy" was removed, sits
+  // elsewhere in the tree.)
+  if (f.box && n.box && n.role === f.role && structuralPath(n) === f.structure)
+    return Math.hypot(n.box.x - f.box.x, n.box.y - f.box.y) <= 4;
+  return false;
 }
 
 /** Lowest score that counts as found, and the margin the best needs over the next. */
@@ -203,7 +223,7 @@ export function replay(snap: Snapshot, id: Identity): ReplayResult {
     }
   } else {
     const ranked = snap.nodes
-      .filter((n) => n.tag !== 'html' && n.tag !== 'body' && n.tag !== 'head')
+      .filter((n) => n.tag !== 'html' && n.tag !== 'body' && n.tag !== 'head' && identifies(f, n))
       .map((n) => ({ n, s: scoreNode(snap, f, n) }))
       .sort((a, b) => b.s - a.s);
     const [best, next] = ranked;

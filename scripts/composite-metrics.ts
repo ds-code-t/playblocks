@@ -46,7 +46,7 @@ export interface CaseMetrics {
   failures: string[];
 }
 
-const MUTATIONS = ['renamed', 'shifted', 'ids-gone', 'renamed+shifted'] as const;
+const MUTATIONS = ['renamed', 'shifted', 'ids-gone', 'renamed+shifted', 'removed'] as const;
 
 /** The canonical snapshot for a corpus file, with how long converting it took. */
 export function loadCase(c: Case): { file: SnapshotFile; ms: number; real: boolean } {
@@ -90,6 +90,11 @@ function mutate(html: string, index: number, kind: (typeof MUTATIONS)[number]): 
     const add = doc.createElement('div');
     add.textContent = 'New banner';
     p.insertBefore(add, p.firstChild);
+  }
+  if (kind === 'removed') {
+    // Gone: the right answer is "not found", never a lookalike nearby.
+    el.removeAttribute('data-corpus-mark');
+    el.remove();
   }
   if (kind === 'ids-gone')
     for (const e of all)
@@ -143,13 +148,23 @@ export function runCase(c: Case): CaseMetrics {
       const r = m.refind[kind];
       try {
         const got = replay(after, id);
-        if (after.node(got.ref).el.hasAttribute('data-corpus-mark')) r.right++;
+        if (kind === 'removed') {
+          r.wrong++;
+          m.failures.push(
+            `${q.q} removed: found ${after.node(got.ref).role} "${after.node(got.ref).name}" instead of nothing`,
+          );
+        } else if (after.node(got.ref).el.hasAttribute('data-corpus-mark')) r.right++;
         else {
           r.wrong++;
           m.failures.push(`${q.q} ${kind}: found again by ${got.strategy} as the wrong element`);
         }
-      } catch {
+      } catch (e) {
+        if (kind === 'removed') {
+          r.right++;
+          continue;
+        }
         r.missed++;
+        m.failures.push(`${q.q} ${kind}: not found again (${(e as Error).message})`);
       }
     }
   }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Finding an element again (C9, fixed after CI): a scored match must share something that identifies the element (a similar name or text, an equal id or native path, or the same role at the same place and tree position), and a hidden copy never stands in for an element that was on screen; so a removed button is reported gone instead of matched to the button that moved into its place. The corpus now also removes each element and counts "not found" as right: 255 of 255.
 - Composite rebuild, step C6 (first part): when a desktop step finds nothing in a reduced tree, it looks at the window's picture and says what it shows (one flat colour: nothing drawn, a locked or minimized desktop; content: text the tree lacks, for the OCR plugin). `pixelsAgree` and `spread` (`playblocks/select`) tell a blank crop from a drawn one; `encodePng` is public.
 - Desktop helpers say where they stopped short: a list over 2,000 (Windows) or 500 (Linux) children, a tree deeper than 40 levels or over the node budget, and a Linux value over 2,000 characters are marked `cut` on the node (`cut:children`, `cut:value` in the full outline) instead of ending silently.
 - Composite rebuild, step C5 (Windows): the desktop helper fetches the whole window tree with one UI Automation cache request instead of about 15 calls per element, and falls back to the walk if the request fails (`PLAYBLOCKS_UIA_CACHE=0` forces the walk). The snapshot's source report says which ran.

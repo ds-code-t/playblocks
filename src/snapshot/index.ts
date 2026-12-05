@@ -5,6 +5,7 @@ export { type ElementData, isSnapshotFile, type SnapshotData, snapshotData } fro
 export {
   type Fingerprint,
   type Identity,
+  identifies,
   identityOf,
   type ReplayResult,
   replay,
