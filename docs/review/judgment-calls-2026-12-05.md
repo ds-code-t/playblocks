@@ -57,3 +57,10 @@ Dan asked (02:23 to 02:27) for everything locked to be finished overnight. He al
 22. **DPI trial, off by default.** `PLAYBLOCKS_DPI_AWARE=1` makes the helper per-monitor DPI aware. Grok should run the `paint~` probe on Casita with and without it; if it fixes the 7-to-10 matches, it becomes the default.
 23. **Clock race.** `set the clock to` starts the clock a second early, then pauses at the time, so a slow machine never asks to "fast-forward to the past" (Windows CI).
 24. **Not done:** the foreground failure while Settings or Explorer is in front (not every time); Windows 11 Notepad keeps tabs and processes after `close the App` (its session restore).
+
+## From the Casita retest 2 (`docs/review/casita-retest2-2026-12-05.md`, Grok)
+
+25. **Classic dialog boxes are dialogs.** A `#32770` window inside the app (a message box) reads as a dialog; the app's own top window never does, since answering it would close the app. Desktop dialogs are not marked modal: on the desktop a reveal step would answer the dialog by itself (Escape), which a test should do on purpose.
+26. **Disabled means wait, then fail.** A desktop click, typing or other input on a disabled element waits for it to be enabled (the step's wait time) and then fails with "is disabled", as Playwright does on a page. Before, the click went to the disabled form behind a message box and the step passed.
+27. **URIs and an app already open.** After opening a URI, the window that comes to the front is taken. A window that was already in front is not, so nothing is attached by mistake.
+28. **`paint~` with 7 matches at 100% scale.** Not a DPI cause. Not fixed: the next retest should save the window picture the query scored (`composite-dump --desktop`) and run the query on that dump with `--explain`, to see each button's paint share. One guess to check first: the picture was taken while another window (Settings) was in front.

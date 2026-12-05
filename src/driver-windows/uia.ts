@@ -194,7 +194,10 @@ export function uiaToMarkup(root: UiaNode): ConvertResult {
   let i = 0;
   const out: string[] = [];
   const walk = (n: UiaNode, path: string, siblings: UiaNode[]) => {
-    const eff = effectiveType(n);
+    // A message box or other classic dialog box (#32770) inside the app's window is a dialog, so
+    // "accept/dismiss the next Dialog" finds it (Casita retest 2: the Confirm box was a Window).
+    // The app's own top window is never one: answering it would close the app.
+    const eff = n !== root && n.type === 'Window' && n.className === '#32770' ? 'Dialog' : effectiveType(n);
     const spec = MAP[eff] ?? { tag: 'pb-pane' };
     const ref = `n${i++}`;
     refs.set(ref, n.runtimeId);

@@ -234,6 +234,22 @@ export async function revealOn(
   });
 }
 
+/** Actions a disabled element cannot take: they wait for it to be enabled. */
+const USES_ENABLED = new Set([
+  'click',
+  'dblclick',
+  'rightclick',
+  'type',
+  'paste',
+  'clear',
+  'fill',
+  'press',
+  'check',
+  'uncheck',
+  'select',
+  'upload',
+]);
+
 /** A host over a bare driver (tests, scripts): snapshots kept in memory, input given straight away. */
 export function driverHost(driver: Driver, cwd = process.cwd(), page?: Page): DriverHost {
   const h: DriverHost = {
@@ -289,7 +305,21 @@ export async function runOnDriver(
       for (const ref of refs.reverse()) await h.input(() => h.driver.act(ref, action));
       return;
     }
-    const n = await target(q);
+    let n = await target(q);
+    // A disabled element takes no input: wait for it to be enabled, as Playwright does on a page,
+    // instead of reporting a click that did nothing (Casita retest 2: the form behind an open
+    // message box was disabled, and clicks on it "passed").
+    if (USES_ENABLED.has(action.name) && n.states.includes('disabled')) {
+      const end = Date.now() + timeout;
+      while (n.states.includes('disabled')) {
+        if (Date.now() > end)
+          throw new PbError('E_STATE', `${q} is disabled`, {
+            fix: 'a dialog in front of it may need an answer first (accept or dismiss the next Dialog), or wait until it is enabled',
+          });
+        await sleep(200);
+        n = await target(q);
+      }
+    }
     await h.input(() => h.driver.act(n.ref, action));
   };
   const until = async (what: string, ok: () => Promise<boolean>, seen?: () => string | undefined) => {

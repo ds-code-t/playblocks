@@ -449,7 +449,9 @@ while ($true) {
           # A URI (ms-settings:, a protocol handler) has no program to start: Explorer opens it and
           # exits, and the window is then looked for as for any app that hands its start on
           # (Casita retest 2026-12-05: Start-Process could not start ms-settings: itself).
-          if ($a.app -match '^[A-Za-z][A-Za-z0-9+.-]+:') { $p = Start-Process -FilePath 'explorer.exe' -ArgumentList $a.app -PassThru }
+          $isUri = $a.app -match '^[A-Za-z][A-Za-z0-9+.-]+:'
+          $fgBefore = [PbInput]::GetForegroundWindow()
+          if ($isUri) { $p = Start-Process -FilePath 'explorer.exe' -ArgumentList $a.app -PassThru }
           else { $p = Start-Process -FilePath $a.app -PassThru }
           # One deadline for opening an app (R13-3), well under a test's own limit, and one loop
           # that takes whichever shows first: the started process's main window (the only thing
@@ -478,6 +480,14 @@ while ($true) {
                 if ($isNew) { $el = $w; $found = "a new window of $base"; break }
                 if (-not $old) { $old = $w }
               } elseif ($isNew -and -not $fresh -and $w.Current.Name) { $fresh = $w }
+            }
+            # A URI names no program: the window it opens (or brings back, when the app was open
+            # already) comes to the front (Casita retest 2: Settings was open, nothing was found).
+            if (-not $el -and $isUri -and $sw.ElapsedMilliseconds -ge 1000) {
+              $fg = [PbInput]::GetForegroundWindow()
+              if ($fg -ne [IntPtr]::Zero -and $fg -ne $fgBefore) {
+                try { $w = $AE::FromHandle($fg); if ($w.Current.Name -and $w.Current.ClassName -ne 'Shell_TrayWnd') { $el = $w; $found = 'the window that came to the front' } } catch {}
+              }
             }
             if (-not $el -and $fresh -and $sw.ElapsedMilliseconds -ge 3000) { $el = $fresh; $found = 'a new named window' }
             if (-not $el -and $old -and $sw.ElapsedMilliseconds -ge 5000) { $el = $old; $found = "the open window of $base" }

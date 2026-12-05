@@ -88,6 +88,37 @@ test('a label named "Status" shows its own caption as its text (Casita retest)',
   assert.match(SCRIPT, /explorer\.exe' -ArgumentList \$a\.app/);
 });
 
+test('a message box (#32770) inside the app is a dialog; the app window itself never is (Casita retest 2)', () => {
+  const root: UiaNode = {
+    type: 'Window',
+    name: 'Test App',
+    className: '#32770',
+    runtimeId: '1',
+    rect: [0, 0, 400, 300],
+    enabled: false,
+    children: [
+      {
+        type: 'Window',
+        name: 'Confirm',
+        className: '#32770',
+        runtimeId: '2',
+        rect: [100, 100, 200, 100],
+        children: [{ type: 'Button', name: 'OK', runtimeId: '3', rect: [110, 160, 60, 20] }],
+      },
+    ],
+  };
+  const snap = new Snapshot({
+    v: 1,
+    kind: 'desktop',
+    viewport: { width: 400, height: 300 },
+    html: uiaToMarkup(root).html,
+  });
+  assert.deepEqual(
+    query(snap, 'dialog', { mode: 'full' }).map((m) => m.name),
+    ['Confirm'],
+  );
+});
+
 test('native path identity survives renamed elements', () => {
   const [a] = states('notepad.uia.json');
   const s1 = new Snapshot({

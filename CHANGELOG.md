@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Windows (Casita retest 2, 2026-12-05): a classic dialog box (`#32770`, such as a message box) inside the app's window reads as a dialog, so `accept`/`dismiss the next Dialog` answers it; the app's own window never does. A desktop action on a disabled element waits for it to be enabled and then fails with "is disabled" (with a hint about a dialog in front), instead of reporting a click that did nothing. Opening a URI (`ms-settings:`) takes the window that comes to the front when the app was already open.
 - Project review: modules no longer declare dependencies they do not use (`record-tools` on `template`, `agent` on `driver-windows` and `describe`, the Mac and Linux drivers and `watch` on `registry`), so the boundary check holds them to what they really need.
 - Project review: six exported helpers that nothing called (`currentCapture`, `dropCapture`, `captureStats`, `describeKeys`, `resetApps`, `sandboxSize`) are removed.
 - The one condition block (Dan, 2026-12-05): the Workbench's if block has a dropdown (if, try, verify). Try and verify ask whether the steps in their "when these work" slot work; the steps inside run on yes, else on no. Code: `if (await attempt('title', async () => { ... })) { ... }` and `if (await verify(...))`, read back into the same block. New in the package: `attempt(title, fn)`, true when the steps work, false with the failure on the record.
