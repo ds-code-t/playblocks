@@ -76,3 +76,6 @@ regression once at the end.
 - **`settingsWithSources`** is now public: tests use it to check where a value came from.
 - **The sentence forms** for the run block's toggles: `run "X" without my settings` and
   `run "X" as if nested`, after the other options.
+- **"Pin here"** is a button on every inherited row and inherited hook in a block's settings
+  dialog: it copies the inherited value (or hook item) onto the block, which then shows it as set
+  here. It is not shown in the master block's own dialog (nothing is above it).

@@ -75,6 +75,9 @@ test('the settings panel: project and block settings, inherited values and their
     (await page.textContent('[data-hook-moment="afterPhrase"] [data-hook="screenshot"]')) ?? '',
     /screenshot[\s\S]*everywhere · passive[\s\S]*from default/,
   );
+  // "Pin here" (2026-12-04, locked): an inherited value is copied onto this step and is set here.
+  await page.click('[data-pin="phrasePause"]');
+  assert.equal(await page.inputValue('[data-setting="phrasePause"]'), '120');
   await page.click('[data-hook-moment="afterPhrase"] [data-hook-off="screenshot"]');
   await page.click('#settings-ok');
   await page.waitForFunction(() => !document.querySelector('#settings-dialog')!.hasAttribute('open'));
@@ -83,7 +86,7 @@ test('the settings panel: project and block settings, inherited values and their
   const out = readFileSync(join(dir, 'p.spec.ts'), 'utf8');
   assert.match(
     out,
-    /await pb\('click the "Next" Button', \{ settings: \{ hooks: \{ afterPhrase: \{ screenshot: 'off' \} \} \} \}\);/,
+    /await pb\('click the "Next" Button', \{ settings: \{ phrasePause: 120, hooks: \{ afterPhrase: \{ screenshot: 'off' \} \} \} \}\);/,
   );
   // The block now carries the hook badge.
   await page.waitForSelector('g.pb-hooked[data-hooks="afterPhrase"]', { state: 'attached' });

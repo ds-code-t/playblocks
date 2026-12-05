@@ -1447,7 +1447,19 @@
               : html`<input type="number" min="0" data-setting=${k} placeholder=${faint} .value=${live(mine === undefined ? '' : String(mine))} @input=${(
                   e,
                 ) => setPath(own, k, e.target.value === '' ? undefined : Number(e.target.value))}>`
-          }</td><td class="muted">${mine === undefined ? `inherited from ${from[k] ?? 'nowhere'}` : 'set here'}</td></tr>`;
+          }</td><td class="muted">${
+            mine === undefined
+              ? html`inherited from ${from[k] ?? 'nowhere'}${
+                  values[k] !== undefined && block
+                    ? html` <button class="pin" data-pin=${k} title="Copy the inherited value onto this block: from then on it is defined here and no longer follows changes above" @click=${() => {
+                        // "Pin here" is an action, not a state (Dan, 2026-12-04 14:38, locked).
+                        setPath(own, k, values[k]);
+                        redraw();
+                      }}>Pin here</button>`
+                    : ''
+                }`
+              : 'set here'
+          }</td></tr>`;
         })}</tbody></table>${auditSection()}${hooksSection()}`,
         $('#settings-body'),
       );
@@ -1541,7 +1553,11 @@
               <td class="muted">${mine === undefined ? `from ${from.hooks?.[`${m}.${n}`] ?? 'default'}` : 'set here'}</td>
               <td>${
                 mine === undefined
-                  ? html`<button data-hook-off=${n} @click=${() => setHook(m, n, 'off')}>Off here</button>`
+                  ? html`<button data-hook-off=${n} @click=${() => setHook(m, n, 'off')}>Off here</button>${
+                      block && inh[m]?.[n] && inh[m][n] !== 'off'
+                        ? html` <button class="pin" data-hook-pin=${n} title="Copy the inherited item onto this block: from then on it is defined here and no longer follows changes above" @click=${() => setHook(m, n, structuredClone(inh[m][n]))}>Pin here</button>`
+                        : ''
+                    }`
                   : html`<button data-hook-reset=${n} @click=${() => setHook(m, n, undefined)}>${inh[m]?.[n] ? 'Inherit' : 'Remove'}</button>`
               }</td></tr>`;
           })}</tbody></table>
