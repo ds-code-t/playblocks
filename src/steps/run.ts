@@ -76,6 +76,7 @@ import {
   defineBuiltIn,
   refreshReserved,
   staleReserved,
+  maskText,
 } from '../template/index.ts';
 import { compileQuery, hasPicture, locatePicture, registerEngine } from './pagequery.ts';
 import { currentSettings, type SettingsPatch, setSettings, triggersInForce } from './settings.ts';
@@ -127,6 +128,7 @@ import {
   entryMatches,
   lastBlockStart,
   noteBlockStart,
+  markSecretField,
   recordChanges,
 } from './tense.ts';
 import {
@@ -1818,6 +1820,8 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
     watchLoads(ctx.page);
     // The change log, for past and new checks (2026-12-04).
     await recordChanges(ctx.page);
+    // A known secret typed into any field makes it a secret field for the change log (R13-2).
+    if (TEXT_VERBS.has(a.verb) && ctx.prev && ctx.page) await markIfSecret(ctx.page, ctx.prev);
     await recordCanvasText(ctx.page);
   } catch (e) {
     // A failed check inside softly() (or a "softly" sentence) is recorded; the steps go on.
@@ -2278,6 +2282,17 @@ async function fireTriggers(point: 'phrase' | 'step', kit: HookKit): Promise<voi
     page: kit.page,
     fire: (name, item) => inTrigger.run(true, () => runTriggerItem(name, item, kit)),
   });
+}
+
+/** The field now holds a known secret (masking would change its value): tell the change log. */
+async function markIfSecret(page: Page, loc: Locator): Promise<void> {
+  try {
+    const el = loc.first();
+    const v = await el
+      .inputValue({ timeout: 500 })
+      .catch(async () => (await el.textContent({ timeout: 500 })) ?? '');
+    if (v && maskText(v) !== v) await markSecretField(page, await el.elementHandle({ timeout: 500 }));
+  } catch {}
 }
 
 const TEXT_VERBS = new Set(['enter', 'type', 'paste', 'overwrite', 'clear']);

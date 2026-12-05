@@ -161,7 +161,12 @@ test('run records keep each sentence, its plan, and stable keys', async () => {
     r = find();
     if (!r) await new Promise((ok) => setTimeout(ok, 200));
   }
-  expect(r, 'a record of the "save, templates" test').toBeTruthy();
+  expect(
+    r,
+    existsSync('playblocks-results')
+      ? 'a record of the "save, templates" test'
+      : 'no playblocks-results folder: PlayBlocks records are off (a --reporter on the command line replaces the config\'s; add playblocks/reporter)',
+  ).toBeTruthy();
   expect(r!.steps.some((s) => s.title === 'save the "$12.50" Text as "total"')).toBe(true);
   const greet = r!.steps.find((s) => s.title === 'greet "{{who}}"')!;
   expect(greet.id).toMatch(/^tests\/28-vocabulary\.spec\.ts:\d+:[0-9a-f]{12}$/);

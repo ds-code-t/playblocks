@@ -15,7 +15,8 @@ const windows = process.platform === 'win32';
 const desktop = process.env.PLAYBLOCKS_NO_DESKTOP !== '1';
 const server = /server/i.test(version());
 
-test.describe.configure({ mode: 'serial' });
+// Desktop tests are slower than page tests; opening an app has its own 15 s deadline inside this (R13-3).
+test.describe.configure({ mode: 'serial', timeout: 60_000 });
 test.skip(!windows, 'these are Windows apps; tests/47-linux-apps.spec.ts is the Linux twin');
 
 test.beforeAll(() => {

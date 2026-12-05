@@ -13,9 +13,10 @@
 // changed or went away (a MutationObserver, capped), so a check can ask about the past, even about a
 // toast that showed for a moment between two steps.
 import { randomBytes } from 'node:crypto';
-import type { Page } from '@playwright/test';
+import type { ElementHandle, Page } from '@playwright/test';
 import type { Description } from '../describe/index.ts';
 import { isSecretField } from '../driver/index.ts';
+import { maskText } from '../template/index.ts';
 
 export type Tense = 'past' | 'new';
 
@@ -31,17 +32,35 @@ export interface ChangeEntry {
 /**
  * Runs in the page: keep a capped log of what appeared, changed or went away.
  *
- * Kept private (R12-1): the log lives in this closure, not on the page's window; the one way in is
- * a reader under a registered symbol that hands the log only to a caller with this process's
- * token. Values of secret fields (the one rule PlayBlocks uses everywhere: passwords, card numbers,
- * one-time codes ...) are never kept: their entries say "[redacted]".
+ * Kept private (R12-1, R13-2): the log lives in this closure, not on the page's window. The one
+ * way in is a reader under a random name of this process's (nothing a page can guess, take first
+ * or wrap: it cannot be redefined), which hands the log over only with this process's token, as
+ * text made with the JSON builtin captured when this script first ran (before any page script).
+ * Values of secret fields (the one rule PlayBlocks uses everywhere: passwords, card numbers,
+ * one-time codes ...) are never kept: their entries say "[redacted]"; so are those of a field
+ * PlayBlocks typed a known secret into (it says so through the reader), the past ones included.
  */
 export function changeRecorder(o: { key: string; token: string }, isSecret: (el: Element) => boolean): void {
-  const w = window as unknown as Record<symbol, unknown>;
-  const k = Symbol.for(o.key);
-  if (w[k]) return;
+  const w = window as unknown as Record<string, unknown>;
+  if (Object.hasOwn(w, o.key)) return;
+  const stringify = JSON.stringify;
   const log: ChangeEntry[] = [];
-  Object.defineProperty(w, k, { value: (t: string) => (t === o.token ? log.slice() : []) });
+  const elOf = new WeakMap<ChangeEntry, Element>();
+  const secretEls = new WeakSet<Element>();
+  Object.defineProperty(w, o.key, {
+    value: (t: string, mark?: Element) => {
+      if (t !== o.token) return '[]';
+      if (mark) {
+        secretEls.add(mark);
+        for (const e of log) if (elOf.get(e) === mark && e.value !== undefined) e.value = '[redacted]';
+        return '[]';
+      }
+      return stringify(log);
+    },
+    writable: false,
+    configurable: false,
+    enumerable: false,
+  });
   const shown = new WeakMap<Element, string>();
   let lastEl: Element | undefined;
   const ROLE: Record<string, string> = {
@@ -70,7 +89,7 @@ export function changeRecorder(o: { key: string; token: string }, isSecret: (el:
       'value' in el && typeof (el as HTMLInputElement).value === 'string'
         ? (el as HTMLInputElement).value
         : undefined;
-    const value = raw !== undefined && raw !== '' && isSecret(el) ? '[redacted]' : raw;
+    const value = raw !== undefined && raw !== '' && (secretEls.has(el) || isSecret(el)) ? '[redacted]' : raw;
     const sig = `${text}|${value ?? ''}`;
     const was = shown.get(el);
     const now = visible(el);
@@ -99,7 +118,11 @@ export function changeRecorder(o: { key: string; token: string }, isSecret: (el:
       role: el.getAttribute('role') ?? ROLE[el.tagName] ?? 'generic',
       ...(value !== undefined ? { value } : {}),
     };
-    if (now && was === undefined) log.push({ ...entry, kind: 'appear' });
+    const add = (x: ChangeEntry) => {
+      elOf.set(x, el);
+      log[log.length] = x;
+    };
+    if (now && was === undefined) add({ ...entry, kind: 'appear' });
     else if (now && was !== sig) {
       // Typing changes a field once per key: typing on into the same field within a second is one
       // entry (the latest), so a typed word is not twenty entries and the cap lasts (R12-1). A
@@ -114,9 +137,12 @@ export function changeRecorder(o: { key: string; token: string }, isSecret: (el:
         entry.value !== '[redacted]' &&
         entry.value.startsWith(last.value) &&
         entry.text === last.text;
-      if (typingOn) log[log.length - 1] = { ...entry, kind: 'change' };
-      else log.push({ ...entry, kind: 'change' });
-    } else if (!now && was !== undefined) log.push({ ...entry, kind: 'hide' });
+      if (typingOn) {
+        const x: ChangeEntry = { ...entry, kind: 'change' };
+        elOf.set(x, el);
+        log[log.length - 1] = x;
+      } else add({ ...entry, kind: 'change' });
+    } else if (!now && was !== undefined) add({ ...entry, kind: 'hide' });
     if (now) shown.set(el, sig);
     else shown.delete(el);
     lastEl = el;
@@ -195,18 +221,47 @@ export async function recordChanges(page: Page | undefined): Promise<void> {
 
 /** The page's change log since a moment. */
 export async function changesSince(page: Page, since: number): Promise<ChangeEntry[]> {
-  const all = await page
+  const text = await page
     .evaluate(
       ([key, token]) => {
-        const read = (window as unknown as Record<symbol, ((t: string) => ChangeEntry[]) | undefined>)[
-          Symbol.for(key)
-        ];
-        return read ? read(token) : [];
+        const read = (window as unknown as Record<string, ((t: string) => string) | undefined>)[key];
+        return typeof read === 'function' ? read(token) : '[]';
       },
       [LOG.key, LOG.token] as const,
     )
-    .catch(() => [] as ChangeEntry[]);
-  return all.filter((e) => e.t >= since);
+    .catch(() => '[]');
+  let all: ChangeEntry[] = [];
+  try {
+    all = JSON.parse(String(text)) as ChangeEntry[];
+  } catch {}
+  // A known secret is masked on this side too, wherever it shows (an element's text, say).
+  return all
+    .filter((e) => e.t >= since)
+    .map((e) => ({
+      ...e,
+      text: maskText(e.text),
+      name: maskText(e.name),
+      ...(e.value !== undefined ? { value: maskText(e.value) } : {}),
+    }));
+}
+
+/**
+ * PlayBlocks typed a known secret into this field (R13-2): the change log treats it as a secret
+ * field from now on, and redacts what it already kept of it.
+ */
+export async function markSecretField(page: Page | undefined, el: ElementHandle | null): Promise<void> {
+  if (!page || !el) return;
+  await page
+    .evaluate(
+      ([key, token, e]) => {
+        const read = (window as unknown as Record<string, ((t: string, m?: Element) => string) | undefined>)[
+          key
+        ];
+        if (typeof read === 'function') read(token, e as Element);
+      },
+      [LOG.key, LOG.token, el] as const,
+    )
+    .catch(() => undefined);
 }
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim();

@@ -26,6 +26,11 @@ function failureReport(
   dir: string,
 ): string {
   const steps = [...(r.steps ?? [])].sort((a, b) => a.start - b.start);
+  // A timeout lands in a step that never failed on its own: mark the longest one (R13-4).
+  const timedOut = /timed ?out/i.test(r.status) || JSON.stringify(r.errors).includes('Test timeout');
+  const longest = timedOut
+    ? steps.reduce<(typeof steps)[number] | undefined>((m, x) => (!m || x.ms > m.ms ? x : m), undefined)
+    : undefined;
   const lines = [
     `FAILED ${r.test.file}:${r.test.line} "${r.test.title}" (${r.status}, ${r.ms} ms)`,
     `  errors: ${JSON.stringify(r.errors).slice(0, 1500)}`,
@@ -68,13 +73,18 @@ test('the demo consumer project passes, through the public package only', async 
   const s = await runTests(dir, {}, { ...process.env, PLAYBLOCKS_DEMO_PORT: port }).catch((e) => {
     // Show each failed test's errors from its run record.
     const res = join(dir, 'playblocks-results');
+    // Tests skipped because a serial group failed are not failures of their own (R13-4).
+    const skipped: string[] = [];
     for (const l of readdirSync(res).filter((x) => !x.startsWith('.')))
       for (const d of readdirSync(join(res, l))) {
         try {
           const r = JSON.parse(readFileSync(join(res, l, d, 'record.json'), 'utf8'));
-          if (!r.ok) console.log(failureReport(r, join(res, l, d)));
+          if (r.status === 'skipped') skipped.push(`${r.test.file}:${r.test.line} "${r.test.title}"`);
+          else if (!r.ok) console.log(failureReport(r, join(res, l, d)));
         } catch {}
       }
+    if (skipped.length)
+      console.log(`skipped after the failure above (or skipped by the test): ${skipped.join(', ')}`);
     throw e;
   });
   logTimings('consumer: whole demo', t0, s.report, 90);

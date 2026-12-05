@@ -284,40 +284,43 @@ while ($true) {
     $a = $q.args
     switch ($q.cmd) {
       'attach' {
-        $el = $null; $procId = 0
+        $el = $null; $procId = 0; $found = $null; $openMs = $null
         if ($a.app) {
           $base = [System.IO.Path]::GetFileNameWithoutExtension($a.app)
           $before = @{}
           foreach ($w in $AE::RootElement.FindAll($TopScope, $TopCond)) { $before[(Rid $w)] = 1 }
           $p = Start-Process -FilePath $a.app -PassThru
-          for ($i = 0; $i -lt 100; $i++) {
+          # One deadline for opening an app (R13-3), well under a test's own limit, and one loop
+          # that takes whichever shows first: the started process's main window; else (packaged
+          # apps such as Windows 11 Notepad hand the start to another process, or open a tab in a
+          # window already open) a new window of that program; after 3 s a new named window of any
+          # process (Store apps such as Calculator show theirs under ApplicationFrameHost); after
+          # 5 s the program's window that was already open. Which one it was is reported.
+          $limit = if ($a.deadlineMs) { [int]$a.deadlineMs } else { 15000 }
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
+          while (-not $el -and $sw.ElapsedMilliseconds -lt $limit) {
             $p.Refresh()
-            if ($p.HasExited -or $p.MainWindowHandle -ne 0) { break }
-            Start-Sleep -Milliseconds 100
-          }
-          if (-not $p.HasExited -and $p.MainWindowHandle -ne 0) {
-            $el = $AE::FromHandle($p.MainWindowHandle); $procId = $p.Id
-          } else {
-            # Packaged apps (Windows 11 Notepad) hand the start to another process, or open a tab in a
-            # window that is already open: take a new window of that program, else its open one.
-            # Store apps (Calculator) show their window under ApplicationFrameHost or a process
-            # with another name, so a new named window from any process counts too.
-            for ($i = 0; $i -lt 100 -and -not $el; $i++) {
-              $old = $null; $fresh = $null
-              foreach ($w in $AE::RootElement.FindAll($TopScope, $TopCond)) {
-                $isNew = -not $before.ContainsKey((Rid $w))
-                if ((ProcName $w.Current.ProcessId) -eq $base) {
-                  if ($isNew) { $el = $w; break }
-                  if (-not $old) { $old = $w }
-                } elseif ($isNew -and -not $fresh -and $w.Current.Name) { $fresh = $w }
-              }
-              if (-not $el -and $fresh -and $i -ge 5) { $el = $fresh }
-              if (-not $el -and $i -ge 10 -and $old) { $el = $old }
-              if (-not $el) { Start-Sleep -Milliseconds 100 }
+            if (-not $p.HasExited -and $p.MainWindowHandle -ne 0) {
+              $el = $AE::FromHandle($p.MainWindowHandle); $procId = $p.Id; $found = 'its main window'; break
             }
-            if ($el) { $procId = $el.Current.ProcessId }
-            elseif (-not $p.HasExited) { try { $p.Kill() } catch {} }
+            $old = $null; $fresh = $null
+            foreach ($w in $AE::RootElement.FindAll($TopScope, $TopCond)) {
+              $isNew = -not $before.ContainsKey((Rid $w))
+              if ((ProcName $w.Current.ProcessId) -eq $base) {
+                if ($isNew) { $el = $w; $found = "a new window of $base"; break }
+                if (-not $old) { $old = $w }
+              } elseif ($isNew -and -not $fresh -and $w.Current.Name) { $fresh = $w }
+            }
+            if (-not $el -and $fresh -and $sw.ElapsedMilliseconds -ge 3000) { $el = $fresh; $found = 'a new named window' }
+            if (-not $el -and $old -and $sw.ElapsedMilliseconds -ge 5000) { $el = $old; $found = "the open window of $base" }
+            if (-not $el) { Start-Sleep -Milliseconds 50 }
           }
+          if ($el) { if (-not $procId) { $procId = $el.Current.ProcessId } }
+          else {
+            if (-not $p.HasExited) { try { $p.Kill() } catch {} }
+            throw "$($a.app) started but showed no window in $([math]::Round($limit / 1000)) s (looked for: its main window, a new window of $base, a new named window, an open window of $base)"
+          }
+          $openMs = $sw.ElapsedMilliseconds
         } elseif ($a.desktop) {
           # The desktop: the taskbar window (Start, the search box, pinned and running apps).
           $c = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::ClassNameProperty), 'Shell_TrayWnd'
@@ -334,7 +337,7 @@ while ($true) {
         $script:Elevated = [PbInput]::Elevated([uint32]$procId)
         [void][PbInput]::Front($RootH)
         $rid = Rid $el; $cache[$rid] = $el; $script:RootId = $rid
-        $res.result = @{ pid = $procId; root = $rid }
+        $res.result = @{ pid = $procId; root = $rid; found = $found; ms = $openMs }
       }
       'tree' {
         # Keep only the root and the latest dump's elements (C9: the cache grew without bound).
@@ -633,7 +636,9 @@ export class PowerShellUiaBackend implements UiaBackend {
   }
 
   async attach(t: WindowTarget) {
-    const r = await this.request<{ pid: number; root: string }>('attach', { ...t });
+    const r = await this.request<{ pid: number; root: string; found?: string; ms?: number }>('attach', {
+      ...t,
+    });
     this.#attached = true;
     this.#pid = r?.pid || undefined;
     return r;

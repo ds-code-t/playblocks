@@ -20,10 +20,19 @@ export class WindowsDriver implements Driver {
     this.target = target;
   }
 
+  /** How the window was found when the app was opened, and how long it took (R13-3). */
+  opened?: { found?: string; ms?: number };
+
   async attach(): Promise<this> {
-    const r = await this.backend.attach(this.target);
+    const r = (await this.backend.attach(this.target)) as {
+      pid: number;
+      root: string;
+      found?: string;
+      ms?: number;
+    };
     this.root = r.root;
     this.pid = r.pid;
+    if (r.found || r.ms !== undefined) this.opened = { found: r.found, ms: r.ms };
     return this;
   }
 

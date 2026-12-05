@@ -53,11 +53,31 @@ function recordForSuite(info: TestInfo): void {
 }
 
 /** Playwright's test with scoped data and the page registered for pb(). */
+// Records are written by PlayBlocks' reporter; a --reporter on the command line replaces the
+// config's reporters, and with them the records (R13-5). Said once per worker.
+let recordsChecked = false;
+function warnIfNoRecords(info: TestInfo): void {
+  if (recordsChecked) return;
+  recordsChecked = true;
+  const names = (info.config.reporter ?? []).map((r) => String(Array.isArray(r) ? r[0] : r));
+  const ours = names.some(
+    (n) =>
+      /playblocks[\\/]reporter|records[\\/]reporter\.[cm]?[jt]s$|^playblocks\/reporter$/.test(n) ||
+      n === REPORTER_PATH,
+  );
+  if (!ours)
+    process.emitWarning(
+      `PlayBlocks records are off: the reporters (${names.join(', ') || 'none'}) do not include PlayBlocks' own, so no run records, dashboard or triage for this run. A --reporter on the command line replaces the config's; add 'playblocks/reporter' to keep them (--reporter line,playblocks/reporter).`,
+      { code: 'PLAYBLOCKS_NO_RECORDS' },
+    );
+}
+
 export const test = dataTest.extend<StepFixtures>({
   playblocksMode: ['human', { option: true }],
   _pbActors: [
     async ({ browser }, use, info) => {
       registerBrowser(info, browser);
+      warnIfNoRecords(info);
       // The master block's body runs first, inside the master block: every test runs nested in it.
       await runMasterBody(info);
       // Triggers (2026-12-04): delays count from here; a "test time" watchdog watches the test.
@@ -110,6 +130,7 @@ export const test = dataTest.extend<StepFixtures>({
 });
 
 export { expect };
+import { REPORTER_PATH } from '../records/index.ts';
 import { recordCanvasText } from './canvastext.ts';
 
 import type { APIRequestContext, Browser, BrowserContext, Page } from '@playwright/test';

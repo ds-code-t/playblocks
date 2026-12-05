@@ -81,10 +81,20 @@ test('R12: the gap between entries, told to the block; an unreadable last entry 
   at.sort((a, b) => a - b);
   assert.ok(at[1]! - at[0]! >= 100 && at[2]! - at[1]! >= 100, JSON.stringify(at));
   assert.ok(at[2]! - at[0]! < 400, `woken at the gap's end, not much later: ${at[2]! - at[0]!}`);
-  // A last-entry file that cannot be read is not "no gap": the entry waits.
+  // A last-entry file that cannot be read is not "no gap": the entry waits, then says which file.
   const dir = poolDir('unreadable');
   mkdirSync(join(dir, 'last'), { recursive: true });
-  await assert.rejects(acquire({ key: 'unreadable', gap: 50, maxWait: 300 }), /waited too long/);
+  await assert.rejects(acquire({ key: 'unreadable', gap: 50, maxWait: 300 }), (e: Error) =>
+    e.message.includes(join(dir, 'last')),
+  );
+  // Content that is not a time is no entry (R13-1): replaced on the next entry, never a block.
+  for (const bad of ['', 'abc', '0']) {
+    const k = `bad-${bad || 'empty'}`;
+    mkdirSync(poolDir(k), { recursive: true });
+    writeFileSync(join(poolDir(k), 'last'), bad);
+    const h = await acquire({ key: k, gap: 100, maxWait: 2000 });
+    h.release();
+  }
   // Without a gap, the pool goes when its last holder leaves.
   await lock({ key: 'tidy' }, () => {});
   assert.equal(existsSync(poolDir('tidy')), false);

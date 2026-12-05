@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve as resolvePath } from 'node:path';
 import { test as base, type TestInfo } from '@playwright/test';
 import type { Driver } from '../driver/index.ts';
+import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { Snapshot } from '../snapshot/index.ts';
 import type { AppRef } from './grammar.ts';
@@ -104,6 +105,14 @@ export function setDesktopDriverFactory(f: DriverFactory | undefined): void {
 
 /** A desktop driver attached to an app's window, on this platform's accessibility API. */
 export async function makeDriver(t: DesktopTarget): Promise<Driver & { pid?: number }> {
+  const d = await makeDriverOn(t);
+  // Which way the window was found, and how long it took (R13-3): the next slow open says why.
+  const opened = (d as { opened?: { found?: string; ms?: number } }).opened;
+  if (opened) recordEvent({ type: 'appOpened', app: t.app ?? t.window, ...opened });
+  return d;
+}
+
+async function makeDriverOn(t: DesktopTarget): Promise<Driver & { pid?: number }> {
   if (factory) return factory(t);
   const { WindowsDriver, defaultBackend } = await import('../driver-windows/index.ts');
   if (process.env.PLAYBLOCKS_UIA_FIXTURE) return new WindowsDriver(defaultBackend(), t).attach();

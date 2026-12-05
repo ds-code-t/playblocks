@@ -91,17 +91,20 @@ function holders(dir: string): { file: string; h: Holder }[] {
 const lastHere = new Map<string, number>();
 
 /**
- * The pool's last entry (R12-4a): 0 when there is none yet; undefined when the file is there but
- * could not be read this instant (a transient lock on Windows, a write in progress): the caller
- * waits and tries again rather than skipping the gap.
+ * The pool's last entry (R12-4a, R13-1): 0 when there is none, or when the file holds anything
+ * but a time (a crash mid-write by an older version, a partial copy): the next entry replaces it.
+ * Only an error reading the file (a transient lock on Windows) answers undefined: wait a moment
+ * and try again; acquire gives up on that after a few seconds and names the file.
  */
 function lastEntry(dir: string): number | undefined {
+  let text: string;
   try {
-    const n = Number(readFileSync(join(dir, 'last'), 'utf8'));
-    return Number.isFinite(n) && n > 0 ? n : undefined;
+    text = readFileSync(join(dir, 'last'), 'utf8');
   } catch (e) {
     return (e as NodeJS.ErrnoException).code === 'ENOENT' ? 0 : undefined;
   }
+  const n = Number(text.trim());
+  return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
 /** Write a file whole or not at all (a temp file renamed over it). */
@@ -159,6 +162,9 @@ export async function acquire(o: LockOptions): Promise<Held> {
   const maxWait = o.maxWait ?? 600_000;
   let waited = false;
   let enteredAt = 0;
+  // Since when the pool's last-entry file could not be read (R13-1): a few seconds of that is an
+  // error naming the file, not ten minutes of waiting.
+  let unreadableSince = 0;
   for (;;) {
     // The pool may have been removed while we waited (its last holder left): make it again.
     mkdirSync(dir, { recursive: true });
@@ -173,7 +179,11 @@ export async function acquire(o: LockOptions): Promise<Held> {
       if (gap) {
         // The last entry: from the pool's file (every process), and this process's own memory.
         const fromFile = lastEntry(dir);
-        if (fromFile === undefined) return false;
+        if (fromFile === undefined) {
+          unreadableSince ||= Date.now();
+          return false;
+        }
+        unreadableSince = 0;
         const last = Math.max(lastHere.get(dir) ?? 0, fromFile);
         const left = last + gap - Date.now();
         if (left > 0) {
@@ -201,6 +211,14 @@ export async function acquire(o: LockOptions): Promise<Held> {
       waited = true;
       recordEvent({ type: 'lock', key: o.key, status: 'waiting' });
     }
+    if (unreadableSince && Date.now() - unreadableSince > Math.min(5000, maxWait))
+      throw new PbError(
+        'E_STATE',
+        `the lock "${o.key}" cannot read its pool's last entry: ${join(dir, 'last')}`,
+        {
+          fix: 'check that file can be read (permissions, another program holding it); deleting it is safe',
+        },
+      );
     if (Date.now() - start > maxWait)
       throw new PbError(
         'E_TIMEOUT',
