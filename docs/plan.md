@@ -744,6 +744,11 @@ Locked from `docs/research/composite-deep-research.md`, `docs/research/compositi
 - Later (spikes or research): reliability learnt from run outcomes; Wayland, Firefox BiDi, Mac CI permissions; Java Access Bridge and terminal grids.
 - Skipped: sheaf or category machinery, a Salsa-style engine, APTED tree-edit matching, LayerTree and tracing on the default path, BiDi as the main path, OmniParser or SAM detectors, full 3x3 projective matrices.
 
+## Overnight order (Dan, voice, 2026-12-05 02:23 to 02:26)
+
+- Finish everything locked tonight, testing only what each change touches, then full CI.
+- When Grok's reports come back (`docs/review/casita-2026-12-05.md`, `docs/research/zero-matches-grok.md`, `docs/research/unfilled-templates-grok.md`), validate them against ours and fully implement the conclusions as judgment calls, recorded for Dan to review the next day.
+
 ## Publish block (Dan, 2026-12-05 01:59, locked; design in `docs/design.md`, "Index and dashboard")
 
 - To build: the publish block (GitHub Pages or a folder), off by default, token by name from a local secret. Parked: workflows as blocks.
