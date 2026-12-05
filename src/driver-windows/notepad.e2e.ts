@@ -50,27 +50,30 @@ test('Notepad: typed text arrives exactly, mixed text included, and act waits fo
     await ok('act', 'type', e.ref, '--text', emoji);
     const afterEmoji = await editor();
     if (strict) assert.notEqual(afterEmoji.value, undefined, 'the editor exposes its value on a desktop');
-    if (afterEmoji.value !== undefined) assert.equal(afterEmoji.value.replace(/\r/g, ''), emoji);
+    // The runner's reduced session can show the editor's value as empty while nothing is typed in
+    // it (with UI Automation's client-side providers loaded, R14-5): there, no value means none.
+    const seen = (v: string | undefined) => (strict ? v !== undefined : !!v);
+    if (seen(afterEmoji.value)) assert.equal((afterEmoji.value ?? '').replace(/\r/g, ''), emoji);
     // Round 6: emoji every few characters, with flags, skin tones, a family and a heart with VS16.
     const dense = 'wx yz 12 中文 go ❤️ gh ij café ok 34 👨‍👩‍👧 qr st uv 🇺🇸 中 '.repeat(4);
     await ok('act', 'clear', e.ref);
     await ok('act', 'type', e.ref, '--text', dense);
     const afterDense = await editor();
-    if (afterDense.value !== undefined) assert.equal(afterDense.value.replace(/\r/g, ''), dense);
+    if (seen(afterDense.value)) assert.equal((afterDense.value ?? '').replace(/\r/g, ''), dense);
     // Paste: long text at once, read back by the driver.
     await ok('act', 'clear', e.ref);
     await ok('act', 'paste', e.ref, '--text', emoji);
     await ok('act', 'clear', e.ref);
     await ok('act', 'type', e.ref, '--text', text);
     e = await editor();
-    if (e.value === undefined) {
+    if (!seen(e.value)) {
       // No Value pattern here (the CI runner's reduced tree): the typing path ran; the read-back
       // is checked on a real desktop, where this is a failure.
       assert.ok(!strict, 'the editor exposes no value');
       t.diagnostic('the editor exposes no value here (PLAYBLOCKS_NO_DESKTOP=1); read-back skipped');
       return;
     }
-    assert.equal(e.value.replace(/\r/g, ''), text);
+    assert.equal((e.value ?? '').replace(/\r/g, ''), text);
     // A longer text is all there when act returns: act reads the whole field back after every
     // chunk and fails if any of it is missing, so its success is the check. A snapshot keeps the
     // first 500 characters of a value (as for pages), so that is what can be compared here (R15-2:
