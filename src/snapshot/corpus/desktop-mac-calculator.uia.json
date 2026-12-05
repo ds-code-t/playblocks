@@ -1,444 +1,269 @@
 {
- "meta": {
-  "real": true,
-  "os": "darwin",
-  "app": "Calculator"
- },
- "states": [
-  {
-   "type": "Window",
-   "runtimeId": "0",
-   "name": "Calculator",
-   "automationId": "main",
-   "rect": [
-    62,
-    354,
-    230,
-    408
-   ],
-   "enabled": true,
-   "children": [
+  "meta": {
+    "real": true,
+    "os": "darwin",
+    "app": "Calculator"
+  },
+  "states": [
     {
-     "type": "Group",
-     "runtimeId": "0.0",
-     "rect": [
-      62,
-      354,
-      230,
-      408
-     ],
-     "enabled": true,
-     "children": [
-      {
-       "type": "Pane",
-       "runtimeId": "0.0.0",
-       "automationId": "main, SidebarNavigationSplitView",
-       "rect": [
-        62,
-        354,
-        230,
-        408
-       ],
-       "enabled": true,
-       "children": [
+      "type": "Window",
+      "runtimeId": "0",
+      "name": "Calculator",
+      "automationId": "main",
+      "rect": [62, 354, 230, 408],
+      "enabled": true,
+      "children": [
         {
-         "type": "Group",
-         "runtimeId": "0.0.0.0",
-         "rect": [
-          62,
-          354,
-          230,
-          408
-         ],
-         "enabled": true,
-         "focused": true,
-         "children": [
-          {
-           "type": "Group",
-           "runtimeId": "0.0.0.0.0",
-           "automationId": "CalculatorKeypadView",
-           "rect": [
-            62,
-            407,
-            230,
-            354
-           ],
-           "enabled": true,
-           "focused": true,
-           "children": [
+          "type": "Group",
+          "runtimeId": "0.0",
+          "rect": [62, 354, 230, 408],
+          "enabled": true,
+          "children": [
             {
-             "type": "Pane",
-             "runtimeId": "0.0.0.0.0.0",
-             "name": "Edit field",
-             "automationId": "StandardInputView",
-             "rect": [
-              72,
-              440,
-              210,
-              42
-             ],
-             "enabled": true,
-             "children": [
-              {
-               "type": "Text",
-               "runtimeId": "0.0.0.0.0.0.0",
-               "name": "‎0",
-               "rect": [
-                263,
-                443,
-                19,
-                36
-               ],
-               "enabled": true
-              }
-             ]
-            },
-            {
-             "type": "Button",
-             "runtimeId": "0.0.0.0.0.1",
-             "automationId": "Delete",
-             "rect": [
-              72,
-              487,
-              48,
-              48
-             ],
-             "enabled": true
-            },
-            {
-             "type": "Button",
-             "runtimeId": "0.0.0.0.0.2",
-             "automationId": "AllClear",
-             "rect": [
-              126,
-              487,
-              48,
-              48
-             ],
-             "enabled": true
-            },
-            {
-             "type": "Button",
-             "runtimeId": "0.0.0.0.0.3",
-             "automationId": "Percent",
-             "rect": [
-              180,
-              487,
-              48,
-              48
-             ],
-             "enabled": true
-            },
-            {
-             "type": "Button",
-             "runtimeId": "0.0.0.0.0.4",
-             "automationId": "Divide",
-             "rect": [
-              234,
-              487,
-              48,
-              48
-             ],
-             "enabled": true
-            },
-            {
-             "type": "Button",
-             "runtimeId": "0.0.0.0.0.5",
-             "automationId": "Seven",
-             "rect": [
-              72,
-              541,
-              48,
-              48
-             ],
-             "enabled": true
-            },
-            {
-             "type": "Button",
-             "runtimeId": "0.0.0.0.0.6",
-             "automationId": "Eight",
-             "rect": [
-              126,
-              541,
-              48,
-              48
-             ],
-             "enabled": true
-            },
-            {
-             "type": "Button",
-             "runtimeId": "0.0.0.0.0.7",
-             "automationId": "Nine",
-             "rect": [
-              180,
-              541,
-              48,
-              48
-             ],
-             "enabled": true
-            },
-            {
-             "type": "Button",
-             "runtimeId": "0.0.0.0.0.8",
-             "automationId": "Multiply",
-             "rect": [
-              234,
-              541,
-              48,
-              48
-             ],
-             "enabled": true
-            },
-            {
-             "type": "Button",
-             "runtimeId": "0.0.0.0.0.9",
-             "automationId": "Four",
-             "rect": [
-              72,
-              595,
-              48,
-              48
-             ],
-             "enabled": true
-            },
-            {
-             "type": "Button",
-             "runtimeId": "0.0.0.0.0.10",
-             "automationId": "Five",
-             "rect": [
-              126,
-              595,
-              48,
-              48
-             ],
-             "enabled": true
-            },
-            {
-             "type": "Button",
-             "runtimeId": "0.0.0.0.0.11",
-             "automationId": "Six",
-             "rect": [
-              180,
-              595,
-              48,
-              48
-             ],
-             "enabled": true
-            },
-            {
-             "type": "Button",
-             "runtimeId": "0.0.0.0.0.12",
-             "automationId": "Subtract",
-             "rect": [
-              234,
-              595,
-              48,
-              48
-             ],
-             "enabled": true
-            },
-            {
-             "type": "Button",
-             "runtimeId": "0.0.0.0.0.13",
-             "automationId": "One",
-             "rect": [
-              72,
-              649,
-              48,
-              48
-             ],
-             "enabled": true
-            },
-            {
-             "type": "Button",
-             "runtimeId": "0.0.0.0.0.14",
-             "automationId": "Two",
-             "rect": [
-              126,
-              649,
-              48,
-              48
-             ],
-             "enabled": true
-            },
-            {
-             "type": "Button",
-             "runtimeId": "0.0.0.0.0.15",
-             "automationId": "Three",
-             "rect": [
-              180,
-              649,
-              48,
-              48
-             ],
-             "enabled": true
-            },
-            {
-             "type": "Button",
-             "runtimeId": "0.0.0.0.0.16",
-             "automationId": "Add",
-             "rect": [
-              234,
-              649,
-              48,
-              48
-             ],
-             "enabled": true
-            },
-            {
-             "type": "Button",
-             "runtimeId": "0.0.0.0.0.17",
-             "automationId": "Negate",
-             "rect": [
-              72,
-              703,
-              48,
-              48
-             ],
-             "enabled": true
-            },
-            {
-             "type": "Button",
-             "runtimeId": "0.0.0.0.0.18",
-             "automationId": "Zero",
-             "rect": [
-              126,
-              703,
-              48,
-              48
-             ],
-             "enabled": true
-            },
-            {
-             "type": "Button",
-             "runtimeId": "0.0.0.0.0.19",
-             "automationId": "Decimal",
-             "rect": [
-              180,
-              703,
-              48,
-              48
-             ],
-             "enabled": true
-            },
-            {
-             "type": "Button",
-             "runtimeId": "0.0.0.0.0.20",
-             "automationId": "Equals",
-             "rect": [
-              234,
-              703,
-              48,
-              48
-             ],
-             "enabled": true
+              "type": "Pane",
+              "runtimeId": "0.0.0",
+              "automationId": "main, SidebarNavigationSplitView",
+              "rect": [62, 354, 230, 408],
+              "enabled": true,
+              "children": [
+                {
+                  "type": "Group",
+                  "runtimeId": "0.0.0.0",
+                  "rect": [62, 354, 230, 408],
+                  "enabled": true,
+                  "focused": true,
+                  "children": [
+                    {
+                      "type": "Group",
+                      "runtimeId": "0.0.0.0.0",
+                      "automationId": "CalculatorKeypadView",
+                      "rect": [62, 407, 230, 354],
+                      "enabled": true,
+                      "focused": true,
+                      "children": [
+                        {
+                          "type": "Pane",
+                          "runtimeId": "0.0.0.0.0.0",
+                          "name": "Edit field",
+                          "automationId": "StandardInputView",
+                          "rect": [72, 440, 210, 42],
+                          "enabled": true,
+                          "children": [
+                            {
+                              "type": "Text",
+                              "runtimeId": "0.0.0.0.0.0.0",
+                              "name": "‎0",
+                              "rect": [263, 443, 19, 36],
+                              "enabled": true
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.0.0.0.0.1",
+                          "automationId": "Delete",
+                          "rect": [72, 487, 48, 48],
+                          "enabled": true
+                        },
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.0.0.0.0.2",
+                          "automationId": "AllClear",
+                          "rect": [126, 487, 48, 48],
+                          "enabled": true
+                        },
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.0.0.0.0.3",
+                          "automationId": "Percent",
+                          "rect": [180, 487, 48, 48],
+                          "enabled": true
+                        },
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.0.0.0.0.4",
+                          "automationId": "Divide",
+                          "rect": [234, 487, 48, 48],
+                          "enabled": true
+                        },
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.0.0.0.0.5",
+                          "automationId": "Seven",
+                          "rect": [72, 541, 48, 48],
+                          "enabled": true
+                        },
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.0.0.0.0.6",
+                          "automationId": "Eight",
+                          "rect": [126, 541, 48, 48],
+                          "enabled": true
+                        },
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.0.0.0.0.7",
+                          "automationId": "Nine",
+                          "rect": [180, 541, 48, 48],
+                          "enabled": true
+                        },
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.0.0.0.0.8",
+                          "automationId": "Multiply",
+                          "rect": [234, 541, 48, 48],
+                          "enabled": true
+                        },
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.0.0.0.0.9",
+                          "automationId": "Four",
+                          "rect": [72, 595, 48, 48],
+                          "enabled": true
+                        },
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.0.0.0.0.10",
+                          "automationId": "Five",
+                          "rect": [126, 595, 48, 48],
+                          "enabled": true
+                        },
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.0.0.0.0.11",
+                          "automationId": "Six",
+                          "rect": [180, 595, 48, 48],
+                          "enabled": true
+                        },
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.0.0.0.0.12",
+                          "automationId": "Subtract",
+                          "rect": [234, 595, 48, 48],
+                          "enabled": true
+                        },
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.0.0.0.0.13",
+                          "automationId": "One",
+                          "rect": [72, 649, 48, 48],
+                          "enabled": true
+                        },
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.0.0.0.0.14",
+                          "automationId": "Two",
+                          "rect": [126, 649, 48, 48],
+                          "enabled": true
+                        },
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.0.0.0.0.15",
+                          "automationId": "Three",
+                          "rect": [180, 649, 48, 48],
+                          "enabled": true
+                        },
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.0.0.0.0.16",
+                          "automationId": "Add",
+                          "rect": [234, 649, 48, 48],
+                          "enabled": true
+                        },
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.0.0.0.0.17",
+                          "automationId": "Negate",
+                          "rect": [72, 703, 48, 48],
+                          "enabled": true
+                        },
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.0.0.0.0.18",
+                          "automationId": "Zero",
+                          "rect": [126, 703, 48, 48],
+                          "enabled": true
+                        },
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.0.0.0.0.19",
+                          "automationId": "Decimal",
+                          "rect": [180, 703, 48, 48],
+                          "enabled": true
+                        },
+                        {
+                          "type": "Button",
+                          "runtimeId": "0.0.0.0.0.20",
+                          "automationId": "Equals",
+                          "rect": [234, 703, 48, 48],
+                          "enabled": true
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
             }
-           ]
-          }
-         ]
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "type": "ToolBar",
-     "runtimeId": "0.1",
-     "rect": [
-      62,
-      354,
-      230,
-      52
-     ],
-     "enabled": true,
-     "children": [
-      {
-       "type": "Button",
-       "runtimeId": "0.1.0",
-       "name": "Show Sidebar",
-       "rect": [
-        162,
-        354,
-        48,
-        52
-       ],
-       "enabled": true
-      },
-      {
-       "type": "Button",
-       "runtimeId": "0.1.1",
-       "name": "Mode",
-       "automationId": "Mode: basic; unitConversion: false",
-       "rect": [
-        244,
-        354,
-        44,
-        52
-       ],
-       "enabled": true
-      }
-     ]
-    },
-    {
-     "type": "Button",
-     "runtimeId": "0.2",
-     "rect": [
-      80,
-      372,
-      16,
-      16
-     ],
-     "enabled": true
-    },
-    {
-     "type": "Button",
-     "runtimeId": "0.3",
-     "rect": [
-      126,
-      372,
-      16,
-      16
-     ],
-     "enabled": false,
-     "children": [
-      {
-       "type": "Group",
-       "runtimeId": "0.3.0",
-       "rect": [
-        127,
-        373,
-        14,
-        14
-       ],
-       "enabled": true,
-       "children": [
+          ]
+        },
         {
-         "type": "Group",
-         "runtimeId": "0.3.0.0",
-         "rect": [
-          127,
-          373,
-          14,
-          14
-         ],
-         "enabled": true
+          "type": "ToolBar",
+          "runtimeId": "0.1",
+          "rect": [62, 354, 230, 52],
+          "enabled": true,
+          "children": [
+            {
+              "type": "Button",
+              "runtimeId": "0.1.0",
+              "name": "Show Sidebar",
+              "rect": [162, 354, 48, 52],
+              "enabled": true
+            },
+            {
+              "type": "Button",
+              "runtimeId": "0.1.1",
+              "name": "Mode",
+              "automationId": "Mode: basic; unitConversion: false",
+              "rect": [244, 354, 44, 52],
+              "enabled": true
+            }
+          ]
+        },
+        {
+          "type": "Button",
+          "runtimeId": "0.2",
+          "rect": [80, 372, 16, 16],
+          "enabled": true
+        },
+        {
+          "type": "Button",
+          "runtimeId": "0.3",
+          "rect": [126, 372, 16, 16],
+          "enabled": false,
+          "children": [
+            {
+              "type": "Group",
+              "runtimeId": "0.3.0",
+              "rect": [127, 373, 14, 14],
+              "enabled": true,
+              "children": [
+                {
+                  "type": "Group",
+                  "runtimeId": "0.3.0.0",
+                  "rect": [127, 373, 14, 14],
+                  "enabled": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Button",
+          "runtimeId": "0.4",
+          "rect": [103, 372, 16, 16],
+          "enabled": true
         }
-       ]
-      }
-     ]
-    },
-    {
-     "type": "Button",
-     "runtimeId": "0.4",
-     "rect": [
-      103,
-      372,
-      16,
-      16
-     ],
-     "enabled": true
+      ]
     }
-   ]
-  }
- ]
+  ]
 }
