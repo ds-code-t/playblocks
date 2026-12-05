@@ -291,7 +291,8 @@ while ($true) {
           foreach ($w in $AE::RootElement.FindAll($TopScope, $TopCond)) { $before[(Rid $w)] = 1 }
           $p = Start-Process -FilePath $a.app -PassThru
           # One deadline for opening an app (R13-3), well under a test's own limit, and one loop
-          # that takes whichever shows first: the started process's main window; else (packaged
+          # that takes whichever shows first: the started process's main window (the only thing
+          # looked for in the first 2 s while it runs); else (packaged
           # apps such as Windows 11 Notepad hand the start to another process, or open a tab in a
           # window already open) a new window of that program; after 3 s a new named window of any
           # process (Store apps such as Calculator show theirs under ApplicationFrameHost); after
@@ -303,8 +304,14 @@ while ($true) {
             if (-not $p.HasExited -and $p.MainWindowHandle -ne 0) {
               $el = $AE::FromHandle($p.MainWindowHandle); $procId = $p.Id; $found = 'its main window'; break
             }
+            # A program that keeps running gets a moment to show its own main window first (R14-5:
+            # a WinForms window seen before it is shown can be replaced by the one it shows); a
+            # program that handed its start on (exited) is looked for at once.
+            if (-not $p.HasExited -and $sw.ElapsedMilliseconds -lt 2000) { Start-Sleep -Milliseconds 50; continue }
             $old = $null; $fresh = $null
             foreach ($w in $AE::RootElement.FindAll($TopScope, $TopCond)) {
+              # Only windows a person could see: shown, on screen, with a size.
+              try { if ($w.Current.IsOffscreen -or $w.Current.BoundingRectangle.IsEmpty) { continue } } catch { continue }
               $isNew = -not $before.ContainsKey((Rid $w))
               if ((ProcName $w.Current.ProcessId) -eq $base) {
                 if ($isNew) { $el = $w; $found = "a new window of $base"; break }
@@ -314,6 +321,29 @@ while ($true) {
             if (-not $el -and $fresh -and $sw.ElapsedMilliseconds -ge 3000) { $el = $fresh; $found = 'a new named window' }
             if (-not $el -and $old -and $sw.ElapsedMilliseconds -ge 5000) { $el = $old; $found = "the open window of $base" }
             if (-not $el) { Start-Sleep -Milliseconds 50 }
+          }
+          # The window found may be shown before its controls are (or replaced by the one the
+          # program goes on to show): wait, within the deadline and for at most 3 s, until it has
+          # controls; a window that went away is taken again from the program's main window (R14-5).
+          if ($el) {
+            $settle = [System.Diagnostics.Stopwatch]::StartNew()
+            while ($settle.ElapsedMilliseconds -lt 3000 -and $sw.ElapsedMilliseconds -lt $limit) {
+              try {
+                if ($el.FindFirst([System.Windows.Automation.TreeScope]::Children, $TopCond)) { break }
+              } catch {
+                $p.Refresh()
+                if (-not $p.HasExited -and $p.MainWindowHandle -ne 0) { $el = $AE::FromHandle($p.MainWindowHandle); $procId = $p.Id; $found = "$found, then its main window" }
+              }
+              Start-Sleep -Milliseconds 100
+            }
+            # The program's own main window, once it has one, wins over a window found another way.
+            try {
+              $p.Refresh()
+              if (-not $p.HasExited -and $p.MainWindowHandle -ne 0) {
+                $h = 0; try { $h = $el.Current.NativeWindowHandle } catch {}
+                if ([IntPtr]$h -ne $p.MainWindowHandle) { $el = $AE::FromHandle($p.MainWindowHandle); $procId = $p.Id; $found = "$found, then its main window" }
+              }
+            } catch {}
           }
           if ($el) { if (-not $procId) { $procId = $el.Current.ProcessId } }
           else {

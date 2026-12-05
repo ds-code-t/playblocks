@@ -117,8 +117,11 @@ export const test = dataTest.extend<StepFixtures>({
   page: async ({ page, browser }, use, info) => {
     usePage(page, info);
     watchLoads(page);
-    // Canvas text is noted as it is drawn, so from before the first page loads.
+    // Canvas text is noted as it is drawn, so from before the first page loads; the change log is
+    // installed here too, before any script a test adds, so it captures the builtins it relies on
+    // while they are still the page's own (R14-2).
     await recordCanvasText(page);
+    await recordChanges(page);
     await watchPage(info, page);
     registerTestSession(info, page, browser);
     await use(page);
@@ -132,6 +135,7 @@ export const test = dataTest.extend<StepFixtures>({
 export { expect };
 import { REPORTER_PATH } from '../records/index.ts';
 import { recordCanvasText } from './canvastext.ts';
+import { recordChanges } from './tense.ts';
 
 import type { APIRequestContext, Browser, BrowserContext, Page } from '@playwright/test';
 

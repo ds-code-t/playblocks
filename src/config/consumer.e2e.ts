@@ -6,52 +6,16 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { freePort, freshProject, logBookkeeping, logTimings, readTree } from '../../scripts/testkit.ts';
+import {
+  appOpenTimes,
+  failureReport,
+  freePort,
+  freshProject,
+  logBookkeeping,
+  logTimings,
+  readTree,
+} from '../../scripts/testkit.ts';
 import { runTests } from './index.ts';
-
-/**
- * A failed nested test, readable from a CI log (R12-6): its errors, the step that failed or was
- * running last with every phrase's time, the last events, and where the trace is.
- */
-function failureReport(
-  r: {
-    test: { title: string; file: string; line: number };
-    status: string;
-    ms: number;
-    errors: unknown[];
-    steps: { path: string; ms: number; ok: boolean; err?: string; start: number }[];
-    events: { type: string; at?: number; step?: string; [k: string]: unknown }[];
-    trace?: string;
-  },
-  dir: string,
-): string {
-  const steps = [...(r.steps ?? [])].sort((a, b) => a.start - b.start);
-  // A timeout lands in a step that never failed on its own: mark the longest one (R13-4).
-  const timedOut = /timed ?out/i.test(r.status) || JSON.stringify(r.errors).includes('Test timeout');
-  const longest = timedOut
-    ? steps.reduce<(typeof steps)[number] | undefined>((m, x) => (!m || x.ms > m.ms ? x : m), undefined)
-    : undefined;
-  const lines = [
-    `FAILED ${r.test.file}:${r.test.line} "${r.test.title}" (${r.status}, ${r.ms} ms)`,
-    `  errors: ${JSON.stringify(r.errors).slice(0, 1500)}`,
-    '  steps (ms, path):',
-    ...steps
-      .slice(-15)
-      .map(
-        (s) =>
-          `    ${s.ok ? ' ' : 'x'} ${String(s.ms).padStart(6)}  ${s.path}${s.err ? `  <- ${s.err.split('\n')[0]}` : ''}`,
-      ),
-    '  last events:',
-    ...(r.events ?? [])
-      .slice(-10)
-      .map(
-        (e) =>
-          `    ${e.type} ${e.step ?? ''} ${JSON.stringify({ ...e, type: undefined, step: undefined, at: undefined }).slice(0, 160)}`,
-      ),
-    `  record: ${dir}${r.trace ? `\n  trace: ${join(dir, r.trace)}` : ''}`,
-  ];
-  return lines.join('\n');
-}
 
 const DEMO = join(import.meta.dirname, '..', '..', 'examples', 'consumer');
 
@@ -89,6 +53,8 @@ test('the demo consumer project passes, through the public package only', async 
   });
   logTimings('consumer: whole demo', t0, s.report, 90);
   logBookkeeping('consumer: whole demo', dir);
+  // How each desktop app's window was found, and how long it took (R14-3): a slow open shows here.
+  for (const line of appOpenTimes(join(dir, 'playblocks-results'))) console.log(`# ${line}`);
   assert.equal(s.failed, 0);
   // The soft-failure test is expected to fail, so its group order is checked here.
   assert.deepEqual(JSON.parse(readFileSync(join(dir, 'soft-order.json'), 'utf8')), [

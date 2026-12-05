@@ -261,3 +261,68 @@ export function freePort(): Promise<number> {
     });
   });
 }
+
+/**
+ * A failed nested test, readable from a CI log (R12-6): its errors, the step that failed or was
+ * running last with every phrase's time, the last events, and where the trace is.
+ */
+export function failureReport(
+  r: {
+    test: { title: string; file: string; line: number };
+    status: string;
+    ms: number;
+    errors: unknown[];
+    steps: { path: string; ms: number; ok: boolean; err?: string; start: number }[];
+    events: { type: string; at?: number; step?: string; [k: string]: unknown }[];
+    trace?: string;
+  },
+  dir: string,
+): string {
+  const steps = [...(r.steps ?? [])].sort((a, b) => a.start - b.start);
+  // A timeout lands in a step that never failed on its own: mark the longest one (R13-4).
+  const timedOut = /timed ?out/i.test(r.status) || JSON.stringify(r.errors).includes('Test timeout');
+  const longest = timedOut
+    ? steps.reduce<(typeof steps)[number] | undefined>((m, x) => (!m || x.ms > m.ms ? x : m), undefined)
+    : undefined;
+  const lines = [
+    `FAILED ${r.test.file}:${r.test.line} "${r.test.title}" (${r.status}, ${r.ms} ms)`,
+    `  errors: ${JSON.stringify(r.errors).slice(0, 1500)}`,
+    '  steps (ms, path):',
+    ...steps
+      .slice(-15)
+      .map(
+        (s) =>
+          `    ${s.ok ? ' ' : 'x'} ${String(s.ms).padStart(6)}  ${s.path}${s.err ? `  <- ${s.err.split('\n')[0]}` : ''}${s === longest ? '  <- the longest step: the test timed out here or after it' : ''}`,
+      ),
+    '  last events:',
+    ...(r.events ?? [])
+      .slice(-10)
+      .map(
+        (e) =>
+          `    ${e.type} ${e.step ?? ''} ${JSON.stringify({ ...e, type: undefined, step: undefined, at: undefined }).slice(0, 160)}`,
+      ),
+    `  record: ${dir}${r.trace ? `\n  trace: ${join(dir, r.trace)}` : ''}`,
+  ];
+  return lines.join('\n');
+}
+
+/** Every desktop app opened in a results folder: "app opened: Notepad, a new window of notepad, 165 ms" (R14-3). */
+export function appOpenTimes(results: string): string[] {
+  const out: string[] = [];
+  if (!existsSync(results)) return out;
+  for (const l of readdirSync(results).filter((x) => !x.startsWith('.')))
+    for (const d of readdirSync(join(results, l))) {
+      try {
+        const r = JSON.parse(readFileSync(join(results, l, d, 'record.json'), 'utf8')) as {
+          test: { title: string };
+          events: { type: string; app?: string; found?: string; ms?: number }[];
+        };
+        for (const e of r.events ?? [])
+          if (e.type === 'appOpened')
+            out.push(
+              `app opened: ${e.app} (${e.found ?? 'found'}) in ${e.ms ?? '?'} ms${(e.ms ?? 0) > 5000 ? ' (slow)' : ''}, in "${r.test.title}"`,
+            );
+      } catch {}
+    }
+  return out;
+}

@@ -139,6 +139,8 @@ export default class PlayBlocksReporter implements Reporter {
     );
     const out = process.env.PLAYBLOCKS_RESULTS_DIR ?? this.#opts.outputDir ?? join(this.#root, RESULTS_DIR);
     const id = newLaunchId();
+    // The workers start after this: they can find this run's own launch folder (R14-4).
+    process.env.PLAYBLOCKS_LAUNCH_ID = id;
     // Logins shared within a run (actors with reuse: run) never carry over to the next run.
     // Every test starts clean: nothing a run kept for reuse carries to the next run.
     rmSync(join(resolve(this.#root, out), '.auth'), { recursive: true, force: true });

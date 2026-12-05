@@ -42,12 +42,15 @@ export interface ChangeEntry {
  */
 export function changeRecorder(o: { key: string; token: string }, isSecret: (el: Element) => boolean): void {
   const w = window as unknown as Record<string, unknown>;
-  if (Object.hasOwn(w, o.key)) return;
+  // The builtins this relies on, taken while they are the page's own: this runs before the page's
+  // scripts (an init script added earlier, or an extension, could still run first: R14-2).
+  const define = Object.defineProperty;
   const stringify = JSON.stringify;
+  if (Object.hasOwn(w, o.key)) return;
   const log: ChangeEntry[] = [];
   const elOf = new WeakMap<ChangeEntry, Element>();
   const secretEls = new WeakSet<Element>();
-  Object.defineProperty(w, o.key, {
+  define(w, o.key, {
     value: (t: string, mark?: Element) => {
       if (t !== o.token) return '[]';
       if (mark) {
