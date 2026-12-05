@@ -88,6 +88,8 @@ function holders(dir: string): { file: string; h: Holder }[] {
   return out;
 }
 
+const lastHere = new Map<string, number>();
+
 export interface Held {
   release(): void;
 }
@@ -113,15 +115,19 @@ export async function acquire(o: LockOptions): Promise<Held> {
       let gap = o.gap ?? 0;
       if (o.slowDown && used > o.slowDown.inUse) gap = Math.max(gap, o.slowDown.gap);
       if (gap) {
-        let last = 0;
+        // The last entry: from the pool's file (every process), and this process's own memory, in
+        // case the file could not be read at that instant (seen on Windows).
+        let last = lastHere.get(dir) ?? 0;
         try {
-          last = Number(readFileSync(join(dir, 'last'), 'utf8')) || 0;
+          last = Math.max(last, Number(readFileSync(join(dir, 'last'), 'utf8')) || 0);
         } catch {}
         if (Date.now() - last < gap) return false;
       }
       const h: Holder = { weight, key: o.key, host: hostname(), pid: process.pid, at: Date.now() };
       writeFileSync(me, JSON.stringify(h));
-      writeFileSync(join(dir, 'last'), String(Date.now()));
+      const now = Date.now();
+      lastHere.set(dir, now);
+      writeFileSync(join(dir, 'last'), String(now));
       return true;
     });
     if (got) break;
