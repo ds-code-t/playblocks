@@ -9,7 +9,7 @@ Everything we have learned about the composite snapshot, in one place: the resea
 
 Dan asked for it on 2026-12-05 (15:38) so nothing is lost between sessions.
 
-Status: research only. The one locked rule touching all of this is AGENTS.md principle 19 (tiers of intrusiveness, and Workbench-only capabilities never saved into tests). Nothing else here is locked or built unless it says so.
+Status: research only. Two locked items touch all of this: AGENTS.md principle 19 (tiers of intrusiveness, and Workbench-only capabilities never saved into tests), and the complete offline copy with human levels on live and copy (`docs/design.md`, locked 2026-12-05 15:56, gap G37, to build). Nothing else here is locked or built unless it says so.
 
 When this compendium and a detailed document disagree, the detailed document is right about its own measurements, and this compendium needs fixing. Keep it up to date when new findings land.
 
@@ -181,6 +181,7 @@ How the interfaces above are put to work. Grouped by what they are for.
 | Patched static copy | Plus typed values, ticks, selections, closed shadows (DOM domain), constructed sheets (CSS domain), canvas as a picture, a freeze sheet. | ran. 0.31% of pixels differ from live, against 2.95% raw. |
 | Replayed copy ("mini server") | The page's own scripts from the HAR, REST stubbed. | ran. Gives the first load, not the test's state; the place to probe. |
 | Lifted parts | Each frame (same- and cross-origin) and shadow root as its own full-size page. | ran. 21 ms to gather all, 70 to 90 ms each to render. |
+| **Complete offline copy (locked)** | Every frame (cross-origin, nested), every shadow root (closed too) as open declarative shadow DOM, state kept, scripts removed, built from outside; human levels worked out on live and copy. | ran (M44). 52 ms to build; 0.24% pixels off; levels 19 of 19 on both. |
 
 ### 3.2 Lenses (views made on request, on the copy)
 
@@ -265,18 +266,19 @@ The measurements worth remembering. Single runs unless stated; Chrome on Linux, 
     - Blind grids miss small overlays.
     - A blind quadtree never starts refining.
     - Five points per control found every blocking overlay.
-12. **Identity:** the built C9 matcher never picked a wrong element on reorders, moves, banners, or renames with reorders. It refuses where twins can't be told apart. The old first-hit way picked wrong 54 times over the same changes.
-13. **Effect maps:** 0.36 s per element with fresh copies, 0.24 s reloading, 0.14 s on four parallel copies. Depth-2 exploration: 17 states in 28 s.
-14. **Lenses:**
+12. **The complete offline copy (locked):** built from outside in 52 ms with a cross-origin frame and closed shadows inside it; 0.24% of pixels off the live view; human levels 19 of 19 right on the live page from outside and on the copy (M44).
+13. **Identity:** the built C9 matcher never picked a wrong element on reorders, moves, banners, or renames with reorders. It refuses where twins can't be told apart. The old first-hit way picked wrong 54 times over the same changes.
+14. **Effect maps:** 0.36 s per element with fresh copies, 0.24 s reloading, 0.14 s on four parallel copies. Depth-2 exploration: 17 states in 28 s.
+15. **Lenses:**
     - giant widths show truncated text in full;
     - phone and tablet modes show hover menus as lists;
     - forced colours make faint buttons readable;
     - reduced motion freezes respectful pages;
     - stripping CSS lists hidden content;
     - breakpoint search finds every breakpoint in 40 renders.
-15. **Frameworks:** React fibres and Vue instances give component names, state and handlers in a replayed copy. Vue production builds keep handlers and lose names. Scripts off removes client-drawn UI entirely.
-16. **Pinch zoom breaks Playwright's own click.** A device scale factor is harmless and sharper.
-17. **Earlier research** (`composite-as-default.md`, `obscured-contexts.md`):
+16. **Frameworks:** React fibres and Vue instances give component names, state and handlers in a replayed copy. Vue production builds keep handlers and lose names. Scripts off removes client-drawn UI entirely.
+17. **Pinch zoom breaks Playwright's own click.** A device scale factor is harmless and sharper.
+18. **Earlier research** (`composite-as-default.md`, `obscured-contexts.md`):
     - the in-page composite costs 18 ms on a small page against a 36 ms screenshot;
     - a change counter costs 0.7 ms;
     - real input at DevTools-mapped positions reaches closed shadows and sandboxed frames;
@@ -390,11 +392,11 @@ Waiting on Grok: round 3 (eight sessions) and its add-on (four sessions).
 | What | Where |
 | --- | --- |
 | Every source and tool, in detail, with the "Recombining" section | `docs/research/composite-building-blocks.md` |
-| Every finding with its verdict (M1 to M43, G1 to G32) | `docs/research/composite-findings-ledger.md` |
-| Our experiment rounds 1 to 6 | `docs/research/own-experiments-2026-12-05.md` |
+| Every finding with its verdict (M1 to M44, G1 to G32) | `docs/research/composite-findings-ledger.md` |
+| Our experiment rounds 1 to 7 | `docs/research/own-experiments-2026-12-05.md` |
 | Non-intrusive capture and the copy | `docs/research/non-intrusive-capture.md` |
 | Grok reports | PR #1 (`non-intrusive-capture-grok-2026-12.md`), PR #2 (`wild-experiments-grok-2026-12.md`) |
 | Grok prompts | `grok-prompt-round3-2026-12-05.md`, `grok-prompt-round3b-2026-12-05.md` |
 | Earlier composite research | `composite-universal.md`, `composite-as-default.md`, `composite-deep-research.md`, `compositing-principles.md`, `obscured-contexts.md`, `devtools-for-agents.md`, `screen-blocks.md` |
 | The design as built | `docs/design.md`, "Composite snapshots" |
-| Scripts | `scripts/nonintrusive-probe.ts`, `replay-probe.ts`, `composite-experiments.mjs`, `viewport-experiments.mjs`, `probe-experiments.mjs`, `probe-experiments-2.mjs`, `lens-experiments.mjs`, `identity-stress.ts`; `docs/research/composite/` and `docs/research/obscured/` |
+| Scripts | `scripts/nonintrusive-probe.ts`, `replay-probe.ts`, `composite-experiments.mjs`, `viewport-experiments.mjs`, `probe-experiments.mjs`, `probe-experiments-2.mjs`, `lens-experiments.mjs`, `identity-stress.ts`, `full-copy.mjs`; `docs/research/composite/` and `docs/research/obscured/` |

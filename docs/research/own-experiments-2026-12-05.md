@@ -370,3 +370,44 @@ What it means:
 - **Where it can't tell two elements apart, it refuses** ("could be either of two elements") instead of guessing. The old way guessed wrong in half of those cases. Refusing is the safe answer for a test.
 - **The 36 refusals on exact twins are the cost of that safety.** Twins with identical context (same row, same section) can't be told apart by any matcher without a stable id. Real pages usually differ by row context, which the identity already uses.
 - My round 1 experiment (E7) and this corpus agree. So scored matching, already locked and built as C9, needs no change. An earlier remark that it "touches a locked decision" was wrong: it **is** the locked decision.
+
+## Round 7 (16:00): the complete offline copy, and human levels on live and copy
+
+Dan, 15:54, then locked at 15:56. Script: `scripts/full-copy.mjs`, Chrome.
+
+The test page has:
+- a visible button, a typed field, a covered button;
+- `display: none` and `visibility: hidden` buttons;
+- a scroll box with a button at its top and one at its bottom;
+- a closed shadow root with a visible button, a scroll box, and a hidden button;
+- a same-origin frame and a **cross-origin frame** (different origin, out of process). Each has a visible button, a typed field, a button below the frame's fold, and its own closed shadow root;
+- a canvas, and a button far below the page fold.
+
+Each element carries its true human level as an attribute, used only for scoring.
+
+**Building the copy, from outside only (52 ms):**
+- `DOM.getDocument` with `pierce` on the main target and on a session per out-of-process frame;
+- DOMSnapshot on each, for typed values, ticks, selections, scroll positions and paint order;
+- a serializer of our own that:
+  - writes every shadow root, closed ones too, as an open declarative shadow root;
+  - writes every frame as `srcdoc`, recursively;
+  - removes scripts and writes values into the markup;
+- a clip screenshot of the canvas, swapped in as a picture.
+
+The copy held:
+- the closed shadow text;
+- the cross-origin frame's text, **including a closed shadow root inside the cross-origin frame**;
+- typed values in the main page and in the cross-origin frame;
+- the canvas as a picture;
+- no scripts.
+
+**Self-check:** 0.24% of pixels differ from the live viewport.
+
+**Human levels, two ways:**
+- **Live, from outside only:** DOMSnapshot boxes and styles, ancestor clips (scroll boxes, frame boxes, the viewport), and DevTools hit tests in the session that owns each element. 13 ms for 19 elements. **19 of 19 right.**
+- **Copy, measured freely:** everything is open and same-origin in the copy; `checkVisibility`, rectangles, ancestor clips and `elementFromPoint`, after scroll positions are restored. **19 of 19 right.**
+
+Lessons:
+- **Inherit scroll positions, or the levels are wrong.** An early run scrolled the live page and the top elements correctly became "reachable by scrolling". Levels describe a moment, so the copy must carry the page's, frames' and boxes' scroll positions, and does.
+- **Hit tests and same-process frames:** in a separate check, DevTools' hit test returned a same-process child frame's root instead of its button. The probe falls back to paint order inside that frame. It was not needed in the final run, but stays as a guard.
+- **Check the answer key.** One "wrong" answer was my fixture: a button I marked visible sat below the visible part of its 70 px box. Both methods had it right.

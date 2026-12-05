@@ -230,6 +230,43 @@ AGENTS.md principle 19 is the rule. In practice:
 - **Always recorded.** Every step's record carries the tier it ran at, for plain runs and agents alike, and `settings.show` gives where each value came from.
 - **From agent tool to block.** An agent may use anything to explore. When something only an agent tool can do is needed in a real test, it is built as a Library block with a tier tag, so the saved test runs without the Workbench.
 
+## The complete offline copy, and human levels on live and copy (locked, Dan, 2026-12-05 15:56)
+
+Dan: "definitely lock it. This is important." The exact build is still to be designed; this records what is locked and what the research found (`docs/research/own-experiments-2026-12-05.md`, round 7; `scripts/full-copy.mjs`).
+
+- **A complete offline copy of any page.** It includes every frame, same- and cross-origin, nested to any depth, and every shadow root, closed ones included. It keeps the state the test reached: typed values, ticks and selections, scroll positions of the page, frames and boxes. Canvases become pictures. Scripts are removed. Everything is built from outside the page (DevTools on Chromium), so making it never changes the live page. In the copy, every shadow root is open and every frame is same-origin, so anything can be measured there.
+- **Human levels for every element, on both.** Every element gets a human level:
+  - **visible**: on screen and on top;
+  - **covered**: on screen but under something;
+  - **reachable by scrolling**: the page, a frame or a box;
+  - **hidden**: no box, or not shown.
+
+  It is worked out on the live page (from outside only: boxes, styles, ancestor clips, hit tests) and on the copy (measured freely), and the two are compared. They are kept track of on the copy and in the snapshot, so a person, an agent or a later step can see what was humanly visible or scrollable at that moment.
+- **A self-check.** The copy is compared with a screenshot of the live viewport. When they differ beyond a threshold, the copy is marked unreliable for positions and pictures.
+- **Ordinary settings (Dan, 15:57).** Everything about the copy is a setting like any other (principle 18):
+  - when it is made (never, on failure, before each element action, every step);
+  - its time budget and limits (depth of frames, size, how many canvases pictured);
+  - which parts and lenses it includes.
+
+  Each is set on the master block, inherited, and overridden on any block or step. To look closely at one failing step, set it on that step. To cover a step's nested steps and its siblings, wrap them in a block and set it there.
+- **Laziness and tiers.** The copy is made on request or by a hook, not on every step unless set. Building it is `out` tier (principle 19), so it is allowed in plain runs. The heavier lenses and probes on the copy (viewport shapes, 3x renders, click-everything) are Workbench and agent tools unless a saved test asks for one through a Library block.
+
+Measured on the test page (round 7): 52 ms to build the copy from outside, 13 ms to classify 19 elements on the live page, 0.24% of pixels different from the live viewport. The live and copy levels were 19 of 19 right, including elements inside a cross-origin frame and inside closed shadow roots in both documents.
+
+Known caveats (to handle in the build):
+- **Secrets:** DOMSnapshot returns passwords as plain text, so masking happens in our process before the copy is stored or shown.
+- **Size:** a copy carries the page's markup and inline pictures; retention follows the run-record settings.
+- **Same-process frames:** DevTools' hit test can stop at a same-process child frame's root. Paint order inside that frame decides then (built into the probe).
+- **Holes:**
+  - lazy images never loaded;
+  - virtual-list rows never drawn;
+  - canvases inside frames (pictured only when on screen);
+  - external style sheets and fonts (from the run's recorded network, or fetched).
+
+  All are noted on the copy.
+- **Firefox and WebKit:** no DevTools outside access through Playwright, so their copy comes from Playwright's utility-world reads (`content({ includeShadow })`, value reads). Closed shadow roots and outside-only cross-origin frames are not reachable there without a page-tier script; the copy says what it is missing.
+- **Experimental protocol:** DOMSnapshot and parts of DOM are experimental, so a test on each new Chrome stable guards them.
+
 ## Composite snapshots
 
 - Obscured content (2026-12-04): before a capture, DevTools hands every closed shadow root (and those in frames) to the capture, which walks them like open ones and marks what is inside; frames inside closed roots are stitched. Text drawn on a canvas is noted as it is drawn and appears as `pb-canvas-text` children with boxes. When a step cannot find its element the ordinary way, it looks there, and acts through element handles or at the drawn text's position. Chromium only for closed roots.

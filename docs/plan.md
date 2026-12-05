@@ -782,6 +782,11 @@ Agreed in talk; the shape of the definition block is still being worked out with
 - Open with Dan: whether a profile's definitions are many small flows or one definition block per element type that reads like a switch (the variant that matched picks the branch for each verb, through a "depending on" block).
 - Agreed in talk, not locked (Dan: "keep it open, I just want to review it"): profiles, the upgrade check, the profile-making protocol, variants with their own actions, the verb override cascade with "do the usual", and the "depending on" block.
 
+## The complete offline copy (locked, Dan, 2026-12-05 15:56)
+
+- Locked: a complete offline copy of any page (every frame, cross-origin included; every shadow root, closed included; the test's state; scripts removed; built from outside), and human levels for every element (visible, covered, reachable by scrolling, hidden), worked out on the live page and on the copy and kept with the snapshot. See `docs/design.md`, "The complete offline copy". Gap G37.
+- Next: design the build with Dan (where the copy lives in the run record, when hooks make it, how levels show in the snapshot and the Workbench). Research prototype: `scripts/full-copy.mjs`.
+
 ## Non-intrusive capture and page-access settings
 
 To build when Dan locks the levels: record the tier on every step; tag operations and steps with the tier they need; fail with a clear message when the effective tier is too low.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Locked (Dan, 2026-12-05 15:56): the complete offline copy and human levels on live and copy (`docs/design.md`; gap G37, to build). Research: a prototype built the copy from outside in 52 ms, with a cross-origin frame and closed shadows, and classified 19 of 19 elements right on both the live page and the copy.
 - Locked (Dan, 2026-12-05): tiers of intrusiveness and control as one inherited setting pattern; Workbench-only capabilities are never saved into tests (AGENTS.md principle 19, docs/design.md). Research: non-intrusive capture, offline replay and static copies, a findings ledger with Grok's first report evaluated.
 - The served dashboard's change check counts finished records, so a rebuild that ran while a test's folder had no record.json yet is always followed by another (the live-refresh flake on Windows CI). The publish footer is drawn right after the Settings dialog closes (it waited for a workspace event Windows did not send).
 - Locks: when the wait runs out while the pool's last-entry file cannot be read, the error names that file (on a slow machine the plain time-out used to come first; CI flake).
