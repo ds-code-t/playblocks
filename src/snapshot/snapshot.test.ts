@@ -139,6 +139,31 @@ test('sections and colors', () => {
   assert.equal(contrastRatio([255, 255, 255], [255, 255, 255]), 1);
 });
 
+test('identity replay: a lookalike in every row is found by its row, not its place (deep test)', () => {
+  const rows = (names: string[]) =>
+    new Snapshot({
+      ...shopFile,
+      html: `<table>${names
+        .map(
+          (n, i) =>
+            `<tr data-pb-box="0,${i * 30},300,30"><td data-pb-box="0,${i * 30},100,30">${n}</td><td><button data-pb-box="200,${i * 30 + 5},60,20">Delete</button></td></tr>`,
+        )
+        .join('')}</table>`,
+    });
+  const before = rows(['Ann', 'Bob', 'Cy']);
+  const id = identityOf(before, queryOne(before, 'the "Delete" Button in the row containing "Bob"').ref);
+  assert.equal(id.fingerprint?.context, 'Bob');
+  const rowOf = (snap: Snapshot, ref: string) =>
+    snap.ancestors(snap.node(ref)).find((a) => a.role === 'row')?.name;
+  const inserted = rows(['Zed', 'Ann', 'Bob', 'Cy']);
+  assert.equal(rowOf(inserted, replay(inserted, id).ref), 'Bob Delete');
+  const gone = rows(['Ann', 'Cy']);
+  assert.throws(
+    () => replay(gone, id),
+    (e: { code: string }) => e.code === 'E_STALE_REF',
+  );
+});
+
 test('identity replay: each strategy, and stale refs', () => {
   const moved = new Snapshot({
     ...shopFile,

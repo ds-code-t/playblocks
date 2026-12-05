@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Finding an element again (C9, composite deep test): an element that looks like others on the page (a "Delete" button in every row) keeps the text of its row, list item or card in its fingerprint. It is found in its own row after rows are added or reordered, and is reported gone when its row is removed, instead of quietly matching the "Delete" button that moved into its place.
 - Names from content keep block parts and cells apart, as a browser does: a table row reads "Ann Delete", not "AnnDelete" (composite deep test). Node text follows the same rule. The composite corpus finds two more WinForms queries (baseline rewritten: 59 right, 2 wrong, 2 missed).
 - Human view (composite deep test): an open modal dialog (`:modal`, marked `data-pb-modal` by the capture) makes everything outside it reachable only after closing it, wherever it is; before, a node off screen or inside a scroller skipped the dialog in its reveal steps.
 - Composite deep test: content of a closed `<details>` (and anything the browser lays out but does not paint, such as `content-visibility: hidden`) gets no box, so it no longer sits on top of the element after it; it stays reachable by expanding. `at()` now lets a cover hide the containers under it at that point (containers are not hit-tested, so they used to read as visible under a fixed band or dialog).

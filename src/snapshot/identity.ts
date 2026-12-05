@@ -25,6 +25,11 @@ export interface Fingerprint {
   native?: string;
   structure: string;
   visible: boolean;
+  /**
+   * For an element that looks like others on the page (a "Delete" button in every row): the text of
+   * the row, list item or card around it, less its own text. Says which of the lookalikes it is.
+   */
+  context?: string;
 }
 
 export interface Identity {
@@ -102,8 +107,27 @@ export function identityOf(snap: Snapshot, ref: string): Identity {
       native: path ?? undefined,
       structure,
       visible: n.level === 'visible',
+      context: hasLookalikes(snap, n) ? contextOf(snap, n) : undefined,
     },
   };
+}
+
+/** Containers that tell repeated lookalikes apart (rows, list items, cards). */
+const CONTEXT_ROLES = new Set(['row', 'listitem', 'article', 'treeitem', 'option']);
+
+/** The text of the row, list item or card around a node, less the node's own text. */
+function contextOf(snap: Snapshot, n: SNode): string | undefined {
+  const box = snap.ancestors(n).find((a) => CONTEXT_ROLES.has(a.role));
+  if (!box) return undefined;
+  const own = n.text || n.name;
+  const t = own ? box.text.replace(own, ' ') : box.text;
+  return t.replace(/\s+/g, ' ').trim().slice(0, 120) || undefined;
+}
+
+/** Whether other nodes on the page share this one's role and name (or text). */
+function hasLookalikes(snap: Snapshot, n: SNode): boolean {
+  const key = n.name || n.text;
+  return snap.nodes.some((m) => m !== n && m.role === n.role && (m.name || m.text) === key);
 }
 
 const ID_ATTRS = ['data-testid', 'data-test', 'data-qa', 'id', 'automationid', 'name'];
@@ -142,7 +166,7 @@ export function scoreNode(snap: Snapshot, f: Fingerprint, n: SNode): number {
   if (f.section && n.section === f.section) s += 0.5;
   if (structuralPath(n) === f.structure) s += 0.5;
   if (f.visible && n.level === 'hidden') s -= 2;
-  void snap;
+  if (f.context) s += 2 * similar(f.context, contextOf(snap, n) ?? '');
   return s;
 }
 
@@ -151,9 +175,11 @@ export function scoreNode(snap: Snapshot, f: Fingerprint, n: SNode): number {
  * name or text, an equal id or native path, or the same role at the same place and tree position. Without one, a lookalike nearby is not the element (a "Buy" button that
  * is gone is not the "Drop" button beside it).
  */
-export function identifies(f: Fingerprint, n: SNode): boolean {
+export function identifies(f: Fingerprint, n: SNode, snap?: Snapshot): boolean {
   // A hidden copy is not the element that was on screen (gedit keeps a hidden duplicate toolbar).
   if (f.visible && n.level === 'hidden') return false;
+  // One of several lookalikes is told apart by its row or card: another row's "Delete" is not it.
+  if (f.context && snap && similar(f.context, contextOf(snap, n) ?? '') < 0.5) return false;
   if (f.name && similar(f.name, n.name) > 0.5) return true;
   if (f.text && similar(f.text, n.text.slice(0, 80)) > 0.5) return true;
   for (const [a, v] of Object.entries(f.ids)) if (a !== 'name' && n.el.getAttribute(a) === v) return true;
@@ -223,7 +249,7 @@ export function replay(snap: Snapshot, id: Identity): ReplayResult {
     }
   } else {
     const ranked = snap.nodes
-      .filter((n) => n.tag !== 'html' && n.tag !== 'body' && n.tag !== 'head' && identifies(f, n))
+      .filter((n) => n.tag !== 'html' && n.tag !== 'body' && n.tag !== 'head' && identifies(f, n, snap))
       .map((n) => ({ n, s: scoreNode(snap, f, n) }))
       .sort((a, b) => b.s - a.s);
     const [best, next] = ranked;
