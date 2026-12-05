@@ -1,5 +1,6 @@
 import { availableParallelism, freemem, loadavg, platform, totalmem } from 'node:os';
-import { defineOp, type OpDef } from '../registry/index.ts';
+import { defineOp, type OpDef, PbError } from '../registry/index.ts';
+import { readPwConfig, writePwConfig } from './pwconfig.ts';
 import { findProjectConfig, loadProject, showConfig } from './project.ts';
 import { workbenchLaunch } from './launch.ts';
 import { runTests } from './runner.ts';
@@ -206,4 +207,41 @@ export const projectsList = defineOp({
   },
 });
 
-export const ops: OpDef[] = [configShow, testRun, suiteRun, suiteShow, suiteList, projectsList, machineOp];
+const PW_TAGS = { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'] } as const;
+
+export const pwconfigShow = defineOp({
+  name: 'pwconfig.show',
+  summary:
+    "Playwright's config as the master block's top slot shows it: each top-level setting and use.<name>, a plain value or the code that works it out",
+  tags: { ...PW_TAGS, effect: 'read' },
+  run: (_i, ctx) => readPwConfig(ctx.cwd),
+});
+
+export const pwconfigSet = defineOp({
+  name: 'pwconfig.set',
+  summary:
+    "Change one plain value in playwright.config.ts in place (workers, retries, use.headless ...), keeping the file's layout and comments",
+  tags: { ...PW_TAGS, effect: 'write' },
+  params: {
+    path: { type: 'string', required: true, pos: 0, desc: 'workers, retries, use.headless, use.baseURL ...' },
+    value: { type: 'json', required: true, pos: 1, desc: 'a number, text, true, false or null' },
+  },
+  run(i: { path: string; value: string | number | boolean | null }, ctx) {
+    if (i.value !== null && typeof i.value === 'object')
+      throw new PbError('E_INPUT', 'only plain values are fields; edit the rest as text');
+    const file = writePwConfig(ctx.cwd, i.path, i.value);
+    return { file, path: i.path, value: i.value };
+  },
+});
+
+export const ops: OpDef[] = [
+  configShow,
+  testRun,
+  suiteRun,
+  suiteShow,
+  suiteList,
+  projectsList,
+  machineOp,
+  pwconfigShow,
+  pwconfigSet,
+];

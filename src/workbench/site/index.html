@@ -20,6 +20,7 @@
     <button id="query" type="button">Query</button>
     <button id="build" type="button" title="Make a new step or function, saved into blocks/">New step…</button>
     <button id="map" type="button" title="The project as a map of tests and flows">Map</button>
+    <button id="master" type="button" title="The master block: Playwright's config on top, PlayBlocks' settings, every test and flow inside">Master block</button>
     <button id="profiles" type="button" title="The project's Playwright projects (profiles), and your own preferences for Workbench runs">Profiles</button>
     <button id="settings" type="button" title="The project's settings: pauses, focus, wait times, failure recording, audits, hooks">Settings</button>
     <button id="log" type="button" disabled title="Show the last run on the blocks: off, templates, resolved values">Log: off</button>
@@ -33,6 +34,7 @@
   </div>
 </header>
 <div id="pic-menu" role="menu" hidden><button type="button" role="menuitem" id="pic-required">Mark as required</button><button type="button" role="menuitem" id="pic-checkpage">Check this page here</button></div>
+<dialog id="run-target" class="picker"></dialog>
 <div id="pause-bar" role="status" hidden><span id="pause-where"></span> <button type="button" id="pause-continue">Continue</button> <button type="button" id="pause-step">Step</button> <button type="button" id="pause-stop">Stop</button><details id="pause-values"><summary>Values</summary><table id="pause-table"></table></details></div>
 <div id="layout">
   <nav id="files" aria-label="Spec files"><h2>Specs</h2><ul id="file-list"></ul>
@@ -118,6 +120,7 @@
 <dialog id="diag-dialog"><form method="dialog"><h3 id="diag-title">Diagnosis</h3>
   <div id="diag-files"></div><pre id="diag-text"></pre>
   <menu><button type="button" id="diag-perf" hidden>Read the performance trace</button><button type="submit" value="ok">Close</button></menu></form></dialog>
+<dialog id="master-dialog" class="wide"><form method="dialog"><h3>The master block</h3><div id="master-ws" style="width:min(80vw,900px);height:60vh"></div><p class="muted" id="master-note"></p><pre id="master-code" hidden></pre><button type="submit" value="close">Close</button></form></dialog>
 <dialog id="profiles-dialog"><form method="dialog"><h3>Profiles</h3>
   <p class="muted">Profiles are the project's Playwright projects, in its config: run them anywhere with <code>npx playwright test --project=name</code>. Tick the ones Workbench runs use. Your own preferences below apply to Workbench runs only and are never committed.</p>
   <div id="profiles-body"></div>

@@ -297,3 +297,39 @@ regression once at the end.
 - Not built in this pass: moving the recorder and the shield into an isolated world in every frame
   (the research's step 4). The fallback above covers acting; recording a person's clicks inside
   a no-script sandbox still misses them.
+- **Hints**: one registry (`src/steps/hints.ts`, `defineHint`), two rules so far:
+  `repeat-without-count` (a `repeat for every` with no count check just before it; the fix
+  inserts `ensure the number of <plural> is at least 1`, the plural from the type's declared
+  plural) and `plural-means-two` (a plain plural with no quantity; not on count checks, where the
+  plural is how people say it). The `hints` op takes steps in order; `parse` includes the hints
+  for its one sentence. In the Workbench hints show on the block's warning icon (their own id, so
+  the log view's failure text and hints sit side by side) with a soft amber edge; the block's menu
+  applies the fix, dismisses the hint there, or turns its kind off (kept in the browser).
+- **The quantity on the element pill**: the dropdown at its front now has every, any, no, more
+  than one (a plain plural) and exactly 1 to 3 beside the positions; with a plural the type
+  dropdown shows the declared plural word (from `phrases.schema`'s new `plurals`) in its own
+  colour (amber, italic). A type written in the plural loads as the singular type with "more
+  than one".
+- **Past and new checks** show "since the last block" (or "in the last N s") on the block.
+- **The running block**: a marching amber border on the block running now (live) and on the
+  replayed or rewound step; cleared when the run ends.
+- **Triggers in the log**: `runs.log` returns each test's trigger firings; in the log view a step
+  where one fired last time is greyed (dashed), its warning says "fired here last time; not
+  replayed"; during a run, a trigger firing marks its step in teal.
+- **The run block's list**: a picker next to the name lists calls, each app folder with its
+  flows, flows and tests from `targets`; a project flow is written by its name, anything else by
+  its path.
+- **The master block**: a "Master block" toolbar button opens it in its own canvas: E-shaped,
+  Playwright's config fixed in the top slot (its own colour, not movable or deletable), the
+  master settings as fields in the header, the lower slot standing for every test and flow.
+  Judgment: it is shown in a dialog rather than framing the main editor (the slim-frame look
+  round the editor is left for the design pass); the main canvas is unchanged. Plain config
+  values are fields that rewrite `playwright.config.ts` in place (`pwconfig.show` / `pwconfig.set`:
+  top-level keys and `use.<name>`; only the value's characters change, quote style kept; a new key
+  goes after the last one); code-worked values are shown as text with where to edit them.
+- **The launch block** was already shown in the Profiles dialog (rows, source tags, overridden
+  layers crossed out); unchanged.
+- Not built in this pass: trigger, lock and remember blocks of their own (they are written as code
+  and sentence options today, and show as code blocks), and the Workbench side of deltas (the
+  delta pill colour, the "just here / own copy / original" choice and the tree). Both need the spec
+  scanner to read them back as blocks; left for the next Workbench pass.

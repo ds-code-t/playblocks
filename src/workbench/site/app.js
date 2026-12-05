@@ -2710,6 +2710,8 @@
     } finally {
       clearInterval(timer);
       clearInterval(pauses);
+      for (const { b } of logView.stepBlocks())
+        b.getSvgRoot()?.classList.remove('pb-running', 'pb-trigger-now');
       $('#pause-bar').hidden = true;
       if (logView.mode !== 'off') await logView.refresh();
     }
@@ -2825,6 +2827,65 @@
     };
   }
   $('#profiles').addEventListener('click', openProfiles);
+
+  // ---- the master block (Dan, voice, 2026-12-04 16:33 to 16:39): E-shaped, Playwright's config on
+  // top (fixed), PlayBlocks' settings in the header, every test and flow inside ----
+  let mws;
+  async function openMaster() {
+    const dlg = $('#master-dialog');
+    dlg.showModal();
+    if (!mws)
+      mws = Blockly.inject('master-ws', { theme: window.pbTheme, zoom: { controls: true, startScale: 0.9 } });
+    mws.clear();
+    Blockly.svgResize(mws);
+    let pw = { values: [] };
+    let st = { project: {}, help: {} };
+    try {
+      [pw] = await call('pwconfig.show');
+      [st] = await call('settings.show');
+    } catch (e) {
+      return status(e.message, true);
+    }
+    const timers = {};
+    const later = (k, fn) => {
+      clearTimeout(timers[k]);
+      timers[k] = setTimeout(() => fn().catch((e) => status(e.message, true)), 500);
+    };
+    const m = mws.newBlock('pb_master');
+    const c = mws.newBlock('pb_pwconfig');
+    for (const b of [m, c]) {
+      b.initSvg();
+      b.render();
+    }
+    m.getInput('PW').connection.connect(c.previousConnection);
+    c.showValues_(
+      pw.values,
+      (path, value) =>
+        later(`pw:${path}`, async () => {
+          await call('pwconfig.set', { path, value: JSON.stringify(value) });
+          status(`playwright.config.ts: ${path} = ${JSON.stringify(value)}`);
+        }),
+      (v) => {
+        $('#master-code').hidden = false;
+        $('#master-code').textContent =
+          `${v.path}: ${v.code}\n(worked out in code: edit it in ${pw.file ?? 'playwright.config.ts'})`;
+      },
+    );
+    const settings = { ...(st.project ?? {}) };
+    m.showSettings_(settings, st.help, (k, v) =>
+      later(`pb:${k}`, async () => {
+        settings[k] = v;
+        await call('settings.set', { settings: JSON.stringify(settings) });
+        status(`${st.file}: ${k} = ${JSON.stringify(v)}`);
+      }),
+    );
+    m.moveBy(20, 20);
+    $('#master-note').textContent = pw.file
+      ? `Playwright's values are constants (read once before any test); a run can set some at its start in the launch block. Settings: ${st.file}.`
+      : 'No playwright.config.ts in this project.';
+  }
+  $('#master').addEventListener('click', () => openMaster().catch((e) => status(e.message, true)));
+  window.pbOpenMaster = openMaster;
   window.pbOpenProfiles = openProfiles;
 
   // ---- the flow map (data-model decision 19): tests and flows as a zoomable, draggable graph ----
@@ -3024,6 +3085,25 @@
         b.getSvgRoot()?.classList.toggle('pb-log-bad', !off && !st.ok);
         const other = this.cmp ? this.stepOf(this.cmp, test, sentence, nth) : undefined;
         b.getSvgRoot()?.classList.toggle('pb-log-changed', !off && !!other?.st && other.st.ok !== st.ok);
+        // A trigger that fired during this step last time: greyed and marked, never replayed.
+        const fired = off
+          ? []
+          : (t?.triggers ?? []).filter(
+              (x) =>
+                String(x.step ?? '')
+                  .split(' > ')
+                  .at(-1) === sentence,
+            );
+        b.getSvgRoot()?.classList.toggle('pb-trigger-last', fired.length > 0);
+        if (fired.length)
+          b.setWarningText?.(
+            `${st.ok ? '' : `Failed in this run: ${st.err ?? ''}\n`}${fired
+              .map(
+                (x) =>
+                  `⚡ "${x.name}" fired here last time${x.stopped ? ' (it stopped the step)' : ''}; not replayed`,
+              )
+              .join('\n')}`,
+          );
         // Pills show the value each reference resolved to, in order (nested ones resolve first).
         let k = 0;
         // This block's own pills only (getDescendants would include the steps after it).
@@ -3075,7 +3155,20 @@
         if (!last) return;
         const name = String(last.step).split(' > ').at(-1);
         const hit = this.stepBlocks().find(({ b }) => this.sentenceOf(b) === name);
-        if (hit) hit.b.select();
+        // The running block has a highlighted border that moves along as the run goes (12:56).
+        for (const { b } of this.stepBlocks()) b.getSvgRoot()?.classList.remove('pb-running');
+        if (hit) {
+          hit.b.select();
+          hit.b.getSvgRoot()?.classList.add('pb-running');
+        }
+        // Triggers firing in this run show where they fire, this time.
+        for (const ev of d.live.filter((e) => e.type === 'trigger')) {
+          const at = String(ev.step ?? '')
+            .split(' > ')
+            .at(-1);
+          const tb = this.stepBlocks().find(({ b }) => this.sentenceOf(b) === at);
+          tb?.b.getSvgRoot()?.classList.add('pb-trigger-now');
+        }
         // The replay bar follows the running step.
         $('#replay').hidden = false;
         $('#replay-label').textContent = `Running: ${name}`;
@@ -3165,14 +3258,15 @@
       logView.upTo = cur.st.start;
       if (logView.mode === 'off') await logView.toggle();
       logView.apply();
-      for (const { b } of logView.stepBlocks()) b.getSvgRoot()?.classList.remove('pb-replay-now');
+      for (const { b } of logView.stepBlocks())
+        b.getSvgRoot()?.classList.remove('pb-replay-now', 'pb-running');
       const name = cur.isPhrase ? String(cur.st.path).split(' > ').at(-2) : cur.st.title;
       const hit =
         logView
           .stepBlocks()
           .find(({ b, test }) => test === cur.test.title && logView.sentenceOf(b) === name) ??
         logView.stepBlocks().find(({ b }) => logView.sentenceOf(b) === cur.st.title);
-      hit?.b.getSvgRoot()?.classList.add('pb-replay-now');
+      hit?.b.getSvgRoot()?.classList.add('pb-replay-now', 'pb-running');
       $('#replay-label').textContent =
         `${this.at + 1} / ${tl.length} · ${cur.isPhrase ? 'phrase' : 'step'}: ${cur.st.title}${cur.st.ok ? '' : ' (failed)'}`;
       // That step's screenshot, when the run kept one.
@@ -3214,6 +3308,162 @@
   $('#replay-play').onclick = () => replay.play();
   $('#replay-by').onchange = () => replay.show(0);
   window.pbReplay = replay;
+
+  // ---- hints (Dan, voice, 2026-12-04 13:25): rules from one registry, shown on the block they
+  // concern; each can be dismissed, or turned off by kind; a fix is applied with one click ----
+  const hintStore = (() => {
+    const read = (k) => {
+      try {
+        return JSON.parse(localStorage.getItem(k) || '[]');
+      } catch {
+        return [];
+      }
+    };
+    const write = (k, v) => {
+      try {
+        localStorage.setItem(k, JSON.stringify(v));
+      } catch {}
+    };
+    return {
+      off: new Set(read('pb-hints-off')),
+      dismissed: new Set(read('pb-hints-dismissed')),
+      save() {
+        write('pb-hints-off', [...this.off]);
+        write('pb-hints-dismissed', [...this.dismissed]);
+      },
+    };
+  })();
+  const hints = {
+    timer: 0,
+    schedule() {
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => this.refresh().catch(() => {}), 600);
+    },
+    async refresh() {
+      const groups = new Map();
+      for (const x of logView.stepBlocks()) {
+        const k = x.test ?? '';
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(x.b);
+      }
+      for (const blocks of groups.values()) {
+        const sentences = blocks.map((b) => logView.sentenceOf(b) ?? '');
+        const list = await call('hints', { sentences, off: [...hintStore.off] });
+        blocks.forEach((b, i) => {
+          const mine = (list ?? []).filter(
+            (h) => h.step === i && !hintStore.dismissed.has(`${h.id}|${sentences[i]}`),
+          );
+          b.hints_ = mine;
+          b.setWarningText?.(
+            mine.length ? mine.map((h) => `Hint: ${h.message}`).join('\n') : null,
+            'pb-hint',
+          );
+          b.getSvgRoot()?.classList.toggle('pb-hinted', mine.length > 0);
+        });
+      }
+    },
+    apply(b, h) {
+      const nb = ws.newBlock('pb_step');
+      nb.setFieldValue(h.fix.sentence, 'SENTENCE');
+      nb.initSvg();
+      nb.render();
+      if (h.fix.insert === 'after') {
+        const next = b.nextConnection?.targetBlock();
+        if (next) b.nextConnection.disconnect();
+        b.nextConnection.connect(nb.previousConnection);
+        if (next) nb.nextConnection.connect(next.previousConnection);
+      } else {
+        const prev = b.previousConnection?.targetConnection;
+        if (prev) {
+          b.previousConnection.disconnect();
+          prev.connect(nb.previousConnection);
+        } else {
+          const xy = b.getRelativeToSurfaceXY();
+          nb.moveBy(xy.x, xy.y - 40);
+        }
+        nb.nextConnection.connect(b.previousConnection);
+      }
+      status(`Added: ${h.fix.sentence}`);
+      this.schedule();
+    },
+  };
+  ws.addChangeListener((e) => {
+    if (e.isUiEvent) return;
+    hints.schedule();
+  });
+  Blockly.ContextMenuRegistry.registry.register({
+    id: 'pb_hint_fix',
+    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+    displayText: (sc) => `Hint: ${sc.block.hints_?.find((h) => h.fix)?.fix.label ?? ''}`,
+    preconditionFn: (sc) => (sc.block.hints_?.some((h) => h.fix) ? 'enabled' : 'hidden'),
+    callback: (sc) =>
+      hints.apply(
+        sc.block,
+        sc.block.hints_.find((h) => h.fix),
+      ),
+    weight: 0,
+  });
+  Blockly.ContextMenuRegistry.registry.register({
+    id: 'pb_hint_dismiss',
+    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+    displayText: 'Dismiss the hint here',
+    preconditionFn: (sc) => (sc.block.hints_?.length ? 'enabled' : 'hidden'),
+    callback: (sc) => {
+      for (const h of sc.block.hints_) hintStore.dismissed.add(`${h.id}|${logView.sentenceOf(sc.block)}`);
+      hintStore.save();
+      hints.refresh();
+    },
+    weight: 0,
+  });
+  Blockly.ContextMenuRegistry.registry.register({
+    id: 'pb_hint_off',
+    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+    displayText: 'Turn off hints of this kind',
+    preconditionFn: (sc) => (sc.block.hints_?.length ? 'enabled' : 'hidden'),
+    callback: (sc) => {
+      for (const h of sc.block.hints_) hintStore.off.add(h.id);
+      hintStore.save();
+      hints.refresh();
+    },
+    weight: 0,
+  });
+  window.pbHints = hints;
+
+  // ---- the run block's list (2026-12-04): calls, then each app with its flows, flows, tests ----
+  window.pbPickRunTarget = async (b) => {
+    const [t] = await call('targets', {});
+    const groups = [
+      ['Calls', (t.calls ?? []).map((x) => ({ ...x, kind: 'call' }))],
+      ...(t.apps ?? []).map((a) => [`App ${a.app}`, a.flows.map((x) => ({ ...x, kind: 'flow' }))]),
+      ['Flows', (t.flows ?? []).map((x) => ({ ...x, kind: 'flow' }))],
+      ['Tests', (t.tests ?? []).map((x) => ({ ...x, kind: 'test' }))],
+    ].filter(([, l]) => l.length);
+    const dlg = $('#run-target');
+    draw(
+      html`<form method="dialog"><h3>Run what?</h3>${groups.map(
+        ([g, l]) =>
+          html`<h4>${g}</h4><ul>${l.map(
+            (x) => html`<li><button type="submit" value=${JSON.stringify(x)} title=${x.ref}>${x.name}</button>
+            <span class="muted">${x.ref}</span></li>`,
+          )}</ul>`,
+      )}${groups.length ? '' : html`<p>Nothing to run yet: no calls, app folders, flows or tests.</p>`}
+      <p><button type="submit" value="">Cancel</button></p></form>`,
+      dlg,
+    );
+    dlg.returnValue = '';
+    dlg.showModal();
+    dlg.onclose = () => {
+      if (!dlg.returnValue) return;
+      const x = JSON.parse(dlg.returnValue);
+      b.setFieldValue(x.kind, 'KIND');
+      b.updateShape_(x.kind);
+      // A flow of the project's flows folder by its name; anything else by its path.
+      b.setFieldValue(
+        x.kind === 'call' ? x.name : x.kind === 'flow' && x.ref.startsWith('flows/') ? x.name : x.ref,
+        'NAME',
+      );
+    };
+  };
 
   // ---- split view (call 53): a second spec or flow beside this one; Save writes both ----
   $('#split').onclick = async () => {

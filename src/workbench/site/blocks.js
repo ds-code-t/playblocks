@@ -498,6 +498,40 @@ window.pbBlocks = (() => {
     ['last', '-1'],
   ];
   const ordOpt = (n) => (n === undefined ? 'none' : String(n));
+  // Quantities at the front of the element pill (Dan, voice, 2026-12-04 15:36 to 16:01): every,
+  // any, no, a plain plural (two or more), exactly N. A plural shows its plural word in its own colour.
+  const QTYS = [
+    ['every', 'every'],
+    ['any', 'any'],
+    ['no', 'no'],
+    ['more than one', 'plural'],
+    ['exactly 1', 'x1'],
+    ['exactly 2', 'x2'],
+    ['exactly 3', 'x3'],
+  ];
+  const qtyOf = (d) =>
+    !d || 'it' in d
+      ? 'none'
+      : d.every
+        ? 'every'
+        : d.quantity === 'any' || d.quantity === 'no'
+          ? d.quantity
+          : typeof d.quantity === 'number'
+            ? `x${d.quantity}`
+            : d.plural
+              ? 'plural'
+              : ordOpt(d.ordinal);
+  const pluralQty = (q) => q === 'plural' || q === 'no' || (/^x\d+$/.test(q) && q !== 'x1');
+  // A type written in the plural ("Buttons") is the singular type with a plural quantity.
+  const singularOf = (c) => {
+    if (!c) return c;
+    const hit = Object.entries(schema().plurals || {}).find(([k, v]) => v === c.toLowerCase() && k !== v);
+    return hit ? hit[0].replace(/\b\w/g, (x) => x.toUpperCase()) : c;
+  };
+  const pluralWord = (c) => {
+    const pl = (schema().plurals || {})[c.toLowerCase()];
+    return pl ? pl.replace(/\b\w/g, (x) => x.toUpperCase()) : `${c}s`;
+  };
 
   /** True when the block can show this action as fields (otherwise the phrase stays as text). */
   const editable = (a) => {
@@ -714,8 +748,15 @@ window.pbBlocks = (() => {
         if (cat === 'it') return { it: true };
         const d = base && !('it' in base) ? { ...base } : EL();
         const ord = this.getFieldValue(`${p}_${prefix}ORD`);
-        if (ord === 'none') delete d.ordinal;
-        else d.ordinal = Number(ord);
+        delete d.every;
+        delete d.quantity;
+        delete d.plural;
+        delete d.ordinal;
+        if (ord === 'every') d.every = true;
+        else if (ord === 'any' || ord === 'no') d.quantity = ord;
+        else if (ord === 'plural') d.plural = true;
+        else if (/^x\d+$/.test(ord)) d.quantity = Number(ord.slice(1));
+        else if (ord !== 'none') d.ordinal = Number(ord);
         const t = f(`${prefix}TXT`);
         if (t === '' || t === undefined) delete d.text;
         else d.text = t;
@@ -929,15 +970,41 @@ window.pbBlocks = (() => {
               '(any)',
               'it',
               ...(schema().categories || []).map((c) => c.replace(/\b\w/g, (x) => x.toUpperCase())),
-              ...(d?.category ? [d.category] : []),
+              ...(d?.category ? [singularOf(d.category)] : []),
             ]),
           ];
           const isIt = d && 'it' in d;
-          row.appendField(new B.FieldDropdown(ORDS.map(([l, v]) => [l || 'the', v])), `${p}_${prefix}ORD`);
-          this.setFieldValue(isIt ? 'none' : ordOpt(d?.ordinal), `${p}_${prefix}ORD`);
+          const q0 = qtyOf(d);
+          const qopts = [...ORDS.map(([l, v]) => [l || 'the', v]), ...QTYS];
+          if (!qopts.some((o) => o[1] === q0)) qopts.push([`exactly ${q0.slice(1)}`, q0]);
+          const block = this;
+          const catName = `${p}_${prefix}CAT`;
+          // The type's word follows the quantity: the declared plural, in its own colour.
+          const markPlural = (q) => {
+            const f = block.getField(catName);
+            if (!f) return;
+            f.doValueUpdate_?.(f.getValue());
+            f.forceRerender?.();
+            f.getSvgRoot?.()?.classList.toggle('pb-plural', pluralQty(q));
+          };
+          row.appendField(
+            new B.FieldDropdown(qopts, (v) => {
+              setTimeout(() => markPlural(v));
+              return v;
+            }),
+            `${p}_${prefix}ORD`,
+          );
+          this.setFieldValue(q0, `${p}_${prefix}ORD`);
           pill(`${prefix}TXT`, isIt ? '' : (d?.text ?? ''));
-          row.appendField(new B.FieldDropdown(cats.map((c) => [c, c])), `${p}_${prefix}CAT`);
-          this.setFieldValue(isIt ? 'it' : (d?.category ?? '(any)'), `${p}_${prefix}CAT`);
+          row.appendField(
+            new B.FieldDropdown(() => {
+              const pl = pluralQty(block.getFieldValue(`${p}_${prefix}ORD`) ?? 'none');
+              return cats.map((c) => [pl && c !== '(any)' && c !== 'it' ? pluralWord(c) : c, c]);
+            }),
+            catName,
+          );
+          this.setFieldValue(isIt ? 'it' : (singularOf(d?.category) ?? '(any)'), catName);
+          setTimeout(() => markPlural(q0));
         };
         const drop = (name, opts, value) => {
           const all = opts.some((o) => o[1] === value) ? opts : [...opts, [String(value), String(value)]];
@@ -1150,6 +1217,15 @@ window.pbBlocks = (() => {
               text('VAL', a.value);
               drop('CMP', COMPARE, a.compare ?? 'normal');
             }
+            // A past or new check looks back over a window: by default since the last block
+            // (2026-12-04), said on the block so it is never a surprise.
+            if (a.tense && a.within === undefined)
+              row.appendField(new B.FieldLabelSerializable('since the last block'), `${p}_SINCE`);
+            else if (a.tense && a.within !== undefined)
+              row.appendField(
+                new B.FieldLabelSerializable(`in the last ${Math.round(a.within / 100) / 10} s`),
+                `${p}_SINCE`,
+              );
             break;
           case 'save': {
             const mode = a.saveHow?.mode;
@@ -1425,7 +1501,14 @@ window.pbBlocks = (() => {
           ),
           'KIND',
         )
-        .appendField(new B.FieldTextInput('Checkout'), 'NAME');
+        .appendField(new B.FieldTextInput('Checkout'), 'NAME')
+        // The list of what can run, read from the folders as they are (the targets op).
+        .appendField(
+          new B.FieldImage(PLUS_SVG, 14, 14, 'pick from the calls, apps, flows and tests', () =>
+            window.pbPickRunTarget?.(this),
+          ),
+          'PICK',
+        );
       this.appendDummyInput('OPTS')
         .appendField('defaults', 'SETLABEL')
         .appendField(new B.FieldTextInput(''), 'SET')
@@ -1552,6 +1635,92 @@ window.pbBlocks = (() => {
   // A position block holds one pill and shows the position in front (#2, #1,3-7, counted from
   // one); it writes the pill's whole query in parentheses with the zero-based index after it.
   // A reach-into block draws real parentheses around the pill, then a dot and a path.
+  // The master block (Dan, voice, 2026-12-04 16:33 to 16:39, locked): E-shaped. Its top slot holds
+  // Playwright's config as a fixed block of its own colour that cannot be dragged out; its header
+  // holds PlayBlocks' settings; its lower slot holds every test and flow, which inherit from it.
+  B.Blocks.pb_master = {
+    init() {
+      this.setColour('#5b5f6b');
+      this.setTooltip(
+        "The master block: Playwright's config on top (constants, read once before any test), PlayBlocks' settings in the header, and every test and flow inside, inheriting from it.",
+      );
+      this.appendDummyInput('T').appendField('Master block');
+      this.appendStatementInput('PW').setCheck('pwconfig').appendField('Playwright');
+      this.appendDummyInput('SETTINGS_HEAD').appendField('PlayBlocks settings');
+      this.appendStatementInput('BODY').setCheck([]).appendField('every test and flow');
+      this.setDeletable(false);
+    },
+    /** One row per master setting: a field for a plain value, its text otherwise. */
+    showSettings_(settings, help, onSet) {
+      for (const inp of [...this.inputList]) if (inp.name.startsWith('S_')) this.removeInput(inp.name);
+      for (const [k, v] of Object.entries(settings)) {
+        const row = this.appendDummyInput(`S_${k}`).appendField(k);
+        if (typeof v === 'boolean')
+          row.appendField(
+            new B.FieldCheckbox(v ? 'TRUE' : 'FALSE', (x) => (onSet(k, x === 'TRUE'), x)),
+            `SV_${k}`,
+          );
+        else if (typeof v === 'number')
+          row.appendField(
+            new B.FieldNumber(v, undefined, undefined, undefined, (x) => (onSet(k, Number(x)), x)),
+            `SV_${k}`,
+          );
+        else if (typeof v === 'string')
+          row.appendField(new B.FieldTextInput(v, (x) => (onSet(k, x), x)), `SV_${k}`);
+        else row.appendField(new B.FieldLabelSerializable(JSON.stringify(v)), `SV_${k}`);
+        if (help?.[k]) row.fieldRow.at(-1).setTooltip?.(help[k]);
+        this.moveInputBefore(`S_${k}`, 'BODY');
+      }
+      if (!Object.keys(settings).length) {
+        this.appendDummyInput('S_none').appendField('(every setting has its default)');
+        this.moveInputBefore('S_none', 'BODY');
+      }
+      if (this.rendered) this.render();
+    },
+  };
+  B.Blocks.pb_pwconfig = {
+    init() {
+      this.setColour('#2e7d6b');
+      this.setPreviousStatement(true, 'pwconfig');
+      this.setTooltip(
+        'playwright.config.ts, as Playwright reads it. Plain values are fields that rewrite the file in place (its layout and comments kept); anything worked out in code opens as text. Never overridden by a step or a flow.',
+      );
+      this.appendDummyInput('T').appendField('playwright.config.ts');
+      this.setMovable(false);
+      this.setDeletable(false);
+    },
+    showValues_(values, onSet, onOpenText) {
+      for (const inp of [...this.inputList]) if (inp.name.startsWith('V_')) this.removeInput(inp.name);
+      for (const v of values) {
+        const name = `V_${v.path}`;
+        const row = this.appendDummyInput(name).appendField(v.path);
+        if (!v.simple)
+          row
+            .appendField(new B.FieldLabelSerializable(String(v.code).slice(0, 40)), `PV_${v.path}`)
+            .appendField(
+              new B.FieldImage(PLUS_SVG, 12, 12, 'open as text', () => onOpenText(v)),
+              `PO_${v.path}`,
+            );
+        else if (typeof v.value === 'boolean')
+          row.appendField(
+            new B.FieldCheckbox(v.value ? 'TRUE' : 'FALSE', (x) => (onSet(v.path, x === 'TRUE'), x)),
+            `PV_${v.path}`,
+          );
+        else if (typeof v.value === 'number')
+          row.appendField(
+            new B.FieldNumber(v.value, undefined, undefined, undefined, (x) => (onSet(v.path, Number(x)), x)),
+            `PV_${v.path}`,
+          );
+        else
+          row.appendField(
+            new B.FieldTextInput(String(v.value ?? ''), (x) => (onSet(v.path, x), x)),
+            `PV_${v.path}`,
+          );
+      }
+      if (this.rendered) this.render();
+    },
+  };
+
   B.Blocks.pb_pos = {
     init() {
       this.appendValueInput('PILL')

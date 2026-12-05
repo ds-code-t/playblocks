@@ -1,0 +1,109 @@
+// The general hint system (Dan, voice, 2026-12-04 13:25): a hint is a rule with a condition on a
+// block, a sentence or a setting, a short message, and optionally a fix applied with one click.
+// Hints live in one registry, like block info, so later ones are added the same way. The
+// Workbench shows them on the block they concern (each can be dismissed, and turned off by kind);
+// the agents' tools return the same hints with parse and check. Plain test runs never see them.
+import { categoryWord, suggestPlural } from '../describe/index.ts';
+import { parseSentence, type StepAction } from './grammar.ts';
+
+export interface Hint {
+  /** The kind, for turning a kind off. */
+  id: string;
+  /** Which step (index in the list given) it concerns. */
+  step: number;
+  message: string;
+  /** A fix: a sentence to insert before or after the step, or to put in its place. */
+  fix?: { label: string; insert?: 'before' | 'after'; replace?: boolean; sentence: string };
+}
+
+export interface HintRule {
+  id: string;
+  /** What it is about, in a few words (for the list of kinds). */
+  about: string;
+  check(steps: StepInfo[], i: number): Omit<Hint, 'id' | 'step'> | undefined;
+}
+
+export interface StepInfo {
+  sentence: string;
+  actions: StepAction[];
+}
+
+const rules = new Map<string, HintRule>();
+
+/** Add a hint rule (later ones: other syntax, steps, configurations). */
+export function defineHint(rule: HintRule): void {
+  rules.set(rule.id, rule);
+}
+
+export function hintKinds(): { id: string; about: string }[] {
+  return [...rules.values()].map((r) => ({ id: r.id, about: r.about }));
+}
+
+/** The hints for a list of steps in order (one test, flow or block body). */
+export function hintsFor(sentences: string[], off: string[] = []): Hint[] {
+  const steps: StepInfo[] = sentences.map((sentence) => {
+    try {
+      return { sentence, actions: parseSentence(sentence).actions };
+    } catch {
+      return { sentence, actions: [] };
+    }
+  });
+  const out: Hint[] = [];
+  for (const r of rules.values()) {
+    if (off.includes(r.id)) continue;
+    steps.forEach((_, i) => {
+      const h = r.check(steps, i);
+      if (h) out.push({ id: r.id, step: i, ...h });
+    });
+  }
+  return out.sort((a, b) => a.step - b.step);
+}
+
+const cap = (w: string) => w.replace(/\b\w/g, (x) => x.toUpperCase());
+const pluralOf = (word: string) => cap(categoryWord(word)?.pluralWord ?? suggestPlural(word));
+
+// A repeat over every item has no minimum: zero items means zero passes (13:15 to 13:24). To need
+// at least one, a count check goes before it; the Workbench offers it, filled in.
+defineHint({
+  id: 'repeat-without-count',
+  about: 'a repeat for every item with no count check before it',
+  check(steps, i) {
+    const rep = steps[i]!.actions.find((a) => a.verb === 'repeat' && a.each?.need === 'every');
+    if (!rep?.each) return undefined;
+    const prev = steps[i - 1]?.sentence ?? '';
+    if (/\bnumber of\b|\bcount\b/i.test(prev)) return undefined;
+    const what = rep.each.what.trim();
+    // "Row in the "Orders" Table" -> "Rows in the "Orders" Table"; data ({{orders}}) as it is.
+    const m = /^([A-Z][\w ]*?)(\s+(?:in|inside|within|of|on|under)\b[\s\S]*)?$/.exec(what);
+    const counted = m && !what.startsWith('{{') ? `${pluralOf(m[1]!)}${m[2] ?? ''}` : what;
+    return {
+      message:
+        'Zero items means zero passes: this repeat passes without doing anything when there is nothing. To need at least one, check the count first.',
+      fix: {
+        label: 'Add the count check before it',
+        insert: 'before',
+        sentence: `ensure the number of ${counted} is at least 1`,
+      },
+    };
+  },
+});
+
+// A plural means two or more, as in plain English (15:59): say "any" when one is enough.
+defineHint({
+  id: 'plural-means-two',
+  about: 'a plain plural, which needs at least two',
+  check(steps, i) {
+    for (const a of steps[i]!.actions) {
+      // "the number of Rows" counts: the plural there is how people say it.
+      if (a.verb === 'assert' && (a.expect === 'count' || a.expect === 'none')) continue;
+      for (const t of [a.target, a.to]) {
+        if (!t || 'it' in t) continue;
+        if (t.plural && t.quantity === undefined && !t.every && t.category)
+          return {
+            message: `"${t.category}" in the plural means two or more. If one is enough, say "any ${cap(categoryWord(t.category)?.singular ?? t.category)}"; for each of them, "every".`,
+          };
+      }
+    }
+    return undefined;
+  },
+});

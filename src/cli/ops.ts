@@ -74,7 +74,19 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
     group: 'sentences',
     summary:
       'The step language: parse and check sentences, run one step, specs, blocks, categories, templates',
-    ops: ['parse', 'phrases', 'step', 'spec', 'check', 'template', 'resolve', 'categories', 'code', 'blocks'],
+    ops: [
+      'parse',
+      'phrases',
+      'hints',
+      'step',
+      'spec',
+      'check',
+      'template',
+      'resolve',
+      'categories',
+      'code',
+      'blocks',
+    ],
   },
   {
     group: 'running',
@@ -92,6 +104,7 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
       'doctor',
       'machine',
       'projects',
+      'pwconfig',
       'mcp',
       'agents',
     ],

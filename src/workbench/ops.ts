@@ -498,6 +498,16 @@ export const runsLog = defineOp({
           saves: ev
             .filter((e) => e.type === 'save')
             .map((e) => ({ step: e.step, at: e.at, key: e.key, value: e.value, to: e.to })),
+          // Triggers that fired (2026-12-04): shown where they fired, never replayed.
+          triggers: ev
+            .filter((e) => e.type === 'trigger')
+            .map((e) => ({
+              step: e.step,
+              at: e.at,
+              name: e.name,
+              on: e.on,
+              ...(e.stopped ? { stopped: true } : {}),
+            })),
         });
       }
     }

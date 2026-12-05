@@ -636,6 +636,33 @@ main {
   stroke: #3949ab !important;
   stroke-width: 4px !important;
 }
+/* The block running now (live, replayed or rewound): an amber border that moves along. */
+.pb-running > .blocklyPath {
+  stroke: var(--accent) !important;
+  stroke-width: 4px !important;
+  stroke-dasharray: 10 6;
+  animation: pb-run-march 0.8s linear infinite;
+}
+@keyframes pb-run-march {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pb-running > .blocklyPath {
+    animation: none;
+  }
+}
+/* Triggers: fired here last time (greyed, not replayed), or firing in this run. */
+.pb-trigger-last > .blocklyPath {
+  stroke: #8a8f99 !important;
+  stroke-width: 3px !important;
+  stroke-dasharray: 3 3;
+}
+.pb-trigger-now > .blocklyPath {
+  stroke: var(--accent-2) !important;
+  stroke-width: 3px !important;
+}
 
 /* The table editor (Phase 34). */
 table.grid {
@@ -1200,4 +1227,17 @@ g.pb-picked > .blocklyPath {
 }
 #pause-values input.pb-edited {
   outline: 2px solid var(--accent, #2a6fdb);
+}
+
+/* A block with a hint: a soft amber edge (the hint itself is on its warning icon). */
+.pb-hinted > .blocklyPath {
+  stroke: #d4a017 !important;
+  stroke-width: 2px !important;
+}
+
+/* A plural element type (two or more): its declared plural word, in its own colour. */
+.pb-plural .blocklyText,
+.pb-plural.blocklyText {
+  fill: #ffd58a !important;
+  font-style: italic;
 }

@@ -13,6 +13,7 @@ import {
   categoryList,
   categoryNames,
   categoryQuery,
+  categoryWord,
   suggestPlural,
 } from '../describe/index.ts';
 import { parseSentence, phraseTable, schema, type StepAction, writeSentence } from './grammar.ts';
@@ -30,6 +31,7 @@ import {
   writeMasterSettings,
 } from './settings.ts';
 import { MASTER_FILE } from './master.ts';
+import { hintKinds, hintsFor } from './hints.ts';
 import { appFolders, flowNamesIn, testTitlesIn } from './appfolders.ts';
 
 export const parseOp = defineOp({
@@ -47,9 +49,15 @@ export const parseOp = defineOp({
     const plan = parseSentence(i.sentence);
     if (i.phrases) return plan.phrases;
     if (i.raw) return { actions: plan.actions, raw: plan.raw };
+    // The same hints the Workbench shows (2026-12-04), for this sentence on its own.
+    const hints = hintsFor([i.sentence]).map(({ step: _s, ...h }) => h);
     return ctx.verbose
-      ? plan
-      : { actions: readableActions(plan.actions), phrases: plan.phrases.map((p) => `${p.kind}: ${p.text}`) };
+      ? { ...plan, ...(hints.length ? { hints } : {}) }
+      : {
+          actions: readableActions(plan.actions),
+          phrases: plan.phrases.map((p) => `${p.kind}: ${p.text}`),
+          ...(hints.length ? { hints } : {}),
+        };
   },
 });
 
@@ -113,6 +121,24 @@ export const phrasesOp = defineOp({
   run: () => phraseTable(),
 });
 
+export const hintsOp = defineOp({
+  name: 'hints',
+  summary:
+    'Hints for steps in order (a repeat with no count check before it, a plain plural ...): each with a message and, when there is one, a fix',
+  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  params: {
+    sentences: { type: 'strings', pos: 0, desc: 'the steps, in order' },
+    off: { type: 'strings', desc: 'kinds of hint turned off' },
+    kinds: { type: 'boolean', desc: 'list the kinds instead' },
+  },
+  async run(i: { sentences?: string[]; off?: string[]; kinds?: boolean }, ctx) {
+    if (i.kinds) return hintKinds();
+    await loadActorFiles(ctx.cwd);
+    await loadSelectorFiles(ctx.cwd);
+    return hintsFor(i.sentences ?? [], i.off ?? []);
+  },
+});
+
 export const schemaOp = defineOp({
   name: 'phrases.schema',
   summary:
@@ -124,6 +150,8 @@ export const schemaOp = defineOp({
     return {
       ...schema(),
       categories: categoryNames(),
+      // Each element type's declared plural, for the blocks (a plural shows in its own colour).
+      plurals: Object.fromEntries(categoryNames().map((n) => [n, categoryWord(n)?.pluralWord ?? n])),
       steps: [...STEP_DEFS.values()],
       functions: Object.fromEntries(FUNCTION_DEFS),
       functionHelp: FUNCTION_HELP,
@@ -304,6 +332,7 @@ export const ops: OpDef[] = [
   parseOp,
   phrasesOp,
   schemaOp,
+  hintsOp,
   writeOp,
   settingsShowOp,
   settingsSetOp,
