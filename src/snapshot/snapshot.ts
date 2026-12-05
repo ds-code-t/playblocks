@@ -5,6 +5,7 @@ import { lazyModule, PbError } from '../registry/index.ts';
 import { ATTR, type Box, type Level, type RevealAction, type SNode, type SnapshotFile } from './model.ts';
 import {
   CONTROLS,
+  contentText,
   controlValue,
   explicitLabel,
   INTERACTIVE,
@@ -303,7 +304,7 @@ export class Snapshot {
         tag: el.tagName.toLowerCase(),
         role,
         name: nameOf(el, role),
-        text: norm(el.textContent).slice(0, 200),
+        text: contentText(el).slice(0, 200),
         value: controlValue(el),
         states: statesOf(el, role),
         level: 'visible',

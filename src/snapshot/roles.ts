@@ -154,8 +154,33 @@ export function roleOf(el: Element): string {
   return TAG_ROLES[tag] ?? 'generic';
 }
 
+/** Elements whose text stands apart from its neighbours (a browser puts a space around it). */
+const SPACED =
+  /^(address|article|aside|blockquote|br|caption|dd|details|dialog|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hr|li|main|nav|ol|option|p|pre|section|summary|table|tbody|td|tfoot|th|thead|tr|ul|pb-[\w-]+)$/;
+
+/**
+ * The text a person reads in an element: like `textContent`, but block parts and cells are kept
+ * apart ("Ann Delete" for a table row, not "AnnDelete"), as a browser's name from content does.
+ */
+export function contentText(el: Element): string {
+  let out = '';
+  const walk = (node: Node) => {
+    if (node.nodeType === 3) {
+      out += (node as Text).data;
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    const spaced = SPACED.test((node as Element).tagName.toLowerCase());
+    if (spaced) out += ' ';
+    for (const c of node.childNodes) walk(c);
+    if (spaced) out += ' ';
+  };
+  for (const c of el.childNodes) walk(c);
+  return norm(out);
+}
+
 function textOf(el: Element): string {
-  return norm(el.textContent);
+  return contentText(el);
 }
 
 function byIds(doc: Document, ids: string): string {
