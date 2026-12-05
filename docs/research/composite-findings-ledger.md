@@ -22,6 +22,16 @@ Status words:
 | M7 | Chrome's full-page screenshot fires `resize` on the live page (raw `captureBeyondViewport`: 2 `resize` and 2 ResizeObserver). Firefox and WebKit fire nothing. | ours, run; Grok, rerun (same numbers) |
 | M8 | Neither path reads text drawn on a canvas; a screenshot plus OCR gives approximate words. | ours, run |
 | M10 | Virtual time paused (`Emulation.setVirtualTimePolicy`) stops page timers but not CSS animations: two shots 300 ms apart differed. `Animation.setPlaybackRate` 0 froze CSS animations (shots identical, no DOM change), though the page sees its animation clock stop. With both on, `Page.captureScreenshot` failed. | ours, run (2026-12-05 14:40) |
+| M11 | Freeze in sequence works on Chromium: animations to rate 0, then virtual time paused; snapshot, accessibility tree and screenshots all ran; no timer ticks; pictures identical. | ours, run (`scripts/composite-experiments.mjs`, E1) |
+| M12 | A 374-point hit-test grid costs about 0.6 ms per call; normal and pointer-events-ignoring answers differ only on click-through layers; a modal shows as 368 of 374 backdrop hits. | ours, run (E2) |
+| M13 | Recorded REST data (Network domain) shows a virtual list's true length (200) against 8 drawn rows, with no page call. | ours, run (E3) |
+| M14 | A patched static copy differs from the live viewport by 0.31% of pixels, a raw copy by 2.95%. | ours, run (E4) |
+| M15 | `Page.printToPDF` gives every rendered word with a box (closed shadows, typed values, below-the-fold text; not canvas) in 38 ms, but the page sees `beforeprint`, `afterprint` and a print media change. | ours, run (E5) |
+| M16 | OCR on a 2x canvas clip read the drawn words exactly in 125 ms. | ours, run (E6) |
+| M17 | Scored identity matching found 4 of 4 changed targets; first exact hit found 1 of 4. | ours, run (E7) |
+| M18 | Firefox and WebKit: a live `fullPage` shot fires no resize events; `content({ includeShadow })` leaves out closed roots. Copies must be checked with scripts stripped. | ours, run (E8); confirms G22's Build result for events |
+| M19 | White-on-white and transparent text are found from one snapshot (text colour against the parent's blended background). | ours, run (E9a) |
+| M20 | An evidence matrix (six sources against ten tokens) tells apart visible, off screen, invisible colour, assistive-technology hidden, closed shadow, typed value, canvas-only and virtual-not-drawn. | ours, run (E9b); theory in `own-experiments-2026-12-05.md` |
 | M9 | The probe's "open popover reads hidden" was not a reader bug. The probe's `page.check` click light-dismissed the popover, as a real click would; `fill` and `selectOption` did not. | ours, run (`.tmp` check, 2026-12-05 13:10); answers Grok open question 6 |
 
 ## Grok round 1: five tracks (PR #1, `docs/research/non-intrusive-capture-grok-2026-12.md`, based on commit 640dd68)
@@ -84,7 +94,7 @@ All blocks from both rounds are in one master list: `docs/research/composite-bui
 
 ## Still open
 
-- Cheap tests next, from the master list: a freeze sequence (animations to 0, screenshot, then virtual time), a hit-test grid, REST counts against virtual lists.
+- Done: the freeze sequence, hit-test grid and REST counts (M11 to M13). Next: desktop rows on Dan's PC or Casita (window capture behind other windows, the UIA cache, AT-SPI `GetItems`).
 - Dan's calls: `outside` as the default for plain runs; moving masks to our side; capture from a static copy; agents at `any` (agreed: principle 19, locked 14:21; the exact level names are still open).
 - To test next, on our side:
   - `content-visibility` in both capture paths (G6);

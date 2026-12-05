@@ -48,7 +48,7 @@ The findings behind each row are in `composite-findings-ledger.md`, `non-intrusi
 | `Page.captureSnapshot` (MHTML) | A one-file archive with assets, open and closed shadow content and frames. | out | Grok, Build. Writes `shadowmode`, not `shadowrootmode`. No typed values, no canvas pixels. |
 | `Page.startScreencast` | A stream of frames. | out | Build: one frame in 400 ms. Weak as a frame source. |
 | `Emulation.setVirtualTimePolicy` | Stops page timers and clocks; snapshots, accessibility tree and screenshots still work while paused. | visible (timers jump when released) | Grok. **Ours: does not stop CSS animations.** |
-| `Animation.setPlaybackRate` 0 | Freezes CSS animations without touching the DOM. | visible (the page sees its animation clock stop) | **ours (new)**. With virtual time paused as well, the screenshot failed. |
+| `Animation.setPlaybackRate` 0 | Freezes CSS animations without touching the DOM. | visible (the page sees its animation clock stop) | ours. Set it before pausing virtual time: in that order the full freeze works (E1); in the other order the screenshot failed. |
 | `Animation.setPaused` | Pauses chosen animations. | out | Build: stopped the picture, not `currentTime`. |
 | `HeadlessExperimental.beginFrame` | Frame-by-frame control. | n/a | dead: missing in full Chrome 156; hangs screenshots in the headless shell. |
 | `Emulation.setEmulatedMedia`, `setEmulatedVisionDeficiency`, forced colors | Pixel filters: CSS colours change, canvas ink does not (and the other way round). | visible (media queries fire) | Build. Separates canvas ink from CSS paint. |
@@ -57,6 +57,9 @@ The findings behind each row are in `composite-findings-ledger.md`, `non-intrusi
 | `Target` auto-attach, sessions per frame | Cross-origin frames, workers, service workers. | out | ours, Grok. |
 | `Network`, `Fetch` | Every request and response: recordings, mocks, timing. | out | built (HAR); source. |
 | `Log`, console events, `Audits` (CSP issues) | Errors and policy reports the page raised. | out | source. Playwright already turns on `Log`. |
+| `Page.printToPDF` | Every rendered word with a box (read with `pdftotext -bbox`): closed shadows, typed values, text below the fold; not canvas. 38 ms. | visible (`beforeprint`, `afterprint`, print media change); free on a copy | ours (E5). |
+| DOMSnapshot `includeBlendedBackgroundColors`, `includeTextColorOpacities` | Text colour against what is behind it: finds white-on-white and transparent text. | out | ours (E9a). |
+| `Network.getResponseBody` | The data the screen was built from, such as a list's full length. | out | ours (E3). |
 | `PerformanceTimeline`, `Tracing` | Layout shifts, long tasks, Chrome's full trace. | out | built (`diagnosis: full`). |
 | `Input.dispatchMouseEvent` / `KeyEvent` | Real input, as the browser sees it. | (it is an action) | built through Playwright. |
 | `Page.createIsolatedWorld` and `Runtime.evaluate` there | Our script, invisible to page JavaScript. | iso | Build: globals stay hidden; DOM writes are seen by the page. |
@@ -110,8 +113,8 @@ Nothing in this group touches the live page once the copy is taken. All of it wo
 | Unfold sheet (scroll boxes opened, hidden panels shown, fixed parts made static) | One tall picture of everything in the DOM. | ours. `display: none` needs its own rule; a virtual list unfolds into blank space (Build). |
 | Freeze sheet (`animation: none; transition: none`) | Identical pictures every time. | Grok. Scripts off alone does not stop CSS. |
 | Constructed stylesheets written into the copy | Colours set in script. | Grok. |
-| Canvas swapped for a picture of its pixels | Canvas content in the copy. | idea. |
-| Self-check: copy against a live viewport screenshot | Says when the copy can't be trusted. | idea; Build saw 45% difference on a raw copy. |
+| Canvas swapped for a picture of its pixels | Canvas content in the copy. | ours (E4). |
+| Self-check: copy against a live viewport screenshot | Says when the copy can't be trusted. | ours (E4): raw copy 2.95% of pixels different, patched copy 0.31%. |
 | Replay with scripts from the HAR ("mini server") | The page as it first loaded, running. | ours. Loses the test's state; good for diagnosis. |
 | Input replay (rrweb model) | The test's state, rebuilt by replaying clicks and typing. | idea; not run. |
 | Any page-tier measuring script, run in the copy | Everything section D gives, with the live page untouched. | idea. |
@@ -217,9 +220,5 @@ Each line takes a block from an idea that failed and puts it where it works.
 ## Where this list feeds next
 
 - A tier and a "where" tag on every block, so it can be read as a capability table when the tier levels are locked (principle 19).
-- Cheap tests first (all Chromium):
-  - the freeze sequence (line 1);
-  - the hit-test grid (line 11);
-  - the REST-count check for virtual lists (line 14);
-  - values and closed roots written into the static copy.
+- Done on Chromium (see `own-experiments-2026-12-05.md`): the freeze sequence (line 1), the hit-test grid (line 11), the REST-count check (line 14), and the patched static copy.
 - Desktop rows need Dan's PC or Casita: window capture behind other windows (line 15), the UIA cache, AT-SPI `GetItems`.
