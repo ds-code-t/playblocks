@@ -71,12 +71,15 @@ test('Notepad: typed text arrives exactly, mixed text included, and act waits fo
       return;
     }
     assert.equal(e.value.replace(/\r/g, ''), text);
-    // A longer text is all there when act returns (it waits for the app to take it in).
+    // A longer text is all there when act returns: act reads the whole field back after every
+    // chunk and fails if any of it is missing, so its success is the check. A snapshot keeps the
+    // first 500 characters of a value (as for pages), so that is what can be compared here (R15-2:
+    // the 900-character text looked cut at 500 because the snapshot's copy is).
     await ok('act', 'clear', e.ref);
     const long = 'the quick brown fox jumps over the lazy dog. '.repeat(20);
     await ok('act', 'type', e.ref, '--text', long);
     e = await editor();
-    assert.equal((e.value ?? '').replace(/\r/g, ''), long);
+    assert.equal((e.value ?? '').replace(/\r/g, ''), long.slice(0, 500));
     await ok('act', 'clear', e.ref);
   } finally {
     await cli('session', 'stop', '--all');

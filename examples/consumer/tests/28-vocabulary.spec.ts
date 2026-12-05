@@ -137,21 +137,17 @@ for (const mode of ['human', 'full'] as const) {
 // the sentence as the step title, steps carry stable keys, and a project step names the
 // definition that ran it. The tests above ran first in this file (tests in a file run in order).
 test('run records keep each sentence, its plan, and stable keys', async () => {
-  const started = Date.now() - 60_000;
-  const { existsSync, readdirSync, readFileSync, statSync } = await import('node:fs');
+  const { existsSync, readdirSync, readFileSync } = await import('node:fs');
   const { join } = await import('node:path');
   type St = { title: string; id?: string; def?: string };
   type Rec = { steps: St[]; events: { type: string; sentence?: string }[] };
   const find = (): Rec | undefined => {
     const root = 'playblocks-results';
     if (!existsSync(root)) return undefined;
-    // This run's own launch only (R14-4): an older run's records prove nothing.
+    // This run's own launch only (R14-4, R15-1): an older run's records prove nothing, and with
+    // records off there is no launch of this run to read.
     const own = process.env.PLAYBLOCKS_LAUNCH_ID;
-    const launches = own
-      ? [own].filter((d) => existsSync(join(root, d)))
-      : readdirSync(root).filter(
-          (d) => !d.startsWith('.') && statSync(join(root, d)).isDirectory() && statSync(join(root, d)).mtimeMs >= started,
-        );
+    const launches = own ? [own].filter((d) => existsSync(join(root, d))) : [];
     for (const l of launches.slice(0, 1))
       for (const d of readdirSync(join(root, l))) {
         const f = join(root, l, d, 'record.json');
@@ -162,7 +158,7 @@ test('run records keep each sentence, its plan, and stable keys', async () => {
     return undefined;
   };
   let r: Rec | undefined;
-  for (let i = 0; i < 50 && !r; i++) {
+  for (let i = 0; i < 50 && !r && process.env.PLAYBLOCKS_LAUNCH_ID; i++) {
     r = find();
     if (!r) await new Promise((ok) => setTimeout(ok, 200));
   }

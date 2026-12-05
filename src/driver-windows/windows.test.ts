@@ -540,3 +540,59 @@ test('the helper script: JSON depth covers the tree depth, and input is refused 
     );
   }
 });
+
+test('WinForms controls reported as UIA Panes are typed from their window class (R14-5)', () => {
+  const cls = (k: string) => `WindowsForms10.${k}.app.0.34f5582_r7_ad1`;
+  const pane = (name: string, k: string, id: string, rect: [number, number, number, number], extra = {}) => ({
+    type: 'Pane',
+    name,
+    className: cls(k),
+    runtimeId: id,
+    rect,
+    ...extra,
+  });
+  const tree: UiaNode = {
+    type: 'Window',
+    name: 'PlayBlocks Test App',
+    className: cls('Window.8'),
+    runtimeId: '1',
+    rect: [0, 0, 656, 519],
+    children: [
+      {
+        ...pane('', 'SysTabControl32', '2', [8, 31, 640, 480]),
+        children: [
+          {
+            ...pane('Form', 'Window.8', '3', [12, 53, 632, 454]),
+            children: [
+              pane('Full name', 'STATIC', '4', [28, 69, 54, 17]),
+              pane('', 'EDIT', '5', [132, 65, 220, 20]),
+              pane('I agree', 'BUTTON', '6', [28, 101, 58, 18], { toggle: 'Off' }),
+              pane('Small', 'BUTTON', '7', [28, 133, 50, 18], { localType: 'radio button' }),
+              pane('', 'COMBOBOX', '8', [132, 165, 160, 21]),
+              pane('', 'msctls_trackbar32', '9', [28, 201, 200, 45]),
+              pane('Save', 'BUTTON', '10', [28, 253, 90, 23]),
+            ],
+          },
+        ],
+      },
+    ],
+  } as UiaNode;
+  const { html } = uiaToMarkup(tree);
+  assert.match(html, /<button\b[^>]*aria-label="Save"/);
+  assert.match(html, /<input\b[^>]*type="checkbox"[^>]*aria-label="I agree"/);
+  assert.match(html, /<input\b[^>]*type="radio"[^>]*aria-label="Small"/);
+  assert.match(html, /<pb-text\b[^>]*aria-label="Full name"/);
+  assert.match(html, /<pb-pane\b[^>]*role="combobox"/);
+  assert.match(html, /<input\b[^>]*type="range"/);
+  // And the steps' descriptions find them.
+  const snap = new Snapshot({
+    v: 1,
+    kind: 'desktop',
+    viewport: { width: 656, height: 519 },
+    html,
+    meta: {},
+  } as never);
+  assert.equal(queryOne(snap, 'the "Save" Button').name, 'Save');
+  assert.equal(queryOne(snap, 'the "I agree" Checkbox').name, 'I agree');
+  assert.ok(outline(snap).includes('Save'));
+});

@@ -6,6 +6,8 @@ export interface UiaNode {
   name?: string;
   automationId?: string;
   className?: string;
+  /** UI Automation's own word for the kind, in the system's language ("check box"). */
+  localType?: string;
   rect?: [number, number, number, number];
   enabled?: boolean;
   offscreen?: boolean;
@@ -74,6 +76,54 @@ const MAP: Record<string, TagSpec> = {
   AppBar: { tag: 'pb-toolbar' },
 };
 
+/**
+ * A classic Win32 or Windows Forms control that UI Automation reports only as a Pane (no
+ * client-side provider loaded, or an old framework), typed from its window class (R14-5):
+ * WindowsForms10.BUTTON.app.0... is a Button, EDIT an Edit, and so on.
+ */
+const CLASS_TYPES: [RegExp, string][] = [
+  [/(^|\.)BUTTON(\.|$)/i, 'Button'],
+  [/(^|\.)(EDIT|RichEdit\w*)(\.|$)/i, 'Edit'],
+  [/(^|\.)COMBOBOX(\.|$)/i, 'ComboBox'],
+  [/(^|\.)LISTBOX(\.|$)/i, 'List'],
+  [/(^|\.)STATIC(\.|$)/i, 'Text'],
+  [/(^|\.)SysTabControl32(\.|$)/i, 'Tab'],
+  [/(^|\.)msctls_trackbar32(\.|$)/i, 'Slider'],
+  [/(^|\.)msctls_progress32(\.|$)/i, 'ProgressBar'],
+  [/(^|\.)SysListView32(\.|$)/i, 'List'],
+  [/(^|\.)SysTreeView32(\.|$)/i, 'Tree'],
+];
+
+/** The type to read a node as: its own, or for a bare Pane, what its window class says. */
+export function effectiveType(n: Pick<UiaNode, 'type' | 'className' | 'localType' | 'toggle'>): string {
+  if (n.type !== 'Pane') return n.type;
+  // UI Automation's own word, when it has a better one than "pane" (English systems).
+  const local = LOCAL_TYPES[(n.localType ?? '').toLowerCase()];
+  if (local) return local;
+  if (!n.className) return n.type;
+  for (const [re, t] of CLASS_TYPES)
+    if (re.test(n.className))
+      // A Win32 BUTTON that toggles is a check box (radio buttons say so in their local type).
+      return t === 'Button' && n.toggle ? 'CheckBox' : t;
+  return n.type;
+}
+
+const LOCAL_TYPES: Record<string, string> = {
+  button: 'Button',
+  'check box': 'CheckBox',
+  'radio button': 'RadioButton',
+  edit: 'Edit',
+  'combo box': 'ComboBox',
+  text: 'Text',
+  tab: 'Tab',
+  'tab item': 'TabItem',
+  slider: 'Slider',
+  list: 'List',
+  'list item': 'ListItem',
+  table: 'Table',
+  'data grid': 'DataGrid',
+};
+
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const escA = (s: string) => esc(s).replace(/"/g, '&quot;');
 
@@ -102,7 +152,7 @@ export function uiaToMarkup(root: UiaNode): ConvertResult {
   let i = 0;
   const out: string[] = [];
   const walk = (n: UiaNode, path: string, siblings: UiaNode[]) => {
-    const spec = MAP[n.type] ?? { tag: 'pb-pane' };
+    const spec = MAP[effectiveType(n)] ?? { tag: 'pb-pane' };
     const ref = `n${i++}`;
     refs.set(ref, n.runtimeId);
     const myPath = `${path}/${pathStep(n, siblings)}`;

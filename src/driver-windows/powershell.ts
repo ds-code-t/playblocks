@@ -24,6 +24,12 @@ import type { UiaNode } from './uia.ts';
 export const SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+# Win32 and Windows Forms controls (buttons, edits, combo boxes of classic apps) get their real
+# UI Automation types from the client-side providers; without them every one is a Pane (R14-5).
+try {
+  Add-Type -AssemblyName UIAutomationClientsideProviders
+  [System.Windows.Automation.ClientSettings]::RegisterClientSideProviderAssembly([UIAutomationClientsideProviders.UIAutomationClientSideProviders].Assembly.GetName())
+} catch {}
 Add-Type @"
 using System; using System.Runtime.InteropServices;
 public static class PbInput {
@@ -189,7 +195,7 @@ function Rid($e) { ($e.GetRuntimeId() -join '.') }
 function Pat($e, $p) { $o = $null; if ($e.TryGetCurrentPattern($p, [ref]$o)) { return $o }; return $null }
 function Dump($e, $depth) {
   $c = $e.Current
-  $n = [ordered]@{ type = ($c.ControlType.ProgrammaticName -replace '^ControlType\.', ''); name = $c.Name; automationId = $c.AutomationId; className = $c.ClassName; enabled = $c.IsEnabled; offscreen = $c.IsOffscreen; focused = $c.HasKeyboardFocus; password = $c.IsPassword; runtimeId = (Rid $e) }
+  $n = [ordered]@{ type = ($c.ControlType.ProgrammaticName -replace '^ControlType\.', ''); name = $c.Name; automationId = $c.AutomationId; className = $c.ClassName; localType = $c.LocalizedControlType; enabled = $c.IsEnabled; offscreen = $c.IsOffscreen; focused = $c.HasKeyboardFocus; password = $c.IsPassword; runtimeId = (Rid $e) }
   $r = $c.BoundingRectangle
   if (-not $r.IsEmpty) { $n.rect = @([int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height) }
   $p = Pat $e ([System.Windows.Automation.TogglePattern]::Pattern); if ($p) { $n.toggle = "$($p.Current.ToggleState)" }

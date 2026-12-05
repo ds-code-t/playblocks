@@ -1,0 +1,7 @@
+# Round 15 fixes (retest of 3a9fc5f)
+
+| Item | What was done |
+|---|---|
+| R14-5 | The Test App's controls were all UIA Panes: the PowerShell helper used UI Automation without the client-side providers that give classic Win32 and Windows Forms controls their real types. It now registers `UIAutomationClientsideProviders` at start. As a fallback, a node that is still a Pane is typed from UI Automation's own local type word ("check box", "radio button", ...; the dump now carries `localType`) or its window class (`WindowsForms10.BUTTON` as a Button, or a CheckBox when it toggles; EDIT, COMBOBOX, STATIC, SysTabControl32, trackbar, progress, list and tree views). A unit test with the WinForms-shaped tree from Casita finds `the "Save" Button` and `the "I agree" Checkbox` and shows Save in the outline. **To confirm on a real desktop**: the provider registration runs on Windows only. |
+| R15-2 | `act type` did wait: it reads the whole field back after each chunk and fails when anything is missing. The 900-character check went through a snapshot, which keeps the first 500 characters of a value (as page captures do), so the text looked cut at exactly 500 ("... the q"). The test now compares the snapshot's 500 characters and relies on act's own full check for the rest. |
+| R15-1 | Demo 28 reads only this run's launch (`PLAYBLOCKS_LAUNCH_ID`); with records off it reads none and fails as records-off, with no time window. |
