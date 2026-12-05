@@ -408,6 +408,7 @@ export class Snapshot {
     const texts = this.nodes.filter(
       (n) => n.level !== 'hidden' && !CONTROLS.has(n.role) && n.role !== 'button' && this.#ownText(n),
     );
+    const pairs: { c: SNode; t: SNode; s: number }[] = [];
     for (const c of this.nodes) {
       if (!CONTROLS.has(c.role)) continue;
       const explicit = explicitLabel(c.el);
@@ -418,19 +419,42 @@ export class Snapshot {
         continue;
       }
       if (c.el.hasAttribute('aria-label') || c.el.hasAttribute('aria-labelledby')) continue;
-      let best: { n: SNode; s: number } | undefined;
       for (const t of texts) {
         if (t.el.contains(c.el)) continue;
-        const s = this.labelScore(c, t);
-        if (s > (best?.s ?? 0)) best = { n: t, s };
-      }
-      if (best && best.s >= 0.5) {
-        const text = (this.#ownText(best.n) || best.n.text).replace(/[:*]\s*$/, '').trim();
-        c.label = { ref: best.n.ref, score: best.s, text };
-        const placeholder = norm(c.el.getAttribute('placeholder') || c.el.getAttribute('title'));
-        if (!c.name || c.name === placeholder) c.name = text;
+        const sc = this.labelScore(c, t);
+        if (sc >= 0.5 && !this.#controlBetween(c, t)) pairs.push({ c, t, s: sc });
       }
     }
+    // One label, one control (composite rebuild C3, a classifier run once): the strongest pairs
+    // win, so a text that labels the field beside it does not also name a slider further down.
+    pairs.sort((a, b) => b.s - a.s || a.c.order - b.c.order);
+    const usedLabels = new Set<SNode>();
+    for (const { c, t, s: sc } of pairs) {
+      if (c.label || usedLabels.has(t)) continue;
+      usedLabels.add(t);
+      const text = (this.#ownText(t) || t.text).replace(/[:*]\s*$/, '').trim();
+      c.label = { ref: t.ref, score: sc, text };
+      const placeholder = norm(c.el.getAttribute('placeholder') || c.el.getAttribute('title'));
+      if (!c.name || c.name === placeholder) c.name = text;
+    }
+  }
+
+  /** Another control sits between a label and the control it would name (geometry only). */
+  #controlBetween(c: SNode, t: SNode): boolean {
+    if (!c.box || !t.box) return false;
+    const top = t.box.y + t.box.h;
+    const bottom = c.box.y;
+    if (bottom <= top) return false; // same row: nothing between vertically
+    return this.nodes.some(
+      (o) =>
+        o !== c &&
+        o.box &&
+        (CONTROLS.has(o.role) || o.role === 'button') &&
+        o.box.y >= top - 1 &&
+        o.box.y + o.box.h <= bottom + 1 &&
+        o.box.x < c.box!.x + c.box!.w &&
+        o.box.x + o.box.w > c.box!.x - 16,
+    );
   }
 
   // ---------- indexes ----------

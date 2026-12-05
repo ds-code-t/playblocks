@@ -595,4 +595,8 @@ test('WinForms controls reported as UIA Panes are typed from their window class 
   assert.equal(queryOne(snap, 'the "Save" Button').name, 'Save');
   assert.equal(queryOne(snap, 'the "I agree" Checkbox').name, 'I agree');
   assert.ok(outline(snap).includes('Save'));
+  // One label names one control: "Full name" names the field beside it, not the slider below
+  // the check box and the radio (C3, label pairing).
+  assert.equal(snap.nodes.find((n) => n.role === 'slider')?.name ?? '', '');
+  assert.equal(snap.nodes.find((n) => n.role === 'textbox')?.name, 'Full name');
 });
