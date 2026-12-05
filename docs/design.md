@@ -309,6 +309,7 @@ Finished Playwright tests use Playwright's own locators for speed. The snapshot 
 - Local layout: `playblocks-results/<launchId>/launch.json` (commit, uncommitted changes as a Git diff, versions, merged config) and one folder per test attempt (the spec text as it ran, an event log, attachments, and a link to the Playwright trace).
 - The event log holds steps (sentence, parsed plan, status, time), logs, entity usages, and errors (with scope: universal, environmental, or entity-specific).
 - A PlayBlocks reporter writes records automatically. Consumers add no code.
+- Retention (Dan, 2026-12-05, locked): local records are pruned at the start of each run, oldest first, past 3 days or 2 GB, whichever comes first (master-block settings `keepRunsDays`, `keepRunsSize`). The newest run and pinned runs are kept.
 - Records are immutable. A record can be opened as a report, rerun (check out the commit, apply the diff, run that test), branched into a new spec version linked to its parent, or exported as one zip.
 - Business entities are recorded with one call or step and link automatically to the current launch, test, and step.
 
