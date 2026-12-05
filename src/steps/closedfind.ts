@@ -41,10 +41,10 @@ export async function findInClosed(
     })
     .catch(() => false);
   if (!n && !canvas) return undefined;
-  const { BrowserDriver } = await import('../driver-browser/index.ts');
+  const { pageCapture } = await import('./capture.ts');
   const { Snapshot, query } = await import('../snapshot/index.ts');
-  const driver = new BrowserDriver(page);
-  const file = await driver.snapshot();
+  // The page's composite capture for this moment (C4), shared with picture queries and page data.
+  const { file, driver } = await pageCapture(page);
   const snap = new Snapshot(file);
   const closedRefs = new Set(
     [...file.html.matchAll(/data-pb-id="([^"]+)" data-pb-closed="1"/g)].map((m) => m[1]!),

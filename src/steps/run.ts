@@ -92,6 +92,7 @@ import {
   storedFacts,
 } from './browserprops.ts';
 import { inScreen, screenElement } from './screen.ts';
+import { newMoment } from './capture.ts';
 import { checkPage, freezeForStep } from './frozen.ts';
 import { maybePause } from './breakpoints.ts';
 import { type HookInfo, type HookKit, runHooks, runTriggerItem } from './hooks.ts';
@@ -1772,6 +1773,7 @@ function lightValue(v: unknown): unknown {
 async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
   const t0 = Date.now();
   watchLoads(ctx.page);
+  newMoment();
   if (!inTrigger.getStore()) {
     const { triggers } = triggersInForce();
     const items = Object.values(triggers).filter((t) => t !== 'off');
@@ -2416,8 +2418,8 @@ async function preResolve(a: StepAction, ctx: RunCtx): Promise<void> {
  */
 async function pageData(q: string, ctx: RunCtx): Promise<unknown> {
   if (!ctx.page) throw new PbError('E_INPUT', '{{page: ...}} needs a page');
-  const { BrowserDriver } = await import('../driver-browser/index.ts');
-  const snap = new Snapshot(await new BrowserDriver(ctx.page).snapshot());
+  const { pageCapture } = await import('./capture.ts');
+  const snap = new Snapshot((await pageCapture(ctx.page)).file);
   const d = snapshotData(snap) as unknown as Record<string, unknown>;
   return q ? (runQuery(q, d) ?? null) : d;
 }

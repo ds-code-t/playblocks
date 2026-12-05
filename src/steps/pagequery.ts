@@ -328,11 +328,12 @@ export async function locatePicture(
   q: string,
   mode: 'human' | 'full' = 'human',
 ): Promise<Locator> {
-  const { BrowserDriver } = await import('../driver-browser/index.ts');
+  const { pageCapture } = await import('./capture.ts');
   const { Snapshot, snapshotBackend, identityOf, pictureTransform } = await import('../snapshot/index.ts');
   const { select, decodePng } = await import('../select/index.ts');
-  const driver = new BrowserDriver(page);
-  const file = await driver.snapshot();
+  // The page's composite capture for this moment (C4), shared with the other steps that read it.
+  const { file: kept, driver } = await pageCapture(page);
+  const file = { ...kept, ...(kept.frame ? { frame: { ...kept.frame } } : {}) };
   // One frame of reference for tree and picture (C2): CSS-scale pixels, the scroll at the shot.
   const pic = await driver.picture({ fullPage: true });
   const treeScroll = file.frame?.scroll ?? pic.scroll;
