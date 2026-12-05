@@ -34,7 +34,7 @@ Each item inside a list is an ordinary description. So `any of (Link, Buttons, D
 
 A related rule from the repeat block: `repeat for every X` fails when there is no X ("there is nothing to repeat for"), while `repeat for any X` is fine with none.
 
-**A finding:** the last row of the first table goes against the plural rule Dan locked on 2026-12-04 at 15:59 and confirmed today. Under that rule, `any Buttons` should need at least two. The code checks `any` before the plural, so it accepts one.
+**A finding:** the last row of the first table goes against what Dan said on 2026-12-05 at 02:13, that `any Buttons` means at least two. It is not an oversight in the check. The description grammar reads a quantity word with the noun in agreement, so it writes `any Buttons` back as `any Button`, `every Buttons` as `every Button` and `all Button` as `all Buttons` (`src/describe/describe.test.ts`, "quantities in descriptions"). After `any`, `every`, `no` or a number, the plural carries no meaning today. Changing that changes the grammar, so it belongs to this decision, not to a quick fix.
 
 ## Part 2: the cases to decide
 
@@ -62,7 +62,7 @@ Questions:
 
 Read Part 2 first if you are reviewing independently.
 
-1. **Fix case 6 to match the lock:** `any Buttons` passes only with at least two buttons passing. This is a bug against a decision already made, not a new rule.
+1. **Case 6:** two options. (a) Keep the grammar: after a quantity word, the plural is only agreement, and "at least two" is written `2 or more Buttons` (closest to how English reads "are any buttons displayed?"). (b) Follow Dan's 02:13 reading: the plural keeps its meaning after `any` (`any Buttons` needs two), which changes how the grammar reads and writes quantities. Claude leans to (a) for English, but Dan said (b), so (b) unless the comparison changes his mind.
 2. **Question A:** `every`/`all` should fail when there is nothing to check, the same as `repeat for every`. A person who writes "every checkbox is checked" expects checkboxes to exist. A test that passes on an empty page because nothing could fail is the most common silent false pass in UI tests. When zero really is fine, the sentence says so: `ensure every Checkbox, if any, is checked`. Case 3 changes from passing to failing.
 3. **Questions C and D:** keep the pill for elements only, not whole checks. Dan's reading of case 5 ("the unchecked one is not one we look for, so it is true") is the zero-is-fine reading of the case above. In plain words it is "every checkbox that is there is checked, even if there is none". That is the `, if any,` form from point 2, applied to checked checkboxes. So one explicit phrase covers it, and `any` keeps one meaning: at least one passes, never zero.
 4. Cases 1, 2, 4 and 7 stay as they are. Case 8 becomes consistent: both forms fail with no checkboxes, unless the sentence says `if any`.
