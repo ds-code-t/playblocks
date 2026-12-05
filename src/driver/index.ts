@@ -9,3 +9,15 @@ export {
   type WaitCondition,
 } from './types.ts';
 export { type FieldLike, isSecretField } from './secret.ts';
+export {
+  currentSystem,
+  defineShortcut,
+  type KeysBySystem,
+  keysFor,
+  resolveKeys,
+  type Shortcut,
+  shortcut,
+  shortcutList,
+  type System,
+  SYSTEMS,
+} from './shortcuts.ts';

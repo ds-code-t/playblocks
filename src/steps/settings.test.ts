@@ -81,3 +81,17 @@ test('hooks merge by name: add, merge into an inherited item, switch off, start 
     /unknown field "doo"/,
   );
 });
+
+test('dialogWait is an ordinary setting: 3 s by default, set on a scope, a number of ms', () => {
+  assert.equal(SETTINGS_DEFAULTS.dialogWait, 3000);
+  withScope('test', 'slow app', () => {
+    settings({ dialogWait: 8000 });
+    const { settings: s, sources } = settingsWithSources();
+    assert.equal(s.dialogWait, 8000);
+    assert.equal(sources.dialogWait, 'test "slow app"');
+    assert.throws(
+      () => settings({ dialogWait: 'long' as never }),
+      /"dialogWait" in a step is a number of ms/,
+    );
+  });
+});

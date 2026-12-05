@@ -276,6 +276,17 @@ window.pbBlocks = (() => {
     ['check', 'check', () => ({ verb: 'check', target: EL('Checkbox') })],
     ['uncheck', 'uncheck', () => ({ verb: 'uncheck', target: EL('Checkbox') })],
     ['press', 'press', () => ({ verb: 'press', value: 'Enter' })],
+    // The key block (Dan, 2026-12-04 17:15): one slot per system; the built-in shortcuts (Select
+    // all, Copy, Paste …) are made from it and can be typed into any press block by name.
+    [
+      'press, by system',
+      'presssys',
+      () => ({
+        verb: 'press',
+        value: 'Meta+A',
+        keysBySystem: { mac: 'Meta+A', windows: 'Control+A', linux: 'Control+A' },
+      }),
+    ],
     ['scroll to', 'scrollto', () => ({ verb: 'scroll', target: EL('Text') })],
     ['drag', 'drag', () => ({ verb: 'drag', target: EL('Text'), to: EL('Region') })],
     ['attach', 'attach', () => ({ verb: 'attach', value: '', target: EL() })],
@@ -362,7 +373,7 @@ window.pbBlocks = (() => {
       return a.target ? 'save' : 'savevalue';
     }
     if (a.verb === 'select') return a.values ? null : 'select';
-    if (a.verb === 'press') return a.target || a.times ? null : 'press';
+    if (a.verb === 'press') return a.target || a.times ? null : a.keysBySystem ? 'presssys' : 'press';
     return MENU.some((m) => m[1] === a.verb) ? a.verb : null;
   };
   // Element checks the block can build: label -> fields of the check.
@@ -700,6 +711,17 @@ window.pbBlocks = (() => {
       if (this.getField(`${p}_CAT`)) out.target = el('', a.target);
       if (this.getField(`${p}_2CAT`)) out.to = el('2', a.to);
       if (f('VAL') !== undefined) out.value = f('VAL');
+      if (f('KMAC') !== undefined) {
+        const k = {};
+        for (const [field, sys] of [
+          ['KMAC', 'mac'],
+          ['KWIN', 'windows'],
+          ['KLIN', 'linux'],
+        ])
+          if (f(field)) k[sys] = f(field);
+        out.keysBySystem = k;
+        out.value = Object.values(k)[0] ?? '';
+      }
       if (f('PROP') !== undefined) out.prop = f('PROP');
       if (f('PK0') !== undefined) {
         const props = [];
@@ -975,9 +997,22 @@ window.pbBlocks = (() => {
           );
         };
         switch (a.verb) {
+          case 'press':
+            if (a.keysBySystem) {
+              // One slot per system; an empty slot presses nothing on that system.
+              const k = a.keysBySystem;
+              row.appendField('Mac');
+              text('KMAC', k.mac ?? k.otherwise ?? '');
+              row.appendField('Windows');
+              text('KWIN', k.windows ?? k.otherwise ?? '');
+              row.appendField('Linux');
+              text('KLIN', k.linux ?? k.otherwise ?? '');
+              break;
+            }
+            text('VAL', a.value);
+            break;
           case 'navigate':
           case 'type':
-          case 'press':
           case 'return':
             text('VAL', a.value);
             break;

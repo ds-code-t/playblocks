@@ -136,3 +136,4 @@ export {
   notePersonInput,
   setDesktopDriverFactory,
 } from './apps.ts';
+export { defineShortcut, type KeysBySystem, shortcutList } from '../driver/index.ts';

@@ -3,7 +3,7 @@
 // (Phase 61: apps are contexts like browsers) and the Workbench's `step` tool uses it for its
 // sessions, so a phrase means the same thing in both places (AGENTS.md principle 17).
 import type { Page } from '@playwright/test';
-import type { Action, Driver } from '../driver/index.ts';
+import { type Action, type Driver, resolveKeys } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
 import { identityOf, query, queryOne, replay, revealText, Snapshot, type SNode } from '../snapshot/index.ts';
 import { formatDescription, type MatchMode, textMatches } from '../describe/index.ts';
@@ -40,6 +40,8 @@ export interface DriverRunOptions {
   mode?: 'human' | 'full';
   /** ms for waits and checks. */
   timeout?: number;
+  /** ms "accept/dismiss the next Dialog" waits for a desktop dialog (the dialogWait setting; 3000). */
+  dialogWait?: number;
   /** Resolve a value as written ({{templates}}); the Workbench passes values through as they are. */
   text?: (v: string) => string;
   /** Where a "save ... as" phrase keeps its value. */
@@ -298,13 +300,18 @@ export async function runOnDriver(
       case 'select':
         await act(a, { name: 'select', values: a.values?.map(T) ?? [T(a.value)] });
         break;
-      case 'press':
-        for (let k = 0; k < (a.times ?? 1); k++)
-          for (const one of T(a.value).trim().split(/\s+/).map(driverKey)) {
+      case 'press': {
+        const by = a.keysBySystem
+          ? Object.fromEntries(Object.entries(a.keysBySystem).map(([k, v]) => [k, T(v)]))
+          : undefined;
+        const keys = resolveKeys(T(a.value), by);
+        for (let k = 0; keys !== undefined && k < (a.times ?? 1); k++)
+          for (const one of keys.trim().split(/\s+/).map(driverKey)) {
             if (a.target) await act(a, { name: 'press', key: one });
             else await key(one);
           }
         break;
+      }
       case 'scroll':
         if (a.target) await target(desc(a));
         else
@@ -346,7 +353,7 @@ export async function runOnDriver(
             const n = await target(`the ${JSON.stringify(T(a.value))} Tab`);
             await h.input(() => h.driver.act(n.ref, { name: 'click' }));
           }
-          await key('Control+W');
+          await key(resolveKeys('Close tab') ?? 'Control+W');
           break;
         }
         throw new PbError('E_UNSUPPORTED', `closing a ${a.kind ?? 'window'} is not a step inside an app`);
@@ -408,7 +415,7 @@ export async function runOnDriver(
   async function answerDialog(): Promise<void> {
     if (h.kind !== 'desktop') return;
     const arm = h.armed!;
-    const end = Date.now() + Math.min(timeout, 3000);
+    const end = Date.now() + (opts.dialogWait ?? 3000);
     for (;;) {
       const hit = query(await h.snap(), 'dialog', { mode }).at(-1);
       if (hit) {

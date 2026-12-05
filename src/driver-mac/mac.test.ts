@@ -2,6 +2,8 @@
 // through the same snapshot queries a test uses. The Linux backend also runs on real apps
 // (src/driver-linux/linux.e2e.ts); the Mac one waits for a Mac (docs/desktop-mac.md).
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { atspiToUia } from '../driver-linux/index.ts';
 import { RecordedUiaBackend, WindowsDriver } from '../driver-windows/index.ts';
@@ -115,4 +117,12 @@ test('the helper scripts are well formed (the JXA one parses as JavaScript; the 
   });
   if (py.error) return; // no Python here: nothing to check it with
   assert.equal(py.status, 0, String(py.stderr));
+});
+
+test('the helper presses the real Control key for Control and Command for Meta (keys by system)', () => {
+  const jxa = readFileSync(join(import.meta.dirname, 'helper.jxa'), 'utf8');
+  const mods = /const MODS = (\{[^}]*\})/.exec(jxa)?.[1] ?? '';
+  assert.match(mods, /control: 'control down'/);
+  assert.match(mods, /meta: 'command down'/);
+  assert.doesNotMatch(jxa, /maccontrol/i);
 });

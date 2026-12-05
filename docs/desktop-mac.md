@@ -23,9 +23,10 @@ a real Mac. The first run on a Mac is an attended check (tech debt in `docs/plan
   `AXTextField`, ...); `src/driver-mac/ax.ts` maps them to the shape the desktop driver reads
   (buttons, text fields, check boxes, tabs, dialogs and sheets, tables, outlines, menus).
 - Input is real: Core Graphics mouse events, System Events key strokes.
-- **Keys**: `Control` in a sentence is the Mac's main modifier, so `press "Control+A"` is Command+A
-  (select all), as the driver's own clear and select steps expect. `MacControl` is the Control key
-  itself.
+- **Keys**: `Control` is the real Control key and `Meta` (or `Command`) the Command key, as on every
+  system. For keys that differ by system, use a shortcut (`press "Select all"`, `Copy`, `Paste` …: Command
+  on a Mac, Control elsewhere) or a key block: `press "Meta+A" for Mac, "Control+A" for others`. The
+  driver's own clear and select steps use Select all.
 - Built-in names: Notepad and TextEdit are TextEdit, Calculator, Terminal, Finder. Any other app by
   its name (`open the "Safari" App`) or a path (`/Applications/X.app`).
 - `on the desktop` is the Dock.

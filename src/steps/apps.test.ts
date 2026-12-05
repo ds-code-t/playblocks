@@ -87,7 +87,13 @@ test('drag, tabs and dialogs on a desktop app', async () => {
   await runOnDriver(h, 'switch to the next Tab');
   assert.deepEqual(b.calls.at(-1), { fn: 'keys', args: ['Control+Tab'] });
   // No dialog appears in the recording: the answer stays armed, nothing is pressed.
-  await runOnDriver(h, 'accept the next Dialog, then click the "File" Menu item', { timeout: 300 });
+  // How long it looks is the dialogWait setting (Dan, voice, 17:30), not the step timeout.
+  const t0 = Date.now();
+  await runOnDriver(h, 'accept the next Dialog, then click the "File" Menu item', {
+    timeout: 5000,
+    dialogWait: 300,
+  });
+  assert.ok(Date.now() - t0 < 2500, `looked ${Date.now() - t0} ms`);
   assert.equal(h.armed?.action, 'accept');
   assert.equal(b.calls.at(-1)?.fn, 'click');
 });

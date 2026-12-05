@@ -161,9 +161,9 @@ const CODES = {
   pageup: 116, pagedown: 121, arrowleft: 123, arrowright: 124, arrowdown: 125, arrowup: 126, space: 49,
   f1: 122, f2: 120, f3: 99, f4: 118, f5: 96, f6: 97, f7: 98, f8: 100, f9: 101, f10: 109, f11: 103, f12: 111,
 };
-// "Control" in a sentence is the platform's main modifier: Command on a Mac (Control+A selects all).
-// "MacControl" is the Control key itself.
-const MODS = { control: 'command down', meta: 'command down', shift: 'shift down', alt: 'option down', maccontrol: 'control down' };
+// "Control" is the real Control key; Meta (Command) is the Command key (Dan, 2026-12-04 17:15: keys
+// by system; "Select all" and the other shortcuts press Command on a Mac).
+const MODS = { control: 'control down', meta: 'command down', command: 'command down', cmd: 'command down', shift: 'shift down', alt: 'option down', option: 'option down' };
 
 function keys(chord) {
   const parts = chord.split('+').map((p) => p.trim());

@@ -105,6 +105,22 @@ test('flow calls open as blocks and save back; the phrase editor offers every ph
       .getAllBlocks(true)
       .some((x: any) => x.type === 'pb_phrase' && x.getInputTargetBlock('R0_TXT')?.text_ === 'Pay'),
   );
+  // The key block (keys by system): one slot per system, written as one phrase.
+  await ws(`(() => {
+    const b = window.pbWorkspace.getAllBlocks(true).find((x) => x.type === 'pb_phrase');
+    b.addPhrase_();
+    b.setVerb_(2, 'presssys');
+    document.querySelector('#status').textContent = '';
+  })()`);
+  await page.waitForTimeout(300);
+  await page.click('#save');
+  for (let k = 0; k < 50 && !readFileSync(join(dir, 'buy.spec.ts'), 'utf8').includes('for Mac'); k++)
+    await new Promise((r) => setTimeout(r, 100));
+  assert.match(
+    readFileSync(join(dir, 'buy.spec.ts'), 'utf8'),
+    /press "Meta\+A" for Mac, "Control\+A" for Windows and Linux/,
+  );
+  await page.waitForFunction(() => document.querySelector('#status')!.textContent!.startsWith('Saved'));
   // The query builder reads a typed query into blocks and writes the same text back.
   await page.evaluate(() =>
     (window as any).pbEditQuery('(role=button OR role=link) AND NOT text=Buy >> css=span'),

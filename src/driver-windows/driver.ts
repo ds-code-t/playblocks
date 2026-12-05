@@ -1,5 +1,5 @@
 // Windows UI Automation driver behind the shared driver interface.
-import type { Action, Driver, WaitCondition } from '../driver/index.ts';
+import { type Action, type Driver, resolveKeys, type WaitCondition } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { RevealAction, SnapshotFile } from '../snapshot/index.ts';
 import type { UiaBackend, WindowTarget } from './backend.ts';
@@ -321,7 +321,8 @@ export class WindowsDriver implements Driver {
         return this.#paste(this.#rid(ref), a.text ?? '');
       case 'clear':
         await b.click(x, y);
-        await b.keys('Control+A');
+        // Select all for this system: Command+A on a Mac (Control is the real Control key).
+        await b.keys(resolveKeys('Select all') ?? 'Control+A');
         return b.keys('Backspace');
       case 'fill':
         return b.setValue(this.#rid(ref), a.text ?? '');

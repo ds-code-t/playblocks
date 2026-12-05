@@ -48,6 +48,11 @@ export interface Settings {
   audit: 'off' | 'on' | AuditSetting;
   /** How long live reserved objects ($BROWSERS, $BROWSER, a project's defineLive) are kept, in ms. */
   liveCache: number;
+  /**
+   * How long `accept/dismiss the next Dialog` waits for a desktop dialog after the phrase that
+   * follows it, in ms (Dan, voice, 2026-12-04 17:30, locked: an ordinary setting, 3 s by default).
+   */
+  dialogWait: number;
   /** Overrides for one operating system (windows, mac, linux). */
   byOs?: Partial<Record<'windows' | 'mac' | 'linux', SettingsPatch>>;
   /** Overrides for one driver (browser, windows). */
@@ -117,6 +122,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   diagnosis: 'off',
   audit: 'off',
   liveCache: 250,
+  dialogWait: 3000,
 };
 
 export const SETTINGS_HELP: Record<string, string> = {
@@ -134,6 +140,8 @@ export const SETTINGS_HELP: Record<string, string> = {
     "The failure recording, saved into the diagnosis when a test fails: off (default), light (slow frames, layout shifts, the accessibility view), or full (also the last seconds of the screen and Chrome's performance trace). Or { level, screen, window }. PLAYBLOCKS_DIAGNOSIS sets it for a whole run (CI included).",
   audit:
     'The audit toggle (Workbench runs only): on runs a Lighthouse audit from the start of this block to its end, covering everything nested; off here switches an inherited one off for this block. Or { categories, snapshot }: which categories (performance, accessibility, best-practices, seo; all by default) and whether to audit the page as it stands at the end (on by default; accessibility and SEO come only from that). Never readable by steps.',
+  dialogWait:
+    'How long "accept the next Dialog" (or dismiss) waits for a desktop dialog after the next phrase before leaving the answer for a later one (ms).',
   liveCache:
     'How long a live value ($BROWSERS, $BROWSER, a defineLive of the project) is kept before it is worked out again (ms; 0: always fresh).',
 };
@@ -171,7 +179,15 @@ function check(p: unknown, where: string): SettingsPatch {
     if (!KEYS.has(k))
       throw new PbError('E_INPUT', `unknown setting "${k}" in ${where}`, { candidates: [...KEYS] });
     if (
-      ['phrasePause', 'chainedPause', 'stepPause', 'waitTime', 'conditionLook', 'liveCache'].includes(k) &&
+      [
+        'phrasePause',
+        'chainedPause',
+        'stepPause',
+        'waitTime',
+        'conditionLook',
+        'liveCache',
+        'dialogWait',
+      ].includes(k) &&
       typeof v !== 'number'
     )
       throw new PbError('E_INPUT', `setting "${k}" in ${where} is a number of ms`);

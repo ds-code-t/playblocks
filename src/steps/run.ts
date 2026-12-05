@@ -109,6 +109,7 @@ import {
   switchApp,
   unfocusApps,
 } from './apps.ts';
+import { resolveKeys } from '../driver/index.ts';
 import { type DriverState, runOnDriver } from './ondriver.ts';
 import {
   listOf,
@@ -1009,6 +1010,18 @@ async function runMouse(a: StepAction, ctx: RunCtx): Promise<void> {
 }
 
 /**
+ * The keys a press phrase presses here (Dan, voice, 2026-12-04 17:15): a shortcut's name (Select
+ * all, Copy …) becomes its keys for this system; a key block takes this system's slot. Undefined:
+ * the block has no keys for this system, so nothing is pressed.
+ */
+export function keysToPress(a: StepAction, text: (v: string) => string = (v) => v): string | undefined {
+  const by = a.keysBySystem
+    ? Object.fromEntries(Object.entries(a.keysBySystem).map(([k, v]) => [k, text(v ?? '')]))
+    : undefined;
+  return resolveKeys(text(a.value ?? ''), by);
+}
+
+/**
  * A key expression (Phase 52): "Control+A Backspace" presses two chords in turn; "Control[A B]"
  * holds Control while A then B are pressed; holds nest. A key held when something fails is
  * released, so the page is never left with a key down.
@@ -1631,6 +1644,7 @@ async function runInApp(a: StepAction, app: App, ctx: RunCtx, state: DriverState
     return runOnDriver(app.host, [a], {
       mode: ctx.mode === 'human' ? 'human' : 'full',
       timeout: ctx.timeout,
+      dialogWait: currentSettings().dialogWait,
       text: (v) => text(v),
       save: (_name, v, act) => {
         savedValue = v;
@@ -2771,7 +2785,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       break;
     case 'press':
       if (!a.target) {
-        for (let k = 0; k < (a.times ?? 1); k++) await runKeys(page, text(a.value));
+        const keys = keysToPress(a, text);
+        for (let k = 0; keys !== undefined && k < (a.times ?? 1); k++) await runKeys(page, keys);
         return;
       }
       break;
@@ -2925,7 +2940,10 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       case 'press':
         // Focus the element, then the keys (holds included) go to it.
         await l.focus({ timeout });
-        for (let k = 0; k < (a.times ?? 1); k++) await runKeys(page, text(a.value));
+        {
+          const keys = keysToPress(a, text);
+          for (let k = 0; keys !== undefined && k < (a.times ?? 1); k++) await runKeys(page, keys);
+        }
         return;
       case 'scroll':
         if (human) {

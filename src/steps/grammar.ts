@@ -8,6 +8,7 @@
 import { BROWSER_PROPS } from './browserprops.ts';
 import { type Description, formatDescription, parseDescription, quote, tokenize } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
+import type { KeysBySystem, System } from '../driver/index.ts';
 
 export type Verb =
   | 'navigate'
@@ -193,6 +194,11 @@ export interface StepAction {
   amount?: number;
   /** press ... N times */
   times?: number;
+  /**
+   * press "Meta+A" for Mac, "Control+A" for Windows and Linux (Dan, voice, 2026-12-04 17:15,
+   * locked): the key block, one slot per system; `otherwise` covers the systems not named.
+   */
+  keysBySystem?: KeysBySystem;
   ms?: number;
   /** wait up to N for ...: the time limit. */
   timeout?: number;
@@ -1034,6 +1040,20 @@ function conditionText(
   return `${/^\{\{[\s\S]*\}\}$/.test(v) && !v.slice(2, -2).includes('}}') ? v : V(v)}${rule}`;
 }
 
+/** One slot per system, written back: `"Meta+A" for Mac, "Control+A" for Windows and Linux`. */
+function keysBySystemText(k: KeysBySystem, V: (v: string | undefined) => string): string {
+  const name = { mac: 'Mac', windows: 'Windows', linux: 'Linux', otherwise: 'others' } as const;
+  const groups = new Map<string, string[]>();
+  for (const sys of ['mac', 'windows', 'linux', 'otherwise'] as const)
+    if (k[sys] !== undefined) groups.set(k[sys]!, [...(groups.get(k[sys]!) ?? []), name[sys]]);
+  return [...groups]
+    .map(
+      ([keys, systems]) =>
+        `${V(keys)} for ${systems.join(systems.length > 2 ? ', ' : ' and ').replace(/, ([^,]+)$/, ' and $1')}`,
+    )
+    .join(', ');
+}
+
 /** Split a sentence into phrases (see splitWithJoins). */
 export function splitPhrases(sentence: string): string[] {
   return splitWithJoins(sentence).phrases;
@@ -1046,6 +1066,19 @@ const QV = `(?:${Q})`;
 /** A quoted value without capturing groups (for patterns with named groups). */
 const QNC = String.raw`(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|“[^”]*”)`;
 const unq = (s: string) => s.replace(/\\(["'`\\])/g, '$1');
+const SYS = '(?:mac|windows|linux|others)';
+const SYS_LIST = `${SYS}(?:(?:\\s*,\\s*|\\s+and\\s+)${SYS})*`;
+/** `"Meta+A" for Mac, "Control+A" for Windows and Linux` (or `for others`) -> one slot per system. */
+function parseKeysBySystem(list: string): KeysBySystem {
+  const out: KeysBySystem = {};
+  const re = new RegExp(`(${QNC})\\s+for\\s+(${SYS_LIST})`, 'gi');
+  for (const m of list.matchAll(re)) {
+    const v = unq(m[1].slice(1, -1));
+    for (const sys of m[2].toLowerCase().split(/\s*,\s*|\s+and\s+/))
+      out[sys === 'others' ? 'otherwise' : (sys as System)] = v;
+  }
+  return out;
+}
 const qv = (m: RegExpExecArray, at: number) => unq(m[at] ?? m[at + 1] ?? m[at + 2] ?? '');
 const alt = (words: string[]) =>
   words
@@ -1791,6 +1824,22 @@ function parseAction(raw: string): StepAction {
   }
   if ((m = /^(check|uncheck)\s+(.+)$/i.exec(s)))
     return { verb: m[1].toLowerCase() as 'check', target: target(m[2]) };
+  // The key block: keys for each system, in one phrase.
+  if (
+    (m = new RegExp(
+      `^press\\s+(${QNC}\\s+for\\s+${SYS_LIST}(?:\\s*,\\s*(?:and\\s+)?${QNC}\\s+for\\s+${SYS_LIST})*)(?:\\s+(?:on|in)\\s+(.+?))?(?:\\s+(\\d+)\\s+times)?$`,
+      'i',
+    ).exec(s))
+  ) {
+    const keysBySystem = parseKeysBySystem(m[1]);
+    return {
+      verb: 'press',
+      value: Object.values(keysBySystem)[0] ?? '',
+      keysBySystem,
+      ...(m[2] ? { target: target(m[2]) } : {}),
+      ...(m[3] ? { times: Number(m[3]) } : {}),
+    };
+  }
   if ((m = new RegExp(`^press\\s+${QV}(?:\\s+(?:on|in)\\s+(.+?))?(?:\\s+(\\d+)\\s+times)?$`, 'i').exec(s)))
     return {
       verb: 'press',
@@ -2498,7 +2547,7 @@ export function writeAction(a: StepAction): string {
       case 'uncheck':
         return `${a.verb} ${T(a.target)}`;
       case 'press':
-        return `press ${V(a.value)}${a.target ? ` on ${T(a.target)}` : ''}${a.times ? ` ${a.times} times` : ''}`;
+        return `press ${a.keysBySystem ? keysBySystemText(a.keysBySystem, V) : V(a.value)}${a.target ? ` on ${T(a.target)}` : ''}${a.times ? ` ${a.times} times` : ''}`;
       case 'scroll':
         return a.target ? `scroll to ${T(a.target)}` : `scroll ${a.direction} by ${a.amount}`;
       case 'drag':
@@ -2963,6 +3012,8 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'press', example: 'press "Enter" on the "Search" Textbox' },
   { verb: 'press', example: 'press "Tab" 3 times' },
   { verb: 'press', example: 'press "Control[A C]" on the "Notes" Textbox' },
+  { verb: 'press', example: 'press "Select all"' },
+  { verb: 'press', example: 'press "Meta+A" for Mac, "Control+A" for Windows and Linux' },
   { verb: 'press', example: 'press "Control+Shift[ArrowLeft ArrowLeft]"' },
   { verb: 'click', example: 'click the "Row 3" Cell holding "Shift"' },
   { verb: 'click', example: 'middle-click the "Docs" Link' },
