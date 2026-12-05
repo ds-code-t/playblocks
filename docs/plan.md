@@ -747,6 +747,10 @@ Locked from `docs/research/composite-deep-research.md`, `docs/research/compositi
 - To build: the publish block (GitHub Pages or a folder), off by default, token by name from a local secret. Parked: workflows as blocks.
 - To build: switch pills, a true-or-false value drawn as a switch (Dan, 02:01, locked; `docs/design.md`, Workbench).
 
+## Missing references (Dan, 2026-12-05 02:03, locked; `docs/design.md`, Templating)
+
+- To build: a missing reference reads as `null` (as today); steps that need a real value (navigate, type, select, service calls) fail on `null` or on text holding a missing reference, naming the reference.
+
 ## Tech debt
 
 - Mac and Linux desktop drivers brought to 100% (Dan, 2026-12-04): the backends are built (Phase 64); still to do: the Mac backend's first run on a real Mac, the full desktop regression on both (a Mac and a Linux test app like the WinForms one), Wayland, paste on both, and CI on a Mac. Windows is the only desktop platform tested to 100% for now. Missing equivalents on a platform are accepted and listed in `docs/desktop-mac.md` and `docs/desktop-linux.md`.

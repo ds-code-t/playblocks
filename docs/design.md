@@ -54,7 +54,7 @@ Dropped from pickleball: default, override, singleton, and root-scenario maps.
 - Source prefixes: `config:`, `env:`, `file:`, `entity:`, `secret:`.
 - Nested references: `{{orders[{{index}}].id}}`.
 - A string that is exactly one reference keeps the value's type (object, number, list). A reference inside other text becomes text.
-- A missing reference is an error, never a silent blank. Use `$default(...)` when blank is acceptable.
+- A missing reference (Dan, 2026-12-05 02:03, locked; settles the clash with "Nothing found is `null`" below): reading it gives `null`, so a step can check whether it exists, and a payload field that is `null` is left out. It is an error only where a real value is needed: navigating to it, typing or selecting it, or calling a service with it; text with a missing reference inside counts as needing it there (judgment call: "Hi {{x}}" typed into a field fails rather than typing "Hi "). `$default(...)` fills one in; `$required(...)` fails at once.
 - `\{{` writes literal braces.
 - Secret and masked values show as `******` in logs, records, and dashboards, and are blanked on the page for the instant of each PlayBlocks screenshot (the `maskScreenshots` setting, on by default). Screencasts, Playwright's own screenshots and traces, and canvas text still show the page as it was, so a shared trace can show them.
 
