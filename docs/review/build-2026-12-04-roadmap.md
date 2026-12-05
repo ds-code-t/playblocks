@@ -147,7 +147,7 @@ regression once at the end.
 - **The full-mode outline**: amber outline on every block whose own setting or an enclosing
   block's (else the master block's or the launch block's) is full; thicker on the block that sets
   it. The info icon of a phrase block lists the styles the block shows, from the dictionary.
-- **The style dictionary** is `src/workbench/site/styles.js`: plain JSON after one assignment, so
+- **The style dictionary** is `src/workbench/site/styles.js`, which the server runs in a sandbox, so
   the page and the server read the same file. It holds the value styles of pills (moved out of
   `pills.js`) and the block styles (full mode, full mode starts here, hooked, picked, inherited,
   switched off). `wb.styles` gives it to agents.

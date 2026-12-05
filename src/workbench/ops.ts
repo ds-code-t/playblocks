@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { locate, revealNode, type Session, type SessionManager, sessionsOf } from '../agent/index.ts';
 import { yaml } from '../data/index.ts';
+import { runInNewContext } from 'node:vm';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../registry/index.ts';
 import { CATALOG, type Collab, describeAction, type Placement, type PlacementKind } from './collab.ts';
 import { blockLabel, emitSpec, importedFlows, parseSpec, type SpecModel } from './spec.ts';
@@ -1370,8 +1371,11 @@ export function styleDictionary(): {
   pills: Record<string, { label: string; help: string }>;
   blocks: Record<string, { label: string; look: string; help: string }>;
 } {
+  // The page's own file, run in a sandbox of its own: one source for the page and the server.
   const text = readFileSync(join(import.meta.dirname, 'site', 'styles.js'), 'utf8');
-  return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+  const box: { globalThis: { pbStyleDictionary?: ReturnType<typeof styleDictionary> } } = { globalThis: {} };
+  runInNewContext(text, box);
+  return box.globalThis.pbStyleDictionary!;
 }
 
 export const wbStyles = defineOp({
