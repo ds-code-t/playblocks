@@ -261,7 +261,7 @@ Each node records an ordered list of ways to find it again. Replay stops at the 
 - CSS, XPath, role, and text queries run on the canonical tree, including desktop markup, through a small permissively licensed DOM library.
 - OCR is an optional plugin for images and icons. It is gated by the human view and cached by image hash.
 
-Dropped from pickleball: dual v1/v2 schema support, multiple coordinate-space fields (one box plus an image scale is enough), the Java XPath and CSS engines, and a built-in OCR runtime.
+Dropped from pickleball: dual v1/v2 schema support, multiple coordinate-space fields (one box plus the frame of reference is enough), the Java XPath and CSS engines, and a built-in OCR runtime.
 
 ### The rebuild (Dan, 2026-12-05, locked)
 

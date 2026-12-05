@@ -38,6 +38,7 @@ export class WindowsDriver implements Driver {
 
   async snapshot(): Promise<SnapshotFile> {
     if (!this.root) await this.attach();
+    const treeAt = Date.now();
     const tree = await this.backend.tree(this.root);
     this.#tree = tree;
     const c = uiaToMarkup(tree);
@@ -51,6 +52,12 @@ export class WindowsDriver implements Driver {
         title: tree.name,
         app: this.target.app ?? this.target.window,
         capturedAt: new Date().toISOString(),
+      },
+      // Boxes are relative to the window; the window's place on the screen is its origin (C2).
+      frame: {
+        scroll: { x: 0, y: 0 },
+        ...(tree.rect ? { origin: { x: tree.rect[0], y: tree.rect[1] } } : {}),
+        treeAt,
       },
     };
   }

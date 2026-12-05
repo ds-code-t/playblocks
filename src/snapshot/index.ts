@@ -3,7 +3,25 @@
 // No Playwright and no driver dependency; works offline on saved snapshots.
 export { type ElementData, isSnapshotFile, type SnapshotData, snapshotData } from './asdata.ts';
 export { type Identity, identityOf, replay, type Strategy } from './identity.ts';
-export { ATTR, type Box, type Level, type RevealAction, type SNode, type SnapshotFile } from './model.ts';
+export {
+  applyBox,
+  applyPoint,
+  compose,
+  IDENTITY,
+  invert,
+  pictureTransform,
+  type Transform,
+} from './frame.ts';
+export {
+  ATTR,
+  type Box,
+  type FrameOfReference,
+  type Level,
+  type NestedFrame,
+  type RevealAction,
+  type SNode,
+  type SnapshotFile,
+} from './model.ts';
 export { loadSnapshot, ops } from './ops.ts';
 export { type OutlineOptions, outline, revealText } from './outline.ts';
 export {

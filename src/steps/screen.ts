@@ -115,7 +115,7 @@ export async function captureScreen(page: Page, name: string, cwd = process.cwd(
   const dir = screenDir(name, cwd);
   mkdirSync(dir, { recursive: true });
   const file = join(dir, 'screen.png');
-  await page.screenshot({ path: file, fullPage: true });
+  await page.screenshot({ path: file, fullPage: true, scale: 'css' });
   return file;
 }
 
@@ -152,7 +152,7 @@ export async function screen(
         const pic = join(dir, 'screen.png');
         if (recording || !existsSync(pic)) await captureScreen(page, name);
         else if (look === 'looks') {
-          const now = decodePng(await page.screenshot({ fullPage: true }));
+          const now = decodePng(await page.screenshot({ fullPage: true, scale: 'css' }));
           const score = ssim(decodePng(readFileSync(pic)), now);
           if (score < likeness)
             throw new PbError(

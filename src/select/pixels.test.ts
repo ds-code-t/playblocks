@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { deflateSync } from 'node:zlib';
-import { Snapshot, snapshotBackend } from '../snapshot/index.ts';
+import { pictureTransform, Snapshot, snapshotBackend } from '../snapshot/index.ts';
 import { crop, decodePng, type Image, registerSelector, select, ssim } from './index.ts';
 import { tempDir } from '../../scripts/testkit.ts';
 
@@ -116,4 +116,29 @@ test('image and paint operands on a snapshot with its screenshot', (ctx) => {
   );
   assert.ok(r.stages.some((s) => s.dropped?.some((d) => /image 0\.\d+ < 0.99/.test(d.why))));
   assert.throws(() => select(snapshotBackend(snap), 'image=save.png'), /need a screenshot/);
+});
+
+test('a device-scale picture with scroll lines up through the picture transform (C2)', () => {
+  // The page is scrolled 50 px down; boxes are relative to the viewport; the full-page picture is
+  // in device pixels at ratio 2. Without the transform the crop lands on the wrong pixels.
+  const shot = blank(600, 400);
+  for (let y = (60 + 50) * 2; y < (90 + 50) * 2; y++)
+    for (let x = 200 * 2; x < 290 * 2; x++) shot.data.set([211, 47, 47, 255], (y * 600 + x) * 4);
+  const snap = new Snapshot({
+    v: 1,
+    kind: 'browser',
+    viewport: { width: 300, height: 100 },
+    html: `<html data-pb-box="0,0,300,100"><body data-pb-box="0,0,300,100">
+      <button data-pb-box="200,60,90,30" data-pb-hit="5">Delete</button>
+      <button data-pb-box="10,60,90,30" data-pb-hit="5">Keep</button>
+    </body></html>`,
+  });
+  const names = (opts: Parameters<typeof snapshotBackend>[1]) =>
+    select(
+      snapshotBackend(snap, { screenshot: shot, ...opts }),
+      'role=button AND paint~#d32f2f>50%',
+    ).nodes.map((n) => n.name);
+  const shotTransform = pictureTransform({ x: 0, y: 50 }, { fullPage: true, imageScale: 2 });
+  assert.deepEqual(names({ shotTransform }), ['Delete']);
+  assert.deepEqual(names({ shotOffset: { x: 0, y: 50 } }), [], 'the old offset alone misses at ratio 2');
 });

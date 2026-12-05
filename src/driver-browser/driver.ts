@@ -10,7 +10,7 @@ import {
 } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
 import { exposeClosedRoots } from './closed.ts';
-import type { RevealAction, SnapshotFile } from '../snapshot/index.ts';
+import type { NestedFrame, RevealAction, SnapshotFile } from '../snapshot/index.ts';
 
 const REFS = 'playblocks.refs';
 
@@ -45,6 +45,7 @@ export class BrowserDriver implements Driver {
     await exposeClosedRoots(page).catch(() => 0);
     const top = (await main.evaluate(capturePage, opts)) as CaptureResult;
     let html = top.html;
+    const frames: NestedFrame[] = [];
     let k = 1;
     for (const frame of page.frames()) {
       if (frame === main || frame.isDetached()) continue;
@@ -64,6 +65,7 @@ export class BrowserDriver implements Driver {
           maxHits: 500,
         })) as CaptureResult;
         this.#frames.set(prefix, frame);
+        frames.push({ prefix, ref: parentRef, offset: { x: box.x, y: box.y }, scale: 1 });
         const marker = new RegExp(`(<iframe\\b[^>]*data-pb-frame="${parentRef}"[^>]*>)`);
         html = html.replace(marker, (m) => `${m}${frameMarkup(sub.html)}`);
       } catch {
@@ -76,7 +78,27 @@ export class BrowserDriver implements Driver {
       viewport: top.viewport,
       html,
       meta: { url: top.url, title: top.title, capturedAt: new Date().toISOString() },
+      frame: { scroll: top.scroll, scale: top.dpr, treeAt: top.at },
+      ...(frames.length ? { frames } : {}),
     };
+  }
+
+  /**
+   * A picture of the page to go with a snapshot (composite rebuild C2): in CSS pixels, so boxes
+   * and pixels share units on every device pixel ratio, with the page's scroll while it was taken
+   * (read before and after; a picture taken while the page scrolled is retaken once).
+   */
+  async picture(
+    opts: { fullPage?: boolean } = {},
+  ): Promise<{ png: Buffer; scroll: { x: number; y: number }; at: number }> {
+    const scrollNow = () => this.page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
+    for (let attempt = 0; ; attempt++) {
+      const before = await scrollNow();
+      const at = Date.now();
+      const png = await this.page.screenshot({ fullPage: !!opts.fullPage, scale: 'css' });
+      const after = await scrollNow();
+      if ((before.x === after.x && before.y === after.y) || attempt > 0) return { png, scroll: after, at };
+    }
   }
 
   async find(locator: string): Promise<number> {
@@ -272,7 +294,8 @@ export class BrowserDriver implements Driver {
   }
 
   screenshot(opts: { fullPage?: boolean } = {}): Promise<Buffer> {
-    return this.page.screenshot({ fullPage: opts.fullPage });
+    // CSS pixels, so a picture lines up with snapshot boxes on any device pixel ratio (C2).
+    return this.page.screenshot({ fullPage: opts.fullPage, scale: 'css' });
   }
 
   async close(): Promise<void> {

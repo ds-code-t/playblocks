@@ -21,6 +21,10 @@ export interface CaptureResult {
   url: string;
   title: string;
   count: number;
+  /** The frame of reference (composite rebuild C2): scroll and device pixel ratio at capture. */
+  scroll: { x: number; y: number };
+  dpr: number;
+  at: number;
 }
 
 export function capturePage(opts: CaptureOptions): CaptureResult {
@@ -270,5 +274,14 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     while (c && !store.byEl.get(c)) c = c.parentElement;
     return c ? ` data-pb-cover="${store.byEl.get(c)}"` : '';
   });
-  return { html, viewport: { width: vw, height: vh }, url: location.href, title: document.title, count: n };
+  return {
+    html,
+    viewport: { width: vw, height: vh },
+    url: location.href,
+    title: document.title,
+    count: n,
+    scroll: { x: window.scrollX, y: window.scrollY },
+    dpr: window.devicePixelRatio || 1,
+    at: Date.now(),
+  };
 }

@@ -329,16 +329,18 @@ export async function locatePicture(
   mode: 'human' | 'full' = 'human',
 ): Promise<Locator> {
   const { BrowserDriver } = await import('../driver-browser/index.ts');
-  const { Snapshot, snapshotBackend, identityOf } = await import('../snapshot/index.ts');
+  const { Snapshot, snapshotBackend, identityOf, pictureTransform } = await import('../snapshot/index.ts');
   const { select, decodePng } = await import('../select/index.ts');
-  const file = await new BrowserDriver(page).snapshot();
+  const driver = new BrowserDriver(page);
+  const file = await driver.snapshot();
+  // One frame of reference for tree and picture (C2): CSS-scale pixels, the scroll at the shot.
+  const pic = await driver.picture({ fullPage: true });
+  const treeScroll = file.frame?.scroll ?? pic.scroll;
+  if (file.frame) Object.assign(file.frame, { imageAt: pic.at, imageScale: 1 });
   const snap = new Snapshot(file);
-  const scroll = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
-  const shot = decodePng(await page.screenshot({ fullPage: true }));
-  const r = select(
-    snapshotBackend(snap, { mode, screenshot: shot, cwd: process.cwd(), shotOffset: scroll }),
-    q,
-  );
+  const shot = decodePng(pic.png);
+  const shotTransform = pictureTransform(treeScroll, { fullPage: true, imageScale: 1 });
+  const r = select(snapshotBackend(snap, { mode, screenshot: shot, cwd: process.cwd(), shotTransform }), q);
   if (!r.nodes.length)
     throw new PbError('E_NOT_FOUND', `nothing matches ${q}`, {
       fix: r.stages

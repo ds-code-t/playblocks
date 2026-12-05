@@ -11,6 +11,39 @@ export interface SnapshotFile {
   meta?: { url?: string; title?: string; app?: string; capturedAt?: string };
   /** Screenshot file next to the snapshot, if any. */
   screenshot?: string;
+  /** Where the snapshot was taken from (composite rebuild C2); absent in older snapshots. */
+  frame?: FrameOfReference;
+  /** Nested frames: each iframe's content box inside the top viewport (offset, then scale). */
+  frames?: NestedFrame[];
+}
+
+/**
+ * The frame of reference of a capture (Dan, 2026-12-05, locked). Boxes are in CSS pixels relative
+ * to the viewport (page) or in window pixels (desktop); this says how that space sits in the
+ * world, so pictures, frames and screens map onto it without guessing.
+ */
+export interface FrameOfReference {
+  /** The page's scroll at capture (CSS pixels); 0,0 on the desktop. */
+  scroll: { x: number; y: number };
+  /** Device pixels per box unit: the device pixel ratio (page) or monitor scale (desktop), when known. */
+  scale?: number;
+  /** Where the viewport or window sits on the screen, when known. */
+  origin?: { x: number; y: number };
+  /** When the tree was captured (ms since the epoch). */
+  treeAt: number;
+  /** When the picture kept with the snapshot was taken, if one was. */
+  imageAt?: number;
+  /** That picture's pixels per box unit (1 for CSS-scale page pictures). */
+  imageScale?: number;
+}
+
+export interface NestedFrame {
+  /** Ref prefix of the frame's nodes (f1, f2, ...). */
+  prefix: string;
+  /** Ref of the <iframe> element in its parent. */
+  ref: string;
+  offset: { x: number; y: number };
+  scale: number;
 }
 
 export type Level = 'visible' | 'reachable' | 'hidden';

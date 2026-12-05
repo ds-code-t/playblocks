@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { resolve as resolvePath } from 'node:path';
 import { crop, decodePng, type Image, imageThreshold, paintShare, ssim } from '../select/index.ts';
 import type { Box, Level, SNode } from './model.ts';
+import { applyBox, type Transform } from './frame.ts';
 import { matchDescription } from './query.ts';
 import type { Snapshot } from './snapshot.ts';
 import { xpath } from './xpath.ts';
@@ -24,6 +25,12 @@ export interface BackendOptions {
    * person can scroll to are scored too.
    */
   shotOffset?: { x: number; y: number };
+  /**
+   * Where snapshot boxes land in the screenshot (composite rebuild C2): scale, then shift. Wins
+   * over shotOffset. Given, it means the picture is the full page, so elements a person can scroll
+   * to are scored too (as with shotOffset).
+   */
+  shotTransform?: Transform;
 }
 
 /** image=icons/save.png@0.8 (threshold optional). */
@@ -275,14 +282,17 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
           });
         const reasons = new Map<SNode, string>();
         const scores = new Map<SNode, number>();
-        const off = opts.shotOffset;
+        const tf: Transform | undefined =
+          opts.shotTransform ??
+          (opts.shotOffset ? { s: 1, dx: opts.shotOffset.x, dy: opts.shotOffset.y } : undefined);
+        const off = !!(opts.shotOffset || opts.shotTransform);
         const seen = scope
           .filter(
             (n) =>
               n.box && n.box.w > 1 && n.box.h > 1 && (off ? n.level !== 'hidden' : n.level === 'visible'),
           )
           .map((n) => n);
-        const boxOf = (n: SNode) => (off ? { ...n.box!, x: n.box!.x + off.x, y: n.box!.y + off.y } : n.box!);
+        const boxOf = (n: SNode) => (tf ? applyBox(tf, n.box!) : n.box!);
         if (pm) {
           const want = parseColor(pm[1]);
           const tol = pm[2] ? Number(pm[2]) : 10;
