@@ -82,6 +82,8 @@ test('the test app: fields, a check box, a list, a dialog, tabs, a table and dra
     // Tabs inside the app.
     await pb('switch to the "Lists" Tab');
     await pb('ensure the "Orders" Table is visible');
+    // The grid's cells are found by what they show (Casita retest 2: they were Custom "Item Row 0").
+    await pb('ensure the "Tea" Cell is visible');
     await pb('drag the "Banana" Option to the "Right" Listbox');
     await pb('in the "Right" Listbox, ensure the "Banana" Option is visible');
   }

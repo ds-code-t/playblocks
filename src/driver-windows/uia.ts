@@ -79,6 +79,11 @@ const MAP: Record<string, TagSpec> = {
   DataItem: { tag: 'pb-pane', attrs: { role: 'row' }, text: true },
   Header: { tag: 'pb-pane', attrs: { role: 'row' } },
   HeaderItem: { tag: 'pb-pane', attrs: { role: 'columnheader' }, text: true },
+  // Not UI Automation types: what a Custom element's own type word says (a Windows Forms
+  // DataGridView's rows and cells come through MSAA as Custom, "row" and "cell").
+  Row: { tag: 'pb-pane', attrs: { role: 'row' } },
+  Cell: { tag: 'pb-pane', attrs: { role: 'cell' }, text: true },
+  RowHeader: { tag: 'pb-pane', attrs: { role: 'rowheader' }, text: true },
   Separator: { tag: 'hr', void: true },
   ToolTip: { tag: 'pb-text', attrs: { role: 'tooltip' }, text: true },
   Thumb: { tag: 'pb-pane' },
@@ -136,6 +141,9 @@ const MSAA_TYPES: Record<number, string> = {
 export function effectiveType(
   n: Pick<UiaNode, 'type' | 'className' | 'localType' | 'toggle' | 'msaaRole'>,
 ): string {
+  // A Custom element names its kind in its own type word: a grid's "row" and "cell" (Casita
+  // retest 2: the Orders cells were Custom "Item Row 0").
+  if (n.type === 'Custom') return LOCAL_TYPES[(n.localType ?? '').toLowerCase()] ?? n.type;
   if (n.type !== 'Pane') return n.type;
   // UI Automation's own word, when it has a better one than "pane" (English systems).
   const local = LOCAL_TYPES[(n.localType ?? '').toLowerCase()];
@@ -164,6 +172,10 @@ const LOCAL_TYPES: Record<string, string> = {
   'list item': 'ListItem',
   table: 'Table',
   'data grid': 'DataGrid',
+  row: 'Row',
+  cell: 'Cell',
+  'column header': 'HeaderItem',
+  'row header': 'RowHeader',
 };
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -213,6 +225,11 @@ export function uiaToMarkup(root: UiaNode): ConvertResult {
     if (eff === 'ComboBox' && n.type !== 'ComboBox' && value === undefined && name) {
       value = name;
       name = '';
+    }
+    // A grid cell's own name is made up ("Name Row 0", "Item Row 0"): what it shows is its value.
+    if (eff === 'Cell' && value && (!name || /\bRow \d+$/.test(name))) {
+      name = value;
+      value = undefined;
     }
     if (name) name = name.replace(/\s*[:\uff1a]\s*$/, '');
     if (name) a.push(`aria-label="${escA(name)}"`);
@@ -270,7 +287,7 @@ export function uiaToMarkup(root: UiaNode): ConvertResult {
       return;
     }
     // A label shows its caption; its accessible name ("Status") still names it.
-    const caption = n.winText || n.name;
+    const caption = n.winText || (eff === 'Cell' ? name : n.name);
     if (spec.text && caption) out.push(esc(caption));
     if (collapsed && kids.length)
       out.push(`<pb-pane id="pb-c-${ref}" data-pb-id="w${ref}" data-pb-display="none">`);

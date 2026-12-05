@@ -748,3 +748,46 @@ test('the helper script: tiered front, a safe main window, a Store app already i
   assert.doesNotMatch(SCRIPT, /FromHandle\(\$p\.MainWindowHandle\)/);
   assert.match(SCRIPT, /ClassName -eq 'ApplicationFrameWindow'/);
 });
+
+test('a Windows Forms grid: Custom rows and cells read as rows and cells named by their value (Casita retest 2)', () => {
+  const cell = (col: string, row: number, value: string, x: number): UiaNode => ({
+    type: 'Custom',
+    localType: 'cell',
+    name: `${col} Row ${row}`,
+    value,
+    runtimeId: `c${col}${row}`,
+    rect: [x, 40 + row * 20, 100, 20],
+  });
+  const root: UiaNode = {
+    type: 'Window',
+    name: 'Test App',
+    runtimeId: '1',
+    rect: [0, 0, 400, 300],
+    children: [
+      {
+        type: 'Table',
+        name: 'Orders',
+        runtimeId: '2',
+        rect: [0, 20, 400, 100],
+        children: [0, 1].map((r) => ({
+          type: 'Custom',
+          localType: 'row',
+          name: `Row ${r}`,
+          runtimeId: `r${r}`,
+          rect: [0, 40 + r * 20, 400, 20] as [number, number, number, number],
+          children: [cell('Id', r, String(r + 1), 0), cell('Item', r, r ? 'Coffee' : 'Tea', 100)],
+        })),
+      },
+    ],
+  };
+  const snap = new Snapshot({
+    v: 1,
+    kind: 'desktop',
+    viewport: { width: 400, height: 300 },
+    html: uiaToMarkup(root).html,
+  });
+  const tea = snap.node(queryOne(snap, 'the "Tea" Cell').ref);
+  assert.equal(tea.text, 'Tea');
+  assert.equal(snap.ancestors(tea).find((a) => a.role === 'row')?.name, 'Row 0');
+  assert.equal(query(snap, 'the "Coffee" Cell in the row containing "2"').length, 1);
+});

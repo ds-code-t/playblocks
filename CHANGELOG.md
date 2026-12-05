@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Windows: a Windows Forms grid's rows and cells (UI Automation `Custom` with the type word "row" or "cell") read as rows and cells, and a cell is named by what it shows ("Tea", not "Item Row 0"). Spec 45 checks `the "Tea" Cell` on a real desktop.
 - Windows (Casita retest 3, 2026-12-05):
   - A picture operand in a desktop step (`click the Button where "paint~#d32f2f>40%"`) is now scored: the target is written `Button AND (paint~...)` as on pages, so one red Danger button matches instead of 7. `every`, ordinals and checks use the picture too. Test from Grok's saved Test App tree and picture.
   - Bringing the window to the front tries the usual call, then with a tap of Alt, then once a minimize and restore (8 of 8 failed with Settings in front).
