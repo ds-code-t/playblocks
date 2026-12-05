@@ -37,4 +37,7 @@ Dan asked (02:23 to 02:27) for everything locked to be finished overnight. He al
 ## Other calls tonight
 
 10. **Retention is applied by a worker, not by the reporter.** The reporter runs in Playwright's main process and cannot read the master block, so the first worker of each launch prunes. `records pin` keeps a launch.
-11. **Mac probe.** GitHub's Mac runner is already trusted for Accessibility. The Mac driver ran on a real Mac for the first time, and two helper gaps were found (Calculator's buttons have no names; typed text is not read back). Not fixed yet.
+11. **Mac probe.** GitHub's Mac runner is already trusted for Accessibility. The Mac driver ran on a real Mac for the first time, and two helper gaps were found (Calculator's buttons have no names; typed text is not read back). Both fixed and confirmed on the runner: buttons with only an identifier are named from it in words ("Seven", "All Clear"), and the helper reads AX attributes itself when System Events leaves them out or empty.
+
+12. **Health probes allow unfilled templates.** `checkServices` sends read-only calls without values, so a call like `getPrice` with `{{item}}` goes out as written instead of failing the probe (found by CI after the unfilled-templates change).
+13. **A document's children go after it.** Once the provider table loaded on CI, Notepad's document got scroll-bar children, and markup inside a `<textarea>` became its typed text. Its children are now written after it.
