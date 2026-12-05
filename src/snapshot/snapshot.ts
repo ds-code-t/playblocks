@@ -148,6 +148,47 @@ export class Snapshot {
     return `the window shows ${controls} control${controls === 1 ? '' : 's'}: its accessibility tree looks reduced (a locked or hidden desktop, or an app that exposes little)`;
   }
 
+  /**
+   * Nodes in reading order (composite rebuild C12): rows from the top, each row left to right, as a
+   * person reads the screen; beside document order, which CSS order, grids and absolute positioning
+   * can scramble. Two boxes share a row when their vertical middles are within half the smaller
+   * height. Nodes without a box keep their document place at the end.
+   */
+  readingOrder(nodes: SNode[] = this.nodes): SNode[] {
+    const boxed = nodes.filter((n) => n.box && n.box.w > 0 && n.box.h > 0);
+    const rest = nodes.filter((n) => !boxed.includes(n));
+    const mid = (n: SNode) => n.box!.y + n.box!.h / 2;
+    const sorted = [...boxed].sort((a, b) => mid(a) - mid(b) || a.order - b.order);
+    const rows: SNode[][] = [];
+    for (const n of sorted) {
+      const row = rows.at(-1);
+      const ref = row?.[0];
+      if (row && ref && Math.abs(mid(n) - mid(ref)) <= Math.min(n.box!.h, ref.box!.h) / 2) row.push(n);
+      else rows.push([n]);
+    }
+    return [...rows.flatMap((r) => r.sort((a, b) => a.box!.x - b.box!.x || a.order - b.order)), ...rest];
+  }
+
+  /**
+   * A short hash of a node and everything inside it (role, name, value, states, box), to tell at a
+   * glance whether a part of the screen changed between two snapshots (C12).
+   */
+  subtreeHash(ref: string): string {
+    const n = this.node(ref);
+    let h = 2166136261;
+    const add = (s: string) => {
+      for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
+    };
+    const walk = (x: SNode) => {
+      add(
+        `${x.tag}|${x.role}|${x.name}|${x.value ?? ''}|${x.states.join(',')}|${x.box ? [x.box.x, x.box.y, x.box.w, x.box.h].map(Math.round).join(',') : ''};`,
+      );
+      for (const c of this.nodes) if (c.parent === x.ref) walk(c);
+    };
+    walk(n);
+    return h.toString(16).padStart(8, '0');
+  }
+
   static fromJson(json: string | SnapshotFile): Snapshot {
     return new Snapshot(typeof json === 'string' ? (JSON.parse(json) as SnapshotFile) : json);
   }

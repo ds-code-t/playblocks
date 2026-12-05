@@ -103,9 +103,22 @@ export const outlineOp = defineOp({
   name: 'snapshot.outline',
   summary: 'Compact outline of a saved snapshot',
   tags: READ,
-  params: { file: { type: 'string', required: true, pos: 0 }, max: { type: 'number' } },
-  run(i: { file: string; max?: number }, ctx) {
-    return outline(loadSnapshot(i.file, ctx.cwd), { mode: ctx.mode, max: i.max });
+  params: {
+    file: { type: 'string', required: true, pos: 0 },
+    max: { type: 'number' },
+    boxes: { type: 'boolean', desc: 'end each line with its box [x,y,w,h], to pair with a screenshot' },
+    reading: {
+      type: 'boolean',
+      desc: 'lines in reading order (rows, left to right) instead of document order',
+    },
+  },
+  run(i: { file: string; max?: number; boxes?: boolean; reading?: boolean }, ctx) {
+    return outline(loadSnapshot(i.file, ctx.cwd), {
+      mode: ctx.mode,
+      max: i.max,
+      boxes: i.boxes,
+      reading: i.reading,
+    });
   },
 });
 

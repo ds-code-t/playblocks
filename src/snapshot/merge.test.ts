@@ -100,3 +100,31 @@ test('iou', () => {
   assert.equal(iou({ x: 0, y: 0, w: 10, h: 10 }, { x: 20, y: 0, w: 10, h: 10 }), 0);
   assert.equal(iou({ x: 0, y: 0, w: 10, h: 10 }, { x: 5, y: 0, w: 10, h: 10 }), 50 / 150);
 });
+
+test('reading order, boxes in the outline, and subtree hashes (C12)', () => {
+  const snap = new Snapshot(
+    desktop(`<pb-window aria-label="App" data-pb-id="n0" data-pb-box="0,0,400,300">
+      <button aria-label="Right" data-pb-id="n1" data-pb-box="200,10,80,30">Right</button>
+      <button aria-label="Below" data-pb-id="n2" data-pb-box="10,100,80,30">Below</button>
+      <button aria-label="Left" data-pb-id="n3" data-pb-box="10,12,80,26">Left</button>
+    </pb-window>`),
+  );
+  const names = snap
+    .readingOrder()
+    .filter((n) => n.role === 'button')
+    .map((n) => n.name);
+  assert.deepEqual(names, ['Left', 'Right', 'Below']);
+  assert.match(
+    outline(snap, { reading: true, boxes: true }),
+    /"Left" \[10,12,80,26\][\s\S]*"Right"[\s\S]*"Below"/,
+  );
+  const again = new Snapshot(
+    desktop(`<pb-window aria-label="App" data-pb-id="n0" data-pb-box="0,0,400,300">
+      <button aria-label="Right" data-pb-id="n1" data-pb-box="200,10,80,30">Right</button>
+      <button aria-label="Below" data-pb-id="n2" data-pb-box="10,100,80,30" disabled>Below</button>
+      <button aria-label="Left" data-pb-id="n3" data-pb-box="10,12,80,26">Left</button>
+    </pb-window>`),
+  );
+  assert.equal(snap.subtreeHash('n1'), again.subtreeHash('n1'), 'unchanged');
+  assert.notEqual(snap.subtreeHash('n0'), again.subtreeHash('n0'), 'a change inside shows at the top');
+});

@@ -15,6 +15,10 @@ export interface OutlineOptions {
   text?: boolean;
   /** Show provenance: added by a source (@pixels), suspect fields (?name), cuts (default: full view). */
   provenance?: boolean;
+  /** Each line ends with its box, `[x,y,w,h]`, to pair with a screenshot (agents; C12). */
+  boxes?: boolean;
+  /** Lines in reading order (rows top to bottom, left to right) instead of document order (C12). */
+  reading?: boolean;
 }
 
 export function revealText(r: RevealAction[]): string {
@@ -56,7 +60,8 @@ export function outline(snap: Snapshot, opts: OutlineOptions = {}): string {
   let section: string | undefined;
   let shown = 0;
   const insideInteractive = (n: SNode) => snap.ancestors(n).some((a) => INTERACTIVE.has(a.role));
-  for (const n of snap.inView(mode)) {
+  const nodes = opts.reading ? snap.readingOrder(snap.inView(mode)) : snap.inView(mode);
+  for (const n of nodes) {
     const keep = KEEP_ROLES.has(n.role) || (opts.text !== false && !!ownText(n) && !insideInteractive(n));
     if (!keep || n.tag === 'html' || n.tag === 'body') continue;
     if (n.role === 'cell' && !ownText(n)) continue;
@@ -82,6 +87,7 @@ export function outline(snap: Snapshot, opts: OutlineOptions = {}): string {
     if (n.label && n.label.score < 1) line += ` (label ${n.label.ref} ${n.label.score})`;
     if (n.level === 'reachable' && n.reveal) line += ` ~${revealText(n.reveal)}`;
     if (n.level === 'hidden') line += ' !hidden';
+    if (opts.boxes && n.box) line += ` [${[n.box.x, n.box.y, n.box.w, n.box.h].map(Math.round).join(',')}]`;
     if (opts.provenance ?? mode === 'full') {
       if (n.src) line += ` @${n.src}`;
       if (n.suspect?.length) line += ` ?${n.suspect.join(',')}`;
