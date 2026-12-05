@@ -333,3 +333,6 @@ regression once at the end.
   and sentence options today, and show as code blocks), and the Workbench side of deltas (the
   delta pill colour, the "just here / own copy / original" choice and the tree). Both need the spec
   scanner to read them back as blocks; left for the next Workbench pass.
+- **The locks demo on Windows**: the gap between entries read inside the guarded block came out
+  at 88 ms and then 76 ms for a 100 ms gap (the lock measures at its own entry; the block starts
+  a varying moment later). The test now asks for at least 50 ms each and 160 ms across two gaps.

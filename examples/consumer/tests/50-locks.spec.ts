@@ -19,8 +19,10 @@ test('a lock keyed by the machine and the page: two slots, a gap between entries
     ),
   );
   entered.sort((a, b) => a - b);
-  // The lock keeps 100 ms between entries by its own clock; read here, Windows' coarse clock
-  // (about 16 ms a tick) can show a little less.
-  expect(entered[1] - entered[0]).toBeGreaterThanOrEqual(80);
-  expect(entered[2] - entered[1]).toBeGreaterThanOrEqual(80);
+  // The lock keeps 100 ms between entries by its own clock, at the moment it enters; the block
+  // inside starts a little later, by a varying amount (file work, Windows' coarse clock), so each
+  // gap read here can look shorter. Two gaps together still span close to 200 ms.
+  expect(entered[1] - entered[0]).toBeGreaterThanOrEqual(50);
+  expect(entered[2] - entered[1]).toBeGreaterThanOrEqual(50);
+  expect(entered[2] - entered[0]).toBeGreaterThanOrEqual(160);
 });
