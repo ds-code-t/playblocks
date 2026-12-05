@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Publishing the dashboard (Dan, 2026-12-05, locked): `dashboard publish --to pages:owner/repo` builds the dashboard and pushes it to that repository's `gh-pages` branch (on top of what is there, never a force push), or `--to folder:path` copies it for any static host. Off until a target is given (`--to` or `PLAYBLOCKS_PUBLISH_TO`); the token is read by name from the environment (`GITHUB_TOKEN` in GitHub Actions, otherwise `PLAYBLOCKS_PUBLISH_TOKEN` or `--token NAME`) and never shows in errors. `--dry-run` says what would be published.
 - Block timings (Dan, 2026-12-05, locked): a named step's record keeps `$startedAt` and `$endedAt` (fixed once set) beside `$runs`, and works out `$took` (ms; growing while it runs) and `$since` (ms since it ended) when read: `{{Login.$took}}`.
 - Switch pills (Dan, 2026-12-05, locked): in the Workbench a true-or-false value is drawn as a toggle; clicking it flips it (shift-click opens the pill editor). The sentence keeps the ordinary value, `{{true}}` or `{{false}}`.
 - Mac: the helper reads the AX title, description and value attributes itself when System Events leaves them out, and a button with only an identifier is named from it in words (macOS Calculator's "Seven", "All Clear"), as seen on GitHub's real Mac runner.
