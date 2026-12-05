@@ -21,6 +21,8 @@ export interface UiaNode {
   scroll?: { h: number; v: number; hView: number; vView: number };
   runtimeId: string;
   children?: UiaNode[];
+  /** On the root: how the helper fetched the tree ("cache" in one request, or "walk"). */
+  bulk?: string;
 }
 
 interface TagSpec {

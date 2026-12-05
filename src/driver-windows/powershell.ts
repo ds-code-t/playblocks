@@ -213,6 +213,56 @@ function Dump($e, $depth) {
   }
   return $n
 }
+# Bulk fetching (composite rebuild C5): one cache request brings every property of every element
+# in the subtree in one cross-process call, instead of about 15 calls per element. Elements stay
+# live (Full mode), so actions still work on them. Any failure falls back to the walk above.
+$CpValue = [System.Windows.Automation.ValuePattern]::ValueProperty
+$CpToggle = [System.Windows.Automation.TogglePattern]::ToggleStateProperty
+$CpExpand = [System.Windows.Automation.ExpandCollapsePattern]::ExpandCollapseStateProperty
+$CpSelected = [System.Windows.Automation.SelectionItemPattern]::IsSelectedProperty
+$CpHScroll = [System.Windows.Automation.ScrollPattern]::HorizontalScrollPercentProperty
+$CpVScroll = [System.Windows.Automation.ScrollPattern]::VerticalScrollPercentProperty
+$CpHView = [System.Windows.Automation.ScrollPattern]::HorizontalViewSizeProperty
+$CpVView = [System.Windows.Automation.ScrollPattern]::VerticalViewSizeProperty
+function NewCacheRequest {
+  $cr = New-Object System.Windows.Automation.CacheRequest
+  foreach ($prop in @($AE::ControlTypeProperty, $AE::NameProperty, $AE::AutomationIdProperty, $AE::ClassNameProperty, $AE::LocalizedControlTypeProperty, $AE::IsEnabledProperty, $AE::IsOffscreenProperty, $AE::HasKeyboardFocusProperty, $AE::IsPasswordProperty, $AE::BoundingRectangleProperty, $AE::RuntimeIdProperty, $CpValue, $CpToggle, $CpExpand, $CpSelected, $CpHScroll, $CpVScroll, $CpHView, $CpVView)) { $cr.Add($prop) }
+  $cr.TreeScope = [System.Windows.Automation.TreeScope]::Subtree
+  $cr.TreeFilter = [System.Windows.Automation.Automation]::ControlViewCondition
+  $cr.AutomationElementMode = [System.Windows.Automation.AutomationElementMode]::Full
+  return $cr
+}
+function RidC($e) { (($e.GetCachedPropertyValue($AE::RuntimeIdProperty)) -join '.') }
+function CachedVal($e, $prop) { $v = $e.GetCachedPropertyValue($prop, $true); if ($v -eq $AE::NotSupported) { return $null }; return $v }
+function DumpCached($e, $depth) {
+  $c = $e.Cached
+  $n = [ordered]@{ type = ($c.ControlType.ProgrammaticName -replace '^ControlType\.', ''); name = $c.Name; automationId = $c.AutomationId; className = $c.ClassName; localType = $c.LocalizedControlType; enabled = $c.IsEnabled; offscreen = $c.IsOffscreen; focused = $c.HasKeyboardFocus; password = $c.IsPassword; runtimeId = (RidC $e) }
+  $r = $c.BoundingRectangle
+  if (-not $r.IsEmpty) { $n.rect = @([int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height) }
+  $v = CachedVal $e $CpToggle; if ($v -ne $null) { $n.toggle = "$v" }
+  $v = CachedVal $e $CpExpand; if ($v -ne $null) { $n.expand = "$v" }
+  if (-not $c.IsPassword) { $v = CachedVal $e $CpValue; if ($v -ne $null) { $n.value = [string]$v } }
+  $v = CachedVal $e $CpSelected; if ($v -ne $null) { $n.selected = [bool]$v }
+  $v = CachedVal $e $CpVScroll; if ($v -ne $null) { $n.scroll = @{ h = (CachedVal $e $CpHScroll); v = $v; hView = (CachedVal $e $CpHView); vView = (CachedVal $e $CpVView) } }
+  $cache[$n.runtimeId] = $e
+  if ($depth -lt 40) {
+    $kids = New-Object System.Collections.ArrayList
+    foreach ($ch in $e.CachedChildren) { if ($kids.Count -ge 2000) { break }; [void]$kids.Add((DumpCached $ch ($depth + 1))) }
+    if ($kids.Count) { $n.children = $kids }
+  }
+  return $n
+}
+function DumpBulk($root) {
+  if ($env:PLAYBLOCKS_UIA_CACHE -eq '0') { $t = Dump $root 0; $t.bulk = 'walk'; return $t }
+  try {
+    $cr = NewCacheRequest
+    $ctx = $cr.Activate()
+    try { $got = $root.GetUpdatedCache($cr) } finally { $ctx.Dispose() }
+    $t = DumpCached $got 0; $t.bulk = 'cache'; return $t
+  } catch {
+    $t = Dump $root 0; $t.bulk = "walk ($($_.Exception.Message))"; return $t
+  }
+}
 $RootH = [IntPtr]::Zero; $RootPid = 0; $RootId = ''; $Elevated = $false
 # Input goes to the session's window only. A helper with no window (it restarted) refuses input
 # instead of sending it to whatever window is in front (C1).
@@ -379,7 +429,7 @@ while ($true) {
         # Keep only the root and the latest dump's elements (C9: the cache grew without bound).
         $root = $cache[$a.root]; if (-not $root) { throw 'no window is attached (the desktop helper restarted); start the session again' }
         $script:cache = @{}; $cache[$RootId] = $root; $cache[$a.root] = $root
-        $res.result = Dump $root 0
+        $res.result = DumpBulk $root
       }
       'click' {
         Front; Hit $a.x $a.y

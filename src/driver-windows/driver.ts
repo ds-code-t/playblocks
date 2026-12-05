@@ -58,6 +58,7 @@ export class WindowsDriver implements Driver {
           name: this.backend.name === 'jxa' ? 'ax-mac' : this.backend.name === 'atspi' ? 'atspi' : 'uia',
           ms: Date.now() - treeAt,
           nodes: (c.html.match(/data-pb-id=/g) ?? []).length,
+          ...(tree.bulk ? { note: `fetched by ${tree.bulk}` } : {}),
         },
       ],
       // Boxes are relative to the window; the window's place on the screen is its origin (C2).
