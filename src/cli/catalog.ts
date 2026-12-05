@@ -38,6 +38,8 @@ export const PREFIX_OWNER: Record<string, string> = {
   projects: 'config',
   resolve: 'template',
   keys: 'template',
+  delta: 'template',
+  payload: 'template',
   template: 'template',
   data: 'template',
   check: 'workbench',

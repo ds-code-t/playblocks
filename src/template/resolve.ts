@@ -3,8 +3,11 @@ import { TIME_FUNCTIONS } from './times.ts';
 import { resolve as resolvePath } from 'node:path';
 import { test as base } from '@playwright/test';
 import {
+  applyChanges,
   catalog,
+  changesOf,
   currentScope,
+  isDelta,
   onSecretValue,
   dataFile,
   entryValue,
@@ -927,6 +930,14 @@ export function resolve<T = unknown>(template: unknown, opts: ResolveOptions = {
 /** Resolve every string inside objects and arrays (for request bodies and step data). */
 export function resolveDeep<T>(value: T, opts: ResolveOptions = {}): T {
   if (typeof value === 'string') return resolve(value, opts) as T;
+  // A delta on a reference: the original as it is now, with the changes laid on top.
+  if (isDelta(value)) {
+    const original = resolve(`{{${value.$delta}}}`, opts);
+    const { value: changed, missing } = applyChanges(original, changesOf(value));
+    if (missing.length)
+      throw new PbError('E_INPUT', `${value.$delta} needs ${missing.join(', ')} (required by its changes)`);
+    return resolveDeep(changed, opts) as T;
+  }
   if (Array.isArray(value)) return value.map((v) => resolveDeep(v, opts)) as T;
   if (value && typeof value === 'object') {
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolveDeep(v, opts)])) as T;

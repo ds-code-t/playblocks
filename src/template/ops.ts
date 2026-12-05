@@ -15,6 +15,7 @@ import {
   treeValue,
 } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
+import { deltaOps } from './deltaops.ts';
 import { LAYERS, parseExpr } from './expr.ts';
 import { rootNames } from './query.ts';
 import { toQuery } from './reading.ts';
@@ -503,4 +504,5 @@ export const ops: OpDef[] = [
   templateCheck,
   dataTree,
   dataFiles,
+  ...deltaOps,
 ];

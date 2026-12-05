@@ -98,3 +98,27 @@ export {
   useRow,
   useTable,
 } from './values.ts';
+export {
+  adaptDelta,
+  applyChanges,
+  baseOf,
+  changesOf,
+  type Delta,
+  type DeltaBase,
+  type DeltaChange,
+  deltaStatus,
+  fileOfRef,
+  isDelta,
+  makeDelta,
+  namedChanges,
+  originalAt,
+} from './delta.ts';
+export {
+  formatOf,
+  parseXmlWithRanges,
+  patchText,
+  readTree,
+  type TextChange,
+  type TextFormat,
+  xmlValue,
+} from './patchtext.ts';

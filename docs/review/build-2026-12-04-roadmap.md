@@ -226,3 +226,23 @@ regression once at the end.
   `pause.values` gives names, ids and attributes only; with keys, just those values (masked
   stay masked); `pause.resume --edits` writes. Edits to the run map are not offered (the run
   store is shared across tests; a person changing it mid-test is out of scope for now).
+- **Deltas on references**: written in data as `{ $delta: "<reference>", changes, use, base }`,
+  worked out wherever data is resolved (`resolveDeep`), so a call body, a step value or a data
+  file can hold one. Changes: `set`, `delete`, `blank`, `required` (checked after the rest; a
+  missing or blank required field fails with its path), `link` (`to` a reference; it becomes a
+  `{{ }}` that resolves when used). Named sets live in `data/deltas/<name>.yaml` (`changes:` or a
+  bare list), laid on first. `base` holds the file, its last commit, `uncommitted` when it had
+  changes, and its sha256. Stale changes (deleting or blanking what is gone) are skipped at run
+  time and reported by `delta.status`; `delta.adapt` drops them and re-pins; `delta.original`
+  reads the old text from Git. Ops: `delta.make/status/adapt/original`.
+- **The payload editor's patch-back** (`payload.tree`, `payload.patch`): small readers that keep
+  positions, for JSON (own reader) and XML (own reader: comments, CDATA, PIs, the declaration,
+  the doctype, attribute value ranges); YAML uses the `yaml` package's node ranges. A scalar set
+  on a scalar changes only its characters (quote style kept); in YAML anything bigger (adding or
+  removing keys, objects) goes through the `yaml` document, which keeps comments but can reflow
+  the touched part. JSON additions follow the surrounding style (inline or one per line); XML
+  additions go after the last sibling element on its own line. XML paths use local names,
+  `@attr`, `#text`, and `_comment`/`_cdata`/`_pi`/`_declaration`/`_doctype` (first one; an index
+  after for others). Setting an element to an object rebuilds its content; attributes in that
+  object are not touched (set them with `@name` paths). The Workbench side (the delta pill
+  colour, the "just here / own copy / original" choice and the tree) is built with the UI items.

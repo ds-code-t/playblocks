@@ -110,7 +110,7 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
   {
     group: 'data',
     summary: 'Data files and keys, flows, values made from requests, reserved values',
-    ops: ['data', 'keys', 'make', 'fields', 'flows', 'reserved', 'targets'],
+    ops: ['data', 'keys', 'make', 'fields', 'flows', 'reserved', 'targets', 'delta', 'payload'],
   },
   {
     group: 'calls',
