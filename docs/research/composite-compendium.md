@@ -9,7 +9,7 @@ Everything we have learned about the composite snapshot, in one place: the resea
 
 Dan asked for it on 2026-12-05 (15:38) so nothing is lost between sessions.
 
-Status: research only. Two locked items touch all of this: AGENTS.md principle 19 (tiers of intrusiveness, and Workbench-only capabilities never saved into tests), and the complete offline copy with human levels on live and copy (`docs/design.md`, locked 2026-12-05 15:56, gap G37, to build). Nothing else here is locked or built unless it says so.
+Status: research only. Two locked items touch all of this: AGENTS.md principle 19 (tiers of intrusiveness, and Workbench-only capabilities never saved into tests), the complete offline copy with human levels on live and copy (`docs/design.md`, locked 2026-12-05 15:56, gap G37, to build), and explaining failures with that copy (locked about 16:00, gap G38, to build). Nothing else here is locked or built unless it says so.
 
 When this compendium and a detailed document disagree, the detailed document is right about its own measurements, and this compendium needs fixing. Keep it up to date when new findings land.
 

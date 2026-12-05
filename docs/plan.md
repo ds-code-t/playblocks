@@ -785,6 +785,7 @@ Agreed in talk; the shape of the definition block is still being worked out with
 ## The complete offline copy (locked, Dan, 2026-12-05 15:56)
 
 - Locked: a complete offline copy of any page (every frame, cross-origin included; every shadow root, closed included; the test's state; scripts removed; built from outside), and human levels for every element (visible, covered, reachable by scrolling, hidden), worked out on the live page and on the copy and kept with the snapshot. See `docs/design.md`, "The complete offline copy". Gap G37.
+- Locked with it: explaining a failure with the complete copy (on by default, inherited, with a time budget; plain runs use the copy's views and probes, the Workbench and agents anything at a declared tier). Gap G38.
 - Next: design the build with Dan (where the copy lives in the run record, when hooks make it, how levels show in the snapshot and the Workbench). Research prototype: `scripts/full-copy.mjs`.
 
 ## Non-intrusive capture and page-access settings

@@ -267,6 +267,31 @@ Known caveats (to handle in the build):
 - **Firefox and WebKit:** no DevTools outside access through Playwright, so their copy comes from Playwright's utility-world reads (`content({ includeShadow })`, value reads). Closed shadow roots and outside-only cross-origin frames are not reachable there without a page-tier script; the copy says what it is missing.
 - **Experimental protocol:** DOMSnapshot and parts of DOM are experimental, so a test on each new Chrome stable guards them.
 
+## Explaining a failure with the complete copy (locked, Dan, 2026-12-05, voice, about 16:00)
+
+When a step fails because an element is not found, can't be clicked or is not as expected, PlayBlocks escalates on its own to find out why. It does this on the complete offline copy (the section above), so the live page is not touched.
+
+- **A setting like any other.** It is on by default on the master block. It can be switched off, or changed, on any block or step, and it covers hard and soft failures. It has its own time budget, so a run with many failures does not slow down much; the budget is inherited and can be overridden too. The setting's name is still to settle (it sits beside `diagnosis`, the failure recording, which stays as it is).
+- **Plain runs (no Workbench).** On failure, take the complete copy and run every view and probe that is allowed there:
+  - all levels;
+  - the accessibility tree;
+  - the lenses (viewport shapes, 3x, device and accessibility modes, CSS stripped);
+  - lifted frames and shadow roots;
+  - hit tests;
+  - click-everything in a replayed copy.
+
+  The error then says what is true. For example:
+  - "found in the accessibility tree, but covered by the cookie banner";
+  - "off screen at this window size; visible at 1280 wide";
+  - "inside a closed shadow root in a cross-origin frame";
+  - "exists but hidden; shown after clicking the Returns tab";
+  - "a lookalike: two elements match equally".
+
+  Only `out`-tier work touches the live page (principle 19); everything else happens on the copy.
+- **Workbench and agents.** Everything is allowed for troubleshooting, at a declared tier: probing the live page, raw CDP or BiDi, re-clicking live, copying the snapshot. That is also the default there. None of it is saved into a test unless it becomes a Library block (principle 19).
+- **Viewing the copy at other zoom levels** is safe, because the copy runs in its own browser context, away from the live page. Positions found there are mapped back to the live page before they are reported or used.
+- Builds on gap G37 (the complete copy). Gap G38.
+
 ## Composite snapshots
 
 - Obscured content (2026-12-04): before a capture, DevTools hands every closed shadow root (and those in frames) to the capture, which walks them like open ones and marks what is inside; frames inside closed roots are stitched. Text drawn on a canvas is noted as it is drawn and appears as `pb-canvas-text` children with boxes. When a step cannot find its element the ordinary way, it looks there, and acts through element handles or at the drawn text's position. Chromium only for closed roots.
