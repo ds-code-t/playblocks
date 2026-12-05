@@ -22,6 +22,7 @@ import { finishWatch, watchPage } from './watching.ts';
 import { finishRecording } from './recording.ts';
 import { finishAudits } from './auditblock.ts';
 import { runMasterBody } from './master.ts';
+import { releaseTestLocks } from './lock.ts';
 import { triggersInForce } from './settings.ts';
 import { triggerTestStart, triggersHere, unwatchStep, watchLoads, watchStep } from './triggers.ts';
 
@@ -87,6 +88,8 @@ export const test = dataTest.extend<StepFixtures>({
         await closeTestSessions(info);
         // Apps the test launched are closed; windows it only found stay open (Phase 61).
         await closeTestApps(info);
+        // The locks the test held for itself (the machine's desktop) go with it.
+        releaseTestLocks(info);
       }
     },
     { auto: true },

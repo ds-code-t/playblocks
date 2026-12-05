@@ -36,6 +36,8 @@ export { type MasterBlock, master } from './steps/index.ts';
 export { type ValueEntry, valueMap } from './steps/index.ts';
 // The tracked map (2026-12-04): IDs and anything worth following, across the run.
 export { type Tracked, type TrackRole, track, trackedValues } from './steps/index.ts';
+// Locks and throttling (2026-12-04): one lock block, keyed by ordinary logic.
+export { type LockOptions, lock } from './steps/index.ts';
 export {
   actingAs,
   type ActorDef,

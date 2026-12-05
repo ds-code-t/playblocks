@@ -128,3 +128,13 @@ regression once at the end.
   carrying them to the following siblings needs the block UI's notion of siblings).
 - **Replay of a log with triggers** (skipped and greyed old trigger blocks) belongs to the
   Workbench's log view and is in the UI batch.
+- **Locks** are files: a pool is a folder named by a hash of the key, a holder a file with its
+  weight, kept alive by a heartbeat every 5 s and dropped after 30 s without one; a short mutex
+  (a folder) guards each check. Default folder: this machine's temp, shared by every worker and run
+  on it; `PLAYBLOCKS_LOCK_DIR` points machines at a shared folder. No lock service.
+- **The lock block** is `lock(options, fn)` in code for now; its Workbench block and a sentence
+  form come with the block UI work. Waiting, holding and releasing are `lock` events in the record.
+- **The shared desktop**: a test that gives desktop input holds `desktop:<machine>` until it ends;
+  outside a test (Workbench sessions) one action holds it. The person-busy check stays per action.
+- **`$MACHINE`** = `{ name, here }`: name is a remote browser's host (from `connectOptions`) or
+  this machine's name; `here` is always this machine.

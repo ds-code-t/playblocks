@@ -13,12 +13,13 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { closeSync, mkdirSync, openSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve as resolvePath } from 'node:path';
-import type { TestInfo } from '@playwright/test';
+import { test as base, type TestInfo } from '@playwright/test';
 import type { Driver } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
 import { Snapshot } from '../snapshot/index.ts';
 import type { AppRef } from './grammar.ts';
 import type { DriverHost, DriverState } from './ondriver.ts';
+import { acquire, holdForTest, machineName } from './lock.ts';
 
 export interface App {
   /** a1, a2, ... in the order the test opened or found them. */
@@ -152,40 +153,38 @@ const inTurn = new AsyncLocalStorage<boolean>();
  */
 export async function desktopTurn<T>(fn: () => Promise<T>): Promise<T> {
   if (inTurn.getStore()) return fn();
-  const dir = LOCK_DIR();
-  mkdirSync(dir, { recursive: true });
-  const lock = join(dir, 'input.lock');
-  const start = Date.now();
   const maxWait = Number(process.env.PLAYBLOCKS_DESKTOP_WAIT_MS ?? 600_000);
-  for (;;) {
-    const busy = personBusyFor();
-    if (!busy) {
-      try {
-        closeSync(openSync(lock, 'wx'));
-        break;
-      } catch {
-        try {
-          // A worker that died holding the lock: free it after a minute.
-          if (Date.now() - statSync(lock).mtimeMs > 60_000) rmSync(lock, { force: true });
-        } catch {
-          // gone already
-        }
-      }
-    }
-    if (Date.now() - start > maxWait)
-      throw new PbError(
-        'E_TIMEOUT',
-        busy
-          ? 'the person kept using the machine; the desktop step waited its turn too long'
-          : 'waited too long for the desktop',
-        { fix: 'another test or the person had the desktop; run desktop tests with fewer workers' },
-      );
-    await new Promise((r) => setTimeout(r, busy ? Math.min(busy, 250) : 50));
-  }
+  // Tests take the machine's desktop for the whole test (2026-12-04, locked: a lock on the machine,
+  // exclusive), so two tests never mix their input; outside a test (the Workbench) one action holds it.
+  const key = `desktop:${machineName()}`;
+  const ti = currentInfo();
+  const held = ti ? undefined : await acquire({ key, slots: 1, maxWait });
   try {
+    if (ti) await holdForTest(ti, { key, slots: 1, maxWait });
+    // Never while the person is using the machine.
+    const start = Date.now();
+    for (let busy = personBusyFor(); busy; busy = personBusyFor()) {
+      if (Date.now() - start > maxWait)
+        throw new PbError(
+          'E_TIMEOUT',
+          'the person kept using the machine; the desktop step waited its turn too long',
+          {
+            fix: 'wait for the person, or ask them to hand over control',
+          },
+        );
+      await new Promise((r) => setTimeout(r, Math.min(busy, 250)));
+    }
     return await inTurn.run(true, fn);
   } finally {
-    rmSync(lock, { force: true });
+    held?.release();
+  }
+}
+
+function currentInfo(): TestInfo | undefined {
+  try {
+    return base.info();
+  } catch {
+    return undefined;
   }
 }
 
