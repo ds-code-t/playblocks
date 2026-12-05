@@ -99,3 +99,34 @@ test('run values: writable in the main process, read-only in workers', () => {
     resetScopes();
   }
 });
+
+test('block timings: a named step keeps when it started and ended; took and since are worked out when read', async () => {
+  const { finishedStep } = await import('./layers.ts');
+  await withScope('test', 'timings', async () => {
+    await step(
+      'Login',
+      async () => {
+        const running = finishedStep('Login')!;
+        assert.equal(running.$status, 'running');
+        assert.equal(running.$endedAt, null);
+        assert.equal(running.$since, null);
+        await new Promise((r) => setTimeout(r, 30));
+        assert.ok((running.$took as number) >= 25, 'took grows while it runs');
+      },
+      { name: 'Login' },
+    );
+    const done = finishedStep('Login')!;
+    assert.equal(done.$runs, 1);
+    assert.ok(typeof done.$startedAt === 'number' && typeof done.$endedAt === 'number');
+    const took = done.$took as number;
+    assert.ok(took >= 25);
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(done.$took, took, 'fixed once it ended');
+    assert.ok((done.$since as number) >= 15, 'since it ended, worked out now');
+    const { resolve } = await import('../template/index.ts');
+    assert.equal(typeof resolve('{{Login.$took}}'), 'number', 'readable by any block');
+    assert.equal(typeof resolve('{{Login.$since}}'), 'number');
+    await step('Login', async () => {}, { name: 'Login' });
+    assert.equal(finishedStep('Login')!.$runs, 2);
+  });
+});

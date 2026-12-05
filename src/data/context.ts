@@ -272,7 +272,11 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
   if (opts.name) {
     const prev = (finishedStep(opts.name) ?? {}) as Record<string, unknown>;
     runs = Number(prev.$runs ?? 0) + 1;
-    finishStep(opts.name, { ...prev, $status: 'running', $runs: runs }, { quiet: true });
+    finishStep(
+      opts.name,
+      { ...prev, $status: 'running', $runs: runs, $startedAt: Date.now(), $endedAt: null },
+      { quiet: true },
+    );
   }
   const myName = opts.name ?? opts.endName;
   const outer = blockChain.getStore() ?? { names: [], flows: 0 };
@@ -320,6 +324,7 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
                   ...Object.fromEntries(child.values),
                   $status: 'failed',
                   $runs: runs,
+                  $endedAt: Date.now(),
                   $passed: false,
                   // The same shape as a sentence step's error: { message, code }.
                   $error: {
@@ -350,6 +355,7 @@ export async function step<T>(title: string, fn: () => T | Promise<T>, opts: Ste
                 ...(out === undefined ? {} : { $RETURN: out }),
                 $status: soft ? 'soft-failed' : 'passed',
                 $runs: runs,
+                $endedAt: Date.now(),
                 $passed: !soft,
                 ...(soft
                   ? {

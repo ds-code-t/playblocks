@@ -57,7 +57,23 @@ export function finishStep(
     if (opts.quiet) return;
     throw new PbError('E_INPUT', `the step name "${name}" is also a data key (${clash.file}); rename one`);
   }
-  finished.set(name, { ...(finished.get(name) ?? {}), ...values });
+  const rec = { ...(finished.get(name) ?? {}), ...values };
+  // Block timings (Dan, 2026-12-05 02:15, locked): when it started and ended are fixed once set;
+  // how long it took and how long since it ended are worked out when read.
+  for (const k of ['$took', '$since']) delete (rec as Record<string, unknown>)[k];
+  if (typeof rec.$startedAt === 'number') {
+    Object.defineProperty(rec, '$took', {
+      enumerable: true,
+      configurable: true,
+      get: () => (typeof rec.$endedAt === 'number' ? rec.$endedAt : Date.now()) - (rec.$startedAt as number),
+    });
+    Object.defineProperty(rec, '$since', {
+      enumerable: true,
+      configurable: true,
+      get: () => (typeof rec.$endedAt === 'number' ? Date.now() - rec.$endedAt : null),
+    });
+  }
+  finished.set(name, rec);
   if (!opts.quiet && values.$status !== 'running')
     for (const fn of recordListeners) fn(name, finished.get(name)!);
 }

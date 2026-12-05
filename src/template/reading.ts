@@ -26,6 +26,11 @@ const RECORD_FIELDS = new Set([
   '$loop',
   // A named step passed: true or false (Dan, 2026-12-03, locked).
   '$passed',
+  // Block timings (Dan, 2026-12-05 02:15, locked): ms since the epoch, and durations in ms.
+  '$startedAt',
+  '$endedAt',
+  '$took',
+  '$since',
 ]);
 
 const LITERAL = /^(?:-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|true|false|null)$/;
