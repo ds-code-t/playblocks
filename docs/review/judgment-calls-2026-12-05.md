@@ -40,3 +40,20 @@ Dan asked (02:23 to 02:27) for everything locked to be finished overnight. He al
 
 12. **Health probes allow unfilled templates.** `checkServices` sends read-only calls without values, so a call like `getPrice` with `{{item}}` goes out as written instead of failing the probe (found by CI after the unfilled-templates change).
 13. **A document's children go after it.** Once the provider table loaded on CI, Notepad's document got scroll-bar children, and markup inside a `<textarea>` became its typed text. Its children are now written after it.
+
+## From the composite deep test (`docs/review/composite-deep-test-2026-12-05.md`)
+
+14. **A modal dialog comes first.** Anything outside an open modal dialog is reachable only after closing it, wherever it is, not only where the dialog covers it. Undo: drop `#modalLevels` in `src/snapshot/snapshot.ts`.
+15. **Names from content are spaced by block.** A table row reads "Ann Delete", as browsers name it, not "AnnDelete". Node text follows the same rule. Names stay matched exactly, so `in the "Bob" Row` still does not find the row "Bob Delete": use `in the row containing "Bob"`. Whether a row should also answer to its first cell or row header is left for Dan.
+16. **Lookalikes are told apart by their row.** A fingerprint keeps the text of the row, list item or card around an element that has lookalikes on the page. Another row's "Delete" no longer counts as the element; when the row is gone, the element is reported gone. A row whose text changes completely (a rename) also reports it gone. Undo: drop `context` in `src/snapshot/identity.ts`.
+17. **The frozen snapshot.** Frozen pages keep boxes, the window size and the scroll, and the snapshot commands read a `.page.gz` as a snapshot. Boxes are left out of the change hash. Picture mode's outline marker was renamed to `data-pb-outline` so it does not clash.
+
+## From the Casita retest (`docs/review/casita-retest-2026-12-05.md`, Grok)
+
+18. **A label's caption is its text.** A Windows Forms label named "Status" by its accessible name keeps that name and takes its window text (`WM_GETTEXT`) as its text, so `has text` and `save` see "Saved Ada (agreed) Green". To confirm on Casita (spec 45).
+19. **Selected state from the live element.** The cache still dropped `selected: true` on the selected tab and radio, so for those kinds the helper asks the live element when the cache says not selected (one call each).
+20. **URIs open through Explorer.** `ms-settings:` and other protocol links start `explorer.exe` with the link, and the window is found as for any app that hands its start on.
+21. **Plain `type` is read back.** With no element named, typing goes to the focused element and is read back and retyped as with a named element, when that element has a value. To confirm on Casita (7 of 10 runs dropped letters).
+22. **DPI trial, off by default.** `PLAYBLOCKS_DPI_AWARE=1` makes the helper per-monitor DPI aware. Grok should run the `paint~` probe on Casita with and without it; if it fixes the 7-to-10 matches, it becomes the default.
+23. **Clock race.** `set the clock to` starts the clock a second early, then pauses at the time, so a slow machine never asks to "fast-forward to the past" (Windows CI).
+24. **Not done:** the foreground failure while Settings or Explorer is in front (not every time); Windows 11 Notepad keeps tabs and processes after `close the App` (its session restore).

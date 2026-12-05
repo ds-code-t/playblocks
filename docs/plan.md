@@ -749,7 +749,7 @@ Locked from `docs/research/composite-deep-research.md`, `docs/research/compositi
 - Finish everything locked tonight, testing only what each change touches, then full CI.
 - When Grok's reports come back (`docs/review/casita-2026-12-05.md`, `docs/research/zero-matches-grok.md`, `docs/research/unfilled-templates-grok.md`), validate them against ours and fully implement the conclusions as judgment calls, recorded for Dan to review the next day.
 - Then do not stop (Dan, 02:27): review the whole project against its guiding principles (decoupled modules, CLI first with everything under the hood, parts testable on their own, every block distilled to its essence, one idea serving many forms the way if/try/while are one shape): where complexity can come out, where things can be more elegant, extendable, resilient and less brittle. Write the review up and carry out the safe refinements as judgment calls.
-- Then (Dan, 03:27): a deep, focused test and analysis of the composite snapshot and all its views and functions (queries, levels, outline, identity, picture queries, the frozen page, screen blocks, stand-ins, overrides, provenance): what can be improved, refined or added.
+- Then (Dan, 03:27): a deep, focused test and analysis of the composite snapshot and all its views and functions (queries, levels, outline, identity, picture queries, the frozen page, screen blocks, stand-ins, overrides, provenance): what can be improved, refined or added. First pass done 2026-12-05: nine fixes and four questions for Dan in `docs/review/composite-deep-test-2026-12-05.md`; Casita retest items in `docs/review/judgment-calls-2026-12-05.md` (18 to 24).
 
 ## One condition block (Dan, voice, 2026-12-05 02:28 to 02:50; agreed, to build after the composite rebuild)
 
