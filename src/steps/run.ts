@@ -3316,7 +3316,13 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     if (d.quantity === 'any') return n ? act(loc.first()) : undefined;
     if (typeof d.quantity === 'number' && n !== d.quantity)
       throw new PbError('E_ASSERT', `exactly ${d.quantity} expected, ${n} found: ${writeTarget(d)}`);
-    // A plural means more than one, as in plain English (2026-12-04, locked); every has no minimum.
+    // every / all with nothing to act on is an error, as with "repeat for every" (2026-12-05
+    // judgment call from docs/research/zero-matches.md: the same word means the same thing).
+    if (d.every && n === 0)
+      throw new PbError('E_NOT_FOUND', `${writeTarget(d)}: there is nothing to ${a.verb}`, {
+        fix: `any ${categoryWord(d.category ?? '')?.singular ?? 'element'} acts on one if there is one, and on none without failing`,
+      });
+    // A plural means more than one, as in plain English (2026-12-04, locked).
     if (d.plural && !d.every && n < 2)
       throw new PbError('E_NOT_FOUND', `"${d.category}" means more than one; ${n} found: ${writeTarget(d)}`, {
         fix: n
@@ -3332,7 +3338,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
 
 /**
  * A check on several elements (Dan, voice, 2026-12-04 15:36 to 16:01, locked): each element is
- * checked on its own, then the quantity judges: every / all (each one; none at all is fine), a
+ * checked on its own, then the quantity judges: every / all (each one, and at least one: changed
+ * 2026-12-05, docs/research/zero-matches.md), a
  * plural (more than one, each one), any (at least one), no (none), exactly N (that many). It looks
  * again until it holds or the wait runs out, like any check.
  */
@@ -3348,8 +3355,10 @@ async function runQuantifiedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     for (let i = 0; i < n; i++)
       if (await testPlan([{ ...a, target: { it: true }, check: 'ensure' }], { ...ctx, prev: loc.nth(i) }, 50))
         ok++;
+    // every / all needs something to check (2026-12-05 judgment call, docs/research/zero-matches.md):
+    // a page that has not drawn its checkboxes yet must not pass "every Checkbox is checked".
     const holds = d.every
-      ? ok === n
+      ? n > 0 && ok === n
       : d.quantity === 'any'
         ? ok > 0
         : d.quantity === 'no'
@@ -3361,9 +3370,15 @@ async function runQuantifiedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     if (Date.now() > end) break;
     await new Promise((r) => setTimeout(r, 200));
   }
+  const word = categoryWord(d.category ?? '')?.singular ?? 'element';
   const err = new PbError(
     'E_ASSERT',
-    `${writeAction(a)}: it holds for ${ok} of ${n} ${d.category ?? 'elements'}`,
+    d.every && n === 0
+      ? `${writeAction(a)}: no ${word} was found, and every needs at least one`
+      : `${writeAction(a)}: it holds for ${ok} of ${n} ${d.category ?? 'elements'}`,
+    d.every && n === 0
+      ? { fix: `if none is fine, say what must not be there: ensure no ${word} is not ...` }
+      : undefined,
   );
   if (a.check === 'verify') softFail(err);
   else throw err;
