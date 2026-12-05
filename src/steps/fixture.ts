@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { TestInfo } from '@playwright/test';
 import {
@@ -23,7 +24,7 @@ import { finishRecording } from './recording.ts';
 import { finishAudits } from './auditblock.ts';
 import { runMasterBody } from './master.ts';
 import { releaseTestLocks } from './lock.ts';
-import { triggersInForce } from './settings.ts';
+import { currentSettings, triggersInForce } from './settings.ts';
 import { triggerTestStart, triggersHere, unwatchStep, watchLoads, watchStep } from './triggers.ts';
 
 export interface StepFixtures {
@@ -72,6 +73,24 @@ function warnIfNoRecords(info: TestInfo): void {
     );
 }
 
+/** Retention (2026-12-05): one worker per launch removes old local records, by the settings. */
+function pruneOldRecords(info: TestInfo): void {
+  const id = process.env.PLAYBLOCKS_LAUNCH_ID;
+  if (!id) return;
+  const root = info.config.configFile ? dirname(info.config.configFile) : info.config.rootDir;
+  const dir = process.env.PLAYBLOCKS_RESULTS_DIR
+    ? resolvePath(root, process.env.PLAYBLOCKS_RESULTS_DIR)
+    : join(root, RESULTS_DIR);
+  const s = currentSettings();
+  try {
+    pruneOnce(dir, id, { days: s.keepRunsDays, size: s.keepRunsSize });
+  } catch (e) {
+    process.emitWarning(`old run records were not pruned: ${(e as Error).message}`, {
+      code: 'PLAYBLOCKS_PRUNE',
+    });
+  }
+}
+
 export const test = dataTest.extend<StepFixtures>({
   playblocksMode: ['human', { option: true }],
   _pbActors: [
@@ -80,6 +99,7 @@ export const test = dataTest.extend<StepFixtures>({
       warnIfNoRecords(info);
       // The master block's body runs first, inside the master block: every test runs nested in it.
       await runMasterBody(info);
+      pruneOldRecords(info);
       // Triggers (2026-12-04): delays count from here; a "test time" watchdog watches the test.
       triggerTestStart(info);
       const testScope = getTestScope(info)!;
@@ -133,7 +153,7 @@ export const test = dataTest.extend<StepFixtures>({
 });
 
 export { expect };
-import { REPORTER_PATH } from '../records/index.ts';
+import { pruneOnce, REPORTER_PATH, RESULTS_DIR } from '../records/index.ts';
 import { recordCanvasText } from './canvastext.ts';
 import { recordChanges } from './tense.ts';
 

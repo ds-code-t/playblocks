@@ -36,6 +36,15 @@ export {
   snapshotLaunch,
 } from './library.ts';
 export { RESULTS_DIR } from './model.ts';
+export {
+  KEEP_RUNS_DAYS,
+  KEEP_RUNS_SIZE,
+  type PruneOptions,
+  parseSize,
+  pinLaunch,
+  pruneOnce,
+  pruneRecords,
+} from './prune.ts';
 export { posixLaunch, posixRecord, titlePathFileIndex, toPosix } from './paths.ts';
 export {
   classifyError,

@@ -67,6 +67,10 @@ export interface Settings {
    * fails), fallback (that step runs in full mode, with a warning), or full (full mode throughout).
    */
   humanMode: 'strict' | 'fallback' | 'full';
+  /** Local run records older than this many days are pruned at the start of a run (2026-12-05). */
+  keepRunsDays: number;
+  /** ...or once all records together pass this size ("2GB", "500MB", or bytes). */
+  keepRunsSize: number | string;
 }
 
 export type DiagnosisLevel = 'off' | 'light' | 'full';
@@ -137,6 +141,8 @@ export const SETTINGS_DEFAULTS: Settings = {
   maskShortValues: false,
   triggers: DEFAULT_TRIGGERS,
   humanMode: 'strict',
+  keepRunsDays: 3,
+  keepRunsSize: '2GB',
 };
 
 export const SETTINGS_HELP: Record<string, string> = {
@@ -154,6 +160,10 @@ export const SETTINGS_HELP: Record<string, string> = {
     "The failure recording, saved into the diagnosis when a test fails: off (default), light (slow frames, layout shifts, the accessibility view), or full (also the last seconds of the screen and Chrome's performance trace). Or { level, screen, window }. PLAYBLOCKS_DIAGNOSIS sets it for a whole run (CI included).",
   audit:
     'The audit toggle (Workbench runs only): on runs a Lighthouse audit from the start of this block to its end, covering everything nested; off here switches an inherited one off for this block. Or { categories, snapshot }: which categories (performance, accessibility, best-practices, seo; all by default) and whether to audit the page as it stands at the end (on by default; accessibility and SEO come only from that). Never readable by steps.',
+  keepRunsDays:
+    'Local run records older than this many days are removed at the start of a run, oldest first (the newest run and pinned runs are kept; the published dashboard is not affected).',
+  keepRunsSize:
+    'Local run records are also removed, oldest first, once all of them together pass this size ("2GB", "500MB", or bytes).',
   humanMode:
     'Human mode for everything that touches the screen: strict (default: a step that cannot see its element fails), fallback (that step runs in full mode, with a warning in the log), or full (full mode throughout; the blocks show an outline).',
   triggers:

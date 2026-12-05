@@ -89,3 +89,27 @@ test('records written on Windows by older versions read back with / separators',
   const errs = await cli('records', 'errors');
   assert.equal((errs.items![0] as { loc: string }).loc, 'tests/e2e/shop.spec.ts:7');
 });
+
+test('records pin keeps a launch from pruning; keepRunsDays and keepRunsSize default to 3 days and 2GB', async (t) => {
+  const cwd = tempDir(t, 'pb-pin-');
+  const results = join(cwd, 'playblocks-results');
+  const id = writeWindowsRecord(results).split('/')[0];
+  const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
+  const pinned = await cli('records', 'pin', id.slice(0, 6));
+  assert.deepEqual(pinned.items?.[0], { launch: id, pinned: true });
+  const { existsSync } = await import('node:fs');
+  assert.ok(existsSync(join(results, id, 'pinned')));
+  await cli('records', 'pin', id, '--off');
+  assert.ok(!existsSync(join(results, id, 'pinned')));
+  const { SETTINGS_DEFAULTS } = await import('../steps/index.ts');
+  assert.equal(SETTINGS_DEFAULTS.keepRunsDays, 3);
+  assert.equal(SETTINGS_DEFAULTS.keepRunsSize, '2GB');
+  // The settings as the fixture passes them: a pinned launch survives even a zero-day limit.
+  const { pruneRecords } = await import('../records/index.ts');
+  const settings = { ...SETTINGS_DEFAULTS, keepRunsDays: 0, keepRunsSize: '1KB' };
+  await cli('records', 'pin', id);
+  mkdirSync(join(results, 'zz-newer'), { recursive: true });
+  writeFileSync(join(results, 'zz-newer', 'launch.json'), '{}');
+  assert.deepEqual(pruneRecords(results, { days: settings.keepRunsDays, size: settings.keepRunsSize }), []);
+  assert.ok(existsSync(join(results, id)));
+});

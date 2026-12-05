@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { dirname, join, relative, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { runTests } from '../config/index.ts';
-import { git, slug, zip, type ZipEntry } from '../records/index.ts';
+import { git, pinLaunch, slug, zip, type ZipEntry } from '../records/index.ts';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import { recordHtml } from './html.ts';
 import { brief, findLaunch, findRecord, listLaunches, listRecords, recordDir, resultsDir } from './store.ts';
@@ -310,6 +310,22 @@ export const rerunCleanupOp = defineOp({
   },
 });
 
+export const pinOp = defineOp({
+  name: 'records.pin',
+  summary: 'Pin a launch so pruning old records never removes it (--off unpins it)',
+  tags: WRITE,
+  params: {
+    launch: { type: 'string', required: true, pos: 0, desc: 'a launch id or its start' },
+    off: { type: 'boolean', desc: 'unpin' },
+  },
+  run(i: { launch: string; off?: boolean }, ctx) {
+    const dir = resultsDir(ctx.cwd);
+    const l = findLaunch(dir, i.launch);
+    pinLaunch(dir, l.id, !i.off);
+    return { launch: l.id, pinned: !i.off };
+  },
+});
+
 export const branchOp = defineOp({
   name: 'records.branch',
   summary: 'Write the spec as it ran into a new spec file linked to the record',
@@ -384,6 +400,7 @@ export const ops: OpDef[] = [
   errorsOp,
   rerunOp,
   rerunCleanupOp,
+  pinOp,
   branchOp,
   exportOp,
   ...libraryOps,
