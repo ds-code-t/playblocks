@@ -132,6 +132,14 @@ export class Snapshot {
     this.doc = linkedom.parseHTML(html).document as unknown as Document;
     this.viewport = { x: 0, y: 0, w: file.viewport?.width ?? 1280, h: file.viewport?.height ?? 720 };
     this.hasGeometry = !!this.doc.querySelector(`[${ATTR.box}]`);
+    // Declarative shadow DOM (a frozen page keeps shadow roots as <template shadowrootmode>): its
+    // content is flattened into the host, as the live capture does, so queries reach it.
+    for (const t of [...this.doc.querySelectorAll('template[shadowrootmode]')]) {
+      const content = (t as HTMLTemplateElement).content;
+      const kids = [...(content?.childNodes?.length ? content.childNodes : t.childNodes)];
+      for (const k of kids) t.parentNode?.insertBefore(k, t);
+      t.remove();
+    }
     this.#build();
   }
 

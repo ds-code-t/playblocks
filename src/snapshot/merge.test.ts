@@ -159,3 +159,14 @@ test('what is at a point: top-most first, visible only unless all (C8)', async (
   });
   assert.equal((r.items![0] as { name: string }).name, 'Go');
 });
+
+test('declarative shadow roots (a frozen page) are flattened into their host', () => {
+  const snap = new Snapshot({
+    v: 1,
+    kind: 'browser',
+    viewport: { width: 800, height: 600 },
+    html: '<html><body><div id="h"><template shadowrootmode="open"><button>Shadowed</button></template><span>light</span></div></body></html>',
+  });
+  assert.equal(queryOne(snap, 'the "Shadowed" Button').level, 'visible');
+  assert.ok(!snap.doc.querySelector('template'));
+});

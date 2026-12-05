@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A frozen page read as a snapshot reaches what was in its shadow roots: declarative shadow DOM (`<template shadowrootmode>`) is flattened into its host, as the live capture does.
 - Human view (found by the composite deep test): a frame's content is only as visible as the frame. Frames get the five-point hit test, and what is inside a frame covered by a modal dialog, a cover band or scrolled away is reachable with the frame's reveal steps (or hidden with it), instead of visible.
 - Hint `unknown-key`: a `{{key}}` that nothing in the list saves before it, nothing checks (`has a value`, `$default`, `is fully resolved`) and no data file, call or flow names is marked as a likely typo (only in lists that save something, since others may read their caller's values).
 - `ensure "{{text}}" is fully resolved` (also `verify`, `is not fully resolved`, and as a condition: `if "{{text}}" is fully resolved, ...`): every template written in the text is filled. Braces that came inside a value do not count.
