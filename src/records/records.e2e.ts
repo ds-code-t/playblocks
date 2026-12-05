@@ -6,6 +6,7 @@ import {
   readdirSync,
   realpathSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
@@ -227,4 +228,54 @@ test('fails with a screenshot', async ({ page }) => {
   db.close();
   const ex = await cli(dir, 'library', 'export', '--out', 'lib.zip');
   assert.ok(ex.ok && existsSync(join(dir, 'lib.zip')));
+});
+
+test('the publish block: a test, the run and the local dashboard, published when each finishes (Dan, 2026-12-05)', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    'pub.spec.ts': `import { test, settings, step } from 'playblocks';
+test('a step publishes when it ends', async ({ page }) => {
+  await step('Checkout', async () => {
+    settings({ publish: 'folder:pub-step' });
+    await page.setContent('<h1>Step</h1>');
+  });
+});
+test('published by itself', async ({ page }) => {
+  settings({ publish: 'folder:pub-test' });
+  await page.setContent('<h1>Published</h1>');
+});
+test('only in the run', async ({ page }) => {
+  await page.setContent('<h1>Run</h1>');
+});
+`,
+    'package.json': '{ "type": "module" }\n',
+  });
+  // The run's own target and the local dashboard, as a plain run sets them: PLAYBLOCKS_ variables.
+  await runTests(
+    dir,
+    {},
+    { ...process.env, PLAYBLOCKS_PUBLISH: 'folder:pub-run', PLAYBLOCKS_LOCAL_DASHBOARD: 'true' },
+  );
+  const results = join(dir, 'playblocks-results');
+  const id = readdirSync(results).find((n) => existsSync(join(results, n, 'launch.json')))!;
+  const launch = JSON.parse(readFileSync(join(results, id, 'launch.json'), 'utf8'));
+  const sent = (launch.publish as { to: string; level: string; ok: boolean; error?: string }[]).map(
+    (p) => `${p.level} ${p.to} ${p.ok ? 'ok' : p.error}`,
+  );
+  assert.deepEqual(sent.sort(), [
+    'run folder:pub-run ok',
+    'run local dashboard ok',
+    'step folder:pub-step ok',
+    'test folder:pub-test ok',
+  ]);
+  for (const f of ['pub-step', 'pub-test', 'pub-run']) {
+    assert.ok(existsSync(join(dir, f, 'index.html')), f);
+    assert.ok(existsSync(join(dir, f, 'records', id, 'launch.json')), f);
+  }
+  assert.ok(existsSync(join(dir, '.playblocks', 'dashboard', 'index.html')), 'local dashboard rebuilt');
+  // A plain run with nothing set publishes nothing.
+  rmSync(join(dir, 'pub-run'), { recursive: true });
+  await runTests(dir, { grep: 'only in the run' }, { ...process.env });
+  assert.ok(!existsSync(join(dir, 'pub-run')));
 });

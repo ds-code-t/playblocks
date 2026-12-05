@@ -121,6 +121,15 @@ export const test = dataTest.extend<StepFixtures>({
           throw e;
         });
         recordForSuite(info);
+        // The publish block (2026-12-05): the test's own, the run's, and the local dashboard,
+        // noted in the record; the reporter publishes once the record is written.
+        try {
+          notePublishAtTestEnd(testScope);
+        } catch (e) {
+          process.emitWarning(`publishing was not noted: ${(e as Error).message}`, {
+            code: 'PLAYBLOCKS_PUBLISH',
+          });
+        }
         // The test's own masked values leave the mask map; the run's stay (2026-12-04).
         const own = getTestScope(info);
         if (own) dropMasks(own);
@@ -155,6 +164,7 @@ export const test = dataTest.extend<StepFixtures>({
 export { expect };
 import { pruneOnce, REPORTER_PATH, RESULTS_DIR } from '../records/index.ts';
 import { recordCanvasText } from './canvastext.ts';
+import { notePublishAtTestEnd } from './publishblock.ts';
 import { recordChanges } from './tense.ts';
 
 import type { APIRequestContext, Browser, BrowserContext, Page } from '@playwright/test';

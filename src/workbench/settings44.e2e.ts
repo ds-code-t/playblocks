@@ -110,3 +110,42 @@ test('the settings panel: project and block settings, inherited values and their
     /settings: \{ stepPause: 20, audit: \{ categories: \['performance', 'accessibility', 'best-practices'\], snapshot: false \}, diagnosis: 'full' \}/,
   );
 });
+
+test('the publish block: a block publishes when it finishes, shown in its footer (Dan, 2026-12-05)', async (t) => {
+  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'p.spec.ts': SPEC });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+  await page.click('[data-file="p.spec.ts"]');
+  await page.waitForSelector('body[data-opened="p.spec.ts"]');
+  // No end action: no footer.
+  assert.equal(await run(page, `return !!${first('pb_log')}.getInput('PB_END');`), false);
+  await run(page, `window.pbEditSettings(${first('pb_log')});`);
+  await page.waitForSelector('#settings-dialog[open]');
+  await page.fill('[data-setting="publish"]', 'folder:shared-dashboard');
+  await page.click('#settings-ok');
+  await page.waitForFunction(() => !document.querySelector('#settings-dialog')!.hasAttribute('open'));
+  await page.waitForSelector('g[data-end="when this finishes: publish to folder:shared-dashboard"]', {
+    state: 'attached',
+  });
+  await page.click('#save');
+  await page.waitForFunction(() => /^Saved/.test(document.querySelector('#status')!.textContent ?? ''));
+  const out = readFileSync(join(dir, 'p.spec.ts'), 'utf8');
+  assert.match(out, /settings: \{ stepPause: 20, publish: 'folder:shared-dashboard' \}/);
+  // Switched off again: the footer goes.
+  await run(page, `window.pbEditSettings(${first('pb_log')});`);
+  await page.waitForSelector('#settings-dialog[open]');
+  await page.fill('[data-setting="publish"]', 'off');
+  await page.click('#settings-ok');
+  await page.waitForFunction(
+    (x) =>
+      !(window as any).pbWorkspace
+        .getAllBlocks(false)
+        .find((b: any) => b.type === x)
+        .getInput('PB_END'),
+    'pb_log',
+  );
+});

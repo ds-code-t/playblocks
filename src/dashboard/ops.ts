@@ -5,7 +5,7 @@ import { join, relative, resolve } from 'node:path';
 import { resultsDir } from '../record-tools/index.ts';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import { overlapOp, queryOp, stepsOp, xrefOp } from './query.ts';
-import { publishDashboard } from './publish.ts';
+import { publishRecords } from './publish.ts';
 import { buildSite, serveDashboard } from './site.ts';
 
 /** Where the static dashboard is built and served from, inside the project. */
@@ -30,29 +30,50 @@ export const buildOp = defineOp({
 
 export const publishOp = defineOp({
   name: 'dashboard.publish',
-  summary: 'Build the dashboard and publish it: --to pages:owner/repo (GitHub Pages) or folder:path',
+  summary:
+    'Add run records to a shared dashboard and rebuild it there: --to pages:owner/repo (GitHub Pages) or folder:path',
   tags,
-  // Off until switched on (Dan, 2026-12-05 01:59, locked): nothing is published without a target.
+  // Off until switched on (Dan, 2026-12-05 01:59, locked): nothing is published without a target,
+  // and there is never a default one (10:18). Each publish adds to what the target holds (10:27).
   // The token is read by name from the environment, never from the project.
   params: {
     to: {
       type: 'string',
-      desc: 'pages:owner/repo or folder:path; or the publish setting PLAYBLOCKS_PUBLISH_TO',
+      desc: 'pages:owner/repo or folder:path; or PLAYBLOCKS_PUBLISH_TO',
     },
     token: {
       type: 'string',
       desc: 'the name of the environment variable that holds the token (default GITHUB_TOKEN)',
     },
+    launch: { type: 'string', desc: 'only this launch (comma-separated ids); default every local one' },
+    keepDays: { type: 'number', desc: 'retention of the published set, in days (default 3)' },
+    keepSize: { type: 'string', desc: 'retention of the published set by size (default 2GB)' },
     dryRun: { type: 'boolean', desc: 'say what would be published, publish nothing' },
   },
-  async run(i: { to?: string; token?: string; dryRun?: boolean }, ctx) {
+  async run(
+    i: {
+      to?: string;
+      token?: string;
+      launch?: string;
+      keepDays?: number;
+      keepSize?: string;
+      dryRun?: boolean;
+    },
+    ctx,
+  ) {
     const to = i.to ?? process.env.PLAYBLOCKS_PUBLISH_TO;
     if (!to)
       throw new PbError('E_INPUT', 'publishing is off: no target', {
         fix: 'dashboard publish --to pages:owner/repo (or folder:path), or set PLAYBLOCKS_PUBLISH_TO',
       });
-    const built = await buildSite(resultsDir(ctx.cwd), resolve(ctx.cwd, DASHBOARD_DIR));
-    return publishDashboard(built.out, to, { cwd: ctx.cwd, tokenVar: i.token, dryRun: i.dryRun });
+    return publishRecords(resultsDir(ctx.cwd), to, {
+      cwd: ctx.cwd,
+      tokenVar: i.token,
+      dryRun: i.dryRun,
+      launches: i.launch ? i.launch.split(',').map((x) => x.trim()) : undefined,
+      keepDays: i.keepDays,
+      keepSize: i.keepSize,
+    });
   },
 });
 

@@ -2,7 +2,16 @@
 // either limit is passed, 3 days or 2 GB by default (master-block settings keepRunsDays and
 // keepRunsSize). The newest launch, the running one and pinned ones (a `pinned` file in the
 // launch folder) are never removed. The published dashboard is not touched.
-import { existsSync, openSync, readdirSync, rmSync, statSync, closeSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 
 export interface PruneOptions {
@@ -12,6 +21,11 @@ export interface PruneOptions {
   /** The launch running now: never removed. */
   keep?: string;
   now?: number;
+  /**
+   * How a launch's age is read: from its folder (default, local records), or from the start time
+   * written in its launch.json (a published copy, whose files are as new as the last clone).
+   */
+  age?: 'file' | 'started';
 }
 
 export const KEEP_RUNS_DAYS = 3;
@@ -52,7 +66,14 @@ export function pruneRecords(resultsDir: string, opts: PruneOptions = {}): strin
     )
     .map((e) => {
       const dir = join(resultsDir, e.name);
-      return { id: e.name, dir, at: statSync(join(dir, 'launch.json')).mtimeMs, size: folderSize(dir) };
+      let at = statSync(join(dir, 'launch.json')).mtimeMs;
+      if (opts.age === 'started')
+        try {
+          const l = JSON.parse(readFileSync(join(dir, 'launch.json'), 'utf8')) as { startedAt?: string };
+          const t = l.startedAt ? Date.parse(l.startedAt) : Number.NaN;
+          if (!Number.isNaN(t)) at = t;
+        } catch {}
+      return { id: e.name, dir, at, size: folderSize(dir) };
     })
     .sort((a, b) => a.at - b.at);
   if (launches.length <= 1) return [];

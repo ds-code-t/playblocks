@@ -1324,6 +1324,13 @@
     // Every setting is a row here, with no exceptions (Dan, 2026-12-04 16:22); advanced ones last.
     ['maskScreenshots', 'Blank masked values in screenshots', 'boolean'],
     ['maskShortValues', 'Also mask values under 3 characters in free text', 'boolean'],
+    ['unresolved', 'Templates still unfilled where a value leaves PlayBlocks', ['error', 'allow']],
+    // The publish block (Dan, voice, 2026-12-05 10:27): when this block finishes, its results are
+    // added to the target; never a default target. The local dashboard is a launch-block setting.
+    ['publish', 'When this finishes, publish to (pages:owner/repo or folder:path; off)', 'text'],
+    ['localDashboard', 'Rebuild the local dashboard when the run ends', 'boolean'],
+    ['keepRunsDays', 'Keep local run records for, days', 'number'],
+    ['keepRunsSize', 'Keep local run records up to (for example 2GB)', 'text'],
     ['liveCache', 'Advanced: how long a live value ($BROWSER …) is kept, ms', 'number'],
   ];
   const AUDIT_CATS = ['performance', 'accessibility', 'best-practices', 'seo'];
@@ -1445,7 +1452,14 @@
       draw(
         html`<table class="settings"><tbody>${SETTING_ROWS.map(([k, label, kind]) => {
           const raw = getPath(own, k);
-          const mine = raw && typeof raw === 'object' ? (k === 'audit' ? 'on' : raw.level) : raw;
+          const mine =
+            raw && typeof raw === 'object'
+              ? k === 'audit'
+                ? 'on'
+                : k === 'publish'
+                  ? raw.to
+                  : raw.level
+              : raw;
           const faint = values[k] === undefined ? 'unset' : `${values[k]} (${from[k]})`;
           return html`<tr><th>${label} <span class="info" title=${help(k)}>ⓘ</span></th><td>${
             kind === 'boolean'
@@ -1465,9 +1479,13 @@
                   }}><option value="" ?selected=${mine === undefined}>inherit: ${faint}</option>${kind.map(
                     (o) => html`<option value=${o} ?selected=${mine === o}>${o}</option>`,
                   )}</select>`
-                : html`<input type="number" min="0" data-setting=${k} placeholder=${faint} .value=${live(mine === undefined ? '' : String(mine))} @input=${(
-                    e,
-                  ) => setPath(own, k, e.target.value === '' ? undefined : Number(e.target.value))}>`
+                : kind === 'text'
+                  ? html`<input type="text" data-setting=${k} placeholder=${faint} .value=${live(mine === undefined ? '' : String(mine))} @input=${(
+                      e,
+                    ) => setPath(own, k, e.target.value.trim() === '' ? undefined : e.target.value.trim())}>`
+                  : html`<input type="number" min="0" data-setting=${k} placeholder=${faint} .value=${live(mine === undefined ? '' : String(mine))} @input=${(
+                      e,
+                    ) => setPath(own, k, e.target.value === '' ? undefined : Number(e.target.value))}>`
           }</td><td class="muted">${
             mine === undefined
               ? html`inherited from ${from[k] ?? 'nowhere'}${
@@ -3849,6 +3867,35 @@
   ws.addChangeListener(() => {
     clearTimeout(fullMarks);
     fullMarks = setTimeout(markFullMode, 120);
+  });
+  // Blocks are C-shaped logically (Dan, voice, 2026-12-05 10:30): settings sit in the header, and
+  // what runs when the block finishes shows in a footer, only when there is something to run (the
+  // publish block). A block with no end action keeps its compact look.
+  const endLabel = (b) => {
+    const p = window.pbBlocks.getData(b)?.settings?.publish;
+    const to = p && typeof p === 'object' ? p.to : p;
+    return to && to !== 'off' ? `when this finishes: publish to ${to}` : '';
+  };
+  const markEnds = () => {
+    for (const b of ws.getAllBlocks(false)) {
+      if (!b.getSvgRoot?.()) continue;
+      const want = endLabel(b);
+      const has = b.getInput('PB_END');
+      if (!want) {
+        if (has) b.removeInput('PB_END');
+        continue;
+      }
+      if (!has) b.appendDummyInput('PB_END').appendField(want, 'PB_END_LABEL');
+      else if (b.getFieldValue('PB_END_LABEL') !== want) b.setFieldValue(want, 'PB_END_LABEL');
+      b.getSvgRoot().setAttribute('data-end', want);
+    }
+  };
+  window.pbMarkEnds = markEnds;
+  let endMarks = 0;
+  ws.addChangeListener((e) => {
+    if (e.isUiEvent) return;
+    clearTimeout(endMarks);
+    endMarks = setTimeout(markEnds, 120);
   });
   // The hook badge (Phase 56): a block that sets or switches off hooks shows a mark and says so.
   let hookMarks = 0;

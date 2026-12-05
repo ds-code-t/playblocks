@@ -1,4 +1,5 @@
 // The PlayBlocks Playwright reporter: writes launch and run records automatically.
+import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {
   copyFileSync,
@@ -410,6 +411,14 @@ export default class PlayBlocksReporter implements Reporter {
     // a file (CI, 2026-12-04: "Unexpected end of JSON input").
     writeFileSync(join(dir, 'record.json.tmp'), JSON.stringify(masked, null, 1));
     renameSync(join(dir, 'record.json.tmp'), join(dir, 'record.json'));
+    // The publish block (2026-12-05): a step's or test's results go out now that their record is
+    // written; the run's (master or launch block) and the local dashboard wait for the run's end.
+    for (const e of events) {
+      if (e.type !== 'publish') continue;
+      if (e.local) this.#localDashboard = true;
+      else if (e.level === 'run') this.#runPublish.set(`${e.to}|${e.token ?? ''}`, e);
+      else this.#queuePublish(e);
+    }
     if (this.#lib) {
       const files = record.attachments
         .filter((a) => a.file)
@@ -432,6 +441,44 @@ export default class PlayBlocksReporter implements Reporter {
       lib?.close();
     }
     this.#writeLaunch();
+    // The run's publishes, after the launch is complete; a failure is noted, never fails the run.
+    for (const e of this.#runPublish.values()) this.#queuePublish(e);
+    if (this.#localDashboard) this.#queueCli({ to: 'local dashboard', level: 'run' }, ['dashboard', 'build']);
+    await this.#publishing;
+    if (this.#launch.publish?.length) this.#writeLaunch();
+  }
+
+  #runPublish = new Map<string, StampedEvent>();
+  #localDashboard = false;
+  #publishing: Promise<void> = Promise.resolve();
+
+  #queuePublish(e: StampedEvent): void {
+    const args = ['dashboard', 'publish', '--to', String(e.to), '--launch', this.#launch.id];
+    if (e.token) args.push('--token', String(e.token));
+    if (typeof e.keepDays === 'number') args.push('--keepDays', String(e.keepDays));
+    if (e.keepSize !== undefined) args.push('--keepSize', String(e.keepSize));
+    this.#queueCli({ to: String(e.to), level: String(e.level) }, args);
+  }
+
+  /**
+   * Publishing is the Workbench side's work (the dashboard): a plain run never imports it, so the
+   * PlayBlocks command does it as a child process, one at a time, in the project's folder.
+   */
+  #queueCli(what: { to: string; level: string }, args: string[]): void {
+    this.#publishing = this.#publishing.then(async () => {
+      const at = Date.now();
+      const r = await runCli(args, this.#root, dirname(this.#dir));
+      (this.#launch.publish ??= []).push({
+        ...what,
+        ok: r.ok,
+        ms: Date.now() - at,
+        ...(r.ok ? {} : { error: r.error }),
+      });
+      if (!r.ok)
+        process.emitWarning(`PlayBlocks did not publish to ${what.to}: ${r.error}`, {
+          code: 'PLAYBLOCKS_PUBLISH',
+        });
+    });
   }
 }
 
@@ -455,4 +502,34 @@ figure{margin:0 0 2rem}img{max-width:100%;border:1px solid #ccc;border-radius:4p
 ${items}
 </body></html>
 `;
+}
+
+/** The PlayBlocks command next to this file (source or built), run with this Node. */
+const CLI_BIN = join(dirname(import.meta.filename), '..', 'cli', `bin${import.meta.filename.slice(-3)}`);
+
+function runCli(args: string[], cwd: string, results: string): Promise<{ ok: boolean; error?: string }> {
+  return new Promise((done) => {
+    const child = spawn(process.execPath, [CLI_BIN, ...args], {
+      cwd,
+      env: { ...process.env, PLAYBLOCKS_RESULTS_DIR: results },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let out = '';
+    child.stdout?.on('data', (d) => {
+      out += d;
+    });
+    child.stderr?.on('data', () => {});
+    child.on('error', (e) => done({ ok: false, error: e.message }));
+    child.on('close', () => {
+      try {
+        const env = JSON.parse(out.trim().split('\n').pop() ?? '{}') as {
+          ok?: boolean;
+          err?: { msg?: string };
+        };
+        done(env.ok ? { ok: true } : { ok: false, error: env.err?.msg ?? 'no answer' });
+      } catch {
+        done({ ok: false, error: out.slice(0, 300) || 'no answer' });
+      }
+    });
+  });
 }

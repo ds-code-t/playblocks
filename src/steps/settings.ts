@@ -67,13 +67,28 @@ export interface Settings {
    * fails), fallback (that step runs in full mode, with a warning), or full (full mode throughout).
    */
   humanMode: 'strict' | 'fallback' | 'full';
-  /** Local run records older than this many days are pruned at the start of a run (2026-12-05). */
   /** Templates still unfilled where a value leaves PlayBlocks: an error (default) or sent as written. */
   unresolved: 'error' | 'allow';
+  /** Local run records older than this many days are pruned at the start of a run (2026-12-05). */
   keepRunsDays: number;
   /** ...or once all records together pass this size ("2GB", "500MB", or bytes). */
   keepRunsSize: number | string;
+  /**
+   * The publish block (Dan, voice, 2026-12-05 10:20 to 10:27, locked): when the block that sets it
+   * finishes (the run, for the master or launch block), its results are added to the target: a
+   * GitHub Pages repository or a folder. Off by default; there is never a default target.
+   */
+  publish: PublishSetting;
+  /**
+   * The local dashboard (Dan, voice, 10:28): a launch-block setting, on in the Workbench's layer;
+   * a plain run turns it on with PLAYBLOCKS_LOCAL_DASHBOARD=true. At the run's end the local
+   * dashboard is rebuilt from the run records.
+   */
+  localDashboard: boolean;
 }
+
+/** Where a block's results go when it finishes: off, a target, or a target and its token's variable. */
+export type PublishSetting = 'off' | string | { to: string; token?: string };
 
 export type DiagnosisLevel = 'off' | 'light' | 'full';
 export interface DiagnosisSetting {
@@ -146,6 +161,8 @@ export const SETTINGS_DEFAULTS: Settings = {
   unresolved: 'error',
   keepRunsDays: 3,
   keepRunsSize: '2GB',
+  publish: 'off',
+  localDashboard: false,
 };
 
 export const SETTINGS_HELP: Record<string, string> = {
@@ -169,6 +186,10 @@ export const SETTINGS_HELP: Record<string, string> = {
     'Local run records older than this many days are removed at the start of a run, oldest first (the newest run and pinned runs are kept; the published dashboard is not affected).',
   keepRunsSize:
     'Local run records are also removed, oldest first, once all of them together pass this size ("2GB", "500MB", or bytes).',
+  publish:
+    'The publish block: when this block finishes (the whole run on the master block), its results are added to a shared dashboard: pages:owner/repo (GitHub Pages) or folder:path. Or { to, token }: token names the environment variable holding the GitHub token (GITHUB_TOKEN in GitHub Actions). Off by default, never a default target; each publish adds to what is there and never replaces it.',
+  localDashboard:
+    'Rebuild the local dashboard from the run records when the run ends. On for runs started from the Workbench; a plain run turns it on with PLAYBLOCKS_LOCAL_DASHBOARD=true. The records themselves are always kept.',
   humanMode:
     'Human mode for everything that touches the screen: strict (default: a step that cannot see its element fails), fallback (that step runs in full mode, with a warning in the log), or full (full mode throughout; the blocks show an outline).',
   triggers:
@@ -353,7 +374,23 @@ function check(p: unknown, where: string): SettingsPatch {
       typeof v !== 'number'
     )
       throw new PbError('E_INPUT', `setting "${k}" in ${where} is a number of ms`);
-    if ((k === 'maskScreenshots' || k === 'maskShortValues') && typeof v !== 'boolean')
+    if (k === 'publish' && v !== 'off') {
+      const to = typeof v === 'string' ? v : (v as { to?: unknown })?.to;
+      const tok = typeof v === 'object' && v ? (v as { token?: unknown }).token : undefined;
+      if (
+        typeof to !== 'string' ||
+        !/^(pages:[\w.-]+\/[\w.-]+|folder:.+)$/.test(to.trim()) ||
+        (tok !== undefined && (typeof tok !== 'string' || !/^[A-Za-z_]\w*$/.test(tok)))
+      )
+        throw new PbError(
+          'E_INPUT',
+          `setting "publish" in ${where} is off, pages:owner/repo, folder:path, or { to, token } (token: the name of an environment variable)`,
+        );
+    }
+    if (
+      (k === 'maskScreenshots' || k === 'maskShortValues' || k === 'localDashboard') &&
+      typeof v !== 'boolean'
+    )
       throw new PbError('E_INPUT', `setting "${k}" in ${where} is true or false`);
     if (k === 'hooks') checkHooks(v, where);
     if (k === 'triggers') checkTriggers(v, where);
@@ -484,6 +521,14 @@ export function setSettings(scope: Scope, patch: SettingsPatch): void {
   if (Object.keys(hp).length) merged.hooks = hp;
   else delete merged.hooks;
   marks.set(scope, merged);
+  for (const fn of setListeners) fn(scope, rest as SettingsPatch);
+}
+
+const setListeners: ((scope: Scope, patch: SettingsPatch) => void)[] = [];
+
+/** Be told when a scope sets settings (the publish block watches for its block's end). */
+export function onSettingsSet(fn: (scope: Scope, patch: SettingsPatch) => void): void {
+  setListeners.push(fn);
 }
 
 /** Set settings for the rest of the current test, flow or block: settings({ phrasePause: 200 }). */

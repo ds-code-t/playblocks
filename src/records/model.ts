@@ -23,6 +23,8 @@ export interface LaunchRecord {
   rerunOf?: string;
   /** The project library entry for this launch, when the library is on. */
   library?: { commit?: string; versioned?: boolean; error?: string };
+  /** What the publish block sent, and where (2026-12-05): each target, when, and how it went. */
+  publish?: { to: string; level: string; ok: boolean; ms: number; error?: string }[];
   /**
    * Milliseconds the runner spent on its own bookkeeping (round 10, R10-4): reading Git, opening
    * the project library, recording the launch in it, and waiting for that at the end of the run.

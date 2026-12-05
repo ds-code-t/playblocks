@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The publish block (Dan, voice, 2026-12-05 10:18 to 10:30, locked and built):
+  - A `publish` setting on any block: `pages:owner/repo` or `folder:path`, or `{ to, token }` with the token's environment variable. It is off by default and there is never a default target.
+  - When the block that sets it finishes, its results are added to the target: a step, block or flow at its end, a test at its end, the master or launch block at the end of the run. The worker notes the request in the record; the reporter publishes once the record is written, through the `playblocks` command as a child process, so a plain run never imports the dashboard. Each publish is noted in `launch.json`, and a failure is a warning, never a failed run.
+  - `dashboard publish` now adds rather than replaces. The target keeps the run records under `records/`, this machine's launches are copied in beside the others (traces and videos stay local), the set is trimmed by the retention limits (by start time), and the dashboard is rebuilt from all of it. A push that another machine beat is retried from the new branch; there is no force push. New flags: `--launch`, `--keepDays`, `--keepSize`.
+  - `localDashboard`, a launch-block setting: on in the Workbench's layer, so Workbench runs rebuild the local dashboard at the run's end; a plain run turns it on with `PLAYBLOCKS_LOCAL_DASHBOARD=true`. Run records are always kept either way.
+  - In the Workbench, the Settings dialog has the `publish`, `localDashboard`, `unresolved`, `keepRunsDays` and `keepRunsSize` rows (every setting is a row again). A block that publishes shows a footer, "when this finishes: publish to …"; a block with no end action keeps its compact look.
 - Composite deep test, open items closed: agent sessions record text drawn on a canvas, as tests do (`find 'text="..."'` finds it); a frozen page keeps hit tests for what one can act on, so its snapshot sees an element under a band or dialog as reachable by closing it (hit tests stay out of the change hash).
 - Windows: a Windows Forms grid's rows and cells (UI Automation `Custom` with the type word "row" or "cell") read as rows and cells, and a cell is named by what it shows ("Tea", not "Item Row 0"). Spec 45 checks `the "Tea" Cell` on a real desktop.
 - Windows (Casita retest 3, 2026-12-05):
