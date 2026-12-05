@@ -133,10 +133,42 @@ export function compareValues(
 }
 
 /** Find one element: a ref from the latest snapshot, or any query on a fresh snapshot. */
+/** Every node a query with a picture operand (image=, paint~) matches, scored on the window's picture. */
+export async function pictureMatches(
+  h: DriverHost,
+  snap: Snapshot,
+  q: string,
+  mode: 'human' | 'full',
+): Promise<SNode[]> {
+  const { decodePng, select } = await import('../select/index.ts');
+  const { snapshotBackend } = await import('../snapshot/index.ts');
+  const shot = decodePng(await h.driver.screenshot());
+  return select(snapshotBackend(snap, { mode, screenshot: shot, cwd: h.cwd }), q).nodes;
+}
+
+/**
+ * A step's target as a query: the description in words, with a picture operand (`where
+ * "paint~..."`) joined by AND, as the page path does (Casita retest 3: written as a where clause,
+ * the picture part was never scored and 7 buttons matched). The ordinal of a picture query is
+ * kept apart: it picks among the matches.
+ */
+export function targetQuery(t: Exclude<Target, { it: true }>): { q: string; ordinal?: number } {
+  const pic = t.selector ? `@${t.selector}` : t.where;
+  if (pic && hasPicture(pic)) {
+    const rest = t.selector
+      ? undefined
+      : formatDescription({ ...t, where: undefined, ordinal: undefined, every: false });
+    const q = rest && (t.category || t.text !== undefined) ? `${rest} AND (${pic})` : pic;
+    return { q, ordinal: t.every ? undefined : t.ordinal };
+  }
+  return { q: formatDescription({ ...t, every: false }) };
+}
+
 export async function locateOn(
   h: DriverHost,
   target: string,
   mode: 'human' | 'full',
+  ordinal?: number,
 ): Promise<{ snap: Snapshot; node: SNode }> {
   const isRef = /^(f\d+)?n\d+$/.test(target);
   await loadSelectorFiles(h.cwd);
@@ -147,11 +179,22 @@ export async function locateOn(
     });
   if (!isRef && hasPicture(target)) {
     // Picture operands score crops of the screenshot (the viewport, or the app's window).
-    const { decodePng, selectOne } = await import('../select/index.ts');
-    const { snapshotBackend } = await import('../snapshot/index.ts');
-    const shot = decodePng(await h.driver.screenshot());
-    const n = selectOne(snapshotBackend(snap, { mode, screenshot: shot, cwd: h.cwd }), target);
-    return { snap, node: n };
+    const all = await pictureMatches(h, snap, target, mode);
+    if (ordinal !== undefined) {
+      const n = ordinal === -1 ? all.at(-1) : all[ordinal - 1];
+      if (!n)
+        throw new PbError(
+          'E_NOT_FOUND',
+          `nothing matches ${target} (number ${ordinal === -1 ? 'last' : ordinal})`,
+        );
+      return { snap, node: n };
+    }
+    if (all.length === 1) return { snap, node: all[0] };
+    if (!all.length) throw new PbError('E_NOT_FOUND', `nothing matches ${target}`);
+    throw new PbError('E_AMBIGUOUS', `${all.length} elements match ${target}`, {
+      fix: 'narrow it with AND, an ordinal, or >>',
+      candidates: all.slice(0, 8).map((n) => `${n.ref} ${n.role} "${n.name}"`),
+    });
   }
   try {
     const match = queryOne(snap, target, { mode });
@@ -279,28 +322,34 @@ export async function runOnDriver(
   const st = opts.state ?? {};
   const done: string[] = [];
   const saved: Record<string, string> = {};
+  const ordinals = new Map<string, number>();
   const words = (t: Target): string => {
     if ('it' in t) {
       if (!st.prev) throw new PbError('E_INPUT', '"it" has nothing to refer to');
       return st.prev;
     }
     // The description written back in words, context and all; the snapshot query reads it.
-    const d = formatDescription({ ...t, every: false });
-    return st.scope ? `${st.scope} >> ${d}` : d;
+    const { q: d, ordinal } = targetQuery(t);
+    const q = st.scope ? `${st.scope} >> ${d}` : d;
+    if (ordinal !== undefined) ordinals.set(q, ordinal);
+    return q;
   };
+  /** Every node a query matches: picture operands are scored on the window's picture. */
+  const matchAll = async (snap: Snapshot, q: string, m: 'human' | 'full' = mode): Promise<SNode[]> =>
+    hasPicture(q) ? pictureMatches(h, snap, q, m) : query(snap, q, { mode: m }).map((x) => snap.node(x.ref));
   const desc = (a: StepAction, t = a.target): string => {
     if (!t) throw new PbError('E_INPUT', `"${a.verb}" needs an element`);
     st.prev = words(t);
     return st.prev;
   };
   const target = async (q: string) => {
-    const loc = await locateOn(h, q, mode);
+    const loc = await locateOn(h, q, mode, ordinals.get(q));
     return (await revealOn(h, loc.snap, loc.node)).node;
   };
   const act = async (a: StepAction, action: Action) => {
     const q = desc(a);
     if (a.target && !('it' in a.target) && a.target.every) {
-      const refs = query(await h.snap(), q, { mode }).map((x) => x.ref);
+      const refs = (await matchAll(await h.snap(), q)).map((x) => x.ref);
       if (!refs.length) throw new PbError('E_NOT_FOUND', `nothing matches ${q}`);
       for (const ref of refs.reverse()) await h.input(() => h.driver.act(ref, action));
       return;
@@ -448,6 +497,19 @@ export async function runOnDriver(
         if (h.kind !== 'desktop')
           throw new PbError('E_UNSUPPORTED', '"accept the next Dialog" runs in tests (pb()) for a browser');
         h.armed = { action: a.dialog!, text: a.value !== undefined ? T(a.value) : undefined };
+        // A dialog already open is answered now (Casita retest 3: "dismiss the next Dialog" with
+        // the Confirm box already up passed in 4 ms and left it open). "dismiss the Dialog" (no
+        // "next") waits for one and fails when none shows.
+        if (await dialogOpen()) await answerDialog();
+        else if (a.now) {
+          await answerDialog();
+          if (h.armed) {
+            h.armed = undefined;
+            throw new PbError('E_NOT_FOUND', `no dialog is open to ${a.dialog}`, {
+              fix: `"${a.dialog} the next Dialog" answers the one the next step opens`,
+            });
+          }
+        }
         break;
       case 'wait': {
         if (a.ms !== undefined) {
@@ -499,6 +561,10 @@ export async function runOnDriver(
    * Dialog" is done, wait briefly for one, type the answer if asked, and press Enter (accept) or
    * Escape (dismiss). No dialog in that time leaves the answer armed for the next phrase.
    */
+  async function dialogOpen(): Promise<boolean> {
+    return h.kind === 'desktop' && query(await h.snap(), 'dialog', { mode }).length > 0;
+  }
+
   async function answerDialog(): Promise<void> {
     if (h.kind !== 'desktop') return;
     const arm = h.armed!;
@@ -558,8 +624,9 @@ export async function runOnDriver(
       `expected ${d} ${not ? 'not ' : ''}to be ${a.expect}${a.value !== undefined ? ` "${v}"` : ''}`,
       async () => {
         const snap = await h.snap();
-        const hit = query(snap, d, { mode: 'full' })[0];
-        const n = hit ? snap.node(hit.ref) : undefined;
+        const all = await matchAll(snap, d, 'full');
+        const o = ordinals.get(d);
+        const n = o === undefined ? all[0] : o === -1 ? all.at(-1) : all[o - 1];
         // A text field's text is what is typed in it.
         const field = !!n && /^(textbox|searchbox|combobox|spinbutton)$/.test(n.role);
         const text = `${n?.text || (field ? (n?.value ?? '') : '')}`.trim();

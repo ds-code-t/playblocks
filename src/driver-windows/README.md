@@ -14,6 +14,13 @@ Windows UI Automation driver behind the shared driver interface. `new WindowsDri
 - `paste` puts the text on the clipboard, presses Ctrl+V, puts the person's clipboard back and reads the field back. Use it for long text: real key presses top out near 65 characters a second in Notepad.
 - `fill` uses the Value pattern (control tier).
 - An elevated (administrator) window drops input from a non-elevated helper: the helper says so (`E_STATE`) instead of reporting ok.
+- Bringing the window to the front: the usual call first, then with a tap of Alt (Windows gives the front only to a process that had the last input), then once a minimize and restore. With a Store app such as Settings in front, the plain call never works (Casita retest 3).
+- A disabled element waits for the step's wait time to be enabled, then fails with "is disabled". A classic dialog box (`#32770`, a message box) inside the app reads as a dialog: `accept`/`dismiss the next Dialog` answers the one the next step opens, or one already open; `dismiss the Dialog` answers the one open now.
+
+## Apps that keep their own state
+
+- **Windows 11 Notepad restores its last session.** Unsaved tabs come back the next time it opens, even after `close the App` ends its process: Notepad keeps them in its own state folder (`%LOCALAPPDATA%\Packages\Microsoft.WindowsNotepad_8wekyb3d8bbwe\LocalState\TabState`). PlayBlocks does not delete another program's files. On a test machine, turn off "Open content from previous session" in Notepad's settings (or clear that folder before a run), and write Notepad tests to expect an earlier tab, for example by opening a new tab (`press "Control+N"`) before typing.
+- Opening a link (`open the "ms-settings:" App`) takes the window that comes to the front; when the app was open and already in front, its Store app frame is taken.
 
 ## Lifecycle
 

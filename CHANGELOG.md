@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Windows (Casita retest 3, 2026-12-05):
+  - A picture operand in a desktop step (`click the Button where "paint~#d32f2f>40%"`) is now scored: the target is written `Button AND (paint~...)` as on pages, so one red Danger button matches instead of 7. `every`, ordinals and checks use the picture too. Test from Grok's saved Test App tree and picture.
+  - Bringing the window to the front tries the usual call, then with a tap of Alt, then once a minimize and restore (8 of 8 failed with Settings in front).
+  - `open the "ms-settings:" App` takes the Store app frame already in front when the app was open and in front.
+  - The process's main window is read once and safely, so a process that ends between two reads no longer fails with `Cannot convert argument "hwnd"`.
+  - `accept`/`dismiss the next Dialog` answers a dialog that is already open; `dismiss the Dialog` (no "next") answers the one open now and fails clearly when none is.
+  - Notepad's session restore is documented (`src/driver-windows/README.md`): PlayBlocks does not delete another program's state.
 - Windows (Casita retest 2, 2026-12-05): a classic dialog box (`#32770`, such as a message box) inside the app's window reads as a dialog, so `accept`/`dismiss the next Dialog` answers it; the app's own window never does. A desktop action on a disabled element waits for it to be enabled and then fails with "is disabled" (with a hint about a dialog in front), instead of reporting a click that did nothing. Opening a URI (`ms-settings:`) takes the window that comes to the front when the app was already open.
 - Project review: modules no longer declare dependencies they do not use (`record-tools` on `template`, `agent` on `driver-windows` and `describe`, the Mac and Linux drivers and `watch` on `registry`), so the boundary check holds them to what they really need.
 - Project review: six exported helpers that nothing called (`currentCapture`, `dropCapture`, `captureStats`, `describeKeys`, `resetApps`, `sandboxSize`) are removed.

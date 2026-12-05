@@ -739,3 +739,12 @@ test('a document with children keeps its own text as its value (children after i
   assert.equal(snap.node(queryOne(snap, 'the "Text editor" Textbox').ref).value, 'typed');
   assert.ok(snap.nodes.some((n) => n.name === 'Horizontal Scroll Bar'));
 });
+
+test('the helper script: tiered front, a safe main window, a Store app already in front (Casita retest 3)', () => {
+  assert.match(SCRIPT, /keybd_event\(0x12, 0, 0, UIntPtr\.Zero\)/);
+  assert.match(SCRIPT, /ShowWindow\(h, 6\); ShowWindow\(h, 9\)/);
+  assert.match(SCRIPT, /\[PbInput\]::Front\(\$RootH, \$tier\)/);
+  assert.match(SCRIPT, /public static IntPtr MainWindow\(System\.Diagnostics\.Process p\)/);
+  assert.doesNotMatch(SCRIPT, /FromHandle\(\$p\.MainWindowHandle\)/);
+  assert.match(SCRIPT, /ClassName -eq 'ApplicationFrameWindow'/);
+});

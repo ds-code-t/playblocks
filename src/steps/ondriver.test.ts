@@ -115,3 +115,67 @@ test('a reduced desktop tree tries OCR first: the word becomes a node, acted on 
   assert.ok(found.has(acted[0]), 'acted on the node OCR found');
   assert.equal(h.last?.node(acted[0]).src, 'ocr');
 });
+
+test('a picture operand on the desktop is scored: one red Danger button, not 7 (Casita retest 3)', async () => {
+  const dir = join(import.meta.dirname, 'fixtures');
+  const file = JSON.parse(readFileSync(join(dir, 'desktop-testapp.json'), 'utf8'));
+  const png = readFileSync(join(dir, 'desktop-testapp.png'));
+  const acted: string[] = [];
+  const driver = {
+    kind: 'desktop',
+    snapshot: async () => file,
+    screenshot: async () => png,
+    act: async (ref: string) => void acted.push(ref),
+  } as unknown as Driver;
+  const h = driverHost(driver, process.cwd());
+  await runOnDriver(h, 'click the Button where "paint~#d32f2f>40%"', { mode: 'human' });
+  assert.equal(acted.length, 1);
+  assert.equal(h.last?.node(acted[0]).name, 'Danger');
+  // The same with every: only the red one; and a check sees it too.
+  acted.length = 0;
+  await runOnDriver(h, 'click every Button where "paint~#d32f2f>40%"', { mode: 'human' });
+  assert.deepEqual(
+    acted.map((r) => h.last?.node(r).name),
+    ['Danger'],
+  );
+  await runOnDriver(h, 'ensure the Button where "paint~#d32f2f>40%" has text "Danger"', { mode: 'human' });
+});
+
+test('a desktop dialog already open is answered by "the next Dialog"; "the Dialog" needs one (Casita retest 3)', async () => {
+  const withDialog = {
+    v: 1,
+    kind: 'desktop',
+    viewport: { width: 400, height: 300 },
+    html: `<pb-window data-pb-id="n0" aria-label="App" data-pb-box="0,0,400,300">
+      <pb-window role="dialog" data-pb-id="n1" aria-label="Confirm" data-pb-box="100,100,200,100">
+        <button data-pb-id="n2" aria-label="OK" data-pb-box="110,160,60,20">OK</button></pb-window></pb-window>`,
+  };
+  const bare = {
+    ...withDialog,
+    html: '<pb-window data-pb-id="n0" aria-label="App" data-pb-box="0,0,400,300"></pb-window>',
+  };
+  let open = true;
+  const keys: string[] = [];
+  const driver = {
+    kind: 'desktop',
+    snapshot: async () => (open ? withDialog : bare),
+    act: async (_ref: string, a: { name: string; key?: string }) => {
+      if (a.name === 'press') {
+        keys.push(a.key ?? '');
+        open = false;
+      }
+    },
+  } as unknown as Driver;
+  const h = driverHost(driver, process.cwd());
+  await runOnDriver(h, 'dismiss the next Dialog', { mode: 'human' });
+  assert.deepEqual(keys, ['Escape']);
+  assert.equal(h.armed, undefined);
+  // No dialog open: "the next" waits for the next step; plain "the Dialog" fails clearly.
+  await runOnDriver(h, 'accept the next Dialog', { mode: 'human' });
+  assert.equal((h as { armed?: { action: string } }).armed?.action, 'accept');
+  h.armed = undefined;
+  await assert.rejects(
+    runOnDriver(h, 'accept the Dialog', { mode: 'human', dialogWait: 300 }),
+    /no dialog is open to accept/,
+  );
+});

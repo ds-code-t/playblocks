@@ -288,6 +288,11 @@ export interface StepAction {
   level?: 'trace' | 'debug' | 'info' | 'warn' | 'error';
   /** dialog: accept or dismiss the next dialog; value is the prompt text. */
   dialog?: 'accept' | 'dismiss';
+  /**
+   * "dismiss the Dialog" (no "next"): answer the dialog open now (desktop), waiting briefly for one.
+   * "the next Dialog" answers the one the next action opens, or one already open.
+   */
+  now?: boolean;
   /** run "key" with "{{order}}": the input passed to the flow. */
   input?: string;
   /** run "Checkout" with "admin": the flow's named set of defaults (Dan, 2026-12-03). */
@@ -571,7 +576,7 @@ export const VERBS: VerbSig[] = [
     verb: 'dialog',
     words: ['accept', 'dismiss'],
     slots: [{ joiner: 'the next Dialog' }],
-    drivers: ['browser'],
+    drivers: ['browser', 'desktop'],
     example: 'accept the next Dialog',
   },
   {
@@ -2097,6 +2102,7 @@ function parseAction(raw: string): StepAction {
     return {
       verb: 'dialog',
       dialog: m[1].toLowerCase() as 'accept',
+      ...(/^\S+\s+the\s+next\s/i.test(s) ? {} : { now: true }),
       ...(m[2] !== undefined || m[3] !== undefined || m[4] !== undefined ? { value: qv(m, 2) } : {}),
     };
   if ((m = /^(not\s+)?(in|inside|within|under|below|above|near)\s+(.+)$/i.exec(s))) {
@@ -2738,7 +2744,7 @@ export function writeAction(a: StepAction): string {
           ? `close the ${V(a.value)} ${a.kind === 'window' ? 'Window' : a.kind === 'app' ? 'App' : 'Tab'}`
           : `close the ${a.kind === 'window' ? 'Window' : a.kind === 'browser' ? 'Browser' : a.kind === 'app' ? 'App' : 'Tab'}`;
       case 'dialog':
-        return `${a.dialog} the next Dialog${a.value !== undefined ? ` with ${V(a.value)}` : ''}`;
+        return `${a.dialog} the ${a.now ? '' : 'next '}Dialog${a.value !== undefined ? ` with ${V(a.value)}` : ''}`;
       case 'open':
         if (a.kind === 'browser')
           return `open a new Browser${a.value !== undefined ? ` as ${V(a.value)}` : ''}${

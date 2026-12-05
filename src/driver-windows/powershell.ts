@@ -224,7 +224,9 @@ public static class PbInput {
   public static uint PidOf(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return p; }
   // Bring a window to the front. Windows refuses SetForegroundWindow from a background process,
   // so the helper briefly joins the input of the window that has the focus now.
-  public static bool Front(IntPtr h) {
+  public static bool Front(IntPtr h) { return Front(h, 0); }
+  // tier 0: the usual call; 1: with an Alt tap first; 2: and a minimize and restore.
+  public static bool Front(IntPtr h, int tier) {
     if (IsIconic(h)) ShowWindow(h, 9);
     IntPtr fg = GetForegroundWindow();
     if (fg == h) return true;
@@ -233,7 +235,25 @@ public static class PbInput {
     bool joined = fgThread != 0 && fgThread != me && AttachThreadInput(me, fgThread, true);
     BringWindowToTop(h); SetForegroundWindow(h);
     if (joined) AttachThreadInput(me, fgThread, false);
+    if (GetForegroundWindow() == h || tier < 1) return GetForegroundWindow() == h;
+    // Windows refuses the front to a process that did not get the last input (Casita retest 3:
+    // 8 of 8 failed with Settings, a Store app, in front). A tap of Alt is input of our own, after
+    // which the call is allowed; it goes to the window in front, which at most enters its menu
+    // mode, and our window takes the front at once.
+    keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero);
+    SetForegroundWindow(h);
+    System.Threading.Thread.Sleep(50);
+    if (GetForegroundWindow() == h || tier < 2) return GetForegroundWindow() == h;
+    // Last resort, also seen to work there: minimize and restore the window (it flickers).
+    ShowWindow(h, 6); ShowWindow(h, 9); SetForegroundWindow(h);
+    System.Threading.Thread.Sleep(100);
     return GetForegroundWindow() == h;
+  }
+  [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+  // A process's main window, or zero: read once, as the process may end between two reads (Casita
+  // retest 3: "Cannot convert argument hwnd, with value ''" once, after a killed helper).
+  public static IntPtr MainWindow(System.Diagnostics.Process p) {
+    try { p.Refresh(); return p.HasExited ? IntPtr.Zero : p.MainWindowHandle; } catch { return IntPtr.Zero; }
   }
   [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr ctx);
 }
@@ -377,7 +397,8 @@ function Front {
   Need
   # One of the program's own popups (an open menu) in front counts: activating the main window would close it.
   if ([PbInput]::PidOf([PbInput]::GetForegroundWindow()) -eq $RootPid) { return }
-  for ($i = 0; $i -lt 10; $i++) { if ([PbInput]::Front($RootH)) { return }; Start-Sleep -Milliseconds 50 }
+  # The usual call first; then with an Alt tap; then, once, a minimize and restore (Casita retest 3).
+  for ($i = 0; $i -lt 10; $i++) { $tier = if ($i -lt 4) { 0 } elseif ($i -lt 9) { 1 } else { 2 }; if ([PbInput]::Front($RootH, $tier)) { return }; Start-Sleep -Milliseconds 50 }
   $fg = [PbInput]::GetForegroundWindow()
   throw "Windows did not bring the session's window to the front (process $([PbInput]::PidOf($fg)) has it); click the window once and retry"
 }
@@ -463,9 +484,9 @@ while ($true) {
           $limit = if ($a.deadlineMs) { [int]$a.deadlineMs } else { 15000 }
           $sw = [System.Diagnostics.Stopwatch]::StartNew()
           while (-not $el -and $sw.ElapsedMilliseconds -lt $limit) {
-            $p.Refresh()
-            if (-not $p.HasExited -and $p.MainWindowHandle -ne 0) {
-              $el = $AE::FromHandle($p.MainWindowHandle); $procId = $p.Id; $found = 'its main window'; break
+            $mh = [PbInput]::MainWindow($p)
+            if ($mh -ne [IntPtr]::Zero) {
+              try { $el = $AE::FromHandle($mh); $procId = $p.Id; $found = 'its main window'; break } catch { $el = $null }
             }
             # A program that keeps running gets a moment to show its own main window first (R14-5:
             # a WinForms window seen before it is shown can be replaced by the one it shows); a
@@ -487,6 +508,11 @@ while ($true) {
               $fg = [PbInput]::GetForegroundWindow()
               if ($fg -ne [IntPtr]::Zero -and $fg -ne $fgBefore) {
                 try { $w = $AE::FromHandle($fg); if ($w.Current.Name -and $w.Current.ClassName -ne 'Shell_TrayWnd') { $el = $w; $found = 'the window that came to the front' } } catch {}
+              } elseif ($fg -ne [IntPtr]::Zero -and $sw.ElapsedMilliseconds -ge 2000) {
+                # The app was open and already in front (Casita retest 3: Settings, 3 of 3 timed
+                # out): a Store app's frame in front is the window the link went to. A desktop
+                # program in front (a terminal, an editor) is never taken this way.
+                try { $w = $AE::FromHandle($fg); if ($w.Current.Name -and $w.Current.ClassName -eq 'ApplicationFrameWindow') { $el = $w; $found = 'the Store app already in front' } } catch {}
               }
             }
             if (-not $el -and $fresh -and $sw.ElapsedMilliseconds -ge 3000) { $el = $fresh; $found = 'a new named window' }
@@ -502,17 +528,17 @@ while ($true) {
               try {
                 if ($el.FindFirst([System.Windows.Automation.TreeScope]::Children, $TopCond)) { break }
               } catch {
-                $p.Refresh()
-                if (-not $p.HasExited -and $p.MainWindowHandle -ne 0) { $el = $AE::FromHandle($p.MainWindowHandle); $procId = $p.Id; $found = "$found, then its main window" }
+                $mh = [PbInput]::MainWindow($p)
+                if ($mh -ne [IntPtr]::Zero) { try { $el = $AE::FromHandle($mh); $procId = $p.Id; $found = "$found, then its main window" } catch {} }
               }
               Start-Sleep -Milliseconds 100
             }
             # The program's own main window, once it has one, wins over a window found another way.
             try {
-              $p.Refresh()
-              if (-not $p.HasExited -and $p.MainWindowHandle -ne 0) {
+              $mh = [PbInput]::MainWindow($p)
+              if ($mh -ne [IntPtr]::Zero) {
                 $h = 0; try { $h = $el.Current.NativeWindowHandle } catch {}
-                if ([IntPtr]$h -ne $p.MainWindowHandle) { $el = $AE::FromHandle($p.MainWindowHandle); $procId = $p.Id; $found = "$found, then its main window" }
+                if ([IntPtr]$h -ne $mh) { $el = $AE::FromHandle($mh); $procId = $p.Id; $found = "$found, then its main window" }
               }
             } catch {}
           }
