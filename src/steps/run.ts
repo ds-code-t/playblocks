@@ -3252,6 +3252,7 @@ export async function pb(
               }
             if (sv.kind === 'run') continue;
             target.set(sv.key, sv.value);
+            target.mark(sv.key, 'remembered');
           }
           recordEvent({ type: 'remembered', sentence, within: opts.remember!.within });
           if (opts.name) finishStep(opts.name, Object.fromEntries(k.saves.map((x) => [x.key, x.value])));

@@ -16,12 +16,14 @@ import {
 import { join } from 'node:path';
 import { PbError } from '../registry/index.ts';
 import { type Mark, markName, type SaveOptions, saveValue } from './save.ts';
-import { Scope, useRunStore } from './scope.ts';
+import { Scope, useRunStore, type ValueMeta } from './scope.ts';
 
 export interface RunStoreData {
   values: Record<string, unknown>;
   history: Record<string, unknown[]>;
   marks?: Record<string, Mark>;
+  /** The run map's entries (2026-12-04): fixed id, when, from where, which test saved it last. */
+  meta?: Record<string, ValueMeta>;
 }
 
 /** Where the run store lives: the results folder (PLAYBLOCKS_RESULTS_DIR), in .run-store. */
@@ -95,9 +97,11 @@ export function saveToRun(path: string, value: unknown, opts: SaveOptions = {}):
     for (const [k, v] of Object.entries(d.values)) s.values.set(k, v);
     for (const [k, h] of Object.entries(d.history)) s.history.set(k, h);
     for (const [p, m] of Object.entries(d.marks ?? {})) markName(s, p, m, 'the run store');
+    for (const [k, m] of Object.entries(d.meta ?? {})) s.meta.set(k, m);
     kept = saveValue(s, path, value, opts);
     d.values = Object.fromEntries(s.values);
     d.history = Object.fromEntries(s.history);
+    d.meta = Object.fromEntries(s.meta);
     if (opts.mark) d.marks = { ...(d.marks ?? {}), [path]: { ...(d.marks?.[path] ?? {}), ...opts.mark } };
   });
   return kept;

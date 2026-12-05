@@ -2,7 +2,7 @@
 // once and reuses it while inside the chosen block (a loop, the parent step, or the test), and
 // works it out fresh the next time that block starts. An optional maximum age renews it.
 import { expect } from '@playwright/test';
-import { data, pb, repeat, resolve, test } from 'playblocks';
+import { data, pb, repeat, resolve, test, valueMap } from 'playblocks';
 
 const make = () => pb('save "{{$uuid()}}" as "id" to the test', { remember: { within: 'loop' } });
 
@@ -35,4 +35,19 @@ test('within the test: the same value all through the test; a maximum age renews
 
 test('within the loop, outside any loop, is an error that says so', async () => {
   await expect(make()).rejects.toThrow(/this step is in no loop/);
+});
+
+test('the value map: each saved value with its fixed id, when and where it was saved, and its attributes', async () => {
+  await pb('save "{{$uuid()}}" as "ticket" to the test', { remember: { within: 'test' }, name: 'make ticket' });
+  await pb('save "s3cr3t-value" as "pin" as a secret');
+  await pb('save "{{$uuid()}}" as "ticket" to the test', { remember: { within: 'test' }, name: 'make ticket' });
+  const { test: mine } = valueMap();
+  const ticket = mine.find((e) => e.key === 'ticket')!;
+  const pin = mine.find((e) => e.key === 'pin')!;
+  expect(ticket.id).toMatch(/^v\d+$/);
+  expect(ticket.attrs).toContain('remembered');
+  expect(ticket.test).toBe('the value map: each saved value with its fixed id, when and where it was saved, and its attributes');
+  expect(Date.parse(ticket.at)).toBeGreaterThan(0);
+  expect(pin.value).toBe('******');
+  expect(pin.attrs).toEqual(['masked in logs', 'masked in screenshots']);
 });

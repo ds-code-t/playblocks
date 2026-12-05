@@ -10,6 +10,32 @@ export function useRunStore(fn: (k: string) => unknown): void {
 
 export type ScopeKind = 'run' | 'worker' | 'test' | 'step';
 
+/**
+ * A value map entry (Dan, voice, 2026-12-04 14:52 to 15:06, locked): beside each saved value, its
+ * fixed id, when it was saved, where it was saved from (the step or flow), for the run map the test
+ * that saved it last, and its attributes (masked in logs, masked in screenshots, masked in any case,
+ * remembered; more as they come).
+ */
+export interface ValueMeta {
+  id: string;
+  at: string;
+  from: string;
+  test?: string;
+  attrs: string[];
+}
+
+let metaSeq = 0;
+/** A fresh fixed id for a value map entry. */
+export function nextValueId(): string {
+  return `v${++metaSeq}`;
+}
+
+/** Set by context.ts: the step or flow a save is made from, and the current test's title. */
+let savingFrom: () => { from: string; test?: string } = () => ({ from: '' });
+export function useSavingFrom(fn: () => { from: string; test?: string }): void {
+  savingFrom = fn;
+}
+
 const saveListeners: ((e: { key: string; value: unknown; scope: ScopeKind; name: string }) => void)[] = [];
 
 /** Be told about every saved value (run records keep each save with its step). */
@@ -29,6 +55,8 @@ export class Scope {
   readonly name: string;
   readonly parent?: Scope;
   readonly values = new Map<string, unknown>();
+  /** The value map's entries: one per name, beside its value. */
+  readonly meta = new Map<string, ValueMeta>();
   /**
    * Where settings, hooks and triggers come from when that is not the parent (2026-12-04, locked):
    * a flow run with "bring my settings" (on by default) takes its caller's, while its values stay
@@ -68,6 +96,7 @@ export class Scope {
     }
     if (!key || /[.[\]]/.test(key)) throw new PbError('E_INPUT', `bad key "${key}": use a plain name`);
     this.values.set(key, value);
+    this.noteSaved(key);
     const h = this.history.get(key);
     if (h) h.push(value);
     else this.history.set(key, [value]);
@@ -127,9 +156,29 @@ export class Scope {
     return out;
   }
 
+  /** The value map entry for a name just saved here: its fixed id stays, the rest is updated. */
+  noteSaved(key: string): void {
+    const had = this.meta.get(key);
+    const by = savingFrom();
+    this.meta.set(key, {
+      id: had?.id ?? nextValueId(),
+      at: new Date().toISOString(),
+      from: by.from,
+      ...(by.test ? { test: by.test } : {}),
+      attrs: had?.attrs ?? [],
+    });
+  }
+
+  /** Add an attribute to a name's value map entry here (masked, remembered …). */
+  mark(key: string, ...attrs: string[]): void {
+    const m = this.meta.get(key);
+    if (m) for (const a of attrs) if (!m.attrs.includes(a)) m.attrs.push(a);
+  }
+
   /** Forget a name here, with its history; true when it was here. */
   forget(key: string): boolean {
     if (this.#readonly) return false;
+    this.meta.delete(key);
     const had = this.values.delete(key);
     this.history.delete(key);
     return had;

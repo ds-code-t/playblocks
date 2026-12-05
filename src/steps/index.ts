@@ -142,3 +142,4 @@ export {
   setDesktopDriverFactory,
 } from './apps.ts';
 export { defineShortcut, type KeysBySystem, shortcutList } from '../driver/index.ts';
+export { type ValueEntry, valueMap } from './valuemap.ts';

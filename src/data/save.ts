@@ -50,6 +50,9 @@ interface MarkEntry extends Mark {
 
 const marks = new WeakMap<Scope, Map<string, MarkEntry>>();
 
+/** A secret key's value map attributes (2026-12-04): masked in logs and in screenshots. */
+const MASKED = ['masked in logs', 'masked in screenshots'];
+
 const secretListeners: ((value: unknown, owner?: object) => void)[] = [];
 
 /**
@@ -163,6 +166,7 @@ export function saveValue(scope: Scope, path: string, value: unknown, opts: Save
     for (let x: Scope | undefined = scope; x; x = x.parent) if (x.kind === 'test') owner = x;
     for (const fn of secretListeners) for (const v of kept) fn(v, owner);
   }
+  const secret = ms.some((m) => m.secret);
   if (parts.length > 1) {
     // A nested path changes one value inside the name's latest entry.
     const owner = scope.owner(head) ?? scope;
@@ -186,6 +190,8 @@ export function saveValue(scope: Scope, path: string, value: unknown, opts: Save
         throw new PbError('E_INPUT', `"${path}" is not a list; insert into needs a list`);
       (cur[last] as unknown[]).push(kept[0]);
     } else cur[last] = kept[0];
+    owner.noteSaved(head);
+    if (secret) owner.mark(head, ...MASKED);
     notifySave({ key: path, value: kept[0], scope: owner.kind, name: owner.name });
     return kept;
   }
@@ -194,6 +200,8 @@ export function saveValue(scope: Scope, path: string, value: unknown, opts: Save
     const v = kept[kept.length - 1];
     scope.values.set(head, constant || opts.mark?.constant ? deepFreeze(v) : v);
     scope.history.set(head, [v]);
+    scope.noteSaved(head);
+    if (secret) scope.mark(head, ...MASKED);
     notifySave({ key: head, value: v, scope: scope.kind, name: scope.name });
     return [v];
   }
@@ -215,6 +223,8 @@ export function saveValue(scope: Scope, path: string, value: unknown, opts: Save
     h.push(v);
     scope.history.set(head, h);
     scope.values.set(head, v);
+    scope.noteSaved(head);
+    if (secret) scope.mark(head, ...MASKED);
     saved.push(v);
     notifySave({ key: head, value: v, scope: scope.kind, name: scope.name });
   }

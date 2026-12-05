@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { test as base, type TestInfo } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
 import { finishedStep, finishStep } from './layers.ts';
-import { Scope, type ScopeKind } from './scope.ts';
+import { Scope, type ScopeKind, useSavingFrom } from './scope.ts';
 
 export const RUN_DATA_ENV = 'PLAYBLOCKS_RUN_DATA';
 
@@ -569,3 +569,9 @@ export function resetScopes(): void {
   runScope = undefined;
   workerScope = undefined;
 }
+
+// The value map's "saved from" and "which test saved it last" (2026-12-04).
+useSavingFrom(() => ({
+  from: als.getStore()?.name ?? '',
+  ...(currentTestInfo() ? { test: currentTestInfo()!.title } : {}),
+}));

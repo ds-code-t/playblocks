@@ -98,3 +98,10 @@ regression once at the end.
 - **`maskShortValues`** cascades like any setting; it is read where the masking happens.
 - **The pill option** "Mask this value" wraps a pill in `{{$mask(...)}}` (the function existed) and
   unwraps it again.
+- **The value map** is metadata beside the values that already exist: each scope keeps an entry per
+  name (fixed id `v1`, `v2` …, kept when the name is saved again; when; from which step or flow;
+  which test; attributes), and the run store keeps the same for the run map. `valueMap()` (public)
+  gives the test's map (its master block's values and its own) and the run's, masked values
+  masked. A secret key's values get "masked in logs" and "masked in screenshots"; a remembered
+  step's saves get "remembered". "Masked in any case" is set with `addSecret(v, { anyCase: true })`
+  only for now; no sentence form yet.
