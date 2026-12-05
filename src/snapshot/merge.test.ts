@@ -157,5 +157,5 @@ test('what is at a point: top-most first, visible only unless all (C8)', async (
     cwd,
     env: {},
   });
-  assert.equal((r.items?.[0] as { name: string }).name, 'Go');
+  assert.equal((r.items![0] as { name: string }).name, 'Go');
 });
