@@ -215,6 +215,21 @@ Kept from pickleball: reusable named calls, one request and response structure, 
 - The step's context selects the driver. Steps, agent operations, and snapshots never know which driver is underneath.
 - Desktop drivers are optional installs.
 
+## Tiers of intrusiveness and control (locked, Dan, 2026-12-05)
+
+AGENTS.md principle 19 is the rule. In practice:
+
+- **Two axes, kept apart.**
+  - **Tier**: how far an action or capture reaches into the app. It is a setting on the blocks, and saved tests may use any tier their blocks allow.
+  - **Where it can run**: everywhere, or only in the Workbench and agent tools (principle 17). Workbench-only capabilities are never saved into a test.
+- **Tiers so far:**
+  - human and full mode (input and view);
+  - page access (outside, isolated, page, any): proposed in `docs/research/non-intrusive-capture.md`, levels and defaults not locked.
+  Further tiers follow the same pattern: one inherited setting each, with the least intrusive working default.
+- **Explicit only.** A test goes beyond the default tier only where a block sets it. A step that needs more fails with a message naming the setting; it never raises the tier on its own. A raised tier is scoped to the block that set it.
+- **Always recorded.** Every step's record carries the tier it ran at, for plain runs and agents alike, and `settings.show` gives where each value came from.
+- **From agent tool to block.** An agent may use anything to explore. When something only an agent tool can do is needed in a real test, it is built as a Library block with a tier tag, so the saved test runs without the Workbench.
+
 ## Composite snapshots
 
 - Obscured content (2026-12-04): before a capture, DevTools hands every closed shadow root (and those in frames) to the capture, which walks them like open ones and marks what is inside; frames inside closed roots are stitched. Text drawn on a canvas is noted as it is drawn and appears as `pb-canvas-text` children with boxes. When a step cannot find its element the ordinary way, it looks there, and acts through element handles or at the drawn text's position. Chromium only for closed roots.

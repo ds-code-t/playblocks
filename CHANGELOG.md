@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Locked (Dan, 2026-12-05): tiers of intrusiveness and control as one inherited setting pattern; Workbench-only capabilities are never saved into tests (AGENTS.md principle 19, docs/design.md). Research: non-intrusive capture, offline replay and static copies, a findings ledger with Grok's first report evaluated.
 - The served dashboard's change check counts finished records, so a rebuild that ran while a test's folder had no record.json yet is always followed by another (the live-refresh flake on Windows CI). The publish footer is drawn right after the Settings dialog closes (it waited for a workspace event Windows did not send).
 - Locks: when the wait runs out while the pool's last-entry file cannot be read, the error names that file (on a slow machine the plain time-out used to come first; CI flake).
 - Composite C8, more of it (2026-12-05):

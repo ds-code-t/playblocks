@@ -42,7 +42,7 @@ Overall: a careful report. Grok Bot checked sources and ran its own experiments,
 | G11 | `accessibility.snapshot()` is gone from Playwright; `page.ariaSnapshot()` exists. | Grok, checked. Accept. |
 | G12 | Patched Playwright forks (rebrowser-patches, Patchright) lag our pin and break console capture. Document them; don't bundle. | Grok, checked. Agree. |
 | G13 | No surveyed tool has one inherited "how far into the page" setting. Per-feature switches (Puppeteer stealth `enabledEvasions`) and inheriting profiles (Katalon) are the nearest models. | Grok, checked in part. Fits our cascade. |
-| G14 | Proposed defaults: `pageAccess` outside / isolated / page / any; change log by snapshot comparison; masks as pixels; viewport shots by default; no in-page observer at `outside`. | Our view: sound. One change: Grok puts agents at `page`; Dan said agents may be as intrusive as they need, which is `any`. |
+| G14 | Proposed defaults: `pageAccess` outside / isolated / page / any; change log by snapshot comparison; masks as pixels; viewport shots by default; no in-page observer at `outside`. | Our view: sound. One change: Grok puts agents at `page`; Dan agreed (14:21) agents may go as far as they need, at a declared tier that is recorded (AGENTS.md principle 19). |
 | G15 | Claims it marked wrong in its own Grok sessions: "can appear as a long task", `__pwInitScripts`, Cypress's override order, OpenAI "watch mode". | Noted; not used. |
 
 ## Changes made to our own research doc after round 1
@@ -55,7 +55,7 @@ Overall: a careful report. Grok Bot checked sources and ran its own experiments,
 ## Still open
 
 - Grok round 2 (Track 6, copying the page out) has not arrived.
-- Dan's calls: `outside` as the default for plain runs; moving masks to our side; capture from a static copy; agents at `any`.
+- Dan's calls: `outside` as the default for plain runs; moving masks to our side; capture from a static copy; agents at `any` (agreed: principle 19, locked 14:21; the exact level names are still open).
 - To test next, on our side:
   - `content-visibility` in both capture paths (G6);
   - the backdrop cover (G4) in the DevTools path;
