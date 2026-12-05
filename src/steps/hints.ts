@@ -4,6 +4,7 @@
 // Workbench shows them on the block they concern (each can be dismissed, and turned off by kind);
 // the agents' tools return the same hints with parse and check. Plain test runs never see them.
 import { categoryWord, suggestPlural } from '../describe/index.ts';
+import { catalogEntry } from '../data/index.ts';
 import { parseSentence, type StepAction } from './grammar.ts';
 
 export interface Hint {
@@ -117,5 +118,47 @@ defineHint({
       }
     }
     return undefined;
+  },
+});
+
+// A key read but never saved or checked (Dan, 2026-12-05, unfilled templates): a typo there quietly
+// reads as null, or stays unfilled in text. Saved earlier in the same list, a data file's key, a
+// named step, a reserved $ value, a source (env:, data:, ...) or a check (has a value, $default,
+// is fully resolved) all count as known.
+defineHint({
+  id: 'unknown-key',
+  about: 'a {{key}} that nothing saves, and nothing checks',
+  check(steps, i) {
+    const s = steps[i]!;
+    if (s.error) return undefined;
+    const saved = new Set<string>();
+    const checked = new Set<string>();
+    for (const [k, st] of steps.entries()) {
+      for (const a of st.actions) {
+        if (k < i && a.saveAs) saved.add(a.saveAs.split('.')[0]!);
+      }
+      for (const m of st.sentence.matchAll(
+        /\{\{\s*([A-Za-z_][\w-]*)[^}]*\}\}\s+(?:has\s+a\s+value|has\s+no\s+value|is\s+fully\s+resolved)/gi,
+      ))
+        checked.add(m[1]!);
+      for (const m of st.sentence.matchAll(
+        /\$(?:default|hasValue|hasNoValue|ifEmpty|required)\(\s*([A-Za-z_][\w-]*)/g,
+      ))
+        checked.add(m[1]!);
+    }
+    const unknown: string[] = [];
+    for (const m of s.sentence.matchAll(/\{\{\s*([A-Za-z_][\w-]*)(?=[\s.[}])/g)) {
+      const head = m[1]!;
+      if (saved.has(head) || checked.has(head) || unknown.includes(head)) continue;
+      if (['it', 'true', 'false', 'null', 'parent'].includes(head)) continue;
+      if (catalogEntry(head) || catalogEntry(head, 'call') || catalogEntry(head, 'flow')) continue;
+      unknown.push(head);
+    }
+    // Only names this list could have saved: a list that saves nothing may read values saved by
+    // its caller or an earlier test, so it gets no hint.
+    if (!unknown.length || !steps.some((st) => st.actions.some((a) => a.saveAs))) return undefined;
+    return {
+      message: `${unknown.map((u) => `{{${u}}}`).join(', ')} ${unknown.length > 1 ? 'are' : 'is'} not saved before this step and not checked: a typo reads as nothing`,
+    };
   },
 });

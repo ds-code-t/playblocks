@@ -34,7 +34,7 @@ test('hints: a repeat with no count check before it (with its fix), a plain plur
   assert.equal(hintsFor(['click any Button', 'click every Button', 'click the Button']).length, 0);
   assert.deepEqual(
     hintKinds().map((k) => k.id),
-    ['does-not-read', 'repeat-without-count', 'plural-means-two'],
+    ['does-not-read', 'repeat-without-count', 'plural-means-two', 'unknown-key'],
   );
   // A step that does not read says why (R12-8).
   const bad = hintsFor(['click the Button..']);
@@ -49,4 +49,23 @@ test('hints: a repeat with no count check before it (with its fix), a plain plur
     env: {},
   });
   assert.match(JSON.stringify(e2.items), /repeat-without-count/);
+});
+
+test('unknown-key: a key nothing saves or checks gets a hint; saved, checked or data keys do not', () => {
+  const ids = (list: string[]) => hintsFor(list).filter((h) => h.id === 'unknown-key');
+  const h = ids(['save "Ada" as "name"', 'enter "{{nmae}}" into the "Name" Textbox']);
+  assert.equal(h.length, 1);
+  assert.match(h[0]!.message, /\{\{nmae\}\} is not saved before this step/);
+  assert.deepEqual(ids(['save "Ada" as "name"', 'enter "{{name}}" into the "Name" Textbox']), []);
+  assert.deepEqual(
+    ids(['save "x" as "y"', 'if {{nick}} has a value, enter "{{nick}}" into the "Name" Textbox']),
+    [],
+    'checked',
+  );
+  assert.deepEqual(
+    ids(['save "x" as "y"', 'enter "{{$default(nick, \\"Guest\\")}}" into the "Name" Textbox']),
+    [],
+  );
+  // A list that saves nothing may read what its caller saved: no hint.
+  assert.deepEqual(ids(['enter "{{name}}" into the "Name" Textbox']), []);
 });
