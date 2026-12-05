@@ -485,11 +485,25 @@ export async function loadSelectorFiles(root: string): Promise<void> {
   // A category removed from a file (reset to its defaults) must not linger.
   for (const n of fileCategories) unregisterCategory(n);
   fileCategories.clear();
+  // Overrides for bad trees (C12): `overrides:` in any selectors file, laid on every snapshot.
+  const { setOverrides } = await import('../snapshot/index.ts');
+  const overrides: import('../snapshot/index.ts').Override[] = [];
   for (const e of files) {
     const v = (entryValue(e, root) ?? {}) as Record<string, unknown>;
+    if (v.overrides !== undefined) {
+      if (!Array.isArray(v.overrides))
+        throw new PbError('E_INPUT', `${e.file}: overrides must be a list`, {
+          fix: 'overrides:\n  - find: \'css=[automationid="105"]\'\n    role: button\n    name: Save',
+        });
+      for (const o of v.overrides as Record<string, unknown>[]) {
+        if (!o || (typeof o.find !== 'string' && !Array.isArray(o.at)))
+          throw new PbError('E_INPUT', `${e.file}: each override needs find (a query) or at (x, y, w, h)`);
+        overrides.push({ ...(o as object), file: e.file } as import('../snapshot/index.ts').Override);
+      }
+    }
     const thresholds = (v.thresholds ?? {}) as Record<string, number>;
     for (const [k, q] of Object.entries(v)) {
-      if (k === 'categories' || k === 'thresholds') continue;
+      if (k === 'categories' || k === 'thresholds' || k === 'overrides') continue;
       if (typeof q !== 'string')
         throw new PbError('E_INPUT', `${e.file}: selector "${k}" must be a query string`);
       registerSelector(`${e.key}.${k}`, q, thresholds[k] !== undefined ? { threshold: thresholds[k] } : {});
@@ -524,6 +538,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
       fileCategories.add(name);
     }
   }
+  setOverrides(overrides);
   selectorsFrom = root;
   selectorsSig = sig;
 }

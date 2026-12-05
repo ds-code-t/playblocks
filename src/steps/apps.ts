@@ -17,7 +17,7 @@ import { test as base, type TestInfo } from '@playwright/test';
 import type { Driver } from '../driver/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
-import { Snapshot } from '../snapshot/index.ts';
+import { applyOverrides, Snapshot } from '../snapshot/index.ts';
 import type { AppRef } from './grammar.ts';
 import type { DriverHost, DriverState } from './ondriver.ts';
 import { acquire, holdForTest, machineName } from './lock.ts';
@@ -205,7 +205,7 @@ function hostFor(app: Omit<App, 'host'>, cwd: string): DriverHost {
     kind: 'desktop',
     cwd,
     async snap() {
-      h.last = new Snapshot(await app.driver.snapshot());
+      h.last = new Snapshot(applyOverrides(await app.driver.snapshot()));
       const title = h.last.file.meta?.title;
       if (typeof title === 'string' && title) (app as App).title = title;
       return h.last;

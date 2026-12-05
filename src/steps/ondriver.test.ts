@@ -62,3 +62,29 @@ test('a reduced desktop tree: the step looks at the pixels before failing (C6)',
     });
   }
 });
+
+test('overrides in a selectors file fix a bad desktop tree for steps (C12)', async (t) => {
+  const { tempDir } = await import('../../scripts/testkit.ts');
+  const { writeFileSync } = await import('node:fs');
+  const dir = tempDir(t, 'pb-ovr-');
+  writeFileSync(join(dir, 'package.json'), '{ "type": "module" }\n');
+  writeFileSync(
+    join(dir, 'legacy.selectors.yaml'),
+    'overrides:\n  - find: \'css=[automationid="105"]\'\n    role: button\n    name: Save\n',
+  );
+  const acted: string[] = [];
+  const driver = {
+    kind: 'desktop',
+    snapshot: async () => ({
+      v: 1,
+      kind: 'desktop',
+      viewport: { width: 400, height: 300 },
+      html: `<pb-window aria-label="Legacy" data-pb-box="0,0,400,300"><pb-pane automationid="105" data-pb-box="10,10,80,30" data-pb-hit="5"></pb-pane><button aria-label="Other" data-pb-box="100,10,80,30" data-pb-hit="5">Other</button></pb-window>`,
+    }),
+    act: async (ref: string) => void acted.push(ref),
+  } as unknown as Driver;
+  const h = driverHost(driver, dir);
+  await runOnDriver(h, 'click the "Save" Button');
+  assert.equal(acted.length, 1);
+  assert.equal(h.last?.node(acted[0]).from?.name, 'override');
+});

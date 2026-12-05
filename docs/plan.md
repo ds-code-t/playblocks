@@ -735,7 +735,7 @@ Locked from `docs/research/composite-deep-research.md`, `docs/research/compositi
 - C9 (done 2026-12-05: `scoreNode`, `replay` with margin; corpus re-finds 204/204, was 197 right and 7 wrong). Scored re-identification: exact unique stable hits first, then a weighted score with a margin, tracking states (tracking, lost, gone). Replaces first-hit replay (design point changed by Dan's lock).
 - C10. OCR as a plugin: OS engines first (Windows OCR best effort, never required; macOS Vision), PP-OCR ONNX as an optional download; cached by crop hash and engine version.
 - C11. Embedded web graft for Electron and WebView2 apps PlayBlocks launches: debugging port on 127.0.0.1, random port, child environment only, noted in the run record.
-- C12. Override layer (data files next to `*.selectors.yaml`, marked as overrides in provenance); reading order from geometry; agent output with inline boxes; per-node hashes; ID map and visible fraction if C6 and C8 show the need; spatial index only if a linear scan profiles too slow.
+- C12 (override layer done 2026-12-05; the rest below waits). Override layer (data files next to `*.selectors.yaml`, marked as overrides in provenance); reading order from geometry; agent output with inline boxes; per-node hashes; ID map and visible fraction if C6 and C8 show the need; spatial index only if a linear scan profiles too slow.
 - Later (spikes or research): reliability learnt from run outcomes; Wayland, Firefox BiDi, Mac CI permissions; Java Access Bridge and terminal grids.
 - Skipped: sheaf or category machinery, a Salsa-style engine, APTED tree-edit matching, LayerTree and tracing on the default path, BiDi as the main path, OmniParser or SAM detectors, full 3x3 projective matrices.
 

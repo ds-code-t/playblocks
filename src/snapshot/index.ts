@@ -35,6 +35,7 @@ export {
 } from './model.ts';
 export { iou, type MergeResult, mergeRecords, type SourceRecord } from './merge.ts';
 export { loadSnapshot, ops } from './ops.ts';
+export { applyOverrides, currentOverrides, type Override, setOverrides } from './overrides.ts';
 export {
   type Candidate,
   type Field,

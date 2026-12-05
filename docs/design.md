@@ -279,7 +279,18 @@ Build order and steps in `docs/plan.md`, "Composite rebuild". The decisions:
 - Finding an element again changes from first hit to scoring: exact unique stable hits first, then a weighted score with a margin (built; see "Finding an element again").
 - OCR is a plugin, OS engines first. Embedded web content in launched Electron and WebView2 apps is grafted in through a local DevTools port.
 - Provenance shows in agent and full views and as colours in the Workbench overlay, not in the default human view.
-- Test authors get an override layer for bad trees, as data files next to `*.selectors.yaml`.
+- Test authors get an override layer for bad trees, as data files next to `*.selectors.yaml` (built): an `overrides:` list in a selectors file, each with `find` (a query) or `at` (x, y, w, h), and `role`, `name` or `value`, optionally `where` (text in the window title or URL). Laid on every snapshot through the merge engine as the source `override`, first in the policy table; never suspect, and the replaced values stay as alternatives.
+
+  ```yaml
+  overrides:
+    - where: Character Map
+      find: 'css=[automationid="108"]'
+      role: grid
+      name: Characters
+    - at: [28, 253, 90, 23]
+      role: button
+      name: Save
+  ```
 - Licences: BlueOak-1.0.0 stays allowed as AGENTS.md says; caches are still hand-written to keep dependencies few.
 
 ### Relationship to finished tests

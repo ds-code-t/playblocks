@@ -5,7 +5,16 @@
 import type { Page } from '@playwright/test';
 import { type Action, type Driver, resolveKeys } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
-import { identityOf, query, queryOne, replay, revealText, Snapshot, type SNode } from '../snapshot/index.ts';
+import {
+  applyOverrides,
+  identityOf,
+  query,
+  queryOne,
+  replay,
+  revealText,
+  Snapshot,
+  type SNode,
+} from '../snapshot/index.ts';
 import { formatDescription, type MatchMode, textMatches } from '../describe/index.ts';
 import { parseSentence, type StepAction, type Target } from './grammar.ts';
 import { hasPicture } from './pagequery.ts';
@@ -203,7 +212,7 @@ export function driverHost(driver: Driver, cwd = process.cwd(), page?: Page): Dr
     cwd,
     page,
     async snap() {
-      h.last = new Snapshot(await driver.snapshot());
+      h.last = new Snapshot(applyOverrides(await driver.snapshot()));
       return h.last;
     },
     input: (fn) => fn(),

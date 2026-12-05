@@ -8,15 +8,11 @@
 //      it, marked with its source (data-pb-src): structure owns the nodes, pixels and OCR only add
 //      what the tree does not have, and never rebuild its hierarchy.
 // Pure: no driver, no Playwright; the same input gives the same output.
-import { lazyModule } from '../registry/index.ts';
 import { ATTR, type Box, type SnapshotFile } from './model.ts';
 import { type Candidate, type Field, resolve } from './policy.ts';
 import { roleOf } from './roles.ts';
-import { parseBox } from './snapshot.ts';
+import { parseBox, Snapshot } from './snapshot.ts';
 import { baseSource, type SourceReport } from './sources.ts';
-import type * as Linkedom from 'linkedom';
-
-const linkedom = lazyModule<typeof Linkedom>('linkedom');
 
 export interface SourceRecord {
   source: string;
@@ -65,8 +61,9 @@ export function mergeRecords(
   records: SourceRecord[],
   report?: SourceReport,
 ): MergeResult {
-  const html = /<html[\s>]/i.test(file.html) ? file.html : `<html><body>${file.html}</body></html>`;
-  const doc = linkedom.parseHTML(html).document as unknown as Document;
+  // The snapshot's own parse: every element carries the ref the snapshot gives it, so records that
+  // name a ref (n12) find it even in markup that had no refs written.
+  const doc = new Snapshot(file).doc;
   const base = baseSource(file.kind, file.sources);
   const els = [...doc.querySelectorAll(`[${ATTR.box}]`)].map((el) => ({
     el,

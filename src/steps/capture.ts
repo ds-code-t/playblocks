@@ -68,7 +68,8 @@ export async function pageCapture(
   }
   const { BrowserDriver } = await import('../driver-browser/index.ts');
   const driver = new BrowserDriver(page);
-  const file = await driver.snapshot();
+  const { applyOverrides } = await import('../snapshot/index.ts');
+  const file = applyOverrides(await driver.snapshot());
   // The capture itself may bump the counter (closed roots are handed over): key it after.
   kept.set(page, { key: await changeKey(page), at: Date.now(), file, driver });
   return { file, driver, reused: false };

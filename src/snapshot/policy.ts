@@ -90,7 +90,10 @@ export function resolve<T>(field: Field, candidates: Candidate<T>[], policy = PO
         .replace(/\s+/g, ' ')
         .startsWith(String(c.value).replace(/\s+/g, ' ').replace(/…$/, '')),
     );
-  const real = conflict && !cutOnly;
+  // An author's override is a decision, not a disagreement: kept with what it replaced, not suspect.
+  const real = conflict && !cutOnly && win.source !== 'override';
+  if (conflict && win.source === 'override')
+    return { value: win.value, from: win.source, conflict: false, alternatives: have };
   return {
     value: win.value,
     from: win.source,
