@@ -760,7 +760,7 @@ Locked from `docs/research/composite-deep-research.md`, `docs/research/compositi
 ## Publish block (Dan, 2026-12-05 01:59, locked; design in `docs/design.md`, "Index and dashboard")
 
 - To build: the publish block (GitHub Pages or a folder), off by default, token by name from a local secret. Parked: workflows as blocks.
-- To build: switch pills, a true-or-false value drawn as a switch (Dan, 02:01, locked; `docs/design.md`, Workbench).
+- Switch pills (Dan, 02:01, locked): built 2026-12-05 (`drawSwitch_`, `toggleSwitch_` in the Workbench; `src/workbench/switchpill.e2e.ts`).
 
 ## Missing references (Dan, 2026-12-05 02:03, locked; `docs/design.md`, Templating)
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Switch pills (Dan, 2026-12-05, locked): in the Workbench a true-or-false value is drawn as a toggle; clicking it flips it (shift-click opens the pill editor). The sentence keeps the ordinary value, `{{true}}` or `{{false}}`.
 - Mac: the helper reads the AX title, description and value attributes itself when System Events leaves them out, and a button with only an identifier is named from it in words (macOS Calculator's "Seven", "All Clear"), as seen on GitHub's real Mac runner.
 - Service health checks send read-only calls without values, their templates as written, since the probe only asks whether the service answers.
 - Windows: a document control's children (its scroll bars, now that the client-side providers load) are written after it, not inside it, so they no longer become its typed text.

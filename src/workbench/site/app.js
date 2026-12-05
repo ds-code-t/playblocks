@@ -842,6 +842,9 @@
       status(e.message, true);
     }
   }
+  // Shift held on the last click: a switch pill opens its editor instead of flipping.
+  let lastShift = false;
+  document.addEventListener('pointerdown', (e) => (lastShift = e.shiftKey), true);
   ws.addChangeListener((e) => {
     if (e.type === Blockly.Events.CLICK && e.blockId) {
       const b = ws.getBlockById(e.blockId);
@@ -852,7 +855,8 @@
         );
         if (set) logView.jumpTo(set.step);
         openTrace(b);
-      } else if (b?.type === 'pb_pill') editPill(b);
+      } else if (b?.type === 'pb_pill' && b.switch_ && !lastShift) b.toggleSwitch_();
+      else if (b?.type === 'pb_pill') editPill(b);
     }
   });
   window.pbEditPill = editPill;
