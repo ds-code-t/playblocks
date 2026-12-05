@@ -12,6 +12,8 @@ import type { Envelope } from '../registry/index.ts';
 const PAGE = `<!doctype html><html><head><title>Agent page</title></head><body style="margin:0">
 <h1>Agent test</h1>
 <p id="out">nothing yet</p>
+<canvas id="cv" width="300" height="40"></canvas>
+<script>document.getElementById('cv').getContext('2d').fillText('Painted hello', 10, 20)</script>
 <div style="height:1800px"></div>
 <button onclick="document.getElementById('out').textContent='deep clicked'">Deep</button>
 <details><summary>More</summary><button onclick="document.getElementById('out').textContent='inside clicked'">Inside</button></details>
@@ -42,6 +44,8 @@ test('CLI: open, snap, find off screen, reveal, act; human mode filtering', asyn
     assert.equal((lines[0] as { title: string }).title, 'Agent page');
     assert.ok(lines.some((l) => typeof l === 'string' && /button "Deep" ~scroll page dy=\d+/.test(l)));
     assert.ok(!lines.some((l) => typeof l === 'string' && l.includes('secret note')));
+    // Text drawn on a canvas is found in a session too (composite deep test).
+    assert.equal((await cli('find', 'text="Painted hello"')).items?.length, 1);
     const found = await cli('find', 'the "Deep" Button');
     assert.match(String(found.items![0]), /~scroll page/);
     const ref = String(found.items![0]).split(' ')[0];

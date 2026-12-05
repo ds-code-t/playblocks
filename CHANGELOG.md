@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Composite deep test, open items closed: agent sessions record text drawn on a canvas, as tests do (`find 'text="..."'` finds it); a frozen page keeps hit tests for what one can act on, so its snapshot sees an element under a band or dialog as reachable by closing it (hit tests stay out of the change hash).
 - Windows: a Windows Forms grid's rows and cells (UI Automation `Custom` with the type word "row" or "cell") read as rows and cells, and a cell is named by what it shows ("Tea", not "Item Row 0"). Spec 45 checks `the "Tea" Cell` on a real desktop.
 - Windows (Casita retest 3, 2026-12-05):
   - A picture operand in a desktop step (`click the Button where "paint~#d32f2f>40%"`) is now scored: the target is written `Button AND (paint~...)` as on pages, so one red Danger button matches instead of 7. `every`, ordinals and checks use the picture too. Test from Grok's saved Test App tree and picture.

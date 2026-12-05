@@ -137,6 +137,10 @@ export class SessionManager {
       viewport: { width: o.width ?? 1280, height: o.height ?? 720 },
     });
     const page = await context.newPage();
+    // Text drawn on a canvas is noted as it is drawn, as in tests (composite deep test: a session's
+    // pages had no canvas text, since only the test fixture installed the recorder).
+    const { recordCanvasText } = await import('../steps/index.ts');
+    await recordCanvasText(page);
     const s = this.adopt(new BrowserDriver(page), { page, context, browser });
     s.watch = new Watch({ file: join(this.cwd, '.playblocks', 'watch', `${s.id}-${Date.now()}.ndjson`) });
     await s.watch.attach(page);

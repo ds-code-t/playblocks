@@ -184,6 +184,32 @@ export async function freezePage(page: Page, cwd = process.cwd()): Promise<Froze
       const st = getComputedStyle(h);
       return st.visibility !== 'hidden' && st.display !== 'none';
     };
+    // Hit tests, as a live capture does for what one can act on: an element whose middle shows
+    // another element is under it (a dialog, a band), so the frozen snapshot's human view sees the
+    // cover too (composite deep test). The cover gets an id; the covered element points to it.
+    const coverIds = new Map<Element, string>();
+    const covered = new Map<Element, string>();
+    const actable = Array.from(
+      document.querySelectorAll(
+        'a[href],button,input,select,textarea,summary,label,[role],[tabindex],[onclick]',
+      ),
+    ).slice(0, 3000);
+    for (const el of actable) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) continue;
+      const hit = document.elementFromPoint(x, y);
+      if (!hit || hit === el || el.contains(hit) || hit.contains(el) || hit.closest('[data-pb-overlay]'))
+        continue;
+      let id = coverIds.get(hit);
+      if (!id) {
+        id = `fz${coverIds.size}`;
+        coverIds.set(hit, id);
+      }
+      covered.set(el, id);
+    }
     const walk = (node: Node) => {
       if (node.nodeType === Node.TEXT_NODE) {
         out.push(esc(node.textContent ?? ''));
@@ -254,6 +280,8 @@ export async function freezePage(page: Page, cwd = process.cwd()): Promise<Froze
         if (painted && (r.width > 0 || r.height > 0))
           parts.push(`data-pb-box="${r1(r.left)},${r1(r.top)},${r1(r.width)},${r1(r.height)}"`);
       }
+      if (coverIds.has(el)) parts.push(`data-pb-id="${coverIds.get(el)}"`);
+      if (covered.has(el)) parts.push(`data-pb-hit="0" data-pb-cover="${covered.get(el)}"`);
       out.push(`<${parts.join(' ')}>`);
       if (VOID.has(tag)) return;
       if (tag === 'textarea') out.push(esc((el as HTMLTextAreaElement).value));
@@ -351,7 +379,12 @@ export async function freezePage(page: Page, cwd = process.cwd()): Promise<Froze
   const hash = createHash('sha1')
     .update(JSON.stringify(raw.items))
     // Boxes move with every pixel of layout: they are not what makes a page different.
-    .update(body.replace(/ data-pb-box="[^"]*"/g, '').replace(/\s+/g, ' '))
+    .update(
+      body
+        .replace(/ data-pb-(box|hit|cover)="[^"]*"/g, '')
+        .replace(/ data-pb-id="fz\d+"/g, '')
+        .replace(/\s+/g, ' '),
+    )
     .digest('hex')
     .slice(0, 16);
   return { html, title: raw.title, url: raw.url, items: raw.items, hash, viewport: raw.viewport };
