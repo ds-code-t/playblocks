@@ -45,6 +45,12 @@ Status words:
 | M31 | Reduced motion stopped the animation and showed mode-only content; forced colours turned a faint grey button black; more contrast showed mode-only content. | ours, run (P3) |
 | M32 | Stripping CSS, or a reveal sheet, lists everything the styles hide (six texts here, the same six both ways). | ours, run (P4) |
 | M33 | With scripts off, a client-drawn React toolbar does not exist; in a replayed copy React's internal fields give component names and handler names. | ours, run (P5) |
+| M34 | Effect-map cost: 363 ms per element with a fresh context, 236 ms reloading one context, 142 ms on four parallel contexts. | ours, run (`scripts/probe-experiments-2.mjs`, R1) |
+| M35 | Breadth-first states to depth 2: 17 states in 154 clicks (28 s); features behind tabs and dialogs appear only at depth 2. Dispatched clicks ignore a modal dialog, so probes need both "alone" and "in context" modes. | ours, run (R2) |
+| M36 | `CSS.forcePseudoState(hover)` on every element (2 ms each) found the hover menu and tooltip without knowing where to hover; real hovers found the same at 66 ms each. | ours, run (R3) |
+| M37 | Vue 3: development builds give component name, state and handlers; production builds keep handlers (`Symbol(_vei)`) but lose the component instance on elements. | ours, run (R4) |
+| M38 | Breaking one REST call at a time gives a call-to-content dependency map. | ours, run (R5) |
+| M39 | Time zone and language lenses find text that is unstable (dates, prices); masking it is required before state hashing or identity, or every reload looks like a new state. | ours, run (R6) |
 | M9 | The probe's "open popover reads hidden" was not a reader bug. The probe's `page.check` click light-dismissed the popover, as a real click would; `fill` and `selectOption` did not. | ours, run (`.tmp` check, 2026-12-05 13:10); answers Grok open question 6 |
 
 ## Grok round 1: five tracks (PR #1, `docs/research/non-intrusive-capture-grok-2026-12.md`, based on commit 640dd68)

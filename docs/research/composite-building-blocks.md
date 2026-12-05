@@ -122,11 +122,15 @@ Nothing in this group touches the live page once the copy is taken. All of it wo
 | Device scale factor 2 or 3 on the copy | Sharper pictures for OCR and close-ups; no effect on clicks or the page. | ours (M25). |
 | Lifting frames and shadow roots out | Each frame (same- or cross-origin) and shadow root as its own full-size page and picture. 21 ms to gather, 70 to 90 ms each to render. | ours (M26). Inherited styles and relative links need copying. |
 | Click everything in replayed copies | An effect map per element: changes, calls, navigation, revealed text. About 0.4 s per element. | ours (M28). REST stubbed, so the backend never sees it. |
-| In context against alone | Tells "covered" from "missing" or "broken". | ours (M29). |
+| In context against alone | Tells "covered" from "missing" or "broken". | ours (M29). Dispatched clicks also ignore modal dialogs (M35), so "alone" and "in context" are two probe modes. |
+| State exploration (breadth first over clicks, unstable text masked) | Features reachable only after another action. 17 states in 28 s here. | ours (M35). |
+| Forced hover on every element (`CSS.forcePseudoState`) on the copy | Hover menus and tooltips without guessing where to hover; about 2 ms per element. | ours (M36). Chromium only. |
+| Breaking one REST call at a time on a replayed copy | Which screen content each call feeds. | ours (M38). |
+| Clock, time zone and language lenses | Text that is unstable and must be kept out of identity and state comparison. | ours (M39). |
 | Device modes (phone, tablet) on a replayed copy | Hover menus shown as lists, touch-only controls, user-agent content. | ours (M30). |
 | Accessibility modes (reduced motion, forced colours, more contrast) on the copy | A free freeze on respectful pages; faint controls made readable; mode-only content. | ours (M31). |
 | CSS stripped, or a reveal sheet | Everything the styles hide, in reading order. | ours (M32). |
-| Framework internals (React fibres; Angular and Vue similar) in a replayed copy | Component names and handler names as role and identity hints. | ours for React (M33). Page tier on a live page. |
+| Framework internals (React fibres, Vue instances and handler symbols; Angular similar) in a replayed copy | Component names and handler names as role and identity hints. | ours for React (M33) and Vue (M37): production builds keep handlers but often lose names. Page tier on a live page. |
 | Any page-tier measuring script, run in the copy | Everything section D gives, with the live page untouched. | idea. |
 
 ## F. Pixels and vision

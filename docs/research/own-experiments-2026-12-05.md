@@ -276,3 +276,36 @@ That gives a cheap list of everything the styles hide, in document order, which 
 - **Listener and cursor facts from outside** on the live page, joined with the role, to find controls that are not marked up as controls.
 - **Lenses on the copy:** device modes, accessibility modes, CSS stripped, a reveal sheet, scripts off. Each one is a view that reveals content the default view hides.
 - **Framework internals as a source:** React first; Angular and Vue have similar internal fields. Read in replayed copies only.
+
+## Round 4 (15:30): cheaper effect maps, state exploration, hover from outside, Vue, data dependencies, unstable text
+
+Script: `scripts/probe-experiments-2.mjs`, Chrome.
+
+The test page has:
+- a user name and an order list, each from its own REST call;
+- two tabs, with "New return" only on the second;
+- a "Load more" button;
+- a hover menu and a hover tooltip;
+- a confirm dialog;
+- a date line and a price formatted by the browser's locale;
+- a Vue 3 counter.
+
+Every probe ran on replayed copies with REST stubbed.
+
+| # | Experiment | Result |
+| --- | --- | --- |
+| R1 | **Cost of an effect map** (14 candidates) | Fresh context per element: 363 ms each. One context, reloaded from the HAR per element: 236 ms. Four contexts in parallel: **142 ms each**. A 200-control page would take about 30 s on four lanes: fine as a lazy, on-request tool, not for every step. |
+| R2 | **States, breadth first to depth 2** | 17 distinct states, 154 clicks, 28 s. Found only at depth 2: "Returns tab, then New return" (the button exists only after the tab switch), "Delete all, then the dialog's buttons", and "Load more" twice. Depth 1 alone would miss whole features behind tabs and dialogs. |
+| R2 note | Dispatched clicks ignore modality | "Open dialog, then the Vue counter" registered a change: a dispatched click reaches an element even while a modal dialog blocks it for a person. So a probe has two modes, as Dan described: **alone** (dispatched, "what can this element do at all?") and **in context** (a real, hit-tested click, "what can a person do here now?"). Both are needed. |
+| R3 | **Hover menus from outside** (`CSS.forcePseudoState` on every element) against real hovers | Forced hover on all 33 elements took 75 ms (about 2 ms each) and found the menu (Profile, Log out) and the tooltip ("Fees are 2% per order") without knowing where to hover. Real hovers on 4 chosen elements took 263 ms and found the same. Forcing is faster and needs no guess. It changes styles the page could read, so it belongs on the copy. Chromium only. |
+| R4 | **Vue 3 internals** | Development build: component name `CounterBox` (from its parent's registry), state key `n`, handler `onClick` (Vue keeps handlers under a symbol, `Symbol(_vei)`). Production build: no component instance on the element and no name, but the handler symbol is still there. So framework handlers survive production builds; component names often don't. |
+| R5 | **Data dependencies:** each REST call broken in turn | `/api/user` broken: "Signed in as Ada" disappears. `/api/orders` broken: the three orders disappear. A map from each call to the screen content it feeds, from one copy load per call. |
+| R6 | **Clock, time zone and language** (Phoenix en-US, Tokyo ja-JP, Berlin de-DE) | The date line and the price changed (`12/5/2026` against `2026/12/6` against `5.12.2026`; `€1,234.50` against `1.234,50 €`); nothing else did. Those texts are unstable and must not be used for identity or state comparison. **Without this mask**, the first runs of R2 and R5 saw a "new state" on every reload, because the clock line changed each second. Unstable-text masking is a precondition for state exploration. |
+
+### What round 4 adds (proposals, not locked)
+
+- Effect maps and state exploration as lazy Workbench and agent tools, on parallel replayed copies, at about 0.15 s per element per level.
+- Every probe records both modes: alone (dispatched) and in context (hit-tested).
+- Forced hover from outside on the copy (Chromium) to find hover-only content.
+- A per-page list of unstable text (from clock and locale lenses), used by identity matching and state hashing.
+- A data-dependency map (call to content) beside the effect map (control to call).
