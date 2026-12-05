@@ -109,11 +109,14 @@ export function entity(
   kind: string,
   id: string | number,
   attrs?: Record<string, unknown>,
-  use: 'read' | 'write' | 'mention' = 'mention',
+  use: 'read' | 'write' | 'mention' | 'created' | 'reused' | 'modified' | 'closed' = 'mention',
 ): void {
   if (!kind) throw new PbError('E_INPUT', 'entity kind is required');
-  if (!['read', 'write', 'mention'].includes(use))
-    throw new PbError('E_INPUT', 'entity use must be read, write, or mention');
+  if (!['read', 'write', 'mention', 'created', 'reused', 'modified', 'closed'].includes(use))
+    throw new PbError(
+      'E_INPUT',
+      'entity use must be read, write, mention, created, reused, modified or closed',
+    );
   recordEvent({ type: 'entity', kind, id: String(id), attrs, use });
 }
 

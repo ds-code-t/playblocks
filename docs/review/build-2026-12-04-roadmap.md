@@ -105,3 +105,26 @@ regression once at the end.
   masked. A secret key's values get "masked in logs" and "masked in screenshots"; a remembered
   step's saves get "remembered". "Masked in any case" is set with `addSecret(v, { anyCase: true })`
   only for now; no sentence form yet.
+- **The tracked map** is a list in the run store (`$tracked`), shared by every test and worker, and
+  each tracked value is also an entity event in the run's log, so the dashboard's entity pages and
+  links already show it. `track "{{id}}" as an "order" [that was created|reused|modified|closed]`
+  and `track(kind, value, role?)`; `trackedValues(kind?)` reads it. Without a role the event's use
+  is "mention"; telling created from reused by first sighting across runs is left to the dashboard
+  (not built yet).
+- **Triggers** are a cascading setting, `triggers`, merged by name like hooks, with a hook item as
+  their action (`step`, `run`, `do`). Conditions: each phrase, each step, url change, page load,
+  page change (a cheap fingerprint: title, text length, element count), every N seconds. They fire
+  only at safe points, after a phrase or a step, never mid-phrase; `every` fires at the first
+  safe point after its time. A trigger's action never fires other triggers. In the record a
+  firing is a step titled `trigger: <name>` plus a `trigger` event.
+- **Watchdogs**: `step time` and `test time` (`over` ms, `onLimit: fail | end step`, `cleanup`).
+  A stop happens at the next phrase or loop pass; the step that was stopped then fails with
+  "took too long: the "<name>" trigger stopped it after N s", or ends and runs its cleanup.
+  `onLimit` is not called `then`, since an object with `then` looks like a promise to JavaScript.
+- **The loop limit** (`loop limit`: 1000 passes, 10 minutes) is a default trigger; a repeat's own
+  `max` and `maxTime` still win; `'loop limit': 'off'` removes the limit.
+- **Reach**: `this` applies only on the step that defines it, `nested` (default) on it and inside
+  it. `after` is accepted but acts like `nested` for now (a step's settings ending with the step;
+  carrying them to the following siblings needs the block UI's notion of siblings).
+- **Replay of a log with triggers** (skipped and greyed old trigger blocks) belongs to the
+  Workbench's log view and is in the UI batch.

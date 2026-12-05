@@ -192,6 +192,26 @@ export async function runHooks(moment: HookMoment, info: HookInfo, kit: HookKit)
   }
 }
 
+/**
+ * A trigger's action (2026-12-04): the same items as a hook's (a sentence, a flow, a built-in
+ * item), titled "trigger: <name>". Hooks and triggers share this machinery.
+ */
+export async function runTriggerItem(name: string, item: HookItem, kit: HookKit): Promise<void> {
+  const how = item.ifItFails ?? 'stop';
+  if (item.step || item.run) {
+    await kit.sentence(item.step ?? `run "${item.run}"`, how, `trigger: ${name}`);
+    return;
+  }
+  await current.run({ moment: 'afterPhrase', kind: 'phrase' } as HookInfo, () =>
+    runItem(
+      name,
+      item,
+      { moment: 'afterPhrase', kind: 'phrase', phrase: `trigger: ${name}` } as HookInfo,
+      kit,
+    ),
+  );
+}
+
 async function runItem(name: string, item: HookItem, info: HookInfo, kit: HookKit): Promise<void> {
   const how = item.ifItFails ?? 'stop';
   if (item.step || item.run) {

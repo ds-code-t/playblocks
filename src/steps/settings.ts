@@ -8,6 +8,7 @@ import { currentScope, type Scope } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { useMaskShort } from '../template/index.ts';
 import { MASTER_FILE, MASTER_NAME, readMaster, writeMasterHeader } from './master.ts';
+import { checkTriggers, DEFAULT_TRIGGERS, mergeTriggers, type Triggers } from './triggers.ts';
 
 /** When a joiner drops focus: never, only after text fields and text areas, or after any page interaction. */
 export type FocusRule = 'never' | 'text' | 'any';
@@ -56,6 +57,11 @@ export interface Settings {
   maskScreenshots: boolean;
   /** Mask values shorter than 3 characters in free text too (off: masking every "4" wrecks logs). */
   maskShortValues: boolean;
+  /**
+   * Triggers (Dan, voice, 2026-12-04, locked): named items that run when something happens
+   * (src/steps/triggers.ts). One built in: "loop limit", the repeat block's passes and time.
+   */
+  triggers: Triggers;
 }
 
 export type DiagnosisLevel = 'off' | 'light' | 'full';
@@ -124,6 +130,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   dialogWait: 3000,
   maskScreenshots: true,
   maskShortValues: false,
+  triggers: DEFAULT_TRIGGERS,
 };
 
 export const SETTINGS_HELP: Record<string, string> = {
@@ -141,6 +148,8 @@ export const SETTINGS_HELP: Record<string, string> = {
     "The failure recording, saved into the diagnosis when a test fails: off (default), light (slow frames, layout shifts, the accessibility view), or full (also the last seconds of the screen and Chrome's performance trace). Or { level, screen, window }. PLAYBLOCKS_DIAGNOSIS sets it for a whole run (CI included).",
   audit:
     'The audit toggle (Workbench runs only): on runs a Lighthouse audit from the start of this block to its end, covering everything nested; off here switches an inherited one off for this block. Or { categories, snapshot }: which categories (performance, accessibility, best-practices, seo; all by default) and whether to audit the page as it stands at the end (on by default; accessibility and SEO come only from that). Never readable by steps.',
+  triggers:
+    'Triggers by name: { on: each phrase | each step | url change | page load | page change | every (seconds) | step time | test time (over: ms; onLimit: fail | end step; cleanup) | loop (passes, over), with step: a sentence, run: a flow, or do: a built-in item; once, gap, delay, if, reach (this, nested, after) }. Name: off switches an inherited one off. Built in: "loop limit" (1000 passes, 10 minutes).',
   maskScreenshots:
     'Blank masked values (secret keys, $mask(...)) on the page for the instant of each screenshot (on by default). Canvas text cannot be found.',
   maskShortValues:
@@ -266,6 +275,7 @@ function check(p: unknown, where: string): SettingsPatch {
     if ((k === 'maskScreenshots' || k === 'maskShortValues') && typeof v !== 'boolean')
       throw new PbError('E_INPUT', `setting "${k}" in ${where} is true or false`);
     if (k === 'hooks') checkHooks(v, where);
+    if (k === 'triggers') checkTriggers(v, where);
     if (k === 'audit' && v !== 'on' && v !== 'off') {
       if (v === null || typeof v !== 'object' || Array.isArray(v))
         throw new PbError('E_INPUT', `setting "audit" in ${where} is on, off or { categories, snapshot }`);
@@ -356,11 +366,12 @@ export function mergeHooks(into: Hooks, p: HooksPatch | undefined): Hooks {
 
 function merge(into: Settings, p: SettingsPatch | undefined): Settings {
   if (!p) return into;
-  const { focus, hooks, ...rest } = p;
+  const { focus, hooks, triggers, ...rest } = p;
   return {
     ...into,
     ...rest,
     hooks: mergeHooks(into.hooks, hooks),
+    triggers: mergeTriggers(into.triggers ?? {}, triggers),
     focus: { ...into.focus, ...(focus ?? {}) },
   } as Settings;
 }
@@ -417,6 +428,8 @@ export function settingsWithSources(
         for (const [m, items] of Object.entries(v as object))
           for (const n of Object.keys(items as object))
             if (n !== 'inherit') sources[`hooks.${m}.${n}`] = from;
+      } else if (k === 'triggers') {
+        for (const n of Object.keys(v as object)) sources[`triggers.${n}`] = from;
       } else sources[k] = from;
     }
   };
@@ -425,6 +438,8 @@ export function settingsWithSources(
     else if (k === 'hooks') {
       for (const [m, items] of Object.entries(SETTINGS_DEFAULTS.hooks))
         for (const n of Object.keys(items ?? {})) sources[`hooks.${m}.${n}`] = 'default';
+    } else if (k === 'triggers') {
+      for (const n of Object.keys(SETTINGS_DEFAULTS.triggers)) sources[`triggers.${n}`] = 'default';
     } else sources[k] = 'default';
   }
   let s = merge(structuredClone(SETTINGS_DEFAULTS), undefined);
@@ -507,3 +522,20 @@ useMaskShort(() => {
   }
   return v;
 });
+
+/**
+ * The triggers in force here and the scope each was last defined on (for its reach). A trigger
+ * defined on the master block, the launch block or a default has no scope: it reaches everything.
+ */
+export function triggersInForce(scope: Scope = currentScope()): {
+  triggers: Triggers;
+  definedAt: Record<string, Scope | undefined>;
+} {
+  const chain: Scope[] = [];
+  for (let s: Scope | undefined = scope; s; s = s.settingsParent ?? s.parent) chain.unshift(s);
+  const definedAt: Record<string, Scope | undefined> = {};
+  for (const sc of chain)
+    for (const n of Object.keys(marks.get(sc)?.triggers ?? {}))
+      definedAt[n] = sc.name === MASTER_NAME ? undefined : sc;
+  return { triggers: currentSettings(scope).triggers, definedAt };
+}

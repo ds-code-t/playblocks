@@ -34,6 +34,8 @@ export { defineShortcut, type KeysBySystem, shortcutList } from './steps/index.t
 export { type MasterBlock, master } from './steps/index.ts';
 // The value maps of the run and of the current test (2026-12-04).
 export { type ValueEntry, valueMap } from './steps/index.ts';
+// The tracked map (2026-12-04): IDs and anything worth following, across the run.
+export { type Tracked, type TrackRole, track, trackedValues } from './steps/index.ts';
 export {
   actingAs,
   type ActorDef,

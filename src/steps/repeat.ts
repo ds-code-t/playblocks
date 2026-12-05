@@ -5,6 +5,7 @@
 // pass gives its steps a counter (the pass number, from 1). A safety limit (passes and time) makes
 // a condition that never comes true an error instead of an endless loop: running out always throws.
 import { markLoop } from './remember.ts';
+import { stopIfTold } from './triggers.ts';
 import { data, step } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { resolve, truthy } from '../template/index.ts';
@@ -158,8 +159,18 @@ export async function repeat(
     left = Math.floor(n);
   }
   const bottom = o.check === 'bottom';
-  const max = o.max ?? MAX_PASSES;
-  const until = Date.now() + ms(o.maxTime, MAX_TIME);
+  // The loop limit is a built-in trigger on the master block (2026-12-04): inherited, overridable,
+  // removable ("loop limit": off). The block's own max and maxTime still win.
+  const limit = currentSettings().triggers['loop limit'];
+  const lim = limit && limit !== 'off' && limit.on === 'loop' ? limit : undefined;
+  const max = o.max ?? (limit === 'off' ? Number.POSITIVE_INFINITY : (lim?.passes ?? MAX_PASSES));
+  const until =
+    Date.now() +
+    (o.maxTime !== undefined
+      ? ms(o.maxTime, MAX_TIME)
+      : limit === 'off'
+        ? Number.POSITIVE_INFINITY
+        : (lim?.over ?? MAX_TIME));
   const counter = o.counter ?? 'pass';
   const title = o.title ?? slotText(o);
   // The slot: a number is decremented each time it is reached, and the loop ends at zero. At the
@@ -189,6 +200,8 @@ export async function repeat(
             fix: 'raise max or maxTime in the repeat settings, or check the condition',
           },
         );
+      // A watchdog trigger stopped the step this loop is in: stop between passes.
+      stopIfTold();
       pass++;
       // Passes share the repeat's own scope, so a value saved in one pass is seen by the next pass
       // and by the condition; nothing leaks out to the caller once the repeat ends.

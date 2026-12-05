@@ -77,7 +77,7 @@ import {
   staleReserved,
 } from '../template/index.ts';
 import { compileQuery, hasPicture, locatePicture, registerEngine } from './pagequery.ts';
-import { currentSettings, type SettingsPatch, setSettings } from './settings.ts';
+import { currentSettings, type SettingsPatch, setSettings, triggersInForce } from './settings.ts';
 import { inBackground, markRunning, waitForState } from './background.ts';
 import { parseKeys } from './keys.ts';
 import { afterTest, skipCleanups } from './pacing.ts';
@@ -92,7 +92,7 @@ import {
 import { inScreen, screenElement } from './screen.ts';
 import { checkPage, freezeForStep } from './frozen.ts';
 import { maybePause } from './breakpoints.ts';
-import { type HookInfo, type HookKit, runHooks } from './hooks.ts';
+import { type HookInfo, type HookKit, runHooks, runTriggerItem } from './hooks.ts';
 import './convert.ts';
 import { watchPage, watchStep } from './watching.ts';
 import { noteFailingElement, recordPage } from './recording.ts';
@@ -114,6 +114,16 @@ import { resolveKeys } from '../driver/index.ts';
 import { type DriverState, runOnDriver } from './ondriver.ts';
 import { recall, remember, rememberScope, type RememberOptions } from './remember.ts';
 import { withMaskedPage } from './maskshot.ts';
+import { track } from './tracked.ts';
+import {
+  fireTriggersAt,
+  stopIfTold,
+  TriggerStop,
+  triggersHere,
+  unwatchStep,
+  watchLoads,
+  watchStep as watchTriggers,
+} from './triggers.ts';
 import {
   listOf,
   parseSentence,
@@ -1741,8 +1751,9 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
     r = await run();
     // What the browsers look like may have changed: $BROWSERS and $BROWSER are read afresh next time.
     staleReserved(['BROWSERS', 'BROWSER', 'APPS', 'APP']);
-    // A page the phrase opened is watched from now on.
+    // A page the phrase opened is watched from now on (and its loads counted, for triggers).
     await watchPage(ctx.ti, ctx.page);
+    watchLoads(ctx.page);
   } catch (e) {
     // A failed check inside softly() (or a "softly" sentence) is recorded; the steps go on.
     if (a.verb === 'assert' && isSoft()) {
@@ -1789,6 +1800,8 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
     }),
     kit,
   );
+  // Triggers whose condition holds now fire here, a safe point after the phrase (2026-12-04).
+  await fireTriggers('phrase', kit);
   if (r === undefined && ELEMENT_VERBS.has(a.verb) && a.target && ctx.prev)
     r = { element: writeTarget(a.target), locator: String(ctx.prev) };
   setIt(r);
@@ -2072,10 +2085,28 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       setIt(r === null ? undefined : r);
       return r === null ? undefined : r;
     }
+    // A watchdog trigger stopped the step: stop here, before the next phrase (never mid-phrase).
+    stopIfTold();
     result = await runPhrase(a, ctx, () => runAction(a, ctx));
     await betweenPhrases(a, actions[i + 1], ctx);
   }
   return result;
+}
+
+const inTrigger = new AsyncLocalStorage<true>();
+
+/** Fire the triggers in force here whose condition holds (not from inside a trigger's own action). */
+async function fireTriggers(point: 'phrase' | 'step', kit: HookKit): Promise<void> {
+  if (inTrigger.getStore()) return;
+  const { triggers, definedAt } = triggersInForce();
+  const list = triggersHere(triggers, definedAt);
+  if (!list.length) return;
+  watchLoads(kit.page);
+  await fireTriggersAt(point, list, {
+    ti: kit.ti,
+    page: kit.page,
+    fire: (name, item) => inTrigger.run(true, () => runTriggerItem(name, item, kit)),
+  });
 }
 
 const TEXT_VERBS = new Set(['enter', 'type', 'paste', 'overwrite', 'clear']);
@@ -2105,7 +2136,10 @@ function phraseKit(a: StepAction, ctx: RunCtx): HookKit {
   if (a.verb === 'assert') kinds.add('check');
   if (a.verb === 'wait') kinds.add('wait');
   return {
-    page: ctx.page,
+    // The phrase may open the page (navigate, log in): read it when used.
+    get page() {
+      return ctx.page;
+    },
     ti: ctx.ti,
     kinds,
     screenshot: (caption) => attachScreenshot(ctx.page, caption),
@@ -2444,7 +2478,11 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   }
   if (
     !ctx.page &&
-    !['open', 'log', 'save', 'run', 'custom', 'switch', 'call', 'return', 'end', 'forget'].includes(a.verb) &&
+    !['open', 'log', 'save', 'run', 'custom', 'switch', 'call', 'return', 'end', 'forget', 'track'].includes(
+      a.verb,
+    ) &&
+    // A plain wait for some time needs no page.
+    !(a.verb === 'wait' && a.ms !== undefined && !a.target && !a.loading) &&
     !(a.verb === 'get' && !a.get?.from?.target) &&
     // Waiting on a step's status needs no page.
     !(a.verb === 'wait' && a.stepState) &&
@@ -2752,7 +2790,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     }
     case 'wait':
       if (a.stepState) return waitForState(text(a.value), a.stepState, a.timeout ?? timeout ?? 30_000);
-      if (a.ms !== undefined) return page.waitForTimeout(a.ms);
+      if (a.ms !== undefined)
+        return page ? page.waitForTimeout(a.ms) : new Promise((r) => setTimeout(r, a.ms));
       if (a.loading) {
         // The Loading category (editable in the project), looked for wherever it is set to look.
         try {
@@ -2844,6 +2883,11 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     case 'forget':
       for (const n of a.values ?? []) data.forget(text(n));
       return;
+    case 'track': {
+      const v = a.fromIt ? currentIt() : resolve(a.value ?? '');
+      track(text(a.trackKind ?? ''), String(v), a.trackRole, info()?.title);
+      return;
+    }
     case 'clock':
       return runClock(a, ctx);
     case 'passkey':
@@ -3270,6 +3314,7 @@ export async function pb(
   const me = { name: opts.name ?? opts.id, children: [] as string[] };
   const softBefore = outcome().soft;
   let result: unknown;
+  let myScope: Scope | undefined;
   try {
     result = await namedStack.run(me.name ? me : parent, () =>
       step(
@@ -3277,6 +3322,13 @@ export async function pb(
         () =>
           collecting.run(saved, async () => {
             watchStep(ti, sentence);
+            // Watchdog triggers on this step's time (running alongside; 2026-12-04).
+            myScope = data.scope;
+            {
+              const { triggers, definedAt } = triggersInForce();
+              const dogs = triggersHere(triggers, definedAt).filter((x) => x.item.on === 'step time');
+              if (dogs.length) watchTriggers(data.scope, dogs, ti);
+            }
             if (opts.settings) setSettings(data.scope, opts.settings);
             // A block or step may raise the failure recording for itself (Phase 57), and the audit
             // follows the block the step is in (Phase 58).
@@ -3345,6 +3397,7 @@ export async function pb(
               },
               stepKit,
             );
+            await fireTriggers('step', stepKit);
             if (then) {
               setIt(r);
               if (r !== undefined) data.set('$RETURN', r);
@@ -3356,6 +3409,14 @@ export async function pb(
       ),
     );
   } catch (e) {
+    if (myScope) unwatchStep(myScope);
+    // A watchdog trigger ended just this step: its cleanup runs and the test goes on.
+    if (e instanceof TriggerStop && e.scope === myScope && e.item.onLimit === 'end step') {
+      recordEvent({ type: 'trigger', name: e.trigger, ended: sentence });
+      stopKeeping?.();
+      if (e.item.cleanup) await pb(e.item.cleanup, { page: ctx.page });
+      return undefined;
+    }
     // An end step aimed at a block around this one: this step did its job; the block handles it.
     if (e instanceof EndSignal) {
       const rec = { ...saved, ...(runs ? { $runs: runs } : {}), $status: 'passed', $passed: true };
@@ -3387,6 +3448,7 @@ export async function pb(
     if (hardFail(e as Error)) return undefined;
     throw e;
   }
+  if (myScope) unwatchStep(myScope);
   // A named step: what it saved is reachable by its name ({{createOrder.id}}) or its ID, and
   // the run step can run it again by name. What it returned is its $RETURN: {{createOrder}} on
   // its own gives it. Its record holds its status, its parent and its children.

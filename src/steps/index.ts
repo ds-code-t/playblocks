@@ -143,3 +143,4 @@ export {
 } from './apps.ts';
 export { defineShortcut, type KeysBySystem, shortcutList } from '../driver/index.ts';
 export { type ValueEntry, valueMap } from './valuemap.ts';
+export { type Tracked, type TrackRole, track, trackedValues } from './tracked.ts';

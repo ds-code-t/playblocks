@@ -22,6 +22,8 @@ import { finishWatch, watchPage } from './watching.ts';
 import { finishRecording } from './recording.ts';
 import { finishAudits } from './auditblock.ts';
 import { runMasterBody } from './master.ts';
+import { triggersInForce } from './settings.ts';
+import { triggerTestStart, triggersHere, unwatchStep, watchLoads, watchStep } from './triggers.ts';
 
 export interface StepFixtures {
   /** Internal: remembers the browser so actors can open their own sessions. */
@@ -57,7 +59,19 @@ export const test = dataTest.extend<StepFixtures>({
       registerBrowser(info, browser);
       // The master block's body runs first, inside the master block: every test runs nested in it.
       await runMasterBody(info);
-      await use(undefined);
+      // Triggers (2026-12-04): delays count from here; a "test time" watchdog watches the test.
+      triggerTestStart(info);
+      const testScope = getTestScope(info)!;
+      {
+        const { triggers, definedAt } = triggersInForce(testScope);
+        const dogs = triggersHere(triggers, definedAt, testScope).filter((x) => x.item.on === 'test time');
+        if (dogs.length) watchStep(testScope, dogs, info);
+      }
+      try {
+        await use(undefined);
+      } finally {
+        unwatchStep(testScope);
+      }
       // Background runs finish (and report a lost failure) before the browsers close.
       try {
         await settleBackground(info);
@@ -79,6 +93,7 @@ export const test = dataTest.extend<StepFixtures>({
   ],
   page: async ({ page, browser }, use, info) => {
     usePage(page, info);
+    watchLoads(page);
     await watchPage(info, page);
     registerTestSession(info, page, browser);
     await use(page);

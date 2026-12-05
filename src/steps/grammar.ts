@@ -55,6 +55,7 @@ export type Verb =
   | 'download'
   | 'end'
   | 'forget'
+  | 'track'
   | 'if'
   | 'elseif'
   | 'else'
@@ -160,6 +161,9 @@ export interface StepAction {
   saveAs?: string;
   /** save as "x" (or save it as "x"): the full result of the phrase just before. */
   fromIt?: boolean;
+  /** track "X" as an "order" [that was created]: the tracked map's kind and the value's role. */
+  trackKind?: string;
+  trackRole?: 'created' | 'reused' | 'modified' | 'closed';
   /** get ...: what is collected and where from (Dan, 2026-12-02, locked). */
   get?: GetSpec;
   /**
@@ -726,6 +730,7 @@ const VERB_WORDS = new Set(
     'refresh',
     'go',
     'upload',
+    'track',
   ]),
 );
 
@@ -1900,6 +1905,20 @@ function parseAction(raw: string): StepAction {
     ];
     return { verb: 'forget', values: names };
   }
+  // The tracked map (Dan, voice, 2026-12-04 14:26, agreed): track "{{orderId}}" as an "order",
+  // optionally saying its role: ... that was created (reused, modified, closed).
+  if (
+    (m = new RegExp(
+      `^track\\s+(?:${QV}|(it))\\s+as\\s+(?:an?\\s+|the\\s+)?${QV}(?:\\s+that\\s+was\\s+(created|reused|modified|closed))?$`,
+      'i',
+    ).exec(s))
+  )
+    return {
+      verb: 'track',
+      ...(m[4] ? { fromIt: true } : { value: qv(m, 1) }),
+      trackKind: qv(m, 5),
+      ...(m[8] ? { trackRole: m[8].toLowerCase() as 'created' } : {}),
+    };
   if (
     (m = new RegExp(
       `^(?:attach|upload)\\s+a\\s+new\\s+file\\s+${QV}\\s+with\\s+${QV}\\s+to\\s+(.+)$`,
@@ -2528,6 +2547,8 @@ export function writeAction(a: StepAction): string {
           : `end the test here${a.value !== undefined ? ` because ${V(a.value)}` : ''}`;
       case 'forget':
         return `forget ${(a.values ?? []).map(V).join(', ')}`;
+      case 'track':
+        return `track ${a.fromIt ? 'it' : V(a.value)} as ${/^[aeiou]/i.test(a.trackKind ?? '') ? 'an' : 'a'} ${V(a.trackKind)}${a.trackRole ? ` that was ${a.trackRole}` : ''}`;
       case 'mouse':
         if (a.mouse === 'down') return `press the mouse on ${T(a.target)}`;
         if (a.mouse === 'up') return `release the mouse${a.target ? ` on ${T(a.target)}` : ''}`;
@@ -3049,6 +3070,8 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'end', example: 'end the test here because "the feature is off"' },
   { verb: 'end', example: 'fail the test with "the order was not created"' },
   { verb: 'forget', example: 'forget "token", "orderId"' },
+  { verb: 'track', example: 'track "{{orderId}}" as an "order" that was created' },
+  { verb: 'track', example: 'track it as a "case"' },
   { verb: 'attach', example: 'attach a new file "notes.txt" with "{{notes}}" to the "Upload" Button' },
   { verb: 'select', example: 'select "Red", "Blue" from the "Colors" Listbox' },
   { verb: 'wait', example: 'wait for the "Loading" Text to disappear' },
