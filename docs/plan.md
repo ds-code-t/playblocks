@@ -781,7 +781,7 @@ Agreed in talk; the shape of the definition block is still being worked out with
 
 ## Non-intrusive capture and page-access settings (Dan, voice, 2026-12-05 11:38 to 11:48; research, not locked)
 
-- Research: `docs/research/non-intrusive-capture.md`, with the probe `scripts/nonintrusive-probe.ts`. A DevTools-only capture (DOMSnapshot, `DOM.getNodeForLocation`, screenshots) matched today's in-page capture on role, name and level for every element of the test page (up to 32,038 elements), was somewhat faster, and left nothing the page could see; today's capture runs in the page's main world. Proposed: one inherited `pageAccess` setting (outside, isolated, page, any), with `outside` the default for plain runs on Chromium. A Grok cross-check is under way.
+- Research: `docs/research/non-intrusive-capture.md`, with the probe `scripts/nonintrusive-probe.ts`. A DevTools-only capture (DOMSnapshot, `DOM.getNodeForLocation`, screenshots) matched today's in-page capture on role, name and level for every element of the test page (up to 32,038 elements), was somewhat faster, and left nothing the page could see; today's capture runs in the page's main world. Proposed: one inherited `pageAccess` setting (outside, isolated, page, any), with `outside` the default for plain runs on Chromium. A second probe (`scripts/replay-probe.ts`, Chrome, Firefox and WebKit) found that a static copy of the page (serialized DOM, assets from a HAR, scripts off) keeps the test's state and can be unfolded into one tall picture in any browser. Offline replay with scripts gives only the first-load state. Chrome's full-page screenshot fires `resize` on the live page. A Grok cross-check is under way.
 
 ## Tech debt
 
