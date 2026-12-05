@@ -119,7 +119,8 @@ Nothing in this group touches the live page once the copy is taken. All of it wo
 | Replay with scripts from the HAR ("mini server") | The page as it first loaded, running. | ours. Loses the test's state; good for diagnosis. |
 | Input replay (rrweb model) | The test's state, rebuilt by replaying clicks and typing. | idea; not run. |
 | Viewport shapes on the copy (phone, giant wide, tall narrow) | Responsive variants; full text of cut-off lines; content shown only at extreme sizes. 0.1 to 0.35 s per shape. | ours (M24). |
-| Device scale factor 2 or 3 on the copy | Sharper pictures for OCR and close-ups; no effect on clicks or the page. | ours (M25). |
+| Device scale factor 2 or 3 on the copy | Sharper pictures for OCR and close-ups; no effect on clicks or the page. | ours (M25). At 3x, OCR of faint 10 px text went from 53% to 100% of words right (M40). |
+| Breakpoint search on the copy (coarse sweep, then bisection on a layout signature) | The widths where the layout changes, so viewport lenses are chosen, not guessed. 40 renders. | ours (M41). |
 | Lifting frames and shadow roots out | Each frame (same- or cross-origin) and shadow root as its own full-size page and picture. 21 ms to gather, 70 to 90 ms each to render. | ours (M26). Inherited styles and relative links need copying. |
 | Click everything in replayed copies | An effect map per element: changes, calls, navigation, revealed text. About 0.4 s per element. | ours (M28). REST stubbed, so the backend never sees it. |
 | In context against alone | Tells "covered" from "missing" or "broken". | ours (M29). Dispatched clicks also ignore modal dialogs (M35), so "alone" and "in context" are two probe modes. |
@@ -223,7 +224,7 @@ Each line takes a block from an idea that failed and puts it where it works.
 8. **`CSS.forcePseudoState`** is too visible for capture on every step. It gives the "reachable on hover" level a picture of hover menus without moving the mouse, especially in the copy.
 9. **Colour filters** (forced colours, a vision-deficiency filter) look like a gimmick. They tell canvas ink apart from CSS paint, so they say where OCR is worth running.
 10. **The exact colour count** works only for flat colours. Combined with "no layout text here", it flags painted content that needs OCR. OCR then runs only where it is needed.
-11. **The hit test** is a point sample, not a map. A coarse grid of its three variants (normal, ignoring `pointer-events: none`, and `elementsFromPoint` in the copy) maps the backdrop, inert areas and click-through overlays for the reachable level.
+11. **The hit test** is a point sample, not a map. Measured (M42): blind grids miss small overlays and a blind quadtree never starts refining; five points per control found every overlay that blocks a control. A coarse grid of its three variants (normal, ignoring `pointer-events: none`, and `elementsFromPoint` in the copy) maps the backdrop, inert areas and click-through overlays for the reachable level.
 12. **LayerTree** fails as a box source. It says which regions are canvas, video, iframes or animating, which is where pixels must be trusted over structure.
 13. **The screencast** is too slow as a frame source. It is enough as an "is anything still moving?" signal before we take the real screenshot.
 14. **Recorded REST calls** were only for replay. The items an API returned can check a list: 200 items came back but 6 rows are in the DOM, so a virtual list is in play, and its true length is known without scrolling.

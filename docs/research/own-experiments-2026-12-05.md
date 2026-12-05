@@ -309,3 +309,42 @@ Every probe ran on replayed copies with REST stubbed.
 - Forced hover from outside on the copy (Chromium) to find hover-only content.
 - A per-page list of unstable text (from clock and locale lenses), used by identity matching and state hashing.
 - A data-dependency map (call to content) beside the effect map (control to call).
+
+## Round 5 (15:40): OCR through lenses, breakpoints by binary search, finding overlays with fewer hit tests
+
+Script: `scripts/lens-experiments.mjs`, Chrome.
+
+**Q1, OCR of faint, small text** (10 px, light grey on white, three lines; share of the 16 words read right by tesseract):
+
+| Lens | Words right | OCR time |
+| --- | --- | --- |
+| Plain screenshot | 53% | 156 ms |
+| Forced colours | 65% | 114 ms |
+| 3x device scale | **100%** | 141 ms |
+| 3x and forced colours | **100%** | 140 ms |
+
+A 3x copy is the single best lens for reading small or faint text: it took OCR from half right to fully right at about the same cost. Forced colours help a little on their own. This answers Dan's "better resolution for specific components": render the component (or a lifted frame or shadow root) at 3x on the copy before OCR or a close-up picture.
+
+**Q2, layout breakpoints by binary search on width.** The test page changes layout at 480, 600, 900 and 1,200 px. The method:
+1. A coarse sweep of five widths.
+2. Bisection wherever the layout signature changed. The signature is which elements are shown, and the grid column counts.
+
+It found **all four breakpoints exactly**, with 40 renders in 168 ms, against 1,280 for checking every width. Breakpoints tell which widths are worth a lens; the phone and desktop shapes in V1 were guesses.
+
+**Q3, finding overlays with hit tests.** The test page has a 96-button grid with three fixed overlays: a small badge, a faint glass panel and a corner toast.
+
+| Method | Hit tests | Overlays found (of 3) |
+| --- | --- | --- |
+| Uniform grid, every 64 px | 192 | 2 (missed the 22 px badge) |
+| Uniform grid, every 32 px | 768 | 2 (missed the badge) |
+| Uniform grid, every 16 px | 3,072 | 3 |
+| Blind adaptive quadtree (refine where prediction and measurement disagree) | 5 | **0**: the first five samples all agreed, so it never refined |
+| **Guided by controls** (centre and four corners of each control) | **480** | **3**, and it names the 10 controls they partly cover |
+
+The theory lesson: blind sampling, uniform or adaptive, cannot see anything smaller than its spacing; an adaptive tree is only as good as its first samples. Sampling where it matters, on the controls a step may act on, finds every overlay that can block a person, and says which controls each one blocks. Anything that blocks no control does not matter for acting. Pair it with the structure's own list of fixed and top-layer elements to find the rest.
+
+### What round 5 adds (proposals, not locked)
+
+- A 3x copy as the default lens for OCR and close-ups of components.
+- Breakpoint search as a cheap first step before any viewport lens.
+- Hit tests guided by controls (five points per control) instead of a uniform grid, for the reachable level.
