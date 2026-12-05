@@ -54,7 +54,12 @@ Dropped from pickleball: default, override, singleton, and root-scenario maps.
 - Source prefixes: `config:`, `env:`, `file:`, `entity:`, `secret:`.
 - Nested references: `{{orders[{{index}}].id}}`.
 - A string that is exactly one reference keeps the value's type (object, number, list). A reference inside other text becomes text.
-- A missing reference (Dan, 2026-12-05 02:03, locked; settles the clash with "Nothing found is `null`" below): reading it gives `null`, so a step can check whether it exists, and a payload field that is `null` is left out. It is an error only where a real value is needed: navigating to it, typing or selecting it, or calling a service with it; text with a missing reference inside counts as needing it there (judgment call: "Hi {{x}}" typed into a field fails rather than typing "Hi "). `$default(...)` fills one in; `$required(...)` fails at once.
+- A missing reference (Dan, 2026-12-05 02:03 to 02:08, locked; settles the clash with "Nothing found is `null`" below):
+  - A reference that is the whole value (`{{user.email}}`) reads as `null`, so a step can check whether it exists, and a `null` field is left out of a payload.
+  - A reference inside text stays as written (`Hi {{name}}`) instead of becoming blank, so text can be built and saved now and filled in later.
+  - Nothing fails while text is built, saved or passed around. It fails where the value leaves PlayBlocks: typed or selected in the app, navigated to, or sent in a service call. The error names each template still unfilled. This check is on by default and can be switched off per block for the rare case that means to send the braces (the `unresolved` setting: `error`, the default, or `allow`).
+  - A check phrase asks for it explicitly anywhere (`ensure "{{message}}" is fully resolved`), and a hint marks a step that reads a key that does not exist and never checks it (likely a typo).
+  - `$default(...)` fills a value in; `$required(...)` fails at once.
 - `\{{` writes literal braces.
 - Secret and masked values show as `******` in logs, records, and dashboards, and are blanked on the page for the instant of each PlayBlocks screenshot (the `maskScreenshots` setting, on by default). Screencasts, Playwright's own screenshots and traces, and canvas text still show the page as it was, so a shared trace can show them.
 

@@ -749,7 +749,7 @@ Locked from `docs/research/composite-deep-research.md`, `docs/research/compositi
 
 ## Missing references (Dan, 2026-12-05 02:03, locked; `docs/design.md`, Templating)
 
-- To build: a missing reference reads as `null` (as today); steps that need a real value (navigate, type, select, service calls) fail on `null` or on text holding a missing reference, naming the reference.
+- To build: a whole-value missing reference reads as `null` (as today); one inside text stays as written (today it becomes blank); the `unresolved` setting (default `error`) fails typing, selecting, navigating and service calls on unfilled templates, naming them; the check phrase "is fully resolved"; the hint for a key read but never checked.
 
 ## Tech debt
 
