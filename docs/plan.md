@@ -742,6 +742,10 @@ Locked from `docs/research/composite-deep-research.md`, `docs/research/compositi
 - Later (spikes or research): reliability learnt from run outcomes; Wayland, Firefox BiDi, Mac CI permissions; Java Access Bridge and terminal grids.
 - Skipped: sheaf or category machinery, a Salsa-style engine, APTED tree-edit matching, LayerTree and tracing on the default path, BiDi as the main path, OmniParser or SAM detectors, full 3x3 projective matrices.
 
+## Publish block (Dan, 2026-12-05 01:59, locked; design in `docs/design.md`, "Index and dashboard")
+
+- To build: the publish block (GitHub Pages or a folder), off by default, token by name from a local secret. Parked: workflows as blocks.
+
 ## Tech debt
 
 - Mac and Linux desktop drivers brought to 100% (Dan, 2026-12-04): the backends are built (Phase 64); still to do: the Mac backend's first run on a real Mac, the full desktop regression on both (a Mac and a Linux test app like the WinForms one), Wayland, paste on both, and CI on a Mac. Windows is the only desktop platform tested to 100% for now. Missing equivalents on a platform are accepted and listed in `docs/desktop-mac.md` and `docs/desktop-linux.md`.
