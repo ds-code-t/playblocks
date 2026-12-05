@@ -105,7 +105,7 @@ Overall: a careful report. Grok Bot checked sources and ran its own experiments,
 | G31 | Desktop and platform ideas (AT-SPI bulk, screen readers, window capture, Java Access Bridge, Wayland capture) are untested. | Source checks only. In the master list. |
 | G32 | Hacks (render hooks, memory reads, provider injection) are top tier only. | Agree; listed at `any`, not recommended. |
 
-All blocks from both rounds are in one master list: `docs/research/composite-building-blocks.md`.
+All blocks from both rounds are in one master list: `docs/research/composite-building-blocks.md`. Everything is summarized in `docs/research/composite-compendium.md`.
 
 ## Changes made to our own research doc after round 1
 
