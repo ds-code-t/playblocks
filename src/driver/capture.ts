@@ -176,7 +176,12 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     if (displayNone) parts.push(' data-pb-display="none"');
     if (cs.visibility === 'hidden' || cs.visibility === 'collapse' || Number(cs.opacity) === 0)
       parts.push(' data-pb-hidden="1"');
-    const hidden = hiddenAncestor || displayNone;
+    // Content the browser lays out but skips painting (a closed <details>, hidden=until-found,
+    // content-visibility: hidden) reports a box where the next element sits: give it none.
+    const unpainted =
+      typeof (el as Element & { checkVisibility?: () => boolean }).checkVisibility === 'function' &&
+      !(el as Element & { checkVisibility: () => boolean }).checkVisibility();
+    const hidden = hiddenAncestor || displayNone || unpainted;
     const b = el.getBoundingClientRect();
     if (!hidden && (b.width > 0 || b.height > 0)) {
       parts.push(

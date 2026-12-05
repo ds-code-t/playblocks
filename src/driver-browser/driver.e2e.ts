@@ -140,3 +140,28 @@ test('frame content is only as visible as its frame: a modal dialog covers what 
     await browser.close();
   }
 });
+
+test('content of a closed details has no box, so it does not sit on the next element (deep test)', async () => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  try {
+    const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+    await page.setContent(
+      '<details><summary>More</summary><button>Inside</button></details><button>Next</button>',
+    );
+    const snap = new Snapshot(await new BrowserDriver(page).snapshot());
+    const inside = queryOne(snap, 'the "Inside" Button');
+    assert.equal(inside.level, 'reachable');
+    assert.equal(inside.reveal?.[0]?.action, 'expand');
+    assert.equal(inside.box, undefined);
+    const next = queryOne(snap, 'the "Next" Button');
+    assert.deepEqual(
+      snap.at(next.box!.x + 5, next.box!.y + 5, { all: true }).map((n) => n.name),
+      ['Next'],
+    );
+  } finally {
+    await browser.close();
+  }
+});

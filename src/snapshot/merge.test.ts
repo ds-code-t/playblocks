@@ -129,6 +129,26 @@ test('reading order, boxes in the outline, and subtree hashes (C12)', () => {
   assert.notEqual(snap.subtreeHash('n0'), again.subtreeHash('n0'), 'a change inside shows at the top');
 });
 
+test('what is at a point: a cover hides the containers under it (deep test)', () => {
+  const snap = new Snapshot(
+    desktop(`<pb-window aria-label="App" data-pb-id="n0" data-pb-box="0,0,400,300">
+      <pb-pane aria-label="Under" data-pb-id="n1" data-pb-box="0,0,400,200">
+        <button aria-label="Hidden go" data-pb-id="n2" data-pb-box="10,10,80,30" data-pb-hit="0" data-pb-cover="n3">Go</button>
+      </pb-pane>
+      <pb-pane aria-label="Band" data-pb-id="n3" data-pb-box="0,0,400,100"><pb-text data-pb-id="n4" data-pb-box="5,5,50,20">Band</pb-text></pb-pane>
+    </pb-window>`),
+  );
+  assert.deepEqual(
+    snap.at(200, 50).map((n) => n.name),
+    ['Band', 'App'],
+  );
+  assert.deepEqual(
+    snap.at(200, 150).map((n) => n.name),
+    ['Under', 'App'],
+  );
+  assert.ok(snap.at(200, 50, { all: true }).some((n) => n.name === 'Under'));
+});
+
 test('what is at a point: top-most first, visible only unless all (C8)', async (t) => {
   const snap = new Snapshot(
     desktop(`<pb-window aria-label="App" data-pb-id="n0" data-pb-box="0,0,400,300">

@@ -174,8 +174,41 @@ export class Snapshot {
         y >= n.box.y - b &&
         y <= n.box.y + n.box.h + b,
     );
+    // A cover (something the hit tests showed on top of another node) hides what lies under it at
+    // this point: containers are not hit-tested, so without this they would read as visible there.
+    if (!opts.all) {
+      const covers = this.#coversAt(x, y, b);
+      if (covers.length) {
+        const kept = hits.filter((h) =>
+          covers.every((c) => c === h || c.el.contains(h.el) || h.el.contains(c.el)),
+        );
+        hits.length = 0;
+        hits.push(...kept);
+      }
+    }
     hits.sort((p, q) => q.depth - p.depth || q.order - p.order);
     return opts.count ? hits.slice(0, opts.count) : hits;
+  }
+
+  #covers?: SNode[];
+  #coversAt(x: number, y: number, b: number): SNode[] {
+    if (!this.#covers) {
+      const refs = new Set<string>();
+      for (const n of this.nodes) {
+        const c = n.el.getAttribute(ATTR.cover);
+        if (c) refs.add(c);
+      }
+      this.#covers = [...refs].map((r) => this.byRef.get(r)).filter((c): c is SNode => !!c);
+    }
+    return this.#covers.filter(
+      (c) =>
+        c.box &&
+        c.level === 'visible' &&
+        x >= c.box.x - b &&
+        x <= c.box.x + c.box.w + b &&
+        y >= c.box.y - b &&
+        y <= c.box.y + c.box.h + b,
+    );
   }
 
   /**

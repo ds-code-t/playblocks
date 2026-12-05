@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Composite deep test: content of a closed `<details>` (and anything the browser lays out but does not paint, such as `content-visibility: hidden`) gets no box, so it no longer sits on top of the element after it; it stays reachable by expanding. `at()` now lets a cover hide the containers under it at that point (containers are not hit-tested, so they used to read as visible under a fixed band or dialog).
 - A frozen page read as a snapshot reaches what was in its shadow roots: declarative shadow DOM (`<template shadowrootmode>`) is flattened into its host, as the live capture does.
 - Human view (found by the composite deep test): a frame's content is only as visible as the frame. Frames get the five-point hit test, and what is inside a frame covered by a modal dialog, a cover band or scrolled away is reachable with the frame's reveal steps (or hidden with it), instead of visible.
 - Hint `unknown-key`: a `{{key}}` that nothing in the list saves before it, nothing checks (`has a value`, `$default`, `is fully resolved`) and no data file, call or flow names is marked as a likely typo (only in lists that save something, since others may read their caller's values).
