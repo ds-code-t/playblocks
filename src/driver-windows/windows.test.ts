@@ -66,6 +66,28 @@ test('levels and reveal on desktop markup: collapsed items, scrolled lists, disa
   assert.match(outline(s), /option "Device 15" ~scroll n\d+ dy=300/);
 });
 
+test('a label named "Status" shows its own caption as its text (Casita retest)', () => {
+  const root: UiaNode = {
+    type: 'Window',
+    name: 'Test App',
+    runtimeId: '1',
+    rect: [0, 0, 400, 300],
+    children: [
+      { type: 'Text', name: 'Status', winText: 'Saved Ada', runtimeId: '2', rect: [10, 10, 200, 20] },
+    ],
+  };
+  const snap = new Snapshot({
+    v: 1,
+    kind: 'desktop',
+    viewport: { width: 400, height: 300 },
+    html: uiaToMarkup(root).html,
+  });
+  const status = snap.node(queryOne(snap, 'the "Status" Text').ref);
+  assert.equal(status.text, 'Saved Ada');
+  assert.match(SCRIPT, /WM_GETTEXT|0x000D/);
+  assert.match(SCRIPT, /explorer\.exe' -ArgumentList \$a\.app/);
+});
+
 test('native path identity survives renamed elements', () => {
   const [a] = states('notepad.uia.json');
   const s1 = new Snapshot({

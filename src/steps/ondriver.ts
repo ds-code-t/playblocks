@@ -446,7 +446,8 @@ export async function runOnDriver(
           // What a person reads: a field's value, else the element's name, else its text.
           const n = await target(desc(a));
           const field = /^(textbox|searchbox|combobox|spinbutton)$/.test(n.role);
-          v = (field ? (n.value ?? '') : n.name || n.text).trim();
+          // A label reads as its caption (a WinForms label named "Status" shows "Ready").
+          v = (field ? (n.value ?? '') : n.role === 'text' ? n.text || n.name : n.name || n.text).trim();
         } else v = T(a.value);
         saved[a.saveAs!] = v;
         opts.save?.(a.saveAs!, v, a);

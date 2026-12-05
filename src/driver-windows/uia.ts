@@ -29,6 +29,8 @@ export interface UiaNode {
   cut?: string;
   /** The MSAA role of a bare Pane's window (oleacc accRole), when the helper could read it. */
   msaaRole?: number;
+  /** A label's own window text (WM_GETTEXT), when it differs from its accessible name. */
+  winText?: string;
 }
 
 interface TagSpec {
@@ -264,7 +266,9 @@ export function uiaToMarkup(root: UiaNode): ConvertResult {
       for (const c of kids) walk(c, myPath, kids);
       return;
     }
-    if (spec.text && n.name) out.push(esc(n.name));
+    // A label shows its caption; its accessible name ("Status") still names it.
+    const caption = n.winText || n.name;
+    if (spec.text && caption) out.push(esc(caption));
     if (collapsed && kids.length)
       out.push(`<pb-pane id="pb-c-${ref}" data-pb-id="w${ref}" data-pb-display="none">`);
     for (const c of kids) walk(c, myPath, kids);

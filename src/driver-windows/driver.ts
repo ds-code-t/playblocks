@@ -356,6 +356,12 @@ export class WindowsDriver implements Driver {
       if (a.text === undefined)
         throw new PbError('E_INPUT', 'type needs the text', { fix: 'add --text "..."' });
       await b.front?.();
+      // Checked like typing into an element when the focused element has a value to read back
+      // (Casita retest 2026-12-05: plain type into Notepad dropped "fr" or "om " in 7 of 10 runs).
+      const focusedRid = b.value
+        ? findFocused(await b.tree(this.root).catch(() => undefined))?.runtimeId
+        : undefined;
+      if (focusedRid) return this.#typeChecked(focusedRid, a.text, a.signal);
       return b.type(a.text);
     }
     if (a.name === 'scroll' && ref === 'page') {
@@ -518,4 +524,14 @@ function chunksOf<T>(xs: T[], n: number): T[][] {
 
 function cancelled(signal?: AbortSignal): void {
   if (signal?.aborted) throw new PbError('E_STATE', 'the call was cancelled (the client went away)');
+}
+
+/** The element with the keyboard focus in a tree, if any (the deepest one). */
+function findFocused(n: UiaNode | undefined): UiaNode | undefined {
+  if (!n) return undefined;
+  for (const c of n.children ?? []) {
+    const f = findFocused(c);
+    if (f) return f;
+  }
+  return n.focused ? n : undefined;
 }

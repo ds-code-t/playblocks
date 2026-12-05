@@ -62,9 +62,25 @@ public static class PbMsaa {
       return r is int ? (int)r : 0;
     } catch { return 0; }
   }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, System.Text.StringBuilder l, uint flags, uint ms, out IntPtr result);
+  [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, IntPtr l, uint flags, uint ms, out IntPtr result);
+  // A window's own text (WM_GETTEXT): a WinForms label's caption when its accessible name is set
+  // to something else ("Status" names it; "Ready" is what it shows).
+  public static string Text(IntPtr h) {
+    if (h == IntPtr.Zero) return null;
+    try {
+      IntPtr len;
+      if (SendMessageTimeout(h, 0x000E, IntPtr.Zero, IntPtr.Zero, 2, 200, out len) == IntPtr.Zero) return null;
+      int n = (int)len; if (n <= 0 || n > 4000) return null;
+      var sb = new System.Text.StringBuilder(n + 1); IntPtr got;
+      if (SendMessageTimeout(h, 0x000D, (IntPtr)(n + 1), sb, 2, 200, out got) == IntPtr.Zero) return null;
+      return sb.ToString();
+    } catch { return null; }
+  }
 }
 "@
 } catch { $MsaaOk = $false }
+function WinText($h) { if (-not $MsaaOk) { return $null }; try { return [PbMsaa]::Text([IntPtr][int64]$h) } catch { return $null } }
 function MsaaRole($h) { if (-not $MsaaOk) { return 0 }; try { return [PbMsaa]::Role([IntPtr][int64]$h) } catch { return 0 } }
 Add-Type @"
 using System; using System.Runtime.InteropServices;
@@ -235,6 +251,7 @@ function Dump($e, $depth) {
   $r = $c.BoundingRectangle
   if (-not $r.IsEmpty) { $n.rect = @([int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height) }
   if ($n.type -eq 'Pane' -and $c.NativeWindowHandle) { $m = MsaaRole $c.NativeWindowHandle; if ($m) { $n.msaaRole = $m } }
+  if ($n.type -eq 'Text' -and $c.NativeWindowHandle) { $t = WinText $c.NativeWindowHandle; if ($t -and $t -ne $c.Name) { $n.winText = $t } }
   $p = Pat $e ([System.Windows.Automation.TogglePattern]::Pattern); if ($p) { $n.toggle = "$($p.Current.ToggleState)" }
   $p = Pat $e ([System.Windows.Automation.ExpandCollapsePattern]::Pattern); if ($p) { $n.expand = "$($p.Current.ExpandCollapseState)" }
   $p = Pat $e ([System.Windows.Automation.ValuePattern]::Pattern); if ($p -and -not $c.IsPassword) { $n.value = $p.Current.Value }
@@ -281,10 +298,15 @@ function DumpCached($e, $depth) {
   $r = $c.BoundingRectangle
   if (-not $r.IsEmpty) { $n.rect = @([int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height) }
   if ($n.type -eq 'Pane' -and $c.NativeWindowHandle) { $m = MsaaRole $c.NativeWindowHandle; if ($m) { $n.msaaRole = $m } }
+  # A label's caption when its accessible name says something else (Casita retest 2026-12-05).
+  if ($n.type -eq 'Text' -and $c.NativeWindowHandle) { $t = WinText $c.NativeWindowHandle; if ($t -and $t -ne $c.Name) { $n.winText = $t } }
   $v = CachedVal $e $CpToggle; if ($v -ne $null) { $n.toggle = "$v" }
   $v = CachedVal $e $CpExpand; if ($v -ne $null) { $n.expand = "$v" }
   if (-not $c.IsPassword) { $v = CachedVal $e $CpValue; if ($v -ne $null) { $n.value = [string]$v } }
   $v = CachedVal $e $CpSelected; if ($v -ne $null) { $n.selected = [bool]$v }
+  # The cache still leaves out selected = true on the selected tab or radio (Casita retest,
+  # 2026-12-05): for the kinds that can be selected, ask the live element (one call each).
+  if (-not $n.selected -and $n.type -in @('TabItem', 'RadioButton', 'ListItem', 'TreeItem', 'DataItem')) { try { $p = Pat $e ([System.Windows.Automation.SelectionItemPattern]::Pattern); if ($p) { $n.selected = $p.Current.IsSelected } } catch { } }
   $v = CachedVal $e $CpVScroll; if ($v -ne $null) { $n.scroll = @{ h = (CachedVal $e $CpHScroll); v = $v; hView = (CachedVal $e $CpHView); vView = (CachedVal $e $CpVView) } }
   $cache[$n.runtimeId] = $e
   if ($depth -lt 40) {
@@ -419,7 +441,11 @@ while ($true) {
           $base = [System.IO.Path]::GetFileNameWithoutExtension($a.app)
           $before = @{}
           foreach ($w in $AE::RootElement.FindAll($TopScope, $TopCond)) { $before[(Rid $w)] = 1 }
-          $p = Start-Process -FilePath $a.app -PassThru
+          # A URI (ms-settings:, a protocol handler) has no program to start: Explorer opens it and
+          # exits, and the window is then looked for as for any app that hands its start on
+          # (Casita retest 2026-12-05: Start-Process could not start ms-settings: itself).
+          if ($a.app -match '^[A-Za-z][A-Za-z0-9+.-]+:') { $p = Start-Process -FilePath 'explorer.exe' -ArgumentList $a.app -PassThru }
+          else { $p = Start-Process -FilePath $a.app -PassThru }
           # One deadline for opening an app (R13-3), well under a test's own limit, and one loop
           # that takes whichever shows first: the started process's main window (the only thing
           # looked for in the first 2 s while it runs); else (packaged
