@@ -109,8 +109,3 @@ export function parseKeys(expr: string): KeyOp[] {
   };
   return seq(false);
 }
-
-/** Keys written back the way they were read (for messages). */
-export function describeKeys(ops: KeyOp[]): string {
-  return ops.map((o) => ('press' in o ? o.press : 'down' in o ? `${o.down}↓` : `${o.up}↑`)).join(' ');
-}

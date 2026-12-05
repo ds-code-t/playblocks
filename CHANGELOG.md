@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Project review: six exported helpers that nothing called (`currentCapture`, `dropCapture`, `captureStats`, `describeKeys`, `resetApps`, `sandboxSize`) are removed.
 - The one condition block (Dan, 2026-12-05): the Workbench's if block has a dropdown (if, try, verify). Try and verify ask whether the steps in their "when these work" slot work; the steps inside run on yes, else on no. Code: `if (await attempt('title', async () => { ... })) { ... }` and `if (await verify(...))`, read back into the same block. New in the package: `attempt(title, fn)`, true when the steps work, false with the failure on the record.
 - Windows trial switch `PLAYBLOCKS_DPI_AWARE=1`: the desktop helper runs per-monitor DPI aware, to test whether the window picture and the boxes disagree on a scaled screen (the Casita retest's `paint~` matched 7 to 10 buttons instead of one). Off by default until a scaled-screen run confirms it.
 - Windows (Casita retest, 2026-12-05): a label whose accessible name differs from what it shows (a WinForms label named "Status" showing "Saved Ada") keeps its name and takes its caption (`WM_GETTEXT`) as its text, so `has text` and `save` read what a person sees. The selected tab, radio or list item reads as selected in the bulk capture too (the live element is asked when the cache leaves it out). `open the "ms-settings:" App` (any URI) opens through Explorer. Typing with no element named (`type "..."`) is read back and retyped like typing into an element, when the focused element has a value to read.

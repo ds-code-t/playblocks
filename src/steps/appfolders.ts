@@ -126,11 +126,6 @@ export function appFlow(name: string, flow: string): Flow<unknown> | undefined {
   return apps.get(key(name))?.flows[key(flow)];
 }
 
-/** Forget loaded apps (tests). */
-export function resetApps(): void {
-  apps.clear();
-}
-
 /** Names of the flows a file defines, read from its text (no running). */
 export function flowNamesIn(file: string): string[] {
   const text = readFileSync(file, 'utf8');

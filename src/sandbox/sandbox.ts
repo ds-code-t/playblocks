@@ -263,17 +263,3 @@ export function cleanSandboxes(cwd: string): string[] {
   for (const s of gone) rmSync(dirOf(cwd, s.name), { recursive: true, force: true });
   return gone.map((s) => s.name);
 }
-
-export function sandboxSize(cwd: string, name: string): number {
-  let n = 0;
-  const walk = (d: string) => {
-    for (const x of readdirSync(d)) {
-      const p = join(d, x);
-      const st = statSync(p);
-      if (st.isDirectory()) walk(p);
-      else n += st.size;
-    }
-  };
-  walk(join(dirOf(cwd, name), 'files'));
-  return n;
-}

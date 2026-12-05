@@ -19,7 +19,6 @@ interface Kept {
 }
 
 const kept = new WeakMap<Page, Kept>();
-let reused = 0;
 let moment = 0;
 
 /** A new phrase starts: captures from before it are never reused (it may act on the page). */
@@ -63,7 +62,6 @@ export async function pageCapture(
   const key = await changeKey(page);
   const k = kept.get(page);
   if (k && k.key === key && Date.now() - k.at <= CAPTURE_REUSE_MS && !key.startsWith('gone:')) {
-    reused++;
     return { file: k.file, driver: k.driver, reused: true };
   }
   const { BrowserDriver } = await import('../driver-browser/index.ts');
@@ -73,21 +71,4 @@ export async function pageCapture(
   // The capture itself may bump the counter (closed roots are handed over): key it after.
   kept.set(page, { key: await changeKey(page), at: Date.now(), file, driver });
   return { file, driver, reused: false };
-}
-
-/** The last capture of the page if it is still current, without capturing. */
-export async function currentCapture(page: Page): Promise<SnapshotFile | undefined> {
-  const k = kept.get(page);
-  if (!k || Date.now() - k.at > CAPTURE_REUSE_MS) return undefined;
-  return k.key === (await changeKey(page)) ? k.file : undefined;
-}
-
-/** Forget the page's capture (after an action the page may not have noticed yet). */
-export function dropCapture(page: Page): void {
-  kept.delete(page);
-}
-
-/** How many captures were reused in this process (for timing reports and tests). */
-export function captureStats(): { reused: number } {
-  return { reused };
 }
