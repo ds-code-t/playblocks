@@ -129,6 +129,22 @@ test('reading order, boxes in the outline, and subtree hashes (C12)', () => {
   assert.notEqual(snap.subtreeHash('n0'), again.subtreeHash('n0'), 'a change inside shows at the top');
 });
 
+test('an open modal dialog: everything outside it must wait for it to close (deep test)', () => {
+  const snap = new Snapshot(
+    desktop(`<pb-window aria-label="App" data-pb-id="n0" data-pb-box="0,0,400,300">
+      <button aria-label="Far" data-pb-id="n1" data-pb-box="10,10,80,30">Far</button>
+      <dialog aria-label="Ask" open data-pb-modal="1" data-pb-id="n2" data-pb-box="150,100,100,80">
+        <button aria-label="OK" data-pb-id="n3" data-pb-box="160,120,60,30">OK</button>
+      </dialog>
+    </pb-window>`),
+  );
+  const far = snap.node('n1');
+  assert.equal(far.level, 'reachable');
+  assert.deepEqual(far.reveal, [{ action: 'dismiss', target: 'n2' }]);
+  assert.equal(snap.node('n3').level, 'visible');
+  assert.equal(snap.node('n0').level, 'visible');
+});
+
 test('what is at a point: a cover hides the containers under it (deep test)', () => {
   const snap = new Snapshot(
     desktop(`<pb-window aria-label="App" data-pb-id="n0" data-pb-box="0,0,400,300">

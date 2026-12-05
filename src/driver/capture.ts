@@ -181,6 +181,11 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     const unpainted =
       typeof (el as Element & { checkVisibility?: () => boolean }).checkVisibility === 'function' &&
       !(el as Element & { checkVisibility: () => boolean }).checkVisibility();
+    try {
+      if (el.matches(':modal')) parts.push(' data-pb-modal="1"');
+    } catch {
+      // Older engines without :modal.
+    }
     const hidden = hiddenAncestor || displayNone || unpainted;
     const b = el.getBoundingClientRect();
     if (!hidden && (b.width > 0 || b.height > 0)) {

@@ -109,6 +109,8 @@ export const ATTR = {
   hidden: 'data-pb-hidden',
   hit: 'data-pb-hit',
   cover: 'data-pb-cover',
+  /** An open modal dialog (`:modal`): everything outside it is inert until it closes. */
+  modal: 'data-pb-modal',
   overflow: 'data-pb-ov',
   scroll: 'data-pb-scroll',
   pageScroll: 'data-pb-page-scroll',

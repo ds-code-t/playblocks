@@ -325,6 +325,7 @@ export class Snapshot {
     for (const n of this.nodes) this.#level(n);
     this.#frameLevels();
     this.#chainReveals();
+    this.#modalLevels();
     this.#sections();
     this.#labels();
     this.#indexes();
@@ -487,6 +488,25 @@ export class Snapshot {
       }
       n.level = 'reachable';
       n.reveal = [...(frame.reveal ?? []), ...(n.reveal ?? [])];
+    }
+  }
+
+  /**
+   * An open modal dialog makes everything outside it inert, wherever it is (deep test): the hit
+   * tests only see what lies under the dialog's box, so a node elsewhere (off screen, in a scroller)
+   * needs the dialog closed first, before its own reveal steps.
+   */
+  #modalLevels(): void {
+    const modals = this.nodes.filter((m) => m.el.getAttribute(ATTR.modal) === '1' && m.level === 'visible');
+    if (!modals.length) return;
+    for (const n of this.nodes) {
+      if (n.level === 'hidden') continue;
+      for (const m of modals) {
+        if (m === n || m.el.contains(n.el) || n.el.contains(m.el)) continue;
+        if (n.reveal?.some((r) => r.action === 'dismiss' && r.target === m.ref)) continue;
+        n.level = 'reachable';
+        n.reveal = [{ action: 'dismiss', target: m.ref }, ...(n.reveal ?? [])];
+      }
     }
   }
 
