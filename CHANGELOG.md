@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Locks: when the wait runs out while the pool's last-entry file cannot be read, the error names that file (on a slow machine the plain time-out used to come first; CI flake).
 - Composite C8, more of it (2026-12-05):
   - A control the markup gives no name (an icon button) is named by Chromium's accessibility tree, one candidate at a time, at most 50 per capture. The node is marked `data-pb-from="name=ax-browser"` and the capture reports the `ax-browser` source.
   - The top layer (a modal dialog, an open popover, full screen) is marked `data-pb-top`, and `at()` puts it first in paint order.

@@ -211,7 +211,12 @@ export async function acquire(o: LockOptions): Promise<Held> {
       waited = true;
       recordEvent({ type: 'lock', key: o.key, status: 'waiting' });
     }
-    if (unreadableSince && Date.now() - unreadableSince > Math.min(5000, maxWait))
+    // An unreadable last entry is the reason when the wait runs out with it still unreadable
+    // (CI, 2026-12-05: on a slow machine the plain time-out came first and named no file).
+    if (
+      unreadableSince &&
+      (Date.now() - unreadableSince > Math.min(5000, maxWait) || Date.now() - start > maxWait)
+    )
       throw new PbError(
         'E_STATE',
         `the lock "${o.key}" cannot read its pool's last entry: ${join(dir, 'last')}`,
