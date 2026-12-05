@@ -98,6 +98,56 @@ WebDriver BiDi offers `browsingContext.locateNodes`, which accepts CSS, XPath, i
 
 So for Firefox and WebKit the realistic floor is today's script, moved into an isolated world where Playwright allows it. Playwright runs its own locator code in such a utility world, but its public `evaluate` runs in the main world. An isolated world hides our calls and globals from the page's JavaScript. It does not hide what the browser itself does: layout is forced either way.
 
+## Copying the page out: offline replay and an unfolded tall render (Dan, voice, 11:50)
+
+Dan asked whether we could go further: pull everything out of the page, then rebuild and render it on our side. That could be as far as a temporary mini server that replays the page's own scripts with the recorded REST calls mocked. It could also be one tall render with every hidden and scrolled part laid out flat. A second probe, `scripts/replay-probe.ts`, tried three ways in Chrome, Firefox and WebKit.
+
+The test app is served locally. It fetches 60 items from `/api/items`, renders them with script, and has:
+- a fixed header;
+- two tabs;
+- a search box;
+- a scroll box;
+- a date and random stamp;
+- text far below the fold.
+
+The test clicks the second tab and types into the box, as a test would. The context records a HAR. That happens at the network level, so nothing runs in the page.
+
+| | Chrome | Firefox | WebKit |
+| --- | --- | --- | --- |
+| **Replay**: server stopped, page reloaded from the HAR with its scripts | 60 items in 110 ms | 60 items in 214 ms | 60 items in 106 ms |
+| Replay keeps the clicked tab and the typed text | no | no | no |
+| Replay keeps the date and random stamp | no (new values) | no | no |
+| **Static copy**: the live DOM serialized, served with assets from the HAR, scripts off | 60 items, Notes tab still open | same | same |
+| Static copy keeps the typed text | no (`page.content()` does not carry input values) | no | no |
+| **Unfolded copy**: our own style sheet opens scroll boxes, shows hidden panels (dashed red) and stops the header being fixed | all 60 box rows, the hidden panel, and text below the fold in one picture (3,936 px) | same (4,061 px) | same (4,195 px) |
+| Full-page screenshot of the **live** page: events the page saw | `resize` 1, visual viewport `resize` 1 (raw `captureBeyondViewport`: `resize` 2, `ResizeObserver` 2) | none | none |
+
+What this shows:
+
+- **Replay ("mini server") works but only gives the page as it first loaded.** Everything the test did is lost, and clocks and random values change. To get the state back, the test's inputs would have to be replayed as well; that is rrweb's model. It also stays fragile wherever replay matching is strict. Playwright matches recorded calls by URL and method, and for POST the body too, so a request id or a signed token breaks the match. Sockets need their own mock. It suits diagnosis ("open this failed step's page again later, and poke at it") better than capture on every step.
+- **The static copy is the strong option, and it works the same in every browser.** It keeps the state the test reached. It never runs the page's scripts, so it cannot call the backend or change the app. Anything intrusive we want to do (measure, unfold, hit test, OCR) can be done in our copy, in our own context, while the live page is not touched.
+  - Gaps found: typed values are not in the serialized markup. They can be written into the copy from DOMSnapshot (Chromium) or Playwright's own value reads, which run in its utility world.
+  - Closed shadow roots are missing from `outerHTML`. They need DOMSnapshot or the newer `getHTML({ serializableShadowRoots })`, run in an isolated world.
+  - A canvas comes out blank. It can be replaced in the copy by a picture of its pixels.
+- **A tall picture of the live page is not free in Chrome.** Chrome's full-page screenshot changes the viewport for a moment, and the page sees a `resize` event, which can re-run layout code or close menus. Firefox and WebKit draw the full page without any event. Under `outside`, Chrome's tall picture should be taken from our copy, not the live page.
+- **The unfolded picture gives the "under the hood" level a picture of its own.** It shows hidden tabs, all rows of scroll boxes and content below the fold, each outlined, in one scrollable image.
+
+### Ideas this adds (not locked)
+
+1. **Capture from a copy ("shadow copy").** The composite is built in a copy of the page in a separate context with scripts off, never in the live page. Any browser can do this. On Chromium, DOMSnapshot already gives most of it from outside; the copy adds the unfolded picture and lets us run measuring code freely.
+2. **A self-check.** We compare a screenshot of the copy with a screenshot of the live viewport, which needs no page call. If they differ (fonts, media queries, missing assets, canvas), we mark the copy as unreliable for that step and fall back to the next allowed level.
+3. **Lazy copies.** A copy is only made when a step needs a level the live page cannot give from outside (such as the under-the-hood picture), and it is reused until the page changes. The change is seen from network events and DOM change events, both from outside.
+4. **Replay for later diagnosis.** We keep the HAR and the serialized DOM with a failed run. The Workbench could then open "the page as it was" offline, as a static copy, or as a replay with scripts on, so an agent can probe it without the live app or the backend.
+5. **Freezing time in the copy.** With scripts off, animations and timers stop, so pictures of the copy are the same every time. That helps picture comparisons.
+
+Sources for this section:
+- [Playwright: mock with HAR](https://playwright.dev/docs/mock) (strict matching by URL, method and POST body);
+- [rrweb guide](https://github.com/rrweb-io/rrweb/blob/main/guide.md) (record and replay as separate parts);
+- [Datadog session replay troubleshooting](https://docs.datadoghq.com/session_replay/troubleshooting/) (canvas and cross-origin limits of DOM replay);
+- [Mozilla bug 293834](https://bugzilla.mozilla.org/show_bug.cgi?id=293834) (saved pages lose typed form values);
+- [Mozilla bug 1744729](https://bugzilla.mozilla.org/show_bug.cgi?id=1744729) (saved pages lose shadow DOM);
+- [shinytest2 issue 367](https://www.github.com/rstudio/shinytest2/issues/367) (the full-page path in Chrome resizes the page).
+
 ## A proposal for the settings (not locked)
 
 One setting, inherited like every other, saying how far PlayBlocks may reach into the page:
@@ -144,11 +194,12 @@ The rule would stay the one we have: a setting is a setting on a block, inherite
 
 1. Should `outside` be the default for plain runs on Chromium, even though exact canvas text and "has appeared" then need a setting? Both could switch to `page` for one step on their own, with a note.
 2. Should masked screenshots move to our side now? That is the only place where PlayBlocks changes the page without being asked.
-3. Should PlayBlocks offer a patched Playwright option (rebrowser-style) for sites with anti-bot checks, or stay on stock Playwright and document the `Runtime.enable` signal?
+3. Should capture move to a static copy (idea 1 above), so the live page is never measured in any browser?
+4. Should PlayBlocks offer a patched Playwright option (rebrowser-style) for sites with anti-bot checks, or stay on stock Playwright and document the `Runtime.enable` signal?
 
 ## Sources
 
 - Chrome DevTools Protocol: [DOMSnapshot](https://chromedevtools.github.io/devtools-protocol/tot/DOMSnapshot), [definition](https://chromium.googlesource.com/devtools/devtools-frontend/+/HEAD/node_modules/devtools-protocol/pdl/domains/DOMSnapshot.pdl).
 - `Runtime.enable` as a detection signal: [Datadome](https://datadome.co/threat-research/how-browser-vendors-are-quietly-making-automation-harder-to-detect/), [Castle](https://blog.castle.io/why-a-classic-cdp-bot-detection-signal-suddenly-stopped-working-and-nobody-noticed/), [rebrowser](https://backiee.wasmer.app/https_rebrowser_net/blog/how-to-fix-runtime-enable-cdp-detection-of-puppeteer-playwright-and-other-automation-libraries-61740), [rebrowser-bot-detector](https://uithub.com/rebrowser/rebrowser-bot-detector).
 - WebDriver BiDi `browsingContext.locateNodes`: [MDN](https://developer.mozilla.org/docs/Web/WebDriver/Reference/BiDi/Modules/browsingContext/locateNodes), [Firefox accessibility locator](https://bugzilla.mozilla.org/show_bug.cgi?id=1885577), [WebKit](https://bugs.webkit.org/show_bug.cgi?id=288329).
-- The probe: `scripts/nonintrusive-probe.ts` (`node scripts/nonintrusive-probe.ts --big 2000`).
+- The probes: `scripts/nonintrusive-probe.ts` (`node scripts/nonintrusive-probe.ts --big 2000`) and `scripts/replay-probe.ts` (`node scripts/replay-probe.ts chromium firefox webkit`).
