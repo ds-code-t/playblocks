@@ -1,12 +1,19 @@
+/* Graphite and amber, the Workbench's look (Dan, 2026-12-04 14:24: one finished application). */
 :root {
-  --ink: #1d2433;
-  --muted: #69738a;
-  --line: #e3e6ec;
-  --bg: #f7f8fa;
-  --ok: #1f8a4c;
-  --bad: #c0392b;
-  --warn: #b7791f;
-  --accent: #2f5bd3;
+  color-scheme: dark;
+  --ink: #e8ebf1;
+  --muted: #929bad;
+  --line: #2f3746;
+  --bg: #11141a;
+  --surface: #171b23;
+  --raised: #212733;
+  --raised-2: #2a3140;
+  --ok: #4cc38a;
+  --bad: #ff6b6b;
+  --warn: #f5a524;
+  --accent: #f5a524;
+  --accent-ink: #1b1303;
+  --link: #3fb6a8;
 }
 * {
   box-sizing: border-box;
@@ -26,7 +33,7 @@ header {
   align-items: center;
   gap: 1rem;
   padding: 0.7rem 1.2rem;
-  background: #fff;
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 h1 {
@@ -41,15 +48,15 @@ nav {
 }
 .tab {
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--surface);
   padding: 0.35rem 0.8rem;
   border-radius: 6px;
   cursor: pointer;
 }
 .tab.on {
-  background: var(--ink);
-  color: #fff;
-  border-color: var(--ink);
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
 }
 .muted {
   color: var(--muted);
@@ -60,7 +67,7 @@ nav {
   flex-wrap: wrap;
   gap: 0.5rem 0.9rem;
   padding: 0.7rem 1.2rem;
-  background: #fff;
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 #filters label {
@@ -98,7 +105,7 @@ main {
 table {
   width: 100%;
   border-collapse: collapse;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
 }
 th,
@@ -118,7 +125,7 @@ tbody tr {
 }
 tbody tr:hover,
 tbody tr.sel {
-  background: #eef2fb;
+  background: var(--raised-2);
 }
 .st {
   display: inline-block;
@@ -127,27 +134,27 @@ tbody tr.sel {
   font-size: 0.8rem;
 }
 .st.passed {
-  background: #dcf3e5;
+  background: rgb(76 195 138 / 15%);
   color: var(--ok);
 }
 .st.failed,
 .st.timedOut,
 .st.interrupted {
-  background: #fbe1de;
+  background: rgb(255 107 107 / 15%);
   color: var(--bad);
 }
 .st.skipped {
-  background: #eceff4;
+  background: var(--raised);
   color: var(--muted);
 }
 .st.running {
-  background: #fff1d6;
+  background: rgb(245 165 36 / 15%);
   color: var(--warn);
 }
 aside {
   width: 30rem;
   max-width: 45vw;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   padding: 0.8rem 1rem;
   align-self: start;
@@ -173,7 +180,7 @@ aside ul {
 }
 aside pre {
   white-space: pre-wrap;
-  background: #fff5f4;
+  background: rgb(255 107 107 / 8%);
   padding: 0.5rem;
   border-radius: 5px;
   margin: 0.3rem 0;
@@ -188,7 +195,7 @@ aside pre {
   flex: 1;
 }
 #timeline {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   position: relative;
   height: 60vh;
@@ -229,7 +236,7 @@ aside pre {
   cursor: pointer;
 }
 .launch-head {
-  background: #f4f6fa;
+  background: var(--raised);
   font-weight: 600;
   font-size: 0.8rem;
 }
@@ -237,7 +244,7 @@ aside pre {
   position: absolute;
   top: 0.35rem;
   height: 0.4rem;
-  background: #c9d3ea;
+  background: #4a5468;
   border-radius: 3px;
 }
 .lcounts {
@@ -276,7 +283,7 @@ aside pre {
 }
 #live.on {
   background: var(--ok);
-  color: #fff;
+  color: var(--accent-ink);
 }
 .hint {
   margin: 0 0 0.3rem;
@@ -299,7 +306,7 @@ li.bad {
   color: var(--bad);
 }
 .lane:hover {
-  background: #f1f4fb;
+  background: var(--raised);
 }
 .lane .name {
   padding: 0 0.6rem;
@@ -317,17 +324,17 @@ li.bad {
   top: 0.15rem;
   height: 0.8rem;
   border-radius: 3px;
-  background: #c9d3ea;
+  background: #4a5468;
 }
 .bar.passed {
-  background: #8fd0a9;
+  background: #3f9e6f;
 }
 .bar.failed,
 .bar.timedOut {
-  background: #ec9b92;
+  background: #c9564f;
 }
 .bar.running {
-  background: #f3cf82;
+  background: #c98a1d;
 }
 .mark {
   position: absolute;
@@ -339,10 +346,10 @@ li.bad {
   background: var(--accent);
 }
 .mark.log {
-  background: #9aa3b5;
+  background: #7b8499;
 }
 .mark.step {
-  background: #d7dbe4;
+  background: #5a6478;
   width: 1px;
 }
 .mark.error {
@@ -358,7 +365,7 @@ li.bad {
   pointer-events: none;
 }
 #events {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   margin-top: 0.5rem;
   padding: 0.5rem 1.6rem;
@@ -372,7 +379,7 @@ li.bad {
   padding: 12px 16px;
 }
 .service {
-  border: 1px solid #ccc3;
+  border: 1px solid #fff3;
   border-radius: 6px;
   padding: 8px 12px;
   margin: 0 0 10px;
@@ -389,20 +396,20 @@ li.bad {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #999;
+  background: #6b7385;
   margin-right: 2px;
 }
 .dot.ok {
-  background: #2e9e5b;
+  background: var(--ok);
 }
 .dot.bad {
-  background: #d64545;
+  background: var(--bad);
 }
 p.ok {
-  color: #2e9e5b;
+  color: var(--ok);
 }
 p.bad {
-  color: #d64545;
+  color: var(--bad);
 }
 
 /* The Trials page (Phase 63). */
@@ -415,4 +422,62 @@ table.trials td {
   text-align: left;
   padding: 4px 8px;
   border-bottom: 1px solid var(--line, #2a3140);
+}
+
+a {
+  color: var(--link);
+}
+input,
+select,
+button {
+  background: var(--raised);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+/* The timeline follows what is picked: the item, what it links to, the rest dimmed. */
+.lane.sel {
+  background: rgb(245 165 36 / 14%);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.lane.linked {
+  background: rgb(63 182 168 / 12%);
+  box-shadow: inset 3px 0 0 var(--link);
+}
+#tl-inner.picking .lane:not(.sel, .linked, .step-row) {
+  opacity: 0.45;
+}
+.lane.step-row .name {
+  padding-left: 1.6rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.lane.step-row .bar {
+  height: 0.55rem;
+  top: 0.3rem;
+}
+.lane .why {
+  font-size: 0.7rem;
+  color: var(--link);
+  margin-left: 0.4rem;
+}
+.links a {
+  margin-right: 0.5rem;
+}
+/* In the timeline the details open as a panel along the bottom. */
+main.timeline-on {
+  grid-template-columns: 1fr;
+}
+main.timeline-on aside#detail {
+  position: sticky;
+  bottom: 0;
+  width: auto;
+  max-width: none;
+  max-height: 40vh;
+  overflow: auto;
+  border-top: 2px solid var(--accent);
+  box-shadow: 0 -6px 24px rgb(0 0 0 / 35%);
+}
+.copy {
+  cursor: copy;
 }

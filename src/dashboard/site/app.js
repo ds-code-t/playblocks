@@ -16,6 +16,8 @@
       ? params.get('view')
       : 'list',
     selected: null,
+    /** What is picked on the timeline: { run, step } or { entity }. */
+    pick: null,
     runs: [],
     cursor: 1000,
     timer: 0,
@@ -114,118 +116,20 @@
     );
   }
 
-  // The search box also reads the one-line search of `dashboard query` (Phase 64 polish):
-  // status:failed tag:@smoke entity:account=ACC-1 error:"card declined" since:2d -status:passed.
-  const KEYS = {
-    status: 'status',
-    tag: 'tag',
-    entity: 'entity',
-    error: 'error',
-    launch: 'launch',
-    commit: 'commit',
-    run: 'run',
-    scope: 'scope',
-    test: 'text',
-    since: 'since',
-  };
-  function search(text) {
-    const set = {};
-    const not = {};
-    const words = [];
-    for (const m of text.matchAll(/(-?)([a-z]+):("([^"]*)"|\S+)|(\S+)/gi)) {
-      const k = m[2] && KEYS[m[2].toLowerCase()];
-      if (k) (m[1] ? not : set)[k] = m[4] ?? m[3];
-      else words.push(m[0]);
-    }
-    return { set, not, text: words.join(' ') };
-  }
-
+  // The search box reads the one-line search of `dashboard query`, from the one search module
+  // (search.js, shared with Node): status:failed tag:@smoke entity:account=ACC-1 log:"retry"
+  // version:playwright=1.56 since:2d -status:passed. The filter boxes are the same keys.
   function filters() {
     const f = {};
     for (const k of FILTERS) f[k] = $(`#f-${k}`).value.trim();
-    const s = search(f.text);
-    f.text = [s.set.text, s.text].filter(Boolean).join(' ');
-    for (const [k, v] of Object.entries(s.set)) if (k !== 'text' && !f[k]) f[k] = v;
-    f.not = s.not;
-    return f;
+    const s = PbSearch.parseSearch(f.text);
+    const set = { ...s.set };
+    for (const k of FILTERS) if (k !== 'text' && f[k] && !set[k]) set[k] = f[k];
+    return { ...f, set, not: s.not };
   }
 
   function where(f) {
-    const w = [];
-    const a = [];
-    if (f.text) {
-      w.push('(r.title LIKE ? OR r.file LIKE ? OR r.title_path LIKE ?)');
-      a.push(`%${f.text}%`, `%${f.text}%`, `%${f.text}%`);
-    }
-    if (f.since) {
-      const m = /^(\d+(?:\.\d+)?)([mhdw])$/i.exec(f.since);
-      if (m) {
-        w.push('r.start_ms >= ?');
-        a.push(
-          Date.now() - Number(m[1]) * { m: 60e3, h: 3600e3, d: 86400e3, w: 604800e3 }[m[2].toLowerCase()],
-        );
-      }
-    }
-    const NOT = {
-      text: ['r.title NOT LIKE ?', (v) => `%${v}%`],
-      tag: ['r.id NOT IN (SELECT run FROM tags WHERE tag = ?)', (v) => v],
-      error: ['r.id NOT IN (SELECT run FROM errors WHERE msg LIKE ?)', (v) => `%${v}%`],
-      entity: ['r.id NOT IN (SELECT run FROM entities WHERE entity_id = ?)', (v) => v.split('=').pop()],
-    };
-    for (const [k, v] of Object.entries(f.not || {})) {
-      if (k === 'status' && v === 'failed') {
-        w.push("r.status NOT IN ('failed','timedOut','interrupted')");
-      } else if (k === 'status') {
-        w.push('r.status != ?');
-        a.push(v);
-      } else if (NOT[k]) {
-        w.push(NOT[k][0]);
-        a.push(NOT[k][1](v));
-      }
-    }
-    if (f.status === 'failed') w.push("r.status IN ('failed','timedOut','interrupted')");
-    else if (f.status) {
-      w.push('r.status = ?');
-      a.push(f.status);
-    }
-    if (f.tag) {
-      w.push('r.id IN (SELECT run FROM tags WHERE tag = ?)');
-      a.push(f.tag);
-    }
-    if (f.entity) {
-      const [k, id] = f.entity.includes('=') ? f.entity.split('=') : ['', f.entity];
-      w.push(
-        k
-          ? 'r.id IN (SELECT run FROM entities WHERE kind = ? AND entity_id = ?)'
-          : 'r.id IN (SELECT run FROM entities WHERE entity_id = ?)',
-      );
-      a.push(...(k ? [k.trim(), id.trim()] : [id.trim()]));
-    }
-    if (f.scope || f.error) {
-      w.push("r.id IN (SELECT run FROM errors WHERE (? = '' OR scope = ?) AND msg LIKE ?)");
-      a.push(f.scope, f.scope, `%${f.error}%`);
-    }
-    if (f.launch) {
-      w.push('r.launch = ?');
-      a.push(f.launch);
-    }
-    if (f.commit) {
-      w.push('r.launch IN (SELECT id FROM launches WHERE commit_sha = ?)');
-      a.push(f.commit);
-    }
-    if (f.run) {
-      w.push('r.id LIKE ?');
-      a.push(`%${f.run}%`);
-    }
-    if (f.from) {
-      w.push('r.start_ms >= ?');
-      a.push(Date.parse(f.from));
-    }
-    if (f.to) {
-      w.push('r.start_ms <= ?');
-      a.push(Date.parse(f.to));
-    }
-    return { sql: w.length ? `WHERE ${w.join(' AND ')}` : '', args: a };
+    return PbSearch.where({ set: f.set, not: f.not });
   }
 
   function select() {
@@ -319,6 +223,26 @@
 
   // ---------- run details: Features, Data, Artifacts, Commit ----------
 
+  // A run named elsewhere (its parent, what it reruns) is a link when the index has it.
+  function runLink(id, st) {
+    const there = q('SELECT status FROM runs WHERE id = ?', [id])[0];
+    return there
+      ? html`<a href="#" data-run=${id} data-go="1">${id}</a>${st || there.status ? html` ${status(st || there.status)}` : nothing} `
+      : html`<span title="not in this index">${id}</span> `;
+  }
+  // The versions a run used (Dan, 2026-12-04 14:00): to see when an error started, after an upgrade.
+  function versionLine(l, appv) {
+    const tools = [
+      ['Node', l.node_v],
+      ['Playwright', l.playwright_v],
+      ['PlayBlocks', l.playblocks_v],
+    ].filter(([, v]) => v);
+    if (!tools.length && !appv.length) return nothing;
+    const v = (who, ver) =>
+      html`<a href="#" class="chip" data-version=${`${who.toLowerCase()}=${ver}`} title="Runs with this version">${who} ${ver}</a> `;
+    return html`<p class="versions">${tools.map(([w, x]) => v(w, x))}${appv.map((a) => v(a.app, a.version))}</p>`;
+  }
+
   function renderDetail() {
     const box = $('#detail');
     const r =
@@ -336,6 +260,11 @@
     const calls = q('SELECT * FROM calls WHERE run = ? ORDER BY at', [r.id]);
     const files = q('SELECT * FROM attachments WHERE run = ? ORDER BY idx', [r.id]);
     const launch = q('SELECT * FROM launches WHERE id = ?', [r.launch])[0] || {};
+    const appv = q('SELECT app, version FROM appversions WHERE run = ? ORDER BY at', [r.id]);
+    const kids = q('SELECT id, status FROM runs WHERE rerun_of = ? OR parent = ? ORDER BY start_ms', [
+      r.id,
+      r.id,
+    ]);
     const local = r._src === 'index.db';
     const url = (f) => `records/${r.id.split('/').map(encodeURIComponent).join('/')}/${f}`;
     const shots = files.filter((a) => a.file && String(a.type).startsWith('image/') && local);
@@ -391,7 +320,11 @@ ${e.msg}</pre>`,
           .map(
             (a) =>
               html`<li>${a.file && local ? html`<a href=${url(a.file)} target="_blank">${a.name}</a>` : a.name} <span class="muted">${a.type}</span></li>`,
-          )}${r.trace ? html`<li>Trace: <code>npx playwright show-trace ${r.trace}</code></li>` : nothing}</ul>
+          )}${
+          r.trace
+            ? html`<li>Trace: <button type="button" data-trace=${r.trace} data-trace-run=${r.id}>Open the trace</button> <code class="copy" title="Click to copy" data-copy=${`npx playwright show-trace ${r.trace}`}>npx playwright show-trace ${r.trace}</code></li>`
+            : nothing
+        }</ul>
         ${!files.length && !r.trace ? html`<p class="muted">none</p>` : nothing}
       </section>
       <section data-group="commit"><h3>Commit</h3>
@@ -400,8 +333,11 @@ ${e.msg}</pre>`,
             ? html`<code>${launch.commit_sha.slice(0, 10)}</code> on ${launch.branch || '?'}${launch.dirty ? ' (with uncommitted changes)' : ''}`
             : html`<span class="muted">no commit recorded</span>`
         }</p>
-        <p class="muted">Launch <a href="#" data-launch=${r.launch}>${r.launch}</a><br>Record ${r.id}${r.parent ? html`<br>Branched from ${r.parent}` : nothing}${
-          r.rerun_of ? html`<br>Rerun of ${r.rerun_of}` : nothing
+        ${versionLine(launch, appv)}
+        <p class="muted links">Launch <a href="#" data-launch=${r.launch}>${r.launch}</a><br>Record ${r.id}${
+          r.parent ? html`<br>Branched from ${runLink(r.parent)}` : nothing
+        }${r.rerun_of ? html`<br>Rerun of ${runLink(r.rerun_of)}` : nothing}${
+          kids.length ? html`<br>Reruns and branches: ${kids.map((k) => runLink(k.id, k.status))}` : nothing
         }</p>
       </section>`,
       box,
@@ -438,6 +374,37 @@ ${e.msg}</pre>`,
     state.liveTimer = setInterval(tick, 1000);
   }
 
+  // What a picked item links to (Dan, 2026-12-04 14:25): a run's parent, reruns and branches, and
+  // the runs that touched the same entities; an entity's runs. Each with why it is linked.
+  function linksOf(pick) {
+    const out = new Map();
+    if (!pick) return out;
+    if (pick.entity) {
+      const [k, id] = pick.entity.includes('=') ? pick.entity.split('=') : ['', pick.entity];
+      for (const x of q(
+        k
+          ? 'SELECT DISTINCT run FROM entities WHERE kind = ? AND entity_id = ?'
+          : 'SELECT DISTINCT run FROM entities WHERE entity_id = ?',
+        k ? [k, id] : [id],
+      ))
+        out.set(x.run, pick.entity);
+      return out;
+    }
+    const r = q('SELECT id, parent, rerun_of FROM runs WHERE id = ?', [pick.run])[0];
+    if (!r) return out;
+    if (r.parent) out.set(r.parent, 'parent');
+    if (r.rerun_of) out.set(r.rerun_of, 'rerun of');
+    for (const k of q('SELECT id FROM runs WHERE rerun_of = ? OR parent = ?', [r.id, r.id]))
+      out.set(k.id, 'rerun');
+    for (const e of q(
+      `SELECT DISTINCT o.run, o.kind || '=' || o.entity_id AS label FROM entities m JOIN entities o
+         ON o.kind = m.kind AND o.entity_id = m.entity_id AND o.run != m.run WHERE m.run = ?`,
+      [r.id],
+    ))
+      if (!out.has(e.run)) out.set(e.run, e.label);
+    return out;
+  }
+
   function renderTimeline() {
     const sc = scaleNow();
     const pct = (t) => `${(Math.min(1.02, Math.max(-0.02, sc.x(t))) * 100).toFixed(3)}%`;
@@ -451,17 +418,27 @@ ${e.msg}</pre>`,
       else if (r.ok) passed++;
       else failed++;
     }
-    // Rows: a header per launch, then its runs.
+    // Rows: a header per launch, then its runs; the picked run opens into its steps (the tree:
+    // launch, test, steps), each bar as wide as the time it took.
+    const linked = linksOf(state.pick);
+    const open = state.pick?.run;
     const rows = [];
     for (const g of pbTimeline.launchGroups(runs)) {
       rows.push({ g });
-      for (const r of g.runs) rows.push({ r });
+      for (const r of g.runs) {
+        rows.push({ r });
+        if (r.id === open)
+          for (const st of q('SELECT idx, path, start_ms, ms, ok FROM steps WHERE run = ? ORDER BY idx', [
+            r.id,
+          ]))
+            rows.push({ step: st, r });
+      }
     }
     const box = $('#timeline');
     const { from, to } = pbTimeline.visibleRows(box.scrollTop, box.clientHeight || 400, LANE, rows.length);
     const ids = rows
       .slice(from, to)
-      .filter((x) => x.r)
+      .filter((x) => x.r && !x.step)
       .map((x) => x.r.id);
     const marks = [];
     const add = (on, sql) => {
@@ -487,11 +464,19 @@ ${e.msg}</pre>`,
           <span class="track"><span class="lspan" style=${styleMap({ left: pct(g.start), width: `calc(${pct(g.end)} - ${pct(g.start)})` })}></span>
           <span class="lcounts">${g.passed} passed · ${g.failed} failed${g.skipped ? ` · ${g.skipped} skipped` : ''} · ${span(g.end - g.start)}</span></span></div>`;
       }
+      if (row.step) {
+        const st = row.step;
+        const picked = state.pick?.step === String(st.idx);
+        return html`<div class="lane step-row ${picked ? 'sel' : ''}" style=${styleMap({ top })} data-run=${row.r.id} data-step=${String(st.idx)} title=${`${st.path} · ${time(st.ms)}`}><span class="name">${st.path}</span>
+          <span class="track"><span class="bar ${st.ok ? 'passed' : 'failed'}" style=${styleMap({ left: pct(st.start_ms), width: `max(2px, calc(${pct(st.start_ms + st.ms)} - ${pct(st.start_ms)}))` })}></span></span></div>`;
+      }
       const r = row.r;
+      const why = linked.get(r.id);
+      const cls = r.id === open ? 'sel' : why ? 'linked' : '';
       const finished = r.start_ms + r.ms <= now;
       const st = finished ? r.status : 'running';
       const end = Math.min(r.start_ms + r.ms, now);
-      return html`<div class="lane" style=${styleMap({ top })} data-run=${r.id}><span class="name">${r.title}</span>
+      return html`<div class="lane ${cls}" style=${styleMap({ top })} data-run=${r.id}><span class="name">${r.title}${why ? html`<span class="why">${why}</span>` : nothing}</span>
         <span class="track"><span class="bar ${st}" style=${styleMap({ left: pct(r.start_ms), width: `calc(${pct(end)} - ${pct(r.start_ms)})` })}></span>${marks
           .filter((x) => x.run === r.id)
           .map(
@@ -504,6 +489,7 @@ ${e.msg}</pre>`,
         }</span></div>`;
     });
     $('#tl-inner').style.height = `${rows.length * LANE}px`;
+    $('#tl-inner').classList.toggle('picking', !!state.pick);
     draw(html`${view}`, $('#tl-inner'));
     $('#tl-now').style.left = `calc(14rem + (100% - 14rem) * ${state.cursor / 1000})`;
     // Axis ticks.
@@ -553,6 +539,7 @@ ${e.msg}</pre>`,
   }
 
   function render() {
+    document.querySelector('main').classList.toggle('timeline-on', state.view === 'timeline');
     $('#list-view').hidden = state.view !== 'list';
     $('#timeline-view').hidden = state.view !== 'timeline';
     $('#services-view').hidden = state.view !== 'services';
@@ -631,7 +618,47 @@ ${e.msg}</pre>`,
       refresh();
     },
   };
-  document.addEventListener('click', (e) => {
+  document.addEventListener('click', async (e) => {
+    const ver = e.target.closest('[data-version]');
+    if (ver) {
+      e.preventDefault();
+      $('#f-text').value = `version:${ver.dataset.version}`;
+      refresh();
+      return;
+    }
+    const cp = e.target.closest('[data-copy]');
+    if (cp) {
+      try {
+        await navigator.clipboard.writeText(cp.dataset.copy);
+        message('Copied.');
+      } catch {
+        message(cp.dataset.copy);
+      }
+      return;
+    }
+    // A trace opens directly when the hub serves the dashboard; elsewhere (GitHub Pages) the
+    // command is copied to run by hand.
+    const tr = e.target.closest('[data-trace]');
+    if (tr) {
+      const cmd = `npx playwright show-trace ${tr.dataset.trace}`;
+      try {
+        const res = await fetch('open-trace', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ trace: tr.dataset.trace, run: tr.dataset.traceRun }),
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        message('Opening the trace…');
+      } catch {
+        try {
+          await navigator.clipboard.writeText(cmd);
+          message(`Nothing here can open it. Copied: ${cmd}`);
+        } catch {
+          message(`Run: ${cmd}`);
+        }
+      }
+      return;
+    }
     const lh = e.target.closest('[data-launch]');
     if (lh) {
       e.preventDefault();
@@ -641,6 +668,13 @@ ${e.msg}</pre>`,
       return;
     }
     const ent = e.target.closest('[data-entity]');
+    // On the timeline an entity is picked: the runs that touched it light up.
+    if (ent && state.view === 'timeline') {
+      e.preventDefault();
+      state.pick = { entity: ent.dataset.entity };
+      render();
+      return;
+    }
     // Inside the Entities page a chip opens that entity instead of filtering the list.
     if (ent && !ent.closest('#entities-view')) {
       e.preventDefault();
@@ -648,9 +682,31 @@ ${e.msg}</pre>`,
       refresh();
       return;
     }
+    const step = e.target.closest('[data-step]');
+    if (step) {
+      state.pick = { run: step.dataset.run, step: step.dataset.step };
+      state.selected = step.dataset.run;
+      render();
+      return;
+    }
     const row = e.target.closest('[data-run]');
     if (row) {
+      if (row.dataset.go) e.preventDefault();
       state.selected = row.dataset.run;
+      // Picking (the links lit up, the steps opened) is the timeline's; the list just selects.
+      state.pick = state.view === 'timeline' ? { run: row.dataset.run } : null;
+      // A linked run outside the current search is still shown.
+      if (row.dataset.go && !state.runs.some((r) => r.id === row.dataset.run)) {
+        $('#f-run').value = row.dataset.run;
+        refresh();
+        return;
+      }
+      render();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && state.pick) {
+      state.pick = null;
       render();
     }
   });

@@ -2,7 +2,10 @@
 // under /dashboard/ with the hub's token, rebuilt as records arrive, and announced on the
 // hub's event stream (topic "records"), so open dashboards reload without polling.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { join } from 'node:path';
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { updateIndex } from './indexer.ts';
 import { writeServicesJson } from './services.ts';
 import { writeTrialsJson } from './trials.ts';
@@ -16,7 +19,26 @@ export interface DashboardMountOptions {
   publish: (type: string, data: Record<string, unknown>) => void;
   /** How often to look for new records once the dashboard has been opened (ms). */
   every?: number;
+  /** Open a trace file in Playwright's trace viewer (tests replace it). */
+  openTrace?: (file: string) => void;
 }
+
+/** Playwright's own trace viewer, on this machine, without waiting for it. */
+export function showTrace(file: string): void {
+  const cli = createRequire(import.meta.url).resolve('@playwright/test/cli');
+  spawn(process.execPath, [cli, 'show-trace', file], { detached: true, stdio: 'ignore' }).unref();
+}
+
+const readBody = (req: IncomingMessage) =>
+  new Promise<string>((ok, bad) => {
+    let b = '';
+    req.on('data', (c) => {
+      b += c;
+      if (b.length > 10_000) bad(new Error('too big'));
+    });
+    req.on('end', () => ok(b));
+    req.on('error', bad);
+  });
 
 /** A hub mount (the shape of agent's Mount) serving the dashboard under /dashboard/. */
 export function dashboardMount(o: DashboardMountOptions) {
@@ -49,6 +71,31 @@ export function dashboardMount(o: DashboardMountOptions) {
   return {
     prefix: '/dashboard/',
     async handle(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+      // A run's trace opens directly when the hub serves the dashboard (Dan, 2026-12-04 14:24).
+      // A record keeps its trace's path from the record's folder; only a .zip inside the project
+      // (the results folder's parent) is opened.
+      if (req.method === 'POST' && url.pathname === '/dashboard/open-trace') {
+        try {
+          const { trace, run } = JSON.parse(await readBody(req)) as { trace?: string; run?: string };
+          const file = resolve(o.resultsDir, String(run ?? ''), String(trace ?? ''));
+          const rel = relative(dirname(resolve(o.resultsDir)), file);
+          if (
+            !trace ||
+            !/\.zip$/i.test(file) ||
+            rel.startsWith('..') ||
+            isAbsolute(rel) ||
+            !existsSync(file)
+          ) {
+            res.writeHead(404, { 'content-type': 'application/json' }).end('{"error":"no such trace"}');
+            return true;
+          }
+          (o.openTrace ?? showTrace)(file);
+          res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}');
+        } catch {
+          res.writeHead(400).end();
+        }
+        return true;
+      }
       if (req.method !== 'GET' && req.method !== 'HEAD') return false;
       // The Trials page reads the trials as they are now (a trial stops without any new record).
       if (url.pathname === '/dashboard/trials.json') {

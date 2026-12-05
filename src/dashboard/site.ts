@@ -13,6 +13,7 @@ export const SITE_DIR = join(dirname(import.meta.filename), 'site');
 const SITE_FILES = [
   'index.html',
   'timeline.js',
+  'search.js',
   'app.js',
   'services.js',
   'trials.js',

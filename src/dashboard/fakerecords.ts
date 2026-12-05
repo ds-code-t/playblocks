@@ -21,8 +21,12 @@ export function writeLaunch(
     error?: [string, string];
     tag?: string;
     ms?: number;
+    /** The app's own version, as read when the test opened it. */
+    appVersion?: [string, string];
+    log?: string;
   }[],
   commit = 'abc1234def',
+  versions: Record<string, string> = { node: '22' },
 ) {
   const dir = join(results, id);
   mkdirSync(dir, { recursive: true });
@@ -94,7 +98,7 @@ export function writeLaunch(
             : []),
           ...(r.also ?? []).map(([kind, id]) => ({ kind, id, use: 'mention', step: 'open', at: t + 60 })),
         ],
-        logs: [{ at: t + 20, msg: 'hello', step: 'open' }],
+        logs: [{ at: t + 20, msg: r.log ?? 'hello', step: 'open' }],
         events: [
           {
             type: 'call',
@@ -106,6 +110,17 @@ export function writeLaunch(
             at: t + 30,
             step: 'open',
           },
+          ...(r.appVersion
+            ? [
+                {
+                  type: 'appVersion',
+                  app: r.appVersion[0],
+                  version: r.appVersion[1],
+                  at: t + 40,
+                  step: 'open',
+                },
+              ]
+            : []),
         ],
         attachments:
           r.status === 'passed'
@@ -128,7 +143,7 @@ export function writeLaunch(
       cwd: results,
       argv: [],
       git: { commit, branch: 'main', dirty: false, root: results },
-      versions: { node: '22' },
+      versions,
       config: {},
       counts: {
         passed: runs.filter((r) => r.status === 'passed').length,

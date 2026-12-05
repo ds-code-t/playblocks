@@ -5,11 +5,13 @@ import { dirname, join } from 'node:path';
 import { type Description, formatDescription } from '../describe/index.ts';
 import { listLaunches, listRecords } from '../record-tools/index.ts';
 
-export const SCHEMA_VERSION = '3';
+export const SCHEMA_VERSION = '4';
 
 export const SCHEMA = `
 CREATE TABLE launches (id TEXT PRIMARY KEY, started_at TEXT, ended_at TEXT, status TEXT, commit_sha TEXT, branch TEXT, dirty INTEGER,
-  passed INTEGER, failed INTEGER, skipped INTEGER, flaky INTEGER, rerun_of TEXT, source TEXT);
+  passed INTEGER, failed INTEGER, skipped INTEGER, flaky INTEGER, rerun_of TEXT, source TEXT,
+  node_v TEXT, playwright_v TEXT, playblocks_v TEXT);
+CREATE TABLE appversions (run TEXT, app TEXT, version TEXT, at INTEGER, step TEXT);
 CREATE TABLE runs (id TEXT PRIMARY KEY, launch TEXT, test_id TEXT, title TEXT, title_path TEXT, file TEXT, line INTEGER, project TEXT,
   status TEXT, ok INTEGER, retry INTEGER, started_at TEXT, start_ms INTEGER, ms INTEGER, parent TEXT, rerun_of TEXT, trace TEXT,
   commit_sha TEXT);
@@ -37,6 +39,7 @@ CREATE INDEX targets_name ON targets(name);
 
 const CHILD_TABLES = [
   'steps',
+  'appversions',
   'entities',
   'errors',
   'logs',
@@ -97,7 +100,7 @@ function insertLaunch(
   const ins = (table: string, n: number) =>
     db.prepare(`INSERT INTO ${table} VALUES (${Array(n).fill('?').join(',')})`);
   const nul = (v: unknown) => (v === undefined ? null : v);
-  ins('launches', 13).run(
+  ins('launches', 16).run(
     l.id,
     l.startedAt,
     nul(l.endedAt),
@@ -111,6 +114,10 @@ function insertLaunch(
     l.counts?.flaky ?? 0,
     nul(l.rerunOf),
     source,
+    // Versions (Dan, voice, 2026-12-04 14:00): so the dashboard can show when an error started.
+    nul(l.versions?.node),
+    nul(l.versions?.playwright),
+    nul(l.versions?.playblocks),
   );
   const R = ins('runs', 18);
   const S = ins('steps', 14);
@@ -122,6 +129,7 @@ function insertLaunch(
   const T = ins('tags', 2);
   const P = ins('targets', 7);
   const M2 = ins('stepmeta', 6);
+  const V = ins('appversions', 5);
   let entities = 0;
   let errors = 0;
   const runs = listRecords(resultsDir, l.id).filter((r) => r.launch === l.id);
@@ -184,6 +192,10 @@ function insertLaunch(
           nul(ev.kind),
           JSON.stringify(ev.tags ?? []),
         );
+        continue;
+      }
+      if (ev.type === 'appVersion') {
+        V.run(r.id, String(ev.app), String(ev.version), nul(ev.at), nul(ev.step));
         continue;
       }
       if (ev.type !== 'call') continue;

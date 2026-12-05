@@ -100,6 +100,7 @@ import { noteFailingElement, recordPage } from './recording.ts';
 import { syncAudit } from './auditblock.ts';
 import { namedSelectors } from '../select/index.ts';
 import { appFlow, appsNamedIn, appValues, prepareApp } from './appfolders.ts';
+import { noteAppVersion } from './appversion.ts';
 import { isPathRef, loadFlows, pathTarget, runTestByPath } from './flows.ts';
 import {
   type App,
@@ -2668,6 +2669,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       }
       const p = placeOf(a.place, text(a.value), ctx);
       await page.goto(p.url);
+      if (a.place === 'app') await noteAppVersion(text(a.value), { ...p.def, url: p.url }, page, ctx.ti);
       return;
     }
     case 'login': {
@@ -2680,6 +2682,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         const v = appValues(name);
         if (typeof v.url === 'string' && page) await page.goto(String(resolve(v.url)));
         await own({ ...v });
+        await noteAppVersion(name, v, page, ctx.ti);
         return;
       }
       const app = a.place ? placeOf('app', name, ctx) : { url: name, def: {} as Record<string, unknown> };
@@ -2696,6 +2699,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       }
       if (login.check && !(await testPlan(parseSentence(login.check).actions, ctx, 5000, true)))
         throw new PbError('E_STATE', `logged in to "${name}", but the check "${login.check}" is still false`);
+      await noteAppVersion(name, { ...app.def, url: app.url }, page, ctx.ti);
       return;
     }
     case 'call': {

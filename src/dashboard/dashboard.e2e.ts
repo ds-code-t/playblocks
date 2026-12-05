@@ -269,3 +269,60 @@ test('linked run details, launch lanes, event toggles, zoom, pan, range select, 
   await page.check('#log');
   assert.ok((await axis()).length === 6);
 });
+
+test('the timeline follows what is picked: links lit, steps opened, versions searchable, details along the bottom', async (t) => {
+  const base = tempDir(t, 'pb-dash-pick-');
+  const local = join(base, 'local');
+  const t0 = Date.UTC(2026, 11, 2, 10);
+  writeLaunch(
+    local,
+    '20261202-100000-aaaa',
+    t0,
+    [
+      {
+        title: 'open account',
+        status: 'passed',
+        entity: ['account', 'ACC-9'],
+        appVersion: ['Portal', '2.4.1'],
+      },
+      { title: 'close account', status: 'failed', entity: ['account', 'ACC-9'], error: ['entity', 'closed'] },
+      { title: 'browse', status: 'passed' },
+    ],
+    'abc1234def',
+    { node: '24.1.0', playwright: '1.56.1', playblocks: '0.0.0' },
+  );
+  const site = join(base, 'site');
+  await buildSite(local, site);
+  const a = await listen(site);
+  t.after(() => a.close());
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(`${a.url}?view=timeline`);
+  await page.waitForSelector('body[data-ready]');
+  assert.equal(await page.locator('#timeline .lane').count(), 3);
+  await page.locator('#timeline .lane', { hasText: 'open account' }).click();
+  // The picked run opens into its two steps; the run sharing its account is linked, with why.
+  assert.equal(await page.locator('#timeline .lane.step-row').count(), 2);
+  assert.equal(
+    await page
+      .locator('#timeline .lane.sel:not(.step-row)')
+      .innerText()
+      .then((s) => s.includes('open account')),
+    true,
+  );
+  assert.match(await page.locator('#timeline .lane.linked').innerText(), /close account\s*account=ACC-9/);
+  assert.ok(await page.locator('main.timeline-on #detail').isVisible());
+  // Versions are links to the runs that used them.
+  assert.match(await page.locator('#detail .versions').innerText(), /Playwright 1\.56\.1.*Portal 2\.4\.1/s);
+  await page.press('body', 'Escape');
+  assert.equal(await page.locator('#timeline .lane.step-row').count(), 0);
+  await page.click('#view-list');
+  await page.fill('#f-text', 'version:Portal=2.4');
+  assert.equal(await rows(page), 1);
+  await page.fill('#f-text', 'version:playwright=1.56 -status:failed');
+  assert.equal(await rows(page), 2);
+});

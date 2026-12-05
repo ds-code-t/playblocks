@@ -60,8 +60,8 @@ test('entities: the most often failing first, and everything linked to one', asy
 test('the one-line search: key:value, -key:value, quotes, and plain words for the title', async (t) => {
   const { parseSearch } = await import('./query.ts');
   assert.deepEqual(parseSearch('status:failed tag:@smoke error:"card declined" -test:flaky check out'), {
-    filters: { status: 'failed', tag: '@smoke', error: 'card declined', title: 'check out' },
-    not: { title: 'flaky' },
+    set: { status: 'failed', tag: '@smoke', error: 'card declined', text: 'check out' },
+    not: { text: 'flaky' },
     text: 'check out',
   });
   const cwd = tempDir(t, 'pb-search-');

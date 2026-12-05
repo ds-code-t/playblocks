@@ -246,3 +246,26 @@ regression once at the end.
   after for others). Setting an element to an object rebuilds its content; attributes in that
   object are not touched (set them with `@name` paths). The Workbench side (the delta pill
   colour, the "just here / own copy / original" choice and the tree) is built with the UI items.
+- **Dashboard versions**: the index (schema 4) keeps each launch's Node, Playwright and PlayBlocks
+  versions and an `appversions` table. An app says where its version lives with `version:` in its
+  definition (`"2.4.1"`, `{meta}`, `{text: <CSS selector>, pattern}`, `{url, path, pattern}`); it is
+  read once per test after navigating to or logging into the app, never fails the step, and is
+  recorded as an `appVersion` event. The run details show the versions as chips that search for
+  runs with that version.
+- **One search**: `src/dashboard/site/search.js` builds the SQL for the page (sql.js) and for
+  `dashboard query` (node:sqlite, loaded with a side-effect import that sets `globalThis.PbSearch`).
+  Keys: status, test/title/text, tag, entity, kind, steptag, error, scope, log, launch, commit,
+  run, version, since, from, to. Where the two copies differed: `launch:` and `commit:` match a
+  start (prefix), `status:failed` also takes timed out and interrupted, words search the title,
+  file and title path, `-key:` is NOT of the same condition for every key. A test runs 23
+  searches on both engines and compares.
+- **Links and the timeline**: a run's parent, what it reruns and its reruns/branches are links
+  when the index has them (a link outside the current search sets `run:`). Clicking a run on the
+  timeline picks it: it opens into its steps (bars as wide as each step took), the runs it links
+  to light up with why (parent, rerun, the shared entity), the rest dim; an entity chip on the
+  timeline picks the runs that touched it; Escape clears. On the timeline the details open as a
+  panel along the bottom. In the list a click only selects (picking is the timeline's).
+- **Trace**: "Open the trace" posts to the hub (`/dashboard/open-trace`), which starts
+  Playwright's trace viewer for a `.zip` inside the project; on GitHub Pages (no hub) the command
+  is copied instead.
+- **Look**: the dashboard takes the Workbench's graphite-and-amber palette (dark), links in teal.
