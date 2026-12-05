@@ -8,6 +8,26 @@ import { CONTROLS, explicitLabel, LANDMARKS, nameOf, norm, roleOf, statesOf, con
 // Loaded on first use: importing PlayBlocks stays light (round 10, R10-4).
 const linkedom = lazyModule<typeof Linkedom>('linkedom');
 
+/** Provenance written by the merge engine (C3) and cut marks written by drivers. */
+function provenance(n: SNode, el: Element): void {
+  const src = el.getAttribute(ATTR.src);
+  if (src) n.src = src;
+  const from = el.getAttribute(ATTR.from);
+  if (from)
+    n.from = Object.fromEntries(
+      from
+        .split(';')
+        .filter(Boolean)
+        .map((p) => p.split('=') as [string, string]),
+    );
+  const suspect = el.getAttribute(ATTR.suspect);
+  if (suspect) n.suspect = suspect.split(' ').filter(Boolean);
+  const residual = el.getAttribute(ATTR.residual);
+  if (residual) n.residual = Number(residual);
+  const cut = el.getAttribute(ATTR.cut);
+  if (cut) n.cut = cut;
+}
+
 const NEVER_SHOWN = new Set([
   'head',
   'pb-head',
@@ -168,6 +188,7 @@ export class Snapshot {
         order: i++,
       };
       if (n.fg && n.bg) n.contrast = contrastRatio(n.fg, n.bg);
+      provenance(n, el);
       this.nodes.push(n);
       this.byRef.set(ref, n);
       this.byEl.set(el, n);

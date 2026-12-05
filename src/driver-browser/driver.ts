@@ -43,7 +43,10 @@ export class BrowserDriver implements Driver {
     const opts: CaptureOptions = { prefix: '', offsetX: 0, offsetY: 0, maxHits: 2000 };
     // Closed shadow roots and what sits in them, through DevTools (Chromium).
     await exposeClosedRoots(page).catch(() => 0);
+    const t0 = performance.now();
     const top = (await main.evaluate(capturePage, opts)) as CaptureResult;
+    let nodes = top.count;
+    let skipped = top.skippedHits;
     let html = top.html;
     const frames: NestedFrame[] = [];
     let k = 1;
@@ -65,6 +68,8 @@ export class BrowserDriver implements Driver {
           maxHits: 500,
         })) as CaptureResult;
         this.#frames.set(prefix, frame);
+        nodes += sub.count;
+        skipped += sub.skippedHits;
         frames.push({ prefix, ref: parentRef, offset: { x: box.x, y: box.y }, scale: 1 });
         const marker = new RegExp(`(<iframe\\b[^>]*data-pb-frame="${parentRef}"[^>]*>)`);
         html = html.replace(marker, (m) => `${m}${frameMarkup(sub.html)}`);
@@ -79,6 +84,20 @@ export class BrowserDriver implements Driver {
       html,
       meta: { url: top.url, title: top.title, capturedAt: new Date().toISOString() },
       frame: { scroll: top.scroll, scale: top.dpr, treeAt: top.at },
+      sources: [
+        {
+          name: 'dom',
+          ms: Math.round(performance.now() - t0),
+          nodes,
+          ...(skipped
+            ? {
+                cut: 'maxNodes' as const,
+                limit: opts.maxHits,
+                note: `${skipped} elements in view without a hit test`,
+              }
+            : {}),
+        },
+      ],
       ...(frames.length ? { frames } : {}),
     };
   }

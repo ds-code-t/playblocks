@@ -1,3 +1,5 @@
+import type { SourceReport } from './sources.ts';
+
 // Snapshot data shapes. The canonical tree is the only stored tree; everything
 // else here is a projection computed from it.
 
@@ -15,6 +17,8 @@ export interface SnapshotFile {
   frame?: FrameOfReference;
   /** Nested frames: each iframe's content box inside the top viewport (offset, then scale). */
   frames?: NestedFrame[];
+  /** What each source did in this capture (C3): the first built the tree. */
+  sources?: SourceReport[];
 }
 
 /**
@@ -85,6 +89,16 @@ export interface SNode {
   parent?: string;
   depth: number;
   order: number;
+  /** Provenance (C3): the source that added this node, when not the tree's own. */
+  src?: string;
+  /** Fields won by a source other than the tree's: field to source. */
+  from?: Record<string, string>;
+  /** Why sources disagree about this node (role, name, value, box). */
+  suspect?: string[];
+  /** How far another source's box is from this one: 0 the same, 1 apart. */
+  residual?: number;
+  /** What was left unchecked: "hit" (no hit test, over budget), "value" (cut at a length). */
+  cut?: string;
 }
 
 /** Capture attributes written by drivers. */
@@ -104,4 +118,10 @@ export const ATTR = {
   hash: 'data-pb-hash',
   value: 'data-pb-value',
   checked: 'data-pb-checked',
+  src: 'data-pb-src',
+  from: 'data-pb-from',
+  suspect: 'data-pb-suspect',
+  residual: 'data-pb-residual',
+  alt: 'data-pb-alt',
+  cut: 'data-pb-cut',
 } as const;

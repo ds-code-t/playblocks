@@ -152,7 +152,8 @@ export function uiaToMarkup(root: UiaNode): ConvertResult {
   let i = 0;
   const out: string[] = [];
   const walk = (n: UiaNode, path: string, siblings: UiaNode[]) => {
-    const spec = MAP[effectiveType(n)] ?? { tag: 'pb-pane' };
+    const eff = effectiveType(n);
+    const spec = MAP[eff] ?? { tag: 'pb-pane' };
     const ref = `n${i++}`;
     refs.set(ref, n.runtimeId);
     const myPath = `${path}/${pathStep(n, siblings)}`;
@@ -162,6 +163,8 @@ export function uiaToMarkup(root: UiaNode): ConvertResult {
     if (n.automationId) a.push(`automationid="${escA(n.automationId)}"`);
     if (n.className) a.push(`class="${escA(n.className)}"`);
     a.push(`data-pb-path="${escA(myPath)}"`);
+    // Provenance (C3): the role came from the window class or local type word, not UIA's own type.
+    if (eff !== n.type) a.push('data-pb-from="role=uia-class"');
     if (n.rect && n.rect[2] > 0 && n.rect[3] > 0 && !n.offscreen) {
       rects.set(ref, n.rect);
       a.push(`data-pb-box="${n.rect[0] - ox},${n.rect[1] - oy},${n.rect[2]},${n.rect[3]}"`);
@@ -177,8 +180,10 @@ export function uiaToMarkup(root: UiaNode): ConvertResult {
     if (n.expand === 'Collapsed') a.push('aria-expanded="false"');
     if (n.expand === 'Expanded' || n.expand === 'PartiallyExpanded') a.push('aria-expanded="true"');
     if (n.selected) a.push('aria-selected="true"');
-    if (n.value !== undefined)
+    if (n.value !== undefined) {
       a.push(`data-pb-value="${escA(n.password ? '******' : n.value.slice(0, 500))}"`);
+      if (!n.password && n.value.length > 500) a.push('data-pb-cut="value"');
+    }
     if (n.password) a.push('data-pb-password="1"');
     if (n.scroll && (n.scroll.v >= 0 || n.scroll.h >= 0) && n.rect) {
       const [, , w, h] = n.rect;

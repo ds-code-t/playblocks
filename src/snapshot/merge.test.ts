@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  independent,
+  iou,
+  mergeRecords,
+  outline,
+  query,
+  queryOne,
+  resolve,
+  Snapshot,
+  type SnapshotFile,
+} from './index.ts';
+
+const desktop = (html: string): SnapshotFile => ({
+  v: 1,
+  kind: 'desktop',
+  viewport: { width: 400, height: 300 },
+  html,
+});
+
+test('sources: derived sources are not independent evidence', () => {
+  assert.ok(independent('uia', 'pixels'));
+  assert.ok(!independent('pixels', 'ocr'), 'OCR reads the pixels');
+  assert.ok(!independent('dom', 'ax-browser'), "Chromium's tree is computed from the DOM");
+  assert.ok(!independent('dom', 'dom'));
+});
+
+test('policy: a missing value fills silently; two values are a conflict with alternatives', () => {
+  const fill = resolve('name', [
+    { source: 'uia', value: '' },
+    { source: 'ocr', value: 'Save' },
+  ]);
+  assert.deepEqual([fill.value, fill.from, fill.conflict], ['Save', 'ocr', false]);
+  const clash = resolve('name', [
+    { source: 'uia', value: 'Pane' },
+    { source: 'ocr', value: 'Save' },
+  ]);
+  assert.equal(clash.value, 'Pane', 'the tree wins names over OCR');
+  assert.ok(clash.conflict && clash.escalate);
+  assert.equal(clash.alternatives?.length, 2);
+  // A derived source that differs is not a conflict (its own bug, not evidence).
+  assert.ok(
+    !resolve('name', [
+      { source: 'dom', value: 'A' },
+      { source: 'ax-browser', value: 'B' },
+    ]).conflict,
+  );
+  // Text cut by one source and whole in another is not a conflict.
+  const t = resolve('text', [
+    { source: 'uia', value: 'Hello wor…' },
+    { source: 'ocr', value: 'Hello world, again' },
+  ]);
+  assert.deepEqual([t.value, t.conflict], ['Hello world, again', false]);
+});
+
+test('merge: match by id then box, keep conflicts, add what the tree lacks, record a residual', () => {
+  const file = desktop(`<pb-window aria-label="App" data-pb-id="n0" data-pb-box="0,0,400,300">
+    <pb-pane data-pb-id="n1" data-pb-box="10,10,80,30"></pb-pane>
+    <button data-pb-id="n2" aria-label="Open" data-pb-box="100,10,80,30">Open</button>
+    <pb-pane data-pb-id="n3" data-pb-box="0,100,400,200"></pb-pane>
+  </pb-window>`);
+  const r = mergeRecords(
+    file,
+    [
+      // OCR read "Save" on the unnamed pane: the name fills in, no conflict.
+      { source: 'ocr', key: 'w1', name: 'Save', box: { x: 12, y: 12, w: 70, h: 26 } },
+      // OCR read "Opem" where the tree says "Open": a conflict, the tree keeps its name.
+      { source: 'ocr', key: 'w2', nativeId: 'n2', name: 'Opem', box: { x: 100, y: 10, w: 80, h: 30 } },
+      // Pixels found a button-shaped "Cancel" where the tree has nothing: a node of its own.
+      { source: 'pixels', key: 'p1', role: 'button', name: 'Cancel', box: { x: 20, y: 120, w: 80, h: 30 } },
+    ],
+    { name: 'ocr', ms: 12, nodes: 2 },
+  );
+  assert.deepEqual([r.matched, r.added, r.conflicts], [2, 1, 1]);
+  const snap = new Snapshot(r.file);
+  const save = queryOne(snap, 'the "Save" Pane', { mode: 'full' });
+  assert.deepEqual(snap.node(save.ref).from, { name: 'ocr' });
+  assert.ok(snap.node(save.ref).residual! > 0 && snap.node(save.ref).residual! < 0.5);
+  const open = snap.node('n2');
+  assert.equal(open.name, 'Open');
+  assert.deepEqual(open.suspect, ['name']);
+  const cancel = queryOne(snap, 'the "Cancel" Button');
+  assert.equal(snap.node(cancel.ref).src, 'pixels');
+  assert.equal(snap.node(cancel.ref).parent, 'n3', 'under the smallest node that holds it');
+  assert.equal(cancel.level, 'visible', 'found by pixels counts as found in human mode');
+  assert.deepEqual(
+    r.file.sources?.map((s) => s.name),
+    ['ocr'],
+  );
+  // Provenance shows in the full view, not the human one.
+  assert.match(outline(snap, { mode: 'full' }), /"Cancel" @pixels/);
+  assert.match(outline(snap, { mode: 'full' }), /"Open" \?name/);
+  assert.doesNotMatch(outline(snap), /@pixels|\?name/);
+  assert.equal(query(snap, 'the "Opem" Button').length, 0, 'the losing name is kept as an alternative only');
+});
+
+test('iou', () => {
+  assert.equal(iou({ x: 0, y: 0, w: 10, h: 10 }, { x: 0, y: 0, w: 10, h: 10 }), 1);
+  assert.equal(iou({ x: 0, y: 0, w: 10, h: 10 }, { x: 20, y: 0, w: 10, h: 10 }), 0);
+  assert.equal(iou({ x: 0, y: 0, w: 10, h: 10 }, { x: 5, y: 0, w: 10, h: 10 }), 50 / 150);
+});

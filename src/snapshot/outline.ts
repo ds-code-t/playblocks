@@ -13,6 +13,8 @@ export interface OutlineOptions {
   max?: number;
   /** Include plain text lines (default true). */
   text?: boolean;
+  /** Show provenance: added by a source (@pixels), suspect fields (?name), cuts (default: full view). */
+  provenance?: boolean;
 }
 
 export function revealText(r: RevealAction[]): string {
@@ -80,6 +82,11 @@ export function outline(snap: Snapshot, opts: OutlineOptions = {}): string {
     if (n.label && n.label.score < 1) line += ` (label ${n.label.ref} ${n.label.score})`;
     if (n.level === 'reachable' && n.reveal) line += ` ~${revealText(n.reveal)}`;
     if (n.level === 'hidden') line += ' !hidden';
+    if (opts.provenance ?? mode === 'full') {
+      if (n.src) line += ` @${n.src}`;
+      if (n.suspect?.length) line += ` ?${n.suspect.join(',')}`;
+      if (n.cut) line += ` cut:${n.cut}`;
+    }
     lines.push(line);
     shown++;
   }

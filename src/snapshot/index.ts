@@ -22,7 +22,30 @@ export {
   type SNode,
   type SnapshotFile,
 } from './model.ts';
+export { iou, type MergeResult, mergeRecords, type SourceRecord } from './merge.ts';
 export { loadSnapshot, ops } from './ops.ts';
+export {
+  type Candidate,
+  type Field,
+  type FieldPolicy,
+  POLICY,
+  type Resolved,
+  type Rule,
+  resolve,
+  sameValue,
+} from './policy.ts';
+export {
+  ancestry,
+  baseSource,
+  type CostClass,
+  independent,
+  registerSource,
+  type SourceInfo,
+  type SourceReport,
+  sourceInfo,
+  sources,
+  type Surface,
+} from './sources.ts';
 export { type OutlineOptions, outline, revealText } from './outline.ts';
 export {
   type Match,

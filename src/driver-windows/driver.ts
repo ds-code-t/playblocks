@@ -53,6 +53,13 @@ export class WindowsDriver implements Driver {
         app: this.target.app ?? this.target.window,
         capturedAt: new Date().toISOString(),
       },
+      sources: [
+        {
+          name: this.backend.name === 'jxa' ? 'ax-mac' : this.backend.name === 'atspi' ? 'atspi' : 'uia',
+          ms: Date.now() - treeAt,
+          nodes: (c.html.match(/data-pb-id=/g) ?? []).length,
+        },
+      ],
       // Boxes are relative to the window; the window's place on the screen is its origin (C2).
       frame: {
         scroll: { x: 0, y: 0 },

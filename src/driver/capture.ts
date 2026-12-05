@@ -25,6 +25,8 @@ export interface CaptureResult {
   scroll: { x: number; y: number };
   dpr: number;
   at: number;
+  /** Elements in view left without a hit test because the budget (maxHits) ran out. */
+  skippedHits: number;
 }
 
 export function capturePage(opts: CaptureOptions): CaptureResult {
@@ -34,6 +36,7 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
   w[key] = store;
   let n = 0;
   let hits = 0;
+  let skipped = 0;
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
@@ -196,7 +199,11 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
         ownText ||
         /^(a|button|input|select|textarea|img|summary|label|option)$/.test(tag) ||
         el.hasAttribute('role');
-      if (inView && interesting && hits < opts.maxHits && b.width >= 1 && b.height >= 1) {
+      if (inView && interesting && hits >= opts.maxHits && b.width >= 1 && b.height >= 1) {
+        // Over the hit-test budget: say so on the node instead of leaving it silently untested (C3).
+        skipped++;
+        parts.push(' data-pb-cut="hit"');
+      } else if (inView && interesting && b.width >= 1 && b.height >= 1) {
         hits++;
         const h = hitTest(el, b);
         // Only report a hit count when at least one point was inside the viewport.
@@ -280,6 +287,7 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     url: location.href,
     title: document.title,
     count: n,
+    skippedHits: skipped,
     scroll: { x: window.scrollX, y: window.scrollY },
     dpr: window.devicePixelRatio || 1,
     at: Date.now(),

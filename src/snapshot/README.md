@@ -12,3 +12,10 @@ CLI: `playblocks snapshot query|outline|node|replay`.
 
 - `snapshotBackend(snap, { screenshot, cwd })` runs `select` queries on a snapshot: CSS, XPath 1 (built in) and XPath 3 (optional `fontoxpath`, picked by syntax; `xpath1=`/`xpath3=` force one), role, text, descriptions, colours (`fg~`, `bg~`, CIEDE2000), and picture operands when a screenshot is given. Ops: `select`, `select.parse`, `select.format`.
 - `snapshotData()` (the page as data) gives each element its tag and its own attributes (`attributes`, without PlayBlocks' `data-pb-*` capture marks), so a step can read any attribute: `{{page: elements[name="Top"].attributes.title}}`.
+
+## Sources, policy and merge (composite rebuild C3)
+
+- `sources.ts`: the registry of sources (`dom`, `uia`, `ax-mac`, `atspi`, `pixels`, `ocr`, `override`, ...) with cost and derivation; `independent(a, b)`.
+- `policy.ts`: `POLICY`, the per-field table (role, name, text, value, box, states) with its rule and source order; `resolve` keeps conflicts as alternatives.
+- `merge.ts`: `mergeRecords(file, records, report)` matches records by id, then box overlap, resolves fields, writes provenance (`data-pb-src`, `data-pb-from`, `data-pb-suspect`, `data-pb-residual`, `data-pb-alt`) and adds nodes the tree lacks under the smallest node holding them.
+- `frame.ts` (C2): transforms between snapshot boxes, nested frames and pictures.
