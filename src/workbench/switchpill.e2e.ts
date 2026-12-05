@@ -37,8 +37,20 @@ test('a true-or-false pill is a switch: clicking flips it and the file follows',
   await page.click('[data-file="p.spec.ts"]');
   await page.waitForSelector('body[data-opened="p.spec.ts"]');
   await page.waitForSelector('.pb-switch');
+  // Bring the pill into view first: the workspace may open with it outside the window.
+  await page.evaluate(() => {
+    const ws = (window as any).pbWorkspace;
+    const pill = ws.getAllBlocks(false).find((b: any) => b.type === 'pb_pill' && b.switch_);
+    ws.centerOnBlock(pill.id);
+  });
+  await page.waitForTimeout(300);
   const box = await page.locator('.pb-switch').first().boundingBox();
   assert.ok(box, 'the switch is drawn');
+  const vp = page.viewportSize()!;
+  assert.ok(
+    box!.x >= 0 && box!.y >= 0 && box!.x < vp.width && box!.y < vp.height,
+    `on screen: ${JSON.stringify(box)}`,
+  );
   await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
   await page.waitForFunction(() =>
     (window as any).pbWorkspace
