@@ -126,3 +126,21 @@ test('the helper presses the real Control key for Control and Command for Meta (
   assert.match(mods, /meta: 'command down'/);
   assert.doesNotMatch(jxa, /maccontrol/i);
 });
+
+test('Mac: a button with only an identifier is named from it, in words (real Calculator, 2026-12-05)', () => {
+  const ui = axToUia({
+    id: '0',
+    role: 'AXWindow',
+    title: 'Calculator',
+    rect: [0, 0, 230, 400],
+    children: [
+      { id: '0.0', role: 'AXButton', identifier: 'Seven', rect: [10, 10, 48, 48] },
+      { id: '0.1', role: 'AXButton', identifier: 'AllClear', rect: [60, 10, 48, 48] },
+      { id: '0.2', role: 'AXButton', identifier: '_NS:123', rect: [110, 10, 48, 48] },
+    ],
+  });
+  assert.deepEqual(
+    ui.children?.map((c) => c.name),
+    ['Seven', 'All Clear', undefined],
+  );
+});

@@ -77,6 +77,8 @@ for (const app of ['TextEdit', 'Calculator']) {
     await check('TextEdit: type text and read it back', async () => {
       await b.type('hello from PlayBlocks');
       await new Promise((r) => setTimeout(r, 500));
+      const t0 = (await b.tree(root)) as { rect?: [number, number, number, number] };
+      writeFileSync(join(dir, 'TextEdit-after-typing.png'), await b.screenshot(t0.rect ?? [0, 0, 600, 500]));
       const t = JSON.stringify(await b.tree(root));
       if (!t.includes('hello from PlayBlocks')) {
         const front = sh('osascript', [
