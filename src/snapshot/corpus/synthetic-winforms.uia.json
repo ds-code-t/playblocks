@@ -1,0 +1,86 @@
+{
+  "meta": {
+    "real": false,
+    "note": "shape of the round 14/15 WinForms test app (Casita PC); replace with a real dump"
+  },
+  "states": [
+    {
+      "type": "Window",
+      "name": "PlayBlocks Test App",
+      "className": "WindowsForms10.Window.8.app.0.34f5582_r7_ad1",
+      "runtimeId": "1",
+      "rect": [0, 0, 656, 519],
+      "children": [
+        {
+          "type": "Pane",
+          "name": "",
+          "className": "WindowsForms10.SysTabControl32.app.0.34f5582_r7_ad1",
+          "runtimeId": "2",
+          "rect": [8, 31, 640, 480],
+          "children": [
+            {
+              "type": "Pane",
+              "name": "Form",
+              "className": "WindowsForms10.Window.8.app.0.34f5582_r7_ad1",
+              "runtimeId": "3",
+              "rect": [12, 53, 632, 454],
+              "children": [
+                {
+                  "type": "Pane",
+                  "name": "Full name",
+                  "className": "WindowsForms10.STATIC.app.0.34f5582_r7_ad1",
+                  "runtimeId": "4",
+                  "rect": [28, 69, 54, 17]
+                },
+                {
+                  "type": "Pane",
+                  "name": "",
+                  "className": "WindowsForms10.EDIT.app.0.34f5582_r7_ad1",
+                  "runtimeId": "5",
+                  "rect": [132, 65, 220, 20]
+                },
+                {
+                  "type": "Pane",
+                  "name": "I agree",
+                  "className": "WindowsForms10.BUTTON.app.0.34f5582_r7_ad1",
+                  "runtimeId": "6",
+                  "rect": [28, 101, 58, 18],
+                  "toggle": "Off"
+                },
+                {
+                  "type": "Pane",
+                  "name": "Small",
+                  "className": "WindowsForms10.BUTTON.app.0.34f5582_r7_ad1",
+                  "runtimeId": "7",
+                  "rect": [28, 133, 50, 18],
+                  "localType": "radio button"
+                },
+                {
+                  "type": "Pane",
+                  "name": "",
+                  "className": "WindowsForms10.COMBOBOX.app.0.34f5582_r7_ad1",
+                  "runtimeId": "8",
+                  "rect": [132, 165, 160, 21]
+                },
+                {
+                  "type": "Pane",
+                  "name": "",
+                  "className": "WindowsForms10.msctls_trackbar32.app.0.34f5582_r7_ad1",
+                  "runtimeId": "9",
+                  "rect": [28, 201, 200, 45]
+                },
+                {
+                  "type": "Pane",
+                  "name": "Save",
+                  "className": "WindowsForms10.BUTTON.app.0.34f5582_r7_ad1",
+                  "runtimeId": "10",
+                  "rect": [28, 253, 90, 23]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

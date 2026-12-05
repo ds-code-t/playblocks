@@ -1,0 +1,404 @@
+{
+  "note": "Composite corpus (docs/plan.md, Composite rebuild, C1). Each query names the element a person means; expect is its role and name. Run: node scripts/composite-metrics.ts",
+  "cases": [
+    {
+      "name": "site-index",
+      "file": "site-index.json",
+      "format": "snapshot",
+      "queries": [
+        {
+          "q": "the \"Save\" Button",
+          "expect": {
+            "role": "button",
+            "name": "Save"
+          }
+        },
+        {
+          "q": "the \"Cancel\" Button",
+          "expect": {
+            "role": "button",
+            "name": "Cancel"
+          }
+        },
+        {
+          "q": "the \"Name\" Textbox",
+          "expect": {
+            "role": "textbox",
+            "name": "Name"
+          }
+        },
+        {
+          "q": "the \"SMS\" Checkbox",
+          "expect": {
+            "role": "checkbox",
+            "name": "SMS"
+          }
+        },
+        {
+          "q": "the \"A-2\" Cell",
+          "expect": {
+            "role": "cell",
+            "name": "A-2"
+          }
+        },
+        {
+          "q": "the \"Demo shop\" Heading",
+          "expect": {
+            "role": "heading",
+            "name": "Demo shop"
+          }
+        }
+      ]
+    },
+    {
+      "name": "site-login",
+      "file": "site-login.json",
+      "format": "snapshot",
+      "queries": [
+        {
+          "q": "the \"User\" Textbox",
+          "expect": {
+            "role": "textbox",
+            "name": "User"
+          }
+        },
+        {
+          "q": "the \"Password\" Textbox",
+          "expect": {
+            "role": "textbox",
+            "name": "Password"
+          }
+        },
+        {
+          "q": "the \"Sign in\" Button",
+          "expect": {
+            "role": "button",
+            "name": "Sign in"
+          }
+        }
+      ]
+    },
+    {
+      "name": "site-closed",
+      "file": "site-closed.json",
+      "format": "snapshot",
+      "queries": [
+        {
+          "q": "the \"Pay now\" Button",
+          "expect": {
+            "role": "button",
+            "name": "Pay now"
+          }
+        },
+        {
+          "q": "the \"Card number\" Textbox",
+          "expect": {
+            "role": "textbox",
+            "name": "Card number"
+          }
+        },
+        {
+          "q": "the \"Read the terms\" Link",
+          "expect": {
+            "role": "link",
+            "name": "Read the terms"
+          }
+        }
+      ]
+    },
+    {
+      "name": "site-kitchen",
+      "file": "site-kitchen.json",
+      "format": "snapshot",
+      "queries": [
+        {
+          "q": "the \"Full name\" Textbox",
+          "expect": {
+            "role": "textbox",
+            "name": "Full name"
+          }
+        },
+        {
+          "q": "the \"Size\" Combobox",
+          "expect": {
+            "role": "combobox",
+            "name": "Size"
+          }
+        },
+        {
+          "q": "the \"Express\" Radio",
+          "expect": {
+            "role": "radio",
+            "name": "Express"
+          }
+        },
+        {
+          "q": "the \"Dark mode\" Switch",
+          "expect": {
+            "role": "switch",
+            "name": "Dark mode"
+          }
+        },
+        {
+          "q": "the \"Volume\" Slider",
+          "expect": {
+            "role": "slider",
+            "name": "Volume"
+          }
+        },
+        {
+          "q": "the \"Archive\" Button",
+          "expect": {
+            "role": "button",
+            "name": "Archive"
+          }
+        },
+        {
+          "q": "the \"Fruit\" Combobox",
+          "expect": {
+            "role": "combobox",
+            "name": "Fruit"
+          }
+        },
+        {
+          "q": "the \"Apple\" Option",
+          "expect": {
+            "role": "option",
+            "name": "Apple"
+          }
+        }
+      ]
+    },
+    {
+      "name": "site-vocab",
+      "file": "site-vocab.json",
+      "format": "snapshot",
+      "queries": [
+        {
+          "q": "the \"Color\" Combobox",
+          "expect": {
+            "role": "combobox",
+            "name": "Color"
+          }
+        },
+        {
+          "q": "the \"News\" Checkbox",
+          "expect": {
+            "role": "checkbox",
+            "name": "News"
+          }
+        },
+        {
+          "q": "the \"Twice\" Button",
+          "expect": {
+            "role": "button",
+            "name": "Twice"
+          }
+        },
+        {
+          "q": "the \"Hidden gem\" Button",
+          "expect": {
+            "role": "button",
+            "name": "Hidden gem"
+          }
+        },
+        {
+          "q": "the \"Bottom\" Button",
+          "expect": {
+            "role": "button",
+            "name": "Bottom"
+          }
+        }
+      ]
+    },
+    {
+      "name": "shop",
+      "file": "../fixtures/shop.json",
+      "format": "snapshot",
+      "queries": [
+        {
+          "q": "the \"Email\" Textbox",
+          "expect": {
+            "role": "textbox",
+            "name": "Email"
+          }
+        },
+        {
+          "q": "the \"Remember me\" Checkbox",
+          "expect": {
+            "role": "checkbox",
+            "name": "Remember me"
+          }
+        },
+        {
+          "q": "the \"Color\" Combobox",
+          "expect": {
+            "role": "combobox",
+            "name": "Color"
+          }
+        },
+        {
+          "q": "the \"Close\" Button",
+          "expect": {
+            "role": "button",
+            "name": "Close"
+          }
+        },
+        {
+          "q": "the \"Far away\" Text",
+          "expect": {
+            "role": "text",
+            "name": "Far away"
+          }
+        }
+      ]
+    },
+    {
+      "name": "notepad",
+      "file": "../../driver-windows/fixtures/notepad.uia.json",
+      "format": "uia",
+      "queries": [
+        {
+          "q": "the \"Close\" Button",
+          "expect": {
+            "role": "button",
+            "name": "Close"
+          }
+        },
+        {
+          "q": "the \"Text Editor\" Textbox",
+          "expect": {
+            "role": "textbox",
+            "name": "Text Editor"
+          }
+        }
+      ]
+    },
+    {
+      "name": "settings",
+      "file": "../../driver-windows/fixtures/settings.uia.json",
+      "format": "uia",
+      "queries": [
+        {
+          "q": "the \"Language\" Combobox",
+          "expect": {
+            "role": "combobox",
+            "name": "Language"
+          }
+        },
+        {
+          "q": "the \"Devices\" Listbox",
+          "expect": {
+            "role": "listbox",
+            "name": "Devices"
+          }
+        },
+        {
+          "q": "the \"Documents\" Tree item",
+          "expect": {
+            "role": "treeitem",
+            "name": "Documents"
+          }
+        }
+      ]
+    },
+    {
+      "name": "winforms",
+      "file": "synthetic-winforms.uia.json",
+      "format": "uia",
+      "queries": [
+        {
+          "q": "the \"Save\" Button",
+          "expect": {
+            "role": "button",
+            "name": "Save"
+          }
+        },
+        {
+          "q": "the \"I agree\" Checkbox",
+          "expect": {
+            "role": "checkbox",
+            "name": "I agree"
+          }
+        },
+        {
+          "q": "the \"Small\" Radio",
+          "expect": {
+            "role": "radio",
+            "name": "Small"
+          }
+        },
+        {
+          "q": "the \"Full name\" Text",
+          "expect": {
+            "role": "text",
+            "name": "Full name"
+          }
+        }
+      ]
+    },
+    {
+      "name": "mac-calculator",
+      "file": "synthetic-mac-calculator.ax.json",
+      "format": "ax",
+      "queries": [
+        {
+          "q": "the \"seven\" Button",
+          "expect": {
+            "role": "button",
+            "name": "seven"
+          }
+        },
+        {
+          "q": "the \"Scientific\" Checkbox",
+          "expect": {
+            "role": "checkbox",
+            "name": "Scientific"
+          }
+        },
+        {
+          "q": "the \"Programmer\" Tab",
+          "expect": {
+            "role": "tab",
+            "name": "Programmer"
+          }
+        },
+        {
+          "q": "the \"Save?\" Dialog",
+          "expect": {
+            "role": "dialog",
+            "name": "Save?"
+          }
+        }
+      ]
+    },
+    {
+      "name": "linux-gedit",
+      "file": "synthetic-linux-gedit.atspi.json",
+      "format": "atspi",
+      "queries": [
+        {
+          "q": "the \"Save\" Button",
+          "expect": {
+            "role": "button",
+            "name": "Save"
+          }
+        },
+        {
+          "q": "the \"Wrap\" Checkbox",
+          "expect": {
+            "role": "checkbox",
+            "name": "Wrap"
+          }
+        },
+        {
+          "q": "the \"Ln 1, Col 3\" Text",
+          "expect": {
+            "role": "text",
+            "name": "Ln 1, Col 3"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "kind": "browser",
+  "viewport": { "width": 1280, "height": 720 },
+  "html": "<html data-pb-id=\"n0\" data-pb-box=\"0,0,1280,79.9\" data-pb-page-scroll=\"0,0,1280,720,1280,720\"><head data-pb-id=\"n1\" data-pb-display=\"none\"><title data-pb-id=\"n2\" data-pb-display=\"none\">Account</title></head>\n<body data-pb-id=\"n3\" data-pb-box=\"8,21.4,1264,37\" data-pb-focused=\"1\">\n  <h1 data-pb-id=\"n4\" id=\"who\" data-pb-box=\"8,21.4,1264,37\" data-pb-fg=\"0,0,0\" data-pb-bg=\"255,255,255\" data-pb-hit=\"5\">Signed out</h1>\n  \n\n</body></html>",
+  "meta": { "title": "Account", "url": "site/account.html" }
+}

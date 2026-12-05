@@ -1,0 +1,72 @@
+{
+  "meta": {
+    "real": false,
+    "note": "from src/driver-mac/mac.test.ts; replace with a real dump"
+  },
+  "states": [
+    {
+      "id": "0",
+      "role": "AXWindow",
+      "title": "Calculator",
+      "rect": [100, 100, 230, 400],
+      "children": [
+        {
+          "id": "0.0",
+          "role": "AXStaticText",
+          "value": "15",
+          "rect": [110, 120, 200, 40]
+        },
+        {
+          "id": "0.1",
+          "role": "AXButton",
+          "description": "seven",
+          "identifier": "Seven",
+          "rect": [110, 200, 50, 50]
+        },
+        {
+          "id": "0.2",
+          "role": "AXCheckBox",
+          "title": "Scientific",
+          "value": "1",
+          "rect": [110, 260, 100, 20]
+        },
+        {
+          "id": "0.3",
+          "role": "AXTextField",
+          "subrole": "AXSecureTextField",
+          "title": "Password",
+          "value": "x",
+          "rect": [110, 290, 100, 20]
+        },
+        {
+          "id": "0.4",
+          "role": "AXTabGroup",
+          "rect": [110, 320, 200, 30],
+          "children": [
+            {
+              "id": "0.4.0",
+              "role": "AXRadioButton",
+              "title": "Basic",
+              "value": "1",
+              "rect": [110, 320, 60, 30]
+            },
+            {
+              "id": "0.4.1",
+              "role": "AXRadioButton",
+              "title": "Programmer",
+              "value": "0",
+              "rect": [170, 320, 80, 30]
+            }
+          ]
+        },
+        {
+          "id": "0.5",
+          "role": "AXWindow",
+          "subrole": "AXDialog",
+          "title": "Save?",
+          "rect": [150, 150, 100, 60]
+        }
+      ]
+    }
+  ]
+}

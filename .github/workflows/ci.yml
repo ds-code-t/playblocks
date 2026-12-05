@@ -60,6 +60,16 @@ jobs:
       - name: Desktop tests on a virtual display
         run: |
           xvfb-run -a dbus-run-session -- bash -c '/usr/libexec/at-spi-bus-launcher --launch-immediately & sleep 1; node --test --test-concurrency=1 --test-force-exit src/driver-linux/linux.e2e.ts'
+      - name: Composite corpus dump (gedit)
+        continue-on-error: true
+        run: |
+          xvfb-run -a dbus-run-session -- bash -c '/usr/libexec/at-spi-bus-launcher --launch-immediately & sleep 1; node scripts/composite-dump.ts --desktop gedit --out corpus-dump'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: corpus-linux
+          path: corpus-dump
+          if-no-files-found: ignore
 
   # The same checks on Windows (one Node version keeps CI minutes low). The runner's Git has
   # core.autocrlf=true, so this job also proves that .gitattributes keeps text files LF; its TEMP
@@ -90,3 +100,14 @@ jobs:
         # The runner has no interactive desktop: Notepad's value and lock-key checks are diagnostics there.
         env:
           PLAYBLOCKS_NO_DESKTOP: '1'
+      - name: Composite corpus dump (Notepad, Character Map)
+        continue-on-error: true
+        run: |
+          node scripts/composite-dump.ts --desktop notepad.exe --out corpus-dump
+          node scripts/composite-dump.ts --desktop charmap.exe --out corpus-dump
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: corpus-windows
+          path: corpus-dump
+          if-no-files-found: ignore

@@ -1,0 +1,59 @@
+{
+  "meta": {
+    "real": false,
+    "note": "from src/driver-mac/mac.test.ts (Linux test); replace with a real dump"
+  },
+  "states": [
+    {
+      "id": "0",
+      "role": "frame",
+      "name": "Untitled - gedit",
+      "rect": [0, 0, 900, 700],
+      "states": ["enabled", "showing", "visible"],
+      "children": [
+        {
+          "id": "0.0",
+          "role": "push button",
+          "name": "Save",
+          "rect": [10, 10, 60, 30],
+          "states": ["enabled", "showing"]
+        },
+        {
+          "id": "0.1",
+          "role": "text",
+          "rect": [0, 50, 900, 600],
+          "states": ["enabled", "showing", "multi-line", "focused"],
+          "value": "hi"
+        },
+        {
+          "id": "0.2",
+          "role": "check box",
+          "name": "Wrap",
+          "rect": [10, 660, 60, 20],
+          "states": ["enabled", "showing", "checked"]
+        },
+        {
+          "id": "0.3",
+          "role": "push button",
+          "name": "Hidden",
+          "rect": [-100, -100, 10, 10],
+          "states": ["enabled"]
+        },
+        {
+          "id": "0.4",
+          "role": "push button",
+          "name": "Off",
+          "rect": [80, 10, 60, 30],
+          "states": ["showing"]
+        },
+        {
+          "id": "0.5",
+          "role": "label",
+          "value": "Ln 1, Col 3",
+          "rect": [700, 680, 100, 20],
+          "states": ["enabled", "showing"]
+        }
+      ]
+    }
+  ]
+}

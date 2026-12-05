@@ -1,0 +1,324 @@
+{
+ "note": "written by node scripts/composite-metrics.ts --write",
+ "cases": {
+  "site-index": {
+   "queries": {
+    "right": 6,
+    "wrong": 0,
+    "missed": 0
+   },
+   "refind": {
+    "renamed": {
+     "right": 6,
+     "wrong": 0,
+     "missed": 0
+    },
+    "shifted": {
+     "right": 6,
+     "wrong": 0,
+     "missed": 0
+    },
+    "ids-gone": {
+     "right": 6,
+     "wrong": 0,
+     "missed": 0
+    },
+    "renamed+shifted": {
+     "right": 6,
+     "wrong": 0,
+     "missed": 0
+    }
+   }
+  },
+  "site-login": {
+   "queries": {
+    "right": 3,
+    "wrong": 0,
+    "missed": 0
+   },
+   "refind": {
+    "renamed": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "shifted": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "ids-gone": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "renamed+shifted": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    }
+   }
+  },
+  "site-closed": {
+   "queries": {
+    "right": 3,
+    "wrong": 0,
+    "missed": 0
+   },
+   "refind": {
+    "renamed": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "shifted": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "ids-gone": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "renamed+shifted": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    }
+   }
+  },
+  "site-kitchen": {
+   "queries": {
+    "right": 8,
+    "wrong": 0,
+    "missed": 0
+   },
+   "refind": {
+    "renamed": {
+     "right": 8,
+     "wrong": 0,
+     "missed": 0
+    },
+    "shifted": {
+     "right": 8,
+     "wrong": 0,
+     "missed": 0
+    },
+    "ids-gone": {
+     "right": 8,
+     "wrong": 0,
+     "missed": 0
+    },
+    "renamed+shifted": {
+     "right": 8,
+     "wrong": 0,
+     "missed": 0
+    }
+   }
+  },
+  "site-vocab": {
+   "queries": {
+    "right": 5,
+    "wrong": 0,
+    "missed": 0
+   },
+   "refind": {
+    "renamed": {
+     "right": 5,
+     "wrong": 0,
+     "missed": 0
+    },
+    "shifted": {
+     "right": 5,
+     "wrong": 0,
+     "missed": 0
+    },
+    "ids-gone": {
+     "right": 5,
+     "wrong": 0,
+     "missed": 0
+    },
+    "renamed+shifted": {
+     "right": 4,
+     "wrong": 1,
+     "missed": 0
+    }
+   }
+  },
+  "shop": {
+   "queries": {
+    "right": 4,
+    "wrong": 1,
+    "missed": 0
+   },
+   "refind": {
+    "renamed": {
+     "right": 4,
+     "wrong": 0,
+     "missed": 0
+    },
+    "shifted": {
+     "right": 4,
+     "wrong": 0,
+     "missed": 0
+    },
+    "ids-gone": {
+     "right": 4,
+     "wrong": 0,
+     "missed": 0
+    },
+    "renamed+shifted": {
+     "right": 4,
+     "wrong": 0,
+     "missed": 0
+    }
+   }
+  },
+  "notepad": {
+   "queries": {
+    "right": 2,
+    "wrong": 0,
+    "missed": 0
+   },
+   "refind": {
+    "renamed": {
+     "right": 2,
+     "wrong": 0,
+     "missed": 0
+    },
+    "shifted": {
+     "right": 2,
+     "wrong": 0,
+     "missed": 0
+    },
+    "ids-gone": {
+     "right": 2,
+     "wrong": 0,
+     "missed": 0
+    },
+    "renamed+shifted": {
+     "right": 2,
+     "wrong": 0,
+     "missed": 0
+    }
+   }
+  },
+  "settings": {
+   "queries": {
+    "right": 3,
+    "wrong": 0,
+    "missed": 0
+   },
+   "refind": {
+    "renamed": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "shifted": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "ids-gone": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "renamed+shifted": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    }
+   }
+  },
+  "winforms": {
+   "queries": {
+    "right": 3,
+    "wrong": 1,
+    "missed": 0
+   },
+   "refind": {
+    "renamed": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "shifted": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "ids-gone": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "renamed+shifted": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    }
+   }
+  },
+  "mac-calculator": {
+   "queries": {
+    "right": 4,
+    "wrong": 0,
+    "missed": 0
+   },
+   "refind": {
+    "renamed": {
+     "right": 4,
+     "wrong": 0,
+     "missed": 0
+    },
+    "shifted": {
+     "right": 4,
+     "wrong": 0,
+     "missed": 0
+    },
+    "ids-gone": {
+     "right": 4,
+     "wrong": 0,
+     "missed": 0
+    },
+    "renamed+shifted": {
+     "right": 4,
+     "wrong": 0,
+     "missed": 0
+    }
+   }
+  },
+  "linux-gedit": {
+   "queries": {
+    "right": 3,
+    "wrong": 0,
+    "missed": 0
+   },
+   "refind": {
+    "renamed": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "shifted": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "ids-gone": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "renamed+shifted": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    }
+   }
+  }
+ }
+}

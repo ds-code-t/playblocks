@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "kind": "browser",
+  "viewport": { "width": 1280, "height": 720 },
+  "html": "<html data-pb-id=\"n0\" data-pb-box=\"0,0,1280,37\" data-pb-page-scroll=\"0,0,1280,720,1280,720\"><head data-pb-id=\"n1\" data-pb-display=\"none\"><title data-pb-id=\"n2\" data-pb-display=\"none\">Sign in</title></head>\n<body data-pb-id=\"n3\" data-pb-box=\"8,8,1264,21\" data-pb-focused=\"1\">\n  <label data-pb-id=\"n4\" data-pb-box=\"8,9,219.2,17\" data-pb-fg=\"0,0,0\" data-pb-bg=\"255,255,255\" data-pb-hit=\"5\">User <input data-pb-id=\"n5\" id=\"u\" data-pb-box=\"42.2,8,185,21\" data-pb-ov=\"clip\" data-pb-scroll=\"0,0,177,17,177,17\" data-pb-hit=\"5\" data-pb-value=\"\"></label>\n  <label data-pb-id=\"n6\" data-pb-box=\"231.2,9,250.3,17\" data-pb-fg=\"0,0,0\" data-pb-bg=\"255,255,255\" data-pb-hit=\"5\">Password <input data-pb-id=\"n7\" id=\"p\" type=\"password\" data-pb-box=\"296.6,8,185,21\" data-pb-ov=\"clip\" data-pb-scroll=\"0,0,177,17,177,17\" data-pb-hit=\"5\" data-pb-value=\"\"></label>\n  <button data-pb-id=\"n8\" type=\"button\" data-pb-box=\"485.6,8,56.8,21\" data-pb-fg=\"0,0,0\" data-pb-bg=\"239,239,239\" data-pb-hit=\"5\">Sign in</button>\n\n</body></html>",
+  "meta": { "title": "Sign in", "url": "site/login.html" }
+}
