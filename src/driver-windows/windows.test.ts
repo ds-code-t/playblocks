@@ -637,3 +637,28 @@ test('helper cuts reach the snapshot as cut marks (C3)', () => {
   assert.equal(snap.nodes.find((n) => n.name === 'Log')?.cut, 'value');
   assert.match(outline(snap, { mode: 'full' }), /"Rows" cut:children/);
 });
+
+test('MSAA roles type bare Windows Forms panes (Casita PC, R16-1)', () => {
+  const cls = 'WindowsForms10.BUTTON.app.0.34f5582_r7_ad1';
+  const c = uiaToMarkup({
+    type: 'Window',
+    name: 'Test App',
+    runtimeId: '1',
+    rect: [0, 0, 400, 300],
+    children: [
+      { type: 'Pane', name: 'I agree', className: cls, runtimeId: '2', rect: [10, 10, 60, 18], msaaRole: 44 },
+      { type: 'Pane', name: 'Small', className: cls, runtimeId: '3', rect: [10, 40, 60, 18], msaaRole: 45 },
+      { type: 'Pane', name: 'Save', className: cls, runtimeId: '4', rect: [10, 70, 60, 18], msaaRole: 43 },
+      { type: 'Pane', name: 'Plain', className: cls, runtimeId: '5', rect: [10, 100, 60, 18] },
+    ],
+  });
+  const snap = new Snapshot({ v: 1, kind: 'desktop', viewport: c.viewport, html: c.html } as never);
+  assert.equal(snap.node(queryOne(snap, 'the "I agree" Checkbox').ref).from?.role, 'msaa');
+  assert.ok(queryOne(snap, 'the "Small" Radio'));
+  assert.ok(queryOne(snap, 'the "Save" Button'));
+  assert.equal(
+    snap.node(queryOne(snap, 'the "Plain" Button').ref).from?.role,
+    'uia-class',
+    'no MSAA: the class',
+  );
+});

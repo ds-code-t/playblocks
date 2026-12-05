@@ -62,10 +62,18 @@ async function desktop(app: string, name: string): Promise<void> {
     const tree = await backend.tree(win);
     const ms = Math.round(performance.now() - t);
     const file = join(out, `desktop-${name}.uia.json`);
-    const bulk = (tree as { bulk?: string }).bulk;
-    const meta = { real: true, os: process.platform, app, ms, bulk, capturedAt: new Date().toISOString() };
+    const { bulk, providers } = tree as { bulk?: string; providers?: string };
+    const meta = {
+      real: true,
+      os: process.platform,
+      app,
+      ms,
+      bulk,
+      providers,
+      capturedAt: new Date().toISOString(),
+    };
     writeFileSync(file, `${JSON.stringify({ meta, states: [tree] }, null, 1)}\n`);
-    console.log(`${file} ${ms} ms${bulk ? ` (${bulk})` : ''}`);
+    console.log(`${file} ${ms} ms${bulk ? ` (${bulk})` : ''}${providers ? `, providers ${providers}` : ''}`);
   } finally {
     await backend.close(win, { launched: true }).catch(() => {});
   }

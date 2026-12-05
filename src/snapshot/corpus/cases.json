@@ -483,6 +483,76 @@
           }
         }
       ]
+    },
+    {
+      "name": "real-winforms",
+      "file": "desktop-winforms.uia.json",
+      "format": "uia",
+      "queries": [
+        {
+          "q": "the \"Save\" Button",
+          "expect": {
+            "role": "button",
+            "name": "Save"
+          }
+        },
+        {
+          "q": "the \"Full name\" Textbox",
+          "expect": {
+            "role": "textbox",
+            "name": "Full name"
+          }
+        },
+        {
+          "q": "the \"Colour\" Combobox",
+          "expect": {
+            "role": "combobox",
+            "name": "Colour"
+          }
+        },
+        {
+          "q": "the \"I agree\" Checkbox",
+          "expect": {
+            "role": "checkbox",
+            "name": "I agree"
+          }
+        },
+        {
+          "q": "the \"Small\" Radio",
+          "expect": {
+            "role": "radio",
+            "name": "Small"
+          }
+        }
+      ]
+    },
+    {
+      "name": "real-calculator",
+      "file": "desktop-calculator.uia.json",
+      "format": "uia",
+      "queries": [
+        {
+          "q": "the \"Seven\" Button",
+          "expect": {
+            "role": "button",
+            "name": "Seven"
+          }
+        },
+        {
+          "q": "the \"Plus\" Button",
+          "expect": {
+            "role": "button",
+            "name": "Plus"
+          }
+        },
+        {
+          "q": "the \"Equals\" Button",
+          "expect": {
+            "role": "button",
+            "name": "Equals"
+          }
+        }
+      ]
     }
   ]
 }

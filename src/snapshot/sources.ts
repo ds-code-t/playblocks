@@ -104,6 +104,12 @@ for (const s of [
     what: 'the window class and local type word, a second opinion on roles',
   },
   { name: 'win32', surfaces: ['desktop'], cost: 'cheap', what: 'Win32 window data (class names, styles)' },
+  {
+    name: 'msaa',
+    surfaces: ['desktop'],
+    cost: 'cheap',
+    what: "MSAA (oleacc) roles of a control's window, a second opinion on roles",
+  },
   { name: 'ax-mac', surfaces: ['desktop'], cost: 'medium', what: 'macOS Accessibility (AX)' },
   { name: 'atspi', surfaces: ['desktop'], cost: 'medium', what: 'Linux AT-SPI' },
   {

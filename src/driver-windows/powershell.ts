@@ -26,10 +26,39 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
 # Win32 and Windows Forms controls (buttons, edits, combo boxes of classic apps) get their real
 # UI Automation types from the client-side providers; without them every one is a Pane (R14-5).
+# The registration throws on some PCs (Casita PC, 2026-12-05: "Object reference not set"); the
+# reason is kept and reported with each tree, and MSAA roles stand in (below).
+$ProvidersNote = 'loaded'
 try {
   Add-Type -AssemblyName UIAutomationClientsideProviders
-  [System.Windows.Automation.ClientSettings]::RegisterClientSideProviderAssembly([UIAutomationClientsideProviders.UIAutomationClientSideProviders].Assembly.GetName())
-} catch {}
+  # The provider table first (the documented call); the assembly name as a second way.
+  try {
+    [System.Windows.Automation.ClientSettings]::RegisterClientSideProviders([UIAutomationClientsideProviders.UIAutomationClientSideProviders]::ClientSideProviderDescriptionTable)
+  } catch {
+    [System.Windows.Automation.ClientSettings]::RegisterClientSideProviderAssembly([UIAutomationClientsideProviders.UIAutomationClientSideProviders].Assembly.GetName())
+  }
+} catch { $ProvidersNote = "not loaded: $($_.Exception.Message)" }
+# MSAA (oleacc) roles of a control's own window: a second opinion for controls UI Automation only
+# calls a Pane (Windows Forms check boxes and radio buttons read as 44 and 45 there).
+$MsaaOk = $true
+try {
+  Add-Type -ReferencedAssemblies Accessibility @"
+using System; using System.Runtime.InteropServices; using Accessibility;
+public static class PbMsaa {
+  [DllImport("oleacc.dll")] static extern int AccessibleObjectFromWindow(IntPtr hwnd, uint id, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out object acc);
+  public static int Role(IntPtr h) {
+    if (h == IntPtr.Zero) return 0;
+    try {
+      Guid g = new Guid("618736E0-3C3D-11CF-810C-00AA00389B71"); object o;
+      if (AccessibleObjectFromWindow(h, 0xFFFFFFFC, ref g, out o) != 0 || o == null) return 0;
+      object r = ((IAccessible)o).get_accRole(0);
+      return r is int ? (int)r : 0;
+    } catch { return 0; }
+  }
+}
+"@
+} catch { $MsaaOk = $false }
+function MsaaRole($h) { if (-not $MsaaOk) { return 0 }; try { return [PbMsaa]::Role([IntPtr][int64]$h) } catch { return 0 } }
 Add-Type @"
 using System; using System.Runtime.InteropServices;
 public static class PbInput {
@@ -198,6 +227,7 @@ function Dump($e, $depth) {
   $n = [ordered]@{ type = ($c.ControlType.ProgrammaticName -replace '^ControlType\.', ''); name = $c.Name; automationId = $c.AutomationId; className = $c.ClassName; localType = $c.LocalizedControlType; enabled = $c.IsEnabled; offscreen = $c.IsOffscreen; focused = $c.HasKeyboardFocus; password = $c.IsPassword; runtimeId = (Rid $e) }
   $r = $c.BoundingRectangle
   if (-not $r.IsEmpty) { $n.rect = @([int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height) }
+  if ($n.type -eq 'Pane' -and $c.NativeWindowHandle) { $m = MsaaRole $c.NativeWindowHandle; if ($m) { $n.msaaRole = $m } }
   $p = Pat $e ([System.Windows.Automation.TogglePattern]::Pattern); if ($p) { $n.toggle = "$($p.Current.ToggleState)" }
   $p = Pat $e ([System.Windows.Automation.ExpandCollapsePattern]::Pattern); if ($p) { $n.expand = "$($p.Current.ExpandCollapseState)" }
   $p = Pat $e ([System.Windows.Automation.ValuePattern]::Pattern); if ($p -and -not $c.IsPassword) { $n.value = $p.Current.Value }
@@ -227,7 +257,10 @@ $CpHView = [System.Windows.Automation.ScrollPattern]::HorizontalViewSizeProperty
 $CpVView = [System.Windows.Automation.ScrollPattern]::VerticalViewSizeProperty
 function NewCacheRequest {
   $cr = New-Object System.Windows.Automation.CacheRequest
-  foreach ($prop in @($AE::ControlTypeProperty, $AE::NameProperty, $AE::AutomationIdProperty, $AE::ClassNameProperty, $AE::LocalizedControlTypeProperty, $AE::IsEnabledProperty, $AE::IsOffscreenProperty, $AE::HasKeyboardFocusProperty, $AE::IsPasswordProperty, $AE::BoundingRectangleProperty, $AE::RuntimeIdProperty, $CpValue, $CpToggle, $CpExpand, $CpSelected, $CpHScroll, $CpVScroll, $CpHView, $CpVView)) { $cr.Add($prop) }
+  foreach ($prop in @($AE::ControlTypeProperty, $AE::NameProperty, $AE::AutomationIdProperty, $AE::ClassNameProperty, $AE::LocalizedControlTypeProperty, $AE::IsEnabledProperty, $AE::IsOffscreenProperty, $AE::HasKeyboardFocusProperty, $AE::IsPasswordProperty, $AE::BoundingRectangleProperty, $AE::RuntimeIdProperty, $AE::NativeWindowHandleProperty, $CpValue, $CpToggle, $CpExpand, $CpSelected, $CpHScroll, $CpVScroll, $CpHView, $CpVView)) { $cr.Add($prop) }
+  # The patterns too: without them their properties come back unsupported (the walk marked the
+  # selected tab and list items; the cache did not, Casita PC 2026-12-05).
+  foreach ($pat in @([System.Windows.Automation.TogglePattern]::Pattern, [System.Windows.Automation.ExpandCollapsePattern]::Pattern, [System.Windows.Automation.ValuePattern]::Pattern, [System.Windows.Automation.SelectionItemPattern]::Pattern, [System.Windows.Automation.ScrollPattern]::Pattern)) { $cr.Add($pat) }
   $cr.TreeScope = [System.Windows.Automation.TreeScope]::Subtree
   $cr.TreeFilter = [System.Windows.Automation.Automation]::ControlViewCondition
   $cr.AutomationElementMode = [System.Windows.Automation.AutomationElementMode]::Full
@@ -240,6 +273,7 @@ function DumpCached($e, $depth) {
   $n = [ordered]@{ type = ($c.ControlType.ProgrammaticName -replace '^ControlType\.', ''); name = $c.Name; automationId = $c.AutomationId; className = $c.ClassName; localType = $c.LocalizedControlType; enabled = $c.IsEnabled; offscreen = $c.IsOffscreen; focused = $c.HasKeyboardFocus; password = $c.IsPassword; runtimeId = (RidC $e) }
   $r = $c.BoundingRectangle
   if (-not $r.IsEmpty) { $n.rect = @([int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height) }
+  if ($n.type -eq 'Pane' -and $c.NativeWindowHandle) { $m = MsaaRole $c.NativeWindowHandle; if ($m) { $n.msaaRole = $m } }
   $v = CachedVal $e $CpToggle; if ($v -ne $null) { $n.toggle = "$v" }
   $v = CachedVal $e $CpExpand; if ($v -ne $null) { $n.expand = "$v" }
   if (-not $c.IsPassword) { $v = CachedVal $e $CpValue; if ($v -ne $null) { $n.value = [string]$v } }
@@ -254,14 +288,14 @@ function DumpCached($e, $depth) {
   return $n
 }
 function DumpBulk($root) {
-  if ($env:PLAYBLOCKS_UIA_CACHE -eq '0') { $t = Dump $root 0; $t.bulk = 'walk'; return $t }
+  if ($env:PLAYBLOCKS_UIA_CACHE -eq '0') { $t = Dump $root 0; $t.bulk = 'walk'; $t.providers = $ProvidersNote; return $t }
   try {
     $cr = NewCacheRequest
     $ctx = $cr.Activate()
     try { $got = $root.GetUpdatedCache($cr) } finally { $ctx.Dispose() }
-    $t = DumpCached $got 0; $t.bulk = 'cache'; return $t
+    $t = DumpCached $got 0; $t.bulk = 'cache'; $t.providers = $ProvidersNote; return $t
   } catch {
-    $t = Dump $root 0; $t.bulk = "walk ($($_.Exception.Message))"; return $t
+    $t = Dump $root 0; $t.bulk = "walk ($($_.Exception.Message))"; $t.providers = $ProvidersNote; return $t
   }
 }
 $RootH = [IntPtr]::Zero; $RootPid = 0; $RootId = ''; $Elevated = $false

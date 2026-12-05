@@ -28,7 +28,7 @@ export const POLICY: Record<Field, FieldPolicy> = {
   // generic one (that refinement runs as a classifier before the merge); pixels and OCR last.
   role: {
     rule: 'choose',
-    order: ['override', ...TREE, 'uia-class', 'ax-browser', 'canvas-text', 'pixels', 'ocr'],
+    order: ['override', ...TREE, 'msaa', 'uia-class', 'ax-browser', 'canvas-text', 'pixels', 'ocr'],
   },
   name: { rule: 'escalate', order: ['override', ...TREE, 'ax-browser', 'canvas-text', 'ocr'] },
   text: { rule: 'longest', order: ['override', ...TREE, 'canvas-text', 'ocr'] },

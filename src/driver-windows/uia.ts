@@ -23,8 +23,12 @@ export interface UiaNode {
   children?: UiaNode[];
   /** On the root: how the helper fetched the tree ("cache" in one request, or "walk"). */
   bulk?: string;
+  /** On the root: whether UI Automation's client-side providers loaded, or why not. */
+  providers?: string;
   /** What the helper cut here: "children" (a budget), "value" (a length). */
   cut?: string;
+  /** The MSAA role of a bare Pane's window (oleacc accRole), when the helper could read it. */
+  msaaRole?: number;
 }
 
 interface TagSpec {
@@ -98,12 +102,44 @@ const CLASS_TYPES: [RegExp, string][] = [
   [/(^|\.)SysTreeView32(\.|$)/i, 'Tree'],
 ];
 
-/** The type to read a node as: its own, or for a bare Pane, what its window class says. */
-export function effectiveType(n: Pick<UiaNode, 'type' | 'className' | 'localType' | 'toggle'>): string {
+/**
+ * MSAA roles (oleacc's accRole on the control's window), a second opinion for bare Panes (Casita
+ * PC, 2026-12-05: Windows Forms BUTTON panes have no Toggle pattern and owner-draw style bits, but
+ * MSAA says check box 44, radio button 45, push button 43).
+ */
+const MSAA_TYPES: Record<number, string> = {
+  12: 'MenuItem',
+  20: 'Group',
+  24: 'Table',
+  30: 'Hyperlink',
+  33: 'List',
+  34: 'ListItem',
+  35: 'Tree',
+  36: 'TreeItem',
+  37: 'TabItem',
+  40: 'Image',
+  41: 'Text',
+  42: 'Edit',
+  43: 'Button',
+  44: 'CheckBox',
+  45: 'RadioButton',
+  46: 'ComboBox',
+  48: 'ProgressBar',
+  51: 'Slider',
+  52: 'Spinner',
+  60: 'Tab',
+};
+
+/** The type to read a node as: its own, or for a bare Pane, what MSAA or its window class says. */
+export function effectiveType(
+  n: Pick<UiaNode, 'type' | 'className' | 'localType' | 'toggle' | 'msaaRole'>,
+): string {
   if (n.type !== 'Pane') return n.type;
   // UI Automation's own word, when it has a better one than "pane" (English systems).
   const local = LOCAL_TYPES[(n.localType ?? '').toLowerCase()];
   if (local) return local;
+  const msaa = n.msaaRole ? MSAA_TYPES[n.msaaRole] : undefined;
+  if (msaa) return msaa;
   if (!n.className) return n.type;
   for (const [re, t] of CLASS_TYPES)
     if (re.test(n.className))
@@ -179,7 +215,8 @@ export function uiaToMarkup(root: UiaNode): ConvertResult {
     if (n.className) a.push(`class="${escA(n.className)}"`);
     a.push(`data-pb-path="${escA(myPath)}"`);
     // Provenance (C3): the role came from the window class or local type word, not UIA's own type.
-    if (eff !== n.type) a.push('data-pb-from="role=uia-class"');
+    if (eff !== n.type)
+      a.push(`data-pb-from="role=${n.msaaRole && MSAA_TYPES[n.msaaRole] === eff ? 'msaa' : 'uia-class'}"`);
     // A rect at the far edge of the coordinate space (-2147483648 in AT-SPI and UIA) means "not
     // laid out": no box, and not on screen (C3; gedit's hidden fullscreen toolbar).
     const nowhere = !!n.rect && (n.rect[0] < -100_000 || n.rect[1] < -100_000);

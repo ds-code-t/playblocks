@@ -439,13 +439,17 @@ export class Snapshot {
       if (!(sameRow && leftOf) && !above) return 0;
       if (dist > 250 || dist < -2) return 0;
       score += 0.3 * (1 - dist / 250) + 0.2;
+      // A label on the same row, to the left, is the common form layout; it wins over a text
+      // above a control further down (the Test App's "Colour" names its combo box, not the slider).
+      if (sameRow && leftOf) score += 0.1;
     } else {
       // Without geometry: the nearest text before the control in document order.
       const gap = c.order - cand.order;
       if (gap <= 0 || gap > 6) return 0;
       score += 0.4 - gap * 0.05;
     }
-    return Math.min(1, Math.round(score * 100) / 100);
+    // 1 is kept for explicit labels; a label found by position scores below it.
+    return Math.min(0.99, Math.round(score * 100) / 100);
   }
 
   #labels(): void {

@@ -476,6 +476,74 @@
      "missed": 0
     }
    }
+  },
+  "real-winforms": {
+   "queries": {
+    "right": 3,
+    "wrong": 0,
+    "missed": 2
+   },
+   "refind": {
+    "renamed": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "shifted": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "ids-gone": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "renamed+shifted": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "removed": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    }
+   }
+  },
+  "real-calculator": {
+   "queries": {
+    "right": 3,
+    "wrong": 0,
+    "missed": 0
+   },
+   "refind": {
+    "renamed": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "shifted": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "ids-gone": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "renamed+shifted": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    },
+    "removed": {
+     "right": 3,
+     "wrong": 0,
+     "missed": 0
+    }
+   }
   }
  }
 }
