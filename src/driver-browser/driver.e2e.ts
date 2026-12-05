@@ -119,3 +119,24 @@ test('closed shadow roots through DevTools, and text drawn on a canvas, in the s
     await browser.close();
   }
 });
+
+test('frame content is only as visible as its frame: a modal dialog covers what is in a frame too', async () => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  try {
+    const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+    await page.setContent(`<iframe srcdoc="<button>Framed</button>" style="width:300px;height:80px"></iframe>
+      <dialog id="d"><button>Close</button></dialog>
+      <script>document.getElementById('d').showModal()</script>`);
+    await page.frameLocator('iframe').locator('button').waitFor();
+    const snap = new Snapshot(await new BrowserDriver(page).snapshot());
+    const framed = queryOne(snap, 'the "Framed" Button');
+    assert.equal(framed.level, 'reachable');
+    assert.equal(framed.reveal?.[0]?.action, 'dismiss');
+    assert.equal(queryOne(snap, 'the "Close" Button').level, 'visible');
+  } finally {
+    await browser.close();
+  }
+});

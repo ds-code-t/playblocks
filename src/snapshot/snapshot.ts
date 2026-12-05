@@ -282,6 +282,7 @@ export class Snapshot {
     };
     walk(this.root, undefined, 0);
     for (const n of this.nodes) this.#level(n);
+    this.#frameLevels();
     this.#chainReveals();
     this.#sections();
     this.#labels();
@@ -425,6 +426,27 @@ export class Snapshot {
     }
     n.level = reveal.length ? 'reachable' : 'visible';
     if (reveal.length) n.reveal = reveal;
+  }
+
+  /**
+   * A frame's content is only as visible as the frame (found by the composite deep test,
+   * 2026-12-05): a frame's own hit tests cannot see a modal dialog, a cover or a scroll in the
+   * page around it. Content of a hidden frame is hidden; content of a frame that must be revealed
+   * first needs the frame's reveal steps before its own.
+   */
+  #frameLevels(): void {
+    for (const n of this.nodes) {
+      if (n.level === 'hidden') continue;
+      const frame = this.ancestors(n).find((a) => a.tag === 'iframe' || a.tag === 'frame');
+      if (!frame || frame.level === 'visible') continue;
+      if (frame.level === 'hidden') {
+        n.level = 'hidden';
+        n.reveal = undefined;
+        continue;
+      }
+      n.level = 'reachable';
+      n.reveal = [...(frame.reveal ?? []), ...(n.reveal ?? [])];
+    }
   }
 
   /** An expand/open target that is itself off screen must be revealed first. */

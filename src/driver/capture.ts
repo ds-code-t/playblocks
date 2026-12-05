@@ -197,7 +197,9 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
       const inView = b.right > 0 && b.bottom > 0 && b.left < vw && b.top < vh;
       const interesting =
         ownText ||
-        /^(a|button|input|select|textarea|img|summary|label|option)$/.test(tag) ||
+        // Frames too: their content is only as visible as the frame (frames cannot see the page's
+        // covers themselves).
+        /^(a|button|input|select|textarea|img|summary|label|option|iframe|frame)$/.test(tag) ||
         el.hasAttribute('role');
       if (inView && interesting && hits >= opts.maxHits && b.width >= 1 && b.height >= 1) {
         // Over the hit-test budget: say so on the node instead of leaving it silently untested (C3).
