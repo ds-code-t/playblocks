@@ -237,8 +237,7 @@ export function adaptDelta(d: Delta, original: unknown, cwd = process.cwd()): De
 /** The original as it was when the delta was made, from Git (to go back to the old one). */
 export function originalAt(d: Delta, cwd = process.cwd()): string | undefined {
   if (!d.base?.file || !d.base.commit) return undefined;
-  const top = git(cwd, ['rev-parse', '--show-toplevel']);
-  if (!top) return undefined;
-  const rel = relative(top, resolvePath(cwd, d.base.file)).split('\\').join('/');
-  return git(top, ['show', `${d.base.commit}:${rel}`]) || undefined;
+  // "<commit>:./<path>" is read from the folder git runs in (no top-level path to compare, which
+  // differs in form on Windows).
+  return git(cwd, ['show', `${d.base.commit}:./${d.base.file}`]) || undefined;
 }

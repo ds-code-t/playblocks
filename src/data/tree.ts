@@ -154,6 +154,16 @@ export function readDataFile(file: string): unknown {
 }
 
 /** Kind folders outside the data root, found anywhere in the project, mounted by their name. */
+const hasEntry = (dir: string, name: string) => {
+  try {
+    return readdirSync(dir).some(
+      (n) => n.toLowerCase() === name || n.toLowerCase().replace(/\.(ya?ml|json|ts)$/, '') === name,
+    );
+  } catch {
+    return false;
+  }
+};
+
 function mountsOf(cwd: string): Map<string, string> {
   const have = trees.get(cwd);
   if (have && Date.now() - have.at < TTL) return have.mounts;
@@ -180,6 +190,9 @@ function mountsOf(cwd: string): Map<string, string> {
       }
       if (!isDir) continue;
       const k = name.toLowerCase();
+      // The project's apps/ folder holds app folders (apps/<Name>/, 2026-12-04), read by the app
+      // loader; beside a data/apps of one-file apps it is not mounted, so the two do not clash.
+      if (k === 'apps' && resolve(dir) === resolve(cwd) && hasEntry(root, 'apps')) continue;
       if (kinds.has(k) && dir !== root) {
         const prev = mounts.get(k);
         if (prev && prev !== path) throw clashError(prev, path, cwd);
