@@ -5,7 +5,7 @@
 // it, when its health check last passed and failed, and servers seen in runs but not listed.
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import YAML from 'yaml';
+import type * as YAMLTypes from 'yaml';
 import {
   checkService,
   definitionEffect,
@@ -16,7 +16,10 @@ import {
   type Service,
 } from '../calls/index.ts';
 import { listRecords, resultsDir } from '../record-tools/index.ts';
-import { defineOp, type OpDef, PbError } from '../registry/index.ts';
+import { defineOp, type OpDef, PbError, lazyModule } from '../registry/index.ts';
+
+// Loaded on first use: importing PlayBlocks stays light (round 10, R10-4).
+const YAML = lazyModule<typeof YAMLTypes>('yaml');
 
 /** The address part a service is known by: scheme, host and port. */
 export function originOf(u: string | undefined): string | undefined {

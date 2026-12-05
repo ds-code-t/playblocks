@@ -33,5 +33,6 @@ export {
   tagString,
   type View,
 } from './registry.ts';
+export { lazyModule } from './lazy.ts';
 export { type Params, type ParamSpec, type ParamType, validate } from './schema.ts';
 export { activeTrial, noteTrialCall, type TrialCall } from './trial.ts';

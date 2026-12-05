@@ -6,9 +6,12 @@
 // scope chain.
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import YAML from 'yaml';
+import type * as YAMLTypes from 'yaml';
 import { currentScope, type Scope } from '../data/index.ts';
-import { PbError } from '../registry/index.ts';
+import { PbError, lazyModule } from '../registry/index.ts';
+
+// Loaded on first use: importing PlayBlocks stays light (round 10, R10-4).
+const YAML = lazyModule<typeof YAMLTypes>('yaml');
 
 /** When a joiner drops focus: never, only after text fields and text areas, or after any page interaction. */
 export type FocusRule = 'never' | 'text' | 'any';

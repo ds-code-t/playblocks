@@ -8,9 +8,12 @@
 //   folders: [tests/checkout]            every test in these folders (paths from the project)
 // A test joins the suite when it matches any of them.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import YAML from 'yaml';
+import type * as YAMLTypes from 'yaml';
 import { join } from 'node:path';
-import { PbError } from '../registry/index.ts';
+import { PbError, lazyModule } from '../registry/index.ts';
+
+// Loaded on first use: importing PlayBlocks stays light (round 10, R10-4).
+const YAML = lazyModule<typeof YAMLTypes>('yaml');
 import { resolve, truthy } from '../template/index.ts';
 // The run-data environment variable (data's RUN_DATA_ENV; config does not depend on data).
 const RUN_DATA_ENV = 'PLAYBLOCKS_RUN_DATA';

@@ -2,6 +2,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PbError } from '../registry/index.ts';
@@ -359,7 +360,13 @@ export async function runTests(
   const code = await new Promise<number>((res, rej) => {
     const child = spawn(process.execPath, args, {
       cwd,
-      env: { ...env, FORCE_COLOR: o.stream ? env.FORCE_COLOR : '0' },
+      // Node keeps compiled code between starts (round 10, R10-4: every start of Playwright, a
+      // nested run's included, compiled the same files again). A cache set by the caller wins.
+      env: {
+        ...env,
+        FORCE_COLOR: o.stream ? env.FORCE_COLOR : '0',
+        NODE_COMPILE_CACHE: env.NODE_COMPILE_CACHE ?? join(tmpdir(), 'playblocks-node-cache'),
+      },
       stdio: o.stream ? 'inherit' : ['ignore', 'pipe', 'pipe'],
       // No console window when started from the session host or the MCP server on Windows.
       windowsHide: true,

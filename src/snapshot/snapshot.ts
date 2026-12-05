@@ -1,9 +1,12 @@
 // The Snapshot: canonical tree plus its pure projections (node list, levels,
 // sections, labels, colors, indexes). Same input, same output.
-import { parseHTML } from 'linkedom';
-import { PbError } from '../registry/index.ts';
+import type * as Linkedom from 'linkedom';
+import { lazyModule, PbError } from '../registry/index.ts';
 import { ATTR, type Box, type Level, type RevealAction, type SNode, type SnapshotFile } from './model.ts';
 import { CONTROLS, explicitLabel, LANDMARKS, nameOf, norm, roleOf, statesOf, controlValue } from './roles.ts';
+
+// Loaded on first use: importing PlayBlocks stays light (round 10, R10-4).
+const linkedom = lazyModule<typeof Linkedom>('linkedom');
 
 const NEVER_SHOWN = new Set([
   'head',
@@ -96,7 +99,7 @@ export class Snapshot {
     if (!file || typeof file.html !== 'string') throw new PbError('E_INPUT', 'snapshot needs html');
     this.file = file;
     const html = /<html[\s>]/i.test(file.html) ? file.html : `<html><body>${file.html}</body></html>`;
-    this.doc = parseHTML(html).document as unknown as Document;
+    this.doc = linkedom.parseHTML(html).document as unknown as Document;
     this.viewport = { x: 0, y: 0, w: file.viewport?.width ?? 1280, h: file.viewport?.height ?? 720 };
     this.hasGeometry = !!this.doc.querySelector(`[${ATTR.box}]`);
     this.#build();

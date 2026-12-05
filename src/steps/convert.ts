@@ -1,9 +1,12 @@
 // Format conversions and a deep merge as $ functions (Phase 52; pickleball's ~XML, ~YAML and
 // ~merge directives as the idea): read XML or YAML text as data, write data as XML or YAML text,
 // and merge one object into another.
-import YAML from 'yaml';
+import type * as YAMLTypes from 'yaml';
 import { escapeXml, parseXml } from '../calls/index.ts';
-import { PbError } from '../registry/index.ts';
+import { PbError, lazyModule } from '../registry/index.ts';
+
+// Loaded on first use: importing PlayBlocks stays light (round 10, R10-4).
+const YAML = lazyModule<typeof YAMLTypes>('yaml');
 import { FUNCTION_HELP, registerFunction } from '../template/index.ts';
 
 /** Data as XML: keys are elements, "@name" keys attributes, "#text" text, lists repeat the element. */

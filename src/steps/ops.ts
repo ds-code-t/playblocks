@@ -1,10 +1,13 @@
 import { HOOK_CATALOG } from './hooks.ts';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import YAML from 'yaml';
+import type * as YAMLTypes from 'yaml';
 import { resetCatalog } from '../data/index.ts';
 import { screenDir } from './screen.ts';
-import { defineOp, type OpDef, PbError } from '../registry/index.ts';
+import { defineOp, type OpDef, PbError, lazyModule } from '../registry/index.ts';
+
+// Loaded on first use: importing PlayBlocks stays light (round 10, R10-4).
+const YAML = lazyModule<typeof YAMLTypes>('yaml');
 import { builtinCategory, categoryList, categoryNames, categoryQuery } from '../describe/index.ts';
 import { parseSentence, phraseTable, schema, type StepAction, writeSentence } from './grammar.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
@@ -113,11 +116,11 @@ export const settingsSetOp = defineOp({
 /** The project's own category definitions (built-ins edited, and new ones). */
 export const CATEGORIES_FILE = 'categories.selectors.yaml';
 
-function editCategoriesFile(cwd: string, edit: (cats: YAML.YAMLMap) => void): void {
+function editCategoriesFile(cwd: string, edit: (cats: YAMLTypes.YAMLMap) => void): void {
   const file = join(cwd, CATEGORIES_FILE);
   const doc = existsSync(file) ? YAML.parseDocument(readFileSync(file, 'utf8')) : new YAML.Document({});
   if (!doc.has('categories')) doc.set('categories', doc.createNode({}));
-  edit(doc.get('categories') as YAML.YAMLMap);
+  edit(doc.get('categories') as YAMLTypes.YAMLMap);
   // Queries stay on one line, however long.
   writeFileSync(file, doc.toString({ lineWidth: 0 }));
   resetCatalog();
@@ -167,7 +170,7 @@ export const categoriesResetOp = defineOp({
     if (existsSync(join(ctx.cwd, CATEGORIES_FILE)))
       editCategoriesFile(ctx.cwd, (cats) => {
         for (const it of [...cats.items])
-          if (String((it.key as YAML.Scalar).value ?? it.key).toLowerCase() === i.name.toLowerCase()) {
+          if (String((it.key as YAMLTypes.Scalar).value ?? it.key).toLowerCase() === i.name.toLowerCase()) {
             cats.delete(it.key);
             found = true;
           }
