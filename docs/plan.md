@@ -750,11 +750,11 @@ Locked from `docs/research/composite-deep-research.md`, `docs/research/compositi
 - When Grok's reports come back (`docs/review/casita-2026-12-05.md`, `docs/research/zero-matches-grok.md`, `docs/research/unfilled-templates-grok.md`), validate them against ours and fully implement the conclusions as judgment calls, recorded for Dan to review the next day.
 - Then do not stop (Dan, 02:27): review the whole project against its guiding principles (decoupled modules, CLI first with everything under the hood, parts testable on their own, every block distilled to its essence, one idea serving many forms the way if/try/while are one shape): where complexity can come out, where things can be more elegant, extendable, resilient and less brittle. Write the review up and carry out the safe refinements as judgment calls.
 
-## One condition block (Dan, voice, 2026-12-05 02:28 to 02:30; agreed shape, to build after the composite rebuild)
+## One condition block (Dan, voice, 2026-12-05 02:28 to 02:50; agreed, to build after the composite rebuild)
 
-- `if`, `ensure`, `verify` and `try` are one block: a condition with the steps nested under it, which run when it holds. They differ only in what happens when it does not hold, the same "if it fails" choice every step already has: `if` goes to its `else` (or skips), `ensure` stops the test, `verify` records a soft failure and goes on, `try` records it and goes on quietly.
-- `else` and `else if` go with the forms that carry on (`if`, `verify`, `try`); `ensure` has none, since nothing after a failed ensure runs. An `else if` can itself be any of the four (`else ensure ...`).
-- In the Workbench: one C-shaped block with a dropdown for the four forms, instead of separate blocks. The code and sentence forms stay as they are.
+- `if`, `try` and `verify` are one chainable block: a yes-or-no question (a condition, or for `try` whether the steps inside ran without failing) with the steps nested under it, which run on yes. Only what a no does differs: `if` goes on to the next link, `verify` records a soft failure and goes on, `try` goes on quietly with the error on the record. Each link can take `else` or `else if`, and any link can switch form (`else verify ...`, `else try ...`).
+- `ensure` stays its own block and has no else: when it fails, the test stops; the steps nested under it run only when it passes.
+- In the Workbench: one C-shaped block with a dropdown (if, try, verify) and the ensure block beside it. Sentences and code stay as they are.
 
 ## Publish block (Dan, 2026-12-05 01:59, locked; design in `docs/design.md`, "Index and dashboard")
 
