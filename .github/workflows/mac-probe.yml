@@ -1,0 +1,28 @@
+# Mac probe (Dan, 2026-12-05): what GitHub's macOS runner allows for PlayBlocks' Mac tests
+# (accessibility tree, input, screenshots, browsers). Started by hand: gh workflow run mac-probe.yml
+name: Mac probe
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chromium webkit
+      - run: mkdir -p mac-probe-files && node scripts/mac-probe.ts
+      - name: Mac unit tests
+        run: node --test src/driver-mac/mac.test.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-probe
+          path: |
+            mac-probe.json
+            mac-probe-files
+          if-no-files-found: ignore
