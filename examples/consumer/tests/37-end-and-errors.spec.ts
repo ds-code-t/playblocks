@@ -1,6 +1,6 @@
 // The end step, error kinds, and ensure / verify around steps (Dan, 2026-12-03, locked).
 import { expect } from '@playwright/test';
-import { ensure, flow, log, pb, resolve, test, verify } from 'playblocks';
+import { attempt, ensure, flow, log, pb, resolve, test, verify } from 'playblocks';
 
 const pick = flow('Pick a plan', async ({ plan }) => {
   await pb('if "{{plan}}" is "free", end this flow returning "nothing to pay"');
@@ -51,6 +51,17 @@ test.fail('verify around steps records a soft failure and goes on', async ({ pag
   await page.setContent('<button>OK</button>');
   await verify('Nice to have', () => pb('ensure the "Nope" Button is visible', { settings: { waitTime: 300 } }));
   await pb('ensure the "OK" Button is visible');
+});
+
+test('the one condition block: try asks with steps, a no goes on quietly (Dan, 2026-12-05)', async ({ page }) => {
+  await page.setContent('<button>OK</button>');
+  let ran = '';
+  if (await attempt('close the popup', () => pb('click the "Nope" Button', { settings: { waitTime: 300 } }))) {
+    ran = 'yes';
+  } else if (await attempt('press OK', () => pb('click the "OK" Button'))) {
+    ran = 'else try';
+  }
+  expect(ran).toBe('else try');
 });
 
 test('a group of steps folded into a pill gives what its return phrase returns', async () => {

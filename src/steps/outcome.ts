@@ -328,3 +328,17 @@ export function verify(
 ): Promise<boolean> {
   return log(title, fn, { ...opts, type: 'container', ifItFails: 'soft' });
 }
+
+/**
+ * Try (the one condition block, Dan 2026-12-05): the steps inside are the question. True when they
+ * all worked; when one fails, false, the test goes on quietly and the failure stays on the record.
+ * Like `works`, but a titled step of its own in the report. With `if (await attempt(...))` the
+ * steps nested under it run on yes, and an `else` runs on no.
+ */
+export function attempt(
+  title: string,
+  fn: () => Promise<unknown>,
+  opts: Omit<LogOptions, 'type' | 'ifItFails'> = {},
+): Promise<boolean> {
+  return log(title, fn, { ...opts, type: 'container', ifItFails: 'ignore' });
+}

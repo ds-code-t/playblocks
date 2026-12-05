@@ -962,7 +962,11 @@
         'group (test.step)',
         'A named step that holds other steps; shows as one step in the report.',
       ],
-      ['pb_if', 'if', 'Run the steps inside only when the condition holds.'],
+      [
+        'pb_if',
+        'if / try / verify',
+        'Run the steps inside on yes: if a condition holds, or (try, verify) the steps it asks with work.',
+      ],
       ['pb_loop', 'loop', 'Repeat the steps inside.'],
       ['pb_test', 'test', 'A new test.'],
       ['pb_code', 'code', 'Custom code, kept exactly.'],

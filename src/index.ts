@@ -76,6 +76,7 @@ export {
   softly,
   walk,
   works,
+  attempt,
   expect,
   locatePicture,
   locateQuery,

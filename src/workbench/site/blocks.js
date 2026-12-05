@@ -128,8 +128,21 @@ window.pbBlocks = (() => {
     },
     {
       type: 'pb_if',
-      message0: 'if ( %1 )',
-      args0: [{ type: 'field_input', name: 'COND', text: 'condition' }],
+      // The one condition block (Dan, 2026-12-05): if asks a condition; try and verify ask whether
+      // the steps in "when these work" work. The steps inside run on yes; else runs on no.
+      message0: '%1 ( %2 )',
+      args0: [
+        {
+          type: 'field_dropdown',
+          name: 'FORM',
+          options: [
+            ['if', 'if'],
+            ['try', 'try'],
+            ['verify', 'verify'],
+          ],
+        },
+        { type: 'field_input', name: 'COND', text: 'condition' },
+      ],
       message1: '%1',
       args1: [{ type: 'input_statement', name: 'BODY' }],
       message2: 'else %1',
@@ -137,7 +150,7 @@ window.pbBlocks = (() => {
       previousStatement: null,
       nextStatement: null,
       colour: COLORS.if,
-      extensions: ['pb_if_starts_true'],
+      extensions: ['pb_if_starts_true', 'pb_if_form'],
     },
     {
       type: 'pb_log',
@@ -230,7 +243,8 @@ window.pbBlocks = (() => {
       'A named step (test.step) that holds other steps; it shows as one step in the report. Boxed: errors point here.',
     pb_flow: 'A flow: a named, reusable set of steps with parameters.',
     pb_loop: 'A JavaScript loop (for / while) around the steps inside.',
-    pb_if: 'Run the steps inside only when the condition holds; else the other ones.',
+    pb_if:
+      'One condition block: if asks a condition; try and verify ask whether their steps work (a no is quiet for try, a soft failure for verify). The steps inside run on yes; else runs on no.',
     pb_data: 'A value written in the spec (JSON, XML or YAML): right-click to edit it.',
     pb_log:
       'A log block: steps inside it, a message when it starts, one when it finishes and one if it fails; the type picks a level, or "container" (no messages: it holds steps and passes its settings to them). It gives back true or false. Right-click: "if it fails", Settings…',
@@ -245,6 +259,17 @@ window.pbBlocks = (() => {
       this.data = JSON.stringify({ trueWhen: 'isTrue' });
       setTimeout(() => {
         if (!this.isDisposed?.() && this.workspace) showTrueWhen(this);
+      });
+    });
+  // Switching the form: try and verify ask with steps (a "when these work" slot, the text naming
+  // the question); if asks a condition. Each form keeps its own text when switched back.
+  if (!B.Extensions.isRegistered?.('pb_if_form'))
+    B.Extensions.register('pb_if_form', function () {
+      this.getField('FORM').setValidator((v) => {
+        setTimeout(() => {
+          if (!this.isDisposed?.() && this.workspace) setForm(this, v);
+        });
+        return v;
       });
     });
   B.defineBlocksWithJsonArray(defs);
@@ -677,6 +702,31 @@ window.pbBlocks = (() => {
     }
     if (!b.getField('WHENLABEL')) inp.appendField(new B.FieldLabelSerializable(''), 'WHENLABEL');
     b.setFieldValue(TRUE_WHEN[v], 'WHENLABEL');
+  }
+  function setForm(b, form) {
+    const d = getData(b);
+    const was = d.form ?? 'if';
+    if (was === form && (form === 'if') === !b.getInput('QUESTION')) return;
+    // Each form keeps its own text: a condition for if, a title for try and verify.
+    d[was === 'if' ? 'condText' : 'titleText'] = b.getFieldValue('COND');
+    const next = form === 'if' ? d.condText : d.titleText;
+    if (form === 'if') {
+      delete d.form;
+      if (b.getInput('QUESTION')) b.removeInput('QUESTION');
+      d.trueWhen = d.trueWhenWas ?? 'isTrue';
+    } else {
+      d.form = form;
+      if (!b.getInput('QUESTION')) {
+        b.appendStatementInput('QUESTION').appendField('when these work');
+        b.moveInputBefore('QUESTION', 'BODY');
+      }
+      if (d.trueWhen) d.trueWhenWas = d.trueWhen;
+      delete d.trueWhen;
+    }
+    setData(b, d);
+    b.setFieldValue(next ?? (form === 'if' ? 'condition' : 'the steps work'), 'COND');
+    showTrueWhen(b);
+    b.render?.();
   }
   function setTrueWhen(b, v) {
     const d = getData(b);
@@ -1919,10 +1969,16 @@ window.pbBlocks = (() => {
         b.setFieldValue(m.head_, 'HEAD');
         break;
       case 'if': {
+        extra.hasElse = !!m.else;
+        if (m.form) {
+          b.setFieldValue(m.form, 'FORM');
+          b.setFieldValue(m.title ?? '', 'COND');
+          extra.form = m.form;
+          break;
+        }
         const [how, inner] = readCond(m.cond);
         b.setFieldValue(inner, 'COND');
         extra.trueWhen = how || undefined;
-        extra.hasElse = !!m.else;
         break;
       }
       case 'screen':
@@ -1984,6 +2040,11 @@ window.pbBlocks = (() => {
       if (m.body.length) connectList(ws, thenInput(b).connection, m.body);
     } else if (m.body) connectList(ws, b.getInput('BODY').connection, m.body);
     if (m.kind === 'if' && m.else) connectList(ws, b.getInput('ELSE').connection, m.else);
+    if (m.kind === 'if' && m.form) {
+      b.appendStatementInput('QUESTION').appendField('when these work');
+      b.moveInputBefore('QUESTION', 'BODY');
+      if (m.question?.length) connectList(ws, b.getInput('QUESTION').connection, m.question);
+    }
     for (const d of b.getDescendants(false)) d.initSvg();
     b.render();
     return b;
@@ -2255,7 +2316,18 @@ window.pbBlocks = (() => {
         });
       case 'pb_if': {
         const elseFirst = b.getInputTargetBlock('ELSE');
-        const m = { kind: 'if', cond: writeCond(d.trueWhen, f('COND')), body: body() };
+        const form = f('FORM');
+        const m =
+          form && form !== 'if'
+            ? {
+                kind: 'if',
+                form,
+                title: f('COND'),
+                question: listFrom(b.getInputTargetBlock('QUESTION')),
+                cond: '',
+                body: body(),
+              }
+            : { kind: 'if', cond: writeCond(d.trueWhen, f('COND')), body: body() };
         if (elseFirst || d.hasElse) m.else = listFrom(elseFirst);
         return keep(m);
       }

@@ -118,7 +118,21 @@ export type Block =
       /** Its own table, for "repeat for every row". */
       table?: BlockTable;
     })
-  | (Container & { kind: 'if'; cond: string; else?: Block[]; elseHead?: string; elseTail?: string })
+  | (Container & {
+      kind: 'if';
+      cond: string;
+      else?: Block[];
+      elseHead?: string;
+      elseTail?: string;
+      /**
+       * The one condition block (Dan, 2026-12-05): if asks a condition (`cond`); try and verify
+       * ask whether the steps of `question` work (`await attempt(...)`, `await verify(...)`), a
+       * no going on quietly (try) or as a soft failure (verify). The steps in `body` run on yes.
+       */
+      form?: 'try' | 'verify';
+      title?: string;
+      question?: Block[];
+    })
   | (Base & { kind: 'data'; name: string; format: 'json' | 'xml' | 'yaml'; text: string; exported?: boolean })
   | (Base & {
       kind: 'call';
@@ -377,6 +391,21 @@ function bodyParts(code: string, open: number): { head: string; inner: string; a
 function parseBody(inner: string): { body: Block[]; tail: string } {
   const { stmts, trailer } = splitStatements(inner);
   return { body: stmts.map(parseStatement), tail: trailer };
+}
+
+const ASKED = new RegExp(
+  String.raw`^\s*await\s+(attempt|verify)\(\s*${STR}\s*,\s*async\s*\(\s*\)\s*=>\s*\{([\s\S]*)\}\s*\)\s*$`,
+);
+
+/** A condition that is a try or a verify around steps: its form, title and steps (the question). */
+function askedBy(cond: string): { form?: 'try' | 'verify'; title?: string; question?: Block[] } {
+  const m = ASKED.exec(cond);
+  if (!m) return {};
+  return {
+    form: m[1] === 'attempt' ? 'try' : 'verify',
+    title: unquote(m[2]),
+    question: parseBody(m[3]).body,
+  };
 }
 
 function container<T extends Block>(b: T, raw: string): T {
@@ -1044,6 +1073,7 @@ export function parseStatement(stmt: string): Block {
         const base = {
           kind: 'if' as const,
           cond: code.slice(code.indexOf('(') + 1, pc),
+          ...askedBy(code.slice(code.indexOf('(') + 1, pc)),
           body,
           head: leadText + code.slice(0, open + 1),
           tail,
@@ -1111,6 +1141,7 @@ function flowNames(blocks: Block[], out = new Set<string>()): Set<string> {
     if (b.kind === 'flow') out.add(b.name);
     if ('body' in b) flowNames(b.body ?? [], out);
     if (b.kind === 'if' && b.else) flowNames(b.else, out);
+    if (b.kind === 'if' && b.question) flowNames(b.question, out);
   }
   return out;
 }
@@ -1158,6 +1189,7 @@ function linkCalls(blocks: Block[], names: Set<string>): Block[] {
       const before = sigOf(c);
       c.body = linkCalls(c.body ?? [], names);
       if (c.kind === 'if' && c.else) c.else = linkCalls(c.else, names);
+      if (c.kind === 'if' && c.question) c.question = linkCalls(c.question, names);
       // Signatures cover own fields only; keep the parse-time one.
       (c as Base).sig = before;
     }
@@ -1386,7 +1418,12 @@ export function emitBlock(b: Block, depth: number): string {
       return `${head}${inner}${tail}${keepFrame ? c.close : '}'}`;
     }
     case 'if': {
-      const head = keepFrame ? c.head : `${nl}if (${b.cond}) {`;
+      // A try or verify asks its question with steps: the condition is written from them.
+      const cond =
+        b.form && b.question
+          ? `await ${b.form === 'try' ? 'attempt' : 'verify'}(${quote(b.title ?? '')}, async () => {${emitBody(b.question, depth + 1)}\n${ind}})`
+          : b.cond;
+      const head = keepFrame ? c.head : `${nl}if (${cond}) {`;
       if (!b.else) return `${head}${inner}${tail}${keepFrame ? c.close : '}'}`;
       const elseInner = emitBody(b.else, depth + 1);
       const elseTail = keepFrame && b.elseTail !== undefined ? b.elseTail : `\n${ind}`;
@@ -1409,6 +1446,7 @@ const PACKAGE_NAMES = [
   'ensure',
   'verify',
   'works',
+  'attempt',
   'isTrue',
   'hasValue',
   'hasNoValue',

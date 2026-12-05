@@ -466,3 +466,41 @@ test('t', async ({ page }) => {
   assert.match(out, /await step\('Group', async \(\) => \{[\s\S]*?\}\);/);
   assert.doesNotMatch(out, /skip: true/);
 });
+
+test('the one condition block: try and verify ask with steps, and round-trip (Dan, 2026-12-05)', () => {
+  const src = `import { test, pb, verify, attempt } from 'playblocks';
+test('t', async () => {
+  if (await verify('the form is ready', async () => {
+    await pb('ensure the "Name" Textbox is visible');
+  })) {
+    await pb('click the "Save" Button');
+  } else {
+    if (await attempt('close the popup', async () => {
+      await pb('click the "Close" Button');
+    })) {
+      await pb('click the "Save" Button');
+    }
+  }
+});
+`;
+  const model = parseSpec(src);
+  assert.equal(emitSpec(model), src, 'unchanged: byte for byte');
+  const t = model.blocks.find((b) => b.kind === 'test') as Extract<Block, { kind: 'test' }>;
+  const cond = t.body[0] as Extract<Block, { kind: 'if' }>;
+  assert.equal(cond.form, 'verify');
+  assert.equal(cond.title, 'the form is ready');
+  assert.deepEqual(
+    cond.question?.map((b) => (b as { sentence?: string }).sentence),
+    ['ensure the "Name" Textbox is visible'],
+  );
+  const inner = cond.else?.[0] as Extract<Block, { kind: 'if' }>;
+  assert.equal(inner.form, 'try');
+  // A changed question is written back from the steps.
+  (cond.question![0] as { sentence: string }).sentence = 'ensure the "Email" Textbox is visible';
+  const out = emitSpec(model);
+  assert.match(
+    out,
+    /if \(await verify\('the form is ready', async \(\) => \{\n\s+await pb\('ensure the "Email" Textbox is visible'\);\n\s+\}\)\) \{/,
+  );
+  assert.equal(parseSpec(out).blocks.length, model.blocks.length);
+});

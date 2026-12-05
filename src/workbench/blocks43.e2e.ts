@@ -90,3 +90,62 @@ test('the repeat block and the if block default', async (t) => {
   assert.match(out, /if \(ok\) \{/);
   assert.match(out, /\{ table: table\(\[\["name"\], \["Ada"\], \["Bo"\]\]\) \}\);/);
 });
+
+test('the one condition block: if, try and verify in one block with a dropdown (Dan, 2026-12-05)', async (t) => {
+  const spec = `import { test, pb, attempt } from 'playblocks';
+
+test('c', async ({ page }) => {
+  if (await attempt('close the popup', async () => {
+    await pb('click the "Close" Button');
+  })) {
+    await pb('click the "Save" Button');
+  }
+  if (ok) {
+    await pb('click the "Next" Button');
+  }
+});
+`;
+  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'c.spec.ts': spec });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+  await page.click('[data-file="c.spec.ts"]');
+  await page.waitForSelector('body[data-opened="c.spec.ts"]');
+  const read = (await run(
+    page,
+    `const ifs = ${all}.filter((x) => x.type === 'pb_if');
+     return ifs.map((i) => ({ form: i.getFieldValue('FORM'), cond: i.getFieldValue('COND'),
+       asks: i.getInput('QUESTION') ? i.getInputTargetBlock('QUESTION')?.type ?? '' : null }));`,
+  )) as unknown[];
+  assert.deepEqual(read, [
+    { form: 'try', cond: 'close the popup', asks: 'pb_phrase' },
+    { form: 'if', cond: 'ok', asks: null },
+  ]);
+  // Switch the plain if to verify: it asks with steps now, under a title.
+  await run(
+    page,
+    `const i = ${all}.filter((x) => x.type === 'pb_if')[1]; i.setFieldValue('verify', 'FORM');`,
+  );
+  await page.waitForTimeout(100);
+  const switched = await run(
+    page,
+    `const i = ${all}.filter((x) => x.type === 'pb_if')[1]; i.setFieldValue('the page is ready', 'COND');
+     return { inputs: i.inputList.map((x) => x.name).filter(Boolean).join(','), when: window.pbBlocks.getData(i).trueWhen ?? '' };`,
+  );
+  assert.deepEqual(switched, { inputs: 'QUESTION,BODY,ELSE', when: '' });
+  await page.click('#save');
+  await page.waitForFunction(() => /^Saved/.test(document.querySelector('#status')!.textContent ?? ''));
+  const out = readFileSync(join(dir, 'c.spec.ts'), 'utf8');
+  assert.match(
+    out,
+    /if \(await attempt\('close the popup', async \(\) => \{\n {4}await pb\('click the "Close" Button'\);\n {2}\}\)\) \{/,
+  );
+  assert.match(
+    out,
+    /if \(await verify\('the page is ready', async \(\) => \{\n {2}\}\)\) \{\n {4}await pb\('click the "Next" Button'\);/,
+  );
+  assert.match(out, /import \{[^}]*\bverify\b[^}]*\} from 'playblocks'/);
+});

@@ -41,6 +41,7 @@ const eachStep = (bs: Blocks, fn: (b: Extract<Blocks[number], { kind: 'step' }>)
     if (b.kind === 'step') fn(b);
     if ('body' in b) eachStep(b.body ?? [], fn);
     if (b.kind === 'if' && b.else) eachStep(b.else, fn);
+    if (b.kind === 'if' && b.question) eachStep(b.question, fn);
   }
 };
 
@@ -177,6 +178,11 @@ export const specOpen = defineOp({
     const walk = (bs: SpecModel['blocks'], d: number) => {
       for (const b of bs) {
         lines.push(`${'  '.repeat(d)}${b.kind}: ${blockLabel(b)}`);
+        if (b.kind === 'if' && b.question) {
+          lines.push(`${'  '.repeat(d)}${b.form} these`);
+          walk(b.question, d + 1);
+          lines.push(`${'  '.repeat(d)}then`);
+        }
         if ('body' in b) walk(b.body ?? [], d + 1);
         if (b.kind === 'if' && b.else) {
           lines.push(`${'  '.repeat(d)}else`);
@@ -203,6 +209,7 @@ function annotateCalls(model: SpecModel, cwd: string): void {
       }
       if ('body' in b) walk(b.body ?? []);
       if (b.kind === 'if' && b.else) walk(b.else);
+      if (b.kind === 'if' && b.question) walk(b.question);
     }
   };
   walk(model.blocks);
@@ -226,6 +233,7 @@ export const specSave = defineOp({
         }
         if ('body' in b) check(b.body ?? []);
         if (b.kind === 'if' && b.else) check(b.else);
+        if (b.kind === 'if' && b.question) check(b.question);
       }
     };
     check(i.model.blocks);
@@ -928,6 +936,7 @@ function flowMap(cwd: string): { nodes: MapNode[]; edges: { from: string; to: st
       fn(b);
       if ('body' in b) eachBlock(b.body ?? [], fn);
       if (b.kind === 'if' && b.else) eachBlock(b.else, fn);
+      if (b.kind === 'if' && b.question) eachBlock(b.question, fn);
     }
   };
   for (const { f, model } of models)

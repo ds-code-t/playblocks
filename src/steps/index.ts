@@ -101,6 +101,7 @@ export {
   softly,
   walk,
   works,
+  attempt,
 } from './outcome.ts';
 export { compileQuery, engineSource, hasPicture, locatePicture, registerEngine } from './pagequery.ts';
 export {

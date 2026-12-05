@@ -756,6 +756,7 @@ Locked from `docs/research/composite-deep-research.md`, `docs/research/compositi
 - `if`, `try` and `verify` are one chainable block: a yes-or-no question (a condition, or for `try` whether the steps inside ran without failing) with the steps nested under it, which run on yes. Only what a no does differs: `if` goes on to the next link, `verify` records a soft failure and goes on, `try` goes on quietly with the error on the record. Each link can take `else` or `else if`, and any link can switch form (`else verify ...`, `else try ...`).
 - `ensure` stays its own block and has no else: when it fails, the test stops; the steps nested under it run only when it passes.
 - In the Workbench: one C-shaped block with a dropdown (if, try, verify) and the ensure block beside it. Sentences and code stay as they are.
+- Built 2026-12-05: the Workbench's if block has the dropdown (if, try, verify). Try and verify ask with steps in a "when these work" slot, under a title; the code is `if (await attempt('title', async () => { ... })) { ... } else { ... }` and `if (await verify(...))`. `attempt(title, fn)` is new in the package: true when the steps work, false with the failure on the record. An else link holds another condition block (`else verify ...`). Ensure stays the log block's type. Tests: `src/workbench/spec.test.ts`, `src/workbench/blocks43.e2e.ts`.
 
 ## Publish block (Dan, 2026-12-05 01:59, locked; design in `docs/design.md`, "Index and dashboard")
 
