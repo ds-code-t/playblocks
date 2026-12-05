@@ -56,9 +56,18 @@ function node(el, id, budget) {
   } catch (e) {}
   const n = { id: id, role: p.role || 'AXUnknown' };
   if (p.subrole) n.subrole = p.subrole;
-  if (p.title) n.title = String(p.title);
-  if (p.description && p.description !== p.roleDescription) n.description = String(p.description);
-  if (p.value !== undefined && p.value !== null && typeof p.value !== 'object') n.value = String(p.value).slice(0, 2000);
+  // System Events' properties leave some attributes out (the real Mac probe, 2026-12-05: macOS
+  // Calculator's digit buttons came back with no name); read the AX attributes themselves then.
+  const title = p.title || attr(el, 'AXTitle');
+  if (title) n.title = String(title);
+  const desc = p.description || attr(el, 'AXDescription');
+  if (desc && desc !== p.roleDescription) n.description = String(desc);
+  let value = p.value;
+  if (value === undefined || value === null) value = attr(el, 'AXValue');
+  if (value !== undefined && value !== null && typeof value !== 'object') {
+    n.value = String(value).slice(0, 2000);
+    if (String(value).length > 2000) n.cut = 'value';
+  }
   const ident = attr(el, 'AXIdentifier');
   if (ident) n.identifier = String(ident);
   if (p.position && p.size) n.rect = [p.position[0], p.position[1], p.size[0], p.size[1]];

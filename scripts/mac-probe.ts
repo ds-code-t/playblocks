@@ -78,19 +78,27 @@ for (const app of ['TextEdit', 'Calculator']) {
       await b.type('hello from PlayBlocks');
       await new Promise((r) => setTimeout(r, 500));
       const t = JSON.stringify(await b.tree(root));
-      if (!t.includes('hello from PlayBlocks')) throw new Error('typed text not in the tree');
+      if (!t.includes('hello from PlayBlocks')) {
+        const front = sh('osascript', [
+          '-e',
+          'tell application "System Events" to name of first process whose frontmost is true',
+        ]);
+        throw new Error(`typed text not in the tree (front app: ${front})`);
+      }
       return 'typed text is in the tree';
     });
   if (app === 'Calculator')
     await check('Calculator: click a button', async () => {
       const t = (await b.tree(root)) as { children?: unknown[] };
       const find = (n: any): any =>
-        /^(7|seven)$/i.test(n.name ?? '') ? n : (n.children ?? []).map(find).find(Boolean);
+        /^(7|seven)$/i.test(n.name ?? '') || n.automationId === 'Seven'
+          ? n
+          : (n.children ?? []).map(find).find(Boolean);
       const seven = find(t);
       if (!seven?.rect) throw new Error('no "7" button with a box');
       const [x, y, w, h] = seven.rect;
       await b.click(x + w / 2, y + h / 2);
-      return 'clicked "7"';
+      return `clicked "7" (named "${seven.name ?? ''}")`;
     });
   await check(`${app}: window screenshot`, async () => {
     const t = (await b.tree(root)) as { rect?: [number, number, number, number] };
