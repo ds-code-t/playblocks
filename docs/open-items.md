@@ -1,0 +1,60 @@
+# Open items: one ordered list
+
+Dan, voice, 2026-12-06 12:20: one master list of everything still open, easiest to close first, each tagged with its section, so the next item is always at hand. Claude keeps it current: an item closed in a talk or a build is struck from here in the same commit that records the decision. Sources: `docs/review/gaps.md` (G numbers), `docs/review/held-decisions-2026-12-05.md`, `docs/plan.md`, `docs/research/composite-deep-research.md`, the judgment-call files.
+
+Sections: **Composite**, **Grammar** (step words), **Data** (values, expressions, tables), **Desktop**, **Network**, **Remote** (machines), **Reporting**, **Workbench**, **Agents**, **Project** (publishing, process).
+
+## 1. Quick: one answer each
+
+| # | Section | Item | Claude's suggestion |
+| --- | --- | --- | --- |
+| 1 | Desktop | Item 8: one way to bring a window to the front ("j2": the helper's own zero-distance mouse move, then `SetForegroundWindow`, then a check). Grok's Casita run: 300 of 300. | Lock j2 |
+| 2 | Composite | Identity replay: keep "first hit", or score candidates with a margin (exact unique hits still first)? | Score with a margin |
+| 3 | Composite | Browser base: DOMSnapshot on ordinary pages, the viewport walker on huge ones? | Yes |
+| 4 | Composite | Wayland, Firefox BiDi, Mac CI permissions: now or later? | Later, each a spike |
+| 5 | Composite | Native helpers (Swift on macOS, maybe C# on Windows), prebuilt and signed, or scripts only? | Spike on a Mac first |
+| 6 | Composite | Name of the setting that explains a failure from the complete copy (G38). | `explain` |
+| 7 | Network | G75: read the Windows and Mac proxy panels (WinHTTP, Internet Options, PAC, Mac network settings) for "system", or keep the standard variables only? | Build Windows first, behind "system" |
+| 8 | Reporting | G19: Playwright's own trace stays as the config sets it (a test cannot change it). Confirm. | Confirm |
+| 9 | Project | Publish the dashboard to GitHub Pages (needs your approval and Pages turned on). | Your call |
+| 10 | Agents | Profiles, the upgrade check, the profile-making protocol, variants with their own actions, the verb override cascade with "do the usual", the "depending on" block: agreed in talk, "keep it open, I just want to review it". Lock? | Lock after a short review |
+
+## 2. Short talks
+
+| # | Section | Item |
+| --- | --- | --- |
+| 11 | Project | Judgment calls 25 to 70 (`docs/review/judgment-calls-clean-sheet.md`), and the 2026-12-05 calls not yet reviewed (`judgment-calls-2026-12-05.md`). Can be taken in batches. |
+| 12 | Grammar | Zero matches: `every`, `all`, `any` and `none` with nothing found, `any` with a plural, the "if any" comma, and where the list pill's brackets sit (parked; Dan's rule: words map to fixed logic). |
+| 13 | Data | G31 tables: rows answering to their first cell; lookalike rows whose text changes completely. |
+| 14 | Grammar | G72: name sources versus comparison words, per element type (label, own text, placeholder, value, in order) and what is, starts with, ends with, contains and matches mean; "contains" for a Section. |
+| 15 | Reporting | Live reporting beyond the ReportPortal block (other portals, a live view in the dashboard). |
+| 16 | Reporting | The video or light video recording idea (paused by Dan, 11:56). |
+| 17 | Workbench | Still to talk over: dashboard search, versions and links; business entities; Workbench settings; memory while paused; call overlays and the payload editor; the Windows by-path slowness. |
+| 18 | Grammar | Element types as flows that receive the whole description (draft, Dan still thinking). |
+| 19 | Grammar | One predicate language under selection filters and checks (to investigate). |
+
+## 3. Big: design sessions
+
+| # | Section | Item |
+| --- | --- | --- |
+| 20 | Data | G23: expressions beyond plain JSONata, get-and-save chaining, calls 39, 47, 56 and 57 (where the paused review resumes). |
+| 21 | Composite | G37 then G38: the complete offline copy built from outside (every frame and shadow root, state kept, scripts removed), human levels on live and copy, then explaining failures from it. The prototype is 19 of 19; the build's design is with Dan. |
+| 22 | Desktop | G22: overlays on desktop apps through a transparent window (not locked). |
+| 23 | Data | G24: WSDL SOAP calls; GraphQL, gRPC and queue adapters (not locked). |
+| 24 | Composite | G73: Firefox closed shadow roots through WebDriver BiDi (WebKit not possible for now). |
+
+## 4. Not a decision: checks and runs under way
+
+| # | Section | Item | Who |
+| --- | --- | --- | --- |
+| 25 | Remote | Where exactly to cut the layers for the machine server (investigation, first item of the remote build). | Claude |
+| 26 | Remote | Whether a run-wide map exists in the build today; whether one path selector is used everywhere. | Claude |
+| 27 | Agents | Pickleball research on agent logs and screenshots (`docs/research/agent-logs-and-signals.md`), inspiration only. | Claude, running |
+| 28 | Composite | Grok's round 3 Casita retest (`docs/review/grok-prompt-casita-retest-2-2026-12-06.md`). | Grok, when Casita is back |
+| 29 | Composite | Real OS display scaling at 125% and 150% (G5, G29): needs your permission to sign out on Casita. | Dan, then Grok |
+| 30 | Desktop | Attended: C6 per-node pixel check and C7 desktop events (G32); the Mac backend's first real run; Mac and Linux full regression (G21, G35). | Grok or a Mac |
+| 31 | Project | Tech debt: split `src/steps/run.ts` and `grammar.ts` by verb family; 129 features short of a test on every surface (G36). | Claude |
+
+## Locked, to build (not open, listed so nothing is lost)
+
+Remote machines (design part 7), the ReportPortal block, agent logs and signals (design part 6), the profile builder learning structure and attribute reliability.
