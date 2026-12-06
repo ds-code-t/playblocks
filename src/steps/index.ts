@@ -29,6 +29,7 @@ export {
   VERB_RESULT,
   registerSentence,
   splitPhrases,
+  underTheHood,
   type StepAction,
   type Target,
   type Verb,
@@ -70,6 +71,7 @@ export {
 export {
   checkSettings,
   currentSettings,
+  diagnosisMay,
   type FocusRule,
   envLayer,
   LAUNCH_ENV,

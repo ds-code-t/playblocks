@@ -1,7 +1,9 @@
 // Queries on the canonical tree: CSS, XPath, role, text, refs, and element descriptions.
 import {
+  categoryWord,
   type Description,
   getCategory,
+  hasProjectCategory,
   type MatchMode,
   parseDescription,
   textMatches,
@@ -161,6 +163,31 @@ export function matchDescription(
   ctxPool: SNode[] = pool,
   human = false,
 ): SNode[] {
+  if (d.group !== undefined)
+    throw new PbError('E_INPUT', 'a group is never found by itself: say what is in it', {
+      fix: 'for example: every Row in the 2nd group',
+    });
+  if (d.item) {
+    // The item of a match (Dan, 2026-12-05 23:45, locked): its highest wrapper holding no other match.
+    const all = matchDescription(snap, { ...d, item: undefined, ordinal: undefined }, pool, ctxPool, human);
+    const picked = matchDescription(snap, { ...d, item: undefined }, pool, ctxPool, human);
+    return picked.map((n) => {
+      let top = n.el;
+      for (
+        let a = n.el.parentElement;
+        a && a.tagName !== 'BODY' && a.tagName !== 'HTML';
+        a = a.parentElement
+      ) {
+        if (all.some((x) => x !== n && a.contains(x.el))) break;
+        top = a;
+      }
+      for (let e: Element | null = top; e; e = e.parentElement) {
+        const hit = snap.byEl.get(e);
+        if (hit) return hit;
+      }
+      return n;
+    });
+  }
   const cat = d.category ? getCategory(d.category) : undefined;
   if (d.category && !cat) throw new PbError('E_INPUT', `unknown category "${d.category}"`);
   const fromQuery = cat?.query
@@ -176,8 +203,19 @@ export function matchDescription(
     return d.states.every((s) => stateOk(n, s, cat?.states?.[s]));
   });
   if (!cat?.roles.length) list = innermost(snap, list);
+  // A Section is found by its label too (Dan, 2026-12-05 23:45, locked), unless the project defines it.
+  if (
+    d.text !== undefined &&
+    categoryWord(d.category ?? '')?.own === 'section' &&
+    !hasProjectCategory('section')
+  )
+    for (const n of sectionsByLabel(snap, d, pool)) if (!list.includes(n)) list.push(n);
   let sortByDistance: SNode[] | undefined;
   for (const c of d.context) {
+    if (c.rel === 'in' && c.target.group !== undefined) {
+      list = inGroup(list, c.target);
+      continue;
+    }
     const targets = matchDescription(snap, c.target, ctxPool);
     if (!targets.length) return [];
     switch (c.rel) {
@@ -235,6 +273,95 @@ export function matchDescription(
     return list[i] ? [list[i]] : [];
   }
   return list;
+}
+
+/** The matches in one group: those sharing their closest container (parent and grandparent: repeated). */
+function inGroup(list: SNode[], g: Description): SNode[] {
+  const holding = (from: Element, pool: Element[]): Element | null => {
+    for (let a = from.parentElement; a; a = a.parentElement) {
+      let n = 0;
+      for (const x of pool) if (x !== a && a.contains(x) && ++n > 1) return a;
+    }
+    return null;
+  };
+  const els = list.map((n) => n.el);
+  let conts = els.map((e) => holding(e, els));
+  for (let l = 0; l < (g.group ?? 0); l++) {
+    const uniq = [...new Set(conts.filter((x): x is Element => !!x))];
+    const up = new Map(uniq.map((c) => [c, holding(c, uniq)]));
+    conts = conts.map((c) => (c ? (up.get(c) ?? c) : c));
+  }
+  const order: (Element | number)[] = [];
+  const idx = conts.map((c, k) => {
+    const key = c ?? k;
+    if (!order.includes(key)) order.push(key);
+    return order.indexOf(key);
+  });
+  const want =
+    g.ordinal === undefined
+      ? order.length === 1
+        ? 0
+        : -2
+      : g.ordinal === -1
+        ? order.length - 1
+        : g.ordinal - 1;
+  if (want === -2)
+    throw new PbError('E_AMBIGUOUS', `there are ${order.length} groups: say which`, {
+      fix: 'for example: in the 1st group, in the last group',
+    });
+  return list.filter((_, k) => idx[k] === want);
+}
+
+/** Sections found by their label: the biggest container the label still starts (see run.ts). */
+function sectionsByLabel(snap: Snapshot, d: Description, pool: SNode[]): SNode[] {
+  const words = (e: Element) => (snap.byEl.get(e)?.text || e.textContent || '').replace(/\s+/g, ' ').trim();
+  const ACT = new Set([
+    'button',
+    'link',
+    'textbox',
+    'checkbox',
+    'radio',
+    'combobox',
+    'tab',
+    'menuitem',
+    'switch',
+    'searchbox',
+  ]);
+  const labels = innermost(
+    snap,
+    snap.nodes.filter(
+      (n) => n.text && textMatches(n.text, d.text!, d.mode ?? 'normal', d.exact ? 'is' : 'contains'),
+    ),
+  );
+  const out: SNode[] = [];
+  for (const l of labels.slice(0, 20)) {
+    const label = l.el;
+    const want = words(label);
+    const like = (e: Element) =>
+      e !== label &&
+      !label.contains(e) &&
+      !e.contains(label) &&
+      (e.tagName === label.tagName || (/^H[1-6]$/.test(label.tagName) && /^H[1-6]$/.test(e.tagName))) &&
+      !!words(e);
+    let best: Element | undefined;
+    for (
+      let a = label.parentElement;
+      a && a.tagName !== 'BODY' && a.tagName !== 'HTML';
+      a = a.parentElement
+    ) {
+      if (!words(a).startsWith(want)) break;
+      const before = Array.from(a.querySelectorAll('*')).some((x) => {
+        const n = snap.byEl.get(x);
+        return !!n && ACT.has(n.role) && !label.contains(x) && n.order < l.order;
+      });
+      if (before) break;
+      if (Array.from(a.querySelectorAll('*')).some(like)) break;
+      if (words(a).length > want.length) best = a;
+    }
+    const hit = best && snap.byEl.get(best);
+    if (hit && pool.includes(hit) && !out.includes(hit)) out.push(hit);
+  }
+  return out;
 }
 
 const ROLE_RE = /^role=([\w-]+)(?:\[name(\*?)=["']([^"']*)["']\])?$/;

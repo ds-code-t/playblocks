@@ -1,10 +1,12 @@
 // Service calls: REST, SOAP, and databases behind one request/response shape.
 export {
+  type CallNetwork,
   closeDatabases,
   getAdapter,
   httpAdapter,
   listAdapters,
   registerAdapter,
+  setCallNetwork,
   soapAdapter,
   soapEnvelope,
   sqliteAdapter,

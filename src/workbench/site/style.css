@@ -1241,3 +1241,27 @@ g.pb-picked > .blocklyPath {
   fill: #ffd58a !important;
   font-style: italic;
 }
+
+/* A phrase that names something under the hood (call 19): a quiet tint, never a warning. */
+.pb-hood {
+  fill: #8a6d1f !important;
+  font-style: italic;
+  font-size: 10px;
+}
+
+/* Grouped settings (Dan, 2026-12-06 00:22): a group opens in place; a marker says it holds changes. */
+details.setting-group {
+  margin: 0.4rem 0;
+  border: 1px solid var(--line, #ddd);
+  border-radius: 6px;
+  padding: 0.2rem 0.5rem;
+}
+details.setting-group > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.changed-mark {
+  color: #b35c00;
+  font-weight: 500;
+  font-size: 0.85em;
+}

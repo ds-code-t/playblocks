@@ -10,6 +10,8 @@
 // adds more (each a separate Playwright browser context with its own cookies and tabs). Steps act
 // in the browser in focus. A browser remembers which user and step opened it, so it can be found
 // by name, title, order, or by who opened it ("in Alice's Browser"), but nothing requires that.
+import { playwrightProxy } from '../config/index.ts';
+import { currentSettings } from './settings.ts';
 import { closeSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
@@ -306,10 +308,17 @@ export async function openBrowser(
       fix: "use PlayBlocks' test (import { test } from 'playblocks') so the browser is known",
     });
   // The current user's browser settings are information the new browser starts with.
-  const context = await browser.newContext({
+  // A browser names the proxy entry it uses (a "Proxy" property), else the map's default.
+  const options: Record<string, unknown> = {
     ...((userInfo(by).browser as object | undefined) ?? {}),
     ...(opts.options ?? {}),
-  });
+  };
+  if (typeof options.proxy === 'string' || options.proxy === undefined) {
+    const proxy = playwrightProxy(currentSettings().network, options.proxy as string | undefined);
+    if (proxy) options.proxy = proxy;
+    else delete options.proxy;
+  }
+  const context = await browser.newContext(options);
   // Canvas text is noted as it is drawn (steps/canvastext.ts), from the first page on.
   await context.addInitScript(canvasTextRecorder).catch(() => undefined);
   const page = await context.newPage();

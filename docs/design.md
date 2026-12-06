@@ -447,6 +447,14 @@ Calls 10 to 20 of `docs/review/judgment-calls-clean-sheet.md`, locked at 01:47. 
   - Anything named explicitly as under the hood is allowed anywhere, human mode included: in checks, conditions and filters. When a step clicks or types, the element must still be one a person could see and reach.
   - Such a phrase gets a subtle tint or outline in the blocks and a note in the run log; the block's mode and settings do not change.
 - **Hint wording (call 20).** A collapsible toggle is named as Text in hints (click the "Shipping" Text). When a profile defines a more specific type (a Toggle), the hint uses that.
+- **How the batch is written (built 2026-12-06; judgment calls 25 to 40 in `docs/review/judgment-calls-clean-sheet.md`).**
+  - Markers: `the "Email" Textbox has an error "is required"`, `has no error`, `has a warning`, `has info`. A marker is linked (`aria-errormessage`, `aria-describedby`) or placed next to the field, and belongs to the nearest field before it. Element types Error, Warning and Info set the look.
+  - The HTML attribute: `has the value attribute "Old"`, `has the checked attribute`, `has no data-busy attribute`. "filled" and "empty" are filters too.
+  - Under the hood: an attribute check, a page query (`where "..."`) or a named selector; noted in the run log, tinted "under the hood" in the blocks.
+  - The arrow joiner: `hover over the "File" Menuitem -> hover over the "Export" Menuitem -> click the "PDF" Menuitem`; actions on the page only.
+  - Mouse paths: `hover over the "Export" Menuitem horizontally first` (`vertically first`, `straight`); the built-in Menu item type goes horizontally first.
+  - Descriptions: `between A and B`; `in the 2nd group`, `in the 1st parent group`, `in the last grandparent group`; `the "Returns" Section`; `the item of the 2nd Row`.
+  - Settings: `intrusiveness` { hardFailure, softFailure, agents, never } and `network` { proxies, certificates, proxy, certificate, strict, downloadHost }; the doctor is `playblocks settings network`.
 
 ## Composite snapshots
 

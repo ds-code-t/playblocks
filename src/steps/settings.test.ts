@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { getTestScope, Scope, withScope } from '../data/index.ts';
 import { master, masterPath, readMaster } from './master.ts';
 import {
+  diagnosisMay,
   envLayer,
   LAUNCH_ENV,
   launchRows,
@@ -238,4 +239,40 @@ test('a mistyped PLAYBLOCKS_ variable is named, with the closest known one (R12-
       { name: 'PLAYBLOCKS_WHATEVER_ELSE' },
     ],
   );
+});
+
+test('intrusiveness and network: groups inherited one part at a time; never makes diagnosis quiet', (t) => {
+  inProject(t, () => {
+    writeMasterSettings({
+      network: { proxies: { qa: { url: 'http://qa:3128' } }, proxy: 'qa' },
+      intrusiveness: { softFailure: 'quiet' },
+    });
+    withScope('test', 't', () => {
+      assert.equal(diagnosisMay('hard'), 'live');
+      assert.equal(diagnosisMay('soft'), 'quiet');
+      // A block names a certificate entry: the master's proxy entry is still the one in force.
+      settings({ network: { certificates: { corp: { file: 'corp.pem' } }, certificate: 'corp' } });
+      const s = settingsWithSources().settings;
+      assert.equal(s.network.proxy, 'qa');
+      assert.deepEqual(Object.keys(s.network.proxies).sort(), ['qa', 'system']);
+      assert.equal(s.network.certificate, 'corp');
+      withScope('step', 'production', () => {
+        settings({ intrusiveness: { never: true } });
+        assert.equal(diagnosisMay('hard'), 'quiet');
+        assert.equal(diagnosisMay('agent'), 'quiet');
+        assert.equal(settingsWithSources().settings.intrusiveness.softFailure, 'quiet');
+      });
+    });
+    assert.throws(
+      () => settings({ intrusiveness: { hardFailure: 'loud' as 'live' } }),
+      /live or copy or quiet/,
+    );
+    assert.throws(
+      () => settings({ network: { proxy: 3 as unknown as string } }),
+      /network\.proxy.*is a name/,
+    );
+    // One part from the environment, for a run on a live site.
+    const env = envLayer({ PLAYBLOCKS_INTRUSIVENESS_NEVER: 'true' });
+    assert.deepEqual(env.patch.intrusiveness, { never: true });
+  });
 });

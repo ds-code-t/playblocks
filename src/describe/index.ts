@@ -4,6 +4,7 @@ export {
   builtinCategory,
   type Category,
   categoryList,
+  hasProjectCategory,
   categoryNames,
   categoryQuery,
   getCategory,

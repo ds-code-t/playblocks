@@ -1,5 +1,5 @@
 // Agent operations over live sessions. Each is defined once and tagged; surfaces filter.
-import { hasPicture, locateOn, revealOn } from '../steps/index.ts';
+import { diagnosisMay, hasPicture, locateOn, revealOn } from '../steps/index.ts';
 import { sessionHost } from './drivestep.ts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
@@ -385,6 +385,11 @@ export const evalOp = defineOp({
   async run(i: { js: string; session?: string }, ctx) {
     const s = sessionsOf(ctx).get(i.session);
     if (!s.page) throw new PbError('E_UNSUPPORTED', 'eval works on browser sessions');
+    // Scripts in the page are what a page can notice: not when agents are kept quiet.
+    if (diagnosisMay('agent') === 'quiet')
+      throw new PbError('E_STATE', 'eval runs a script in the page, and agents are kept quiet here', {
+        fix: 'intrusiveness.agents is quiet (or intrusiveness.never is on): read the page with snapshot or evidence',
+      });
     // An expression, or a function to call: "document.title", "() => 5", "(() => 5)()" (an IIFE is
     // an expression whose value is not a function, so it is not called again).
     const value = await s.page.evaluate(

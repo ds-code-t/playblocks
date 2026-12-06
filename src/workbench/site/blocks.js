@@ -442,6 +442,15 @@ window.pbBlocks = (() => {
     ['starts with', { expect: 'text', op: 'starts' }, true],
     ['ends with', { expect: 'text', op: 'ends' }, true],
     ['matches', { expect: 'text', op: 'matches' }, true],
+    // Markers attached to a field (call 19); with words, a marker that says them.
+    ['has an error', { expect: 'marker', marker: 'error' }],
+    ['has an error saying', { expect: 'marker', marker: 'error' }, true],
+    ['has no error', { expect: 'marker', marker: 'error', not: true }],
+    ['has a warning', { expect: 'marker', marker: 'warning' }],
+    ['has a warning saying', { expect: 'marker', marker: 'warning' }, true],
+    ['has no warning', { expect: 'marker', marker: 'warning', not: true }],
+    ['has info', { expect: 'marker', marker: 'info' }],
+    ['has info saying', { expect: 'marker', marker: 'info' }, true],
   ];
   const predKey = (a) =>
     PRED.findIndex(
@@ -449,7 +458,9 @@ window.pbBlocks = (() => {
         f.expect === a.expect &&
         !!f.not === !!a.not &&
         (f.tense ?? undefined) === (a.tense ?? undefined) &&
-        (f.op ?? undefined) === (a.op && a.op !== 'is' ? a.op : undefined),
+        (f.op ?? undefined) === (a.op && a.op !== 'is' ? a.op : undefined) &&
+        (f.marker ?? undefined) === (a.marker ?? undefined) &&
+        (f.expect !== 'marker' || f.not || !!PRED.find((x) => x[1] === f)?.[2] === (a.value !== undefined)),
     );
   // Value checks: ensure "{{total}}" equals "12.50".
   const VOPS = [
@@ -512,6 +523,16 @@ window.pbBlocks = (() => {
     ['and', ' and '],
     [',', ', '],
     ['_', ' _ '],
+    // The chained joiner (no pause, focus kept) and the arrow (one unbroken gesture, nothing between).
+    ['; (chained)', '; '],
+    ['→ (one gesture)', ' -> '],
+  ];
+  // The mouse path: the element type's default, or one the step says.
+  const PATHS = [
+    ['(default path)', 'default'],
+    ['straight', 'straight'],
+    ['horizontally first', 'horizontal'],
+    ['vertically first', 'vertical'],
   ];
   const ORDS = [
     ['', 'none'],
@@ -558,6 +579,18 @@ window.pbBlocks = (() => {
     return pl ? pl.replace(/\b\w/g, (x) => x.toUpperCase()) : `${c}s`;
   };
 
+  /** What a phrase names under the hood (matches underTheHood in grammar.ts), or undefined. */
+  const hoodOf = (a) => {
+    if (a.expect === 'attribute') return `the ${a.attr} attribute`;
+    for (const t of [a.target, a.to]) {
+      if (!t || 'it' in t) continue;
+      for (const d of t.list?.items ?? [t]) {
+        if (d?.selector) return `the named selector @${d.selector}`;
+        if (d?.where) return `the page query "${d.where}"`;
+      }
+    }
+    return undefined;
+  };
   /** True when the block can show this action as fields (otherwise the phrase stays as text). */
   const editable = (a) => {
     if (a.verb === 'custom') return false;
@@ -844,11 +877,16 @@ window.pbBlocks = (() => {
         else delete out.input;
       }
       if (f('GONE') !== undefined) out.gone = f('GONE') === 'TRUE';
+      if (f('PATH') !== undefined) {
+        if (f('PATH') !== 'default') out.path = f('PATH');
+        else delete out.path;
+      }
       if (f('PRED') !== undefined) {
         const [, fields, withValue] = PRED[Number(f('PRED'))];
         delete out.not;
         delete out.tense;
         delete out.op;
+        delete out.marker;
         Object.assign(out, fields);
         if (!withValue) delete out.value;
         else if (out.value === undefined) out.value = '';
@@ -998,6 +1036,15 @@ window.pbBlocks = (() => {
         const p = `R${i}`;
         let row = this.appendDummyInput(`${p}_ROW`);
         let k = 0;
+        // Named under the hood (call 19): allowed in human mode, tinted so it is never a surprise.
+        const hood = hoodOf(a);
+        if (hood) {
+          const mark = new B.FieldLabel('under the hood', 'pb-hood');
+          row.appendField(mark, `${p}_HOOD`);
+          mark.setTooltip?.(
+            `This phrase names ${hood}, which a person cannot see. It is allowed in human mode and noted in the run log.`,
+          );
+        }
         // A value slot holds a pill (data-model decision 15): grey plain text, a live variable,
         // a typed value, a reference, a function... Never one string pill for the whole sentence.
         const pill = (name, v, check = 'Pill', hint) => {
@@ -1219,6 +1266,7 @@ window.pbBlocks = (() => {
             el('', a.target);
             row.appendField('to');
             el('2', a.to);
+            drop('PATH', PATHS, a.path ?? 'default');
             break;
           case 'wait':
             if (a.ms !== undefined) {
@@ -1327,6 +1375,9 @@ window.pbBlocks = (() => {
             break;
           default:
             if (a.target) el('', a.target);
+            // The mouse path (Dan, 2026-12-05): a small dropdown on actions that move the mouse.
+            if (a.verb === 'hover' || (a.verb === 'mouse' && a.mouse === 'move' && !a.by))
+              drop('PATH', PATHS, a.path ?? 'default');
         }
         plus();
         this.appendEndRowInput(`${p}_END`);

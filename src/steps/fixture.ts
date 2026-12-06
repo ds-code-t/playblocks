@@ -12,6 +12,13 @@ import {
   rowsToRun,
   table,
 } from '../data/index.ts';
+import {
+  chooseCertificate,
+  chooseProxy,
+  type DoctorLine,
+  networkDoctor,
+  playwrightProxy,
+} from '../config/index.ts';
 import { PbError } from '../registry/index.ts';
 import { dropMasks, resolve } from '../template/index.ts';
 import { type StepMode, usePage } from './run.ts';
@@ -91,6 +98,30 @@ function pruneOldRecords(info: TestInfo): void {
   }
 }
 
+let doctorLines: Promise<DoctorLine[]> | undefined;
+
+/**
+ * Say in the run log which proxy and certificate entries are used, and where they came from; once per
+ * worker, the cheap checks (certificates expiring soon, a named proxy that does not answer), whose
+ * warnings go into each test's log.
+ */
+async function noteNetwork(): Promise<void> {
+  try {
+    const st = currentSettings().network;
+    // Its own kind of event: in the run record, not among the test's log lines.
+    recordEvent({
+      type: 'network',
+      proxy: chooseProxy(st).source,
+      certificates: chooseCertificate(st).source,
+    });
+    doctorLines ??= networkDoctor(st, { reach: st.proxies[st.proxy] !== 'system' }).catch(() => []);
+    for (const l of await doctorLines)
+      if (l.level !== 'ok') recordEvent({ type: 'network', level: l.level, text: l.text, fix: l.fix });
+  } catch (e) {
+    recordEvent({ type: 'network', level: 'error', text: (e as Error).message });
+  }
+}
+
 export const test = dataTest.extend<StepFixtures>({
   playblocksMode: ['human', { option: true }],
   _pbActors: [
@@ -99,6 +130,8 @@ export const test = dataTest.extend<StepFixtures>({
       warnIfNoRecords(info);
       // The master block's body runs first, inside the master block: every test runs nested in it.
       await runMasterBody(info);
+      // Which proxy and certificates this test uses, and where they came from (Dan, 2026-12-06).
+      await noteNetwork();
       pruneOldRecords(info);
       // Triggers (2026-12-04): delays count from here; a "test time" watchdog watches the test.
       triggerTestStart(info);
@@ -143,6 +176,16 @@ export const test = dataTest.extend<StepFixtures>({
     },
     { auto: true },
   ],
+  // The proxy map's chosen entry for the test's own browser ("system": the machine's own, unchanged).
+  contextOptions: async ({ contextOptions }, use) => {
+    let proxy: ReturnType<typeof playwrightProxy>;
+    try {
+      proxy = playwrightProxy(currentSettings().network);
+    } catch {
+      proxy = undefined;
+    }
+    await use(proxy && !contextOptions?.proxy ? { ...contextOptions, proxy } : contextOptions);
+  },
   page: async ({ page, browser }, use, info) => {
     usePage(page, info);
     watchLoads(page);
@@ -165,7 +208,7 @@ export const test = dataTest.extend<StepFixtures>({
 });
 
 export { expect };
-import { pruneOnce, REPORTER_PATH, RESULTS_DIR } from '../records/index.ts';
+import { pruneOnce, recordEvent, REPORTER_PATH, RESULTS_DIR } from '../records/index.ts';
 import { recordCanvasText } from './canvastext.ts';
 import { keepFailureCopy } from './failurecopy.ts';
 import { notePublishAtTestEnd } from './publishblock.ts';

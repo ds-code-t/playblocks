@@ -98,6 +98,33 @@ try {
         why: n?.why ?? (n?.reveal ? JSON.stringify(n.reveal) : ''),
       };
     });
+  // Live state (call 19): the snapshot reads the value and ticks a person sees now, and keeps the
+  // HTML attributes (the starting values) as they were.
+  const live = await page.evaluate(() =>
+    [...document.querySelectorAll('[data-live]')].map((e) => ({
+      id: e.id,
+      spec: e.getAttribute('data-live'),
+    })),
+  );
+  const liveRows = live.map(({ id, spec }) => {
+    const n = snap.nodes.find((x) => x.el.getAttribute('id') === id);
+    const want = Object.fromEntries(spec.split(';').map((kv) => kv.split('=')));
+    const bad = [];
+    if (!n) bad.push('not in the snapshot');
+    else {
+      if ('value' in want && (n.value ?? '') !== want.value) bad.push(`value "${n.value}"`);
+      if ('state' in want && !n.states.includes(want.state)) bad.push(`states ${n.states.join(',')}`);
+      if (want.attr === 'none' && n.el.hasAttribute('checked')) bad.push('checked attribute appeared');
+      else if (want.attr === 'checked' && !n.el.hasAttribute('checked')) bad.push('checked attribute lost');
+      else if (
+        want.attr &&
+        !['none', 'checked'].includes(want.attr) &&
+        n.el.getAttribute('value') !== want.attr
+      )
+        bad.push(`value attribute "${n.el.getAttribute('value')}"`);
+    }
+    return { id, ok: !bad.length, bad };
+  });
   // Do the reveal steps on a fresh page, the way a person would, and check the element is then
   // visible: the steps must really work, not only look right.
   const find = (sn, id) =>
@@ -132,7 +159,8 @@ try {
   }
   const tally = { exact: 0, level: 0, WRONG: 0 };
   for (const r of rows) tally[r.level]++;
-  if (process.argv.includes('--json')) console.log(JSON.stringify({ ms, ng, errors, tally, rows }, null, 1));
+  if (process.argv.includes('--json'))
+    console.log(JSON.stringify({ ms, ng, errors, tally, rows, live: liveRows }, null, 1));
   else {
     console.log(
       `capture ${ms} ms; angular: ${ng}; page errors: ${errors.length ? errors.join(' | ') : 'none'}`,
@@ -141,6 +169,9 @@ try {
       console.log(
         `${r.level.padEnd(5)} ${r.id} expect ${r.expect.padEnd(18)} got ${r.got.padEnd(18)} ${r.name.slice(4)}${r.level === 'exact' ? '' : `  [${r.why}]`}${r.revealed ? `  -> after reveal: ${r.revealed} (${r.rounds} round${r.rounds === 1 ? '' : 's'})` : ''}`,
       );
+    for (const l of liveRows)
+      console.log(`${l.ok ? 'live ' : 'WRONG'} ${l.id}${l.ok ? '' : `  [${l.bad.join('; ')}]`}`);
+    console.log(`live state right ${liveRows.filter((l) => l.ok).length} of ${liveRows.length}`);
     console.log(
       `exact ${tally.exact}, level only ${tally.level}, wrong ${tally.WRONG} of ${rows.length}; reveals that worked ${rows.filter((r) => r.revealed === 'visible').length} of ${rows.filter((r) => r.revealed && !r.revealed.startsWith('n/a')).length}`,
     );

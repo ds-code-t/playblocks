@@ -40,6 +40,11 @@ export interface Category {
    * (Dan, 2026-12-06 01:22: only when a profile says so). Off by default.
    */
   hiddenNames?: boolean;
+  /**
+   * The path the mouse takes to this type of element when a step does not say (Dan, 2026-12-05,
+   * locked): a menu item goes horizontally first, so a submenu stays open on the way.
+   */
+  mousePath?: 'straight' | 'horizontal' | 'vertical';
 }
 
 /** The plural PlayBlocks suggests for a name (box -> boxes, entry -> entries, button -> buttons). */
@@ -87,7 +92,11 @@ const builtins: Record<string, Category> = {
   tab: { roles: ['tab'] },
   tabpanel: { roles: ['tabpanel'] },
   menu: { roles: ['menu', 'menubar'] },
-  'menu item': { roles: ['menuitem', 'menuitemcheckbox', 'menuitemradio'], aliases: ['menuitem'] },
+  'menu item': {
+    roles: ['menuitem', 'menuitemcheckbox', 'menuitemradio'],
+    aliases: ['menuitem'],
+    mousePath: 'horizontal',
+  },
   dialog: { roles: ['dialog', 'alertdialog'], where: 'anywhere', aliases: ['modal'] },
   alert: { roles: ['alert', 'alertdialog'], where: 'anywhere' },
   popup: { roles: ['dialog', 'alertdialog', 'menu', 'listbox', 'tooltip'], where: 'anywhere' },
@@ -201,6 +210,12 @@ function resolved(c: Category, seen = new Set<Category>()): Category {
     where: c.where ?? from.where,
     ...(c.aliases ? { aliases: c.aliases } : {}),
     ...(c.plural ? { plural: c.plural } : {}),
+    // A type that builds on another keeps its states, hidden-name rule and mouse path unless it sets its own.
+    ...(from.states || c.states ? { states: { ...from.states, ...c.states } } : {}),
+    ...((c.hiddenNames ?? from.hiddenNames) !== undefined
+      ? { hiddenNames: c.hiddenNames ?? from.hiddenNames }
+      : {}),
+    ...((c.mousePath ?? from.mousePath) ? { mousePath: c.mousePath ?? from.mousePath } : {}),
   };
 }
 
@@ -230,6 +245,11 @@ export function categoryWord(
 /** A built-in category as PlayBlocks ships it (for "reset to defaults"). */
 export function builtinCategory(name: string): Category | undefined {
   return builtins[key(name)] ?? builtins[names().get(key(name))?.own ?? ''];
+}
+
+/** Whether the project defines this type itself (its own definition replaces built-in rules). */
+export function hasProjectCategory(name: string): boolean {
+  return custom.has(key(name)) || custom.has(names().get(key(name))?.own ?? '');
 }
 
 /** Forget a project's own definition, so the built-in one (if any) is back. */

@@ -22,3 +22,19 @@ export {
 export { runTests, summarize, type TestOptions, type TestSummary } from './runner.ts';
 export { runSuite, type SuiteDefinition, suiteDefinition, suiteGrep } from './suite.ts';
 export { setWorkbenchLaunch, type WorkbenchLaunch, workbenchLaunch } from './launch.ts';
+export {
+  type CertEntry,
+  CERTS_DIR,
+  certsIn,
+  chooseCertificate,
+  chooseProxy,
+  type DoctorLine,
+  NETWORK_DEFAULTS,
+  type NetworkSettings,
+  networkDoctor,
+  networkEnv,
+  networkRootCause,
+  playwrightProxy,
+  type ProxyEntry,
+  systemProxy,
+} from './network.ts';

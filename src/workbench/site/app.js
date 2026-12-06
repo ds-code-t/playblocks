@@ -1309,30 +1309,102 @@
   // block, a repeat, a step). It stays out of the way until opened: from the toolbar for the
   // project, from a block's menu for that block. Inherited values show faintly with their source.
   const SETTINGS_BLOCKS = ['pb_log', 'pb_repeat', 'pb_phrase', 'pb_step', 'pb_run'];
+  // Settings are grouped (Dan, voice, 2026-12-06 00:22, locked): a few headline settings, then named
+  // groups that open in their own panel, on every block. A group shows a marker when anything in it
+  // was changed on this block, so an override is never hidden by being tucked away. The fourth
+  // entry is the group; none: a headline setting.
   const SETTING_ROWS = [
     ['phrasePause', 'Pause between phrases (normal joiner), ms', 'number'],
-    ['chainedPause', 'Pause with the chained joiner ";", ms', 'number'],
-    ['stepPause', 'Pause between steps, ms', 'number'],
     ['waitTime', 'Wait time for elements and checks, ms', 'number'],
-    ['conditionLook', 'How long a condition looks, ms', 'number'],
-    ['focus.normal', 'Normal joiner drops focus', ['never', 'text', 'any']],
-    ['focus.chained', 'Chained joiner drops focus', ['never', 'text', 'any']],
-    ['diagnosis', 'Failure recording (saved when a test fails)', ['off', 'light', 'full']],
-    ['audit', 'Audit this block (Workbench runs only)', ['on', 'off']],
     ['humanMode', 'Human mode (when a person could not see the element)', ['strict', 'fallback', 'full']],
-    ['dialogWait', 'How long "accept the next Dialog" waits for a desktop dialog, ms', 'number'],
+    ['diagnosis', 'Failure recording (saved when a test fails)', ['off', 'light', 'full']],
+    ['chainedPause', 'Pause with the chained joiner ";", ms', 'number', 'Joiners and pauses'],
+    ['stepPause', 'Pause between steps, ms', 'number', 'Joiners and pauses'],
+    ['conditionLook', 'How long a condition looks, ms', 'number', 'Joiners and pauses'],
+    ['focus.normal', 'Normal joiner drops focus', ['never', 'text', 'any'], 'Joiners and pauses'],
+    ['focus.chained', 'Chained joiner drops focus', ['never', 'text', 'any'], 'Joiners and pauses'],
+    [
+      'dialogWait',
+      'How long "accept the next Dialog" waits for a desktop dialog, ms',
+      'number',
+      'Joiners and pauses',
+    ],
+    [
+      'intrusiveness.never',
+      'Never intrusive (real automation on live sites)',
+      'boolean',
+      'Intrusiveness and diagnosis',
+    ],
+    [
+      'intrusiveness.hardFailure',
+      'After a hard failure, diagnosis may go',
+      ['live', 'copy', 'quiet'],
+      'Intrusiveness and diagnosis',
+    ],
+    [
+      'intrusiveness.softFailure',
+      'After a soft failure, diagnosis uses',
+      ['copy', 'quiet'],
+      'Intrusiveness and diagnosis',
+    ],
+    ['intrusiveness.agents', 'The Workbench and agents may', ['any', 'quiet'], 'Intrusiveness and diagnosis'],
+    [
+      'failureCopy',
+      'Keep the complete copy of the page when a test fails',
+      ['on', 'off'],
+      'Intrusiveness and diagnosis',
+    ],
+    ['audit', 'Audit this block (Workbench runs only)', ['on', 'off'], 'Intrusiveness and diagnosis'],
+    ['reveal.scroll', 'Steps may scroll to their element', 'boolean', 'Reveal'],
+    ['reveal.expand', 'Steps may expand a closed section', 'boolean', 'Reveal'],
+    ['reveal.open', 'Steps may open a menu or dropdown', 'boolean', 'Reveal'],
+    ['reveal.select', 'Steps may select a tab', 'boolean', 'Reveal'],
+    ['reveal.hover', 'Steps may hover to show a menu', 'boolean', 'Reveal'],
+    ['reveal.dismiss', 'Steps may dismiss a cover', 'boolean', 'Reveal'],
+    ['reveal.resize', 'Steps may resize the window', 'boolean', 'Reveal'],
+    ['visibility.opacity', 'Below this opacity, an element is hidden', 'decimal', 'Visibility cut-offs'],
+    ['visibility.size', 'Below this size (px), an element is hidden', 'decimal', 'Visibility cut-offs'],
+    [
+      'visibility.sliver',
+      'A sliver this thin (px) does not count as shown',
+      'decimal',
+      'Visibility cut-offs',
+    ],
+    ['visibility.ink', 'Contrast below this, text is not seen', 'decimal', 'Visibility cut-offs'],
+    ['network.proxy', 'Proxy entry used when nothing names one', 'text', 'Network and certificates'],
+    [
+      'network.certificate',
+      'Certificate entry used when nothing names one',
+      'text',
+      'Network and certificates',
+    ],
+    ['network.strict', 'Only named entries (never "system")', 'boolean', 'Network and certificates'],
+    ['network.downloadHost', 'Browser download host', 'text', 'Network and certificates'],
     // Every setting is a row here, with no exceptions (Dan, 2026-12-04 16:22); advanced ones last.
-    ['maskScreenshots', 'Blank masked values in screenshots', 'boolean'],
-    ['maskShortValues', 'Also mask values under 3 characters in free text', 'boolean'],
-    ['unresolved', 'Templates still unfilled where a value leaves PlayBlocks', ['error', 'allow']],
+    ['maskScreenshots', 'Blank masked values in screenshots', 'boolean', 'Masking and values'],
+    ['maskShortValues', 'Also mask values under 3 characters in free text', 'boolean', 'Masking and values'],
+    [
+      'unresolved',
+      'Templates still unfilled where a value leaves PlayBlocks',
+      ['error', 'allow'],
+      'Masking and values',
+    ],
     // The publish block (Dan, voice, 2026-12-05 10:27): when this block finishes, its results are
     // added to the target; never a default target. The local dashboard is a launch-block setting.
-    ['publish', 'When this finishes, publish to (pages:owner/repo or folder:path; off)', 'text'],
-    ['localDashboard', 'Rebuild the local dashboard when the run ends', 'boolean'],
-    ['keepRunsDays', 'Keep local run records for, days', 'number'],
-    ['keepRunsSize', 'Keep local run records up to (for example 2GB)', 'text'],
-    ['liveCache', 'Advanced: how long a live value ($BROWSER …) is kept, ms', 'number'],
+    ['publish', 'When this finishes, publish to (pages:owner/repo or folder:path; off)', 'text', 'Results'],
+    ['localDashboard', 'Rebuild the local dashboard when the run ends', 'boolean', 'Results'],
+    ['keepRunsDays', 'Keep local run records for, days', 'number', 'Results'],
+    ['keepRunsSize', 'Keep local run records up to (for example 2GB)', 'text', 'Results'],
+    [
+      'composite',
+      'The composite recipe for each step (light, step, big-page, agent, failure)',
+      'text',
+      'Advanced',
+    ],
+    ['liveCache', 'Advanced: how long a live value ($BROWSER …) is kept, ms', 'number', 'Advanced'],
   ];
+  // Which setting groups are open, kept while the panel is redrawn.
+  const openGroups = new Set();
   const AUDIT_CATS = ['performance', 'accessibility', 'best-practices', 'seo'];
   // Hooks (Phase 56): before and after each phrase and each step, items by name. Each item says
   // where it can run (everywhere, or Workbench only) and whether it affects the test.
@@ -1448,58 +1520,75 @@
       ? `Settings for ${blockTitle(block)}`
       : `The master block's settings (${info.file})`;
     const help = (k) => info.help[k] ?? '';
+    const rowOf = ([k, label, kind]) => {
+      const raw = getPath(own, k);
+      const mine =
+        raw && typeof raw === 'object'
+          ? k === 'audit' || k === 'failureCopy'
+            ? 'on'
+            : k === 'publish'
+              ? raw.to
+              : k === 'composite'
+                ? raw.recipe
+                : raw.level
+          : raw;
+      const faint = values[k] === undefined ? 'unset' : `${values[k]} (${from[k]})`;
+      return html`<tr><th>${label} <span class="info" title=${help(k)}>ⓘ</span></th><td>${
+        kind === 'boolean'
+          ? html`<select data-setting=${k} @change=${(e) => {
+              setPath(own, k, e.target.value === '' ? undefined : e.target.value === 'on');
+              redraw();
+            }}><option value="" ?selected=${mine === undefined}>inherit: ${values[k] === undefined ? 'unset' : `${values[k] ? 'on' : 'off'} (${from[k]})`}</option>${[
+              'on',
+              'off',
+            ].map((o) => html`<option value=${o} ?selected=${mine === (o === 'on')}>${o}</option>`)}</select>`
+          : Array.isArray(kind)
+            ? html`<select data-setting=${k} @change=${(e) => {
+                setPath(own, k, e.target.value || undefined);
+                redraw();
+              }}><option value="" ?selected=${mine === undefined}>inherit: ${faint}</option>${kind.map(
+                (o) => html`<option value=${o} ?selected=${mine === o}>${o}</option>`,
+              )}</select>`
+            : kind === 'text'
+              ? html`<input type="text" data-setting=${k} placeholder=${faint} .value=${live(mine === undefined ? '' : String(mine))} @input=${(
+                  e,
+                ) => setPath(own, k, e.target.value.trim() === '' ? undefined : e.target.value.trim())}>`
+              : html`<input type="number" min="0" step=${kind === 'decimal' ? 'any' : '1'} data-setting=${k} placeholder=${faint} .value=${live(mine === undefined ? '' : String(mine))} @input=${(
+                  e,
+                ) => setPath(own, k, e.target.value === '' ? undefined : Number(e.target.value))}>`
+      }</td><td class="muted">${
+        mine === undefined
+          ? html`inherited from ${from[k] ?? 'nowhere'}${
+              values[k] !== undefined && block
+                ? html` <button class="pin" data-pin=${k} title="Copy the inherited value onto this block: from then on it is defined here and no longer follows changes above" @click=${() => {
+                    // "Pin here" is an action, not a state (Dan, 2026-12-04 14:38, locked).
+                    setPath(own, k, values[k]);
+                    redraw();
+                  }}>Pin here</button>`
+                : ''
+            }`
+          : 'set here'
+      }</td></tr>`;
+    };
+    const groups = [...new Set(SETTING_ROWS.map((r) => r[3]).filter(Boolean))];
     const redraw = () =>
       draw(
-        html`<table class="settings"><tbody>${SETTING_ROWS.map(([k, label, kind]) => {
-          const raw = getPath(own, k);
-          const mine =
-            raw && typeof raw === 'object'
-              ? k === 'audit'
-                ? 'on'
-                : k === 'publish'
-                  ? raw.to
-                  : raw.level
-              : raw;
-          const faint = values[k] === undefined ? 'unset' : `${values[k]} (${from[k]})`;
-          return html`<tr><th>${label} <span class="info" title=${help(k)}>ⓘ</span></th><td>${
-            kind === 'boolean'
-              ? html`<select data-setting=${k} @change=${(e) => {
-                  setPath(own, k, e.target.value === '' ? undefined : e.target.value === 'on');
-                  redraw();
-                }}><option value="" ?selected=${mine === undefined}>inherit: ${values[k] === undefined ? 'unset' : `${values[k] ? 'on' : 'off'} (${from[k]})`}</option>${[
-                  'on',
-                  'off',
-                ].map(
-                  (o) => html`<option value=${o} ?selected=${mine === (o === 'on')}>${o}</option>`,
-                )}</select>`
-              : Array.isArray(kind)
-                ? html`<select data-setting=${k} @change=${(e) => {
-                    setPath(own, k, e.target.value || undefined);
-                    redraw();
-                  }}><option value="" ?selected=${mine === undefined}>inherit: ${faint}</option>${kind.map(
-                    (o) => html`<option value=${o} ?selected=${mine === o}>${o}</option>`,
-                  )}</select>`
-                : kind === 'text'
-                  ? html`<input type="text" data-setting=${k} placeholder=${faint} .value=${live(mine === undefined ? '' : String(mine))} @input=${(
-                      e,
-                    ) => setPath(own, k, e.target.value.trim() === '' ? undefined : e.target.value.trim())}>`
-                  : html`<input type="number" min="0" data-setting=${k} placeholder=${faint} .value=${live(mine === undefined ? '' : String(mine))} @input=${(
-                      e,
-                    ) => setPath(own, k, e.target.value === '' ? undefined : Number(e.target.value))}>`
-          }</td><td class="muted">${
-            mine === undefined
-              ? html`inherited from ${from[k] ?? 'nowhere'}${
-                  values[k] !== undefined && block
-                    ? html` <button class="pin" data-pin=${k} title="Copy the inherited value onto this block: from then on it is defined here and no longer follows changes above" @click=${() => {
-                        // "Pin here" is an action, not a state (Dan, 2026-12-04 14:38, locked).
-                        setPath(own, k, values[k]);
-                        redraw();
-                      }}>Pin here</button>`
-                    : ''
-                }`
-              : 'set here'
-          }</td></tr>`;
-        })}</tbody></table>${auditSection()}${hooksSection()}`,
+        html`<table class="settings"><tbody>${SETTING_ROWS.filter((r) => !r[3]).map(rowOf)}</tbody></table>${groups.map(
+          (g) => {
+            const rows = SETTING_ROWS.filter((r) => r[3] === g);
+            const changed = rows.filter(([k]) => getPath(own, k) !== undefined).length;
+            return html`<details class="setting-group" data-group=${g} ?open=${openGroups.has(g)} @toggle=${(
+              e,
+            ) => {
+              if (e.target.open) openGroups.add(g);
+              else openGroups.delete(g);
+            }}><summary>${g}${
+              changed
+                ? html` <span class="changed-mark" title=${`${changed} setting${changed > 1 ? 's' : ''} in this group set on ${block ? 'this block' : 'the master block'}`}>● ${changed} changed here</span>`
+                : ''
+            }</summary><table class="settings"><tbody>${rows.map(rowOf)}</tbody></table></details>`;
+          },
+        )}${auditSection()}${hooksSection()}`,
         $('#settings-body'),
       );
     // Hooks: inherited items (faint, with where they come from, switch off here) and this level's own.

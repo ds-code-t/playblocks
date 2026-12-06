@@ -113,6 +113,22 @@ const sr=document.getElementById('sh-host').attachShadow({mode:'closed'});
 sr.innerHTML='<button aria-expanded="false" aria-controls="sp" onclick="this.setAttribute(\'aria-expanded\',\'true\');this.nextElementSibling.hidden=false">Shadow toggle</button><div id="sp" hidden><button data-expect="expand">V74 in a closed shadow panel</button></div>';
 </script>
 
+<h2>Live state (call 19): what a person sees now, not the HTML attributes</h2>
+<div class="row">
+  <div class="cell"><label>L01 typed <input id="l01" value="Start" data-live="value=Typed;attr=Start"></label></div>
+  <div class="cell"><label>L02 unticked <input id="l02" type="checkbox" checked data-live="state=unchecked;attr=checked"></label></div>
+  <div class="cell"><label>L03 ticked <input id="l03" type="checkbox" data-live="state=checked;attr=none"></label></div>
+  <div class="cell"><label>L04 chosen <select id="l04" data-live="value=Two"><option selected>One</option><option>Two</option></select></label></div>
+  <div class="cell"><label>L05 cleared <textarea id="l05" data-live="value=">Prefilled</textarea></label></div>
+</div>
+<script>
+document.getElementById('l01').value = 'Typed';
+document.getElementById('l02').checked = false;
+document.getElementById('l03').checked = true;
+document.getElementById('l04').selectedIndex = 1;
+document.getElementById('l05').value = '';
+</script>
+
 <h2>Frameworks</h2>
 <div class="row">
   <div class="cell" id="react-root">react loading</div>

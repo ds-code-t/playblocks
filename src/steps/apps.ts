@@ -9,6 +9,8 @@
 //
 // Desktop steps take turns, one at a time per machine (decision 5): every input holds a lock that
 // all workers share, and waits while the person is using the machine (shared control).
+import { networkEnv } from '../config/index.ts';
+import { currentSettings } from './settings.ts';
 import { withThresholds } from './capture.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { closeSync, mkdirSync, openSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -122,7 +124,19 @@ async function makeDriverOn(t0: DesktopTarget): Promise<Driver & { pid?: number 
   // port for its own pages, noted in the record. Not on a Mac yet (its helper launches with open).
   const plan =
     t0.app && process.platform !== 'darwin' ? await graftPlan(t0.app).catch(() => undefined) : undefined;
-  const t = plan ? { ...t0, args: plan.args, env: plan.env } : t0;
+  // Programs PlayBlocks starts get the chosen proxy and certificates through the standard variables
+  // (HTTPS_PROXY, NO_PROXY, NODE_EXTRA_CA_CERTS; Java and others included).
+  let net: Record<string, string> = {};
+  try {
+    net = networkEnv(currentSettings().network);
+  } catch (e) {
+    recordEvent({ type: 'log', level: 'warn', msg: `network: ${(e as Error).message}` });
+  }
+  const t = plan
+    ? { ...t0, args: plan.args, env: { ...net, ...plan.env } }
+    : Object.keys(net).length
+      ? { ...t0, env: { ...net, ...(t0 as { env?: Record<string, string> }).env } }
+      : t0;
   if (plan) recordEvent({ type: 'graft', app: t0.app, port: plan.port, args: plan.args.length > 0 });
   const graft = <D extends { graft?: { port: number } }>(d: D): D => {
     if (plan) d.graft = { port: plan.port };

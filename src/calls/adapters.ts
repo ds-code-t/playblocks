@@ -32,13 +32,55 @@ function cookieHeader(c?: Record<string, string>): Record<string, string> {
   };
 }
 
+/** The proxy and extra certificates service calls use (set by the steps module from the settings). */
+export interface CallNetwork {
+  proxy?: { server: string; bypass?: string; username?: string; password?: string };
+  /** A PEM file whose certificates calls trust on top of the machine's own. */
+  caFile?: string;
+}
+let callNetwork: (() => CallNetwork | undefined) | undefined;
+const trusted = new Set<string>();
+
+/** Where service calls get their proxy and certificates (the network settings' chosen entries). */
+export function setCallNetwork(fn: (() => CallNetwork | undefined) | undefined): void {
+  callNetwork = fn;
+}
+
+async function networkForCall(): Promise<CallNetwork | undefined> {
+  let net: CallNetwork | undefined;
+  try {
+    net = callNetwork?.();
+  } catch {
+    return undefined;
+  }
+  if (net?.caFile && !trusted.has(net.caFile)) {
+    trusted.add(net.caFile);
+    try {
+      const tls = await import('node:tls');
+      const { readFileSync } = await import('node:fs');
+      const pems =
+        readFileSync(net.caFile, 'utf8').match(
+          /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g,
+        ) ?? [];
+      const t = tls as unknown as {
+        getCACertificates?: (k: string) => string[];
+        setDefaultCACertificates?: (c: string[]) => void;
+      };
+      if (pems.length && t.setDefaultCACertificates && t.getCACertificates)
+        t.setDefaultCACertificates([...t.getCACertificates('default'), ...pems]);
+    } catch {}
+  }
+  return net;
+}
+
 async function httpSend(
   req: CallRequest,
   opts: AdapterOptions,
   parse: (text: string, type: string) => unknown,
 ) {
   const { request } = await import('@playwright/test');
-  const ctx = opts.request ?? (await request.newContext());
+  const net = opts.request ? undefined : await networkForCall();
+  const ctx = opts.request ?? (await request.newContext(net?.proxy ? { proxy: net.proxy } : undefined));
   try {
     const headers = { ...(req.headers ?? {}), ...cookieHeader(req.cookies) };
     const res = await ctx.fetch(req.endpoint!, {

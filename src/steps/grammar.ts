@@ -151,6 +151,10 @@ export interface StepAction {
    * value, title, url, compare (a value), count, none, dialog.
    */
   expect?: string;
+  /** A marker check ("has an error"): which kind (Dan, 2026-12-06 01:47, call 19). */
+  marker?: 'error' | 'warning' | 'info';
+  /** An attribute check names the HTML attribute itself, under the hood (call 19). */
+  attr?: string;
   /** Negated check (is not, does not contain, does not exist). */
   not?: boolean;
   /** The check's tense (2026-12-04): past (was, had) or new (has appeared, has become). */
@@ -226,6 +230,16 @@ export interface StepAction {
   orTime?: boolean;
   /** Joined to the phrase before by the chained joiner (;): no pause, focus kept (Dan, 2026-12-03). */
   chained?: boolean;
+  /**
+   * Joined to the phrase before by the arrow joiner (->): one unbroken gesture, nothing at all between
+   * the phrases, logged as one unit (Dan, 2026-12-05, locked).
+   */
+  gesture?: boolean;
+  /**
+   * The path the mouse takes to its element (Dan, 2026-12-05, locked): straight (the default),
+   * horizontally first, or vertically first. An element type may set its own default (a menu item).
+   */
+  path?: 'straight' | 'horizontal' | 'vertical';
   /**
    * repeat for every / any <what> (Dan, 2026-12-03, locked): the rest of the sentence runs once per
    * item. "every" needs at least one item; "any" allows none. A colon after it makes the current
@@ -914,6 +928,16 @@ export function splitWithJoins(sentence: string): { phrases: string[]; joins: st
     // phrases could run together. It is kept as the joiner, so the sentence is written back as typed.
     // ";" is the chained joiner (Dan, 2026-12-03, locked): the next phrase runs at once, with no
     // pause and focus kept where it is.
+    // "->" is the arrow joiner (Dan, 2026-12-05, locked): the most immediate, one unbroken gesture
+    // with nothing at all between the phrases (no pause, no focus change, no hooks).
+    const arrow = /^\s*->\s*/.exec(rest);
+    if (arrow && cur.trim()) {
+      phrases.push(cur.trim());
+      joins.push(arrow[0]);
+      cur = '';
+      i += arrow[0].length;
+      continue;
+    }
     const chain = /^\s*;\s*/.exec(rest);
     if (chain && cur.trim()) {
       phrases.push(cur.trim());
@@ -1246,6 +1270,7 @@ function splitJoined(t: string): { by: 'or' | 'and'; parts: string[] } | undefin
   let depth = 0;
   let q = '';
   let start = 0;
+  let between = false;
   for (let i = 0; i < t.length; i++) {
     const c = t[i];
     if (q) {
@@ -1265,7 +1290,14 @@ function splitJoined(t: string): { by: 'or' | 'and'; parts: string[] } | undefin
     if ('([{'.includes(c)) depth++;
     else if (')]}'.includes(c)) depth--;
     else if (!depth && /\s/.test(c)) {
+      // "between A and B": that "and" belongs to the relation, not a combined pill.
+      if (/^\s+between\s/i.test(t.slice(i))) between = true;
       const m = /^\s+(or|and)\s+(?=(?:the|an?)\s|@|it\b)/i.exec(t.slice(i));
+      if (m && between && m[1].toLowerCase() === 'and') {
+        between = false;
+        i += m[0].length - 1;
+        continue;
+      }
       if (m) {
         parts.push(t.slice(start, i).trim());
         bys.add(m[1].toLowerCase());
@@ -1595,6 +1627,43 @@ function parseCheckPresent(check: 'ensure' | 'verify', src: string): StepAction 
                   ? 'unchecked'
                   : raw;
     return { ...base, target: target(m[1]), expect: st, ...(m[2] ? { not: true } : {}) };
+  }
+  // <el> has the value attribute "x" / has the "data-id" attribute / has no title attribute: the
+  // HTML attribute itself, under the hood (call 19); plain "has value" is the live value.
+  if (
+    (m = new RegExp(
+      `^(.+?)\\s+(?:has|have)\\s+(no\\s+|an?\\s+|the\\s+)?(?:([a-z][\\w:.-]*)|(${QNC}))\\s+attribute(?:\\s+${QV})?$`,
+      'i',
+    ).exec(s))
+  ) {
+    const name = m[3] ?? unq(m[4].slice(1, -1));
+    const q = m.slice(5).find((x) => x !== undefined);
+    return {
+      ...base,
+      target: target(m[1]),
+      expect: 'attribute',
+      attr: name,
+      ...(q !== undefined ? { value: unq(q) } : {}),
+      ...(/^no/i.test(m[2] ?? '') ? { not: true } : {}),
+    };
+  }
+  // <el> has an error / a warning / info ["text"], or has no error (markers attached to it; call 19)
+  if (
+    (m = new RegExp(
+      `^(.+?)\\s+(?:has|have)\\s+(no\\s+|an?\\s+)?(errors?|warnings?|info|information)(?:\\s+${QV})?$`,
+      'i',
+    ).exec(s))
+  ) {
+    const kind = /^warn/i.test(m[3]) ? 'warning' : /^info/i.test(m[3]) ? 'info' : 'error';
+    const q = m.slice(4).find((x) => x !== undefined);
+    return {
+      ...base,
+      target: target(m[1]),
+      expect: 'marker',
+      marker: kind,
+      ...(q !== undefined ? { value: unq(q) } : {}),
+      ...(/^no/i.test(m[2] ?? '') ? { not: true } : {}),
+    };
   }
   // <el> [does not] contain(s) / has text / has value / starts with / ends with / matches "x"
   if (
@@ -2361,8 +2430,17 @@ function parsePhrase(raw: string): StepAction {
     inApp = appTail[0].includes('desktop') ? { desktop: true } : { name: qv(appTail, 1) };
     rest = rest.slice(0, appTail.index);
   }
+  // "... horizontally first" / "vertically first" / "straight" at the end of an action that moves
+  // the mouse: the path it takes (Dan, 2026-12-05, locked).
+  let path: StepAction['path'];
+  const pathTail = /\s+(straight|horizontally\s+first|vertically\s+first)$/i.exec(rest);
+  if (pathTail && /^(?:hover|move|drag)\b/i.test(rest)) {
+    path = /^h/i.test(pathTail[1]) ? 'horizontal' : /^v/i.test(pathTail[1]) ? 'vertical' : 'straight';
+    rest = rest.slice(0, pathTail.index);
+  }
   try {
     builtIn = parseAction(rest);
+    if (path) builtIn = { ...builtIn, path };
     if (inBrowser) builtIn = { ...builtIn, inBrowser };
     if (inApp) builtIn = { ...builtIn, inApp };
     if (onlyIf) builtIn = { ...builtIn, onlyIf };
@@ -2567,9 +2645,40 @@ function checkTextPlain(a: StepAction): string {
       }
       return `${T(a.target)} ${not ? 'does not have text' : 'has text'} ${V(a.value)}`;
     }
+    case 'attribute': {
+      const n = /^[a-z][\w:.-]*$/i.test(a.attr ?? '') ? a.attr : V(a.attr ?? '');
+      return `${T(a.target)} has ${not ? 'no' : 'the'} ${n} attribute${a.value !== undefined ? ` ${V(a.value)}` : ''}`;
+    }
+    case 'marker': {
+      const word = a.marker === 'warning' ? 'warning' : a.marker === 'info' ? 'info' : 'error';
+      const art = a.marker === 'info' ? '' : a.marker === 'warning' ? 'a ' : 'an ';
+      return `${T(a.target)} has ${not ? 'no ' : art}${word}${a.value !== undefined ? ` ${V(a.value)}` : ''}`;
+    }
     default:
       return `${T(a.target)} is ${not ? 'not ' : ''}${a.expect === 'readonly' ? 'read-only' : a.expect}`;
   }
+}
+
+/**
+ * What a phrase names explicitly under the hood (call 19, Dan 2026-12-06 01:47): an HTML attribute,
+ * a page query (CSS or XPath) or a named selector. Allowed anywhere, human mode included; the blocks
+ * tint the phrase and the run log notes it. Undefined for a phrase that names only what a person sees.
+ */
+export function underTheHood(a: StepAction): string | undefined {
+  if (a.expect === 'attribute') return `the ${a.attr} attribute`;
+  const ts: Target[] = [];
+  if (a.target) ts.push(a.target);
+  if (a.to) ts.push(a.to);
+  for (const t of ts) {
+    if ('it' in t) continue;
+    const list = listOf(t)?.items;
+    for (const d of (list ?? [t]) as Description[]) {
+      if (!d || typeof d !== 'object') continue;
+      if (d.selector) return `the named selector @${d.selector}`;
+      if (d.where) return `the page query "${d.where}"`;
+    }
+  }
+  return undefined;
 }
 
 /** Write one action in canonical words (with the subject and agreeing verb, if any). */
@@ -2586,6 +2695,10 @@ export function writeAction(a: StepAction): string {
   if (a.inApp) {
     const { inApp, ...rest } = a;
     return `${writeAction(rest)} ${inApp.desktop ? 'on the desktop' : `in the ${V(inApp.name)} App`}`;
+  }
+  if (a.path) {
+    const { path, ...rest } = a;
+    return `${writeAction(rest)} ${path === 'horizontal' ? 'horizontally first' : path === 'vertical' ? 'vertically first' : 'straight'}`;
   }
   const body = ((): string => {
     switch (a.verb) {
@@ -2866,21 +2979,23 @@ export function writeSentence(actions: StepAction[], raw?: Plan['raw'], original
     const same = raw && original?.[i] && JSON.stringify(original[i]) === JSON.stringify(a);
     const text = same ? raw.phrases[i] : a.verb === 'custom' ? (raw?.phrases[i] ?? '') : writeAction(a);
     const prev = actions[i - 1]?.verb;
-    const join = a.chained
-      ? '; '
-      : prev === 'else'
-        ? ' '
-        : prev === 'repeat'
-          ? actions[i - 1].each!.context
-            ? ': '
-            : ', '
-          : prev === 'context' ||
-              prev === 'if' ||
-              prev === 'elseif' ||
-              a.verb === 'else' ||
-              a.verb === 'elseif'
-            ? ', '
-            : ', then ';
+    const join = a.gesture
+      ? ' -> '
+      : a.chained
+        ? '; '
+        : prev === 'else'
+          ? ' '
+          : prev === 'repeat'
+            ? actions[i - 1].each!.context
+              ? ': '
+              : ', '
+            : prev === 'context' ||
+                prev === 'if' ||
+                prev === 'elseif' ||
+                a.verb === 'else' ||
+                a.verb === 'elseif'
+              ? ', '
+              : ', then ';
     if (i) out += raw?.joins[i - 1] ?? join;
     out += text;
   });
@@ -3140,6 +3255,7 @@ function parseSealed(full: string): Plan {
       carried[i] = `${verbPrefix(prev, raw)} ${raw}`;
     } else a = parsePhraseOrHint(raw);
     if (i && /^\s*;\s*$/.test(joins[i - 1] ?? '')) a.chained = true;
+    if (i && /^\s*->\s*$/.test(joins[i - 1] ?? '')) a.gesture = true;
     if (a.verb === 'if' && ++ifs > 1)
       throw new PbError('E_INPUT', `one "if" per sentence: "${sentence}"`, {
         fix: 'split it into two steps, or use the if block for ifs inside ifs',
@@ -3253,6 +3369,12 @@ export const PHRASES: { verb: string; example: string }[] = [
     verb: 'hover',
     example: 'hover over the "File" Menuitem; hover over the "Export" Menuitem; click the "PDF" Menuitem',
   },
+  {
+    verb: 'hover',
+    example: 'hover over the "File" Menuitem -> hover over the "Export" Menuitem -> click the "PDF" Menuitem',
+  },
+  { verb: 'hover', example: 'hover over the "Export" Menuitem horizontally first' },
+  { verb: 'drag', example: 'drag the "Card" Item to the "Done" List vertically first' },
   { verb: 'wait', example: 'wait for the "Saved" Text or the "Error" Text' },
   { verb: 'click', example: 'click the "Accept" Button or the "OK" Button' },
   { verb: 'check', example: 'check the "Gift wrap" Checkbox and the "Express" Checkbox' },
@@ -3293,6 +3415,12 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'assert', example: 'ensure the "Total" Text has text "$12.50"' },
   { verb: 'assert', example: 'ensure the "Total" Text starts with "$"' },
   { verb: 'assert', example: 'ensure the "Name" Textbox has value "Ada"' },
+  { verb: 'assert', example: 'ensure the "Email" Textbox has an error "is required"' },
+  { verb: 'assert', example: 'ensure the "Email" Textbox has no error' },
+  { verb: 'assert', example: 'ensure the "Name" Textbox has the value attribute "Ada"' },
+  { verb: 'assert', example: 'ensure the "Save" Button has no data-busy attribute' },
+  { verb: 'assert', example: 'ensure the "Name" Textbox has a warning' },
+  { verb: 'assert', example: 'ensure the "Password" Textbox has info "8 letters"' },
   { verb: 'assert', example: 'ensure the "Error" Text is not visible' },
   { verb: 'assert', example: 'ensure the "Saved" Text was visible' },
   { verb: 'assert', example: 'ensure the "Saved" Text has appeared' },

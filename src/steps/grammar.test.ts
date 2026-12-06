@@ -9,6 +9,7 @@ import {
   registerActorName,
   registerSentence,
   splitPhrases,
+  underTheHood,
   writeAction,
   writeSentence,
 } from './index.ts';
@@ -117,6 +118,14 @@ test('every example in the phrase table parses to its verb', () => {
     if (p.verb === 'if') {
       assert.ok(
         plan.actions.some((a) => a.verb === 'if'),
+        p.example,
+      );
+      continue;
+    }
+    if (p.example.includes(' -> ')) {
+      assert.equal(plan.actions[0].verb, p.verb, p.example);
+      assert.ok(
+        plan.actions.slice(1).every((a) => a.gesture),
         p.example,
       );
       continue;
@@ -477,4 +486,18 @@ test('"is fully resolved" reads and writes back, as a check and as a condition',
     back('if "{{m}}" is fully resolved, click the "A" Button'),
     /^if \{\{m\}\} is fully resolved, click/,
   );
+});
+
+test('under the hood: attributes, page queries and named selectors are flagged (call 19)', () => {
+  const hood = (s: string) => underTheHood(parseSentence(s).actions[0]);
+  assert.equal(hood('ensure the "Name" Textbox has the value attribute "Ada"'), 'the value attribute');
+  assert.equal(hood('click the Button where "css=[data-id=x]"'), 'the page query "css=[data-id=x]"');
+  assert.equal(hood('click the @save'), 'the named selector @save');
+  assert.equal(hood('click the "Save" Button'), undefined);
+  assert.equal(hood('ensure the "Name" Textbox has value "Ada"'), undefined);
+  const m = parseSentence('ensure the "Email" Textbox has an error "required"').actions[0];
+  assert.equal(m.expect, 'marker');
+  assert.equal(m.marker, 'error');
+  assert.equal(m.value, 'required');
+  assert.equal(parseSentence('ensure the "Email" Textbox has no warning').actions[0].not, true);
 });

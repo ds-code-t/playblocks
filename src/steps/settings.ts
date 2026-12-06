@@ -4,6 +4,13 @@
 // back. A setting on a step applies to that step itself (its own phrases) and to everything nested
 // under it, the way values saved to a step are seen by its nested steps: settings ride on the same
 // scope chain.
+import { setCallNetwork } from '../calls/index.ts';
+import {
+  chooseCertificate,
+  NETWORK_DEFAULTS,
+  type NetworkSettings,
+  playwrightProxy,
+} from '../config/index.ts';
 import { currentScope, type Scope } from '../data/index.ts';
 import { type RecipeSetting, THRESHOLDS, type Thresholds } from '../snapshot/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -106,7 +113,37 @@ export interface Settings {
   reveal: RevealPermissions;
   /** Visibility cut-offs (Dan, 2026-12-05 22:15, locked): opacity, size, sliver, ink. */
   visibility: Thresholds;
+  /**
+   * How far diagnosis may touch the page (Dan, voice, 2026-12-06 00:22, locked): after a hard
+   * failure it may go live and deep; after a soft failure only the offline copy is used; the
+   * Workbench and agents at their declared tier; and one switch, never, turns it all off.
+   */
+  intrusiveness: Intrusiveness;
+  /**
+   * Proxies and certificates (Dan, voice, 2026-12-06 00:05, locked): named maps, referenced by name
+   * by an app, a browser or a service call. Each map's default entry is "system" (the machine's own).
+   */
+  network: NetworkSettings;
 }
+
+/**
+ * Diagnosis levels: live (anything, on the running page), copy (the complete offline copy and the
+ * composite, read without changing anything), quiet (only what can be read from outside the page).
+ */
+export interface Intrusiveness {
+  hardFailure: 'live' | 'copy' | 'quiet';
+  softFailure: 'copy' | 'quiet';
+  agents: 'any' | 'quiet';
+  /** Real automation on production sites: no probing, nothing changed, even when a step fails. */
+  never: boolean;
+}
+
+export const INTRUSIVENESS_DEFAULTS: Intrusiveness = {
+  hardFailure: 'live',
+  softFailure: 'copy',
+  agents: 'any',
+  never: false,
+};
 
 /** One switch per kind of reveal (the snapshot's reveal actions). */
 export interface RevealPermissions {
@@ -177,7 +214,11 @@ export type Hooks = Partial<Record<HookMoment, Record<string, HookItem | 'off'>>
 export type HooksPatch = Partial<Record<HookMoment, Record<string, HookItem | 'off' | boolean>>>;
 
 /** Part of the settings, as a project, test, flow, block or step sets them. */
-export type SettingsPatch = Partial<Omit<Settings, 'focus' | 'hooks' | 'reveal' | 'visibility'>> & {
+export type SettingsPatch = Partial<
+  Omit<Settings, 'focus' | 'hooks' | 'reveal' | 'visibility' | 'intrusiveness' | 'network'>
+> & {
+  intrusiveness?: Partial<Intrusiveness>;
+  network?: Partial<NetworkSettings>;
   visibility?: Partial<Thresholds>;
   focus?: Partial<Settings['focus']>;
   reveal?: Partial<RevealPermissions>;
@@ -211,6 +252,8 @@ export const SETTINGS_DEFAULTS: Settings = {
   composite: 'step',
   reveal: REVEAL_DEFAULTS,
   visibility: THRESHOLDS,
+  intrusiveness: INTRUSIVENESS_DEFAULTS,
+  network: NETWORK_DEFAULTS,
 };
 
 export const SETTINGS_HELP: Record<string, string> = {
@@ -252,6 +295,21 @@ export const SETTINGS_HELP: Record<string, string> = {
     'How long "accept the next Dialog" (or dismiss) waits for a desktop dialog after the next phrase before leaving the answer for a later one (ms).',
   liveCache:
     'How long a live value ($BROWSERS, $BROWSER, a defineLive of the project) is kept before it is worked out again (ms; 0: always fresh).',
+  intrusiveness:
+    'How far diagnosis may touch the page: { hardFailure: live (default) | copy | quiet, softFailure: copy (default) | quiet, agents: any (default) | quiet, never: false }. live: anything on the running page (the test has stopped); copy: the complete offline copy and the composite, nothing changed; quiet: only what DevTools can read from outside. never: true turns all of it off, for real automation on production sites.',
+  'intrusiveness.hardFailure':
+    'After a hard failure: live (default; anything, the test has stopped), copy, or quiet.',
+  'intrusiveness.softFailure':
+    'After a soft failure (the test carries on): copy (default; the offline copy at that moment, never live) or quiet.',
+  'intrusiveness.agents': 'The Workbench and agents: any (default, at their declared tier) or quiet.',
+  'intrusiveness.never':
+    'Never intrusive: no probing, no alerts, nothing changed in the page, even when a step fails; diagnosis uses only what can be read quietly from outside.',
+  network:
+    'Proxies and certificates: { proxies: { name: { url, noProxy, username, passwordVar } | "system" }, certificates: { name: { file } | { subject } | { fingerprint } | "system" }, proxy: name, certificate: name, strict, downloadHost }. "system" (the machine\'s own settings) is the default entry of each map; strict uses only named entries. PlayBlocks passes the chosen entries to programs it starts (HTTPS_PROXY, NO_PROXY, NODE_EXTRA_CA_CERTS, PLAYWRIGHT_DOWNLOAD_HOST). `playblocks network doctor` checks them.',
+  'network.proxy': 'The proxy entry used when nothing names one ("system" by default).',
+  'network.certificate': 'The certificate entry used when nothing names one ("system" by default).',
+  'network.strict': 'Only named entries: "system" is never used, even as a default.',
+  'network.downloadHost': 'A host for browser downloads (PLAYWRIGHT_DOWNLOAD_HOST).',
 };
 
 const marks = new WeakMap<Scope, SettingsPatch>();
@@ -308,6 +366,18 @@ export function envLayer(env: NodeJS.ProcessEnv = process.env): {
       from[`focus.${j}`] = name;
     }
   }
+  // One part of a group at a time: PLAYBLOCKS_INTRUSIVENESS_NEVER=true for a run on a live site.
+  for (const [group, keys] of [
+    ['intrusiveness', Object.keys(INTRUSIVENESS_DEFAULTS)],
+    ['reveal', Object.keys(REVEAL_DEFAULTS)],
+  ] as const)
+    for (const j of keys) {
+      const name = settingEnvName(`${group}.${j}`);
+      if (env[name]) {
+        patch[group] = { ...((patch[group] as object) ?? {}), [j]: envValue(env[name]!) };
+        from[`${group}.${j}`] = name;
+      }
+    }
   for (const [key, name] of Object.entries(from))
     try {
       const top = key.split('.')[0];
@@ -350,7 +420,14 @@ const distance = (a: string, b: string): number => {
  */
 export function unknownEnv(env: NodeJS.ProcessEnv = process.env): { name: string; didYouMean?: string }[] {
   const known = [
-    ...[...Object.keys(SETTINGS_DEFAULTS), 'waitTime', 'focus.normal', 'focus.chained'].map(settingEnvName),
+    ...[
+      ...Object.keys(SETTINGS_DEFAULTS),
+      'waitTime',
+      'focus.normal',
+      'focus.chained',
+      ...Object.keys(INTRUSIVENESS_DEFAULTS).map((j) => `intrusiveness.${j}`),
+      ...Object.keys(REVEAL_DEFAULTS).map((j) => `reveal.${j}`),
+    ].map(settingEnvName),
     ...OTHER_ENV,
   ];
   const out: { name: string; didYouMean?: string }[] = [];
@@ -472,6 +549,38 @@ function check(p: unknown, where: string): SettingsPatch {
             candidates: Object.keys(THRESHOLDS),
           });
     }
+    if (k === 'intrusiveness') {
+      if (v === null || typeof v !== 'object' || Array.isArray(v))
+        throw new PbError('E_INPUT', `setting "intrusiveness" in ${where} is a map`);
+      const allowed: Record<string, unknown[]> = {
+        hardFailure: ['live', 'copy', 'quiet'],
+        softFailure: ['copy', 'quiet'],
+        agents: ['any', 'quiet'],
+        never: [true, false],
+      };
+      for (const [j, x] of Object.entries(v as object))
+        if (!allowed[j]?.includes(x))
+          throw new PbError(
+            'E_INPUT',
+            `setting "intrusiveness.${j}" in ${where} is ${(allowed[j] ?? []).join(' or ') || 'unknown'}`,
+            { candidates: Object.keys(allowed) },
+          );
+    }
+    if (k === 'network') {
+      if (v === null || typeof v !== 'object' || Array.isArray(v))
+        throw new PbError('E_INPUT', `setting "network" in ${where} is a map`);
+      const keys = ['proxies', 'certificates', 'proxy', 'certificate', 'strict', 'downloadHost'];
+      for (const [j, x] of Object.entries(v as object)) {
+        if (!keys.includes(j))
+          throw new PbError('E_INPUT', `setting "network.${j}" in ${where} is unknown`, { candidates: keys });
+        if ((j === 'proxies' || j === 'certificates') && (x === null || typeof x !== 'object'))
+          throw new PbError('E_INPUT', `setting "network.${j}" in ${where} is a map of named entries`);
+        if (j === 'strict' && typeof x !== 'boolean')
+          throw new PbError('E_INPUT', `setting "network.strict" in ${where} is true or false`);
+        if ((j === 'proxy' || j === 'certificate' || j === 'downloadHost') && typeof x !== 'string')
+          throw new PbError('E_INPUT', `setting "network.${j}" in ${where} is a name`);
+      }
+    }
     if (k === 'reveal') {
       if (v === null || typeof v !== 'object' || Array.isArray(v))
         throw new PbError('E_INPUT', `setting "reveal" in ${where} is a map of switches`);
@@ -554,10 +663,27 @@ export function mergeHooks(into: Hooks, p: HooksPatch | undefined): Hooks {
 
 function merge(into: Settings, p: SettingsPatch | undefined): Settings {
   if (!p) return into;
-  const { focus, hooks, triggers, reveal, visibility, ...rest } = p;
+  const { focus, hooks, triggers, reveal, visibility, intrusiveness, network, ...rest } = p;
   return {
     ...into,
     ...rest,
+    // Merging two blocks' own settings (patches) keeps them partial; merging into the full settings
+    // fills in the rest. One part at a time, like reveal.
+    intrusiveness: { ...into.intrusiveness, ...(intrusiveness ?? {}) },
+    // Entries are found by name wherever they are defined; a block adds or replaces entries by name.
+    network:
+      into.network || network
+        ? {
+            ...into.network,
+            ...(network ?? {}),
+            ...(into.network?.proxies || network?.proxies
+              ? { proxies: { ...into.network?.proxies, ...(network?.proxies ?? {}) } }
+              : {}),
+            ...(into.network?.certificates || network?.certificates
+              ? { certificates: { ...into.network?.certificates, ...(network?.certificates ?? {}) } }
+              : {}),
+          }
+        : undefined,
     visibility: { ...into.visibility, ...(visibility ?? {}) },
     // One switch at a time: a block that allows expanding keeps the inherited rest.
     reveal: { ...into.reveal, ...(reveal ?? {}) },
@@ -738,3 +864,28 @@ export function triggersInForce(scope: Scope = currentScope()): {
       definedAt[n] = sc.name === MASTER_NAME ? undefined : sc;
   return { triggers: currentSettings(scope).triggers, definedAt };
 }
+
+/**
+ * How far diagnosis may go for this kind of moment, from the intrusiveness settings (Dan, 2026-12-06
+ * 00:22, locked): never turns everything quiet; a soft failure never goes live.
+ */
+export function diagnosisMay(
+  kind: 'hard' | 'soft' | 'agent',
+  st: Settings = currentSettings(),
+): 'live' | 'copy' | 'quiet' {
+  const i = st.intrusiveness ?? INTRUSIVENESS_DEFAULTS;
+  if (i.never) return 'quiet';
+  if (kind === 'hard') return i.hardFailure;
+  if (kind === 'soft') return i.softFailure;
+  return i.agents === 'any' ? 'live' : 'quiet';
+}
+
+// Service calls use the network map's chosen entries: the proxy, and a named certificate trusted on
+// top of the machine's own ("system": nothing added).
+setCallNetwork(() => {
+  const st = currentSettings().network;
+  const proxy = playwrightProxy(st);
+  const c = chooseCertificate(st);
+  const caFile = st.certificates[c.name] === 'system' ? undefined : c.file;
+  return proxy || caFile ? { ...(proxy ? { proxy } : {}), ...(caFile ? { caFile } : {}) } : undefined;
+});

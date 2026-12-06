@@ -41,7 +41,19 @@ export interface Description {
   /** 1-based; -1 is last. */
   ordinal?: number;
   states: string[];
-  context: { rel: Relation; target: Description }[];
+  /**
+   * Context written right after the element (Dan, 2026-12-05 23:45, locked): it filters only this
+   * element. "between A and B" is kept as after A (marked between) and before B.
+   */
+  context: { rel: Relation; target: Description; between?: boolean }[];
+  /**
+   * A group, written lowercase (Dan, 2026-12-05 23:45, locked): the matches that share their closest
+   * container. 0 a group, 1 a parent group, 2 a grandparent group. Never found on its own: only as a
+   * context ("every Row in the 2nd group").
+   */
+  group?: 0 | 1 | 2;
+  /** "the item of ...": the highest wrapper of the match that still holds only that match. */
+  item?: boolean;
 }
 
 export const STATES: string[] = [
@@ -126,7 +138,10 @@ function parseOrdinal(w: string): number | undefined {
 }
 
 /** Index just after a relation phrase starting at i, or -1. */
-function relationAt(tokens: Token[], i: number): { rel: Relation; next: number } | undefined {
+function relationAt(
+  tokens: Token[],
+  i: number,
+): { rel: Relation; next: number; between?: boolean } | undefined {
   const t = tokens[i];
   if (!t || t.quoted) return undefined;
   const w = t.text.toLowerCase();
@@ -134,6 +149,7 @@ function relationAt(tokens: Token[], i: number): { rel: Relation; next: number }
   if ((w === 'right' || w === 'left') && w2 === 'of') return { rel: `${w} of` as Relation, next: i + 2 };
   if (w === 'next' && w2 === 'to') return { rel: 'near', next: i + 2 };
   if (w === 'next') return undefined;
+  if (w === 'between') return { rel: 'after', next: i + 1, between: true };
   const rel = REL_WORDS[w];
   return rel ? { rel, next: i + 1 } : undefined;
 }
@@ -211,6 +227,13 @@ function parseHead(tokens: Token[], src: string): Description {
     if (w === 'named' || w === 'labeled' || w === 'labelled' || w === 'called') continue;
     words.push(t.text);
   }
+  // "group", "parent group", "grandparent group" in lowercase are the group modifier, not the Group
+  // element type (Dan, 2026-12-05 23:45, locked: lowercase words are modifiers).
+  const g = /^(?:(parent|grandparent)\s+)?group$/.exec(words.join(' '));
+  if (g) {
+    d.group = g[1] === 'grandparent' ? 2 : g[1] === 'parent' ? 1 : 0;
+    words.length = 0;
+  }
   if (words.length) {
     const name = words.join(' ');
     if (!getCategory(name)) {
@@ -222,7 +245,7 @@ function parseHead(tokens: Token[], src: string): Description {
     // A declared plural means more than one (Dan, voice, 2026-12-04 15:59, locked).
     if (categoryWord(name)?.plural) d.plural = true;
   }
-  if (d.category === undefined && d.text === undefined && !d.selector && !d.where) {
+  if (d.category === undefined && d.text === undefined && !d.selector && !d.where && d.group === undefined) {
     throw new PbError('E_INPUT', `"${src}" names no element`, {
       fix: 'add quoted text or a category, e.g. the "Save" Button',
     });
@@ -232,20 +255,32 @@ function parseHead(tokens: Token[], src: string): Description {
 
 /** Parse an element description. */
 export function parseDescription(src: string): Description {
+  // "the item of the 2nd Row" (lowercase item, Dan 2026-12-05 23:45, locked).
+  const it = /^(?:the\s+)?item\s+of\s+([\s\S]+)$/.exec(src.trim());
+  if (it) return { ...parseDescription(it[1]), item: true };
   const tokens = tokenize(src.trim());
   if (!tokens.length) throw new PbError('E_INPUT', 'empty element description');
   // Split at relation phrases: head [rel target] [rel target] ...
-  const cuts: { rel: Relation; start: number; next: number }[] = [];
+  const cuts: { rel: Relation; start: number; next: number; between?: boolean }[] = [];
   for (let i = 1; i < tokens.length; i++) {
     const r = relationAt(tokens, i);
     if (r && r.next < tokens.length) {
-      cuts.push({ rel: r.rel, start: i, next: r.next });
+      cuts.push({ rel: r.rel, start: i, next: r.next, between: r.between });
       i = r.next - 1;
     }
   }
   const head = parseHead(tokens.slice(0, cuts[0]?.start ?? tokens.length), src);
   cuts.forEach((c, k) => {
     const part = tokens.slice(c.next, cuts[k + 1]?.start ?? tokens.length);
+    if (c.between) {
+      // "between A and B": after A and before B.
+      const and = part.findIndex((t) => !t.quoted && t.text.toLowerCase() === 'and');
+      if (and < 1 || and === part.length - 1)
+        throw new PbError('E_INPUT', `"between" needs two elements joined by "and" in "${src}"`);
+      head.context.push({ rel: 'after', target: parseHead(part.slice(0, and), src), between: true });
+      head.context.push({ rel: 'before', target: parseHead(part.slice(and + 1), src) });
+      return;
+    }
     // A bare quoted text after a relation means "the element with that text".
     head.context.push({ rel: c.rel, target: parseHead(part, src) });
   });
@@ -292,6 +327,7 @@ function typeWord(d: Description): string {
 
 /** Format a description back into words. */
 export function formatDescription(d: Description): string {
+  if (d.item) return `the item of ${formatDescription({ ...d, item: undefined })}`;
   const lead = (): string => {
     if (d.every) return d.spelling?.article === 'all' ? 'all' : 'every';
     if (d.quantity === 'any' || d.quantity === 'no') return d.quantity;
@@ -306,6 +342,7 @@ export function formatDescription(d: Description): string {
   if (d.caseSensitive) parts.push('exactly');
   if (d.text !== undefined && d.exact) parts.push(quote(d.text, d.mode));
   if (d.category) parts.push(typeWord(d));
+  if (d.group !== undefined) parts.push(['group', 'parent group', 'grandparent group'][d.group]);
   if (d.text !== undefined && !d.exact) {
     const word =
       d.match === 'starts'
@@ -318,6 +355,12 @@ export function formatDescription(d: Description): string {
     parts.push(word, quote(d.text, d.mode));
   }
   if (d.where !== undefined) parts.push('where', quote(d.where));
-  for (const c of d.context) parts.push(c.rel, formatDescription(c.target));
+  d.context.forEach((c, k) => {
+    const next = d.context[k + 1];
+    if (c.between && next?.rel === 'before')
+      parts.push('between', formatDescription(c.target), 'and', formatDescription(next.target));
+    else if (!(k && d.context[k - 1].between && c.rel === 'before'))
+      parts.push(c.rel, formatDescription(c.target));
+  });
   return parts.join(' ');
 }

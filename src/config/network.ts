@@ -1,0 +1,425 @@
+// Proxies and certificates (Dan, voice, 2026-12-05 23:55 to 2026-12-06 00:12, locked).
+//
+// Named maps, referenced by name: a proxy map and a certificate map, plus a no-proxy list, client
+// certificates and a browser download host. Each map's default entry is "system": the machine's own
+// proxy settings and trusted certificates. "system" can be switched off or deleted, and a strict
+// option uses only named entries. PlayBlocks passes the chosen entries to any program it starts
+// through the standard variables (HTTPS_PROXY, NO_PROXY, NODE_EXTRA_CA_CERTS,
+// PLAYWRIGHT_DOWNLOAD_HOST). Every run's log says which source was used.
+//
+// This module is pure: it reads the settings it is given and the environment, never the network.
+// The doctor (`networkDoctor`) is the one part that reaches out, and only when asked.
+import { X509Certificate } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { PbError } from '../registry/index.ts';
+
+/** One proxy: a URL (http://host:port) and the hosts that skip it. */
+export interface ProxyEntry {
+  url?: string;
+  noProxy?: string[];
+  username?: string;
+  /** The environment variable holding the password (secrets stay out of files). */
+  passwordVar?: string;
+}
+
+/** One certificate: a PEM file, or something inside one (subject, fingerprint) to find it by. */
+export interface CertEntry {
+  file?: string;
+  subject?: string;
+  fingerprint?: string;
+}
+
+export interface NetworkSettings {
+  proxies: Record<string, ProxyEntry | 'system'>;
+  certificates: Record<string, CertEntry | 'system'>;
+  /** The entries used when nothing names one ("system" by default). */
+  proxy: string;
+  certificate: string;
+  /** Strict: only named entries; "system" is never used, even as a default. */
+  strict: boolean;
+  /** A host for browser downloads (PLAYWRIGHT_DOWNLOAD_HOST). */
+  downloadHost?: string;
+}
+
+export const NETWORK_DEFAULTS: NetworkSettings = {
+  proxies: { system: 'system' },
+  certificates: { system: 'system' },
+  proxy: 'system',
+  certificate: 'system',
+  strict: false,
+};
+
+/** A proxy URL fit for a log: any user name and password inside it are left out. */
+export function safeUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    if (!u.username && !u.password) return url;
+    u.username = '';
+    u.password = '';
+    return u.toString();
+  } catch {
+    return url.replace(/\/\/[^@/]*@/, '//');
+  }
+}
+
+/** The machine's own proxy, from the standard variables (what "system" means here). */
+export function systemProxy(env: NodeJS.ProcessEnv = process.env): ProxyEntry | undefined {
+  const url = env.HTTPS_PROXY ?? env.https_proxy ?? env.HTTP_PROXY ?? env.http_proxy;
+  if (!url) return undefined;
+  const no = env.NO_PROXY ?? env.no_proxy;
+  return {
+    url,
+    ...(no
+      ? {
+          noProxy: no
+            .split(',')
+            .map((x) => x.trim())
+            .filter(Boolean),
+        }
+      : {}),
+  };
+}
+
+/** The proxy entry chosen by name (or the map's default), with where it came from. */
+export function chooseProxy(
+  st: NetworkSettings,
+  name?: string,
+  env: NodeJS.ProcessEnv = process.env,
+): { name: string; entry?: ProxyEntry; source: string } {
+  const n = name ?? st.proxy;
+  const e = st.proxies[n];
+  if (e === undefined)
+    throw new PbError('E_CONFIG', `no proxy named "${n}"`, { candidates: Object.keys(st.proxies) });
+  if (e === 'system') {
+    if (st.strict)
+      throw new PbError(
+        'E_CONFIG',
+        `the proxy "${n}" is the machine's own, and network.strict allows only named entries`,
+        {
+          fix: 'name a proxy entry with a url, or turn network.strict off',
+        },
+      );
+    const sys = systemProxy(env);
+    return {
+      name: n,
+      entry: sys,
+      source: sys ? `system (${sys.url} from the environment)` : 'system (no proxy set)',
+    };
+  }
+  return { name: n, entry: e, source: `"${n}" (${e.url ? safeUrl(e.url) : 'no url'})` };
+}
+
+/** A PEM file's certificates, each with its subject and fingerprint. */
+export function certsIn(
+  file: string,
+): { subject: string; fingerprint: string; validTo: Date; pem: string }[] {
+  const text = readFileSync(file, 'utf8');
+  const pems = text.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g) ?? [];
+  return pems.map((pem) => {
+    const c = new X509Certificate(pem);
+    return { subject: c.subject, fingerprint: c.fingerprint256, validTo: new Date(c.validTo), pem };
+  });
+}
+
+/** Where a project keeps its PEM files to be found by subject or fingerprint. */
+export const CERTS_DIR = 'certs';
+
+/** The certificate file chosen by name (or the map's default), found by file, subject or fingerprint. */
+export function chooseCertificate(
+  st: NetworkSettings,
+  name?: string,
+  cwd = process.cwd(),
+  env: NodeJS.ProcessEnv = process.env,
+): { name: string; file?: string; source: string } {
+  const n = name ?? st.certificate;
+  const e = st.certificates[n];
+  if (e === undefined)
+    throw new PbError('E_CONFIG', `no certificate named "${n}"`, {
+      candidates: Object.keys(st.certificates),
+    });
+  if (e === 'system') {
+    if (st.strict)
+      throw new PbError(
+        'E_CONFIG',
+        `the certificate "${n}" is the machine's own, and network.strict allows only named entries`,
+      );
+    const f = env.NODE_EXTRA_CA_CERTS;
+    return {
+      name: n,
+      file: f,
+      source: f ? `system (NODE_EXTRA_CA_CERTS=${f})` : "system (the machine's trusted certificates)",
+    };
+  }
+  if (e.file) return { name: n, file: resolve(cwd, e.file), source: `"${n}" (${e.file})` };
+  const dir = join(cwd, CERTS_DIR);
+  const files = existsSync(dir) ? readdirSync(dir).filter((f) => /\.(pem|crt|cer)$/i.test(f)) : [];
+  for (const f of files) {
+    const full = join(dir, f);
+    try {
+      const hit = certsIn(full).find(
+        (c) =>
+          (e.subject && c.subject.toLowerCase().includes(e.subject.toLowerCase())) ||
+          (e.fingerprint &&
+            c.fingerprint.replace(/:/g, '').toLowerCase() === e.fingerprint.replace(/:/g, '').toLowerCase()),
+      );
+      if (hit)
+        return {
+          name: n,
+          file: full,
+          source: `"${n}" (${CERTS_DIR}/${f}, found by ${e.subject ? 'subject' : 'fingerprint'})`,
+        };
+    } catch {}
+  }
+  throw new PbError('E_CONFIG', `no PEM file in ${CERTS_DIR}/ matches the certificate "${n}"`, {
+    fix: `put the PEM file in ${CERTS_DIR}/ or give its file`,
+  });
+}
+
+/** The variables a program PlayBlocks starts gets, for the chosen entries (Java and others included). */
+export function networkEnv(
+  st: NetworkSettings,
+  names: { proxy?: string; certificate?: string } = {},
+  cwd = process.cwd(),
+  env: NodeJS.ProcessEnv = process.env,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  const p = chooseProxy(st, names.proxy, env).entry;
+  if (p?.url) {
+    let url = p.url;
+    if (p.username) {
+      const pw = p.passwordVar ? (env[p.passwordVar] ?? '') : '';
+      const u = new URL(url);
+      u.username = p.username;
+      u.password = pw;
+      url = u.toString();
+    }
+    out.HTTPS_PROXY = url;
+    out.HTTP_PROXY = url;
+  }
+  if (p?.noProxy?.length) out.NO_PROXY = p.noProxy.join(',');
+  const c = chooseCertificate(st, names.certificate, cwd, env).file;
+  if (c) out.NODE_EXTRA_CA_CERTS = c;
+  if (st.downloadHost) out.PLAYWRIGHT_DOWNLOAD_HOST = st.downloadHost;
+  return out;
+}
+
+/** Playwright's proxy option for a browser or a request context (undefined: the machine's own). */
+export function playwrightProxy(
+  st: NetworkSettings,
+  name?: string,
+  env: NodeJS.ProcessEnv = process.env,
+): { server: string; bypass?: string; username?: string; password?: string } | undefined {
+  const c = chooseProxy(st, name, env);
+  if (st.proxies[c.name] === 'system' || !c.entry?.url) return undefined;
+  const e = c.entry;
+  return {
+    server: e.url!,
+    ...(e.noProxy?.length ? { bypass: e.noProxy.join(',') } : {}),
+    ...(e.username
+      ? { username: e.username, password: e.passwordVar ? (env[e.passwordVar] ?? '') : '' }
+      : {}),
+  };
+}
+
+/** Errors that mean a certificate or proxy problem, and what they mean in plain words. */
+const ROOT_CAUSES: { re: RegExp; kind: 'certificate' | 'proxy'; says: string }[] = [
+  {
+    re: /unable to get local issuer certificate|UNABLE_TO_GET_ISSUER_CERT/i,
+    kind: 'certificate',
+    says: "the server's certificate was signed by an issuer this machine does not trust",
+  },
+  {
+    re: /self[- ]signed certificate in certificate chain|SELF_SIGNED_CERT_IN_CHAIN/i,
+    kind: 'certificate',
+    says: 'a self-signed certificate sits in the chain (often a company proxy that inspects traffic)',
+  },
+  {
+    re: /self[- ]signed certificate|DEPTH_ZERO_SELF_SIGNED_CERT/i,
+    kind: 'certificate',
+    says: 'the server uses a self-signed certificate',
+  },
+  {
+    re: /certificate has expired|CERT_HAS_EXPIRED/i,
+    kind: 'certificate',
+    says: "the server's certificate has expired",
+  },
+  {
+    re: /Hostname\/IP does not match|ERR_TLS_CERT_ALTNAME_INVALID|ERR_CERT_COMMON_NAME_INVALID/i,
+    kind: 'certificate',
+    says: 'the certificate is for another host name',
+  },
+  {
+    re: /ERR_CERT_AUTHORITY_INVALID/i,
+    kind: 'certificate',
+    says: 'the browser does not trust the certificate authority',
+  },
+  {
+    re: /ERR_PROXY_CONNECTION_FAILED|ERR_TUNNEL_CONNECTION_FAILED|proxy.*(?:timed out|refused|ECONNREFUSED)/i,
+    kind: 'proxy',
+    says: 'the proxy could not be reached',
+  },
+  {
+    re: /407|Proxy Authentication Required|ERR_PROXY_AUTH/i,
+    kind: 'proxy',
+    says: 'the proxy asked for a login',
+  },
+];
+
+/**
+ * A certificate or proxy error, named as the likely root cause (it comes before the timeouts that
+ * follow it): the host, what is wrong, the entry used and where that setting came from.
+ */
+export function networkRootCause(
+  message: string,
+  st?: NetworkSettings,
+  env: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+  const hit = ROOT_CAUSES.find((r) => r.re.test(message));
+  if (!hit) return undefined;
+  const host = /https?:\/\/([^/\s'"]+)/.exec(message)?.[1];
+  let used = '';
+  try {
+    if (st)
+      used =
+        hit.kind === 'proxy'
+          ? `; proxy used: ${chooseProxy(st, undefined, env).source}`
+          : `; certificates: ${chooseCertificate(st, undefined, process.cwd(), env).source}`;
+  } catch {}
+  return `likely root cause (${hit.kind}): ${hit.says}${host ? ` for ${host}` : ''}${used}`;
+}
+
+export interface DoctorLine {
+  level: 'ok' | 'warn' | 'error';
+  text: string;
+  fix?: string;
+}
+
+/**
+ * The network doctor: cheap checks at run start (certificates expiring soon, unreadable files, an
+ * unreachable proxy) and the machine-wide variables that quietly override the project's own. With
+ * targets, each is tried through the chosen proxy. Says plainly what to fix.
+ */
+export async function networkDoctor(
+  st: NetworkSettings,
+  opts: { cwd?: string; env?: NodeJS.ProcessEnv; targets?: string[]; reach?: boolean } = {},
+): Promise<DoctorLine[]> {
+  const env = opts.env ?? process.env;
+  const cwd = opts.cwd ?? process.cwd();
+  const out: DoctorLine[] = [];
+  // Machine-wide variables that override the project's choices without saying so.
+  for (const v of [
+    'HTTPS_PROXY',
+    'HTTP_PROXY',
+    'NO_PROXY',
+    'NODE_EXTRA_CA_CERTS',
+    'NODE_TLS_REJECT_UNAUTHORIZED',
+  ]) {
+    const val = env[v] ?? env[v.toLowerCase()];
+    if (val === undefined) continue;
+    if (v === 'NODE_TLS_REJECT_UNAUTHORIZED' && val === '0')
+      out.push({
+        level: 'error',
+        text: 'NODE_TLS_REJECT_UNAUTHORIZED=0 turns off certificate checks for every program',
+        fix: 'remove it and name the certificate the server needs instead',
+      });
+    else if (st.proxy !== 'system' && /PROXY/.test(v))
+      out.push({
+        level: 'warn',
+        text: `${v}=${val} is set on this machine; programs PlayBlocks starts get the "${st.proxy}" entry instead`,
+        fix: 'nothing, unless another tool should use the project entry too',
+      });
+    else
+      out.push({
+        level: 'ok',
+        text: `${v}=${/PROXY$/.test(v) ? safeUrl(val) : val} (the machine's own, used by "system")`,
+      });
+  }
+  // The chosen entries.
+  try {
+    out.push({ level: 'ok', text: `proxy: ${chooseProxy(st, undefined, env).source}` });
+  } catch (e) {
+    out.push({ level: 'error', text: (e as Error).message, fix: (e as PbError).fix });
+  }
+  for (const n of Object.keys(st.certificates)) {
+    try {
+      const c = chooseCertificate(st, n, cwd, env);
+      if (!c.file) {
+        out.push({ level: 'ok', text: `certificate ${c.source}` });
+        continue;
+      }
+      if (!existsSync(c.file)) {
+        out.push({
+          level: 'error',
+          text: `certificate "${n}": ${c.file} is missing`,
+          fix: 'fix the path or put the PEM file there',
+        });
+        continue;
+      }
+      for (const cert of certsIn(c.file)) {
+        const days = Math.round((cert.validTo.getTime() - Date.now()) / 86_400_000);
+        out.push(
+          days < 0
+            ? {
+                level: 'error',
+                text: `certificate "${n}" (${cert.subject.split('\n')[0]}) expired ${-days} day(s) ago`,
+                fix: 'renew it',
+              }
+            : days < 30
+              ? {
+                  level: 'warn',
+                  text: `certificate "${n}" (${cert.subject.split('\n')[0]}) expires in ${days} day(s)`,
+                  fix: 'renew it soon',
+                }
+              : {
+                  level: 'ok',
+                  text: `certificate "${n}" (${cert.subject.split('\n')[0]}) valid for ${days} more days`,
+                },
+        );
+      }
+    } catch (e) {
+      out.push({ level: 'error', text: (e as Error).message, fix: (e as PbError).fix });
+    }
+  }
+  // The proxy itself, and each target through it: only when asked (this reaches the network).
+  if (opts.reach) {
+    const p = (() => {
+      try {
+        return chooseProxy(st, undefined, env).entry;
+      } catch {
+        return undefined;
+      }
+    })();
+    if (p?.url) out.push(await reachable(p.url, 'the proxy'));
+    for (const t of opts.targets ?? []) out.push(await reachable(t, t));
+  }
+  return out;
+}
+
+async function reachable(url: string, what: string): Promise<DoctorLine> {
+  const { connect } = await import('node:net');
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return { level: 'error', text: `${what}: "${url}" is not a URL` };
+  }
+  const port = Number(u.port || (u.protocol === 'https:' ? 443 : 80));
+  return new Promise((done) => {
+    const s = connect({ host: u.hostname, port, timeout: 3000 });
+    s.on('connect', () => {
+      s.destroy();
+      done({ level: 'ok', text: `${what} answers at ${u.hostname}:${port}` });
+    });
+    const fail = (why: string) => {
+      s.destroy();
+      done({
+        level: 'error',
+        text: `${what} does not answer at ${u.hostname}:${port} (${why})`,
+        fix: 'check the address, the VPN, or the proxy entry',
+      });
+    };
+    s.on('timeout', () => fail('timed out'));
+    s.on('error', (e) => fail(e.message));
+  });
+}

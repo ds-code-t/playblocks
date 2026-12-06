@@ -230,6 +230,12 @@ export async function recordPage(ti: TestInfo | undefined, page: Page | undefine
     pr = { frames: [] };
     rec.pages.set(page, pr);
   }
+  // The observers run in the page: never with "never intrusive" (the screen and trace are read
+  // from outside, so they stay).
+  if (!pr.observed && currentSettings().intrusiveness?.never) {
+    pr.observed = true;
+    rec.off.set('slow frames', 'off: diagnosis is never intrusive here (intrusiveness.never)');
+  }
   if (!pr.observed) {
     pr.observed = true;
     try {

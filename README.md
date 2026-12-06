@@ -31,6 +31,9 @@ test('approval', async () => {
   await pb('User Alice clicks every "Approve" Button');
   await pb('in the "Orders" Table, ensure the number of Rows is at least 2');
   await pb('click the Button where "bg~#d32f2f<12 AND NOT text=Cancel"');               // query language
+  await pb('ensure the "Email" Textbox has an error "is required"');                     // markers next to a field
+  await pb('click the last "Open" Button in the 2nd group');                             // groups, Sections, items
+  await pb('hover over the "File" Menuitem -> hover over the "Export" Menuitem -> click the "PDF" Menuitem'); // one gesture
   await pb('save the "Order ID" Text as "id"', { name: 'createOrder' });
   await pb('enter "{{createOrder.id}}" into the "Search" Textbox');                       // named step
   await pb('enter "{{users.admin.name}}" into the "Name" Textbox');                       // data/users/admin.yaml

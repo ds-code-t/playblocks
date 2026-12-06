@@ -9,7 +9,8 @@ import type { Page, TestInfo } from '@playwright/test';
 import { BrowserDriver, completeCopy } from '../driver-browser/index.ts';
 import { type Evidence, evidence, evidenceLine, RECIPES, Snapshot } from '../snapshot/index.ts';
 import { maskText } from '../template/index.ts';
-import { currentSettings } from './settings.ts';
+import { getTestScope } from '../data/index.ts';
+import { currentSettings, diagnosisMay } from './settings.ts';
 
 const lines = new WeakMap<TestInfo, string[]>();
 const found = new WeakMap<TestInfo, { evidence: Evidence[]; files: string[] }>();
@@ -29,7 +30,7 @@ export function failureCopyOf(v: unknown): { on: boolean; budgetMs: number; cut:
 /** At the end of a failed test, while the page is open: the copy and the composite. Never throws. */
 export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Promise<void> {
   if (ti.status === ti.expectedStatus || !page || page.isClosed?.()) return;
-  const want = failureCopyOf(currentSettings().failureCopy);
+  const want = failureCopyOf(currentSettings(getTestScope(ti)).failureCopy);
   if (!want.on) return;
   const out: string[] = [];
   const kept = { evidence: [] as Evidence[], files: [] as string[] };
@@ -51,6 +52,16 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
     } else out.push(`- No complete copy: ${copy.note}`);
   } catch (e) {
     out.push(`- No complete copy: ${(e as Error).message.split('\n')[0]}`);
+  }
+  // Quiet diagnosis (intrusiveness): only what DevTools reads from outside; the composite's capture
+  // runs in the page, so it is left out.
+  // The settings of the test that failed (this runs after its body, outside its scope).
+  if (diagnosisMay('hard', currentSettings(getTestScope(ti))) === 'quiet') {
+    out.push(
+      '- No composite: diagnosis is quiet here (intrusiveness), so only the copy read from outside is kept',
+    );
+    lines.set(ti, out);
+    return;
   }
   try {
     const file = await new BrowserDriver(page).snapshot(RECIPES.failure);
@@ -86,4 +97,36 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
 export function failureCopyLines(ti: TestInfo): string[] {
   const l = lines.get(ti);
   return l?.length ? ['', '### The page at the failure', '', ...l, ''] : [];
+}
+
+const softCount = new WeakMap<TestInfo, number>();
+
+/**
+ * A soft failure (the test carries on): the diagnosis digs on the offline copy at that moment, never
+ * live (Dan, 2026-12-06 00:22, locked). copy: the complete copy and the composite; quiet: the copy
+ * only (read from outside). Kept in diagnosis/soft-<n>/. Never throws.
+ */
+export async function keepSoftCopy(
+  ti: TestInfo | undefined,
+  page: Page | undefined,
+): Promise<string | undefined> {
+  if (!ti || !page || page.isClosed?.() || typeof page.evaluate !== 'function') return undefined;
+  const want = failureCopyOf(currentSettings().failureCopy);
+  if (!want.on) return undefined;
+  const n = (softCount.get(ti) ?? 0) + 1;
+  softCount.set(ti, n);
+  if (n > 5) return undefined;
+  const dir = ti.outputPath('diagnosis', `soft-${n}`);
+  mkdirSync(dir, { recursive: true });
+  try {
+    const copy = await completeCopy(page, { budgetMs: want.budgetMs, cut: want.cut });
+    if (copy.html) writeFileSync(join(dir, 'copy.html'), maskText(copy.html));
+    if (diagnosisMay('soft') === 'copy') {
+      const file = await new BrowserDriver(page).snapshot(RECIPES.failure);
+      writeFileSync(join(dir, 'snapshot.json'), maskText(JSON.stringify(file)));
+    }
+    return `diagnosis/soft-${n}`;
+  } catch {
+    return undefined;
+  }
 }

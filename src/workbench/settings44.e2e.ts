@@ -95,6 +95,19 @@ test('the settings panel: project and block settings, inherited values and their
   // The audit toggle (Phase 58) on the container: on, then its submenu leaves out SEO and the end snapshot.
   await run(page, `window.pbEditSettings(${first('pb_log')});`);
   await page.waitForSelector('#settings-dialog[open]');
+  // Settings are grouped (Dan, 2026-12-06 00:22): a group says when it holds a change made here.
+  assert.match(
+    (await page.textContent('details[data-group="Joiners and pauses"] > summary')) ?? '',
+    /1 changed here/,
+  );
+  assert.doesNotMatch(
+    (await page.textContent('details[data-group="Reveal"] > summary')) ?? '',
+    /changed here/,
+  );
+  await page.$eval(
+    'details[data-group="Intrusiveness and diagnosis"]',
+    (d) => ((d as HTMLDetailsElement).open = true),
+  );
   await page.selectOption('[data-setting="audit"]', 'on');
   await page.waitForSelector('[data-audit-menu]');
   await page.click('[data-audit-cat="seo"]');
@@ -125,6 +138,7 @@ test('the publish block: a block publishes when it finishes, shown in its footer
   assert.equal(await run(page, `return !!${first('pb_log')}.getInput('PB_END');`), false);
   await run(page, `window.pbEditSettings(${first('pb_log')});`);
   await page.waitForSelector('#settings-dialog[open]');
+  await page.$eval('details[data-group="Results"]', (d) => ((d as HTMLDetailsElement).open = true));
   await page.fill('[data-setting="publish"]', 'folder:shared-dashboard');
   await page.click('#settings-ok');
   await page.waitForFunction(() => !document.querySelector('#settings-dialog')!.hasAttribute('open'));
@@ -138,6 +152,7 @@ test('the publish block: a block publishes when it finishes, shown in its footer
   // Switched off again: the footer goes.
   await run(page, `window.pbEditSettings(${first('pb_log')});`);
   await page.waitForSelector('#settings-dialog[open]');
+  await page.$eval('details[data-group="Results"]', (d) => ((d as HTMLDetailsElement).open = true));
   await page.fill('[data-setting="publish"]', 'off');
   await page.click('#settings-ok');
   await page.waitForFunction(

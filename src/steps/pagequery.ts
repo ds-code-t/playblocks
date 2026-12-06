@@ -33,7 +33,9 @@ export type PageOperand =
   /** Placed under, above or near a box (area relations; nothing is written into the page). */
   | { k: 'rel'; rel: 'under' | 'above' | 'near'; box: [number, number, number, number] }
   /** Not inside any of these boxes (areas left out with "not in"). */
-  | { k: 'outside'; boxes: [number, number, number, number][] };
+  | { k: 'outside'; boxes: [number, number, number, number][] }
+  /** Holds a value (what is typed or chosen now, not the attribute) or is empty (Dan, 01:47). */
+  | { k: 'filled'; want: boolean };
 
 export type PageTree =
   | { op: 'operand'; o: PageOperand }
@@ -265,6 +267,13 @@ export function engineSource(): string {
         const w = el.ownerDocument.defaultView || window;
         const r = { left: v.left + w.scrollX, top: v.top + w.scrollY, right: v.right + w.scrollX, bottom: v.bottom + w.scrollY, width: v.width, height: v.height };
         return !o.boxes.some(([L, T, R, B]) => r.left >= L - 1 && r.top >= T - 1 && r.right <= R + 1 && r.bottom <= B + 1 && (r.width || r.height));
+      });
+      case 'filled': return scope.filter((e) => {
+        const v = e.value;
+        const has = typeof v === 'string' && e.tagName !== 'BUTTON' && e.tagName !== 'LI'
+          ? v !== ''
+          : !!(e.textContent || '').trim();
+        return has === o.want;
       });
       case 'color': return scope.filter((e) => {
         const cs = getComputedStyle(e);

@@ -19,6 +19,16 @@ export interface Investigation {
 
 /** Known causes, each a pattern in the failure message and what it means. */
 export const KNOWN_CAUSES: { cause: string; re: RegExp }[] = [
+  // Certificate and proxy errors come first: they are the root cause of the timeouts that follow.
+  {
+    cause:
+      'a certificate problem (an untrusted issuer, a self-signed or expired certificate, a wrong host name)',
+    re: /likely root cause \(certificate\)|unable to get local issuer certificate|self[- ]signed certificate|certificate has expired|ERR_CERT_|ERR_TLS_CERT/i,
+  },
+  {
+    cause: 'a proxy problem (unreachable, or it asked for a login)',
+    re: /likely root cause \(proxy\)|ERR_PROXY_|ERR_TUNNEL_CONNECTION_FAILED|Proxy Authentication Required/i,
+  },
   { cause: 'a name that does not match (did you mean ...)', re: /did you mean/i },
   {
     cause: 'the element is in a closed section or needs a reveal the test did not allow',

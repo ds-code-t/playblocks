@@ -1,3 +1,4 @@
+import { networkDoctor } from '../config/index.ts';
 import { HOOK_CATALOG } from './hooks.ts';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
@@ -190,6 +191,28 @@ export const settingsShowOp = defineOp({
     // Hooks (Phase 56): the moments and the built-in items, each with its two flags.
     hooks: { moments: HOOK_MOMENTS, catalog: HOOK_CATALOG },
   }),
+});
+
+export const settingsNetworkOp = defineOp({
+  name: 'settings.network',
+  summary:
+    'The network doctor: which proxy and certificates are used and where they came from, certificates expiring soon, machine-wide variables that quietly override the project, and (with --reach) whether the proxy and each target answer',
+  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  params: {
+    targets: { type: 'strings', pos: 0, desc: 'URLs to try through the proxy (with --reach)' },
+    reach: { type: 'boolean', desc: 'reach out: try the proxy and each target (off: only local checks)' },
+  },
+  async run(i: { targets?: string[]; reach?: boolean }, ctx) {
+    const project = masterSettings(ctx.cwd) as SettingsPatch;
+    const st = {
+      ...SETTINGS_DEFAULTS.network,
+      ...(project.network ?? {}),
+      proxies: { ...SETTINGS_DEFAULTS.network.proxies, ...(project.network?.proxies ?? {}) },
+      certificates: { ...SETTINGS_DEFAULTS.network.certificates, ...(project.network?.certificates ?? {}) },
+    };
+    const lines = await networkDoctor(st, { cwd: ctx.cwd, targets: i.targets, reach: i.reach });
+    return { ok: !lines.some((l) => l.level === 'error'), lines };
+  },
 });
 
 export const settingsSetOp = defineOp({

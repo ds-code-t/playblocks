@@ -6,11 +6,14 @@ import { withThresholds } from './capture.ts';
 import type { Page } from '@playwright/test';
 import { type Action, type Driver, resolveKeys } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
+import { categoryList, getCategory } from '../describe/index.ts';
 import {
   applyOverrides,
   evidence,
   evidenceLine,
   identityOf,
+  MARKER_TYPE,
+  markersIn,
   mergeRecords,
   query,
   queryOne,
@@ -25,7 +28,8 @@ import {
 } from '../snapshot/index.ts';
 import { currentSettings } from './settings.ts';
 import { formatDescription, type MatchMode, textMatches } from '../describe/index.ts';
-import { parseSentence, type StepAction, type Target } from './grammar.ts';
+import { parseSentence, type StepAction, type Target, underTheHood } from './grammar.ts';
+import { recordEvent } from '../records/index.ts';
 import { hasPicture } from './pagequery.ts';
 import { loadSelectorFiles } from './session.ts';
 
@@ -299,7 +303,22 @@ export async function revealOn(
 
 /** A node in the words a test uses: the "Save" Button. */
 function describeNode(n: SNode): string {
-  const kind = n.role ? n.role[0].toUpperCase() + n.role.slice(1) : n.tag;
+  // The project's own element type when one fits (call 20, a Toggle), else the role.
+  const own = categoryList()
+    .filter((c) => c.source === 'project')
+    .find((c) => {
+      const css = getCategory(c.name)?.css;
+      try {
+        return !!css && n.el.matches(css);
+      } catch {
+        return false;
+      }
+    });
+  const kind = own
+    ? own.name.replace(/\b\w/g, (x) => x.toUpperCase())
+    : n.role
+      ? n.role[0].toUpperCase() + n.role.slice(1)
+      : n.tag;
   return n.name ? `the "${n.name}" ${kind}` : `${n.ref} (${kind})`;
 }
 
@@ -451,6 +470,9 @@ export async function runOnDriver(
   };
   const key = (k: string) => h.input(() => h.driver.act('page', { name: 'press', key: driverKey(k) }));
   for (const a of actions) {
+    // Named under the hood (call 19): allowed in human mode, and noted in the run log.
+    const hood = mode === 'human' ? underTheHood(a) : undefined;
+    if (hood) recordEvent({ type: 'log', level: 'info', msg: `under the hood: names ${hood}` });
     switch (a.verb) {
       case 'navigate':
         await browserOnly('navigate').goto(T(a.value));
@@ -721,6 +743,24 @@ export async function runOnDriver(
           case 'empty':
             ok = !!n && !n.value && !text;
             break;
+          case 'attribute': {
+            const have = n?.el.getAttribute(a.attr ?? '') ?? null;
+            ok = have !== null && (a.value === undefined || textMatches(have, v, a.compare ?? 'exact'));
+            break;
+          }
+          case 'marker': {
+            const kind = a.marker ?? 'error';
+            const m = n
+              ? markersIn(snap, n, kind, getCategory(MARKER_TYPE[kind])?.css)
+              : { words: [], invalid: false };
+            if (m.words.length) last += `; ${kind} markers: ${JSON.stringify(m.words)}`;
+            ok =
+              !!n &&
+              (a.value !== undefined
+                ? m.words.some((w) => w.includes(v) || textMatches(w, v, a.compare ?? 'normal'))
+                : m.words.length > 0 || m.invalid);
+            break;
+          }
           default:
             ok = !!n && stateOk(n, a.expect!);
         }

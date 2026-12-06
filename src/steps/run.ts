@@ -52,6 +52,8 @@ import {
 } from '../data/index.ts';
 import {
   type Category,
+  categoryList,
+  hasProjectCategory,
   type Description,
   formatDescription,
   getCategory,
@@ -62,8 +64,17 @@ import {
   normalizeText,
   textMatches,
 } from '../describe/index.ts';
+import { networkRootCause } from '../config/index.ts';
 import { recordEvent } from '../records/index.ts';
-import { isSnapshotFile, outline, Snapshot, type SnapshotFile, snapshotData } from '../snapshot/index.ts';
+import {
+  isSnapshotFile,
+  MARKER_CSS,
+  MARKER_TYPE,
+  outline,
+  Snapshot,
+  type SnapshotFile,
+  snapshotData,
+} from '../snapshot/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
   hasValue,
@@ -82,7 +93,14 @@ import {
   takeHoles,
 } from '../template/index.ts';
 import { compileQuery, hasPicture, locatePicture, registerEngine } from './pagequery.ts';
-import { currentSettings, type SettingsPatch, setSettings, triggersInForce } from './settings.ts';
+import {
+  currentSettings,
+  diagnosisMay,
+  type SettingsPatch,
+  setSettings,
+  triggersInForce,
+} from './settings.ts';
+import { keepSoftCopy } from './failurecopy.ts';
 import { inBackground, markRunning, waitForState } from './background.ts';
 import { parseKeys } from './keys.ts';
 import { afterTest, skipCleanups } from './pacing.ts';
@@ -152,6 +170,7 @@ import {
   type StepAction,
   type Target,
   writeAction,
+  underTheHood,
   writeTarget,
   ONLY_IF_RULES,
 } from './grammar.ts';
@@ -434,11 +453,16 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
         editable: ':enabled:not([readonly])',
       }[s] ??
       stateDef(s)?.css;
+    // Filled and empty read what the field holds now (the typed value), in the page.
+    if (!css && (s === 'filled' || s === 'empty')) {
+      loc = loc.and(
+        page.locator(`pb=${JSON.stringify({ op: 'operand', o: { k: 'filled', want: s === 'filled' } })}`),
+      );
+      continue;
+    }
     if (!css && stateDef(s))
       throw new PbError('E_UNSUPPORTED', `"${s}" works in checks, not yet as a filter: ensure ... is ${s}`);
     if (css) loc = loc.and(page.locator(css));
-    if (s === 'empty')
-      throw new PbError('E_UNSUPPORTED', '"empty" is not supported in steps; use: ensure ... has value ""');
     if (
       cat &&
       !cat.roles.length &&
@@ -531,12 +555,156 @@ export async function locate(
   start: Root = page,
 ): Promise<Locator> {
   let root: Root = start;
-  for (const c of d.context.filter((x) => x.rel === 'in')) {
+  if (d.group !== undefined)
+    throw new PbError('E_INPUT', 'a group is never found by itself: say what is in it', {
+      fix: 'for example: every Row in the 2nd group',
+    });
+  for (const c of d.context.filter((x) => x.rel === 'in' && x.target.group === undefined)) {
     const inner = (await locate(page, c.target, mode, root)).first();
     root = isFrame(c.target) ? inner.contentFrame() : inner;
   }
-  const loc = candidates(root, d, mode);
-  return d.every || d.plural || d.quantity !== undefined ? loc : pick(loc, d, page, mode);
+  // "... in the 2nd group" (Dan, 2026-12-05 23:45, locked): the matches that share their closest
+  // container, numbered in page order; a parent or grandparent group is the same step repeated.
+  const inGroup = d.context.find((x) => x.rel === 'in' && x.target.group !== undefined);
+  let base = candidates(
+    root,
+    { ...d, context: d.context.filter((x) => x !== inGroup), item: undefined },
+    mode,
+  );
+  // A Section is found by its label too (Dan, 2026-12-05 23:45, locked), unless the project defines it.
+  if (d.text !== undefined && d.category && isBuiltinSection(d.category)) {
+    const byLabel = await sectionsByLabel(root, d);
+    if (byLabel) base = base.or(byLabel);
+  }
+  const loc = inGroup ? await inGroupOf(base, inGroup.target) : base;
+  const picked = d.every || d.plural || d.quantity !== undefined ? loc : await pick(loc, d, page, mode);
+  return d.item ? itemOf(picked, base, d) : picked;
+}
+
+/** The built-in Section type (a project's own Section definition replaces the label rule). */
+function isBuiltinSection(name: string): boolean {
+  const w = categoryWord(name);
+  return w?.own === 'section' && !hasProjectCategory('section');
+}
+
+/**
+ * Sections found by their label (Dan, 2026-12-05 23:45, locked): from the label text, climb the
+ * ancestors and keep the biggest container where that text is still the first visible text, nothing
+ * interactive comes before it, and real content follows it; stop before an ancestor that would also
+ * take in a neighbouring section's label.
+ */
+async function sectionsByLabel(root: Root, d: Description): Promise<Locator | undefined> {
+  const labels = root.getByText(d.text!, { exact: d.exact && d.match === undefined });
+  const n = await labels.count();
+  const found: Locator[] = [];
+  for (let k = 0; k < Math.min(n, 20); k++) {
+    const l = labels.nth(k);
+    const up = await l
+      .evaluate((label) => {
+        const ACT =
+          'a[href], button, input:not([type=hidden]), select, textarea, [tabindex]:not([tabindex="-1"]), [role=button], [role=link], [role=checkbox], [role=tab], [role=menuitem]';
+        const words = (e: Element) =>
+          ((e as HTMLElement).innerText ?? e.textContent ?? '').replace(/\s+/g, ' ').trim();
+        const want = words(label);
+        if (!want) return -1;
+        // A neighbouring section's label looks like this one: the same tag, or a heading of any level.
+        const like = (e: Element) =>
+          e !== label &&
+          !label.contains(e) &&
+          !e.contains(label) &&
+          (e.tagName === label.tagName ||
+            (/^H[1-6]$/.test(label.tagName) && /^H[1-6]$/.test(e.tagName)) ||
+            (label.getAttribute('role') === 'heading' && e.getAttribute('role') === 'heading')) &&
+          !!words(e);
+        let best = 0;
+        let depth = 0;
+        for (
+          let a = label.parentElement;
+          a && a !== document.body && a !== document.documentElement;
+          a = a.parentElement
+        ) {
+          depth++;
+          if (!words(a).startsWith(want)) break;
+          const before = Array.from(a.querySelectorAll(ACT)).some(
+            (x) => !label.contains(x) && x.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING,
+          );
+          if (before) break;
+          if (Array.from(a.querySelectorAll('*')).some(like)) break;
+          // Real content follows the label: more than the label's own words.
+          if (words(a).length > want.length) best = depth;
+        }
+        return best;
+      })
+      .catch(() => -1);
+    if (up > 0) found.push(l.locator(`xpath=ancestor::*[${up}]`));
+  }
+  return found.length ? found.reduce((a, b) => a.or(b)) : undefined;
+}
+
+/** The matches inside one group (numbered by the group's place in the page). */
+async function inGroupOf(loc: Locator, g: Description): Promise<Locator> {
+  const els = await loc.elementHandles();
+  const idx: number[] = await loc.page().evaluate(
+    ({ els, level }) => {
+      // Each match's group container: its nearest ancestor holding more than one match (none: on its
+      // own). A parent group is the same step over the containers, and a grandparent once more.
+      const holding = (from: Element, pool: Element[]): Element | null => {
+        for (let a = from.parentElement; a; a = a.parentElement) {
+          let n = 0;
+          for (const x of pool) if (x !== a && a.contains(x) && ++n > 1) return a;
+        }
+        return null;
+      };
+      const list = els as Element[];
+      let conts = list.map((e) => holding(e, list));
+      for (let l = 0; l < level; l++) {
+        const uniq = [...new Set(conts.filter((x): x is Element => !!x))];
+        const up = new Map(uniq.map((c) => [c, holding(c, uniq)]));
+        conts = conts.map((c) => (c ? (up.get(c) ?? c) : c));
+      }
+      const order: (Element | number)[] = [];
+      return conts.map((c, k) => {
+        const key = c ?? k;
+        if (!order.includes(key)) order.push(key);
+        return order.indexOf(key);
+      });
+    },
+    { els, level: g.group ?? 0 },
+  );
+  const groups = new Set(idx).size;
+  const want =
+    g.ordinal === undefined ? (groups === 1 ? 0 : undefined) : g.ordinal === -1 ? groups - 1 : g.ordinal - 1;
+  if (want === undefined)
+    throw new PbError(
+      'E_AMBIGUOUS',
+      `there are ${groups} ${['groups', 'parent groups', 'grandparent groups'][g.group ?? 0]}: say which`,
+      {
+        fix: 'for example: in the 1st group, in the last group',
+      },
+    );
+  const keep = idx.map((v, k) => (v === want ? k : -1)).filter((k) => k >= 0);
+  if (!keep.length) return loc.locator('pb-no-match');
+  return keep.map((k) => loc.nth(k)).reduce((a, b) => a.or(b));
+}
+
+/** The item of a match: its highest wrapper that holds no other match (just below its group). */
+async function itemOf(picked: Locator, all: Locator, d: Description): Promise<Locator> {
+  if (d.every || d.plural || d.quantity !== undefined)
+    throw new PbError('E_UNSUPPORTED', '"the item of" works on one element', {
+      fix: 'for example: the item of the 2nd Row',
+    });
+  const one = picked.first();
+  const pool = await all.elementHandles();
+  const up: number = await one.evaluate((el, pool) => {
+    let n = 0;
+    for (let a = el.parentElement; a; a = a.parentElement) {
+      if ((pool as Element[]).some((x) => x !== el && a.contains(x))) break;
+      if (a === document.body || a === document.documentElement) break;
+      n++;
+    }
+    return n;
+  }, pool);
+  return up ? one.locator(`xpath=ancestor::*[${up}]`) : one;
 }
 
 /**
@@ -546,7 +714,21 @@ export async function locate(
  */
 export async function revealLocator(loc: Locator, allowExpand = true): Promise<void> {
   const first = loc.first();
-  if (!(await first.count()) || (await first.isVisible())) return;
+  if (!(await first.count())) return;
+  // A slide-out menu (call 16) is drawn but pushed off the page's start, where no scrolling
+  // reaches: closed like a collapsed panel, so it follows the same rule.
+  if (await first.isVisible()) {
+    let off = false;
+    try {
+      off = await first.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return r.right <= 0 || r.bottom <= 0;
+      });
+    } catch {
+      // A stand-in (canvas text, a closed shadow part) has no page element to measure.
+    }
+    if (!off) return;
+  }
   const list = await first.evaluateHandle((el) => {
     const out: Element[] = [];
     for (let a = el.parentElement; a; a = a.parentElement) {
@@ -564,15 +746,27 @@ export async function revealLocator(loc: Locator, allowExpand = true): Promise<v
   const controls = [...(await list.getProperties()).values()].map((h) => h.asElement()).filter((e) => !!e);
   if (!controls.length) return;
   if (!allowExpand) {
+    // The hint names the control by the project's own element type when one fits (call 20, a
+    // Toggle), else as a person finds it: a summary by its text, anything else as a Button.
+    const own = categoryList()
+      .filter((c) => c.source === 'project')
+      .map((c) => ({ name: c.name, css: getCategory(c.name)?.css }))
+      .filter((c): c is { name: string; css: string } => !!c.css);
     const names = await Promise.all(
-      controls.map((c) =>
-        c.evaluate((el) => {
+      controls.map(async (c) => {
+        let kind: string | undefined;
+        for (const t of own)
+          if (await c.evaluate((el, q) => el.matches(q), t.css).catch(() => false)) {
+            kind = t.name.replace(/\b\w/g, (x) => x.toUpperCase());
+            break;
+          }
+        return c.evaluate((el, k) => {
           const name = (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim();
           // A summary has no button role in the browser's accessibility tree: it is found by its text.
-          const kind = el.tagName === 'SUMMARY' ? 'Text' : 'Button';
+          const kind = k ?? (el.tagName === 'SUMMARY' ? 'Text' : 'Button');
           return `click the "${name.slice(0, 60)}" ${kind}`;
-        }),
-      ),
+        }, kind);
+      }),
     );
     const say = names.join(', then ');
     throw new PbError('E_STATE', `the element is in a closed section: a person would first ${say}`, {
@@ -1303,6 +1497,42 @@ async function actOnEach(
 }
 
 /** The mouse phrases (Phase 52): press it on an element, release it, move it. */
+/**
+ * The path the mouse takes for this phrase (Dan, 2026-12-05, locked): what the phrase says, else
+ * its element type's default (a menu item goes horizontally first), else straight.
+ */
+function pathOf(a: StepAction, t: Target | undefined = a.target): 'straight' | 'horizontal' | 'vertical' {
+  if (a.path) return a.path;
+  const d = t && !('it' in t) && !listOf(t) ? (t as Description) : undefined;
+  return (d?.category ? getCategory(d.category)?.mousePath : undefined) ?? 'straight';
+}
+
+/** Move the mouse to a point along a path: straight, or one side of the corner first. */
+async function moveAlong(
+  page: Page,
+  to: { x: number; y: number },
+  path: 'straight' | 'horizontal' | 'vertical',
+): Promise<void> {
+  const from = mouseAt.get(page);
+  if (path !== 'straight' && from) {
+    const corner = path === 'horizontal' ? { x: to.x, y: from.y } : { x: from.x, y: to.y };
+    await page.mouse.move(corner.x, corner.y, { steps: 5 });
+  }
+  await page.mouse.move(to.x, to.y, { steps: 5 });
+  mouseAt.set(page, to);
+}
+
+/** The centre of an element on the page, scrolled into view; undefined for a stand-in with no box. */
+async function centreOf(l: Locator, timeout?: number): Promise<{ x: number; y: number } | undefined> {
+  try {
+    await l.scrollIntoViewIfNeeded({ timeout });
+    const b = await l.boundingBox({ timeout });
+    return b ? { x: b.x + b.width / 2, y: b.y + b.height / 2 } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function runMouse(a: StepAction, ctx: RunCtx): Promise<void> {
   const page = ctx.page;
   const centre = async (t: Target) => {
@@ -1313,10 +1543,7 @@ async function runMouse(a: StepAction, ctx: RunCtx): Promise<void> {
     ctx.prev = loc;
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   };
-  const go = async (p: { x: number; y: number }) => {
-    await page.mouse.move(p.x, p.y, { steps: 5 });
-    mouseAt.set(page, p);
-  };
+  const go = (p: { x: number; y: number }) => moveAlong(page, p, a.by ? 'straight' : pathOf(a));
   if (a.mouse === 'move') {
     if (a.by) {
       const at = mouseAt.get(page) ?? { x: 0, y: 0 };
@@ -1508,7 +1735,8 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     return runQuantifiedCheck(a, ctx);
   const { page } = ctx;
   const timeout = ctx.timeout;
-  const e = a.check === 'verify' ? expect.soft : expect;
+  // A verify's failure is caught where the check runs and recorded softly (runAction).
+  const e = expect;
   const not = !!a.not;
   const v = a.value !== undefined ? text(a.value) : undefined;
   switch (a.expect) {
@@ -1638,6 +1866,35 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   }
   const loc = await find(a.target!, ctx);
   ctx.prev = loc;
+  if (a.expect === 'marker') return checkMarker(e, loc, a, not, v, timeout);
+  if (a.expect === 'attribute') {
+    // The HTML attribute itself (call 19): a starting value, not what a person sees now.
+    const name = a.attr ?? '';
+    let have: string | null = null;
+    await e
+      .poll(
+        async () => {
+          have = await loc.first().getAttribute(name, { timeout });
+          if (v === undefined) return have !== null;
+          return have !== null && textMatches(have, v, a.compare ?? 'exact');
+        },
+        { timeout, message: `the ${name} attribute${v !== undefined ? ` ${JSON.stringify(v)}` : ''}` },
+      )
+      .toBe(!not)
+      .catch(() => {
+        throw new PbError(
+          'E_ASSERT',
+          `${writeTarget(a.target!)} ${have === null ? 'has no' : `has the ${name} attribute ${JSON.stringify(have)}, not`}${have === null ? ` ${name} attribute` : ''}${not ? ' (expected none)' : ''}`,
+          {
+            fix:
+              name === 'value' || name === 'checked'
+                ? `the ${name} attribute is only the starting value; "has value" or "is checked" reads what a person sees now`
+                : undefined,
+          },
+        );
+      });
+    return;
+  }
   // Inside a closed shadow root or drawn on a canvas: checked by polling (expect cannot take it).
   if (isStandIn(loc)) return checkStandIn(loc, a.expect!, not, v, timeout);
   const x = not ? e(loc).not : e(loc);
@@ -1674,6 +1931,97 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   const tc =
     a.target && !('it' in a.target) && !listOf(a.target) ? (a.target as Description).category : undefined;
   return checkState(e, loc, a.expect!, not, timeout, tc ? getCategory(tc) : undefined);
+}
+
+/** The words of the visible markers attached to an element: linked by aria-errormessage or
+ * aria-describedby, or placed next to it (siblings and the field's container, up to two levels). */
+export async function markersOf(
+  loc: Locator,
+  kind: 'error' | 'warning' | 'info',
+): Promise<{ words: string[]; invalid: boolean }> {
+  const css = getCategory(MARKER_TYPE[kind])?.css ?? MARKER_CSS[kind];
+  return loc.first().evaluate(
+    (el, { css, kind }) => {
+      const CONTROLS =
+        'input:not([type=hidden]), select, textarea, [role="textbox"], [role="combobox"], [role="checkbox"], [role="radio"], [contenteditable="true"]';
+      const shown = (n: Element) => {
+        const h = n as HTMLElement;
+        const r = h.getBoundingClientRect();
+        const st = getComputedStyle(h);
+        return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && st.display !== 'none';
+      };
+      const words = (n: Element) => ((n as HTMLElement).innerText ?? n.textContent ?? '').trim();
+      const found = new Set<Element>();
+      const root = el.getRootNode() as Document | ShadowRoot;
+      const ids = [
+        ...(kind === 'error' ? (el.getAttribute('aria-errormessage') ?? '').split(/\s+/) : []),
+        ...(el.getAttribute('aria-describedby') ?? '').split(/\s+/),
+      ].filter(Boolean);
+      for (const id of ids) {
+        const m = root.getElementById?.(id) ?? document.getElementById(id);
+        if (!m || !shown(m) || !words(m)) continue;
+        // A linked error message counts as an error; a description counts only when it looks the part.
+        const viaError = kind === 'error' && el.getAttribute('aria-errormessage')?.split(/\s+/).includes(id);
+        if (viaError || m.matches(css) || m.querySelector(css)) found.add(m);
+      }
+      let box: Element | null = el.parentElement;
+      for (let k = 0; box && k < 2; k++, box = box.parentElement) {
+        for (const m of Array.from(box.querySelectorAll(css))) {
+          if (m === el || m.contains(el) || el.contains(m)) continue;
+          // Not another field's marker: the control nearest before it (or, failing that, after it) is this one.
+          const ctrls = Array.from(box.querySelectorAll(CONTROLS));
+          const before = ctrls.filter((c) => c.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING);
+          const near = before.length
+            ? before[before.length - 1]
+            : ctrls.find((c) => m.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING);
+          if (near && near !== el && !el.contains(near) && !near.contains(el)) continue;
+          if (shown(m) && words(m)) found.add(m);
+        }
+        if (found.size) break;
+      }
+      const out = [...found].filter((m) => ![...found].some((o) => o !== m && o.contains(m)));
+      return {
+        words: out.map(words),
+        invalid: kind === 'error' && el.getAttribute('aria-invalid') === 'true',
+      };
+    },
+    { css, kind },
+  );
+}
+
+async function checkMarker(
+  e: typeof expect,
+  loc: Locator,
+  a: StepAction,
+  not: boolean,
+  v: string | undefined,
+  timeout?: number,
+): Promise<void> {
+  const kind = a.marker ?? 'error';
+  if (isStandIn(loc))
+    throw new PbError('E_UNSUPPORTED', `cannot read ${kind} markers on an element inside a closed part`, {
+      fix: 'check the marker itself, for example: the "Email is required" Text is visible',
+    });
+  let seen: string[] = [];
+  const holds = async () => {
+    const m = await markersOf(loc, kind);
+    seen = m.words;
+    if (v !== undefined)
+      return m.words.some((w) => textMatches(w, v, a.compare ?? 'normal') || w.includes(v));
+    return m.words.length > 0 || m.invalid;
+  };
+  await e
+    .poll(holds, { timeout, message: `${kind} marker${v !== undefined ? ` ${JSON.stringify(v)}` : ''}` })
+    .toBe(!not)
+    .catch(() => {
+      throw new PbError(
+        'E_ASSERT',
+        `${writeTarget(a.target!)} ${not ? 'has' : 'has no'} ${kind}${v !== undefined ? ` ${JSON.stringify(v)}` : ''}${seen.length ? `; markers seen: ${JSON.stringify(seen)}` : ''}`,
+        {
+          fix: `markers are found through aria-errormessage, aria-describedby, or next to the field; an element type named ${MARKER_TYPE[kind]} sets how they look`,
+        },
+      );
+    });
 }
 
 /** Save by the saving rules: to the run store, or to a scope; with the sentence's marks. */
@@ -2045,7 +2393,31 @@ const ELEMENT_VERBS = new Set([
 ]);
 
 /** A phrase as text for its record (a project step is named by its pattern's name). */
+const networkCauses = new WeakMap<object, string>();
+
+/** Name a certificate or proxy error as the root cause; later failures in the test point back to it. */
+function flagNetworkCause(e: Error, ctx: RunCtx): void {
+  const key = (ctx.ti ?? ctx.page) as object | undefined;
+  const rc = networkRootCause(e.message, currentSettings().network);
+  if (rc) {
+    if (key) networkCauses.set(key, rc);
+    recordEvent({ type: 'log', level: 'error', msg: rc });
+    if (!e.message.includes('likely root cause')) e.message = `${rc}\n${e.message}`;
+    return;
+  }
+  const earlier = key ? networkCauses.get(key) : undefined;
+  if (earlier && /timeout|timed out|not found/i.test(e.message) && !e.message.includes('likely root cause'))
+    e.message = `${e.message}\n(earlier in this test: ${earlier})`;
+}
+
+/** The text of a gesture (phrases joined by ->), kept on its first phrase. */
+const gestureText = new WeakMap<StepAction, string>();
+/** Verbs an arrow can join besides element actions: keys and typing with no element. */
+const GESTURE_VERBS = new Set(['press', 'type', 'wait', 'mouse']);
+
 function phraseText(a: StepAction): string {
+  const g = gestureText.get(a);
+  if (g) return g;
   if (a.verb === 'custom') return a.custom ?? 'custom step';
   try {
     return writeAction(a);
@@ -2110,8 +2482,19 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
   const kit = phraseKit(a, ctx);
   await runHooks('beforePhrase', hookInfo({}), kit);
   ctx.acted = undefined;
+  const softBefore = outcome().soft;
   try {
     r = await run();
+    // A check that failed softly: the test carries on, so the page is copied as it is now.
+    if (a.verb === 'assert' && ctx.ti && outcome().soft > softBefore) {
+      const kept = await keepSoftCopy(ctx.ti, ctx.page);
+      if (kept)
+        recordEvent({
+          type: 'log',
+          level: 'info',
+          msg: `soft failure: the page at that moment is in ${kept}`,
+        });
+    }
     // What the browsers look like may have changed: $BROWSERS and $BROWSER are read afresh next time.
     staleReserved(['BROWSERS', 'BROWSER', 'APPS', 'APP']);
     // A page the phrase opened is watched from now on (and its loads counted, for triggers).
@@ -2126,13 +2509,25 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
     // A failed check inside softly() (or a "softly" sentence) is recorded; the steps go on.
     if (a.verb === 'assert' && isSoft()) {
       softFail(e as Error);
+      // The test carries on: the page is copied as it is now, and any digging happens on the copy.
+      const kept = await keepSoftCopy(ctx.ti, ctx.page);
+      if (kept)
+        recordEvent({
+          type: 'log',
+          level: 'info',
+          msg: `soft failure: the page at that moment is in ${kept}`,
+        });
       r = false;
       status = 'soft-failed';
     } else {
       recordEvent({ type: 'phrase', phrase: phraseText(a), status: 'failed', ms: Date.now() - t0 });
+      // A certificate or proxy error is named as the likely root cause, here and on the timeouts
+      // that follow it in the same test (Dan, 2026-12-06 00:10, locked).
+      flagNetworkCause(e as Error, ctx);
       setIt(undefined);
       // The element the phrase was acting on: what listens to it (G18), when the recording is on.
-      if (ctx.acted) await noteFailingElement(ctx.ti, ctx.page, ctx.acted);
+      // Reading its listeners marks the element and pauses scripts briefly: live diagnosis only.
+      if (ctx.acted && diagnosisMay('hard') === 'live') await noteFailingElement(ctx.ti, ctx.page, ctx.acted);
       // Nothing matched the description: name what is there with a close name (field trial,
       // 2026-12-04: a misspelt "Archived" failed only as "toBeDisabled() failed").
       await suggestNames(e as Error, a, ctx).catch(() => {});
@@ -2284,7 +2679,7 @@ async function runChain(a: StepAction, ctx: RunCtx): Promise<void> {
   const text = writeAction({ ...a, check: 'ensure' }).replace(/^ensure\s+/, '');
   const failed = ch.items.filter((_x, i) => !seen[i]).length;
   const msg = `${text}: ${ch.by === 'or' ? 'none of them held' : `${failed} of ${ch.items.length} did not hold`} after ${timeout} ms`;
-  if (a.check === 'verify') expect.soft(false, msg).toBe(true);
+  if (a.check === 'verify') softFail(new PbError('E_ASSERT', msg));
   else throw new PbError('E_ASSERT', msg);
 }
 
@@ -2445,6 +2840,29 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
     }
     // A watchdog trigger stopped the step: stop here, before the next phrase (never mid-phrase).
     stopIfTold();
+    // Phrases joined by arrows (->) are one gesture (Dan, 2026-12-05, locked): nothing at all runs
+    // between them (no pause, focus change, hooks or triggers), and the run log has one unit, with
+    // the snapshot before and after it.
+    if (actions[i + 1]?.gesture) {
+      let j = i;
+      while (actions[j + 1]?.gesture) j++;
+      const group = actions.slice(i, j + 1);
+      const odd = group.find((x) => !ELEMENT_VERBS.has(x.verb) && !GESTURE_VERBS.has(x.verb));
+      if (odd)
+        throw new PbError('E_INPUT', `"${phraseText(odd)}" cannot be part of a gesture joined by ->`, {
+          fix: 'join it with a comma or a semicolon; an arrow joins actions on the page (move, hover, click, drag, press, type)',
+        });
+      gestureText.set(a, group.map((x) => phraseText(x)).join(' -> '));
+      result = await runPhrase(a, ctx, async () => {
+        let r: unknown;
+        for (const x of group) r = await inHumanMode(x, ctx);
+        return r;
+      });
+      recordEvent({ type: 'gesture', phrases: group.length, text: gestureText.get(a) });
+      i = j;
+      await betweenPhrases(actions[j], actions[j + 1], ctx);
+      continue;
+    }
     result = await runPhrase(a, ctx, () => inHumanMode(a, ctx));
     await betweenPhrases(a, actions[i + 1], ctx);
   }
@@ -2459,6 +2877,10 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
  * a step's own mode still decides when given.
  */
 async function inHumanMode(a: StepAction, ctx: RunCtx): Promise<unknown> {
+  // Named under the hood (call 19): allowed in human mode, and noted in the run log.
+  const hood = ctx.mode === 'human' ? underTheHood(a) : undefined;
+  if (hood)
+    recordEvent({ type: 'log', level: 'info', msg: `under the hood: "${phraseText(a)}" names ${hood}` });
   const how = currentSettings().humanMode;
   if (ctx.mode === 'full' || how === 'strict' || (!ELEMENT_VERBS.has(a.verb) && a.verb !== 'assert'))
     return runAction(a, ctx);
@@ -3374,6 +3796,23 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       else await page.keyboard.insertText(textOut(a.value));
       return;
     case 'assert':
+      if (a.check === 'verify') {
+        // A verify fails softly: recorded, and the steps go on (its diagnosis uses the copy).
+        try {
+          return await runCheck(a, ctx);
+        } catch (err) {
+          const code = (err as PbError).code;
+          if (
+            (err as { matcherResult?: unknown }).matcherResult ||
+            code === 'E_ASSERT' ||
+            code === 'E_TIMEOUT'
+          ) {
+            softFail(err as Error);
+            return false;
+          }
+          throw err;
+        }
+      }
       return runCheck(a, ctx);
     case 'mouse':
       return runMouse(a, ctx);
@@ -3505,13 +3944,47 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
             modifiers: a.modifiers as ('Shift' | 'Control' | 'Alt' | 'Meta')[],
           });
         if (!human && !(await l.isVisible())) return l.dispatchEvent('click');
+        if (human) {
+          // Where the mouse ends up, for a mouse path that starts here.
+          const at = await centreOf(l, timeout);
+          await l.click({ timeout });
+          if (at) mouseAt.set(page, at);
+          return;
+        }
         return l.click({ timeout });
       case 'dblclick':
         return l.dblclick({ timeout });
       case 'rightclick':
         return l.click({ button: 'right', timeout });
-      case 'hover':
-        return l.hover({ timeout });
+      case 'hover': {
+        const path = pathOf(a);
+        const at = path !== 'straight' || human ? await centreOf(l, timeout) : undefined;
+        if (path !== 'straight' && at && mouseAt.get(page)) {
+          await moveAlong(page, at, path);
+          // The way there may have closed it (a submenu left on the way): say so, as a person would see.
+          const under = await l
+            .evaluate(
+              (el, p) => {
+                const e = document.elementFromPoint(p.x, p.y);
+                return !!e && (e === el || el.contains(e));
+              },
+              at,
+              { timeout: 500 },
+            )
+            // Not found any more (it closed on the way) counts as gone.
+            .catch(() => false);
+          if (!under)
+            throw new PbError(
+              'E_STATE',
+              `the mouse went ${path === 'horizontal' ? 'horizontally' : 'vertically'} first and ${writeTarget(a.target!)} was gone when it arrived`,
+              { fix: `try ${path === 'horizontal' ? 'vertically first' : 'horizontally first'} or straight` },
+            );
+          return;
+        }
+        await l.hover({ timeout });
+        if (at) mouseAt.set(page, at);
+        return;
+      }
       case 'enter':
         if (human) {
           await l.click({ timeout });
@@ -3602,6 +4075,19 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
           return;
         }
         const to = await targetOf(a.to!, ctx);
+        const path = pathOf(a, a.to);
+        if (path !== 'straight') {
+          // A person's drag along the path: press at the centre, move round the corner, release.
+          const from = await centreOf(l, timeout);
+          const end = await centreOf(to.first(), timeout);
+          if (from && end) {
+            await moveAlong(page, from, 'straight');
+            await page.mouse.down();
+            await moveAlong(page, end, path);
+            await page.mouse.up();
+            return;
+          }
+        }
         return l.dragTo(to, { timeout });
       }
       case 'attach': {
