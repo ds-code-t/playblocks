@@ -61,3 +61,16 @@ From the open-items list:
 - items that are not locked (G22, G24);
 - live reporting;
 - the remaining judgment calls from 2026-12-05 (`judgment-calls-2026-12-05.md`), and those still unreviewed from earlier days.
+
+
+## Held at 20:37 to 20:49 (not locked; Dan locks them all together)
+
+- **Clean-sheet composite, question 1 (roles): held answer.** Use the shared W3C roles (Core-AAM) as the default base on every surface. A role is one more thing a definition can match on, beside XPath, text or a picture; the default Button matches "role is button" everywhere. Consumer projects, profiles and apps customize through the usual overrides, as with DOM defaults. Not all or nothing.
+- **A general PlayBlocks rule (not only the composite): built-in definitions are references, copies and versions.** Every built-in definition (element types, profiles, flows, blocks) is available as a locked block. It can be placed anywhere (even inside an if) and expanded to read how it works. Editing never changes the original: an edit makes your own copy. The original is always there to use again. "Do the usual" is a reference to it. On upgrades:
+  - a plain reference follows the installed PlayBlocks version, and the upgrade check lists what changed and runs the tests that use it;
+  - a reference can be pinned to a version, and PlayBlocks keeps older definitions shipped, so a pinned one always resolves and stays a readable block;
+  - copies are your own blocks and never change;
+  - nothing fails hard or freezes into non-Blockly code; a warning from the upgrade check is enough.
+  Every reference is stamped with the PlayBlocks version it was made against. Every copy keeps a short history (copied from which definition, which version, when) as metadata in the saved file, shown in the Workbench's info panel.
+- **Clean-sheet composite, question 2 ("can't tell yet"): Dan's leaning.** Always be honest: show it in test writers' failures too, because an agent analyzing later needs it. Dan's question: can't CI take screenshots anyway? (Answered: yes for browsers, headless too; the gaps are elsewhere.)
+- **Item 8 (one foreground method): Claude's recommendation after Grok's Casita run (PR #4, `casita-foreground-2026-12.md`).** Replace the three-tier `Front` with "j2": the helper sends its own zero-distance `SendInput` mouse move, then `SetForegroundWindow`, then checks. 300 of 300 (50 behind each of six apps), typed character landed 300 of 300, median 7 ms, no taskbar flash, 60 of 60 from a windowless process. Today's `Front` also reaches 300 of 300, but takes about 304 ms for Store apps and flashes the taskbar every time. Claude recounted the raw rows in `p2.csv`: they match. Also: check element focus after `Front` before typing, and put the logged fields in the error message. Not run yet: a real local click, RDP or locked session, elevated windows, full-screen apps. Dan decides.
