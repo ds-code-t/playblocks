@@ -342,6 +342,45 @@ Dan reviewed calls 1 to 6 of `docs/review/judgment-calls-clean-sheet.md` and loc
   - For truly identical items there is the explicit form "repeat: click the first Row, until no Row is left".
   - Next with Dan: a "group" keyword (elements that contain siblings, the container that bounds IDs and sets).
 
+## Decisions from the review, part 2 (locked, Dan, voice, 2026-12-05 23:45 to 2026-12-06 00:12)
+
+Locked at 00:12. To build. Call 7 of `docs/review/judgment-calls-clean-sheet.md` was kept as it is: hover menus are read from the page's style rules, or through DevTools from outside, which also reads style sheets from other sites (the in-page fallback cannot, a browser security rule). A step never hovers on its own unless the setting allows it; "hover over the ..." always works.
+
+- **Context inside the element's own words.** A context written right after an element ("every Row in the Table", "every Row after the "Totals" Heading", and every other relation PlayBlocks has: before, after, between, near, ...) filters only that element and ends with the phrase. The leading form ("in the Table, ...") sets the context for the rest of the step, and a colon passes it down. Both stay; they mean different things.
+- **group** (lowercase, a modifier, never found in the page by itself).
+  - A group is the matches that share their closest container: for each match, the nearest container that holds more than one match. Rows of two tables are two groups.
+  - Example: "every Row in the first group".
+  - The group's container is also the limit for looking up an element's ID.
+- **Parent and grandparent groups.** A parent group is the nearest container that takes in a second group, however many it holds, two or ten. The grandparent is the next container up that takes in another parent group. It is the same step repeated, and the same works for parent and grandparent Sections. This is an escape hatch for badly nested pages.
+- **Section** (capitalised, an element type, found by its label).
+  - It starts from its label text and climbs the ancestors. It keeps the biggest container where that text is still the first visible text, nothing interactive comes before it, and real content follows it.
+  - It stops before an ancestor that would also take in a neighbouring section's label (the same stopping rule as group).
+  - A Section can hold anything, including several groups. It is overridable like any element type (see the pickleball project's flexible section).
+- **item** (lowercase, a modifier). An item is the highest wrapper of one match that still holds only that match: climb from the match and stop just below its group container.
+  - It is the match's own entity. Its ID, its signature, and whether it disappeared or moved are judged at that level, which handles the wrapped-in-a-div case and drag and drop.
+  - Example: "drag the item of the 2nd Row".
+- **The profile builder also learns structure.** Pointed at an app, the agent's analysis finds:
+  - what an item, a group and a Section are where the app breaks the usual rules;
+  - which attributes are truly unique and stable.
+  The results are saved to the profile with their evidence. Group, Section and item stay automatic by default; the profile only adds hints.
+- **Attribute reliability.** A default ranking of attributes, adjustable per app. The profile records which environments each key was seen in, so a test ID seen only in dev is flagged as unsafe for QA. A signature never rests on one attribute: when a strong key is missing, matching falls back to text, labels and position, and the log says so.
+- **Three joiners**, all defaults from the master block and overridable anywhere through inheritance scope:
+  - **comma** (the normal joiner): it pauses, drops focus after text fields, and every hook runs;
+  - **semicolon** (the chained joiner, locked 2026-12-03): no pause and focus kept, but the per-phrase hooks (screenshot, page snapshot) still run, so the record stays detailed;
+  - **arrow `->`** (new, the most immediate): one unbroken gesture, with nothing at all between the phrases. A failure inside it is logged as one unit, with a snapshot before and after. The Workbench draws arrow-joined phrases linked by an arrow.
+- **Mouse paths.** A modifier on any action that moves the mouse (hover, move, drag): straight (the default, from A to B), horizontal first, or vertical first. In Blockly it is a small path dropdown. A Menu element type may set horizontal first as its own default, overridable as usual.
+- **Proxy and certificate maps.**
+  - **Named maps, referenced by name, not inherited.** The master block (or any block) holds a proxy map and a certificate map, plus a no-proxy list, client certificates and a browser download host. Certificates are PEM files (`NODE_EXTRA_CA_CERTS`), referenced by name or by something inside them (subject, fingerprint).
+  - **Where they are used.** An app, a browser context or a service call names the entry it uses.
+  - **Passwords and other programs.** Passwords go through secrets. PlayBlocks passes the chosen entries to any program it starts, Java included, through the standard environment variables (`HTTPS_PROXY`, `NO_PROXY`, `NODE_EXTRA_CA_CERTS`, `PLAYWRIGHT_DOWNLOAD_HOST`).
+  - **The default entry.** Each map's default entry is "system": the machine's own proxy settings and trusted certificates (a VDI or another machine can be another source). "system" can be switched off or deleted, and a strict option uses only named entries. Every run's log says which source was used.
+- **Network doctor and root cause.**
+  - At run start, cheap checks: certificates expiring soon, hostname mismatches, an unreachable proxy.
+  - A doctor check lists machine-wide proxy and certificate variables that quietly override the project's own, tests each target, and says plainly what to fix.
+  - Certificate and proxy errors ("unable to get local issuer certificate", "self-signed certificate in chain", proxy timeouts) are recognised and flagged as the likely root cause above the timeouts that follow. The message names the host, the missing issuer, the proxy used and where that setting came from.
+  - PlayBlocks gathers facts and agents reason; there is no fixed library of advice.
+  - Reading the machine's settings and fetching the chain a site serves are read-only agent tools. Trusting a fetched certificate always needs a person's approval and is recorded.
+
 ## Composite snapshots
 
 - Obscured content (2026-12-04): before a capture, DevTools hands every closed shadow root (and those in frames) to the capture, which walks them like open ones and marks what is inside; frames inside closed roots are stitched. Text drawn on a canvas is noted as it is drawn and appears as `pb-canvas-text` children with boxes. When a step cannot find its element the ordinary way, it looks there, and acts through element handles or at the drawn text's position. Chromium only for closed roots.

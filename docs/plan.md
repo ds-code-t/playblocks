@@ -796,7 +796,15 @@ Design: `docs/design.md`, "The composite from a clean sheet". Research: `docs/re
   - "displayed" as a filter, with the full-mode ranking;
   - "every" with group matching and the count clue.
   Built 2026-12-05 about 23:00: the reveal setting, the visibility setting, inert in messages, the needs-investigation marker. Built the same night: states as checks and filters (per-type detection), full-mode ranking, "every" by identity with group matching and the count clue (browser and desktop). Still to build: error/warning/info markers as checkable things; Firefox closed roots (BiDi).
-  Still to review: calls 7 to 17. Next with Dan: the "group" keyword.
+  Locked 2026-12-06 00:12, to build (`docs/design.md`, "Decisions from the review, part 2"):
+  - context after the element;
+  - group, parent and grandparent groups, Section, item;
+  - the profile builder learning structure and attribute reliability;
+  - the arrow joiner;
+  - mouse paths;
+  - proxy and certificate maps, with "system" as the default;
+  - the network doctor and root-cause flagging.
+  Call 7 kept. Still to review: calls 8 to 20.
 - K0. Torture test: `scripts/fixtures/visibility/index.html` and `scripts/visibility-torture.mjs`; baseline of today's composite, then every fix measured against it.
 - K1. Claims beside resolved values (the markup view unchanged byte for byte).
 - K2. Spaces (wrap the frame of reference and nested frames; the graft and the copy use them).
