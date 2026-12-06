@@ -740,10 +740,14 @@ test('a document with children keeps its own text as its value (children after i
   assert.ok(snap.nodes.some((n) => n.name === 'Horizontal Scroll Bar'));
 });
 
-test('the helper script: tiered front, a safe main window, a Store app already in front (Casita retest 3)', () => {
-  assert.match(SCRIPT, /keybd_event\(0x12, 0, 0, UIntPtr\.Zero\)/);
-  assert.match(SCRIPT, /ShowWindow\(h, 6\); ShowWindow\(h, 9\)/);
-  assert.match(SCRIPT, /\[PbInput\]::Front\(\$RootH, \$tier\)/);
+test('the helper script: one front method (j2), a safe main window, a Store app already in front', () => {
+  // Item 8, locked 2026-12-06: own zero-distance mouse move, then SetForegroundWindow, then a check.
+  assert.match(SCRIPT, /i\.u\.mi\.dwFlags = 0x0001;\s*SendInput\(1, new INPUT\[\] \{ i \}/);
+  assert.doesNotMatch(SCRIPT, /ShowWindow\(h, 6\); ShowWindow\(h, 9\)/);
+  assert.doesNotMatch(SCRIPT, /\$tier/);
+  assert.match(SCRIPT, /if \(\[PbInput\]::Front\(\$RootH\)\) \{ return \}/);
+  assert.match(SCRIPT, /window class \$\(\[PbInput\]::ClassOf\(\$fg\)\)/);
+  assert.match(SCRIPT, /the keyboard focus is in another program/);
   assert.match(SCRIPT, /public static IntPtr MainWindow\(System\.Diagnostics\.Process p\)/);
   assert.doesNotMatch(SCRIPT, /FromHandle\(\$p\.MainWindowHandle\)/);
   assert.match(SCRIPT, /ClassName -eq 'ApplicationFrameWindow'/);

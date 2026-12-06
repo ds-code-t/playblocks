@@ -475,6 +475,10 @@ Calls 10 to 20 of `docs/review/judgment-calls-clean-sheet.md`, locked at 01:47. 
 - **Screenshots are kept light.** Pictures identical as a person sees them are stored and sent once; later steps reference them (above all from remote machines). Every step has a visual-change score against the step before (step by step, so leaving a screen and coming back counts as two changes); the timeline shows unchanged, small change or big shift. The sequence is a rough visual fingerprint per test, compared across runs as information, not an alert.
 - **Research:** `docs/research/agent-logs-and-signals.md`: pickleball's `master` and `3.0.0` branches studied for this aspect only, as inspiration (Dan: take nothing else from pickleball; PlayBlocks stays decoupled and clean).
 
+## Decision from the open-items list (locked, Dan, voice, 2026-12-06 12:21)
+
+- **One way to bring a window to the front ("j2", held item 8).** The Windows helper sends its own zero-distance mouse move (`SendInput`), then calls `SetForegroundWindow`, then checks; a few tries 50 ms apart, no ladder (the Alt tap and the minimize-and-restore are gone). Grok's Casita run: 300 of 300, the typed character landing 300 of 300, median 7 ms, no taskbar flash, also from a windowless process. When it fails, the message names the program, its process and window class in front. Before typing, the helper checks the keyboard focus is inside the session's window (a child window of another process, as a Store app's content, counts as inside).
+
 ## Decisions from the review, part 7: remote machines (locked, Dan, voice, 2026-12-06 11:00 to 12:19)
 
 

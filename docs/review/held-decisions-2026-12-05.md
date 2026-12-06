@@ -63,7 +63,7 @@ From the open-items list:
 - the remaining judgment calls from 2026-12-05 (`judgment-calls-2026-12-05.md`), and those still unreviewed from earlier days.
 
 
-## Held at 20:37 to 20:49: LOCKED by Dan at 21:00 (except item 8, the foreground method, still held)
+## Held at 20:37 to 20:49: LOCKED by Dan at 21:00 (item 8, the foreground method, locked 2026-12-06 12:21 and built)
 
 - **Clean-sheet composite, question 1 (roles): held answer.** Use the shared W3C roles (Core-AAM) as the default base on every surface. A role is one more thing a definition can match on, beside XPath, text or a picture; the default Button matches "role is button" everywhere. Consumer projects, profiles and apps customize through the usual overrides, as with DOM defaults. Not all or nothing.
 - **A general PlayBlocks rule (not only the composite): built-in definitions are references, copies and versions.** Every built-in definition (element types, profiles, flows, blocks) is available as a locked block. It can be placed anywhere (even inside an if) and expanded to read how it works. Editing never changes the original: an edit makes your own copy. The original is always there to use again. "Do the usual" is a reference to it. On upgrades:

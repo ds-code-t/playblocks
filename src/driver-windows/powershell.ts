@@ -222,32 +222,30 @@ public static class PbInput {
     list.Add(Key(vk, 0, 0)); list.Add(Key(vk, 0, 2)); Send(list, 2, 0);
   }
   public static uint PidOf(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return p; }
-  // Bring a window to the front. Windows refuses SetForegroundWindow from a background process,
-  // so the helper briefly joins the input of the window that has the focus now.
-  public static bool Front(IntPtr h) { return Front(h, 0); }
-  // tier 0: the usual call; 1: with an Alt tap first; 2: and a minimize and restore.
-  public static bool Front(IntPtr h, int tier) {
+  // Bring a window to the front (Dan, 2026-12-06 12:21, locked: item 8, "j2"). Windows gives the
+  // front only to the process that sent the last input, so the helper sends its own input first: a
+  // mouse move of zero distance (the pointer does not move, no key is pressed), then the call, then
+  // a check. Grok's Casita run (casita-foreground-2026-12.md): 300 of 300 behind six kinds of app,
+  // the typed character landing 300 of 300, median 7 ms, no taskbar flash, also from a windowless
+  // process. It replaces the three tiers (Alt tap, minimize and restore).
+  public static bool Front(IntPtr h) {
     if (IsIconic(h)) ShowWindow(h, 9);
-    IntPtr fg = GetForegroundWindow();
-    if (fg == h) return true;
-    uint pid; uint fgThread = GetWindowThreadProcessId(fg, out pid);
-    uint me = GetCurrentThreadId();
-    bool joined = fgThread != 0 && fgThread != me && AttachThreadInput(me, fgThread, true);
-    BringWindowToTop(h); SetForegroundWindow(h);
-    if (joined) AttachThreadInput(me, fgThread, false);
-    if (GetForegroundWindow() == h || tier < 1) return GetForegroundWindow() == h;
-    // Windows refuses the front to a process that did not get the last input (Casita retest 3:
-    // 8 of 8 failed with Settings, a Store app, in front). A tap of Alt is input of our own, after
-    // which the call is allowed; it goes to the window in front, which at most enters its menu
-    // mode, and our window takes the front at once.
-    keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero);
+    if (GetForegroundWindow() == h) return true;
+    INPUT i = new INPUT(); i.type = 0; i.u.mi.dx = 0; i.u.mi.dy = 0; i.u.mi.dwFlags = 0x0001;
+    SendInput(1, new INPUT[] { i }, Marshal.SizeOf(typeof(INPUT)));
     SetForegroundWindow(h);
-    System.Threading.Thread.Sleep(50);
-    if (GetForegroundWindow() == h || tier < 2) return GetForegroundWindow() == h;
-    // Last resort, also seen to work there: minimize and restore the window (it flickers).
-    ShowWindow(h, 6); ShowWindow(h, 9); SetForegroundWindow(h);
-    System.Threading.Thread.Sleep(100);
     return GetForegroundWindow() == h;
+  }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+  public static string ClassOf(IntPtr h) { var b = new System.Text.StringBuilder(256); GetClassName(h, b, 256); return b.ToString(); }
+  // The window that has the keyboard focus inside the window in front (0 when none).
+  [StructLayout(LayoutKind.Sequential)] public struct GUITHREADINFO { public int cbSize; public int flags; public IntPtr hwndActive; public IntPtr hwndFocus; public IntPtr hwndCapture; public IntPtr hwndMenuOwner; public IntPtr hwndMoveSize; public IntPtr hwndCaret; public int caretLeft; public int caretTop; public int caretRight; public int caretBottom; }
+  [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO info);
+  [DllImport("user32.dll")] public static extern bool IsChild(IntPtr parent, IntPtr h);
+  public static IntPtr FocusOf(IntPtr h) {
+    uint pid; uint t = GetWindowThreadProcessId(h, out pid);
+    var g = new GUITHREADINFO(); g.cbSize = Marshal.SizeOf(typeof(GUITHREADINFO));
+    return GetGUIThreadInfo(t, ref g) ? g.hwndFocus : IntPtr.Zero;
   }
   [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
   // A process's main window, or zero: read once, as the process may end between two reads (Casita
@@ -397,10 +395,10 @@ function Front {
   Need
   # One of the program's own popups (an open menu) in front counts: activating the main window would close it.
   if ([PbInput]::PidOf([PbInput]::GetForegroundWindow()) -eq $RootPid) { return }
-  # The usual call first; then with an Alt tap; then, once, a minimize and restore (Casita retest 3).
-  for ($i = 0; $i -lt 10; $i++) { $tier = if ($i -lt 4) { 0 } elseif ($i -lt 9) { 1 } else { 2 }; if ([PbInput]::Front($RootH, $tier)) { return }; Start-Sleep -Milliseconds 50 }
-  $fg = [PbInput]::GetForegroundWindow()
-  throw "Windows did not bring the session's window to the front (process $([PbInput]::PidOf($fg)) has it); click the window once and retry"
+  # One method, no ladder (item 8, "j2"): own input, the call, a check; a few tries 50 ms apart.
+  for ($i = 0; $i -lt 6; $i++) { if ([PbInput]::Front($RootH)) { return }; Start-Sleep -Milliseconds 50 }
+  $fg = [PbInput]::GetForegroundWindow(); $fp = [PbInput]::PidOf($fg)
+  throw "Windows did not bring the session's window to the front: $(ProcName $fp) (process $fp, window class $([PbInput]::ClassOf($fg))) has it; click the window once and retry"
 }
 function Hit($x, $y) {
   Need
@@ -606,7 +604,15 @@ while ($true) {
         if ($a.dx) { Mouse 0x1000 ([int]($a.dx * 1.2)) }
       }
       'keys' { Front; [System.Windows.Forms.SendKeys]::SendWait($a.keys) }
-      'text' { Front; [PbInput]::TypeText([string]$a.text, $RootH, [int]$a.slow) }
+      'text' {
+        Front
+        # Typing goes where the keyboard focus is: check it is inside the session's window first
+        # (Grok's foreground run: a window in front whose focus was nowhere lost the characters).
+        $fh = [PbInput]::FocusOf($RootH)
+        # (A Store app's content sits in a child window of another process: a child counts as inside.)
+        if ($fh -ne [IntPtr]::Zero -and $fh -ne $RootH -and -not [PbInput]::IsChild($RootH, $fh) -and [PbInput]::PidOf($fh) -ne $RootPid) { throw "the keyboard focus is in another program ($(ProcName ([PbInput]::PidOf($fh)))), so typed text would go there; click the field first" }
+        [PbInput]::TypeText([string]$a.text, $RootH, [int]$a.slow)
+      }
       'value' { $res.result = ValueOf $cache[$a.id] }
       'paste' { Front; Paste ([string]$a.text) }
       'pasteDone' { PasteDone }

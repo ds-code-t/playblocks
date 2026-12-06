@@ -8,7 +8,6 @@ Sections: **Composite**, **Grammar** (step words), **Data** (values, expressions
 
 | # | Section | Item | Claude's suggestion |
 | --- | --- | --- | --- |
-| 1 | Desktop | Item 8: one way to bring a window to the front ("j2": the helper's own zero-distance mouse move, then `SetForegroundWindow`, then a check). Grok's Casita run: 300 of 300. | Lock j2 |
 | 2 | Composite | Identity replay: keep "first hit", or score candidates with a margin (exact unique hits still first)? | Score with a margin |
 | 3 | Composite | Browser base: DOMSnapshot on ordinary pages, the viewport walker on huge ones? | Yes |
 | 4 | Composite | Wayland, Firefox BiDi, Mac CI permissions: now or later? | Later, each a spike |
@@ -54,6 +53,10 @@ Sections: **Composite**, **Grammar** (step words), **Data** (values, expressions
 | 29 | Composite | Real OS display scaling at 125% and 150% (G5, G29): needs your permission to sign out on Casita. | Dan, then Grok |
 | 30 | Desktop | Attended: C6 per-node pixel check and C7 desktop events (G32); the Mac backend's first real run; Mac and Linux full regression (G21, G35). | Grok or a Mac |
 | 31 | Project | Tech debt: split `src/steps/run.ts` and `grammar.ts` by verb family; 129 features short of a test on every surface (G36). | Claude |
+
+## Closed
+
+- 1 (2026-12-06 12:21): item 8, the front method "j2", locked and built.
 
 ## Locked, to build (not open, listed so nothing is lost)
 
