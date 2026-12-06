@@ -109,26 +109,34 @@ async function assetFor(page: Page, url: string, cwd: string): Promise<string | 
  * facts kept as attributes), then its assets are stored by content.
  */
 export async function freezePage(page: Page, cwd = process.cwd()): Promise<FrozenPage> {
-  // Pictures of what doesn't freeze: canvases, videos and frames, marked first, taken from outside.
-  const marks = await page
-    .evaluate(() => {
+  // Pictures of what doesn't freeze: canvases, videos and frames, taken from outside through
+  // handles, in the same order the copy meets them; nothing is written into the page (call 18).
+  const shots: Record<string, string> = {};
+  {
+    let n = 0;
+    for (const h of await page.$$('canvas, video, iframe, embed, object').catch(() => [])) {
+      const shown = await h
+        .evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return !!(r.width && r.height);
+        })
+        .catch(() => false);
+      if (!shown) continue;
+      const i = n++;
+      const png = await h.screenshot({ timeout: 2000 }).catch(() => undefined);
+      if (png) shots[String(i)] = storeAsset(png, 'image/png', cwd);
+    }
+  }
+  const raw = await page.evaluate(() => {
+    // The same order as the pictures taken above.
+    const shotOf = new Map<Element, number>();
+    {
       let n = 0;
       for (const el of Array.from(document.querySelectorAll('canvas, video, iframe, embed, object'))) {
         const r = el.getBoundingClientRect();
-        if (r.width && r.height) el.setAttribute('data-pb-shot', String(n++));
+        if (r.width && r.height) shotOf.set(el, n++);
       }
-      return n;
-    })
-    .catch(() => 0);
-  const shots: Record<string, string> = {};
-  for (let i = 0; i < marks; i++) {
-    const png = await page
-      .locator(`[data-pb-shot="${i}"]`)
-      .screenshot({ timeout: 2000 })
-      .catch(() => undefined);
-    if (png) shots[String(i)] = storeAsset(png, 'image/png', cwd);
-  }
-  const raw = await page.evaluate(() => {
+    }
     const urls = new Set<string>();
     const abs = (u: string) => {
       try {
@@ -221,8 +229,8 @@ export async function freezePage(page: Page, cwd = process.cwd()): Promise<Froze
       if (SKIP.has(tag)) return;
       // PlayBlocks' own overlay is never part of the page.
       if (el.hasAttribute('data-pb-overlay')) return;
-      const shot = el.getAttribute('data-pb-shot');
-      if (shot !== null) {
+      const shot = shotOf.get(el);
+      if (shot !== undefined) {
         const r = el.getBoundingClientRect();
         out.push(
           `<img data-pb-was="${tag}" src="pb-shot:${shot}" width="${Math.round(r.width)}" height="${Math.round(r.height)}"${
@@ -344,8 +352,6 @@ export async function freezePage(page: Page, cwd = process.cwd()): Promise<Froze
         .slice(0, 80);
       items.push({ role, name });
     }
-    for (const s of Array.from(document.querySelectorAll('[data-pb-shot]')))
-      s.removeAttribute('data-pb-shot');
     return {
       body: out.join(''),
       head: `<meta charset="utf-8"><title>${esc(document.title)}</title>`,
