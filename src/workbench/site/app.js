@@ -1380,7 +1380,12 @@
       'text',
       'Network and certificates',
     ],
-    ['network.strict', 'Only named entries (never "system" or "environment")', 'boolean', 'Network and certificates'],
+    [
+      'network.strict',
+      'Only named entries (never "system" or "environment")',
+      'boolean',
+      'Network and certificates',
+    ],
     ['network.downloadHost', 'Browser download host', 'text', 'Network and certificates'],
     ['health.network.onFail', 'Network health check: on failure', ['warn', 'stop'], 'Health checks'],
     ['health.browsers.onFail', 'Browsers installed check: on failure', ['warn', 'stop'], 'Health checks'],
