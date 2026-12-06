@@ -35,7 +35,7 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 | G20 | Publishing the dashboard to GitHub Pages | plan Phase 9 | built: the `dashboard.publish` operation (2026-12-05, `src/dashboard/publish.ts`); its Workbench block is G26 |
 | G21 | Mac and Linux desktop drivers | design; plan "Later" | tech debt: Phase 64 built both (Linux tested on real apps in CI; Mac checked on recorded trees only, its first real run is attended); their full regression and CI on a Mac stay tech debt |
 | G22 | Overlays on desktop apps through a transparent window | design | not locked |
-| G23 | Expressions beyond plain JSONata, get-and-save chaining, calls 39, 47, 56 and 57, pickleball's data-table steps | plan Phases 26 to 30; AGENTS.md | not locked (still open with Dan) |
+| G23 | Expressions beyond plain JSONata, get-and-save chaining, calls 39, 47, 56 and 57 | plan Phases 26 to 30; AGENTS.md | not locked (still open with Dan). Pickleball's data-table steps were settled by "Tables on blocks" (locked, `docs/review/overnight-2026-12-02.md`); confirmed with Dan 2026-12-05 18:21 |
 | G24 | WSDL-generated SOAP calls; GraphQL, gRPC and queue adapters | design | not locked |
 | G25 | A side-by-side view of two runs | overnight review | built differently (the Run view shows the saved page beside the run's; the log view marks changes) |
 | G26 | The publish block (publishing when a run, test, flow or step finishes; adding to the target's feed); the local dashboard; the end footer | plan "Publishing"; design "Publishing at any level" (Dan, 2026-12-05 10:18 to 10:30) | built (2026-12-05: `src/steps/publishblock.ts`, the reporter, `src/dashboard/publish.ts`, the Settings dialog and footer); live reporting to an always-on server is not locked |

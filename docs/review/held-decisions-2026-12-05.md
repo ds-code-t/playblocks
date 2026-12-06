@@ -32,17 +32,32 @@ Dan and Claude went through the open items by voice (17:45 to 18:12). Dan asked 
 7. **Behind a modal is human mode, not a special rule.** In human mode (the default configuration) a click on something behind an open modal fails, because a person can't reach it. In full mode it goes through. The application never makes this judgment itself; the configuration does.
 8. **Bringing a window to the front: one reliable method, not a ladder of retries.** The three-tier escalation (plain calls, an Alt tap, minimize and restore) adds side effects. Grok tests on Casita which single method works every time, and why the plain call failed there (`docs/review/grok-prompt-foreground-2026-12-05.md`). The chosen method is then the only one, and its use is logged. Dan (18:13): or meet the operating system's known requirement directly (make the helper's own input the last input) and do that. Dan (18:14): Claude evaluates Grok's results and recommends.
 9. **Notepad (done, built 17:48).** Tests clean up only their own tab.
+10. **Operation words follow one pattern (Dan, 18:15 to 18:18).**
+    - accept, dismiss, close, open, expand and collapse are ordinary operation words, like click and select.
+    - Each has a broad default, and each element type can define what it means for it, by override or by adding to the default ("do the usual").
+    - Defaults:
+      - **close** finds the usual close control: an X icon, a close label or class, or a button saying "Close", across plain HTML, React, Angular and the like. It falls back to Escape.
+      - **dismiss** means cancel.
+      - **accept** means OK or confirm.
+      - **expand** and **collapse** apply to sections, trees and dropdowns.
+    - On an Alert, close and dismiss come out the same. On an in-page Dialog, close is its X and dismiss is Cancel.
+11. **Every find or check waits for the page to settle first (Dan, 18:19).** This covers positive and negative checks alike. Settled means:
+    - the page has loaded;
+    - the network is quiet;
+    - no Loading element is showing. "Loading" is an element type each profile can define, spinners included.
+
+    So "ensure no Error is visible" passes only once the page has settled and none appeared. All these waits are ordinary settings with inheritance scope. This replaces the open zero-match question "`no X` on a page that has not drawn".
 
 ## Parked (to discuss again, nothing decided)
 
 - **`every`, `all` and `any` with zero matches.** Today `click every Button` with none is an error. Dan's guiding rule for this discussion: step words must translate to fixed logic, the way mathematics and code do, so they stay consistent in any combination. They should be intuitive too, and the words themselves may change. Dan wants to think it through before any suggestion.
-- The earlier zero-match questions (`any` with a plural, the `if any` comma wording, `no X` on a page that has not drawn) belong to the same discussion.
+- The earlier zero-match questions (`any` with a plural, the `if any` comma wording) belong to the same discussion. (`no X` on a page that has not drawn is answered by item 11.)
 
 ## Still to go through
 
 From the open-items list:
 - tables (G31);
-- older open topics (G23);
+- older open topics (G23; pickleball's data tables were already settled by "Tables on blocks");
 - items that are not locked (G22, G24);
 - live reporting;
 - the remaining judgment calls from 2026-12-05 (`judgment-calls-2026-12-05.md`), and those still unreviewed from earlier days.
