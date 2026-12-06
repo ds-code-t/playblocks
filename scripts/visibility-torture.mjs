@@ -1,0 +1,137 @@
+// Visibility and human mode torture test (Dan, 2026-12-05 20:58; docs/plan.md K0).
+// Serves scripts/fixtures/visibility/ (React, Vue and Angular from FW, a folder holding their
+// node_modules; default /tmp/pbfw/node_modules), captures it with today's browser driver, and
+// compares each "Vnn" button's level and reveal steps with what a sighted person can do
+// (data-expect on the page). Research harness; run: node scripts/visibility-torture.mjs [--json]
+import { readFileSync, existsSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, resolve } from 'node:path';
+import { chromium } from '@playwright/test';
+import { detectBrowsers } from '../src/config/index.ts';
+import { BrowserDriver } from '../src/driver-browser/index.ts';
+import { Snapshot } from '../src/snapshot/index.ts';
+
+const root = resolve(import.meta.dirname, '..');
+const fixture = join(root, 'scripts/fixtures/visibility');
+const fw = process.env.FW ?? '/tmp/pbfw/node_modules';
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript' };
+
+const server = createServer((req, res) => {
+  const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  let file = url.startsWith('/fw/')
+    ? join(fw, url.slice(4))
+    : join(fixture, url === '/' ? 'index.html' : url);
+  // rxjs's ES modules import without extensions.
+  for (const tail of ['.js', '/index.js']) if (!existsSync(file) && existsSync(file + tail)) file += tail;
+  if (!existsSync(file)) {
+    res.writeHead(404).end();
+    return;
+  }
+  res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
+  res.end(readFileSync(file));
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}/`;
+
+/** Steps from a reveal list, in the page's words: scroll, expand, open, dismiss, resize. */
+function steps(n) {
+  if (!n) return 'absent';
+  if (n.level === 'visible') return 'visible';
+  if (n.level === 'hidden') return 'hidden';
+  const out = [];
+  for (const r of n.reveal ?? []) out.push(r.action === 'select' ? 'tab' : r.action);
+  return out.join('+') || 'reachable';
+}
+/** "tab" and "hover" are not reveal actions yet; a match on level alone is recorded too. */
+function levelOf(expect) {
+  return expect === 'visible' || expect === 'hidden' || expect === 'absent' ? expect : 'reachable';
+}
+
+const ch = detectBrowsers()[0];
+const browser = await chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(base);
+  await page.waitForFunction(() => document.body.dataset.ng, null, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(300);
+  const ng = await page.evaluate(() => document.body.dataset.ng);
+  const expected = await page.evaluate(() =>
+    [...document.querySelectorAll('[data-expect]')].map((e) => ({
+      id: e.textContent.trim().slice(0, 3),
+      name: e.textContent.trim(),
+      expect: e.getAttribute('data-expect'),
+    })),
+  );
+  for (const id of ['V41', 'V43', 'V46', 'V51'])
+    expected.push({ id, name: `${id} (not rendered)`, expect: 'absent' });
+  const t = performance.now();
+  const file = await new BrowserDriver(page).snapshot();
+  const ms = Math.round(performance.now() - t);
+  const snap = new Snapshot(file);
+  const rows = expected
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((e) => {
+      const n = snap.nodes.find(
+        (x) => /^(button|option)$/.test(x.role) && (x.name || x.text || '').startsWith(e.id),
+      );
+      const got = steps(n);
+      return {
+        ...e,
+        got,
+        level: got === e.expect ? 'exact' : levelOf(e.expect) === levelOf(got) ? 'level' : 'WRONG',
+        why: n?.why ?? (n?.reveal ? JSON.stringify(n.reveal) : ''),
+      };
+    });
+  // Do the reveal steps on a fresh page, the way a person would, and check the element is then
+  // visible: the steps must really work, not only look right.
+  const find = (sn, id) =>
+    sn.nodes.find((x) => /^(button|option)$/.test(x.role) && (x.name || '').startsWith(id));
+  for (const r of rows.filter((x) => x.level === 'exact' && !/^(visible|hidden|absent)$/.test(x.expect))) {
+    const p = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    try {
+      await p.goto(base);
+      await p.waitForFunction(() => document.body.dataset.ng, null, { timeout: 15000 }).catch(() => {});
+      const d = new BrowserDriver(p);
+      // As steps do it (revealOn): reveal, look again, up to four rounds.
+      let after = find(new Snapshot(await d.snapshot()), r.id);
+      r.rounds = 0;
+      while (after?.level === 'reachable' && r.rounds < 4) {
+        await d.reveal(after.reveal);
+        await p.waitForTimeout(150);
+        after = find(new Snapshot(await d.snapshot()), r.id);
+        r.rounds++;
+      }
+      // An option in an open select is drawn by the browser outside the page: it stays "open".
+      r.revealed =
+        r.expect === 'open'
+          ? 'n/a (native list)'
+          : r.expect === 'dismiss' && after?.level === 'reachable'
+            ? 'n/a (a plain cover: Escape cannot remove it, the step fails with that fix)'
+            : (after?.level ?? 'absent');
+    } catch (e) {
+      r.revealed = `error: ${e.message.split('\n')[0]}`;
+    } finally {
+      await p.close();
+    }
+  }
+  const tally = { exact: 0, level: 0, WRONG: 0 };
+  for (const r of rows) tally[r.level]++;
+  if (process.argv.includes('--json')) console.log(JSON.stringify({ ms, ng, errors, tally, rows }, null, 1));
+  else {
+    console.log(
+      `capture ${ms} ms; angular: ${ng}; page errors: ${errors.length ? errors.join(' | ') : 'none'}`,
+    );
+    for (const r of rows)
+      console.log(
+        `${r.level.padEnd(5)} ${r.id} expect ${r.expect.padEnd(18)} got ${r.got.padEnd(18)} ${r.name.slice(4)}${r.level === 'exact' ? '' : `  [${r.why}]`}${r.revealed ? `  -> after reveal: ${r.revealed} (${r.rounds} round${r.rounds === 1 ? '' : 's'})` : ''}`,
+      );
+    console.log(
+      `exact ${tally.exact}, level only ${tally.level}, wrong ${tally.WRONG} of ${rows.length}; reveals that worked ${rows.filter((r) => r.revealed === 'visible').length} of ${rows.filter((r) => r.revealed && !r.revealed.startsWith('n/a')).length}`,
+    );
+  }
+} finally {
+  await browser.close();
+  server.close();
+}

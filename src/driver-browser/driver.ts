@@ -312,8 +312,10 @@ export class BrowserDriver implements Driver {
         }
         await page.mouse.wheel(s.dx ?? 0, s.dy ?? 0);
         await page.waitForTimeout(60);
-      } else if (s.action === 'expand' || s.action === 'open') {
+      } else if (s.action === 'expand' || s.action === 'open' || s.action === 'select') {
         await (await this.handle(s.target)).click({ timeout: this.timeout });
+      } else if (s.action === 'hover') {
+        await (await this.handle(s.target)).hover({ timeout: this.timeout });
       } else if (s.action === 'resize') {
         await page.setViewportSize({ width: s.width ?? 1280, height: s.height ?? 720 });
       } else if (s.action === 'dismiss') {

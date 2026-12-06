@@ -372,18 +372,90 @@ export class Snapshot {
           continue;
         }
       }
-      if (this.#displayNone(el)) {
-        const id = el.getAttribute('id');
-        const controller = id
-          ? [...this.doc.querySelectorAll('[aria-controls][aria-expanded="false"]')].find((c) =>
-              (c.getAttribute('aria-controls') ?? '').split(/\s+/).includes(id),
-            )
-          : undefined;
-        if (controller) actions.unshift({ action: 'expand', target: this.byEl.get(controller)!.ref });
+      const none = this.#displayNone(el);
+      // A container hidden by visibility hides its children unless the node itself shows again.
+      if (none || (this.#topHidden(el) && this.#visHidden(n.el))) {
+        // Hidden twice on one element (display none and visibility hidden): one toggle shows only
+        // half of it, so it stays hidden (judgment call 2).
+        const r = none && this.#topHidden(el) ? undefined : this.#revealer(el);
+        if (r) actions.unshift(r);
         else blocked = true;
       }
     }
     return { actions, blocked };
+  }
+
+  /** Hidden by computed visibility (inherited): the nearest marker decides; "0" shows again. */
+  #visHidden(el: Element): boolean {
+    const m = el.closest(`[${ATTR.hidden}]`);
+    return !!m && m.getAttribute(ATTR.hidden) !== '0';
+  }
+
+  /** The topmost element of a visibility-hidden run (the container that hid it), not its children. */
+  #topHidden(el: Element): boolean {
+    if (el.getAttribute(ATTR.hidden) !== '1') return false;
+    const p = el.parentElement;
+    return !p || !this.#visHidden(p);
+  }
+
+  /** Opacity multiplied down from the ancestors. */
+  #opacity(el: Element): number {
+    let o = 1;
+    for (let e: Element | null = el; e; e = e.parentElement) {
+      const v = e.getAttribute(ATTR.opacity);
+      if (v !== null) o *= Number(v);
+    }
+    return o;
+  }
+
+  /**
+   * What a person does to show a hidden container (docs/design.md, "The composite from a clean
+   * sheet": multi-step reveals): the control that names it (aria-controls on an expand button or a
+   * tab), a :hover rule, a tab panel's tab by order, or an expand button just before it.
+   */
+  #revealer(el: Element): RevealAction | undefined {
+    const ref = (e: Element | null | undefined) => (e ? this.byEl.get(e)?.ref : undefined);
+    const id = el.getAttribute('id');
+    if (id) {
+      const named = [...this.doc.querySelectorAll('[aria-controls]')].filter((c) =>
+        (c.getAttribute('aria-controls') ?? '').split(/\s+/).includes(id),
+      );
+      const tab = named.find(
+        (c) => c.getAttribute('role') === 'tab' && c.getAttribute('aria-selected') !== 'true',
+      );
+      if (tab && ref(tab)) return { action: 'select', target: ref(tab)! };
+      const exp = named.find((c) => c.getAttribute('aria-expanded') === 'false');
+      if (exp && ref(exp)) return { action: 'expand', target: ref(exp)! };
+      if (named.length) return undefined;
+    }
+    const hover = el.getAttribute(ATTR.hoverBy);
+    if (hover && this.byRef.has(hover)) return { action: 'hover', target: hover };
+    const parent = el.parentElement;
+    if (el.getAttribute('role') === 'tabpanel' && parent) {
+      // A panel with no aria-controls link: tabs and panels in order, or the one unselected tab.
+      const tabs = [...parent.querySelectorAll('[role="tab"]')];
+      const panels = [...parent.children].filter((c) => c.getAttribute('role') === 'tabpanel');
+      const off = tabs.filter((t) => t.getAttribute('aria-selected') !== 'true');
+      const t =
+        tabs.length === panels.length ? tabs[panels.indexOf(el)] : off.length === 1 ? off[0] : undefined;
+      if (t && t.getAttribute('aria-selected') !== 'true' && ref(t))
+        return { action: 'select', target: ref(t)! };
+      return undefined;
+    }
+    // An expand button right before the hidden container (frameworks often give no aria-controls).
+    // Hidden siblings in between are passed over; anything else ends the search, and a button that
+    // names another panel with aria-controls is not this one's (judgment call 3).
+    let sib = el.previousElementSibling;
+    for (let i = 0; sib && i < 4; i++, sib = sib.previousElementSibling) {
+      const c = sib.matches('[aria-expanded]') ? sib : sib.querySelector('[aria-expanded]');
+      if (c) {
+        if (c.hasAttribute('aria-controls') || c.getAttribute('aria-expanded') !== 'false') return undefined;
+        const r = ref(c);
+        return r ? { action: 'expand', target: r } : undefined;
+      }
+      if (!this.#displayNone(sib) && sib.getAttribute(ATTR.hidden) !== '1') return undefined;
+    }
+    return undefined;
   }
 
   #level(n: SNode): void {
@@ -397,29 +469,54 @@ export class Snapshot {
       return;
     }
     const collapsed = this.#collapsedReveal(n);
-    if (collapsed.blocked || el.closest(`[${ATTR.hidden}]:not([${ATTR.hidden}="0"])`)) {
+    const hide = (why: string) => {
       n.level = 'hidden';
+      n.why = why;
+    };
+    if (collapsed.blocked) {
+      hide(this.#displayNone(el) || el.closest('[hidden]') ? 'display none' : 'visibility hidden');
+      return;
+    }
+    if (!collapsed.actions.length && this.#visHidden(el)) {
+      hide('visibility hidden');
+      return;
+    }
+    if (this.#opacity(el) < 0.05) {
+      hide('transparent');
+      return;
+    }
+    if (el.closest(`[${ATTR.clipped}]`)) {
+      hide('clipped to nothing');
       return;
     }
     const reveal: RevealAction[] = [...collapsed.actions];
     if (this.hasGeometry && !collapsed.actions.length) {
       const b = n.box;
       if (!b || b.w < 1 || b.h < 1) {
-        n.level = n.tag === 'html' || n.tag === 'body' ? 'visible' : 'hidden';
+        if (n.tag === 'html' || n.tag === 'body') n.level = 'visible';
+        else hide('no size');
         return;
       }
       if (n.contrast !== undefined && n.contrast < 1.05 && n.text && !el.children.length) {
-        n.level = 'hidden';
+        hide('no ink');
         return;
       }
       // Scroll containers from the inside out, then the page.
       let cur: Box = { ...b };
+      let opened = false;
       for (const a of this.ancestors(n)) {
         const ov = a.el.getAttribute(ATTR.overflow);
         if (!ov || !a.box) continue;
         if (intersect(cur, a.box)) continue;
         if (ov === 'hidden' || ov === 'clip') {
-          n.level = 'hidden';
+          // A collapsed panel (zero or small height, clipped) that an expand control opens.
+          const r = a.box.w < 1 || a.box.h < 1 || a.box.h < cur.h ? this.#revealer(a.el) : undefined;
+          if (r) {
+            reveal.push(r);
+            opened = true;
+            break;
+          }
+          hide(`outside the clipping box ${a.ref}`);
           return;
         }
         const [sl, st, sw, sh, cw, ch] = (a.el.getAttribute(ATTR.scroll) ?? '0,0,0,0,0,0')
@@ -428,7 +525,7 @@ export class Snapshot {
         const dx = scrollDelta(cur, a.box, 'x', -sl, sw - cw - sl);
         const dy = scrollDelta(cur, a.box, 'y', -st, sh - ch - st);
         if (dx === undefined || dy === undefined) {
-          n.level = 'hidden';
+          hide(`out of reach in ${a.ref}`);
           return;
         }
         if (dx || dy) reveal.push({ action: 'scroll', target: a.ref, dx, dy });
@@ -437,12 +534,19 @@ export class Snapshot {
       // A sliver at the edge (under 8 px and under half the element) counts as off screen.
       const seen = intersect(cur, this.viewport);
       const sliver = seen && ((seen.h < 8 && seen.h < cur.h / 2) || (seen.w < 8 && seen.w < cur.w / 2));
-      if (!seen || sliver) {
-        const [sx, sy, sw, sh, pcw, pch] = (
-          this.root.getAttribute(ATTR.pageScroll) ?? `0,0,${this.viewport.w},${this.viewport.h}`
-        )
-          .split(',')
-          .map(Number);
+      const [sx, sy, sw, sh, pcw, pch] = (
+        this.root.getAttribute(ATTR.pageScroll) ?? `0,0,${this.viewport.w},${this.viewport.h}`
+      )
+        .split(',')
+        .map(Number);
+      // Above or left of the page's start: no scroll or resize can bring it in.
+      if (!opened && (cur.x + sx + cur.w <= 0 || cur.y + sy + cur.h <= 0)) {
+        hide('off the page');
+        return;
+      }
+      if (opened) {
+        // Its place after opening is not known yet: the reveal stops at the open step.
+      } else if (!seen || sliver) {
         // The page's own visible size (the window less its scrollbars), when the capture gave it.
         const vw = pcw || this.viewport.w;
         const vh = pch || this.viewport.h;
@@ -462,11 +566,14 @@ export class Snapshot {
         const hit = el.getAttribute(ATTR.hit);
         if (hit === '0') {
           const cover = el.getAttribute(ATTR.cover);
-          if (!cover) {
-            n.level = 'hidden';
+          const c = cover ? this.byRef.get(cover) : undefined;
+          // Inert content is seen but takes no clicks: the hit test finds what is behind it.
+          if (el.closest('[inert]') && (!c || c.el.contains(el))) {
+            // visible, not interactive
+          } else if (!cover) {
+            hide('covered');
             return;
-          }
-          reveal.push({ action: 'dismiss', target: cover });
+          } else reveal.push({ action: 'dismiss', target: cover });
         }
       }
     }
@@ -519,7 +626,7 @@ export class Snapshot {
     for (const n of this.nodes) {
       for (let guard = 0; guard < 5; guard++) {
         const first = n.reveal?.[0];
-        if (!first || (first.action !== 'expand' && first.action !== 'open')) break;
+        if (!first || !/^(expand|open|select|hover)$/.test(first.action)) break;
         const t = this.byRef.get(first.target);
         if (!t || t.level === 'visible') break;
         if (t.level === 'hidden') {
@@ -529,7 +636,7 @@ export class Snapshot {
         }
         const before = t.reveal ?? [];
         n.reveal = [...before, ...n.reveal!];
-        if (before[0]?.action !== 'expand' && before[0]?.action !== 'open') break;
+        if (!before[0] || !/^(expand|open|select|hover)$/.test(before[0].action)) break;
       }
     }
   }

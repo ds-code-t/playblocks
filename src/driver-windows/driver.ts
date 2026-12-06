@@ -565,9 +565,12 @@ export class WindowsDriver implements Driver {
       if (s.action === 'scroll') {
         const [x, y] = s.target === 'page' ? this.#center('n0') : this.#center(s.target);
         await b.wheel(x, y, s.dx ?? 0, s.dy ?? 0);
-      } else if (s.action === 'expand' || s.action === 'open') {
+      } else if (s.action === 'expand' || s.action === 'open' || s.action === 'select') {
         const [x, y] = this.#center(s.target);
         await b.click(x, y);
+      } else if (s.action === 'hover') {
+        const [x, y] = this.#center(s.target);
+        await b.move(x, y);
       } else if (s.action === 'resize') {
         await b.resize(this.root, s.width ?? 1280, s.height ?? 720);
       } else if (s.action === 'dismiss') {

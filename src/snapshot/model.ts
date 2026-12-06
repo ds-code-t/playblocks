@@ -60,7 +60,7 @@ export interface Box {
 }
 
 export interface RevealAction {
-  action: 'scroll' | 'expand' | 'open' | 'resize' | 'dismiss';
+  action: 'scroll' | 'expand' | 'open' | 'select' | 'hover' | 'resize' | 'dismiss';
   /** Node ref, or "page" / "window". */
   target: string;
   dx?: number;
@@ -80,6 +80,8 @@ export interface SNode {
   states: string[];
   level: Level;
   reveal?: RevealAction[];
+  /** Why it is hidden, or what makes it reachable, in plain words ("display none", "covered by n4"). */
+  why?: string;
   box?: Box;
   section?: string;
   label?: { ref: string; score: number; text: string };
@@ -107,6 +109,12 @@ export const ATTR = {
   box: 'data-pb-box',
   display: 'data-pb-display',
   hidden: 'data-pb-hidden',
+  /** The element's own opacity when under 1; opacity multiplies down the tree. */
+  opacity: 'data-pb-opacity',
+  /** Its own clip or clip-path leaves nothing to paint. */
+  clipped: 'data-pb-clipped',
+  /** Hidden content shown by hovering this ref (a :hover style rule). */
+  hoverBy: 'data-pb-hover-by',
   hit: 'data-pb-hit',
   cover: 'data-pb-cover',
   /** An open modal dialog (`:modal`): everything outside it is inert until it closes. */

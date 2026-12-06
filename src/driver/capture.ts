@@ -46,7 +46,7 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
   const vh = window.innerHeight;
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
   const KEEP_ATTR =
-    /^(id|class|name|type|role|href|alt|title|placeholder|for|lang|dir|tabindex|hidden|disabled|readonly|required|multiple|size|open|selected|checked|aria-[\w-]+|data-(?!pb-)[\w-]+|value|min|max|step|maxlength|pattern|autocomplete|src|action|method|target|rel|scope|colspan|rowspan|contenteditable|draggable|label)$/i;
+    /^(id|class|name|type|role|href|alt|title|placeholder|for|lang|dir|tabindex|hidden|disabled|readonly|required|multiple|size|open|selected|checked|aria-[\w-]+|data-(?!pb-)[\w-]+|value|min|max|step|maxlength|pattern|autocomplete|src|action|method|target|rel|scope|colspan|rowspan|contenteditable|draggable|label|inert)$/i;
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const escA = (s: string) => esc(s).replace(/"/g, '&quot;');
   const r1 = (x: number) => Math.round(x * 10) / 10;
@@ -183,6 +183,80 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     if ((tag === 'select' || tag === 'textarea') && (el as HTMLSelectElement).labels?.length) return false;
     return true;
   };
+  /** True when the element's own clip or clip-path leaves nothing to paint (screen-reader-only text). */
+  const clipsAll = (cs: CSSStyleDeclaration): boolean => {
+    const clip = cs.clip;
+    if (clip && clip !== 'auto') {
+      const v = (clip.match(/-?[\d.]+/g) ?? []).map(Number);
+      // rect(top, right, bottom, left)
+      if (v.length === 4 && (v[2] - v[0] <= 0 || v[1] - v[3] <= 0)) return true;
+    }
+    const cp = cs.clipPath;
+    const inset = cp?.match(/^inset\(([^)]*)\)/);
+    if (inset) {
+      const pct = inset[1]
+        .split(/\s+/)
+        .filter((x) => x.endsWith('%'))
+        .map((x) => Number.parseFloat(x));
+      const [t, r = t, b = t, l = r] = pct;
+      if (pct.length && (t + b >= 100 || r + l >= 100)) return true;
+    }
+    if (cp && /^(circle|ellipse)\(0(px|%)?[\s)]/.test(cp)) return true;
+    return false;
+  };
+  // Rules that show content on hover ("menu:hover .items { display: block }"): the hidden content
+  // is reached by hovering the element before ":hover". Read from the page's own style sheets
+  // (cross-origin sheets cannot be read and are skipped).
+  let hoverRules: { full: string; host: string }[] | undefined;
+  const readHoverRules = () => {
+    const out: { full: string; host: string }[] = [];
+    const visit = (rules: CSSRuleList) => {
+      for (const r of Array.from(rules)) {
+        const g = r as CSSGroupingRule;
+        if (g.cssRules && !(r as CSSStyleRule).selectorText) {
+          visit(g.cssRules);
+          continue;
+        }
+        const sr = r as CSSStyleRule;
+        if (!sr.selectorText?.includes(':hover')) continue;
+        const st = sr.style;
+        const shows =
+          (st.display && st.display !== 'none') ||
+          st.visibility === 'visible' ||
+          (st.opacity !== '' && Number(st.opacity) > 0);
+        if (!shows) continue;
+        for (const part of sr.selectorText.split(',')) {
+          const i = part.indexOf(':hover');
+          if (i < 0) continue;
+          const host = part.slice(0, i).trim();
+          const full = part.replace(/:hover/g, '').trim();
+          if (host && full !== host) out.push({ full, host });
+        }
+      }
+    };
+    for (const sheet of Array.from(document.styleSheets)) {
+      try {
+        visit(sheet.cssRules);
+      } catch {
+        // A cross-origin sheet.
+      }
+    }
+    return out;
+  };
+  const hoverRevealer = (el: Element): string | undefined => {
+    hoverRules ??= readHoverRules();
+    for (const r of hoverRules) {
+      try {
+        if (!el.matches(r.full)) continue;
+        const host = el.parentElement?.closest(r.host);
+        const ref = host && store.byEl.get(host);
+        if (ref) return ref;
+      } catch {
+        // A selector this engine cannot match.
+      }
+    }
+    return undefined;
+  };
   const ser = (el: Element, out: string[], hiddenAncestor: boolean) => {
     if (SKIP.has(el.tagName) || isOverlay(el)) return;
     const ref = `${opts.prefix}n${n++}`;
@@ -202,8 +276,17 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     }
     const displayNone = cs.display === 'none';
     if (displayNone) parts.push(' data-pb-display="none"');
-    if (cs.visibility === 'hidden' || cs.visibility === 'collapse' || Number(cs.opacity) === 0)
-      parts.push(' data-pb-hidden="1"');
+    // Facts for the visibility filter chain (docs/design.md, "The composite from a clean sheet");
+    // the snapshot works out levels from them. Computed visibility is inherited, so a child that
+    // says visible inside a hidden parent is marked "0" and shows again; opacity multiplies down.
+    const parentVis = el.parentElement ? getComputedStyle(el.parentElement).visibility : 'visible';
+    if (cs.visibility === 'hidden' || cs.visibility === 'collapse') parts.push(' data-pb-hidden="1"');
+    else if (parentVis === 'hidden' || parentVis === 'collapse') parts.push(' data-pb-hidden="0"');
+    const opacity = Number(cs.opacity);
+    if (opacity < 1) parts.push(` data-pb-opacity="${Math.round(opacity * 1000) / 1000}"`);
+    if (clipsAll(cs)) parts.push(' data-pb-clipped="1"');
+    const hoverBy = hoverRevealer(el);
+    if (hoverBy) parts.push(` data-pb-hover-by="${hoverBy}"`);
     // Content the browser lays out but skips painting (a closed <details>, hidden=until-found,
     // content-visibility: hidden) reports a box where the next element sits: give it none.
     const unpainted =
@@ -220,7 +303,8 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     if (noName.length < 50 && unnamedControl(el)) noName.push(ref);
     const hidden = hiddenAncestor || displayNone || unpainted;
     const b = el.getBoundingClientRect();
-    if (!hidden && (b.width > 0 || b.height > 0)) {
+    const clipsOverflow = cs.overflowX !== 'visible' || cs.overflowY !== 'visible';
+    if (!hidden && (b.width > 0 || b.height > 0 || (clipsOverflow && el.firstElementChild))) {
       parts.push(
         ` data-pb-box="${r1(b.left + opts.offsetX)},${r1(b.top + opts.offsetY)},${r1(b.width)},${r1(b.height)}"`,
       );

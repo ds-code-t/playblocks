@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Human levels follow the real visibility rules (K0, K4 first part): a child that says `visibility: visible` inside a hidden parent shows; opacity multiplies down (under 0.05 is transparent); screen-reader-only clips, empty clip-paths, zero-size clipping boxes and boxes left of or above the page are hidden; hover menus (`hover`), unselected tabs (`select`) and framework collapses without `aria-controls` are reachable with steps that work. Hidden nodes say why (`why`). Visibility torture test: 52 of 52 (was 30).
 - Locked: the composite from a clean sheet (one platform-neutral snapshot; extensibility to unknown inputs; W3C roles as the default base; honest "can't tell yet" in failures; accessibility data never evidence of visibility; visibility as a filter chain; multi-step reveals; claims first). AGENTS.md principle 20: built-in definitions are references, editing makes a copy, with version stamps. Visibility torture-test page.
 
 - The after-step evidence screenshot keeps the text caret (`caret: 'initial'`): Playwright's default hides it by writing a style into the page, which the page can see (principle 19; research M49).

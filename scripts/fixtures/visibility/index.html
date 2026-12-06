@@ -5,7 +5,10 @@
 <title>Visibility and human mode torture test</title>
 <!-- Each target is a button "Vnn ..." with data-expect: what a sighted person at 1280x720
      can do with it. visible | hidden | absent | steps joined by "+": scroll, expand, hover, tab, open.
-     Research fixture for scripts/visibility-torture.mjs (Dan, 2026-12-05 20:58). -->
+     Research fixture for scripts/visibility-torture.mjs (Dan, 2026-12-05 20:58).
+     V38 and V39 are hidden: nothing in the page says which control shows them (no aria), so
+     plain human mode cannot know; probes on the copy can find it (judgment call 1).
+     V19 is "dismiss" for now: a covered element stays findable with its cover named (judgment call 4). -->
 <style>
   body { font: 14px sans-serif; margin: 8px; }
   .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
@@ -52,7 +55,7 @@
   <div class="cell"><button data-expect="hidden" style="clip-path:inset(50%)">V16 clip-path</button></div>
   <div class="cell"><div style="content-visibility:hidden"><button data-expect="hidden">V17 content-visibility hidden</button></div></div>
   <div class="cell"><button data-expect="hidden" style="width:0;height:0;padding:0;border:0;overflow:hidden">V18 zero-size itself</button></div>
-  <div class="cell"><div class="cover-host"><button data-expect="hidden">V19 under a fixed cover</button><div class="cover"></div></div></div>
+  <div class="cell"><div class="cover-host"><button data-expect="dismiss">V19 under a fixed cover</button><div class="cover"></div></div></div>
   <div class="cell"><div style="height:0;overflow:hidden"><div style="height:30px"><button data-expect="hidden">V20 height 0 clip</button></div></div></div>
   <div class="cell"><button data-expect="hidden" style="font-size:0;padding:0;border:0">V21 font-size 0</button></div>
   <div class="cell"><div style="overflow:hidden;width:120px;height:24px"><div style="margin-left:400px"><button data-expect="hidden">V22 clipped out of a box</button></div></div></div>
@@ -79,10 +82,10 @@
   </div>
   <div class="cell"><div class="scroller"><div class="pad"></div><button data-expect="scroll">V36 bottom of a scroll box</button></div></div>
   <div class="cell"><select><option>One</option><option data-expect="open">V37 option in closed select</option></select></div>
-  <div class="cell"><button onclick="document.getElementById('dlg').showModal()">Open dialog</button><dialog id="dlg"><button data-expect="open">V38 in closed dialog</button></dialog></div>
+  <div class="cell"><button onclick="document.getElementById('dlg').showModal()">Open dialog</button><dialog id="dlg"><button data-expect="hidden">V38 in closed dialog</button></dialog></div>
   <div class="cell">
     <button onclick="this.nextElementSibling.style.display='block'">Show more (no aria)</button>
-    <div style="display:none"><button data-expect="expand">V39 behind a button with no aria</button></div>
+    <div style="display:none"><button data-expect="hidden">V39 behind a button with no aria</button></div>
   </div>
 </div>
 

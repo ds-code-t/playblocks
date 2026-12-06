@@ -472,6 +472,10 @@ Still dead, and not retried:
 
 A fresh design for one platform-neutral snapshot (browser, desktop, later mobile, or combined), using everything in this compendium: `composite-clean-sheet.md`. Its guiding principle is that any future input, even one nobody knows of yet, plugs in as a source without redesign. It describes spaces, nodes, claims with evidence, derived levels, sources as plugins, views, and recipes for the kinds of composite. It also lists what survives from today and a step-by-step path. Research only.
 
+### Visibility torture test (2026-12-05, 21:00 onward)
+
+Dan asked for a page with every hiding trick and every human-mode reveal, plain and in React, Vue and Angular. Today's composite got 30 of 52 right; after moving the visibility rules into a filter chain worked out by the snapshot from captured facts, 52 of 52, and the reveal steps really work on a live page (16 of 16). Ledger M60 to M62; judgment calls in `docs/review/judgment-calls-clean-sheet.md`.
+
 ## 10. Where everything lives
 
 | What | Where |
@@ -482,6 +486,7 @@ A fresh design for one platform-neutral snapshot (browser, desktop, later mobile
 | Non-intrusive capture and the copy | `docs/research/non-intrusive-capture.md` |
 | Grok reports (all on main since 2026-12-05 20:26) | `non-intrusive-capture-grok-2026-12.md` (round 1, PR #1), `wild-experiments-grok-2026-12.md` (round 2, PR #2), round 3 (PR #3): `grok-round3-summary.md`, checked write-ups `grok-round3-{probabilist,geometer,lazy-engineer,compositor,hacker,cross-browser,prober,framework-whisperer}.md`, raw answers in `grok-round3-raw/` (sessions 7, 8, 10 and 12 unchecked) |
 | Grok prompts | `grok-prompt-round3-2026-12-05.md`, `grok-prompt-round3b-2026-12-05.md` |
+| The visibility torture test | `scripts/fixtures/visibility/index.html`, `scripts/visibility-torture.mjs` |
 | The clean-sheet design (one platform-neutral snapshot) | `docs/research/composite-clean-sheet.md` |
 | Earlier composite research | `composite-universal.md`, `composite-as-default.md`, `composite-deep-research.md`, `compositing-principles.md`, `obscured-contexts.md`, `devtools-for-agents.md`, `screen-blocks.md` |
 | The design as built | `docs/design.md`, "Composite snapshots" |
