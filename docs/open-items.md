@@ -66,4 +66,4 @@ Sections: **Composite**, **Grammar** (step words), **Data** (values, expressions
 
 ## Locked, to build (not open, listed so nothing is lost)
 
-A Pega-style torture page (Dan, 12:24): deeply nested, role-less, re-rendering enterprise UI (Pega and its like), built from public knowledge of such UIs, for re-finding, scoring and the composite. Remote machines (design part 7), the ReportPortal block, agent logs and signals (design part 6), the profile builder learning structure and attribute reliability.
+A Pega-style torture page (Dan, 12:24): deeply nested, role-less, re-rendering enterprise UI (Pega and its like), built from public knowledge of such UIs, for re-finding, scoring and the composite, plus improper UIs in general: duplicate `id`s, lookalikes across iframes, lookalike and differently nested groups (12:27). Remote machines (design part 7), the ReportPortal block, agent logs and signals (design part 6), the profile builder learning structure and attribute reliability.
