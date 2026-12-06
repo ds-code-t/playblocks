@@ -70,7 +70,51 @@ Logs: `raw/engine-chromium.log`, `raw/engine-firefox.log`, `raw/engine-webkit.lo
 
 ## B. The extra page
 
-Pending.
+Command, each engine in its own process: `node docs/review/grok-casita-retest-2026-12-06/visibility-torture-variants.mjs` with `FIXTURE` set to `docs/review/grok-casita-retest-2026-12-06/extra`, `FW` set, viewport 1280x720, `deviceScaleFactor` unset. The copied page still has `data-expect="hidden"` on W14. Page errors: none. Angular marker: `extra`.
+
+| Engine | pid | exit | capture | tally |
+| --- | --- | --- | --- | --- |
+| chromium | 47192 | 0 | 16 ms | `exact 26, level only 0, wrong 1 of 27` |
+| firefox | 41328 | 0 | 17 ms | `exact 26, level only 0, wrong 1 of 27` |
+| webkit | 56656 | 0 | 16 ms | `exact 26, level only 0, wrong 1 of 27` |
+
+The three engines printed the same rows. Chromium's lines, with the `why` text from `raw/extra-chromium.json` (Firefox and WebKit use the same why strings):
+
+| Id | Expect | Got | Why | After reveal | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| W01 mix-blend screen, white on white | hidden | hidden | no ink | | right |
+| W02 `filter: opacity(0)` | hidden | hidden | transparent | | right |
+| W03 SVG foreignObject in view | visible | visible | | | right |
+| W04 foreignObject outside the svg | hidden | hidden | outside the clipping box n17 | | right |
+| W05 under a sticky header | dismiss | dismiss | dismiss n22 | n/a, plain cover, 4 rounds | right |
+| W06 fixed inside an off-page transform | hidden | hidden | off the page | | right |
+| W07 the same, transform on screen | visible | visible | | | right |
+| W08 dialog opened with `show()` | visible | visible | | | right |
+| W09 dialog never opened | hidden | hidden | display none | | right |
+| W10 closed popover behind `popovertarget` | open | open | open n38 | visible in 1 round | right |
+| W11 popover opened with `showPopover()` | visible | visible | | | right |
+| W12 child outside a `contain: paint` box | hidden | hidden | outside the clipping box n45 | | right |
+| W13 child inside `contain: paint` | visible | visible | | | right |
+| W14 `zoom: 0` | hidden | visible | empty | not run | the copied page still expects hidden; the capture says visible |
+| W15 `zoom: 2` | visible | visible | | | right |
+| W16 RTL, off the inline end | hidden | hidden | off the page | | right |
+| W17 RTL button in view | visible | visible | | | right |
+| W18 Bootstrap dropdown item | expand | expand | expand n61 | visible in 1 round | right |
+| W19 Bootstrap unselected tab | tab | tab | select n70 | visible in 1 round | right |
+| W20 virtual list row in view | visible | visible | | | right |
+| W21 virtual row 500, not drawn | absent | absent | | | right |
+| W22 text the same colour as an image | hidden | hidden | no ink (the same colour as the image behind it) | | right |
+| W23 mix-blend multiply, still readable | visible | visible | | | right |
+| W24 parent `filter: opacity(0)` | hidden | hidden | transparent | | right |
+| W25 `zoom: 0.01` | hidden | hidden | too small to read (0.1 px) | | right |
+| W26 text the same colour as its background | hidden | hidden | no ink | | right |
+| W27 tab panel, no `aria-controls` | tab | tab | select n97 | reachable after 4 rounds | the step is right; the reveal did not show it |
+
+W14 is visible on every engine. The one `WRONG` row is that stale `hidden` expectation on the copied page, the same case as V83 in part A (`zoom: 0` is drawn at full size).
+
+W27 is `exact` at the step (`tab`, select `n97`). The reveal did not make the button visible: after 4 rounds it is still `reachable` on every engine. The extra page's tab buttons have no click listener, so selecting "Bs two" does not unhide the panel. On the torture page, V90 has that listener and became visible (part A, 2 rounds on Chromium and WebKit, 1 round on Firefox).
+
+Logs: `raw/extra-chromium.log`, `raw/extra-firefox.log`, `raw/extra-webkit.log`, and the matching `.json` files.
 
 ## C. Failures explain themselves
 
