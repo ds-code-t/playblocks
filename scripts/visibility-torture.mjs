@@ -6,7 +6,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
-import { chromium } from '@playwright/test';
+import { chromium, firefox, webkit } from '@playwright/test';
 import { detectBrowsers } from '../src/config/index.ts';
 import { BrowserDriver } from '../src/driver-browser/index.ts';
 import { Snapshot } from '../src/snapshot/index.ts';
@@ -47,8 +47,15 @@ function levelOf(expect) {
   return expect === 'visible' || expect === 'hidden' || expect === 'absent' ? expect : 'reachable';
 }
 
+// ENGINE=firefox or webkit runs the same page in those engines (the capture is the same code).
+const engine = process.env.ENGINE ?? 'chromium';
 const ch = detectBrowsers()[0];
-const browser = await chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
+const browser =
+  engine === 'firefox'
+    ? await firefox.launch()
+    : engine === 'webkit'
+      ? await webkit.launch()
+      : await chromium.launch({ channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined });
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
@@ -66,6 +73,13 @@ try {
   );
   for (const id of ['V41', 'V43', 'V46', 'V51'])
     expected.push({ id, name: `${id} (not rendered)`, expect: 'absent' });
+  // Inside a closed shadow root: the page's own query cannot see it.
+  // Closed roots are read through DevTools: Chromium only for now (Firefox's BiDi can, M51; not built).
+  expected.push({
+    id: 'V74',
+    name: 'V74 in a closed shadow panel',
+    expect: engine === 'chromium' ? 'expand' : 'absent',
+  });
   const t = performance.now();
   const file = await new BrowserDriver(page).snapshot();
   const ms = Math.round(performance.now() - t);

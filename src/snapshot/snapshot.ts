@@ -572,8 +572,15 @@ export class Snapshot {
         .map(Number);
       // Above or left of the page's start: no scroll or resize can bring it in.
       if (!opened && (cur.x + sx + cur.w <= 0 || cur.y + sy + cur.h <= 0)) {
-        hide('off the page');
-        return;
+        // An off-canvas panel slid out of the page: an expand control that names it brings it in.
+        const panel = [n, ...this.ancestors(n)].find((a) => a.el.getAttribute('id') && this.#revealer(a.el));
+        const r = panel && this.#revealer(panel.el);
+        if (!r) {
+          hide('off the page');
+          return;
+        }
+        reveal.push(r);
+        opened = true;
       }
       if (opened) {
         // Its place after opening is not known yet: the reveal stops at the open step.

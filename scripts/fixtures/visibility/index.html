@@ -8,7 +8,8 @@
      Research fixture for scripts/visibility-torture.mjs (Dan, 2026-12-05 20:58).
      V38 and V39 are hidden: nothing in the page says which control shows them (no aria), so
      plain human mode cannot know; probes on the copy can find it (judgment call 1).
-     V19 is "dismiss" for now: a covered element stays findable with its cover named (judgment call 4). -->
+     V71 is visible: the button's box is seen, only its text is pushed away (judgment call 15).
+     V19 and V76 are "dismiss" for now: a covered element stays findable with its cover named (judgment call 4). -->
 <style>
   body { font: 14px sans-serif; margin: 8px; }
   .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
@@ -88,6 +89,29 @@
     <div style="display:none"><button data-expect="hidden">V39 behind a button with no aria</button></div>
   </div>
 </div>
+
+
+<h2>Harder cases</h2>
+<div class="row">
+  <div class="cell"><div style="transform:scale(0)"><button data-expect="hidden">V70 parent scale 0</button></div></div>
+  <div class="cell"><button data-expect="visible" style="text-indent:-9999px;overflow:hidden;width:60px;white-space:nowrap">V71 text indent away</button></div>
+  <div class="cell"><div hidden="until-found"><button data-expect="hidden">V72 hidden until found</button></div></div>
+  <div class="cell"><table><tr style="visibility:collapse"><td><button data-expect="hidden">V73 collapsed row</button></td></tr><tr><td>row</td></tr></table></div>
+  <div class="cell"><div id="sh-host"></div></div>
+  <div class="cell">
+    <button aria-expanded="false" aria-controls="offc" onclick="t2(this)">Menu</button>
+    <nav id="offc" style="position:fixed;left:0;top:0;width:200px;height:100vh;transform:translateX(-100%);background:#eee"><button data-expect="expand">V75 off-canvas menu</button></nav>
+  </div>
+  <div class="cell"><div style="position:relative;z-index:0"><button data-expect="dismiss" style="position:relative;z-index:-1">V76 behind its parent's background</button><div style="position:absolute;inset:0;background:#fff"></div></div></div>
+  <div class="cell"><div style="width:120px;overflow:hidden;white-space:nowrap"><span>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</span><button data-expect="hidden">V77 pushed out of a clipping row</button></div></div>
+  <div class="cell"><div style="height:30px;overflow:auto;width:150px;white-space:nowrap"><span style="display:inline-block;width:300px">wide</span><button data-expect="scroll">V78 sideways in a scroll box</button></div></div>
+  <div class="cell"><details><summary>Outer</summary><details><summary>Inner</summary><button data-expect="expand+expand">V79 two closed details deep</button></details></details></div>
+</div>
+<script>
+function t2(b){const p=document.getElementById(b.getAttribute('aria-controls'));const o=b.getAttribute('aria-expanded')==='true';b.setAttribute('aria-expanded',String(!o));p.style.transform=o?'translateX(-100%)':'none';}
+const sr=document.getElementById('sh-host').attachShadow({mode:'closed'});
+sr.innerHTML='<button aria-expanded="false" aria-controls="sp" onclick="this.setAttribute(\'aria-expanded\',\'true\');this.nextElementSibling.hidden=false">Shadow toggle</button><div id="sp" hidden><button data-expect="expand">V74 in a closed shadow panel</button></div>';
+</script>
 
 <h2>Frameworks</h2>
 <div class="row">

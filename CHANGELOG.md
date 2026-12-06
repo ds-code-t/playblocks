@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Off-canvas panels slid out of the page are reachable through the control that names them. Visibility torture test: 62 elements, all right in Chromium, Firefox and WebKit (`ENGINE=firefox node scripts/visibility-torture.mjs`).
 - Agents: `evidence <element>` on a live session (CLI and MCP) shows one element's claims, facts, level, reason and what could not be checked (K6).
 - Composite recipes (K5): setting `composite` picks how much each step's capture gathers: light, step (default), big-page, agent (keeps a picture), failure; or `{ recipe, hits, axNames, closedRoots, picture }`. The failure diagnosis uses the failure recipe.
 - The complete offline copy and failure explanation (G37, G38; K7): `completeCopy(page)` builds a copy of a Chromium page from outside (every frame, cross-origin too; closed shadow roots as open declarative shadow DOM; typed values; canvases as pictures; no scripts; secrets masked; a time budget and a cut for huge containers). When a test fails, its diagnosis keeps `copy.html` and the composite at that moment (`snapshot.json`), with the evidence of the elements the error names. Setting `failureCopy`: on (3 s budget), off, or { budgetMs, cut }.
