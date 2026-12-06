@@ -30,7 +30,7 @@ Dan and Claude went through the open items by voice (17:45 to 18:12). Dan asked 
 
    There is no "siblings only": setting it on the parent covers that. Phrases are horizontally joined steps and follow the same rule.
 7. **Behind a modal is human mode, not a special rule.** In human mode (the default configuration) a click on something behind an open modal fails, because a person can't reach it. In full mode it goes through. The application never makes this judgment itself; the configuration does.
-8. **Bringing a window to the front: one reliable method, not a ladder of retries.** The three-tier escalation (plain calls, an Alt tap, minimize and restore) adds side effects. Grok tests on Casita which single method works every time, and why the plain call failed there (`docs/review/grok-prompt-foreground-2026-12-05.md`). The chosen method is then the only one, and its use is logged.
+8. **Bringing a window to the front: one reliable method, not a ladder of retries.** The three-tier escalation (plain calls, an Alt tap, minimize and restore) adds side effects. Grok tests on Casita which single method works every time, and why the plain call failed there (`docs/review/grok-prompt-foreground-2026-12-05.md`). The chosen method is then the only one, and its use is logged. Dan (18:13): or meet the operating system's known requirement directly (make the helper's own input the last input) and do that. Dan (18:14): Claude evaluates Grok's results and recommends.
 9. **Notepad (done, built 17:48).** Tests clean up only their own tab.
 
 ## Parked (to discuss again, nothing decided)
