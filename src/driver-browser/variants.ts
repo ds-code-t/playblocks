@@ -3,7 +3,7 @@
 // pointer, colour scheme, motion, contrast, forced colours, print), and turn them into the exact
 // set of variants worth trying. Trying one changes only the browser's emulation, never the page.
 import type { CDPSession, Page } from '@playwright/test';
-import { Snapshot } from '../snapshot/index.ts';
+import { RECIPES, Snapshot } from '../snapshot/index.ts';
 import { BrowserDriver } from './driver.ts';
 
 export interface Variant {
@@ -128,8 +128,10 @@ export async function tryVariants(
   page: Page,
   variants: Variant[],
 ): Promise<{ name: string; visible: number; appears: string[]; disappears: string[] }[]> {
-  const seen = async () => {
-    const snap = new Snapshot(await new BrowserDriver(page).snapshot());
+  // DOMSnapshot reads the screen's layout even while print is emulated: print is read by the walker.
+  const seen = async (v?: Variant) => {
+    const recipe = v?.media === 'print' ? { ...RECIPES.step, base: 'walker' as const } : undefined;
+    const snap = new Snapshot(await new BrowserDriver(page).snapshot(recipe));
     return new Set(
       snap.nodes.filter((n) => n.level === 'visible' && n.name).map((n) => `${n.role} "${n.name}"`),
     );
@@ -139,7 +141,7 @@ export async function tryVariants(
   for (const v of variants) {
     const undo = await applyVariant(page, v);
     try {
-      const now = await seen();
+      const now = await seen(v);
       out.push({
         name: v.name,
         visible: now.size,

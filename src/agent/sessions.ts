@@ -214,6 +214,9 @@ export class SessionManager {
   /** Capture a snapshot, keep it as the session's latest, and save it to disk. */
   async snap(s: Session): Promise<Snapshot> {
     const file = await s.driver.snapshot();
+    // The Workbench's in-page tools look refs up in the page: a DOMSnapshot capture hands them over.
+    const pub = (s.driver as { publishRefs?: () => Promise<number> }).publishRefs;
+    if (pub) await pub.call(s.driver).catch(() => 0);
     const snap = new Snapshot(file);
     s.last = snap;
     s.snaps++;

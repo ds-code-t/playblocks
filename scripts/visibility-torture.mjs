@@ -9,7 +9,7 @@ import { extname, join, resolve } from 'node:path';
 import { chromium, firefox, webkit } from '@playwright/test';
 import { detectBrowsers } from '../src/config/index.ts';
 import { BrowserDriver } from '../src/driver-browser/index.ts';
-import { Snapshot } from '../src/snapshot/index.ts';
+import { RECIPES, Snapshot } from '../src/snapshot/index.ts';
 
 const root = resolve(import.meta.dirname, '..');
 const fixture = join(root, 'scripts/fixtures/visibility');
@@ -92,7 +92,11 @@ try {
     expect: engine === 'chromium' ? 'expand' : 'absent',
   });
   const t = performance.now();
-  const file = await new BrowserDriver(page).snapshot();
+  const driver0 = new BrowserDriver(page);
+  const file = await driver0.snapshot(
+    process.env.BASE ? { ...RECIPES.step, base: process.env.BASE } : undefined,
+  );
+  const used = driver0.lastBase;
   const ms = Math.round(performance.now() - t);
   const snap = new Snapshot(file);
   const rows = expected
@@ -146,13 +150,14 @@ try {
       await p.goto(base);
       await p.waitForFunction(() => document.body.dataset.ng, null, { timeout: 15000 }).catch(() => {});
       const d = new BrowserDriver(p);
+      const rec = process.env.BASE ? { ...RECIPES.step, base: process.env.BASE } : undefined;
       // As steps do it (revealOn): reveal, look again, up to four rounds.
-      let after = find(new Snapshot(await d.snapshot()), r.id);
+      let after = find(new Snapshot(await d.snapshot(rec)), r.id);
       r.rounds = 0;
       while (after?.level === 'reachable' && r.rounds < 4) {
         await d.reveal(after.reveal);
         await p.waitForTimeout(150);
-        after = find(new Snapshot(await d.snapshot()), r.id);
+        after = find(new Snapshot(await d.snapshot(rec)), r.id);
         r.rounds++;
       }
       // An option in an open select is drawn by the browser outside the page: it stays "open".
@@ -174,7 +179,7 @@ try {
     console.log(JSON.stringify({ ms, ng, errors, tally, rows, live: liveRows }, null, 1));
   else {
     console.log(
-      `capture ${ms} ms; angular: ${ng}; page errors: ${errors.length ? errors.join(' | ') : 'none'}`,
+      `base ${used?.base} (${used?.why}); capture ${ms} ms; angular: ${ng}; page errors: ${errors.length ? errors.join(' | ') : 'none'}`,
     );
     for (const r of rows)
       console.log(

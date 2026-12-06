@@ -35,3 +35,13 @@ export {
   textMatches,
 } from './match.ts';
 export { NEW_STATE_NAMES, NEW_STATES, type StateDef, stateDef } from './states.ts';
+export {
+  type Choice,
+  chooseAgain,
+  REFIND_MARGIN,
+  REFIND_MIN,
+  sameSignature,
+  scoreSignature,
+  type Signature,
+  similarText,
+} from './refind.ts';

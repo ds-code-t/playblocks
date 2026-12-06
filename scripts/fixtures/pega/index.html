@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Claims case (Pega-style torture page)</title>
+<!--
+  A Pega-style and improper-UI torture page (Dan, voice, 2026-12-06 12:24 and 12:27, locked).
+  Built from public knowledge of such UIs only: deeply nested, role-less markup, generated ids
+  that change with every render, sections refreshed under the step, busy covers, grids that
+  redraw, and improper markup in general (duplicate ids, lookalikes across frames and groups).
+  Nothing proprietary. Each case says, in data-means, the element a person means, and in
+  data-wrong, the ones a first-fit rule would take. scripts/pega-torture.ts runs every case.
+  window.pbRender(case) re-renders a case's section the way such a platform does.
+-->
+<style>
+  body { font: 14px sans-serif; margin: 0 }
+  .pzlayout { padding: 6px; border: 1px solid #ccc; margin: 4px }
+  .pzbutton { display: inline-block; padding: 3px 8px; background: #2a5db0; color: #fff; cursor: pointer }
+  .pega_ui_mask { position: absolute; inset: 0; background: rgba(255,255,255,.85) }
+  .grid-row { display: flex; gap: 8px }
+  iframe { width: 300px; height: 70px; border: 1px solid #999 }
+</style>
+</head>
+<body>
+<div id="pyWorkArea" class="pzlayout"></div>
+<script>
+// A tiny "platform": every render makes new nodes and new generated ids, as such UIs do.
+let seq = Math.floor(Math.random() * 9000) + 1000;
+const gen = (stem) => `${stem}_${seq++}`;
+const wrap = (depth, html) => '<div class="pzlayout_inner">'.repeat(depth) + html + '</div>'.repeat(depth);
+const state = { p04: ['Rider A', 'Rider B', 'Rider C'], p04log: [], p06: ['Claim 9', 'Claim 3', 'Claim 5', 'Claim 1'], p06log: [], p09depth: 5 };
+
+const CASES = {
+  // P01: two buttons share one id; the person means the co-applicant's Submit.
+  P01: () => `
+    <div class="pzlayout" id="sec-applicant"><div class="header">Applicant</div><span>Jane Roe</span>
+      <button id="pyActionSubmit" data-wrong="P01">Submit</button></div>
+    <div class="pzlayout" id="${gen('sec')}"><div class="header">Co-applicant</div><span>John Roe</span>
+      <button id="pyActionSubmit" data-means="P01">Submit</button></div>`,
+  // P02: generated ids change on every render; the person means the Edit in the row of claim 2041.
+  P02: () => `
+    <div class="pzlayout"><div class="header">Open claims</div>
+    ${[2039, 2041, 2044]
+      .map(
+        (n) => `<div class="grid-row" id="${gen('$PpyRow$l')}"><span>Claim ${n}</span><span>Auto</span>
+        <a href="#" id="${gen('pyEdit')}" ${n === 2041 ? 'data-means="P02"' : 'data-wrong="P02"'}>Edit</a></div>`,
+      )
+      .join('')}</div>`,
+  // P03: role-less divs acting as buttons, the same class and text in the header and the footer.
+  P03: () => `
+    <div class="pzlayout"><div class="header">Case header</div>
+      <div class="pzbutton" tabindex="0" data-wrong="P03" onclick="this.dataset.hit=1">Save</div></div>
+    <div class="pzlayout"><div class="header">Case actions</div>
+      <div class="pzbutton" tabindex="0" data-means="P03" onclick="this.dataset.hit=1">Save</div></div>`,
+  // P04: a list refreshed in full after each removal, new ids every time: remove every rider once.
+  P04: () => `
+    <div class="pzlayout" id="${gen('sec')}"><div class="header">Riders</div>
+    ${state.p04
+      .map(
+        (r) => `<div class="grid-row" id="${gen('row')}"><span>${r}</span>
+        <a href="#" id="${gen('rm')}" onclick="event.preventDefault(); pbRemove('${r}')">Remove</a></div>`,
+      )
+      .join('')}
+    <div id="p04-log">${state.p04log.join(';')}</div></div>`,
+  // P05: a busy cover over a refreshing section: the Next button is covered until it lifts.
+  P05: () => `
+    <div class="pzlayout" style="position:relative" id="p05-sec"><div class="header">Payment</div>
+      <button data-means="P05" onclick="this.dataset.hit=1">Next</button>
+      ${state.p05busy ? '<div class="pega_ui_mask" data-wrong="P05" aria-busy="true"></div>' : ''}</div>`,
+  // P06: a grid that sorts itself again after every tick: tick every box once, each original once.
+  P06: () => `
+    <div class="pzlayout"><div class="header">Claims to approve</div>
+    ${[...state.p06]
+      .sort()
+      .map(
+        (c) => `<div class="grid-row" id="${gen('g')}"><span>${c}</span>
+        <label><input type="checkbox" ${state.p06log.includes(c) ? 'checked' : ''} onclick="pbTick('${c}')"> Approve</label></div>`,
+      )
+      .join('')}
+    <div id="p06-log">${state.p06log.join(';')}</div></div>`,
+  // P07: lookalikes in two frames: the person means Approve in the manager's frame.
+  P07: () => `
+    <div class="pzlayout"><div class="header">Reviews</div>
+      <iframe title="Adjuster review" srcdoc="<p>Adjuster review</p><button data-wrong='P07'>Approve</button>"></iframe>
+      <iframe title="Manager review" srcdoc="<p>Manager review</p><button data-means='P07' id='${gen('appr')}'>Approve</button>"></iframe></div>`,
+  // P08: two lookalike groups: the person means Delete on Line 2 of the Proposed table.
+  P08: () =>
+    ['Current', 'Proposed']
+      .map(
+        (t) => `<div class="pzlayout"><div class="header">${t}</div><table><tbody>
+        ${['Line 1', 'Line 2']
+          .map(
+            (l) => `<tr id="${gen('tr')}"><td>${l}</td><td>${t === 'Proposed' && l === 'Line 2' ? '<button data-means="P08">Delete</button>' : '<button data-wrong="P08">Delete</button>'}</td></tr>`,
+          )
+          .join('')}</tbody></table></div>`,
+      )
+      .join(''),
+  // P09: the same address group nested at different depths; the person means Shipping's City.
+  // A re-render adds a wrapper, so the depth changes under the step.
+  P09: () => `
+    <div class="pzlayout"><div class="header">Billing address</div>
+      ${wrap(2, '<label>City <input name="City" data-wrong="P09"></label>')}</div>
+    <div class="pzlayout"><div class="header">Shipping address</div>
+      ${wrap(state.p09depth, '<label>City <input name="City" data-means="P09"></label>')}</div>`,
+  // P10: two truly identical Retry buttons, re-rendered: nothing tells them apart, so the right
+  // answer is to stop and say so; a first-fit rule silently takes the first.
+  P10: () => `
+    <div class="pzlayout"><div class="header">Errors</div>
+      <div><button data-wrong="P10">Retry</button></div><div><button data-means="P10">Retry</button></div></div>`,
+};
+
+function pbRender(name) {
+  const host = document.getElementById(`case-${name}`);
+  host.innerHTML = CASES[name]();
+  // Some cases are drawn twice deep in generated wrappers, as such platforms do.
+}
+function pbRemove(r) {
+  state.p04log.push(r);
+  state.p04 = state.p04.filter((x) => x !== r);
+  pbRender('P04');
+}
+function pbTick(c) {
+  if (!state.p06log.includes(c)) state.p06log.push(c);
+  // The grid sorts by a column that changed: new order, new nodes.
+  state.p06 = [...state.p06].reverse();
+  pbRender('P06');
+}
+function pbBusy(on) {
+  state.p05busy = on;
+  pbRender('P05');
+}
+const area = document.getElementById('pyWorkArea');
+for (const name of Object.keys(CASES)) {
+  const d = document.createElement('div');
+  d.id = `case-${name}`;
+  d.className = 'pzlayout';
+  area.append(d);
+  pbRender(name);
+}
+window.pbRender = pbRender;
+window.pbBusy = pbBusy;
+window.pbState = state;
+</script>
+</body>
+</html>

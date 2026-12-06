@@ -44,7 +44,7 @@ export interface Identity {
 /** How a replay found the element: tracking (found), with the score and the margin over the next. */
 export interface ReplayResult {
   ref: string;
-  strategy: Strategy['kind'] | 'scored';
+  strategy: Strategy['kind'] | 'scored' | 'exact';
   state: 'tracking';
   score?: number;
   margin?: number;
@@ -256,6 +256,20 @@ export function replay(snap: Snapshot, id: Identity): ReplayResult {
       if (hits.length === 1) return { ref: hits[0].ref, strategy: st.kind, state: 'tracking' };
     }
   } else {
+    // A single exact match wins outright (Dan, 2026-12-06 12:24, locked): the same role, tag, name,
+    // text, ids, place in the tree and row, and only one such node.
+    const exact = snap.nodes.filter(
+      (n) =>
+        n.role === f.role &&
+        n.tag === f.tag &&
+        n.name === f.name &&
+        n.text.slice(0, 80) === f.text &&
+        Object.entries(f.ids).every(([a, v]) => n.el.getAttribute(a) === v) &&
+        structuralPath(n) === f.structure &&
+        (!f.context || contextOf(snap, n) === f.context) &&
+        !(f.visible && n.level === 'hidden'),
+    );
+    if (exact.length === 1) return { ref: exact[0].ref, strategy: 'exact', state: 'tracking' };
     const ranked = snap.nodes
       .filter((n) => n.tag !== 'html' && n.tag !== 'body' && n.tag !== 'head' && identifies(f, n, snap))
       .map((n) => ({ n, s: scoreNode(snap, f, n) }))

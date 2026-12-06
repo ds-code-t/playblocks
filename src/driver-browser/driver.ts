@@ -1,4 +1,5 @@
 // Playwright browser driver. Human-tier actions use real mouse and keyboard input.
+import { inflateSync } from 'node:zlib';
 import type { ElementHandle, Frame, Page } from '@playwright/test';
 import {
   type Action,
@@ -11,13 +12,36 @@ import {
 } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
 import { exposeClosedRoots } from './closed.ts';
+import { publishRefs, refOf } from './refs.ts';
+import {
+  captureDomSnapshot,
+  type DomSnapResult,
+  averagePng,
+  hoverRulesOf,
+  imageColourOf,
+  prereads,
+  serializeDomSnapshot,
+  topAndFocus,
+  useParser,
+} from './domsnap.ts';
 import {
   type NestedFrame,
   type Recipe,
   RECIPES,
   type RevealAction,
   type SnapshotFile,
+  parseMarkup,
 } from '../snapshot/index.ts';
+
+useParser(parseMarkup);
+
+/** The snapshot's base (open item 3): which reader built the tree, and why. */
+export interface BaseChoice {
+  base: 'domsnapshot' | 'walker';
+  why: string;
+  /** DOM nodes on the page, as DevTools counts them (when it was asked). */
+  nodes?: number;
+}
 
 const REFS = 'playblocks.refs';
 
@@ -36,6 +60,10 @@ export class BrowserDriver implements Driver {
   readonly kind = 'browser' as const;
   readonly page: Page;
   #frames = new Map<string, Frame>();
+  /** Ref to DevTools' backend node id, when the last capture was built from DOMSnapshot. */
+  #backend?: Map<string, number>;
+  /** How the last snapshot was built. */
+  lastBase?: BaseChoice;
   timeout: number;
 
   constructor(page: Page, opts: { timeout?: number } = {}) {
@@ -44,6 +72,284 @@ export class BrowserDriver implements Driver {
   }
 
   async snapshot(recipe: Recipe = RECIPES.step): Promise<SnapshotFile> {
+    const choice = await this.pickBase(recipe);
+    this.lastBase = choice;
+    if (choice.base === 'domsnapshot') {
+      try {
+        return await this.#fromDomSnapshot(recipe, choice);
+      } catch (e) {
+        // DOMSnapshot is experimental in the protocol: a failed call falls back to the walker, and says so.
+        this.lastBase = {
+          base: 'walker',
+          why: `DOMSnapshot failed (${(e as Error).message.split('\n')[0]})`,
+        };
+      }
+    }
+    return this.#fromWalker(recipe);
+  }
+
+  /**
+   * DevTools' DOMSnapshot on ordinary pages, the viewport walker on huge ones (Dan, 2026-12-06
+   * 12:24, locked). The recipe's `base` can pin either; `huge` is the cut (DOM nodes, as DevTools'
+   * own counter says, read from outside). Browsers without DevTools (Firefox, WebKit) use the walker.
+   */
+  async pickBase(recipe: Recipe): Promise<BaseChoice> {
+    const want = recipe.base ?? 'auto';
+    if (want === 'walker') return { base: 'walker', why: 'the recipe asks for the walker' };
+    let cdp: import('@playwright/test').CDPSession;
+    try {
+      cdp = await this.page.context().newCDPSession(this.page);
+    } catch {
+      return { base: 'walker', why: 'no DevTools in this browser' };
+    }
+    try {
+      if (want === 'domsnapshot') return { base: 'domsnapshot', why: 'the recipe asks for DOMSnapshot' };
+      await cdp.send('Performance.enable');
+      const { metrics } = (await cdp.send('Performance.getMetrics')) as {
+        metrics: { name: string; value: number }[];
+      };
+      await cdp.send('Performance.disable').catch(() => {});
+      const nodes = metrics.find((m) => m.name === 'Nodes')?.value ?? 0;
+      const huge = recipe.huge ?? HUGE_NODES;
+      return nodes > huge
+        ? { base: 'walker', why: `huge page (${nodes} DOM nodes, over ${huge})`, nodes }
+        : { base: 'domsnapshot', why: `ordinary page (${nodes} DOM nodes)`, nodes };
+    } catch {
+      return { base: 'walker', why: 'DevTools could not count the page' };
+    } finally {
+      await cdp.detach().catch(() => {});
+    }
+  }
+
+  /** The snapshot built from DevTools' DOMSnapshot, read from outside the page. */
+  async #fromDomSnapshot(recipe: Recipe, choice: BaseChoice): Promise<SnapshotFile> {
+    const page = this.page;
+    const main = page.mainFrame();
+    const t0 = performance.now();
+    const cdp = await page.context().newCDPSession(page);
+    let r: DomSnapResult;
+    const backend = new Map<string, number>();
+    const frames: NestedFrame[] = [];
+    let screenshot: string | undefined;
+    let picMs = 0;
+    let named: Record<string, string> = {};
+    let axMs = 0;
+    let oopCount = 0;
+    try {
+      const vp = page.viewportSize() ??
+        ((await main.evaluate(() => ({ width: innerWidth, height: innerHeight })).catch(() => undefined)) as
+          | { width: number; height: number }
+          | undefined) ?? { width: 1280, height: 720 };
+      const reply = await captureDomSnapshot(cdp);
+      const { top, focused } = await topAndFocus(cdp);
+      const hoverRules = await hoverRulesOf(cdp).catch(() => []);
+      const pre = prereads(reply);
+      // Textareas' live values (DOMSnapshot leaves them out), read through DevTools.
+      const values = new Map<number, string>();
+      for (const id of pre.textareas.slice(0, 200)) {
+        try {
+          const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: id });
+          const got = (await cdp.send('Runtime.callFunctionOn', {
+            objectId: object.objectId!,
+            returnByValue: true,
+            functionDeclaration: 'function () { return String(this.value).slice(0, 500); }',
+          })) as { result: { value?: string } };
+          if (typeof got.result.value === 'string') values.set(id, got.result.value);
+        } catch {
+          // Gone: the markup's text stands.
+        }
+      }
+      // Background images behind text: the average colour of what DevTools paints there (W22),
+      // pictured from outside at 8 by 8, within a short budget. Off screen: not known.
+      const imageBg = new Map<number, string>();
+      const imgAt = performance.now();
+      for (const im of pre.images) {
+        if (performance.now() - imgAt > 300) break;
+        const b = im.box;
+        if (b.w < 1 || b.h < 1 || b.x + b.w <= 0 || b.y + b.h <= 0 || b.x >= vp.width || b.y >= vp.height) {
+          const known = imageColourOf(im.css, inflateSync);
+          if (known) imageBg.set(im.backend, known);
+          continue;
+        }
+        try {
+          const shot = (await cdp.send('Page.captureScreenshot', {
+            format: 'png',
+            clip: {
+              x: Math.max(0, b.x),
+              y: Math.max(0, b.y),
+              width: b.w,
+              height: b.h,
+              scale: 8 / Math.max(b.w, b.h),
+            },
+            captureBeyondViewport: false,
+          })) as { data: string };
+          const avg = averagePng(Buffer.from(shot.data, 'base64'), inflateSync);
+          if (avg) imageBg.set(im.backend, avg);
+        } catch {
+          // Not readable: the colour under the image stands.
+        }
+      }
+      r = serializeDomSnapshot(reply, {
+        maxHits: recipe.hits,
+        closedRoots: recipe.closedRoots,
+        viewport: vp,
+        topLayer: top,
+        focused,
+        hoverRules,
+        values,
+        imageBg,
+      });
+      for (const [k, v] of r.backend) backend.set(k, v);
+      frames.push(...r.frames);
+      // Canvas text the page drew (steps/canvastext.ts keeps notes in the page; read per canvas).
+      const canvasMarks = new Map<string, string>();
+      for (const c of r.canvases.slice(0, 20)) {
+        try {
+          const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: c.backend });
+          const got = (await cdp.send('Runtime.callFunctionOn', {
+            objectId: object.objectId!,
+            returnByValue: true,
+            functionDeclaration: `function () {
+              const m = this.ownerDocument.defaultView[Symbol.for('playblocks.canvas')];
+              return { notes: (m && m.get(this)) || [], w: this.width, h: this.height };
+            }`,
+          })) as {
+            result: {
+              value?: {
+                notes: { text: string; x: number; y: number; w: number; h: number }[];
+                w: number;
+                h: number;
+              };
+            };
+          };
+          const v = got.result.value;
+          if (!v?.notes.length) continue;
+          const sx = v.w ? c.box.w / v.w : 1;
+          const sy = v.h ? c.box.h / v.h : 1;
+          canvasMarks.set(
+            c.ref,
+            v.notes
+              .map(
+                (t, i) =>
+                  `<pb-canvas-text data-pb-id="${c.ref}c${i}" data-pb-canvas="${c.ref}" data-pb-box="${r1(c.box.x + t.x * sx)},${r1(c.box.y + t.y * sy)},${r1(t.w * sx)},${r1(t.h * sy)}">${escText(t.text)}</pb-canvas-text>`,
+              )
+              .join(''),
+          );
+        } catch {
+          // A canvas that went away.
+        }
+      }
+      r.html = r.html.replace(/\u0002([^\u0002]+)\u0002/g, (_m, ref: string) => canvasMarks.get(ref) ?? '');
+      // Controls the markup gives no name: Chromium's accessibility tree, per candidate (C8).
+      const axAt = performance.now();
+      if (recipe.axNames && r.noName.length) {
+        named = await axNamesBy(cdp, r.noName, async (ref) => {
+          const id = r.backend.get(ref);
+          if (id === undefined) return undefined;
+          const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: id });
+          return object.objectId;
+        }).catch(() => ({}));
+      }
+      axMs = Math.round(performance.now() - axAt);
+    } finally {
+      await cdp.detach().catch(() => {});
+    }
+    let html = withNames(r.html, named);
+    let nodes = r.count;
+    // Out-of-process frames: their own DevTools session, the same reader, laid in by their box.
+    this.#frames = new Map([['', main]]);
+    let k = frames.length + 1;
+    for (const frame of page.frames()) {
+      if (frame === main || frame.isDetached()) continue;
+      let fcdp: import('@playwright/test').CDPSession;
+      try {
+        fcdp = await page.context().newCDPSession(frame);
+      } catch {
+        continue; // Same process: already in the reply.
+      }
+      try {
+        const box = await (await frame.frameElement()).boundingBox();
+        if (!box) continue;
+        const owner = r.outOfProcess.find(
+          (o) =>
+            Math.abs(o.box.x - box.x) < 2 &&
+            Math.abs(o.box.y - box.y) < 2 &&
+            Math.abs(o.box.w - box.width) < 2,
+        );
+        if (!owner) continue;
+        const prefix = `f${k++}`;
+        const reply = await captureDomSnapshot(fcdp);
+        const sub = serializeDomSnapshot(reply, {
+          maxHits: 500,
+          closedRoots: recipe.closedRoots,
+          viewport: { width: box.width, height: box.height },
+          prefix,
+          offset: { x: box.x, y: box.y },
+        });
+        for (const [ref, v] of sub.backend) backend.set(ref, v);
+        this.#frames.set(prefix, frame);
+        nodes += sub.count;
+        oopCount++;
+        frames.push({ prefix, ref: owner.ref, offset: { x: box.x, y: box.y }, scale: 1 }, ...sub.frames);
+        const marker = new RegExp(`(<iframe\\b[^>]*data-pb-frame="${owner.ref}"[^>]*>)`);
+        html = html.replace(
+          marker,
+          (m) => `${m}${frameMarkup(sub.html.replace(/\u0002[^\u0002]+\u0002/g, ''))}`,
+        );
+      } catch {
+        // A frame that navigated or closed during capture is skipped.
+      } finally {
+        await fcdp.detach().catch(() => {});
+      }
+    }
+    this.#backend = backend;
+    if (recipe.picture) {
+      const t = performance.now();
+      screenshot = await page
+        .screenshot({ scale: 'css', type: 'jpeg', quality: 70, timeout: 3000, caret: 'initial' })
+        .then((b) => `data:image/jpeg;base64,${b.toString('base64')}`)
+        .catch(() => undefined);
+      picMs = Math.round(performance.now() - t);
+    }
+    return {
+      v: 1,
+      kind: 'browser',
+      viewport: r.viewport,
+      html,
+      ...(screenshot ? { screenshot } : {}),
+      meta: { url: r.url || page.url(), title: r.title, capturedAt: new Date().toISOString() },
+      frame: { scroll: r.scroll, scale: await this.#dpr(), treeAt: Date.now() },
+      sources: [
+        {
+          name: 'domsnapshot',
+          ms: Math.round(performance.now() - t0),
+          nodes,
+          note: `base: ${choice.why}${oopCount ? `; ${oopCount} out-of-process frame(s) read in their own session` : ''}`,
+          ...(r.skippedHits ? { cut: 'maxNodes' as const, limit: recipe.hits } : {}),
+        },
+        ...(screenshot ? [{ name: 'pixels', ms: picMs, nodes: 0, note: `recipe ${recipe.name}` }] : []),
+        ...(recipe.axNames && r.noName.length
+          ? [
+              {
+                name: 'ax-browser',
+                ms: axMs,
+                nodes: Object.keys(named).length,
+                note: `${r.noName.length} unnamed controls asked`,
+              },
+            ]
+          : []),
+      ],
+      ...(frames.length ? { frames } : {}),
+    };
+  }
+
+  async #dpr(): Promise<number> {
+    return (await this.page.evaluate(() => window.devicePixelRatio).catch(() => 1)) || 1;
+  }
+
+  /** The in-page walker (src/driver/capture.ts): huge pages, and browsers without DevTools. */
+  async #fromWalker(recipe: Recipe): Promise<SnapshotFile> {
+    this.#backend = undefined;
     const page = this.page;
     const main = page.mainFrame();
     this.#frames = new Map([['', main]]);
@@ -128,6 +434,7 @@ export class BrowserDriver implements Driver {
           name: 'dom',
           ms: Math.round(performance.now() - t0),
           nodes,
+          ...(this.lastBase ? { note: `base: walker, ${this.lastBase.why}` } : {}),
           ...(skipped
             ? {
                 cut: 'maxNodes' as const,
@@ -176,6 +483,7 @@ export class BrowserDriver implements Driver {
 
   /** The live element for a ref from the latest snapshot. */
   async handle(ref: string): Promise<ElementHandle<Element>> {
+    if (this.#backend) return this.#handleByBackend(ref);
     const m = /^(f\d+)?n\d+$/.exec(ref);
     const frame = this.#frames.get(m?.[1] ?? '');
     if (!m || !frame)
@@ -192,6 +500,74 @@ export class BrowserDriver implements Driver {
     const el = h?.asElement();
     if (!el) throw new PbError('E_STALE_REF', `element ${ref} is gone`, { fix: 'take a new snapshot' });
     return el as ElementHandle<Element>;
+  }
+
+  /**
+   * The live element for a ref of a DOMSnapshot capture: DevTools resolves its backend id, the
+   * element is held in its own window's ref map (as the walker holds them), and read back from
+   * whichever frame has it. Only when an action needs it.
+   */
+  async #handleByBackend(ref: string): Promise<ElementHandle<Element>> {
+    const id = this.#backend?.get(ref);
+    if (id === undefined)
+      throw new PbError('E_STALE_REF', `unknown ref "${ref}"`, { fix: 'take a new snapshot' });
+    const m = /^(f\d+)?n\d+$/.exec(ref);
+    const own = m?.[1] ? this.#frames.get(m[1]) : undefined;
+    const cdp = await this.page
+      .context()
+      .newCDPSession(own && own !== this.page.mainFrame() ? own : this.page);
+    try {
+      const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: id });
+      if (!object.objectId) throw new Error('gone');
+      await cdp.send('Runtime.callFunctionOn', {
+        objectId: object.objectId,
+        functionDeclaration: `function (ref, key) {
+          const w = this.ownerDocument.defaultView;
+          const k = Symbol.for(key);
+          if (!w[k]) Object.defineProperty(w, k, { value: { byRef: new Map(), byEl: new WeakMap() }, configurable: true });
+          w[k].byRef.set(ref, this);
+          w[k].byEl.set(this, ref);
+        }`,
+        arguments: [{ value: ref }, { value: REFS }],
+      });
+    } catch {
+      throw new PbError('E_STALE_REF', `element ${ref} is gone`, { fix: 'take a new snapshot' });
+    } finally {
+      await cdp.detach().catch(() => {});
+    }
+    for (const frame of own ? [own] : this.page.frames()) {
+      const h = await frame
+        .evaluateHandle(
+          ([r, key]) => {
+            const el = (window as any)[Symbol.for(key)]?.byRef.get(r) as Element | undefined;
+            return el?.isConnected ? el : null;
+          },
+          [ref, REFS] as const,
+        )
+        .catch(() => null);
+      const el = h?.asElement();
+      if (el) return el as ElementHandle<Element>;
+    }
+    throw new PbError('E_STALE_REF', `element ${ref} is gone`, { fix: 'take a new snapshot' });
+  }
+
+  /**
+   * The ref the last snapshot gave the element a handle points at: from the page's ref map after a
+   * walker capture, or by its path through DevTools after a DOMSnapshot one (nothing written).
+   */
+  async refOf(handle: ElementHandle): Promise<string | undefined> {
+    if (this.#backend) return refOf(this.page, handle, this.#backend).catch(() => undefined);
+    return handle
+      .evaluate((e, key) => (window as any)[Symbol.for(key)]?.byEl.get(e) as string | undefined, REFS)
+      .catch(() => undefined);
+  }
+
+  /**
+   * Hand the last DOMSnapshot capture's refs to the page, for the Workbench's in-page tools (the
+   * overlay, pointing, recording), as a walker capture leaves them. Workbench and agents only.
+   */
+  async publishRefs(): Promise<number> {
+    return this.#backend ? publishRefs(this.page, this.#backend) : 0;
   }
 
   async act(ref: string, a: Action): Promise<void> {
@@ -411,6 +787,52 @@ export function browserKey(chord: string): string {
 }
 
 const escAttr = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+/** DOM nodes over which a page counts as huge: the walker reads it (viewport first) instead. */
+export const HUGE_NODES = 30_000;
+
+const r1 = (x: number) => Math.round(x * 10) / 10;
+const escText = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Lay names from the accessibility tree onto the markup, marked with their source. */
+function withNames(html: string, named: Record<string, string>): string {
+  for (const [ref, name] of Object.entries(named))
+    html = html.replace(
+      new RegExp(`(<[a-z][\\w-]*\\s+data-pb-id="${ref}")`),
+      `$1 aria-label="${escAttr(name)}" data-pb-from="name=ax-browser" data-pb-claims="${escAttr(
+        JSON.stringify({
+          name: [
+            { s: 'dom', v: '' },
+            { s: 'ax-browser', v: name },
+          ],
+        }),
+      )}"`,
+    );
+  return html;
+}
+
+/** Accessibility names for refs, each resolved to a DevTools object by the caller. */
+async function axNamesBy(
+  cdp: import('@playwright/test').CDPSession,
+  refs: string[],
+  resolve: (ref: string) => Promise<string | undefined>,
+): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const ref of refs) {
+    const id = await resolve(ref).catch(() => undefined);
+    if (!id) continue;
+    const ax = (await cdp.send('Accessibility.getPartialAXTree', {
+      objectId: id,
+      fetchRelatives: false,
+    })) as {
+      nodes?: { ignored?: boolean; name?: { value?: unknown } }[];
+    };
+    const name = ax.nodes?.find((n) => !n.ignored)?.name?.value;
+    if (typeof name === 'string' && name.trim()) out[ref] = name.trim().slice(0, 200);
+    await cdp.send('Runtime.releaseObject', { objectId: id }).catch(() => {});
+  }
+  return out;
+}
 
 /** Names Chromium's accessibility tree computes for these refs (Chromium only; others: none). */
 async function axNames(

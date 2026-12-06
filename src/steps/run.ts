@@ -63,6 +63,8 @@ import {
   namePattern,
   normalizeText,
   textMatches,
+  chooseAgain,
+  type Signature,
 } from '../describe/index.ts';
 import { networkRootCause } from '../config/index.ts';
 import { recordEvent } from '../records/index.ts';
@@ -723,14 +725,8 @@ async function nodeOf(
     const { pageCapture } = await import('./capture.ts');
     const cap = await pageCapture(page);
     const snap = new Snapshot(cap.file);
-    const ref = await el.evaluate(
-      (e) =>
-        (window as unknown as Record<symbol, { byEl: WeakMap<Element, string> }>)[
-          Symbol.for('playblocks.refs')
-        ]?.byEl.get(e),
-      undefined,
-      { timeout: 500 },
-    );
+    const handle = await el.elementHandle({ timeout: 500 });
+    const ref = handle ? await cap.driver.refOf(handle) : undefined;
     return ref && snap.byRef.has(ref) ? { snap, node: snap.node(ref), driver: cap.driver } : undefined;
   } catch {
     return undefined;
@@ -1601,13 +1597,14 @@ const INPUT_VERBS = new Set([
 
 /**
  * "every" over a page that changes as it goes (Dan, voice, 2026-12-05 22:35 to 22:40, locked).
- * The set is picked once, in page order; each element is marked and keeps a signature (the nearest
- * ID up to the set's container, its text, tag, name, label and link). Before each action the marked
- * element is used if it is still there. When the page redrew it, the elements now matching are
- * matched to the ones still to do as a group: an ID decides; else the best unique score; else, when
- * the count says the done ones went away and as many are left as are still to do, page order. When
- * the clues do not settle which is which, the step stops and says so rather than guess. An element
- * gone before its turn is skipped with a note.
+ * The set is picked once, in page order; each element is held and keeps a signature (the nearest
+ * ID up to the set's container, its text, tag, role, name, label, link, test id and the text of
+ * its row or card). Before each action the held element is used if it is still there. When the
+ * page redrew it, it is found again by scoring (Dan, 2026-12-06 12:24, locked; describe/refind.ts):
+ * every element matching now that was not acted on is scored, the only exact match wins outright,
+ * otherwise one is taken only when it clearly beats the runner-up. Identical lookalikes are settled
+ * by the count alone (as many left as still to do). With no clear winner the step stops and says
+ * so. An element gone before its turn is skipped with a note.
  */
 async function actOnEach(
   loc: Locator,
@@ -1617,30 +1614,51 @@ async function actOnEach(
 ): Promise<void> {
   // Nothing is written into the page (Dan, 2026-12-06 01:37, locked): each element is held by a
   // handle (DevTools keeps it; the page cannot see it) and by its signature for when it is redrawn.
-  type Sig = { id: string; text: string; tag: string; name: string; label: string; href: string };
-  const sign = (els: Element[]): Sig[] => {
+  const sign = (els: Element[]): Signature[] => {
     // The set's container: the nearest common ancestor; IDs count only inside it.
     let box: Element | null = els[0]?.parentElement ?? null;
     while (box && !els.every((e) => box!.contains(e))) box = box.parentElement;
-    return els.map((el) => {
+    const clip = (t: string | null | undefined, n = 200) => (t ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+    return els.map((el, index) => {
       let id = '';
       for (let a: Element | null = el; a && a !== box; a = a.parentElement)
         if (a.id) {
           id = a.id;
           break;
         }
+      const text = clip(el.textContent);
+      // Its item: a row or card, else the highest wrapper that still holds no other match (the
+      // group and item rules), whose words say which of the lookalikes it is.
+      let item: Element | null = el.closest(
+        'tr, li, article, [role="row"], [role="listitem"], [role="option"], [role="treeitem"]',
+      );
+      if (!item || item === el) {
+        item = el;
+        for (let p = el.parentElement; p && p !== box; p = p.parentElement) {
+          const up = p;
+          if (els.some((o) => o !== el && up.contains(o))) break;
+          item = up;
+        }
+      }
+      const around = item && item !== el ? clip(item.textContent, 400) : '';
       return {
         id,
-        text: (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 200),
+        text,
         tag: el.tagName,
         name: el.getAttribute('name') ?? '',
         label: el.getAttribute('aria-label') ?? '',
         href: el.getAttribute('href') ?? '',
+        role: el.getAttribute('role') ?? '',
+        testid: el.getAttribute('data-testid') ?? el.getAttribute('data-test') ?? '',
+        placeholder: el.getAttribute('placeholder') ?? '',
+        type: el.getAttribute('type') ?? '',
+        context: around ? clip(text ? around.replace(text, ' ') : around, 120) : '',
+        index,
       };
     });
   };
   const handles = await loc.elementHandles();
-  const sigs = (await loc.evaluateAll(sign)) as Sig[];
+  const sigs = (await loc.evaluateAll(sign)) as Signature[];
   const done = new Set<number>();
   for (let i = 0; i < n; i++) {
     const h = handles[i];
@@ -1655,7 +1673,7 @@ async function actOnEach(
       await act(loc.nth(at));
       continue;
     }
-    // Redrawn or gone: match what matches now (and was not acted on) to the ones still to do.
+    // Redrawn or gone: score what matches now (and was not acted on) against its signature.
     const nowEls = await loc.elementHandles();
     const isDone = await Promise.all(
       nowEls.map(async (e) => {
@@ -1665,38 +1683,26 @@ async function actOnEach(
       }),
     );
     const free = isDone.flatMap((d, k) => (d ? [] : [k]));
-    const now = ((await loc.evaluateAll(sign)) as Sig[]).filter((_, k) => !isDone[k]);
-    const want = sigs[i];
-    const todo = n - i;
-    let pickAt: number | undefined;
-    const byId = want.id ? now.flatMap((x, k) => (x.id === want.id ? [k] : [])) : [];
-    if (byId.length === 1) pickAt = byId[0];
-    else if (!want.id || !now.some((x) => x.id)) {
-      const score = (x: Sig) =>
-        (x.text === want.text ? 3 : 0) +
-        (x.tag === want.tag ? 1 : 0) +
-        (x.name && x.name === want.name ? 2 : 0) +
-        (x.label && x.label === want.label ? 2 : 0) +
-        (x.href && x.href === want.href ? 2 : 0);
-      const scored = now.map((x, k) => ({ k, s: score(x) })).sort((a, b) => b.s - a.s);
-      if (scored.length && scored[0].s >= 3 && (scored.length === 1 || scored[0].s > scored[1].s))
-        pickAt = scored[0].k;
-      // The count as a clue: as many left as still to do, and alike: the done ones went away.
-      else if (now.length === todo && todo > 0) pickAt = 0;
-      else if (now.length && now.length !== todo)
-        throw new PbError(
-          'E_STATE',
-          `every: the page changed and the element ${i + 1} of ${n} cannot be told apart from the others (${now.length} match now, ${todo} still to do)`,
-          {
-            fix: 'give the items something to tell them apart, or: repeat: <action> the first ..., until none is left',
-          },
-        );
-    }
-    if (pickAt === undefined) {
+    const now = ((await loc.evaluateAll(sign)) as Signature[]).filter((_, k) => !isDone[k]);
+    const choice = chooseAgain(sigs[i], now, { todo: n - i });
+    if (choice.how === 'ambiguous')
+      throw new PbError(
+        'E_STATE',
+        `every: the page changed and the element ${i + 1} of ${n} cannot be told apart: ${choice.why}`,
+        {
+          fix: 'give the items something to tell them apart, or: repeat: <action> the first ..., until none is left',
+        },
+      );
+    if (choice.pick === undefined) {
       recordEvent({ type: 'log', level: 'warn', msg: `every: element ${i + 1} of ${n} is gone; skipped` });
       continue;
     }
-    const k = free[pickAt];
+    recordEvent({
+      type: 'log',
+      level: 'info',
+      msg: `every: element ${i + 1} of ${n} found again (${choice.how}: ${choice.why})`,
+    });
+    const k = free[choice.pick];
     handles[i] = nowEls[k];
     done.add(i);
     await act(loc.nth(k));

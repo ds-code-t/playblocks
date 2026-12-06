@@ -316,28 +316,74 @@ export function engineSource(): string {
   // shown operand cost seconds, and a step resolves its locator several times).
   // Pins (Grok's Casita retest, 2026-12-06): on a page where finding an element is slow, a step
   // finds it once and holds it for the rest of the step. "pinSet" is chained on the found element
-  // and keeps it; "pin" gives it back, or, if the page replaced it, the element now at the same place
-  // with the same tag. Held in this frame's isolated world, never written into the page.
+  // and keeps it with its signature; "pin" gives it back, or, if the page replaced it, finds it
+  // again by scoring (Dan, 2026-12-06 12:24, locked: never the first fit): every element of the
+  // same tag is scored on its id, text, name, label, link, test id, row text and place; the only
+  // exact match wins, otherwise one wins only by a clear lead. No clear winner: nothing is
+  // returned, and the step fails as not found rather than act on the wrong element.
+  // Held in this frame's isolated world, never written into the page.
   const PINS = new Map();
+  function sigOf(el) {
+    const clip = (t, n) => (t || '').replace(/s+/g, ' ').trim().slice(0, n || 200);
+    const item = el.closest('tr, li, article, [role="row"], [role="listitem"], [role="option"]');
+    const text = clip(el.textContent);
+    const around = item && item !== el ? clip(item.textContent, 400) : '';
+    return {
+      id: el.id || '', text, tag: el.tagName,
+      name: el.getAttribute('name') || '', label: el.getAttribute('aria-label') || '',
+      href: el.getAttribute('href') || '', testid: el.getAttribute('data-testid') || '',
+      context: around ? clip(text ? around.replace(text, ' ') : around, 120) : '',
+    };
+  }
   function pinSet(el, id) {
     const path = [];
     let e = el;
     for (; e.parentNode && e.parentNode.nodeType === 1; e = e.parentNode) path.unshift([...e.parentNode.children].indexOf(e));
-    PINS.set(id, { el, tag: el.tagName, path, top: e });
+    PINS.set(id, { el, tag: el.tagName, path, top: e, sig: sigOf(el) });
     if (PINS.size > 500) PINS.delete(PINS.keys().next().value);
   }
   function within(root, el) {
     for (let e = el; e; e = e.parentNode || e.host) if (e === root) return true;
     return false;
   }
+  function refind(p) {
+    const top = p.top && p.top.isConnected ? p.top : document.documentElement;
+    let atPath = top;
+    for (const i of p.path) atPath = atPath ? atPath.children[i] : null;
+    const cands = [...top.getElementsByTagName(p.tag)].slice(0, 20000);
+    const want = p.sig;
+    const sigs = cands.map(sigOf);
+    const keys = ['id', 'text', 'tag', 'name', 'label', 'href', 'testid', 'context'];
+    const exact = sigs.flatMap((s, k) => (keys.every((f) => s[f] === want[f]) ? [k] : []));
+    if (exact.length === 1) return cands[exact[0]];
+    const idHolders = want.id ? sigs.filter((s) => s.id === want.id).length : 0;
+    const score = (s, k) => {
+      let v = 0;
+      if (want.id && s.id === want.id && idHolders === 1) v += 5;
+      else if (want.id && s.id && s.id !== want.id && idHolders > 0) v -= 2;
+      if (want.testid && s.testid === want.testid) v += 2;
+      v += s.text === want.text ? (want.text ? 3 : 0.5) : 0;
+      if (want.name && s.name === want.name) v += 2;
+      if (want.label && s.label === want.label) v += 2;
+      if (want.href && s.href === want.href) v += 2;
+      if (want.context && s.context === want.context) v += 3;
+      if (cands[k] === atPath) v += 1;
+      return v;
+    };
+    const ranked = sigs.map((s, k) => ({ k, v: score(s, k) })).sort((a, b) => b.v - a.v);
+    const best = ranked[0];
+    const next = ranked[1];
+    if (!best || best.v < 3) return null;
+    if (next && best.v - next.v < 1.5) return null;
+    return cands[best.k];
+  }
   function pinGet(root, id) {
     const p = PINS.get(id);
     if (!p) return [];
     let el = p.el;
     if (!el.isConnected) {
-      let e = p.top && p.top.isConnected ? p.top : null;
-      for (const i of p.path) e = e ? e.children[i] : null;
-      if (!e || e.tagName !== p.tag) return [];
+      const e = refind(p);
+      if (!e) return [];
       el = e;
       p.el = e;
     }

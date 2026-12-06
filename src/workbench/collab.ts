@@ -428,14 +428,14 @@ export class Collab extends EventEmitter {
       // A new document (not a pushState or hash change, which do not fire it).
       this.#gen.set(page, 1);
       page.on('domcontentloaded', () => this.#gen.set(page, (this.#gen.get(page) ?? 0) + 1));
-      page.on(
-        'load',
-        () =>
-          void this.reanchor(s)
-            .catch(() => {})
-            .then(() => this.push(s))
-            .catch(() => {}),
-      );
+      page.on('load', () => {
+        const p = this.reanchor(s)
+          .catch(() => {})
+          .then(() => this.push(s))
+          .catch(() => {});
+        this.#settling.set(page, p);
+        void p;
+      });
     }
     if (this.overlayOpen)
       await page
@@ -782,7 +782,11 @@ export class Collab extends EventEmitter {
   }
 
   /** Whether each placement can be seen, why not, and what it overlaps (from the page). */
+  /** A reload's re-anchoring under way, per page: a report waits for it to land. */
+  #settling = new WeakMap<object, Promise<void>>();
+
   async report(s: Session): Promise<Record<string, Record<string, unknown>>> {
+    if (s.page) await this.#settling.get(s.page);
     if (!s.page || !this.attached.has(s.page)) return {};
     const list = (await s.page
       .evaluate(() => (window as any).__pbOverlay?.report?.() ?? [])

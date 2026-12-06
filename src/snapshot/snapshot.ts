@@ -29,6 +29,11 @@ import {
 // Loaded on first use: importing PlayBlocks stays light (round 10, R10-4).
 const linkedom = lazyModule<typeof Linkedom>('linkedom');
 
+/** The snapshot engine's DOM parser, for drivers that match selectors on captured markup. */
+export function parseMarkup(html: string): Document {
+  return linkedom.parseHTML(html).document as unknown as Document;
+}
+
 /** Provenance written by the merge engine (C3) and cut marks written by drivers. */
 function provenance(n: SNode, el: Element): void {
   const src = el.getAttribute(ATTR.src);

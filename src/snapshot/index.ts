@@ -117,3 +117,4 @@ export {
   type StructureFindings,
   trustedAttributes,
 } from './structure.ts';
+export { parseMarkup } from './snapshot.ts';

@@ -20,6 +20,14 @@ export interface Recipe {
    * light), and the record says so. 0: no budget.
    */
   budgetMs?: number;
+  /**
+   * What builds the browser tree (Dan, 2026-12-06 12:24, locked): `auto` (default) reads DevTools'
+   * DOMSnapshot on ordinary pages and the viewport walker on huge ones; `domsnapshot` or `walker`
+   * pins one. Browsers without DevTools always use the walker.
+   */
+  base?: 'auto' | 'domsnapshot' | 'walker';
+  /** DOM nodes over which a page is huge (auto base). Default 30,000. */
+  huge?: number;
 }
 
 /** The lighter recipe a slow page steps down to, in order. */
