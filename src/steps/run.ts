@@ -1086,6 +1086,21 @@ async function runClock(a: StepAction, ctx: RunCtx): Promise<void> {
 /** Where PlayBlocks last left the mouse on each page (for "move the mouse by ..."). */
 const mouseAt = new WeakMap<Page, { x: number; y: number }>();
 
+/** Verbs that give input to an element (an inert one refuses them). */
+const INPUT_VERBS = new Set([
+  'click',
+  'dblclick',
+  'rightclick',
+  'enter',
+  'paste',
+  'overwrite',
+  'clear',
+  'select',
+  'check',
+  'uncheck',
+  'press',
+]);
+
 /** The mouse phrases (Phase 52): press it on an element, release it, move it. */
 async function runMouse(a: StepAction, ctx: RunCtx): Promise<void> {
   const page = ctx.page;
@@ -3238,6 +3253,22 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const loc = await targetOf(a.target!, ctx);
   ctx.prev = loc;
   ctx.acted = loc;
+  // Inert content is seen but takes no input (Dan, 2026-12-05 22:16): say so at once in human mode,
+  // instead of a click waiting out its time-out.
+  if (ctx.mode === 'human' && INPUT_VERBS.has(a.verb) && !('it' in a.target!)) {
+    const inert = await loc
+      .first()
+      .evaluate((el) => !!el.closest('[inert]'), undefined, { timeout: 1000 })
+      .catch(() => false);
+    if (inert)
+      throw new PbError(
+        'E_STATE',
+        `${writeTarget(a.target!)} is visible but not interactive (inert): a person cannot ${a.verb} it`,
+        {
+          fix: 'wait for the page to make it active (an open dialog often makes the rest inert), or close what blocks it',
+        },
+      );
+  }
   // Inside a screen block, the element is checked against (or recorded for) the screen's picture.
   if (inScreen() && !('it' in a.target!)) await screenElement(writeTarget(a.target!), loc);
   const act = async (l: Locator): Promise<unknown> => {
