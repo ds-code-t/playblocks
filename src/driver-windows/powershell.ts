@@ -236,6 +236,27 @@ public static class PbInput {
     SetForegroundWindow(h);
     return GetForegroundWindow() == h;
   }
+  // The fallback when j2's check fails (Dan, 2026-12-06 12:23: j2 is untested over RDP, on a locked
+  // session, with elevated or full-screen windows): the earlier tiers. 1: join the focused window's
+  // input and call; 2: with an Alt tap first; 3: a minimize and restore (it flickers).
+  public static bool FrontTier(IntPtr h, int tier) {
+    if (IsIconic(h)) ShowWindow(h, 9);
+    IntPtr fg = GetForegroundWindow();
+    if (fg == h) return true;
+    uint pid; uint fgThread = GetWindowThreadProcessId(fg, out pid);
+    uint me = GetCurrentThreadId();
+    bool joined = fgThread != 0 && fgThread != me && AttachThreadInput(me, fgThread, true);
+    BringWindowToTop(h); SetForegroundWindow(h);
+    if (joined) AttachThreadInput(me, fgThread, false);
+    if (GetForegroundWindow() == h || tier < 2) return GetForegroundWindow() == h;
+    keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero);
+    SetForegroundWindow(h);
+    System.Threading.Thread.Sleep(50);
+    if (GetForegroundWindow() == h || tier < 3) return GetForegroundWindow() == h;
+    ShowWindow(h, 6); ShowWindow(h, 9); SetForegroundWindow(h);
+    System.Threading.Thread.Sleep(100);
+    return GetForegroundWindow() == h;
+  }
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
   public static string ClassOf(IntPtr h) { var b = new System.Text.StringBuilder(256); GetClassName(h, b, 256); return b.ToString(); }
   // The window that has the keyboard focus inside the window in front (0 when none).
@@ -396,7 +417,9 @@ function Front {
   # One of the program's own popups (an open menu) in front counts: activating the main window would close it.
   if ([PbInput]::PidOf([PbInput]::GetForegroundWindow()) -eq $RootPid) { return }
   # One method, no ladder (item 8, "j2"): own input, the call, a check; a few tries 50 ms apart.
-  for ($i = 0; $i -lt 6; $i++) { if ([PbInput]::Front($RootH)) { return }; Start-Sleep -Milliseconds 50 }
+  for ($i = 0; $i -lt 3; $i++) { if ([PbInput]::Front($RootH)) { return }; Start-Sleep -Milliseconds 50 }
+  # j2's check failed: the earlier tiers, as a fallback (Dan, 2026-12-06 12:23).
+  foreach ($tier in 1, 2, 2, 3) { if ([PbInput]::FrontTier($RootH, $tier)) { return }; Start-Sleep -Milliseconds 50 }
   $fg = [PbInput]::GetForegroundWindow(); $fp = [PbInput]::PidOf($fg)
   throw "Windows did not bring the session's window to the front: $(ProcName $fp) (process $fp, window class $([PbInput]::ClassOf($fg))) has it; click the window once and retry"
 }

@@ -743,8 +743,11 @@ test('a document with children keeps its own text as its value (children after i
 test('the helper script: one front method (j2), a safe main window, a Store app already in front', () => {
   // Item 8, locked 2026-12-06: own zero-distance mouse move, then SetForegroundWindow, then a check.
   assert.match(SCRIPT, /i\.u\.mi\.dwFlags = 0x0001;\s*SendInput\(1, new INPUT\[\] \{ i \}/);
-  assert.doesNotMatch(SCRIPT, /ShowWindow\(h, 6\); ShowWindow\(h, 9\)/);
-  assert.doesNotMatch(SCRIPT, /\$tier/);
+  // The earlier tiers stay only as the fallback when j2's check fails.
+  assert.match(
+    SCRIPT,
+    /foreach \(\$tier in 1, 2, 2, 3\) \{ if \(\[PbInput\]::FrontTier\(\$RootH, \$tier\)\)/,
+  );
   assert.match(SCRIPT, /if \(\[PbInput\]::Front\(\$RootH\)\) \{ return \}/);
   assert.match(SCRIPT, /window class \$\(\[PbInput\]::ClassOf\(\$fg\)\)/);
   assert.match(SCRIPT, /the keyboard focus is in another program/);

@@ -17,6 +17,13 @@ Sections: **Composite**, **Grammar** (step words), **Data** (values, expressions
 | 8 | Reporting | G19: Playwright's own trace stays as the config sets it (a test cannot change it). Confirm. | Confirm |
 | 9 | Project | Publish the dashboard to GitHub Pages (needs your approval and Pages turned on). | Your call |
 | 10 | Agents | Profiles, the upgrade check, the profile-making protocol, variants with their own actions, the verb override cascade with "do the usual", the "depending on" block: agreed in talk, "keep it open, I just want to review it". Lock? | Lock after a short review |
+| 32 | Agents | Logs research Q1: decode JPEG for change scores with a small decoder of our own (8 by 8 block averages only), `jpeg-js`, or store PNG? | Our own small decoder |
+| 33 | Agents | Q2: Playwright attachments for repeated pictures: attach only new ones, or every step as today (shared only inside PlayBlocks' files)? | Only new ones |
+| 34 | Agents | Q3: default log depth for Workbench runs: `normal`, or `deep` kept only on failure? | `deep`, kept on failure |
+| 35 | Agents | Q4: scan passed tests for signals at the end of each attempt, or only on a later scan (off by default)? | Later scan only |
+| 36 | Agents | Q5: starting thresholds (a cell changed at 24 brightness or 36 colour, noise up to 2 cells, big change at 30%), tuned later on Casita? | Yes |
+| 37 | Agents | Q6: first signals version reads PlayBlocks' log and the browser's watch stream; server logs later? | Yes |
+| 38 | Agents | Q7: setting names `logDepth`, `keepDeep`, `signals`, `signalScan`, `visual` (`bigChange`, `keepExact`, `ignore`)? | Keep |
 
 ## 2. Short talks
 
@@ -48,7 +55,6 @@ Sections: **Composite**, **Grammar** (step words), **Data** (values, expressions
 | --- | --- | --- | --- |
 | 25 | Remote | Where exactly to cut the layers for the machine server (investigation, first item of the remote build). | Claude |
 | 26 | Remote | Whether a run-wide map exists in the build today; whether one path selector is used everywhere. | Claude |
-| 27 | Agents | Pickleball research on agent logs and screenshots (`docs/research/agent-logs-and-signals.md`), inspiration only. | Claude, running |
 | 28 | Composite | Grok's round 3 Casita retest (`docs/review/grok-prompt-casita-retest-2-2026-12-06.md`). | Grok, when Casita is back |
 | 29 | Composite | Real OS display scaling at 125% and 150% (G5, G29): needs your permission to sign out on Casita. | Dan, then Grok |
 | 30 | Desktop | Attended: C6 per-node pixel check and C7 desktop events (G32); the Mac backend's first real run; Mac and Linux full regression (G21, G35). | Grok or a Mac |
@@ -56,7 +62,7 @@ Sections: **Composite**, **Grammar** (step words), **Data** (values, expressions
 
 ## Closed
 
-- 1 (2026-12-06 12:21): item 8, the front method "j2", locked and built.
+- 1 (2026-12-06 12:21): item 8, the front method "j2", locked and built, with the earlier tiers as a fallback when its check fails.
 
 ## Locked, to build (not open, listed so nothing is lost)
 
