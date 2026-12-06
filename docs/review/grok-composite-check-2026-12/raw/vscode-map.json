@@ -1,0 +1,68 @@
+{
+ "port": 55454,
+ "pid": 83832,
+ "idCount": 1108,
+ "spaces": [
+  {
+   "id": "screen",
+   "kind": "screen",
+   "toParent": {
+    "s": 1,
+    "dx": 0,
+    "dy": 0
+   }
+  },
+  {
+   "id": "root",
+   "kind": "window",
+   "toParent": {
+    "s": 1,
+    "dx": 352,
+    "dy": 140
+   }
+  },
+  {
+   "id": "w0",
+   "kind": "web",
+   "prefix": "w0",
+   "host": "n13",
+   "toParent": {
+    "s": 1,
+    "dx": 8,
+    "dy": 0
+   }
+  }
+ ],
+ "mapped": {
+  "ref": "w0n7",
+  "role": "application",
+  "name": "",
+  "storedBox": {
+   "x": 8,
+   "y": 0,
+   "w": 1200,
+   "h": 800
+  },
+  "pageBox": {
+   "x": 0,
+   "y": 0,
+   "w": 1200,
+   "h": 800
+  },
+  "space": "w0"
+ },
+ "left": [
+  17240,
+  2,
+  64236,
+  2
+ ],
+ "killed": [
+  17240,
+  64236
+ ],
+ "killFail": "2 kill ESRCH",
+ "closedPid": 83832,
+ "nodeCount": 1111,
+ "wIdCount": 40
+}

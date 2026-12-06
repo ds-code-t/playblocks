@@ -1,0 +1,20 @@
+(node:60648) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+node:fs:740
+  return binding.read(fd, buffer, offset, length, position);
+                 ^
+
+Error: EISDIR: illegal operation on a directory, read
+[90m    at Object.readSync (node:fs:740:18)[39m
+[90m    at tryReadSync (node:fs:417:20)[39m
+[90m    at readFileSync (node:fs:471:19)[39m
+    at Server.<anonymous> [90m(file:///C:/pb/gcc/repo/[39mscripts/visibility-torture.mjs:31:11[90m)[39m
+[90m    at Server.emit (node:events:518:28)[39m
+[90m    at parserOnIncoming (node:_http_server:1153:12)[39m
+[90m    at HTTPParser.parserOnHeadersComplete (node:_http_common:117:17)[39m {
+  errno: [33m-4068[39m,
+  code: [32m'EISDIR'[39m,
+  syscall: [32m'read'[39m
+}
+
+Node.js v22.18.0

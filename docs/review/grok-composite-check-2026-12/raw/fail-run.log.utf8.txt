@@ -1,0 +1,9 @@
+﻿node.exe : (node:59308) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+At C:\pb\gcc\scratch\run-fail.ps1:3 char:1
++ & node C:\pb\gcc\repo\dist\cli\bin.js test > $log 2>&1
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:59308) Wa... env being set.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"ok":false,"op":"test","ms":18854,"err":{"code":"E_ASSERT","msg":"5 failed, 1 passed: explain.spec.ts:33 element under a cover: TimeoutError: locator.click: Timeout 2000ms exceeded.; in \"click the \"Covered\" Button\"; explain.spec.ts:41 element in a closed tab: TimeoutError: locator.click: Timeout 2500ms exceeded.; in \"click the \"Inside tab\" Button, then ensure the \"Inside tab\" Button has text \"nope\"\"; explain.spec.ts:65 typo in a name: TimeoutError: locator.click: Timeout 1500ms exceeded.; Did you mean \"Save\"? Nothing on the page is named \"Savee\".; in \"click the \"Savee\" Button\"; explain.spec.ts:71 cross-origin iframe with a typed value and a password: TimeoutError: locator.click: Timeout 1500ms exceeded.; in \"click the \"Not there\" Button\"; explain.spec.ts:84 failureCopy off keeps nothing: TimeoutError: locator.click: Timeout 800ms exceeded.; in \"click the \"Missing\" Button\"","retry":false,"fix":"full report: C:\\pb\\gcc\\scratch\\fail\\.playblocks\\last-run.json"}}
