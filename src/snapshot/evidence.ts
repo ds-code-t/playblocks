@@ -4,7 +4,7 @@
 // and the Workbench; computed on request, never stored.
 import { ATTR, type Box, type Claim, type Level, type RevealAction } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
-import { baseSource } from './sources.ts';
+import { baseSource, pickSources } from './sources.ts';
 import { spaceOfRef, spacesOf } from './spaces.ts';
 
 export interface Evidence {
@@ -67,8 +67,13 @@ export function evidence(snap: Snapshot, ref: string): Evidence {
     if (n.cut?.includes('hit'))
       unknown.push('whether something covers it: the hit test was cut by the budget');
     else if (a(ATTR.hit) === null) unknown.push('whether something covers it: no hit test here');
-    if (!snap.file.screenshot && !snap.file.sources?.some((r) => r.name === 'pixels'))
-      unknown.push('whether it is drawn: no screenshot in this capture');
+    if (!snap.file.screenshot && !snap.file.sources?.some((r) => r.name === 'pixels')) {
+      // Which source would settle it here, from the source contract (K3).
+      const by = pickSources(['pixels'], { surface: snap.file.kind }).use[0]?.name;
+      unknown.push(
+        `whether it is drawn: no screenshot in this capture${by ? ` (the ${by} source can tell)` : ''}`,
+      );
+    }
     if (n.text && n.contrast === undefined && !el.children.length)
       unknown.push('whether its text has ink: no colours from this source');
   }

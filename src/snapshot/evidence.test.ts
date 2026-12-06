@@ -69,3 +69,36 @@ test("the CLI shows one node's evidence (snapshot evidence)", async (t) => {
   });
   assert.ok(JSON.stringify(r).includes('transparent'), JSON.stringify(r).slice(0, 300));
 });
+
+test('the source contract picks the cheapest sources that can tell, within the tier (K3)', async () => {
+  const { pickSources, registerSource } = await import('./sources.ts');
+  const out = pickSources(['structure', 'name', 'hit', 'pixels'], {
+    surface: 'browser',
+    engine: 'chromium',
+    tier: 'out',
+  });
+  assert.deepEqual(
+    out.use.map((s) => s.name),
+    ['domsnapshot', 'ax-browser', 'pixels'],
+  );
+  // Nothing at the outside tier gives hit tests on Chromium yet: an honest gap.
+  assert.deepEqual(out.missing, ['hit']);
+  assert.deepEqual(
+    pickSources(['structure'], { surface: 'browser', engine: 'firefox', tier: 'out' }).missing,
+    ['structure'],
+  );
+  assert.equal(pickSources(['structure'], { surface: 'desktop', engine: 'linux' }).use[0].name, 'atspi');
+  // A new input plugs in by declaring what it tells; nothing else changes.
+  registerSource({
+    name: 'test-vision',
+    surfaces: ['browser', 'desktop'],
+    cost: 'cheap',
+    what: 'a test',
+    facts: ['hit'],
+    tier: 'out',
+  });
+  assert.deepEqual(
+    pickSources(['hit'], { surface: 'browser', engine: 'chromium', tier: 'out' }).use.map((s) => s.name),
+    ['test-vision'],
+  );
+});

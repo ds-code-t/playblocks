@@ -7,6 +7,31 @@
 export type CostClass = 'cheap' | 'medium' | 'heavy';
 export type Surface = 'browser' | 'desktop';
 
+/**
+ * What a source can tell (K3, the source contract): structure and meaning, geometry, the facts
+ * visibility is worked out from, and pixels. A new input, even one nobody has thought of yet,
+ * plugs in by declaring these; queries, views and levels never ask for a source by name.
+ */
+export type Fact =
+  | 'structure'
+  | 'role'
+  | 'name'
+  | 'text'
+  | 'value'
+  | 'states'
+  | 'box'
+  | 'style'
+  | 'hit'
+  | 'paint-order'
+  | 'colors'
+  | 'pixels'
+  | 'listeners'
+  | 'closed-shadow';
+
+/** How far a source reaches into the app (principle 19): from outside, an isolated script, the page's own world. */
+export type Tier = 'out' | 'iso' | 'page' | 'any';
+const TIERS: Tier[] = ['out', 'iso', 'page', 'any'];
+
 export interface SourceInfo {
   name: string;
   surfaces: Surface[];
@@ -15,6 +40,45 @@ export interface SourceInfo {
   derivedFrom?: string[];
   /** One line for agents and the docs. */
   what: string;
+  /** What it can tell. */
+  facts?: Fact[];
+  /** The least intrusive tier it runs at. */
+  tier?: Tier;
+  /** Where it exists: browser engines (chromium, firefox, webkit) or platforms (win32, darwin, linux). */
+  only?: string[];
+  /** Written by people, not read from the app (overrides): never picked to learn something. */
+  authored?: boolean;
+}
+
+/** Where a capture runs, for choosing sources. */
+export interface Place {
+  surface: Surface;
+  /** The browser engine or the OS platform. */
+  engine?: string;
+  /** The highest tier allowed (default: any). */
+  tier?: Tier;
+}
+
+/**
+ * The sources that can tell `facts` here, cheapest first, within the tier (K3). Facts no allowed
+ * source can tell come back as `missing`: an honest "can't tell yet", never a guess.
+ */
+export function pickSources(facts: Fact[], place: Place): { use: SourceInfo[]; missing: Fact[] } {
+  const max = TIERS.indexOf(place.tier ?? 'any');
+  const rank = { cheap: 0, medium: 1, heavy: 2 };
+  const ok = sources()
+    .filter((s) => s.facts?.length && !s.authored && s.surfaces.includes(place.surface))
+    .filter((s) => !s.only || !place.engine || s.only.includes(place.engine))
+    .filter((s) => TIERS.indexOf(s.tier ?? 'any') <= max)
+    .sort((a, b) => rank[a.cost] - rank[b.cost]);
+  const use: SourceInfo[] = [];
+  const missing: Fact[] = [];
+  for (const f of facts) {
+    const s = ok.find((x) => x.facts!.includes(f));
+    if (!s) missing.push(f);
+    else if (!use.includes(s)) use.push(s);
+  }
+  return { use, missing };
 }
 
 /** What one source did in one capture: time, nodes, and whether (and why) it stopped short. */
@@ -65,24 +129,34 @@ export function independent(a: string, b: string): boolean {
 for (const s of [
   {
     name: 'dom',
+    facts: ['structure', 'role', 'name', 'text', 'value', 'states', 'box', 'style', 'hit', 'colors'],
+    tier: 'page',
     surfaces: ['browser'],
     cost: 'cheap',
     what: 'the page walked in the page (structure, boxes, hit tests, colours)',
   },
   {
     name: 'devtools-closed',
+    facts: ['closed-shadow', 'structure'],
+    tier: 'out',
+    only: ['chromium'],
     surfaces: ['browser'],
     cost: 'medium',
     what: 'closed shadow roots handed over by DevTools',
   },
   {
     name: 'canvas-text',
+    facts: ['text', 'box'],
+    tier: 'page',
     surfaces: ['browser'],
     cost: 'cheap',
     what: 'text noted as the page draws it on a canvas',
   },
   {
     name: 'ax-browser',
+    facts: ['role', 'name', 'states', 'value'],
+    tier: 'out',
+    only: ['chromium'],
     surfaces: ['browser'],
     cost: 'medium',
     derivedFrom: ['dom'],
@@ -90,43 +164,91 @@ for (const s of [
   },
   {
     name: 'domsnapshot',
+    facts: ['structure', 'text', 'value', 'box', 'style', 'paint-order', 'listeners'],
+    tier: 'out',
+    only: ['chromium'],
     surfaces: ['browser'],
     cost: 'cheap',
     derivedFrom: ['dom'],
     what: "DevTools' DOMSnapshot: structure, boxes and paint order in one call",
   },
-  { name: 'uia', surfaces: ['desktop'], cost: 'medium', what: 'Windows UI Automation' },
+  {
+    name: 'uia',
+    surfaces: ['desktop'],
+    cost: 'medium',
+    what: 'Windows UI Automation',
+    facts: ['structure', 'role', 'name', 'value', 'states', 'box'],
+    tier: 'out',
+    only: ['win32'],
+  },
   {
     name: 'uia-class',
+    facts: ['role'],
+    tier: 'out',
+    only: ['win32'],
     surfaces: ['desktop'],
     cost: 'cheap',
     derivedFrom: ['win32'],
     what: 'the window class and local type word, a second opinion on roles',
   },
-  { name: 'win32', surfaces: ['desktop'], cost: 'cheap', what: 'Win32 window data (class names, styles)' },
+  {
+    name: 'win32',
+    surfaces: ['desktop'],
+    cost: 'cheap',
+    what: 'Win32 window data (class names, styles)',
+    tier: 'out',
+    only: ['win32'],
+  },
   {
     name: 'msaa',
+    facts: ['role'],
+    tier: 'out',
+    only: ['win32'],
     surfaces: ['desktop'],
     cost: 'cheap',
     what: "MSAA (oleacc) roles of a control's window, a second opinion on roles",
   },
-  { name: 'ax-mac', surfaces: ['desktop'], cost: 'medium', what: 'macOS Accessibility (AX)' },
+  {
+    name: 'ax-mac',
+    surfaces: ['desktop'],
+    cost: 'medium',
+    what: 'macOS Accessibility (AX)',
+    facts: ['structure', 'role', 'name', 'value', 'states', 'box'],
+    tier: 'out',
+    only: ['darwin'],
+  },
   {
     name: 'cdp',
+    facts: ['structure', 'role', 'name', 'text', 'value', 'states', 'box', 'style', 'hit', 'colors'],
+    tier: 'page',
+    // Only inside an Electron or WebView2 app PlayBlocks launched with a DevTools port.
+    only: ['embedded-web'],
     surfaces: ['desktop'],
     cost: 'medium',
     derivedFrom: ['dom'],
     what: "an Electron or WebView2 app's own page, captured through its DevTools port and grafted in (C11)",
   },
-  { name: 'atspi', surfaces: ['desktop'], cost: 'medium', what: 'Linux AT-SPI' },
+  {
+    name: 'atspi',
+    surfaces: ['desktop'],
+    cost: 'medium',
+    what: 'Linux AT-SPI',
+    facts: ['structure', 'role', 'name', 'value', 'states', 'box'],
+    tier: 'out',
+    only: ['linux'],
+  },
   {
     name: 'pixels',
+    facts: ['pixels'],
+    tier: 'out',
     surfaces: ['browser', 'desktop'],
     cost: 'medium',
     what: 'a picture of the page or window',
   },
   {
     name: 'ocr',
+    facts: ['text', 'box'],
+    tier: 'out',
     surfaces: ['browser', 'desktop'],
     cost: 'heavy',
     derivedFrom: ['pixels'],
@@ -134,6 +256,9 @@ for (const s of [
   },
   {
     name: 'override',
+    facts: ['role', 'name', 'value', 'box'],
+    tier: 'out',
+    authored: true,
     surfaces: ['browser', 'desktop'],
     cost: 'cheap',
     what: "a test author's fix for a bad tree (data files next to the selectors)",
