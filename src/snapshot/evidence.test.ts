@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { evidence, evidenceLine } from './evidence.ts';
+import { mergeRecords } from './merge.ts';
+import { queryOne } from './query.ts';
+import { Snapshot } from './snapshot.ts';
+
+const page = {
+  v: 1 as const,
+  kind: 'browser' as const,
+  viewport: { width: 800, height: 600 },
+  html: `<html><body data-pb-box="0,0,800,600">
+    <button data-pb-id="n1" data-pb-box="10,10,80,30" data-pb-hit="5">Save</button>
+    <button data-pb-id="n2" data-pb-box="10,50,80,30">Send</button>
+    <div data-pb-id="n3" data-pb-display="none"><button data-pb-id="n4">Gone</button></div>
+    <div data-pb-id="n5" data-pb-opacity="0.01"><button data-pb-id="n6" data-pb-box="10,90,80,30">Faint</button></div>
+  </body></html>`,
+};
+
+test('claims: every source keeps its word beside the resolved value (K1)', () => {
+  const merged = mergeRecords(page, [{ source: 'ocr', key: 'k', nativeId: 'n1', name: 'Submit' }]).file;
+  const snap = new Snapshot(merged);
+  const n = snap.node('n1');
+  // The markup keeps the tree's name; both claims are kept.
+  assert.equal(n.name, 'Save');
+  assert.deepEqual(
+    n.claims?.name.map((c) => c.s),
+    ['dom', 'ocr'],
+  );
+  const e = evidence(snap, 'n1');
+  assert.match(evidenceLine(e), /name: dom says "Save", ocr says "Submit"/);
+});
+
+test('evidence: facts behind the level, the reason, and what was not checked', () => {
+  const snap = new Snapshot(page);
+  assert.equal(evidence(snap, 'n4').why, 'display none');
+  const faint = evidence(snap, 'n6');
+  assert.equal(faint.level, 'hidden');
+  assert.equal(faint.why, 'transparent');
+  assert.deepEqual(
+    faint.facts.find((f) => f.fact === 'opacity'),
+    { fact: 'opacity', value: 0.01, s: 'dom' },
+  );
+  // Honest unknowns: no hit test for n2 and no screenshot in this capture.
+  const send = evidence(snap, 'n2');
+  assert.ok(send.unknown.some((u) => u.startsWith('whether something covers it')));
+  assert.ok(send.unknown.some((u) => u.startsWith('whether it is drawn')));
+});
+
+test('a hidden match says why it is hidden', () => {
+  const snap = new Snapshot(page);
+  assert.throws(
+    () => queryOne(snap, 'the "Faint" Button'),
+    (e: { fix?: string }) => /not visible or reachable.*transparent/.test(e.fix ?? ''),
+  );
+});
+
+test("the CLI shows one node's evidence (snapshot evidence)", async (t) => {
+  const { tempDir } = await import('../../scripts/testkit.ts');
+  const { writeFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { main } = await import('../cli/index.ts');
+  const cwd = tempDir(t, 'pb-ev-');
+  writeFileSync(join(cwd, 's.json'), JSON.stringify(page));
+  const r = await main(['snapshot', 'evidence', 's.json', 'n6', '--mode', 'full'], {
+    out: () => {},
+    cwd,
+    env: {},
+  });
+  assert.ok(JSON.stringify(r).includes('transparent'), JSON.stringify(r).slice(0, 300));
+});

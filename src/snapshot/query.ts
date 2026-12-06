@@ -216,7 +216,7 @@ export function queryOne(snap: Snapshot, q: string, opts: QueryOptions = {}): Ma
     const close = hidden.length ? [] : closeNames(snap, q);
     throw new PbError('E_NOT_FOUND', `nothing matches ${q}${snap.reduced ? ` (${snap.reduced})` : ''}`, {
       fix: hidden.length
-        ? `${hidden.length} match(es) exist but are not visible or reachable (full view only)`
+        ? `${hidden.length} match(es) exist but are not visible or reachable (full view only)${hiddenWhy(snap, hidden)}`
         : close.length
           ? `did you mean ${close.map((c) => `"${c}"`).join(' or ')}?`
           : undefined,
@@ -227,6 +227,12 @@ export function queryOne(snap: Snapshot, q: string, opts: QueryOptions = {}): Ma
     fix: 'add an ordinal (the 2nd ...) or a context (in the "..." Table)',
     candidates: m.slice(0, 8).map((x) => `${x.ref} ${x.role} "${x.name}"`),
   });
+}
+
+/** Why the first hidden matches are hidden ("display none", "transparent"), for the message. */
+function hiddenWhy(snap: Snapshot, hidden: Match[]): string {
+  const why = [...new Set(hidden.map((m) => snap.byRef.get(m.ref)?.why).filter(Boolean))].slice(0, 3);
+  return why.length ? `: ${why.join('; ')}` : '';
 }
 
 function editDistance(a: string, b: string): number {

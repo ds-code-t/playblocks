@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { dirname, join, resolve } from 'node:path';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
+import { evidence } from './evidence.ts';
 import { identityOf, replay } from './identity.ts';
 import type { SnapshotFile } from './model.ts';
 import { outline } from './outline.ts';
@@ -179,4 +180,28 @@ export const replayOp = defineOp({
   },
 });
 
-export const ops: OpDef[] = [queryOp, selectOp, selectParse, selectFormat, outlineOp, atOp, nodeOp, replayOp];
+export const evidenceOp = defineOp({
+  name: 'snapshot.evidence',
+  summary:
+    "One node's evidence: every source's claim, the facts behind its level, and what could not be checked",
+  tags: { ...READ, view: ['full'] },
+  params: {
+    file: { type: 'string', required: true, pos: 0 },
+    ref: { type: 'string', required: true, pos: 1 },
+  },
+  run(i: { file: string; ref: string }, ctx) {
+    return evidence(loadSnapshot(i.file, ctx.cwd), i.ref);
+  },
+});
+
+export const ops: OpDef[] = [
+  queryOp,
+  selectOp,
+  selectParse,
+  selectFormat,
+  outlineOp,
+  atOp,
+  nodeOp,
+  evidenceOp,
+  replayOp,
+];

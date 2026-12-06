@@ -7,6 +7,8 @@ import { type Action, type Driver, resolveKeys } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
   applyOverrides,
+  evidence,
+  evidenceLine,
   identityOf,
   mergeRecords,
   query,
@@ -269,12 +271,17 @@ export async function revealOn(
   // dismisses had failed).
   const next = cur.node.reveal ? revealText(cur.node.reveal) : undefined;
   const tried = next !== undefined && did.includes(next);
-  throw new PbError('E_STATE', `${node.ref} is still not visible after: ${did.join(', ')}`, {
-    fix:
-      next && !tried
-        ? `try: ${next}`
-        : 'what covers it does not go away by itself: close it with its own button, or act on it first',
-  });
+  const ev = evidenceLine(evidence(cur.snap, cur.node.ref));
+  throw new PbError(
+    'E_STATE',
+    `${node.ref} is still not visible after: ${did.join(', ')}${ev ? ` (${ev})` : ''}`,
+    {
+      fix:
+        next && !tried
+          ? `try: ${next}`
+          : 'what covers it does not go away by itself: close it with its own button, or act on it first',
+    },
+  );
 }
 
 /** Actions a disabled element cannot take: they wait for it to be enabled. */

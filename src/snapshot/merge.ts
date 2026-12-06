@@ -11,7 +11,7 @@
 import { ATTR, type Box, type SnapshotFile } from './model.ts';
 import { type Candidate, type Field, resolve } from './policy.ts';
 import { roleOf } from './roles.ts';
-import { parseBox, Snapshot } from './snapshot.ts';
+import { addClaim, parseBox, Snapshot } from './snapshot.ts';
 import { baseSource, type SourceReport } from './sources.ts';
 
 export interface SourceRecord {
@@ -117,6 +117,11 @@ export function mergeRecords(
     for (const f of ['role', 'name', 'value', 'box'] as const) {
       const theirs = r[f];
       if (theirs === undefined) continue;
+      // Every source's word is kept (K1): the tree's own value the first time, then this source's.
+      const claims = JSON.parse(el.getAttribute(ATTR.claims) ?? '{}');
+      if (!claims[f] && have[f] !== undefined && have[f] !== '')
+        addClaim(el, f, from.get(f) ?? base, have[f]);
+      addClaim(el, f, r.source, theirs);
       const res = resolve(f, [
         { source: from.get(f) ?? base, value: have[f] },
         { source: r.source, value: theirs },
@@ -182,6 +187,7 @@ function addNode(doc: Document, els: { el: Element; box: Box }[], r: SourceRecor
   if (r.name) n.setAttribute('aria-label', r.name);
   n.setAttribute(ATTR.box, `${r.box!.x},${r.box!.y},${r.box!.w},${r.box!.h}`);
   n.setAttribute('data-pb-src', r.source);
+  for (const f of ['role', 'name', 'text'] as const) if (r[f]) addClaim(n, f, r.source, r[f]);
   // Seen on screen by the source that found it: hit at every test point.
   n.setAttribute(ATTR.hit, '5');
   if (r.text ?? r.name) n.textContent = r.text ?? r.name ?? '';

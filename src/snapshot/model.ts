@@ -93,6 +93,8 @@ export interface SNode {
   order: number;
   /** Provenance (C3): the source that added this node, when not the tree's own. */
   src?: string;
+  /** Every source's claim per field, when more than the tree spoke (K1). */
+  claims?: Record<string, Claim[]>;
   /** Fields won by a source other than the tree's: field to source. */
   from?: Record<string, string>;
   /** Why sources disagree about this node (role, name, value, box). */
@@ -134,4 +136,18 @@ export const ATTR = {
   residual: 'data-pb-residual',
   alt: 'data-pb-alt',
   cut: 'data-pb-cut',
+  /**
+   * Every source's claim per field, when a second source spoke (K1, "The composite from a clean
+   * sheet"): JSON `{ field: [{ s: source, v: value }] }`. The resolved value stays in the markup;
+   * the tree's own claim is the markup itself and is listed only once another source disagrees or
+   * agrees.
+   */
+  claims: 'data-pb-claims',
 } as const;
+
+/** One source's statement about one field of a node. */
+export interface Claim {
+  /** The source (registry name: dom, uia, ax-browser, ocr, override, ...). */
+  s: string;
+  v: unknown;
+}

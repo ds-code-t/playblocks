@@ -57,7 +57,14 @@ export class BrowserDriver implements Driver {
     for (const [ref, name] of Object.entries(named))
       html = html.replace(
         new RegExp(`(<[a-z][\\w-]*\\s+data-pb-id="${ref}")`),
-        `$1 aria-label="${escAttr(name)}" data-pb-from="name=ax-browser"`,
+        `$1 aria-label="${escAttr(name)}" data-pb-from="name=ax-browser" data-pb-claims="${escAttr(
+          JSON.stringify({
+            name: [
+              { s: 'dom', v: '' },
+              { s: 'ax-browser', v: name },
+            ],
+          }),
+        )}"`,
       );
     const axMs = Math.round(performance.now() - axAt);
     const frames: NestedFrame[] = [];

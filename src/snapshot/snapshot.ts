@@ -2,7 +2,15 @@
 // sections, labels, colors, indexes). Same input, same output.
 import type * as Linkedom from 'linkedom';
 import { lazyModule, PbError } from '../registry/index.ts';
-import { ATTR, type Box, type Level, type RevealAction, type SNode, type SnapshotFile } from './model.ts';
+import {
+  ATTR,
+  type Box,
+  type Claim,
+  type Level,
+  type RevealAction,
+  type SNode,
+  type SnapshotFile,
+} from './model.ts';
 import {
   CONTROLS,
   contentText,
@@ -37,6 +45,28 @@ function provenance(n: SNode, el: Element): void {
   if (residual) n.residual = Number(residual);
   const cut = el.getAttribute(ATTR.cut);
   if (cut) n.cut = cut;
+  const claims = el.getAttribute(ATTR.claims);
+  if (claims) {
+    try {
+      n.claims = JSON.parse(claims);
+    } catch {
+      // A damaged attribute: the resolved values still stand.
+    }
+  }
+}
+
+/** Add one source's claim on one field to an element's claims (replacing that source's older one). */
+export function addClaim(el: Element, field: string, source: string, value: unknown): void {
+  let all: Record<string, Claim[]> = {};
+  try {
+    all = JSON.parse(el.getAttribute(ATTR.claims) ?? '{}');
+  } catch {
+    all = {};
+  }
+  const list = (all[field] ?? []).filter((c) => c.s !== source);
+  list.push({ s: source, v: value });
+  all[field] = list;
+  el.setAttribute(ATTR.claims, JSON.stringify(all));
 }
 
 const NEVER_SHOWN = new Set([
@@ -474,7 +504,8 @@ export class Snapshot {
       n.why = why;
     };
     if (collapsed.blocked) {
-      hide(this.#displayNone(el) || el.closest('[hidden]') ? 'display none' : 'visibility hidden');
+      const none = [n, ...this.ancestors(n)].some((a) => this.#displayNone(a.el));
+      hide(none ? 'display none' : 'visibility hidden');
       return;
     }
     if (!collapsed.actions.length && this.#visHidden(el)) {

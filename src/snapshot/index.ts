@@ -35,6 +35,7 @@ export {
   type SNode,
   type SnapshotFile,
 } from './model.ts';
+export { type Evidence, evidence, evidenceLine } from './evidence.ts';
 export { iou, type MergeResult, mergeRecords, type SourceRecord } from './merge.ts';
 export { loadSnapshot, ops } from './ops.ts';
 export { applyOverrides, currentOverrides, type Override, setOverrides } from './overrides.ts';
