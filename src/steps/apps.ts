@@ -113,6 +113,9 @@ export async function makeDriver(t: DesktopTarget): Promise<Driver & { pid?: num
   // Which way the window was found, and how long it took (R13-3): the next slow open says why.
   const opened = (d as { opened?: { found?: string; ms?: number } }).opened;
   if (opened) recordEvent({ type: 'appOpened', app: t.app ?? t.window, ...opened });
+  // The driver's own notes (a replaced window read again) go to the run log.
+  (d as { onNote?: (msg: string) => void }).onNote ??= (msg) =>
+    recordEvent({ type: 'log', level: 'info', msg });
   return d;
 }
 

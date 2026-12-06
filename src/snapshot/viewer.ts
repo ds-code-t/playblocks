@@ -39,6 +39,17 @@ export function viewerHtml(file: SnapshotFile, opts: { title?: string; picture?:
   // Page boxes are in the viewport's pixels, and desktop boxes are relative to the window, as the
   // window's picture is: the window's place on the screen (frame.origin) is never subtracted.
   const at = (b: { x: number; y: number; w: number; h: number }) => b;
+  // A desktop window partly past the screen's edge (Casita retest, round 3): its picture is the
+  // window's own, so boxes there still have pixels, but a person sees nothing there; they are
+  // marked off screen (dashed grey, "off screen" in their details).
+  const scr = file.frame?.screen;
+  const org = file.frame?.origin;
+  const offScreen = (b: { x: number; y: number; w: number; h: number }) => {
+    if (!scr || !org) return false;
+    const x = b.x + org.x;
+    const y = b.y + org.y;
+    return x < scr.x || y < scr.y || x + b.w > scr.x + scr.w || y + b.h > scr.y + scr.h;
+  };
   const boxes = snap.nodes
     .filter((n) => n.box && n.box.w >= 1 && n.box.h >= 1 && n.level !== 'hidden')
     .filter((n) => {
@@ -61,9 +72,11 @@ export function viewerHtml(file: SnapshotFile, opts: { title?: string; picture?:
         ...(n.why ? { why: n.why } : {}),
         ...(n.value !== undefined && n.value !== '' ? { value: n.value } : {}),
         ...(unselectedTab ? { note: 'its content was not captured (an unselected tab)' } : {}),
+        ...(offScreen(at(n.box!)) ? { screen: 'off screen' } : {}),
       };
       const b = at(n.box!);
-      return `<div class="b${act ? ' act' : ''}${n.level === 'reachable' ? ' reach' : ''}" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px" data-i="${esc(JSON.stringify(info))}" title="${esc(`${n.role} "${n.name}"`)}"></div>`;
+      const off = offScreen(b);
+      return `<div class="b${act ? ' act' : ''}${n.level === 'reachable' ? ' reach' : ''}${off ? ' off' : ''}" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px" data-i="${esc(JSON.stringify(info))}" title="${esc(`${n.role} "${n.name}"`)}"></div>`;
     });
   const title = opts.title ?? file.meta?.title ?? file.meta?.app ?? 'Snapshot';
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
@@ -74,6 +87,7 @@ header{padding:6px 10px;background:#fff;border-bottom:1px solid #ddd;display:fle
 .b{position:absolute;box-sizing:border-box;border:1px solid rgba(80,80,200,.35);cursor:pointer}
 .b.act{border:2px solid rgba(0,120,70,.8);background:rgba(0,160,90,.06)}
 .b.reach{border-style:dashed}
+.b.off{border:2px dashed rgba(120,120,120,.9);background:repeating-linear-gradient(45deg,rgba(0,0,0,.05) 0 4px,transparent 4px 8px)}
 .b.on{outline:3px solid #e07b00}
 body.nobox .b{display:none}
 #panel{position:fixed;right:10px;top:50px;width:300px;background:#fff;border:1px solid #ccc;padding:8px;white-space:pre-wrap;font:12px ui-monospace,monospace;max-height:80vh;overflow:auto}

@@ -1,0 +1,139 @@
+// Grok's Casita retest, round 3: a replaced first window, the scale facts, the window's own picture.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { viewerHtml } from '../snapshot/index.ts';
+import type { WindowInfo } from './backend.ts';
+import { REPLACED_NOTE, scaleFacts } from './driver.ts';
+import { RecordedUiaBackend, type UiaNode, WindowsDriver } from './index.ts';
+import { SCRIPT } from './powershell.ts';
+
+const notepad = (
+  JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'notepad.uia.json'), 'utf8')) as {
+    states: UiaNode[];
+  }
+).states[0];
+const tabStrip: UiaNode = {
+  type: 'Window',
+  name: 'Notepad',
+  runtimeId: '7.1',
+  rect: [0, 0, 400, 40],
+  children: [{ type: 'Tab', name: 'Tabs', runtimeId: '7.2', rect: [0, 0, 400, 40] } as UiaNode],
+} as UiaNode;
+
+/** A program whose first window is replaced: the tab strip until the main window is read again. */
+class Replacing extends RecordedUiaBackend {
+  mainCalls = 0;
+  roots: string[] = [];
+  #root = '7.1';
+  info?: WindowInfo;
+  shot?: Buffer;
+  override async tree(root?: string): Promise<UiaNode> {
+    this.roots.push(root ?? '');
+    return structuredClone(root === '42.1' ? notepad : tabStrip);
+  }
+  override async attach() {
+    return { pid: 9, root: this.#root };
+  }
+  async mainWindow() {
+    this.mainCalls++;
+    const changed = this.#root !== '42.1';
+    this.#root = '42.1';
+    return { root: '42.1', changed };
+  }
+  async windowInfo(): Promise<WindowInfo> {
+    if (!this.info) throw new Error('none');
+    return this.info;
+  }
+  async windowShot(): Promise<Buffer> {
+    if (!this.shot) throw new Error('PrintWindow did not draw the window');
+    return this.shot;
+  }
+}
+
+test('a fresh window that was replaced is read again from the main window, and the log says so', async () => {
+  const b = new Replacing([tabStrip]);
+  const d = await new WindowsDriver(b, { app: 'notepad.exe' }).attach();
+  const notes: string[] = [];
+  d.onNote = (m) => notes.push(m);
+  const file = await d.snapshot();
+  assert.equal(d.root, '42.1');
+  assert.match(file.html, /Untitled - Notepad/);
+  assert.deepEqual(notes, [REPLACED_NOTE]);
+  assert.match(file.sources?.[0].note ?? '', /the window was replaced/);
+  // The full tree now: no second look.
+  await d.snapshot();
+  assert.equal(b.mainCalls, 1);
+  assert.deepEqual(notes, [REPLACED_NOTE]);
+});
+
+test('a full tree never asks for the main window', async () => {
+  const b = new Replacing([notepad]);
+  const d = new WindowsDriver(b, { app: 'notepad.exe' });
+  d.root = '42.1';
+  await d.snapshot();
+  assert.equal(b.mainCalls, 0);
+});
+
+test('the scale facts: 100%, 125% and 150% for an unaware helper; 1 for a per-monitor aware one', () => {
+  assert.equal(scaleFacts({ dpi: 96, aware: 0 }).scale, 1);
+  assert.equal(scaleFacts({ dpi: 120, aware: 0 }).scale, 1.25);
+  assert.equal(scaleFacts({ dpi: 144, aware: 0 }).scale, 1.5);
+  assert.equal(scaleFacts({ dpi: 144, aware: 2 }).scale, 1);
+  assert.equal(scaleFacts({ dpi: 144, aware: 1, systemDpi: 120 }).scale, 1.2);
+  assert.deepEqual(scaleFacts({ dpi: 96, aware: 0, screen: [0, 0, 1920, 1040] }).screen, {
+    x: 0,
+    y: 0,
+    w: 1920,
+    h: 1040,
+  });
+  assert.deepEqual(scaleFacts(undefined), {});
+});
+
+test('the desktop snapshot records frame.scale, frame.screen, meta.dpi and meta.dpiAware', async () => {
+  const b = new Replacing([notepad]);
+  b.info = { dpi: 120, aware: 0, screen: [0, 0, 1536, 824] };
+  const d = new WindowsDriver(b, { app: 'notepad.exe' });
+  d.root = '42.1';
+  const file = await d.snapshot();
+  assert.equal(file.frame?.scale, 1.25);
+  assert.deepEqual(file.frame?.screen, { x: 0, y: 0, w: 1536, h: 824 });
+  assert.equal(file.meta?.dpi, 120);
+  assert.equal(file.meta?.dpiAware, 'unaware');
+});
+
+test("the window's own picture is used, and the screen copy when it cannot draw itself", async () => {
+  const b = new Replacing([notepad]);
+  const d = new WindowsDriver(b, { app: 'notepad.exe' });
+  d.root = '42.1';
+  await d.snapshot();
+  b.shot = Buffer.from('own picture');
+  assert.equal((await d.screenshot()).toString(), 'own picture');
+  b.shot = undefined;
+  const fallback = await d.screenshot();
+  assert.equal(fallback.subarray(1, 4).toString(), 'PNG');
+});
+
+test('boxes past the screen edge are marked off screen in the viewer', async () => {
+  const b = new Replacing([notepad]);
+  // The window sits at 100,50 (800 x 600); the screen ends at y 500, so its lower part is off screen.
+  b.info = { dpi: 96, aware: 0, screen: [0, 0, 1920, 500] };
+  const d = new WindowsDriver(b, { app: 'notepad.exe' });
+  d.root = '42.1';
+  const html = viewerHtml(await d.snapshot());
+  assert.match(html, /class="b[^"]* off"/);
+  assert.match(html, /off screen/);
+  // The boxes on the screen (the title bar) are not marked.
+  const all = html.match(/<div class="b[ "]/g)?.length ?? 0;
+  const off = html.match(/<div class="b[^"]* off"/g)?.length ?? 0;
+  assert.ok(off > 0 && off < all, `${off} of ${all} boxes off screen`);
+});
+
+test('the helper has the window commands: main window, window facts, PrintWindow with full content', () => {
+  assert.match(SCRIPT, /'mainwindow'/);
+  assert.match(SCRIPT, /'windowinfo'/);
+  assert.match(SCRIPT, /'windowshot'/);
+  assert.match(SCRIPT, /PrintWindow\(h, dc, 2\)/);
+  assert.match(SCRIPT, /SetThreadDpiAwarenessContext\(\(IntPtr\)\(-4\)\)/);
+});

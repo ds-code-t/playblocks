@@ -142,6 +142,9 @@ export function failureText(
   if (got) parts.push(got.trim().replace(/\s+/g, ' '));
   const mean = lines.find((l) => /^Did you mean /.test(l.trim()));
   if (mean) parts.push(mean.trim());
+  // The failure's fix (Grok's Casita retest, round 3): kept like "Did you mean".
+  const fix = lines.find((l) => /^Fix: /.test(l.trim()));
+  if (fix) parts.push(fix.trim());
   // Nothing matched the description: say so plainly.
   if (lines.some((l) => /element\(s\) not found/i.test(l)) && !/not found/i.test(parts.join(' ')))
     parts.push('the element was not found');

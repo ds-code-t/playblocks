@@ -57,6 +57,28 @@ export interface UiaBackend {
   front?(): Promise<void>;
   /** Whether the element has the keyboard focus now. */
   hasFocus?(runtimeId: string): Promise<boolean>;
+  /**
+   * Read the program's main window again (Grok's Casita retest, round 3: a fresh Notepad was
+   * attached through a window it replaced at once, so the tree kept only the tab strip). The
+   * process's main window, else its largest visible top-level window; `changed` when it is not the
+   * attached one, which it then becomes.
+   */
+  mainWindow?(): Promise<{ root: string; changed: boolean }>;
+  /** The window's DPI, how the helper measures (0 unaware, 1 system, 2 per monitor), the visible screen. */
+  windowInfo?(): Promise<WindowInfo>;
+  /** The window's own picture (PrintWindow, full content), scaled to w x h: the boxes' pixels. */
+  windowShot?(w: number, h: number): Promise<Buffer>;
+}
+
+/** The window's scale facts, for the snapshot's frame and meta. */
+export interface WindowInfo {
+  dpi: number;
+  /** The helper's DPI awareness: 0 unaware, 1 system aware, 2 per-monitor aware (-1 unknown). */
+  aware: number;
+  /** The system DPI (what a system-aware helper measures in). */
+  systemDpi?: number;
+  /** The visible screen's work area (no taskbar) of the window's monitor, in the boxes' pixels. */
+  screen?: [number, number, number, number];
 }
 
 /** A recorded call, for tests. */

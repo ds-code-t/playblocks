@@ -2,8 +2,55 @@
 import { type Action, type Driver, resolveKeys, type WaitCondition } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
 import { graftHost, graftPage, type RevealAction, type SnapshotFile } from '../snapshot/index.ts';
-import type { UiaBackend, WindowTarget } from './backend.ts';
+import type { UiaBackend, WindowInfo, WindowTarget } from './backend.ts';
 import { type ConvertResult, type UiaNode, uiaToMarkup } from './uia.ts';
+
+/**
+ * How many page targets an app's DevTools port lists: 0 when it does not answer within the time,
+ * or answers with none (a program with no web content). Read-only: /json/list.
+ */
+export async function graftPageCount(port: number, timeoutMs = 1000): Promise<number> {
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(timeoutMs) });
+    if (!r.ok) return 0;
+    const list = (await r.json()) as { type?: string }[];
+    return list.filter((t) => t.type === 'page').length;
+  } catch {
+    return 0;
+  }
+}
+
+/** Soon after attaching, a tree smaller than this has the program's main window read again. */
+const REROOT_WITHIN_MS = 15_000;
+const SMALL_TREE = 12;
+export const REPLACED_NOTE = "the window was replaced: reading the program's main window again";
+const AWARENESS: Record<number, 'unaware' | 'system' | 'per-monitor'> = {
+  0: 'unaware',
+  1: 'system',
+  2: 'per-monitor',
+};
+
+function countNodes(n: UiaNode): number {
+  let c = 1;
+  for (const k of n.children ?? []) c += countNodes(k);
+  return c;
+}
+
+/**
+ * The frame's scale and screen from the window's facts (Casita retest, round 3): device pixels per
+ * box unit is the window's DPI over 96 for an unaware helper (its boxes are scaled), the DPI over the
+ * system DPI for a system-aware one, and 1 for a per-monitor aware one (its boxes are real pixels).
+ */
+export function scaleFacts(info: WindowInfo | undefined): {
+  scale?: number;
+  screen?: { x: number; y: number; w: number; h: number };
+} {
+  if (!info) return {};
+  const base = info.aware === 2 ? info.dpi : info.aware === 1 ? (info.systemDpi ?? 96) : 96;
+  const scale = Math.round((info.dpi / base) * 1000) / 1000;
+  const s = info.screen;
+  return { scale, ...(s ? { screen: { x: s[0], y: s[1], w: s[2], h: s[3] } } : {}) };
+}
 
 export class WindowsDriver implements Driver {
   readonly kind = 'desktop' as const;
@@ -19,6 +66,10 @@ export class WindowsDriver implements Driver {
     this.backend = backend;
     this.target = target;
   }
+
+  /** Where the driver's own notes go (the run log, set by the step layer). */
+  onNote?: (msg: string) => void;
+  #attachedAt = 0;
 
   /** How the window was found when the app was opened, and how long it took (R13-3). */
   opened?: { found?: string; ms?: number };
@@ -70,6 +121,10 @@ export class WindowsDriver implements Driver {
    */
   async settleGraft(ms = 5000): Promise<boolean> {
     if (!this.graft) return false;
+    // A quick look first (Grok's Casita retest, round 3: every launched app gets a graft port, and
+    // Notepad has no web page, so a failing step waited the whole 5 s). No answer within about a
+    // second, or an answer with no page: nothing to wait for.
+    if ((await graftPageCount(this.graft.port)) === 0) return false;
     const end = Date.now() + ms;
     this.#graftSince = undefined;
     for (;;) {
@@ -163,15 +218,35 @@ export class WindowsDriver implements Driver {
     };
     this.root = r.root;
     this.pid = r.pid;
+    this.#attachedAt = Date.now();
     if (r.found || r.ms !== undefined) this.opened = { found: r.found, ms: r.ms };
     return this;
   }
 
   async snapshot(): Promise<SnapshotFile> {
     if (!this.root) await this.attach();
-    const treeAt = Date.now();
-    const tree = await this.backend.tree(this.root);
+    let treeAt = Date.now();
+    let tree = await this.backend.tree(this.root);
+    let replaced = false;
+    // A program can replace its first window at once (Grok's Casita retest, round 3: a fresh
+    // Notepad kept a tree of only its tab strip). Soon after attaching, a tree that small has the
+    // program's main window read again; when it is another window, that one is used from now on.
+    if (
+      this.backend.mainWindow &&
+      Date.now() - this.#attachedAt < REROOT_WITHIN_MS &&
+      countNodes(tree) < SMALL_TREE
+    ) {
+      const m = await this.backend.mainWindow().catch(() => undefined);
+      if (m?.changed && m.root !== this.root) {
+        this.root = m.root;
+        this.onNote?.(REPLACED_NOTE);
+        treeAt = Date.now();
+        tree = await this.backend.tree(this.root);
+        replaced = true;
+      }
+    }
     this.#tree = tree;
+    const info = await this.backend.windowInfo?.().catch(() => undefined);
     const c = uiaToMarkup(tree);
     this.#last = c;
     const file: SnapshotFile = {
@@ -189,9 +264,15 @@ export class WindowsDriver implements Driver {
           name: this.backend.name === 'jxa' ? 'ax-mac' : this.backend.name === 'atspi' ? 'atspi' : 'uia',
           ms: Date.now() - treeAt,
           nodes: (c.html.match(/data-pb-id=/g) ?? []).length,
-          ...(tree.bulk
+          ...(tree.bulk || replaced
             ? {
-                note: `fetched by ${tree.bulk}${tree.providers && tree.providers !== 'loaded' ? `; client-side providers ${tree.providers}` : ''}`,
+                note: [
+                  tree.bulk &&
+                    `fetched by ${tree.bulk}${tree.providers && tree.providers !== 'loaded' ? `; client-side providers ${tree.providers}` : ''}`,
+                  replaced && REPLACED_NOTE,
+                ]
+                  .filter(Boolean)
+                  .join('; '),
               }
             : {}),
         },
@@ -200,9 +281,15 @@ export class WindowsDriver implements Driver {
       frame: {
         scroll: { x: 0, y: 0 },
         ...(tree.rect ? { origin: { x: tree.rect[0], y: tree.rect[1] } } : {}),
+        ...scaleFacts(info),
         treeAt,
       },
     };
+    if (info) {
+      file.meta = { ...file.meta, dpi: info.dpi };
+      const aware = AWARENESS[info.aware];
+      if (aware) file.meta.dpiAware = aware;
+    }
     return this.graft ? this.#graft(file, tree, c) : file;
   }
 
@@ -631,6 +718,13 @@ export class WindowsDriver implements Driver {
   async screenshot(): Promise<Buffer> {
     const r = this.#tree?.rect ?? (await this.backend.tree(this.root)).rect;
     if (!r) throw new PbError('E_STATE', 'the window has no position');
+    // The window's own picture first (Casita retest, round 3: at 125% and 150% the screen copy was
+    // flat pixels, and a window past the screen's edge showed the taskbar): drawn by the window
+    // itself, in the boxes' pixels. The screen copy when the window cannot draw itself.
+    if (this.backend.windowShot) {
+      const shot = await this.backend.windowShot(r[2], r[3]).catch(() => undefined);
+      if (shot?.length) return shot;
+    }
     return this.backend.screenshot(r);
   }
 

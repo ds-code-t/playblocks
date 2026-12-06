@@ -184,3 +184,12 @@ test('runTiming splits a run into start, first test, setup, tests and after (rou
   // No report details: only the whole time.
   assert.deepEqual(runTiming({}, 0, 42), { totalMs: 42 });
 });
+
+test("a failure's Fix: line stays in the CLI's text, as Did you mean does (Casita retest, round 3)", () => {
+  const message =
+    'PbError: the element is not shown yet: a person would first click the "Two" Tab\nFix: say it in the test ("click the "Two" Tab"), or let steps do it: settings({ reveal: { select: true } })';
+  assert.match(
+    failureText({ message }, 'failed'),
+    /Fix: say it in the test .*settings\(\{ reveal: \{ select: true \} \}\)/,
+  );
+});

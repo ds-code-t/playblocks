@@ -136,6 +136,23 @@ export function isBigPage(page: Page): boolean {
 }
 
 const foundSlow = new WeakSet<Page>();
+const heldSaid = new WeakSet<object>();
+
+/**
+ * Say once per page that its finds are held (Grok's Casita retest, round 3: a find under the step
+ * budget but over the hold threshold held its element with no line in the log). Separate from the
+ * over-budget line, which only says the page went over the budget.
+ */
+export function noteFindsHeld(page: object, ms: number, log: (msg: string) => void = logInfo): boolean {
+  if (heldSaid.has(page)) return false;
+  heldSaid.add(page);
+  log(`finding an element on this page took ${ms} ms: each element found is held for the rest of its step`);
+  return true;
+}
+
+function logInfo(msg: string): void {
+  recordEvent({ type: 'log', level: 'info', msg });
+}
 function recipeNow(page: Page): Recipe {
   let r = recipeOf(currentSettings().composite);
   const down = steppedDown.get(page);

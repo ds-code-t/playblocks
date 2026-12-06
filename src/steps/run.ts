@@ -123,7 +123,7 @@ import {
   storedFacts,
 } from './browserprops.ts';
 import { inScreen, screenElement } from './screen.ts';
-import { isBigPage, newMoment, noteFindTime } from './capture.ts';
+import { isBigPage, newMoment, noteFindsHeld, noteFindTime } from './capture.ts';
 import { checkPage, freezeForStep } from './frozen.ts';
 import { maybePause } from './breakpoints.ts';
 import { type HookInfo, type HookKit, runHooks, runTriggerItem } from './hooks.ts';
@@ -1226,8 +1226,10 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
   const findMs = Math.round(performance.now() - t0);
   deepEntry('find', `${n} match${n === 1 ? '' : 'es'} for ${writeTarget(t)}`, { ms: findMs });
   if (n > 0 && typeof ctx.page?.context === 'function') noteFindTime(ctx.page, findMs);
-  if (pinId && n > 0 && (findMs > PIN_AFTER_MS || isBigPage(ctx.page)))
+  if (pinId && n > 0 && (findMs > PIN_AFTER_MS || isBigPage(ctx.page))) {
+    noteFindsHeld(ctx.page, findMs);
     return (root as Page).locator(`pb=${JSON.stringify({ pin: pinId })}`);
+  }
   // Nothing found the ordinary way: what sits in closed shadow roots, through DevTools (Chromium).
   if (!t.selector && !t.where && typeof ctx.page?.context === 'function' && n === 0) {
     const closed = await findInClosed(ctx.page, t, mode).catch(() => undefined);

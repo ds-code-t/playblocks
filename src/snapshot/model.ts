@@ -11,7 +11,16 @@ export interface SnapshotFile {
   viewport: { width: number; height: number };
   /** Canonical markup with data-pb-* capture attributes. */
   html: string;
-  meta?: { url?: string; title?: string; app?: string; capturedAt?: string };
+  meta?: {
+    url?: string;
+    title?: string;
+    app?: string;
+    capturedAt?: string;
+    /** Desktop: the window's DPI (96 at 100%, 120 at 125%, 144 at 150%). */
+    dpi?: number;
+    /** Desktop: how the boxes were measured: 'unaware' (scaled pixels), 'system' or 'per-monitor' (real pixels). */
+    dpiAware?: 'unaware' | 'system' | 'per-monitor';
+  };
   /** Screenshot file next to the snapshot, if any. */
   screenshot?: string;
   /** Where the snapshot was taken from (composite rebuild C2); absent in older snapshots. */
@@ -64,6 +73,8 @@ export interface FrameOfReference {
   imageAt?: number;
   /** That picture's pixels per box unit (1 for CSS-scale page pictures). */
   imageScale?: number;
+  /** Desktop: the visible screen (work area of the window's monitor), in the boxes' pixels, screen coordinates. */
+  screen?: { x: number; y: number; w: number; h: number };
 }
 
 export interface NestedFrame {

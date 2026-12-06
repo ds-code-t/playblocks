@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { PbError } from '../registry/index.ts';
-import type { MouseButton, UiaBackend, WindowTarget } from './backend.ts';
+import type { MouseButton, UiaBackend, WindowInfo, WindowTarget } from './backend.ts';
 import type { UiaNode } from './uia.ts';
 
 /** A word read by OCR: its text, its line, and its box in screen pixels. */
@@ -281,6 +281,69 @@ public static class PbInput {
 # one): with PLAYBLOCKS_DPI_AWARE=1 the helper is per-monitor DPI aware, so UI Automation boxes,
 # the mouse and the window picture all use the screen's real pixels.
 if ($env:PLAYBLOCKS_DPI_AWARE -eq '1') { try { [void][PbInput]::SetProcessDpiAwarenessContext([IntPtr](-4)) } catch { } }
+# The window's own picture, its DPI and the program's main window (Grok's Casita retest, round 3).
+# Kept apart from PbInput, so an older Windows without these calls loses only them.
+$WinOk = $true
+try {
+  Add-Type -ReferencedAssemblies System.Drawing @"
+using System; using System.Runtime.InteropServices;
+public static class PbWin {
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L; public int T; public int R; public int B; }
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
+  [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern uint GetDpiForSystem();
+  [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr ctx);
+  [DllImport("user32.dll")] static extern IntPtr GetThreadDpiAwarenessContext();
+  [DllImport("user32.dll")] static extern int GetAwarenessFromDpiAwarenessContext(IntPtr ctx);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+  // How this helper measures: 0 unaware (scaled pixels), 1 system aware, 2 per-monitor aware.
+  public static int Awareness() { try { return GetAwarenessFromDpiAwarenessContext(GetThreadDpiAwarenessContext()); } catch { return -1; } }
+  public static uint Dpi(IntPtr h) { try { uint d = GetDpiForWindow(h); return d == 0 ? 96 : d; } catch { return 96; } }
+  public static uint SystemDpi() { try { uint d = GetDpiForSystem(); return d == 0 ? 96 : d; } catch { return 96; } }
+  // The largest visible top-level window of a process: for a program whose main window is not set yet.
+  public static IntPtr LargestOf(uint pid) {
+    IntPtr best = IntPtr.Zero; long area = 0;
+    EnumWindows(delegate (IntPtr h, IntPtr l) {
+      uint p; GetWindowThreadProcessId(h, out p);
+      if (p != pid || !IsWindowVisible(h)) return true;
+      RECT r; if (GetWindowRect(h, out r)) { long a = (long)(r.R - r.L) * (r.B - r.T); if (a > area) { area = a; best = h; } }
+      return true;
+    }, IntPtr.Zero);
+    return best;
+  }
+  // The window's own picture: PrintWindow with PW_RENDERFULLCONTENT (2) in a per-monitor DPI aware
+  // context, so it is drawn at its real pixels even when covered or partly off the screen; then
+  // scaled to w x h, the pixels the boxes are in. Null when the window could not be drawn.
+  public static System.Drawing.Bitmap Shot(IntPtr h, int w, int hh) {
+    IntPtr old = IntPtr.Zero;
+    try { old = SetThreadDpiAwarenessContext((IntPtr)(-4)); } catch { }
+    try {
+      RECT r; if (!GetWindowRect(h, out r)) return null;
+      int pw = r.R - r.L, ph = r.B - r.T; if (pw <= 0 || ph <= 0) return null;
+      var full = new System.Drawing.Bitmap(pw, ph);
+      bool ok;
+      using (var g = System.Drawing.Graphics.FromImage(full)) {
+        IntPtr dc = g.GetHdc();
+        try { ok = PrintWindow(h, dc, 2); } finally { g.ReleaseHdc(dc); }
+      }
+      if (!ok) { full.Dispose(); return null; }
+      if (w <= 0 || hh <= 0 || (pw == w && ph == hh)) return full;
+      var outp = new System.Drawing.Bitmap(w, hh);
+      using (var g = System.Drawing.Graphics.FromImage(outp)) {
+        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+        g.DrawImage(full, 0, 0, w, hh);
+      }
+      full.Dispose();
+      return outp;
+    } finally { if (old != IntPtr.Zero) { try { SetThreadDpiAwarenessContext(old); } catch { } } }
+  }
+}
+"@
+} catch { $WinOk = $false }
 # PowerShell names are not case-sensitive: this must not be called $A, or $a = $q.args below replaces it.
 $AE = [System.Windows.Automation.AutomationElement]
 $TopCond = [System.Windows.Automation.Condition]::TrueCondition
@@ -673,6 +736,35 @@ while ($true) {
         $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
         $res.result = [Convert]::ToBase64String($ms.ToArray())
       }
+      'mainwindow' {
+        Need
+        $mh = [IntPtr]::Zero
+        try { $mh = [PbInput]::MainWindow((Get-Process -Id $RootPid -ErrorAction Stop)) } catch {}
+        if ($mh -eq [IntPtr]::Zero -and $WinOk) { $mh = [PbWin]::LargestOf([uint32]$RootPid) }
+        $changed = $false
+        if ($mh -ne [IntPtr]::Zero -and $mh -ne $RootH) {
+          $el = $AE::FromHandle($mh)
+          $script:RootH = $mh
+          $rid = Rid $el; $cache[$rid] = $el; $script:RootId = $rid; $changed = $true
+        }
+        $res.result = @{ root = $RootId; changed = $changed }
+      }
+      'windowinfo' {
+        Need
+        $info = [ordered]@{ dpi = 96; aware = -1 }
+        if ($WinOk) { $info.dpi = [int][PbWin]::Dpi($RootH); $info.aware = [PbWin]::Awareness(); $info.systemDpi = [int][PbWin]::SystemDpi() }
+        try { $wa = [System.Windows.Forms.Screen]::FromHandle($RootH).WorkingArea; $info.screen = @([int]$wa.X, [int]$wa.Y, [int]$wa.Width, [int]$wa.Height) } catch {}
+        $res.result = $info
+      }
+      'windowshot' {
+        Need
+        if (-not $WinOk) { throw 'PrintWindow is not available here' }
+        $bmp = [PbWin]::Shot($RootH, [int]$a.w, [int]$a.h)
+        if (-not $bmp) { throw 'PrintWindow did not draw the window' }
+        $ms = New-Object System.IO.MemoryStream
+        $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+        $res.result = [Convert]::ToBase64String($ms.ToArray())
+      }
       'close' { $e = $cache[$a.root]; if ($e) { (Pat $e ([System.Windows.Automation.WindowPattern]::Pattern)).Close() } }
       default { throw "unknown command $($q.cmd)" }
     }
@@ -970,6 +1062,16 @@ export class PowerShellUiaBackend implements UiaBackend {
       await this.request<string>('screenshot', { x: r[0], y: r[1], w: r[2], h: r[3] }),
       'base64',
     );
+  }
+  /** Re-read the program's main window (Casita retest, round 3: a fresh Notepad's first window was replaced). */
+  async mainWindow() {
+    return this.request<{ root: string; changed: boolean }>('mainwindow', {});
+  }
+  async windowInfo() {
+    return this.request<WindowInfo>('windowinfo', {});
+  }
+  async windowShot(w: number, h: number) {
+    return Buffer.from(await this.request<string>('windowshot', { w, h }), 'base64');
   }
   async paste(text: string, landed?: () => Promise<void>) {
     await this.request('paste', { text });
