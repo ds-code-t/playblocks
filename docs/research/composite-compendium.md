@@ -395,6 +395,23 @@ Next tests:
 
 Waiting on Grok: the rest of round 3 and its add-on. Sessions 1 to 4 are in and evaluated (G33 to G55).
 
+### When Grok's round 3 is complete (Dan, 2026-12-05 18:23)
+
+Do one full re-review of everything (ours and Grok's) and decide how each piece can be used. Do not drop anything for being heavy, slow or impractical on most pages. Ask where it still earns a place:
+- as a lazy view made only on request;
+- as an agent or Workbench investigation tool;
+- for one element type or one kind of edge case;
+- inside failure explanation (gap G38).
+
+Consider whole different kinds of composite for different situations rather than one composite for everything. Examples:
+- a light one for plain test steps;
+- a deep one for failures;
+- a full one for agent investigation;
+- a budgeted one for huge pages;
+- one per surface.
+
+Write the result here and in the findings ledger.
+
 ## 10. Where everything lives
 
 | What | Where |
