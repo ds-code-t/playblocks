@@ -302,14 +302,26 @@ export function machineName(wsEndpoint?: string): string {
 }
 
 /**
- * $MACHINE (2026-12-04, locked): the machine where the action takes place, read-only. Where the
- * test's browser runs (a remote browser's host, from connectOptions) or, without one, this machine;
- * separate from $SYSTEM, which is where the run started.
+ * $MACHINE (2026-12-04, locked; shape 2026-12-06, design part 7): the machine where the action takes
+ * place now, read-only, in the same shape as $INITIATOR (name, os, ip, screens, scaling, session).
+ * The focused app's machine, else the machine the test's browsers run on, else this computer.
+ * `here` is true when that is the initiator.
  */
+let machineNow: () => Record<string, unknown> | undefined = () => undefined;
+export function useMachineNow(fn: () => Record<string, unknown> | undefined): void {
+  machineNow = fn;
+}
 defineBuiltIn('MACHINE', 'live', () => {
+  const m = machineNow();
+  if (m) return { ...m, here: false };
   let ws: string | undefined;
   try {
     ws = (base.info().project.use as { connectOptions?: { wsEndpoint?: string } }).connectOptions?.wsEndpoint;
   } catch {}
-  return { name: machineName(ws), here: hostname() };
+  if (ws && !/^wss?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(ws)) return { name: machineName(ws), here: false };
+  let own: Record<string, unknown> = {};
+  try {
+    own = JSON.parse(process.env.PLAYBLOCKS_INITIATOR_FACTS ?? '{}');
+  } catch {}
+  return { ...own, name: (own.name as string) ?? hostname(), here: true };
 });

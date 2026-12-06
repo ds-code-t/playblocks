@@ -168,7 +168,56 @@ export interface Settings {
    * by an app, a browser or a service call. Each map's default entry is "system" (the machine's own).
    */
   network: NetworkSettings;
+  /**
+   * Remote machines (Dan, voice, 2026-12-06 11:00 to 12:19, design part 7). The machines list:
+   * named entries (address, port, fingerprint, tags, relay, min, proxy, notes, off), found by name
+   * wherever they are defined; a block adds or replaces entries by name, "off" removes one.
+   */
+  machines: Record<string, MachineSetting | 'off'>;
+  /**
+   * Where browsers and apps under this block run: a machine's name or a requirement ("Windows 11
+   * with Edge", "tag:finance"); unset or "here": this computer. Browsers follow the value in force
+   * when a worker starts (the master block, the launch, PLAYBLOCKS_RUN_ON); apps, the value in force
+   * when they open.
+   */
+  runOn?: string;
+  /** This test or flow controls a machine's desktop: reserve it when the test starts. */
+  desktop: boolean;
+  /** The desktop lease: { expires (ms, 1 hour), maxWait (ms before a conflict fails, 10 minutes), mode: auto | force | ignore }. */
+  desktopLease: DesktopLeaseSetting;
+  /** A number on a test's top block, inherited: higher starts first among the tests waiting for a machine. */
+  priority: number;
+  /** Take the whole machine (every slot) for the test. */
+  exclusive: boolean;
+  /** Benching: { after: machine problems in a row (3), timeoutsAcross: tests whose plain timeouts count (2) } or off. */
+  bench: { after: number; timeoutsAcross: number } | 'off';
 }
+
+/** One machine in the list (its name is the key). */
+export interface MachineSetting {
+  address?: string;
+  port?: number;
+  fingerprint?: string;
+  tls?: 'pinned' | 'system';
+  relay?: string;
+  tags?: string[];
+  min?: number;
+  proxy?: string;
+  notes?: string;
+  off?: boolean;
+}
+
+export interface DesktopLeaseSetting {
+  expires: number;
+  maxWait: number;
+  mode: 'auto' | 'force' | 'ignore';
+}
+
+export const DESKTOP_LEASE_DEFAULTS: DesktopLeaseSetting = {
+  expires: 3_600_000,
+  maxWait: 600_000,
+  mode: 'auto',
+};
 
 /**
  * Diagnosis levels: live (anything, on the running page), copy (the complete offline copy and the
@@ -280,8 +329,13 @@ export type HooksPatch = Partial<Record<HookMoment, Record<string, HookItem | 'o
 
 /** Part of the settings, as a project, test, flow, block or step sets them. */
 export type SettingsPatch = Partial<
-  Omit<Settings, 'focus' | 'hooks' | 'reveal' | 'visibility' | 'intrusiveness' | 'network'>
+  Omit<
+    Settings,
+    'focus' | 'hooks' | 'reveal' | 'visibility' | 'intrusiveness' | 'network' | 'desktopLease' | 'bench'
+  >
 > & {
+  desktopLease?: Partial<DesktopLeaseSetting>;
+  bench?: Partial<{ after: number; timeoutsAcross: number }> | 'off';
   intrusiveness?: Partial<Intrusiveness>;
   network?: Partial<NetworkSettings>;
   visibility?: Partial<Thresholds>;
@@ -332,6 +386,12 @@ export const SETTINGS_DEFAULTS: Settings = {
   intrusiveness: INTRUSIVENESS_DEFAULTS,
   network: NETWORK_DEFAULTS,
   viewer: 'failures',
+  machines: {},
+  desktop: false,
+  desktopLease: DESKTOP_LEASE_DEFAULTS,
+  priority: 0,
+  exclusive: false,
+  bench: { after: 3, timeoutsAcross: 2 },
 };
 
 export const SETTINGS_HELP: Record<string, string> = {
@@ -410,6 +470,24 @@ export const SETTINGS_HELP: Record<string, string> = {
   'network.certificate': 'The certificate entry used when nothing names one ("system" by default).',
   'network.strict': 'Only named entries: "system" is never used, even as a default.',
   'network.downloadHost': 'A host for browser downloads (PLAYWRIGHT_DOWNLOAD_HOST).',
+  machines:
+    'Remote machines by name: { address, port (4460), fingerprint (the machine\'s certificate, pinned), tls: system (an organisation certificate), relay (host:port when the machine dials out), tags, min (its least share of tests), proxy, notes, off }. A block adds or replaces entries by name; "off" removes one. Edited on the Machines page.',
+  runOn:
+    'Where browsers and apps under this block run: a machine\'s name, or a requirement such as "Windows 11 with Edge" or "tag:finance" (the least busy matching machine); "here" or unset: this computer. Browsers take the value in force when a worker starts (master block, launch, PLAYBLOCKS_RUN_ON); apps, the value when they open.',
+  desktop:
+    "This test or flow controls a machine's desktop: its lease is taken when the test starts. Tests whose own steps open or use an app are marked by the scan without it; a desktop step reached on a machine with nothing reserved fails at once and says to set this.",
+  desktopLease:
+    'The desktop lease on a machine: { expires: 3600000 (ms without a desktop step before it lapses), maxWait: 600000 (ms a conflict waits, with a warning, before it fails naming the holder), mode: auto | force (take it over) | ignore (do not ask) }.',
+  'desktopLease.expires': 'How long the desktop lease lasts without a desktop step (ms; 1 hour by default).',
+  'desktopLease.maxWait':
+    'How long a test waits for a desktop another run holds before it fails, naming the holder (ms).',
+  'desktopLease.mode':
+    'auto (default), force (take the lease over from another run) or ignore (do not ask for it).',
+  priority:
+    "A number on a test's top block, inherited: among tests waiting for a machine's slot or desktop, higher starts first (0 by default; a test can also say test('...', { annotation: { type: 'priority', description: '5' } }, ...)).",
+  exclusive: 'Take every slot of the machine for this test (nothing else runs there meanwhile).',
+  bench:
+    'Benching: { after: 3 (machine problems in a row: failed connections, browsers that do not start, hung desktop steps; not ordinary test failures), timeoutsAcross: 2 (plain timeouts count only when that many different tests time out in a row there) } or off. A benched machine takes no new tests until put back on the Machines page.',
 };
 
 const marks = new WeakMap<Scope, SettingsPatch>();
@@ -498,7 +576,9 @@ const OTHER_ENV = new Set(
     'FROZEN FROZEN_DIR HEADED IN_HOST LAUNCH LIBRARY LOCK_DIR MCP_TOOLS NESTED_RUN NO_DESKTOP OBSCURED OVERLAY UIA_CACHE DPI_AWARE ' +
     'OVERRIDE PUBLISH_TO PUBLISH_TOKEN PERSON_IDLE_MS PROJECT PYTHON RERUN_OF RESULTS_DIR ROWS RUN_DATA RUN_KIND RUN_STARTED SANDBOX ' +
     'SCREENS SUITE SUITE_MAP SUITE_STEP SURFACE SYSTEM TAGS TRIGGER UIA_FIXTURE WATCH SHORT_SECRET ' +
-    'RUN_PREPARED INITIATOR MACHINE QUIET_SUMMARY FLOWS_DIR HEALTH_VERBOSE ENV'
+    'RUN_PREPARED INITIATOR MACHINE QUIET_SUMMARY FLOWS_DIR HEALTH_VERBOSE ENV ' +
+    // Remote machines (2026-12-06).
+    'INITIATOR_NAME INITIATOR_FACTS MACHINE_LOCAL MACHINE_NAME MACHINE_PORT MACHINE_DIR MACHINES_STATE KNOWN_MACHINES RUN_ID RUN_MAP RUN_MAP_KEY RUN_MAP_FP RUN_MAP_RUN RELAY_KEY GITHUB_TOKEN GITHUB_API VERSION_OVERRIDE'
   )
     .split(' ')
     .map((n) => `PLAYBLOCKS_${n}`),
@@ -582,7 +662,7 @@ export function writeMasterSettings(patch: SettingsPatch, root = process.cwd()):
   return writeMasterHeader(root, patch as Record<string, unknown>);
 }
 
-const KEYS = new Set([...Object.keys(SETTINGS_DEFAULTS), 'waitTime', 'failureCopy', 'launchName']);
+const KEYS = new Set([...Object.keys(SETTINGS_DEFAULTS), 'waitTime', 'failureCopy', 'launchName', 'runOn']);
 const RULES = ['never', 'text', 'any'];
 
 /** Check a settings map: known keys, the right kinds of value. */
@@ -655,6 +735,67 @@ function check(p: unknown, where: string): SettingsPatch {
         if (!(j in THRESHOLDS) || typeof n !== 'number' || n < 0)
           throw new PbError('E_INPUT', `setting "visibility.${j}" in ${where} is a number of 0 or more`, {
             candidates: Object.keys(THRESHOLDS),
+          });
+    }
+    if (k === 'machines') {
+      if (v === null || typeof v !== 'object' || Array.isArray(v))
+        throw new PbError('E_INPUT', `setting "machines" in ${where} is a map of named machines`);
+      const keys = ['address', 'port', 'fingerprint', 'tls', 'relay', 'tags', 'min', 'proxy', 'notes', 'off'];
+      for (const [name, e] of Object.entries(v as object)) {
+        if (e === 'off') continue;
+        if (e === null || typeof e !== 'object' || Array.isArray(e))
+          throw new PbError(
+            'E_INPUT',
+            `machine "${name}" in ${where} is a map ({ address, port, ... }) or off`,
+          );
+        for (const [j, x] of Object.entries(e as object)) {
+          if (!keys.includes(j))
+            throw new PbError('E_INPUT', `machine "${name}" in ${where}: "${j}" is unknown`, {
+              candidates: keys,
+            });
+          if ((j === 'port' || j === 'min') && (typeof x !== 'number' || x < 0))
+            throw new PbError('E_INPUT', `machine "${name}" in ${where}: ${j} is a number`);
+          if (j === 'tags' && (!Array.isArray(x) || x.some((t) => typeof t !== 'string')))
+            throw new PbError('E_INPUT', `machine "${name}" in ${where}: tags is a list of words`);
+          if (j === 'tls' && x !== 'pinned' && x !== 'system')
+            throw new PbError('E_INPUT', `machine "${name}" in ${where}: tls is pinned or system`);
+          if (j === 'off' && typeof x !== 'boolean')
+            throw new PbError('E_INPUT', `machine "${name}" in ${where}: off is true or false`);
+          if (['address', 'fingerprint', 'relay', 'proxy', 'notes'].includes(j) && typeof x !== 'string')
+            throw new PbError('E_INPUT', `machine "${name}" in ${where}: ${j} is text`);
+        }
+      }
+    }
+    if (k === 'runOn' && typeof v !== 'string')
+      throw new PbError(
+        'E_INPUT',
+        `setting "runOn" in ${where} is a machine's name or a requirement ("Windows 11 with Edge")`,
+      );
+    if ((k === 'desktop' || k === 'exclusive') && typeof v !== 'boolean')
+      throw new PbError('E_INPUT', `setting "${k}" in ${where} is true or false`);
+    if (k === 'priority' && (typeof v !== 'number' || !Number.isFinite(v)))
+      throw new PbError('E_INPUT', `setting "priority" in ${where} is a number (higher starts first)`);
+    if (k === 'desktopLease') {
+      if (v === null || typeof v !== 'object' || Array.isArray(v))
+        throw new PbError('E_INPUT', `setting "desktopLease" in ${where} is { expires, maxWait, mode }`);
+      for (const [j, x] of Object.entries(v as object)) {
+        if ((j === 'expires' || j === 'maxWait') && (typeof x !== 'number' || x <= 0))
+          throw new PbError('E_INPUT', `setting "desktopLease.${j}" in ${where} is a number of ms`);
+        if (j === 'mode' && !['auto', 'force', 'ignore'].includes(x as string))
+          throw new PbError('E_INPUT', `setting "desktopLease.mode" in ${where} is auto, force or ignore`);
+        if (!['expires', 'maxWait', 'mode'].includes(j))
+          throw new PbError('E_INPUT', `setting "desktopLease.${j}" in ${where} is unknown`, {
+            candidates: ['expires', 'maxWait', 'mode'],
+          });
+      }
+    }
+    if (k === 'bench' && v !== 'off') {
+      if (v === null || typeof v !== 'object' || Array.isArray(v))
+        throw new PbError('E_INPUT', `setting "bench" in ${where} is off or { after, timeoutsAcross }`);
+      for (const [j, x] of Object.entries(v as object))
+        if (!['after', 'timeoutsAcross'].includes(j) || typeof x !== 'number' || x < 0)
+          throw new PbError('E_INPUT', `setting "bench.${j}" in ${where} is a number`, {
+            candidates: ['after', 'timeoutsAcross'],
           });
     }
     if (k === 'launchName' && (typeof v !== 'string' || !v.trim() || v.length > 200))
@@ -859,6 +1000,9 @@ function merge(into: Settings, p: SettingsPatch | undefined): Settings {
     signalScan,
     visual,
     reportPortal,
+    machines,
+    desktopLease,
+    bench,
     ...rest
   } = p;
   if (rest.failureCopy !== undefined) {
@@ -899,6 +1043,15 @@ function merge(into: Settings, p: SettingsPatch | undefined): Settings {
           }
         : undefined,
     visibility: { ...into.visibility, ...(visibility ?? {}) },
+    // Machines are named entries like health checks: added or replaced by name, "off" removes one.
+    machines: mergeNamed(into.machines ?? {}, machines),
+    desktopLease: { ...(into.desktopLease ?? {}), ...(desktopLease ?? {}) },
+    bench:
+      bench === 'off'
+        ? 'off'
+        : bench
+          ? { ...(into.bench === 'off' || !into.bench ? {} : into.bench), ...bench }
+          : into.bench,
     // One switch at a time: a block that allows expanding keeps the inherited rest.
     reveal: { ...into.reveal, ...(reveal ?? {}) },
     hooks: mergeHooks(into.hooks, hooks),

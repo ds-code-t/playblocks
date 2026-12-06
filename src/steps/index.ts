@@ -162,6 +162,8 @@ export {
   spanMs,
 } from './ledger.ts';
 import './ledgersteps.ts';
+import './desktopscan.ts';
+import './remotesteps.ts';
 export {
   checksAt,
   type HealthContext,

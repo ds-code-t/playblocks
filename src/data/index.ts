@@ -34,7 +34,7 @@ export {
 } from './context.ts';
 export { type DataFixtures, expect, test } from './fixture.ts';
 export { type DataHandle, data, runData } from './handle.ts';
-export { isMissing, type PathPart, parsePath, walk } from './path.ts';
+export { isMissing, type PathPart, parsePath, pathHead, selectPath, walk } from './path.ts';
 export { onSave, Scope, type ScopeKind, useFromMask, type ValueMeta } from './scope.ts';
 export { yaml } from './yaml.ts';
 export {
@@ -73,6 +73,12 @@ export {
   treeEntry,
   treeNames,
   treeValue,
+  canonicalTreeNames,
+  checkTreeNames,
+  type NameClash,
+  selectTreePath,
+  treeNameClashes,
+  treeNameKey,
 } from './tree.ts';
 export {
   fitsRule,
@@ -85,6 +91,8 @@ export {
   type SaveHow,
   type SaveOptions,
   saveValue,
+  linkedEntries,
+  useWriter,
   type WhenFull,
   writeMatches,
 } from './save.ts';

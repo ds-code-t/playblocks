@@ -4,7 +4,7 @@
 // Workbench shows them on the block they concern (each can be dismissed, and turned off by kind);
 // the agents' tools return the same hints with parse and check. Plain test runs never see them.
 import { categoryWord, suggestPlural } from '../describe/index.ts';
-import { catalogEntry } from '../data/index.ts';
+import { catalogEntry, pathHead } from '../data/index.ts';
 import { parseSentence, type StepAction } from './grammar.ts';
 
 export interface Hint {
@@ -135,7 +135,7 @@ defineHint({
     const checked = new Set<string>();
     for (const [k, st] of steps.entries()) {
       for (const a of st.actions) {
-        if (k < i && a.saveAs) saved.add(a.saveAs.split('.')[0]!);
+        if (k < i && a.saveAs) saved.add(pathHead(a.saveAs));
       }
       for (const m of st.sentence.matchAll(
         /\{\{\s*([A-Za-z_][\w-]*)[^}]*\}\}\s+(?:has\s+a\s+value|has\s+no\s+value|is\s+fully\s+resolved)/gi,

@@ -20,6 +20,7 @@ export const MODULE_LOADERS: Record<string, Loader> = {
   steps: () => import('../steps/index.ts'),
   sandbox: () => import('../sandbox/index.ts'),
   search: () => import('../search/index.ts'),
+  remote: () => import('../remote/index.ts'),
 };
 
 /** First op-name segment -> owning module. */
@@ -29,7 +30,9 @@ export const PREFIX_OWNER: Record<string, string | string[]> = {
   doctor: 'cli',
   agents: 'cli',
   config: 'config',
-  machine: 'config',
+  machine: ['config', 'remote'],
+  machines: 'steps',
+  desktop: 'steps',
   services: 'dashboard',
   triage: 'dashboard',
   init: 'cli',

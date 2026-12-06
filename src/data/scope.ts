@@ -79,6 +79,11 @@ export class Scope {
    * loop that saves several times loses nothing. A plain read gives the latest.
    */
   readonly history = new Map<string, unknown[]>();
+  /**
+   * The keys of an ordered linked map's entries (2026-12-06, design part 7), one per entry of the
+   * name's history, in the same order: who wrote each (or the key the save gave).
+   */
+  readonly linked = new Map<string, string[]>();
   #readonly = false;
 
   constructor(kind: ScopeKind, name: string, parent?: Scope, values?: Record<string, unknown>) {

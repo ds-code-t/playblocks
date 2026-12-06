@@ -186,4 +186,46 @@ export function freezeSystem(): void {
   process.env.PLAYBLOCKS_SYSTEM = JSON.stringify(rest);
 }
 
-defineBuiltIn('SYSTEM', 'constant', systemFacts);
+/**
+ * $INITIATOR (Dan, 2026-12-06, design part 7): the computer that starts the run, in the same shape
+ * as a machine (name, os with its version and label, ip, screens, scaling, session), plus what
+ * $SYSTEM always had (user, host, cpus, memoryGb, node, ci, vars, run). Screens and the session are
+ * worked out once in the run's main process (PLAYBLOCKS_INITIATOR_FACTS).
+ */
+export function initiatorValue(): Record<string, unknown> {
+  const base = systemFacts() as Record<string, unknown> & {
+    os: Record<string, unknown>;
+    host: string;
+    user: string;
+  };
+  let extra: Record<string, unknown> = {};
+  try {
+    extra = JSON.parse(process.env.PLAYBLOCKS_INITIATOR_FACTS ?? '{}') as Record<string, unknown>;
+  } catch {}
+  const eos = (extra.os ?? {}) as Record<string, unknown>;
+  return {
+    ...base,
+    name: (extra.name as string) ?? base.host,
+    os: { ...base.os, ...(eos.label ? { label: eos.label } : {}) },
+    ip: (extra.ip as string) ?? base.ip,
+    screens: (extra.screens as unknown[]) ?? [],
+    scaling: (extra.scaling as number) ?? 1,
+    session: (extra.session as Record<string, unknown>) ?? { user: base.user, kind: 'unknown' },
+  };
+}
+
+defineBuiltIn('INITIATOR', 'constant', initiatorValue);
+// "system" was the old name of the initiator (2026-12-06): still read, with a note once.
+let systemSaid = false;
+defineBuiltIn('SYSTEM', 'constant', () => {
+  if (!systemSaid) {
+    systemSaid = true;
+    process.emitWarning(
+      '$SYSTEM is now $INITIATOR (the computer that starts the run); $SYSTEM still works as its alias',
+      {
+        code: 'PLAYBLOCKS_DEPRECATED',
+      },
+    );
+  }
+  return initiatorValue();
+});

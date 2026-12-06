@@ -42,3 +42,19 @@ export function walk(value: unknown, parts: PathPart[]): unknown {
 export function isMissing(v: unknown): boolean {
   return v === MISSING;
 }
+
+/**
+ * The one path selector (Dan, 2026-12-06, design part 7: "one selector for every path into it"):
+ * a dotted path with indexes (orders[0].id, orders[-1].id, a["b.c"]) read from a value.
+ * Undefined when a part is missing. Every place that takes a path apart uses parsePath and this,
+ * never its own split on dots.
+ */
+export function selectPath(value: unknown, path: string | PathPart[]): unknown {
+  const v = walk(value, typeof path === 'string' ? parsePath(path) : path);
+  return isMissing(v) ? undefined : v;
+}
+
+/** The first name of a path (orders[0].id -> orders), by the same parser. */
+export function pathHead(path: string): string {
+  return String(parsePath(path)[0]);
+}

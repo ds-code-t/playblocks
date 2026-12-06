@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { test as base, type TestInfo } from '@playwright/test';
 import { PbError } from '../registry/index.ts';
 import { finishedStep, finishStep } from './layers.ts';
+import { useWriter } from './save.ts';
 import { Scope, type ScopeKind, useSavingFrom } from './scope.ts';
 
 export const RUN_DATA_ENV = 'PLAYBLOCKS_RUN_DATA';
@@ -121,6 +122,19 @@ export function registerKeyedTable(key: string, rows: unknown, fileKeyExists: (k
   m.set(key, rows);
   fileTables.set(file, m);
 }
+
+/** Flows' own scopes: who writes an ordered linked map's entry from inside one. */
+const flowScopes = new WeakSet<Scope>();
+
+// Who writes now (an ordered linked map's default key, 2026-12-06): the innermost flow, else the test.
+useWriter(() => {
+  for (let s: Scope | undefined = als.getStore(); s; s = s.parent) if (flowScopes.has(s)) return s.name;
+  try {
+    return base.info().titlePath.slice(1).join(' > ');
+  } catch {
+    return `worker ${process.env.TEST_WORKER_INDEX ?? process.pid}`;
+  }
+});
 
 /** The innermost scope: current step, else current test, else worker. */
 export function currentScope(): Scope {
@@ -523,6 +537,7 @@ export function flow<R>(
       name,
       call.asIfNested ? caller : (getTestScope()?.parent ?? getWorkerScope()),
     );
+    flowScopes.add(sealed);
     if (call.bringSettings !== false && !call.asIfNested) sealed.settingsParent = caller;
     const values: Record<string, unknown> = { ...defaults, ...(chosen ? sets[chosen] : {}) };
     for (const [k, v] of Object.entries(input)) if (k !== 'page' && v !== undefined) values[k] = v;

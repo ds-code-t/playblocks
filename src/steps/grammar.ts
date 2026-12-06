@@ -200,6 +200,10 @@ export interface StepAction {
     whenFull?: 'roll' | 'ignore' | 'error';
     /** "as a secret": masked wherever it could leak. */
     secret?: boolean;
+    /** "as a linked map": an ordered linked map, one entry per writer (2026-12-06). */
+    linked?: boolean;
+    /** "under "key"": the linked map's entry key (default: who wrote it). */
+    as?: string;
     mode?: 'insert' | 'overwrite' | 'set';
   };
   /**
@@ -2294,7 +2298,7 @@ function parseAction(raw: string): StepAction {
     return { verb: 'save', value: qv(m, 4), saveAs: qv(m, 1), saveHow: { mode: 'set' }, ...saveTarget(m[7]) };
   if (
     (m = new RegExp(
-      `^save\\s+(.+?)\\s+as\\s+(?:(a\\s+constant|a\\s+single\\s+value|one\\s+entry)\\s+)?${QV}(?:\\s+(as\\s+one\\s+entry|as\\s+a\\s+constant|as\\s+a\\s+single\\s+value))?(?<secret>\\s+as\\s+a\\s+secret)?(?:\\s+keeping\\s+(?<keepHow>the\\s+last|the\\s+first)\\s+(?<keepN>\\d+)|\\s+keeping\\s+(?<keepMax>\\d+)\\s+at\\s+most)?(?:\\s+keeping\\s+(?<only>(?:non-null|non-blank|numbers|text)(?:\\s*(?:,|and)\\s*(?:non-null|non-blank|numbers|text))*)\\s+only)?(?:\\s+requiring\\s+(?<req>(?:non-null|non-blank|numbers|text)(?:\\s*(?:,|and)\\s*(?:non-null|non-blank|numbers|text))*))?(?:\\s+(?:to|in)\\s+the\\s+(?<to>parent\\s+step|step|test|run|override))?$`,
+      `^save\\s+(.+?)\\s+as\\s+(?:(a\\s+constant|a\\s+single\\s+value|one\\s+entry|a\\s+linked\\s+map)\\s+)?${QV}(?:\\s+(as\\s+one\\s+entry|as\\s+a\\s+constant|as\\s+a\\s+single\\s+value|as\\s+a\\s+linked\\s+map))?(?:\\s+under\\s+"(?<under>[^"]+)")?(?<secret>\\s+as\\s+a\\s+secret)?(?:\\s+keeping\\s+(?<keepHow>the\\s+last|the\\s+first)\\s+(?<keepN>\\d+)|\\s+keeping\\s+(?<keepMax>\\d+)\\s+at\\s+most)?(?:\\s+keeping\\s+(?<only>(?:non-null|non-blank|numbers|text)(?:\\s*(?:,|and)\\s*(?:non-null|non-blank|numbers|text))*)\\s+only)?(?:\\s+requiring\\s+(?<req>(?:non-null|non-blank|numbers|text)(?:\\s*(?:,|and)\\s*(?:non-null|non-blank|numbers|text))*))?(?:\\s+(?:to|in)\\s+the\\s+(?<to>parent\\s+step|step|test|run|override))?$`,
       'i',
     ).exec(s))
   ) {
@@ -2310,6 +2314,8 @@ function parseAction(raw: string): StepAction {
       ...(/one\s+entry/.test(how) ? { oneEntry: true } : {}),
       ...(/single/.test(how) ? { single: true } : {}),
       ...(/constant/.test(how) ? { constant: true } : {}),
+      ...(/linked/.test(how) ? { linked: true } : {}),
+      ...(g.under ? { as: g.under } : {}),
       ...(g.secret ? { secret: true } : {}),
       ...(keepN
         ? {
@@ -2924,8 +2930,10 @@ export function writeAction(a: StepAction): string {
             ? ' as a single value'
             : h?.oneEntry
               ? ' as one entry'
-              : '';
-        const secret = h?.secret ? ' as a secret' : '';
+              : h?.linked
+                ? ' as a linked map'
+                : '';
+        const secret = `${h?.as ? ` under "${h.as}"` : ''}${h?.secret ? ' as a secret' : ''}`;
         const n =
           h?.keep === undefined
             ? ''

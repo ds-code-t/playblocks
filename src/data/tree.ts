@@ -3,8 +3,13 @@
 // and file names, without their extensions, are the names of its parts, so data/users/alice.yaml
 // is users.alice. Kind folders (users, apps, pages, calls, flows, selectors, categories) that live
 // elsewhere in the project are mounted under their usual name. Within one folder, two entries
-// whose names differ only by letter case or extension are an error naming both (case is ignored
-// for file and folder names only; keys inside files keep their exact case).
+// whose names are the same after dropping the extension and ignoring letter case, spaces and
+// punctuation (a file and a folder too) are a hard error naming both (Dan, 2026-12-06, design part
+// 7: "Maps"); it is checked at load (`checkTreeNames`, the run's start) and before a push
+// (`playblocks data.names`). Keys inside files keep their exact case. The tree is the global map:
+// read-only for the run (a run never writes these files; saving a value under the same name keeps
+// it in the run's own maps, which shadow it). Every path into it goes through one selector
+// (`selectTreePath`, below, and `selectPath` in path.ts for paths below a file).
 //
 // Data is data everywhere: a file holds plain data, and what an entry means comes from the step
 // that uses it. YAML, JSON and TypeScript data files are read (a TypeScript file's default export,
@@ -14,6 +19,7 @@ import { createRequire } from 'node:module';
 import { basename, join, relative, resolve } from 'node:path';
 import { PbError } from '../registry/index.ts';
 import { IGNORED } from './catalog.ts';
+import { parsePath, selectPath } from './path.ts';
 import { yaml } from './yaml.ts';
 
 /** The folders a kind word reads by default: User Alice -> users.alice. */
@@ -65,6 +71,17 @@ const parsed = new Map<string, { mtime: number; value: unknown }>();
 const trees = new Map<string, { at: number; mounts: Map<string, string> }>();
 const TTL = process.env.TEST_WORKER_INDEX !== undefined ? Number.POSITIVE_INFINITY : 3000;
 
+/**
+ * A name as the tree compares it: no extension, letter case, spaces and punctuation ignored
+ * (Dan, 2026-12-06: "Order Items.yaml", "order-items/" and "orderItems.json" are one name).
+ */
+export function treeNameKey(name: string): string {
+  return stemOf(name)
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\s\p{P}\p{S}]+/gu, '');
+}
+
 function stemOf(name: string): string {
   return name.replace(/\.(ya?ml|json|[cm]?ts|[cm]?js)$/i, '').replace(/\.(call|flow|selectors)$/i, '');
 }
@@ -94,7 +111,7 @@ function readFolder(dir: string): Folder {
     )
       continue;
     const stem = isDir ? name : stemOf(name);
-    const k = stem.toLowerCase();
+    const k = treeNameKey(stem) || stem.toLowerCase();
     const prev = f.entries.get(k);
     if (prev) {
       prev.clash = path;
@@ -110,7 +127,9 @@ function clashError(a: string, b: string, cwd: string): PbError {
   return new PbError(
     'E_INPUT',
     `two entries share one name: ${posix(relative(cwd, a))} and ${posix(relative(cwd, b))}`,
-    { fix: 'rename one of them (names ignore letter case and the file extension)' },
+    {
+      fix: 'rename one of them (names ignore the file extension, letter case, spaces and punctuation; a file and a folder too)',
+    },
   );
 }
 
@@ -225,8 +244,8 @@ export function treeEntry(
 ): { path: string; dir: boolean } | undefined {
   const root = dataRoot(cwd);
   const f = readFolder(root);
-  const e = f.entries.get(head.toLowerCase());
-  const mount = mountsOf(cwd).get(head.toLowerCase());
+  const e = f.entries.get(treeNameKey(head) || head.toLowerCase());
+  const mount = [...mountsOf(cwd).entries()].find(([k]) => treeNameKey(k) === treeNameKey(head))?.[1];
   if (e && mount) throw clashError(e.path, mount, cwd);
   if (e) {
     if (e.clash) throw clashError(e.path, e.clash, cwd);
@@ -261,6 +280,128 @@ export function dataFile(path: string, cwd: string = process.cwd()): unknown {
     });
   if (DATA_EXT.test(full)) return readDataFile(full);
   return readFileSync(full, 'utf8');
+}
+
+/** One name clash in the tree: two entries of one parent folder that read as the same name. */
+export interface NameClash {
+  folder: string;
+  names: string[];
+  /** The name both read as (no extension, case, spaces and punctuation ignored). */
+  as: string;
+}
+
+/**
+ * Every name clash in the data tree and the mounted kind folders (Dan, 2026-12-06: a hard error at
+ * load and before a push). Reads folder names only; no file is parsed.
+ */
+export function treeNameClashes(cwd: string = process.cwd()): NameClash[] {
+  const out: NameClash[] = [];
+  const seenDirs = new Set<string>();
+  const visit = (dir: string, depth: number) => {
+    if (depth > 12 || seenDirs.has(dir)) return;
+    seenDirs.add(dir);
+    let names: string[] = [];
+    try {
+      names = readdirSync(dir);
+    } catch {
+      return;
+    }
+    const byKey = new Map<string, string[]>();
+    for (const name of names.sort()) {
+      if (IGNORED.has(name) || name.startsWith('.')) continue;
+      const path = join(dir, name);
+      let isDir = false;
+      try {
+        isDir = statSync(path).isDirectory();
+      } catch {
+        continue;
+      }
+      if (
+        !isDir &&
+        (!DATA_EXT.test(name) || /\.(d\.ts|test\.[cm]?[jt]s|spec\.[cm]?[jt]s|e2e\.[cm]?[jt]s)$/i.test(name))
+      )
+        continue;
+      const k = treeNameKey(isDir ? name : stemOf(name)) || name.toLowerCase();
+      byKey.set(k, [...(byKey.get(k) ?? []), isDir ? `${name}/` : name]);
+      if (isDir) visit(path, depth + 1);
+    }
+    for (const [k, list] of byKey)
+      if (list.length > 1) out.push({ folder: posix(relative(cwd, dir)) || '.', names: list, as: k });
+  };
+  const root = dataRoot(cwd);
+  // The project folder itself as the data root (no data/ folder): only data names count there.
+  if (strictRoot(cwd)) visit(root, 0);
+  else {
+    const before = out.length;
+    visit(root, 0);
+    // Without a data folder the project's own folders (src, node_modules, tests) are not data.
+    out.splice(before, out.length - before, ...out.slice(before).filter((c) => c.folder === '.'));
+  }
+  try {
+    for (const m of mountsOf(cwd).values()) visit(m, 0);
+  } catch (e) {
+    if (e instanceof PbError) {
+      const m = /: (.*) and (.*)$/.exec(e.message);
+      if (m) out.push({ folder: '(kind folders)', names: [m[1], m[2]], as: '' });
+    } else throw e;
+  }
+  return out;
+}
+
+/** The load check: a hard error naming every clash (the run's start calls it). */
+export function checkTreeNames(cwd: string = process.cwd()): void {
+  const c = treeNameClashes(cwd);
+  if (!c.length) return;
+  throw new PbError(
+    'E_INPUT',
+    `names clash in the data tree: ${c.map((x) => `${x.folder}: ${x.names.join(' and ')}`).join('; ')}`,
+    {
+      fix: 'rename one of each pair (names ignore the file extension, letter case, spaces and punctuation; a file and a folder too)',
+    },
+  );
+}
+
+/**
+ * The tree's one path selector for names (Dan, 2026-12-06: "one selector for every path into
+ * it"): the leading names of a path, written as the tree writes them, as far as they go through
+ * folders and files. `Users.Alice Smith.role` reads users/alice-smith.yaml's role, and the
+ * answer is the names as written: ['users', 'alice-smith', 'role']. Names inside a file are left
+ * as written (keys keep their exact case).
+ */
+export function canonicalTreeNames(names: string[], cwd: string = process.cwd()): string[] {
+  if (!names.length) return names;
+  const out = [...names];
+  const head = treeEntry(names[0], cwd);
+  if (!head) return out;
+  const root = dataRoot(cwd);
+  const rootEntry = readFolder(root).entries.get(treeNameKey(names[0]) || names[0].toLowerCase());
+  out[0] = rootEntry ? rootEntry.name : basename(head.path);
+  let dir = head.dir ? head.path : undefined;
+  for (let i = 1; i < names.length && dir; i++) {
+    const e = readFolder(dir).entries.get(treeNameKey(names[i]) || names[i].toLowerCase());
+    if (!e) break;
+    out[i] = e.name;
+    dir = e.dir ? e.path : undefined;
+  }
+  return out;
+}
+
+/**
+ * Read a path from the global map (the data tree) through the one selector: the leading names
+ * matched as the tree matches names, the rest by `selectPath`. Undefined when it is not there.
+ */
+export function selectTreePath(path: string, cwd: string = process.cwd()): unknown {
+  const parts = parsePath(path);
+  const names: string[] = [];
+  for (const p of parts) {
+    if (typeof p !== 'string') break;
+    names.push(p);
+  }
+  const canon = canonicalTreeNames(names, cwd);
+  const all = [...canon, ...parts.slice(canon.length)];
+  const head = treeValue(String(all[0]), cwd);
+  if (head === undefined) return undefined;
+  return all.length === 1 ? head : selectPath(head, all.slice(1));
 }
 
 /** Forget cached folders and files (after files change). */

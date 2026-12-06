@@ -24,7 +24,15 @@ import { applyOverrides, Snapshot } from '../snapshot/index.ts';
 import type { AppRef } from './grammar.ts';
 import type { DriverHost, DriverState } from './ondriver.ts';
 import { graftPlan } from './graft.ts';
-import { acquire, holdForTest, machineName } from './lock.ts';
+import { acquire, holdForTest, machineName, useMachineNow } from './lock.ts';
+import {
+  appMachine,
+  browserMachine,
+  desktopGate,
+  localMachineName,
+  machinePlatform,
+  remoteDesktopDriver,
+} from './remote.ts';
 
 export interface App {
   /** a1, a2, ... in the order the test opened or found them. */
@@ -121,6 +129,15 @@ export async function makeDriver(t: DesktopTarget): Promise<Driver & { pid?: num
 
 async function makeDriverOn(t0: DesktopTarget): Promise<Driver & { pid?: number }> {
   if (factory) return factory(t0);
+  // Remote mode (2026-12-06): runOn names a machine; its backend, this computer's desktop driver.
+  const rc = await appMachine();
+  if (rc) {
+    let env: Record<string, string> = {};
+    try {
+      env = networkEnv(currentSettings().network);
+    } catch {}
+    return remoteDesktopDriver(rc, t0, env, currentInfo());
+  }
   const { WindowsDriver, defaultBackend } = await import('../driver-windows/index.ts');
   if (process.env.PLAYBLOCKS_UIA_FIXTURE) return new WindowsDriver(defaultBackend(), t0).attach();
   // The embedded web graft (C11): a launched Electron, WebView2 or Chromium app opens a DevTools
@@ -194,8 +211,12 @@ export async function desktopTurn<T>(fn: () => Promise<T>): Promise<T> {
   const maxWait = Number(process.env.PLAYBLOCKS_DESKTOP_WAIT_MS ?? 600_000);
   // Tests take the machine's desktop for the whole test (2026-12-04, locked: a lock on the machine,
   // exclusive), so two tests never mix their input; outside a test (the Workbench) one action holds it.
-  const key = `desktop:${machineName()}`;
   const ti = currentInfo();
+  // The machine the step acts on: the focused app's (remote mode), this one in whole-run mode.
+  const remote = (focusedApp(ti)?.driver as { machine?: string } | undefined)?.machine ?? localMachineName();
+  const key = `desktop:${remote ?? machineName()}`;
+  // On a machine, the test's desktop lease is refreshed, or the step fails at once with none reserved.
+  if (remote) await desktopGate(ti, remote);
   const held = ti ? undefined : await acquire({ key, slots: 1, maxWait });
   try {
     if (ti) await holdForTest(ti, { key, slots: 1, maxWait });
@@ -310,9 +331,13 @@ export async function openApp(
   info: TestInfo | undefined,
   o: { name: string; program?: string; window?: string; by: string; step?: string; cwd: string },
 ): Promise<App> {
-  let program = o.program ?? BUILT_IN_PROGRAMS[process.platform]?.[o.name.toLowerCase()] ?? o.name;
+  // On a machine (remote mode) the built-in names are the machine's platform's, and a path is the
+  // machine's own.
+  const rc = await appMachine();
+  const platform = rc ? machinePlatform(rc) : process.platform;
+  let program = o.program ?? BUILT_IN_PROGRAMS[platform]?.[o.name.toLowerCase()] ?? o.name;
   // A path in the project (apps/TestApp.exe) is read from the project folder.
-  if (/[\\/]/.test(program) && !isAbsolute(program)) program = resolvePath(o.cwd, program);
+  if (!rc && /[\\/]/.test(program) && !isAbsolute(program)) program = resolvePath(o.cwd, program);
   const app = await adopt(
     info,
     { app: program, ...(o.window ? { window: o.window } : {}) },
@@ -395,8 +420,25 @@ export function appFacts(a: App, focus?: App): Record<string, unknown> {
     launched: a.launched,
     desktop: !!a.desktop,
     pid: a.pid ?? null,
+    machine: (a.driver as { machine?: string }).machine ?? localMachineName() ?? 'initiator',
   };
 }
+
+// $MACHINE: the focused app's machine, else the machine the test's browsers run on.
+useMachineNow(() => {
+  let ti: TestInfo | undefined;
+  try {
+    ti = base.info();
+  } catch {}
+  const app = focusedApp(ti);
+  const name = (app?.driver as { machine?: string } | undefined)?.machine;
+  const bm = browserMachine();
+  const c = name && bm?.entry.name === name ? bm : name ? undefined : bm;
+  if (c?.facts) return { ...c.facts, name: c.entry.name };
+  if (name) return { name };
+  const local = localMachineName();
+  return local ? { name: local } : undefined;
+});
 
 /** The per-sentence carry-over for phrases run in an app ("in the X Table, ..." inside the app). */
 export function newAppState(): DriverState {

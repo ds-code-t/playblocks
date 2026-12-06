@@ -32,6 +32,7 @@ import {
   writeMasterSettings,
 } from './settings.ts';
 import { MASTER_FILE } from './master.ts';
+import { machinesOps } from './machinesops.ts';
 import { hintKinds, hintsFor } from './hints.ts';
 import { appFolders, flowNamesIn, testTitlesIn } from './appfolders.ts';
 
@@ -452,3 +453,5 @@ export const runTargetsOp = defineOp({
 });
 
 ops.push(runTargetsOp);
+// Remote machines (2026-12-06): the machines list, its control, whole-run mode, the desktop scan.
+ops.push(...machinesOps);

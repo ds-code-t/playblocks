@@ -22,6 +22,8 @@ export type Rule = 'non-null' | 'non-blank' | 'numbers' | 'text';
 export interface SaveOptions {
   /** Keep a list as one entry instead of adding its items one by one. */
   oneEntry?: boolean;
+  /** An ordered linked map's entry key (default: who wrote it). */
+  as?: string;
   how?: SaveHow;
   /** Mark the name while saving (the key-name pill's dropdown). */
   mark?: Mark;
@@ -41,6 +43,33 @@ export interface Mark {
   whenFull?: WhenFull;
   /** Masked everywhere it could leak; works as usual in steps. */
   secret?: boolean;
+  /**
+   * An ordered linked map (Dan, 2026-12-06, design part 7): each save is one entry, keyed by who
+   * wrote it (the innermost named step or flow, else the test) unless the save gives a key; a key
+   * written again replaces its entry and moves it last. Read as the last ({{name}}), all
+   * ({{$all(name)}}), or by key ({{$linked(name, "key")}}; {{$linked(name)}} is the whole map).
+   */
+  linked?: boolean;
+}
+
+let writer: () => string = () => 'run';
+
+/** Who is writing now (set by the data context: the innermost named step or flow, else the test). */
+export function useWriter(fn: () => string): void {
+  writer = fn;
+}
+
+/** The entries of an ordered linked map as one object, in order (key -> value). */
+export function linkedEntries(
+  keys: string[] | undefined,
+  values: unknown[] | undefined,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (!keys || !values) return out;
+  keys.forEach((k, i) => {
+    out[k] = values[i];
+  });
+  return out;
 }
 
 interface MarkEntry extends Mark {
@@ -207,6 +236,36 @@ export function saveValue(scope: Scope, path: string, value: unknown, opts: Save
   }
   // keep N, and what happens when it is full.
   const limited = [...ms].reverse().find((m) => m.keep !== undefined);
+  if (ms.some((m) => m.linked)) {
+    // An ordered linked map: one entry per key, the newest last.
+    const key = opts.as ?? writer();
+    const saved: unknown[] = [];
+    for (const v of kept) {
+      const h = [...(scope.history.get(head) ?? [])];
+      const keys = [...(scope.linked.get(head) ?? h.map((_, i) => String(i + 1)))];
+      const at = keys.indexOf(key);
+      if (at >= 0) {
+        keys.splice(at, 1);
+        h.splice(at, 1);
+      } else if (limited?.keep !== undefined && h.length >= limited.keep) {
+        if ((limited.whenFull ?? 'roll') === 'ignore') continue;
+        if (limited.whenFull === 'error')
+          throw new PbError('E_STATE', `"${path}" keeps ${limited.keep} entries and is full`);
+        keys.splice(0, h.length - limited.keep + 1);
+        h.splice(0, h.length - limited.keep + 1);
+      }
+      h.push(v);
+      keys.push(key);
+      scope.history.set(head, h);
+      scope.linked.set(head, keys);
+      scope.values.set(head, v);
+      scope.noteSaved(head);
+      if (secret) scope.mark(head, ...MASKED);
+      saved.push(v);
+      notifySave({ key: head, value: v, scope: scope.kind, name: scope.name });
+    }
+    return saved;
+  }
   const keep = limited?.keep;
   const full: WhenFull = limited?.whenFull ?? 'roll';
   const saved: unknown[] = [];

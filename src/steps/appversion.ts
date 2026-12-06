@@ -8,6 +8,7 @@
 //   version: { url: "/api/version", path: "version" }  a JSON (or text) endpoint, relative to the app
 //   version: "2.4.1"                             written down as it is
 import type { Page } from '@playwright/test';
+import { selectPath } from '../data/index.ts';
 import { recordEvent } from '../records/index.ts';
 
 type VersionSpec = string | { meta?: string; text?: string; pattern?: string; url?: string; path?: string };
@@ -47,8 +48,7 @@ export async function noteAppVersion(
       const res = page ? await page.request.get(url) : await fetch(url);
       const body = await res.text();
       if (spec.path) {
-        let o: unknown = JSON.parse(body);
-        for (const p of spec.path.split('.')) o = (o as Record<string, unknown>)?.[p];
+        const o = selectPath(JSON.parse(body), spec.path);
         v = o === undefined || o === null ? undefined : String(o);
       } else v = body.trim();
     }

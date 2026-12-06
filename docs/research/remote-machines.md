@@ -39,3 +39,24 @@ Dan, voice, 2026-12-06 03:00 to 03:33: research overnight, talk in the morning. 
 2. Where the list of machines lives first: the project's files, the local dashboard, or a shared GitHub page?
 3. Should benching be automatic by default, and what counts as "too many failures" (for example, three failures in a row of tests that pass elsewhere)?
 4. Is an authenticated control port on each machine acceptable to your admins, or should control stay to "stop sending work"?
+
+## The layer cut and the two open checks (investigation, Claude, 2026-12-06 afternoon; first item of the remote build)
+
+### Where to cut the layers for the machine server
+
+Read in the code as it stands:
+
+- `src/driver/types.ts` defines `Driver` (snapshot, find, act, reveal, wait, screenshot, close). For desktops it is implemented once, by `WindowsDriver` (`src/driver-windows/driver.ts`), for every platform: it turns the platform's accessibility tree into the canonical tree, merges sources, keeps refs, finds and scores, and works out human input. Below it sits `UiaBackend` (`src/driver-windows/backend.ts`): the raw calls on one window (attach, tree, click, move, drag, wheel, type, keys, value, setValue, focus, resize, screenshot, OCR, paste, front, hasFocus, mainWindow, windowInfo, windowShot, close). PowerShell and the helper (Windows), JXA (Mac) and AT-SPI (Linux) are its backends.
+- Element types, profiles, sentences, custom blocks, the human view and identity live in `src/steps`, `src/snapshot` and `src/describe`, above `Driver`.
+- The capture sources under a desktop app are the backend's tree, its picture, its OCR, and an embedded app's DevTools port (the graft, `graftPlan` in what was `src/steps/graft.ts`).
+- Browsers: Playwright's own protocol is the lowest layer there; PlayBlocks' browser driver and the snapshot engine already work through Playwright from outside.
+
+**The cut:** the machine runs `UiaBackend` (the raw desktop driver), the graft's launch side and DevTools port (the capture source), and Playwright's own server. Everything from `WindowsDriver` up runs on the initiator. `RemoteUiaBackend` is a `UiaBackend` whose calls cross the wire, so the desktop driver, the composite and every step work unchanged. The graft's launch side moved to `src/driver-windows/graftplan.ts` (re-exported from steps) so the machine can run it; an app's DevTools port is reached through a tunnel the server opens only for ports of apps that session launched.
+
+### Does a run-wide map exist?
+
+Yes: the run store (`src/data/runstore.ts`, since 2026-12-02), a file with a lock in the results folder, shared by every worker of a run on one computer, read-write, with the usual saving rules (unique/single, constant, keep N with roll, ignore or error, rules, secret). It is not reachable from another computer. Acted on: it can now be held elsewhere (`PLAYBLOCKS_RUN_MAP`: the machine's own server, which holds it for the initiator while the initiator serves it, else for the run itself), with the same read and write-under-lock calls; and the ordered linked map is a new kind in every read-write map.
+
+### Is one shared path selector used everywhere?
+
+No. Templates read paths through JSONata (names after the first matched exactly); `parsePath` and `walk` (`src/data/path.ts`) served saves and deltas; but `keys.show`, `keys.write`, the `key:` source, the app version reader and the hints split paths on dots themselves (so `orders[0]` or `["a.b"]` broke there), and only the first name of a tree path ignored letter case. Acted on: `selectPath` and `pathHead` (path.ts) are the one selector below a file, `selectTreePath` and `canonicalTreeNames` (tree.ts) the one selector for names in the tree (extension, case, spaces and punctuation ignored at every level), and templates' plain paths go through the same name matching. The tree's clash rule follows the same comparison, checked at load (`runsetup`) and before a push (`playblocks data.names --install` writes the hook).

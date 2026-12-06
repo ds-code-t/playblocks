@@ -9,7 +9,9 @@ import {
   currentScope,
   isDelta,
   onSecretValue,
+  canonicalTreeNames,
   dataFile,
+  linkedEntries,
   entryValue,
   fileValue,
   finishedStep,
@@ -34,7 +36,7 @@ import {
   rootNames,
   runQuery,
 } from './query.ts';
-import { hasValue, toQuery, truthy } from './reading.ts';
+import { hasValue, isExpression, toQuery, truthy } from './reading.ts';
 
 export const MASK = '******';
 
@@ -257,10 +259,12 @@ registerSource('file', (key, o) => {
 registerSource('key', (key, o) => {
   // A key a file declares for itself (key: createOrder), found anywhere in the project.
   const cwd = o.cwd ?? process.cwd();
-  const [head, ...rest] = key.split('.');
+  const parts = parsePath(key);
+  const head = String(parts[0]);
   const e = [...catalog(cwd).values()].find((x) => x.key === head && x.kind === 'data');
   if (!e) return undefined;
-  return pathValue(resolveData(structuredClone(entryValue(e, cwd)), o, head), rest.join('.'));
+  const rest = key.slice(head.length).replace(/^\./, '');
+  return pathValue(resolveData(structuredClone(entryValue(e, cwd)), o, head), rest);
 });
 
 /** References being resolved right now, to find loops (a -> b -> a). */
@@ -337,6 +341,8 @@ interface Found {
   secret?: boolean;
   /** False for worker and run values: an index goes into the value, not the history. */
   indexable?: boolean;
+  /** An ordered linked map's entry keys, aligned with entries (2026-12-06). */
+  keys?: string[];
 }
 
 export interface ResolveEvent {
@@ -391,6 +397,7 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = fals
   for (const layer of want) {
     let base: unknown = MISSING;
     let entries: unknown[] | undefined;
+    let keys: string[] | undefined;
     let indexable = true;
     if (layer === 'override') {
       const ov = overrideValues();
@@ -413,6 +420,7 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = fals
           // History is per test: worker and run values are shared by many tests, so their
           // indexes go into the value, never into saves made by other tests.
           entries = s.history.get(head);
+          keys = s.linked.get(head);
           indexable = s.kind === 'step' || s.kind === 'test';
           break;
         }
@@ -423,6 +431,7 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = fals
         if (Object.hasOwn(d.values, head)) {
           base = clone(d.values[head]);
           entries = clone(d.history[head]);
+          keys = d.linked?.[head];
         }
       }
     }
@@ -433,7 +442,13 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = fals
     if (layer === 'data' && v !== MISSING && !raw) v = resolveData(v, o, [head, ...rest].join('.'));
     return v === MISSING
       ? MISSING
-      : { value: v, entries: rest.length ? undefined : (entries ?? [base]), layer, indexable };
+      : {
+          value: v,
+          entries: rest.length ? undefined : (entries ?? [base]),
+          layer,
+          indexable,
+          ...(keys && !rest.length ? { keys } : {}),
+        };
   }
   if (want.length === 1 && want[0] === 'run')
     throw new PbError('E_TEMPLATE', `nothing has saved "${head}" to the run yet`, {
@@ -549,12 +564,24 @@ export const FUNCTION_HELP: Record<string, string> = {
   asWritten:
     '$asWritten(x): true or false as plain JavaScript reads it (only false, 0, "", null and NaN are false).',
   count: "$count(name): how many values are saved under the name (JSONata's $count of a list).",
+  linked:
+    '$linked(name): an ordered linked map as one object (who wrote each entry -> its value, oldest first); $linked(name, "key"): one entry. {{name}} is the last, $all(name) all of them.',
   regex: '$regex(text): stored text as a regular expression, for $match, $contains, $replace.',
   key: '$key(object, "Name"): the value under a key whatever its letter case (two keys differing only by case are an error).',
 };
 
 /** The history picks: a name given to them alone stands for its saved history (see evaluateQuery). */
-const HISTORY_PICKS = ['all', 'first', 'last', 'at', 'lastNonEmpty', 'firstNonEmpty', 'firstNumber', 'count'];
+const HISTORY_PICKS = [
+  'all',
+  'first',
+  'last',
+  'at',
+  'lastNonEmpty',
+  'firstNonEmpty',
+  'firstNumber',
+  'count',
+  'linked',
+];
 
 const blank = (v: unknown) =>
   v === undefined || v === null || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length);
@@ -572,6 +599,8 @@ const asList = (v: unknown): unknown[] => (Array.isArray(v) ? [...v] : v === und
       return x;
     },
     all: (l) => asList(l),
+    // An ordered linked map by key (2026-12-06): $linked(name) is the whole map, $linked(name, "key") one entry.
+    linked: (m, k) => (k === undefined ? m : (m as Record<string, unknown> | undefined)?.[String(k)]),
     first: (l) => asList(l)[0],
     last: (l) => asList(l).at(-1),
     at: (l, n) => asList(l).at(Number(n)),
@@ -692,12 +721,14 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
   text = text.replace(/\.\$(RETURN|VALUE|status|runs|error|parent|children|key)\b(?!\s*\()/g, '.`$$$1`');
   // A history pick given a name alone reads that name's saved history: $all(orderId).
   const histories = new Map<string, string>();
+  const linkedAliases = new Set<string>();
   text = text.replace(
     new RegExp(`\\$(${HISTORY_PICKS.join('|')})\\(\\s*(\`[^\`]+\`|[A-Za-z_]\\w*)\\s*(?=[,)])`, 'g'),
     (_m, fn: string, name: string) => {
       const plain = name.replace(/^`|`$/g, '');
       const alias = `__pbHistory${histories.size}`;
       histories.set(alias, plain);
+      if (fn === 'linked') linkedAliases.add(alias);
       return `$${fn}(${alias}`;
     },
   );
@@ -717,7 +748,11 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
     if (f === MISSING) continue;
     used.push(f.layer);
     if (f.secret) secret = true;
-    input[alias] = f.entries && f.layer !== 'data' ? f.entries : f.value;
+    input[alias] = linkedAliases.has(alias)
+      ? linkedEntries(f.keys ?? (f.entries ?? [f.value]).map((_, i) => String(i + 1)), f.entries ?? [f.value])
+      : f.entries && f.layer !== 'data'
+        ? f.entries
+        : f.value;
     inputs.push({ name: `${name} (history)`, value: input[alias], layer: f.layer });
   }
   for (const { name, indexed } of rootNames(text)) {
@@ -882,6 +917,30 @@ function resolveRef(raw: string, o: ResolveOptions): Resolved {
 }
 
 /**
+ * The global map's one path selector inside templates (2026-12-06): the names below a top-level
+ * name of the data tree are matched as the tree matches names (no extension, letter case, spaces
+ * and punctuation ignored), so {{users.Alice Smith.role}} reads users/alice-smith.yaml. Only the
+ * leading plain names are touched; names inside a file and anything after a filter stay as written.
+ */
+function treeSpelling(inner: string, o: ResolveOptions): string {
+  if (isExpression(inner)) return inner;
+  const m = /^[^.[\]()`${]+(?:\.[^.[\]()`${]+)+/.exec(inner);
+  if (!m) return inner;
+  const names = m[0].split('.').map((n) => n.trim());
+  if (/[|=<>&!?;,"'*+/~:^]/.test(m[0])) return inner;
+  let canon: string[];
+  try {
+    canon = canonicalTreeNames(names, o.cwd ?? process.cwd());
+  } catch {
+    return inner;
+  }
+  // The head keeps its spelling (saved values are read by it first); deeper names follow the tree.
+  const out = [names[0], ...canon.slice(1)];
+  if (out.every((n, i) => n === names[i])) return inner;
+  return out.map((n) => (/[^\w]/.test(n) ? `\`${n}\`` : n)).join('.') + inner.slice(m[0].length);
+}
+
+/**
  * Read one reference: prefixes first (a source such as env:, secret:, file:, key:, or a list of
  * layers), then by the reading rule (a literal, an expression, or a path; see reading.ts).
  * Nothing found is null.
@@ -901,7 +960,7 @@ function resolveRefInner(raw: string, o: ResolveOptions): Resolved {
         parts.length === 1 && sources.has(parts[0]) && /^[($]/.test(inner.slice(pm[0].length).trim())
         ? evaluateQuery(inner.slice(pm[0].length).trim(), o, undefined, parts[0])
         : evaluate(parseExpr(inner), o, inner);
-  } else v = evaluateQuery(toQuery(inner), o);
+  } else v = evaluateQuery(toQuery(treeSpelling(inner, o)), o);
   const value = v.missing !== undefined ? null : v.value;
   const inputs = lastInputs;
   for (const l of resolveListeners)

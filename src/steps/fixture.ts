@@ -32,6 +32,7 @@ import { finishAudits } from './auditblock.ts';
 import { runMasterBody } from './master.ts';
 import { releaseTestLocks } from './lock.ts';
 import { currentSettings, triggersInForce } from './settings.ts';
+import { closeMachineClients, remoteConnectOptions, remoteTestEnd, remoteTestStart } from './remote.ts';
 import { triggerTestStart, triggersHere, unwatchStep, watchLoads, watchStep } from './triggers.ts';
 
 export interface StepFixtures {
@@ -124,6 +125,21 @@ async function noteNetwork(): Promise<void> {
 
 export const test = dataTest.extend<StepFixtures>({
   playblocksMode: ['human', { option: true }],
+  // Remote mode (2026-12-06): with runOn in force when the worker starts, its browsers run on the
+  // chosen machine, through a tunnel to the Playwright server behind its machine server.
+  connectOptions: [
+    async ({ connectOptions, launchOptions, channel, headless, playwright, browserName }, use) => {
+      if (connectOptions) return use(connectOptions);
+      const remote = await remoteConnectOptions(
+        // As Playwright's own browser fixture sends them to a remote server.
+        { ...(launchOptions as Record<string, unknown>), ...(channel ? { channel } : {}), headless },
+        playwright[browserName] as never,
+      );
+      await use(remote ?? connectOptions);
+      await closeMachineClients();
+    },
+    { scope: 'worker' },
+  ],
   _pbActors: [
     async ({ browser }, use, info) => {
       registerBrowser(info, browser);
@@ -132,6 +148,8 @@ export const test = dataTest.extend<StepFixtures>({
       await runMasterBody(info);
       // Which proxy and certificates this test uses, and where they came from (Dan, 2026-12-06).
       await noteNetwork();
+      // On a machine: the test's slot by priority, and its desktop when it controls one (2026-12-06).
+      await remoteTestStart(info);
       pruneOldRecords(info);
       // Triggers (2026-12-04): delays count from here; a "test time" watchdog watches the test.
       triggerTestStart(info);
@@ -172,6 +190,8 @@ export const test = dataTest.extend<StepFixtures>({
         await closeTestApps(info);
         // The locks the test held for itself (the machine's desktop) go with it.
         releaseTestLocks(info);
+        // Its slot and lease on a machine go back; how it went feeds the machine's record.
+        await remoteTestEnd(info).catch(() => undefined);
       }
     },
     { auto: true },

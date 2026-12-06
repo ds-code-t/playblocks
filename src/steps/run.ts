@@ -2291,10 +2291,17 @@ function saveIt(ctx: RunCtx, a: StepAction, v: unknown): void {
     return;
   }
   const mark =
-    h.single || h.constant || h.rules?.length || h.ignore?.length || h.keep !== undefined || h.secret
+    h.single ||
+    h.constant ||
+    h.rules?.length ||
+    h.ignore?.length ||
+    h.keep !== undefined ||
+    h.secret ||
+    h.linked
       ? {
           single: h.single,
           constant: h.constant,
+          linked: h.linked,
           rules: h.rules,
           ignore: h.ignore,
           keep: h.keep,
@@ -2304,6 +2311,7 @@ function saveIt(ctx: RunCtx, a: StepAction, v: unknown): void {
       : undefined;
   const opts = {
     oneEntry: h.oneEntry,
+    ...(h.as ? { as: h.as } : {}),
     how:
       h.mode === 'insert' ? ('insert' as const) : h.mode === 'overwrite' ? ('overwrite' as const) : undefined,
     mark,

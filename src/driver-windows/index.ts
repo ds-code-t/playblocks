@@ -7,6 +7,7 @@ export {
   type MouseButton,
   RecordedUiaBackend,
   type UiaBackend,
+  type WindowInfo,
   type WindowTarget,
 } from './backend.ts';
 export { graphemes, WindowsDriver, WindowsDriver as DesktopDriver } from './driver.ts';
@@ -19,3 +20,4 @@ export function defaultBackend(env = process.env): UiaBackend {
   if (env.PLAYBLOCKS_UIA_FIXTURE) return RecordedUiaBackend.fromFile(env.PLAYBLOCKS_UIA_FIXTURE);
   return new PowerShellUiaBackend();
 }
+export { chromiumApp, freePort, graftPlan } from './graftplan.ts';

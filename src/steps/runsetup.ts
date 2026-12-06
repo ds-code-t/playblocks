@@ -5,10 +5,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { FullConfig } from '@playwright/test';
+import { checkTreeNames } from '../data/index.ts';
 import { newLaunchId, RESULTS_DIR } from '../records/index.ts';
 import { healthLine, type HealthResult, runHealth } from './health.ts';
 import { launchNameOf, runSettings } from './settings.ts';
 import { recoverInterrupted } from './runrecover.ts';
+import { prepareRunForMachines } from './remote.ts';
 
 export const RUN_PREPARED = 'PLAYBLOCKS_RUN_PREPARED';
 
@@ -29,12 +31,16 @@ export function resultsOf(root: string): string {
 
 export default async function runSetup(config: FullConfig): Promise<void> {
   const root = rootOf(config);
+  // The global map's names (2026-12-06, design part 7): a clash is a hard error at load.
+  checkTreeNames(root);
   const results = resultsOf(root);
   const id = newLaunchId();
   process.env.PLAYBLOCKS_LAUNCH_ID = id;
   process.env[RUN_PREPARED] = id;
   const dir = join(results, id);
   mkdirSync(dir, { recursive: true });
+  // Remote machines (2026-12-06): the initiator's facts, and the run map in whole-run mode.
+  await prepareRunForMachines().catch(() => undefined);
   const all: HealthResult[] = [];
   const say = (rs: HealthResult[]) => {
     for (const r of rs)

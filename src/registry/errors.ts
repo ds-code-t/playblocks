@@ -14,6 +14,10 @@ export const ERROR_CODES = {
   E_UNSUPPORTED: { retry: false, msg: 'not supported here' },
   E_ASSERT: { retry: false, msg: 'check failed' },
   E_INTERNAL: { retry: false, msg: 'internal error' },
+  // Remote machines (2026-12-06): a machine refused the caller (allowlist, GitHub, rights), or the
+  // two sides run different PlayBlocks versions.
+  E_DENIED: { retry: false, msg: 'refused' },
+  E_VERSION: { retry: false, msg: 'versions differ' },
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_CODES;

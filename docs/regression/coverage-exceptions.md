@@ -6,3 +6,4 @@ Features the coverage map (`coverage.md`, Phase 62) may list with no test, each 
 
 | feature | kind | reason |
 |---|---|---|
+| `machines.run` | op | Whole-run mode starts a GitHub workflow on a self-hosted runner: attended with a real runner and token (the map it serves is covered by the run map's own tests). |

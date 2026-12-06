@@ -1,5 +1,14 @@
 import { defineOp, type OpDef } from '../registry/index.ts';
-import { existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, extname, join, relative } from 'node:path';
 import {
@@ -9,7 +18,10 @@ import {
   dataRoot,
   entryValue,
   IGNORED,
+  parsePath,
   resetCatalog,
+  selectTreePath,
+  treeNameClashes,
   resetTree,
   treeNames,
   treeValue,
@@ -123,8 +135,8 @@ export const keysShow = defineOp({
     if (!e) {
       // A path of the data tree (a file or folder name) opens the same way.
       const t = treeFile(i.key, ctx.cwd);
-      let x = t ? treeValue(i.key.split('.')[0], ctx.cwd) : undefined;
-      for (const seg of i.key.split('.').slice(1)) x = (x as Record<string, unknown> | undefined)?.[seg];
+      // The tree's one path selector (2026-12-06): names matched as the tree matches them.
+      let x = t ? selectTreePath(i.key, ctx.cwd) : undefined;
       if (t && x !== undefined) {
         let ownKey: string | undefined;
         if (x && typeof x === 'object' && !Array.isArray(x)) {
@@ -197,7 +209,7 @@ export const keysWrite = defineOp({
     value: { type: 'json', required: true, pos: 1 },
   },
   run(i: { path: string; value: unknown }, ctx) {
-    const [head, ...rest] = i.path.split('.');
+    const [head, ...rest] = parsePath(i.path).map(String);
     if ([head, ...rest].some((k) => k === '__proto__' || k === 'constructor' || k === 'prototype' || !k))
       throw new PbError('E_INPUT', `not a writable key path: ${i.path}`);
     const e = catalogEntry(head, 'data', ctx.cwd);
@@ -493,7 +505,56 @@ export const keysRename = defineOp({
   },
 });
 
+/** The pre-push hook `data.names --install` writes (a POSIX shell script; Git for Windows runs it too). */
+export const PRE_PUSH_HOOK = `#!/bin/sh
+# PlayBlocks: names in one folder of the data tree must not clash (2026-12-06).
+npx --no-install playblocks data.names || {
+  echo "PlayBlocks: rename the clashing names above before pushing (or push with --no-verify)." >&2
+  exit 1
+}
+`;
+
+export const dataNames = defineOp({
+  name: 'data.names',
+  summary:
+    'Check the global map (the data tree) for names that clash in one folder once the extension is dropped and letter case, spaces and punctuation are ignored (a file and a folder too); fails when any do. --install adds it as a Git pre-push hook',
+  tags: { ...READ, effect: 'write' },
+  params: { install: { type: 'boolean', desc: 'write .git/hooks/pre-push that runs this check' } },
+  run(i: { install?: boolean }, ctx) {
+    resetTree();
+    if (i.install) {
+      const git = join(ctx.cwd, '.git');
+      if (!existsSync(git) || !statSync(git).isDirectory())
+        throw new PbError('E_NOT_FOUND', 'no .git folder here', { fix: 'run it in the repository root' });
+      const hooks = join(git, 'hooks');
+      mkdirSync(hooks, { recursive: true });
+      const file = join(hooks, 'pre-push');
+      if (existsSync(file) && !readFileSync(file, 'utf8').includes('playblocks data.names'))
+        throw new PbError('E_STATE', ".git/hooks/pre-push exists and is not PlayBlocks' own", {
+          fix: 'add the line "npx --no-install playblocks data.names || exit 1" to it yourself',
+        });
+      writeFileSync(file, PRE_PUSH_HOOK);
+      chmodSync(file, 0o755);
+    }
+    const clashes = treeNameClashes(ctx.cwd);
+    if (clashes.length)
+      throw new PbError(
+        'E_INPUT',
+        `names clash in the data tree: ${clashes.map((c) => `${c.folder}: ${c.names.join(' and ')}`).join('; ')}`,
+        {
+          fix: 'rename one of each pair (names ignore the file extension, letter case, spaces and punctuation)',
+        },
+      );
+    return {
+      ok: true,
+      root: posix(relative(ctx.cwd, dataRoot(ctx.cwd)) || '.'),
+      ...(i.install ? { hook: '.git/hooks/pre-push' } : {}),
+    };
+  },
+});
+
 export const ops: OpDef[] = [
+  dataNames,
   resolveOp,
   keysList,
   keysShow,

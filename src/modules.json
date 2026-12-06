@@ -23,7 +23,8 @@
       "workbench",
       "steps",
       "sandbox",
-      "search"
+      "search",
+      "remote"
     ]
   },
   "config": {
@@ -123,7 +124,8 @@
       "driver-linux",
       "calls",
       "watch",
-      "config"
+      "config",
+      "remote"
     ]
   },
   "search-core": {
@@ -141,6 +143,10 @@
   "watch": {
     "side": "library",
     "deps": ["driver"]
+  },
+  "remote": {
+    "side": "library",
+    "deps": ["registry", "driver-windows", "driver-mac", "driver-linux", "config"]
   },
   "sandbox": {
     "side": "workbench",

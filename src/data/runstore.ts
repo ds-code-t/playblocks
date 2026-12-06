@@ -17,6 +17,37 @@ import { join } from 'node:path';
 import { PbError } from '../registry/index.ts';
 import { type Mark, markName, type SaveOptions, saveValue } from './save.ts';
 import { Scope, useRunStore, type ValueMeta } from './scope.ts';
+import { syncPost } from './syncpost.ts';
+
+/**
+ * Where the run map is held when it is not this computer's file (2026-12-06, design part 7): in
+ * whole-run mode the tests run on a machine and the map is held by the initiator, reached through
+ * the machine's own server (which keeps it for the run when no initiator serves it). Set by the
+ * run's start: PLAYBLOCKS_RUN_MAP (the server's https address), PLAYBLOCKS_RUN_MAP_KEY (the
+ * machine's local key), PLAYBLOCKS_RUN_MAP_FP (its certificate), PLAYBLOCKS_RUN_MAP_RUN (the run).
+ */
+function remoteMap(): { url: string; key: string; fp?: string; run: string } | undefined {
+  const url = process.env.PLAYBLOCKS_RUN_MAP;
+  if (!url) return undefined;
+  return {
+    url: `${url.replace(/\/$/, '')}/pb/map`,
+    key: process.env.PLAYBLOCKS_RUN_MAP_KEY ?? '',
+    ...(process.env.PLAYBLOCKS_RUN_MAP_FP ? { fp: process.env.PLAYBLOCKS_RUN_MAP_FP } : {}),
+    run: process.env.PLAYBLOCKS_RUN_MAP_RUN ?? process.env.PLAYBLOCKS_LAUNCH_ID ?? 'run',
+  };
+}
+
+function mapCall(r: NonNullable<ReturnType<typeof remoteMap>>, body: Record<string, unknown>): any {
+  const a = syncPost(
+    r.url,
+    { ...body, run: r.run },
+    { headers: { 'x-pb-local-key': r.key }, ...(r.fp ? { fingerprint: r.fp } : {}) },
+  );
+  if (!a.json?.ok) throw new PbError('E_STATE', `the run map: ${a.json?.err?.msg ?? `HTTP ${a.status}`}`);
+  return a.json.result;
+}
+
+let remoteCache: { at: number; data: RunStoreData } | undefined;
 
 export interface RunStoreData {
   values: Record<string, unknown>;
@@ -24,6 +55,8 @@ export interface RunStoreData {
   marks?: Record<string, Mark>;
   /** The run map's entries (2026-12-04): fixed id, when, from where, which test saved it last. */
   meta?: Record<string, ValueMeta>;
+  /** Ordered linked maps' entry keys (2026-12-06), aligned with their history. */
+  linked?: Record<string, string[]>;
 }
 
 /** Where the run store lives: the results folder (PLAYBLOCKS_RESULTS_DIR), in .run-store. */
@@ -36,6 +69,14 @@ let cache: { file: string; mtime: number; data: RunStoreData } | undefined;
 
 /** The run store as it is now (re-read when another worker changed it). */
 export function readRunStore(): RunStoreData {
+  const r = remoteMap();
+  if (r) {
+    // Reads are kept a quarter second (a step reads many names at once); own writes drop the copy.
+    if (remoteCache && Date.now() - remoteCache.at < 250) return remoteCache.data;
+    const data = (mapCall(r, { op: 'read' }) ?? { values: {}, history: {} }) as RunStoreData;
+    remoteCache = { at: Date.now(), data };
+    return data;
+  }
   const file = runStoreFile();
   if (!existsSync(file)) return { values: {}, history: {} };
   const mtime = statSync(file).mtimeMs;
@@ -76,6 +117,28 @@ function lock<T>(file: string, fn: () => T): T {
 
 /** Change the run store under its lock (another worker's change is never lost). */
 export function updateRunStore(fn: (d: RunStoreData) => void): void {
+  const r = remoteMap();
+  if (r) {
+    const start = Date.now();
+    let token: string | undefined;
+    while (!token) {
+      const l = mapCall(r, { op: 'lock' }) as { locked: boolean; token?: string };
+      if (l.locked) token = l.token;
+      else if (Date.now() - start > 30_000) throw new PbError('E_TIMEOUT', 'waited too long for the run map');
+      else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+    }
+    try {
+      const d = (mapCall(r, { op: 'read' }) ?? { values: {}, history: {} }) as RunStoreData;
+      d.values ??= {};
+      d.history ??= {};
+      fn(d);
+      mapCall(r, { op: 'write', token, data: d });
+    } finally {
+      remoteCache = undefined;
+      mapCall(r, { op: 'unlock', token });
+    }
+    return;
+  }
   const file = runStoreFile();
   lock(file, () => {
     const d: RunStoreData = existsSync(file)
@@ -98,10 +161,12 @@ export function saveToRun(path: string, value: unknown, opts: SaveOptions = {}):
     for (const [k, h] of Object.entries(d.history)) s.history.set(k, h);
     for (const [p, m] of Object.entries(d.marks ?? {})) markName(s, p, m, 'the run store');
     for (const [k, m] of Object.entries(d.meta ?? {})) s.meta.set(k, m);
+    for (const [k, l] of Object.entries(d.linked ?? {})) s.linked.set(k, l);
     kept = saveValue(s, path, value, opts);
     d.values = Object.fromEntries(s.values);
     d.history = Object.fromEntries(s.history);
     d.meta = Object.fromEntries(s.meta);
+    if (s.linked.size) d.linked = Object.fromEntries(s.linked);
     if (opts.mark) d.marks = { ...(d.marks ?? {}), [path]: { ...(d.marks?.[path] ?? {}), ...opts.mark } };
   });
   return kept;
