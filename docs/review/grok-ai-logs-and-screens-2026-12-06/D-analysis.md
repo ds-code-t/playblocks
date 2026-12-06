@@ -316,7 +316,7 @@ Session B owns search (`log.find` and neighbours). These three are the analysis 
 
 ## Cleanup
 
-Scratch `C:\pb\gcc\ai\scratch-D` is removed at the end of this session, after the report commit. Packages lived only there.
+Scratch `C:\pb\gcc\ai\scratch-D` was deleted after the first push of this report. A follow-up `Get-Item` could not find that path. Packages lived only there. The recorded pids in the table below were absent when checked again after that delete.
 
 Processes this session started, and how they stopped. None were killed by name.
 
