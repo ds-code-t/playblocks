@@ -19,7 +19,7 @@ Windows UI Automation driver behind the shared driver interface. `new WindowsDri
 
 ## Apps that keep their own state
 
-- **Windows 11 Notepad restores its last session.** Unsaved tabs come back the next time it opens, even after `close the App` ends its process: Notepad keeps them in its own state folder (`%LOCALAPPDATA%\Packages\Microsoft.WindowsNotepad_8wekyb3d8bbwe\LocalState\TabState`). PlayBlocks does not delete another program's files. On a test machine, turn off "Open content from previous session" in Notepad's settings (or clear that folder before a run), and write Notepad tests to expect an earlier tab, for example by opening a new tab (`press "Control+N"`) before typing.
+- **Windows 11 Notepad restores its last session.** Unsaved tabs come back the next time it opens, even after `close the App` ends its process: Notepad keeps them in its own state folder (`%LOCALAPPDATA%\Packages\Microsoft.WindowsNotepad_8wekyb3d8bbwe\LocalState\TabState`). PlayBlocks does not delete another program's files. A test cleans up only what it made: it opens its own tab (`press "Control+N"`), checks the tab holds exactly what it typed, then closes that tab without saving (`press "Control+W", then click the "Don't save" Button`). Tabs that were already there are left alone (Dan, 2026-12-05; `examples/consumer/tests/45-windows-apps.spec.ts`). On a dedicated test machine, "Open content from previous session" can also be turned off in Notepad's settings.
 - Opening a link (`open the "ms-settings:" App`) takes the window that comes to the front; when the app was open and already in front, its Store app frame is taken.
 
 ## Lifecycle
