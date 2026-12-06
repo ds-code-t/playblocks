@@ -97,7 +97,35 @@ export interface Settings {
    * failure, or { recipe, hits, axNames, closedRoots, picture } to change parts of one.
    */
   composite: RecipeSetting;
+  /**
+   * What a step may do on its own to reach its target (Dan, voice, 2026-12-05 22:14, locked): one
+   * switch per kind of reveal. Scrolling is on (a person scrolls without thinking); expanding,
+   * opening, selecting a tab, hovering, dismissing a cover and resizing the window are off (the
+   * test says them). When a needed reveal is off, the step fails and names what would show it.
+   */
+  reveal: RevealPermissions;
 }
+
+/** One switch per kind of reveal (the snapshot's reveal actions). */
+export interface RevealPermissions {
+  scroll: boolean;
+  expand: boolean;
+  open: boolean;
+  select: boolean;
+  hover: boolean;
+  dismiss: boolean;
+  resize: boolean;
+}
+
+export const REVEAL_DEFAULTS: RevealPermissions = {
+  scroll: true,
+  expand: false,
+  open: false,
+  select: false,
+  hover: false,
+  dismiss: false,
+  resize: false,
+};
 
 /** Where a block's results go when it finishes: off, a target, or a target and its token's variable. */
 export type PublishSetting = 'off' | string | { to: string; token?: string };
@@ -147,8 +175,9 @@ export type Hooks = Partial<Record<HookMoment, Record<string, HookItem | 'off'>>
 export type HooksPatch = Partial<Record<HookMoment, Record<string, HookItem | 'off' | boolean>>>;
 
 /** Part of the settings, as a project, test, flow, block or step sets them. */
-export type SettingsPatch = Partial<Omit<Settings, 'focus' | 'hooks'>> & {
+export type SettingsPatch = Partial<Omit<Settings, 'focus' | 'hooks' | 'reveal'>> & {
   focus?: Partial<Settings['focus']>;
+  reveal?: Partial<RevealPermissions>;
   hooks?: HooksPatch;
 };
 
@@ -177,6 +206,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   localDashboard: false,
   failureCopy: 'on',
   composite: 'step',
+  reveal: REVEAL_DEFAULTS,
 };
 
 export const SETTINGS_HELP: Record<string, string> = {
@@ -429,6 +459,15 @@ function check(p: unknown, where: string): SettingsPatch {
           `setting "diagnosis" in ${where} is off, light or full (or { level, screen, window })`,
         );
     }
+    if (k === 'reveal') {
+      if (v === null || typeof v !== 'object' || Array.isArray(v))
+        throw new PbError('E_INPUT', `setting "reveal" in ${where} is a map of switches`);
+      for (const [j, on] of Object.entries(v as object))
+        if (!(j in REVEAL_DEFAULTS) || typeof on !== 'boolean')
+          throw new PbError('E_INPUT', `setting "reveal.${j}" in ${where} is true or false`, {
+            candidates: Object.keys(REVEAL_DEFAULTS),
+          });
+    }
     if (k === 'focus')
       for (const [j, r] of Object.entries(v as object))
         if (!['normal', 'chained'].includes(j) || !RULES.includes(r as string))
@@ -502,10 +541,12 @@ export function mergeHooks(into: Hooks, p: HooksPatch | undefined): Hooks {
 
 function merge(into: Settings, p: SettingsPatch | undefined): Settings {
   if (!p) return into;
-  const { focus, hooks, triggers, ...rest } = p;
+  const { focus, hooks, triggers, reveal, ...rest } = p;
   return {
     ...into,
     ...rest,
+    // One switch at a time: a block that allows expanding keeps the inherited rest.
+    reveal: { ...into.reveal, ...(reveal ?? {}) },
     hooks: mergeHooks(into.hooks, hooks),
     triggers: mergeTriggers(into.triggers ?? {}, triggers),
     focus: { ...into.focus, ...(focus ?? {}) },

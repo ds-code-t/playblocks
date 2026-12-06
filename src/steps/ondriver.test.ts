@@ -10,7 +10,28 @@ const SHOP = JSON.parse(
   readFileSync(join(import.meta.dirname, '..', 'snapshot', 'fixtures', 'shop.json'), 'utf8'),
 );
 
+test('reveal: a step does not close a cover on its own unless the setting allows it (Dan, 22:14)', async () => {
+  const done: string[] = [];
+  const driver = {
+    kind: 'browser',
+    snapshot: async () => SHOP,
+    reveal: async (steps: { action: string }[]) => void done.push(...steps.map((s) => s.action)),
+    act: async () => {},
+  } as unknown as Driver;
+  await assert.rejects(
+    runOnDriver(driverHost(driver, process.cwd()), 'click the 2nd "Save" Button', { mode: 'full' }),
+    (e: Error & { fix?: string }) => {
+      assert.match(e.message, /not visible: a person would first close the "Promo" Dialog/);
+      assert.match(e.fix ?? '', /settings\(\{ reveal: \{ dismiss: true \} \}\)/);
+      return true;
+    },
+  );
+  assert.deepEqual(done, []);
+});
+
 test('a cover that does not go away: the fix is not the reveal that just failed', async () => {
+  const { settings } = await import('./settings.ts');
+  settings({ reveal: { dismiss: true } });
   const done: string[] = [];
   // The promo dialog covers the second Save button and stays, whatever is done.
   const driver = {

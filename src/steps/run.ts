@@ -457,8 +457,12 @@ export async function locate(
   return d.every || d.plural || d.quantity !== undefined ? loc : pick(loc, d, page, mode);
 }
 
-/** Expand collapsed ancestors the way a person would, so the element can be seen. */
-export async function revealLocator(loc: Locator): Promise<void> {
+/**
+ * Expand collapsed ancestors the way a person would, so the element can be seen. Only when the
+ * setting "reveal" allows expanding (off by default, Dan 2026-12-05 22:14); otherwise a step whose
+ * element sits in a closed section fails and names the control that opens it.
+ */
+export async function revealLocator(loc: Locator, allowExpand = true): Promise<void> {
   const first = loc.first();
   if (!(await first.count()) || (await first.isVisible())) return;
   const list = await first.evaluateHandle((el) => {
@@ -475,10 +479,25 @@ export async function revealLocator(loc: Locator): Promise<void> {
     }
     return out;
   });
-  for (const h of (await list.getProperties()).values()) {
-    const el = h.asElement();
-    if (el) await el.click();
+  const controls = [...(await list.getProperties()).values()].map((h) => h.asElement()).filter((e) => !!e);
+  if (!controls.length) return;
+  if (!allowExpand) {
+    const names = await Promise.all(
+      controls.map((c) =>
+        c.evaluate((el) => {
+          const name = (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim();
+          // A summary has no button role in the browser's accessibility tree: it is found by its text.
+          const kind = el.tagName === 'SUMMARY' ? 'Text' : 'Button';
+          return `click the "${name.slice(0, 60)}" ${kind}`;
+        }),
+      ),
+    );
+    const say = names.join(', then ');
+    throw new PbError('E_STATE', `the element is in a closed section: a person would first ${say}`, {
+      fix: `say it in the test ("${say}"), or let steps do it: settings({ reveal: { expand: true } })`,
+    });
   }
+  for (const el of controls) await el.click();
 }
 
 // ---------- passkeys (Dan, 2026-12-03, locked) ----------
@@ -805,8 +824,9 @@ async function targetOf(t: Target, ctx: RunCtx): Promise<Locator> {
   if (ctx.mode === 'human' && !('it' in t)) {
     // Collapsed content is hidden from the accessibility tree until a person opens it:
     // find it with hidden elements included, expand what a person would, then act.
-    if ((await loc.count()) === 0) await revealLocator(await find(t, ctx, 'full'));
-    else await revealLocator(loc);
+    const expand = currentSettings().reveal.expand;
+    if ((await loc.count()) === 0) await revealLocator(await find(t, ctx, 'full'), expand);
+    else await revealLocator(loc, expand);
   }
   return loc;
 }

@@ -14,12 +14,14 @@ import {
   query,
   queryOne,
   replay,
+  type RevealAction,
   revealText,
   Snapshot,
   type SnapshotFile,
   type SNode,
   type SourceRecord,
 } from '../snapshot/index.ts';
+import { currentSettings } from './settings.ts';
 import { formatDescription, type MatchMode, textMatches } from '../describe/index.ts';
 import { parseSentence, type StepAction, type Target } from './grammar.ts';
 import { hasPicture } from './pagequery.ts';
@@ -254,6 +256,7 @@ export async function revealOn(
   h: DriverHost,
   snap: Snapshot,
   node: SNode,
+  allow?: Partial<Record<RevealAction['action'], boolean>>,
 ): Promise<{ snap: Snapshot; node: SNode; did: string }> {
   const did: string[] = [];
   let cur = { snap, node };
@@ -261,6 +264,14 @@ export async function revealOn(
     if (cur.node.level === 'visible' || !cur.node.reveal) return { ...cur, did: did.join(', ') };
     const id = identityOf(cur.snap, cur.node.ref);
     const steps = cur.node.reveal;
+    // What a step may do on its own (setting "reveal"): a reveal that is off is the test's to say.
+    const off = allow ? steps.filter((s) => allow[s.action] === false) : [];
+    if (off.length) {
+      const say = off.map((s) => revealWords(cur.snap, s)).join(', then ');
+      throw new PbError('E_STATE', `${describeNode(cur.node)} is not visible: a person would first ${say}`, {
+        fix: `say it in the test ("${say}"), or let steps do it: settings({ reveal: { ${[...new Set(off.map((s) => `${s.action}: true`))].join(', ')} } })`,
+      });
+    }
     await h.input(() => h.driver.reveal(steps));
     did.push(revealText(cur.node.reveal));
     const fresh = await h.snap();
@@ -282,6 +293,30 @@ export async function revealOn(
           : 'what covers it does not go away by itself: close it with its own button, or act on it first',
     },
   );
+}
+
+/** A node in the words a test uses: the "Save" Button. */
+function describeNode(n: SNode): string {
+  const kind = n.role ? n.role[0].toUpperCase() + n.role.slice(1) : n.tag;
+  return n.name ? `the "${n.name}" ${kind}` : `${n.ref} (${kind})`;
+}
+
+/** One reveal step as a person would say it: click the "More" Button, hover over the "Menu" Button. */
+export function revealWords(snap: Snapshot, s: RevealAction): string {
+  const t = snap.byRef.get(s.target);
+  const what = t ? describeNode(t) : s.target;
+  switch (s.action) {
+    case 'scroll':
+      return s.target === 'page' ? 'scroll the page' : `scroll ${what}`;
+    case 'hover':
+      return `hover over ${what}`;
+    case 'dismiss':
+      return `close ${what}`;
+    case 'resize':
+      return `make the window ${s.width}x${s.height}`;
+    default:
+      return `click ${what}`;
+  }
 }
 
 /** Actions a disabled element cannot take: they wait for it to be enabled. */
@@ -351,7 +386,7 @@ export async function runOnDriver(
   };
   const target = async (q: string) => {
     const loc = await locateOn(h, q, mode, ordinals.get(q));
-    return (await revealOn(h, loc.snap, loc.node)).node;
+    return (await revealOn(h, loc.snap, loc.node, currentSettings().reveal)).node;
   };
   const act = async (a: StepAction, action: Action) => {
     const q = desc(a);

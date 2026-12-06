@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Setting `reveal` (built): what a step may do on its own to reach its element. Scrolling stays on; expanding, opening, selecting a tab, hovering, closing a cover and resizing are now off by default, so a step whose element sits in a closed section fails and says what to do first ("click the \"More\" Text"), or `settings({ reveal: { expand: true } })` lets steps do it as before. Changed behaviour: tests that relied on steps opening sections on their own need the opening step or the setting.
 - Locked (Dan, 2026-12-05 22:42), to build: a needs-investigation marker for unexplained failures; what a step may do on its own to reach its target becomes a setting (scroll on, opening, tabs, hover, dismissing, resizing off); visibility thresholds as settings; element states as checks and filters with per-type detection and named parts; "displayed" as a filter with full-mode ranking; "every" matched as a group with the count as a clue.
 - Off-canvas panels slid out of the page are reachable through the control that names them. Visibility torture test: 62 elements, all right in Chromium, Firefox and WebKit (`ENGINE=firefox node scripts/visibility-torture.mjs`).
 - Agents: `evidence <element>` on a live session (CLI and MCP) shows one element's claims, facts, level, reason and what could not be checked (K6).

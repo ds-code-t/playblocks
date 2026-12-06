@@ -1,7 +1,7 @@
 // The built-in step vocabulary, in human mode and in full mode (moved from PlayBlocks' own
 // steps.e2e.ts, Dan 2026-12-03): every test runs once per mode, on the demo site's vocabulary page.
 import { expect } from '@playwright/test';
-import { data, defineStep, locateQuery, pb, registerCategory, test } from 'playblocks';
+import { data, defineStep, locateQuery, pb, registerCategory, settings, test } from 'playblocks';
 
 registerCategory('Row Action', { query: 'the "Orders" Table >> role=button AND NOT text=Delete' });
 
@@ -93,9 +93,15 @@ for (const mode of ['human', 'full'] as const) {
       await pb('ensure the "Tooltip shown" Text is visible');
     });
 
-    test('collapsed content is revealed before acting', async () => {
-      await pb('click the "Hidden gem" Button');
+    test('collapsed content: a step does not open it on its own, unless the setting allows it', async () => {
+      // Opening a section is the test's to say (Dan, 2026-12-05 22:14): the step names what opens it.
+      await expect(pb('click the "Hidden gem" Button', { timeout: 2000 })).rejects.toThrow(
+        /closed section: a person would first click the "More" Text/,
+      );
+      await pb('click the "More" Text, then click the "Hidden gem" Button');
       await pb('ensure the "gem found" Text is visible');
+      // Allowed for a block: steps open what is needed on their own, as before.
+      settings({ reveal: { expand: true } });
       await pb('click the "Panel action" Button');
       await pb('ensure the "panel done" Text is visible');
     });
