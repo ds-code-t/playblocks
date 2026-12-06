@@ -29,7 +29,11 @@ export type PageOperand =
   | { k: 'role'; roles: string[]; name?: string; exact: boolean; states: string[] }
   | { k: 'color'; which: 'fg' | 'bg'; rgb: [number, number, number]; tol: number }
   /** The words are shown in ink a person can see (human mode names, Dan 2026-12-06 01:22). */
-  | { k: 'shown'; v: string; exact?: boolean; letters?: boolean; cs?: boolean };
+  | { k: 'shown'; v: string; exact?: boolean; letters?: boolean; cs?: boolean }
+  /** Placed under, above or near a box (area relations; nothing is written into the page). */
+  | { k: 'rel'; rel: 'under' | 'above' | 'near'; box: [number, number, number, number] }
+  /** Not inside any of these boxes (areas left out with "not in"). */
+  | { k: 'outside'; boxes: [number, number, number, number][] };
 
 export type PageTree =
   | { op: 'operand'; o: PageOperand }
@@ -239,6 +243,29 @@ export function engineSource(): string {
         const want = f(o.v);
         return scope.filter((e) => (o.exact ? shownParts(e).some((p) => f(p) === want) : f(shownParts(e).join(' ')).includes(want)));
       }
+      case 'rel': {
+        const [L, T, R, B] = o.box;
+        return scope.filter((el) => {
+          const v = el.getBoundingClientRect();
+          const w = el.ownerDocument.defaultView || window;
+          const r = { left: v.left + w.scrollX, top: v.top + w.scrollY, right: v.right + w.scrollX, bottom: v.bottom + w.scrollY, width: v.width, height: v.height };
+          if (!r.width && !r.height) return false;
+          // The anchor itself, what holds it and what it holds are not placed relative to it.
+          if (r.left <= L + 1 && r.top <= T + 1 && r.right >= R - 1 && r.bottom >= B - 1) return false;
+          if (r.left >= L - 1 && r.top >= T - 1 && r.right <= R + 1 && r.bottom <= B + 1) return false;
+          if (o.rel === 'under') return r.top >= B - 1;
+          if (o.rel === 'above') return r.bottom <= T + 1;
+          const dx = Math.max(L - r.right, r.left - R, 0);
+          const dy = Math.max(T - r.bottom, r.top - B, 0);
+          return Math.hypot(dx, dy) <= 50;
+        });
+      }
+      case 'outside': return scope.filter((el) => {
+        const v = el.getBoundingClientRect();
+        const w = el.ownerDocument.defaultView || window;
+        const r = { left: v.left + w.scrollX, top: v.top + w.scrollY, right: v.right + w.scrollX, bottom: v.bottom + w.scrollY, width: v.width, height: v.height };
+        return !o.boxes.some(([L, T, R, B]) => r.left >= L - 1 && r.top >= T - 1 && r.right <= R + 1 && r.bottom <= B + 1 && (r.width || r.height));
+      });
       case 'color': return scope.filter((e) => {
         const cs = getComputedStyle(e);
         const have = o.which === 'fg' ? rgbOf(cs.color) : bgOf(e);

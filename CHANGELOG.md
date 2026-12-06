@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Area relations ("under", "above", "near", "not in") are worked out from boxes in PlayBlocks' isolated selector engine instead of marking elements in the page.
 - "every" and "repeat for every" write nothing into the page any more (call 18): each element is held by a handle and its signature; a repeat pass finds its element where it now sits, or skips it with a note when it is gone.
 - Human mode names only what a person sees (call 15): a step, a snapshot query and the recorder use the words drawn on or for a control (its ink, its labels, a placeholder, a button's value), not a name only a screen reader hears or text pushed out of sight. "The 3rd Button" and full mode still work; an element type can allow hidden names (`hiddenNames: true`); containers (tables, lists, regions, dialogs) keep their names; a control is also found by the words it shows ("the \"Dark\" Switch" for a switch named "Dark mode"). Captures record each control's shown words (`data-pb-shown`). Demo pages got visible labels.
 - Locked (Dan, 2026-12-06 01:47), to build: a desktop and report viewer; other-size and one-component views of the copy; agent resizing and device modes; reading a page's variants from its style sheets; human mode names only what a person sees; "every" writes nothing into the page in regular tests; error, warning and info markers; live state over HTML attributes; explicit under-the-hood references allowed anywhere and tinted. All 20 clean-sheet judgment calls reviewed.

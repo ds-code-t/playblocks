@@ -2186,7 +2186,7 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
 
 /** Run every action of a plan in order; dialog phrases are armed before the actions they follow. */
 
-let notTokens = 0;
+const notTokens = 0;
 
 /**
  * Context lists (Dan, 2026-12-03, locked): areas to look in, joined by "and" (all of them
@@ -2203,48 +2203,43 @@ async function applyContexts(list: NonNullable<StepAction['contexts']>, ctx: Run
     for (const x of targets) {
       const loc = await targetOf(x, ctx);
       if (item.relation) {
-        // Under, above or near: every element placed so is marked; "not" leaves them out instead.
-        const token = `r${++notTokens}`;
-        await loc
+        // Under, above or near: worked out from the anchor's box in the page's isolated engine;
+        // nothing is written into the page (Dan, 2026-12-06 01:37, call 18). "not" leaves them out.
+        const b = await loc
           .first()
-          .evaluate(
-            (anchor, [rel, tok]) => {
-              const a = anchor.getBoundingClientRect();
-              for (const el of Array.from(document.body.querySelectorAll('*'))) {
-                if (el === anchor || el.contains(anchor) || anchor.contains(el)) continue;
-                const r = el.getBoundingClientRect();
-                if (!r.width && !r.height) continue;
-                const dx = Math.max(a.left - r.right, r.left - a.right, 0);
-                const dy = Math.max(a.top - r.bottom, r.top - a.bottom, 0);
-                const hit =
-                  rel === 'under'
-                    ? r.top >= a.bottom - 1
-                    : rel === 'above'
-                      ? r.bottom <= a.top + 1
-                      : Math.hypot(dx, dy) <= 50;
-                if (!hit) continue;
-                const had = el.getAttribute('data-pb-area');
-                el.setAttribute('data-pb-area', had ? `${had} ${tok}` : tok);
-              }
-            },
-            [item.relation, token] as const,
-          )
-          .catch(() => {});
-        if (item.not) ctx.exclude = [...(ctx.exclude ?? []), `area:${token}`];
-        else ctx.within = [...(ctx.within ?? []), token];
+          .evaluate((a) => {
+            // Page coordinates: a scroll between here and the search does not move the box.
+            const r = a.getBoundingClientRect();
+            const [x, y] = [scrollX, scrollY];
+            return [r.left + x, r.top + y, r.right + x, r.bottom + y] as [number, number, number, number];
+          })
+          .catch(() => undefined);
+        if (!b) continue;
+        const op = { k: 'rel', rel: item.relation, box: b };
+        if (item.not)
+          ctx.exclude = [
+            ...(ctx.exclude ?? []),
+            JSON.stringify({ op: 'not', arg: { op: 'operand', o: op } }),
+          ];
+        else ctx.within = [...(ctx.within ?? []), JSON.stringify({ op: 'operand', o: op })];
         continue;
       }
       if (item.not) {
-        const token = `n${++notTokens}`;
-        await loc
-          .evaluateAll((els, tok) => {
-            for (const el of els) {
-              const had = el.getAttribute('data-pb-not');
-              el.setAttribute('data-pb-not', had ? `${had} ${tok}` : tok);
-            }
-          }, token)
-          .catch(() => {});
-        ctx.exclude = [...(ctx.exclude ?? []), token];
+        // Areas left out: their boxes, so what lies inside them is skipped.
+        const boxes = await loc
+          .evaluateAll((els) =>
+            els.map((e) => {
+              const r = e.getBoundingClientRect();
+              return [r.left + scrollX, r.top + scrollY, r.right + scrollX, r.bottom + scrollY] as [
+                number,
+                number,
+                number,
+                number,
+              ];
+            }),
+          )
+          .catch(() => [] as [number, number, number, number][]);
+        ctx.exclude = [...(ctx.exclude ?? []), JSON.stringify({ op: 'operand', o: { k: 'outside', boxes } })];
       } else areas.push(loc);
     }
   }
@@ -2262,18 +2257,11 @@ async function applyContexts(list: NonNullable<StepAction['contexts']>, ctx: Run
   ctx.root = areas.reduce((u, a) => u.or(a));
 }
 
-/** Leave out the areas marked by "not in" (see applyContexts). */
+/** Keep to the areas placed by relations and leave out the areas "not in" names (see applyContexts). */
 function withoutExcluded(loc: Locator, ctx: RunCtx): Locator {
   if ((!ctx.exclude?.length && !ctx.within?.length) || typeof ctx.page?.locator !== 'function') return loc;
-  const out = (ctx.exclude ?? [])
-    .map((t) =>
-      t.startsWith('area:')
-        ? `:not([data-pb-area~="${t.slice(5)}"])`
-        : `:not([data-pb-not~="${t}"] *):not([data-pb-not~="${t}"])`,
-    )
-    .join('');
-  const inside = (ctx.within ?? []).map((t) => `[data-pb-area~="${t}"]`).join('');
-  return loc.and(ctx.page.locator(`${inside}${out}` || '*'));
+  const args = [...(ctx.within ?? []), ...(ctx.exclude ?? [])].map((t) => JSON.parse(t));
+  return loc.and(ctx.page.locator(`pb=${JSON.stringify(args.length === 1 ? args[0] : { op: 'and', args })}`));
 }
 
 /**
