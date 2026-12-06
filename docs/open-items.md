@@ -8,8 +8,6 @@ Sections: **Composite**, **Grammar** (step words), **Data** (values, expressions
 
 | # | Section | Item | Claude's suggestion |
 | --- | --- | --- | --- |
-| 2 | Composite | Identity replay: keep "first hit", or score candidates with a margin (exact unique hits still first)? | Score with a margin |
-| 3 | Composite | Browser base: DOMSnapshot on ordinary pages, the viewport walker on huge ones? | Yes |
 | 4 | Composite | Wayland, Firefox BiDi, Mac CI permissions: now or later? | Later, each a spike |
 | 5 | Composite | Native helpers (Swift on macOS, maybe C# on Windows), prebuilt and signed, or scripts only? | Spike on a Mac first |
 | 6 | Composite | Name of the setting that explains a failure from the complete copy (G38). | `explain` |
@@ -62,8 +60,10 @@ Sections: **Composite**, **Grammar** (step words), **Data** (values, expressions
 
 ## Closed
 
+- 2 (2026-12-06 12:24): finding an element again scores every candidate with the signature clues and takes one only when it clearly beats the runner-up; a single exact match still wins outright; no clear winner stops and says so. Locked, to build.
+- 3 (12:24): the browser snapshot reads DevTools' DOMSnapshot on ordinary pages and PlayBlocks' viewport walker on huge ones. Locked, to build.
 - 1 (2026-12-06 12:21): item 8, the front method "j2", locked and built, with the earlier tiers as a fallback when its check fails.
 
 ## Locked, to build (not open, listed so nothing is lost)
 
-Remote machines (design part 7), the ReportPortal block, agent logs and signals (design part 6), the profile builder learning structure and attribute reliability.
+A Pega-style torture page (Dan, 12:24): deeply nested, role-less, re-rendering enterprise UI (Pega and its like), built from public knowledge of such UIs, for re-finding, scoring and the composite. Remote machines (design part 7), the ReportPortal block, agent logs and signals (design part 6), the profile builder learning structure and attribute reliability.

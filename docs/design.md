@@ -479,6 +479,10 @@ Calls 10 to 20 of `docs/review/judgment-calls-clean-sheet.md`, locked at 01:47. 
 
 - **One way to bring a window to the front ("j2", held item 8).** The Windows helper sends its own zero-distance mouse move (`SendInput`), then calls `SetForegroundWindow`, then checks; three tries 50 ms apart. Only when that check fails (Dan, 12:23: j2 is untested over RDP, on a locked session, with elevated or full-screen windows) the earlier tiers follow as a fallback: joining the focused window's input, an Alt tap, a minimize and restore. The check runs anyway, so the fallback costs nothing in the normal case. Grok's Casita run: 300 of 300, the typed character landing 300 of 300, median 7 ms, no taskbar flash, also from a windowless process. When it fails, the message names the program, its process and window class in front. Before typing, the helper checks the keyboard focus is inside the session's window (a child window of another process, as a Store app's content, counts as inside).
 
+- **Finding an element again scores, never takes the first fit** (open item 2, 12:24). Wherever PlayBlocks finds an element again (a redraw during `every`, a re-render between finding and acting, identity replay), every candidate is scored with the signature clues (the group and item rules: IDs inside the item, the whole set compared together, the count as a clue). One is taken only when it clearly beats the runner-up; a single exact match still wins outright; with no clear winner the step stops and says so.
+- **The browser snapshot's base** (open item 3, 12:24): DevTools' DOMSnapshot on ordinary pages, PlayBlocks' viewport walker on huge ones.
+- **A Pega-style torture page** (Dan, 12:24): a fixture of the deeply nested, role-less, constantly re-rendering enterprise UI that Pega and similar platforms produce, built from public knowledge of such UIs (nothing proprietary), to prove re-finding, scoring and the composite against it.
+
 ## Decisions from the review, part 7: remote machines (locked, Dan, voice, 2026-12-06 11:00 to 12:19)
 
 
