@@ -7,11 +7,17 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { BrowserDriver, completeCopy } from '../driver-browser/index.ts';
-import { evidence, evidenceLine, RECIPES, Snapshot } from '../snapshot/index.ts';
+import { type Evidence, evidence, evidenceLine, RECIPES, Snapshot } from '../snapshot/index.ts';
 import { maskText } from '../template/index.ts';
 import { currentSettings } from './settings.ts';
 
 const lines = new WeakMap<TestInfo, string[]>();
+const found = new WeakMap<TestInfo, { evidence: Evidence[]; files: string[] }>();
+
+/** The evidence the copy found for the elements a failure names, and where it was kept. */
+export function failureEvidence(ti: TestInfo): { evidence: Evidence[]; files: string[] } {
+  return found.get(ti) ?? { evidence: [], files: [] };
+}
 
 /** The copy's settings: off, on (3 s budget), or a budget and a cut. */
 export function failureCopyOf(v: unknown): { on: boolean; budgetMs: number; cut: number } {
@@ -26,6 +32,8 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
   const want = failureCopyOf(currentSettings().failureCopy);
   if (!want.on) return;
   const out: string[] = [];
+  const kept = { evidence: [] as Evidence[], files: [] as string[] };
+  found.set(ti, kept);
   const dir = ti.outputPath('diagnosis');
   mkdirSync(dir, { recursive: true });
   try {
@@ -33,6 +41,7 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
     if (copy.html) {
       const f = join(dir, 'copy.html');
       writeFileSync(f, maskText(copy.html));
+      kept.files.push('diagnosis/copy.html');
       await ti
         .attach('diagnosis: complete copy', { path: f, contentType: 'text/html' })
         .catch(() => undefined);
@@ -47,6 +56,7 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
     const file = await new BrowserDriver(page).snapshot(RECIPES.failure);
     const f = join(dir, 'snapshot.json');
     writeFileSync(f, maskText(JSON.stringify(file)));
+    kept.files.push('diagnosis/snapshot.json');
     await ti
       .attach('diagnosis: composite', { path: f, contentType: 'application/json' })
       .catch(() => undefined);
@@ -61,6 +71,7 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
       .slice(0, 3);
     for (const r of refs) {
       const ev = evidence(snap, r);
+      kept.evidence.push(ev);
       out.push(
         `- ${r} (${ev.role} "${ev.name}"): ${ev.level}${evidenceLine(ev) ? `; ${evidenceLine(ev)}` : ''}`,
       );

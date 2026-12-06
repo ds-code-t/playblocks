@@ -68,6 +68,12 @@ test('the failure recording: off by default, light, full, and raised by one step
       (a) => a.name === 'diagnosis.md',
     )!;
     assert.match(readFileSync(join(failed.dir, att.file), 'utf8'), /The page at the failure/);
+    // No known cause explains "Missing" not being there: the record is marked for a closer look.
+    const inv = (failed.record.attachments as { name: string; file: string }[]).find(
+      (a) => a.name === 'needs investigation',
+    );
+    assert.ok(inv, 'a needs-investigation marker');
+    assert.match(readFileSync(join(failed.dir, inv.file), 'utf8'), /"needed": true/);
     assert.match(readFileSync(join(failed.dir, 'diagnosis', 'copy.html'), 'utf8'), /data-pb-copy="complete"/);
   }
   // Light: slow work and the accessibility view, no screen, no trace; nothing kept for the passing test.

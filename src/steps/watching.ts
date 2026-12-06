@@ -5,7 +5,8 @@ import { writeFileSync } from 'node:fs';
 import type { Page, TestInfo } from '@playwright/test';
 import { maskText } from '../template/index.ts';
 import { diagnose, setWatchMasker, Watch } from '../watch/index.ts';
-import { failureCopyLines } from './failurecopy.ts';
+import { failureCopyLines, failureEvidence } from './failurecopy.ts';
+import { investigationOf } from './investigate.ts';
 import { recordingLines, recordPage } from './recording.ts';
 
 setWatchMasker(maskText);
@@ -37,10 +38,43 @@ export function watchStep(ti: TestInfo | undefined, title: string): void {
   if (ti && watches.has(ti)) watches.get(ti)!.step(title);
 }
 
+/**
+ * Every failed test (Dan, 22:07, a rule for all of PlayBlocks): when no known cause explains it, or
+ * the sources disagree, or something could not be checked, a "needs investigation" marker goes into
+ * its record (investigate.json, attached) and its diagnosis.
+ */
+async function markInvestigation(ti: TestInfo): Promise<string[]> {
+  if (ti.status === ti.expectedStatus) return [];
+  const { evidence, files } = failureEvidence(ti);
+  const inv = investigationOf(
+    ti.errors.map((e) => (e.message ?? '').replace(/\u001b\[[0-9;]*m/g, '')),
+    evidence,
+    files,
+  );
+  if (!inv) return [];
+  const file = ti.outputPath('investigate.json');
+  writeFileSync(file, maskText(JSON.stringify(inv, null, 1)));
+  await ti
+    .attach('needs investigation', { path: file, contentType: 'application/json' })
+    .catch(() => undefined);
+  return [
+    '',
+    '### Needs investigation',
+    '',
+    ...inv.why.map((w) => `- ${w}`),
+    ...(inv.known.length ? [`- Known: ${inv.known.join('; ')}`] : []),
+    '',
+  ];
+}
+
 /** At the end of a test: attach the rows, and a diagnosis when it failed. */
 export async function finishWatch(ti: TestInfo): Promise<void> {
   const w = watches.get(ti);
-  const extra = [...recordingLines(ti), ...failureCopyLines(ti)];
+  const extra = [
+    ...recordingLines(ti),
+    ...failureCopyLines(ti),
+    ...(await markInvestigation(ti).catch(() => [])),
+  ];
   if (!w || !w.seq) {
     if (w) watches.delete(ti);
     // No watch rows (watching off), but a failure recording: its own short diagnosis.
