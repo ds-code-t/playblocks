@@ -216,7 +216,78 @@ states: none
 
 ## 3. Desktop finds wait for the window
 
-Not recorded yet. Filled in a later commit on this branch.
+No settle was added in these specs. The hover timeout is the default 5000 ms. Notepad was not running before each of these runs. A failed test whose `close` never ran left a Notepad; those pids are in Cleanup.
+
+### 3.1 Open, then hover File, five times
+
+`hover-file.spec.ts`. Node pid 80372, worker for the fifth test pid 21784, exit 1. CLI `ms` 22114. Folder `20261206-103234-12f3`. Log `raw/part3/hover-file.out`.
+
+| Run | open ms | hover File ms | close ms | Result |
+| --- | --- | --- | --- | --- |
+| 1 | 2246 | 59 | 31 | passed |
+| 2 | 2369 | 53 | 29 | passed |
+| 3 | 1375 | 86 | 34 | passed |
+| 4 | 2069 | 54 | 28 | passed |
+| 5 | 1262 | 10366 | not reached | FAIL `PbError: nothing matches the "File" Menu item` |
+
+Expected: all five pass. 4 passed, 1 failed. MISMATCH.
+
+The four that passed hovered File in 53 to 86 ms after the open. The fifth open returned in 1262 ms, and the hover then used the whole 5000 ms find. The recorded step is 10366 ms, the same 5000 ms find plus `settleGraft(5000)` seen in part 2.1. The outline at that failure was only the tab strip (`listbox`, the Untitled tab, Close Tab, Add New Tab), with no File menu. The test did not reach `close`. Notepad pid 48604 was still running and was stopped with `taskkill /PID 48604 /T /F`.
+
+### 3.2 Letter case
+
+`hover-case.spec.ts`. Two runs, because the first window never grew the editor.
+
+First run, folder `20261206-103340-3301`. The failure viewer is `1189x33` (the menu strip only) and contains no text editor. The message is one line, with no Fix line:
+
+```
+PbError: nothing matches the "Text Editor" Textbox
+```
+
+The hover step was 10337 ms. The single-quote hover passed in 56 ms. Notepad pid 63788 was still running afterwards and was stopped with `taskkill /PID 63788 /T /F`. Against the expected Fix line, this run is a MISMATCH: the name was not in that short tree, so there was no case-only candidate.
+
+Second run, after that Notepad was gone. Node pid 29760, exit 1. CLI `ms` from the log's test times: double-quote test 12.5 s, single-quote test 2.2 s. Folder `20261206-103537-843e`. Log `raw/part3/hover-case-2.out`.
+
+| Step | ms | Result |
+| --- | --- | --- |
+| open, then hover `"Text Editor"` | open 1911, hover 10443 | FAIL |
+| close | 39 | ok |
+| open, then hover `'Text Editor'` | open 2094, hover 61 | passed |
+| close | 32 | ok |
+
+The failure message, also the record's `errors[0].msg`:
+
+```
+PbError: nothing matches the "Text Editor" Textbox
+Fix: "Text editor" differs only in letter case: double quotes keep case, so write it as the app shows it, or in single quotes ('Text Editor') to ignore case
+```
+
+Expected that message, and the single-quote hover passes. matches. The recorded failing step is 10443 ms: the 5000 ms find, then `settleGraft(5000)`, then the snapshot. Notepad was not running after this run.
+
+### 3.3 Cursor path
+
+`hover-path.spec.ts`, no settle. The run with the sampler is folder `20261206-103805-09d3`. Node pid 66352, worker pid 35224, exit 0. CLI `ms` 4339. Test `ms` 2190. Log `raw/part3/hover-path.out`. Notepad was closed by the test.
+
+| Step | ms | Result |
+| --- | --- | --- |
+| open the "Notepad" App | 1928 | ok |
+| hover over the "File" Menu item | 89 | ok |
+| hover over the "Edit" Menu item horizontally first | 42 | ok |
+| hover over the "Text editor" Textbox vertically first | 40 | ok |
+| close the App | 37 | ok |
+
+Cursor sampled with `GetCursorPos` every 8 ms. The sampler that recorded this path was powershell pid 79488, stopped with `taskkill /PID 79488 /T /F`. Log `raw/part3/cursor.csv`. Two earlier samplers (pids 17404 and 35252) exited before a kill and did not keep this path; their buffered lines were lost because the log was not flushed. The script now flushes every point.
+
+Screen pixels, changes only:
+
+| t (ms from sampler start) | x | y | what |
+| --- | --- | --- | --- |
+| 6 | −958 | 469 | Where the cursor already was, on the editor, from the single-quote hover. |
+| 13660 | −1528 | 148 | File. |
+| 13706 | −1478 | 148 | Edit. y stayed 148. x increased by 50, along the menu row. |
+| 13752 | −958 | 469 | Text editor. |
+
+File and Edit match the previous round's points, including the same y. The editor matches the previous round's last point. The previous round also sampled a vertical-first corner at `(−1478, 469)` between Edit and the editor. This 8 ms log does not contain that corner: the next change after Edit is the editor, 46 ms later, inside the 40 ms hover step. A corner held for less than one sample would not appear.
 
 ## 4. The big page
 

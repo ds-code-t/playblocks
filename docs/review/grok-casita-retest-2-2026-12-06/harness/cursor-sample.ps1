@@ -12,9 +12,10 @@ public class PbCursorSample {
   [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
 }
 "@
+Set-Content -Path 'C:\pb\gcc\scratch\logs\cursor.pid' -Value $PID
 $utf8 = New-Object System.Text.UTF8Encoding $false
 $fs = New-Object System.IO.StreamWriter($Out, $false, $utf8)
-$fs.AutoFlush = $false
+$fs.AutoFlush = $true
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 $last = ''
 $n = 0
@@ -22,10 +23,10 @@ try {
   while ($true) {
     $p = New-Object PbCursorSample+POINT
     [void][PbCursorSample]::GetCursorPos([ref]$p)
-    $line = "$($sw.ElapsedMilliseconds),$($p.X),$($p.Y)"
-    if ($line -ne $last) {
-      $fs.WriteLine($line)
-      $last = $line
+    $point = "$($p.X),$($p.Y)"
+    if ($point -ne $last) {
+      $fs.WriteLine("$($sw.ElapsedMilliseconds),$point")
+      $last = $point
     }
     $n++
     if (($n % 40) -eq 0) { $fs.Flush() }
