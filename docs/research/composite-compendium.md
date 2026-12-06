@@ -397,7 +397,7 @@ Next tests:
 - Angular, Svelte and Lit internals (Grok round 3 add-on);
 - the desktop rows on Dan's PC or Casita: window capture behind others, the UIA cache, AT-SPI `GetItems`.
 
-Grok's round 3 is complete: sessions 1 to 4 checked by Grok Bot, 5 to 12 raw and evaluated here (G56 to G71). Waiting on Grok: the window-to-front investigation on Casita.
+Grok's round 3 is complete: Grok Bot checked sessions 1 to 6 and 9 (33 of 37 reruns held, none contradicting the ledger) and 11 (not rerun); 7, 8, 10 and 12 stay raw. All are evaluated here (G33 to G71). Waiting on Grok: the window-to-front investigation on Casita.
 
 ### The full re-review (Dan, 18:23; done 2026-12-05 evening, after all of Grok's round 3)
 
