@@ -281,8 +281,20 @@ async function adopt(
   };
   const app = base as App;
   app.host = hostFor(app, o.cwd);
-  // Reading it once gives its title (for $APPS) and proves the window is there.
-  await app.host.snap();
+  // Reading it once gives its title (for $APPS) and proves the window is there. A window the test
+  // launched is read until its tree stops growing (up to 3 s): a fresh Notepad shows its tab strip
+  // before its menu bar (Grok's Casita retest, 2026-12-06), as a person waits for a window to draw.
+  let size = (await app.host.snap()).nodes.length;
+  if (o.launched) {
+    const end = Date.now() + 3000;
+    let same = 0;
+    while (same < 2 && Date.now() < end) {
+      await new Promise((r) => setTimeout(r, 150));
+      const now = (await app.host.snap()).nodes.length;
+      same = now === size ? same + 1 : 0;
+      size = now;
+    }
+  }
   st.apps.push(app);
   return app;
 }

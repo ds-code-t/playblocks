@@ -62,6 +62,27 @@ export class WindowsDriver implements Driver {
     return shown;
   }
 
+  /**
+   * Wait (up to `ms`) until the app's DevTools port answers with a visible page whose document has
+   * loaded, so a snapshot taken now has the grafted web nodes. Used before a failure's capture: an
+   * Electron window shows its frame before its web content (Grok's Casita retest, 2026-12-06).
+   * True when there is web content to graft; false at once for an app with no graft port.
+   */
+  async settleGraft(ms = 5000): Promise<boolean> {
+    if (!this.graft) return false;
+    const end = Date.now() + ms;
+    this.#graftSince = undefined;
+    for (;;) {
+      const pages = await this.#webPages().catch(() => []);
+      const ready = await Promise.all(
+        pages.map((p) => p.evaluate(() => document.readyState === 'complete').catch(() => false)),
+      );
+      if (ready.some(Boolean)) return true;
+      if (Date.now() + 250 > end || !this.graft) return false;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+
   /** Graft the app's visible pages into the snapshot, each at the node that shows it (C11). */
   async #graft(file: SnapshotFile, tree: UiaNode, c: ConvertResult): Promise<SnapshotFile> {
     let pages: import('@playwright/test').Page[];

@@ -464,7 +464,9 @@ export function queryOne(snap: Snapshot, q: string, opts: QueryOptions = {}): Ma
       fix: hidden.length
         ? `${hidden.length} match(es) exist but are not visible or reachable (full view only)${hiddenWhy(snap, hidden)}`
         : close.length
-          ? `did you mean ${close.map((c) => `"${c}"`).join(' or ')}?`
+          ? caseOnly(q, close)
+            ? `"${close[0]}" differs only in letter case: double quotes keep case, so write it as the app shows it, or in single quotes ('${caseOnly(q, close)}') to ignore case`
+            : `did you mean ${close.map((c) => `"${c}"`).join(' or ')}?`
           : undefined,
       ...(close.length ? { candidates: close } : {}),
     });
@@ -495,6 +497,12 @@ function editDistance(a: string, b: string): number {
   return d[b.length];
 }
 
+/** The quoted text when the closest name differs from it only in letter case. */
+function caseOnly(q: string, close: string[]): string | undefined {
+  const m = /"([^"]+)"/.exec(q);
+  return m && close[0] && close[0].toLowerCase() === m[1].trim().toLowerCase() ? m[1] : undefined;
+}
+
 /**
  * Names in the snapshot close to the quoted text of a query that matched nothing ("Archived" ->
  * "Archive"), for the error's fix (field trial 2026-12-04).
@@ -508,7 +516,8 @@ export function closeNames(snap: Snapshot, q: string): string[] {
     .map((n) => ({ n, d: editDistance(want, n.toLowerCase()) }))
     .filter(
       ({ n, d }) =>
-        n.toLowerCase() !== want &&
+        // A name that differs only in letter case is offered too (first: its distance is 0).
+        n.trim() !== m[1].trim() &&
         (d <= Math.max(2, Math.floor(want.length / 3)) || n.toLowerCase().includes(want)),
     )
     .sort((a, b) => a.d - b.d)

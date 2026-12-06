@@ -6,7 +6,7 @@
 // CSS animations and hover change what is on screen without any of these.
 import type { Page } from '@playwright/test';
 import type { BrowserDriver } from '../driver-browser/index.ts';
-import { type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
+import { LIGHTER, RECIPES, type Recipe, recipeOf, type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
 import { currentSettings } from './settings.ts';
 import { recordEvent } from '../records/index.ts';
 
@@ -35,12 +35,16 @@ export async function changeKey(page: Page): Promise<string> {
       const w = window as any;
       const k = Symbol.for('playblocks.changes');
       if (!w[k]) {
-        const c = { n: 0 };
+        // n: every change a person or the page makes; m: changes to the page's content only.
+        const c = { n: 0, m: 0 };
         w[k] = c;
         const bump = () => {
           c.n++;
         };
-        new MutationObserver(bump).observe(document, {
+        new MutationObserver(() => {
+          c.n++;
+          c.m++;
+        }).observe(document, {
           subtree: true,
           childList: true,
           attributes: true,
@@ -51,7 +55,7 @@ export async function changeKey(page: Page): Promise<string> {
         // A fresh counter knows nothing about what happened before it: start unmatched.
         c.n = 1;
       }
-      return `${location.href}|${w[k].n}|${scrollX},${scrollY}|${innerWidth}x${innerHeight}`;
+      return `${location.href}|${w[k].n}|${scrollX},${scrollY}|${innerWidth}x${innerHeight}|${w[k].m ?? ''}`;
     })
     .then((k) => `${moment}|${k}`)
     .catch(() => `gone:${Date.now()}`);
@@ -105,6 +109,38 @@ export async function pageCapture(
   // The capture itself may bump the counter (closed roots are handed over): key it after.
   kept.set(page, { key: await changeKey(page), at: Date.now(), file, driver });
   return { file, driver, reused: false };
+}
+
+/**
+ * A step's own finding counts toward the step budget too (Grok's Casita retest, 2026-12-06): most
+ * steps find their element without a capture, so a big page showed no sign of being over budget.
+ * The first time finding one element on a page takes longer than the step recipe's budget, the
+ * page steps down (as an over-budget capture does) and the run log says so, once per page.
+ */
+export function noteFindTime(page: Page, ms: number): void {
+  const recipe = recipeNow(page);
+  if (!recipe.budgetMs || ms <= recipe.budgetMs || foundSlow.has(page)) return;
+  foundSlow.add(page);
+  const next = LIGHTER[recipe.name];
+  if (next) steppedDown.set(page, next);
+  recordEvent({
+    type: 'log',
+    level: 'info',
+    msg: `finding the element took ${ms} ms on this page, over the ${recipe.name} budget of ${recipe.budgetMs} ms: each element found is held for the rest of its step${next ? `, and the next captures use the ${next} recipe` : ''}`,
+  });
+}
+
+/** Whether finding elements on this page went over the step budget (steps hold what they find). */
+export function isBigPage(page: Page): boolean {
+  return foundSlow.has(page);
+}
+
+const foundSlow = new WeakSet<Page>();
+function recipeNow(page: Page): Recipe {
+  let r = recipeOf(currentSettings().composite);
+  const down = steppedDown.get(page);
+  if (down && RECIPES[down] && ORDER.indexOf(down) > ORDER.indexOf(r.name)) r = RECIPES[down];
+  return r;
 }
 
 /** The visibility cut-offs in force (setting "visibility"), written into the file when not the defaults. */

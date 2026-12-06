@@ -128,6 +128,19 @@ export async function freezePage(page: Page, cwd = process.cwd()): Promise<Froze
     }
   }
   const raw = await page.evaluate(() => {
+    // Labels found from the labels' side: Chromium's element.labels walks the whole document the
+    // first time it is read for each element, 20 s for 20,000 buttons (Grok's Casita retest, 2026-12-06).
+    const labelsOf = (e: Element): HTMLLabelElement[] => {
+      const r = e.getRootNode() as Document | ShadowRoot;
+      const all =
+        'getElementsByTagName' in r
+          ? (r as Document).getElementsByTagName('label')
+          : r.querySelectorAll('label');
+      const out: HTMLLabelElement[] = [];
+      for (const l of Array.from(all))
+        if ((l as HTMLLabelElement).control === e) out.push(l as HTMLLabelElement);
+      return out;
+    };
     // The same order as the pictures taken above.
     const shotOf = new Map<Element, number>();
     {
@@ -337,7 +350,7 @@ export async function freezePage(page: Page, cwd = process.cwd()): Promise<Froze
                   ? ''
                   : 'textbox';
       if (!role) continue;
-      const lab = (el as HTMLInputElement).labels?.[0]?.textContent;
+      const lab = labelsOf(el)[0]?.textContent;
       const name = (
         el.getAttribute('aria-label') ??
         lab ??
@@ -493,6 +506,21 @@ export interface StepIndex {
 }
 
 const counters = new WeakMap<TestInfo, number>();
+const lastFreeze = new WeakMap<Page, { key: string; f: FrozenPage; slow: boolean }>();
+/** A freeze slower than this (the step recipe's budget) is a slow page's. */
+const FREEZE_SLOW_MS = 800;
+/** The change key without the count of focus and input events: URL, content changes, scroll, size. */
+const contentOf = (k: string) => {
+  const [url, , scroll, size, m] = k.split('|');
+  return `${url}|${scroll}|${size}|${m}`;
+};
+
+/** The page's change key without the phrase counter (a freeze is the same page across phrases). */
+async function pageKey(page: Page): Promise<string | undefined> {
+  const { changeKey } = await import('./capture.ts');
+  const k = await changeKey(page);
+  return k.includes('gone:') ? undefined : k.slice(k.indexOf('|') + 1);
+}
 
 /**
  * Freeze the page an action is about to act on, for picture mode. Saved next to the test (updated
@@ -508,11 +536,26 @@ export async function freezeForStep(
 ): Promise<void> {
   const n = (counters.get(ti) ?? 0) + 1;
   counters.set(ti, n);
+  // Nothing changed on the page since its last freeze (same URL, scroll, size and no change seen
+  // by the page's change counter): the last frozen copy is the page now, so it is reused instead of
+  // reading every element again (Grok's Casita retest, 2026-12-06: on 20,000 rows each freeze cost
+  // seconds before every click).
+  // On a page where a freeze is slow (over the step budget), focus moving is not a reason to read
+  // every element again: only a change to the page's content, URL, scroll or size is.
+  const key = await pageKey(page);
+  const last = lastFreeze.get(page);
+  const unchanged =
+    !!last && !!key && (last.slow ? contentOf(last.key) === contentOf(key) : last.key === key);
   let f: FrozenPage;
-  try {
-    f = await freezePage(page, cwd);
-  } catch {
-    return;
+  if (unchanged && last) f = last.f;
+  else {
+    const t0 = Date.now();
+    try {
+      f = await freezePage(page, cwd);
+    } catch {
+      return;
+    }
+    if (key) lastFreeze.set(page, { key, f, slow: Date.now() - t0 > FREEZE_SLOW_MS });
   }
   const dir = testFrozenDir(ti, cwd);
   const idxFile = join(dir, 'index.json');

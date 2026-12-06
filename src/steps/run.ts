@@ -117,7 +117,7 @@ import {
   storedFacts,
 } from './browserprops.ts';
 import { inScreen, screenElement } from './screen.ts';
-import { newMoment } from './capture.ts';
+import { isBigPage, newMoment, noteFindTime } from './capture.ts';
 import { checkPage, freezeForStep } from './frozen.ts';
 import { maybePause } from './breakpoints.ts';
 import { type HookInfo, type HookKit, runHooks, runTriggerItem } from './hooks.ts';
@@ -320,6 +320,11 @@ export type Root = Page | Locator | FrameLocator;
 
 /** PlayBlocks' own layer (the Workbench overlay) is never a step's target. */
 export const OUTSIDE_OVERLAY = ':not([data-pb-overlay], [data-pb-overlay] *)';
+/**
+ * The same, as a filter chained on a locator (loc.locator(NOT_OVERLAY)): it tests each candidate
+ * instead of matching the whole document and intersecting (Grok's Casita retest, 2026-12-06).
+ */
+export const NOT_OVERLAY = `pb=${JSON.stringify({ op: 'operand', o: { k: 'css', v: '*' }, self: true })}`;
 
 /** Roles that hold other things and are named by a heading or label near them, not by ink of their own. */
 const CONTAINER_ROLES = new Set([
@@ -368,9 +373,7 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
     );
   }
   if (!d.category && d.text === undefined && d.where)
-    return compileQuery(root as Page, d.where, (r, dd) => candidates(r, dd, mode)).and(
-      root.locator(OUTSIDE_OVERLAY),
-    );
+    return compileQuery(root as Page, d.where, (r, dd) => candidates(r, dd, mode)).locator(NOT_OVERLAY);
   const cat = d.category ? getCategory(d.category) : undefined;
   if (d.category && !cat) throw new PbError('E_INPUT', `unknown element category "${d.category}"`);
   const name = d.text !== undefined ? nameMatcher(d.text, d.exact, d) : undefined;
@@ -401,8 +404,19 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
     loc = root.locator(cat.css);
     if (name) loc = loc.filter({ hasText: name });
   } else if (cat?.roles.length) {
-    const opts = { ...(name ? { name } : {}), ...st, includeHidden: mode === 'full' };
-    const all = cat.roles.map((r) => root.getByRole(r as Parameters<Page['getByRole']>[0], opts));
+    // On a very large page the name is compared in PlayBlocks' engine, chained on the role's
+    // matches: the browser-side name reads each element's labels, which Chromium finds by walking
+    // the whole document per element (20 s for 20,000 buttons; Grok's Casita retest, 2026-12-06).
+    const fast = largeDocument && name && d.match !== 'regex';
+    const opts = { ...(name && !fast ? { name } : {}), ...st, includeHidden: mode === 'full' };
+    const all = cat.roles.map((r) => {
+      const l = root.getByRole(r as Parameters<Page['getByRole']>[0], opts);
+      return fast && name
+        ? l.locator(
+            `pb=${JSON.stringify({ op: 'operand', o: { k: 'name', re: name.source, flags: name.flags }, self: true })}`,
+          )
+        : l;
+    });
     if (name && cat.roles.some((r) => ['textbox', 'searchbox', 'spinbutton'].includes(r))) {
       all.push(root.getByLabel(name), root.getByPlaceholder(name));
     }
@@ -419,8 +433,9 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
   // found by the words it shows when they differ from its hidden name ("Dark" for "Dark mode").
   const letters = d.mode === 'letters';
   const cs = !!d.caseSensitive || d.mode === undefined || d.mode === 'normal' || d.mode === 'exact';
+  // Chained on the candidates (a "self" filter), so only they are tested.
   const shown = (v: string, exact: boolean) =>
-    root.locator(`pb=${JSON.stringify({ op: 'operand', o: { k: 'shown', v, exact, letters, cs } })}`);
+    `pb=${JSON.stringify({ op: 'operand', o: { k: 'shown', v, exact, letters, cs }, self: true })}`;
   if (
     mode === 'human' &&
     d.text !== undefined &&
@@ -438,9 +453,9 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
                 root.getByRole(r as Parameters<Page['getByRole']>[0], { ...st, includeHidden: false }),
               )
               .reduce((a, b) => a.or(b))
-              .and(shown(v, d.exact && !d.match))
+              .locator(shown(v, d.exact && !d.match))
           : undefined;
-      loc = loc.and(shown(v, false));
+      loc = loc.locator(shown(v, false));
       if (byShown) loc = loc.or(byShown);
     }
   }
@@ -476,7 +491,7 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
     }
   }
   if (d.where) loc = loc.and(compileQuery(root as Page, d.where, (r, dd) => candidates(r, dd, mode)));
-  return loc.and(page.locator(OUTSIDE_OVERLAY));
+  return loc.locator(NOT_OVERLAY);
 }
 
 async function pick(loc: Locator, d: Description, page: Page, mode: StepMode): Promise<Locator> {
@@ -551,6 +566,22 @@ async function pick(loc: Locator, d: Description, page: Page, mode: StepMode): P
   return loc.nth(idx[at]);
 }
 
+/** Set while a description on a very large page is turned into a locator (see candidates). */
+let largeDocument = false;
+const LARGE_DOCUMENT = 15_000;
+const docSize = new WeakMap<Page, { at: number; n: number }>();
+
+/** Whether the page's document is very large (counted at most every 2 s). */
+async function isLargeDocument(page: Page): Promise<boolean> {
+  if (typeof page?.evaluate !== 'function') return false;
+  if (isBigPage(page)) return true;
+  const k = docSize.get(page);
+  if (k && Date.now() - k.at < 2000) return k.n > LARGE_DOCUMENT;
+  const n = await page.evaluate(() => document.getElementsByTagName('*').length).catch(() => 0);
+  docSize.set(page, { at: Date.now(), n });
+  return n > LARGE_DOCUMENT;
+}
+
 /** Resolve an element description to a Playwright locator (under root, if given). */
 export async function locate(
   page: Page,
@@ -570,11 +601,13 @@ export async function locate(
   // "... in the 2nd group" (Dan, 2026-12-05 23:45, locked): the matches that share their closest
   // container, numbered in page order; a parent or grandparent group is the same step repeated.
   const inGroup = d.context.find((x) => x.rel === 'in' && x.target.group !== undefined);
-  let base = candidates(
-    root,
-    { ...d, context: d.context.filter((x) => x !== inGroup), item: undefined },
-    mode,
-  );
+  largeDocument = await isLargeDocument(page);
+  let base: Locator;
+  try {
+    base = candidates(root, { ...d, context: d.context.filter((x) => x !== inGroup), item: undefined }, mode);
+  } finally {
+    largeDocument = false;
+  }
   // A Section is found by its label too (Dan, 2026-12-05 23:45, locked), unless the project defines it.
   if (d.text !== undefined && d.category && isBuiltinSection(d.category)) {
     const byLabel = await sectionsByLabel(root, d);
@@ -835,10 +868,35 @@ async function itemOf(picked: Locator, all: Locator, d: Description): Promise<Lo
  */
 export async function revealLocator(loc: Locator, allowExpand = true): Promise<void> {
   const first = loc.first();
-  if (!(await first.count())) return;
+  // One look at the element: there, drawn, and not pushed off the page's start. One call instead
+  // of three: on a big page each call costs a pass, and a trace snapshot (Grok's Casita retest).
+  // evaluateAll does not wait: nothing there is an answer too.
+  // Stand-ins (canvas text, closed roots) refuse evaluateAll, at once: the old way then.
+  const look = await Promise.resolve()
+    .then(() =>
+      first.evaluateAll((els) => {
+        const el = els[0];
+        if (!el) return 'none' as const;
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        // As Playwright's isVisible: a box, and drawn (a closed <details> keeps a box but is not).
+        const drawn =
+          (el as Element & { checkVisibility?: (o?: object) => boolean }).checkVisibility?.({
+            visibilityProperty: true,
+          }) !== false;
+        return {
+          shown: r.width > 0 && r.height > 0 && cs.visibility === 'visible' && drawn,
+          off: r.right <= 0 || r.bottom <= 0,
+        };
+      }),
+    )
+    .catch(() => undefined);
+  if (look === 'none') return;
+  if (look?.shown && !look.off) return;
+  if (!look && !(await first.count())) return;
   // A slide-out menu (call 16) is drawn but pushed off the page's start, where no scrolling
   // reaches: closed like a collapsed panel, so it follows the same rule.
-  if (await first.isVisible()) {
+  if (!look && (await first.isVisible())) {
     let off = false;
     try {
       off = await first.evaluate((el) => {
@@ -1151,15 +1209,25 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
     if (t.ordinal === undefined || t.every) return loc;
     return t.ordinal === -1 ? loc.last() : loc.nth(t.ordinal - 1);
   }
-  const here = withoutExcluded(await locate(ctx.page, t, mode, ctx.root ?? ctx.page), ctx);
+  const root = ctx.root ?? ctx.page;
+  const here = withoutExcluded(await locate(ctx.page, t, mode, root), ctx);
   const loc = await lookAnywhere(t, ctx, mode, here);
+  // One resolution counts the matches and, for a single element, holds it in the page's isolated
+  // world. Where finding it was slow (a big page), the rest of the step uses the held element
+  // instead of finding it again for each check and the action (Grok's Casita retest, 2026-12-06:
+  // 22 s per click on 20,000 rows, the locator resolved seven times).
+  const one = !isMany(t);
+  const pinId = one && loc === here && typeof ctx.page?.context === 'function' ? `p${++pinSeq}` : undefined;
+  const t0 = performance.now();
+  const n = await (pinId ? (t.ordinal !== undefined ? loc : loc.first()).locator(pinSetter(pinId)) : loc)
+    .count()
+    .catch(() => -1);
+  const findMs = Math.round(performance.now() - t0);
+  if (n > 0 && typeof ctx.page?.context === 'function') noteFindTime(ctx.page, findMs);
+  if (pinId && n > 0 && (findMs > PIN_AFTER_MS || isBigPage(ctx.page)))
+    return (root as Page).locator(`pb=${JSON.stringify({ pin: pinId })}`);
   // Nothing found the ordinary way: what sits in closed shadow roots, through DevTools (Chromium).
-  if (
-    !t.selector &&
-    !t.where &&
-    typeof ctx.page?.context === 'function' &&
-    (await loc.count().catch(() => 1)) === 0
-  ) {
+  if (!t.selector && !t.where && typeof ctx.page?.context === 'function' && n === 0) {
     const closed = await findInClosed(ctx.page, t, mode).catch(() => undefined);
     if (closed) {
       if (t.ordinal !== undefined && !t.every)
@@ -1171,6 +1239,12 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
   // locked: as people speak; "the Last name Textbox" though another sits further down).
   return isMany(t) || t.ordinal !== undefined ? loc : loc.first();
 }
+
+let pinSeq = 0;
+/** Finding an element slower than this holds it for the rest of its step. */
+const PIN_AFTER_MS = 500;
+const pinSetter = (id: string) => `pb=${JSON.stringify({ pinSet: id })}`;
+const isPinned = (l: Locator) => /pb=\{"pin":"p\d+"\}/.test(String(l));
 
 /** A category that looks anywhere on the page (Dan, 2026-12-03, locked): Loading, dialogs, pop-ups. */
 function looksAnywhere(t: Description): boolean {
@@ -1237,7 +1311,8 @@ async function targetOf(t: Target, ctx: RunCtx): Promise<Locator> {
     // Collapsed content is hidden from the accessibility tree until a person opens it:
     // find it with hidden elements included, expand what a person would, then act.
     const expand = currentSettings().reveal.expand;
-    if ((await loc.count()) === 0) await revealLocator(await find(t, ctx, 'full'), expand);
+    // A held element (a big page) was found just now: no need to count it again.
+    if (!isPinned(loc) && (await loc.count()) === 0) await revealLocator(await find(t, ctx, 'full'), expand);
     else await revealLocator(loc, expand);
   }
   return loc;
@@ -2474,6 +2549,11 @@ async function runInApp(a: StepAction, app: App, ctx: RunCtx, state: DriverState
     // What the app looked like when the phrase failed: its accessibility outline and its window.
     const ti = ctx.ti;
     if (ti) {
+      // An app with embedded web content: its pages are grafted into the failure's capture, so the
+      // capture waits briefly for them (Grok's Casita retest, 2026-12-06).
+      await (app.driver as { settleGraft?: (ms: number) => Promise<boolean> })
+        .settleGraft?.(5000)
+        .catch(() => false);
       const snap = await app.host.snap().catch(() => undefined);
       if (snap)
         await ti
@@ -2683,6 +2763,11 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
       // A certificate or proxy error is named as the likely root cause, here and on the timeouts
       // that follow it in the same test (Dan, 2026-12-06 00:10, locked).
       flagNetworkCause(e as Error, ctx);
+      // A PlayBlocks error's fix goes into the message itself, so the run record and the test
+      // runner's report carry it (Grok's Casita retest, 2026-12-06: the closed-tab fix was lost).
+      const fix = (e as { fix?: unknown }).fix;
+      if (e instanceof Error && typeof fix === 'string' && fix && !e.message.includes(fix))
+        addToError(e, `Fix: ${fix}`);
       if (ELEMENT_VERBS.has(a.verb) || a.verb === 'assert') await explainTimeout(e as Error, a, ctx);
       if (a.target && !('it' in a.target) && !listOf(a.target))
         noteFailedTarget(ctx.ti, writeTarget(a.target));
@@ -4482,7 +4567,7 @@ export function locateQuery(query: string, opts: { page?: Page; mode?: StepMode 
   const page = opts.page ?? currentPage();
   if (!page) throw new PbError('E_STATE', 'locateQuery() has no page', { fix: 'pass { page }' });
   const mode = opts.mode ?? 'human';
-  return compileQuery(page, query, (r, d) => candidates(r, d, mode)).and(page.locator(OUTSIDE_OVERLAY));
+  return compileQuery(page, query, (r, d) => candidates(r, d, mode)).locator(NOT_OVERLAY);
 }
 
 void registerEngine();

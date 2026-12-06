@@ -405,8 +405,23 @@ export async function runOnDriver(
     st.prev = words(t);
     return st.prev;
   };
+  // A description that matches nothing yet is looked for again until the step's timeout, on a
+  // fresh snapshot each time, as Playwright waits on a page (Grok's Casita retest, 2026-12-06: a
+  // fresh window's menu bar, and an Electron app's web content, arrive after the window).
+  const findWaiting = async (q: string) => {
+    const end = Date.now() + timeout;
+    const isRef = /^(w\d+)?(f\d+)*n\d+$/.test(q);
+    for (;;) {
+      try {
+        return await locateOn(h, q, mode, ordinals.get(q));
+      } catch (e) {
+        if ((e as PbError).code !== 'E_NOT_FOUND' || isRef || Date.now() + 250 > end) throw e;
+        await sleep(250);
+      }
+    }
+  };
   const target = async (q: string) => {
-    const loc = await locateOn(h, q, mode, ordinals.get(q));
+    const loc = await findWaiting(q);
     return (await revealOn(h, loc.snap, loc.node, currentSettings().reveal)).node;
   };
   const act = async (a: StepAction, action: Action) => {
@@ -414,8 +429,13 @@ export async function runOnDriver(
     if (a.target && !('it' in a.target) && a.target.every) {
       // The set is picked once; each element is found again by its identity before its turn, so a
       // window that redraws as it goes acts on each original element once (Dan, 2026-12-05 22:40).
-      const first = await h.snap();
-      const nodes = await matchAll(first, q);
+      let first = await h.snap();
+      let nodes = await matchAll(first, q);
+      for (const end = Date.now() + timeout; !nodes.length && Date.now() + 250 < end; ) {
+        await sleep(250);
+        first = await h.snap();
+        nodes = await matchAll(first, q);
+      }
       if (!nodes.length) throw new PbError('E_NOT_FOUND', `nothing matches ${q}`);
       const ids = nodes.map((n) => identityOf(first, n.ref));
       for (const [i, id] of ids.entries()) {

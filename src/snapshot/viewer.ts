@@ -36,11 +36,9 @@ export function viewerHtml(file: SnapshotFile, opts: { title?: string; picture?:
   const pic = opts.picture ?? file.screenshot;
   const vw = file.viewport.width;
   const vh = file.viewport.height;
-  // Page boxes are in the viewport's pixels; desktop boxes are on the screen, and the window's
-  // picture starts at the window's place.
-  const ox = file.kind === 'desktop' ? (file.frame?.origin?.x ?? 0) : 0;
-  const oy = file.kind === 'desktop' ? (file.frame?.origin?.y ?? 0) : 0;
-  const at = (b: { x: number; y: number; w: number; h: number }) => ({ ...b, x: b.x - ox, y: b.y - oy });
+  // Page boxes are in the viewport's pixels, and desktop boxes are relative to the window, as the
+  // window's picture is: the window's place on the screen (frame.origin) is never subtracted.
+  const at = (b: { x: number; y: number; w: number; h: number }) => b;
   const boxes = snap.nodes
     .filter((n) => n.box && n.box.w >= 1 && n.box.h >= 1 && n.level !== 'hidden')
     .filter((n) => {

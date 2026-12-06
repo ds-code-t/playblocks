@@ -121,7 +121,7 @@ test('the viewer: the picture with the boxes, as a still page (snapshot viewer, 
       v: 1,
       kind: 'desktop',
       viewport: { width: 400, height: 300 },
-      frame: { scroll: { x: 0, y: 0 }, origin: { x: 100, y: 50 }, treeAt: 0 },
+      frame: { scroll: { x: 0, y: 0 }, origin: { x: -1559, y: 90 }, treeAt: 0 },
       screenshot: 'data:image/png;base64,AAAA',
       html: '<html><body><button data-pb-id="n1" data-pb-box="110,60,80,30">Save</button><div role="tab" aria-selected="false" data-pb-id="n2" data-pb-box="200,60,80,30">Other</div></body></html>',
     }),
@@ -130,7 +130,8 @@ test('the viewer: the picture with the boxes, as a still page (snapshot viewer, 
   assert.ok(r.ok, JSON.stringify(r.err));
   const html = readFileSync(join(cwd, 'viewer.html'), 'utf8');
   assert.match(html, /<img alt="screenshot" src="data:image\/png;base64,AAAA">/);
-  // Desktop boxes sit on the screen; the window's picture starts at the window's place.
-  assert.match(html, /class="b act" style="left:10px;top:10px;width:80px;height:30px"/);
+  // Desktop boxes are already relative to the window, as is its picture: the window's place on
+  // the screen (here on a monitor to the left) moves nothing (Grok's Casita retest).
+  assert.match(html, /class="b act" style="left:110px;top:60px;width:80px;height:30px"/);
   assert.match(html, /its content was not captured/);
 });

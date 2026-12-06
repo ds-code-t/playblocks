@@ -42,6 +42,15 @@ test('failures explain themselves with the composite (Grok, part 3)', async (t) 
     /The composite: n\d+ \(button \\"Covered\\"\) is covered by n\d+ \(div\): a person would wait for it to go/,
   );
   assert.match(msg('element in a closed tab'), /a person would first click the \\"Two\\" Tab/);
+  // The fix reaches the run record and the test runner's own output (Grok's Casita retest).
+  assert.match(
+    msg('element in a closed tab'),
+    /Fix: say it in the test .*settings\(\{ reveal: \{ select: true \} \}\)/,
+  );
+  const ctxFile = walk(join(dir, 'test-results')).find(
+    (f) => /closed-tab/.test(f) && f.endsWith('error-context.md'),
+  );
+  if (ctxFile) assert.match(readFileSync(ctxFile, 'utf8'), /reveal: \{ select: true \}/);
   assert.match(msg('element with opacity 0.01'), /is transparent \(opacity 0.01\)/);
   assert.match(msg('typo in a name'), /Did you mean/);
   // The diagnosis quotes the evidence of the step's own element.

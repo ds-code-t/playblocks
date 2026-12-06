@@ -829,6 +829,7 @@ Design: `docs/design.md`, "The composite from a clean sheet". Research: `docs/re
 - K7. The complete copy build (G37, G38) on the new model; design session done by Claude (Dan, 21:00).
 - K8. Grok functional check, back and forth until it holds. Prompt: `docs/review/grok-prompt-composite-check-2026-12-05.md` (given to Dan 2026-12-05 about 22:10).
   Round 1 (Grok, PR #5, tested `e67acd3`): every finding fixed 2026-12-06 (map: `docs/review/grok-composite-check-response-2026-12-06.md`; judgment calls 50 to 59). Torture page 74 of 74 in three engines. Retest prompt for Casita: `docs/review/grok-prompt-casita-retest-2026-12-06.md` (Windows, desktop, VS Code, recipe timings; real OS scaling only with Dan's permission to sign out).
+  Round 2 (Grok, PR #6, Casita retest of `014c0f1`): A, B, C, D.1, F.2, F.3 and H held; the closed-tab fix missing from records, the desktop viewer's boxes, the missing budget line, 22 s clicks on a big page, desktop finds failing before a window finished drawing, and the case-only name hint fixed 2026-12-06 (judgment calls 60 to 70; map: `docs/review/grok-casita-retest-response-2026-12-06.md`). Round 3 prompt: `docs/review/grok-prompt-casita-retest-2-2026-12-06.md`. Still not run: real OS display scaling (needs Dan's sign-out).
 - Also locked as a general rule: AGENTS.md principle 20 (built-in definitions are references; editing makes a copy; version stamps). To build after the composite.
 
 ## The complete offline copy (locked, Dan, 2026-12-05 15:56)

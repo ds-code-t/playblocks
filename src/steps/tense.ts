@@ -41,6 +41,19 @@ export interface ChangeEntry {
  * PlayBlocks typed a known secret into (it says so through the reader), the past ones included.
  */
 export function changeRecorder(o: { key: string; token: string }, isSecret: (el: Element) => boolean): void {
+  // Labels found from the labels' side: Chromium's element.labels walks the whole document the
+  // first time it is read for each element, 20 s for 20,000 buttons (Grok's Casita retest, 2026-12-06).
+  const labelsOf = (e: Element): HTMLLabelElement[] => {
+    const r = e.getRootNode() as Document | ShadowRoot;
+    const all =
+      'getElementsByTagName' in r
+        ? (r as Document).getElementsByTagName('label')
+        : r.querySelectorAll('label');
+    const out: HTMLLabelElement[] = [];
+    for (const l of Array.from(all))
+      if ((l as HTMLLabelElement).control === e) out.push(l as HTMLLabelElement);
+    return out;
+  };
   const w = window as unknown as Record<string, unknown>;
   // The builtins this relies on, taken while they are the page's own: this runs before the page's
   // scripts (an init script added earlier, or an extension, could still run first: R14-2).
@@ -110,7 +123,7 @@ export function changeRecorder(o: { key: string; token: string }, isSecret: (el:
           )
           .join(' ')
           .trim() ||
-        [...((el as HTMLInputElement).labels ?? [])]
+        labelsOf(el)
           .map((l) => l.innerText)
           .join(' ')
           .trim() ||

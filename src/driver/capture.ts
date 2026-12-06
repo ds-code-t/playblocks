@@ -35,6 +35,19 @@ export interface CaptureResult {
 }
 
 export function capturePage(opts: CaptureOptions): CaptureResult {
+  // Labels found from the labels' side: Chromium's element.labels walks the whole document the
+  // first time it is read for each element, 20 s for 20,000 buttons (Grok's Casita retest, 2026-12-06).
+  const labelsOf = (e: Element): HTMLLabelElement[] => {
+    const r = e.getRootNode() as Document | ShadowRoot;
+    const all =
+      'getElementsByTagName' in r
+        ? (r as Document).getElementsByTagName('label')
+        : r.querySelectorAll('label');
+    const out: HTMLLabelElement[] = [];
+    for (const l of Array.from(all))
+      if ((l as HTMLLabelElement).control === e) out.push(l as HTMLLabelElement);
+    return out;
+  };
   const w = window as any;
   const key = Symbol.for('playblocks.refs');
   const store = { byRef: new Map<string, Element>(), byEl: new WeakMap<Element, string>() };
@@ -219,10 +232,10 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     const i = el as HTMLInputElement;
     if (
       tag === 'input' &&
-      (i.labels?.length || i.placeholder || (/^(button|submit|reset)$/.test(i.type) && i.value))
+      (labelsOf(i).length || i.placeholder || (/^(button|submit|reset)$/.test(i.type) && i.value))
     )
       return false;
-    if ((tag === 'select' || tag === 'textarea') && (el as HTMLSelectElement).labels?.length) return false;
+    if ((tag === 'select' || tag === 'textarea') && labelsOf(el).length) return false;
     return true;
   };
   /** True when the element's own clip or clip-path leaves nothing to paint (screen-reader-only text). */
@@ -330,7 +343,7 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
   const shownWords = (el: Element): string => {
     const parts = [inkText(el)];
     const f = el as HTMLInputElement;
-    for (const l of Array.from(f.labels ?? [])) parts.push(inkText(l));
+    for (const l of labelsOf(f)) parts.push(inkText(l));
     for (const id of (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean)) {
       const t = document.getElementById(id);
       if (t) parts.push(inkText(t));

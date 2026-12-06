@@ -30,6 +30,7 @@ export type PageOperand =
   | { k: 'color'; which: 'fg' | 'bg'; rgb: [number, number, number]; tol: number }
   /** The words are shown in ink a person can see (human mode names, Dan 2026-12-06 01:22). */
   | { k: 'shown'; v: string; exact?: boolean; letters?: boolean; cs?: boolean }
+  | { k: 'name'; re: string; flags: string }
   /** Placed under, above or near a box (area relations; nothing is written into the page). */
   | { k: 'rel'; rel: 'under' | 'above' | 'near'; box: [number, number, number, number] }
   /** Not inside any of these boxes (areas left out with "not in"). */
@@ -186,11 +187,20 @@ export function engineSource(): string {
     }
     return out.join(' ');
   }
+  // Labels found from the labels' side: Chromium's element.labels walks the whole document the
+  // first time it is read for each element (Grok's Casita retest, 2026-12-06).
+  function labelsOf(e) {
+    const r = e.getRootNode();
+    const all = r.getElementsByTagName ? r.getElementsByTagName('label') : r.querySelectorAll('label');
+    const out = [];
+    for (const l of all) if (l.control === e) out.push(l);
+    return out;
+  }
   function shownText(el) { return nt(shownParts(el).join(' ')); }
   function shownParts(el) {
     const parts = [inkText(el)];
     const doc = el.ownerDocument;
-    if (el.labels) for (const l of el.labels) parts.push(inkText(l));
+    for (const l of labelsOf(el)) parts.push(inkText(l));
     const lb = el.getAttribute('aria-labelledby');
     if (lb) for (const id of lb.split(/s+/)) { const t = doc.getElementById(id); if (t) parts.push(inkText(t)); }
     // A placeholder names a field even once it holds a value: it was the name the person read.
@@ -237,6 +247,13 @@ export function engineSource(): string {
         const st = states(e, role);
         return o.states.every((s) => st.includes(s));
       });
+      case 'name': {
+        // The accessible name as the snapshot engine computes it, against the step's pattern: used
+        // on very large pages instead of the browser-side name, which reads every element's labels
+        // (Grok's Casita retest, 2026-12-06).
+        const re = new RegExp(o.re, o.flags);
+        return scope.filter((e) => re.test(nameOf(e, roleOf(e))));
+      }
       case 'shown': {
         // ~letters~ quotes compare letters and digits only, as the name match itself does.
         // Double quotes and backticks keep case; single quotes and tildes do not (the match modes).
@@ -293,9 +310,55 @@ export function engineSource(): string {
     }
     return [];
   }
+  // A "self" body filters the element it is chained on (loc.locator('pb=...')), instead of
+  // searching the whole document and intersecting: an AND that costs one test per candidate
+  // (Grok's Casita retest, 2026-12-06: on a page of 20,000 rows, each whole-document pass of the
+  // shown operand cost seconds, and a step resolves its locator several times).
+  // Pins (Grok's Casita retest, 2026-12-06): on a page where finding an element is slow, a step
+  // finds it once and holds it for the rest of the step. "pinSet" is chained on the found element
+  // and keeps it; "pin" gives it back, or, if the page replaced it, the element now at the same place
+  // with the same tag. Held in this frame's isolated world, never written into the page.
+  const PINS = new Map();
+  function pinSet(el, id) {
+    const path = [];
+    let e = el;
+    for (; e.parentNode && e.parentNode.nodeType === 1; e = e.parentNode) path.unshift([...e.parentNode.children].indexOf(e));
+    PINS.set(id, { el, tag: el.tagName, path, top: e });
+    if (PINS.size > 500) PINS.delete(PINS.keys().next().value);
+  }
+  function within(root, el) {
+    for (let e = el; e; e = e.parentNode || e.host) if (e === root) return true;
+    return false;
+  }
+  function pinGet(root, id) {
+    const p = PINS.get(id);
+    if (!p) return [];
+    let el = p.el;
+    if (!el.isConnected) {
+      let e = p.top && p.top.isConnected ? p.top : null;
+      for (const i of p.path) e = e ? e.children[i] : null;
+      if (!e || e.tagName !== p.tag) return [];
+      el = e;
+      p.el = e;
+    }
+    return within(root, el) ? [el] : [];
+  }
+  function scopeOf(root, t) {
+    if (!t.self) return all(root);
+    if (root.nodeType !== 1) return [];
+    // PlayBlocks' overlay, its shadow root included (Playwright's CSS crosses shadow roots).
+    for (let e = root; e; e = e.parentNode || e.host) if (e.nodeType === 1 && e.hasAttribute('data-pb-overlay')) return [];
+    return [root];
+  }
+  function queryAll(root, body) {
+    const t = JSON.parse(body);
+    if (t.pin) return pinGet(root, t.pin);
+    if (t.pinSet) { if (root.nodeType === 1) pinSet(root, t.pinSet); return root.nodeType === 1 ? [root] : []; }
+    return run(t, scopeOf(root, t));
+  }
   return {
-    queryAll(root, body) { return run(JSON.parse(body), all(root)); },
-    query(root, body) { return run(JSON.parse(body), all(root))[0] || null; },
+    queryAll,
+    query(root, body) { return queryAll(root, body)[0] || null; },
   };
 })()`;
 }

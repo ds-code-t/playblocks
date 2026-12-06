@@ -200,3 +200,44 @@ test('a desktop dialog already open is answered by "the next Dialog"; "the Dialo
     /no dialog is open to accept/,
   );
 });
+
+test('a window still drawing: the step looks again until its timeout (Grok, Casita retest)', async () => {
+  // The first two snapshots have no menu bar yet (a fresh Notepad shows its tab strip first).
+  const empty = {
+    ...SHOP,
+    html: '<html><body><div data-pb-id="n1" data-pb-box="0,0,10,10">x</div></body></html>',
+  };
+  let n = 0;
+  const acted: string[] = [];
+  const driver = {
+    kind: 'desktop',
+    snapshot: async () => (++n <= 2 ? empty : SHOP),
+    reveal: async () => {},
+    act: async (ref: string) => void acted.push(ref),
+  } as unknown as Driver;
+  await runOnDriver(driverHost(driver, process.cwd()), 'click the 1st "Save" Button', {
+    mode: 'full',
+    timeout: 3000,
+  });
+  assert.equal(acted.length, 1);
+  assert.ok(n >= 3);
+  // Nothing ever matches: it fails at its timeout, not at once.
+  const t0 = Date.now();
+  const never = { ...driver, snapshot: async () => empty } as unknown as Driver;
+  await assert.rejects(
+    runOnDriver(driverHost(never, process.cwd()), 'click the "Save" Button', { timeout: 800 }),
+    /nothing matches/,
+  );
+  assert.ok(Date.now() - t0 >= 600, 'waited for its timeout');
+});
+
+test('a name that differs only in letter case: the fix says so (Grok, Casita retest)', async () => {
+  const driver = { kind: 'desktop', snapshot: async () => SHOP, act: async () => {} } as unknown as Driver;
+  await assert.rejects(
+    runOnDriver(driverHost(driver, process.cwd()), 'click the 1st "SAVE" Button', { timeout: 300 }),
+    (e: Error & { fix?: string }) => {
+      assert.match(e.fix ?? '', /"Save" differs only in letter case: .*single quotes \('SAVE'\)/);
+      return true;
+    },
+  );
+});
