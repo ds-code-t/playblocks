@@ -795,7 +795,7 @@ Design: `docs/design.md`, "The composite from a clean sheet". Research: `docs/re
 - K5. Recipes for the kinds of composite (step, failure, agent, big-page, component, responsive, archival) as inherited settings.
 - K6. The evidence view (failure explanation and agents).
 - K7. The complete copy build (G37, G38) on the new model; design session done by Claude (Dan, 21:00).
-- K8. Grok functional check, back and forth until it holds.
+- K8. Grok functional check, back and forth until it holds. Prompt: `docs/review/grok-prompt-composite-check-2026-12-05.md` (given to Dan 2026-12-05 about 22:10).
 - Also locked as a general rule: AGENTS.md principle 20 (built-in definitions are references; editing makes a copy; version stamps). To build after the composite.
 
 ## The complete offline copy (locked, Dan, 2026-12-05 15:56)
