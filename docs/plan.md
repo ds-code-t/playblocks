@@ -782,6 +782,21 @@ Agreed in talk; the shape of the definition block is still being worked out with
 - Open with Dan: whether a profile's definitions are many small flows or one definition block per element type that reads like a switch (the variant that matched picks the branch for each verb, through a "depending on" block).
 - Agreed in talk, not locked (Dan: "keep it open, I just want to review it"): profiles, the upgrade check, the profile-making protocol, variants with their own actions, the verb override cascade with "do the usual", and the "depending on" block.
 
+## The composite from a clean sheet (locked, Dan, 2026-12-05 21:00: build, test, fix, Grok check; no permission needed)
+
+Design: `docs/design.md`, "The composite from a clean sheet". Research: `docs/research/composite-clean-sheet.md`. Judgment calls: `docs/review/judgment-calls-clean-sheet.md`.
+
+- K0. Torture test: `scripts/fixtures/visibility/index.html` and `scripts/visibility-torture.mjs`; baseline of today's composite, then every fix measured against it.
+- K1. Claims beside resolved values (the markup view unchanged byte for byte).
+- K2. Spaces (wrap the frame of reference and nested frames; the graft and the copy use them).
+- K3. The source contract (fields, spaces, tier, cost, availability); the engine picks sources by query and tier.
+- K4. Derived levels: the visibility filter chain, reasons, multi-step reveals (scroll, expand, open, tab, hover), "can't tell yet" shown in failures.
+- K5. Recipes for the kinds of composite (step, failure, agent, big-page, component, responsive, archival) as inherited settings.
+- K6. The evidence view (failure explanation and agents).
+- K7. The complete copy build (G37, G38) on the new model; design session done by Claude (Dan, 21:00).
+- K8. Grok functional check, back and forth until it holds.
+- Also locked as a general rule: AGENTS.md principle 20 (built-in definitions are references; editing makes a copy; version stamps). To build after the composite.
+
 ## The complete offline copy (locked, Dan, 2026-12-05 15:56)
 
 - Locked: a complete offline copy of any page (every frame, cross-origin included; every shadow root, closed included; the test's state; scripts removed; built from outside), and human levels for every element (visible, covered, reachable by scrolling, hidden), worked out on the live page and on the copy and kept with the snapshot. See `docs/design.md`, "The complete offline copy". Gap G37.

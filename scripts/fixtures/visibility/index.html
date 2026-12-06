@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Visibility and human mode torture test</title>
+<!-- Each target is a button "Vnn ..." with data-expect: what a sighted person at 1280x720
+     can do with it. visible | hidden | absent | steps joined by "+": scroll, expand, hover, tab, open.
+     Research fixture for scripts/visibility-torture.mjs (Dan, 2026-12-05 20:58). -->
+<style>
+  body { font: 14px sans-serif; margin: 8px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+  .cell { border: 1px dashed #bbb; padding: 4px; position: relative; }
+  button { font-size: 12px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+  .zero-clip { width: 0; height: 0; overflow: hidden; }
+  .zero-spill { width: 0; height: 0; }
+  .menu { position: relative; display: inline-block; }
+  .menu .items { display: none; position: absolute; top: 100%; left: 0; background: #fff; border: 1px solid #999; z-index: 5; }
+  .menu:hover .items { display: block; }
+  .acc-body { max-height: 0; overflow: hidden; transition: none; }
+  .acc-body.open { max-height: 200px; }
+  .scroller { height: 60px; width: 220px; overflow: auto; border: 1px solid #888; }
+  .scroller .pad { height: 300px; }
+  .cover-host { position: relative; display: inline-block; }
+  .cover { position: absolute; inset: 0; background: #fff; z-index: 3; }
+  .tabs [role=tabpanel][hidden] { display: none; }
+  .far { margin-top: 1600px; }
+  .vh-parent { visibility: hidden; }
+  .vh-child { visibility: visible; }
+</style>
+</head>
+<body>
+<h1>Visibility torture test</h1>
+
+<h2>Plain HTML: what a sighted person sees</h2>
+<div class="row">
+  <div class="cell"><button data-expect="visible">V01 plain</button></div>
+  <div class="cell"><button data-expect="hidden" style="display:none">V02 display none</button></div>
+  <div class="cell"><div style="display:none"><button data-expect="hidden">V03 parent display none</button></div></div>
+  <div class="cell"><button data-expect="hidden" style="visibility:hidden">V04 visibility hidden</button></div>
+  <div class="cell"><div class="vh-parent">x<button class="vh-child" data-expect="visible">V05 visible child of hidden parent</button></div></div>
+  <div class="cell"><button data-expect="hidden" style="opacity:0">V06 opacity 0</button></div>
+  <div class="cell"><div style="opacity:0"><button data-expect="hidden">V07 parent opacity 0</button></div></div>
+  <div class="cell"><div style="opacity:0.01"><button data-expect="hidden">V08 parent opacity 0.01</button></div></div>
+  <div class="cell"><div class="zero-clip"><button data-expect="hidden">V09 zero-size parent clips</button></div></div>
+  <div class="cell"><div class="zero-spill"><button data-expect="visible">V10 zero-size parent spills</button></div></div>
+  <div class="cell"><button data-expect="hidden" class="sr-only">V11 screen reader only</button></div>
+  <div class="cell"><button data-expect="hidden" style="transform:scale(0)">V12 scale 0</button></div>
+  <div class="cell"><button data-expect="hidden" style="position:absolute;left:-9999px">V13 off page to the left</button></div>
+  <div class="cell"><button data-expect="hidden" hidden>V14 hidden attribute</button></div>
+  <div class="cell"><button data-expect="visible" aria-hidden="true">V15 aria-hidden but seen</button></div>
+  <div class="cell"><button data-expect="hidden" style="clip-path:inset(50%)">V16 clip-path</button></div>
+  <div class="cell"><div style="content-visibility:hidden"><button data-expect="hidden">V17 content-visibility hidden</button></div></div>
+  <div class="cell"><button data-expect="hidden" style="width:0;height:0;padding:0;border:0;overflow:hidden">V18 zero-size itself</button></div>
+  <div class="cell"><div class="cover-host"><button data-expect="hidden">V19 under a fixed cover</button><div class="cover"></div></div></div>
+  <div class="cell"><div style="height:0;overflow:hidden"><div style="height:30px"><button data-expect="hidden">V20 height 0 clip</button></div></div></div>
+  <div class="cell"><button data-expect="hidden" style="font-size:0;padding:0;border:0">V21 font-size 0</button></div>
+  <div class="cell"><div style="overflow:hidden;width:120px;height:24px"><div style="margin-left:400px"><button data-expect="hidden">V22 clipped out of a box</button></div></div></div>
+  <div class="cell"><button data-expect="visible" style="opacity:0.3">V23 faint but seen</button></div>
+  <div class="cell"><div inert><button data-expect="visible">V24 inert but seen</button></div></div>
+</div>
+
+<h2>Plain HTML: reachable, one step</h2>
+<div class="row">
+  <div class="cell"><details><summary>Details closed</summary><button data-expect="expand">V30 inside closed details</button></details></div>
+  <div class="cell">
+    <button aria-expanded="false" aria-controls="dd1" onclick="t(this)">Dropdown A</button>
+    <div id="dd1" hidden><button data-expect="expand">V31 in aria dropdown</button></div>
+  </div>
+  <div class="cell"><div class="menu"><button>Hover menu</button><div class="items"><button data-expect="hover">V32 in hover menu</button></div></div></div>
+  <div class="cell tabs">
+    <div role="tablist"><button role="tab" aria-selected="true" aria-controls="tp1" onclick="tab(this)">Tab one</button><button role="tab" aria-selected="false" aria-controls="tp2" onclick="tab(this)">Tab two</button></div>
+    <div role="tabpanel" id="tp1"><button data-expect="visible">V33 in selected tab</button></div>
+    <div role="tabpanel" id="tp2" hidden><button data-expect="tab">V34 in unselected tab</button></div>
+  </div>
+  <div class="cell">
+    <button aria-expanded="false" aria-controls="acc1" onclick="acc(this)">Accordion A</button>
+    <div id="acc1" class="acc-body"><button data-expect="expand">V35 in max-height 0 accordion</button></div>
+  </div>
+  <div class="cell"><div class="scroller"><div class="pad"></div><button data-expect="scroll">V36 bottom of a scroll box</button></div></div>
+  <div class="cell"><select><option>One</option><option data-expect="open">V37 option in closed select</option></select></div>
+  <div class="cell"><button onclick="document.getElementById('dlg').showModal()">Open dialog</button><dialog id="dlg"><button data-expect="open">V38 in closed dialog</button></dialog></div>
+  <div class="cell">
+    <button onclick="this.nextElementSibling.style.display='block'">Show more (no aria)</button>
+    <div style="display:none"><button data-expect="expand">V39 behind a button with no aria</button></div>
+  </div>
+</div>
+
+<h2>Frameworks</h2>
+<div class="row">
+  <div class="cell" id="react-root">react loading</div>
+  <div class="cell" id="vue-root">vue loading</div>
+  <div class="cell"><pb-ng>angular loading</pb-ng></div>
+</div>
+
+<div class="far">
+  <h2>Below the fold</h2>
+  <div class="row">
+    <div class="cell"><button data-expect="scroll">V60 below the fold</button></div>
+    <div class="cell"><details><summary>Far details</summary><button data-expect="scroll+expand">V61 closed details below the fold</button></details></div>
+    <div class="cell"><div class="scroller"><div class="pad"></div><button data-expect="scroll+scroll">V62 scroll box below the fold</button></div></div>
+    <div class="cell tabs">
+      <div role="tablist"><button role="tab" aria-selected="true" aria-controls="tp3" onclick="tab(this)">Far tab one</button><button role="tab" aria-selected="false" aria-controls="tp4" onclick="tab(this)">Far tab two</button></div>
+      <div role="tabpanel" id="tp3">first</div>
+      <div role="tabpanel" id="tp4" hidden>
+        <button aria-expanded="false" aria-controls="dd2" onclick="t(this)">Far dropdown</button>
+        <div id="dd2" hidden><button data-expect="scroll+tab+expand">V63 dropdown in unselected tab below the fold</button></div>
+      </div>
+    </div>
+    <div class="cell"><button data-expect="hidden" style="display:none">V64 display none below the fold</button></div>
+    <div class="cell"><button data-expect="hidden" class="sr-only">V65 screen reader only below the fold</button></div>
+  </div>
+</div>
+
+<script>
+function t(b){const p=document.getElementById(b.getAttribute('aria-controls'));const o=b.getAttribute('aria-expanded')==='true';b.setAttribute('aria-expanded',String(!o));p.hidden=o;}
+function acc(b){const p=document.getElementById(b.getAttribute('aria-controls'));const o=b.getAttribute('aria-expanded')==='true';b.setAttribute('aria-expanded',String(!o));p.classList.toggle('open',!o);}
+function tab(b){const l=b.parentElement;for(const x of l.children){const on=x===b;x.setAttribute('aria-selected',String(on));document.getElementById(x.getAttribute('aria-controls')).hidden=!on;}}
+</script>
+
+<!-- React 18 (UMD) -->
+<script src="/fw/react/umd/react.production.min.js"></script>
+<script src="/fw/react-dom/umd/react-dom.production.min.js"></script>
+<script>
+(function(){
+  const h=React.createElement;
+  function Tabs(){const [i,s]=React.useState(0);return h('div',null,
+    h('div',{role:'tablist'},h('button',{role:'tab','aria-selected':i===0,onClick:()=>s(0)},'React tab one'),h('button',{role:'tab','aria-selected':i===1,onClick:()=>s(1)},'React tab two')),
+    // panel two rendered but hidden with CSS (stays in the DOM)
+    h('div',{role:'tabpanel',style:{display:i===1?'block':'none'}},h('button',{'data-expect':'tab'},'V40 React tab kept in DOM')),
+    // panel three only rendered when chosen: absent from the DOM
+    i===2?h('button',null,'V41 React tab not rendered'):null);}
+  function Collapse(){const [o,s]=React.useState(false);return h('div',null,
+    h('button',{'aria-expanded':o,onClick:()=>s(!o)},'React collapse'),
+    h('div',{style:{height:o?'auto':0,overflow:'hidden'}},h('button',{'data-expect':'expand'},'V42 React height 0 collapse')));}
+  function Popover(){const [o,s]=React.useState(false);return h('div',null,
+    h('button',{onClick:()=>s(!o)},'React popover'),
+    o?h('button',null,'V43 React popover not rendered'):null,
+    h('div',{style:{position:'fixed',left:0,top:0,opacity:0,pointerEvents:'none'}},h('button',{'data-expect':'hidden'},'V44 React kept-mounted invisible')));}
+  ReactDOM.createRoot(document.getElementById('react-root')).render(h('div',null,h(Tabs),h(Collapse),h(Popover)));
+})();
+</script>
+
+<!-- Vue 3 (global build) -->
+<script src="/fw/vue/dist/vue.global.prod.js"></script>
+<script>
+Vue.createApp({data:()=>({a:false,b:false}),template:`
+  <div>
+    <button @click="a=!a" :aria-expanded="a">Vue v-show</button>
+    <div v-show="a"><button data-expect="expand">V45 Vue v-show hidden</button></div>
+    <button @click="b=!b">Vue v-if</button>
+    <div v-if="b"><button>V46 Vue v-if not rendered</button></div>
+    <transition name="f"><div v-show="a" style="visibility:hidden"><button data-expect="hidden">V47 Vue visibility hidden</button></div></transition>
+  </div>`}).mount('#vue-root');
+</script>
+
+<!-- Angular 19 (JIT, standalone, zoneless) -->
+<script type="importmap">
+{ "imports": {
+  "@angular/core": "/fw/@angular/core/fesm2022/core.mjs",
+  "@angular/core/primitives/signals": "/fw/@angular/core/fesm2022/primitives/signals.mjs",
+  "@angular/core/primitives/di": "/fw/@angular/core/fesm2022/primitives/di.mjs",
+  "@angular/core/primitives/event-dispatch": "/fw/@angular/core/fesm2022/primitives/event-dispatch.mjs",
+  "@angular/common": "/fw/@angular/common/fesm2022/common.mjs",
+  "@angular/common/http": "/fw/@angular/common/fesm2022/http.mjs",
+  "@angular/compiler": "/fw/@angular/compiler/fesm2022/compiler.mjs",
+  "@angular/platform-browser": "/fw/@angular/platform-browser/fesm2022/platform-browser.mjs",
+  "rxjs": "/fw/rxjs/dist/esm/index.js",
+  "rxjs/operators": "/fw/rxjs/dist/esm/operators/index.js",
+  "tslib": "/fw/tslib/tslib.es6.mjs"
+} }
+</script>
+<script type="module">
+import '@angular/compiler';
+import { Component, provideExperimentalZonelessChangeDetection } from '@angular/core';
+import { bootstrapApplication } from '@angular/platform-browser';
+class Ng {
+  open = false; tab = 0;
+}
+Component({ selector: 'pb-ng', standalone: true, template: `
+  <button (click)="open=!open" [attr.aria-expanded]="open">Angular panel</button>
+  <div [hidden]="!open"><button data-expect="expand">V50 Angular [hidden]</button></div>
+  @if (open) { <button>V51 Angular if not rendered</button> }
+  <div [style.height.px]="open ? null : 0" style="overflow:hidden" [style.visibility]="open ? 'visible' : 'hidden'">
+    <button data-expect="expand">V52 Angular expansion panel</button></div>
+  <div role="tablist"><button role="tab" (click)="tab=0" [attr.aria-selected]="tab===0">Ng tab one</button><button role="tab" (click)="tab=1" [attr.aria-selected]="tab===1">Ng tab two</button></div>
+  <div role="tabpanel" [style.display]="tab===1 ? 'block' : 'none'"><button data-expect="tab">V53 Angular tab kept in DOM</button></div>
+` })(Ng);
+bootstrapApplication(Ng, { providers: [provideExperimentalZonelessChangeDetection()] })
+  .then(() => document.body.dataset.ng = 'ok').catch((e) => { document.body.dataset.ng = 'fail ' + e.message; });
+</script>
+</body>
+</html>

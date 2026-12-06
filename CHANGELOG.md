@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Locked: the composite from a clean sheet (one platform-neutral snapshot; extensibility to unknown inputs; W3C roles as the default base; honest "can't tell yet" in failures; accessibility data never evidence of visibility; visibility as a filter chain; multi-step reveals; claims first). AGENTS.md principle 20: built-in definitions are references, editing makes a copy, with version stamps. Visibility torture-test page.
 
 - The after-step evidence screenshot keeps the text caret (`caret: 'initial'`): Playwright's default hides it by writing a style into the page, which the page can see (principle 19; research M49).
 - Notepad tests clean up only their own work (Dan, 2026-12-05): test 45 opens its own tab, checks it holds what it typed, and closes that tab without saving; other tabs are left alone.
