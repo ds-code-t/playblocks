@@ -51,9 +51,11 @@ import {
   enclosingBlocks,
 } from '../data/index.ts';
 import {
+  type Category,
   type Description,
   formatDescription,
   getCategory,
+  stateDef,
   categoryWord,
   hasLineBreak,
   namePattern,
@@ -358,12 +360,18 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
   // Filters come from the same root, so they stay in the same frame.
   const page = { locator: (css: string) => root.locator(css) };
   for (const s of d.states) {
-    const css = {
-      required: '[required], [aria-required="true"]',
-      readonly: '[readonly], [aria-readonly="true"]',
-      focused: ':focus',
-      editable: ':enabled:not([readonly])',
-    }[s];
+    // The element type's own way of showing the state first, then the standard one.
+    const css =
+      cat?.states?.[s] ??
+      {
+        required: '[required], [aria-required="true"]',
+        readonly: '[readonly], [aria-readonly="true"]',
+        focused: ':focus',
+        editable: ':enabled:not([readonly])',
+      }[s] ??
+      stateDef(s)?.css;
+    if (!css && stateDef(s))
+      throw new PbError('E_UNSUPPORTED', `"${s}" works in checks, not yet as a filter: ensure ... is ${s}`);
     if (css) loc = loc.and(page.locator(css));
     if (s === 'empty')
       throw new PbError('E_UNSUPPORTED', '"empty" is not supported in steps; use: ensure ... has value ""');
@@ -1228,6 +1236,7 @@ async function checkState(
   st: string,
   not: boolean,
   timeout?: number,
+  cat?: Category,
 ): Promise<void> {
   const x = not ? e(loc).not : e(loc);
   const poll = (fn: (el: Element) => boolean) =>
@@ -1277,6 +1286,17 @@ async function checkState(
         (el) => (el as HTMLOptionElement).selected === true || el.getAttribute('aria-selected') === 'true',
       );
   }
+  // States added on 2026-12-05 (src/describe/states.ts): the element type's selector, else the
+  // standard in-page check.
+  const own = cat?.states?.[st];
+  if (own) {
+    const sel = own;
+    return not
+      ? e.poll(() => loc.evaluate((el, q) => el.matches(q), sel), { timeout }).not.toBe(true)
+      : e.poll(() => loc.evaluate((el, q) => el.matches(q), sel), { timeout }).toBe(true);
+  }
+  const def = stateDef(st);
+  if (def?.dom) return poll(def.dom);
   throw new PbError('E_INPUT', `unknown state "${st}"`);
 }
 
@@ -1458,7 +1478,9 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     case 'value':
       return x.toHaveValue(v!, { timeout });
   }
-  return checkState(e, loc, a.expect!, not, timeout);
+  const tc =
+    a.target && !('it' in a.target) && !listOf(a.target) ? (a.target as Description).category : undefined;
+  return checkState(e, loc, a.expect!, not, timeout, tc ? getCategory(tc) : undefined);
 }
 
 /** Save by the saving rules: to the run store, or to a scope; with the sentence's marks. */
@@ -3256,10 +3278,16 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   // Inert content is seen but takes no input (Dan, 2026-12-05 22:16): say so at once in human mode,
   // instead of a click waiting out its time-out.
   if (ctx.mode === 'human' && INPUT_VERBS.has(a.verb) && !('it' in a.target!)) {
-    const inert = await loc
-      .first()
-      .evaluate((el) => !!el.closest('[inert]'), undefined, { timeout: 1000 })
-      .catch(() => false);
+    // Stand-ins (closed roots, canvas text) refuse evaluate, even to look it up: treat as not inert.
+    let inert = false;
+    try {
+      inert = await loc
+        .first()
+        .evaluate((el) => !!el.closest('[inert]'), undefined, { timeout: 1000 })
+        .catch(() => false);
+    } catch {
+      inert = false;
+    }
     if (inert)
       throw new PbError(
         'E_STATE',

@@ -16,6 +16,7 @@ import {
   queryOne,
   replay,
   type RevealAction,
+  stateOk,
   revealText,
   Snapshot,
   type SnapshotFile,
@@ -706,7 +707,7 @@ export async function runOnDriver(
             ok = !!n && !n.value && !text;
             break;
           default:
-            ok = !!n && n.states.includes(a.expect!);
+            ok = !!n && stateOk(n, a.expect!);
         }
         return ok !== not;
       },

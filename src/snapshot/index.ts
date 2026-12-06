@@ -78,6 +78,7 @@ export {
   query,
   queryOne,
   toMatch,
+  stateOk,
 } from './query.ts';
 export {
   CONTROLS,

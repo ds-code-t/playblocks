@@ -59,8 +59,34 @@ function nodeTextMatches(n: SNode, text: string, exact: boolean, mode: MatchMode
   return fields.some((f) => textMatches(f, text, mode, exact ? 'is' : 'contains'));
 }
 
-function stateOk(n: SNode, s: string): boolean {
+/** Whether a node shows a state (the opposites and element-type selectors included). */
+export function stateOk(n: SNode, s: string, own?: string): boolean {
+  // An element type's own way of showing the state (Category.states), on the canonical markup.
+  if (own) {
+    try {
+      return n.el.matches(own);
+    } catch {
+      return false;
+    }
+  }
   switch (s) {
+    case 'interactive':
+      return !n.states.includes('inert');
+    case 'valid':
+      return !n.states.includes('invalid');
+    case 'unselected':
+      return !n.states.includes('selected') && (n.tag === 'option' || n.el.hasAttribute('aria-selected'));
+    case 'optional':
+      return (
+        !n.states.includes('required') &&
+        /^(textbox|searchbox|combobox|spinbutton|listbox|checkbox|radio)$/.test(n.role)
+      );
+    case 'open':
+      return n.states.includes('open') || n.states.includes('expanded');
+    case 'closed':
+      return n.states.includes('closed') || n.states.includes('collapsed');
+    case 'filled':
+      return !!n.value;
     case 'enabled':
       return !n.states.includes('disabled');
     case 'editable':
@@ -97,7 +123,7 @@ export function matchDescription(
     if (cat?.css && !n.el.matches(cat.css)) return false;
     if (cat?.roles.length && !cat.roles.includes(n.role)) return false;
     if (d.text !== undefined && !nodeTextMatches(n, d.text, d.exact, d.mode)) return false;
-    return d.states.every((s) => stateOk(n, s));
+    return d.states.every((s) => stateOk(n, s, cat?.states?.[s]));
   });
   if (!cat?.roles.length) list = innermost(snap, list);
   let sortByDistance: SNode[] | undefined;

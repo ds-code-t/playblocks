@@ -6,7 +6,14 @@
 // writer writes its canonical words, and the Workbench builds its dropdowns from it, so the
 // blocks can only offer what the parser reads.
 import { BROWSER_PROPS } from './browserprops.ts';
-import { type Description, formatDescription, parseDescription, quote, tokenize } from '../describe/index.ts';
+import {
+  type Description,
+  formatDescription,
+  NEW_STATE_NAMES,
+  parseDescription,
+  quote,
+  tokenize,
+} from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { KeysBySystem, System } from '../driver/index.ts';
 import { type Tense, windowMs } from './tense.ts';
@@ -650,6 +657,9 @@ export const CHECK_STATES = [
   'on',
   'off',
   'shown',
+  'in error',
+  'not required',
+  ...NEW_STATE_NAMES,
 ];
 
 /** Operators by their words (canonical first). */
@@ -1575,11 +1585,15 @@ function parseCheckPresent(check: 'ensure' | 'verify', src: string): StepAction 
         ? 'visible'
         : raw === 'read-only'
           ? 'readonly'
-          : raw === 'on'
-            ? 'checked'
-            : raw === 'off'
-              ? 'unchecked'
-              : raw;
+          : raw === 'in error'
+            ? 'invalid'
+            : raw === 'not required'
+              ? 'optional'
+              : raw === 'on'
+                ? 'checked'
+                : raw === 'off'
+                  ? 'unchecked'
+                  : raw;
     return { ...base, target: target(m[1]), expect: st, ...(m[2] ? { not: true } : {}) };
   }
   // <el> [does not] contain(s) / has text / has value / starts with / ends with / matches "x"

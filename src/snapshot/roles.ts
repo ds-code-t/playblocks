@@ -282,5 +282,16 @@ export function statesOf(el: Element, role: string): string[] {
   else if (exp === 'false' || el.tagName.toLowerCase() === 'details') s.push('collapsed');
   if (el.hasAttribute('required') || attr('aria-required') === 'true') s.push('required');
   if (el.hasAttribute('readonly') || attr('aria-readonly') === 'true') s.push('readonly');
+  // States added 2026-12-05 (src/describe/states.ts), the same on every surface's markup.
+  if (el.closest('[inert]')) s.push('inert');
+  if (attr('aria-invalid') === 'true') s.push('invalid');
+  if (el.closest('[aria-busy="true"]')) s.push('busy');
+  if (attr('aria-pressed') === 'true') s.push('pressed');
+  else if (attr('aria-pressed') === 'false') s.push('unpressed');
+  const cur = attr('aria-current');
+  if (cur && cur !== 'false') s.push('current');
+  const tag = el.tagName.toLowerCase();
+  if ((tag === 'details' || tag === 'dialog') && el.hasAttribute('open')) s.push('open');
+  else if (tag === 'details' || tag === 'dialog') s.push('closed');
   return s;
 }

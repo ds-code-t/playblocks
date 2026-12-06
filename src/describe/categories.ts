@@ -30,6 +30,11 @@ export interface Category {
   extends?: string;
   also?: string;
   only?: string;
+  /**
+   * How this type shows a state, when not the standard way (Dan, 2026-12-05 22:16, locked): a CSS
+   * selector per state name, e.g. { required: '.is-required', invalid: '.has-error' }.
+   */
+  states?: Record<string, string>;
 }
 
 /** The plural PlayBlocks suggests for a name (box -> boxes, entry -> entries, button -> buttons). */

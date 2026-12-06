@@ -3,6 +3,7 @@
 //   the last "View" Link in the "Orders" Table
 //   the checked "Remember me" Checkbox
 //   the Textbox near "Email"        the Button containing "Sav"
+import { NEW_STATE_NAMES } from './states.ts';
 import { type MatchMode, quotesOf } from './match.ts';
 import { PbError } from '../registry/index.ts';
 import { categoryWord, getCategory } from './categories.ts';
@@ -43,7 +44,7 @@ export interface Description {
   context: { rel: Relation; target: Description }[];
 }
 
-export const STATES = [
+export const STATES: string[] = [
   'checked',
   'unchecked',
   'disabled',
@@ -56,6 +57,8 @@ export const STATES = [
   'focused',
   'editable',
   'readonly',
+  // Added 2026-12-05 (states, Dan 22:16, locked): src/describe/states.ts.
+  ...NEW_STATE_NAMES,
 ];
 
 const ORDINAL_WORDS: Record<string, number> = {

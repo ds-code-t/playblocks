@@ -1,0 +1,54 @@
+// Element states as checks and filters (Dan, 2026-12-05 22:16 to 22:29, locked): the new states
+// work like "is checked", an element type can say how it shows one, and the snapshot agrees.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { chromium } from '@playwright/test';
+import { detectBrowsers } from '../config/index.ts';
+import { registerCategory } from '../describe/index.ts';
+import { BrowserDriver } from '../driver-browser/index.ts';
+import { query, Snapshot } from '../snapshot/index.ts';
+import { runSentence } from './run.ts';
+
+test("states: checks and filters for the new states, and an element type's own way of showing one", async () => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`
+      <label>Email <input aria-invalid="true" required></label>
+      <label>Nick <input></label>
+      <button aria-pressed="true">Bold</button><button aria-pressed="false">Italic</button>
+      <nav><a href="#a" aria-current="page">Home</a><a href="#b">About</a></nav>
+      <details open><summary>Open one</summary>x</details>
+      <div inert><button>Frozen</button></div>
+      <div role="tablist"><button role="tab" aria-selected="true">One</button><button role="tab" aria-selected="false">Two</button></div>
+      <label>Card <input class="pb-err"></label>`);
+    const ok = (s: string) => runSentence(page, s, { timeout: 2000 });
+    await ok('ensure the "Email" Textbox is invalid');
+    await ok('ensure the "Email" Textbox is in error');
+    await ok('ensure the "Nick" Textbox is valid');
+    await ok('ensure the "Nick" Textbox is optional');
+    await ok('ensure the "Nick" Textbox is not required');
+    await ok('ensure the "Bold" Button is pressed');
+    await ok('ensure the "Italic" Button is not pressed');
+    await ok('ensure the "Home" Link is current');
+    await ok('ensure the "About" Link is not current');
+    await ok('ensure the "Two" Tab is unselected');
+    // As filters, before the element type.
+    await ok('click the pressed Button');
+    await ok('ensure the unselected Tab has text "Two"');
+    // An element type that shows "invalid" its own way (a class), inherited like the rest.
+    registerCategory('Card field', { roles: ['textbox'], states: { invalid: '.pb-err' } });
+    await ok('ensure the "Card" Card field is invalid');
+    // The snapshot agrees, on any surface's markup.
+    const snap = new Snapshot(await new BrowserDriver(page).snapshot());
+    assert.equal(query(snap, 'the invalid Textbox').length, 1);
+    assert.equal(query(snap, 'the pressed Button').length, 1);
+    assert.equal(query(snap, 'the current Link').length, 1);
+    assert.equal(query(snap, 'the inert Button', { mode: 'full' }).length, 1);
+  } finally {
+    await browser.close();
+  }
+});

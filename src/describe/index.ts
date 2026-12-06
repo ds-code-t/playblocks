@@ -33,3 +33,4 @@ export {
   quotesOf,
   textMatches,
 } from './match.ts';
+export { NEW_STATE_NAMES, NEW_STATES, type StateDef, stateDef } from './states.ts';
