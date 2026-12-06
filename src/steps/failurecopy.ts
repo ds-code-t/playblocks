@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { BrowserDriver, completeCopy } from '../driver-browser/index.ts';
-import { evidence, evidenceLine, Snapshot } from '../snapshot/index.ts';
+import { evidence, evidenceLine, RECIPES, Snapshot } from '../snapshot/index.ts';
 import { maskText } from '../template/index.ts';
 import { currentSettings } from './settings.ts';
 
@@ -44,7 +44,7 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
     out.push(`- No complete copy: ${(e as Error).message.split('\n')[0]}`);
   }
   try {
-    const file = await new BrowserDriver(page).snapshot();
+    const file = await new BrowserDriver(page).snapshot(RECIPES.failure);
     const f = join(dir, 'snapshot.json');
     writeFileSync(f, maskText(JSON.stringify(file)));
     await ti

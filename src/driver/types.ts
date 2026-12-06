@@ -1,4 +1,4 @@
-import type { RevealAction, SnapshotFile } from '../snapshot/index.ts';
+import type { Recipe, RevealAction, SnapshotFile } from '../snapshot/index.ts';
 
 export type ActionName =
   | 'click'
@@ -65,7 +65,8 @@ export type WaitCondition =
 export interface Driver {
   readonly kind: 'browser' | 'desktop';
   /** Capture the canonical tree with capture attributes. Refs stay valid until the next snapshot. */
-  snapshot(): Promise<SnapshotFile>;
+  /** The composite now; a recipe says how much to gather (K5); drivers ignore parts that do not apply. */
+  snapshot(recipe?: Recipe): Promise<SnapshotFile>;
   /** Count live matches of a native locator (CSS or XPath for browsers, native path for desktops). */
   find(locator: string): Promise<number>;
   /** Act on an element by ref from the latest snapshot. */

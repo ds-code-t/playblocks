@@ -10,7 +10,13 @@ import {
 } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
 import { exposeClosedRoots } from './closed.ts';
-import type { NestedFrame, RevealAction, SnapshotFile } from '../snapshot/index.ts';
+import {
+  type NestedFrame,
+  type Recipe,
+  RECIPES,
+  type RevealAction,
+  type SnapshotFile,
+} from '../snapshot/index.ts';
 
 const REFS = 'playblocks.refs';
 
@@ -36,13 +42,13 @@ export class BrowserDriver implements Driver {
     this.timeout = opts.timeout ?? 10_000;
   }
 
-  async snapshot(): Promise<SnapshotFile> {
+  async snapshot(recipe: Recipe = RECIPES.step): Promise<SnapshotFile> {
     const page = this.page;
     const main = page.mainFrame();
     this.#frames = new Map([['', main]]);
-    const opts: CaptureOptions = { prefix: '', offsetX: 0, offsetY: 0, maxHits: 2000 };
+    const opts: CaptureOptions = { prefix: '', offsetX: 0, offsetY: 0, maxHits: recipe.hits };
     // Closed shadow roots and what sits in them, through DevTools (Chromium).
-    await exposeClosedRoots(page).catch(() => 0);
+    if (recipe.closedRoots) await exposeClosedRoots(page).catch(() => 0);
     const t0 = performance.now();
     const top = (await main.evaluate(capturePage, opts)) as CaptureResult;
     let nodes = top.count;
@@ -51,9 +57,8 @@ export class BrowserDriver implements Driver {
     // Controls the markup gives no name (icon buttons): Chromium's accessibility tree names them,
     // one candidate at a time (C8), marked as named by that source.
     const axAt = performance.now();
-    const named: Record<string, string> = top.noName?.length
-      ? await axNames(page, top.noName).catch(() => ({}))
-      : {};
+    const named: Record<string, string> =
+      recipe.axNames && top.noName?.length ? await axNames(page, top.noName).catch(() => ({})) : {};
     for (const [ref, name] of Object.entries(named))
       html = html.replace(
         new RegExp(`(<[a-z][\\w-]*\\s+data-pb-id="${ref}")`),
@@ -96,11 +101,23 @@ export class BrowserDriver implements Driver {
         // A frame that navigated or closed during capture is skipped.
       }
     }
+    // The picture, when the recipe asks for it: "is it drawn" can then be answered (K5).
+    let screenshot: string | undefined;
+    let picMs = 0;
+    if (recipe.picture) {
+      const t = performance.now();
+      screenshot = await page
+        .screenshot({ scale: 'css', type: 'jpeg', quality: 70, timeout: 3000, caret: 'initial' })
+        .then((b) => `data:image/jpeg;base64,${b.toString('base64')}`)
+        .catch(() => undefined);
+      picMs = Math.round(performance.now() - t);
+    }
     return {
       v: 1,
       kind: 'browser',
       viewport: top.viewport,
       html,
+      ...(screenshot ? { screenshot } : {}),
       meta: { url: top.url, title: top.title, capturedAt: new Date().toISOString() },
       frame: { scroll: top.scroll, scale: top.dpr, treeAt: top.at },
       sources: [
@@ -116,7 +133,8 @@ export class BrowserDriver implements Driver {
               }
             : {}),
         },
-        ...(top.noName?.length
+        ...(screenshot ? [{ name: 'pixels', ms: picMs, nodes: 0, note: `recipe ${recipe.name}` }] : []),
+        ...(recipe.axNames && top.noName?.length
           ? [
               {
                 name: 'ax-browser',

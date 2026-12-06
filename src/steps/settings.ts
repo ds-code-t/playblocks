@@ -5,6 +5,7 @@
 // under it, the way values saved to a step are seen by its nested steps: settings ride on the same
 // scope chain.
 import { currentScope, type Scope } from '../data/index.ts';
+import type { RecipeSetting } from '../snapshot/index.ts';
 import { PbError } from '../registry/index.ts';
 import { useMaskShort } from '../template/index.ts';
 import { MASTER_FILE, MASTER_NAME, readMaster, writeMasterHeader } from './master.ts';
@@ -91,6 +92,11 @@ export interface Settings {
    * On by default with a time budget: 'on' (3 s), 'off', or { budgetMs, cut }.
    */
   failureCopy: 'on' | 'off' | { budgetMs?: number; cut?: number };
+  /**
+   * The composite recipe for each step's capture (K5): light, step (default), big-page, agent or
+   * failure, or { recipe, hits, axNames, closedRoots, picture } to change parts of one.
+   */
+  composite: RecipeSetting;
 }
 
 /** Where a block's results go when it finishes: off, a target, or a target and its token's variable. */
@@ -170,6 +176,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   publish: 'off',
   localDashboard: false,
   failureCopy: 'on',
+  composite: 'step',
 };
 
 export const SETTINGS_HELP: Record<string, string> = {
