@@ -1,0 +1,16 @@
+{"id":1,"t":0,"k":"test","msg":"click Nothing here in Notepad (3)","ms":3095,"ok":false}
+{"id":2,"t":275,"k":"step","p":1,"st":1,"msg":"open the \"Notepad\" App","ms":1849,"key":"tests/notepad-five.spec.ts:7:f1a17d234dec"}
+{"id":3,"t":2130,"k":"step","p":1,"st":2,"msg":"click the \"Nothing here\" Button","ms":1050,"ok":false,"d":{"err":"PbError: nothing matches the \"Nothing here\" Button"},"key":"tests/notepad-five.spec.ts:9:9ec390d773ef"}
+{"id":4,"t":3187,"k":"step","p":1,"st":3,"msg":"close the App","ms":58,"key":"tests/notepad-five.spec.ts:11:98adefa54e12"}
+{"id":5,"t":288,"p":2,"st":1,"k":"save","msg":"save user to step","d":{"value":{"key":"me","name":"I"}},"tpl":"T1"}
+{"id":6,"t":303,"p":2,"st":1,"k":"note","msg":"resolve","d":{"type":"resolve"},"tpl":"T2"}
+{"id":7,"t":494,"p":2,"st":1,"k":"note","msg":"graft","d":{"type":"graft"},"tpl":"T3"}
+{"id":8,"t":1424,"p":2,"st":1,"k":"note","msg":"appOpened","d":{"type":"appOpened"},"tpl":"T4"}
+{"id":9,"t":2120,"p":2,"st":1,"k":"phrase","msg":"open the \"Notepad\" App","ms":1832,"tpl":"T5"}
+{"id":10,"t":2136,"p":3,"st":2,"k":"save","msg":"save user to step","d":{"value":{"key":"me","name":"I"}},"tpl":"T1"}
+{"id":11,"t":3172,"p":3,"st":2,"k":"phrase","msg":"click the \"Nothing here\" Button","ms":1036,"ok":false,"tpl":"T5"}
+{"id":12,"t":3194,"p":4,"st":3,"k":"save","msg":"save user to step","d":{"value":{"key":"me","name":"I"}},"tpl":"T1"}
+{"id":13,"t":3203,"p":4,"st":3,"k":"note","msg":"lock","d":{"type":"lock"},"tpl":"T6"}
+{"id":14,"t":3242,"p":4,"st":3,"k":"phrase","msg":"close the App","ms":47,"tpl":"T7"}
+{"id":15,"t":3257,"p":1,"k":"note","msg":"lock","d":{"type":"lock"},"tpl":"T6"}
+{"id":16,"t":3095,"k":"error","lvl":"error","p":3,"msg":"PbError: nothing matches the \"Nothing here\" Button","sig":"b88ffeac","tpl":"T8"}

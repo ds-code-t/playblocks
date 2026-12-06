@@ -91,6 +91,95 @@ No `Fix:` line. The suggestion is present.
 
 `test-results` has no `hunter22`, `parent-secret`, or `secret-99`. The run record stores the spec source, and that source still has the split literals (`'parent-' + 'secret-99'`, `'hun' + 'ter22-secret'`).
 
+## 2. A failing Notepad step no longer waits 5 s for web content
+
+The prompt's literal `npx playblocks step 'click the "Nothing here" Button' --app notepad.exe --timeout 1000` was not the command run. `--app` is a `session start` flag, and the 5 s graft wait from round 3 is on the `pb()` path (`runInApp`), which is what the round 3 harness drives. The prompt allows that harness. Spec: `harness/tests/notepad-five.spec.ts`. Five tests, each `open the "Notepad" App`, then `click the "Nothing here" Button` with `timeout: 1000`, then `close the App`. No settle of our own.
+
+Command, cwd `C:\pb\gcc\scratch\proj2`:
+
+```
+node C:\pb\gcc\r4\repo\dist\cli\bin.js test tests/notepad-five.spec.ts
+```
+
+Node pid 29800. Exit 1. Wall clock 23087 ms. Started 16:53:31.061 MST, ended 16:53:54.148 MST. Envelope `ms` 22583. Folder `playblocks-results/20261206-165332-afe0`. Stdout: `raw/part2/stdout.txt`. Timing: `raw/part2/meta.json`.
+
+Stdout:
+
+```
+{"ok":false,"op":"test","ms":22583,"err":{"code":"E_ASSERT","msg":"5 failed, 0 passed: notepad-five.spec.ts:6 click Nothing here in Notepad (1): PbError: nothing matches the \"Nothing here\" Button; in \"click the \"Nothing here\" Button\"; notepad-five.spec.ts:6 click Nothing here in Notepad (2): PbError: nothing matches the \"Nothing here\" Button; in \"click the \"Nothing here\" Button\"; notepad-five.spec.ts:6 click Nothing here in Notepad (3): PbError: nothing matches the \"Nothing here\" Button; in \"click the \"Nothing here\" Button\"; notepad-five.spec.ts:6 click Nothing here in Notepad (4): PbError: nothing matches the \"Nothing here\" Button; in \"click the \"Nothing here\" Button\"; notepad-five.spec.ts:6 click Nothing here in Notepad (5): PbError: nothing matches the \"Nothing here\" Button; in \"click the \"Nothing here\" Button\"","retry":false,"fix":"full report: C:\\pb\\gcc\\scratch\\proj2\\.playblocks\\last-run.json"}}
+```
+
+Each click, from `raw/part2/runN-record.json` (step `ms`) and `raw/part2/runN-log.jsonl` (phrase `ms`). The timeout on the click is 1000 ms. Round 3 recorded 6877 ms for the same kind of miss.
+
+| Run | Click step ms | Click phrase ms | Open step ms | Close step ms | Test ms | Graft port |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 1069 | 1056 | 2722 | 66 | 4007 | 57738 |
+| 2 | 1054 | 1040 | 1883 | 59 | 3152 | 59649 |
+| 3 | 1050 | 1036 | 1849 | 58 | 3095 | 59662 |
+| 4 | 1069 | 1055 | 1846 | 59 | 3125 | 59673 |
+| 5 | 1049 | 1035 | 1879 | 57 | 3134 | 59686 |
+
+Phrase lines, one per run:
+
+```
+{"id":11,"t":4047,"p":3,"st":2,"k":"phrase","msg":"click the \"Nothing here\" Button","ms":1056,"ok":false,"tpl":"T5"}
+{"id":11,"t":3223,"p":3,"st":2,"k":"phrase","msg":"click the \"Nothing here\" Button","ms":1040,"ok":false,"tpl":"T5"}
+{"id":11,"t":3172,"p":3,"st":2,"k":"phrase","msg":"click the \"Nothing here\" Button","ms":1036,"ok":false,"tpl":"T5"}
+{"id":11,"t":3184,"p":3,"st":2,"k":"phrase","msg":"click the \"Nothing here\" Button","ms":1055,"ok":false,"tpl":"T5"}
+{"id":11,"t":3201,"p":3,"st":2,"k":"phrase","msg":"click the \"Nothing here\" Button","ms":1035,"ok":false,"tpl":"T5"}
+```
+
+The graft port is assigned on open. Run 1's record event:
+
+```
+"type": "graft",
+"app": "notepad.exe",
+"port": 57738,
+"args": false,
+```
+
+The click phrase is 35 to 56 ms past the 1000 ms timeout (1035, 1040, 1036, 1055, 1056). That is the failure plus its capture, not a 5 s wait. Run 1's failure outline (`raw/part2/run1-outline.txt`) is the desktop tree only. It has `n14 menuitem "File"` and no `w0` node. The other four outlines in the scratch results also have no `w0` line.
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| each click fails in about 1.5 s (round 3: 6.9 s) | about 1.5 s, not ~6.9 s | phrase ms 1056, 1040, 1036, 1055, 1035 | matches |
+| the failure's capture does not wait for a graft | no ~5 s wait; no page, or no answer within about 1 s | 35–56 ms past the 1000 ms timeout; a port was assigned; the outline has no grafted page | matches |
+
+### Control: VS Code still grafts
+
+Throwaway profile `C:\pb\gcc\scratch\vscode-user` and `C:\pb\gcc\scratch\vscode-ext`. Spec `harness/tests/vscode-nope.spec.ts` sets a driver factory that passes `--remote-debugging-port`, `--user-data-dir`, and `--extensions-dir`, then `driver.graft = { port }`. App map: `harness/data/apps/code.yaml`. One test: `open the "Code" App`, then `click the "Nope" Button in the "Code" App` with `timeout: 1500`, then `close the App`.
+
+Command, cwd `C:\pb\gcc\scratch\proj2b`:
+
+```
+node C:\pb\gcc\r4\repo\dist\cli\bin.js test tests/vscode-nope.spec.ts
+```
+
+Node pid 61220. Exit 1. Wall clock 9911 ms. Started 16:54:36.916 MST, ended 16:54:46.828 MST. Envelope `ms` 9411. Test `ms` 7212. Folder `playblocks-results/20261206-165438-647b`. Stdout: `raw/part2/vscode-stdout.txt`.
+
+Stdout:
+
+```
+{"ok":false,"op":"test","ms":9411,"err":{"code":"E_ASSERT","msg":"1 failed, 0 passed: vscode-nope.spec.ts:13 click the Nope button in Code: PbError: nothing matches the \"Nope\" Button; Fix: did you mean \"More\"?; in \"click the \"Nope\" Button in the \"Code\" App\"","retry":false,"fix":"full report: C:\\pb\\gcc\\scratch\\proj2b\\.playblocks\\last-run.json"}}
+```
+
+Open phrase 4711 ms. Click step 2089 ms, click phrase 2074 ms. Close step 69 ms. The failure outline (`raw/part2/vscode-outline.txt`) starts:
+
+```
+# Welcome - Visual Studio Code
+n6 button "Minimize"
+n7 button "Maximize"
+n8 button "Close"
+w0n21 menuitem "File" ~dismiss w0n834
+w0n24 menuitem "Edit" ~dismiss w0n834
+```
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| an Electron app still grafts its web content into the failure's snapshot | grafted `w0` nodes in the outline | `w0n21 menuitem "File"` and the following `w0` menu items | matches |
+
+A process check after this control found no `Code` and no `notepad`. They were not killed by name.
+
 ## 4. Held finds say so
 
 The 20,000-row page from the round 3 harness (`harness/tests/big-page.spec.ts`). Default step budget is 800 ms (`recipe` `step`). A second run (`harness/tests/big-page-budget.spec.ts`) sets `settings({ composite: { recipe: 'step', budgetMs: 300 } })`, which the recipe names `step+`.
