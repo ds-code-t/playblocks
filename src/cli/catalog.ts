@@ -67,6 +67,7 @@ export const PREFIX_OWNER: Record<string, string> = {
   find: 'agent',
   act: 'agent',
   reveal: 'agent',
+  evidence: 'agent',
   wait: 'agent',
   screenshot: 'agent',
   eval: 'agent',

@@ -37,6 +37,7 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
       'screen',
       'capture',
       'reveal',
+      'evidence',
       'point',
       'eval',
       'cdp',

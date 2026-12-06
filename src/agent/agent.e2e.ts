@@ -49,6 +49,10 @@ test('CLI: open, snap, find off screen, reveal, act; human mode filtering', asyn
     const found = await cli('find', 'the "Deep" Button');
     assert.match(String(found.items![0]), /~scroll page/);
     const ref = String(found.items![0]).split(' ')[0];
+    // The evidence view on the live page: the level, and why a hidden element is hidden (K6).
+    const ev = await cli('evidence', ref, '--mode', 'full');
+    assert.ok(ev.ok, JSON.stringify(ev.err));
+    assert.equal((ev.items![0] as { level: string }).level, 'reachable');
     const rev = await cli('reveal', ref);
     assert.equal((rev.items![0] as { level: string }).level, 'visible');
     const clicked = await cli('act', 'click', 'the "Deep" Button');

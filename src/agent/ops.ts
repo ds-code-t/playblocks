@@ -248,6 +248,21 @@ export const reveal = defineOp({
   },
 });
 
+export const evidenceAgent = defineOp({
+  name: 'evidence',
+  summary:
+    "One element's evidence on the live page: every source's claim, the facts behind its level, why it is hidden, and what could not be checked",
+  tags: { ...HUMAN_READ, view: ['full'] },
+  host: 'session',
+  params: { target: { type: 'string', required: true, pos: 0 }, ...sessionParam },
+  async run(i: { target: string; session?: string }, ctx) {
+    const m = sessionsOf(ctx);
+    const { snap: sn, node } = await locate(m, m.get(i.session), i.target, 'full');
+    const { evidence } = await import('../snapshot/index.ts');
+    return evidence(sn, node.ref);
+  },
+});
+
 export const act = defineOp({
   name: 'act',
   summary:
@@ -661,6 +676,7 @@ export const ops: OpDef[] = [
   find,
   findExplain,
   reveal,
+  evidenceAgent,
   act,
   wait,
   screenshot,
