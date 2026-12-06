@@ -1,0 +1,28 @@
+{"type":"network","proxy":"system (no proxy set)","certificates":"system (the machine's trusted certificates)","at":1796569234892,"step":""}
+{"type":"plan","sentence":"go to \"http://127.0.0.1:53734/\"","plan":[{"verb":"navigate","value":"http://127.0.0.1:53734/"}],"actor":"me","at":1796569234932,"step":"go to \"http://127.0.0.1:53734/\""}
+{"type":"save","key":"user","to":"step","value":{"key":"me","name":"I"},"at":1796569234933,"step":"go to \"http://127.0.0.1:53734/\""}
+{"type":"phrase","phrase":"navigate to \"http://127.0.0.1:53734/\"","status":"passed","ms":1367,"at":1796569236301,"step":"go to \"http://127.0.0.1:53734/\""}
+{"type":"plan","sentence":"click the 100th \"Go\" Button","plan":[{"verb":"click","target":{"exact":true,"states":[],"context":[],"ordinal":100,"text":"Go","category":"Button"}}],"actor":"me","at":1796569236308,"step":"click the 100th \"Go\" Button"}
+{"type":"save","key":"user","to":"step","value":{"key":"me","name":"I"},"at":1796569236309,"step":"click the 100th \"Go\" Button"}
+{"type":"phrase","phrase":"click the 100th \"Go\" Button","status":"passed","ms":32618,"value":{"size":482},"at":1796569268927,"step":"click the 100th \"Go\" Button"}
+{"type":"plan","sentence":"click the 200th \"Go\" Button","plan":[{"verb":"click","target":{"exact":true,"states":[],"context":[],"ordinal":200,"text":"Go","category":"Button"}}],"actor":"me","at":1796569268936,"step":"click the 200th \"Go\" Button"}
+{"type":"save","key":"user","to":"step","value":{"key":"me","name":"I"},"at":1796569268937,"step":"click the 200th \"Go\" Button"}
+{"type":"phrase","phrase":"click the 200th \"Go\" Button","status":"passed","ms":22461,"value":{"size":483},"at":1796569291398,"step":"click the 200th \"Go\" Button"}
+{"type":"plan","sentence":"click the 300th \"Go\" Button","plan":[{"verb":"click","target":{"exact":true,"states":[],"context":[],"ordinal":300,"text":"Go","category":"Button"}}],"actor":"me","at":1796569291403,"step":"click the 300th \"Go\" Button"}
+{"type":"save","key":"user","to":"step","value":{"key":"me","name":"I"},"at":1796569291404,"step":"click the 300th \"Go\" Button"}
+{"type":"phrase","phrase":"click the 300th \"Go\" Button","status":"passed","ms":21839,"value":{"size":483},"at":1796569313244,"step":"click the 300th \"Go\" Button"}
+{"type":"plan","sentence":"click the 400th \"Go\" Button","plan":[{"verb":"click","target":{"exact":true,"states":[],"context":[],"ordinal":400,"text":"Go","category":"Button"}}],"actor":"me","at":1796569313249,"step":"click the 400th \"Go\" Button"}
+{"type":"save","key":"user","to":"step","value":{"key":"me","name":"I"},"at":1796569313250,"step":"click the 400th \"Go\" Button"}
+{"type":"phrase","phrase":"click the 400th \"Go\" Button","status":"passed","ms":21743,"value":{"size":483},"at":1796569334993,"step":"click the 400th \"Go\" Button"}
+{"type":"plan","sentence":"click the 500th \"Go\" Button","plan":[{"verb":"click","target":{"exact":true,"states":[],"context":[],"ordinal":500,"text":"Go","category":"Button"}}],"actor":"me","at":1796569334999,"step":"click the 500th \"Go\" Button"}
+{"type":"save","key":"user","to":"step","value":{"key":"me","name":"I"},"at":1796569335000,"step":"click the 500th \"Go\" Button"}
+{"type":"phrase","phrase":"click the 500th \"Go\" Button","status":"passed","ms":22206,"value":{"size":483},"at":1796569357207,"step":"click the 500th \"Go\" Button"}
+{"type":"plan","sentence":"click the 600th \"Go\" Button","plan":[{"verb":"click","target":{"exact":true,"states":[],"context":[],"ordinal":600,"text":"Go","category":"Button"}}],"actor":"me","at":1796569357212,"step":"click the 600th \"Go\" Button"}
+{"type":"save","key":"user","to":"step","value":{"key":"me","name":"I"},"at":1796569357213,"step":"click the 600th \"Go\" Button"}
+{"type":"phrase","phrase":"click the 600th \"Go\" Button","status":"passed","ms":22102,"value":{"size":483},"at":1796569379316,"step":"click the 600th \"Go\" Button"}
+{"type":"plan","sentence":"click the 700th \"Go\" Button","plan":[{"verb":"click","target":{"exact":true,"states":[],"context":[],"ordinal":700,"text":"Go","category":"Button"}}],"actor":"me","at":1796569379321,"step":"click the 700th \"Go\" Button"}
+{"type":"save","key":"user","to":"step","value":{"key":"me","name":"I"},"at":1796569379322,"step":"click the 700th \"Go\" Button"}
+{"type":"phrase","phrase":"click the 700th \"Go\" Button","status":"passed","ms":21874,"value":{"size":483},"at":1796569401196,"step":"click the 700th \"Go\" Button"}
+{"type":"plan","sentence":"click the 800th \"Go\" Button","plan":[{"verb":"click","target":{"exact":true,"states":[],"context":[],"ordinal":800,"text":"Go","category":"Button"}}],"actor":"me","at":1796569401202,"step":"click the 800th \"Go\" Button"}
+{"type":"save","key":"user","to":"step","value":{"key":"me","name":"I"},"at":1796569401202,"step":"click the 800th \"Go\" Button"}
+{"type":"phrase","phrase":"click the 800th \"Go\" Button","status":"failed","ms":20233,"at":1796569421435,"step":"click the 800th \"Go\" Button"}

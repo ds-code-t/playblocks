@@ -9,7 +9,7 @@ import { BrowserDriver } from '../../../src/driver-browser/index.ts';
 import { RECIPES } from '../../../src/snapshot/index.ts';
 
 const rows = 20000;
-const html = `<!doctype html><title>20k</title><table>${Array.from({ length: rows }, (_, i) => `<tr><td>Row ${i}</td><td><button>Open ${i}</button></td></tr>`).join('')}</table>`;
+const html = `<!doctype html><title>20k</title><table>${Array.from({ length: rows }, (_, i) => `<tr><td>Row ${i}</td><td><button>Go</button></td></tr>`).join('')}</table>`;
 const server = createServer((_q, res) => {
   res.writeHead(200, { 'content-type': 'text/html' });
   res.end(html);
@@ -26,19 +26,29 @@ try {
   await page.goto(`http://127.0.0.1:${port}/`);
   await page.waitForSelector('button');
   const driver = new BrowserDriver(page);
-  for (const name of ['light', 'agent']) {
-    const t = performance.now();
-    const file = await driver.snapshot(RECIPES[name]);
-    const ms = Math.round(performance.now() - t);
-    out.push({
-      recipe: name,
-      ms,
-      hits: RECIPES[name].hits,
-      picture: Boolean(file.screenshot),
-      sources: file.sources,
-      htmlChars: file.html.length,
-    });
-    console.log(`${name} ${ms} ms html ${file.html.length} picture ${Boolean(file.screenshot)}`);
+  const plan = [
+    ['light', 1],
+    ['agent', 1],
+    ['step', 3],
+    ['big-page', 3],
+    ['failure', 3],
+  ];
+  for (const [name, times] of plan) {
+    for (let i = 1; i <= times; i++) {
+      const t = performance.now();
+      const file = await driver.snapshot(RECIPES[name]);
+      const ms = Math.round(performance.now() - t);
+      out.push({
+        recipe: name,
+        run: i,
+        ms,
+        hits: RECIPES[name].hits,
+        budgetMs: RECIPES[name].budgetMs ?? null,
+        picture: Boolean(file.screenshot),
+        htmlChars: file.html.length,
+      });
+      console.log(`${name} #${i} ${ms} ms html ${file.html.length} picture ${Boolean(file.screenshot)}`);
+    }
   }
 } finally {
   await browser.close();

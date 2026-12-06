@@ -391,7 +391,40 @@ During part C the same throwaway Chrome opened the cover `diagnosis/copy.html`. 
 
 ## G. Recipes and budgets
 
-Pending.
+`node --experimental-strip-types docs/review/grok-casita-retest-2026-12-06/recipe-time.mjs`. Pid `56716`, exit 0. The page is 20,000 rows, each with a `Go` button. `BrowserDriver.snapshot` on that page, one browser:
+
+| recipe | hits | budget | run 1 | run 2 | run 3 | picture |
+| --- | --- | --- | --- | --- | --- | --- |
+| light | 300 | none | 13036 ms | | | no |
+| agent | 4000 | none | 1611 ms | | | yes |
+| step | 2000 | 800 ms | 1333 ms | 1341 ms | 1358 ms | no |
+| big-page | 500 | 1500 ms | 1295 ms | 1361 ms | 1291 ms | no |
+| failure | 4000 | none | 1480 ms | 1430 ms | 1488 ms | yes |
+
+Light ran first and took 13036 ms. Every `step` capture was over its 800 ms budget. Every `big-page` capture was under its 1500 ms budget. `failure` has no `budgetMs`. Each snapshot's HTML was 7,421,372 characters. Numbers: `raw/recipe-time.json`.
+
+Ten steps, scratch spec `tests/big-page.spec.ts`, same page served on `127.0.0.1`. Sentences: `go to` the page, then `click the 100th "Go" Button` through `click the 1000th "Go" Button`.
+
+A first run (runner pid `51568`, test timeout 180000 ms) passed the 100th through the 700th and timed out on the 800th at test `ms` 186561. Message: `Test timeout of 180000ms exceeded.; in "click the 800th \"Go\" Button"`. Its 28 events had no budget line (`raw/big-page-events.jsonl`).
+
+The rerun raised the scratch test's timeout to 360000 ms. Runner pid `65276`, exit 0, CLI `ms` 236059, test `ms` 233956.
+
+| step | ms | ok |
+| --- | --- | --- |
+| go to the page | 1393 | yes |
+| click the 100th "Go" Button | 33772 | yes |
+| click the 200th "Go" Button | 22067 | yes |
+| click the 300th "Go" Button | 22540 | yes |
+| click the 400th "Go" Button | 22011 | yes |
+| click the 500th "Go" Button | 22365 | yes |
+| click the 600th "Go" Button | 22164 | yes |
+| click the 700th "Go" Button | 21781 | yes |
+| click the 800th "Go" Button | 22051 | yes |
+| click the 900th "Go" Button | 21562 | yes |
+| click the 1000th "Go" Button | 22111 | yes |
+
+The run log is `.playblocks-events/364a970a30c78b5af855-eb24e1bf897e5da94c34-0.jsonl` (34 events, copy `raw/big-page-events-2.jsonl`). It has a plan, a save, and a phrase for the navigation and for each click. It has no line `the page's capture took N ms, over the step budget of 800 ms: the next steps use the big-page recipe`. These clicks resolve with a Playwright locator (`getByRole('button', { name: Go }).nth(...)`) and do not call `pageCapture`, which is the function that writes that line. A direct `step` capture of this page, above, took 1333–1358 ms, over 800 ms.
+
 
 ## H. Agents on Windows
 
