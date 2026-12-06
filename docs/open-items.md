@@ -8,13 +8,7 @@ Sections: **Composite**, **Grammar** (step words), **Data** (values, expressions
 
 | # | Section | Item | Claude's suggestion |
 | --- | --- | --- | --- |
-| 4 | Composite | Wayland, Firefox BiDi, Mac CI permissions: now or later? | Later, each a spike |
-| 5 | Composite | Native helpers (Swift on macOS, maybe C# on Windows), prebuilt and signed, or scripts only? | Spike on a Mac first |
-| 6 | Composite | Name of the setting that explains a failure from the complete copy (G38). | `explain` |
-| 7 | Network | G75: read the Windows and Mac proxy panels (WinHTTP, Internet Options, PAC, Mac network settings) for "system", or keep the standard variables only? | Build Windows first, behind "system" |
-| 8 | Reporting | G19: Playwright's own trace stays as the config sets it (a test cannot change it). Confirm. | Confirm |
-| 9 | Project | Publish the dashboard to GitHub Pages (needs your approval and Pages turned on). | Your call |
-| 10 | Agents | Profiles, the upgrade check, the profile-making protocol, variants with their own actions, the verb override cascade with "do the usual", the "depending on" block: agreed in talk, "keep it open, I just want to review it". Lock? | Lock after a short review |
+| 10 | Agents | (Paused by Dan, 13:06.) Profiles, the upgrade check, the profile-making protocol, variants with their own actions, the verb override cascade with "do the usual", the "depending on" block: agreed in talk, "keep it open, I just want to review it". Lock? | Lock after a short review |
 | 32 | Agents | Logs research Q1: decode JPEG for change scores with a small decoder of our own (8 by 8 block averages only), `jpeg-js`, or store PNG? | Our own small decoder |
 | 33 | Agents | Q2: Playwright attachments for repeated pictures: attach only new ones, or every step as today (shared only inside PlayBlocks' files)? | Only new ones |
 | 34 | Agents | Q3: default log depth for Workbench runs: `normal`, or `deep` kept only on failure? | `deep`, kept on failure |
@@ -55,15 +49,16 @@ Sections: **Composite**, **Grammar** (step words), **Data** (values, expressions
 | 26 | Remote | Whether a run-wide map exists in the build today; whether one path selector is used everywhere. | Claude |
 | 28 | Composite | Grok's round 3 Casita retest (`docs/review/grok-prompt-casita-retest-2-2026-12-06.md`). | Grok, when Casita is back |
 | 29 | Composite | Real OS display scaling at 125% and 150% (G5, G29): needs your permission to sign out on Casita. | Dan, then Grok |
-| 30 | Desktop | Attended: C6 per-node pixel check and C7 desktop events (G32); the Mac backend's first real run; Mac and Linux full regression (G21, G35). | Grok or a Mac |
+| 30 | Desktop | Tech debt (13:06): Mac and Linux desktop control, above all security and permissions. Attended: C6 per-node pixel check and C7 desktop events (G32); the Mac backend's first real run; Mac and Linux full regression (G21, G35). | Grok or a Mac |
 | 31 | Project | Tech debt: split `src/steps/run.ts` and `grammar.ts` by verb family; 129 features short of a test on every surface (G36). | Claude |
 
 ## Closed
 
+- 4 to 9 (2026-12-06 12:29 to 13:06, locked 13:06; `docs/design.md`, "batch 2"): experiments later; no installed helpers, Mac and Linux desktop control as tech debt; "failure diagnosis"; the "system" and "environment" proxy entries; health checks; the ledger; crash-safe publishing; retention and the admin page; launch names; trace already in the master block; dashboard publishing opt-in with coloured strips.
 - 2 (2026-12-06 12:24): finding an element again scores every candidate with the signature clues and takes one only when it clearly beats the runner-up; a single exact match still wins outright; no clear winner stops and says so. Locked, to build.
 - 3 (12:24): the browser snapshot reads DevTools' DOMSnapshot on ordinary pages and PlayBlocks' viewport walker on huge ones. Locked, to build.
 - 1 (2026-12-06 12:21): item 8, the front method "j2", locked and built, with the earlier tiers as a fallback when its check fails.
 
 ## Locked, to build (not open, listed so nothing is lost)
 
-A Pega-style torture page (Dan, 12:24): deeply nested, role-less, re-rendering enterprise UI (Pega and its like), built from public knowledge of such UIs, for re-finding, scoring and the composite, plus improper UIs in general: duplicate `id`s, lookalikes across iframes, lookalike and differently nested groups (12:27). Remote machines (design part 7), the ReportPortal block, agent logs and signals (design part 6), the profile builder learning structure and attribute reliability.
+Health checks, the ledger with its admin page, crash-safe publishing, launch names, the two proxy entries, opt-in dashboard publishing (batch 2). A Pega-style torture page (Dan, 12:24): deeply nested, role-less, re-rendering enterprise UI (Pega and its like), built from public knowledge of such UIs, for re-finding, scoring and the composite, plus improper UIs in general: duplicate `id`s, lookalikes across iframes, lookalike and differently nested groups (12:27). Remote machines (design part 7), the ReportPortal block, agent logs and signals (design part 6), the profile builder learning structure and attribute reliability.
