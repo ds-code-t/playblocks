@@ -1,0 +1,888 @@
+{
+  "title": "Notepad: the window at the failure",
+  "dpr": 1.5,
+  "screenX": 10,
+  "screenY": 10,
+  "innerWidth": 1386,
+  "innerHeight": 589,
+  "screenWidth": 1280,
+  "screenHeight": 720,
+  "availLeft": 0,
+  "availTop": 0,
+  "stage": {
+    "w": "",
+    "h": "",
+    "cw": 1803,
+    "ch": 1008
+  },
+  "image": {
+    "w": 1803,
+    "h": 1008
+  },
+  "boxes": [
+    {
+      "ref": "n0",
+      "role": "window",
+      "name": "Untitled - Notepad",
+      "level": "visible",
+      "states": [],
+      "left": "0px",
+      "top": "0px",
+      "width": "1803px",
+      "height": "1008px",
+      "x": 0,
+      "y": 0,
+      "w": 1803,
+      "h": 1008
+    },
+    {
+      "ref": "n1",
+      "role": "group",
+      "name": "",
+      "level": "visible",
+      "states": [],
+      "left": "9px",
+      "top": "112px",
+      "width": "1785px",
+      "height": "839px",
+      "x": 9,
+      "y": 112,
+      "w": 1785,
+      "h": 839
+    },
+    {
+      "ref": "n2",
+      "role": "textbox",
+      "name": "Text editor",
+      "level": "visible",
+      "states": [],
+      "left": "9px",
+      "top": "112px",
+      "width": "1785px",
+      "height": "839px",
+      "x": 9,
+      "y": 112,
+      "w": 1785,
+      "h": 839
+    },
+    {
+      "ref": "n3",
+      "role": "group",
+      "name": "",
+      "level": "visible",
+      "states": [],
+      "left": "69px",
+      "top": "14px",
+      "width": "431px",
+      "height": "48px",
+      "x": 69,
+      "y": 14,
+      "w": 431,
+      "h": 48
+    },
+    {
+      "ref": "n4",
+      "role": "group",
+      "name": "",
+      "level": "visible",
+      "states": [],
+      "left": "69px",
+      "top": "14px",
+      "width": "431px",
+      "height": "48px",
+      "x": 69,
+      "y": 14,
+      "w": 431,
+      "h": 48
+    },
+    {
+      "ref": "n5",
+      "role": "tablist",
+      "name": "",
+      "level": "visible",
+      "states": [],
+      "left": "69px",
+      "top": "14px",
+      "width": "431px",
+      "height": "48px",
+      "x": 69,
+      "y": 14,
+      "w": 431,
+      "h": 48
+    },
+    {
+      "ref": "n6",
+      "role": "listbox",
+      "name": "System",
+      "level": "visible",
+      "states": [],
+      "left": "72px",
+      "top": "14px",
+      "width": "372px",
+      "height": "48px",
+      "x": 72,
+      "y": 14,
+      "w": 372,
+      "h": 48
+    },
+    {
+      "ref": "n7",
+      "role": "tab",
+      "name": "Untitled. Unmodified.",
+      "level": "visible",
+      "states": [
+        "selected"
+      ],
+      "left": "75px",
+      "top": "14px",
+      "width": "369px",
+      "height": "48px",
+      "x": 75,
+      "y": 14,
+      "w": 369,
+      "h": 48
+    },
+    {
+      "ref": "n8",
+      "role": "text",
+      "name": "Untitled",
+      "level": "visible",
+      "states": [],
+      "left": "94px",
+      "top": "26px",
+      "width": "67px",
+      "height": "23px",
+      "x": 94,
+      "y": 26,
+      "w": 67,
+      "h": 23
+    },
+    {
+      "ref": "n9",
+      "role": "button",
+      "name": "Close Tab",
+      "level": "visible",
+      "states": [],
+      "left": "383px",
+      "top": "20px",
+      "width": "48px",
+      "height": "36px",
+      "x": 383,
+      "y": 20,
+      "w": 48,
+      "h": 36
+    },
+    {
+      "ref": "n10",
+      "role": "button",
+      "name": "Add New Tab",
+      "level": "visible",
+      "states": [],
+      "left": "449px",
+      "top": "23px",
+      "width": "48px",
+      "height": "36px",
+      "x": 449,
+      "y": 23,
+      "w": 48,
+      "h": 36
+    },
+    {
+      "ref": "n11",
+      "role": "group",
+      "name": "",
+      "level": "visible",
+      "states": [],
+      "left": "9px",
+      "top": "62px",
+      "width": "1785px",
+      "height": "50px",
+      "x": 9,
+      "y": 62,
+      "w": 1785,
+      "h": 50
+    },
+    {
+      "ref": "n12",
+      "role": "group",
+      "name": "",
+      "level": "visible",
+      "states": [],
+      "left": "9px",
+      "top": "62px",
+      "width": "1785px",
+      "height": "50px",
+      "x": 9,
+      "y": 62,
+      "w": 1785,
+      "h": 50
+    },
+    {
+      "ref": "n13",
+      "role": "menubar",
+      "name": "",
+      "level": "visible",
+      "states": [],
+      "left": "9px",
+      "top": "62px",
+      "width": "239px",
+      "height": "48px",
+      "x": 9,
+      "y": 62,
+      "w": 239,
+      "h": 48
+    },
+    {
+      "ref": "n14",
+      "role": "menuitem",
+      "name": "File",
+      "level": "visible",
+      "states": [
+        "collapsed"
+      ],
+      "left": "15px",
+      "top": "62px",
+      "width": "62px",
+      "height": "48px",
+      "x": 15,
+      "y": 62,
+      "w": 62,
+      "h": 48
+    },
+    {
+      "ref": "n15",
+      "role": "menuitem",
+      "name": "Edit",
+      "level": "visible",
+      "states": [
+        "collapsed"
+      ],
+      "left": "89px",
+      "top": "62px",
+      "width": "66px",
+      "height": "48px",
+      "x": 89,
+      "y": 62,
+      "w": 66,
+      "h": 48
+    },
+    {
+      "ref": "n16",
+      "role": "menuitem",
+      "name": "View",
+      "level": "visible",
+      "states": [
+        "collapsed"
+      ],
+      "left": "167px",
+      "top": "62px",
+      "width": "75px",
+      "height": "48px",
+      "x": 167,
+      "y": 62,
+      "w": 75,
+      "h": 48
+    },
+    {
+      "ref": "n17",
+      "role": "button",
+      "name": "Headings",
+      "level": "visible",
+      "states": [
+        "collapsed"
+      ],
+      "left": "656px",
+      "top": "62px",
+      "width": "84px",
+      "height": "48px",
+      "x": 656,
+      "y": 62,
+      "w": 84,
+      "h": 48
+    },
+    {
+      "ref": "n18",
+      "role": "button",
+      "name": "Lists",
+      "level": "visible",
+      "states": [
+        "collapsed"
+      ],
+      "left": "740px",
+      "top": "62px",
+      "width": "84px",
+      "height": "48px",
+      "x": 740,
+      "y": 62,
+      "w": 84,
+      "h": 48
+    },
+    {
+      "ref": "n19",
+      "role": "button",
+      "name": "Bold (Ctrl+B)",
+      "level": "visible",
+      "states": [],
+      "left": "824px",
+      "top": "62px",
+      "width": "48px",
+      "height": "48px",
+      "x": 824,
+      "y": 62,
+      "w": 48,
+      "h": 48
+    },
+    {
+      "ref": "n20",
+      "role": "button",
+      "name": "Italic (Ctrl+I)",
+      "level": "visible",
+      "states": [],
+      "left": "872px",
+      "top": "62px",
+      "width": "48px",
+      "height": "48px",
+      "x": 872,
+      "y": 62,
+      "w": 48,
+      "h": 48
+    },
+    {
+      "ref": "n21",
+      "role": "button",
+      "name": "Strikethrough (Ctrl+Shift+X)",
+      "level": "visible",
+      "states": [],
+      "left": "920px",
+      "top": "62px",
+      "width": "48px",
+      "height": "48px",
+      "x": 920,
+      "y": 62,
+      "w": 48,
+      "h": 48
+    },
+    {
+      "ref": "n22",
+      "role": "button",
+      "name": "Link (Ctrl+K)",
+      "level": "visible",
+      "states": [],
+      "left": "968px",
+      "top": "62px",
+      "width": "48px",
+      "height": "48px",
+      "x": 968,
+      "y": 62,
+      "w": 48,
+      "h": 48
+    },
+    {
+      "ref": "n23",
+      "role": "button",
+      "name": "Table",
+      "level": "visible",
+      "states": [
+        "collapsed"
+      ],
+      "left": "1016px",
+      "top": "62px",
+      "width": "83px",
+      "height": "48px",
+      "x": 1016,
+      "y": 62,
+      "w": 83,
+      "h": 48
+    },
+    {
+      "ref": "n24",
+      "role": "button",
+      "name": "Clear formatting (Ctrl+Space)",
+      "level": "visible",
+      "states": [],
+      "left": "1100px",
+      "top": "62px",
+      "width": "48px",
+      "height": "48px",
+      "x": 1100,
+      "y": 62,
+      "w": 48,
+      "h": 48
+    },
+    {
+      "ref": "n25",
+      "role": "button",
+      "name": "Writing tools",
+      "level": "visible",
+      "states": [
+        "collapsed"
+      ],
+      "left": "1545px",
+      "top": "62px",
+      "width": "84px",
+      "height": "48px",
+      "x": 1545,
+      "y": 62,
+      "w": 84,
+      "h": 48
+    },
+    {
+      "ref": "n26",
+      "role": "button",
+      "name": "What's new",
+      "level": "visible",
+      "states": [],
+      "left": "1635px",
+      "top": "64px",
+      "width": "45px",
+      "height": "45px",
+      "x": 1635,
+      "y": 64,
+      "w": 45,
+      "h": 45
+    },
+    {
+      "ref": "n27",
+      "role": "button",
+      "name": "User avatar",
+      "level": "visible",
+      "states": [],
+      "left": "1686px",
+      "top": "62px",
+      "width": "45px",
+      "height": "48px",
+      "x": 1686,
+      "y": 62,
+      "w": 45,
+      "h": 48
+    },
+    {
+      "ref": "n28",
+      "role": "button",
+      "name": "Settings",
+      "level": "visible",
+      "states": [],
+      "left": "1737px",
+      "top": "62px",
+      "width": "45px",
+      "height": "48px",
+      "x": 1737,
+      "y": 62,
+      "w": 45,
+      "h": 48
+    },
+    {
+      "ref": "n32",
+      "role": "group",
+      "name": "",
+      "level": "visible",
+      "states": [
+        "disabled"
+      ],
+      "left": "9px",
+      "top": "951px",
+      "width": "1785px",
+      "height": "48px",
+      "x": 9,
+      "y": 951,
+      "w": 1785,
+      "h": 48
+    },
+    {
+      "ref": "n33",
+      "role": "group",
+      "name": "",
+      "level": "visible",
+      "states": [
+        "disabled"
+      ],
+      "left": "9px",
+      "top": "951px",
+      "width": "1785px",
+      "height": "48px",
+      "x": 9,
+      "y": 951,
+      "w": 1785,
+      "h": 48
+    },
+    {
+      "ref": "n34",
+      "role": "text",
+      "name": "Line 1, Column 1",
+      "level": "visible",
+      "states": [],
+      "left": "33px",
+      "top": "963px",
+      "width": "88px",
+      "height": "24px",
+      "x": 33,
+      "y": 963,
+      "w": 88,
+      "h": 24
+    },
+    {
+      "ref": "n35",
+      "role": "text",
+      "name": "0 characters",
+      "level": "visible",
+      "states": [],
+      "left": "167px",
+      "top": "963px",
+      "width": "98px",
+      "height": "24px",
+      "x": 167,
+      "y": 963,
+      "w": 98,
+      "h": 24
+    },
+    {
+      "ref": "n36",
+      "role": "text",
+      "name": "Plain text",
+      "level": "visible",
+      "states": [],
+      "left": "470px",
+      "top": "951px",
+      "width": "93px",
+      "height": "48px",
+      "x": 470,
+      "y": 951,
+      "w": 93,
+      "h": 48
+    },
+    {
+      "ref": "n37",
+      "role": "text",
+      "name": "Zoom",
+      "level": "visible",
+      "states": [],
+      "left": "1238px",
+      "top": "963px",
+      "width": "47px",
+      "height": "24px",
+      "x": 1238,
+      "y": 963,
+      "w": 47,
+      "h": 24
+    },
+    {
+      "ref": "n38",
+      "role": "text",
+      "name": "Windows (CRLF)",
+      "level": "visible",
+      "states": [],
+      "left": "1340px",
+      "top": "963px",
+      "width": "136px",
+      "height": "24px",
+      "x": 1340,
+      "y": 963,
+      "w": 136,
+      "h": 24
+    },
+    {
+      "ref": "n39",
+      "role": "text",
+      "name": "UTF-8",
+      "level": "visible",
+      "states": [],
+      "left": "1592px",
+      "top": "963px",
+      "width": "54px",
+      "height": "24px",
+      "x": 1592,
+      "y": 963,
+      "w": 54,
+      "h": 24
+    },
+    {
+      "ref": "n40",
+      "role": "banner",
+      "name": "Untitled - Notepad",
+      "level": "visible",
+      "states": [],
+      "left": "11px",
+      "top": "11px",
+      "width": "1781px",
+      "height": "34px",
+      "x": 11,
+      "y": 11,
+      "w": 1781,
+      "h": 34
+    },
+    {
+      "ref": "n41",
+      "role": "menubar",
+      "name": "System Menu Bar",
+      "level": "visible",
+      "states": [],
+      "left": "11px",
+      "top": "11px",
+      "width": "33px",
+      "height": "33px",
+      "x": 11,
+      "y": 11,
+      "w": 33,
+      "h": 33
+    },
+    {
+      "ref": "n42",
+      "role": "menuitem",
+      "name": "System",
+      "level": "visible",
+      "states": [
+        "collapsed"
+      ],
+      "left": "11px",
+      "top": "11px",
+      "width": "33px",
+      "height": "33px",
+      "x": 11,
+      "y": 11,
+      "w": 33,
+      "h": 33
+    },
+    {
+      "ref": "n43",
+      "role": "button",
+      "name": "Minimize",
+      "level": "visible",
+      "states": [],
+      "left": "1583px",
+      "top": "1px",
+      "width": "71px",
+      "height": "44px",
+      "x": 1583,
+      "y": 1,
+      "w": 71,
+      "h": 44
+    },
+    {
+      "ref": "n44",
+      "role": "button",
+      "name": "Maximize",
+      "level": "visible",
+      "states": [],
+      "left": "1654px",
+      "top": "1px",
+      "width": "70px",
+      "height": "44px",
+      "x": 1654,
+      "y": 1,
+      "w": 70,
+      "h": 44
+    },
+    {
+      "ref": "n45",
+      "role": "button",
+      "name": "Close",
+      "level": "visible",
+      "states": [],
+      "left": "1724px",
+      "top": "1px",
+      "width": "71px",
+      "height": "44px",
+      "x": 1724,
+      "y": 1,
+      "w": 71,
+      "h": 44
+    }
+  ],
+  "boxCount": 43,
+  "negativeCount": 0,
+  "fileBox": {
+    "ref": "n14",
+    "role": "menuitem",
+    "name": "File",
+    "level": "visible",
+    "states": [
+      "collapsed"
+    ],
+    "left": "15px",
+    "top": "62px",
+    "width": "62px",
+    "height": "48px",
+    "x": 15,
+    "y": 62,
+    "w": 62,
+    "h": 48
+  },
+  "panel": "n14  menuitem \"File\"\nlevel: visible\nstates: collapsed",
+  "measure": {
+    "scale": {
+      "sx": 1,
+      "sy": 1,
+      "image": [
+        1803,
+        1008
+      ],
+      "stage": [
+        1803,
+        1008
+      ]
+    },
+    "paper": {
+      "x": 10,
+      "y": 112,
+      "w": 1784,
+      "h": 834,
+      "samples": 347647
+    },
+    "controls": [
+      {
+        "ref": "n2",
+        "role": "textbox",
+        "name": "Text editor",
+        "x": 9,
+        "y": 112,
+        "w": 1785,
+        "h": 839,
+        "ink": {
+          "count": 3045,
+          "css": {
+            "x": 5,
+            "y": 136,
+            "w": 1747,
+            "h": 817
+          },
+          "outside": {
+            "left": 4,
+            "top": 0,
+            "right": 0,
+            "bottom": 2
+          },
+          "centerDx": -23,
+          "centerDy": 13
+        }
+      },
+      {
+        "ref": "n14",
+        "role": "menuitem",
+        "name": "File",
+        "x": 15,
+        "y": 62,
+        "w": 62,
+        "h": 48,
+        "ink": {
+          "count": 17,
+          "css": {
+            "x": 36,
+            "y": 48,
+            "w": 17,
+            "h": 1
+          },
+          "outside": {
+            "left": 0,
+            "top": 14,
+            "right": 0,
+            "bottom": 0
+          },
+          "centerDx": -1.5,
+          "centerDy": -37.5
+        }
+      },
+      {
+        "ref": "n15",
+        "role": "menuitem",
+        "name": "Edit",
+        "x": 89,
+        "y": 62,
+        "w": 66,
+        "h": 48,
+        "ink": {
+          "count": 0
+        }
+      },
+      {
+        "ref": "n16",
+        "role": "menuitem",
+        "name": "View",
+        "x": 167,
+        "y": 62,
+        "w": 75,
+        "h": 48,
+        "ink": {
+          "count": 0
+        }
+      },
+      {
+        "ref": "n43",
+        "role": "button",
+        "name": "Minimize",
+        "x": 1583,
+        "y": 1,
+        "w": 71,
+        "h": 44,
+        "ink": {
+          "count": 15,
+          "css": {
+            "x": 1612,
+            "y": 22,
+            "w": 15,
+            "h": 1
+          },
+          "outside": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "centerDx": 1,
+          "centerDy": -0.5
+        }
+      },
+      {
+        "ref": "n44",
+        "role": "button",
+        "name": "Maximize",
+        "x": 1654,
+        "y": 1,
+        "w": 70,
+        "h": 44,
+        "ink": {
+          "count": 56,
+          "css": {
+            "x": 1681,
+            "y": 15,
+            "w": 15,
+            "h": 15
+          },
+          "outside": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "centerDx": -0.5,
+          "centerDy": -0.5
+        }
+      },
+      {
+        "ref": "n45",
+        "role": "button",
+        "name": "Close",
+        "x": 1724,
+        "y": 1,
+        "w": 71,
+        "h": 44,
+        "ink": {
+          "count": 33,
+          "css": {
+            "x": 1752,
+            "y": 15,
+            "w": 15,
+            "h": 15
+          },
+          "outside": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "centerDx": 0,
+          "centerDy": -0.5
+        }
+      }
+    ]
+  }
+}
