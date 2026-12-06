@@ -52,3 +52,26 @@ test("states: checks and filters for the new states, and an element type's own w
     await browser.close();
   }
 });
+
+test('full mode ranks what a person sees first; numbering follows the ranking (Dan, 22:30)', async () => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<div id="out"></div>
+      <button style="display:none" onclick="out.textContent='hidden one'">Go</button>
+      <button onclick="out.textContent='shown one'">Go</button>
+      <button onclick="out.textContent='shown two'">Go</button>`);
+    await runSentence(page, 'click the "Go" Button', { mode: 'full' });
+    assert.equal(await page.textContent('#out'), 'shown one');
+    await runSentence(page, 'click the 2nd "Go" Button', { mode: 'full' });
+    assert.equal(await page.textContent('#out'), 'shown two');
+    const snap = new Snapshot(await new BrowserDriver(page).snapshot());
+    const all = query(snap, 'the "Go" Button', { mode: 'full' }).map((m) => m.level);
+    assert.deepEqual(all, ['visible', 'visible', 'hidden']);
+  } finally {
+    await browser.close();
+  }
+});

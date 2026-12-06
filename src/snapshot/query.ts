@@ -170,6 +170,16 @@ export function matchDescription(
       }
     }
   }
+  // Full mode ranks what a person sees first (Dan, 2026-12-05 22:30, locked): visible, then
+  // reachable, then hidden, page order within each group, for single picks and numbering alike.
+  // Human mode never holds hidden nodes, so its order stays the page's.
+  if (!sortByDistance && list.some((n) => n.level === 'hidden')) {
+    const rank = { visible: 0, reachable: 1, hidden: 2 } as const;
+    list = list
+      .map((n, i) => ({ n, i }))
+      .sort((a, b) => rank[a.n.level] - rank[b.n.level] || a.i - b.i)
+      .map((x) => x.n);
+  }
   if (d.ordinal !== undefined) {
     const i = d.ordinal === -1 ? list.length - 1 : d.ordinal - 1;
     return list[i] ? [list[i]] : [];
@@ -237,6 +247,13 @@ export function query(snap: Snapshot, q: string, opts: QueryOptions = {}): Match
 export function queryOne(snap: Snapshot, q: string, opts: QueryOptions = {}): Match {
   const m = query(snap, q, opts);
   if (m.length === 1) return m[0];
+  // Full mode: one match a person can see among hidden ones is the one meant.
+  if (m.length > 1 && opts.mode === 'full') {
+    const shown = m.filter((x) => x.level === 'visible');
+    const reach = m.filter((x) => x.level === 'reachable');
+    if (shown.length === 1) return shown[0];
+    if (!shown.length && reach.length === 1) return reach[0];
+  }
   if (!m.length) {
     const hidden = (opts.mode ?? 'human') === 'human' ? query(snap, q, { mode: 'full' }) : [];
     const close = hidden.length ? [] : closeNames(snap, q);

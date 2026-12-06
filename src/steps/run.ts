@@ -392,6 +392,16 @@ async function pick(loc: Locator, d: Description, page: Page, mode: StepMode): P
   if (!rels.length) {
     // No position: every match here; find() takes the first in reading order once every filter
     // (areas, exclusions) is applied.
+    if (mode === 'full') {
+      // Full mode ranks what a person sees first (Dan, 2026-12-05 22:30, locked): shown ones, then
+      // hidden ones, page order within each, for a single pick and for numbering alike.
+      const shown = loc.filter({ visible: true });
+      const hidden = loc.filter({ visible: false });
+      const nShown = await shown.count();
+      if (d.ordinal === undefined) return nShown ? shown : loc;
+      if (d.ordinal === -1) return (await hidden.count()) ? hidden.last() : shown.last();
+      return d.ordinal <= nShown ? shown.nth(d.ordinal - 1) : hidden.nth(d.ordinal - 1 - nShown);
+    }
     if (d.ordinal === undefined) return loc;
     return d.ordinal === -1 ? loc.last() : loc.nth(d.ordinal - 1);
   }
@@ -3275,6 +3285,21 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const loc = await targetOf(a.target!, ctx);
   ctx.prev = loc;
   ctx.acted = loc;
+  // Full mode may act on what a person cannot see, never silently (Dan, 2026-12-05 22:30).
+  if (ctx.mode === 'full' && INPUT_VERBS.has(a.verb) && !('it' in a.target!)) {
+    let shown = true;
+    try {
+      shown = await loc.first().isVisible();
+    } catch {
+      shown = true;
+    }
+    if (!shown)
+      recordEvent({
+        type: 'log',
+        level: 'warn',
+        msg: `full mode: ${a.verb} on ${writeTarget(a.target!)}, which a person cannot see`,
+      });
+  }
   // Inert content is seen but takes no input (Dan, 2026-12-05 22:16): say so at once in human mode,
   // instead of a click waiting out its time-out.
   if (ctx.mode === 'human' && INPUT_VERBS.has(a.verb) && !('it' in a.target!)) {
