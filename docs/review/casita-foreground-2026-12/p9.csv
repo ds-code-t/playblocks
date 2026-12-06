@@ -1,0 +1,3 @@
+pass,case,method,run,tickStart,tickEnd,setup,preFg,idleMs,lockTimeout,callMs,fg,tFgMs,typed,value,totalMs,obstRectChanged,obstIconic,targetRectChanged,obstGuiFlagsAfter,finalFg,note
+p9idle205,settings,a,1,2043877890,2043877953,0,ApplicationFrameHost:40012,205031,200000,5,YES,6,OK,q,66,,False,,0x0,Notepad:17572,tgtGui=0x0 focus= menuOwner=0;
+p9idle205,calculator,a,1,2044083203,2044083234,0,ApplicationFrameHost:40012,205047,200000,0,YES,15,OK,q,31,,False,,0x0,Notepad:17572,tgtGui=0x1 focus=RichEditD2DPT menuOwner=0;
