@@ -16,6 +16,15 @@ Sections: **Composite**, **Grammar** (step words), **Data** (values, expressions
 | 36 | Agents | Q5: starting thresholds (a cell changed at 24 brightness or 36 colour, noise up to 2 cells, big change at 30%), tuned later on Casita? | Yes |
 | 37 | Agents | Q6: first signals version reads PlayBlocks' log and the browser's watch stream; server logs later? | Yes |
 | 38 | Agents | Q7: setting names `logDepth`, `keepDeep`, `signals`, `signalScan`, `visual` (`bigChange`, `keepExact`, `ignore`)? | Keep |
+| 39 | Agents | Deep research Q1 (`docs/research/ai-efficient-logs-deep-research.md`): dashboard engine `sql.js` → official `@sqlite.org/sqlite-wasm` (Apache-2.0, FTS5, 3 MB)? | Switch |
+| 40 | Agents | Q2: `jpeg-js` (BSD-3, already installed through Lighthouse) as a direct dependency? | Yes (answers Q32) |
+| 41 | Agents | Q3: trigram index only on short text, body index built on first use? | Yes |
+| 42 | Agents | Q4: live flipbook default: off, Workbench only, or record always and keep on failure? | Record always, keep on failure |
+| 43 | Agents | Q5: volatile screen regions learned from quiet frames, or only a project's `visual.ignore` list? | Learned, reported in the log, plus the list |
+| 44 | Agents | Q6: nothing neural now; one optional Workbench-only "similar failures" provider later (`onnxruntime-web`, 23 MB model)? | Yes |
+| 45 | Agents | Q7: MCP replies plain text by default, structured on request? | Yes |
+| 46 | Reporting | Q8: ReportPortal: one APNG flipbook per failed test; check it animates inline and whether links to earlier attachments work on your instance | Try on your instance |
+| 47 | Agents | Q9: baseline = the last 10 passing runs of the same test (any branch, any machine)? | Yes |
 
 ## 2. Short talks
 
