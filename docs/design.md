@@ -381,6 +381,26 @@ Locked at 00:12. To build. Call 7 of `docs/review/judgment-calls-clean-sheet.md`
   - PlayBlocks gathers facts and agents reason; there is no fixed library of advice.
   - Reading the machine's settings and fetching the chain a site serves are read-only agent tools. Trusting a fetched certificate always needs a person's approval and is recorded.
 
+## Decisions from the review, part 3 (locked, Dan, voice, 2026-12-06 00:12 to 00:22)
+
+Call 8 of `docs/review/judgment-calls-clean-sheet.md`, locked. To build.
+
+- **Steps choose their sources together with the recipes, not before.** The source contract (K3) already picks sources. Switching everyday step captures to choosing them automatically happens in one change, when the kinds of capture (step, failure, agent, big page) are finished, and is tested once, because it changes what happens under every running test.
+- **The default capture is as rich as possible within a time budget per step, and non-intrusive.**
+  - Ordinary pages make a rich capture affordable (about 50 ms for the complete copy).
+  - A huge page can take seconds, which a budget per step stops from being paid on every step.
+  - Sources that touch the page (probes, anything a page could notice) are never on by default. Deeper reading in normal steps is opt-in, carefully, like full mode, so PlayBlocks never breaks the page or creates an unnatural test (a false pass, an unexpected behaviour).
+- **Diagnosis intrusiveness is a setting group with inheritance scope:**
+  - **hard failure:** the diagnosis may go as deep and as live as it likes, since the test has stopped;
+  - **soft failure:** the test carries on, so the digging happens on the complete offline copy only, never live;
+  - **the Workbench and agents:** anything, at a declared tier (principle 19);
+  - **never intrusive:** one switch turns all of it off, for real automation on production sites: no probing, no alerts triggered, nothing changed, even when a step fails. Diagnosis then uses only what can be read quietly from outside.
+- **Settings are grouped.**
+  - The master block shows a few headline settings. Related settings sit in named groups that open in their own panel (for example "Intrusiveness and diagnosis", "Network and certificates", "Visibility cut-offs", "Reveal").
+  - The same groups exist on every block, out of sight until its settings panel is opened.
+  - A group shows a small marker when anything in it was changed on that block, so an override is never hidden by being tucked away.
+  - Every setting inside keeps its inheritance scope.
+
 ## Composite snapshots
 
 - Obscured content (2026-12-04): before a capture, DevTools hands every closed shadow root (and those in frames) to the capture, which walks them like open ones and marks what is inside; frames inside closed roots are stitched. Text drawn on a canvas is noted as it is drawn and appears as `pb-canvas-text` children with boxes. When a step cannot find its element the ordinary way, it looks there, and acts through element handles or at the drawn text's position. Chromium only for closed roots.

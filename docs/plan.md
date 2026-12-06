@@ -804,7 +804,7 @@ Design: `docs/design.md`, "The composite from a clean sheet". Research: `docs/re
   - mouse paths;
   - proxy and certificate maps, with "system" as the default;
   - the network doctor and root-cause flagging.
-  Call 7 kept. Still to review: calls 8 to 20.
+  Call 7 kept. Locked 00:22 (call 8, `docs/design.md`, "Decisions from the review, part 3"): steps choose sources together with the recipes; the default capture is rich within a per-step time budget and non-intrusive; a diagnosis-intrusiveness setting group (hard failure live and deep, soft failure on the copy only, the Workbench anything, a never-intrusive switch); grouped settings panels with change markers. Still to review: calls 9 to 20.
 - K0. Torture test: `scripts/fixtures/visibility/index.html` and `scripts/visibility-torture.mjs`; baseline of today's composite, then every fix measured against it.
 - K1. Claims beside resolved values (the markup view unchanged byte for byte).
 - K2. Spaces (wrap the frame of reference and nested frames; the graft and the copy use them).
