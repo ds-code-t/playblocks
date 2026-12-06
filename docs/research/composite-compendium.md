@@ -116,7 +116,7 @@ One WebSocket protocol; one session per page or frame.
 
 | Protocol | Gives | Status |
 | --- | --- | --- |
-| WebDriver BiDi: `browsingContext.locateNodes` (CSS, XPath, inner text, accessibility, `includeShadowTree`), `script` sandbox realms, `captureScreenshot` | Finding nodes and isolated scripts on Firefox (127+) and WebKit (2026). With `maxDomDepth` and `includeShadowTree: "all"`, Firefox returns **closed shadow roots' contents from outside** (M51). No boxes or styles. | ran on Firefox (Playwright's binary with `--remote-debugging-port`). Using it beside Playwright's own connection is still to test. |
+| WebDriver BiDi: `browsingContext.locateNodes` (CSS, XPath, inner text, accessibility, `includeShadowTree`), `script` sandbox realms, `captureScreenshot` | Finding nodes and isolated scripts on Firefox (127+) and WebKit (2026). With `maxDomDepth` and `includeShadowTree: "all"`, Firefox returns **closed shadow roots' contents from outside** (M51). No boxes or styles. | ran on Firefox. Beside Playwright's own connection it works if Playwright has run a script in the page first; otherwise Playwright's scripting in that page breaks (M57). |
 | Juggler (Playwright's Firefox protocol), WebKit's inspector protocol | Playwright's internals; not reachable from user code. | source |
 | Firefox Marionette accessibility messages | Walking the accessibility tree. | source |
 | WebDriver classic | The old standard. | idea (Grok round 3) |
@@ -459,7 +459,7 @@ Still dead, and not retried:
 #### What this changes, if Dan agrees
 
 1. **Name the kinds.** The composite becomes a family with one model: step, failure, agent, big-page, component, responsive, archival. A setting picks the kind per block, with inheritance scope.
-2. **Firefox's complete copy** can include closed shadow roots through BiDi. Next test: BiDi beside Playwright's own Firefox connection, in one browser.
+2. **Firefox's complete copy** can include closed shadow roots through BiDi, beside Playwright's own connection in the same browser, after a one-line Playwright warm-up in the page (M57).
 3. **Every outside read pulls the document first** (`DOM.getDocument`), because the top layer and DOM events depend on it.
 4. **OCR tries more than one mode** and keeps the best-scoring read.
 5. **WebKit screenshots count as page tier.** On WebKit, plain runs take fewer of them.
@@ -469,11 +469,11 @@ Still dead, and not retried:
 | What | Where |
 | --- | --- |
 | Every source and tool, in detail, with the "Recombining" section | `docs/research/composite-building-blocks.md` |
-| Every finding with its verdict (M1 to M56, G1 to G71) | `docs/research/composite-findings-ledger.md` |
+| Every finding with its verdict (M1 to M57, G1 to G71) | `docs/research/composite-findings-ledger.md` |
 | Our experiment rounds 1 to 10 | `docs/research/own-experiments-2026-12-05.md` |
 | Non-intrusive capture and the copy | `docs/research/non-intrusive-capture.md` |
 | Grok reports | PR #1 (`non-intrusive-capture-grok-2026-12.md`), PR #2 (`wild-experiments-grok-2026-12.md`), PR #3 (round 3: `grok-round3-lazy-engineer.md`, `-probabilist.md`, `-geometer.md`, `-compositor.md`, summary stub; sessions 5 to 12 raw in `grok-round3-raw/`) |
 | Grok prompts | `grok-prompt-round3-2026-12-05.md`, `grok-prompt-round3b-2026-12-05.md` |
 | Earlier composite research | `composite-universal.md`, `composite-as-default.md`, `composite-deep-research.md`, `compositing-principles.md`, `obscured-contexts.md`, `devtools-for-agents.md`, `screen-blocks.md` |
 | The design as built | `docs/design.md`, "Composite snapshots" |
-| Scripts | `scripts/nonintrusive-probe.ts`, `replay-probe.ts`, `composite-experiments.mjs`, `viewport-experiments.mjs`, `probe-experiments.mjs`, `probe-experiments-2.mjs`, `lens-experiments.mjs`, `identity-stress.ts`, `full-copy.mjs`, `scale-experiments.mjs`, `round3-reruns.mjs`; `docs/research/composite/` and `docs/research/obscured/` |
+| Scripts | `scripts/nonintrusive-probe.ts`, `replay-probe.ts`, `composite-experiments.mjs`, `viewport-experiments.mjs`, `probe-experiments.mjs`, `probe-experiments-2.mjs`, `lens-experiments.mjs`, `identity-stress.ts`, `full-copy.mjs`, `scale-experiments.mjs`, `round3-reruns.mjs`, `bidi-beside-playwright.mjs`; `docs/research/composite/` and `docs/research/obscured/` |

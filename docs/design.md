@@ -264,7 +264,7 @@ Known caveats (to handle in the build):
   - external style sheets and fonts (from the run's recorded network, or fetched).
 
   All are noted on the copy.
-- **Firefox and WebKit:** no DevTools outside access through Playwright, so their copy comes from Playwright's utility-world reads (`content({ includeShadow })`, value reads). Research since (M51): on Firefox, raw WebDriver BiDi `locateNodes` with `maxDomDepth` and `includeShadowTree: "all"` returns closed shadow roots' contents from outside, so Firefox's copy can include them (using BiDi beside Playwright's own connection is still to test). WebKit's closed roots still need a page-tier script. The copy says what it is missing.
+- **Firefox and WebKit:** no DevTools outside access through Playwright, so their copy comes from Playwright's utility-world reads (`content({ includeShadow })`, value reads). Research since (M51): on Firefox, raw WebDriver BiDi `locateNodes` with `maxDomDepth` and `includeShadowTree: "all"` returns closed shadow roots' contents from outside, so Firefox's copy can include them. It works beside Playwright's own connection (Firefox launched with `--remote-debugging-port`), provided Playwright has run a script in the page before the BiDi read; otherwise Playwright's scripting in that page breaks (M57). WebKit's closed roots still need a page-tier script. The copy says what it is missing.
 - **Experimental protocol:** DOMSnapshot and parts of DOM are experimental, so a test on each new Chrome stable guards them.
 
 ## Explaining a failure with the complete copy (locked, Dan, 2026-12-05, voice, about 16:00)

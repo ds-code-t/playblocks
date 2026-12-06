@@ -68,6 +68,7 @@ Status words:
 | M54 | WebKit through Playwright: a screenshot makes 6 page mutations by default and 2 with `caret: 'initial'`, with a clip, or with animations allowed. | ours, run (B4); confirms G59 |
 | M55 | `isClickable`: true for a button with a click listener, a text input, a check box, a summary and a link; false for a plain button with no listener. | ours, run (B5); refines G60 and M27 |
 | M56 | Tesseract on a bordered 11 px button: exact only with PSM 11 at 1x, nothing at 3x in any mode; faint 10 px plain text: exact in PSM 6, 7 and 11 at 1x and 3x. | ours, run (B6); qualifies M40, confirms G61 |
+| M57 | Raw BiDi beside Playwright's own Firefox connection (Firefox launched by Playwright with `--remote-debugging-port`): `locateNodes` found the closed shadow text in Playwright's page in 6 of 6 runs. When BiDi read the page before Playwright had run any script in it, Playwright's `evaluate` on that page broke ("utilityScript is undefined") in 3 of 3 runs, also after `session.end`; when Playwright had run one script first, everything kept working in 3 of 3. New pages were unaffected. | ours, run (`scripts/bidi-beside-playwright.mjs`) |
 | M9 | The probe's "open popover reads hidden" was not a reader bug. The probe's `page.check` click light-dismissed the popover, as a real click would; `fill` and `selectOption` did not. | ours, run (`.tmp` check, 2026-12-05 13:10); answers Grok open question 6 |
 
 ## Grok round 1: five tracks (PR #1, `docs/research/non-intrusive-capture-grok-2026-12.md`, based on commit 640dd68)
