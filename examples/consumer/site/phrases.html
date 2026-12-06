@@ -11,10 +11,10 @@
   <li>Ink <button type="button" onclick="this.parentElement.remove()">Remove</button></li>
   <li>Pad <button type="button" onclick="this.parentElement.remove()">Remove</button></li>
 </ul>
-<div role="combobox" aria-label="Fruit" tabindex="0" onclick="document.getElementById('fl').hidden=false">pick</div>
+<span id="fruit-label">Fruit</span> <div role="combobox" aria-labelledby="fruit-label" data-fruit tabindex="0" onclick="document.getElementById('fl').hidden=false">pick</div>
 <ul role="listbox" id="fl" hidden>
-  <li role="option" onclick="document.querySelector('[aria-label=Fruit]').textContent=this.textContent; this.parentElement.hidden=true">Apple</li>
-  <li role="option" onclick="document.querySelector('[aria-label=Fruit]').textContent=this.textContent; this.parentElement.hidden=true">Pear</li>
+  <li role="option" onclick="document.querySelector('[data-fruit]').textContent=this.textContent; this.parentElement.hidden=true">Apple</li>
+  <li role="option" onclick="document.querySelector('[data-fruit]').textContent=this.textContent; this.parentElement.hidden=true">Pear</li>
 </ul>
 <button type="button" aria-expanded="false" onclick="this.setAttribute('aria-expanded', String(this.getAttribute('aria-expanded') !== 'true'))">Details</button>
 <label>Code <input id="code" required></label>

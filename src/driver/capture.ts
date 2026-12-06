@@ -257,6 +257,46 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     }
     return undefined;
   };
+  /** Text drawn inside an element's box, in visible ink (not pushed away or clipped out). */
+  const inkText = (el: Element): string => {
+    const box = el.getBoundingClientRect();
+    if (!box.width || !box.height) return '';
+    const out: string[] = [];
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let t = w.nextNode(); t; t = w.nextNode()) {
+      const p = t.parentElement;
+      if (!p || !(t.nodeValue ?? '').trim()) continue;
+      const cs = getComputedStyle(p);
+      if (cs.visibility !== 'visible' || Number(cs.opacity) === 0 || Number.parseFloat(cs.fontSize) === 0)
+        continue;
+      const r = document.createRange();
+      r.selectNodeContents(t);
+      if (
+        [...r.getClientRects()].some(
+          (q) =>
+            q.right > box.left + 1 &&
+            q.left < box.right - 1 &&
+            q.bottom > box.top + 1 &&
+            q.top < box.bottom - 1,
+        )
+      )
+        out.push(t.nodeValue ?? '');
+    }
+    return out.join(' ');
+  };
+  /** Everything a person can read as a control's name: its ink, its labels' ink, a placeholder, a button value. */
+  const shownWords = (el: Element): string => {
+    const parts = [inkText(el)];
+    const f = el as HTMLInputElement;
+    for (const l of Array.from(f.labels ?? [])) parts.push(inkText(l));
+    for (const id of (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean)) {
+      const t = document.getElementById(id);
+      if (t) parts.push(inkText(t));
+    }
+    if ((el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && f.placeholder) parts.push(f.placeholder);
+    if (el.tagName === 'INPUT' && /^(button|submit|reset)$/i.test(f.type) && f.value) parts.push(f.value);
+    return parts.filter(Boolean).join(' | ').replace(/\s+/g, ' ').trim();
+  };
   const ser = (el: Element, out: string[], hiddenAncestor: boolean) => {
     if (SKIP.has(el.tagName) || isOverlay(el)) return;
     const ref = `${opts.prefix}n${n++}`;
@@ -301,6 +341,12 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
       // Older engines without :modal or :popover-open.
     }
     if (noName.length < 50 && unnamedControl(el)) noName.push(ref);
+    // The words a person sees on or for a control (Dan, 2026-12-06 01:22): human mode names it
+    // only by these; its hidden name (aria-label) stays for full mode.
+    if ((CONTROL.test(tag) || CONTROL_ROLE.test(el.getAttribute('role') ?? '')) && !hiddenAncestor) {
+      const seen = shownWords(el);
+      parts.push(` data-pb-shown="${escA(seen.slice(0, 300))}"`);
+    }
     const hidden = hiddenAncestor || displayNone || unpainted;
     const b = el.getBoundingClientRect();
     const clipsOverflow = cs.overflowX !== 'visible' || cs.overflowY !== 'visible';

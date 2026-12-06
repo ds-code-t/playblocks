@@ -181,15 +181,31 @@ export function describeAction(
 ): RecordedStep {
   const cat = ROLE_CATEGORY[n.role];
   let target: string | undefined;
-  if (cat && n.name) {
-    const base = `the ${q(n.name)} ${cat}`;
+  // Human mode names only what a person sees (Dan, 2026-12-06): when the element's name is one only
+  // a screen reader hears, record the words it shows, or else its place among its kind.
+  const shownAttr = n.el?.getAttribute?.('data-pb-shown');
+  const shownParts = shownAttr ? shownAttr.split(' | ').filter(Boolean) : [];
+  const hiddenName =
+    shownAttr !== null &&
+    shownAttr !== undefined &&
+    !!n.name &&
+    !shownParts.some((p) => p.replace(/\s+/g, ' ').trim() === n.name.replace(/\s+/g, ' ').trim());
+  const name = hiddenName ? (shownParts[0]?.replace(/\s+/g, ' ').trim() ?? '') : n.name;
+  if (cat && !name && hiddenName) {
+    const same = query(snap, `role=${n.role}`);
+    const i = same.findIndex((m) => m.ref === n.ref);
+    if (i >= 0)
+      target = `the ${i === same.length - 1 && i > 0 ? 'last' : `${i + 1}${['st', 'nd', 'rd'][i] ?? 'th'}`} ${cat}`;
+  }
+  if (cat && name) {
+    const base = `the ${q(name)} ${cat}`;
     const all = query(snap, base, { mode: 'full' });
     // One match, or none (an element that left the page with its action): its plain description.
     if (all.length <= 1) target = base;
     else {
       const i = all.findIndex((m) => m.ref === n.ref);
       if (i >= 0)
-        target = `the ${i === all.length - 1 ? 'last' : `${i + 1}${['st', 'nd', 'rd'][i] ?? 'th'}`} ${q(n.name)} ${cat}`;
+        target = `the ${i === all.length - 1 ? 'last' : `${i + 1}${['st', 'nd', 'rd'][i] ?? 'th'}`} ${q(name)} ${cat}`;
     }
   }
   const roleLoc =
@@ -827,7 +843,8 @@ export class Collab extends EventEmitter {
     // handler ran, and a button that renames itself ("Save" to "Saved") would be recorded by its
     // new name (R9-7).
     if (hint?.name && hit.node.name !== hint.name && hit.node.role === hint.role)
-      hit = { snap: hit.snap, node: { ...hit.node, name: hint.name } };
+      // The words it showed when clicked are the ones a person read: no shown-name check after it changed.
+      hit = { snap: hit.snap, node: { ...hit.node, name: hint.name, el: undefined as unknown as Element } };
     const step = describeAction(
       hit.snap,
       hit.node,

@@ -28,10 +28,10 @@ after(async () => {
 
 // A page with two frames: one from the same origin (127.0.0.1) and one from another (localhost).
 const inner = (name: string) => `<!doctype html><title>${name}</title>
-  <p><input id="f" aria-label="${name} field"></p>
+  <p><input id="f" aria-label="${name} field" placeholder="${name} field"></p>
   <p><button id="b" onclick="document.getElementById('n').textContent = +document.getElementById('n').textContent + 1; this.textContent = '${name} saved'">${name} save</button> <span id="n">0</span></p>`;
 const framed = (port: number) => `<!doctype html><title>Framed</title>
-  <p><input id="q" aria-label="Search"> <button id="go" onclick="document.getElementById('went').textContent='Went'">Go</button></p>
+  <p><input id="q" aria-label="Search" placeholder="Search"> <button id="go" onclick="document.getElementById('went').textContent='Went'">Go</button></p>
   <p id="went">idle</p>
   <p><button id="ren" onclick="this.textContent='Renamed'">Rename me</button></p>
   <iframe id="same" src="/inner?name=Same" style="width:400px;height:120px"></iframe>

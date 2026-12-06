@@ -35,7 +35,8 @@
   <label>Volume <input type="range" name="volume" min="0" max="10" value="5"></label>
   <label>Upload <input type="file" name="upload" onchange="document.getElementById('uploaded').textContent = 'file: ' + this.files[0].name"></label>
   <p id="uploaded"></p>
-  <div contenteditable="true" role="textbox" aria-label="Rich text" style="border:1px solid #ccd;min-height:1.5em"></div>
+  <span id="rich-label">Rich text</span>
+  <div contenteditable="true" role="textbox" aria-labelledby="rich-label" style="border:1px solid #ccd;min-height:1.5em"></div>
   <button type="button" onclick="document.getElementById('formOut').textContent = 'submitted ' + document.querySelector('[name=fullName]').value">Submit</button>
   <p id="formOut"></p>
 </section>
@@ -59,7 +60,8 @@
 
 <section aria-label="Custom dropdown">
   <h2>Custom dropdown</h2>
-  <button type="button" role="combobox" aria-label="Fruit" aria-expanded="false" aria-controls="fruits" id="fruit"
+  <span id="fruit-label">Fruit</span>
+  <button type="button" role="combobox" aria-labelledby="fruit-label" aria-expanded="false" aria-controls="fruits" id="fruit"
     onclick="const l = document.getElementById('fruits'); l.hidden = !l.hidden; this.setAttribute('aria-expanded', String(!l.hidden));">Choose</button>
   <ul role="listbox" id="fruits" hidden>
     <li role="option" onclick="pick(this)">Apple</li>

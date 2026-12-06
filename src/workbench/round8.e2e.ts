@@ -26,7 +26,7 @@ after(async () => {
 const INNER = `<button onclick="document.body.dataset.done='1'">Inner</button>`;
 const PAGES: Record<string, string> = {
   '/': `<!doctype html><title>A</title>
-    <p><input id="q" aria-label="Search"> <button id="go" onclick="document.getElementById('went').textContent='Went'">Go</button></p>
+    <p><input id="q" aria-label="Search" placeholder="Search"> <button id="go" onclick="document.getElementById('went').textContent='Went'">Go</button></p>
     <p id="went">idle</p>
     <div id="host"></div>
     <iframe id="fr" srcdoc="${INNER.replace(/"/g, '&quot;')}" style="width:300px;height:80px;border:0"></iframe>

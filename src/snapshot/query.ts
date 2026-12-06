@@ -106,11 +106,60 @@ function innermost(_snap: Snapshot, list: SNode[]): SNode[] {
   return list.filter((n) => !list.some((o) => o !== n && n.el.contains(o.el) && set.has(o)));
 }
 
+/** Roles named by a heading or label near them, not by ink of their own (human-mode names). */
+const CONTAINERS = new Set([
+  'table',
+  'grid',
+  'treegrid',
+  'list',
+  'listbox',
+  'region',
+  'main',
+  'navigation',
+  'banner',
+  'contentinfo',
+  'complementary',
+  'form',
+  'search',
+  'dialog',
+  'alertdialog',
+  'group',
+  'tablist',
+  'menu',
+  'menubar',
+  'tree',
+  'toolbar',
+  'article',
+  'document',
+  'radiogroup',
+  'tabpanel',
+  'figure',
+  'section',
+]);
+
+/**
+ * Human mode names only what a person sees (Dan, 2026-12-06 01:22, locked): a control captured with
+ * the words it shows (data-pb-shown) matches only those; a name the project wrote (an override) and
+ * element types that allow hidden names keep the rest. Captures without the fact (desktop trees)
+ * are unchanged.
+ */
+function shownOk(n: SNode, d: Description, hiddenNames: boolean): boolean {
+  if (hiddenNames || d.text === undefined || CONTAINERS.has(n.role) || n.from?.name === 'override')
+    return true;
+  const shown = n.el.getAttribute('data-pb-shown');
+  if (shown === null) return true;
+  return shown
+    .split(' | ')
+    .concat(shown)
+    .some((p) => textMatches(p, d.text!, d.mode ?? 'normal', d.exact ? 'is' : 'contains'));
+}
+
 export function matchDescription(
   snap: Snapshot,
   d: Description,
   pool: SNode[],
   ctxPool: SNode[] = pool,
+  human = false,
 ): SNode[] {
   const cat = d.category ? getCategory(d.category) : undefined;
   if (d.category && !cat) throw new PbError('E_INPUT', `unknown category "${d.category}"`);
@@ -123,6 +172,7 @@ export function matchDescription(
     if (cat?.css && !n.el.matches(cat.css)) return false;
     if (cat?.roles.length && !cat.roles.includes(n.role)) return false;
     if (d.text !== undefined && !nodeTextMatches(n, d.text, d.exact, d.mode)) return false;
+    if (human && !shownOk(n, d, !!cat?.hiddenNames)) return false;
     return d.states.every((s) => stateOk(n, s, cat?.states?.[s]));
   });
   if (!cat?.roles.length) list = innermost(snap, list);
@@ -240,7 +290,7 @@ export function query(snap: Snapshot, q: string, opts: QueryOptions = {}): Match
     );
     return keep(innermost(snap, hits));
   }
-  return keep(matchDescription(snap, parseDescription(s), [...allowed]));
+  return keep(matchDescription(snap, parseDescription(s), [...allowed], undefined, mode === 'human'));
 }
 
 /** Exactly one match, or E_NOT_FOUND / E_AMBIGUOUS with candidates. */

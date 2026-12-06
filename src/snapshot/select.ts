@@ -328,7 +328,10 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
         for (const h of hits) if (!kept.some((k) => iou(k.n.box!, h.n.box!) > 0.6)) kept.push(h);
         return { nodes: kept.map((k) => k.n), reasons, scores, engine: `image ssim>=${threshold}` };
       }
-      return { nodes: matchDescription(snap, parseDescription(s), scope, all), engine: 'description' };
+      return {
+        nodes: matchDescription(snap, parseDescription(s), scope, all, mode === 'human'),
+        engine: 'description',
+      };
     },
   };
 }

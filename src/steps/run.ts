@@ -298,6 +298,37 @@ export type Root = Page | Locator | FrameLocator;
 /** PlayBlocks' own layer (the Workbench overlay) is never a step's target. */
 export const OUTSIDE_OVERLAY = ':not([data-pb-overlay], [data-pb-overlay] *)';
 
+/** Roles that hold other things and are named by a heading or label near them, not by ink of their own. */
+const CONTAINER_ROLES = new Set([
+  'table',
+  'grid',
+  'treegrid',
+  'list',
+  'listbox',
+  'region',
+  'main',
+  'navigation',
+  'banner',
+  'contentinfo',
+  'complementary',
+  'form',
+  'search',
+  'dialog',
+  'alertdialog',
+  'group',
+  'tablist',
+  'menu',
+  'menubar',
+  'tree',
+  'toolbar',
+  'article',
+  'document',
+  'radiogroup',
+  'tabpanel',
+  'figure',
+  'section',
+]);
+
 const isFrame = (d: Description) => !!d.category && /^i?frames?$/i.test(d.category.trim());
 
 function candidates(root: Root, d: Description, mode: StepMode): Locator {
@@ -356,6 +387,39 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
   } else {
     if (!name) throw new PbError('E_INPUT', 'an element without a category needs quoted text');
     loc = root.getByText(name);
+  }
+  // Human mode names only what a person sees (Dan, 2026-12-06 01:22, locked): the words a step
+  // gives must be drawn on or for the element, not only heard by a screen reader or pushed out of
+  // sight. An element type can allow hidden names (Category.hiddenNames, e.g. an icon button type).
+  // Containers (tables, lists, regions, dialogs) are named by a heading or label near them, so
+  // the rule is for the things a person acts on and reads (judgment call 21). A control is also
+  // found by the words it shows when they differ from its hidden name ("Dark" for "Dark mode").
+  const letters = d.mode === 'letters';
+  const cs = !!d.caseSensitive || d.mode === undefined || d.mode === 'normal' || d.mode === 'exact';
+  const shown = (v: string, exact: boolean) =>
+    root.locator(`pb=${JSON.stringify({ op: 'operand', o: { k: 'shown', v, exact, letters, cs } })}`);
+  if (
+    mode === 'human' &&
+    d.text !== undefined &&
+    d.match !== 'regex' &&
+    !cat?.hiddenNames &&
+    !isFrame(d) &&
+    !(cat?.roles.length && cat.roles.every((r) => CONTAINER_ROLES.has(r)))
+  ) {
+    const v = String(resolve(d.text)).trim();
+    if (v) {
+      const byShown =
+        cat?.roles.length && !cat.query && !cat.css
+          ? cat.roles
+              .map((r) =>
+                root.getByRole(r as Parameters<Page['getByRole']>[0], { ...st, includeHidden: false }),
+              )
+              .reduce((a, b) => a.or(b))
+              .and(shown(v, d.exact && !d.match))
+          : undefined;
+      loc = loc.and(shown(v, false));
+      if (byShown) loc = loc.or(byShown);
+    }
   }
   // Filters come from the same root, so they stay in the same frame.
   const page = { locator: (css: string) => root.locator(css) };

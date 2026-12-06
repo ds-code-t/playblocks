@@ -35,6 +35,11 @@ export interface Category {
    * selector per state name, e.g. { required: '.is-required', invalid: '.has-error' }.
    */
   states?: Record<string, string>;
+  /**
+   * Names a person cannot see (an icon button's aria-label) count in human mode for this type
+   * (Dan, 2026-12-06 01:22: only when a profile says so). Off by default.
+   */
+  hiddenNames?: boolean;
 }
 
 /** The plural PlayBlocks suggests for a name (box -> boxes, entry -> entries, button -> buttons). */

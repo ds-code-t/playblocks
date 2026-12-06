@@ -27,7 +27,9 @@ export type PageOperand =
   | { k: 'xpath'; v: string }
   | { k: 'text'; v: string; exact: boolean }
   | { k: 'role'; roles: string[]; name?: string; exact: boolean; states: string[] }
-  | { k: 'color'; which: 'fg' | 'bg'; rgb: [number, number, number]; tol: number };
+  | { k: 'color'; which: 'fg' | 'bg'; rgb: [number, number, number]; tol: number }
+  /** The words are shown in ink a person can see (human mode names, Dan 2026-12-06 01:22). */
+  | { k: 'shown'; v: string; exact?: boolean; letters?: boolean; cs?: boolean };
 
 export type PageTree =
   | { op: 'operand'; o: PageOperand }
@@ -158,6 +160,41 @@ export function engineSource(): string {
     return out.filter((e) => !e.matches(OVERLAY));
   }
   const nt = (s) => norm(s).toLowerCase();
+  // Text a person can see on or for an element: its own text nodes that are drawn inside its box
+  // (not pushed away, clipped or transparent), the visible text of its labels, a shown placeholder,
+  // and a button's value. Names only a screen reader hears (aria-label) are not here.
+  function inkText(el) {
+    const out = [];
+    const box = el.getBoundingClientRect();
+    if (!box.width || !box.height) return '';
+    const w = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const p = n.parentElement;
+      if (!p || !n.nodeValue.trim()) continue;
+      const cs = getComputedStyle(p);
+      if (cs.visibility !== 'visible' || Number(cs.opacity) === 0 || parseFloat(cs.fontSize) === 0) continue;
+      const c = rgbOf(cs.color); if (!c) continue;
+      const r = el.ownerDocument.createRange(); r.selectNodeContents(n);
+      const seen = [...r.getClientRects()].some((q) => q.right > box.left + 1 && q.left < box.right - 1 && q.bottom > box.top + 1 && q.top < box.bottom - 1);
+      if (seen) out.push(n.nodeValue);
+    }
+    return out.join(' ');
+  }
+  function shownText(el) { return nt(shownParts(el).join(' ')); }
+  function shownParts(el) {
+    const parts = [inkText(el)];
+    const doc = el.ownerDocument;
+    if (el.labels) for (const l of el.labels) parts.push(inkText(l));
+    const lb = el.getAttribute('aria-labelledby');
+    if (lb) for (const id of lb.split(/s+/)) { const t = doc.getElementById(id); if (t) parts.push(inkText(t)); }
+    // A placeholder names a field even once it holds a value: it was the name the person read.
+    if ((el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && el.placeholder) parts.push(el.placeholder);
+    if (el.tagName === 'INPUT' && /^(button|submit|reset)$/i.test(el.type) && el.value) parts.push(el.value);
+    if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') {
+      const lab = el.closest('label'); if (lab) parts.push(inkText(lab));
+    }
+    return parts.filter(Boolean);
+  }
   function states(el, role) {
     const s = [];
     const a = (n) => el.getAttribute(n);
@@ -194,6 +231,14 @@ export function engineSource(): string {
         const st = states(e, role);
         return o.states.every((s) => st.includes(s));
       });
+      case 'shown': {
+        // ~letters~ quotes compare letters and digits only, as the name match itself does.
+        // Double quotes and backticks keep case; single quotes and tildes do not (the match modes).
+        const base = o.cs ? (x) => norm(x) : nt;
+        const f = o.letters ? (x) => nt(x).replace(/[^\\p{L}\\p{N}]+/gu, '') : base;
+        const want = f(o.v);
+        return scope.filter((e) => (o.exact ? shownParts(e).some((p) => f(p) === want) : f(shownParts(e).join(' ')).includes(want)));
+      }
       case 'color': return scope.filter((e) => {
         const cs = getComputedStyle(e);
         const have = o.which === 'fg' ? rgbOf(cs.color) : bgOf(e);

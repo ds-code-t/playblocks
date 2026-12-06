@@ -28,8 +28,10 @@ test('form controls: selects, radios, checkboxes, switches, and sending the form
   await pb('check the "Express" Radio');
   await pb('ensure the "Express" Radio is checked, then ensure the "Standard" Radio is unchecked');
   await pb('check the "Gift wrap" Checkbox');
-  await pb('click the "Dark mode" Switch');
-  await pb('ensure the "Dark mode" Switch is checked');
+  // Human mode names what a person sees (Dan, 2026-12-06): the switch shows "Dark"; its hidden
+  // name "Dark mode" is for screen readers and full mode.
+  await pb('click the "Dark" Switch');
+  await pb('ensure the "Dark" Switch is checked');
   await pb('click the "Submit" Button');
   await pb('ensure the "submitted Ada Lovelace" Text is visible');
 });
