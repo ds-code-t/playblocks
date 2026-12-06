@@ -65,7 +65,19 @@ test('a public repository is said plainly before publishing to it', async () => 
 
 test('admin.request, admin.apply and admin.retention through the operations', async (t) => {
   const root = tempDir(t, 'pb-admin-');
-  const { adminRequestOp, adminRetentionOp } = await import('./ops.ts');
+  const { adminApplyOp, adminRequestOp, adminRetentionOp } = await import('./ops.ts');
+  assert.equal(adminApplyOp.name, 'admin.apply');
+  // admin.apply on a folder target: nothing requested, nothing changed.
+  const target = join(root, 'published');
+  mkdirSync(join(target, 'records'), { recursive: true });
+  assert.equal(
+    (
+      (await adminApplyOp.run({ to: `folder:${target}`, dryRun: true }, { cwd: root } as never)) as {
+        dryRun: boolean;
+      }
+    ).dryRun,
+    true,
+  );
   const ctx = { cwd: root } as never;
   const r = (await adminRequestOp.run({ launches: 'L1,L2', reason: 'old', repo: 'o/r' }, ctx)) as {
     file: string;
