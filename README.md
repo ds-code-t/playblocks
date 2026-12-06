@@ -78,6 +78,8 @@ npx playblocks ops               # a short index of groups; ops <group>, ops <op
 | `workbench` | Blockly editor over `.spec.ts`, in-page overlay, chat, guides, recording, shared control |
 | `steps` | `pb()` reusable step sentences (the phrase grammar as data), `pb.test`, actors, live-page queries |
 
+ReportPortal: install `@reportportal/agent-js-playwright` (optional), keep the API key in a secret, and set `reportPortal: { endpoint, project }` in `pb_settings/master.ts`; results stream live with each test's steps.
+
 Each module has its own README under `src/<module>/`.
 
 ## Development

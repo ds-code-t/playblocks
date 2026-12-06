@@ -307,7 +307,11 @@ function filesLayer(head: string, cwd: string): unknown {
   if (t !== undefined) return t;
   return strictRoot(cwd) ? undefined : fileValue(head, cwd);
 }
-registerSource('secret', (key) => {
+/**
+ * A secret by name, as `secret:name` reads it: registered providers first, then
+ * PLAYBLOCKS_SECRET_<NAME> (camelCase as SNAKE_CASE), then the environment variable `name`.
+ */
+export function readSecret(key: string): string | undefined {
   for (const p of secretProviders) {
     const v = p(key);
     if (v !== undefined) return v;
@@ -315,7 +319,8 @@ registerSource('secret', (key) => {
   const snake = key.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[^A-Za-z0-9]/g, '_');
   const envName = `PLAYBLOCKS_SECRET_${snake.toUpperCase()}`;
   return process.env[envName] ?? process.env[key];
-});
+}
+registerSource('secret', (key) => readSecret(key));
 
 interface Resolved {
   value: unknown;

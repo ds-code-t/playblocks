@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- The ReportPortal block: setting `reportPortal` streams results live through the official Playwright agent (`@reportportal/agent-js-playwright`, an optional peer dependency the project installs): the test's own steps as nested items, the launch named by `launchName`, every agent option passed through, the API key from a secret named by `apiKeySecret` (never in settings, masked in everything printed), pictures `failure` (the failure's, and the step before it when it differs), `failureOnly`, `every` or `none`, each distinct picture sent once per launch and a repeat as a line of text. A test may choose its own `pictures`.
+- Fixed from Grok's round 3 Casita retest: the CLI's failure line keeps its `Fix:`; a failing desktop step no longer waits 5 s for web content an app does not have; a fresh window replaced at once is read again from the program's main window; held finds say so once per page; the desktop snapshot records `frame.scale`, `frame.screen`, `meta.dpi` and `meta.dpiAware`; the window picture is the window's own (PrintWindow with full content) in the boxes' pixels, and the viewer marks boxes past the screen's edge as off screen.
+- Fixed: `PLAYBLOCKS_RUN_PREPARED`, `PLAYBLOCKS_LAUNCH_NAME` and a few other PlayBlocks variables were warned about as unknown.
 - Layered logs: `log.jsonl` per test (ids, parents, steps, sources, templates, folded repeats, failure signatures and folded stacks), deep entries by `logDepth` and `keepDeep`, a summary per test and per launch with the next calls, and history across launches with the three change rules against the last passes.
 - Pictures: PNG, stored once per launch, each step with its change share and changed boxes; volatile areas learned; a flipbook manifest and viewer.
 - Signals: `signals`, `signalScan`, defaults for error pages, failed requests, page and console errors, certificates, proxies, icons and blank screens; the failure back-scan; triggers `on: signal`.

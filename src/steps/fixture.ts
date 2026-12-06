@@ -208,6 +208,10 @@ export const test = dataTest.extend<StepFixtures>({
         logDepth: st.logDepth,
         keepDeep: st.keepDeep,
       });
+      // The ReportPortal block's pictures choice as this test has it (a test or its blocks may
+      // override the run's): its reporter reads it from this annotation.
+      if (st.reportPortal !== 'off' && st.reportPortal.pictures)
+        info.annotations.push({ type: RP_PICTURES_ANNOTATION, description: st.reportPortal.pictures });
     } catch {}
     // While the pages are still open: finish the test's audits (Phase 58), then save the failure
     // recording, or just stop it (Phase 57).
@@ -224,6 +228,7 @@ export const test = dataTest.extend<StepFixtures>({
 export { expect };
 import { pruneOnce, recordEvent, REPORTER_PATH, RESULTS_DIR } from '../records/index.ts';
 import { recordCanvasText } from './canvastext.ts';
+import { RP_PICTURES_ANNOTATION } from './rpannotation.ts';
 import { keepFailureCopy, maskFieldSecrets } from './failurecopy.ts';
 import { notePublishAtTestEnd } from './publishblock.ts';
 import { recordChanges } from './tense.ts';

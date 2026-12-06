@@ -133,6 +133,11 @@ export interface Settings {
   /** Screenshots compared step by step: { bigChange, keepExact, ignore: [[x, y, w, h]], ... }. */
   visual: Partial<VisualSettings>;
   /**
+   * The ReportPortal block (Dan, 2026-12-06, locked): results stream live to a ReportPortal server
+   * through its official Playwright agent. Off by default; inherited like any setting.
+   */
+  reportPortal: 'off' | ReportPortalSetting;
+  /**
    * The composite recipe for each step's capture (K5): light, step (default), big-page, agent or
    * failure, or { recipe, hits, axNames, closedRoots, picture } to change parts of one.
    */
@@ -321,6 +326,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   signals: {},
   signalScan: {},
   visual: {},
+  reportPortal: 'off',
   reveal: REVEAL_DEFAULTS,
   visibility: THRESHOLDS,
   intrusiveness: INTRUSIVENESS_DEFAULTS,
@@ -363,6 +369,8 @@ export const SETTINGS_HELP: Record<string, string> = {
     '{ passed: later (default; passed tests are scanned by `playblocks signals scan`) | end, budgetMs: 2000 (per failed test; past it, what was not checked is said) }.',
   visual:
     'Screenshots compared step by step: { bigChange: 0.3 (a change at or above this share is big), keepExact: false, ignore: [[x, y, w, h]] (areas never compared), cellBrightness: 24, cellColour: 36, noiseCells: 2, keyframeAt: 0.4 }. Areas that change by themselves are learned and reported.',
+  reportPortal:
+    "Stream results live to ReportPortal (the official agent, @reportportal/agent-js-playwright, installed by the project): off (default) or { endpoint, project, apiKeySecret (the name of the secret holding the API key, default reportPortalApiKey; the key itself is never written in settings), launch (default: launchName), pictures: failure (default: the failure's picture, and the step before it when the two differ) | failureOnly | every | none, includeTestSteps (default true), and any other agent option (attributes, description, mode, rerun, rerunOf, ...) }. Each distinct picture is sent once per launch; a repeat is a line saying which step showed it first. One part at a time from the environment: PLAYBLOCKS_REPORT_PORTAL_ENDPOINT, ..._PROJECT, ..._PICTURES.",
   launchName:
     "The run's name, recorded on the launch, every run record, the ledger, the dashboard and ReportPortal. Default: the project's folder name. One run: PLAYBLOCKS_LAUNCH_NAME.",
   health:
@@ -462,11 +470,14 @@ export function envLayer(env: NodeJS.ProcessEnv = process.env): {
   for (const [group, keys] of [
     ['intrusiveness', Object.keys(INTRUSIVENESS_DEFAULTS)],
     ['reveal', Object.keys(REVEAL_DEFAULTS)],
+    ['reportPortal', RP_ENV_KEYS],
   ] as const)
     for (const j of keys) {
       const name = settingEnvName(`${group}.${j}`);
       if (env[name]) {
-        patch[group] = { ...((patch[group] as object) ?? {}), [j]: envValue(env[name]!) };
+        // A part of the ReportPortal block is text as written (a project named "true" stays a name).
+        const val = group === 'reportPortal' && j !== 'includeTestSteps' ? env[name] : envValue(env[name]!);
+        patch[group] = { ...((patch[group] as object) ?? {}), [j]: val };
         from[`${group}.${j}`] = name;
       }
     }
@@ -486,7 +497,8 @@ const OTHER_ENV = new Set(
     'BASE_URL LAUNCH_ID BLOCKS_DIR BREAKPOINTS CALLS_DIR CDP_BASE CHANNEL DATA_ROOT DEMO_PORT DESKTOP_DIR DESKTOP_WAIT_MS ' +
     'FROZEN FROZEN_DIR HEADED IN_HOST LAUNCH LIBRARY LOCK_DIR MCP_TOOLS NESTED_RUN NO_DESKTOP OBSCURED OVERLAY UIA_CACHE DPI_AWARE ' +
     'OVERRIDE PUBLISH_TO PUBLISH_TOKEN PERSON_IDLE_MS PROJECT PYTHON RERUN_OF RESULTS_DIR ROWS RUN_DATA RUN_KIND RUN_STARTED SANDBOX ' +
-    'SCREENS SUITE SUITE_MAP SUITE_STEP SURFACE SYSTEM TAGS TRIGGER UIA_FIXTURE WATCH SHORT_SECRET'
+    'SCREENS SUITE SUITE_MAP SUITE_STEP SURFACE SYSTEM TAGS TRIGGER UIA_FIXTURE WATCH SHORT_SECRET ' +
+    'RUN_PREPARED INITIATOR MACHINE QUIET_SUMMARY FLOWS_DIR HEALTH_VERBOSE ENV'
   )
     .split(' ')
     .map((n) => `PLAYBLOCKS_${n}`),
@@ -515,10 +527,12 @@ export function unknownEnv(env: NodeJS.ProcessEnv = process.env): { name: string
     ...[
       ...Object.keys(SETTINGS_DEFAULTS),
       'waitTime',
+      'launchName',
       'focus.normal',
       'focus.chained',
       ...Object.keys(INTRUSIVENESS_DEFAULTS).map((j) => `intrusiveness.${j}`),
       ...Object.keys(REVEAL_DEFAULTS).map((j) => `reveal.${j}`),
+      ...RP_ENV_KEYS.map((j) => `reportPortal.${j}`),
     ].map(settingEnvName),
     ...OTHER_ENV,
   ];
@@ -687,6 +701,7 @@ function check(p: unknown, where: string): SettingsPatch {
     }
     if (k === 'visual' && (v === null || typeof v !== 'object' || Array.isArray(v)))
       throw new PbError('E_INPUT', `setting "visual" in ${where} is a map`);
+    if (k === 'reportPortal') checkReportPortal(v, where);
     if (k === 'viewer' && !['failures', 'steps', 'off'].includes(v as string))
       throw new PbError('E_INPUT', `setting "viewer" in ${where} is failures, steps or off`);
     if (k === 'intrusiveness') {
@@ -843,6 +858,7 @@ function merge(into: Settings, p: SettingsPatch | undefined): Settings {
     signals,
     signalScan,
     visual,
+    reportPortal,
     ...rest
   } = p;
   if (rest.failureCopy !== undefined) {
@@ -858,6 +874,13 @@ function merge(into: Settings, p: SettingsPatch | undefined): Settings {
     signals: mergeNamed(into.signals ?? {}, signals),
     signalScan: { ...(into.signalScan ?? {}), ...(signalScan ?? {}) },
     visual: { ...(into.visual ?? {}), ...(visual ?? {}) },
+    // The ReportPortal block: off, or its parts on top of the inherited ones.
+    reportPortal:
+      reportPortal === undefined
+        ? into.reportPortal
+        : reportPortal === 'off'
+          ? 'off'
+          : { ...(typeof into.reportPortal === 'object' ? into.reportPortal : {}), ...reportPortal },
     // Merging two blocks' own settings (patches) keeps them partial; merging into the full settings
     // fills in the rest. One part at a time, like reveal.
     intrusiveness: { ...into.intrusiveness, ...(intrusiveness ?? {}) },
@@ -1128,4 +1151,56 @@ export function runSettings(root = process.cwd(), moment: 'start' | 'launch' = '
 /** The run's name: the setting, else the project's folder name. */
 export function launchNameOf(root = process.cwd(), s: Settings = runSettings(root)): string {
   return s.launchName ?? (root.split(/[\\/]/).filter(Boolean).pop() || 'run');
+}
+
+/** The ReportPortal block's own parts; any other key is passed to the agent as it is. */
+export interface ReportPortalSetting {
+  /** The server's API address, e.g. https://rp.example.com/api/v1. */
+  endpoint?: string;
+  project?: string;
+  /** The name of the secret that holds the API key (default reportPortalApiKey). Never the key. */
+  apiKeySecret?: string;
+  /** The launch's name in ReportPortal (default: launchName). */
+  launch?: string;
+  /** Which pictures are sent: failure (default: with the step before when it differs), failureOnly, every or none. */
+  pictures?: 'failure' | 'failureOnly' | 'every' | 'none';
+  /** Steps as nested items (default true). */
+  includeTestSteps?: boolean;
+  [option: string]: unknown;
+}
+
+/** The parts of the ReportPortal block that can come one at a time from the environment. */
+export const RP_ENV_KEYS = [
+  'endpoint',
+  'project',
+  'apiKeySecret',
+  'launch',
+  'pictures',
+  'includeTestSteps',
+  'mode',
+  'description',
+] as const;
+
+function checkReportPortal(v: unknown, where: string): void {
+  if (v === 'off') return;
+  if (v === null || typeof v !== 'object' || Array.isArray(v))
+    throw new PbError('E_INPUT', `setting "reportPortal" in ${where} is off or a map`);
+  const o = v as Record<string, unknown>;
+  // The key is never written in settings (they are committed): a secret holds it, named here.
+  for (const k of ['apiKey', 'token'])
+    if (o[k] !== undefined)
+      throw new PbError(
+        'E_INPUT',
+        `setting "reportPortal" in ${where} has "${k}": the API key is never written in settings`,
+        {
+          fix: 'put the key in a secret (PLAYBLOCKS_SECRET_REPORT_PORTAL_API_KEY, or a secret provider) and name it with apiKeySecret if not reportPortalApiKey',
+        },
+      );
+  for (const k of ['endpoint', 'project', 'apiKeySecret', 'launch'])
+    if (o[k] !== undefined && (typeof o[k] !== 'string' || !(o[k] as string).trim()))
+      throw new PbError('E_INPUT', `reportPortal.${k} in ${where} is text`);
+  if (o.pictures !== undefined && !['failure', 'failureOnly', 'every', 'none'].includes(o.pictures as string))
+    throw new PbError('E_INPUT', `reportPortal.pictures in ${where} is failure, failureOnly, every or none`);
+  if (o.includeTestSteps !== undefined && typeof o.includeTestSteps !== 'boolean')
+    throw new PbError('E_INPUT', `reportPortal.includeTestSteps in ${where} is true or false`);
 }

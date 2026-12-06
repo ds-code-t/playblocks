@@ -19,6 +19,7 @@ export {
   type ResolveEvent,
   onSecret,
   type ResolveOptions,
+  readSecret,
   registerSecretProvider,
   registerName,
   registerSource,
