@@ -468,3 +468,18 @@ What it means for the locked copy:
 
   It follows the page-access setting (principle 19).
 - In budget mode the levels are measured on the copy; the live-side levels need boxes from outside for the elements outside the cut, which is a few calls per element and still to try.
+
+## Round 10 (19:50): reruns of Grok's round 3 sessions 5 to 12
+
+Script: `scripts/round3-reruns.mjs`; Chrome, Playwright's Firefox (raw BiDi) and WebKit. Results, with Grok's claims, are M51 to M56 and G56 to G71 in the findings ledger.
+
+| # | Rerun | Result |
+| --- | --- | --- |
+| B1 | Firefox, raw BiDi `locateNodes`, closed shadow root | Both flags (`maxDomDepth: 20`, `includeShadowTree: "all"`): its text in 33 ms. Either flag alone: none. `"open"`: open roots only. Page mutations: 0. |
+| B2 | `DOM.getTopLayerElements` with a modal open | An error before the DOM agent is enabled, 0 after `DOM.enable`, 2 after a shallow or deep `getDocument`. |
+| B3 | `CSS.forcePseudoState(hover)` on a menu | Page mutations 0; the page's `getComputedStyle` reads `block`, and `matches(':hover')` is true. |
+| B4 | WebKit screenshot mutations | 6 by default; 2 with `caret: 'initial'`, with a clip, or with animations allowed. |
+| B5 | `isClickable` | True for a button with a listener, a text input, a check box, a summary and a link; false for a plain button. |
+| B6 | Tesseract modes against scale | Bordered 11 px button: exact only with PSM 11 at 1x; nothing at 3x. Faint 10 px text: exact in every mode at 1x and 3x. |
+
+The full re-review that follows from all of round 3 is in `composite-compendium.md`, section 9.
