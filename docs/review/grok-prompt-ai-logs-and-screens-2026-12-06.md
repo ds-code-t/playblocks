@@ -44,6 +44,7 @@ Report: `docs/review/grok-ai-logs-and-screens-2026-12-06/C-flipbook.md`.
 2. Spans of similarity: where runs of the same test agree and where they diverge; within one test and across tests.
 3. Anomaly detection against a baseline of earlier runs, for logs and for the visual change sequence ("this test's pattern changed today").
 4. Libraries usable from Node, with licenses, and whether each gives a significant improvement over simple rules.
+5. Light machine-learning and neural-net libraries for Node that need no native binary or install and trigger no security alert (pure JavaScript or WebAssembly: Transformers.js, ONNX Runtime Web, ml.js, others). Workbench-only, never in saved test scripts: analysis that runs on its own after a scenario ends and is served to agents through an MCP call, so they spend none of their own tokens on it. Model sizes, how to ship or fetch models on corporate networks (proxies), licenses, speed, and whether each clearly beats the classic methods above.
 
 Report: `docs/review/grok-ai-logs-and-screens-2026-12-06/D-analysis.md`.
 
