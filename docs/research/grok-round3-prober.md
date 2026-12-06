@@ -2384,3 +2384,4 @@ The aria-disabled error text from that same run was: `element is not enabled` (P
 - Consistent with M33 (React internal fields) and G4 (the backdrop under a modal: `elementFromPoint` gives the dialog, CDP gives `::backdrop`).
 - Adds, Grok-only: the click-channel table (DOM `click()` runs handlers on covered, hidden, zero-size, off-screen and `aria-disabled` controls; a real pointer click often does not); a BFS needs a blur before each action; 1,000 in-page clicks cost about 5 ms.
 - Contradicts nothing in the ledger.
+- Claude's later entries: G60 (`isClickable`) is held on F1 by R1. G68 is held in part: forced hover 2.1 ms against 66.7 (not 3.4), 1,000 in-page clicks 5.5 ms, and the BFS counts (R3 to R5). The click-channel and keyboard rows were not re-run.

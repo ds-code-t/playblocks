@@ -20,12 +20,12 @@ Last updated: 2026-12-05, 8:30 PM MST.
 | 4 | compositor | Checked | 5 HELD, 1 DIDN'T HOLD (the two-step freeze hangs the second screenshot on Chrome 156) | [grok-round3-compositor.md](grok-round3-compositor.md) |
 | 5 | hacker | Checked | 5 HELD (counts and strings; byte sizes and timings differ) | [grok-round3-hacker.md](grok-round3-hacker.md) |
 | 6 | cross-browser | Checked, on all three browsers | 5 HELD (Firefox inert figure 1.78 against 2.21) | [grok-round3-cross-browser.md](grok-round3-cross-browser.md) |
-| 7 | desktop | Raw, unchecked | none | [r3-7-build-full.md](grok-round3-raw/r3-7-build-full.md) |
-| 8 | wildcard | Raw, unchecked | none | [r3-8-build-full.md](grok-round3-raw/r3-8-build-full.md) |
+| 7 | desktop | Raw, unchecked (Claude read it: G66) | none | [r3-7-build-full.md](grok-round3-raw/r3-7-build-full.md) |
+| 8 | wildcard | Raw, unchecked (Claude read it: G67) | none | [r3-8-build-full.md](grok-round3-raw/r3-8-build-full.md) |
 | 9 | prober | Checked | 4 HELD, 1 DIDN'T HOLD (Build's box could not start Firefox and WebKit; mine can) | [grok-round3-prober.md](grok-round3-prober.md) |
-| 10 | lens-maker | Raw, unchecked | none | [r3-10-build-full.md](grok-round3-raw/r3-10-build-full.md) |
+| 10 | lens-maker | Raw, unchecked (Claude read it: G61, G69) | none | [r3-10-build-full.md](grok-round3-raw/r3-10-build-full.md) |
 | 11 | framework-whisperer | Checked, NOT re-run (stopped by the owner). Package versions and licences checked | 0 of 5 (all NOT RUN) | [grok-round3-framework-whisperer.md](grok-round3-framework-whisperer.md) |
-| 12 | chaos-engineer | Raw, unchecked | none | [r3-12-build-full.md](grok-round3-raw/r3-12-build-full.md) |
+| 12 | chaos-engineer | Raw, unchecked (Claude read it: G71) | none | [r3-12-build-full.md](grok-round3-raw/r3-12-build-full.md) |
 
 The older raw files for sessions 5 to 12 (Heavy's ideas, Build's first and second passes, Heavy's finals) are in [grok-round3-raw/](grok-round3-raw/README.md).
 
@@ -58,38 +58,51 @@ Confirms:
 - **M36**: forced hover about 2 ms each against real about 66 ms. S9 R4 gives 2.1 against 66.7. Session 8 (unverified) gives 1.8.
 - **M27**: `isClickable` follows listeners. S9 R1 gives 0 of 9 buttons, true for the summary.
 - **M18, M21, G10**: Firefox and WebKit leave out closed roots through the public API (S6 row 5; not re-run, consistent). The F1 copy gap that follows from it did hold in all three browsers (S6 R2).
-- **G45, G46, G48, G49, G51, G52, G53, G54, G55** are Claude's entries for sessions 1, 2 and 4. Nothing in sessions 5, 6, 9 contradicts them.
+- **G45 to G55** (Claude's entries for sessions 1, 2 and 4): nothing in sessions 5, 6, 9 contradicts them.
 - **M4**: HAR replay reloads the page but loses clicks. S9's loop 2 replays from a HAR with the server stopped.
 
 Qualifies:
 
-- **G10** says `outside` is not possible on Firefox and WebKit through Playwright's public API. That stays true. S6 R1 adds an outside path on Firefox: raw BiDi. WebKit has none.
-- **M36** gives one number. The three Build boxes measured 1.8, 2.1 (mine) and 3.4 ms per element. The ratio to real hover is 20 to 35 times.
-- **M7, M49, G52**: WebKit has no zero-write screenshot path in the set tried (S6 R4). Claude's M49 fix (`caret: 'initial'`) is a Chromium fix only.
+- **G10** says `outside` is not possible on Firefox and WebKit through Playwright's public API. That stays true. Claude's G56 and M51 already add the raw BiDi path on Firefox, and my S6 R1 holds it. WebKit has none.
+- **M36 and G68** give 2 and 3.4 ms. Three measurements (1.8 in session 8, 2.1 mine, 3.4 in session 9) put it at 1.8 to 3.4 ms per element. The ratio to real hover is 20 to 37 times.
+- **M49, G52**: WebKit has no zero-write screenshot path in the set tried (S6 R4). Claude's M49 fix (`caret: 'initial'`) is a Chromium fix only. See G59 above for the 2 against 6 difference.
 
 Contradicts: nothing in the ledger.
 
-## Proposed new master-list rows
+## Claude's integration (G56 to G71, M51 to M57) against my checked results
 
-Claude assigns the ids. All are from checked sessions unless marked.
+Claude had already read the raw answers for sessions 5 to 12 and re-ran some of them (M51 to M57). This table says which of those Grok-only entries my re-runs now also hold. Nothing contradicts.
+
+| Ledger | What it says | My re-run | Result |
+|---|---|---|---|
+| G56 (M51) | Firefox raw BiDi reads a closed root with both flags | S6 R1, Firefox 159 | Held again. 467 bytes, text present, 2.2 ms median, 0 mutations. Either flag alone: nothing. Open roots need both too (445 bytes) |
+| G57 (M52) | `getTopLayerElements` empty until the document is pulled | S5 R2 | Held. First call `[]` on F1 and F3 after `DOM.enable`. After a deep `getDocument`: F1 backdrop and `#pop`; F3 backdrop, `#pop`, backdrop, `#dlg` |
+| G58 (M53) | forced pseudo-state is quiet to observers; computed style sees it | S5 R1 | Held. Observer zero on 5 of 5. Content `"REAL HOVER MENU"` in 2.0 ms. A `<style>` insert is 1 mutation |
+| G59 (M54) | WebKit screenshots always write a style pair | S6 R4 | Held for the pair (2 mutations). One difference: S6 shows `caret: 'initial'` alone gives 2 and `animations: 'disabled'` alone gives 6. Claude's M54 gives 6 for the default call. S6 never tested the default (caret hide). So the extra 4 `style` edits on the inputs come from `animations: 'disabled'`, and maybe from the default caret hide. Open |
+| G60 (M55, M27) | `isClickable` reflects listeners | S9 R1 | Held on F1: false for all 9 buttons, true for the summary |
+| G62 | tagged PDF text equals plain; structure tree coarse; AX collapses under a modal, PDF does not | S5 R4 | Held for F3: AX 30 nodes with 3 names; PDF 86 words, 8 structure nodes (5 `/NonStruct`). The F1 tagged against plain tables were not re-run |
+| G63 | trace, dump-dom, LayerTree dead ends | S5 R5 | Part held: canvas layer has no picture, `getLayersForNode` does not exist, glass has no layer. The trace and dump-dom were not re-run |
+| G64 | `contentScript: true` realm; 40×40 grid agrees 99.9% | S6 R3 | Part held: the hit grid agrees 1,598 to 1,600 of 1,600 on all three browsers, 1,600 of 1,600 with a modal. The realm checks (rows 1 to 3) were not re-run |
+| G65 | static copy about 3% off; 0.02% with the button; modal about 90% | S6 R2 | Held for F1 in all three browsers (2.94, 2.48, 3.22%; 0.022, 0.023, 0.022%). The F3 figure was not re-run |
+| G68 (M35, M36) | click channels disagree; blur needed; forced hover 3.4 against 66.7 ms; 1,000 clicks 5 ms | S9 R1, R3, R4, R5 | Part held: forced hover 2.1 ms against 66.7 (so 3.4 was the high end; session 8 says 1.8); in-page 1,000 clicks 5.5 ms; BFS 4 and 11 states; sweep flags `#agree` and the summary. The click-channel table and the keyboard rows were not re-run |
+| G66, G67, G69, G71 | sessions 7, 8, 10, 12 | none | Still Grok-only. Raw reports are in `grok-round3-raw/` |
+| G70 | frameworks | none | Still Grok-only. Session 11 is checked for packages and licences only |
+
+## New rows not yet in the ledger
+
+Claude assigns the ids. Checked unless marked.
 
 | Proposed | Row | Tier | Status |
 |---|---|---|---|
-| P1 | Tagged PDF structure is not an accessibility tree: on F1 57 of 77 structure nodes are `/NonStruct`, no `/ActualText`, no canvas words (S5) | out, page for the print events | Grok-only (F1 table not re-run); F3 8 nodes held |
-| P2 | A modal collapses the AX tree (147 to 30) and the structure tree (77 to 8) but not the PDF word list (86 words) (S5) | out | Held |
-| P3 | `getComputedStyle(el, '::after').content` after a forced hover is a 2 ms probe for hover-generated text; quiet to the page (S5) | copy | Held |
-| P4 | `LayerTree.compositingReasons` names the canvas layer in about 1 ms and the glass has no layer (S5) | out | Held |
-| P5 | Raw Firefox BiDi two-flag `locateNodes` reads closed and open shadow roots; either flag alone does not (S6) | out | Held |
-| P6 | Closed-shadow gap in static copies: 2.5 to 3.2% of pixels on F1 in all three browsers; 0.02% with the button put back (S6) | copy | Held |
-| P7 | A 40×40 hit grid takes 14 to 17 ms on Chromium, Firefox and WebKit, 3 to 16 ms with a modal open. Misses are only the moving square (S6) | iso | Held |
-| P8 | WebKit screenshot writes one `<style>` pair on every path; `animations: 'disabled'` writes 4 `style` attribute edits more; `page.pdf` is Chromium only (S6) | out | Held |
-| P9 | BFS state search needs a blur before each action, or `:focus-within` state hides a control. F1 has 4 states, the extra page 11 (S9) | copy | Held |
-| P10 | A pointer click on a covered, hidden, zero-size, off-screen or `aria-disabled` control often does nothing, while DOM `click()` runs the handler. Click channels disagree (S9 rows 6 to 12) | copy | Grok-only (`probes.mjs` not supplied) |
-| P11 | Framework lenses: React `displayName`, Vue `__vueParentComponent` (dev), Angular `ng` (dev), Svelte `__svelte_meta` (dev), Lit property keys survive; production loses most (S11) | page | Grok-only, not re-run |
-| P12 | Session 7 (desktop): AT-SPI trees for GTK and for Chrome, `xwd` through a cover, the cost curve (S7) | out | Raw, unchecked |
-| P13 | Session 8: dHash of a control box survives a modal dim and a renamed Save; the PDF text layer has 7 of 200 orders (S8) | out | Raw, unchecked |
-| P14 | Session 10: phone CSS and a mobile user-agent are different lenses; `isMobile: true` without a viewport meta lays out at 980 px (S10) | page | Raw, unchecked |
-| P15 | Session 12: a 500 with a JSON array still draws the list; `{"ok":true}` sets `__ready` and draws 0 rows (S12) | copy | Raw, unchecked |
+| N1 | Under a modal: AX tree 147 to 30 nodes, PDF structure tree 77 to 8 nodes, PDF word list unchanged (86 words on F3) (S5) | out | Held for F3 |
+| N2 | `LayerTree.compositingReasons` names the canvas layer in about 1 ms; the glass has no layer; the hit at the glass centre is the button under it (S5) | out | Held |
+| N3 | A 40×40 hit grid costs 14 to 17 ms with the modal closed and 3 to 16 ms open, on Chromium, Firefox and WebKit (S6) | iso | Held |
+| N4 | Forced hover costs 1.8 to 3.4 ms per element in three measurements against 66.7 for a real hover. The real figure is almost all wait time (S9, S8 unverified) | copy | Held |
+| N5 | A BFS with a blur before each action finds 4 states on F1 and 11 on the extra page in 3,899 and 9,116 ms. Without the blur it misses `#confirm` (S9) | copy | Held for the clean run; the no-blur run not re-run |
+| N6 | An unfreeze after virtual time is paused fast-forwards page timers (tick count 16 to 98,331 here) and the observer sees nothing (S5) | out | Held |
+| N7 | Playwright's bundled Firefox 159 and WebKit 27.2 both run headless on Debian 13 once WebKit's missing shared libraries are in a local folder. Build's box could not start either (S6, S9) | n/a | Held (a box fact) |
+| N8 | All 19 packages and licences in session 11 resolve on npm and are MIT, BSD-3-Clause or Apache-2.0 (S11) | n/a | Checked |
+| N9 | Session 10 visited two public pages (the Playwright TodoMVC demo and the Shoelace docs), no logins, nothing aimed at bot protection (S10) | n/a | Raw |
 
 ## Merged cost table
 

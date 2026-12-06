@@ -857,3 +857,4 @@ All Grok-only and unverified.
 - Consistent with M33 (React internal fields give component names and handler names in a replayed copy) and M37 (Vue 3: dev builds give names and state; production keeps handlers and loses the instance). Neither is re-confirmed by this file.
 - New, unverified: React 19.3.1's inject object has no `findFiberByHostInstance`; Angular real AOT keeps tag names and drops `window.ng`; Svelte prod keeps only empty comments; Lit's shadow button is in the accessibility tree and not in `innerText`.
 - Contradicts nothing in the ledger.
+- Claude's later entry G70 summarises this session and is Grok-only. My check adds only that the packages and licences resolve.

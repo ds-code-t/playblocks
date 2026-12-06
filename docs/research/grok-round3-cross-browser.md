@@ -1442,3 +1442,4 @@ Same machine assumptions: fixture on `127.0.0.1:8801`, Playwright 1.64, WebKit E
 - Consistent with M18 (Firefox and WebKit `content({ includeShadow })` leaves out closed roots) and M21 (virtual lists unfold blank on all three).
 - Adds, Grok, rerun: WebKit's screenshot always writes and removes one `<style>`. That is a page-visible write (principle 19). There is no zero-write path in the set tested.
 - Contradicts nothing in the ledger.
+- Claude's later entries: G56 (raw BiDi, with its own re-run M51) and G59 (WebKit style pair, M54) are held by my R1 and R4. G65 (copy about 3% off) is held for F1 by R2. G64 (isolated realm) is held only for the hit grid (R3). On G59: Claude's M54 gives 6 mutations for the default call. In S6, `animations: 'disabled'` alone gives 6 and `caret: 'initial'` alone gives 2. The default call (caret hide) was not in S6's set. Open.

@@ -1078,3 +1078,4 @@ Still open:
 - Consistent with G4 (the top layer must be read each time; the backdrop is not in a snapshot) and G30 (`LayerTree` is weak: the canvas has no picture).
 - Adds, Grok-only: tagged PDF structure is not an accessibility tree (57 of 77 nodes are `/NonStruct`); `forcePseudoState` is quiet for the page but not for a page that reads computed style.
 - Contradicts nothing in the ledger.
+- Claude's later entries (after main moved): G57 (top layer), G58 (forced pseudo-state), G62 (tagged PDF and the modal) and G63 (LayerTree dead ends) are held by my R2, R1, R4 and R5. The trace and `--dump-dom` parts of G63 were not re-run.
