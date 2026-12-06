@@ -70,6 +70,11 @@ export function graftPage(
   return {
     ...desktop,
     html,
+    // The page is a space of its own inside the window (K2): its own units to the window's.
+    frames: [
+      ...(desktop.frames ?? []),
+      { prefix, ref: root.getAttribute(ATTR.id) ?? '', offset: { x: at.x, y: at.y }, scale: at.scale },
+    ],
     sources: [
       ...(desktop.sources ?? []),
       {

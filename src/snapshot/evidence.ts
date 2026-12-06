@@ -5,6 +5,7 @@
 import { ATTR, type Box, type Claim, type Level, type RevealAction } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
 import { baseSource } from './sources.ts';
+import { spaceOfRef, spacesOf } from './spaces.ts';
 
 export interface Evidence {
   ref: string;
@@ -39,6 +40,8 @@ export function evidence(snap: Snapshot, ref: string): Evidence {
   const s = n.src ?? base;
   const fact = (name: string, value: unknown) => facts.push({ fact: name, value, s });
   if (n.box) fact('box', n.box);
+  const space = spaceOfRef(spacesOf(snap.file), ref);
+  if (space.id !== 'root') fact('space', `${space.kind} ${space.id} in ${space.host ?? space.parent}`);
   const a = (k: string) => el.getAttribute(k);
   if (a(ATTR.display) === 'none') fact('display', 'none');
   if (el.closest(`[${ATTR.hidden}]`))
