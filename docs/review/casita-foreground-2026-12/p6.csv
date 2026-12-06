@@ -1,0 +1,21 @@
+pass,case,method,run,tickStart,tickEnd,setup,preFg,idleMs,lockTimeout,callMs,fg,tFgMs,typed,value,totalMs,obstRectChanged,obstIconic,targetRectChanged,obstGuiFlagsAfter,finalFg,note
+p6click,powershell,a,1,2043025000,2043026015,0,WindowsTerminal:72292,391,200000,5,no,-1,NOT_TRIED,,1018,,False,,0x0,WindowsTerminal:72292,
+p6click,powershell,a,2,2043026609,2043027609,0,WindowsTerminal:72292,375,200000,0,no,-1,NOT_TRIED,,1000,,False,,0x0,WindowsTerminal:72292,
+p6click,powershell,a,3,2043028203,2043029203,0,WindowsTerminal:72292,375,200000,0,no,-1,NOT_TRIED,,1004,,False,,0x0,WindowsTerminal:72292,
+p6click,powershell,a,4,2043029796,2043030796,0,WindowsTerminal:72292,375,200000,0,no,-1,NOT_TRIED,,1004,,False,,0x0,WindowsTerminal:72292,
+p6click,powershell,a,5,2043031390,2043032390,0,WindowsTerminal:72292,390,200000,0,no,-1,NOT_TRIED,,1002,,False,,0x0,WindowsTerminal:72292,
+p6click,powershell,a,6,2043032968,2043033984,0,WindowsTerminal:72292,375,200000,0,no,-1,NOT_TRIED,,1005,,False,,0x0,WindowsTerminal:72292,
+p6click,powershell,a,7,2043034562,2043035562,0,WindowsTerminal:72292,375,200000,0,no,-1,NOT_TRIED,,1003,,False,,0x0,WindowsTerminal:72292,
+p6click,powershell,a,8,2043036171,2043037171,0,WindowsTerminal:72292,390,200000,0,no,-1,NOT_TRIED,,1003,,False,,0x0,WindowsTerminal:72292,
+p6click,powershell,a,9,2043037750,2043038765,0,WindowsTerminal:72292,375,200000,0,no,-1,NOT_TRIED,,1006,,False,,0x0,WindowsTerminal:72292,
+p6click,powershell,a,10,2043039343,2043040359,0,WindowsTerminal:72292,375,200000,0,no,-1,NOT_TRIED,,1003,,False,,0x0,WindowsTerminal:72292,
+p6click,powershell,j2,1,2043040937,2043041000,0,WindowsTerminal:72292,375,200000,1,YES,1,OK,q,61,,False,,0x0,Notepad:17572,tgtGui=0x1 focus=RichEditD2DPT menuOwner=0;
+p6click,powershell,j2,2,2043041609,2043041625,0,WindowsTerminal:72292,375,200000,0,YES,6,OK,q,14,,False,,0x0,Notepad:17572,tgtGui=0x1 focus=RichEditD2DPT menuOwner=0;
+p6click,powershell,j2,3,2043042218,2043042250,0,WindowsTerminal:72292,359,200000,0,YES,7,OK,q,24,,False,,0x0,Notepad:17572,tgtGui=0x1 focus=RichEditD2DPT menuOwner=0;
+p6click,powershell,j2,4,2043042859,2043042906,0,WindowsTerminal:72292,375,200000,0,YES,20,OK,q,37,,False,,0x0,Notepad:17572,tgtGui=0x1 focus=RichEditD2DPT menuOwner=0;
+p6click,powershell,j2,5,2043043515,2043043578,0,WindowsTerminal:72292,375,200000,0,YES,20,OK,q,51,,False,,0x0,Notepad:17572,tgtGui=0x1 focus=RichEditD2DPT menuOwner=0;
+p6click,powershell,j2,6,2043044171,2043044234,0,WindowsTerminal:72292,375,200000,0,YES,20,OK,q,52,,False,,0x0,Notepad:17572,tgtGui=0x1 focus=RichEditD2DPT menuOwner=0;
+p6click,powershell,j2,7,2043044828,2043044843,0,WindowsTerminal:72292,375,200000,0,YES,7,OK,q,24,,False,,0x0,Notepad:17572,tgtGui=0x1 focus=RichEditD2DPT menuOwner=0;
+p6click,powershell,j2,8,2043045468,2043045515,0,WindowsTerminal:72292,390,200000,0,YES,20,OK,q,52,,False,,0x0,Notepad:17572,tgtGui=0x1 focus=RichEditD2DPT menuOwner=0;
+p6click,powershell,j2,9,2043046140,2043046171,0,WindowsTerminal:72292,390,200000,0,YES,6,OK,q,38,,False,,0x0,Notepad:17572,tgtGui=0x1 focus=RichEditD2DPT menuOwner=0;
+p6click,powershell,j2,10,2043046765,2043046796,0,WindowsTerminal:72292,359,200000,0,YES,8,OK,q,25,,False,,0x0,Notepad:17572,tgtGui=0x1 focus=RichEditD2DPT menuOwner=0;

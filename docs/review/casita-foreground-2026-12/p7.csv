@@ -1,0 +1,21 @@
+pass,case,method,run,tickStart,tickEnd,setup,preFg,idleMs,lockTimeout,callMs,fg,tFgMs,typed,value,totalMs,obstRectChanged,obstIconic,targetRectChanged,obstGuiFlagsAfter,finalFg,note
+p7lock,settings,k0,1,2043047390,2043048406,0,ApplicationFrameHost:40012,328,200000,5,no,-1,NOT_TRIED,,1014,,False,,0x0,ApplicationFrameHost:40012,lock 200000->0->200000;
+p7lock,settings,k0,2,2043048937,2043049937,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1002,,False,,0x0,ApplicationFrameHost:40012,lock 200000->0->200000;
+p7lock,settings,k0,3,2043050484,2043051484,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1006,,False,,0x0,ApplicationFrameHost:40012,lock 200000->0->200000;
+p7lock,settings,k0,4,2043052031,2043053031,0,ApplicationFrameHost:40012,344,200000,0,no,-1,NOT_TRIED,,1001,,False,,0x0,ApplicationFrameHost:40012,lock 200000->0->200000;
+p7lock,settings,k0,5,2043053562,2043054578,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1015,,False,,0x0,ApplicationFrameHost:40012,lock 200000->0->200000;
+p7lock,settings,k0,6,2043055109,2043056109,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1007,,False,,0x0,ApplicationFrameHost:40012,lock 200000->0->200000;
+p7lock,settings,k0,7,2043056640,2043057656,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1014,,False,,0x0,ApplicationFrameHost:40012,lock 200000->0->200000;
+p7lock,settings,k0,8,2043058187,2043059203,0,ApplicationFrameHost:40012,312,200000,0,no,-1,NOT_TRIED,,1008,,False,,0x0,ApplicationFrameHost:40012,lock 200000->0->200000;
+p7lock,settings,k0,9,2043059750,2043060765,0,ApplicationFrameHost:40012,344,200000,0,no,-1,NOT_TRIED,,1015,,False,,0x0,ApplicationFrameHost:40012,lock 200000->0->200000;
+p7lock,settings,k0,10,2043061296,2043062296,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1005,,False,,0x0,ApplicationFrameHost:40012,lock 200000->0->200000;
+p7lock,paint,k0,1,2043062859,2043063859,0,mspaint:12528,344,200000,0,no,-1,NOT_TRIED,,1004,,False,,0x0,mspaint:12528,lock 200000->0->200000;
+p7lock,paint,k0,2,2043064406,2043065406,0,mspaint:12528,328,200000,0,no,-1,NOT_TRIED,,1000,,False,,0x0,mspaint:12528,lock 200000->0->200000;
+p7lock,paint,k0,3,2043065937,2043066937,0,mspaint:12528,328,200000,0,no,-1,NOT_TRIED,,1009,,False,,0x0,mspaint:12528,lock 200000->0->200000;
+p7lock,paint,k0,4,2043067484,2043068484,0,mspaint:12528,328,200000,0,no,-1,NOT_TRIED,,1005,,False,,0x0,mspaint:12528,lock 200000->0->200000;
+p7lock,paint,k0,5,2043069031,2043070031,0,mspaint:12528,328,200000,0,no,-1,NOT_TRIED,,1001,,False,,0x0,mspaint:12528,lock 200000->0->200000;
+p7lock,paint,k0,6,2043070562,2043071578,0,mspaint:12528,328,200000,0,no,-1,NOT_TRIED,,1006,,False,,0x0,mspaint:12528,lock 200000->0->200000;
+p7lock,paint,k0,7,2043072093,2043073109,0,mspaint:12528,312,200000,0,no,-1,NOT_TRIED,,1005,,False,,0x0,mspaint:12528,lock 200000->0->200000;
+p7lock,paint,k0,8,2043073625,2043074640,0,mspaint:12528,313,200000,0,no,-1,NOT_TRIED,,1015,,False,,0x0,mspaint:12528,lock 200000->0->200000;
+p7lock,paint,k0,9,2043075156,2043076171,0,mspaint:12528,328,200000,0,no,-1,NOT_TRIED,,1005,,False,,0x0,mspaint:12528,lock 200000->0->200000;
+p7lock,paint,k0,10,2043076703,2043077718,0,mspaint:12528,328,200000,0,no,-1,NOT_TRIED,,1007,,False,,0x0,mspaint:12528,lock 200000->0->200000;

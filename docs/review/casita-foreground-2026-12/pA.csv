@@ -1,0 +1,121 @@
+pass,case,method,run,tickStart,tickEnd,setup,preFg,idleMs,lockTimeout,callMs,fg,tFgMs,typed,value,totalMs,obstRectChanged,obstIconic,targetRectChanged,obstGuiFlagsAfter,finalFg,note
+pA,settings,c2,1,2044116578,2044117593,0,ApplicationFrameHost:40012,313,200000,5,no,-1,NOT_TRIED,,1016,,False,,0x0,ApplicationFrameHost:40012,attached=False;
+pA,settings,c2,2,2044118140,2044119140,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1005,,False,,0x0,ApplicationFrameHost:40012,attached=False;
+pA,settings,c2,3,2044119656,2044120671,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1015,,False,,0x0,ApplicationFrameHost:40012,attached=False;
+pA,settings,c2,4,2044121203,2044122218,0,ApplicationFrameHost:40012,313,200000,0,no,-1,NOT_TRIED,,1004,,False,,0x0,ApplicationFrameHost:40012,attached=False;
+pA,settings,c2,5,2044122734,2044123750,0,ApplicationFrameHost:40012,313,200000,0,no,-1,NOT_TRIED,,1005,,False,,0x0,ApplicationFrameHost:40012,attached=False;
+pA,settings,c2,6,2044124265,2044125281,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1014,,False,,0x0,ApplicationFrameHost:40012,attached=False;
+pA,settings,c2,7,2044125828,2044126843,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1012,,False,,0x0,ApplicationFrameHost:40012,attached=False;
+pA,settings,c2,8,2044127359,2044128359,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1000,,False,,0x0,ApplicationFrameHost:40012,attached=False;
+pA,settings,c2,9,2044128906,2044129906,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1002,,False,,0x0,ApplicationFrameHost:40012,attached=False;
+pA,settings,c2,10,2044130437,2044131453,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1004,,False,,0x0,ApplicationFrameHost:40012,attached=False;
+pA,settings,c3,1,2044131984,2044133000,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1004,,False,,0x0,ApplicationFrameHost:40012,
+pA,settings,c3,2,2044133515,2044134515,0,ApplicationFrameHost:40012,312,200000,0,no,-1,NOT_TRIED,,1003,,False,,0x0,ApplicationFrameHost:40012,
+pA,settings,c3,3,2044135062,2044136062,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1003,,False,,0x0,ApplicationFrameHost:40012,
+pA,settings,c3,4,2044136593,2044137609,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1001,,False,,0x0,ApplicationFrameHost:40012,
+pA,settings,c3,5,2044138125,2044139125,0,ApplicationFrameHost:40012,313,200000,0,no,-1,NOT_TRIED,,1001,,False,,0x0,ApplicationFrameHost:40012,
+pA,settings,c3,6,2044139671,2044140671,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1007,,False,,0x0,ApplicationFrameHost:40012,
+pA,settings,c3,7,2044141203,2044142203,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1005,,False,,0x0,ApplicationFrameHost:40012,
+pA,settings,c3,8,2044142734,2044143750,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1005,,False,,0x0,ApplicationFrameHost:40012,
+pA,settings,c3,9,2044144281,2044145281,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1004,,False,,0x0,ApplicationFrameHost:40012,
+pA,settings,c3,10,2044145812,2044146812,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1006,,False,,0x0,ApplicationFrameHost:40012,
+pA,explorer,c2,1,2044147343,2044147406,0,explorer:51972,328,200000,8,YES,8,OK,q,66,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,explorer,c2,2,2044147937,2044147968,0,explorer:51972,328,200000,5,YES,5,OK,q,28,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,explorer,c2,3,2044148500,2044148531,0,explorer:51972,329,200000,4,YES,4,OK,q,25,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,explorer,c2,4,2044149062,2044149093,0,explorer:51972,328,200000,5,YES,5,OK,q,30,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,explorer,c2,5,2044149625,2044149656,0,explorer:51972,329,200000,5,YES,5,OK,q,27,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,explorer,c2,6,2044150187,2044150218,0,explorer:51972,328,200000,6,YES,6,OK,q,29,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,explorer,c2,7,2044150750,2044150781,0,explorer:51972,329,200000,5,YES,5,OK,q,29,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,explorer,c2,8,2044151312,2044151328,0,explorer:51972,344,200000,6,YES,6,OK,q,28,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,explorer,c2,9,2044151875,2044151906,0,explorer:51972,329,200000,5,YES,5,OK,q,27,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,explorer,c2,10,2044152453,2044152468,0,explorer:51972,344,200000,8,YES,8,OK,q,25,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,explorer,c3,1,2044153015,2044153031,0,explorer:51972,328,200000,0,YES,7,OK,q,14,,False,,0x0,Notepad:17572,tgtGui=0x1 focus=RichEditD2DPT menuOwner=0;
+pA,explorer,c3,2,2044153562,2044154562,0,explorer:51972,344,200000,0,no,-1,NOT_TRIED,,1000,,False,,0x0,explorer:51972,
+pA,explorer,c3,3,2044155093,2044156109,0,explorer:51972,312,200000,0,no,-1,NOT_TRIED,,1006,,False,,0x0,explorer:51972,
+pA,explorer,c3,4,2044156640,2044157656,0,explorer:51972,328,200000,0,no,-1,NOT_TRIED,,1012,,False,,0x0,explorer:51972,
+pA,explorer,c3,5,2044158187,2044159187,0,explorer:51972,328,200000,0,no,-1,NOT_TRIED,,1001,,False,,0x0,explorer:51972,
+pA,explorer,c3,6,2044159703,2044160718,0,explorer:51972,313,200000,0,no,-1,NOT_TRIED,,1002,,False,,0x0,explorer:51972,
+pA,explorer,c3,7,2044161234,2044162234,0,explorer:51972,313,200000,0,no,-1,NOT_TRIED,,1005,,False,,0x0,explorer:51972,
+pA,explorer,c3,8,2044162781,2044163781,0,explorer:51972,344,200000,0,no,-1,NOT_TRIED,,1011,,False,,0x0,explorer:51972,
+pA,explorer,c3,9,2044164312,2044165312,0,explorer:51972,328,200000,0,no,-1,NOT_TRIED,,1004,,False,,0x0,explorer:51972,
+pA,explorer,c3,10,2044165843,2044166859,0,explorer:51972,328,200000,0,no,-1,NOT_TRIED,,1007,,False,,0x0,explorer:51972,
+pA,calculator,c2,1,2044167375,2044168390,0,ApplicationFrameHost:40012,313,200000,0,no,-1,NOT_TRIED,,1003,,False,,0x0,ApplicationFrameHost:40012,attached=False;
+pA,calculator,c2,2,2044168906,2044169906,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1002,,False,,0x0,ApplicationFrameHost:40012,attached=False;
+pA,calculator,c2,3,2044170453,2044171453,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1004,,False,,0x0,ApplicationFrameHost:40012,attached=False;
+pA,calculator,c2,4,2044171984,2044173000,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1010,,False,,0x0,ApplicationFrameHost:40012,attached=False;
+pA,calculator,c2,5,2044173531,2044174546,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1005,,False,,0x0,ApplicationFrameHost:40012,attached=False;
+pA,calculator,c2,6,2044175078,2044176093,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1006,,False,,0x0,ApplicationFrameHost:40012,attached=False;
+pA,calculator,c2,7,2044176625,2044177625,0,ApplicationFrameHost:40012,329,200000,0,no,-1,NOT_TRIED,,1006,,False,,0x0,ApplicationFrameHost:40012,attached=False;
+pA,calculator,c2,8,2044178171,2044179171,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1004,,False,,0x0,ApplicationFrameHost:40012,attached=False;
+pA,calculator,c2,9,2044179718,2044180718,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1002,,False,,0x0,ApplicationFrameHost:40012,attached=False;
+pA,calculator,c2,10,2044181250,2044182265,0,ApplicationFrameHost:40012,329,200000,0,no,-1,NOT_TRIED,,1002,,False,,0x0,ApplicationFrameHost:40012,attached=False;
+pA,calculator,c3,1,2044182781,2044183796,0,ApplicationFrameHost:40012,313,200000,0,no,-1,NOT_TRIED,,1002,,False,,0x0,ApplicationFrameHost:40012,
+pA,calculator,c3,2,2044184328,2044185328,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1005,,False,,0x0,ApplicationFrameHost:40012,
+pA,calculator,c3,3,2044185859,2044186859,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1005,,False,,0x0,ApplicationFrameHost:40012,
+pA,calculator,c3,4,2044187406,2044188406,0,ApplicationFrameHost:40012,344,200000,0,no,-1,NOT_TRIED,,1006,,False,,0x0,ApplicationFrameHost:40012,
+pA,calculator,c3,5,2044188953,2044189953,0,ApplicationFrameHost:40012,344,200000,0,no,-1,NOT_TRIED,,1004,,False,,0x0,ApplicationFrameHost:40012,
+pA,calculator,c3,6,2044190500,2044191500,0,ApplicationFrameHost:40012,344,200000,0,no,-1,NOT_TRIED,,1001,,False,,0x0,ApplicationFrameHost:40012,
+pA,calculator,c3,7,2044192015,2044193015,0,ApplicationFrameHost:40012,312,200000,0,no,-1,NOT_TRIED,,1006,,False,,0x0,ApplicationFrameHost:40012,
+pA,calculator,c3,8,2044193546,2044194562,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1012,,False,,0x0,ApplicationFrameHost:40012,
+pA,calculator,c3,9,2044195093,2044196109,0,ApplicationFrameHost:40012,328,200000,0,no,-1,NOT_TRIED,,1006,,False,,0x0,ApplicationFrameHost:40012,
+pA,calculator,c3,10,2044196625,2044197640,0,ApplicationFrameHost:40012,313,200000,0,no,-1,NOT_TRIED,,1010,,False,,0x0,ApplicationFrameHost:40012,
+pA,paint,c2,1,2044198171,2044198203,0,mspaint:12528,328,200000,7,YES,7,OK,q,24,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,paint,c2,2,2044198734,2044198765,0,mspaint:12528,344,200000,6,YES,6,OK,q,37,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,paint,c2,3,2044199312,2044199343,0,mspaint:12528,359,200000,10,YES,10,OK,q,38,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,paint,c2,4,2044199890,2044199906,0,mspaint:12528,344,200000,5,YES,5,OK,q,28,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,paint,c2,5,2044200453,2044200484,0,mspaint:12528,344,200000,9,YES,9,OK,q,38,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,paint,c2,6,2044201015,2044201046,0,mspaint:12528,328,200000,6,YES,6,OK,q,25,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,paint,c2,7,2044201578,2044201609,0,mspaint:12528,344,200000,6,YES,6,OK,q,40,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,paint,c2,8,2044202125,2044202171,0,mspaint:12528,313,200000,6,YES,6,OK,q,38,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,paint,c2,9,2044202703,2044202734,0,mspaint:12528,328,200000,7,YES,7,OK,q,38,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,paint,c2,10,2044203281,2044203312,0,mspaint:12528,344,200000,7,YES,7,OK,q,40,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,paint,c3,1,2044203843,2044203859,0,mspaint:12528,343,200000,0,YES,7,OK,q,25,,False,,0x0,Notepad:17572,tgtGui=0x1 focus=RichEditD2DPT menuOwner=0;
+pA,paint,c3,2,2044204390,2044205406,0,mspaint:12528,328,200000,0,no,-1,NOT_TRIED,,1004,,False,,0x0,mspaint:12528,
+pA,paint,c3,3,2044205937,2044206953,0,mspaint:12528,328,200000,0,no,-1,NOT_TRIED,,1008,,False,,0x0,mspaint:12528,
+pA,paint,c3,4,2044207484,2044208500,0,mspaint:12528,328,200000,0,no,-1,NOT_TRIED,,1005,,False,,0x0,mspaint:12528,
+pA,paint,c3,5,2044209031,2044210031,0,mspaint:12528,328,200000,0,no,-1,NOT_TRIED,,1002,,False,,0x0,mspaint:12528,
+pA,paint,c3,6,2044210578,2044211578,0,mspaint:12528,328,200000,0,no,-1,NOT_TRIED,,1002,,False,,0x0,mspaint:12528,
+pA,paint,c3,7,2044212109,2044213125,0,mspaint:12528,328,200000,0,no,-1,NOT_TRIED,,1004,,False,,0x0,mspaint:12528,
+pA,paint,c3,8,2044213640,2044214656,0,mspaint:12528,328,200000,0,no,-1,NOT_TRIED,,1015,,False,,0x0,mspaint:12528,
+pA,paint,c3,9,2044215187,2044216187,0,mspaint:12528,312,200000,0,no,-1,NOT_TRIED,,1004,,False,,0x0,mspaint:12528,
+pA,paint,c3,10,2044216734,2044217734,0,mspaint:12528,344,200000,0,no,-1,NOT_TRIED,,1005,,False,,0x0,mspaint:12528,
+pA,edge,c2,1,2044218296,2044218312,0,msedge:48724,343,200000,7,YES,7,OK,q,25,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,edge,c2,2,2044218843,2044218875,0,msedge:48724,343,200000,7,YES,7,OK,q,26,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,edge,c2,3,2044219390,2044219421,0,msedge:48724,328,200000,8,YES,8,OK,q,27,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,edge,c2,4,2044219953,2044219968,0,msedge:48724,328,200000,6,YES,6,OK,q,25,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,edge,c2,5,2044220515,2044220546,0,msedge:48724,344,200000,7,YES,7,OK,q,38,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,edge,c2,6,2044221093,2044221125,0,msedge:48724,343,200000,8,YES,8,OK,q,37,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,edge,c2,7,2044221656,2044221687,0,msedge:48724,328,200000,7,YES,7,OK,q,29,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,edge,c2,8,2044222218,2044222250,0,msedge:48724,328,200000,8,YES,8,OK,q,28,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,edge,c2,9,2044222781,2044222828,0,msedge:48724,328,200000,8,YES,8,OK,q,37,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,edge,c2,10,2044223359,2044223390,0,msedge:48724,328,200000,6,YES,6,OK,q,28,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,edge,c3,1,2044223937,2044223984,0,msedge:48724,344,200000,1,YES,18,OK,q,51,,False,,0x0,Notepad:17572,tgtGui=0x1 focus=RichEditD2DPT menuOwner=0;
+pA,edge,c3,2,2044224515,2044225531,0,msedge:48724,328,200000,0,no,-1,NOT_TRIED,,1008,,False,,0x0,msedge:48724,
+pA,edge,c3,3,2044226046,2044227062,0,msedge:48724,312,200000,0,no,-1,NOT_TRIED,,1008,,False,,0x0,msedge:48724,
+pA,edge,c3,4,2044227609,2044228609,0,msedge:48724,344,200000,0,no,-1,NOT_TRIED,,1001,,False,,0x0,msedge:48724,
+pA,edge,c3,5,2044229140,2044230156,0,msedge:48724,328,200000,0,no,-1,NOT_TRIED,,1010,,False,,0x0,msedge:48724,
+pA,edge,c3,6,2044230671,2044231687,0,msedge:48724,312,200000,0,no,-1,NOT_TRIED,,1004,,False,,0x0,msedge:48724,
+pA,edge,c3,7,2044232218,2044233250,0,msedge:48724,328,200000,0,no,-1,NOT_TRIED,,1016,,False,,0x0,msedge:48724,
+pA,edge,c3,8,2044233781,2044234781,0,msedge:48724,328,200000,0,no,-1,NOT_TRIED,,1003,,False,,0x0,msedge:48724,
+pA,edge,c3,9,2044235328,2044236328,0,msedge:48724,344,200000,0,no,-1,NOT_TRIED,,1002,,False,,0x0,msedge:48724,
+pA,edge,c3,10,2044236859,2044237875,0,msedge:48724,328,200000,0,no,-1,NOT_TRIED,,1007,,False,,0x0,msedge:48724,
+pA,powershell,c2,1,2044238406,2044238421,0,WindowsTerminal:72292,328,200000,7,YES,7,OK,q,23,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,powershell,c2,2,2044238968,2044238984,0,WindowsTerminal:72292,343,200000,8,YES,8,OK,q,25,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,powershell,c2,3,2044239531,2044239546,0,WindowsTerminal:72292,328,200000,7,YES,7,OK,q,26,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,powershell,c2,4,2044240078,2044240093,0,WindowsTerminal:72292,328,200000,8,YES,8,OK,q,26,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,powershell,c2,5,2044240625,2044240656,0,WindowsTerminal:72292,329,200000,7,YES,7,OK,q,38,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,powershell,c2,6,2044241203,2044241234,0,WindowsTerminal:72292,344,200000,7,YES,7,OK,q,37,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,powershell,c2,7,2044241781,2044241828,0,WindowsTerminal:72292,344,200000,9,YES,9,OK,q,38,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,powershell,c2,8,2044242359,2044242406,0,WindowsTerminal:72292,328,200000,10,YES,10,OK,q,39,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,powershell,c2,9,2044242921,2044242937,0,WindowsTerminal:72292,328,200000,6,YES,6,OK,q,26,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,powershell,c2,10,2044243468,2044243500,0,WindowsTerminal:72292,328,200000,7,YES,7,OK,q,25,,False,,0x0,Notepad:17572,attached=True;tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+pA,powershell,c3,1,2044244031,2044244078,0,WindowsTerminal:72292,328,200000,0,YES,7,OK,q,38,,False,,0x0,Notepad:17572,tgtGui=0x1 focus=RichEditD2DPT menuOwner=0;
+pA,powershell,c3,2,2044244609,2044245625,0,WindowsTerminal:72292,328,200000,0,no,-1,NOT_TRIED,,1006,,False,,0x0,WindowsTerminal:72292,
+pA,powershell,c3,3,2044246156,2044247156,0,WindowsTerminal:72292,328,200000,0,no,-1,NOT_TRIED,,1005,,False,,0x0,WindowsTerminal:72292,
+pA,powershell,c3,4,2044247703,2044248703,0,WindowsTerminal:72292,344,200000,0,no,-1,NOT_TRIED,,1001,,False,,0x0,WindowsTerminal:72292,
+pA,powershell,c3,5,2044249250,2044250250,0,WindowsTerminal:72292,344,200000,0,no,-1,NOT_TRIED,,1004,,False,,0x0,WindowsTerminal:72292,
+pA,powershell,c3,6,2044250781,2044251796,0,WindowsTerminal:72292,328,200000,0,no,-1,NOT_TRIED,,1005,,False,,0x0,WindowsTerminal:72292,
+pA,powershell,c3,7,2044252328,2044253328,0,WindowsTerminal:72292,328,200000,0,no,-1,NOT_TRIED,,1004,,False,,0x0,WindowsTerminal:72292,
+pA,powershell,c3,8,2044253859,2044254875,0,WindowsTerminal:72292,328,200000,0,no,-1,NOT_TRIED,,1004,,False,,0x0,WindowsTerminal:72292,
+pA,powershell,c3,9,2044255406,2044256406,0,WindowsTerminal:72292,328,200000,0,no,-1,NOT_TRIED,,1000,,False,,0x0,WindowsTerminal:72292,
+pA,powershell,c3,10,2044256953,2044257953,0,WindowsTerminal:72292,344,200000,0,no,-1,NOT_TRIED,,1001,,False,,0x0,WindowsTerminal:72292,

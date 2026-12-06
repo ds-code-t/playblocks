@@ -1,0 +1,13 @@
+pass,case,method,run,tickStart,tickEnd,setup,preFg,idleMs,lockTimeout,callMs,fg,tFgMs,typed,value,totalMs,obstRectChanged,obstIconic,targetRectChanged,obstGuiFlagsAfter,finalFg,note
+p8idle,settings,a,1,2043117578,2043118578,0,ApplicationFrameHost:40012,30032,200000,5,no,-1,NOT_TRIED,,1013,,False,,0x0,ApplicationFrameHost:40012,
+p8idle,settings,j2,1,2043148828,2043148890,0,ApplicationFrameHost:40012,30032,200000,1,YES,1,OK,q,60,,False,,0x0,Notepad:17572,tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+p8idle,explorer,a,1,2043179125,2043180125,0,explorer:51972,30032,200000,0,no,-1,NOT_TRIED,,1004,,False,,0x0,explorer:51972,
+p8idle,explorer,j2,1,2043210359,2043210390,0,explorer:51972,30016,200000,0,YES,0,OK,q,26,,False,,0x0,Notepad:17572,tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+p8idle,calculator,a,1,2043240625,2043241640,0,ApplicationFrameHost:40012,30032,200000,0,no,-1,NOT_TRIED,,1007,,False,,0x0,ApplicationFrameHost:40012,
+p8idle,calculator,j2,1,2043271859,2043271890,0,ApplicationFrameHost:40012,30016,200000,0,YES,0,OK,q,28,,False,,0x0,Notepad:17572,tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+p8idle,paint,a,1,2043302125,2043303140,0,mspaint:12528,30032,200000,0,no,-1,NOT_TRIED,,1002,,False,,0x0,mspaint:12528,
+p8idle,paint,j2,1,2043333359,2043333390,0,mspaint:12528,30016,200000,0,YES,0,OK,q,27,,False,,0x0,Notepad:17572,tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+p8idle,edge,a,1,2043363625,2043364625,0,msedge:48724,30032,200000,0,no,-1,NOT_TRIED,,1008,,False,,0x0,msedge:48724,
+p8idle,edge,j2,1,2043394875,2043394890,0,msedge:48724,30032,200000,1,YES,1,OK,q,23,,False,,0x0,Notepad:17572,tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;
+p8idle,powershell,a,1,2043425125,2043426140,0,WindowsTerminal:72292,30032,200000,0,no,-1,NOT_TRIED,,1007,,False,,0x0,WindowsTerminal:72292,
+p8idle,powershell,j2,1,2043456359,2043456390,0,WindowsTerminal:72292,30016,200000,0,YES,0,OK,q,22,,False,,0x0,Notepad:17572,tgtGui=0x0 focus=RichEditD2DPT menuOwner=0;

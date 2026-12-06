@@ -1,0 +1,14 @@
+pass,case,method,run,tickStart,tickEnd,setup,preFg,idleMs,lockTimeout,callMs,fg,tFgMs,typed,value,totalMs,obstRectChanged,obstIconic,targetRectChanged,obstGuiFlagsAfter,finalFg,note
+p4a,powershell,h,1,2042955984,2042957046,0,WindowsTerminal:72292,328,200000,49,YES,49,FAIL,,1064,,False,,0x0,Notepad:17572,tgtGui=0x0 focus= menuOwner=0;
+p4a,powershell,h,2,2042957562,2042958593,0,WindowsTerminal:72292,312,200000,3,YES,3,FAIL,,1020,,False,,0x0,Notepad:17572,tgtGui=0x0 focus= menuOwner=0;
+p4a,powershell,h,3,2042959109,2042960125,0,WindowsTerminal:72292,313,200000,2,YES,2,FAIL,,1018,,False,,0x0,Notepad:17572,tgtGui=0x0 focus= menuOwner=0;
+p4b,settings,d,1,2042960734,2042961750,0,ApplicationFrameHost:40012,344,200000,6,YES,6,FAIL,,1019,,False,,0x0,Notepad:17572,tgtGui=0x0 focus= menuOwner=0;
+p4b,settings,d,2,2042962281,2042963312,0,ApplicationFrameHost:40012,328,200000,1,YES,8,FAIL,,1020,,False,,0x0,Notepad:17572,tgtGui=0x0 focus=InputSiteWindowClass menuOwner=0;
+p4b,settings,d,3,2042963843,2042964859,0,ApplicationFrameHost:40012,343,200000,1,YES,8,FAIL,,1020,,False,,0x0,Notepad:17572,tgtGui=0x0 focus=InputSiteWindowClass menuOwner=0;
+p4b,settings,d,4,2042965406,2042966421,0,ApplicationFrameHost:40012,328,200000,1,YES,7,FAIL,,1021,,False,,0x0,Notepad:17572,tgtGui=0x0 focus=InputSiteWindowClass menuOwner=0;
+p4b,settings,d,5,2042966984,2042968000,0,ApplicationFrameHost:40012,359,200000,1,YES,7,FAIL,,1023,,False,,0x0,Notepad:17572,tgtGui=0x0 focus=InputSiteWindowClass menuOwner=0;
+p4b,settings,d,6,2042968531,2042969546,0,ApplicationFrameHost:40012,313,200000,1,YES,9,FAIL,,1014,,False,,0x0,Notepad:17572,tgtGui=0x0 focus=InputSiteWindowClass menuOwner=0;
+p4b,settings,d,7,2042970093,2042971125,0,ApplicationFrameHost:40012,343,200000,1,YES,21,FAIL,,1025,,False,,0x0,Notepad:17572,tgtGui=0x0 focus=InputSiteWindowClass menuOwner=0;
+p4b,settings,d,8,2042971656,2042972687,0,ApplicationFrameHost:40012,328,200000,1,YES,9,FAIL,,1024,,False,,0x0,Notepad:17572,tgtGui=0x0 focus=InputSiteWindowClass menuOwner=0;
+p4b,settings,d,9,2042973234,2042974265,0,ApplicationFrameHost:40012,344,200000,1,YES,19,FAIL,,1031,,False,,0x0,Notepad:17572,tgtGui=0x0 focus=InputSiteWindowClass menuOwner=0;
+p4b,settings,d,10,2042974796,2042975812,0,ApplicationFrameHost:40012,328,200000,1,YES,8,FAIL,,1011,,False,,0x0,Notepad:17572,tgtGui=0x0 focus=InputSiteWindowClass menuOwner=0;
