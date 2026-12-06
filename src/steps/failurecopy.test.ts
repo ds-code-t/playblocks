@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import { failureCopyOf } from './failurecopy.ts';
 import { SETTINGS_DEFAULTS } from './settings.ts';
 
-test('failureCopy: on by default with a 3 s budget; off; or a budget and a cut (G38)', () => {
-  assert.equal(SETTINGS_DEFAULTS.failureCopy, 'on');
+test('failureDiagnosis: on by default with a 3 s budget; off; or a budget and a cut (G38)', () => {
+  assert.equal(SETTINGS_DEFAULTS.failureDiagnosis, 'on');
   assert.deepEqual(failureCopyOf('on'), { on: true, budgetMs: 3000, cut: 500 });
   assert.deepEqual(failureCopyOf('off'), { on: false, budgetMs: 0, cut: 0 });
   assert.deepEqual(failureCopyOf({ budgetMs: 800 }), { on: true, budgetMs: 800, cut: 500 });
@@ -21,4 +21,11 @@ test('visibility and reveal: settings with defaults, set one part at a time', as
   assert.equal(REVEAL_DEFAULTS.expand, false);
   assert.throws(() => checkSettings({ visibility: { opacity: 'low' } }, 'a test'), /visibility.opacity/);
   assert.throws(() => checkSettings({ reveal: { teleport: true } }, 'a test'), /reveal.teleport/);
+});
+
+test('the old name failureCopy still works and is read as failureDiagnosis', async () => {
+  const { checkSettings, settingsWithSources } = await import('./settings.ts');
+  assert.deepEqual(checkSettings({ failureCopy: 'off' }, 'a test'), { failureCopy: 'off' });
+  assert.throws(() => checkSettings({ failureDiagnosis: 'maybe' }, 'a test'), /on, off or/);
+  assert.equal(typeof settingsWithSources, 'function');
 });

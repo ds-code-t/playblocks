@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- Health checks: setting `health` (built in: network, browsers, versions, machines; or a project's own `url`, `call` or `step`), warn or stop, at the run's start, after the launch settings, and at its end with a run summary ("1 failure, 1 passed; likely cause: account service failed at 10:42"); on a test, flow or step, before its first step.
+- Launch names (`launchName`) on the launch, every record, the ledger and the dashboard; the launch records its initiator and each record its machine; search `name:`, `initiator:`, `machine:`.
+- The ledger: `record "..." in the ledger as "..."`, `ensure the ledger has "..." in the last "1h"`, a flow's `ledger: 'key'`; shared through publishing; crash-safe (a dead run is closed and published by the next one, marked interrupted).
+- Retention per store in `pb_settings/retention.json` on main; the dashboard's admin page and `playblocks admin request|apply|retention`, with a workflow template; the local and published dashboards carry a coloured strip; publishing to a public repository warns.
+- The proxy map has `system` (Windows Internet Options with its automatic proxy script, then WinHTTP) and `environment` (the standard variables).
+- `failureDiagnosis` is the new name of `failureCopy` (still read).
 - Finding an element again scores every candidate and takes one only with a clear winner (the only exact match wins outright; duplicate and generated ids are no clue); with no clear winner the step stops and names both. Used by "every", the held element on big pages and the snapshot's replay.
 - The browser snapshot reads DevTools' DOMSnapshot on ordinary pages, from outside the page, and the walker on huge ones (recipe parts `base` and `huge`). The visibility torture page is 74 of 74 on both.
 - A Pega-style and improper-UI torture page (`scripts/fixtures/pega/`, `node scripts/pega-torture.ts`): 10 of 10.

@@ -84,6 +84,7 @@ export const PREFIX_OWNER: Record<string, string> = {
   page: 'agent',
   mcp: 'mcp',
   dashboard: 'dashboard',
+  admin: 'dashboard',
   xref: 'dashboard',
   entities: 'dashboard',
   overlap: 'dashboard',

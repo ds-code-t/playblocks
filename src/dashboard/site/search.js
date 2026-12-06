@@ -15,6 +15,8 @@
  *   error    error text contains;  scope: where the error was (test, step, ...)
  *   log      a log message contains
  *   launch   the launch id, or its start;  commit: the Git commit, or its start
+ *   name     the launch name contains;  initiator: the computer or user that started the run
+ *   machine  the machine the test ran on
  *   run      the run id contains
  *   version  a tool or app version: 1.56, playwright=1.56, node=24, playblocks=0.0.0, Portal=2.4
  *   since    30m, 6h, 2d, 1w;  from, to: dates
@@ -33,6 +35,9 @@
     scope: 'scope',
     log: 'log',
     launch: 'launch',
+    name: 'name',
+    initiator: 'initiator',
+    machine: 'machine',
     commit: 'commit',
     run: 'run',
     version: 'version',
@@ -99,6 +104,12 @@
         return ['r.id IN (SELECT run FROM logs WHERE msg LIKE ?' + E + ')', [like(v)]];
       case 'launch':
         return ['r.launch LIKE ?' + E, [prefix(v)]];
+      case 'name':
+        return ['r.launch IN (SELECT id FROM launches WHERE name LIKE ?' + E + ')', [like(v)]];
+      case 'initiator':
+        return ['r.launch IN (SELECT id FROM launches WHERE initiator = ? OR user = ?)', [v, v]];
+      case 'machine':
+        return ['r.machine = ?', [v]];
       case 'commit':
         return ['r.launch IN (SELECT id FROM launches WHERE commit_sha LIKE ?' + E + ')', [prefix(v)]];
       case 'run':

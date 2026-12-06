@@ -36,5 +36,18 @@ export {
   networkRootCause,
   playwrightProxy,
   type ProxyEntry,
-  systemProxy,
+  environmentProxy,
+  callProxy,
+  machineEntriesDiffer,
 } from './network.ts';
+export {
+  forgetSystemProxy,
+  loadSystemPac,
+  parseInternetSettings,
+  parseWinHttp,
+  readSystemProxy,
+  runPac,
+  type SystemProxy,
+  serverList,
+  systemProxyFor,
+} from './sysproxy.ts';

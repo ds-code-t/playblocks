@@ -150,3 +150,27 @@ export { type ValueEntry, valueMap } from './valuemap.ts';
 export { type Tracked, type TrackRole, track, trackedValues } from './tracked.ts';
 export { acquire, holdForTest, type LockOptions, lock, lockDir, machineName } from './lock.ts';
 export { canvasTextRecorder, recordCanvasText } from './canvastext.ts';
+export {
+  type LedgerEntry,
+  type LedgerQuery,
+  ledgerAll,
+  ledgerKeys,
+  ledgerQuery,
+  ledgerTimeline,
+  ledgerWrite,
+  recordIfFails,
+  spanMs,
+} from './ledger.ts';
+import './ledgersteps.ts';
+export {
+  checksAt,
+  type HealthContext,
+  type HealthResult,
+  healthLine,
+  registerHealthCheck,
+  runHealth,
+  runSummary,
+  signalCounts,
+} from './health.ts';
+export { type HealthItem, launchNameOf, runSettings } from './settings.ts';
+export { interruptedLaunches, recoverInterrupted } from './runrecover.ts';

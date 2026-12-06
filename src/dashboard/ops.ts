@@ -5,7 +5,8 @@ import { join, relative, resolve } from 'node:path';
 import { resultsDir } from '../record-tools/index.ts';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import { overlapOp, queryOp, stepsOp, xrefOp } from './query.ts';
-import { publishRecords } from './publish.ts';
+import { deletionPrUrl, readRetention, RETENTION_FILE, writeRequest } from './admin.ts';
+import { applyPublished, publishRecords } from './publish.ts';
 import { buildSite, serveDashboard } from './site.ts';
 
 /** Where the static dashboard is built and served from, inside the project. */
@@ -131,3 +132,67 @@ export const ops: OpDef[] = [
   entitiesOp,
   ...servicesOps,
 ];
+
+const list = (s?: string) =>
+  s
+    ? s
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean)
+    : undefined;
+
+export const adminRequestOp = defineOp({
+  name: 'admin.request',
+  summary:
+    'Write a deletion request into pb_settings/deletions/ (commit it through a pull request; a workflow applies it once merged)',
+  tags,
+  params: {
+    launches: { type: 'string', desc: 'launch ids to delete, comma-separated' },
+    entries: { type: 'string', desc: 'ledger entry ids to delete, comma-separated' },
+    clear: { type: 'string', desc: 'dashboard, ledger, or both: clear a whole store' },
+    reason: { type: 'string', desc: 'why (shown in the pull request)' },
+    repo: {
+      type: 'string',
+      desc: 'owner/repo: also give the GitHub page that proposes it as a pull request',
+    },
+  },
+  async run(i: { launches?: string; entries?: string; clear?: string; reason?: string; repo?: string }, ctx) {
+    const req = {
+      ...(i.reason ? { reason: i.reason } : {}),
+      ...(list(i.launches) ? { launches: list(i.launches) } : {}),
+      ...(list(i.entries) ? { entries: list(i.entries) } : {}),
+      ...(list(i.clear) ? { clear: list(i.clear) as ('dashboard' | 'ledger')[] } : {}),
+    };
+    if (!req.launches && !req.entries && !req.clear)
+      throw new PbError('E_INPUT', 'nothing to delete', { fix: '--launches, --entries or --clear' });
+    const file = writeRequest(ctx.cwd, req);
+    return { file: relative(ctx.cwd, file), ...(i.repo ? { pullRequest: deletionPrUrl(i.repo, req) } : {}) };
+  },
+});
+
+export const adminApplyOp = defineOp({
+  name: 'admin.apply',
+  summary:
+    'Apply the deletion requests and the retention on main to a published dashboard (the workflow runs this after a merge)',
+  tags,
+  params: {
+    to: { type: 'string', required: true, desc: 'pages:owner/repo or folder:path' },
+    token: { type: 'string', desc: 'the environment variable with the token (default GITHUB_TOKEN)' },
+    dryRun: { type: 'boolean', desc: 'say what would go, change nothing' },
+  },
+  async run(i: { to: string; token?: string; dryRun?: boolean }, ctx) {
+    return applyPublished(ctx.cwd, i.to, { tokenVar: i.token, dryRun: i.dryRun });
+  },
+});
+
+export const adminRetentionOp = defineOp({
+  name: 'admin.retention',
+  summary: 'Show the retention of each store, from pb_settings/retention.json on main (or the defaults)',
+  tags: { ...tags, effect: 'read' },
+  params: {},
+  async run(_i: Record<string, never>, ctx) {
+    return { file: RETENTION_FILE, ...readRetention(ctx.cwd) };
+  },
+});
+
+ops.push(adminRequestOp, adminApplyOp, adminRetentionOp);

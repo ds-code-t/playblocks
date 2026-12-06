@@ -404,6 +404,11 @@ export interface FlowOptions extends StepOptions {
    * per named set ("Checkout as admin"), or once with its defaults. flowTests() registers them.
    */
   test?: boolean;
+  /**
+   * "If this flow fails, record it" (Dan, 2026-12-06 13:06, locked): a ledger entry under this key
+   * when the flow fails, recorded once where the failure happens (the step library writes it).
+   */
+  ledger?: string | { key: string; text?: string };
 }
 
 /** Inside a flow: the caller's values, reachable only on purpose. */
@@ -444,6 +449,12 @@ export type Flow<R> = ((input?: FlowInput, set?: string, call?: FlowCallOptions)
 const flows = new Map<string, Flow<unknown>>();
 const flowInputs = new AsyncLocalStorage<{ page?: unknown; parent: Scope }>();
 const flowHooks: ((input: FlowInput, scope: Scope, opts: FlowOptions) => void)[] = [];
+const flowFailHooks: ((name: string, opts: FlowOptions, error: unknown) => void)[] = [];
+
+/** Called when a flow fails, before the error goes on to its caller (the ledger's "record it"). */
+export function onFlowFail(fn: (name: string, opts: FlowOptions, error: unknown) => void): void {
+  flowFailHooks.push(fn);
+}
 
 /** For the step library: be told when a flow starts, with its input and its sealed scope. */
 export function onFlowStart(fn: (input: FlowInput, scope: Scope, opts: FlowOptions) => void): void {
@@ -538,7 +549,16 @@ export function flow<R>(
         name,
         () => {
           for (const h of flowHooks) h(input, sealed, opts);
-          return fn({ ...values, ...(input.page ? { page: input.page } : {}), parent });
+          const failed = (e: unknown) => {
+            for (const h of flowFailHooks) h(name, opts, e);
+            throw e;
+          };
+          try {
+            const r = fn({ ...values, ...(input.page ? { page: input.page } : {}), parent });
+            return r instanceof Promise ? r.catch(failed) : r;
+          } catch (e) {
+            return failed(e);
+          }
         },
         stepOpts,
       ),

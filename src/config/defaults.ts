@@ -1,7 +1,17 @@
 // Default Playwright configuration shipped inside the Library.
+import { dirname, join } from 'node:path';
 import { REPORTER_PATH } from '../records/index.ts';
 import { detectBrowsers } from './browsers.ts';
 import type { Plain } from './merge.ts';
+
+const EXT = import.meta.filename.slice(-3);
+/**
+ * PlayBlocks' own run start and end (Playwright's global setup and teardown): the run's id and
+ * name, the master block's health checks, the ledger and crash-safe publishing. A path, not an
+ * import: they live with the steps, which this module never loads.
+ */
+export const RUN_SETUP = join(dirname(import.meta.filename), '..', 'steps', `runsetup${EXT}`);
+export const RUN_TEARDOWN = join(dirname(import.meta.filename), '..', 'steps', `runteardown${EXT}`);
 
 export function defaultConfig(): Plain {
   const browser = detectBrowsers()[0];
@@ -24,6 +34,8 @@ export function defaultConfig(): Plain {
     retries: 0,
     outputDir: 'test-results',
     reporter: [['list'], [REPORTER_PATH]],
+    globalSetup: RUN_SETUP,
+    globalTeardown: RUN_TEARDOWN,
     use,
   };
 }

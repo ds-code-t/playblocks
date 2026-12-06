@@ -43,8 +43,10 @@ test('"system" is the default entry: the machine\'s own proxy, left as it is for
   const env = { HTTPS_PROXY: 'http://corp:8080', NO_PROXY: 'localhost,.internal' };
   const p = chooseProxy(net(), undefined, env);
   assert.equal(p.name, 'system');
-  assert.match(p.source, /system \(http:\/\/corp:8080/);
   assert.equal(playwrightProxy(net(), undefined, env), undefined);
+  // On Windows "system" reads the machine's own panels (the next test covers them with fixtures).
+  if (process.platform === 'win32') return;
+  assert.match(p.source, /system \(.*http:\/\/corp:8080/);
   assert.deepEqual(networkEnv(net(), {}, process.cwd(), env), {
     HTTPS_PROXY: 'http://corp:8080',
     HTTP_PROXY: 'http://corp:8080',
@@ -130,4 +132,71 @@ test('the doctor: valid certificates, machine-wide overrides, NODE_TLS_REJECT_UN
   );
   assert.ok(lines.some((l) => l.level === 'warn' && /HTTPS_PROXY=http:\/\/machine:8080.*"qa"/.test(l.text)));
   assert.ok(lines.some((l) => l.level === 'error' && /NODE_TLS_REJECT_UNAUTHORIZED=0/.test(l.text)));
+});
+
+test('"system" and "environment": two entries, each chosen by name, no hidden precedence (G75)', async () => {
+  const { parseInternetSettings, parseWinHttp, readSystemProxy, runPac, serverList, systemProxyFor } =
+    await import('./sysproxy.ts');
+  const reg = `
+HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings
+    ProxyEnable    REG_DWORD    0x1
+    ProxyServer    REG_SZ    http=corp:8080;https=corp:8443
+    ProxyOverride    REG_SZ    <local>;*.intra.example
+`;
+  assert.deepEqual(parseInternetSettings(reg), {
+    enabled: true,
+    server: 'http=corp:8080;https=corp:8443',
+    override: '<local>;*.intra.example',
+  });
+  assert.deepEqual(serverList('http=corp:8080;https=corp:8443').byScheme, {
+    http: 'corp:8080',
+    https: 'corp:8443',
+  });
+  assert.deepEqual(
+    parseWinHttp('Current WinHTTP proxy settings:\n\n    Direct access (no proxy server).'),
+    {},
+  );
+  assert.deepEqual(parseWinHttp('    Proxy Server(s) :  wh:3128\n    Bypass List     :  (none)'), {
+    server: 'wh:3128',
+  });
+  const run = (cmd: string) => (cmd === 'reg' ? reg : 'Direct access (no proxy server).');
+  const sp = readSystemProxy({ platform: 'win32', run });
+  assert.match(sp.source, /Windows Internet Options/);
+  assert.equal(systemProxyFor('https://shop.example/x', sp).server, 'http://corp:8443');
+  assert.equal(systemProxyFor('http://shop.example/x', sp).server, 'http://corp:8080');
+  assert.equal(systemProxyFor('https://app.intra.example/', sp).server, undefined);
+  assert.equal(systemProxyFor('http://intranet/', sp).server, undefined);
+  // WinHTTP when Internet Options sets nothing.
+  const wh = readSystemProxy({
+    platform: 'win32',
+    run: (cmd) =>
+      cmd === 'reg' ? '    ProxyEnable    REG_DWORD    0x0\n' : '    Proxy Server(s) :  wh:3128\n',
+  });
+  assert.match(wh.source, /WinHTTP: wh:3128/);
+  // An automatic proxy script.
+  const pac = `function FindProxyForURL(url, host) {
+    if (isPlainHostName(host) || shExpMatch(host, "*.intra.example")) return "DIRECT";
+    if (isInNet(host, "10.0.0.0", "255.0.0.0")) return "DIRECT";
+    return "PROXY pac-proxy:8080; DIRECT"; }`;
+  assert.equal(runPac(pac, 'https://shop.example/'), 'PROXY pac-proxy:8080; DIRECT');
+  assert.equal(runPac(pac, 'http://10.1.2.3/'), 'DIRECT');
+  const withPac = {
+    source: 'Windows Internet Options: automatic proxy script x',
+    pac: 'http://x/p.pac',
+    pacText: pac,
+  };
+  assert.equal(systemProxyFor('https://shop.example/', withPac).server, 'http://pac-proxy:8080');
+  assert.equal(systemProxyFor('https://a.intra.example/', withPac).server, undefined);
+  // On Linux, "system" reads the standard variables, and says so; "environment" always does.
+  const env = { HTTPS_PROXY: 'http://env:1' };
+  assert.match(readSystemProxy({ platform: 'linux', env, run: () => '' }).source, /Linux .*env:1/);
+  assert.match(
+    chooseProxy(net({ proxy: 'environment' }), undefined, env).source,
+    /^environment \(http:\/\/env:1/,
+  );
+  assert.equal(playwrightProxy(net({ proxy: 'environment' }), undefined, env), undefined);
+  assert.throws(
+    () => chooseProxy(net({ proxy: 'environment', strict: true }), undefined, env),
+    /only named entries/,
+  );
 });

@@ -123,7 +123,7 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
   {
     group: 'dashboard',
     summary: 'The dashboard: search runs, build or serve it, publish pages',
-    ops: ['dashboard', 'page'],
+    ops: ['dashboard', 'page', 'admin'],
   },
   {
     group: 'data',

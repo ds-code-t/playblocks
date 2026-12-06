@@ -15,6 +15,7 @@ export {
   parentMap,
   flowPage,
   flowParent,
+  onFlowFail,
   onFlowStart,
   getRunScope,
   getTestScope,

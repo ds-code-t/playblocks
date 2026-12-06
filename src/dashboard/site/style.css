@@ -481,3 +481,44 @@ main.timeline-on aside#detail {
 .copy {
   cursor: copy;
 }
+
+/* The local and the published dashboard: one layout, each marked by a coloured strip with a label. */
+.strip {
+  padding: 3px 12px;
+  font:
+    600 12px / 1.6 system-ui,
+    sans-serif;
+  letter-spacing: 0.02em;
+  color: #fff;
+}
+.strip-local {
+  background: #2e7d4f;
+}
+.strip-published {
+  background: #6a3fb5;
+}
+.admin table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+.admin td,
+.admin th {
+  border-bottom: 1px solid #ddd;
+  padding: 3px 6px;
+  text-align: left;
+  vertical-align: top;
+}
+.admin .filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+.admin .request {
+  margin: 10px 0;
+  padding: 8px;
+  background: #fff7e0;
+  border: 1px solid #e8c95a;
+  white-space: pre-wrap;
+}

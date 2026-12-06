@@ -6,6 +6,7 @@
 // scope chain.
 import { setCallNetwork } from '../calls/index.ts';
 import {
+  callProxy,
   chooseCertificate,
   NETWORK_DEFAULTS,
   type NetworkSettings,
@@ -98,7 +99,21 @@ export interface Settings {
    * the complete offline copy of the page and the composite at that moment go into its diagnosis.
    * On by default with a time budget: 'on' (3 s), 'off', or { budgetMs, cut }.
    */
-  failureCopy: 'on' | 'off' | { budgetMs?: number; cut?: number };
+  failureDiagnosis: 'on' | 'off' | { budgetMs?: number; cut?: number };
+  /** The old name of failureDiagnosis: still read, with a deprecation note (2026-12-06). */
+  failureCopy?: 'on' | 'off' | { budgetMs?: number; cut?: number };
+  /**
+   * The run's name (Dan, voice, 2026-12-06 13:06, locked; as in ReportPortal): set on the master
+   * block, recorded on the launch, every run record, the ledger and the dashboard. Default: the
+   * project's folder name.
+   */
+  launchName?: string;
+  /**
+   * Health checks (Dan, voice, 2026-12-06 13:06, locked): named items from one registry, attached
+   * at any level. On the master block they run at start, after the launch settings, and at the end;
+   * below it, before the block's first step. Each passes, warns or stops the run.
+   */
+  health: Record<string, HealthItem | 'off'>;
   /**
    * The composite recipe for each step's capture (K5): light, step (default), big-page, agent or
    * failure, or { recipe, hits, axNames, closedRoots, picture } to change parts of one.
@@ -214,6 +229,27 @@ export interface HookItem {
   ifItFails?: 'stop' | 'soft' | 'ignore';
 }
 
+/** One health check as a block attaches it (built-in by name, or the project's own). */
+export interface HealthItem {
+  /** A built-in check: network, browsers, versions, machines. */
+  check?: string;
+  /** Or: this address answers (with this status; any 2xx or 3xx by default). */
+  url?: string;
+  status?: number;
+  /** Or: this named service call answers without an error. */
+  call?: string;
+  /** Or (below the master block): this step works. */
+  step?: string;
+  /** What a failing check does: warn (default) or stop the run (or the test, below the master block). */
+  onFail?: 'warn' | 'stop';
+  /** When, on the master block: start, launch (default), end. */
+  at?: ('start' | 'launch' | 'end')[];
+  /** At the end: run only when these signals were hit at least this often in the run. */
+  ifSignals?: Record<string, number>;
+  /** For people and agents: what a failure means. */
+  about?: string;
+}
+
 /** Hooks by moment, each a map of named items; 'off' switches an inherited item off. */
 export type Hooks = Partial<Record<HookMoment, Record<string, HookItem | 'off'>>>;
 /** Hooks as a block sets them: also inherit: false to start a moment empty. */
@@ -254,7 +290,13 @@ export const SETTINGS_DEFAULTS: Settings = {
   keepRunsSize: '2GB',
   publish: 'off',
   localDashboard: false,
-  failureCopy: 'on',
+  failureDiagnosis: 'on',
+  health: {
+    network: { check: 'network', at: ['launch'], onFail: 'warn' },
+    browsers: { check: 'browsers', at: ['start'], onFail: 'warn' },
+    versions: { check: 'versions', at: ['start'], onFail: 'warn' },
+    machines: { check: 'machines', at: ['launch'], onFail: 'warn' },
+  },
   composite: 'step',
   reveal: REVEAL_DEFAULTS,
   visibility: THRESHOLDS,
@@ -288,8 +330,14 @@ export const SETTINGS_HELP: Record<string, string> = {
     'The publish block: when this block finishes (the whole run on the master block), its results are added to a shared dashboard: pages:owner/repo (GitHub Pages) or folder:path. Or { to, token }: token names the environment variable holding the GitHub token (GITHUB_TOKEN in GitHub Actions). Off by default, never a default target; each publish adds to what is there and never replaces it.',
   localDashboard:
     'Rebuild the local dashboard from the run records when the run ends. On for runs started from the Workbench; a plain run turns it on with PLAYBLOCKS_LOCAL_DASHBOARD=true. The records themselves are always kept.',
+  launchName:
+    "The run's name, recorded on the launch, every run record, the ledger, the dashboard and ReportPortal. Default: the project's folder name. One run: PLAYBLOCKS_LAUNCH_NAME.",
+  health:
+    'Health checks by name: { check: network | browsers | versions | machines } (built in), { url, status }, { call: a service call }, or { step: a sentence } (below the master block); onFail: warn (default) or stop; at: start, launch (default), end (the master block only); ifSignals: { signal: count } (end checks run only when the run saw that many); about. Name: off switches an inherited one off. On the master block checks run before anything resolves (start), after the launch settings apply (launch) and when the run ends (end); on a test, flow or step, before its first step, once per test.',
+  failureDiagnosis:
+    "Failure diagnosis: when a test fails, explain it from the complete offline copy of the page (every frame and shadow root, typed values, no scripts) and the composite at that moment, with each element's level and why, kept in its diagnosis: on (default, 3 s budget), off, or { budgetMs, cut } (cut: containers with more children are copied as plain markup). Chromium pages; built from outside, so the page cannot see it. Formerly failureCopy (still read, with a note).",
   failureCopy:
-    "When a test fails, keep the complete offline copy of the page (every frame and shadow root, typed values, no scripts) and the composite at that moment, with each element's level and why, in its diagnosis: on (default, 3 s budget), off, or { budgetMs, cut } (cut: containers with more children are copied as plain markup). Chromium pages; built from outside, so the page cannot see it.",
+    "Deprecated name of failureDiagnosis (still read). When a test fails, keep the complete offline copy of the page (every frame and shadow root, typed values, no scripts) and the composite at that moment, with each element's level and why, in its diagnosis: on (default, 3 s budget), off, or { budgetMs, cut } (cut: containers with more children are copied as plain markup). Chromium pages; built from outside, so the page cannot see it.",
   humanMode:
     'Human mode for everything that touches the screen: strict (default: a step that cannot see its element fails), fallback (that step runs in full mode, with a warning in the log), or full (full mode throughout; the blocks show an outline).',
   triggers:
@@ -363,7 +411,7 @@ export function envLayer(env: NodeJS.ProcessEnv = process.env): {
   const patch: Record<string, unknown> = {};
   const from: Record<string, string> = {};
   if (env === process.env) warnUnknownEnv(env);
-  for (const key of [...Object.keys(SETTINGS_DEFAULTS), 'waitTime']) {
+  for (const key of [...Object.keys(SETTINGS_DEFAULTS), 'waitTime', 'launchName']) {
     const name = settingEnvName(key);
     if (env[name] !== undefined && env[name] !== '') {
       patch[key] = envValue(env[name]!);
@@ -485,7 +533,7 @@ export function writeMasterSettings(patch: SettingsPatch, root = process.cwd()):
   return writeMasterHeader(root, patch as Record<string, unknown>);
 }
 
-const KEYS = new Set([...Object.keys(SETTINGS_DEFAULTS), 'waitTime']);
+const KEYS = new Set([...Object.keys(SETTINGS_DEFAULTS), 'waitTime', 'failureCopy', 'launchName']);
 const RULES = ['never', 'text', 'any'];
 
 /** Check a settings map: known keys, the right kinds of value. */
@@ -560,6 +608,21 @@ function check(p: unknown, where: string): SettingsPatch {
             candidates: Object.keys(THRESHOLDS),
           });
     }
+    if (k === 'launchName' && (typeof v !== 'string' || !v.trim() || v.length > 200))
+      throw new PbError('E_INPUT', `setting "launchName" in ${where} is a name (1 to 200 characters)`);
+    if (k === 'failureDiagnosis' || k === 'failureCopy') {
+      const ok =
+        v === 'on' ||
+        v === 'off' ||
+        (v !== null &&
+          typeof v === 'object' &&
+          !Array.isArray(v) &&
+          Object.entries(v as object).every(
+            ([j, n]) => ['budgetMs', 'cut'].includes(j) && typeof n === 'number',
+          ));
+      if (!ok) throw new PbError('E_INPUT', `setting "${k}" in ${where} is on, off or { budgetMs, cut }`);
+    }
+    if (k === 'health') checkHealth(v, where);
     if (k === 'viewer' && !['failures', 'steps', 'off'].includes(v as string))
       throw new PbError('E_INPUT', `setting "viewer" in ${where} is failures, steps or off`);
     if (k === 'intrusiveness') {
@@ -609,6 +672,34 @@ function check(p: unknown, where: string): SettingsPatch {
           throw new PbError('E_INPUT', `setting "focus.${j}" in ${where} is never, text or any`);
   }
   return p as SettingsPatch;
+}
+
+const HEALTH_KINDS = ['check', 'url', 'call', 'step'];
+const BUILTIN_HEALTH = ['network', 'browsers', 'versions', 'machines'];
+function checkHealth(v: unknown, where: string): void {
+  if (v === null || typeof v !== 'object' || Array.isArray(v))
+    throw new PbError('E_INPUT', `setting "health" in ${where} is a map of named checks`);
+  for (const [name, item] of Object.entries(v as object)) {
+    if (item === 'off') continue;
+    if (item === null || typeof item !== 'object' || Array.isArray(item))
+      throw new PbError('E_INPUT', `health check "${name}" in ${where} is a map, or off`);
+    const it = item as HealthItem;
+    const kinds = HEALTH_KINDS.filter((k) => (it as Record<string, unknown>)[k] !== undefined);
+    if (kinds.length > 1)
+      throw new PbError('E_INPUT', `health check "${name}" in ${where} has ${kinds.join(' and ')}: give one`);
+    if (it.check !== undefined && !BUILTIN_HEALTH.includes(it.check))
+      throw new PbError('E_INPUT', `no built-in health check "${it.check}" in ${where}`, {
+        candidates: BUILTIN_HEALTH,
+      });
+    if (it.onFail !== undefined && !['warn', 'stop'].includes(it.onFail))
+      throw new PbError('E_INPUT', `health check "${name}" in ${where}: onFail is warn or stop`);
+    for (const a of it.at ?? [])
+      if (!['start', 'launch', 'end'].includes(a))
+        throw new PbError('E_INPUT', `health check "${name}" in ${where}: at is start, launch or end`);
+    for (const k of Object.keys(it))
+      if (![...HEALTH_KINDS, 'status', 'onFail', 'at', 'ifSignals', 'about'].includes(k))
+        throw new PbError('E_INPUT', `health check "${name}" in ${where}: unknown part "${k}"`);
+  }
 }
 
 const HOOK_KEYS = new Set([
@@ -676,10 +767,17 @@ export function mergeHooks(into: Hooks, p: HooksPatch | undefined): Hooks {
 
 function merge(into: Settings, p: SettingsPatch | undefined): Settings {
   if (!p) return into;
-  const { focus, hooks, triggers, reveal, visibility, intrusiveness, network, ...rest } = p;
+  const { focus, hooks, triggers, reveal, visibility, intrusiveness, network, health, ...rest } = p;
+  if (rest.failureCopy !== undefined) {
+    deprecated('failureCopy', 'failureDiagnosis');
+    if (rest.failureDiagnosis === undefined) rest.failureDiagnosis = rest.failureCopy;
+    delete rest.failureCopy;
+  }
   return {
     ...into,
     ...rest,
+    // Health checks are named items, as hooks are: a block adds, replaces or switches one off.
+    health: mergeNamed(into.health ?? {}, health),
     // Merging two blocks' own settings (patches) keeps them partial; merging into the full settings
     // fills in the rest. One part at a time, like reveal.
     intrusiveness: { ...into.intrusiveness, ...(intrusiveness ?? {}) },
@@ -704,6 +802,34 @@ function merge(into: Settings, p: SettingsPatch | undefined): Settings {
     triggers: mergeTriggers(into.triggers ?? {}, triggers),
     focus: { ...into.focus, ...(focus ?? {}) },
   } as Settings;
+}
+
+const deprecatedSaid = new Set<string>();
+/** An old setting name still works; it says so once per process. */
+function deprecated(old: string, now: string): void {
+  if (deprecatedSaid.has(old)) return;
+  deprecatedSaid.add(old);
+  process.emitWarning(`the setting "${old}" is now called "${now}"; the old name still works`, {
+    code: 'PLAYBLOCKS_DEPRECATED',
+  });
+}
+
+/** Named items (health checks): a later map adds or replaces by name; 'off' switches one off. */
+function mergeNamed<T>(
+  into: Record<string, T | 'off'>,
+  p: Record<string, T | 'off'> | undefined,
+): Record<string, T | 'off'> {
+  if (!p) return into;
+  const out = { ...into };
+  for (const [k, v] of Object.entries(p)) {
+    if (v === 'off') out[k] = 'off';
+    else
+      out[k] =
+        out[k] && out[k] !== 'off' && typeof v === 'object'
+          ? ({ ...(out[k] as object), ...(v as object) } as T)
+          : v;
+  }
+  return out;
 }
 
 /** The settings a scope set itself (not inherited). */
@@ -900,5 +1026,26 @@ setCallNetwork(() => {
   const proxy = playwrightProxy(st);
   const c = chooseCertificate(st);
   const caFile = st.certificates[c.name] === 'system' ? undefined : c.file;
-  return proxy || caFile ? { ...(proxy ? { proxy } : {}), ...(caFile ? { caFile } : {}) } : undefined;
+  // The "system" entry answers per address (the Windows panel, an automatic proxy script).
+  const proxyFor = st.proxies[st.proxy] === 'system' ? (url: string) => callProxy(st, url) : undefined;
+  return proxy || caFile || proxyFor
+    ? { ...(proxy ? { proxy } : {}), ...(caFile ? { caFile } : {}), ...(proxyFor ? { proxyFor } : {}) }
+    : undefined;
 });
+
+/**
+ * The settings for the run as a whole, outside any test (health checks, the launch name, the
+ * ledger, publishing): the master block's header, then (from the launch moment on) the
+ * environment's PLAYBLOCKS_ variables and the Workbench's layer. The master block's body is code
+ * that runs inside each test, so it is not read here.
+ */
+export function runSettings(root = process.cwd(), moment: 'start' | 'launch' = 'launch'): Settings {
+  let s = merge(SETTINGS_DEFAULTS, masterSettings(root));
+  if (moment === 'launch') s = merge(merge(s, envLayer().patch), workbenchLayer());
+  return s;
+}
+
+/** The run's name: the setting, else the project's folder name. */
+export function launchNameOf(root = process.cwd(), s: Settings = runSettings(root)): string {
+  return s.launchName ?? (root.split(/[\\/]/).filter(Boolean).pop() || 'run');
+}

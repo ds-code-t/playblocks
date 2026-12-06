@@ -254,7 +254,7 @@ test('intrusiveness and network: groups inherited one part at a time; never make
       settings({ network: { certificates: { corp: { file: 'corp.pem' } }, certificate: 'corp' } });
       const s = settingsWithSources().settings;
       assert.equal(s.network.proxy, 'qa');
-      assert.deepEqual(Object.keys(s.network.proxies).sort(), ['qa', 'system']);
+      assert.deepEqual(Object.keys(s.network.proxies).sort(), ['environment', 'qa', 'system']);
       assert.equal(s.network.certificate, 'corp');
       withScope('step', 'production', () => {
         settings({ intrusiveness: { never: true } });

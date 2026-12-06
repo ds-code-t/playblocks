@@ -12,6 +12,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { hostname, platform, release, userInfo } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import type {
   FullConfig,
@@ -50,6 +51,18 @@ export function classifyError(msg: string, entityIds: string[]): ErrorScope {
   if (ENV_ERROR.test(msg)) return 'environmental';
   if (entityIds.some((id) => id.length >= 3 && msg.includes(id))) return 'entity';
   return 'universal';
+}
+
+/** The computer that starts the run, and its user (GITHUB_ACTOR in GitHub Actions). */
+export function initiatorOf(): { host: string; user: string; os: string } {
+  let user = process.env.GITHUB_ACTOR ?? '';
+  if (!user)
+    try {
+      user = userInfo().username;
+    } catch {
+      user = process.env.USER ?? process.env.USERNAME ?? 'unknown';
+    }
+  return { host: process.env.PLAYBLOCKS_INITIATOR ?? hostname(), user, os: `${platform()} ${release()}` };
 }
 
 export function newLaunchId(now = new Date()): string {
@@ -139,7 +152,9 @@ export default class PlayBlocksReporter implements Reporter {
       this.#opts.rootDir ?? (config.configFile ? dirname(config.configFile) : process.cwd()),
     );
     const out = process.env.PLAYBLOCKS_RESULTS_DIR ?? this.#opts.outputDir ?? join(this.#root, RESULTS_DIR);
-    const id = newLaunchId();
+    // PlayBlocks' own run setup (global setup) gave the run its id before anything else ran.
+    const prepared = process.env.PLAYBLOCKS_RUN_PREPARED;
+    const id = prepared && prepared === process.env.PLAYBLOCKS_LAUNCH_ID ? prepared : newLaunchId();
     // The workers start after this: they can find this run's own launch folder (R14-4).
     process.env.PLAYBLOCKS_LAUNCH_ID = id;
     // Logins shared within a run (actors with reuse: run) never carry over to the next run.
@@ -183,6 +198,9 @@ export default class PlayBlocksReporter implements Reporter {
         })),
       }),
       rerunOf: process.env.PLAYBLOCKS_RERUN_OF || undefined,
+      name: process.env.PLAYBLOCKS_LAUNCH_NAME || basename(this.#root) || 'run',
+      initiator: initiatorOf(),
+      pid: process.pid,
       timing: { gitMs },
     };
     const useLibrary = process.env.PLAYBLOCKS_LIBRARY
@@ -408,6 +426,11 @@ export default class PlayBlocksReporter implements Reporter {
       parent,
       rerunOf: this.#launch.rerunOf,
       tags: test.tags,
+      launchName: this.#launch.name,
+      machine: {
+        name: process.env.PLAYBLOCKS_MACHINE ?? hostname(),
+        remote: !!process.env.PLAYBLOCKS_MACHINE,
+      },
     };
     const masked = this.#mask(record);
     // Written whole or not at all: a reader (the dashboard, a test reading results) never sees half
@@ -437,6 +460,13 @@ export default class PlayBlocksReporter implements Reporter {
     this.#launch.endedAt = new Date().toISOString();
     this.#launch.status = result.status;
     this.#launch.counts = this.#counts;
+    // The run's health checks and summary, from PlayBlocks' run setup and teardown.
+    try {
+      const h = join(this.#dir, 'health.json');
+      if (existsSync(h)) this.#launch.health = JSON.parse(readFileSync(h, 'utf8'));
+      const sm = join(this.#dir, 'summary.txt');
+      if (existsSync(sm)) this.#launch.summary = readFileSync(sm, 'utf8').trim();
+    } catch {}
     if (this.#lib) {
       const waitAt = Date.now();
       const lib = await this.#lib.catch(() => undefined);

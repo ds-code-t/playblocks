@@ -1,0 +1,25 @@
+# PlayBlocks admin workflow (template; copy into a consumer project's .github/workflows/).
+# Deletions picked on the dashboard's admin page become a request file under
+# pb_settings/deletions/, proposed as a pull request. Once it is merged to main, this applies the
+# requests and the retention in pb_settings/retention.json to the published data on gh-pages.
+# Changing retention or deleting therefore needs an approved pull request; uploads do not.
+name: PlayBlocks admin
+on:
+  push:
+    branches: [main]
+    paths: ['pb_settings/deletions/**', 'pb_settings/retention.json']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx playblocks admin apply --to pages:${{ github.repository }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

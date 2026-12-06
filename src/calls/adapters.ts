@@ -37,6 +37,8 @@ export interface CallNetwork {
   proxy?: { server: string; bypass?: string; username?: string; password?: string };
   /** A PEM file whose certificates calls trust on top of the machine's own. */
   caFile?: string;
+  /** The proxy for one address, when it depends on the address (an automatic proxy script). */
+  proxyFor?: (url: string) => CallNetwork['proxy'];
 }
 let callNetwork: (() => CallNetwork | undefined) | undefined;
 const trusted = new Set<string>();
@@ -80,7 +82,8 @@ async function httpSend(
 ) {
   const { request } = await import('@playwright/test');
   const net = opts.request ? undefined : await networkForCall();
-  const ctx = opts.request ?? (await request.newContext(net?.proxy ? { proxy: net.proxy } : undefined));
+  const proxy = net?.proxyFor && req.endpoint ? net.proxyFor(req.endpoint) : net?.proxy;
+  const ctx = opts.request ?? (await request.newContext(proxy ? { proxy } : undefined));
   try {
     const headers = { ...(req.headers ?? {}), ...cookieHeader(req.cookies) };
     const res = await ctx.fetch(req.endpoint!, {

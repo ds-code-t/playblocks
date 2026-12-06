@@ -44,7 +44,7 @@ export function failureCopyOf(v: unknown): { on: boolean; budgetMs: number; cut:
 /** At the end of a failed test, while the page is open: the copy and the composite. Never throws. */
 export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Promise<void> {
   if (ti.status === ti.expectedStatus || !page || page.isClosed?.()) return;
-  const want = failureCopyOf(currentSettings(getTestScope(ti)).failureCopy);
+  const want = failureCopyOf(currentSettings(getTestScope(ti)).failureDiagnosis);
   if (!want.on) return;
   const out: string[] = [];
   const kept = { evidence: [] as Evidence[], files: [] as string[] };
@@ -164,7 +164,7 @@ export async function keepSoftCopy(
   page: Page | undefined,
 ): Promise<string | undefined> {
   if (!ti || !page || page.isClosed?.() || typeof page.evaluate !== 'function') return undefined;
-  const want = failureCopyOf(currentSettings().failureCopy);
+  const want = failureCopyOf(currentSettings().failureDiagnosis);
   if (!want.on) return undefined;
   const n = (softCount.get(ti) ?? 0) + 1;
   softCount.set(ti, n);

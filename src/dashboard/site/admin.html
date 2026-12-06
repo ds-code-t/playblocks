@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlayBlocks admin</title>
+<link rel="stylesheet" href="style.css">
+<script src="sql-wasm.js"></script>
+</head>
+<body class="admin">
+<div id="strip" class="strip" hidden></div>
+<header><h1>PlayBlocks admin</h1> <a href="index.html">Dashboard</a></header>
+<main>
+<p class="muted">Both stores, the dashboard's runs and the ledger. Viewing never changes anything. Deleting is a request: it opens a pull request on the main branch, and a workflow applies it once merged. Retention is set in <code>pb_settings/retention.json</code> on main.</p>
+<div class="filters">
+  <label>Initiator <input id="f-initiator" placeholder="computer or user"></label>
+  <label>Machine <input id="f-machine"></label>
+  <label>User <input id="f-user"></label>
+  <label>Tag <input id="f-tag" placeholder="@smoke"></label>
+  <label>Launch name <input id="f-name"></label>
+</div>
+<h2>Runs</h2>
+<table id="launches"><thead><tr><th></th><th>Launch</th><th>Name</th><th>Started</th><th>Initiator</th><th>User</th><th>Status</th><th>Runs</th></tr></thead><tbody></tbody></table>
+<h2>Ledger</h2>
+<table id="ledger"><thead><tr><th></th><th>Time</th><th>Key</th><th>Text</th><th>Initiator</th><th>Machine</th><th>Launch name</th></tr></thead><tbody></tbody></table>
+<p><label>Reason <input id="reason" size="60"></label> <button id="request" type="button">Request deletion of the selected</button>
+<label><input type="checkbox" id="clear-dashboard"> clear all runs</label> <label><input type="checkbox" id="clear-ledger"> clear the ledger</label></p>
+<div id="out" class="request" hidden></div>
+</main>
+<script src="admin.js"></script>
+</body>
+</html>

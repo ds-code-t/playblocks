@@ -7,6 +7,17 @@
   const { html, render: draw, nothing, styleMap } = window.pbLit;
   const params = new URLSearchParams(location.search);
   const SOURCES = ['index.db', ...params.getAll('src')];
+  // The coloured strip (2026-12-06): local and published dashboards keep one layout, each marked.
+  fetch('site.json')
+    .then((r) => (r.ok ? r.json() : undefined))
+    .then((site) => {
+      const el = document.getElementById('strip');
+      if (!site || !el) return;
+      el.textContent = site.label;
+      el.className = `strip strip-${site.mode}`;
+      el.hidden = false;
+    })
+    .catch(() => {});
   const $ = (s) => document.querySelector(s);
   let SQL;
   let dbs = [];

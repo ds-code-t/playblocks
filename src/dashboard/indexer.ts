@@ -10,11 +10,11 @@ export const SCHEMA_VERSION = '4';
 export const SCHEMA = `
 CREATE TABLE launches (id TEXT PRIMARY KEY, started_at TEXT, ended_at TEXT, status TEXT, commit_sha TEXT, branch TEXT, dirty INTEGER,
   passed INTEGER, failed INTEGER, skipped INTEGER, flaky INTEGER, rerun_of TEXT, source TEXT,
-  node_v TEXT, playwright_v TEXT, playblocks_v TEXT);
+  node_v TEXT, playwright_v TEXT, playblocks_v TEXT, name TEXT, initiator TEXT, user TEXT, interrupted INTEGER);
 CREATE TABLE appversions (run TEXT, app TEXT, version TEXT, at INTEGER, step TEXT);
 CREATE TABLE runs (id TEXT PRIMARY KEY, launch TEXT, test_id TEXT, title TEXT, title_path TEXT, file TEXT, line INTEGER, project TEXT,
   status TEXT, ok INTEGER, retry INTEGER, started_at TEXT, start_ms INTEGER, ms INTEGER, parent TEXT, rerun_of TEXT, trace TEXT,
-  commit_sha TEXT);
+  commit_sha TEXT, machine TEXT);
 CREATE TABLE steps (run TEXT, idx INTEGER, path TEXT, title TEXT, cat TEXT, start_ms INTEGER, ms INTEGER, ok INTEGER, err TEXT,
   sid TEXT, file TEXT, line INTEGER, hash TEXT, def TEXT);
 CREATE TABLE entities (run TEXT, kind TEXT, entity_id TEXT, step TEXT, at INTEGER, attrs TEXT, use TEXT);
@@ -100,7 +100,7 @@ function insertLaunch(
   const ins = (table: string, n: number) =>
     db.prepare(`INSERT INTO ${table} VALUES (${Array(n).fill('?').join(',')})`);
   const nul = (v: unknown) => (v === undefined ? null : v);
-  ins('launches', 16).run(
+  ins('launches', 20).run(
     l.id,
     l.startedAt,
     nul(l.endedAt),
@@ -118,8 +118,13 @@ function insertLaunch(
     nul(l.versions?.node),
     nul(l.versions?.playwright),
     nul(l.versions?.playblocks),
+    // The launch name and who started it (2026-12-06): filters for the dashboard and the admin page.
+    nul((l as { name?: string }).name),
+    nul((l as { initiator?: { host?: string } }).initiator?.host),
+    nul((l as { initiator?: { user?: string } }).initiator?.user),
+    (l as { interrupted?: boolean }).interrupted ? 1 : 0,
   );
-  const R = ins('runs', 18);
+  const R = ins('runs', 19);
   const S = ins('steps', 14);
   const E = ins('entities', 7);
   const X = ins('errors', 5);
@@ -153,6 +158,7 @@ function insertLaunch(
       nul(r.rerunOf),
       nul(r.trace),
       nul(l.git?.commit),
+      nul((r as { machine?: { name?: string } }).machine?.name),
     );
     r.steps.forEach((s, i) => {
       S.run(

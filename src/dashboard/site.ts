@@ -1,10 +1,19 @@
 // Building and serving the static dashboard.
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
 import { dirname, extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
 import { listRecords } from '../record-tools/index.ts';
 import { PbError } from '../registry/index.ts';
+import { LEDGER_LOCAL, writeLedgerJson } from './admin.ts';
 import { buildIndex, type IndexStats } from './indexer.ts';
 import { writeServicesJson } from './services.ts';
 import { writeTrialsJson } from './trials.ts';
@@ -18,6 +27,8 @@ const SITE_FILES = [
   'services.js',
   'trials.js',
   'entities.js',
+  'admin.html',
+  'admin.js',
   'style.css',
   'vendor/lit.js',
 ];
@@ -27,8 +38,24 @@ function sqljsDir(): string {
   return dirname(req.resolve('sql.js/dist/sql-wasm.js'));
 }
 
+/**
+ * Which dashboard this is (Dan, voice, 2026-12-06 13:06, locked): the local and the published one
+ * keep one layout, each marked by a coloured strip with a label.
+ */
+export interface SiteOptions {
+  mode?: 'local' | 'published';
+  /** owner/repo when published to GitHub Pages: the admin page proposes deletions there. */
+  repo?: string;
+  /** Folders of ledger run files the admin page shows (default: the project's local ledger). */
+  ledgerDirs?: string[];
+}
+
 /** Write the static site (app, sql.js, index.db) into outDir. */
-export async function buildSite(resultsDir: string, outDir: string): Promise<IndexStats & { out: string }> {
+export async function buildSite(
+  resultsDir: string,
+  outDir: string,
+  opts: SiteOptions = {},
+): Promise<IndexStats & { out: string }> {
   mkdirSync(outDir, { recursive: true });
   for (const f of SITE_FILES) {
     mkdirSync(dirname(join(outDir, f)), { recursive: true });
@@ -40,6 +67,22 @@ export async function buildSite(resultsDir: string, outDir: string): Promise<Ind
   // The Services page's data (Phase 59): the services list with its health history.
   writeServicesJson(resultsDir, outDir);
   writeTrialsJson(resultsDir, outDir);
+  const mode = opts.mode ?? 'local';
+  writeFileSync(
+    join(outDir, 'site.json'),
+    JSON.stringify({
+      mode,
+      label: mode === 'local' ? 'Local, this machine only' : 'Published, shared',
+      ...(opts.repo ? { repo: opts.repo } : {}),
+      built: new Date().toISOString(),
+    }),
+  );
+  // The ledger beside the runs, for the admin page (never read by tests from here).
+  const project = resolve(resultsDir, '..');
+  writeLedgerJson(
+    opts.ledgerDirs ?? ['runs', 'open', 'shared'].map((d) => join(project, LEDGER_LOCAL, d)),
+    outDir,
+  );
   // Screenshots travel with a static site, so run details can show them anywhere.
   for (const r of listRecords(resultsDir)) {
     for (const a of r.attachments ?? []) {

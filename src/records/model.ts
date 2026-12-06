@@ -21,6 +21,17 @@ export interface LaunchRecord {
   config: Record<string, unknown>;
   counts?: Record<string, number>;
   rerunOf?: string;
+  /** The run's name (setting launchName; default the project's folder). */
+  name?: string;
+  /** Who started the run and where: the initiator (the computer that starts the run) and its user. */
+  initiator?: { host: string; user: string; os: string };
+  /** The process that wrote it: a later run on this machine marks a dead one interrupted. */
+  pid?: number;
+  /** A run that died before its end, found and closed by the next run on that machine. */
+  interrupted?: boolean;
+  /** The run's health checks (start, launch, end) and the run summary. */
+  health?: { name: string; moment: string; level: string; says: string; at: string; ms: number }[];
+  summary?: string;
   /** The project library entry for this launch, when the library is on. */
   library?: { commit?: string; versioned?: boolean; error?: string };
   /** What the publish block sent, and where (2026-12-05): each target, when, and how it went. */
@@ -95,4 +106,8 @@ export interface RunRecord {
   parent?: string;
   rerunOf?: string;
   tags: string[];
+  /** The run's name, on every record (as in ReportPortal). */
+  launchName?: string;
+  /** Where the test ran: the machine's name, and whether it was this computer or a remote one. */
+  machine?: { name: string; remote: boolean };
 }

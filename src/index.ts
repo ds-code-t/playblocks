@@ -32,6 +32,14 @@ export { type Category, registerCategory } from './describe/index.ts';
 export { defineShortcut, type KeysBySystem, shortcutList } from './steps/index.ts';
 // The master block: the project's global settings (pb_settings/master.ts).
 export { type MasterBlock, master } from './steps/index.ts';
+// The ledger (2026-12-06): a light store tests read and write, shared across runs and machines.
+export {
+  type LedgerEntry,
+  ledgerQuery as ledger,
+  ledgerWrite as recordInLedger,
+  recordIfFails,
+  registerHealthCheck,
+} from './steps/index.ts';
 // The value maps of the run and of the current test (2026-12-04).
 export { type ValueEntry, valueMap } from './steps/index.ts';
 // The tracked map (2026-12-04): IDs and anything worth following, across the run.

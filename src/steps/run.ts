@@ -101,6 +101,9 @@ import {
 import { compileQuery, hasPicture, locatePicture, registerEngine } from './pagequery.ts';
 import {
   currentSettings,
+  runSettings,
+  SETTINGS_DEFAULTS,
+  type Settings,
   diagnosisMay,
   type SettingsPatch,
   setSettings,
@@ -127,6 +130,7 @@ import './convert.ts';
 import { watchPage, watchStep } from './watching.ts';
 import { noteFailingElement, recordPage } from './recording.ts';
 import { syncAudit } from './auditblock.ts';
+import { healthBefore, healthLine } from './health.ts';
 import { namedSelectors } from '../select/index.ts';
 import { appFlow, appsNamedIn, appValues, prepareApp } from './appfolders.ts';
 import { noteAppVersion } from './appversion.ts';
@@ -1707,6 +1711,30 @@ async function actOnEach(
     done.add(i);
     await act(loc.nth(k));
   }
+}
+
+let masterHealth: Settings['health'] | undefined;
+/** The checks a block below the master block attaches, run before the step (health.ts). */
+async function healthForStep(ti: object, ctx: RunCtx): Promise<void> {
+  const st = currentSettings();
+  // Quick way out: nothing beyond the master block's checks (the usual case).
+  const keys = Object.keys(st.health);
+  const masterNow = (masterHealth ??= (() => {
+    try {
+      return runSettings(process.cwd(), 'launch').health;
+    } catch {
+      return SETTINGS_DEFAULTS.health;
+    }
+  })());
+  if (keys.every((k) => JSON.stringify(masterNow[k]) === JSON.stringify(st.health[k]))) return;
+  const master: Settings['health'] = masterNow;
+  const results = await healthBefore(ti, st.health, master, {
+    root: process.cwd(),
+    network: st.network,
+    step: (sentence) => runSentence(ctx.page, sentence, { timeout: ctx.timeout }).then(() => undefined),
+  });
+  for (const r of results)
+    recordEvent({ type: 'log', level: r.level === 'pass' ? 'info' : 'warn', msg: `health ${healthLine(r)}` });
 }
 
 /** The mouse phrases (Phase 52): press it on an element, release it, move it. */
@@ -4792,6 +4820,8 @@ export async function pb(
             const stepKit = phraseKit(plan.actions[0] ?? { verb: 'custom' }, ctx);
             stepKit.kinds.clear();
             await runHooks('beforeStep', stepInfo, stepKit);
+            // Health checks a test, flow or step attaches: once per test, before its first step.
+            if (ti) await healthForStep(ti, ctx);
             const t0 = Date.now();
             let r: unknown;
             try {

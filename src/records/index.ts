@@ -50,6 +50,7 @@ export { posixLaunch, posixRecord, titlePathFileIndex, toPosix } from './paths.t
 export {
   classifyError,
   default as PlayBlocksReporter,
+  initiatorOf,
   newLaunchId,
   type ReporterOptions,
   slug,

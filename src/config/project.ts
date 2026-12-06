@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { REPORTER_PATH } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { freezeSystem } from '../template/index.ts';
-import { defaultConfig, envConfig } from './defaults.ts';
+import { defaultConfig, envConfig, RUN_SETUP, RUN_TEARDOWN } from './defaults.ts';
 import { type Layer, mergeLayers, type Plain, type SourcedValue } from './merge.ts';
 
 export const CONFIG_NAMES = [
@@ -44,8 +44,21 @@ export function defineConfig<T extends object>(project: T = {} as T): T {
   // $SYSTEM is worked out once, here in the main process, so every worker sees the same values.
   freezeSystem();
   const { merged } = mergeLayers(layers(project as Plain));
+  withRunHooks(merged, rawProject(project));
   Object.defineProperty(merged, RAW, { value: rawProject(project), enumerable: false });
   return merged as T;
+}
+
+/**
+ * PlayBlocks' run start and end run beside a project's own global setup and teardown (Playwright
+ * takes a list): ours first at the start, last at the end.
+ */
+export function withRunHooks(merged: Plain, project: Plain): void {
+  const list = (v: unknown) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
+  const ownSetup = list(project.globalSetup).filter((x) => x !== RUN_SETUP);
+  const ownTeardown = list(project.globalTeardown).filter((x) => x !== RUN_TEARDOWN);
+  merged.globalSetup = ownSetup.length ? [RUN_SETUP, ...ownSetup] : RUN_SETUP;
+  merged.globalTeardown = ownTeardown.length ? [...ownTeardown, RUN_TEARDOWN] : RUN_TEARDOWN;
 }
 
 export interface BuildOptions {
@@ -58,6 +71,7 @@ export interface BuildOptions {
 /** Final config used by `playblocks test`: merged, with absolute paths. */
 export function buildConfig(project: unknown, opts: BuildOptions): Plain {
   const { merged } = mergeLayers(layers(rawProject(project)));
+  withRunHooks(merged, rawProject(project));
   const abs = (p: unknown) => (typeof p === 'string' && !isAbsolute(p) ? resolve(opts.rootDir, p) : p);
   const absAll = (p: unknown) => (Array.isArray(p) ? p.map(abs) : abs(p));
   for (const key of ['testDir', 'outputDir', 'snapshotDir', 'globalSetup', 'globalTeardown']) {

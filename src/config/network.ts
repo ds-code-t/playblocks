@@ -13,6 +13,7 @@ import { X509Certificate } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { PbError } from '../registry/index.ts';
+import { readSystemProxy, type SystemProxy, systemProxyFor } from './sysproxy.ts';
 
 /** One proxy: a URL (http://host:port) and the hosts that skip it. */
 export interface ProxyEntry {
@@ -31,7 +32,8 @@ export interface CertEntry {
 }
 
 export interface NetworkSettings {
-  proxies: Record<string, ProxyEntry | 'system'>;
+  /** "system": the operating system's own settings; "environment": the standard variables. */
+  proxies: Record<string, ProxyEntry | 'system' | 'environment'>;
   certificates: Record<string, CertEntry | 'system'>;
   /** The entries used when nothing names one ("system" by default). */
   proxy: string;
@@ -43,7 +45,7 @@ export interface NetworkSettings {
 }
 
 export const NETWORK_DEFAULTS: NetworkSettings = {
-  proxies: { system: 'system' },
+  proxies: { system: 'system', environment: 'environment' },
   certificates: { system: 'system' },
   proxy: 'system',
   certificate: 'system',
@@ -63,8 +65,8 @@ export function safeUrl(url: string): string {
   }
 }
 
-/** The machine's own proxy, from the standard variables (what "system" means here). */
-export function systemProxy(env: NodeJS.ProcessEnv = process.env): ProxyEntry | undefined {
+/** The proxy in this process's standard variables (the "environment" entry). */
+export function environmentProxy(env: NodeJS.ProcessEnv = process.env): ProxyEntry | undefined {
   const url = env.HTTPS_PROXY ?? env.https_proxy ?? env.HTTP_PROXY ?? env.http_proxy;
   if (!url) return undefined;
   const no = env.NO_PROXY ?? env.no_proxy;
@@ -86,12 +88,13 @@ export function chooseProxy(
   st: NetworkSettings,
   name?: string,
   env: NodeJS.ProcessEnv = process.env,
+  sys?: SystemProxy,
 ): { name: string; entry?: ProxyEntry; source: string } {
   const n = name ?? st.proxy;
   const e = st.proxies[n];
   if (e === undefined)
     throw new PbError('E_CONFIG', `no proxy named "${n}"`, { candidates: Object.keys(st.proxies) });
-  if (e === 'system') {
+  if (e === 'system' || e === 'environment') {
     if (st.strict)
       throw new PbError(
         'E_CONFIG',
@@ -100,11 +103,28 @@ export function chooseProxy(
           fix: 'name a proxy entry with a url, or turn network.strict off',
         },
       );
-    const sys = systemProxy(env);
+    if (e === 'environment') {
+      const v = environmentProxy(env);
+      return {
+        name: n,
+        entry: v,
+        source: v
+          ? `environment (${safeUrl(v.url!)} from HTTPS_PROXY or HTTP_PROXY)`
+          : 'environment (no proxy variable set)',
+      };
+    }
+    const sp = sys ?? readSystemProxy({ env });
     return {
       name: n,
-      entry: sys,
-      source: sys ? `system (${sys.url} from the environment)` : 'system (no proxy set)',
+      ...(sp.server
+        ? {
+            entry: {
+              url: /^\w+:\/\//.test(sp.server) ? sp.server : `http://${sp.server}`,
+              ...(sp.bypass ? { noProxy: sp.bypass } : {}),
+            },
+          }
+        : {}),
+      source: `system (${sp.source})`,
     };
   }
   return { name: n, entry: e, source: `"${n}" (${e.url ? safeUrl(e.url) : 'no url'})` };
@@ -211,7 +231,9 @@ export function playwrightProxy(
   env: NodeJS.ProcessEnv = process.env,
 ): { server: string; bypass?: string; username?: string; password?: string } | undefined {
   const c = chooseProxy(st, name, env);
-  if (st.proxies[c.name] === 'system' || !c.entry?.url) return undefined;
+  // The machine's own entries: browsers read them themselves (Chrome reads Windows' settings).
+  const kind = st.proxies[c.name];
+  if (kind === 'system' || kind === 'environment' || !c.entry?.url) return undefined;
   const e = c.entry;
   return {
     server: e.url!,
@@ -220,6 +242,38 @@ export function playwrightProxy(
       ? { username: e.username, password: e.passwordVar ? (env[e.passwordVar] ?? '') : '' }
       : {}),
   };
+}
+
+/**
+ * The proxy a service call to this address goes through. Node's own requests read no system
+ * settings, so the "system" entry is worked out here (the Windows panel, its automatic proxy
+ * script per address, WinHTTP); "environment" is left to the variables, as before.
+ */
+export function callProxy(
+  st: NetworkSettings,
+  url: string,
+  name?: string,
+  env: NodeJS.ProcessEnv = process.env,
+): { server: string; bypass?: string; username?: string; password?: string } | undefined {
+  const n = name ?? st.proxy;
+  if (st.proxies[n] === 'system' && !st.strict) {
+    const r = systemProxyFor(url, readSystemProxy({ env }));
+    return r.server ? { server: r.server } : undefined;
+  }
+  return playwrightProxy(st, name, env);
+}
+
+/** Where the two machine entries differ (information for the health check, never an error). */
+export function machineEntriesDiffer(
+  env: NodeJS.ProcessEnv = process.env,
+  sys?: SystemProxy,
+): string | undefined {
+  const sp = sys ?? readSystemProxy({ env });
+  const ev = environmentProxy(env)?.url;
+  const sv = sp.pac ? `script ${sp.pac}` : sp.server;
+  const norm = (u?: string) => u?.replace(/^\w+:\/\//, '').replace(/\/$/, '');
+  if (norm(ev) === norm(sv)) return undefined;
+  return `the "system" entry (${sp.source}) and the "environment" entry (${ev ? safeUrl(ev) : 'no proxy variable'}) differ; each is used only where it is named`;
 }
 
 /** Errors that mean a certificate or proxy problem, and what they mean in plain words. */
@@ -323,7 +377,7 @@ export async function networkDoctor(
         text: 'NODE_TLS_REJECT_UNAUTHORIZED=0 turns off certificate checks for every program',
         fix: 'remove it and name the certificate the server needs instead',
       });
-    else if (st.proxy !== 'system' && /PROXY/.test(v))
+    else if (st.proxy !== 'environment' && /PROXY/.test(v))
       out.push({
         level: 'warn',
         text: `${v}=${val} is set on this machine; programs PlayBlocks starts get the "${st.proxy}" entry instead`,
@@ -332,9 +386,13 @@ export async function networkDoctor(
     else
       out.push({
         level: 'ok',
-        text: `${v}=${/PROXY$/.test(v) ? safeUrl(val) : val} (the machine's own, used by "system")`,
+        text: `${v}=${/PROXY$/.test(v) ? safeUrl(val) : val} (${/PROXY$/.test(v) ? 'used by the "environment" entry' : 'the machine\'s own, used by "system"'})`,
       });
   }
+  // The two machine entries, and whether they differ (information only).
+  out.push({ level: 'ok', text: `system entry: ${readSystemProxy({ env }).source}` });
+  const differ = machineEntriesDiffer(env);
+  if (differ) out.push({ level: 'ok', text: differ });
   // The chosen entries.
   try {
     out.push({ level: 'ok', text: `proxy: ${chooseProxy(st, undefined, env).source}` });

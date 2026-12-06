@@ -1314,6 +1314,7 @@
   // was changed on this block, so an override is never hidden by being tucked away. The fourth
   // entry is the group; none: a headline setting.
   const SETTING_ROWS = [
+    ['launchName', "The run's name (on every record, the ledger and the dashboard)", 'text'],
     ['phrasePause', 'Pause between phrases (normal joiner), ms', 'number'],
     ['waitTime', 'Wait time for elements and checks, ms', 'number'],
     ['humanMode', 'Human mode (when a person could not see the element)', ['strict', 'fallback', 'full']],
@@ -1349,8 +1350,8 @@
     ],
     ['intrusiveness.agents', 'The Workbench and agents may', ['any', 'quiet'], 'Intrusiveness and diagnosis'],
     [
-      'failureCopy',
-      'Keep the complete copy of the page when a test fails',
+      'failureDiagnosis',
+      'Failure diagnosis: explain a failure from the complete copy of the page',
       ['on', 'off'],
       'Intrusiveness and diagnosis',
     ],
@@ -1379,8 +1380,12 @@
       'text',
       'Network and certificates',
     ],
-    ['network.strict', 'Only named entries (never "system")', 'boolean', 'Network and certificates'],
+    ['network.strict', 'Only named entries (never "system" or "environment")', 'boolean', 'Network and certificates'],
     ['network.downloadHost', 'Browser download host', 'text', 'Network and certificates'],
+    ['health.network.onFail', 'Network health check: on failure', ['warn', 'stop'], 'Health checks'],
+    ['health.browsers.onFail', 'Browsers installed check: on failure', ['warn', 'stop'], 'Health checks'],
+    ['health.versions.onFail', 'Versions check: on failure', ['warn', 'stop'], 'Health checks'],
+    ['health.machines.onFail', 'Remote machines check: on failure', ['warn', 'stop'], 'Health checks'],
     // Every setting is a row here, with no exceptions (Dan, 2026-12-04 16:22); advanced ones last.
     ['maskScreenshots', 'Blank masked values in screenshots', 'boolean', 'Masking and values'],
     ['maskShortValues', 'Also mask values under 3 characters in free text', 'boolean', 'Masking and values'],
@@ -1525,7 +1530,7 @@
       const raw = getPath(own, k);
       const mine =
         raw && typeof raw === 'object'
-          ? k === 'audit' || k === 'failureCopy'
+          ? k === 'audit' || k === 'failureDiagnosis' || k === 'failureCopy'
             ? 'on'
             : k === 'publish'
               ? raw.to
