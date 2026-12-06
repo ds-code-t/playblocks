@@ -22,7 +22,7 @@ Status words:
 | M7 | Chrome's full-page screenshot fires `resize` on the live page. `fullPage`: 1 `resize` and 1 visual-viewport `resize` every run; raw `captureBeyondViewport`: usually 1 `resize` and 0 ResizeObserver, 2 and 2 only in some first runs (corrected after G17 and G28). Firefox and WebKit fire nothing (M18). | ours, run; Grok, rerun |
 | M8 | Neither path reads text drawn on a canvas; a screenshot plus OCR gives approximate words. | ours, run |
 | M10 | Virtual time paused (`Emulation.setVirtualTimePolicy`) stops page timers but not CSS animations: two shots 300 ms apart differed. `Animation.setPlaybackRate` 0 froze CSS animations (shots identical, no DOM change), though the page sees its animation clock stop. With both on, `Page.captureScreenshot` failed. | ours, run (2026-12-05 14:40) |
-| M11 | Freeze in sequence works on Chromium: animations to rate 0, then virtual time paused; snapshot, accessibility tree and screenshots all ran; no timer ticks; pictures identical. | ours, run (`scripts/composite-experiments.mjs`, E1) |
+| M11 | Freeze in sequence works on Chromium: animations to rate 0, then virtual time paused; snapshot, accessibility tree and one screenshot ran; no timer ticks; pictures identical. A second screenshot while frozen hangs (M50). | ours, run (`scripts/composite-experiments.mjs`, E1) |
 | M12 | A 374-point hit-test grid costs about 0.6 ms per call; normal and pointer-events-ignoring answers differ only on click-through layers; a modal shows as 368 of 374 backdrop hits. | ours, run (E2) |
 | M13 | Recorded REST data (Network domain) shows a virtual list's true length (200) against 8 drawn rows, with no page call. | ours, run (E3) |
 | M14 | A patched static copy differs from the live viewport by 0.31% of pixels, a raw copy by 2.95%. | ours, run (E4) |
@@ -60,6 +60,8 @@ Status words:
 | M46 | DOM change events: 0 before `DOM.getDocument`, 4 after. | ours, run; confirms G34 |
 | M47 | Full outside read for the complete copy: `getDocument` 38 / 340 / 675 / 1,825 ms and DOMSnapshot with rects 67 / 775 / 1,991 / 5,007 ms at 1k / 10k / 20k / 50k rows. | ours, run; with G39 |
 | M48 | The budgeted complete copy end to end at 50,000 rows: 832 ms with typed values from an isolated world, 2,078 ms with values from the accessibility tree (its first read costs about 1 s on a big page), against 7,517 ms for the full copy. That is 3.6 to 9 times cheaper, not the 100 times estimated from parts in round 8. All content checks passed, the copy's levels were 19 of 19, and the self-check was 0.24%. | ours, run (`scripts/full-copy.mjs`, `BUDGET=1`) |
+| M49 | Playwright's default `page.screenshot()` made 2 page-visible mutations (it hides the caret with an injected style); `caret: 'initial'` and DevTools' `Page.captureScreenshot` made none. The default after-step evidence screenshot now uses `caret: 'initial'` (`src/steps/run.ts`, principle 19). | ours, run; confirms G52 |
+| M50 | With animations at rate 0 and virtual time paused, the first screenshot took 25 to 45 ms and the second hung (4 s), in either order. The freeze allows one screenshot; release virtual time before another. | ours, run; confirms G53, qualifies M11 |
 | M9 | The probe's "open popover reads hidden" was not a reader bug. The probe's `page.check` click light-dismissed the popover, as a real click would; `fill` and `selectOption` did not. | ours, run (`.tmp` check, 2026-12-05 13:10); answers Grok open question 6 |
 
 ## Grok round 1: five tracks (PR #1, `docs/research/non-intrusive-capture-grok-2026-12.md`, based on commit 640dd68)
@@ -130,6 +132,26 @@ Grok Bot reran its five cheapest results on Chrome 156: 4 held and 1 held only a
 | G41 | A frozen-animation screenshot hash stays put when idle and misses an off-screen edit. | Grok, rerun. Confirms M11. |
 | G42 | The cheapest three sources (string table, a 10x10 hit grid, one hash) cannot tell ghost text, canvas words, a closed-shadow button and off-screen text apart. | Build only. Refines M20: the evidence matrix needs layout text, colours and per-element hit tests, not the cheapest three. |
 
+## Grok round 3, sessions 1, 2 and 4 (PR #3: `grok-round3-probabilist.md`, `grok-round3-geometer.md`, `grok-round3-compositor.md`)
+
+Grok Bot reran behaviours on full Chrome 156. Statistics and tables that came without code stay Grok-only.
+
+| # | Grok finding | Our verdict |
+| --- | --- | --- |
+| G43 | (S1) Over 97 hand-labelled rows, hand rules beat naive Bayes and Dempster-Shafer (91 against 87 right; Brier 0.127 against 0.19); rules that condition on "modal open" and the hit bit do best (Brier 0.10); a bit-pattern lookup gets 94 of 97, but some patterns hold only one or two rows. | Grok only (no code, rows not rebuildable). Consistent with our evidence-vector lookup (theory point 4). A lead for a labelled corpus. |
+| G44 | (S1) Asking sources in cost order and stopping at 90% confidence uses 3.1 sources instead of 6, losing 2 points; stopping at 70% loses 22. | Grok only. Supports cheapest-evidence-first with a high stop threshold. |
+| G45 | (S1) Under a modal, named accessibility nodes fall from 89 to 6; the tree keeps white-on-white, off-screen and clipped text and drops `aria-hidden`, `inert` and canvas text; capture calls are silent except print-to-PDF. | Grok, rerun. Confirms G23, G24 and M15. |
+| G46 | (S2) Two hit-test modes find click-through glass and inert buttons, but not a modal's backdrop (both modes return the backdrop). | Grok, rerun. Consistent with M12 and M42. |
+| G47 | (S2) Predicting the hit node from snapshot boxes and paint order: Build said 90% (97% with three more rules); the rerun got 66% (97% with the extra rules). A virtual list's spacer drives the gap. | Grok rerun: the numbers did not hold, the shape did. A predictor needs special rules for spacers and backdrops; sample hits where it matters (M42). |
+| G48 | (S2) Hit tests take whole CSS pixels in document space, also at device scale 2; a point above the visible document fails with "No node found". | Grok, rerun. Confirms G25 and G7. |
+| G49 | (S2) With a popover open, 369 of 374 grid cells differ between the two hit modes. | Grok, rerun. Refines M12: an open popover looks like a backdrop to one mode. |
+| G50 | (S2) Greedy and Hungarian matching agree on text scores and differ on position scores and a planted bait. | Grok only. Our corpus test (M43) used the built scored matcher; no change. |
+| G51 | (S4) Viewport screenshots cost about 32, 80 and 138 ms at device scale 1, 2 and 3. | Grok, rerun. Prices the 3x lens (M40). |
+| G52 | (S4) Playwright's default screenshot hides the caret by writing to the page (4 mutations); `caret: 'initial'` writes none. | Grok, rerun; **ours, rerun (M49)**: 2 mutations here, 0 with `caret: 'initial'`, 0 for DevTools' screenshot. Acted on: the default evidence screenshot now keeps the caret. |
+| G53 | (S4) Animations at rate 0 plus virtual time paused: the first screenshot works and the second never returns, in either order. | Grok, rerun; **ours, rerun (M50)**: same. Qualifies M11: the freeze allows one screenshot. |
+| G54 | (S4) A full-page shot leaves an off-screen `content-visibility: auto` box blank. | Grok, rerun. Consistent with G6. |
+| G55 | (S4) Forced colours repaint CSS but not canvas pixels; the media `change` event arrives within 50 ms. | Grok, rerun. Refines M31. |
+
 ## Changes made to our own research doc after round 1
 
 - `Runtime.enable`: the classic check is dead on Chrome 137 and later; other Playwright marks remain (G1).
@@ -139,7 +161,7 @@ Grok Bot reran its five cheapest results on Chrome 156: 4 held and 1 held only a
 
 ## Still open
 
-- Grok round 3 (eight parallel experiment sessions in isolation, plus four add-on sessions) was sent; prompts in `grok-prompt-round3-2026-12-05.md` and `grok-prompt-round3b-2026-12-05.md`. Session 3 is in (PR #3, G33 to G42); the others are pending.
+- Grok round 3 (eight parallel experiment sessions in isolation, plus four add-on sessions) was sent; prompts in `grok-prompt-round3-2026-12-05.md` and `grok-prompt-round3b-2026-12-05.md`. Sessions 1 to 4 are in (PR #3, G33 to G55); the others are pending.
 
 - Done: the freeze sequence, hit-test grid and REST counts (M11 to M13). Next: desktop rows on Dan's PC or Casita (window capture behind other windows, the UIA cache, AT-SPI `GetItems`).
 - Dan's calls: `outside` as the default for plain runs; moving masks to our side; capture from a static copy; agents at `any` (agreed: principle 19, locked 14:21; the exact level names are still open).

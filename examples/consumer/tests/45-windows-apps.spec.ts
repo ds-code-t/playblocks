@@ -42,9 +42,15 @@ test('Notepad: open it, find its menu, read $APP, close it', async () => {
   await pb('ensure "{{$APP.program}}" is "notepad.exe", then ensure "{{$APP.launched}}" is "true"');
   await pb('ensure "{{$APP.title}}" contains "Notepad"');
   if (desktop) {
-    // Windows 11's Notepad has tabs and a "Text editor"; classic Notepad has an Edit control.
+    // Windows 11's Notepad has tabs and a "Text editor" and brings back the last session's
+    // unsaved tabs. The test works in a tab of its own and cleans up only that tab: it opens a
+    // new tab, types, checks the tab holds exactly what it typed (so it is ours), then closes
+    // that tab without saving. Tabs that were already there are left alone (Dan, 2026-12-05).
+    await pb('press "Control+N"');
     await pb('type "hello from PlayBlocks"');
+    await pb('ensure the "Text editor" Textbox has value "hello from PlayBlocks"');
     await pb('ensure "{{$APP.title}}" contains "Notepad"');
+    await pb('press "Control+W", then click the "Don\'t save" Button');
   }
   await pb('close the App');
   await pb('ensure "{{$count($APPS)}}" is "0"');

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The after-step evidence screenshot keeps the text caret (`caret: 'initial'`): Playwright's default hides it by writing a style into the page, which the page can see (principle 19; research M49).
+- Notepad tests clean up only their own work (Dan, 2026-12-05): test 45 opens its own tab, checks it holds what it typed, and closes that tab without saving; other tabs are left alone.
 - Locked (Dan, 2026-12-05, about 16:00): explaining a failure with the complete copy, on by default with a time budget (`docs/design.md`; gap G38, to build).
 - Locked (Dan, 2026-12-05 15:56): the complete offline copy and human levels on live and copy (`docs/design.md`; gap G37, to build). Research: a prototype built the copy from outside in 52 ms, with a cross-origin frame and closed shadows, and classified 19 of 19 elements right on both the live page and the copy.
 - Locked (Dan, 2026-12-05): tiers of intrusiveness and control as one inherited setting pattern; Workbench-only capabilities are never saved into tests (AGENTS.md principle 19, docs/design.md). Research: non-intrusive capture, offline replay and static copies, a findings ledger with Grok's first report evaluated.
