@@ -181,7 +181,7 @@ How the interfaces above are put to work. Grouped by what they are for.
 | Patched static copy | Plus typed values, ticks, selections, closed shadows (DOM domain), constructed sheets (CSS domain), canvas as a picture, a freeze sheet. | ran. 0.31% of pixels differ from live, against 2.95% raw. |
 | Replayed copy ("mini server") | The page's own scripts from the HAR, REST stubbed. | ran. Gives the first load, not the test's state; the place to probe. |
 | Lifted parts | Each frame (same- and cross-origin) and shadow root as its own full-size page. | ran. 21 ms to gather all, 70 to 90 ms each to render. |
-| Budgeted copy for big pages | A cut walk (nodes with too many children cut) plus plain markup for the cut containers. | ran (M45). 10 to 20 ms walk at any size, 65 ms for a 50,000-row table, against about 6.8 s for a full read. |
+| Budgeted copy for big pages | A cut walk (nodes with too many children cut) plus plain markup for the cut containers. | ran (M45, M48). End to end at 50,000 rows: 0.8 s (values from an isolated world) or 2.1 s (values from outside), against 7.5 s for the full copy. |
 | **Complete offline copy (locked)** | Every frame (cross-origin, nested), every shadow root (closed too) as open declarative shadow DOM, state kept, scripts removed, built from outside; human levels worked out on live and copy. | ran (M44). 52 ms to build; 0.24% pixels off; levels 19 of 19 on both. |
 
 ### 3.2 Lenses (views made on request, on the copy)
@@ -268,7 +268,7 @@ The measurements worth remembering. Single runs unless stated; Chrome on Linux, 
     - Blind grids miss small overlays.
     - A blind quadtree never starts refining.
     - Five points per control found every blocking overlay.
-12. **The complete offline copy (locked):** built from outside in 52 ms with a cross-origin frame and closed shadows inside it; 0.24% of pixels off the live view; human levels 19 of 19 right on the live page from outside and on the copy (M44). On a 50,000-row page a full read costs about 6.8 s; a cut walk plus plain markup for the huge table costs about 80 ms (M45, M47).
+12. **The complete offline copy (locked):** built from outside in 52 ms with a cross-origin frame and closed shadows inside it; 0.24% of pixels off the live view; human levels 19 of 19 right on the live page from outside and on the copy (M44). With a 50,000-row table the full copy took 7.5 s; a budgeted copy (huge containers as plain markup) took 0.8 s with values from an isolated world, or 2.1 s with values from outside (M48). The earlier estimate of about 80 ms from parts was wrong.
 13. **Identity:** the built C9 matcher never picked a wrong element on reorders, moves, banners, or renames with reorders. It refuses where twins can't be told apart. The old first-hit way picked wrong 54 times over the same changes.
 14. **Effect maps:** 0.36 s per element with fresh copies, 0.24 s reloading, 0.14 s on four parallel copies. Depth-2 exploration: 17 states in 28 s.
 15. **Lenses:**
@@ -325,6 +325,7 @@ Places where one finding overturned another, kept so they are not repeated.
 | Grok's sessions: "DOMSnapshot can show as a long task", `accessibility.snapshot()`, Cypress's override order | Not shown, removed API, unsupported | Grok Bot's own check |
 | A node-count and height fingerprint moves on any text edit (Grok round 3) | Not on a same-size change inside a cut table | ours (M45) |
 | G8: 2.3 to 2.5 s per snapshot at 140,000 elements | Correct with rects; a bare snapshot is about half | Grok round 3 (G39) |
+| A budgeted copy is about 100 times cheaper on big pages (round 8, added up from parts) | 3.6 to 9 times, measured end to end; each DevTools call costs more on a big document | ours (M48) |
 
 A general lesson from three of these: **check copies with scripts stripped, and check fixtures for rule order.** Inline scripts contain the page's text, and a CSS rule written before its override silently does nothing. Both fooled us once.
 
@@ -396,8 +397,8 @@ Waiting on Grok: the rest of round 3 and its add-on. Session 3 (lazy engineer) i
 | What | Where |
 | --- | --- |
 | Every source and tool, in detail, with the "Recombining" section | `docs/research/composite-building-blocks.md` |
-| Every finding with its verdict (M1 to M47, G1 to G42) | `docs/research/composite-findings-ledger.md` |
-| Our experiment rounds 1 to 8 | `docs/research/own-experiments-2026-12-05.md` |
+| Every finding with its verdict (M1 to M48, G1 to G42) | `docs/research/composite-findings-ledger.md` |
+| Our experiment rounds 1 to 9 | `docs/research/own-experiments-2026-12-05.md` |
 | Non-intrusive capture and the copy | `docs/research/non-intrusive-capture.md` |
 | Grok reports | PR #1 (`non-intrusive-capture-grok-2026-12.md`), PR #2 (`wild-experiments-grok-2026-12.md`), PR #3 (round 3: `grok-round3-lazy-engineer.md`, summary stub) |
 | Grok prompts | `grok-prompt-round3-2026-12-05.md`, `grok-prompt-round3b-2026-12-05.md` |

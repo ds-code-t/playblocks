@@ -17,6 +17,12 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 
 const OUT = join(tmpdir(), 'pb-full-copy');
+// ROWS adds a big table below the canvas; BUDGET=1 builds the copy with a cut walk, plain markup for
+// containers with more than CUT children, and typed values from the accessibility tree (no DOMSnapshot).
+const ROWS = Number(process.env.ROWS ?? 0);
+const BUDGET = process.env.BUDGET === '1';
+const CUT = 500;
+const VALUES = process.env.VALUES ?? 'ax'; // 'ax' (outside) or 'iso' (Playwright's utility world)
 mkdirSync(OUT, { recursive: true });
 
 const FRAME_BODY = (
@@ -46,6 +52,7 @@ iframe{width:300px;height:130px;border:1px solid #444;display:block;margin:6px 0
 <iframe id="same" srcdoc="${FRAME_BODY('Same-origin frame').replace(/"/g, '&quot;')}"></iframe>
 <iframe id="cross" src="${crossUrl}"></iframe>
 <canvas id="cv" width="200" height="30"></canvas>
+${ROWS ? `<table id="big"><tbody>${Array.from({ length: ROWS }, (_, i) => `<tr><td>Row ${i}</td><td><input value="r${i}"></td></tr>`).join('')}</tbody></table>` : ''}
 <div style="height:900px"></div>
 <button data-truth="scroll">Main below the fold</button>
 <script>
@@ -133,9 +140,9 @@ const snapOf = async (cdp) => {
   }
   return by;
 };
-const mainSnap = await snapOf(mainCdp);
+const mainSnap = BUDGET ? new Map() : await snapOf(mainCdp);
 const frameSnaps = new Map();
-for (const [fid, s] of sessions) frameSnaps.set(fid, await snapOf(s));
+for (const [fid, s] of sessions) frameSnaps.set(fid, BUDGET ? new Map() : await snapOf(s));
 
 // Serialize a DevTools node tree to markup. Closed and open shadow roots become open declarative
 // shadow DOM; frames become srcdoc, recursively; scripts go; values are written in.
@@ -158,6 +165,87 @@ const VOID = new Set([
 ]);
 const canvases = []; // [marker, cdp session, backendNodeId]
 let marker = 0;
+
+// Budget mode: build the node tree one level at a time; a node with more than CUT children is not
+// expanded but marked, and copied later as plain markup. Form values come from the accessibility tree.
+const axMs = [];
+const isoWorlds = new Map();
+async function cutTree(cdp, snap) {
+  const { root } = await cdp.send('DOM.getDocument', { depth: 1, pierce: true });
+  const expand = async (n) => {
+    if (VALUES === 'iso' && n.nodeType === 1 && ['input', 'textarea', 'select'].includes(n.localName)) {
+      // an isolated world in the session's top frame: page scripts cannot see it
+      if (!isoWorlds.has(cdp)) {
+        const { frameTree } = await cdp.send('Page.getFrameTree');
+        isoWorlds.set(
+          cdp,
+          (await cdp.send('Page.createIsolatedWorld', { frameId: frameTree.frame.id, worldName: 'pb-copy' }))
+            .executionContextId,
+        );
+      }
+      const tIso = performance.now();
+      const obj = await cdp
+        .send('DOM.resolveNode', { backendNodeId: n.backendNodeId, executionContextId: isoWorlds.get(cdp) })
+        .catch(() => null);
+      if (obj) {
+        const r = await cdp.send('Runtime.callFunctionOn', {
+          objectId: obj.object.objectId,
+          functionDeclaration: 'function(){return [this.value, !!this.checked]}',
+          returnByValue: true,
+        });
+        snap.set(n.backendNodeId, { value: r.result.value[0], checked: r.result.value[1] });
+        axMs.push(Math.round(performance.now() - tIso));
+      } else axMs.push('iso failed');
+    }
+    if (VALUES === 'ax' && n.nodeType === 1 && ['input', 'textarea', 'select'].includes(n.localName)) {
+      const tAx = performance.now();
+      const ax = await cdp
+        .send('Accessibility.getPartialAXTree', { backendNodeId: n.backendNodeId, fetchRelatives: false })
+        .catch(() => null);
+      const a = ax?.nodes?.[0];
+      const checked = a?.properties?.find((p) => p.name === 'checked')?.value?.value;
+      snap.set(n.backendNodeId, { value: a?.value?.value, checked: checked === 'true' || checked === true });
+      axMs.push(Math.round(performance.now() - tAx));
+    }
+    if (n.childNodeCount > CUT) {
+      n.cut = true;
+      return;
+    }
+    if (n.childNodeCount && !n.children) {
+      const got = await cdp.send('DOM.describeNode', {
+        backendNodeId: n.backendNodeId,
+        depth: 1,
+        pierce: true,
+      });
+      n.children = got.node.children ?? [];
+      if (got.node.shadowRoots) n.shadowRoots = got.node.shadowRoots;
+      if (got.node.contentDocument) n.contentDocument = got.node.contentDocument;
+    }
+    for (const k of [
+      ...(n.children ?? []),
+      ...(n.shadowRoots ?? []),
+      ...(n.contentDocument ? [n.contentDocument] : []),
+    ]) {
+      if (
+        !k.children &&
+        k.childNodeCount <= CUT &&
+        (k.childNodeCount || k.nodeType === 9 || k.nodeType === 11)
+      ) {
+        const got = await cdp
+          .send('DOM.describeNode', { backendNodeId: k.backendNodeId, depth: 1, pierce: true })
+          .catch(() => null);
+        if (got) {
+          k.children = got.node.children ?? [];
+          if (got.node.shadowRoots) k.shadowRoots = got.node.shadowRoots;
+          if (got.node.contentDocument) k.contentDocument = got.node.contentDocument;
+        }
+      }
+      await expand(k);
+    }
+  };
+  await expand(root);
+  return root;
+}
 async function serialize(node, snap, cdp) {
   if (node.nodeType === 3) return esc(node.nodeValue);
   if (node.nodeType === 8) return '';
@@ -168,6 +256,10 @@ async function serialize(node, snap, cdp) {
   if (node.nodeType !== 1) return '';
   const tag = node.localName;
   if (tag === 'script') return '';
+  if (node.cut)
+    return (await cdp.send('DOM.getOuterHTML', { backendNodeId: node.backendNodeId })).outerHTML
+      .replace(/<script[\s\S]*?<\/script>/gi, '')
+      .replace(/^<(\w+)/, '<$1 data-pb-copied="plain"');
   const info = snap.get(node.backendNodeId) ?? {};
   const a = {};
   for (let i = 0; i < (node.attributes ?? []).length; i += 2) a[node.attributes[i]] = node.attributes[i + 1];
@@ -183,8 +275,10 @@ async function serialize(node, snap, cdp) {
     let c2 = cdp;
     if (!doc && node.frameId && sessions.has(node.frameId)) {
       c2 = sessions.get(node.frameId);
-      doc = (await c2.send('DOM.getDocument', { depth: -1, pierce: true })).root;
       s2 = frameSnaps.get(node.frameId);
+      doc = BUDGET
+        ? await cutTree(c2, s2)
+        : (await c2.send('DOM.getDocument', { depth: -1, pierce: true })).root;
     }
     if (doc) {
       a.srcdoc = await serialize(doc, s2, c2);
@@ -208,8 +302,14 @@ async function serialize(node, snap, cdp) {
     .join('')}>`;
   return VOID.has(tag) ? open : `${open}${inner}</${tag}>`;
 }
-const rootDoc = (await mainCdp.send('DOM.getDocument', { depth: -1, pierce: true })).root;
+const tTree = performance.now();
+const rootDoc = BUDGET
+  ? await cutTree(mainCdp, mainSnap)
+  : (await mainCdp.send('DOM.getDocument', { depth: -1, pierce: true })).root;
+const treeMs = Math.round(performance.now() - tTree);
+const tSer = performance.now();
 let copyHtml = await serialize(rootDoc, mainSnap, mainCdp);
+const serializeMs = Math.round(performance.now() - tSer);
 // canvases: a picture of each, from outside
 for (const [m, cdp, backendNodeId] of canvases) {
   try {
@@ -227,7 +327,11 @@ for (const [m, cdp, backendNodeId] of canvases) {
     /* off screen or in a frame: left as an empty canvas */
   }
 }
-const docScroll = mainSnap.get(rootDoc.backendNodeId)?.docScroll ?? [0, 0];
+const docScroll = BUDGET
+  ? await mainCdp
+      .send('Page.getLayoutMetrics')
+      .then((m) => [m.cssVisualViewport.pageX, m.cssVisualViewport.pageY])
+  : (mainSnap.get(rootDoc.backendNodeId)?.docScroll ?? [0, 0]);
 const buildMs = Math.round(performance.now() - t0);
 writeFileSync(join(OUT, 'copy.html'), copyHtml);
 
@@ -361,7 +465,7 @@ async function liveLevels() {
   return out;
 }
 const t1 = performance.now();
-const live = await liveLevels();
+const live = BUDGET ? Object.assign([], { fallbacks: 0, skipped: true }) : await liveLevels();
 const liveMs = Math.round(performance.now() - t1);
 
 // ---------------- the copy: open it, restore scroll, measure freely ----------------
@@ -462,7 +566,13 @@ const score = (rows) => ({
 console.log(
   JSON.stringify(
     {
+      mode: BUDGET ? 'budget' : 'full',
+      rows: ROWS,
       buildCopyMs: buildMs,
+      treeMs,
+      axCallsMs: axMs,
+      serializeMs,
+      plainlyCopied: (copyHtml.match(/data-pb-copied="plain"/g) ?? []).length,
       liveLevelsMs: liveMs,
       outOfProcessFrames: sessions.size,
       copyBytes: copyHtml.length,
