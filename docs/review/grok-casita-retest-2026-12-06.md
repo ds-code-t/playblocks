@@ -118,7 +118,84 @@ Logs: `raw/extra-chromium.log`, `raw/extra-firefox.log`, `raw/extra-webkit.log`,
 
 ## C. Failures explain themselves
 
-Pending.
+### C.1 The regression
+
+`node --test src/steps/explain.e2e.ts` exited 0 in 22.56 s. The Node process that printed the runner warning was pid 43028. The only test passed:
+
+```
+ok 1 - failures explain themselves with the composite (Grok, part 3)
+  duration_ms: 22042.5174
+# tests 1
+# pass 1
+# fail 0
+```
+
+### C.2 The fail project
+
+The project from the previous review is `C:\pb\gcc\scratch\fail` (not committed: its spec contains the two search terms). `playblocks` is a junction to this repo. `@playwright/test` was replaced with a junction to `C:\pb\gcc\retest\repo\node_modules\@playwright\test`. The run was `node dist/cli/bin.js test` from that directory, pid 55820, exit 1, CLI `ms` 22736. The envelope: `6 failed, 0 passed`.
+
+Run `20261206-073614-ce1d`. First three lines of each `record.json` `errors[0].msg`, then the evidence lines in that test's `diagnosis.md`.
+
+Element under a cover. Step 2307 ms, test 2630 ms.
+
+```
+TimeoutError: locator.click: Timeout 2000ms exceeded.
+The composite: n3 (button "Covered") is covered by n4 (div): a person would wait for it to go, or close it first
+Call log:
+```
+
+`diagnosis.md`:
+
+```
+- n3 (button "Covered"): reachable
+- n4 (generic ""): visible; can't tell yet: whether something covers it: no hit test here
+```
+
+The composite line names `n4` as a `div`. The evidence line names the same node `n4 (generic "")`.
+
+Element in a closed tab. The message is one line. Step 254 ms, phrase 225 ms, test 580 ms, under the 2500 ms timeout.
+
+```
+PbError: the element is not shown yet: a person would first click the "Two" Tab
+```
+
+`diagnosis.md` evidence line: `- n9 (button "Inside tab"): reachable`.
+
+The recorded message, stack, `record.json`, and `test-results` for this test do not contain `settings({ reveal: { select: true } })`. That fix is set on the `PbError` in `src/steps/run.ts` and was not copied into the run record.
+
+The same test with `settings({ diagnosis: 'off', reveal: { select: true } })` added (`tests/tab-reveal.spec.ts`, pid 11740, exit 1, CLI `ms` 5318, test 3359 ms). The click landed. The failure is only the forced text check. First lines of the record:
+
+```
+Error: expect(locator).toHaveText(expected) failed
+
+Locator:  getByRole('button', { name: /^\s*Inside\s+tab\s*$/u, ...
+Expected: "nope"
+Received: "Inside tab"
+```
+
+The `toHaveText` expect inside the step took 2517 ms (it waited out its own timeout because the text stayed `Inside tab`). The failure is not "a person would first click the Two Tab".
+
+Element with opacity 0.01. Step 2265 ms, test 2696 ms. The message is one line, and it is not a timeout:
+
+```
+PbError: the "Faint" Button is transparent (opacity 0.01): a person cannot see it to click it
+```
+
+`diagnosis.md`: `- n3 (button "Faint"): hidden; transparent`.
+
+Cross-origin iframe. Searched 179 files under `playblocks-results` and `test-results`. Hits: 12. Both search terms occur in each of the 6 recorded `spec.ts` files (the test source, one copy per test). Every other file had no hit, including each `error-context.md`, `diagnosis.md`, `copy.html`, `snapshot.json`, `viewer.html`, and `record.json`. The iframe `copy.html` stores both typed texts (`Ada on the page`, `Ada typed in the frame`) and both passwords as `******`.
+
+Viewer. The five failures that keep a copy each have `diagnosis/viewer.html` (cover, closed tab, opacity 0.01, typo, iframe). `failureCopy off` has `diagnosis.md` and no `viewer.html`, no `copy.html`, and no `snapshot.json`.
+
+Opened the cover `diagnosis/viewer.html` in Chrome (`channel: 'chrome'`, throwaway profile `C:\pb\gcc\scratch\chrome-viewer`, not Dan's profile). Playwright's persistent context did not expose a process id (`chrome pid 0`). `context.close()` closed it, and a command-line search for `chrome-viewer` afterwards found none. Screenshot: `raw/viewer-cover.png`. One box, dashed, `left:8px; top:8px; width:66.4px; height:21px`, which is the Covered button's box. The picture is white because the cover is painted over the button, so the word Covered is not visible in the picture. The cover `div` has no box (the viewer skips `generic`). Clicking the box set the side panel to:
+
+```
+n3  button "Covered"
+level: reachable
+states: none
+```
+
+The same Chrome session opened the cover `diagnosis/copy.html`. The `<html>` element read `data-pb-engine="chromium"`, `data-pb-version="157.0.8103.78"`, `data-pb-viewport="1280x720"`. The same three attributes are on the other copies.
 
 ## D. Desktop
 
