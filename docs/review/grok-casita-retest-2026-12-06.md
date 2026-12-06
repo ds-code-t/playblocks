@@ -428,7 +428,62 @@ The run log is `.playblocks-events/364a970a30c78b5af855-eb24e1bf897e5da94c34-0.j
 
 ## H. Agents on Windows
 
-Pending.
+The extra page was served at `http://127.0.0.1:57992/` with `/fw/` mapped to `C:\pb\gcc\scratch\fw\node_modules` (Bootstrap's CSS answers there). CLI: `node dist\cli\bin.js`. Each call is its own process. The session host those calls shared was pid `82412`. `host stop` reported `{"stopped":82412,"graceful":true}`.
+
+`session start http://127.0.0.1:57992/ --width 1280 --height 720`, pid `26216`, exit 0, `ms` 259:
+
+```
+{"ok":true,"op":"session.start","ms":259,"items":[{"session":"s1","url":"http://127.0.0.1:57992/"}]}
+```
+
+`variants`, pid `45136`, exit 0, `ms` 7:
+
+```
+{"ok":true,"op":"variants","ms":7,"items":[{"conditions":[],"variants":[]}]}
+```
+
+`variants --try`, pid `82844`, exit 0, `ms` 141:
+
+```
+{"ok":true,"op":"variants","ms":141,"items":[{"conditions":[],"variants":[],"tried":[]}]}
+```
+
+The extra page declared no variants the reader returned. `--try` applied nothing.
+
+`resize 600 900`, pid `1848`, exit 0, `ms` 3:
+
+```
+{"ok":true,"op":"resize","ms":3,"items":[{"session":"s1","viewport":{"width":600,"height":900}}]}
+```
+
+`device phone`, pid `24748`, exit 0, `ms` 98:
+
+```
+{"ok":true,"op":"device","ms":98,"items":[{"session":"s1","device":"Pixel 7","viewport":{"width":412,"height":839}}]}
+```
+
+`device desktop`, pid `22376`, exit 0, `ms` 99:
+
+```
+{"ok":true,"op":"device","ms":99,"items":[{"session":"s1","device":"desktop","viewport":{"width":1280,"height":800}}]}
+```
+
+`snap`, pid `50768`, exit 0, `ms` 19. First lines:
+
+```
+{"ok":true,"op":"snap","ms":19,"items":[{"url":"http://127.0.0.1:57992/","title":"Extra visibility cases","file":".playblocks\\snapshots\\s1-1.json","visible":77,"reachable":6},"# Extra visibility cases","n6 heading \"Extra visibility cases\"","n15 button \"W03 in SVG foreignObject\"","n22 text \"Sticky header\"","n24 button \"W05 under sticky header\" ~dismiss n22","n30 button \"W07 fixed in on-screen transform\"","n32 dialog [open]","# dialog","n33 button \"W08 in dialog shown with show()\"",
+```
+
+`snapshot viewer` on that file, pid `9172`, exit 0, `ms` 132:
+
+```
+{"ok":true,"op":"snapshot.viewer","ms":132,"items":[{"file":"C:\\pb\\gcc\\scratch\\agent\\.playblocks\\snapshots\\viewer.html","picture":false}]}
+```
+
+The stored snapshot has no picture, so the viewer says `picture: false`.
+
+`session stop --all`, exit 0, `ms` 144: `{"stopped":1}`. `host stop`, exit 0, `ms` 118: `{"stopped":82412,"graceful":true}`. Heads: `raw/session-h.json`.
+
 
 ## Cleanup
 
