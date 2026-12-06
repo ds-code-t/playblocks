@@ -483,3 +483,11 @@ Script: `scripts/round3-reruns.mjs`; Chrome, Playwright's Firefox (raw BiDi) and
 | B6 | Tesseract modes against scale | Bordered 11 px button: exact only with PSM 11 at 1x; nothing at 3x. Faint 10 px text: exact in every mode at 1x and 3x. |
 
 The full re-review that follows from all of round 3 is in `composite-compendium.md`, section 9.
+
+## Round 11 (20:10): Grok's open questions on freezing
+
+Script: `scripts/freeze-experiments.mjs`, Chrome.
+
+- **After virtual time, the page's clock never returns to real time.** The page was paused for 300 ms, then released with `advance` (or a 500 ms budget, then `advance`). Over 1 s of real time, the page's `Date.now()` moved 13.7 to 16.3 million ms (3.8 to 4.5 hours), and a 50 ms timer fired 273,117 to 326,024 times, where 20 were expected. There is no policy back to real time. Virtual time is safe only on copies and throwaway pages; on a live page it would wreck timers, sessions and animations. This changes round 1's freeze (M11) into a copy-only technique.
+- **A second screenshot while frozen still hangs**, also with a 1 ms budget advance between shots. `pauseIfNetworkFetchesPending` allowed three shots, but timers ran (31,625 ticks), so it is not a freeze.
+- For a live page's pictures, animations at rate 0 alone is the safe freeze. Timers keep running, and the page can see its animation clock stop.

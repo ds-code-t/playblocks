@@ -83,7 +83,7 @@ One WebSocket protocol; one session per page or frame.
 | `Page.captureSnapshot` (MHTML) | A one-file archive with shadows and frames; no typed values, no canvas. | out | Grok |
 | `Page.createIsolatedWorld` and `Runtime.evaluate` there | Our scripts, invisible to page JavaScript. | iso | built (detector), Grok |
 | `Page.startScreencast` | A frame stream (too slow: one frame in 400 ms). | out | Grok |
-| `Emulation.setVirtualTimePolicy` | Stops timers and clocks. | visible | ran |
+| `Emulation.setVirtualTimePolicy` | Stops timers and clocks. | any: once used, the page's clock never returns to real time (it ran 3.8 hours ahead per real second after release, M58). Copies and throwaway pages only. | ran |
 | `Emulation.setPageScaleFactor` | Pinch zoom (breaks Playwright clicks). | visible | ran |
 | `Emulation.setEmulatedMedia`, `setEmulatedVisionDeficiency` | Media and vision lenses. | visible on live, free on copy | ran |
 | `Animation.setPlaybackRate`, `setPaused` | Freezes CSS animations (playback rate 0 works; paused does not). | visible | ran |
@@ -213,7 +213,8 @@ How the interfaces above are put to work. Grouped by what they are for.
 
 | Freeze | Stops | Catch |
 | --- | --- | --- |
-| `Animation.setPlaybackRate` 0, then virtual time paused | CSS animations and timers; the snapshot, the accessibility tree and **one** screenshot still work. | A second screenshot while frozen hangs, in either order (M50, G53); release virtual time before the next. The page sees time jump. |
+| `Animation.setPlaybackRate` 0, then virtual time paused | CSS animations and timers; the snapshot, the accessibility tree and **one** screenshot still work. | **Copies and throwaway pages only**: after release the page's clock runs hours ahead of real time (M58). A second screenshot while frozen hangs (M50, M59). |
+| `Animation.setPlaybackRate` 0 alone | CSS animations, for pictures; timers keep running | The safe freeze for a live page's pictures; the page sees its animation clock stop |
 | Reduced-motion lens | Animations, where the page respects it. | Only respectful pages. |
 | Freeze sheet on the copy | CSS animations. | Copy only. |
 | Scripts off | JavaScript timers only. | Not CSS. |
@@ -297,7 +298,7 @@ Combinations that are stronger than their parts.
 - **3x device scale + OCR, only where ink has no text.** The colour-count or ink detector picks the spots, and the 3x copy makes them readable. OCR then runs rarely and reads well.
 - **Breakpoint search + viewport lenses.** The search picks the widths, and the lenses show each variant.
 - **Lifted frames and shadow roots + the 3x lens.** Each component becomes its own sharp, full-size picture and text: Dan's component capture.
-- **Freeze sequence + snapshot + one screenshot.** A consistent capture of a moving page from outside; release virtual time before any second screenshot.
+- **Freeze sequence + snapshot + one screenshot, on a copy.** A consistent capture of a moving page. On a live page use animation rate 0 alone: virtual time would leave the page's clock running hours ahead (M58).
 - **Listeners + `isClickable` + cursor + role + framework handlers + effect map.** Six signals for "is this interactive?", with the effect map as the truth to score the others against.
 - **Accessibility tree per candidate + modal collapse as a signal.** Names where markup has none, and "a modal is open" for free.
 - **Evidence matrix + position.** The yes-or-no pattern across sources tells most hidden mechanisms apart; position separates "off screen" from "invisible ink".
@@ -317,7 +318,8 @@ Places where one finding overturned another, kept so they are not repeated.
 | Chromium's tall shot fires 2 `resize` and 2 ResizeObserver | Usually 1 and 0; 2 and 2 only in some first runs | Grok, rerun |
 | Scripts off freezes time in the copy | Only JavaScript timers; CSS animations keep running | Grok, rerun by us |
 | Virtual time is a full freeze | Timers yes, CSS animations no; animation rate 0 first, then virtual time, works | ours |
-| The combined freeze allows any number of screenshots | Only one; the second hangs | Grok round 3 and ours (G53, M50) |
+| The combined freeze allows any number of screenshots | Only one; the second hangs | Grok round 3 and ours (G53, M50, M59) |
+| Virtual time is a safe freeze on a live page (round 1, M11) | Once released, the page's clock runs hours ahead of real time and never returns; copies only | ours (M58) |
 | Playwright's screenshot is invisible to the page | Its default hides the caret by writing a style into the page; `caret: 'initial'` or DevTools' screenshot write nothing | Grok round 3 and ours (G52, M49); the default evidence screenshot changed |
 | Predicting hit tests from boxes and paint order works 90% of the time | 66% on a rerun, 97% only with special rules for spacers and backdrops | Grok round 3 (G47) |
 | An open popover reads hidden through DOMSnapshot (a reader bug?) | Our probe's own click had closed it (light dismiss) | ours |
@@ -458,6 +460,8 @@ Still dead, and not retried:
 
 #### What this changes, if Dan agrees
 
+0. **Virtual time never touches a live page.** Once used, the page's clock runs hours ahead of real time for good (M58). Freezes with virtual time are for copies and throwaway pages; a live page's pictures use animation rate 0 alone.
+
 1. **Name the kinds.** The composite becomes a family with one model: step, failure, agent, big-page, component, responsive, archival. A setting picks the kind per block, with inheritance scope.
 2. **Firefox's complete copy** can include closed shadow roots through BiDi, beside Playwright's own connection in the same browser, after a one-line Playwright warm-up in the page (M57).
 3. **Every outside read pulls the document first** (`DOM.getDocument`), because the top layer and DOM events depend on it.
@@ -469,11 +473,11 @@ Still dead, and not retried:
 | What | Where |
 | --- | --- |
 | Every source and tool, in detail, with the "Recombining" section | `docs/research/composite-building-blocks.md` |
-| Every finding with its verdict (M1 to M57, G1 to G71) | `docs/research/composite-findings-ledger.md` |
-| Our experiment rounds 1 to 10 | `docs/research/own-experiments-2026-12-05.md` |
+| Every finding with its verdict (M1 to M59, G1 to G71) | `docs/research/composite-findings-ledger.md` |
+| Our experiment rounds 1 to 11 | `docs/research/own-experiments-2026-12-05.md` |
 | Non-intrusive capture and the copy | `docs/research/non-intrusive-capture.md` |
 | Grok reports | PR #1 (`non-intrusive-capture-grok-2026-12.md`), PR #2 (`wild-experiments-grok-2026-12.md`), PR #3 (round 3: `grok-round3-lazy-engineer.md`, `-probabilist.md`, `-geometer.md`, `-compositor.md`, summary stub; sessions 5 to 12 raw in `grok-round3-raw/`) |
 | Grok prompts | `grok-prompt-round3-2026-12-05.md`, `grok-prompt-round3b-2026-12-05.md` |
 | Earlier composite research | `composite-universal.md`, `composite-as-default.md`, `composite-deep-research.md`, `compositing-principles.md`, `obscured-contexts.md`, `devtools-for-agents.md`, `screen-blocks.md` |
 | The design as built | `docs/design.md`, "Composite snapshots" |
-| Scripts | `scripts/nonintrusive-probe.ts`, `replay-probe.ts`, `composite-experiments.mjs`, `viewport-experiments.mjs`, `probe-experiments.mjs`, `probe-experiments-2.mjs`, `lens-experiments.mjs`, `identity-stress.ts`, `full-copy.mjs`, `scale-experiments.mjs`, `round3-reruns.mjs`, `bidi-beside-playwright.mjs`; `docs/research/composite/` and `docs/research/obscured/` |
+| Scripts | `scripts/nonintrusive-probe.ts`, `replay-probe.ts`, `composite-experiments.mjs`, `viewport-experiments.mjs`, `probe-experiments.mjs`, `probe-experiments-2.mjs`, `lens-experiments.mjs`, `identity-stress.ts`, `full-copy.mjs`, `scale-experiments.mjs`, `round3-reruns.mjs`, `bidi-beside-playwright.mjs`, `freeze-experiments.mjs`; `docs/research/composite/` and `docs/research/obscured/` |
