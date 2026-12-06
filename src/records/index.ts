@@ -8,6 +8,7 @@ export {
   entity,
   eventsFile,
   hashSecret,
+  onSecretValue,
   log,
   type PbEvent,
   recordError,

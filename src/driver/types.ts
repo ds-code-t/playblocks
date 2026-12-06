@@ -50,6 +50,8 @@ export interface Action {
   files?: string[];
   /** Stops a long action (typing) between chunks when the caller has gone (the client disconnected). */
   signal?: AbortSignal;
+  /** The path the mouse takes to the element (hover): straight, or one side of the corner first. */
+  path?: 'straight' | 'horizontal' | 'vertical';
 }
 
 export type WaitCondition =

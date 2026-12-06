@@ -6,7 +6,7 @@ import { withThresholds } from './capture.ts';
 import type { Page } from '@playwright/test';
 import { type Action, type Driver, resolveKeys } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
-import { categoryList, getCategory } from '../describe/index.ts';
+import { categoryList, type Description, getCategory } from '../describe/index.ts';
 import {
   applyOverrides,
   evidence,
@@ -491,10 +491,16 @@ export async function runOnDriver(
         st.scope = words(a.target!);
         st.prev = undefined;
         break;
+      case 'hover': {
+        // The mouse path: the phrase's, else its element type's default (a menu item: horizontal).
+        const t = a.target && !('it' in a.target) ? (a.target as Description) : undefined;
+        const path = a.path ?? (t?.category ? getCategory(t.category)?.mousePath : undefined);
+        await act(a, { name: 'hover', ...(path ? { path } : {}) });
+        break;
+      }
       case 'click':
       case 'dblclick':
       case 'rightclick':
-      case 'hover':
       case 'check':
       case 'uncheck':
       case 'clear':

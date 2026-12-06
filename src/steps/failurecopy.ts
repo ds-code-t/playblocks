@@ -183,3 +183,35 @@ export async function keepSoftCopy(
     return undefined;
   }
 }
+
+/**
+ * The values in password and other secret fields of every frame, reported as secrets when a test
+ * fails, so every file written about the failure masks them, Playwright's own error-context.md
+ * included (Grok's composite check, part 3: passwords typed with page.fill were in clear text).
+ * Read-only; never throws.
+ */
+export async function maskFieldSecrets(page: Page | undefined): Promise<number> {
+  if (!page || page.isClosed?.() || typeof page.frames !== 'function') return 0;
+  const { onSecretValue } = await import('../records/index.ts');
+  let n = 0;
+  for (const f of page.frames()) {
+    const values = await f
+      .evaluate(() =>
+        Array.from(document.querySelectorAll('input'))
+          .filter(
+            (i) =>
+              i.type === 'password' ||
+              /^(current-password|new-password|one-time-code|cc-number|cc-csc)$/.test(i.autocomplete) ||
+              /pass|secret|token|\bpin\b|otp|cvv/i.test(`${i.name} ${i.id}`),
+          )
+          .map((i) => i.value)
+          .filter((v) => v.length >= 3),
+      )
+      .catch(() => [] as string[]);
+    for (const v of values) {
+      onSecretValue(v);
+      n++;
+    }
+  }
+  return n;
+}

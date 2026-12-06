@@ -3,7 +3,7 @@
 // node_modules; default /tmp/pbfw/node_modules), captures it with today's browser driver, and
 // compares each "Vnn" button's level and reveal steps with what a sighted person can do
 // (data-expect on the page). Research harness; run: node scripts/visibility-torture.mjs [--json]
-import { readFileSync, existsSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { chromium, firefox, webkit } from '@playwright/test';
@@ -21,8 +21,19 @@ const server = createServer((req, res) => {
   let file = url.startsWith('/fw/')
     ? join(fw, url.slice(4))
     : join(fixture, url === '/' ? 'index.html' : url);
-  // rxjs's ES modules import without extensions.
-  for (const tail of ['.js', '/index.js']) if (!existsSync(file) && existsSync(file + tail)) file += tail;
+  // rxjs's ES modules import without extensions. On a disk that ignores case (Windows, macOS),
+  // ./internal/Observable is also the folder "observable": a folder is never served, its .js twin is.
+  const isDir = (f) => existsSync(f) && statSync(f).isDirectory();
+  if (!existsSync(file) || isDir(file))
+    for (const tail of ['.js', '.mjs', '/index.js'])
+      if (existsSync(file + tail) && !isDir(file + tail)) {
+        file += tail;
+        break;
+      }
+  if (isDir(file)) {
+    res.writeHead(404).end();
+    return;
+  }
   if (!existsSync(file)) {
     res.writeHead(404).end();
     return;
@@ -146,7 +157,7 @@ try {
       }
       // An option in an open select is drawn by the browser outside the page: it stays "open".
       r.revealed =
-        r.expect === 'open'
+        r.expect === 'open' && after?.role === 'option'
           ? 'n/a (native list)'
           : r.expect === 'dismiss' && after?.level === 'reachable'
             ? 'n/a (a plain cover: Escape cannot remove it, the step fails with that fix)'

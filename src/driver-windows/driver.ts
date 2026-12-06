@@ -30,6 +30,8 @@ export class WindowsDriver implements Driver {
   graft?: { port: number };
   #cdp?: { browser: import('@playwright/test').Browser };
   #graftSince?: number;
+  /** Where PlayBlocks last put the mouse (screen pixels), for mouse paths. */
+  #mouse?: { x: number; y: number };
   /** Grafted pages by prefix (w0, w1, ...): their browser drivers act on their refs. */
   #pages = new Map<string, import('../driver-browser/index.ts').BrowserDriver>();
 
@@ -488,6 +490,9 @@ export class WindowsDriver implements Driver {
     const focused =
       (a.name === 'type' || a.name === 'paste' || a.name === 'press') &&
       (b.hasFocus ? await b.hasFocus(this.#rid(ref)).catch(() => false) : this.#node(ref)?.focused === true);
+    const from = this.#mouse;
+    if (a.name === 'click' || a.name === 'dblclick' || a.name === 'rightclick' || a.name === 'hover')
+      this.#mouse = { x, y };
     switch (a.name) {
       case 'click':
         return b.click(x, y);
@@ -496,6 +501,9 @@ export class WindowsDriver implements Driver {
       case 'rightclick':
         return b.click(x, y, { button: 'right' });
       case 'hover':
+        // A mouse path (Dan, 2026-12-05, locked): one side of the corner first, from where it is.
+        if (a.path && a.path !== 'straight' && from)
+          await b.move(a.path === 'horizontal' ? x : from.x, a.path === 'horizontal' ? from.y : y);
         return b.move(x, y);
       case 'focus':
         return b.focus(this.#rid(ref));

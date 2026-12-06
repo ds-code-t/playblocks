@@ -75,6 +75,9 @@ import {
   type SnapshotFile,
   snapshotData,
   viewerHtml,
+  query,
+  type SNode,
+  type RevealAction,
 } from '../snapshot/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
@@ -676,6 +679,89 @@ async function sectionsByLabel(root: Root, d: Description): Promise<Locator | un
   return found.length ? found.reduce((a, b) => a.or(b)) : undefined;
 }
 
+/** The composite's node for an element on the page (its ref from the last capture), if any. */
+async function nodeOf(
+  el: Locator,
+): Promise<
+  { snap: Snapshot; node: SNode; driver: { reveal(r: RevealAction[]): Promise<void> } } | undefined
+> {
+  const page = el.page();
+  try {
+    const { pageCapture } = await import('./capture.ts');
+    const cap = await pageCapture(page);
+    const snap = new Snapshot(cap.file);
+    const ref = await el.evaluate(
+      (e) =>
+        (window as unknown as Record<symbol, { byEl: WeakMap<Element, string> }>)[
+          Symbol.for('playblocks.refs')
+        ]?.byEl.get(e),
+      undefined,
+      { timeout: 500 },
+    );
+    return ref && snap.byRef.has(ref) ? { snap, node: snap.node(ref), driver: cap.driver } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * What the composite says it takes to show an element no section or control names in the markup's
+ * own words (a tab, a popover, a hover menu): do it when the setting "reveal" allows each step,
+ * else fail at once and say what a person would do first (Grok's composite check, part 3). Covers
+ * are left to the wait (they often go away by themselves); their reason is added if it times out.
+ */
+async function compositeReveal(first: Locator): Promise<void> {
+  const found = await nodeOf(first);
+  if (!found || found.node.level !== 'reachable') return;
+  const steps = (found.node.reveal ?? []).filter((r) => r.action !== 'scroll' && r.action !== 'dismiss');
+  if (!steps.length) return;
+  const allow = currentSettings().reveal;
+  const { revealWords } = await import('./ondriver.ts');
+  const say = steps.map((r) => revealWords(found.snap, r)).join(', then ');
+  if (steps.every((r) => allow[r.action as keyof typeof allow])) {
+    await found.driver.reveal(steps);
+    return;
+  }
+  const off = [...new Set(steps.map((r) => r.action).filter((x) => !allow[x as keyof typeof allow]))];
+  throw new PbError('E_STATE', `the element is not shown yet: a person would first ${say}`, {
+    fix: `say it in the test ("${say}"), or let steps do it: settings({ reveal: { ${off.map((x) => `${x}: true`).join(', ')} } })`,
+  });
+}
+
+/**
+ * A step that timed out on its element: add what the composite knows (hidden and why, covered by
+ * what, transparent, the reveal it needs), so the failure says why and not only that time ran out.
+ */
+async function explainTimeout(e: Error, a: StepAction, ctx: RunCtx): Promise<void> {
+  if (!/Timeout \d+ms exceeded|timed out/i.test(e.message) || /The composite:/.test(e.message)) return;
+  const t = a.target;
+  const page = ctx.page ?? currentPage();
+  if (!t || 'it' in t || listOf(t) || !page || typeof page.evaluate !== 'function') return;
+  try {
+    const { pageCapture } = await import('./capture.ts');
+    const snap = new Snapshot((await pageCapture(page)).file);
+    const hit = query(snap, writeTarget(t), { mode: 'full' })[0];
+    if (!hit) return;
+    const n = snap.node(hit.ref);
+    const { revealWords } = await import('./ondriver.ts');
+    const cover = (n.reveal ?? []).find((r) => r.action === 'dismiss');
+    const covered = n.el.getAttribute('data-pb-hit') === '0' || !!cover;
+    const coverNode = cover ? snap.byRef.get(cover.target) : undefined;
+    const why = cover
+      ? `covered by ${cover.target}${coverNode ? ` (${coverNode.tag}${coverNode.name ? ` "${coverNode.name}"` : ''})` : ''}: a person would wait for it to go, or close it first`
+      : n.level === 'hidden'
+        ? `hidden (${n.why ?? 'not drawn'})`
+        : n.level === 'reachable'
+          ? `not shown yet: a person would first ${(n.reveal ?? []).map((r) => revealWords(snap, r)).join(', then ')}`
+          : covered
+            ? `visible but covered${n.why ? ` (${n.why})` : ''}`
+            : 'visible';
+    addToError(e, `The composite: ${n.ref} (${n.role} "${n.name}") is ${why}`);
+  } catch {
+    // No capture here (a closed page, another surface): the timeout stands as it is.
+  }
+}
+
 /** The matches inside one group (numbered by the group's place in the page). */
 async function inGroupOf(loc: Locator, g: Description): Promise<Locator> {
   const els = await loc.elementHandles();
@@ -779,7 +865,7 @@ export async function revealLocator(loc: Locator, allowExpand = true): Promise<v
     return out;
   });
   const controls = [...(await list.getProperties()).values()].map((h) => h.asElement()).filter((e) => !!e);
-  if (!controls.length) return;
+  if (!controls.length) return compositeReveal(first);
   if (!allowExpand) {
     // The hint names the control by the project's own element type when one fits (call 20, a
     // Toggle), else as a person finds it: a summary by its text, anything else as a Button.
@@ -2452,6 +2538,20 @@ const ELEMENT_VERBS = new Set([
 ]);
 
 /** A phrase as text for its record (a project step is named by its pattern's name). */
+/**
+ * Add a line to an error's message, and to its stack, which is what the test runner reports from
+ * (Playwright reads the stack's first lines as the message).
+ */
+function addToError(e: Error, line: string, first = false): void {
+  const old = e.message;
+  // Right under the first line: long messages (a call log) are cut in records after a few lines.
+  const [head, ...rest] = old.split('\n');
+  e.message = first ? `${line}\n${old}` : [head, line, ...rest].join('\n');
+  if (e.stack?.includes(old)) e.stack = e.stack.replace(old, e.message);
+  else if (e.stack)
+    e.stack = `${e.stack.split('\n')[0]}\n${line}\n${e.stack.split('\n').slice(1).join('\n')}`;
+}
+
 const networkCauses = new WeakMap<object, string>();
 
 /** Name a certificate or proxy error as the root cause; later failures in the test point back to it. */
@@ -2461,12 +2561,12 @@ function flagNetworkCause(e: Error, ctx: RunCtx): void {
   if (rc) {
     if (key) networkCauses.set(key, rc);
     recordEvent({ type: 'log', level: 'error', msg: rc });
-    if (!e.message.includes('likely root cause')) e.message = `${rc}\n${e.message}`;
+    if (!e.message.includes('likely root cause')) addToError(e, rc, true);
     return;
   }
   const earlier = key ? networkCauses.get(key) : undefined;
   if (earlier && /timeout|timed out|not found/i.test(e.message) && !e.message.includes('likely root cause'))
-    e.message = `${e.message}\n(earlier in this test: ${earlier})`;
+    addToError(e, `(earlier in this test: ${earlier})`);
 }
 
 /** The text of a gesture (phrases joined by ->), kept on its first phrase. */
@@ -2583,6 +2683,7 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
       // A certificate or proxy error is named as the likely root cause, here and on the timeouts
       // that follow it in the same test (Dan, 2026-12-06 00:10, locked).
       flagNetworkCause(e as Error, ctx);
+      if (ELEMENT_VERBS.has(a.verb) || a.verb === 'assert') await explainTimeout(e as Error, a, ctx);
       if (a.target && !('it' in a.target) && !listOf(a.target))
         noteFailedTarget(ctx.ti, writeTarget(a.target));
       setIt(undefined);
@@ -3995,14 +4096,44 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   if (ctx.mode === 'human' && INPUT_VERBS.has(a.verb) && !('it' in a.target!)) {
     // Stand-ins (closed roots, canvas text) refuse evaluate, even to look it up: treat as not inert.
     let inert = false;
-    try {
-      inert = await loc
+    let faded = 1;
+    const readFade = () =>
+      loc
         .first()
-        .evaluate((el) => !!el.closest('[inert]'), undefined, { timeout: 1000 })
-        .catch(() => false);
+        .evaluate(
+          (el) => {
+            // How faded it is, as a person sees it: opacity and filter opacity, multiplied down.
+            let o = 1;
+            for (let e: Element | null = el; e; e = e.parentElement) {
+              const cs = getComputedStyle(e);
+              o *= Number(cs.opacity);
+              for (const m of (cs.filter || '').matchAll(/opacity\(\s*([\d.]+)(%?)\s*\)/g))
+                o *= Number(m[1]) / (m[2] ? 100 : 1);
+            }
+            return [!!el.closest('[inert]'), o] as [boolean, number];
+          },
+          undefined,
+          { timeout: 1000 },
+        )
+        .catch(() => [false, 1] as [boolean, number]);
+    try {
+      [inert, faded] = await readFade();
+      // A fade-in is waited for, within the step's time.
+      const until = Date.now() + (timeout ?? 5000);
+      while (!inert && faded < currentSettings().visibility.opacity && Date.now() < until) {
+        await new Promise((r) => setTimeout(r, 100));
+        [inert, faded] = await readFade();
+      }
     } catch {
       inert = false;
     }
+    // Transparent (Grok's composite check: an opacity 0.01 button was clicked): a person cannot see it.
+    if (faded < currentSettings().visibility.opacity)
+      throw new PbError(
+        'E_STATE',
+        `${writeTarget(a.target!)} is transparent (opacity ${Math.round(faded * 1000) / 1000}): a person cannot see it to ${a.verb} it`,
+        { fix: 'wait for it to fade in, or act in full mode if the test means the hidden element' },
+      );
     if (inert)
       throw new PbError(
         'E_STATE',

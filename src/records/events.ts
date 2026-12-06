@@ -100,9 +100,13 @@ onSkip((e) => {
 });
 
 // Secrets resolved in this worker are reported as hashes so the reporter can mask them.
-onSecret((value) => {
-  recordEvent({ type: 'secrets', hashes: [hashSecret(value)] });
-});
+onSecret((value) => onSecretValue(value));
+
+/** Report a value as a secret (by hash): the whole value and each of its words of 3 or more characters. */
+export function onSecretValue(value: string): void {
+  const parts = value.split(/[\s"'`<>()[\]{},;=]+/).filter((x) => x.length >= 3);
+  recordEvent({ type: 'secrets', hashes: [...new Set([value, ...parts])].map(hashSecret) });
+}
 
 /** Record a business entity (account number, case id, test user) used by this test. */
 export function entity(

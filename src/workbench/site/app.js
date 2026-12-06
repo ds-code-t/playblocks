@@ -1371,6 +1371,7 @@
       'Visibility cut-offs',
     ],
     ['visibility.ink', 'Contrast below this, text is not seen', 'decimal', 'Visibility cut-offs'],
+    ['visibility.text', 'Text drawn smaller than this (px) cannot be read', 'decimal', 'Visibility cut-offs'],
     ['network.proxy', 'Proxy entry used when nothing names one', 'text', 'Network and certificates'],
     [
       'network.certificate',

@@ -5,6 +5,7 @@ import {
   type CaptureOptions,
   type CaptureResult,
   capturePage,
+  imageBackdrops,
   type Driver,
   type WaitCondition,
 } from '../driver/index.ts';
@@ -50,6 +51,8 @@ export class BrowserDriver implements Driver {
     // Closed shadow roots and what sits in them, through DevTools (Chromium).
     if (recipe.closedRoots) await exposeClosedRoots(page).catch(() => 0);
     const t0 = performance.now();
+    // Background images behind text: their colours, for the text's ink (read only, short budget).
+    await main.evaluate(imageBackdrops, 300).catch(() => 0);
     const top = (await main.evaluate(capturePage, opts)) as CaptureResult;
     let nodes = top.count;
     let skipped = top.skippedHits;

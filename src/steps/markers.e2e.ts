@@ -130,3 +130,32 @@ test('hints name the project type (call 20); slide-out menus follow the expandab
     await browser.close();
   }
 });
+
+test('a closed tab: fails at once with the tab to select, or selects it when reveal allows (Grok, part 3)', async () => {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+  });
+  const { settings } = await import('./settings.ts');
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<div role="tablist">
+      <button role="tab" aria-selected="true" aria-controls="p1">One</button>
+      <button role="tab" aria-selected="false" aria-controls="p2">Two</button></div>
+      <div id="p1" role="tabpanel"><button>Shown</button></div>
+      <div id="p2" role="tabpanel" hidden><button onclick="this.textContent='done'">Inside tab</button></div>
+      <script>for (const b of document.querySelectorAll('[role=tab]')) b.onclick = () => { for (const x of b.parentElement.children) { x.setAttribute('aria-selected', String(x === b)); document.getElementById(x.getAttribute('aria-controls')).hidden = x !== b; } };</script>`);
+    const t0 = Date.now();
+    await assert.rejects(
+      () => runSentence(page, 'click the "Inside tab" Button', { timeout: 3000 }),
+      /a person would first click the "Two" Tab/,
+    );
+    assert.ok(Date.now() - t0 < 2500, 'it fails at once, not at the time-out');
+    settings({ reveal: { select: true } });
+    await runSentence(page, 'click the "Inside tab" Button', { timeout: 3000 });
+    assert.equal(await page.locator('#p2 button').textContent(), 'done');
+  } finally {
+    settings({ reveal: { select: false } });
+    await browser.close();
+  }
+});

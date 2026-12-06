@@ -70,7 +70,7 @@ async function desktop(app: string, name: string): Promise<void> {
     if (reader && rect)
       ocr = await reader
         .call(backend, rect)
-        .then((w) => w.length)
+        .then((w) => (Array.isArray(w) ? w.length : 'not available here'))
         .catch((e: Error) => `failed: ${e.message}`);
     const meta = {
       real: true,
@@ -82,6 +82,27 @@ async function desktop(app: string, name: string): Promise<void> {
       capturedAt: new Date().toISOString(),
     };
     writeFileSync(file, `${JSON.stringify({ meta, states: [tree] }, null, 1)}\n`);
+    // The same reading as a snapshot, ready for evidence(), queries and the viewer.
+    const { uiaToMarkup } = await import('../src/driver-windows/index.ts');
+    const c = uiaToMarkup(tree as Parameters<typeof uiaToMarkup>[0]);
+    const snapFile = join(out, `desktop-${name}.snapshot.json`);
+    writeFileSync(
+      snapFile,
+      `${JSON.stringify({
+        v: 1,
+        kind: 'desktop',
+        viewport: c.viewport,
+        html: c.html,
+        meta: { title: (tree as { name?: string }).name, app, capturedAt: meta.capturedAt },
+        sources: [
+          {
+            name: process.platform === 'linux' ? 'atspi' : 'uia',
+            ms,
+            nodes: (c.html.match(/data-pb-id=/g) ?? []).length,
+          },
+        ],
+      })}\n`,
+    );
     console.log(
       `${file} ${ms} ms${bulk ? ` (${bulk})` : ''}${providers ? `, providers ${providers}` : ''}${ocr !== undefined ? `, OCR ${ocr}` : ''}`,
     );

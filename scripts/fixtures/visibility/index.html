@@ -232,5 +232,21 @@ Component({ selector: 'pb-ng', standalone: true, template: `
 bootstrapApplication(Ng, { providers: [provideExperimentalZonelessChangeDetection()] })
   .then(() => document.body.dataset.ng = 'ok').catch((e) => { document.body.dataset.ng = 'fail ' + e.message; });
 </script>
+<h2>Effects a person cannot see through (Grok's composite check, 2026-12-05, W cases)</h2>
+<div class="row">
+  <div class="cell" style="background:#fff"><button data-expect="hidden" style="mix-blend-mode:screen;background:#fff;color:#000;border:1px solid #000">V80 mix-blend screen vanishes</button></div>
+  <div class="cell"><button data-expect="hidden" style="filter:opacity(0)">V81 filter opacity 0</button></div>
+  <div class="cell"><div style="filter:opacity(0)"><button data-expect="hidden">V82 parent filter opacity 0</button></div></div>
+  <div class="cell"><button data-expect="scroll" style="zoom:0">V83 zoom 0 is zoom 1</button></div>
+  <div class="cell"><button data-expect="hidden" style="zoom:0.01">V84 zoom 0.01</button></div>
+  <div class="cell"><div style="display:inline-block;background-image:url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%228%22 height=%228%22%3E%3Crect width=%228%22 height=%228%22 fill=%22%23c45b2d%22/%3E%3C/svg%3E')"><button data-expect="hidden" style="appearance:none;background:transparent;border:0;color:#c45b2d;font:16px sans-serif;padding:6px 10px">V85 same colour as image</button></div></div>
+  <div class="cell" style="background:#fff"><button data-expect="scroll" style="mix-blend-mode:multiply;background:#fff;color:#900;border:1px solid #900">V86 mix-blend multiply still seen</button></div>
+  <div class="cell"><button popovertarget="pb-pop">Open the popover</button><div id="pb-pop" popover><button data-expect="scroll+open">V87 in closed popover</button></div></div>
+  <div class="cell"><div style="contain:paint;width:70px;height:28px;position:relative;border:1px solid #888"><button data-expect="hidden" style="position:absolute;left:200px;top:0">V88 outside contain paint</button></div></div>
+  <div class="cell"><div style="contain:paint;width:220px;height:40px;border:1px solid #888"><button data-expect="scroll">V89 inside contain paint</button></div></div>
+  <div class="cell"><div role="tablist" onclick="const t=event.target.closest('[role=tab]');if(!t)return;const tabs=[...this.children];const panels=[...this.nextElementSibling.children];tabs.forEach((x,i)=>{x.setAttribute('aria-selected',String(x===t));panels[i].style.display=x===t?'':'none'})"><button role="tab" aria-selected="true">Grok one</button><button role="tab" aria-selected="false">Grok two</button></div><div><div role="tabpanel">first panel</div><div role="tabpanel" style="display:none"><button data-expect="scroll+tab">V90 panel away from its tabs</button></div></div></div>
+  <div class="cell"><button data-expect="hidden" style="transform:scale(0.05);transform-origin:0 0">V91 scaled to a speck</button></div>
+</div>
+
 </body>
 </html>

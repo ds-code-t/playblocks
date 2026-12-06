@@ -323,6 +323,9 @@ Dan reviewed calls 1 to 6 of `docs/review/judgment-calls-clean-sheet.md` and loc
   - a size under 1 px has no size;
   - a sliver under 8 px at the screen edge is off screen;
   - text contrast under 1.05 has no ink.
+  - text drawn under 4 px (font size times any scaling) is too small to read (added 2026-12-06, judgment call 50).
+  What counts toward these (judgment calls 50 to 52, after Grok's composite check): filter opacity multiplies into opacity; separable blend modes are applied before the contrast test; a background image's average colour is the background (decoded off the page within the step's budget); `contain: paint` clips like `overflow: clip`; `zoom: 0` is `zoom: 1`, as all three engines compute it.
+- **Reveals and failures after Grok's check (judgment calls 53 to 56).** A closed popover is revealed by its `popovertarget` opener; tabs pair with panels up to two levels above the panels' container. A step whose target is reachable does the composite's reveal when the reveal setting allows it, and otherwise fails at once naming the control. A timed-out step adds the composite's reason on its second line (covered by what, hidden why, or not shown yet). Human mode refuses to act on a transparent element after waiting the step's timeout for a fade-in.
 - **Inert content is "visible but not interactive (inert)" (call 6).** A click or typing on it fails, saying it is inert.
 - **States, for all of PlayBlocks (general rule).**
   - **The list.** Element states, named as the W3C names them, each with its opposite:

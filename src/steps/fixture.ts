@@ -202,6 +202,8 @@ export const test = dataTest.extend<StepFixtures>({
     await finishAudits(info).catch(() => undefined);
     // A failed test keeps the complete copy of its page and the composite (G38), before anything
     // else touches the page.
+    // Secrets typed into the page's fields are masked in every file about the failure.
+    if (info.status !== info.expectedStatus) await maskFieldSecrets(page).catch(() => 0);
     await keepFailureCopy(info, page).catch(() => undefined);
     await finishRecording(info).catch(() => undefined);
   },
@@ -210,7 +212,7 @@ export const test = dataTest.extend<StepFixtures>({
 export { expect };
 import { pruneOnce, recordEvent, REPORTER_PATH, RESULTS_DIR } from '../records/index.ts';
 import { recordCanvasText } from './canvastext.ts';
-import { keepFailureCopy } from './failurecopy.ts';
+import { keepFailureCopy, maskFieldSecrets } from './failurecopy.ts';
 import { notePublishAtTestEnd } from './publishblock.ts';
 import { recordChanges } from './tense.ts';
 

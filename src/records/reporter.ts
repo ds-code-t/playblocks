@@ -326,7 +326,10 @@ export default class PlayBlocksReporter implements Reporter {
         mkdirSync(join(dir, 'attachments'), { recursive: true });
         const target = join(dir, 'attachments', name);
         if (/^text\/|json|markdown|xml/.test(a.contentType)) {
-          writeFileSync(target, this.#mask(readFileSync(a.path, 'utf8')));
+          const text = this.#mask(readFileSync(a.path, 'utf8'));
+          writeFileSync(target, text);
+          // The test's own output folder keeps no clear-text secrets either (error-context.md).
+          if (text !== readFileSync(a.path, 'utf8')) writeFileSync(a.path, text);
         } else copyFileSync(a.path, target);
         attachments.push({ name: a.name, file: `attachments/${name}`, type: a.contentType });
       } else if (a.body) {

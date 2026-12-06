@@ -46,7 +46,7 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
   const vh = window.innerHeight;
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
   const KEEP_ATTR =
-    /^(id|class|name|type|role|href|alt|title|placeholder|for|lang|dir|tabindex|hidden|disabled|readonly|required|multiple|size|open|selected|checked|aria-[\w-]+|data-(?!pb-)[\w-]+|value|min|max|step|maxlength|pattern|autocomplete|src|action|method|target|rel|scope|colspan|rowspan|contenteditable|draggable|label|inert)$/i;
+    /^(id|class|name|type|role|href|alt|title|placeholder|for|lang|dir|tabindex|hidden|disabled|readonly|required|multiple|size|open|selected|checked|aria-[\w-]+|data-(?!pb-)[\w-]+|value|min|max|step|maxlength|pattern|autocomplete|src|action|method|target|rel|scope|colspan|rowspan|contenteditable|draggable|label|inert|popover|popovertarget|popovertargetaction)$/i;
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const escA = (s: string) => esc(s).replace(/"/g, '&quot;');
   const r1 = (x: number) => Math.round(x * 10) / 10;
@@ -59,12 +59,54 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
       .map(Number);
     return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
   };
+  // Average colours of background images, measured before the capture (imageBackdrops below).
+  const imgBg = w[Symbol.for('playblocks.imgbg')] as WeakMap<Element, string> | undefined;
+  let bgFromImage = false;
   const effectiveBg = (el: Element | null): string => {
+    bgFromImage = false;
     for (let e = el; e; e = e.parentElement) {
-      const c = rgb(getComputedStyle(e).backgroundColor);
+      const cs = getComputedStyle(e);
+      // A background image paints over the colour under it: its own average colour, when known.
+      if (cs.backgroundImage && cs.backgroundImage !== 'none') {
+        const avg = imgBg?.get(e);
+        if (avg) {
+          bgFromImage = true;
+          return avg;
+        }
+      }
+      const c = rgb(cs.backgroundColor);
       if (c && c.a > 0.5) return `${c.r},${c.g},${c.b}`;
     }
     return '255,255,255';
+  };
+  // A blend mode mixes what an element paints with what is behind it (W01): the colours a person
+  // sees are the blended ones. Separable modes only; the rest are left as painted.
+  const BLEND: Record<string, (a: number, b: number) => number> = {
+    multiply: (a, b) => (a * b) / 255,
+    screen: (a, b) => 255 - ((255 - a) * (255 - b)) / 255,
+    darken: (a, b) => Math.min(a, b),
+    lighten: (a, b) => Math.max(a, b),
+    difference: (a, b) => Math.abs(a - b),
+    exclusion: (a, b) => a + b - (2 * a * b) / 255,
+  };
+  const blendOf = (el: Element): { f: (a: number, b: number) => number; backdrop: string } | undefined => {
+    for (let e: Element | null = el; e; e = e.parentElement) {
+      const m = getComputedStyle(e).mixBlendMode;
+      if (m && m !== 'normal' && BLEND[m]) return { f: BLEND[m], backdrop: effectiveBg(e.parentElement) };
+      if (m && m !== 'normal') return undefined;
+    }
+    return undefined;
+  };
+  const mix = (c: string, backdrop: string, f: (a: number, b: number) => number) => {
+    const a = c.split(',').map(Number);
+    const b = backdrop.split(',').map(Number);
+    return a.map((x, i) => Math.round(f(x, b[i]))).join(',');
+  };
+  /** opacity(x) in a filter list (W02, W24): it fades the element like the opacity property. */
+  const filterOpacity = (f: string): number => {
+    let o = 1;
+    for (const m of f.matchAll(/opacity\(\s*([\d.]+)(%?)\s*\)/g)) o *= Number(m[1]) / (m[2] ? 100 : 1);
+    return o;
   };
   const isOverlay = (el: Element) => el.hasAttribute('data-pb-overlay');
   // Closed shadow roots, handed over by DevTools before the capture (driver-browser/closed.ts).
@@ -322,7 +364,7 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     const parentVis = el.parentElement ? getComputedStyle(el.parentElement).visibility : 'visible';
     if (cs.visibility === 'hidden' || cs.visibility === 'collapse') parts.push(' data-pb-hidden="1"');
     else if (parentVis === 'hidden' || parentVis === 'collapse') parts.push(' data-pb-hidden="0"');
-    const opacity = Number(cs.opacity);
+    const opacity = Number(cs.opacity) * (cs.filter && cs.filter !== 'none' ? filterOpacity(cs.filter) : 1);
     if (opacity < 1) parts.push(` data-pb-opacity="${Math.round(opacity * 1000) / 1000}"`);
     if (clipsAll(cs)) parts.push(' data-pb-clipped="1"');
     const hoverBy = hoverRevealer(el);
@@ -354,7 +396,16 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
       parts.push(
         ` data-pb-box="${r1(b.left + opts.offsetX)},${r1(b.top + opts.offsetY)},${r1(b.width)},${r1(b.height)}"`,
       );
-      const ov = cs.overflowY !== 'visible' ? cs.overflowY : cs.overflowX;
+      // contain: paint (or strict, content) clips like overflow: clip (W12).
+      const contains = /\b(?:paint|strict|content)\b/.test(cs.contain ?? '');
+      const ov =
+        cs.overflowY !== 'visible'
+          ? cs.overflowY
+          : cs.overflowX !== 'visible'
+            ? cs.overflowX
+            : contains
+              ? 'clip'
+              : 'visible';
       if (ov !== 'visible' && tag !== 'html' && tag !== 'body') {
         parts.push(` data-pb-ov="${ov}"`);
         parts.push(
@@ -364,7 +415,23 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
       const ownText = Array.from(el.childNodes).some((c) => c.nodeType === 3 && (c.textContent ?? '').trim());
       if (ownText) {
         const fg = rgb(cs.color);
-        if (fg) parts.push(` data-pb-fg="${fg.r},${fg.g},${fg.b}" data-pb-bg="${effectiveBg(el)}"`);
+        if (fg) {
+          let f = `${fg.r},${fg.g},${fg.b}`;
+          let bg = effectiveBg(el);
+          const fromImage = bgFromImage;
+          const blend = blendOf(el);
+          if (blend) {
+            f = mix(f, blend.backdrop, blend.f);
+            bg = mix(bg, blend.backdrop, blend.f);
+          }
+          parts.push(` data-pb-fg="${f}" data-pb-bg="${bg}"${fromImage ? ' data-pb-bgimg="1"' : ''}`);
+        }
+        // Text scaled down past reading (zoom, a transform's scale; W25): its size as drawn.
+        const oh = (el as HTMLElement).offsetHeight;
+        if (oh > 0 && b.height > 0) {
+          const px = Number.parseFloat(cs.fontSize) * (b.height / oh);
+          if (px < 8) parts.push(` data-pb-font="${Math.round(px * 10) / 10}"`);
+        }
       }
       const inView = b.right > 0 && b.bottom > 0 && b.left < vw && b.top < vh;
       const interesting =
@@ -467,4 +534,64 @@ export function capturePage(opts: CaptureOptions): CaptureResult {
     dpr: window.devicePixelRatio || 1,
     at: Date.now(),
   };
+}
+
+/**
+ * The average colour of each background image that sits behind text (W22), measured in the page
+ * before the capture, which then reads it as the text's background. Images from data URLs and the
+ * page's own origin only (others cannot be read); a time budget keeps it short. Nothing in the page
+ * changes: the images are decoded off the page and drawn on a canvas that is never attached.
+ */
+export async function imageBackdrops(budgetMs = 300): Promise<number> {
+  const w = window as any;
+  const map = new WeakMap<Element, string>();
+  w[Symbol.for('playblocks.imgbg')] = map;
+  const t0 = performance.now();
+  const owners: Element[] = [];
+  // Elements with a background image and text inside, found within a short scan budget.
+  const all = document.querySelectorAll('*');
+  for (let i = 0; i < all.length && owners.length < 40; i++) {
+    if (i % 200 === 0 && performance.now() - t0 > budgetMs / 4) break;
+    const e = all[i];
+    const bi = getComputedStyle(e).backgroundImage;
+    if (bi && bi !== 'none' && /url\(/.test(bi) && (e.textContent ?? '').trim()) owners.push(e);
+  }
+  let done = 0;
+  for (const e of owners) {
+    if (performance.now() - t0 > budgetMs) break;
+    const url = /url\(["']?([^"')]+)["']?\)/.exec(getComputedStyle(e).backgroundImage)?.[1];
+    if (!url) continue;
+    try {
+      const abs = new URL(url, location.href);
+      if (abs.protocol !== 'data:' && abs.origin !== location.origin) continue;
+      const img = new Image();
+      img.src = abs.href;
+      await Promise.race([img.decode(), new Promise((_, no) => setTimeout(no, 150))]);
+      const c = document.createElement('canvas');
+      c.width = 8;
+      c.height = 8;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      if (!g) continue;
+      g.drawImage(img, 0, 0, 8, 8);
+      const px = g.getImageData(0, 0, 8, 8).data;
+      let r = 0;
+      let gg = 0;
+      let b = 0;
+      let n = 0;
+      for (let i = 0; i < px.length; i += 4)
+        if (px[i + 3] > 128) {
+          r += px[i];
+          gg += px[i + 1];
+          b += px[i + 2];
+          n++;
+        }
+      if (n) {
+        map.set(e, `${Math.round(r / n)},${Math.round(gg / n)},${Math.round(b / n)}`);
+        done++;
+      }
+    } catch {
+      // Not decodable or not readable: the background stays as the colour under the image.
+    }
+  }
+  return done;
 }

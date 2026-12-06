@@ -40,9 +40,11 @@ export interface Thresholds {
   size: number;
   sliver: number;
   ink: number;
+  /** Text drawn smaller than this (px, after zoom and scaling) cannot be read: hidden (W25). */
+  text: number;
 }
 
-export const THRESHOLDS: Thresholds = { opacity: 0.05, size: 1, sliver: 8, ink: 1.05 };
+export const THRESHOLDS: Thresholds = { opacity: 0.05, size: 1, sliver: 8, ink: 1.05, text: 4 };
 
 /**
  * The frame of reference of a capture (Dan, 2026-12-05, locked). Boxes are in CSS pixels relative
@@ -140,6 +142,10 @@ export const ATTR = {
   clipped: 'data-pb-clipped',
   /** Hidden content shown by hovering this ref (a :hover style rule). */
   hoverBy: 'data-pb-hover-by',
+  /** The size text is drawn at (px), when under 8. */
+  font: 'data-pb-font',
+  /** The text's background colour came from a background image's average colour. */
+  bgImage: 'data-pb-bgimg',
   hit: 'data-pb-hit',
   cover: 'data-pb-cover',
   /** An open modal dialog (`:modal`): everything outside it is inert until it closes. */

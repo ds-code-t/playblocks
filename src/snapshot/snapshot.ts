@@ -165,7 +165,16 @@ export class Snapshot {
   readonly #cut: Thresholds;
 
   constructor(file: SnapshotFile) {
-    if (!file || typeof file.html !== 'string') throw new PbError('E_INPUT', 'snapshot needs html');
+    if (!file || typeof file.html !== 'string') {
+      // A raw desktop tree (scripts/composite-dump.ts --desktop) is the sources' own reading, not a
+      // snapshot yet (Grok's composite check, part 5): say what to open instead.
+      const raw = file as unknown as { meta?: unknown; states?: unknown[] };
+      if (raw && raw.meta && Array.isArray(raw.states))
+        throw new PbError('E_INPUT', 'this is a raw desktop tree, not a snapshot', {
+          fix: 'open the .snapshot.json written beside it (composite-dump writes both), or convert the tree with uiaToMarkup from the Windows driver',
+        });
+      throw new PbError('E_INPUT', 'snapshot needs html');
+    }
     this.file = file;
     this.#cut = { ...THRESHOLDS, ...(file.thresholds ?? {}) };
     // The definitions layer on top of the facts (overrides.ts sets the hook); file.html stays raw.
@@ -469,13 +478,27 @@ export class Snapshot {
       if (exp && ref(exp)) return { action: 'expand', target: ref(exp)! };
       if (named.length) return undefined;
     }
+    // A closed popover (W10): the button that names it with popovertarget opens it.
+    if (id && el.hasAttribute('popover')) {
+      const opener = [...this.doc.querySelectorAll('[popovertarget]')].find(
+        (c) => c.getAttribute('popovertarget') === id && c.getAttribute('popovertargetaction') !== 'hide',
+      );
+      if (opener && ref(opener)) return { action: 'open', target: ref(opener)! };
+    }
     const hover = el.getAttribute(ATTR.hoverBy);
     if (hover && this.byRef.has(hover)) return { action: 'hover', target: hover };
     const parent = el.parentElement;
     if (el.getAttribute('role') === 'tabpanel' && parent) {
-      // A panel with no aria-controls link: tabs and panels in order, or the one unselected tab.
-      const tabs = [...parent.querySelectorAll('[role="tab"]')];
-      const panels = [...parent.children].filter((c) => c.getAttribute('role') === 'tabpanel');
+      // A panel with no aria-controls link: tabs and panels in order, or the one unselected tab. The
+      // tabs may sit next to the panels' own container (W27): look up to two levels for them.
+      let scope: Element = parent;
+      for (let up = 0; up < 2 && !scope.querySelector('[role="tab"]') && scope.parentElement; up++)
+        scope = scope.parentElement;
+      const tabs = [...scope.querySelectorAll('[role="tab"]')];
+      const panels =
+        scope === parent
+          ? [...parent.children].filter((c) => c.getAttribute('role') === 'tabpanel')
+          : [...scope.querySelectorAll('[role="tabpanel"]')];
       const off = tabs.filter((t) => t.getAttribute('aria-selected') !== 'true');
       const t =
         tabs.length === panels.length ? tabs[panels.indexOf(el)] : off.length === 1 ? off[0] : undefined;
@@ -540,7 +563,12 @@ export class Snapshot {
         return;
       }
       if (n.contrast !== undefined && n.contrast < this.#cut.ink && n.text && !el.children.length) {
-        hide('no ink');
+        hide(el.hasAttribute(ATTR.bgImage) ? 'no ink (the same colour as the image behind it)' : 'no ink');
+        return;
+      }
+      const font = Number(el.getAttribute(ATTR.font));
+      if (el.hasAttribute(ATTR.font) && n.text && font < this.#cut.text) {
+        hide(`too small to read (${font} px)`);
         return;
       }
       // Scroll containers from the inside out, then the page.

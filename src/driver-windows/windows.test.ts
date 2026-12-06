@@ -791,3 +791,22 @@ test('a Windows Forms grid: Custom rows and cells read as rows and cells named b
   assert.equal(snap.ancestors(tea).find((a) => a.role === 'row')?.name, 'Row 0');
   assert.equal(query(snap, 'the "Coffee" Cell in the row containing "2"').length, 1);
 });
+
+test('mouse paths on the desktop: horizontally first moves along the row, then down (Dan, 2026-12-05)', async () => {
+  const { b, d } = await driver('notepad.uia.json');
+  const snap = new Snapshot(await d.snapshot());
+  const file = queryOne(snap, 'the "File" Menu item').ref;
+  const editor = queryOne(snap, 'the "Text Editor" Textbox').ref;
+  await d.act(file, { name: 'hover' });
+  const at = b.calls.at(-1)!.args as number[];
+  await d.act(editor, { name: 'hover', path: 'horizontal' });
+  const moves = b.calls.slice(-2).map((c) => c.args as number[]);
+  assert.equal(b.calls.at(-2)!.fn, 'move');
+  // The corner: the editor's x on the File item's row, then the editor itself.
+  assert.equal(moves[0][1], at[1]);
+  assert.equal(moves[0][0], moves[1][0]);
+  await d.act(file, { name: 'hover', path: 'vertical' });
+  const v = b.calls.slice(-2).map((c) => c.args as number[]);
+  assert.equal(v[0][0], moves[1][0]);
+  assert.equal(v[0][1], v[1][1]);
+});
