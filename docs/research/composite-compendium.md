@@ -476,7 +476,7 @@ Still dead, and not retried:
 | Every finding with its verdict (M1 to M59, G1 to G71) | `docs/research/composite-findings-ledger.md` |
 | Our experiment rounds 1 to 11 | `docs/research/own-experiments-2026-12-05.md` |
 | Non-intrusive capture and the copy | `docs/research/non-intrusive-capture.md` |
-| Grok reports | PR #1 (`non-intrusive-capture-grok-2026-12.md`), PR #2 (`wild-experiments-grok-2026-12.md`), PR #3 (round 3: `grok-round3-lazy-engineer.md`, `-probabilist.md`, `-geometer.md`, `-compositor.md`, summary stub; sessions 5 to 12 raw in `grok-round3-raw/`) |
+| Grok reports (all on main since 2026-12-05 20:26) | `non-intrusive-capture-grok-2026-12.md` (round 1, PR #1), `wild-experiments-grok-2026-12.md` (round 2, PR #2), round 3 (PR #3): `grok-round3-summary.md`, checked write-ups `grok-round3-{probabilist,geometer,lazy-engineer,compositor,hacker,cross-browser,prober,framework-whisperer}.md`, raw answers in `grok-round3-raw/` (sessions 7, 8, 10 and 12 unchecked) |
 | Grok prompts | `grok-prompt-round3-2026-12-05.md`, `grok-prompt-round3b-2026-12-05.md` |
 | Earlier composite research | `composite-universal.md`, `composite-as-default.md`, `composite-deep-research.md`, `compositing-principles.md`, `obscured-contexts.md`, `devtools-for-agents.md`, `screen-blocks.md` |
 | The design as built | `docs/design.md`, "Composite snapshots" |

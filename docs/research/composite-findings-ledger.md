@@ -201,4 +201,4 @@ Grok Bot's usage ran out before checking these, so every item is Grok only unles
   - `content-visibility` in both capture paths (G6);
   - the backdrop cover (G4) in the DevTools path;
   - typed values and closed shadow roots in the static copy (M5).
-- PRs #1 and #2 are ready to merge as research docs; they are left for Dan.
+- Grok's pull requests #1 to #3 (research notes only) were merged with Dan's go on 2026-12-05 at 20:26; every Grok file cited here is on main.
