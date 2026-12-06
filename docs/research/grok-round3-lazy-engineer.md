@@ -11,7 +11,7 @@ Two machines are involved. Do not mix their numbers.
 | Item | Build's runs (L1–L37) | My re-runs (R1–R5, bonus) |
 |---|---|---|
 | OS | Debian 12, Linux 6.12.8+, x86_64 | Linux (the user's box), x86_64 |
-| Browser | Google Chrome for Testing 159.0.8154.6, Playwright chrome-headless-shell (chromium v1255). Not headed. | Google Chrome 156.0.8078.47, `/usr/bin/google-chrome`, headless via Playwright |
+| Browser | Google Chrome for Testing 159.0.8154.6, Playwright chrome-headless-shell (chromium v1255). Not headed. | Google Chrome 156.0.8078.47, `/usr/bin/google-chrome`, headless via Playwright (new headless mode of full Chrome, not the headless shell) |
 | Playwright | 1.65.2 (Apache-2.0) | 1.65.2 (Apache-2.0) |
 | Node | v22.23.3 | v24.22.1 |
 | Python | 3.10.22, not used for measurements | Pillow only, not used here |
