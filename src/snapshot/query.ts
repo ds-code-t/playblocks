@@ -167,6 +167,32 @@ export function matchDescription(
     throw new PbError('E_INPUT', 'a group is never found by itself: say what is in it', {
       fix: 'for example: every Row in the 2nd group',
     });
+  if (d.parentLevel) {
+    // The parent (or grandparent) Section: the nearest container taking in another label.
+    const picked = matchDescription(snap, { ...d, parentLevel: undefined }, pool, ctxPool, human);
+    const heads = (root: Element) =>
+      Array.from(root.querySelectorAll('h1, h2, h3, h4, h5, h6, [role="heading"], legend')).filter((h) =>
+        (h.textContent ?? '').trim(),
+      ).length;
+    return picked.flatMap((n) => {
+      let have = heads(n.el);
+      let found = 0;
+      for (let a = n.el.parentElement; a && a.tagName !== 'HTML'; a = a.parentElement) {
+        const now = heads(a);
+        if (now > have) {
+          found++;
+          have = now;
+          if (found === d.parentLevel) {
+            for (let e: Element | null = a; e; e = e.parentElement) {
+              const hit = snap.byEl.get(e);
+              if (hit) return [hit];
+            }
+          }
+        }
+      }
+      return [];
+    });
+  }
   if (d.item) {
     // The item of a match (Dan, 2026-12-05 23:45, locked): its highest wrapper holding no other match.
     const all = matchDescription(snap, { ...d, item: undefined, ordinal: undefined }, pool, ctxPool, human);

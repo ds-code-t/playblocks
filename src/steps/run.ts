@@ -579,7 +579,41 @@ export async function locate(
   }
   const loc = inGroup ? await inGroupOf(base, inGroup.target) : base;
   const picked = d.every || d.plural || d.quantity !== undefined ? loc : await pick(loc, d, page, mode);
+  if (d.parentLevel) return parentOf(picked, d.parentLevel);
   return d.item ? itemOf(picked, base, d) : picked;
+}
+
+/**
+ * The parent (or grandparent) of a Section: the nearest container that takes in another Section's
+ * label, then the next one up (Dan, 2026-12-05 23:45, locked: the same step as for groups).
+ */
+async function parentOf(picked: Locator, level: 1 | 2): Promise<Locator> {
+  const one = picked.first();
+  const up: number = await one.evaluate((el, level) => {
+    const heads = (root: Element) =>
+      Array.from(root.querySelectorAll('h1, h2, h3, h4, h5, h6, [role="heading"], legend')).filter((h) =>
+        (h.textContent ?? '').trim(),
+      ).length;
+    let have = heads(el);
+    let n = 0;
+    let found = 0;
+    for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+      n++;
+      const now = heads(a);
+      if (now > have) {
+        found++;
+        have = now;
+        if (found === level) return n;
+      }
+    }
+    return 0;
+  }, level);
+  if (!up)
+    throw new PbError(
+      'E_NOT_FOUND',
+      `there is no ${level === 2 ? 'grandparent' : 'parent'} Section around it`,
+    );
+  return one.locator(`xpath=ancestor::*[${up}]`);
 }
 
 /** The built-in Section type (a project's own Section definition replaces the label rule). */

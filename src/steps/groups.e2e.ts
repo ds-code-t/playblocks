@@ -63,6 +63,15 @@ test('groups, Sections, items and between', async () => {
     assert.equal(await out(), 'Open Return 2');
     await run('ensure the "Orders" Section contains "Order 5"');
     await run('ensure the "Orders" Section does not contain "Return 1"');
+    // The parent Section takes in another Section's label: Orders and Returns sit in the body here,
+    // so wrap them in one container to see it.
+    await page.evaluate(() => {
+      const w = document.createElement('main');
+      w.append(document.getElementById('orders')!, document.getElementById('returns')!);
+      document.body.prepend(w);
+    });
+    await run('ensure the parent "Orders" Section contains "Return 2"');
+    await run('ensure the "Orders" Section does not contain "Return 2"');
     // between: after one element and before another.
     await run('click the 1st Button between the "Totals" Heading and the "Notes" Heading');
     assert.equal(await out(), 'Sum');
@@ -85,6 +94,7 @@ test('groups, Sections, items and between', async () => {
     ]);
     const item = snap.node(query(snap, 'the item of the 3rd "Open" Button')[0].ref);
     assert.equal(item.el.getAttribute('class'), 'wrap');
+    assert.equal(snap.node(query(snap, 'the parent "Orders" Section')[0].ref).tag, 'main');
   } finally {
     await browser.close();
   }

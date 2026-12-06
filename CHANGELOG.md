@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `the parent "Orders" Section` and `the grandparent "Orders" Section`: the container that takes in another Section, and the next one up.
 - The viewer (call 12): every failure's diagnosis has `viewer.html`, the screenshot with every element drawn over it as a box to click (name, role, states, level, why), for browser pages and desktop apps; setting `viewer` (failures, steps, off); `playblocks snapshot viewer <snapshot.json>`.
 - Views of the copy (call 14): a failure on an element a person cannot see says at which window sizes it would be seen, worked out on the copy; `otherSizes` and `oneComponent` in the package. The copy records its browser, version and viewport and reopens in the same engine (`openCopy`).
 - Agents: `resize <width> <height>`, `device desktop|tablet|phone|<device name>`, and `variants` (the page's media conditions read from its style sheets through DevTools; `--try` applies each and lists what appears and disappears).

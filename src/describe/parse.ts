@@ -54,6 +54,8 @@ export interface Description {
   group?: 0 | 1 | 2;
   /** "the item of ...": the highest wrapper of the match that still holds only that match. */
   item?: boolean;
+  /** "the parent Section" (1) or "the grandparent Section" (2): the container that takes in another. */
+  parentLevel?: 1 | 2;
 }
 
 export const STATES: string[] = [
@@ -234,6 +236,12 @@ function parseHead(tokens: Token[], src: string): Description {
     d.group = g[1] === 'grandparent' ? 2 : g[1] === 'parent' ? 1 : 0;
     words.length = 0;
   }
+  // "the parent Section", "the grandparent Section" (the same step as for groups, Dan 2026-12-06).
+  const up = /^(parent|grandparent)$/.exec(words[0] ?? '');
+  if (up && words.length > 1 && getCategory(words.slice(1).join(' '))) {
+    d.parentLevel = up[1] === 'parent' ? 1 : 2;
+    words.shift();
+  }
   if (words.length) {
     const name = words.join(' ');
     if (!getCategory(name)) {
@@ -339,6 +347,7 @@ export function formatDescription(d: Description): string {
   const parts = [lead()].filter(Boolean);
   if (d.ordinal !== undefined) parts.push(ORD_TEXT(d.ordinal));
   parts.push(...d.states);
+  if (d.parentLevel) parts.push(d.parentLevel === 2 ? 'grandparent' : 'parent');
   if (d.caseSensitive) parts.push('exactly');
   if (d.text !== undefined && d.exact) parts.push(quote(d.text, d.mode));
   if (d.category) parts.push(typeWord(d));
