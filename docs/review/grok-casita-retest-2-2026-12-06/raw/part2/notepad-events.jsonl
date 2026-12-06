@@ -1,0 +1,15 @@
+{"type":"network","proxy":"system (no proxy set)","certificates":"system (the machine's trusted certificates)","at":1796578117874,"step":""}
+{"type":"plan","sentence":"open the \"Notepad\" App","plan":[{"verb":"open","kind":"app","value":"Notepad"}],"actor":"me","at":1796578117911,"step":"open the \"Notepad\" App"}
+{"type":"save","key":"user","to":"step","value":{"key":"me","name":"I"},"at":1796578117913,"step":"open the \"Notepad\" App"}
+{"type":"resolve","ref":"data:apps","layers":["data"],"value":{"code":{"program":"C:/Users/Admin/AppData/Local/Programs/Microsoft VS Code/Code.exe"}},"inputs":[{"name":"apps","layer":"data","value":{"code":{"program":"C:/Users/Admin/AppData/Local/Programs/Microsoft VS Code/Code.exe"}}}],"at":1796578118031,"step":"open the \"Notepad\" App"}
+{"type":"graft","app":"notepad.exe","port":62553,"args":false,"at":1796578118225,"step":"open the \"Notepad\" App"}
+{"type":"appOpened","app":"notepad.exe","found":"a new window of notepad","ms":568,"at":1796578119484,"step":"open the \"Notepad\" App"}
+{"type":"phrase","phrase":"open the \"Notepad\" App","status":"passed","ms":2259,"at":1796578120172,"step":"open the \"Notepad\" App"}
+{"type":"plan","sentence":"click the \"Nope\" Button in the \"Notepad\" App","plan":[{"verb":"click","target":{"exact":true,"states":[],"context":[],"text":"Nope","category":"Button"},"inApp":{"name":"Notepad"}}],"actor":"me","at":1796578120526,"step":"click the \"Nope\" Button in the \"Notepad\" App"}
+{"type":"save","key":"user","to":"step","value":{"key":"me","name":"I"},"at":1796578120526,"step":"click the \"Nope\" Button in the \"Notepad\" App"}
+{"type":"phrase","phrase":"click the \"Nope\" Button in the \"Notepad\" App","status":"failed","ms":6872,"at":1796578127400,"step":"click the \"Nope\" Button in the \"Notepad\" App"}
+{"type":"plan","sentence":"close the App","plan":[{"verb":"close","kind":"app"}],"actor":"me","at":1796578127418,"step":"close the App"}
+{"type":"save","key":"user","to":"step","value":{"key":"me","name":"I"},"at":1796578127419,"step":"close the App"}
+{"type":"lock","key":"desktop:DESKTOP-TUUEDJG","status":"held","waitedMs":3,"at":1796578127424,"step":"close the App"}
+{"type":"phrase","phrase":"close the App","status":"passed","ms":36,"at":1796578127455,"step":"close the App"}
+{"type":"lock","key":"desktop:DESKTOP-TUUEDJG","status":"released","at":1796578127465,"step":""}

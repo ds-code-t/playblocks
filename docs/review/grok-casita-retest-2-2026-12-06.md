@@ -143,6 +143,43 @@ No `Fix:` line. Later in the same message: `Did you mean "Save"? Nothing on the 
 
 ## 2. The desktop viewer and the graft
 
+No `notepad.exe` and no `Code.exe` were running before this part. Only the window this run launched was moved, and only by its pid.
+
+### 2.1 Notepad on the left monitor
+
+`notepad-nope.spec.ts`: `open the "Notepad" App`, move that pid, `click the "Nope" Button in the "Notepad" App` with `timeout: 1500`, then `close the App`. Node pid 8668, worker pid 77640, exit 1. CLI `ms` 11515. Test 9.6 s, record `ms` 9597. Folder `20261206-102836-7071`. Log `raw/part2/notepad-nope.out`.
+
+Screens: primary `0,0 1920x1080`; left `bounds=-1920,3 1920x1080`. Notepad pid 9344, hwnd 17696808, title `Untitled - Notepad`. It opened at `(-1559, 90)`, size `1201x720`. The move put that hwnd at `(-1820, 83)` (left origin plus 100, 80) and left the size alone. `ok=True`. The process was gone after the test.
+
+| Step | ms | Result |
+| --- | --- | --- |
+| open the "Notepad" App | 2264 | ok. `appOpened` 568 ms (`a new window of notepad`). The open phrase is 2259 ms |
+| click the "Nope" Button | 6877 | FAIL. `PbError: nothing matches the "Nope" Button` |
+| close the App | 39 | ok |
+
+Expected: the step waits its 1.5 s before failing, instead of failing at once. The find uses the 1500 ms timeout. The recorded step is 6877 ms. The open event is `graft` `port` 62553 `args` false (on Windows every launch gets a port, for `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, and the driver stores it). The failure capture then calls `settleGraft(5000)`, which returns at once only when there is no graft port. Notepad has a port and no web page, so that wait runs out. 1500 + 5000 + about 370 ms of snapshot is 6872 ms, the phrase time. The find did wait. The recorded step is not 1.5 s. MISMATCH on the step's recorded time.
+
+Viewer `diagnosis/viewer-Notepad.html` (97,139 bytes), copied to `raw/part2/viewer-Notepad.html`. Screenshot `raw/part2/viewer-Notepad.png` (Playwright's own headless Chromium, not Dan's Chrome). Boxes read by `harness/viewer-check.mjs`.
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| box count | boxes are drawn | 43 | matches |
+| editor | about `6,75` | `n2` textbox "Text editor" at `6,75`, `1189x607` | matches |
+| File, Edit, View | drawn | `n14` File `10,42 41x32`; `n15` Edit `59,42 44x32`; `n16` View `111,42 50x32` | matches |
+| Minimize, Maximize, Close | drawn | `n43` `1056,1 47x30`; `n44` `1103,1 46x30`; `n45` `1149,1 47x30` | matches |
+| negative positions | none (window origin is not subtracted) | `negativeCount` 0. Window origin was `-1820,83` | matches |
+| boxes on the controls | within a few pixels | the screenshot shows each of those boxes on its control | matches |
+
+Clicking the File box set the panel to:
+
+```
+n14  menuitem "File"
+level: visible
+states: collapsed
+```
+
+### 2.2 VS Code
+
 Not recorded yet. Filled in a later commit on this branch.
 
 ## 3. Desktop finds wait for the window
