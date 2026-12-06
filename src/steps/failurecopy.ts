@@ -6,13 +6,27 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
-import { BrowserDriver, completeCopy } from '../driver-browser/index.ts';
-import { type Evidence, evidence, evidenceLine, RECIPES, Snapshot } from '../snapshot/index.ts';
+import { BrowserDriver, completeCopy, otherSizes, sizesLine } from '../driver-browser/index.ts';
+import {
+  type Evidence,
+  evidence,
+  evidenceLine,
+  query,
+  RECIPES,
+  Snapshot,
+  viewerHtml,
+} from '../snapshot/index.ts';
 import { maskText } from '../template/index.ts';
 import { getTestScope } from '../data/index.ts';
 import { currentSettings, diagnosisMay } from './settings.ts';
 
 const lines = new WeakMap<TestInfo, string[]>();
+const failedTarget = new WeakMap<TestInfo, string>();
+
+/** The element description of the phrase that failed (for the diagnosis to look it up). */
+export function noteFailedTarget(ti: TestInfo | undefined, description: string): void {
+  if (ti) failedTarget.set(ti, description);
+}
 const found = new WeakMap<TestInfo, { evidence: Evidence[]; files: string[] }>();
 
 /** The evidence the copy found for the elements a failure names, and where it was kept. */
@@ -37,8 +51,10 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
   found.set(ti, kept);
   const dir = ti.outputPath('diagnosis');
   mkdirSync(dir, { recursive: true });
+  let copyHtml: string | undefined;
   try {
     const copy = await completeCopy(page, { budgetMs: want.budgetMs, cut: want.cut });
+    copyHtml = copy.html;
     if (copy.html) {
       const f = join(dir, 'copy.html');
       writeFileSync(f, maskText(copy.html));
@@ -74,18 +90,55 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
     out.push(
       '- The composite at the failure, every element with its level and why: `diagnosis/snapshot.json` (`playblocks snapshot evidence diagnosis/snapshot.json <ref>` for one element)',
     );
+    // The viewer (call 12): the picture with the captured tree drawn over it, a still page.
+    if (currentSettings(getTestScope(ti)).viewer !== 'off') {
+      const v = join(dir, 'viewer.html');
+      writeFileSync(v, maskText(viewerHtml(file, { title: `${ti.title}: the page at the failure` })));
+      kept.files.push('diagnosis/viewer.html');
+      await ti.attach('diagnosis: viewer', { path: v, contentType: 'text/html' }).catch(() => undefined);
+      out.push(
+        '- The viewer: the screenshot with every element drawn over it as a box to click: `diagnosis/viewer.html`',
+      );
+    }
     // The elements the failure names: their evidence in one line each.
     const snap = new Snapshot(file);
     const msg = ti.errors.map((e) => e.message ?? '').join('\n');
-    const refs = [...new Set(msg.match(/\b(?:[fw]\d+)?n\d+\b/g) ?? [])]
-      .filter((r) => snap.byRef.has(r))
-      .slice(0, 3);
+    const named = [...new Set(msg.match(/\b(?:[fw]\d+)?n\d+\b/g) ?? [])].filter((r) => snap.byRef.has(r));
+    // The failing step's own element, when the message names no node: its description, looked up
+    // in the composite (full mode: hidden ones too).
+    const own = failedTarget.get(ti);
+    if (!named.length && own)
+      try {
+        const hit = query(snap, own, { mode: 'full' })[0];
+        if (hit) named.push(hit.ref);
+      } catch {}
+    const refs = named.slice(0, 3);
+    let sized = false;
     for (const r of refs) {
       const ev = evidence(snap, r);
       kept.evidence.push(ev);
       out.push(
         `- ${r} (${ev.role} "${ev.name}"): ${ev.level}${evidenceLine(ev) ? `; ${evidenceLine(ev)}` : ''}`,
       );
+      // Other sizes, on the copy (call 14): is it seen in a wider or narrower window? One element, a
+      // short budget; the live page is not touched.
+      // Only when the page's styles change with the window's width (a cheap look at the copy).
+      if (
+        !sized &&
+        ev.level !== 'visible' &&
+        copyHtml &&
+        ev.name &&
+        /@media[^{]*\b(?:min|max)-width|\bwidth\s*[<>]/.test(copyHtml)
+      ) {
+        sized = true;
+        const browser = page.context().browser() ?? undefined;
+        const q = `role=${ev.role}[name="${ev.name.replace(/"/g, '')}"]`;
+        const views = await Promise.race([
+          otherSizes(copyHtml, q, { browser }).then((x) => x.views),
+          new Promise<undefined>((done) => setTimeout(() => done(undefined), 2500)),
+        ]).catch(() => undefined);
+        if (views) out.push(`  - at other sizes, on the copy: ${sizesLine(views)}`);
+      }
     }
   } catch (e) {
     out.push(`- No composite at the failure: ${(e as Error).message.split('\n')[0]}`);

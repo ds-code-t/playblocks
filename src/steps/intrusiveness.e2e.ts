@@ -28,7 +28,10 @@ test('soft failures are copied at that moment; never intrusive keeps only the ou
       "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
     'i.spec.ts': `import { pb, settings, test } from 'playblocks';
 test.beforeEach(async ({ page }) => { await page.setContent(${JSON.stringify(PAGE)}); });
-test('soft copy', async () => {
+test('soft copy', async ({ page }) => {
+  settings({ viewer: 'steps' });
+  await page.evaluate(() => document.querySelector('div')?.remove());
+  await pb('click the "Go" Button');
   await pb('verify the "3 orders" Text has text "4 orders"');
   await pb('ensure the "Orders" Heading is visible');
 });
@@ -47,10 +50,44 @@ test('never', async ({ page }) => {
   const soft = join(recs.get('soft copy')!, 'diagnosis', 'soft-1');
   assert.ok(existsSync(join(soft, 'copy.html')), 'the copy at the soft failure');
   assert.ok(existsSync(join(soft, 'snapshot.json')), 'the composite at the soft failure');
+  // The viewer after each page interaction (setting viewer: steps).
+  const atts = readdirSync(join(recs.get('soft copy')!, 'attachments'));
+  assert.ok(
+    atts.some((f) => /viewer-click/.test(f)),
+    atts.join(', '),
+  );
   const never = recs.get('never')!;
   assert.ok(existsSync(join(never, 'diagnosis', 'soft-1', 'copy.html')));
   assert.ok(!existsSync(join(never, 'diagnosis', 'soft-1', 'snapshot.json')), 'no in-page capture');
   assert.ok(!existsSync(join(never, 'diagnosis', 'listeners.json')), 'no listener probing');
   const failed = JSON.parse(readFileSync(join(never, 'record.json'), 'utf8'));
   void failed;
+});
+
+test('a failure on an element hidden at this size says where it is seen, from the copy (call 14)', async (t) => {
+  const page = `<style>.narrow { display: none } @media (max-width: 800px) { .narrow { display: inline } }</style>
+<h1>Orders</h1><button class="narrow">Menu</button>`;
+  const dir = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1, use: { viewport: { width: 1280, height: 800 } } });\n",
+    's.spec.ts': `import { pb, test } from 'playblocks';
+test('hidden here', async ({ page }) => {
+  await page.setContent(${JSON.stringify(page)});
+  await pb('click the "Menu" Button', { timeout: 800 });
+});
+`,
+  });
+  await assert.rejects(runTests(dir, {}), /1 failed/);
+  const md = readdirSync(join(dir, 'test-results'), { recursive: true })
+    .map(String)
+    .find((f) => f.endsWith('diagnosis.md'))!;
+  const text = readFileSync(join(dir, 'test-results', md), 'utf8');
+  assert.match(text, /at other sizes, on the copy: .*visible at 768x1024, 390x844/);
+  // The viewer (call 12): the picture with the boxes, a still page.
+  const viewer = readFileSync(
+    join(dir, 'test-results', md.replace(/diagnosis\.md$/, ''), 'diagnosis', 'viewer.html'),
+    'utf8',
+  );
+  assert.match(viewer, /<img alt="screenshot" src="data:image\/jpeg;base64,/);
+  assert.match(viewer, /class="b/);
 });

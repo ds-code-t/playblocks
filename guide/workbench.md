@@ -3,6 +3,8 @@
 `npx playblocks workbench` opens it (an app window). It is also the hub for CLI and MCP calls in this folder, so you and the person share sessions.
 
 - **Sessions**: `session_start <url>` (or `--app`/`--window` for a Windows app), `snap` (an outline with refs), `find` / `find_explain`, `act`, `reveal`, `wait`, `screenshot`; full access: `eval`, `cdp`, `network`, `logs`, `watch`.
+- **Other sizes and devices**: `resize <width> <height>`, `device desktop|tablet|phone` (or any Playwright device name), and `variants` (the page's own media conditions, read from its style sheets; `--try` applies each and lists what appears and disappears). `snapshot viewer <snapshot.json>` writes the picture with the boxes for a stored snapshot; a failure's diagnosis has `viewer.html`.
+- **What an app's profile learns**: `profile learn <snapshots...> --app <App> --env <dev|qa|...>` finds which attributes are unique and stable in which environments (a test ID seen only in dev is unsafe for QA), and the app's repeating groups and Sections; saved in `apps/<App>/profile/structure.yaml`. `settings network` is the network doctor.
 - **Talking**: `chat_send`, `chat_wait`, `chat_read`; `ask` (a question with choices; the answer arrives as an event); `events_wait` gathers what the person did in one call.
 - **Showing**: `guide_place` (highlights, labels, arrows, spotlight), `guide_walkthrough` (one step at a time, with "Do it for me"), `point` (the person clicks an element for you), `demo`, `guide_clear`.
 - **Control**: `control_take` / `control_release`: only one of you drives at a time.

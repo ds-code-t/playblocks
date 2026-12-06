@@ -120,6 +120,12 @@ export interface Settings {
    */
   intrusiveness: Intrusiveness;
   /**
+   * The viewer in reports (Dan, voice, 2026-12-06 01:47, call 12): the screenshot with the captured
+   * tree drawn over it. failures (default): kept with every failure; steps: also after each page
+   * interaction; off.
+   */
+  viewer: 'failures' | 'steps' | 'off';
+  /**
    * Proxies and certificates (Dan, voice, 2026-12-06 00:05, locked): named maps, referenced by name
    * by an app, a browser or a service call. Each map's default entry is "system" (the machine's own).
    */
@@ -254,6 +260,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   visibility: THRESHOLDS,
   intrusiveness: INTRUSIVENESS_DEFAULTS,
   network: NETWORK_DEFAULTS,
+  viewer: 'failures',
 };
 
 export const SETTINGS_HELP: Record<string, string> = {
@@ -306,6 +313,8 @@ export const SETTINGS_HELP: Record<string, string> = {
     'Never intrusive: no probing, no alerts, nothing changed in the page, even when a step fails; diagnosis uses only what can be read quietly from outside.',
   network:
     'Proxies and certificates: { proxies: { name: { url, noProxy, username, passwordVar } | "system" }, certificates: { name: { file } | { subject } | { fingerprint } | "system" }, proxy: name, certificate: name, strict, downloadHost }. "system" (the machine\'s own settings) is the default entry of each map; strict uses only named entries. PlayBlocks passes the chosen entries to programs it starts (HTTPS_PROXY, NO_PROXY, NODE_EXTRA_CA_CERTS, PLAYWRIGHT_DOWNLOAD_HOST). `playblocks network doctor` checks them.',
+  viewer:
+    'The viewer in reports: the screenshot with the captured tree drawn over it as removable boxes (click one for its name, role, states, level and why). failures (default): kept in the diagnosis of every failure, browser pages and desktop apps; steps: also after each page interaction; off.',
   'network.proxy': 'The proxy entry used when nothing names one ("system" by default).',
   'network.certificate': 'The certificate entry used when nothing names one ("system" by default).',
   'network.strict': 'Only named entries: "system" is never used, even as a default.',
@@ -549,6 +558,8 @@ function check(p: unknown, where: string): SettingsPatch {
             candidates: Object.keys(THRESHOLDS),
           });
     }
+    if (k === 'viewer' && !['failures', 'steps', 'off'].includes(v as string))
+      throw new PbError('E_INPUT', `setting "viewer" in ${where} is failures, steps or off`);
     if (k === 'intrusiveness') {
       if (v === null || typeof v !== 'object' || Array.isArray(v))
         throw new PbError('E_INPUT', `setting "intrusiveness" in ${where} is a map`);

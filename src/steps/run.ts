@@ -23,7 +23,7 @@ import {
   softFail,
 } from './outcome.ts';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import {
   catalogEntry,
   flowNamed,
@@ -74,6 +74,7 @@ import {
   Snapshot,
   type SnapshotFile,
   snapshotData,
+  viewerHtml,
 } from '../snapshot/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
@@ -100,7 +101,7 @@ import {
   setSettings,
   triggersInForce,
 } from './settings.ts';
-import { keepSoftCopy } from './failurecopy.ts';
+import { keepSoftCopy, noteFailedTarget } from './failurecopy.ts';
 import { inBackground, markRunning, waitForState } from './background.ts';
 import { parseKeys } from './keys.ts';
 import { afterTest, skipCleanups } from './pacing.ts';
@@ -1375,7 +1376,18 @@ async function runClock(a: StepAction, ctx: RunCtx): Promise<void> {
 }
 
 /** Where PlayBlocks last left the mouse on each page (for "move the mouse by ..."). */
-const mouseAt = new WeakMap<Page, { x: number; y: number }>();
+/**
+ * Where the mouse is, per page: a point, or the element it last clicked or hovered (its centre is
+ * read only when a mouse path needs it, so ordinary steps pay nothing).
+ */
+const mouseAt = new WeakMap<Page, { x: number; y: number } | Locator>();
+
+async function mousePoint(page: Page): Promise<{ x: number; y: number } | undefined> {
+  const m = mouseAt.get(page);
+  if (!m || 'x' in m) return m;
+  const b = await m.boundingBox({ timeout: 300 }).catch(() => null);
+  return b ? { x: b.x + b.width / 2, y: b.y + b.height / 2 } : undefined;
+}
 
 /** Verbs that give input to an element (an inert one refuses them). */
 const INPUT_VERBS = new Set([
@@ -1513,7 +1525,7 @@ async function moveAlong(
   to: { x: number; y: number },
   path: 'straight' | 'horizontal' | 'vertical',
 ): Promise<void> {
-  const from = mouseAt.get(page);
+  const from = await mousePoint(page);
   if (path !== 'straight' && from) {
     const corner = path === 'horizontal' ? { x: to.x, y: from.y } : { x: from.x, y: to.y };
     await page.mouse.move(corner.x, corner.y, { steps: 5 });
@@ -1546,7 +1558,7 @@ async function runMouse(a: StepAction, ctx: RunCtx): Promise<void> {
   const go = (p: { x: number; y: number }) => moveAlong(page, p, a.by ? 'straight' : pathOf(a));
   if (a.mouse === 'move') {
     if (a.by) {
-      const at = mouseAt.get(page) ?? { x: 0, y: 0 };
+      const at = (await mousePoint(page)) ?? { x: 0, y: 0 };
       return go({ x: at.x + a.by.x, y: at.y + a.by.y });
     }
     return go(await centre(a.target!));
@@ -2352,6 +2364,19 @@ async function runInApp(a: StepAction, app: App, ctx: RunCtx, state: DriverState
           .catch(() => {});
       const shot = await app.driver.screenshot().catch(() => undefined);
       if (shot) await ti.attach(`app: ${app.name}`, { body: shot, contentType: 'image/png' }).catch(() => {});
+      // The viewer (call 12): the window's picture with its accessibility tree drawn over it.
+      if (snap && currentSettings().viewer !== 'off') {
+        const file = ti.outputPath('diagnosis', `viewer-${app.name.replace(/[^\w-]+/g, '_')}.html`);
+        mkdirSync(dirname(file), { recursive: true });
+        const picture = shot ? `data:image/png;base64,${Buffer.from(shot).toString('base64')}` : undefined;
+        writeFileSync(
+          file,
+          maskText(viewerHtml(snap.file, { title: `${app.name}: the window at the failure`, picture })),
+        );
+        await ti
+          .attach(`diagnosis: viewer (${app.name})`, { path: file, contentType: 'text/html' })
+          .catch(() => {});
+      }
     }
     throw e;
   }
@@ -2524,6 +2549,8 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
       // A certificate or proxy error is named as the likely root cause, here and on the timeouts
       // that follow it in the same test (Dan, 2026-12-06 00:10, locked).
       flagNetworkCause(e as Error, ctx);
+      if (a.target && !('it' in a.target) && !listOf(a.target))
+        noteFailedTarget(ctx.ti, writeTarget(a.target));
       setIt(undefined);
       // The element the phrase was acting on: what listens to it (G18), when the recording is on.
       // Reading its listeners marks the element and pauses scripts briefly: live diagnosis only.
@@ -2550,6 +2577,9 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
     }
   }
   if (a.verb === 'assert' && status === 'passed') r = true;
+  // The viewer after each page interaction, when the block asks for it (setting "viewer": steps).
+  if (currentSettings().viewer === 'steps' && ctx.ti && ctx.page && PAGE_VERBS.has(a.verb))
+    await attachStepViewer(ctx.ti, ctx.page, phraseText(a));
   // Hooks after the phrase (Phase 56): by default, a screenshot after each page interaction.
   await runHooks(
     'afterPhrase',
@@ -3023,6 +3053,22 @@ async function betweenPhrases(a: StepAction, next: StepAction | undefined, ctx: 
     await ctx.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.()).catch(() => {});
   const pause = next.chained ? st.chainedPause : st.phrasePause;
   if (pause > 0) await ctx.page.waitForTimeout(pause);
+}
+
+/** A viewer of the page as it is now (the picture and its boxes), attached to the report. */
+async function attachStepViewer(ti: TestInfo, page: Page, phrase: string): Promise<void> {
+  if (typeof page.evaluate !== 'function' || page.isClosed?.()) return;
+  try {
+    const { BrowserDriver } = await import('../driver-browser/index.ts');
+    const { RECIPES } = await import('../snapshot/index.ts');
+    const file = await new BrowserDriver(page).snapshot(RECIPES.agent);
+    await ti.attach(`viewer: ${phrase}`, {
+      body: maskText(viewerHtml(file, { title: phrase })),
+      contentType: 'text/html',
+    });
+  } catch {
+    // A page that closed or navigated away: no viewer for this phrase.
+  }
 }
 
 /** What hooks around one phrase work with. */
@@ -3944,22 +3990,18 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
             modifiers: a.modifiers as ('Shift' | 'Control' | 'Alt' | 'Meta')[],
           });
         if (!human && !(await l.isVisible())) return l.dispatchEvent('click');
-        if (human) {
-          // Where the mouse ends up, for a mouse path that starts here.
-          const at = await centreOf(l, timeout);
-          await l.click({ timeout });
-          if (at) mouseAt.set(page, at);
-          return;
-        }
-        return l.click({ timeout });
+        await l.click({ timeout });
+        // Where the mouse ends up, for a mouse path that starts here.
+        mouseAt.set(page, l);
+        return;
       case 'dblclick':
         return l.dblclick({ timeout });
       case 'rightclick':
         return l.click({ button: 'right', timeout });
       case 'hover': {
         const path = pathOf(a);
-        const at = path !== 'straight' || human ? await centreOf(l, timeout) : undefined;
-        if (path !== 'straight' && at && mouseAt.get(page)) {
+        const at = path !== 'straight' && mouseAt.has(page) ? await centreOf(l, timeout) : undefined;
+        if (path !== 'straight' && at && (await mousePoint(page))) {
           await moveAlong(page, at, path);
           // The way there may have closed it (a submenu left on the way): say so, as a person would see.
           const under = await l
@@ -3982,7 +4024,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
           return;
         }
         await l.hover({ timeout });
-        if (at) mouseAt.set(page, at);
+        mouseAt.set(page, l);
         return;
       }
       case 'enter':

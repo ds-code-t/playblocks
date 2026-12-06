@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { dirname, join, resolve } from 'node:path';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
@@ -19,6 +19,7 @@ import {
 } from '../select/index.ts';
 import { type FrozenLike, fromFrozen } from './frozen.ts';
 import { Snapshot } from './snapshot.ts';
+import { viewerHtml } from './viewer.ts';
 
 export function loadSnapshot(file: string, cwd = process.cwd()): Snapshot {
   const path = resolve(cwd, file);
@@ -194,7 +195,25 @@ export const evidenceOp = defineOp({
   },
 });
 
+export const viewerOp = defineOp({
+  name: 'snapshot.viewer',
+  summary:
+    'Write the viewer for a stored snapshot: its picture with every element drawn over it as a box to click (a still page; it never touches the app or page)',
+  tags: { ...READ, effect: 'write' },
+  params: {
+    file: { type: 'string', required: true, pos: 0 },
+    out: { type: 'string', desc: 'where to write it (default: next to the snapshot, viewer.html)' },
+  },
+  run(i: { file: string; out?: string }, ctx) {
+    const snap = loadSnapshot(i.file, ctx.cwd);
+    const out = resolve(ctx.cwd, i.out ?? join(dirname(i.file), 'viewer.html'));
+    writeFileSync(out, viewerHtml(snap.file));
+    return { file: out, picture: !!snap.file.screenshot };
+  },
+});
+
 export const ops: OpDef[] = [
+  viewerOp,
   queryOp,
   selectOp,
   selectParse,

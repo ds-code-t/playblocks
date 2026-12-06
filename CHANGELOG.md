@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- The viewer (call 12): every failure's diagnosis has `viewer.html`, the screenshot with every element drawn over it as a box to click (name, role, states, level, why), for browser pages and desktop apps; setting `viewer` (failures, steps, off); `playblocks snapshot viewer <snapshot.json>`.
+- Views of the copy (call 14): a failure on an element a person cannot see says at which window sizes it would be seen, worked out on the copy; `otherSizes` and `oneComponent` in the package. The copy records its browser, version and viewport and reopens in the same engine (`openCopy`).
+- Agents: `resize <width> <height>`, `device desktop|tablet|phone|<device name>`, and `variants` (the page's media conditions read from its style sheets through DevTools; `--try` applies each and lists what appears and disappears).
+- Steps choose their sources with the composite recipe, and stay within a time budget per step: a page whose capture runs over it is captured lighter from the next step on, with a line in the log.
+- `playblocks profile learn <snapshots> --app <App> --env <env>`: what an app's structure is (attributes unique and stable per environment, a test ID seen only in dev flagged unsafe, repeating groups, Sections), saved in `apps/<App>/profile/structure.yaml`.
+- Research: OS and user modes (`docs/research/os-modes.md`); remote machines for running tests (`docs/research/remote-machines.md`, held for Dan).
+- Fixed: `playblocks settings network` (the network doctor) was not registered.
 - Markers as checks (call 19): `the "Email" Textbox has an error "is required"`, `has no error`, `has a warning`, `has info "8 letters"`. A marker is linked to the field (`aria-errormessage`, `aria-describedby`) or placed next to it; another field's marker never counts; an element type named Error, Warning or Info sets how markers look. Desktop apps and stored pages read the same rule from the snapshot.
 - Live state over attributes (call 19): "has value", "is checked", "filled" and "empty" read what a person sees now; `has the value attribute "Old"`, `has the checked attribute`, `has no data-busy attribute` name the HTML attribute itself. "filled" and "empty" work as filters ("enter "x" into the empty Textbox"). Phrases that name something under the hood (an attribute, a page query, a named selector) are allowed in human mode, noted in the run log and tinted in the blocks. The torture page proves live state in three engines.
 - Hints name a project's own element type when one fits ("click the \"Shipping\" Toggle"). A slide-out menu pushed off the page counts as closed, like a collapsed section: the step names the button that opens it, or opens it when `reveal.expand` allows.

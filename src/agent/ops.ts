@@ -263,6 +263,92 @@ export const evidenceAgent = defineOp({
   },
 });
 
+// Other sizes and devices for agents (Dan, voice, 2026-12-06 01:47, call 14, locked): free resizing
+// to any width and height, device modes, and the page's own list of variants read from outside.
+const DEVICE_MODES: Record<string, string | Record<string, unknown>> = {
+  desktop: { viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 },
+  tablet: 'iPad (gen 7)',
+  phone: 'Pixel 7',
+};
+
+export const resize = defineOp({
+  name: 'resize',
+  summary: 'Resize the session window to any width and height (browser sessions)',
+  tags: HUMAN_WRITE,
+  host: 'session',
+  params: {
+    width: { type: 'number', required: true, pos: 0 },
+    height: { type: 'number', required: true, pos: 1 },
+    ...sessionParam,
+  },
+  async run(i: { width: number; height: number; session?: string }, ctx) {
+    const m = sessionsOf(ctx);
+    const s = m.get(i.session);
+    if (!s.page) throw new PbError('E_UNSUPPORTED', 'resize works on browser sessions');
+    if (!(i.width >= 100 && i.height >= 100))
+      throw new PbError('E_INPUT', 'width and height are at least 100 pixels');
+    await s.page.setViewportSize({ width: Math.round(i.width), height: Math.round(i.height) });
+    s.last = undefined;
+    return { session: s.id, viewport: s.page.viewportSize() };
+  },
+});
+
+export const device = defineOp({
+  name: 'device',
+  summary:
+    'Reopen the session page as a device: desktop, tablet, phone, or any Playwright device name (size, touch, mobile flag and browser identity)',
+  tags: HUMAN_WRITE,
+  host: 'session',
+  params: { mode: { type: 'string', required: true, pos: 0 }, ...sessionParam },
+  async run(i: { mode: string; session?: string }, ctx) {
+    const m = sessionsOf(ctx);
+    const s = m.get(i.session);
+    const { devices } = await import('@playwright/test');
+    const pick = DEVICE_MODES[i.mode.toLowerCase()] ?? i.mode;
+    const options =
+      typeof pick === 'string'
+        ? (() => {
+            const d = devices[pick];
+            if (!d)
+              throw new PbError('E_INPUT', `no device named "${i.mode}"`, {
+                candidates: [...Object.keys(DEVICE_MODES), ...Object.keys(devices).slice(0, 20)],
+              });
+            const { defaultBrowserType: _ignored, ...rest } = d;
+            return rest as Record<string, unknown>;
+          })()
+        : pick;
+    await m.reopenAs(s, options);
+    return {
+      session: s.id,
+      device: typeof pick === 'string' ? pick : i.mode,
+      viewport: s.page?.viewportSize(),
+    };
+  },
+});
+
+export const variantsOp = defineOp({
+  name: 'variants',
+  summary:
+    "The page's own variants, read from its style sheets through DevTools (widths, orientation, pointer, colour scheme, motion, contrast, forced colours, print); with --try, each is applied in turn and what a person sees changes is listed",
+  tags: { ...HUMAN_READ, view: ['full'] },
+  host: 'session',
+  params: {
+    try: { type: 'boolean', desc: 'apply each variant (emulation only) and compare' },
+    ...sessionParam,
+  },
+  async run(i: { try?: boolean; session?: string }, ctx) {
+    const m = sessionsOf(ctx);
+    const s = m.get(i.session);
+    if (!s.page) throw new PbError('E_UNSUPPORTED', 'variants work on browser sessions');
+    const { pageVariants, tryVariants } = await import('../driver-browser/index.ts');
+    const v = await pageVariants(s.page);
+    if (!i.try) return v;
+    const tried = await tryVariants(s.page, v.variants);
+    s.last = undefined;
+    return { ...v, tried };
+  },
+});
+
 export const act = defineOp({
   name: 'act',
   summary:
@@ -672,6 +758,9 @@ export const screenCapture = defineOp({
 });
 
 export const ops: OpDef[] = [
+  resize,
+  device,
+  variantsOp,
   screenCapture,
   sessionStart,
   sessionStop,

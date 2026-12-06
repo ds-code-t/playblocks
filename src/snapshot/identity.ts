@@ -37,6 +37,8 @@ export interface Identity {
   strategies: Strategy[];
   /** What the element looked like, for scoring (absent in identities saved before C9). */
   fingerprint?: Fingerprint;
+  /** When no trusted attribute identifies it: what matching falls back to (for the log). */
+  fallback?: string;
 }
 
 /** How a replay found the element: tracking (found), with the score and the margin over the next. */
@@ -62,11 +64,13 @@ function structuralPath(n: SNode): string {
   return `html > ${parts.join(' > ')}`;
 }
 
-export function identityOf(snap: Snapshot, ref: string): Identity {
+export function identityOf(snap: Snapshot, ref: string, opts: { trusted?: string[] } = {}): Identity {
   const n = snap.node(ref);
   const s: Strategy[] = [];
   const el = n.el;
-  for (const a of ['data-testid', 'data-test', 'data-qa', 'id', 'automationid', 'name']) {
+  // The attributes this app's profile trusts (attribute reliability); the default ranking otherwise.
+  const keys = opts.trusted ?? ['data-testid', 'data-test', 'data-qa', 'id', 'automationid', 'name'];
+  for (const a of keys) {
     const v = el.getAttribute(a);
     if (!v) continue;
     const css = a === 'id' ? `[id="${cssEsc(v)}"]` : `${a === 'name' ? n.tag : ''}[${a}="${cssEsc(v)}"]`;
@@ -93,9 +97,13 @@ export function identityOf(snap: Snapshot, ref: string): Identity {
     const v = el.getAttribute(a);
     if (v) ids[a] = v;
   }
+  // A signature never rests on one attribute alone; when no trusted key is there, say what it rests on.
+  const fallback =
+    s[0]?.kind === 'attr' ? undefined : 'no trusted attribute: found again by text, labels and position';
   return {
     ref,
     strategies: s,
+    ...(fallback ? { fallback } : {}),
     fingerprint: {
       tag: n.tag,
       role: n.role,

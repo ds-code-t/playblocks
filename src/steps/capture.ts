@@ -8,6 +8,7 @@ import type { Page } from '@playwright/test';
 import type { BrowserDriver } from '../driver-browser/index.ts';
 import { type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
 import { currentSettings } from './settings.ts';
+import { recordEvent } from '../records/index.ts';
 
 /** How long an unchanged capture is reused (ms). */
 export const CAPTURE_REUSE_MS = 750;
@@ -56,6 +57,9 @@ export async function changeKey(page: Page): Promise<string> {
     .catch(() => `gone:${Date.now()}`);
 }
 
+const steppedDown = new WeakMap<Page, string>();
+const ORDER = ['agent', 'step', 'big-page', 'light'];
+
 /** The composite snapshot of the page now, reusing the last one while nothing changed. */
 export async function pageCapture(
   page: Page,
@@ -67,8 +71,37 @@ export async function pageCapture(
   }
   const { BrowserDriver } = await import('../driver-browser/index.ts');
   const driver = new BrowserDriver(page);
-  const { applyOverrides, recipeOf } = await import('../snapshot/index.ts');
-  const file = withThresholds(applyOverrides(await driver.snapshot(recipeOf(currentSettings().composite))));
+  const { applyOverrides, LIGHTER, RECIPES, recipeOf, sourcesFor } = await import('../snapshot/index.ts');
+  // The recipe in force, or the lighter one this page stepped down to when it went over budget.
+  let recipe = recipeOf(currentSettings().composite);
+  const down = steppedDown.get(page);
+  if (down && RECIPES[down] && ORDER.indexOf(down) > ORDER.indexOf(recipe.name)) recipe = RECIPES[down];
+  // Steps choose their sources together with the recipe (Dan, 2026-12-06 00:22, locked).
+  const engine = page.context().browser()?.browserType().name();
+  // The capture reads the page (tier "page"); nothing that changes it is picked.
+  const plan = sourcesFor(recipe, { surface: 'browser', engine, tier: 'page' });
+  const t0 = performance.now();
+  const file = withThresholds(applyOverrides(await driver.snapshot({ ...recipe, ...plan.parts })));
+  const ms = Math.round(performance.now() - t0);
+  file.sources = [
+    ...(file.sources ?? []),
+    {
+      name: 'recipe',
+      ms,
+      nodes: 0,
+      note: `${recipe.name}: ${plan.use.join(', ')}${plan.missing.length ? `; nobody here tells ${plan.missing.join(', ')}` : ''}`,
+    },
+  ];
+  // Rich within a budget per step: a page that goes over it is captured lighter from the next step.
+  const next = LIGHTER[recipe.name];
+  if (recipe.budgetMs && ms > recipe.budgetMs && next) {
+    steppedDown.set(page, next);
+    recordEvent({
+      type: 'log',
+      level: 'info',
+      msg: `the page's capture took ${ms} ms, over the ${recipe.name} budget of ${recipe.budgetMs} ms: the next steps use the ${next} recipe`,
+    });
+  }
   // The capture itself may bump the counter (closed roots are handed over): key it after.
   kept.set(page, { key: await changeKey(page), at: Date.now(), file, driver });
   return { file, driver, reused: false };

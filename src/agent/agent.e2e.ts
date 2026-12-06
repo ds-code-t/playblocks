@@ -221,3 +221,53 @@ test('MCP: same flow; human-mode server lists and runs only human tools', async 
     await h.close();
   }
 });
+
+test('agents: resize, device modes and the page variants read from its style sheets (call 14)', async (t) => {
+  const cwd = tempDir(t, 'pb-agent-');
+  const cli = (...argv: string[]): Promise<Envelope> => main(argv, { out: () => {}, cwd, env: {} });
+  const page = `<!doctype html><style>
+      @media (max-width: 700px) { .wide { display: none } }
+      @media (prefers-color-scheme: dark) { .light-only { display: none } }
+      @media print { .screen-only { display: none } }
+    </style><button class="wide">Reports</button><button class="light-only">Sun</button><button class="screen-only">Share</button>`;
+  const server = createServer((_q, r) => r.writeHead(200, { 'content-type': 'text/html' }).end(page));
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const at = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+  try {
+    assert.ok((await cli('session', 'start', at)).ok);
+    const v = await cli('variants');
+    assert.ok(v.ok, JSON.stringify(v.err));
+    const got = v.items![0] as { conditions: string[]; variants: { name: string }[] };
+    assert.ok(got.conditions.some((c) => c.includes('max-width: 700px')));
+    const names = got.variants.map((x) => x.name);
+    for (const n of ['width 700', 'width 701', 'prefers-color-scheme: dark', 'print'])
+      assert.ok(names.includes(n), n);
+    const tried = (
+      (await cli('variants', '--try')).items![0] as {
+        tried: { name: string; disappears: string[] }[];
+      }
+    ).tried;
+    assert.ok(tried.find((x) => x.name === 'width 700')?.disappears.includes('button "Reports"'));
+    assert.ok(
+      tried.find((x) => x.name === 'prefers-color-scheme: dark')?.disappears.includes('button "Sun"'),
+    );
+    assert.ok(tried.find((x) => x.name === 'print')?.disappears.includes('button "Share"'));
+    // After trying, the page is as it was.
+    assert.equal((await cli('find', 'the "Reports" Button')).items?.length, 1);
+    // Free resizing, then a device mode.
+    assert.deepEqual((await cli('resize', '600', '900')).items![0], {
+      session: 's1',
+      viewport: { width: 600, height: 900 },
+    });
+    assert.equal((await cli('find', 'the "Reports" Button')).items?.length ?? 0, 0);
+    const phone = await cli('device', 'phone');
+    assert.ok(phone.ok, JSON.stringify(phone.err));
+    assert.ok((phone.items![0] as { viewport: { width: number } }).viewport.width < 500);
+    assert.equal((await cli('step', 'ensure the "Share" Button is visible')).ok, true);
+    assert.equal((await cli('device', 'desktop')).ok, true);
+    assert.equal((await cli('find', 'the "Reports" Button')).items?.length, 1);
+  } finally {
+    await cli('session', 'stop');
+  }
+});

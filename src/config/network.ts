@@ -356,27 +356,32 @@ export async function networkDoctor(
         });
         continue;
       }
-      for (const cert of certsIn(c.file)) {
+      const certs = certsIn(c.file);
+      let soonest = Number.POSITIVE_INFINITY;
+      for (const cert of certs) {
         const days = Math.round((cert.validTo.getTime() - Date.now()) / 86_400_000);
-        out.push(
-          days < 0
-            ? {
-                level: 'error',
-                text: `certificate "${n}" (${cert.subject.split('\n')[0]}) expired ${-days} day(s) ago`,
-                fix: 'renew it',
-              }
-            : days < 30
-              ? {
-                  level: 'warn',
-                  text: `certificate "${n}" (${cert.subject.split('\n')[0]}) expires in ${days} day(s)`,
-                  fix: 'renew it soon',
-                }
-              : {
-                  level: 'ok',
-                  text: `certificate "${n}" (${cert.subject.split('\n')[0]}) valid for ${days} more days`,
-                },
-        );
+        soonest = Math.min(soonest, days);
+        const who = cert.subject.split('\n').find((x) => x.startsWith('CN=')) ?? cert.subject.split('\n')[0];
+        if (days < 0)
+          out.push({
+            level: 'error',
+            text: `certificate "${n}" (${who}) expired ${-days} day(s) ago`,
+            fix: 'renew it',
+          });
+        else if (days < 30)
+          out.push({
+            level: 'warn',
+            text: `certificate "${n}" (${who}) expires in ${days} day(s)`,
+            fix: 'renew it soon',
+          });
+        else if (certs.length === 1)
+          out.push({ level: 'ok', text: `certificate "${n}" (${who}) valid for ${days} more days` });
       }
+      if (certs.length > 1 && soonest >= 30)
+        out.push({
+          level: 'ok',
+          text: `certificate "${n}": ${certs.length} certificates in ${c.file}, the nearest expiry in ${soonest} days`,
+        });
     } catch (e) {
       out.push({ level: 'error', text: (e as Error).message, fix: (e as PbError).fix });
     }

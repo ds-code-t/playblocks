@@ -215,6 +215,49 @@ export const settingsNetworkOp = defineOp({
   },
 });
 
+/** Where an app's profile keeps what it learned about the app's structure (not part of its data). */
+export function structureFile(app: string, cwd = process.cwd()): string {
+  return join(cwd, 'apps', app, 'profile', 'structure.yaml');
+}
+
+export const profileLearnOp = defineOp({
+  name: 'profile.learn',
+  summary:
+    "Learn an app's structure from snapshots of its screens: which attributes are unique and stable, in which environments each was seen (a test ID seen only in dev is unsafe for QA), and its repeating groups and Sections; saved with the evidence in apps/<App>/profile/structure.yaml, merged with what was learned before",
+  tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
+  params: {
+    files: { type: 'strings', required: true, pos: 0, desc: 'snapshot files (JSON, or a frozen page)' },
+    app: { type: 'string', required: true, desc: 'the app folder to save it in' },
+    env: {
+      type: 'string',
+      required: true,
+      desc: 'the environment the snapshots came from (dev, qa, prod...)',
+    },
+  },
+  async run(i: { files: string[]; app: string; env: string }, ctx) {
+    const { learnStructure, loadSnapshot, mergeFindings } = await import('../snapshot/index.ts');
+    const shots = i.files.map((f) => ({ snap: loadSnapshot(f, ctx.cwd), env: i.env }));
+    const file = structureFile(i.app, ctx.cwd);
+    const old = existsSync(file)
+      ? (YAML.parse(readFileSync(file, 'utf8')) as Parameters<typeof mergeFindings>[0])
+      : undefined;
+    const merged = mergeFindings(old, learnStructure(shots));
+    const { mkdirSync } = await import('node:fs');
+    mkdirSync(join(file, '..'), { recursive: true });
+    writeFileSync(
+      file,
+      `# What PlayBlocks learned about ${i.app}'s structure (profile.learn). Hints only: group, Section and\n# item stay automatic. Edit a verdict to override it.\n${YAML.stringify(merged)}`,
+    );
+    return {
+      file: relative(ctx.cwd, file),
+      environments: merged.environments,
+      attributes: merged.attributes.map((a) => `${a.key}: ${a.verdict} (${a.why})`),
+      groups: merged.groups.length,
+      sections: merged.sections.length,
+    };
+  },
+});
+
 export const settingsSetOp = defineOp({
   name: 'settings.set',
   summary: `Write the master block's settings (${MASTER_FILE}, its header; its body is kept); the whole map, as the panel shows it`,
@@ -359,6 +402,8 @@ export const ops: OpDef[] = [
   writeOp,
   settingsShowOp,
   settingsSetOp,
+  settingsNetworkOp,
+  profileLearnOp,
   categoriesListOp,
   categoriesSetOp,
   categoriesResetOp,

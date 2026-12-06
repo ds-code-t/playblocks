@@ -108,3 +108,29 @@ test('visibility cut-offs come from the file (setting "visibility"), defaults ot
   const loose = new Snapshot({ ...page, thresholds: { opacity: 0.005 } });
   assert.equal(loose.node('n6').level, 'visible');
 });
+
+test('the viewer: the picture with the boxes, as a still page (snapshot viewer, call 12)', async (t) => {
+  const { tempDir } = await import('../../scripts/testkit.ts');
+  const { readFileSync, writeFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { main } = await import('../cli/index.ts');
+  const cwd = tempDir(t, 'pb-viewer-');
+  writeFileSync(
+    join(cwd, 's.json'),
+    JSON.stringify({
+      v: 1,
+      kind: 'desktop',
+      viewport: { width: 400, height: 300 },
+      frame: { scroll: { x: 0, y: 0 }, origin: { x: 100, y: 50 }, treeAt: 0 },
+      screenshot: 'data:image/png;base64,AAAA',
+      html: '<html><body><button data-pb-id="n1" data-pb-box="110,60,80,30">Save</button><div role="tab" aria-selected="false" data-pb-id="n2" data-pb-box="200,60,80,30">Other</div></body></html>',
+    }),
+  );
+  const r = await main(['snapshot', 'viewer', 's.json'], { out: () => {}, cwd, env: {} });
+  assert.ok(r.ok, JSON.stringify(r.err));
+  const html = readFileSync(join(cwd, 'viewer.html'), 'utf8');
+  assert.match(html, /<img alt="screenshot" src="data:image\/png;base64,AAAA">/);
+  // Desktop boxes sit on the screen; the window's picture starts at the window's place.
+  assert.match(html, /class="b act" style="left:10px;top:10px;width:80px;height:30px"/);
+  assert.match(html, /its content was not captured/);
+});

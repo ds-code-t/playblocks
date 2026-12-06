@@ -63,7 +63,11 @@ test('the failure recording: off by default, light, full, and raised by one step
     const recs = records(dir);
     assert.ok(!existsSync(join(recs.find((r) => r.title === 'passes')!.dir, 'diagnosis')));
     const failed = recs.find((r) => r.title === 'fails')!;
-    assert.deepEqual(readdirSync(join(failed.dir, 'diagnosis')).sort(), ['copy.html', 'snapshot.json']);
+    assert.deepEqual(readdirSync(join(failed.dir, 'diagnosis')).sort(), [
+      'copy.html',
+      'snapshot.json',
+      'viewer.html',
+    ]);
     const att = (failed.record.attachments as { name: string; file: string }[]).find(
       (a) => a.name === 'diagnosis.md',
     )!;
@@ -83,7 +87,7 @@ test('the failure recording: off by default, light, full, and raised by one step
     assert.ok(!existsSync(join(recs.find((r) => r.title === 'passes')!.dir, 'diagnosis')));
     const failed = recs.find((r) => r.title === 'fails')!;
     const files = readdirSync(join(failed.dir, 'diagnosis')).sort();
-    assert.deepEqual(files, ['aria.yaml', 'copy.html', 'slow-work.json', 'snapshot.json']);
+    assert.deepEqual(files, ['aria.yaml', 'copy.html', 'slow-work.json', 'snapshot.json', 'viewer.html']);
     assert.match(readFileSync(join(failed.dir, 'diagnosis', 'aria.yaml'), 'utf8'), /button "Slow"/);
     const slow = JSON.parse(readFileSync(join(failed.dir, 'diagnosis', 'slow-work.json'), 'utf8'));
     assert.ok(

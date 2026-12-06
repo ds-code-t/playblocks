@@ -144,6 +144,34 @@ export class SessionManager {
     const s = this.adopt(new BrowserDriver(page), { page, context, browser });
     s.watch = new Watch({ file: join(this.cwd, '.playblocks', 'watch', `${s.id}-${Date.now()}.ndjson`) });
     await s.watch.attach(page);
+    this.#wire(s, page);
+    if (o.url) await page.goto(o.url);
+    return s;
+  }
+
+  /**
+   * Reopen a browser session's page as another device (call 14, for agents): a new context with
+   * the device's size, touch, mobile flag and browser identity, at the same address. The old one closes.
+   */
+  async reopenAs(s: Session, options: Record<string, unknown>): Promise<void> {
+    if (!s.browser || !s.page) throw new PbError('E_UNSUPPORTED', 'devices work on browser sessions');
+    const url = s.page.url();
+    const old = s.context;
+    const context = await s.browser.newContext(options);
+    const page = await context.newPage();
+    const { recordCanvasText } = await import('../steps/index.ts');
+    await recordCanvasText(page);
+    s.page = page;
+    s.context = context;
+    s.driver = new BrowserDriver(page);
+    s.last = undefined;
+    await s.watch?.attach(page);
+    this.#wire(s, page);
+    if (url && url !== 'about:blank') await page.goto(url);
+    await old?.close().catch(() => undefined);
+  }
+
+  #wire(s: Session, page: Page): void {
     page.on('console', (m) => {
       pushCapped(s.logs, { at: Date.now(), type: m.type(), text: m.text().slice(0, 1000) });
     });
@@ -169,8 +197,6 @@ export class SessionManager {
         failed: r.failure()?.errorText,
       });
     });
-    if (o.url) await page.goto(o.url);
-    return s;
   }
 
   get(id?: string): Session {

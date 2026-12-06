@@ -5,7 +5,7 @@
 // marks) and canvases as pictures; scripts are left out. A time budget and a cut for huge
 // containers keep it bounded; what was cut is marked in the copy and counted in the result.
 // Chromium only; elsewhere the result says why there is no copy. Research: scripts/full-copy.mjs.
-import type { CDPSession, Page } from '@playwright/test';
+import type { Browser, CDPSession, Page } from '@playwright/test';
 import { isSecretField } from '../driver/index.ts';
 
 export interface CopyOptions {
@@ -25,6 +25,81 @@ export interface CopyResult {
   cuts: number;
   /** Why there is no copy, or what is incomplete. */
   note?: string;
+  /** The browser that drew the page (call 13). */
+  browser?: { engine: string; version: string; viewport?: { width: number; height: number } };
+}
+
+/** What a copy says about the browser that drew it (its html element), if anything. */
+export function copyBrowser(html: string): {
+  engine?: string;
+  version?: string;
+  viewport?: { width: number; height: number };
+} {
+  const tag = /<html[^>]*>/i.exec(html)?.[0] ?? '';
+  const at = (n: string) => new RegExp(`${n}="([^"]*)"`).exec(tag)?.[1];
+  const vp = /^(\d+)x(\d+)$/.exec(at('data-pb-viewport') ?? '');
+  return {
+    engine: at('data-pb-engine'),
+    version: at('data-pb-version'),
+    ...(vp ? { viewport: { width: Number(vp[1]), height: Number(vp[2]) } } : {}),
+  };
+}
+
+/**
+ * Open a complete copy in a page of the same engine (call 13): the engine that drew it when it is
+ * available, else the closest one, with the difference said. The copy has no scripts; its viewport
+ * is the one it was drawn at unless another is asked for.
+ */
+export async function openCopy(
+  html: string,
+  opts: {
+    viewport?: { width: number; height: number };
+    launch?: (engine: string) => Promise<Browser>;
+    /** A browser already open (of the engine that drew the copy): only a page is opened in it. */
+    browser?: Browser;
+  } = {},
+): Promise<{ page: Page; browser: Browser; engine: string; note?: string; close: () => Promise<void> }> {
+  const was = copyBrowser(html);
+  if (opts.browser) {
+    const b = opts.browser;
+    const ctx = await b.newContext({
+      viewport: opts.viewport ?? was.viewport ?? { width: 1280, height: 720 },
+    });
+    const page = await ctx.newPage();
+    await page.setContent(html, { waitUntil: 'load' });
+    return { page, browser: b, engine: b.browserType().name(), close: () => ctx.close() };
+  }
+  const want = was.engine ?? 'chromium';
+  const pw = await import('@playwright/test');
+  const types: Record<string, typeof pw.chromium> = {
+    chromium: pw.chromium,
+    firefox: pw.firefox,
+    webkit: pw.webkit,
+  };
+  let browser: Browser | undefined;
+  let engine = want;
+  let note: string | undefined;
+  const launch = opts.launch ?? ((e: string) => types[e].launch());
+  try {
+    browser = await launch(want);
+  } catch (e) {
+    for (const other of ['chromium', 'firefox', 'webkit'].filter((x) => x !== want))
+      try {
+        browser = await launch(other);
+        engine = other;
+        note = `drawn in ${want}${was.version ? ` ${was.version}` : ''}; opened in ${other} (${want} is not available here: ${(e as Error).message.split('\n')[0]})`;
+        break;
+      } catch {}
+  }
+  if (!browser) throw new Error(`no browser to open the copy in (it was drawn in ${want})`);
+  const version = browser.version();
+  if (!note && was.version && version !== was.version)
+    note = `drawn in ${want} ${was.version}; opened in ${want} ${version}`;
+  const page = await browser.newPage({
+    viewport: opts.viewport ?? was.viewport ?? { width: 1280, height: 720 },
+  });
+  await page.setContent(html, { waitUntil: 'load' });
+  return { page, browser, engine, note, close: () => browser!.close() };
 }
 
 interface DNode {
@@ -235,11 +310,19 @@ export async function completeCopy(page: Page, opts: CopyOptions = {}): Promise<
       }
     }
     const m = (await main.send('Page.getLayoutMetrics')) as {
-      cssVisualViewport: { pageX: number; pageY: number };
+      cssVisualViewport: { pageX: number; pageY: number; clientWidth?: number; clientHeight?: number };
     };
+    // The browser and version that drew the page, and its viewport (call 13): the copy reopens in
+    // the same engine, and elsewhere in the closest match with the difference flagged.
+    const browser = ctx.browser();
+    const engine = browser?.browserType().name() ?? 'chromium';
+    const version = browser?.version() ?? '';
+    const vp = page.viewportSize();
+    res.browser = { engine, version, ...(vp ? { viewport: vp } : {}) };
+    const escA = (x: string) => x.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
     html = html.replace(
       /<html([\s>])/i,
-      `<html data-pb-copy="complete" data-pb-page-scroll-at="${m.cssVisualViewport.pageX},${m.cssVisualViewport.pageY}"$1`,
+      `<html data-pb-copy="complete" data-pb-page-scroll-at="${m.cssVisualViewport.pageX},${m.cssVisualViewport.pageY}" data-pb-engine="${escA(engine)}" data-pb-version="${escA(version)}"${vp ? ` data-pb-viewport="${vp.width}x${vp.height}"` : ''}$1`,
     );
     res.html = html;
     if (res.cuts) res.note = `${res.cuts} part(s) cut by the budget or copied as plain markup`;
