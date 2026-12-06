@@ -59,13 +59,18 @@ try {
   const snap = new Snapshot(file);
   const spaces = spacesOf(file);
   report.spaces = spaces.map((s) => ({ id: s.id, kind: s.kind, prefix: s.prefix, host: s.host, toParent: s.toParent }));
-  report.nodes = snap.nodes.map((n) => ({
-    ref: n.ref,
-    role: n.role,
-    name: (n.name || n.text || '').slice(0, 60),
-    level: n.level,
-    box: n.box ?? null,
-  }));
+  report.nodeCount = snap.nodes.length;
+  report.webCount = snap.nodes.filter((n) => /^w\d+/.test(n.ref)).length;
+  report.webSample = snap.nodes
+    .filter((n) => /^w\d+n\d+/.test(n.ref))
+    .slice(0, 25)
+    .map((n) => ({
+      ref: n.ref,
+      role: n.role,
+      name: (n.name || n.text || '').slice(0, 60),
+      level: n.level,
+      box: n.box ?? null,
+    }));
   const web = snap.nodes.find((n) => /^w\d+n\d+/.test(n.ref) && n.box);
   if (web) {
     const space = spaces.find((s) => web.ref.startsWith(s.prefix ?? '\0'));
@@ -89,10 +94,10 @@ try {
   report.left = pids('Code.exe').filter((p) => !before.has(p));
   for (const p of report.left) {
     try {
-      process.kill(p);
+      execFileSync('taskkill', ['/PID', String(p), '/T', '/F']);
       report.killed = [...(report.killed ?? []), p];
     } catch (e) {
-      report.killFail = `${p} ${e.message}`;
+      report.killFail = `${p} ${e.message.split('\n')[0]}`;
     }
   }
   report.closedPid = pid;

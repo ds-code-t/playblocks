@@ -325,7 +325,69 @@ NOT RUN: needs Dan's sign-out
 
 ## F. Electron (VS Code) and the copy in the same engine
 
-Pending.
+No `Code.exe` was running before this section. Both launches used a throwaway `--user-data-dir` and `--extensions-dir` under `C:\pb\gcc\scratch`. `tasklist` for `Code.exe` after each launch showed no tasks.
+
+### F.1 Graft: spacesOf and mapBox
+
+`node --experimental-strip-types docs/review/grok-casita-retest-2026-12-06/vscode-map.mjs`. Code.exe pid `48096`, DevTools port `49630`, then `driver.close()`. `left` was `[]`. `closedPid` `48096`.
+
+The snapshot has 1110 nodes, 874 of them grafted (`w0…`). `spacesOf`:
+
+| id | kind | prefix | host | toParent |
+| --- | --- | --- | --- | --- |
+| screen | screen | | | scale 1, dx 0, dy 0 |
+| root | window | | | scale 1, dx 352, dy 140 |
+| w0 | web | w0 | n13 | scale 1, dx 8, dy 0 |
+
+`mapBox` for grafted node `w0n7` (role `application`), from the window's root space into the page's `w0` space:
+
+- stored box: `{ x: 8, y: 0, w: 1200, h: 800 }`
+- page box: `{ x: 0, y: 0, w: 1200, h: 800 }`
+
+The web space's origin inside the window is `(8, 0)`, so the page box drops that offset. Full dump: `raw/vscode-map.json`.
+
+### F.1 Failing step and viewer-Code.html
+
+Scratch spec `tests/vscode-nope.spec.ts`. `data/apps/code.yaml` points `program` at `Code.exe`. A driver factory in that spec (scratch only) adds `--user-data-dir=C:/pb/gcc/scratch/vscode-user`, `--extensions-dir=C:/pb/gcc/scratch/vscode-ext`, `--disable-workspace-trust`, and `--new-window`, and still sets the graft port. Sentence: `click the "Nope" Button in the "Code" App` with `timeout: 1500`, after `open the "Code" App`, then `close the App`.
+
+Runner pid `61972`, exit 1, CLI `ms` 4535. Code's pid list was empty before and after; the test closed the window. Message:
+
+```
+PbError: nothing matches the "Nope" Button
+```
+
+`diagnosis/viewer-Code.html` is present (22018 bytes). Run id `20261206-075711-1460`. Copy: `raw/viewer-Code.html`.
+
+The failure outline is four lines: Minimize, Maximize, Close, and `n13 textbox` whose value starts `vscode-file://vscode-app/c:/Users/Admin/AppData/Local/Progra`. No grafted `w0` nodes. The graft in F.1 needed a wait; this failure snapshot was taken as soon as the missing button failed, before those nodes were in the tree.
+
+Opened in Chrome (same throwaway profile, `chrome pid 0`, `context.close()`, then no `chrome-viewer` process). Title `Code: the window at the failure`. Stage and image `1216×808`. 11 boxes, all UIA, none with a `w` ref. They are shifted by the window origin. The webview textbox is drawn at `left:-344px; top:-140px; width:1200px; height:800px`. That is the window-relative box `(8, 0, 1200×800)` minus the screen origin `(352, 140)` measured in F.1. The picture is the VS Code window (activity bar, sidebar, empty editor, status bar "No Problems"). The orange box's right and bottom edges cut through the middle of that picture. They do not sit on the editor, the activity bar, or the window frame. Grafted web nodes have no boxes in this viewer, so none of them sit on the editor.
+
+Clicking a box set the panel to:
+
+```
+n15  group ""
+level: visible
+states: none
+```
+
+Screenshot: `raw/viewer-code.png`.
+
+### F.2 Copy tests
+
+`node --test src/driver-browser/copy.e2e.ts`. Parent pid `73560`, test process pid `14280`, exit 0. Duration `2955.0304` ms.
+
+| # | name | duration |
+| --- | --- | --- |
+| ok 1 | the complete copy: closed shadow roots, a cross-origin frame, typed values, no scripts, secrets masked (G37) | 365.7535 ms |
+| ok 2 | recipes: light skips the accessibility names; agent keeps a picture (K5) | 509.4868 ms |
+| ok 3 | views of the copy: the browser it was drawn in, other sizes, one component (call 13, 14) | 1502.6119 ms |
+
+`# tests 3`, `# pass 3`, `# fail 0`.
+
+### F.3 data-pb attributes
+
+During part C the same throwaway Chrome opened the cover `diagnosis/copy.html`. The `<html>` element read `data-pb-engine="chromium"`, `data-pb-version="157.0.8103.78"`, `data-pb-viewport="1280x720"`.
+
 
 ## G. Recipes and budgets
 
