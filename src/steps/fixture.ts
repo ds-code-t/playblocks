@@ -197,6 +197,18 @@ export const test = dataTest.extend<StepFixtures>({
     await watchPage(info, page);
     registerTestSession(info, page, browser);
     await use(page);
+    // What the reporter needs to scan this test (signals, the visual settings, how deep the log is).
+    try {
+      const st = currentSettings();
+      recordEvent({
+        type: 'signals-settings',
+        signals: st.signals,
+        signalScan: st.signalScan,
+        visual: st.visual,
+        logDepth: st.logDepth,
+        keepDeep: st.keepDeep,
+      });
+    } catch {}
     // While the pages are still open: finish the test's audits (Phase 58), then save the failure
     // recording, or just stop it (Phase 57).
     await finishAudits(info).catch(() => undefined);

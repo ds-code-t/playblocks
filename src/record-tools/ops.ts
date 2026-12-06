@@ -392,7 +392,10 @@ export const exportOp = defineOp({
   },
 });
 
+import { logOps } from './logtools.ts';
+
 export const ops: OpDef[] = [
+  ...logOps,
   listOp,
   launchesOp,
   openOp,

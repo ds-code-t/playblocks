@@ -32,6 +32,13 @@ export interface LaunchRecord {
   /** The run's health checks (start, launch, end) and the run summary. */
   health?: { name: string; moment: string; level: string; says: string; at: string; ms: number }[];
   summary?: string;
+  /** The launch summary (L0): failed tests, failure groups by signature, signal counts. */
+  overview?: {
+    failed: string[];
+    more?: number;
+    groups: { sig: string; tests: number; first: string; msg: string }[];
+    signals: Record<string, number>;
+  };
   /** The project library entry for this launch, when the library is on. */
   library?: { commit?: string; versioned?: boolean; error?: string };
   /** What the publish block sent, and where (2026-12-05): each target, when, and how it went. */
@@ -110,4 +117,8 @@ export interface RunRecord {
   launchName?: string;
   /** Where the test ran: the machine's name, and whether it was this computer or a remote one. */
   machine?: { name: string; remote: boolean };
+  /** The test summary (L1): the failing step, first signs, visual notes, pointers. */
+  summary?: Record<string, unknown>;
+  /** What files the record has beside it (log.jsonl with its offset table, deep log, signals, analysis). */
+  files?: Record<string, unknown>;
 }

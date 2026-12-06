@@ -20,7 +20,7 @@
 // steps after it.
 import type { Page, TestInfo } from '@playwright/test';
 import { currentScope, type Scope } from '../data/index.ts';
-import { recordEvent } from '../records/index.ts';
+import { effectiveSignals, recordEvent, textMatcher } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { refreshReserved, resolve, truthy } from '../template/index.ts';
 import type { HookItem } from './settings.ts';
@@ -35,6 +35,7 @@ export const TRIGGER_ON = [
   'step time',
   'test time',
   'loop',
+  'signal',
 ] as const;
 export type TriggerOn = (typeof TRIGGER_ON)[number];
 
@@ -56,6 +57,11 @@ export interface TriggerItem extends HookItem {
   onLimit?: 'fail' | 'end step';
   /** With onLimit: end step, a sentence to run after the step is stopped. */
   cleanup?: string;
+  /**
+   * signal: the signal it reacts to (Dan, 2026-12-06, locked: triggers are separate; a trigger may
+   * react to a signal and pays for checking it live, at each step, on the text the page shows).
+   */
+  signal?: string;
   /** this step only, its nested steps (default), or the steps after it. */
   reach?: 'this' | 'nested' | 'after';
 }
@@ -87,6 +93,7 @@ const KEYS = new Set([
   'categories',
   'if',
   'ifItFails',
+  'signal',
 ]);
 
 /** Check a triggers setting: each item names its condition and has known fields. */
@@ -105,6 +112,8 @@ export function checkTriggers(v: unknown, where: string): void {
     const t = it as TriggerItem;
     if (!(TRIGGER_ON as readonly string[]).includes(t.on))
       throw new PbError('E_INPUT', `trigger "${name}" in ${where}: on is one of ${TRIGGER_ON.join(', ')}`);
+    if (t.on === 'signal' && (typeof t.signal !== 'string' || !t.signal))
+      throw new PbError('E_INPUT', `trigger "${name}" in ${where}: signal needs the signal's name`);
     if (t.on === 'every' && !(Number(t.seconds) > 0))
       throw new PbError('E_INPUT', `trigger "${name}" in ${where}: every needs seconds`);
     if ((t.on === 'step time' || t.on === 'test time') && !(Number(t.over) > 0))
@@ -272,6 +281,24 @@ export async function fireTriggersAt(
       case 'every':
         holds = now - (s.lastAt || t0) >= (item.seconds ?? 0) * 1000;
         break;
+      case 'signal': {
+        if (point !== 'step' || !item.signal || !kit.page || kit.page.isClosed()) break;
+        const { currentSettings } = await import('./settings.ts');
+        const def = effectiveSignals(currentSettings().signals)[item.signal];
+        const pats = def?.on.text ?? [];
+        if (!pats.length) break;
+        const text = (await kit.page
+          .evaluate(() => document.body?.innerText ?? '')
+          .catch(() => '')) as string;
+        holds = pats.some((p) => !!textMatcher(p)(text));
+        if (holds)
+          recordEvent({
+            type: 'log',
+            level: 'warn',
+            msg: `signal ${item.signal} seen live (trigger ${name})`,
+          });
+        break;
+      }
     }
     if (!holds) continue;
     if (item.gap && s.lastAt && now - s.lastAt < item.gap) continue;

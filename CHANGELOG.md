@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- Layered logs: `log.jsonl` per test (ids, parents, steps, sources, templates, folded repeats, failure signatures and folded stacks), deep entries by `logDepth` and `keepDeep`, a summary per test and per launch with the next calls, and history across launches with the three change rules against the last passes.
+- Pictures: PNG, stored once per launch, each step with its change share and changed boxes; volatile areas learned; a flipbook manifest and viewer.
+- Signals: `signals`, `signalScan`, defaults for error pages, failed requests, page and console errors, certificates, proxies, icons and blank screens; the failure back-scan; triggers `on: signal`.
+- Unified search: `search find|narrow|exact` over logs, screens, snapshots and pictures, on a decoupled core (`src/search-core`); the log ladder `runs summary|diff`, `log find|get|tree|deep|patterns|files`, `search text|first|across|similar`, `failures groups`, `shots timeline|at|find|diff|get`, `signals first|list|registry|scan|try`, `visual compare`, `analyze run|structure`, `index rebuild`. The agents' guide starts with "How to look".
 - Health checks: setting `health` (built in: network, browsers, versions, machines; or a project's own `url`, `call` or `step`), warn or stop, at the run's start, after the launch settings, and at its end with a run summary ("1 failure, 1 passed; likely cause: account service failed at 10:42"); on a test, flow or step, before its first step.
 - Launch names (`launchName`) on the launch, every record, the ledger and the dashboard; the launch records its initiator and each record its machine; search `name:`, `initiator:`, `machine:`.
 - The ledger: `record "..." in the ledger as "..."`, `ensure the ledger has "..." in the last "1h"`, a flow's `ledger: 'key'`; shared through publishing; crash-safe (a dead run is closed and published by the next one, marked interrupted).

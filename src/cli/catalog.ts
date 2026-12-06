@@ -19,10 +19,11 @@ export const MODULE_LOADERS: Record<string, Loader> = {
   workbench: () => import('../workbench/index.ts'),
   steps: () => import('../steps/index.ts'),
   sandbox: () => import('../sandbox/index.ts'),
+  search: () => import('../search/index.ts'),
 };
 
 /** First op-name segment -> owning module. */
-export const PREFIX_OWNER: Record<string, string> = {
+export const PREFIX_OWNER: Record<string, string | string[]> = {
   ops: 'cli',
   run: 'cli',
   doctor: 'cli',
@@ -45,7 +46,7 @@ export const PREFIX_OWNER: Record<string, string> = {
   data: 'template',
   check: 'workbench',
   bookmark: 'workbench',
-  runs: 'workbench',
+  runs: ['workbench', 'record-tools'],
   flows: 'workbench',
   pause: 'workbench',
   make: 'workbench',
@@ -85,6 +86,14 @@ export const PREFIX_OWNER: Record<string, string> = {
   mcp: 'mcp',
   dashboard: 'dashboard',
   admin: 'dashboard',
+  search: ['search', 'record-tools'],
+  analyze: 'search',
+  log: 'record-tools',
+  shots: 'record-tools',
+  signals: 'record-tools',
+  failures: 'record-tools',
+  visual: 'record-tools',
+  index: 'record-tools',
   xref: 'dashboard',
   entities: 'dashboard',
   overlap: 'dashboard',
@@ -122,7 +131,9 @@ export async function loadRegistry(opWords?: string[]): Promise<Registry> {
   const first = opWords?.[0];
   // Listing and generic run need every module; other ops load only their owner.
   const owner = first && first !== 'ops' && first !== 'run' ? PREFIX_OWNER[first] : undefined;
-  const keys = owner ? [...new Set(['cli', owner])] : Object.keys(MODULE_LOADERS);
+  const keys = owner
+    ? [...new Set(['cli', ...(Array.isArray(owner) ? owner : [owner])])]
+    : Object.keys(MODULE_LOADERS);
   for (const k of keys) reg.add(...(await MODULE_LOADERS[k]()).ops);
   return reg;
 }

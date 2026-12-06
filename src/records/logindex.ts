@@ -1,0 +1,173 @@
+// History across launches (`.playblocks/history.db`, node:sqlite): each test attempt's steps,
+// log templates, picture changes and failure signature, for baselines (the last passes of the same
+// test), run diffs and "the same failure elsewhere". Derived: it can be deleted and rebuilt from
+// the records (`playblocks index rebuild`). Searching the logs themselves is a scan of the plain
+// files: no full-text index in the first build (Grok's session B, 2026-12-06: a byte scan answered
+// in under a millisecond, and FTS5's word tokens missed "error" inside "TimeoutError").
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import type { Entry } from './entries.ts';
+
+// biome-ignore lint/suspicious/noExplicitAny: node:sqlite's DatabaseSync, loaded lazily.
+type Db = any;
+
+let sqlite: { DatabaseSync: new (f: string) => Db } | undefined;
+/** node:sqlite, loaded on first use (synchronously: the reporter's callbacks are synchronous). */
+function load(): typeof sqlite {
+  if (!sqlite) {
+    const quiet = process.emitWarning;
+    // node:sqlite says it is experimental once per process; PlayBlocks has said so in its docs.
+    process.emitWarning = ((w: string | Error, ...a: unknown[]) =>
+      String(w).includes('SQLite')
+        ? undefined
+        : (quiet as (...x: unknown[]) => void).call(process, w, ...a)) as typeof process.emitWarning;
+    try {
+      sqlite = createRequire(import.meta.url)('node:sqlite') as typeof sqlite;
+    } finally {
+      process.emitWarning = quiet;
+    }
+  }
+  return sqlite;
+}
+
+/** The project's history across launches, for baselines (the last passes of the same test). */
+export class History {
+  readonly db: Db;
+  constructor(db: Db) {
+    this.db = db;
+  }
+  static open(root: string): History {
+    const m = load();
+    const f = join(root, '.playblocks', 'history.db');
+    mkdirSync(dirname(f), { recursive: true });
+    const db = new m!.DatabaseSync(f);
+    db.exec(`CREATE TABLE IF NOT EXISTS runs (run TEXT PRIMARY KEY, launch TEXT, test_id TEXT, title TEXT, status TEXT, at TEXT, ms INTEGER,
+      steps TEXT, tpls TEXT, shots TEXT, sig TEXT, machine TEXT, branch TEXT);
+      CREATE INDEX IF NOT EXISTS runs_test ON runs (test_id, at);`);
+    return new History(db);
+  }
+  add(r: {
+    run: string;
+    launch: string;
+    testId: string;
+    title: string;
+    status: string;
+    at: string;
+    ms: number;
+    steps: { key: string; title: string; ms: number; tpls: string[] }[];
+    tpls: Record<string, number>;
+    /** Template patterns that followed each other ("a -> b"). */
+    pairs?: string[];
+    shots: { st?: number; chg: number; dhash?: string }[];
+    sig?: string;
+    machine?: string;
+    branch?: string;
+  }): void {
+    this.db
+      .prepare('INSERT OR REPLACE INTO runs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .run(
+        r.run,
+        r.launch,
+        r.testId,
+        r.title,
+        r.status,
+        r.at,
+        r.ms,
+        JSON.stringify(r.steps),
+        JSON.stringify({ c: r.tpls, p: r.pairs ?? [] }),
+        JSON.stringify(r.shots),
+        r.sig ?? null,
+        r.machine ?? null,
+        r.branch ?? null,
+      );
+  }
+  /** The last passes of a test (the baseline), newest first. */
+  baseline(testId: string, before: string, n = 10): HistoryRun[] {
+    return (
+      this.db
+        .prepare(
+          "SELECT * FROM runs WHERE test_id = ? AND status = 'passed' AND at < ? ORDER BY at DESC LIMIT ?",
+        )
+        .all(testId, before, n) as Record<string, string>[]
+    ).map(parseRun);
+  }
+  get(run: string): HistoryRun | undefined {
+    const r = this.db.prepare('SELECT * FROM runs WHERE run = ?').get(run) as
+      | Record<string, string>
+      | undefined;
+    return r ? parseRun(r) : undefined;
+  }
+  /** Runs with the same failure signature (across launches). */
+  bySig(sig: string, limit = 50): HistoryRun[] {
+    return (
+      this.db.prepare('SELECT * FROM runs WHERE sig = ? ORDER BY at DESC LIMIT ?').all(sig, limit) as Record<
+        string,
+        string
+      >[]
+    ).map(parseRun);
+  }
+  close(): void {
+    try {
+      this.db.close();
+    } catch {}
+  }
+}
+
+export interface HistoryRun {
+  run: string;
+  launch: string;
+  testId: string;
+  title: string;
+  status: string;
+  at: string;
+  ms: number;
+  steps: { key: string; title: string; ms: number; tpls: string[] }[];
+  tpls: Record<string, number>;
+  pairs: string[];
+  shots: { st?: number; chg: number; dhash?: string }[];
+  sig?: string;
+  machine?: string;
+}
+
+function parseRun(r: Record<string, string>): HistoryRun {
+  return {
+    run: r.run,
+    launch: r.launch,
+    testId: r.test_id,
+    title: r.title,
+    status: r.status,
+    at: r.at,
+    ms: Number(r.ms),
+    steps: JSON.parse(r.steps || '[]'),
+    ...(() => {
+      const t = JSON.parse(r.tpls || '{}');
+      return t.c ? { tpls: t.c, pairs: t.p ?? [] } : { tpls: t, pairs: [] };
+    })(),
+    shots: JSON.parse(r.shots || '[]'),
+    ...(r.sig ? { sig: r.sig } : {}),
+    ...(r.machine ? { machine: r.machine } : {}),
+  };
+}
+
+/** Read one attempt's log.jsonl (merging nothing: entries are written whole). */
+export function readLog(runDir: string): Entry[] {
+  const f = join(runDir, 'log.jsonl');
+  if (!existsSync(f)) return [];
+  return readFileSync(f, 'utf8')
+    .split('\n')
+    .filter((l) => l.trim())
+    .map((l) => JSON.parse(l) as Entry);
+}
+
+/** Every run folder of a launch (those with a record.json). */
+export function runDirs(launchDir: string): string[] {
+  if (!existsSync(launchDir)) return [];
+  return readdirSync(launchDir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && existsSync(join(launchDir, d.name, 'record.json')))
+    .map((d) => join(launchDir, d.name));
+}
+
+export function openHistory(root: string): History {
+  return History.open(root);
+}

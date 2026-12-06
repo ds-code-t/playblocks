@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlayBlocks flipbook</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  #stage { position: relative; display: inline-block; max-width: 100% }
+  #stage img { max-width: 100%; display: block; border: 1px solid #ccc }
+  #stage .box { position: absolute; border: 2px solid #e8590c; pointer-events: none }
+  #bar { display: flex; gap: 2px; margin: 8px 0; align-items: flex-end; height: 40px }
+  #bar div { flex: 1; background: #8aa4d6; min-height: 2px; cursor: pointer }
+  #bar div.on { background: #2a5db0 }
+</style>
+</head>
+<body>
+<div id="strip" class="strip" hidden></div>
+<header><h1>Flipbook</h1> <a href="index.html">Dashboard</a> <a href="signals.html">Signals</a></header>
+<main>
+<p><button id="play" type="button">Play</button> <input id="head" type="range" min="0" value="0" style="width:60%"> <span id="where"></span></p>
+<div id="bar" title="How much each step changed the screen"></div>
+<div id="stage"><img id="pic" alt="the screen at this step"></div>
+</main>
+<script src="flip.js"></script>
+</body>
+</html>

@@ -59,3 +59,50 @@ export { type ZipEntry, zip } from './zip.ts';
 
 /** Absolute path of the reporter module, for Playwright's `reporter` option. */
 export const REPORTER_PATH = join(dirname(import.meta.filename), `reporter${import.meta.filename.slice(-3)}`);
+export {
+  buildEntries,
+  type BuildInput,
+  type Entry,
+  entryLine,
+  fold,
+  foldStack,
+  signatureOf,
+  templateOf,
+  Templates,
+} from './entries.ts';
+export {
+  cellsOf,
+  compareGrids,
+  cropPic,
+  decodePicture,
+  dhash,
+  gridOf,
+  hamming,
+  learnVolatile,
+  type Pic,
+  processShots,
+  type ShotRow,
+  sha12,
+  storePicture,
+  VISUAL_DEFAULTS,
+  type VisualSettings,
+  visualLine,
+} from './shots.ts';
+export {
+  blankShare,
+  builtinIcon,
+  DEFAULT_SIGNALS,
+  effectiveSignals,
+  findTemplate,
+  type Hit,
+  scanLog,
+  scanPictures,
+  scanText,
+  SIGNAL_SCAN_DEFAULTS,
+  type SignalDef,
+  type SignalMap,
+  type SignalScan,
+  textMatcher,
+} from './signals.ts';
+export { type History, type HistoryRun, openHistory, readLog, runDirs } from './logindex.ts';
+export { medianMad, shotFile, spans, type Summary, summaryLines, writeEvidence } from './evidence.ts';

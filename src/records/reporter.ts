@@ -28,6 +28,10 @@ import { type ErrorScope, eventsFile, hashSecret, type StampedEvent, shortHash, 
 import { gitInfo } from './git.ts';
 import type { EntityRecord, ErrorRecord, LaunchRecord, RunRecord, StepRecord } from './model.ts';
 import { addRun, type Library, openLibrary, snapshotLaunch } from './library.ts';
+import { Templates } from './entries.ts';
+import { writeEvidence } from './evidence.ts';
+import { type History, openHistory } from './logindex.ts';
+import { storePicture } from './shots.ts';
 import { RESULTS_DIR } from './model.ts';
 import { titlePathFileIndex, toPosix } from './paths.ts';
 
@@ -339,6 +343,18 @@ export default class PlayBlocksReporter implements Reporter {
         trace = toPosix(relative(dir, a.path));
         continue;
       }
+      // Step pictures are stored once per launch, by the hash of their bytes (shots/<id>.jpg).
+      if (
+        a.path &&
+        existsSync(a.path) &&
+        a.name.startsWith('after: ') &&
+        /^image\/(png|jpeg)$/.test(a.contentType)
+      ) {
+        const ext = a.contentType === 'image/png' ? 'png' : 'jpg';
+        const id = storePicture(this.#dir, readFileSync(a.path), ext);
+        attachments.push({ name: a.name, file: `../shots/${id}.${ext}`, type: a.contentType });
+        continue;
+      }
       if (a.path && existsSync(a.path)) {
         const name = `${attachments.length}-${basename(a.path)}`;
         mkdirSync(join(dir, 'attachments'), { recursive: true });
@@ -432,6 +448,68 @@ export default class PlayBlocksReporter implements Reporter {
         remote: !!process.env.PLAYBLOCKS_MACHINE,
       },
     };
+    // The layered log, pictures, signals, analysis and summary (2026-12-06). Never fails the run.
+    try {
+      const ev = writeEvidence(
+        {
+          launchDir: this.#dir,
+          runDir: dir,
+          runId: record.id,
+          ptr: `r${test.id.slice(0, 4)}${result.retry ? `.${result.retry}` : ''}`,
+          launch: this.#launch.id,
+          test: { id: test.id, title: test.title },
+          status: result.status,
+          startedAt: result.startTime.getTime(),
+          ms: result.duration,
+          steps: st.steps.map((x) => ({
+            title: x.title,
+            path: x.path,
+            start: x.start,
+            ms: x.ms,
+            ok: x.ok,
+            ...(x.err ? { err: x.err } : {}),
+            ...(x.id ? { id: x.id } : {}),
+          })),
+          events: this.#mask(events) as Record<string, unknown>[],
+          errors: result.errors.map((e) => ({
+            msg: this.#mask((e.message ?? e.value ?? 'error').replace(ANSI, '').split('\n')[0]),
+            ...(e.stack ? { stack: this.#mask(e.stack.replace(ANSI, '')) } : {}),
+          })),
+          frozen: attachments
+            .filter((a) => a.file && a.name.startsWith('frozen: '))
+            .map((a) => ({ name: a.name, file: join(dir, a.file!) })),
+          failureCopy: existsSync(join(dir, 'diagnosis', 'copy.html'))
+            ? join(dir, 'diagnosis', 'copy.html')
+            : undefined,
+          watchFile: attachments.find((a) => a.name === 'watch.ndjson' && a.file)?.file
+            ? join(dir, attachments.find((a) => a.name === 'watch.ndjson')!.file!)
+            : undefined,
+          machine: record.machine?.name,
+          branch: this.#launch.git?.branch,
+        },
+        this.#templates,
+        this.#historyDb(),
+      );
+      record.summary = ev.summary as unknown as Record<string, unknown>;
+      record.files = ev.files;
+      if (result.status !== 'passed' && result.status !== 'skipped') {
+        this.#failedLines.push(...ev.lines);
+        if (process.env.PLAYBLOCKS_QUIET_SUMMARY !== '1') process.stdout.write(`${ev.lines.join('\n')}\n`);
+      }
+      for (const h of ev.hits) this.#signalCounts.set(h.sig, (this.#signalCounts.get(h.sig) ?? 0) + 1);
+      if (ev.entries.some((e) => e.k === 'error' && e.sig)) {
+        const sig = ev.entries.find((e) => e.k === 'error' && e.sig)!.sig!;
+        const g = this.#groups.get(sig) ?? {
+          tests: new Set<string>(),
+          first: record.startedAt,
+          msg: ev.entries.find((e) => e.sig === sig)!.msg,
+        };
+        g.tests.add(test.title);
+        this.#groups.set(sig, g);
+      }
+    } catch (e) {
+      record.files = { error: `the log could not be written: ${(e as Error).message}` };
+    }
     const masked = this.#mask(record);
     // Written whole or not at all: a reader (the dashboard, a test reading results) never sees half
     // a file (CI, 2026-12-04: "Unexpected end of JSON input").
@@ -460,6 +538,21 @@ export default class PlayBlocksReporter implements Reporter {
     this.#launch.endedAt = new Date().toISOString();
     this.#launch.status = result.status;
     this.#launch.counts = this.#counts;
+    this.#hist?.close();
+    // The launch summary (L0): failed tests (up to 10), failure groups and signal counts.
+    this.#launch.overview = {
+      failed: this.#failedLines.filter((l) => l.startsWith('FAIL ')).slice(0, 10),
+      ...(this.#failedLines.filter((l) => l.startsWith('FAIL ')).length > 10
+        ? { more: this.#failedLines.filter((l) => l.startsWith('FAIL ')).length - 10 }
+        : {}),
+      groups: [...this.#groups].map(([sig, g]) => ({
+        sig,
+        tests: g.tests.size,
+        first: g.first,
+        msg: g.msg.slice(0, 120),
+      })),
+      signals: Object.fromEntries(this.#signalCounts),
+    };
     // The run's health checks and summary, from PlayBlocks' run setup and teardown.
     try {
       const h = join(this.#dir, 'health.json');
@@ -479,6 +572,22 @@ export default class PlayBlocksReporter implements Reporter {
     if (this.#localDashboard) this.#queueCli({ to: 'local dashboard', level: 'run' }, ['dashboard', 'build']);
     await this.#publishing;
     if (this.#launch.publish?.length) this.#writeLaunch();
+  }
+
+  readonly #templates = new Templates();
+  #hist?: History | null;
+  readonly #failedLines: string[] = [];
+  readonly #signalCounts = new Map<string, number>();
+  readonly #groups = new Map<string, { tests: Set<string>; first: string; msg: string }>();
+
+  #historyDb(): History | undefined {
+    if (this.#hist === undefined)
+      try {
+        this.#hist = openHistory(this.#root);
+      } catch {
+        this.#hist = null;
+      }
+    return this.#hist ?? undefined;
   }
 
   #runPublish = new Map<string, StampedEvent>();

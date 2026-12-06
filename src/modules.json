@@ -22,7 +22,8 @@
       "dashboard",
       "workbench",
       "steps",
-      "sandbox"
+      "sandbox",
+      "search"
     ]
   },
   "config": {
@@ -39,11 +40,11 @@
   },
   "records": {
     "side": "library",
-    "deps": ["registry", "data", "template"]
+    "deps": ["registry", "data", "template", "select"]
   },
   "record-tools": {
     "side": "workbench",
-    "deps": ["registry", "records", "config"]
+    "deps": ["registry", "records", "config", "search-core"]
   },
   "calls": {
     "side": "library",
@@ -124,6 +125,14 @@
       "watch",
       "config"
     ]
+  },
+  "search-core": {
+    "side": "library",
+    "deps": []
+  },
+  "search": {
+    "side": "workbench",
+    "deps": ["registry", "records", "record-tools", "snapshot", "search-core"]
   },
   "select": {
     "side": "library",

@@ -51,4 +51,38 @@ export default async function runTeardown(config: FullConfig): Promise<void> {
   writeFileSync(join(dir, 'summary.txt'), `${summary}\n`);
   if (all.some((r) => r.level !== 'pass')) console.log(`PlayBlocks run summary: ${summary}`);
   await closeRunLedger(root, dir).catch(() => undefined);
+  await structureAfterRun(dir).catch(() => undefined);
+}
+
+/**
+ * The passive structure analysis after a run (Dan, 2026-12-06 14:44): across the pages this run
+ * kept (frozen pages before element actions, failures' composites), the repeating structures and
+ * which attributes are stable, with the profile builder's own code. Information only, in
+ * structure.json beside the launch; it changes no profile (that cluster is paused).
+ */
+async function structureAfterRun(dir: string): Promise<void> {
+  const files: string[] = [];
+  for (const d of readdirSync(dir, { withFileTypes: true })) {
+    if (!d.isDirectory()) continue;
+    const comp = join(dir, d.name, 'diagnosis', 'snapshot.json');
+    if (existsSync(comp)) files.push(comp);
+    const att = join(dir, d.name, 'attachments');
+    if (existsSync(att))
+      for (const f of readdirSync(att)) if (/frozen.*\.gz$/.test(f)) files.push(join(att, f));
+  }
+  if (files.length < 2) return;
+  const { learnStructure, loadSnapshot } = await import('../snapshot/index.ts');
+  const t0 = Date.now();
+  const shots = [];
+  for (const f of files.slice(0, 30)) {
+    if (Date.now() - t0 > 3000) break;
+    try {
+      shots.push({ snap: loadSnapshot(f), env: process.env.PLAYBLOCKS_ENV ?? 'run' });
+    } catch {}
+  }
+  if (shots.length < 2) return;
+  writeFileSync(
+    join(dir, 'structure.json'),
+    JSON.stringify({ pages: shots.length, ...learnStructure(shots) }, null, 1),
+  );
 }

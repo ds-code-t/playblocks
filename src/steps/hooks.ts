@@ -161,6 +161,7 @@ export async function runHooks(moment: HookMoment, info: HookInfo, kit: HookKit)
   if (!list.length) return;
   for (const [name, item] of list) {
     if (!applies(item, info, kit)) continue;
+    deepHook(moment, name);
     const kind = hookKind(item);
     if (kind.where === 'workbench' && runKind() === 'plain') {
       noteOnce(kit.ti, `${moment}:${name}`, {
@@ -254,4 +255,12 @@ async function runItem(name: string, item: HookItem, info: HookInfo, kit: HookKi
       await kit.pause();
       return;
   }
+}
+
+/** A deep log entry for each hook that runs (logDepth: deep). */
+function deepHook(moment: string, name: string): void {
+  try {
+    if (currentSettings().logDepth === 'normal') return;
+    recordEvent({ type: 'deep', kind: 'hook', msg: `${moment}: ${name}` });
+  } catch {}
 }

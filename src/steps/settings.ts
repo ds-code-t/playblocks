@@ -15,6 +15,7 @@ import {
 import { currentScope, type Scope } from '../data/index.ts';
 import { type RecipeSetting, THRESHOLDS, type Thresholds } from '../snapshot/index.ts';
 import { PbError } from '../registry/index.ts';
+import type { SignalDef, SignalScan, VisualSettings } from '../records/index.ts';
 import { useMaskShort } from '../template/index.ts';
 import { MASTER_FILE, MASTER_NAME, readMaster, writeMasterHeader } from './master.ts';
 import { checkTriggers, DEFAULT_TRIGGERS, mergeTriggers, type Triggers } from './triggers.ts';
@@ -114,6 +115,23 @@ export interface Settings {
    * below it, before the block's first step. Each passes, warns or stops the run.
    */
   health: Record<string, HealthItem | 'off'>;
+  /**
+   * How much the log keeps (Dan, voice, 2026-12-06 11:52, locked: diagnostic depth by scope):
+   * normal (the default), deep (also finding, waiting, hooks, triggers and full values) or trace.
+   * Workbench runs default to deep, kept only on failure (open item 34).
+   */
+  logDepth: 'normal' | 'deep' | 'trace';
+  /** Deep entries kept onFailure (default: only when the test or the step that raised depth failed) or always. */
+  keepDeep: 'onFailure' | 'always';
+  /**
+   * Signals (Dan, voice, 2026-12-06 11:52, locked): things to flag in a run, by name. PlayBlocks'
+   * universal ones are on; a block adds its own or switches one off ({ 'client-4xx': 'off' }).
+   */
+  signals: Record<string, SignalDef | 'off'>;
+  /** When signals are scanned: passed tests at the end (end) or only later (later, default); the budget per failed test. */
+  signalScan: Partial<SignalScan>;
+  /** Screenshots compared step by step: { bigChange, keepExact, ignore: [[x, y, w, h]], ... }. */
+  visual: Partial<VisualSettings>;
   /**
    * The composite recipe for each step's capture (K5): light, step (default), big-page, agent or
    * failure, or { recipe, hits, axNames, closedRoots, picture } to change parts of one.
@@ -298,6 +316,11 @@ export const SETTINGS_DEFAULTS: Settings = {
     machines: { check: 'machines', at: ['launch'], onFail: 'warn' },
   },
   composite: 'step',
+  logDepth: 'normal',
+  keepDeep: 'onFailure',
+  signals: {},
+  signalScan: {},
+  visual: {},
   reveal: REVEAL_DEFAULTS,
   visibility: THRESHOLDS,
   intrusiveness: INTRUSIVENESS_DEFAULTS,
@@ -330,6 +353,16 @@ export const SETTINGS_HELP: Record<string, string> = {
     'The publish block: when this block finishes (the whole run on the master block), its results are added to a shared dashboard: pages:owner/repo (GitHub Pages) or folder:path. Or { to, token }: token names the environment variable holding the GitHub token (GITHUB_TOKEN in GitHub Actions). Off by default, never a default target; each publish adds to what is there and never replaces it.',
   localDashboard:
     'Rebuild the local dashboard from the run records when the run ends. On for runs started from the Workbench; a plain run turns it on with PLAYBLOCKS_LOCAL_DASHBOARD=true. The records themselves are always kept.',
+  logDepth:
+    'How much the log keeps: normal (default), deep (also what finding, waiting, hooks and triggers did, and full values) or trace. Set on any block; Workbench runs use deep. Deep entries are kept per keepDeep.',
+  keepDeep:
+    'Deep log entries are kept onFailure (default: only for a test, or a block, that failed) or always.',
+  signals:
+    "Signals to flag, by name: { about, level: info | warn | error, on: { text: ['\"Exact\"', \"'any case'\", '/regex/'], image: { builtin | file, likeness }, blank: 0.98, log: { source, level, status: '>=500', text } }, where }. PlayBlocks' own are on (page-not-found, something-went-wrong, server-5xx, ...); name: off switches one off here. Signals never change what a test does.",
+  signalScan:
+    '{ passed: later (default; passed tests are scanned by `playblocks signals scan`) | end, budgetMs: 2000 (per failed test; past it, what was not checked is said) }.',
+  visual:
+    'Screenshots compared step by step: { bigChange: 0.3 (a change at or above this share is big), keepExact: false, ignore: [[x, y, w, h]] (areas never compared), cellBrightness: 24, cellColour: 36, noiseCells: 2, keyframeAt: 0.4 }. Areas that change by themselves are learned and reported.',
   launchName:
     "The run's name, recorded on the launch, every run record, the ledger, the dashboard and ReportPortal. Default: the project's folder name. One run: PLAYBLOCKS_LAUNCH_NAME.",
   health:
@@ -514,9 +547,11 @@ export function warnUnknownEnv(env: NodeJS.ProcessEnv = process.env): void {
 /** The Workbench's layer: the person's own choices for a Workbench run (PLAYBLOCKS_LAUNCH, JSON). */
 export function workbenchLayer(env: NodeJS.ProcessEnv = process.env): SettingsPatch {
   const raw = env[LAUNCH_ENV];
-  if (!raw) return {};
+  // Workbench runs log deep, kept only on failure (open item 34, the suggestion taken).
+  const base: SettingsPatch = env.PLAYBLOCKS_RUN_KIND === 'workbench' ? { logDepth: 'deep' } : {};
+  if (!raw) return base;
   try {
-    return check(JSON.parse(raw), 'the Workbench (your own choices)');
+    return { ...base, ...check(JSON.parse(raw), 'the Workbench (your own choices)') };
   } catch (e) {
     throw new PbError('E_CONFIG', `${LAUNCH_ENV}: ${(e as Error).message}`);
   }
@@ -623,6 +658,35 @@ function check(p: unknown, where: string): SettingsPatch {
       if (!ok) throw new PbError('E_INPUT', `setting "${k}" in ${where} is on, off or { budgetMs, cut }`);
     }
     if (k === 'health') checkHealth(v, where);
+    if (k === 'logDepth' && !['normal', 'deep', 'trace'].includes(v as string))
+      throw new PbError('E_INPUT', `setting "logDepth" in ${where} is normal, deep or trace`);
+    if (k === 'keepDeep' && !['onFailure', 'always'].includes(v as string))
+      throw new PbError('E_INPUT', `setting "keepDeep" in ${where} is onFailure or always`);
+    if (k === 'signals') {
+      if (v === null || typeof v !== 'object' || Array.isArray(v))
+        throw new PbError('E_INPUT', `setting "signals" in ${where} is a map of named signals`);
+      for (const [name, d] of Object.entries(v as object)) {
+        if (d === 'off') continue;
+        const on = (d as SignalDef)?.on;
+        if (!on || typeof on !== 'object' || !['text', 'image', 'blank', 'log'].some((x) => x in on))
+          throw new PbError(
+            'E_INPUT',
+            `signal "${name}" in ${where} needs on: { text | image | blank | log }`,
+          );
+      }
+    }
+    if (k === 'signalScan') {
+      const o = v as Partial<SignalScan>;
+      if (
+        !o ||
+        typeof o !== 'object' ||
+        (o.passed !== undefined && !['end', 'later'].includes(o.passed)) ||
+        (o.budgetMs !== undefined && typeof o.budgetMs !== 'number')
+      )
+        throw new PbError('E_INPUT', `setting "signalScan" in ${where} is { passed: end | later, budgetMs }`);
+    }
+    if (k === 'visual' && (v === null || typeof v !== 'object' || Array.isArray(v)))
+      throw new PbError('E_INPUT', `setting "visual" in ${where} is a map`);
     if (k === 'viewer' && !['failures', 'steps', 'off'].includes(v as string))
       throw new PbError('E_INPUT', `setting "viewer" in ${where} is failures, steps or off`);
     if (k === 'intrusiveness') {
@@ -767,7 +831,20 @@ export function mergeHooks(into: Hooks, p: HooksPatch | undefined): Hooks {
 
 function merge(into: Settings, p: SettingsPatch | undefined): Settings {
   if (!p) return into;
-  const { focus, hooks, triggers, reveal, visibility, intrusiveness, network, health, ...rest } = p;
+  const {
+    focus,
+    hooks,
+    triggers,
+    reveal,
+    visibility,
+    intrusiveness,
+    network,
+    health,
+    signals,
+    signalScan,
+    visual,
+    ...rest
+  } = p;
   if (rest.failureCopy !== undefined) {
     deprecated('failureCopy', 'failureDiagnosis');
     if (rest.failureDiagnosis === undefined) rest.failureDiagnosis = rest.failureCopy;
@@ -778,6 +855,9 @@ function merge(into: Settings, p: SettingsPatch | undefined): Settings {
     ...rest,
     // Health checks are named items, as hooks are: a block adds, replaces or switches one off.
     health: mergeNamed(into.health ?? {}, health),
+    signals: mergeNamed(into.signals ?? {}, signals),
+    signalScan: { ...(into.signalScan ?? {}), ...(signalScan ?? {}) },
+    visual: { ...(into.visual ?? {}), ...(visual ?? {}) },
     // Merging two blocks' own settings (patches) keeps them partial; merging into the full settings
     // fills in the rest. One part at a time, like reveal.
     intrusiveness: { ...into.intrusiveness, ...(intrusiveness ?? {}) },

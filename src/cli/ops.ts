@@ -121,6 +121,12 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
     ops: ['records', 'runs', 'triage', 'diagnose', 'logs', 'library', 'entities', 'bookmark', 'xref'],
   },
   {
+    group: 'look',
+    summary:
+      'Look for anything: search (find anywhere, narrow, exact), the log ladder (summary, tree, find, get, deep, patterns), pictures, signals, analysis',
+    ops: ['search', 'log', 'shots', 'signals', 'failures', 'index', 'analyze', 'visual'],
+  },
+  {
     group: 'dashboard',
     summary: 'The dashboard: search runs, build or serve it, publish pages',
     ops: ['dashboard', 'page', 'admin'],

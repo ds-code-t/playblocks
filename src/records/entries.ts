@@ -1,0 +1,380 @@
+// Layered logs (Dan, voice, 2026-12-06 11:52 to 12:17, locked; design from
+// docs/research/ai-efficient-logs-deep-research.md, which supersedes the first note where they
+// differ). One timeline per test attempt: every source writes entries into the same stream, with
+// short keys, a parent (the block, step or phrase it happened in), the step's index, a template id
+// for its message and folded repeats. Pure functions: the reporter writes the files.
+import { createHash } from 'node:crypto';
+
+/** One log entry (one line of log.jsonl). Defaults are left out. */
+export interface Entry {
+  /** Counted from 1 per attempt, never reused. */
+  id: number;
+  /** ms since the attempt started. */
+  t: number;
+  /** test, step, phrase, save, call, log, error, shot, signal, trigger, hook, note, net, console, pageerror, ... */
+  k: string;
+  /** The entry it happened in. */
+  p?: number;
+  /** The step's index in the test (1-based). */
+  st?: number;
+  /** Where it came from when not PlayBlocks' own: console, pageerror, net, ws, dom, perf, lh, trace, server. */
+  src?: string;
+  /** info is left out. */
+  lvl?: string;
+  /** Only when false. */
+  ok?: false;
+  /** On entries that end. */
+  ms?: number;
+  /** One line, clipped at 160 characters. */
+  msg: string;
+  /** The entry's own detail (values over 2,000 characters go to a blob). */
+  d?: unknown;
+  /** Pointers to other things (img:, blob:, fz:, w...). */
+  ref?: string[];
+  /** The template id (T17), when the message matched one. */
+  tpl?: string;
+  /** A folded run of the same template under the same parent: how many, and the last id. */
+  n?: number;
+  last?: number;
+  /** A failure signature on error entries. */
+  sig?: string;
+  /** The stable step key (file:line:hash) on a step's own entry. */
+  key?: string;
+}
+
+const clip = (s: string, n = 160) => {
+  const one = s.replace(/[​﻿]/g, '').replace(/\s+/g, ' ').trim();
+  return one.length > n ? `${one.slice(0, n - 1)}…` : one;
+};
+
+/**
+ * A message's template: what stays when the parts that vary are masked (quoted values, numbers,
+ * ids, addresses, times). Drain-style, with PlayBlocks' own masks; no learning needed.
+ */
+export function templateOf(msg: string): string {
+  return clip(msg, 400)
+    .replace(/https?:\/\/[^\s"'<>]+/g, '<url>')
+    .replace(/\b\d{4}-\d\d-\d\dT[\d:.]+Z?\b/g, '<time>')
+    .replace(/"[^"]*"|'[^']*'/g, '"*"')
+    .replace(/\b[0-9a-f]{8,}\b/gi, '<id>')
+    .replace(/\b\d+(?:\.\d+)?\b/g, '<n>');
+}
+
+/**
+ * Templates within a launch (Grok's session D, 2026-12-06, measured): the regex mask above, then a
+ * message joins a template of the same length whose words match at least half of its own (the
+ * differing words become <*>); otherwise it starts a new one. A linear scan at similarity 0.5 tied
+ * a Drain-shaped tree; 0.6 minted false new templates. Ids: T1, T2, ... in the order first seen.
+ */
+export class Templates {
+  readonly list: { id: string; tokens: string[] }[] = [];
+  readonly counts = new Map<string, number>();
+  readonly similarity: number;
+  constructor(similarity = 0.5) {
+    this.similarity = similarity;
+  }
+  idOf(msg: string): string {
+    const tokens = templateOf(msg).split(' ');
+    let hit: { id: string; tokens: string[] } | undefined;
+    let best = -1;
+    for (const t of this.list) {
+      if (t.tokens.length !== tokens.length) continue;
+      let same = 0;
+      for (let i = 0; i < tokens.length; i++) if (t.tokens[i] === tokens[i] || t.tokens[i] === '<*>') same++;
+      const sim = same / tokens.length;
+      if (sim >= this.similarity && sim > best) {
+        best = sim;
+        hit = t;
+      }
+    }
+    if (hit) {
+      for (let i = 0; i < tokens.length; i++) if (hit.tokens[i] !== tokens[i]) hit.tokens[i] = '<*>';
+    } else {
+      hit = { id: `T${this.list.length + 1}`, tokens };
+      this.list.push(hit);
+    }
+    this.counts.set(hit.id, (this.counts.get(hit.id) ?? 0) + 1);
+    return hit.id;
+  }
+  /** Pattern to id, as the templates stand now. */
+  get ids(): Map<string, string> {
+    return new Map(this.list.map((t) => [t.tokens.join(' '), t.id]));
+  }
+  patternOf(id: string): string | undefined {
+    return this.list.find((t) => t.id === id)?.tokens.join(' ');
+  }
+}
+
+/** Frames that belong to tools, not the project: Playwright, Node, PlayBlocks itself, dependencies. */
+const FRAMEWORK = /node_modules|node:internal|\(node:|[\\/]playblocks[\\/](dist|src)[\\/]|<anonymous>/;
+
+/**
+ * Fold a stack: the first frame in the project's own code, then how many tool frames follow, then
+ * the throw site when it differs. Sentry's in-app rule, applied to tests.
+ */
+export function foldStack(stack: string): { head: string; folded: string; inApp?: string } {
+  const lines = stack.split('\n');
+  const head = clip(lines[0] ?? '', 200);
+  const frames = lines.filter((l) => /^\s+at /.test(l)).map((l) => l.trim());
+  const inApp = frames.find((f) => !FRAMEWORK.test(f));
+  const tools = frames.filter((f) => FRAMEWORK.test(f));
+  const kinds = [
+    ...new Set(
+      tools.map((f) =>
+        /playwright/.test(f)
+          ? 'playwright'
+          : /node:|\(node:/.test(f)
+            ? 'node'
+            : /playblocks/.test(f)
+              ? 'playblocks'
+              : 'deps',
+      ),
+    ),
+  ];
+  const parts = [head, ...(inApp ? [`  ${inApp}`] : [])];
+  if (tools.length) parts.push(`  … ${tools.length} frames (${kinds.join(', ')})`);
+  if (frames[0] && frames[0] !== inApp) parts.push(`  thrown at ${frames[0].replace(/^at /, '')}`);
+  return { head, folded: parts.join('\n'), ...(inApp ? { inApp } : {}) };
+}
+
+/**
+ * A failure's signature (research 6.3): the error's template, plus the first frame in the
+ * project's code (file and function, no line numbers), plus the step's phrase template.
+ */
+export function signatureOf(message: string, stack = '', phrase = ''): string {
+  const first = (message.split('\n')[0] ?? '').replace(/^(\w*Error):\s*/, '$1: ');
+  const site =
+    foldStack(stack)
+      .inApp?.replace(/:\d+:\d+\)?$/, '')
+      .replace(/^at /, '') ?? '';
+  const basis = [templateOf(first), site, templateOf(phrase)].join('|');
+  return createHash('sha1').update(basis).digest('hex').slice(0, 8);
+}
+
+/** Group consecutive entries with the same template under the same parent into one (n, last). */
+export function fold(entries: Entry[]): Entry[] {
+  const out: Entry[] = [];
+  for (const e of entries) {
+    const prev = out.at(-1);
+    if (
+      prev?.tpl &&
+      prev.tpl === e.tpl &&
+      prev.p === e.p &&
+      prev.k === e.k &&
+      e.k !== 'step' &&
+      e.k !== 'phrase'
+    ) {
+      prev.n = (prev.n ?? 1) + 1;
+      prev.last = e.id;
+      continue;
+    }
+    out.push({ ...e });
+  }
+  return out;
+}
+
+export interface BuildInput {
+  title: string;
+  status: string;
+  startedAt: number;
+  ms: number;
+  steps: { title: string; path: string; start: number; ms: number; ok: boolean; err?: string; id?: string }[];
+  events: Record<string, unknown>[];
+  errors: { msg: string; scope?: string; step?: string; stack?: string }[];
+  /** The browser's watch stream rows, when kept (failed tests). */
+  watch?: Record<string, unknown>[];
+}
+
+/**
+ * Build one attempt's entries from what the worker recorded: the test, its steps (blocks and
+ * flows are steps too), and inside them phrases, saves, calls, logs, shots, errors and the
+ * browser's own events (with src), in time order.
+ */
+export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[]; deep: Entry[] } {
+  let id = 0;
+  const t0 = b.startedAt;
+  const entries: Entry[] = [];
+  const deep: Entry[] = [];
+  const test: Entry = {
+    id: ++id,
+    t: 0,
+    k: 'test',
+    msg: clip(b.title),
+    ms: b.ms,
+    ...(b.status !== 'passed' ? { ok: false as const } : {}),
+  };
+  entries.push(test);
+  // Steps: nested by their title path (a > b > c); the index counts top-level and nested alike.
+  const byPath = new Map<string, Entry>();
+  const stepOf = (path: string | undefined): Entry | undefined => {
+    if (!path) return undefined;
+    let best: Entry | undefined;
+    let len = -1;
+    for (const [p, e] of byPath)
+      if ((path === p || path.endsWith(p) || path.startsWith(`${p} > `)) && p.length > len) {
+        best = e;
+        len = p.length;
+      }
+    return best;
+  };
+  const sorted = [...b.steps].sort((x, y) => x.start - y.start);
+  let st = 0;
+  for (const s of sorted) {
+    const parentPath = s.path.includes(' > ') ? s.path.slice(0, s.path.lastIndexOf(' > ')) : undefined;
+    const parent = stepOf(parentPath) ?? test;
+    const e: Entry = {
+      id: ++id,
+      t: Math.max(0, s.start - t0),
+      k: 'step',
+      p: parent.id,
+      st: ++st,
+      msg: clip(s.title),
+      ms: s.ms,
+      ...(s.ok ? {} : { ok: false as const, d: { err: s.err } }),
+      ...(s.id ? { key: s.id } : {}),
+    };
+    entries.push(e);
+    byPath.set(s.path, e);
+  }
+  const rows: Entry[] = [];
+  for (const ev of b.events) {
+    const at = typeof ev.at === 'number' ? ev.at : t0;
+    const parent = stepOf(ev.step as string | undefined) ?? test;
+    const base = { t: Math.max(0, at - t0), p: parent.id, ...(parent.st ? { st: parent.st } : {}) };
+    const type = String(ev.type);
+    if (type === 'deep') {
+      deep.push({
+        id: 0,
+        ...base,
+        k: String(ev.kind ?? 'deep'),
+        msg: clip(String(ev.msg ?? '')),
+        ...(ev.d !== undefined ? { d: ev.d } : {}),
+      });
+      continue;
+    }
+    if (type === 'plan' || type === 'secrets' || type === 'network' || type === 'signals-settings') continue;
+    let e: Omit<Entry, 'id'> | undefined;
+    switch (type) {
+      case 'phrase':
+        e = {
+          ...base,
+          k: 'phrase',
+          msg: clip(String(ev.phrase ?? '')),
+          ...(typeof ev.ms === 'number' ? { ms: ev.ms } : {}),
+          ...(ev.status === 'failed' ? { ok: false as const } : {}),
+        };
+        break;
+      case 'save':
+        e = {
+          ...base,
+          k: 'save',
+          msg: clip(`save ${String(ev.key)} to ${String(ev.to ?? 'step')}`),
+          d: { value: ev.value },
+        };
+        break;
+      case 'log':
+        e = {
+          ...base,
+          k: 'log',
+          msg: clip(String(ev.msg ?? '')),
+          ...(ev.level && ev.level !== 'info' ? { lvl: String(ev.level) } : {}),
+        };
+        break;
+      case 'error':
+        e = {
+          ...base,
+          k: 'error',
+          lvl: 'error',
+          msg: clip(String(ev.msg ?? '')),
+          sig: signatureOf(String(ev.msg ?? '')),
+        };
+        break;
+      case 'call':
+        e = {
+          ...base,
+          k: 'call',
+          msg: clip(`${String(ev.name ?? ev.protocol ?? 'call')} ${ev.status ?? ''}`),
+          ...(typeof ev.ms === 'number' ? { ms: ev.ms } : {}),
+          d: { status: ev.status, effect: ev.effect },
+        };
+        break;
+      case 'shot':
+        e = {
+          ...base,
+          k: 'shot',
+          msg: clip(String(ev.name ?? 'screenshot')),
+          ref: [`img:${String(ev.img)}`],
+          ...(ev.same ? { d: { same: true } } : {}),
+        };
+        break;
+      case 'entity':
+        e = { ...base, k: 'entity', msg: clip(`${String(ev.kind)} ${String(ev.id)}`) };
+        break;
+      case 'hook':
+      case 'trigger':
+        e = { ...base, k: type, msg: clip(String(ev.name ?? ev.msg ?? type)) };
+        break;
+      default:
+        e = { ...base, k: 'note', msg: clip(String(ev.msg ?? ev.phrase ?? ev.title ?? type)), d: { type } };
+    }
+    rows.push({ id: 0, ...e });
+  }
+  for (const w of b.watch ?? []) {
+    const at = typeof w.at === 'number' ? w.at : typeof w.t === 'number' ? (w.t as number) : t0;
+    const kind = String(w.kind ?? w.type ?? 'event');
+    const src = /console/.test(kind)
+      ? 'console'
+      : /pageerror|error/.test(kind)
+        ? 'pageerror'
+        : /request|response|net/.test(kind)
+          ? 'net'
+          : /ws|socket/.test(kind)
+            ? 'ws'
+            : 'dom';
+    const parent = stepOf(w.step as string | undefined) ?? test;
+    const msg = [w.method, w.status, w.url, w.text, w.msg, w.message]
+      .filter((x) => x !== undefined && x !== '')
+      .join(' ');
+    rows.push({
+      id: 0,
+      t: Math.max(0, at - t0),
+      k: src,
+      src,
+      p: parent.id,
+      ...(parent.st ? { st: parent.st } : {}),
+      msg: clip(msg || kind),
+      ...(typeof w.status === 'number' && w.status >= 400 ? { lvl: w.status >= 500 ? 'error' : 'warn' } : {}),
+      ...(src === 'pageerror' || w.level === 'error' ? { lvl: 'error' } : {}),
+      ...(typeof w.seq === 'number' ? { ref: [`w${w.seq}`] } : {}),
+    });
+  }
+  rows.sort((a, b) => a.t - b.t);
+  for (const r of rows) entries.push({ ...r, id: ++id });
+  // The test's own failures, last, with their signature and folded stack.
+  for (const err of b.errors) {
+    const { folded } = foldStack(err.stack ?? err.msg);
+    const phrase = [...entries].reverse().find((e) => e.k === 'phrase' && e.ok === false)?.msg ?? '';
+    entries.push({
+      id: ++id,
+      t: b.ms,
+      k: 'error',
+      lvl: 'error',
+      p: [...entries].reverse().find((e) => e.k === 'step' && e.ok === false)?.id ?? test.id,
+      msg: clip(err.msg),
+      sig: signatureOf(err.msg, err.stack, phrase),
+      ...(folded !== clip(err.msg, 200) ? { d: { stack: folded } } : {}),
+    });
+  }
+  for (const e of entries) if (e.k !== 'test' && e.k !== 'step') e.tpl = tpl.idOf(e.msg);
+  let deepId = 0;
+  for (const d of deep) d.id = ++deepId;
+  return { entries: fold(entries), deep };
+}
+
+/** One entry as a short line (replies, the text form of summaries). */
+export function entryLine(e: Entry, run?: string): string {
+  const ptr = `${run ? `${run}/` : ''}e${e.id}${e.n ? `..e${e.last} ×${e.n}` : ''}`;
+  const where = e.st ? ` st${e.st}` : '';
+  const flags = `${e.ok === false ? ' FAIL' : ''}${e.lvl && e.lvl !== 'info' ? ` ${e.lvl}` : ''}`;
+  return `${ptr}${where} ${e.k}${e.src && e.src !== e.k ? `/${e.src}` : ''}${flags}: ${e.msg}${e.tpl ? ` (${e.tpl})` : ''}`;
+}

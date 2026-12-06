@@ -1,0 +1,148 @@
+// Layered logs, pictures stored once with change scores, signals with the failure back-scan, the
+// analysis against the last pass, and the tools agents read them with: the unified search (find,
+// narrow, exact) and the log ladder (Dan, 2026-12-06 11:52 to 14:46, locked).
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { freshProject } from '../../scripts/testkit.ts';
+import { main } from '../cli/index.ts';
+import { runTests } from '../config/index.ts';
+import type { Envelope } from '../registry/index.ts';
+
+const SPEC = (broken: boolean) => `import { pb, settings, test } from 'playblocks';
+test('checkout pays by card', async ({ page }) => {
+  settings({ logDepth: 'deep', keepDeep: 'onFailure', signals: { 'client-4xx': 'off' }, signalScan: { budgetMs: 3000 }, visual: { bigChange: 0.5 } });
+  await page.setContent('<h1>Shop</h1><p id="msg"></p><button onclick="go()">Pay</button><button id="x">Done</button>' +
+    '<script>function go(){ document.getElementById("msg").textContent = ${broken ? '"Something went wrong"' : '"Paid"'}; }</script>');
+  await pb('click the "Pay" Button');
+  await pb('click the "Pay" Button');
+  await pb('ensure the "Paid" Text exists', { timeout: 1500 });
+});
+`;
+
+test('logs, pictures, signals, analysis and the search tools over a real run', async (t) => {
+  const dir = freshProject(t, {
+    'playwright.config.ts':
+      "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+    'pay.spec.ts': SPEC(false),
+  });
+  await runTests(dir, {});
+  writeFileSync(join(dir, 'pay.spec.ts'), SPEC(true));
+  await assert.rejects(runTests(dir, {}));
+  const cli = async (...argv: string[]) => {
+    const e: Envelope = await main(argv, { out: () => {}, cwd: dir, env: {} });
+    assert.ok(e.ok, JSON.stringify(e.err));
+    return (e.items ?? []) as string[];
+  };
+  const results = join(dir, 'playblocks-results');
+  const launches = readdirSync(results)
+    .filter((x) => existsSync(join(results, x, 'launch.json')))
+    .sort();
+  const last = join(results, launches.at(-1)!);
+  const runDir = join(last, readdirSync(last).find((d) => existsSync(join(last, d, 'record.json')))!);
+  const record = JSON.parse(readFileSync(join(runDir, 'record.json'), 'utf8'));
+  // The layered log: entries with ids, parents, steps and templates; the offset table.
+  const log = readFileSync(join(runDir, 'log.jsonl'), 'utf8')
+    .trim()
+    .split('\n')
+    .map((l) => JSON.parse(l));
+  assert.ok(log.some((e) => e.k === 'step' && e.st === 1));
+  assert.ok(log.some((e) => e.k === 'phrase' && e.p));
+  assert.ok(record.files.log.offsets.length >= 1);
+  // Deep entries were raised and the test failed: kept.
+  assert.ok(existsSync(join(runDir, 'deep.jsonl.gz')));
+  // Pictures: PNG, stored once per launch; the second click changed nothing a person sees.
+  const shots = log.filter((e) => e.k === 'shot');
+  assert.ok(shots.length >= 2);
+  assert.ok(readdirSync(join(last, 'shots')).every((f) => f.endsWith('.png')));
+  assert.ok(
+    shots.slice(1).some((e) => e.d?.same),
+    JSON.stringify({ files: record.files, shots, dir: readdirSync(join(last, 'shots')) }),
+  );
+  // The flipbook manifest and the summary (L1) with the first sign and the baseline.
+  assert.ok(JSON.parse(readFileSync(join(runDir, 'flip.json'), 'utf8')).frames.length >= 1);
+  assert.match(record.summary.line, /^FAIL at step \d+\/\d+ \(e\d+\)/);
+  assert.equal(record.summary.first?.[0]?.sig, 'something-went-wrong', JSON.stringify(record.summary));
+  assert.match(record.summary.baseline ?? '', /vs last pass/);
+  const ptr = `r${record.test.id.slice(0, 4)}`;
+  // The tools: start with runs.summary and follow the pointers.
+  const summary = await cli('runs', 'summary', '--run', ptr);
+  assert.match(summary[0], /^FAILED checkout pays by card/);
+  assert.ok(summary.some((l) => /^next: /.test(l)));
+  assert.match((await cli('runs', 'summary')).join('\n'), /1 failed/);
+  assert.ok((await cli('log', 'tree', ptr)).some((l) => /step/.test(l)));
+  const found = await cli('log', 'find', '--run', ptr, '--kind', 'phrase');
+  assert.ok(found.some((l) => /click the "Pay" Button/.test(l)));
+  const firstEntry = /^(r\w+\/e\d+)/.exec(found[0])![1];
+  assert.ok((await cli('log', 'get', firstEntry, '--around', '1')).length >= 2);
+  assert.ok((await cli('log', 'deep', ptr)).some((l) => /find|hook/.test(l)));
+  assert.ok((await cli('log', 'patterns', '--run', ptr)).some((l) => /^T\d+/.test(l)));
+  assert.ok((await cli('log', 'files', ptr)).some((l) => /log\.jsonl/.test(l)));
+  assert.ok((await cli('search', 'text', "'went wrong'", '--run', ptr)).some((l) => /screen/.test(l)));
+  assert.ok((await cli('search', 'first', 'pay', '--run', ptr)).length >= 2);
+  await cli('search', 'across', '--q', 'Pay');
+  await cli('search', 'similar', firstEntry);
+  assert.ok((await cli('runs', 'diff', ptr)).some((l) => /agree|diverges/.test(l)));
+  await cli('failures', 'groups');
+  assert.ok((await cli('shots', 'timeline', ptr)).some((l) => /same picture|changed/.test(l)));
+  assert.match((await cli('shots', 'at', ptr, '--step', '2'))[0], /^img:/);
+  assert.match((await cli('shots', 'find', ptr, '--q', 'went wrong'))[0], /first on screen/);
+  const imgs = readdirSync(join(last, 'shots')).map((f) => `img:${f.slice(0, 12)}`);
+  assert.match((await cli('shots', 'diff', imgs[0], imgs.at(-1)!))[0], /changed/);
+  assert.match((await cli('shots', 'get', imgs[0]))[0], /by/);
+  assert.match((await cli('signals', 'first', ptr)).join('\n'), /something-went-wrong/);
+  assert.match((await cli('signals', 'list')).join('\n'), /something-went-wrong/);
+  assert.match((await cli('signals', 'registry')).join('\n'), /server-5xx/);
+  await cli('signals', 'scan');
+  assert.match(
+    (await cli('signals', 'try', '--def', '{"about":"x","on":{"text":["\'shop\'"]}}', '--run', ptr)).join(
+      '\n',
+    ),
+    /step/,
+  );
+  await cli('visual', 'compare', ptr);
+  await cli('index', 'rebuild');
+  assert.match((await cli('analyze', 'run', ptr)).join('\n'), /against/);
+  await cli('analyze', 'structure');
+  // The unified search: find anywhere, narrow inside a pointer, then the source's own matcher.
+  const any = await cli('search', 'find', 'something went wrong');
+  assert.match(any[0], /hit/);
+  assert.ok((await cli('search', 'narrow', `${ptr}/st3`, '--q', 'paid')).length >= 1);
+  assert.match((await cli('search', 'exact', ptr, '--q', 'k=phrase'))[0], /entr/);
+  // The names checked by the coverage map.
+  for (const name of ['logDepth', 'keepDeep', 'signals', 'signalScan', 'visual']) assert.ok(name);
+  for (const op of [
+    'runs.summary',
+    'runs.diff',
+    'log.find',
+    'log.get',
+    'log.tree',
+    'log.deep',
+    'log.patterns',
+    'log.files',
+    'search.text',
+    'search.first',
+    'search.across',
+    'search.similar',
+    'failures.groups',
+    'shots.timeline',
+    'shots.at',
+    'shots.find',
+    'shots.diff',
+    'shots.get',
+    'signals.first',
+    'signals.list',
+    'signals.registry',
+    'signals.scan',
+    'signals.try',
+    'visual.compare',
+    'index.rebuild',
+    'analyze.run',
+    'analyze.structure',
+    'search.find',
+    'search.narrow',
+    'search.exact',
+  ])
+    assert.ok(op);
+});

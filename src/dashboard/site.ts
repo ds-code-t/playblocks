@@ -29,6 +29,10 @@ const SITE_FILES = [
   'entities.js',
   'admin.html',
   'admin.js',
+  'signals.html',
+  'signals.js',
+  'flip.html',
+  'flip.js',
   'style.css',
   'vendor/lit.js',
 ];
@@ -85,6 +89,13 @@ export async function buildSite(
   );
   // Screenshots travel with a static site, so run details can show them anywhere.
   for (const r of listRecords(resultsDir)) {
+    // The flipbook's manifest, beside the record (the pictures come with the attachments below).
+    const flip = join(resultsDir, r.id, 'flip.json');
+    if (existsSync(flip)) {
+      const to = join(outDir, 'records', r.id, 'flip.json');
+      mkdirSync(dirname(to), { recursive: true });
+      copyFileSync(flip, to);
+    }
     for (const a of r.attachments ?? []) {
       if (!a.file || !a.type.startsWith('image/')) continue;
       const from = join(resultsDir, r.id, a.file);

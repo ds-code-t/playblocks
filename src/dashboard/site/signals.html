@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlayBlocks signals and failure groups</title>
+<link rel="stylesheet" href="style.css">
+<script src="sql-wasm.js"></script>
+</head>
+<body class="admin">
+<div id="strip" class="strip" hidden></div>
+<header><h1>Signals and failure groups</h1> <a href="index.html">Dashboard</a></header>
+<main>
+<p class="muted">Signals are things to flag (an error page, a 5xx, a red icon), scanned after a test; they never change a test. A failure group is the same failure (its signature) in several tests. Click a run to see its pictures step by step.</p>
+<h2>Signals</h2>
+<table id="signals"><thead><tr><th>Signal</th><th>Hits</th><th>Tests</th><th>Machines</th><th>Last</th><th>Example</th></tr></thead><tbody></tbody></table>
+<h2>Failure groups</h2>
+<table id="groups"><thead><tr><th>Signature</th><th>Tests</th><th>First seen</th><th>Message</th><th>Example</th></tr></thead><tbody></tbody></table>
+</main>
+<script src="signals.js"></script>
+</body>
+</html>

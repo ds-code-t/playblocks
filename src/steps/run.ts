@@ -22,6 +22,7 @@ import {
   skipping,
   softFail,
 } from './outcome.ts';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
@@ -1223,6 +1224,7 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
     .count()
     .catch(() => -1);
   const findMs = Math.round(performance.now() - t0);
+  deepEntry('find', `${n} match${n === 1 ? '' : 'es'} for ${writeTarget(t)}`, { ms: findMs });
   if (n > 0 && typeof ctx.page?.context === 'function') noteFindTime(ctx.page, findMs);
   if (pinId && n > 0 && (findMs > PIN_AFTER_MS || isBigPage(ctx.page)))
     return (root as Page).locator(`pb=${JSON.stringify({ pin: pinId })}`);
@@ -1238,6 +1240,19 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
   // With no position given, the first match in reading order (Dan, voice, 2026-12-04 15:34,
   // locked: as people speak; "the Last name Textbox" though another sits further down).
   return isMany(t) || t.ordinal !== undefined ? loc : loc.first();
+}
+
+/**
+ * A deep log entry (setting logDepth: deep or trace): what finding, waiting, hooks and triggers
+ * did. Nothing is written at normal depth; deep entries are kept only where keepDeep says.
+ */
+export function deepEntry(kind: string, msg: string, d?: unknown): void {
+  try {
+    if (currentSettings().logDepth === 'normal') return;
+  } catch {
+    return;
+  }
+  recordEvent({ type: 'deep', kind, msg, ...(d !== undefined ? { d } : {}) });
 }
 
 let pinSeq = 0;
@@ -3374,19 +3389,34 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
   const ti = info();
   if (!ti || !page || typeof page.screenshot !== 'function' || page.isClosed?.()) return false;
   try {
-    const file = ti.outputPath(`pb-shots/${String(++shotN).padStart(4, '0')}.jpg`);
+    // PNG (Grok's session A, 2026-12-06): a reshoot is byte-identical, PlayBlocks decodes PNG
+    // already, and on flat UI JPEG quality 60 was not smaller.
+    const file = ti.outputPath(`pb-shots/${String(++shotN).padStart(4, '0')}.png`);
     // Masked values are blanked on the page for the instant of the shot (2026-12-04).
     await withMaskedPage(page, currentSettings().maskScreenshots, () =>
       // caret: 'initial' keeps the text caret as it is: Playwright's default hides it by writing a
       // style into the page, a change the page can see (AGENTS.md principle 19; research M49).
-      page.screenshot({ path: file, type: 'jpeg', quality: 60, timeout: 3000, caret: 'initial' }),
+      page.screenshot({ path: file, type: 'png', timeout: 3000, caret: 'initial' }),
     );
-    await ti.attach(name, { path: file, contentType: 'image/jpeg' });
+    // Stored once (Dan, 2026-12-06, locked; open item 33): a picture with the same bytes as this
+    // test's last one is not attached again; the log's shot entry points at the first.
+    const hash = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);
+    const last = lastShot.get(ti);
+    lastShot.set(ti, hash);
+    // Only the step pictures (after: ...) are folded; a captioned one asked for is always attached.
+    if (last === hash && name.startsWith('after: ')) {
+      recordEvent({ type: 'shot', name, img: hash, same: true });
+      rmSync(file, { force: true });
+      return true;
+    }
+    recordEvent({ type: 'shot', name, img: hash });
+    await ti.attach(name, { path: file, contentType: 'image/png' });
     return true;
   } catch {
     return false;
   }
 }
+const lastShot = new WeakMap<object, string>();
 
 /**
  * {{key:name}} and {{step:sentence}} run something, which takes time, so they are resolved before

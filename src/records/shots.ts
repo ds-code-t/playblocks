@@ -1,0 +1,371 @@
+// Screenshots kept light (Dan, voice, 2026-12-06 11:52 to 12:17, locked; design in
+// docs/research/ai-efficient-logs-deep-research.md, section 7). Pictures identical as a person
+// sees them are stored and sent once; every step has a visual-change score against the step
+// before (the share of the screen that changed, shown as it is: no "big" cut-off and no noise
+// drop by default, after Grok's measurements, session A, 2026-12-06: both hid changes a person
+// sees); the changed areas are kept as boxes (JSON), never baked into pictures. A region that keeps
+// changing by itself (a clock, a caret) is learned and ignored, and the log says so. Pictures are
+// PNG (a reshoot is byte-identical). Nothing here touches the page: it runs after the test.
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { decodePng } from '../select/index.ts';
+
+export const GRID_W = 64;
+export const GRID_H = 36;
+
+export interface Pic {
+  width: number;
+  height: number;
+  /** RGBA. */
+  data: Uint8Array;
+}
+
+/** Visual settings (setting `visual`): when a change is big, keeping near-repeats, areas to ignore. */
+export interface VisualSettings {
+  /** A change at or above this share of the screen is flagged big; unset (the default): no flag, the share is shown. */
+  bigChange?: number;
+  /** Keep a picture that only looks the same (byte-different) instead of pointing at the earlier one. */
+  keepExact: boolean;
+  /** Boxes [x, y, w, h] (CSS pixels) never compared (a project's known volatile areas). */
+  ignore: [number, number, number, number][];
+  /** A cell changes at this brightness difference (of 255) ... */
+  cellBrightness: number;
+  /** ... or this colour difference. */
+  cellColour: number;
+  /** Changed groups of at most this many touching cells are dropped as noise (0, the default: none). */
+  noiseCells: number;
+}
+
+export const VISUAL_DEFAULTS: VisualSettings = {
+  keepExact: false,
+  ignore: [],
+  cellBrightness: 24,
+  cellColour: 36,
+  noiseCells: 0,
+};
+
+export const sha12 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex').slice(0, 12);
+
+/** Decode a step picture: PNG (PlayBlocks' own decoder). JPEG pictures from older runs are not read. */
+export function decodePicture(buf: Uint8Array): Pic {
+  if (buf[0] === 0x89 && buf[1] === 0x50) {
+    const p = decodePng(buf);
+    return { width: p.width, height: p.height, data: p.data as Uint8Array };
+  }
+  throw new Error('not a PNG');
+}
+
+export function cropPic(p: Pic, x: number, y: number, w: number, h: number): Pic {
+  const x0 = Math.max(0, Math.floor(x));
+  const y0 = Math.max(0, Math.floor(y));
+  const ww = Math.max(1, Math.min(p.width - x0, Math.ceil(w)));
+  const hh = Math.max(1, Math.min(p.height - y0, Math.ceil(h)));
+  const out = new Uint8Array(ww * hh * 4);
+  for (let r = 0; r < hh; r++)
+    out.set(p.data.subarray(((y0 + r) * p.width + x0) * 4, ((y0 + r) * p.width + x0 + ww) * 4), r * ww * 4);
+  return { width: ww, height: hh, data: out };
+}
+
+/**
+ * The coarse grid: 64 by 36 cells, each its average brightness and two colour channels (YCbCr).
+ * About 7 KB of numbers, never stored in replies.
+ */
+export function gridOf(p: Pic): Float32Array {
+  const g = new Float32Array(GRID_W * GRID_H * 3);
+  const n = new Float32Array(GRID_W * GRID_H);
+  // Sample every other pixel each way: plenty for cell averages, four times faster.
+  for (let y = 0; y < p.height; y += 2) {
+    const gy = Math.min(GRID_H - 1, Math.floor((y * GRID_H) / p.height));
+    for (let x = 0; x < p.width; x += 2) {
+      const gx = Math.min(GRID_W - 1, Math.floor((x * GRID_W) / p.width));
+      const i = (y * p.width + x) * 4;
+      const r = p.data[i];
+      const gg = p.data[i + 1];
+      const b = p.data[i + 2];
+      const c = gy * GRID_W + gx;
+      g[c * 3] += 0.299 * r + 0.587 * gg + 0.114 * b;
+      g[c * 3 + 1] += 128 - 0.168736 * r - 0.331264 * gg + 0.5 * b;
+      g[c * 3 + 2] += 128 + 0.5 * r - 0.418688 * gg - 0.081312 * b;
+      n[c]++;
+    }
+  }
+  for (let c = 0; c < n.length; c++) if (n[c]) for (let k = 0; k < 3; k++) g[c * 3 + k] /= n[c];
+  return g;
+}
+
+/** A 64-bit difference hash, as 16 hex characters (for comparing runs: distance in bits). */
+export function dhash(grid: Float32Array): string {
+  let bits = '';
+  for (let y = 0; y < 8; y++)
+    for (let x = 0; x < 8; x++) {
+      const cell = (gx: number, gy: number) =>
+        grid[(Math.floor((gy * GRID_H) / 8) * GRID_W + Math.floor((gx * GRID_W) / 9)) * 3];
+      bits += cell(x, y) > cell(x + 1, y) ? '1' : '0';
+    }
+  let hex = '';
+  for (let i = 0; i < 64; i += 4) hex += Number.parseInt(bits.slice(i, i + 4), 2).toString(16);
+  return hex;
+}
+
+export function hamming(a: string, b: string): number {
+  let d = 0;
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    let x = Number.parseInt(a[i], 16) ^ Number.parseInt(b[i], 16);
+    while (x) {
+      d += x & 1;
+      x >>= 1;
+    }
+  }
+  return d;
+}
+
+export interface Change {
+  /** Share of the screen changed after noise and ignored areas, 0 to 1. */
+  chg: number;
+  /** Up to 4 boxes [x, y, w, h] in the picture's pixels. */
+  boxes: [number, number, number, number][];
+  /** Cells that changed (after noise), for learning volatile areas. */
+  cells: number[];
+  /** Changed groups dropped as noise, and cells ignored as volatile. */
+  noise: number;
+  ignored: number;
+}
+
+/** Cells covered by a box in a w by h picture. */
+export function cellsOf(box: [number, number, number, number], w: number, h: number): number[] {
+  const out: number[] = [];
+  const x0 = Math.max(0, Math.floor((box[0] * GRID_W) / w));
+  const y0 = Math.max(0, Math.floor((box[1] * GRID_H) / h));
+  const x1 = Math.min(GRID_W - 1, Math.floor(((box[0] + box[2]) * GRID_W) / w));
+  const y1 = Math.min(GRID_H - 1, Math.floor(((box[1] + box[3]) * GRID_H) / h));
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) out.push(y * GRID_W + x);
+  return out;
+}
+
+/**
+ * Compare two grids: a cell changes when its brightness moves cellBrightness or more, or a colour
+ * channel cellColour or more. Touching groups of at most noiseCells cells are noise; ignored cells
+ * (volatile areas, the project's list) never count.
+ */
+export function compareGrids(
+  a: Float32Array,
+  b: Float32Array,
+  size: { width: number; height: number },
+  v: VisualSettings = VISUAL_DEFAULTS,
+  ignore: Set<number> = new Set(),
+): Change {
+  const changed = new Uint8Array(GRID_W * GRID_H);
+  let ignored = 0;
+  for (let c = 0; c < changed.length; c++) {
+    const dy = Math.abs(a[c * 3] - b[c * 3]);
+    const dc = Math.max(Math.abs(a[c * 3 + 1] - b[c * 3 + 1]), Math.abs(a[c * 3 + 2] - b[c * 3 + 2]));
+    if (dy >= v.cellBrightness || dc >= v.cellColour) {
+      if (ignore.has(c)) ignored++;
+      else changed[c] = 1;
+    }
+  }
+  // Touching groups (4-neighbours).
+  const seen = new Uint8Array(changed.length);
+  const groups: number[][] = [];
+  for (let c = 0; c < changed.length; c++) {
+    if (!changed[c] || seen[c]) continue;
+    const g: number[] = [];
+    const stack = [c];
+    seen[c] = 1;
+    while (stack.length) {
+      const k = stack.pop()!;
+      g.push(k);
+      const x = k % GRID_W;
+      const y = Math.floor(k / GRID_W);
+      for (const [nx, ny] of [
+        [x - 1, y],
+        [x + 1, y],
+        [x, y - 1],
+        [x, y + 1],
+      ]) {
+        if (nx < 0 || ny < 0 || nx >= GRID_W || ny >= GRID_H) continue;
+        const nk = ny * GRID_W + nx;
+        if (changed[nk] && !seen[nk]) {
+          seen[nk] = 1;
+          stack.push(nk);
+        }
+      }
+    }
+    groups.push(g);
+  }
+  const kept = groups.filter((g) => g.length > v.noiseCells);
+  const cells = kept.flat();
+  const cw = size.width / GRID_W;
+  const ch = size.height / GRID_H;
+  const boxes = kept
+    .sort((x, y) => y.length - x.length)
+    .slice(0, 4)
+    .map((g) => {
+      const xs = g.map((k) => k % GRID_W);
+      const ys = g.map((k) => Math.floor(k / GRID_W));
+      const x0 = Math.min(...xs);
+      const y0 = Math.min(...ys);
+      return [
+        Math.round(x0 * cw),
+        Math.round(y0 * ch),
+        Math.round((Math.max(...xs) - x0 + 1) * cw),
+        Math.round((Math.max(...ys) - y0 + 1) * ch),
+      ] as [number, number, number, number];
+    });
+  return { chg: cells.length / changed.length, boxes, cells, noise: groups.length - kept.length, ignored };
+}
+
+/**
+ * Volatile areas, learned (Dan's open item 43, the suggestion taken): cells that change in small
+ * areas between two consecutive pictures, again and again at the same place, while the rest of the
+ * screen holds still (a clock, a caret, a spinner). Reported, never hidden.
+ */
+export function learnVolatile(changes: Change[], v: VisualSettings = VISUAL_DEFAULTS): Set<number> {
+  const counts = new Map<number, number>();
+  for (const c of changes) {
+    if (c.chg === 0 || c.chg > 0.05) continue;
+    for (const k of c.cells) counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  const out = new Set<number>();
+  for (const [k, n] of counts) if (n >= 2) out.add(k);
+  void v;
+  return out;
+}
+
+/** Store a picture once per launch, by the hash of its bytes; returns its id. */
+export function storePicture(launchDir: string, bytes: Uint8Array, ext = 'png'): string {
+  const id = sha12(bytes);
+  const dir = join(launchDir, 'shots');
+  const f = join(dir, `${id}.${ext}`);
+  if (!existsSync(f)) {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(f, bytes);
+  }
+  return id;
+}
+
+export interface ShotRow {
+  /** The step's index, and when (ms from the attempt's start). */
+  st?: number;
+  at?: number;
+  /** The picture shown at this step (the earlier one's id when it looks the same). */
+  img: string;
+  /** This step's own file, when it was byte-different but looked the same (kept only with keepExact). */
+  own?: string;
+  /** Share of the screen changed since the step before, 0 to 1. */
+  chg: number;
+  /** Only when visual.bigChange is set and reached. */
+  big?: boolean;
+  /** Looks the same as the step before. */
+  same?: boolean;
+  /** Up to 4 changed areas [x, y, w, h], in the picture's pixels. */
+  boxes?: [number, number, number, number][];
+  dhash?: string;
+  w?: number;
+  h?: number;
+  ext?: string;
+}
+
+/**
+ * Score and store a test's step pictures, in order: exact repeats point at the first; a picture
+ * that only looks the same (the grid says so: a caret, a clock tick) points at the earlier one; a
+ * changed one is stored once, with its change share and changed boxes.
+ */
+export function processShots(
+  launchDir: string,
+  pics: { file: string; st?: number; at?: number }[],
+  v: VisualSettings = VISUAL_DEFAULTS,
+): { rows: ShotRow[]; volatile: Set<number>; notes: string[] } {
+  const rows: ShotRow[] = [];
+  const notes: string[] = [];
+  const decoded: { id: string; pic?: Pic; grid?: Float32Array }[] = [];
+  for (const p of pics) {
+    const bytes = readFileSync(p.file);
+    const id = sha12(bytes);
+    let pic: Pic | undefined;
+    try {
+      pic = decodePicture(bytes);
+    } catch {
+      pic = undefined;
+    }
+    decoded.push({ id, pic, grid: pic ? gridOf(pic) : undefined });
+  }
+  const ignoreBase = new Set<number>();
+  const first = decoded.find((d) => d.pic)?.pic;
+  if (first)
+    for (const b of v.ignore) for (const c of cellsOf(b, first.width, first.height)) ignoreBase.add(c);
+  const raw: Change[] = [];
+  for (let i = 1; i < decoded.length; i++) {
+    const a = decoded[i - 1];
+    const b = decoded[i];
+    if (a.grid && b.grid && b.pic) raw.push(compareGrids(a.grid, b.grid, b.pic, v, ignoreBase));
+  }
+  const volatile = learnVolatile(raw, v);
+  if (volatile.size)
+    notes.push(
+      `ignored ${volatile.size} volatile cell${volatile.size > 1 ? 's' : ''} (an area that changed by itself, step after step)`,
+    );
+  const ignore = new Set([...ignoreBase, ...volatile]);
+  let shownId = '';
+  for (let i = 0; i < decoded.length; i++) {
+    const d = decoded[i];
+    const meta = pics[i];
+    const ext = meta.file.endsWith('.jpg') ? 'jpg' : 'png';
+    if (!d.pic || !d.grid) {
+      const id = storePicture(launchDir, readFileSync(meta.file), ext);
+      rows.push({ st: meta.st, at: meta.at, img: id, chg: 1, ext });
+      shownId = id;
+      continue;
+    }
+    const prev = i > 0 ? decoded[i - 1] : undefined;
+    if (prev && prev.id === d.id) {
+      rows.push({ st: meta.st, at: meta.at, img: shownId, chg: 0, same: true });
+      continue;
+    }
+    const c = prev?.grid ? compareGrids(prev.grid, d.grid, d.pic, v, ignore) : undefined;
+    const base = { st: meta.st, at: meta.at, dhash: dhash(d.grid), w: d.pic.width, h: d.pic.height };
+    if (c && c.chg === 0) {
+      const own = v.keepExact ? storePicture(launchDir, readFileSync(meta.file), ext) : undefined;
+      rows.push({ ...base, img: shownId, chg: 0, same: true, ...(own ? { own } : {}) });
+      continue;
+    }
+    const id = storePicture(launchDir, readFileSync(meta.file), ext);
+    shownId = id;
+    const chg = c ? c.chg : 1;
+    rows.push({
+      ...base,
+      img: id,
+      chg,
+      ...(c?.boxes.length ? { boxes: c.boxes } : {}),
+      ...(v.bigChange !== undefined && chg >= v.bigChange ? { big: true } : {}),
+    });
+  }
+  return { rows, volatile, notes };
+}
+
+/** A visual line for the summary: big changes, and runs of steps that look the same. */
+export function visualLine(rows: ShotRow[]): string {
+  const parts: string[] = [];
+  // The share is shown as it is: the largest changes first (no cut-off decides what matters).
+  const top = rows
+    .map((r, i) => ({ r, i }))
+    .filter(({ r, i }) => i > 0 && !r.same && r.chg > 0)
+    .sort((a, b) => b.r.chg - a.r.chg)
+    .slice(0, 3);
+  if (top.length)
+    parts.push(
+      top
+        .map(({ r }) => `step ${r.st ?? '?'} changed ${Math.max(0.1, Math.round(r.chg * 1000) / 10)}%`)
+        .join(', '),
+    );
+  let i = 0;
+  while (i < rows.length) {
+    let j = i;
+    while (j + 1 < rows.length && rows[j + 1].same) j++;
+    if (j > i && j - i >= 2)
+      parts.push(`steps ${rows[i + 1].st} to ${rows[j].st} look the same as step ${rows[i].st}`);
+    i = j + 1;
+  }
+  return parts.join('; ');
+}

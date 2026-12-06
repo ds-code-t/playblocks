@@ -66,6 +66,15 @@ export const CORE_TOOLS = new Set([
   'vitals',
   'cdp',
   'eval',
+  // looking: one search, three tiers, then the log ladder
+  'search.find',
+  'search.narrow',
+  'search.exact',
+  'runs.summary',
+  'log.find',
+  'log.get',
+  'log.patterns',
+  'runs.diff',
   // tests and runs
   'test',
   'runs.log',
@@ -154,6 +163,7 @@ export const MCP_INSTRUCTIONS = [
   'PlayBlocks: Playwright tests written as plain sentences (pb("click the \\"Save\\" Button")), with a Workbench for people.',
   'Page: open (or session_start) a URL, then snap for an outline with refs (n12); find, act and reveal take a ref or a description like the "Save" Button; step runs a whole sentence.',
   'What happened: watch (console, network, errors, page issues such as CORS, dialogs, DOM mutations and input as one stream), network, logs, diagnose; vitals for load timings and Web Vitals; audit for a Lighthouse report (scores and what to fix; 10 to 30 s); cdp and eval for anything lower level.',
+  'How to look: start with search_find "<words>" (every log, deep log, what was on screen, snapshot and picture text at once; counts and pointers), then search_narrow inside a pointer, then search_exact with the source\'s own matcher. For a failed test, runs_summary then its next: line. Never read raw files first; use your own tools only after a pointer has isolated something.',
   'Tests: test runs specs (rows, project, headed); runs_log shows each step with resolved values; records_errors lists failures with kinds (not-found, not-visible, not-enabled, covered, timed-out).',
   'Project: spec_list/spec_open/spec_save read and write specs; parse checks a sentence; phrases lists the grammar; flows_map shows tests and flows; data_tree and keys_list the data; doctor checks the setup.',
   'The person: chat_send/chat_wait/chat_read talk in the Workbench chat; ask asks a question with choices; point and guide_walkthrough show them where on the page; wb_open and wb_state open and read the Workbench.',

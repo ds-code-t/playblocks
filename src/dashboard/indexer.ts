@@ -1,6 +1,15 @@
 // Query index built from run records. Always rebuildable: records are the source of truth.
 // buildIndex writes it from scratch; updateIndex re-indexes only the launches that changed.
-import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  readFileSync,
+  statSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { type Description, formatDescription } from '../describe/index.ts';
 import { listLaunches, listRecords } from '../record-tools/index.ts';
@@ -25,6 +34,8 @@ CREATE TABLE attachments (run TEXT, idx INTEGER, name TEXT, file TEXT, type TEXT
 CREATE TABLE tags (run TEXT, tag TEXT);
 CREATE TABLE targets (run TEXT, idx INTEGER, sid TEXT, verb TEXT, cat TEXT, name TEXT, target TEXT);
 CREATE TABLE stepmeta (run TEXT, step TEXT, title TEXT, name TEXT, kind TEXT, tags TEXT);
+CREATE TABLE signals (run TEXT, gid TEXT, sig TEXT, src TEXT, st TEXT, at TEXT, img TEXT, m TEXT);
+CREATE TABLE sigs (run TEXT, sig TEXT, msg TEXT);
 CREATE TABLE indexed (launch TEXT PRIMARY KEY, sig TEXT);
 CREATE TABLE meta (k TEXT PRIMARY KEY, v TEXT);
 CREATE INDEX runs_launch ON runs(launch);
@@ -48,6 +59,8 @@ const CHILD_TABLES = [
   'tags',
   'targets',
   'stepmeta',
+  'signals',
+  'sigs',
 ];
 
 type Db = {
@@ -138,7 +151,37 @@ function insertLaunch(
   let entities = 0;
   let errors = 0;
   const runs = listRecords(resultsDir, l.id).filter((r) => r.launch === l.id);
+  const SG = db.prepare('INSERT INTO signals VALUES (?,?,?,?,?,?,?,?)');
+  const SI = db.prepare('INSERT INTO sigs VALUES (?,?,?)');
   for (const r of runs) {
+    // Signal hits and the failure signature (2026-12-06), from the files beside the record.
+    const rd = join(resultsDir, r.id);
+    for (const line of readText(join(rd, 'signals.jsonl')).split('\n')) {
+      if (!line.trim()) continue;
+      try {
+        const h = JSON.parse(line);
+        SG.run(
+          r.id,
+          h.id ?? null,
+          h.sig,
+          h.src,
+          h.st === undefined ? null : JSON.stringify(h.st),
+          h.at ?? null,
+          h.img ?? null,
+          String(h.m ?? '').slice(0, 200),
+        );
+      } catch {}
+    }
+    for (const line of readText(join(rd, 'log.jsonl')).split('\n')) {
+      if (!line.includes('"sig"')) continue;
+      try {
+        const e = JSON.parse(line);
+        if (e.k === 'error' && e.sig) {
+          SI.run(r.id, e.sig, String(e.msg).slice(0, 200));
+          break;
+        }
+      } catch {}
+    }
     R.run(
       r.id,
       r.launch,
@@ -242,6 +285,14 @@ function insertLaunch(
   }
   db.prepare('INSERT OR REPLACE INTO indexed VALUES (?, ?)').run(l.id, launchSig(resultsDir, l.id));
   return { runs: runs.length, entities, errors };
+}
+
+function readText(f: string): string {
+  try {
+    return readFileSync(f, 'utf8');
+  } catch {
+    return '';
+  }
 }
 
 function deleteLaunch(db: Db, id: string): void {

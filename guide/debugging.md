@@ -7,3 +7,10 @@
 5. Slow or inaccessible: `vitals` (load timings, LCP, CLS, INP so far, long tasks), `audit` for one page, or the audit toggle on the block in a Workbench run.
 6. Try the fix in a sandbox (`sandbox_create`, `sandbox_write`, `sandbox_run`), then promote it.
 7. When the person is there, ask rather than guess (`ask`, `chat_send`).
+
+
+## Looking through a run (search, the log ladder, pictures, signals)
+
+Start with `search find "<words>"` (or `runs summary --run <r…>` for one failed test) and follow the `next:` line of each reply. The log ladder: `runs summary` → `log tree`, `log find`, `search text`, `search first` → `log get` → `log deep`. Repeats come folded; stacks show the project's own frame first. `log patterns` lists the log's repeated shapes; `runs diff` compares a run with its last pass (which steps agree, where it diverges, and which of the three change rules fired: a new template, a count above the baseline, an unseen pair); `failures groups` and `search across --sig` find the same failure in other tests.
+
+Pictures: `shots timeline` (how much each step changed the screen), `shots at --step 9` (the picture and the text a person saw), `shots find --q "<text>"`, `shots diff`, `shots get`; `visual compare` checks the pictures against the last pass (information only). Signals: `signals first <run>` (where each flag first appeared), `signals list`, `signals registry`, `signals scan` (passed tests too), `signals try` (a new signal on old runs). Analysis on demand: `analyze run <run>` and `analyze structure` (repeating groups and stable attributes across kept pages). `index rebuild` rebuilds the history the baselines come from.
