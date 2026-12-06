@@ -4,9 +4,9 @@ Tested commit: `7579d526c57def512938570af84104a917bdead8` ("Fix every issue from
 
 Branch: `review/grok-casita-retest-2-2026-12-06`, created from `origin/main` at that commit. No PlayBlocks source was edited. Times are MST (UTC-7). Machine clock matches that zone.
 
-Harness and raw output: `docs/review/grok-casita-retest-2-2026-12-06/`. Scratch for this run: `C:\pb\gcc\scratch` (deleted at the end; this clone stays).
+Harness and raw output: `docs/review/grok-casita-retest-2-2026-12-06/`. Scratch for this run was `C:\pb\gcc\scratch` (deleted; this clone stays).
 
-Parts 2, 3, and 4 are filled in later commits on this branch. Part 5 is a second pass and is not this run.
+Part 5 is a second pass and is not this run.
 
 ## Set-up
 
@@ -365,3 +365,28 @@ Expected without tracing: about 1.5 s per click. Got 1.3 to 1.7 s. matches. Ever
 ## 5. Real OS display scaling
 
 Run as a second pass after this report (see the section appended below).
+
+## Cleanup
+
+Junctions removed with `rmdir` and no `/S`, so the targets stayed:
+
+| Junction | Target |
+| --- | --- |
+| `C:\pb\gcc\scratch\proj\node_modules\playblocks` | `C:\pb\gcc\retest2\repo` |
+| `C:\pb\gcc\scratch\proj\node_modules\@playwright\test` | `C:\pb\gcc\retest2\repo\node_modules\@playwright\test` |
+
+`C:\pb\gcc\scratch` was then removed with `rd /s /q`. It is gone. `C:\pb\gcc\retest2\repo` is still there. Display scaling, the registry, and Windows Settings were not changed.
+
+Stopped by pid:
+
+| pid | what | how |
+| --- | --- | --- |
+| 48604 | Notepad left open by hover File run 5 (child of 52400) | `taskkill /PID 48604 /T /F` |
+| 63788 | Notepad left open by the first case-hover run (child of 37428) | `taskkill /PID 63788 /T /F` |
+| 79488 | cursor sampler (child of 31120) | `taskkill /PID 79488 /T /F` |
+
+Already exited when a stop was tried: cursor samplers 17404 and 35252.
+
+Closed by the test's own `close the App` (tasklist was empty afterwards): Notepad pid 9344 after part 2.1; the Notepads from the passing hover runs; the VS Code window from part 2.2 (its pid was not printed; `Code.exe` was absent after the test).
+
+Every `node.exe` process from this run had already exited. A process list after cleanup shows no `notepad.exe`, no `Code.exe`, and no `node.exe`. Dan's Chrome was not started, moved, or stopped. No Playwright or PlayBlocks session process from this run is still running.
