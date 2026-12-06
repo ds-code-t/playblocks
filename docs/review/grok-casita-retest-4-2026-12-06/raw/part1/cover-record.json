@@ -1,0 +1,203 @@
+{
+ "v": 1,
+ "id": "20261206-164814-31fb/element-under-a-cover-31ed75df-r0",
+ "launch": "20261206-164814-31fb",
+ "test": {
+  "id": "31ed75df12d1bb73afe0-8cd65b55369fb1542b8d",
+  "title": "element under a cover",
+  "titlePath": [
+   "explain.spec.ts",
+   "element under a cover"
+  ],
+  "file": "tests/explain.spec.ts",
+  "line": 34,
+  "project": ""
+ },
+ "retry": 0,
+ "status": "failed",
+ "expected": "passed",
+ "ok": false,
+ "startedAt": "2026-12-06T23:48:15.736Z",
+ "ms": 3256,
+ "steps": [
+  {
+   "id": "tests/explain.spec.ts:39:a93c5d6e427b",
+   "file": "tests/explain.spec.ts",
+   "line": 39,
+   "hash": "a93c5d6e427b",
+   "path": "click the \"Covered\" Button",
+   "title": "click the \"Covered\" Button",
+   "cat": "test.step",
+   "start": 1796600896186,
+   "ms": 2838,
+   "ok": false,
+   "err": "TimeoutError: locator.click: Timeout 2000ms exceeded."
+  }
+ ],
+ "errors": [
+  {
+   "msg": "TimeoutError: locator.click: Timeout 2000ms exceeded.\nThe composite: n3 (button \"Covered\") is covered by n4 (div): a person would wait for it to go, or close it first\nCall log:\n  - waiting for getByRole('button', { name: /^\\s*Covered\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Covered\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Covered\",\"exact\":true,\"letters\":false,\"cs\":true},\"self\":true}')).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"css\",\"v\":\"*\"},\"self\":true}').first()\n    - locator resolved to <button>Covered</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - <div></div> intercepts pointer events\n    - retrying click action",
+   "scope": "universal"
+  }
+ ],
+ "entities": [],
+ "logs": [],
+ "events": [
+  {
+   "type": "network",
+   "proxy": "system (Windows: direct (no proxy set in Internet Options or WinHTTP))",
+   "certificates": "system (the machine's trusted certificates)",
+   "at": 1796600896000,
+   "step": ""
+  },
+  {
+   "type": "plan",
+   "sentence": "click the \"Covered\" Button",
+   "plan": [
+    {
+     "verb": "click",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "text": "Covered",
+      "category": "Button"
+     }
+    }
+   ],
+   "actor": "me",
+   "at": 1796600896192,
+   "step": "click the \"Covered\" Button"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796600896197,
+   "step": "click the \"Covered\" Button"
+  },
+  {
+   "type": "phrase",
+   "phrase": "click the \"Covered\" Button",
+   "status": "failed",
+   "ms": 2116,
+   "at": 1796600898314,
+   "step": "click the \"Covered\" Button"
+  },
+  {
+   "type": "shot",
+   "name": "after: click the \"Covered\" Button",
+   "img": "3878570f4a62",
+   "at": 1796600899020,
+   "step": "click the \"Covered\" Button"
+  },
+  {
+   "type": "signals-settings",
+   "signals": {},
+   "signalScan": {},
+   "visual": {},
+   "logDepth": "normal",
+   "keepDeep": "onFailure",
+   "at": 1796600899047,
+   "step": ""
+  }
+ ],
+ "attachments": [
+  {
+   "name": "frozen: click the \"Covered\" Button",
+   "file": "attachments/0-frozen-click-the-covered-button.gz",
+   "type": "application/gzip"
+  },
+  {
+   "name": "after: click the \"Covered\" Button",
+   "file": "../shots/3878570f4a62.png",
+   "type": "image/png"
+  },
+  {
+   "name": "screenshot",
+   "file": "attachments/2-test-failed-1.png",
+   "type": "image/png"
+  },
+  {
+   "name": "diagnosis: complete copy",
+   "file": "attachments/3-diagnosis-complete-copy-da7bb11c0337655bd606242e0a70e4716039665e.html",
+   "type": "text/html"
+  },
+  {
+   "name": "diagnosis: composite",
+   "file": "attachments/4-diagnosis-composite-a70c2a53c1f001a25e2792029320ad6b36216792.json",
+   "type": "application/json"
+  },
+  {
+   "name": "diagnosis: viewer",
+   "file": "attachments/5-diagnosis-viewer-ddfad5eae79b059cdd5907bd8b16e02c57efa71c.html",
+   "type": "text/html"
+  },
+  {
+   "name": "needs investigation",
+   "file": "attachments/6-needs-investigation-830e1e7b6994c134050572ee3b56d40c25cc3a3a.json",
+   "type": "application/json"
+  },
+  {
+   "name": "watch.ndjson",
+   "file": "attachments/7-watch-ndjson-d0f95be5c4ea9e9e453df836812f9a93f469a671.ndjson",
+   "type": "application/x-ndjson"
+  },
+  {
+   "name": "diagnosis.md",
+   "file": "attachments/8-diagnosis-md-35c76316be594af89ffea1eafd6b1a5e8b7327d9.md",
+   "type": "text/markdown"
+  },
+  {
+   "name": "error-context",
+   "file": "attachments/9-error-context.md",
+   "type": "text/markdown"
+  }
+ ],
+ "trace": "../../../test-results/explain-element-under-a-cover/trace.zip",
+ "tags": [],
+ "launchName": "proj1",
+ "machine": {
+  "name": "DESKTOP-TUUEDJG",
+  "remote": false
+ },
+ "summary": {
+  "status": "failed",
+  "line": "FAIL at step 1/1 (e8): click the \"Covered\" Button: TimeoutError: locator.click: Timeout 2000ms exceeded.",
+  "notChecked": [
+   "on-screen text in pictures (no OCR engine in plain runs)"
+  ],
+  "more": [
+   "log.get r31ed/e8 around=3",
+   "shots.timeline r31ed"
+  ]
+ },
+ "files": {
+  "log": {
+   "entries": 8,
+   "offsets": [
+    [
+     1,
+     0
+    ]
+   ]
+  },
+  "shots": {
+   "count": 1,
+   "distinct": 1,
+   "notes": []
+  },
+  "flip": "flip.json",
+  "signals": {
+   "count": 0,
+   "notChecked": [
+    "on-screen text in pictures (no OCR engine in plain runs)"
+   ]
+  },
+  "analysis": "analysis.json"
+ }
+}

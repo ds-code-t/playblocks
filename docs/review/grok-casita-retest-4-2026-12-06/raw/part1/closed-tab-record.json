@@ -1,0 +1,211 @@
+{
+ "v": 1,
+ "id": "20261206-164814-31fb/element-in-a-closed-tab-31ed75df-r0",
+ "launch": "20261206-164814-31fb",
+ "test": {
+  "id": "31ed75df12d1bb73afe0-882be99f234cafb7ad27",
+  "title": "element in a closed tab",
+  "titlePath": [
+   "explain.spec.ts",
+   "element in a closed tab"
+  ],
+  "file": "tests/explain.spec.ts",
+  "line": 42,
+  "project": ""
+ },
+ "retry": 0,
+ "status": "failed",
+ "expected": "passed",
+ "ok": false,
+ "startedAt": "2026-12-06T23:48:20.145Z",
+ "ms": 719,
+ "steps": [
+  {
+   "id": "tests/explain.spec.ts:55:a6d884c4fd16",
+   "file": "tests/explain.spec.ts",
+   "line": 55,
+   "hash": "a6d884c4fd16",
+   "path": "click the \"Inside tab\" Button, then ensure the \"Inside tab\" Button has text \"nope\"",
+   "title": "click the \"Inside tab\" Button, then ensure the \"Inside tab\" Button has text \"nope\"",
+   "cat": "test.step",
+   "start": 1796600900543,
+   "ms": 325,
+   "ok": false,
+   "err": "PbError: the element is not shown yet: a person would first click the \"Two\" Tab"
+  }
+ ],
+ "errors": [
+  {
+   "msg": "PbError: the element is not shown yet: a person would first click the \"Two\" Tab\nFix: say it in the test (\"click the \"Two\" Tab\"), or let steps do it: settings({ reveal: { select: true } })",
+   "scope": "universal"
+  }
+ ],
+ "entities": [],
+ "logs": [],
+ "events": [
+  {
+   "type": "network",
+   "proxy": "system (Windows: direct (no proxy set in Internet Options or WinHTTP))",
+   "certificates": "system (the machine's trusted certificates)",
+   "at": 1796600900378,
+   "step": ""
+  },
+  {
+   "type": "plan",
+   "sentence": "click the \"Inside tab\" Button, then ensure the \"Inside tab\" Button has text \"nope\"",
+   "plan": [
+    {
+     "verb": "click",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "text": "Inside tab",
+      "category": "Button"
+     }
+    },
+    {
+     "verb": "assert",
+     "check": "ensure",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "text": "Inside tab",
+      "category": "Button"
+     },
+     "expect": "text",
+     "value": "nope"
+    }
+   ],
+   "actor": "me",
+   "at": 1796600900549,
+   "step": "click the \"Inside tab\" Button, then ensure the \"Inside tab\" Button has text \"nope\""
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796600900555,
+   "step": "click the \"Inside tab\" Button, then ensure the \"Inside tab\" Button has text \"nope\""
+  },
+  {
+   "type": "phrase",
+   "phrase": "click the \"Inside tab\" Button",
+   "status": "failed",
+   "ms": 275,
+   "at": 1796600900830,
+   "step": "click the \"Inside tab\" Button, then ensure the \"Inside tab\" Button has text \"nope\""
+  },
+  {
+   "type": "shot",
+   "name": "after: click the \"Inside tab\" Button",
+   "img": "939fae4938ce",
+   "at": 1796600900864,
+   "step": "click the \"Inside tab\" Button, then ensure the \"Inside tab\" Button has text \"nope\""
+  },
+  {
+   "type": "signals-settings",
+   "signals": {},
+   "signalScan": {},
+   "visual": {},
+   "logDepth": "normal",
+   "keepDeep": "onFailure",
+   "at": 1796600900896,
+   "step": ""
+  }
+ ],
+ "attachments": [
+  {
+   "name": "frozen: click the \"Inside tab\" Button",
+   "file": "attachments/0-frozen-click-the-inside-tab-button.gz",
+   "type": "application/gzip"
+  },
+  {
+   "name": "after: click the \"Inside tab\" Button",
+   "file": "../shots/939fae4938ce.png",
+   "type": "image/png"
+  },
+  {
+   "name": "screenshot",
+   "file": "attachments/2-test-failed-1.png",
+   "type": "image/png"
+  },
+  {
+   "name": "diagnosis: complete copy",
+   "file": "attachments/3-diagnosis-complete-copy-aeb1a29f61e178a6eca1d66aa7bd3403de0d9d42.html",
+   "type": "text/html"
+  },
+  {
+   "name": "diagnosis: composite",
+   "file": "attachments/4-diagnosis-composite-ce71d483ea01b49806a6dc3cb3e9222bec7d1fe9.json",
+   "type": "application/json"
+  },
+  {
+   "name": "diagnosis: viewer",
+   "file": "attachments/5-diagnosis-viewer-1f4ce6d43cbadfd7aafb8869d499cda660d8b2da.html",
+   "type": "text/html"
+  },
+  {
+   "name": "watch.ndjson",
+   "file": "attachments/6-watch-ndjson-b84092d348f01c201d1a7172833e279fdb4c894a.ndjson",
+   "type": "application/x-ndjson"
+  },
+  {
+   "name": "diagnosis.md",
+   "file": "attachments/7-diagnosis-md-1b4750bd562af668db7ce1595443bb96102e2515.md",
+   "type": "text/markdown"
+  },
+  {
+   "name": "error-context",
+   "file": "attachments/8-error-context.md",
+   "type": "text/markdown"
+  }
+ ],
+ "trace": "../../../test-results/explain-element-in-a-closed-tab/trace.zip",
+ "tags": [],
+ "launchName": "proj1",
+ "machine": {
+  "name": "DESKTOP-TUUEDJG",
+  "remote": false
+ },
+ "summary": {
+  "status": "failed",
+  "line": "FAIL at step 1/1 (e8): click the \"Inside tab\" Button, then ensure the \"Inside tab\" Button has text \"nop: PbError: the element is not shown yet: a person would first click the \"Two\" Tab",
+  "notChecked": [
+   "on-screen text in pictures (no OCR engine in plain runs)"
+  ],
+  "more": [
+   "log.get r31ed/e8 around=3",
+   "shots.timeline r31ed"
+  ]
+ },
+ "files": {
+  "log": {
+   "entries": 8,
+   "offsets": [
+    [
+     1,
+     0
+    ]
+   ]
+  },
+  "shots": {
+   "count": 1,
+   "distinct": 1,
+   "notes": []
+  },
+  "flip": "flip.json",
+  "signals": {
+   "count": 0,
+   "notChecked": [
+    "on-screen text in pictures (no OCR engine in plain runs)"
+   ]
+  },
+  "analysis": "analysis.json"
+ }
+}
