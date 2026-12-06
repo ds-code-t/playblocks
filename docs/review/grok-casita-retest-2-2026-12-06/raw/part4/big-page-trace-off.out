@@ -1,0 +1,24 @@
+(node:68888) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:72016) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:78744) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+BIG PAGE http://127.0.0.1:56564/
+HIT Row 100
+HIT Row 200
+HIT Row 300
+HIT Row 400
+HIT Row 500
+HIT Row 600
+HIT Row 700
+HIT Row 800
+HIT Row 900
+HIT Row 1000
+  ok 1 tests\big-page.spec.ts:18:1 › ten clicks on a page of 20,000 rows (15.9s)
+
+  1 passed (17.1s)
+{"ok":true,"op":"test","ms":17930,"items":[{"passed":1,"failed":0,"flaky":0,"skipped":0,"ms":17097,"failures":[],"report":"C:\\pb\\gcc\\scratch\\proj\\.playblocks\\last-run.json","timing":{"totalMs":17919,"startMs":782,"toFirstTestMs":814,"firstSetupMs":0,"testsMs":15928,"afterMs":395}}]}

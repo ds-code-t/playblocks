@@ -151,7 +151,76 @@ Not recorded yet. Filled in a later commit on this branch.
 
 ## 4. The big page
 
-Not recorded yet. Filled in a later commit on this branch.
+Spec `harness/tests/big-page.spec.ts`: 20,000 rows, clicks of the 100th through the 1000th `Go` button, `test.setTimeout(180000)`, default step budget (800 ms). Each button sets `document.title` to `Row N`, and the spec asserts that title. Nothing else was running.
+
+### 4.1 Default trace (`retain-on-failure`)
+
+`node dist/cli/bin.js test big-page.spec.ts --stream` from `C:\pb\gcc\scratch\proj`. Node pid 36660, worker pid 80528, exit 0. CLI `ms` 33963. Playwright reported the test at 31.8 s and the run at 33.1 s. Record `playblocks-results/20261206-102423-3e4a`, test `ms` 31845. Page `http://127.0.0.1:56510/`. Log `raw/part4/big-page-trace.out`. Record `raw/part4/trace-on-record.json`.
+
+| Step | ms | Title after the click | Verdict |
+| --- | --- | --- | --- |
+| go to the page | 1044 | | |
+| click the 100th "Go" Button | 2919 | HIT Row 100 | matches |
+| click the 200th "Go" Button | 2976 | HIT Row 200 | matches |
+| click the 300th "Go" Button | 2876 | HIT Row 300 | matches |
+| click the 400th "Go" Button | 2895 | HIT Row 400 | matches |
+| click the 500th "Go" Button | 2878 | HIT Row 500 | matches |
+| click the 600th "Go" Button | 2829 | HIT Row 600 | matches |
+| click the 700th "Go" Button | 2856 | HIT Row 700 | matches |
+| click the 800th "Go" Button | 2853 | HIT Row 800 | matches |
+| click the 900th "Go" Button | 2902 | HIT Row 900 | matches |
+| click the 1000th "Go" Button | 2949 | HIT Row 1000 | matches |
+| test total | 31845 | | |
+
+Expected: well under the previous round's 22 s per click (Linux about 5 s per click with tracing on). Got about 2.8 to 3.0 s per click. matches. Every click hit the row named in the sentence. matches.
+
+### 4.2 The step-budget line
+
+Expected, exactly once, in `.playblocks-events/*.jsonl`:
+
+```
+finding the element took N ms on this page, over the step budget of 800 ms: each element found is held for the rest of its step, and the next captures use the big-page recipe
+```
+
+The trace-on log is `test-results/.playblocks-events/364a970a30c78b5af855-2600e4a87c72328db7bd-0.jsonl` (6,804 bytes, copied to `raw/part4/trace-on-events.jsonl`). A search for `finding the element took` finds nothing. The record's `logs` array is `[]`. The same search of the trace-off log is also empty.
+
+The click phrases stored `locator('pb={"pin":"p1"}')` through `p10`. A pin is taken when the find is over 500 ms (`PIN_AFTER_MS`) or the page has already been marked big. The budget line is written only when the find is over 800 ms, and that write is what marks the page. The pins with no budget line mean each find was over 500 ms and at or under 800 ms. The line is absent. MISMATCH. The budget was not lowered to force the line.
+
+### 4.3 Trace off
+
+The scratch project's `playwright.config.ts` was replaced with `harness/playwright.trace-off.config.ts` (`use: { trace: 'off' }`). Same spec, same command. Node pid 68888, worker pid 78744, exit 0. CLI `ms` 17930. Playwright: test 15.9 s, run 17.1 s. Record `20261206-102616-88a6`, test `ms` 15928. Page `http://127.0.0.1:56564/`. Log `raw/part4/big-page-trace-off.out`.
+
+| Step | ms | Title after the click |
+| --- | --- | --- |
+| go to the page | 394 | |
+| click the 100th "Go" Button | 1589 | HIT Row 100 |
+| click the 200th "Go" Button | 1369 | HIT Row 200 |
+| click the 300th "Go" Button | 1731 | HIT Row 300 |
+| click the 400th "Go" Button | 1434 | HIT Row 400 |
+| click the 500th "Go" Button | 1555 | HIT Row 500 |
+| click the 600th "Go" Button | 1416 | HIT Row 600 |
+| click the 700th "Go" Button | 1325 | HIT Row 700 |
+| click the 800th "Go" Button | 1721 | HIT Row 800 |
+| click the 900th "Go" Button | 1470 | HIT Row 900 |
+| click the 1000th "Go" Button | 1543 | HIT Row 1000 |
+| test total | 15928 | |
+
+Expected without tracing: about 1.5 s per click. Got 1.3 to 1.7 s. matches. Every click hit the named row. matches.
+
+### 4.4 Recipe snapshot times
+
+`node --experimental-strip-types docs/review/grok-casita-retest-2-2026-12-06/recipe-time.mjs`. Node pid 21020, exit 0. Same 20,000-row page, `BrowserDriver.snapshot`. `htmlChars` 7421372, the same count as last round. Raw: `raw/recipe-time.json`.
+
+| Recipe | Last round (ms) | This round (ms) |
+| --- | --- | --- |
+| light | 13036 | 979 |
+| agent | 1611 | 1568 |
+| step | 1333, 1341, 1358 | 1339, 1327, 1278 |
+| big-page | 1295, 1361, 1291 | 1316, 1304, 1324 |
+| failure | 1480, 1430, 1488 | 1410, 1443, 1423 |
+| htmlChars | 7421372 | 7421372 |
+
+`htmlChars` matches. Step, big-page, failure, and agent are within a few hundred milliseconds of last round. Light is 979 ms this round and was 13036 ms last round (that run's first snapshot). The step snapshot is still over its 800 ms budget (1278 to 1339 ms). That number is the whole snapshot. Section 4.2's missing line is the click's find, which stayed at or under 800 ms.
 
 ## 5. Real OS display scaling
 
