@@ -1,0 +1,746 @@
+{
+  "config": {
+    "argv": [
+      "C:\\nvm4w\\nodejs\\node.exe",
+      "C:\\pb\\gcc\\retest2\\repo\\node_modules\\@playwright\\test\\cli.js",
+      "test",
+      "--config",
+      "C:\\pb\\gcc\\scratch\\proj\\.playblocks\\playwright.config.mjs",
+      "explain.spec.ts"
+    ],
+    "configFile": "C:\\pb\\gcc\\scratch\\proj\\.playblocks\\playwright.config.mjs",
+    "rootDir": "C:/pb/gcc/scratch/proj/tests",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "C:/pb/gcc/scratch/proj/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "",
+        "name": "",
+        "testDir": "C:/pb/gcc/scratch/proj/tests",
+        "testIgnore": [
+          "**/node_modules/**",
+          "**/.playblocks/**"
+        ],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 180000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "C:\\pb\\gcc\\scratch\\proj\\test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "",
+        "testDir": "C:\\pb\\gcc\\scratch\\proj\\tests",
+        "snapshotDir": "C:\\pb\\gcc\\scratch\\proj\\tests",
+        "testIgnore": [
+          "**/node_modules/**",
+          "**/.playblocks/**"
+        ],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 180000,
+        "use": {
+          "browserName": "chromium",
+          "headless": true,
+          "trace": "retain-on-failure",
+          "screenshot": "only-on-failure",
+          "channel": "chrome"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": ""
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "C:\\pb\\gcc\\retest2\\repo\\dist\\records\\reporter.js",
+        {
+          "rootDir": "C:\\pb\\gcc\\scratch\\proj"
+        }
+      ],
+      [
+        "json",
+        {
+          "outputFile": "C:\\pb\\gcc\\scratch\\proj\\.playblocks\\last-run.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.2",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "explain.spec.ts",
+      "file": "explain.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "element under a cover",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 180000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 2962,
+                  "error": {
+                    "message": "TimeoutError: locator.click: Timeout 2000ms exceeded.\nThe composite: n3 (button \"Covered\") is covered by n4 (div): a person would wait for it to go, or close it first\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^\\s*Covered\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Covered\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Covered\",\"exact\":true,\"letters\":false,\"cs\":true},\"self\":true}')).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"css\",\"v\":\"*\"},\"self\":true}').first()\u001b[22m\n\u001b[2m    - locator resolved to <button>Covered</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div></div> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div></div> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    4 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div></div> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 500ms\u001b[22m\n",
+                    "stack": "TimeoutError: locator.click: Timeout 2000ms exceeded.\nThe composite: n3 (button \"Covered\") is covered by n4 (div): a person would wait for it to go, or close it first\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^\\s*Covered\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Covered\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Covered\",\"exact\":true,\"letters\":false,\"cs\":true},\"self\":true}')).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"css\",\"v\":\"*\"},\"self\":true}').first()\u001b[22m\n\u001b[2m    - locator resolved to <button>Covered</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div></div> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div></div> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    4 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div></div> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 500ms\u001b[22m\n\n"
+                  },
+                  "errors": [
+                    {
+                      "message": "TimeoutError: locator.click: Timeout 2000ms exceeded.\nThe composite: n3 (button \"Covered\") is covered by n4 (div): a person would wait for it to go, or close it first\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^\\s*Covered\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Covered\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Covered\",\"exact\":true,\"letters\":false,\"cs\":true},\"self\":true}')).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"css\",\"v\":\"*\"},\"self\":true}').first()\u001b[22m\n\u001b[2m    - locator resolved to <button>Covered</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div></div> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div></div> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    4 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div></div> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 500ms\u001b[22m\n\n"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "steps": [
+                    {
+                      "title": "click the \"Covered\" Button",
+                      "duration": 2599,
+                      "error": {
+                        "message": "TimeoutError: locator.click: Timeout 2000ms exceeded.\nThe composite: n3 (button \"Covered\") is covered by n4 (div): a person would wait for it to go, or close it first\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^\\s*Covered\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Covered\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Covered\",\"exact\":true,\"letters\":false,\"cs\":true},\"self\":true}')).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"css\",\"v\":\"*\"},\"self\":true}').first()\u001b[22m\n\u001b[2m    - locator resolved to <button>Covered</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div></div> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div></div> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    4 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div></div> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 500ms\u001b[22m\n",
+                        "stack": "TimeoutError: locator.click: Timeout 2000ms exceeded.\nThe composite: n3 (button \"Covered\") is covered by n4 (div): a person would wait for it to go, or close it first\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^\\s*Covered\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Covered\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Covered\",\"exact\":true,\"letters\":false,\"cs\":true},\"self\":true}')).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"css\",\"v\":\"*\"},\"self\":true}').first()\u001b[22m\n\u001b[2m    - locator resolved to <button>Covered</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div></div> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div></div> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    4 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div></div> intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 500ms\u001b[22m\n\n"
+                      }
+                    }
+                  ],
+                  "startTime": "2026-12-06T17:16:49.431Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "frozen: click the \"Covered\" Button",
+                      "contentType": "application/gzip",
+                      "body": "H4sIAAAAAAAACm1Sy26rMBD9FTp3cyuZQlAeyDFs7meULgw28ahgIxhoHsq/XxnSlEU3Hs/DM+ec8Q0MtQ1wEC/KVXTpdOADufBnoCTJsCvDundXbbMCZOlG4mUj7WcBz3QnTzocqt41TVZAzGK2SdKYHZKfSwG5MFqqXLSaZFAZ2Q+asgJGqsPUZwmp0bmIHnagy+w+7GLevycaVErbD24d/fVIX+db6dTl9TbhgCU2SBe+lL1g27mepKX7s1+0gPEvnjRKd84KSFnKNsl+y5KNh1WORM7+UrPfvy01wQ8oTyheRSo36T4roL56Af55TysRLT1zoXAKZjxZAZ0bkNBZXuNZqyPaQROPj6WsPk+9G63if+q6Pl5DtEqf+W41ZcG0ln2VRPWcLyKFUy4iT9or4PcMDGbBgQMwGHv/FVZLBgZIuh2Av9+gd3Pdgh4YWNl6/0EL7h8MjBwMcNjptEp22ziRGxlv1RYYTKi//BaA3+ALFRngM1owGk+GgB+S+H7/D6kh01CPAgAA"
+                    },
+                    {
+                      "name": "after: click the \"Covered\" Button",
+                      "contentType": "image/jpeg",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-under-a-cover\\attachments\\after-click-the-Covered-Button-3e56ff79da58d8898cd4c015d4124996e0cd7f06.jpg"
+                    },
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-under-a-cover\\test-failed-1.png"
+                    },
+                    {
+                      "name": "diagnosis: complete copy",
+                      "contentType": "text/html",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-under-a-cover\\attachments\\diagnosis-complete-copy-84c2a3b0e89fbefcb72f3b5aea0e22e8dcd4363c.html"
+                    },
+                    {
+                      "name": "diagnosis: composite",
+                      "contentType": "application/json",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-under-a-cover\\attachments\\diagnosis-composite-099bef457f7a849ec27d33314afbabd210a2e932.json"
+                    },
+                    {
+                      "name": "diagnosis: viewer",
+                      "contentType": "text/html",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-under-a-cover\\attachments\\diagnosis-viewer-a333c0fe38f50841a93df3f7eed5345d61ece6e4.html"
+                    },
+                    {
+                      "name": "needs investigation",
+                      "contentType": "application/json",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-under-a-cover\\attachments\\needs-investigation-0769c37d39a41bcd378b477ff9424786b16b6203.json"
+                    },
+                    {
+                      "name": "watch.ndjson",
+                      "contentType": "application/x-ndjson",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-under-a-cover\\attachments\\watch-ndjson-3ec179fb154279580ffc0fcdd049e7e83e142fe2.ndjson"
+                    },
+                    {
+                      "name": "diagnosis.md",
+                      "contentType": "text/markdown",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-under-a-cover\\attachments\\diagnosis-md-d9cd240164e5ff0024388544ba6399a1a498a49c.md"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-under-a-cover\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-under-a-cover\\trace.zip"
+                    }
+                  ]
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "31ed75df12d1bb73afe0-8cd65b55369fb1542b8d",
+          "file": "explain.spec.ts",
+          "line": 34,
+          "column": 1
+        },
+        {
+          "title": "element in a closed tab",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 180000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 607,
+                  "error": {
+                    "message": "PbError: the element is not shown yet: a person would first click the \"Two\" Tab\nFix: say it in the test (\"click the \"Two\" Tab\"), or let steps do it: settings({ reveal: { select: true } })",
+                    "stack": "PbError: the element is not shown yet: a person would first click the \"Two\" Tab\nFix: say it in the test (\"click the \"Two\" Tab\"), or let steps do it: settings({ reveal: { select: true } })\n"
+                  },
+                  "errors": [
+                    {
+                      "message": "PbError: the element is not shown yet: a person would first click the \"Two\" Tab\nFix: say it in the test (\"click the \"Two\" Tab\"), or let steps do it: settings({ reveal: { select: true } })\n"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "steps": [
+                    {
+                      "title": "click the \"Inside tab\" Button, then ensure the \"Inside tab\" Button has text \"nope\"",
+                      "duration": 269,
+                      "error": {
+                        "message": "PbError: the element is not shown yet: a person would first click the \"Two\" Tab\nFix: say it in the test (\"click the \"Two\" Tab\"), or let steps do it: settings({ reveal: { select: true } })",
+                        "stack": "PbError: the element is not shown yet: a person would first click the \"Two\" Tab\nFix: say it in the test (\"click the \"Two\" Tab\"), or let steps do it: settings({ reveal: { select: true } })\n"
+                      }
+                    }
+                  ],
+                  "startTime": "2026-12-06T17:16:53.473Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "frozen: click the \"Inside tab\" Button",
+                      "contentType": "application/gzip",
+                      "body": "H4sIAAAAAAAACo2TS3ObMBDHvwrZUzIjP1BsQjTAvaccmluUg0By0FSWGLTYdT3+7h2BH7SmM72wYh/8/it2j1Dj1gCD7EG6Cg+NioKjyMIzkgLFrClnm9b9UjbnIErXISuNsD84XMON+FIzX7XOmJzDkixJTNMleaG3A4ciq5WQRbZVKKKqFq1XmHPocDNLQxQ1GlVki7P1eOhfz3YwHxdiraVU9pNZh49B6VN/Kp08PB132utSG40HNqQ96G3jWhQWT9fvLQYxoeLaRul+5hxSkpKYJiuyokGW1LuodUblHFCURnscNf5XBY05FNxGUVZ2iM6OCjlEotVi5pVRFSoZvG2nLu7KWWyd8TmHJp4ErOI5HQBvVmWLAfD/sI0wfpJG72jr5zkNwOV8PQDf924EzBZS74INN6PlRfGN3girzEQP9HV0SxfRE0nrZJ4OSd9rt7dX9ASYToKHv55zGIkYfHfYs/ub9VqqCEV5T1uEGQkDE9YCCPTzCQyAQNeGzRntBBDQqLYe2McRgjBgl6kBAlZsg+PNquh97+BExjl/xP8Zu6/rm74l9Fc2ThnauUv4JFALXwODNK3SJBUbGa+TJHmOgcBOq33YGGBH2GuJNbB+j6FW+qtGYC90eTr9BhZLCcc7BAAA"
+                    },
+                    {
+                      "name": "after: click the \"Inside tab\" Button",
+                      "contentType": "image/jpeg",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-in-a-closed-tab\\attachments\\after-click-the-Inside-tab-Button-ca942c8b7e206c7a8e1e43db22f386bde46ef64b.jpg"
+                    },
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-in-a-closed-tab\\test-failed-1.png"
+                    },
+                    {
+                      "name": "diagnosis: complete copy",
+                      "contentType": "text/html",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-in-a-closed-tab\\attachments\\diagnosis-complete-copy-0d10d2bbb392d169c8973857465f66d0ceae028a.html"
+                    },
+                    {
+                      "name": "diagnosis: composite",
+                      "contentType": "application/json",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-in-a-closed-tab\\attachments\\diagnosis-composite-c990cf61e4ece6a4dd783c30ed5bfb14fa7177f9.json"
+                    },
+                    {
+                      "name": "diagnosis: viewer",
+                      "contentType": "text/html",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-in-a-closed-tab\\attachments\\diagnosis-viewer-dce7ccabbbaabd036c70cb9eb9a263f1a1330add.html"
+                    },
+                    {
+                      "name": "watch.ndjson",
+                      "contentType": "application/x-ndjson",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-in-a-closed-tab\\attachments\\watch-ndjson-d542baacb113076e95154b1f2771b615238ca2ca.ndjson"
+                    },
+                    {
+                      "name": "diagnosis.md",
+                      "contentType": "text/markdown",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-in-a-closed-tab\\attachments\\diagnosis-md-230e053045f2a2ae81f4df646f6b8dd0a0077fff.md"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-in-a-closed-tab\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-in-a-closed-tab\\trace.zip"
+                    }
+                  ]
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "31ed75df12d1bb73afe0-882be99f234cafb7ad27",
+          "file": "explain.spec.ts",
+          "line": 42,
+          "column": 1
+        },
+        {
+          "title": "element with opacity 0.01",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 180000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 2633,
+                  "error": {
+                    "message": "PbError: the \"Faint\" Button is transparent (opacity 0.01): a person cannot see it to click it\nFix: wait for it to fade in, or act in full mode if the test means the hidden element",
+                    "stack": "PbError: the \"Faint\" Button is transparent (opacity 0.01): a person cannot see it to click it\nFix: wait for it to fade in, or act in full mode if the test means the hidden element\n"
+                  },
+                  "errors": [
+                    {
+                      "message": "PbError: the \"Faint\" Button is transparent (opacity 0.01): a person cannot see it to click it\nFix: wait for it to fade in, or act in full mode if the test means the hidden element\n"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "steps": [
+                    {
+                      "title": "click the \"Faint\" Button, then ensure the \"Faint\" Button has text \"nope\"",
+                      "duration": 2119,
+                      "error": {
+                        "message": "PbError: the \"Faint\" Button is transparent (opacity 0.01): a person cannot see it to click it\nFix: wait for it to fade in, or act in full mode if the test means the hidden element",
+                        "stack": "PbError: the \"Faint\" Button is transparent (opacity 0.01): a person cannot see it to click it\nFix: wait for it to fade in, or act in full mode if the test means the hidden element\n"
+                      }
+                    }
+                  ],
+                  "startTime": "2026-12-06T17:16:55.234Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "frozen: click the \"Faint\" Button",
+                      "contentType": "application/gzip",
+                      "body": "H4sIAAAAAAAACk1R25KCMAz9FT1P60yVi65iB3jcnxAfihTbWWgZCLou47/vFFz1pUmanJOcZICiugJHPC/siW6NnLmPNHbvrBAklk2+LFv7K02SQeS2J55XwnxneKYbcZbL7tTaqkoy+MxnQRj5bBe+nAxprKQo0riWJGYnJdpOUpKhp3IZuSxpqmQaew/b0W0MH3Yyh/+OSheFNEduLH24SRejl9vithguutO5rjTd+FQ213VjWxKG7k8+bxrGIZ4ycvuTZIhYxIJwu2Fh4MbKeyJrZiMsyWAbcXLM/soP3jbwgm4+V9sJ+iW0odibCNLYc71cY7deMIw6wQGGvnUXeNstGDTJugM/DGjtWDfxgMGI2sUjPe5HBiU6BY59tP2UebiOws2+XAclGC5aXp108AFXXZACHw8CJfVZEfgu9O/3P4bbHiwEAgAA"
+                    },
+                    {
+                      "name": "after: click the \"Faint\" Button",
+                      "contentType": "image/jpeg",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-with-opacity-0-01\\attachments\\after-click-the-Faint-Button-2e6ae6df849200c26dd2ac5b1f895270a86b6473.jpg"
+                    },
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-with-opacity-0-01\\test-failed-1.png"
+                    },
+                    {
+                      "name": "diagnosis: complete copy",
+                      "contentType": "text/html",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-with-opacity-0-01\\attachments\\diagnosis-complete-copy-184d297729a83077b078e7f6da94a3806d25b18e.html"
+                    },
+                    {
+                      "name": "diagnosis: composite",
+                      "contentType": "application/json",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-with-opacity-0-01\\attachments\\diagnosis-composite-795a1f3bf505bfa26fd00756166424e4e5b0f704.json"
+                    },
+                    {
+                      "name": "diagnosis: viewer",
+                      "contentType": "text/html",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-with-opacity-0-01\\attachments\\diagnosis-viewer-4ec76f466f06d1de54a2965c94ed886dc259db68.html"
+                    },
+                    {
+                      "name": "watch.ndjson",
+                      "contentType": "application/x-ndjson",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-with-opacity-0-01\\attachments\\watch-ndjson-c18962da98008d1c783c9f82d89c0c2c19f78077.ndjson"
+                    },
+                    {
+                      "name": "diagnosis.md",
+                      "contentType": "text/markdown",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-with-opacity-0-01\\attachments\\diagnosis-md-93939bb37eb1b6622f57526f398fc09fc0423b88.md"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-with-opacity-0-01\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-element-with-opacity-0-01\\trace.zip"
+                    }
+                  ]
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "31ed75df12d1bb73afe0-99abeae664be104766c3",
+          "file": "explain.spec.ts",
+          "line": 60,
+          "column": 1
+        },
+        {
+          "title": "typo in a name",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 180000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 3,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 3116,
+                  "error": {
+                    "message": "TimeoutError: locator.click: Timeout 1500ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^\\s*Savee\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Savee\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Savee\",\"exact\":true,\"letters\":false,\"cs\":true},\"self\":true}')).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"css\",\"v\":\"*\"},\"self\":true}').first()\u001b[22m\n\nDid you mean \"Save\"? Nothing on the page is named \"Savee\".",
+                    "stack": "TimeoutError: locator.click: Timeout 1500ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^\\s*Savee\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Savee\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Savee\",\"exact\":true,\"letters\":false,\"cs\":true},\"self\":true}')).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"css\",\"v\":\"*\"},\"self\":true}').first()\u001b[22m\n\nDid you mean \"Save\"? Nothing on the page is named \"Savee\".\n"
+                  },
+                  "errors": [
+                    {
+                      "message": "TimeoutError: locator.click: Timeout 1500ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^\\s*Savee\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Savee\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Savee\",\"exact\":true,\"letters\":false,\"cs\":true},\"self\":true}')).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"css\",\"v\":\"*\"},\"self\":true}').first()\u001b[22m\n\nDid you mean \"Save\"? Nothing on the page is named \"Savee\".\n"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "steps": [
+                    {
+                      "title": "click the \"Savee\" Button",
+                      "duration": 2796,
+                      "error": {
+                        "message": "TimeoutError: locator.click: Timeout 1500ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^\\s*Savee\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Savee\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Savee\",\"exact\":true,\"letters\":false,\"cs\":true},\"self\":true}')).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"css\",\"v\":\"*\"},\"self\":true}').first()\u001b[22m\n\nDid you mean \"Save\"? Nothing on the page is named \"Savee\".",
+                        "stack": "TimeoutError: locator.click: Timeout 1500ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^\\s*Savee\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Savee\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Savee\",\"exact\":true,\"letters\":false,\"cs\":true},\"self\":true}')).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"css\",\"v\":\"*\"},\"self\":true}').first()\u001b[22m\n\nDid you mean \"Save\"? Nothing on the page is named \"Savee\".\n"
+                      }
+                    }
+                  ],
+                  "startTime": "2026-12-06T17:16:58.928Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "frozen: click the \"Savee\" Button",
+                      "contentType": "application/gzip",
+                      "body": "H4sIAAAAAAAACm1Qy26DMBD8lWROjeSUh1BCLeAnegw52GBiq4ARLEkpyr9XhjTtoRfvrnd2dnZmaGpqcCTb0hY0dWrjPrLEvZtSkNh3cl/19ku1aQ4h7Uhc1qL9yPFsd+Ki9kPR27pOc/jMZ0EY++wY/iY5skQrUWZJo0hsCi36QVGaY6RqH7suGapVlniPONC0lI+4htPPRm3KUrVn3lp6cUp3SyZtOe3mqxmMNLWhia+wrWk625No6f7k81YxbuJ5hrSfaY6YxSwIDxELAydLjkS2/QcTHV4fmHdxVYm3ArPEc5xugbMRDMs94ADD2Dun/3gIBkOqGcBPM3q74FYeMLSicbVjx/3MoMWgwRFE8lAdq7fIP/jHqCrAcDXq5i4En3EzJWnwxXdoZS6awI+hf79/A8qkqBXrAQAA"
+                    },
+                    {
+                      "name": "after: click the \"Savee\" Button",
+                      "contentType": "image/jpeg",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-typo-in-a-name\\attachments\\after-click-the-Savee-Button-80a09a859f598f00f4049b68457e566f902636b7.jpg"
+                    },
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-typo-in-a-name\\test-failed-1.png"
+                    },
+                    {
+                      "name": "diagnosis: complete copy",
+                      "contentType": "text/html",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-typo-in-a-name\\attachments\\diagnosis-complete-copy-a84c90c5cdadcf8a85db35800280c5d771b0a954.html"
+                    },
+                    {
+                      "name": "diagnosis: composite",
+                      "contentType": "application/json",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-typo-in-a-name\\attachments\\diagnosis-composite-f08e9364f9b1bc969389ef4dddf9810904b0e369.json"
+                    },
+                    {
+                      "name": "diagnosis: viewer",
+                      "contentType": "text/html",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-typo-in-a-name\\attachments\\diagnosis-viewer-56c91367f9d58226116d596e5d143631df0f8e73.html"
+                    },
+                    {
+                      "name": "watch.ndjson",
+                      "contentType": "application/x-ndjson",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-typo-in-a-name\\attachments\\watch-ndjson-b98445dc38e1ea3446e99c5446b20d127c354f04.ndjson"
+                    },
+                    {
+                      "name": "diagnosis.md",
+                      "contentType": "text/markdown",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-typo-in-a-name\\attachments\\diagnosis-md-037f65a3b851677f6187a58f807567a2ca58a1b4.md"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-typo-in-a-name\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-typo-in-a-name\\trace.zip"
+                    }
+                  ]
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "31ed75df12d1bb73afe0-04217621d1d8946faad4",
+          "file": "explain.spec.ts",
+          "line": 68,
+          "column": 1
+        },
+        {
+          "title": "cross-origin iframe with a typed value and a password",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 180000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 4,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 3655,
+                  "error": {
+                    "message": "TimeoutError: locator.click: Timeout 1500ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^\\s*Not\\s+there\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Not there\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Not there\",\"exact\":true,\"letters\":false,\"cs\":true},\"self\":true}')).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"css\",\"v\":\"*\"},\"self\":true}').first()\u001b[22m\n",
+                    "stack": "TimeoutError: locator.click: Timeout 1500ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^\\s*Not\\s+there\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Not there\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Not there\",\"exact\":true,\"letters\":false,\"cs\":true},\"self\":true}')).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"css\",\"v\":\"*\"},\"self\":true}').first()\u001b[22m\n\n"
+                  },
+                  "errors": [
+                    {
+                      "message": "TimeoutError: locator.click: Timeout 1500ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^\\s*Not\\s+there\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Not there\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Not there\",\"exact\":true,\"letters\":false,\"cs\":true},\"self\":true}')).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"css\",\"v\":\"*\"},\"self\":true}').first()\u001b[22m\n\n"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "steps": [
+                    {
+                      "title": "click the \"Not there\" Button",
+                      "duration": 3196,
+                      "error": {
+                        "message": "TimeoutError: locator.click: Timeout 1500ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^\\s*Not\\s+there\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Not there\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Not there\",\"exact\":true,\"letters\":false,\"cs\":true},\"self\":true}')).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"css\",\"v\":\"*\"},\"self\":true}').first()\u001b[22m\n",
+                        "stack": "TimeoutError: locator.click: Timeout 1500ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^\\s*Not\\s+there\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Not there\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Not there\",\"exact\":true,\"letters\":false,\"cs\":true},\"self\":true}')).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"css\",\"v\":\"*\"},\"self\":true}').first()\u001b[22m\n\n"
+                      }
+                    }
+                  ],
+                  "startTime": "2026-12-06T17:17:03.068Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "frozen: click the \"Not there\" Button",
+                      "contentType": "application/gzip",
+                      "body": "H4sIAAAAAAAACn1T226jMBD9FXeetpITYodbESDtU99Wfa/7YIMJlgAjGJpmo0j7Lftp+yUrQ5p0e1kJecb4jOfM+MwRamwbSCC9KW2Bh14T9yNP3UpKiXLVq1U12J+6ywTUiH3ieY0tZFPbEZPgLgiZJ+AC7eVOr8ZisE2TCdjQDWU83tCIXx0BeVprWeZpq1GSopbDqDETMGG1it0pGmx0/iAH3WHqLbt0xIMz3tku5vE1b23KUndPSWfxm+N+O3vKlofb47MZjTKNwUOywG5M29sBZYeny33eQslFXIpR9iUTENOYMh76lIUz90Yq3XzAMD+mnN2tOWWRgPyHbDVJTddPSEyZCehkqwUQZ667OXcmQAB5ls3k3O+lJLYjWGvievmmtUumYONS+BFlUUQ5c4S8mVEuuk+p8S2bI2LKfb7eLvQe5Dju7VD+Q3HUxaDxSvKyd7rIBPTnIAFETmgL2/aNRndSTIN7q9UbxCel/fn1+933oTp+F66DL8sz7e6C38sxE2Cq4dzJoXAM1UqOo8ZEcRn5PmfKD+IwDGW11WFQyGLddzsBZG9KrDMB240vgNTa7GonQBb4AlwiNSHa7h23KA7O3LbbdbyQu7ept4Dz1HPacUJyAwQUZt1CAouOgcI0uEn7YoaAgkHdjpA8HmGwc+RcONBZLZCA0xSc6OUY9Qsq+/I14F3866P/947PQEuFV8y9hdMThVqONSQQBL6KQsWqSPmVqgKg8Gz03k0YJEeYew3JPP2wtBqSiG9Op7+zk34sfQQAAA=="
+                    },
+                    {
+                      "name": "after: click the \"Not there\" Button",
+                      "contentType": "image/jpeg",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-cross-origin-ifram-1d4ac--typed-value-and-a-password\\attachments\\after-click-the-Not-there-Button-d0ddf744f48f5c5d8436aa70656bf9a0da348cfd.jpg"
+                    },
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-cross-origin-ifram-1d4ac--typed-value-and-a-password\\test-failed-1.png"
+                    },
+                    {
+                      "name": "diagnosis: complete copy",
+                      "contentType": "text/html",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-cross-origin-ifram-1d4ac--typed-value-and-a-password\\attachments\\diagnosis-complete-copy-07b33e84477c5f76b217608b6f765d27322f817b.html"
+                    },
+                    {
+                      "name": "diagnosis: composite",
+                      "contentType": "application/json",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-cross-origin-ifram-1d4ac--typed-value-and-a-password\\attachments\\diagnosis-composite-82085b70e9e546fc960be9b8bb79ee4e9e13acc8.json"
+                    },
+                    {
+                      "name": "diagnosis: viewer",
+                      "contentType": "text/html",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-cross-origin-ifram-1d4ac--typed-value-and-a-password\\attachments\\diagnosis-viewer-d001e8775d1115b77cffb2e88c0e564f53a78ddb.html"
+                    },
+                    {
+                      "name": "needs investigation",
+                      "contentType": "application/json",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-cross-origin-ifram-1d4ac--typed-value-and-a-password\\attachments\\needs-investigation-c282ccfa4e8d2fdca04060d06b709131deacd7e6.json"
+                    },
+                    {
+                      "name": "watch.ndjson",
+                      "contentType": "application/x-ndjson",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-cross-origin-ifram-1d4ac--typed-value-and-a-password\\attachments\\watch-ndjson-a66ebe54942143e70e46fca1e333f84e249ae9ec.ndjson"
+                    },
+                    {
+                      "name": "diagnosis.md",
+                      "contentType": "text/markdown",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-cross-origin-ifram-1d4ac--typed-value-and-a-password\\attachments\\diagnosis-md-92c36404d2545d4a712c34924e699cf8feb2d11e.md"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-cross-origin-ifram-1d4ac--typed-value-and-a-password\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-cross-origin-ifram-1d4ac--typed-value-and-a-password\\trace.zip"
+                    }
+                  ]
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "31ed75df12d1bb73afe0-97ede0a4282c2dfba615",
+          "file": "explain.spec.ts",
+          "line": 74,
+          "column": 1
+        },
+        {
+          "title": "failureCopy off keeps nothing",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 180000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 5,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 2573,
+                  "error": {
+                    "message": "TimeoutError: locator.click: Timeout 800ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^\\s*Missing\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Missing\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Missing\",\"exact\":true,\"letters\":false,\"cs\":true},\"self\":true}')).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"css\",\"v\":\"*\"},\"self\":true}').first()\u001b[22m\n",
+                    "stack": "TimeoutError: locator.click: Timeout 800ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^\\s*Missing\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Missing\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Missing\",\"exact\":true,\"letters\":false,\"cs\":true},\"self\":true}')).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"css\",\"v\":\"*\"},\"self\":true}').first()\u001b[22m\n\n"
+                  },
+                  "errors": [
+                    {
+                      "message": "TimeoutError: locator.click: Timeout 800ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^\\s*Missing\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Missing\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Missing\",\"exact\":true,\"letters\":false,\"cs\":true},\"self\":true}')).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"css\",\"v\":\"*\"},\"self\":true}').first()\u001b[22m\n\n"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "steps": [
+                    {
+                      "title": "click the \"Missing\" Button",
+                      "duration": 2273,
+                      "error": {
+                        "message": "TimeoutError: locator.click: Timeout 800ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^\\s*Missing\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Missing\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Missing\",\"exact\":true,\"letters\":false,\"cs\":true},\"self\":true}')).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"css\",\"v\":\"*\"},\"self\":true}').first()\u001b[22m\n",
+                        "stack": "TimeoutError: locator.click: Timeout 800ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: /^\\s*Missing\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Missing\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Missing\",\"exact\":true,\"letters\":false,\"cs\":true},\"self\":true}')).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"css\",\"v\":\"*\"},\"self\":true}').first()\u001b[22m\n\n"
+                      }
+                    }
+                  ],
+                  "startTime": "2026-12-06T17:17:07.779Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "frozen: click the \"Missing\" Button",
+                      "contentType": "application/gzip",
+                      "body": "H4sIAAAAAAAACm1Qy26DMBD8lWROjeSUh1BCLeAnegw52GBiq4ARLEkpyr9XhjTtoRfvrnd2dnZmaGpqcCTb0hY0dWrjPrLEvZtSkNh3cl/19ku1aQ4h7Uhc1qL9yPFsd+Ki9kPR27pOc/jMZ0EY++wY/iY5skQrUWZJo0hsCi36QVGaY6RqH7suGapVlniPONC0lI+4htPPRm3KUrVn3lp6cUp3SyZtOe3mqxmMNLWhia+wrWk625No6f7k81YxbuJ5hrSfaY6YxSwIDxELAydLjkS2/QcTHV4fmHdxVYm3ArPEc5xugbMRDMs94ADD2Dun/3gIBkOqGcBPM3q74FYeMLSicbVjx/3MoMWgwRFE8lAdq7fIP/jHqCrAcDXq5i4En3EzJWnwxXdoZS6awI+hf79/A8qkqBXrAQAA"
+                    },
+                    {
+                      "name": "after: click the \"Missing\" Button",
+                      "contentType": "image/jpeg",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-failureCopy-off-keeps-nothing\\attachments\\after-click-the-Missing-Button-c79099e177678e7a039c2e6ef80e0921b35f7253.jpg"
+                    },
+                    {
+                      "name": "screenshot",
+                      "contentType": "image/png",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-failureCopy-off-keeps-nothing\\test-failed-1.png"
+                    },
+                    {
+                      "name": "needs investigation",
+                      "contentType": "application/json",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-failureCopy-off-keeps-nothing\\attachments\\needs-investigation-1c555fbc9932a1d000b30b20acee5cb302219bd6.json"
+                    },
+                    {
+                      "name": "watch.ndjson",
+                      "contentType": "application/x-ndjson",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-failureCopy-off-keeps-nothing\\attachments\\watch-ndjson-77d6f8c85f847b9e3c105d003cc6edd93de9bb60.ndjson"
+                    },
+                    {
+                      "name": "diagnosis.md",
+                      "contentType": "text/markdown",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-failureCopy-off-keeps-nothing\\attachments\\diagnosis-md-8da374dc43e0a358428452c26bbf95d106a030c0.md"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-failureCopy-off-keeps-nothing\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\pb\\gcc\\scratch\\proj\\test-results\\explain-failureCopy-off-keeps-nothing\\trace.zip"
+                    }
+                  ]
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "31ed75df12d1bb73afe0-46c802bb8bd559ee110f",
+          "file": "explain.spec.ts",
+          "line": 89,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-06T17:16:48.515Z",
+    "duration": 22179.676,
+    "expected": 0,
+    "skipped": 0,
+    "unexpected": 6,
+    "flaky": 0
+  }
+}

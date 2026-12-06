@@ -1,0 +1,505 @@
+{
+  "stage": {
+    "w": 1501,
+    "h": 900
+  },
+  "boxCount": 43,
+  "negative": [],
+  "boxes": [
+    {
+      "ref": "n0",
+      "role": "window",
+      "name": "Untitled - Notepad",
+      "level": "visible",
+      "states": [],
+      "x": 0,
+      "y": 0,
+      "w": 1501,
+      "h": 900
+    },
+    {
+      "ref": "n1",
+      "role": "group",
+      "name": "",
+      "level": "visible",
+      "states": [],
+      "x": 8,
+      "y": 93,
+      "w": 1485,
+      "h": 759
+    },
+    {
+      "ref": "n2",
+      "role": "textbox",
+      "name": "Text editor",
+      "level": "visible",
+      "states": [],
+      "x": 8,
+      "y": 93,
+      "w": 1485,
+      "h": 759
+    },
+    {
+      "ref": "n3",
+      "role": "group",
+      "name": "",
+      "level": "visible",
+      "states": [],
+      "x": 58,
+      "y": 12,
+      "w": 359,
+      "h": 40
+    },
+    {
+      "ref": "n4",
+      "role": "group",
+      "name": "",
+      "level": "visible",
+      "states": [],
+      "x": 58,
+      "y": 12,
+      "w": 359,
+      "h": 40
+    },
+    {
+      "ref": "n5",
+      "role": "tablist",
+      "name": "",
+      "level": "visible",
+      "states": [],
+      "x": 58,
+      "y": 12,
+      "w": 359,
+      "h": 40
+    },
+    {
+      "ref": "n6",
+      "role": "listbox",
+      "name": "System",
+      "level": "visible",
+      "states": [],
+      "x": 60,
+      "y": 12,
+      "w": 310,
+      "h": 40
+    },
+    {
+      "ref": "n7",
+      "role": "tab",
+      "name": "Untitled. Unmodified.",
+      "level": "visible",
+      "states": [
+        "selected"
+      ],
+      "x": 63,
+      "y": 12,
+      "w": 307,
+      "h": 40
+    },
+    {
+      "ref": "n8",
+      "role": "text",
+      "name": "Untitled",
+      "level": "visible",
+      "states": [],
+      "x": 79,
+      "y": 22,
+      "w": 56,
+      "h": 19
+    },
+    {
+      "ref": "n9",
+      "role": "button",
+      "name": "Close Tab",
+      "level": "visible",
+      "states": [],
+      "x": 319,
+      "y": 17,
+      "w": 40,
+      "h": 30
+    },
+    {
+      "ref": "n10",
+      "role": "button",
+      "name": "Add New Tab",
+      "level": "visible",
+      "states": [],
+      "x": 374,
+      "y": 19,
+      "w": 40,
+      "h": 30
+    },
+    {
+      "ref": "n11",
+      "role": "group",
+      "name": "",
+      "level": "visible",
+      "states": [],
+      "x": 8,
+      "y": 52,
+      "w": 1485,
+      "h": 41
+    },
+    {
+      "ref": "n12",
+      "role": "group",
+      "name": "",
+      "level": "visible",
+      "states": [],
+      "x": 8,
+      "y": 52,
+      "w": 1485,
+      "h": 41
+    },
+    {
+      "ref": "n13",
+      "role": "menubar",
+      "name": "",
+      "level": "visible",
+      "states": [],
+      "x": 8,
+      "y": 52,
+      "w": 199,
+      "h": 40
+    },
+    {
+      "ref": "n14",
+      "role": "menuitem",
+      "name": "File",
+      "level": "visible",
+      "states": [
+        "collapsed"
+      ],
+      "x": 13,
+      "y": 52,
+      "w": 52,
+      "h": 40
+    },
+    {
+      "ref": "n15",
+      "role": "menuitem",
+      "name": "Edit",
+      "level": "visible",
+      "states": [
+        "collapsed"
+      ],
+      "x": 75,
+      "y": 52,
+      "w": 55,
+      "h": 40
+    },
+    {
+      "ref": "n16",
+      "role": "menuitem",
+      "name": "View",
+      "level": "visible",
+      "states": [
+        "collapsed"
+      ],
+      "x": 140,
+      "y": 52,
+      "w": 62,
+      "h": 40
+    },
+    {
+      "ref": "n17",
+      "role": "button",
+      "name": "Headings",
+      "level": "visible",
+      "states": [
+        "collapsed"
+      ],
+      "x": 544,
+      "y": 52,
+      "w": 71,
+      "h": 40
+    },
+    {
+      "ref": "n18",
+      "role": "button",
+      "name": "Lists",
+      "level": "visible",
+      "states": [
+        "collapsed"
+      ],
+      "x": 615,
+      "y": 52,
+      "w": 71,
+      "h": 40
+    },
+    {
+      "ref": "n19",
+      "role": "button",
+      "name": "Bold (Ctrl+B)",
+      "level": "visible",
+      "states": [],
+      "x": 686,
+      "y": 52,
+      "w": 40,
+      "h": 40
+    },
+    {
+      "ref": "n20",
+      "role": "button",
+      "name": "Italic (Ctrl+I)",
+      "level": "visible",
+      "states": [],
+      "x": 726,
+      "y": 52,
+      "w": 40,
+      "h": 40
+    },
+    {
+      "ref": "n21",
+      "role": "button",
+      "name": "Strikethrough (Ctrl+Shift+X)",
+      "level": "visible",
+      "states": [],
+      "x": 766,
+      "y": 52,
+      "w": 40,
+      "h": 40
+    },
+    {
+      "ref": "n22",
+      "role": "button",
+      "name": "Link (Ctrl+K)",
+      "level": "visible",
+      "states": [],
+      "x": 806,
+      "y": 52,
+      "w": 40,
+      "h": 40
+    },
+    {
+      "ref": "n23",
+      "role": "button",
+      "name": "Table",
+      "level": "visible",
+      "states": [
+        "collapsed"
+      ],
+      "x": 846,
+      "y": 52,
+      "w": 70,
+      "h": 40
+    },
+    {
+      "ref": "n24",
+      "role": "button",
+      "name": "Clear formatting (Ctrl+Space)",
+      "level": "visible",
+      "states": [],
+      "x": 916,
+      "y": 52,
+      "w": 40,
+      "h": 40
+    },
+    {
+      "ref": "n25",
+      "role": "button",
+      "name": "Writing tools",
+      "level": "visible",
+      "states": [
+        "collapsed"
+      ],
+      "x": 1283,
+      "y": 52,
+      "w": 71,
+      "h": 40
+    },
+    {
+      "ref": "n26",
+      "role": "button",
+      "name": "What's new",
+      "level": "visible",
+      "states": [],
+      "x": 1359,
+      "y": 53,
+      "w": 38,
+      "h": 38
+    },
+    {
+      "ref": "n27",
+      "role": "button",
+      "name": "User avatar",
+      "level": "visible",
+      "states": [],
+      "x": 1402,
+      "y": 52,
+      "w": 38,
+      "h": 40
+    },
+    {
+      "ref": "n28",
+      "role": "button",
+      "name": "Settings",
+      "level": "visible",
+      "states": [],
+      "x": 1445,
+      "y": 52,
+      "w": 38,
+      "h": 40
+    },
+    {
+      "ref": "n32",
+      "role": "group",
+      "name": "",
+      "level": "visible",
+      "states": [
+        "disabled"
+      ],
+      "x": 8,
+      "y": 852,
+      "w": 1485,
+      "h": 40
+    },
+    {
+      "ref": "n33",
+      "role": "group",
+      "name": "",
+      "level": "visible",
+      "states": [
+        "disabled"
+      ],
+      "x": 8,
+      "y": 852,
+      "w": 1485,
+      "h": 40
+    },
+    {
+      "ref": "n34",
+      "role": "text",
+      "name": "Line 1, Column 1",
+      "level": "visible",
+      "states": [],
+      "x": 28,
+      "y": 862,
+      "w": 74,
+      "h": 20
+    },
+    {
+      "ref": "n35",
+      "role": "text",
+      "name": "0 characters",
+      "level": "visible",
+      "states": [],
+      "x": 139,
+      "y": 862,
+      "w": 82,
+      "h": 20
+    },
+    {
+      "ref": "n36",
+      "role": "text",
+      "name": "Plain text",
+      "level": "visible",
+      "states": [],
+      "x": 392,
+      "y": 852,
+      "w": 78,
+      "h": 40
+    },
+    {
+      "ref": "n37",
+      "role": "text",
+      "name": "Zoom",
+      "level": "visible",
+      "states": [],
+      "x": 1029,
+      "y": 862,
+      "w": 39,
+      "h": 20
+    },
+    {
+      "ref": "n38",
+      "role": "text",
+      "name": "Windows (CRLF)",
+      "level": "visible",
+      "states": [],
+      "x": 1114,
+      "y": 862,
+      "w": 114,
+      "h": 20
+    },
+    {
+      "ref": "n39",
+      "role": "text",
+      "name": "UTF-8",
+      "level": "visible",
+      "states": [],
+      "x": 1324,
+      "y": 862,
+      "w": 45,
+      "h": 20
+    },
+    {
+      "ref": "n40",
+      "role": "banner",
+      "name": "Untitled - Notepad",
+      "level": "visible",
+      "states": [],
+      "x": 9,
+      "y": 9,
+      "w": 1483,
+      "h": 29
+    },
+    {
+      "ref": "n41",
+      "role": "menubar",
+      "name": "System Menu Bar",
+      "level": "visible",
+      "states": [],
+      "x": 9,
+      "y": 9,
+      "w": 28,
+      "h": 28
+    },
+    {
+      "ref": "n42",
+      "role": "menuitem",
+      "name": "System",
+      "level": "visible",
+      "states": [
+        "collapsed"
+      ],
+      "x": 9,
+      "y": 9,
+      "w": 28,
+      "h": 28
+    },
+    {
+      "ref": "n43",
+      "role": "button",
+      "name": "Minimize",
+      "level": "visible",
+      "states": [],
+      "x": 1315,
+      "y": 1,
+      "w": 60,
+      "h": 37
+    },
+    {
+      "ref": "n44",
+      "role": "button",
+      "name": "Maximize",
+      "level": "visible",
+      "states": [],
+      "x": 1375,
+      "y": 1,
+      "w": 59,
+      "h": 37
+    },
+    {
+      "ref": "n45",
+      "role": "button",
+      "name": "Close",
+      "level": "visible",
+      "states": [],
+      "x": 1434,
+      "y": 1,
+      "w": 60,
+      "h": 37
+    }
+  ]
+}

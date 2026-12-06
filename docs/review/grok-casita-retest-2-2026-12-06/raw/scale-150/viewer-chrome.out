@@ -1,0 +1,184 @@
+CHROME_PIDS=12604,19024,56184,47784,4152,37664,71636,31004
+title=Notepad: the window at the failure boxes=43 negative=0 dpr=1.5 image=1803x1008 stage=x
+PANEL
+n14  menuitem "File"
+level: visible
+states: collapsed
+MEASURE
+{
+  "scale": {
+    "sx": 1,
+    "sy": 1,
+    "image": [
+      1803,
+      1008
+    ],
+    "stage": [
+      1803,
+      1008
+    ]
+  },
+  "paper": {
+    "x": 10,
+    "y": 112,
+    "w": 1784,
+    "h": 834,
+    "samples": 347647
+  },
+  "controls": [
+    {
+      "ref": "n2",
+      "role": "textbox",
+      "name": "Text editor",
+      "x": 9,
+      "y": 112,
+      "w": 1785,
+      "h": 839,
+      "ink": {
+        "count": 3045,
+        "css": {
+          "x": 5,
+          "y": 136,
+          "w": 1747,
+          "h": 817
+        },
+        "outside": {
+          "left": 4,
+          "top": 0,
+          "right": 0,
+          "bottom": 2
+        },
+        "centerDx": -23,
+        "centerDy": 13
+      }
+    },
+    {
+      "ref": "n14",
+      "role": "menuitem",
+      "name": "File",
+      "x": 15,
+      "y": 62,
+      "w": 62,
+      "h": 48,
+      "ink": {
+        "count": 17,
+        "css": {
+          "x": 36,
+          "y": 48,
+          "w": 17,
+          "h": 1
+        },
+        "outside": {
+          "left": 0,
+          "top": 14,
+          "right": 0,
+          "bottom": 0
+        },
+        "centerDx": -1.5,
+        "centerDy": -37.5
+      }
+    },
+    {
+      "ref": "n15",
+      "role": "menuitem",
+      "name": "Edit",
+      "x": 89,
+      "y": 62,
+      "w": 66,
+      "h": 48,
+      "ink": {
+        "count": 0
+      }
+    },
+    {
+      "ref": "n16",
+      "role": "menuitem",
+      "name": "View",
+      "x": 167,
+      "y": 62,
+      "w": 75,
+      "h": 48,
+      "ink": {
+        "count": 0
+      }
+    },
+    {
+      "ref": "n43",
+      "role": "button",
+      "name": "Minimize",
+      "x": 1583,
+      "y": 1,
+      "w": 71,
+      "h": 44,
+      "ink": {
+        "count": 15,
+        "css": {
+          "x": 1612,
+          "y": 22,
+          "w": 15,
+          "h": 1
+        },
+        "outside": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "centerDx": 1,
+        "centerDy": -0.5
+      }
+    },
+    {
+      "ref": "n44",
+      "role": "button",
+      "name": "Maximize",
+      "x": 1654,
+      "y": 1,
+      "w": 70,
+      "h": 44,
+      "ink": {
+        "count": 56,
+        "css": {
+          "x": 1681,
+          "y": 15,
+          "w": 15,
+          "h": 15
+        },
+        "outside": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "centerDx": -0.5,
+        "centerDy": -0.5
+      }
+    },
+    {
+      "ref": "n45",
+      "role": "button",
+      "name": "Close",
+      "x": 1724,
+      "y": 1,
+      "w": 71,
+      "h": 44,
+      "ink": {
+        "count": 33,
+        "css": {
+          "x": 1752,
+          "y": 15,
+          "w": 15,
+          "h": 15
+        },
+        "outside": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "centerDx": 0,
+        "centerDy": -0.5
+      }
+    }
+  ]
+}

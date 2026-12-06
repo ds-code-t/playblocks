@@ -1,0 +1,33 @@
+size=1803x1008
+band y=0-1 darkSamples=344 chromaSamples=0
+band y=15-16 darkSamples=20 chromaSamples=0
+band y=22-22 darkSamples=12 chromaSamples=0
+band y=26-26 darkSamples=10 chromaSamples=4
+band y=28-29 darkSamples=24 chromaSamples=18
+band y=48-49 darkSamples=18 chromaSamples=18
+band y=894-953 darkSamples=3644 chromaSamples=5013
+band y=957-1007 darkSamples=43347 chromaSamples=0
+editor box=9,112,1785x839 minLuma=1.0 at=952,906 maxLuma=255.0 under140=7201 under200=14884 n=1497615
+File box=15,62,62x48 minLuma=217.1 at=15,62 maxLuma=217.3 under140=0 under200=0 n=2976
+Edit box=89,62,66x48 minLuma=216.6 at=135,63 maxLuma=217.4 under140=0 under200=0 n=3168
+View box=167,62,75x48 minLuma=216.5 at=170,62 maxLuma=217.3 under140=0 under200=0 n=3600
+Headings box=656,62,84x48 minLuma=216.3 at=735,70 maxLuma=216.8 under140=0 under200=0 n=4032
+Bold box=824,62,48x48 minLuma=216.3 at=836,87 maxLuma=217.1 under140=0 under200=0 n=2304
+Italic box=872,62,48x48 minLuma=216.3 at=876,95 maxLuma=217.1 under140=0 under200=0 n=2304
+UntitledText box=94,26,67x23 minLuma=216.6 at=143,35 maxLuma=217.4 under140=0 under200=0 n=1541
+CloseTab box=383,20,48x36 minLuma=216.5 at=383,20 maxLuma=216.7 under140=0 under200=0 n=1728
+AddTab box=449,23,48x30 minLuma=216.0 at=464,31 maxLuma=216.9 under140=0 under200=0 n=1440
+System box=11,11,33x33 minLuma=91.8 at=38,26 maxLuma=217.1 under140=40 under200=139 n=1089
+Line1 box=33,963,88x24 minLuma=0.0 at=33,963 maxLuma=0.0 under140=2112 under200=2112 n=2112
+Chars box=167,963,98x24 minLuma=0.0 at=167,963 maxLuma=0.0 under140=2352 under200=2352 n=2352
+Plain box=470,951,93x48 minLuma=0.0 at=470,960 maxLuma=243.4 under140=3627 under200=3627 n=4464
+Zoom box=1238,963,47x24 minLuma=0.0 at=1238,963 maxLuma=0.0 under140=1128 under200=1128 n=1128
+CRLF box=1340,963,136x24 minLuma=0.0 at=1340,963 maxLuma=0.0 under140=3264 under200=3264 n=3264
+UTF8 box=1592,963,54x24 minLuma=0.0 at=1592,963 maxLuma=0.0 under140=1296 under200=1296 n=1296
+Minimize box=1583,1,71x44 minLuma=0.0 at=1612,22 maxLuma=217.2 under140=86 under200=86 n=3124
+Maximize box=1654,1,70x44 minLuma=0.0 at=1683,15 maxLuma=217.2 under140=170 under200=174 n=3080
+Close box=1724,1,71x44 minLuma=6.6 at=1753,16 maxLuma=238.0 under140=127 under200=199 n=3124
+menuBand box=0,40,400x70 minLuma=87.6 at=38,48 maxLuma=234.0 under140=59 under200=285 n=28000
+statusBand box=0,930,1803x78 minLuma=0.0 at=1770,957 maxLuma=255.0 under140=89566 under200=91397 n=140634
+menuScan x=0-260 y=40-115 under140=59 minLuma=87.6
+

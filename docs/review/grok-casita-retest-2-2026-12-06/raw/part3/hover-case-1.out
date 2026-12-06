@@ -1,0 +1,52 @@
+(node:83812) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:69776) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 2 tests using 1 worker
+
+(node:41268) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x  1 tests\hover-case.spec.ts:4:1 › hover Text Editor in double quotes (12.2s)
+(node:38560) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 2 tests\hover-case.spec.ts:13:1 › hover Text Editor in single quotes (4.1s)
+
+
+  1) tests\hover-case.spec.ts:4:1 › hover Text Editor in double quotes › hover over the "Text Editor" Textbox 
+
+    PbError: nothing matches the "Text Editor" Textbox
+
+
+    attachment #1: app: Notepad (outline) (text/plain) ─────────────────────────────────────────────
+    n2 menuitem "File"
+    n3 menuitem "Edit"
+    n4 menuitem "View"
+    n5 button "Headings" [collapsed]
+    n6 button "Lists" [collapsed]
+    n7 button "Bold (Ctrl+B)"
+    n8 button "Italic (Ctrl+I)"
+    n9 button "Strikethrough (Ctrl+Shift+X)"
+    n10 button "Link (Ctrl+K)"
+    n11 button "Table" [collapsed]
+    n12 button "Clear formattin...
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: diagnosis: viewer (Notepad) (text/html) ─────────────────────────────────────────
+    test-results\hover-case-hover-Text-Editor-in-double-quotes\attachments\diagnosis-viewer-Notepad--cecff3ad8e768f528190e82c3441f44807b40536.html
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: needs investigation (application/json) ──────────────────────────────────────────
+    test-results\hover-case-hover-Text-Editor-in-double-quotes\attachments\needs-investigation-330cb5f7c73ced451fb044eb5956e20bcd654723.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: diagnosis.md (text/markdown) ────────────────────────────────────────────────────
+    test-results\hover-case-hover-Text-Editor-in-double-quotes\attachments\diagnosis-md-d271da199f937fd93929d0ccc87edd42bb4f27c9.md
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\hover-case-hover-Text-Editor-in-double-quotes\error-context.md
+
+  1 failed
+    tests\hover-case.spec.ts:4:1 › hover Text Editor in double quotes ──────────────────────────────
+  1 passed (18.6s)
+{"ok":false,"op":"test","ms":19357,"err":{"code":"E_ASSERT","msg":"1 failed, 1 passed: hover-case.spec.ts:4 hover Text Editor in double quotes: PbError: nothing matches the \"Text Editor\" Textbox; in \"hover over the \"Text Editor\" Textbox\"","retry":false,"fix":"full report: C:\\pb\\gcc\\scratch\\proj\\.playblocks\\last-run.json"}}

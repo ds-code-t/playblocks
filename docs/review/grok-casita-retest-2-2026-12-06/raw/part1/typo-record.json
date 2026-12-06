@@ -1,0 +1,141 @@
+{
+ "v": 1,
+ "id": "20261206-101648-65c9/typo-in-a-name-31ed75df-r0",
+ "launch": "20261206-101648-65c9",
+ "test": {
+  "id": "31ed75df12d1bb73afe0-04217621d1d8946faad4",
+  "title": "typo in a name",
+  "titlePath": [
+   "explain.spec.ts",
+   "typo in a name"
+  ],
+  "file": "tests/explain.spec.ts",
+  "line": 68,
+  "project": ""
+ },
+ "retry": 0,
+ "status": "failed",
+ "expected": "passed",
+ "ok": false,
+ "startedAt": "2026-12-06T17:16:58.928Z",
+ "ms": 3116,
+ "steps": [
+  {
+   "id": "tests/explain.spec.ts:71:50f285715106",
+   "file": "tests/explain.spec.ts",
+   "line": 71,
+   "hash": "50f285715106",
+   "path": "click the \"Savee\" Button",
+   "title": "click the \"Savee\" Button",
+   "cat": "test.step",
+   "start": 1796577419275,
+   "ms": 2796,
+   "ok": false,
+   "err": "TimeoutError: locator.click: Timeout 1500ms exceeded."
+  }
+ ],
+ "errors": [
+  {
+   "msg": "TimeoutError: locator.click: Timeout 1500ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: /^\\s*Savee\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Savee\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Savee\",\"exact\":true,\"letters\":false,\"cs\":true},\"self\":true}')).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"css\",\"v\":\"*\"},\"self\":true}').first()\n\nDid you mean \"Save\"? Nothing on the page is named \"Savee\".",
+   "scope": "universal"
+  }
+ ],
+ "entities": [],
+ "logs": [],
+ "events": [
+  {
+   "type": "network",
+   "proxy": "system (no proxy set)",
+   "certificates": "system (the machine's trusted certificates)",
+   "at": 1796577419096,
+   "step": ""
+  },
+  {
+   "type": "plan",
+   "sentence": "click the \"Savee\" Button",
+   "plan": [
+    {
+     "verb": "click",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "text": "Savee",
+      "category": "Button"
+     }
+    }
+   ],
+   "actor": "me",
+   "at": 1796577419277,
+   "step": "click the \"Savee\" Button"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796577419279,
+   "step": "click the \"Savee\" Button"
+  },
+  {
+   "type": "phrase",
+   "phrase": "click the \"Savee\" Button",
+   "status": "failed",
+   "ms": 2592,
+   "at": 1796577421871,
+   "step": "click the \"Savee\" Button"
+  }
+ ],
+ "attachments": [
+  {
+   "name": "frozen: click the \"Savee\" Button",
+   "file": "attachments/0-frozen-click-the-savee-button.gz",
+   "type": "application/gzip"
+  },
+  {
+   "name": "after: click the \"Savee\" Button",
+   "file": "attachments/1-after-click-the-Savee-Button-80a09a859f598f00f4049b68457e566f902636b7.jpg",
+   "type": "image/jpeg"
+  },
+  {
+   "name": "screenshot",
+   "file": "attachments/2-test-failed-1.png",
+   "type": "image/png"
+  },
+  {
+   "name": "diagnosis: complete copy",
+   "file": "attachments/3-diagnosis-complete-copy-a84c90c5cdadcf8a85db35800280c5d771b0a954.html",
+   "type": "text/html"
+  },
+  {
+   "name": "diagnosis: composite",
+   "file": "attachments/4-diagnosis-composite-f08e9364f9b1bc969389ef4dddf9810904b0e369.json",
+   "type": "application/json"
+  },
+  {
+   "name": "diagnosis: viewer",
+   "file": "attachments/5-diagnosis-viewer-56c91367f9d58226116d596e5d143631df0f8e73.html",
+   "type": "text/html"
+  },
+  {
+   "name": "watch.ndjson",
+   "file": "attachments/6-watch-ndjson-b98445dc38e1ea3446e99c5446b20d127c354f04.ndjson",
+   "type": "application/x-ndjson"
+  },
+  {
+   "name": "diagnosis.md",
+   "file": "attachments/7-diagnosis-md-037f65a3b851677f6187a58f807567a2ca58a1b4.md",
+   "type": "text/markdown"
+  },
+  {
+   "name": "error-context",
+   "file": "attachments/8-error-context.md",
+   "type": "text/markdown"
+  }
+ ],
+ "trace": "../../../test-results/explain-typo-in-a-name/trace.zip",
+ "tags": []
+}

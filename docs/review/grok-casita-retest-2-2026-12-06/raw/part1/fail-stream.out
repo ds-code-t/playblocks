@@ -1,0 +1,332 @@
+(node:29424) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:61108) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 6 tests using 1 worker
+
+(node:43048) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x  1 tests\explain.spec.ts:34:1 › element under a cover (2.6s)
+(node:65708) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x  2 tests\explain.spec.ts:42:1 › element in a closed tab (608ms)
+(node:2004) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x  3 tests\explain.spec.ts:60:1 › element with opacity 0.01 (2.8s)
+(node:31788) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x  4 tests\explain.spec.ts:68:1 › typo in a name (3.5s)
+(node:4144) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x  5 tests\explain.spec.ts:74:1 › cross-origin iframe with a typed value and a password (3.7s)
+(node:38988) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x  6 tests\explain.spec.ts:89:1 › failureCopy off keeps nothing (2.5s)
+
+
+  1) tests\explain.spec.ts:34:1 › element under a cover › click the "Covered" Button ───────────────
+
+    TimeoutError: locator.click: Timeout 2000ms exceeded.
+    The composite: n3 (button "Covered") is covered by n4 (div): a person would wait for it to go, or close it first
+    Call log:
+      - waiting for getByRole('button', { name: /^\s*Covered\s*$/u, includeHidden: false }).locator('pb={"op":"operand","o":{"k":"shown","v":"Covered","exact":false,"letters":false,"cs":true},"self":true}').or(getByRole('button', { includeHidden: false }).locator('pb={"op":"operand","o":{"k":"shown","v":"Covered","exact":true,"letters":false,"cs":true},"self":true}')).locator('pb={"op":"operand","o":{"k":"css","v":"*"},"self":true}').first()
+        - locator resolved to <button>Covered</button>
+      - attempting click action
+        2 × waiting for element to be visible, enabled and stable
+          - element is visible, enabled and stable
+          - scrolling into view if needed
+          - done scrolling
+          - <div></div> intercepts pointer events
+        - retrying click action
+        - waiting 20ms
+        2 × waiting for element to be visible, enabled and stable
+          - element is visible, enabled and stable
+          - scrolling into view if needed
+          - done scrolling
+          - <div></div> intercepts pointer events
+        - retrying click action
+          - waiting 100ms
+        4 × waiting for element to be visible, enabled and stable
+          - element is visible, enabled and stable
+          - scrolling into view if needed
+          - done scrolling
+          - <div></div> intercepts pointer events
+        - retrying click action
+          - waiting 500ms
+
+
+
+    attachment #2: after: click the "Covered" Button (image/jpeg) ──────────────────────────────────
+    test-results\explain-element-under-a-cover\attachments\after-click-the-Covered-Button-3e56ff79da58d8898cd4c015d4124996e0cd7f06.jpg
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\explain-element-under-a-cover\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: diagnosis: complete copy (text/html) ────────────────────────────────────────────
+    test-results\explain-element-under-a-cover\attachments\diagnosis-complete-copy-84c2a3b0e89fbefcb72f3b5aea0e22e8dcd4363c.html
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: diagnosis: composite (application/json) ─────────────────────────────────────────
+    test-results\explain-element-under-a-cover\attachments\diagnosis-composite-099bef457f7a849ec27d33314afbabd210a2e932.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #6: diagnosis: viewer (text/html) ───────────────────────────────────────────────────
+    test-results\explain-element-under-a-cover\attachments\diagnosis-viewer-a333c0fe38f50841a93df3f7eed5345d61ece6e4.html
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #7: needs investigation (application/json) ──────────────────────────────────────────
+    test-results\explain-element-under-a-cover\attachments\needs-investigation-0769c37d39a41bcd378b477ff9424786b16b6203.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #8: watch.ndjson (application/x-ndjson) ─────────────────────────────────────────────
+    test-results\explain-element-under-a-cover\attachments\watch-ndjson-3ec179fb154279580ffc0fcdd049e7e83e142fe2.ndjson
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #9: diagnosis.md (text/markdown) ────────────────────────────────────────────────────
+    test-results\explain-element-under-a-cover\attachments\diagnosis-md-d9cd240164e5ff0024388544ba6399a1a498a49c.md
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\explain-element-under-a-cover\error-context.md
+
+    attachment #11: trace (application/zip) ────────────────────────────────────────────────────────
+    test-results\explain-element-under-a-cover\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\explain-element-under-a-cover\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) tests\explain.spec.ts:42:1 › element in a closed tab › click the "Inside tab" Button, then ensure the "Inside tab" Button has text "nope" 
+
+    PbError: the element is not shown yet: a person would first click the "Two" Tab
+    Fix: say it in the test ("click the "Two" Tab"), or let steps do it: settings({ reveal: { select: true } })
+
+
+    attachment #2: after: click the "Inside tab" Button (image/jpeg) ───────────────────────────────
+    test-results\explain-element-in-a-closed-tab\attachments\after-click-the-Inside-tab-Button-ca942c8b7e206c7a8e1e43db22f386bde46ef64b.jpg
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\explain-element-in-a-closed-tab\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: diagnosis: complete copy (text/html) ────────────────────────────────────────────
+    test-results\explain-element-in-a-closed-tab\attachments\diagnosis-complete-copy-0d10d2bbb392d169c8973857465f66d0ceae028a.html
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: diagnosis: composite (application/json) ─────────────────────────────────────────
+    test-results\explain-element-in-a-closed-tab\attachments\diagnosis-composite-c990cf61e4ece6a4dd783c30ed5bfb14fa7177f9.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #6: diagnosis: viewer (text/html) ───────────────────────────────────────────────────
+    test-results\explain-element-in-a-closed-tab\attachments\diagnosis-viewer-dce7ccabbbaabd036c70cb9eb9a263f1a1330add.html
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #7: watch.ndjson (application/x-ndjson) ─────────────────────────────────────────────
+    test-results\explain-element-in-a-closed-tab\attachments\watch-ndjson-d542baacb113076e95154b1f2771b615238ca2ca.ndjson
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #8: diagnosis.md (text/markdown) ────────────────────────────────────────────────────
+    test-results\explain-element-in-a-closed-tab\attachments\diagnosis-md-230e053045f2a2ae81f4df646f6b8dd0a0077fff.md
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\explain-element-in-a-closed-tab\error-context.md
+
+    attachment #10: trace (application/zip) ────────────────────────────────────────────────────────
+    test-results\explain-element-in-a-closed-tab\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\explain-element-in-a-closed-tab\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) tests\explain.spec.ts:60:1 › element with opacity 0.01 › click the "Faint" Button, then ensure the "Faint" Button has text "nope" 
+
+    PbError: the "Faint" Button is transparent (opacity 0.01): a person cannot see it to click it
+    Fix: wait for it to fade in, or act in full mode if the test means the hidden element
+
+
+    attachment #2: after: click the "Faint" Button (image/jpeg) ────────────────────────────────────
+    test-results\explain-element-with-opacity-0-01\attachments\after-click-the-Faint-Button-2e6ae6df849200c26dd2ac5b1f895270a86b6473.jpg
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\explain-element-with-opacity-0-01\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: diagnosis: complete copy (text/html) ────────────────────────────────────────────
+    test-results\explain-element-with-opacity-0-01\attachments\diagnosis-complete-copy-184d297729a83077b078e7f6da94a3806d25b18e.html
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: diagnosis: composite (application/json) ─────────────────────────────────────────
+    test-results\explain-element-with-opacity-0-01\attachments\diagnosis-composite-795a1f3bf505bfa26fd00756166424e4e5b0f704.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #6: diagnosis: viewer (text/html) ───────────────────────────────────────────────────
+    test-results\explain-element-with-opacity-0-01\attachments\diagnosis-viewer-4ec76f466f06d1de54a2965c94ed886dc259db68.html
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #7: watch.ndjson (application/x-ndjson) ─────────────────────────────────────────────
+    test-results\explain-element-with-opacity-0-01\attachments\watch-ndjson-c18962da98008d1c783c9f82d89c0c2c19f78077.ndjson
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #8: diagnosis.md (text/markdown) ────────────────────────────────────────────────────
+    test-results\explain-element-with-opacity-0-01\attachments\diagnosis-md-93939bb37eb1b6622f57526f398fc09fc0423b88.md
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\explain-element-with-opacity-0-01\error-context.md
+
+    attachment #10: trace (application/zip) ────────────────────────────────────────────────────────
+    test-results\explain-element-with-opacity-0-01\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\explain-element-with-opacity-0-01\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) tests\explain.spec.ts:68:1 › typo in a name › click the "Savee" Button ────────────────────────
+
+    TimeoutError: locator.click: Timeout 1500ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: /^\s*Savee\s*$/u, includeHidden: false }).locator('pb={"op":"operand","o":{"k":"shown","v":"Savee","exact":false,"letters":false,"cs":true},"self":true}').or(getByRole('button', { includeHidden: false }).locator('pb={"op":"operand","o":{"k":"shown","v":"Savee","exact":true,"letters":false,"cs":true},"self":true}')).locator('pb={"op":"operand","o":{"k":"css","v":"*"},"self":true}').first()
+
+    Did you mean "Save"? Nothing on the page is named "Savee".
+
+
+    attachment #2: after: click the "Savee" Button (image/jpeg) ────────────────────────────────────
+    test-results\explain-typo-in-a-name\attachments\after-click-the-Savee-Button-80a09a859f598f00f4049b68457e566f902636b7.jpg
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\explain-typo-in-a-name\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: diagnosis: complete copy (text/html) ────────────────────────────────────────────
+    test-results\explain-typo-in-a-name\attachments\diagnosis-complete-copy-a84c90c5cdadcf8a85db35800280c5d771b0a954.html
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: diagnosis: composite (application/json) ─────────────────────────────────────────
+    test-results\explain-typo-in-a-name\attachments\diagnosis-composite-f08e9364f9b1bc969389ef4dddf9810904b0e369.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #6: diagnosis: viewer (text/html) ───────────────────────────────────────────────────
+    test-results\explain-typo-in-a-name\attachments\diagnosis-viewer-56c91367f9d58226116d596e5d143631df0f8e73.html
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #7: watch.ndjson (application/x-ndjson) ─────────────────────────────────────────────
+    test-results\explain-typo-in-a-name\attachments\watch-ndjson-b98445dc38e1ea3446e99c5446b20d127c354f04.ndjson
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #8: diagnosis.md (text/markdown) ────────────────────────────────────────────────────
+    test-results\explain-typo-in-a-name\attachments\diagnosis-md-037f65a3b851677f6187a58f807567a2ca58a1b4.md
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\explain-typo-in-a-name\error-context.md
+
+    attachment #10: trace (application/zip) ────────────────────────────────────────────────────────
+    test-results\explain-typo-in-a-name\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\explain-typo-in-a-name\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5) tests\explain.spec.ts:74:1 › cross-origin iframe with a typed value and a password › click the "Not there" Button 
+
+    TimeoutError: locator.click: Timeout 1500ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: /^\s*Not\s+there\s*$/u, includeHidden: false }).locator('pb={"op":"operand","o":{"k":"shown","v":"Not there","exact":false,"letters":false,"cs":true},"self":true}').or(getByRole('button', { includeHidden: false }).locator('pb={"op":"operand","o":{"k":"shown","v":"Not there","exact":true,"letters":false,"cs":true},"self":true}')).locator('pb={"op":"operand","o":{"k":"css","v":"*"},"self":true}').first()
+
+
+
+    attachment #2: after: click the "Not there" Button (image/jpeg) ────────────────────────────────
+    test-results\explain-cross-origin-ifram-1d4ac--typed-value-and-a-password\attachments\after-click-the-Not-there-Button-d0ddf744f48f5c5d8436aa70656bf9a0da348cfd.jpg
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\explain-cross-origin-ifram-1d4ac--typed-value-and-a-password\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: diagnosis: complete copy (text/html) ────────────────────────────────────────────
+    test-results\explain-cross-origin-ifram-1d4ac--typed-value-and-a-password\attachments\diagnosis-complete-copy-07b33e84477c5f76b217608b6f765d27322f817b.html
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: diagnosis: composite (application/json) ─────────────────────────────────────────
+    test-results\explain-cross-origin-ifram-1d4ac--typed-value-and-a-password\attachments\diagnosis-composite-82085b70e9e546fc960be9b8bb79ee4e9e13acc8.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #6: diagnosis: viewer (text/html) ───────────────────────────────────────────────────
+    test-results\explain-cross-origin-ifram-1d4ac--typed-value-and-a-password\attachments\diagnosis-viewer-d001e8775d1115b77cffb2e88c0e564f53a78ddb.html
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #7: needs investigation (application/json) ──────────────────────────────────────────
+    test-results\explain-cross-origin-ifram-1d4ac--typed-value-and-a-password\attachments\needs-investigation-c282ccfa4e8d2fdca04060d06b709131deacd7e6.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #8: watch.ndjson (application/x-ndjson) ─────────────────────────────────────────────
+    test-results\explain-cross-origin-ifram-1d4ac--typed-value-and-a-password\attachments\watch-ndjson-a66ebe54942143e70e46fca1e333f84e249ae9ec.ndjson
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #9: diagnosis.md (text/markdown) ────────────────────────────────────────────────────
+    test-results\explain-cross-origin-ifram-1d4ac--typed-value-and-a-password\attachments\diagnosis-md-92c36404d2545d4a712c34924e699cf8feb2d11e.md
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\explain-cross-origin-ifram-1d4ac--typed-value-and-a-password\error-context.md
+
+    attachment #11: trace (application/zip) ────────────────────────────────────────────────────────
+    test-results\explain-cross-origin-ifram-1d4ac--typed-value-and-a-password\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\explain-cross-origin-ifram-1d4ac--typed-value-and-a-password\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6) tests\explain.spec.ts:89:1 › failureCopy off keeps nothing › click the "Missing" Button ───────
+
+    TimeoutError: locator.click: Timeout 800ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: /^\s*Missing\s*$/u, includeHidden: false }).locator('pb={"op":"operand","o":{"k":"shown","v":"Missing","exact":false,"letters":false,"cs":true},"self":true}').or(getByRole('button', { includeHidden: false }).locator('pb={"op":"operand","o":{"k":"shown","v":"Missing","exact":true,"letters":false,"cs":true},"self":true}')).locator('pb={"op":"operand","o":{"k":"css","v":"*"},"self":true}').first()
+
+
+
+    attachment #2: after: click the "Missing" Button (image/jpeg) ──────────────────────────────────
+    test-results\explain-failureCopy-off-keeps-nothing\attachments\after-click-the-Missing-Button-c79099e177678e7a039c2e6ef80e0921b35f7253.jpg
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\explain-failureCopy-off-keeps-nothing\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: needs investigation (application/json) ──────────────────────────────────────────
+    test-results\explain-failureCopy-off-keeps-nothing\attachments\needs-investigation-1c555fbc9932a1d000b30b20acee5cb302219bd6.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: watch.ndjson (application/x-ndjson) ─────────────────────────────────────────────
+    test-results\explain-failureCopy-off-keeps-nothing\attachments\watch-ndjson-77d6f8c85f847b9e3c105d003cc6edd93de9bb60.ndjson
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #6: diagnosis.md (text/markdown) ────────────────────────────────────────────────────
+    test-results\explain-failureCopy-off-keeps-nothing\attachments\diagnosis-md-8da374dc43e0a358428452c26bbf95d106a030c0.md
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\explain-failureCopy-off-keeps-nothing\error-context.md
+
+    attachment #8: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\explain-failureCopy-off-keeps-nothing\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\explain-failureCopy-off-keeps-nothing\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6 failed
+    tests\explain.spec.ts:34:1 › element under a cover ─────────────────────────────────────────────
+    tests\explain.spec.ts:42:1 › element in a closed tab ───────────────────────────────────────────
+    tests\explain.spec.ts:60:1 › element with opacity 0.01 ─────────────────────────────────────────
+    tests\explain.spec.ts:68:1 › typo in a name ────────────────────────────────────────────────────
+    tests\explain.spec.ts:74:1 › cross-origin iframe with a typed value and a password ─────────────
+    tests\explain.spec.ts:89:1 › failureCopy off keeps nothing ─────────────────────────────────────
+{"ok":false,"op":"test","ms":22431,"err":{"code":"E_ASSERT","msg":"6 failed, 0 passed: explain.spec.ts:34 element under a cover: TimeoutError: locator.click: Timeout 2000ms exceeded.; in \"click the \"Covered\" Button\"; explain.spec.ts:42 element in a closed tab: PbError: the element is not shown yet: a person would first click the \"Two\" Tab; in \"click the \"Inside tab\" Button, then ensure the \"Inside tab\" Button has text \"nope\"\"; explain.spec.ts:60 element with opacity 0.01: PbError: the \"Faint\" Button is transparent (opacity 0.01): a person cannot see it to click it; in \"click the \"Faint\" Button, then ensure the \"Faint\" Button has text \"nope\"\"; explain.spec.ts:68 typo in a name: TimeoutError: locator.click: Timeout 1500ms exceeded.; Did you mean \"Save\"? Nothing on the page is named \"Savee\".; in \"click the \"Savee\" Button\"; explain.spec.ts:74 cross-origin iframe with a typed value and a password: TimeoutError: locator.click: Timeout 1500ms exceeded.; in \"click the \"Not there\" Button\"","retry":false,"fix":"full report: C:\\pb\\gcc\\scratch\\proj\\.playblocks\\last-run.json"}}

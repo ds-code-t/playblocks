@@ -1,0 +1,42 @@
+(node:37264) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:20744) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:69848) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+vscode devtools port 65247
+chromiumApp false
+  x  1 tests\vscode-nope.spec.ts:13:1 › click the Nope button in Code (9.0s)
+
+
+  1) tests\vscode-nope.spec.ts:13:1 › click the Nope button in Code › click the "Nope" Button in the "Code" App 
+
+    PbError: nothing matches the "Nope" Button
+    Fix: did you mean "More"?
+
+
+    attachment #1: app: Code (outline) (text/plain) ────────────────────────────────────────────────
+    # Welcome - Visual Studio Code
+    n6 button "Minimize"
+    n7 button "Maximize"
+    n8 button "Close"
+    w0n24 menuitem "File" ~dismiss w0n833
+    w0n27 menuitem "Edit" ~dismiss w0n833
+    w0n30 menuitem "Selection" ~dismiss w0n833
+    w0n33 menuitem "View" ~dismiss w0n833
+    w0n36 menuitem "Go" ~dismiss w0n833
+    w0n39 menuitem "...
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: diagnosis: viewer (Code) (text/html) ────────────────────────────────────────────
+    test-results\vscode-nope-click-the-Nope-button-in-Code\attachments\diagnosis-viewer-Code--67d03e9249a71314df5b5821f28a8de6a12d2455.html
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\vscode-nope-click-the-Nope-button-in-Code\error-context.md
+
+  1 failed
+    tests\vscode-nope.spec.ts:13:1 › click the Nope button in Code ─────────────────────────────────
+{"ok":false,"op":"test","ms":10963,"err":{"code":"E_ASSERT","msg":"1 failed, 0 passed: vscode-nope.spec.ts:13 click the Nope button in Code: PbError: nothing matches the \"Nope\" Button; in \"click the \"Nope\" Button in the \"Code\" App\"","retry":false,"fix":"full report: C:\\pb\\gcc\\scratch\\proj\\.playblocks\\last-run.json"}}

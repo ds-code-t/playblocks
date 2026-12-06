@@ -1,0 +1,257 @@
+{
+ "v": 1,
+ "id": "20261206-105422-ca23/click-the-nope-button-in-notepad-7beec2a0-r0",
+ "launch": "20261206-105422-ca23",
+ "test": {
+  "id": "7beec2a059bf163daef6-9f15b413428296f6ae78",
+  "title": "click the Nope button in Notepad",
+  "titlePath": [
+   "notepad-nope.spec.ts",
+   "click the Nope button in Notepad"
+  ],
+  "file": "tests/notepad-nope.spec.ts",
+  "line": 9,
+  "project": ""
+ },
+ "retry": 0,
+ "status": "failed",
+ "expected": "passed",
+ "ok": false,
+ "startedAt": "2026-12-06T17:54:23.074Z",
+ "ms": 9221,
+ "steps": [
+  {
+   "id": "tests/notepad-nope.spec.ts:11:f1a17d234dec",
+   "file": "tests/notepad-nope.spec.ts",
+   "line": 11,
+   "hash": "f1a17d234dec",
+   "path": "open the \"Notepad\" App",
+   "title": "open the \"Notepad\" App",
+   "cat": "test.step",
+   "start": 1796579663268,
+   "ms": 1861,
+   "ok": true
+  },
+  {
+   "id": "tests/notepad-nope.spec.ts:21:9c93e03b06bb",
+   "file": "tests/notepad-nope.spec.ts",
+   "line": 21,
+   "hash": "9c93e03b06bb",
+   "path": "click the \"Nope\" Button in the \"Notepad\" App",
+   "title": "click the \"Nope\" Button in the \"Notepad\" App",
+   "cat": "test.step",
+   "start": 1796579665489,
+   "ms": 6901,
+   "ok": false,
+   "err": "PbError: nothing matches the \"Nope\" Button"
+  },
+  {
+   "id": "tests/notepad-nope.spec.ts:23:98adefa54e12",
+   "file": "tests/notepad-nope.spec.ts",
+   "line": 23,
+   "hash": "98adefa54e12",
+   "path": "close the App",
+   "title": "close the App",
+   "cat": "test.step",
+   "start": 1796579672403,
+   "ms": 41,
+   "ok": true
+  }
+ ],
+ "errors": [
+  {
+   "msg": "PbError: nothing matches the \"Nope\" Button",
+   "scope": "universal"
+  }
+ ],
+ "entities": [],
+ "logs": [],
+ "events": [
+  {
+   "type": "network",
+   "proxy": "system (no proxy set)",
+   "certificates": "system (the machine's trusted certificates)",
+   "at": 1796579663237,
+   "step": ""
+  },
+  {
+   "type": "plan",
+   "sentence": "open the \"Notepad\" App",
+   "plan": [
+    {
+     "verb": "open",
+     "kind": "app",
+     "value": "Notepad"
+    }
+   ],
+   "actor": "me",
+   "at": 1796579663269,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796579663271,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "resolve",
+   "ref": "data:apps",
+   "layers": [],
+   "value": null,
+   "at": 1796579663281,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "graft",
+   "app": "notepad.exe",
+   "port": 56606,
+   "args": false,
+   "at": 1796579663474,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "appOpened",
+   "app": "notepad.exe",
+   "found": "a new window of notepad",
+   "ms": 375,
+   "at": 1796579664469,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "phrase",
+   "phrase": "open the \"Notepad\" App",
+   "status": "passed",
+   "ms": 1857,
+   "at": 1796579665129,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "plan",
+   "sentence": "click the \"Nope\" Button in the \"Notepad\" App",
+   "plan": [
+    {
+     "verb": "click",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "text": "Nope",
+      "category": "Button"
+     },
+     "inApp": {
+      "name": "Notepad"
+     }
+    }
+   ],
+   "actor": "me",
+   "at": 1796579665490,
+   "step": "click the \"Nope\" Button in the \"Notepad\" App"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796579665491,
+   "step": "click the \"Nope\" Button in the \"Notepad\" App"
+  },
+  {
+   "type": "phrase",
+   "phrase": "click the \"Nope\" Button in the \"Notepad\" App",
+   "status": "failed",
+   "ms": 6896,
+   "at": 1796579672388,
+   "step": "click the \"Nope\" Button in the \"Notepad\" App"
+  },
+  {
+   "type": "plan",
+   "sentence": "close the App",
+   "plan": [
+    {
+     "verb": "close",
+     "kind": "app"
+    }
+   ],
+   "actor": "me",
+   "at": 1796579672404,
+   "step": "close the App"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796579672405,
+   "step": "close the App"
+  },
+  {
+   "type": "lock",
+   "key": "desktop:DESKTOP-TUUEDJG",
+   "status": "held",
+   "waitedMs": 3,
+   "at": 1796579672410,
+   "step": "close the App"
+  },
+  {
+   "type": "phrase",
+   "phrase": "close the App",
+   "status": "passed",
+   "ms": 38,
+   "at": 1796579672443,
+   "step": "close the App"
+  },
+  {
+   "type": "lock",
+   "key": "desktop:DESKTOP-TUUEDJG",
+   "status": "released",
+   "at": 1796579672453,
+   "step": ""
+  }
+ ],
+ "attachments": [
+  {
+   "name": "app: Notepad (outline)",
+   "file": "attachments/0-app-notepad-outline.txt",
+   "type": "text/plain"
+  },
+  {
+   "name": "app: Notepad",
+   "file": "attachments/1-app-notepad.bin",
+   "type": "image/png"
+  },
+  {
+   "name": "diagnosis: viewer (Notepad)",
+   "file": "attachments/2-diagnosis-viewer-Notepad--fca47318935d51c9c62a5c1bc6e79b147f3298a3.html",
+   "type": "text/html"
+  },
+  {
+   "name": "needs investigation",
+   "file": "attachments/3-needs-investigation-4f25b97f4c07415105123435e19612b71091a85e.json",
+   "type": "application/json"
+  },
+  {
+   "name": "diagnosis.md",
+   "file": "attachments/4-diagnosis-md-50f52fff1936e99f3437987336aaba7977992a57.md",
+   "type": "text/markdown"
+  },
+  {
+   "name": "error-context",
+   "file": "attachments/5-error-context.md",
+   "type": "text/markdown"
+  }
+ ],
+ "trace": "../../../test-results/notepad-nope-click-the-Nope-button-in-Notepad/trace.zip",
+ "tags": []
+}

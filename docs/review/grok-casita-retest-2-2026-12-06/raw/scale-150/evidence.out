@@ -1,0 +1,156 @@
+{
+  "viewport": {
+    "width": 1802,
+    "height": 1008
+  },
+  "meta": {
+    "title": "Untitled - Notepad",
+    "app": "notepad.exe",
+    "capturedAt": "2026-12-06T18:07:45.788Z"
+  },
+  "frame": null,
+  "sources": [
+    {
+      "name": "uia",
+      "ms": 366,
+      "nodes": 46
+    }
+  ],
+  "kind": "desktop",
+  "scaleKeys": [],
+  "rawScaleKeys": [],
+  "rawMeta": {
+    "real": true,
+    "os": "win32",
+    "app": "notepad.exe",
+    "ms": 366,
+    "bulk": "cache",
+    "providers": "loaded",
+    "capturedAt": "2026-12-06T18:07:45.788Z"
+  },
+  "rawRect": [
+    -1801,
+    3,
+    1802,
+    1008
+  ],
+  "editor": {
+    "ref": "n2",
+    "box": {
+      "x": 9,
+      "y": 112,
+      "w": 1784,
+      "h": 839
+    }
+  },
+  "file": {
+    "ref": "n14",
+    "box": {
+      "x": 15,
+      "y": 62,
+      "w": 62,
+      "h": 48
+    }
+  },
+  "nodeCount": 48
+}
+EVIDENCE
+[
+  {
+    "ref": "n2",
+    "role": "textbox",
+    "name": "Text editor",
+    "level": "visible",
+    "box": {
+      "x": 9,
+      "y": 112,
+      "w": 1784,
+      "h": 839
+    },
+    "evidence": {
+      "ref": "n2",
+      "role": "textbox",
+      "name": "Text editor",
+      "level": "visible",
+      "claims": {
+        "role": [
+          {
+            "s": "uia",
+            "v": "textbox"
+          }
+        ],
+        "name": [
+          {
+            "s": "uia",
+            "v": "Text editor"
+          }
+        ]
+      },
+      "facts": [
+        {
+          "fact": "box",
+          "value": {
+            "x": 9,
+            "y": 112,
+            "w": 1784,
+            "h": 839
+          },
+          "s": "uia"
+        }
+      ],
+      "unknown": [
+        "whether something covers it: no hit test here",
+        "whether it is drawn: no screenshot in this capture (the pixels source can tell)"
+      ]
+    }
+  },
+  {
+    "ref": "n14",
+    "role": "menuitem",
+    "name": "File",
+    "level": "visible",
+    "box": {
+      "x": 15,
+      "y": 62,
+      "w": 62,
+      "h": 48
+    },
+    "evidence": {
+      "ref": "n14",
+      "role": "menuitem",
+      "name": "File",
+      "level": "visible",
+      "claims": {
+        "role": [
+          {
+            "s": "uia",
+            "v": "menuitem"
+          }
+        ],
+        "name": [
+          {
+            "s": "uia",
+            "v": "File"
+          }
+        ]
+      },
+      "facts": [
+        {
+          "fact": "box",
+          "value": {
+            "x": 15,
+            "y": 62,
+            "w": 62,
+            "h": 48
+          },
+          "s": "uia"
+        }
+      ],
+      "unknown": [
+        "whether something covers it: no hit test here",
+        "whether it is drawn: no screenshot in this capture (the pixels source can tell)",
+        "whether its text has ink: no colours from this source"
+      ]
+    }
+  }
+]
