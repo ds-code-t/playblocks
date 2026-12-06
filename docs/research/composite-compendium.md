@@ -468,6 +468,10 @@ Still dead, and not retried:
 4. **OCR tries more than one mode** and keeps the best-scoring read.
 5. **WebKit screenshots count as page tier.** On WebKit, plain runs take fewer of them.
 
+### The clean-sheet design (Dan, 20:31)
+
+A fresh design for one platform-neutral snapshot (browser, desktop, later mobile, or combined), using everything in this compendium: `composite-clean-sheet.md`. It describes spaces, nodes, claims with evidence, derived levels, sources as plugins, views, and recipes for the kinds of composite. It also lists what survives from today and a step-by-step path. Research only.
+
 ## 10. Where everything lives
 
 | What | Where |
@@ -478,6 +482,7 @@ Still dead, and not retried:
 | Non-intrusive capture and the copy | `docs/research/non-intrusive-capture.md` |
 | Grok reports (all on main since 2026-12-05 20:26) | `non-intrusive-capture-grok-2026-12.md` (round 1, PR #1), `wild-experiments-grok-2026-12.md` (round 2, PR #2), round 3 (PR #3): `grok-round3-summary.md`, checked write-ups `grok-round3-{probabilist,geometer,lazy-engineer,compositor,hacker,cross-browser,prober,framework-whisperer}.md`, raw answers in `grok-round3-raw/` (sessions 7, 8, 10 and 12 unchecked) |
 | Grok prompts | `grok-prompt-round3-2026-12-05.md`, `grok-prompt-round3b-2026-12-05.md` |
+| The clean-sheet design (one platform-neutral snapshot) | `docs/research/composite-clean-sheet.md` |
 | Earlier composite research | `composite-universal.md`, `composite-as-default.md`, `composite-deep-research.md`, `compositing-principles.md`, `obscured-contexts.md`, `devtools-for-agents.md`, `screen-blocks.md` |
 | The design as built | `docs/design.md`, "Composite snapshots" |
 | Scripts | `scripts/nonintrusive-probe.ts`, `replay-probe.ts`, `composite-experiments.mjs`, `viewport-experiments.mjs`, `probe-experiments.mjs`, `probe-experiments-2.mjs`, `lens-experiments.mjs`, `identity-stress.ts`, `full-copy.mjs`, `scale-experiments.mjs`, `round3-reruns.mjs`, `bidi-beside-playwright.mjs`, `freeze-experiments.mjs`; `docs/research/composite/` and `docs/research/obscured/` |
