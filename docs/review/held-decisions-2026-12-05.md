@@ -51,9 +51,9 @@ Dan and Claude went through the open items by voice (17:45 to 18:12). Dan asked 
 ## Parked (to discuss again, nothing decided)
 
 - **`every`, `all` and `any` with zero matches.** Today `click every Button` with none is an error. Dan's guiding rule for this discussion: step words must translate to fixed logic, the way mathematics and code do, so they stay consistent in any combination. They should be intuitive too, and the words themselves may change. Dan wants to think it through before any suggestion.
-- The earlier zero-match questions (`any` with a plural, the `if any` comma wording) belong to the same discussion. (`no X` on a page that has not drawn is answered by item 11.)
+- The earlier zero-match questions (`any` with a plural, and the `if any` comma wording, which Dan put in this parked discussion at 18:22) belong to the same discussion. (`no X` on a page that has not drawn is answered by item 11.)
 
-## Still to go through
+## Still to go through (paused by Dan at 18:23; resume with get-and-save chaining)
 
 From the open-items list:
 - tables (G31);
