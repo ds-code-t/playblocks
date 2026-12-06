@@ -91,6 +91,69 @@ No `Fix:` line. The suggestion is present.
 
 `test-results` has no `hunter22`, `parent-secret`, or `secret-99`. The run record stores the spec source, and that source still has the split literals (`'parent-' + 'secret-99'`, `'hun' + 'ter22-secret'`).
 
+## 4. Held finds say so
+
+The 20,000-row page from the round 3 harness (`harness/tests/big-page.spec.ts`). Default step budget is 800 ms (`recipe` `step`). A second run (`harness/tests/big-page-budget.spec.ts`) sets `settings({ composite: { recipe: 'step', budgetMs: 300 } })`, which the recipe names `step+`.
+
+### 4.1 Default budget
+
+Command, cwd `C:\pb\gcc\scratch\proj4`:
+
+```
+node C:\pb\gcc\r4\repo\dist\cli\bin.js test tests/big-page.spec.ts
+```
+
+Node pid 48720. Exit 0. Wall clock 39566 ms. Started 16:49:31.397 MST, ended 16:50:10.964 MST. Envelope `ms` 39087. The test itself is `ms` 38216, `testsMs` 32580. Folder `playblocks-results/20261206-164932-8f6a`. Stdout: `raw/part4/stdout.txt`. Run log: `raw/part4/log.jsonl`.
+
+Stdout:
+
+```
+{"ok":true,"op":"test","ms":39087,"items":[{"passed":1,"failed":0,"flaky":0,"skipped":0,"ms":38216,"failures":[],"report":"C:\\pb\\gcc\\scratch\\proj4\\.playblocks\\last-run.json","timing":{"totalMs":39073,"startMs":797,"toFirstTestMs":909,"firstSetupMs":0,"testsMs":32580,"afterMs":4787}}]}
+```
+
+The run log has one held-finds line and no over-budget line:
+
+```
+{"id":63,"t":3649,"p":3,"st":2,"k":"log","msg":"finding an element on this page took 758 ms: each element found is held for the rest of its step","tpl":"T12"}
+```
+
+758 ms is under the 800 ms step budget. Recorded click steps (`raw/part4/record.json`), in ms: go to 1095; 100th 2903; 200th 2934; 300th 2944; 400th 2933; 500th 2978; 600th 2969; 700th 2964; 800th 2926; 900th 2927; 1000th 2933.
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| one held line per page, including a find under 800 ms | `finding an element on this page took N ms: each element found is held for the rest of its step` | one line, N = 758 | matches |
+| over-budget line only when a find goes over the budget | absent on this run | absent. A search of `log.jsonl` and `record.json` finds no `over the` line | matches |
+
+### 4.2 Budget 300 ms
+
+Same page, budget set to 300 ms so a find of this size is over budget.
+
+Command, same cwd:
+
+```
+node C:\pb\gcc\r4\repo\dist\cli\bin.js test tests/big-page-budget.spec.ts
+```
+
+Node pid 24136. Exit 0. Wall clock 37432 ms. Started 16:51:07.821 MST, ended 16:51:45.254 MST. Envelope `ms` 36937. The test is `ms` 36103, `testsMs` 30897. Folder `playblocks-results/20261206-165109-eff9`. Stdout: `raw/part4/budget-stdout.txt`. Run log: `raw/part4/budget-log.jsonl`.
+
+Stdout:
+
+```
+{"ok":true,"op":"test","ms":36937,"items":[{"passed":1,"failed":0,"flaky":0,"skipped":0,"ms":36103,"failures":[],"report":"C:\\pb\\gcc\\scratch\\proj4\\.playblocks\\last-run.json","timing":{"totalMs":36925,"startMs":761,"toFirstTestMs":946,"firstSetupMs":0,"testsMs":30897,"afterMs":4321}}]}
+```
+
+The run log has both lines, once each, at the same 764 ms find:
+
+```
+{"id":63,"t":3803,"p":3,"st":2,"k":"log","msg":"finding the element took 764 ms on this page, over the step+ budget of 300 ms: each element found is held for the rest of its step","tpl":"T12"}
+{"id":64,"t":3803,"p":3,"st":2,"k":"log","msg":"finding an element on this page took 764 ms: each element found is held for the rest of its step","tpl":"T13"}
+```
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| over-budget line when a find goes over the budget | the over-budget line | `finding the element took 764 ms on this page, over the step+ budget of 300 ms: ...` | matches |
+| held line still one per page | the held line, once | the 764 ms held line, once | matches |
+
 ## 5 and 6 at 125% and 150%
 
 Run as a second pass after this report (see the sections appended below).
