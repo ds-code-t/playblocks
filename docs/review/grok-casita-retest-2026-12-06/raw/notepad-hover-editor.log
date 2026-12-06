@@ -1,0 +1,3 @@
+(node:65860) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"ok":true,"op":"test","ms":6139,"items":[{"passed":1,"failed":0,"flaky":0,"skipped":0,"ms":5363,"failures":[],"report":"C:\\pb\\gcc\\scratch\\fail\\.playblocks\\last-run.json","timing":{"totalMs":6135,"startMs":754,"toFirstTestMs":853,"firstSetupMs":0,"testsMs":4249,"afterMs":279}}]}

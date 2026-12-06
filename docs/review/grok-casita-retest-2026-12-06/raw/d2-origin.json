@@ -1,0 +1,14 @@
+{
+  "note": "Live Notepad snapshot via WindowsDriver.attach({ app: notepad.exe }), then driver.close(). Boxes in the markup are already window-relative. viewerHtml subtracts frame.origin again.",
+  "pid": 12188,
+  "closedBy": "driver.close()",
+  "viewport": { "width": 1201, "height": 720 },
+  "origin": { "x": -1559, "y": 90 },
+  "sampleBoxes": [
+    "n0 0,0,1201,720",
+    "n1 6,75,1189,607",
+    "n2 6,75,1189,607"
+  ],
+  "viewerBoxes": 0,
+  "viewerBoxesIfOriginZero": 43
+}

@@ -199,7 +199,125 @@ The same Chrome session opened the cover `diagnosis/copy.html`. The `<html>` ele
 
 ## D. Desktop
 
-Pending.
+Notepad was visible to UI Automation. The window opened on the left monitor. Its screen origin on a live snapshot was `(-1559, 90)`, and its viewport was `1201×720`. No OCR crash.
+
+### D.1 Dump, snapshot, evidence
+
+Command: `node scripts/composite-dump.ts --desktop notepad.exe --name notepad --out C:\pb\gcc\scratch\desktop`. Runner pid `36216`, exit 0. Stdout:
+
+```
+C:\pb\gcc\scratch\desktop\desktop-notepad.uia.json 139 ms (cache), providers loaded, OCR not available here
+```
+
+Files written: `desktop-notepad.uia.json` (20592 bytes) and `desktop-notepad.snapshot.json` (12107 bytes).
+
+`new Snapshot(JSON.parse(the .uia.json))` threw `PbError` `E_INPUT`: `this is a raw desktop tree, not a snapshot`. Fix: `open the .snapshot.json written beside it (composite-dump writes both), or convert the tree with uiaToMarkup from the Windows driver`.
+
+`evidence()` on the snapshot, text editor (`n2`, role `textbox`, name `Text editor`):
+
+```
+level: visible
+facts: box { x: 6, y: 75, w: 1189, h: 607 } from uia
+unknown:
+- whether something covers it: no hit test here
+- whether it is drawn: no screenshot in this capture (the pixels source can tell)
+```
+
+`evidence()` on File (`n14`, role `menuitem`, name `File`):
+
+```
+level: visible
+facts: box { x: 10, y: 42, w: 41, h: 32 } from uia
+unknown:
+- whether something covers it: no hit test here
+- whether it is drawn: no screenshot in this capture (the pixels source can tell)
+- whether its text has ink: no colours from this source
+```
+
+An earlier dump in this same run had already launched Notepad pid `42100` (created 2026-12-06 7:41:34 AM) and then crashed before it could close the window. That pid was stopped with `taskkill /PID 42100 /T /F`. `tasklist` afterwards showed no `notepad.exe`.
+
+The dump snapshot has no `frame.origin`. Building a viewer from it draws 43 boxes. The boxes stored in the markup are already relative to the window (`n0` is `0,0,1201,720`, the editor is `6,75,1189,607`).
+
+### D.2 Failing step and the viewer
+
+Spec `tests/notepad-nope.spec.ts` (scratch only): `open the "Notepad" App`, then `click the "Nope" Button in the "Notepad" App` with `timeout: 1500`, then `close the App`. Runner pid `47056`, exit 1, CLI `ms` 4791. Notepad's pid list was empty before and after; the test closed the window. The failure is immediate, not a 1500 ms timeout. First lines of the run record and of `error-context.md`:
+
+```
+PbError: nothing matches the "Nope" Button
+```
+
+`diagnosis.md`:
+
+```
+# notepad nope button
+
+### Needs investigation
+
+- no known cause explains this failure
+```
+
+`diagnosis/viewer-Notepad.html` is present (86941 bytes). Run id `20261206-074259-5269`. Copy: `raw/viewer-Notepad.html`.
+
+Opened in Chrome (`channel: 'chrome'`, throwaway profile `C:\pb\gcc\scratch\chrome-viewer`). Playwright again reported `chrome pid 0`. `context.close()` ran, and a command-line search for `chrome-viewer` found none. The page title is `Notepad: the window at the failure`. The stage is `1201×720` and the image is `1201×720` and complete. The page has **0** box elements. The side panel stayed:
+
+```
+Click a box.
+```
+
+There is no File box to click, so there is no File panel. Screenshot: `raw/viewer-notepad.png`.
+
+The picture is the Notepad window's rectangle (the blue Notepad icon at the top left, a pale green bar `rgb(210,225,205)`, and a white editor `rgb(249,249,249)` at `(600,400)`). It does not contain readable menu labels or title-bar buttons. A pixel scan of the embedded PNG (`raw/viewer-notepad-window.png`, 63800 bytes): in `y 0–40` only 20 of 12020 samples are dark (the icon); in the menu band `y 40–80` dark samples are 0; the editor is flat white. The boxes cannot be checked against File, Edit, the editor, or Minimize / Maximize / Close, because those controls are not painted as glyphs in this bitmap and no boxes were drawn.
+
+Why the boxes are missing: `viewerHtml` treats desktop boxes as screen coordinates and subtracts `frame.origin`. UI Automation markup already stores boxes relative to the window, and `driver.snapshot()` sets `frame.origin` to the window's screen place. A live snapshot through the same driver (pid `12188`, then `driver.close()`) measured:
+
+| | |
+| --- | --- |
+| viewport | 1201×720 |
+| origin | x −1559, y 90 |
+| sample boxes | `n0 0,0,1201,720`, editor `6,75,1189,607` |
+| boxes drawn | 0 |
+| boxes drawn if origin is forced to 0,0 | 43 |
+
+Subtracting (−1559, 90) from a window-relative box puts it outside the 1201×720 stage, and the viewer drops it. The failure HTML matches that result: a picture, and no boxes. Numbers: `raw/d2-origin.json`.
+
+### D.3 Mouse paths
+
+Cursor sampled with `GetCursorPos` every 8 ms (powershell pid `42860`, children `78500` and `41332`). The sampler was stopped with `taskkill /PID 42860 /T /F`. Changes are in `raw/d3-cursor.json`. The cursor started at `(705, 298)` and did not move during the first attempt.
+
+First attempt, runner pid `74488`, CLI `ms` 3474, exit 1. Notepad pid `79824` was stopped by the runner with `taskkill /PID 79824 /T /F`. The menu bar was not in the tree yet (the outline was only the tab strip: listbox, tab "Untitled. Unmodified.", Close Tab, Add New Tab). Message:
+
+```
+PbError: nothing matches the "File" Menu item
+```
+
+Second attempt, after a 2500 ms settle in the scratch spec. Runner pid `71376`, test `ms` 4446, CLI `ms` 6380, exit 1. The test closed Notepad.
+
+| Step | result | ms |
+| --- | --- | --- |
+| `open the "Notepad" App` | ok | 1469 |
+| `hover over the "File" Menu item` | ok | 59 |
+| `hover over the "Edit" Menu item horizontally first` | ok | 43 |
+| `hover over the "Text Editor" Textbox vertically first` | failed | 253 |
+
+Failure message:
+
+```
+PbError: nothing matches the "Text Editor" Textbox
+```
+
+The outline at that failure lists `n2 textbox "Text editor"` (lowercase e), plus File, Edit, View, the editor status texts, and Minimize, Maximize, Close. Name matching in the normal mode is case-sensitive, so `"Text Editor"` does not match `"Text editor"`. The cursor for this attempt: straight to File `(−1528, 148)`, then 46 ms later to Edit `(−1478, 148)`. Same y, x increased by 50. That is along the menu row. Edit is on File's row, so a horizontal-first corner is the Edit point itself; there was no downward leg. The vertical move did not run.
+
+Third attempt, same two menu hovers, then the accessible name `hover over the "Text editor" Textbox vertically first`. Runner pid `65860`, exit 0, CLI `ms` 6139. The test closed Notepad. Cursor, screen pixels:
+
+| t (ms from sampler start) | x | y | what |
+| --- | --- | --- | --- |
+| 217532 | −1528 | 148 | File. Straight from the previous point (the driver's first hover has no stored mouse position). |
+| 217578 | −1478 | 148 | Edit. y stayed 148. Along the row. |
+| 217641 | −1478 | 469 | Corner of vertically first: x stayed on Edit, y went down to the editor's row. |
+| 217658 | −958 | 469 | Text editor. y stayed 469, x moved across. |
+
+File to Edit went along the row. Edit to the text editor went down first, then across. `tasklist` for `notepad.exe` after this section: no tasks.
+
 
 ## E. Real OS display scaling
 
