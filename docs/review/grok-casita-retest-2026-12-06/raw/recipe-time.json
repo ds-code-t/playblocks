@@ -1,0 +1,101 @@
+[
+ {
+  "recipe": "light",
+  "run": 1,
+  "ms": 13036,
+  "hits": 300,
+  "budgetMs": null,
+  "picture": false,
+  "htmlChars": 7421372
+ },
+ {
+  "recipe": "agent",
+  "run": 1,
+  "ms": 1611,
+  "hits": 4000,
+  "budgetMs": null,
+  "picture": true,
+  "htmlChars": 7421372
+ },
+ {
+  "recipe": "step",
+  "run": 1,
+  "ms": 1333,
+  "hits": 2000,
+  "budgetMs": 800,
+  "picture": false,
+  "htmlChars": 7421372
+ },
+ {
+  "recipe": "step",
+  "run": 2,
+  "ms": 1341,
+  "hits": 2000,
+  "budgetMs": 800,
+  "picture": false,
+  "htmlChars": 7421372
+ },
+ {
+  "recipe": "step",
+  "run": 3,
+  "ms": 1358,
+  "hits": 2000,
+  "budgetMs": 800,
+  "picture": false,
+  "htmlChars": 7421372
+ },
+ {
+  "recipe": "big-page",
+  "run": 1,
+  "ms": 1295,
+  "hits": 500,
+  "budgetMs": 1500,
+  "picture": false,
+  "htmlChars": 7421372
+ },
+ {
+  "recipe": "big-page",
+  "run": 2,
+  "ms": 1361,
+  "hits": 500,
+  "budgetMs": 1500,
+  "picture": false,
+  "htmlChars": 7421372
+ },
+ {
+  "recipe": "big-page",
+  "run": 3,
+  "ms": 1291,
+  "hits": 500,
+  "budgetMs": 1500,
+  "picture": false,
+  "htmlChars": 7421372
+ },
+ {
+  "recipe": "failure",
+  "run": 1,
+  "ms": 1480,
+  "hits": 4000,
+  "budgetMs": null,
+  "picture": true,
+  "htmlChars": 7421372
+ },
+ {
+  "recipe": "failure",
+  "run": 2,
+  "ms": 1430,
+  "hits": 4000,
+  "budgetMs": null,
+  "picture": true,
+  "htmlChars": 7421372
+ },
+ {
+  "recipe": "failure",
+  "run": 3,
+  "ms": 1488,
+  "hits": 4000,
+  "budgetMs": null,
+  "picture": true,
+  "htmlChars": 7421372
+ }
+]

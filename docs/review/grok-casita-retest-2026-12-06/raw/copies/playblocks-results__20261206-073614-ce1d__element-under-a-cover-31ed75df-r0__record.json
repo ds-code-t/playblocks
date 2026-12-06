@@ -1,0 +1,146 @@
+{
+ "v": 1,
+ "id": "20261206-073614-ce1d/element-under-a-cover-31ed75df-r0",
+ "launch": "20261206-073614-ce1d",
+ "test": {
+  "id": "31ed75df12d1bb73afe0-8cd65b55369fb1542b8d",
+  "title": "element under a cover",
+  "titlePath": [
+   "explain.spec.ts",
+   "element under a cover"
+  ],
+  "file": "tests/explain.spec.ts",
+  "line": 33,
+  "project": ""
+ },
+ "retry": 0,
+ "status": "failed",
+ "expected": "passed",
+ "ok": false,
+ "startedAt": "2026-12-06T14:36:15.866Z",
+ "ms": 2630,
+ "steps": [
+  {
+   "id": "tests/explain.spec.ts:38:a93c5d6e427b",
+   "file": "tests/explain.spec.ts",
+   "line": 38,
+   "hash": "a93c5d6e427b",
+   "path": "click the \"Covered\" Button",
+   "title": "click the \"Covered\" Button",
+   "cat": "test.step",
+   "start": 1796567776205,
+   "ms": 2307,
+   "ok": false,
+   "err": "TimeoutError: locator.click: Timeout 2000ms exceeded."
+  }
+ ],
+ "errors": [
+  {
+   "msg": "TimeoutError: locator.click: Timeout 2000ms exceeded.\nThe composite: n3 (button \"Covered\") is covered by n4 (div): a person would wait for it to go, or close it first\nCall log:\n  - waiting for getByRole('button', { name: /^\\s*Covered\\s*$/u, includeHidden: false }).and(locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Covered\",\"exact\":false,\"letters\":false,\"cs\":true}}')).or(getByRole('button', { includeHidden: false }).and(locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Covered\",\"exact\":true,\"letters\":false,\"cs\":true}}'))).and(locator(':not([data-pb-overlay], [data-pb-overlay] *)')).first()\n    - locator resolved to <button>Covered</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is visible, enabled and stable\n      - scrolling into view if needed\n      - done scrolling\n      - <div></div> intercepts pointer events\n    - retrying click action",
+   "scope": "universal"
+  }
+ ],
+ "entities": [],
+ "logs": [],
+ "events": [
+  {
+   "type": "network",
+   "proxy": "system (no proxy set)",
+   "certificates": "system (the machine's trusted certificates)",
+   "at": 1796567776030,
+   "step": ""
+  },
+  {
+   "type": "plan",
+   "sentence": "click the \"Covered\" Button",
+   "plan": [
+    {
+     "verb": "click",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "text": "Covered",
+      "category": "Button"
+     }
+    }
+   ],
+   "actor": "me",
+   "at": 1796567776207,
+   "step": "click the \"Covered\" Button"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796567776209,
+   "step": "click the \"Covered\" Button"
+  },
+  {
+   "type": "phrase",
+   "phrase": "click the \"Covered\" Button",
+   "status": "failed",
+   "ms": 2114,
+   "at": 1796567778323,
+   "step": "click the \"Covered\" Button"
+  }
+ ],
+ "attachments": [
+  {
+   "name": "frozen: click the \"Covered\" Button",
+   "file": "attachments/0-frozen-click-the-covered-button.gz",
+   "type": "application/gzip"
+  },
+  {
+   "name": "after: click the \"Covered\" Button",
+   "file": "attachments/1-after-click-the-Covered-Button-6ed6e5cf98c551d46c27362ca3cd7d5beedf10f7.jpg",
+   "type": "image/jpeg"
+  },
+  {
+   "name": "screenshot",
+   "file": "attachments/2-test-failed-1.png",
+   "type": "image/png"
+  },
+  {
+   "name": "diagnosis: complete copy",
+   "file": "attachments/3-diagnosis-complete-copy-2a3a3b861f02ed5651f2e4205af3331f94449d3b.html",
+   "type": "text/html"
+  },
+  {
+   "name": "diagnosis: composite",
+   "file": "attachments/4-diagnosis-composite-61a7795c048f026981ad54bffa074ccc1d09792f.json",
+   "type": "application/json"
+  },
+  {
+   "name": "diagnosis: viewer",
+   "file": "attachments/5-diagnosis-viewer-d01bf30adfa9aa800025041807984c37d528cef2.html",
+   "type": "text/html"
+  },
+  {
+   "name": "needs investigation",
+   "file": "attachments/6-needs-investigation-ad84dca6926bab74d8c2f5082af50fd97d04bcfe.json",
+   "type": "application/json"
+  },
+  {
+   "name": "watch.ndjson",
+   "file": "attachments/7-watch-ndjson-4abac08b7b75f89c3de91a6e4957505fd7e44e5e.ndjson",
+   "type": "application/x-ndjson"
+  },
+  {
+   "name": "diagnosis.md",
+   "file": "attachments/8-diagnosis-md-f149dea5b26e26cc88d5b3368068ccf9def7b355.md",
+   "type": "text/markdown"
+  },
+  {
+   "name": "error-context",
+   "file": "attachments/9-error-context.md",
+   "type": "text/markdown"
+  }
+ ],
+ "trace": "../../../test-results/explain-element-under-a-cover/trace.zip",
+ "tags": []
+}
