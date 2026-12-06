@@ -2417,7 +2417,9 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
     const file = ti.outputPath(`pb-shots/${String(++shotN).padStart(4, '0')}.jpg`);
     // Masked values are blanked on the page for the instant of the shot (2026-12-04).
     await withMaskedPage(page, currentSettings().maskScreenshots, () =>
-      page.screenshot({ path: file, type: 'jpeg', quality: 60, timeout: 3000 }),
+      // caret: 'initial' keeps the text caret as it is: Playwright's default hides it by writing a
+      // style into the page, a change the page can see (AGENTS.md principle 19; research M49).
+      page.screenshot({ path: file, type: 'jpeg', quality: 60, timeout: 3000, caret: 'initial' }),
     );
     await ti.attach(name, { path: file, contentType: 'image/jpeg' });
     return true;
