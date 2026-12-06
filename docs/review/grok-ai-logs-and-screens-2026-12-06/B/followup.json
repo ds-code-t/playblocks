@@ -1,0 +1,113 @@
+{
+  "trigramQuoted": {
+    "medianMs": 0.099,
+    "result": [
+      {
+        "id": 24451
+      }
+    ]
+  },
+  "trigramPhrase": {
+    "medianMs": 0.046,
+    "result": [
+      {
+        "id": 21
+      },
+      {
+        "id": 22
+      },
+      {
+        "id": 23
+      }
+    ]
+  },
+  "snippet": {
+    "id": 101,
+    "snip": "[TypeError]: Cannot read properties of undefined (reading 'total')\n    at checkout (https://shop…"
+  },
+  "snippetChars": 97,
+  "unicode61_error_in_TimeoutError": [],
+  "unicode61_TimeoutError": [
+    {
+      "rowid": 1
+    }
+  ],
+  "trigram_error": [
+    {
+      "rowid": 1
+    }
+  ],
+  "like_error": [
+    {
+      "id": 1
+    }
+  ],
+  "dbstat": [
+    {
+      "name": "events_tri_data",
+      "bytes": 7041024
+    },
+    {
+      "name": "events",
+      "bytes": 4546560
+    },
+    {
+      "name": "events_fts_data",
+      "bytes": 1208320
+    },
+    {
+      "name": "ix_k",
+      "bytes": 1032192
+    },
+    {
+      "name": "ix_run_step",
+      "bytes": 782336
+    },
+    {
+      "name": "events_tri_docsize",
+      "bytes": 589824
+    },
+    {
+      "name": "events_fts_docsize",
+      "bytes": 589824
+    },
+    {
+      "name": "events_tri_idx",
+      "bytes": 16384
+    },
+    {
+      "name": "sqlite_schema",
+      "bytes": 4096
+    },
+    {
+      "name": "sqlite_autoindex_codes_1",
+      "bytes": 4096
+    },
+    {
+      "name": "events_tri_config",
+      "bytes": 4096
+    },
+    {
+      "name": "events_fts_idx",
+      "bytes": 4096
+    },
+    {
+      "name": "events_fts_config",
+      "bytes": 4096
+    },
+    {
+      "name": "codes",
+      "bytes": 4096
+    }
+  ],
+  "plainBytes": 241664,
+  "plainRows": 3101,
+  "sqljsPlain": {
+    "ms": 9.095,
+    "rows": 5
+  },
+  "sqljsFtsFlags": [
+    "ENABLE_FTS3",
+    "ENABLE_FTS3_PARENTHESIS"
+  ]
+}
