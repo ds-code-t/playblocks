@@ -787,6 +787,15 @@ Agreed in talk; the shape of the definition block is still being worked out with
 Design: `docs/design.md`, "The composite from a clean sheet". Research: `docs/research/composite-clean-sheet.md`. Judgment calls: `docs/review/judgment-calls-clean-sheet.md`.
 
 - Status 2026-12-05 22:00: K0 done (52/52, was 30); K4 first part (visibility chain, reasons, hover and tab reveals); K1 done (claims kept in merge, the AX names and overrides); K6 first part (`evidence`, failures say why and what was not checked); K2 done (`spacesOf`, `mapBox`; grafts record their space); K3 contract and picker done; K5 done for light, step, big-page, agent, failure (judgment call 14); K7 first part done (completeCopy, failureCopy setting, diagnosis copy.html and snapshot.json) (the capture keeps its fixed recipe until K5 recipes choose sources, judgment call 8).
+- Locked 22:42 from the judgment-call review (calls 1 to 6; `docs/design.md`, "Decisions from the review of the clean-sheet judgment calls"), to build:
+  - the needs-investigation marker;
+  - the reveal permissions setting (scroll on, the rest off);
+  - the visibility thresholds setting;
+  - inert in messages;
+  - states as checks and filters, with per-type detection and named parts;
+  - "displayed" as a filter, with the full-mode ranking;
+  - "every" with group matching and the count clue.
+  Still to review: calls 7 to 17. Next with Dan: the "group" keyword.
 - K0. Torture test: `scripts/fixtures/visibility/index.html` and `scripts/visibility-torture.mjs`; baseline of today's composite, then every fix measured against it.
 - K1. Claims beside resolved values (the markup view unchanged byte for byte).
 - K2. Spaces (wrap the frame of reference and nested frames; the graft and the copy use them).

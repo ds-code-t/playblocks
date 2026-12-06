@@ -306,6 +306,42 @@ Locked from `docs/research/composite-clean-sheet.md` and Dan's answers to its op
 - **A torture-test page** checks all of this: `scripts/fixtures/visibility/index.html` with every hiding trick, the reachable cases one and several steps deep, and React, Vue and Angular variants (kept-mounted hidden panels, height-zero collapses, conditionally rendered content), each element labelled with what a sighted person can see or do. Run by `scripts/visibility-torture.mjs`.
 - **Build order.** First keep every source's claims beside the resolved values (the foundation the levels, scored identity and failure explanation read), then spaces, then the source contract, then derived levels with reasons and "can't tell yet", then recipes for the kinds of composite, then the evidence view; later surfaces add sources only. Each step ships with `npm run check` and all four CI jobs green. Plan: `docs/plan.md`, "The composite from a clean sheet".
 
+## Decisions from the review of the clean-sheet judgment calls (locked, Dan, voice, 2026-12-05 22:01 to 22:42)
+
+Dan reviewed calls 1 to 6 of `docs/review/judgment-calls-clean-sheet.md` and locked these at 22:42. Calls 7 to 17 are still to review. To build.
+
+- **Unlinked reveals stay "hidden" (call 1).** When nothing in the page links a control to what it shows, the content is labelled hidden, with no guessing in failure messages. The run record keeps enough (the complete copy, the composite, the evidence) for an agent to analyze later. In a Workbench run, a built-in routine gives a basic explanation of the failure, and an agent that started the run or is present is alerted to look further right away. Plain runs never click everything to find out.
+- **A "needs investigation" marker, for every failure in PlayBlocks (general rule).** A structured entry in the run record, separate from the error text: what is known, what could not be explained, and where the evidence is. A simple rule sets it, with no intelligence needed: the diagnosis tries a fixed list of known causes (covered, off screen, hidden by a style, behind a modal, and so on). If none explains the failure, or the sources disagree, or something could not be checked, that gap is flagged. Agents search the markers across runs; the Workbench shows them as a flag.
+- **Hidden twice stays hidden (call 2).** One toggle undoes only one of the two hiding causes. Failure diagnosis confirms by actually expanding the element on the complete copy, since some frameworks un-hide the child in the same click.
+- **What a step may do on its own to reach its target is an inherited setting (call 3).** One switch per kind of reveal:
+  - scrolling is on by default (a person scrolls without thinking);
+  - expanding a panel, opening a list or dialog, selecting a tab, hovering, closing a cover and resizing the window are off by default (deliberate actions the test should say);
+  - any of them can be switched on at any scope.
+  When a step cannot reach its target, it fails with a hint naming the likely control. The "expand button just before a hidden panel" rule stays only as that hint and as the snapshot's label, and diagnosis confirms it on the copy. This replaces the earlier rule that reusable steps reveal automatically.
+- **Visibility thresholds are one inherited setting group (call 5).** Defaults:
+  - opacity (multiplied down the tree) under 5% is transparent;
+  - a size under 1 px has no size;
+  - a sliver under 8 px at the screen edge is off screen;
+  - text contrast under 1.05 has no ink.
+- **Inert content is "visible but not interactive (inert)" (call 6).** A click or typing on it fails, saying it is inert.
+- **States, for all of PlayBlocks (general rule).**
+  - **The list.** Element states, named as the W3C names them, each with its opposite:
+    - checked, selected, expanded, required, disabled, inert, visible;
+    - focused, pressed, read-only, invalid (has an error), busy, current, open, empty (has a value or not).
+    Error, warning and info markers attached to an element (and what they say) are checkable too: "the Email Textbox has an error".
+  - **Detection.** Each state is detected from the standard attributes and the platform accessibility states by default, the same way on web pages, browser controls and desktop apps. How a state is detected lives in the element type definition. It is inherited from the default above, and a profile, an app, an element type or one element can override it, as with element types and profiles. A definition can also name parts, such as its close button.
+  - **Operation words use named parts.** "close" clicks the close button and falls back to Escape; "dismiss" means cancel, also falling back to Escape.
+  - **States in steps.** States are ordinary checks and filters in the same blocks as "is displayed", with a state dropdown and "not" built in: "ensure the Checkbox is checked", "is required", "is not inert", "has no value", "click every checked Checkbox". A state word can come before or after the element name; the exact word-order rules are parked with every/all/any.
+- **"Displayed" is a filter.** Human mode adds it invisibly, so writing it changes nothing there. In full mode it is a real filter. Full mode ranks matches visible, then reachable, then hidden (page order within each group), both for a single pick and for numbering ("the 2nd Checkbox"). Acting on something not visible in full mode logs a warning. Ordinals always describe the page as it is now, in either mode; nothing remembers earlier picks.
+- **"Every" over a page that changes as it goes (any element kind, not only rows).**
+  - "every X" picks its set once at the start and keeps a signature per element (scored identity: text, position among siblings, attributes, nearby labels), not its position.
+  - IDs rank highest, including an ID on an ancestor, but only up to the container (the table), never beyond.
+  - After each action, the whole set is matched again as a group.
+  - The count is a clue: one fewer right after acting on an element, with the rest alike, points to that element having gone.
+  - An element gone before its turn is skipped, with a note. When the clues do not settle which element is which, it stops and says so rather than guessing.
+  - For truly identical items there is the explicit form "repeat: click the first Row, until no Row is left".
+  - Next with Dan: a "group" keyword (elements that contain siblings, the container that bounds IDs and sets).
+
 ## Composite snapshots
 
 - Obscured content (2026-12-04): before a capture, DevTools hands every closed shadow root (and those in frames) to the capture, which walks them like open ones and marks what is inside; frames inside closed roots are stitched. Text drawn on a canvas is noted as it is drawn and appears as `pb-canvas-text` children with boxes. When a step cannot find its element the ordinary way, it looks there, and acts through element handles or at the drawn text's position. Chromium only for closed roots.

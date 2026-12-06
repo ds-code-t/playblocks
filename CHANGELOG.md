@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Locked (Dan, 2026-12-05 22:42), to build: a needs-investigation marker for unexplained failures; what a step may do on its own to reach its target becomes a setting (scroll on, opening, tabs, hover, dismissing, resizing off); visibility thresholds as settings; element states as checks and filters with per-type detection and named parts; "displayed" as a filter with full-mode ranking; "every" matched as a group with the count as a clue.
 - Off-canvas panels slid out of the page are reachable through the control that names them. Visibility torture test: 62 elements, all right in Chromium, Firefox and WebKit (`ENGINE=firefox node scripts/visibility-torture.mjs`).
 - Agents: `evidence <element>` on a live session (CLI and MCP) shows one element's claims, facts, level, reason and what could not be checked (K6).
 - Composite recipes (K5): setting `composite` picks how much each step's capture gathers: light, step (default), big-page, agent (keeps a picture), failure; or `{ recipe, hits, axNames, closedRoots, picture }`. The failure diagnosis uses the failure recipe.

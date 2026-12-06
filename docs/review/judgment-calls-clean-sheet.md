@@ -4,6 +4,8 @@ Dan, 2026-12-05 21:00: "make your own judgment calls for anything you come up on
 
 Each entry: the call, why, and how to undo it.
 
+Reviewed with Dan 2026-12-05 22:01 to 22:42: calls 1 to 6, decisions locked in `docs/design.md`, "Decisions from the review of the clean-sheet judgment calls" (call 3 changed: steps no longer open panels, tabs or menus on their own by default; call 5 became a setting). Calls 7 to 17 still to review.
+
 Dan, 21:00: every decision is reviewed against the composite's guiding principles (one platform-neutral snapshot, constant queries and views, honest unknowns, extensibility to unknown inputs, light and lazy) and PlayBlocks' principles (AGENTS.md 1 to 20). Each call below names the principles it was checked against.
 
 1. **Content shown by a control with no wiring in the page stays hidden.** A dialog opened by a button's script, or a panel shown by a button with no `aria-expanded`, has nothing in the page that links them, so plain human mode calls the content hidden (torture test V38, V39). Probes on the copy (effect maps) can find the link at agent tiers. Checked against: honest unknowns (no guessing a link), principle 19 (no clicking to find out in plain runs). Undo: treat any hidden container next to a button as reachable by clicking it.
