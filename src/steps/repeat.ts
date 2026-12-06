@@ -218,7 +218,8 @@ export async function repeat(
         if (o.context && !list.locs && item && typeof item === 'object' && !Array.isArray(item))
           useRow(item as Record<string, unknown>, currentScope());
         if (o.context && list.locs && list.page) {
-          await eachScoped(list.page, list.locs[pass - 1], () => fn({ pass, item }));
+          const here = list.locAt ? await list.locAt(pass - 1) : list.locs[pass - 1];
+          if (here) await eachScoped(list.page, here, () => fn({ pass, item }));
           if (bottom && !(await go())) break;
           continue;
         }

@@ -673,7 +673,13 @@ const toList = (v: unknown): unknown[] => (v === null || v === undefined ? [] : 
 export async function itemsOf(
   what: string | unknown[],
   ctxIn?: RunCtx,
-): Promise<{ items: unknown[]; locs?: Locator[]; page?: Page }> {
+): Promise<{
+  items: unknown[];
+  locs?: Locator[];
+  /** The live element of item k now, or undefined when it is gone. */
+  locAt?: (k: number) => Promise<Locator | undefined>;
+  page?: Page;
+}> {
   if (Array.isArray(what)) return { items: what };
   const src = what.trim().replace(/\[\[([\s\S]*?)\]\]/g, '$1');
   if (/^\{\{[\s\S]*\}\}$/.test(src) && !/\}\}[\s\S]*\{\{/.test(src)) return { items: toList(resolve(src)) };
@@ -695,15 +701,18 @@ export async function itemsOf(
     if (!ctx.page) throw new PbError('E_STATE', 'repeating over elements needs a page');
     const loc = await find('it' in t ? t : { ...t, every: true, ordinal: undefined }, ctx);
     const items = await frozenCopies(loc);
-    const id = `e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    await loc.evaluateAll((els, k) => {
-      for (const [n, el] of els.entries()) el.setAttribute('data-pb-each', `${k}-${n}`);
-    }, id);
-    return {
-      items,
-      page: ctx.page,
-      locs: items.map((_, n) => ctx.page.locator(`[data-pb-each="${id}-${n}"]`)),
+    // Each element is held by a handle (nothing is written into the page; Dan, 2026-12-06 01:37):
+    // a pass finds it where it now sits among the matches, or skips it when it is gone.
+    const handles = await loc.elementHandles();
+    const locAt = async (k: number): Promise<Locator | undefined> => {
+      const h = handles[k];
+      if (!h) return undefined;
+      const at = (await loc
+        .evaluateAll((els, t) => (els as Element[]).indexOf(t as Element), h)
+        .catch(() => -1)) as number;
+      return at >= 0 ? loc.nth(at) : undefined;
     };
+    return { items, page: ctx.page, locs: items.map((_, n) => loc.nth(n)), locAt };
   }
   return { items: await runGet({ ...a, saveAs: '\u0000each' }, ctx, false) };
 }
@@ -737,8 +746,14 @@ export async function forEachItem(
     if (o.context && !locs && item && typeof item === 'object' && !Array.isArray(item))
       useRow(item as Record<string, unknown>);
     const go = () => body(item, k + 1);
-    if (o.context && locs && page) await eachScoped(page, locs[k], go);
-    else await go();
+    if (o.context && locs && page) {
+      const here = got.locAt ? await got.locAt(k) : locs[k];
+      if (!here) {
+        recordEvent({ type: 'log', level: 'warn', msg: `repeat: item ${k + 1} is gone; skipped` });
+        continue;
+      }
+      await eachScoped(page, here, go);
+    } else await go();
   }
   return items.length;
 }
@@ -1197,16 +1212,16 @@ async function actOnEach(
   loc: Locator,
   n: number,
   act: (l: Locator) => Promise<unknown>,
-  ctx: RunCtx,
+  _ctx: RunCtx,
 ): Promise<void> {
-  const tok = `v${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  // Nothing is written into the page (Dan, 2026-12-06 01:37, locked): each element is held by a
+  // handle (DevTools keeps it; the page cannot see it) and by its signature for when it is redrawn.
   type Sig = { id: string; text: string; tag: string; name: string; label: string; href: string };
-  const sign = (els: Element[], k: string | null): Sig[] => {
+  const sign = (els: Element[]): Sig[] => {
     // The set's container: the nearest common ancestor; IDs count only inside it.
     let box: Element | null = els[0]?.parentElement ?? null;
     while (box && !els.every((e) => box!.contains(e))) box = box.parentElement;
-    return els.map((el, i) => {
-      if (k) el.setAttribute('data-pb-every', `${k}-${i}`);
+    return els.map((el) => {
       let id = '';
       for (let a: Element | null = el; a && a !== box; a = a.parentElement)
         if (a.id) {
@@ -1223,20 +1238,33 @@ async function actOnEach(
       };
     });
   };
-  const sigs = (await loc.evaluateAll(sign, tok)) as Sig[];
-  const page = ctx.page;
+  const handles = await loc.elementHandles();
+  const sigs = (await loc.evaluateAll(sign)) as Sig[];
+  const done = new Set<number>();
   for (let i = 0; i < n; i++) {
-    const mine = (ctx.root ?? page).locator(`[data-pb-every="${tok}-${i}"]`);
-    if ((await mine.count()) === 1) {
-      await act(mine);
+    const h = handles[i];
+    // Still on the page: act on it where it now sits among the matches.
+    const at = h
+      ? ((await loc
+          .evaluateAll((els, t) => (els as Element[]).indexOf(t as Element), h)
+          .catch(() => -1)) as number)
+      : -1;
+    if (at >= 0) {
+      done.add(i);
+      await act(loc.nth(at));
       continue;
     }
-    // Redrawn or gone: match what matches now (and is not marked) to the ones still to do.
-    const nowAll = (await loc.evaluateAll((els) =>
-      els.map((e) => !e.hasAttribute('data-pb-every')),
-    )) as boolean[];
-    const free = nowAll.flatMap((f, k) => (f ? [k] : []));
-    const now = ((await loc.evaluateAll(sign, null)) as Sig[]).filter((_, k) => nowAll[k]);
+    // Redrawn or gone: match what matches now (and was not acted on) to the ones still to do.
+    const nowEls = await loc.elementHandles();
+    const isDone = await Promise.all(
+      nowEls.map(async (e) => {
+        for (const k of done)
+          if (await e.evaluate((a, b) => a === b, handles[k]).catch(() => false)) return true;
+        return false;
+      }),
+    );
+    const free = isDone.flatMap((d, k) => (d ? [] : [k]));
+    const now = ((await loc.evaluateAll(sign)) as Sig[]).filter((_, k) => !isDone[k]);
     const want = sigs[i];
     const todo = n - i;
     let pickAt: number | undefined;
@@ -1267,9 +1295,10 @@ async function actOnEach(
       recordEvent({ type: 'log', level: 'warn', msg: `every: element ${i + 1} of ${n} is gone; skipped` });
       continue;
     }
-    const el = loc.nth(free[pickAt]);
-    await el.evaluate((e, k) => e.setAttribute('data-pb-every', k), `${tok}-${i}`).catch(() => undefined);
-    await act(el);
+    const k = free[pickAt];
+    handles[i] = nowEls[k];
+    done.add(i);
+    await act(loc.nth(k));
   }
 }
 
