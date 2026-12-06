@@ -180,7 +180,39 @@ states: collapsed
 
 ### 2.2 VS Code
 
-Not recorded yet. Filled in a later commit on this branch.
+`vscode-nope.spec.ts`, its own process, throwaway `--user-data-dir` `C:\pb\gcc\scratch\vscode-user` and `--extensions-dir` `C:\pb\gcc\scratch\vscode-ext`. The factory passed `--remote-debugging-port` because `chromiumApp` is false for this `Code.exe` (the Electron files sit in a version folder, not beside the exe). No `Code.exe` was running before the launch, and none was running after. Node pid 37264, worker pid 69848, exit 1. CLI `ms` 10963. Test 9.0 s, record `ms` 8997. Folder `20261206-103103-5439`. DevTools port 65247. Log `raw/part2/vscode-nope.out`.
+
+| Step | ms | Result |
+| --- | --- | --- |
+| open the "Code" App | 5869 | ok. `appOpened` 1798 ms (`its main window`). `chromiumApp false` |
+| click the "Nope" Button | 2832 | FAIL |
+| close the App | 45 | ok |
+
+The failure:
+
+```
+PbError: nothing matches the "Nope" Button
+Fix: did you mean "More"?
+```
+
+Expected: the failure waits for the web content (up to 5 s), and the outline lists grafted `w0…` nodes. The click phrase is 2827 ms: the 1500 ms find, then `settleGraft` returned as soon as the page was ready (the open had already taken 5.9 s), then the snapshot. The outline starts with grafted nodes (`w0n24` menuitem "File", `w0n27` "Edit", `w0n30` "Selection", `w0n33` "View", `w0n36` "Go"). matches.
+
+Viewer `diagnosis/viewer-Code.html` (234,535 bytes), screenshot `raw/part2/viewer-Code.png`, boxes `raw/part2/viewer-Code.json`. The fresh profile shows the Welcome page in the editor. Image `1216x808`.
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| box count | boxes are drawn | 343 | matches |
+| grafted | `w` refs over the editor | 121 boxes with a `w` ref | matches |
+| negative positions | none | `negativeCount` 0 | matches |
+| editor box on the editor | sits on the editor | `n85` textbox "Overview of how to get up to speed with your editor." at `56,70`, `852x708`, over the welcome editor. The screenshot shows the `w0` boxes on the welcome controls inside that area | matches |
+
+Clicking the File box set the panel to:
+
+```
+w0n24  menuitem "File"
+level: reachable
+states: none
+```
 
 ## 3. Desktop finds wait for the window
 
