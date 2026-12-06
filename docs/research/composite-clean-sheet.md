@@ -22,6 +22,8 @@ Today the snapshot has a `kind` of `browser` or `desktop`, and each driver conve
 4. **Answer the same queries everywhere:** CSS, XPath, role and name, descriptions, and the human levels. Queries work over what is known, and say when the answer depends on something unknown.
 5. **Grow lazily.** A question pulls in only the sources it needs, cheapest first, within a budget, at the allowed tier.
 
+6. **Stay open to inputs nobody has thought of yet (a guiding principle, Dan, 20:37).** The design must take any future input, such as a new OS accessibility API, a new device, a vision model or a new protocol, without being redesigned. A new input only declares what it can tell (fields, spaces), what it costs, its tier and where it is available, and then plugs in as a source (section 3). Queries, views, levels and identity read only the facts, never a source directly, so they never change when a source is added. A design choice that would tie the model to one known input is wrong by this principle.
+
 ## 2. The model
 
 Five ideas carry everything.

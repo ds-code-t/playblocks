@@ -470,7 +470,7 @@ Still dead, and not retried:
 
 ### The clean-sheet design (Dan, 20:31)
 
-A fresh design for one platform-neutral snapshot (browser, desktop, later mobile, or combined), using everything in this compendium: `composite-clean-sheet.md`. It describes spaces, nodes, claims with evidence, derived levels, sources as plugins, views, and recipes for the kinds of composite. It also lists what survives from today and a step-by-step path. Research only.
+A fresh design for one platform-neutral snapshot (browser, desktop, later mobile, or combined), using everything in this compendium: `composite-clean-sheet.md`. Its guiding principle is that any future input, even one nobody knows of yet, plugs in as a source without redesign. It describes spaces, nodes, claims with evidence, derived levels, sources as plugins, views, and recipes for the kinds of composite. It also lists what survives from today and a step-by-step path. Research only.
 
 ## 10. Where everything lives
 
