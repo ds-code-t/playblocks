@@ -6,7 +6,7 @@ Branch: `review/grok-casita-retest-2-2026-12-06`, created from `origin/main` at 
 
 Harness and raw output: `docs/review/grok-casita-retest-2-2026-12-06/`. Scratch for this run was `C:\pb\gcc\scratch` (deleted; this clone stays).
 
-Part 5 is a second pass and is not this run.
+Part 5.125, the 125% display-scale pass, is appended below.
 
 ## Set-up
 
@@ -364,7 +364,198 @@ Expected without tracing: about 1.5 s per click. Got 1.3 to 1.7 s. matches. Ever
 
 ## 5. Real OS display scaling
 
-Run as a second pass after this report (see the section appended below).
+### 5.125 Real OS display scaling at 125%
+
+Second pass on the same commit and branch. No PlayBlocks source was edited. Display scaling, the registry, and Windows Settings were not changed by this pass. `PLAYBLOCKS_DPI_AWARE` was unset, so the desktop helper ran its default path.
+
+The orchestrator's check, from `C:\pb\gcc\scale\verified-125.txt`, in a fresh per-monitor-aware process:
+
+```
+perMonitorV2Aware=True
+\\.\DISPLAY5 bounds=(0,0,1920x1080) effectiveDpi=120 scale=125% primary=True
+\\.\DISPLAY6 bounds=(-1920,3,1920x1080) effectiveDpi=120 scale=125% primary=False
+```
+
+`C:\pb\gcc\scale\original-scale.json` records both monitors at `currentPct` 100. Frameworks were reinstalled with `npm i --prefix C:\pb\gcc\scratch\fw` (37 packages). `FW=C:\pb\gcc\scratch\fw\node_modules`. Raw files: `docs/review/grok-casita-retest-2-2026-12-06/raw/scale-125/`.
+
+#### 0.1 Headless, unmodified
+
+`node scripts/visibility-torture.mjs`. Node pid 27412, exit 0. Wall clock 23052 ms.
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| tally | `exact 74, level only 0, wrong 0 of 74` | `exact 74, level only 0, wrong 0 of 74; reveals that worked 25 of 25` | matches |
+| live state | `live state right 5 of 5` | `live state right 5 of 5` | matches |
+
+```
+capture 26 ms; angular: ok; page errors: none
+```
+
+Headless Chromium keeps its own viewport (`1280×720`) and does not follow the OS scale. The tally matches the 100% run. matches.
+
+#### 0.1 Headed, OS scale
+
+Copy: `docs/review/grok-casita-retest-2-2026-12-06/visibility-headed.mjs`. Same scoring and the same browser choice as the unmodified script (`channel=chrome`). Launch is `headless: false`, `viewport: null`, `--window-size=1280,800`, and no `deviceScaleFactor`. Every page, including the reveal pages, uses that viewport. Node pid 33120, exit 0. Wall clock 24083 ms. `browser.process()` did not return a pid. `browser.close()` ran, and a check afterwards found no Playwright Chrome.
+
+```
+PLACE dpr=1.25 screenX=10 screenY=10 outer=1282x802 inner=1267x707 screen=1536x864 avail=1536x816 availOrigin=0,0
+capture 26 ms; angular: ok; page errors: none
+exact 74, level only 0, wrong 0 of 74; reveals that worked 25 of 25
+live state right 5 of 5
+```
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| `devicePixelRatio` | 1.25 | 1.25 | matches |
+| screen | one of the two 125% monitors | primary `DISPLAY5`. CSS screen `1536×864` is `1920×1080 / 1.25`, origin `0,0`. The window opened at CSS `(10, 10)` | matches |
+| tally | `exact 74, level only 0, wrong 0 of 74` | the same line as headless, reveals 25 of 25 | matches |
+| rows that changed | report any | none | matches |
+
+No row changed. The headed CSS viewport is `1267×707` inside an outer window of `1282×802`. The headless fixture is `1280×720`. The 13px difference does not cross a visibility boundary: the "below the fold" block is `margin-top: 1600px` (`.far` in the fixture), which is still below a 707px viewport, and the flex row at 1267px keeps the same cells on the first screen.
+
+#### D.1 Notepad dump
+
+No `notepad.exe` was running. `node scripts/composite-dump.ts --desktop notepad.exe --name notepad125 --out C:\pb\gcc\scratch\desktop`. Node pid 64660, exit 0. Wall clock 3609 ms.
+
+```
+C:\pb\gcc\scratch\desktop\desktop-notepad125.uia.json 548 ms (cache), providers loaded, OCR not available here
+```
+
+The dump's `close` returned and a Notepad process was still listed (pid 75000). It had no window left by the time the next step looked, and it was not killed. The snapshot was already written.
+
+`new Snapshot(...)` on `desktop-notepad125.snapshot.json`. Viewport `1501×900`. The raw tree's window rect is `-1720, 123, 1501×900` (the left monitor; Notepad opened there by itself). `meta` is `title`, `app`, `capturedAt` only. `frame` is null. A walk of both JSON files found no key matching scale, dpi, or pixel ratio.
+
+| Item | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| editor box | 100% was `6,75,1189,607` | `n2` textbox "Text editor" `8,93,1485,759` | MISMATCH against those numbers. `×1.25` is `7.5, 93.75, 1486.25, 758.75`, and the dump is within 1px of that |
+| File box | 100% was `10,42,41,32` | `n14` menuitem "File" `13,52,52,40` | MISMATCH against those numbers. `×1.25` is `12.5, 52.5, 51.25, 40`, and the dump is within 1px of that |
+| scale or dpi in `meta` / `frame` | the capture says 125% or 1.25 | no such field | MISMATCH |
+
+The window's `1501×900` is `1201×720 × 1.25`, the size the 100% run's Notepad had. The boxes are physical pixels. The dump does not say so.
+
+`evidence()`:
+
+```
+[
+  {
+    "ref": "n2",
+    "role": "textbox",
+    "name": "Text editor",
+    "level": "visible",
+    "box": { "x": 8, "y": 93, "w": 1485, "h": 759 },
+    "evidence": {
+      "ref": "n2",
+      "role": "textbox",
+      "name": "Text editor",
+      "level": "visible",
+      "claims": { "role": [{ "s": "uia", "v": "textbox" }], "name": [{ "s": "uia", "v": "Text editor" }] },
+      "facts": [{ "fact": "box", "value": { "x": 8, "y": 93, "w": 1485, "h": 759 }, "s": "uia" }],
+      "unknown": [
+        "whether something covers it: no hit test here",
+        "whether it is drawn: no screenshot in this capture (the pixels source can tell)"
+      ]
+    }
+  },
+  {
+    "ref": "n14",
+    "role": "menuitem",
+    "name": "File",
+    "level": "visible",
+    "box": { "x": 13, "y": 52, "w": 52, "h": 40 },
+    "evidence": {
+      "ref": "n14",
+      "role": "menuitem",
+      "name": "File",
+      "level": "visible",
+      "claims": { "role": [{ "s": "uia", "v": "menuitem" }], "name": [{ "s": "uia", "v": "File" }] },
+      "facts": [{ "fact": "box", "value": { "x": 13, "y": 52, "w": 52, "h": 40 }, "s": "uia" }],
+      "unknown": [
+        "whether something covers it: no hit test here",
+        "whether it is drawn: no screenshot in this capture (the pixels source can tell)",
+        "whether its text has ink: no colours from this source"
+      ]
+    }
+  }
+]
+```
+
+#### 2.1 Notepad on the left monitor, then the viewer
+
+`notepad-nope.spec.ts` from `C:\pb\gcc\scratch\proj` (junctions as in the first pass). Node pid 51844, exit 1. CLI `ms` 11123. Wall clock 11537 ms. Test `ms` 9221. Record `playblocks-results/20261206-105422-ca23`, started 10:54:23 MST. The failure is the expected missing button:
+
+```
+PbError: nothing matches the "Nope" Button
+```
+
+| Step | ms | Result |
+| --- | --- | --- |
+| open the "Notepad" App | 1861 | ok. `appOpened` 375 ms (`a new window of notepad`). Graft `port` 56606 `args` false |
+| click the "Nope" Button | 6901 | FAIL. The phrase is 6896 ms |
+| close the App | 41 | ok. The phrase is 38 ms |
+
+Expected: the find waits its 1.5 s. The recorded step is 6901 ms, the same 1500 ms find plus `settleGraft(5000)` as the 100% run. MISMATCH on the recorded time. The message matches.
+
+The move script is not per-monitor aware. It saw the verified layout divided by 1.25, and it placed pid 30216, hwnd 32637356, `Untitled - Notepad`:
+
+```
+screen primary=True bounds=0,0 1536x864
+screen primary=False bounds=-1536,2 1536x864
+place x=-1436 y=82 pid=30216
+hwnd=32637356 title=Untitled - Notepad before=-1376,98 1201x720 after=-1436,82 1201x720 ok=True
+```
+
+The origin is negative, so the window is on the left monitor. matches. `1201×720` in that process is the same window as the failure picture's `1501×900`.
+
+Viewer `diagnosis/viewer-Notepad.html` opened in headed Chrome, channel `chrome`, `viewport: null`, throwaway profile `C:\pb\gcc\scratch\chrome-viewer`. Node pid 21528, exit 0. Wall clock 1670 ms. Chrome's own `devicePixelRatio` was 1.25, on the primary monitor (`screenX=10`, `screenY=10`, CSS screen `1536×864`). The picture and the stage are both `1501×900`, so a box pixel is an image pixel (`sx=1`). Chrome pids recorded and gone after `context.close()`: 27064, 81580, 68440, 78736, 67100, 13576, 48648, 26556.
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| box count | boxes are drawn | 43 | matches |
+| negative positions | none | 0 | matches |
+| editor | on the editor | white page `8,94,1486×758` against box `8,93,1485×759` | matches, within 1px |
+| Minimize, Maximize, Close | on the buttons | the glyphs are in the picture and the boxes frame them. Glyph centers are within 1px of the box centers horizontally (0, 0.1, 0.2) | matches |
+| File, Edit, View, the formatting buttons, the status texts | on the controls, within a few pixels | the boxes are on the right strips (menu and toolbar at `y=52`, status at `y=852` to `862`). The picture has no glyph there | MISMATCH |
+
+Clicking the File box set the panel to:
+
+```
+n14  menuitem "File"
+level: visible
+states: collapsed
+```
+
+The File box (`13,52,52×40`) has no pixel darker than luma 216.8. Edit and View are the same (minimum luma 217.1 and 216.6). "Line 1, Column 1", "0 characters", and "Plain text" are the same (minimum luma about 217). A scan of the menu band, `x=0–250` and `y=40–95`, found 29 pixels under luma 140, not a word. The labels are absent from the capture, so there is no glyph offset to measure. The tab icon and the caption buttons are in the picture. Screenshots: `raw/scale-125/viewer-stage-boxes.png`, `viewer-stage-plain.png`, `crop-native-top.png`, `crop-native-caption.png`, `crop-box-caption.png`.
+
+#### Not run
+
+| Item | Why |
+| --- | --- |
+| 150% | This pass is the 125% slice. The orchestrator sets the scale. |
+| Part 0.2, parts 1, 2.2, 3, and 4 | Not part of this pass. |
+| `PLAYBLOCKS_DPI_AWARE=1` | Left unset, so this is the default helper. |
+
+#### Cleanup
+
+Junctions removed with `rmdir` and no `/S`:
+
+| Junction | Target |
+| --- | --- |
+| `C:\pb\gcc\scratch\proj\node_modules\playblocks` | `C:\pb\gcc\retest2\repo` |
+| `C:\pb\gcc\scratch\proj\node_modules\@playwright\test` | `C:\pb\gcc\retest2\repo\node_modules\@playwright\test` |
+
+`C:\pb\gcc\scratch` was then removed. `C:\pb\gcc\retest2` and `C:\pb\gcc\scale` were left in place. Display scaling was not changed.
+
+| pid | what | how |
+| --- | --- | --- |
+| 27412 | headless torture | exited 0 |
+| 33120 | headed torture | exited 0, after `browser.close()` |
+| 64660 | composite dump | exited 0 |
+| 75000 | Notepad left by the dump's close | already gone before a stop; no `taskkill` |
+| 51844 | Notepad test | exited 1, the expected failure |
+| 30216 | that test's Notepad (hwnd 32637356) | `close the App` reported ok. A later `taskkill /PID 30216` found the process already gone |
+| 21528 | viewer Chrome | exited 0, after `context.close()` |
+| 27064, 81580, 68440, 78736, 67100, 13576, 48648, 26556 | that Chrome's processes | gone after `context.close()` |
+
 
 ## Cleanup
 
@@ -375,7 +566,7 @@ Junctions removed with `rmdir` and no `/S`, so the targets stayed:
 | `C:\pb\gcc\scratch\proj\node_modules\playblocks` | `C:\pb\gcc\retest2\repo` |
 | `C:\pb\gcc\scratch\proj\node_modules\@playwright\test` | `C:\pb\gcc\retest2\repo\node_modules\@playwright\test` |
 
-`C:\pb\gcc\scratch` was then removed with `rd /s /q`. It is gone. `C:\pb\gcc\retest2\repo` is still there. Display scaling, the registry, and Windows Settings were not changed.
+`C:\pb\gcc\scratch` was then removed with `rd /s /q`. It is gone. `C:\pb\gcc\retest2\repo` is still there. Display scaling, the registry, and Windows Settings were not changed. Part 5.125 recreated that scratch folder and removed it again; its process list is in that section.
 
 Stopped by pid:
 
