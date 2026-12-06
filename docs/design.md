@@ -410,7 +410,7 @@ Call 9 of `docs/review/judgment-calls-clean-sheet.md`, locked with a firm restat
   - Definitions (element types, profiles, overrides, fixes a project writes) are a separate layer on top. They match against the composite, or correct how it is read, but are never written into its facts. The raw readings always stay as the sources gave them.
   - Between definitions, the usual inheritance scope decides. Against the page's own readings, a definition the project wrote is applied in the layer above. The facts are left alone.
 - **Provenance stays visible.** Every node keeps the space it belongs to (screen, window, page or frame, and so the platform it came from), and every fact keeps the source that reported it (the page's DOM, an OS accessibility tree, a screenshot, OCR). The shape is neutral; where each piece came from can always be asked.
-- **Decoupling first** (the project's top principle). When this batch is built, the code is checked against this rule, and anything that mixes the layers is pulled apart. A finding at locking time: overrides are still merged into the snapshot's resolved values (`applyOverrides` through the merge engine); they become a layer applied on top instead.
+- **Decoupling first** (the project's top principle). When this batch is built, the code is checked against this rule, and anything that mixes the layers is pulled apart. A finding at locking time: overrides were merged into the snapshot's stored facts. Fixed the same night: `applyOverrides` attaches them as `layer.overrides`, the stored `html` stays as the sources gave it, and a Snapshot lays them on when it reads the file.
 - **The web-content source** (`cdp`) is used only for Electron and WebView2 apps, as before.
 
 ## Composite snapshots

@@ -158,6 +158,9 @@ export class Snapshot {
   };
   readonly sections: { ref: string; role: string; title: string }[] = [];
 
+  /** Lays the definitions layer on the facts (set by overrides.ts, so the engine needs no import cycle). */
+  static layer?: (file: SnapshotFile) => string;
+
   /** The visibility cut-offs this snapshot's levels use (the file's, else the defaults). */
   readonly #cut: Thresholds;
 
@@ -165,7 +168,9 @@ export class Snapshot {
     if (!file || typeof file.html !== 'string') throw new PbError('E_INPUT', 'snapshot needs html');
     this.file = file;
     this.#cut = { ...THRESHOLDS, ...(file.thresholds ?? {}) };
-    const html = /<html[\s>]/i.test(file.html) ? file.html : `<html><body>${file.html}</body></html>`;
+    // The definitions layer on top of the facts (overrides.ts sets the hook); file.html stays raw.
+    const facts = file.layer?.overrides?.length && Snapshot.layer ? Snapshot.layer(file) : file.html;
+    const html = /<html[\s>]/i.test(facts) ? facts : `<html><body>${facts}</body></html>`;
     this.doc = linkedom.parseHTML(html).document as unknown as Document;
     this.viewport = { x: 0, y: 0, w: file.viewport?.width ?? 1280, h: file.viewport?.height ?? 720 };
     this.hasGeometry = !!this.doc.querySelector(`[${ATTR.box}]`);

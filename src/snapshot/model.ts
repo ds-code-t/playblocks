@@ -1,3 +1,4 @@
+import type { Override } from './overrides.ts';
 import type { SourceReport } from './sources.ts';
 
 // Snapshot data shapes. The canonical tree is the only stored tree; everything
@@ -19,6 +20,11 @@ export interface SnapshotFile {
   frames?: NestedFrame[];
   /** What each source did in this capture (C3): the first built the tree. */
   sources?: SourceReport[];
+  /**
+   * The definitions layer (Dan, 2026-12-06 00:44, locked): what the project wrote on top of the
+   * facts (overrides), kept apart from them; a Snapshot reads it on top when it is built.
+   */
+  layer?: { overrides?: Override[] };
   /** The visibility cut-offs the levels were worked out with (setting "visibility"); defaults when absent. */
   thresholds?: Partial<Thresholds>;
 }

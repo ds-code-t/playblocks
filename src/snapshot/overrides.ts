@@ -1,8 +1,9 @@
 // The override layer (composite rebuild C12; Dan, 2026-12-05, locked): a test author's fix for a
 // bad tree, as data next to the selectors (`overrides:` in a *.selectors.yaml file). Each override
-// either corrects nodes a query finds, or adds a node at a box where the tree has nothing. They go
-// through the merge engine as the source "override", which the policy table puts first, so the
-// snapshot shows them as overrides in its provenance.
+// either corrects nodes a query finds, or adds a node at a box where the tree has nothing. Since
+// 2026-12-06 they are a layer on top of the composite, never merged into its stored facts: a
+// Snapshot lays them on when it reads the file, through the merge engine as the source "override"
+// (first in the policy table), so its view shows them in its provenance.
 import { type SourceRecord, mergeRecords } from './merge.ts';
 import type { Box, SnapshotFile } from './model.ts';
 import { query } from './query.ts';
@@ -33,12 +34,25 @@ export function currentOverrides(): readonly Override[] {
   return overrides;
 }
 
-/** The snapshot with the overrides that apply to it laid on (the same file when none apply). */
+/**
+ * The definitions layer (Dan, 2026-12-06 00:44, locked): the composite records only what sources
+ * report, so overrides are never written into its facts. This returns the same capture with the
+ * overrides that apply to it attached as a layer (`layer.overrides`); a Snapshot reads the layer on
+ * top of the facts when it is built, and `file.html` stays exactly as the sources gave it.
+ */
 export function applyOverrides(file: SnapshotFile, list: readonly Override[] = overrides): SnapshotFile {
   const here = `${file.meta?.title ?? ''} ${file.meta?.url ?? ''} ${file.meta?.app ?? ''}`;
   const apply = list.filter((o) => !o.where || here.includes(o.where));
   if (!apply.length) return file;
-  const snap = new Snapshot(file);
+  return { ...file, layer: { ...(file.layer ?? {}), overrides: apply.map((o) => ({ ...o })) } };
+}
+
+/** The markup a Snapshot reads: the facts with the definitions layer laid on (the facts unchanged). */
+export function layeredHtml(file: SnapshotFile): string {
+  const apply = file.layer?.overrides ?? [];
+  const raw: SnapshotFile = { ...file, layer: undefined };
+  if (!apply.length) return file.html;
+  const snap = new Snapshot(raw);
   const records: SourceRecord[] = [];
   apply.forEach((o, i) => {
     const fields = { role: o.role, name: o.name, value: o.value };
@@ -50,6 +64,8 @@ export function applyOverrides(file: SnapshotFile, list: readonly Override[] = o
       records.push({ source: 'override', key: `o${i}`, box, ...fields });
     }
   });
-  if (!records.length) return file;
-  return mergeRecords(file, records, { name: 'override', ms: 0, nodes: records.length }).file;
+  if (!records.length) return file.html;
+  return mergeRecords(raw, records, { name: 'override', ms: 0, nodes: records.length }).file.html;
 }
+
+Snapshot.layer = layeredHtml;
