@@ -1,0 +1,78 @@
+// Explaining a failure with the complete copy (G38, locked; K7): when a test fails, while its
+// page is still open, PlayBlocks keeps the complete offline copy of the page (G37) and the
+// composite snapshot at that moment, with every node's level and the reason, in the test's
+// diagnosis. On by default with a time budget (setting `failureCopy`). The copy is built from
+// outside (principle 19); values in secret fields and masked values never leave.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Page, TestInfo } from '@playwright/test';
+import { BrowserDriver, completeCopy } from '../driver-browser/index.ts';
+import { evidence, evidenceLine, Snapshot } from '../snapshot/index.ts';
+import { maskText } from '../template/index.ts';
+import { currentSettings } from './settings.ts';
+
+const lines = new WeakMap<TestInfo, string[]>();
+
+/** The copy's settings: off, on (3 s budget), or a budget and a cut. */
+export function failureCopyOf(v: unknown): { on: boolean; budgetMs: number; cut: number } {
+  if (v === 'off' || v === false) return { on: false, budgetMs: 0, cut: 0 };
+  const o = (typeof v === 'object' && v ? v : {}) as { budgetMs?: number; cut?: number };
+  return { on: true, budgetMs: o.budgetMs ?? 3000, cut: o.cut ?? 500 };
+}
+
+/** At the end of a failed test, while the page is open: the copy and the composite. Never throws. */
+export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Promise<void> {
+  if (ti.status === ti.expectedStatus || !page || page.isClosed?.()) return;
+  const want = failureCopyOf(currentSettings().failureCopy);
+  if (!want.on) return;
+  const out: string[] = [];
+  const dir = ti.outputPath('diagnosis');
+  mkdirSync(dir, { recursive: true });
+  try {
+    const copy = await completeCopy(page, { budgetMs: want.budgetMs, cut: want.cut });
+    if (copy.html) {
+      const f = join(dir, 'copy.html');
+      writeFileSync(f, maskText(copy.html));
+      await ti
+        .attach('diagnosis: complete copy', { path: f, contentType: 'text/html' })
+        .catch(() => undefined);
+      out.push(
+        `- The complete copy of the page (every frame and shadow root, typed values, no scripts; ${copy.frames} frame(s), ${copy.shadows} shadow root(s), ${copy.ms} ms${copy.note ? `; ${copy.note}` : ''}): \`diagnosis/copy.html\``,
+      );
+    } else out.push(`- No complete copy: ${copy.note}`);
+  } catch (e) {
+    out.push(`- No complete copy: ${(e as Error).message.split('\n')[0]}`);
+  }
+  try {
+    const file = await new BrowserDriver(page).snapshot();
+    const f = join(dir, 'snapshot.json');
+    writeFileSync(f, maskText(JSON.stringify(file)));
+    await ti
+      .attach('diagnosis: composite', { path: f, contentType: 'application/json' })
+      .catch(() => undefined);
+    out.push(
+      '- The composite at the failure, every element with its level and why: `diagnosis/snapshot.json` (`playblocks snapshot evidence diagnosis/snapshot.json <ref>` for one element)',
+    );
+    // The elements the failure names: their evidence in one line each.
+    const snap = new Snapshot(file);
+    const msg = ti.errors.map((e) => e.message ?? '').join('\n');
+    const refs = [...new Set(msg.match(/\b(?:[fw]\d+)?n\d+\b/g) ?? [])]
+      .filter((r) => snap.byRef.has(r))
+      .slice(0, 3);
+    for (const r of refs) {
+      const ev = evidence(snap, r);
+      out.push(
+        `- ${r} (${ev.role} "${ev.name}"): ${ev.level}${evidenceLine(ev) ? `; ${evidenceLine(ev)}` : ''}`,
+      );
+    }
+  } catch (e) {
+    out.push(`- No composite at the failure: ${(e as Error).message.split('\n')[0]}`);
+  }
+  lines.set(ti, out);
+}
+
+/** The lines the copy adds to diagnosis.md. */
+export function failureCopyLines(ti: TestInfo): string[] {
+  const l = lines.get(ti);
+  return l?.length ? ['', '### The page at the failure', '', ...l, ''] : [];
+}

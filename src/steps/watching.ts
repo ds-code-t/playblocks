@@ -5,6 +5,7 @@ import { writeFileSync } from 'node:fs';
 import type { Page, TestInfo } from '@playwright/test';
 import { maskText } from '../template/index.ts';
 import { diagnose, setWatchMasker, Watch } from '../watch/index.ts';
+import { failureCopyLines } from './failurecopy.ts';
 import { recordingLines, recordPage } from './recording.ts';
 
 setWatchMasker(maskText);
@@ -39,7 +40,7 @@ export function watchStep(ti: TestInfo | undefined, title: string): void {
 /** At the end of a test: attach the rows, and a diagnosis when it failed. */
 export async function finishWatch(ti: TestInfo): Promise<void> {
   const w = watches.get(ti);
-  const extra = recordingLines(ti);
+  const extra = [...recordingLines(ti), ...failureCopyLines(ti)];
   if (!w || !w.seq) {
     if (w) watches.delete(ti);
     // No watch rows (watching off), but a failure recording: its own short diagnosis.

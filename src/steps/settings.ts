@@ -85,6 +85,12 @@ export interface Settings {
    * dashboard is rebuilt from the run records.
    */
   localDashboard: boolean;
+  /**
+   * Explaining a failure with the complete copy (Dan, 2026-12-05, locked; G38): when a test fails,
+   * the complete offline copy of the page and the composite at that moment go into its diagnosis.
+   * On by default with a time budget: 'on' (3 s), 'off', or { budgetMs, cut }.
+   */
+  failureCopy: 'on' | 'off' | { budgetMs?: number; cut?: number };
 }
 
 /** Where a block's results go when it finishes: off, a target, or a target and its token's variable. */
@@ -163,6 +169,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   keepRunsSize: '2GB',
   publish: 'off',
   localDashboard: false,
+  failureCopy: 'on',
 };
 
 export const SETTINGS_HELP: Record<string, string> = {
@@ -190,6 +197,8 @@ export const SETTINGS_HELP: Record<string, string> = {
     'The publish block: when this block finishes (the whole run on the master block), its results are added to a shared dashboard: pages:owner/repo (GitHub Pages) or folder:path. Or { to, token }: token names the environment variable holding the GitHub token (GITHUB_TOKEN in GitHub Actions). Off by default, never a default target; each publish adds to what is there and never replaces it.',
   localDashboard:
     'Rebuild the local dashboard from the run records when the run ends. On for runs started from the Workbench; a plain run turns it on with PLAYBLOCKS_LOCAL_DASHBOARD=true. The records themselves are always kept.',
+  failureCopy:
+    "When a test fails, keep the complete offline copy of the page (every frame and shadow root, typed values, no scripts) and the composite at that moment, with each element's level and why, in its diagnosis: on (default, 3 s budget), off, or { budgetMs, cut } (cut: containers with more children are copied as plain markup). Chromium pages; built from outside, so the page cannot see it.",
   humanMode:
     'Human mode for everything that touches the screen: strict (default: a step that cannot see its element fails), fallback (that step runs in full mode, with a warning in the log), or full (full mode throughout; the blocks show an outline).',
   triggers:

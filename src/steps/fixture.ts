@@ -157,6 +157,9 @@ export const test = dataTest.extend<StepFixtures>({
     // While the pages are still open: finish the test's audits (Phase 58), then save the failure
     // recording, or just stop it (Phase 57).
     await finishAudits(info).catch(() => undefined);
+    // A failed test keeps the complete copy of its page and the composite (G38), before anything
+    // else touches the page.
+    await keepFailureCopy(info, page).catch(() => undefined);
     await finishRecording(info).catch(() => undefined);
   },
 });
@@ -164,6 +167,7 @@ export const test = dataTest.extend<StepFixtures>({
 export { expect };
 import { pruneOnce, REPORTER_PATH, RESULTS_DIR } from '../records/index.ts';
 import { recordCanvasText } from './canvastext.ts';
+import { keepFailureCopy } from './failurecopy.ts';
 import { notePublishAtTestEnd } from './publishblock.ts';
 import { recordChanges } from './tense.ts';
 
