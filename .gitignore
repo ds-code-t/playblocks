@@ -31,3 +31,6 @@ playblocks-index/
 test-results/
 playwright-report/
 .playblocks/
+
+# A node_modules link (a worktree that shares the main checkout's packages) is never committed.
+/node_modules
