@@ -401,6 +401,18 @@ Call 8 of `docs/review/judgment-calls-clean-sheet.md`, locked. To build.
   - A group shows a small marker when anything in it was changed on that block, so an override is never hidden by being tucked away.
   - Every setting inside keeps its inheritance scope.
 
+## Decisions from the review, part 4 (locked, Dan, voice, 2026-12-06 00:22 to 00:44)
+
+Call 9 of `docs/review/judgment-calls-clean-sheet.md`, locked with a firm restatement of the composite's guiding principles.
+
+- **The composite records only what sources report.**
+  - It is neutral data, the same in shape for every surface: browser pages in any browser, Windows, Mac and Linux apps, later phones.
+  - Definitions (element types, profiles, overrides, fixes a project writes) are a separate layer on top. They match against the composite, or correct how it is read, but are never written into its facts. The raw readings always stay as the sources gave them.
+  - Between definitions, the usual inheritance scope decides. Against the page's own readings, a definition the project wrote is applied in the layer above. The facts are left alone.
+- **Provenance stays visible.** Every node keeps the space it belongs to (screen, window, page or frame, and so the platform it came from), and every fact keeps the source that reported it (the page's DOM, an OS accessibility tree, a screenshot, OCR). The shape is neutral; where each piece came from can always be asked.
+- **Decoupling first** (the project's top principle). When this batch is built, the code is checked against this rule, and anything that mixes the layers is pulled apart. A finding at locking time: overrides are still merged into the snapshot's resolved values (`applyOverrides` through the merge engine); they become a layer applied on top instead.
+- **The web-content source** (`cdp`) is used only for Electron and WebView2 apps, as before.
+
 ## Composite snapshots
 
 - Obscured content (2026-12-04): before a capture, DevTools hands every closed shadow root (and those in frames) to the capture, which walks them like open ones and marks what is inside; frames inside closed roots are stitched. Text drawn on a canvas is noted as it is drawn and appears as `pb-canvas-text` children with boxes. When a step cannot find its element the ordinary way, it looks there, and acts through element handles or at the drawn text's position. Chromium only for closed roots.

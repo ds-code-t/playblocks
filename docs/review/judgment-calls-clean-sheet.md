@@ -4,7 +4,7 @@ Dan, 2026-12-05 21:00: "make your own judgment calls for anything you come up on
 
 Each entry: the call, why, and how to undo it.
 
-Reviewed with Dan 2026-12-05 22:01 to 22:42: calls 1 to 6, decisions locked in `docs/design.md`, "Decisions from the review of the clean-sheet judgment calls" (call 3 changed: steps no longer open panels, tabs or menus on their own by default; call 5 became a setting). Call 7 kept (2026-12-06 00:12). Call 8 locked with additions (00:22; design.md, part 3). Calls 9 to 20 still to review.
+Reviewed with Dan 2026-12-05 22:01 to 22:42: calls 1 to 6, decisions locked in `docs/design.md`, "Decisions from the review of the clean-sheet judgment calls" (call 3 changed: steps no longer open panels, tabs or menus on their own by default; call 5 became a setting). Call 7 kept (2026-12-06 00:12). Call 8 locked with additions (00:22; design.md, part 3). Call 9 locked as a layer rule (00:44; design.md, part 4). Calls 10 to 20 still to review.
 
 Dan, 21:00: every decision is reviewed against the composite's guiding principles (one platform-neutral snapshot, constant queries and views, honest unknowns, extensibility to unknown inputs, light and lazy) and PlayBlocks' principles (AGENTS.md 1 to 20). Each call below names the principles it was checked against.
 
