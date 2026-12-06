@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PlayBlocks screenshot fixture</title>
+<style>
+  html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: #eef1f4; color: #1b2430; font-family: "Segoe UI", Arial, sans-serif; }
+  * { box-sizing: border-box; }
+  #app { width: 1280px; height: 720px; display: flex; flex-direction: column; }
+  header { height: 56px; display: flex; align-items: center; padding: 0 20px; color: #fff; }
+  header .brand { font-weight: 650; letter-spacing: 0.2px; font-size: 16px; }
+  header .crumb { margin-left: 18px; opacity: 0.85; font-size: 13px; }
+  #clock { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 14px; }
+  .body { flex: 1; display: flex; min-height: 0; }
+  aside { width: 196px; color: #d5deea; padding: 16px 12px; font-size: 13px; }
+  aside div { padding: 8px 10px; border-radius: 6px; margin-bottom: 4px; }
+  aside div.on { background: rgba(255,255,255,0.12); color: #fff; }
+  main { flex: 1; padding: 18px 22px; overflow: hidden; position: relative; }
+  h1 { margin: 0 0 12px; font-size: 22px; font-weight: 650; }
+  .cards { display: flex; gap: 12px; margin-bottom: 14px; }
+  .card { background: #fff; border-radius: 8px; padding: 12px 14px; width: 180px; box-shadow: 0 1px 2px rgba(16,24,40,0.06); }
+  .card b { display: block; font-size: 20px; margin-top: 4px; }
+  .card span { color: #5c6b7a; font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e6ebf0; }
+  th { background: #f8fafc; color: #526171; font-weight: 600; }
+  .search { margin-bottom: 10px; }
+  input[type="text"] { height: 34px; border: 1px solid #c5d0dc; border-radius: 6px; padding: 0 10px; font: inherit; width: 280px; background: #fff; }
+  input.focus { outline: 2px solid #2d6aa3; border-color: #2d6aa3; }
+  label { display: block; font-size: 12px; color: #526171; margin: 10px 0 4px; }
+  .row { display: flex; gap: 16px; }
+  button { height: 34px; border: 0; border-radius: 6px; padding: 0 14px; font: inherit; background: #1f4e79; color: #fff; }
+  button.hover { filter: brightness(1.25); }
+  button.ghost { background: #e8eef5; color: #1b2430; }
+  .check { font-size: 13px; margin-top: 12px; }
+  .modal { position: absolute; inset: 0; background: rgba(20,28,40,0.45); display: flex; align-items: center; justify-content: center; }
+  .dialog { width: 460px; background: #fff; border-radius: 10px; padding: 18px 18px 16px; box-shadow: 0 12px 40px rgba(0,0,0,0.2); }
+  .banner { display: flex; gap: 12px; align-items: flex-start; background: #fff; border: 1px solid #f1c0c2; border-left: 4px solid #d13438; border-radius: 8px; padding: 12px 14px; width: 520px; }
+  .banner.warn { border-color: #f3dd9a; border-left-color: #c47d00; }
+  .banner h2 { margin: 0 0 4px; font-size: 15px; }
+  .banner p { margin: 0; color: #3d4b5c; font-size: 13px; }
+  .ok { background: #fff; border-radius: 8px; padding: 18px; width: 420px; }
+  .spin { width: 36px; height: 36px; border-radius: 50%; border: 4px solid #d5deea; border-top-color: #1f4e79; }
+  .drop { background: #fff; border: 1px solid #c5d0dc; border-radius: 6px; width: 280px; margin-top: 4px; }
+  .drop div { padding: 7px 10px; font-size: 13px; }
+  .drop div.sel { background: #e7f0fa; }
+  #caretbar { position: absolute; width: 2px; background: #111; }
+  .plate { width: 1280px; height: 720px; background: #fff; position: relative; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const SKINS = [
+  { name: 'Northwind', bar: '#1f4e79', side: '#16324f', pay: '#1f4e79' },
+  { name: 'Cedar', bar: '#1e3a34', side: '#142824', pay: '#1e3a34' },
+  { name: 'Harbor', bar: '#3d2f4f', side: '#2a2038', pay: '#3d2f4f' },
+];
+const ROWS = [
+  ['AC-1044', 'Ava Lopez', 'Northwind', 'Open', '$1,240.00'],
+  ['AC-1045', 'Ben Ortiz', 'Fabrikam', 'Review', '$860.50'],
+  ['AC-1046', 'Chi Nguyen', 'Contoso', 'Open', '$2,015.00'],
+  ['AC-1047', 'Drew Patel', 'Adventure', 'Hold', '$430.00'],
+  ['AC-1048', 'Evan Brooks', 'Litware', 'Open', '$90.00'],
+  ['AC-1049', 'Faye Kim', 'Tailspin', 'Closed', '$0.00'],
+  ['AC-1050', 'Gus Meyer', 'Wide World', 'Open', '$640.20'],
+  ['AC-1051', 'Hana Ito', 'Alpine', 'Review', '$1,880.00'],
+];
+const FIELD = new Set([6, 7, 8, 9, 10, 11, 12, 13, 14]);
+
+function clock(sec) {
+  return '09:41:' + String(sec).padStart(2, '0');
+}
+function icon(kind, size) {
+  const s = size || 28;
+  if (kind === 'tri') {
+    return `<svg id="erricon" width="${s}" height="${s}" viewBox="0 0 28 28" aria-label="warning"><path d="M14 3 L26 25 L2 25 Z" fill="#c47d00"/><rect x="13" y="10" width="2" height="8" fill="#fff"/><rect x="13" y="20" width="2" height="2" fill="#fff"/></svg>`;
+  }
+  if (kind === 'broken') {
+    return `<svg id="erricon" width="${s}" height="${s}" viewBox="0 0 28 28" aria-label="broken image"><rect x="2" y="4" width="24" height="20" rx="2" fill="#e8eef5" stroke="#8aa0b8"/><path d="M6 20 L12 12 L16 16 L19 13 L24 20" fill="none" stroke="#8aa0b8" stroke-width="1.5"/><circle cx="10" cy="10" r="2" fill="#8aa0b8"/></svg>`;
+  }
+  return `<svg id="erricon" width="${s}" height="${s}" viewBox="0 0 28 28" aria-label="error"><circle cx="14" cy="14" r="12" fill="#d13438"/><path d="M9 9 L19 19 M19 9 L9 19" stroke="#fff" stroke-width="2.2" stroke-linecap="square"/></svg>`;
+}
+function shell(skin, sec, nav, main) {
+  const items = ['Home', 'Accounts', 'Payments', 'Reports'].map((n, i) => `<div class="${i === nav ? 'on' : ''}">${n}</div>`).join('');
+  return `<header style="background:${skin.bar}"><div class="brand">${skin.name} Billing</div><div class="crumb">Workspace / ${['Home','Accounts','Payments','Reports'][nav]}</div><div id="clock">${clock(sec)}</div></header><div class="body"><aside style="background:${skin.side}">${items}</aside><main>${main}</main></div>`;
+}
+function table(offset, query) {
+  const q = (query || '').toLowerCase();
+  const rows = ROWS.filter((r) => !q || r.join(' ').toLowerCase().includes(q)).slice(offset);
+  const body = rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('');
+  const box = query !== undefined ? `<div class="search"><input type="text" value="${query}" readonly></div>` : '';
+  return `${box}<table><thead><tr><th>Account</th><th>Name</th><th>Company</th><th>Status</th><th>Balance</th></tr></thead><tbody>${body}</tbody></table>`;
+}
+function form(o) {
+  const email = o.email || '';
+  const name = o.name || '';
+  const focus = o.focus || '';
+  const emailCls = focus === 'email' ? 'focus' : '';
+  const nameCls = focus === 'name' ? 'focus' : '';
+  return `<h1>Open account</h1>
+    <div class="row">
+      <div><label>Email</label><input id="email" class="${emailCls}" type="text" value="${email}" readonly></div>
+      <div><label>Name</label><input id="name" class="${nameCls}" type="text" value="${name}" readonly></div>
+    </div>
+    <label>Country</label>
+    <input id="country" type="text" value="${o.country || ''}" readonly>
+    ${o.drop ? `<div class="drop"><div>United States</div><div class="sel">Canada</div><div>Mexico</div></div>` : ''}
+    <div class="check">${o.terms ? '☑' : '☐'} I agree to the billing terms</div>
+    <div style="margin-top:16px"><button id="pay" class="${o.hover ? 'hover' : ''}" style="background:${o.pay}">Continue</button> <button class="ghost">Cancel</button></div>`;
+}
+
+function render(o) {
+  const step = o.step | 0;
+  const phase = ((step % 20) + 20) % 20;
+  const skin = SKINS[Math.floor(step / 20) % 3];
+  const sec = o.sec | 0;
+  const caret = !!o.caret;
+  const hover = !!o.hover;
+  const app = document.getElementById('app');
+  if (o.plate) {
+    const size = o.plateSize || 28;
+    app.innerHTML = `<div class="plate">${o.plate === 'banner'
+      ? `<div id="banner" class="banner" style="position:absolute;left:80px;top:80px">${icon('x', 28)}<div><h2>Something went wrong</h2><p>The payment service did not answer. Try again, or pick another card.</p></div></div>`
+      : `<div style="position:absolute;left:80px;top:80px">${icon(o.plate, size)}</div>`}</div>`;
+  } else {
+    let nav = 0;
+    let main = '';
+    if (phase === 0 || phase === 1) {
+      main = `<h1>Today</h1><div class="cards"><div class="card"><span>Open accounts</span><b>128</b></div><div class="card"><span>Due today</span><b>$18,420</b></div><div class="card"><span>Failed payments</span><b>3</b></div><div class="card"><span>Messages</span><b>11</b></div></div><h1 style="font-size:16px">Recent activity</h1>${table(0)}`;
+    } else if (phase === 2) {
+      nav = 1; main = `<h1>Accounts</h1>${table(0)}`;
+    } else if (phase === 3) {
+      nav = 1; main = `<h1>Accounts</h1>${table(0, 'a')}`;
+    } else if (phase === 4) {
+      nav = 1; main = `<h1>Accounts</h1>${table(0, 'acme')}`;
+    } else if (phase === 5) {
+      nav = 1; main = `<h1>Accounts</h1>${table(3)}`;
+    } else if (phase >= 6 && phase <= 12) {
+      nav = 1;
+      const spec = {
+        6: { email: '', name: '', focus: '', country: '' },
+        7: { email: '', name: '', focus: 'email', country: '' },
+        8: { email: 'a', name: '', focus: 'email', country: '' },
+        9: { email: 'ava@northwind.example', name: 'Ava Lopez', focus: 'email', country: '' },
+        10: { email: 'ava@northwind.example', name: 'Ava Lopez', focus: 'country', country: '', drop: true },
+        11: { email: 'ava@northwind.example', name: 'Ava Lopez', focus: '', country: 'Canada', terms: true },
+        12: { email: 'ava@northwind.example', name: 'Ava Lopez', focus: '', country: 'Canada', terms: true, review: true },
+      }[phase];
+      if (phase === 12) {
+        main = `<h1>Review</h1><div class="ok"><p><b>Ava Lopez</b></p><p>ava@northwind.example</p><p>Canada · terms accepted</p><p style="margin-top:12px"><button id="pay" class="${hover ? 'hover' : ''}" style="background:${skin.pay}">Pay $1,240.00</button></p></div>`;
+      } else {
+        main = form({ ...spec, hover, pay: skin.pay });
+      }
+    } else if (phase === 13 || phase === 14) {
+      nav = 2;
+      const card = phase === 14 ? '4242 4242 4242 4242' : '';
+      main = `<h1>Payments</h1><div class="modal"><div class="dialog"><h1 style="font-size:18px">Pay $1,240.00</h1><label>Card</label><input id="email" class="focus" type="text" value="${card}" readonly><div style="margin-top:14px"><button id="pay" class="${hover ? 'hover' : ''}" style="background:${skin.pay}">Pay now</button> <button class="ghost">Back</button></div></div></div>`;
+    } else if (phase === 15) {
+      nav = 2;
+      main = `<h1>Payments</h1><div id="banner" class="banner">${icon('x', 28)}<div><h2>Something went wrong</h2><p>The payment service did not answer. Try again, or pick another card.</p></div></div>`;
+    } else if (phase === 16) {
+      nav = 2;
+      main = `<h1>Payments</h1><div id="banner" class="banner warn">${icon('tri', 28)}<div><h2>Check the card</h2><p>The bank asked for another card. The charge was not sent.</p></div></div>`;
+    } else if (phase === 17 || phase === 18) {
+      nav = 2;
+      const deg = phase === 17 ? 20 : 200;
+      main = `<h1>Payments</h1><div class="ok"><div class="spin" style="transform:rotate(${deg}deg)"></div><p>Sending the payment…</p></div>`;
+    } else {
+      nav = 2;
+      main = `<h1>Payments</h1><div class="ok"><h2 style="margin:0 0 8px">Paid</h2><p>Receipt NW-44190 for $1,240.00 is on the account.</p></div>`;
+    }
+    app.innerHTML = shell(skin, sec, nav, main);
+    if (caret && FIELD.has(phase)) {
+      const host = document.getElementById('email') || document.getElementById('name');
+      if (host) {
+        const r = host.getBoundingClientRect();
+        const bar = document.createElement('div');
+        bar.id = 'caretbar';
+        const text = host.value || '';
+        const width = text ? Math.min(r.width - 16, text.length * 7.1) : 0;
+        bar.style.left = `${r.x + 10 + width}px`;
+        bar.style.top = `${r.y + 8}px`;
+        bar.style.height = '18px';
+        app.appendChild(bar);
+      }
+    }
+  }
+  const box = (id) => {
+    const e = document.getElementById(id);
+    if (!e) return null;
+    const r = e.getBoundingClientRect();
+    return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) };
+  };
+  return {
+    step, phase, skin: Math.floor(step / 20) % 3,
+    boxes: { clock: box('clock'), icon: box('erricon'), banner: box('banner'), email: box('email'), pay: box('pay') },
+  };
+}
+window.render = render;
+</script>
+</body>
+</html>
