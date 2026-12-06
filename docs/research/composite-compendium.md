@@ -73,11 +73,11 @@ One WebSocket protocol; one session per page or frame.
 | `DOMSnapshot.captureSnapshot` | The whole page in one call: nodes, boxes, chosen styles, paint order, text boxes, scroll rects, typed values and checked states, closed shadow roots, same-process frames, `isClickable`, blended background and text colours. | out | ran |
 | `DOM.getDocument` (with `pierce`), `describeNode`, `getOuterHTML`, `getBoxModel`, `getContentQuads`, `querySelector(All)`, `resolveNode` | Tree, markup and boxes of any node, closed shadows included. | out | ran |
 | `DOM.getNodeForLocation` (and `ignorePointerEventsNone`) | Hit test at a point; integers only. | out | ran |
-| `DOM.getTopLayerElements` | Modal dialogs, popovers, full screen, backdrop. | out | ran; empty on one Chromium build |
+| `DOM.getTopLayerElements` | Modal dialogs, popovers, full screen, backdrop. | out | ran. Needs the document pulled first (`DOM.getDocument`, even shallow); before that it is empty or an error (M52). |
 | DOM change events (`childNodeInserted` and others) | A change log from outside. | out | source |
 | `DOMDebugger.getEventListeners` | Listeners on a node. | out | ran |
 | `Accessibility.getPartialAXTree`, `getFullAXTree`, `queryAXTree` | Accessible role and name. Per node is cheap; the whole tree is expensive and collapses under a modal. | out | built (partial), ran |
-| `CSS.getStyleSheetText`, `getComputedStyleForNode`, `forcePseudoState` | Constructed style sheets, all styles of one node, forced hover and focus. | out (forcing is visible) | ran |
+| `CSS.getStyleSheetText`, `getComputedStyleForNode`, `forcePseudoState` | Constructed style sheets, all styles of one node, forced hover and focus. | out; forcing is quiet to observers but the page's own style reads and `:hover` see it (M53) | ran |
 | `Page.captureScreenshot` (viewport, clip, beyond viewport) | Pixels. A beyond-viewport shot fires `resize` events. | out | built, ran |
 | `Page.printToPDF` | Every rendered word with a box. The page sees print events. | page on live, free on copy | ran |
 | `Page.captureSnapshot` (MHTML) | A one-file archive with shadows and frames; no typed values, no canvas. | out | Grok |
@@ -100,11 +100,11 @@ One WebSocket protocol; one session per page or frame.
 
 | Interface | Gives | Tier | Status |
 | --- | --- | --- | --- |
-| Locators, registered selector engines (`pb=`) | Queries, run in Playwright's utility world. | iso | built |
+| Locators, registered selector engines (`pb=`) | Queries, run in Playwright's utility world. With `contentScript: true` an engine runs in a separate realm on all three browsers; it may return only nodes (G64). | iso | built; the realm part Grok only |
 | `page.ariaSnapshot()` | Role and name tree; open shadows only. | iso | source |
 | `page.content()`, `content({ includeShadow })` | Serialized DOM; open shadows only; no typed values. | iso | ran |
 | `inputValue`, `isChecked`, `boundingBox` | Form state and boxes. | iso | ran |
-| `screenshot()` (viewport, element, `fullPage`, `mask`) | Pixels. `fullPage` fires `resize` on Chromium only; `mask` adds an element to the page. | out (mask: page) | ran |
+| `screenshot()` (viewport, element, `fullPage`, `mask`) | Pixels. `fullPage` fires `resize` on Chromium only; `mask` adds an element; the default `caret: 'hide'` writes a style (use `caret: 'initial'`); on WebKit every path writes a style (M54). | out on Chromium with `caret: 'initial'`; page on WebKit | ran |
 | `recordHar`, `routeFromHAR`, `route`, `routeWebSocket`, `serviceWorkers` | Recording, offline serving, stubbing. | out | ran |
 | Contexts: `viewport`, `deviceScaleFactor`, device profiles, `locale`, `timezoneId`, `javaScriptEnabled`, `emulateMedia` | The lenses: shape, resolution, device, language, scripts, media. | copy | ran |
 | Events: `console`, `pageerror`, `request`, `response`, `dialog` | Monitoring. | out | built in part |
@@ -116,7 +116,7 @@ One WebSocket protocol; one session per page or frame.
 
 | Protocol | Gives | Status |
 | --- | --- | --- |
-| WebDriver BiDi: `browsingContext.locateNodes` (CSS, XPath, inner text, accessibility, `includeShadowTree`), `script` sandbox realms, `captureScreenshot` | Finding nodes and isolated scripts on Firefox (127+) and WebKit (2026). No boxes or styles. | source. Playwright's Firefox uses Juggler by default. |
+| WebDriver BiDi: `browsingContext.locateNodes` (CSS, XPath, inner text, accessibility, `includeShadowTree`), `script` sandbox realms, `captureScreenshot` | Finding nodes and isolated scripts on Firefox (127+) and WebKit (2026). With `maxDomDepth` and `includeShadowTree: "all"`, Firefox returns **closed shadow roots' contents from outside** (M51). No boxes or styles. | ran on Firefox (Playwright's binary with `--remote-debugging-port`). Using it beside Playwright's own connection is still to test. |
 | Juggler (Playwright's Firefox protocol), WebKit's inspector protocol | Playwright's internals; not reachable from user code. | source |
 | Firefox Marionette accessibility messages | Walking the accessibility tree. | source |
 | WebDriver classic | The old standard. | idea (Grok round 3) |
@@ -158,7 +158,7 @@ All **page** tier, all built today.
 
 | Interface | Gives | Status |
 | --- | --- | --- |
-| tesseract (CLI) | OCR with boxes. | ran (125 to 230 ms) |
+| tesseract (CLI) | OCR with boxes. The page segmentation mode matters more than scale: try more than one (M56). | ran (125 to 230 ms) |
 | PP-OCR in ONNX (Apache-2.0), tesseract.js | Shippable OCR. | source; built path C10 |
 | `pdftotext -bbox` (Poppler) | Words with boxes from a printed PDF. | ran (research tool only; check its licence before shipping) |
 | PIL / pixel maths | Colour counts, diffs, self-checks. | ran |
@@ -190,7 +190,7 @@ How the interfaces above are put to work. Grouped by what they are for.
 | --- | --- | --- |
 | Viewport shapes (phone, giant, tall, short) | Responsive variants; full text of lines cut off with "…"; content only at extreme sizes. | 0.1 to 0.35 s per shape |
 | Breakpoint search | The widths where the layout changes. | all 4 found in 40 renders |
-| Device scale 2x or 3x | Sharp close-ups. | OCR of faint text 53% to 100% |
+| Device scale 2x or 3x | Sharp close-ups. | OCR of faint text 53% to 100% in one test; another lost a bordered button at 3x (M56) |
 | Device modes (phone, tablet) | Hover menus as lists, touch-only controls, user-agent content. | |
 | Accessibility modes (reduced motion, forced colours, more contrast) | A free freeze on respectful pages; faint controls readable; mode-only content. | |
 | CSS stripped, or a reveal sheet | Everything the styles hide, in reading order. | 6 of 6 hidden texts |
@@ -321,7 +321,11 @@ Places where one finding overturned another, kept so they are not repeated.
 | Playwright's screenshot is invisible to the page | Its default hides the caret by writing a style into the page; `caret: 'initial'` or DevTools' screenshot write nothing | Grok round 3 and ours (G52, M49); the default evidence screenshot changed |
 | Predicting hit tests from boxes and paint order works 90% of the time | 66% on a rerun, 97% only with special rules for spacers and backdrops | Grok round 3 (G47) |
 | An open popover reads hidden through DOMSnapshot (a reader bug?) | Our probe's own click had closed it (light dismiss) | ours |
-| `getTopLayerElements` always lists the backdrop | Empty on one Chromium 159 build; use hit tests too | Grok |
+| `getTopLayerElements` always lists the backdrop | Empty on one Chromium 159 build | Grok |
+| ... it is empty on some Chromium builds | It is empty until the document is pulled; that run had not called `getDocument` | Grok round 3 and ours (G57, M52) |
+| At 3x, OCR reads small text right (M40) | Not always: a bordered button read only at 1x with one OCR mode; the mode matters more | Grok round 3 and ours (G61, M56) |
+| Firefox and WebKit can't reach closed shadow roots without a page script | Firefox can, through raw BiDi `locateNodes` with two flags | Grok round 3 and ours (G56, M51) |
+| `isClickable` is false for buttons (Grok S9) | It reflects listeners and native interactivity: a plain button with no listener is false, one with a listener true | ours (M55) |
 | Playwright's Chromium fetches lazy images into the HAR | No browser did in our run | ours |
 | `content({ includeShadow })` includes closed shadows (our first check in Firefox and WebKit) | It doesn't; the text was in the page's own script | ours |
 | Mozilla bug 293834 explains lost typed values | Wrong source; `outerHTML` has no typed values | Grok, checked |
@@ -393,35 +397,83 @@ Next tests:
 - Angular, Svelte and Lit internals (Grok round 3 add-on);
 - the desktop rows on Dan's PC or Casita: window capture behind others, the UIA cache, AT-SPI `GetItems`.
 
-Waiting on Grok: the rest of round 3 and its add-on. Sessions 1 to 4 are in and evaluated (G33 to G55).
+Grok's round 3 is complete: sessions 1 to 4 checked by Grok Bot, 5 to 12 raw and evaluated here (G56 to G71). Waiting on Grok: the window-to-front investigation on Casita.
 
-### When Grok's round 3 is complete (Dan, 2026-12-05 18:23)
+### The full re-review (Dan, 18:23; done 2026-12-05 evening, after all of Grok's round 3)
 
-Do one full re-review of everything (ours and Grok's) and decide how each piece can be used. Do not drop anything for being heavy, slow or impractical on most pages. Ask where it still earns a place:
-- as a lazy view made only on request;
-- as an agent or Workbench investigation tool;
-- for one element type or one kind of edge case;
-- inside failure explanation (gap G38).
+Dan's instruction was to drop nothing for being heavy or impractical, find where each piece still earns its place, and consider different kinds of composite for different situations. These are proposals, not locked. The locked parts they rest on are principle 19 (tiers), the complete copy (G37) and failure explanation (G38).
 
-Consider whole different kinds of composite for different situations rather than one composite for everything. Examples:
-- a light one for plain test steps;
-- a deep one for failures;
-- a full one for agent investigation;
-- a budgeted one for huge pages;
-- one per surface.
+#### Kinds of composite, by situation
 
-Write the result here and in the findings ledger.
+Each kind is chosen like any setting, with inheritance scope, and at the tier the run allows.
+
+| Kind | When | What it uses | Rough cost |
+| --- | --- | --- | --- |
+| **Step composite** | Every plain step (the default) | A change gate: node count and height, plus DOM events once the tree is pulled. The top layer, after pulling the document. DOMSnapshot on Chromium; the utility-world engine on Firefox and WebKit. Five hit points per target control. Accessibility names per candidate only. | Tens of ms; reused when nothing changed |
+| **Failure composite** | When a step fails (G38) | The complete copy (budgeted on big pages), every lens and probe below, and the evidence matrix. Result: an error that says why. | Seconds, within the failure budget |
+| **Agent composite** | The Workbench and agents, at any tier | Everything: live probing, forced states, framework internals, raw CDP and BiDi, effect maps, state exploration | As much as the question needs |
+| **Big-page composite** | Pages past the cut size | A cut walk, plain markup for huge containers, true list lengths from the recorded REST data, viewport first | 0.8 to 2 s at 50,000 rows instead of 7.5 s |
+| **Component composite** | A close look at one element, frame or shadow root | Lifted to its own page, 2x or 3x when it helps, OCR trying more than one mode, forced colours | About 0.1 s per part, plus OCR |
+| **Responsive composite** | "Does it exist at another size?" | Breakpoint search, then one copy per breakpoint | 40 renders to find breakpoints; 0.1 to 0.35 s per shape |
+| **Archival composite** | Keeping a moment for later (dashboard, frozen pages, replay) | The copy, the HAR, MHTML, the PDF text layer, trace frames | Size more than time |
+
+The table holds per surface too:
+- **Chromium:** DevTools for everything.
+- **Firefox:** BiDi `locateNodes` for closed shadows (M51), plus the utility-world engine.
+- **WebKit:** the utility world. Its screenshots are never silent (M54), so take fewer.
+- **Windows:** the UIA cache, and capture behind other windows.
+- **Linux:** an AT-SPI walk (GetItems misses managed descendants), with accessibility on before launch (G66).
+- **Mac:** batched AX reads.
+
+#### Where the heavy, slow or odd pieces earn a place
+
+| Piece | Why not every step | Where it earns its place |
+| --- | --- | --- |
+| Full accessibility tree | Seconds and gigabytes on big pages; collapses under a modal | A modal detector (the collapse itself); the failure composite on small pages |
+| Print to PDF and its tagged text layer | The page sees print events | On the copy: every rendered word with a box, what is behind a modal (the PDF keeps it, G62), reading order |
+| MHTML | Drops values and canvas | The archival composite |
+| Trace screenshot frames | Slower and larger than a screenshot | Failure replay: the last frames before a failure |
+| LayerTree | Coarse; no text | A hint where pixels must be trusted (canvas, video, running animations) |
+| Screencast | One frame in 400 ms | An "is anything still moving?" check before a picture |
+| Forced hover and focus | Visible to a page that reads styles | Copy and agents: hover menus and tooltips without guessing (2 to 3 ms each) |
+| Click-everything effect maps | 0.14 to 0.4 s per element | Agents; failure explanation ("it exists but does nothing", "it calls an API silently") |
+| State exploration | Seconds | Agents; failure explanation ("appears after clicking the Returns tab") |
+| Keyboard, pointer and DOM click channels (G68) | Three probes per element | Telling "covered" from "inert" from "no handler" in failure explanation |
+| Framework internals | Development builds only, page tier | Agents and the replayed copy: component names as role and identity hints |
+| Viewport shapes and breakpoints | Renders per shape | Failure explanation ("visible at 1280 wide"); the responsive composite |
+| Device, accessibility and CSS lenses | One render each | Failure explanation; agents (hover menus as lists, faint controls readable, everything the styles hide) |
+| Fault injection per REST call | One copy load per call | Agents; failure explanation ("the list is empty because /api/orders returned []") |
+| Clock, time zone and language lenses | One load each | Once per page type: which text is unstable, for identity and state hashing |
+| Pixel hashes per control (dHash) | Can't tell twins apart | A tie-breaker feature in identity, never the only one |
+| OCR on the whole viewport | 200 ms and misreads | Only where ink has no text, and on lifted components |
+| Probabilistic fusion (Bayes, Dempster-Shafer) | Hand rules did better on Grok's data (G43) | Keep the evidence-vector lookup; revisit with a larger labelled corpus |
+
+Still dead, and not retried:
+- begin-frame control;
+- `Animation.setPaused` as a clock stop;
+- WebAudio;
+- `--dump-dom` for state;
+- blind adaptive hit sampling;
+- pinch zoom on a live page.
+
+#### What this changes, if Dan agrees
+
+1. **Name the kinds.** The composite becomes a family with one model: step, failure, agent, big-page, component, responsive, archival. A setting picks the kind per block, with inheritance scope.
+2. **Firefox's complete copy** can include closed shadow roots through BiDi. Next test: BiDi beside Playwright's own Firefox connection, in one browser.
+3. **Every outside read pulls the document first** (`DOM.getDocument`), because the top layer and DOM events depend on it.
+4. **OCR tries more than one mode** and keeps the best-scoring read.
+5. **WebKit screenshots count as page tier.** On WebKit, plain runs take fewer of them.
 
 ## 10. Where everything lives
 
 | What | Where |
 | --- | --- |
 | Every source and tool, in detail, with the "Recombining" section | `docs/research/composite-building-blocks.md` |
-| Every finding with its verdict (M1 to M50, G1 to G55) | `docs/research/composite-findings-ledger.md` |
-| Our experiment rounds 1 to 9 | `docs/research/own-experiments-2026-12-05.md` |
+| Every finding with its verdict (M1 to M56, G1 to G71) | `docs/research/composite-findings-ledger.md` |
+| Our experiment rounds 1 to 10 | `docs/research/own-experiments-2026-12-05.md` |
 | Non-intrusive capture and the copy | `docs/research/non-intrusive-capture.md` |
-| Grok reports | PR #1 (`non-intrusive-capture-grok-2026-12.md`), PR #2 (`wild-experiments-grok-2026-12.md`), PR #3 (round 3: `grok-round3-lazy-engineer.md`, `-probabilist.md`, `-geometer.md`, `-compositor.md`, summary stub) |
+| Grok reports | PR #1 (`non-intrusive-capture-grok-2026-12.md`), PR #2 (`wild-experiments-grok-2026-12.md`), PR #3 (round 3: `grok-round3-lazy-engineer.md`, `-probabilist.md`, `-geometer.md`, `-compositor.md`, summary stub; sessions 5 to 12 raw in `grok-round3-raw/`) |
 | Grok prompts | `grok-prompt-round3-2026-12-05.md`, `grok-prompt-round3b-2026-12-05.md` |
 | Earlier composite research | `composite-universal.md`, `composite-as-default.md`, `composite-deep-research.md`, `compositing-principles.md`, `obscured-contexts.md`, `devtools-for-agents.md`, `screen-blocks.md` |
 | The design as built | `docs/design.md`, "Composite snapshots" |
-| Scripts | `scripts/nonintrusive-probe.ts`, `replay-probe.ts`, `composite-experiments.mjs`, `viewport-experiments.mjs`, `probe-experiments.mjs`, `probe-experiments-2.mjs`, `lens-experiments.mjs`, `identity-stress.ts`, `full-copy.mjs`, `scale-experiments.mjs`; `docs/research/composite/` and `docs/research/obscured/` |
+| Scripts | `scripts/nonintrusive-probe.ts`, `replay-probe.ts`, `composite-experiments.mjs`, `viewport-experiments.mjs`, `probe-experiments.mjs`, `probe-experiments-2.mjs`, `lens-experiments.mjs`, `identity-stress.ts`, `full-copy.mjs`, `scale-experiments.mjs`, `round3-reruns.mjs`; `docs/research/composite/` and `docs/research/obscured/` |
