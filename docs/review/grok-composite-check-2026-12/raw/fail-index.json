@@ -1,0 +1,92 @@
+{
+ "tests": [
+  {
+   "dir": "C:\\pb\\gcc\\scratch\\fail\\test-results\\explain-cross-origin-ifram-1d4ac--typed-value-and-a-password",
+   "md": "failure: cross-origin iframe with a typed value and a password\nmessage: TimeoutError: locator.click: Timeout 1500ms exceeded.\nconsole errors and warnings (3):\n  #7 warn Generic (errorType: FormInputAssignedAutocompleteValueToIdOrNameAttributeError; violatingNodeAttribute: id)\n  #10 warn Generic (errorType: FormInputAssignedAutocompleteValueToIdOrNameAttributeError; violatingNodeAttribute: id)\n  #21 warn Generic (errorType: FormInputAssignedAutocompleteValueToIdOrNameAttributeError; violatingNodeAttribute: id)\nthe last input on the page:\n  #17 focus input \"Note\" #note\n  #18 change input \"Note\" #note\n  #19 focus input \"Secret\" #pw\nlast steps: \"click the \"Not there\" Button\"\n\n### The page at the failure\n\n- The complete copy of the page (every frame and shadow root, typed values, no scripts; 1 frame(s), 0 shadow root(s), 10 ms): `diagnosis/copy.html`\n- The composite at the failure, every element with its level and why: `diagnosis/snapshot.json` (`playblocks snapshot evidence diagnosis/snapshot.json <ref>` for one element)\n\n",
+   "copyExists": false,
+   "copyBytes": 0,
+   "snapshotExists": false,
+   "snapshotBytes": 0,
+   "hasAdaFrame": false,
+   "hasAdaPage": false,
+   "secretHits": [],
+   "scriptTags": 0
+  },
+  {
+   "dir": "C:\\pb\\gcc\\scratch\\fail\\test-results\\explain-element-in-a-closed-tab",
+   "md": "failure: element in a closed tab\nmessage: TimeoutError: locator.click: Timeout 2500ms exceeded.\nlast steps: \"click the \"Inside tab\" Button, then ensure the \"Inside tab\" Button has text \"nope\"\"\n\n### The page at the failure\n\n- The complete copy of the page (every frame and shadow root, typed values, no scripts; 0 frame(s), 0 shadow root(s), 6 ms): `diagnosis/copy.html`\n- The composite at the failure, every element with its level and why: `diagnosis/snapshot.json` (`playblocks snapshot evidence diagnosis/snapshot.json <ref>` for one element)\n\n",
+   "copyExists": false,
+   "copyBytes": 0,
+   "snapshotExists": false,
+   "snapshotBytes": 0,
+   "hasAdaFrame": false,
+   "hasAdaPage": false,
+   "secretHits": [],
+   "scriptTags": 0
+  },
+  {
+   "dir": "C:\\pb\\gcc\\scratch\\fail\\test-results\\explain-element-under-a-cover",
+   "md": "failure: element under a cover\nmessage: TimeoutError: locator.click: Timeout 2000ms exceeded.\nlast steps: \"click the \"Covered\" Button\"\n\n### The page at the failure\n\n- The complete copy of the page (every frame and shadow root, typed values, no scripts; 0 frame(s), 0 shadow root(s), 8 ms): `diagnosis/copy.html`\n- The composite at the failure, every element with its level and why: `diagnosis/snapshot.json` (`playblocks snapshot evidence diagnosis/snapshot.json <ref>` for one element)\n\n",
+   "copyExists": false,
+   "copyBytes": 0,
+   "snapshotExists": false,
+   "snapshotBytes": 0,
+   "hasAdaFrame": false,
+   "hasAdaPage": false,
+   "secretHits": [],
+   "scriptTags": 0
+  },
+  {
+   "dir": "C:\\pb\\gcc\\scratch\\fail\\test-results\\explain-failureCopy-off-keeps-nothing",
+   "md": "failure: failureCopy off keeps nothing\nmessage: TimeoutError: locator.click: Timeout 800ms exceeded.\nlast steps: \"click the \"Missing\" Button\"\n",
+   "copyExists": false,
+   "copyBytes": 0,
+   "snapshotExists": false,
+   "snapshotBytes": 0,
+   "hasAdaFrame": false,
+   "hasAdaPage": false,
+   "secretHits": [],
+   "scriptTags": 0
+  },
+  {
+   "dir": "C:\\pb\\gcc\\scratch\\fail\\test-results\\explain-typo-in-a-name",
+   "md": "failure: typo in a name\nmessage: TimeoutError: locator.click: Timeout 1500ms exceeded.\nlast steps: \"click the \"Savee\" Button\"\n\n### The page at the failure\n\n- The complete copy of the page (every frame and shadow root, typed values, no scripts; 0 frame(s), 0 shadow root(s), 5 ms): `diagnosis/copy.html`\n- The composite at the failure, every element with its level and why: `diagnosis/snapshot.json` (`playblocks snapshot evidence diagnosis/snapshot.json <ref>` for one element)\n\n",
+   "copyExists": false,
+   "copyBytes": 0,
+   "snapshotExists": false,
+   "snapshotBytes": 0,
+   "hasAdaFrame": false,
+   "hasAdaPage": false,
+   "secretHits": [],
+   "scriptTags": 0
+  }
+ ],
+ "off": null,
+ "offFiles": [
+  "C:\\pb\\gcc\\scratch\\fail\\test-results\\explain-failureCopy-off-keeps-nothing\\attachments\\after-click-the-Missing-Button-e8ca814215662969026a29853bb312ed456763ba.jpg",
+  "C:\\pb\\gcc\\scratch\\fail\\test-results\\explain-failureCopy-off-keeps-nothing\\attachments\\diagnosis-md-f966ef16de48ec3f28e6ef9684e84b914c23e052.md",
+  "C:\\pb\\gcc\\scratch\\fail\\test-results\\explain-failureCopy-off-keeps-nothing\\attachments\\watch-ndjson-908d3927155a0cd632a8e0ee76574760f0675d8d.ndjson",
+  "C:\\pb\\gcc\\scratch\\fail\\test-results\\explain-failureCopy-off-keeps-nothing\\diagnosis.md",
+  "C:\\pb\\gcc\\scratch\\fail\\test-results\\explain-failureCopy-off-keeps-nothing\\error-context.md",
+  "C:\\pb\\gcc\\scratch\\fail\\test-results\\explain-failureCopy-off-keeps-nothing\\pb-shots\\0001.jpg",
+  "C:\\pb\\gcc\\scratch\\fail\\test-results\\explain-failureCopy-off-keeps-nothing\\test-failed-1.png",
+  "C:\\pb\\gcc\\scratch\\fail\\test-results\\explain-failureCopy-off-keeps-nothing\\trace.zip",
+  "C:\\pb\\gcc\\scratch\\fail\\test-results\\explain-failureCopy-off-keeps-nothing\\watch.ndjson"
+ ],
+ "allDirs": [
+  ".last-run.json",
+  ".playblocks-events",
+  "explain-cross-origin-ifram-1d4ac--typed-value-and-a-password",
+  "explain-element-in-a-closed-tab",
+  "explain-element-under-a-cover",
+  "explain-element-with-opacity-0-01",
+  "explain-failureCopy-off-keeps-nothing",
+  "explain-typo-in-a-name"
+ ],
+ "lastKeys": [
+  "config",
+  "suites",
+  "errors",
+  "stats"
+ ]
+}

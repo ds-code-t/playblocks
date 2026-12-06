@@ -1,0 +1,77 @@
+{
+ "port": 55395,
+ "results": [
+  {
+   "args": [
+    "session",
+    "start",
+    "http://127.0.0.1:55395/",
+    "--width",
+    "1280",
+    "--height",
+    "720"
+   ],
+   "code": 0,
+   "pid": 62868,
+   "stdout": "{\"ok\":true,\"op\":\"session.start\",\"ms\":274,\"items\":[{\"session\":\"s1\",\"url\":\"http://127.0.0.1:55395/\"}]}\n",
+   "stderr": "(node:62868) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+  },
+  {
+   "args": [
+    "evidence",
+    "the \"Seen\" Button",
+    "--mode",
+    "full"
+   ],
+   "code": 0,
+   "pid": 39584,
+   "stdout": "{\"ok\":true,\"op\":\"evidence\",\"ms\":130,\"items\":[{\"ref\":\"n4\",\"role\":\"button\",\"name\":\"Seen\",\"level\":\"visible\",\"claims\":{\"role\":[{\"s\":\"dom\",\"v\":\"button\"}],\"name\":[{\"s\":\"dom\",\"v\":\"Seen\"}]},\"facts\":[{\"fact\":\"box\",\"value\":{\"x\":8,\"y\":8,\"w\":47.1,\"h\":21},\"s\":\"dom\"},{\"fact\":\"hit points\",\"value\":5,\"s\":\"dom\"},{\"fact\":\"text contrast\",\"value\":18.43,\"s\":\"dom\"}],\"unknown\":[\"whether it is drawn: no screenshot in this capture (the pixels source can tell)\"]}]}\n",
+   "stderr": "(node:39584) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+  },
+  {
+   "args": [
+    "evidence",
+    "the \"Hidden\" Button",
+    "--mode",
+    "full"
+   ],
+   "code": 0,
+   "pid": 41240,
+   "stdout": "{\"ok\":true,\"op\":\"evidence\",\"ms\":5,\"items\":[{\"ref\":\"n5\",\"role\":\"button\",\"name\":\"Hidden\",\"level\":\"hidden\",\"why\":\"display none\",\"claims\":{\"role\":[{\"s\":\"dom\",\"v\":\"button\"}],\"name\":[{\"s\":\"dom\",\"v\":\"Hidden\"}]},\"facts\":[{\"fact\":\"display\",\"value\":\"none\",\"s\":\"dom\"}],\"unknown\":[]}]}\n",
+   "stderr": "(node:41240) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+  },
+  {
+   "args": [
+    "evidence",
+    "the \"Reachable\" Button",
+    "--mode",
+    "full"
+   ],
+   "code": 0,
+   "pid": 72024,
+   "stdout": "{\"ok\":true,\"op\":\"evidence\",\"ms\":4,\"items\":[{\"ref\":\"n8\",\"role\":\"button\",\"name\":\"Reachable\",\"level\":\"reachable\",\"reveal\":[{\"action\":\"expand\",\"target\":\"n7\"}],\"claims\":{\"role\":[{\"s\":\"dom\",\"v\":\"button\"}],\"name\":[{\"s\":\"dom\",\"v\":\"Reachable\"}]},\"facts\":[],\"unknown\":[]}]}\n",
+   "stderr": "(node:72024) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+  },
+  {
+   "args": [
+    "session",
+    "stop",
+    "--all"
+   ],
+   "code": 0,
+   "pid": 26828,
+   "stdout": "{\"ok\":true,\"op\":\"session.stop\",\"ms\":173,\"items\":[{\"stopped\":1}]}\n",
+   "stderr": "(node:26828) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+  },
+  {
+   "args": [
+    "host",
+    "stop"
+   ],
+   "code": 0,
+   "pid": 42872,
+   "stdout": "{\"ok\":true,\"op\":\"host.stop\",\"ms\":123,\"items\":[{\"stopped\":38456,\"graceful\":true}]}\n",
+   "stderr": "(node:42872) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+  }
+ ]
+}

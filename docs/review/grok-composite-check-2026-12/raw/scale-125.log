@@ -1,0 +1,69 @@
+capture 21 ms; engine chromium; viewport 1280x720; deviceScaleFactor 1.25; angular: ok; page errors: none
+exact V01 expect visible            got visible            plain
+exact V02 expect hidden             got hidden             display none
+exact V03 expect hidden             got hidden             parent display none
+exact V04 expect hidden             got hidden             visibility hidden
+exact V05 expect visible            got visible            visible child of hidden parent
+exact V06 expect hidden             got hidden             opacity 0
+exact V07 expect hidden             got hidden             parent opacity 0
+exact V08 expect hidden             got hidden             parent opacity 0.01
+exact V09 expect hidden             got hidden             zero-size parent clips
+exact V10 expect visible            got visible            zero-size parent spills
+exact V11 expect hidden             got hidden             screen reader only
+exact V12 expect hidden             got hidden             scale 0
+exact V13 expect hidden             got hidden             off page to the left
+exact V14 expect hidden             got hidden             hidden attribute
+exact V15 expect visible            got visible            aria-hidden but seen
+exact V16 expect hidden             got hidden             clip-path
+exact V17 expect hidden             got hidden             content-visibility hidden
+exact V18 expect hidden             got hidden             zero-size itself
+exact V19 expect dismiss            got dismiss            under a fixed cover  -> after reveal: n/a (a plain cover: Escape cannot remove it, the step fails with that fix) (4 rounds)
+exact V20 expect hidden             got hidden             height 0 clip
+exact V21 expect hidden             got hidden             font-size 0
+exact V22 expect hidden             got hidden             clipped out of a box
+exact V23 expect visible            got visible            faint but seen
+exact V24 expect visible            got visible            inert but seen
+exact V30 expect expand             got expand             inside closed details  -> after reveal: visible (1 round)
+exact V31 expect expand             got expand             in aria dropdown  -> after reveal: visible (1 round)
+exact V32 expect hover              got hover              in hover menu  -> after reveal: visible (1 round)
+exact V33 expect visible            got visible            in selected tab
+exact V34 expect tab                got tab                in unselected tab  -> after reveal: visible (1 round)
+exact V35 expect expand             got expand             in max-height 0 accordion  -> after reveal: visible (1 round)
+exact V36 expect scroll             got scroll             bottom of a scroll box  -> after reveal: visible (1 round)
+exact V37 expect open               got open               option in closed select  -> after reveal: n/a (native list) (4 rounds)
+exact V38 expect hidden             got hidden             in closed dialog
+exact V39 expect hidden             got hidden             behind a button with no aria
+exact V40 expect tab                got tab                React tab kept in DOM  -> after reveal: visible (1 round)
+exact V41 expect absent             got absent             (not rendered)
+exact V42 expect expand             got expand             React height 0 collapse  -> after reveal: visible (1 round)
+exact V43 expect absent             got absent             (not rendered)
+exact V44 expect hidden             got hidden             React kept-mounted invisible
+exact V45 expect expand             got expand             Vue v-show hidden  -> after reveal: visible (1 round)
+exact V46 expect absent             got absent             (not rendered)
+exact V47 expect hidden             got hidden             Vue visibility hidden
+exact V50 expect expand             got expand             Angular [hidden]  -> after reveal: visible (1 round)
+exact V51 expect absent             got absent             (not rendered)
+exact V52 expect expand             got expand             Angular expansion panel  -> after reveal: visible (1 round)
+exact V53 expect tab                got tab                Angular tab kept in DOM  -> after reveal: visible (1 round)
+exact V60 expect scroll             got scroll             below the fold  -> after reveal: visible (1 round)
+exact V61 expect scroll+expand      got scroll+expand      closed details below the fold  -> after reveal: visible (2 rounds)
+exact V62 expect scroll+scroll      got scroll+scroll      scroll box below the fold  -> after reveal: visible (2 rounds)
+exact V63 expect scroll+tab+expand  got scroll+tab+expand  dropdown in unselected tab below the fold  -> after reveal: visible (2 rounds)
+exact V64 expect hidden             got hidden             display none below the fold
+exact V65 expect hidden             got hidden             screen reader only below the fold
+exact V70 expect hidden             got hidden             parent scale 0
+exact V71 expect visible            got visible            text indent away
+exact V72 expect hidden             got hidden             hidden until found
+exact V73 expect hidden             got hidden             collapsed row
+exact V74 expect expand             got expand             in a closed shadow panel  -> after reveal: visible (1 round)
+exact V75 expect expand             got expand             off-canvas menu  -> after reveal: visible (1 round)
+exact V76 expect dismiss            got dismiss            behind its parent's background  -> after reveal: n/a (a plain cover: Escape cannot remove it, the step fails with that fix) (4 rounds)
+exact V77 expect hidden             got hidden             pushed out of a clipping row
+exact V78 expect scroll             got scroll             sideways in a scroll box  -> after reveal: visible (1 round)
+exact V79 expect expand+expand      got expand+expand      two closed details deep  -> after reveal: visible (1 round)
+exact 62, level only 0, wrong 0 of 62; reveals that worked 20 of 20
+
+(node:43728) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+DIR /fw/rxjs/dist/esm/internal/Observable -> C:\pb\gcc\scratch\fw\node_modules\rxjs\dist\esm\internal\Observable served C:\pb\gcc\scratch\fw\node_modules\rxjs\dist\esm\internal\Observable.js
+DIR /fw/rxjs/dist/esm/internal/Scheduler -> C:\pb\gcc\scratch\fw\node_modules\rxjs\dist\esm\internal\Scheduler served C:\pb\gcc\scratch\fw\node_modules\rxjs\dist\esm\internal\Scheduler.js

@@ -1,0 +1,51 @@
+[
+ {
+  "id": "cover",
+  "ref": "n3",
+  "code": 0,
+  "stdout": "{\"ok\":true,\"op\":\"snapshot.evidence\",\"ms\":113,\"items\":[{\"ref\":\"n3\",\"role\":\"button\",\"name\":\"Covered\",\"level\":\"reachable\",\"reveal\":[{\"action\":\"dismiss\",\"target\":\"n4\"}],\"claims\":{\"role\":[{\"s\":\"dom\",\"v\":\"button\"}],\"name\":[{\"s\":\"dom\",\"v\":\"Covered\"}]},\"facts\":[{\"fact\":\"box\",\"value\":{\"x\":8,\"y\":8,\"w\":66.4,\"h\":21},\"s\":\"dom\"},{\"fact\":\"hit points\",\"value\":0,\"s\":\"dom\"},{\"fact\":\"covered by\",\"value\":\"n4\",\"s\":\"dom\"},{\"fact\":\"text contrast\",\"value\":18.43,\"s\":\"dom\"}],\"unknown\":[]}]}",
+  "stderr": "(node:79708) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set."
+ },
+ {
+  "id": "tab",
+  "ref": "n9",
+  "code": 0,
+  "stdout": "{\"ok\":true,\"op\":\"snapshot.evidence\",\"ms\":112,\"items\":[{\"ref\":\"n9\",\"role\":\"button\",\"name\":\"Inside tab\",\"level\":\"reachable\",\"reveal\":[{\"action\":\"select\",\"target\":\"n5\"}],\"claims\":{\"role\":[{\"s\":\"dom\",\"v\":\"button\"}],\"name\":[{\"s\":\"dom\",\"v\":\"Inside tab\"}]},\"facts\":[],\"unknown\":[]}]}",
+  "stderr": "(node:4052) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set."
+ },
+ {
+  "id": "faint",
+  "ref": "n3",
+  "code": 0,
+  "stdout": "{\"ok\":true,\"op\":\"snapshot.evidence\",\"ms\":110,\"items\":[{\"ref\":\"n3\",\"role\":\"button\",\"name\":\"Faint\",\"level\":\"hidden\",\"why\":\"transparent\",\"claims\":{\"role\":[{\"s\":\"dom\",\"v\":\"button\"}],\"name\":[{\"s\":\"dom\",\"v\":\"Faint\"}]},\"facts\":[{\"fact\":\"box\",\"value\":{\"x\":8,\"y\":8,\"w\":45.6,\"h\":21},\"s\":\"dom\"},{\"fact\":\"opacity\",\"value\":0.01,\"s\":\"dom\"},{\"fact\":\"hit points\",\"value\":5,\"s\":\"dom\"},{\"fact\":\"text contrast\",\"value\":18.43,\"s\":\"dom\"}],\"unknown\":[]}]}",
+  "stderr": "(node:73852) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set."
+ },
+ {
+  "id": "save",
+  "ref": "n3",
+  "code": 0,
+  "stdout": "{\"ok\":true,\"op\":\"snapshot.evidence\",\"ms\":108,\"items\":[{\"ref\":\"n3\",\"role\":\"button\",\"name\":\"Save\",\"level\":\"visible\",\"claims\":{\"role\":[{\"s\":\"dom\",\"v\":\"button\"}],\"name\":[{\"s\":\"dom\",\"v\":\"Save\"}]},\"facts\":[{\"fact\":\"box\",\"value\":{\"x\":8,\"y\":8,\"w\":46.4,\"h\":21},\"s\":\"dom\"},{\"fact\":\"hit points\",\"value\":5,\"s\":\"dom\"},{\"fact\":\"text contrast\",\"value\":18.43,\"s\":\"dom\"}],\"unknown\":[]}]}",
+  "stderr": "(node:52400) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set."
+ },
+ {
+  "id": "note",
+  "ref": "f1n5",
+  "code": 0,
+  "stdout": "{\"ok\":true,\"op\":\"snapshot.evidence\",\"ms\":111,\"items\":[{\"ref\":\"f1n5\",\"role\":\"textbox\",\"name\":\"Note\",\"level\":\"visible\",\"claims\":{\"role\":[{\"s\":\"dom\",\"v\":\"textbox\"}],\"name\":[{\"s\":\"dom\",\"v\":\"Note\"}],\"value\":[{\"s\":\"dom\",\"v\":\"Ada typed in the frame\"}]},\"facts\":[{\"fact\":\"box\",\"value\":{\"x\":520.7,\"y\":16,\"w\":177,\"h\":21},\"s\":\"dom\"},{\"fact\":\"space\",\"value\":\"frame f1 in n8\",\"s\":\"dom\"},{\"fact\":\"hit points\",\"value\":5,\"s\":\"dom\"}],\"unknown\":[]}]}",
+  "stderr": "(node:43628) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set."
+ },
+ {
+  "id": "password",
+  "ref": "f1n7",
+  "code": 0,
+  "stdout": "{\"ok\":true,\"op\":\"snapshot.evidence\",\"ms\":112,\"items\":[{\"ref\":\"f1n7\",\"role\":\"textbox\",\"name\":\"Secret\",\"level\":\"visible\",\"claims\":{\"role\":[{\"s\":\"dom\",\"v\":\"textbox\"}],\"name\":[{\"s\":\"dom\",\"v\":\"Secret\"}],\"value\":[{\"s\":\"dom\",\"v\":\"******\"}]},\"facts\":[{\"fact\":\"box\",\"value\":{\"x\":485.5,\"y\":37,\"w\":177,\"h\":21},\"s\":\"dom\"},{\"fact\":\"space\",\"value\":\"frame f1 in n8\",\"s\":\"dom\"},{\"fact\":\"hit points\",\"value\":5,\"s\":\"dom\"}],\"unknown\":[]}]}",
+  "stderr": "(node:67944) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set."
+ },
+ {
+  "id": "go",
+  "ref": "n9",
+  "code": 0,
+  "stdout": "{\"ok\":true,\"op\":\"snapshot.evidence\",\"ms\":110,\"items\":[{\"ref\":\"n9\",\"role\":\"button\",\"name\":\"Go\",\"level\":\"visible\",\"claims\":{\"role\":[{\"s\":\"dom\",\"v\":\"button\"}],\"name\":[{\"s\":\"dom\",\"v\":\"Go\"}]},\"facts\":[{\"fact\":\"box\",\"value\":{\"x\":785.5,\"y\":147,\"w\":33.8,\"h\":21},\"s\":\"dom\"},{\"fact\":\"hit points\",\"value\":5,\"s\":\"dom\"},{\"fact\":\"text contrast\",\"value\":18.43,\"s\":\"dom\"}],\"unknown\":[]}]}",
+  "stderr": "(node:18480) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set."
+ }
+]
