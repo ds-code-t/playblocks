@@ -487,4 +487,37 @@ The stored snapshot has no picture, so the viewer says `picture: false`.
 
 ## Cleanup
 
-Pending. Scratch and the processes started for later parts are still in use. Part A's three Node processes (pids 13652, 34520, 30364) exited 0, and each script closes its browser in `finally`.
+Scratch is deleted. A process scan after the delete found no Notepad, VS Code, Chrome viewer, Playwright, session host, or Node process this run started. The orchestrator was left running.
+
+Junctions were removed first with `cmd /c rmdir` and no `/S`, so the delete could not follow them into the repo:
+
+- `C:\pb\gcc\scratch\fail\node_modules\@playwright\test` → `C:\pb\gcc\retest\repo\node_modules\@playwright\test`
+- `C:\pb\gcc\scratch\fail\node_modules\playblocks` → `C:\pb\gcc\retest\repo`
+
+Both were gone before `C:\pb\gcc\scratch` was removed (frameworks, the fail project, desktop dumps, the throwaway Chrome profile, the agent session, and the helper scripts). After the delete, `C:\pb\gcc\scratch` does not exist. These repo files still exist: `package.json`, `src\steps\explain.e2e.ts`, `src\driver-windows\driver.ts`, and `node_modules\@playwright\test\package.json`.
+
+Closed by pid, each one started in this run:
+
+| What | pid | How it ended |
+| --- | --- | --- |
+| Notepad left by the first dump | 42100 | `taskkill /PID 42100 /T /F` |
+| Notepad from the first hover | 79824 | `taskkill /PID 79824 /T /F` (the hover runner) |
+| Cursor sampler | 42860 | `taskkill /PID 42860 /T /F` (children 78500 and 41332) |
+| Notepad from the live origin probe | 12188 | `driver.close()` |
+| VS Code from the graft map | 48096 | `driver.close()` (`left` was `[]`) |
+| Session host | 82412 | `playblocks host stop` → `{"stopped":82412,"graceful":true}` |
+
+The test runners closed their own windows: Notepad after the nope run (runner 47056) and after the later hovers (71376, 65860); VS Code after the nope run (runner 61972). `tasklist` for `notepad.exe` and `Code.exe` is empty.
+
+Chrome viewers (cover, Notepad, VS Code) reported `chrome pid 0`. Each one was closed with `context.close()`. A command-line search for `chrome-viewer` found none after each close, and none after this cleanup.
+
+These processes exited on their own. None was killed by image name:
+
+- Torture scripts: 13652, 34520, 30364 (part A) and 47192, 41328, 56656 (part B). Each script closes its browser in `finally`. All exit 0.
+- Explain regression: 43028, exit 0. Fail project: 55820, exit 1. Tab-reveal rerun: 11740, exit 1.
+- Desktop dump: 36216, exit 0.
+- Copy e2e parent 73560 and test process 14280, exit 0.
+- Recipe timer: 56716, exit 0. Big-page runners: 51568 (timed out, exit non-zero; child warning pid 39760) and 65276 (exit 0).
+- Agent CLI calls: 26216, 45136, 82844, 1848, 24748, 22376, 50768, 9172. `session stop --all` reported `{"stopped":1}`.
+
+Left running on purpose: powershell pid 27392, parent 34772, command line `C:\pb\gcc\retest\run.ps1 run1`. That is the orchestrator for this session. It was not started as a test process and was not stopped. Dan's Chrome was not touched.
