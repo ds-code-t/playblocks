@@ -804,7 +804,20 @@ Design: `docs/design.md`, "The composite from a clean sheet". Research: `docs/re
   - mouse paths;
   - proxy and certificate maps, with "system" as the default;
   - the network doctor and root-cause flagging.
-  Call 7 kept. Locked 00:22 (call 8, `docs/design.md`, "Decisions from the review, part 3"): steps choose sources together with the recipes; the default capture is rich within a per-step time budget and non-intrusive; a diagnosis-intrusiveness setting group (hard failure live and deep, soft failure on the copy only, the Workbench anything, a never-intrusive switch); grouped settings panels with change markers. Locked 00:44 (call 9, part 4): the composite records only what sources report; definitions and overrides are a separate layer on top; provenance per node and per fact; to build: overrides as a layer, not merged into the facts. Still to review: calls 10 to 20.
+  Call 7 kept. Locked 00:22 (call 8, `docs/design.md`, "Decisions from the review, part 3"): steps choose sources together with the recipes; the default capture is rich within a per-step time budget and non-intrusive; a diagnosis-intrusiveness setting group (hard failure live and deep, soft failure on the copy only, the Workbench anything, a never-intrusive switch); grouped settings panels with change markers. Locked 00:44 (call 9, part 4): the composite records only what sources report; definitions and overrides are a separate layer on top; provenance per node and per fact; to build: overrides as a layer, not merged into the facts. Locked 01:47 (calls 10 to 20, part 5). To build:
+  - the desktop and report viewer;
+  - other-size and one-component views;
+  - agent resizing and device modes;
+  - reading the page's variants;
+  - research on OS modes;
+  - visible-only names in human mode;
+  - slide-out menus aligned with call 3;
+  - "every" without page tags in regular tests;
+  - error/warning/info markers and "filled" as a filter;
+  - live state proven on the torture page;
+  - explicit under-the-hood references allowed and tinted;
+  - hint types from profiles.
+  Gaps: name sources versus comparison words; Firefox closed roots. All 20 calls reviewed.
 - K0. Torture test: `scripts/fixtures/visibility/index.html` and `scripts/visibility-torture.mjs`; baseline of today's composite, then every fix measured against it.
 - K1. Claims beside resolved values (the markup view unchanged byte for byte).
 - K2. Spaces (wrap the frame of reference and nested frames; the graft and the copy use them).

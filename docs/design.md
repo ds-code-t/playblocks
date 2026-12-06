@@ -413,6 +413,41 @@ Call 9 of `docs/review/judgment-calls-clean-sheet.md`, locked with a firm restat
 - **Decoupling first** (the project's top principle). When this batch is built, the code is checked against this rule, and anything that mixes the layers is pulled apart. A finding at locking time: overrides were merged into the snapshot's stored facts. Fixed the same night: `applyOverrides` attaches them as `layer.overrides`, the stored `html` stays as the sources gave it, and a Snapshot lays them on when it reads the file.
 - **The web-content source** (`cdp`) is used only for Electron and WebView2 apps, as before.
 
+## Decisions from the review, part 5 (locked, Dan, voice, 2026-12-06 00:45 to 01:47)
+
+Calls 10 to 20 of `docs/review/judgment-calls-clean-sheet.md`, locked at 01:47. To build.
+
+- **Positions and order (call 10).** Every position is measured from the main window or page. Frames, shadow roots and web content inside desktop apps are converted when a driver needs their own units. Order is how things appear on screen (top to bottom, left to right): a frame's contents slot in where the frame sits. Context and filters decide what is in a set.
+- **Three levels (call 11):** visible, reachable, hidden, as general definitions. "Covered by ..." and what could not be checked are reasons and evidence, not levels.
+- **The failure copy (call 12).**
+  - Every failed Chromium test (Chrome, Edge) saves the copy and the snapshot. Visibility on the copy is worked out lazily, when it is opened.
+  - Firefox may follow through BiDi; WebKit gets a partial copy that says what it lacks.
+  - Desktop failures keep the snapshot: tree, screenshot and levels.
+  - New: **a desktop and report viewer.** The untouched screenshot, with the captured accessibility tree drawn over it as removable boxes; interactable elements are highlighted, and a click shows the name, role, states and level. It is a still picture and never touches the app; unselected tabs say "not captured" unless captured live at a deeper diagnosis tier.
+- **Built-in browser parts (call 13).** Video controls, slider thumbs and date arrows are left out of the copy, since the browser rebuilds them; the element's own value and state are kept. The copy records the browser and version and reopens in the same engine (ideally the browser that ran the test); elsewhere the closest match is used, with the difference flagged.
+- **Views of the copy and device modes (call 14).**
+  - **Build now:** an other-sizes view ("off screen at this size, visible at 1280") and a one-component view, run on request or after a failure, never on normal steps.
+  - **For agents:** free resizing to any width and height; device modes (desktop, tablet, phone: size, touch, browser identity); and reading the page's own list of variants from its style sheets through DevTools from outside (every media condition: widths, orientation, pointer, colour scheme, motion, print), then trying exactly those. Server-chosen versions (user agent, client hints) are tried through device identities.
+  - **Research:** unusual and OS-automatic modes (high contrast, forced colours, dark mode, reduced motion, contrast, text scaling and zoom, right to left, foldables, TV, print, OS-version differences) and special browsers or tools. Screen readers do not change rendering and need no simulation.
+  - **Agent sessions** keep the normal step snapshot, saved and openable on its own, and take a screenshot when asked.
+  - **The viewer in reports** is a toggle with inheritance scope: on for failures, off for every step unless switched on.
+  - **Masking** is flattened into the stored image; every other pixel stays as captured.
+- **Names in human mode are what a person sees (call 15).**
+  - An element type definition may use anything under the hood to decide what counts as a Button.
+  - The words a step gives (its text) must be text a person can see. A button whose text is pushed away is visible ("the 3rd Button" works), but "the Submit Button" fails in human mode.
+  - An icon button with only a hidden label is not "the Settings Button" in human mode unless a profile says so.
+  - Full mode keeps hidden names.
+  - Open gap: where an element type's name comes from and how the comparison words (is, starts with, contains, matches) apply, including what "contains" means for a Section.
+- **Slide-out menus (call 16)** follow the expandable-panel rule (call 3): not visible, never opened on their own by default, and a button linked in code is only a hint in the failure message. Reachability comes from the page's state at that moment, never from a profile; profiles define what elements are, not their state.
+- **Closed shadow parts (call 17)** stay Chromium only. A gap records the known way for Firefox (BiDi `locateNodes` from outside, which works once Playwright has run something in the page) and that WebKit cannot for now.
+- **"every" writes nothing into the page in regular tests (call 18).** It re-finds elements by signatures and group matching. Tags in the page (today `data-pb-every`, and `data-pb-each` for "repeat for every") are only for agents troubleshooting and the Workbench, under the intrusiveness settings.
+- **Live state, and naming what is under the hood (call 19).**
+  - Build error, warning and info markers as checkable things, and "filled" as a filter.
+  - Plain words (value, checked, filled, selected) mean the live state a person sees, never the HTML attributes, which are only starting values; the torture page proves it. "The value attribute" means the HTML attribute. The snapshot keeps both, each with its source.
+  - Anything named explicitly as under the hood is allowed anywhere, human mode included: in checks, conditions and filters. When a step clicks or types, the element must still be one a person could see and reach.
+  - Such a phrase gets a subtle tint or outline in the blocks and a note in the run log; the block's mode and settings do not change.
+- **Hint wording (call 20).** A collapsible toggle is named as Text in hints (click the "Shipping" Text). When a profile defines a more specific type (a Toggle), the hint uses that.
+
 ## Composite snapshots
 
 - Obscured content (2026-12-04): before a capture, DevTools hands every closed shadow root (and those in frames) to the capture, which walks them like open ones and marks what is inside; frames inside closed roots are stitched. Text drawn on a canvas is noted as it is drawn and appears as `pb-canvas-text` children with boxes. When a step cannot find its element the ordinary way, it looks there, and acts through element handles or at the drawn text's position. Chromium only for closed roots.

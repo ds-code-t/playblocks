@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Locked (Dan, 2026-12-06 01:47), to build: a desktop and report viewer; other-size and one-component views of the copy; agent resizing and device modes; reading a page's variants from its style sheets; human mode names only what a person sees; "every" writes nothing into the page in regular tests; error, warning and info markers; live state over HTML attributes; explicit under-the-hood references allowed anywhere and tinted. All 20 clean-sheet judgment calls reviewed.
 - Overrides are now a layer on top of the composite (Dan, 2026-12-06 00:44): `applyOverrides` attaches them as `layer.overrides` and leaves `html` (the facts) exactly as the sources gave it; a Snapshot lays them on when it reads the file, still marked as overrides in its provenance.
 - Locked (Dan, 2026-12-06 00:44): the composite records only what sources report; definitions, profiles and overrides are a separate layer on top and never written into its facts; every node keeps its space and every fact its source.
 - Locked (Dan, 2026-12-06 00:22), to build: steps choose their sources together with the capture recipes; the default capture stays non-intrusive and rich within a per-step time budget; diagnosis intrusiveness as a setting group (hard failure deep and live, soft failure on the copy only, the Workbench anything, a never-intrusive switch for production automation); settings grouped into panels on every block, with a marker when a group holds a change.

@@ -51,3 +51,8 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 | G36 | Splitting `src/steps/run.ts` and `grammar.ts` by verb family; 129 features short of a test on every surface | `docs/review/project-review-2026-12-05.md` | tech debt |
 | G37 | The complete offline copy (every frame and shadow root, state kept, scripts removed, built from outside) and human levels (visible, covered, reachable by scrolling, hidden) on live and copy, compared and kept with the snapshot; its timing, budget and limits as ordinary inherited settings | design "The complete offline copy" (Dan, 2026-12-05 15:56, locked) | to build (research prototype `scripts/full-copy.mjs`: 19 of 19 right on live and copy; design of the build still to do with Dan) |
 | G38 | Explaining a failure with the complete copy: on by default, inherited, with its own time budget; plain runs explain why an element was not found or not clickable from the copy's views and probes; the Workbench and agents may do anything at a declared tier | design "Explaining a failure with the complete copy" (Dan, 2026-12-05, locked) | to build (after G37; setting name to settle) |
+
+## From the review of the clean-sheet calls (2026-12-06)
+
+- G72. Name sources versus comparison words: per element type, where its name comes from (label, own text, placeholder, value, in priority order) and how is, starts with, ends with, contains and matches apply; check the code splits them cleanly; what "contains" means for a Section (text inside it).
+- G73. Firefox closed shadow roots from outside: WebDriver BiDi `browsingContext.locateNodes` with `includeShadowTree: "all"` (research M51), beside Playwright's connection only after Playwright has run a script in the page (M57). WebKit: not possible for now.
