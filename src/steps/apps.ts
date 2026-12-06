@@ -9,6 +9,7 @@
 //
 // Desktop steps take turns, one at a time per machine (decision 5): every input holds a lock that
 // all workers share, and waits while the person is using the machine (shared control).
+import { withThresholds } from './capture.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { closeSync, mkdirSync, openSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -216,7 +217,7 @@ function hostFor(app: Omit<App, 'host'>, cwd: string): DriverHost {
     kind: 'desktop',
     cwd,
     async snap() {
-      h.last = new Snapshot(applyOverrides(await app.driver.snapshot()));
+      h.last = new Snapshot(withThresholds(applyOverrides(await app.driver.snapshot())));
       const title = h.last.file.meta?.title;
       if (typeof title === 'string' && title) (app as App).title = title;
       return h.last;

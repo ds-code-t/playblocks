@@ -34,6 +34,8 @@ export {
   type RevealAction,
   type SNode,
   type SnapshotFile,
+  THRESHOLDS,
+  type Thresholds,
 } from './model.ts';
 export { type Evidence, evidence, evidenceLine } from './evidence.ts';
 export { type Recipe, RECIPES, type RecipeSetting, recipeOf } from './recipes.ts';

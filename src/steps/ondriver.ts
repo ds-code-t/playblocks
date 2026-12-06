@@ -2,6 +2,7 @@
 // finds its element in a fresh snapshot and acts by ref. Saved tests use it for desktop apps
 // (Phase 61: apps are contexts like browsers) and the Workbench's `step` tool uses it for its
 // sessions, so a phrase means the same thing in both places (AGENTS.md principle 17).
+import { withThresholds } from './capture.ts';
 import type { Page } from '@playwright/test';
 import { type Action, type Driver, resolveKeys } from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -343,7 +344,7 @@ export function driverHost(driver: Driver, cwd = process.cwd(), page?: Page): Dr
     cwd,
     page,
     async snap() {
-      h.last = new Snapshot(applyOverrides(await driver.snapshot()));
+      h.last = new Snapshot(withThresholds(applyOverrides(await driver.snapshot())));
       return h.last;
     },
     input: (fn) => fn(),

@@ -102,3 +102,9 @@ test('the source contract picks the cheapest sources that can tell, within the t
     ['test-vision'],
   );
 });
+
+test('visibility cut-offs come from the file (setting "visibility"), defaults otherwise', () => {
+  assert.equal(new Snapshot(page).node('n6').level, 'hidden');
+  const loose = new Snapshot({ ...page, thresholds: { opacity: 0.005 } });
+  assert.equal(loose.node('n6').level, 'visible');
+});

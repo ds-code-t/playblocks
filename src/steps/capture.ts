@@ -6,7 +6,8 @@
 // CSS animations and hover change what is on screen without any of these.
 import type { Page } from '@playwright/test';
 import type { BrowserDriver } from '../driver-browser/index.ts';
-import type { SnapshotFile } from '../snapshot/index.ts';
+import { type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
+import { currentSettings } from './settings.ts';
 
 /** How long an unchanged capture is reused (ms). */
 export const CAPTURE_REUSE_MS = 750;
@@ -67,9 +68,15 @@ export async function pageCapture(
   const { BrowserDriver } = await import('../driver-browser/index.ts');
   const driver = new BrowserDriver(page);
   const { applyOverrides, recipeOf } = await import('../snapshot/index.ts');
-  const { currentSettings } = await import('./settings.ts');
-  const file = applyOverrides(await driver.snapshot(recipeOf(currentSettings().composite)));
+  const file = withThresholds(applyOverrides(await driver.snapshot(recipeOf(currentSettings().composite))));
   // The capture itself may bump the counter (closed roots are handed over): key it after.
   kept.set(page, { key: await changeKey(page), at: Date.now(), file, driver });
   return { file, driver, reused: false };
+}
+
+/** The visibility cut-offs in force (setting "visibility"), written into the file when not the defaults. */
+export function withThresholds(file: SnapshotFile): SnapshotFile {
+  const v = currentSettings().visibility;
+  if (Object.entries(v).some(([k, n]) => THRESHOLDS[k as keyof typeof THRESHOLDS] !== n)) file.thresholds = v;
+  return file;
 }

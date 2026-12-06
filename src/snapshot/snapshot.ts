@@ -10,6 +10,8 @@ import {
   type RevealAction,
   type SNode,
   type SnapshotFile,
+  THRESHOLDS,
+  type Thresholds,
 } from './model.ts';
 import {
   CONTROLS,
@@ -156,9 +158,13 @@ export class Snapshot {
   };
   readonly sections: { ref: string; role: string; title: string }[] = [];
 
+  /** The visibility cut-offs this snapshot's levels use (the file's, else the defaults). */
+  readonly #cut: Thresholds;
+
   constructor(file: SnapshotFile) {
     if (!file || typeof file.html !== 'string') throw new PbError('E_INPUT', 'snapshot needs html');
     this.file = file;
+    this.#cut = { ...THRESHOLDS, ...(file.thresholds ?? {}) };
     const html = /<html[\s>]/i.test(file.html) ? file.html : `<html><body>${file.html}</body></html>`;
     this.doc = linkedom.parseHTML(html).document as unknown as Document;
     this.viewport = { x: 0, y: 0, w: file.viewport?.width ?? 1280, h: file.viewport?.height ?? 720 };
@@ -512,7 +518,7 @@ export class Snapshot {
       hide('visibility hidden');
       return;
     }
-    if (this.#opacity(el) < 0.05) {
+    if (this.#opacity(el) < this.#cut.opacity) {
       hide('transparent');
       return;
     }
@@ -523,12 +529,12 @@ export class Snapshot {
     const reveal: RevealAction[] = [...collapsed.actions];
     if (this.hasGeometry && !collapsed.actions.length) {
       const b = n.box;
-      if (!b || b.w < 1 || b.h < 1) {
+      if (!b || b.w < this.#cut.size || b.h < this.#cut.size) {
         if (n.tag === 'html' || n.tag === 'body') n.level = 'visible';
         else hide('no size');
         return;
       }
-      if (n.contrast !== undefined && n.contrast < 1.05 && n.text && !el.children.length) {
+      if (n.contrast !== undefined && n.contrast < this.#cut.ink && n.text && !el.children.length) {
         hide('no ink');
         return;
       }
@@ -564,7 +570,8 @@ export class Snapshot {
       }
       // A sliver at the edge (under 8 px and under half the element) counts as off screen.
       const seen = intersect(cur, this.viewport);
-      const sliver = seen && ((seen.h < 8 && seen.h < cur.h / 2) || (seen.w < 8 && seen.w < cur.w / 2));
+      const sl = this.#cut.sliver;
+      const sliver = seen && ((seen.h < sl && seen.h < cur.h / 2) || (seen.w < sl && seen.w < cur.w / 2));
       const [sx, sy, sw, sh, pcw, pch] = (
         this.root.getAttribute(ATTR.pageScroll) ?? `0,0,${this.viewport.w},${this.viewport.h}`
       )

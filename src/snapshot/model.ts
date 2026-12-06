@@ -19,7 +19,24 @@ export interface SnapshotFile {
   frames?: NestedFrame[];
   /** What each source did in this capture (C3): the first built the tree. */
   sources?: SourceReport[];
+  /** The visibility cut-offs the levels were worked out with (setting "visibility"); defaults when absent. */
+  thresholds?: Partial<Thresholds>;
 }
+
+/**
+ * Visibility cut-offs (Dan, voice, 2026-12-05 22:15, locked): one inherited setting group.
+ * opacity: multiplied down the tree, under this is transparent; size: a box under this (px) has
+ * no size; sliver: a strip under this (px) at the screen edge is off screen; ink: text contrast
+ * under this has no ink.
+ */
+export interface Thresholds {
+  opacity: number;
+  size: number;
+  sliver: number;
+  ink: number;
+}
+
+export const THRESHOLDS: Thresholds = { opacity: 0.05, size: 1, sliver: 8, ink: 1.05 };
 
 /**
  * The frame of reference of a capture (Dan, 2026-12-05, locked). Boxes are in CSS pixels relative

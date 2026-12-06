@@ -5,7 +5,7 @@
 // under it, the way values saved to a step are seen by its nested steps: settings ride on the same
 // scope chain.
 import { currentScope, type Scope } from '../data/index.ts';
-import type { RecipeSetting } from '../snapshot/index.ts';
+import { type RecipeSetting, THRESHOLDS, type Thresholds } from '../snapshot/index.ts';
 import { PbError } from '../registry/index.ts';
 import { useMaskShort } from '../template/index.ts';
 import { MASTER_FILE, MASTER_NAME, readMaster, writeMasterHeader } from './master.ts';
@@ -104,6 +104,8 @@ export interface Settings {
    * test says them). When a needed reveal is off, the step fails and names what would show it.
    */
   reveal: RevealPermissions;
+  /** Visibility cut-offs (Dan, 2026-12-05 22:15, locked): opacity, size, sliver, ink. */
+  visibility: Thresholds;
 }
 
 /** One switch per kind of reveal (the snapshot's reveal actions). */
@@ -175,7 +177,8 @@ export type Hooks = Partial<Record<HookMoment, Record<string, HookItem | 'off'>>
 export type HooksPatch = Partial<Record<HookMoment, Record<string, HookItem | 'off' | boolean>>>;
 
 /** Part of the settings, as a project, test, flow, block or step sets them. */
-export type SettingsPatch = Partial<Omit<Settings, 'focus' | 'hooks' | 'reveal'>> & {
+export type SettingsPatch = Partial<Omit<Settings, 'focus' | 'hooks' | 'reveal' | 'visibility'>> & {
+  visibility?: Partial<Thresholds>;
   focus?: Partial<Settings['focus']>;
   reveal?: Partial<RevealPermissions>;
   hooks?: HooksPatch;
@@ -207,6 +210,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   failureCopy: 'on',
   composite: 'step',
   reveal: REVEAL_DEFAULTS,
+  visibility: THRESHOLDS,
 };
 
 export const SETTINGS_HELP: Record<string, string> = {
@@ -459,6 +463,15 @@ function check(p: unknown, where: string): SettingsPatch {
           `setting "diagnosis" in ${where} is off, light or full (or { level, screen, window })`,
         );
     }
+    if (k === 'visibility') {
+      if (v === null || typeof v !== 'object' || Array.isArray(v))
+        throw new PbError('E_INPUT', `setting "visibility" in ${where} is a map of cut-offs`);
+      for (const [j, n] of Object.entries(v as object))
+        if (!(j in THRESHOLDS) || typeof n !== 'number' || n < 0)
+          throw new PbError('E_INPUT', `setting "visibility.${j}" in ${where} is a number of 0 or more`, {
+            candidates: Object.keys(THRESHOLDS),
+          });
+    }
     if (k === 'reveal') {
       if (v === null || typeof v !== 'object' || Array.isArray(v))
         throw new PbError('E_INPUT', `setting "reveal" in ${where} is a map of switches`);
@@ -541,10 +554,11 @@ export function mergeHooks(into: Hooks, p: HooksPatch | undefined): Hooks {
 
 function merge(into: Settings, p: SettingsPatch | undefined): Settings {
   if (!p) return into;
-  const { focus, hooks, triggers, reveal, ...rest } = p;
+  const { focus, hooks, triggers, reveal, visibility, ...rest } = p;
   return {
     ...into,
     ...rest,
+    visibility: { ...into.visibility, ...(visibility ?? {}) },
     // One switch at a time: a block that allows expanding keeps the inherited rest.
     reveal: { ...into.reveal, ...(reveal ?? {}) },
     hooks: mergeHooks(into.hooks, hooks),
