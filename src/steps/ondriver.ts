@@ -393,9 +393,24 @@ export async function runOnDriver(
   const act = async (a: StepAction, action: Action) => {
     const q = desc(a);
     if (a.target && !('it' in a.target) && a.target.every) {
-      const refs = (await matchAll(await h.snap(), q)).map((x) => x.ref);
-      if (!refs.length) throw new PbError('E_NOT_FOUND', `nothing matches ${q}`);
-      for (const ref of refs.reverse()) await h.input(() => h.driver.act(ref, action));
+      // The set is picked once; each element is found again by its identity before its turn, so a
+      // window that redraws as it goes acts on each original element once (Dan, 2026-12-05 22:40).
+      const first = await h.snap();
+      const nodes = await matchAll(first, q);
+      if (!nodes.length) throw new PbError('E_NOT_FOUND', `nothing matches ${q}`);
+      const ids = nodes.map((n) => identityOf(first, n.ref));
+      for (const [i, id] of ids.entries()) {
+        const now = i ? await h.snap() : first;
+        let ref: string;
+        try {
+          ref = replay(now, id).ref;
+        } catch (e) {
+          // Gone before its turn: skipped with a note. Two alike: stop rather than guess.
+          if (/either of two/.test((e as Error).message)) throw e;
+          continue;
+        }
+        await h.input(() => h.driver.act(ref, action));
+      }
       return;
     }
     let n = await target(q);

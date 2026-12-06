@@ -1119,6 +1119,96 @@ const INPUT_VERBS = new Set([
   'press',
 ]);
 
+/**
+ * "every" over a page that changes as it goes (Dan, voice, 2026-12-05 22:35 to 22:40, locked).
+ * The set is picked once, in page order; each element is marked and keeps a signature (the nearest
+ * ID up to the set's container, its text, tag, name, label and link). Before each action the marked
+ * element is used if it is still there. When the page redrew it, the elements now matching are
+ * matched to the ones still to do as a group: an ID decides; else the best unique score; else, when
+ * the count says the done ones went away and as many are left as are still to do, page order. When
+ * the clues do not settle which is which, the step stops and says so rather than guess. An element
+ * gone before its turn is skipped with a note.
+ */
+async function actOnEach(
+  loc: Locator,
+  n: number,
+  act: (l: Locator) => Promise<unknown>,
+  ctx: RunCtx,
+): Promise<void> {
+  const tok = `v${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  type Sig = { id: string; text: string; tag: string; name: string; label: string; href: string };
+  const sign = (els: Element[], k: string | null): Sig[] => {
+    // The set's container: the nearest common ancestor; IDs count only inside it.
+    let box: Element | null = els[0]?.parentElement ?? null;
+    while (box && !els.every((e) => box!.contains(e))) box = box.parentElement;
+    return els.map((el, i) => {
+      if (k) el.setAttribute('data-pb-every', `${k}-${i}`);
+      let id = '';
+      for (let a: Element | null = el; a && a !== box; a = a.parentElement)
+        if (a.id) {
+          id = a.id;
+          break;
+        }
+      return {
+        id,
+        text: (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 200),
+        tag: el.tagName,
+        name: el.getAttribute('name') ?? '',
+        label: el.getAttribute('aria-label') ?? '',
+        href: el.getAttribute('href') ?? '',
+      };
+    });
+  };
+  const sigs = (await loc.evaluateAll(sign, tok)) as Sig[];
+  const page = ctx.page;
+  for (let i = 0; i < n; i++) {
+    const mine = (ctx.root ?? page).locator(`[data-pb-every="${tok}-${i}"]`);
+    if ((await mine.count()) === 1) {
+      await act(mine);
+      continue;
+    }
+    // Redrawn or gone: match what matches now (and is not marked) to the ones still to do.
+    const nowAll = (await loc.evaluateAll((els) =>
+      els.map((e) => !e.hasAttribute('data-pb-every')),
+    )) as boolean[];
+    const free = nowAll.flatMap((f, k) => (f ? [k] : []));
+    const now = ((await loc.evaluateAll(sign, null)) as Sig[]).filter((_, k) => nowAll[k]);
+    const want = sigs[i];
+    const todo = n - i;
+    let pickAt: number | undefined;
+    const byId = want.id ? now.flatMap((x, k) => (x.id === want.id ? [k] : [])) : [];
+    if (byId.length === 1) pickAt = byId[0];
+    else if (!want.id || !now.some((x) => x.id)) {
+      const score = (x: Sig) =>
+        (x.text === want.text ? 3 : 0) +
+        (x.tag === want.tag ? 1 : 0) +
+        (x.name && x.name === want.name ? 2 : 0) +
+        (x.label && x.label === want.label ? 2 : 0) +
+        (x.href && x.href === want.href ? 2 : 0);
+      const scored = now.map((x, k) => ({ k, s: score(x) })).sort((a, b) => b.s - a.s);
+      if (scored.length && scored[0].s >= 3 && (scored.length === 1 || scored[0].s > scored[1].s))
+        pickAt = scored[0].k;
+      // The count as a clue: as many left as still to do, and alike: the done ones went away.
+      else if (now.length === todo && todo > 0) pickAt = 0;
+      else if (now.length && now.length !== todo)
+        throw new PbError(
+          'E_STATE',
+          `every: the page changed and the element ${i + 1} of ${n} cannot be told apart from the others (${now.length} match now, ${todo} still to do)`,
+          {
+            fix: 'give the items something to tell them apart, or: repeat: <action> the first ..., until none is left',
+          },
+        );
+    }
+    if (pickAt === undefined) {
+      recordEvent({ type: 'log', level: 'warn', msg: `every: element ${i + 1} of ${n} is gone; skipped` });
+      continue;
+    }
+    const el = loc.nth(free[pickAt]);
+    await el.evaluate((e, k) => e.setAttribute('data-pb-every', k), `${tok}-${i}`).catch(() => undefined);
+    await act(el);
+  }
+}
+
 /** The mouse phrases (Phase 52): press it on an element, release it, move it. */
 async function runMouse(a: StepAction, ctx: RunCtx): Promise<void> {
   const page = ctx.page;
@@ -3494,8 +3584,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
           ? `the ${categoryWord(d.category!)?.singular ?? 'element'} (one), or any ${categoryWord(d.category!)?.singular ?? 'element'}`
           : undefined,
       });
-    // Act from the last match back, so removing an element does not shift the ones left.
-    for (let i = n - 1; i >= 0; i--) await act(loc.nth(i));
+    await actOnEach(loc, n, act, ctx);
     return;
   }
   return act(loc);
