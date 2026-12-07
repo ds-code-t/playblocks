@@ -14,6 +14,10 @@ Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so e
 | 20 | Design session. G23: expressions beyond plain JSONata, get-and-save chaining, calls 39, 47, 56 and 57 of the 2026-12-02 overnight list (where the paused review resumes; not the CS calls of the same numbers). |
 | 23 | Design session. G24: WSDL SOAP calls; GraphQL, gRPC and queue adapters (not locked). |
 
+Held for Group 1, waiting for "lock":
+
+- **CS 39, network entries found by name:** held (Dan, 02:47) as built, with the recommended style: the master block holds the proxy and certificate entries ("system", the environment variables, the project's certificates), filled in; lower blocks normally only pick which entry to use. They may still define their own, but the guide recommends keeping all entries at the top. To build: the guide's recommendation.
+
 ### Group 2. Desktop: reading Windows apps
 
 | # | Item |
