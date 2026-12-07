@@ -1,0 +1,19 @@
+﻿blueCount=245 bbox=30,22,15x17 insideIconBox=102
+y=22 blue=6 x=32..42
+y=23 blue=15 x=30..44
+y=24 blue=15 x=30..44
+y=25 blue=15 x=30..44
+y=26 blue=15 x=30..44
+y=27 blue=15 x=30..44
+y=28 blue=15 x=30..44
+y=29 blue=15 x=30..44
+y=30 blue=15 x=30..44
+y=31 blue=15 x=30..44
+y=32 blue=15 x=30..44
+y=33 blue=15 x=30..44
+y=34 blue=15 x=30..44
+y=35 blue=15 x=30..44
+y=36 blue=15 x=30..44
+y=37 blue=15 x=30..44
+y=38 blue=14 x=31..44
+

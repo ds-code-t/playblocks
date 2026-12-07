@@ -1,0 +1,17 @@
+{
+  "pid": 52936,
+  "exit": 0,
+  "startLocal": "2026-12-06 17:41:21.497",
+  "endLocal": "2026-12-06 17:41:21.767",
+  "startUtc": "2026-12-07T00:41:21.497Z",
+  "endUtc": "2026-12-07T00:41:21.767Z",
+  "wallMs": 271,
+  "cwd": "C:\\pb\\gcc\\scratch\\desk",
+  "args": [
+    "C:\\pb\\gcc\\r4\\repo\\dist\\cli\\bin.js",
+    "session",
+    "stop",
+    "--all"
+  ],
+  "dpiAwareEnv": null
+}

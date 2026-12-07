@@ -4,7 +4,7 @@ Tested commit: `c7d8423501ea03a4c187ff76d6ab67c3a8dba898` ("Fix the six findings
 
 Branch: `review/grok-casita-retest-4-2026-12-06`, created from `origin/main` at that commit. No PlayBlocks source was edited. Before the first push, `origin/main` had moved to `d6b21c4` and this branch was rebased onto it once. A diff of `src/steps/capture.ts`, `src/steps/run.ts`, `src/steps/pagequery.ts`, `src/driver-windows/driver.ts`, `src/driver-windows/powershell.ts`, `src/config/runner.ts`, `src/snapshot/viewer.ts`, and `src/snapshot/recipes.ts` from `c7d8423` to `d6b21c4` is empty. `dist` was built before that rebase and was not rebuilt. Times are MST (UTC-7). The machine clock is that zone: a UTC stamp `2026-12-06T23:48:12Z` is 16:48:12 local, and the run folder is `20261206-164814`.
 
-This pass is the 100% display pass. Parts 5 and 6 at 125% and 150% are a later pass.
+Sections 1 to 6 are the 100% display pass. Parts 5 and 6 at 125% are the section below. 150% is still a later pass.
 
 Raw output: `docs/review/grok-casita-retest-4-2026-12-06/`. Scratch for the run is `C:\pb\gcc\scratch` (removed at the end; this clone stays).
 
@@ -429,7 +429,131 @@ Viewer for that JSON, node pid 60780, exit 0, wall 648 ms, envelope `ms` 129, `p
 
 ## 5 and 6 at 125% and 150%
 
-Run as a second pass after this report (see the sections appended below).
+### 125%
+
+`PLAYBLOCKS_DPI_AWARE` was not set. The orchestrator had already set both monitors to 125% and checked it in a fresh per-monitor-aware process. That check, `C:\pb\gcc\scale\verified-125.txt` (UTF-16), copied to `scale-125/verified-125.txt`, is:
+
+```
+perMonitorV2Aware=True
+\\.\DISPLAY5 bounds=(0,0,1920x1080) effectiveDpi=120 scale=125% primary=True
+\\.\DISPLAY6 bounds=(-1920,3,1920x1080) effectiveDpi=120 scale=125% primary=False
+```
+
+The display scale was not changed from this pass. Raw output: `docs/review/grok-casita-retest-4-2026-12-06/scale-125/`.
+
+`host serve` was already running in `C:\pb\gcc\scratch\desk` (host pid 65984) before `session start`. No Notepad was running beforehand. The session launched Notepad pid 55448 at 17:34:04.530, hwnd 22021714, title `Untitled - Notepad`. It was the only Notepad.
+
+`session start`, node pid 13964, exit 0, wall 1267 ms, 17:34:03.491–17:34:04.758 MST, envelope `ms` 1031. Stdout `scale-125/start.stdout.txt`:
+
+```
+{"ok":true,"op":"session.start","ms":1031,"items":[{"session":"s1","kind":"desktop"}]}
+```
+
+`snapshot` with no subcommand is not the writer, same as the 100% pass. Node pid 36936, exit 1, wall 516 ms, 17:34:23.380–17:34:23.895 MST, envelope `ms` 0:
+
+```
+{"ok":false,"op":"snapshot","ms":0,"err":{"code":"E_UNKNOWN_OP","msg":"unknown operation \"snapshot\"","retry":false,"fix":"list operations with: playblocks ops","candidates":["snapshot.viewer","snapshot.query","snapshot.outline","snapshot.at","snapshot.node","snapshot.evidence","snapshot.replay"]}}
+```
+
+`snap` writes the JSON. Node pid 76372, exit 0, wall 515 ms, 17:34:26.194–17:34:26.708 MST, envelope `ms` 292. File `.playblocks/snapshots/s1-1.json`, copied to `scale-125/s1-1.json`.
+
+```
+{"ok":true,"op":"snap","ms":292,"items":[{"title":"Untitled - Notepad","file":".playblocks\\snapshots\\s1-1.json","visible":45,"reachable":0},
+```
+
+```
+viewport {"width":1503,"height":840}
+meta {"title":"Untitled - Notepad","app":"notepad.exe","capturedAt":"2026-12-07T00:34:26.572Z","dpi":120,"dpiAware":"system"}
+frame {"scroll":{"x":0,"y":0},"origin":{"x":-1880,"y":43},"scale":1,"screen":{"x":-1920,"y":3,"w":1920,"h":1020},"treeAt":1796603666406}
+```
+
+There is no `screenshot` field. `capturedAt` `2026-12-07T00:34:26.572Z` is 17:34:26.572 MST. The window is on the left monitor. `frame.screen` is that monitor's work area: the system-aware move below read the same work area (`work=-1920,3,1920x1020`) and the full bounds (`bounds=-1920,3,1920x1080`). The 60 px difference is the taskbar. The verified bounds are 1920x1080, so the work area is those bounds with the taskbar removed, in the same pixels as the boxes.
+
+The viewport 1503x840 is the 100% window's 1202x672 multiplied by 1.25 (1202×1.25 = 1502.5, 672×1.25 = 840). The helper's `dpiAware` is `system`, the same value the 100% pass recorded. For a system-aware helper, `frame.scale` is the window DPI divided by the system DPI. The recorded scale is exactly 1 with `dpi` 120, so the system DPI is 120 as well, and the boxes are already in real pixels. An unaware helper would record 1.25 (120/96).
+
+| Check | Expected at 125% | Got | Verdict |
+| --- | --- | --- | --- |
+| `frame.scale` | 1.25 | 1 | MISMATCH |
+| `meta.dpi` | 120 | 120 | matches |
+| `meta.dpiAware` | `unaware` or `system` | `system` | matches |
+| `frame.screen` | the visible work area, no taskbar, in the same pixels as the boxes | `x=-1920, y=3, w=1920, h=1020` | matches |
+
+### 6. The window picture at 125%
+
+Same session. Screenshot node pid 83484, exit 0, wall 250 ms, 17:34:36.680–17:34:36.930 MST, envelope `ms` 38, 33231 bytes:
+
+```
+{"ok":true,"op":"screenshot","ms":38,"items":[{"file":"..\\..\\r4\\repo\\docs\\review\\grok-casita-retest-4-2026-12-06\\scale-125\\window.png","bytes":33231}]}
+```
+
+`scale-125/window.png` is 1503 by 840, the same as `viewport`.
+
+Viewer node pid 47172, exit 0, wall 631 ms, 17:34:41.124–17:34:41.755 MST, envelope `ms` 125. `picture` is false. The HTML says `No picture was kept with this snapshot.` The on-screen viewer has no box with class `off`.
+
+Ink measured from the PNG in `scale-125/pixels.txt`. `dark` is pixels with luma under 140. `peakSlide` is the shift, in pixels, of the box over ±10 px that covers the most of those pixels. A peak of `0,0` means the unshifted box covers the most. `inset` is how far the ink sits inside the box (left, top, right, bottom). `lumaBuckets` counts 8-wide luma bins inside the box. Crops of each box, and a 4× nearest-neighbor view of the same pixels, are in `scale-125/crops/`.
+
+| Box | Box | dark | ink inside the box | inset | fill | luma buckets | peak slide |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| File | 13,52 52x40 | 94 | 14,15 24x13 | 14, 15, 14, 12 | 0.301 | 17 | 0,0 |
+| Edit | 75,52 55x40 | 95 | 15,15 27x13 | 15, 15, 13, 12 | 0.271 | 16 | 0,0 |
+| View | 140,52 62x40 | 133 | 12,15 37x13 | 12, 15, 13, 12 | 0.277 | 17 | 0,0 |
+| tab title "Untitled" | 79,22 56x19 | 208 | 0,5 54x11 | 0, 5, 2, 3 | 0.350 | 17 | 0,0 |
+| text area | 8,93 1487x699 | 0 | none | n/a | n/a | 1 | 0,0 |
+| status "Line 1, Column 1" | 28,802 74x20 | 107 | 10,5 62x11 | 10, 5, 2, 4 | 0.157 | 17 | 0,0 |
+| system icon | 9,9 28x28 | 28 | 23,13 5x14 | 23, 13, 0, 1 | 0.400 | 9 | 8,5 |
+
+The menu words, the tab title and the status text are glyphs. The crops read File, Edit, View, Untitled, and `Ln 1, Col 1`. Each of those boxes has 16 to 18 luma buckets and a fill of 0.16 to 0.35, and the dark-pixel count changes from row to row (File's ink rows are 10,5,3,3,8,8,12,7,12,5,6,7,8). The text area is the empty white editor: average luma 249, one luma bucket, no dark pixels. Its 327 dark pixels 20 px below the box are the status text, which starts 10 px under the editor.
+
+The system icon is the blue Notepad mark. A blue-pixel scan of the top-left 80×50 (`scale-125/icon-scan.txt`) puts it at x=30, y=22, 15×17. The box is x=9..36, y=9..36. The mark extends 8 px past the right edge and 2 px past the bottom. 102 of 245 blue pixels are inside the box. The same scan of the 100% picture (`raw/part6/window.png`, box 8,8 22×22) puts that mark at 24,18 12×14, extending 6 px past the right and 2 px past the bottom (69 of 162 blue pixels inside). Both scans are in `scale-125/icon-compare.txt`. 6×1.25 is 7.5, and the measured 125% overflow is 8.
+
+The top 8 rows average luma 216.9 (min 216.9, max 216.9). The bottom 8 rows average 216.8 (min 216.8, max 216.8). Neither band has a pixel with luma under 40.
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| picture is the window, same pixels as the boxes | image size equals the viewport | 1503×840, the same as `viewport` | matches |
+| File, Edit, View, the tab title, the status text | glyphs, lined up within a few pixels | readable glyphs; the ink peak is at slide 0,0 and the ink is inside each box | matches |
+| text area | lines up with its box | the whole 1487×699 box is the white editor (luma 249, no dark pixels) | matches |
+| system icon | sits where its box is, within a few pixels | the blue mark runs 8 px past the right of the box and 2 px past the bottom | MISMATCH |
+
+The move touched only Notepad pid 55448. A system-aware read of its rect matched the snapshot origin before the move: `rect=-1880,43,-377,883 size=1503x840`, and the screen bounds were `-1920,3,1920x1080`. After: `rect=-1880,383,-377,1223`, bottom 1223, which is 140 px past the screen bottom 1083. Log: `scale-125/move.txt`. Wall 346 ms, 17:40:01.322–17:40:01.668 MST. No other Notepad was open.
+
+Second snap, node pid 33156, exit 0, wall 263 ms, 17:40:06.561–17:40:06.824 MST, envelope `ms` 38. JSON `scale-125/s1-2.json`:
+
+```
+viewport {"width":1503,"height":840}
+meta {"title":"Untitled - Notepad","app":"notepad.exe","capturedAt":"2026-12-07T00:40:06.805Z","dpi":120,"dpiAware":"system"}
+frame {"scroll":{"x":0,"y":0},"origin":{"x":-1880,"y":383},"scale":1,"screen":{"x":-1920,"y":3,"w":1920,"h":1020},"treeAt":1796604006776}
+```
+
+`frame.origin.y` is 383, the moved top. Screenshot node pid 33000, exit 0, wall 257 ms, envelope `ms` 34, 17:40:12.514–17:40:12.771 MST, 33143 bytes, still 1503 by 840. Ink counts in `scale-125/pixels-off.txt` match the on-screen picture: File 94, Edit 95, View 133, title 208, status 107, text area average luma 249. The bottom 8 rows average 216.7 (min 216.7, max 216.7) and have no pixel with luma under 40. The status text is still in the picture. The bottom band is the same flat chrome as the top band (216.5 to 216.9).
+
+Viewer for that JSON, node pid 17196, exit 0, wall 631 ms, envelope `ms` 126, 17:40:12.514–17:40:13.144 MST, `picture` false. `scale-125/viewer-off.html`. The work-area bottom is y=3+1020=1023. Eleven of 43 boxes have class `off` and `data-i` `"screen":"off screen"`: the window (screen bottom 383+840=1223), the text area and its pane (screen bottom 383+93+699=1175), the status pane, and the six status texts (the "Line 1, Column 1" text's screen bottom is 383+802+20=1205). File, Edit, View, the tab title, and the system icon do not have class `off`. File's screen bottom is 383+52+40=475, inside the work area. The stylesheet for `off` is `border:2px dashed`. The click panel's script does not append `i.screen`; the words are in the box's `data-i`. The summary is `scale-125/viewer-off-summary.json`.
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| window past the bottom of the screen | no black or taskbar rows | bottom 8 rows min luma 216.7, max 216.7, no luma under 40; status text still 107 dark pixels | matches |
+| boxes past the edge are marked off screen | dashed, with "off screen" in their details | class `off` and `data-i` `"screen":"off screen"` on the window, the text area, and the status texts; File, Edit, View, the title, and the icon are not marked. The panel script does not print `i.screen` | matches |
+
+### Cleanup at 125%
+
+`session stop --all` (node pid 52936, exit 0, wall 271 ms, 17:41:21.497–17:41:21.767 MST, envelope `ms` 32, `{"stopped":1}`) closed Notepad 55448. `host stop` (node pid 4772, exit 0, wall 667 ms, 17:41:23.838–17:41:24.504 MST, envelope `ms` 123) returned `{"stopped":65984,"graceful":true}`. The `host serve` process then exited 0. A following process check found no `notepad` and no `node`, and pids 55448 and 65984 were gone. Nothing was killed by image name.
+
+`C:\pb\gcc\scratch` was deleted after this pass. `C:\pb\gcc\r4` and `C:\pb\gcc\scale` were not. The display scale was left at 125% for the orchestrator to restore.
+
+| Pid | What | Stop |
+| --- | --- | --- |
+| 65984 | `host serve` | `host stop`, graceful, `{"stopped":65984}` |
+| 13964 | `session start` | the CLI exited; the session stayed in the host |
+| 55448 | Notepad for this 125% pass | `session stop --all`, `{"stopped":1}` |
+| 36936 | `snapshot` | the CLI exited |
+| 76372 | `snap` | the CLI exited |
+| 83484 | `screenshot` | the CLI exited |
+| 47172 | `snapshot viewer` | the CLI exited |
+| 33156 | second `snap` | the CLI exited |
+| 33000 | second `screenshot` | the CLI exited |
+| 17196 | off-screen viewer | the CLI exited |
+| 52936 | `session stop --all` | the CLI exited |
+| 4772 | `host stop` | the CLI exited |
 
 ## Round 3 mismatches
 
@@ -440,7 +564,7 @@ Run as a second pass after this report (see the sections appended below).
 | 3 | Hover File found the menu 4 of 5. One run kept only the tab strip for the whole 5 s. | Fixed. | Section 3. 20 passed, 0 failed. Hover steps 75–100 ms. Runs 3 and 17 logged `the window was replaced: reading the program's main window again` and still found File. |
 | 4 | The first double-quoted "Text Editor" hover had no Fix line. | Fixed. 5 of 5 show it. | Section "Text Editor, five fresh Notepads". Each envelope failure and each record `msg` contains `Fix: "Text editor" differs only in letter case: double quotes keep case, so write it as the app shows it, or in single quotes ('Text Editor') to ignore case`. The run log's error line does not repeat that sentence. |
 | 5 | The big page did not log the step-budget line. | Fixed. The line is now the held-finds line, including a find under the budget. | Section 4. Default budget: one line, `finding an element on this page took 758 ms: each element found is held for the rest of its step`, and no over-budget line. Budget 300 ms: both that held line and `finding the element took 764 ms on this page, over the step+ budget of 300 ms`. |
-| 6 | At 125% and 150% the picture was flat and misaligned, and the dump had no scale or dpi field. | At 100% the fields are present and the boxes line up. 125% and 150% were not run. | Sections 5 and 6. `frame.scale` 1, `meta.dpi` 96, `meta.dpiAware` `system`, `frame.screen` `{"x":-1920,"y":3,"w":1920,"h":1032}`. The PNG is 1202x672, the same as the viewport. File, Edit, View, the tab title, and the status text have dark pixels inside their boxes. |
+| 6 | At 125% and 150% the picture was flat and misaligned, and the dump had no scale or dpi field. | At 100% the fields are present and the boxes line up. At 125% the fields are present: `meta.dpi` 120, `meta.dpiAware` `system`, `frame.screen` the left monitor's work area. `frame.scale` is 1, against the prompt's 1.25, because the helper is system-aware and the system DPI is 120, so the boxes are already in real pixels. The PNG is 1503×840, the same as the viewport. File, Edit, View, the tab title, the text area and the status text are glyphs and line up at offset 0. The system icon's blue mark extends 8 px past the right of its box and 2 px past the bottom. Past the bottom of the screen, the picture has no black or taskbar rows, and the boxes below the work area are dashed and say "off screen". 150% was not run. | Sections 5 and 6, and "### 125%". 100%: `frame.scale` 1, `meta.dpi` 96, PNG 1202×672. 125%: `scale-125/s1-1.json`, `scale-125/pixels.txt`, `scale-125/icon-scan.txt`, `scale-125/icon-compare.txt`, `scale-125/pixels-off.txt`, `scale-125/viewer-off.html`. |
 
 ## Cleanup
 
