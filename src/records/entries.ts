@@ -162,7 +162,11 @@ export function fold(entries: Entry[]): Entry[] {
       prev.p === e.p &&
       prev.k === e.k &&
       e.k !== 'step' &&
-      e.k !== 'phrase'
+      e.k !== 'phrase' &&
+      // Each of these says something of its own (batch 3 and 4): never folded into a count.
+      e.k !== 'pw' &&
+      e.k !== 'input' &&
+      e.k !== 'delta'
     ) {
       prev.n = (prev.n ?? 1) + 1;
       prev.last = e.id;
@@ -341,6 +345,20 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
             ...(typeof ev.x === 'number' ? { x: ev.x, y: ev.y } : {}),
             ...(ev.key ? { key: ev.key } : {}),
           },
+        };
+        break;
+      case 'pw':
+        // Every Playwright call (batch 4, G98), plain code included, with its source line; its
+        // waiting log when the project kept a trace.
+        e = {
+          ...base,
+          k: 'pw',
+          msg: clip(`${String(ev.title)}${ev.loc ? ` (${ev.loc})` : ''}`),
+          ...(typeof ev.ms === 'number' ? { ms: ev.ms } : {}),
+          ...(ev.err ? { ok: false as const, lvl: 'error' } : {}),
+          ...(ev.err || ev.waited
+            ? { d: { ...(ev.err ? { err: ev.err } : {}), ...(ev.waited ? { waited: ev.waited } : {}) } }
+            : {}),
         };
         break;
       case 'delta': {

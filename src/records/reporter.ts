@@ -1,4 +1,5 @@
 // The PlayBlocks Playwright reporter: writes launch and run records automatically.
+import { traceWaitLogs } from './tracelog.ts';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {
@@ -103,7 +104,13 @@ function posixFileTitle(titlePath: string[], project: string): string[] {
 
 interface AttemptState {
   steps: StepRecord[];
+  /** Every Playwright call (pw:api steps), plain code included (batch 4, G98). */
+  pw?: { at: number; title: string; ms: number; loc?: string; err?: string; step?: string }[];
 }
+
+/** Playwright calls that act on the page, kept wherever they happen (G98). */
+const PW_ACTION =
+  /^(click|double click|dblclick|fill|press|type|check|uncheck|hover|select|navigate|go to|set input|drag|tap|focus|clear)/i;
 
 export default class PlayBlocksReporter implements Reporter {
   readonly #opts: ReporterOptions;
@@ -246,6 +253,32 @@ export default class PlayBlocksReporter implements Reporter {
   onStepEnd(_test: TestCase, result: TestResult, step: TestStep): void {
     const st = this.#attempts.get(result);
     if (!st) return;
+    if (step.category === 'pw:api') {
+      // Every Playwright call through the reporter's public steps (G98): its title, source line,
+      // time and error; the call's waiting log is added from a trace when the project keeps one.
+      st.pw ??= [];
+      // Calls made straight in the test, and actions anywhere; PlayBlocks' own reads inside its
+      // steps (evaluate, screenshot, waits) stay out of the log as noise.
+      const where = step.location ? toPosix(relative(this.#root, step.location.file)) : '';
+      const own =
+        (step.parent?.category === 'test.step' ||
+          step.parent?.category === 'fixture' ||
+          !step.location ||
+          /(^|\/)node_modules\//.test(where)) &&
+        !PW_ACTION.test(step.title);
+      if (!own && st.pw.length < 2000)
+        st.pw.push({
+          at: step.startTime.getTime(),
+          title: step.title.slice(0, 160),
+          ms: step.duration,
+          ...(step.location
+            ? { loc: `${toPosix(relative(this.#root, step.location.file))}:${step.location.line}` }
+            : {}),
+          ...(step.error ? { err: step.error.message?.replace(ANSI, '').split('\n')[0] } : {}),
+          ...(step.parent ? { step: step.parent.titlePath().join(' > ') } : {}),
+        });
+      return;
+    }
     const keep = step.category === 'test.step' || (step.category === 'expect' && step.error);
     if (!keep) return;
     const path = step.titlePath().join(' > ');
@@ -294,6 +327,23 @@ export default class PlayBlocksReporter implements Reporter {
     if (outcome === 'flaky' && result.status === 'passed') this.#counts.flaky++;
 
     const events = this.#readEvents(test, result);
+    // Playwright's calls join the events as pw entries (G98), with the waiting log from a trace if any.
+    if (st.pw?.length) {
+      const trace = result.attachments.find((a) => a.name === 'trace' && a.path)?.path;
+      const waits = trace ? traceWaitLogs(trace, st.pw) : undefined;
+      if (waits?.note) console.log(`PlayBlocks: ${waits.note}`);
+      for (const [k, c] of st.pw.entries())
+        events.push({
+          type: 'pw',
+          at: c.at,
+          step: c.step ?? '',
+          title: c.title,
+          ms: c.ms,
+          ...(c.loc ? { loc: c.loc } : {}),
+          ...(c.err ? { err: c.err } : {}),
+          ...(waits?.calls[k]?.length ? { waited: waits.calls[k].map((l) => this.#mask(l)) } : {}),
+        });
+    }
     const entities: EntityRecord[] = events
       .filter((e) => e.type === 'entity')
       .map((e) => ({
