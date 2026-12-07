@@ -58,8 +58,9 @@ Dan, 2026-12-06: "Can we just trigger the build for what we agreed on then?" Bat
 19. A settings-block secret is read from `PLAYBLOCKS_<KEY>_<FIELD>` (upper snake case) unless its definition names another variable. Writing a secret in a file is refused.
 20. Notable appearances: dialogs, alerts, status, tooltips, menus, listboxes, `aria-modal`, popovers, and fixed or absolute elements with a z-index of 100 or more. At most 20 checks per batch and 300 ms. A picture and composite are taken at most every 2 seconds.
 21. The efficiency trial's tasks (why a test failed, a value used, a message shown for one second, a renamed button). Tokens are counted as characters / 4, and time is measured between answers.
+22. The page sends no times (the R14-1 rule: nothing time-stamped passes through the page, where a page script could read it). Clicks, the wheel and notable appearances are timed when Node receives them, and a pointer path's points are sent as milliseconds before sending. The full e2e run caught this: the first version sent times from the page.
 
 ## Verification
 
 - `npm run check`: types, lint, unit tests, the gaps test and the coverage checks all pass.
-- The full end-to-end suite: see the result in the commit that adds this report.
+- The full end-to-end suite: 161 tests, 154 passed, 6 skipped (Windows, Linux-desktop and suite-order tests that do not apply here), 1 failed. The failure was the secret change-log test (R14-1): the new page script sent times through a channel a page script can read. It is fixed (judgment call 22), and that test, the timeline, flipbook and watch tests pass again. `npm run check` passes.

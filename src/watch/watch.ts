@@ -146,7 +146,7 @@ const PAGE_SCRIPT = `(() => {
   // trusted input of any kind (PlayBlocks', plain Playwright's, a person's): moves sampled at most
   // 20 a second and sent in batches, presses, releases and the wheel at once.
   let path = [], pathTimer = null, lastMove = 0;
-  const flushPath = () => { pathTimer = null; if (path.length) send({ kind: 'input', sub: 'path', pts: path }); path = []; };
+  const flushPath = () => { pathTimer = null; const now = Date.now(); if (path.length) send({ kind: 'input', sub: 'path', pts: path.map(([pt, x, y]) => [now - pt, x, y]) }); path = []; };
   addEventListener('pointermove', (e) => {
     if (!e.isTrusted) return;
     const t = Date.now();
@@ -158,11 +158,11 @@ const PAGE_SCRIPT = `(() => {
   for (const t of ['pointerdown', 'pointerup']) addEventListener(t, (e) => {
     if (!e.isTrusted || ours(e.target)) return;
     flushPath();
-    send({ kind: 'input', sub: t === 'pointerdown' ? 'down' : 'up', x: Math.round(e.clientX), y: Math.round(e.clientY), button: e.button, t: Date.now() });
+    send({ kind: 'input', sub: t === 'pointerdown' ? 'down' : 'up', x: Math.round(e.clientX), y: Math.round(e.clientY), button: e.button });
   }, true);
   addEventListener('wheel', (e) => {
     if (!e.isTrusted) return;
-    send({ kind: 'input', sub: 'wheel', x: Math.round(e.clientX), y: Math.round(e.clientY), dx: Math.round(e.deltaX), dy: Math.round(e.deltaY), t: Date.now() });
+    send({ kind: 'input', sub: 'wheel', x: Math.round(e.clientX), y: Math.round(e.clientY), dx: Math.round(e.deltaX), dy: Math.round(e.deltaY) });
   }, { capture: true, passive: true });
   // Something notable appeared (batch 3, G90): a dialog, an alert, a toast, a menu, a tooltip,
   // anything floating on top. The Node side takes its picture and composite at once.
@@ -182,7 +182,7 @@ const PAGE_SCRIPT = `(() => {
     const t = Date.now();
     if (t - lastNotable < 300) return;
     lastNotable = t;
-    send({ kind: 'dom', sub: 'appeared', role: el.getAttribute('role') || el.tagName.toLowerCase(), target: name(el), t });
+    send({ kind: 'dom', sub: 'appeared', role: el.getAttribute('role') || el.tagName.toLowerCase(), target: name(el) });
   };
   let added = 0, removed = 0, attrs = 0, where = new Set(), timer = null;
   const flush = () => { timer = null; if (added || removed || attrs) send({ kind: 'dom', sub: 'mutation', added, removed, attrs, where: [...where].slice(0, 5) }); added = removed = attrs = 0; where = new Set(); };
@@ -441,9 +441,17 @@ export class Watch {
       await page
         .exposeBinding('__pbWatchPush', (_src, json: string) => {
           try {
-            const r = JSON.parse(json) as WatchInput;
+            const r = JSON.parse(json) as WatchInput & { pts?: [number, number, number][] };
+            // The page sends no times (R14-1: nothing time-stamped ever passes through the page);
+            // the time is taken here, and a pointer path's points come as "ms before it was sent".
+            const now = Date.now();
+            if (Array.isArray(r.pts)) r.pts = r.pts.map(([ago, x, y]) => [now - ago, x, y]);
             if (r.kind === 'input' || r.kind === 'dom')
-              this.push({ ...r, ...(r.kind === 'input' ? { person: true } : {}) });
+              this.push({
+                ...r,
+                ...(/^(down|up|wheel|appeared)$/.test(String(r.sub)) ? { t: now } : {}),
+                ...(r.kind === 'input' ? { person: true } : {}),
+              });
           } catch {}
         })
         .catch(() => {});
