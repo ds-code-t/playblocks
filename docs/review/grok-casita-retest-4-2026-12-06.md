@@ -430,3 +430,51 @@ Viewer for that JSON, node pid 60780, exit 0, wall 648 ms, envelope `ms` 129, `p
 ## 5 and 6 at 125% and 150%
 
 Run as a second pass after this report (see the sections appended below).
+
+## Round 3 mismatches
+
+| # | Round 3 | Now | Evidence |
+| --- | --- | --- | --- |
+| 1 | The closed-tab Fix line was missing from the JSON envelope. Cover had the composite sentence and no Fix line. Typo had `Did you mean` and no Fix line. | Fixed in the envelope. Cover and typo are unchanged. | Section 1. `err.msg` contains `Fix: say it in the test ("click the "Two" Tab"), or let steps do it: settings({ reveal: { select: true } })`. Typo still has `Did you mean "Save"? Nothing on the page is named "Savee".` Cover's record has the composite sentence and no `Fix:` line. |
+| 2 | A failing Notepad step waited about 6.9 s (6877 ms) while the graft settled. | Fixed. | Section 2. Five click phrases: 1056, 1040, 1036, 1055, 1035 ms, on a 1000 ms timeout. A graft port was assigned. The outlines have no `w0` node. The VS Code control's outline has `w0n21 menuitem "File"`. |
+| 3 | Hover File found the menu 4 of 5. One run kept only the tab strip for the whole 5 s. | Fixed. | Section 3. 20 passed, 0 failed. Hover steps 75–100 ms. Runs 3 and 17 logged `the window was replaced: reading the program's main window again` and still found File. |
+| 4 | The first double-quoted "Text Editor" hover had no Fix line. | Fixed. 5 of 5 show it. | Section "Text Editor, five fresh Notepads". Each envelope failure and each record `msg` contains `Fix: "Text editor" differs only in letter case: double quotes keep case, so write it as the app shows it, or in single quotes ('Text Editor') to ignore case`. The run log's error line does not repeat that sentence. |
+| 5 | The big page did not log the step-budget line. | Fixed. The line is now the held-finds line, including a find under the budget. | Section 4. Default budget: one line, `finding an element on this page took 758 ms: each element found is held for the rest of its step`, and no over-budget line. Budget 300 ms: both that held line and `finding the element took 764 ms on this page, over the step+ budget of 300 ms`. |
+| 6 | At 125% and 150% the picture was flat and misaligned, and the dump had no scale or dpi field. | At 100% the fields are present and the boxes line up. 125% and 150% were not run. | Sections 5 and 6. `frame.scale` 1, `meta.dpi` 96, `meta.dpiAware` `system`, `frame.screen` `{"x":-1920,"y":3,"w":1920,"h":1032}`. The PNG is 1202x672, the same as the viewport. File, Edit, View, the tab title, and the status text have dark pixels inside their boxes. |
+
+## Cleanup
+
+`C:\pb\gcc\scratch` was deleted after the junctions were removed with `rmdir` and no `/S`. A following `dir /AL /S` found no reparse points. `Test-Path C:\pb\gcc\scratch` is false. `C:\pb\gcc\r4\repo\src` and `C:\pb\gcc\r4\repo\dist\cli\bin.js` are still there. `C:\pb\scratch`, `C:\pb\playblocks`, and `C:\pb\old` were not touched.
+
+No `node.exe`, `notepad.exe`, or `Code.exe` was running at the end. A scan of process command lines found none containing `playblocks`, `playwright`, or `pb\gcc\scratch`. Nothing was killed by image name.
+
+Pids started for this retest, and how each stopped:
+
+| Pid | What | Stop |
+| --- | --- | --- |
+| 67568 | part 1 test | the test exited |
+| 48720 | part 4 default | the test exited |
+| 24136 | part 4 budget 300 | the test exited |
+| 29800 | part 2 Notepad | the test exited |
+| 61220 | part 2 VS Code control | the test exited |
+| 79980 | part 3, 20 hovers | the test exited |
+| 30544 | Text Editor, five hovers | the test exited |
+| 77140 | first `session start` | the CLI exited |
+| 16276 | host for that first start | gone before the next command |
+| 25836 | Notepad from that first start | `taskkill /PID 25836 /T /F` |
+| 54344 | shell for `host serve` | exited when the host exited |
+| 64052 | `host serve` | `host stop`, graceful, `{"stopped":64052}` |
+| 6164 | second `session start` | the CLI exited; the session stayed in the host |
+| 43724 | Notepad for parts 5 and 6 | `session stop --all`, `{"stopped":1}` |
+| 55980 | `snapshot` | the CLI exited |
+| 77516 | `snap` | the CLI exited |
+| 2480 | `screenshot` | the CLI exited |
+| 32176 | `snapshot viewer` | the CLI exited |
+| 40964 | review-copy viewer | the CLI exited |
+| 71000 | second `snap` | the CLI exited |
+| 76748 | second `screenshot` | the CLI exited |
+| 60780 | off-screen viewer | the CLI exited |
+| 34832 | `session stop --all` | the CLI exited |
+| 4316 | `host stop` | the CLI exited |
+
+The background `host serve` task ended with exit 0 after `host stop`. Short `node` commands used to read JSON also exited; none was left running.
