@@ -557,6 +557,29 @@ export const runsAttachment = defineOp({
   },
 });
 
+/**
+ * The flipbook block's data (Dan, 2026-12-06 18:48, batch 3, G94): a run's timeline, frame by frame,
+ * with the marks (changes, what appeared, input) and the pointer, for the Workbench player.
+ */
+export const runsFlip = defineOp({
+  name: 'runs.flip',
+  summary: "A run's timeline for the flipbook: its frames (step pictures), marks and the pointer's path",
+  tags: SPEC_READ,
+  params: {
+    launch: { type: 'string', required: true },
+    dir: { type: 'string', required: true },
+  },
+  run(i: { launch: string; dir: string }, ctx) {
+    const results = process.env.PLAYBLOCKS_RESULTS_DIR ?? join(ctx.cwd, RESULTS_DIR);
+    const p = resolve(results, i.launch, i.dir, 'flip.json');
+    if (!isInside(results, p) || !existsSync(p))
+      throw new PbError('E_NOT_FOUND', 'no pictures were kept for this run', {
+        fix: 'step pictures are on by default; a run with visual.keepPictures off keeps none',
+      });
+    return JSON.parse(readFileSync(p, 'utf8'));
+  },
+});
+
 // ---------- the launch block (Dan, voice, 2026-12-04 16:23 to 16:33, locked) ----------
 // It replaces the personal preferences file (.playblocks/prefs.json): the person's own choices are
 // the launch block's Workbench layer, kept while the Workbench runs and never saved to a file.
@@ -2085,6 +2108,7 @@ export const ops: OpDef[] = [
   checkOp,
   bookmarkOp,
   runsLog,
+  runsFlip,
   flowsMap,
   flowsTests,
   pauseState,

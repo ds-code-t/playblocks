@@ -2271,6 +2271,131 @@
   }
   window.pbToggleText = toggleText;
 
+  // ---- the flipbook block (Dan, 2026-12-06 18:48, batch 3, G94): a test's last run as an
+  // interactive video, frame by frame, each frame labelled with its step and what happened; a step
+  // can be inserted after the step a frame belongs to. A view only: the spec keeps ordinary steps.
+  async function openFlipbook(testBlock) {
+    const title = testBlock.getFieldValue('TITLE');
+    const [log] = await call('runs.log', { file: state.file });
+    const t = (log.tests ?? []).find((x) => x.title === title);
+    if (!t) return status(`No run of "${title}" yet: run it first`, true);
+    let flip;
+    try {
+      [flip] = await call('runs.flip', { launch: t.launch, dir: t.dir });
+    } catch (e) {
+      return status(e.message, true);
+    }
+    const frames = flip.frames ?? [];
+    if (!frames.length) return status('No pictures were kept for this run', true);
+    const stepAt = (ms) => {
+      let k = -1;
+      t.steps.forEach((s, i) => {
+        if (typeof s.start === 'number' && s.start <= ms) k = i;
+      });
+      return k;
+    };
+    let i = 0;
+    const show = async () => {
+      for (const x of $('#flip-stage').querySelectorAll('.flip-layer')) x.remove();
+      const f = frames[i];
+      $('#flip-head').max = String(frames.length - 1);
+      $('#flip-head').value = String(i);
+      const k = f.st ? f.st - 1 : stepAt(f.t);
+      const step = t.steps[k];
+      $('#flip-where').textContent =
+        `frame ${i + 1} of ${frames.length} · ${(f.t / 1000).toFixed(1)} s · step ${k + 1}: ${step?.title ?? '?'}`;
+      $('#flip-title').textContent = `Flipbook: ${title}`;
+      const [r] = await call('runs.attachment', {
+        launch: t.launch,
+        dir: t.dir,
+        file: `../shots/${f.img}.png`,
+      });
+      $('#flip-pic').src = r.url;
+      const t1 = frames[i + 1]?.t ?? Number.POSITIVE_INFINITY;
+      const marks = (flip.marks ?? []).filter((m) => m.t >= f.t && m.t < t1).slice(0, 100);
+      draw(
+        html`${marks.map((m) => html`<li>${(m.t / 1000).toFixed(2)} s · ${m.msg}</li>`)}`,
+        $('#flip-marks'),
+      );
+      for (const x of $('#flip-stage').querySelectorAll('.flip-layer')) x.remove();
+      if (!$('#flip-raw').checked) {
+        const k2 = () => $('#flip-pic').clientWidth / (flip.w || $('#flip-pic').naturalWidth || 1);
+        const layer = (x, y, cls, tip) => {
+          const d = document.createElement('div');
+          d.className = `flip-layer ${cls}`;
+          d.title = tip ?? '';
+          Object.assign(d.style, { position: 'absolute', left: `${x * k2()}px`, top: `${y * k2()}px` });
+          $('#flip-stage').append(d);
+        };
+        $('#flip-pic').onload = () => {
+          for (const b of f.boxes ?? []) {
+            const d = document.createElement('div');
+            d.className = 'flip-layer flip-box';
+            const k = k2();
+            Object.assign(d.style, {
+              position: 'absolute',
+              left: `${b[0] * k}px`,
+              top: `${b[1] * k}px`,
+              width: `${b[2] * k}px`,
+              height: `${b[3] * k}px`,
+            });
+            $('#flip-stage').append(d);
+          }
+          for (const m of marks.filter((x) => typeof x.x === 'number')) layer(m.x, m.y, 'flip-press', m.msg);
+          const at = [...(flip.pointer ?? [])].reverse().find((p) => p[0] < t1);
+          if (at) layer(at[1], at[2], 'flip-cursor', 'the pointer');
+        };
+      }
+    };
+    $('#flip-prev').onclick = () => {
+      i = Math.max(0, i - 1);
+      show();
+    };
+    $('#flip-next').onclick = () => {
+      i = Math.min(frames.length - 1, i + 1);
+      show();
+    };
+    $('#flip-head').oninput = () => {
+      i = Number($('#flip-head').value);
+      show();
+    };
+    $('#flip-raw').onchange = () => show();
+    $('#flip-insert').onclick = () => {
+      const sentence = $('#flip-sentence').value.trim();
+      if (!sentence) return status('Type the step to add first', true);
+      const f = frames[i];
+      const k = f.st ? f.st - 1 : stepAt(f.t);
+      const step = t.steps[k];
+      // The block that ran this frame's step: the same sentence, counted in order within the test.
+      const same = t.steps.slice(0, k + 1).filter((s) => s.title === step?.title).length;
+      const target = logView
+        .stepBlocks()
+        .filter(({ b, test }) => test === title && logView.sentenceOf(b) === step?.title)[same - 1]?.b;
+      if (!target) return status(`Could not find the block of step ${k + 1} in the editor`, true);
+      const b = ws.newBlock('pb_step');
+      b.setFieldValue(sentence, 'SENTENCE');
+      for (const d of b.getDescendants(false)) d.initSvg();
+      b.render();
+      const next = target.nextConnection?.targetBlock();
+      if (next) next.previousConnection.disconnect();
+      target.nextConnection.connect(b.previousConnection);
+      if (next && b.nextConnection) b.nextConnection.connect(next.previousConnection);
+      $('#flip-sentence').value = '';
+      status(`Added after step ${k + 1}: ${sentence}`);
+    };
+    await show();
+    $('#flip-dialog').showModal();
+  }
+  window.pbOpenFlipbook = openFlipbook;
+  Blockly.ContextMenuRegistry.registry.register({
+    id: 'pb_flipbook',
+    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+    displayText: 'Flipbook of the last run',
+    preconditionFn: (sc) => (sc.block?.type === 'pb_test' ? 'enabled' : 'hidden'),
+    callback: (sc) => openFlipbook(sc.block),
+    weight: 210,
+  });
+
   // ---- the builder (one shared model): name, typed parameters with help, a body built from
   // blocks, an optional return; saving writes an ordinary defineStep / defineFunction into blocks/.
   let bws;
