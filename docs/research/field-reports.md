@@ -1,0 +1,54 @@
+# Field reports: what consumer projects send back (research for items 10 and 14)
+
+Dan, voice, 2026-12-07 01:03 to 01:04: when consumer projects run PlayBlocks (and its profile builder) on their own applications, they should produce a standard report, structured plus free text, that Dan can hand to Claude to improve PlayBlocks' defaults (the type catalog, platform packs, icon name maps). The report must not reveal the company, the application or anything secret. And: is there a known way to submit these, such as GitHub?
+
+Research; nothing here is held or locked.
+
+## Rule one: nothing that identifies the company or the app
+
+A field report carries **structure and patterns only**. Never in a report:
+
+- company, product, application, team or person names; host names, URLs, IP addresses, e-mail addresses, file paths from the user's machine;
+- any text the application shows or holds (labels, values, headings, messages, table contents), and any typed or saved value;
+- screenshots, page copies, recordings, cookies, tokens, secrets, certificates;
+- the application's own words inside attributes (in `acmeClaimGrid`, both "acme" and "Claim" become placeholders: `<w1><w2>Grid`), except words that belong to a platform or library (`px`, `pz`, `slds`, `mat`, `ag`) and the catalog's own vocabulary (grid, row, button, error).
+
+Text is described by its shape, never its content: "a label of 1 to 3 words, a value that looks like a date", "a heading, then 4 fields".
+
+How it is enforced: the report is made by a command (`playblocks report make`), not by hand, from the profile builder's results; a scrubber replaces every app word with numbered placeholders; a check refuses the report if it still holds anything that looks like a URL, an e-mail, a long number, a word from the project's own deny list (where the project lists its company and product names), or any word seen as page text during the run. The person (and their agent) reads the final file before anything leaves the machine, and the file opens with a summary of what was removed.
+
+## The report: one structured file plus notes
+
+`field-report.yaml` (structured), with the PlayBlocks version and date at the top:
+
+- **Platforms:** the packs that switched on, with how many of each marker were seen (`pega: data-node-id 412, pz-prefix 1,903`), and any platform-like markers no pack knows (`a custom-element prefix x-, 38 tags`).
+- **Environment:** browsers used; frames (how many, same-origin or cross-origin, inside tab panels or not); shadow roots (open, closed, nesting depth); canvas areas; virtual grids (rows drawn against rows declared); page sizes (element counts, median and largest); timings (capture, finding, per step).
+- **Catalog coverage, one line per built-in type:** found and right with the default; found and overridden; found but unsure; not present; with counts (pages seen, elements seen, default hits, misses, wrong hits).
+- **Overrides:** each as an anonymised type definition (what it is, its name routes, its comparison meanings, what it extends), with evidence counts ("checked on 12 pages, 140 elements, 0 wrong"), never examples of content.
+- **New types:** types the app has and the catalog lacks, each built on the nearest built-in, with its definition and evidence.
+- **Names in attributes:** platform prefixes found, noise words found, and how often each cleaning rule helped.
+- **Icons:** path fingerprints with the meaning the profile gave them ("fingerprint 9f3a…: Delete, 31 uses"), icon-set names seen (`pi-trash`, `fa-xmark`); no pictures.
+- **Problems:** a numbered list of what did not work, each pointing to a note.
+- **Optional shape fixture:** a minimal HTML skeleton that reproduces one problem with every word replaced by placeholders (`<div class="w1"><span>Label 1</span><input></div>`), for PlayBlocks' own tests. Off unless the person turns it on, and checked like the rest.
+
+`notes.md` (free text, same rules): the nuanced cases a structure cannot hold well: a cross-origin frame that only some users get, a closed shadow root inside a frame inside a tab, a grid that re-renders on hover, why an override was needed. Each note is numbered to match a problem in the YAML.
+
+## Submitting: GitHub issue forms
+
+GitHub's issue forms fit this well. A repository defines a form as a YAML file in `.github/ISSUE_TEMPLATE`, and <cite index="144-1">when a contributor fills out an issue form, their responses for each input are converted to markdown and added to the body of an issue.</cite> Two details make it work for files: <cite index="136-1">contributors can also attach files in textarea fields</cite>, and each field's id <cite index="134-1">is the canonical identifier for the field in URL query parameter prefills</cite>.
+
+So PlayBlocks would ship:
+
+1. **A "Field report" issue form** in its repository: dropdowns for the PlayBlocks version and the platforms detected, a short summary field, and a text area where `field-report.yaml` and `notes.md` are attached, with a checkbox "I have read this report and it holds nothing that identifies my company or application."
+2. **`playblocks report submit`:** after the review step, opens the new-issue page with the short fields pre-filled from the report (URL prefill) and tells the person to attach the two files; or, where the GitHub CLI is installed and signed in, creates the issue with `gh issue create` and the files' content.
+
+Caveats:
+
+- An issue on a public repository is public. Some companies will not allow even an anonymised report there; for them, the same files go by e-mail or to a private intake repository Dan names, or stay inside the company for its own use.
+- Who submitted is visible (their GitHub account). A company that wants no link at all can submit through a neutral account; PlayBlocks cannot hide that.
+- Dan chooses the label (`field-report`) and where the reports are read; Claude reads them from the issues (or from files Dan hands over) and turns them into catalog, pack and icon-map changes, each traced to the reports that support it.
+
+## Questions for Dan
+
+1. Public issues on the PlayBlocks repository, a separate intake repository, or both?
+2. Should the optional shape fixture exist at all, given the risk, or only ever be built by hand by PlayBlocks' maintainers from the notes?
