@@ -6,26 +6,7 @@ Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so e
 
 ## Groups to review, lock and build
 
-### Group 1. Seeing the page: visibility, reveal and speed on big pages
-
-| # | Item |
-| --- | --- |
-| calls | Visibility: CS 29 (slide-out menu off the page is closed), CS 50 (`zoom: 0`), CS 51 (filter opacity and blend modes), CS 52 (background images measured), CS 53 (`contain: paint`, closed popovers, tabs paired by order), CS 56 (human mode skips transparent elements), CS 70 (W27 and empty variants are right), D5 14 (a modal dialog comes first), D5 17 (the frozen snapshot). Reveal and messages: CS 45 (steps choose sources with the recipe), CS 54 (a step reveals what the composite says), CS 55 (a timed-out step says what the composite knows). Big pages: CS 65 (an element found once), CS 66 (finding counts toward the budget), CS 67 (filters run on candidates), CS 68 (labels found from the labels' side), CS 69 (the frozen page reused). |
-
-Held for Group 1, waiting for "lock":
-
-- **CS 29, a slide-out menu pushed off the page's edge counts as not visible** (the step fails naming the control that opens it, or opens it when the reveal setting allows): confirmed as built (Dan, 02:29).
-- **CS 45, how a step's snapshot is gathered:** held with a change (Dan, 02:30): the cheapest sources first, reading never probing, browser-only parts kept where a browser gives them, each capture records its sources: kept. The step-down to a lighter recipe on a page over budget is removed (batch 4: no light version); giant pages are handled instead by reading the inside of huge containers only when a step looks there (the cut walk, research M45) and batch 5's sub-composites. Pages that large are unusual anyway. To build: remove the step-down in `src/steps/capture.ts` and the recipe budgets' step-down.
-- **CS 50, zoom and "too small to read":** held with a change (Dan, 02:31 to 02:33): `zoom: 0` draws at full size, so visible; text drawn under 4 px after zoom and scaling counts as not visible. Displayed means a person with normal eyesight could see and read it: on screen or reachable by scrolling, not hidden or covered, not nearly transparent, text not microscopic. The 4 px floor becomes an ordinary inherited setting. Present, visible and displayed mean the same in every mode, so a check gives the same answer in human and full mode; full mode only lifts the rule that a step may not act on or read what a person could not see.
-- **CS 51, faint text** (filter opacity counts as opacity; separable blend modes worked out before the ink check; others as painted): held with a change (Dan, 02:35): the "stands out enough" threshold becomes an ordinary inherited setting, like the 4 px floor.
-- **CS 52, background pictures measured, not guessed** (average colour, 40 at most, 300 ms, never changing the page; other sites' pictures use the colour under them): confirmed as built (Dan, 02:36).
-- **CS 53, clipping by `contain: paint`, closed popovers opened by their button when reveal allows, tabs paired by order up to two levels above:** confirmed as built (Dan, 02:36).
-- **CS 54 and CS 55, revealing and timeout messages:** confirmed (Dan, 02:40), with a note: a step does not open tabs, panels, popovers or menus by itself; it fails and says what a person would do first ("open the Shipping tab first"), so the test opens it explicitly. Each reveal kind is an inherited setting: scrolling into view on by default, opening tabs, panels, popovers and menus off by default. A timed-out step says what the composite knows (hidden and why, not shown yet, covered by what). Turning auto-opening on shows a warning on the settings block (unreliable on many apps; explicit steps are better); each time it opens something by itself the run log says so, and a failed attempt says it tried (Dan, 02:41).
-- **CS 56 (no clicking a fully transparent element in human mode; a fade-in is waited for), D5 14 (an open modal dialog comes first), D5 17 (a saved copy keeps scroll and window size):** confirmed as built (Dan, 02:43).
-- **CS 70:** not a decision (Dan, 02:43): a test fixture expected a tab panel to show from a tab button wired to nothing; PlayBlocks was right. Off the list; any test still expecting otherwise is corrected in the next build.
-- **CS 65 to 69, big-page speed stopgaps** (an element found once and held, finding counted toward the step budget, filters run on candidates, labels found from the labels' side, the frozen page reused when nothing changed): confirmed as stopgaps (Dan, 02:44); kept until batch 5's words-first locator is in, then the build removes whichever it makes unnecessary.
-
-### Group 2. Data, service calls and network (has the design sessions)
+### Group 1. Data, service calls and network (has the design sessions)
 
 | # | Item |
 | --- | --- |
@@ -33,20 +14,20 @@ Held for Group 1, waiting for "lock":
 | 20 | Design session. G23: expressions beyond plain JSONata, get-and-save chaining, calls 39, 47, 56 and 57 of the 2026-12-02 overnight list (where the paused review resumes; not the CS calls of the same numbers). |
 | 23 | Design session. G24: WSDL SOAP calls; GraphQL, gRPC and queue adapters (not locked). |
 
-### Group 3. Desktop: reading Windows apps
+### Group 2. Desktop: reading Windows apps
 
 | # | Item |
 | --- | --- |
 | 22 | G22: overlays on desktop apps through a transparent window (not locked). |
 | calls | D5 1 (MSAA roles for bare panes), D5 2 (documented provider registration first), D5 3 (cached patterns), D5 4 (same-row labels win), D5 5 (not done: Status label, tab pages, `paint~`, dropped characters), D5 13 (a document's children go after it), D5 18 (a label's caption is its text), D5 19 (selected state from the live element), D5 25 (classic dialog boxes are dialogs), D5 28 (`paint~` with 7 matches), D5 29 (picture operands on the desktop), D5 33 (grid cells), CS 58 (a raw desktop dump stays raw), CS 61 (desktop boxes never shifted by the window's place). |
 
-### Group 4. Desktop: launching apps and acting on them
+### Group 3. Desktop: launching apps and acting on them
 
 | # | Item |
 | --- | --- |
 | calls | D5 11 (Mac probe), D5 20 (URIs open through Explorer), D5 21 (plain `type` read back), D5 22 (DPI trial, off by default), D5 24 (not done: foreground failure, Notepad's tabs), D5 26 (disabled means wait, then fail), D5 27 (URIs and an app already open), D5 30 (foreground in three tiers), D5 31 (a Store app already in front), CS 59 (mouse paths on desktop apps), CS 62 (desktop steps wait for what they look for), CS 63 (wait up to 5 s for embedded web content). |
 
-### Group 5. Workbench (its own session)
+### Group 4. Workbench (its own session)
 
 | # | Item |
 | --- | --- |
@@ -54,7 +35,7 @@ Held for Group 1, waiting for "lock":
 
 Item 11's judgment calls are spread over the groups above (those of the old Group 1 are locked in batch 5).
 
-### Group 6. Step words: quantities, relations, quoting (moved to the end, Dan 2026-12-07 02:02: its build shares files with batch 5)
+### Group 5. Step words: quantities, relations, quoting (moved to the end, Dan 2026-12-07 02:02: its build shares files with batch 5)
 
 | # | Item |
 | --- | --- |
@@ -66,12 +47,14 @@ Item 11's judgment calls are spread over the groups above (those of the old Grou
 | # | Section | Item | Who | Group |
 | --- | --- | --- | --- | --- |
 | 48 | Remote | Attended: remote machines on real VDIs, the GitHub check with a real token, a Selenium Grid machine, whole-run mode with a real runner (G80, G81). | Dan, then Grok | none |
-| 28 | Composite | Grok's round 4 Casita retest of the six round-3 fixes, at 100%, 125% and 150% (`docs/review/grok-prompt-casita-retest-3-2026-12-06.md`). Round 3 is done; its six findings are fixed on main (below). | Grok, when Casita is back | 3 and 4 |
-| 29 | Composite | Real OS display scaling at 125% and 150% (G5, G29): needs your permission to sign out on Casita. | Dan, then Grok | 3 |
-| 30 | Desktop | Tech debt (13:06; Firefox's closed shadow roots, item 24 / G73, added 21:02): Mac and Linux desktop control, above all security and permissions. Attended: C6 per-node pixel check and C7 desktop events (G32); the Mac backend's first real run; Mac and Linux full regression (G21, G35). | Grok or a Mac | 4 |
-| 31 | Project | Tech debt: split `src/steps/run.ts` and `grammar.ts` by verb family; 129 features short of a test on every surface (G36). | Claude | 6 and batch 5's build (same files) |
+| 28 | Composite | Grok's round 4 Casita retest of the six round-3 fixes, at 100%, 125% and 150% (`docs/review/grok-prompt-casita-retest-3-2026-12-06.md`). Round 3 is done; its six findings are fixed on main (below). | Grok, when Casita is back | 2 and 3 |
+| 29 | Composite | Real OS display scaling at 125% and 150% (G5, G29): needs your permission to sign out on Casita. | Dan, then Grok | 2 |
+| 30 | Desktop | Tech debt (13:06; Firefox's closed shadow roots, item 24 / G73, added 21:02): Mac and Linux desktop control, above all security and permissions. Attended: C6 per-node pixel check and C7 desktop events (G32); the Mac backend's first real run; Mac and Linux full regression (G21, G35). | Grok or a Mac | 3 |
+| 31 | Project | Tech debt: split `src/steps/run.ts` and `grammar.ts` by verb family; 129 features short of a test on every surface (G36). | Claude | 5 and batch 5's build (same files) |
 
 ## Closed
+
+- Seeing the page: calls CS 29, 45, 50 to 56, 65 to 70, D5 14, 17 (2026-12-07 02:29 to 02:44, locked 02:44; `docs/design.md`, "batch 8"; gaps G123 to G126).
 
 - Failure capture, messages and records: calls CS 37, 38, 41, 42, 43, 57, 60, D5 10 (2026-12-07 02:13 to 02:27, locked 02:27; `docs/design.md`, "batch 7"; gaps G120 to G122).
 
@@ -88,6 +71,8 @@ Item 11's judgment calls are spread over the groups above (those of the old Grou
 - 1 (2026-12-06 12:21): item 8, the front method "j2", locked and built, with the earlier tiers as a fallback when its check fails.
 
 ## Locked, to build (not open, listed so nothing is lost)
+
+From batch 8 (locked 2026-12-07 02:44; gaps G123 to G126): no step-down to a lighter snapshot; the 4 px and contrast floors as settings; each reveal kind an inherited setting (scrolling on, auto-opening off with a warning); the big-page stopgaps removed where batch 5's locator replaces them. After batch 5's build (shared files).
 
 From batch 7 (locked 2026-12-07 02:27; gaps G120 to G122): hiding secret-looking fields as an inherited setting, off by default, defined in blocks; a neutral "Possible cause:" line instead of "Fix:"; clean-up on a utilities block with triggers. Starts after batch 5's build (shared files).
 
