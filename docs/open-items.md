@@ -75,7 +75,7 @@ Item 11's judgment calls are spread over the groups above (those of the old Grou
 
 From batch 9 (locked 2026-12-07 02:57; gaps G127, G128): the guide's advice to keep network entries on the master block; unfilled templates failing at use (an inherited setting), health checks without an exception, and the stricter template rule.
 
-From batch 8 (locked 2026-12-07 02:44; gaps G123 to G126): no step-down to a lighter snapshot; the 4 px and contrast floors as settings; each reveal kind an inherited setting (scrolling on, auto-opening off with a warning); the big-page stopgaps removed where batch 5's locator replaces them. After batch 5's build (shared files).
+Built 2026-12-07 (`docs/review/build-2026-12-07-batch-8.md`; the stopgaps measured and kept). From batch 8 (locked 2026-12-07 02:44; gaps G123 to G126): no step-down to a lighter snapshot; the 4 px and contrast floors as settings; each reveal kind an inherited setting (scrolling on, auto-opening off with a warning); the big-page stopgaps removed where batch 5's locator replaces them. After batch 5's build (shared files).
 
 Built 2026-12-07 (`docs/review/build-2026-12-07-batch-7.md`; G121's wording of about 280 operation, driver and data texts still to do). From batch 7 (locked 2026-12-07 02:27; gaps G120 to G122): hiding secret-looking fields as an inherited setting, off by default, defined in blocks; a neutral "Possible cause:" line instead of "Fix:"; clean-up on a utilities block with triggers. Starts after batch 5's build (shared files).
 

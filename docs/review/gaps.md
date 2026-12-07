@@ -123,10 +123,10 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 ## From the review of the seeing-the-page group (locked, Dan, 2026-12-07 02:44; design.md, "batch 8")
 
-- G123 (to build, after batch 5's build): remove the step-down to a lighter recipe when a capture goes over budget (CS 45; batch 4: no light version); giant pages through reading huge containers only when a step looks inside (research M45) and batch 5's sub-composites.
-- G124 (to build, after batch 5's build): the 4 px "too small to read" floor (CS 50) and the "stands out enough" contrast threshold (CS 51) as ordinary inherited settings; visibility words give the same answer in human and full mode, full mode only lifting the rule against acting on or reading what a person could not see.
-- G125 (to build, after batch 5's build): each reveal kind an inherited setting (CS 54, 55): scrolling into view on by default; opening tabs, panels, popovers and menus off by default, with a warning on the settings block when turned on, a run-log line each time it opens something, and a failure that says it tried.
-- G126 (to build, after batch 5's build): the big-page stopgaps (CS 65 to 69) removed where batch 5's words-first locator makes them unnecessary; any test still expecting the W27 panel to show is corrected (CS 70).
+- G123 (built 2026-12-07: `src/steps/capture.ts`, `LIGHTER` gone; batch 5's sub-composites not built; `docs/review/build-2026-12-07-batch-8.md`): remove the step-down to a lighter recipe when a capture goes over budget (CS 45; batch 4: no light version); giant pages through reading huge containers only when a step looks inside (research M45) and batch 5's sub-composites.
+- G124 (built 2026-12-07: the settings `visibility.text` and `visibility.ink` also read by the live visible checks, `readableBy` in `src/steps/run.ts`): the 4 px "too small to read" floor (CS 50) and the "stands out enough" contrast threshold (CS 51) as ordinary inherited settings; visibility words give the same answer in human and full mode, full mode only lifting the rule against acting on or reading what a person could not see.
+- G125 (built 2026-12-07: the warning in the settings panel, `opened by itself` run-log lines, the failure saying it tried): each reveal kind an inherited setting (CS 54, 55): scrolling into view on by default; opening tabs, panels, popovers and menus off by default, with a warning on the settings block when turned on, a run-log line each time it opens something, and a failure that says it tried.
+- G126 (built 2026-12-07: measured, none of CS 65 to 69 is made unnecessary, all kept with reasons; no test expects the W27 panel): the big-page stopgaps (CS 65 to 69) removed where batch 5's words-first locator makes them unnecessary; any test still expecting the W27 panel to show is corrected (CS 70).
 
 ## From the review of the data group's calls (locked, Dan, 2026-12-07 02:57; design.md, "batch 9")
 

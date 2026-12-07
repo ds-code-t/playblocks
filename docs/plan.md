@@ -785,6 +785,7 @@ Agreed in talk; the shape of the definition block is still being worked out with
 - Locked 2026-12-07 02:00 (batch 5, item 10) and built the same day: profiles as folders (`profiles/<Name>/`, its settings block `profile.yaml` with `includes`, `ordered`, `winners`), the setting `profile`, an unsettled clash a hard failure shown red in the Workbench's Profiles dialog, one definition block per type whose variants do verbs their own way ("depending on"), the profile builder's catalog map (`profile map`, rerun with `--again`) and the coverage report (`report coverage`). Not built: the upgrade check as an operation of its own.
 - Batch 6 (CS 46, built 2026-12-07): what a profile learns about attributes is the setting `attributes: { trust, distrust }` on its block (evidence under `learned:`), no `structure.yaml`; identity fallbacks are logged, warnings for review with `profileEvaluation`.
 - Batch 7 (built 2026-12-07): `Possible cause:` replaces `Fix:` (texts of the steps' errors reworded; operations' texts still to do), `secretFields` (off by default), the utilities block's clean-up rules and triggers (`pb_settings/utilities.yaml`, `records clean`).
+- Batch 8 (built 2026-12-07): no step-down (CS 45), the visibility floors in the live checks (CS 50, 51), auto-opening warned and logged (CS 54, 55); the big-page stopgaps measured and kept.
 
 ## The composite from a clean sheet (locked, Dan, 2026-12-05 21:00: build, test, fix, Grok check; no permission needed)
 
