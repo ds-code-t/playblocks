@@ -20,7 +20,7 @@ Raw output: `docs/review/grok-casita-retest-5-2026-12-07/`. Scratch for the run 
 | A4 | `frame.scale` and the system icon at 100% | works |
 | A5 | Timeout, hover File 5 of 5, held-finds line | works |
 | B1 | No Playwright defaults, setting labels, single-test export | partly fixed |
-| B2 | Part-of-screen pictures and the picture switches | |
+| B2 | Part-of-screen pictures and the picture switches | partly fixed |
 | B3 | `log cut` | |
 | B4 | Picture library | |
 | B5 | One timeline per test | |
@@ -460,6 +460,72 @@ The same Chromium then opened Master block. The All Playwright options list is i
 matches.
 
 Verdict: partly fixed. Defaults, set/reset, and the settings panel match. The single-test export contains the picture and the link does not resolve.
+
+## B2. Part-of-screen pictures and the picture switches
+
+Commit `b936cc0`. Build report rows G85 and G86. Same scratch project as B1. Page tests are headless. The Notepad runs are the only desktop windows, one at a time, closed by `close the App` in the test's `finally`.
+
+### Page: element plus 20 px
+
+Command, cwd `C:\pb\gcc\scratch5\b1`:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/part.spec.ts
+```
+
+Node pid 69484. Exit 0. Wall 4515 ms. Start 2026-12-06 23:40:37.213, end 23:40:41.728. Envelope `ms` 3983, passed 4, failed 0. Launch `20261206-234038-6b7d`.
+
+The button's box, measured in the page before the shots (`box.json`): `{"x":60,"y":80,"width":120,"height":48}`. At 100%, 20 px around it is 160 by 88.
+
+Both pictures are 160 by 88. The sentence attachment `screenshot: the "Go" Button` is 631 bytes. The log step `log('Go around', { screenshot: { of: 'the "Go" Button', around: 20 } })` is also 160 by 88 and the same image hash `0e622602b407`. Picture `raw/b2/go-around.png`. Pixels (`raw/b2/part-pixels.json`): corner `(0,0)` is `[255,255,255,255]` (the page), pixel `(22,22)` (2 px inside the margin) is `[0,102,204,255]` (`#06c`, the button), and the centre is the button's text. Expected: PNG size equals the box plus the margin, and the content is the element. matches.
+
+### `visual.keepPictures` and `visual.score`
+
+Same run, three more tests. Shot lines from `log.jsonl` (`raw/b2/part-measure.json`).
+
+One pixel, both switches on (the defaults for that test). The second step's shot entry:
+
+```
+{"msg":"after: click the \"Mark\" Button","st":2,"ref":["img:c36796e82d54"],"d":{"chg":0,"boxes":[[10,12,1,1]],"ph":"0000000000000000","pal":"bg:777;777:100,222:0,577:0,310:0,025:0"}}
+```
+
+The two step pictures differ by exactly one pixel. Measured on the PNGs (1280 by 720): `n` 1, share `0.0000010850694444444444`, box `[10,12,1,1]`. Pixel `(10,12)` goes from `[238,238,238,255]` to `[200,238,238,255]`. The box matches. The logged `chg` is `0`. `src/records/evidence.ts` rounds with `Math.round(s.chg * 100000) / 100000`, and `1/921600` rounds to 0. Expected: a one-pixel change gets a non-zero share with its box. The box is right. The recorded share is 0. MISMATCH.
+
+Score only (`keepPictures: false`, `score: true`). `files.shots` is `{ count: 2, distinct: 0, dropped: 2 }`. Both shot refs are empty. The second entry still has a score:
+
+```
+{"msg":"after: click the \"Beta\" Button","ref":[],"d":{"keep":false,"chg":0.00209,"boxes":[[8,8,94,21]]}}
+```
+
+The pictures are not in `shots/`. Expected: score kept, pictures dropped. matches.
+
+Scoring off (`keepPictures: true`, `score: false`). Both entries are `"d":{"unscored":true}` and the refs `img:ccc7116f1c6a` and `img:1ecaed9a769b` are files in `shots/` (5466 and 5462 bytes). Expected: pictures kept, no score. matches.
+
+### Notepad
+
+Command:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/notepad-part.spec.ts
+```
+
+First, the test did not take a `page` fixture. Node pid 5832. Exit 1. Wall 5029 ms. Start 2026-12-06 23:41:19.289, end 23:41:24.318. Envelope `ms` 4489:
+
+```
+{"ok":false,"op":"test","ms":4489,"err":{"code":"E_ASSERT","msg":"1 failed, 0 passed: notepad-part.spec.ts:3 part of the Notepad File menu: PbError: there is no browser to act in; Fix: start with 'open a new Browser' or a navigate step, or use the page fixture ({ page }); in \"take a screenshot of the \"File\" Menu item with 20 px around it\"","retry":false}}
+```
+
+Notepad had been opened. The screenshot step never ran against it. `screenshot` is not in `actsInApp` (`src/steps/run.ts`), so it is a browser verb.
+
+Second run, same command, with `{ page }` so a browser existed. Node pid 13768. Exit 1. Wall 8131 ms. Start 2026-12-06 23:41:36.468, end 23:41:44.599. Envelope `ms` 7586:
+
+```
+{"ok":false,"op":"test","ms":7586,"err":{"code":"E_ASSERT","msg":"1 failed, 0 passed: notepad-part.spec.ts:3 part of the Notepad File menu: TimeoutError: locator.boundingBox: Timeout 3000ms exceeded.; in \"take a screenshot of the \"File\" Menu item with 20 px around it\"","retry":false}}
+```
+
+That timeout is `loc.first().boundingBox({ timeout: 3000 })` in `attachPartScreenshot`, which uses the Playwright page. The File menu is on Notepad. No part picture of it was written. Expected: a picture of the Notepad File menu plus 20 px. MISMATCH.
+
+Verdict: partly fixed. The page part-shot and both picture switches match. The logged one-pixel share is 0, and a desktop target is not pictured.
 
 ## 125% and 150%
 
