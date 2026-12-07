@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Machines</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 1.5rem; color: #1d2330; }
+  h1 { font-size: 1.3rem; margin: 0 0 .3rem; }
+  p.muted { color: #5b6476; margin: 0 0 1rem; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border-bottom: 1px solid #dde2ea; padding: .4rem .5rem; text-align: left; vertical-align: top; }
+  th { font-weight: 600; background: #f4f6fa; }
+  .state { font-weight: 600; }
+  .ok { color: #1a7f37; } .paused { color: #9a6700; } .benched, .down { color: #cf222e; }
+  button { font: inherit; margin: 0 .2rem .2rem 0; }
+  form { margin-top: 1rem; display: flex; flex-wrap: wrap; gap: .4rem; align-items: end; }
+  label { display: flex; flex-direction: column; font-size: 12px; color: #5b6476; }
+  input { font: inherit; padding: .2rem .3rem; }
+  #err { color: #cf222e; margin: .5rem 0; }
+  small { color: #5b6476; }
+</style>
+</head>
+<body>
+<h1>Machines</h1>
+<p class="muted">The machines tests run on: each one's state, failure stats and settings. Paused machines stay reachable and take no new tests; benched ones were taken out of rotation after machine problems in a row.</p>
+<div id="err" role="alert"></div>
+<table>
+  <thead><tr><th>Machine</th><th>State</th><th>Load and lease</th><th>Failure stats</th><th>Settings</th><th></th></tr></thead>
+  <tbody id="rows"><tr><td colspan="6">Reading the machines…</td></tr></tbody>
+</table>
+<form id="add" aria-label="Add a machine">
+  <label>Name <input name="name" required pattern="[\w.\-]+" placeholder="vdi-07"></label>
+  <label>Address <input name="address" placeholder="10.20.0.7"></label>
+  <label>Port <input name="port" type="number" placeholder="4460"></label>
+  <label>Tags <input name="tags" placeholder="edge,finance"></label>
+  <label>Minimum share <input name="min" type="number" placeholder="1"></label>
+  <label>Relay <input name="relay" placeholder="relay.corp:4461"></label>
+  <label>Fingerprint <input name="fingerprint" placeholder="(trusted on first use)"></label>
+  <label>Notes <input name="notes"></label>
+  <button type="submit" id="add-btn">+ Add or change</button>
+</form>
+<script src="machines.js"></script>
+</body>
+</html>

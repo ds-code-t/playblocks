@@ -1391,6 +1391,26 @@
     ['health.browsers.onFail', 'Browsers installed check: on failure', ['warn', 'stop'], 'Health checks'],
     ['health.versions.onFail', 'Versions check: on failure', ['warn', 'stop'], 'Health checks'],
     ['health.machines.onFail', 'Remote machines check: on failure', ['warn', 'stop'], 'Health checks'],
+    // Remote machines (design part 7, 2026-12-06); the machines list itself is the Machines page.
+    ['runOn', 'Run browsers and apps on (a machine, or "Windows 11 with Edge")', 'text', 'Remote machines'],
+    ['desktop', "This block controls a machine's desktop (reserve it)", 'boolean', 'Remote machines'],
+    ['priority', 'Priority among tests waiting for a machine (higher first)', 'decimal', 'Remote machines'],
+    ['exclusive', 'Take every slot of the machine', 'boolean', 'Remote machines'],
+    ['desktopLease.mode', 'Desktop lease', ['auto', 'force', 'ignore'], 'Remote machines'],
+    [
+      'desktopLease.expires',
+      'Desktop lease lapses without a desktop step after, ms',
+      'number',
+      'Remote machines',
+    ],
+    ['desktopLease.maxWait', 'Wait for a desktop another run holds, ms', 'number', 'Remote machines'],
+    ['bench.after', 'Bench a machine after this many problems in a row', 'number', 'Remote machines'],
+    [
+      'bench.timeoutsAcross',
+      'Plain timeouts count when this many tests time out there',
+      'number',
+      'Remote machines',
+    ],
     // Every setting is a row here, with no exceptions (Dan, 2026-12-04 16:22); advanced ones last.
     ['maskScreenshots', 'Blank masked values in screenshots', 'boolean', 'Masking and values'],
     ['maskShortValues', 'Also mask values under 3 characters in free text', 'boolean', 'Masking and values'],
@@ -1726,6 +1746,10 @@
     };
   }
   $('#settings').addEventListener('click', () => editSettings(null));
+  // The Machines page (2026-12-06): its own simple page, in a tab of its own.
+  $('#machines').addEventListener('click', () =>
+    window.open(`machines.html?t=${encodeURIComponent(window.PB?.token ?? '')}`, '_blank'),
+  );
   window.pbEditSettings = editSettings;
   menu('pb_settings', 'Settings…', SETTINGS_BLOCKS, (b) => editSettings(b), 1);
   // The audit toggle (Phase 58): one click on any block; its submenu is in Settings….
