@@ -127,3 +127,8 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 - G124 (to build, after batch 5's build): the 4 px "too small to read" floor (CS 50) and the "stands out enough" contrast threshold (CS 51) as ordinary inherited settings; visibility words give the same answer in human and full mode, full mode only lifting the rule against acting on or reading what a person could not see.
 - G125 (to build, after batch 5's build): each reveal kind an inherited setting (CS 54, 55): scrolling into view on by default; opening tabs, panels, popovers and menus off by default, with a warning on the settings block when turned on, a run-log line each time it opens something, and a failure that says it tried.
 - G126 (to build, after batch 5's build): the big-page stopgaps (CS 65 to 69) removed where batch 5's words-first locator makes them unnecessary; any test still expecting the W27 panel to show is corrected (CS 70).
+
+## From the review of the data group's calls (locked, Dan, 2026-12-07 02:57; design.md, "batch 9")
+
+- G127 (to build): the guide recommends keeping proxy and certificate entries on the master block and picking them below (CS 39).
+- G128 (to build): an unfilled template that is used (typed, sent, any action) fails at that step by default, an inherited setting; saving one keeps it (as built); health checks follow the same rule (D5 12's exception reversed); only `{{...}}` with no whitespace just inside either brace and no line break inside is a template, anything else is plain text; existing templates with spaces just inside their braces fixed; keys trimmed when saved (D5 8, 9, 12).

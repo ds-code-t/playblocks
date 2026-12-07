@@ -6,19 +6,12 @@ Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so e
 
 ## Groups to review, lock and build
 
-### Group 1. Data, service calls and network (has the design sessions)
+### Group 1. Data design sessions (parked for a fresh session, Dan 02:57)
 
 | # | Item |
 | --- | --- |
-| calls | CS 39 (network entries found by name), CS 40 ("system" reads the standard variables), CS 47 (the network doctor registered), D5 8 and 9 (unfilled templates: Grok's design, steps 1 to 6), D5 12 (health probes allow unfilled templates). |
 | 20 | Design session. G23: expressions beyond plain JSONata, get-and-save chaining, calls 39, 47, 56 and 57 of the 2026-12-02 overnight list (where the paused review resumes; not the CS calls of the same numbers). |
 | 23 | Design session. G24: WSDL SOAP calls; GraphQL, gRPC and queue adapters (not locked). |
-
-Held for Group 1, waiting for "lock":
-
-- **CS 39, network entries found by name:** held (Dan, 02:47) as built, with the recommended style: the master block holds the proxy and certificate entries ("system", the environment variables, the project's certificates), filled in; lower blocks normally only pick which entry to use. They may still define their own, but the guide recommends keeping all entries at the top. To build: the guide's recommendation.
-- **CS 40 (the "system" proxy reads the standard variables; Windows' own panels read since, Mac's still to do) and CS 47 (the network doctor, `playblocks settings network`):** confirmed as built (Dan, 02:49).
-- **D5 8, 9 and 12, unfilled templates:** held with a change (Dan, 02:49 to 02:55). A value saved with an unfilled `{{ }}` keeps it and is filled when read (as built). An unfilled template that is actually used (typed into a field, sent in a request, any action) fails at that step by default, so the failure is the earliest one; this is an inherited setting a project may change. Health checks follow the same rule as any flow (no exception: D5 12's "send it as written" is reversed). Only a real template counts: `{{` and `}}` with no whitespace just inside either brace and no line break inside; anything else (`{{ price }}`, a pairing spread over lines in a document) is plain text and never treated as a template. Spaces in the middle stay allowed (JSONata such as `{{price * 2}}`). Keys are trimmed when saved, so a key never starts or ends with a space. To build: the setting, the failure at use, the stricter template rule (and fixing any existing template with spaces just inside its braces), health checks without the exception.
 
 ### Group 2. Desktop: reading Windows apps
 
@@ -60,6 +53,8 @@ Item 11's judgment calls are spread over the groups above (those of the old Grou
 
 ## Closed
 
+- Network entries and unfilled templates: calls CS 39, 40, 47, D5 8, 9, 12 (2026-12-07 02:47 to 02:57, locked 02:57; `docs/design.md`, "batch 9"; gaps G127, G128). The data group's design sessions (items 20, 23) stay open.
+
 - Seeing the page: calls CS 29, 45, 50 to 56, 65 to 70, D5 14, 17 (2026-12-07 02:29 to 02:44, locked 02:44; `docs/design.md`, "batch 8"; gaps G123 to G126).
 
 - Failure capture, messages and records: calls CS 37, 38, 41, 42, 43, 57, 60, D5 10 (2026-12-07 02:13 to 02:27, locked 02:27; `docs/design.md`, "batch 7"; gaps G120 to G122).
@@ -77,6 +72,8 @@ Item 11's judgment calls are spread over the groups above (those of the old Grou
 - 1 (2026-12-06 12:21): item 8, the front method "j2", locked and built, with the earlier tiers as a fallback when its check fails.
 
 ## Locked, to build (not open, listed so nothing is lost)
+
+From batch 9 (locked 2026-12-07 02:57; gaps G127, G128): the guide's advice to keep network entries on the master block; unfilled templates failing at use (an inherited setting), health checks without an exception, and the stricter template rule.
 
 From batch 8 (locked 2026-12-07 02:44; gaps G123 to G126): no step-down to a lighter snapshot; the 4 px and contrast floors as settings; each reveal kind an inherited setting (scrolling on, auto-opening off with a warning); the big-page stopgaps removed where batch 5's locator replaces them. After batch 5's build (shared files).
 
