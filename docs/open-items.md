@@ -24,6 +24,15 @@ Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so e
 
 Held so far (Dan, 2026-12-07 16:11 to 16:14): D5 11 (the Mac probe and its two fixes), D5 20 (links that open part of Windows go through Explorer; the already-open and already-in-front cases are D5 27 and 31), D5 21 (plain `type` read back, retest on Casita), D5 22 (the DPI switch stays off until Casita's run with and without it decides).
 
+Checked against earlier locks and the Casita retests (2026-12-07 16:20, Dan asked that nothing already settled be overridden and nothing settled be asked again):
+- D5 30 (foreground in three tiers) is superseded by item 8's j2 (locked and built 2026-12-06 12:21; `docs/review/casita-foreground-2026-12.md`): the three tiers are only j2's fallback. Not a call any more.
+- D5 24: the foreground failure with Settings in front was fixed (retest 4, 10 of 10) and then replaced by j2; the Notepad tabs after `close the App` are Notepad's own session restore, not PlayBlocks (retest 3). Nothing left to decide.
+- D5 27 and 31: built and confirmed in retests 3 and 4 (Settings in front, minimized or closed), but retest 5 still failed one case: `ms-settings:` with Settings open behind a desktop program (2 of 2, "showed no window in 15 s"). Goes on the Casita list.
+- D5 26 (disabled waits, then fails) confirmed in retest 3; CS 59, 62, 63 extend locked rules (mouse paths, part 6; waiting as on pages) to the desktop, no clash.
+- Group 2: D5 1, 2 (providers load, real types), D5 18 (label text), D5 19 (selected state) and D5 25 (message boxes as dialogs) are confirmed on Casita (retests 1 to 4); D5 28 (`paint~` 7 matches) was solved by D5 29, confirmed in retest 4; D5 33 (grid cells, the Tea cell) still failed in retests 4 and 5, unconfirmed. D5 4 (same-row labels score up to 0.99) decides which label names a control, not which control a search returns, so it does not clash with batch 5's "one set, no ranking"; to confirm with Dan.
+- Group 5: CS 30 to 33 and 35 are the syntax already locked in part 5 of the review (arrow joiner, mouse paths, between, group, item of), only confirming details; CS 64 matches the locked quote styles. D5 6 ("every" needs at least one) reversed part of a lock without Dan; batch 5's item 19 (an empty set is false, `ensure` fails) already points the same way.
+- Today's batches 5 to 11: every change to an earlier lock is written down as such (Main Area over the 2026-12-03 frame rule, no "do the usual", D5 12's health-check exception, colour and severity, CS 36's keywords, CS 27's label); e56928f's undone frame search was the one silent change, already undone.
+
 
 | # | Item |
 | --- | --- |
