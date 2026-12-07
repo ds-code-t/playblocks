@@ -2,7 +2,7 @@
 
 Tested commit: `c7d8423501ea03a4c187ff76d6ab67c3a8dba898` ("Fix the six findings of Grok's round 3 Casita retest", short `c7d8423`).
 
-Branch: `review/grok-casita-retest-4-2026-12-06`, created from `origin/main` at that commit. No PlayBlocks source was edited. Times are MST (UTC-7). The machine clock is that zone: a UTC stamp `2026-12-06T23:48:12Z` is 16:48:12 local, and the run folder is `20261206-164814`.
+Branch: `review/grok-casita-retest-4-2026-12-06`, created from `origin/main` at that commit. No PlayBlocks source was edited. Before the first push, `origin/main` had moved to `d6b21c4` and this branch was rebased onto it once. A diff of `src/steps/capture.ts`, `src/steps/run.ts`, `src/steps/pagequery.ts`, `src/driver-windows/driver.ts`, `src/driver-windows/powershell.ts`, `src/config/runner.ts`, `src/snapshot/viewer.ts`, and `src/snapshot/recipes.ts` from `c7d8423` to `d6b21c4` is empty. `dist` was built before that rebase and was not rebuilt. Times are MST (UTC-7). The machine clock is that zone: a UTC stamp `2026-12-06T23:48:12Z` is 16:48:12 local, and the run folder is `20261206-164814`.
 
 This pass is the 100% display pass. Parts 5 and 6 at 125% and 150% are a later pass.
 
@@ -322,6 +322,110 @@ The run log has both lines, once each, at the same 764 ms find:
 | --- | --- | --- | --- |
 | over-budget line when a find goes over the budget | the over-budget line | `finding the element took 764 ms on this page, over the step+ budget of 300 ms: ...` | matches |
 | held line still one per page | the held line, once | the 764 ms held line, once | matches |
+
+## 5. The desktop snapshot says its scale (100%)
+
+`PLAYBLOCKS_DPI_AWARE` was not set. The scale was left at 100% (both monitors 96 dpi, from `raw/part1/dpi.txt`).
+
+The first `session start` (node pid 77140, exit 0, wall 1830 ms, 17:03:36.799–17:03:38.630 MST, envelope `ms` 1059) launched Notepad pid 25836, and `host.json` named host pid 16276. That host was gone before the next command. `snap` then returned `no session is running`. Notepad 25836 was still open; it was closed with `taskkill /PID 25836 /T /F`. The measurements below are from a host that was left running: `host serve` in `C:\pb\gcc\scratch\desk`, node pid 64052, parent pid 54344.
+
+Command, cwd `C:\pb\gcc\scratch\desk`:
+
+```
+node C:\pb\gcc\r4\repo\dist\cli\bin.js session start --app notepad.exe
+```
+
+Node pid 6164. Exit 0. Wall clock 1306 ms. Started 17:05:10.272 MST, ended 17:05:11.579 MST. Envelope `ms` 1059. Notepad pid 43724. Stdout: `raw/part5/start-stdout.txt`.
+
+```
+{"ok":true,"op":"session.start","ms":1059,"items":[{"session":"s1","kind":"desktop"}]}
+```
+
+`snapshot` with no subcommand is not the writer. Node pid 55980. Exit 1. Wall 496 ms. 17:05:11.699–17:05:12.196 MST.
+
+```
+{"ok":false,"op":"snapshot","ms":0,"err":{"code":"E_UNKNOWN_OP","msg":"unknown operation \"snapshot\"","retry":false,"fix":"list operations with: playblocks ops","candidates":["snapshot.viewer","snapshot.query","snapshot.outline","snapshot.at","snapshot.node","snapshot.evidence","snapshot.replay"]}}
+```
+
+`snap` writes the JSON. Node pid 77516. Exit 0. Wall 487 ms. 17:05:12.297–17:05:12.785 MST. Envelope `ms` 273. File `.playblocks/snapshots/s1-1.json`, copied to `raw/part5/s1-1.json`.
+
+The head of the envelope, then the fields from the JSON:
+
+```
+{"ok":true,"op":"snap","ms":273,"items":[{"title":"Untitled - Notepad","file":".playblocks\\snapshots\\s1-1.json","visible":45,"reachable":0},
+```
+
+```
+viewport {"width":1202,"height":672}
+meta {"title":"Untitled - Notepad","app":"notepad.exe","capturedAt":"2026-12-07T00:05:12.652Z","dpi":96,"dpiAware":"system"}
+frame {"scroll":{"x":0,"y":0},"origin":{"x":-1868,"y":55},"scale":1,"screen":{"x":-1920,"y":3,"w":1920,"h":1032},"treeAt":1796601912501}
+```
+
+There is no `screenshot` field. `capturedAt` `2026-12-07T00:05:12.652Z` is 17:05:12.652 MST. The window is on the left monitor. `frame.screen` is that monitor's work area from `dpi.txt` (`work=-1920,3 1920x1032`), not the full bounds (`1920x1080`).
+
+| Check | Expected at 100% | Got | Verdict |
+| --- | --- | --- | --- |
+| `frame.scale` | 1 | 1 | matches |
+| `meta.dpi` | 96 | 96 | matches |
+| `meta.dpiAware` | `unaware` or `system` | `system` | matches |
+| `frame.screen` | the visible work area, no taskbar, in the same pixels as the boxes | `x=-1920, y=3, w=1920, h=1032` | matches |
+
+The session was stopped after part 6: `session stop --all` (node pid 34832, exit 0, wall 265 ms, 17:07:54.149–17:07:54.414 MST, `{"stopped":1}`) and `host stop` (node pid 4316, exit 0, wall 638 ms, 17:07:58.987–17:07:59.626 MST, `{"stopped":64052,"graceful":true}`). Notepad 43724 was gone after the session stop.
+
+## 6. The window picture matches the boxes (100%)
+
+Same session. `screenshot` writes a PNG. `snapshot viewer` writes HTML and does not touch the app.
+
+Screenshot command, node pid 2480, exit 0, wall 246 ms, 17:05:12.886–17:05:13.133 MST, envelope `ms` 32:
+
+```
+{"ok":true,"op":"screenshot","ms":32,"items":[{"file":"..\\part5\\window.png","bytes":24964}]}
+```
+
+The PNG is `raw/part6/window.png`. It is 1202 by 672, the same as `viewport`.
+
+Viewer on the snap JSON, node pid 32176, exit 0, wall 636 ms, 17:06:09.199–17:06:09.835 MST, envelope `ms` 128:
+
+```
+{"ok":true,"op":"snapshot.viewer","ms":128,"items":[{"file":"C:\\pb\\gcc\\scratch\\part5\\viewer.html","picture":false}]}
+```
+
+`picture` is false. The HTML says `No picture was kept with this snapshot.` The boxes are still placed on the stage at the snapshot coordinates. File is `left:10px;top:42px;width:41px;height:32px`. A review copy, `raw/part6/review-s1-1.json`, is the same JSON with `screenshot` set to `window.png`. Its viewer (node pid 40964, exit 0, wall 633 ms, envelope `ms` 127) returned `picture` true and the HTML contains `<img alt="screenshot" src="window.png">`.
+
+Ink inside each box, from `raw/part6/pixels.txt`. `dark` is pixels with luma under 100. `dark20pxDown` is the same count in the box shifted down 20 px. The picture is not flat when `dark` is above 0 for a label.
+
+| Box | Box | dark | dark 20 px down | avg luma |
+| --- | --- | --- | --- | --- |
+| File | 10,42 41x32 | 43 | 8 | 234 |
+| Edit | 59,42 44x32 | 54 | 15 | 233 |
+| View | 111,42 50x32 | 54 | 13 | 233.3 |
+| tab title "Untitled" | 63,18 44x15 | 102 | 0 | 199.7 |
+| text area | 6,75 1190x559 | 0 | 157 | 249 |
+| status "Line 1, Column 1" | 22,642 59x16 | 22 | 0 | 229.7 |
+| system icon | 8,8 22x22 | 16 | 6 | 208.8 |
+
+The text area is the empty white editor (average luma 249, no dark pixels). The 157 dark pixels 20 px below it are the status text, which sits under the editor, not inside it. The top 8 rows average luma 218 (min 217.5, max 218.4). The bottom 8 rows average 224.3 (min 217.5, max 244.3). Neither band is black.
+
+The move used only Notepad pid 43724. Before: `rect=-1868,55,-666,727 size=1202x672`, the same origin as the first snapshot. After: `rect=-1868,551,-666,1223`, bottom 1223. The left monitor's screen bottom is y=1083 (`bounds=-1920,3` and height 1080). The window runs 140 px past that edge. Log: `raw/part6/move.txt`.
+
+Second snap, node pid 71000, exit 0, wall 253 ms, 17:06:54.213–17:06:54.466 MST, envelope `ms` 38. JSON `raw/part6/s1-2.json`:
+
+```
+viewport {"width":1202,"height":672}
+meta {"title":"Untitled - Notepad","app":"notepad.exe","capturedAt":"2026-12-07T00:06:54.448Z","dpi":96,"dpiAware":"system"}
+frame {"scroll":{"x":0,"y":0},"origin":{"x":-1868,"y":551},"scale":1,"screen":{"x":-1920,"y":3,"w":1920,"h":1032},"treeAt":1796602014418}
+```
+
+`frame.origin.y` is 551, the moved top. Screenshot node pid 76748, exit 0, wall 240 ms, envelope `ms` 21, 25027 bytes, still 1202 by 672. Ink counts in `raw/part6/pixels-off.txt` match the on-screen picture: File 43, Edit 54, View 54, title 102, status 22, text area average luma 249. The bottom 8 rows average 224.4 (min 217.5, max 244.3). The status text is still in the picture, 140 px past the screen edge. There is no black band and no taskbar strip.
+
+Viewer for that JSON, node pid 60780, exit 0, wall 648 ms, envelope `ms` 129, `picture` false. `raw/part6/viewer-off.html`. Boxes that cross the work-area edge (`y` 3, height 1032, so the bottom is y=1035) have class `off` and `data-i` `"screen":"off screen"`. The status text does: its screen bottom is 551+642+16 = 1209. The text area does too, because its screen bottom is 551+75+559 = 1185, so the whole box is marked even though its top is on screen. File, Edit, View, the tab title, and the system icon do not have class `off` and their `data-i` has no `screen` field. File's screen bottom is 551+42+32 = 625, inside the work area. The stylesheet for `off` is a dashed border. The click panel's script does not append `i.screen` to the panel text; the words are in the box's `data-i`.
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| picture is the window, same pixels as the boxes | menu labels, tab title, and status text are present; image size equals the viewport | 1202x672. File, Edit, View, the tab title, and the status text have dark pixels inside their boxes | matches |
+| every checked box lines up at 100% | File, Edit, View, tab title, text area, status bar, system icon | each label's dark pixels sit in its box (the text area is the white editor; the status ink is below it) | matches |
+| window past the bottom of the screen | no black or taskbar rows | bottom 8 rows min luma 217.5; status text still 22 dark pixels | matches |
+| boxes past the edge are marked off screen | dashed, with "off screen" in their details | class `off` and `data-i` `"screen":"off screen"` on the status texts and on the text area; File, Edit, View, the title, and the icon are not marked. The panel script does not print `i.screen` | matches |
 
 ## 5 and 6 at 125% and 150%
 
