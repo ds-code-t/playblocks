@@ -3,7 +3,7 @@
 status: active
 purpose: Group the open items by functionality into review-lock-build batches
 started: 2026-12-07T04:27:41Z
-last seen: 2026-12-07T06:55:52Z
+last seen: 2026-12-07T09:01:50Z
 inbox mark: 2026-12-07T05:49:30Z
 
 ## Log
@@ -13,3 +13,4 @@ inbox mark: 2026-12-07T05:49:30Z
 - 2026-12-07T04:34:09Z claimed oi-review-groups
 - 2026-12-07T06:20:04Z item 14 still open; pickleball names/tables/fields research pushed
 - 2026-12-07T06:55:52Z programmatic locator research pushed (e038567); item 14 still open with Dan
+- 2026-12-07T09:01:50Z claimed build-batch-5
