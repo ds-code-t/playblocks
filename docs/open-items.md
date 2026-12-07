@@ -13,6 +13,10 @@ Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so e
 | 44 | (Held by Dan, 19:57.) Q6: nothing neural now; one optional Workbench-only "similar failures" provider later (`onnxruntime-web`, 23 MB model)? | Yes |
 | calls | CS 44 (agent device modes: desktop, tablet, phone), CS 46 (what a profile learns, in `apps/<App>/profile/structure.yaml`), CS 48 (remote machines held: superseded, since they were built on 2026-12-06; confirm and close). | Confirm |
 
+Held for Group 1, waiting for "lock":
+
+- **Item 44, a neural "similar failures" finder:** dropped (Dan, 02:04): nothing neural; the consumer project's agent and the locked search tools cover grouping failures that mean the same thing; revisit only if real failure volumes call for it.
+
 ### Group 2. Failure capture, messages and records (confirmations)
 
 | # | Item |
