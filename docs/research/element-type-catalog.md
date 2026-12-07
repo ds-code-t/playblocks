@@ -109,6 +109,15 @@ Legend for "Today": **PB** built into PlayBlocks; **pb** in pickleball only; **n
 
 About 30 new built-in names: Icon button, Close button, Expander, Password box, Date box, File upload, Row header, Column, Header row, Header filter, Sort control, Pagination, Expandable section and header, Card, Toolbar, the four banners, Toast, Tooltip, Badge, the five severity icons, Avatar. Three changes to today's: Cell drops header cells (they become Column header and Row header, as discussed), Field takes in read-only values and table cells, and Error, Warning and Info become types (CS 25 already says so).
 
+## The profile builder maps the catalog onto each app
+
+Dan, voice, 00:55: the agents' tool that studies an app before tests are written (the profile builder, design "The profile builder also learns structure"; the profile cluster is item 10) should go through every built-in type and find its equivalent in the app. A sketch:
+
+- **For each built-in type, on the app's pages:** find the elements a person would call by that type name (by role, look, position and words, with the agent's own judgment), run the default definition, and compare: what it finds rightly, what it misses, what it finds wrongly.
+- **Where the default fits,** nothing is written. **Where it does not,** the profile gets the app's own definition of that type: it extends the built-in and overrides only the routes that differ (for example, "this app's Error banner is the `.pzError` box"; "its rows are named by the first cell"), with the pages and elements it was checked on as evidence.
+- **A coverage table per app,** one line per built-in type: found and matched by the default, found and overridden, or not present in this app. The upgrade check (principle 20) reruns the table when PlayBlocks ships new built-in types or changes one.
+- **New types the app has and the catalog lacks** (a "case header", a "work queue row") are proposed as the app's own types, built on the nearest built-in.
+
 ## Questions for Dan
 
 1. Ship all of these built in, or a smaller core with the rest as an optional pack?
