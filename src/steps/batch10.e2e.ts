@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { registerCategory } from '../describe/index.ts';
+import { registerCategory, unregisterCategory } from '../describe/index.ts';
 import { runSentence } from './run.ts';
 
 async function launch(): Promise<Browser> {
@@ -46,6 +46,121 @@ test('G139: "x" in a class name is no close sign; the drawn glyph and icon names
     assert.equal(await page.locator('.x-tool-close').getAttribute('data-hit'), '1');
     assert.equal(await page.locator('#b2').getAttribute('data-hit'), '1');
     assert.equal(await page.locator('#b3').getAttribute('data-hit'), '1');
+  } finally {
+    await browser.close();
+  }
+});
+
+test('G137: Selection, Dropdown selection, and an Option is displayed when a person could pick it', async () => {
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`
+      <label>Country <select id="c"><option>Spain</option><option selected>France</option><option disabled>Mars</option></select></label>
+      <div role="radiogroup" aria-label="Plan"><label><input type="radio" name="p">Basic</label><label><input type="radio" name="p" checked>Pro</label></div>
+      <div role="tablist"><button role="tab" aria-selected="false">One</button><button role="tab" aria-selected="true">Two</button></div>`);
+    const ok = (s: string) => runSentence(page, s, { timeout: 1500 });
+    const bad = async (s: string) => assert.rejects(() => runSentence(page, s, { timeout: 500 }));
+    await ok('ensure the Selection in the "Country" Dropdown is "France"');
+    await ok('ensure the "Country" Dropdown with the Selection "France" is displayed');
+    await ok('ensure the Dropdown selection is "France"');
+    await ok('ensure the "France" Dropdown selection is displayed');
+    await ok('ensure the "Pro" Selection is displayed');
+    await ok('ensure the "Two" Selection is displayed');
+    await bad('ensure the "One" Selection is displayed');
+    await ok('ensure the "Spain" Option is displayed');
+    await bad('ensure the "Mars" Option is displayed');
+    await ok('select "Spain" in the "Country" Dropdown');
+    await ok('ensure the Dropdown selection is "Spain"');
+    await bad('ensure the Selection in the "Country" Dropdown is "France"');
+  } finally {
+    await browser.close();
+  }
+});
+
+test('G138, G147: named variants, lowercase_Type in steps, sub-definitions never named', async () => {
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`
+      <label>Tags <select id="t" multiple><option>Red</option><option>Blue</option></select></label>
+      <label>Fruit <select id="f"><option>Apple</option><option>Pear</option></select></label>
+      <label for="pet">Pet</label><input id="pet" list="pets"><datalist id="pets"><option>Cat</option></datalist>
+      <label for="city">City</label><input id="city" role="combobox" aria-autocomplete="list" aria-expanded="false">`);
+    const ok = (s: string) => runSentence(page, s, { timeout: 1500 });
+    const bad = async (s: string, re: RegExp) =>
+      assert.rejects(() => runSentence(page, s, { timeout: 500 }), re);
+    await ok('ensure the "Tags" multiselect_Dropdown is displayed');
+    await ok('ensure the "City" searchable_Dropdown is displayed');
+    await ok('ensure the "Pet" editable_Dropdown is displayed');
+    await ok('ensure the "Fruit" Dropdown is displayed');
+    await bad('ensure the "Fruit" multiselect_Dropdown is displayed', /./);
+    await bad('ensure the "City" editable_Dropdown is displayed', /./);
+    await bad('click the "Fruit" angular_Dropdown', /no variant "angular"/);
+    assert.equal(await page.locator('select').count(), 2);
+    // A project's own named variants bring their own state slots.
+    registerCategory('Toggle box', {
+      roles: ['checkbox', 'switch'],
+      variants: {
+        fancy: { find: 'css=.fancy', states: { checked: '.is-on' } },
+      },
+    });
+    await page.setContent(`
+      <span role="switch" class="fancy is-on" aria-checked="false" aria-label="Wifi" tabindex="0">Wifi</span>
+      <label><input type="checkbox" checked> Sound</label>`);
+    await ok('ensure the "Wifi" Toggle box is checked');
+    await ok('ensure the "Wifi" fancy_Toggle box is checked');
+    await ok('ensure the "Sound" Toggle box is checked');
+    await ok('ensure the checked Toggle box has text "Wifi"');
+  } finally {
+    unregisterCategory('Toggle box');
+    await browser.close();
+  }
+});
+
+test('G140: each state gives the same answer as a filter and as a check', async () => {
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`
+      <label><input type="checkbox" checked> A</label><label><input type="checkbox"> B</label>
+      <label>C <input required value="x"></label><label>D <input readonly></label><label>E <input disabled></label>
+      <button aria-expanded="true">F</button><button aria-expanded="false">G</button>
+      <div role="tablist"><button role="tab" aria-selected="true">H</button><button role="tab" aria-selected="false">I</button></div>
+      <button aria-pressed="true">J</button><label>K <input aria-invalid="true"></label>`);
+    const of: Record<string, string[]> = {
+      Checkbox: ['A', 'B'],
+      Textbox: ['C', 'D', 'E', 'K'],
+      Button: ['F', 'G', 'J'],
+      Tab: ['H', 'I'],
+    };
+    const cases: [string, string, string[]][] = [
+      ['Checkbox', 'checked', ['A']],
+      ['Checkbox', 'unchecked', ['B']],
+      ['Textbox', 'required', ['C']],
+      ['Textbox', 'readonly', ['D']],
+      ['Textbox', 'disabled', ['E']],
+      ['Textbox', 'enabled', ['C', 'D', 'K']],
+      ['Textbox', 'filled', ['C']],
+      ['Textbox', 'empty', ['D', 'E', 'K']],
+      ['Textbox', 'invalid', ['K']],
+      ['Button', 'expanded', ['F']],
+      ['Button', 'collapsed', ['G']],
+      ['Tab', 'selected', ['H']],
+      ['Button', 'pressed', ['J']],
+    ];
+    for (const [type, st, want] of cases) {
+      for (const n of of[type]) {
+        const asFilter = await runSentence(page, `ensure the ${st} "${n}" ${type} exists`, { timeout: 300 })
+          .then(() => true)
+          .catch(() => false);
+        const asCheck = await runSentence(page, `ensure the "${n}" ${type} is ${st}`, { timeout: 300 })
+          .then(() => true)
+          .catch(() => false);
+        assert.equal(asFilter, asCheck, `${n} ${type} ${st}: filter ${asFilter}, check ${asCheck}`);
+        assert.equal(asCheck, want.includes(n), `${n} ${type} ${st}`);
+      }
+    }
   } finally {
     await browser.close();
   }

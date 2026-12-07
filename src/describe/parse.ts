@@ -66,6 +66,11 @@ export interface Description {
   item?: boolean;
   /** "the parent Section" (1) or "the grandparent Section" (2): the container that takes in another. */
   parentLevel?: 1 | 2;
+  /**
+   * A named variant joined to the type (batch 10, G138): `the "Country" searchable_Dropdown` is a
+   * Dropdown of the searchable variant. Joined, it can never collide with modifier words.
+   */
+  variant?: string;
 }
 
 export const STATES: string[] = [
@@ -190,6 +195,11 @@ function relationAt(
     return { rel: 'contains', next: i + 1 };
   if ((w === 'that' || w === 'which') && /^(contains?|containing)$/.test(w2 ?? '') && lead(i + 2))
     return { rel: 'contains', next: i + 2 };
+  // "the "Country" Dropdown with the Selection "France"" (batch 10, G137): an element type after
+  // "with the" is a relation too; "with the text "x"" stays the text filter.
+  const t2 = tokens[i + 2];
+  if (w === 'with' && lead(i + 1) && t2 && !t2.quoted && /^[A-Z]/.test(t2.text) && getCategory(t2.text))
+    return { rel: 'contains', next: i + 1 };
   const rel = REL_WORDS[w];
   return rel ? { rel, next: i + 1 } : undefined;
 }
@@ -305,6 +315,12 @@ function parseHead(tokens: Token[], src: string): Description {
     d.parentLevel = up[1] === 'parent' ? 1 : 2;
     words.shift();
   }
+  // A lowercase variant name joined to the type by an underscore (G138): searchable_Dropdown.
+  const vm = /^([a-z][a-z0-9]*)_(\S+)$/.exec(words[0] ?? '');
+  if (vm) {
+    d.variant = vm[1];
+    words[0] = vm[2];
+  }
   if (words.length) {
     const name = words.join(' ');
     if (!getCategory(name)) {
@@ -415,7 +431,7 @@ export function formatDescription(d: Description): string {
   if (d.caseSensitive) parts.push('exactly');
   const withText = d.spelling?.textWord === 'with the text' && d.text !== undefined && d.exact;
   if (d.text !== undefined && d.exact && !withText) parts.push(quote(d.text, d.mode));
-  if (d.category) parts.push(typeWord(d));
+  if (d.category) parts.push(d.variant ? `${d.variant}_${typeWord(d)}` : typeWord(d));
   if (withText) parts.push('with the text', quote(d.text!, d.mode));
   if (d.group !== undefined) parts.push(['group', 'parent group', 'grandparent group'][d.group]);
   if (d.text !== undefined && !d.exact) {

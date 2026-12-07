@@ -28,7 +28,14 @@ export {
   getCategory,
   categoryWord,
   suggestPlural,
+  narrowCategory,
   registerCategory,
+  type SlotKind,
+  slotOf,
+  type Variants,
+  variantFind,
+  variantList,
+  variantsOf,
   unregisterCategory,
 } from './categories.ts';
 export { CATALOG, CATALOG_CHANGES } from './catalog.ts';
@@ -66,7 +73,7 @@ export {
   quotesOf,
   textMatches,
 } from './match.ts';
-export { NEW_STATE_NAMES, NEW_STATES, type StateDef, stateDef } from './states.ts';
+export { NEW_STATE_NAMES, NEW_STATES, STATE_SLOTS, type StateDef, stateDef } from './states.ts';
 export {
   type Choice,
   chooseAgain,

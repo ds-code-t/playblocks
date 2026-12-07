@@ -697,6 +697,20 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     else routeMore++;
   };
   const has = (r: string) => q.routes.includes(r);
+  const CONTROL_SEL =
+    'button, a[href], input:not([type="hidden"]), select, textarea, option, [role="button"], [role="link"], [role="checkbox"], [role="radio"], [role="switch"], [role="combobox"], [role="listbox"], [role="textbox"], [role="tab"], [role="option"], [role="menuitem"], [role="slider"]';
+  const namesAnotherControl = (h: Element): boolean => {
+    const own = h.closest(CONTROL_SEL);
+    if (own && !isType(own)) return true;
+    const label = h.closest('label');
+    if (!label) return false;
+    const f = label.getAttribute('for');
+    const doc = h.ownerDocument;
+    const c = f
+      ? ((label.getRootNode() as Document).getElementById?.(f) ?? doc.getElementById(f))
+      : label.querySelector(CONTROL_SEL);
+    return !!c && !isType(c);
+  };
   if (q.words !== undefined && !q.columnOnly) {
     const hits = hitsFor();
     route.push(`words "${q.words}": ${hits.length} hit${hits.length === 1 ? '' : 's'}`);
@@ -749,6 +763,10 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
           continue;
         }
       }
+      // Words on another control, or a label linked to one, name that control: they never reach a
+      // different element of the type by climbing (batch 10 build: `the "Fruit" multiselect_Dropdown`
+      // took the multi-select beside the plain one its label wraps).
+      if (namesAnotherControl(h)) continue;
       if (has('shared box') || has('flat run')) {
         if (has('value beside') && isHeaderish(h)) continue;
         const [c, how] = climb(h, has('value beside') ? 3 : 6, has('flat run'));

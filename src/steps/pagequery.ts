@@ -3,7 +3,7 @@
 // expect retries all work. Parts Playwright has no native form for (NOT and colour) run in
 // the pb= selector engine, which evaluates them inside the page in an isolated world.
 import { type FrameLocator, type Locator, type Page, selectors } from '@playwright/test';
-import { type Description, getCategory, parseDescription } from '../describe/index.ts';
+import { type Description, getCategory, NEW_STATES, parseDescription } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
 import { type Node, namedSelectors, parseQuery } from '../select/index.ts';
 import {
@@ -48,7 +48,9 @@ export type PageOperand =
   /** No words of its own (an icon button). */
   | { k: 'wordless' }
   /** Shown or not (item 19: visible and displayed keep the shown ones, invisible the hidden ones). */
-  | { k: 'shownState'; want: boolean };
+  | { k: 'shownState'; want: boolean }
+  /** A state word's built-in meaning (batch 10, G140): the one predicate of filters and checks. */
+  | { k: 'state'; s: string; not?: boolean };
 
 export type PageTree =
   | { op: 'operand'; o: PageOperand }
@@ -260,6 +262,63 @@ export function engineSource(): string {
     } catch { return undefined; }
   }
   const SHOWN = (el) => { try { return el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }); } catch { return true; } };
+  // One predicate per state word (batch 10, G140): the built-in meaning a filter and a check share.
+  const NEW_STATE_FNS = { ${NEW_STATES.filter((x) => x.dom)
+    .map((x) => `${JSON.stringify(x.name)}: ${x.dom!.toString()}`)
+    .join(', ')} };
+  function deepActive(doc) { let a = doc.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement; return a; }
+  function isDisabled(el) { return (typeof el.matches === 'function' && el.matches(':disabled')) || !!el.closest('[aria-disabled="true"]'); }
+  function isReadonly(el) { return el.readOnly === true || el.getAttribute('aria-readonly') === 'true'; }
+  function isFilled(el) {
+    const v = el.value;
+    return typeof v === 'string' && el.tagName !== 'BUTTON' && el.tagName !== 'LI' && el.tagName !== 'OPTION' ? v !== '' : !!(el.textContent || '').trim();
+  }
+  function isEditable(el) {
+    if (isDisabled(el) || isReadonly(el)) return false;
+    const t = el.tagName;
+    if (t === 'INPUT') return !/^(button|submit|reset|checkbox|radio|file|image|hidden|range|color)$/i.test(el.type);
+    if (t === 'TEXTAREA' || t === 'SELECT' || el.isContentEditable) return true;
+    return ['textbox', 'searchbox', 'combobox', 'spinbutton'].includes(el.getAttribute('role') || '');
+  }
+  // An option a person could pick (G137): shown, or in a dropdown that is shown and can be opened.
+  function optionPickable(el) {
+    if (isDisabled(el)) return false;
+    if (SHOWN(el)) return true;
+    const sel = el.closest('select');
+    if (sel) return SHOWN(sel) && !isDisabled(sel);
+    const lb = el.closest('[role="listbox"], datalist');
+    if (!lb) return false;
+    const r = lb.getRootNode();
+    const id = lb.id;
+    const owners = id && r.querySelectorAll ? [...r.querySelectorAll('[aria-controls], [aria-owns], input[list]')].filter((o) => (o.getAttribute('aria-controls') || o.getAttribute('aria-owns') || o.getAttribute('list') || '').split(/\\s+/).includes(id)) : [];
+    const box = lb.parentElement && lb.parentElement.closest('[role="combobox"]');
+    if (box) owners.push(box);
+    return owners.some((o) => SHOWN(o) && !isDisabled(o));
+  }
+  function stateIs(el, s) {
+    const a = (n) => el.getAttribute(n);
+    switch (s) {
+      case 'checked': return el.checked === true || a('aria-checked') === 'true';
+      case 'unchecked': return !(el.checked === true || a('aria-checked') === 'true' || a('aria-checked') === 'mixed');
+      case 'disabled': return isDisabled(el);
+      case 'enabled': return !isDisabled(el);
+      case 'expanded': return a('aria-expanded') === 'true' || (el.tagName === 'DETAILS' && el.open);
+      case 'collapsed': return a('aria-expanded') === 'false' || (el.tagName === 'DETAILS' && !el.open);
+      case 'selected': return el.selected === true || a('aria-selected') === 'true';
+      case 'required': return el.required === true || a('aria-required') === 'true';
+      case 'readonly': return isReadonly(el);
+      case 'editable': return isEditable(el);
+      case 'focused': return el === deepActive(el.ownerDocument);
+      case 'filled': return isFilled(el);
+      case 'empty': return !isFilled(el);
+      case 'present': return el.isConnected;
+      case 'visible': case 'displayed': return SHOWN(el);
+      case 'invisible': return !SHOWN(el);
+      case 'pickable': return optionPickable(el);
+    }
+    const f = NEW_STATE_FNS[s];
+    return f ? !!f(el) : false;
+  }
   const WORDS_LAST = new Map();
   function words(q, scope) {
     const doc = scope[0] ? scope[0].ownerDocument : document;
@@ -350,6 +409,8 @@ export function engineSource(): string {
     if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') {
       const lab = el.closest('label'); if (lab) parts.push(inkText(lab, true));
     }
+    // An option of a dropdown that is shown and can be opened: a person reads it by opening it (G137).
+    if ((el.tagName === 'OPTION' || el.getAttribute('role') === 'option') && !parts[0] && optionPickable(el)) parts.push(norm(el.textContent));
     return parts.filter(Boolean);
   }
   function states(el, role) {
@@ -430,6 +491,7 @@ export function engineSource(): string {
       case 'severity': return scope.filter((e) => severityOf(e) === o.v);
       case 'wordless': return scope.filter((e) => !norm(e.textContent));
       case 'shownState': return scope.filter((e) => SHOWN(e) === o.want);
+      case 'state': return scope.filter((e) => stateIs(e, o.s) === !o.not);
       case 'filled': return scope.filter((e) => {
         const v = e.value;
         const has = typeof v === 'string' && e.tagName !== 'BUTTON' && e.tagName !== 'LI'

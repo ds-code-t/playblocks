@@ -119,3 +119,27 @@ export function stateDef(name: string): StateDef | undefined {
 
 /** The new states' names, for descriptions and checks. */
 export const NEW_STATE_NAMES = NEW_STATES.map((s) => s.name);
+
+/**
+ * Every state a type's definition may give its own meaning (batch 10, G137): its state slots. An
+ * empty slot uses the built-in meaning; a name not listed here is a typo and is refused.
+ */
+export const STATE_SLOTS = [
+  'checked',
+  'unchecked',
+  'disabled',
+  'enabled',
+  'selected',
+  'expanded',
+  'collapsed',
+  'required',
+  'empty',
+  'focused',
+  'editable',
+  'readonly',
+  'visible',
+  'displayed',
+  'invisible',
+  'present',
+  ...NEW_STATE_NAMES,
+];

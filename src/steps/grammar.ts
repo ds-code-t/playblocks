@@ -1721,6 +1721,24 @@ function parseCheckPresent(check: 'ensure' | 'verify', src: string): StepAction 
       ...(not ? { not } : {}),
     };
   }
+  // <el> is [not] "x" (batch 10, G137): what the element shows is exactly that: a field's value, a
+  // dropdown's chosen option, otherwise its text (`the Selection in the "Country" Dropdown is "France"`).
+  if ((m = new RegExp(`^(.+?)\\s+(is|isnot|are)\\s+${QV}$`, 'i').exec(s))) {
+    let t: Target | undefined;
+    try {
+      t = target(m[1]);
+    } catch {
+      t = undefined;
+    }
+    if (t)
+      return {
+        ...base,
+        target: t,
+        expect: 'shows',
+        value: qv(m, 3),
+        ...(/isnot/i.test(m[2]) ? { not: true } : {}),
+      };
+  }
   throw new PbError('E_INPUT', `cannot read the check "${s}"`, {
     possibleCause:
       'it matches none of the check forms (the "Save" Button is visible, the "Total" Text has text "$5", the title contains "Shop", "{{n}}" is greater than 3)',
@@ -2700,6 +2718,8 @@ function checkTextPlain(a: StepAction): string {
       return `${T(a.target)} ${not ? 'does not contain' : 'contains'} ${V(a.value)}`;
     case 'value':
       return `${T(a.target)} ${not ? 'does not have value' : 'has value'} ${V(a.value)}`;
+    case 'shows':
+      return `${T(a.target)} ${not ? 'is not' : 'is'} ${V(a.value)}`;
     case 'text': {
       if (a.op && a.op !== 'is') {
         const w = a.op === 'starts' ? 'starts with' : a.op === 'ends' ? 'ends with' : 'matches';

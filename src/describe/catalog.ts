@@ -108,10 +108,76 @@ export const CATALOG: Record<string, Category> = {
     roles: ['textbox', 'searchbox', 'spinbutton', 'checkbox', 'radio', 'combobox', 'slider'],
     routes: CONTROL,
   },
-  dropdown: { roles: ['combobox', 'listbox'], aliases: ['select'], routes: CONTROL },
+  // Built-in variants named by what a person sees (batch 11, G147): searchable (type to filter the
+  // list), multiselect, editable (type your own value); plain Dropdown is every kind. How each
+  // library builds the shape is a sub-definition inside the variant, matched by itself and never
+  // named in steps. First match decides: multiselect, then editable, then searchable.
+  dropdown: {
+    roles: ['combobox', 'listbox'],
+    aliases: ['select'],
+    routes: CONTROL,
+    variants: [
+      {
+        name: 'multiselect',
+        variants: [
+          { name: 'native select', find: 'css=select[multiple]' },
+          {
+            name: 'aria listbox',
+            find: 'css=[role="listbox"][aria-multiselectable="true"], [role="combobox"][aria-multiselectable="true"]',
+          },
+          {
+            name: 'tag box',
+            find: 'css=.ant-select-multiple [role="combobox"], [class*="multiselect" i] [role="combobox"], [class*="multi-select" i] [role="combobox"]',
+          },
+        ],
+      },
+      {
+        name: 'editable',
+        variants: [
+          { name: 'datalist', find: 'css=input[list]' },
+          {
+            name: 'free text combobox',
+            find: 'css=input[role="combobox"][aria-autocomplete="none"], input[role="combobox"][aria-autocomplete="inline"]',
+          },
+        ],
+      },
+      {
+        name: 'searchable',
+        variants: [
+          { name: 'aria combobox', find: 'css=input[role="combobox"]' },
+          {
+            name: 'combobox with a search box',
+            find: 'css=[role="combobox"]:has(input:not([type="hidden"])), .ant-select-show-search [role="combobox"]',
+          },
+        ],
+      },
+    ],
+  },
   combobox: { roles: ['combobox'], routes: CONTROL },
   listbox: { roles: ['listbox'], routes: CONTROL },
-  option: { roles: ['option'], routes: OWN },
+  // An Option counts as displayed when a person could pick it: shown, or in a dropdown that is
+  // shown and can be opened, and enabled (batch 10, G137).
+  option: { roles: ['option'], routes: OWN, states: { displayed: 'builtin:pickable' } },
+  // Whatever is chosen inside its context (G137): the picked option, the chosen radio, the selected
+  // rows or items, the open tab; a multi-select gives several.
+  selection: {
+    roles: [],
+    query:
+      'css=option:checked, [role="option"][aria-selected="true"], [role="tab"][aria-selected="true"], [role="row"][aria-selected="true"], [role="treeitem"][aria-selected="true"], [role="gridcell"][aria-selected="true"], input[type="radio"]:checked, [role="radio"][aria-checked="true"], [role="menuitemradio"][aria-checked="true"]',
+    plural: 'selections',
+    routes: OWN,
+    states: { displayed: 'builtin:pickable' },
+  },
+  // A dropdown's chosen value, without naming the dropdown (G137): the picked option of a native
+  // or ARIA list, or the field of a combobox that shows its value itself.
+  'dropdown selection': {
+    roles: [],
+    query:
+      'css=select option:checked, [role="listbox"] [role="option"][aria-selected="true"], input[role="combobox"], input[list]',
+    plural: 'dropdown selections',
+    routes: OWN,
+    states: { displayed: 'builtin:pickable' },
+  },
   checkbox: { roles: ['checkbox'], routes: CONTROL },
   radio: { roles: ['radio'], aliases: ['radio button'], routes: CONTROL },
   slider: { roles: ['slider'], routes: CONTROL },
@@ -399,6 +465,15 @@ export const CATALOG: Record<string, Category> = {
  * project's references since the definitions it may have been made against.
  */
 export const CATALOG_CHANGES: { version: string; type: string; change: string }[] = [
+  {
+    version: '0.0.0',
+    type: 'dropdown',
+    change:
+      'variants searchable, multiselect and editable, each with sub-definitions per way of building it (batch 11)',
+  },
+  { version: '0.0.0', type: 'option', change: 'displayed when a person could pick it (batch 10)' },
+  { version: '0.0.0', type: 'selection', change: 'new: whatever is chosen inside its context (batch 10)' },
+  { version: '0.0.0', type: 'dropdown selection', change: "new: a dropdown's chosen value (batch 10)" },
   {
     version: '0.0.0',
     type: 'cell',

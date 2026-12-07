@@ -113,6 +113,7 @@ import {
   takeHoles,
 } from '../template/index.ts';
 import { compileQuery, hasPicture, locatePicture, pageTreeOf, registerEngine } from './pagequery.ts';
+import { categoryOf, keep, matchedVariant, stateTree } from './predicate.ts';
 import { ensurePacks, packAttrs, packPrefixes } from './packs.ts';
 import { ensureProfile, identityFallback, trustInForce, warnIfDistrusted } from './profiles.ts';
 import {
@@ -496,7 +497,7 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
   }
   if (!d.category && d.text === undefined && d.where)
     return compileQuery(root as Page, d.where, (r, dd) => candidates(r, dd, mode)).locator(NOT_OVERLAY);
-  const cat = d.category ? getCategory(d.category, holdsNow) : undefined;
+  const cat = d.category ? categoryOf(d, holdsNow) : undefined;
   if (d.category && !cat) throw new PbError('E_INPUT', `unknown element category "${d.category}"`);
   // A type's own meaning for the comparison word (batch 5, G106): a routing block, a query with
   // $words standing for the quoted words; an empty slot keeps the built-in meaning.
@@ -511,16 +512,8 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
   }
   const hiddenToo = mode === 'full' || d.states.includes('invisible');
   const name = d.text !== undefined ? nameMatcher(d.text, d.exact, d) : undefined;
+  // States are no longer handed to getByRole: one predicate serves filters and checks (G140).
   const st: Record<string, boolean> = {};
-  for (const s of d.states) {
-    if (s === 'checked') st.checked = true;
-    else if (s === 'unchecked') st.checked = false;
-    else if (s === 'disabled') st.disabled = true;
-    else if (s === 'enabled') st.disabled = false;
-    else if (s === 'expanded') st.expanded = true;
-    else if (s === 'collapsed') st.expanded = false;
-    else if (s === 'selected') st.selected = true;
-  }
   let loc: Locator;
   if (cat?.query) {
     loc = compileQuery(root, cat.query, (r, dd) => candidates(r, dd, mode));
@@ -631,6 +624,13 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
   // Filters come from the same root, so they stay in the same frame.
   const page = { locator: (css: string) => root.locator(css) };
   for (const s of d.states) {
+    // One predicate for filters and checks (batch 10, G140): the matched variant's slot, the type's,
+    // the default element's, else the built-in meaning.
+    const tree = stateTree(s, d.category, d.variant, holdsNow);
+    if (tree) {
+      loc = keep(loc, tree);
+      continue;
+    }
     // Shown or not (batch 5, item 19): visible and displayed keep the shown ones; invisible keeps
     // those present but not shown (stricter than Playwright's hidden, which also passes when missing).
     if (s === 'visible' || s === 'displayed' || s === 'invisible') {
@@ -657,13 +657,6 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
     if (!css && stateDef(s))
       throw new PbError('E_UNSUPPORTED', `"${s}" works in checks, not yet as a filter: ensure ... is ${s}`);
     if (css) loc = loc.and(page.locator(css));
-    if (
-      cat &&
-      !cat.roles.length &&
-      ['checked', 'unchecked', 'disabled', 'enabled', 'expanded', 'collapsed', 'selected'].includes(s)
-    ) {
-      throw new PbError('E_UNSUPPORTED', `"${s}" needs a category such as Checkbox or Button`);
-    }
   }
   if (d.where) loc = loc.and(compileQuery(root as Page, d.where, (r, dd) => candidates(r, dd, mode)));
   return loc.locator(NOT_OVERLAY);
@@ -2220,7 +2213,7 @@ async function healthForStep(ti: object, ctx: RunCtx): Promise<void> {
 function pathOf(a: StepAction, t: Target | undefined = a.target): 'straight' | 'horizontal' | 'vertical' {
   if (a.path) return a.path;
   const d = t && !('it' in t) && !listOf(t) ? (t as Description) : undefined;
-  return (d?.category ? getCategory(d.category)?.mousePath : undefined) ?? 'straight';
+  return (d?.category ? categoryOf(d)?.mousePath : undefined) ?? 'straight';
 }
 
 /** Move the mouse to a point along a path: straight, or one side of the corner first. */
@@ -2372,8 +2365,37 @@ async function checkState(
   st: string,
   not: boolean,
   timeout?: number,
-  cat?: Category,
+  d?: Description,
 ): Promise<void> {
+  // One predicate (batch 10, G140): the check is the filter on the step's element, then an
+  // assertion on what is left. A shown word keeps its own code unless a type's slot says otherwise
+  // (Option's displayed: a person could pick it). In checks, displayed and visible are one word.
+  const tree =
+    st === 'visible'
+      ? (stateTree('displayed', d?.category, d?.variant) ?? stateTree('visible', d?.category, d?.variant))
+      : st === 'hidden'
+        ? undefined
+        : stateTree(st, d?.category, d?.variant);
+  if (tree) {
+    const one = loc.first();
+    const holds = async () => {
+      if ((await loc.count()) === 0) return not;
+      return (await keep(one, tree).count()) > 0;
+    };
+    await e
+      .poll(holds, { timeout, message: `${not ? 'not ' : ''}${st}` })
+      .toBe(!not)
+      .catch((err: Error) => {
+        throw new PbError(
+          'E_ASSERT',
+          `${d ? formatDescription(d) : 'the element'} is ${not ? '' : 'not '}${st}`,
+          {
+            possibleCause: err.message.includes('0 elements') ? 'it may not be on the page' : undefined,
+          },
+        );
+      });
+    return;
+  }
   const x = not ? e(loc).not : e(loc);
   const poll = (fn: (el: Element) => boolean) =>
     (not
@@ -2442,15 +2464,6 @@ async function checkState(
       return poll(
         (el) => (el as HTMLOptionElement).selected === true || el.getAttribute('aria-selected') === 'true',
       );
-  }
-  // States added on 2026-12-05 (src/describe/states.ts): the element type's selector, else the
-  // standard in-page check.
-  const own = cat?.states?.[st];
-  if (own) {
-    const sel = own;
-    return not
-      ? e.poll(() => loc.evaluate((el, q) => el.matches(q), sel), { timeout }).not.toBe(true)
-      : e.poll(() => loc.evaluate((el, q) => el.matches(q), sel), { timeout }).toBe(true);
   }
   const def = stateDef(st);
   if (def?.dom) return poll(def.dom);
@@ -2661,6 +2674,34 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     return;
   }
   switch (a.expect) {
+    case 'shows': {
+      // What the element shows (G137): a field's value, a dropdown's chosen options, else its text.
+      let seen = '';
+      const read = () =>
+        loc.first().evaluate((el) => {
+          if (el instanceof HTMLSelectElement)
+            return [...el.selectedOptions].map((o) => o.text.trim()).join(', ');
+          if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return el.value;
+          // biome-ignore lint/performance/useDomNodeTextContent: what a person sees
+          return ((el as HTMLElement).innerText ?? el.textContent ?? '').trim();
+        });
+      await e
+        .poll(
+          async () => {
+            seen = await read().catch(() => '');
+            return compare('is', seen.trim(), (v ?? '').trim(), false, a.compare);
+          },
+          { timeout, message: `is ${JSON.stringify(v)}` },
+        )
+        .toBe(!not)
+        .catch(() => {
+          throw new PbError(
+            'E_ASSERT',
+            `${writeTarget(a.target!)} is ${JSON.stringify(seen)}${not ? '' : `, not ${JSON.stringify(v)}`}`,
+          );
+        });
+      return;
+    }
     case 'exists':
       return x.toBeAttached({ timeout });
     case 'contains':
@@ -2672,7 +2713,7 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   }
   const tc =
     a.target && !('it' in a.target) && !listOf(a.target) ? (a.target as Description).category : undefined;
-  return checkState(e, loc, a.expect!, not, timeout, tc ? getCategory(tc) : undefined);
+  return checkState(e, loc, a.expect!, not, timeout, tc ? (a.target as Description) : undefined);
 }
 
 /** The words of the visible markers attached to an element: linked by aria-errormessage or

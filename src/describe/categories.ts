@@ -17,6 +17,7 @@
 import { readFileSync } from 'node:fs';
 import { PbError } from '../registry/index.ts';
 import { CATALOG } from './catalog.ts';
+import { STATE_SLOTS } from './states.ts';
 
 /** The routes quoted words can take to an element of a type (words first; batch 5, item 14). */
 export const ROUTES = [
@@ -60,6 +61,35 @@ export interface Variant {
    * step sentence or a flow key ("run <key>"); "usual" hands back to the default.
    */
   verbs?: Record<string, string>;
+  /**
+   * Batch 10 (G138): a variant is a named sub-definition, a map of the same slots as its type. Its
+   * find rule (`find`, the same as `query`, or roles/css) tells its elements; every other slot it
+   * sets overrides the type's for the elements it matched (states, word meanings, routes, verbs).
+   */
+  find?: string;
+  roles?: string[];
+  css?: string;
+  states?: Record<string, string>;
+  words?: Partial<Record<WordSlot, string>>;
+  routes?: Route[];
+  hiddenNames?: boolean;
+  mousePath?: 'straight' | 'horizontal' | 'vertical';
+  /**
+   * Sub-definitions (G147): how each library builds this shape (a native select, an ARIA
+   * combobox), matched by themselves and never named in steps. Their find rules join to make the
+   * variant's when it has none of its own.
+   */
+  variants?: Variant[] | Record<string, Variant>;
+}
+
+/** A list of variants, or a map of them by name (batch 10, G138: definitions as maps). */
+export type Variants = Variant[] | Record<string, Variant>;
+
+/** Variants as a list, a map's keys becoming their names (sub-definitions too). */
+export function variantList(v: Variants | undefined): Variant[] {
+  if (!v) return [];
+  const list = Array.isArray(v) ? v : Object.entries(v).map(([name, d]) => ({ ...d, name: d.name ?? name }));
+  return list.map((x) => (x.variants ? { ...x, variants: variantList(x.variants) } : x));
 }
 
 export interface Category {
@@ -74,7 +104,12 @@ export interface Category {
    * Set either query or roles/css, not both; roles and css are shorthand for a simple query.
    */
   query?: string;
-  /** Variants joined in page order: references to built-ins and queries of its own (CS 36). */
+  /**
+   * Variants (CS 36; batch 10, G138): a list or a map of named sub-definitions. When the type has no
+   * find rule of its own, their find rules join in page order (references to built-ins and queries
+   * of its own). When it has one, they narrow it: each tells a kind of the type's elements, and the
+   * one an element matched first brings its own slots (states, words, routes, verbs) with it.
+   */
   variants?: Variant[];
   /**
    * Where to look (Dan, 2026-12-03, locked): here only (the current frame or context), or anywhere
@@ -118,6 +153,8 @@ export interface Category {
   columnOnly?: boolean;
   /** A copy's short history (principle 20): copied from which definition, which version, when. */
   copied?: { from: string; version: string; at: string };
+  /** Set on a type narrowed to one variant (`searchable_Dropdown`): the variant's name. */
+  narrowedTo?: string;
   /** A platform pack or profile it came from (logged when it decides a find). */
   pack?: string;
   /** Old keywords, refused since CS 36: see migrateCategory. */
@@ -245,7 +282,14 @@ const MIGRATE_FIX =
  * Register or override a category, for example registerCategory('Card', { roles: [], css: '.card' }).
  * With aliases, a declared plural, routes, word slots, and variants (references and queries).
  */
-export function registerCategory(name: string, cat: Omit<Category, 'roles'> & { roles?: string[] }): void {
+export function registerCategory(
+  name: string,
+  input: Omit<Category, 'roles' | 'variants'> & { roles?: string[]; variants?: Variants },
+): void {
+  const cat = { ...input, ...(input.variants ? { variants: variantList(input.variants) } : {}) } as Omit<
+    Category,
+    'roles'
+  > & { roles?: string[] };
   if (cat.extends !== undefined || cat.also !== undefined || cat.only !== undefined)
     throw new PbError(
       'E_INPUT',
@@ -256,12 +300,8 @@ export function registerCategory(name: string, cat: Omit<Category, 'roles'> & { 
     );
   if (cat.query && ((cat.roles?.length ?? 0) > 0 || cat.css))
     throw new PbError('E_INPUT', `category "${name}" sets both query and roles/css; set one or the other`);
-  for (const v of cat.variants ?? []) {
-    if (!v.usual && !v.query)
-      throw new PbError('E_INPUT', `category "${name}": each variant is a reference (usual) or a query`);
-    if (v.usual && !builtins[key(v.usual)] && !custom.has(key(v.usual)) && !builtinOf(v.usual))
-      throw new PbError('E_INPUT', `category "${name}" refers to "${v.usual}", which is no element type`);
-  }
+  checkVariants(name, cat.variants ?? []);
+  checkSlots(name, cat);
   for (const r of cat.routes ?? [])
     if (!(ROUTES as readonly string[]).includes(r))
       throw new PbError('E_INPUT', `category "${name}": unknown route "${r}"`, { candidates: [...ROUTES] });
@@ -277,6 +317,40 @@ export function registerCategory(name: string, cat: Omit<Category, 'roles'> & { 
   });
   removed.delete(key(name));
   index = undefined;
+}
+
+/** Each variant has a find rule: a reference, a query, roles or css, or sub-definitions that do. */
+function checkVariants(name: string, vs: Variant[]): void {
+  for (const v of vs) {
+    if (!v.usual && !v.query && !v.find && !v.roles?.length && !v.css && !v.variants)
+      throw new PbError(
+        'E_INPUT',
+        `category "${name}": each variant has a find rule (a reference with usual, a query, roles or css)`,
+      );
+    if (v.usual && !builtins[key(v.usual)] && !custom.has(key(v.usual)) && !builtinOf(v.usual))
+      throw new PbError('E_INPUT', `category "${name}" refers to "${v.usual}", which is no element type`);
+    checkSlots(`${name}, variant ${v.name ?? '?'}`, v);
+    if (v.variants) checkVariants(name, variantList(v.variants));
+  }
+}
+
+/** A definition's slots are the known ones: a state or word slot by another name is a typo (G138). */
+function checkSlots(
+  name: string,
+  d: { states?: Record<string, string>; words?: Record<string, unknown> },
+): void {
+  for (const st of Object.keys(d.states ?? {}))
+    if (!STATE_SLOTS.includes(st))
+      throw new PbError('E_INPUT', `category "${name}": unknown state slot "${st}"`, {
+        candidates: STATE_SLOTS,
+        possibleCause:
+          'the state slots are the state words a step can use (checked, selected, displayed, ...)',
+      });
+  for (const w of Object.keys(d.words ?? {}))
+    if (!(WORD_SLOTS as readonly string[]).includes(w))
+      throw new PbError('E_INPUT', `category "${name}": unknown comparison word "${w}"`, {
+        candidates: [...WORD_SLOTS],
+      });
 }
 
 /** A built-in by any of its names (aliases included), never a project's. */
@@ -309,6 +383,8 @@ export function activeVariants(c: Category, holds?: Holds): Variant[] {
  */
 function resolved(c: Category, holds?: Holds, seen = new Set<Category>()): Category {
   if (!c.variants?.length) return c;
+  // A type with a find rule of its own: its variants narrow it (G138), they do not join.
+  if (categoryQuery({ ...c, variants: undefined })) return c;
   if (seen.has(c)) throw new PbError('E_INPUT', 'element types refer to each other in a loop');
   seen.add(c);
   const parts: string[] = [];
@@ -323,7 +399,7 @@ function resolved(c: Category, holds?: Holds, seen = new Set<Category>()): Categ
       const r = resolved(b, holds, seen);
       base ??= r;
       q = categoryQuery(r);
-    } else q = v.query;
+    } else q = variantFind(v, holds, seen);
     if (!q) continue;
     parts.push(v.keep ? `(${q}) AND (${v.keep})` : q);
   }
@@ -350,20 +426,152 @@ function resolved(c: Category, holds?: Holds, seen = new Set<Category>()): Categ
   };
 }
 
+/**
+ * The definition in force for a type (batch 10, G140: by source, lowest to highest: PlayBlocks'
+ * default profile (the built-ins), the project's default profile (its own top-level types), a
+ * loaded profile (a built-in profile switched on for the page), the project's edits of it (the
+ * profile in force)). A loaded profile's type beats the project's base one; to change it, the
+ * project edits that profile.
+ */
+function rawOf(own: string): Category | undefined {
+  return profileTypes.get(own) ?? packTypes.get(own) ?? custom.get(own) ?? builtins[own];
+}
+
+/** Every source's definition of a type, most specific source first, with the source's name. */
+function sourcesOf(own: string): { c: Category; from: string }[] {
+  const out: { c: Category; from: string }[] = [];
+  const p = profileTypes.get(own);
+  if (p) out.push({ c: p, from: p.pack ?? 'the profile in force' });
+  const k = packTypes.get(own);
+  if (k) out.push({ c: k, from: `built-in profile ${k.pack}` });
+  const c = custom.get(own);
+  if (c) out.push({ c, from: "the project's default profile" });
+  if (builtins[own] && !removed.has(own)) out.push({ c: builtins[own], from: "PlayBlocks' default profile" });
+  return out;
+}
+
+/** A variant's find rule as one query: its own, its reference's, or its sub-definitions' joined. */
+export function variantFind(v: Variant, holds?: Holds, seen = new Set<Category>()): string | undefined {
+  let q: string | undefined;
+  if (v.usual) {
+    const b = builtinOf(v.usual, v.version);
+    q = b ? categoryQuery(resolved(b, holds, seen)) : undefined;
+  } else
+    q =
+      v.find ??
+      v.query ??
+      categoryQuery({ roles: v.roles ?? [], ...(v.css ? { css: v.css } : {}) }) ??
+      (() => {
+        const subs = activeVariants({ roles: [], variants: variantList(v.variants) }, holds)
+          .map((x) => variantFind(x, holds, seen))
+          .filter((x): x is string => !!x);
+        return subs.length > 1 ? subs.map((x) => `(${x})`).join(' OR ') : subs[0];
+      })();
+  if (!q) return undefined;
+  return v.keep ? `(${q}) AND (${v.keep})` : q;
+}
+
+/**
+ * A type narrowed to one of its named variants (batch 10, G138: `the "Country" searchable_Dropdown`):
+ * the type's elements that the variant's find rule tells, with the variant's slots over the type's.
+ */
+export function narrowCategory(name: string, variant: string, holds?: Holds): Category {
+  const hit = names().get(key(name));
+  const raw = hit ? rawOf(hit.own) : undefined;
+  if (!hit || !raw) throw new PbError('E_INPUT', `unknown element category "${name}"`);
+  const vs = raw.variants ?? [];
+  const flat = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const i = vs.findIndex((v, k) => flat(variantName(v, k)) === flat(variant));
+  if (i < 0)
+    throw new PbError('E_INPUT', `the ${hit.own} type has no variant "${variant}"`, {
+      candidates: vs.map((v, k) => flat(variantName(v, k))),
+      possibleCause: `a step names a variant joined to its type (${variant}_${name}); the type's definition lists its variants by name`,
+    });
+  const v = vs[i];
+  const t = resolved(raw, holds);
+  const own = categoryQuery({ ...raw, variants: undefined });
+  const vq = variantFind(v, holds);
+  const query = own && vq ? `(${own}) AND (${vq})` : (vq ?? own);
+  return {
+    ...t,
+    roles: [],
+    css: undefined,
+    ...(query ? { query } : {}),
+    variants: undefined,
+    states: { ...t.states, ...v.states },
+    words: { ...t.words, ...v.words },
+    ...(v.routes ? { routes: v.routes } : {}),
+    ...(v.hiddenNames !== undefined ? { hiddenNames: v.hiddenNames } : {}),
+    ...(v.mousePath ? { mousePath: v.mousePath } : {}),
+    narrowedTo: variantName(v, i),
+  };
+}
+
+/** Which kind of slot a lookup asks for: a state's meaning or a comparison word's. */
+export type SlotKind = 'states' | 'words';
+
+/**
+ * One layered slot lookup (batch 10, G140): the matched variant, then the type, then the default
+ * element (the base, the type named Element), each level by source (the project's edits of a
+ * loaded profile, the loaded profile, the project's default profile, PlayBlocks' default profile).
+ * The more specific level wins; within it the higher source; an empty slot falls through. Undefined:
+ * the built-in meaning.
+ */
+export function slotOf(
+  type: string | undefined,
+  kind: SlotKind,
+  slot: string,
+  variant?: string,
+): { value: string; from: string } | undefined {
+  const own = type ? names().get(key(type))?.own : undefined;
+  const levels: { own: string; variant?: string }[] = [];
+  if (own) {
+    if (variant) levels.push({ own, variant });
+    levels.push({ own });
+  }
+  if (own !== 'element') levels.push({ own: 'element' });
+  for (const lv of levels)
+    for (const { c, from } of sourcesOf(lv.own)) {
+      if (lv.variant) {
+        const vs = c.variants ?? [];
+        const k = vs.findIndex((v, i) => variantName(v, i) === lv.variant);
+        const val = k >= 0 ? (vs[k][kind] as Record<string, string> | undefined)?.[slot] : undefined;
+        if (val) return { value: val, from: `${lv.own} variant ${lv.variant} (${from})` };
+        // A reference's own definition counts as the variant's (its usual).
+        continue;
+      }
+      const val = (c[kind] as Record<string, string> | undefined)?.[slot];
+      if (val)
+        return { value: val, from: `${lv.own === 'element' ? 'the default element' : lv.own} (${from})` };
+    }
+  return undefined;
+}
+
+/** The variants of a type in force (narrowing ones), each with its find rule: for telling which matched. */
+export function variantsOf(type: string, holds?: Holds): { name: string; find: string; v: Variant }[] {
+  const own = names().get(key(type))?.own;
+  const raw = own ? rawOf(own) : undefined;
+  if (!raw?.variants?.length) return [];
+  return activeVariants(raw, holds)
+    .map((v) => {
+      const i = raw.variants!.indexOf(v);
+      return { name: variantName(v, i), find: variantFind(v, holds) ?? '', v };
+    })
+    .filter((x) => x.find);
+}
+
 /** Look up a category by any name it answers to: its own, an alias, or a declared plural. */
 export function getCategory(name: string, holds?: Holds): Category | undefined {
   const hit = names().get(key(name));
   if (!hit) return undefined;
-  const c = profileTypes.get(hit.own) ?? custom.get(hit.own) ?? packTypes.get(hit.own) ?? builtins[hit.own];
+  const c = rawOf(hit.own);
   return c ? resolved(c, holds) : undefined;
 }
 
 /** The variant of a type that an element matched first ("depending on", item 10): by name. */
 export function variantNames(name: string): string[] {
   const hit = names().get(key(name));
-  const c = hit
-    ? (profileTypes.get(hit.own) ?? custom.get(hit.own) ?? packTypes.get(hit.own) ?? builtins[hit.own])
-    : undefined;
+  const c = hit ? rawOf(hit.own) : undefined;
   return (c?.variants ?? []).map((v, i) => variantName(v, i));
 }
 
@@ -374,7 +582,7 @@ export function categoryWord(
   const k = key(name);
   const hit = names().get(k);
   if (!hit) return undefined;
-  const c = profileTypes.get(hit.own) ?? custom.get(hit.own) ?? packTypes.get(hit.own) ?? builtins[hit.own];
+  const c = rawOf(hit.own);
   const n = namesOf(hit.own, c!);
   // The name as typed (an alias stays an alias), in its singular and plural.
   const at = hit.plural ? n.plural.indexOf(k) : n.singular.indexOf(k);
@@ -407,7 +615,13 @@ export function unregisterCategory(name: string): void {
 export function setPackTypes(packs: { pack: string; types: Record<string, Partial<Category>> }[]): void {
   packTypes.clear();
   for (const { pack, types } of packs)
-    for (const [name, def] of Object.entries(types)) packTypes.set(key(name), { roles: [], ...def, pack });
+    for (const [name, def] of Object.entries(types))
+      packTypes.set(key(name), {
+        roles: [],
+        ...def,
+        ...(def.variants ? { variants: variantList(def.variants as Variants) } : {}),
+        pack,
+      });
   index = undefined;
 }
 
@@ -427,7 +641,15 @@ export function setProfileTypes(types: { name: string; def: Partial<Category>; f
           possibleCause: `${MIGRATE_FIX}; here: ${JSON.stringify(migrateCategory({ ...def, roles: def.roles ?? [] }))}`,
         },
       );
-    profileTypes.set(key(t.name), { ...def, roles: def.roles ?? [], pack: def.pack ?? t.from });
+    const variants = def.variants ? variantList(def.variants as Variants) : undefined;
+    if (variants) checkVariants(t.name, variants);
+    checkSlots(t.name, def);
+    profileTypes.set(key(t.name), {
+      ...def,
+      roles: def.roles ?? [],
+      ...(variants ? { variants } : {}),
+      pack: def.pack ?? t.from,
+    });
   }
   index = undefined;
 }
@@ -496,8 +718,8 @@ export function categorySource(name: string): 'profile' | 'project' | 'pack' | '
   const own = names().get(key(name))?.own;
   if (!own) return undefined;
   if (profileTypes.has(own)) return 'profile';
-  if (custom.has(own)) return 'project';
   if (packTypes.has(own)) return 'pack';
+  if (custom.has(own)) return 'project';
   return builtins[own] ? 'built-in' : undefined;
 }
 
