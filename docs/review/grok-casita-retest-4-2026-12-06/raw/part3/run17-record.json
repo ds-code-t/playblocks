@@ -1,0 +1,245 @@
+{
+ "v": 1,
+ "id": "20261206-165857-8fa7/open-notepad-then-hover-file-17-cab74714-r0",
+ "launch": "20261206-165857-8fa7",
+ "test": {
+  "id": "cab74714ee36f6282f3c-cfa6972fc9b91bf4e0bc",
+  "title": "open Notepad then hover File (17)",
+  "titlePath": [
+   "hover-file-20.spec.ts",
+   "open Notepad then hover File (17)"
+  ],
+  "file": "tests/hover-file-20.spec.ts",
+  "line": 5,
+  "project": ""
+ },
+ "retry": 0,
+ "status": "passed",
+ "expected": "passed",
+ "ok": true,
+ "startedAt": "2026-12-06T23:59:26.342Z",
+ "ms": 1676,
+ "steps": [
+  {
+   "id": "tests/hover-file-20.spec.ts:6:f1a17d234dec",
+   "file": "tests/hover-file-20.spec.ts",
+   "line": 6,
+   "hash": "f1a17d234dec",
+   "path": "open the \"Notepad\" App",
+   "title": "open the \"Notepad\" App",
+   "cat": "test.step",
+   "start": 1796601566354,
+   "ms": 1501,
+   "ok": true
+  },
+  {
+   "id": "tests/hover-file-20.spec.ts:8:f6539c4b86ff",
+   "file": "tests/hover-file-20.spec.ts",
+   "line": 8,
+   "hash": "f6539c4b86ff",
+   "path": "hover over the \"File\" Menu item",
+   "title": "hover over the \"File\" Menu item",
+   "cat": "test.step",
+   "start": 1796601567858,
+   "ms": 98,
+   "ok": true
+  },
+  {
+   "id": "tests/hover-file-20.spec.ts:10:98adefa54e12",
+   "file": "tests/hover-file-20.spec.ts",
+   "line": 10,
+   "hash": "98adefa54e12",
+   "path": "close the App",
+   "title": "close the App",
+   "cat": "test.step",
+   "start": 1796601567959,
+   "ms": 57,
+   "ok": true
+  }
+ ],
+ "errors": [],
+ "entities": [],
+ "logs": [
+  {
+   "at": 1796601567366,
+   "msg": "the window was replaced: reading the program's main window again",
+   "level": "info",
+   "step": "open the \"Notepad\" App"
+  }
+ ],
+ "events": [
+  {
+   "type": "network",
+   "proxy": "system (Windows: direct (no proxy set in Internet Options or WinHTTP))",
+   "certificates": "system (the machine's trusted certificates)",
+   "at": 1796601566350,
+   "step": ""
+  },
+  {
+   "type": "plan",
+   "sentence": "open the \"Notepad\" App",
+   "plan": [
+    {
+     "verb": "open",
+     "kind": "app",
+     "value": "Notepad"
+    }
+   ],
+   "actor": "me",
+   "at": 1796601566358,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796601566363,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "resolve",
+   "ref": "data:apps",
+   "layers": [],
+   "value": null,
+   "at": 1796601566367,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "graft",
+   "app": "notepad.exe",
+   "port": 57461,
+   "args": false,
+   "at": 1796601566383,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "appOpened",
+   "app": "notepad.exe",
+   "found": "a new window of notepad",
+   "ms": 214,
+   "at": 1796601567277,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "phrase",
+   "phrase": "open the \"Notepad\" App",
+   "status": "passed",
+   "ms": 1489,
+   "at": 1796601567852,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "plan",
+   "sentence": "hover over the \"File\" Menu item",
+   "plan": [
+    {
+     "verb": "hover",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "text": "File",
+      "category": "Menu item"
+     }
+    }
+   ],
+   "actor": "me",
+   "at": 1796601567862,
+   "step": "hover over the \"File\" Menu item"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796601567865,
+   "step": "hover over the \"File\" Menu item"
+  },
+  {
+   "type": "lock",
+   "key": "desktop:DESKTOP-TUUEDJG",
+   "status": "held",
+   "waitedMs": 3,
+   "at": 1796601567935,
+   "step": "hover over the \"File\" Menu item"
+  },
+  {
+   "type": "phrase",
+   "phrase": "hover over the \"File\" Menu item",
+   "status": "passed",
+   "ms": 88,
+   "at": 1796601567953,
+   "step": "hover over the \"File\" Menu item"
+  },
+  {
+   "type": "plan",
+   "sentence": "close the App",
+   "plan": [
+    {
+     "verb": "close",
+     "kind": "app"
+    }
+   ],
+   "actor": "me",
+   "at": 1796601567963,
+   "step": "close the App"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796601567966,
+   "step": "close the App"
+  },
+  {
+   "type": "phrase",
+   "phrase": "close the App",
+   "status": "passed",
+   "ms": 46,
+   "at": 1796601568013,
+   "step": "close the App"
+  },
+  {
+   "type": "lock",
+   "key": "desktop:DESKTOP-TUUEDJG",
+   "status": "released",
+   "at": 1796601568020,
+   "step": ""
+  }
+ ],
+ "attachments": [],
+ "tags": [],
+ "launchName": "proj3",
+ "machine": {
+  "name": "DESKTOP-TUUEDJG",
+  "remote": false
+ },
+ "summary": {
+  "status": "passed",
+  "line": "PASSED 3 steps",
+  "more": []
+ },
+ "files": {
+  "log": {
+   "entries": 16,
+   "offsets": [
+    [
+     1,
+     0
+    ]
+   ]
+  },
+  "analysis": "analysis.json"
+ }
+}

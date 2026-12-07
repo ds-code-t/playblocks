@@ -180,6 +180,49 @@ w0n24 menuitem "Edit" ~dismiss w0n834
 
 A process check after this control found no `Code` and no `notepad`. They were not killed by name.
 
+## 3. Fresh Notepad opens find the File menu
+
+Twenty fresh opens. Spec `harness/tests/hover-file-20.spec.ts` (the round 3 phrase): `open the "Notepad" App`, then `hover over the "File" Menu item`, then `close the App`. No settle of our own. "Menu item" is the role name the round 3 harness used; `Menuitem` is an alias of the same role.
+
+Command, cwd `C:\pb\gcc\scratch\proj3`:
+
+```
+node C:\pb\gcc\r4\repo\dist\cli\bin.js test tests/hover-file-20.spec.ts
+```
+
+Node pid 79980. Exit 0. Wall clock 37090 ms. Started 16:58:56.256 MST, ended 16:59:33.347 MST. Envelope `ms` 36596. The item is `ms` 35726, `testsMs` 34637. Folder `playblocks-results/20261206-165857-8fa7`. Stdout: `raw/part3/stdout.txt`. Summary file: `raw/part3/summary.txt` (`0 failures, 20 passed`).
+
+Stdout:
+
+```
+{"ok":true,"op":"test","ms":36596,"items":[{"passed":20,"failed":0,"flaky":0,"skipped":0,"ms":35726,"failures":[],"report":"C:\\pb\\gcc\\scratch\\proj3\\.playblocks\\last-run.json","timing":{"totalMs":36591,"startMs":845,"toFirstTestMs":943,"firstSetupMs":0,"testsMs":34637,"afterMs":166}}]}
+```
+
+Hover step `ms` from `raw/part3/runN-record.json`, in order:
+
+92, 98, 100, 83, 80, 89, 87, 75, 93, 100, 85, 85, 81, 99, 99, 93, 98, 94, 84, 95.
+
+Two runs logged the re-read. Both still found File (hover step 100 ms and 98 ms).
+
+Run 3, `raw/part3/run3-log.jsonl`:
+
+```
+{"id":9,"t":1030,"p":2,"st":1,"k":"log","msg":"the window was replaced: reading the program's main window again","tpl":"T9"}
+```
+
+Run 17, `raw/part3/run17-log.jsonl`:
+
+```
+{"id":9,"t":1024,"p":2,"st":1,"k":"log","msg":"the window was replaced: reading the program's main window again","tpl":"T9"}
+```
+
+The other 18 logs have no such line.
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| 20 of 20 find the File menu (round 3: 1 of 5 kept only the tab strip) | 20 passed | `passed` 20, `failed` 0. Every hover step is 75–100 ms | matches |
+| when the window is read again, the log says so | quote `the window was replaced: reading the program's main window again` | that line is in run 3 and run 17, and both hovers passed | matches |
+
 ## 4. Held finds say so
 
 The 20,000-row page from the round 3 harness (`harness/tests/big-page.spec.ts`). Default step budget is 800 ms (`recipe` `step`). A second run (`harness/tests/big-page-budget.spec.ts`) sets `settings({ composite: { recipe: 'step', budgetMs: 300 } })`, which the recipe names `step+`.
