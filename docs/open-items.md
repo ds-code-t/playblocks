@@ -19,6 +19,7 @@ Held for Group 1, waiting for "lock":
 - **CS 41, the failure viewer page** (screenshot with outlines around what PlayBlocks saw, secrets masked; on failures by default): confirmed as built (Dan, 02:15).
 - **CS 42, other screen sizes on the saved copy for the failing element:** confirmed as built (Dan, 02:16).
 - **CS 43, the copy notes its browser, version and size and reopens in the same browser or the closest:** confirmed as built (Dan, 02:16).
+- **CS 57, hiding secrets in failure files:** held with a change (Dan, 02:17 to 02:19): values explicitly marked secret (data, the value map) are always hidden. Hiding fields that look secret becomes an inherited setting, **off by default**, with its own definition of which fields count; PlayBlocks ships defaults (password fields and the like) that a project can remove, replace or add to, as text or as blocks, like every other default. To build: today it is always on.
 
 ### Group 2. Seeing the page: visibility, reveal and speed on big pages
 
