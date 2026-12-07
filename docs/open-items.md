@@ -12,6 +12,10 @@ Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so e
 | --- | --- |
 | calls | CS 37 (three diagnosis depths: live, copy, quiet), CS 38 ("verify" through the same soft path), CS 41 (the still HTML viewer per snapshot), CS 42 (other sizes run on the copy), CS 43 (the copy records its engine, version and viewport), CS 57 (passwords masked in every failure file), CS 60 (the fix goes into the message), D5 10 (retention applied by a worker). |
 
+Held for Group 1, waiting for "lock":
+
+- **CS 37, three diagnosis depths** (live, copy, quiet): confirmed as built (Dan, 02:13).
+
 ### Group 2. Seeing the page: visibility, reveal and speed on big pages
 
 | # | Item |
