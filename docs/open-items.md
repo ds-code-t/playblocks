@@ -19,6 +19,7 @@ Held for Group 1, waiting for "lock":
 - **CS 50, zoom and "too small to read":** held with a change (Dan, 02:31 to 02:33): `zoom: 0` draws at full size, so visible; text drawn under 4 px after zoom and scaling counts as not visible. Displayed means a person with normal eyesight could see and read it: on screen or reachable by scrolling, not hidden or covered, not nearly transparent, text not microscopic. The 4 px floor becomes an ordinary inherited setting. Present, visible and displayed mean the same in every mode, so a check gives the same answer in human and full mode; full mode only lifts the rule that a step may not act on or read what a person could not see.
 - **CS 51, faint text** (filter opacity counts as opacity; separable blend modes worked out before the ink check; others as painted): held with a change (Dan, 02:35): the "stands out enough" threshold becomes an ordinary inherited setting, like the 4 px floor.
 - **CS 52, background pictures measured, not guessed** (average colour, 40 at most, 300 ms, never changing the page; other sites' pictures use the colour under them): confirmed as built (Dan, 02:36).
+- **CS 53, clipping by `contain: paint`, closed popovers opened by their button when reveal allows, tabs paired by order up to two levels above:** confirmed as built (Dan, 02:36).
 
 ### Group 2. Data, service calls and network (has the design sessions)
 
