@@ -635,6 +635,16 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
             ].includes(w),
         )
         .join(' ');
+      // "x" is a close sign only as the drawn glyph, a whole word, or an icon library's name for it
+      // (`bi-x`, `fa-x`, `lucide-x`); never a bare class or a class prefix (G139: Ext JS's `x-btn`).
+      if (
+        words === 'x' &&
+        kind === 'class' &&
+        !/^(fa[srlbd]?|bi|mdi|ti|tabler|lucide|ph|heroicons?|icon|codicon|carbon|fluent|feather|ri|bx)[-_:]/i.test(
+          v,
+        )
+      )
+        continue;
       if (words && L.names.includes(words))
         return `${kind === 'aria-label' || kind === 'title' ? 'hidden name' : 'icon name'} "${v}" (${kind}, cleaned to "${words}")`;
     }
@@ -1007,7 +1017,11 @@ export function cleanAttributeName(
 }
 
 /** The default lists for attribute-name cleaning (settings `names.prefixes` and `names.noise`). */
-export const NAME_PREFIXES = ['px', 'py', 'pz'];
+/**
+ * Framework namespaces that carry no meaning (batch 10, G139/G141): `x-btn` (Ext JS), `k-button`
+ * (Kendo), `ag-cell`, `slds-`, `mat-`, `mdc-`, `ant-`, `Mui`, `pi`, `px`/`py`/`pz` (Pega).
+ */
+export const NAME_PREFIXES = ['px', 'py', 'pz', 'x', 'k', 'ag', 'slds', 'mat', 'mdc', 'ant', 'mui', 'pi'];
 export const NAME_NOISE = ['btn', 'icon', 'ico', 'img', 'lbl', 'txt', 'div', 'container', 'wrapper'];
 
 // ---------- building a query (Node side) ----------

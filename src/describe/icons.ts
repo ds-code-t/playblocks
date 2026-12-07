@@ -61,7 +61,18 @@ export const ICON_MEANINGS: Record<string, IconMeaning> = {
   },
   close: {
     glyphs: ['×', '✕', '✖', '✗', '╳', 'x', 'X'],
-    names: ['close', 'x', 'xmark', 'times', 'cancel', 'dismiss', 'x lg', 'clear', 'remove circle'],
+    names: [
+      'close',
+      'x',
+      'xmark',
+      'times',
+      'cancel',
+      'dismiss',
+      'x lg',
+      'clear',
+      'remove circle',
+      'tool close',
+    ],
   },
   chevron: {
     glyphs: ['▸', '▾', '▴', '◂', '⌄', '›', '˅', '⌃', '▶', '▼'],

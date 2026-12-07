@@ -14,7 +14,7 @@ import {
   playwrightProxy,
 } from '../config/index.ts';
 import { currentScope, type Scope } from '../data/index.ts';
-import { type RecipeSetting, THRESHOLDS, type Thresholds } from '../snapshot/index.ts';
+import { NAME_PREFIXES, type RecipeSetting, THRESHOLDS, type Thresholds } from '../snapshot/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { SignalDef, SignalScan, VisualSettings } from '../records/index.ts';
 import { useMaskShort } from '../template/index.ts';
@@ -428,7 +428,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   completeCopy: 'failure',
   pictureReach: 'page',
   names: {
-    prefixes: ['px', 'py', 'pz'],
+    prefixes: [...NAME_PREFIXES],
     noise: ['btn', 'icon', 'ico', 'img', 'lbl', 'txt', 'div', 'container', 'wrapper'],
     iconPictures: true,
   },
@@ -509,7 +509,7 @@ export const SETTINGS_HELP: Record<string, string> = {
   pictureReach:
     "How much each step picture covers: page (default; what the page shows, works headless), window (the whole browser window, with anything native over it such as a file picker), or screen (every monitor: notifications, other windows, the taskbar). Window and screen are taken from outside with the platform's own helper; a headless run has no desktop and falls back to the page, saying so once.",
   names:
-    'Names inside attributes (id, name, title, href, src): { prefixes: [px, py, pz] (platform prefixes dropped from the front; add your own, such as cx), noise: [btn, icon, ico, img, lbl, txt, div, container, wrapper] (words dropped anywhere), iconPictures: true (buttons named by their look are matched against reference icon pictures as the last resort) }. The run log says when a name came from an attribute and what it was cleaned to.',
+    'Names inside attributes (id, name, title, href, src): { prefixes: [px, py, pz, x, k, ag, slds, mat, mdc, ant, mui, pi] (platform and framework prefixes dropped from the front; the framework ones always are; add your own, such as cx), noise: [btn, icon, ico, img, lbl, txt, div, container, wrapper] (words dropped anywhere), iconPictures: true (buttons named by their look are matched against reference icon pictures as the last resort) }. The run log says when a name came from an attribute and what it was cleaned to.',
   platformPacks:
     'Platform packs (Pega, Salesforce, Angular Material, MUI, Ant Design, SAP, ServiceNow, Oracle JET, Dynamics, Workday, AG Grid, Kendo, DevExpress, Bootstrap): switched on by markers the page shows (auto, the default), or pinned by name: { pega: on, bootstrap: off }. The run log says which packs a page switched on.',
   profile:

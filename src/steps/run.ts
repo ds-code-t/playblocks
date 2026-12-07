@@ -421,7 +421,7 @@ function nameLists(): { prefixes: string[]; noise: string[]; iconPictures: boole
   try {
     const n = currentSettings().names;
     return {
-      prefixes: [...new Set([...(n?.prefixes ?? NAME_PREFIXES), ...packPrefixes()])],
+      prefixes: [...new Set([...NAME_PREFIXES, ...(n?.prefixes ?? []), ...packPrefixes()])],
       noise: n?.noise ?? NAME_NOISE,
       iconPictures: n?.iconPictures ?? true,
     };
@@ -524,11 +524,19 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
   let loc: Locator;
   if (cat?.query) {
     loc = compileQuery(root, cat.query, (r, dd) => candidates(r, dd, mode));
-    // The name a person sees: its label, its own text, a placeholder, alt text, or a title.
+    // The name a person sees: its label, its own text, a placeholder, alt text, or a title. A label
+    // wrapped round the control names it by the label's own words, never its options' text (G136:
+    // Playwright's label text of `<label>Size <select>…</select></label>` is "Size SMLG"), so the
+    // engine's name (the wrapping label without the control) is asked too.
     if (name)
       loc = loc.and(
         root
           .getByLabel(name)
+          .or(
+            root.locator(
+              `pb=${JSON.stringify({ op: 'operand', o: { k: 'name', re: name.source, flags: name.flags } })}`,
+            ),
+          )
           .or(root.getByText(name))
           .or(root.getByPlaceholder(name))
           .or(root.getByAltText(name))

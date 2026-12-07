@@ -307,7 +307,10 @@ export function engineSource(): string {
   // Text a person can see on or for an element: its own text nodes that are drawn inside its box
   // (not pushed away, clipped or transparent), the visible text of its labels, a shown placeholder,
   // and a button's value. Names only a screen reader hears (aria-label) are not here.
-  function inkText(el) {
+  // A label's own drawn words: the text of a control it wraps (a dropdown's options, a field's
+  // text) is the control's, not the label's (G136).
+  const IN_CONTROL = 'select, option, optgroup, datalist, textarea, [role="listbox"], [role="option"]';
+  function inkText(el, ownOnly) {
     const out = [];
     const box = el.getBoundingClientRect();
     if (!box.width || !box.height) return '';
@@ -315,6 +318,7 @@ export function engineSource(): string {
     for (let n = w.nextNode(); n; n = w.nextNode()) {
       const p = n.parentElement;
       if (!p || !n.nodeValue.trim()) continue;
+      if (ownOnly && p.closest(IN_CONTROL) && el.contains(p.closest(IN_CONTROL))) continue;
       const cs = getComputedStyle(p);
       if (cs.visibility !== 'visible' || Number(cs.opacity) === 0 || parseFloat(cs.fontSize) === 0) continue;
       const c = rgbOf(cs.color); if (!c) continue;
@@ -337,14 +341,14 @@ export function engineSource(): string {
   function shownParts(el) {
     const parts = [inkText(el)];
     const doc = el.ownerDocument;
-    for (const l of labelsOf(el)) parts.push(inkText(l));
+    for (const l of labelsOf(el)) parts.push(inkText(l, true));
     const lb = el.getAttribute('aria-labelledby');
-    if (lb) for (const id of lb.split(/s+/)) { const t = doc.getElementById(id); if (t) parts.push(inkText(t)); }
+    if (lb) for (const id of lb.split(/\\s+/)) { const t = doc.getElementById(id); if (t) parts.push(inkText(t)); }
     // A placeholder names a field even once it holds a value: it was the name the person read.
     if ((el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && el.placeholder) parts.push(el.placeholder);
     if (el.tagName === 'INPUT' && /^(button|submit|reset)$/i.test(el.type) && el.value) parts.push(el.value);
     if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') {
-      const lab = el.closest('label'); if (lab) parts.push(inkText(lab));
+      const lab = el.closest('label'); if (lab) parts.push(inkText(lab, true));
     }
     return parts.filter(Boolean);
   }
@@ -465,7 +469,7 @@ export function engineSource(): string {
   // Held in this frame's isolated world, never written into the page.
   const PINS = new Map();
   function sigOf(el) {
-    const clip = (t, n) => (t || '').replace(/s+/g, ' ').trim().slice(0, n || 200);
+    const clip = (t, n) => (t || '').replace(/\\s+/g, ' ').trim().slice(0, n || 200);
     const item = el.closest('tr, li, article, [role="row"], [role="listitem"], [role="option"]');
     const text = clip(el.textContent);
     const around = item && item !== el ? clip(item.textContent, 400) : '';
