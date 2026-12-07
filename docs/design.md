@@ -495,6 +495,15 @@ Calls 10 to 20 of `docs/review/judgment-calls-clean-sheet.md`, locked at 01:47. 
 - **Analysis, classic, no neural network:** template mining, the three change rules against the baseline, failure grouping across tests, visual change sequences; after each scenario (the reporter, off the test path, within a budget) and on demand (`analyze run`). The same for snapshots: across the pages a run kept, repeating structures and stable versus unstable attributes, with the profile builder's structure code (`learnStructure`) as a shared library (`analyze structure`; `structure.json` beside each launch). Information only: no profile decision changes (that cluster is paused).
 - **Neural models: none now**, by both research reports. The seam for a later Workbench-only provider is the OCR and similarity hooks (`registerOcr`; `search similar` is MinHash today). (Open item 44: held by Dan, 2026-12-06 19:57; not yet confirmed.)
 
+## Decisions from the open-items list, batch 6: agents (locked, Dan, voice, 2026-12-07 02:04 to 02:12)
+
+Group 1 of `docs/open-items.md` after batch 5 (item 44 and judgment calls CS 44, 46, 48), locked at 02:12. Gap G119.
+
+- **Item 44, a neural "similar failures" finder:** dropped (Dan, 02:04): nothing neural; the consumer project's agent and the locked search tools cover grouping failures that mean the same thing; revisit only if real failure volumes call for it.
+- **CS 44, agent device modes:** confirmed as built (Dan, 02:05): desktop, tablet (iPad gen 7), phone (Pixel 7) or any Playwright device name, by reopening the page in a new context; `variants --try` for agents exploring, not for saved tests.
+- **CS 46, what a profile learns:** held with a change (Dan, 02:09): no separate `structure.yaml`. The profile builder writes trustworthy definitions directly; which attributes to trust or distrust in an app ("ids change on every build") is an ordinary setting on the profile's block, editable like any other. Re-finding reads it. The run log notes an identity fallback (to text, labels, position) as an info line; a step that leaned on something the profile marks untrustworthy is a warning; an evaluation setting (inherited, for vetting a new profile) makes every fallback show for review in the dashboard. To build: replace `apps/<App>/profile/structure.yaml` with the profile setting, migrate.
+- **CS 48, remote machines held:** closed as superseded (Dan, 02:11): remote machines were built 2026-12-06 evening.
+
 ## Decisions from the open-items list, batch 5: element types, names and matching (locked, Dan, voice, 2026-12-07 01:12 to 02:00)
 
 Group 1 of `docs/open-items.md` (items 10, 13, 14, 18, 19 and judgment calls CS 25 to 28, 34, 36, 49, D5 15, 16, 35), reviewed one at a time and locked as one batch at 02:00. Research behind it: `docs/research/programmatic-locator.md`, `element-type-catalog.md`, `element-names-tables-pickleball.md`, `icon-libraries-and-platforms.md`, `coverage-reports.md`, `coverage-report-agent-instructions.md`. Gaps G105 to G118.

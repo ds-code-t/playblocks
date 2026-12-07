@@ -6,33 +6,19 @@ Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so e
 
 ## Groups to review, lock and build
 
-### Group 1. Agents and profiles (small)
-
-| # | Item | Claude's suggestion |
-| --- | --- | --- |
-| 44 | (Held by Dan, 19:57.) Q6: nothing neural now; one optional Workbench-only "similar failures" provider later (`onnxruntime-web`, 23 MB model)? | Yes |
-| calls | CS 44 (agent device modes: desktop, tablet, phone), CS 46 (what a profile learns, in `apps/<App>/profile/structure.yaml`), CS 48 (remote machines held: superseded, since they were built on 2026-12-06; confirm and close). | Confirm |
-
-Held for Group 1, waiting for "lock":
-
-- **Item 44, a neural "similar failures" finder:** dropped (Dan, 02:04): nothing neural; the consumer project's agent and the locked search tools cover grouping failures that mean the same thing; revisit only if real failure volumes call for it.
-- **CS 44, agent device modes:** confirmed as built (Dan, 02:05): desktop, tablet (iPad gen 7), phone (Pixel 7) or any Playwright device name, by reopening the page in a new context; `variants --try` for agents exploring, not for saved tests.
-- **CS 46, what a profile learns:** held with a change (Dan, 02:09): no separate `structure.yaml`. The profile builder writes trustworthy definitions directly; which attributes to trust or distrust in an app ("ids change on every build") is an ordinary setting on the profile's block, editable like any other. Re-finding reads it. The run log notes an identity fallback (to text, labels, position) as an info line; a step that leaned on something the profile marks untrustworthy is a warning; an evaluation setting (inherited, for vetting a new profile) makes every fallback show for review in the dashboard. To build: replace `apps/<App>/profile/structure.yaml` with the profile setting, migrate.
-- **CS 48, remote machines held:** closed as superseded (Dan, 02:11): remote machines were built 2026-12-06 evening.
-
-### Group 2. Failure capture, messages and records (confirmations)
+### Group 1. Failure capture, messages and records (confirmations)
 
 | # | Item |
 | --- | --- |
 | calls | CS 37 (three diagnosis depths: live, copy, quiet), CS 38 ("verify" through the same soft path), CS 41 (the still HTML viewer per snapshot), CS 42 (other sizes run on the copy), CS 43 (the copy records its engine, version and viewport), CS 57 (passwords masked in every failure file), CS 60 (the fix goes into the message), D5 10 (retention applied by a worker). |
 
-### Group 3. Seeing the page: visibility, reveal and speed on big pages
+### Group 2. Seeing the page: visibility, reveal and speed on big pages
 
 | # | Item |
 | --- | --- |
 | calls | Visibility: CS 29 (slide-out menu off the page is closed), CS 50 (`zoom: 0`), CS 51 (filter opacity and blend modes), CS 52 (background images measured), CS 53 (`contain: paint`, closed popovers, tabs paired by order), CS 56 (human mode skips transparent elements), CS 70 (W27 and empty variants are right), D5 14 (a modal dialog comes first), D5 17 (the frozen snapshot). Reveal and messages: CS 45 (steps choose sources with the recipe), CS 54 (a step reveals what the composite says), CS 55 (a timed-out step says what the composite knows). Big pages: CS 65 (an element found once), CS 66 (finding counts toward the budget), CS 67 (filters run on candidates), CS 68 (labels found from the labels' side), CS 69 (the frozen page reused). |
 
-### Group 4. Data, service calls and network (has the design sessions)
+### Group 3. Data, service calls and network (has the design sessions)
 
 | # | Item |
 | --- | --- |
@@ -40,20 +26,20 @@ Held for Group 1, waiting for "lock":
 | 20 | Design session. G23: expressions beyond plain JSONata, get-and-save chaining, calls 39, 47, 56 and 57 of the 2026-12-02 overnight list (where the paused review resumes; not the CS calls of the same numbers). |
 | 23 | Design session. G24: WSDL SOAP calls; GraphQL, gRPC and queue adapters (not locked). |
 
-### Group 5. Desktop: reading Windows apps
+### Group 4. Desktop: reading Windows apps
 
 | # | Item |
 | --- | --- |
 | 22 | G22: overlays on desktop apps through a transparent window (not locked). |
 | calls | D5 1 (MSAA roles for bare panes), D5 2 (documented provider registration first), D5 3 (cached patterns), D5 4 (same-row labels win), D5 5 (not done: Status label, tab pages, `paint~`, dropped characters), D5 13 (a document's children go after it), D5 18 (a label's caption is its text), D5 19 (selected state from the live element), D5 25 (classic dialog boxes are dialogs), D5 28 (`paint~` with 7 matches), D5 29 (picture operands on the desktop), D5 33 (grid cells), CS 58 (a raw desktop dump stays raw), CS 61 (desktop boxes never shifted by the window's place). |
 
-### Group 6. Desktop: launching apps and acting on them
+### Group 5. Desktop: launching apps and acting on them
 
 | # | Item |
 | --- | --- |
 | calls | D5 11 (Mac probe), D5 20 (URIs open through Explorer), D5 21 (plain `type` read back), D5 22 (DPI trial, off by default), D5 24 (not done: foreground failure, Notepad's tabs), D5 26 (disabled means wait, then fail), D5 27 (URIs and an app already open), D5 30 (foreground in three tiers), D5 31 (a Store app already in front), CS 59 (mouse paths on desktop apps), CS 62 (desktop steps wait for what they look for), CS 63 (wait up to 5 s for embedded web content). |
 
-### Group 7. Workbench (its own session)
+### Group 6. Workbench (its own session)
 
 | # | Item |
 | --- | --- |
@@ -61,7 +47,7 @@ Held for Group 1, waiting for "lock":
 
 Item 11's judgment calls are spread over the groups above (those of the old Group 1 are locked in batch 5).
 
-### Group 8. Step words: quantities, relations, quoting (moved to the end, Dan 2026-12-07 02:02: its build shares files with batch 5)
+### Group 7. Step words: quantities, relations, quoting (moved to the end, Dan 2026-12-07 02:02: its build shares files with batch 5)
 
 | # | Item |
 | --- | --- |
@@ -73,12 +59,14 @@ Item 11's judgment calls are spread over the groups above (those of the old Grou
 | # | Section | Item | Who | Group |
 | --- | --- | --- | --- | --- |
 | 48 | Remote | Attended: remote machines on real VDIs, the GitHub check with a real token, a Selenium Grid machine, whole-run mode with a real runner (G80, G81). | Dan, then Grok | none |
-| 28 | Composite | Grok's round 4 Casita retest of the six round-3 fixes, at 100%, 125% and 150% (`docs/review/grok-prompt-casita-retest-3-2026-12-06.md`). Round 3 is done; its six findings are fixed on main (below). | Grok, when Casita is back | 5 and 6 |
-| 29 | Composite | Real OS display scaling at 125% and 150% (G5, G29): needs your permission to sign out on Casita. | Dan, then Grok | 5 |
-| 30 | Desktop | Tech debt (13:06; Firefox's closed shadow roots, item 24 / G73, added 21:02): Mac and Linux desktop control, above all security and permissions. Attended: C6 per-node pixel check and C7 desktop events (G32); the Mac backend's first real run; Mac and Linux full regression (G21, G35). | Grok or a Mac | 6 |
-| 31 | Project | Tech debt: split `src/steps/run.ts` and `grammar.ts` by verb family; 129 features short of a test on every surface (G36). | Claude | 8 and batch 5's build (same files) |
+| 28 | Composite | Grok's round 4 Casita retest of the six round-3 fixes, at 100%, 125% and 150% (`docs/review/grok-prompt-casita-retest-3-2026-12-06.md`). Round 3 is done; its six findings are fixed on main (below). | Grok, when Casita is back | 4 and 5 |
+| 29 | Composite | Real OS display scaling at 125% and 150% (G5, G29): needs your permission to sign out on Casita. | Dan, then Grok | 4 |
+| 30 | Desktop | Tech debt (13:06; Firefox's closed shadow roots, item 24 / G73, added 21:02): Mac and Linux desktop control, above all security and permissions. Attended: C6 per-node pixel check and C7 desktop events (G32); the Mac backend's first real run; Mac and Linux full regression (G21, G35). | Grok or a Mac | 5 |
+| 31 | Project | Tech debt: split `src/steps/run.ts` and `grammar.ts` by verb family; 129 features short of a test on every surface (G36). | Claude | 7 and batch 5's build (same files) |
 
 ## Closed
+
+- Agents: item 44 (dropped) and calls CS 44, 46, 48 (2026-12-07 02:04 to 02:12, locked 02:12; `docs/design.md`, "batch 6"; gap G119).
 
 - Group 1, element types, names and matching: items 10, 13, 14, 18, 19 and calls CS 25 to 28, 34, 36, 49, D5 15, 16, 35 (2026-12-07 01:12 to 02:00, locked 02:00; `docs/design.md`, "batch 5"; gaps G105 to G118).
 
@@ -91,6 +79,8 @@ Item 11's judgment calls are spread over the groups above (those of the old Grou
 - 1 (2026-12-06 12:21): item 8, the front method "j2", locked and built, with the earlier tiers as a fallback when its check fails.
 
 ## Locked, to build (not open, listed so nothing is lost)
+
+From batch 6 (locked 2026-12-07 02:12; gap G119): trust in attributes as a setting on the profile's block instead of `structure.yaml`, fallback lines and the evaluation setting. Starts after batch 5's build (same files).
 
 From batch 5 (locked 2026-12-07 02:00; gaps G105 to G118): the words-first locator as a query operand with its routes; element types as definition blocks with routing slots and references instead of `extends`/`also`/`only`; the default type catalog (look-named buttons, linked names, attribute-name cleaning, SVG icon names and fingerprints, reference icons and name maps, platform packs); rows by label clues and by neighbours; Column header, Row header, Cell and Field; present, visible, displayed; the under-the-hood outline; profiles as folders with includes; the coverage report.
 

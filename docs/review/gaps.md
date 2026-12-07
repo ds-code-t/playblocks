@@ -110,3 +110,7 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 - G116 (to build): profiles as folders (item 10): anything inside, includes by reference or copy, the profile's own definitions first, a clash between includes a hard failure until settled on the profile's settings block (ordered includes list, per-type winner), shown red in the blocks; one definition block per type with "depending on" branches for verbs by the matched variant.
 - G117 (to build): the coverage report: the guide page, `playblocks report coverage` (MCP `report_coverage`) gathering the structured part, the scrubber and the refusing check, a "Coverage report" issue form in `.github/ISSUE_TEMPLATE`; generic skeletons only; posted by hand (`docs/research/coverage-reports.md`).
 - G118 (to build): the profile builder maps the type catalog onto each app: per type found and matched, overridden (with evidence) or not present; proposed new types; rerun by the upgrade check.
+
+## From the review of the agents group (locked, Dan, 2026-12-07 02:12; design.md, "batch 6")
+
+- G119 (to build, after batch 5's build, same files): no separate `structure.yaml` (CS 46): which attributes to trust or distrust in an app is an ordinary setting on the profile's block, written by the profile builder and read by re-finding; migrate existing files. An identity fallback (to text, labels, position) is an info line in the run log; leaning on something the profile marks untrustworthy is a warning; an inherited evaluation setting puts every fallback in the dashboard for review.
