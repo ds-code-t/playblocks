@@ -409,12 +409,24 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
         c.matches('td, th, [role=cell], [role=gridcell], [role=rowheader], [role=columnheader]') ||
         norm(c.textContent),
     );
+  // One answer per table per find; the clue is read on a sample of rows (the first 200 and this
+  // one), so a table of 20,000 rows does not read every cell's style.
+  const labelCols = new Map<Element, number>();
   const labelColumn = (row: Element): number => {
     const t = row.closest(TABLE) ?? row.parentElement;
     if (!t) return -1;
-    const rows = [...t.querySelectorAll(ROWSEL)].filter(
-      (r) => !r.querySelector('th:not([scope=row]), [role=columnheader]'),
-    );
+    const cells0 = cellsOf(row);
+    for (let i = 0; i < cells0.length; i++) if (cells0[i].matches('th, [role=rowheader]')) return i;
+    const had = labelCols.get(t);
+    if (had !== undefined) return had;
+    const k = labelColumnOf(t, row);
+    labelCols.set(t, k);
+    return k;
+  };
+  const labelColumnOf = (t: Element, row: Element): number => {
+    const noHead = (r: Element) => !r.querySelector('th:not([scope=row]), [role=columnheader]');
+    const head = [...t.querySelectorAll(ROWSEL)].slice(0, 200).filter(noHead);
+    const rows = head.includes(row) || !noHead(row) ? head : [...head, row];
     if (!rows.length) return -1;
     const cells = cellsOf(row);
     for (let i = 0; i < cells.length; i++) {
@@ -423,11 +435,12 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     }
     if (rows.length < 2) return -1;
     const col = (i: number) => rows.map((r) => cellsOf(r)[i]).filter(Boolean);
-    // Numbering running down a column.
-    const first = col(0);
+    // Numbering running down a column (read on the first rows, in order).
+    const first = head.map((r) => cellsOf(r)[0]).filter(Boolean);
     const nums = first.map((c) => Number(norm(c.textContent)));
     if (
-      first.length === rows.length &&
+      head.length >= 2 &&
+      first.length === head.length &&
       nums.every((n, k) => Number.isInteger(n) && (k === 0 || n === nums[k - 1] + 1))
     )
       return 0;
@@ -652,11 +665,18 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
 
   // ---- the routes ----
   let found: Element[] = [];
+  // A set beside the list: a page of 20,000 hits must not compare each with every one before it.
+  const foundSet = new Set<Element>();
+  /** Route lines kept per route kind: the first few in full, the rest counted. */
+  const ROUTE_LINES = 25;
+  let routeMore = 0;
   const why: string[] = [];
   const push = (el: Element | undefined, how: string) => {
-    if (!el || found.includes(el)) return;
+    if (!el || foundSet.has(el)) return;
     found.push(el);
-    route.push(`${idOf(el)}: ${how}`);
+    foundSet.add(el);
+    if (found.length <= ROUTE_LINES) route.push(`${idOf(el)}: ${how}`);
+    else routeMore++;
   };
   const has = (r: string) => q.routes.includes(r);
   if (q.words !== undefined && !q.columnOnly) {
@@ -727,7 +747,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     if (has('attributes') && (!q.human || q.hiddenNames)) {
       for (const r of roots)
         for (const el of allOfType(r)) {
-          if (found.includes(el)) continue;
+          if (foundSet.has(el)) continue;
           for (const a of [
             'title',
             'name',
@@ -811,6 +831,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
       : [];
     route.push(rb ? `row band of "${norm(label!.textContent)}": ${found.length} left` : 'no row label');
   }
+  if (routeMore) route.push(`and ${routeMore} more by the same routes`);
   if (q.wordless) found = found.filter((e) => !norm(e.textContent));
   // ---- human checks on what is left ----
   if (q.human) {
@@ -827,12 +848,19 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
       why.push(`${behind.length} behind the open dialog`);
     }
   }
-  // Page order.
-  found.sort((a, b) => {
-    if (a === b) return 0;
-    const p = a.compareDocumentPosition(b);
-    return p & 4 ? -1 : p & 2 ? 1 : 0;
-  });
+  // Page order. A big set is ordered by one walk of each root (compareDocumentPosition on 20,000
+  // elements of a big page took 1.4 s); a small one compares pairs.
+  if (found.length > 64) {
+    const at = new Map<Element, number>();
+    let i = 0;
+    for (const r of roots) for (const e of r.querySelectorAll('*')) at.set(e, i++);
+    found.sort((a, b) => (at.get(a) ?? i) - (at.get(b) ?? i));
+  } else
+    found.sort((a, b) => {
+      if (a === b) return 0;
+      const p = a.compareDocumentPosition(b);
+      return p & 4 ? -1 : p & 2 ? 1 : 0;
+    });
   if (!found.length) {
     const vg = roots
       .flatMap((r) => [...r.querySelectorAll('[aria-rowcount]')])
