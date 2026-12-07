@@ -62,6 +62,8 @@ export {
   repeat,
   flowTests,
   checkPage,
+  checkClip,
+  serviceSettings,
   freezePage,
   frozenHtml,
   readFrozen,

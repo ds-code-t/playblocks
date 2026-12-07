@@ -5,6 +5,7 @@ import { basename, join, relative, sep } from 'node:path';
 import type * as YAMLTypes from 'yaml';
 import { resetCatalog } from '../data/index.ts';
 import { screenDir } from './screen.ts';
+import { settingsBlocks } from './settingsblocks.ts';
 import { defineOp, type OpDef, PbError, lazyModule } from '../registry/index.ts';
 
 // Loaded on first use: importing PlayBlocks stays light (round 10, R10-4).
@@ -189,6 +190,14 @@ export const settingsShowOp = defineOp({
     file: MASTER_FILE,
     launch: launchRows(ctx.cwd),
     help: SETTINGS_HELP,
+    // Settings blocks of the project's own, and the built-in ones (batch 4, G99).
+    blocks: (() => {
+      try {
+        return settingsBlocks(ctx.cwd);
+      } catch (e) {
+        return [{ key: 'error', name: (e as Error).message, fields: {} }];
+      }
+    })(),
     // Hooks (Phase 56): the moments and the built-in items, each with its two flags.
     hooks: { moments: HOOK_MOMENTS, catalog: HOOK_CATALOG },
   }),

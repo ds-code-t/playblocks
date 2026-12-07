@@ -34,7 +34,13 @@ const all = `ws.getTopBlocks(true).flatMap((t) => t.getDescendants(true))`;
 const first = (type: string) => `${all}.find((x) => x.type === '${type}')`;
 
 test('the settings panel: project and block settings, inherited values and their sources', async (t) => {
-  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'p.spec.ts': SPEC });
+  const dir = freshProject(t, {
+    'package.json': '{ "type": "module" }\n',
+    'p.spec.ts': SPEC,
+    // A settings block of the project's own (batch 4, G99).
+    'pb_settings/blocks/myReporter.yaml':
+      'name: My reporter\nfields:\n  endpoint: { type: text, help: Where results go }\n  token: { type: text, secret: true }\n',
+  });
   const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
   t.after(() => wb.stop());
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
@@ -103,6 +109,12 @@ test('the settings panel: project and block settings, inherited values and their
   assert.doesNotMatch(
     (await page.textContent('details[data-group="Reveal"] > summary')) ?? '',
     /changed here/,
+  );
+  // A project's own settings block is a group of its own; its secret field is environment-only.
+  assert.ok(await page.locator('details[data-group="My reporter"]').count());
+  assert.match(
+    (await page.textContent('details[data-group="My reporter"]')) ?? '',
+    /token \(secret: from PLAYBLOCKS_MY_REPORTER_TOKEN\)[\s\S]*never written in a file/,
   );
   // Each setting shows its plain label, its name in code and its description (batch 3, G87).
   const logRow =

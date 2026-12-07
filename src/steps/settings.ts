@@ -108,6 +108,12 @@ export interface Settings {
    * one step, a block, a test or the master block.
    */
   completeCopy: 'failure' | 'steps' | 'never';
+  /**
+   * Settings blocks of the project's own (Dan, 2026-12-06 20:50, batch 4, G99): one map per block,
+   * by its key, inherited field by field like every setting. Definitions live as plain data in
+   * pb_settings/blocks/<key>.yaml; secrets never live here (they come from the environment).
+   */
+  services: Record<string, Record<string, unknown>>;
   /** The old name of failureDiagnosis: still read, with a deprecation note (2026-12-06). */
   failureCopy?: 'on' | 'off' | { budgetMs?: number; cut?: number };
   /**
@@ -376,6 +382,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   localDashboard: false,
   failureDiagnosis: 'on',
   completeCopy: 'failure',
+  services: {},
   health: {
     network: { check: 'network', at: ['launch'], onFail: 'warn' },
     browsers: { check: 'browsers', at: ['start'], onFail: 'warn' },
@@ -445,6 +452,8 @@ export const SETTINGS_HELP: Record<string, string> = {
     'Health checks by name: { check: network | browsers | versions | machines } (built in), { url, status }, { call: a service call }, or { step: a sentence } (below the master block); onFail: warn (default) or stop; at: start, launch (default), end (the master block only); ifSignals: { signal: count } (end checks run only when the run saw that many); about. Name: off switches an inherited one off. On the master block checks run before anything resolves (start), after the launch settings apply (launch) and when the run ends (end); on a test, flow or step, before its first step, once per test.',
   failureDiagnosis:
     "Failure diagnosis: when a test fails, explain it from the complete offline copy of the page (every frame and shadow root, typed values, no scripts) and the composite at that moment, with each element's level and why, kept in its diagnosis: on (default, 3 s budget), off, or { budgetMs, cut } (cut: containers with more children are copied as plain markup). Chromium pages; built from outside, so the page cannot see it. Formerly failureCopy (still read, with a note).",
+  services:
+    "Settings blocks of the project's own (pb_settings/blocks/<key>.yaml: fields with a type, help, default and whether they are secret): { <key>: { <field>: value } }, inherited field by field. Secret fields are never written here: they come from the environment variable the definition names, and are masked. Code reads them with serviceSettings('<key>').",
   completeCopy:
     "When the complete copy of the page is kept (the heavy level of capture: the page itself, every frame and shadow root, styles and pictures packed in, scripts removed, so it can be opened and asked questions later): failure (default), steps (also with every step picture, as 'copy: <step>'), never. Between steps the timeline keeps deltas, and every step and every notable appearance a composite.",
   failureCopy:
@@ -676,6 +685,12 @@ const KEYS = new Set([...Object.keys(SETTINGS_DEFAULTS), 'waitTime', 'failureCop
 const RULES = ['never', 'text', 'any'];
 
 /** Check a settings map: known keys, the right kinds of value. */
+/** Set by settingsblocks.ts (it reads the definitions): checks a services value. */
+let checkServicesHook: ((v: unknown, where: string) => void) | undefined;
+export function onCheckServices(fn: (v: unknown, where: string) => void): void {
+  checkServicesHook = fn;
+}
+
 export function checkSettings(p: unknown, where: string): SettingsPatch {
   return check(p, where);
 }
@@ -823,6 +838,7 @@ function check(p: unknown, where: string): SettingsPatch {
       if (!ok) throw new PbError('E_INPUT', `setting "${k}" in ${where} is on, off or { budgetMs, cut }`);
     }
     if (k === 'health') checkHealth(v, where);
+    if (k === 'services') checkServicesHook?.(v, where);
     if (k === 'completeCopy' && !['failure', 'steps', 'never'].includes(v as string))
       throw new PbError('E_INPUT', `setting "completeCopy" in ${where} is failure, steps or never`);
     if (k === 'logDepth' && !['normal', 'deep', 'trace'].includes(v as string))
@@ -1015,6 +1031,7 @@ function merge(into: Settings, p: SettingsPatch | undefined): Settings {
     machines,
     desktopLease,
     bench,
+    services,
     ...rest
   } = p;
   if (rest.failureCopy !== undefined) {
@@ -1026,6 +1043,15 @@ function merge(into: Settings, p: SettingsPatch | undefined): Settings {
     ...into,
     ...rest,
     // Health checks are named items, as hooks are: a block adds, replaces or switches one off.
+    services: Object.fromEntries(
+      [...new Set([...Object.keys(into.services ?? {}), ...Object.keys(services ?? {})])].map((k) => [
+        k,
+        {
+          ...(into.services?.[k] ?? {}),
+          ...((services as Record<string, Record<string, unknown>> | undefined)?.[k] ?? {}),
+        },
+      ]),
+    ),
     health: mergeNamed(into.health ?? {}, health),
     signals: mergeNamed(into.signals ?? {}, signals),
     signalScan: { ...(into.signalScan ?? {}), ...(signalScan ?? {}) },

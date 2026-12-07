@@ -89,6 +89,14 @@ export {
 } from './settings.ts';
 export { MASTER_FILE, type MasterBlock, master, runMasterBody } from './master.ts';
 export {
+  REPORTPORTAL_BLOCK,
+  type SettingsBlockDef,
+  type SettingsField,
+  serviceSettings,
+  settingsBlocks,
+} from './settingsblocks.ts';
+export { checkClip, type Clip, makeClip, readClip } from './clips.ts';
+export {
   always,
   guarded,
   type IfItFails,

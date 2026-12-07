@@ -195,6 +195,15 @@ export default class ReportPortalBlock implements Reporter {
       ...this.#apply(test, steps, false, false, result),
       ...this.#apply(test, rest, failed, true, result),
     ];
+    // ReportPortal gets nothing special (Dan, 2026-12-06 20:47, batch 4, item 46): ordinary
+    // pictures, and on a failure a pointer back to the whole run in PlayBlocks.
+    if (failed)
+      agent.sendTestItemLog?.(
+        {
+          message: `PlayBlocks: the whole run (flipbook, timeline, log) is run r${test.id.slice(0, 4)} in the PlayBlocks dashboard; agents: playblocks runs summary --run r${test.id.slice(0, 4)}`,
+        },
+        test,
+      );
     // What was decided or sent at a step stays out (the agent would send it again).
     const view = Object.create(result, { attachments: { value: [...others, ...kept] } }) as TestResult;
     return agent.onTestEnd?.(test, view);

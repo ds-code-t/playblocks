@@ -1521,11 +1521,33 @@
    * PLAYBLOCKS_ variables, then your own Workbench choices), then each enclosing block with
    * settings, outermost first.
    */
+  /** The panel's rows: PlayBlocks' own, then each settings block's fields (batch 4, G99). */
+  const rowsOf = (info) => [
+    ...SETTING_ROWS,
+    ...(info.blocks ?? [])
+      .filter((b) => !b.builtIn && b.key !== 'error')
+      .flatMap((b) =>
+        Object.entries(b.fields).map(([f, d]) => [
+          `services.${b.key}.${f}`,
+          d.secret ? `${f} (secret: from ${d.env})` : `${f}${d.help ? `: ${d.help}` : ''}`,
+          d.secret
+            ? 'secret'
+            : Array.isArray(d.type)
+              ? d.type
+              : d.type === 'number'
+                ? 'number'
+                : d.type === 'boolean'
+                  ? 'boolean'
+                  : 'text',
+          b.name,
+        ]),
+      ),
+  ];
   async function inherited(block) {
     const [info] = await call('settings.show');
     const out = {};
     const from = {};
-    for (const [k] of SETTING_ROWS) {
+    for (const [k] of rowsOf(info)) {
       const d = getPath(info.defaults, k);
       if (d !== undefined) [out[k], from[k]] = [d, 'default'];
       const p = getPath(info.project, k);
@@ -1560,7 +1582,7 @@
     for (const x of chain) {
       const st = window.pbBlocks.getData(x).settings;
       if (!st) continue;
-      for (const [k] of SETTING_ROWS) {
+      for (const [k] of rowsOf(info)) {
         const v = getPath(st, k);
         if (v !== undefined) [out[k], from[k]] = [v, blockTitle(x)];
       }
@@ -1574,7 +1596,7 @@
       block ? (window.pbBlocks.getData(block).settings ?? {}) : (info.project ?? {}),
     );
     if (!block)
-      for (const [k] of SETTING_ROWS)
+      for (const [k] of rowsOf(info))
         if (from[k] === 'master') [values[k], from[k]] = [getPath(info.defaults, k), 'default'];
     $('#settings-title').textContent = block
       ? `Settings for ${blockTitle(block)}`
@@ -1595,28 +1617,32 @@
           : raw;
       const faint = values[k] === undefined ? 'unset' : `${values[k]} (${from[k]})`;
       return html`<tr><th>${label} <span class="info" title=${help(k)}>ⓘ</span><div><code class="setting-name">${k}</code></div><div class="setting-help muted">${help(k)}</div></th><td>${
-        kind === 'boolean'
-          ? html`<select data-setting=${k} @change=${(e) => {
-              setPath(own, k, e.target.value === '' ? undefined : e.target.value === 'on');
-              redraw();
-            }}><option value="" ?selected=${mine === undefined}>inherit: ${values[k] === undefined ? 'unset' : `${values[k] ? 'on' : 'off'} (${from[k]})`}</option>${[
-              'on',
-              'off',
-            ].map((o) => html`<option value=${o} ?selected=${mine === (o === 'on')}>${o}</option>`)}</select>`
-          : Array.isArray(kind)
+        kind === 'secret'
+          ? html`<span class="muted">from the environment only, never written in a file; masked</span>`
+          : kind === 'boolean'
             ? html`<select data-setting=${k} @change=${(e) => {
-                setPath(own, k, e.target.value || undefined);
+                setPath(own, k, e.target.value === '' ? undefined : e.target.value === 'on');
                 redraw();
-              }}><option value="" ?selected=${mine === undefined}>inherit: ${faint}</option>${kind.map(
-                (o) => html`<option value=${o} ?selected=${mine === o}>${o}</option>`,
+              }}><option value="" ?selected=${mine === undefined}>inherit: ${values[k] === undefined ? 'unset' : `${values[k] ? 'on' : 'off'} (${from[k]})`}</option>${[
+                'on',
+                'off',
+              ].map(
+                (o) => html`<option value=${o} ?selected=${mine === (o === 'on')}>${o}</option>`,
               )}</select>`
-            : kind === 'text'
-              ? html`<input type="text" data-setting=${k} placeholder=${faint} .value=${live(mine === undefined ? '' : String(mine))} @input=${(
-                  e,
-                ) => setPath(own, k, e.target.value.trim() === '' ? undefined : e.target.value.trim())}>`
-              : html`<input type="number" min="0" step=${kind === 'decimal' ? 'any' : '1'} data-setting=${k} placeholder=${faint} .value=${live(mine === undefined ? '' : String(mine))} @input=${(
-                  e,
-                ) => setPath(own, k, e.target.value === '' ? undefined : Number(e.target.value))}>`
+            : Array.isArray(kind)
+              ? html`<select data-setting=${k} @change=${(e) => {
+                  setPath(own, k, e.target.value || undefined);
+                  redraw();
+                }}><option value="" ?selected=${mine === undefined}>inherit: ${faint}</option>${kind.map(
+                  (o) => html`<option value=${o} ?selected=${mine === o}>${o}</option>`,
+                )}</select>`
+              : kind === 'text'
+                ? html`<input type="text" data-setting=${k} placeholder=${faint} .value=${live(mine === undefined ? '' : String(mine))} @input=${(
+                    e,
+                  ) => setPath(own, k, e.target.value.trim() === '' ? undefined : e.target.value.trim())}>`
+                : html`<input type="number" min="0" step=${kind === 'decimal' ? 'any' : '1'} data-setting=${k} placeholder=${faint} .value=${live(mine === undefined ? '' : String(mine))} @input=${(
+                    e,
+                  ) => setPath(own, k, e.target.value === '' ? undefined : Number(e.target.value))}>`
       }</td><td class="muted">${
         mine === undefined
           ? html`inherited from ${from[k] ?? 'nowhere'}${
@@ -1631,12 +1657,13 @@
           : 'set here'
       }</td></tr>`;
     };
-    const groups = [...new Set(SETTING_ROWS.map((r) => r[3]).filter(Boolean))];
+    const ROWS = rowsOf(info);
+    const groups = [...new Set(ROWS.map((r) => r[3]).filter(Boolean))];
     const redraw = () =>
       draw(
-        html`<table class="settings"><tbody>${SETTING_ROWS.filter((r) => !r[3]).map(rowOf)}</tbody></table>${groups.map(
+        html`<table class="settings"><tbody>${ROWS.filter((r) => !r[3]).map(rowOf)}</tbody></table>${groups.map(
           (g) => {
-            const rows = SETTING_ROWS.filter((r) => r[3] === g);
+            const rows = ROWS.filter((r) => r[3] === g);
             const changed = rows.filter(([k]) => getPath(own, k) !== undefined).length;
             return html`<details class="setting-group" data-group=${g} ?open=${openGroups.has(g)} @toggle=${(
               e,
