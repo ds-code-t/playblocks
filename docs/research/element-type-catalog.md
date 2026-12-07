@@ -109,6 +109,43 @@ Legend for "Today": **PB** built into PlayBlocks; **pb** in pickleball only; **n
 
 About 30 new built-in names: Icon button, Close button, Expander, Password box, Date box, File upload, Row header, Column, Header row, Header filter, Sort control, Pagination, Expandable section and header, Card, Toolbar, the four banners, Toast, Tooltip, Badge, the five severity icons, Avatar. Three changes to today's: Cell drops header cells (they become Column header and Row header, as discussed), Field takes in read-only values and table cells, and Error, Warning and Info become types (CS 25 already says so).
 
+## Buttons a person names by their look
+
+Dan, voice, 00:56: many buttons have no words; people call them by how they look ("the hamburger button"). These types knowingly break the loose "visible words only" rule: to find them, they may read hidden names and attributes (`aria-label`, `title`, `id`, `name`, `class`, `data-testid`, an SVG's `<title>` or `<use href="#icon-menu">`, an icon font's name). They are the declared exception the design already allows (an element type may allow hidden names, `hiddenNames`; design: "an icon button with only a hidden label is not the Settings Button in human mode unless a profile says so"), and the run log says what named them ("found by its class `menu-toggle`, not by visible words").
+
+Each is found, strongest clue first, by: (1) the drawn glyph, when it is text (`☰`, `⋮`); (2) the icon's own name (icon font or SVG symbol: Material, Font Awesome, Bootstrap Icons, Lucide, Salesforce); (3) its hidden name or attributes; (4) optionally, a picture match against a small set of reference glyphs shipped with PlayBlocks; (5) its usual place, as evidence only. Imperfect by nature; a profile corrects them per app.
+
+| Type | Aliases | Looks like | Glyphs and icon names | Usual place |
+| --- | --- | --- | --- | --- |
+| Hamburger button | menu button, nav toggle | three stacked bars | ☰ ≡; menu, bars, list, hamburger | top left of a header |
+| More button | kebab, three dots, overflow, ellipsis, meatball | three dots, upright or flat | ⋮ ⋯ …; more_vert, more_horiz, ellipsis-v, ellipsis-h, three-dots | end of a row, card or toolbar |
+| Close button | X button, dismiss | an X | × ✕ ✖; close, x, xmark, times | top right of a dialog, banner or tab |
+| Expander | chevron, caret, collapse button, expand button | an arrowhead that turns | ▸ ▾ ⌄ › ˅; expand_more, chevron-down, caret-right | left of a header or tree item |
+| Back button | | a left arrow | ← ‹; arrow_back, chevron-left | top left |
+| Add button | plus button | a plus | + ＋; add, plus | toolbar, end of a list |
+| Remove button | minus button | a minus | − ➖; remove, minus | beside an item |
+| Edit button | pencil | a pencil | ✎ ✏; edit, pencil, pen | end of a row |
+| Delete button | trash, bin | a bin | 🗑; delete, trash | end of a row |
+| Search button | magnifier | a magnifying glass | 🔍; search, magnifying-glass | in or beside a search box |
+| Filter button | funnel | a funnel | filter_list, funnel, filter | column header, toolbar |
+| Sort button | sort arrows | up and down arrows | ↑↓ ⇅; sort, arrow_upward, sort-up | column header |
+| Settings button | gear, cog | a gear | ⚙; settings, gear, cog | header, toolbar |
+| Refresh button | reload | a circular arrow | ⟳ ↻; refresh, sync, rotate | toolbar |
+| Download button, Upload button | | an arrow into or out of a tray | download, upload, file_download | toolbar, file rows |
+| Share button, Print button, Copy button | | the common share, printer and two-sheets glyphs | share, print, content_copy, copy | toolbar |
+| Info button, Help button | i icon, question mark | an i or a ? in a circle | ⓘ ?; info, help, circle-question | beside a field or title |
+| Notifications button | bell | a bell | 🔔; notifications, bell | header, top right |
+| User menu | avatar, profile button | a person or initials in a circle | person, account_circle, user | header, top right |
+| Home button | | a house | home, house | header |
+| Calendar button | date picker button | a calendar | calendar_today, event, calendar | inside a Date box |
+| Show password button | eye | an eye, struck through or not | visibility, eye, eye-slash | inside a Password box |
+| Favourite button | star, heart | a star or heart | ★ ☆ ♥; star, favorite, heart | on a card |
+| Drag handle | grip | six dots or bars | ⠿ ⋮⋮; drag_indicator, grip-vertical | start of a row or card |
+| Play, Pause, Stop buttons | | the media glyphs | ▶ ⏸ ⏹; play_arrow, pause, stop | media controls |
+| Maximize, Minimize buttons | | a box, a bar | maximize, minimize, fullscreen | top right of a panel or window |
+
+Open for the talk: whether the picture match (clue 4) ships by default (it costs a screenshot and a small match per candidate, so it would run only when clues 1 to 3 find nothing), and whether these may be used in human mode by default or only when the step names the type explicitly (a person does say "click the hamburger").
+
 ## The profile builder maps the catalog onto each app
 
 Dan, voice, 00:55: the agents' tool that studies an app before tests are written (the profile builder, design "The profile builder also learns structure"; the profile cluster is item 10) should go through every built-in type and find its equivalent in the app. A sketch:
