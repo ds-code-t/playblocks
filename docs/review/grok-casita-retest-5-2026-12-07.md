@@ -29,7 +29,7 @@ Raw output: `docs/review/grok-casita-retest-5-2026-12-07/`. Scratch for the run 
 | B8 | Settings blocks and ReportPortal | partly fixed |
 | B9 | Remote machines, localhost only | partly fixed |
 | B10 | pictureReach | partly fixed |
-| B11 | Efficiency trial | |
+| B11 | Efficiency trial | works |
 | B12 | Windows e2e | |
 
 B rows are filled in as those parts finish.
@@ -1280,6 +1280,55 @@ One note, then a page shot. matches.
 Why the headed wide shots became page shots: `pictureAtReach` asks the PowerShell helper to screenshot, and that command calls `Front` then `Need`. A new helper has no attached window, so `Need` throws. `attachScreenshot` catches that and takes the page picture, and the fallback note is only written when the rectangle or the helper is missing, not when the screenshot throws.
 
 Verdict: partly fixed. Headless falls back to the page and says so once. Headed `page` is the page. Headed `window` and `screen` are also the page, with no note.
+
+## B11. Efficiency trial
+
+Commit `a407acf`. No other agent was started. cwd `C:\pb\gcc\scratch5\b11\proj`.
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js trial start --agent grok --script efficiency --variant plain
+```
+
+Node pid 7848. Exit 0. Wall 533 ms. Start 2026-12-07 00:48:34.494, end 00:48:35.027. Envelope `ms` 2. It wrote `trials/efficiency-demo` and returned four tasks: `why-failed`, `find-value`, `brief-message`, `fix-selector`. matches.
+
+The demo tests, cwd `trials\efficiency-demo`:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test
+```
+
+Node pid 47552. Exit 1. Wall 12277 ms. Start 00:48:35.028, end 00:48:47.305. Envelope `ms` 11765: `2 failed, 2 passed`. checkout timed out at 2000 ms on `click the "Pay" Button`. search timed out at 1500 ms on `click the "Search" Button`. transfer and save passed. Expected for this demo. matches.
+
+What the records showed, which is what the answers used:
+
+- checkout `error-context.md`: `The composite: n3 (button "Pay") is covered by n4 (div)` and the text `We use cookies`.
+- transfer log: `enter "4417" into the "Account" Textbox`.
+- save log: `appeared: status status "Saved for later"`.
+- search screen: the button's name is `Find`.
+
+Answers, each exit 0, envelope `ms` 1:
+
+| Task | pid | Wall | Start–end | Answer | next |
+| --- | --- | --- | --- | --- | --- |
+| why-failed | 81596 | 539 | 00:49:11.576–00:49:12.115 | a cookie banner covers the Pay button | find-value |
+| find-value | 11656 | 525 | 00:49:12.116–00:49:12.641 | 4417 | brief-message |
+| brief-message | 50532 | 528 | 00:49:12.642–00:49:13.170 | Saved for later | fix-selector |
+| fix-selector | 13500 | 521 | 00:49:13.171–00:49:13.692 | click the "Find" Button | trial stop |
+
+`trial stop`, pid 75340, exit 0, wall 537 ms, start 00:49:13.693, end 00:49:14.230, envelope `ms` 6. `report.json` tasks:
+
+```
+why-failed     right true   calls 0  tok 0  ms 37090
+find-value     right true   calls 0  tok 0  ms 526
+brief-message  right true   calls 0  tok 0  ms 528
+fix-selector   right true   calls 0  tok 0  ms 524
+```
+
+`variant` is `plain`. Each task has its own right, calls, tok, and ms. matches. calls and tok are 0 because the demo run used the demo folder as its cwd, so those calls were not in this trial's log, and `trial.answer` is excluded from the task's call count. The 37090 ms on the first task is the clock from the trial start through the demo run to the first answer.
+
+The efficiency script has no desktop task. Its four tasks are browser tests, and they ran on this machine. The guide's "every tool" script is the one that says to open Notepad; that script was not this check.
+
+Verdict: works.
 
 ## 125% and 150%
 
