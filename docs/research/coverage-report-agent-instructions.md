@@ -1,12 +1,12 @@
-# Instructions for a consumer project's agent: making a PlayBlocks field report
+# Instructions for a consumer project's agent: making a PlayBlocks coverage report
 
-Draft (Dan, voice, 2026-12-07 01:08): text to hand to the AI agent in a consumer project. Once the field-report design is locked it becomes the "Making a field report" page of the agents' guide (`guide/`). Background: `docs/research/field-reports.md`.
+Draft (Dan, voice, 2026-12-07 01:08): text to hand to the AI agent in a consumer project. Once the field-report design is locked it becomes the "Making a coverage report" page of the agents' guide (`guide/`). Background: `docs/research/coverage-reports.md`.
 
 ---
 
 ## Your task
 
-Write a field report for the PlayBlocks maintainers about how PlayBlocks' built-in element types, platform packs and finding rules worked on this project's application, so they can improve PlayBlocks' defaults. The report is posted publicly on GitHub. Write it so that it could not harm, embarrass or expose the company that owns this application, even if read by an attacker.
+Write a coverage report for the PlayBlocks maintainers about how PlayBlocks' built-in element types, platform packs and finding rules worked on this project's application, so they can improve PlayBlocks' defaults. The report is posted publicly on GitHub. Write it so that it could not harm, embarrass or expose the company that owns this application, even if read by an attacker.
 
 ## The rule: technical problems in isolation, never the application
 
@@ -44,7 +44,7 @@ Not like this:
 
 Two files.
 
-**`field-report.yaml`:**
+**`coverage-report.yaml`:**
 
 ```yaml
 playblocks: <version>
@@ -86,4 +86,4 @@ problems:
 1. Read both files as if you were an outsider trying to learn who wrote them or how to attack the application. Remove anything that helps.
 2. Search both files for: any word that appears in the application's interface; anything that looks like a host, URL, path, e-mail, id, number with more than four digits, version number or date other than the report date; the company's and product's names (ask the person for a list of names to check against).
 3. Give the person a short summary of what you left out and why, and ask them to read both files themselves.
-4. Do not upload anything. The person posts the files to a "Field report" issue on the PlayBlocks GitHub repository themselves.
+4. Do not upload anything. The person posts the files to a "Coverage report" issue on the PlayBlocks GitHub repository themselves.
