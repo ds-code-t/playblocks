@@ -3,6 +3,7 @@
 // every node is scored on weighted features (role, tag, name, text, ids, native path, position,
 // size, section, structure, whether it is on screen), as the Similo study does, and the best wins
 // only by a clear margin over the next. The ordered strategies stay in the identity as features.
+import { lineUp } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
 import { ATTR, type Box, type SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
@@ -30,6 +31,10 @@ export interface Fingerprint {
    * the row, list item or card around it, less its own text. Says which of the lookalikes it is.
    */
   context?: string;
+  /** A stable key of its row or item (row id, data-key, the grid's row index; item 13). */
+  key?: string;
+  /** Its row or item among the items beside it: their texts in order and its place (item 13). */
+  lineup?: { texts: string[]; pos: number };
 }
 
 export interface Identity {
@@ -116,8 +121,58 @@ export function identityOf(snap: Snapshot, ref: string, opts: { trusted?: string
       structure,
       visible: n.level === 'visible',
       context: hasLookalikes(snap, n) ? contextOf(snap, n) : undefined,
+      ...rowFacts(snap, n),
     },
   };
+}
+
+const KEY_ATTRS = [
+  'data-key',
+  'data-row-key',
+  'data-rowid',
+  'row-id',
+  'aria-rowindex',
+  'data-rowindex',
+  'data-id',
+];
+
+/** Its row or item: the node itself when it is one, else the nearest row, list item or card. */
+function itemOf(snap: Snapshot, n: SNode): SNode | undefined {
+  return CONTEXT_ROLES.has(n.role) ? n : snap.ancestors(n).find((a) => CONTEXT_ROLES.has(a.role));
+}
+
+/** The row's stable key and its neighbour line-up (item 13, batch 5). */
+function rowFacts(snap: Snapshot, n: SNode): Pick<Fingerprint, 'key' | 'lineup'> {
+  const item = itemOf(snap, n);
+  if (!item) return {};
+  let key: string | undefined;
+  for (const a of KEY_ATTRS) {
+    const v = item.el.getAttribute(a);
+    if (v) {
+      key = `${a}=${v}`;
+      break;
+    }
+  }
+  if (!key && item.el.id && item !== n) key = `id=${item.el.id}`;
+  const sibs = item.el.parentElement ? [...item.el.parentElement.children].slice(0, 500) : [];
+  const texts = sibs.map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 80));
+  return {
+    ...(key ? { key } : {}),
+    ...(sibs.length > 1 ? { lineup: { texts, pos: sibs.indexOf(item.el) } } : {}),
+  };
+}
+
+/**
+ * Whether the neighbour line-up puts this node's row where the remembered one was (item 13): the
+ * same place among the same neighbours, and, for an element inside a row, the same place in it.
+ */
+function linedUp(snap: Snapshot, f: Fingerprint, n: SNode): boolean | undefined {
+  if (!f.lineup) return undefined;
+  const now = rowFacts(snap, n).lineup;
+  if (!now) return undefined;
+  const at = lineUp(f.lineup.texts, f.lineup.pos, now.texts);
+  if (at === undefined) return undefined;
+  return at === now.pos;
 }
 
 /** Containers that tell repeated lookalikes apart (rows, list items, cards). */
@@ -175,6 +230,14 @@ export function scoreNode(snap: Snapshot, f: Fingerprint, n: SNode): number {
   if (structuralPath(n) === f.structure) s += 0.5;
   if (f.visible && n.level === 'hidden') s -= 2;
   if (f.context) s += 2 * similar(f.context, contextOf(snap, n) ?? '');
+  // A stable key keeps a row the same row; the neighbour line-up is one more clue (item 13).
+  if (f.key) {
+    const k = rowFacts(snap, n).key;
+    if (k === f.key) s += 4;
+    else if (k) s -= 2;
+  }
+  const lined = linedUp(snap, f, n);
+  if (lined !== undefined) s += lined ? 2 : -1;
   return s;
 }
 
@@ -186,6 +249,15 @@ export function scoreNode(snap: Snapshot, f: Fingerprint, n: SNode): number {
 export function identifies(f: Fingerprint, n: SNode, snap?: Snapshot): boolean {
   // A hidden copy is not the element that was on screen (gedit keeps a hidden duplicate toolbar).
   if (f.visible && n.level === 'hidden') return false;
+  // A stable key, or the neighbour line-up, keeps a row the same row whatever its text says now
+  // (item 13): a complete rename is not gone.
+  // The key and the line-up name the row; an element inside the row must still be itself (its own
+  // name), or a cell that took a removed cell's place would pass for it.
+  if (snap && n.role === f.role && n.tag === f.tag) {
+    const self = CONTEXT_ROLES.has(n.role) || !f.name || similar(f.name, n.name) > 0.5;
+    if (self && f.key && rowFacts(snap, n).key === f.key) return true;
+    if (self && linedUp(snap, f, n) === true) return true;
+  }
   // One of several lookalikes is told apart by its row or card: another row's "Delete" is not it.
   if (f.context && snap && similar(f.context, contextOf(snap, n) ?? '') < 0.5) return false;
   if (f.name && similar(f.name, n.name) > 0.5) return true;

@@ -56,6 +56,7 @@ export { NEW_STATE_NAMES, NEW_STATES, type StateDef, stateDef } from './states.t
 export {
   type Choice,
   chooseAgain,
+  lineUp,
   REFIND_MARGIN,
   REFIND_MIN,
   sameSignature,

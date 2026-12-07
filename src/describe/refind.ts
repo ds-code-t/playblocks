@@ -25,6 +25,15 @@ export interface Signature {
   context?: string;
   /** Its place among the set's matches when the signature was taken. */
   index?: number;
+  /**
+   * A stable key of its row or item (row id, data-key, the grid's row index; item 13, batch 5):
+   * the same key keeps a row the same row whatever its text says.
+   */
+  key?: string;
+  /** The texts of its item and the items beside it, in order (the neighbour line-up, item 13). */
+  siblings?: string[];
+  /** Its item's place among those siblings. */
+  itemPos?: number;
 }
 
 export interface Choice {
@@ -43,6 +52,7 @@ export const REFIND_MARGIN = 1.5;
 
 const FIELDS: (keyof Signature)[] = [
   'id',
+  'key',
   'text',
   'tag',
   'name',
@@ -54,6 +64,67 @@ const FIELDS: (keyof Signature)[] = [
   'type',
   'context',
 ];
+
+/**
+ * The neighbour line-up (item 13, batch 5; Dan, 01:16, held into the lock): where an item that sat
+ * at `pos` among `before` should sit among `after`. The two lists are lined up like a text diff,
+ * anchored where neighbouring items differ (an anchor's text is unique in both lists) and on the
+ * first and last items, never on one neighbour alone. Anchors on both sides in place: the item kept
+ * its place (renamed if its text changed). Anchors all moved by the same amount: an item was
+ * removed or inserted before it. Anything else (a re-sort, a new filter, repeated values): no clear
+ * answer, so undefined.
+ */
+export function lineUp(before: string[], pos: number, after: string[]): number | undefined {
+  if (pos < 0 || pos >= before.length || !after.length) return undefined;
+  const count = (list: string[], t: string) => list.reduce((n, x) => n + (x === t ? 1 : 0), 0);
+  // Anchors: texts unique in both lists, plus the first and last items when they still match.
+  const anchors: { o: number; n: number }[] = [];
+  for (let o = 0; o < before.length; o++) {
+    if (o === pos) continue;
+    const t = before[o];
+    if (!t) continue;
+    if (count(before, t) === 1 && count(after, t) === 1) anchors.push({ o, n: after.indexOf(t) });
+  }
+  // The first and last rows anchor too, where they differ from the row beside them.
+  const lo = before.length - 1;
+  const ln = after.length - 1;
+  if (
+    before[0] === after[0] &&
+    pos !== 0 &&
+    before[0] !== before[1] &&
+    after[0] !== after[1] &&
+    !anchors.some((a) => a.o === 0)
+  )
+    anchors.push({ o: 0, n: 0 });
+  if (
+    before[lo] === after[ln] &&
+    pos !== lo &&
+    before[lo] !== before[lo - 1] &&
+    after[ln] !== after[ln - 1] &&
+    !anchors.some((a) => a.o === lo)
+  )
+    anchors.push({ o: lo, n: ln });
+  anchors.sort((a, b) => a.o - b.o);
+  // Anchors must keep their order (a re-sort breaks it).
+  for (let i = 1; i < anchors.length; i++) if (anchors[i].n <= anchors[i - 1].n) return undefined;
+  const prev = [...anchors].reverse().find((a) => a.o < pos);
+  const next = anchors.find((a) => a.o > pos);
+  if (!prev && !next) return undefined;
+  // Never on one neighbour alone: at least two anchors in all, one on each side where both exist.
+  if (anchors.length < 2) return undefined;
+  const shift = (a: { o: number; n: number }) => a.n - a.o;
+  if (prev && next) {
+    if (shift(prev) !== shift(next)) return undefined;
+    const at = pos + shift(prev);
+    return at > prev.n && at < next.n ? at : undefined;
+  }
+  const one = (prev ?? next)!;
+  // Only anchors on one side: they must all agree on the shift.
+  const side = anchors.filter((a) => (prev ? a.o < pos : a.o > pos));
+  if (side.length < 2 || !side.every((a) => shift(a) === shift(one))) return undefined;
+  const at = pos + shift(one);
+  return at >= 0 && at < after.length ? at : undefined;
+}
 
 /** Same on every clue (the place among the matches aside). */
 export function sameSignature(a: Signature, b: Signature): boolean {
@@ -98,6 +169,17 @@ export function scoreSignature(want: Signature, c: Signature, now: Signature[]):
   if (want.placeholder && c.placeholder === want.placeholder) s += 1;
   if (want.type && c.type === want.type) s += 0.5;
   if (want.context) s += c.context === want.context ? 3 : 2 * similarText(want.context, c.context ?? '');
+  // A stable key of the row keeps it the same row whatever its text says (item 13).
+  if (want.key) {
+    const holders = now.filter((x) => x.key === want.key).length;
+    if (c.key === want.key && holders === 1) s += 6;
+    else if (c.key && c.key !== want.key) s -= 2;
+  }
+  // The neighbour line-up: one clue, weighed with the others.
+  if (want.siblings && want.itemPos !== undefined && c.siblings && c.itemPos !== undefined) {
+    const at = lineUp(want.siblings, want.itemPos, c.siblings);
+    if (at !== undefined) s += at === c.itemPos ? 3 : -1;
+  }
   if (want.index !== undefined && c.index !== undefined) {
     const d = Math.abs(want.index - c.index);
     s += d === 0 ? 1 : d === 1 ? 0.5 : 0;

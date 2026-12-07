@@ -382,6 +382,12 @@ const isFrame = (d: Description) => !!d.category && /^i?frames?$/i.test(d.catego
 let holdsNow: Holds | undefined;
 /** A row with no row markup, given as context: the words-first locator keeps its band. */
 let rowBandNow: Description | undefined;
+/** The words-first routes on (always, in steps); off only to measure against the engine without them. */
+let wordsFirstOn = true;
+/** Measurement only (scripts/wordsfirst-measure.ts): find without the words-first routes. */
+export function setWordsFirst(on: boolean): void {
+  wordsFirstOn = on;
+}
 
 /** The comparison word a description uses (the slots a type can route). */
 function wordSlotOf(d: Description): 'is' | 'contains' | 'starts' | 'ends' | 'matches' {
@@ -586,7 +592,7 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
   // run, column band, row label, value beside, linked name, attributes, look). Every element any
   // source names joins one set, in page order, no ranking. A type named by its look alone, and a
   // Column, are found by the route only.
-  if (cat && !isFrame(d)) {
+  if (cat && !isFrame(d) && wordsFirstOn) {
     // A type defined by a query (a reference with its own variants, Toggle) tells its elements in the
     // page by that query; one the engine cannot run has no words route.
     const typeTree = !cat.roles.length && !cat.css && cat.query ? pageTreeOf(cat.query) : undefined;
@@ -2054,6 +2060,20 @@ async function actOnEach(
         }
       }
       const around = item && item !== el ? clip(item.textContent, 400) : '';
+      // Its row's stable key and its neighbours in order (item 13: the key and the line-up).
+      const keyOf = (e: Element | null) =>
+        e
+          ? (e.getAttribute('data-key') ??
+            e.getAttribute('data-row-key') ??
+            e.getAttribute('data-rowid') ??
+            e.getAttribute('row-id') ??
+            e.getAttribute('aria-rowindex') ??
+            e.getAttribute('data-rowindex') ??
+            e.getAttribute('data-id') ??
+            (e !== el ? e.id : '') ??
+            '')
+          : '';
+      const sibs = item?.parentElement ? [...item.parentElement.children].slice(0, 500) : [];
       return {
         id,
         text,
@@ -2067,6 +2087,9 @@ async function actOnEach(
         type: el.getAttribute('type') ?? '',
         context: around ? clip(text ? around.replace(text, ' ') : around, 120) : '',
         index,
+        key: keyOf(item && item !== el ? item : null) || '',
+        siblings: sibs.map((x) => clip(x.textContent, 80)),
+        itemPos: item ? sibs.indexOf(item) : -1,
       };
     });
   };

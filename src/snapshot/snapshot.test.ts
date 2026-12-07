@@ -164,6 +164,41 @@ test('identity replay: a lookalike in every row is found by its row, not its pla
   );
 });
 
+test('identity replay: a renamed row stays its row by key or by the neighbour line-up (item 13, batch 5)', () => {
+  const rows = (names: string[], keys = false) =>
+    new Snapshot({
+      ...shopFile,
+      html: `<table>${names
+        .map(
+          (n, i) =>
+            `<tr${keys ? ` data-key="k${n.length}${i}"` : ''} data-pb-box="0,${i * 30},300,30"><td data-pb-box="0,${i * 30},100,30">${n}</td><td><button data-pb-box="200,${i * 30 + 5},60,20">Delete</button></td></tr>`,
+        )
+        .join('')}</table>`,
+    });
+  const rowOf = (snap: Snapshot, ref: string) =>
+    snap.ancestors(snap.node(ref)).find((a) => a.role === 'row')?.name;
+  const before = rows(['Ann', 'Bob', 'Cy', 'Di']);
+  const id = identityOf(before, queryOne(before, 'the "Delete" Button in the row containing "Bob"').ref);
+  // Renamed completely, neighbours in place: the same row.
+  const renamed = rows(['Ann', 'Robert', 'Cy', 'Di']);
+  assert.equal(rowOf(renamed, replay(renamed, id).ref), 'Robert Delete');
+  // Renamed and re-sorted: the line-up is unclear, so it is not guessed.
+  const resorted = rows(['Di', 'Cy', 'Robert', 'Ann']);
+  assert.throws(
+    () => replay(resorted, id),
+    (e: { code: string }) => e.code === 'E_STALE_REF',
+  );
+  // A stable key keeps the row whatever its text and place.
+  const keyed = rows(['Ann', 'Bob', 'Cy'], true);
+  const kid = identityOf(keyed, queryOne(keyed, 'the Row containing "Bob"').ref);
+  assert.equal(kid.fingerprint?.key, 'data-key=k31');
+  const keyedLater = new Snapshot({
+    ...shopFile,
+    html: '<table><tr data-key="k31" data-pb-box="0,0,300,30"><td data-pb-box="0,0,100,30">Zoe</td></tr><tr data-key="k00" data-pb-box="0,30,300,30"><td data-pb-box="0,30,100,30">Ann</td></tr></table>',
+  });
+  assert.equal(keyedLater.node(replay(keyedLater, kid).ref).name, 'Zoe');
+});
+
 test('identity replay: each strategy, and stale refs', () => {
   const moved = new Snapshot({
     ...shopFile,
