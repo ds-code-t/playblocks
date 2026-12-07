@@ -110,6 +110,13 @@ test('the settings panel: project and block settings, inherited values and their
     (await page.textContent('details[data-group="Reveal"] > summary')) ?? '',
     /changed here/,
   );
+  // Auto-opening turned on shows a warning on the settings block (batch 8, CS 54/55).
+  await page.$eval('details[data-group="Reveal"]', (d) => ((d as HTMLDetailsElement).open = true));
+  assert.equal(await page.locator('[data-warn="reveal.expand"]').count(), 0);
+  await page.selectOption('[data-setting="reveal.expand"]', 'on');
+  await page.waitForSelector('[data-warn="reveal.expand"]');
+  assert.match((await page.textContent('[data-warn="reveal.expand"]')) ?? '', /unreliable on many apps/);
+  await page.selectOption('[data-setting="reveal.expand"]', '');
   // A project's own settings block is a group of its own; its secret field is environment-only.
   assert.ok(await page.locator('details[data-group="My reporter"]').count());
   assert.match(

@@ -1043,6 +1043,7 @@ async function compositeReveal(first: Locator): Promise<void> {
   const { revealWords } = await import('./ondriver.ts');
   const say = steps.map((r) => revealWords(found.snap, r)).join(', then ');
   if (steps.every((r) => allow[r.action as keyof typeof allow])) {
+    autoOpened(say, [...new Set(steps.map((r) => r.action))]);
     await found.driver.reveal(steps);
     return;
   }
@@ -1315,7 +1316,32 @@ export async function revealLocator(loc: Locator, allowExpand = true): Promise<v
       possibleCause: `the test does not ${say} first, and the setting reveal keeps steps from expanding sections on their own (reveal: { expand: true } would allow it)`,
     });
   }
+  const opened = await Promise.all(
+    controls.map((c) =>
+      c.evaluate(
+        (el) =>
+          `click the "${(el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60)}"`,
+      ),
+    ),
+  );
+  autoOpened(opened.join(', then '), ['expand']);
   for (const el of controls) await el.click();
+}
+
+/** What steps opened by themselves in the phrase running now (batch 8, CS 54/55). */
+let openedNow: string[] = [];
+
+/**
+ * A step opened something by itself (a reveal kind the setting turned on): a run-log line each
+ * time, and a failure in the same phrase says it tried.
+ */
+function autoOpened(what: string, kinds: string[]): void {
+  openedNow.push(what);
+  recordEvent({
+    type: 'log',
+    level: 'warn',
+    msg: `opened by itself (reveal: ${kinds.join(', ')} on): ${what}`,
+  });
 }
 
 // ---------- passkeys (Dan, 2026-12-03, locked) ----------
@@ -3209,6 +3235,7 @@ function lightValue(v: unknown): unknown {
  */
 async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
   const t0 = Date.now();
+  openedNow = [];
   watchLoads(ctx.page);
   newMoment();
   if (!inTrigger.getStore()) {
@@ -3297,6 +3324,12 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
       const cause = (e as { possibleCause?: unknown }).possibleCause;
       if (e instanceof Error && typeof cause === 'string' && cause && !e.message.includes(cause))
         addToError(e, `Possible cause: ${cause}`);
+      // It opened something by itself first and still failed: the failure says it tried.
+      if (e instanceof Error && openedNow.length)
+        addToError(
+          e,
+          `PlayBlocks opened it by itself first (${openedNow.join('; ')}), and the step still failed`,
+        );
       if (ELEMENT_VERBS.has(a.verb) || a.verb === 'assert') await explainTimeout(e as Error, a, ctx);
       if (a.target && !('it' in a.target) && !listOf(a.target))
         noteFailedTarget(ctx.ti, writeTarget(a.target));

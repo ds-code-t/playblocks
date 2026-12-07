@@ -1640,7 +1640,14 @@
                 : raw.level
           : raw;
       const faint = values[k] === undefined ? 'unset' : `${values[k]} (${from[k]})`;
-      return html`<tr><th>${label} <span class="info" title=${help(k)}>ⓘ</span><div><code class="setting-name">${k}</code></div><div class="setting-help muted">${help(k)}</div></th><td>${
+      // Auto-opening on (batch 8, CS 54/55): a warning on the settings block, never a quiet switch.
+      const opening =
+        /^reveal\.(expand|open|select|hover|dismiss|resize)$/.test(k) && (mine ?? values[k]) === true;
+      return html`<tr><th>${label} <span class="info" title=${help(k)}>ⓘ</span><div><code class="setting-name">${k}</code></div><div class="setting-help muted">${help(k)}</div>${
+        opening
+          ? html`<div class="warn reveal-warn" data-warn=${k}>Steps will open things by themselves. This is unreliable on many apps: an explicit step ("click the \"Shipping\" Tab") is better. Each time it opens something the run log says so.</div>`
+          : ''
+      }</th><td>${
         kind === 'secret'
           ? html`<span class="muted">from the environment only, never written in a file; masked</span>`
           : kind === 'boolean'

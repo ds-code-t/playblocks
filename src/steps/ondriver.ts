@@ -283,6 +283,15 @@ export async function revealOn(
         possibleCause: `the test does not ${say} first, and the setting reveal keeps steps from doing it on their own (reveal: { ${[...new Set(off.map((s) => `${s.action}: true`))].join(', ')} } would allow it)`,
       });
     }
+    // Each time a step opens something by itself, the run log says so (batch 8, CS 54/55); a
+    // failure below says what it tried ("still not visible after: ...").
+    const opens = steps.filter((x) => x.action !== 'scroll');
+    if (opens.length)
+      recordEvent({
+        type: 'log',
+        level: 'warn',
+        msg: `opened by itself (reveal: ${[...new Set(opens.map((x) => x.action))].join(', ')} on): ${opens.map((x) => revealWords(cur.snap, x)).join(', then ')}`,
+      });
     await h.input(() => h.driver.reveal(steps));
     did.push(revealText(cur.node.reveal));
     const fresh = await h.snap();
