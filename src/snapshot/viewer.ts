@@ -92,7 +92,7 @@ header{padding:6px 10px;background:#fff;border-bottom:1px solid #ddd;display:fle
 body.nobox .b{display:none}
 #panel{position:fixed;right:10px;top:50px;width:300px;background:#fff;border:1px solid #ccc;padding:8px;white-space:pre-wrap;font:12px ui-monospace,monospace;max-height:80vh;overflow:auto}
 </style></head><body>
-<header><b>${esc(title)}</b><label><input type="checkbox" id="boxes" checked> boxes</label><span>green: a person can act on it; dashed: reachable (scroll or open first); a still picture, nothing here touches the ${file.kind === 'desktop' ? 'app' : 'page'}</span></header>
+<header><b>${esc(title)}</b><label title="Off: the raw picture, exactly as taken, nothing drawn on it"><input type="checkbox" id="boxes" checked> boxes</label><span>green: a person can act on it; dashed: reachable (scroll or open first); a still picture, nothing here touches the ${file.kind === 'desktop' ? 'app' : 'page'}</span></header>
 <div id="stage">${pic ? `<img alt="screenshot" src="${esc(pic)}">` : '<p style="padding:10px">No picture was kept with this snapshot.</p>'}
 ${boxes.join('\n')}
 </div>

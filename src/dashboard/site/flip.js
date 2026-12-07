@@ -53,6 +53,38 @@
         $('stage').append(d);
       }
     };
+    // Between this picture and the next: the marks, and the pointer where it last was (layers only).
+    const t0 = f.t;
+    const t1 = frames[i + 1]?.t ?? Number.POSITIVE_INFINITY;
+    const marks = (flip.marks ?? []).filter((m) => m.t >= t0 && m.t < t1);
+    $('marks').innerHTML = marks
+      .slice(0, 200)
+      .map(
+        (m) =>
+          `<li class="k-${m.k}">${(m.t / 1000).toFixed(2)} s · ${m.msg.replace(/[<&]/g, (c) => (c === '<' ? '&lt;' : '&amp;'))}</li>`,
+      )
+      .join('');
+    const at = [...(flip.pointer ?? [])].reverse().find((p) => p[0] <= t1 && p[0] >= 0 && p[0] < t1);
+    const drawLayers = () => {
+      for (const b of document.querySelectorAll('#stage .cursor, #stage .press')) b.remove();
+      const k = $('pic').clientWidth / (flip.w || $('pic').naturalWidth || 1);
+      if (at) {
+        const c = document.createElement('div');
+        c.className = 'cursor';
+        Object.assign(c.style, { left: `${at[1] * k}px`, top: `${at[2] * k}px` });
+        $('stage').append(c);
+      }
+      for (const m of marks.filter((x) => x.k === 'input' && typeof x.x === 'number').slice(0, 20)) {
+        const c = document.createElement('div');
+        c.className = 'press';
+        c.title = m.msg;
+        Object.assign(c.style, { left: `${m.x * k}px`, top: `${m.y * k}px` });
+        $('stage').append(c);
+      }
+    };
+    if ($('pic').complete) drawLayers();
+    $('pic').addEventListener('load', drawLayers, { once: true });
+    $('masked').hidden = !flip.masked;
     for (const d of document.querySelectorAll('#bar div'))
       d.classList.toggle('on', Number(d.dataset.i) === i);
     if (!pics.has(i + 1) && frames[i + 1]) {
@@ -61,6 +93,8 @@
       pics.set(i + 1, im);
     }
   }
+  // The raw switch (Dan, 2026-12-06 18:38, batch 3, G95): the untouched picture, nothing drawn on it.
+  $('raw').addEventListener('change', () => $('stage').classList.toggle('raw', $('raw').checked));
   $('head').addEventListener('input', () => show(Number($('head').value)));
   $('bar').addEventListener('click', (e) => e.target.dataset.i && show(Number(e.target.dataset.i)));
   let timer;

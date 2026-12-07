@@ -28,9 +28,52 @@ export function testWatch(ti: TestInfo | undefined): Watch | undefined {
 /** Watch a page the test uses (its own, or one a step opened). Safe to call again. */
 export async function watchPage(ti: TestInfo | undefined, page: Page | undefined): Promise<void> {
   if (!page || typeof page.on !== 'function') return;
-  await testWatch(ti)?.attach(page);
+  const w = testWatch(ti);
+  await w?.attach(page);
+  // Something notable appeared (batch 3, G90): its picture and composite at once, while it shows.
+  if (w && ti && !onAppear.has(page)) {
+    onAppear.add(page);
+    w.onRow((row) => {
+      if (row.kind === 'dom' && row.sub === 'appeared')
+        void captureAppeared(ti, page, `${row.role ?? ''} ${row.target ?? ''}`.trim()).catch(() => undefined);
+    });
+  }
   // The failure recording, when the setting asks for it (Phase 57).
   await recordPage(ti, page).catch(() => undefined);
+}
+
+const onAppear = new WeakSet<Page>();
+const lastComposite = new WeakMap<Page, number>();
+
+/**
+ * The picture (always, capped by the page side at one per 300 ms) and the composite (at most one
+ * every 2 s) of something that just appeared. The picture joins the step pictures on the timeline;
+ * the composite is kept as the test's attachment and gives the page's style fingerprint.
+ */
+async function captureAppeared(ti: TestInfo, page: Page, what: string): Promise<void> {
+  if (page.isClosed()) return;
+  const { attachScreenshot } = await import('./run.ts');
+  const { currentSettings } = await import('./settings.ts');
+  let s: ReturnType<typeof currentSettings> | undefined;
+  try {
+    s = currentSettings();
+  } catch {}
+  if (s?.visual?.keepPictures === false && s?.visual?.score === false) return;
+  await attachScreenshot(page, `appeared: ${what}`.slice(0, 160));
+  const t = Date.now();
+  if (t - (lastComposite.get(page) ?? 0) < 2000) return;
+  lastComposite.set(page, t);
+  const { BrowserDriver } = await import('../driver-browser/index.ts');
+  const { Snapshot, styleFingerprint } = await import('../snapshot/index.ts');
+  const { recordEvent } = await import('../records/index.ts');
+  const file = await new BrowserDriver(page).snapshot();
+  recordEvent({ type: 'style', ...styleFingerprint(new Snapshot(file).nodes) });
+  const out = ti.outputPath(`pb-appeared-${t}.json`);
+  writeFileSync(out, JSON.stringify(file));
+  await ti.attach(`composite: appeared ${what}`.slice(0, 160), {
+    path: out,
+    contentType: 'application/json',
+  });
 }
 
 /** Mark the step that is running, so every row carries it. */

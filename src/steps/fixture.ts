@@ -21,7 +21,7 @@ import {
 } from '../config/index.ts';
 import { PbError } from '../registry/index.ts';
 import { dropMasks, resolve } from '../template/index.ts';
-import { type StepMode, usePage } from './run.ts';
+import { recordDeltas, type StepMode, usePage } from './run.ts';
 import { closeTestSessions, registerBrowser, registerTestSession } from './session.ts';
 import { closeTestApps } from './apps.ts';
 import { settleBackground } from './background.ts';
@@ -217,6 +217,8 @@ export const test = dataTest.extend<StepFixtures>({
     await watchPage(info, page);
     registerTestSession(info, page, browser);
     await use(page);
+    // The last changes on the page since its last picture (batch 3, G90).
+    await recordDeltas(page).catch(() => undefined);
     // What the reporter needs to scan this test (signals, the visual settings, how deep the log is).
     try {
       const st = currentSettings();

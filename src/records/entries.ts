@@ -311,10 +311,11 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
           k: 'shot',
           msg: clip(String(ev.name ?? 'screenshot')),
           ref: [`img:${String(ev.img)}`],
-          ...(ev.same || ev.file
+          ...(ev.same || ev.file || ev.masked
             ? {
                 d: {
                   ...(ev.same ? { same: true } : {}),
+                  ...(ev.masked ? { masked: true } : {}),
                   // Score only (batch 3, G85): the picture is scored, then dropped, never kept.
                   ...(ev.file ? { file: String(ev.file), keep: false } : {}),
                 },
@@ -325,6 +326,40 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
       case 'entity':
         e = { ...base, k: 'entity', msg: clip(`${String(ev.kind)} ${String(ev.id)}`) };
         break;
+      case 'input':
+        // A desktop input PlayBlocks sent (G91); a page's come from the watch stream.
+        e = {
+          ...base,
+          ...(typeof ev.t === 'number' ? { t: Math.max(0, ev.t - t0) } : {}),
+          k: 'input',
+          msg: clip(
+            `${String(ev.sub)}${ev.key ? ` ${ev.key}` : ''}${typeof ev.x === 'number' ? ` at ${ev.x},${ev.y}` : ''}${ev.chars ? ` (${ev.chars} characters)` : ''}`,
+          ),
+          d: {
+            sub: ev.sub,
+            desktop: true,
+            ...(typeof ev.x === 'number' ? { x: ev.x, y: ev.y } : {}),
+            ...(ev.key ? { key: ev.key } : {}),
+          },
+        };
+        break;
+      case 'delta': {
+        // What changed on the page between two captures (batch 3, G90): elements that appeared,
+        // changed or went away, from the page's change log.
+        const ch = (Array.isArray(ev.changes) ? ev.changes : []) as { kind: string; t: number }[];
+        const n = (k: string) => ch.filter((c) => c.kind === k).length;
+        e = {
+          ...base,
+          ...(ch[0]?.t ? { t: Math.max(0, ch[0].t - t0) } : {}),
+          k: 'delta',
+          msg: clip(`${n('appear')} appeared, ${n('change')} changed, ${n('hide')} went away`),
+          d: {
+            changes: ch.slice(0, 60).map((c) => ({ ...c, t: Math.max(0, c.t - t0) })),
+            ...(ch.length > 60 ? { more: ch.length - 60 } : {}),
+          },
+        };
+        break;
+      }
       case 'hook':
       case 'trigger':
         e = { ...base, k: type, msg: clip(String(ev.name ?? ev.msg ?? type)) };
@@ -335,8 +370,43 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
     rows.push({ id: 0, ...e });
   }
   for (const w of b.watch ?? []) {
-    const at = typeof w.at === 'number' ? w.at : typeof w.t === 'number' ? (w.t as number) : t0;
+    // One clock (batch 3, G90): a row's own time in the page, else when the watch got it.
+    const at =
+      typeof w.t === 'number'
+        ? (w.t as number)
+        : typeof w.at === 'number'
+          ? w.at
+          : typeof w.at === 'string' && !Number.isNaN(Date.parse(w.at))
+            ? Date.parse(w.at)
+            : t0;
     const kind = String(w.kind ?? w.type ?? 'event');
+    // The input track (G91): the pointer's path, presses, the wheel, clicks and keys, with their times.
+    if (kind === 'input') {
+      const parent = stepOf(w.step as string | undefined) ?? test;
+      const pts = Array.isArray(w.pts) ? (w.pts as [number, number, number][]) : undefined;
+      const sub = String(w.sub ?? 'input');
+      rows.push({
+        id: 0,
+        t: Math.max(0, (pts?.[0]?.[0] ?? at) - t0),
+        k: 'input',
+        p: parent.id,
+        ...(parent.st ? { st: parent.st } : {}),
+        msg: clip(
+          sub === 'path'
+            ? `pointer moved (${pts?.length ?? 0} points)`
+            : `${sub}${w.key ? ` ${w.key}` : ''}${w.target ? ` ${w.target}` : ''}${typeof w.x === 'number' ? ` at ${w.x},${w.y}` : ''}${w.chars ? ` (${w.chars} characters)` : ''}`,
+        ),
+        d: {
+          sub,
+          ...(pts ? { pts: pts.map(([pt, x, y]) => [Math.max(0, pt - t0), x, y]) } : {}),
+          ...(typeof w.x === 'number' ? { x: w.x, y: w.y } : {}),
+          ...(w.button !== undefined ? { button: w.button } : {}),
+          ...(w.dx !== undefined ? { dx: w.dx, dy: w.dy } : {}),
+          ...(w.key ? { key: w.key } : {}),
+        },
+      });
+      continue;
+    }
     const src = /console/.test(kind)
       ? 'console'
       : /pageerror|error/.test(kind)
@@ -347,7 +417,17 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
             ? 'ws'
             : 'dom';
     const parent = stepOf(w.step as string | undefined) ?? test;
-    const msg = [w.method, w.status, w.url, w.text, w.msg, w.message]
+    const msg = [
+      w.sub === 'appeared' ? 'appeared:' : undefined,
+      w.role,
+      w.target,
+      w.method,
+      w.status,
+      w.url,
+      w.text,
+      w.msg,
+      w.message,
+    ]
       .filter((x) => x !== undefined && x !== '')
       .join(' ');
     rows.push({

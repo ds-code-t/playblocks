@@ -12,15 +12,22 @@
   #bar { display: flex; gap: 2px; margin: 8px 0; align-items: flex-end; height: 40px }
   #bar div { flex: 1; background: #8aa4d6; min-height: 2px; cursor: pointer }
   #bar div.on { background: #2a5db0 }
+  #stage .cursor { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; border: 2px solid #c2255c; background: rgba(194,37,92,.25); pointer-events: none }
+  #stage .press { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; border: 2px solid #c2255c; pointer-events: none }
+  #stage.raw .box, #stage.raw .cursor, #stage.raw .press { display: none }
+  #marks { font-size: .9em; max-height: 9em; overflow: auto; margin: 6px 0 }
+  #marks li.k-appeared { color: #b35c00 } #marks li.k-delta { color: #555 } #marks li.k-input { color: #c2255c }
 </style>
 </head>
 <body>
 <div id="strip" class="strip" hidden></div>
 <header><h1>Flipbook</h1> <a href="index.html">Dashboard</a> <a href="signals.html">Signals</a></header>
 <main>
-<p><button id="play" type="button">Play</button> <input id="head" type="range" min="0" value="0" style="width:60%"> <span id="where"></span></p>
+<p><button id="play" type="button">Play</button> <input id="head" type="range" min="0" value="0" style="width:60%"> <span id="where"></span>
+<label title="The picture exactly as it was taken, with nothing drawn on it"><input id="raw" type="checkbox"> Raw</label> <span id="masked" hidden title="Secret values were blanked in this picture when it was taken">masked</span></p>
 <div id="bar" title="How much each step changed the screen"></div>
 <div id="stage"><img id="pic" alt="the screen at this step"></div>
+<ul id="marks" title="What happened between this picture and the next: changes, things that appeared, input"></ul>
 </main>
 <script src="flip.js"></script>
 </body>

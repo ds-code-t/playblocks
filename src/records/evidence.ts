@@ -229,7 +229,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
   // Only the step pictures (after: ...) make the timeline; a captioned picture or a picture of part
   // of the screen is an extra and is never compared (batch 3, G86).
   const stepShots = entries
-    .filter((e) => e.k === 'shot' && String(e.msg).startsWith('after: '))
+    .filter((e) => e.k === 'shot' && /^(after|appeared): /.test(String(e.msg)))
     .map((e) => {
       const id = (e.ref?.[0] ?? '').replace(/^img:/, '');
       const d = (e.d ?? {}) as { file?: string; keep?: boolean };
@@ -289,7 +289,36 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
       }));
     writeFileSync(
       join(inp.runDir, 'flip.json'),
-      JSON.stringify({ v: 1, w: shots[0].w, h: shots[0].h, frames }),
+      JSON.stringify({
+        v: 2,
+        ...(stepShots.some((x) => (x.e.d as { masked?: boolean } | undefined)?.masked)
+          ? { masked: true }
+          : {}),
+        w: shots[0].w,
+        h: shots[0].h,
+        frames,
+        // The one timeline (batch 3, G90, G91): what happened between pictures, on the same clock:
+        // changes on the page, what appeared, and the input track; the player draws them as layers.
+        marks: entries
+          .filter((e) => e.k === 'delta' || e.k === 'input' || (e.k === 'dom' && /^appeared:/.test(e.msg)))
+          .filter((e) => !(e.k === 'input' && (e.d as { sub?: string })?.sub === 'path'))
+          .slice(0, 2000)
+          .map((e) => ({
+            t: e.t,
+            k: e.k === 'dom' ? 'appeared' : e.k,
+            msg: e.msg,
+            ...(typeof (e.d as { x?: number })?.x === 'number'
+              ? { x: (e.d as { x: number }).x, y: (e.d as { y: number }).y }
+              : {}),
+          })),
+        pointer: entries
+          .filter((e) => e.k === 'input')
+          .flatMap((e) => {
+            const d = (e.d ?? {}) as { pts?: [number, number, number][]; x?: number; y?: number };
+            return d.pts ?? (typeof d.x === 'number' ? [[e.t, d.x, d.y as number]] : []);
+          })
+          .slice(0, 20000),
+      }),
     );
     files.flip = 'flip.json';
   }

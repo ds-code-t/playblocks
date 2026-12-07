@@ -347,7 +347,7 @@ export default class PlayBlocksReporter implements Reporter {
       if (
         a.path &&
         existsSync(a.path) &&
-        a.name.startsWith('after: ') &&
+        (a.name.startsWith('after: ') || a.name.startsWith('appeared: ')) &&
         /^image\/(png|jpeg)$/.test(a.contentType)
       ) {
         const ext = a.contentType === 'image/png' ? 'png' : 'jpg';

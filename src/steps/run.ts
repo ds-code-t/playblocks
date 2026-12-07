@@ -153,7 +153,7 @@ import {
 import { resolveKeys } from '../driver/index.ts';
 import { compareValues, type DriverState, runOnDriver } from './ondriver.ts';
 import { recall, remember, rememberScope, type RememberOptions } from './remember.ts';
-import { withMaskedPage } from './maskshot.ts';
+import { blankedInLastShot, withMaskedPage } from './maskshot.ts';
 import { track } from './tracked.ts';
 import {
   type ChangeEntry,
@@ -3436,6 +3436,18 @@ export async function attachPartScreenshot(
   await ti.attach(name, { path: file, contentType: 'image/png' });
 }
 
+const lastDrain = new WeakMap<Page, number>();
+
+/** Record the page's changes since the last time they were read, as one delta (batch 3, G90). */
+export async function recordDeltas(page: Page | undefined): Promise<void> {
+  if (!page || page.isClosed?.()) return;
+  const since = lastDrain.get(page) ?? 0;
+  const now = Date.now();
+  const changes = await changesSince(page, since).catch(() => []);
+  lastDrain.set(page, now);
+  if (changes.length) recordEvent({ type: 'delta', changes });
+}
+
 export async function attachScreenshot(page: Page | undefined, name: string): Promise<boolean> {
   const ti = info();
   if (!ti || !page || typeof page.screenshot !== 'function' || page.isClosed?.()) return false;
@@ -3443,8 +3455,16 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
     // PNG (Grok's session A, 2026-12-06): a reshoot is byte-identical, PlayBlocks decodes PNG
     // already, and on flat UI JPEG quality 60 was not smaller.
     const file = ti.outputPath(`pb-shots/${String(++shotN).padStart(4, '0')}.png`);
-    // Masked values are blanked on the page for the instant of the shot (2026-12-04).
-    await withMaskedPage(page, currentSettings().maskScreenshots, () =>
+    // What changed on the page since the last capture, from its change log (batch 3, G90): the
+    // deltas between pictures, so the page can be rebuilt at any moment.
+    if (/^(after|appeared): /.test(name)) await recordDeltas(page);
+    // Masked values are blanked on the page for the instant of the shot (2026-12-04); a picture
+    // taken outside a step (something appeared) masks too.
+    let mask = true;
+    try {
+      mask = currentSettings().maskScreenshots;
+    } catch {}
+    await withMaskedPage(page, mask, () =>
       // caret: 'initial' keeps the text caret as it is: Playwright's default hides it by writing a
       // style into the page, a change the page can see (AGENTS.md principle 19; research M49).
       page.screenshot({ path: file, type: 'png', timeout: 3000, caret: 'initial' }),
@@ -3462,16 +3482,20 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
     }
     // Score only (Dan, 2026-12-06, batch 3, G85): a step picture is scored by the reporter on this
     // machine, then dropped; it is never attached, so no report keeps it.
-    const v = currentSettings().visual;
-    if (name.startsWith('after: ') && v?.keepPictures === false && v?.score !== false) {
+    let v: ReturnType<typeof currentSettings>['visual'] | undefined;
+    try {
+      v = currentSettings().visual;
+    } catch {}
+    const step = /^(after|appeared): /.test(name);
+    if (step && v?.keepPictures === false && v?.score !== false) {
       recordEvent({ type: 'shot', name, img: hash, file });
       return true;
     }
-    if (name.startsWith('after: ') && v?.keepPictures === false) {
+    if (step && v?.keepPictures === false) {
       rmSync(file, { force: true });
       return true;
     }
-    recordEvent({ type: 'shot', name, img: hash });
+    recordEvent({ type: 'shot', name, img: hash, ...(blankedInLastShot() ? { masked: true } : {}) });
     await ti.attach(name, { path: file, contentType: 'image/png' });
     return true;
   } catch {

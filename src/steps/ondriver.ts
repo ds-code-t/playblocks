@@ -448,6 +448,7 @@ export async function runOnDriver(
           if (/either of two/.test((e as Error).message)) throw e;
           continue;
         }
+        noteInput(h.kind, action);
         await h.input(() => h.driver.act(ref, action));
       }
       return;
@@ -467,6 +468,7 @@ export async function runOnDriver(
         n = await target(q);
       }
     }
+    noteInput(h.kind, action, n.box);
     await h.input(() => h.driver.act(n.ref, action));
   };
   const until = async (what: string, ok: () => Promise<boolean>, seen?: () => string | undefined) => {
@@ -488,7 +490,10 @@ export async function runOnDriver(
       });
     return h.page;
   };
-  const key = (k: string) => h.input(() => h.driver.act('page', { name: 'press', key: driverKey(k) }));
+  const key = (k: string) => {
+    noteInput(h.kind, { name: 'press', key: driverKey(k) });
+    return h.input(() => h.driver.act('page', { name: 'press', key: driverKey(k) }));
+  };
   for (const a of actions) {
     // Named under the hood (call 19): allowed in human mode, and noted in the run log.
     const hood = mode === 'human' ? underTheHood(a) : undefined;
@@ -533,6 +538,7 @@ export async function runOnDriver(
         await act(a, { name: 'paste', text: T(a.value) });
         break;
       case 'type':
+        noteInput(h.kind, { name: 'type', text: T(a.value) });
         await h.input(() => h.driver.act('page', { name: 'type', text: T(a.value) }));
         break;
       case 'overwrite':
@@ -795,4 +801,25 @@ export async function runOnDriver(
       () => last,
     );
   }
+}
+
+/**
+ * The input track on a desktop (Dan, 2026-12-06 18:37, batch 3, G91): each input PlayBlocks sends to
+ * an app, with its time and, for an element, the middle of its box. Typed text is counted, never
+ * kept. On a page the watch stream records trusted input of every kind instead.
+ */
+function noteInput(
+  kind: string,
+  action: { name: string; key?: string; text?: string },
+  box?: { x: number; y: number; w: number; h: number },
+): void {
+  if (kind !== 'desktop') return;
+  recordEvent({
+    type: 'input',
+    sub: action.name,
+    t: Date.now(),
+    ...(box ? { x: Math.round(box.x + box.w / 2), y: Math.round(box.y + box.h / 2) } : {}),
+    ...(action.key ? { key: action.key } : {}),
+    ...(action.text !== undefined ? { chars: action.text.length } : {}),
+  });
 }

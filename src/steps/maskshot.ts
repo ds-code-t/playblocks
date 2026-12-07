@@ -57,11 +57,17 @@ function restore(): void {
 }
 
 /** Take a screenshot with the masked values blanked for that instant (when the setting is on). */
+let blanked = 0;
+/** How many values the last shot blanked (a picture taken masked says so: batch 3, G95). */
+export const blankedInLastShot = (): number => blanked;
+
 export async function withMaskedPage<T>(page: Page, on: boolean, shoot: () => Promise<T>): Promise<T> {
+  blanked = 0;
   const masks = on ? screenMasks() : [];
   if (!masks.length) return shoot();
   const frames = page.frames();
-  await Promise.all(frames.map((f) => f.evaluate(blank, { masks, blank: BLANK }).catch(() => 0)));
+  const n = await Promise.all(frames.map((f) => f.evaluate(blank, { masks, blank: BLANK }).catch(() => 0)));
+  blanked = n.reduce((a: number, b) => a + (Number(b) || 0), 0);
   try {
     return await shoot();
   } finally {

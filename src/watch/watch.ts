@@ -123,6 +123,7 @@ const PAGE_SCRIPT = `(() => {
       if (!e.isTrusted || ours(e.target)) return;
       const el = e.target;
       const row = { kind: 'input', sub: t === 'focusin' ? 'focus' : t, target: name(el) };
+      if ('clientX' in e && t !== 'change' && t !== 'submit') { row.x = Math.round(e.clientX); row.y = Math.round(e.clientY); }
       if (t === 'change' && 'value' in el) row.value = secret(el) ? '[redacted]' : String(el.value).slice(0, 200);
       send(row);
     }, true);
@@ -141,13 +142,59 @@ const PAGE_SCRIPT = `(() => {
     const mods = ['Control', 'Shift', 'Alt', 'Meta'].filter((m) => e.getModifierState(m));
     send({ kind: 'input', sub: 'key', key: [...mods, e.key].join('+'), target: name(e.target) });
   }, true);
+  // The input track (Dan, 2026-12-06 18:37, batch 3, G91): the pointer's path with its times, as
+  // trusted input of any kind (PlayBlocks', plain Playwright's, a person's): moves sampled at most
+  // 20 a second and sent in batches, presses, releases and the wheel at once.
+  let path = [], pathTimer = null, lastMove = 0;
+  const flushPath = () => { pathTimer = null; if (path.length) send({ kind: 'input', sub: 'path', pts: path }); path = []; };
+  addEventListener('pointermove', (e) => {
+    if (!e.isTrusted) return;
+    const t = Date.now();
+    if (t - lastMove < 50) return;
+    lastMove = t;
+    path.push([t, Math.round(e.clientX), Math.round(e.clientY)]);
+    if (!pathTimer) pathTimer = setTimeout(flushPath, 250);
+  }, true);
+  for (const t of ['pointerdown', 'pointerup']) addEventListener(t, (e) => {
+    if (!e.isTrusted || ours(e.target)) return;
+    flushPath();
+    send({ kind: 'input', sub: t === 'pointerdown' ? 'down' : 'up', x: Math.round(e.clientX), y: Math.round(e.clientY), button: e.button, t: Date.now() });
+  }, true);
+  addEventListener('wheel', (e) => {
+    if (!e.isTrusted) return;
+    send({ kind: 'input', sub: 'wheel', x: Math.round(e.clientX), y: Math.round(e.clientY), dx: Math.round(e.deltaX), dy: Math.round(e.deltaY), t: Date.now() });
+  }, { capture: true, passive: true });
+  // Something notable appeared (batch 3, G90): a dialog, an alert, a toast, a menu, a tooltip,
+  // anything floating on top. The Node side takes its picture and composite at once.
+  const NOTABLE = new Set(['dialog', 'alertdialog', 'alert', 'status', 'tooltip', 'menu', 'listbox']);
+  const notable = (el) => {
+    if (!el || el.nodeType !== 1 || ours(el)) return false;
+    const role = el.getAttribute('role') || (el.tagName === 'DIALOG' ? 'dialog' : '');
+    if (NOTABLE.has(role) || el.getAttribute('aria-modal') === 'true' || el.hasAttribute('popover')) return true;
+    const cs = getComputedStyle(el);
+    if (cs.position !== 'fixed' && cs.position !== 'absolute') return false;
+    const z = Number(cs.zIndex);
+    const r = el.getBoundingClientRect();
+    return z >= 100 && r.width >= 40 && r.height >= 16 && cs.visibility !== 'hidden' && cs.display !== 'none';
+  };
+  let lastNotable = 0;
+  const appeared = (el) => {
+    const t = Date.now();
+    if (t - lastNotable < 300) return;
+    lastNotable = t;
+    send({ kind: 'dom', sub: 'appeared', role: el.getAttribute('role') || el.tagName.toLowerCase(), target: name(el), t });
+  };
   let added = 0, removed = 0, attrs = 0, where = new Set(), timer = null;
   const flush = () => { timer = null; if (added || removed || attrs) send({ kind: 'dom', sub: 'mutation', added, removed, attrs, where: [...where].slice(0, 5) }); added = removed = attrs = 0; where = new Set(); };
   const mo = new MutationObserver((list) => {
+    let checked = 0;
     for (const m of list) {
       const el = m.target.nodeType === 1 ? m.target : m.target.parentElement;
       if (ours(el)) continue;
       added += m.addedNodes.length; removed += m.removedNodes.length; if (m.type === 'attributes') attrs++;
+      // At most 20 added elements looked at per batch: a page that redraws a huge grid stays cheap.
+      for (const n of m.addedNodes) { if (n.nodeType !== 1 || checked++ > 20) continue; if (notable(n)) { appeared(n); break; } }
+      if (m.type === 'attributes' && (m.attributeName === 'open' || m.attributeName === 'hidden' || m.attributeName === 'class') && checked++ <= 20 && notable(el)) appeared(el);
       if (el && where.size < 5) where.add(name(el).slice(0, 80));
     }
     if (!timer) timer = setTimeout(flush, 250);
@@ -244,6 +291,12 @@ export class Watch {
     }
     for (const w of this.#waiters) w(row);
     return row;
+  }
+
+  /** Call fn with every row from now on; returns the way to stop. */
+  onRow(fn: (row: WatchRow) => void): () => void {
+    this.#waiters.add(fn);
+    return () => this.#waiters.delete(fn);
   }
 
   /** Rows after a cursor, filtered: kinds, a text or re: pattern, a lowest level; the newest `limit`. */
