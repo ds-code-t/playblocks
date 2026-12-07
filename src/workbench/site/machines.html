@@ -39,6 +39,10 @@
   <label>Notes <input name="notes"></label>
   <button type="submit" id="add-btn">+ Add or change</button>
 </form>
+<section id="screen" hidden><h2>Screen of <span id="screen-name"></span> <small id="screen-at"></small></h2>
+<p class="warn">View only. A screen share cannot blank secret values; the machine shows that it is being shared and logs who watched.</p>
+<p><button id="screen-stop" type="button">Stop</button></p>
+<img id="screen-pic" alt="the machine's screen" style="max-width:100%;border:1px solid #888"></section>
 <script src="machines.js"></script>
 </body>
 </html>

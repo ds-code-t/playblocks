@@ -33,6 +33,7 @@ export {
   withScope,
 } from './context.ts';
 export { type DataFixtures, expect, test } from './fixture.ts';
+export { syncPost } from './syncpost.ts';
 export { type DataHandle, data, runData } from './handle.ts';
 export { isMissing, type PathPart, parsePath, pathHead, selectPath, walk } from './path.ts';
 export { onSave, Scope, type ScopeKind, useFromMask, type ValueMeta } from './scope.ts';

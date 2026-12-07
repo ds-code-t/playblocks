@@ -85,6 +85,8 @@ export const MACHINE_COMMANDS = [
   'unbench',
   'map.serve',
   'map.answer',
+  'screen.frame',
+  'screen.stop',
   'bye',
 ] as const;
 
@@ -128,6 +130,14 @@ export interface MachineServerOptions {
   playwrightPort?: number;
   /** A desktop lease lasts this long without a refresh unless the client says (default 1 hour). */
   leaseMs?: number;
+  /**
+   * Screen sharing for troubleshooting (Dan, 2026-12-06 21:00, batch 4, G102): off unless this
+   * machine's own configuration turns it on; never by a caller. View only. `logins` (when given)
+   * is who may watch, besides passing every other guard; a share ends after `maxMs` (default 10 min).
+   */
+  screenShare?: { logins?: string[]; maxMs?: number };
+  /** Shown on the machine while its screen is shared (default: a line on the server's console). */
+  onShare?: (who: string, on: boolean) => void;
 }
 
 interface Session {
@@ -378,6 +388,9 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
       if (mapLocks.get(run)?.token === body.token) mapLocks.delete(run);
       return { ok: true };
     }
+    // Records streamed back (batch 4, G100): with no initiator serving the run they stay here and
+    // arrive with the workflow's artifact.
+    if (op === 'results') return { kept: 'machine' };
     throw new PbError('E_INPUT', `unknown map operation "${op}"`);
   };
   const mapRequest = (body: Record<string, unknown>): Promise<unknown> => {
@@ -461,6 +474,7 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
   }, 60_000);
   sweep.unref();
 
+  const shares = new Map<string, { from: number; frames: number }>();
   const command = async (s: Session, op: string, a: Record<string, unknown>): Promise<unknown> => {
     switch (op) {
       case 'facts':
@@ -605,7 +619,60 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
         w.done({ ok: !a.error, result: a.result, ...(a.error ? { error: String(a.error) } : {}) });
         return null;
       }
+      case 'screen.frame': {
+        // View only, off by default, its own permission, logged, time-limited, announced (G102).
+        const share = o.screenShare;
+        if (!share)
+          throw new PbError('E_DENIED', 'screen sharing is off on this machine', {
+            fix: "its owner turns it on in the machine's own configuration (screenShare)",
+          });
+        if (share.logins && !share.logins.includes(s.login))
+          throw new PbError('E_DENIED', `${s.login} may not watch this machine's screen`);
+        const now = Date.now();
+        const sh = shares.get(s.id) ?? { from: now, frames: 0 };
+        if (!shares.has(s.id)) {
+          shares.set(s.id, sh);
+          log({ type: 'screen.share.start', session: s.id, login: s.login });
+          (
+            o.onShare ??
+            ((who, on) =>
+              console.log(
+                `PlayBlocks machine: screen ${on ? 'being shared with' : 'no longer shared with'} ${who}`,
+              ))
+          )(s.login, true);
+        }
+        if (now - sh.from > (share.maxMs ?? 600_000)) {
+          shares.delete(s.id);
+          log({ type: 'screen.share.end', session: s.id, login: s.login, why: 'time limit' });
+          (o.onShare ?? (() => undefined))(s.login, false);
+          throw new PbError('E_STATE', 'the screen share reached its time limit', { fix: 'start it again' });
+        }
+        sh.frames++;
+        const { hostFacts } = await import('./facts.ts');
+        const screens = (await hostFacts({ name })).screens;
+        const x0 = Math.min(...screens.map((x) => x.x), 0);
+        const y0 = Math.min(...screens.map((x) => x.y), 0);
+        const x1 = Math.max(...screens.map((x) => x.x + x.width), 1);
+        const y1 = Math.max(...screens.map((x) => x.y + x.height), 1);
+        const backend = await (o.backend ?? platformBackend)();
+        const png = await backend.screenshot([x0, y0, x1 - x0, y1 - y0]);
+        return { png: png.toString('base64'), at: now, masked: false };
+      }
+      case 'screen.stop': {
+        if (shares.delete(s.id)) {
+          log({ type: 'screen.share.end', session: s.id, login: s.login, why: 'stopped' });
+          (
+            o.onShare ??
+            ((who, on) =>
+              console.log(
+                `PlayBlocks machine: screen ${on ? 'being shared with' : 'no longer shared with'} ${who}`,
+              ))
+          )(s.login, false);
+        }
+        return null;
+      }
       case 'bye':
+        if (shares.delete(s.id)) log({ type: 'screen.share.end', session: s.id, login: s.login, why: 'bye' });
         await endSession(s, 'bye');
         return null;
       default:

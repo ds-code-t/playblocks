@@ -154,6 +154,7 @@ import { resolveKeys } from '../driver/index.ts';
 import { compareValues, type DriverState, runOnDriver } from './ondriver.ts';
 import { recall, remember, rememberScope, type RememberOptions } from './remember.ts';
 import { blankedInLastShot, withMaskedPage } from './maskshot.ts';
+import { pictureAtReach } from './reach.ts';
 import { track } from './tracked.ts';
 import {
   type ChangeEntry,
@@ -3499,11 +3500,22 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
     try {
       mask = currentSettings().maskScreenshots;
     } catch {}
-    await withMaskedPage(page, mask, () =>
+    let reach: 'page' | 'window' | 'screen' = 'page';
+    try {
+      reach = currentSettings().pictureReach ?? 'page';
+    } catch {}
+    await withMaskedPage(page, mask, async () => {
+      // A wider picture (batch 4, G101): the window or every screen, from outside.
+      const wide = reach !== 'page' ? await pictureAtReach(page, reach).catch(() => undefined) : undefined;
+      if (wide) {
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, wide);
+        return;
+      }
       // caret: 'initial' keeps the text caret as it is: Playwright's default hides it by writing a
       // style into the page, a change the page can see (AGENTS.md principle 19; research M49).
-      page.screenshot({ path: file, type: 'png', timeout: 3000, caret: 'initial' }),
-    );
+      await page.screenshot({ path: file, type: 'png', timeout: 3000, caret: 'initial' });
+    });
     // Stored once (Dan, 2026-12-06, locked; open item 33): a picture with the same bytes as this
     // test's last one is not attached again; the log's shot entry points at the first.
     const hash = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);

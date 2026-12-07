@@ -108,6 +108,8 @@ export interface Settings {
    * one step, a block, a test or the master block.
    */
   completeCopy: 'failure' | 'steps' | 'never';
+  /** How much a step picture covers (batch 4, G101): the page, the browser window, or every screen. */
+  pictureReach: 'page' | 'window' | 'screen';
   /**
    * Settings blocks of the project's own (Dan, 2026-12-06 20:50, batch 4, G99): one map per block,
    * by its key, inherited field by field like every setting. Definitions live as plain data in
@@ -382,6 +384,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   localDashboard: false,
   failureDiagnosis: 'on',
   completeCopy: 'failure',
+  pictureReach: 'page',
   services: {},
   health: {
     network: { check: 'network', at: ['launch'], onFail: 'warn' },
@@ -452,6 +455,8 @@ export const SETTINGS_HELP: Record<string, string> = {
     'Health checks by name: { check: network | browsers | versions | machines } (built in), { url, status }, { call: a service call }, or { step: a sentence } (below the master block); onFail: warn (default) or stop; at: start, launch (default), end (the master block only); ifSignals: { signal: count } (end checks run only when the run saw that many); about. Name: off switches an inherited one off. On the master block checks run before anything resolves (start), after the launch settings apply (launch) and when the run ends (end); on a test, flow or step, before its first step, once per test.',
   failureDiagnosis:
     "Failure diagnosis: when a test fails, explain it from the complete offline copy of the page (every frame and shadow root, typed values, no scripts) and the composite at that moment, with each element's level and why, kept in its diagnosis: on (default, 3 s budget), off, or { budgetMs, cut } (cut: containers with more children are copied as plain markup). Chromium pages; built from outside, so the page cannot see it. Formerly failureCopy (still read, with a note).",
+  pictureReach:
+    "How much each step picture covers: page (default; what the page shows, works headless), window (the whole browser window, with anything native over it such as a file picker), or screen (every monitor: notifications, other windows, the taskbar). Window and screen are taken from outside with the platform's own helper; a headless run has no desktop and falls back to the page, saying so once.",
   services:
     "Settings blocks of the project's own (pb_settings/blocks/<key>.yaml: fields with a type, help, default and whether they are secret): { <key>: { <field>: value } }, inherited field by field. Secret fields are never written here: they come from the environment variable the definition names, and are masked. Code reads them with serviceSettings('<key>').",
   completeCopy:
@@ -839,6 +844,8 @@ function check(p: unknown, where: string): SettingsPatch {
     }
     if (k === 'health') checkHealth(v, where);
     if (k === 'services') checkServicesHook?.(v, where);
+    if (k === 'pictureReach' && !['page', 'window', 'screen'].includes(v as string))
+      throw new PbError('E_INPUT', `setting "pictureReach" in ${where} is page, window or screen`);
     if (k === 'completeCopy' && !['failure', 'steps', 'never'].includes(v as string))
       throw new PbError('E_INPUT', `setting "completeCopy" in ${where} is failure, steps or never`);
     if (k === 'logDepth' && !['normal', 'deep', 'trace'].includes(v as string))

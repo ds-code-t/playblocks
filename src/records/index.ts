@@ -111,3 +111,4 @@ export {
 export { type History, type HistoryRun, openHistory, readLog, runDirs } from './logindex.ts';
 export { medianMad, shotFile, spans, type Summary, summaryLines, writeEvidence } from './evidence.ts';
 export { type PictureIn, type PictureMode, type PictureOut, PicturePolicy } from './rppictures.ts';
+export { streamBack, streamFiles } from './streamback.ts';

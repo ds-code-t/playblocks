@@ -515,6 +515,13 @@ export default class PlayBlocksReporter implements Reporter {
     // a file (CI, 2026-12-04: "Unexpected end of JSON input").
     writeFileSync(join(dir, 'record.json.tmp'), JSON.stringify(masked, null, 1));
     renameSync(join(dir, 'record.json.tmp'), join(dir, 'record.json'));
+    // Whole-run mode (batch 4, G100): the finished test's records go back to the initiator now.
+    if (process.env.PLAYBLOCKS_RUN_MAP)
+      void import('./streamback.ts')
+        .then((m) => m.streamBack(this.#dir, dir))
+        .catch((e) =>
+          console.log(`PlayBlocks: records not streamed back (kept here): ${(e as Error).message}`),
+        );
     // The publish block (2026-12-05): a step's or test's results go out now that their record is
     // written; the run's (master or launch block) and the local dashboard wait for the run's end.
     for (const e of events) {

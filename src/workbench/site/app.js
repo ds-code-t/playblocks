@@ -1422,6 +1422,19 @@
     ['keepDeep', 'Keep the deep log entries', ['onFailure', 'always'], 'Logs and pictures'],
     ['signalScan.passed', 'Scan passed tests for signals', ['later', 'end'], 'Logs and pictures'],
     ['signalScan.budgetMs', 'Time for the signal scan of a failed test, ms', 'number', 'Logs and pictures'],
+    ['pictureReach', 'How much a step picture covers', ['page', 'window', 'screen'], 'Logs and pictures'],
+    [
+      'visual.keepPictures',
+      'Keep the step pictures (off with scoring on: score only)',
+      'boolean',
+      'Logs and pictures',
+    ],
+    [
+      'visual.score',
+      'Score each step picture (how much changed, where, its hash)',
+      'boolean',
+      'Logs and pictures',
+    ],
     [
       'visual.noiseCells',
       'Ignore changes of at most this many cells (0: none)',

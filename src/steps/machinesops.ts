@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { readRunStore, runStoreFile } from '../data/index.ts';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import {
@@ -91,6 +91,53 @@ export const machinesList = defineOp({
     return Promise.all(
       list.map(async (m) => ({ ...m, ...((m as { off?: boolean }).off ? {} : await look(m.name, ctx.cwd)) })),
     );
+  },
+});
+
+/**
+ * One frame of a machine's whole screen, view only (Dan, 2026-12-06 21:00, batch 4, G102): only
+ * when the machine's own configuration allows it, through every guard of the connection, logged and
+ * announced on the machine, ended by its time limit; `--stop` ends the share.
+ */
+export const machinesScreen = defineOp({
+  name: 'machines.screen',
+  summary:
+    "A frame of a machine's whole screen, view only, for troubleshooting (off unless the machine allows it; logged and announced there; time-limited; not masked)",
+  tags: READ,
+  params: {
+    machine: { type: 'string', required: true, pos: 0 },
+    stop: { type: 'boolean', desc: 'end the share' },
+    out: { type: 'string', desc: 'save the frame as this PNG file' },
+  },
+  async run(i: { machine: string; stop?: boolean; out?: string }, ctx) {
+    const c = client(i.machine, ctx.cwd);
+    await c.connect();
+    try {
+      if (i.stop) {
+        await c.call('screen.stop', {});
+        return { machine: i.machine, sharing: false };
+      }
+      const f = await c.call<{ png: string; at: number }>('screen.frame', {});
+      if (i.out) {
+        const to = resolve(ctx.cwd, i.out);
+        mkdirSync(dirname(to), { recursive: true });
+        writeFileSync(to, Buffer.from(f.png, 'base64'));
+        return {
+          machine: i.machine,
+          file: i.out,
+          at: f.at,
+          note: 'not masked: a screen share cannot blank secret values',
+        };
+      }
+      return {
+        machine: i.machine,
+        png: f.png,
+        at: f.at,
+        note: 'not masked: a screen share cannot blank secret values',
+      };
+    } finally {
+      await c.close();
+    }
   },
 });
 
@@ -246,7 +293,7 @@ function repoOf(cwd: string): string {
 }
 
 /** Answer the machine's run map requests from this computer's own run map (the initiator holds it). */
-function answerMap(
+export function answerMap(
   body: Record<string, unknown>,
   locks: Map<string, { token: string; at: number }>,
 ): unknown {
@@ -271,6 +318,19 @@ function answerMap(
   if (op === 'unlock') {
     if (locks.get(run)?.token === body.token) locks.delete(run);
     return { ok: true };
+  }
+  // A finished test's records from the machine (batch 4, G100), into this results folder.
+  if (op === 'results') {
+    const results = resolve(process.env.PLAYBLOCKS_RESULTS_DIR ?? join(process.cwd(), 'playblocks-results'));
+    let n = 0;
+    for (const f of (body.files ?? []) as { path: string; data: string }[]) {
+      const to = resolve(results, f.path);
+      if (!to.startsWith(results + sep) || /(^|[\\/])\.\.([\\/]|$)/.test(f.path)) continue;
+      mkdirSync(dirname(to), { recursive: true });
+      writeFileSync(to, Buffer.from(f.data, 'base64'));
+      n++;
+    }
+    return { written: n };
   }
   throw new PbError('E_INPUT', `unknown map operation ${op}`);
 }
@@ -399,6 +459,7 @@ export const desktopScanOp = defineOp({
 
 export const machinesOps: OpDef[] = [
   machinesList,
+  machinesScreen,
   machinesAdd,
   machinesRemove,
   ...controlOps,

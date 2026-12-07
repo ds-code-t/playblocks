@@ -44,6 +44,15 @@ export const machineServe = defineOp({
       desc: 'a Selenium Grid here (http://localhost:4444): its sessions count as the desktop taken',
     },
     apps: { type: 'strings', desc: 'programs tests may open (default: any)' },
+    screenShare: {
+      type: 'boolean',
+      desc: "allow view-only screen sharing to the Machines page (off by default; this machine's own choice)",
+    },
+    shareLogins: {
+      type: 'strings',
+      desc: 'GitHub logins that may watch the screen (default: anyone who passes the other guards)',
+    },
+    shareMinutes: { type: 'number', default: 10, desc: 'a screen share ends after this many minutes' },
     relay: { type: 'string', desc: 'host:port of a relay to dial out to' },
     relayOnly: { type: 'boolean', desc: 'do not listen; reached only through the relay' },
     relayKeyVar: { type: 'string', default: 'PLAYBLOCKS_RELAY_KEY' },
@@ -63,6 +72,9 @@ export const machineServe = defineOp({
     tags?: string[];
     grid?: string;
     apps?: string[];
+    screenShare?: boolean;
+    shareLogins?: string[];
+    shareMinutes: number;
     relay?: string;
     relayOnly?: boolean;
     relayKeyVar: string;
@@ -86,6 +98,14 @@ export const machineServe = defineOp({
       ...(i.tags ? { tags: i.tags } : {}),
       ...(i.grid ? { grid: i.grid } : {}),
       ...(i.apps ? { apps: i.apps } : {}),
+      ...(i.screenShare
+        ? {
+            screenShare: {
+              ...(i.shareLogins ? { logins: i.shareLogins } : {}),
+              maxMs: i.shareMinutes * 60_000,
+            },
+          }
+        : {}),
       ...(i.cert && i.key ? { tls: { cert: i.cert, key: i.key } } : {}),
       ...(i.stateDir ? { stateDir: i.stateDir } : {}),
       ...(i.relay

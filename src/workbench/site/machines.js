@@ -58,6 +58,7 @@
       <td>
         ${pausedNow ? '<button data-op="resume">Resume</button>' : '<button data-op="pause">Pause</button>'}
         ${benchedNow ? '<button data-op="unbench">Put back</button>' : '<button data-op="bench">Bench</button>'}
+        <button data-op="watch" title="View only, when this machine allows it; logged and announced on it; not masked">Watch screen</button>
         <button data-op="remove" title="Remove from the list">−</button>
       </td></tr>`;
   }
@@ -77,6 +78,7 @@
     if (!b) return;
     const name = b.closest('tr').dataset.name;
     const op = b.dataset.op;
+    if (op === 'watch') return watch(name);
     b.disabled = true;
     try {
       if (op === 'remove') await call('machines.remove', { name });
@@ -107,5 +109,37 @@
       say(e.message);
     }
   });
+  // Screen sharing for troubleshooting (Dan, 2026-12-06 21:00, batch 4, G102): view only, one
+  // frame a second, ended by Stop, by closing, or by the machine's time limit.
+  let watching;
+  async function watch(name) {
+    stopWatch();
+    const box = $('#screen');
+    box.hidden = false;
+    $('#screen-name').textContent = name;
+    watching = { name, on: true };
+    const me = watching;
+    while (me.on) {
+      try {
+        const [f] = await call('machines.screen', { machine: name });
+        if (!me.on) break;
+        $('#screen-pic').src = `data:image/png;base64,${f.png}`;
+        $('#screen-at').textContent = new Date(f.at).toLocaleTimeString();
+      } catch (e) {
+        say(e.message);
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
+  function stopWatch() {
+    if (!watching) return;
+    watching.on = false;
+    call('machines.screen', { machine: watching.name, stop: true }).catch(() => undefined);
+    watching = undefined;
+    $('#screen').hidden = true;
+  }
+  $('#screen-stop').addEventListener('click', stopWatch);
+  addEventListener('pagehide', stopWatch);
   load();
 })();
