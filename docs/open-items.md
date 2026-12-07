@@ -16,6 +16,7 @@ Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so e
 Held for Group 1, waiting for "lock":
 
 - **Item 44, a neural "similar failures" finder:** dropped (Dan, 02:04): nothing neural; the consumer project's agent and the locked search tools cover grouping failures that mean the same thing; revisit only if real failure volumes call for it.
+- **CS 44, agent device modes:** confirmed as built (Dan, 02:05): desktop, tablet (iPad gen 7), phone (Pixel 7) or any Playwright device name, by reopening the page in a new context; `variants --try` for agents exploring, not for saved tests.
 
 ### Group 2. Failure capture, messages and records (confirmations)
 
