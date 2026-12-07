@@ -16,6 +16,7 @@ Held for Group 1, waiting for "lock":
 
 - **CS 37, three diagnosis depths** (live, copy, quiet): confirmed as built (Dan, 02:13).
 - **CS 38, "verify" through the shared soft path:** confirmed as built (Dan, 02:13).
+- **CS 41, the failure viewer page** (screenshot with outlines around what PlayBlocks saw, secrets masked; on failures by default): confirmed as built (Dan, 02:15).
 
 ### Group 2. Seeing the page: visibility, reveal and speed on big pages
 
