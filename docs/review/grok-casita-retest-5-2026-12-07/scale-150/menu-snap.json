@@ -1,0 +1,129 @@
+{
+  "meta": {
+    "title": "*Scale - Notepad",
+    "app": "notepad.exe",
+    "capturedAt": "2026-12-07T09:13:22.460Z",
+    "dpi": 144,
+    "dpiAware": "system"
+  },
+  "frame": {
+    "scroll": {
+      "x": 0,
+      "y": 0
+    },
+    "origin": {
+      "x": -1803,
+      "y": 3
+    },
+    "scale": 1,
+    "screen": {
+      "x": -1920,
+      "y": 3,
+      "w": 1920,
+      "h": 1008
+    },
+    "treeAt": 1796634802402
+  },
+  "viewport": {
+    "width": 1803,
+    "height": 1008
+  },
+  "nodes": [
+    {
+      "ref": "n4",
+      "role": "menu",
+      "name": "",
+      "box": {
+        "x": 15,
+        "y": 110,
+        "w": 349,
+        "h": 667
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n5",
+      "role": "menuitem",
+      "name": "New tab",
+      "box": {
+        "x": 23,
+        "y": 118,
+        "w": 333,
+        "h": 44
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n6",
+      "role": "text",
+      "name": "New tab",
+      "box": {
+        "x": 40,
+        "y": 126,
+        "w": 208,
+        "h": 28
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n11",
+      "role": "menuitem",
+      "name": "Open",
+      "box": {
+        "x": 23,
+        "y": 268,
+        "w": 333,
+        "h": 43
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n12",
+      "role": "text",
+      "name": "Open",
+      "box": {
+        "x": 40,
+        "y": 276,
+        "w": 208,
+        "h": 28
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n15",
+      "role": "menuitem",
+      "name": "Save",
+      "box": {
+        "x": 23,
+        "y": 365,
+        "w": 333,
+        "h": 44
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n16",
+      "role": "text",
+      "name": "Save",
+      "box": {
+        "x": 40,
+        "y": 373,
+        "w": 212,
+        "h": 28
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n43",
+      "role": "menuitem",
+      "name": "File",
+      "box": {
+        "x": 15,
+        "y": 62,
+        "w": 62,
+        "h": 48
+      },
+      "level": "visible"
+    }
+  ]
+}

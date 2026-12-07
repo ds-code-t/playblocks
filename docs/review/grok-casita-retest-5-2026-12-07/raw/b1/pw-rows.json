@@ -1,0 +1,21 @@
+{
+  "port": 59624,
+  "count": "79, Playwright 1.65.2",
+  "rows": [
+    {
+      "path": "use.screenshot",
+      "help": "Whether to automatically capture a screenshot after each test.",
+      "from": "Playwright's default"
+    },
+    {
+      "path": "use.trace",
+      "help": "Whether to record trace for each test.",
+      "from": "Playwright's default"
+    },
+    {
+      "path": "use.video",
+      "help": "Whether to record video for each test.",
+      "from": "Playwright's default"
+    }
+  ]
+}

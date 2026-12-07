@@ -1,0 +1,1 @@
+{"ok":true,"op":"records.list","ms":2,"items":[{"id":"20261206-233403-2742/click-then-a-missing-button-23e9a985-r0","title":"click then a missing button","file":"tests/fail-shot.spec.ts:3","status":"failed","ok":false,"ms":3410,"retry":0,"at":"2026-12-07T06:34:04.689Z","entities":0,"errors":1}]}

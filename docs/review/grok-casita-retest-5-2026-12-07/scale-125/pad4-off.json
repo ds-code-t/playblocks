@@ -1,0 +1,411 @@
+{
+  "png": {
+    "width": 1503,
+    "height": 840,
+    "bytes": 33849
+  },
+  "rows": [
+    {
+      "ref": "n13",
+      "role": "menuitem",
+      "name": "File",
+      "box": {
+        "x": 13,
+        "y": 52,
+        "w": 52,
+        "h": 40
+      },
+      "pad": 4,
+      "dark80": {
+        "n": 55,
+        "inside": 55,
+        "limit": 80,
+        "bounds": {
+          "x": 27,
+          "y": 67,
+          "w": 23,
+          "h": 13
+        },
+        "pastLeft": -14,
+        "pastTop": -15,
+        "pastRight": -15,
+        "pastBottom": -12
+      },
+      "dark140": {
+        "n": 94,
+        "inside": 94,
+        "limit": 140,
+        "bounds": {
+          "x": 27,
+          "y": 67,
+          "w": 24,
+          "h": 13
+        },
+        "pastLeft": -14,
+        "pastTop": -15,
+        "pastRight": -14,
+        "pastBottom": -12
+      }
+    },
+    {
+      "ref": "n14",
+      "role": "menuitem",
+      "name": "Edit",
+      "box": {
+        "x": 75,
+        "y": 52,
+        "w": 55,
+        "h": 40
+      },
+      "pad": 4,
+      "dark80": {
+        "n": 79,
+        "inside": 79,
+        "limit": 80,
+        "bounds": {
+          "x": 90,
+          "y": 67,
+          "w": 27,
+          "h": 13
+        },
+        "pastLeft": -15,
+        "pastTop": -15,
+        "pastRight": -13,
+        "pastBottom": -12
+      },
+      "dark140": {
+        "n": 95,
+        "inside": 95,
+        "limit": 140,
+        "bounds": {
+          "x": 90,
+          "y": 67,
+          "w": 27,
+          "h": 13
+        },
+        "pastLeft": -15,
+        "pastTop": -15,
+        "pastRight": -13,
+        "pastBottom": -12
+      }
+    },
+    {
+      "ref": "n15",
+      "role": "menuitem",
+      "name": "View",
+      "box": {
+        "x": 140,
+        "y": 52,
+        "w": 62,
+        "h": 40
+      },
+      "pad": 4,
+      "dark80": {
+        "n": 81,
+        "inside": 81,
+        "limit": 80,
+        "bounds": {
+          "x": 153,
+          "y": 67,
+          "w": 36,
+          "h": 13
+        },
+        "pastLeft": -13,
+        "pastTop": -15,
+        "pastRight": -13,
+        "pastBottom": -12
+      },
+      "dark140": {
+        "n": 133,
+        "inside": 133,
+        "limit": 140,
+        "bounds": {
+          "x": 152,
+          "y": 67,
+          "w": 37,
+          "h": 13
+        },
+        "pastLeft": -12,
+        "pastTop": -15,
+        "pastRight": -13,
+        "pastBottom": -12
+      }
+    },
+    {
+      "ref": "n7",
+      "role": "tab",
+      "name": "Scale. Modified.",
+      "box": {
+        "x": 63,
+        "y": 12,
+        "w": 307,
+        "h": 40
+      },
+      "pad": 6,
+      "dark80": {
+        "n": 92,
+        "inside": 92,
+        "limit": 80,
+        "bounds": {
+          "x": 80,
+          "y": 27,
+          "w": 33,
+          "h": 11
+        },
+        "pastLeft": -17,
+        "pastTop": -15,
+        "pastRight": -257,
+        "pastBottom": -14
+      },
+      "dark140": {
+        "n": 161,
+        "inside": 161,
+        "limit": 140,
+        "bounds": {
+          "x": 80,
+          "y": 27,
+          "w": 263,
+          "h": 11
+        },
+        "pastLeft": -17,
+        "pastTop": -15,
+        "pastRight": -27,
+        "pastBottom": -14
+      }
+    },
+    {
+      "ref": "n2",
+      "role": "textbox",
+      "name": "Text editor",
+      "box": {
+        "x": 8,
+        "y": 93,
+        "w": 1487,
+        "h": 699
+      },
+      "pad": 6,
+      "dark80": {
+        "n": 115,
+        "inside": 115,
+        "limit": 80,
+        "bounds": {
+          "x": 29,
+          "y": 117,
+          "w": 48,
+          "h": 13
+        },
+        "pastLeft": -21,
+        "pastTop": -24,
+        "pastRight": -1418,
+        "pastBottom": -662
+      },
+      "dark140": {
+        "n": 153,
+        "inside": 153,
+        "limit": 140,
+        "bounds": {
+          "x": 29,
+          "y": 117,
+          "w": 48,
+          "h": 13
+        },
+        "pastLeft": -21,
+        "pastTop": -24,
+        "pastRight": -1418,
+        "pastBottom": -662
+      }
+    },
+    {
+      "ref": "n33",
+      "role": "text",
+      "name": "Line 1, Column 6",
+      "box": {
+        "x": 28,
+        "y": 802,
+        "w": 76,
+        "h": 20
+      },
+      "pad": 4,
+      "dark80": {
+        "n": 0,
+        "inside": 0,
+        "limit": 80
+      },
+      "dark140": {
+        "n": 115,
+        "inside": 115,
+        "limit": 140,
+        "bounds": {
+          "x": 38,
+          "y": 807,
+          "w": 65,
+          "h": 11
+        },
+        "pastLeft": -10,
+        "pastTop": -5,
+        "pastRight": -1,
+        "pastBottom": -4
+      }
+    },
+    {
+      "ref": "n34",
+      "role": "text",
+      "name": "5 characters",
+      "box": {
+        "x": 139,
+        "y": 802,
+        "w": 82,
+        "h": 20
+      },
+      "pad": 4,
+      "dark80": {
+        "n": 0,
+        "inside": 0,
+        "limit": 80
+      },
+      "dark140": {
+        "n": 171,
+        "inside": 171,
+        "limit": 140,
+        "bounds": {
+          "x": 141,
+          "y": 807,
+          "w": 79,
+          "h": 11
+        },
+        "pastLeft": -2,
+        "pastTop": -5,
+        "pastRight": -1,
+        "pastBottom": -4
+      }
+    },
+    {
+      "ref": "n35",
+      "role": "text",
+      "name": "Plain text",
+      "box": {
+        "x": 392,
+        "y": 792,
+        "w": 78,
+        "h": 40
+      },
+      "pad": 4,
+      "dark80": {
+        "n": 0,
+        "inside": 0,
+        "limit": 80
+      },
+      "dark140": {
+        "n": 143,
+        "inside": 143,
+        "limit": 140,
+        "bounds": {
+          "x": 401,
+          "y": 807,
+          "w": 60,
+          "h": 11
+        },
+        "pastLeft": -9,
+        "pastTop": -15,
+        "pastRight": -9,
+        "pastBottom": -14
+      }
+    },
+    {
+      "ref": "n36",
+      "role": "text",
+      "name": "Zoom",
+      "box": {
+        "x": 1032,
+        "y": 802,
+        "w": 39,
+        "h": 20
+      },
+      "pad": 4,
+      "dark80": {
+        "n": 0,
+        "inside": 0,
+        "limit": 80
+      },
+      "dark140": {
+        "n": 85,
+        "inside": 85,
+        "limit": 140,
+        "bounds": {
+          "x": 1037,
+          "y": 807,
+          "w": 33,
+          "h": 11
+        },
+        "pastLeft": -5,
+        "pastTop": -5,
+        "pastRight": -1,
+        "pastBottom": -4
+      }
+    },
+    {
+      "ref": "n37",
+      "role": "text",
+      "name": "Windows (CRLF)",
+      "box": {
+        "x": 1117,
+        "y": 802,
+        "w": 114,
+        "h": 20
+      },
+      "pad": 4,
+      "dark80": {
+        "n": 0,
+        "inside": 0,
+        "limit": 80
+      },
+      "dark140": {
+        "n": 236,
+        "inside": 236,
+        "limit": 140,
+        "bounds": {
+          "x": 1122,
+          "y": 807,
+          "w": 107,
+          "h": 13
+        },
+        "pastLeft": -5,
+        "pastTop": -5,
+        "pastRight": -2,
+        "pastBottom": -2
+      }
+    },
+    {
+      "ref": "n38",
+      "role": "text",
+      "name": "UTF-8",
+      "box": {
+        "x": 1327,
+        "y": 802,
+        "w": 45,
+        "h": 20
+      },
+      "pad": 4,
+      "dark80": {
+        "n": 0,
+        "inside": 0,
+        "limit": 80
+      },
+      "dark140": {
+        "n": 88,
+        "inside": 88,
+        "limit": 140,
+        "bounds": {
+          "x": 1332,
+          "y": 807,
+          "w": 38,
+          "h": 11
+        },
+        "pastLeft": -5,
+        "pastTop": -5,
+        "pastRight": -2,
+        "pastBottom": -4
+      }
+    }
+  ]
+}

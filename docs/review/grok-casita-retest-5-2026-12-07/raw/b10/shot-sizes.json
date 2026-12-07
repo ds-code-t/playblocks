@@ -1,0 +1,47 @@
+[
+  {
+    "launch": "20261207-004642-5a00",
+    "file": "82158c5baaee.png",
+    "w": 1280,
+    "h": 720,
+    "bytes": 7751,
+    "sha256": "82158c5baaeeb72c600181a7055bdeddb32de6332f7bf25ae92454813b76d163",
+    "deleted": false
+  },
+  {
+    "launch": "20261207-004645-c4d6",
+    "file": "75f1b5b467b1.png",
+    "w": 1280,
+    "h": 720,
+    "bytes": 8316,
+    "sha256": "75f1b5b467b11d70f186706315066dc1d8e99bebb25799ffff4a2743a1f2069c",
+    "deleted": false
+  },
+  {
+    "launch": "20261207-004649-82f9",
+    "file": "9368d9c998ec.png",
+    "w": 1280,
+    "h": 720,
+    "bytes": 8083,
+    "sha256": "9368d9c998ec8252a610ef6c4c227d8f6255edabe5e2cde9bcbbd795862153b4",
+    "deleted": false
+  },
+  {
+    "launch": "20261207-004653-fc52",
+    "file": "9368d9c998ec.png",
+    "w": 1280,
+    "h": 720,
+    "bytes": 8083,
+    "sha256": "9368d9c998ec8252a610ef6c4c227d8f6255edabe5e2cde9bcbbd795862153b4",
+    "deleted": false
+  },
+  {
+    "launch": "20261207-004657-5493",
+    "file": "75f1b5b467b1.png",
+    "w": 1280,
+    "h": 720,
+    "bytes": 8316,
+    "sha256": "75f1b5b467b11d70f186706315066dc1d8e99bebb25799ffff4a2743a1f2069c",
+    "deleted": false
+  }
+]

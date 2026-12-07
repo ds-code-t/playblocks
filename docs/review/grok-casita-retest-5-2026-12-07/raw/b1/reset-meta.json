@@ -1,0 +1,16 @@
+{
+  "pid": 17400,
+  "exit": 0,
+  "signal": null,
+  "start": "2026-12-06 23:34:27.045",
+  "end": "2026-12-06 23:34:27.581",
+  "ms": 536,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "pwconfig",
+    "reset",
+    "use.trace"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\b1"
+}

@@ -1,0 +1,15 @@
+{
+  "pid": 46372,
+  "exit": 0,
+  "signal": null,
+  "start": "2026-12-06 23:27:27.798",
+  "end": "2026-12-06 23:27:50.245",
+  "ms": 22447,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "test",
+    "tests/big-page.spec.ts"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\fail"
+}

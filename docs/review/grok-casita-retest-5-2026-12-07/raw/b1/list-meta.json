@@ -1,0 +1,15 @@
+{
+  "pid": 74820,
+  "exit": 0,
+  "signal": null,
+  "start": "2026-12-06 23:34:32.277",
+  "end": "2026-12-06 23:34:32.814",
+  "ms": 537,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "records",
+    "list"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\b1"
+}

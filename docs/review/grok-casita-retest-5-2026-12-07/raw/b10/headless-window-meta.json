@@ -1,0 +1,14 @@
+{
+  "name": "headless-window",
+  "pid": 47076,
+  "exit": 0,
+  "start": "2026-12-07 00:46:56.134",
+  "end": "2026-12-07 00:46:59.496",
+  "ms": 3362,
+  "args": [
+    "test",
+    "tests/reach.spec.ts",
+    "--grep",
+    "reach window"
+  ]
+}

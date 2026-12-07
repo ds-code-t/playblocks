@@ -1,0 +1,6 @@
+[
+  "{\"at\":\"2026-12-07T07:29:20.735Z\",\"type\":\"cmd\",\"login\":\"loopback:<user>\",\"run\":\"20261207-002915-a9c1\",\"ip\":\"127.0.0.1\",\"op\":\"desktop.call\",\"args\":{\"fn\":\"type\",\"args\":[\"<5 characters>\",{\"slow\":0}]}}",
+  "{\"at\":\"2026-12-07T07:30:35.539Z\",\"type\":\"cmd\",\"login\":\"loopback:<user>\",\"run\":\"20261207-003027-aad8\",\"ip\":\"127.0.0.1\",\"op\":\"desktop.call\",\"args\":{\"fn\":\"keys\",\"args\":[\"Control+A\"]}}",
+  "{\"at\":\"2026-12-07T07:30:36.189Z\",\"type\":\"cmd\",\"login\":\"loopback:<user>\",\"run\":\"20261207-003027-aad8\",\"ip\":\"127.0.0.1\",\"op\":\"desktop.call\",\"args\":{\"fn\":\"click\",\"args\":[-1189,488,null]}}",
+  "{\"at\":\"2026-12-07T07:30:36.190Z\",\"type\":\"cmd.error\",\"login\":\"loopback:<user>\",\"op\":\"desktop.call\",\"msg\":\"Cannot read properties of null (reading 'button')\"}"
+]

@@ -1,0 +1,19 @@
+{
+  "name": "trial-start",
+  "pid": 7848,
+  "exit": 0,
+  "start": "2026-12-07 00:48:34.494",
+  "end": "2026-12-07 00:48:35.027",
+  "ms": 533,
+  "args": [
+    "trial",
+    "start",
+    "--agent",
+    "grok",
+    "--script",
+    "efficiency",
+    "--variant",
+    "plain"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\b11\\proj"
+}

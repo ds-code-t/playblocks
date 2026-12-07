@@ -1,0 +1,19 @@
+{
+  "pid": 18872,
+  "exit": 0,
+  "signal": null,
+  "start": "2026-12-07 02:19:58.788",
+  "end": "2026-12-07 02:20:00.087",
+  "ms": 1299,
+  "cwd": "C:\\pb\\gcc\\scratch5\\aware",
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "session",
+    "start",
+    "--app",
+    "notepad.exe"
+  ],
+  "dpiAwareEnv": "",
+  "tzOffsetMin": 420
+}

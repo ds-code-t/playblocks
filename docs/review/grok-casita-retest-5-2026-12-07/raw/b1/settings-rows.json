@@ -1,0 +1,99 @@
+{
+  "port": 59455,
+  "steps": [
+    "page loaded",
+    "settings open"
+  ],
+  "groupsBefore": [
+    {
+      "group": "Joiners and pauses",
+      "open": false
+    },
+    {
+      "group": "Intrusiveness and diagnosis",
+      "open": false
+    },
+    {
+      "group": "Reveal",
+      "open": false
+    },
+    {
+      "group": "Visibility cut-offs",
+      "open": false
+    },
+    {
+      "group": "Network and certificates",
+      "open": false
+    },
+    {
+      "group": "Health checks",
+      "open": false
+    },
+    {
+      "group": "Remote machines",
+      "open": false
+    },
+    {
+      "group": "Logs and pictures",
+      "open": false
+    },
+    {
+      "group": "Masking and values",
+      "open": false
+    },
+    {
+      "group": "Results",
+      "open": false
+    },
+    {
+      "group": "Advanced",
+      "open": false
+    }
+  ],
+  "rowCount": 69,
+  "missingBeside": [],
+  "visual": [
+    {
+      "label": "?lit$287482578$",
+      "name": "visual.keepPictures",
+      "help": "Screenshots compared step by step: each step shows the share of the screen that changed against the step before. { bigChange: unset (a share at or above this is also labelled big; off by default), noiseCells: 0 (changed groups of at most this many touching cells dropped as noise; off by default), cellBrightness: 24 and cellColour: 36 (how different a cell must be to count as changed), keepPictures: true and score: true (the two switches: keep the step pictures; score them. Pictures off, scoring on: each picture is scored where it was taken, then dropped), ignore: [[x, y, w, h]] (areas never compared) }. Areas that change by themselves are learned and reported.",
+      "beside": true
+    },
+    {
+      "label": "?lit$287482578$",
+      "name": "visual.score",
+      "help": "Screenshots compared step by step: each step shows the share of the screen that changed against the step before. { bigChange: unset (a share at or above this is also labelled big; off by default), noiseCells: 0 (changed groups of at most this many touching cells dropped as noise; off by default), cellBrightness: 24 and cellColour: 36 (how different a cell must be to count as changed), keepPictures: true and score: true (the two switches: keep the step pictures; score them. Pictures off, scoring on: each picture is scored where it was taken, then dropped), ignore: [[x, y, w, h]] (areas never compared) }. Areas that change by themselves are learned and reported.",
+      "beside": true
+    },
+    {
+      "label": "?lit$287482578$",
+      "name": "visual.noiseCells",
+      "help": "Screenshots compared step by step: each step shows the share of the screen that changed against the step before. { bigChange: unset (a share at or above this is also labelled big; off by default), noiseCells: 0 (changed groups of at most this many touching cells dropped as noise; off by default), cellBrightness: 24 and cellColour: 36 (how different a cell must be to count as changed), keepPictures: true and score: true (the two switches: keep the step pictures; score them. Pictures off, scoring on: each picture is scored where it was taken, then dropped), ignore: [[x, y, w, h]] (areas never compared) }. Areas that change by themselves are learned and reported.",
+      "beside": true
+    },
+    {
+      "label": "?lit$287482578$",
+      "name": "visual.bigChange",
+      "help": "Screenshots compared step by step: each step shows the share of the screen that changed against the step before. { bigChange: unset (a share at or above this is also labelled big; off by default), noiseCells: 0 (changed groups of at most this many touching cells dropped as noise; off by default), cellBrightness: 24 and cellColour: 36 (how different a cell must be to count as changed), keepPictures: true and score: true (the two switches: keep the step pictures; score them. Pictures off, scoring on: each picture is scored where it was taken, then dropped), ignore: [[x, y, w, h]] (areas never compared) }. Areas that change by themselves are learned and reported.",
+      "beside": true
+    },
+    {
+      "label": "?lit$287482578$",
+      "name": "visual.cellBrightness",
+      "help": "Screenshots compared step by step: each step shows the share of the screen that changed against the step before. { bigChange: unset (a share at or above this is also labelled big; off by default), noiseCells: 0 (changed groups of at most this many touching cells dropped as noise; off by default), cellBrightness: 24 and cellColour: 36 (how different a cell must be to count as changed), keepPictures: true and score: true (the two switches: keep the step pictures; score them. Pictures off, scoring on: each picture is scored where it was taken, then dropped), ignore: [[x, y, w, h]] (areas never compared) }. Areas that change by themselves are learned and reported.",
+      "beside": true
+    },
+    {
+      "label": "?lit$287482578$",
+      "name": "visual.cellColour",
+      "help": "Screenshots compared step by step: each step shows the share of the screen that changed against the step before. { bigChange: unset (a share at or above this is also labelled big; off by default), noiseCells: 0 (changed groups of at most this many touching cells dropped as noise; off by default), cellBrightness: 24 and cellColour: 36 (how different a cell must be to count as changed), keepPictures: true and score: true (the two switches: keep the step pictures; score them. Pictures off, scoring on: each picture is scored where it was taken, then dropped), ignore: [[x, y, w, h]] (areas never compared) }. Areas that change by themselves are learned and reported.",
+      "beside": true
+    }
+  ],
+  "pictureReach": {
+    "label": "?lit$287482578$",
+    "name": "pictureReach",
+    "help": "How much each step picture covers: page (default; what the page shows, works headless), window (the whole browser window, with anything native over it such as a file picker), or screen (every monitor: notifications, other windows, the taskbar). Window and screen are taken from outside with the platform's own helper; a headless run has no desktop and falls back to the page, saying so once.",
+    "beside": true
+  }
+}

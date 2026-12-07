@@ -1,0 +1,198 @@
+[
+  {
+    "rec": "completecopy-failure-1a6827da-r0",
+    "title": "completeCopy failure",
+    "status": "timedOut",
+    "ms": 60272,
+    "attachments": [
+      "frozen: click the \"Missing\" Button",
+      "diagnosis: complete copy",
+      "diagnosis: composite",
+      "diagnosis: viewer",
+      "needs investigation",
+      "watch.ndjson",
+      "diagnosis.md",
+      "error-context"
+    ],
+    "copy": [],
+    "frozen": [
+      "frozen: click the \"Missing\" Button"
+    ],
+    "diagnosis": [
+      "diagnosis: complete copy",
+      "diagnosis: composite",
+      "diagnosis: viewer",
+      "diagnosis.md"
+    ],
+    "pages": null,
+    "steps": [
+      {
+        "title": "click the \"Missing\" Button",
+        "ms": 60008,
+        "ok": false
+      }
+    ],
+    "errors": [
+      "Test timeout of 60000ms exceeded.",
+      "Error: locator.click: Test timeout of 60000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: /^\\s*Missing\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Missing\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Missing\",\"exact\":true,\"letters\":"
+    ],
+    "log": [
+      {
+        "k": "test",
+        "t": 0,
+        "ok": false,
+        "msg": "completeCopy failure"
+      },
+      {
+        "k": "step",
+        "t": 406,
+        "ok": false,
+        "msg": "click the \"Missing\" Button"
+      },
+      {
+        "k": "pw",
+        "t": 1490,
+        "ok": false,
+        "msg": "Click (../../r5/repo/dist/steps/run.js:4035)"
+      },
+      {
+        "k": "phrase",
+        "t": 60411,
+        "ok": false,
+        "msg": "click the \"Missing\" Button"
+      },
+      {
+        "k": "error",
+        "t": 60272,
+        "msg": "Test timeout of 60000ms exceeded."
+      },
+      {
+        "k": "error",
+        "t": 60272,
+        "msg": "Error: locator.click: Test timeout of 60000ms exceeded."
+      }
+    ]
+  },
+  {
+    "rec": "completecopy-never-1a6827da-r0",
+    "title": "completeCopy never",
+    "status": "timedOut",
+    "ms": 60260,
+    "attachments": [
+      "frozen: click the \"Missing\" Button",
+      "diagnosis: complete copy",
+      "diagnosis: composite",
+      "diagnosis: viewer",
+      "needs investigation",
+      "watch.ndjson",
+      "diagnosis.md",
+      "error-context"
+    ],
+    "copy": [],
+    "frozen": [
+      "frozen: click the \"Missing\" Button"
+    ],
+    "diagnosis": [
+      "diagnosis: complete copy",
+      "diagnosis: composite",
+      "diagnosis: viewer",
+      "diagnosis.md"
+    ],
+    "pages": null,
+    "steps": [
+      {
+        "title": "click the \"Missing\" Button",
+        "ms": 60153,
+        "ok": false
+      }
+    ],
+    "errors": [
+      "Test timeout of 60000ms exceeded.",
+      "Error: locator.click: Test timeout of 60000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: /^\\s*Missing\\s*$/u, includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Missing\",\"exact\":false,\"letters\":false,\"cs\":true},\"self\":true}').or(getByRole('button', { includeHidden: false }).locator('pb={\"op\":\"operand\",\"o\":{\"k\":\"shown\",\"v\":\"Missing\",\"exact\":true,\"letters\":"
+    ],
+    "log": [
+      {
+        "k": "test",
+        "t": 0,
+        "ok": false,
+        "msg": "completeCopy never"
+      },
+      {
+        "k": "step",
+        "t": 103,
+        "ok": false,
+        "msg": "click the \"Missing\" Button"
+      },
+      {
+        "k": "pw",
+        "t": 1180,
+        "ok": false,
+        "msg": "Click (../../r5/repo/dist/steps/run.js:4035)"
+      },
+      {
+        "k": "phrase",
+        "t": 60252,
+        "ok": false,
+        "msg": "click the \"Missing\" Button"
+      },
+      {
+        "k": "error",
+        "t": 60260,
+        "msg": "Test timeout of 60000ms exceeded."
+      },
+      {
+        "k": "error",
+        "t": 60260,
+        "msg": "Error: locator.click: Test timeout of 60000ms exceeded."
+      }
+    ]
+  },
+  {
+    "rec": "completecopy-steps-1a6827da-r0",
+    "title": "completeCopy steps",
+    "status": "passed",
+    "ms": 481,
+    "attachments": [
+      "frozen: click the \"Go\" Button",
+      "copy: click the \"Go\" Button",
+      "after: click the \"Go\" Button",
+      "watch.ndjson"
+    ],
+    "copy": [
+      "copy: click the \"Go\" Button"
+    ],
+    "frozen": [
+      "frozen: click the \"Go\" Button"
+    ],
+    "diagnosis": [
+      "copy: click the \"Go\" Button"
+    ],
+    "pages": [
+      {
+        "t": 571,
+        "st": 1,
+        "file": "attachments/0-frozen-click-the-go-button.gz"
+      }
+    ],
+    "steps": [
+      {
+        "title": "click the \"Go\" Button",
+        "ms": 167,
+        "ok": true
+      }
+    ],
+    "errors": [],
+    "log": [
+      {
+        "k": "shot",
+        "t": 568,
+        "msg": "after: click the \"Go\" Button"
+      },
+      {
+        "k": "phrase",
+        "t": 571,
+        "msg": "click the \"Go\" Button"
+      }
+    ]
+  }
+]

@@ -1,0 +1,266 @@
+[
+  {
+    "at": "2026-12-07T07:28:14.618Z",
+    "type": "server.start",
+    "name": "loop-vdi",
+    "port": 4471,
+    "relay": null,
+    "playblocks": "0.0.0"
+  },
+  {
+    "at": "2026-12-07T07:28:51.996Z",
+    "type": "session.start",
+    "session": "ec43cdb2-0f0a-410d-a554-66d709873a20",
+    "login": "loopback:<user>",
+    "ip": "127.0.0.1",
+    "run": "20261207-002850-fa82",
+    "user": "<user>",
+    "initiator": "<host>"
+  },
+  {
+    "at": "2026-12-07T07:28:52.687Z",
+    "type": "cmd",
+    "login": "loopback:<user>",
+    "run": "20261207-002850-fa82",
+    "ip": "127.0.0.1",
+    "op": "queue.enter",
+    "args": {
+      "kind": "slot",
+      "test": "browser on the machine",
+      "priority": 0
+    }
+  },
+  {
+    "at": "2026-12-07T07:28:52.688Z",
+    "type": "queue.enter",
+    "ticket": "c3dc64b0-e90a-44e9-99fe-4d439edb4553",
+    "kind": "slot",
+    "run": "20261207-002850-fa82",
+    "user": "<user>",
+    "priority": 0
+  },
+  {
+    "at": "2026-12-07T07:28:52.992Z",
+    "type": "cmd",
+    "login": "loopback:<user>",
+    "run": "20261207-002850-fa82",
+    "ip": "127.0.0.1",
+    "op": "queue.enter",
+    "args": {
+      "kind": "slot",
+      "test": "notepad on the machine",
+      "priority": 0
+    }
+  },
+  {
+    "at": "2026-12-07T07:28:52.992Z",
+    "type": "queue.enter",
+    "ticket": "12c0f3d5-da5f-4586-bf26-0e242089b9f4",
+    "kind": "slot",
+    "run": "20261207-002850-fa82",
+    "user": "<user>",
+    "priority": 0
+  },
+  {
+    "at": "2026-12-07T07:28:52.998Z",
+    "type": "cmd",
+    "login": "loopback:<user>",
+    "run": "20261207-002850-fa82",
+    "ip": "127.0.0.1",
+    "op": "queue.enter",
+    "args": {
+      "kind": "desktop",
+      "test": "notepad on the machine",
+      "priority": 0,
+      "expiresMs": 3600000
+    }
+  },
+  {
+    "at": "2026-12-07T07:28:52.998Z",
+    "type": "queue.enter",
+    "ticket": "ff20d185-8e4c-4244-9cd7-13f57cc32b0a",
+    "kind": "desktop",
+    "run": "20261207-002850-fa82",
+    "user": "<user>",
+    "priority": 0
+  },
+  {
+    "at": "2026-12-07T07:28:53.028Z",
+    "type": "cmd",
+    "login": "loopback:<user>",
+    "run": "20261207-002850-fa82",
+    "ip": "127.0.0.1",
+    "op": "desktop.attach",
+    "args": {
+      "target": {
+        "app": "notepad.exe"
+      },
+      "env": {},
+      "graft": true
+    }
+  },
+  {
+    "at": "2026-12-07T07:29:16.512Z",
+    "type": "session.start",
+    "session": "17f29811-33b1-422b-bbc3-22f5770a05e1",
+    "login": "loopback:<user>",
+    "ip": "127.0.0.1",
+    "run": "20261207-002915-a9c1",
+    "user": "<user>",
+    "initiator": "<host>"
+  },
+  {
+    "at": "2026-12-07T07:29:16.837Z",
+    "type": "cmd",
+    "login": "loopback:<user>",
+    "run": "20261207-002915-a9c1",
+    "ip": "127.0.0.1",
+    "op": "queue.enter",
+    "args": {
+      "kind": "slot",
+      "test": "notepad on the machine",
+      "priority": 0
+    }
+  },
+  {
+    "at": "2026-12-07T07:29:16.837Z",
+    "type": "queue.enter",
+    "ticket": "6c8a1242-83ce-4353-ba8c-923beb2f8605",
+    "kind": "slot",
+    "run": "20261207-002915-a9c1",
+    "user": "<user>",
+    "priority": 0
+  },
+  {
+    "at": "2026-12-07T07:29:16.846Z",
+    "type": "cmd",
+    "login": "loopback:<user>",
+    "run": "20261207-002915-a9c1",
+    "ip": "127.0.0.1",
+    "op": "queue.enter",
+    "args": {
+      "kind": "desktop",
+      "test": "notepad on the machine",
+      "priority": 0,
+      "expiresMs": 3600000
+    }
+  },
+  {
+    "at": "2026-12-07T07:29:16.846Z",
+    "type": "queue.enter",
+    "ticket": "635a05a4-cd3c-472a-a289-4b449f778ba5",
+    "kind": "desktop",
+    "run": "20261207-002915-a9c1",
+    "user": "<user>",
+    "priority": 0
+  },
+  {
+    "at": "2026-12-07T07:29:16.920Z",
+    "type": "cmd",
+    "login": "loopback:<user>",
+    "run": "20261207-002915-a9c1",
+    "ip": "127.0.0.1",
+    "op": "desktop.attach",
+    "args": {
+      "target": {
+        "app": "notepad.exe"
+      },
+      "env": {},
+      "graft": true
+    }
+  },
+  {
+    "at": "2026-12-07T07:29:20.735Z",
+    "type": "cmd",
+    "login": "loopback:<user>",
+    "run": "20261207-002915-a9c1",
+    "ip": "127.0.0.1",
+    "op": "desktop.call",
+    "args": {
+      "fn": "type",
+      "args": [
+        "<5 characters>",
+        {
+          "slow": 0
+        }
+      ]
+    }
+  },
+  {
+    "at": "2026-12-07T07:30:28.828Z",
+    "type": "session.start",
+    "session": "ad870dbe-c55b-4216-87b3-c5f8fee57aab",
+    "login": "loopback:<user>",
+    "ip": "127.0.0.1",
+    "run": "20261207-003027-aad8",
+    "user": "<user>",
+    "initiator": "<host>"
+  },
+  {
+    "at": "2026-12-07T07:30:29.142Z",
+    "type": "cmd",
+    "login": "loopback:<user>",
+    "run": "20261207-003027-aad8",
+    "ip": "127.0.0.1",
+    "op": "queue.enter",
+    "args": {
+      "kind": "slot",
+      "test": "notepad on the machine",
+      "priority": 0
+    }
+  },
+  {
+    "at": "2026-12-07T07:30:29.142Z",
+    "type": "queue.enter",
+    "ticket": "9670bd7a-aa06-4648-a98b-3fc6eb073ce0",
+    "kind": "slot",
+    "run": "20261207-003027-aad8",
+    "user": "<user>",
+    "priority": 0
+  },
+  {
+    "at": "2026-12-07T07:30:29.149Z",
+    "type": "cmd",
+    "login": "loopback:<user>",
+    "run": "20261207-003027-aad8",
+    "ip": "127.0.0.1",
+    "op": "queue.enter",
+    "args": {
+      "kind": "desktop",
+      "test": "notepad on the machine",
+      "priority": 0,
+      "expiresMs": 3600000
+    }
+  },
+  {
+    "at": "2026-12-07T07:30:29.149Z",
+    "type": "queue.enter",
+    "ticket": "b07b191f-66ea-4049-ad69-f70424380b8e",
+    "kind": "desktop",
+    "run": "20261207-003027-aad8",
+    "user": "<user>",
+    "priority": 0
+  },
+  {
+    "at": "2026-12-07T07:30:29.224Z",
+    "type": "cmd",
+    "login": "loopback:<user>",
+    "run": "20261207-003027-aad8",
+    "ip": "127.0.0.1",
+    "op": "desktop.attach",
+    "args": {
+      "target": {
+        "app": "notepad.exe"
+      },
+      "env": {},
+      "graft": true
+    }
+  },
+  {
+    "at": "2026-12-07T07:30:36.190Z",
+    "type": "cmd.error",
+    "login": "loopback:<user>",
+    "op": "desktop.call",
+    "msg": "Cannot read properties of null (reading 'button')"
+  }
+]

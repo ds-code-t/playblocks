@@ -1,0 +1,120 @@
+[
+  {
+    "files": [
+      "tests/masked.spec.ts",
+      "tests/notepad-timeline.spec.ts",
+      "tests/timeline.spec.ts"
+    ]
+  },
+  {
+    "openFlip": {
+      "ok": true,
+      "titles": [
+        "timeline of a page"
+      ],
+      "opened": "timeline of a page"
+    }
+  },
+  {
+    "frame1": "frame 1 of 3 · 0.9 s · step 0: ?",
+    "layers1": 4,
+    "marks1": [
+      "0.93 s · down at 129,152",
+      "0.94 s · focus input \"Name\" #name",
+      "0.94 s · up at 129,152",
+      "0.94 s · click input \"Name\" #name at 128,151",
+      "1.35 s · appeared: dialog dialog \"Confirm\"",
+      "1.36 s · type input \"Name\" #name (3 characters)"
+    ]
+  },
+  {
+    "frame2": "frame 2 of 3 · 1.4 s · step 0: ?",
+    "layers2": 4,
+    "marks2": [
+      "1.81 s · appeared: status status \"Saved\""
+    ]
+  },
+  {
+    "rawLayers": 4,
+    "rawChecked": true
+  },
+  {
+    "layersBack": 4
+  },
+  {
+    "timelineInsert": "Could not find the block of step 0 in the editor",
+    "timelineAfter": [
+      "pb_code",
+      "pb_code",
+      "pb_code",
+      "pb_code",
+      "pb_code",
+      "pb_code",
+      "pb_code",
+      "pb_code",
+      "pb_code",
+      "pb_phrase",
+      "pb_code",
+      "pb_code",
+      "pb_code"
+    ]
+  },
+  {
+    "notepadBefore": [
+      "pb_phrase",
+      "pb_code"
+    ]
+  },
+  {
+    "openFlip": {
+      "ok": true,
+      "titles": [
+        "notepad timeline"
+      ],
+      "opened": "notepad timeline"
+    }
+  },
+  {
+    "npWhere": "frame 1 of 2 · 2.3 s · step 3: click the \"File\" Menu item",
+    "npLayers": 2
+  },
+  {
+    "notepadInsert": "Could not find the block of step 3 in the editor"
+  },
+  {
+    "notepadAfter": [
+      "pb_phrase",
+      "pb_code"
+    ]
+  },
+  {
+    "notepadUndone": [
+      "pb_phrase",
+      "pb_code"
+    ]
+  },
+  {
+    "run": "20261206-235547-857b/timeline-of-a-page-b06e5907-r0",
+    "where": "step ? · 0.9 s · changed 100% · 1 of 3",
+    "masked": {
+      "hidden": true,
+      "text": "masked"
+    },
+    "boxes": 0,
+    "cursor": 1,
+    "press": 3,
+    "rawClass": "raw"
+  },
+  {
+    "run": "20261207-000246-5f91/masked-label-b3e27578-r0",
+    "where": "step 2 · 0.6 s · changed 100% · 1 of 1",
+    "masked": {
+      "hidden": false,
+      "text": "masked"
+    },
+    "boxes": 0,
+    "cursor": 1,
+    "press": 0,
+    "rawClass": "raw"
+  }
+]

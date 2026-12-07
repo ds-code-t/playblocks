@@ -1,0 +1,14 @@
+{
+  "name": "headless-screen",
+  "pid": 21344,
+  "exit": 0,
+  "start": "2026-12-07 00:46:52.569",
+  "end": "2026-12-07 00:46:56.133",
+  "ms": 3564,
+  "args": [
+    "test",
+    "tests/reach.spec.ts",
+    "--grep",
+    "reach screen"
+  ]
+}

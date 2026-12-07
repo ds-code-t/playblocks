@@ -1,0 +1,1 @@
+{"ok":true,"op":"log.cut","ms":5,"items":["r31ed: kept 10 of 13 entries round 2 anchors (errors)","  cut 3: outside the window","r31ed/e4..e13","next: search.narrow r31ed/e4..e13 --q \"<text>\"","~36 tok"]}

@@ -1,0 +1,14 @@
+Extracted from .playblocks/snapshots/s1-1.json before session stop removed the file.
+bytes 12301
+sensitive none
+meta {"title":"Untitled - Notepad","app":"notepad.exe","capturedAt":"2026-12-07T06:23:07.849Z","dpi":96,"dpiAware":"system"}
+frame {"scroll":{"x":0,"y":0},"origin":{"x":-1790,"y":133},"scale":1,"screen":{"x":-1920,"y":3,"w":1920,"h":1032},"treeAt":1796624587699}
+viewport {"width":1202,"height":672}
+n42 menuitem System box=8,8,22,22
+n41 System Menu Bar box=8,8,22,22
+png window.png 1202x672 bytes 23146
+blueCount 162 inside 69
+blueBounds x=24 y=18 w=12 h=14
+box x=8 y=8 w=22 h=22 right=30 bottom=30
+pastRight 6 pastBottom 2 pastLeft -16 pastTop -10
+viewer picture false: "No picture was kept with this snapshot."

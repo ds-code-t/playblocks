@@ -1,0 +1,93 @@
+{
+  "port": 49989,
+  "ok": true,
+  "screen": {
+    "dpr": 1.5,
+    "screenX": -1200,
+    "screenY": 30,
+    "innerWidth": 986,
+    "innerHeight": 606,
+    "outerWidth": 1000,
+    "screen": {
+      "w": 1280,
+      "h": 720,
+      "availW": 1280,
+      "availH": 672
+    }
+  },
+  "blocks": [
+    "pb_code",
+    "pb_test",
+    "pb_phrase",
+    "pb_code"
+  ],
+  "testBlock": {
+    "ok": true,
+    "title": "notepad menu timeline"
+  },
+  "frameCount": 2,
+  "flip": {
+    "where": "frame 2 of 2 · 2.4 s · step 4: hover over the \"Save\" Menu item",
+    "title": "Flipbook: notepad menu timeline",
+    "dialogText": "Flipbook: notepad menu timeline |  | ◀  ▶ frame 2 of 2 · 2.4 s · step 4: hover over the \"Save\" Menu item  Raw |  | 2.39 s · hover at 190,387 |  |  Insert after this step | ",
+    "marks": "2.39 s · hover at 190,387",
+    "raw": false,
+    "natural": {
+      "w": 1803,
+      "h": 1008
+    },
+    "client": {
+      "w": 787,
+      "h": 440
+    },
+    "k": 0.4364947310038824,
+    "dpr": 1.5,
+    "layerCount": 3,
+    "boxCount": 1,
+    "layers": [
+      {
+        "cls": "flip-layer flip-box",
+        "title": "",
+        "styleLeft": "6.54742px",
+        "styleTop": "27.0627px",
+        "styleWidth": "60.6728px",
+        "styleHeight": "43.213px",
+        "relLeft": 6.5416717529296875,
+        "relTop": 27.0625,
+        "w": 60.66666793823242,
+        "h": 43.208335876464844,
+        "centerX": 36.8750057220459,
+        "centerY": 48.66666793823242
+      },
+      {
+        "cls": "flip-layer flip-press",
+        "title": "hover at 190,387",
+        "styleLeft": "82.934px",
+        "styleTop": "168.923px",
+        "styleWidth": "",
+        "styleHeight": "",
+        "relLeft": 71.92707824707031,
+        "relTop": 157.9166717529297,
+        "w": 22,
+        "h": 22,
+        "centerX": 82.92707824707031,
+        "centerY": 168.9166717529297
+      },
+      {
+        "cls": "flip-layer flip-cursor",
+        "title": "the pointer",
+        "styleLeft": "82.934px",
+        "styleTop": "168.923px",
+        "styleWidth": "",
+        "styleHeight": "",
+        "relLeft": 76.92707824707031,
+        "relTop": 162.9166717529297,
+        "w": 12,
+        "h": 12,
+        "centerX": 82.92707824707031,
+        "centerY": 168.9166717529297
+      }
+    ]
+  },
+  "shot": "C:\\pb\\gcc\\r5\\repo\\docs\\review\\grok-casita-retest-5-2026-12-07\\scale-150\\wb-flip.png"
+}

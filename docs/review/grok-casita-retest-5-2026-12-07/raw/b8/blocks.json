@@ -1,0 +1,45 @@
+[
+  {
+    "key": "reportPortal",
+    "name": "ReportPortal",
+    "builtIn": true,
+    "help": "Results to a ReportPortal server through its own Playwright agent: pictures as ordinary attachments and a link back to the run in the dashboard. Its values are the setting reportPortal.",
+    "fields": {
+      "endpoint": {
+        "type": "text",
+        "help": "The server, for example https://rp.example.com/api/v1"
+      },
+      "project": {
+        "type": "text",
+        "help": "The ReportPortal project"
+      },
+      "launch": {
+        "type": "text",
+        "help": "The launch name"
+      },
+      "apiKey": {
+        "type": "text",
+        "secret": true,
+        "env": "RP_API_KEY",
+        "help": "The API key (from the environment only)"
+      }
+    }
+  },
+  {
+    "key": "myReporter",
+    "name": "My reporter",
+    "fields": {
+      "endpoint": {
+        "type": "text",
+        "help": "Where results go",
+        "default": "http://127.0.0.1:9"
+      },
+      "token": {
+        "type": "text",
+        "secret": true,
+        "help": "The token",
+        "env": "PLAYBLOCKS_MY_REPORTER_TOKEN"
+      }
+    }
+  }
+]

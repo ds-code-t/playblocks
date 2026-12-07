@@ -1,0 +1,20 @@
+{
+  "pid": 8076,
+  "exit": 1,
+  "signal": null,
+  "start": "2026-12-06 23:44:00.268",
+  "end": "2026-12-06 23:44:00.806",
+  "ms": 538,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "log",
+    "cut",
+    "r1a2b",
+    "--around",
+    "errors",
+    "--drop",
+    "same-as-pass"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\fail"
+}

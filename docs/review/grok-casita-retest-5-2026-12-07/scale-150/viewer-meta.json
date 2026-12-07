@@ -1,0 +1,20 @@
+{
+  "pid": 57380,
+  "exit": 0,
+  "signal": null,
+  "start": "2026-12-07 02:12:02.711",
+  "end": "2026-12-07 02:12:03.334",
+  "ms": 623,
+  "cwd": "C:\\pb\\gcc\\scratch5\\host",
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "snapshot",
+    "viewer",
+    ".playblocks\\snapshots\\s1-1.json",
+    "--out",
+    "C:\\pb\\gcc\\scratch5\\viewer-cli.html"
+  ],
+  "dpiAwareEnv": "",
+  "tzOffsetMin": 420
+}

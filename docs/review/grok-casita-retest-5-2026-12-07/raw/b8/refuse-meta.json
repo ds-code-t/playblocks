@@ -1,0 +1,15 @@
+{
+  "pid": 36812,
+  "exit": 1,
+  "signal": null,
+  "start": "2026-12-07 00:20:59.361",
+  "end": "2026-12-07 00:21:01.326",
+  "ms": 1965,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "test",
+    "tests/mask.spec.ts"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\b8"
+}

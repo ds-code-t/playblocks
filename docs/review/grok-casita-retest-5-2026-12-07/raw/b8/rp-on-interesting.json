@@ -1,0 +1,204 @@
+[
+  {
+    "method": "POST",
+    "url": "/api/v1/shop/launch",
+    "png": false,
+    "step": false,
+    "names": [
+      "pb-r5-b8"
+    ],
+    "message": "",
+    "authMatch": true,
+    "keyInBody": false
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "png": false,
+    "step": false,
+    "names": [
+      "rp-pass_frozen: click the \\"
+    ],
+    "message": "Attachment rp-pass_frozen: click the \\\"Go\\\" Button with type application/gzip",
+    "authMatch": true,
+    "keyInBody": false
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "png": false,
+    "step": false,
+    "names": [
+      "rp-pass_watch.ndjson"
+    ],
+    "message": "Attachment rp-pass_watch.ndjson with type application/x-ndjson",
+    "authMatch": true,
+    "keyInBody": false
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "png": true,
+    "step": false,
+    "names": [
+      "rp-pass_screenshot: Shop"
+    ],
+    "message": "Attachment rp-pass_screenshot: Shop with type image/png",
+    "authMatch": true,
+    "keyInBody": false
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "png": false,
+    "step": false,
+    "names": [],
+    "message": "PlayBlocks: the whole run (flipbook, timeline, log) is run r40af in the PlayBlocks dashboard; agents: playblocks runs summary --run r40af",
+    "authMatch": true,
+    "keyInBody": false
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "png": false,
+    "step": false,
+    "names": [
+      "rp-fail_frozen: click the \\"
+    ],
+    "message": "Attachment rp-fail_frozen: click the \\\"Missing\\\" Button with type application/gzip",
+    "authMatch": true,
+    "keyInBody": false
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "png": false,
+    "step": false,
+    "names": [
+      "rp-fail_diagnosis: complete copy"
+    ],
+    "message": "Attachment rp-fail_diagnosis: complete copy with type text/html",
+    "authMatch": true,
+    "keyInBody": false
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "png": false,
+    "step": false,
+    "names": [
+      "rp-fail_diagnosis: composite",
+      "domsnapshot",
+      "pixels"
+    ],
+    "message": "Attachment rp-fail_diagnosis: composite with type application/json",
+    "authMatch": true,
+    "keyInBody": false
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "png": false,
+    "step": false,
+    "names": [
+      "rp-fail_diagnosis: viewer"
+    ],
+    "message": "Attachment rp-fail_diagnosis: viewer with type text/html",
+    "authMatch": true,
+    "keyInBody": false
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "png": false,
+    "step": false,
+    "names": [
+      "rp-fail_needs investigation"
+    ],
+    "message": "Attachment rp-fail_needs investigation with type application/json",
+    "authMatch": true,
+    "keyInBody": false
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "png": false,
+    "step": false,
+    "names": [
+      "rp-fail_watch.ndjson"
+    ],
+    "message": "Attachment rp-fail_watch.ndjson with type application/x-ndjson",
+    "authMatch": true,
+    "keyInBody": false
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "png": false,
+    "step": false,
+    "names": [
+      "rp-fail_diagnosis.md"
+    ],
+    "message": "Attachment rp-fail_diagnosis.md with type text/markdown",
+    "authMatch": true,
+    "keyInBody": false
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "png": false,
+    "step": false,
+    "names": [
+      "rp-fail_error-context"
+    ],
+    "message": "Attachment rp-fail_error-context with type text/markdown",
+    "authMatch": true,
+    "keyInBody": false
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "png": false,
+    "step": false,
+    "names": [
+      "rp-every-picture_frozen: click the \\"
+    ],
+    "message": "Attachment rp-every-picture_frozen: click the \\\"Press\\\" Button with type application/gzip",
+    "authMatch": true,
+    "keyInBody": false
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "png": false,
+    "step": false,
+    "names": [
+      "rp-every-picture_watch.ndjson"
+    ],
+    "message": "Attachment rp-every-picture_watch.ndjson with type application/x-ndjson",
+    "authMatch": true,
+    "keyInBody": false
+  },
+  {
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "png": true,
+    "step": false,
+    "names": [
+      "rp-every-picture_after: click the \\"
+    ],
+    "message": "Attachment rp-every-picture_after: click the \\\"Press\\\" Button with type image/png",
+    "authMatch": true,
+    "keyInBody": false
+  },
+  {
+    "method": "PUT",
+    "url": "/api/v1/shop/launch/id-1/finish",
+    "png": false,
+    "step": false,
+    "names": [],
+    "message": "",
+    "authMatch": true,
+    "keyInBody": false
+  }
+]

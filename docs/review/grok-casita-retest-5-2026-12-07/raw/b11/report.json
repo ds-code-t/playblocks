@@ -1,0 +1,85 @@
+{
+ "version": 1,
+ "trial": {
+  "id": "2026-12-07-07-48-grok-efficiency",
+  "agent": "grok",
+  "script": "efficiency",
+  "startedAt": "2026-12-07T07:48:35.011Z",
+  "variant": "plain",
+  "endedAt": "2026-12-07T07:49:14.213Z"
+ },
+ "orientation": {
+  "msToFirstUseful": null,
+  "callsBefore": 5,
+  "charsReadBefore": 1112
+ },
+ "deadEnds": [],
+ "tools": [
+  {
+   "op": "trial.answer",
+   "calls": 4,
+   "msTotal": 1379,
+   "msAvg": 345,
+   "charsMax": 184,
+   "errors": 0,
+   "slow": false,
+   "wordy": false
+  },
+  {
+   "op": "trial.start",
+   "calls": 1,
+   "msTotal": 342,
+   "msAvg": 342,
+   "charsMax": 538,
+   "errors": 0,
+   "slow": false,
+   "wordy": false
+  }
+ ],
+ "channels": {
+  "roundTrips": [],
+  "medianMs": null
+ },
+ "totals": {
+  "calls": 5,
+  "errors": 0,
+  "ms": 1721,
+  "chars": 1112,
+  "personCalls": 0
+ },
+ "tasks": [
+  {
+   "id": "why-failed",
+   "right": true,
+   "calls": 0,
+   "tok": 0,
+   "ms": 37090,
+   "answer": "a cookie banner covers the Pay button"
+  },
+  {
+   "id": "find-value",
+   "right": true,
+   "calls": 0,
+   "tok": 0,
+   "ms": 526,
+   "answer": "4417"
+  },
+  {
+   "id": "brief-message",
+   "right": true,
+   "calls": 0,
+   "tok": 0,
+   "ms": 528,
+   "answer": "Saved for later"
+  },
+  {
+   "id": "fix-selector",
+   "right": true,
+   "calls": 0,
+   "tok": 0,
+   "ms": 524,
+   "answer": "click the \"Find\" Button"
+  }
+ ],
+ "variant": "plain"
+}

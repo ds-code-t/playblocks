@@ -1,0 +1,11 @@
+{
+  "pid": 18000,
+  "exit": 1,
+  "start": "2026-12-07T07:23:36.271Z",
+  "end": "2026-12-07T07:23:43.793Z",
+  "ms": 7522,
+  "keyInStdout": false,
+  "keyInStderr": false,
+  "notInstalled": false,
+  "offLine": []
+}

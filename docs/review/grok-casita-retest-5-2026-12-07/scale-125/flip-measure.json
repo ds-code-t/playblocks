@@ -1,0 +1,80 @@
+{
+  "port": 59676,
+  "screen": {
+    "dpr": 1.25,
+    "screenX": -1450,
+    "screenY": 40,
+    "innerWidth": 1087,
+    "innerHeight": 666,
+    "screen": {
+      "w": 1536,
+      "h": 865
+    }
+  },
+  "blocks": [
+    "pb_code",
+    "pb_code",
+    "pb_code",
+    "pb_test",
+    "pb_phrase",
+    "pb_code"
+  ],
+  "testBlock": {
+    "ok": true,
+    "title": "notepad menu timeline"
+  },
+  "flip": {
+    "where": "frame 1 of 1 · 2.2 s · step 3: hover over the \"Save\" Menu item",
+    "title": "Flipbook: notepad menu timeline",
+    "marks": "2.19 s · hover at 158,319",
+    "raw": false,
+    "natural": {
+      "w": 1503,
+      "h": 840
+    },
+    "client": {
+      "w": 868,
+      "h": 485
+    },
+    "k": 0.5775116433799069,
+    "expectedPress": {
+      "x": 91.2468396540253,
+      "y": 184.2262142381903
+    },
+    "dpr": 1.25,
+    "layerCount": 2,
+    "boxCount": 0,
+    "layers": [
+      {
+        "cls": "flip-layer flip-press",
+        "title": "hover at 158,319",
+        "styleLeft": "91.2468px",
+        "styleTop": "184.226px",
+        "styleWidth": "",
+        "styleHeight": "",
+        "relLeft": 80.23750305175781,
+        "relTop": 173.22499084472656,
+        "w": 22,
+        "h": 22,
+        "centerX": 91.23750305175781,
+        "centerY": 184.22499084472656
+      },
+      {
+        "cls": "flip-layer flip-cursor",
+        "title": "the pointer",
+        "styleLeft": "91.2468px",
+        "styleTop": "184.226px",
+        "styleWidth": "",
+        "styleHeight": "",
+        "relLeft": 85.23750305175781,
+        "relTop": 178.22499084472656,
+        "w": 12,
+        "h": 12,
+        "centerX": 91.23750305175781,
+        "centerY": 184.22499084472656
+      }
+    ]
+  },
+  "shot": "wb-flip.png",
+  "ok": true
+}

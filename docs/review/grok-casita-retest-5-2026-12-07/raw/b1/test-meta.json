@@ -1,0 +1,15 @@
+{
+  "pid": 54064,
+  "exit": 1,
+  "signal": null,
+  "start": "2026-12-06 23:34:01.414",
+  "end": "2026-12-06 23:34:08.810",
+  "ms": 7396,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "test",
+    "tests/fail-shot.spec.ts"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\b1"
+}

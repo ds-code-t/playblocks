@@ -1,0 +1,18 @@
+{
+  "pid": 53964,
+  "exit": 1,
+  "signal": null,
+  "start": "2026-12-06 23:44:00.923",
+  "end": "2026-12-06 23:44:01.476",
+  "ms": 553,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "search",
+    "text",
+    "/Timeout\\d+ms|TimeoutError/",
+    "--run",
+    "r1a2b"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\fail"
+}

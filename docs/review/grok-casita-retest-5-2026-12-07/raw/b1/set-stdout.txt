@@ -1,0 +1,1 @@
+{"ok":true,"op":"pwconfig.set","ms":7,"items":[{"file":"C:\\pb\\gcc\\scratch5\\b1\\playwright.config.ts","path":"use.trace","value":"on"}]}

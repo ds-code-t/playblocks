@@ -1,0 +1,16 @@
+{
+  "pid": 1728,
+  "exit": 0,
+  "signal": null,
+  "start": "2026-12-06 23:46:27.684",
+  "end": "2026-12-06 23:46:28.433",
+  "ms": 749,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "shots",
+    "similar",
+    "img:c0320b17d62b"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\b4"
+}

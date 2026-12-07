@@ -1,0 +1,526 @@
+[
+  {
+    "t": "2026-12-07T07:23:38.361Z",
+    "method": "POST",
+    "url": "/api/v1/shop/launch",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": false,
+    "files": 0,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": [
+      "pb-r5-b8"
+    ]
+  },
+  {
+    "t": "2026-12-07T07:23:39.090Z",
+    "method": "POST",
+    "url": "/api/v1/shop/item/",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": false,
+    "files": 0,
+    "png": false,
+    "step": false,
+    "suite": true,
+    "names": [
+      "rp.spec.ts"
+    ]
+  },
+  {
+    "t": "2026-12-07T07:23:39.091Z",
+    "method": "POST",
+    "url": "/api/v1/shop/item/id-2",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": false,
+    "files": 0,
+    "png": false,
+    "step": true,
+    "suite": false,
+    "names": [
+      "rp pass"
+    ]
+  },
+  {
+    "t": "2026-12-07T07:23:39.467Z",
+    "method": "POST",
+    "url": "/api/v1/shop/item/id-3",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": false,
+    "files": 0,
+    "png": false,
+    "step": true,
+    "suite": false,
+    "names": [
+      "take a screenshot as \\"
+    ]
+  },
+  {
+    "t": "2026-12-07T07:23:39.535Z",
+    "method": "PUT",
+    "url": "/api/v1/shop/item/id-4",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": false,
+    "files": 0,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": []
+  },
+  {
+    "t": "2026-12-07T07:23:39.539Z",
+    "method": "POST",
+    "url": "/api/v1/shop/item/id-3",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": false,
+    "files": 0,
+    "png": false,
+    "step": true,
+    "suite": false,
+    "names": [
+      "click the \\"
+    ]
+  },
+  {
+    "t": "2026-12-07T07:23:39.669Z",
+    "method": "PUT",
+    "url": "/api/v1/shop/item/id-6",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": false,
+    "files": 0,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": []
+  },
+  {
+    "t": "2026-12-07T07:23:39.776Z",
+    "method": "POST",
+    "url": "/api/v1/shop/item/id-2",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": false,
+    "files": 0,
+    "png": false,
+    "step": true,
+    "suite": false,
+    "names": [
+      "rp fail"
+    ]
+  },
+  {
+    "t": "2026-12-07T07:23:39.780Z",
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": true,
+    "files": 1,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": [
+      "rp-pass_frozen: click the \\"
+    ]
+  },
+  {
+    "t": "2026-12-07T07:23:39.781Z",
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": true,
+    "files": 1,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": [
+      "rp-pass_watch.ndjson"
+    ]
+  },
+  {
+    "t": "2026-12-07T07:23:39.782Z",
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": true,
+    "files": 1,
+    "png": true,
+    "step": false,
+    "suite": false,
+    "names": [
+      "rp-pass_screenshot: Shop"
+    ]
+  },
+  {
+    "t": "2026-12-07T07:23:39.782Z",
+    "method": "POST",
+    "url": "/api/v1/shop/item/id-8",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": false,
+    "files": 0,
+    "png": false,
+    "step": true,
+    "suite": false,
+    "names": [
+      "click the \\"
+    ]
+  },
+  {
+    "t": "2026-12-07T07:23:39.783Z",
+    "method": "PUT",
+    "url": "/api/v1/shop/item/id-3",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": false,
+    "files": 0,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": []
+  },
+  {
+    "t": "2026-12-07T07:23:41.826Z",
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": false,
+    "files": 0,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": []
+  },
+  {
+    "t": "2026-12-07T07:23:41.827Z",
+    "method": "PUT",
+    "url": "/api/v1/shop/item/id-12",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": false,
+    "files": 0,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": []
+  },
+  {
+    "t": "2026-12-07T07:23:42.152Z",
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": false,
+    "files": 0,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": []
+  },
+  {
+    "t": "2026-12-07T07:23:42.155Z",
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": true,
+    "files": 1,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": [
+      "rp-fail_frozen: click the \\"
+    ]
+  },
+  {
+    "t": "2026-12-07T07:23:42.155Z",
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": true,
+    "files": 1,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": [
+      "rp-fail_diagnosis: complete copy"
+    ]
+  },
+  {
+    "t": "2026-12-07T07:23:42.156Z",
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": true,
+    "files": 1,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": [
+      "rp-fail_diagnosis: composite",
+      "domsnapshot",
+      "pixels"
+    ]
+  },
+  {
+    "t": "2026-12-07T07:23:42.156Z",
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": true,
+    "files": 1,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": [
+      "rp-fail_diagnosis: viewer"
+    ]
+  },
+  {
+    "t": "2026-12-07T07:23:42.157Z",
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": true,
+    "files": 1,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": [
+      "rp-fail_needs investigation"
+    ]
+  },
+  {
+    "t": "2026-12-07T07:23:42.158Z",
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": true,
+    "files": 1,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": [
+      "rp-fail_watch.ndjson"
+    ]
+  },
+  {
+    "t": "2026-12-07T07:23:42.158Z",
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": true,
+    "files": 1,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": [
+      "rp-fail_diagnosis.md"
+    ]
+  },
+  {
+    "t": "2026-12-07T07:23:42.158Z",
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": true,
+    "files": 1,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": [
+      "rp-fail_error-context"
+    ]
+  },
+  {
+    "t": "2026-12-07T07:23:42.159Z",
+    "method": "PUT",
+    "url": "/api/v1/shop/item/id-8",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": false,
+    "files": 0,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": []
+  },
+  {
+    "t": "2026-12-07T07:23:42.882Z",
+    "method": "POST",
+    "url": "/api/v1/shop/item/id-2",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": false,
+    "files": 0,
+    "png": false,
+    "step": true,
+    "suite": false,
+    "names": [
+      "rp every picture"
+    ]
+  },
+  {
+    "t": "2026-12-07T07:23:43.278Z",
+    "method": "POST",
+    "url": "/api/v1/shop/item/id-26",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": false,
+    "files": 0,
+    "png": false,
+    "step": true,
+    "suite": false,
+    "names": [
+      "click the \\"
+    ]
+  },
+  {
+    "t": "2026-12-07T07:23:43.423Z",
+    "method": "PUT",
+    "url": "/api/v1/shop/item/id-27",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": false,
+    "files": 0,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": []
+  },
+  {
+    "t": "2026-12-07T07:23:43.503Z",
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": true,
+    "files": 1,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": [
+      "rp-every-picture_frozen: click the \\"
+    ]
+  },
+  {
+    "t": "2026-12-07T07:23:43.504Z",
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": true,
+    "files": 1,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": [
+      "rp-every-picture_watch.ndjson"
+    ]
+  },
+  {
+    "t": "2026-12-07T07:23:43.504Z",
+    "method": "POST",
+    "url": "/api/v1/shop/log",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": true,
+    "files": 1,
+    "png": true,
+    "step": false,
+    "suite": false,
+    "names": [
+      "rp-every-picture_after: click the \\"
+    ]
+  },
+  {
+    "t": "2026-12-07T07:23:43.505Z",
+    "method": "PUT",
+    "url": "/api/v1/shop/item/id-26",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": false,
+    "files": 0,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": []
+  },
+  {
+    "t": "2026-12-07T07:23:43.506Z",
+    "method": "PUT",
+    "url": "/api/v1/shop/item/id-2",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": false,
+    "files": 0,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": []
+  },
+  {
+    "t": "2026-12-07T07:23:43.747Z",
+    "method": "PUT",
+    "url": "/api/v1/shop/launch/id-1/finish",
+    "authPresent": true,
+    "authMatch": true,
+    "keyInBody": false,
+    "multipart": false,
+    "files": 0,
+    "png": false,
+    "step": false,
+    "suite": false,
+    "names": []
+  }
+]

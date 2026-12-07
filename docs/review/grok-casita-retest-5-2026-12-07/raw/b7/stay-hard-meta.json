@@ -1,0 +1,15 @@
+{
+  "pid": 19796,
+  "exit": 1,
+  "signal": null,
+  "start": "2026-12-07 00:15:54.963",
+  "end": "2026-12-07 00:15:59.278",
+  "ms": 4315,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "test",
+    "tests/stay-hard.spec.ts"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\b5"
+}

@@ -1,0 +1,83 @@
+{
+  "testExit": 0,
+  "testMs": 9896,
+  "stdout": "{\"ok\":true,\"op\":\"test\",\"ms\":2860,\"items\":[{\"passed\":1,\"failed\":0,\"flaky\":0,\"skipped\":0,\"ms\":1953,\"failures\":[],\"report\":\"C:\\\\pb\\\\gcc\\\\scratch5\\\\b9\\\\localproj\\\\.playblocks\\\\last-run.json\",\"timing\":{\"totalMs\":2855,\"startMs\":877,\"toFirstTestMs\":1254,\"firstSetupMs\":0,\"testsMs\":343,\"afterMs\":381}}]}\n",
+  "stderr": "(node:18500) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.\n(Use `node --trace-warnings ...` to show where the warning was created)\n",
+  "files": [
+    "20261207-003629-f077/.pruned",
+    "20261207-003629-f077/health.json",
+    "20261207-003629-f077/launch.json",
+    "20261207-003629-f077/machines/loop-vdi.63380.json",
+    "20261207-003629-f077/stream-a-passing-browser-step-ae0e203c-r0/analysis.json",
+    "20261207-003629-f077/stream-a-passing-browser-step-ae0e203c-r0/attachments/0-watch-ndjson-741bfca5aee1a067781ee5699b8dd9d3b56482d7.ndjson",
+    "20261207-003629-f077/stream-a-passing-browser-step-ae0e203c-r0/log.jsonl",
+    "20261207-003629-f077/stream-a-passing-browser-step-ae0e203c-r0/record.json",
+    "20261207-003629-f077/stream-a-passing-browser-step-ae0e203c-r0/spec.ts",
+    "20261207-003629-f077/summary.txt",
+    "inside.txt",
+    "launch.json",
+    "stream-a-passing-browser-step-ae0e203c-r0/analysis.json",
+    "stream-a-passing-browser-step-ae0e203c-r0/attachments/0-watch-ndjson-741bfca5aee1a067781ee5699b8dd9d3b56482d7.ndjson",
+    "stream-a-passing-browser-step-ae0e203c-r0/log.jsonl",
+    "stream-a-passing-browser-step-ae0e203c-r0/record.json",
+    "stream-a-passing-browser-step-ae0e203c-r0/spec.ts"
+  ],
+  "inside": true,
+  "escapeBesideResults": false,
+  "escapeBesideRawParent": false,
+  "log": [
+    {
+      "at": "2026-12-07T07:36:27.416Z",
+      "event": "connected"
+    },
+    {
+      "at": "2026-12-07T07:36:27.942Z",
+      "event": "test-pid",
+      "pid": 18500
+    },
+    {
+      "at": "2026-12-07T07:36:31.040Z",
+      "event": "request",
+      "op": "results",
+      "paths": [
+        "stream-a-passing-browser-step-ae0e203c-r0/analysis.json",
+        "stream-a-passing-browser-step-ae0e203c-r0/attachments/0-watch-ndjson-741bfca5aee1a067781ee5699b8dd9d3b56482d7.ndjson",
+        "stream-a-passing-browser-step-ae0e203c-r0/log.jsonl",
+        "stream-a-passing-browser-step-ae0e203c-r0/record.json",
+        "stream-a-passing-browser-step-ae0e203c-r0/spec.ts",
+        "launch.json"
+      ],
+      "result": {
+        "written": 6
+      }
+    },
+    {
+      "at": "2026-12-07T07:36:31.190Z",
+      "event": "test-exit",
+      "code": 0,
+      "ms": 3367
+    },
+    {
+      "at": "2026-12-07T07:36:32.704Z",
+      "event": "probe-http",
+      "status": 200,
+      "body": "{\"ok\":true,\"result\":{\"written\":1}}"
+    },
+    {
+      "at": "2026-12-07T07:36:32.704Z",
+      "event": "request",
+      "op": "results",
+      "paths": [
+        "inside.txt",
+        "../escape.txt"
+      ],
+      "result": {
+        "written": 1
+      }
+    },
+    {
+      "at": "2026-12-07T07:36:37.713Z",
+      "event": "idle"
+    }
+  ]
+}

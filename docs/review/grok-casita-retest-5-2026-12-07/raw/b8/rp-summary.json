@@ -1,0 +1,74 @@
+{
+  "requests": 34,
+  "authMatch": 34,
+  "keyInBody": 0,
+  "png": [
+    [
+      "rp-pass_screenshot: Shop"
+    ],
+    [
+      "rp-every-picture_after: click the \\"
+    ]
+  ],
+  "steps": [
+    [
+      "rp pass"
+    ],
+    [
+      "take a screenshot as \\"
+    ],
+    [
+      "click the \\"
+    ],
+    [
+      "rp fail"
+    ],
+    [
+      "click the \\"
+    ],
+    [
+      "rp every picture"
+    ],
+    [
+      "click the \\"
+    ]
+  ],
+  "launch": [
+    "POST /api/v1/shop/launch pb-r5-b8",
+    "PUT /api/v1/shop/launch/id-1/finish "
+  ],
+  "keyHitsInResults": 0,
+  "records": [
+    {
+      "title": "rp every picture",
+      "attachments": [
+        "frozen: click the \"Press\" Button",
+        "after: click the \"Press\" Button",
+        "watch.ndjson"
+      ]
+    },
+    {
+      "title": "rp fail",
+      "attachments": [
+        "frozen: click the \"Missing\" Button",
+        "after: click the \"Missing\" Button",
+        "diagnosis: complete copy",
+        "diagnosis: composite",
+        "diagnosis: viewer",
+        "needs investigation",
+        "watch.ndjson",
+        "diagnosis.md",
+        "error-context"
+      ]
+    },
+    {
+      "title": "rp pass",
+      "attachments": [
+        "screenshot: Shop",
+        "frozen: click the \"Go\" Button",
+        "after: click the \"Go\" Button",
+        "watch.ndjson"
+      ]
+    }
+  ]
+}

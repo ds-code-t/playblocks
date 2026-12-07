@@ -1,0 +1,17 @@
+{
+  "pid": 25280,
+  "exit": 1,
+  "signal": null,
+  "start": "2026-12-07 02:16:58.647",
+  "end": "2026-12-07 02:17:06.799",
+  "ms": 8152,
+  "cwd": "C:\\pb\\gcc\\scratch5\\tl",
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "test",
+    "tests/part.spec.ts"
+  ],
+  "dpiAwareEnv": "",
+  "tzOffsetMin": 420
+}

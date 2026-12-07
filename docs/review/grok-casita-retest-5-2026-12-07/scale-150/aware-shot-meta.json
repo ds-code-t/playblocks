@@ -1,0 +1,17 @@
+{
+  "pid": 34112,
+  "exit": 0,
+  "signal": null,
+  "start": "2026-12-07 02:20:11.448",
+  "end": "2026-12-07 02:20:11.742",
+  "ms": 294,
+  "cwd": "C:\\pb\\gcc\\scratch5\\aware",
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "screenshot",
+    "C:\\pb\\gcc\\r5\\repo\\docs\\review\\grok-casita-retest-5-2026-12-07\\scale-150\\aware-window.png"
+  ],
+  "dpiAwareEnv": "",
+  "tzOffsetMin": 420
+}

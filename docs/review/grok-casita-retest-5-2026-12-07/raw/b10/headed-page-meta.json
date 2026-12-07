@@ -1,0 +1,14 @@
+{
+  "name": "headed-page",
+  "pid": 35724,
+  "exit": 0,
+  "start": "2026-12-07 00:46:40.817",
+  "end": "2026-12-07 00:46:44.316",
+  "ms": 3499,
+  "args": [
+    "test",
+    "tests/reach.spec.ts",
+    "--grep",
+    "reach page"
+  ]
+}

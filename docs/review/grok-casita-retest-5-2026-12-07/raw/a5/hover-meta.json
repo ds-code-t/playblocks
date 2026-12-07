@@ -1,0 +1,17 @@
+{
+  "pid": 45508,
+  "exit": 0,
+  "signal": null,
+  "start": "2026-12-06 23:27:00.966",
+  "end": "2026-12-06 23:27:12.442",
+  "ms": 11476,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "test",
+    "tests/hover-file-20.spec.ts",
+    "--grep",
+    "\\([1-5]\\)"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\fail"
+}

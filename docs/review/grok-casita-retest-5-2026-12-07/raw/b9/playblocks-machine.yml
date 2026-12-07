@@ -1,0 +1,49 @@
+# PlayBlocks whole-run mode: run a branch's tests on a labelled machine (a self-hosted runner
+# the PlayBlocks machine installer set up). Start it from GitHub, or with
+#   npx playblocks machines.run <machine> --ref <branch>
+# which also holds the run map for the run (otherwise the machine's server holds it).
+name: PlayBlocks on a machine
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch or commit to run
+        required: true
+        default: main
+      machine:
+        description: Machine label (its name, or a tag such as windows)
+        required: true
+      run:
+        description: Run id (given by playblocks machines.run; leave empty otherwise)
+        required: false
+        default: ""
+      grep:
+        description: Only tests whose title matches
+        required: false
+        default: ""
+jobs:
+  tests:
+    runs-on: [self-hosted, playblocks, "${{ inputs.machine }}"]
+    timeout-minutes: 360
+    env:
+      PLAYBLOCKS_MACHINE_LOCAL: "1"
+      PLAYBLOCKS_MACHINE_PORT: "4471"
+      PLAYBLOCKS_RUN_ID: ${{ inputs.run }}
+      PLAYBLOCKS_TRIGGER: whole-run
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Run the tests on this machine
+        run: npx playblocks test ${{ inputs.grep && format('--grep "{0}"', inputs.grep) || '' }}
+      - name: Keep the run records
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playblocks-results-${{ inputs.machine }}-${{ github.run_id }}
+          path: playblocks-results
+          retention-days: 14

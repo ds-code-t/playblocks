@@ -1,0 +1,1 @@
+{"ok":true,"op":"log.cut","ms":4,"items":["rdc62: kept 6 of 14 entries round 1 anchor (failure)","  cut 8: outside the window","rdc62/e16..e21","next: search.narrow rdc62/e16..e21 --q \"<text>\"","~36 tok"]}

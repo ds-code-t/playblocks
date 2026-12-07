@@ -1,0 +1,18 @@
+{
+  "pid": 78016,
+  "exit": 0,
+  "signal": null,
+  "start": "2026-12-06 23:44:49.239",
+  "end": "2026-12-06 23:44:49.784",
+  "ms": 545,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "search",
+    "narrow",
+    "rdc62/st1",
+    "--q",
+    "Missing"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\b1"
+}

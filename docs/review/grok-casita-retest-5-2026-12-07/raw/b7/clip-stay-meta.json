@@ -1,0 +1,18 @@
+{
+  "pid": 35608,
+  "exit": 0,
+  "signal": null,
+  "start": "2026-12-07 00:15:05.551",
+  "end": "2026-12-07 00:15:06.097",
+  "ms": 546,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "clip",
+    "make",
+    "20261207-001453-d44d/stay-210409c4-r0",
+    "--name",
+    "stay"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\b5"
+}

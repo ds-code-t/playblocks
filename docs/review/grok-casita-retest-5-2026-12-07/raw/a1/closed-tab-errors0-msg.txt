@@ -1,0 +1,2 @@
+PbError: the element is not shown yet: a person would first click the "Two" Tab
+Fix: say it in the test ("click the "Two" Tab"), or let steps do it: settings({ reveal: { select: true } })

@@ -1,0 +1,12 @@
+{
+  "name": "demo-test",
+  "pid": 47552,
+  "exit": 1,
+  "start": "2026-12-07 00:48:35.028",
+  "end": "2026-12-07 00:48:47.305",
+  "ms": 12277,
+  "args": [
+    "test"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\b11\\proj\\trials\\efficiency-demo"
+}

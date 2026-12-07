@@ -1,0 +1,1 @@
+{"ok":true,"op":"clip.make","ms":9,"items":[{"dir":"clips\\stay","frames":2,"items":3,"marks":5,"step":"check the clip \"stay\""}]}

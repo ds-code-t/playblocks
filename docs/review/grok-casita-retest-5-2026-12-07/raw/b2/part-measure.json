@@ -1,0 +1,285 @@
+{
+  "box": {
+    "x": 60,
+    "y": 80,
+    "width": 120,
+    "height": 48
+  },
+  "expected": {
+    "w": 160,
+    "h": 88
+  },
+  "tests": [
+    {
+      "launch": "20261206-233403-2742",
+      "status": "failed",
+      "filesShots": {
+        "count": 2,
+        "distinct": 1,
+        "notes": []
+      },
+      "attachments": [],
+      "shotEntries": [
+        {
+          "msg": "after: click the \"Go\" Button",
+          "st": 1,
+          "ref": [
+            "img:de8aeb6be894"
+          ],
+          "d": {
+            "chg": 1,
+            "ph": "0000000000000000",
+            "pal": "bg:777;777:100,222:0,775:0,333:0"
+          }
+        },
+        {
+          "msg": "after: click the \"Missing\" Button",
+          "st": 2,
+          "ref": [
+            "img:de8aeb6be894"
+          ],
+          "d": {
+            "same": true,
+            "chg": 0
+          }
+        }
+      ],
+      "launchShots": [
+        {
+          "f": "de8aeb6be894.png",
+          "bytes": 4802
+        }
+      ]
+    },
+    {
+      "launch": "20261206-234038-6b7d",
+      "status": "passed",
+      "filesShots": {
+        "count": 2,
+        "distinct": 2,
+        "notes": []
+      },
+      "attachments": [],
+      "shotEntries": [
+        {
+          "msg": "after: click the \"Mark\" Button",
+          "st": 2,
+          "ref": [
+            "img:437fd874e2df"
+          ],
+          "d": {
+            "chg": 1,
+            "ph": "0000000000000000",
+            "pal": "bg:777;777:100,222:0,577:0,310:0,025:0"
+          }
+        },
+        {
+          "msg": "after: click the \"Mark\" Button",
+          "st": 2,
+          "ref": [
+            "img:c36796e82d54"
+          ],
+          "d": {
+            "chg": 0,
+            "boxes": [
+              [
+                10,
+                12,
+                1,
+                1
+              ]
+            ],
+            "ph": "0000000000000000",
+            "pal": "bg:777;777:100,222:0,577:0,310:0,025:0"
+          }
+        }
+      ],
+      "launchShots": [
+        {
+          "f": "1ecaed9a769b.png",
+          "bytes": 5462
+        },
+        {
+          "f": "437fd874e2df.png",
+          "bytes": 4933
+        },
+        {
+          "f": "c36796e82d54.png",
+          "bytes": 4943
+        },
+        {
+          "f": "ccc7116f1c6a.png",
+          "bytes": 5466
+        }
+      ]
+    },
+    {
+      "launch": "20261206-234038-6b7d",
+      "status": "passed",
+      "filesShots": null,
+      "attachments": [
+        {
+          "name": "screenshot: the \"Go\" Button",
+          "file": "attachments/0-screenshot-the-Go-Button-630e91cbdb5e965de3cb31ec2803ce1ad2846897.png",
+          "bytes": 631,
+          "w": 160,
+          "h": 88,
+          "exists": true
+        },
+        {
+          "name": "screenshot: Go around",
+          "file": "attachments/1-screenshot-Go-around-dd74eb1aa86a59cf5ac0a2a0c6e738c5e7b6ad52.png",
+          "bytes": 631,
+          "w": 160,
+          "h": 88,
+          "exists": true
+        }
+      ],
+      "shotEntries": [
+        {
+          "msg": "screenshot: the \"Go\" Button",
+          "st": 1,
+          "ref": [
+            "img:0e622602b407"
+          ]
+        },
+        {
+          "msg": "screenshot: Go around",
+          "st": 2,
+          "ref": [
+            "img:0e622602b407"
+          ]
+        }
+      ],
+      "launchShots": [
+        {
+          "f": "1ecaed9a769b.png",
+          "bytes": 5462
+        },
+        {
+          "f": "437fd874e2df.png",
+          "bytes": 4933
+        },
+        {
+          "f": "c36796e82d54.png",
+          "bytes": 4943
+        },
+        {
+          "f": "ccc7116f1c6a.png",
+          "bytes": 5466
+        }
+      ]
+    },
+    {
+      "launch": "20261206-234038-6b7d",
+      "status": "passed",
+      "filesShots": {
+        "count": 2,
+        "distinct": 0,
+        "dropped": 2,
+        "notes": []
+      },
+      "attachments": [],
+      "shotEntries": [
+        {
+          "msg": "after: click the \"Alpha\" Button",
+          "st": 1,
+          "ref": [],
+          "d": {
+            "keep": false,
+            "chg": 1,
+            "ph": "0000000000000000",
+            "pal": "bg:777;777:100,222:0,333:0,221:0,775:0,310:0"
+          }
+        },
+        {
+          "msg": "after: click the \"Beta\" Button",
+          "st": 2,
+          "ref": [],
+          "d": {
+            "keep": false,
+            "chg": 0.00209,
+            "boxes": [
+              [
+                8,
+                8,
+                94,
+                21
+              ]
+            ],
+            "ph": "0000000000000000",
+            "pal": "bg:777;777:100,333:0,222:0,221:0,775:0,410:0"
+          }
+        }
+      ],
+      "launchShots": [
+        {
+          "f": "1ecaed9a769b.png",
+          "bytes": 5462
+        },
+        {
+          "f": "437fd874e2df.png",
+          "bytes": 4933
+        },
+        {
+          "f": "c36796e82d54.png",
+          "bytes": 4943
+        },
+        {
+          "f": "ccc7116f1c6a.png",
+          "bytes": 5466
+        }
+      ]
+    },
+    {
+      "launch": "20261206-234038-6b7d",
+      "status": "passed",
+      "filesShots": {
+        "count": 2,
+        "distinct": 2,
+        "notes": []
+      },
+      "attachments": [],
+      "shotEntries": [
+        {
+          "msg": "after: click the \"Alpha\" Button",
+          "st": 1,
+          "ref": [
+            "img:ccc7116f1c6a"
+          ],
+          "d": {
+            "unscored": true
+          }
+        },
+        {
+          "msg": "after: click the \"Beta\" Button",
+          "st": 2,
+          "ref": [
+            "img:1ecaed9a769b"
+          ],
+          "d": {
+            "unscored": true
+          }
+        }
+      ],
+      "launchShots": [
+        {
+          "f": "1ecaed9a769b.png",
+          "bytes": 5462
+        },
+        {
+          "f": "437fd874e2df.png",
+          "bytes": 4933
+        },
+        {
+          "f": "c36796e82d54.png",
+          "bytes": 4943
+        },
+        {
+          "f": "ccc7116f1c6a.png",
+          "bytes": 5466
+        }
+      ]
+    }
+  ]
+}

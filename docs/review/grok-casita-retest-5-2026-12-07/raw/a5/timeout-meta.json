@@ -1,0 +1,17 @@
+{
+  "pid": 32480,
+  "exit": 1,
+  "signal": null,
+  "start": "2026-12-06 23:26:25.171",
+  "end": "2026-12-06 23:26:31.059",
+  "ms": 5888,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "test",
+    "tests/notepad-five.spec.ts",
+    "--grep",
+    "\\(1\\)"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\fail"
+}

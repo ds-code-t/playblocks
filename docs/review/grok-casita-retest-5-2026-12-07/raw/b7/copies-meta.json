@@ -1,0 +1,15 @@
+{
+  "pid": 81060,
+  "exit": 1,
+  "signal": null,
+  "start": "2026-12-07 00:11:48.277",
+  "end": "2026-12-07 00:13:53.535",
+  "ms": 125258,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "test",
+    "tests/copies.spec.ts"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\b5"
+}

@@ -1,0 +1,95 @@
+{
+  "count": 13,
+  "folded": [],
+  "errors": [
+    {
+      "id": 9,
+      "k": "pw",
+      "lvl": "error",
+      "st": 1,
+      "msg": "Click (../../r5/repo/dist/steps/run.js:4035)"
+    },
+    {
+      "id": 13,
+      "k": "error",
+      "lvl": "error",
+      "msg": "TimeoutError: locator.click: Timeout 2000ms exceeded."
+    }
+  ],
+  "brief": [
+    {
+      "id": 1,
+      "k": "test",
+      "msg": "element under a cover"
+    },
+    {
+      "id": 2,
+      "k": "step",
+      "st": 1,
+      "msg": "click the \"Covered\" Button"
+    },
+    {
+      "id": 3,
+      "k": "delta",
+      "st": 1,
+      "msg": "1 appeared, 0 changed, 0 went away"
+    },
+    {
+      "id": 4,
+      "k": "pw",
+      "msg": "Set content (tests/explain.spec.ts:36)"
+    },
+    {
+      "id": 5,
+      "k": "pw",
+      "msg": "Evaluate (../../r5/repo/dist/watch/watch.js:412)"
+    },
+    {
+      "id": 6,
+      "k": "pw",
+      "msg": "Evaluate (../../r5/repo/dist/watch/watch.js:411)"
+    },
+    {
+      "id": 7,
+      "k": "dom",
+      "msg": "step"
+    },
+    {
+      "id": 8,
+      "k": "save",
+      "st": 1,
+      "msg": "save user to step"
+    },
+    {
+      "id": 9,
+      "k": "pw",
+      "lvl": "error",
+      "st": 1,
+      "msg": "Click (../../r5/repo/dist/steps/run.js:4035)"
+    },
+    {
+      "id": 10,
+      "k": "phrase",
+      "st": 1,
+      "msg": "click the \"Covered\" Button"
+    },
+    {
+      "id": 11,
+      "k": "shot",
+      "st": 1,
+      "msg": "after: click the \"Covered\" Button"
+    },
+    {
+      "id": 12,
+      "k": "dom",
+      "st": 1,
+      "msg": "nav"
+    },
+    {
+      "id": 13,
+      "k": "error",
+      "lvl": "error",
+      "msg": "TimeoutError: locator.click: Timeout 2000ms exceeded."
+    }
+  ]
+}

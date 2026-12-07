@@ -1,0 +1,17 @@
+{
+  "pid": 60128,
+  "exit": 0,
+  "start": "2026-12-07 02:13:21.913",
+  "end": "2026-12-07 02:13:22.211",
+  "ms": 298,
+  "cwd": "C:\\pb\\gcc\\scratch5\\host",
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "act",
+    "click",
+    "the \"File\" Menu item"
+  ],
+  "dpiAwareEnv": "",
+  "tzOffsetMin": 420
+}

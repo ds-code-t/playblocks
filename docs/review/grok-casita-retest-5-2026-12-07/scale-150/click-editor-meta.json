@@ -1,0 +1,18 @@
+{
+  "pid": 77936,
+  "exit": 0,
+  "signal": null,
+  "start": "2026-12-07 02:14:58.822",
+  "end": "2026-12-07 02:14:59.085",
+  "ms": 263,
+  "cwd": "C:\\pb\\gcc\\scratch5\\host",
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "act",
+    "click",
+    "the \"Text editor\" Textbox"
+  ],
+  "dpiAwareEnv": "",
+  "tzOffsetMin": 420
+}

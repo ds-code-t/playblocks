@@ -1,0 +1,15 @@
+{
+  "pid": 48336,
+  "exit": 1,
+  "signal": null,
+  "start": "2026-12-07 00:08:09.964",
+  "end": "2026-12-07 00:08:16.340",
+  "ms": 6376,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "test",
+    "tests/clip-check.spec.ts"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\b5"
+}
