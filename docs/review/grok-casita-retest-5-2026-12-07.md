@@ -28,7 +28,7 @@ Raw output: `docs/review/grok-casita-retest-5-2026-12-07/`. Scratch for the run 
 | B7 | Clips, completeCopy, frozen pages | partly fixed |
 | B8 | Settings blocks and ReportPortal | partly fixed |
 | B9 | Remote machines, localhost only | partly fixed |
-| B10 | pictureReach | |
+| B10 | pictureReach | partly fixed |
 | B11 | Efficiency trial | |
 | B12 | Windows e2e | |
 
@@ -1226,6 +1226,60 @@ Node pid 1932. Exit 0. Wall 524 ms. Start 00:36:27.110, end 00:36:27.634. Envelo
 The workflow sets `PLAYBLOCKS_MACHINE_LOCAL=1`, checks out the ref, runs `npx playblocks test`, and uploads `playblocks-results`.
 
 Verdict: partly fixed. Loopback serve, status, pause, resume, log, the browser `runOn` test, the desktop lease, masked typing, `desktop.scan`, the relay, and stream-back behave as documented. The Notepad select-all path throws on a null button. A screen share announces and logs, then the first frame throws, so the 1 minute limit was not reached and no frame was measured.
+
+## B10. pictureReach
+
+Commit `ff2323a`. Five separate processes, cwd `C:\pb\gcc\scratch5\b10\proj`, spec `tests/reach.spec.ts`. Headed runs set `PLAYBLOCKS_HEADED=1`. No picture was wider than the page, so nothing was deleted as a screen capture.
+
+| Run | pid | Exit | Wall | Start–end (MST) | Envelope ms | Passed |
+| --- | --- | --- | --- | --- | --- | --- |
+| headed page | 35724 | 0 | 3499 | 00:46:40.817–00:46:44.316 | 2963 | 1 |
+| headed window | 67892 | 0 | 3865 | 00:46:44.318–00:46:48.183 | 3351 | 1 |
+| headed screen | 37276 | 0 | 4385 | 00:46:48.183–00:46:52.568 | 3880 | 1 |
+| headless screen | 21344 | 0 | 3564 | 00:46:52.569–00:46:56.133 | 3033 | 1 |
+| headless window | 47076 | 0 | 3362 | 00:46:56.134–00:46:59.496 | 2843 | 1 |
+
+Command shape: `node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/reach.spec.ts --grep "reach <which>"`.
+
+PNG measurements (IHDR, sha256 of the file):
+
+| Launch | Which | px | bytes | sha256 |
+| --- | --- | --- | --- | --- |
+| 20261207-004642-5a00 | headed page | 1280×720 | 7751 | `82158c5baaeeb72c600181a7055bdeddb32de6332f7bf25ae92454813b76d163` |
+| 20261207-004645-c4d6 | headed window | 1280×720 | 8316 | `75f1b5b467b11d70f186706315066dc1d8e99bebb25799ffff4a2743a1f2069c` |
+| 20261207-004649-82f9 | headed screen | 1280×720 | 8083 | `9368d9c998ec8252a610ef6c4c227d8f6255edabe5e2cde9bcbbd795862153b4` |
+| 20261207-004653-fc52 | headless screen | 1280×720 | 8083 | same as headed screen |
+| 20261207-004657-5493 | headless window | 1280×720 | 8316 | same as headed window |
+
+The two monitors are 1920×1080 at x=0 and 1920×1080 at x=-1920, so a `screen` picture would be 3840×1083. None of the files is that size. They are the page viewport.
+
+Headed `page`: the log has a shot and no fallback note. 1280×720. matches.
+
+Headed `window`: expected the browser window this run launched. The file is 1280×720 and the same bytes as the headless window run's page picture. The log has no `pictureReach` note. MISMATCH.
+
+Headed `screen`: expected a picture of both monitors. The file is 1280×720, the same bytes as the headless screen run, and the log has no fallback note. It does not cover both monitors. MISMATCH. No screen file was written, so none was deleted.
+
+Headless `screen`, log of launch `20261207-004653-fc52` (two clicks):
+
+```
+{"id":16,"t":469,"k":"log","msg":"pictureReach screen: no desktop here (headless, or no screen helper), so pictures show the page"}
+{"id":17,"k":"shot","msg":"after: click the \"Go\" Button","ref":["img:9368d9c998ec"]}
+{"id":26,"k":"shot","msg":"after: click the \"Go\" Button","ref":["img:9368d9c998ec"],"d":{"same":true}}
+```
+
+The note is one line. matches.
+
+Headless `window`, launch `20261207-004657-5493`:
+
+```
+{"id":15,"k":"log","msg":"pictureReach window: no desktop here (headless, or no screen helper), so pictures show the page"}
+```
+
+One note, then a page shot. matches.
+
+Why the headed wide shots became page shots: `pictureAtReach` asks the PowerShell helper to screenshot, and that command calls `Front` then `Need`. A new helper has no attached window, so `Need` throws. `attachScreenshot` catches that and takes the page picture, and the fallback note is only written when the rectangle or the helper is missing, not when the screenshot throws.
+
+Verdict: partly fixed. Headless falls back to the page and says so once. Headed `page` is the page. Headed `window` and `screen` are also the page, with no note.
 
 ## 125% and 150%
 

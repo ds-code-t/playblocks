@@ -1,0 +1,14 @@
+{
+  "name": "headed-window",
+  "pid": 67892,
+  "exit": 0,
+  "start": "2026-12-07 00:46:44.318",
+  "end": "2026-12-07 00:46:48.183",
+  "ms": 3865,
+  "args": [
+    "test",
+    "tests/reach.spec.ts",
+    "--grep",
+    "reach window"
+  ]
+}
