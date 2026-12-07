@@ -360,6 +360,17 @@ function filesUnder(base: string, sub = ''): ZipEntry[] {
   return out;
 }
 
+/** The launch pictures (`shots/<hash>.<ext>`) that a record's text files point at. */
+export function shotsReferenced(files: ZipEntry[]): string[] {
+  const out = new Set<string>();
+  for (const f of files) {
+    if (!/\.(json|jsonl|html|md|txt)$/.test(f.name)) continue;
+    for (const m of f.data.toString('utf8').matchAll(/shots\/([0-9a-f]{8,64}\.(?:png|jpe?g))/g))
+      out.add(m[1]);
+  }
+  return [...out].sort();
+}
+
 export const exportOp = defineOp({
   name: 'records.export',
   summary: 'Export a record or a whole launch as one zip',
@@ -376,11 +387,18 @@ export const exportOp = defineOp({
     } else {
       const rec = findRecord(dir, i.id);
       const ld = join(dir, rec.launch);
+      const own = filesUnder(recordDir(dir, rec));
       entries = [
-        ...filesUnder(recordDir(dir, rec)).map((e) => ({ ...e, name: `${rec.id}/${e.name}` })),
+        ...own.map((e) => ({ ...e, name: `${rec.id}/${e.name}` })),
         ...['launch.json', 'changes.diff']
           .filter((f) => existsSync(join(ld, f)))
           .map((f) => ({ name: `${rec.launch}/${f}`, data: readFileSync(join(ld, f)) })),
+        // A single test carries its own pictures (Dan, 2026-12-06, batch 3, G82): the launch keeps
+        // each picture once in shots/, so the ones this test points at are copied in beside it, where
+        // its `../shots/<id>.png` links still resolve.
+        ...shotsReferenced(own)
+          .filter((f) => existsSync(join(ld, 'shots', f)))
+          .map((f) => ({ name: `shots/${f}`, data: readFileSync(join(ld, 'shots', f)) })),
       ];
       name = slug(rec.id);
     }

@@ -104,6 +104,14 @@ test('the settings panel: project and block settings, inherited values and their
     (await page.textContent('details[data-group="Reveal"] > summary')) ?? '',
     /changed here/,
   );
+  // Each setting shows its plain label, its name in code and its description (batch 3, G87).
+  const logRow =
+    (await page.textContent(
+      'details[data-group="Logs and pictures"] tr:has([data-setting="logDepth"]) th',
+    )) ?? '';
+  assert.match(logRow, /How much the log keeps/);
+  assert.match(logRow, /logDepth/);
+  assert.match(logRow, /normal \(default\), deep/);
   await page.$eval(
     'details[data-group="Intrusiveness and diagnosis"]',
     (d) => ((d as HTMLDetailsElement).open = true),

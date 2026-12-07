@@ -1412,6 +1412,29 @@
       'Remote machines',
     ],
     // Every setting is a row here, with no exceptions (Dan, 2026-12-04 16:22); advanced ones last.
+    ['logDepth', 'How much the log keeps', ['normal', 'deep', 'trace'], 'Logs and pictures'],
+    ['keepDeep', 'Keep the deep log entries', ['onFailure', 'always'], 'Logs and pictures'],
+    ['signalScan.passed', 'Scan passed tests for signals', ['later', 'end'], 'Logs and pictures'],
+    ['signalScan.budgetMs', 'Time for the signal scan of a failed test, ms', 'number', 'Logs and pictures'],
+    [
+      'visual.noiseCells',
+      'Ignore changes of at most this many cells (0: none)',
+      'number',
+      'Logs and pictures',
+    ],
+    [
+      'visual.bigChange',
+      'Also label a change this big (share, 0 to 1; unset: no label)',
+      'decimal',
+      'Logs and pictures',
+    ],
+    [
+      'visual.cellBrightness',
+      'A cell changes at this brightness difference (of 255)',
+      'number',
+      'Logs and pictures',
+    ],
+    ['visual.cellColour', 'A cell changes at this colour difference (of 255)', 'number', 'Logs and pictures'],
     ['maskScreenshots', 'Blank masked values in screenshots', 'boolean', 'Masking and values'],
     ['maskShortValues', 'Also mask values under 3 characters in free text', 'boolean', 'Masking and values'],
     [
@@ -1550,7 +1573,8 @@
     $('#settings-title').textContent = block
       ? `Settings for ${blockTitle(block)}`
       : `The master block's settings (${info.file})`;
-    const help = (k) => info.help[k] ?? '';
+    // A nested key (visual.bigChange) shares its group's help (visual) unless it has its own.
+    const help = (k) => info.help[k] ?? info.help[k.split('.')[0]] ?? '';
     const rowOf = ([k, label, kind]) => {
       const raw = getPath(own, k);
       const mine =
@@ -1564,7 +1588,7 @@
                 : raw.level
           : raw;
       const faint = values[k] === undefined ? 'unset' : `${values[k]} (${from[k]})`;
-      return html`<tr><th>${label} <span class="info" title=${help(k)}>ⓘ</span></th><td>${
+      return html`<tr><th>${label} <span class="info" title=${help(k)}>ⓘ</span><div><code class="setting-name">${k}</code></div><div class="setting-help muted">${help(k)}</div></th><td>${
         kind === 'boolean'
           ? html`<select data-setting=${k} @change=${(e) => {
               setPath(own, k, e.target.value === '' ? undefined : e.target.value === 'on');

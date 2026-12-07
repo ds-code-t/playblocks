@@ -1265,3 +1265,15 @@ details.setting-group > summary {
   font-weight: 500;
   font-size: 0.85em;
 }
+
+/* Each setting shows its plain label, its name in code and its description (Dan, 2026-12-06, batch 3). */
+.setting-name {
+  font-size: 0.8em;
+  opacity: 0.75;
+}
+.setting-help {
+  font-weight: normal;
+  font-size: 0.8em;
+  max-width: 34em;
+  white-space: normal;
+}

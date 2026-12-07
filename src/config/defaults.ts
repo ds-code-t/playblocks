@@ -17,11 +17,12 @@ export const RP_REPORTER = join(dirname(import.meta.filename), '..', 'steps', `r
 
 export function defaultConfig(): Plain {
   const browser = detectBrowsers()[0];
+  // Playwright's own features (trace, screenshot, video) are the project's to set (Dan, 2026-12-06,
+  // batch 4): PlayBlocks sets none of them; what is here is the plumbing PlayBlocks needs to run at
+  // all (the browser it found, its reporter, its run start and end, where tests and results live).
   const use: Plain = {
     browserName: 'chromium',
     headless: true,
-    trace: 'retain-on-failure',
-    screenshot: 'only-on-failure',
   };
   if (browser && browser.channel !== 'chromium') use.channel = browser.channel;
   return {

@@ -13,4 +13,11 @@
 
 Start with `search find "<words>"` (or `runs summary --run <r…>` for one failed test) and follow the `next:` line of each reply. The log ladder: `runs summary` → `log tree`, `log find`, `search text`, `search first` → `log get` → `log deep`. Repeats come folded; stacks show the project's own frame first. `log patterns` lists the log's repeated shapes; `runs diff` compares a run with its last pass (which steps agree, where it diverges, and which of the three change rules fired: a new template, a count above the baseline, an unseen pair); `failures groups` and `search across --sig` find the same failure in other tests.
 
+A worked example: find first, then narrow, and read as little as you can.
+
+1. `search text "/Timeout\d+ms|TimeoutError/" --run r1a2b` (a regex between slashes; plain words, `"Exact case"` and `'any case'` work too): two hits, each a pointer such as `r1a2b/e212`, with a few words. Nothing else is read yet.
+2. `log get r1a2b/e212 --around 3`: that entry with the three before and after it; `log tree r1a2b` shows which step holds it, so you see its parent ("Submit the order") without reading the whole log.
+3. `search narrow r1a2b/st9 --q "account"`: inside that one step only, the line with the account number it used.
+4. `records entities account 4417`: every run and test that touched that account, to see whether the failure follows the account or the test.
+
 Pictures: `shots timeline` (how much each step changed the screen), `shots at --step 9` (the picture and the text a person saw), `shots find --q "<text>"`, `shots diff`, `shots get`; `visual compare` checks the pictures against the last pass (information only). Signals: `signals first <run>` (where each flag first appeared), `signals list`, `signals registry`, `signals scan` (passed tests too), `signals try` (a new signal on old runs). Analysis on demand: `analyze run <run>` and `analyze structure` (repeating groups and stable attributes across kept pages). `index rebuild` rebuilds the history the baselines come from.
