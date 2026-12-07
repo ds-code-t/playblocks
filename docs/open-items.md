@@ -6,6 +6,12 @@ Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so e
 
 ## Groups to review, lock and build
 
+### Follow-ups from the build of batches 5 to 9 (reviewed with Dan, 2026-12-07 from 09:10)
+
+Held, waiting for "lock":
+
+- **Frames and the Main Area** (Dan, 09:15 to 09:23): every step works inside the **Main Area** by default, an ordinary built-in element type (capitalised like any type), overridable per project or profile, with nothing special about it: out of the box it is the top page; a profile can define it as, say, the visible frame (in Pega the active tab's frame; hidden tab frames drop out in human mode by themselves). Any other frame or region (Left panel, Right panel) is an ordinary type, named in a step when it needs to leave the Main Area. A frame used as a context always means its inside, since a frame itself cannot be acted on. A type matching several elements is a set like any other: two visible frames are both the context, and with no position the first match is taken. Replaces the build's undone "every type looks into same-origin frames"; the 2026-12-03 lock stands for everything else (Loading, dialogs, modals and pop-ups look anywhere).
+
 ### Group 1. Data design sessions (parked for a fresh session, Dan 02:57)
 
 | # | Item |
