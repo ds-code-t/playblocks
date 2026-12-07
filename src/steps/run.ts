@@ -2365,14 +2365,30 @@ async function checkState(
       ? e.poll(() => loc.evaluate(fn), { timeout }).not
       : e.poll(() => loc.evaluate(fn), { timeout })
     ).toBe(true);
+  // Visible means a person could see and read it (batch 8, CS 50 and 51): shown by the browser,
+  // not nearly transparent, its text not under the "too small to read" floor and standing out
+  // enough from its background. The floors are the inherited setting visibility (text, ink,
+  // opacity); the answer is the same in human and full mode.
+  const thr = currentSettings().visibility;
+  const seen = async () =>
+    (await loc.count()) > 0 &&
+    (await loc.first().isVisible()) &&
+    (await loc
+      .first()
+      .evaluate(readableBy, thr)
+      .catch(() => true));
   switch (st) {
     case 'visible':
-      return x.toBeVisible({ timeout });
+      if (not) return e.poll(seen, { timeout }).toBe(false);
+      await x.toBeVisible({ timeout });
+      return e
+        .poll(seen, { timeout, message: 'visible, but too faint or too small for a person to read' })
+        .toBe(true);
     case 'hidden':
       return x.toBeHidden({ timeout });
     case 'invisible': {
       // Present but not shown (item 19): a missing element is not invisible, it is not present.
-      const holds = async () => (await loc.count()) > 0 && !(await loc.first().isVisible());
+      const holds = async () => (await loc.count()) > 0 && !(await seen());
       return (not ? e.poll(holds, { timeout }).not : e.poll(holds, { timeout })).toBe(true);
     }
     case 'enabled':
@@ -4235,6 +4251,62 @@ function restsOnTrusted(want: Signature, got: Signature): boolean {
     (!!want.trusted && want.trusted === got.trusted)
   );
 }
+
+/**
+ * In the page: whether an element a browser shows can be seen and read by a person (CS 50, 51):
+ * its opacity down the tree at least the floor; when it has text of its own, some of that text drawn
+ * at least the "too small to read" floor (after zoom and scaling) and standing out from the colour
+ * behind it by at least the ink floor (a background picture counts as standing out).
+ */
+const readableBy = (el: Element, t: { opacity: number; text: number; ink: number }): boolean => {
+  let o = 1;
+  for (let x: Element | null = el; x; x = x.parentElement) o *= Number(getComputedStyle(x).opacity);
+  if (o < t.opacity) return false;
+  const holders = new Set<Element>();
+  const w = el.ownerDocument.createTreeWalker(el, 4);
+  for (let n = w.nextNode(); n; n = w.nextNode())
+    if ((n as Text).data.trim() && (n as Text).parentElement) holders.add((n as Text).parentElement!);
+  if (!holders.size) return true;
+  const rgb = (c: string) => {
+    const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(c);
+    return m ? { r: +m[1], g: +m[2], b: +m[3], a: m[4] === undefined ? 1 : +m[4] } : undefined;
+  };
+  const lum = (c: { r: number; g: number; b: number }) => {
+    const f = (v: number) => {
+      const x = v / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+  };
+  for (const h of holders) {
+    const cs = getComputedStyle(h);
+    const he = h as HTMLElement;
+    const r = h.getBoundingClientRect();
+    const scale = he.offsetHeight > 0 && r.height > 0 ? r.height / he.offsetHeight : 1;
+    if (parseFloat(cs.fontSize) * scale < t.text) continue;
+    const fg = rgb(cs.color);
+    if (!fg || fg.a === 0) continue;
+    let bg: { r: number; g: number; b: number; a: number } | undefined;
+    let picture = false;
+    for (let x: Element | null = h; x; x = x.parentElement) {
+      const xs = getComputedStyle(x);
+      if (xs.backgroundImage && xs.backgroundImage !== 'none') {
+        picture = true;
+        break;
+      }
+      const c = rgb(xs.backgroundColor);
+      if (c && c.a > 0) {
+        bg = c;
+        break;
+      }
+    }
+    if (picture) return true;
+    const b = bg ?? { r: 255, g: 255, b: 255, a: 1 };
+    const [hi, lo] = [lum(fg), lum(b)].sort((p, q) => q - p);
+    if ((hi + 0.05) / (lo + 0.05) >= t.ink) return true;
+  }
+  return false;
+};
 
 /** Actions already handed to a variant's own way (so "usual" and nested steps do not loop). */
 const ownWay = new WeakSet<StepAction>();
