@@ -2,44 +2,85 @@
 
 Dan, voice, 2026-12-06 12:20: one master list of everything still open, easiest to close first, each tagged with its section, so the next item is always at hand. Claude keeps it current: an item closed in a talk or a build is struck from here in the same commit that records the decision. Sources: `docs/review/gaps.md` (G numbers), `docs/review/held-decisions-2026-12-05.md`, `docs/plan.md`, `docs/research/composite-deep-research.md`, the judgment-call files.
 
-Sections: **Composite**, **Grammar** (step words), **Data** (values, expressions, tables), **Desktop**, **Network**, **Remote** (machines), **Reporting**, **Workbench**, **Agents**, **Project** (publishing, process).
+Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so each group can be reviewed, locked and sent to a build while the next group is reviewed. Item 11's judgment calls are split into the groups they belong to: "CS" is `docs/review/judgment-calls-clean-sheet.md`, "D5" is `docs/review/judgment-calls-2026-12-05.md`. Most calls describe something already built: reviewing one means confirm, change or undo (each call names its undo). Groups are ordered easiest first. When a group is locked, its row moves to "Closed" and its build is claimed on the board; a build that touches `src/steps` checks the board first, since `build-batch-3-4` holds it now.
 
-## 1. Quick: one answer each
+## Groups to review, lock and build
 
-| # | Section | Item | Claude's suggestion |
-| --- | --- | --- | --- |
-| 10 | Agents | (Paused by Dan, 13:06.) Profiles, the upgrade check, the profile-making protocol, variants with their own actions, the verb override cascade with "do the usual", the "depending on" block: agreed in talk, "keep it open, I just want to review it". Lock? | Lock after a short review |
-| 44 | Agents | (Held by Dan, 19:57.) Q6: nothing neural now; one optional Workbench-only "similar failures" provider later (`onnxruntime-web`, 23 MB model)? | Yes |
+### Group 1. Agents and profiles (small)
 
-## 2. Short talks
-
-| # | Section | Item |
+| # | Item | Claude's suggestion |
 | --- | --- | --- |
-| 11 | Project | Judgment calls 25 to 70 (`docs/review/judgment-calls-clean-sheet.md`), and the 2026-12-05 calls not yet reviewed (`judgment-calls-2026-12-05.md`). Can be taken in batches. |
-| 12 | Grammar | Zero matches: `every`, `all`, `any` and `none` with nothing found, `any` with a plural, the "if any" comma, and where the list pill's brackets sit (parked; Dan's rule: words map to fixed logic). |
-| 13 | Data | G31 tables: rows answering to their first cell; lookalike rows whose text changes completely. |
-| 14 | Grammar | G72: name sources versus comparison words, per element type (label, own text, placeholder, value, in order) and what is, starts with, ends with, contains and matches mean; "contains" for a Section. |
-| 17 | Workbench | Still to talk over: dashboard search, versions and links; business entities; Workbench settings; memory while paused; call overlays and the payload editor; the Windows by-path slowness. |
-| 18 | Grammar | Element types as flows that receive the whole description (draft, Dan still thinking). |
-| 19 | Grammar | One predicate language under selection filters and checks (to investigate). |
+| 10 | (Paused by Dan, 13:06.) Profiles, the upgrade check, the profile-making protocol, variants with their own actions, the verb override cascade with "do the usual", the "depending on" block: agreed in talk, "keep it open, I just want to review it". | Lock after a short review |
+| 44 | (Held by Dan, 19:57.) Q6: nothing neural now; one optional Workbench-only "similar failures" provider later (`onnxruntime-web`, 23 MB model)? | Yes |
+| calls | CS 44 (agent device modes: desktop, tablet, phone), CS 46 (what a profile learns, in `apps/<App>/profile/structure.yaml`), CS 48 (remote machines held: superseded, since they were built on 2026-12-06; confirm and close). | Confirm |
 
-## 3. Big: design sessions
+### Group 2. Failure capture, messages and records (confirmations)
 
-| # | Section | Item |
-| --- | --- | --- |
-| 20 | Data | G23: expressions beyond plain JSONata, get-and-save chaining, calls 39, 47, 56 and 57 (where the paused review resumes). |
-| 22 | Desktop | G22: overlays on desktop apps through a transparent window (not locked). |
-| 23 | Data | G24: WSDL SOAP calls; GraphQL, gRPC and queue adapters (not locked). |
+| # | Item |
+| --- | --- |
+| calls | CS 37 (three diagnosis depths: live, copy, quiet), CS 38 ("verify" through the same soft path), CS 41 (the still HTML viewer per snapshot), CS 42 (other sizes run on the copy), CS 43 (the copy records its engine, version and viewport), CS 57 (passwords masked in every failure file), CS 60 (the fix goes into the message), D5 10 (retention applied by a worker). |
 
-## 4. Not a decision: checks and runs under way
+### Group 3. Step words: quantities, relations, quoting
 
-| # | Section | Item | Who |
-| --- | --- | --- | --- |
-| 48 | Remote | Attended: remote machines on real VDIs, the GitHub check with a real token, a Selenium Grid machine, whole-run mode with a real runner (G80, G81). | Dan, then Grok |
-| 28 | Composite | Grok's round 4 Casita retest of the six round-3 fixes, at 100%, 125% and 150% (`docs/review/grok-prompt-casita-retest-3-2026-12-06.md`). Round 3 is done; its six findings are fixed on main (below). | Grok, when Casita is back |
-| 29 | Composite | Real OS display scaling at 125% and 150% (G5, G29): needs your permission to sign out on Casita. | Dan, then Grok |
-| 30 | Desktop | Tech debt (13:06; Firefox's closed shadow roots, item 24 / G73, added 21:02): Mac and Linux desktop control, above all security and permissions. Attended: C6 per-node pixel check and C7 desktop events (G32); the Mac backend's first real run; Mac and Linux full regression (G21, G35). | Grok or a Mac |
-| 31 | Project | Tech debt: split `src/steps/run.ts` and `grammar.ts` by verb family; 129 features short of a test on every surface (G36). | Claude |
+| # | Item |
+| --- | --- |
+| 12 | Zero matches: `every`, `all`, `any` and `none` with nothing found, `any` with a plural, the "if any" comma, and where the list pill's brackets sit (parked; Dan's rule: words map to fixed logic). |
+| calls | D5 6 (`every` and `all` need at least one element; reverses part of the 2026-12-04 lock), D5 7 (left for Dan: a plural after `any`, the `if any` comma, `no X` on an undrawn page), D5 23 (the clock starts a second early), D5 32 ("the next Dialog" versus "the Dialog"), CS 30 (an arrow joins page actions only), CS 31 (mouse paths written at the end), CS 32 ("between A and B"), CS 33 (lowercase group), CS 35 ("the item of"), CS 64 (double quotes keep case, with the case hint). |
+
+### Group 4. Element types, names and matching
+
+| # | Item |
+| --- | --- |
+| 14 | G72: name sources versus comparison words, per element type (label, own text, placeholder, value, in order) and what is, starts with, ends with, contains and matches mean; "contains" for a Section. |
+| 13 | G31 tables: rows answering to their first cell; lookalike rows whose text changes completely. |
+| 18 | Element types as flows that receive the whole description (draft, Dan still thinking). |
+| 19 | One predicate language under selection filters and checks (to investigate). |
+| calls | CS 25 (markers by link or by place), CS 26 (attributes named in so many words), CS 27 (what "under the hood" means), CS 28 ("filled" and "empty"), CS 34 (the built-in Section found two ways), CS 36 (a type built on another keeps its looks), CS 49 (parent and grandparent Sections), D5 15 (names from content spaced by block), D5 16 (lookalikes told apart by their row), D5 35 (deep-test items closed; G31 left for Dan, item 13). |
+
+### Group 5. Seeing the page: visibility, reveal and speed on big pages
+
+| # | Item |
+| --- | --- |
+| calls | Visibility: CS 29 (slide-out menu off the page is closed), CS 50 (`zoom: 0`), CS 51 (filter opacity and blend modes), CS 52 (background images measured), CS 53 (`contain: paint`, closed popovers, tabs paired by order), CS 56 (human mode skips transparent elements), CS 70 (W27 and empty variants are right), D5 14 (a modal dialog comes first), D5 17 (the frozen snapshot). Reveal and messages: CS 45 (steps choose sources with the recipe), CS 54 (a step reveals what the composite says), CS 55 (a timed-out step says what the composite knows). Big pages: CS 65 (an element found once), CS 66 (finding counts toward the budget), CS 67 (filters run on candidates), CS 68 (labels found from the labels' side), CS 69 (the frozen page reused). |
+
+### Group 6. Desktop: reading Windows apps
+
+| # | Item |
+| --- | --- |
+| 22 | G22: overlays on desktop apps through a transparent window (not locked). |
+| calls | D5 1 (MSAA roles for bare panes), D5 2 (documented provider registration first), D5 3 (cached patterns), D5 4 (same-row labels win), D5 5 (not done: Status label, tab pages, `paint~`, dropped characters), D5 13 (a document's children go after it), D5 18 (a label's caption is its text), D5 19 (selected state from the live element), D5 25 (classic dialog boxes are dialogs), D5 28 (`paint~` with 7 matches), D5 29 (picture operands on the desktop), D5 33 (grid cells), CS 58 (a raw desktop dump stays raw), CS 61 (desktop boxes never shifted by the window's place). |
+
+### Group 7. Desktop: launching apps and acting on them
+
+| # | Item |
+| --- | --- |
+| calls | D5 11 (Mac probe), D5 20 (URIs open through Explorer), D5 21 (plain `type` read back), D5 22 (DPI trial, off by default), D5 24 (not done: foreground failure, Notepad's tabs), D5 26 (disabled means wait, then fail), D5 27 (URIs and an app already open), D5 30 (foreground in three tiers), D5 31 (a Store app already in front), CS 59 (mouse paths on desktop apps), CS 62 (desktop steps wait for what they look for), CS 63 (wait up to 5 s for embedded web content). |
+
+### Group 8. Data, service calls and network (has the design sessions)
+
+| # | Item |
+| --- | --- |
+| calls | CS 39 (network entries found by name), CS 40 ("system" reads the standard variables), CS 47 (the network doctor registered), D5 8 and 9 (unfilled templates: Grok's design, steps 1 to 6), D5 12 (health probes allow unfilled templates). |
+| 20 | Design session. G23: expressions beyond plain JSONata, get-and-save chaining, calls 39, 47, 56 and 57 of the 2026-12-02 overnight list (where the paused review resumes; not the CS calls of the same numbers). |
+| 23 | Design session. G24: WSDL SOAP calls; GraphQL, gRPC and queue adapters (not locked). |
+
+### Group 9. Workbench (its own session)
+
+| # | Item |
+| --- | --- |
+| 17 | Still to talk over: dashboard search, versions and links; business entities; Workbench settings; memory while paused; call overlays and the payload editor; the Windows by-path slowness. |
+
+Item 11 (judgment calls CS 25 to 70 and the unreviewed D5 calls) is now spread over the groups above: 46 CS calls and 34 D5 calls (D5 34 was reviewed 17:48).
+
+## Not a decision: checks and runs under way
+
+| # | Section | Item | Who | Group |
+| --- | --- | --- | --- | --- |
+| 48 | Remote | Attended: remote machines on real VDIs, the GitHub check with a real token, a Selenium Grid machine, whole-run mode with a real runner (G80, G81). | Dan, then Grok | none |
+| 28 | Composite | Grok's round 4 Casita retest of the six round-3 fixes, at 100%, 125% and 150% (`docs/review/grok-prompt-casita-retest-3-2026-12-06.md`). Round 3 is done; its six findings are fixed on main (below). | Grok, when Casita is back | 6 and 7 |
+| 29 | Composite | Real OS display scaling at 125% and 150% (G5, G29): needs your permission to sign out on Casita. | Dan, then Grok | 6 |
+| 30 | Desktop | Tech debt (13:06; Firefox's closed shadow roots, item 24 / G73, added 21:02): Mac and Linux desktop control, above all security and permissions. Attended: C6 per-node pixel check and C7 desktop events (G32); the Mac backend's first real run; Mac and Linux full regression (G21, G35). | Grok or a Mac | 7 |
+| 31 | Project | Tech debt: split `src/steps/run.ts` and `grammar.ts` by verb family; 129 features short of a test on every surface (G36). | Claude | 3 and 4 (same files) |
 
 ## Closed
 
