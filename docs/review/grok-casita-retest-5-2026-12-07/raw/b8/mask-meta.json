@@ -1,0 +1,10 @@
+{
+  "pid": 43280,
+  "exit": 1,
+  "start": "2026-12-07T07:22:11.972Z",
+  "end": "2026-12-07T07:22:17.697Z",
+  "ms": 5725,
+  "secretInStdout": true,
+  "secretInStderr": false,
+  "maskedInStdout": false
+}

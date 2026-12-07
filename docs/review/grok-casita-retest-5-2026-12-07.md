@@ -26,7 +26,7 @@ Raw output: `docs/review/grok-casita-retest-5-2026-12-07/`. Scratch for the run 
 | B5 | One timeline per test | works |
 | B6 | Workbench flipbook | partly fixed |
 | B7 | Clips, completeCopy, frozen pages | partly fixed |
-| B8 | Settings blocks and ReportPortal | |
+| B8 | Settings blocks and ReportPortal | partly fixed |
 | B9 | Remote machines, localhost only | |
 | B10 | pictureReach | |
 | B11 | Efficiency trial | |
@@ -958,6 +958,64 @@ Order run `flip.json` (`w` 1280, `h` 720). Frames are shot pngs. Pages are froze
 Step 3 has no frame and no page. The page files are not the frame pictures. The failure diagnosis composite is a separate attachment (`diagnosis: composite`), not one of these gzip files. G92 stands: frozen-page capture is listed on the timeline and is not merged into the composite. The steps-mode run lists one page, `{"t":571,"st":1,"file":"attachments/0-frozen-click-the-go-button.gz"}`, beside frame img `72b347d4677c`. The two timed-out tests kept a frozen attachment and no `flip.json`, because the click never took an after picture.
 
 Verdict: partly fixed. `clip make`, `clip list`, the percent line, and `copy: <step>` match. A rerun of the B5 timeline fails at 77% because the clip's items are the pre-click frozen page. A one-button change still passes at 86%. `completeCopy: never` still writes the failure diagnosis copy.
+
+## B8. Settings blocks and ReportPortal
+
+Commits 695e40c and c0a75f6. G99: a project block is `pb_settings/blocks/<key>.yaml`; a secret written in a file is refused; a secret comes from `PLAYBLOCKS_<KEY>_<FIELD>` and is masked. The ReportPortal values stay on the key `reportPortal`, not under `services`. The agent is an optional install. There is no ReportPortal server here: a Node HTTP server on 127.0.0.1 answered, and it was stopped afterwards. The token and the API key are not in this report. A scan of the committed files found neither string.
+
+### The project block
+
+`pb_settings/blocks/myReporter.yaml` defines `endpoint` (default `http://127.0.0.1:9`) and `token` (`secret: true`). Command, cwd `C:\pb\gcc\scratch5\b8`:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js settings show
+```
+
+Node pid 31420. Exit 0. Wall 650 ms. Start 2026-12-07 00:20:39.004, end 00:20:39.654. Envelope `ms` 116. `items[0].blocks` keys are `reportPortal`, `myReporter`. The token field is `secret: true`, `env: "PLAYBLOCKS_MY_REPORTER_TOKEN"`. The built-in ReportPortal `apiKey` field is `secret: true`, `env: "RP_API_KEY"`. matches for the block being listed. The reporter itself reads `PLAYBLOCKS_SECRET_REPORT_PORTAL_API_KEY` (`readSecret('reportPortalApiKey')`). The run below used that variable. `RP_API_KEY` was not set.
+
+A master block that sets `services.myReporter.token` to a value:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/mask.spec.ts
+```
+
+Node pid 36812. Exit 1. Wall 1965 ms. Start 2026-12-07 00:20:59.361, end 00:21:01.326. Envelope `ms` 1433:
+
+```
+{"ok":false,"op":"test","ms":1433,"err":{"code":"E_CONFIG","msg":"playwright could not load the tests: PbError: services.myReporter.token is secret: it is never written in a file (and 1 more)","retry":false,"fix":"run npx playwright test here to see the whole output"}}
+```
+
+`.playblocks/last-run.json` has the same sentence twice (setup and teardown), which is the "and 1 more". The value is not in the message. Expected: a secret written in the file is refused. matches.
+
+### The environment secret, and masking
+
+The master block no longer contains the token. `PLAYBLOCKS_MY_REPORTER_TOKEN` was set only in the scratch launcher. The test calls `serviceSettings('myReporter')` and then `click the "<token>" Button` with timeout 800. The click is meant to fail.
+
+Node pid 43280. Exit 1. Wall 5725 ms. Start 2026-12-07 00:22:11.972, end 00:22:17.697. Envelope `ms` 5190. The launcher's flags: `secretInStdout` true, `secretInStderr` false, `maskedInStdout` false. The envelope `err.msg` is the timeout, and the sentence in it contains the token in clear text. Expected: masked in every printed output. MISMATCH for the CLI envelope.
+
+In the run record (launch `20261207-002213-bfa5`) the same sentence is masked in some places and not in others:
+
+- `log.jsonl` phrase entry: `click the "******" Button`
+- `log.jsonl` step entry `msg`: the same sentence with the token in clear text
+- `record.json` `errors[0].msg` Playwright call log: the token is inside `getByRole('button', { name: /^\s*<token>\s*$/u` and the `pb=` operand `shown` value is `******`
+- frozen attachment file name: `attachments/0-frozen-click-the-<token>-button.gz`
+- `watch.ndjson` step title: the token in clear text
+
+Expected: masked in the record. MISMATCH. The phrase line and the `pb=` operand are masked. The step line, the call-log regex, the frozen file name, and the watch log are not.
+
+### ReportPortal
+
+Fake server pid 15700, `127.0.0.1:50556`, then after a restart pid 49096, `127.0.0.1:51663`. Both were stopped. Master `reportPortal` is `{ endpoint: http://127.0.0.1:<port>/api/v1, project: shop, pictures: failure }`. One test sets `pictures: 'every'`. The key is `PLAYBLOCKS_SECRET_REPORT_PORTAL_API_KEY`.
+
+Before `npm i` in scratch, this clone already has `@reportportal/agent-js-playwright` 5.5.0 (`npm ci` installs it; it is a devDependency). `loadAgent` tries the project and then the copy beside PlayBlocks, so the not-installed line was not produced. The tests still ran. Command `test tests/rp.spec.ts`. Node pid 18000. Exit 1. Wall 7522 ms. Start 2026-12-07 00:23:36.271, end 00:23:43.793. Envelope `ms` 6973: `1 failed, 2 passed` (the missing button, timeout 800 ms). `keyInStdout` false, `keyInStderr` false.
+
+The server logged 34 requests. All 34 had `authMatch` true and `keyInBody` false. A scan of that launch's result files found 0 copies of the key. Launch `POST /api/v1/shop/launch` name `pb-r5-b8`, finish `PUT /api/v1/shop/launch/id-1/finish`. Nested items include suite `rp.spec.ts` and STEP items for the three tests and their sentences. PNG posts: `rp-pass_screenshot: Shop`, and `rp-every-picture_after: click the "Press" Button`. The failing test's record has `after: click the "Missing" Button`, and that png was not posted. `pictures: failure` is documented as sending the failure's picture. MISMATCH for that picture. `pictures: every` did send the step picture. matches for that mode. The passing test's `after:` picture was not posted, which is what failure mode says about passing steps.
+
+`npm install @reportportal/agent-js-playwright --prefix C:\pb\gcc\scratch5\b8` added 37 packages in the scratch project (the junctions had to be put back afterwards; the repo's git status stayed clean). The same tests again, node pid 61516, exit 1, wall 7463 ms, start 2026-12-07 00:25:36.088, end 00:25:43.551. Again 34 requests, 2 pngs, key absent from stdout, stderr, and request bodies. The not-installed error was still not seen, because the agent was now installed in both places.
+
+The reporter's `PlayBlocks ReportPortal: N distinct pictures sent` line was not in stdout or stderr of either run.
+
+Verdict: partly fixed. The block is listed, a secret in the file is refused, and ReportPortal on 127.0.0.1 sends a launch, nested steps, and the `every` picture, with the key out of the body and the saved results. The environment token is not masked in the CLI envelope or in every record field. `pictures: failure` did not send the failing step's picture. The not-installed error did not run, because this clone already contains the agent.
 
 ## 125% and 150%
 

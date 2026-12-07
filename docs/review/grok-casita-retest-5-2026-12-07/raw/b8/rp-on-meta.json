@@ -1,0 +1,11 @@
+{
+  "pid": 61516,
+  "exit": 1,
+  "start": "2026-12-07T07:25:36.088Z",
+  "end": "2026-12-07T07:25:43.551Z",
+  "ms": 7463,
+  "keyInStdout": false,
+  "keyInStderr": false,
+  "notInstalled": false,
+  "offLine": []
+}
