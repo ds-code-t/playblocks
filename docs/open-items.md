@@ -18,6 +18,7 @@ Held for Group 1, waiting for "lock":
 - **Item 44, a neural "similar failures" finder:** dropped (Dan, 02:04): nothing neural; the consumer project's agent and the locked search tools cover grouping failures that mean the same thing; revisit only if real failure volumes call for it.
 - **CS 44, agent device modes:** confirmed as built (Dan, 02:05): desktop, tablet (iPad gen 7), phone (Pixel 7) or any Playwright device name, by reopening the page in a new context; `variants --try` for agents exploring, not for saved tests.
 - **CS 46, what a profile learns:** held with a change (Dan, 02:09): no separate `structure.yaml`. The profile builder writes trustworthy definitions directly; which attributes to trust or distrust in an app ("ids change on every build") is an ordinary setting on the profile's block, editable like any other. Re-finding reads it. The run log notes an identity fallback (to text, labels, position) as an info line; a step that leaned on something the profile marks untrustworthy is a warning; an evaluation setting (inherited, for vetting a new profile) makes every fallback show for review in the dashboard. To build: replace `apps/<App>/profile/structure.yaml` with the profile setting, migrate.
+- **CS 48, remote machines held:** closed as superseded (Dan, 02:11): remote machines were built 2026-12-06 evening.
 
 ### Group 2. Failure capture, messages and records (confirmations)
 
