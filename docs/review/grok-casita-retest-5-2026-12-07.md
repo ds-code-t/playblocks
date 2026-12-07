@@ -1469,6 +1469,6 @@ A process scan after B12 (command lines containing `scratch5`, `playblocks`, `ma
 | 47996 | Notepad e2e | exited 0; the test called `session stop` and `host stop` |
 | 15088 | `src/steps/remote.e2e.ts` alone | exited 1; the test's `after` hook killed its own server |
 
-`tasklist` for pid 57660 (an earlier `host serve`) had no match before the Notepad e2e, so it was not killed again. Earlier parts had already stopped their own relay, share, and Workbench processes. A second scan after the kill printed nothing. No Notepad, VS Code, Playwright, or Chromium process from this review was still running.
+The `host serve` launcher (pid 57660, child node 17352) had already exited 0 at 2026-12-06 23:56:13.113 (start 23:22:31.021, wall 2022092 ms). `tasklist` for 57660 had no match before the Notepad e2e, so it was not killed again. A scan after this note still found no `host.serve`. Earlier parts had already stopped their own relay, share, and Workbench processes. A second scan after the kill printed nothing. No Notepad, VS Code, Playwright, or Chromium process from this review was still running.
 
 Eighteen junctions under `C:\pb\gcc\scratch5` (the `playblocks` and `@playwright\test` links in fail, b1, b4, b5, b8, b9\proj, b9\localproj, b10\proj, and b11\proj) were removed with `cmd /c rmdir` and no `/S`. The scratch tree was then deleted. `C:\pb\gcc\scratch5` is gone. `C:\pb\gcc\r5` was not deleted. The report file was still in the clone after that.
