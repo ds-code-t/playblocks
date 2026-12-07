@@ -591,6 +591,9 @@ window.pbBlocks = (() => {
     }
     return undefined;
   };
+  /** The tooltip of a pill that checks something under the hood (CS 27). */
+  const hoodTipOf = (hood) =>
+    `Under the hood: this checks ${hood}, something not visible in the app's interface. Allowed in human mode and noted in the run log.`;
   /** True when the block can show this action as fields (otherwise the phrase stays as text). */
   const editable = (a) => {
     if (a.verb === 'custom') return false;
@@ -1032,19 +1035,19 @@ window.pbBlocks = (() => {
       const actors = ['(current)', 'I', 'User', ...(schema().actors || []).map((x) => x.name)];
       const help = schema().help || {};
       this.initial_ = [];
+      // Rows naming something under the hood: a phrase kept as text marks the whole step instead.
+      const hoodRows = [];
+      let hoodText = '';
       this.actions_.forEach((a, i) => {
         const p = `R${i}`;
         let row = this.appendDummyInput(`${p}_ROW`);
         let k = 0;
-        // Named under the hood (call 19): allowed in human mode, tinted so it is never a surprise.
+        // Named under the hood (call 19; CS 27, Dan 2026-12-07 01:25): no text label; the phrase's
+        // pills get a light bluish outline and a tooltip saying what it checks.
         const hood = hoodOf(a);
-        if (hood) {
-          const mark = new B.FieldLabel('under the hood', 'pb-hood');
-          row.appendField(mark, `${p}_HOOD`);
-          mark.setTooltip?.(
-            `This phrase names ${hood}, which a person cannot see. It is allowed in human mode and noted in the run log.`,
-          );
-        }
+        const hoodTip = hood ? hoodTipOf(hood) : '';
+        if (hood) hoodRows.push(hoodTip);
+        let pilled = false;
         // A value slot holds a pill (data-model decision 15): grey plain text, a live variable,
         // a typed value, a reference, a function... Never one string pill for the whole sentence.
         const pill = (name, v, check = 'Pill', hint) => {
@@ -1052,6 +1055,11 @@ window.pbBlocks = (() => {
           if (this.workspace) {
             const pb = this.workspace.newBlock('pb_pill');
             if (hint) pb.hint_ = hint;
+            if (hood) {
+              pb.hood_ = hoodTip;
+              pb.setTooltip(hoodTip);
+              pilled = true;
+            }
             pb.setPill_(v ?? '');
             if (this.rendered) {
               pb.initSvg();
@@ -1120,10 +1128,12 @@ window.pbBlocks = (() => {
             `${p}_PLUS`,
           );
         if (!editable(a)) {
-          row.appendField(
-            new B.FieldLabelSerializable(a.verb === 'custom' ? '(project step)' : '(phrase kept as typed)'),
-            `${p}_TXTONLY`,
-          );
+          const kept = new B.FieldLabelSerializable(a.verb === 'custom' ? '(project step)' : '(phrase kept as typed)');
+          row.appendField(kept, `${p}_TXTONLY`);
+          if (hood) {
+            hoodText = hoodTip;
+            kept.setTooltip?.(hoodTip);
+          }
           plus();
           this.appendEndRowInput(`${p}_END`);
           this.initial_[i] = JSON.stringify(this.fieldValues_(i));
@@ -1381,9 +1391,21 @@ window.pbBlocks = (() => {
         }
         plus();
         this.appendEndRowInput(`${p}_END`);
+        if (hood && !pilled) hoodText = hoodTip;
         // A row rebuilt because the person changed it is not "untouched".
         this.initial_[i] = i === changed ? '' : JSON.stringify(this.fieldValues_(i));
       });
+      // A hood phrase with no pill of its own outlines the step (CS 27).
+      this.hood_ = hoodText;
+      const markHood = () => {
+        const g = this.getSvgRoot?.();
+        if (!g) return;
+        g.classList.toggle('pb-hood-step', !!this.hood_);
+        if (this.hood_) g.setAttribute('data-pb-hood', this.hood_);
+        else g.removeAttribute('data-pb-hood');
+      };
+      markHood();
+      setTimeout(markHood);
       showFails(this);
       if (this.rendered) this.render();
     },
@@ -2471,6 +2493,14 @@ window.pbBlocks = (() => {
       path.setAttribute('stroke-width', String(st.width));
       if (this.style_ && this.style_ !== 'normal') path.setAttribute('stroke', '#f5e9c8');
       path.setAttribute('data-pb-style', this.style_ ?? 'normal');
+      // Under the hood (CS 27): a light bluish outline, the tooltip says what it checks.
+      const g = this.getSvgRoot?.();
+      g?.classList.toggle('pb-hood', !!this.hood_);
+      if (this.hood_) {
+        g?.setAttribute('data-pb-hood', this.hood_);
+        path.setAttribute('stroke', '#8ec5ff');
+        path.setAttribute('stroke-width', '2.5');
+      } else g?.removeAttribute('data-pb-hood');
     },
     render(...args) {
       const r = B.BlockSvg.prototype.render.apply(this, args);

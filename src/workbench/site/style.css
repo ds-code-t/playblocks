@@ -1242,11 +1242,12 @@ g.pb-picked > .blocklyPath {
   font-style: italic;
 }
 
-/* A phrase that names something under the hood (call 19): a quiet tint, never a warning. */
-.pb-hood {
-  fill: #8a6d1f !important;
-  font-style: italic;
-  font-size: 10px;
+/* A phrase that checks something under the hood (call 19; CS 27): a light bluish outline on its
+   pill (or on the step when the phrase stays as text), never a text label; the tooltip explains. */
+.pb-hood > .blocklyPath,
+.pb-hood-step > .blocklyPath {
+  stroke: #8ec5ff !important;
+  stroke-width: 2.5px;
 }
 
 /* Grouped settings (Dan, 2026-12-06 00:22): a group opens in place; a marker says it holds changes. */

@@ -238,3 +238,50 @@ test('C14: a verb change reshapes safely, even when the block is deleted at once
   assert.deepEqual(await shape(), before, 'one undo puts back the old verb and the old shape together');
   assert.deepEqual(errors, []);
 });
+
+test('under the hood: a light bluish outline and a tooltip, no text label (CS 27)', async (t) => {
+  const dir = freshProject(t, {
+    'package.json': '{ "type": "module" }\n',
+    'p.spec.ts': `import { test, pb } from 'playblocks';
+
+test('h', async ({ page }) => {
+  await pb('ensure the "Name" Textbox has the value attribute "Ada"');
+  await pb('click the Button where "css=[data-id=x]"');
+  await pb('click the "Save" Button');
+});
+`,
+  });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+  await page.click('[data-file="p.spec.ts"]');
+  await page.waitForSelector('body[data-opened="p.spec.ts"]');
+  await page.waitForTimeout(200);
+  const marks = (await blocks(
+    page,
+    `const ps = ws.getTopBlocks(true).flatMap((t) => t.getDescendants(true)).filter((x) => x.type === 'pb_phrase');
+     return ps.map((b) => {
+       const pills = b.inputList.map((i) => i.connection?.targetBlock()).filter((x) => x && x.type === 'pb_pill' && x.hood_);
+       const g = b.getSvgRoot();
+       return {
+         pills: pills.map((x) => [x.getSvgRoot().classList.contains('pb-hood'), x.pathObject.svgPath.getAttribute('stroke')]),
+         step: g.classList.contains('pb-hood-step'),
+         tip: pills[0]?.hood_ || g.getAttribute('data-pb-hood') || '',
+       };
+     });`,
+  )) as { pills: [boolean, string][]; step: boolean; tip: string }[];
+  // Each hood phrase is outlined (its pill, or the step when it stays as text); the plain one is not.
+  assert.equal(marks.length, 3, JSON.stringify(marks));
+  assert.ok(marks[0].pills.length || marks[0].step, JSON.stringify(marks));
+  assert.ok(marks[1].pills.length || marks[1].step, JSON.stringify(marks));
+  for (const m of marks.slice(0, 2)) for (const [cls, stroke] of m.pills) assert.ok(cls && stroke === '#8ec5ff');
+  assert.match(marks[0].tip, /value attribute.*not visible in the app's interface/);
+  assert.match(marks[1].tip, /page query/);
+  assert.deepEqual([marks[2].pills.length, marks[2].step], [0, false]);
+  // No "under the hood" text on any block.
+  const texts = await page.locator('.blocklyText').allTextContents();
+  assert.ok(!texts.some((x) => /under the hood/i.test(x)), texts.join('|'));
+});
