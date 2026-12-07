@@ -61,3 +61,6 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 - G76 (2026-12-06, to build): `record.json` still carries `events`; move the dashboard index and `runs log` to `log.jsonl` and drop it (judgment call 104).
 - G77 (2026-12-06, attended): OCR for tier-1 picture search on Windows: wire the helper's OCR (`OcrWords`) into `registerOcr`; checked on Casita.
 - G78 (2026-12-06, not locked): the live flipbook (screencast, record always and keep on failure, item 42) is not built; the step flipbook is.
+- G79 (2026-12-06, built): remote machines, design part 7 (`src/remote`, `src/steps/remote.ts`, `src/steps/machinesops.ts`, the Machines page); report `docs/review/build-2026-12-06-remote-machines.md`.
+- G80 (2026-12-06, attended): remote machines on real VDIs (Windows desktop through the machine server, display scaling and RDP sessions in the facts), the GitHub organisation or team check with a real token, and a Selenium Grid machine counting as the desktop taken.
+- G81 (2026-12-06, attended): whole-run mode with a real self-hosted runner (`machine.install`, the workflow, `machines.run` holding the run map).

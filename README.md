@@ -76,9 +76,12 @@ npx playblocks ops               # a short index of groups; ops <group>, ops <op
 | `agent`, `mcp` | Agent sessions and operations; MCP surface |
 | `dashboard` | Index from records and one static dashboard |
 | `workbench` | Blockly editor over `.spec.ts`, in-page overlay, chat, guides, recording, shared control |
+| `remote` | Remote machines: the machine server (`playblocks machine.serve`), the client and tunnels, the relay, slots and the desktop lease, benching and load balancing, the installer and whole-run workflow |
 | `steps` | `pb()` reusable step sentences (the phrase grammar as data), `pb.test`, actors, live-page queries |
 
 ReportPortal: install `@reportportal/agent-js-playwright` (optional), keep the API key in a secret, and set `reportPortal: { endpoint, project }` in `pb_settings/master.ts`; results stream live with each test's steps.
+
+Remote machines: run `npx playblocks machine.serve --allow 10.20.0.0/16 --org acme` on each machine (or `machine.install` for the installer and a GitHub runner), list them on the Workbench's Machines page (or `machines.add vdi-07 --address 10.20.0.7`), and set `runOn: 'Windows 11 with Edge'` in `pb_settings/master.ts`: browsers and apps run there, the script stays here.
 
 Each module has its own README under `src/<module>/`.
 
