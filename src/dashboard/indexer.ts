@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path';
 import { type Description, formatDescription } from '../describe/index.ts';
 import { listLaunches, listRecords } from '../record-tools/index.ts';
 
-export const SCHEMA_VERSION = '4';
+export const SCHEMA_VERSION = '5';
 
 export const SCHEMA = `
 CREATE TABLE launches (id TEXT PRIMARY KEY, started_at TEXT, ended_at TEXT, status TEXT, commit_sha TEXT, branch TEXT, dirty INTEGER,
@@ -36,6 +36,9 @@ CREATE TABLE targets (run TEXT, idx INTEGER, sid TEXT, verb TEXT, cat TEXT, name
 CREATE TABLE stepmeta (run TEXT, step TEXT, title TEXT, name TEXT, kind TEXT, tags TEXT);
 CREATE TABLE signals (run TEXT, gid TEXT, sig TEXT, src TEXT, st TEXT, at TEXT, img TEXT, m TEXT);
 CREATE TABLE sigs (run TEXT, sig TEXT, msg TEXT);
+CREATE TABLE pictures (run TEXT, st INTEGER, at INTEGER, img TEXT, ph TEXT, pal TEXT);
+CREATE INDEX pictures_ph ON pictures (ph);
+CREATE TABLE styles (run TEXT, fp TEXT, parts TEXT);
 CREATE TABLE indexed (launch TEXT PRIMARY KEY, sig TEXT);
 CREATE TABLE meta (k TEXT PRIMARY KEY, v TEXT);
 CREATE INDEX runs_launch ON runs(launch);
@@ -49,6 +52,8 @@ CREATE INDEX targets_name ON targets(name);
 `;
 
 const CHILD_TABLES = [
+  'pictures',
+  'styles',
   'steps',
   'appversions',
   'entities',
@@ -153,6 +158,8 @@ function insertLaunch(
   const runs = listRecords(resultsDir, l.id).filter((r) => r.launch === l.id);
   const SG = db.prepare('INSERT INTO signals VALUES (?,?,?,?,?,?,?,?)');
   const SI = db.prepare('INSERT INTO sigs VALUES (?,?,?)');
+  const PI = db.prepare('INSERT INTO pictures VALUES (?,?,?,?,?,?)');
+  const ST = db.prepare('INSERT INTO styles VALUES (?,?,?)');
   for (const r of runs) {
     // Signal hits and the failure signature (2026-12-06), from the files beside the record.
     const rd = join(resultsDir, r.id);
@@ -171,6 +178,27 @@ function insertLaunch(
           String(h.m ?? '').slice(0, 200),
         );
       } catch {}
+    }
+    // The picture library across the history (batch 3, G83 and G84): each step picture's perceptual
+    // hash and colour fingerprint, worked out where it was taken; the page's style fingerprint.
+    for (const line of readText(join(rd, 'log.jsonl')).split('\n')) {
+      if (!line.includes('"ph"')) continue;
+      try {
+        const e = JSON.parse(line);
+        if (e.k === 'shot' && e.d?.ph)
+          PI.run(
+            r.id,
+            e.st ?? null,
+            e.t ?? null,
+            String(e.ref?.[0] ?? '').replace(/^img:/, '') || null,
+            e.d.ph,
+            e.d.pal ?? null,
+          );
+      } catch {}
+    }
+    if (r.files && (r.files as { style?: { fp: string; parts: unknown } }).style) {
+      const st = (r.files as { style: { fp: string; parts: unknown } }).style;
+      ST.run(r.id, st.fp, JSON.stringify(st.parts ?? {}));
     }
     for (const line of readText(join(rd, 'log.jsonl')).split('\n')) {
       if (!line.includes('"sig"')) continue;

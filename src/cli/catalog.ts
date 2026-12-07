@@ -92,7 +92,7 @@ export const PREFIX_OWNER: Record<string, string | string[]> = {
   search: ['search', 'record-tools'],
   analyze: 'search',
   log: 'record-tools',
-  shots: 'record-tools',
+  shots: ['record-tools', 'dashboard'],
   signals: 'record-tools',
   failures: 'record-tools',
   visual: 'record-tools',

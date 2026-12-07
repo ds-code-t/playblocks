@@ -252,7 +252,14 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
       });
       continue;
     }
-    if (type === 'plan' || type === 'secrets' || type === 'network' || type === 'signals-settings') continue;
+    if (
+      type === 'plan' ||
+      type === 'secrets' ||
+      type === 'network' ||
+      type === 'signals-settings' ||
+      type === 'style'
+    )
+      continue;
     let e: Omit<Entry, 'id'> | undefined;
     switch (type) {
       case 'phrase':

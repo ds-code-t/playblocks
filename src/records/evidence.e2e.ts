@@ -86,6 +86,10 @@ test('logs, pictures, signals, analysis and the search tools over a real run', a
   assert.ok(cut.some((l) => /^r[0-9a-f]{4}\/e\d+/.test(l)));
   const byText = await cli('log', 'cut', ptr, '--around', '/Pay/', '--entries', '1');
   assert.match(byText[0], /round [1-9]/);
+  // Seen before? (G83, G84): the picture library in the dashboard's index, answered in words.
+  const sim = await cli('shots', 'similar', `img:${shots[0].ref[0].replace(/^img:/, '')}`);
+  assert.match(sim[0], /a screen like it in \d+ other pictures? of \d+ runs?/, sim.join('\n'));
+  assert.ok(!sim.join('\n').includes(shots[0].d.ph), 'hashes are never printed');
   const found = await cli('log', 'find', '--run', ptr, '--kind', 'phrase');
   assert.ok(found.some((l) => /click the "Pay" Button/.test(l)));
   const firstEntry = /^(r\w+\/e\d+)/.exec(found[0])![1];

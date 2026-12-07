@@ -211,6 +211,11 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
     tpl,
   );
   const files: Record<string, unknown> = {};
+  // The page's style fingerprint, the last one the test recorded (batch 3, G84).
+  const style = [...inp.events].reverse().find((e) => e.type === 'style') as
+    | { fp?: string; parts?: Record<string, string> }
+    | undefined;
+  if (style?.fp) files.style = { fp: style.fp, parts: style.parts ?? {} };
   files.log = writeLog(join(inp.runDir, 'log.jsonl'), entries);
   // Deep entries are kept only where they may matter: a failed test, or keepDeep: always.
   if (deep.length && (failed || settings.keepDeep === 'always'))
@@ -264,6 +269,7 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
       ...(s.same ? { same: true } : {}),
       ...(s.boxes?.length ? { boxes: s.boxes } : {}),
       ...(s.dhash ? { ph: s.dhash } : {}),
+      ...(s.pal ? { pal: s.pal } : {}),
     };
     e.ref = s.img ? [`img:${s.img}`] : [];
   });

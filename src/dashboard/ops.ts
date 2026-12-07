@@ -8,6 +8,7 @@ import { overlapOp, queryOp, stepsOp, xrefOp } from './query.ts';
 import { deletionPrUrl, readRetention, RETENTION_FILE, writeRequest } from './admin.ts';
 import { applyPublished, publishRecords } from './publish.ts';
 import { buildSite, serveDashboard } from './site.ts';
+import { similarOp } from './similar.ts';
 
 /** Where the static dashboard is built and served from, inside the project. */
 export const DASHBOARD_DIR = '.playblocks/dashboard';
@@ -130,6 +131,7 @@ export const ops: OpDef[] = [
   overlapOp,
   triageOp,
   entitiesOp,
+  similarOp,
   ...servicesOps,
 ];
 

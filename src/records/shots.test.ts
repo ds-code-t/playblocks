@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { encodePng } from '../select/index.ts';
-import { pct, processShots, VISUAL_DEFAULTS } from './shots.ts';
+import { paletteCloseness, pct, processShots, VISUAL_DEFAULTS } from './shots.ts';
 
 const W = 128;
 const H = 72;
@@ -51,4 +51,16 @@ test('score only keeps no picture but keeps the score and the hash; scoring off 
   const off = processShots(dir, [{ file: a }, { file: b }], { ...VISUAL_DEFAULTS, score: false });
   assert.equal(off.rows[1]!.unscored, true);
   assert.ok(off.rows[1]!.img);
+});
+
+test('colour fingerprints: the same theme on another screen is close, another theme is not', (t) => {
+  const dir = tempDir(t, 'pb-shots-');
+  const p1 = processShots(dir, [{ file: pic(dir, 'a.png', (x) => (x < 20 ? 40 : 255)) }]).rows[0]!.pal!;
+  const p2 = processShots(dir, [
+    { file: pic(dir, 'b.png', (x, y) => (x < 20 || (y > 30 && y < 40 && x > 40 && x < 100) ? 40 : 255)) },
+  ]).rows[0]!.pal!;
+  const p3 = processShots(dir, [{ file: pic(dir, 'c.png', () => 120) }]).rows[0]!.pal!;
+  assert.match(p1, /^bg:[0-7]{3};/);
+  assert.ok(paletteCloseness(p1, p2) >= 0.8, `${p1} ~ ${p2}`);
+  assert.ok(paletteCloseness(p1, p3) < 0.5, `${p1} vs ${p3}`);
 });

@@ -82,6 +82,8 @@ export {
   type Pic,
   processShots,
   pct,
+  palette,
+  paletteCloseness,
   pixelChange,
   type ShotRow,
   sha12,

@@ -117,6 +117,54 @@ export function dhash(grid: Float32Array): string {
   return hex;
 }
 
+/**
+ * A picture's colour fingerprint (Dan, 2026-12-06 18:07, batch 3, G84): its main colours and their
+ * shares, layout ignored, so two very different pages of one app or theme still come out close.
+ * Colours are cut to 8 levels a channel; the background (the commonest colour along the edges) comes
+ * first: `bg:<rgb>;<rgb>:<share>,...` with up to 6 colours, shares in hundredths.
+ */
+export function palette(p: Pic): string {
+  const bin = (i: number) => ((p.data[i] >> 5) << 6) | ((p.data[i + 1] >> 5) << 3) | (p.data[i + 2] >> 5);
+  const all = new Map<number, number>();
+  const edge = new Map<number, number>();
+  let n = 0;
+  const step = Math.max(1, Math.floor((p.width * p.height) / 20000));
+  for (let k = 0; k < p.width * p.height; k += step) {
+    const b = bin(k * 4);
+    all.set(b, (all.get(b) ?? 0) + 1);
+    n++;
+    const x = k % p.width;
+    const y = Math.floor(k / p.width);
+    if (x < 2 || y < 2 || x >= p.width - 2 || y >= p.height - 2) edge.set(b, (edge.get(b) ?? 0) + 1);
+  }
+  const top = [...all.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const bg = [...(edge.size ? edge : all).entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
+  const hx = (b: number) => b.toString(8).padStart(3, '0');
+  return `bg:${hx(bg)};${top.map(([b, c]) => `${hx(b)}:${Math.round((c * 100) / n)}`).join(',')}`;
+}
+
+/** How close two colour fingerprints are, 0 to 1: the shared share of colours (four fifths) and the same background (one fifth). */
+export function paletteCloseness(a: string, b: string): number {
+  const parse = (x: string) => {
+    const [bg, rest = ''] = x.replace(/^bg:/, '').split(';');
+    return {
+      bg,
+      cols: new Map(
+        rest
+          .split(',')
+          .filter(Boolean)
+          .map((c) => c.split(':'))
+          .map(([k, v]) => [k!, Number(v) / 100]),
+      ),
+    };
+  };
+  const A = parse(a);
+  const B = parse(b);
+  let shared = 0;
+  for (const [k, v] of A.cols) shared += Math.min(v, B.cols.get(k) ?? 0);
+  return Math.round((shared * 0.8 + (A.bg === B.bg ? 0.2 : 0)) * 100) / 100;
+}
+
 export function hamming(a: string, b: string): number {
   let d = 0;
   for (let i = 0; i < Math.min(a.length, b.length); i++) {
@@ -275,6 +323,8 @@ export interface ShotRow {
   /** Up to 4 changed areas [x, y, w, h], in the picture's pixels. */
   boxes?: [number, number, number, number][];
   dhash?: string;
+  /** The picture's colour fingerprint (palette()). */
+  pal?: string;
   w?: number;
   h?: number;
   ext?: string;
@@ -381,7 +431,14 @@ export function processShots(
       rows.push({ st: meta.st, at: meta.at, img: shownId, chg: 0, same: true });
       continue;
     }
-    const base = { st: meta.st, at: meta.at, dhash: dhash(d.grid), w: d.pic.width, h: d.pic.height };
+    const base = {
+      st: meta.st,
+      at: meta.at,
+      dhash: dhash(d.grid),
+      pal: palette(d.pic),
+      w: d.pic.width,
+      h: d.pic.height,
+    };
     // The share counts every area, the ones that change by themselves too (item 43: the score still
     // shows them); how much of it came from those areas is said apart.
     const c = prev?.grid ? compareGrids(prev.grid, d.grid, d.pic, v, ignoreBase) : undefined;

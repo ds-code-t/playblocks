@@ -118,3 +118,4 @@ export {
   trustedAttributes,
 } from './structure.ts';
 export { parseMarkup } from './snapshot.ts';
+export { type StyleFingerprint, styleCloseness, styleFingerprint } from './style.ts';

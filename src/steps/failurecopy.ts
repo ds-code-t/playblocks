@@ -14,8 +14,10 @@ import {
   query,
   RECIPES,
   Snapshot,
+  styleFingerprint,
   viewerHtml,
 } from '../snapshot/index.ts';
+import { recordEvent } from '../records/index.ts';
 import { maskText } from '../template/index.ts';
 import { getTestScope } from '../data/index.ts';
 import { currentSettings, diagnosisMay } from './settings.ts';
@@ -102,6 +104,8 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
     }
     // The elements the failure names: their evidence in one line each.
     const snap = new Snapshot(file);
+    // The page's style fingerprint (batch 3, G84): the colours of its common controls.
+    recordEvent({ type: 'style', ...styleFingerprint(snap.nodes) });
     const msg = ti.errors.map((e) => e.message ?? '').join('\n');
     const named = [...new Set(msg.match(/\b(?:[fw]\d+)?n\d+\b/g) ?? [])].filter((r) => snap.byRef.has(r));
     // The failing step's own element, when the message names no node: its description, looked up
