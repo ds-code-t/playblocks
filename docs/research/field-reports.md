@@ -48,7 +48,10 @@ Caveats:
 - Who submitted is visible (their GitHub account). A company that wants no link at all can submit through a neutral account; PlayBlocks cannot hide that.
 - Dan chooses the label (`field-report`) and where the reports are read; Claude reads them from the issues (or from files Dan hands over) and turns them into catalog, pack and icon-map changes, each traced to the reports that support it.
 
-## Questions for Dan
+## Dan's answer on where reports go (01:06, held, not locked)
 
-1. Public issues on the PlayBlocks repository, a separate intake repository, or both?
-2. Should the optional shape fixture exist at all, given the risk, or only ever be built by hand by PlayBlocks' maintainers from the notes?
+Public issues on the PlayBlocks repository. The flow: in a consumer project on the company network, the agent there generates the report files (following the agents' guide shipped in `guide/`, which gets a "Making a field report" page); the person reads them and uploads them to a "Field report" issue on the PlayBlocks repository by hand. `playblocks report submit` is a convenience, not a requirement. A private route is not planned.
+
+## Question still open
+
+1. Should the optional shape fixture exist at all, given the risk, or only ever be built by hand by PlayBlocks' maintainers from the notes?
