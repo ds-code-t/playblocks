@@ -1,0 +1,15 @@
+{
+  "pid": 82596,
+  "exit": 1,
+  "signal": null,
+  "start": "2026-12-06 23:19:21.983",
+  "end": "2026-12-06 23:19:46.696",
+  "ms": 24713,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "test",
+    "explain.spec.ts"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\fail"
+}

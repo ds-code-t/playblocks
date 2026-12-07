@@ -1,0 +1,10 @@
+screenshot  Save a screenshot of what is on screen (--full for the whole page; --of <element> for part of it, --around <px> to grow it)
+snap  Snapshot the session: compact outline (human mode: visible and reachable only)
+snapshot.at  What is at a point of a saved snapshot: the nodes there, top-most first
+snapshot.evidence  One node's evidence: every source's claim, the facts behind its level, and what could not be checked
+snapshot.node  Details of one node: role, name, level, reveal, label, identity
+snapshot.outline  Compact outline of a saved snapshot
+snapshot.query  Query a saved snapshot (CSS, XPath, role=, text=, ref, or an element description)
+snapshot.replay  Find a node of one snapshot in another (reports the strategy that matched)
+snapshot.viewer  Write the viewer for a stored snapshot: its picture with every element drawn over it as a box to click (a still page; it never touches the app or page)
+items 256

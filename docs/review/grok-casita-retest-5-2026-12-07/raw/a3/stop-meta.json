@@ -1,0 +1,16 @@
+{
+  "pid": 33884,
+  "exit": 0,
+  "signal": null,
+  "start": "2026-12-06 23:26:03.402",
+  "end": "2026-12-06 23:26:03.669",
+  "ms": 267,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "session",
+    "stop",
+    "--all"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\host"
+}

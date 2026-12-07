@@ -1,0 +1,2 @@
+# Throwaway launch. The spec's driver factory adds the user-data dir, extensions dir, and DevTools port.
+program: <local VS Code path redacted>

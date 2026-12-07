@@ -1,0 +1,344 @@
+# Grok: Casita retest, round 5 (2026-12-07)
+
+Tested commit: `ff55f8fe207e88698a6eebbcf388b9a15b51094f` ("Board: chat followup-1206 ends", short `ff55f8f`).
+
+Branch: `review/grok-casita-retest-5-2026-12-07`, created from `origin/main` at that commit. No PlayBlocks source was edited. Times are MST (UTC-7). The machine clock is that zone.
+
+The board was read (`docs/board/README.md`, `docs/open-items.md`). `scripts/board.mjs` was not run and nothing was written on `main`, because this review branch may not push `main`.
+
+Display scaling was not changed. This is the 100% pass only.
+
+Raw output: `docs/review/grok-casita-retest-5-2026-12-07/`. Scratch for the run is `C:\pb\gcc\scratch5` (removed at the end; this clone stays).
+
+## Summary
+
+| # | Check | Verdict |
+| --- | --- | --- |
+| A1 | Fix line on cover and typo | not fixed |
+| A2 | Run-log error line repeats the Fix sentence | not fixed |
+| A3 | `playblocks snapshot` with no subcommand | not fixed |
+| A4 | `frame.scale` and the system icon at 100% | works |
+| A5 | Timeout, hover File 5 of 5, held-finds line | works |
+| B1 | No Playwright defaults, setting labels, single-test export | |
+| B2 | Part-of-screen pictures and the picture switches | |
+| B3 | `log cut` | |
+| B4 | Picture library | |
+| B5 | One timeline per test | |
+| B6 | Workbench flipbook | |
+| B7 | Clips, completeCopy, frozen pages | |
+| B8 | Settings blocks and ReportPortal | |
+| B9 | Remote machines, localhost only | |
+| B10 | pictureReach | |
+| B11 | Efficiency trial | |
+| B12 | Windows e2e | |
+
+B rows are filled in as those parts finish.
+
+## Set-up
+
+Node `v22.18.0`, npm `11.4.2`.
+
+| Command | Exit | Time (MST) | Expected | Got | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| `npm ci` | 0 | finished by 23:17 (log stamp); tool duration 4.10 s | install from the lockfile | `added 238 packages, and audited 239 packages in 4s` | matches |
+| `npm run build` | 0 | finished by 23:17 (log stamp); tool duration 6.65 s | `tsc` and asset copy | `tsc -p tsconfig.build.json && node scripts/copy-assets.ts` completed | matches |
+| `npx playwright install chromium` | 0 | before 23:19 | Chromium available | exit 0, no download lines | matches |
+
+`npm ci` warnings, quoted:
+
+```
+(node:47912) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+npm warn EBADENGINE Unsupported engine {
+npm warn EBADENGINE   package: 'lighthouse@13.7.0',
+npm warn EBADENGINE   required: { node: '>=22.19' },
+npm warn EBADENGINE   current: { node: 'v22.18.0', npm: '11.4.2' }
+npm warn EBADENGINE }
+npm warn deprecated axios-retry@4.5.0: axios-retry is no longer maintained. See https://github.com/softonic/axios-retry for alternatives.
+1 critical severity vulnerability
+```
+
+The same `NO_COLOR` warning is on `npm run build` and on every later `node` process. It is the shell's `NO_COLOR` plus `FORCE_COLOR`, not a PlayBlocks message.
+
+Display, `GetDpiForMonitor` effective DPI (`raw/part1/dpi.txt`):
+
+```
+screen primary=True device=\\.\DISPLAY5 bounds=0,0 1920x1080 work=0,0 1920x1032 dpi=96x96 rc=0
+screen primary=False device=\\.\DISPLAY6 bounds=-1920,3 1920x1080 work=-1920,3 1920x1032 dpi=96x96 rc=0
+```
+
+Both monitors are 96 dpi, which is 100%. The scale was not changed.
+
+Fail project: `C:\pb\gcc\scratch5\fail`. `node_modules/playblocks` is a junction to this repo. `node_modules/@playwright/test` is a junction to this repo's Playwright. Specs are the round 4 harness (`harness/`). The VS Code program path in that harness was a local user directory; it is redacted in the committed copy and that spec was not run. Commands are `node C:\pb\gcc\r5\repo\dist\cli\bin.js ...` with stdout and stderr piped to files.
+
+## A1. Fix line on cover and typo
+
+Command, cwd `C:\pb\gcc\scratch5\fail`:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test explain.spec.ts
+```
+
+Node pid 82596. Exit 1. Wall clock 24713 ms. Started 23:19:21.983, ended 23:19:46.696. Envelope `ms` 24177. Launch `playblocks-results/20261206-231924-9d4b`. Stdout: `raw/a1/stdout.txt`.
+
+The whole stdout:
+
+```
+{"ok":false,"op":"test","ms":24177,"err":{"code":"E_ASSERT","msg":"6 failed, 0 passed: explain.spec.ts:34 element under a cover: TimeoutError: locator.click: Timeout 2000ms exceeded.; in \"click the \"Covered\" Button\"; explain.spec.ts:42 element in a closed tab: PbError: the element is not shown yet: a person would first click the \"Two\" Tab; Fix: say it in the test (\"click the \"Two\" Tab\"), or let steps do it: settings({ reveal: { select: true } }); in \"click the \"Inside tab\" Button, then ensure the \"Inside tab\" Button has text \"nope\"\"; explain.spec.ts:60 element with opacity 0.01: PbError: the \"Faint\" Button is transparent (opacity 0.01): a person cannot see it to click it; Fix: wait for it to fade in, or act in full mode if the test means the hidden element; in \"click the \"Faint\" Button, then ensure the \"Faint\" Button has text \"nope\"\"; explain.spec.ts:68 typo in a name: TimeoutError: locator.click: Timeout 1500ms exceeded.; Did you mean \"Save\"? Nothing on the page is named \"Savee\".; in \"click the \"Savee\" Button\"; explain.spec.ts:74 cross-origin iframe with a typed value and a password: TimeoutError: locator.click: Timeout 1500ms exceeded.; in \"click the \"Not there\" Button\"","retry":false,"fix":"full report: C:\\pb\\gcc\\scratch5\\fail\\.playblocks\\last-run.json"}}
+```
+
+Closed tab, `errors[0].msg` (`raw/a1/closed-tab-errors0-msg.txt`) and the error-context Error details:
+
+```
+PbError: the element is not shown yet: a person would first click the "Two" Tab
+Fix: say it in the test ("click the "Two" Tab"), or let steps do it: settings({ reveal: { select: true } })
+```
+
+Opacity 0.01, `errors[0].msg` and the error-context Error details:
+
+```
+PbError: the "Faint" Button is transparent (opacity 0.01): a person cannot see it to click it
+Fix: wait for it to fade in, or act in full mode if the test means the hidden element
+```
+
+Cover, `errors[0].msg` (942 bytes, `raw/a1/cover-errors0-msg.txt`). The start:
+
+```
+TimeoutError: locator.click: Timeout 2000ms exceeded.
+The composite: n3 (button "Covered") is covered by n4 (div): a person would wait for it to go, or close it first
+```
+
+The error-context Error details are the same two lines, then the Playwright call log. There is no `Fix:` line in the envelope, in `errors[0].msg`, or in `error-context.md`.
+
+Typo, `errors[0].msg` (`raw/a1/typo-errors0-msg.txt`) and the error-context Error details:
+
+```
+TimeoutError: locator.click: Timeout 1500ms exceeded.
+Call log:
+  - waiting for getByRole('button', { name: /^\s*Savee\s*$/u, includeHidden: false })...
+
+Did you mean "Save"? Nothing on the page is named "Savee".
+```
+
+The envelope has `Did you mean "Save"? Nothing on the page is named "Savee".` There is no `Fix:` line in the envelope, in `errors[0].msg`, or in `error-context.md`.
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| cover, `Fix:` in envelope, `errors[0].msg`, and error-context | a `Fix:` line in all three | composite sentence only, no `Fix:` | MISMATCH |
+| typo, `Fix:` in the same three places | a `Fix:` line in all three | `Did you mean "Save"?` only, no `Fix:` | MISMATCH |
+| closed tab and opacity still carry `Fix:` | those two sentences | both present in the envelope, the record, and error-context | matches |
+
+Same shape as round 4. Verdict: not fixed.
+
+## A2. The run log's error line repeats the Fix sentence
+
+### Text Editor, three fresh Notepads
+
+Command, cwd `C:\pb\gcc\scratch5\fail`:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/hover-case-5.spec.ts --grep "\([123]\)"
+```
+
+Node pid 21240. Exit 1. Wall clock 26018 ms. Started 23:20:45.268, ended 23:21:11.286. Envelope `ms` 25510. Launch `20261206-232046-3d79`. Stdout: `raw/a2/hover-stdout.txt`.
+
+The envelope has the Fix sentence on all three failures:
+
+```
+Fix: "Text editor" differs only in letter case: double quotes keep case, so write it as the app shows it, or in single quotes ('Text Editor') to ignore case
+```
+
+Each `log.jsonl` error entry does not. Quoted, one per run:
+
+```
+{"id":16,"t":7192,"k":"error","lvl":"error","p":3,"msg":"PbError: nothing matches the \"Text Editor\" Textbox","sig":"66f4c270","tpl":"T9"}
+{"id":16,"t":6942,"k":"error","lvl":"error","p":3,"msg":"PbError: nothing matches the \"Text Editor\" Textbox","sig":"66f4c270","tpl":"T9"}
+{"id":16,"t":6901,"k":"error","lvl":"error","p":3,"msg":"PbError: nothing matches the \"Text Editor\" Textbox","sig":"66f4c270","tpl":"T9"}
+```
+
+The three `.playblocks-events/*.jsonl` files for this launch (2,369 bytes each) have a failed phrase and no error message:
+
+```
+{"type":"phrase","phrase":"hover over the \"Text Editor\" Textbox","status":"failed","ms":4975,...}
+```
+
+`findstr` for `Fix:` and `"type":"error"` in those files exited 1 (no match). Those event files also contain a machine name and a local program path, so they are not committed.
+
+### Closed tab (the A1 run)
+
+`log.jsonl` of `element-in-a-closed-tab-31ed75df-r0`, the only error entry:
+
+```
+{"id":12,"t":578,"k":"error","lvl":"error","p":2,"msg":"PbError: the element is not shown yet: a person would first click the \"Two\" Tab","sig":"42616740","tpl":"T11"}
+```
+
+The record's `errors[0].msg` for that test is 187 bytes and does contain the `Fix:` line (A1). The log entry does not.
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| Text Editor error entry includes the `Fix:` sentence | the case sentence | `msg` is only `PbError: nothing matches the "Text Editor" Textbox` | MISMATCH |
+| closed-tab error entry includes the `Fix:` sentence | the tab sentence | `msg` stops at `click the "Two" Tab` | MISMATCH |
+
+`src/records/entries.ts` clips an error message to 160 characters after collapsing whitespace. The closed-tab message is 187 bytes, so a 160-character clip would still have started the `Fix:` sentence. The stored log line is only the first sentence, with no ellipsis, so the log writer is not using the full `errors[0].msg`. Verdict: not fixed.
+
+## A3. `playblocks snapshot` with no subcommand
+
+`host serve` cwd `C:\pb\gcc\scratch5\host`, node pid 57660, listening on `127.0.0.1` port 52872 (from `.playblocks/host.json`; the token is not recorded). Then:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js session start --app notepad.exe
+```
+
+Node pid 7956. Exit 0. Wall 1312 ms. 23:22:54.844–23:22:56.156. Envelope `ms` 1080.
+
+```
+{"ok":true,"op":"session.start","ms":1080,"items":[{"session":"s1","kind":"desktop"}]}
+```
+
+`snapshot` with no subcommand. Node pid 39612. Exit 1. Wall 540 ms. 23:23:02.059–23:23:02.599. Envelope `ms` 0. `raw/a3/snapshot-stdout.txt`:
+
+```
+{"ok":false,"op":"snapshot","ms":0,"err":{"code":"E_UNKNOWN_OP","msg":"unknown operation \"snapshot\"","retry":false,"fix":"list operations with: playblocks ops","candidates":["snapshot.viewer","snapshot.query","snapshot.outline","snapshot.at","snapshot.node","snapshot.evidence","snapshot.replay"]}}
+```
+
+`snap`. Node pid 72524. Exit 0. Wall 495 ms. 23:23:07.490–23:23:07.985. Envelope `ms` 276. `raw/a3/snap-stdout.txt`:
+
+```
+{"ok":true,"op":"snap","ms":276,"items":[{"title":"Untitled - Notepad","file":".playblocks\\snapshots\\s1-1.json","visible":45,"reachable":0},"# Untitled - Notepad","n2 textbox \"Text editor\"", ...]}
+```
+
+`playblocks ops --all` (node pid 74508, exit 0, 23:25:52.275–23:25:52.850, 256 operations) lists `snap` and the `snapshot.*` operations, and does not list an operation named `snapshot`. `raw/a3/ops-snap.txt`:
+
+```
+snap  Snapshot the session: compact outline (human mode: visible and reachable only)
+snapshot.at  What is at a point of a saved snapshot: ...
+snapshot.viewer  Write the viewer for a stored snapshot: ...
+```
+
+`guide/workbench.md` line 19: `snap` saves each snapshot; `snapshot_query`, `snapshot_outline`, `snapshot_node` and `snapshot_replay` work on saved ones. Line 6: `snapshot viewer <snapshot.json>` writes the picture. The guide does not say that bare `snapshot` is an alias of `snap`.
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| `snapshot` writes the JSON or is an alias of `snap` | a snapshot file, or an accepted alias | `E_UNKNOWN_OP`, same as round 4 | MISMATCH |
+| `snap` writes the snapshot JSON | a file path in the envelope | `.playblocks\snapshots\s1-1.json` | matches |
+
+The CLI matches the guide and `playblocks ops`. The prompt's bare `snapshot` is the thing that disagrees. Verdict: not fixed as an alias; the docs and the CLI agree, and the prompt is wrong.
+
+## A4. `frame.scale` and the system icon at 100%
+
+Same session. `screenshot` to `window.png`. Node pid 61596. Exit 0. Wall 234 ms. 23:23:30.939–23:23:31.173. Envelope `ms` 30.
+
+```
+{"ok":true,"op":"screenshot","ms":30,"items":[{"file":"window.png","bytes":23146}]}
+```
+
+`snapshot viewer .playblocks\snapshots\s1-1.json`. Node pid 30208. Exit 0. Wall 656 ms. 23:24:15.037–23:24:15.693. Envelope `ms` 117.
+
+```
+{"ok":true,"op":"snapshot.viewer","ms":117,"items":[{"file":"...\\viewer.html","picture":false}]}
+```
+
+The viewer HTML says `No picture was kept with this snapshot.` The desktop `snapshot()` in `src/driver-windows/driver.ts` does not set `file.screenshot`, and `snap` writes that file as-is. The separate `screenshot` file is the window picture (`raw/a4/window.png`).
+
+From `s1-1.json` (12,301 bytes; no user path or machine name), recorded in `raw/a4/fields.txt` before `session stop` deleted the snapshots:
+
+```
+meta {"title":"Untitled - Notepad","app":"notepad.exe","capturedAt":"2026-12-07T06:23:07.849Z","dpi":96,"dpiAware":"system"}
+frame {"scroll":{"x":0,"y":0},"origin":{"x":-1790,"y":133},"scale":1,"screen":{"x":-1920,"y":3,"w":1920,"h":1032},"treeAt":1796624587699}
+viewport {"width":1202,"height":672}
+```
+
+`n42` menuitem "System" (the system menu icon) box `8,8,22,22`. The PNG is 1202×672, the same as the viewport. The window origin is on the left monitor (`x=-1790`), and `frame.screen` is that monitor's work area (`-1920,3` 1920×1032), which matches `dpi.txt`.
+
+Blue pixels of the icon mark (B > R+30, B > G+10, B > 80) inside a 30 px pad of that box: 162 pixels, 69 inside the box. Bounds `x=24 y=18 w=12 h=14`. The mark runs 6 px past the right of the box and 2 px past the bottom. A row map of that corner shows the blue block on the right of the 22×22 box and the two rows under it. Picture: `raw/a4/window.png`.
+
+What the docs say `frame.scale` means. `guide/` does not define it. The code comment in `src/driver-windows/driver.ts` (lines 40–42) does:
+
+```
+device pixels per box unit is the window's DPI over 96 for an unaware helper (its boxes are scaled), the DPI over the
+system DPI for a system-aware one, and 1 for a per-monitor aware one (its boxes are real pixels).
+```
+
+Judgment call 115 in `docs/review/judgment-calls-clean-sheet.md`:
+
+```
+frame.scale is the window's DPI over 96 for the default (DPI-unaware) helper, over the system DPI for a system-aware one, and 1 for a per-monitor aware one (PLAYBLOCKS_DPI_AWARE=1); meta.dpiAware names which. frame.screen is the work area (no taskbar) of the window's monitor, in the boxes' pixels.
+```
+
+This run's helper is system-aware (`meta.dpiAware` is `system`) and `meta.dpi` is 96, so `frame.scale` 1 matches that definition at 100%. The round 4 question (scale 1 at 125% and 150%, where 1.25 and 1.5 were expected) is the same definition: a system-aware helper divides by the system DPI, which follows the monitor, so the scale stays 1. This pass did not change the display scale, so 125% and 150% were not measured.
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| `frame.scale`, `meta.dpi`, `meta.dpiAware`, `frame.screen` at 100% | present; scale 1 and dpi 96 at 100% | scale 1, dpi 96, dpiAware `system`, screen the left work area | matches |
+| PNG size equals the viewport | 1202×672 | 1202×672, 23146 bytes | matches |
+| system icon mark past its box | measured | 6 px right, 2 px bottom | measured |
+| docs say what scale means for a system-aware helper | a definition | the code comment and judgment call 115; the guide does not | matches the code comment and call 115 |
+
+Verdict: works. The icon already runs 6 px past the right and 2 px past the bottom at 100%, which is the baseline for the scale pass. The viewer did not embed the screenshot (`picture: false`).
+
+`session stop --all` (node pid 33884, exit 0, wall 267 ms, 23:26:03.402–23:26:03.669, envelope `ms` 32) returned `{"stopped":1}` and removed the session's snapshot files.
+
+## A5. Quick holds
+
+### Notepad click, timeout 1000, one run
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/notepad-five.spec.ts --grep "\(1\)"
+```
+
+Node pid 32480. Exit 1. Wall 5888 ms. 23:26:25.171–23:26:31.059. Envelope `ms` 5339. Launch `20261206-232626-2857`.
+
+The click phrase in `log.jsonl`:
+
+```
+{"id":11,"t":2988,"p":3,"st":2,"k":"phrase","msg":"click the \"Nothing here\" Button","ms":1017,"ok":false,"tpl":"T5"}
+```
+
+The step line is `ms` 1022. The outline `attachments/0-app-notepad-outline.txt` has no `w0`. A graft note is on the open step (`"msg":"graft"`), and the click does not wait out a 5 s graft.
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| failing step time | about 1.0–1.1 s | phrase 1017 ms, step 1022 ms | matches |
+| no `w0` graft node | none in the outline | no match | matches |
+
+Still fine.
+
+### Hover File, 5 of 5
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/hover-file-20.spec.ts --grep "\([1-5]\)"
+```
+
+Node pid 45508. Exit 0. Wall 11476 ms. 23:27:00.966–23:27:12.442. Envelope `ms` 10909. Launch `20261206-232702-d13b`.
+
+```
+{"ok":true,"op":"test","ms":10909,"items":[{"passed":5,"failed":0,"flaky":0,"skipped":0,"ms":10056,...}]}
+```
+
+Hover step `ms`: 76, 75, 64, 63, 68. Phrase `ms`: 73, 72, 61, 60, 66. 5 passed, 0 failed. Still fine.
+
+### Held-finds line, once
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/big-page.spec.ts
+```
+
+Node pid 46372. Exit 0. Wall 22447 ms. 23:27:27.798–23:27:50.245. Envelope `ms` 21922. Launch `20261206-232729-9dea`.
+
+The only matching log line:
+
+```
+{"id":27,"t":2328,"p":3,"st":2,"k":"log","msg":"finding an element on this page took 638 ms: each element found is held for the rest of its step","tpl":"T12"}
+```
+
+No over-budget line. One held-finds line. Still fine.
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| hover File | 5 of 5 | passed 5, failed 0 | matches |
+| held-finds line once | one line, no over-budget line | one line, 638 ms | matches |
+
+Verdict: works.
+
+## 125% and 150%
+
+Run as a second pass after this report (see the sections appended below).

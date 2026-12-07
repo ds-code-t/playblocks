@@ -1,0 +1,2 @@
+PbError: the "Faint" Button is transparent (opacity 0.01): a person cannot see it to click it
+Fix: wait for it to fade in, or act in full mode if the test means the hidden element
