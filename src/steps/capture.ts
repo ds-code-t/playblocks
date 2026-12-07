@@ -6,7 +6,7 @@
 // CSS animations and hover change what is on screen without any of these.
 import type { Page } from '@playwright/test';
 import type { BrowserDriver } from '../driver-browser/index.ts';
-import { LIGHTER, RECIPES, type Recipe, recipeOf, type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
+import { type Recipe, recipeOf, type SnapshotFile, THRESHOLDS } from '../snapshot/index.ts';
 import { currentSettings } from './settings.ts';
 import { recordEvent } from '../records/index.ts';
 
@@ -61,8 +61,8 @@ export async function changeKey(page: Page): Promise<string> {
     .catch(() => `gone:${Date.now()}`);
 }
 
-const steppedDown = new WeakMap<Page, string>();
-const ORDER = ['agent', 'step', 'big-page', 'light'];
+/** Pages whose capture went over the recipe's budget (said once per page; no step-down, CS 45). */
+const overBudget = new WeakSet<Page>();
 
 /** The composite snapshot of the page now, reusing the last one while nothing changed. */
 export async function pageCapture(
@@ -75,11 +75,10 @@ export async function pageCapture(
   }
   const { BrowserDriver } = await import('../driver-browser/index.ts');
   const driver = new BrowserDriver(page);
-  const { applyOverrides, LIGHTER, RECIPES, recipeOf, sourcesFor } = await import('../snapshot/index.ts');
-  // The recipe in force, or the lighter one this page stepped down to when it went over budget.
-  let recipe = recipeOf(currentSettings().composite);
-  const down = steppedDown.get(page);
-  if (down && RECIPES[down] && ORDER.indexOf(down) > ORDER.indexOf(recipe.name)) recipe = RECIPES[down];
+  const { applyOverrides, recipeOf, sourcesFor } = await import('../snapshot/index.ts');
+  // The recipe in force. A page over budget is not captured lighter (batch 8, CS 45: no light
+  // version); giant pages are read by the viewport walker and steps find words first on the page.
+  const recipe = recipeOf(currentSettings().composite);
   // Steps choose their sources together with the recipe (Dan, 2026-12-06 00:22, locked).
   const engine = page.context().browser()?.browserType().name();
   // The capture reads the page (tier "page"); nothing that changes it is picked.
@@ -96,14 +95,13 @@ export async function pageCapture(
       note: `${recipe.name}: ${plan.use.join(', ')}${plan.missing.length ? `; nobody here tells ${plan.missing.join(', ')}` : ''}`,
     },
   ];
-  // Rich within a budget per step: a page that goes over it is captured lighter from the next step.
-  const next = LIGHTER[recipe.name];
-  if (recipe.budgetMs && ms > recipe.budgetMs && next) {
-    steppedDown.set(page, next);
+  // Over the recipe's budget: said once per page, and nothing changes (CS 45).
+  if (recipe.budgetMs && ms > recipe.budgetMs && !overBudget.has(page)) {
+    overBudget.add(page);
     recordEvent({
       type: 'log',
       level: 'info',
-      msg: `the page's capture took ${ms} ms, over the ${recipe.name} budget of ${recipe.budgetMs} ms: the next steps use the ${next} recipe`,
+      msg: `the page's capture took ${ms} ms, over the ${recipe.name} budget of ${recipe.budgetMs} ms`,
     });
   }
   // The capture itself may bump the counter (closed roots are handed over): key it after.
@@ -121,12 +119,10 @@ export function noteFindTime(page: Page, ms: number): void {
   const recipe = recipeNow(page);
   if (!recipe.budgetMs || ms <= recipe.budgetMs || foundSlow.has(page)) return;
   foundSlow.add(page);
-  const next = LIGHTER[recipe.name];
-  if (next) steppedDown.set(page, next);
   recordEvent({
     type: 'log',
     level: 'info',
-    msg: `finding the element took ${ms} ms on this page, over the ${recipe.name} budget of ${recipe.budgetMs} ms: each element found is held for the rest of its step${next ? `, and the next captures use the ${next} recipe` : ''}`,
+    msg: `finding the element took ${ms} ms on this page, over the ${recipe.name} budget of ${recipe.budgetMs} ms: each element found is held for the rest of its step`,
   });
 }
 
@@ -153,11 +149,8 @@ export function noteFindsHeld(page: object, ms: number, log: (msg: string) => vo
 function logInfo(msg: string): void {
   recordEvent({ type: 'log', level: 'info', msg });
 }
-function recipeNow(page: Page): Recipe {
-  let r = recipeOf(currentSettings().composite);
-  const down = steppedDown.get(page);
-  if (down && RECIPES[down] && ORDER.indexOf(down) > ORDER.indexOf(r.name)) r = RECIPES[down];
-  return r;
+function recipeNow(_page: Page): Recipe {
+  return recipeOf(currentSettings().composite);
 }
 
 /** The visibility cut-offs in force (setting "visibility"), written into the file when not the defaults. */

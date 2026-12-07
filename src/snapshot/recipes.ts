@@ -15,9 +15,9 @@ export interface Recipe {
   /** Keep a picture with the snapshot, so "is it drawn" can be answered. */
   picture: boolean;
   /**
-   * The time a capture may take (Dan, 2026-12-06 00:22, locked): rich within this budget. A page
-   * whose capture goes over it gets the next lighter recipe on the following steps (big-page, then
-   * light), and the record says so. 0: no budget.
+   * The time a capture or a find may take (Dan, 2026-12-06 00:22, locked): rich within this budget.
+   * Going over it is said once per page in the run log; nothing steps down to a lighter recipe
+   * (batch 8, CS 45). 0: no budget.
    */
   budgetMs?: number;
   /**
@@ -29,15 +29,6 @@ export interface Recipe {
   /** DOM nodes over which a page is huge (auto base). Default 30,000. */
   huge?: number;
 }
-
-/** The lighter recipe a slow page steps down to, in order. */
-export const LIGHTER: Record<string, string | undefined> = {
-  agent: 'step',
-  failure: undefined,
-  step: 'big-page',
-  'big-page': 'light',
-  light: undefined,
-};
 
 /**
  * The sources a recipe uses on a surface (Dan, 2026-12-06 00:22, locked: steps choose their sources

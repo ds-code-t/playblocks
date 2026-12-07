@@ -39,7 +39,7 @@ export {
 } from './model.ts';
 export { type Evidence, evidence, evidenceLine } from './evidence.ts';
 export { MARKER_CSS, MARKER_TYPE, type MarkerKind, markersIn } from './markers.ts';
-export { LIGHTER, type Recipe, RECIPES, type RecipeSetting, recipeOf, sourcesFor } from './recipes.ts';
+export { type Recipe, RECIPES, type RecipeSetting, recipeOf, sourcesFor } from './recipes.ts';
 export { mapBox, type Space, type SpaceKind, spaceOfRef, spacesOf, toTop } from './spaces.ts';
 export { iou, type MergeResult, mergeRecords, type SourceRecord } from './merge.ts';
 export { loadSnapshot, ops } from './ops.ts';
