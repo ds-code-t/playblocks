@@ -3,7 +3,7 @@
 status: active
 purpose: Group the open items by functionality into review-lock-build batches
 started: 2026-12-07T04:27:41Z
-last seen: 2026-12-07T12:09:38Z
+last seen: 2026-12-07T23:09:16Z
 inbox mark: 2026-12-07T05:49:30Z
 
 ## Log
@@ -23,3 +23,4 @@ inbox mark: 2026-12-07T05:49:30Z
 - 2026-12-07T12:08:58Z build: batches 5-9 pushed (438bdae..b214d09); reports build-2026-12-07-batch-5..9.md; claims left for planning-1206b to release
 - 2026-12-07T12:09:35Z released build-batch-5: built (e56928f, 438bdae..b214d09); report docs/review/build-2026-12-07-batch-5.md
 - 2026-12-07T12:09:38Z released build-batches-6-9: built; reports build-2026-12-07-batch-6..9.md
+- 2026-12-07T23:09:16Z claimed build-batches-10-11
