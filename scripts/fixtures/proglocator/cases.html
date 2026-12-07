@@ -1,0 +1,65 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Programmatic locator cases</title>
+<style>
+  body { font: 14px sans-serif; }
+  .row { display: flex; gap: 8px; margin: 4px 0; }
+  .grid { display: grid; grid-template-columns: 120px 120px 120px; }
+  .cookie { position: fixed; left: 0; right: 0; bottom: 0; height: 60px; background: #333; color: #fff; }
+  .vgrid { height: 200px; overflow: auto; position: relative; }
+  .vgrid .spacer { height: 240000px; position: relative; }
+  .vgrid .vr { position: absolute; height: 24px; left: 0; right: 0; }
+  .tiny { opacity: 0; }
+  mat-table { display: block; } mat-header-row, mat-row { display: flex; } mat-header-cell, mat-cell { flex: 1; }
+</style></head>
+<body>
+<!-- 1 own text --><button id="b-own">Submit order</button>
+<!-- 2 split text --><button id="b-split"><span>Sub</span><span>scribe</span></button>
+<!-- 3 icon button, name only in aria-label --><button id="b-icon" aria-label="Delete"><svg width="12" height="12"></svg></button>
+<!-- 4 image button, name in alt --><button id="b-img"><img alt="Print" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></button>
+<!-- 5 label for --><label for="t-for">Email</label><input id="t-for">
+<!-- 6 wrapping label --><label>Phone <input id="t-wrap"></label>
+<!-- 7 aria-labelledby far away --><span id="lbl-far">Postal code</span><div><div><input id="t-lb" aria-labelledby="lbl-far"></div></div>
+<!-- 8 placeholder only --><input id="t-ph" placeholder="Search orders">
+<!-- 9 label above, div soup --><div class="f"><div class="l"><span>Account&nbsp;number</span></div><div class="c"><div><input id="t-above"></div></div></div>
+<!-- 10 flat run, labels first --><div class="row"><span>First name</span><input id="t-first"><span>Last name</span><input id="t-last"></div>
+<!-- 11 flat run, controls first --><div class="row"><input type="checkbox" id="c-terms"><span>Accept terms</span><input type="checkbox" id="c-share"><span>Share data</span></div>
+<!-- 12 label with colon --><div><span>City:</span> <input id="t-colon"></div>
+<!-- 13 dropdown by label --><label for="s-country">Country</label><select id="s-country"><option>Peru</option></select>
+<!-- 14 radios in two groups with the same words -->
+<fieldset id="g-email"><legend>Contact by email</legend><label><input type="radio" name="e" id="r-email-yes">Yes</label><label><input type="radio" name="e" id="r-email-no">No</label></fieldset>
+<fieldset id="g-phone"><legend>Contact by phone</legend><label><input type="radio" name="p" id="r-phone-yes">Yes</label><label><input type="radio" name="p" id="r-phone-no">No</label></fieldset>
+<!-- 15 tabs: duplicate Save in a hidden panel --><div role="tabpanel" id="p-main"><button id="b-save-main">Save</button></div><div role="tabpanel" id="p-other" hidden><button id="b-save-other">Save</button></div>
+<!-- 16 transparent duplicate --><button id="b-ghost" class="tiny">Archive</button><button id="b-archive">Archive</button>
+<!-- 17 two Edit buttons in two rows of a real table -->
+<table id="tbl"><thead><tr><th>Name</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead><tbody>
+<tr><td>Ada</td><td>12.00</td><td>Open</td><td><button id="b-edit-ada">Edit</button></td></tr>
+<tr><td>Bob</td><td>7.50</td><td>Closed</td><td><button id="b-edit-bob">Edit</button></td></tr></tbody></table>
+<!-- 18 div grid with no roles -->
+<div class="grid" id="dg"><div class="h">Name</div><div class="h">Amount</div><div class="h">Status</div>
+<div class="c">Cy</div><div class="c" id="dg-cy-amount">3.25</div><div class="c">Open</div>
+<div class="c">Di</div><div class="c" id="dg-di-amount">9.10</div><div class="c">Held</div></div>
+<!-- 19 div rows with no roles --><div id="dr"><div class="hdr"><span>Name</span><span>Amount</span></div>
+<div class="r"><span>Eve</span><span id="dr-eve-amount">4.00</span></div><div class="r"><span>Fay</span><span id="dr-fay-amount">8.00</span></div></div>
+<!-- 20 Angular-style custom tags -->
+<mat-table id="mt"><mat-header-row><mat-header-cell>Name</mat-header-cell><mat-header-cell>Amount</mat-header-cell></mat-header-row>
+<mat-row><mat-cell>Gus</mat-cell><mat-cell id="mt-gus-amount">5.55</mat-cell></mat-row></mat-table>
+<!-- 21 vertical key/value table --><table id="kv"><tr><th>Status</th><td id="kv-status">Pending</td></tr><tr><th>Owner</th><td id="kv-owner">Hal</td></tr></table>
+<!-- 22 row headers --><table id="rh"><tr><td></td><th scope="col">Q1</th><th scope="col">Q2</th></tr>
+<tr><th scope="row">Revenue</th><td id="rh-rev-q1">10</td><td id="rh-rev-q2">20</td></tr></table>
+<!-- 23 read-only label/value pairs --><div class="ro"><div class="lab">Due date</div><div class="val" id="ro-due">2026-12-24</div></div>
+<dl><dt>Priority</dt><dd id="dl-priority">High</dd></dl>
+<!-- 24 open shadow root --><div id="host-open"></div>
+<!-- 25 same-origin iframe --><iframe id="fr" srcdoc="<label for='x'>Coupon</label><input id='fr-coupon'>"></iframe>
+<!-- 26 covered by a cookie banner --><div style="height:1200px"></div><button id="b-covered" style="position:fixed;bottom:10px;left:10px">Checkout</button>
+<div class="cookie" id="cookie">We use cookies <button id="b-cookie-ok">OK</button></div>
+<!-- 27 virtual grid: 10,000 rows, about ten drawn -->
+<div class="vgrid" id="vg" role="grid" aria-rowcount="10000"><div class="spacer"></div></div>
+<script>
+  document.getElementById('host-open').attachShadow({ mode: 'open' }).innerHTML = '<button id="sh-refresh">Refresh</button>';
+  const vg = document.getElementById('vg'), sp = vg.firstChild;
+  const draw = () => { sp.querySelectorAll('.vr').forEach((r) => r.remove()); const f = Math.floor(vg.scrollTop / 24);
+    for (let i = f; i < f + 10 && i < 10000; i++) { const d = document.createElement('div'); d.className = 'vr'; d.setAttribute('role', 'row');
+      d.setAttribute('aria-rowindex', String(i + 1)); d.style.top = i * 24 + 'px'; d.innerHTML = '<span role="gridcell">Item ' + i + '</span>'; sp.appendChild(d); } };
+  vg.onscroll = draw; draw();
+</script>
+</body></html>
