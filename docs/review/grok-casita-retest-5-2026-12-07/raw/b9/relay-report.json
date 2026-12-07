@@ -1,0 +1,46 @@
+{
+  "started": "2026-12-07T07:36:21.416Z",
+  "pids": [
+    37500,
+    30960
+  ],
+  "relayPort": 4472,
+  "relayLine": "PlayBlocks relay on port 4472",
+  "behindLine": "PlayBlocks machine server \"behind-nat\" through the relay, PlayBlocks 0.0.0; certificate E2:DC:0C:B7:E3:88:CB:36:73:C8:FE:CA:E9:20:DE:64:5E:98:10:88:22:98:B0:04:96:EA:ED:10:58:E7:28:1E",
+  "fingerprint": "E2:DC:0C:B7:E3:88:CB:36:73:C8:FE:CA:E9:20:DE:64:5E:98:10:88:22:98:B0:04:96:EA:ED:10:58:E7:28:1E",
+  "connect": {
+    "ms": 31,
+    "machineName": "behind-nat",
+    "playblocks": "0.0.0",
+    "playwright": "1.65.2",
+    "slots": 1,
+    "screens": [
+      {
+        "w": 1920,
+        "h": 1080,
+        "x": 0,
+        "y": 0,
+        "scale": 1,
+        "primary": true
+      },
+      {
+        "w": 1920,
+        "h": 1080,
+        "x": -1920,
+        "y": 3,
+        "scale": 1,
+        "primary": false
+      }
+    ]
+  },
+  "wrongKey": {
+    "ms": 3,
+    "message": "the relay 127.0.0.1:4472: bad key"
+  },
+  "ok": true,
+  "stopped": [
+    37500,
+    30960
+  ],
+  "ended": "2026-12-07 00:36:23.307"
+}

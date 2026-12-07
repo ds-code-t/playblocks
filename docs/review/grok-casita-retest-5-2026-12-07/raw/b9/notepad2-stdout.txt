@@ -1,0 +1,1 @@
+{"ok":false,"op":"test","ms":11544,"err":{"code":"E_ASSERT","msg":"1 failed, 0 passed: remote.spec.ts:10 notepad on the machine: PbError: loop-vdi: Cannot read properties of null (reading 'button'); in \"enter \"pb-r5-note\" into the 'Text Editor' Textbox\"","retry":false,"fix":"full report: C:\\pb\\gcc\\scratch5\\b9\\proj\\.playblocks\\last-run.json"}}

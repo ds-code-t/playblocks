@@ -27,7 +27,7 @@ Raw output: `docs/review/grok-casita-retest-5-2026-12-07/`. Scratch for the run 
 | B6 | Workbench flipbook | partly fixed |
 | B7 | Clips, completeCopy, frozen pages | partly fixed |
 | B8 | Settings blocks and ReportPortal | partly fixed |
-| B9 | Remote machines, localhost only | |
+| B9 | Remote machines, localhost only | partly fixed |
 | B10 | pictureReach | |
 | B11 | Efficiency trial | |
 | B12 | Windows e2e | |
@@ -1016,6 +1016,216 @@ The server logged 34 requests. All 34 had `authMatch` true and `keyInBody` false
 The reporter's `PlayBlocks ReportPortal: N distinct pictures sent` line was not in stdout or stderr of either run.
 
 Verdict: partly fixed. The block is listed, a secret in the file is refused, and ReportPortal on 127.0.0.1 sends a launch, nested steps, and the `every` picture, with the key out of the body and the saved results. The environment token is not masked in the CLI envelope or in every record field. `pictures: failure` did not send the failing step's picture. The not-installed error did not run, because this clone already contains the agent.
+
+## B9. Remote machines, localhost only
+
+Commits `88b1aa5`, `ff2323a`, `fb3b959`. The server stayed on `127.0.0.1`. The default bind `0.0.0.0` was not tested. No firewall window appeared (`wins-fw.exe` printed `NONE` before the share server listened, after it listened, and after it stopped). `machines.run` was not called: it dispatches a GitHub Actions workflow and needs `GITHUB_TOKEN`. The map the initiator would serve was exercised locally instead.
+
+### Serve, status, pause, resume, log
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js machine serve --port 4471 --host 127.0.0.1 --allow 127.0.0.1 --name loop-vdi --state-dir C:\pb\gcc\scratch5\b9\state --slots 2
+```
+
+Node pid 54504. Still running at the end of this section (stopped in Cleanup). stderr:
+
+```
+PlayBlocks machine server "loop-vdi" on port 4471, PlayBlocks 0.0.0; certificate 28:6E:49:38:79:65:90:D8:76:32:D8:F5:07:8B:3F:31:79:28:92:73:5B:E6:3D:C1:AF:B2:BB:9D:14:55:62:EC
+```
+
+`netstat -ano -p tcp` showed `TCP 127.0.0.1:4471 0.0.0.0:0 LISTENING 54504`. matches loopback. The state directory is scratch. Its key and certificate were not committed.
+
+`machine status --port 4471 --state-dir C:\pb\gcc\scratch5\b9\state`. Node pid 60536. Exit 0. Wall 555 ms. Start 2026-12-07 00:28:26.539, end 00:28:27.094. Envelope `ms` 28:
+
+```
+{"ok":true,"op":"machine.status","ms":28,"items":[{"running":true,"fingerprint":"28:6E:49:38:79:65:90:D8:76:32:D8:F5:07:8B:3F:31:79:28:92:73:5B:E6:3D:C1:AF:B2:BB:9D:14:55:62:EC","name":"loop-vdi","playblocks":"0.0.0","playwright":"1.65.2","tags":[],"queue":{"slots":2,"inUse":0,"waiting":0,"tickets":[]},"sessions":[],"grid":null}]}
+```
+
+Expected: running, name loop-vdi, empty queue. matches.
+
+`machine pause --state-dir C:\pb\gcc\scratch5\b9\state "review pause"`. Node pid 19228. Exit 0. Wall 521 ms. Start 00:28:27.096, end 00:28:27.617. Envelope `ms` 2:
+
+```
+{"ok":true,"op":"machine.pause","ms":2,"items":[{"paused":{"by":"local","at":1796628507601,"reason":"review pause","where":"local"}}]}
+```
+
+matches. Status while paused, node pid 80448, exit 0, wall 538 ms, start 00:28:27.618, end 00:28:28.156, envelope `ms` 26, includes `"paused":{"by":"local","at":1796628507601,"reason":"review pause","where":"local"}`. matches.
+
+`machine resume --state-dir C:\pb\gcc\scratch5\b9\state`. Node pid 11184. Exit 0. Wall 522 ms. Start 00:28:28.157, end 00:28:28.679. Envelope `ms` 1: `{"ok":true,"op":"machine.resume","ms":1,"items":[{}]}`. matches. Status after resume, node pid 19808, exit 0, wall 554 ms, start 00:28:28.680, end 00:28:29.234, envelope `ms` 26, same shape as the first status and no `paused` field. matches.
+
+`machine log --state-dir C:\pb\gcc\scratch5\b9\state` before the tests. Node pid 35108. Exit 0. Wall 528 ms. Start 00:28:29.235, end 00:28:29.763. Envelope `ms` 1:
+
+```
+{"ok":true,"op":"machine.log","ms":1,"items":[{"at":"2026-12-07T07:28:14.618Z","type":"server.start","name":"loop-vdi","port":4471,"relay":null,"playblocks":"0.0.0"}]}
+```
+
+UTC 07:28 is MST 00:28. matches a start line. Later log lines are quoted redacted below (`<user>`, `<host>`). The raw log was not committed.
+
+### runOn: browser and Notepad
+
+Project `C:\pb\gcc\scratch5\b9\proj`. Master `runOn` is `loop-vdi` at `127.0.0.1:4471` with that fingerprint. No `--org`.
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/remote.spec.ts
+```
+
+Node pid 76480. Exit 1. Wall 14443 ms. Start 00:28:49.177, end 00:29:03.620. Envelope `ms` 13905: `1 failed, 1 passed`. The failure is the Notepad test. The browser test passed: Save visible, `$MACHINE.name` is `loop-vdi`, `$MACHINE.here` is `false`. matches remote mode for the browser step.
+
+The Notepad failure on that run was case: `nothing matches the "Text Editor" Textbox` with Fix `"Text editor" differs only in letter case`. The spec used double quotes. That is the spec, not the machine. The spec was changed to single quotes and rerun.
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/remote.spec.ts --grep notepad
+```
+
+Node pid 77496. Exit 1. Wall 14288 ms. Start 00:29:13.750, end 00:29:28.038. Envelope `ms` 13763:
+
+```
+expected the 'Text Editor' Textbox to be value "hello", but it has value "hello from PlayBlockshello"
+```
+
+The step did type. Windows Notepad restored this review's earlier unsaved text `hello from PlayBlocks` and the five characters were appended. The machine log for run `20261207-002915-a9c1` has `queue.enter` kind `desktop`, `desktop.attach` target `notepad.exe`, and:
+
+```
+{"at":"2026-12-07T07:29:20.735Z","type":"cmd","login":"loopback:<user>","run":"20261207-002915-a9c1","ip":"127.0.0.1","op":"desktop.call","args":{"fn":"type","args":["<5 characters>",{"slow":0}]}}
+```
+
+Typed text is masked. matches. The window was closed afterwards (a title list showed no Notepad).
+
+A third run selected the text first (`press "Control+A"`, then enter `pb-r5-note`). Node pid 76652. Exit 1. Wall 12078 ms. Start 00:30:26.023, end 00:30:38.101. Envelope `ms` 11544:
+
+```
+loop-vdi: Cannot read properties of null (reading 'button'); in "enter \"pb-r5-note\" into the 'Text Editor' Textbox"
+```
+
+Log, redacted:
+
+```
+{"at":"2026-12-07T07:30:35.539Z","op":"desktop.call","args":{"fn":"keys","args":["Control+A"]}}
+{"at":"2026-12-07T07:30:36.189Z","op":"desktop.call","args":{"fn":"click","args":[-1189,488,null]}}
+{"at":"2026-12-07T07:30:36.190Z","type":"cmd.error","op":"desktop.call","msg":"Cannot read properties of null (reading 'button')"}
+```
+
+The click x is -1189, which is on the left monitor (that monitor starts at x = -1920). The third argument is null, and the helper reads `.button` on it. Expected: select-all then type. MISMATCH. The window was closed. No further Notepad retry.
+
+### desktop.scan
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js desktop scan
+```
+
+cwd `C:\pb\gcc\scratch5\b9\proj`. Node pid 47824. Exit 0. Wall 547 ms. Start 00:36:21.379, end 00:36:21.926. Envelope `ms` 2:
+
+```
+{"ok":true,"op":"desktop.scan","ms":2,"items":[{"file":"tests/remote.spec.ts","test":"browser on the machine","desktop":false,"may":[]},{"file":"tests/remote.spec.ts","test":"notepad on the machine","desktop":true,"may":[]}]}
+```
+
+Expected: the Notepad test takes the desktop lease, the browser test does not. matches.
+
+### Relay
+
+Key: 24 random bytes, hex, held only in the process environment. Not written to a file.
+
+```
+machine relay --port 4472 --host 127.0.0.1
+machine serve --host 127.0.0.1 --allow 127.0.0.1 --name behind-nat --state-dir C:\pb\gcc\scratch5\b9\relay-state --slots 1 --relay 127.0.0.1:4472 --relay-only
+```
+
+Relay pid 37500, behind-nat pid 30960. Started 2026-12-07 00:36:21.416 MST. Both stopped with `taskkill /PID <pid> /T /F` at 00:36:23.307.
+
+```
+PlayBlocks relay on port 4472
+PlayBlocks machine server "behind-nat" through the relay, PlayBlocks 0.0.0; certificate E2:DC:0C:B7:E3:88:CB:36:73:C8:FE:CA:E9:20:DE:64:5E:98:10:88:22:98:B0:04:96:EA:ED:10:58:E7:28:1E
+```
+
+A client dialed `127.0.0.1:4472` only. Connect 31 ms. `machine.name` `behind-nat`, PlayBlocks `0.0.0`, Playwright `1.65.2`, slots 1. Screens reported by the machine: 1920x1080 at 0,0 scale 1 primary, and 1920x1080 at -1920,3 scale 1. matches. A second client with a different key failed in 3 ms: `the relay 127.0.0.1:4472: bad key`. matches.
+
+### Whole-run stream-back
+
+No initiator polling. `POST https://127.0.0.1:4471/pb/map` with the local key and `{ op: results, run: r5-kept-1 }`. HTTP 200 in 22 ms at 00:36:21.400 MST:
+
+```
+{"ok":true,"result":{"kept":"machine"}}
+```
+
+Expected when nobody is serving the run. matches. The handler does not write those bytes on the initiator.
+
+Then an initiator polled `map.serve` for run `r5-stream-1` and answered with the product's `answerMap`, writing into `C:\pb\gcc\scratch5\b9\raw\stream-results`. A passing browser test ran with `PLAYBLOCKS_MACHINE_LOCAL=1`, `PLAYBLOCKS_MACHINE_DIR` the scratch state dir, `PLAYBLOCKS_MACHINE_PORT=4471`, `PLAYBLOCKS_MACHINE_NAME=loop-vdi`, `PLAYBLOCKS_RUN_ID=r5-stream-1`. Test pid 18500. Exit 0. About 3367 ms. 2026-12-07 00:36:27.942 to 00:36:31.190 MST.
+
+The initiator received `op: results` at 07:36:31.040Z and `answerMap` returned `{"written":6}`. Paths:
+
+```
+stream-a-passing-browser-step-ae0e203c-r0/analysis.json
+stream-a-passing-browser-step-ae0e203c-r0/attachments/0-watch-ndjson-741bfca5aee1a067781ee5699b8dd9d3b56482d7.ndjson
+stream-a-passing-browser-step-ae0e203c-r0/log.jsonl
+stream-a-passing-browser-step-ae0e203c-r0/record.json
+stream-a-passing-browser-step-ae0e203c-r0/spec.ts
+launch.json
+```
+
+All six are under the results directory. A second post sent `inside.txt` and `../escape.txt`. HTTP 200 `{"ok":true,"result":{"written":1}}`. `inside.txt` exists in the results directory. `escape.txt` does not exist beside the results directory or beside its parent. matches: records arrive, and a path that leaves the folder is not written. The results folder itself contains host and user fields, so it was not committed.
+
+### Screen share
+
+Off, on the server that was started without `--screen-share`:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js machines screen loop-vdi
+```
+
+cwd the proj. Node pid 13268. Exit 1. Wall 588 ms. Start 00:36:21.397, end 00:36:21.985. Envelope `ms` 40:
+
+```
+{"ok":false,"op":"machines.screen","ms":40,"err":{"code":"E_DENIED","msg":"loop-vdi: screen sharing is off on this machine","retry":false,"fix":"its owner turns it on in the machine's own configuration (screenShare)"}}
+```
+
+Expected. matches.
+
+On, a second server, pid 49336, port 4473, `--host 127.0.0.1 --allow 127.0.0.1 --screen-share --share-minutes 1`. `netstat` showed `TCP 127.0.0.1:4473 0.0.0.0:0 LISTENING 49336`. Workbench `--open false --port 4475`, pid 5540, cwd a scratch project whose master lists only `share-vdi`. Headless Chromium opened `http://127.0.0.1:4475/`, clicked `#machines`, and the popup's Watch button was clicked at 07:39:16Z. No page screenshot was taken. The machine log:
+
+```
+{"at":"2026-12-07T07:39:16.355Z","type":"screen.share.start","login":"loopback:"}
+{"at":"2026-12-07T07:39:16.911Z","type":"cmd.error","op":"screen.frame","msg":"UI Automation: no window is attached (the desktop helper restarted); start the session again"}
+{"at":"2026-12-07T07:39:16.917Z","type":"screen.share.end","why":"bye"}
+```
+
+No `desktop.call` in that log. The Watch button only calls `machines.screen`. The picture never arrived (`naturalWidth` stayed 0 for 30 s), so there is no byte count, hash, or pixel size, and no frame file to delete.
+
+The same call from the CLI, server pid 73308 then again pid 2796, both on `127.0.0.1:4473`, `--share-minutes 1`. Second call: client pid 52096, exit 1, wall 1115 ms, envelope `ms` 584:
+
+```
+{"ok":false,"op":"machines.screen","ms":584,"err":{"code":"E_STATE","msg":"share-vdi: UI Automation: no window is attached (the desktop helper restarted); start the session again","retry":false}}
+```
+
+Server stdout in that same second:
+
+```
+PlayBlocks machine: screen being shared with loopback:
+```
+
+There is no "no longer shared" line. The log ends the share with `why: bye` when the client disconnects, not `why: time limit`. Expected: a view-only frame, then stop at 1 minute. The view-only guard holds (no input command). The frame and the time limit do not. MISMATCH.
+
+`screen.frame` calls `backend.screenshot`, and the PowerShell `screenshot` command calls `Front`, which calls `Need`. `Need` throws when `RootH` is zero. Each `screen.frame` builds a new helper that has never attached a window, so the first frame always throws. The time limit is checked only after a frame has started, and this frame never finishes.
+
+The stuck headless browser from the Workbench drive (node pid 79004, chrome-headless-shell pids 46684, 62408, 42900, 71104, 66844) was stopped with `taskkill /PID 79004 /T /F`. Share servers 49336, 73308, and 2796 were stopped the same way.
+
+### machine install, files only
+
+cwd `C:\pb\gcc\scratch5\b9\setup` (not the repo):
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js machine install --repo example/example --allow 127.0.0.1 --org example --name loop-vdi --port 4471 --out machine-setup
+```
+
+Node pid 1932. Exit 0. Wall 524 ms. Start 00:36:27.110, end 00:36:27.634. Envelope `ms` 2. Files written only under that scratch directory: `machine-setup/install-machine.ps1`, `machine-setup/install-machine.sh`, `.github/workflows/playblocks-machine.yml`. The script was not executed. It does not call `netsh` or `New-NetFirewallRule`. It would, if someone ran it:
+
+- `npm install playblocks@0.0.0` and `npx playwright install` under the user profile
+- register scheduled task `PlayBlocks machine server` at logon, `RunLevel Limited`, and start it
+- the server command is `npx --no-install playblocks machine.serve --port 4471 --allow 127.0.0.1 --org example --name loop-vdi` with no `--host`, so the code default `0.0.0.0` would apply
+- if `-RunnerToken` is passed, download the GitHub actions runner, `config.cmd` against `https://github.com/example/example`, register scheduled task `PlayBlocks runner` at logon, and start it
+
+The workflow sets `PLAYBLOCKS_MACHINE_LOCAL=1`, checks out the ref, runs `npx playblocks test`, and uploads `playblocks-results`.
+
+Verdict: partly fixed. Loopback serve, status, pause, resume, log, the browser `runOn` test, the desktop lease, masked typing, `desktop.scan`, the relay, and stream-back behave as documented. The Notepad select-all path throws on a null button. A screen share announces and logs, then the first frame throws, so the 1 minute limit was not reached and no frame was measured.
 
 ## 125% and 150%
 

@@ -1,0 +1,95 @@
+{
+  "started": "2026-12-07T07:43:34.836Z",
+  "banner": "PlayBlocks machine server \"share-vdi\" on port 4473, PlayBlocks 0.0.0; certificate EE:DD:A0:85:DE:A5:82:BF:C8:62:15:25:B5:CC:35:55:F7:DD:18:75:9F:2D:99:FB:5F:04:99:C8:AC:70:37:C8",
+  "call": {
+    "exit": 1,
+    "ms": 1115,
+    "stdout": "{\"ok\":false,\"op\":\"machines.screen\",\"ms\":584,\"err\":{\"code\":\"E_STATE\",\"msg\":\"share-vdi: UI Automation: no window is attached (the desktop helper restarted); start the session again\",\"retry\":false}}\n",
+    "stderr": []
+  },
+  "serverLines": [
+    "PlayBlocks machine server \"share-vdi\" on port 4473, PlayBlocks 0.0.0; certificate EE:DD:A0:85:DE:A5:82:BF:C8:62:15:25:B5:CC:35:55:F7:DD:18:75:9F:2D:99:FB:5F:04:99:C8:AC:70:37:C8",
+    "PlayBlocks machine: screen being shared with loopback:"
+  ],
+  "log": [
+    {
+      "at": "2026-12-07T07:43:23.415Z",
+      "type": "server.start",
+      "name": "share-vdi",
+      "port": 4473,
+      "relay": null,
+      "playblocks": "0.0.0"
+    },
+    {
+      "at": "2026-12-07T07:43:24.036Z",
+      "type": "cmd",
+      "login": "loopback:",
+      "run": "machines-<host>",
+      "ip": "127.0.0.1",
+      "op": "screen.frame",
+      "args": {}
+    },
+    {
+      "at": "2026-12-07T07:43:24.036Z",
+      "type": "screen.share.start",
+      "session": "58326e16-f2e7-4474-85d6-0991700843af",
+      "login": "loopback:"
+    },
+    {
+      "at": "2026-12-07T07:43:24.571Z",
+      "type": "cmd.error",
+      "login": "loopback:",
+      "op": "screen.frame",
+      "msg": "UI Automation: no window is attached (the desktop helper restarted); start the session again"
+    },
+    {
+      "at": "2026-12-07T07:43:24.576Z",
+      "type": "screen.share.end",
+      "session": "58326e16-f2e7-4474-85d6-0991700843af",
+      "login": "loopback:",
+      "why": "bye"
+    },
+    {
+      "at": "2026-12-07T07:43:35.522Z",
+      "type": "server.start",
+      "name": "share-vdi",
+      "port": 4473,
+      "relay": null,
+      "playblocks": "0.0.0"
+    },
+    {
+      "at": "2026-12-07T07:43:36.153Z",
+      "type": "cmd",
+      "login": "loopback:",
+      "run": "machines-<host>",
+      "ip": "127.0.0.1",
+      "op": "screen.frame",
+      "args": {}
+    },
+    {
+      "at": "2026-12-07T07:43:36.153Z",
+      "type": "screen.share.start",
+      "session": "4ccfc414-a332-4996-a71e-0a35eabd560e",
+      "login": "loopback:"
+    },
+    {
+      "at": "2026-12-07T07:43:36.691Z",
+      "type": "cmd.error",
+      "login": "loopback:",
+      "op": "screen.frame",
+      "msg": "UI Automation: no window is attached (the desktop helper restarted); start the session again"
+    },
+    {
+      "at": "2026-12-07T07:43:36.696Z",
+      "type": "screen.share.end",
+      "session": "4ccfc414-a332-4996-a71e-0a35eabd560e",
+      "login": "loopback:",
+      "why": "bye"
+    }
+  ],
+  "stopped": [
+    2796,
+    52096
+  ],
+  "ended": "2026-12-07T07:43:37.060Z"
+}

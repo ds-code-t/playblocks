@@ -1,0 +1,1 @@
+{"ok":false,"op":"machines.screen","ms":40,"err":{"code":"E_DENIED","msg":"loop-vdi: screen sharing is off on this machine","retry":false,"fix":"its owner turns it on in the machine's own configuration (screenShare)"}}

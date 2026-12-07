@@ -1,0 +1,19 @@
+{
+  "fwBefore": "NONE",
+  "started": "2026-12-07T07:39:13.860Z",
+  "serverPid": 49336,
+  "banner": "PlayBlocks machine server \"share-vdi\" on port 4473, PlayBlocks 0.0.0; certificate 46:76:97:60:FE:76:B4:3E:1C:24:C1:72:1A:12:42:0C:DB:70:2C:79:D2:1D:A1:04:AE:88:78:DB:3D:0C:FB:97",
+  "listen": [
+    "  TCP    127.0.0.1:4473         0.0.0.0:0              LISTENING       49336"
+  ],
+  "fwAfterListen": "NONE",
+  "workbenchPid": 5540,
+  "workbench": "http://127.0.0.1:4475/ (token not recorded)",
+  "error": "page.waitForFunction: Timeout 30000ms exceeded.\n    at C:\\pb\\gcc\\scratch5\\b9\\raw\\share-run.mjs:105:18",
+  "stopped": [
+    49336,
+    5540
+  ],
+  "fwAfter": "NONE",
+  "ended": "2026-12-07T07:39:46.781Z"
+}

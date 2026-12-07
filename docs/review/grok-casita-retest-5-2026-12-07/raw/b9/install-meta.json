@@ -1,0 +1,27 @@
+{
+  "pid": 1932,
+  "exit": 0,
+  "signal": null,
+  "start": "2026-12-07 00:36:27.110",
+  "end": "2026-12-07 00:36:27.634",
+  "ms": 524,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "machine",
+    "install",
+    "--repo",
+    "example/example",
+    "--allow",
+    "127.0.0.1",
+    "--org",
+    "example",
+    "--name",
+    "loop-vdi",
+    "--port",
+    "4471",
+    "--out",
+    "machine-setup"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\b9\\setup"
+}

@@ -1,0 +1,17 @@
+{
+  "pid": 77496,
+  "exit": 1,
+  "signal": null,
+  "start": "2026-12-07 00:29:13.750",
+  "end": "2026-12-07 00:29:28.038",
+  "ms": 14288,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "test",
+    "tests/remote.spec.ts",
+    "--grep",
+    "notepad"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\b9\\proj"
+}

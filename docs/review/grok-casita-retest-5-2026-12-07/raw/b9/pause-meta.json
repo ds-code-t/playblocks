@@ -1,0 +1,14 @@
+{
+  "pid": 19228,
+  "exit": 0,
+  "start": "2026-12-07 00:28:27.096",
+  "end": "2026-12-07 00:28:27.617",
+  "ms": 521,
+  "args": [
+    "machine",
+    "pause",
+    "--state-dir",
+    "C:\\pb\\gcc\\scratch5\\b9\\state",
+    "review pause"
+  ]
+}

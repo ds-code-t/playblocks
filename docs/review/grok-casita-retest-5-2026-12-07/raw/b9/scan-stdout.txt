@@ -1,0 +1,1 @@
+{"ok":true,"op":"desktop.scan","ms":2,"items":[{"file":"tests/remote.spec.ts","test":"browser on the machine","desktop":false,"may":[]},{"file":"tests/remote.spec.ts","test":"notepad on the machine","desktop":true,"may":[]}]}

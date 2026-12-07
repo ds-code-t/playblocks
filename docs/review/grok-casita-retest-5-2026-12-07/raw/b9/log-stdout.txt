@@ -1,0 +1,1 @@
+{"ok":true,"op":"machine.log","ms":1,"items":[{"at":"2026-12-07T07:28:14.618Z","type":"server.start","name":"loop-vdi","port":4471,"relay":null,"playblocks":"0.0.0"}]}

@@ -1,0 +1,16 @@
+{
+  "pid": 13268,
+  "exit": 1,
+  "signal": null,
+  "start": "2026-12-07 00:36:21.397",
+  "end": "2026-12-07 00:36:21.985",
+  "ms": 588,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "machines",
+    "screen",
+    "loop-vdi"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\b9\\proj"
+}

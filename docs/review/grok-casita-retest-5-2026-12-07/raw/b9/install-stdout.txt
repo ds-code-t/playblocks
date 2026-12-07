@@ -1,0 +1,1 @@
+{"ok":true,"op":"machine.install","ms":2,"items":[{"files":["machine-setup/install-machine.ps1","machine-setup/install-machine.sh",".github/workflows/playblocks-machine.yml"],"version":"0.0.0"}]}
