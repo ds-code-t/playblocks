@@ -10,9 +10,6 @@ Sections: **Composite**, **Grammar** (step words), **Data** (values, expressions
 | --- | --- | --- | --- |
 | 10 | Agents | (Paused by Dan, 13:06.) Profiles, the upgrade check, the profile-making protocol, variants with their own actions, the verb override cascade with "do the usual", the "depending on" block: agreed in talk, "keep it open, I just want to review it". Lock? | Lock after a short review |
 | 44 | Agents | (Held by Dan, 19:57.) Q6: nothing neural now; one optional Workbench-only "similar failures" provider later (`onnxruntime-web`, 23 MB model)? | Yes |
-| 45 | Agents | Q7: MCP replies plain text by default, structured on request? | Yes |
-| 46 | Reporting | Q8: ReportPortal: one APNG flipbook per failed test; check it animates inline and whether links to earlier attachments work on your instance | Try on your instance |
-| 47 | Agents | Q9: baseline = the last 10 passing runs of the same test (any branch, any machine)? | Yes |
 
 ## 2. Short talks
 
@@ -22,8 +19,6 @@ Sections: **Composite**, **Grammar** (step words), **Data** (values, expressions
 | 12 | Grammar | Zero matches: `every`, `all`, `any` and `none` with nothing found, `any` with a plural, the "if any" comma, and where the list pill's brackets sit (parked; Dan's rule: words map to fixed logic). |
 | 13 | Data | G31 tables: rows answering to their first cell; lookalike rows whose text changes completely. |
 | 14 | Grammar | G72: name sources versus comparison words, per element type (label, own text, placeholder, value, in order) and what is, starts with, ends with, contains and matches mean; "contains" for a Section. |
-| 15 | Reporting | Live reporting beyond the ReportPortal block (other portals, a live view in the dashboard). |
-| 16 | Reporting | The video or light video recording idea (paused by Dan, 11:56). |
 | 17 | Workbench | Still to talk over: dashboard search, versions and links; business entities; Workbench settings; memory while paused; call overlays and the payload editor; the Windows by-path slowness. |
 | 18 | Grammar | Element types as flows that receive the whole description (draft, Dan still thinking). |
 | 19 | Grammar | One predicate language under selection filters and checks (to investigate). |
@@ -33,10 +28,8 @@ Sections: **Composite**, **Grammar** (step words), **Data** (values, expressions
 | # | Section | Item |
 | --- | --- | --- |
 | 20 | Data | G23: expressions beyond plain JSONata, get-and-save chaining, calls 39, 47, 56 and 57 (where the paused review resumes). |
-| 21 | Composite | G37 then G38: the complete offline copy built from outside (every frame and shadow root, state kept, scripts removed), human levels on live and copy, then explaining failures from it. The prototype is 19 of 19; the build's design is with Dan. |
 | 22 | Desktop | G22: overlays on desktop apps through a transparent window (not locked). |
 | 23 | Data | G24: WSDL SOAP calls; GraphQL, gRPC and queue adapters (not locked). |
-| 24 | Composite | G73: Firefox closed shadow roots through WebDriver BiDi (WebKit not possible for now). |
 
 ## 4. Not a decision: checks and runs under way
 
@@ -45,11 +38,12 @@ Sections: **Composite**, **Grammar** (step words), **Data** (values, expressions
 | 48 | Remote | Attended: remote machines on real VDIs, the GitHub check with a real token, a Selenium Grid machine, whole-run mode with a real runner (G80, G81). | Dan, then Grok |
 | 28 | Composite | Grok's round 4 Casita retest of the six round-3 fixes, at 100%, 125% and 150% (`docs/review/grok-prompt-casita-retest-3-2026-12-06.md`). Round 3 is done; its six findings are fixed on main (below). | Grok, when Casita is back |
 | 29 | Composite | Real OS display scaling at 125% and 150% (G5, G29): needs your permission to sign out on Casita. | Dan, then Grok |
-| 30 | Desktop | Tech debt (13:06): Mac and Linux desktop control, above all security and permissions. Attended: C6 per-node pixel check and C7 desktop events (G32); the Mac backend's first real run; Mac and Linux full regression (G21, G35). | Grok or a Mac |
+| 30 | Desktop | Tech debt (13:06; Firefox's closed shadow roots, item 24 / G73, added 21:02): Mac and Linux desktop control, above all security and permissions. Attended: C6 per-node pixel check and C7 desktop events (G32); the Mac backend's first real run; Mac and Linux full regression (G21, G35). | Grok or a Mac |
 | 31 | Project | Tech debt: split `src/steps/run.ts` and `grammar.ts` by verb family; 129 features short of a test on every surface (G36). | Claude |
 
 ## Closed
 
+- 15, 16, 21, 24, 45, 46 and 47 (2026-12-06 20:14 to 21:11; `docs/design.md`, "batch 4"; gaps G96 to G104): three levels of capture (deltas, the composite at every step and appearance, the complete copy on failure, all forceable; G37 and G38's build design settled); PlayBlocks sets no Playwright option and the master block lists every option of the installed version; nothing reads Playwright's trace (research on what it holds that we don't); ReportPortal gets pictures plus a link, projects make their own settings blocks; per-run publishing, live watching on the Machines page, whole-run mode streams back, the picture's reach and desktop video research, guarded screen sharing; Firefox's closed roots are tech debt; plain-text replies with an agent trial set; the 10-pass baseline (long-term history next build). G32's desktop events and G76 go into the same build; G19 superseded.
 - 32 to 43 (2026-12-06 17:28 to 18:55, locked 19:57; `docs/design.md`, "batch 3"): PNG pictures; exact repeats stored once, and anything taken out of a run carries its own pictures; log depth by inheritance scope; passed tests scanned later; no noise drop and no big-change flag by default; signals read only what passes through PlayBlocks (server logs dropped for good); setting names kept, with plain labels; the dashboard keeps `sql.js` and there is no search index at all; areas that change by themselves learned. Added in the talk, all to build (gaps G82 to G95): the perceptual hash library, the style fingerprint, two switches (pictures, scoring), part-of-screen pictures, `log cut`, a worked search example, the one timeline per test with the input track, one capture with many views, clips, the flipbook block and a raw switch on every picture view.
 - 25 and 26 (2026-12-06 evening, the remote build): the layer cut is the desktop backend, the graft's launch side and Playwright's server; the run map existed for one computer and is now reachable over the machine connection; one path selector now (`docs/research/remote-machines.md`). Remote machines built (`docs/review/build-2026-12-06-remote-machines.md`).
 - 4 to 9 (2026-12-06 12:29 to 13:06, locked 13:06; `docs/design.md`, "batch 2"): experiments later; no installed helpers, Mac and Linux desktop control as tech debt; "failure diagnosis"; the "system" and "environment" proxy entries; health checks; the ledger; crash-safe publishing; retention and the admin page; launch names; trace already in the master block; dashboard publishing opt-in with coloured strips.
@@ -58,6 +52,8 @@ Sections: **Composite**, **Grammar** (step words), **Data** (values, expressions
 - 1 (2026-12-06 12:21): item 8, the front method "j2", locked and built, with the earlier tiers as a fallback when its check fails.
 
 ## Locked, to build (not open, listed so nothing is lost)
+
+From batch 4 (locked 2026-12-06 21:11; gaps G96 to G103, with G37, G38, G32's C7 and G76 in the same build as batch 3's G82 to G95): Playwright defaults dropped, every Playwright option findable, the trace research, settings blocks of a project's own, streaming back from whole-run mode, the picture's reach, screen sharing, the agent trial set. Next build: long-term per-test history (G104).
 
 From items 32 to 43 (locked 2026-12-06 19:57; `docs/design.md`, "batch 3"; gaps G82 to G95): single-test exports carry their pictures; the perceptual hash library and the style fingerprint in the dashboard's index; switches for pictures and scoring; part-of-screen pictures; plain setting labels and the stale `visual` help text; a worked search example in the guide; `log cut`; the one timeline per test (deltas, notable appearances, the input track) with heavy research and testing; one capture with many views; clips; the flipbook block; a raw switch on every picture view.
 
