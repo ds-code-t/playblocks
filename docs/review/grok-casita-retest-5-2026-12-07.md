@@ -2,7 +2,7 @@
 
 Tested commit: `ff55f8fe207e88698a6eebbcf388b9a15b51094f` ("Board: chat followup-1206 ends", short `ff55f8f`).
 
-Branch: `review/grok-casita-retest-5-2026-12-07`, created from `origin/main` at that commit. Before the first push, `origin/main` had moved by two docs-only commits (`80fb7c0`, `58c1044`). This branch was rebased onto `58c1044`. The tested code is still `ff55f8f`. No PlayBlocks source was edited. Times are MST (UTC-7). The machine clock is that zone.
+Branch: `review/grok-casita-retest-5-2026-12-07`, created from `origin/main` at that commit. Before the first push, `origin/main` had moved by two docs-only commits (`80fb7c0`, `58c1044`). This branch was rebased onto `58c1044`. Before the B5 push, `origin/main` moved again to `e2a28d2` (a board note and research scripts). Replaying the already pushed review commits was not a fast-forward, which the push hook rejects. Commit `56815d5` takes in that main tip. The tested code is still `ff55f8f`. No PlayBlocks source was edited. Times are MST (UTC-7). The machine clock is that zone.
 
 The board was read (`docs/board/README.md`, `docs/open-items.md`). `scripts/board.mjs` was not run and nothing was written on `main`, because this review branch may not push `main`.
 
@@ -24,7 +24,7 @@ Raw output: `docs/review/grok-casita-retest-5-2026-12-07/`. Scratch for the run 
 | B3 | `log cut` | works |
 | B4 | Picture library | partly fixed |
 | B5 | One timeline per test | works |
-| B6 | Workbench flipbook | |
+| B6 | Workbench flipbook | partly fixed |
 | B7 | Clips, completeCopy, frozen pages | |
 | B8 | Settings blocks and ReportPortal | |
 | B9 | Remote machines, localhost only | |
@@ -786,6 +786,54 @@ Node pid 40152. Exit 0. Wall 5401 ms. Start 2026-12-06 23:56:11.406, end 23:56:1
 The typed string `hello from PlayBlocks` is 21 characters. The menu picture is on the step after the File click, same as B4: the menu is seen at the next capture. `flip.json` is `v` 2, 2 frames, pointer length 2. The `finally` closed the app. matches.
 
 Verdict: works.
+
+## B6. Workbench flipbook
+
+Commit `f7a0a54`. Build report rows G94 and G95. The Workbench was started on the B5 project with `--open false` (it listens on `127.0.0.1` and does not open a browser). Node pid 33772. Exit 0. Wall 125562 ms. Start 2026-12-07 00:03:41.352, end 00:05:46.914. Stopped with `POST /stop` and the host token (status 200). A headed Playwright Chromium, window on the left monitor, drove the page. Screenshots are of that page only.
+
+### Frames, layers, raw
+
+Opened `tests/timeline.spec.ts`, test "timeline of a page" (launch `20261206-235547-857b`). The dialog title is `Flipbook: timeline of a page`.
+
+Frame 1: `frame 1 of 3 · 0.9 s · step 0: ?`. Four `.flip-layer` nodes. The marks list starts `0.93 s · down at 129,152` and includes the dialog appearance and `type input "Name" #name (3 characters)`. The picture is the test page (the Hint tooltip and the Name field). The step label is `step 0: ?` because those frames have no `st` and no test step had started by 0.9 s (`stepAt` returns -1, and the label prints `k + 1`).
+
+Frame 2: `frame 2 of 3 · 1.4 s · step 0: ?`. Marks: `1.81 s · appeared: status status "Saved"`. The change boxes from `flip.json` are drawn (Confirm, and the Name field). Layers stay.
+
+Raw checked (`#flip-raw` true) on that frame: `.flip-layer` count stayed 4, and the orange boxes were still drawn on the picture. `show()` removes the layers, then sets the image `src` again, and it only replaces `onload` when Raw is unchecked. The previous `onload` draws the layers back. Expected: Raw is the picture with nothing drawn on it. MISMATCH.
+
+### Insert a step
+
+On the timeline run, Insert returned `Could not find the block of step 0 in the editor`. The opened spec is `pb_code` and one `pb_phrase`, not a `pb_step` whose sentence is the frame's step. The Notepad run's first frame is `frame 1 of 2 · 2.3 s · step 3: click the "File" Menu item`, and Insert returned `Could not find the block of step 3 in the editor`. Same cause: the `try`/`finally` spec did not import as step blocks. MISMATCH for those two B5 specs.
+
+A plain spec, the shape in `src/workbench/flipbook.e2e.ts`, does insert. Command, cwd `C:\pb\gcc\scratch5\b5`:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/order.spec.ts
+```
+
+Node pid 23208. Exit 0. Wall 3889 ms. Start 2026-12-07 00:05:03.588, end 00:05:07.477. Envelope `ms` 3343, passed 1. Frame 2 of that run: `frame 2 of 2 · 0.7 s · step 2: click the "Go" Button`. After typing `ensure the "Name" Textbox has value "Ada"` and Insert, the status was:
+
+```
+Added after step 2: ensure the "Name" Textbox has value "Ada"
+```
+
+The editor order was the set-content code, the enter phrase, the click phrase, the new sentence, then the ensure phrase. matches.
+
+One `workspace.undo(false)` did not remove that sentence. The in-memory list afterwards still ended with `ensure the "Name" Textbox has value "Ada"` and had dropped the following phrase instead. `tests/order.spec.ts` on disk was byte-for-byte the original (`fileChanged` false), read again after the Workbench had stopped. Nothing was kept.
+
+### Dashboard flip viewer
+
+`src/dashboard/site/flip.js`, served by the Workbench at `/dashboard/flip.html`. The timeline run: `step ? · 0.9 s · changed 100% · 1 of 3`. `#masked` is in the page and `hidden` is true (this run's `flip.json` has no `masked`). One `.cursor` and three `.press` layers. Checking Raw set the stage class to `raw`. `flip.html` hides `.box`, `.cursor`, and `.press` under `#stage.raw`.
+
+The Workbench flip dialog has no masked label. The label is the dashboard's `#masked` ("Secret values were blanked in this picture when it was taken"). A run that saves a value as a secret and then shows it:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/masked.spec.ts
+```
+
+Node pid 29720. Exit 0. Wall 3502 ms. Start 2026-12-07 00:02:45.094, end 00:02:48.596. Envelope `ms` 2969, passed 1. Launch `20261207-000246-5f91`, record `masked-label-b3e27578-r0`. `flip.masked` is true, and the secret text is not in `flip.json`. On the dashboard page `#masked` is shown (`hidden` false, text `masked`). The picture is the test page. matches for the dashboard label.
+
+Verdict: partly fixed. Frames, layers, a plain-spec insert, and the dashboard masked label match. The Workbench Raw switch leaves the layers drawn, and Insert cannot find a step block for the B5 timeline and Notepad specs.
 
 ## 125% and 150%
 

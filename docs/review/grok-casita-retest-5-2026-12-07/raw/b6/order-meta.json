@@ -1,0 +1,15 @@
+{
+  "pid": 23208,
+  "exit": 0,
+  "signal": null,
+  "start": "2026-12-07 00:05:03.588",
+  "end": "2026-12-07 00:05:07.477",
+  "ms": 3889,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "test",
+    "tests/order.spec.ts"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\b5"
+}

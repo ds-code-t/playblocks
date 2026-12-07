@@ -1,0 +1,80 @@
+[
+  {
+    "files": [
+      "tests/masked.spec.ts",
+      "tests/notepad-timeline.spec.ts",
+      "tests/order.spec.ts",
+      "tests/timeline.spec.ts"
+    ]
+  },
+  {
+    "blocks": [
+      {
+        "type": "pb_code",
+        "sentence": ""
+      },
+      {
+        "type": "pb_test",
+        "sentence": ""
+      },
+      {
+        "type": "pb_code",
+        "sentence": ""
+      },
+      {
+        "type": "pb_phrase",
+        "sentence": ""
+      },
+      {
+        "type": "pb_pill",
+        "sentence": ""
+      },
+      {
+        "type": "pb_pill",
+        "sentence": ""
+      },
+      {
+        "type": "pb_phrase",
+        "sentence": ""
+      },
+      {
+        "type": "pb_pill",
+        "sentence": ""
+      },
+      {
+        "type": "pb_phrase",
+        "sentence": ""
+      },
+      {
+        "type": "pb_pill",
+        "sentence": ""
+      }
+    ]
+  },
+  {
+    "where": "frame 1 of 2 · 0.6 s · step 1: enter \"Ada\" into the \"Name\" Textbox",
+    "layers": 4
+  },
+  {
+    "where2": "frame 2 of 2 · 0.7 s · step 2: click the \"Go\" Button"
+  },
+  {
+    "status": "Added after step 2: ensure the \"Name\" Textbox has value \"Ada\"",
+    "order": [
+      "pb_code",
+      "pb_phrase",
+      "pb_phrase",
+      "ensure the \"Name\" Textbox has value \"Ada\"",
+      "pb_phrase"
+    ]
+  },
+  {
+    "undone": [
+      "pb_code",
+      "pb_phrase",
+      "pb_phrase",
+      "ensure the \"Name\" Textbox has value \"Ada\""
+    ],
+    "fileChanged": false
+  }
+]
