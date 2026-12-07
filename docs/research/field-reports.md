@@ -29,9 +29,9 @@ How it is enforced: the report is made by a command (`playblocks report make`), 
 - **Names in attributes:** platform prefixes found, noise words found, and how often each cleaning rule helped.
 - **Icons:** path fingerprints with the meaning the profile gave them ("fingerprint 9f3a…: Delete, 31 uses"), icon-set names seen (`pi-trash`, `fa-xmark`); no pictures.
 - **Problems:** a numbered list of what did not work, each pointing to a note.
-- **No HTML of any kind** (Dan, 01:08, held): no skeleton, no trimmed copy, not even an invented example, to avoid even the impression of impropriety. Problems are described in words only; PlayBlocks' maintainers build test pages themselves from the notes.
+- **A generic skeleton only, never the application's** (Dan, 01:08 to 01:09, held): a problem may come with a small HTML skeleton only if it is a generalised, textbook version of a pattern that exists on countless sites (a label in one frame and its field in another; a grid of divs with no roles), written from scratch with generic words. Never derived, trimmed or copied from the application, never shaped after it, and nothing in it particular to it. When in doubt, words only. The aim is to avoid even the impression of impropriety.
 
-`notes.md` (free text, same rules, words only): the nuanced cases a structure cannot hold well: a cross-origin frame that only some users get, a closed shadow root inside a frame inside a tab, a grid that re-renders on hover, why an override was needed. Each note is numbered to match a problem in the YAML.
+`notes.md` (free text, same rules; a generic skeleton at most): the nuanced cases a structure cannot hold well: a cross-origin frame that only some users get, a closed shadow root inside a frame inside a tab, a grid that re-renders on hover, why an override was needed. Each note is numbered to match a problem in the YAML.
 
 ## Submitting: GitHub issue forms
 
