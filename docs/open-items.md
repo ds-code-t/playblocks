@@ -15,6 +15,7 @@ Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so e
 Held for Group 1, waiting for "lock":
 
 - **CS 29, a slide-out menu pushed off the page's edge counts as not visible** (the step fails naming the control that opens it, or opens it when the reveal setting allows): confirmed as built (Dan, 02:29).
+- **CS 45, how a step's snapshot is gathered:** held with a change (Dan, 02:30): the cheapest sources first, reading never probing, browser-only parts kept where a browser gives them, each capture records its sources: kept. The step-down to a lighter recipe on a page over budget is removed (batch 4: no light version); giant pages are handled instead by reading the inside of huge containers only when a step looks there (the cut walk, research M45) and batch 5's sub-composites. Pages that large are unusual anyway. To build: remove the step-down in `src/steps/capture.ts` and the recipe budgets' step-down.
 
 ### Group 2. Data, service calls and network (has the design sessions)
 
