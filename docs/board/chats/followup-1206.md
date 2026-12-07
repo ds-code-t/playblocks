@@ -3,7 +3,7 @@
 status: active
 purpose: Review open items with Dan (quick items 32-47, then onward); docs only
 started: 2026-12-07T00:27:10Z
-last seen: 2026-12-07T04:29:43Z
+last seen: 2026-12-07T05:49:28Z
 inbox mark: 2026-12-07T04:27:50Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-07T04:27:50Z
 - 2026-12-07T04:12:30Z released oi-capture-group: 15, 16, 21, 24 locked in batch 4
 - 2026-12-07T04:13:05Z claimed build-batch-3-4
 - 2026-12-07T04:13:10Z building batches 3 and 4 (Dan 21:11)
+- 2026-12-07T05:49:28Z released build-batch-3-4: Batches 3 and 4 built; report docs/review/build-2026-12-07-batches-3-4.md (G76 not built; G92, G101, G98, G32 C7 in part)
