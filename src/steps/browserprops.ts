@@ -139,7 +139,7 @@ export async function setBrowserProp(s: Session, name: string, value: string): P
   const p = propNamed(name);
   if (p.openOnly || !p.set)
     throw new PbError('E_STATE', `"${p.names[0]}" is fixed when a browser opens and can't change now`, {
-      possibleCause: `open a new Browser with "${p.names[0]}" "${value}"`,
+      possibleCause: `the browser is already open, and "${p.names[0]}" is set when one opens (open a new Browser with "${p.names[0]}" "${value}")`,
     });
   await p.set(s, value);
   s.props = { ...(s.props ?? {}), [p.names[0]]: value };
@@ -154,7 +154,7 @@ async function site(page: Page, url?: string): Promise<string> {
   if (!/^https?:/.test(u))
     throw new PbError('E_STATE', `cookies need a website; the current tab is at "${u}"`, {
       possibleCause:
-        'navigate to the site first, or name it: set the browser\'s "token" cookie for "https://example.com" to "abc"',
+        'the tab is on no website yet, and the step names none (set the browser\'s "token" cookie for "https://example.com" to "abc")',
     });
   return u;
 }

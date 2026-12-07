@@ -63,7 +63,7 @@ export async function auditPage(
 ): Promise<AuditSummary> {
   if (!/^https?:/.test(url))
     throw new PbError('E_INPUT', `Lighthouse audits web pages; this one is at "${url}"`, {
-      possibleCause: 'navigate to an http(s) page first',
+      possibleCause: 'the page is not an http(s) page',
     });
   const cats = (opts.categories?.length ? opts.categories : [...AUDIT_CATEGORIES]).map((c) =>
     c.toLowerCase(),

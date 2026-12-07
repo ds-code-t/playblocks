@@ -107,7 +107,7 @@ export async function screenElement(key: string, loc: Locator): Promise<void> {
   if (st.problems.length)
     throw new PbError('E_ASSERT', `screen "${st.name}": ${st.problems.join('; ')}`, {
       possibleCause:
-        'fix the page or the step; if the change is intended, run with PLAYBLOCKS_SCREENS=update',
+        'the screen changed since it was saved, intended or not (PLAYBLOCKS_SCREENS=update saves it again)',
     });
 }
 
@@ -160,7 +160,8 @@ export async function screen(
               'E_ASSERT',
               `screen "${name}" looks different (likeness ${score.toFixed(2)} < ${likeness})`,
               {
-                possibleCause: 'if the change is intended, run with PLAYBLOCKS_SCREENS=update',
+                possibleCause:
+                  'the screen changed since it was saved, intended or not (PLAYBLOCKS_SCREENS=update saves it again)',
               },
             );
         }

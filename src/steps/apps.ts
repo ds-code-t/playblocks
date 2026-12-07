@@ -229,7 +229,7 @@ export async function desktopTurn<T>(fn: () => Promise<T>): Promise<T> {
           'E_TIMEOUT',
           'the person kept using the machine; the desktop step waited its turn too long',
           {
-            possibleCause: 'wait for the person, or ask them to hand over control',
+            possibleCause: 'the person kept using the machine, and a desktop step waits for its turn',
           },
         );
       await new Promise((r) => setTimeout(r, Math.min(busy, 250)));
@@ -411,7 +411,7 @@ export async function findApp(
     return await adopt(info, { window: o.window ?? name }, { name, ...o, launched: false });
   } catch (e) {
     throw new PbError('E_NOT_FOUND', `the "${name}" App is not open`, {
-      possibleCause: `open it first: open the "${name}" App (or give its window's title)`,
+      possibleCause: `no step opened the "${name}" App, and no window has that title`,
       cause: e,
     });
   }
@@ -430,7 +430,7 @@ export async function closeApp(info: TestInfo | undefined, app?: App): Promise<A
   const a = app ?? st.focus;
   if (!a)
     throw new PbError('E_STATE', 'there is no app to close', {
-      possibleCause: 'name one: close the "Notepad" App',
+      possibleCause: 'no app is in focus, and the step names none (close the "Notepad" App names one)',
     });
   await desktopTurn(() => a.driver.close()).catch(() => {});
   st.apps = st.apps.filter((x) => x !== a);

@@ -64,7 +64,7 @@ function ms(v: number | string | undefined, fallback: number): number {
   );
   if (!m)
     throw new PbError('E_INPUT', `can't read the time "${v}"`, {
-      possibleCause: 'a number of ms, or "30 seconds", "5 minutes"',
+      possibleCause: 'it is neither a number of ms nor a time such as "30 seconds" or "5 minutes"',
     });
   const u = (m[2] ?? 'ms').toLowerCase();
   const f = /^ms|^milli/.test(u) ? 1 : /^h/.test(u) ? 3_600_000 : /^m/.test(u) ? 60_000 : 1000;
@@ -127,7 +127,7 @@ export async function repeat(
         `repeat for every row needs a table, got ${JSON.stringify(r)?.slice(0, 80)}`,
         {
           possibleCause:
-            "repeat({ forEveryRow: table([...]) }, ...) or repeat({ forEveryRow: 'buyers' }, ...)",
+            "forEveryRow is given something other than a table or a table's key (table([...]), 'buyers')",
         },
       );
     // Rows switched off are skipped.
@@ -145,7 +145,7 @@ export async function repeat(
       throw new PbError(
         'E_NOT_FOUND',
         `repeat for every ${typeof over === 'string' ? over : 'item of the list'}: there is nothing to repeat for`,
-        { possibleCause: 'forAny allows none' },
+        { possibleCause: 'forEvery needs at least one (forAny allows none)' },
       );
   }
   if (kinds !== 1)
@@ -199,7 +199,7 @@ export async function repeat(
           'E_TIMEOUT',
           `${title} ran out: ${pass} passes${Date.now() > until ? ', out of time' : ''}`,
           {
-            possibleCause: 'raise max or maxTime in the repeat settings, or check the condition',
+            possibleCause: 'the condition never ended the loop before its max or maxTime',
           },
         );
       // A watchdog trigger stopped the step this loop is in: stop between passes.

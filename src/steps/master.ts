@@ -69,7 +69,7 @@ function masterCall(text: string, file: string): { args: Node[] } {
       return { args: d.arguments as Node[] };
   }
   throw new PbError('E_CONFIG', `${file} does not export a master block`, {
-    possibleCause: "export default master({ phrasePause: 50 });  (import { master } from 'playblocks')",
+    possibleCause: "the file has no export default master({ ... }) (import { master } from 'playblocks')",
   });
 }
 
@@ -81,7 +81,8 @@ function literal(n: Node, file: string): unknown {
       for (const p of n.properties as Node[]) {
         if (p.type !== 'ObjectProperty' || p.computed)
           throw new PbError('E_CONFIG', `${file}: the header holds plain values only`, {
-            possibleCause: 'work a value out in the master block body: settings({ ... }) inside an if',
+            possibleCause:
+              'the header is read without running it, so a worked-out value belongs in the body (settings({ ... }) inside an if)',
           });
         const k = p.key as Node;
         const key = k.type === 'Identifier' ? (k.name as string) : String(k.value);
@@ -110,7 +111,8 @@ function literal(n: Node, file: string): unknown {
       return literal(n.expression as Node, file);
   }
   throw new PbError('E_CONFIG', `${file}: the header holds plain values only (found ${n.type})`, {
-    possibleCause: 'work a value out in the master block body: settings({ ... }) inside an if',
+    possibleCause:
+      'the header is read without running it, so a worked-out value belongs in the body (settings({ ... }) inside an if)',
   });
 }
 

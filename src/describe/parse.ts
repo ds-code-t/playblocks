@@ -309,7 +309,8 @@ function parseHead(tokens: Token[], src: string): Description {
     const name = words.join(' ');
     if (!getCategory(name)) {
       throw new PbError('E_INPUT', `unknown element category "${name}" in "${src}"`, {
-        possibleCause: 'use a built-in category (Button, Link, Textbox, ...) or registerCategory()',
+        possibleCause:
+          'no built-in or project element type has that name (registerCategory() or a *.selectors.yaml file adds one)',
       });
     }
     d.category = name;
@@ -318,7 +319,7 @@ function parseHead(tokens: Token[], src: string): Description {
   }
   if (d.category === undefined && d.text === undefined && !d.selector && !d.where && d.group === undefined) {
     throw new PbError('E_INPUT', `"${src}" names no element`, {
-      possibleCause: 'add quoted text or a category, e.g. the "Save" Button',
+      possibleCause: 'it has neither quoted text nor an element type (the "Save" Button has both)',
     });
   }
   return d;

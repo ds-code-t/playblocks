@@ -158,7 +158,8 @@ export function canvasLocator(page: Page, spots: CanvasSpot[]): Locator {
       if (typeof k === 'symbol' || k === 'then') return undefined;
       return () => {
         throw new PbError('E_UNSUPPORTED', `"${String(k)}" is not available for text drawn on a canvas`, {
-          possibleCause: 'read it, check it, or click, double-click or hover where it is drawn',
+          possibleCause:
+            'text drawn on a canvas can only be read, checked, clicked, double-clicked or hovered',
         });
       };
     },

@@ -33,7 +33,7 @@ export function dataToXml(v: unknown, root?: unknown): string {
     return el(k, x);
   }
   throw new PbError('E_INPUT', '$dataToXml needs one top key, or a root name', {
-    possibleCause: '$dataToXml(order, "order")',
+    possibleCause: 'the data has several top keys and no root name was given ($dataToXml(order, "order"))',
   });
 }
 

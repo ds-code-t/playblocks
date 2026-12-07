@@ -60,7 +60,7 @@ export async function pathTarget(ref: string, cwd = process.cwd()): Promise<Path
   const abs = isAbsolute(file) ? file : resolvePath(cwd, file);
   if (!existsSync(abs))
     throw new PbError('E_NOT_FOUND', `no file "${file}" (from ${cwd})`, {
-      possibleCause: 'a path from the project folder: run "flows/checkout.ts > Checkout"',
+      possibleCause: 'the path is not read from the project folder (run "flows/checkout.ts > Checkout")',
     });
   // A call definition kept as data: the one run block runs it like a flow (2026-12-04, locked).
   if (/\.(ya?ml|json)$/.test(abs)) {
@@ -71,7 +71,7 @@ export async function pathTarget(ref: string, cwd = process.cwd()): Promise<Path
     >;
     if (!def || typeof def !== 'object' || !('protocol' in def || 'endpoint' in def || 'url' in def))
       throw new PbError('E_INPUT', `${file} is data, not a call: nothing to run`, {
-        possibleCause: 'a call file has a protocol, an endpoint or a url',
+        possibleCause: 'the file has no protocol, endpoint or url, so it is data',
       });
     return { kind: 'call', def, file: relative(cwd, abs).replaceAll('\\', '/') };
   }
@@ -139,11 +139,11 @@ export async function runTestByPath(
       rmSync(join(cwd, '.playblocks', f), { force: true });
   if (!rec.status && !failed)
     throw new PbError('E_NOT_FOUND', `no test "${title}" ran in ${file}`, {
-      possibleCause: "the test's full title, as the report shows it",
+      possibleCause: "the title differs from the test's full title, as the report shows it",
     });
   if (failed)
     throw new PbError('E_ASSERT', `the test "${title}" (${file}) failed: ${failed}`, {
-      possibleCause: 'its own run record has the details',
+      possibleCause: 'the test itself failed (its own run record says why)',
     });
   return { status: rec.status ?? 'passed', saved: rec.saved ?? {} };
 }

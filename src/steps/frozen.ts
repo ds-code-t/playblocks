@@ -615,7 +615,7 @@ export async function checkPage(
   const { closeness = 0.7, ...logOpts } = opts;
   if (!(closeness >= 0 && closeness <= 1))
     throw new PbError('E_INPUT', `closeness is between 0 and 1, got ${closeness}`, {
-      possibleCause: '{ closeness: 0.7 }',
+      possibleCause: 'closeness is a share between 0 and 1 ({ closeness: 0.7 })',
     });
   return log(
     `check the frozen page "${name}" (at least ${Math.round(closeness * 100)}% alike)`,
@@ -644,7 +644,10 @@ export async function checkPage(
             `the page is ${Math.round(l.score * 100)}% alike to the frozen page "${name}" (needs ${Math.round(closeness * 100)}%)${
               l.missing.length ? `; missing: ${l.missing.slice(0, 8).join(', ')}` : ''
             }${l.added.length ? `; new: ${l.added.slice(0, 8).join(', ')}` : ''}`,
-            { possibleCause: 'fix the page; if the change is intended, run with PLAYBLOCKS_FROZEN=update' },
+            {
+              possibleCause:
+                'the page changed since the frozen page was saved, intended or not (PLAYBLOCKS_FROZEN=update saves it again)',
+            },
           );
         }
       }

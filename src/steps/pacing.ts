@@ -24,7 +24,9 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  */
 export async function throttle(key: string, gap: number | string, cwd = process.cwd()): Promise<number> {
   if (!/^[\w.-]+$/.test(key))
-    throw new PbError('E_INPUT', `bad throttle key "${key}"`, { possibleCause: 'letters, digits, . _ -' });
+    throw new PbError('E_INPUT', `bad throttle key "${key}"`, {
+      possibleCause: 'a throttle key holds only letters, digits, . _ and -',
+    });
   const ms = typeof gap === 'number' ? gap : durationMs(gap);
   const dir = join(cwd, '.playblocks', 'throttle');
   mkdirSync(dir, { recursive: true });

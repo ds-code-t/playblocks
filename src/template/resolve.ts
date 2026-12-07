@@ -235,7 +235,8 @@ registerSource('suite', (key, o) => {
   const file = process.env.PLAYBLOCKS_SUITE_MAP;
   if (!file || !existsSync(file))
     throw new PbError('E_STATE', `{{suite: ${key}}} is only for tests run by an ordered suite`, {
-      possibleCause: 'run the test through its suite (suite.run <name>), with run: in the suite file',
+      possibleCause:
+        'the test was not run through its suite, so there is no suite map (suite.run <name> runs it with one)',
     });
   // A path into the map, or an expression over it ({{suite: (failed > 2)}}).
   return resolve(`{{(__m.${key.trim()})}}`, {
@@ -453,7 +454,7 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = fals
   if (want.length === 1 && want[0] === 'run')
     throw new PbError('E_TEMPLATE', `nothing has saved "${head}" to the run yet`, {
       possibleCause:
-        "tests in other workers run in no fixed order: make the step that saves it reusable (pb(sentence, { name, reuse: 'run' }))",
+        "the test that saves it ran in another worker, and workers run in no fixed order (a step with reuse: 'run' is shared)",
     });
   return MISSING;
 }
@@ -595,7 +596,7 @@ const asList = (v: unknown): unknown[] => (Array.isArray(v) ? [...v] : v === und
     required: (x, what) => {
       if (x === undefined || x === null)
         throw new PbError('E_TEMPLATE', `nothing found for ${what ? `"${what}"` : 'a required value'}`, {
-          possibleCause: 'save the value first, or give it a default with $default',
+          possibleCause: 'nothing saved the value before it was read, and it has no default ($default)',
         });
       return x;
     },
@@ -656,7 +657,7 @@ function evaluate(e: Expr, o: ResolveOptions, src: string): Val {
         'E_TEMPLATE',
         `in {{${src}}}: functions start with $ and are written as an expression`,
         {
-          possibleCause: `write {{$${e.name}(...)}}`,
+          possibleCause: `a function is called with $ and parentheses ({{$${e.name}(...)}})`,
         },
       );
     case 'ref': {

@@ -74,7 +74,7 @@ defineStep(
     const ms = spanMs(span);
     if (ms === undefined)
       throw new PbError('E_INPUT', `"${span}" is not a span of time`, {
-        possibleCause: 'write 30s, 2m or 1h',
+        possibleCause: 'a span is a number and a unit (30s, 2m, 1h)',
       });
     await waitUntilSet(key, ms);
   },

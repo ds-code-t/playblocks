@@ -173,7 +173,7 @@ export function matchDescription(
 ): SNode[] {
   if (d.group !== undefined)
     throw new PbError('E_INPUT', 'a group is never found by itself: say what is in it', {
-      possibleCause: 'for example: every Row in the 2nd group',
+      possibleCause: 'a group is only a context for what is in it (every Row in the 2nd group)',
     });
   if (d.parentLevel) {
     // The parent (or grandparent) Section: the nearest container taking in another label.
@@ -377,7 +377,7 @@ function inGroup(list: SNode[], g: Description): SNode[] {
         : g.ordinal - 1;
   if (want === -2)
     throw new PbError('E_AMBIGUOUS', `there are ${order.length} groups: say which`, {
-      possibleCause: 'for example: in the 1st group, in the last group',
+      possibleCause: 'no position says which group (in the 1st group, in the last group)',
     });
   return list.filter((_, k) => idx[k] === want);
 }
@@ -516,7 +516,8 @@ export function queryOne(snap: Snapshot, q: string, opts: QueryOptions = {}): Ma
     });
   }
   throw new PbError('E_AMBIGUOUS', `${m.length} elements match ${q}`, {
-    possibleCause: 'add an ordinal (the 2nd ...) or a context (in the "..." Table)',
+    possibleCause:
+      'nothing in the description tells them apart (an ordinal, the 2nd ..., or a context, in the "..." Table, would)',
     candidates: m.slice(0, 8).map((x) => `${x.ref} ${x.role} "${x.name}"`),
   });
 }

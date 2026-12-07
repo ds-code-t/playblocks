@@ -2,7 +2,7 @@
 
 **Locked and not built in full (read first):**
 
-- **G121, the wording of about 280 error texts.** The mechanism is built everywhere (the field `possibleCause`, `err.cause` in every envelope, the message's second line `Possible cause:`, the CLI failure line, the guide, the tests), and the texts of the steps' errors, the ones a test run shows (`src/steps/run.ts`, `grammar.ts`, `ondriver.ts`, and the snapshot's case-only and close-name causes), are reworded as neutral causes. The remaining texts of operations, drivers, data, config, remote machines and the Workbench keep their earlier imperative wording under the new label; rewording them is mechanical but long, and is left for a follow-up pass (list: `python3` over `possibleCause:` in `src/`, outside `steps/run.ts`, `steps/grammar.ts` and `steps/ondriver.ts`).
+- **G121, the wording of about 190 error texts.** The mechanism is built everywhere (the field `possibleCause`, `err.cause` in every envelope, the message's second line `Possible cause:`, the CLI failure line, the guide, the tests), and the library's texts, the ones a test run shows (`src/steps/`, `src/data/`, `src/template/`, `src/describe/`, `src/select/`, `src/snapshot/`), are reworded as neutral causes (about 170). The texts of operations (CLI, agent, Workbench, dashboard, records tools), drivers, calls, config and remote machines keep their earlier imperative wording under the new label; rewording them is mechanical but long, and is left for a follow-up pass (every `possibleCause:` outside those six folders).
 
 ## What was built
 

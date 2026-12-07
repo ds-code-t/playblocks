@@ -102,7 +102,7 @@ export function checkServices(v: unknown, where: string, cwd = process.cwd()): v
     for (const f of Object.keys(vals as object))
       if (def?.fields[f]?.secret)
         throw new PbError('E_INPUT', `services.${k}.${f} is secret: it is never written in a file`, {
-          possibleCause: `set the environment variable ${def.fields[f].env}`,
+          possibleCause: `the environment variable ${def.fields[f].env} is not set`,
         });
   }
 }

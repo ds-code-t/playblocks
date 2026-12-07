@@ -56,7 +56,7 @@ export function inBackground(
   const t = table();
   if (t.get(name) && finishedStep(name)?.$status === 'running')
     throw new PbError('E_STATE', `"${name}" is already running in the background`, {
-      possibleCause: 'wait for it first, or give the second run its own name',
+      possibleCause: 'a run of that name has not finished (a second run needs its own name)',
     });
   // Running now. The count goes up once per run: by the named step or flow it runs, or here when
   // it runs plain code.
@@ -89,7 +89,7 @@ export async function waitFor(name: string, opts: { timeout?: number } = {}): Pr
     const rec = finishedStep(name);
     if (!rec)
       throw new PbError('E_NOT_FOUND', `nothing named "${name}" has run`, {
-        possibleCause: 'name the run, or check the spelling',
+        possibleCause: 'no background run has that name',
       });
     return rec.$RETURN;
   }

@@ -38,7 +38,7 @@ export function rowsToRun(spec = process.env.PLAYBLOCKS_ROWS): Set<number> | und
     const m = /^(\d+)(?:-(\d+))?$/.exec(part);
     if (!m)
       throw new PbError('E_INPUT', `rows to run: "${part}" is not a row number or range`, {
-        possibleCause: '"1 2 5 7-11"',
+        possibleCause: 'rows are numbers and ranges separated by spaces ("1 2 5 7-11")',
       });
     const a = Number(m[1]);
     const b = m[2] ? Number(m[2]) : a;
@@ -56,7 +56,7 @@ export function table(rows: unknown[][], opts: TableOptions = {}): Record<string
   const names = Array.from(head, (h, i) => {
     if (h === undefined || h === null || String(h).trim() === '')
       throw new PbError('E_INPUT', `the table's column ${i + 1} has no name`, {
-        possibleCause: 'every column needs a name in the header',
+        possibleCause: 'the header has an empty cell',
       });
     return String(h);
   });
@@ -129,7 +129,7 @@ export function longText(text: string, opts: LongTextOptions = {}): string | Buf
   else if (opts.references)
     throw new PbError('E_INPUT', 'references in long text are resolved by the template module', {
       possibleCause:
-        "import { longText } from 'playblocks' (it passes the resolver), or pass references: resolve",
+        "longText was imported from the data module, which has no resolver (the one from 'playblocks' passes it)",
     });
   if (opts.lineEndings) t = t.replace(/\r\n?/g, '\n');
   if (opts.lineEndings === 'crlf') t = t.replace(/\n/g, '\r\n');
@@ -140,7 +140,10 @@ export function longText(text: string, opts: LongTextOptions = {}): string | Buf
   if (opts.encoding === 'latin1') {
     const bad = [...t].find((c) => c.codePointAt(0)! > 0xff);
     if (bad)
-      throw new PbError('E_INPUT', `"${bad}" has no latin1 byte`, { possibleCause: 'use utf-8 or utf-16' });
+      throw new PbError('E_INPUT', `"${bad}" has no latin1 byte`, {
+        possibleCause:
+          'latin1 has no byte for that character (utf-8 and utf-16 have one for every character)',
+      });
     return Buffer.from(t, 'latin1');
   }
   return codePage(t, opts.encoding);
@@ -150,7 +153,8 @@ export function longText(text: string, opts: LongTextOptions = {}): string | Buf
 export function codePage(t: string, encoding: string): Buffer {
   if (!iconv.encodingExists(encoding))
     throw new PbError('E_INPUT', `unknown encoding "${encoding}"`, {
-      possibleCause: 'utf-8, utf-16le, utf-16be, latin1, or a code page such as windows-1252 or shift_jis',
+      possibleCause:
+        'the encodings known are utf-8, utf-16le, utf-16be, latin1, and code pages such as windows-1252 or shift_jis',
     });
   const bytes = iconv.encode(t, encoding);
   // A character with no byte in the code page comes back as "?": find it and say so.
@@ -161,7 +165,8 @@ export function codePage(t: string, encoding: string): Buffer {
     const bad = chars.find((c, i) => c !== again[i] && c !== '?');
     if (bad)
       throw new PbError('E_INPUT', `"${bad}" has no byte in ${encoding}`, {
-        possibleCause: 'use utf-8 or utf-16',
+        possibleCause:
+          'latin1 has no byte for that character (utf-8 and utf-16 have one for every character)',
       });
   }
   return bytes;

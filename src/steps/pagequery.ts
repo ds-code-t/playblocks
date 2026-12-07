@@ -137,7 +137,7 @@ export function pageOperand(src: string, human = true): PageOperand {
       `inside NOT or a colour query, describe elements without ordinals or context: ${s}`,
       {
         possibleCause:
-          'move the ordinal or context outside, for example: the "Orders" Table >> role=link AND NOT text=Draft',
+          'ordinals and context mean nothing inside NOT or a colour query (outside it they do: the "Orders" Table >> role=link AND NOT text=Draft)',
       },
     );
   const cat = d.category ? getCategory(d.category) : undefined;
@@ -580,7 +580,7 @@ export function compileQuery(root: Root, q: string | Node, describeEl: DescribeF
           'E_INPUT',
           `"${c.rel}" is not supported inside a query; use it in a step sentence`,
           {
-            possibleCause: 'use >> for "inside", or put the relation in the sentence',
+            possibleCause: 'relations are read in sentences, not in queries (>> is a query\'s "inside")',
           },
         );
       base = descLoc(c.target, base).first();

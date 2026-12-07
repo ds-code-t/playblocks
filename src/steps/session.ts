@@ -305,7 +305,8 @@ export async function openBrowser(
   const browser = st.browser ?? st.browsers[0]?.context.browser() ?? undefined;
   if (!browser)
     throw new PbError('E_STATE', 'cannot open a browser here', {
-      possibleCause: "use PlayBlocks' test (import { test } from 'playblocks') so the browser is known",
+      possibleCause:
+        "the test uses Playwright's own test, so PlayBlocks does not know its browser (import { test } from 'playblocks')",
     });
   // The current user's browser settings are information the new browser starts with.
   // A browser names the proxy entry it uses (a "Proxy" property), else the map's default.
@@ -347,7 +348,7 @@ export async function switchBrowser(info: TestInfo | undefined, pick: BrowserPic
   const st = stateOf(info);
   const all = st.browsers;
   if (!all.length)
-    throw new PbError('E_STATE', 'no browser is open', { possibleCause: 'open a new Browser' });
+    throw new PbError('E_STATE', 'no browser is open', { possibleCause: 'no browser is open yet' });
   let s: Session | undefined;
   if (pick.key !== undefined) s = all.find((b) => b.key === pick.key);
   else if (pick.index !== undefined) s = all[pick.index - 1];
@@ -372,7 +373,7 @@ export async function switchBrowser(info: TestInfo | undefined, pick: BrowserPic
       all.map(async (b, i) => `${i + 1}: ${b.name ?? (await b.current.title().catch(() => '')) ?? b.key}`),
     );
     throw new PbError('E_NOT_FOUND', 'no such Browser', {
-      possibleCause: `open browsers: ${names.join('; ')}`,
+      possibleCause: `no open browser has that name; the open ones are ${names.join('; ')}`,
     });
   }
   focus(st, s);
@@ -387,7 +388,7 @@ export async function closeBrowser(info: TestInfo | undefined): Promise<Session 
   if (!s) throw new PbError('E_STATE', 'no browser is open');
   if (s.key === 'main')
     throw new PbError('E_INPUT', "the test's own browser is closed by Playwright", {
-      possibleCause: 'close its tabs instead',
+      possibleCause: 'a browser the test fixture opened is closed by the fixture (its tabs can be closed)',
     });
   await s.context.close().catch(() => {});
   st.browsers = st.browsers.filter((b) => b !== s);

@@ -137,7 +137,7 @@ export function namedChanges(name: string, cwd = process.cwd()): DeltaChange[] {
     }
   }
   throw new PbError('E_NOT_FOUND', `no named set of changes "${name}"`, {
-    possibleCause: `save it as data/deltas/${name}.yaml`,
+    possibleCause: `there is no data/deltas/${name}.yaml`,
   });
 }
 

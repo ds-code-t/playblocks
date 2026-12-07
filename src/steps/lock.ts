@@ -222,7 +222,7 @@ export async function acquire(o: LockOptions): Promise<Held> {
         `the lock "${o.key}" cannot read its pool's last entry: ${join(dir, 'last')}`,
         {
           possibleCause:
-            'check that file can be read (permissions, another program holding it); deleting it is safe',
+            'the file cannot be read (permissions, or another program holds it); deleting it is safe',
         },
       );
     if (Date.now() - start > maxWait)
@@ -230,7 +230,7 @@ export async function acquire(o: LockOptions): Promise<Held> {
         'E_TIMEOUT',
         `waited too long for the lock "${o.key}" (${slots} slot${slots === 1 ? '' : 's'})`,
         {
-          possibleCause: 'fewer workers, more slots, or a shorter hold',
+          possibleCause: 'more workers wait for the lock than it has slots, or a holder keeps it long',
         },
       );
     // Woken when the gap ends (a few ms spread, so waiters in other processes do not collide);

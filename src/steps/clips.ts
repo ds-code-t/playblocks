@@ -50,7 +50,8 @@ export function readClip(name: string, cwd = process.cwd()): Clip {
   const f = join(clipDir(name, cwd), 'clip.json');
   if (!existsSync(f))
     throw new PbError('E_NOT_FOUND', `no clip "${name}" (${f})`, {
-      possibleCause: 'make one from a run: playblocks clip.make <run> --name "..." --from 2 --to 4',
+      possibleCause:
+        'no clip of that name was made (playblocks clip.make <run> --name "..." --from 2 --to 4 makes one)',
     });
   return JSON.parse(readFileSync(f, 'utf8')) as Clip;
 }
@@ -93,7 +94,7 @@ export function makeClip(
   const flipFile = join(dir, 'flip.json');
   if (!existsSync(flipFile))
     throw new PbError('E_NOT_FOUND', 'this run kept no step pictures', {
-      possibleCause: 'run it with step pictures on',
+      possibleCause: 'step pictures were off for that run',
     });
   const flip = JSON.parse(readFileSync(flipFile, 'utf8'));
   const steps = (record.steps ?? []) as { title: string }[];
@@ -208,7 +209,7 @@ export async function checkClip(
           `${line}, needs ${Math.round(closeness * 100)}%${r.missing.length ? `; missing: ${r.missing.slice(0, 8).join(', ')}` : ''}${
             r.added.length ? `; new: ${r.added.slice(0, 8).join(', ')}` : ''
           }`,
-          { possibleCause: 'fix the page; if the change is intended, make the clip again from a new run' },
+          { possibleCause: 'the page changed since the clip was made (intended or not)' },
         );
       const { recordEvent } = await import('../records/index.ts');
       recordEvent({ type: 'log', level: 'info', msg: line });
