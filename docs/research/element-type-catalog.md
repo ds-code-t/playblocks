@@ -146,6 +146,31 @@ Each is found, strongest clue first, by: (1) the drawn glyph, when it is text (`
 
 Open for the talk: whether the picture match (clue 4) ships by default (it costs a screenshot and a small match per candidate, so it would run only when clues 1 to 3 find nothing), and whether these may be used in human mode by default or only when the step names the type explicitly (a person does say "click the hamburger").
 
+## Frames and containers named from elsewhere
+
+Dan, voice, 00:57: a frame or container is often named by something that is not next to it: the tab that shows it, a heading above it, or only its own attributes; or it is picked by position.
+
+- **Frame** (alias iframe): named by `title`, `name` or `id` (attribute names, see below), by the tab or heading that controls it, or by position (`the 2nd Frame`, `the last Frame`). Today PlayBlocks matches only `title` and `name`.
+- **Linked names, a route of their own:** the name sits on another element that is tied to this one, not beside it. Ties, strongest first: `aria-controls` / `aria-labelledby` (a tab names its panel); a frame or container inside a tab panel takes the panel's tab name; tabs paired with panels by order (W27, CS 53); a heading that is the first thing inside or just before the container. The composite records each tie as a link between the two nodes, so the route is a lookup, not a climb. Works the same for frames, tab panels, dialogs and Sections.
+- **Position** works on any type, frames included, by the usual ordinals in page order.
+
+## Names inside attributes
+
+Dan, voice, 00:57: names in `id`, `name`, `title`, `href`, `src` and the like are often coded. Pega's carry lowercase prefixes (`px`, `py`, `pz`, and project ones such as `cx`, `cy`): `pyCaseHeader`, `pxWorkArea`. Pickleball lower-cased the words, stripped every non-letter, and tried the value with and without `py` in front (`ExecutionDictionary.java`, `htmlMatchBuilder`).
+
+A cleaner rule for every attribute route (the types that may read attributes, above):
+
+1. **Split into words:** at camelCase humps, `-`, `_`, `.`, `/` and digits (`pyCaseHeader` → "py case header"; `btn-save_primary` → "btn save primary").
+2. **Drop noise words:** a leading platform prefix (`px`, `py`, `pz`, and a project's own list, set in its profile), and common markup words (`btn`, `icon`, `ico`, `img`, `lbl`, `txt`, `div`, `container`, `wrapper`). The lists are settings, overridable per app.
+3. **For `href` and `src`:** keep only the last path part, without its extension, query or hash (`/assets/icons/menu-open.svg?v=3` → "menu open"); for `#fragment` links, the fragment.
+4. **Compare** the remaining words with the quoted words, by the quote rules (normal, any case, letters).
+
+The run log says when a name came from an attribute and what it was cleaned to.
+
+## SVG icons
+
+Dan, voice, 00:57: most icons today are inline SVG, which has no text. An SVG icon's name comes from, strongest first: its `<title>` or `aria-label`; a `<use href="#icon-menu">` symbol id or sprite file name (cleaned as above); its class names (`icon-trash`, `lucide-x`, `bi-gear`); the button or link around it. Beyond names, two cheap identity checks need no pictures: a **path fingerprint** (a hash of the normalised `d` attributes) recognises the same icon wherever it is reused on a page and across pages, so a profile can say "this fingerprint is the app's Delete icon"; and the shipped reference glyphs (the optional picture match above) cover icons with no name at all. A built-in Icon type covers `svg` with a title or role img, and decorative SVGs (`aria-hidden`, no title) are only ever named through the control around them.
+
 ## The profile builder maps the catalog onto each app
 
 Dan, voice, 00:55: the agents' tool that studies an app before tests are written (the profile builder, design "The profile builder also learns structure"; the profile cluster is item 10) should go through every built-in type and find its equivalent in the app. A sketch:
