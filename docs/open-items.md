@@ -18,6 +18,7 @@ Held for Group 1, waiting for "lock":
 - **CS 38, "verify" through the shared soft path:** confirmed as built (Dan, 02:13).
 - **CS 41, the failure viewer page** (screenshot with outlines around what PlayBlocks saw, secrets masked; on failures by default): confirmed as built (Dan, 02:15).
 - **CS 42, other screen sizes on the saved copy for the failing element:** confirmed as built (Dan, 02:16).
+- **CS 43, the copy notes its browser, version and size and reopens in the same browser or the closest:** confirmed as built (Dan, 02:16).
 
 ### Group 2. Seeing the page: visibility, reveal and speed on big pages
 
