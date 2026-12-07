@@ -114,3 +114,9 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 ## From the review of the agents group (locked, Dan, 2026-12-07 02:12; design.md, "batch 6")
 
 - G119 (to build, after batch 5's build, same files): no separate `structure.yaml` (CS 46): which attributes to trust or distrust in an app is an ordinary setting on the profile's block, written by the profile builder and read by re-finding; migrate existing files. An identity fallback (to text, labels, position) is an info line in the run log; leaning on something the profile marks untrustworthy is a warning; an inherited evaluation setting puts every fallback in the dashboard for review.
+
+## From the review of the failure-capture group (locked, Dan, 2026-12-07 02:27; design.md, "batch 7")
+
+- G120 (to build, after batch 5's build): explicitly marked secrets are always hidden; hiding secret-looking fields in failure files becomes an inherited setting, off by default, whose field definitions are blocks like element types (PlayBlocks' defaults, such as password fields, referenced, removed, replaced or added to). Today it is always on (CS 57).
+- G121 (to build, after batch 5's build): a PlayBlocks error's second line is a neutral "Possible cause:" worded so the remedy is plain from the cause, replacing "Fix:" in every error, the CLI failure line, the guide and tests (CS 60).
+- G122 (to build, after batch 5's build): clean-up rules (age, size; pinned runs always kept) on a utilities block outside the master and launch chain, run on triggers (a test run starting, the Workbench, the dashboard, the ledger) and by a command for scheduled CI jobs; replaces retention in the first worker and on the master block (D5 10). The dashboard's history stays with its admin page (batch 2).

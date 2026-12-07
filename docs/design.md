@@ -495,6 +495,19 @@ Calls 10 to 20 of `docs/review/judgment-calls-clean-sheet.md`, locked at 01:47. 
 - **Analysis, classic, no neural network:** template mining, the three change rules against the baseline, failure grouping across tests, visual change sequences; after each scenario (the reporter, off the test path, within a budget) and on demand (`analyze run`). The same for snapshots: across the pages a run kept, repeating structures and stable versus unstable attributes, with the profile builder's structure code (`learnStructure`) as a shared library (`analyze structure`; `structure.json` beside each launch). Information only: no profile decision changes (that cluster is paused).
 - **Neural models: none now**, by both research reports. The seam for a later Workbench-only provider is the OCR and similarity hooks (`registerOcr`; `search similar` is MinHash today). (Open item 44: held by Dan, 2026-12-06 19:57; not yet confirmed.)
 
+## Decisions from the open-items list, batch 7: failure capture, messages and records (locked, Dan, voice, 2026-12-07 02:13 to 02:27)
+
+Group 1 of `docs/open-items.md` after batch 6 (judgment calls CS 37, 38, 41, 42, 43, 57, 60 and D5 10), locked at 02:27. Gaps G120 to G122.
+
+- **CS 37, three diagnosis depths** (live, copy, quiet): confirmed as built (Dan, 02:13).
+- **CS 38, "verify" through the shared soft path:** confirmed as built (Dan, 02:13).
+- **CS 41, the failure viewer page** (screenshot with outlines around what PlayBlocks saw, secrets masked; on failures by default): confirmed as built (Dan, 02:15).
+- **CS 42, other screen sizes on the saved copy for the failing element:** confirmed as built (Dan, 02:16).
+- **CS 43, the copy notes its browser, version and size and reopens in the same browser or the closest:** confirmed as built (Dan, 02:16).
+- **CS 57, hiding secrets in failure files:** held with a change (Dan, 02:17 to 02:19): values explicitly marked secret (data, the value map) are always hidden. Hiding fields that look secret becomes an inherited setting, **off by default**, with its own definition of which fields count; PlayBlocks ships defaults (password fields and the like) that a project can remove, replace or add to, as text or as blocks, like every other default: the masked fields are defined in blocks the same way as element types, referencing the built-in ones and adding the project's own (Dan, 02:20). To build: today it is always on.
+- **CS 60, the error's second line:** held with a change (Dan, 02:20 to 02:22): no "Fix:" line. A PlayBlocks error carries one neutral "Possible cause:" line under its first line, worded so the remedy is plain from the cause itself ("Possible cause: the page says 'Text editor', which differs only in letter case."), in the message itself so the run record, `record.json`, `error-context.md` and the runner's report all carry it. To build: rename the `fix` text in every error, the CLI failure line, the guide and tests.
+- **D5 10, cleaning up old run records:** held with a change (Dan, 02:23 to 02:26): clean-up is housekeeping, not part of running a test, so its rules live on a **utilities block**: a plain block file outside the master and launch chain, with rules such as "keep 30 days" or "keep under 5 GB"; pinned runs (`records pin`) are always kept. With no background service, it runs on triggers: when a test run starts, when the Workbench opens, when the dashboard opens, and when the ledger is used, plus a command for a scheduled CI job. The dashboard's own history stays with its admin page (batch 2, deletions approved by pull request). To build: move retention from the worker and master block to the utilities block and its triggers.
+
 ## Decisions from the open-items list, batch 6: agents (locked, Dan, voice, 2026-12-07 02:04 to 02:12)
 
 Group 1 of `docs/open-items.md` after batch 5 (item 44 and judgment calls CS 44, 46, 48), locked at 02:12. Gap G119.

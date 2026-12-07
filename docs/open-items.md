@@ -6,30 +6,13 @@ Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so e
 
 ## Groups to review, lock and build
 
-### Group 1. Failure capture, messages and records (confirmations)
-
-| # | Item |
-| --- | --- |
-| calls | CS 37 (three diagnosis depths: live, copy, quiet), CS 38 ("verify" through the same soft path), CS 41 (the still HTML viewer per snapshot), CS 42 (other sizes run on the copy), CS 43 (the copy records its engine, version and viewport), CS 57 (passwords masked in every failure file), CS 60 (the fix goes into the message), D5 10 (retention applied by a worker). |
-
-Held for Group 1, waiting for "lock":
-
-- **CS 37, three diagnosis depths** (live, copy, quiet): confirmed as built (Dan, 02:13).
-- **CS 38, "verify" through the shared soft path:** confirmed as built (Dan, 02:13).
-- **CS 41, the failure viewer page** (screenshot with outlines around what PlayBlocks saw, secrets masked; on failures by default): confirmed as built (Dan, 02:15).
-- **CS 42, other screen sizes on the saved copy for the failing element:** confirmed as built (Dan, 02:16).
-- **CS 43, the copy notes its browser, version and size and reopens in the same browser or the closest:** confirmed as built (Dan, 02:16).
-- **CS 57, hiding secrets in failure files:** held with a change (Dan, 02:17 to 02:19): values explicitly marked secret (data, the value map) are always hidden. Hiding fields that look secret becomes an inherited setting, **off by default**, with its own definition of which fields count; PlayBlocks ships defaults (password fields and the like) that a project can remove, replace or add to, as text or as blocks, like every other default: the masked fields are defined in blocks the same way as element types, referencing the built-in ones and adding the project's own (Dan, 02:20). To build: today it is always on.
-- **CS 60, the error's second line:** held with a change (Dan, 02:20 to 02:22): no "Fix:" line. A PlayBlocks error carries one neutral "Possible cause:" line under its first line, worded so the remedy is plain from the cause itself ("Possible cause: the page says 'Text editor', which differs only in letter case."), in the message itself so the run record, `record.json`, `error-context.md` and the runner's report all carry it. To build: rename the `fix` text in every error, the CLI failure line, the guide and tests.
-- **D5 10, cleaning up old run records:** held with a change (Dan, 02:23 to 02:26): clean-up is housekeeping, not part of running a test, so its rules live on a **utilities block**: a plain block file outside the master and launch chain, with rules such as "keep 30 days" or "keep under 5 GB"; pinned runs (`records pin`) are always kept. With no background service, it runs on triggers: when a test run starts, when the Workbench opens, when the dashboard opens, and when the ledger is used, plus a command for a scheduled CI job. The dashboard's own history stays with its admin page (batch 2, deletions approved by pull request). To build: move retention from the worker and master block to the utilities block and its triggers.
-
-### Group 2. Seeing the page: visibility, reveal and speed on big pages
+### Group 1. Seeing the page: visibility, reveal and speed on big pages
 
 | # | Item |
 | --- | --- |
 | calls | Visibility: CS 29 (slide-out menu off the page is closed), CS 50 (`zoom: 0`), CS 51 (filter opacity and blend modes), CS 52 (background images measured), CS 53 (`contain: paint`, closed popovers, tabs paired by order), CS 56 (human mode skips transparent elements), CS 70 (W27 and empty variants are right), D5 14 (a modal dialog comes first), D5 17 (the frozen snapshot). Reveal and messages: CS 45 (steps choose sources with the recipe), CS 54 (a step reveals what the composite says), CS 55 (a timed-out step says what the composite knows). Big pages: CS 65 (an element found once), CS 66 (finding counts toward the budget), CS 67 (filters run on candidates), CS 68 (labels found from the labels' side), CS 69 (the frozen page reused). |
 
-### Group 3. Data, service calls and network (has the design sessions)
+### Group 2. Data, service calls and network (has the design sessions)
 
 | # | Item |
 | --- | --- |
@@ -37,20 +20,20 @@ Held for Group 1, waiting for "lock":
 | 20 | Design session. G23: expressions beyond plain JSONata, get-and-save chaining, calls 39, 47, 56 and 57 of the 2026-12-02 overnight list (where the paused review resumes; not the CS calls of the same numbers). |
 | 23 | Design session. G24: WSDL SOAP calls; GraphQL, gRPC and queue adapters (not locked). |
 
-### Group 4. Desktop: reading Windows apps
+### Group 3. Desktop: reading Windows apps
 
 | # | Item |
 | --- | --- |
 | 22 | G22: overlays on desktop apps through a transparent window (not locked). |
 | calls | D5 1 (MSAA roles for bare panes), D5 2 (documented provider registration first), D5 3 (cached patterns), D5 4 (same-row labels win), D5 5 (not done: Status label, tab pages, `paint~`, dropped characters), D5 13 (a document's children go after it), D5 18 (a label's caption is its text), D5 19 (selected state from the live element), D5 25 (classic dialog boxes are dialogs), D5 28 (`paint~` with 7 matches), D5 29 (picture operands on the desktop), D5 33 (grid cells), CS 58 (a raw desktop dump stays raw), CS 61 (desktop boxes never shifted by the window's place). |
 
-### Group 5. Desktop: launching apps and acting on them
+### Group 4. Desktop: launching apps and acting on them
 
 | # | Item |
 | --- | --- |
 | calls | D5 11 (Mac probe), D5 20 (URIs open through Explorer), D5 21 (plain `type` read back), D5 22 (DPI trial, off by default), D5 24 (not done: foreground failure, Notepad's tabs), D5 26 (disabled means wait, then fail), D5 27 (URIs and an app already open), D5 30 (foreground in three tiers), D5 31 (a Store app already in front), CS 59 (mouse paths on desktop apps), CS 62 (desktop steps wait for what they look for), CS 63 (wait up to 5 s for embedded web content). |
 
-### Group 6. Workbench (its own session)
+### Group 5. Workbench (its own session)
 
 | # | Item |
 | --- | --- |
@@ -58,7 +41,7 @@ Held for Group 1, waiting for "lock":
 
 Item 11's judgment calls are spread over the groups above (those of the old Group 1 are locked in batch 5).
 
-### Group 7. Step words: quantities, relations, quoting (moved to the end, Dan 2026-12-07 02:02: its build shares files with batch 5)
+### Group 6. Step words: quantities, relations, quoting (moved to the end, Dan 2026-12-07 02:02: its build shares files with batch 5)
 
 | # | Item |
 | --- | --- |
@@ -70,12 +53,14 @@ Item 11's judgment calls are spread over the groups above (those of the old Grou
 | # | Section | Item | Who | Group |
 | --- | --- | --- | --- | --- |
 | 48 | Remote | Attended: remote machines on real VDIs, the GitHub check with a real token, a Selenium Grid machine, whole-run mode with a real runner (G80, G81). | Dan, then Grok | none |
-| 28 | Composite | Grok's round 4 Casita retest of the six round-3 fixes, at 100%, 125% and 150% (`docs/review/grok-prompt-casita-retest-3-2026-12-06.md`). Round 3 is done; its six findings are fixed on main (below). | Grok, when Casita is back | 4 and 5 |
-| 29 | Composite | Real OS display scaling at 125% and 150% (G5, G29): needs your permission to sign out on Casita. | Dan, then Grok | 4 |
-| 30 | Desktop | Tech debt (13:06; Firefox's closed shadow roots, item 24 / G73, added 21:02): Mac and Linux desktop control, above all security and permissions. Attended: C6 per-node pixel check and C7 desktop events (G32); the Mac backend's first real run; Mac and Linux full regression (G21, G35). | Grok or a Mac | 5 |
-| 31 | Project | Tech debt: split `src/steps/run.ts` and `grammar.ts` by verb family; 129 features short of a test on every surface (G36). | Claude | 7 and batch 5's build (same files) |
+| 28 | Composite | Grok's round 4 Casita retest of the six round-3 fixes, at 100%, 125% and 150% (`docs/review/grok-prompt-casita-retest-3-2026-12-06.md`). Round 3 is done; its six findings are fixed on main (below). | Grok, when Casita is back | 3 and 4 |
+| 29 | Composite | Real OS display scaling at 125% and 150% (G5, G29): needs your permission to sign out on Casita. | Dan, then Grok | 3 |
+| 30 | Desktop | Tech debt (13:06; Firefox's closed shadow roots, item 24 / G73, added 21:02): Mac and Linux desktop control, above all security and permissions. Attended: C6 per-node pixel check and C7 desktop events (G32); the Mac backend's first real run; Mac and Linux full regression (G21, G35). | Grok or a Mac | 4 |
+| 31 | Project | Tech debt: split `src/steps/run.ts` and `grammar.ts` by verb family; 129 features short of a test on every surface (G36). | Claude | 6 and batch 5's build (same files) |
 
 ## Closed
+
+- Failure capture, messages and records: calls CS 37, 38, 41, 42, 43, 57, 60, D5 10 (2026-12-07 02:13 to 02:27, locked 02:27; `docs/design.md`, "batch 7"; gaps G120 to G122).
 
 - Agents: item 44 (dropped) and calls CS 44, 46, 48 (2026-12-07 02:04 to 02:12, locked 02:12; `docs/design.md`, "batch 6"; gap G119).
 
@@ -90,6 +75,8 @@ Item 11's judgment calls are spread over the groups above (those of the old Grou
 - 1 (2026-12-06 12:21): item 8, the front method "j2", locked and built, with the earlier tiers as a fallback when its check fails.
 
 ## Locked, to build (not open, listed so nothing is lost)
+
+From batch 7 (locked 2026-12-07 02:27; gaps G120 to G122): hiding secret-looking fields as an inherited setting, off by default, defined in blocks; a neutral "Possible cause:" line instead of "Fix:"; clean-up on a utilities block with triggers. Starts after batch 5's build (shared files).
 
 From batch 6 (locked 2026-12-07 02:12; gap G119): trust in attributes as a setting on the profile's block instead of `structure.yaml`, fallback lines and the evaluation setting. Starts after batch 5's build (same files).
 
