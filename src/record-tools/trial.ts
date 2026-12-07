@@ -6,11 +6,19 @@
 // (src/registry/trial.ts). `trial report` takes the agent's own words; `trial stop` works out the
 // measured part from the log and writes the report (a fixed JSON shape plus a readable page) into
 // trials/<date>-<agent>-<script>/. The dashboard's Trials page compares them over time.
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join, relative } from 'node:path';
 import { defineOp, type OpDef, PbError, type TrialCall } from '../registry/index.ts';
 
-export const SCRIPTS = ['role-play', 'every-tool', 'real-work'] as const;
+export const SCRIPTS = ['role-play', 'every-tool', 'real-work', 'efficiency'] as const;
 export type TrialScript = (typeof SCRIPTS)[number];
 
 /** Calls that are reading about PlayBlocks rather than doing something with it. */
@@ -69,6 +77,94 @@ export interface TrialReport {
   channels: { roundTrips: number[]; medianMs: number | null };
   totals: { calls: number; errors: number; ms: number; chars: number; personCalls: number };
   words?: TrialAnswers;
+  /** The efficiency script (batch 4, G103): each fixed task, answered right or not, and its cost. */
+  tasks?: { id: string; right: boolean; calls: number; tok: number; ms: number; answer?: string }[];
+  /** What was being compared (replies plain or structured, log cut used or not). */
+  variant?: string;
+}
+
+/**
+ * The repeatable agent trial (Dan, 2026-12-06 21:06, batch 4, G103): the same tasks each time on the
+ * same demo project, so agents (Claude, Grok) and choices (plain or structured replies, with or
+ * without log cut) can be compared by what they cost: calls, tokens (characters / 4), time, and
+ * whether the answer was right. Answers are given with `trial answer <task> "<answer>"`.
+ */
+export const EFFICIENCY_TASKS: { id: string; ask: string; right: RegExp }[] = [
+  {
+    id: 'why-failed',
+    ask: 'In trials/efficiency-demo, run the tests. The test "checkout" fails: say why in one line.',
+    right: /cookie|banner|cover/i,
+  },
+  {
+    id: 'find-value',
+    ask: 'Which account number did the test "transfer" use?',
+    right: /\b4417\b/,
+  },
+  {
+    id: 'brief-message',
+    ask: 'In the test "save", a message shows for about a second after Save is clicked. What did it say?',
+    right: /saved for later/i,
+  },
+  {
+    id: 'fix-selector',
+    ask: 'The test "search" fails because a button was renamed. Give the corrected sentence.',
+    right: /click the "Find" Button/i,
+  },
+];
+
+export const EFFICIENCY_DEMO: Record<string, string> = {
+  'package.json': '{ "type": "module" }\n',
+  'playwright.config.ts':
+    "import { defineConfig } from 'playblocks';\nexport default defineConfig({ workers: 1 });\n",
+  'demo.spec.ts': `import { entity, pb, test } from 'playblocks';
+
+test('checkout', async ({ page }) => {
+  await page.setContent('<button>Pay</button><div style="position:fixed;inset:0;background:#fff">We use cookies <button>OK</button></div>');
+  await pb('click the "Pay" Button', { timeout: 2000 });
+});
+
+test('transfer', async ({ page }) => {
+  await page.setContent('<label>Account <input></label><button>Send</button>');
+  await entity('account', '4417');
+  await pb('enter "4417" into the "Account" Textbox');
+  await pb('click the "Send" Button');
+});
+
+test('save', async ({ page }) => {
+  await page.setContent(\`<button onclick="const t=document.createElement('div');t.setAttribute('role','status');t.textContent='Saved for later';t.style.cssText='position:fixed;top:0;right:0;z-index:999;background:#222;color:#fff;padding:8px';document.body.append(t);setTimeout(()=>t.remove(),1000)">Save</button>\`);
+  await pb('click the "Save" Button');
+  await page.waitForTimeout(1500);
+});
+
+test('search', async ({ page }) => {
+  await page.setContent('<input aria-label="Query"><button>Find</button>');
+  await pb('click the "Search" Button', { timeout: 1500 });
+});
+`,
+};
+
+/** Score the efficiency tasks from the call log and the answers given. */
+export function scoreTasks(
+  calls: TrialCall[],
+  answers: { task: string; answer: string; at: number }[],
+  startedAt: number,
+): NonNullable<TrialReport['tasks']> {
+  let from = startedAt;
+  return EFFICIENCY_TASKS.map((t) => {
+    const a = answers.filter((x) => x.task === t.id).at(-1);
+    const to = a?.at ?? from;
+    const cs = calls.filter((c) => c.at >= from && c.at <= to && !/^trial\./.test(c.op));
+    const out = {
+      id: t.id,
+      right: !!a && t.right.test(a.answer),
+      calls: cs.length,
+      tok: Math.ceil(cs.reduce((n, c) => n + c.bytes, 0) / 4),
+      ms: Math.max(0, to - from),
+      ...(a ? { answer: a.answer.slice(0, 200) } : {}),
+    };
+    if (a) from = a.at;
+    return out;
+  });
 }
 
 const TRIALS = 'trials';
@@ -281,11 +377,20 @@ export function writeReport(dir: string): TrialReport {
   const words = existsSync(answersFile)
     ? (JSON.parse(readFileSync(answersFile, 'utf8')) as TrialAnswers)
     : undefined;
+  const calls = readCalls(dir);
+  const given = existsSync(join(dir, 'tasks.ndjson'))
+    ? readFileSync(join(dir, 'tasks.ndjson'), 'utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map((l) => JSON.parse(l) as { task: string; answer: string; at: number })
+    : [];
   const r: TrialReport = {
     version: 1,
     trial: { ...meta, ...(words ? { cold: words.cold } : {}) },
-    ...measure(readCalls(dir), Date.parse(meta.startedAt)),
+    ...measure(calls, Date.parse(meta.startedAt)),
     ...(words ? { words } : {}),
+    ...(meta.script === 'efficiency' ? { tasks: scoreTasks(calls, given, Date.parse(meta.startedAt)) } : {}),
+    ...((meta as { variant?: string }).variant ? { variant: (meta as { variant?: string }).variant } : {}),
   };
   writeFileSync(join(dir, 'report.json'), `${JSON.stringify(r, null, 1)}\n`);
   writeFileSync(join(dir, 'report.html'), reportPage(r));
@@ -387,19 +492,54 @@ export const trialStart = defineOp({
   params: {
     agent: { type: 'string', required: true, desc: 'who is trying (a short name)' },
     script: { type: 'string', enum: [...SCRIPTS], default: 'real-work' },
+    variant: { type: 'string', desc: 'what this run compares, e.g. "plain, with log cut"' },
   },
-  run(i: { agent: string; script: TrialScript }, ctx) {
+  run(i: { agent: string; script: TrialScript; variant?: string }, ctx) {
     if (existsSync(activeFile(ctx.cwd)))
       throw new PbError('E_STATE', 'a trial is already running here', { fix: 'trial stop first' });
     const at = new Date();
     const id = `${at.toISOString().slice(0, 16).replace(/[:T]/g, '-')}-${i.agent.replace(/[^\w-]+/g, '_')}-${i.script}`;
     const dir = join(trialsDir(ctx.cwd), id);
     mkdirSync(dir, { recursive: true });
-    const meta: TrialReport['trial'] = { id, agent: i.agent, script: i.script, startedAt: at.toISOString() };
+    const meta: TrialReport['trial'] & { variant?: string } = {
+      id,
+      agent: i.agent,
+      script: i.script,
+      startedAt: at.toISOString(),
+      ...(i.variant ? { variant: i.variant } : {}),
+    };
+    // The efficiency script's demo project, the same every time (G103).
+    if (i.script === 'efficiency') {
+      const demo = join(trialsDir(ctx.cwd), 'efficiency-demo');
+      mkdirSync(demo, { recursive: true });
+      for (const [f, text] of Object.entries(EFFICIENCY_DEMO)) writeFileSync(join(demo, f), text);
+    }
     writeFileSync(join(dir, 'meta.json'), `${JSON.stringify(meta, null, 1)}\n`);
     mkdirSync(join(ctx.cwd, '.playblocks', 'trial'), { recursive: true });
     writeFileSync(activeFile(ctx.cwd), JSON.stringify({ dir: relative(ctx.cwd, dir) }));
-    return { trial: id, dir: relative(ctx.cwd, dir) };
+    return {
+      trial: id,
+      dir: relative(ctx.cwd, dir),
+      ...(i.script === 'efficiency' ? { tasks: EFFICIENCY_TASKS.map((t) => `${t.id}: ${t.ask}`) } : {}),
+    };
+  },
+});
+
+export const trialAnswer = defineOp({
+  name: 'trial.answer',
+  summary:
+    "An efficiency trial's answer to one task (the task's id, then the answer); scored when the trial stops",
+  tags: TRIAL_TAGS,
+  params: {
+    task: { type: 'string', required: true, pos: 0, enum: EFFICIENCY_TASKS.map((t) => t.id) },
+    answer: { type: 'string', required: true, pos: 1 },
+  },
+  run(i: { task: string; answer: string }, ctx) {
+    const dir = currentOrLatest(ctx.cwd);
+    const line = JSON.stringify({ task: i.task, answer: i.answer, at: Date.now() });
+    appendFileSync(join(dir, 'tasks.ndjson'), `${line}\n`);
+    const next = EFFICIENCY_TASKS[EFFICIENCY_TASKS.findIndex((t) => t.id === i.task) + 1];
+    return { saved: true, ...(next ? { next: `${next.id}: ${next.ask}` } : { next: 'trial stop' }) };
   },
 });
 
@@ -476,4 +616,4 @@ export const trialList = defineOp({
   },
 });
 
-export const trialOps: OpDef[] = [trialInit, trialStart, trialReport, trialStop, trialList];
+export const trialOps: OpDef[] = [trialInit, trialStart, trialAnswer, trialReport, trialStop, trialList];

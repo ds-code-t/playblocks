@@ -94,3 +94,28 @@ test("the agent's own words have a fixed shape", () => {
   assert.match(page, /snap --diff/);
   assert.match(page, /Cold start/);
 });
+
+test('efficiency trial: each task is scored right or wrong, with its own calls, tokens and time', async () => {
+  const { scoreTasks, EFFICIENCY_TASKS } = await import('./trial.ts');
+  const calls = [
+    call(1000, 'run', { bytes: 4000 }),
+    call(2000, 'log.cut', { bytes: 800 }),
+    call(3000, 'trial.answer', { bytes: 50 }),
+    call(4000, 'records.entities', { bytes: 400 }),
+  ];
+  const answers = [
+    { task: 'why-failed', answer: 'A cookie banner covers the Pay button', at: 3000 },
+    { task: 'find-value', answer: 'account 4471', at: 4500 },
+  ];
+  const s = scoreTasks(calls, answers, 0);
+  assert.equal(s.length, EFFICIENCY_TASKS.length);
+  assert.deepEqual(
+    s.map((t) => [t.id, t.right, t.calls, t.tok, t.ms]),
+    [
+      ['why-failed', true, 2, 1200, 3000],
+      ['find-value', false, 1, 100, 1500],
+      ['brief-message', false, 0, 0, 0],
+      ['fix-selector', false, 0, 0, 0],
+    ],
+  );
+});
