@@ -1,0 +1,85 @@
+[
+  {
+    "launch": "20261206-234611-ec09",
+    "rec": "other-page-9bb6bb2e-r0",
+    "style": null,
+    "shots": [
+      {
+        "msg": "after: click the \"Stop\" Button",
+        "ref": [
+          "img:3859e829793e"
+        ],
+        "ph": "0000000000000000",
+        "pal": "bg:777;777:99,600:0,000:0,555:0,222:0,146:0",
+        "st": 1
+      }
+    ]
+  },
+  {
+    "launch": "20261206-234611-ec09",
+    "rec": "same-page-first-9bb6bb2e-r0",
+    "style": null,
+    "shots": [
+      {
+        "msg": "after: click the \"Go\" Button",
+        "ref": [
+          "img:c0320b17d62b"
+        ],
+        "ph": "0080000000000000",
+        "pal": "bg:012;012:99,050:0,777:0,222:0,555:0,776:0",
+        "st": 1
+      }
+    ]
+  },
+  {
+    "launch": "20261206-234611-ec09",
+    "rec": "same-page-second-9bb6bb2e-r0",
+    "style": null,
+    "shots": [
+      {
+        "msg": "after: click the \"Go\" Button",
+        "ref": [
+          "img:c0320b17d62b"
+        ],
+        "ph": "0080000000000000",
+        "pal": "bg:012;012:99,050:0,777:0,222:0,555:0,776:0",
+        "st": 1
+      }
+    ]
+  },
+  {
+    "launch": "20261206-234704-a7be",
+    "rec": "a-toast-between-steps-6d4ec7ef-r0",
+    "style": {
+      "fp": "4693690fcb5f",
+      "parts": {
+        "button": "000/777"
+      }
+    },
+    "shots": [
+      {
+        "msg": "after: click the \"Save\" Button",
+        "ref": [
+          "img:dd01047c4724"
+        ],
+        "ph": "0000000000000000",
+        "pal": "bg:777;777:100,222:0,025:0,752:0,146:0,631:0",
+        "st": 1
+      },
+      {
+        "msg": "appeared: status status \"Saved\"",
+        "ref": [
+          "img:0cdd2001f192"
+        ],
+        "ph": "0000000000000000",
+        "pal": "bg:777;777:100,111:0,776:0,222:0,025:0,752:0"
+      }
+    ]
+  },
+  {
+    "launch": "20261206-234715-c59d",
+    "rec": "notepad-file-menu-picture-a41e7c73-r0",
+    "style": null,
+    "shots": []
+  }
+]

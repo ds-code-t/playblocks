@@ -22,7 +22,7 @@ Raw output: `docs/review/grok-casita-retest-5-2026-12-07/`. Scratch for the run 
 | B1 | No Playwright defaults, setting labels, single-test export | partly fixed |
 | B2 | Part-of-screen pictures and the picture switches | partly fixed |
 | B3 | `log cut` | works |
-| B4 | Picture library | |
+| B4 | Picture library | partly fixed |
 | B5 | One timeline per test | |
 | B6 | Workbench flipbook | |
 | B7 | Clips, completeCopy, frozen pages | |
@@ -603,6 +603,78 @@ Cwd `C:\pb\gcc\scratch5\fail`. The guide's ids (`r1a2b`, `e212`, `st9`, account 
 The same six shapes on `rdc62` all exit 0 (23:44:46.619–23:44:49.784). `log cut rdc62 --around errors --drop same-as-pass` kept 10 of 14 and said `no earlier pass to compare with: nothing cut for it` (there is no earlier pass of this test). `search text` returned `rdc62/e21`. `log get rdc62/e21 --around 3` returned `e18` through `e21`. `log tree rdc62` shows the step and `e7..e14 ×8 log: same line again`. `search narrow rdc62/st1 --q Missing` returned 3 hits. The sample ids fail because they are not this project's records. The commands succeed on a real failed run.
 
 Verdict: works.
+
+## B4. Picture library
+
+Commit `e35ca37`. Build report rows G83 and G84. `shots similar` (`src/dashboard/similar.ts`) calls two pictures alike when their 64-bit dHash is at most `LOOKS_ALIKE` (10) bits apart. Only a picture farther than that is judged by colour (`SAME_COLOURS` 0.8), and only that branch prints `only the colours match (the same app or theme, another screen)`. The index is `cwd/.playblocks/dashboard/index.db`. `shots similar` updates it unless `--index` is passed.
+
+Fresh project, cwd `C:\pb\gcc\scratch5\b4`. Two runs of one page (a Go button), one run of a different page (a Stop button), then a toast page (so a style fingerprint exists), then Notepad with the File menu open.
+
+### Same page and a different page
+
+Command:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/pages.spec.ts
+```
+
+Node pid 53220. Exit 0. Wall 3973 ms. Start 2026-12-06 23:46:09.711, end 23:46:13.684. Envelope `ms` 3434, passed 3. Launch `20261206-234611-ec09`. The three tests share the id prefix `9bb6`, so a short pointer names the newest of them.
+
+Both Go-button runs stored the same picture `img:c0320b17d62b`, `ph` `0080000000000000`, `pal` `bg:012;012:99,050:0,777:0,222:0,555:0,776:0`. The Stop-button page stored `img:3859e829793e`, `ph` `0000000000000000`, `pal` `bg:777;777:99,600:0,000:0,555:0,222:0,146:0`. None of these three records has `files.style`.
+
+`shots similar img:c0320b17d62b`. Node pid 1728. Exit 0. Wall 749 ms. 23:46:27.684–23:46:28.433. Envelope `ms` 192:
+
+```
+{"ok":true,"op":"shots.similar","ms":192,"items":["r9bb6 step 1 (same page second, 2026-12-07, passed): a screen like it in 2 other pictures of 2 runs","  looks alike: r9bb6 step 1 (other page, 2026-12-07, passed) img:3859e829793e","  looks alike: r9bb6 step 1 (same page first, 2026-12-07, passed) img:c0320b17d62b","no other screen with the same colours","next: shots.get img:3859e829793e","~83 tok"]}
+```
+
+The second Go page is correctly "looks alike" the first (the same `img`). The Stop page is also "looks alike". Hamming distance of `0080000000000000` and `0000000000000000` is 1, which is under 10. Expected: the same page matches, and a different page does not count as the same screen. MISMATCH for the different page.
+
+`shots similar img:3859e829793e`. Node pid 69900. Exit 0. Wall 556 ms. 23:46:28.535–23:46:29.091. Envelope `ms` 4. It names both Go runs as "looks alike" and ends `no other screen with the same colours`. Same mismatch.
+
+### Style fingerprint
+
+Command:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/toast.spec.ts
+```
+
+Node pid 28560. Exit 0. Wall 5100 ms. Start 2026-12-06 23:47:02.771, end 23:47:07.871. Envelope `ms` 4564, passed 1. Launch `20261206-234704-a7be`, record `a-toast-between-steps-6d4ec7ef-r0`. Style `{"fp":"4693690fcb5f","parts":{"button":"000/777"}}`. Step picture `img:dd01047c4724` (`ph` all zeros) and notable appearance `img:0cdd2001f192` (`appeared: status status "Saved"`, `ph` all zeros). matches the documented scope: a style row is written from a notable appearance, not from a plain click.
+
+### Notepad against a browser page
+
+An earlier hover of File (launch `20261206-234715-c59d`) stored no picture: hovering does not open the menu. The run that opened it clicks File, then hovers Save, so the next capture sees the menu.
+
+Command:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/notepad-shot.spec.ts
+```
+
+Node pid 58228. Exit 0. Wall 5050 ms. Start 2026-12-06 23:48:17.291, end 23:48:22.341. Envelope `ms` 4523, passed 1. Launch `20261206-234818-9674`, record `notepad-file-menu-picture-a41e7c73-r0`. The log's shot entry:
+
+```
+{"id":17,"t":2202,"p":4,"st":3,"k":"shot","msg":"appeared: menu","ref":["img:5007ffba18f2"],"tpl":"T10","d":{"chg":1,"ph":"7100000000000000","pal":"bg:667;777:93,667:6,666:1,444:0,000:0,222:0"}}
+```
+
+The delta on that step says `30 appeared, 0 changed, 0 went away`. This record's `files.style` is null.
+
+`shots similar img:5007ffba18f2`. Node pid 61416. Exit 0. Wall 582 ms. 23:48:43.187–23:48:43.769. Envelope `ms` 24:
+
+```
+{"ok":true,"op":"shots.similar","ms":24,"items":["ra41e step 3 (notepad file menu picture, 2026-12-07, passed): a screen like it in 5 other pictures of 4 runs","  looks alike: r6d4e step 1 (a toast between steps, 2026-12-07, passed) img:dd01047c4724","  looks alike: r6d4e step ? (a toast between steps, 2026-12-07, passed) img:0cdd2001f192","  looks alike: r9bb6 step 1 (other page, 2026-12-07, passed) img:3859e829793e","  looks alike: r9bb6 step 1 (same page second, 2026-12-07, passed) img:c0320b17d62b","  looks alike: r9bb6 step 1 (same page first, 2026-12-07, passed) img:c0320b17d62b","no other screen with the same colours","next: shots.get img:dd01047c4724","~151 tok"]}
+```
+
+Repeated `shots similar img:c0320b17d62b` after that index update (node pid 68640, exit 0, wall 569 ms, 23:48:43.873–23:48:44.442, envelope `ms` 6) also calls the Notepad menu "looks alike" the Go page. Expected: a Notepad picture and a browser page are not the same screen, and "same app" comes from the colour fingerprint. Got: every picture is "looks alike", and the line is `no other screen with the same colours`. The same-app sentence never appears. MISMATCH.
+
+Hamming of the three distinct hashes, measured from the stored `ph` values: `0000…` vs `0080…` is 1, `0000…` vs `7100…` is 4, `0080…` vs `7100…` is 5. All are within 10, so the colour branch never runs even though the palettes differ (`bg:012`, `bg:777`, `bg:667`).
+
+### What is in `index.db`
+
+Dumped with `node:sqlite` after the calls above. Tables include `pictures` and `styles`. `pictureCount` 6. Every picture row has `ph` and `pal` (the six `img` values above). `styleCount` 1: run `20261206-234704-a7be/a-toast-between-steps-6d4ec7ef-r0`, `fp` `4693690fcb5f`, `parts` `{"button":"000/777"}`. matches for storage. The plain click records have no style row, which matches where a style fingerprint is taken from.
+
+Verdict: partly fixed. The same page is found, and dHash, palette, and the toast style fingerprint are stored. A different page and a Notepad menu are also called "looks alike", so "same app" does not come out.
 
 ## 125% and 150%
 
