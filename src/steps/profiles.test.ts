@@ -144,3 +144,44 @@ test('profile.map: the catalog mapped onto an app, overrides with evidence, prop
   const third = (await profileMapOp.run({ app: 'Books', again: true }, ctx)) as { changes: string[] };
   assert.deepEqual(third.changes, ['button: overridden, 1 elements -> overridden, 2 elements']);
 });
+
+test('trust in attributes on the profile block: migrated from structure.yaml, kept where the person put it (G119)', async (t) => {
+  const { migrateStructureFiles, profileTrust, writeLearned, trustedKeys } = await import('./profiles.ts');
+  const cwd = tempDir(t, 'pb-trust-');
+  t.after(() => ensureProfile('', cwd));
+  mkdirSync(join(cwd, 'apps', 'Shop', 'profile'), { recursive: true });
+  writeFileSync(
+    join(cwd, 'apps', 'Shop', 'profile', 'structure.yaml'),
+    YAML.stringify({
+      environments: ['dev'],
+      attributes: [
+        { key: 'data-testid', verdict: 'strong', why: 'unique' },
+        { key: 'id', verdict: 'unsafe', why: 'generated' },
+      ],
+      groups: [],
+      sections: [],
+    }),
+  );
+  assert.deepEqual(migrateStructureFiles(cwd), [
+    'apps/Shop/profile/structure.yaml -> profiles/Shop/profile.yaml',
+  ]);
+  assert.deepEqual(profileTrust(cwd, 'Shop'), { trust: ['data-testid'], distrust: ['id'] });
+  const block = YAML.parse(readFileSync(join(cwd, 'profiles', 'Shop', 'profile.yaml'), 'utf8'));
+  assert.deepEqual(block.learned.environments, ['dev']);
+  // The person moves id to trust; learning again leaves it there.
+  writeFileSync(
+    join(cwd, 'profiles', 'Shop', 'profile.yaml'),
+    YAML.stringify({ ...block, attributes: { trust: ['data-testid', 'id'], distrust: [] } }),
+  );
+  writeLearned(cwd, 'Shop', {
+    ...block.learned,
+    attributes: [
+      { key: 'id', verdict: 'unsafe', why: 'x' },
+      { key: 'data-qa', verdict: 'weak', why: 'y' },
+    ],
+  });
+  assert.deepEqual(profileTrust(cwd, 'Shop'), { trust: ['data-testid', 'id'], distrust: ['data-qa'] });
+  // In force: re-finding's keys follow it.
+  ensureProfile('Shop', cwd);
+  assert.deepEqual(trustedKeys(['data-qa', 'name']), ['data-testid', 'id', 'name']);
+});

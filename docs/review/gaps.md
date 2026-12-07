@@ -113,7 +113,7 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 ## From the review of the agents group (locked, Dan, 2026-12-07 02:12; design.md, "batch 6")
 
-- G119 (to build, after batch 5's build, same files): no separate `structure.yaml` (CS 46): which attributes to trust or distrust in an app is an ordinary setting on the profile's block, written by the profile builder and read by re-finding; migrate existing files. An identity fallback (to text, labels, position) is an info line in the run log; leaning on something the profile marks untrustworthy is a warning; an inherited evaluation setting puts every fallback in the dashboard for review.
+- G119 (built 2026-12-07: `attributes: { trust, distrust }` and `learned:` on `profiles/<App>/profile.yaml`, `src/steps/profiles.ts`, setting `profileEvaluation`; `docs/review/build-2026-12-07-batch-6.md`): no separate `structure.yaml` (CS 46): which attributes to trust or distrust in an app is an ordinary setting on the profile's block, written by the profile builder and read by re-finding; migrate existing files. An identity fallback (to text, labels, position) is an info line in the run log; leaning on something the profile marks untrustworthy is a warning; an inherited evaluation setting puts every fallback in the dashboard for review.
 
 ## From the review of the failure-capture group (locked, Dan, 2026-12-07 02:27; design.md, "batch 7")
 

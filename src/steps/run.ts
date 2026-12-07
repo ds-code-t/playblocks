@@ -114,7 +114,7 @@ import {
 } from '../template/index.ts';
 import { compileQuery, hasPicture, locatePicture, pageTreeOf, registerEngine } from './pagequery.ts';
 import { ensurePacks, packAttrs, packPrefixes } from './packs.ts';
-import { ensureProfile } from './profiles.ts';
+import { ensureProfile, identityFallback, trustInForce, warnIfDistrusted } from './profiles.ts';
 import {
   currentSettings,
   runSettings,
@@ -2040,19 +2040,26 @@ async function actOnEach(
 ): Promise<void> {
   // Nothing is written into the page (Dan, 2026-12-06 01:37, locked): each element is held by a
   // handle (DevTools keeps it; the page cannot see it) and by its signature for when it is redrawn.
-  const sign = (els: Element[]): Signature[] => {
+  // The profile's trust in attributes (CS 46, G119): distrusted ones are no clue, trusted ones are.
+  const trust = trustInForce();
+  const sign = (els: Element[], tr: { trust: string[]; distrust: string[] }): Signature[] => {
     // The set's container: the nearest common ancestor; IDs count only inside it.
     let box: Element | null = els[0]?.parentElement ?? null;
     while (box && !els.every((e) => box!.contains(e))) box = box.parentElement;
     const clip = (t: string | null | undefined, n = 200) => (t ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
     return els.map((el, index) => {
       let id = '';
-      for (let a: Element | null = el; a && a !== box; a = a.parentElement)
-        if (a.id) {
-          id = a.id;
-          break;
-        }
+      if (!tr.distrust.includes('id'))
+        for (let a: Element | null = el; a && a !== box; a = a.parentElement)
+          if (a.id) {
+            id = a.id;
+            break;
+          }
       const text = clip(el.textContent);
+      const own = tr.trust
+        .filter((k) => k !== 'id' && !tr.distrust.includes(k) && el.getAttribute(k))
+        .map((k) => `${k}=${el.getAttribute(k)}`)
+        .join(' ');
       // Its item: a row or card, else the highest wrapper that still holds no other match (the
       // group and item rules), whose words say which of the lookalikes it is.
       let item: Element | null = el.closest(
@@ -2089,7 +2096,10 @@ async function actOnEach(
         label: el.getAttribute('aria-label') ?? '',
         href: el.getAttribute('href') ?? '',
         role: el.getAttribute('role') ?? '',
-        testid: el.getAttribute('data-testid') ?? el.getAttribute('data-test') ?? '',
+        testid: tr.distrust.includes('data-testid')
+          ? ''
+          : (el.getAttribute('data-testid') ?? el.getAttribute('data-test') ?? ''),
+        trusted: own,
         placeholder: el.getAttribute('placeholder') ?? '',
         type: el.getAttribute('type') ?? '',
         context: around ? clip(text ? around.replace(text, ' ') : around, 120) : '',
@@ -2101,7 +2111,7 @@ async function actOnEach(
     });
   };
   const handles = await loc.elementHandles();
-  const sigs = (await loc.evaluateAll(sign)) as Signature[];
+  const sigs = (await loc.evaluateAll(sign, trust)) as Signature[];
   const done = new Set<number>();
   for (let i = 0; i < n; i++) {
     const h = handles[i];
@@ -2126,7 +2136,7 @@ async function actOnEach(
       }),
     );
     const free = isDone.flatMap((d, k) => (d ? [] : [k]));
-    const now = ((await loc.evaluateAll(sign)) as Signature[]).filter((_, k) => !isDone[k]);
+    const now = ((await loc.evaluateAll(sign, trust)) as Signature[]).filter((_, k) => !isDone[k]);
     const choice = chooseAgain(sigs[i], now, { todo: n - i });
     if (choice.how === 'ambiguous')
       throw new PbError(
@@ -2145,6 +2155,8 @@ async function actOnEach(
       level: 'info',
       msg: `every: element ${i + 1} of ${n} found again (${choice.how}: ${choice.why})`,
     });
+    // An identity fallback: found again with no trusted attribute to rest on (CS 46, G119).
+    if (!restsOnTrusted(sigs[i], now[choice.pick])) identityFallback(`every: element ${i + 1} of ${n}`);
     const k = free[choice.pick];
     handles[i] = nowEls[k];
     done.add(i);
@@ -3642,6 +3654,9 @@ async function inHumanMode(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const hood = ctx.mode === 'human' ? underTheHood(a) : undefined;
   if (hood)
     recordEvent({ type: 'log', level: 'info', msg: `under the hood: "${phraseText(a)}" names ${hood}` });
+  // Leaning on an attribute the profile marks untrustworthy is a warning, in any mode (G119).
+  const named = hood ?? underTheHood(a);
+  if (named) warnIfDistrusted(named);
   const how = currentSettings().humanMode;
   if (ctx.mode === 'full' || how === 'strict' || (!ELEMENT_VERBS.has(a.verb) && a.verb !== 'assert'))
     return runAction(a, ctx);
@@ -4192,6 +4207,15 @@ function callEntry(key: string): (() => Promise<unknown>) | undefined {
     const { call } = await import('../calls/index.ts');
     return call(key, {}, { unresolved: currentSettings().unresolved });
   };
+}
+
+/** Whether a re-found element rests on a trusted attribute (an id, a test id, the profile's own). */
+function restsOnTrusted(want: Signature, got: Signature): boolean {
+  return (
+    (!!want.id && want.id === got.id) ||
+    (!!want.testid && want.testid === got.testid) ||
+    (!!want.trusted && want.trusted === got.trusted)
+  );
 }
 
 /** Actions already handed to a variant's own way (so "usual" and nested steps do not loop). */

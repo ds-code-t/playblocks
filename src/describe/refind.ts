@@ -34,6 +34,8 @@ export interface Signature {
   siblings?: string[];
   /** Its item's place among those siblings. */
   itemPos?: number;
+  /** The profile's trusted attributes it carries, as "name=value" (CS 46, G119). */
+  trusted?: string;
 }
 
 export interface Choice {
@@ -53,6 +55,7 @@ export const REFIND_MARGIN = 1.5;
 const FIELDS: (keyof Signature)[] = [
   'id',
   'key',
+  'trusted',
   'text',
   'tag',
   'name',
@@ -154,6 +157,11 @@ export function scoreSignature(want: Signature, c: Signature, now: Signature[]):
     const holders = now.filter((x) => x.id === want.id).length;
     if (c.id === want.id && holders === 1) s += 5;
     else if (c.id && c.id !== want.id && holders > 0) s -= 2;
+  }
+  if (want.trusted) {
+    const holders = now.filter((x) => x.trusted === want.trusted).length;
+    if (c.trusted === want.trusted && holders === 1) s += 5;
+    else if (c.trusted && c.trusted !== want.trusted) s -= 2;
   }
   if (want.testid) {
     if (c.testid === want.testid) s += now.filter((x) => x.testid === want.testid).length === 1 ? 4 : 0.5;

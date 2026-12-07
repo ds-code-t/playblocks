@@ -11,7 +11,16 @@
 // clash between includes fails the step with a message naming both definitions; the Workbench shows
 // it red on the profile's settings block. A copy (`profile.include --copy`) writes the included
 // folder's types into the profile, each stamped with where it came from (principle 20).
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { join, relative } from 'node:path';
 import type * as YAMLTypes from 'yaml';
 import {
@@ -28,6 +37,7 @@ import {
   setProfileTypes,
 } from '../describe/index.ts';
 import { recordEvent } from '../records/index.ts';
+import { currentSettings } from './settings.ts';
 import { lazyModule, PbError } from '../registry/index.ts';
 
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
@@ -166,6 +176,7 @@ export function ensureProfile(name: string | undefined, cwd = process.cwd()): st
   if (!want) {
     if (inForce) {
       setProfileTypes([]);
+      setTrustInForce({ trust: [], distrust: [] });
       inForce = undefined;
     }
     return undefined;
@@ -179,6 +190,7 @@ export function ensureProfile(name: string | undefined, cwd = process.cwd()): st
     throw new PbError('E_INPUT', `${m.msg}${more}`, { fix: m.fix });
   }
   setProfileTypes(r.types.map((t) => ({ name: t.name, def: t.def, from: `profile:${t.from.join(' > ')}` })));
+  setTrustInForce(profileTrust(cwd, r.name));
   inForce = { sig, name: r.name };
   recordEvent({
     type: 'log',
@@ -269,4 +281,139 @@ export function includeInProfile(
     );
   s.includes = list;
   return { file: writeSettings(cwd, name, s) };
+}
+
+// ---- Trust in attributes (batch 6, CS 46, G119): an ordinary setting on the profile's block ----
+
+/** Which attributes the app's profile trusts or distrusts ("ids change on every build"). */
+export interface ProfileTrust {
+  trust: string[];
+  distrust: string[];
+}
+
+/** The `attributes:` setting of a profile's block, as written. */
+export function profileTrust(cwd: string, name: string): ProfileTrust {
+  const a = (profileSettings(cwd, name).attributes ?? {}) as { trust?: unknown; distrust?: unknown };
+  const list = (v: unknown, k: string): string[] => {
+    if (v === undefined) return [];
+    if (!Array.isArray(v) || !v.every((x) => typeof x === 'string'))
+      throw new PbError(
+        'E_INPUT',
+        `profiles/${name}/${PROFILE_FILE}: attributes.${k} is a list of attribute names`,
+        {
+          fix: 'attributes:\n  trust: [data-testid]\n  distrust: [id]',
+        },
+      );
+    return v as string[];
+  };
+  return { trust: list(a.trust, 'trust'), distrust: list(a.distrust, 'distrust') };
+}
+
+let trustNow: ProfileTrust = { trust: [], distrust: [] };
+
+/** The trust lists of the profile in force (empty when none). */
+export function trustInForce(): ProfileTrust {
+  return trustNow;
+}
+
+/** The attributes an identity may rest on: the usual ones and the profile's trusted, less its distrusted. */
+export function trustedKeys(base: string[]): string[] {
+  const out = [...new Set([...trustNow.trust, ...base])];
+  return out.filter((k) => !trustNow.distrust.includes(k));
+}
+
+/** Set by ensureProfile (kept here so the trust lists follow the profile in force). */
+export function setTrustInForce(t: ProfileTrust): void {
+  trustNow = t;
+}
+
+/**
+ * Migrate apps/<App>/profile/structure.yaml (what profile.learn wrote before CS 46) into the
+ * profile's block: profiles/<App>/profile.yaml `attributes: { trust, distrust }` from its verdicts,
+ * the evidence under `learned:`; the old file is removed. Returns what it moved.
+ */
+export function migrateStructureFiles(cwd: string): string[] {
+  const apps = join(cwd, 'apps');
+  if (!existsSync(apps)) return [];
+  const moved: string[] = [];
+  for (const app of readdirSync(apps)) {
+    const old = join(apps, app, 'profile', 'structure.yaml');
+    if (!existsSync(old)) continue;
+    const findings = YAML.parse(readFileSync(old, 'utf8')) as LearnedLike | null;
+    if (findings) writeLearned(cwd, app, findings);
+    rmSync(old);
+    try {
+      rmdirSync(join(apps, app, 'profile'));
+    } catch {
+      // the folder holds other files: kept
+    }
+    moved.push(`${posix(relative(cwd, old))} -> ${PROFILES_DIR}/${app}/${PROFILE_FILE}`);
+  }
+  return moved;
+}
+
+/** What profile.learn finds (the snapshot module's StructureFindings, as plain data). */
+export interface LearnedLike {
+  environments: string[];
+  attributes: { key: string; verdict: string; why: string }[];
+  groups: unknown[];
+  sections: unknown[];
+}
+
+/**
+ * Write what was learned into the profile's block: the evidence under `learned:`, and each attribute
+ * not yet placed by the person into `attributes.trust` (verdict strong) or `attributes.distrust`.
+ * An attribute already in either list stays where the person put it.
+ */
+export function writeLearned(
+  cwd: string,
+  app: string,
+  f: LearnedLike,
+): { file: string; settings: Record<string, unknown> } {
+  const name = dirOf(cwd, app)?.split(/[\\/]/).pop() ?? app;
+  const s = profileSettings(cwd, name);
+  const t = profileTrust(cwd, name);
+  const placed = new Set([...t.trust, ...t.distrust]);
+  for (const a of f.attributes) {
+    if (placed.has(a.key)) continue;
+    (a.verdict === 'strong' ? t.trust : t.distrust).push(a.key);
+  }
+  s.attributes = { trust: t.trust, distrust: t.distrust };
+  s.learned = f;
+  return { file: writeSettings(cwd, name, s), settings: s };
+}
+
+/**
+ * An identity fallback (CS 46, G119): found again by text, labels or position, not by a trusted
+ * attribute. An info line in the run log; with the evaluation setting `profileEvaluation` on
+ * (vetting a new profile), a warning starting "identity review:" that the dashboard lists.
+ */
+export function identityFallback(what: string, how = 'text, labels and position'): void {
+  let review = false;
+  try {
+    review = currentSettings().profileEvaluation;
+  } catch {
+    // outside a run
+  }
+  recordEvent({
+    type: 'log',
+    level: review ? 'warn' : 'info',
+    msg: `${review ? 'identity review: ' : ''}identity fallback: ${what} found again by ${how}, no trusted attribute`,
+  });
+}
+
+/**
+ * A step leaning on an attribute the profile marks untrustworthy (an attribute check, a page query
+ * naming it): a warning in the run log (CS 46, G119).
+ */
+export function warnIfDistrusted(what: string): void {
+  for (const k of trustNow.distrust) {
+    const re = new RegExp(`(^|[^\\w-])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^\\w-]|$)`);
+    if (re.test(what))
+      recordEvent({
+        type: 'log',
+        level: 'warn',
+        msg: `leans on "${k}", which the profile marks untrustworthy: ${what}`,
+      });
+  }
 }

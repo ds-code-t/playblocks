@@ -1425,6 +1425,12 @@
     ['pictureReach', 'How much a step picture covers', ['page', 'window', 'screen'], 'Logs and pictures'],
     ['profile', 'The profile in force (a folder under profiles/)', 'text', 'Element types'],
     [
+      'profileEvaluation',
+      'Vetting a profile: every identity fallback is a warning for review',
+      'boolean',
+      'Element types',
+    ],
+    [
       'visual.keepPictures',
       'Keep the step pictures (off with scoring on: score only)',
       'boolean',

@@ -27,6 +27,11 @@ import {
   type SourceRecord,
 } from '../snapshot/index.ts';
 import { currentSettings } from './settings.ts';
+import { identityFallback, trustedKeys, warnIfDistrusted } from './profiles.ts';
+
+/** The attributes an identity may rest on here: the usual ones, with the profile's trust (G119). */
+const IDENTITY_KEYS = ['data-testid', 'data-test', 'data-qa', 'id', 'automationid', 'name'];
+const trusted = () => ({ trusted: trustedKeys(IDENTITY_KEYS) });
 import { formatDescription, type MatchMode, textMatches } from '../describe/index.ts';
 import { parseSentence, type StepAction, type Target, underTheHood } from './grammar.ts';
 import { recordEvent } from '../records/index.ts';
@@ -268,7 +273,7 @@ export async function revealOn(
   let cur = { snap, node };
   for (let round = 0; round < 4; round++) {
     if (cur.node.level === 'visible' || !cur.node.reveal) return { ...cur, did: did.join(', ') };
-    const id = identityOf(cur.snap, cur.node.ref);
+    const id = identityOf(cur.snap, cur.node.ref, trusted());
     const steps = cur.node.reveal;
     // What a step may do on its own (setting "reveal"): a reveal that is off is the test's to say.
     const off = allow ? steps.filter((s) => allow[s.action] === false) : [];
@@ -437,12 +442,13 @@ export async function runOnDriver(
         nodes = await matchAll(first, q);
       }
       if (!nodes.length) throw new PbError('E_NOT_FOUND', `nothing matches ${q}`);
-      const ids = nodes.map((n) => identityOf(first, n.ref));
+      const ids = nodes.map((n) => identityOf(first, n.ref, trusted()));
       for (const [i, id] of ids.entries()) {
         const now = i ? await h.snap() : first;
         let ref: string;
         try {
           ref = replay(now, id).ref;
+          if (i && id.fallback) identityFallback(`every: element ${i + 1} of ${ids.length}`);
         } catch (e) {
           // Gone before its turn: skipped with a note. Two alike: stop rather than guess.
           if (/either of two/.test((e as Error).message)) throw e;
@@ -497,7 +503,10 @@ export async function runOnDriver(
   for (const a of actions) {
     // Named under the hood (call 19): allowed in human mode, and noted in the run log.
     const hood = mode === 'human' ? underTheHood(a) : undefined;
-    if (hood) recordEvent({ type: 'log', level: 'info', msg: `under the hood: names ${hood}` });
+    if (hood) {
+      recordEvent({ type: 'log', level: 'info', msg: `under the hood: names ${hood}` });
+      warnIfDistrusted(hood);
+    }
     switch (a.verb) {
       case 'navigate':
         await browserOnly('navigate').goto(T(a.value));

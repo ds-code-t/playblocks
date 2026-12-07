@@ -53,7 +53,7 @@ test('attribute reliability: unique and stable keys are strong; a key seen only 
   assert.equal(later.attributes.find((a) => a.key === 'data-testid')?.verdict, 'strong');
 });
 
-test('profile learn saves the findings in the app folder, merged with earlier ones', async (t) => {
+test('profile learn writes the trust lists and evidence on the profile block, merged with earlier ones', async (t) => {
   const { main } = await import('../cli/index.ts');
   const cwd = tempDir(t, 'pb-profile-');
   writeFileSync(join(cwd, 'dev.json'), JSON.stringify(page('dev', ['a1', 'a2', 'a3'])));
@@ -62,9 +62,11 @@ test('profile learn saves the findings in the app folder, merged with earlier on
   assert.ok((await run('profile', 'learn', 'dev.json', '--app', 'Shop', '--env', 'dev')).ok);
   const r = await run('profile', 'learn', 'qa.json', '--app', 'Shop', '--env', 'qa');
   assert.ok(r.ok, JSON.stringify(r.err));
-  const text = readFileSync(join(cwd, 'apps', 'Shop', 'profile', 'structure.yaml'), 'utf8');
+  // On the profile's block (CS 46): the trust lists and the evidence.
+  const text = readFileSync(join(cwd, 'profiles', 'Shop', 'profile.yaml'), 'utf8');
   assert.match(text, /environments:\n\s+- dev\n\s+- qa/);
   assert.match(text, /seen only in dev, not in qa/);
+  assert.match(text, /attributes:\n\s+trust:/);
   // The network doctor answers from the same command line.
   const doc = await run('settings', 'network');
   assert.ok(doc.ok, JSON.stringify(doc.err));

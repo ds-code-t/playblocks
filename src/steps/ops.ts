@@ -229,19 +229,14 @@ export const settingsNetworkOp = defineOp({
   },
 });
 
-/** Where an app's profile keeps what it learned about the app's structure (not part of its data). */
-export function structureFile(app: string, cwd = process.cwd()): string {
-  return join(cwd, 'apps', app, 'profile', 'structure.yaml');
-}
-
 export const profileLearnOp = defineOp({
   name: 'profile.learn',
   summary:
-    "Learn an app's structure from snapshots of its screens: which attributes are unique and stable, in which environments each was seen (a test ID seen only in dev is unsafe for QA), and its repeating groups and Sections; saved with the evidence in apps/<App>/profile/structure.yaml, merged with what was learned before",
+    "Learn an app's structure from snapshots of its screens: which attributes are unique and stable, in which environments each was seen (a test ID seen only in dev is unsafe for QA), and its repeating groups and Sections. Written on the app's profile block (profiles/<App>/profile.yaml): attributes.trust and attributes.distrust (an ordinary setting; an attribute the person already placed stays where it is), the evidence under learned:, merged with what was learned before. An old apps/<App>/profile/structure.yaml is migrated",
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
     files: { type: 'strings', required: true, pos: 0, desc: 'snapshot files (JSON, or a frozen page)' },
-    app: { type: 'string', required: true, desc: 'the app folder to save it in' },
+    app: { type: 'string', required: true, desc: 'the app, and its profile folder profiles/<App>/' },
     env: {
       type: 'string',
       required: true,
@@ -250,24 +245,22 @@ export const profileLearnOp = defineOp({
   },
   async run(i: { files: string[]; app: string; env: string }, ctx) {
     const { learnStructure, loadSnapshot, mergeFindings } = await import('../snapshot/index.ts');
+    const { migrateStructureFiles, profileSettings, writeLearned } = await import('./profiles.ts');
+    const migrated = migrateStructureFiles(ctx.cwd);
     const shots = i.files.map((f) => ({ snap: loadSnapshot(f, ctx.cwd), env: i.env }));
-    const file = structureFile(i.app, ctx.cwd);
-    const old = existsSync(file)
-      ? (YAML.parse(readFileSync(file, 'utf8')) as Parameters<typeof mergeFindings>[0])
-      : undefined;
+    const old = profileSettings(ctx.cwd, i.app).learned as Parameters<typeof mergeFindings>[0] | undefined;
     const merged = mergeFindings(old, learnStructure(shots));
-    const { mkdirSync } = await import('node:fs');
-    mkdirSync(join(file, '..'), { recursive: true });
-    writeFileSync(
-      file,
-      `# What PlayBlocks learned about ${i.app}'s structure (profile.learn). Hints only: group, Section and\n# item stay automatic. Edit a verdict to override it.\n${YAML.stringify(merged)}`,
-    );
+    const w = writeLearned(ctx.cwd, i.app, merged);
+    const attrs = w.settings.attributes as { trust: string[]; distrust: string[] };
     return {
-      file: relative(ctx.cwd, file),
+      file: w.file,
       environments: merged.environments,
+      trust: attrs.trust,
+      distrust: attrs.distrust,
       attributes: merged.attributes.map((a) => `${a.key}: ${a.verdict} (${a.why})`),
       groups: merged.groups.length,
       sections: merged.sections.length,
+      ...(migrated.length ? { migrated } : {}),
     };
   },
 });
@@ -280,8 +273,12 @@ export const profileListOp = defineOp({
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: {},
   async run(_i: Record<string, never>, ctx) {
-    const { profileNames, readProfileFolder, showProfile } = await import('./profiles.ts');
+    const { migrateStructureFiles, profileNames, readProfileFolder, showProfile } = await import(
+      './profiles.ts'
+    );
     const { includeName } = await import('../describe/index.ts');
+    // What profile.learn wrote before CS 46 moves onto the profile's block.
+    migrateStructureFiles(ctx.cwd);
     return profileNames(ctx.cwd).map((n) => {
       const f = readProfileFolder(ctx.cwd, n)!;
       let clashes: unknown[] = [];

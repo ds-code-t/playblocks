@@ -783,6 +783,7 @@ Agreed in talk; the shape of the definition block is still being worked out with
 - Open with Dan: whether a profile's definitions are many small flows or one definition block per element type that reads like a switch (the variant that matched picks the branch for each verb, through a "depending on" block).
 - Agreed in talk, not locked (Dan: "keep it open, I just want to review it"): profiles, the upgrade check, the profile-making protocol, variants with their own actions, the verb override cascade with "do the usual", and the "depending on" block.
 - Locked 2026-12-07 02:00 (batch 5, item 10) and built the same day: profiles as folders (`profiles/<Name>/`, its settings block `profile.yaml` with `includes`, `ordered`, `winners`), the setting `profile`, an unsettled clash a hard failure shown red in the Workbench's Profiles dialog, one definition block per type whose variants do verbs their own way ("depending on"), the profile builder's catalog map (`profile map`, rerun with `--again`) and the coverage report (`report coverage`). Not built: the upgrade check as an operation of its own.
+- Batch 6 (CS 46, built 2026-12-07): what a profile learns about attributes is the setting `attributes: { trust, distrust }` on its block (evidence under `learned:`), no `structure.yaml`; identity fallbacks are logged, warnings for review with `profileEvaluation`.
 
 ## The composite from a clean sheet (locked, Dan, 2026-12-05 21:00: build, test, fix, Grok check; no permission needed)
 
