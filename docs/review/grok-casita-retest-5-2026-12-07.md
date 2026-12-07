@@ -6,6 +6,8 @@ Branch: `review/grok-casita-retest-5-2026-12-07`, created from `origin/main` at 
 
 Before the 125% push, `origin/main` moved from `2b2f07b` to `cd12cb3` (open-items notes and coverage-report docs). Those files do not overlap this review. Replaying the already pushed review commits onto that tip is not a fast-forward, which the remote rejects, so the tip's three files are taken in as their own docs commit. The tested code is still `ff55f8f`.
 
+Before the 150% push, `origin/main` moved from `cd12cb3` to `8be7378` (open-items notes, board claims for two lock batches, `docs/design.md`, `docs/review/gaps.md`, and `AGENTS.md`). Those files do not overlap this review. Replaying the already pushed review commits onto that tip is not a fast-forward, which the remote rejects, so the tip's six files are taken in as their own docs commit. The tested code is still `ff55f8f`.
+
 The board was read (`docs/board/README.md`, `docs/open-items.md`). `scripts/board.mjs` was not run and nothing was written on `main`, because this review branch may not push `main`.
 
 Display scaling was not changed during the 100% pass. The 125% and 150% passes are under "125% and 150%". The orchestrator set each scale and restores 100%.
