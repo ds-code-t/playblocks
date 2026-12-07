@@ -1350,6 +1350,12 @@
     ],
     ['intrusiveness.agents', 'The Workbench and agents may', ['any', 'quiet'], 'Intrusiveness and diagnosis'],
     [
+      'secretFields.hide',
+      'Hide secret-looking fields (passwords, card numbers, codes) in failure files',
+      'boolean',
+      'Intrusiveness and diagnosis',
+    ],
+    [
       'failureDiagnosis',
       'Failure diagnosis: explain a failure from the complete copy of the page',
       ['on', 'off'],

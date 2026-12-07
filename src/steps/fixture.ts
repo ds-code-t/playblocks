@@ -241,7 +241,7 @@ export const test = dataTest.extend<StepFixtures>({
     // A failed test keeps the complete copy of its page and the composite (G38), before anything
     // else touches the page.
     // Secrets typed into the page's fields are masked in every file about the failure.
-    if (info.status !== info.expectedStatus) await maskFieldSecrets(page).catch(() => 0);
+    if (info.status !== info.expectedStatus) await maskFieldSecrets(page, info).catch(() => 0);
     await keepFailureCopy(info, page).catch(() => undefined);
     await finishRecording(info).catch(() => undefined);
   },

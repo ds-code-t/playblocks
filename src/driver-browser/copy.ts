@@ -6,13 +6,19 @@
 // containers keep it bounded; what was cut is marked in the copy and counted in the result.
 // Chromium only; elsewhere the result says why there is no copy. Research: scripts/full-copy.mjs.
 import type { Browser, CDPSession, Page } from '@playwright/test';
-import { isSecretField } from '../driver/index.ts';
+import { isSecretField, isSecretFieldBy, type SecretFieldDef } from '../driver/index.ts';
 
 export interface CopyOptions {
   /** Stop expanding the tree after this many ms; the rest is marked as cut (default 3000). */
   budgetMs?: number;
   /** A container with more children than this is copied as plain markup, not walked (default 500). */
   cut?: number;
+  /**
+   * Which fields' values are hidden as secret-looking (batch 7, G120): definitions, or false for
+   * none. Unset: PlayBlocks' built-in rule (agents and the Workbench). A test's failure files pass
+   * the setting secretFields.
+   */
+  secretFields?: SecretFieldDef[] | false;
 }
 
 export interface CopyResult {
@@ -245,9 +251,12 @@ export async function completeCopy(page: Page, opts: CopyOptions = {}): Promise<
         a[k] = n.attributes![i + 1];
       }
       // Secret fields (passwords, card numbers, one-time codes) never leave with their values.
+      const field = { nodeType: 1, id: a.id, getAttribute: (k: string) => a[k] ?? null };
       const secret =
         (tag === 'input' || tag === 'textarea') &&
-        isSecretField({ nodeType: 1, id: a.id, getAttribute: (k: string) => a[k] ?? null });
+        (opts.secretFields === undefined
+          ? isSecretField(field)
+          : opts.secretFields !== false && isSecretFieldBy(field, opts.secretFields));
       if (secret && f.value) f.value = '******';
       if (secret && a.value) a.value = '******';
       if ((tag === 'input' || tag === 'textarea') && f.value !== undefined) a.value = f.value;

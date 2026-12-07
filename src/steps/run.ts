@@ -3940,7 +3940,8 @@ async function keepCompleteCopy(page: Page, name: string): Promise<void> {
   const ti = info();
   if (!ti) return;
   const { completeCopy } = await import('../driver-browser/index.ts');
-  const copy = await completeCopy(page, { budgetMs: 3000 });
+  const { secretFieldsOf } = await import('./failurecopy.ts');
+  const copy = await completeCopy(page, { budgetMs: 3000, secretFields: secretFieldsOf(ti) });
   if (!copy.html) return;
   const file = ti.outputPath(`pb-copies/${String(shotN).padStart(4, '0')}.html`);
   mkdirSync(dirname(file), { recursive: true });

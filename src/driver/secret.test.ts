@@ -152,3 +152,28 @@ test('R11: words of one source never run into the next; aria-labelledby inside a
   const root = { getElementById: (id: string) => (id === 'l1' ? { textContent: 'Security code' } : null) };
   assert.equal(isSecretField(f({ 'aria-labelledby': 'l1' }, root)), true);
 });
+
+test('secret-looking fields by definitions (G120): the built-ins referenced, removed, replaced or added to', async () => {
+  const { isSecretFieldBy, SECRET_FIELD_DEFAULTS } = await import('./secret.ts');
+  const f = (a: Record<string, string>) => ({
+    nodeType: 1,
+    id: a.id,
+    getAttribute: (k: string) => a[k] ?? null,
+  });
+  const pw = f({ type: 'password' });
+  const card = f({ autocomplete: 'cc-number' });
+  const pin = f({ name: 'user_pin' });
+  const plain = f({ name: 'city' });
+  // The defaults are today's rule.
+  for (const x of [pw, card, pin]) assert.equal(isSecretFieldBy(x, SECRET_FIELD_DEFAULTS), true);
+  assert.equal(isSecretFieldBy(plain, SECRET_FIELD_DEFAULTS), false);
+  // Removed: only passwords.
+  assert.equal(isSecretFieldBy(card, [{ usual: 'password' }]), false);
+  // Added: a project's own words and attributes.
+  assert.equal(isSecretFieldBy(f({ name: 'policyRef' }), [{ words: ['policy ref'] }]), true);
+  assert.equal(
+    isSecretFieldBy(f({ 'data-sensitive': 'yes' }), [{ attribute: { 'data-sensitive': '^yes$' } }]),
+    true,
+  );
+  assert.equal(isSecretFieldBy(plain, []), false);
+});

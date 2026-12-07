@@ -7,6 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { BrowserDriver, completeCopy, otherSizes, sizesLine } from '../driver-browser/index.ts';
+import { isSecretFieldBy, type SecretFieldDef } from '../driver/index.ts';
 import {
   type Evidence,
   evidence,
@@ -55,7 +56,11 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
   mkdirSync(dir, { recursive: true });
   let copyHtml: string | undefined;
   try {
-    const copy = await completeCopy(page, { budgetMs: want.budgetMs, cut: want.cut });
+    const copy = await completeCopy(page, {
+      budgetMs: want.budgetMs,
+      cut: want.cut,
+      secretFields: secretFieldsOf(ti),
+    });
     copyHtml = copy.html;
     if (copy.html) {
       const f = join(dir, 'copy.html');
@@ -176,7 +181,11 @@ export async function keepSoftCopy(
   const dir = ti.outputPath('diagnosis', `soft-${n}`);
   mkdirSync(dir, { recursive: true });
   try {
-    const copy = await completeCopy(page, { budgetMs: want.budgetMs, cut: want.cut });
+    const copy = await completeCopy(page, {
+      budgetMs: want.budgetMs,
+      cut: want.cut,
+      secretFields: secretFieldsOf(ti),
+    });
     if (copy.html) writeFileSync(join(dir, 'copy.html'), maskText(copy.html));
     if (diagnosisMay('soft') === 'copy') {
       const file = await new BrowserDriver(page).snapshot(RECIPES.failure);
@@ -188,30 +197,35 @@ export async function keepSoftCopy(
   }
 }
 
+/** The definitions of secret-looking fields a failure's files hide (G120): none unless hide is on. */
+export function secretFieldsOf(ti?: TestInfo): SecretFieldDef[] | false {
+  try {
+    const s = currentSettings(ti ? getTestScope(ti) : undefined).secretFields;
+    return s.hide ? s.fields : false;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * The values in password and other secret fields of every frame, reported as secrets when a test
- * fails, so every file written about the failure masks them, Playwright's own error-context.md
- * included (Grok's composite check, part 3: passwords typed with page.fill were in clear text).
- * Read-only; never throws.
+ * The values in secret-looking fields of every frame, reported as secrets when a test fails, so
+ * every file written about the failure masks them, Playwright's own error-context.md included
+ * (Grok's composite check, part 3). Only with the setting secretFields.hide on (batch 7, CS 57:
+ * off by default); which fields count is its fields list. Values explicitly marked secret are
+ * masked anyway. Read-only; never throws.
  */
-export async function maskFieldSecrets(page: Page | undefined): Promise<number> {
+export async function maskFieldSecrets(page: Page | undefined, ti?: TestInfo): Promise<number> {
   if (!page || page.isClosed?.() || typeof page.frames !== 'function') return 0;
+  const defs = secretFieldsOf(ti);
+  if (!defs) return 0;
   const { onSecretValue } = await import('../records/index.ts');
+  // One expression with the rule's text and the definitions in it (in-page code cannot import).
+  const expr = `(() => { const by = (${isSecretFieldBy.toString()}); const d = ${JSON.stringify(defs)};
+    return Array.from(document.querySelectorAll('input, textarea')).filter((i) => by(i, d))
+      .map((i) => i.value).filter((v) => v.length >= 3); })()`;
   let n = 0;
   for (const f of page.frames()) {
-    const values = await f
-      .evaluate(() =>
-        Array.from(document.querySelectorAll('input'))
-          .filter(
-            (i) =>
-              i.type === 'password' ||
-              /^(current-password|new-password|one-time-code|cc-number|cc-csc)$/.test(i.autocomplete) ||
-              /pass|secret|token|\bpin\b|otp|cvv/i.test(`${i.name} ${i.id}`),
-          )
-          .map((i) => i.value)
-          .filter((v) => v.length >= 3),
-      )
-      .catch(() => [] as string[]);
+    const values = await f.evaluate<string[]>(expr).catch(() => [] as string[]);
     for (const v of values) {
       onSecretValue(v);
       n++;

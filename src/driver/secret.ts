@@ -56,3 +56,89 @@ export const isSecretField = (el: FieldLike | null | undefined): boolean => {
   const re = new RegExp(` (${list})(?! (?:name|label|hint|question|santa|type) ) `);
   return [...texts, el.id || ''].some((t) => re.test(wordsOf(t)));
 };
+
+/**
+ * A definition of which fields count as secret-looking (batch 7, CS 57, G120), as blocks like
+ * element types: a reference to one of PlayBlocks' built-in definitions ("do the usual"), or a
+ * project's own by input type, autocomplete tokens, words in what names the field, or attributes
+ * (each a regular expression on the attribute's value).
+ */
+export interface SecretFieldDef {
+  usual?: 'password' | 'card' | 'one-time code' | 'named secret';
+  type?: string;
+  autocomplete?: string[];
+  words?: string[];
+  attribute?: Record<string, string>;
+}
+
+/** PlayBlocks' built-in definitions, referenced by default (together they are isSecretField's rule). */
+export const SECRET_FIELD_DEFAULTS: SecretFieldDef[] = [
+  { usual: 'password' },
+  { usual: 'card' },
+  { usual: 'one-time code' },
+  { usual: 'named secret' },
+];
+
+/**
+ * Whether a field is secret-looking by these definitions. Self-contained (no outer names), so
+ * in-page code can carry its text.
+ */
+export const isSecretFieldBy = (el: FieldLike | null | undefined, defs: SecretFieldDef[]): boolean => {
+  if (!el || el.nodeType !== 1) return false;
+  const attr = (n: string) => (el.getAttribute(n) || '').toLowerCase();
+  const ac = attr('autocomplete');
+  const texts = ['name', 'aria-label', 'placeholder', 'title'].map((n) => el.getAttribute(n) || '');
+  for (const l of Array.from(el.labels || []))
+    texts.push((l as { textContent: string | null }).textContent || '');
+  for (const id of (el.getAttribute('aria-labelledby') || '').split(/\s+/))
+    if (id)
+      texts.push(
+        ((
+          el.getRootNode?.() as { getElementById?: (i: string) => { textContent: string | null } | null }
+        )?.getElementById?.(id)?.textContent ??
+          el.ownerDocument?.getElementById(id)?.textContent ??
+          '') as string,
+      );
+  texts.push(el.id || '');
+  const split = (s: string) =>
+    s
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
+      .replace(/([a-zA-Z])(?=\d)|(\d)(?=[a-zA-Z])/g, '$1$2 ');
+  const wordsOf = (t: string) =>
+    ` ${split(t)
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean)
+      .join(' ')} `;
+  const hasWords = (list: string) => {
+    const re = new RegExp(` (${list})(?! (?:name|label|hint|question|santa|type) ) `);
+    return texts.some((t) => re.test(wordsOf(t)));
+  };
+  const SECRET_WORDS =
+    'password|passwd|pwd|passcode|passphrase|otp|totp|hotp|mfa|2 fa|two fa|two factor|authenticator|pin|' +
+    'cvv|cvc|csc|ssn|social security|security code|verification code|sms code|auth code|one time|' +
+    'card number|card no|cc num|cc number|card expiry|security answer|api key|apikey|auth key|' +
+    'api token|auth token|access token|refresh token|bearer|secret|credentials?';
+  const esc = (w: string) =>
+    w
+      .toLowerCase()
+      .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      .replace(/\s+/g, ' ');
+  return defs.some((d) => {
+    if (d.usual === 'password')
+      return attr('type') === 'password' || /\b(current-password|new-password)\b/.test(ac);
+    if (d.usual === 'card') return /\bcc-(number|csc|exp[a-z-]*)\b/.test(ac);
+    if (d.usual === 'one-time code') return /\bone-time-code\b/.test(ac);
+    if (d.usual === 'named secret') return hasWords(SECRET_WORDS);
+    if (d.type && attr('type') === d.type.toLowerCase()) return true;
+    if (d.autocomplete?.some((t) => ac.split(/\s+/).includes(t.toLowerCase()))) return true;
+    if (d.words?.length && hasWords(d.words.map(esc).join('|'))) return true;
+    if (
+      d.attribute &&
+      Object.entries(d.attribute).some(([k, v]) => new RegExp(v, 'i').test(el.getAttribute(k) || ''))
+    )
+      return true;
+    return false;
+  });
+};

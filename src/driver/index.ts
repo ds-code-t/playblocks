@@ -8,7 +8,13 @@ export {
   HUMAN_ACTIONS,
   type WaitCondition,
 } from './types.ts';
-export { type FieldLike, isSecretField } from './secret.ts';
+export {
+  type FieldLike,
+  isSecretField,
+  isSecretFieldBy,
+  SECRET_FIELD_DEFAULTS,
+  type SecretFieldDef,
+} from './secret.ts';
 export {
   currentSystem,
   defineShortcut,

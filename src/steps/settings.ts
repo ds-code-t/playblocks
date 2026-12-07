@@ -4,6 +4,7 @@
 // back. A setting on a step applies to that step itself (its own phrases) and to everything nested
 // under it, the way values saved to a step are seen by its nested steps: settings ride on the same
 // scope chain.
+import { SECRET_FIELD_DEFAULTS, type SecretFieldDef } from '../driver/index.ts';
 import { setCallNetwork } from '../calls/index.ts';
 import {
   callProxy,
@@ -133,6 +134,13 @@ export interface Settings {
    * dashboard lists for review, not only an info line.
    */
   profileEvaluation: boolean;
+  /**
+   * Hiding secret-looking fields in the files written about a failure (batch 7, CS 57, G120): off
+   * by default; `fields` are the definitions of which fields count, as blocks like element types
+   * (PlayBlocks' built-ins referenced with usual, removed, replaced or added to). Values explicitly
+   * marked secret (data, the value map) are always hidden, whatever this says.
+   */
+  secretFields: { hide: boolean; fields: SecretFieldDef[] };
   /**
    * Settings blocks of the project's own (Dan, 2026-12-06 20:50, batch 4, G99): one map per block,
    * by its key, inherited field by field like every setting. Definitions live as plain data in
@@ -425,6 +433,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   platformPacks: {},
   profile: '',
   profileEvaluation: false,
+  secretFields: { hide: false, fields: SECRET_FIELD_DEFAULTS },
   services: {},
   health: {
     network: { check: 'network', at: ['launch'], onFail: 'warn' },
@@ -503,6 +512,8 @@ export const SETTINGS_HELP: Record<string, string> = {
     'Platform packs (Pega, Salesforce, Angular Material, MUI, Ant Design, SAP, ServiceNow, Oracle JET, Dynamics, Workday, AG Grid, Kendo, DevExpress, Bootstrap): switched on by markers the page shows (auto, the default), or pinned by name: { pega: on, bootstrap: off }. The run log says which packs a page switched on.',
   profile:
     "The profile in force: a folder under profiles/ (its element types, verbs by variant, flows and settings), with the folders and shipped packs it includes (profiles/<Name>/profile.yaml: includes, ordered, winners). Its types win over the project's own top-level ones; two includes defining one type fail until the profile's settings block settles it. Empty: none.",
+  secretFields:
+    "Hiding the values of secret-looking fields in the files about a failure (the complete copy, the runner's error-context.md): { hide: false (default) | true, fields: [definitions] }. A definition is { usual: password | card | one-time code | named secret } (PlayBlocks' own, all four by default), or the project's { type, autocomplete: [tokens], words: [words in the field's name, label or placeholder], attribute: { name: regex } }; a block sets the list it wants (remove one by leaving it out). Values explicitly marked secret ({{secret:...}}, the value map) are always hidden.",
   profileEvaluation:
     "For vetting a new profile: every identity fallback (an element found again by text, labels or position instead of an attribute the profile trusts) becomes a warning starting 'identity review:' that the dashboard lists, instead of an info line. Off by default.",
   services:
@@ -917,6 +928,34 @@ function check(p: unknown, where: string): SettingsPatch {
       )
         throw new PbError('E_INPUT', `setting "platformPacks" in ${where} is { <pack>: auto | on | off }`);
     }
+    if (k === 'secretFields') {
+      const o = v as { hide?: unknown; fields?: unknown };
+      const keys = ['usual', 'type', 'autocomplete', 'words', 'attribute'];
+      const ok =
+        o !== null &&
+        typeof o === 'object' &&
+        !Array.isArray(o) &&
+        Object.keys(o).every((j) => j === 'hide' || j === 'fields') &&
+        (o.hide === undefined || typeof o.hide === 'boolean') &&
+        (o.fields === undefined ||
+          (Array.isArray(o.fields) &&
+            o.fields.every(
+              (d) =>
+                d &&
+                typeof d === 'object' &&
+                Object.keys(d).length > 0 &&
+                Object.keys(d).every((j) => keys.includes(j)) &&
+                ((d as { usual?: string }).usual === undefined ||
+                  ['password', 'card', 'one-time code', 'named secret'].includes(
+                    (d as { usual: string }).usual,
+                  )),
+            )));
+      if (!ok)
+        throw new PbError(
+          'E_INPUT',
+          `setting "secretFields" in ${where} is { hide: true | false, fields: [{ usual: password | card | one-time code | named secret } or { type, autocomplete, words, attribute }] }`,
+        );
+    }
     if (k === 'profileEvaluation' && typeof v !== 'boolean')
       throw new PbError('E_INPUT', `setting "profileEvaluation" in ${where} is true or false`);
     if (k === 'profile' && typeof v !== 'string')
@@ -1118,6 +1157,7 @@ function merge(into: Settings, p: SettingsPatch | undefined): Settings {
     services,
     names,
     platformPacks,
+    secretFields,
     ...rest
   } = p;
   if (rest.failureCopy !== undefined) {
@@ -1145,6 +1185,8 @@ function merge(into: Settings, p: SettingsPatch | undefined): Settings {
     // Name lists and packs: a block changes the parts it names and keeps the rest.
     names: { ...(into.names ?? SETTINGS_DEFAULTS.names), ...(names ?? {}) } as Settings['names'],
     platformPacks: { ...(into.platformPacks ?? {}), ...(platformPacks ?? {}) },
+    // Secret-looking fields: hide and the definitions list, each replaced as a whole when set.
+    secretFields: { ...(into.secretFields ?? SETTINGS_DEFAULTS.secretFields), ...(secretFields ?? {}) },
     // The ReportPortal block: off, or its parts on top of the inherited ones.
     reportPortal:
       reportPortal === undefined
