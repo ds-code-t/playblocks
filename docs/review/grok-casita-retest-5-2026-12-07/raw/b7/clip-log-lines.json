@@ -1,0 +1,144 @@
+[
+  {
+    "launch": "20261207-000811-e502",
+    "rec": "a-changed-page-fails-the-clip-c29d76f6-r0",
+    "lines": [
+      {
+        "k": "test",
+        "t": 0,
+        "ok": false,
+        "msg": "a changed page fails the clip"
+      },
+      {
+        "k": "step",
+        "t": 697,
+        "ok": false,
+        "msg": "check the clip \"order\" at least 80% alike"
+      },
+      {
+        "k": "step",
+        "t": 703,
+        "ok": false,
+        "msg": "check the clip \"order\" (at least 80% alike)"
+      },
+      {
+        "k": "pw",
+        "t": 370,
+        "msg": "Set content (tests/clip-check.spec.ts:15)"
+      },
+      {
+        "k": "phrase",
+        "t": 777,
+        "ok": false,
+        "msg": "check the clip \"order\" at least 80% alike"
+      },
+      {
+        "k": "error",
+        "t": 890,
+        "msg": "PbError: the screen is 66% like the clip \"order\" (structure 57%, picture 87%; made from order, steps 1 to 3), needs 80%; missing: button \"Go\"; new: button \"Don…"
+      }
+    ]
+  },
+  {
+    "launch": "20261207-000811-e502",
+    "rec": "the-same-page-passes-the-clip-c29d76f6-r0",
+    "lines": [
+      {
+        "k": "test",
+        "t": 0,
+        "ok": false,
+        "msg": "the same page passes the clip"
+      },
+      {
+        "k": "step",
+        "t": 705,
+        "ok": false,
+        "msg": "check the clip \"order\" at least 80% alike"
+      },
+      {
+        "k": "step",
+        "t": 713,
+        "ok": false,
+        "msg": "check the clip \"order\" (at least 80% alike)"
+      },
+      {
+        "k": "pw",
+        "t": 373,
+        "msg": "Set content (tests/clip-check.spec.ts:7)"
+      },
+      {
+        "k": "phrase",
+        "t": 784,
+        "ok": false,
+        "msg": "check the clip \"order\" at least 80% alike"
+      },
+      {
+        "k": "error",
+        "t": 894,
+        "msg": "PbError: the screen is 77% like the clip \"order\" (structure 67%, picture 100%; made from order, steps 1 to 3), needs 80%; missing: button \"Go\"; new: button \"Do…"
+      }
+    ]
+  },
+  {
+    "launch": "20261207-001511-f912",
+    "rec": "a-changed-stable-page-fails-the-clip-c845c1a2-r0",
+    "lines": [
+      {
+        "k": "test",
+        "t": 0,
+        "msg": "a changed stable page fails the clip"
+      },
+      {
+        "k": "step",
+        "t": 345,
+        "msg": "check the clip \"stay\" at least 80% alike"
+      },
+      {
+        "k": "step",
+        "t": 349,
+        "msg": "check the clip \"stay\" (at least 80% alike)"
+      },
+      {
+        "k": "log",
+        "t": 413,
+        "msg": "the screen is 86% like the clip \"stay\" (structure 86%, picture 87%; made from stay, steps 1 to 3)"
+      },
+      {
+        "k": "phrase",
+        "t": 415,
+        "msg": "check the clip \"stay\" at least 80% alike"
+      }
+    ]
+  },
+  {
+    "launch": "20261207-001511-f912",
+    "rec": "the-same-stable-page-passes-the-clip-c845c1a2-r0",
+    "lines": [
+      {
+        "k": "test",
+        "t": 0,
+        "msg": "the same stable page passes the clip"
+      },
+      {
+        "k": "step",
+        "t": 724,
+        "msg": "check the clip \"stay\" at least 80% alike"
+      },
+      {
+        "k": "step",
+        "t": 729,
+        "msg": "check the clip \"stay\" (at least 80% alike)"
+      },
+      {
+        "k": "log",
+        "t": 790,
+        "msg": "the screen is 100% like the clip \"stay\" (structure 100%, picture 100%; made from stay, steps 1 to 3)"
+      },
+      {
+        "k": "phrase",
+        "t": 791,
+        "msg": "check the clip \"stay\" at least 80% alike"
+      }
+    ]
+  }
+]

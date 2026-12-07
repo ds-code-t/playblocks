@@ -1,0 +1,15 @@
+{
+  "pid": 26720,
+  "exit": 0,
+  "signal": null,
+  "start": "2026-12-07 00:15:10.607",
+  "end": "2026-12-07 00:15:14.984",
+  "ms": 4377,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "test",
+    "tests/stay-check.spec.ts"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\b5"
+}

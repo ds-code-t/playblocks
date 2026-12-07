@@ -25,7 +25,7 @@ Raw output: `docs/review/grok-casita-retest-5-2026-12-07/`. Scratch for the run 
 | B4 | Picture library | partly fixed |
 | B5 | One timeline per test | works |
 | B6 | Workbench flipbook | partly fixed |
-| B7 | Clips, completeCopy, frozen pages | |
+| B7 | Clips, completeCopy, frozen pages | partly fixed |
 | B8 | Settings blocks and ReportPortal | |
 | B9 | Remote machines, localhost only | |
 | B10 | pictureReach | |
@@ -834,6 +834,130 @@ node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/masked.spec.ts
 Node pid 29720. Exit 0. Wall 3502 ms. Start 2026-12-07 00:02:45.094, end 00:02:48.596. Envelope `ms` 2969, passed 1. Launch `20261207-000246-5f91`, record `masked-label-b3e27578-r0`. `flip.masked` is true, and the secret text is not in `flip.json`. On the dashboard page `#masked` is shown (`hidden` false, text `masked`). The picture is the test page. matches for the dashboard label.
 
 Verdict: partly fixed. Frames, layers, a plain-spec insert, and the dashboard masked label match. The Workbench Raw switch leaves the layers drawn, and Insert cannot find a step block for the B5 timeline and Notepad specs.
+
+## B7. Clips, completeCopy, frozen pages
+
+Commit 4997458. Build report: G93 clips; G37 `completeCopy` failure | steps | never; G92 in part (frozen pages are listed on the timeline, and frozen-page capture is not merged into the composite). Judgment call 11: clip score is 0.7 structure and 0.3 picture. The clip's items are the last frozen page kept inside the stretch (`src/steps/clips.ts`), and a frozen page is taken before the step acts.
+
+### `clip make` and `clip list`
+
+From the B5 order run (launch `20261207-000504-005b`, record `order-85d13572-r0`). Command, cwd `C:\pb\gcc\scratch5\b5`:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js clip make 20261207-000504-005b/order-85d13572-r0 --name order --from 1 --to 3
+```
+
+Node pid 78168. Exit 0. Wall 557 ms. Start 2026-12-07 00:07:23.704, end 00:07:24.261. Envelope:
+
+```
+{"ok":true,"op":"clip.make","ms":6,"items":[{"dir":"clips\\order","frames":2,"items":3,"marks":5,"step":"check the clip \"order\""}]}
+```
+
+Expected: a clip folder from that timeline. matches. `clips/order/clip.json` items are label "Name", textbox "Name", button "Go". The last frame is the picture after the click (`ph` `0000000000000000`). The button's name on that picture is "Done", because the page sets the button text on click. The items stay "Go" because the last frozen attachment is `frozen: click the "Go" Button`, taken before the click. Step 3 (`ensure the "Done" Button is visible`) kept no frozen page.
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js clip list
+```
+
+Node pid 66292. Exit 0. Wall 536 ms. Start 2026-12-07 00:08:05.463, end 00:08:05.999. Envelope `{"ok":true,"op":"clip.list","ms":1,"items":[{"clips":["order"]}]}`. matches.
+
+### Check the order clip
+
+Expected: the same page passes at least 80%, and a changed page fails with the percent, what is missing or new, and a Fix line.
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/clip-check.spec.ts
+```
+
+Node pid 48336. Exit 1. Wall 6376 ms. Start 2026-12-07 00:08:09.964, end 00:08:16.340. Envelope `ms` 5843. Both tests failed:
+
+```
+2 failed, 0 passed: clip-check.spec.ts:6 the same page passes the clip: PbError: the screen is 77% like the clip "order" (structure 67%, picture 100%; made from order, steps 1 to 3), needs 80%; missing: button "Go"; new: button "Done"; Fix: fix the page; if the change is intended, make the clip again from a new run; in "check the clip "order" (at least 80% alike)"; clip-check.spec.ts:14 a changed page fails the clip: PbError: the screen is 66% like the clip "order" (structure 57%, picture 87%; made from order, steps 1 to 3), needs 80%; missing: button "Go"; new: button "Done", button "Cancel"; Fix: fix the page; if the change is intended, make the clip again from a new run; in "check the clip "order" (at least 80% alike)"
+```
+
+The changed page fails in the expected direction. The same page does not pass. Picture is 100% (the last frame matches the screen after the click) and structure is 67% (the frozen items still name "Go"). Score 0.67×0.7 + 1.0×0.3 rounds to 77%, under 80%. MISMATCH for "passing on a rerun" of this B5 timeline.
+
+### A page whose button name does not change
+
+The product e2e (`src/steps/clips.e2e.ts`) clicks a button that keeps its name. The same shape, button "Go" left as "Go":
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/stay.spec.ts
+```
+
+Node pid 54736. Exit 0. Wall 3778 ms. Start 2026-12-07 00:14:51.844, end 00:14:55.622. Envelope `ms` 3248, passed 1. Launch `20261207-001453-d44d`, record `stay-210409c4-r0`.
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js clip make 20261207-001453-d44d/stay-210409c4-r0 --name stay
+```
+
+Node pid 35608. Exit 0. Wall 546 ms. Start 2026-12-07 00:15:05.551, end 00:15:06.097. Envelope `{"ok":true,"op":"clip.make","ms":9,"items":[{"dir":"clips\\stay","frames":2,"items":3,"marks":5,"step":"check the clip \"stay\""}]}`. Items include button "Go".
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/stay-check.spec.ts
+```
+
+Node pid 26720. Exit 0. Wall 4377 ms. Start 2026-12-07 00:15:10.607, end 00:15:14.984. Envelope `ms` 3842, passed 2, failed 0. The log lines:
+
+```
+the screen is 100% like the clip "stay" (structure 100%, picture 100%; made from stay, steps 1 to 3)
+the screen is 86% like the clip "stay" (structure 86%, picture 87%; made from stay, steps 1 to 3)
+```
+
+The same page passes. matches. The changed page (a 200px red banner and a Cancel button) also passes, at 86%. Expected: that change fails. MISMATCH. A larger change, the shape of the e2e (Cancel, Help, and a 300px banner):
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/stay-hard.spec.ts
+```
+
+Node pid 19796. Exit 1. Wall 4315 ms. Start 2026-12-07 00:15:54.963, end 00:15:59.278. Envelope `ms` 3775:
+
+```
+1 failed, 0 passed: stay-hard.spec.ts:5 a larger change fails the clip: PbError: the screen is 77% like the clip "stay" (structure 75%, picture 80%; made from stay, steps 1 to 3), needs 80%; new: button "Cancel", button "Help"; Fix: fix the page; if the change is intended, make the clip again from a new run; in "check the clip "stay" (at least 80% alike)"
+```
+
+That change fails, and the line carries the percent, the new controls, and the Fix sentence. matches for a change of that size.
+
+`clip list` after both clips. Node pid 56756. Exit 0. Wall 543 ms. Start 2026-12-07 00:15:54.963, end 00:15:55.506. Envelope `{"ok":true,"op":"clip.list","ms":1,"items":[{"clips":["order","stay"]}]}`. matches.
+
+### `completeCopy`
+
+Help text: failure (default) keeps the complete copy when a test fails; steps also keeps one with every step picture as `copy: <step>`; never keeps none. `src/steps/run.ts` `keepCompleteCopy` writes that attachment only when the value is `steps`. The failure diagnosis copy (`diagnosis: complete copy`) is gated by `failureDiagnosis`, which stays on.
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/copies.spec.ts
+```
+
+Node pid 81060. Exit 1. Wall 125258 ms. Start 2026-12-07 00:11:48.277, end 00:13:53.535. Envelope `ms` 124727: `2 failed, 1 passed`. The two failures are `Test timeout of 60000ms exceeded` inside `click the "Missing" Button` (step ms 60008 for failure, 60153 for never). This project's Playwright `timeout` is 60000 and the click is `locator.click` with no shorter timeout, so a missing control waits out the test. That wait is the same for `failure` and `never`.
+
+Attachments, from each `record.json` (names only):
+
+| Test | Status | `copy:` | Diagnosis attachments |
+| --- | --- | --- | --- |
+| completeCopy failure | timedOut, 60272 ms | none | `diagnosis: complete copy`, `diagnosis: composite`, `diagnosis: viewer` |
+| completeCopy steps | passed, 481 ms | `copy: click the "Go" Button` | none (the test passed) |
+| completeCopy never | timedOut, 60260 ms | none | `diagnosis: complete copy`, `diagnosis: composite`, `diagnosis: viewer` |
+
+`steps` writes `copy: click the "Go" Button` next to `after: click the "Go" Button`. matches. `failure` keeps the diagnosis copy and no per-step `copy:`. matches that half. `never` keeps the same diagnosis copy as `failure`. Expected: no complete copy. MISMATCH.
+
+### `flip.json` pages
+
+Order run `flip.json` (`w` 1280, `h` 720). Frames are shot pngs. Pages are frozen gzip files, by the step's time:
+
+```
+"frames": [
+  {"img":"cf7ac0cfcde9","st":1,"t":590,"dur":107,"chg":1},
+  {"img":"a47b4a493d76","st":2,"t":697,"dur":0,"chg":0.001,"boxes":[[260,0,20,40]]}
+]
+"pages": [
+  {"t":593,"st":1,"file":"attachments/0-frozen-enter-ada-into-the-name-textbox.gz"},
+  {"t":698,"st":2,"file":"attachments/2-frozen-click-the-go-button.gz"}
+]
+```
+
+Step 3 has no frame and no page. The page files are not the frame pictures. The failure diagnosis composite is a separate attachment (`diagnosis: composite`), not one of these gzip files. G92 stands: frozen-page capture is listed on the timeline and is not merged into the composite. The steps-mode run lists one page, `{"t":571,"st":1,"file":"attachments/0-frozen-click-the-go-button.gz"}`, beside frame img `72b347d4677c`. The two timed-out tests kept a frozen attachment and no `flip.json`, because the click never took an after picture.
+
+Verdict: partly fixed. `clip make`, `clip list`, the percent line, and `copy: <step>` match. A rerun of the B5 timeline fails at 77% because the clip's items are the pre-click frozen page. A one-button change still passes at 86%. `completeCopy: never` still writes the failure diagnosis copy.
 
 ## 125% and 150%
 

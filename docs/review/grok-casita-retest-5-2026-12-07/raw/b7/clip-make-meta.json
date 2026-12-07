@@ -1,0 +1,22 @@
+{
+  "pid": 78168,
+  "exit": 0,
+  "signal": null,
+  "start": "2026-12-07 00:07:23.704",
+  "end": "2026-12-07 00:07:24.261",
+  "ms": 557,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "clip",
+    "make",
+    "20261207-000504-005b/order-85d13572-r0",
+    "--name",
+    "order",
+    "--from",
+    "1",
+    "--to",
+    "3"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\b5"
+}
