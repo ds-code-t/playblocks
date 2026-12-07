@@ -22,7 +22,7 @@ Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so e
 
 ### Group 3. Desktop: launching apps and acting on them
 
-Held so far (Dan, 2026-12-07 16:11 to 16:14): D5 11 (the Mac probe and its two fixes), D5 20 (links that open part of Windows go through Explorer; the already-open and already-in-front cases are D5 27 and 31), D5 21 (plain `type` read back, retest on Casita), D5 22 (the DPI switch stays off until Casita's run with and without it decides).
+Held so far (Dan, 2026-12-07 16:11 to 16:14): D5 11 (the Mac probe and its two fixes), D5 20 (links that open part of Windows go through Explorer; the already-open and already-in-front cases are D5 27 and 31), D5 21 (plain `type` read back, retest on Casita), D5 22 (the DPI switch stays off until Casita's run with and without it decides). Then (16:16 to 16:23): D5 24 (nothing left, see below), D5 26 (disabled waits, then fails), D5 27 and 31 (the window that comes to the front after a link is the one taken, never one already in front; a Store app already in front is taken after 2 s), D5 30 superseded by j2.
 
 Checked against earlier locks and the Casita retests (2026-12-07 16:20, Dan asked that nothing already settled be overridden and nothing settled be asked again):
 - D5 30 (foreground in three tiers) is superseded by item 8's j2 (locked and built 2026-12-06 12:21; `docs/review/casita-foreground-2026-12.md`): the three tiers are only j2's fallback. Not a call any more.
