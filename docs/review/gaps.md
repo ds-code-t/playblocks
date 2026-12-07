@@ -130,5 +130,5 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 ## From the review of the data group's calls (locked, Dan, 2026-12-07 02:57; design.md, "batch 9")
 
-- G127 (to build): the guide recommends keeping proxy and certificate entries on the master block and picking them below (CS 39).
+- G127 (built 2026-12-07: `guide/running.md`, "Proxies and certificates"): the guide recommends keeping proxy and certificate entries on the master block and picking them below (CS 39).
 - G128 (to build): an unfilled template that is used (typed, sent, any action) fails at that step by default, an inherited setting; saving one keeps it (as built); health checks follow the same rule (D5 12's exception reversed); only `{{...}}` with no whitespace just inside either brace and no line break inside is a template, anything else is plain text; existing templates with spaces just inside their braces fixed; keys trimmed when saved (D5 8, 9, 12).
