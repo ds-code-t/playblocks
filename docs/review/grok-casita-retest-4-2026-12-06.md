@@ -4,6 +4,25 @@ Tested commit: `c7d8423501ea03a4c187ff76d6ab67c3a8dba898` ("Fix the six findings
 
 Branch: `review/grok-casita-retest-4-2026-12-06`, created from `origin/main` at that commit. No PlayBlocks source was edited. Before the first push, `origin/main` had moved to `d6b21c4` and this branch was rebased onto it once. A diff of `src/steps/capture.ts`, `src/steps/run.ts`, `src/steps/pagequery.ts`, `src/driver-windows/driver.ts`, `src/driver-windows/powershell.ts`, `src/config/runner.ts`, `src/snapshot/viewer.ts`, and `src/snapshot/recipes.ts` from `c7d8423` to `d6b21c4` is empty. `dist` was built before that rebase and was not rebuilt. Times are MST (UTC-7). The machine clock is that zone: a UTC stamp `2026-12-06T23:48:12Z` is 16:48:12 local, and the run folder is `20261206-164814`.
 
+## Summary
+
+Verdict per round 3 mismatch (details in "Round 3 mismatches" at the end):
+
+| # | Round 3 mismatch | Verdict at c7d8423 |
+| --- | --- | --- |
+| 1 | Fix line missing from the JSON envelope and stdout; none on cover or typo | Partly fixed. The closed-tab `Fix:` line now reaches the envelope's `err.msg`. Cover still has only the composite sentence and typo only `Did you mean`, with no `Fix:` line on either. Still open. |
+| 2 | settleGraft made a failing Notepad step wait about 6.9 s | Fixed. Five runs at 1035 to 1056 ms on a 1000 ms timeout, no `w0` graft node. The VS Code control still grafts. |
+| 3 | Fresh Notepad hover File found the menu 4 of 5 | Fixed. 20 of 20. The window-replaced line was logged twice and File was still found. |
+| 4 | First double-quoted "Text Editor" hover had no Fix line | Fixed. 5 of 5 fresh Notepads have the case `Fix:` line in the envelope and in the record. The run log's error line does not repeat it. |
+| 5 | Step-budget line never appeared | Fixed. The held-finds line shows once under the budget. The over-budget line shows only with a 300 ms budget. |
+| 6 | Viewer misaligned at 125%/150%, no DPI field in the dump | Mostly fixed. `meta.dpi` (96/120/144), `meta.dpiAware` and `frame.screen` are present. The picture is PrintWindow with glyphs, and File, Edit, View, the tab title, the text area and the status bar line up at offset 0 at all three scales. Off-screen boxes are dashed and say "off screen". Still open: (a) `frame.scale` is 1 at 125% and 150%, where the prompt expects 1.25 and 1.5. The helper is system-aware and the system DPI follows the live scale, so the boxes are already real pixels, which means either the prompt or the code is wrong. (b) The system icon's mark runs 8 px (125%) and 10 px (150%, also with `PLAYBLOCKS_DPI_AWARE=1`) past the right of its box, and 2 px past the bottom. |
+
+Other findings:
+
+- `npx playblocks snapshot`, as written in the prompt's part 5, exits 1 with `E_UNKNOWN_OP`. `snap` is the command that writes the JSON. Either the prompt or the CLI needs to change.
+
+Scaling: 125% and 150% were set live per monitor, without signing out (Dan allowed rescaling but not sign-out). Each scale was checked in a fresh per-monitor-aware process before its stage. After the 150% stage, the orchestrator script hung before restoring. Grok Bot set both monitors back to 100% by hand at about 18:16 MST, checked with `effectiveDpi=96` on DISPLAY5 and DISPLAY6, then stopped the orchestrator, its watchdog and a leftover retry of the stage by pid. The retry had committed nothing.
+
 Sections 1 to 6 are the 100% display pass. Parts 5 and 6 at 125% and at 150% are the section below.
 
 Raw output: `docs/review/grok-casita-retest-4-2026-12-06/`. Scratch for the run is `C:\pb\gcc\scratch` (removed at the end; this clone stays).
