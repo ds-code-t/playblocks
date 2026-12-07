@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Batch 9 (`docs/review/build-2026-12-07-batch-9.md`): only a real template counts (`{{` and `}}` with no whitespace just inside, no line break inside; `{{ price }}` is plain text); health checks fail on unfilled templates like any flow; saved keys are trimmed; the guide recommends keeping network entries on the master block.
+- Changed: a map in a template is written `{{({"name": "Ada"})}}` (was `{{ {"name": "Ada"} }}`); element types that look here only no longer reach into same-origin frames (batch 5 had made them; the 2026-12-03 rule is back).
 - Batch 8 (`docs/review/build-2026-12-07-batch-8.md`): no step-down to a lighter capture on a slow page; `is visible`, `is displayed` and `is invisible` apply the 4 px and contrast floors (`visibility.text`, `visibility.ink`) in both modes; turning an opening reveal kind on shows a warning on the settings block, each opening is logged, and a failure after one says it tried.
 - Batch 7 (`docs/review/build-2026-12-07-batch-7.md`): an error's second line is a neutral `Possible cause:` (envelopes carry `err.cause`); hiding secret-looking fields in failure files is the setting `secretFields` (off by default, definitions as blocks); old local records are cleaned up by the utilities block `pb_settings/utilities.yaml` on its triggers (a run starting, the Workbench, the dashboard, the ledger) and by `records clean`.
 - Changed: `Fix:` lines and `err.fix` are now `Possible cause:` and `err.cause`; `keepRunsDays` and `keepRunsSize` on the master block are deprecated; secret-looking fields are no longer hidden in failure files unless `secretFields.hide` is on (values marked secret always are).

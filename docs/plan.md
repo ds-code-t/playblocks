@@ -786,6 +786,7 @@ Agreed in talk; the shape of the definition block is still being worked out with
 - Batch 6 (CS 46, built 2026-12-07): what a profile learns about attributes is the setting `attributes: { trust, distrust }` on its block (evidence under `learned:`), no `structure.yaml`; identity fallbacks are logged, warnings for review with `profileEvaluation`.
 - Batch 7 (built 2026-12-07): `Possible cause:` replaces `Fix:` (texts of the steps' errors reworded; operations' texts still to do), `secretFields` (off by default), the utilities block's clean-up rules and triggers (`pb_settings/utilities.yaml`, `records clean`).
 - Batch 8 (built 2026-12-07): no step-down (CS 45), the visibility floors in the live checks (CS 50, 51), auto-opening warned and logged (CS 54, 55); the big-page stopgaps measured and kept.
+- Batch 9 (built 2026-12-07): the guide's advice on network entries (CS 39); only a real template counts, unfilled templates fail at use, health checks too, keys trimmed (D5 8, 9, 12).
 
 ## The composite from a clean sheet (locked, Dan, 2026-12-05 21:00: build, test, fix, Grok check; no permission needed)
 

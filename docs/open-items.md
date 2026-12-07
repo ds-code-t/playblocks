@@ -73,7 +73,7 @@ Item 11's judgment calls are spread over the groups above (those of the old Grou
 
 ## Locked, to build (not open, listed so nothing is lost)
 
-From batch 9 (locked 2026-12-07 02:57; gaps G127, G128): the guide's advice to keep network entries on the master block; unfilled templates failing at use (an inherited setting), health checks without an exception, and the stricter template rule.
+Built 2026-12-07 (`docs/review/build-2026-12-07-batch-9.md`; batch 5's frame search for here-only types undone, listed there). From batch 9 (locked 2026-12-07 02:57; gaps G127, G128): the guide's advice to keep network entries on the master block; unfilled templates failing at use (an inherited setting), health checks without an exception, and the stricter template rule.
 
 Built 2026-12-07 (`docs/review/build-2026-12-07-batch-8.md`; the stopgaps measured and kept). From batch 8 (locked 2026-12-07 02:44; gaps G123 to G126): no step-down to a lighter snapshot; the 4 px and contrast floors as settings; each reveal kind an inherited setting (scrolling on, auto-opening off with a warning); the big-page stopgaps removed where batch 5's locator replaces them. After batch 5's build (shared files).
 
