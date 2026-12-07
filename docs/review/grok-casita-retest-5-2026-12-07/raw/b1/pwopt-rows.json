@@ -1,0 +1,34 @@
+{
+  "ok": true,
+  "op": "pwconfig.options",
+  "ms": 22,
+  "file": "C:\\pb\\gcc\\scratch5\\b1\\playwright.config.ts",
+  "version": "1.65.2",
+  "count": 79,
+  "rows": [
+    {
+      "path": "use.screenshot",
+      "type": "ScreenshotMode | { mode: ScreenshotMode } & Pick<PageScreenshotOptions, 'fullPage' | 'omitBackground'>",
+      "help": "Whether to automatically capture a screenshot after each test.",
+      "group": "Recording",
+      "from": "Playwright's default",
+      "unset": true
+    },
+    {
+      "path": "use.trace",
+      "type": "TraceMode | /** deprecated */ 'retry-with-trace' | { mode: TraceMode, snapshots?: boolean | { dom?: boolean, aria?: bool",
+      "help": "Whether to record trace for each test.",
+      "group": "Recording",
+      "from": "Playwright's default",
+      "unset": true
+    },
+    {
+      "path": "use.video",
+      "type": "VideoMode | /** deprecated */ 'retry-with-video' | { mode: VideoMode, size?: ViewportSize, fps?: number, show?: { action",
+      "help": "Whether to record video for each test.",
+      "group": "Recording",
+      "from": "Playwright's default",
+      "unset": true
+    }
+  ]
+}

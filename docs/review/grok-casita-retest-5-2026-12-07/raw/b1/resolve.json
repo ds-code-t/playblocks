@@ -1,0 +1,41 @@
+{
+  "files": [
+    "20261206-233403-2742\\click-then-a-missing-button-23e9a985-r0\\analysis.json",
+    "20261206-233403-2742\\click-then-a-missing-button-23e9a985-r0\\attachments\\0-frozen-click-the-go-button.gz",
+    "20261206-233403-2742\\click-then-a-missing-button-23e9a985-r0\\attachments\\2-frozen-click-the-missing-button.gz",
+    "20261206-233403-2742\\click-then-a-missing-button-23e9a985-r0\\attachments\\3-diagnosis-complete-copy-9eddebe33b6a0bf565c73f4435de632eb95b9977.html",
+    "20261206-233403-2742\\click-then-a-missing-button-23e9a985-r0\\attachments\\4-diagnosis-composite-f3bdc25afd0978e024de91eb781e9db3735f4d55.json",
+    "20261206-233403-2742\\click-then-a-missing-button-23e9a985-r0\\attachments\\5-diagnosis-viewer-cdcce1b36bb6a121cda21b1c1c33619d7cc0a262.html",
+    "20261206-233403-2742\\click-then-a-missing-button-23e9a985-r0\\attachments\\6-needs-investigation-d60fd7cd81d44f3761cc26389da12f4a5fabf386.json",
+    "20261206-233403-2742\\click-then-a-missing-button-23e9a985-r0\\attachments\\7-watch-ndjson-cedd5c7bffbee56669fb186a87b730af6b413545.ndjson",
+    "20261206-233403-2742\\click-then-a-missing-button-23e9a985-r0\\attachments\\8-diagnosis-md-120386b822a6b9f905f6c3877b5e0c93c9a0a1c9.md",
+    "20261206-233403-2742\\click-then-a-missing-button-23e9a985-r0\\attachments\\9-error-context.md",
+    "20261206-233403-2742\\click-then-a-missing-button-23e9a985-r0\\diagnosis\\copy.html",
+    "20261206-233403-2742\\click-then-a-missing-button-23e9a985-r0\\diagnosis\\snapshot.json",
+    "20261206-233403-2742\\click-then-a-missing-button-23e9a985-r0\\diagnosis\\viewer.html",
+    "20261206-233403-2742\\click-then-a-missing-button-23e9a985-r0\\flip.json",
+    "20261206-233403-2742\\click-then-a-missing-button-23e9a985-r0\\log.jsonl",
+    "20261206-233403-2742\\click-then-a-missing-button-23e9a985-r0\\record.json",
+    "20261206-233403-2742\\click-then-a-missing-button-23e9a985-r0\\screen.jsonl",
+    "20261206-233403-2742\\click-then-a-missing-button-23e9a985-r0\\signals.jsonl",
+    "20261206-233403-2742\\click-then-a-missing-button-23e9a985-r0\\spec.ts",
+    "20261206-233403-2742\\launch.json",
+    "shots\\de8aeb6be894.png"
+  ],
+  "pngs": [
+    {
+      "file": "shots\\de8aeb6be894.png",
+      "bytes": 4802
+    }
+  ],
+  "refs": [
+    {
+      "from": "20261206-233403-2742\\click-then-a-missing-button-23e9a985-r0\\record.json",
+      "ref": "../shots/de8aeb6be894.png",
+      "resolved": "20261206-233403-2742\\shots\\de8aeb6be894.png",
+      "ok": false,
+      "bytes": 0
+    }
+  ],
+  "missing": 1
+}

@@ -1,0 +1,16 @@
+{
+  "pid": 58872,
+  "exit": 0,
+  "signal": null,
+  "start": "2026-12-06 23:37:20.986",
+  "end": "2026-12-06 23:37:31.592",
+  "ms": 10606,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "workbench",
+    "--open",
+    "false"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\b1"
+}

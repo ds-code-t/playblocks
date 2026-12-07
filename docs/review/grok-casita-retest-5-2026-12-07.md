@@ -2,7 +2,7 @@
 
 Tested commit: `ff55f8fe207e88698a6eebbcf388b9a15b51094f` ("Board: chat followup-1206 ends", short `ff55f8f`).
 
-Branch: `review/grok-casita-retest-5-2026-12-07`, created from `origin/main` at that commit. No PlayBlocks source was edited. Times are MST (UTC-7). The machine clock is that zone.
+Branch: `review/grok-casita-retest-5-2026-12-07`, created from `origin/main` at that commit. Before the first push, `origin/main` had moved by two docs-only commits (`80fb7c0`, `58c1044`). This branch was rebased onto `58c1044`. The tested code is still `ff55f8f`. No PlayBlocks source was edited. Times are MST (UTC-7). The machine clock is that zone.
 
 The board was read (`docs/board/README.md`, `docs/open-items.md`). `scripts/board.mjs` was not run and nothing was written on `main`, because this review branch may not push `main`.
 
@@ -19,7 +19,7 @@ Raw output: `docs/review/grok-casita-retest-5-2026-12-07/`. Scratch for the run 
 | A3 | `playblocks snapshot` with no subcommand | not fixed |
 | A4 | `frame.scale` and the system icon at 100% | works |
 | A5 | Timeout, hover File 5 of 5, held-finds line | works |
-| B1 | No Playwright defaults, setting labels, single-test export | |
+| B1 | No Playwright defaults, setting labels, single-test export | partly fixed |
 | B2 | Part-of-screen pictures and the picture switches | |
 | B3 | `log cut` | |
 | B4 | Picture library | |
@@ -338,6 +338,128 @@ No over-budget line. One held-finds line. Still fine.
 | held-finds line once | one line, no over-budget line | one line, 638 ms | matches |
 
 Verdict: works.
+
+## B1. No Playwright defaults, setting labels, single-test export
+
+Commits `19bc33f` and `35bcfbf`. Build report rows G96, G97, G82, G87. Fresh project `C:\pb\gcc\scratch5\b1` (junctions to this repo and its Playwright). `playwright.config.ts` sets `testDir`, `workers`, `fullyParallel` and `timeout` only.
+
+### A fresh run does not set `trace` or `screenshot`
+
+Command, cwd `C:\pb\gcc\scratch5\b1`:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/fail-shot.spec.ts
+```
+
+Node pid 54064. Exit 1 (the missing-button step is meant to fail). Wall 7396 ms. Start 2026-12-06 23:34:01.414, end 23:34:08.810. Envelope:
+
+```
+{"ok":false,"op":"test","ms":6604,"err":{"code":"E_ASSERT","msg":"1 failed, 0 passed: fail-shot.spec.ts:3 click then a missing button: TimeoutError: locator.click: Timeout 1500ms exceeded.; in \"click the \"Missing\" Button\"","retry":false,"fix":"full report: C:\\pb\\gcc\\scratch5\\b1\\.playblocks\\last-run.json"}}
+```
+
+The config file after that run still had no `use.trace`, `use.screenshot` or `use.video`.
+
+Command:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js pwconfig options
+```
+
+Node pid 61340. Exit 0. Wall 560 ms. Start 2026-12-06 23:34:16.515, end 23:34:17.075. Envelope `ms` 22. Catalog: 79 options, Playwright 1.65.2. The three recording rows (`raw/b1/pwopt-rows.json`):
+
+```
+{"path":"use.screenshot","from":"Playwright's default","unset":true}
+{"path":"use.trace","from":"Playwright's default","unset":true}
+{"path":"use.video","from":"Playwright's default","unset":true}
+```
+
+`guide/writing.md` documents `pwconfig_show` and `pwconfig_set`. The full list is `pwconfig options` (G97). Expected: a fresh run leaves trace and screenshot unset, from Playwright's default. Got that. matches.
+
+### Set one option and reset it
+
+Command:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js pwconfig set use.trace on
+```
+
+Node pid 18992. Exit 0. Wall 544 ms. Start 2026-12-06 23:34:25.660, end 23:34:26.204. Envelope:
+
+```
+{"ok":true,"op":"pwconfig.set","ms":7,"items":[{"file":"C:\\pb\\gcc\\scratch5\\b1\\playwright.config.ts","path":"use.trace","value":"on"}]}
+```
+
+`pwconfig options` again (node pid 11284, exit 0, wall 542 ms, 23:34:26.304–23:34:26.846, envelope `ms` 14). `use.trace` row:
+
+```
+{"path":"use.trace","from":"your file","value":"on","note":"PlayBlocks keeps its own timeline (pictures, changes, input); Playwright's trace runs as well, is not masked, and PlayBlocks never reads it"}
+```
+
+`use.screenshot` and `use.video` stayed unset. matches.
+
+Command:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js pwconfig reset use.trace
+```
+
+Node pid 17400. Exit 0. Wall 536 ms. Start 2026-12-06 23:34:27.045, end 23:34:27.581. Envelope:
+
+```
+{"ok":true,"op":"pwconfig.reset","ms":7,"items":[{"file":"C:\\pb\\gcc\\scratch5\\b1\\playwright.config.ts","path":"use.trace","reset":true}]}
+```
+
+`pwconfig options` again (node pid 52096, exit 0, wall 533 ms, 23:34:27.680–23:34:28.213). `use.trace` is `"from":"Playwright's default","unset":true` again. The file is left with an empty `use` object and no trace line (`raw/b1/playwright.config.ts`). matches.
+
+### Single-test export
+
+Command:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js records list
+```
+
+Node pid 74820. Exit 0. Wall 537 ms. Start 2026-12-06 23:34:32.277, end 23:34:32.814. The record id is `20261206-233403-2742/click-then-a-missing-button-23e9a985-r0`, status failed.
+
+Command:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js records export 20261206-233403-2742/click-then-a-missing-button-23e9a985-r0
+```
+
+Node pid 65240. Exit 0. Wall 547 ms. Start 2026-12-06 23:34:36.591, end 23:34:37.138. Envelope:
+
+```
+{"ok":true,"op":"records.export","ms":11,"items":[{"file":"playblocks-results\\exports\\20261206-233403-2742-click-then-a-missin.zip","files":21,"bytes":20744}]}
+```
+
+Opened with `Expand-Archive` into `C:\pb\gcc\scratch5\b1\export-open` (not the results folder). The zip contains `shots\de8aeb6be894.png` (4802 bytes). `record.json` points at one picture:
+
+```
+"file": "../shots/de8aeb6be894.png"
+```
+
+Resolved from that `record.json` (it sits at `20261206-233403-2742/click-then-a-missing-button-23e9a985-r0/record.json` inside the zip), the path is `20261206-233403-2742/shots/de8aeb6be894.png`. That file is not in the zip. `raw/b1/resolve.json`: `refCount` 1, `missing` 1. The picture bytes are in the zip, at `shots/de8aeb6be894.png`, one directory too high for the `../shots/` link. `flip.json` names the same hash (`"img":"de8aeb6be894"`) and does not use a file path. Expected: every picture path the record points at resolves inside the opened export. MISMATCH.
+
+### Workbench settings panel
+
+`playblocks workbench --open false`, cwd `C:\pb\gcc\scratch5\b1`, so it did not open another browser. Node pid 45448. Exit 0. Wall 31775 ms. Start 2026-12-06 23:36:12.215, end 23:36:43.990. It listened on `127.0.0.1` only (port 59455). Stopped by `POST /stop` with the host token. The token is not recorded here.
+
+A headed Playwright Chromium, launched by this run on the left monitor and closed with `browser.close()`, opened the Workbench page and the Settings button (`#settings`). The dialog is `raw/b1/settings-dialog.png` (163221 bytes) and the Logs and pictures group is `raw/b1/settings-logs.png` (147972 bytes). Both are the Workbench page only.
+
+69 setting rows. Every row has `.setting-name` and `.setting-help` beside the control (`missingBeside` empty, `raw/b1/settings-rows.json`). The six `visual.*` rows show the current `visual` help, the same sentence as `SETTINGS_HELP.visual` in `src/steps/settings.ts`, including `keepPictures: true and score: true`. The short labels beside them match the panel copy, for example "Keep the step pictures (off with scoring on: score only)" on `visual.keepPictures`. The controls themselves say `inherit: unset` and "inherited from nowhere", because the master settings object leaves `visual.*` unset. The help text is what states the behaviour default. Expected: name and description beside each setting, and current visual help. matches.
+
+The same Chromium then opened Master block. The All Playwright options list is inside a closed `<details>`, so the first driver's wait for a visible row timed out (driver exit 1) after the settings pictures were already saved. A second Workbench (node pid 58872, exit 0, wall 10606 ms, 23:37:20.986–23:37:31.592, stopped the same way) with that details element opened shows "79, Playwright 1.65.2". Recording rows (`raw/b1/pw-rows.json`, picture `raw/b1/pw-recording.png`):
+
+```
+{"path":"use.screenshot","help":"Whether to automatically capture a screenshot after each test.","from":"Playwright's default"}
+{"path":"use.trace","help":"Whether to record trace for each test.","from":"Playwright's default"}
+{"path":"use.video","help":"Whether to record video for each test.","from":"Playwright's default"}
+```
+
+matches.
+
+Verdict: partly fixed. Defaults, set/reset, and the settings panel match. The single-test export contains the picture and the link does not resolve.
 
 ## 125% and 150%
 

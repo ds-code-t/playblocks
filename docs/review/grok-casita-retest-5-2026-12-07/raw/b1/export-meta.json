@@ -1,0 +1,16 @@
+{
+  "pid": 65240,
+  "exit": 0,
+  "signal": null,
+  "start": "2026-12-06 23:34:36.591",
+  "end": "2026-12-06 23:34:37.138",
+  "ms": 547,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "records",
+    "export",
+    "20261206-233403-2742/click-then-a-missing-button-23e9a985-r0"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\b1"
+}
