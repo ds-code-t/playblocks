@@ -1,0 +1,15 @@
+{
+  "pid": 8816,
+  "exit": 1,
+  "signal": null,
+  "start": "2026-12-06 23:44:08.689",
+  "end": "2026-12-06 23:44:14.301",
+  "ms": 5612,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "test",
+    "tests/noise.spec.ts"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\b1"
+}

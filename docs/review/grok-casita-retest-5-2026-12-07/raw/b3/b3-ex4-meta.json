@@ -1,0 +1,18 @@
+{
+  "pid": 47432,
+  "exit": 1,
+  "signal": null,
+  "start": "2026-12-06 23:44:02.886",
+  "end": "2026-12-06 23:44:03.431",
+  "ms": 545,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "search",
+    "narrow",
+    "r1a2b/st9",
+    "--q",
+    "account"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\fail"
+}

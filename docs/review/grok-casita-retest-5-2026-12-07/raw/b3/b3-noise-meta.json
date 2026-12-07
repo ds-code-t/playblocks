@@ -1,0 +1,18 @@
+{
+  "pid": 53312,
+  "exit": 0,
+  "signal": null,
+  "start": "2026-12-06 23:43:32.094",
+  "end": "2026-12-06 23:43:32.635",
+  "ms": 541,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "log",
+    "cut",
+    "20261206-231924-9d4b/element-under-a-cover-31ed75df-r0",
+    "--drop",
+    "noise"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\fail"
+}

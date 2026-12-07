@@ -21,7 +21,7 @@ Raw output: `docs/review/grok-casita-retest-5-2026-12-07/`. Scratch for the run 
 | A5 | Timeout, hover File 5 of 5, held-finds line | works |
 | B1 | No Playwright defaults, setting labels, single-test export | partly fixed |
 | B2 | Part-of-screen pictures and the picture switches | partly fixed |
-| B3 | `log cut` | |
+| B3 | `log cut` | works |
 | B4 | Picture library | |
 | B5 | One timeline per test | |
 | B6 | Workbench flipbook | |
@@ -526,6 +526,83 @@ Second run, same command, with `{ page }` so a browser existed. Node pid 13768. 
 That timeout is `loc.first().boundingBox({ timeout: 3000 })` in `attachPartScreenshot`, which uses the Playwright page. The File menu is on Notepad. No part picture of it was written. Expected: a picture of the Notepad File menu plus 20 px. MISMATCH.
 
 Verdict: partly fixed. The page part-shot and both picture switches match. The logged one-pixel share is 0, and a desktop target is not pictured.
+
+## B3. `log cut`
+
+Commit `dba4cfb`. Build report rows G88 and G89. `guide/debugging.md` lines 16–22 are the worked example.
+
+### On a failed run
+
+The cover test from A1, record `20261206-231924-9d4b/element-under-a-cover-31ed75df-r0`. Its log has 13 entries. Two are errors: `e9` (`pw`, level error) and `e13` (`error`, "TimeoutError: locator.click: Timeout 2000ms exceeded."). None has a fold count `n`.
+
+Default (`around` defaults to `errors`, `entries` defaults to 5). Command, cwd `C:\pb\gcc\scratch5\fail`:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js log cut 20261206-231924-9d4b/element-under-a-cover-31ed75df-r0
+```
+
+Node pid 68496. Exit 0. Wall 543 ms. Start 2026-12-06 23:43:30.172, end 23:43:30.715. Envelope `ms` 6:
+
+```
+r31ed: kept 10 of 13 entries round 2 anchors (errors)
+  cut 3: outside the window
+r31ed/e4..e13
+```
+
+Two error anchors, five entries each side. They overlap, so the window is `e4..e13` (10 entries). matches.
+
+`--around failure`. Node pid 34548. Exit 0. Wall 533 ms. 23:43:30.825–23:43:31.358. Envelope `ms` 6:
+
+```
+r31ed: kept 6 of 13 entries round 1 anchor (failure)
+  cut 7: outside the window
+r31ed/e8..e13
+```
+
+One anchor, the last error `e13`, and the five entries before it (`e8..e12`). Nothing after it. matches.
+
+`--around Timeout --entries 5`. Node pid 51316. Exit 0. Wall 532 ms. 23:43:31.459–23:43:31.991. Envelope `ms` 6: `kept 13 of 13 entries round 3 anchors (Timeout)`. The word is in enough lines that the windows cover the whole log. matches.
+
+### Noise is folded, errors are not
+
+The cover log had nothing folded, so `--drop noise` cut the same 3 outside the window and no repeated noise (node pid 53312, exit 0, 23:43:32.094–23:43:32.635).
+
+A new failing test, eight identical `log('same line again')` lines then a missing button. Command, cwd `C:\pb\gcc\scratch5\b1`:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/noise.spec.ts
+```
+
+Node pid 8816. Exit 1. Wall 5612 ms. Start 2026-12-06 23:44:08.689, end 23:44:14.301. Record `20261206-234410-a5fe/repeated-log-lines-then-a-missing-button-dc62a31c-r0`, pointer `rdc62`. The log folds the eight lines into one entry, `e7` with `"n":8`. Errors stay separate: `e17` (a `pw` at level error) and `e21` (`error`, the timeout).
+
+`--drop noise` (node pid 10924, exit 0, wall 551 ms, 23:44:30.728–23:44:31.279, envelope `ms` 5):
+
+```
+rdc62: kept 9 of 14 entries round 2 anchors (errors)
+  cut 4: outside the window
+  cut 1: repeated noise
+rdc62/e5..e6
+rdc62/e15..e21
+```
+
+The folded log `e7` is the one cut as repeated noise. Both error entries are inside `e15..e21` and stay. Without `--drop noise` the same window keeps 10, including `e7` (node pid 18924, exit 0, 23:44:31.390–23:44:31.967). `--around failure` keeps one anchor and `e16..e21` (node pid 16156, exit 0, 23:44:49.882–23:44:50.426): the last error, plus five before it. matches.
+
+### The worked example, run as written
+
+Cwd `C:\pb\gcc\scratch5\fail`. The guide's ids (`r1a2b`, `e212`, `st9`, account `4417`) are not records in this project.
+
+| Command | Exit | Time (MST) | Got |
+| --- | --- | --- | --- |
+| `log cut r1a2b --around errors --drop same-as-pass` | 1 | 23:44:00.268–23:44:00.806, pid 8076 | `E_NOT_FOUND` no record matches "r1a2b" |
+| `search text` with the guide's Timeout regex, `--run r1a2b` | 1 | 23:44:00.923–23:44:01.476, pid 53964 | same `E_NOT_FOUND` |
+| `log get r1a2b/e212 --around 3` | 1 | 23:44:01.575–23:44:02.117, pid 54164 | same `E_NOT_FOUND` |
+| `log tree r1a2b` | 1 | 23:44:02.221–23:44:02.781, pid 56480 | same `E_NOT_FOUND` |
+| `search narrow r1a2b/st9 --q account` | 1 | 23:44:02.886–23:44:03.431, pid 47432 | same `E_NOT_FOUND` |
+| `records entities account 4417` | 0 | 23:44:03.549–23:44:04.097, pid 79048 | `{"ok":true,"op":"records.entities","ms":5,"items":[]}` |
+
+The same six shapes on `rdc62` all exit 0 (23:44:46.619–23:44:49.784). `log cut rdc62 --around errors --drop same-as-pass` kept 10 of 14 and said `no earlier pass to compare with: nothing cut for it` (there is no earlier pass of this test). `search text` returned `rdc62/e21`. `log get rdc62/e21 --around 3` returned `e18` through `e21`. `log tree rdc62` shows the step and `e7..e14 ×8 log: same line again`. `search narrow rdc62/st1 --q Missing` returned 3 hits. The sample ids fail because they are not this project's records. The commands succeed on a real failed run.
+
+Verdict: works.
 
 ## 125% and 150%
 

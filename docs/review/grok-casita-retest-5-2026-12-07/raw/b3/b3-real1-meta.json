@@ -1,0 +1,18 @@
+{
+  "pid": 30320,
+  "exit": 0,
+  "signal": null,
+  "start": "2026-12-06 23:44:47.279",
+  "end": "2026-12-06 23:44:47.825",
+  "ms": 546,
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "search",
+    "text",
+    "/Timeout\\d+ms|TimeoutError/",
+    "--run",
+    "rdc62"
+  ],
+  "cwd": "C:\\pb\\gcc\\scratch5\\b1"
+}
