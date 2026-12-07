@@ -15,7 +15,11 @@ import {
   norm,
   parseColor,
   roleOf,
+  severityOf,
   TAG_ROLES,
+  type WordsQuery,
+  wordsFirst,
+  wordsQueryFor,
   xpathEngine,
 } from '../snapshot/index.ts';
 
@@ -36,7 +40,15 @@ export type PageOperand =
   /** Not inside any of these boxes (areas left out with "not in"). */
   | { k: 'outside'; boxes: [number, number, number, number][] }
   /** Holds a value (what is typed or chosen now, not the attribute) or is empty (Dan, 01:47). */
-  | { k: 'filled'; want: boolean };
+  | { k: 'filled'; want: boolean }
+  /** The words-first locator (batch 5, G105): the quoted words first, then the type's routes. */
+  | { k: 'words'; q: WordsQuery }
+  /** The severity an element shows (error, warning, info, success; batch 5, G108). */
+  | { k: 'severity'; v: string }
+  /** No words of its own (an icon button). */
+  | { k: 'wordless' }
+  /** Shown or not (item 19: visible and displayed keep the shown ones, invisible the hidden ones). */
+  | { k: 'shownState'; want: boolean };
 
 export type PageTree =
   | { op: 'operand'; o: PageOperand }
@@ -46,8 +58,12 @@ export type PageTree =
 
 const ROLE_RE = /^role=([\w-]+)(?:\[name(\*?)=["']([^"']*)["']\])?$/;
 
+const WORDS_RE = /^words=(?:([^:"'`~]+):)?(["'`~])([\s\S]*)\2$/;
+const SEVERITY_RE = /^severity=(error|warning|info|success)$/i;
+
 function needsEngine(n: Node): boolean {
-  if (n.op === 'operand') return COLOR_RE.test(n.src);
+  if (n.op === 'operand')
+    return COLOR_RE.test(n.src) || WORDS_RE.test(n.src.trim()) || SEVERITY_RE.test(n.src.trim());
   if (n.op === 'not') return true;
   if (n.op === 'within') return needsEngine(n.scope) || needsEngine(n.inner);
   return n.args.some(needsEngine);
@@ -70,8 +86,26 @@ function expand(n: Node, seen: string[] = []): Node {
 }
 
 /** Turn one operand into its in-page form; descriptions must be simple (category, text, states). */
-export function pageOperand(src: string): PageOperand {
+export function pageOperand(src: string, human = true): PageOperand {
   const s = src.trim();
+  const sv = SEVERITY_RE.exec(s);
+  if (sv) return { k: 'severity', v: sv[1].toLowerCase() };
+  const wm = WORDS_RE.exec(s);
+  if (wm) {
+    // words=Textbox:"Email" (or words="Save" for any element): the words-first route, written in a query.
+    const type = (wm[1] ?? 'element').trim();
+    const cat = getCategory(type);
+    if (!cat) throw new PbError('E_INPUT', `unknown element type "${type}" in ${s}`);
+    const mode =
+      wm[2] === "'" ? 'ignore-case' : wm[2] === '`' ? 'exact' : wm[2] === '~' ? 'letters' : 'normal';
+    const q = wordsQueryFor(
+      { exact: true, states: [], context: [], text: wm[3], ...(mode !== 'normal' ? { mode } : {}) },
+      { ...cat, routes: cat.routes ?? ['on it'] },
+      { human },
+    );
+    if (!q) throw new PbError('E_INPUT', `the type "${type}" has no route for words: ${s}`);
+    return { k: 'words', q };
+  }
   if (s.startsWith('css=') || s.startsWith('css:')) return { k: 'css', v: s.slice(4) };
   if (s.startsWith('xpath1=')) return { k: 'xpath', v: s.slice(7) };
   if (s.startsWith('xpath=')) return { k: 'xpath', v: s.slice(6) };
@@ -118,6 +152,16 @@ export function pageOperand(src: string): PageOperand {
   return { k: 'role', roles: cat.roles, name: d.text, exact: d.exact, states: d.states };
 }
 
+/** A query as the in-page engine's tree (named selectors expanded), or undefined when it has parts
+ * the engine cannot run (ordinals, relations, pictures). Used to tell an element's type in the page. */
+export function pageTreeOf(q: string): PageTree | undefined {
+  try {
+    return toPageTree(expand(parseQuery(q)));
+  } catch {
+    return undefined;
+  }
+}
+
 function toPageTree(n: Node): PageTree {
   if (n.op === 'operand') return { op: 'operand', o: pageOperand(n.src) };
   if (n.op === 'not') return { op: 'not', arg: toPageTree(n.arg) };
@@ -148,6 +192,98 @@ export function engineSource(): string {
   }
   ${fn(nameOf)}
   ${fn(deltaE)}
+  ${fn(wordsFirst)}
+  ${fn(severityOf)}
+  // The places to look, cached until the document changes (a change counter kept by an observer in
+  // this isolated world; nothing is written into the page).
+  const ROOTS = new WeakMap();
+  function rootsOf(doc) {
+    let c = ROOTS.get(doc);
+    if (!c) {
+      c = { n: 0, at: -1, roots: [] };
+      ROOTS.set(doc, c);
+      try { new MutationObserver(() => { c.n++; }).observe(doc, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'open'] }); } catch {}
+    }
+    if (c.at !== c.n) {
+      const roots = [doc];
+      for (let i = 0; i < roots.length; i++) for (const el of roots[i].querySelectorAll('*')) if (el.shadowRoot) roots.push(el.shadowRoot);
+      c.roots = roots; c.at = c.n;
+    }
+    return c.roots;
+  }
+  // A small mask of an SVG icon, drawn synchronously from its shapes (the picture match, G109).
+  const MASKS = new Map();
+  function raster(svg) {
+    const key = typeof svg === 'string' ? svg : null;
+    if (key && MASKS.has(key)) return MASKS.get(key);
+    let el = svg;
+    try {
+      if (typeof svg === 'string') el = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
+      const N = 24;
+      const cv = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(N, N) : Object.assign(document.createElement('canvas'), { width: N, height: N });
+      const g = cv.getContext('2d');
+      const vb = (el.getAttribute('viewBox') || '0 0 24 24').split(/[\\s,]+/).map(Number);
+      const sc = N / Math.max(vb[2] || 24, vb[3] || 24);
+      g.setTransform(sc, 0, 0, sc, -vb[0] * sc, -vb[1] * sc);
+      const fillOf = (e) => { for (let x = e; x && x.getAttribute; x = x.parentNode) { const f = x.getAttribute('fill'); if (f) return f; } return '#000'; };
+      const strokeOf = (e) => { for (let x = e; x && x.getAttribute; x = x.parentNode) { const f = x.getAttribute('stroke'); if (f) return f; } return 'none'; };
+      const widthOf = (e) => { for (let x = e; x && x.getAttribute; x = x.parentNode) { const w = x.getAttribute('stroke-width'); if (w) return Number(w); } return 1; };
+      for (const p of el.querySelectorAll('path, circle, rect, line, polyline, polygon, ellipse')) {
+        const t = p.tagName.toLowerCase(); const a = (n) => Number(p.getAttribute(n) || 0);
+        let path;
+        if (t === 'path') path = new Path2D(p.getAttribute('d') || '');
+        else { path = new Path2D();
+          if (t === 'circle') path.arc(a('cx'), a('cy'), a('r'), 0, Math.PI * 2);
+          else if (t === 'ellipse') path.ellipse(a('cx'), a('cy'), a('rx'), a('ry'), 0, 0, Math.PI * 2);
+          else if (t === 'rect') path.rect(a('x'), a('y'), a('width'), a('height'));
+          else if (t === 'line') { path.moveTo(a('x1'), a('y1')); path.lineTo(a('x2'), a('y2')); }
+          else { const pts = (p.getAttribute('points') || '').trim().split(/[\\s,]+/).map(Number); for (let i = 0; i + 1 < pts.length; i += 2) i ? path.lineTo(pts[i], pts[i + 1]) : path.moveTo(pts[i], pts[i + 1]); if (t === 'polygon') path.closePath(); }
+        }
+        const f = fillOf(p); const st = strokeOf(p);
+        if (f !== 'none' && t !== 'line' && t !== 'polyline') { g.fillStyle = '#000'; g.fill(path); }
+        if (st !== 'none') { g.strokeStyle = '#000'; g.lineWidth = widthOf(p) || 1; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(path); }
+      }
+      const d = g.getImageData(0, 0, N, N).data;
+      // Ink kept as a mask, moved and scaled to its own bounding box so size and padding do not count.
+      let [x0, y0, x1, y1] = [N, N, -1, -1];
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (d[(y * N + x) * 4 + 3] > 60) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+      if (x1 < 0) return undefined;
+      const out = new Uint8Array(16 * 16);
+      const w = x1 - x0 + 1, h = y1 - y0 + 1, s = Math.max(w, h);
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const sx = x0 + Math.floor((x + 0.5) * s / 16) - Math.floor((s - w) / 2), sy = y0 + Math.floor((y + 0.5) * s / 16) - Math.floor((s - h) / 2);
+        out[y * 16 + x] = sx >= 0 && sy >= 0 && sx < N && sy < N && d[(sy * N + sx) * 4 + 3] > 60 ? 1 : 0;
+      }
+      if (key) MASKS.set(key, out);
+      return out;
+    } catch { return undefined; }
+  }
+  const SHOWN = (el) => { try { return el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }); } catch { return true; } };
+  const WORDS_LAST = new Map();
+  function words(q, scope) {
+    const doc = scope[0] ? scope[0].ownerDocument : document;
+    const env = {
+      ...(q.typeTree ? { isType: (el) => run(q.typeTree, [el]).length > 0 } : {}),
+      roots: rootsOf(doc),
+      box: (el) => { const r = el.getBoundingClientRect(); return r.width || r.height ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height } : undefined; },
+      shown: SHOWN,
+      inked: (n) => {
+        const p = n.parentElement;
+        if (!p) return false;
+        const b = p.getBoundingClientRect();
+        const r = n.ownerDocument.createRange();
+        r.selectNodeContents(n);
+        return [...r.getClientRects()].some((q) => q.right > b.left + 1 && q.left < b.right - 1 && q.bottom > b.top + 1 && q.top < b.bottom - 1);
+      },
+      roleOf,
+      style: (el) => { const cs = getComputedStyle(el); return [cs.fontWeight, cs.fontStyle, cs.backgroundColor, cs.color].join('|'); },
+      raster,
+    };
+    const r = wordsFirst(q, env);
+    WORDS_LAST.set(JSON.stringify(q), r.route);
+    const set = new Set(r.found);
+    return scope.filter((e) => set.has(e));
+  }
   function toLab([r, g, b]) {
     const lin = (v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
     const [R, G, B] = [lin(r), lin(g), lin(b)];
@@ -285,6 +421,10 @@ export function engineSource(): string {
         const r = { left: v.left + w.scrollX, top: v.top + w.scrollY, right: v.right + w.scrollX, bottom: v.bottom + w.scrollY, width: v.width, height: v.height };
         return !o.boxes.some(([L, T, R, B]) => r.left >= L - 1 && r.top >= T - 1 && r.right <= R + 1 && r.bottom <= B + 1 && (r.width || r.height));
       });
+      case 'words': return words(o.q, scope);
+      case 'severity': return scope.filter((e) => severityOf(e) === o.v);
+      case 'wordless': return scope.filter((e) => !norm(e.textContent));
+      case 'shownState': return scope.filter((e) => SHOWN(e) === o.want);
       case 'filled': return scope.filter((e) => {
         const v = e.value;
         const has = typeof v === 'string' && e.tagName !== 'BUTTON' && e.tagName !== 'LI'

@@ -490,7 +490,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
   const sig = files.map((e) => `${e.file}:${statSync(e.file).mtimeMs}`).join('|');
   if (selectorsFrom === root && sig === selectorsSig) return;
   const { registerSelector } = await import('../select/index.ts');
-  const { registerCategory, unregisterCategory } = await import('../describe/index.ts');
+  const { registerCategory, removeCategory, unregisterCategory } = await import('../describe/index.ts');
   // A category removed from a file (reset to its defaults) must not linger.
   for (const n of fileCategories) unregisterCategory(n);
   fileCategories.clear();
@@ -517,33 +517,65 @@ export async function loadSelectorFiles(root: string): Promise<void> {
         throw new PbError('E_INPUT', `${e.file}: selector "${k}" must be a query string`);
       registerSelector(`${e.key}.${k}`, q, thresholds[k] !== undefined ? { threshold: thresholds[k] } : {});
     }
-    // A category is a query, or { query, where, aliases, plural, extends, also, only } (2026-12-04:
-    // other names, a declared plural, and a close relative it builds on).
+    // A category is a query, or a definition block as data (batch 5, G106/G107): { query, where,
+    // aliases, plural, variants (references `usual: <built-in>` and queries, with when, unless and
+    // keep), routes, words (a query per comparison word, $words standing for the quoted words),
+    // states, hiddenNames, mousePath, look, fingerprints, copied }, or `removed` to take a built-in
+    // type out of this project. extends, also and only are gone (CS 36): the error shows the
+    // reference that replaces them.
     for (const [name, q] of Object.entries((v.categories ?? {}) as Record<string, unknown>)) {
-      const def = (typeof q === 'string' ? { query: q } : q) as {
+      if (q === 'removed' || (q as { removed?: boolean })?.removed === true) {
+        removeCategory(name);
+        fileCategories.add(name);
+        continue;
+      }
+      const def = (typeof q === 'string' ? { query: q } : q) as Record<string, unknown> & {
         query?: string;
         where?: string;
-        aliases?: string[];
-        plural?: string;
-        extends?: string;
-        also?: string;
-        only?: string;
+        variants?: unknown[];
       };
-      if (typeof def?.query !== 'string' && typeof def?.extends !== 'string')
-        throw new PbError('E_INPUT', `${e.file}: category "${name}" needs a query (or extends)`, {
-          fix: `${name}: css=.card   or   ${name}: { query: css=.card, where: anywhere }   or   ${name}: { extends: Checkbox, also: role=switch }`,
-        });
+      if (def && (def.extends !== undefined || def.also !== undefined || def.only !== undefined)) {
+        const { migrateCategory } = await import('../describe/index.ts');
+        throw new PbError(
+          'E_INPUT',
+          `${e.file}: category "${name}" uses extends, also or only, which are gone (CS 36): a type built on another places the built-in reference`,
+          { fix: `${name}: ${JSON.stringify(migrateCategory({ roles: [], ...(def as object) }))}` },
+        );
+      }
+      if (typeof def?.query !== 'string' && !Array.isArray(def?.variants) && typeof def?.css !== 'string')
+        throw new PbError(
+          'E_INPUT',
+          `${e.file}: category "${name}" needs a query, a css selector or variants`,
+          {
+            fix: `${name}: css=.card   or   ${name}: { query: css=.card, where: anywhere }   or   ${name}: { variants: [{ usual: Checkbox }, { query: role=switch }] }`,
+          },
+        );
       if (def.where !== undefined && def.where !== 'here' && def.where !== 'anywhere')
         throw new PbError('E_INPUT', `${e.file}: category "${name}": where is "here" or "anywhere"`);
-      registerCategory(name, {
-        ...(def.query ? { query: def.query } : {}),
-        ...(def.where ? { where: def.where as 'here' } : {}),
-        ...(def.aliases ? { aliases: def.aliases } : {}),
-        ...(def.plural ? { plural: def.plural } : {}),
-        ...(def.extends ? { extends: def.extends } : {}),
-        ...(def.also ? { also: def.also } : {}),
-        ...(def.only ? { only: def.only } : {}),
-      });
+      const keep = [
+        'query',
+        'css',
+        'where',
+        'aliases',
+        'plural',
+        'variants',
+        'routes',
+        'words',
+        'states',
+        'hiddenNames',
+        'mousePath',
+        'look',
+        'fingerprints',
+        'copied',
+        'severity',
+        'wordless',
+      ];
+      const known = Object.fromEntries(
+        Object.entries(def).filter(([k, x]) => keep.includes(k) && x !== undefined),
+      );
+      registerCategory(name, { ...(known as object), pack: def.pack as string | undefined } as Parameters<
+        typeof registerCategory
+      >[1]);
       fileCategories.add(name);
     }
   }

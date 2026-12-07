@@ -1,9 +1,24 @@
 // Element descriptions: how a person names an element, shared by the snapshot
 // engine (agents, desktop) and reusable steps.
 export {
+  activeVariants,
   builtinCategory,
   type Category,
+  catalogVersion,
   categoryList,
+  type Holds,
+  migrateCategory,
+  packsInForce,
+  setPackTypes,
+  removeCategory,
+  removedCategories,
+  type Route,
+  ROUTES,
+  typeDefinition,
+  type Variant,
+  variantNames,
+  type WordSlot,
+  WORD_SLOTS,
   hasProjectCategory,
   categoryNames,
   categoryQuery,
@@ -13,7 +28,10 @@ export {
   registerCategory,
   unregisterCategory,
 } from './categories.ts';
+export { CATALOG, CATALOG_CHANGES } from './catalog.ts';
+export { ICON_MEANINGS, ICON_PREFIXES, type IconMeaning, meaningsOfName } from './icons.ts';
 export { ops } from './ops.ts';
+export { countMarkers, PACKS, type PackMarker, packsOn, type PlatformPack } from './packs.ts';
 export {
   type Description,
   formatDescription,

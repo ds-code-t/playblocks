@@ -1,5 +1,5 @@
 // The snapshot backend for the select module: runs query operands on a captured tree.
-import { parseDescription } from '../describe/index.ts';
+import { getCategory, parseDescription } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
 import type { Backend, Cost } from '../select/index.ts';
 import { readFileSync } from 'node:fs';
@@ -8,7 +8,8 @@ import { resolve as resolvePath } from 'node:path';
 import { crop, decodePng, type Image, imageThreshold, paintShare, ssim } from '../select/index.ts';
 import type { Box, Level, SNode } from './model.ts';
 import { applyBox, type Transform } from './frame.ts';
-import { matchDescription } from './query.ts';
+import { matchDescription, snapshotWordsEnv } from './query.ts';
+import { severityOf, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
 import type { Snapshot } from './snapshot.ts';
 import { xpath } from './xpath.ts';
 
@@ -327,6 +328,26 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
         const kept: typeof hits = [];
         for (const h of hits) if (!kept.some((k) => iou(k.n.box!, h.n.box!) > 0.6)) kept.push(h);
         return { nodes: kept.map((k) => k.n), reasons, scores, engine: `image ssim>=${threshold}` };
+      }
+      const sv = /^severity=(error|warning|info|success)$/i.exec(s);
+      if (sv)
+        return { nodes: scope.filter((n) => severityOf(n.el) === sv[1].toLowerCase()), engine: 'severity' };
+      // words=Textbox:"Email": the words-first route, written in a query (batch 5, G105).
+      const wm = /^words=(?:([^:"'`~]+):)?(["'`~])([\s\S]*)\2$/.exec(s);
+      if (wm) {
+        const type = (wm[1] ?? 'element').trim();
+        const cat = getCategory(type);
+        if (!cat) throw new PbError('E_INPUT', `unknown element type "${type}" in ${s}`);
+        const qm =
+          wm[2] === "'" ? 'ignore-case' : wm[2] === '`' ? 'exact' : wm[2] === '~' ? 'letters' : 'normal';
+        const wq = wordsQueryFor(
+          { exact: true, states: [], context: [], text: wm[3], ...(qm !== 'normal' ? { mode: qm } : {}) },
+          { ...cat, routes: cat.routes ?? ['on it'] },
+          { human: mode === 'human', pictures: false },
+        );
+        const set = new Set(scope);
+        const found = wq ? wordsFirst(wq, snapshotWordsEnv(snap)).found : [];
+        return { nodes: els(found).filter((n) => set.has(n)), engine: 'words' };
       }
       return {
         nodes: matchDescription(snap, parseDescription(s), scope, all, mode === 'human'),

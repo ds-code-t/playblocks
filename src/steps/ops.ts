@@ -16,7 +16,11 @@ import {
   categoryNames,
   categoryQuery,
   categoryWord,
+  catalogVersion,
+  hasProjectCategory,
   suggestPlural,
+  typeDefinition,
+  type Variant,
 } from '../describe/index.ts';
 import { parseSentence, phraseTable, schema, type StepAction, writeSentence } from './grammar.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
@@ -307,20 +311,31 @@ export const categoriesListOp = defineOp({
 
 export const categoriesSetOp = defineOp({
   name: 'categories.set',
-  summary: `Define or edit a category in the project (${CATEGORIES_FILE}); a built-in one becomes the project's own copy`,
+  summary: `Define or edit an element type in the project (${CATEGORIES_FILE}); a built-in one becomes the project's own copy, with where it was copied from`,
   tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
     name: { type: 'string', required: true, pos: 0 },
-    query: { type: 'string', pos: 1, desc: 'how it is found (unless it extends another type)' },
+    query: { type: 'string', pos: 1, desc: 'how it is found (or give usual or variants)' },
     where: { type: 'string', desc: 'here (default) or anywhere' },
     aliases: { type: 'strings', desc: 'other names for the same type (Text box for Textbox)' },
     plural: {
       type: 'string',
       desc: 'its plural (default: the suggestion, s or es); nothing else is read as one',
     },
-    extends: { type: 'string', desc: 'a close relative it builds on (Toggle extends Checkbox)' },
-    also: { type: 'string', desc: 'with extends: also match this query' },
-    only: { type: 'string', desc: 'keep only what matches this query' },
+    usual: {
+      type: 'string',
+      desc: 'build on a built-in type: its reference ("do the usual", stamped with this version); query is then added as a second variant',
+    },
+    keep: { type: 'string', desc: 'keep only what also matches this query (on every variant)' },
+    variants: {
+      type: 'json',
+      desc: 'the variants as a list: [{ usual | query, when, unless, keep, name, verbs }]',
+    },
+    routes: { type: 'strings', desc: 'how quoted words reach it, in order (on it, linked, shared box, ...)' },
+    words: {
+      type: 'json',
+      desc: 'a query per comparison word ({ is, contains, starts, ends, matches }), $words for the words',
+    },
   },
   async run(
     i: {
@@ -329,36 +344,86 @@ export const categoriesSetOp = defineOp({
       where?: string;
       aliases?: string[];
       plural?: string;
-      extends?: string;
-      also?: string;
-      only?: string;
+      usual?: string;
+      keep?: string;
+      variants?: Variant[];
+      routes?: string[];
+      words?: Record<string, string>;
     },
     ctx,
   ) {
     if (i.where && i.where !== 'here' && i.where !== 'anywhere')
       throw new PbError('E_INPUT', 'where is "here" or "anywhere"');
-    if (!i.query && !i.extends) throw new PbError('E_INPUT', 'a type needs a query, or extends another type');
+    if (!i.query && !i.usual && !i.variants?.length)
+      throw new PbError(
+        'E_INPUT',
+        'a type needs a query, a reference to a built-in type (usual), or variants',
+      );
     // The plural is declared: the suggestion is filled in unless one is given (2026-12-04).
     const plural = i.plural ?? suggestPlural(i.name);
-    const simple = i.query && !i.where && !i.aliases?.length && !i.extends && !i.also && !i.only && !i.plural;
+    const v = catalogVersion();
+    const variants: Variant[] | undefined = i.variants?.length
+      ? i.variants.map((x) => (x.usual && !x.version ? { ...x, version: v } : x))
+      : i.usual
+        ? [
+            { usual: i.usual, version: v, ...(i.keep ? { keep: i.keep } : {}) },
+            ...(i.query ? [{ query: i.query, ...(i.keep ? { keep: i.keep } : {}) }] : []),
+          ]
+        : undefined;
+    const simple =
+      i.query && !i.where && !i.aliases?.length && !variants && !i.plural && !i.routes && !i.words && !i.keep;
+    // Editing a built-in makes the project's own copy, with a short history (principle 20).
+    const base = builtinCategory(i.name);
+    const copied =
+      base && !hasProjectCategory(i.name)
+        ? { from: i.name.toLowerCase(), version: v, at: new Date().toISOString() }
+        : undefined;
     editCategoriesFile(ctx.cwd, (cats) => {
       cats.set(
         i.name,
-        simple
+        simple && !copied
           ? i.query
           : {
-              ...(i.query ? { query: i.query } : {}),
+              ...(i.query && !variants ? { query: i.keep ? `(${i.query}) AND (${i.keep})` : i.query } : {}),
               ...(i.where && i.where !== 'here' ? { where: i.where } : {}),
               ...(i.aliases?.length ? { aliases: i.aliases } : {}),
               plural,
-              ...(i.extends ? { extends: i.extends } : {}),
-              ...(i.also ? { also: i.also } : {}),
-              ...(i.only ? { only: i.only } : {}),
+              ...(variants ? { variants } : {}),
+              ...(i.routes ? { routes: i.routes } : {}),
+              ...(i.words ? { words: i.words } : {}),
+              ...(copied ? { copied } : {}),
             },
       );
     });
     await loadSelectorFiles(ctx.cwd);
     return categoryList().find((c) => c.name === i.name.trim().toLowerCase().replace(/\s+/g, ' '));
+  },
+});
+
+export const categoriesRemoveOp = defineOp({
+  name: 'categories.remove',
+  summary: `Take a built-in element type out of this project (${CATEGORIES_FILE} marks it removed); categories.reset brings it back`,
+  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
+  params: { name: { type: 'string', required: true, pos: 0 } },
+  async run(i: { name: string }, ctx) {
+    if (!builtinCategory(i.name)) throw new PbError('E_NOT_FOUND', `"${i.name}" is no built-in element type`);
+    editCategoriesFile(ctx.cwd, (cats) => cats.set(i.name, { removed: true }));
+    await loadSelectorFiles(ctx.cwd);
+    return { removed: i.name };
+  },
+});
+
+export const categoriesShowOp = defineOp({
+  name: 'categories.show',
+  summary:
+    "One element type as its definition block: what it is, its names and plurals, routes, comparison words, variants, settings, and whether it is built in or the project's",
+  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  params: { name: { type: 'string', required: true, pos: 0 } },
+  async run(i: { name: string }, ctx) {
+    await loadSelectorFiles(ctx.cwd);
+    const d = typeDefinition(i.name);
+    if (!d) throw new PbError('E_NOT_FOUND', `no element type "${i.name}"`, { candidates: categoryNames() });
+    return d;
   },
 });
 
@@ -450,6 +515,8 @@ export const ops: OpDef[] = [
   categoriesListOp,
   categoriesSetOp,
   categoriesResetOp,
+  categoriesRemoveOp,
+  categoriesShowOp,
 ];
 
 /**

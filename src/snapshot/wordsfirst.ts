@@ -1,0 +1,1071 @@
+// The words-first locator (batch 5, G105, G109 to G111, G113; Dan, voice, 2026-12-07 01:12 to 02:00,
+// locked; research `docs/research/programmatic-locator.md`, prototype `scripts/proglocator.js`).
+//
+// The quoted words are found first (text nodes and names held in attributes, in the page, open
+// shadow roots and same-origin frames), then each hit takes the type's routes to an element of the
+// type: on it, linked (label for, wrapping label, aria-labelledby), shared box (the nearest box
+// holding exactly one), flat run (labels and controls in one box paired by order; the drawn boxes
+// win when order and boxes disagree), column band (the cells under a column header), row label (a
+// row named by its label cell, only when a clue marks a label column), value beside (a read-only
+// value right of its label, else just below), linked name (a container named from elsewhere: a
+// tab, aria-controls, aria-labelledby, a heading at its top or just before it), attributes (names
+// in id, name, title, href, src, data-testid and class, cleaned into words), glyph and icon name
+// (a button named by its look) and picture (the drawn shape against reference icons).
+// What is left goes through the human checks (shown, not behind an open modal dialog); the
+// composite then decides among the final candidates (boxes, levels, cover) where a step needs it.
+//
+// `wordsFirst` is plain JavaScript in a TypeScript file: it is sent to the page as text (the pb=
+// engine, an isolated world) and also runs on a snapshot, with the environment supplying boxes,
+// visibility and roles. No closures over module scope; everything it needs is inside it or in env.
+
+import { type Category, type Description, ICON_MEANINGS, namePattern } from '../describe/index.ts';
+import { ICON_REFS } from './iconrefs.ts';
+import { INPUT_ROLES, TAG_ROLES } from './roles.ts';
+
+export interface WordsQuery {
+  /** The quoted words (absent for a type named by its look alone, or a column with no words). */
+  words?: string;
+  /** A pattern for the words (source and flags), as the step's quotes and comparison word make it. */
+  re?: [string, string];
+  /** The type's routes, in order. */
+  routes: string[];
+  /** A CSS selector that holds every element of the type (a superset; isType decides). */
+  sel: string;
+  /** The type's roles (empty: the selector alone decides). */
+  roles: string[];
+  /** The type's own CSS, when it is defined by one. */
+  css?: string;
+  /** Only elements with no words of their own. */
+  wordless?: boolean;
+  /** Named only through a column header (Column). */
+  columnOnly?: boolean;
+  /** A column header's words: keep the elements under it (the context "in the "Price" Column"). */
+  column?: [string, string];
+  /** A row label's words, where rows have no row markup: keep what lies in its horizontal band. */
+  row?: [string, string];
+  /** Human mode: words must be drawn, unless the type allows hidden names. */
+  human: boolean;
+  hiddenNames?: boolean;
+  /** The icon meaning a look-named type stands for: glyphs and cleaned names. */
+  look?: { glyphs: string[]; names: string[]; refs?: string[][]; fingerprints?: string[] };
+  /** Attribute-name cleaning: platform prefixes and noise words to drop. */
+  clean?: { prefixes: string[]; noise: string[] };
+  /** Several answers wanted (every, plurals): no single-answer checks. */
+  every?: boolean;
+  /** The type's query as the page engine's tree, when a query defines the type (opaque here). */
+  typeTree?: unknown;
+  /** More attributes that hold names (a platform pack's, such as data-automation-id). */
+  attrs?: string[];
+}
+
+export interface WordsEnv {
+  /** Where to look: documents and shadow roots, in page order. */
+  roots: (Document | ShadowRoot)[];
+  /** An element's box, in one frame of reference; undefined when it has none. */
+  box: (
+    el: Element,
+  ) =>
+    | { left: number; top: number; right: number; bottom: number; width: number; height: number }
+    | undefined;
+  /** Whether a person sees it (shown, opacity, visibility). */
+  shown: (el: Element) => boolean;
+  /** Whether a text node's words are drawn where a person sees them (not pushed out or clipped). */
+  inked?: (text: Text) => boolean;
+  roleOf: (el: Element) => string;
+  /** Whether an element is of the type, when a query defines it (otherwise roles and css decide). */
+  isType?: (el: Element) => boolean;
+  /** The computed style values the label-column clue compares (optional). */
+  style?: (el: Element) => string;
+  /** Rasterise SVG markup to a small mask (in the page only; optional). */
+  raster?: (svg: Element | string) => Uint8Array | undefined;
+}
+
+export interface WordsResult {
+  found: Element[];
+  /** One line per answer: how it was reached. */
+  route: string[];
+  /** Why nothing was found, when nothing was. */
+  why?: string;
+}
+
+/** Find elements of a type by the quoted words, words first. */
+export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
+  const route: string[] = [];
+  const norm = (s: string | null | undefined) => (s ?? '').replace(/[\s ​]+/g, ' ').trim();
+  const re = q.re ? new RegExp(q.re[0], q.re[1]) : undefined;
+  const same = (t: string | null | undefined) => (re ? re.test(norm(t)) : false);
+  const parentOf = (e: Element): Element | null =>
+    e.parentElement ?? ((e.parentNode as ShadowRoot | null)?.host as Element | undefined) ?? null;
+  const idOf = (el: Element) => {
+    const t = norm(el.textContent).slice(0, 24);
+    return `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${t ? ` "${t}"` : ''}`;
+  };
+  const matches = (el: Element, sel: string) => {
+    try {
+      return !!el.matches && el.matches(sel);
+    } catch {
+      return false;
+    }
+  };
+  const isType = (el: Element): boolean => {
+    if (q.sel !== '*' && !matches(el, q.sel) && !(q.css && matches(el, q.css))) return false;
+    if (env.isType) return env.isType(el);
+    if (q.css && matches(el, q.css)) return true;
+    if (!q.roles.length) return !q.css;
+    return q.roles.includes(env.roleOf(el));
+  };
+  const allOfType = (scope: Element | Document | ShadowRoot): Element[] => {
+    try {
+      return [...scope.querySelectorAll(q.sel)].filter(isType);
+    } catch {
+      return [...scope.querySelectorAll('*')].filter(isType);
+    }
+  };
+  const ownWords = (el: Element) => norm(el.textContent);
+  const typed = (el: Element): Element | undefined => {
+    for (let e: Element | null = el, up = 0; e && up < 8; e = parentOf(e), up++) if (isType(e)) return e;
+    return undefined;
+  };
+  const roots = env.roots;
+  const CONTROL =
+    'button, input:not([type=hidden]), select, textarea, [role=button], [role=checkbox], [role=radio], [role=textbox], [role=combobox], [role=switch], [role=slider], [role=spinbutton], [contenteditable=true]';
+
+  // ---- names in attributes, cleaned into words (G111) ----
+  const clean = (v: string, kind: string): string => {
+    let s = v;
+    if (kind === 'href' || kind === 'src' || kind === 'use') {
+      // A fragment link or a sprite symbol: the fragment; otherwise the last path part, without
+      // its extension, query or hash.
+      const hash = s.indexOf('#');
+      if (hash >= 0 && (kind === 'use' || hash === 0)) s = s.slice(hash + 1);
+      else s = (s.split(/[?#]/)[0].split('/').filter(Boolean).pop() ?? '').replace(/\.[a-z0-9]{1,5}$/i, '');
+    }
+    const words = s
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+      .replace(/[-_./:\d]+/g, ' ')
+      .toLowerCase()
+      .split(' ')
+      .filter(Boolean);
+    const pre = q.clean?.prefixes ?? [];
+    const noise = q.clean?.noise ?? [];
+    while (words.length > 1 && pre.includes(words[0])) words.shift();
+    return words.filter((w) => !noise.includes(w)).join(' ');
+  };
+  const cleanSame = (v: string, kind: string) => {
+    const c = clean(v, kind);
+    if (!c || !q.words) return false;
+    const want = q.words
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim();
+    return c === want || c.replace(/ /g, '') === want.replace(/ /g, '');
+  };
+
+  // ---- 1. the words first ----
+  const HIDDEN_ATTRS = ['aria-label', 'title', 'alt'];
+  const hitsFor = (): { el: Element; how: string }[] => {
+    const out: { el: Element; how: string }[] = [];
+    const seen = new Set<Element>();
+    const add = (el: Element, how: string) => {
+      if (!seen.has(el)) {
+        seen.add(el);
+        out.push({ el, how });
+      }
+    };
+    for (const r of roots) {
+      const doc = (r as Document).body ? (r as Document) : (r as ShadowRoot).ownerDocument;
+      const start = (r as Document).body ?? r;
+      const w = doc.createTreeWalker(start, 4);
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        const p = (n as Text).parentElement;
+        if (!p || !(n as Text).data.trim()) continue;
+        if (same((n as Text).data) && (!q.human || !env.inked || env.inked(n as Text))) add(p, 'text');
+      }
+      for (const el of r.querySelectorAll('[placeholder]'))
+        if (same(el.getAttribute('placeholder'))) add(el, 'placeholder');
+      // Names only a screen reader hears count in human mode only for types that allow them.
+      if (!q.human || q.hiddenNames)
+        for (const el of r.querySelectorAll('[aria-label],[title],[alt]'))
+          for (const a of HIDDEN_ATTRS) if (same(el.getAttribute(a))) add(el, a);
+    }
+    // Words split over inline pieces ("Sub" + "scribe"): whole texts of the type's elements and of
+    // short boxes compared instead.
+    if (!out.length)
+      for (const r of roots)
+        for (const el of allOfType(r)) {
+          if (!same(ownWords(el))) continue;
+          if (q.human && env.inked) {
+            const w = el.ownerDocument.createTreeWalker(el, 4);
+            let drawn = true;
+            for (let n = w.nextNode(); n && drawn; n = w.nextNode())
+              if ((n as Text).data.trim() && !env.inked(n as Text)) drawn = false;
+            if (!drawn) continue;
+          }
+          add(el, 'whole text');
+        }
+    return out;
+  };
+
+  // ---- human checks ----
+  const modal = (() => {
+    for (const r of roots)
+      for (const m of r.querySelectorAll('dialog[open], [aria-modal="true"]'))
+        if (env.shown(m) && (m.getAttribute('aria-modal') === 'true' || matches(m, ':modal'))) return m;
+    return undefined;
+  })();
+  const reachable = (el: Element) => {
+    if (!modal) return true;
+    for (let e: Element | null = el; e; e = parentOf(e)) if (e === modal) return true;
+    return false;
+  };
+  const B = (el: Element) => env.box(el);
+  const cx = (b: { left: number; width: number }) => b.left + b.width / 2;
+  const cy = (b: { top: number; height: number }) => b.top + b.height / 2;
+  const contains = (a: Element, b: Element) => {
+    for (let e: Element | null = b; e; e = parentOf(e)) if (e === a) return true;
+    return false;
+  };
+
+  // ---- 2. routes from a hit to an element of the type ----
+  const linked = (hit: Element): [Element | undefined, string] => {
+    const doc = hit.ownerDocument;
+    const label = hit.closest('label');
+    if (label) {
+      const f = label.getAttribute('for');
+      if (f) {
+        const c = (label.getRootNode() as Document).getElementById?.(f) ?? doc.getElementById(f);
+        if (c && isType(c)) return [c, 'label for'];
+      }
+      const c = [...label.querySelectorAll('*')].find(isType);
+      if (c) return [c, 'wrapping label'];
+    }
+    for (let e: Element | null = hit, up = 0; e && up < 2; e = e.parentElement, up++) {
+      if (!e.id) continue;
+      const r = e.getRootNode() as Document | ShadowRoot;
+      for (const by of r.querySelectorAll('[aria-labelledby]'))
+        if ((by.getAttribute('aria-labelledby') ?? '').split(/\s+/).includes(e.id) && isType(by))
+          return [by, 'aria-labelledby'];
+    }
+    return [undefined, ''];
+  };
+  const climb = (hit: Element, maxUp: number, flat: boolean): [Element | undefined, string] => {
+    for (let a = parentOf(hit), up = 1; a && up <= maxUp; a = parentOf(a), up++) {
+      if (a.tagName === 'HTML') break;
+      const inside = allOfType(a);
+      if (inside.length === 1) return [inside[0], `shared box, ${up} up`];
+      if (inside.length > 1) {
+        if (!flat) return [undefined, ''];
+        const kids = [...a.children];
+        const at = kids.findIndex((k) => contains(k, hit));
+        if (at < 0) return [undefined, ''];
+        const isCtl = (k: Element) => isType(k) || allOfType(k).length > 0;
+        const ctlIn = (k: Element) => (isType(k) ? k : allOfType(k)[0]);
+        // Several labels in one box: pair by order (label first: the control after it; control
+        // first: the one before it). The drawn boxes win when they disagree: a control on the
+        // label's own line, right after it, beats the one order picks.
+        const firstFilled = kids.find((k) => isCtl(k) || norm(k.textContent));
+        const labelFirst = !!firstFilled && !isCtl(firstFilled);
+        const byOrder = labelFirst ? kids.slice(at + 1).find(isCtl) : kids.slice(0, at).reverse().find(isCtl);
+        let pick = byOrder && ctlIn(byOrder);
+        let how = `flat run (${labelFirst ? 'label' : 'control'} first), ${up} up`;
+        const hb = B(hit);
+        if (hb && pick) {
+          const pb = B(pick);
+          const line = (e: Element) => {
+            const b = B(e);
+            return !!b && Math.abs(cy(b) - cy(hb)) < Math.max(hb.height, b.height) / 2 + 2;
+          };
+          if (pb && !line(pick)) {
+            const onLine = inside
+              .filter((c) => line(c))
+              .map((c) => ({ c, d: (B(c)?.left ?? 0) - hb.right }))
+              .filter((x) => x.d >= -2)
+              .sort((x, y) => x.d - y.d)[0];
+            if (onLine) {
+              pick = onLine.c;
+              how = `flat run, drawn boxes (beside on its line), ${up} up`;
+            }
+          }
+        }
+        return pick ? [pick, how] : [undefined, ''];
+      }
+    }
+    return [undefined, ''];
+  };
+
+  // ---- tables by boxes ----
+  const TABLE = 'table, [role=table], [role=grid], [role=treegrid]';
+  const leafCells = (scope: Element) =>
+    [...scope.querySelectorAll('*')].filter(
+      (e) => norm(e.textContent) && ![...e.children].some((c) => norm(c.textContent)) && env.shown(e),
+    );
+  const tableOf = (h: Element): Element | undefined => {
+    const t = h.closest(TABLE);
+    if (t) return t;
+    // No table markup (div grids, div rows, custom tags): the box a few levels up, below the body.
+    let a: Element = h;
+    for (let up = 0; up < 3; up++) {
+      const p = parentOf(a);
+      if (!p || p.tagName === 'BODY' || p.tagName === 'HTML') break;
+      a = p;
+    }
+    return a;
+  };
+  const isHeaderish = (h: Element) => {
+    const cell = h.closest('th, [role=columnheader], [role=rowheader]');
+    if (cell) {
+      // A row header (scope=row, or a th beside value cells in its row) names its row, not a column.
+      if (cell.matches('[scope=row], [role=rowheader]')) return false;
+      if (cell.matches('[scope=col], [role=columnheader]') || cell.closest('thead')) return true;
+      const tr = cell.parentElement;
+      return (
+        !tr ||
+        ![...tr.children].some((c) => c.matches('td, [role=cell], [role=gridcell]') && norm(c.textContent))
+      );
+    }
+    // A header row of plain words: the words share their line only with other plain words, and
+    // values line up under them (research: column headers are never a read-only Field's label).
+    const c = h.closest('td, [role=cell], [role=gridcell]') ?? h;
+    const row = c.parentElement;
+    const hb = B(c);
+    if (!row || !hb) return false;
+    const line = [...row.children].filter((k) => {
+      const b = B(k);
+      return !!b && Math.abs(cy(b) - cy(hb)) < hb.height / 2 + 2;
+    });
+    if (line.length < 2 || line.some((k) => k.matches(CONTROL) || k.querySelector(CONTROL))) return false;
+    const t = tableOf(c);
+    if (!t) return false;
+    // Two values lined up under it are enough: stop counting there.
+    let under = 0;
+    for (const e of t.querySelectorAll('*')) {
+      if (contains(c, e) || !norm(e.textContent) || [...e.children].some((x) => norm(x.textContent)))
+        continue;
+      const b = B(e);
+      if (!b || b.top < hb.bottom - 2 || cx(b) < hb.left - 2 || cx(b) > hb.right + 2 || !env.shown(e))
+        continue;
+      if (++under >= 2) return true;
+    }
+    return false;
+  };
+  const underHeader = (h: Element): Element[] => {
+    const hb = B(h);
+    const t = tableOf(h);
+    if (!hb || !t) return [];
+    const inBand = (e: Element) => {
+      const b = B(e);
+      return !!b && cx(b) >= hb.left - 2 && cx(b) <= hb.right + 2 && b.top >= hb.top - 2 && !contains(e, h);
+    };
+    const typedIn = allOfType(t).filter((e) => inBand(e) && !contains(h, e) && e !== h);
+    if (typedIn.length) return typedIn;
+    // A Field or a Column is a value cell under its header, whatever the type's own elements are.
+    const cellsWanted =
+      q.columnOnly ||
+      q.routes.includes('value beside') ||
+      q.roles.every((r) => r === 'cell' || r === 'gridcell');
+    if (!cellsWanted) return [];
+    const cells = [...t.querySelectorAll('td, [role=cell], [role=gridcell], mat-cell')].filter(
+      (e) => inBand(e) && !contains(h, e) && B(e)!.top >= hb.bottom - 2,
+    );
+    if (cells.length) return cells;
+    // Cells with no roles (div grids, custom tags): the leaf texts under the header.
+    return leafCells(t).filter((e) => inBand(e) && !contains(h, e) && B(e)!.top >= hb.bottom - 2);
+  };
+  const valueBeside = (label: Element): [Element | undefined, string] => {
+    const lb = B(label);
+    if (!lb) return [undefined, ''];
+    let scope: Element | null = label.closest('tr, dl, [role=row]');
+    for (let a = label.parentElement, up = 0; !scope && a && up < 3; a = a.parentElement, up++)
+      if (a.getElementsByTagName('*').length <= 40 && norm(a.textContent) !== norm(label.textContent))
+        scope = a;
+    scope ??= label.parentElement;
+    if (!scope) return [undefined, ''];
+    const cand = leafCells(scope).filter(
+      (e) => e !== label && !e.closest(CONTROL) && !contains(e, label) && !contains(label, e),
+    );
+    const right = cand
+      .filter((e) => {
+        const b = B(e);
+        return !!b && Math.abs(cy(b) - cy(lb)) < lb.height / 2 + 2 && b.left >= lb.right - 2;
+      })
+      .sort((a, b) => B(a)!.left - B(b)!.left);
+    if (right[0]) return [right[0], 'value to the right'];
+    const below = cand
+      .filter((e) => {
+        const b = B(e);
+        return !!b && b.top >= lb.bottom - 2 && b.left < lb.right && b.right > lb.left;
+      })
+      .sort((a, b) => B(a)!.top - B(b)!.top);
+    if (below[0]) return [below[0], 'value below'];
+    return [undefined, ''];
+  };
+
+  // ---- rows named by a label column, only by a clue (item 13) ----
+  const ROWSEL = 'tr, [role=row]';
+  const cellsOf = (row: Element) =>
+    [...row.children].filter(
+      (c) =>
+        c.matches('td, th, [role=cell], [role=gridcell], [role=rowheader], [role=columnheader]') ||
+        norm(c.textContent),
+    );
+  const labelColumn = (row: Element): number => {
+    const t = row.closest(TABLE) ?? row.parentElement;
+    if (!t) return -1;
+    const rows = [...t.querySelectorAll(ROWSEL)].filter(
+      (r) => !r.querySelector('th:not([scope=row]), [role=columnheader]'),
+    );
+    if (!rows.length) return -1;
+    const cells = cellsOf(row);
+    for (let i = 0; i < cells.length; i++) {
+      const c = cells[i];
+      if (c.matches('th, [role=rowheader]')) return i;
+    }
+    if (rows.length < 2) return -1;
+    const col = (i: number) => rows.map((r) => cellsOf(r)[i]).filter(Boolean);
+    // Numbering running down a column.
+    const first = col(0);
+    const nums = first.map((c) => Number(norm(c.textContent)));
+    if (
+      first.length === rows.length &&
+      nums.every((n, k) => Number.isInteger(n) && (k === 0 || n === nums[k - 1] + 1))
+    )
+      return 0;
+    // A style kept down the column and unlike the other cells.
+    if (env.style) {
+      const width = Math.max(...rows.map((r) => cellsOf(r).length));
+      for (let i = 0; i < Math.min(width, 2); i++) {
+        const c = col(i);
+        if (c.length !== rows.length) continue;
+        const st = c.map((x) => env.style!(x));
+        if (!st.every((x) => x === st[0])) continue;
+        const others = rows.flatMap((r) => cellsOf(r).filter((_, k) => k !== i)).map((x) => env.style!(x));
+        if (others.length && others.every((x) => x !== st[0])) return i;
+      }
+    }
+    return -1;
+  };
+
+  // ---- containers named from elsewhere (G110) ----
+  const HEAD = 'h1, h2, h3, h4, h5, h6, [role=heading], legend, caption';
+  const linkedName = (hit: Element): [Element | undefined, string] => {
+    const doc = hit.ownerDocument;
+    const root = hit.getRootNode() as Document | ShadowRoot;
+    const tab = hit.closest('[role=tab]');
+    // A tab names its panel (aria-controls), else the panel at its place in the order.
+    if (tab) {
+      const ctl = (tab.getAttribute('aria-controls') ?? '').split(/\s+/).filter(Boolean);
+      let panel: Element | undefined =
+        ctl.map((id) => (root as Document).getElementById?.(id) ?? doc.getElementById(id)).find(Boolean) ??
+        undefined;
+      let how = 'its tab (aria-controls)';
+      if (!panel) {
+        const list = tab.closest('[role=tablist]');
+        const tabs = list ? [...list.querySelectorAll('[role=tab]')] : [];
+        const panels = [...root.querySelectorAll('[role=tabpanel]')];
+        const k = tabs.indexOf(tab);
+        if (k >= 0 && tabs.length === panels.length) {
+          panel = panels[k];
+          how = 'its tab (paired by order)';
+        }
+      }
+      if (panel) {
+        if (isType(panel)) return [panel, how];
+        const inner = allOfType(panel)[0];
+        if (inner) return [inner, `${how}, inside its panel`];
+      }
+    }
+    const ctl = hit.closest('[aria-controls]');
+    if (ctl && !tab) {
+      for (const id of (ctl.getAttribute('aria-controls') ?? '').split(/\s+/).filter(Boolean)) {
+        const t = (root as Document).getElementById?.(id) ?? doc.getElementById(id);
+        if (t && isType(t)) return [t, 'aria-controls'];
+      }
+    }
+    const [l, how] = linked(hit);
+    if (l) return [l, how];
+    const head = hit.closest(HEAD) ?? (norm(hit.textContent) && hit.children.length === 0 ? hit : undefined);
+    if (head) {
+      // A heading at the top of the container (its first words), or just before it.
+      for (let a = parentOf(head), up = 0; a && up < 4; a = parentOf(a), up++) {
+        if (isType(a)) {
+          const firstText = [...a.querySelectorAll('*')].find(
+            (e) => norm(e.textContent) && !e.children.length,
+          );
+          if (firstText && contains(head, firstText)) return [a, `a heading at its top, ${up + 1} up`];
+          break;
+        }
+      }
+      let next: Element | null = head;
+      for (let up = 0; next && up < 3; up++) {
+        const sib = next.nextElementSibling;
+        if (sib) {
+          if (isType(sib)) return [sib, 'a heading just before it'];
+          const inner = allOfType(sib)[0];
+          if (inner && !norm(sib.textContent).replace(norm(inner.textContent), '').trim())
+            return [inner, 'a heading just before it'];
+          break;
+        }
+        next = next.parentElement;
+      }
+    }
+    return [undefined, ''];
+  };
+
+  // ---- named by its look (G109) ----
+  const fingerprint = (svg: Element): string => {
+    const parts = [...svg.querySelectorAll('path, circle, rect, line, polyline, polygon, ellipse')].map(
+      (p) => {
+        const t = p.tagName.toLowerCase();
+        const v =
+          t === 'path'
+            ? p.getAttribute('d')
+            : ['cx', 'cy', 'r', 'x', 'y', 'width', 'height', 'x1', 'y1', 'x2', 'y2', 'points', 'rx', 'ry']
+                .map((a) => p.getAttribute(a) ?? '')
+                .join(',');
+        return `${t}:${(v ?? '')
+          .replace(/\s+/g, ' ')
+          .replace(/(\d+\.\d{2})\d+/g, '$1')
+          .trim()}`;
+      },
+    );
+    let h = 2166136261;
+    const s = parts.join('|');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(16).padStart(8, '0');
+  };
+  const iconNames = (el: Element): { v: string; kind: string }[] => {
+    const out: { v: string; kind: string }[] = [];
+    const take = (e: Element) => {
+      for (const a of [
+        'aria-label',
+        'title',
+        'data-icon',
+        'data-testid',
+        'name',
+        'id',
+        'icon',
+        'svgicon',
+        'fonticon',
+      ])
+        if (e.getAttribute(a)) out.push({ v: e.getAttribute(a)!, kind: a });
+      for (const c of (e.getAttribute('class') ?? '').split(/\s+/).filter(Boolean))
+        out.push({ v: c, kind: 'class' });
+      const use = e.getAttribute('href') ?? e.getAttribute('xlink:href');
+      if (e.tagName.toLowerCase() === 'use' && use) out.push({ v: use, kind: 'use' });
+      if (e.tagName.toLowerCase() === 'img' && e.getAttribute('src'))
+        out.push({ v: e.getAttribute('src')!, kind: 'src' });
+      if (e.tagName.toLowerCase() === 'title' && norm(e.textContent))
+        out.push({ v: norm(e.textContent), kind: 'svg title' });
+      // Icon fonts by ligature (Material: <span class="material-icons">more_vert</span>).
+      if (
+        /material|icon|symbol/i.test(e.getAttribute('class') ?? '') &&
+        !e.children.length &&
+        norm(e.textContent)
+      )
+        out.push({ v: norm(e.textContent), kind: 'ligature' });
+    };
+    take(el);
+    for (const e of el.querySelectorAll('*')) take(e);
+    return out;
+  };
+  const lookOf = (el: Element): string | undefined => {
+    const L = q.look!;
+    const own = norm(el.textContent);
+    if (own && L.glyphs.includes(own)) return `glyph "${own}"`;
+    if (
+      [...el.querySelectorAll('*')].some((e) => L.glyphs.includes(norm(e.textContent)) && !e.children.length)
+    )
+      return 'glyph inside';
+    for (const { v, kind } of iconNames(el)) {
+      const c = clean(v, kind);
+      const words = c
+        .split(' ')
+        .filter(
+          (w) =>
+            ![
+              'icon',
+              'icons',
+              'ico',
+              'svg',
+              'btn',
+              'button',
+              'material',
+              'symbols',
+              'outlined',
+              'rounded',
+              'sharp',
+              'fa',
+              'fas',
+              'far',
+              'bi',
+              'mdi',
+              'pi',
+              'ti',
+              'tabler',
+              'lucide',
+              'ph',
+              'utility',
+              'glyphicon',
+              'ms',
+            ].includes(w),
+        )
+        .join(' ');
+      if (words && L.names.includes(words))
+        return `${kind === 'aria-label' || kind === 'title' ? 'hidden name' : 'icon name'} "${v}" (${kind}, cleaned to "${words}")`;
+    }
+    if (L.fingerprints?.length)
+      for (const svg of el.matches('svg') ? [el] : [...el.querySelectorAll('svg')]) {
+        const f = fingerprint(svg);
+        if (L.fingerprints.includes(f)) return `path fingerprint ${f}`;
+      }
+    return undefined;
+  };
+  const pictureOf = (el: Element): string | undefined => {
+    const L = q.look!;
+    if (!env.raster || !L.refs?.length) return undefined;
+    const svg = el.matches('svg') ? el : el.querySelector('svg');
+    if (!svg) return undefined;
+    const mine = env.raster(svg);
+    if (!mine) return undefined;
+    let best = 0;
+    for (const [lib, markup] of L.refs) {
+      const ref = env.raster(markup);
+      if (!ref) continue;
+      let inter = 0;
+      let uni = 0;
+      for (let i = 0; i < mine.length; i++) {
+        const a = mine[i] > 0;
+        const b = ref[i] > 0;
+        if (a && b) inter++;
+        if (a || b) uni++;
+      }
+      const iou = uni ? inter / uni : 0;
+      if (iou > best) best = iou;
+      if (iou >= 0.62) return `picture like ${lib}'s (${Math.round(iou * 100)}% overlap)`;
+    }
+    return undefined;
+  };
+
+  // ---- the routes ----
+  let found: Element[] = [];
+  const why: string[] = [];
+  const push = (el: Element | undefined, how: string) => {
+    if (!el || found.includes(el)) return;
+    found.push(el);
+    route.push(`${idOf(el)}: ${how}`);
+  };
+  const has = (r: string) => q.routes.includes(r);
+  if (q.words !== undefined && !q.columnOnly) {
+    const hits = hitsFor();
+    route.push(`words "${q.words}": ${hits.length} hit${hits.length === 1 ? '' : 's'}`);
+    for (const { el: h, how: by } of hits) {
+      if (q.human && by === 'text' && !env.shown(h)) continue;
+      const tag = by === 'text' || by === 'whole text' ? '' : ` (by ${by})`;
+      if (has('on it')) {
+        const on = typed(h);
+        if (on) {
+          push(on, `on it${tag}`);
+          continue;
+        }
+      }
+      if (has('linked name')) {
+        const [c, how] = linkedName(h);
+        if (c) {
+          push(c, `linked name: ${how}`);
+          continue;
+        }
+      }
+      if (has('linked')) {
+        const [c, how] = linked(h);
+        if (c) {
+          push(c, `linked: ${how}`);
+          continue;
+        }
+      }
+      if (has('row label')) {
+        const row = h.closest(ROWSEL);
+        if (row && isType(row)) {
+          const cell = h.closest('td, th, [role=cell], [role=gridcell], [role=rowheader]');
+          const k = cell ? cellsOf(row).indexOf(cell) : -1;
+          const lc = k >= 0 ? labelColumn(row) : -1;
+          if (k >= 0 && k === lc && norm(cell!.textContent) === norm(h.textContent)) {
+            push(row, `row label (column ${k + 1} names its rows)`);
+            continue;
+          }
+          if (row.getAttribute('aria-label') && same(row.getAttribute('aria-label'))) {
+            push(row, 'row label (aria-label)');
+            continue;
+          }
+        }
+      }
+      if (has('column band') && (q.columnOnly || !!q.row || isHeaderish(h))) {
+        const cells = underHeader(
+          h.closest('th, [role=columnheader], td, [role=cell], [role=gridcell]') ?? h,
+        );
+        if (cells.length) {
+          for (const c of cells) push(c, `column band of "${q.words}"`);
+          continue;
+        }
+      }
+      if (has('shared box') || has('flat run')) {
+        if (has('value beside') && isHeaderish(h)) continue;
+        const [c, how] = climb(h, has('value beside') ? 3 : 6, has('flat run'));
+        if (c) {
+          push(c, how);
+          continue;
+        }
+      }
+      if (has('value beside') && !isHeaderish(h)) {
+        const [c, how] = valueBeside(h);
+        if (c) push(c, how);
+      }
+    }
+    if (has('attributes') && (!q.human || q.hiddenNames)) {
+      for (const r of roots)
+        for (const el of allOfType(r)) {
+          if (found.includes(el)) continue;
+          for (const a of [
+            'title',
+            'name',
+            'id',
+            'data-testid',
+            'aria-label',
+            'href',
+            'src',
+            ...(q.attrs ?? []),
+          ])
+            if (el.getAttribute(a) && cleanSame(el.getAttribute(a)!, a)) {
+              push(
+                el,
+                `attribute ${a}="${el.getAttribute(a)}" cleaned to "${clean(el.getAttribute(a)!, a)}"`,
+              );
+              break;
+            }
+        }
+    }
+  }
+  if (q.columnOnly || q.column) {
+    const words = q.columnOnly ? q.words : undefined;
+    const colRe = q.column ? new RegExp(q.column[0], q.column[1]) : re;
+    if (colRe) {
+      const heads: Element[] = [];
+      for (const r of roots)
+        for (const e of r.querySelectorAll(
+          'th, [role=columnheader], td, [role=cell], [role=gridcell], div, span, mat-header-cell',
+        ))
+          if (
+            colRe.test(norm(e.textContent)) &&
+            ![...e.children].some((c) => colRe.test(norm(c.textContent))) &&
+            (e.matches('th, [role=columnheader]') || isHeaderish(e))
+          )
+            heads.push(e);
+      const under = heads.flatMap((h) => underHeader(h));
+      if (q.columnOnly) {
+        route.push(`column "${words}": ${heads.length} header${heads.length === 1 ? '' : 's'}`);
+        for (const c of under) push(c, `column band of "${words}"`);
+      } else {
+        const keep = new Set(under);
+        found = found.filter((e) => keep.has(e));
+        route.push(`in the column: ${found.length} left`);
+      }
+    }
+  }
+  if (q.look && q.words === undefined) {
+    const all = roots.flatMap((r) => allOfType(r));
+    for (const el of all) {
+      const how = lookOf(el);
+      if (how) push(el, `look: ${how}`);
+    }
+    if (!found.length && q.routes.includes('picture'))
+      for (const el of all) {
+        const how = pictureOf(el);
+        if (how) push(el, `look: ${how}`);
+      }
+  }
+  if (q.row) {
+    // Rows with no row markup (div grids): the row is the horizontal band of its label's words.
+    const rre = new RegExp(q.row[0], q.row[1]);
+    let label: Element | undefined;
+    for (const r of roots) {
+      if (label) break;
+      const doc = (r as Document).body ? (r as Document) : (r as ShadowRoot).ownerDocument;
+      const w = doc.createTreeWalker((r as Document).body ?? r, 4);
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        const p = (n as Text).parentElement;
+        if (p && rre.test(norm((n as Text).data)) && env.shown(p)) {
+          label = p;
+          break;
+        }
+      }
+    }
+    const rb = label ? B(label) : undefined;
+    found = rb
+      ? found.filter((e) => {
+          const b = B(e);
+          return !!b && Math.abs(cy(b) - cy(rb)) < rb.height / 2 + 2;
+        })
+      : [];
+    route.push(rb ? `row band of "${norm(label!.textContent)}": ${found.length} left` : 'no row label');
+  }
+  if (q.wordless) found = found.filter((e) => !norm(e.textContent));
+  // ---- human checks on what is left ----
+  if (q.human) {
+    const hidden = found.filter((e) => !env.shown(e));
+    if (hidden.length) {
+      found = found.filter((e) => env.shown(e));
+      route.push(`not shown: ${hidden.length}`);
+      why.push(`${hidden.length} not shown`);
+    }
+    const behind = found.filter((e) => !reachable(e));
+    if (behind.length) {
+      found = found.filter(reachable);
+      route.push(`behind the open dialog: ${behind.length}`);
+      why.push(`${behind.length} behind the open dialog`);
+    }
+  }
+  // Page order.
+  found.sort((a, b) => {
+    if (a === b) return 0;
+    const p = a.compareDocumentPosition(b);
+    return p & 4 ? -1 : p & 2 ? 1 : 0;
+  });
+  if (!found.length) {
+    const vg = roots
+      .flatMap((r) => [...r.querySelectorAll('[aria-rowcount]')])
+      .find((g) => Number(g.getAttribute('aria-rowcount')) > g.querySelectorAll('[role=row]').length);
+    const nd = vg
+      ? `not drawn: the grid has ${vg.getAttribute('aria-rowcount')} rows, ${vg.querySelectorAll('[role=row]').length} drawn`
+      : undefined;
+    return { found, route, why: nd ?? (why.length ? why.join('; ') : 'no match') };
+  }
+  return { found, route };
+}
+
+/**
+ * The severity an element shows (batch 5, G108; one rule for markers, banners, toasts and icons),
+ * strongest clue first: explicit states (aria-invalid), the words of its class, id and data-
+ * attributes, the name of an icon inside it, a leading word in its text; role alert and status as
+ * the weakest clues. Colour is never used alone (themes differ), so the default does not read it.
+ */
+export function severityOf(el: Element): 'error' | 'warning' | 'info' | 'success' | undefined {
+  const WORDS: [RegExp, 'error' | 'warning' | 'info' | 'success'][] = [
+    [/(^|[^a-z])(error|danger|invalid|critical|fail(ed|ure)?|negative)([^a-z]|$)/, 'error'],
+    [/(^|[^a-z])(warning|warn|caution|attention)([^a-z]|$)/, 'warning'],
+    [/(^|[^a-z])(success|ok|done|positive|confirm(ed|ation)?)([^a-z]|$)/, 'success'],
+    [/(^|[^a-z])(info|information|notice|neutral|help)([^a-z]|$)/, 'info'],
+  ];
+  const words = (v: string | null) =>
+    (v ?? '')
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/[-_.]+/g, ' ')
+      .toLowerCase();
+  const by = (v: string) => {
+    for (const [re, sev] of WORDS) if (re.test(v)) return sev;
+    return undefined;
+  };
+  if (el.getAttribute('aria-invalid') === 'true') return 'error';
+  const attrs = [
+    el.getAttribute('class'),
+    el.getAttribute('id'),
+    ...[...el.attributes].filter((a) => a.name.startsWith('data-')).map((a) => `${a.name} ${a.value}`),
+  ]
+    .map(words)
+    .join(' ');
+  const fromAttrs = by(attrs);
+  if (fromAttrs) return fromAttrs;
+  for (const i of el.querySelectorAll('svg, i, img, [class*="icon" i], [class*="material" i]')) {
+    const n = words(
+      [
+        i.getAttribute('aria-label'),
+        i.getAttribute('title'),
+        i.getAttribute('class'),
+        i.getAttribute('data-icon'),
+        i.children.length ? '' : i.textContent,
+      ]
+        .filter(Boolean)
+        .join(' '),
+    );
+    const s = by(
+      n
+        .replace(/report problem|exclamation triangle|triangle exclamation|alert triangle/, 'warning')
+        .replace(/check circle|circle check|task alt/, 'success')
+        .replace(/circle exclamation|exclamation circle|alert circle|error outline/, 'error'),
+    );
+    if (s) return s;
+  }
+  const lead = /^\s*(error|warning|caution|info|information|note|success|done)\b\s*[:!-]/i.exec(
+    el.textContent ?? '',
+  );
+  if (lead) {
+    const w = lead[1].toLowerCase();
+    return w === 'error'
+      ? 'error'
+      : w === 'warning' || w === 'caution'
+        ? 'warning'
+        : w === 'success' || w === 'done'
+          ? 'success'
+          : 'info';
+  }
+  const role = el.getAttribute('role');
+  if (role === 'alert' || role === 'alertdialog') return 'error';
+  if (role === 'status') return 'info';
+  return undefined;
+}
+
+/** A hash of an SVG's normalised shapes: the same icon wherever it is reused (G109). */
+export function svgFingerprint(svg: Element): string {
+  const norm = (s: string | null) =>
+    (s ?? '')
+      .replace(/\s+/g, ' ')
+      .replace(/(\d+\.\d{2})\d+/g, '$1')
+      .trim();
+  const parts = [...svg.querySelectorAll('path, circle, rect, line, polyline, polygon, ellipse')].map((p) => {
+    const t = p.tagName.toLowerCase();
+    const v =
+      t === 'path'
+        ? p.getAttribute('d')
+        : ['cx', 'cy', 'r', 'x', 'y', 'width', 'height', 'x1', 'y1', 'x2', 'y2', 'points', 'rx', 'ry']
+            .map((a) => p.getAttribute(a) ?? '')
+            .join(',');
+    return `${t}:${norm(v)}`;
+  });
+  let h = 2166136261;
+  const s = parts.join('|');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+/**
+ * Attribute values cleaned into words (G111): split at camelCase humps, -, _, ., / and digits;
+ * leading platform prefixes and noise words dropped; href and src by their last path part.
+ */
+export function cleanAttributeName(
+  v: string,
+  kind: string,
+  lists: { prefixes: string[]; noise: string[] },
+): string {
+  let s = v;
+  if (kind === 'href' || kind === 'src' || kind === 'use') {
+    // A fragment link or a sprite symbol: the fragment; otherwise the last path part, without
+    // its extension, query or hash.
+    const hash = s.indexOf('#');
+    if (hash >= 0 && (kind === 'use' || hash === 0)) s = s.slice(hash + 1);
+    else s = (s.split(/[?#]/)[0].split('/').filter(Boolean).pop() ?? '').replace(/\.[a-z0-9]{1,5}$/i, '');
+  }
+  const words = s
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .replace(/[-_./:\d]+/g, ' ')
+    .toLowerCase()
+    .split(' ')
+    .filter(Boolean);
+  while (words.length > 1 && lists.prefixes.includes(words[0])) words.shift();
+  return words.filter((w) => !lists.noise.includes(w)).join(' ');
+}
+
+/** The default lists for attribute-name cleaning (settings `names.prefixes` and `names.noise`). */
+export const NAME_PREFIXES = ['px', 'py', 'pz'];
+export const NAME_NOISE = ['btn', 'icon', 'ico', 'img', 'lbl', 'txt', 'div', 'container', 'wrapper'];
+
+// ---------- building a query (Node side) ----------
+
+/** A CSS selector holding every element that can have one of these roles (a superset). */
+export function typeSelector(roles: string[], css?: string): string {
+  if (!roles.length) return css ?? '*';
+  const parts = new Set<string>();
+  for (const r of roles) {
+    parts.add(`[role="${r}"]`);
+    for (const [tag, role] of Object.entries(TAG_ROLES)) if (role === r) parts.add(tag);
+    for (const [type, role] of Object.entries(INPUT_ROLES))
+      if (role === r) parts.add(`input[type="${type}" i]`);
+    if (r === 'textbox') parts.add('input:not([type])').add('[contenteditable="true"]');
+    if (r === 'link') parts.add('a[href]').add('area[href]');
+    if (r === 'combobox' || r === 'listbox') parts.add('select');
+    if (r === 'img') parts.add('img').add('svg');
+    if (r === 'region') parts.add('section');
+    if (r === 'banner') parts.add('header');
+    if (r === 'contentinfo') parts.add('footer');
+    if (r === 'rowheader') parts.add('th');
+    if (r === 'cell' || r === 'gridcell') parts.add('td');
+  }
+  if (css) parts.add(css);
+  return [...parts].join(', ');
+}
+
+export interface WordsOptions {
+  human: boolean;
+  /** Attribute-name cleaning lists (settings names.prefixes and names.noise). */
+  clean?: { prefixes: string[]; noise: string[] };
+  /** The column a context names ("in the "Price" Column"). */
+  column?: Description;
+  /** A row named where rows have no markup ("in the "Di" Row" on a div grid): its band. */
+  row?: Description;
+  /** Reference pictures for the picture match (on by default). */
+  pictures?: boolean;
+  /** The type's query as the page engine's tree (query-defined types). */
+  typeTree?: unknown;
+  /** More attributes holding names (platform packs). */
+  attrs?: string[];
+}
+
+/**
+ * The words-first query for a description and its resolved type, or undefined when the type has
+ * no routes for it (a type defined by text alone, a description without words or look).
+ */
+export function wordsQueryFor(d: Description, cat: Category, o: WordsOptions): WordsQuery | undefined {
+  const routes = cat.routes;
+  if (!routes?.length) return undefined;
+  if (d.text === undefined && !cat.look && !o.column) return undefined;
+  const mode = d.mode ?? 'normal';
+  const how = d.match === 'starts' ? 'starts' : d.match === 'ends' ? 'ends' : d.exact ? 'is' : 'contains';
+  const re =
+    d.text === undefined
+      ? undefined
+      : d.match === 'regex'
+        ? new RegExp(`^(?:${d.text})$`, mode === 'ignore-case' ? 'i' : '')
+        : namePattern(d.text, mode, how);
+  const look = cat.look ? ICON_MEANINGS[cat.look] : undefined;
+  const rowRe =
+    o.row?.text !== undefined
+      ? namePattern(o.row.text, o.row.mode ?? 'normal', o.row.exact ? 'is' : 'contains')
+      : undefined;
+  const colRe =
+    o.column?.text !== undefined
+      ? namePattern(o.column.text, o.column.mode ?? 'normal', o.column.exact ? 'is' : 'contains')
+      : undefined;
+  return {
+    ...(d.text !== undefined ? { words: d.text } : {}),
+    ...(re ? { re: [re.source, re.flags] as [string, string] } : {}),
+    routes: [...routes],
+    sel: typeSelector(cat.roles, cat.css),
+    roles: cat.roles,
+    ...(cat.css ? { css: cat.css } : {}),
+    ...(cat.wordless ? { wordless: true } : {}),
+    ...(cat.columnOnly ? { columnOnly: true } : {}),
+    ...(colRe ? { column: [colRe.source, colRe.flags] as [string, string] } : {}),
+    ...(rowRe ? { row: [rowRe.source, rowRe.flags] as [string, string] } : {}),
+    human: o.human,
+    ...(cat.hiddenNames ? { hiddenNames: true } : {}),
+    ...(look && cat.look
+      ? {
+          look: {
+            glyphs: look.glyphs,
+            names: look.names,
+            ...(o.pictures !== false && ICON_REFS[cat.look] ? { refs: ICON_REFS[cat.look] } : {}),
+            ...(cat.fingerprints ? { fingerprints: cat.fingerprints } : {}),
+          },
+        }
+      : {}),
+    clean: o.clean ?? { prefixes: NAME_PREFIXES, noise: NAME_NOISE },
+    ...(o.typeTree ? { typeTree: o.typeTree } : {}),
+    ...(o.attrs?.length ? { attrs: o.attrs } : {}),
+    ...(d.every || d.plural ? { every: true } : {}),
+  };
+}

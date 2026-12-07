@@ -111,6 +111,18 @@ export interface Settings {
   /** How much a step picture covers (batch 4, G101): the page, the browser window, or every screen. */
   pictureReach: 'page' | 'window' | 'screen';
   /**
+   * Names inside attributes (batch 5, G111): the platform prefixes dropped from the front of a name
+   * (px, py, pz, and a project's own) and the noise words dropped anywhere (btn, icon, ...), when
+   * an id, name, title, href or src names an element; and whether the picture match against the
+   * reference icons runs as the last resort for buttons named by their look (G109, on).
+   */
+  names: { prefixes: string[]; noise: string[]; iconPictures: boolean };
+  /**
+   * Platform packs (batch 5, G112): switched on by what the page shows (auto), or pinned on or off
+   * by name: { pega: 'on', salesforce: 'off' }.
+   */
+  platformPacks: Record<string, 'auto' | 'on' | 'off'>;
+  /**
    * Settings blocks of the project's own (Dan, 2026-12-06 20:50, batch 4, G99): one map per block,
    * by its key, inherited field by field like every setting. Definitions live as plain data in
    * pb_settings/blocks/<key>.yaml; secrets never live here (they come from the environment).
@@ -346,9 +358,18 @@ export type HooksPatch = Partial<Record<HookMoment, Record<string, HookItem | 'o
 export type SettingsPatch = Partial<
   Omit<
     Settings,
-    'focus' | 'hooks' | 'reveal' | 'visibility' | 'intrusiveness' | 'network' | 'desktopLease' | 'bench'
+    | 'focus'
+    | 'hooks'
+    | 'reveal'
+    | 'visibility'
+    | 'intrusiveness'
+    | 'network'
+    | 'desktopLease'
+    | 'bench'
+    | 'names'
   >
 > & {
+  names?: Partial<Settings['names']>;
   desktopLease?: Partial<DesktopLeaseSetting>;
   bench?: Partial<{ after: number; timeoutsAcross: number }> | 'off';
   intrusiveness?: Partial<Intrusiveness>;
@@ -385,6 +406,12 @@ export const SETTINGS_DEFAULTS: Settings = {
   failureDiagnosis: 'on',
   completeCopy: 'failure',
   pictureReach: 'page',
+  names: {
+    prefixes: ['px', 'py', 'pz'],
+    noise: ['btn', 'icon', 'ico', 'img', 'lbl', 'txt', 'div', 'container', 'wrapper'],
+    iconPictures: true,
+  },
+  platformPacks: {},
   services: {},
   health: {
     network: { check: 'network', at: ['launch'], onFail: 'warn' },
@@ -457,6 +484,10 @@ export const SETTINGS_HELP: Record<string, string> = {
     "Failure diagnosis: when a test fails, explain it from the complete offline copy of the page (every frame and shadow root, typed values, no scripts) and the composite at that moment, with each element's level and why, kept in its diagnosis: on (default, 3 s budget), off, or { budgetMs, cut } (cut: containers with more children are copied as plain markup). Chromium pages; built from outside, so the page cannot see it. Formerly failureCopy (still read, with a note).",
   pictureReach:
     "How much each step picture covers: page (default; what the page shows, works headless), window (the whole browser window, with anything native over it such as a file picker), or screen (every monitor: notifications, other windows, the taskbar). Window and screen are taken from outside with the platform's own helper; a headless run has no desktop and falls back to the page, saying so once.",
+  names:
+    'Names inside attributes (id, name, title, href, src): { prefixes: [px, py, pz] (platform prefixes dropped from the front; add your own, such as cx), noise: [btn, icon, ico, img, lbl, txt, div, container, wrapper] (words dropped anywhere), iconPictures: true (buttons named by their look are matched against reference icon pictures as the last resort) }. The run log says when a name came from an attribute and what it was cleaned to.',
+  platformPacks:
+    'Platform packs (Pega, Salesforce, Angular Material, MUI, Ant Design, SAP, ServiceNow, Oracle JET, Dynamics, Workday, AG Grid, Kendo, DevExpress, Bootstrap): switched on by markers the page shows (auto, the default), or pinned by name: { pega: on, bootstrap: off }. The run log says which packs a page switched on.',
   services:
     "Settings blocks of the project's own (pb_settings/blocks/<key>.yaml: fields with a type, help, default and whether they are secret): { <key>: { <field>: value } }, inherited field by field. Secret fields are never written here: they come from the environment variable the definition names, and are masked. Code reads them with serviceSettings('<key>').",
   completeCopy:
@@ -844,6 +875,31 @@ function check(p: unknown, where: string): SettingsPatch {
     }
     if (k === 'health') checkHealth(v, where);
     if (k === 'services') checkServicesHook?.(v, where);
+    if (k === 'names') {
+      const ok =
+        v !== null &&
+        typeof v === 'object' &&
+        !Array.isArray(v) &&
+        Object.entries(v as object).every(([j, x]) =>
+          j === 'iconPictures'
+            ? typeof x === 'boolean'
+            : ['prefixes', 'noise'].includes(j) && Array.isArray(x) && x.every((w) => typeof w === 'string'),
+        );
+      if (!ok)
+        throw new PbError(
+          'E_INPUT',
+          `setting "names" in ${where} is { prefixes: [words], noise: [words], iconPictures: true | false }`,
+        );
+    }
+    if (k === 'platformPacks') {
+      if (
+        v === null ||
+        typeof v !== 'object' ||
+        Array.isArray(v) ||
+        !Object.values(v as object).every((x) => ['auto', 'on', 'off'].includes(x as string))
+      )
+        throw new PbError('E_INPUT', `setting "platformPacks" in ${where} is { <pack>: auto | on | off }`);
+    }
     if (k === 'pictureReach' && !['page', 'window', 'screen'].includes(v as string))
       throw new PbError('E_INPUT', `setting "pictureReach" in ${where} is page, window or screen`);
     if (k === 'completeCopy' && !['failure', 'steps', 'never'].includes(v as string))
@@ -1039,6 +1095,8 @@ function merge(into: Settings, p: SettingsPatch | undefined): Settings {
     desktopLease,
     bench,
     services,
+    names,
+    platformPacks,
     ...rest
   } = p;
   if (rest.failureCopy !== undefined) {
@@ -1063,6 +1121,9 @@ function merge(into: Settings, p: SettingsPatch | undefined): Settings {
     signals: mergeNamed(into.signals ?? {}, signals),
     signalScan: { ...(into.signalScan ?? {}), ...(signalScan ?? {}) },
     visual: { ...(into.visual ?? {}), ...(visual ?? {}) },
+    // Name lists and packs: a block changes the parts it names and keeps the rest.
+    names: { ...(into.names ?? SETTINGS_DEFAULTS.names), ...(names ?? {}) } as Settings['names'],
+    platformPacks: { ...(into.platformPacks ?? {}), ...(platformPacks ?? {}) },
     // The ReportPortal block: off, or its parts on top of the inherited ones.
     reportPortal:
       reportPortal === undefined

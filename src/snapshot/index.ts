@@ -119,3 +119,18 @@ export {
 } from './structure.ts';
 export { parseMarkup } from './snapshot.ts';
 export { type StyleFingerprint, styleCloseness, styleFingerprint } from './style.ts';
+export { ICON_LICENSES, ICON_REFS } from './iconrefs.ts';
+export {
+  cleanAttributeName,
+  NAME_NOISE,
+  NAME_PREFIXES,
+  severityOf,
+  svgFingerprint,
+  typeSelector,
+  type WordsEnv,
+  wordsFirst,
+  type WordsOptions,
+  type WordsQuery,
+  wordsQueryFor,
+  type WordsResult,
+} from './wordsfirst.ts';

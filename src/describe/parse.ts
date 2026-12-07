@@ -8,7 +8,17 @@ import { type MatchMode, quotesOf } from './match.ts';
 import { PbError } from '../registry/index.ts';
 import { categoryWord, getCategory } from './categories.ts';
 
-export type Relation = 'in' | 'near' | 'after' | 'before' | 'above' | 'below' | 'left of' | 'right of';
+export type Relation =
+  | 'in'
+  | 'near'
+  | 'after'
+  | 'before'
+  | 'above'
+  | 'below'
+  | 'left of'
+  | 'right of'
+  /** "the Section containing the "Total" Text" (batch 5, item 14): the element holds a match. */
+  | 'contains';
 
 export interface Description {
   /** Category as written (for example "Button"); undefined means any element. */
@@ -71,9 +81,27 @@ export const STATES: string[] = [
   'focused',
   'editable',
   'readonly',
+  // The predicate words (batch 5, item 19): visible and displayed (shown), invisible (present but
+  // not shown). As filters they keep those of the set.
+  'visible',
+  'displayed',
+  'invisible',
   // Added 2026-12-05 (states, Dan 22:16, locked): src/describe/states.ts.
   ...NEW_STATE_NAMES,
 ];
+
+/** The filter a "not" turns a state into (item 19: "not displayed" keeps the hidden ones). */
+const OPPOSITE: Record<string, string> = {
+  displayed: 'invisible',
+  visible: 'invisible',
+  invisible: 'visible',
+  checked: 'unchecked',
+  unchecked: 'checked',
+  enabled: 'disabled',
+  disabled: 'enabled',
+  expanded: 'collapsed',
+  collapsed: 'expanded',
+};
 
 const ORDINAL_WORDS: Record<string, number> = {
   first: 1,
@@ -152,6 +180,16 @@ function relationAt(
   if (w === 'next' && w2 === 'to') return { rel: 'near', next: i + 2 };
   if (w === 'next') return undefined;
   if (w === 'between') return { rel: 'after', next: i + 1, between: true };
+  // "containing the "Total" Text" / "that contains a Button": a relation when an element follows
+  // (an article, a quantity or an ordinal); "containing "Sav"" stays the text filter.
+  const lead = (k: number) => {
+    const n = tokens[k];
+    return !!n && !n.quoted && /^(the|a|an|any|every|all|no)$/i.test(n.text);
+  };
+  if ((w === 'containing' || w === 'contains' || w === 'contain') && lead(i + 1))
+    return { rel: 'contains', next: i + 1 };
+  if ((w === 'that' || w === 'which') && /^(contains?|containing)$/.test(w2 ?? '') && lead(i + 2))
+    return { rel: 'contains', next: i + 2 };
   const rel = REL_WORDS[w];
   return rel ? { rel, next: i + 1 } : undefined;
 }
@@ -221,10 +259,35 @@ function parseHead(tokens: Token[], src: string): Description {
       d.states.push(w);
       continue;
     }
+    // "with the text "Ann"": the element's text is exactly that (batch 5, item 14).
+    if (
+      w === 'with' &&
+      tokens[i + 1]?.text.toLowerCase() === 'the' &&
+      !tokens[i + 1].quoted &&
+      tokens[i + 2]?.text.toLowerCase() === 'text' &&
+      tokens[i + 3]?.quoted
+    ) {
+      i += 2;
+      d.spelling = { ...d.spelling, textWord: 'with the text' };
+      continue;
+    }
     if (w === 'containing' || w === 'with') {
       d.exact = false;
       if (tokens[i + 1] && !tokens[i + 1].quoted && tokens[i + 1].text.toLowerCase() === 'text') i++;
       continue;
+    }
+    // "that are not displayed", "which is visible" (batch 5, item 19): states as filters after the
+    // type. "not displayed" and "not visible" keep the hidden ones of the set.
+    if ((w === 'that' || w === 'which') && /^(is|are)$/i.test(tokens[i + 1]?.text ?? '')) {
+      let k = i + 2;
+      const neg = tokens[k]?.text.toLowerCase() === 'not';
+      if (neg) k++;
+      const st = tokens[k]?.text.toLowerCase();
+      if (st && !tokens[k].quoted && STATES.includes(st)) {
+        d.states.push(neg ? (OPPOSITE[st] ?? `not ${st}`) : st);
+        i = k;
+        continue;
+      }
     }
     if (w === 'named' || w === 'labeled' || w === 'labelled' || w === 'called') continue;
     words.push(t.text);
@@ -349,8 +412,10 @@ export function formatDescription(d: Description): string {
   parts.push(...d.states);
   if (d.parentLevel) parts.push(d.parentLevel === 2 ? 'grandparent' : 'parent');
   if (d.caseSensitive) parts.push('exactly');
-  if (d.text !== undefined && d.exact) parts.push(quote(d.text, d.mode));
+  const withText = d.spelling?.textWord === 'with the text' && d.text !== undefined && d.exact;
+  if (d.text !== undefined && d.exact && !withText) parts.push(quote(d.text, d.mode));
   if (d.category) parts.push(typeWord(d));
+  if (withText) parts.push('with the text', quote(d.text!, d.mode));
   if (d.group !== undefined) parts.push(['group', 'parent group', 'grandparent group'][d.group]);
   if (d.text !== undefined && !d.exact) {
     const word =
@@ -368,6 +433,7 @@ export function formatDescription(d: Description): string {
     const next = d.context[k + 1];
     if (c.between && next?.rel === 'before')
       parts.push('between', formatDescription(c.target), 'and', formatDescription(next.target));
+    else if (c.rel === 'contains') parts.push('containing', formatDescription(c.target));
     else if (!(k && d.context[k - 1].between && c.rel === 'before'))
       parts.push(c.rel, formatDescription(c.target));
   });

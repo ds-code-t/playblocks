@@ -1,5 +1,66 @@
-// Element categories: how a person names a kind of element, mapped to roles or a query.
+// Element types: how a person names a kind of element, mapped to roles, a query, and the routes by
+// which quoted words reach it (batch 5: G106 to G108; Dan, voice, 2026-12-07 01:12 to 02:00, locked).
+//
+// A type is a definition block as data: a node set in (the step's context), a node set out, so
+// types nest (a query may name other types). It has:
+// - what it is: roles, a CSS selector, a query, or variants (below), whose matches join in page order;
+// - its names: its own, aliases, a declared plural (nothing guessed from a typed word);
+// - its routes: how quoted words reach it, words first (on it, linked, shared box, flat run, column
+//   band, row label, value beside, linked name, attributes, glyph, icon name, picture);
+// - a routing slot per comparison word (the words in front, contains, starts with, ends with,
+//   matches): a query with $words in it; an empty slot uses the built-in meaning;
+// - its settings: state looks, the hidden-name rule, the mouse path, where it looks.
+// A type built on another places the built-in reference (CS 36, principle 20): a variant
+// `{ usual: 'checkbox' }` is "do the usual", carrying every setting of the referenced definition;
+// a variant with `when` (or `unless`) is a conditional: use it only when that query holds on the
+// page. The `extends`, `also` and `only` keywords are gone (CS 36); `migrateCategory` rewrites them.
+import { readFileSync } from 'node:fs';
 import { PbError } from '../registry/index.ts';
+import { CATALOG } from './catalog.ts';
+
+/** The routes quoted words can take to an element of a type (words first; batch 5, item 14). */
+export const ROUTES = [
+  'on it',
+  'linked',
+  'shared box',
+  'flat run',
+  'column band',
+  'row label',
+  'value beside',
+  'linked name',
+  'attributes',
+  'glyph',
+  'icon name',
+  'picture',
+] as const;
+export type Route = (typeof ROUTES)[number];
+
+/** The comparison words a type can route itself (item 18's first form). */
+export const WORD_SLOTS = ['is', 'contains', 'starts', 'ends', 'matches'] as const;
+export type WordSlot = (typeof WORD_SLOTS)[number];
+
+/** One way a type matches: a reference to a built-in definition, or a query of its own. */
+export interface Variant {
+  /** A name for the branch ("depending on" picks verbs by it). Default: the reference or "own". */
+  name?: string;
+  /** "Do the usual": the built-in definition of this type, with every setting it carries. */
+  usual?: string;
+  /** The PlayBlocks version the reference was made against (pinned when set). */
+  version?: string;
+  /** Or a query of its own. */
+  query?: string;
+  /** Use this variant only when this query matches something here (a conditional). */
+  when?: string;
+  /** Use this variant only when this query matches nothing here (the "else" of a conditional). */
+  unless?: string;
+  /** Keep only what also matches this query (AND). */
+  keep?: string;
+  /**
+   * Verbs this variant does its own way ("depending on" the matched variant, item 10): verb to a
+   * step sentence or a flow key ("run <key>"); "usual" hands back to the default.
+   */
+  verbs?: Record<string, string>;
+}
 
 export interface Category {
   /** ARIA roles that match. Empty means any role. */
@@ -13,23 +74,18 @@ export interface Category {
    * Set either query or roles/css, not both; roles and css are shorthand for a simple query.
    */
   query?: string;
+  /** Variants joined in page order: references to built-ins and queries of its own (CS 36). */
+  variants?: Variant[];
   /**
    * Where to look (Dan, 2026-12-03, locked): here only (the current frame or context), or anywhere
    * on the page (start here, work outwards to the top document, then every other frame and shadow
    * root; the step returns to where it was afterwards).
    */
   where?: 'here' | 'anywhere';
-  /**
-   * Element types (Dan, voice, 2026-12-04 16:01 to 16:07, locked for this build): other names for
-   * the same type (Text box for Textbox), its declared plural (Checkboxes; nothing is guessed from a
-   * typed word), and a close relative it builds on: `extends` a type, `also` matching another query
-   * (OR) and `only` keeping what matches a query (AND), so one definition serves several names.
-   */
+  /** Other names for the same type (Text box for Textbox). */
   aliases?: string[];
+  /** Its declared plural (Checkboxes; nothing is guessed from a typed word). */
   plural?: string;
-  extends?: string;
-  also?: string;
-  only?: string;
   /**
    * How this type shows a state, when not the standard way (Dan, 2026-12-05 22:16, locked): a CSS
    * selector per state name, e.g. { required: '.is-required', invalid: '.has-error' }.
@@ -37,7 +93,8 @@ export interface Category {
   states?: Record<string, string>;
   /**
    * Names a person cannot see (an icon button's aria-label) count in human mode for this type
-   * (Dan, 2026-12-06 01:22: only when a profile says so). Off by default.
+   * (Dan, 2026-12-06 01:22: only when a profile says so). Off by default; on for the look-named
+   * buttons and icons of the catalog (batch 5), and the run log says what named them.
    */
   hiddenNames?: boolean;
   /**
@@ -45,6 +102,42 @@ export interface Category {
    * locked): a menu item goes horizontally first, so a submenu stays open on the way.
    */
   mousePath?: 'straight' | 'horizontal' | 'vertical';
+  /** How quoted words reach it, in order (words first). Unset: the built-in's, else "on it". */
+  routes?: Route[];
+  /** A routing block per comparison word: a query in which $words stands for the quoted words. */
+  words?: Partial<Record<WordSlot, string>>;
+  /** Named by its look: an icon meaning (`ICON_MEANINGS`: menu, more, close, ...). */
+  look?: string;
+  /** Path fingerprints (svgFingerprint) that mean this type in an app (a profile sets them). */
+  fingerprints?: string[];
+  /** The severity it stands for (Error, Warning, Info, Success; banners and icons). */
+  severity?: 'error' | 'warning' | 'info' | 'success';
+  /** Elements with no words of their own (an icon button). */
+  wordless?: boolean;
+  /** Named only through a column header (Column: the value cells under it). */
+  columnOnly?: boolean;
+  /** A copy's short history (principle 20): copied from which definition, which version, when. */
+  copied?: { from: string; version: string; at: string };
+  /** A platform pack or profile it came from (logged when it decides a find). */
+  pack?: string;
+  /** Old keywords, refused since CS 36: see migrateCategory. */
+  extends?: string;
+  also?: string;
+  only?: string;
+}
+
+let version: string | undefined;
+/** The installed PlayBlocks version, stamped on references (principle 20). */
+export function catalogVersion(): string {
+  if (process.env.PLAYBLOCKS_VERSION_OVERRIDE) return process.env.PLAYBLOCKS_VERSION_OVERRIDE;
+  if (version) return version;
+  try {
+    version = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
+      .version as string;
+  } catch {
+    version = '0.0.0';
+  }
+  return version;
 }
 
 /** The plural PlayBlocks suggests for a name (box -> boxes, entry -> entries, button -> buttons). */
@@ -67,87 +160,22 @@ export function categoryQuery(cat: Category): string | undefined {
   return undefined;
 }
 
-const builtins: Record<string, Category> = {
-  button: { roles: ['button'] },
-  link: { roles: ['link'] },
-  // A number field (spinbutton) is a text box to a person, too.
-  textbox: { roles: ['textbox', 'searchbox', 'spinbutton'], aliases: ['text box'], plural: 'textboxes' },
-  spinbutton: { roles: ['spinbutton'], aliases: ['number field'] },
-  field: { roles: ['textbox', 'searchbox', 'combobox', 'spinbutton'] },
-  input: { roles: ['textbox', 'searchbox', 'spinbutton', 'checkbox', 'radio', 'combobox', 'slider'] },
-  searchbox: { roles: ['searchbox'] },
-  checkbox: { roles: ['checkbox'] },
-  radio: { roles: ['radio'], aliases: ['radio button'] },
-  switch: { roles: ['switch'] },
-  dropdown: { roles: ['combobox', 'listbox'], aliases: ['select'] },
-  combobox: { roles: ['combobox'] },
-  listbox: { roles: ['listbox'] },
-  option: { roles: ['option'] },
-  heading: { roles: ['heading'] },
-  table: { roles: ['table', 'grid'] },
-  grid: { roles: ['grid', 'table'] },
-  row: { roles: ['row'] },
-  cell: { roles: ['cell', 'gridcell', 'columnheader', 'rowheader'] },
-  'column header': { roles: ['columnheader'] },
-  tab: { roles: ['tab'] },
-  tabpanel: { roles: ['tabpanel'] },
-  menu: { roles: ['menu', 'menubar'] },
-  'menu item': {
-    roles: ['menuitem', 'menuitemcheckbox', 'menuitemradio'],
-    aliases: ['menuitem'],
-    mousePath: 'horizontal',
-  },
-  dialog: { roles: ['dialog', 'alertdialog'], where: 'anywhere', aliases: ['modal'] },
-  alert: { roles: ['alert', 'alertdialog'], where: 'anywhere' },
-  popup: { roles: ['dialog', 'alertdialog', 'menu', 'listbox', 'tooltip'], where: 'anywhere' },
-  image: { roles: ['img'], aliases: ['icon'] },
-  list: { roles: ['list'] },
-  item: { roles: ['listitem', 'option', 'menuitem', 'treeitem'] },
-  'list item': { roles: ['listitem'] },
-  tree: { roles: ['tree'] },
-  'tree item': { roles: ['treeitem'] },
-  form: { roles: ['form'] },
-  region: {
-    roles: ['region', 'main', 'navigation', 'banner', 'contentinfo', 'complementary', 'form', 'search'],
-  },
-  section: {
-    roles: [
-      'region',
-      'main',
-      'navigation',
-      'banner',
-      'contentinfo',
-      'complementary',
-      'form',
-      'search',
-      'group',
-    ],
-  },
-  navigation: { roles: ['navigation'] },
-  slider: { roles: ['slider'] },
-  progressbar: { roles: ['progressbar'] },
-  window: { roles: ['window', 'dialog'] },
-  pane: { roles: ['group', 'region'] },
-  group: { roles: ['group'] },
-  label: { roles: [], css: 'label' },
-  text: { roles: [], textOnly: true },
-  textarea: { roles: [], css: 'textarea, [role="textbox"][aria-multiline="true"]' },
-  // A close relative (2026-12-04): a Toggle is found the way a Checkbox is, and also as a switch or a
-  // pressed button.
-  toggle: { roles: [], extends: 'checkbox', also: 'role=switch OR css=[aria-pressed]' },
-  frame: { roles: [], css: 'iframe, frame', aliases: ['iframe'] },
-  // Loading's defaults (Dan, 2026-12-03, locked): anything marked busy, progress bars, elements
-  // flagged as loading, and class names such as spinner and loading. Looked for anywhere.
-  loading: {
-    roles: [],
-    query:
-      'css=[aria-busy="true"] OR role=progressbar OR css=[data-loading="true"] OR css=.spinner OR css=.loading',
-    where: 'anywhere',
-  },
-  element: { roles: [] },
-};
+const builtins: Record<string, Category> = CATALOG;
+
+/**
+ * Older built-in definitions kept so a reference pinned to a version always resolves (principle 20).
+ * Only this version is shipped so far.
+ */
+const shipped = new Map<string, Record<string, Category>>();
 
 const custom = new Map<string, Category>();
+/**
+ * Types from the platform packs switched on for the page in focus (G112): between the project's
+ * own definitions (which win) and the built-ins.
+ */
+const packTypes = new Map<string, Category>();
+/** Built-in types a project removed (batch 5: the catalog is removable and resettable). */
+const removed = new Set<string>();
 
 function key(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -171,60 +199,162 @@ function names(): Map<string, { own: string; plural: boolean }> {
     for (const x of n.singular) m.set(x, { own, plural: false });
     for (const x of n.plural) if (!n.singular.includes(x)) m.set(x, { own, plural: true });
   };
-  for (const [k, c] of Object.entries(builtins)) add(k, c);
+  for (const [k, c] of Object.entries(builtins)) if (!removed.has(k)) add(k, c);
+  for (const [k, c] of packTypes) if (!removed.has(k)) add(k, c);
   for (const [k, c] of custom) add(k, c);
   index = m;
   return m;
 }
 
 /**
+ * The definition block form of the old keywords (CS 36): `extends X` becomes the reference
+ * `{ usual: X }`, `also Q` a second variant, `only Q` a keep on every variant.
+ */
+export function migrateCategory(def: Partial<Category>): Partial<Category> {
+  if (!def.extends && !def.also && !def.only) return def;
+  const { extends: base, also, only, ...rest } = def;
+  const own = categoryQuery({
+    roles: rest.roles ?? [],
+    ...(rest.css ? { css: rest.css } : {}),
+    ...(rest.query ? { query: rest.query } : {}),
+  });
+  const variants: Variant[] = [
+    ...(base ? [{ usual: key(base), version: catalogVersion() }] : []),
+    ...(own && !base ? [{ query: own }] : []),
+    ...(also ? [{ query: also }] : []),
+  ].map((v) => (only ? { ...v, keep: only } : v));
+  return {
+    ...rest,
+    roles: [],
+    css: undefined,
+    query: undefined,
+    variants: variants.length ? variants : [{ query: only ?? '' }],
+  };
+}
+
+const MIGRATE_FIX =
+  'write a reference instead: variants: [{ usual: Checkbox }, { query: "role=switch" }], and keep: "<query>" on a variant for "only"';
+
+/**
  * Register or override a category, for example registerCategory('Card', { roles: [], css: '.card' }).
- * With aliases, a declared plural, or extends / also / only (2026-12-04).
+ * With aliases, a declared plural, routes, word slots, and variants (references and queries).
  */
 export function registerCategory(name: string, cat: Omit<Category, 'roles'> & { roles?: string[] }): void {
+  if (cat.extends !== undefined || cat.also !== undefined || cat.only !== undefined)
+    throw new PbError(
+      'E_INPUT',
+      `category "${name}": extends, also and only are gone (CS 36); a type built on another places the built-in reference`,
+      { fix: `${MIGRATE_FIX}; here: ${JSON.stringify(migrateCategory({ ...cat, roles: cat.roles ?? [] }))}` },
+    );
   if (cat.query && ((cat.roles?.length ?? 0) > 0 || cat.css))
     throw new PbError('E_INPUT', `category "${name}" sets both query and roles/css; set one or the other`);
-  if (cat.extends && !builtins[key(cat.extends)] && !custom.has(key(cat.extends)))
-    throw new PbError('E_INPUT', `category "${name}" extends "${cat.extends}", which is no element type`);
+  for (const v of cat.variants ?? []) {
+    if (!v.usual && !v.query)
+      throw new PbError('E_INPUT', `category "${name}": each variant is a reference (usual) or a query`);
+    if (v.usual && !builtins[key(v.usual)] && !custom.has(key(v.usual)) && !builtinOf(v.usual))
+      throw new PbError('E_INPUT', `category "${name}" refers to "${v.usual}", which is no element type`);
+  }
+  for (const r of cat.routes ?? [])
+    if (!(ROUTES as readonly string[]).includes(r))
+      throw new PbError('E_INPUT', `category "${name}": unknown route "${r}"`, { candidates: [...ROUTES] });
+  for (const w of Object.keys(cat.words ?? {}))
+    if (!(WORD_SLOTS as readonly string[]).includes(w))
+      throw new PbError('E_INPUT', `category "${name}": unknown comparison word "${w}"`, {
+        candidates: [...WORD_SLOTS],
+      });
   custom.set(key(name), {
     ...cat,
     roles: cat.roles ?? [],
     ...(cat.plural ? { plural: key(cat.plural) } : {}),
   });
+  removed.delete(key(name));
   index = undefined;
 }
 
-/** A type with what it builds on folded in: the base's query, then also (OR) and only (AND). */
-function resolved(c: Category, seen = new Set<Category>()): Category {
-  if (!c.extends && !c.also && !c.only) return c;
-  if (seen.has(c)) throw new PbError('E_INPUT', 'element types extend each other in a loop');
+/** A built-in by any of its names (aliases included), never a project's. */
+function builtinOf(name: string, at?: string): Category | undefined {
+  const k = key(name);
+  const from = at && at !== catalogVersion() ? shipped.get(at) : undefined;
+  const table = from ?? builtins;
+  if (table[k]) return table[k];
+  for (const [own, c] of Object.entries(table)) if (namesOf(own, c).singular.includes(k)) return table[own];
+  return undefined;
+}
+
+/** Whether a conditional variant applies: a callback that runs a query here (page or snapshot). */
+export type Holds = (query: string) => boolean;
+
+/** The variants that apply (conditionals checked with holds; without it, every variant counts). */
+export function activeVariants(c: Category, holds?: Holds): Variant[] {
+  return (c.variants ?? []).filter((v) => {
+    if (!holds) return true;
+    if (v.when && !holds(v.when)) return false;
+    if (v.unless && holds(v.unless)) return false;
+    return true;
+  });
+}
+
+/**
+ * A type with its references folded in: one query (variants in page order, each with its keep),
+ * and the settings of the first reference unless the type sets its own (CS 36: a reference carries
+ * every setting: state looks, the hidden-name rule, the mouse path, routes, word slots).
+ */
+function resolved(c: Category, holds?: Holds, seen = new Set<Category>()): Category {
+  if (!c.variants?.length) return c;
+  if (seen.has(c)) throw new PbError('E_INPUT', 'element types refer to each other in a loop');
   seen.add(c);
-  const base = c.extends ? (custom.get(key(c.extends)) ?? builtins[key(c.extends)]) : undefined;
-  const from = base ? resolved(base, seen) : c;
-  let q = categoryQuery({ ...from, also: undefined, only: undefined, extends: undefined } as Category);
-  if (c.also) q = q ? `(${q}) OR (${c.also})` : c.also;
-  if (c.only) q = q ? `(${q}) AND (${c.only})` : c.only;
+  const parts: string[] = [];
+  const own = categoryQuery({ ...c, variants: undefined });
+  if (own) parts.push(own);
+  let base: Category | undefined;
+  for (const v of activeVariants(c, holds)) {
+    let q: string | undefined;
+    if (v.usual) {
+      const b = builtinOf(v.usual, v.version);
+      if (!b) throw new PbError('E_INPUT', `the reference "${v.usual}" is no built-in element type`);
+      const r = resolved(b, holds, seen);
+      base ??= r;
+      q = categoryQuery(r);
+    } else q = v.query;
+    if (!q) continue;
+    parts.push(v.keep ? `(${q}) AND (${v.keep})` : q);
+  }
+  const query = parts.length > 1 ? parts.map((p) => `(${p})`).join(' OR ') : parts[0];
+  const from: Partial<Category> = base ?? {};
   return {
     roles: [],
-    ...(q ? { query: q } : {}),
+    ...(query ? { query } : {}),
+    variants: c.variants,
     where: c.where ?? from.where,
     ...(c.aliases ? { aliases: c.aliases } : {}),
     ...(c.plural ? { plural: c.plural } : {}),
-    // A type that builds on another keeps its states, hidden-name rule and mouse path unless it sets its own.
     ...(from.states || c.states ? { states: { ...from.states, ...c.states } } : {}),
     ...((c.hiddenNames ?? from.hiddenNames) !== undefined
       ? { hiddenNames: c.hiddenNames ?? from.hiddenNames }
       : {}),
     ...((c.mousePath ?? from.mousePath) ? { mousePath: c.mousePath ?? from.mousePath } : {}),
+    ...((c.routes ?? from.routes) ? { routes: c.routes ?? from.routes } : {}),
+    ...(from.words || c.words ? { words: { ...from.words, ...c.words } } : {}),
+    ...((c.look ?? from.look) ? { look: c.look ?? from.look } : {}),
+    ...((c.severity ?? from.severity) ? { severity: c.severity ?? from.severity } : {}),
+    ...(c.fingerprints ? { fingerprints: c.fingerprints } : {}),
+    ...(c.pack ? { pack: c.pack } : {}),
   };
 }
 
 /** Look up a category by any name it answers to: its own, an alias, or a declared plural. */
-export function getCategory(name: string): Category | undefined {
+export function getCategory(name: string, holds?: Holds): Category | undefined {
   const hit = names().get(key(name));
   if (!hit) return undefined;
-  const c = custom.get(hit.own) ?? builtins[hit.own];
-  return c ? resolved(c) : undefined;
+  const c = custom.get(hit.own) ?? packTypes.get(hit.own) ?? builtins[hit.own];
+  return c ? resolved(c, holds) : undefined;
+}
+
+/** The variant of a type that an element matched first ("depending on", item 10): by name. */
+export function variantNames(name: string): string[] {
+  const hit = names().get(key(name));
+  const c = hit ? (custom.get(hit.own) ?? builtins[hit.own]) : undefined;
+  return (c?.variants ?? []).map((v, i) => v.name ?? v.usual ?? `variant ${i + 1}`);
 }
 
 /** Whether a typed type name is a plural ("Buttons"), and the singular and plural it stands for. */
@@ -244,7 +374,8 @@ export function categoryWord(
 
 /** A built-in category as PlayBlocks ships it (for "reset to defaults"). */
 export function builtinCategory(name: string): Category | undefined {
-  return builtins[key(name)] ?? builtins[names().get(key(name))?.own ?? ''];
+  const b = builtins[key(name)] ?? builtins[names().get(key(name))?.own ?? ''] ?? builtinOf(name);
+  return b ? resolved(b) : undefined;
 }
 
 /** Whether the project defines this type itself (its own definition replaces built-in rules). */
@@ -252,10 +383,41 @@ export function hasProjectCategory(name: string): boolean {
   return custom.has(key(name)) || custom.has(names().get(key(name))?.own ?? '');
 }
 
-/** Forget a project's own definition, so the built-in one (if any) is back. */
+/** Forget a project's own definition, so the built-in one (if any) is back (reset). */
 export function unregisterCategory(name: string): void {
   custom.delete(key(name));
+  removed.delete(key(name));
   index = undefined;
+}
+
+/**
+ * The platform packs' types in force (G112): each pack's definitions, built on the catalog by
+ * reference; a later pack wins over an earlier one for the same type. Replaces the set before.
+ */
+export function setPackTypes(packs: { pack: string; types: Record<string, Partial<Category>> }[]): void {
+  packTypes.clear();
+  for (const { pack, types } of packs)
+    for (const [name, def] of Object.entries(types)) packTypes.set(key(name), { roles: [], ...def, pack });
+  index = undefined;
+}
+
+/** The packs whose types are in force now. */
+export function packsInForce(): string[] {
+  return [...new Set([...packTypes.values()].map((c) => c.pack!))].sort();
+}
+
+/** Remove a built-in type from this project (the catalog is removable, batch 5). */
+export function removeCategory(name: string): void {
+  const k = names().get(key(name))?.own ?? key(name);
+  if (!builtins[k] && !custom.has(k)) throw new PbError('E_INPUT', `no element type "${name}"`);
+  custom.delete(k);
+  if (builtins[k]) removed.add(k);
+  index = undefined;
+}
+
+/** The built-in types the project removed. */
+export function removedCategories(): string[] {
+  return [...removed].sort();
 }
 
 /** Every category with where it comes from: built-in, or the project's (overriding a built-in or new). */
@@ -264,18 +426,59 @@ export function categoryList(): {
   query?: string;
   where: 'here' | 'anywhere';
   source: 'built-in' | 'project';
+  aliases?: string[];
+  plural: string;
+  routes?: Route[];
 }[] {
   return categoryNames().map((n) => {
     const c = getCategory(n)!;
+    const raw = custom.get(n) ?? builtins[n];
     return {
       name: n,
       query: categoryQuery(c),
       where: c.where ?? 'here',
       source: custom.has(n) ? 'project' : 'built-in',
+      ...(raw?.aliases?.length ? { aliases: raw.aliases } : {}),
+      plural: namesOf(n, raw ?? c).plural[0],
+      ...(c.routes ? { routes: c.routes } : {}),
     };
   });
 }
 
 export function categoryNames(): string[] {
-  return [...new Set([...Object.keys(builtins), ...custom.keys()])].sort();
+  return [...new Set([...Object.keys(builtins).filter((k) => !removed.has(k)), ...custom.keys()])].sort();
+}
+
+/**
+ * The definition block of a type as listed data (item 18): what it is, its names, routes, word
+ * slots, variants and settings, and whether it is the built-in, the project's copy or its own.
+ */
+export function typeDefinition(name: string): Record<string, unknown> | undefined {
+  const hit = names().get(key(name));
+  if (!hit) return undefined;
+  const raw = custom.get(hit.own) ?? builtins[hit.own];
+  if (!raw) return undefined;
+  const r = resolved(raw);
+  const n = namesOf(hit.own, raw);
+  return {
+    name: hit.own,
+    source: custom.has(hit.own) ? (builtins[hit.own] ? 'project copy' : 'project') : 'built-in',
+    version: catalogVersion(),
+    names: n.singular,
+    plurals: n.plural,
+    query: categoryQuery(r),
+    routes: r.routes ?? ['on it'],
+    words: Object.fromEntries(WORD_SLOTS.map((w) => [w, r.words?.[w] ?? 'built-in'])),
+    ...(raw.variants ? { variants: raw.variants } : {}),
+    settings: {
+      where: r.where ?? 'here',
+      hiddenNames: !!r.hiddenNames,
+      mousePath: r.mousePath ?? 'straight',
+      ...(r.states ? { states: r.states } : {}),
+    },
+    ...(r.look ? { look: r.look } : {}),
+    ...(r.severity ? { severity: r.severity } : {}),
+    ...(raw.copied ? { copied: raw.copied } : {}),
+    ...(raw.pack ? { pack: raw.pack } : {}),
+  };
 }

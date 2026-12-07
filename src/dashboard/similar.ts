@@ -62,7 +62,7 @@ export const similarOp = defineOp({
     tok: { type: 'number', default: 600 },
   },
   async run(i: { ref: string; step?: number; index?: string; max: number; tok: number }, ctx) {
-    let file = i.index ? resolve(ctx.cwd, i.index) : join(ctx.cwd, '.playblocks', 'dashboard', 'index.db');
+    const file = i.index ? resolve(ctx.cwd, i.index) : join(ctx.cwd, '.playblocks', 'dashboard', 'index.db');
     if (!i.index) await updateIndex(resultsDir(ctx.cwd), file);
     if (!existsSync(file)) throw new PbError('E_NOT_FOUND', `no dashboard index at ${file}`);
     const { DatabaseSync } = await import('node:sqlite');

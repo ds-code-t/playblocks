@@ -52,8 +52,10 @@ import {
   enclosingBlocks,
 } from '../data/index.ts';
 import {
+  activeVariants,
   type Category,
   categoryList,
+  type Holds,
   hasProjectCategory,
   type Description,
   formatDescription,
@@ -81,6 +83,14 @@ import {
   query,
   type SNode,
   type RevealAction,
+  INPUT_ROLES as SNAP_INPUT_ROLES,
+  NAME_NOISE,
+  NAME_PREFIXES,
+  roleOf as snapRoleOf,
+  TAG_ROLES as SNAP_TAG_ROLES,
+  type WordsQuery,
+  wordsFirst,
+  wordsQueryFor,
 } from '../snapshot/index.ts';
 import { PbError } from '../registry/index.ts';
 import {
@@ -99,7 +109,8 @@ import {
   maskText,
   takeHoles,
 } from '../template/index.ts';
-import { compileQuery, hasPicture, locatePicture, registerEngine } from './pagequery.ts';
+import { compileQuery, hasPicture, locatePicture, pageTreeOf, registerEngine } from './pagequery.ts';
+import { ensurePacks, packAttrs, packPrefixes } from './packs.ts';
 import {
   currentSettings,
   runSettings,
@@ -367,6 +378,88 @@ const CONTAINER_ROLES = new Set([
 
 const isFrame = (d: Description) => !!d.category && /^i?frames?$/i.test(d.category.trim());
 
+/** Conditional variants of the type being found, settled on the page for this find (CS 36). */
+let holdsNow: Holds | undefined;
+/** A row with no row markup, given as context: the words-first locator keeps its band. */
+let rowBandNow: Description | undefined;
+
+/** The comparison word a description uses (the slots a type can route). */
+function wordSlotOf(d: Description): 'is' | 'contains' | 'starts' | 'ends' | 'matches' {
+  return d.match === 'starts'
+    ? 'starts'
+    : d.match === 'ends'
+      ? 'ends'
+      : d.match === 'regex'
+        ? 'matches'
+        : d.exact
+          ? 'is'
+          : 'contains';
+}
+
+/** The query a type stands for, apart from its words. */
+function categoryQueryOf(c: Category): string | undefined {
+  if (c.query) return c.query;
+  if (c.css) return `css=${c.css}`;
+  if (c.roles.length) return c.roles.map((r) => `role=${r}`).join(' OR ');
+  return undefined;
+}
+
+/** Attribute-name cleaning lists and the picture match switch (setting names; batch 5, G109/G111). */
+function nameLists(): { prefixes: string[]; noise: string[]; iconPictures: boolean } {
+  try {
+    const n = currentSettings().names;
+    return {
+      prefixes: [...new Set([...(n?.prefixes ?? NAME_PREFIXES), ...packPrefixes()])],
+      noise: n?.noise ?? NAME_NOISE,
+      iconPictures: n?.iconPictures ?? true,
+    };
+  } catch {
+    return { prefixes: NAME_PREFIXES, noise: NAME_NOISE, iconPictures: true };
+  }
+}
+
+/**
+ * How the words-first locator reached an element (batch 5: every answer logs its route), read in
+ * the page with the same function the engine runs. Only for the deep log.
+ */
+const routeFn = new Function(
+  'el',
+  'q',
+  `const INPUT_ROLES = ${JSON.stringify(SNAP_INPUT_ROLES)};
+const TAG_ROLES = ${JSON.stringify(SNAP_TAG_ROLES)};
+${snapRoleOf.toString()}
+const wordsFirst = ${wordsFirst.toString()};
+const doc = el.ownerDocument;
+const roots = [doc];
+for (let i = 0; i < roots.length; i++) for (const e of roots[i].querySelectorAll('*')) if (e.shadowRoot) roots.push(e.shadowRoot);
+const env = {
+  roots,
+  box: (e) => { const r = e.getBoundingClientRect(); return r.width || r.height ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height } : undefined; },
+  shown: (e) => { try { return e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }); } catch { return true; } },
+  roleOf,
+  style: (e) => { const cs = getComputedStyle(e); return [cs.fontWeight, cs.fontStyle, cs.backgroundColor, cs.color].join('|'); },
+};
+const r = wordsFirst(q, env);
+if (!r.found.includes(el)) return [];
+const t = (el.textContent || '').replace(/[\\s\\u00a0]+/g, ' ').trim().slice(0, 24);
+const id = el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (t ? ' "' + t + '"' : '');
+return [r.route[0], ...r.route.filter((l) => l.startsWith(id + ':'))].filter(Boolean);`,
+) as (el: Element, q: WordsQuery) => string[];
+
+async function wordsRoute(loc: Locator, t: Description, mode: StepMode): Promise<string | undefined> {
+  if (t.text === undefined || !t.category) return undefined;
+  const cat = getCategory(t.category);
+  const q = cat
+    ? wordsQueryFor(t, cat, { human: mode === 'human', clean: nameLists(), pictures: false })
+    : undefined;
+  if (!q) return undefined;
+  const lines = await loc
+    .first()
+    .evaluate(routeFn, q)
+    .catch(() => [] as string[]);
+  return lines.length ? lines.join('; ') : undefined;
+}
+
 function candidates(root: Root, d: Description, mode: StepMode): Locator {
   if (d.selector) {
     const loc = compileQuery(root as Page, `@${d.selector}`, (r, dd) => candidates(r, dd, mode));
@@ -376,14 +469,35 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
     const all = root.locator('iframe, frame');
     if (d.text === undefined) return all;
     const v = String(resolve(d.text)).replace(/"/g, '\\"');
-    return root.locator(
+    const byAttr = root.locator(
       `iframe[title="${v}" i], iframe[name="${v}" i], frame[title="${v}" i], frame[name="${v}" i]`,
     );
+    // Also by its tab or a heading (linked names) and its id or name cleaned into words (batch 5,
+    // G110 and G111): a frame's names are hidden names by nature, so human mode allows them.
+    const cat = getCategory(d.category!);
+    const wq = cat
+      ? wordsQueryFor(d, { ...cat, hiddenNames: true }, { human: mode === 'human', clean: nameLists() })
+      : undefined;
+    return wq
+      ? byAttr.or(root.locator(`pb=${JSON.stringify({ op: 'operand', o: { k: 'words', q: wq } })}`))
+      : byAttr;
   }
   if (!d.category && d.text === undefined && d.where)
     return compileQuery(root as Page, d.where, (r, dd) => candidates(r, dd, mode)).locator(NOT_OVERLAY);
-  const cat = d.category ? getCategory(d.category) : undefined;
+  const cat = d.category ? getCategory(d.category, holdsNow) : undefined;
   if (d.category && !cat) throw new PbError('E_INPUT', `unknown element category "${d.category}"`);
+  // A type's own meaning for the comparison word (batch 5, G106): a routing block, a query with
+  // $words standing for the quoted words; an empty slot keeps the built-in meaning.
+  const slot = d.text !== undefined && cat?.words ? cat.words[wordSlotOf(d)] : undefined;
+  if (slot) {
+    const words = String(resolve(d.text!)).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    const own = categoryQueryOf(cat!);
+    const q = slot.replace(/\$words/g, words);
+    let l = compileQuery(root, own ? `(${own}) AND (${q})` : q, (r, dd) => candidates(r, dd, mode));
+    if (d.where) l = l.and(compileQuery(root as Page, d.where, (r, dd) => candidates(r, dd, mode)));
+    return l.locator(NOT_OVERLAY);
+  }
+  const hiddenToo = mode === 'full' || d.states.includes('invisible');
   const name = d.text !== undefined ? nameMatcher(d.text, d.exact, d) : undefined;
   const st: Record<string, boolean> = {};
   for (const s of d.states) {
@@ -416,7 +530,7 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
     // matches: the browser-side name reads each element's labels, which Chromium finds by walking
     // the whole document per element (20 s for 20,000 buttons; Grok's Casita retest, 2026-12-06).
     const fast = largeDocument && name && d.match !== 'regex';
-    const opts = { ...(name && !fast ? { name } : {}), ...st, includeHidden: mode === 'full' };
+    const opts = { ...(name && !fast ? { name } : {}), ...st, includeHidden: hiddenToo };
     const all = cat.roles.map((r) => {
       const l = root.getByRole(r as Parameters<Page['getByRole']>[0], opts);
       return fast && name
@@ -449,6 +563,7 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
     d.text !== undefined &&
     d.match !== 'regex' &&
     !cat?.hiddenNames &&
+    !d.states.includes('invisible') &&
     !isFrame(d) &&
     !(cat?.roles.length && cat.roles.every((r) => CONTAINER_ROLES.has(r)))
   ) {
@@ -467,9 +582,41 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
       if (byShown) loc = loc.or(byShown);
     }
   }
+  // Words first (batch 5, G105): the quoted words, then the type's routes (linked, shared box, flat
+  // run, column band, row label, value beside, linked name, attributes, look). Every element any
+  // source names joins one set, in page order, no ranking. A type named by its look alone, and a
+  // Column, are found by the route only.
+  if (cat && !isFrame(d)) {
+    // A type defined by a query (a reference with its own variants, Toggle) tells its elements in the
+    // page by that query; one the engine cannot run has no words route.
+    const typeTree = !cat.roles.length && !cat.css && cat.query ? pageTreeOf(cat.query) : undefined;
+    const wq =
+      !cat.roles.length && !cat.css && cat.query && !typeTree
+        ? undefined
+        : wordsQueryFor(d, cat, {
+            human: mode === 'human' && !d.states.includes('invisible'),
+            clean: nameLists(),
+            pictures: nameLists().iconPictures,
+            ...(rowBandNow ? { row: rowBandNow } : {}),
+            ...(typeTree ? { typeTree } : {}),
+            attrs: packAttrs(),
+          });
+    if (wq) {
+      const wl = root.locator(`pb=${JSON.stringify({ op: 'operand', o: { k: 'words', q: wq } })}`);
+      loc = (cat.look && d.text === undefined) || cat.columnOnly || rowBandNow ? wl : loc.or(wl);
+    }
+  }
+  if (cat?.wordless)
+    loc = loc.locator(`pb=${JSON.stringify({ op: 'operand', o: { k: 'wordless' }, self: true })}`);
   // Filters come from the same root, so they stay in the same frame.
   const page = { locator: (css: string) => root.locator(css) };
   for (const s of d.states) {
+    // Shown or not (batch 5, item 19): visible and displayed keep the shown ones; invisible keeps
+    // those present but not shown (stricter than Playwright's hidden, which also passes when missing).
+    if (s === 'visible' || s === 'displayed' || s === 'invisible') {
+      loc = loc.filter({ visible: s !== 'invisible' });
+      continue;
+    }
     // The element type's own way of showing the state first, then the standard one.
     const css =
       cat?.states?.[s] ??
@@ -503,7 +650,7 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
 }
 
 async function pick(loc: Locator, d: Description, page: Page, mode: StepMode): Promise<Locator> {
-  const rels = d.context.filter((c) => c.rel !== 'in');
+  const rels = d.context.filter((c) => c.rel !== 'in' && c.rel !== 'contains');
   if (!rels.length) {
     // No position: every match here; find() takes the first in reading order once every filter
     // (areas, exclusions) is applied.
@@ -597,11 +744,106 @@ export async function locate(
   mode: StepMode = 'human',
   start: Root = page,
 ): Promise<Locator> {
-  let root: Root = start;
+  const root: Root = start;
   if (d.group !== undefined)
     throw new PbError('E_INPUT', 'a group is never found by itself: say what is in it', {
       fix: 'for example: every Row in the 2nd group',
     });
+  // "the first Cell with the text "Ann"" counts first, then filters (batch 5, item 14): the first
+  // Cell, if its text is Ann. "the first "Ann" Cell" filters first.
+  if (d.spelling?.textWord === 'with the text' && d.ordinal !== undefined && d.text !== undefined) {
+    const counted = await locate(
+      page,
+      { ...d, text: undefined, exact: true, spelling: undefined },
+      mode,
+      start,
+    );
+    const named = await locate(
+      page,
+      { ...d, ordinal: undefined, spelling: undefined, context: d.context.filter((c) => c.rel === 'in') },
+      mode,
+      start,
+    );
+    return counted.and(named);
+  }
+  // A column given as context ("in the "Price" Column"): the elements in that column's band.
+  const colCtx = d.context.find(
+    (x) => x.rel === 'in' && !!x.target.category && categoryWord(x.target.category)?.own === 'column',
+  );
+  if (colCtx) {
+    const rest = { ...d, context: d.context.filter((x) => x !== colCtx) };
+    const inner = await locate(page, { ...rest, ordinal: undefined, every: true }, mode, start);
+    const col = await locate(page, { ...colCtx.target, every: true }, mode, start);
+    const inCol = inner.and(col.or(col.locator('*')));
+    if (d.every || d.plural || d.quantity !== undefined || d.ordinal === undefined) return inCol;
+    return d.ordinal === -1 ? inCol.last() : inCol.nth(d.ordinal - 1);
+  }
+  // A row given as context on a grid with no row markup ("in the "Di" Row" on a div grid): when no
+  // Row element answers, the row is its label's horizontal band (the words-first row band).
+  const rowCtx = d.context.find(
+    (x) =>
+      x.rel === 'in' &&
+      !!x.target.category &&
+      categoryWord(x.target.category)?.own === 'row' &&
+      x.target.text !== undefined,
+  );
+  if (rowCtx && d.category && getCategory(d.category)?.routes?.length && !rowBandNow) {
+    // Only where no row markup holds the words at all: a marked-up row is named by its label
+    // cell (on a clue) or its whole text, never guessed (item 13).
+    const rows = await locate(
+      page,
+      { ...rowCtx.target, exact: false, match: undefined, every: true },
+      mode,
+      start,
+    ).catch(() => undefined);
+    if (rows && (await rows.count().catch(() => 0)) === 0) {
+      rowBandNow = rowCtx.target;
+      try {
+        return await locate(page, { ...d, context: d.context.filter((x) => x !== rowCtx) }, mode, start);
+      } finally {
+        rowBandNow = undefined;
+      }
+    }
+  }
+  // Conditional variants (CS 36): settle each "when" and "unless" query here, once per find.
+  const raw = d.category ? getCategory(d.category) : undefined;
+  const conds = [
+    ...new Set(
+      activeVariants(raw ?? { roles: [] }).flatMap((v) => [v.when, v.unless].filter((x): x is string => !!x)),
+    ),
+  ];
+  const prevHolds = holdsNow;
+  if (conds.length) {
+    const held = new Map<string, boolean>();
+    for (const q of conds)
+      held.set(
+        q,
+        (await compileQuery(start, q, (r, dd) => candidates(r, dd, mode))
+          .count()
+          .catch(() => 0)) > 0,
+      );
+    holdsNow = (q) => held.get(q) ?? false;
+    recordEvent({
+      type: 'deep',
+      kind: 'find',
+      msg: `${d.category}: ${[...held].map(([q, h]) => `${q} ${h ? 'holds' : 'does not hold'}`).join('; ')}`,
+    });
+  }
+  try {
+    return await locateIn(page, d, mode, start, root);
+  } finally {
+    holdsNow = prevHolds;
+  }
+}
+
+async function locateIn(
+  page: Page,
+  d: Description,
+  mode: StepMode,
+  start: Root,
+  root0: Root,
+): Promise<Locator> {
+  let root = root0;
   for (const c of d.context.filter((x) => x.rel === 'in' && x.target.group === undefined)) {
     const inner = (await locate(page, c.target, mode, root)).first();
     root = isFrame(c.target) ? inner.contentFrame() : inner;
@@ -612,7 +854,11 @@ export async function locate(
   largeDocument = await isLargeDocument(page);
   let base: Locator;
   try {
-    base = candidates(root, { ...d, context: d.context.filter((x) => x !== inGroup), item: undefined }, mode);
+    base = candidates(
+      root,
+      { ...d, context: d.context.filter((x) => x !== inGroup && x.rel !== 'contains'), item: undefined },
+      mode,
+    );
   } finally {
     largeDocument = false;
   }
@@ -621,11 +867,42 @@ export async function locate(
     const byLabel = await sectionsByLabel(root, d);
     if (byLabel) base = base.or(byLabel);
   }
+  // "containing the "Total" Text" (batch 5, item 14): the elements that hold a match. A position in
+  // the inner description counts inside each candidate first ("the Row containing the first Cell
+  // with the text "Ann"": rows whose first cell is Ann).
+  for (const c of d.context.filter((x) => x.rel === 'contains'))
+    base = await holding(page, base, c.target, mode, start);
   const loc = inGroup ? await inGroupOf(base, inGroup.target) : base;
   const picked = d.every || d.plural || d.quantity !== undefined ? loc : await pick(loc, d, page, mode);
   if (d.parentLevel) return parentOf(picked, d.parentLevel);
   return d.item ? itemOf(picked, base, d) : picked;
 }
+
+/** The candidates that hold a match of the inner description (the "contains" relation). */
+async function holding(
+  page: Page,
+  base: Locator,
+  inner: Description,
+  mode: StepMode,
+  start: Root,
+): Promise<Locator> {
+  const nothing = base.and(base.locator('xpath=self::*[false()]'));
+  if (inner.ordinal === undefined && !inner.context.length && inner.spelling?.textWord !== 'with the text') {
+    const relative = isFrameLocator(start) ? start : page;
+    return base.filter({ has: candidates(relative, { ...inner, every: false }, mode) });
+  }
+  const n = Math.min(await base.count().catch(() => 0), 500);
+  const keep: Locator[] = [];
+  for (let i = 0; i < n; i++) {
+    const cand = base.nth(i);
+    const hit = await locate(page, inner, mode, cand).catch(() => undefined);
+    if (hit && (await hit.count().catch(() => 0)) > 0) keep.push(cand);
+  }
+  return keep.length ? keep.reduce((a, b) => a.or(b)) : nothing;
+}
+
+const isFrameLocator = (r: Root): boolean =>
+  typeof (r as FrameLocator).frameLocator === 'function' && typeof (r as Locator).count !== 'function';
 
 /**
  * The parent (or grandparent) of a Section: the nearest container that takes in another Section's
@@ -767,6 +1044,73 @@ async function compositeReveal(first: Locator): Promise<void> {
  * A step that timed out on its element: add what the composite knows (hidden and why, covered by
  * what, transparent, the reveal it needs), so the failure says why and not only that time ran out.
  */
+/**
+ * Which filter emptied a set (item 19: "3 Links start with "A", none of them is displayed"): the
+ * description applied one filter at a time on the composite, counting after each.
+ */
+export function emptiedBy(snap: Snapshot, t: Description, mode: StepMode = 'human'): string | undefined {
+  if (!t.category && t.text === undefined) return undefined;
+  const count = (d: Description) => {
+    try {
+      return query(
+        snap,
+        formatDescription({ ...d, ordinal: undefined, every: true, plural: false, quantity: undefined }),
+        { mode },
+      ).length;
+    } catch {
+      return -1;
+    }
+  };
+  const base: Description = {
+    exact: true,
+    states: [],
+    context: [],
+    ...(t.category ? { category: t.category } : {}),
+  };
+  const steps: { what: string; d: Description }[] = [];
+  let d = base;
+  if (t.category) steps.push({ what: t.category, d });
+  if (t.text !== undefined) {
+    d = {
+      ...d,
+      text: t.text,
+      exact: t.exact,
+      ...(t.match ? { match: t.match } : {}),
+      ...(t.mode ? { mode: t.mode } : {}),
+    };
+    const how =
+      t.match === 'starts'
+        ? 'starting with'
+        : t.match === 'ends'
+          ? 'ending with'
+          : t.match === 'regex'
+            ? 'matching'
+            : t.exact
+              ? 'named'
+              : 'containing';
+    steps.push({ what: `${how} "${t.text}"`, d });
+  }
+  for (const st of t.states) {
+    d = { ...d, states: [...d.states, st] };
+    steps.push({ what: st, d });
+  }
+  for (const c of t.context) {
+    d = { ...d, context: [...d.context, c] };
+    steps.push({ what: `${c.rel} ${formatDescription(c.target)}`, d });
+  }
+  const parts: string[] = [];
+  for (const s of steps) {
+    const n = count(s.d);
+    if (n < 0) return undefined;
+    parts.push(`${s.what}: ${n}`);
+    if (n === 0) {
+      parts.push(`"${s.what}" emptied the set`);
+      break;
+    }
+  }
+  return parts.length > 1 ? parts.join('; ') : undefined;
+}
+
 async function explainTimeout(e: Error, a: StepAction, ctx: RunCtx): Promise<void> {
   if (!/Timeout \d+ms exceeded|timed out/i.test(e.message) || /The composite:/.test(e.message)) return;
   const t = a.target;
@@ -776,7 +1120,12 @@ async function explainTimeout(e: Error, a: StepAction, ctx: RunCtx): Promise<voi
     const { pageCapture } = await import('./capture.ts');
     const snap = new Snapshot((await pageCapture(page)).file);
     const hit = query(snap, writeTarget(t), { mode: 'full' })[0];
-    if (!hit) return;
+    if (!hit) {
+      // An empty set (item 19): name the filter that emptied it.
+      const line = emptiedBy(snap, t as Description, ctx.mode);
+      if (line) addToError(e, `The filters: ${line}`);
+      return;
+    }
     const n = snap.node(hit.ref);
     const { revealWords } = await import('./ondriver.ts');
     const cover = (n.reveal ?? []).find((r) => r.action === 'dismiss');
@@ -1212,6 +1561,8 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
     return t.ordinal === -1 ? loc.last() : loc.nth(t.ordinal - 1);
   }
   const root = ctx.root ?? ctx.page;
+  // Platform packs: the page's markers, once per address (G112).
+  await ensurePacks(ctx.page).catch(() => undefined);
   const here = withoutExcluded(await locate(ctx.page, t, mode, root), ctx);
   const loc = await lookAnywhere(t, ctx, mode, here);
   // One resolution counts the matches and, for a single element, holds it in the page's isolated
@@ -1225,12 +1576,43 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
     .count()
     .catch(() => -1);
   const findMs = Math.round(performance.now() - t0);
-  deepEntry('find', `${n} match${n === 1 ? '' : 'es'} for ${writeTarget(t)}`, { ms: findMs });
+  // Every answer says its route (batch 5, G105): on it, linked, shared box, flat run, column band...
+  const route = n > 0 && deepOn() ? await wordsRoute(loc, t, mode) : undefined;
+  deepEntry(
+    'find',
+    `${n} match${n === 1 ? '' : 'es'} for ${writeTarget(t)}${route ? ` (route: ${route})` : ''}`,
+    {
+      ms: findMs,
+    },
+  );
   if (n > 0 && typeof ctx.page?.context === 'function') noteFindTime(ctx.page, findMs);
   if (pinId && n > 0 && (findMs > PIN_AFTER_MS || isBigPage(ctx.page))) {
     noteFindsHeld(ctx.page, findMs);
     return (root as Page).locator(`pb=${JSON.stringify({ pin: pinId })}`);
   }
+  // Nothing here: the words first in same-origin frames too (batch 5, G105), when the step gave no
+  // context of its own. The step works in that frame for this element and says so.
+  if (
+    n === 0 &&
+    !t.selector &&
+    !t.where &&
+    t.text !== undefined &&
+    !t.context.length &&
+    !ctx.root &&
+    !looksAnywhere(t)
+  )
+    for (const f of typeof ctx.page?.frames === 'function' ? ctx.page.frames() : []) {
+      if (f === ctx.page.mainFrame()) continue;
+      const inFrame = await locate(ctx.page, t, mode, f as unknown as Root).catch(() => undefined);
+      if (inFrame && (await inFrame.count().catch(() => 0)) > 0) {
+        recordEvent({
+          type: 'log',
+          level: 'info',
+          msg: `found ${writeTarget(t)} in the frame ${f.name() || f.url()}`,
+        });
+        return isMany(t) || t.ordinal !== undefined ? inFrame : inFrame.first();
+      }
+    }
   // Nothing found the ordinary way: what sits in closed shadow roots, through DevTools (Chromium).
   if (!t.selector && !t.where && typeof ctx.page?.context === 'function' && n === 0) {
     const closed = await findInClosed(ctx.page, t, mode).catch(() => undefined);
@@ -1249,6 +1631,15 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
  * A deep log entry (setting logDepth: deep or trace): what finding, waiting, hooks and triggers
  * did. Nothing is written at normal depth; deep entries are kept only where keepDeep says.
  */
+/** Whether the deep log is on (logDepth deep or trace). */
+function deepOn(): boolean {
+  try {
+    return currentSettings().logDepth !== 'normal';
+  } catch {
+    return false;
+  }
+}
+
 export function deepEntry(kind: string, msg: string, d?: unknown): void {
   try {
     if (currentSettings().logDepth === 'normal') return;
@@ -1928,6 +2319,11 @@ async function checkState(
       return x.toBeVisible({ timeout });
     case 'hidden':
       return x.toBeHidden({ timeout });
+    case 'invisible': {
+      // Present but not shown (item 19): a missing element is not invisible, it is not present.
+      const holds = async () => (await loc.count()) > 0 && !(await loc.first().isVisible());
+      return (not ? e.poll(holds, { timeout }).not : e.poll(holds, { timeout })).toBe(true);
+    }
     case 'enabled':
       return x.toBeEnabled({ timeout });
     case 'disabled':
@@ -2123,7 +2519,8 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
       return;
     }
   }
-  const loc = await find(a.target!, ctx);
+  // "invisible" looks for what is present but not shown, so it looks in full (item 19).
+  const loc = await find(a.target!, ctx, a.expect === 'invisible' ? 'full' : ctx.mode);
   ctx.prev = loc;
   if (a.expect === 'marker') return checkMarker(e, loc, a, not, v, timeout);
   if (a.expect === 'attribute') {
@@ -3065,7 +3462,7 @@ async function onlyIfHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
   const cond: StepAction = {
     verb: 'assert',
     target: a.target,
-    expect: state === 'present' ? 'exists' : state,
+    expect: state === 'present' ? 'exists' : state === 'displayed' ? 'visible' : state,
     ...(not ? { not: true } : {}),
   };
   return conditionHolds({ verb: 'if', cond }, ctx);
@@ -3107,6 +3504,30 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
         holds: false,
       });
       continue;
+    }
+    // "in every Row, ..." (batch 5, item 19): the rest of the sentence runs once in each match; a
+    // context matching several elements otherwise takes the first.
+    const only =
+      a.verb !== 'context'
+        ? undefined
+        : a.contexts
+          ? a.contexts.items.length === 1
+            ? a.contexts.items[0]
+            : undefined
+          : a;
+    const many =
+      only?.target && !('it' in only.target) && !listOf(only.target)
+        ? (only.target as Description)
+        : undefined;
+    if (many && !only!.relation && !only!.not && (many.every || many.plural)) {
+      const rest = actions.slice(i + 1);
+      await forEachItem(
+        writeTarget({ ...many, every: true, plural: false }),
+        { need: 'any', context: true },
+        () => runActions(rest, { ...ctx, prev: undefined, root: eachRoot.getStore()?.loc ?? ctx.root }),
+        ctx,
+      );
+      return result;
     }
     if (a.verb === 'repeat') {
       // The repeat covers the rest of the sentence: those phrases run once per item.

@@ -12,6 +12,8 @@ import { PbError } from '../registry/index.ts';
 import type { Box, Level, RevealAction, SNode } from './model.ts';
 import type { Snapshot } from './snapshot.ts';
 import { xpath } from './xpath.ts';
+import { roleOf } from './roles.ts';
+import { NAME_NOISE, NAME_PREFIXES, type WordsEnv, wordsFirst, wordsQueryFor } from './wordsfirst.ts';
 import { snapshotBackend, XPATH3_RE, xpathEngine } from './select.ts';
 import { select, tokenize as tokenizeQuery } from '../select/index.ts';
 
@@ -97,6 +99,12 @@ export function stateOk(n: SNode, s: string, own?: string): boolean {
       return !n.value;
     case 'focused':
       return n.el.hasAttribute('data-pb-focused');
+    // Item 19 (batch 5): shown or not, from the node's level.
+    case 'visible':
+    case 'displayed':
+      return n.level === 'visible';
+    case 'invisible':
+      return n.level === 'hidden';
     default:
       return n.states.includes(s);
   }
@@ -229,6 +237,26 @@ export function matchDescription(
     return d.states.every((s) => stateOk(n, s, cat?.states?.[s]));
   });
   if (!cat?.roles.length) list = innermost(snap, list);
+  // Words first (batch 5, G105): the type's routes from the quoted words join the set, page order.
+  if (cat) {
+    const wq = wordsQueryFor(d, cat, {
+      human,
+      clean: { prefixes: NAME_PREFIXES, noise: NAME_NOISE },
+      pictures: false,
+    });
+    if (wq) {
+      const inPool = new Set(pool);
+      const got = wordsFirst(wq, snapshotWordsEnv(snap, fromQuery))
+        .found.map((e) => snap.byEl.get(e))
+        .filter(
+          (n): n is SNode => !!n && inPool.has(n) && d.states.every((s) => stateOk(n, s, cat.states?.[s])),
+        );
+      const all =
+        (cat.look && d.text === undefined) || cat.columnOnly ? got : [...new Set([...list, ...got])];
+      list = all.sort((a, b) => a.order - b.order);
+    }
+  }
+  if (cat?.wordless) list = list.filter((n) => !n.text.trim());
   // A Section is found by its label too (Dan, 2026-12-05 23:45, locked), unless the project defines it.
   if (
     d.text !== undefined &&
@@ -240,6 +268,22 @@ export function matchDescription(
   for (const c of d.context) {
     if (c.rel === 'in' && c.target.group !== undefined) {
       list = inGroup(list, c.target);
+      continue;
+    }
+    if (c.rel === 'contains') {
+      // The elements that hold a match; a position in the inner description counts inside each.
+      list = list.filter((n) => {
+        const inside = ctxPool.filter((o) => o !== n && n.el.contains(o.el));
+        if (c.target.spelling?.textWord === 'with the text' && c.target.ordinal !== undefined) {
+          const counted = matchDescription(
+            snap,
+            { ...c.target, text: undefined, spelling: undefined },
+            inside,
+          );
+          return counted.some((o) => nodeTextMatches(o, c.target.text!, true, c.target.mode));
+        }
+        return matchDescription(snap, c.target, inside).length > 0;
+      });
       continue;
     }
     const targets = matchDescription(snap, c.target, ctxPool);
@@ -523,4 +567,44 @@ export function closeNames(snap: Snapshot, q: string): string[] {
     .sort((a, b) => a.d - b.d)
     .slice(0, 3)
     .map(({ n }) => n);
+}
+
+/** The words-first locator's view of a snapshot: its boxes, levels and roles. */
+export function snapshotWordsEnv(snap: Snapshot, typeSet?: Set<SNode>): WordsEnv {
+  const box = (el: Element) => {
+    const b = snap.byEl.get(el)?.box;
+    return b
+      ? { left: b.x, top: b.y, right: b.x + b.w, bottom: b.y + b.h, width: b.w, height: b.h }
+      : undefined;
+  };
+  const shown = (el: Element) => {
+    for (let e: Element | null = el; e; e = e.parentElement) {
+      const n = snap.byEl.get(e);
+      if (n) return n.level !== 'hidden';
+    }
+    return true;
+  };
+  // The words a control shows, where the capture recorded them (data-pb-shown).
+  const inked = (t: Text) => {
+    for (let e: Element | null = t.parentElement; e; e = e.parentElement) {
+      const w = e.getAttribute('data-pb-shown');
+      if (w !== null) return w.replace(/\s+/g, ' ').includes(t.data.replace(/\s+/g, ' ').trim());
+    }
+    return true;
+  };
+  return {
+    roots: [snap.doc],
+    box,
+    shown,
+    inked,
+    roleOf: (el) => snap.byEl.get(el)?.role ?? roleOf(el),
+    ...(typeSet
+      ? {
+          isType: (el: Element) => {
+            const n = snap.byEl.get(el);
+            return !!n && typeSet.has(n);
+          },
+        }
+      : {}),
+  };
 }

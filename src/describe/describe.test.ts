@@ -55,9 +55,19 @@ test('round trip', () => {
   }
 });
 
-test('element types: aliases, declared plurals (nothing guessed), extends with also and only', async () => {
-  const { categoryWord, getCategory, registerCategory, suggestPlural, unregisterCategory, categoryQuery } =
-    await import('./categories.ts');
+test('element types: aliases, declared plurals (nothing guessed), references instead of extends (CS 36)', async () => {
+  const {
+    activeVariants,
+    categoryWord,
+    getCategory,
+    migrateCategory,
+    registerCategory,
+    removeCategory,
+    suggestPlural,
+    typeDefinition,
+    unregisterCategory,
+    categoryQuery,
+  } = await import('./categories.ts');
   assert.equal(suggestPlural('Checkbox'), 'Checkboxes');
   assert.equal(suggestPlural('Entry'), 'Entries');
   assert.equal(suggestPlural('Menu item'), 'Menu items');
@@ -72,18 +82,123 @@ test('element types: aliases, declared plurals (nothing guessed), extends with a
   } finally {
     unregisterCategory('Mouse');
   }
-  // A close relative: Toggle is found as a Checkbox is, and also as a switch.
+  // A close relative: Toggle places the Checkbox reference, and also matches a switch.
   assert.match(categoryQuery(getCategory('Toggle')!)!, /role=checkbox[\s\S]*OR[\s\S]*role=switch/);
-  registerCategory('Big button', { extends: 'Button', only: 'css=.big' });
+  // The reference carries the referenced definition's settings (routes, states, mouse path).
+  assert.deepEqual(getCategory('Toggle')!.routes, ['on it', 'linked', 'shared box', 'flat run']);
+  registerCategory('Big button', { variants: [{ usual: 'Button', keep: 'css=.big' }] });
   try {
     assert.match(categoryQuery(getCategory('Big buttons')!)!, /\(role=button\) AND \(css=\.big\)/);
+    assert.deepEqual(getCategory('Big button')!.routes, ['on it'], 'routes come with the reference');
   } finally {
     unregisterCategory('Big button');
   }
+  registerCategory('Slow menu item', { variants: [{ usual: 'Menu item' }] });
+  try {
+    assert.equal(getCategory('Slow menu item')!.mousePath, 'horizontal', 'the mouse path comes with it');
+  } finally {
+    unregisterCategory('Slow menu item');
+  }
+  // The old keywords are refused, with the reference that replaces them.
   assert.throws(
-    () => registerCategory('Odd', { extends: 'Nothing' }),
-    /extends "Nothing", which is no element type/,
+    () => registerCategory('Odd', { extends: 'Button', only: 'css=.x' }),
+    /extends, also and only are gone/,
   );
+  assert.deepEqual(
+    migrateCategory({ roles: [], extends: 'Checkbox', also: 'role=switch' }).variants?.map(
+      (v) => v.usual ?? v.query,
+    ),
+    ['checkbox', 'role=switch'],
+  );
+  assert.throws(
+    () => registerCategory('Odd', { variants: [{ usual: 'Nothing' }] }),
+    /refers to "Nothing", which is no element type/,
+  );
+  assert.throws(() => registerCategory('Odd', { routes: ['sideways' as never] }), /unknown route "sideways"/);
+  // Conditionals: use the built-in when a query holds, the project's own otherwise.
+  registerCategory('My dropdown', {
+    variants: [
+      { usual: 'Dropdown', when: 'css=select' },
+      { query: 'css=.dd', unless: 'css=select' },
+    ],
+  });
+  try {
+    const c = getCategory('My dropdown', (q) => q === 'css=select')!;
+    assert.match(categoryQuery(c)!, /combobox/);
+    assert.doesNotMatch(categoryQuery(c)!, /\.dd/);
+    const d = getCategory('My dropdown', () => false)!;
+    assert.equal(categoryQuery(d), 'css=.dd');
+    assert.equal(
+      activeVariants(getCategory('My dropdown')!).length,
+      2,
+      'without a page every variant counts',
+    );
+  } finally {
+    unregisterCategory('My dropdown');
+  }
+  // The catalog is removable and resettable.
+  removeCategory('Card');
+  assert.equal(getCategory('Card'), undefined);
+  unregisterCategory('Card');
+  assert.ok(getCategory('Card'));
+  // A definition block as listed data.
+  const def = typeDefinition('Field')!;
+  assert.deepEqual(def.routes, ['linked', 'shared box', 'value beside', 'column band']);
+  assert.equal((def.words as Record<string, string>).contains, 'built-in');
+});
+
+test('the default catalog: header cells are their own types, look-named buttons, severity types', async () => {
+  const { getCategory } = await import('./categories.ts');
+  assert.deepEqual(getCategory('Cell')!.roles, ['cell', 'gridcell'], 'Cell is a value cell only');
+  assert.deepEqual(getCategory('Column header')!.roles, ['columnheader']);
+  assert.deepEqual(getCategory('Row header')!.roles, ['rowheader']);
+  for (const t of [
+    'Hamburger Button',
+    'Kebab',
+    'More button',
+    'Close button',
+    'Expander',
+    'Error banner',
+    'Toast',
+    'Tooltip',
+    'Badge',
+    'Column',
+    'Header filter',
+    'Sort control',
+    'Pagination',
+    'Card',
+    'Avatar',
+    'Info icon',
+    'Password box',
+    'Date box',
+    'File upload',
+  ])
+    assert.ok(getCategory(t), t);
+  assert.equal(getCategory('Hamburger Button')!.look, 'menu');
+  assert.equal(
+    getCategory('Hamburger Button')!.hiddenNames,
+    true,
+    'look-named buttons may read hidden names',
+  );
+  assert.equal(getCategory('Error banner')!.severity, 'error');
+});
+
+test('descriptions: contains as a relation, states as filters after the type, "with the text"', async () => {
+  const { formatDescription, parseDescription } = await import('./parse.ts');
+  const r = parseDescription('the Row containing the first Cell with the text "Ann"');
+  assert.equal(r.context[0].rel, 'contains');
+  assert.equal(r.context[0].target.ordinal, 1);
+  assert.equal(r.context[0].target.text, 'Ann');
+  assert.equal(formatDescription(r), 'the Row containing the 1st Cell with the text "Ann"');
+  assert.equal(parseDescription('the Section that contains the "Total" Text').context[0].rel, 'contains');
+  assert.equal(
+    parseDescription('the Button containing "Sav"').exact,
+    false,
+    'a quoted text stays the text filter',
+  );
+  assert.deepEqual(parseDescription('the Links that are not displayed').states, ['invisible']);
+  assert.deepEqual(parseDescription('the displayed Links').states, ['displayed']);
+  assert.deepEqual(parseDescription('the Buttons which are visible').states, ['visible']);
 });
 
 test('quantities in descriptions read and write back by their grammar', async () => {

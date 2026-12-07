@@ -675,6 +675,10 @@ export const VERBS: VerbSig[] = [
 /** States a check can test with "is" / "is not". */
 export const CHECK_STATES = [
   'visible',
+  // Item 19 (batch 5): displayed is present and visible, so "not displayed" holds when the element
+  // is missing or hidden; invisible needs it present (stricter than Playwright's hidden).
+  'displayed',
+  'invisible',
   'hidden',
   'enabled',
   'disabled',
@@ -1634,7 +1638,7 @@ function parseCheckPresent(check: 'ensure' | 'verify', src: string): StepAction 
   if ((m = new RegExp(`^(.+?)\\s+(?:(?:is|are)\\s+)?(not\\s+)?(${CHECK_STATES.join('|')})$`, 'i').exec(s))) {
     const raw = m[3].toLowerCase();
     const st =
-      raw === 'shown'
+      raw === 'shown' || raw === 'displayed'
         ? 'visible'
         : raw === 'read-only'
           ? 'readonly'
@@ -2426,6 +2430,8 @@ function parseAction(raw: string): StepAction {
 /** What "if" can follow an action with: states of its element, or rules on its value. */
 export const ONLY_IF_STATES = [
   'visible',
+  'displayed',
+  'invisible',
   'hidden',
   'enabled',
   'disabled',
