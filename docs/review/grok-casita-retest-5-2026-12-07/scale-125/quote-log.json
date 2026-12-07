@@ -1,0 +1,35 @@
+{
+  "keep": [
+    {
+      "id": 12,
+      "t": 2027,
+      "k": "input",
+      "msg": "click at 39,72"
+    },
+    {
+      "id": 16,
+      "t": 2139,
+      "k": "delta",
+      "msg": "30 appeared, 0 changed, 0 went away"
+    },
+    {
+      "id": 17,
+      "t": 2180,
+      "k": "shot",
+      "msg": "appeared: menu",
+      "ref": [
+        "img:aff1b9db6f63"
+      ]
+    },
+    {
+      "id": 18,
+      "t": 2187,
+      "k": "input",
+      "msg": "hover at 158,319"
+    }
+  ],
+  "part": {
+    "w": 85,
+    "h": 80
+  }
+}

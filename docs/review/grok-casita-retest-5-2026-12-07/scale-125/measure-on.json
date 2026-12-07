@@ -1,0 +1,285 @@
+{
+  "png": {
+    "width": 1503,
+    "height": 840,
+    "bytes": 34325
+  },
+  "viewport": {
+    "width": 1503,
+    "height": 840
+  },
+  "meta": {
+    "title": "Untitled - Notepad",
+    "app": "notepad.exe",
+    "capturedAt": "2026-12-07T08:26:37.431Z",
+    "dpi": 120,
+    "dpiAware": "system"
+  },
+  "frame": {
+    "scroll": {
+      "x": 0,
+      "y": 0
+    },
+    "origin": {
+      "x": -1840,
+      "y": 83
+    },
+    "scale": 1,
+    "screen": {
+      "x": -1920,
+      "y": 3,
+      "w": 1920,
+      "h": 1020
+    },
+    "treeAt": 1796631997256
+  },
+  "pngMatchesViewport": true,
+  "icon": {
+    "ref": "n42",
+    "name": "System",
+    "role": "menuitem",
+    "box": {
+      "x": 9,
+      "y": 9,
+      "w": 28,
+      "h": 28
+    },
+    "blue": {
+      "n": 245,
+      "x": 30,
+      "y": 22,
+      "w": 15,
+      "h": 17,
+      "right": 45,
+      "bottom": 39
+    },
+    "inside": 102,
+    "past": {
+      "n": 245,
+      "bounds": {
+        "x": 30,
+        "y": 22,
+        "w": 15,
+        "h": 17
+      },
+      "pastLeft": -21,
+      "pastTop": -13,
+      "pastRight": 8,
+      "pastBottom": 2
+    }
+  },
+  "controls": [
+    {
+      "ref": "n14",
+      "role": "menuitem",
+      "name": "File",
+      "box": {
+        "x": 13,
+        "y": 52,
+        "w": 52,
+        "h": 40
+      },
+      "inside": 86,
+      "n": 101,
+      "bounds": {
+        "x": 27,
+        "y": 40,
+        "w": 24,
+        "h": 40
+      },
+      "pastLeft": -14,
+      "pastTop": 12,
+      "pastRight": -14,
+      "pastBottom": -12
+    },
+    {
+      "ref": "n15",
+      "role": "menuitem",
+      "name": "Edit",
+      "box": {
+        "x": 75,
+        "y": 52,
+        "w": 55,
+        "h": 40
+      },
+      "inside": 88,
+      "n": 88,
+      "bounds": {
+        "x": 90,
+        "y": 67,
+        "w": 27,
+        "h": 13
+      },
+      "pastLeft": -15,
+      "pastTop": -15,
+      "pastRight": -13,
+      "pastBottom": -12
+    },
+    {
+      "ref": "n16",
+      "role": "menuitem",
+      "name": "View",
+      "box": {
+        "x": 140,
+        "y": 52,
+        "w": 62,
+        "h": 40
+      },
+      "inside": 105,
+      "n": 105,
+      "bounds": {
+        "x": 153,
+        "y": 67,
+        "w": 36,
+        "h": 13
+      },
+      "pastLeft": -13,
+      "pastTop": -15,
+      "pastRight": -13,
+      "pastBottom": -12
+    },
+    {
+      "ref": "n7",
+      "role": "tab",
+      "name": "Untitled. Unmodified.",
+      "box": {
+        "x": 63,
+        "y": 12,
+        "w": 307,
+        "h": 40
+      },
+      "inside": 209,
+      "n": 209,
+      "bounds": {
+        "x": 79,
+        "y": 27,
+        "w": 265,
+        "h": 11
+      },
+      "pastLeft": -16,
+      "pastTop": -15,
+      "pastRight": -26,
+      "pastBottom": -14
+    },
+    {
+      "ref": "n2",
+      "role": "textbox",
+      "name": "Text editor",
+      "box": {
+        "x": 8,
+        "y": 93,
+        "w": 1487,
+        "h": 699
+      },
+      "inside": 0,
+      "n": 0
+    }
+  ],
+  "blackRows": [],
+  "blackRowCount": 0,
+  "viewer": {
+    "file": "C:\\pb\\gcc\\scratch5\\host\\viewer-on.html",
+    "picture": true,
+    "boxes": 43,
+    "off": 0,
+    "offScreenText": 0
+  },
+  "names": [
+    {
+      "ref": "n2",
+      "role": "textbox",
+      "name": "Text editor",
+      "box": {
+        "x": 8,
+        "y": 93,
+        "w": 1487,
+        "h": 699
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n6",
+      "role": "listbox",
+      "name": "System",
+      "box": {
+        "x": 60,
+        "y": 12,
+        "w": 310,
+        "h": 40
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n7",
+      "role": "tab",
+      "name": "Untitled. Unmodified.",
+      "box": {
+        "x": 63,
+        "y": 12,
+        "w": 307,
+        "h": 40
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n14",
+      "role": "menuitem",
+      "name": "File",
+      "box": {
+        "x": 13,
+        "y": 52,
+        "w": 52,
+        "h": 40
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n15",
+      "role": "menuitem",
+      "name": "Edit",
+      "box": {
+        "x": 75,
+        "y": 52,
+        "w": 55,
+        "h": 40
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n16",
+      "role": "menuitem",
+      "name": "View",
+      "box": {
+        "x": 140,
+        "y": 52,
+        "w": 62,
+        "h": 40
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n41",
+      "role": "menubar",
+      "name": "System Menu Bar",
+      "box": {
+        "x": 9,
+        "y": 9,
+        "w": 28,
+        "h": 28
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n42",
+      "role": "menuitem",
+      "name": "System",
+      "box": {
+        "x": 9,
+        "y": 9,
+        "w": 28,
+        "h": 28
+      },
+      "level": "visible"
+    }
+  ]
+}
