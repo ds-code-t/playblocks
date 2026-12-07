@@ -23,7 +23,7 @@ Raw output: `docs/review/grok-casita-retest-5-2026-12-07/`. Scratch for the run 
 | B2 | Part-of-screen pictures and the picture switches | partly fixed |
 | B3 | `log cut` | works |
 | B4 | Picture library | partly fixed |
-| B5 | One timeline per test | |
+| B5 | One timeline per test | works |
 | B6 | Workbench flipbook | |
 | B7 | Clips, completeCopy, frozen pages | |
 | B8 | Settings blocks and ReportPortal | |
@@ -675,6 +675,117 @@ Hamming of the three distinct hashes, measured from the stored `ph` values: `000
 Dumped with `node:sqlite` after the calls above. Tables include `pictures` and `styles`. `pictureCount` 6. Every picture row has `ph` and `pal` (the six `img` values above). `styleCount` 1: run `20261206-234704-a7be/a-toast-between-steps-6d4ec7ef-r0`, `fp` `4693690fcb5f`, `parts` `{"button":"000/777"}`. matches for storage. The plain click records have no style row, which matches where a style fingerprint is taken from.
 
 Verdict: partly fixed. The same page is found, and dHash, palette, and the toast style fingerprint are stored. A different page and a Notepad menu are also called "looks alike", so "same app" does not come out.
+
+## B5. One timeline per test
+
+Commits `781838e`, `34607ca`, `89f7c5b`, `c47db6f`. Build report rows G90, G91, G95, G98. Fresh project, cwd `C:\pb\gcc\scratch5\b5`, `use.trace` set to `on` so the waiting logs are read.
+
+### Browser: dialog, toast, tooltip, click, scroll, type
+
+The page starts with the Go button hidden for 400 ms, then a click adds a tooltip, a dialog 450 ms later, and a status toast 900 ms later, and removes them at 2500 ms. The test moves the pointer, wheels, clicks Go, clicks the Name field, and types `Ada`.
+
+Command:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/timeline.spec.ts
+```
+
+Node pid 37384. Exit 0. Wall 7192 ms. Start 2026-12-06 23:55:46.075, end 23:55:53.267. Envelope `ms` 6662, passed 1. Launch `20261206-235547-857b`, record `timeline-of-a-page-b06e5907-r0`. 48 log entries.
+
+Counts: `test` 1, `step` 1, `delta` 1, `pw` 19, `dom` 9, `input` 12, `shot` 3, `save` 1, `phrase` 1.
+
+Delta:
+
+```
+{"id":3,"t":355,"k":"delta","msg":"1 appeared, 0 changed, 0 went away"}
+```
+
+Notable appearances, each with a picture. The composite is attached for the tooltip only. `src/steps/watching.ts` takes a picture every time and a composite at most once every 2 seconds, and the dialog and the toast are inside that window:
+
+```
+{"id":25,"t":930,"k":"shot","msg":"appeared: tooltip tooltip \"Hint\"","ref":["img:a768556f8105"]}
+{"id":39,"t":1380,"k":"shot","msg":"appeared: dialog dialog \"Confirm\"","ref":["img:440c48830a93"]}
+{"id":44,"t":1844,"k":"shot","msg":"appeared: status status \"Saved\"","ref":["img:ff48abb2f7d6"]}
+```
+
+Attachments include `appeared: tooltip tooltip "Hint"`, `composite: appeared tooltip tooltip "Hint"`, `appeared: dialog dialog "Confirm"`, `appeared: status status "Saved"`. Style from that composite: `fp` `fb40243e823f`, parts `button` `000/777` and `textbox` `-/-`. matches.
+
+Input track. The pointer path's times in the log are offsets from the test start, taken in Node (`src/watch/watch.ts` sets `now` on receipt and turns each point's "ms before it was sent" into `now - ago`). Entry id 12, `t` 394, msg `pointer moved (4 points)`, sub `path`. First point `[394, 4, 4]`, last `[554, 80, 60]` (160 ms apart). Then:
+
+```
+{"id":15,"t":582,"msg":"wheel at 80,60","sub":"wheel","x":80,"y":60,"dx":0,"dy":300}
+{"id":20,"t":896,"msg":"click button \"Go\" #go at 56,50","sub":"click","x":56,"y":50}
+{"id":37,"t":1357,"msg":"type input \"Name\" #name (3 characters)","sub":"type"}
+```
+
+`flip.json` is `v` 2, 3 frames, 12 pointer points, marks include `delta`, `input`, and `appeared`. matches.
+
+`pw` entries for the spec's calls, with the trace's waiting log. Click is id 14, `t` 570, `ms` 332, msg `Click (tests/timeline.spec.ts:56)`. Its `waited` list:
+
+```
+waiting for locator('#go')
+  locator resolved to <button id="go">Go</button>
+attempting click action
+  waiting for element to be visible, enabled and stable
+  element is not visible
+retrying click action
+  waiting for element to be visible, enabled and stable
+  element is not visible
+retrying click action
+  waiting 20ms
+  waiting for element to be visible, enabled and stable
+  element is not visible
+retrying click action
+  waiting 100ms
+  waiting for element to be visible, enabled and stable
+  element is not visible
+retrying click action
+  waiting 100ms
+  waiting for element to be visible, enabled and stable
+  element is visible, enabled and stable
+  scrolling into view if needed
+  done scrolling
+  performing click action
+  click action done
+  waiting for scheduled navigations to finish
+  navigations have finished
+```
+
+Set content, both mouse moves, mouse wheel, the Name click, `Type "Ada" (tests/timeline.spec.ts:58)`, wait for timeout, and the final evaluate are `pw` entries too (19 in all). `page.addInitScript` has no `pw` entry. PlayBlocks keeps an action call wherever it happens and skips its own reads; this project's junction is not under `node_modules`, so some of those reads (evaluate, screenshot) are in the log as well. matches for the calls the trace waited on.
+
+### R14-1: the page sends no time stamp
+
+The page script (`src/watch/watch.ts`, `PAGE_SCRIPT`) posts a row with no `t`. A pointer path's points are `[ms before it was sent, x, y]`, computed in the page only so the batch can be sent later. Node takes `Date.now()` when the binding runs. The test wrapped `__pbWatchPush` and saved the strings. One path post and the type post:
+
+```
+{"kind":"input","sub":"path","pts":[[261,4,4],[208,19,15],[154,50,38],[101,80,60]]}
+{"kind":"input","sub":"type","target":"input \"Name\" #name","chars":3}
+```
+
+The four "ago" numbers are 261, 208, 154, and 101. None is an epoch. 261 minus 101 is 160, the same gap as the Node times 554 and 394. The click, wheel, down, up, and `appeared` posts have no time field. matches.
+
+### Notepad: open, type, File menu, close
+
+Command, after the browser test had exited:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/notepad-timeline.spec.ts
+```
+
+Node pid 40152. Exit 0. Wall 5401 ms. Start 2026-12-06 23:56:11.406, end 23:56:16.807. Envelope `ms` 4867, passed 1. Launch `20261206-235612-ec3c`, record `notepad-timeline-d7af358f-r0`. 28 entries. Counts: `test` 1, `step` 5, `save` 5, `note` 5, `phrase` 5, `input` 3, `delta` 2, `shot` 2. No `pw` entries, because the test has no Playwright page.
+
+```
+{"id":13,"t":2001,"k":"input","msg":"type (21 characters)","d":{"sub":"type"}}
+{"id":17,"t":2277,"k":"delta","msg":"6 appeared, 0 changed, 7 went away"}
+{"id":18,"t":2320,"k":"shot","msg":"appeared: window *hello from PlayBlocks - Notepad","ref":["img:e05759f4ba6b"]}
+{"id":22,"t":2437,"k":"delta","msg":"30 appeared, 0 changed, 0 went away"}
+{"id":23,"t":2472,"k":"shot","msg":"appeared: menu","ref":["img:f13b010c7f12"]}
+{"id":24,"t":2476,"k":"input","msg":"hover at 126,258","sub":"hover","x":126,"y":258}
+```
+
+The typed string `hello from PlayBlocks` is 21 characters. The menu picture is on the step after the File click, same as B4: the menu is seen at the next capture. `flip.json` is `v` 2, 2 frames, pointer length 2. The `finally` closed the app. matches.
+
+Verdict: works.
 
 ## 125% and 150%
 

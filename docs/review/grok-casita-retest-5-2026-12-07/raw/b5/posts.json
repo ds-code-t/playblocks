@@ -1,0 +1,21 @@
+[
+  "{\"kind\":\"input\",\"sub\":\"wheel\",\"x\":80,\"y\":60,\"dx\":0,\"dy\":300}",
+  "{\"kind\":\"input\",\"sub\":\"path\",\"pts\":[[261,4,4],[208,19,15],[154,50,38],[101,80,60]]}",
+  "{\"kind\":\"input\",\"sub\":\"path\",\"pts\":[[1,57,51]]}",
+  "{\"kind\":\"input\",\"sub\":\"down\",\"x\":57,\"y\":51,\"button\":0}",
+  "{\"kind\":\"input\",\"sub\":\"focus\",\"target\":\"button \\\"Go\\\" #go\"}",
+  "{\"kind\":\"input\",\"sub\":\"up\",\"x\":57,\"y\":51,\"button\":0}",
+  "{\"kind\":\"input\",\"sub\":\"click\",\"target\":\"button \\\"Go\\\" #go\",\"x\":56,\"y\":50}",
+  "{\"kind\":\"dom\",\"sub\":\"appeared\",\"role\":\"tooltip\",\"target\":\"tooltip \\\"Hint\\\"\"}",
+  "{\"kind\":\"input\",\"sub\":\"down\",\"x\":129,\"y\":152,\"button\":0}",
+  "{\"kind\":\"input\",\"sub\":\"focus\",\"target\":\"input \\\"Name\\\" #name\"}",
+  "{\"kind\":\"input\",\"sub\":\"up\",\"x\":129,\"y\":152,\"button\":0}",
+  "{\"kind\":\"input\",\"sub\":\"click\",\"target\":\"input \\\"Name\\\" #name\",\"x\":128,\"y\":151}",
+  "{\"kind\":\"dom\",\"sub\":\"mutation\",\"added\":1,\"removed\":0,\"attrs\":0,\"where\":[\"body \\\"Go\\n\\n\\nsetTimeout(() => { document.getElementById('go').style.\\\"\"]}",
+  "{\"kind\":\"dom\",\"sub\":\"appeared\",\"role\":\"dialog\",\"target\":\"dialog \\\"Confirm\\\"\"}",
+  "{\"kind\":\"input\",\"sub\":\"type\",\"target\":\"input \\\"Name\\\" #name\",\"chars\":3}",
+  "{\"kind\":\"dom\",\"sub\":\"mutation\",\"added\":1,\"removed\":0,\"attrs\":0,\"where\":[\"body \\\"Go\\n\\n\\nsetTimeout(() => { document.getElementById('go').style.\\\"\"]}",
+  "{\"kind\":\"dom\",\"sub\":\"appeared\",\"role\":\"status\",\"target\":\"status \\\"Saved\\\"\"}",
+  "{\"kind\":\"dom\",\"sub\":\"mutation\",\"added\":1,\"removed\":0,\"attrs\":0,\"where\":[\"body \\\"Go\\n\\n\\nsetTimeout(() => { document.getElementById('go').style.\\\"\"]}",
+  "{\"kind\":\"dom\",\"sub\":\"mutation\",\"added\":0,\"removed\":3,\"attrs\":0,\"where\":[\"body \\\"Go\\n\\n\\nsetTimeout(() => { document.getElementById('go').style.\\\"\"]}"
+]

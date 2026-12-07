@@ -1,0 +1,888 @@
+[
+  {
+    "launch": "20261206-235430-461c",
+    "rec": "timeline-of-a-page-b06e5907-r0",
+    "bytes": 6551,
+    "entries": 44,
+    "counts": {
+      "test": 1,
+      "step": 1,
+      "delta": 1,
+      "pw": 18,
+      "dom": 9,
+      "input": 9,
+      "save": 1,
+      "shot": 3,
+      "phrase": 1
+    },
+    "shots": [
+      {
+        "id": 29,
+        "t": 881,
+        "k": "shot",
+        "msg": "appeared: tooltip tooltip \"Hint\"",
+        "chg": 1,
+        "ref": [
+          "img:ad3ef043bba4"
+        ]
+      },
+      {
+        "id": 35,
+        "t": 1313,
+        "k": "shot",
+        "msg": "appeared: dialog dialog \"Confirm\"",
+        "chg": 0.00347,
+        "ref": [
+          "img:646bb531839f"
+        ]
+      },
+      {
+        "id": 42,
+        "t": 1770,
+        "k": "shot",
+        "msg": "appeared: status status \"Saved\"",
+        "chg": 0.00347,
+        "ref": [
+          "img:4a1fa80c1af3"
+        ]
+      }
+    ],
+    "deltas": [
+      {
+        "id": 3,
+        "t": 360,
+        "k": "delta",
+        "msg": "1 appeared, 0 changed, 0 went away"
+      }
+    ],
+    "inputs": [
+      {
+        "id": 12,
+        "t": 396,
+        "k": "input",
+        "msg": "pointer moved (4 points)",
+        "sub": "path",
+        "pts": {
+          "n": 4,
+          "first": [
+            396,
+            4,
+            4
+          ],
+          "last": [
+            556,
+            80,
+            60
+          ]
+        }
+      },
+      {
+        "id": 15,
+        "t": 584,
+        "k": "input",
+        "msg": "wheel at 80,60",
+        "sub": "wheel",
+        "x": 80,
+        "y": 60,
+        "dx": 0,
+        "dy": 300
+      },
+      {
+        "id": 16,
+        "t": 589,
+        "k": "input",
+        "msg": "focus input \"Name\" #name",
+        "sub": "focus"
+      },
+      {
+        "id": 18,
+        "t": 814,
+        "k": "input",
+        "msg": "pointer moved (1 points)",
+        "sub": "path",
+        "pts": {
+          "n": 1,
+          "first": [
+            814,
+            57,
+            11
+          ],
+          "last": [
+            814,
+            57,
+            11
+          ]
+        }
+      },
+      {
+        "id": 19,
+        "t": 814,
+        "k": "input",
+        "msg": "down at 57,11",
+        "sub": "down",
+        "x": 57,
+        "y": 11
+      },
+      {
+        "id": 20,
+        "t": 815,
+        "k": "input",
+        "msg": "change input \"Name\" #name",
+        "sub": "change"
+      },
+      {
+        "id": 21,
+        "t": 816,
+        "k": "input",
+        "msg": "focus button \"Go\" #go",
+        "sub": "focus"
+      },
+      {
+        "id": 22,
+        "t": 816,
+        "k": "input",
+        "msg": "up at 57,11",
+        "sub": "up",
+        "x": 57,
+        "y": 11
+      },
+      {
+        "id": 23,
+        "t": 817,
+        "k": "input",
+        "msg": "click button \"Go\" #go at 56,10",
+        "sub": "click",
+        "x": 56,
+        "y": 10
+      }
+    ],
+    "pw": [
+      {
+        "id": 4,
+        "t": 376,
+        "k": "pw",
+        "msg": "Set content (tests/timeline.spec.ts:41)",
+        "ms": 11,
+        "waited": [
+          "setting frame content, waiting until \"load\""
+        ]
+      },
+      {
+        "id": 5,
+        "t": 380,
+        "k": "pw",
+        "msg": "Evaluate (../../r5/repo/dist/watch/watch.js:412)",
+        "ms": 8
+      },
+      {
+        "id": 8,
+        "t": 383,
+        "k": "pw",
+        "msg": "Evaluate (../../r5/repo/dist/watch/watch.js:411)",
+        "ms": 6
+      },
+      {
+        "id": 9,
+        "t": 387,
+        "k": "pw",
+        "msg": "Evaluate (tests/timeline.spec.ts:42)",
+        "ms": 2
+      },
+      {
+        "id": 10,
+        "t": 390,
+        "k": "pw",
+        "msg": "Mouse move (tests/timeline.spec.ts:53)",
+        "ms": 6
+      },
+      {
+        "id": 11,
+        "t": 396,
+        "k": "pw",
+        "msg": "Mouse move (tests/timeline.spec.ts:54)",
+        "ms": 160
+      },
+      {
+        "id": 13,
+        "t": 557,
+        "k": "pw",
+        "msg": "Mouse wheel (tests/timeline.spec.ts:55)",
+        "ms": 13
+      },
+      {
+        "id": 14,
+        "t": 572,
+        "k": "pw",
+        "msg": "Fill \"Ada\" (tests/timeline.spec.ts:56)",
+        "ms": 20,
+        "waited": [
+          "waiting for locator('#name')",
+          "  locator resolved to <input id=\"name\" aria-label=\"Name\"/>",
+          "  fill(\"Ada\")",
+          "attempting fill action",
+          "  waiting for element to be visible, enabled and editable"
+        ]
+      },
+      {
+        "id": 17,
+        "t": 593,
+        "k": "pw",
+        "msg": "Click (tests/timeline.spec.ts:57)",
+        "ms": 231,
+        "waited": [
+          "waiting for locator('#go')",
+          "  locator resolved to <button id=\"go\">Go</button>",
+          "attempting click action",
+          "  waiting for element to be visible, enabled and stable",
+          "  element is not visible",
+          "retrying click action",
+          "  waiting for element to be visible, enabled and stable",
+          "  element is not visible",
+          "retrying click action",
+          "  waiting 20ms",
+          "  waiting for element to be visible, enabled and stable",
+          "  element is not visible",
+          "retrying click action",
+          "  waiting 100ms",
+          "  waiting for element to be visible, enabled and stable",
+          "  element is visible, enabled and stable",
+          "  scrolling into view if needed",
+          "  done scrolling",
+          "  performing click action",
+          "  click action done",
+          "  waiting for scheduled navigations to finish",
+          "  navigations have finished"
+        ]
+      },
+      {
+        "id": 25,
+        "t": 820,
+        "k": "pw",
+        "msg": "Evaluate (../../r5/repo/dist/steps/tense.js:237)",
+        "ms": 31
+      },
+      {
+        "id": 28,
+        "t": 853,
+        "k": "pw",
+        "msg": "Screenshot (../../r5/repo/dist/steps/run.js:3078)",
+        "ms": 26,
+        "waited": [
+          "taking page screenshot",
+          "waiting for fonts to load...",
+          "fonts loaded"
+        ]
+      },
+      {
+        "id": 30,
+        "t": 908,
+        "k": "pw",
+        "msg": "Evaluate (../../r5/repo/dist/driver-browser/driver.js:304)",
+        "ms": 2
+      },
+      {
+        "id": 33,
+        "t": 1272,
+        "k": "pw",
+        "msg": "Evaluate (../../r5/repo/dist/steps/tense.js:237)",
+        "ms": 2
+      },
+      {
+        "id": 34,
+        "t": 1275,
+        "k": "pw",
+        "msg": "Screenshot (../../r5/repo/dist/steps/run.js:3078)",
+        "ms": 36,
+        "waited": [
+          "taking page screenshot",
+          "waiting for fonts to load...",
+          "fonts loaded"
+        ]
+      },
+      {
+        "id": 38,
+        "t": 1726,
+        "k": "pw",
+        "msg": "Evaluate (../../r5/repo/dist/steps/tense.js:237)",
+        "ms": 2
+      },
+      {
+        "id": 39,
+        "t": 1729,
+        "k": "pw",
+        "msg": "Screenshot (../../r5/repo/dist/steps/run.js:3078)",
+        "ms": 36,
+        "waited": [
+          "taking page screenshot",
+          "waiting for fonts to load...",
+          "fonts loaded"
+        ]
+      },
+      {
+        "id": 41,
+        "t": 1768,
+        "k": "pw",
+        "msg": "Wait for timeout (tests/timeline.spec.ts:59)",
+        "ms": 2218
+      },
+      {
+        "id": 45,
+        "t": 3987,
+        "k": "pw",
+        "msg": "Evaluate (tests/timeline.spec.ts:60)",
+        "ms": 4
+      }
+    ],
+    "attachments": [
+      "appeared: tooltip tooltip \"Hint\"",
+      "composite: appeared tooltip tooltip \"Hint\"",
+      "appeared: dialog dialog \"Confirm\"",
+      "appeared: status status \"Saved\"",
+      "watch.ndjson"
+    ],
+    "style": {
+      "fp": "fb40243e823f",
+      "parts": {
+        "button": "000/777",
+        "textbox": "-/-"
+      }
+    },
+    "flip": {
+      "v": 2,
+      "frames": 3,
+      "marks": [
+        "delta",
+        "input",
+        "input",
+        "input",
+        "input",
+        "input",
+        "input",
+        "input",
+        "appeared",
+        "appeared",
+        "appeared"
+      ],
+      "pointer": 9
+    }
+  },
+  {
+    "launch": "20261206-235547-857b",
+    "rec": "timeline-of-a-page-b06e5907-r0",
+    "bytes": 7388,
+    "entries": 48,
+    "counts": {
+      "test": 1,
+      "step": 1,
+      "delta": 1,
+      "pw": 19,
+      "dom": 9,
+      "input": 12,
+      "shot": 3,
+      "save": 1,
+      "phrase": 1
+    },
+    "shots": [
+      {
+        "id": 25,
+        "t": 930,
+        "k": "shot",
+        "msg": "appeared: tooltip tooltip \"Hint\"",
+        "chg": 1,
+        "ref": [
+          "img:a768556f8105"
+        ]
+      },
+      {
+        "id": 39,
+        "t": 1380,
+        "k": "shot",
+        "msg": "appeared: dialog dialog \"Confirm\"",
+        "chg": 0.00477,
+        "ref": [
+          "img:440c48830a93"
+        ]
+      },
+      {
+        "id": 44,
+        "t": 1844,
+        "k": "shot",
+        "msg": "appeared: status status \"Saved\"",
+        "chg": 0.00347,
+        "ref": [
+          "img:ff48abb2f7d6"
+        ]
+      }
+    ],
+    "deltas": [
+      {
+        "id": 3,
+        "t": 355,
+        "k": "delta",
+        "msg": "1 appeared, 0 changed, 0 went away"
+      }
+    ],
+    "inputs": [
+      {
+        "id": 12,
+        "t": 394,
+        "k": "input",
+        "msg": "pointer moved (4 points)",
+        "sub": "path",
+        "pts": {
+          "n": 4,
+          "first": [
+            394,
+            4,
+            4
+          ],
+          "last": [
+            554,
+            80,
+            60
+          ]
+        }
+      },
+      {
+        "id": 15,
+        "t": 582,
+        "k": "input",
+        "msg": "wheel at 80,60",
+        "sub": "wheel",
+        "x": 80,
+        "y": 60,
+        "dx": 0,
+        "dy": 300
+      },
+      {
+        "id": 16,
+        "t": 892,
+        "k": "input",
+        "msg": "pointer moved (1 points)",
+        "sub": "path",
+        "pts": {
+          "n": 1,
+          "first": [
+            892,
+            57,
+            51
+          ],
+          "last": [
+            892,
+            57,
+            51
+          ]
+        }
+      },
+      {
+        "id": 17,
+        "t": 895,
+        "k": "input",
+        "msg": "down at 57,51",
+        "sub": "down",
+        "x": 57,
+        "y": 51
+      },
+      {
+        "id": 18,
+        "t": 896,
+        "k": "input",
+        "msg": "focus button \"Go\" #go",
+        "sub": "focus"
+      },
+      {
+        "id": 19,
+        "t": 896,
+        "k": "input",
+        "msg": "up at 57,51",
+        "sub": "up",
+        "x": 57,
+        "y": 51
+      },
+      {
+        "id": 20,
+        "t": 896,
+        "k": "input",
+        "msg": "click button \"Go\" #go at 56,50",
+        "sub": "click",
+        "x": 56,
+        "y": 50
+      },
+      {
+        "id": 26,
+        "t": 932,
+        "k": "input",
+        "msg": "down at 129,152",
+        "sub": "down",
+        "x": 129,
+        "y": 152
+      },
+      {
+        "id": 27,
+        "t": 939,
+        "k": "input",
+        "msg": "focus input \"Name\" #name",
+        "sub": "focus"
+      },
+      {
+        "id": 28,
+        "t": 940,
+        "k": "input",
+        "msg": "up at 129,152",
+        "sub": "up",
+        "x": 129,
+        "y": 152
+      },
+      {
+        "id": 29,
+        "t": 940,
+        "k": "input",
+        "msg": "click input \"Name\" #name at 128,151",
+        "sub": "click",
+        "x": 128,
+        "y": 151
+      },
+      {
+        "id": 37,
+        "t": 1357,
+        "k": "input",
+        "st": 1,
+        "msg": "type input \"Name\" #name (3 characters)",
+        "sub": "type"
+      }
+    ],
+    "pw": [
+      {
+        "id": 4,
+        "t": 371,
+        "k": "pw",
+        "msg": "Set content (tests/timeline.spec.ts:41)",
+        "ms": 10,
+        "waited": [
+          "setting frame content, waiting until \"load\""
+        ]
+      },
+      {
+        "id": 5,
+        "t": 375,
+        "k": "pw",
+        "msg": "Evaluate (../../r5/repo/dist/watch/watch.js:412)",
+        "ms": 7
+      },
+      {
+        "id": 8,
+        "t": 378,
+        "k": "pw",
+        "msg": "Evaluate (../../r5/repo/dist/watch/watch.js:411)",
+        "ms": 5
+      },
+      {
+        "id": 9,
+        "t": 382,
+        "k": "pw",
+        "msg": "Evaluate (tests/timeline.spec.ts:42)",
+        "ms": 2
+      },
+      {
+        "id": 10,
+        "t": 384,
+        "k": "pw",
+        "msg": "Mouse move (tests/timeline.spec.ts:53)",
+        "ms": 8
+      },
+      {
+        "id": 11,
+        "t": 392,
+        "k": "pw",
+        "msg": "Mouse move (tests/timeline.spec.ts:54)",
+        "ms": 161
+      },
+      {
+        "id": 13,
+        "t": 554,
+        "k": "pw",
+        "msg": "Mouse wheel (tests/timeline.spec.ts:55)",
+        "ms": 13
+      },
+      {
+        "id": 14,
+        "t": 570,
+        "k": "pw",
+        "msg": "Click (tests/timeline.spec.ts:56)",
+        "ms": 332,
+        "waited": [
+          "waiting for locator('#go')",
+          "  locator resolved to <button id=\"go\">Go</button>",
+          "attempting click action",
+          "  waiting for element to be visible, enabled and stable",
+          "  element is not visible",
+          "retrying click action",
+          "  waiting for element to be visible, enabled and stable",
+          "  element is not visible",
+          "retrying click action",
+          "  waiting 20ms",
+          "  waiting for element to be visible, enabled and stable",
+          "  element is not visible",
+          "retrying click action",
+          "  waiting 100ms",
+          "  waiting for element to be visible, enabled and stable",
+          "  element is not visible",
+          "retrying click action",
+          "  waiting 100ms",
+          "  waiting for element to be visible, enabled and stable",
+          "  element is visible, enabled and stable",
+          "  scrolling into view if needed",
+          "  done scrolling",
+          "  performing click action",
+          "  click action done",
+          "  waiting for scheduled navigations to finish",
+          "  navigations have finished"
+        ]
+      },
+      {
+        "id": 22,
+        "t": 899,
+        "k": "pw",
+        "msg": "Evaluate (../../r5/repo/dist/steps/tense.js:237)",
+        "ms": 4
+      },
+      {
+        "id": 23,
+        "t": 902,
+        "k": "pw",
+        "msg": "Click (tests/timeline.spec.ts:57)",
+        "ms": 41,
+        "waited": [
+          "waiting for locator('#name')",
+          "  locator resolved to <input id=\"name\" aria-label=\"Name\"/>",
+          "attempting click action",
+          "  waiting for element to be visible, enabled and stable",
+          "  element is visible, enabled and stable",
+          "  scrolling into view if needed",
+          "  done scrolling",
+          "  performing click action",
+          "  click action done",
+          "  waiting for scheduled navigations to finish",
+          "  navigations have finished"
+        ]
+      },
+      {
+        "id": 24,
+        "t": 904,
+        "k": "pw",
+        "msg": "Screenshot (../../r5/repo/dist/steps/run.js:3078)",
+        "ms": 23,
+        "waited": [
+          "taking page screenshot",
+          "waiting for fonts to load...",
+          "fonts loaded"
+        ]
+      },
+      {
+        "id": 30,
+        "t": 943,
+        "k": "pw",
+        "msg": "Type \"Ada\" (tests/timeline.spec.ts:58)",
+        "ms": 13
+      },
+      {
+        "id": 33,
+        "t": 1006,
+        "k": "pw",
+        "msg": "Evaluate (../../r5/repo/dist/driver-browser/driver.js:304)",
+        "ms": 6
+      },
+      {
+        "id": 36,
+        "t": 1356,
+        "k": "pw",
+        "msg": "Evaluate (../../r5/repo/dist/steps/tense.js:237)",
+        "ms": 3
+      },
+      {
+        "id": 38,
+        "t": 1360,
+        "k": "pw",
+        "msg": "Screenshot (../../r5/repo/dist/steps/run.js:3078)",
+        "ms": 18,
+        "waited": [
+          "taking page screenshot",
+          "waiting for fonts to load...",
+          "fonts loaded"
+        ]
+      },
+      {
+        "id": 42,
+        "t": 1810,
+        "k": "pw",
+        "msg": "Evaluate (../../r5/repo/dist/steps/tense.js:237)",
+        "ms": 4
+      },
+      {
+        "id": 43,
+        "t": 1815,
+        "k": "pw",
+        "msg": "Screenshot (../../r5/repo/dist/steps/run.js:3078)",
+        "ms": 27,
+        "waited": [
+          "taking page screenshot",
+          "waiting for fonts to load...",
+          "fonts loaded"
+        ]
+      },
+      {
+        "id": 46,
+        "t": 1972,
+        "k": "pw",
+        "msg": "Wait for timeout (tests/timeline.spec.ts:60)",
+        "ms": 2205
+      },
+      {
+        "id": 49,
+        "t": 4177,
+        "k": "pw",
+        "msg": "Evaluate (tests/timeline.spec.ts:61)",
+        "ms": 3
+      }
+    ],
+    "attachments": [
+      "appeared: tooltip tooltip \"Hint\"",
+      "composite: appeared tooltip tooltip \"Hint\"",
+      "appeared: dialog dialog \"Confirm\"",
+      "appeared: status status \"Saved\"",
+      "watch.ndjson"
+    ],
+    "style": {
+      "fp": "fb40243e823f",
+      "parts": {
+        "button": "000/777",
+        "textbox": "-/-"
+      }
+    },
+    "flip": {
+      "v": 2,
+      "frames": 3,
+      "marks": [
+        "delta",
+        "input",
+        "input",
+        "input",
+        "input",
+        "input",
+        "appeared",
+        "input",
+        "input",
+        "input",
+        "input",
+        "appeared",
+        "input",
+        "appeared"
+      ],
+      "pointer": 12
+    }
+  },
+  {
+    "launch": "20261206-235612-ec3c",
+    "rec": "notepad-timeline-d7af358f-r0",
+    "bytes": 7992,
+    "entries": 28,
+    "counts": {
+      "test": 1,
+      "step": 5,
+      "save": 5,
+      "note": 5,
+      "phrase": 5,
+      "input": 3,
+      "delta": 2,
+      "shot": 2
+    },
+    "shots": [
+      {
+        "id": 18,
+        "t": 2320,
+        "k": "shot",
+        "st": 3,
+        "msg": "appeared: window *hello from PlayBlocks - Notepad",
+        "chg": 1,
+        "ref": [
+          "img:e05759f4ba6b"
+        ]
+      },
+      {
+        "id": 23,
+        "t": 2472,
+        "k": "shot",
+        "st": 4,
+        "msg": "appeared: menu",
+        "chg": 0.00163,
+        "ref": [
+          "img:f13b010c7f12"
+        ]
+      }
+    ],
+    "deltas": [
+      {
+        "id": 17,
+        "t": 2277,
+        "k": "delta",
+        "st": 3,
+        "msg": "6 appeared, 0 changed, 7 went away"
+      },
+      {
+        "id": 22,
+        "t": 2437,
+        "k": "delta",
+        "st": 4,
+        "msg": "30 appeared, 0 changed, 0 went away"
+      }
+    ],
+    "inputs": [
+      {
+        "id": 13,
+        "t": 2001,
+        "k": "input",
+        "st": 2,
+        "msg": "type (21 characters)",
+        "sub": "type"
+      },
+      {
+        "id": 19,
+        "t": 2329,
+        "k": "input",
+        "st": 3,
+        "msg": "click at 31,58",
+        "sub": "click",
+        "x": 31,
+        "y": 58
+      },
+      {
+        "id": 24,
+        "t": 2476,
+        "k": "input",
+        "st": 4,
+        "msg": "hover at 126,258",
+        "sub": "hover",
+        "x": 126,
+        "y": 258
+      }
+    ],
+    "pw": [],
+    "attachments": [
+      "appeared: window *hello from PlayBlocks - Notepad",
+      "appeared: menu "
+    ],
+    "style": null,
+    "flip": {
+      "v": 2,
+      "frames": 2,
+      "marks": [
+        "input",
+        "delta",
+        "input",
+        "delta",
+        "input"
+      ],
+      "pointer": 2
+    }
+  }
+]
