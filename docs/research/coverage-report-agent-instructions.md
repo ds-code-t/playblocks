@@ -1,6 +1,6 @@
 # Instructions for a consumer project's agent: making a PlayBlocks coverage report
 
-Draft (Dan, voice, 2026-12-07 01:08): text to hand to the AI agent in a consumer project. Once the field-report design is locked it becomes the "Making a coverage report" page of the agents' guide (`guide/`). Background: `docs/research/coverage-reports.md`.
+Draft (Dan, voice, 2026-12-07 01:08; named 01:12): text for the AI agent in a consumer project. Once the design is locked it ships as the "Coverage report" page of the agents' guide (`guide/`), with the `report coverage` operation gathering the structured part, so "make a PlayBlocks coverage report" is all a person says. Until then, hand this file to the agent. Background: `docs/research/coverage-reports.md`.
 
 ---
 
