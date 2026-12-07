@@ -8,7 +8,7 @@ Before the 125% push, `origin/main` moved from `2b2f07b` to `cd12cb3` (open-item
 
 The board was read (`docs/board/README.md`, `docs/open-items.md`). `scripts/board.mjs` was not run and nothing was written on `main`, because this review branch may not push `main`.
 
-Display scaling was not changed during the 100% pass. The 125% pass is under "125% and 150%". The orchestrator set that scale and restores 100%.
+Display scaling was not changed during the 100% pass. The 125% and 150% passes are under "125% and 150%". The orchestrator set each scale and restores 100%.
 
 Raw output: `docs/review/grok-casita-retest-5-2026-12-07/`. Scratch for the run is `C:\pb\gcc\scratch5` (removed at the end; this clone stays).
 
@@ -19,7 +19,7 @@ Raw output: `docs/review/grok-casita-retest-5-2026-12-07/`. Scratch for the run 
 | A1 | Fix line on cover and typo | not fixed |
 | A2 | Run-log error line repeats the Fix sentence | not fixed |
 | A3 | `playblocks snapshot` with no subcommand | not fixed |
-| A4 | `frame.scale` and the system icon | 100%: works (scale 1, icon 6 px right and 2 px bottom). 125%: scale 1 matches the docs; icon mark 8 px right and 2 px bottom |
+| A4 | `frame.scale` and the system icon | 100%: works (scale 1, icon 6 px right and 2 px bottom). 125%: scale 1 matches the docs; icon mark 8 px right and 2 px bottom. 150%: scale 1 matches the docs (dpi 144, system-aware); icon mark 10 px right and 2 px bottom. With `PLAYBLOCKS_DPI_AWARE=1`, dpiAware is `per-monitor` and scale stays 1 |
 | A5 | Timeout, hover File 5 of 5, held-finds line | works |
 | B1 | No Playwright defaults, setting labels, single-test export | partly fixed |
 | B2 | Part-of-screen pictures and the picture switches | partly fixed |
@@ -1676,6 +1676,332 @@ These are the processes this pass started. The desktop session was already stopp
 | 3448 | part-shot test | exited 1 |
 | 82408 | timeline test | exited 0; `finally` closed Notepad |
 | 57184 | headed flipbook driver | exited 0; the script closed Chromium |
+
+`C:\pb\gcc\scratch5` was removed after those stops. The two junctions (`tl\node_modules\playblocks` and `tl\node_modules\@playwright\test`) were removed with `cmd /c rmdir` and no `/S` before the tree was deleted. `C:\pb\gcc\r5` was not deleted.
+
+### 150%
+
+The orchestrator set Windows display scaling to 150% on both monitors, live, with no sign-out. This pass did not change the scale, the registry, or Windows Settings, and did not run `dpi.ps1`. A fresh per-monitor-aware process recorded `C:\pb\gcc\r5\scale\verified-150.txt`:
+
+```
+perMonitorV2Aware=True
+\\.\DISPLAY5 bounds=(0,0,1920x1080) effectiveDpi=144 scale=150% primary=True
+\\.\DISPLAY6 bounds=(-1920,3,1920x1080) effectiveDpi=144 scale=150% primary=False
+```
+
+Physical bounds stay 1920×1080. Effective DPI is 144, which is 150% of 96. The Notepad this pass launched sat on the left monitor. Raw files are in `docs/review/grok-casita-retest-5-2026-12-07/scale-150/`. The first pass's scratch was already gone, so its timeline run could not be reopened. The flipbook below is this pass's 150% run.
+
+What `frame.scale` means here is the same definition as the 125% section. `guide/` does not define it. `scaleFacts` in `src/driver-windows/driver.ts` (lines 40–42) does:
+
+```
+device pixels per box unit is the window's DPI over 96 for an unaware helper (its boxes are scaled), the DPI over the
+system DPI for a system-aware one, and 1 for a per-monitor aware one (its boxes are real pixels).
+```
+
+`frame.scale` is `Math.round((dpi / base) * 1000) / 1000`, where `base` is 96, the system DPI, or the window DPI for those three helpers (`driver.ts` lines 49–50). Judgment call 115 says the same thing and names `meta.dpiAware`. Call 116 says the window picture is PrintWindow (full content, per-monitor aware), then scaled to the boxes' pixels. This pass judges against that definition. The round 4 prompt expected scale 1.5 and dpi 144, which is the unaware formula (dpi / 96).
+
+#### `frame.scale`, the icon mark, and the on-screen boxes
+
+`host serve` stayed up for the desktop session. Node pid 43424, cwd `C:\pb\gcc\scratch5\host`, listen 127.0.0.1 port 64242. `PLAYBLOCKS_DPI_AWARE` was empty, so the helper stays system-aware. Stopped in the cleanup below.
+
+Notepad restored the unsaved tab left by the 125% pass. The title was `*Scale - Notepad`, the editor already said Scale, and the status said 5 characters, Line 1, Column 6. One tab, so it is that buffer. This session did not type again.
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js session start --app notepad.exe
+```
+
+Node pid 32128. Exit 0. Wall 1312 ms. Start 2026-12-07 02:11:27.195, end 02:11:28.507. Envelope `ms` 1086. Session `s1`. Notepad pid 41556.
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js snapshot
+```
+
+Node pid 44500. Exit 1. Wall 528 ms. Start 02:11:38.778, end 02:11:39.306. Envelope:
+
+```
+{"ok":false,"op":"snapshot","ms":0,"err":{"code":"E_UNKNOWN_OP","msg":"unknown operation \"snapshot\"","retry":false,"fix":"list operations with: playblocks ops","candidates":["snapshot.viewer","snapshot.query","snapshot.outline","snapshot.at","snapshot.node","snapshot.evidence","snapshot.replay"]}}
+```
+
+Same result as A3. `snap` is the verb that writes the file. This is not a scale failure.
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js snap
+```
+
+Node pid 30512. Exit 0. Wall 548 ms. Start 02:11:42.116, end 02:11:42.664. Envelope `ms` 298. File `.playblocks\snapshots\s1-1.json`, title `*Scale - Notepad`, 44 visible. Captured at `2026-12-07T09:11:42.535Z`.
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js screenshot window.png
+```
+
+Node pid 80452. Exit 0. Wall 268 ms. Start 02:11:57.686, end 02:11:57.954. Envelope `ms` 48, 44018 bytes. Picture: `scale-150/window.png`.
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js snapshot viewer .playblocks\snapshots\s1-1.json --out C:\pb\gcc\scratch5\viewer-cli.html
+```
+
+Node pid 57380. Exit 0. Wall 623 ms. Start 02:12:02.711, end 02:12:03.334. Envelope `ms` 111, `picture` false. The desktop snapshot still does not set `file.screenshot`, same as A4. A viewer built beside `window.png` (`scale-150/viewer-on.html`) draws 42 boxes and 0 off-screen boxes.
+
+From `s1-1.json`, saved in `scale-150/measure-on.json`:
+
+```
+meta {"title":"*Scale - Notepad","app":"notepad.exe","capturedAt":"2026-12-07T09:11:42.535Z","dpi":144,"dpiAware":"system"}
+frame {"scroll":{"x":0,"y":0},"origin":{"x":-1803,"y":3},"scale":1,"screen":{"x":-1920,"y":3,"w":1920,"h":1008}}
+viewport {"width":1803,"height":1008}
+```
+
+`frame.screen` is the left monitor's work area (no taskbar): x=-1920, y=3, 1920×1008. At 100% that height was 1032, and at 125% it was 1020. The window origin is on that monitor. The PNG is 1803×1008, the same as the viewport. 1803 / 1202 = 1.5 and 1008 / 672 = 1.5, against the 100% viewport in A4. `frame.scale` stays 1 because the helper is system-aware and `meta.dpi` is 144, the same as the system DPI on this monitor (`scale = 144 / 144`).
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| `frame.scale`, `meta.dpi`, `meta.dpiAware`, `frame.screen` | the docs: scale 1 for a system-aware helper when the window DPI equals the system DPI; dpi 144 | scale 1, dpi 144, dpiAware `system`, screen the left work area 1920×1008 | matches the code comment and call 115 |
+| the round 4 prompt's scale | scale 1.5 and dpi 144 | scale 1 and dpi 144 | dpi matches; scale matches the docs, and the round 4 prompt's 1.5 is the unaware formula |
+| PNG size equals the viewport | 1803×1008 | 1803×1008, 44018 bytes | matches |
+| CLI `snapshot` with no subcommand | a file, or an alias of `snap` | `E_UNKNOWN_OP` | same as A3; `snap` wrote the file |
+| CLI viewer embeds the screenshot | a picture | `picture: false` | same as A4 |
+
+The system icon is menuitem `n41` "System", box `11,11,33×33`. Blue pixels (B > R+30, B > G+10, B > 80) inside a 30 px pad: 350 pixels, 140 inside the box. Bounds `x=36 y=26 w=18 h=20`, so the mark's right edge is x=54 and its bottom is y=46. The box ends at x=44 and y=44. The mark runs 10 px past the right and 2 px past the bottom. Round 4 recorded 10 px right and 2 px bottom at 150%. At 125% the same mark was 8 px right and 2 px bottom on a 28×28 box, and at 100% (A4) 6 px right and 2 px bottom on a 22×22 box. Picture: `scale-150/window.png`.
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| system icon mark past its box at 150% | 10 px right, 2 px bottom | 10 px right, 2 px bottom | matches |
+
+File, Edit, and View were measured with a 4 px pad and luma under 80. The tab title and the word Scale use luma under 80. Status-bar text is gray (luma under 80 finds nothing); luma under 140 finds the glyphs. Numbers: `scale-150/measure-on.json`.
+
+| Control | Box | Glyph bounds | pastRight | pastBottom | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| File | 15,62 62×48 | 32,79 28×16 | -17 | -15 | inside |
+| Edit | 89,62 66×48 | 106,79 32×16 | -17 | -15 | inside |
+| View | 167,62 75×48 | 183,79 43×16 | -16 | -15 | inside |
+| tab "Scale. Modified." | 75,14 369×48 | dark 95,32 41×13; gray text 316 px wide | -33 | -17 | inside |
+| text editor, the word Scale | 9,112 1785×839 | 34,141 58×15 | -1702 | -795 | inside |
+| Line 1, Column 6 | 33,963 91×24 | 45,969 78×14 | -1 | -4 | inside |
+| 5 characters | 167,963 98×24 | 168,969 96×13 | -1 | -5 | inside |
+| Plain text | 470,951 93×48 | 481,969 72×13 | -10 | -17 | inside |
+| Zoom (the picture says 100%) | 1238,963 47×24 | 1244,969 40×13 | -1 | -5 | inside |
+| Windows (CRLF) | 1340,963 136×24 | 1346,969 128×15 | -2 | -3 | inside |
+| UTF-8 | 1592,963 54×24 | 1599,969 45×13 | -2 | -5 | inside |
+
+Negative `past*` means the ink stops inside the box. The closest status glyphs are 1 px inside the right edge. No black rows (a row was counted when 98% of its pixels were under RGB 12): `blackRowCount` 0. Glyphs are visible. matches.
+
+#### Off the bottom of the screen
+
+This run's Notepad (pid 41556, and the process name was checked before the move) was moved with `MoveWindow` from a per-monitor v2 process, keeping the physical size 1803×1008. No other window was moved. The first off-screen picture still had the keyboard focus ring on File, left by the click that opened the menu. That ring is not the glyph: File's dark count jumped to 605 and the ink filled the box (`scale-150/measure-off-focus.json`, picture `scale-150/window-off-focus.png`). The window was moved back to y=3, the text editor was clicked, and the window was moved off again. The numbers below are that second picture.
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js act click "the \"Text editor\" Textbox"
+```
+
+Node pid 77936. Exit 0. Wall 263 ms. Start 02:14:58.822, end 02:14:59.085. Envelope `ms` 41, ref `n2`. The click was on screen, before the second move.
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js snap
+```
+
+Node pid 54344. Exit 0. Wall 266 ms. Start 02:15:07.243, end 02:15:07.509. Envelope `ms` 44. File `s1-8.json`.
+
+```
+meta {"title":"*Scale - Notepad","app":"notepad.exe","capturedAt":"2026-12-07T09:15:07.495Z","dpi":144,"dpiAware":"system"}
+frame {"origin":{"x":-1803,"y":870},"scale":1,"screen":{"x":-1920,"y":3,"w":1920,"h":1008}}
+viewport {"width":1803,"height":1008}
+```
+
+The work-area bottom is y=1011. The window runs from y=870 to y=1878. File, Edit, View, and the tab stay on the work area. The text editor and the status bar extend past it.
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js screenshot window-off.png
+```
+
+Node pid 11464. Exit 0. Wall 239 ms. Start 02:15:07.513, end 02:15:07.752. Envelope `ms` 30, 44151 bytes. The PNG is 1803×1008. `blackRowCount` is 0. The picture is still the whole window (the word Scale, the menus, the status bar), which is PrintWindow of the window, not a grab of the pixels on the monitor. Picture: `scale-150/window-off.png`.
+
+The viewer built beside that PNG (`scale-150/viewer-off.html`) draws 42 boxes, 11 of them `off` (dashed): the window, the text editor and its group, the status-bar group (two boxes), and the status texts "Line 1, Column 6", "5 characters", "Plain text", "Zoom", "Windows (CRLF)", and "UTF-8". The other 31 boxes stay on the work area. The icon mark is still 10 px past the right and 2 px past the bottom (349 blue pixels, same bounds `36,26 18×20`). File, Edit, View, the tab, the word Scale, and the status glyphs have the same bounds as the on-screen picture (`scale-150/measure-off.json`). File's dark count is 90 again, not the focus ring's 605.
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| off-screen boxes | dashed | 11 boxes class `off`, 31 not | matches |
+| picture past the screen edge | no black rows; the window's own picture | 0 black rows; full window, glyphs visible | matches |
+| `frame.scale` after the move | still 1, dpi 144 | scale 1, dpi 144, dpiAware `system` | matches |
+| icon mark after the move | 10 px right, 2 px bottom | 10 px right, 2 px bottom | matches |
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js session stop --all
+```
+
+Node pid 47356. Exit 0. Wall 242 ms. Start 02:16:38.966, end 02:16:39.208. Envelope `ms` 34, `{"stopped":1}`. No Notepad was left.
+
+#### Part of the screen, the File item, 20 px around it
+
+The test sentence, cwd `C:\pb\gcc\scratch5\tl`. The page fixture is what lets the sentence reach `boundingBox`. The spec closed the app in `finally`.
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/part.spec.ts
+```
+
+Node pid 25280. Exit 1. Wall 8152 ms. Start 02:16:58.647, end 02:17:06.799. Envelope `ms` 7620.
+
+```
+{"ok":false,"op":"test","ms":7620,"err":{"code":"E_ASSERT","msg":"1 failed, 0 passed: part.spec.ts:3 part of the Notepad File menu: TimeoutError: locator.boundingBox: Timeout 3000ms exceeded.; in \"take a screenshot of the \"File\" Menu item with 20 px around it\""}}
+```
+
+`actsInApp` in `src/steps/run.ts` does not include `screenshot`, so the sentence takes `attachPartScreenshot` on the page. Notepad has no page box. This is the same failure as B2. MISMATCH for the sentence. It is not a 150% scale failure. No Notepad was left after the test.
+
+The desktop verb does crop the window picture. During the session above:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js screenshot --of "the \"File\" Menu item" --around 20 part-file.png
+```
+
+Node pid 24084. Exit 0. Wall 399 ms. Start 02:12:45.055, end 02:12:45.454. Envelope `ms` 177, 1050 bytes. Picture: `scale-150/part-file.png`.
+
+File's box is `15,62,62×48`. `--around 20` asks for 102×88. `crop` in `src/select/pixels.ts` clamps to the picture. The box starts at x=15, so 5 px of the left margin fall outside the window picture, and the file is 97×88 (15 + 62 + 20 by 48 + 40). The height is 88, with the 20 px margin above and below. The picture shows the word File. That is the clamped crop of the window picture, in the boxes' pixels.
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| the sentence `take a screenshot of the "File" Menu item with 20 px around it` | a picture of that item | `locator.boundingBox` timeout on the page | MISMATCH, same cause as B2 |
+| CLI `--of` picture size | box 62×48 plus 20 px each side, in box pixels (102×88), clamped to the picture | 97×88; 5 px of the left margin clamped off; height exact | matches |
+| content | the File item | the word File | matches |
+
+#### Desktop timeline
+
+A short test opens Notepad, enters Scale, clicks File, hovers Save so the next capture still sees the menu, and closes the app. The first-pass run is not on disk. This run is launch `20261207-021718-560e`, record `notepad-menu-timeline-b06e5907-r0`. Notepad restored the unsaved Scale tab, and the test then entered Scale, so the title became `*ScaleScale - Notepad` and the editor said ScaleScale. The menu geometry does not depend on that word.
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/timeline.spec.ts
+```
+
+Node pid 35488. Exit 0. Wall 5344 ms. Start 02:17:17.653, end 02:17:22.997. Envelope `ms` 4820, passed 1. The app was closed in `finally`.
+
+Log lines (`scale-150/quote-log.json`):
+
+```
+{"id":19,"t":2228,"k":"input","msg":"click at 46,86"}
+{"id":22,"t":2352,"k":"delta","msg":"30 appeared, 0 changed, 0 went away"}
+{"id":23,"t":2387,"k":"shot","msg":"appeared: menu","ref":["img:202440f53421"],"chg":0.00164,"boxes":[[15,62,139,99]]}
+{"id":24,"t":2390,"k":"input","msg":"hover at 190,387"}
+```
+
+`flip.json` is `v` 2, `w` 1803, `h` 1008, two frames. The first is the window after the typed word (`img` `8f30bf99eeba`, `t` 2221, `st` 3, `chg` 1, no boxes). The second is the menu shot (`img` `202440f53421`, `t` 2387, `st` 4, `chg` 0.00164, one box `15,62,139×99`). Click 46,86 is the center of File's box `15,62,62×48`. Hover 190,387 is the center of Save's box from the open menu in the desktop session (`23,365,333×44`: 23 + 333/2 = 189.5, recorded as 190; 365 + 22 = 387).
+
+The appeared menu picture (`scale-150/appeared-menu.png`) is 1803×1008, the same grid as the viewport. The menu's box was read from a snap taken while the menu was still open in the desktop session (`scale-150/menu-snap.json`, capturedAt `2026-12-07T09:13:22.460Z`): dpi 144, dpiAware `system`, scale 1, origin -1803,3, viewport 1803×1008. Menu `n4` box `15,110,349×667`. Save `n15` box `23,365,333×44`. File `n43` was still `15,62,62×48`.
+
+That snap:
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js act click "the \"File\" Menu item"
+```
+
+Node pid 60128. Exit 0. Wall 298 ms. Start 02:13:21.913, end 02:13:22.211. Envelope `ms` 65, ref `n13`.
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js snap
+```
+
+Node pid 45396. Exit 0. Wall 264 ms. Start 02:13:22.213, end 02:13:22.477. Envelope `ms` 65. File `s1-5.json`, 72 visible. The tree lists the menu items (New tab through Exit) and File is expanded.
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js screenshot menu-window.png
+```
+
+Node pid 83608. Exit 0. Wall 232 ms. Start 02:13:22.481, end 02:13:22.713. Envelope `ms` 33, 44450 bytes. Picture: `scale-150/menu-window.png`. It does not contain the popup.
+
+Inside the menu box `15,110,349×667` the appeared PNG has 231353 near-white pixels, 974 other light pixels, and 456 dark pixels (`scale-150/appeared-region.json`). The dark pixels are the word ScaleScale in the editor, bounds `34,141 118×15` (the on-screen word Scale was 58 px wide). They do not run down the menu. The pixel at the Save center, 190,387, is RGB 249,249,249. The change box on the flip frame, `15,62,139×99`, sits on File and on that word, not on the menu. `driver.screenshot` tries `windowShot` first (`src/driver-windows/driver.ts` lines 721–727), which is the main window. The popup is a separate window, so the appeared picture cannot line up with the menu's box: the box is in the tree, and the pixels of the menu are not in the picture. Same cause as the 125% pass.
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| `appeared: menu` picture vs the menu box | the drawn menu lines up with box 15,110 349×667 on the 1803×1008 picture | picture is 1803×1008; that rectangle is the editor (the word ScaleScale, and 249,249,249 at the Save center) | MISMATCH |
+| picture size vs the frame | 1803×1008, the boxes' pixels | 1803×1008, `flip.w` 1803, `flip.h` 1008 | matches |
+
+#### Workbench flipbook
+
+`workbench --open false`, cwd `C:\pb\gcc\scratch5\tl`, so it did not open a browser of its own. Node pid 53412. Listen 127.0.0.1 port 49989 (`TCP 127.0.0.1:49989 0.0.0.0:0 LISTENING 53412`). The token is not recorded here. A headed Chromium, launched by this pass with no Playwright viewport (so the page uses the monitor scale), was placed on the left monitor. The flipbook opens on frame 1. This run has two frames, so the script stepped once, to the menu frame, before the screenshot.
+
+```
+node C:\pb\gcc\scratch5\tl\flipbook.mjs
+```
+
+Node pid 52972. Exit 0. Wall 2387 ms. Start 02:19:09.963, end 02:19:12.350. The script closed the browser. `devicePixelRatio` was 1.5. `screenX` -1200, `screenY` 30, outer width 1000, so the right edge is at -200, on the left monitor. The monitor's CSS size was 1280×720, which is the left monitor's 1920×1080 at 150%. The work-area CSS height was 672, which is 1008 / 1.5.
+
+Opened `tests/timeline.spec.ts`, test "notepad menu timeline" (launch `20261207-021718-560e`). The dialog title is `Flipbook: notepad menu timeline`. The label is `frame 2 of 2 · 2.4 s · step 4: hover over the "Save" Menu item`. The marks list is `2.39 s · hover at 190,387`. The picture's natural size is 1803×1008. Its CSS size was 787×440, so `k = clientWidth / flip.w` is 0.436494731. Numbers: `scale-150/flip-measure.json`.
+
+| Layer | Recorded point or box | `style.left` / `style.top` (and size) | On the picture | Delta |
+| --- | --- | --- | --- | --- |
+| `.flip-box` | 15,62 139×99 | 6.54742px, 27.0627px, 60.6728×43.213 | 15×k, 62×k, 139×k, 99×k | the recorded style matches those products |
+| `.flip-press` "hover at 190,387" | 190, 387 | 82.934px, 168.923px | center 82.927, 168.917 | under 0.01 CSS px from `190*k`, `387*k` |
+| `.flip-cursor` "the pointer" | 190, 387 | 82.934px, 168.923px | center 82.927, 168.917 | under 0.01 CSS px |
+
+The press ring is 22×22 with a -11 px margin, and the cursor is 12×12 with a -6 px margin, so both centers sit on the recorded point. That point is the center of the Save box. On the picture it sits in the empty editor, because the menu is not in the frame. The change box sits on File and the word ScaleScale, which is the box `flip.json` records. The layers line up with the flip coordinates. The page screenshot is `scale-150/wb-flip.png`, the Workbench page only.
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| flipbook of this 150% run, headed, at the monitor scale | the run open, `devicePixelRatio` 1.5, window on the left monitor | frame 2 of 2, dpr 1.5, window at -1200,30 on the 1280×720 CSS screen | matches |
+| layers over the frame | press, cursor, and the change box on the flip coordinates, scaled by `clientWidth / flip.w` | centers within 0.01 CSS px of 190×k, 387×k; the box style matches 15,62 139×99 times k | matches |
+| change boxes | drawn where `flip.json` has boxes | one `.flip-box`, the frame's only box | matches that file |
+| the first pass's run | reopen it | scratch from that pass is gone; this pass's run was opened instead | said here |
+
+#### `PLAYBLOCKS_DPI_AWARE=1`
+
+The first host was stopped before this host was started. The new host is cwd `C:\pb\gcc\scratch5\aware`, node pid 78088, listen 127.0.0.1 port 50088 (`TCP 127.0.0.1:50088 0.0.0.0:0 LISTENING 78088`). Its environment has `PLAYBLOCKS_DPI_AWARE=1`. The helper inherits that and calls `SetProcessDpiAwarenessContext(-4)` (`src/driver-windows/powershell.ts` lines 281–283), which is per-monitor v2. For that helper `scaleFacts` sets the base to the window DPI, so `frame.scale` is 1.
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js session start --app notepad.exe
+```
+
+Node pid 18872. Exit 0. Wall 1299 ms. Start 02:19:58.788, end 02:20:00.087. Envelope `ms` 1061. Session `s1`. Notepad again restored the unsaved buffer, now `*ScaleScale - Notepad`.
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js snapshot
+```
+
+Node pid 22664. Exit 1. Wall 518 ms. Start 02:20:10.226, end 02:20:10.744. Same `E_UNKNOWN_OP` as A3.
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js snap
+```
+
+Node pid 51028. Exit 0. Wall 509 ms. Start 02:20:10.840, end 02:20:11.349. Envelope `ms` 269. File `s1-1.json`, 44 visible. Captured at `2026-12-07T09:20:11.220Z`.
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js screenshot aware-window.png
+```
+
+Node pid 34112. Exit 0. Wall 294 ms. Start 02:20:11.448, end 02:20:11.742. Envelope `ms` 57, 44460 bytes. Picture: `scale-150/aware-window.png`.
+
+```
+meta {"title":"*ScaleScale - Notepad","app":"notepad.exe","capturedAt":"2026-12-07T09:20:11.220Z","dpi":144,"dpiAware":"per-monitor"}
+frame {"origin":{"x":-1803,"y":3},"scale":1,"screen":{"x":-1920,"y":3,"w":1920,"h":1008}}
+viewport {"width":1803,"height":1008}
+```
+
+The PNG is 1803×1008, the same as the viewport. The system icon is the same box `11,11,33×33`. Blue pixels: 350, bounds `36,26 18×20`, 10 px past the right and 2 px past the bottom. File, Edit, and View have the same boxes and the same glyph bounds as the system-aware picture. The tab and the editor are wider because the word is ScaleScale (dark bounds 95,32 84×13 on the tab, and 33,141 119×18 in the editor). Both are inside. Status glyphs (luma under 140) stay inside; the closest is 1 px ("10 characters", pastRight -1). `blackRowCount` is 0. Numbers: `scale-150/measure-aware.json`.
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| `meta.dpiAware` and `frame.scale` | `per-monitor`, scale 1 | `per-monitor`, scale 1, dpi 144, screen the left work area 1920×1008 | matches |
+| system icon mark | the drawn mark against its box | 10 px right, 2 px bottom, same 33×33 box | matches the system-aware 150% picture |
+| File, Edit, View, tab, editor, status | glyphs inside their boxes, within a few px | all inside; closest status glyph 1 px from the right edge | matches |
+
+```
+node C:\pb\gcc\r5\repo\dist\cli\bin.js session stop --all
+```
+
+Node pid 59112. Exit 0. Wall 250 ms. Start 02:20:49.249, end 02:20:49.499. Envelope `ms` 34, `{"stopped":1}`. No Notepad was left.
+
+#### Cleanup
+
+These are the processes this pass started. Both servers from the system-aware half were already stopped before the aware host. The browser was closed by the flipbook script. Every server was stopped with `host stop` from its own directory (127.0.0.1 only). Each of those processes then exited 0.
+
+| pid | what | how it stopped |
+| --- | --- | --- |
+| 43424 | `host serve` on 127.0.0.1:64242, `PLAYBLOCKS_DPI_AWARE` empty | `host stop` from `C:\pb\gcc\scratch5\host`, node pid 41456, exit 0, wall 672 ms, 02:19:31.790–02:19:32.462, envelope `ms` 117, `{"stopped":43424,"graceful":true}` |
+| 32128 | `session start` | exited 0; the session was `s1` |
+| 47356 | `session stop --all` | exited 0; stopped 1 |
+| 25280 | part-shot test | exited 1 |
+| 35488 | timeline test | exited 0; `finally` closed Notepad |
+| 53412 | Workbench on 127.0.0.1:49989 | `host stop` from `C:\pb\gcc\scratch5\tl`, node pid 5616, exit 0, wall 669 ms, 02:19:31.790–02:19:32.459, envelope `ms` 117, `{"stopped":53412,"graceful":true}` |
+| 52972 | headed flipbook driver | exited 0; the script closed Chromium |
+| 78088 | `host serve` on 127.0.0.1:50088, `PLAYBLOCKS_DPI_AWARE=1` | `host stop` from `C:\pb\gcc\scratch5\aware`, node pid 26012, exit 0, wall 665 ms, 02:20:58.938–02:20:59.603, envelope `ms` 120, `{"stopped":78088,"graceful":true}` |
+| 18872 | aware `session start` | exited 0; the session was `s1` |
+| 59112 | aware `session stop --all` | exited 0; stopped 1 |
 
 `C:\pb\gcc\scratch5` was removed after those stops. The two junctions (`tl\node_modules\playblocks` and `tl\node_modules\@playwright\test`) were removed with `cmd /c rmdir` and no `/S` before the tree was deleted. `C:\pb\gcc\r5` was not deleted.
 

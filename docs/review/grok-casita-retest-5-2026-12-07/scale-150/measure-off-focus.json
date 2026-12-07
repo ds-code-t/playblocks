@@ -1,0 +1,976 @@
+{
+  "png": {
+    "width": 1803,
+    "height": 1008,
+    "bytes": 44848
+  },
+  "viewport": {
+    "width": 1803,
+    "height": 1008
+  },
+  "meta": {
+    "title": "*Scale - Notepad",
+    "app": "notepad.exe",
+    "capturedAt": "2026-12-07T09:14:22.159Z",
+    "dpi": 144,
+    "dpiAware": "system"
+  },
+  "frame": {
+    "scroll": {
+      "x": 0,
+      "y": 0
+    },
+    "origin": {
+      "x": -1803,
+      "y": 870
+    },
+    "scale": 1,
+    "screen": {
+      "x": -1920,
+      "y": 3,
+      "w": 1920,
+      "h": 1008
+    },
+    "treeAt": 1796634862116
+  },
+  "pngMatchesViewport": true,
+  "icon": {
+    "ref": "n41",
+    "role": "menuitem",
+    "name": "System",
+    "box": {
+      "x": 11,
+      "y": 11,
+      "w": 33,
+      "h": 33
+    },
+    "level": "visible",
+    "pad": 30,
+    "blue": {
+      "n": 349,
+      "inside": 140,
+      "bounds": {
+        "x": 36,
+        "y": 26,
+        "w": 18,
+        "h": 20
+      },
+      "pastLeft": -25,
+      "pastTop": -15,
+      "pastRight": 10,
+      "pastBottom": 2
+    }
+  },
+  "controls": [
+    {
+      "ref": "n13",
+      "role": "menuitem",
+      "name": "File",
+      "box": {
+        "x": 15,
+        "y": 62,
+        "w": 62,
+        "h": 48
+      },
+      "pad": 4,
+      "dark80": {
+        "n": 605,
+        "inside": 421,
+        "bounds": {
+          "x": 14,
+          "y": 62,
+          "w": 64,
+          "h": 50
+        },
+        "pastLeft": 1,
+        "pastTop": 0,
+        "pastRight": 1,
+        "pastBottom": 2,
+        "limit": 80
+      },
+      "dark140": {
+        "n": 772,
+        "inside": 514,
+        "bounds": {
+          "x": 13,
+          "y": 62,
+          "w": 66,
+          "h": 50
+        },
+        "pastLeft": 2,
+        "pastTop": 0,
+        "pastRight": 2,
+        "pastBottom": 2,
+        "limit": 140
+      }
+    },
+    {
+      "ref": "n14",
+      "role": "menuitem",
+      "name": "Edit",
+      "box": {
+        "x": 89,
+        "y": 62,
+        "w": 66,
+        "h": 48
+      },
+      "pad": 4,
+      "dark80": {
+        "n": 110,
+        "inside": 110,
+        "bounds": {
+          "x": 106,
+          "y": 79,
+          "w": 32,
+          "h": 16
+        },
+        "pastLeft": -17,
+        "pastTop": -17,
+        "pastRight": -17,
+        "pastBottom": -15,
+        "limit": 80
+      },
+      "dark140": {
+        "n": 143,
+        "inside": 143,
+        "bounds": {
+          "x": 106,
+          "y": 79,
+          "w": 32,
+          "h": 16
+        },
+        "pastLeft": -17,
+        "pastTop": -17,
+        "pastRight": -17,
+        "pastBottom": -15,
+        "limit": 140
+      }
+    },
+    {
+      "ref": "n15",
+      "role": "menuitem",
+      "name": "View",
+      "box": {
+        "x": 167,
+        "y": 62,
+        "w": 75,
+        "h": 48
+      },
+      "pad": 4,
+      "dark80": {
+        "n": 120,
+        "inside": 120,
+        "bounds": {
+          "x": 183,
+          "y": 79,
+          "w": 43,
+          "h": 16
+        },
+        "pastLeft": -16,
+        "pastTop": -17,
+        "pastRight": -16,
+        "pastBottom": -15,
+        "limit": 80
+      },
+      "dark140": {
+        "n": 169,
+        "inside": 169,
+        "bounds": {
+          "x": 182,
+          "y": 79,
+          "w": 44,
+          "h": 16
+        },
+        "pastLeft": -15,
+        "pastTop": -17,
+        "pastRight": -16,
+        "pastBottom": -15,
+        "limit": 140
+      }
+    },
+    {
+      "ref": "n7",
+      "role": "tab",
+      "name": "Scale. Modified.",
+      "box": {
+        "x": 75,
+        "y": 14,
+        "w": 369,
+        "h": 48
+      },
+      "pad": 4,
+      "dark80": {
+        "n": 152,
+        "inside": 141,
+        "bounds": {
+          "x": 71,
+          "y": 32,
+          "w": 65,
+          "h": 34
+        },
+        "pastLeft": 4,
+        "pastTop": -18,
+        "pastRight": -308,
+        "pastBottom": 4,
+        "limit": 80
+      },
+      "dark140": {
+        "n": 258,
+        "inside": 243,
+        "bounds": {
+          "x": 71,
+          "y": 32,
+          "w": 340,
+          "h": 34
+        },
+        "pastLeft": 4,
+        "pastTop": -18,
+        "pastRight": -33,
+        "pastBottom": 4,
+        "limit": 140
+      }
+    },
+    {
+      "ref": "n2",
+      "role": "textbox",
+      "name": "Text editor",
+      "box": {
+        "x": 9,
+        "y": 112,
+        "w": 1785,
+        "h": 839
+      },
+      "pad": 4,
+      "dark80": {
+        "n": 400,
+        "inside": 228,
+        "bounds": {
+          "x": 16,
+          "y": 108,
+          "w": 76,
+          "h": 48
+        },
+        "pastLeft": -7,
+        "pastTop": 4,
+        "pastRight": -1702,
+        "pastBottom": -795,
+        "limit": 80
+      },
+      "dark140": {
+        "n": 438,
+        "inside": 256,
+        "bounds": {
+          "x": 15,
+          "y": 108,
+          "w": 77,
+          "h": 48
+        },
+        "pastLeft": -6,
+        "pastTop": 4,
+        "pastRight": -1702,
+        "pastBottom": -795,
+        "limit": 140
+      }
+    },
+    {
+      "ref": "n33",
+      "role": "text",
+      "name": "Line 1, Column 6",
+      "box": {
+        "x": 33,
+        "y": 963,
+        "w": 91,
+        "h": 24
+      },
+      "pad": 4,
+      "dark80": {
+        "n": 0,
+        "inside": 0,
+        "limit": 80
+      },
+      "dark140": {
+        "n": 168,
+        "inside": 168,
+        "bounds": {
+          "x": 45,
+          "y": 969,
+          "w": 78,
+          "h": 14
+        },
+        "pastLeft": -12,
+        "pastTop": -6,
+        "pastRight": -1,
+        "pastBottom": -4,
+        "limit": 140
+      }
+    },
+    {
+      "ref": "n34",
+      "role": "text",
+      "name": "5 characters",
+      "box": {
+        "x": 167,
+        "y": 963,
+        "w": 98,
+        "h": 24
+      },
+      "pad": 4,
+      "dark80": {
+        "n": 0,
+        "inside": 0,
+        "limit": 80
+      },
+      "dark140": {
+        "n": 239,
+        "inside": 239,
+        "bounds": {
+          "x": 168,
+          "y": 969,
+          "w": 96,
+          "h": 13
+        },
+        "pastLeft": -1,
+        "pastTop": -6,
+        "pastRight": -1,
+        "pastBottom": -5,
+        "limit": 140
+      }
+    },
+    {
+      "ref": "n35",
+      "role": "text",
+      "name": "Plain text",
+      "box": {
+        "x": 470,
+        "y": 951,
+        "w": 93,
+        "h": 48
+      },
+      "pad": 4,
+      "dark80": {
+        "n": 0,
+        "inside": 0,
+        "limit": 80
+      },
+      "dark140": {
+        "n": 199,
+        "inside": 199,
+        "bounds": {
+          "x": 481,
+          "y": 969,
+          "w": 72,
+          "h": 13
+        },
+        "pastLeft": -11,
+        "pastTop": -18,
+        "pastRight": -10,
+        "pastBottom": -17,
+        "limit": 140
+      }
+    },
+    {
+      "ref": "n36",
+      "role": "text",
+      "name": "Zoom",
+      "box": {
+        "x": 1238,
+        "y": 963,
+        "w": 47,
+        "h": 24
+      },
+      "pad": 4,
+      "dark80": {
+        "n": 0,
+        "inside": 0,
+        "limit": 80
+      },
+      "dark140": {
+        "n": 131,
+        "inside": 131,
+        "bounds": {
+          "x": 1244,
+          "y": 969,
+          "w": 40,
+          "h": 13
+        },
+        "pastLeft": -6,
+        "pastTop": -6,
+        "pastRight": -1,
+        "pastBottom": -5,
+        "limit": 140
+      }
+    },
+    {
+      "ref": "n37",
+      "role": "text",
+      "name": "Windows (CRLF)",
+      "box": {
+        "x": 1340,
+        "y": 963,
+        "w": 136,
+        "h": 24
+      },
+      "pad": 4,
+      "dark80": {
+        "n": 0,
+        "inside": 0,
+        "limit": 80
+      },
+      "dark140": {
+        "n": 364,
+        "inside": 364,
+        "bounds": {
+          "x": 1346,
+          "y": 969,
+          "w": 128,
+          "h": 15
+        },
+        "pastLeft": -6,
+        "pastTop": -6,
+        "pastRight": -2,
+        "pastBottom": -3,
+        "limit": 140
+      }
+    },
+    {
+      "ref": "n38",
+      "role": "text",
+      "name": "UTF-8",
+      "box": {
+        "x": 1592,
+        "y": 963,
+        "w": 54,
+        "h": 24
+      },
+      "pad": 4,
+      "dark80": {
+        "n": 0,
+        "inside": 0,
+        "limit": 80
+      },
+      "dark140": {
+        "n": 120,
+        "inside": 120,
+        "bounds": {
+          "x": 1599,
+          "y": 969,
+          "w": 45,
+          "h": 13
+        },
+        "pastLeft": -7,
+        "pastTop": -6,
+        "pastRight": -2,
+        "pastBottom": -5,
+        "limit": 140
+      }
+    }
+  ],
+  "blackRowCount": 0,
+  "blackRows": [],
+  "names": [
+    {
+      "ref": "n0",
+      "role": "window",
+      "name": "*Scale - Notepad",
+      "box": {
+        "x": 0,
+        "y": 0,
+        "w": 1803,
+        "h": 1008
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n1",
+      "role": "group",
+      "name": "",
+      "box": {
+        "x": 9,
+        "y": 112,
+        "w": 1785,
+        "h": 839
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n2",
+      "role": "textbox",
+      "name": "Text editor",
+      "box": {
+        "x": 9,
+        "y": 112,
+        "w": 1785,
+        "h": 839
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n3",
+      "role": "group",
+      "name": "",
+      "box": {
+        "x": 69,
+        "y": 14,
+        "w": 431,
+        "h": 48
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n4",
+      "role": "group",
+      "name": "",
+      "box": {
+        "x": 69,
+        "y": 14,
+        "w": 431,
+        "h": 48
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n5",
+      "role": "tablist",
+      "name": "",
+      "box": {
+        "x": 69,
+        "y": 14,
+        "w": 431,
+        "h": 48
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n6",
+      "role": "listbox",
+      "name": "System",
+      "box": {
+        "x": 72,
+        "y": 14,
+        "w": 372,
+        "h": 48
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n7",
+      "role": "tab",
+      "name": "Scale. Modified.",
+      "box": {
+        "x": 75,
+        "y": 14,
+        "w": 369,
+        "h": 48
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n8",
+      "role": "text",
+      "name": "Scale",
+      "box": {
+        "x": 94,
+        "y": 26,
+        "w": 42,
+        "h": 23
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n9",
+      "role": "button",
+      "name": "Add New Tab",
+      "box": {
+        "x": 449,
+        "y": 23,
+        "w": 48,
+        "h": 36
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n10",
+      "role": "group",
+      "name": "",
+      "box": {
+        "x": 9,
+        "y": 62,
+        "w": 1785,
+        "h": 50
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n11",
+      "role": "group",
+      "name": "",
+      "box": {
+        "x": 9,
+        "y": 62,
+        "w": 1785,
+        "h": 50
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n12",
+      "role": "menubar",
+      "name": "",
+      "box": {
+        "x": 9,
+        "y": 62,
+        "w": 239,
+        "h": 48
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n13",
+      "role": "menuitem",
+      "name": "File",
+      "box": {
+        "x": 15,
+        "y": 62,
+        "w": 62,
+        "h": 48
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n14",
+      "role": "menuitem",
+      "name": "Edit",
+      "box": {
+        "x": 89,
+        "y": 62,
+        "w": 66,
+        "h": 48
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n15",
+      "role": "menuitem",
+      "name": "View",
+      "box": {
+        "x": 167,
+        "y": 62,
+        "w": 75,
+        "h": 48
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n16",
+      "role": "button",
+      "name": "Headings",
+      "box": {
+        "x": 656,
+        "y": 62,
+        "w": 84,
+        "h": 48
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n17",
+      "role": "button",
+      "name": "Lists",
+      "box": {
+        "x": 740,
+        "y": 62,
+        "w": 84,
+        "h": 48
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n18",
+      "role": "button",
+      "name": "Bold (Ctrl+B)",
+      "box": {
+        "x": 824,
+        "y": 62,
+        "w": 48,
+        "h": 48
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n19",
+      "role": "button",
+      "name": "Italic (Ctrl+I)",
+      "box": {
+        "x": 872,
+        "y": 62,
+        "w": 48,
+        "h": 48
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n20",
+      "role": "button",
+      "name": "Strikethrough (Ctrl+Shift+X)",
+      "box": {
+        "x": 920,
+        "y": 62,
+        "w": 48,
+        "h": 48
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n21",
+      "role": "button",
+      "name": "Link (Ctrl+K)",
+      "box": {
+        "x": 968,
+        "y": 62,
+        "w": 48,
+        "h": 48
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n22",
+      "role": "button",
+      "name": "Table",
+      "box": {
+        "x": 1016,
+        "y": 62,
+        "w": 83,
+        "h": 48
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n23",
+      "role": "button",
+      "name": "Clear formatting (Ctrl+Space)",
+      "box": {
+        "x": 1100,
+        "y": 62,
+        "w": 48,
+        "h": 48
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n24",
+      "role": "button",
+      "name": "Writing tools",
+      "box": {
+        "x": 1545,
+        "y": 62,
+        "w": 84,
+        "h": 48
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n25",
+      "role": "button",
+      "name": "What's new",
+      "box": {
+        "x": 1635,
+        "y": 64,
+        "w": 45,
+        "h": 45
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n26",
+      "role": "button",
+      "name": "User avatar",
+      "box": {
+        "x": 1686,
+        "y": 62,
+        "w": 45,
+        "h": 48
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n27",
+      "role": "button",
+      "name": "Settings",
+      "box": {
+        "x": 1737,
+        "y": 62,
+        "w": 45,
+        "h": 48
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n31",
+      "role": "group",
+      "name": "",
+      "box": {
+        "x": 9,
+        "y": 951,
+        "w": 1785,
+        "h": 48
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n32",
+      "role": "group",
+      "name": "",
+      "box": {
+        "x": 9,
+        "y": 951,
+        "w": 1785,
+        "h": 48
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n33",
+      "role": "text",
+      "name": "Line 1, Column 6",
+      "box": {
+        "x": 33,
+        "y": 963,
+        "w": 91,
+        "h": 24
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n34",
+      "role": "text",
+      "name": "5 characters",
+      "box": {
+        "x": 167,
+        "y": 963,
+        "w": 98,
+        "h": 24
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n35",
+      "role": "text",
+      "name": "Plain text",
+      "box": {
+        "x": 470,
+        "y": 951,
+        "w": 93,
+        "h": 48
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n36",
+      "role": "text",
+      "name": "Zoom",
+      "box": {
+        "x": 1238,
+        "y": 963,
+        "w": 47,
+        "h": 24
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n37",
+      "role": "text",
+      "name": "Windows (CRLF)",
+      "box": {
+        "x": 1340,
+        "y": 963,
+        "w": 136,
+        "h": 24
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n38",
+      "role": "text",
+      "name": "UTF-8",
+      "box": {
+        "x": 1592,
+        "y": 963,
+        "w": 54,
+        "h": 24
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n39",
+      "role": "banner",
+      "name": "*Scale - Notepad",
+      "box": {
+        "x": 11,
+        "y": 11,
+        "w": 1781,
+        "h": 34
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n40",
+      "role": "menubar",
+      "name": "System Menu Bar",
+      "box": {
+        "x": 11,
+        "y": 11,
+        "w": 33,
+        "h": 33
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n41",
+      "role": "menuitem",
+      "name": "System",
+      "box": {
+        "x": 11,
+        "y": 11,
+        "w": 33,
+        "h": 33
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n42",
+      "role": "button",
+      "name": "Minimize",
+      "box": {
+        "x": 1583,
+        "y": 1,
+        "w": 71,
+        "h": 44
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n43",
+      "role": "button",
+      "name": "Maximize",
+      "box": {
+        "x": 1654,
+        "y": 1,
+        "w": 70,
+        "h": 44
+      },
+      "level": "visible"
+    },
+    {
+      "ref": "n44",
+      "role": "button",
+      "name": "Close",
+      "box": {
+        "x": 1724,
+        "y": 1,
+        "w": 71,
+        "h": 44
+      },
+      "level": "visible"
+    }
+  ]
+}

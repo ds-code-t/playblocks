@@ -1,0 +1,18 @@
+{
+  "pid": 52972,
+  "exit": 0,
+  "signal": null,
+  "start": "2026-12-07 02:19:09.963",
+  "end": "2026-12-07 02:19:12.350",
+  "ms": 2387,
+  "cwd": "C:\\pb\\gcc\\scratch5\\tl",
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\scratch5\\tl\\flipbook.mjs",
+    "C:\\pb\\gcc\\scratch5\\tl",
+    "C:\\pb\\gcc\\r5\\repo\\docs\\review\\grok-casita-retest-5-2026-12-07\\scale-150\\wb-flip.png",
+    "C:\\pb\\gcc\\r5\\repo\\docs\\review\\grok-casita-retest-5-2026-12-07\\scale-150\\flip-measure.json"
+  ],
+  "dpiAwareEnv": "",
+  "tzOffsetMin": 420
+}

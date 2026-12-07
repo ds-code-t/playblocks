@@ -1,0 +1,18 @@
+{
+  "pid": 47356,
+  "exit": 0,
+  "signal": null,
+  "start": "2026-12-07 02:16:38.966",
+  "end": "2026-12-07 02:16:39.208",
+  "ms": 242,
+  "cwd": "C:\\pb\\gcc\\scratch5\\host",
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "session",
+    "stop",
+    "--all"
+  ],
+  "dpiAwareEnv": "",
+  "tzOffsetMin": 420
+}

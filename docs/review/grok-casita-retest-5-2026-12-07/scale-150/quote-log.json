@@ -1,0 +1,109 @@
+{
+  "launch": "20261207-021718-560e",
+  "record": "notepad-menu-timeline-b06e5907-r0",
+  "keep": [
+    {
+      "id": 13,
+      "t": 2028,
+      "k": "input",
+      "msg": "type at 902,532 (5 characters)"
+    },
+    {
+      "id": 17,
+      "t": 2166,
+      "k": "delta",
+      "msg": "6 appeared, 0 changed, 6 went away"
+    },
+    {
+      "id": 18,
+      "t": 2221,
+      "k": "shot",
+      "msg": "appeared: window *ScaleScale - Notepad",
+      "ref": [
+        "img:8f30bf99eeba"
+      ],
+      "chg": 1,
+      "boxes": null
+    },
+    {
+      "id": 19,
+      "t": 2228,
+      "k": "input",
+      "msg": "click at 46,86"
+    },
+    {
+      "id": 22,
+      "t": 2352,
+      "k": "delta",
+      "msg": "30 appeared, 0 changed, 0 went away"
+    },
+    {
+      "id": 23,
+      "t": 2387,
+      "k": "shot",
+      "msg": "appeared: menu",
+      "ref": [
+        "img:202440f53421"
+      ],
+      "chg": 0.00164,
+      "boxes": [
+        [
+          15,
+          62,
+          139,
+          99
+        ]
+      ]
+    },
+    {
+      "id": 24,
+      "t": 2390,
+      "k": "input",
+      "msg": "hover at 190,387"
+    }
+  ],
+  "menuRoles": [
+    {
+      "t": 2352,
+      "kind": "appear",
+      "role": "menu",
+      "name": "",
+      "box": null,
+      "keys": [
+        "t",
+        "kind",
+        "text",
+        "name",
+        "role"
+      ]
+    },
+    {
+      "t": 2352,
+      "kind": "appear",
+      "role": "menuitem",
+      "name": "Save",
+      "box": null,
+      "keys": [
+        "t",
+        "kind",
+        "text",
+        "name",
+        "role"
+      ]
+    },
+    {
+      "t": 2352,
+      "kind": "appear",
+      "role": "text",
+      "name": "Save",
+      "box": null,
+      "keys": [
+        "t",
+        "kind",
+        "text",
+        "name",
+        "role"
+      ]
+    }
+  ]
+}

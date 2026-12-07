@@ -1,0 +1,17 @@
+{
+  "pid": 80452,
+  "exit": 0,
+  "signal": null,
+  "start": "2026-12-07 02:11:57.686",
+  "end": "2026-12-07 02:11:57.954",
+  "ms": 268,
+  "cwd": "C:\\pb\\gcc\\scratch5\\host",
+  "cmd": [
+    "node",
+    "C:\\pb\\gcc\\r5\\repo\\dist\\cli\\bin.js",
+    "screenshot",
+    "C:\\pb\\gcc\\r5\\repo\\docs\\review\\grok-casita-retest-5-2026-12-07\\scale-150\\window.png"
+  ],
+  "dpiAwareEnv": "",
+  "tzOffsetMin": 420
+}

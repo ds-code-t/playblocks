@@ -1,0 +1,1 @@
+{"ok":false,"op":"test","ms":7620,"err":{"code":"E_ASSERT","msg":"1 failed, 0 passed: part.spec.ts:3 part of the Notepad File menu: TimeoutError: locator.boundingBox: Timeout 3000ms exceeded.; in \"take a screenshot of the \"File\" Menu item with 20 px around it\"","retry":false,"fix":"full report: C:\\pb\\gcc\\scratch5\\tl\\.playblocks\\last-run.json"}}
