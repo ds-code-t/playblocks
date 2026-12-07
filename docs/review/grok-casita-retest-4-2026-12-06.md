@@ -223,6 +223,43 @@ The other 18 logs have no such line.
 | 20 of 20 find the File menu (round 3: 1 of 5 kept only the tab strip) | 20 passed | `passed` 20, `failed` 0. Every hover step is 75–100 ms | matches |
 | when the window is read again, the log says so | quote `the window was replaced: reading the program's main window again` | that line is in run 3 and run 17, and both hovers passed | matches |
 
+## Text Editor, five fresh Notepads
+
+Round 3's first double-quoted "Text Editor" hover had no Fix line. This rerun is five fresh Notepads, the double-quoted hover only, no settle of our own. Spec `harness/tests/hover-case-5.spec.ts`: `open the "Notepad" App`, then `hover over the "Text Editor" Textbox`, then `close the App`.
+
+Command, cwd `C:\pb\gcc\scratch\proj3b`:
+
+```
+node C:\pb\gcc\r4\repo\dist\cli\bin.js test tests/hover-case-5.spec.ts
+```
+
+Node pid 30544. Exit 1. Wall clock 51268 ms. Started 17:00:33.650 MST, ended 17:01:24.919 MST. Envelope `ms` 50775. Folder `playblocks-results/20261206-170034-dd84`. Stdout: `raw/part3b/stdout.txt`.
+
+The envelope's `err.msg` names all five failures, and each one contains this Fix line:
+
+```
+Fix: "Text editor" differs only in letter case: double quotes keep case, so write it as the app shows it, or in single quotes ('Text Editor') to ignore case
+```
+
+The same two lines are in each record's error `msg` (`raw/part3b/runN-record.json`) and in run 1's `raw/part3b/run1-error-context.md`:
+
+```
+PbError: nothing matches the "Text Editor" Textbox
+Fix: "Text editor" differs only in letter case: double quotes keep case, so write it as the app shows it, or in single quotes ('Text Editor') to ignore case
+```
+
+The run log's error line is the PbError only. Run 1, `raw/part3b/run1-log.jsonl`:
+
+```
+{"id":16,"t":7116,"k":"error","lvl":"error","p":3,"msg":"PbError: nothing matches the \"Text Editor\" Textbox","sig":"66f4c270","tpl":"T9"}
+```
+
+Hover step `ms` (the name does not match, so the step uses its timeout, then the Fix is attached): 5031, 5078, 5060, 5035, 5098.
+
+| Check | Expected | Got | Verdict |
+| --- | --- | --- | --- |
+| how many of 5 show the Fix line | count them | 5 of 5 in the CLI envelope, 5 of 5 in the record error `msg`, 5 of 5 would be the count. The log line itself has no Fix sentence | matches (5 of 5) |
+
 ## 4. Held finds say so
 
 The 20,000-row page from the round 3 harness (`harness/tests/big-page.spec.ts`). Default step budget is 800 ms (`recipe` `step`). A second run (`harness/tests/big-page-budget.spec.ts`) sets `settings({ composite: { recipe: 'step', budgetMs: 300 } })`, which the recipe names `step+`.
