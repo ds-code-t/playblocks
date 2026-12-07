@@ -3,9 +3,10 @@
 status: active
 purpose: Group the open items by functionality into review-lock-build batches
 started: 2026-12-07T04:27:41Z
-last seen: 2026-12-07T04:27:50Z
+last seen: 2026-12-07T04:29:05Z
 inbox mark: 2026-12-07T04:27:41Z
 
 ## Log
 - 2026-12-07T04:27:41Z started: Group the open items by functionality into review-lock-build batches
 - 2026-12-07T04:27:48Z claimed oi-grouping
+- 2026-12-07T04:29:05Z released oi-grouping: open-items.md regrouped into 9 groups (688b650)
