@@ -1,0 +1,4 @@
+search radius=24. Among shifts with the most dark pixels (luma under 140), the closest to 0,0.
+scale-150/window.png box=11,11,33x33 darkAt00=42 peakSlide=10,6 peakDark=131
+scale-150/aware/window.png box=11,11,33x33 darkAt00=42 peakSlide=10,6 peakDark=131
+scale-125/window.png box=9,9,28x28 darkAt00=28 peakSlide=8,5 peakDark=91

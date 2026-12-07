@@ -1,0 +1,2 @@
+default host: PLAYBLOCKS_DPI_AWARE cleared before host serve (<unset>)
+aware host: PLAYBLOCKS_DPI_AWARE=1
