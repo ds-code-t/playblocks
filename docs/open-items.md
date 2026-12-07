@@ -9,19 +9,7 @@ Sections: **Composite**, **Grammar** (step words), **Data** (values, expressions
 | # | Section | Item | Claude's suggestion |
 | --- | --- | --- | --- |
 | 10 | Agents | (Paused by Dan, 13:06.) Profiles, the upgrade check, the profile-making protocol, variants with their own actions, the verb override cascade with "do the usual", the "depending on" block: agreed in talk, "keep it open, I just want to review it". Lock? | Lock after a short review |
-| 32 | Agents | Logs research Q1: decode JPEG for change scores with a small decoder of our own (8 by 8 block averages only), `jpeg-js`, or store PNG? | Our own small decoder |
-| 33 | Agents | Q2: Playwright attachments for repeated pictures: attach only new ones, or every step as today (shared only inside PlayBlocks' files)? | Only new ones |
-| 34 | Agents | Q3: default log depth for Workbench runs: `normal`, or `deep` kept only on failure? | `deep`, kept on failure |
-| 35 | Agents | Q4: scan passed tests for signals at the end of each attempt, or only on a later scan (off by default)? | Later scan only |
-| 36 | Agents | Q5: starting thresholds (a cell changed at 24 brightness or 36 colour, noise up to 2 cells, big change at 30%), tuned later on Casita? | Yes |
-| 37 | Agents | Q6: first signals version reads PlayBlocks' log and the browser's watch stream; server logs later? | Yes |
-| 38 | Agents | Q7: setting names `logDepth`, `keepDeep`, `signals`, `signalScan`, `visual` (`bigChange`, `keepExact`, `ignore`)? | Keep |
-| 39 | Agents | Deep research Q1 (`docs/research/ai-efficient-logs-deep-research.md`): dashboard engine `sql.js` → official `@sqlite.org/sqlite-wasm` (Apache-2.0, FTS5, 3 MB)? | Switch |
-| 40 | Agents | Q2: `jpeg-js` (BSD-3, already installed through Lighthouse) as a direct dependency? | Yes (answers Q32) |
-| 41 | Agents | Q3: trigram index only on short text, body index built on first use? | Yes |
-| 42 | Agents | Q4: live flipbook default: off, Workbench only, or record always and keep on failure? | Record always, keep on failure |
-| 43 | Agents | Q5: volatile screen regions learned from quiet frames, or only a project's `visual.ignore` list? | Learned, reported in the log, plus the list |
-| 44 | Agents | Q6: nothing neural now; one optional Workbench-only "similar failures" provider later (`onnxruntime-web`, 23 MB model)? | Yes |
+| 44 | Agents | (Held by Dan, 19:57.) Q6: nothing neural now; one optional Workbench-only "similar failures" provider later (`onnxruntime-web`, 23 MB model)? | Yes |
 | 45 | Agents | Q7: MCP replies plain text by default, structured on request? | Yes |
 | 46 | Reporting | Q8: ReportPortal: one APNG flipbook per failed test; check it animates inline and whether links to earlier attachments work on your instance | Try on your instance |
 | 47 | Agents | Q9: baseline = the last 10 passing runs of the same test (any branch, any machine)? | Yes |
@@ -62,6 +50,7 @@ Sections: **Composite**, **Grammar** (step words), **Data** (values, expressions
 
 ## Closed
 
+- 32 to 43 (2026-12-06 17:28 to 18:55, locked 19:57; `docs/design.md`, "batch 3"): PNG pictures; exact repeats stored once, and anything taken out of a run carries its own pictures; log depth by inheritance scope; passed tests scanned later; no noise drop and no big-change flag by default; signals read only what passes through PlayBlocks (server logs dropped for good); setting names kept, with plain labels; the dashboard keeps `sql.js` and there is no search index at all; areas that change by themselves learned. Added in the talk, all to build (gaps G82 to G95): the perceptual hash library, the style fingerprint, two switches (pictures, scoring), part-of-screen pictures, `log cut`, a worked search example, the one timeline per test with the input track, one capture with many views, clips, the flipbook block and a raw switch on every picture view.
 - 25 and 26 (2026-12-06 evening, the remote build): the layer cut is the desktop backend, the graft's launch side and Playwright's server; the run map existed for one computer and is now reachable over the machine connection; one path selector now (`docs/research/remote-machines.md`). Remote machines built (`docs/review/build-2026-12-06-remote-machines.md`).
 - 4 to 9 (2026-12-06 12:29 to 13:06, locked 13:06; `docs/design.md`, "batch 2"): experiments later; no installed helpers, Mac and Linux desktop control as tech debt; "failure diagnosis"; the "system" and "environment" proxy entries; health checks; the ledger; crash-safe publishing; retention and the admin page; launch names; trace already in the master block; dashboard publishing opt-in with coloured strips.
 - 2 (2026-12-06 12:24): finding an element again scores every candidate with the signature clues and takes one only when it clearly beats the runner-up; a single exact match still wins outright; no clear winner stops and says so. Locked, to build.
@@ -69,6 +58,8 @@ Sections: **Composite**, **Grammar** (step words), **Data** (values, expressions
 - 1 (2026-12-06 12:21): item 8, the front method "j2", locked and built, with the earlier tiers as a fallback when its check fails.
 
 ## Locked, to build (not open, listed so nothing is lost)
+
+From items 32 to 43 (locked 2026-12-06 19:57; `docs/design.md`, "batch 3"; gaps G82 to G95): single-test exports carry their pictures; the perceptual hash library and the style fingerprint in the dashboard's index; switches for pictures and scoring; part-of-screen pictures; plain setting labels and the stale `visual` help text; a worked search example in the guide; `log cut`; the one timeline per test (deltas, notable appearances, the input track) with heavy research and testing; one capture with many views; clips; the flipbook block; a raw switch on every picture view.
 
 Fixed 2026-12-06 afternoon from Grok's round 3 Casita retest, with tests on Linux (round 4 checks them on Casita): the CLI's failure line keeps its `Fix:` line; a failing desktop step no longer waits 5 s for web content when the DevTools port answers with no page or not within about a second; a fresh window that was replaced at once is read again from the program's main window (the run log says so); a page whose finds are held says so once in the run log, apart from the over-budget line; the desktop snapshot records its scale (`frame.scale`, `frame.screen`, `meta.dpi`, `meta.dpiAware`); the window's picture is the window's own (PrintWindow with full content, in a per-monitor DPI aware context, scaled to the boxes' pixels), and the viewer marks boxes past the screen's edge as off screen.
 

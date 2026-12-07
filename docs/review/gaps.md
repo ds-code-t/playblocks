@@ -60,7 +60,24 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 - G75 (built 2026-12-06 afternoon: `src/config/sysproxy.ts`; Mac's settings are tech debt; checked on Windows only with fixtures here, attended on Casita). "system" proxy from the operating system's own panels: today "system" means the standard variables (HTTPS_PROXY, NO_PROXY, NODE_EXTRA_CA_CERTS) and each browser's own handling; reading the Windows (WinHTTP, the Internet Options panel, PAC files) and Mac (network preferences) settings for service calls and started programs is not built. Judgment call 40.
 - G76 (2026-12-06, to build): `record.json` still carries `events`; move the dashboard index and `runs log` to `log.jsonl` and drop it (judgment call 104).
 - G77 (2026-12-06, attended): OCR for tier-1 picture search on Windows: wire the helper's OCR (`OcrWords`) into `registerOcr`; checked on Casita.
-- G78 (2026-12-06, not locked): the live flipbook (screencast, record always and keep on failure, item 42) is not built; the step flipbook is.
+- G78 (2026-12-06, superseded 2026-12-06 19:57 by G90): the live flipbook (screencast, record always and keep on failure, item 42) is not built; the step flipbook is. Dan locked the one timeline instead (G90).
 - G79 (2026-12-06, built): remote machines, design part 7 (`src/remote`, `src/steps/remote.ts`, `src/steps/machinesops.ts`, the Machines page); report `docs/review/build-2026-12-06-remote-machines.md`.
 - G80 (2026-12-06, attended): remote machines on real VDIs (Windows desktop through the machine server, display scaling and RDP sessions in the facts), the GitHub organisation or team check with a real token, and a Selenium Grid machine counting as the desktop taken.
 - G81 (2026-12-06, attended): whole-run mode with a real self-hosted runner (`machine.install`, the workflow, `machines.run` holding the run map).
+
+## From the review of open items 32 to 43 (locked, Dan, 2026-12-06 19:57; design.md, "batch 3")
+
+- G82 (to build): `records export` of a single test copies in the launch's `shots/<hash>.png` it points to (today only a whole launch carries them); every later report or export format does the same.
+- G83 (to build): the perceptual hash per picture, worked out on the machine that took it, kept in the dashboard's `index.db` across the history; a tool answering "a screen like this was seen in these runs".
+- G84 (to build): the style fingerprint (palette and background; sampled styles of common controls), same flow as G83; "same app or theme", theme-change line.
+- G85 (to build): two inherited switches, both on by default: keep step pictures, and change scoring (score only = picture scored in memory and dropped, hashes kept).
+- G86 (to build): pictures of part of the screen (an element, a crop, a zoom) in the screenshot sentence, the log step's screenshot and the agents' screenshot tool; extras only, never compared step to step.
+- G87 (to build): a plain label per setting, shown with its description wherever settings are set (master block, Workbench settings panel); fix the stale `visual` help text in `src/steps/settings.ts` (it still names `bigChange` 0.3, `noiseCells` 2 and `keyframeAt` as defaults).
+- G88 (to build): a worked example in `guide/debugging.md`: regex search, then the entry's parent and neighbours, then the entity.
+- G89 (to build): `log cut --around <anchor>` with `--drop same-as-pass|noise`, on the MCP short list, in the guide as the first step.
+- G90 (to build, research first): one timeline per test: deltas between steps, a picture and composite on a notable appearance (dialogs, overlays, toasts, alerts, hover pop-ups; capped), the input track, screen-recording frames when on; the flipbook plays it. Heavy testing (the Pega-style page, brief pop-ups, hover menus, canvas, Casita through Grok); judgment calls listed for Dan.
+- G91 (to build): the input track (pointer path, clicks, wheel, keys and typed chunks with exact times, secrets masked), logged at the source, browser and desktop; cursor and marks drawn on the flipbook, recordings and video.
+- G92 (to build, research first): one capture, many views: the frozen page, screen blocks and masked screenshots (kept apart by the C4 call) fold into the composite timeline; the human, accessibility and frozen views, report pages, the flipbook and past-tense checks read it.
+- G93 (to build): clips: a stretch of the timeline kept as plain, editable project data; a Blockly step comparing the live screen with a clip as a percentage (structure and perceptual hash) and showing how it was entered; `checkPage` and screen blocks become clips.
+- G94 (to build): the flipbook block in the Workbench: frame by frame, each frame labelled with step and input, steps written or inserted at a frame, a recorded session turned into a test; passive.
+- G95 (to build): a raw switch on every picture view; overlays drawn as layers, never burned in; masked pictures labelled as masked.
