@@ -160,3 +160,9 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 - G148 (to build): content that appears only on hover is not displayed until hovered; a step aiming at it without hovering fails with the possible cause "appears on hover".
 - G149 (to build): platform test pages under `scripts/fixtures/platforms/<platform>/`, written from scratch with no logos, branding or copied markup, all with the same element and state list and a coverage table: Pega, Salesforce, ServiceNow, WordPress, Dynamics 365, SAP Fiori, Workday, Oracle Redwood, a grid zoo, a component zoo, Shopify Polaris, Atlassian/Jira style, Odoo, Drupal admin, Ext JS classic, a canvas-rendered app.
 - G150 (to build): everyday kinds of web page, generic and from scratch: sign-in, banking, checkout, office suite, government forms (USWDS, GOV.UK), everyday pop-ups, social feed, video, shopping, team chat, block editor, search results, AI chat, article or wiki, photo grid, classifieds, email, submission forms.
+
+## From the review of desktop launching and acting (locked, Dan, 2026-12-07 16:27; design.md, "batch 12")
+
+- G151 (to build): desktop mouse paths follow the page rule (straight by default, step-named paths, Menu item horizontally first); check the Windows driver does not make row or column first the general default, with a test.
+- G152 (attended): on Casita: plain `type` with no element read back (D5 21); the DPI switch on a scaled screen (D5 22, with G29); `ms-settings:` with Settings open behind a desktop program (D5 27, 31).
+

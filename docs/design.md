@@ -495,6 +495,22 @@ Calls 10 to 20 of `docs/review/judgment-calls-clean-sheet.md`, locked at 01:47. 
 - **Analysis, classic, no neural network:** template mining, the three change rules against the baseline, failure grouping across tests, visual change sequences; after each scenario (the reporter, off the test path, within a budget) and on demand (`analyze run`). The same for snapshots: across the pages a run kept, repeating structures and stable versus unstable attributes, with the profile builder's structure code (`learnStructure`) as a shared library (`analyze structure`; `structure.json` beside each launch). Information only: no profile decision changes (that cluster is paused).
 - **Neural models: none now**, by both research reports. The seam for a later Workbench-only provider is the OCR and similarity hooks (`registerOcr`; `search similar` is MinHash today). (Open item 44: held by Dan, 2026-12-06 19:57; not yet confirmed.)
 
+## Decisions from the open-items list, batch 12: desktop, launching apps and acting on them (locked, Dan, voice, 2026-12-07 16:11 to 16:27)
+
+The twelve judgment calls of the group (`docs/review/judgment-calls-2026-12-05.md`, `judgment-calls-clean-sheet.md`), checked first against earlier locks and the Casita retests 1 to 5 (`docs/review/casita-retest*-2026-12-05.md`), locked at 16:27. Gaps G151, G152.
+
+- **D5 11, the Mac probe:** confirmed as built: buttons with only an identifier named from it in words; the helper reads AX attributes itself when System Events leaves them out.
+- **D5 20, links that open part of Windows** (`ms-settings:` and other protocol links) go through Explorer; the window found as for any app that hands its start on.
+- **D5 21, plain `type` read back and retyped** like a named element: confirmed, to retest on Casita (G152).
+- **D5 22, the DPI switch** stays off by default until a run on a scaled screen with and without it decides (G29, G152).
+- **D5 24:** nothing left: the foreground failure was fixed (retest 4) and then replaced by j2; Notepad's tabs after `close the App` are Notepad's own session restore (retest 3).
+- **D5 26, disabled means wait, then fail** ("is disabled"), as Playwright on a page: confirmed (retest 3).
+- **D5 27 and 31, which window a link opens:** the window that comes to the front is taken, never one already in front; a Store app frame already in front is taken after 2 s, a desktop program never. Confirmed in retests 3 and 4; `ms-settings:` with Settings open behind a desktop program still failed in retest 5 (G152).
+- **D5 30:** superseded by item 8's j2 (locked 2026-12-06): the three tiers are only j2's fallback.
+- **CS 59, mouse paths on desktop apps:** held with a change: the rule locked for pages (part 6) applies unchanged: straight by default; `horizontally first`, `vertically first` or `straight` named in a step; a Menu item type horizontally first. The Windows driver remembers where it put the mouse (G151).
+- **CS 62, desktop steps wait for what they look for** (a fresh snapshot every 250 ms until the step's timeout; a launched window read once its tree stops growing, 3 s at most; a ref fails at once).
+- **CS 63, a failure in an app with a web page inside** waits up to 5 s for that page before the capture.
+
 ## Decisions from the open-items list, batch 11: profiles and the hierarchy, platform research (locked, Dan, voice, 2026-12-07 10:15 to 16:08)
 
 Talked over with Dan after batch 10, with the platform research (`docs/research/platform-element-patterns.md`, `docs/research/pseudo-elements.md`), locked at 16:08. Gaps G142 to G150. Built together with batch 10 (same files). Question Q4, the Pega marker census, is open-items check 49, parked; it never blocks a build.

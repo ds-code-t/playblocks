@@ -20,25 +20,10 @@ Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so e
 | 22 | G22: overlays on desktop apps through a transparent window (not locked). |
 | calls | D5 1 (MSAA roles for bare panes), D5 2 (documented provider registration first), D5 3 (cached patterns), D5 4 (same-row labels win), D5 5 (not done: Status label, tab pages, `paint~`, dropped characters), D5 13 (a document's children go after it), D5 18 (a label's caption is its text), D5 19 (selected state from the live element), D5 25 (classic dialog boxes are dialogs), D5 28 (`paint~` with 7 matches), D5 29 (picture operands on the desktop), D5 33 (grid cells), CS 58 (a raw desktop dump stays raw), CS 61 (desktop boxes never shifted by the window's place). |
 
-### Group 3. Desktop: launching apps and acting on them
+Checked against earlier locks and the Casita retests (2026-12-07 16:20):
+- D5 1, 2 (providers load, real types), D5 18 (label text), D5 19 (selected state) and D5 25 (message boxes as dialogs) are confirmed on Casita (retests 1 to 4); D5 28 (`paint~` 7 matches) was solved by D5 29, confirmed in retest 4; D5 33 (grid cells, the Tea cell) still failed in retests 4 and 5, unconfirmed. D5 4 (same-row labels score up to 0.99) decides which label names a control, not which control a search returns, so it does not clash with batch 5's "one set, no ranking"; to confirm with Dan.
 
-Held so far (Dan, 2026-12-07 16:11 to 16:14): D5 11 (the Mac probe and its two fixes), D5 20 (links that open part of Windows go through Explorer; the already-open and already-in-front cases are D5 27 and 31), D5 21 (plain `type` read back, retest on Casita), D5 22 (the DPI switch stays off until Casita's run with and without it decides). Then (16:16 to 16:23): D5 24 (nothing left, see below), D5 26 (disabled waits, then fails), D5 27 and 31 (the window that comes to the front after a link is the one taken, never one already in front; a Store app already in front is taken after 2 s), D5 30 superseded by j2. Then (16:25 to 16:26): CS 62 (desktop steps wait for what they look for, a new window read once it stops drawing, 3 s at most), CS 63 (a failure in an app with a web page inside waits up to 5 s for that page before the capture), CS 59 held with a change: desktop mouse paths follow the rule locked for pages (part 6): straight by default, `horizontally first`, `vertically first` or `straight` named in a step, menu items horizontally first by their type; the build checks the Windows driver does not make row or column first the general default. All twelve calls of the group held; checked against earlier locks (below), no clash.
-
-Checked against earlier locks and the Casita retests (2026-12-07 16:20, Dan asked that nothing already settled be overridden and nothing settled be asked again):
-- D5 30 (foreground in three tiers) is superseded by item 8's j2 (locked and built 2026-12-06 12:21; `docs/review/casita-foreground-2026-12.md`): the three tiers are only j2's fallback. Not a call any more.
-- D5 24: the foreground failure with Settings in front was fixed (retest 4, 10 of 10) and then replaced by j2; the Notepad tabs after `close the App` are Notepad's own session restore, not PlayBlocks (retest 3). Nothing left to decide.
-- D5 27 and 31: built and confirmed in retests 3 and 4 (Settings in front, minimized or closed), but retest 5 still failed one case: `ms-settings:` with Settings open behind a desktop program (2 of 2, "showed no window in 15 s"). Goes on the Casita list.
-- D5 26 (disabled waits, then fails) confirmed in retest 3; CS 59, 62, 63 extend locked rules (mouse paths, part 6; waiting as on pages) to the desktop, no clash.
-- Group 2: D5 1, 2 (providers load, real types), D5 18 (label text), D5 19 (selected state) and D5 25 (message boxes as dialogs) are confirmed on Casita (retests 1 to 4); D5 28 (`paint~` 7 matches) was solved by D5 29, confirmed in retest 4; D5 33 (grid cells, the Tea cell) still failed in retests 4 and 5, unconfirmed. D5 4 (same-row labels score up to 0.99) decides which label names a control, not which control a search returns, so it does not clash with batch 5's "one set, no ranking"; to confirm with Dan.
-- Group 5: CS 30 to 33 and 35 are the syntax already locked in part 5 of the review (arrow joiner, mouse paths, between, group, item of), only confirming details; CS 64 matches the locked quote styles. D5 6 ("every" needs at least one) reversed part of a lock without Dan; batch 5's item 19 (an empty set is false, `ensure` fails) already points the same way.
-- Today's batches 5 to 11: every change to an earlier lock is written down as such (Main Area over the 2026-12-03 frame rule, no "do the usual", D5 12's health-check exception, colour and severity, CS 36's keywords, CS 27's label); e56928f's undone frame search was the one silent change, already undone.
-
-
-| # | Item |
-| --- | --- |
-| calls | D5 11 (Mac probe), D5 20 (URIs open through Explorer), D5 21 (plain `type` read back), D5 22 (DPI trial, off by default), D5 24 (not done: foreground failure, Notepad's tabs), D5 26 (disabled means wait, then fail), D5 27 (URIs and an app already open), D5 30 (foreground in three tiers), D5 31 (a Store app already in front), CS 59 (mouse paths on desktop apps), CS 62 (desktop steps wait for what they look for), CS 63 (wait up to 5 s for embedded web content). |
-
-### Group 4. Workbench (its own session)
+### Group 3. Workbench (its own session)
 
 | # | Item |
 | --- | --- |
@@ -46,12 +31,15 @@ Checked against earlier locks and the Casita retests (2026-12-07 16:20, Dan aske
 
 Item 11's judgment calls are spread over the groups above (those of the old Group 1 are locked in batch 5).
 
-### Group 5. Step words: quantities, relations, quoting (moved to the end, Dan 2026-12-07 02:02: its build shares files with batch 5)
+### Group 4. Step words: quantities, relations, quoting (moved to the end, Dan 2026-12-07 02:02: its build shares files with batch 5)
 
 | # | Item |
 | --- | --- |
 | 12 | Zero matches: `every`, `all`, `any` and `none` with nothing found, `any` with a plural, the "if any" comma, and where the list pill's brackets sit (parked; Dan's rule: words map to fixed logic). |
 | calls | D5 6 (`every` and `all` need at least one element; reverses part of the 2026-12-04 lock), D5 7 (left for Dan: a plural after `any`, the `if any` comma, `no X` on an undrawn page), D5 23 (the clock starts a second early), D5 32 ("the next Dialog" versus "the Dialog"), CS 30 (an arrow joins page actions only), CS 31 (mouse paths written at the end), CS 32 ("between A and B"), CS 33 (lowercase group), CS 35 ("the item of"), CS 64 (double quotes keep case, with the case hint). |
+
+Checked against earlier locks and the Casita retests (2026-12-07 16:20):
+- CS 30 to 33 and 35 are the syntax already locked in part 5 of the review (arrow joiner, mouse paths, between, group, item of), only confirming details; CS 64 matches the locked quote styles. D5 6 ("every" needs at least one) reversed part of a lock without Dan; batch 5's item 19 (an empty set is false, `ensure` fails) already points the same way.
 
 ## Not a decision: checks and runs under way
 
@@ -65,6 +53,8 @@ Item 11's judgment calls are spread over the groups above (those of the old Grou
 | 31 | Project | Tech debt: split `src/steps/run.ts` and `grammar.ts` by verb family; 129 features short of a test on every surface (G36). | Claude | 5 and batch 5's build (same files) |
 
 ## Closed
+
+- Desktop, launching apps and acting on them: calls D5 11, 20, 21, 22, 24, 26, 27, 30 (superseded by j2), 31, CS 59 (with a change), 62, 63 (2026-12-07 16:11 to 16:26, locked 16:27; `docs/design.md`, "batch 12"; gaps G151, G152), checked against earlier locks and the Casita retests first.
 
 - Profiles and the hierarchy, with platform research Q1 to Q3, Q5 and Q6 (2026-12-07 10:15 to 16:08, locked 16:08; `docs/design.md`, "batch 11"; gaps G142 to G150). Q4 (the Pega marker census) is check 49, parked.
 
@@ -89,6 +79,8 @@ Item 11's judgment calls are spread over the groups above (those of the old Grou
 - 1 (2026-12-06 12:21): item 8, the front method "j2", locked and built, with the earlier tiers as a fallback when its check fails.
 
 ## Locked, to build (not open, listed so nothing is lost)
+
+From batch 12 (locked 2026-12-07 16:27; gaps G151, G152): desktop mouse paths as on pages (straight by default, menu items horizontally first); attended on Casita: plain `type` read back, the DPI switch on a scaled screen, `ms-settings:` with Settings behind a desktop program.
 
 From batch 11 (locked 2026-12-07 16:08; gaps G142 to G150; built together with batch 10, same files): everything named in profiles, nested; the effective view with inherited blocks greyed (no "do the usual"); colour decides severity once identified; built-in profiles (renamed from packs) per frame with their Main Area; variants named by what is on screen; hover-only content not displayed until hovered; the sixteen platform test pages and eighteen everyday kinds of web page.
 
