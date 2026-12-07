@@ -1,0 +1,21 @@
+not ok 1 - remote mode: tests on the initiator drive a machine's browser and app; slot, lease, fail fast
+  duration_ms: 7944.4756
+  location: src/steps/remote.e2e.ts:39:1
+  failureType: testCodeFailure
+  Expected pattern: /no desktop reserved/
+  Received message: Cannot read properties of undefined (reading 'exports')
+  at Object.<anonymous> (flows/notes.ts:7:19)
+  TypeError: Cannot read properties of undefined (reading 'exports')
+  stack: TestContext.<anonymous> (src/steps/remote.e2e.ts:98:10)
+
+ok 2 - the guards: version mismatch, allowlist, a changed certificate, driver commands only; and the relay
+  duration_ms: 1737.0936
+
+# tests 2
+# suites 0
+# pass 1
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 10247.5801

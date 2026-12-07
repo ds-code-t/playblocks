@@ -30,7 +30,7 @@ Raw output: `docs/review/grok-casita-retest-5-2026-12-07/`. Scratch for the run 
 | B9 | Remote machines, localhost only | partly fixed |
 | B10 | pictureReach | partly fixed |
 | B11 | Efficiency trial | works |
-| B12 | Windows e2e | |
+| B12 | Windows e2e | new failure |
 
 B rows are filled in as those parts finish.
 
@@ -1330,6 +1330,145 @@ The efficiency script has no desktop task. Its four tasks are browser tests, and
 
 Verdict: works.
 
+## B12. Windows e2e
+
+`npm run test:e2e` (every `*.e2e.ts`, then the leak check) was not run. This section is `npm run check` and `node --test` on the e2e files for the areas this round touched, plus `src/driver-windows/notepad.e2e.ts` alone afterwards. Tests were not edited.
+
+### `npm run check`
+
+```
+npm run check
+```
+
+cwd `C:\pb\gcc\r5\repo`. The saved run is pid 53788. Exit 1. Wall 32917 ms. Start 2026-12-07 00:54:46.722, end 00:55:19.639. Expected: exit 0.
+
+`typecheck` (`tsc -p tsconfig.json`) printed no error. `lint` (`biome check src scripts`) printed `Checked 566 files in 164ms. No fixes applied.` and `Found 109 warnings.` The warnings did not stop the chain. `check:boundaries` printed `boundary check ok`. `check:licenses` printed `license check ok`. `test:unit` then failed.
+
+The saved log is 29204 bytes. Counted in it: 492 green `.` marks and 1 red `X`. The file ends at the assertion object. It has no `# tests` line, so this report does not quote a runner total beyond those marks.
+
+The one failure, `src/driver-mac/mac.test.ts:119`, 116.5659 ms:
+
+```
+AssertionError [ERR_ASSERTION]: Python was not found; run without arguments to install from the Microsoft Store, or disable this shortcut from Settings > Apps > Advanced app settings > App execution aliases.
+
+9009 !== 0
+```
+
+The test runs `python3 -c` to parse the Linux helper. If spawn sets `py.error` it returns. Here `python3` is the Windows Store alias: it starts, exits 9009, and `py.error` is empty, so the status check fails. Expected: the unit suite passes on this machine, or this test skips when Python cannot compile the script. MISMATCH.
+
+An earlier `npm run check` in this same session also exited 1 on the same assertion (that run's failure duration was 165.4095 ms). The numbers above are the saved re-run.
+
+### Touched-area e2e
+
+```
+node --test --test-concurrency=1 --test-force-exit --test-timeout=180000 src/remote/screenshare.e2e.ts src/steps/remote.e2e.ts src/steps/clips.e2e.ts src/steps/reach.e2e.ts src/steps/partshot.e2e.ts src/steps/frozen.e2e.ts src/steps/reportportal.e2e.ts src/records/timeline.e2e.ts src/records/evidence.e2e.ts src/records/tracelog.e2e.ts src/records/records.e2e.ts src/watch/watch.e2e.ts src/workbench/machines.e2e.ts src/workbench/flipbook.e2e.ts src/workbench/settings44.e2e.ts src/record-tools/trialefficiency.e2e.ts
+```
+
+cwd the repo. Runner pid 66348. Exit 1. The log file was created 2026-12-07 00:50:10 and last written 00:51:57. The tool's wall time was 107.17 s. Expected: pass.
+
+```
+# tests 21
+# suites 0
+# pass 20
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 106905.968
+```
+
+The failure is `not ok 13`, `src/steps/remote.e2e.ts:39`, duration_ms 7863.2385. The suite assertion at line 98 expected the generated project to pass 3 tests. The third test expects `run` of the saved flow to reject with `/no desktop reserved/`. The message received was `Cannot read properties of undefined (reading 'exports')` at `flows/notes.ts:7:19`. MISMATCH.
+
+The same file alone, after the batch, pid 15088. Exit 1. Wall 10429 ms. Start 00:57:24.783, end 00:57:35.212. `duration_ms` 10247.5801. `# tests 2`, `# pass 1`, `# fail 1`, `# skipped 0`. The guards test passed (1737.0936 ms). The remote-mode test failed again with the same `exports` TypeError (7944.4756 ms). The loopback machine server from B9 was still listening on 127.0.0.1:4471 during both runs; this file starts its own server on a free port and sets `PLAYBLOCKS_UIA_FIXTURE`. No `PLAYBLOCKS_*` variable was set in the shell.
+
+### Notepad e2e
+
+Run alone, after the batch. Nothing else of this review was driving the desktop.
+
+```
+node --test --test-concurrency=1 --test-force-exit --test-timeout=300000 src/driver-windows/notepad.e2e.ts
+```
+
+pid 47996. Exit 0. Wall 60770 ms. Start 2026-12-07 00:56:03.325, end 00:57:04.095.
+
+```
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 60076.0018
+```
+
+`ok 1` duration_ms 57100.5222. `ok 2` (Caps Lock toggled and put back) duration_ms 2740.5224. Expected: both pass on this desktop. matches.
+
+Verdict: new failure. The Notepad e2e passes. `npm run check` and `src/steps/remote.e2e.ts` do not.
+
 ## 125% and 150%
 
 Run as a second pass after this report (see the sections appended below).
+
+## Security notes
+
+These are the defaults and the guards. The open bind was not tested.
+
+`machine serve` defaults `host` to `0.0.0.0` and `port` to 4460 (`src/remote/ops.ts`, `DEFAULT_MACHINE_PORT` in `src/remote/server.ts`). `machine relay` defaults `host` to `0.0.0.0` and `port` to 4461. `startMachineServer` and `startRelay` listen on `o.host ?? '0.0.0.0'` when host is omitted. Every server this review started passed `--host 127.0.0.1`. `netstat` showed `127.0.0.1` only. No Windows Firewall window appeared for those processes.
+
+`machine install` was generated into scratch and not executed. `serveArgs` in `src/remote/install.ts` has no `--host`. The generated logon task would run `npx --no-install playblocks machine.serve` with `--allow` and `--org` and no `--host`, so the `0.0.0.0` default would apply. The script registers scheduled task `PlayBlocks machine server` at logon (`RunLevel Limited`) and starts it. If `-RunnerToken` is passed it downloads the GitHub Actions runner, runs `config.cmd` against the given repo, registers scheduled task `PlayBlocks runner` at logon, and starts it. The script contains no `netsh` and no `New-NetFirewallRule`. The workflow file is `playblocks-machine.yml`. This run's cwd was scratch, so that file was not written into the repo. No runner, task, or service was registered.
+
+Screen sharing is off unless `screenShare` is set. The off path throws `E_DENIED` (`screen sharing is off on this machine`). When it is on, `screen.frame` logs `screen.share.start`, prints `PlayBlocks machine: screen being shared with <login>`, and returns a picture. It does not take a click or a key. The time limit is `shareMinutes` (default 10) and the end reason in code is `why: time limit`, with `no longer shared with` on that path and on `screen.stop`. On this desktop the first `backend.screenshot` threw before a frame (the helper's `Front`/`Need` requires an attached window). The client then disconnected, and the log ended the share with `why: bye`. No frame was committed. The B9 section has the redacted log lines.
+
+Local status uses `x-pb-local-key` from the state directory's `local.key` against 127.0.0.1. That file, the certificate, and the machine log were not committed. `--allow 127.0.0.1` was set on every server. An address outside the list is dropped before TLS (the guards e2e passed).
+
+Secrets, from B8. A secret written in a settings file is refused and the value is not in the error. A secret taken from `PLAYBLOCKS_MY_REPORTER_TOKEN` is masked on the phrase line and the `pb=` operand. It is still in clear text in the CLI envelope `err.msg`, the step `msg`, the Playwright call-log regex, the frozen attachment file name, and `watch.ndjson`. The ReportPortal key from `PLAYBLOCKS_SECRET_REPORT_PORTAL_API_KEY` was not in stdout, stderr, request bodies, or the result files that were scanned (34 requests, `authMatch` true, `keyInBody` false). The key itself is not in this report.
+
+Stream-back wrote only inside the results directory (`../escape.txt` was skipped). Those result files were not committed: they contained a host name and an address that is not 127.0.0.1.
+
+## Failures for Claude
+
+Each item is a MISMATCH from the section named. Commands were run from the scratch project for that part unless noted. Times and quotes are in that section.
+
+A1. `node C:\pb\gcc\r5\repo\dist\cli\bin.js test explain.spec.ts` in the fail project. Expected a `Fix:` line for "element under a cover" and for "typo in a name" in the JSON envelope `err.msg`, in `record.json` `errors[0].msg`, and in `error-context.md`. Cover has the composite sentence only. Typo has `Did you mean "Save"?` only. Closed tab and opacity still have `Fix:`.
+
+A2. The Text Editor run (`tests/hover-case-5.spec.ts`) and the closed-tab run. Expected the `.playblocks-events` / `log.jsonl` error entry to include the `Fix:` sentence. The Text Editor `msg` is only `PbError: nothing matches the "Text Editor" Textbox`. The closed-tab `msg` stops at `click the "Two" Tab`.
+
+A3. During a desktop session, `npx playblocks snapshot` with no subcommand. Expected a snapshot file or an accepted alias of `snap`. Got `E_UNKNOWN_OP`. `playblocks ops` and the guides do not list bare `snapshot` as an op. `snap` writes the file. The CLI matches the guides. The prompt's expected alias does not.
+
+B1. Single-test export of the failed click. Expected every picture path in the opened export to resolve. `record.json` points at `20261206-233403-2742/shots/de8aeb6be894.png`. That path is not in the zip. The bytes are at `shots/de8aeb6be894.png`, one directory too high for the `../shots/` link.
+
+B2. One-pixel change on the page. Expected a non-zero share and its box. The box is `[10,12,1,1]` and the pixel changed. The logged `chg` is `0` because `Math.round(s.chg * 100000) / 100000` rounds `1/921600` to 0. The Notepad part shot (`take a screenshot of the "File" Menu item with 20 px around it`, and the log step's `screenshot: { of, around }`) timed out in `boundingBox` on the page. No desktop part picture was written.
+
+B4. `shots similar` after two Go-page runs and one Stop-page run, then a Notepad picture. Expected the same page to match and a different page not to count as the same screen, with "same app" from the colour fingerprint. Hamming distance 1 is under `LOOKS_ALIKE` (10), so the Stop page and the Notepad menu are both "looks alike". The same-app sentence did not appear.
+
+B6. Workbench flipbook on the B5 runs. Expected Raw to be the picture with nothing drawn on it. With `#flip-raw` checked, `.flip-layer` stayed 4 because `show()` puts the previous `onload` back. Insert on the browser spec returned `Could not find the block of step 0 in the editor`. Insert on the Notepad spec returned `Could not find the block of step 3 in the editor`. The opened spec is `pb_code` and one `pb_phrase`, not a `pb_step`.
+
+B7. `check the clip` on a rerun of the B5 timeline. Expected at least 80% alike. Picture 100%, structure 67%, score 77%. A page with a 200px red banner and a Cancel button scored 86% and passed. Expected that change to fail. `completeCopy: never` still writes the diagnosis copy. Expected no complete copy. `failure` and `steps` match the section.
+
+B8. Env secret, scratch launcher, `test` of the mask spec (pid 43280). Expected the token masked in every printed output and in the record. It is in clear text in the CLI envelope, the step `msg`, the call-log regex, the frozen file name, and `watch.ndjson`. ReportPortal `pictures: failure` (pid 18000, `test tests/rp.spec.ts`): the failing test's `after: click the "Missing" Button` png was not posted. `pictures: every` did post its step picture. The not-installed error was not reached: `@reportportal/agent-js-playwright` is already a devDependency of this clone.
+
+B9. `node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/remote.spec.ts --grep notepad` after the spec pressed `Control+A` and then entered text (pid 76652). Expected select-all, then type. The machine log has `desktop.call` `click` args `[-1189, 488, null]` and `Cannot read properties of null (reading 'button')`. Screen share `--screen-share --share-minutes 1` on 127.0.0.1: the console line `PlayBlocks machine: screen being shared with loopback:` appeared and `screen.share.start` was logged. The first frame threw. No picture was measured. The share ended `why: bye` when the client disconnected, not `why: time limit`. `machines.run` was not run (it needs `GITHUB_TOKEN`).
+
+B10. `node C:\pb\gcc\r5\repo\dist\cli\bin.js test tests/reach.spec.ts --grep "reach <which>"` with `PLAYBLOCKS_HEADED=1` for the headed runs. Expected headed `window` to be the browser window this run launched, and headed `screen` to cover both monitors (3840×1083). Both files are 1280×720 and the same bytes as the headless page pictures. The log has no fallback note. `attachScreenshot` catches the desktop screenshot throw and uses `page.screenshot` without the note that `pictureAtReach` adds only when the rect or the grabber is missing.
+
+B12. `npm run check` (pid 53788, exit 1, 32917 ms). Expected exit 0. `src/driver-mac/mac.test.ts:119` fails `9009 !== 0` because `python3` is the Windows Store alias. `node --test src/steps/remote.e2e.ts` (pid 15088, exit 1, 10429 ms). Expected 3 passed tests inside the generated project. The flow file throws `Cannot read properties of undefined (reading 'exports')` at `flows/notes.ts:7:19` instead of `/no desktop reserved/`.
+
+## Cleanup
+
+A process scan after B12 (command lines containing `scratch5`, `playblocks`, `machine serve`, `host serve`, `pb-e2e`, `chrome-headless`, or `ms-playwright`) found only the B9 machine server and the shell that launched it.
+
+| pid | what | how it stopped |
+| --- | --- | --- |
+| 54504 | `machine serve` on 127.0.0.1:4471 | `taskkill /PID 54504 /T /F` |
+| 33712 | child of 54504 | same `taskkill /T` |
+| 21440 | child of 33712 | same `taskkill /T` |
+| 70224 | PowerShell parent of 54504 | exited with that kill; `tasklist` then had no match |
+| 53788 | `npm run check` | exited 1 |
+| 66348 | touched-area `node --test` | exited 1 |
+| 47996 | Notepad e2e | exited 0; the test called `session stop` and `host stop` |
+| 15088 | `src/steps/remote.e2e.ts` alone | exited 1; the test's `after` hook killed its own server |
+
+`tasklist` for pid 57660 (an earlier `host serve`) had no match before the Notepad e2e, so it was not killed again. Earlier parts had already stopped their own relay, share, and Workbench processes. A second scan after the kill printed nothing. No Notepad, VS Code, Playwright, or Chromium process from this review was still running.
+
+Eighteen junctions under `C:\pb\gcc\scratch5` (the `playblocks` and `@playwright\test` links in fail, b1, b4, b5, b8, b9\proj, b9\localproj, b10\proj, and b11\proj) were removed with `cmd /c rmdir` and no `/S`. The scratch tree was then deleted. `C:\pb\gcc\scratch5` is gone. `C:\pb\gcc\r5` was not deleted. The report file was still in the clone after that.

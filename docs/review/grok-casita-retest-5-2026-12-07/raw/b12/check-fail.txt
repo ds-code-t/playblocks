@@ -1,0 +1,16 @@
+Failed tests:
+
+the helper scripts are well formed (the JXA one parses as JavaScript; the Python one compiles) (116.5659ms)
+AssertionError [ERR_ASSERTION]: Python was not found; run without arguments to install from the Microsoft Store, or disable this shortcut from Settings > Apps > Advanced app settings > App execution aliases.
+
+9009 !== 0
+
+    at TestContext.<anonymous> (file:///C:/pb/gcc/r5/repo/src/driver-mac/mac.test.ts:119:10)
+    at async Test.run (node:internal/test_runner/test:1054:7)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:744:7) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 9009,
+  expected: 0,
+  operator: 'strictEqual'
+}

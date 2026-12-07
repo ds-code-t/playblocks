@@ -1,0 +1,12 @@
+ok 1 - Notepad: typed text arrives exactly, mixed text included, and act waits for it
+  duration_ms: 57100.5222
+ok 2 - lock keys are real key presses: Caps Lock toggles and is put back
+  duration_ms: 2740.5224
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 60076.0018

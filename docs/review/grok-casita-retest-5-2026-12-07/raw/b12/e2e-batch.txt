@@ -1,0 +1,39 @@
+Command: node --test --test-concurrency=1 --test-force-exit --test-timeout=180000
+  src/remote/screenshare.e2e.ts
+  src/steps/remote.e2e.ts
+  src/steps/clips.e2e.ts
+  src/steps/reach.e2e.ts
+  src/steps/partshot.e2e.ts
+  src/steps/frozen.e2e.ts
+  src/steps/reportportal.e2e.ts
+  src/records/timeline.e2e.ts
+  src/records/evidence.e2e.ts
+  src/records/tracelog.e2e.ts
+  src/records/records.e2e.ts
+  src/watch/watch.e2e.ts
+  src/workbench/machines.e2e.ts
+  src/workbench/flipbook.e2e.ts
+  src/workbench/settings44.e2e.ts
+  src/record-tools/trialefficiency.e2e.ts
+
+Runner warning pid: 66348
+Log file created 2026-12-07 00:50:10, last write 00:51:57 (local clock, MST).
+Tool duration: 107.17s. Exit code: 1.
+
+not ok 13 - remote mode: tests on the initiator drive a machine's browser and app; slot, lease, fail fast
+  duration_ms: 7863.2385
+  location: src/steps/remote.e2e.ts:39:1
+  error: the tests failed. Expected pattern /no desktop reserved/.
+  Received message: Cannot read properties of undefined (reading 'exports')
+  at Object.<anonymous> (flows/notes.ts:7:19)
+  AssertionError at src/steps/remote.e2e.ts:98:10
+  The full-report path in the error was under the temp directory. The user name in that path is omitted here.
+
+# tests 21
+# suites 0
+# pass 20
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 106905.968
