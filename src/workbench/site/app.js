@@ -3189,7 +3189,51 @@
     m.moveBy(20, 20);
     $('#master-note').textContent = pw.file
       ? `Playwright's values are constants (read once before any test); a run can set some at its start in the launch block. Settings: ${st.file}.`
-      : 'No playwright.config.ts in this project.';
+      : 'No playwright.config.ts in this project.'; // Every Playwright option of the installed version (Dan, 2026-12-06, batch 4, G97).
+    const drawAll = async () => {
+      const [all] = await call('pwconfig.options');
+      $('#pw-all-count').textContent = `${all.count}, Playwright ${all.version ?? '?'}`;
+      const groups = [...new Set(all.options.map((o) => o.group))];
+      draw(
+        html`${groups.map(
+          (g) =>
+            html`<h4>${g}</h4><table class="settings pw-all"><tbody>${all.options
+              .filter((o) => o.group === g)
+              .map(
+                (o) =>
+                  html`<tr class=${o.unset ? 'unset' : ''} data-pw=${o.path}><th><code>${o.path}</code><div class="setting-help muted">${o.help}</div>${
+                    o.note ? html`<div class="setting-help">⚠ ${o.note}</div>` : ''
+                  }</th><td><input type="text" placeholder=${o.unset ? `${o.type} (Playwright's default)` : ''} .value=${
+                    o.unset ? '' : o.code ? '' : String(o.value ?? '')
+                  } ?disabled=${!!o.code || (o.from !== 'your file' && !o.unset)} title=${o.code ? 'worked out in code: edit it in the file' : o.from} @change=${async (
+                    e,
+                  ) => {
+                    const raw = e.target.value.trim();
+                    if (!raw) return;
+                    let value;
+                    try {
+                      value = JSON.parse(raw);
+                    } catch {
+                      value = raw;
+                    }
+                    await call('pwconfig.set', { path: o.path, value: JSON.stringify(value) });
+                    status(`playwright.config.ts: ${o.path} = ${JSON.stringify(value)}`);
+                    await drawAll();
+                  }}></td><td class="muted">${o.from}${
+                    o.from === 'your file'
+                      ? html` <button type="button" class="pin" @click=${async () => {
+                          await call('pwconfig.reset', { path: o.path });
+                          status(`playwright.config.ts: ${o.path} reset to Playwright's default`);
+                          await drawAll();
+                        }}>Reset</button>`
+                      : ''
+                  }</td></tr>`,
+              )}</tbody></table>`,
+        )}`,
+        $('#pw-all-list'),
+      );
+    };
+    if (pw.file) drawAll().catch((e) => status(e.message, true));
   }
   $('#master').addEventListener('click', () => openMaster().catch((e) => status(e.message, true)));
   window.pbOpenMaster = openMaster;

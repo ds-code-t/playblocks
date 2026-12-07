@@ -1299,3 +1299,8 @@ details.setting-group > summary {
   border-radius: 50%;
   border: 2px solid #c2255c;
 }
+
+/* Unset Playwright options use Playwright's own default (batch 4, G97). */
+.pw-all tr.unset {
+  opacity: 0.6;
+}

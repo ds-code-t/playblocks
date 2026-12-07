@@ -1,6 +1,7 @@
 import { availableParallelism, freemem, loadavg, platform, totalmem } from 'node:os';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
-import { readPwConfig, writePwConfig } from './pwconfig.ts';
+import { PW_OVERLAPS, pwOptionsCatalog, readPwConfig, removePwConfig, writePwConfig } from './pwconfig.ts';
+import { defaultConfig } from './defaults.ts';
 import { findProjectConfig, loadProject, showConfig } from './project.ts';
 import { workbenchLaunch } from './launch.ts';
 import { runTests } from './runner.ts';
@@ -234,6 +235,51 @@ export const pwconfigSet = defineOp({
   },
 });
 
+export const pwconfigOptions = defineOp({
+  name: 'pwconfig.options',
+  summary:
+    "Every option the installed Playwright supports, from its own type definitions, with its value and where it comes from (your file, PlayBlocks' plumbing, or Playwright's default when unset), Playwright's description, and a note where PlayBlocks has its own version",
+  tags: { ...PW_TAGS, effect: 'read' },
+  params: { group: { type: 'string', desc: 'Run, Browser and page, or Recording' } },
+  run(i: { group?: string }, ctx) {
+    const cat = pwOptionsCatalog(ctx.cwd);
+    const file = readPwConfig(ctx.cwd);
+    const mine = new Map(file.values.map((v) => [v.path, v]));
+    const plumbing = defaultConfig() as Record<string, unknown>;
+    const pb = (p: string): unknown =>
+      p.startsWith('use.')
+        ? (plumbing.use as Record<string, unknown> | undefined)?.[p.slice(4)]
+        : plumbing[p];
+    const rows = cat.options
+      .filter((o) => !i.group || o.group.toLowerCase() === i.group.toLowerCase())
+      .map((o) => {
+        const m = mine.get(o.path);
+        const d = pb(o.path);
+        return {
+          ...o,
+          ...(m
+            ? { from: 'your file', ...(m.simple ? { value: m.value } : { code: m.code }) }
+            : d !== undefined
+              ? { from: 'PlayBlocks (needed to run)', value: typeof d === 'object' ? JSON.stringify(d) : d }
+              : { from: "Playwright's default", unset: true }),
+          ...(PW_OVERLAPS[o.path] && m && m.value !== 'off' ? { note: PW_OVERLAPS[o.path] } : {}),
+        };
+      });
+    return { file: file.file, version: cat.version, count: rows.length, options: rows };
+  },
+});
+
+export const pwconfigReset = defineOp({
+  name: 'pwconfig.reset',
+  summary:
+    "Take one setting out of playwright.config.ts (its own line), so Playwright's default applies again",
+  tags: { ...PW_TAGS, effect: 'write' },
+  params: { path: { type: 'string', required: true, pos: 0 } },
+  run(i: { path: string }, ctx) {
+    return { file: removePwConfig(ctx.cwd, i.path), path: i.path, reset: true };
+  },
+});
+
 export const ops: OpDef[] = [
   configShow,
   testRun,
@@ -243,5 +289,7 @@ export const ops: OpDef[] = [
   projectsList,
   machineOp,
   pwconfigShow,
+  pwconfigOptions,
+  pwconfigReset,
   pwconfigSet,
 ];

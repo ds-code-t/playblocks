@@ -121,7 +121,7 @@
 <dialog id="diag-dialog"><form method="dialog"><h3 id="diag-title">Diagnosis</h3>
   <div id="diag-files"></div><pre id="diag-text"></pre>
   <menu><button type="button" id="diag-perf" hidden>Read the performance trace</button><button type="submit" value="ok">Close</button></menu></form></dialog>
-<dialog id="master-dialog" class="wide"><form method="dialog"><h3>The master block</h3><div id="master-ws" style="width:min(80vw,900px);height:60vh"></div><p class="muted" id="master-note"></p><pre id="master-code" hidden></pre><button type="submit" value="close">Close</button></form></dialog>
+<dialog id="master-dialog" class="wide"><form method="dialog"><h3>The master block</h3><div id="master-ws" style="width:min(80vw,900px);height:60vh"></div><p class="muted" id="master-note"></p><pre id="master-code" hidden></pre><details id="pw-all"><summary>All Playwright options (<span id="pw-all-count">…</span>)</summary><p class="muted">Every option your installed Playwright supports, with Playwright's own description. PlayBlocks sets none of Playwright's features; unset ones (grey) use Playwright's default. Setting one writes one line into playwright.config.ts; Reset takes it out.</p><div id="pw-all-list"></div></details><button type="submit" value="close">Close</button></form></dialog>
 <dialog id="profiles-dialog"><form method="dialog"><h3>Profiles</h3>
   <p class="muted">Profiles are the project's Playwright projects, in its config: run them anywhere with <code>npx playwright test --project=name</code>. Tick the ones Workbench runs use. Your own preferences below apply to Workbench runs only and are never committed.</p>
   <div id="profiles-body"></div>

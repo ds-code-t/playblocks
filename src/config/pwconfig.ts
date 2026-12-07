@@ -5,7 +5,8 @@
 // worked out in code, or complex, is shown as text and opened as text. Playwright reads them once,
 // before any test, so they are constants: never overridden by a step or a flow.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { parse as parseBabel } from '@babel/parser';
 import { PbError } from '../registry/index.ts';
 
@@ -161,4 +162,127 @@ function put(file: string, text: string, obj: Node, name: string, code: string):
   } else next = `${text.slice(0, close)} ${name}: ${code} ${text.slice(close)}`;
   writeFileSync(file, next);
   return file;
+}
+
+/** Take one setting out of playwright.config.ts (its own line or characters): Playwright's default again. */
+export function removePwConfig(cwd: string, path: string): string {
+  const file = pwConfigFile(cwd);
+  if (!file) throw new PbError('E_NOT_FOUND', 'no playwright.config.ts in this project');
+  const text = readFileSync(file, 'utf8');
+  const obj = configObject(text);
+  if (!obj) throw new PbError('E_CONFIG', `${file} does not export its settings as an object`);
+  const parts = path.split('.');
+  let target = obj;
+  if (parts.length === 2) {
+    const use = (obj.properties as Node[]).find((p) => p.type === 'ObjectProperty' && keyOf(p) === 'use');
+    if (!use || (use.value as Node).type !== 'ObjectExpression') return file;
+    target = use.value as Node;
+  }
+  const prop = (target.properties as Node[]).find(
+    (p) => p.type === 'ObjectProperty' && keyOf(p) === parts.at(-1),
+  );
+  if (!prop) return file;
+  // The property with its trailing comma; its whole line when it stands alone on one.
+  let start = prop.start;
+  let end = prop.end;
+  const after = /^\s*,/.exec(text.slice(end));
+  if (after) end += after[0].length;
+  const ls = text.lastIndexOf('\n', start) + 1;
+  const le = text.indexOf('\n', end);
+  if (
+    /^[ \t]*$/.test(text.slice(ls, start)) &&
+    /^[ \t]*$/.test(text.slice(end, le === -1 ? text.length : le))
+  )
+    [start, end] = [ls, le === -1 ? text.length : le + 1];
+  writeFileSync(file, text.slice(0, start) + text.slice(end));
+  return file;
+}
+
+export interface PwOption {
+  /** workers, use.video ... */
+  path: string;
+  group: 'Run' | 'Browser and page' | 'Recording';
+  /** The type as Playwright declares it, shortened. */
+  type: string;
+  /** Playwright's own description, first sentences. */
+  help: string;
+}
+
+/** Recording options PlayBlocks has its own version of (batch 4: both may run; noted). */
+export const PW_OVERLAPS: Record<string, string> = {
+  'use.screenshot':
+    "PlayBlocks keeps its own step pictures (masked); Playwright's screenshots run as well and are not masked",
+  'use.trace':
+    "PlayBlocks keeps its own timeline (pictures, changes, input); Playwright's trace runs as well, is not masked, and PlayBlocks never reads it",
+  'use.video': "Playwright's video, lined up on PlayBlocks' timeline clock; not masked",
+};
+
+/**
+ * Every option the installed Playwright supports (Dan, 2026-12-06, batch 4, G97), read from that
+ * version's own type definitions, so the list is right for that version and carries Playwright's own
+ * description. Top-level settings and use.<name> (test and worker options).
+ */
+export function pwOptionsCatalog(cwd: string): { version?: string; options: PwOption[]; from?: string } {
+  let dir: string | undefined;
+  for (const base of [join(cwd, 'package.json'), import.meta.filename])
+    try {
+      dir = dirname(createRequire(base).resolve('playwright/package.json'));
+      break;
+    } catch {}
+  if (!dir) return { options: [] };
+  const types = join(dir, 'types', 'test.d.ts');
+  if (!existsSync(types)) return { options: [] };
+  const version = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { version?: string })
+    .version;
+  const t = readFileSync(types, 'utf8');
+  const body = (name: string): string | undefined => {
+    const m = new RegExp(`\\n(?:export )?interface ${name}(?:<[^>]*>)? (?:extends [^{]*)?\\{`).exec(t);
+    if (!m) return undefined;
+    let i = m.index + m[0].length;
+    let depth = 1;
+    const s = i;
+    while (depth && i < t.length) {
+      if (t[i] === '{') depth++;
+      else if (t[i] === '}') depth--;
+      i++;
+    }
+    return t.slice(s, i - 1);
+  };
+  const members = (b: string | undefined, prefix: string): { path: string; type: string; help: string }[] => {
+    if (!b) return [];
+    const out: { path: string; type: string; help: string }[] = [];
+    const re = /(\/\*\*([\s\S]*?)\*\/\s*)?\n {2}(\w+)\??:\s*([^\n]*)/g;
+    for (const m of b.matchAll(re)) {
+      const doc = (m[2] ?? '')
+        .split('\n')
+        .map((l) => l.replace(/^\s*\*\s?/, ''))
+        .join(' ')
+        .replace(/\*\*Usage\*\*[\s\S]*/, '')
+        .replace(/```[\s\S]*?```/g, '')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const help = (doc.match(/^(.*?[.!?])(\s|$)/)?.[1] ?? doc).slice(0, 300);
+      out.push({ path: prefix + m[3], type: m[4].replace(/;$/, '').slice(0, 120), help });
+    }
+    return out;
+  };
+  const seen = new Set<string>();
+  const options: PwOption[] = [];
+  const add = (
+    rows: { path: string; type: string; help: string }[],
+    group: (p: string) => PwOption['group'],
+  ) => {
+    for (const r of rows) {
+      if (seen.has(r.path)) continue;
+      seen.add(r.path);
+      options.push({ ...r, group: group(r.path) });
+    }
+  };
+  add(members(body('TestConfig'), ''), () => 'Run');
+  const rec = new Set(['use.video', 'use.trace', 'use.screenshot']);
+  const page = (p: string) => (rec.has(p) ? 'Recording' : 'Browser and page');
+  add(members(body('PlaywrightTestOptions'), 'use.'), page);
+  add(members(body('PlaywrightWorkerOptions'), 'use.'), page);
+  return { version, options, from: types };
 }
