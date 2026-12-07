@@ -12,6 +12,10 @@ Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so e
 | --- | --- |
 | calls | Visibility: CS 29 (slide-out menu off the page is closed), CS 50 (`zoom: 0`), CS 51 (filter opacity and blend modes), CS 52 (background images measured), CS 53 (`contain: paint`, closed popovers, tabs paired by order), CS 56 (human mode skips transparent elements), CS 70 (W27 and empty variants are right), D5 14 (a modal dialog comes first), D5 17 (the frozen snapshot). Reveal and messages: CS 45 (steps choose sources with the recipe), CS 54 (a step reveals what the composite says), CS 55 (a timed-out step says what the composite knows). Big pages: CS 65 (an element found once), CS 66 (finding counts toward the budget), CS 67 (filters run on candidates), CS 68 (labels found from the labels' side), CS 69 (the frozen page reused). |
 
+Held for Group 1, waiting for "lock":
+
+- **CS 29, a slide-out menu pushed off the page's edge counts as not visible** (the step fails naming the control that opens it, or opens it when the reveal setting allows): confirmed as built (Dan, 02:29).
+
 ### Group 2. Data, service calls and network (has the design sessions)
 
 | # | Item |
