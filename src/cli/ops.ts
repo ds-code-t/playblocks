@@ -45,6 +45,7 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
       'eval',
       'cdp',
       'frozen',
+      'clip',
       'wait',
       'events',
       'network',

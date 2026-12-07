@@ -33,6 +33,7 @@ export const PREFIX_OWNER: Record<string, string | string[]> = {
   machine: ['config', 'remote'],
   machines: 'steps',
   desktop: 'steps',
+  clip: 'steps',
   services: 'dashboard',
   triage: 'dashboard',
   init: 'cli',

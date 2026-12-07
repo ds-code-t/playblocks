@@ -5,7 +5,7 @@
 // analysis against earlier passes, the summary (L1) and the index rows. Passive: it reads what the
 // test left behind and never changes a test.
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { buildEntries, type Entry, entryLine, type Templates, templateOf } from './entries.ts';
 import type { History, HistoryRun } from './logindex.ts';
@@ -311,6 +311,17 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
               ? { x: (e.d as { x: number }).x, y: (e.d as { y: number }).y }
               : {}),
           })),
+        // The composite kept before each element step (the frozen page): the timeline's view of the
+        // page at that moment (batch 3, G92), by the step's time.
+        pages: inp.frozen
+          .map((f) => {
+            const phrase = f.name.replace(/^frozen: /, '').slice(0, 160);
+            const e = entries.find((x) => x.k === 'phrase' && x.msg === phrase);
+            return e
+              ? { t: e.t, st: e.st, file: relative(inp.runDir, f.file).replaceAll('\\', '/') }
+              : undefined;
+          })
+          .filter(Boolean),
         pointer: entries
           .filter((e) => e.k === 'input')
           .flatMap((e) => {

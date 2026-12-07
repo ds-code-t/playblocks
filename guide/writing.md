@@ -28,3 +28,7 @@ test('checkout', async ({ page }) => {
 - Playwright's config: `pwconfig_show` lists its settings (plain values, or the code that works them out); `pwconfig_set` changes one plain value in place, keeping the file's layout.
 - While a test is paused: `pause_values` lists the value maps (names only, or the keys you ask for, masked ones masked); `pause_resume` with `edits` saves changes into the current step.
 - Bookmarks: `bookmark` writes a permanent id on a step, so its saved values and record can be reached by that id.
+
+## Clips
+
+A clip is a stretch of an earlier run kept as plain data in `clips/<name>/` (its pictures, the page it ended on, what was entered and changed): `playblocks clip make <run> --name "Checkout" --from 2 --to 4`, then the step `check the clip "Checkout" at least 80% alike` compares the screen by structure and by picture and says how alike, in parts. `clip list` lists them.

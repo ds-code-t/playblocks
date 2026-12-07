@@ -60,6 +60,7 @@ export type Verb =
   | 'passkey'
   | 'browser'
   | 'frozen'
+  | 'clip'
   | 'download'
   | 'end'
   | 'forget'
@@ -619,6 +620,13 @@ export const VERBS: VerbSig[] = [
     slots: [{ slot: 'app', name: 'value' }, { joiner: 'App' }],
     drivers: ['desktop'],
     example: 'open the "Notepad" App',
+  },
+  {
+    verb: 'clip',
+    words: ['check the clip'],
+    slots: [{ slot: 'text', name: 'value' }],
+    drivers: ['browser'],
+    example: 'check the clip "Checkout" at least 80% alike',
   },
   {
     verb: 'frozen',
@@ -1905,6 +1913,15 @@ function parseAction(raw: string): StepAction {
     ).exec(s))
   )
     return { verb: 'frozen', value: qv(m, 1), ...(m[4] ? { closeness: Number(m[4]) / 100 } : {}) };
+  // A clip (Dan, 2026-12-06 18:49, batch 3, G93): the screen now against a stretch of an earlier run
+  // kept as plain data in clips/, by structure and by picture.
+  if (
+    (m = new RegExp(
+      `^check\\s+the\\s+clip\\s+${QV}(?:\\s+(?:at\\s+least\\s+)?(\\d+(?:\\.\\d+)?)\\s*%\\s+alike)?$`,
+      'i',
+    ).exec(s))
+  )
+    return { verb: 'clip', value: qv(m, 1), ...(m[4] ? { closeness: Number(m[4]) / 100 } : {}) };
   // The browser's properties and storage (Dan, 2026-12-03, locked).
   const STORE = String.raw`(cookie|local\s+storage|session\s+storage)`;
   const storeOf = (x: string) =>
@@ -2788,6 +2805,8 @@ export function writeAction(a: StepAction): string {
             : `use the passkeys ${V(a.value)}`;
       case 'download':
         return 'wait for the download';
+      case 'clip':
+        return `check the clip ${V(a.value)}${a.closeness !== undefined ? ` at least ${Math.round(a.closeness * 100)}% alike` : ''}`;
       case 'frozen':
         return `check the frozen page ${V(a.value)}${a.closeness !== undefined ? ` at least ${Math.round(a.closeness * 100)}% alike` : ''}`;
       case 'browser': {
@@ -3514,6 +3533,7 @@ export function joinPhrases(phrases: Phrase[]): string {
 
 /** One line of help for each action, shown by the Workbench's info icons and to agents. */
 export const VERB_HELP: Record<string, string> = {
+  clip: 'Compare the screen now with a clip (a stretch of an earlier run kept in clips/): by structure (the same controls and key text) and by picture; says how alike, in parts, and what is missing or new.',
   frozen:
     'Compare the page now with its saved copy by meaning (the same controls, labels and key text in about the same order); the first run saves it. Steps nested under it run only when it holds.',
   browser:

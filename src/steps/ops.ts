@@ -394,7 +394,40 @@ export const screenPicture = defineOp({
   },
 });
 
+/** Make a clip from a run (batch 3, G93): steps from..to kept as plain data in clips/<name>/. */
+export const clipMakeOp = defineOp({
+  name: 'clip.make',
+  summary:
+    'Keep a stretch of a run (its pictures, the page it ended on, what was entered and changed) as a clip in clips/<name>/, for the step: check the clip "<name>"',
+  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
+  params: {
+    run: { type: 'string', required: true, pos: 0, desc: 'a run (r1a2b) or a record id' },
+    name: { type: 'string', required: true },
+    from: { type: 'number', desc: 'first step (default 1)' },
+    to: { type: 'number', desc: 'last step (default the last)' },
+    closeness: { type: 'number', desc: 'how alike the check needs, 0 to 1 (default 0.8)' },
+  },
+  async run(i: { run: string; name: string; from?: number; to?: number; closeness?: number }, ctx) {
+    const { makeClip } = await import('./clips.ts');
+    const { playblocksVersion } = await import('../remote/index.ts');
+    const r = makeClip(ctx.cwd, i.run, { ...i, version: playblocksVersion() });
+    return { ...r, dir: relative(ctx.cwd, r.dir), step: `check the clip "${i.name}"` };
+  },
+});
+
+export const clipListOp = defineOp({
+  name: 'clip.list',
+  summary: "The project's clips (clips/<name>/clip.json)",
+  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  async run(_i, ctx) {
+    const { listClips } = await import('./clips.ts');
+    return { clips: listClips(ctx.cwd) };
+  },
+});
+
 export const ops: OpDef[] = [
+  clipMakeOp,
+  clipListOp,
   screenPicture,
   parseOp,
   phrasesOp,

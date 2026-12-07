@@ -1355,6 +1355,12 @@
       ['on', 'off'],
       'Intrusiveness and diagnosis',
     ],
+    [
+      'completeCopy',
+      'Keep the complete copy of the page (the heavy capture) on',
+      ['failure', 'steps', 'never'],
+      'Intrusiveness and diagnosis',
+    ],
     ['audit', 'Audit this block (Workbench runs only)', ['on', 'off'], 'Intrusiveness and diagnosis'],
     ['reveal.scroll', 'Steps may scroll to their element', 'boolean', 'Reveal'],
     ['reveal.expand', 'Steps may expand a closed section', 'boolean', 'Reveal'],

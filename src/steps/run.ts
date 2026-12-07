@@ -3448,6 +3448,27 @@ export async function attachPicture(name: string, png: Buffer): Promise<void> {
   await ti.attach(name, { path: file, contentType: 'image/png' });
 }
 
+/** The complete copy with a step's picture, when completeCopy is 'steps' (batch 4). */
+async function keepCompleteCopy(page: Page, name: string): Promise<void> {
+  let when: string | undefined;
+  try {
+    when = currentSettings().completeCopy;
+  } catch {}
+  if (when !== 'steps') return;
+  const ti = info();
+  if (!ti) return;
+  const { completeCopy } = await import('../driver-browser/index.ts');
+  const copy = await completeCopy(page, { budgetMs: 3000 });
+  if (!copy.html) return;
+  const file = ti.outputPath(`pb-copies/${String(shotN).padStart(4, '0')}.html`);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, maskText(copy.html));
+  await ti.attach(`copy: ${name.replace(/^after: /, '')}`.slice(0, 160), {
+    path: file,
+    contentType: 'text/html',
+  });
+}
+
 const lastDrain = new WeakMap<Page, number>();
 
 /** Record the page's changes since the last time they were read, as one delta (batch 3, G90). */
@@ -3470,6 +3491,8 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
     // What changed on the page since the last capture, from its change log (batch 3, G90): the
     // deltas between pictures, so the page can be rebuilt at any moment.
     if (/^(after|appeared): /.test(name)) await recordDeltas(page);
+    // The heavy level forced here (batch 4): the complete copy with this step's picture.
+    if (name.startsWith('after: ')) await keepCompleteCopy(page, name).catch(() => undefined);
     // Masked values are blanked on the page for the instant of the shot (2026-12-04); a picture
     // taken outside a step (something appeared) masks too.
     let mask = true;
@@ -3946,6 +3969,10 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         });
         return;
       }
+    case 'clip': {
+      const { checkClip } = await import('./clips.ts');
+      return checkClip(text(a.value ?? ''), a.closeness !== undefined ? { closeness: a.closeness } : {});
+    }
     case 'frozen':
       return checkPage(text(a.value ?? ''), a.closeness !== undefined ? { closeness: a.closeness } : {});
     case 'browser': {
