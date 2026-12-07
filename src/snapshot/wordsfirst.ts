@@ -505,7 +505,15 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
           const firstText = [...a.querySelectorAll('*')].find(
             (e) => norm(e.textContent) && !e.children.length,
           );
-          if (firstText && contains(head, firstText)) return [a, `a heading at its top, ${up + 1} up`];
+          // Not when the container also holds another heading of the same rank or higher: that is
+          // another Section's label, and the container is their parent Section (the label rule).
+          const rank = (h: Element) =>
+            Number(/^h([1-6])$/i.exec(h.tagName)?.[1] ?? h.getAttribute('aria-level') ?? 2);
+          const others = [...a.querySelectorAll(HEAD)].filter(
+            (h) => h !== head && !contains(head, h) && rank(h) <= rank(head) && norm(h.textContent),
+          );
+          if (firstText && contains(head, firstText) && !others.length)
+            return [a, `a heading at its top, ${up + 1} up`];
           break;
         }
       }

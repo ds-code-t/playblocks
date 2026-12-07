@@ -24,4 +24,6 @@ Tests: `template.test.ts`, `pills.test.ts`, `save.test.ts`, the demo project (`c
 3. **The demo's priced call got a default** instead of the health check getting an exception, as the lock says health checks follow the same rule.
 4. **Frames (see above):** the older, explicit `where` lock wins over the words-first build's frame search; listed for Dan.
 
-Tests: `npm run check` passes; the full e2e suite result is in the final report.
+5. **A heading at a container's top names it only when the container holds no other heading of the same rank or higher** (words-first linked names, batch 5): otherwise it is the parent Section of two labels, as the label rule says. Found by the full e2e run (`groups.e2e.ts`: `<main>` wrapping Orders and Returns was taken for the "Orders" Section). Research cases still 30 of 30.
+
+Tests: `npm run check` passes. Full e2e suite (`npm run test:e2e`, 172 tests): 165 passed, 6 skipped (attended or platform-only), 1 failed (`groups.e2e.ts`, the heading route above), fixed and rerun with `wordsfirst.e2e.ts` (7 of 7); leak check clean.
