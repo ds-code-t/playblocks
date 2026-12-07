@@ -29,6 +29,7 @@ Not like this:
 - **Content:** any text the application shows or stores (labels, headings, values, messages, table contents, tooltips), typed values, test data, screenshots, page copies, recordings, logs with content.
 - **Security-relevant facts:** login and session flows, roles and permissions, security headers or policies, tokens, cookies, API or endpoint names, request or response shapes, error messages from servers, server, framework or platform **versions**, build numbers, third-party services used, anything about the network or infrastructure.
 - **A map of the application:** page lists, navigation structure, how many screens or steps a process has, what leads to what.
+- **Any HTML, markup or code,** even invented or trimmed: describe patterns in words only, so nothing can look like a copy of the application.
 - **Proprietary details:** the application's own class names, ids, attribute values, component names or code. Replace each with an invented placeholder (`w1`, `w2`, `x-widget`) unless it is a public platform or library prefix PlayBlocks already knows (`px`, `py`, `pz`, `slds`, `mat`, `mdc`, `ag`, `k`, `dx`, `ant`, `Mui`, `oj`, `sap`).
 
 ### You may include
@@ -37,7 +38,6 @@ Not like this:
 - Generic technical facts: frames (same-origin or cross-origin), shadow roots (open or closed), canvas, virtual scrolling, custom elements, ARIA use or its absence, how labels sit relative to controls.
 - Counts as rough ranges only ("1k to 10k elements", "tens of frames"), never exact counts per page.
 - PlayBlocks' own output about its own behaviour: which built-in type matched or missed, which route was used, PlayBlocks timings in ranges.
-- Invented minimal examples (a few lines of HTML with placeholder names and words) that show a pattern, written from scratch, never copied or trimmed from the application.
 
 ## What to write
 
@@ -78,7 +78,7 @@ problems:
     note: 1
 ```
 
-**`notes.md`:** one numbered section per problem, in plain words, with an invented minimal example where it helps: what the pattern is, what PlayBlocks did, what it should do.
+**`notes.md`:** one numbered section per problem, in plain words only (no markup or code): what the pattern is, what PlayBlocks did, what it should do.
 
 ## Before you finish
 

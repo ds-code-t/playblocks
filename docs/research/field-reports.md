@@ -29,9 +29,9 @@ How it is enforced: the report is made by a command (`playblocks report make`), 
 - **Names in attributes:** platform prefixes found, noise words found, and how often each cleaning rule helped.
 - **Icons:** path fingerprints with the meaning the profile gave them ("fingerprint 9f3a…: Delete, 31 uses"), icon-set names seen (`pi-trash`, `fa-xmark`); no pictures.
 - **Problems:** a numbered list of what did not work, each pointing to a note.
-- **Optional shape fixture:** a minimal HTML skeleton that reproduces one problem with every word replaced by placeholders (`<div class="w1"><span>Label 1</span><input></div>`), for PlayBlocks' own tests. Off unless the person turns it on, and checked like the rest.
+- **No HTML of any kind** (Dan, 01:08, held): no skeleton, no trimmed copy, not even an invented example, to avoid even the impression of impropriety. Problems are described in words only; PlayBlocks' maintainers build test pages themselves from the notes.
 
-`notes.md` (free text, same rules): the nuanced cases a structure cannot hold well: a cross-origin frame that only some users get, a closed shadow root inside a frame inside a tab, a grid that re-renders on hover, why an override was needed. Each note is numbered to match a problem in the YAML.
+`notes.md` (free text, same rules, words only): the nuanced cases a structure cannot hold well: a cross-origin frame that only some users get, a closed shadow root inside a frame inside a tab, a grid that re-renders on hover, why an override was needed. Each note is numbered to match a problem in the YAML.
 
 ## Submitting: GitHub issue forms
 
@@ -51,7 +51,3 @@ Caveats:
 ## Dan's answer on where reports go (01:06, held, not locked)
 
 Public issues on the PlayBlocks repository. The flow: in a consumer project on the company network, the agent there generates the report files (following the agents' guide shipped in `guide/`, which gets a "Making a field report" page); the person reads them and uploads them to a "Field report" issue on the PlayBlocks repository by hand. `playblocks report submit` is a convenience, not a requirement. A private route is not planned.
-
-## Question still open
-
-1. Should the optional shape fixture exist at all, given the risk, or only ever be built by hand by PlayBlocks' maintainers from the notes?
