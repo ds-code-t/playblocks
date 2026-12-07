@@ -15,6 +15,7 @@ Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so e
 Held for Group 1, waiting for "lock":
 
 - **CS 37, three diagnosis depths** (live, copy, quiet): confirmed as built (Dan, 02:13).
+- **CS 38, "verify" through the shared soft path:** confirmed as built (Dan, 02:13).
 
 ### Group 2. Seeing the page: visibility, reveal and speed on big pages
 
