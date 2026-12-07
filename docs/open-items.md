@@ -6,6 +6,13 @@ Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so e
 
 ## Groups to review, lock and build
 
+### Profiles and the hierarchy (talked over with Dan, 2026-12-07 from 10:15)
+
+Held, waiting for "lock":
+
+- **Everything named lives in a profile** (Dan, 10:16 to 10:34). A profile is a folder that can hold any definition looked up by name: element types and their variants, action words (verbs, operations), keyboard shortcut names, desktop program names, health checks, template functions, possible causes, secret-field definitions, icon name maps, packs and the rest. The default profile is simply the one always loaded first; profiles may nest, each narrowing the one above. Verbs live in a profile's own verbs section, and also inside element types and their variants (a click that differs for a type or variant). Precedence (batch 10's rule): how specific first (variant over type over the default element), then source (PlayBlocks' default profile, the project's default profile, a loaded profile, nested profiles, the project's edits). So a variant's own click in the default profile beats a general click in the Pega profile; where the variant's click builds on a general click, it references it, and that reference resolves to the click in force (Pega's when Pega is loaded). Settings (execution scope), reserved template names (`it`, `today`) and adapters (code plugins) stay outside profiles.
+- **The effective view of a profile** (Dan, 10:28 to 10:34): every profile opens in the Workbench as its full effective state: every inheritable entry shown, inherited ones greyed with their source (which profile, which layer). Each entry can be copied and edited, deleted so it is not there at all, wrapped in a conditional, or re-pointed to inherit from a different layer (skipping one, going straight to the default). Wherever a definition builds on an inherited one, the view shows the inherited one's actual blocks, greyed, exactly as they will run, expandable, not a pointer: there is no "do the usual" block (it replaces the "do the usual" wording of 2026-12-05 and batch 5). Any definition or flow can be referenced by name from anywhere, shown greyed and locked until copied.
+
 ### Group 1. Data design sessions (parked for a fresh session, Dan 02:57)
 
 | # | Item |
