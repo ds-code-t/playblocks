@@ -20,7 +20,7 @@ test('tabs: the Nth tab, and a tab found by its address', async ({ page, context
 test.describe.serial('cleanup when the test ends', () => {
   test('registered from a step and from code', async () => {
     await pb('save "A-9" as "order"');
-    await pb('when the test ends, run "Delete the order" with "{{ {"id": order} }}"');
+    await pb('when the test ends, run "Delete the order" with "{{({"id": order})}}"');
     afterTest('note it', () => {
       data.set('x', 1);
       cleaned.push('code');

@@ -104,6 +104,8 @@ export class Scope {
 
   /** Set a value in this scope. */
   set(key: string, value: unknown): void {
+    // Keys are trimmed when saved (batch 9, D5 8).
+    key = key.trim();
     if (this.#readonly) {
       throw new PbError('E_STATE', `${this.kind} values are read-only here`, {
         possibleCause:

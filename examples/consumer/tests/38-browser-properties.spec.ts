@@ -29,7 +29,7 @@ test('cookies, local and session storage', async () => {
   await pb('set the browser\'s "token" cookie to "abc"');
   await pb('save the browser\'s "token" cookie as "t"');
   expect(resolve('{{t}}')).toBe('abc');
-  await pb('set the browser\'s "cart" local storage to "{{ {\\"items\\": 2} }}"');
+  await pb('set the browser\'s "cart" local storage to "{{({\\"items\\": 2})}}"');
   await pb('ensure "{{$BROWSER.localStorage.cart}}" is "{\\"items\\":2}"');
   await pb('set the browser\'s "step" session storage to "3", then ensure "{{$BROWSER.sessionStorage.step}}" is "3"');
   await pb('ensure "{{$BROWSER.cookies.token}}" is "abc"');

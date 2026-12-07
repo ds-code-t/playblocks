@@ -201,7 +201,8 @@
     const live = /^\[\[([\s\S]*)\]\]$/.exec(t);
     if (live && !live[1].includes(']]')) return { kind: 'live', value: live[1] };
     const tm = /^\{\{([\s\S]*)\}\}$/.exec(t.trim());
-    if (!tm || closingBraces(t.trim()) !== t.trim().length - 2)
+    // Only a real template counts (batch 9): no whitespace just inside a brace, no line break inside.
+    if (!tm || closingBraces(t.trim()) !== t.trim().length - 2 || /^\s|\s$|[\r\n]/.test(tm[1]))
       return t.includes('{{') || t.includes('[[') ? { kind: 'mixed', value: t } : { kind: 'plain', value: t };
     const out = {
       kind: 'ref',

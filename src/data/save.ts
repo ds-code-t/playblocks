@@ -161,6 +161,8 @@ function deepFreeze<T>(v: T): T {
 
 /** Save a value under a name or a path, following the saving rules and the name's marks. */
 export function saveValue(scope: Scope, path: string, value: unknown, opts: SaveOptions = {}): unknown[] {
+  // Keys are trimmed when saved, so a key never starts or ends with a space (batch 9, D5 8).
+  path = path.trim();
   if (opts.mark) markName(scope, path, opts.mark);
   const parts = parsePath(path).map((p) => (typeof p === 'number' ? p : String(p)));
   const head = String(parts[0]);

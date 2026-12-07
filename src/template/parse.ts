@@ -4,7 +4,12 @@ import { PbError } from '../registry/index.ts';
 
 export type Part = { kind: 'text'; text: string } | { kind: 'ref'; raw: string };
 
-/** Split a template into text and {{...}} parts. `\{{` is a literal `{{`. */
+/**
+ * Split a template into text and {{...}} parts. `\{{` is a literal `{{`. Only a real template counts
+ * (batch 9, D5 8, 9, 12; Dan, 2026-12-07 02:55): `{{` and `}}` with no whitespace just inside either
+ * brace and no line break inside. Anything else (`{{ price }}`, a pairing spread over lines in a
+ * document) is plain text. Spaces in the middle stay allowed (`{{price * 2}}`).
+ */
 export function scan(src: string): Part[] {
   const parts: Part[] = [];
   let text = '';
@@ -15,12 +20,24 @@ export function scan(src: string): Part[] {
       i += 3;
       continue;
     }
-    if (src.startsWith('{{', i)) {
+    if (src.startsWith('{{', i) && !/\s/.test(src[i + 2] ?? ' ')) {
       const end = findClose(src, i + 2);
-      if (end < 0)
+      if (end < 0) {
+        // A line break before any close: two braces in a document, not a template.
+        if (/[\r\n]/.test(src.slice(i + 2))) {
+          text += src[i++];
+          continue;
+        }
         throw new PbError('E_TEMPLATE', `unclosed "{{" in "${src}"`, {
-          possibleCause: 'close it with }} or write \\{{',
+          possibleCause: 'the "{{" has no "}}" after it (a literal "{{" is written \\{{)',
         });
+      }
+      const inner = src.slice(i + 2, end);
+      // Whitespace just inside the closing braces, or a line break inside: plain text.
+      if (/\s$/.test(inner) || /[\r\n]/.test(inner)) {
+        text += src[i++];
+        continue;
+      }
       if (text) parts.push({ kind: 'text', text });
       text = '';
       parts.push({ kind: 'ref', raw: src.slice(i + 2, end).trim() });

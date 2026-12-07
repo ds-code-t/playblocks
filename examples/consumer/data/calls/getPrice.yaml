@@ -2,4 +2,5 @@
 protocol: soap
 endpoint: 'http://127.0.0.1:{{env:PLAYBLOCKS_DEMO_PORT}}/soap'
 action: GetPrice
-body: '<GetPrice><item>{{item}}</item></GetPrice>'
+# A default lets the health check probe it with no value (batch 9: an unfilled template fails at use).
+body: '<GetPrice><item>{{$default(item, "pen")}}</item></GetPrice>'

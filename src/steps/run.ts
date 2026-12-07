@@ -1637,29 +1637,10 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
     noteFindsHeld(ctx.page, findMs);
     return (root as Page).locator(`pb=${JSON.stringify({ pin: pinId })}`);
   }
-  // Nothing here: the words first in same-origin frames too (batch 5, G105), when the step gave no
-  // context of its own. The step works in that frame for this element and says so.
-  if (
-    n === 0 &&
-    !t.selector &&
-    !t.where &&
-    t.text !== undefined &&
-    !t.context.length &&
-    !ctx.root &&
-    !looksAnywhere(t)
-  )
-    for (const f of typeof ctx.page?.frames === 'function' ? ctx.page.frames() : []) {
-      if (f === ctx.page.mainFrame()) continue;
-      const inFrame = await locate(ctx.page, t, mode, f as unknown as Root).catch(() => undefined);
-      if (inFrame && (await inFrame.count().catch(() => 0)) > 0) {
-        recordEvent({
-          type: 'log',
-          level: 'info',
-          msg: `found ${writeTarget(t)} in the frame ${f.name() || f.url()}`,
-        });
-        return isMany(t) || t.ordinal !== undefined ? inFrame : inFrame.first();
-      }
-    }
+  // Frames are not searched for a type that looks here only (Dan, 2026-12-03, locked: only
+  // Loading, dialogs, modals and pop-ups look anywhere); a step names the frame it means
+  // ("in the "Payment" Frame, ..."). Batch 5's words-first build had searched same-origin frames for
+  // every type; that broke the lock and is undone (judgment call, batch 9 report).
   // Nothing found the ordinary way: what sits in closed shadow roots, through DevTools (Chromium).
   if (!t.selector && !t.where && typeof ctx.page?.context === 'function' && n === 0) {
     const closed = await findInClosed(ctx.page, t, mode).catch(() => undefined);
@@ -4706,7 +4687,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       const inputHoles = takeHoles();
       if (input !== undefined && (input === null || typeof input !== 'object' || Array.isArray(input)))
         throw new PbError('E_INPUT', `run "${key}" with ... needs a map of named values`, {
-          possibleCause: `what follows "with" is not a map of named values (run "${key}" with {{ {"name": "Ada"} }}, or a saved map: {{buyer}})`,
+          possibleCause: `what follows "with" is not a map of named values (run "${key}" with {{({"name": "Ada"})}}, or a saved map: {{buyer}})`,
         });
       // "passing the parent's map": the values of the step this sentence is nested in, under the
       // call's own map (Dan, 2026-12-03, locked).

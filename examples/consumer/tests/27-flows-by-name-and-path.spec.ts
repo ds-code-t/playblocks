@@ -6,7 +6,7 @@ import { data, log, pb, repeat, resolve, settings, step, table, test } from 'pla
 
 test('a plain name finds the flow in the flows folder, without importing it', async () => {
   await pb('navigate to the "Kitchen" Page');
-  await pb('run "Fill the name" with {{ {"name": "Folder"} }}', { name: 'filled' });
+  await pb('run "Fill the name" with {{({"name": "Folder"})}}', { name: 'filled' });
   expect(resolve('{{filled}}')).toBe(6);
   await pb('ensure the "Full name" Textbox has value "Folder"');
 });
@@ -14,7 +14,7 @@ test('a plain name finds the flow in the flows folder, without importing it', as
 test('a named set of defaults, and the call map over it', async () => {
   await pb('run "Greet" with "admin"', { name: 'a' });
   expect(resolve('{{a}}')).toBe('Hello Alice!');
-  await pb('run "Greet" with "guest" and {{ {"punctuation": "?"} }}', { name: 'g' });
+  await pb('run "Greet" with "guest" and {{({"punctuation": "?"})}}', { name: 'g' });
   expect(resolve('{{g}}')).toBe('Hello Guest?');
   // No set named: the first set.
   await pb('run "Greet"', { name: 'first' });
@@ -38,7 +38,7 @@ test("passing the parent's map: each row of a repeat goes into the call", async 
 
 test('a test called by path runs as its own run and gives back what it saved', async () => {
   test.setTimeout(90_000);
-  await pb('run "tests/27-target.spec.ts > saves what it was given" with {{ {"given": "from the caller"} }}', {
+  await pb('run "tests/27-target.spec.ts > saves what it was given" with {{({"given": "from the caller"})}}', {
     name: 'nested',
   });
   // What the called test saved comes back as the step's result.

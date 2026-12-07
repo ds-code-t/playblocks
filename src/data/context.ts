@@ -514,7 +514,7 @@ export function flow<R>(
   const run = async (input: FlowInput = {}, set?: string, call: FlowCallOptions = {}) => {
     if (input === null || typeof input !== 'object' || Array.isArray(input))
       throw new PbError('E_INPUT', `flow "${name}" takes a map of named values`, {
-        possibleCause: `${name}({ name: 'Ada' }), or in a sentence: run "${name}" with {{ {"name": "Ada"} }}`,
+        possibleCause: `${name}({ name: 'Ada' }), or in a sentence: run "${name}" with {{({"name": "Ada"})}}`,
       });
     const setNames = Object.keys(sets);
     if (set !== undefined && !(set in sets))
@@ -525,7 +525,7 @@ export function flow<R>(
           candidates: setNames,
           possibleCause: setNames.length
             ? `one of: ${setNames.join(', ')}`
-            : `run "${name}" with {{ {"name": "Ada"} }}, or give it sets: flow('${name}', fn, { sets: { ${set}: { ... } } })`,
+            : `run "${name}" with {{({"name": "Ada"})}}, or give it sets: flow('${name}', fn, { sets: { ${set}: { ... } } })`,
         },
       );
     const chosen = set ?? setNames[0];

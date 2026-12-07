@@ -20,7 +20,13 @@ test('paths and indexes', () => {
   assert.equal(r('{{customer.address.city}}'), 'Tucson');
   assert.equal(r('{{orders[0].id}}'), 'A1');
   assert.equal(r('{{orders[-1].id}}'), 'C3');
-  assert.equal(r('Hi {{ customer.name }}!'), 'Hi Ava!');
+  assert.equal(r('Hi {{customer.name}}!'), 'Hi Ava!');
+  // Only a real template counts (batch 9): whitespace just inside a brace, or a line break inside,
+  // is plain text; spaces in the middle are fine.
+  assert.equal(r('Hi {{ customer.name }}!'), 'Hi {{ customer.name }}!');
+  assert.equal(r('Hi {{customer.name }}!'), 'Hi {{customer.name }}!');
+  assert.equal(r('a {{\ncustomer.name}} b'), 'a {{\ncustomer.name}} b');
+  assert.equal(r('{{(customer.name & "!")}}'), 'Ava!');
 });
 
 test('single reference keeps type; mixed becomes text', () => {

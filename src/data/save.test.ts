@@ -111,3 +111,12 @@ test('the run store is shared through a file and keeps the saving rules', (t) =>
   const s = new Scope('test', 't');
   assert.equal(s.get('ids'), 'c', 'any scope reads the run store');
 });
+
+test('keys are trimmed when saved (batch 9, D5 8)', () => {
+  const s = new Scope('test', 't');
+  saveValue(s, '  total ', 5);
+  s.set(' city', 'Lima');
+  assert.equal(s.values.get('total'), 5);
+  assert.equal(s.values.get('city'), 'Lima');
+  assert.ok(![...s.values.keys()].some((k) => k !== k.trim()));
+});

@@ -198,3 +198,10 @@ test('the value-style dictionary: where a value comes from and whether it can ch
   for (const id of ['normal', 'external', 'run-constant', 'constant', 'fixed', 'live', 'secret'])
     assert.ok(S.STYLES[id]?.help, id);
 });
+
+test('only a real template is a pill: whitespace just inside a brace or a line break is plain text (batch 9)', () => {
+  assert.equal(P.parse('{{price}}').kind, 'ref');
+  assert.equal(P.parse('{{price * 2}}').kind !== 'plain' && P.parse('{{price * 2}}').kind !== 'mixed', true);
+  for (const t of ['{{ price }}', '{{price }}', '{{ price}}', '{{pri\nce}}'])
+    assert.notEqual(P.parse(t).kind, 'ref', t);
+});

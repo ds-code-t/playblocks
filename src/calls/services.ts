@@ -63,9 +63,9 @@ export async function checkService(s: Service, cwd = process.cwd()): Promise<Che
     try {
       if (definitionEffect(getDefinition(name, cwd)) === 'write')
         throw new PbError('E_INPUT', `the call "${name}" writes; a health check only reads`);
-      // A health probe asks only whether the service answers: a call that takes values goes out
-      // without them, its templates as written (unfilled templates, 2026-12-05).
-      const r = await call(name, {}, { cwd, readOnly: true, unresolved: 'allow' });
+      // A health probe follows the same rule as any flow (batch 9, D5 12, reversed): a call whose
+      // templates stay unfilled fails here, naming them, rather than going out as written.
+      const r = await call(name, {}, { cwd, readOnly: true });
       const ok = !r.error && (r.status === undefined || (r.status > 0 && r.status < 400));
       checks.push({
         what: `call ${name}`,

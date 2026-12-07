@@ -2,7 +2,7 @@
 // declares its defaults, takes one map of named values from its caller, and sees nothing else
 // of the caller's except through `parent`. Each is a named step in the report, holds its own
 // values, and gives back a value its caller uses. A sentence runs one the same way:
-// run "Fill the name" with {{ {"name": "Grace"} }}.
+// run "Fill the name" with {{({"name": "Grace"})}}.
 import { data, flow, pb, selector, settingsWithSources } from 'playblocks';
 
 /** Fill the form: the innermost flow. */

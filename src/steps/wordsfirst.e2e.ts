@@ -91,8 +91,9 @@ for (const which of ['chromium', 'firefox'] as const) {
       await locate(page, parseDescription('the "Amount" Field in the Row containing "Bob"'))
     ).first();
     assert.equal(await field.textContent(), '7.50');
-    // A same-origin frame is searched when nothing answers here.
-    await runSentence(page, 'ensure the "Coupon" Textbox is displayed', { timeout: 3000 });
+    // A type that looks here only does not reach into a frame (Dan, 2026-12-03, locked); the step
+    // names the frame it means.
+    await assert.rejects(runSentence(page, 'click the "Coupon" Textbox', { timeout: 500 }));
     // A virtual grid: what is not drawn is not there.
     await assert.rejects(runSentence(page, 'click the "Item 5000" Cell', { timeout: 800 }));
   });

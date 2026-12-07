@@ -60,7 +60,7 @@ test('repeat for every row: the block\'s own table or a keyed one', async () => 
 });
 
 test('as JSON text, and long text in a code page', async () => {
-  await pb('save "{{ {"item": "Pens", "qty": 2} }}" as "order"');
+  await pb('save "{{({"item": "Pens", "qty": 2})}}" as "order"');
   expect(resolve('{{$jsonText(order)}}')).toBe('{"item":"Pens","qty":2}');
   expect([...longText('café €', { encoding: 'windows-1252' })]).toEqual([0x63, 0x61, 0x66, 0xe9, 0x20, 0x80]);
   expect(longText('テスト', { encoding: 'shift_jis' }).length).toBe(6);

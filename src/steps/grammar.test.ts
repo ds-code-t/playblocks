@@ -412,9 +412,9 @@ test('run: a quoted {{reference}} after "with" is the map; plain text names a se
   const a = parseSentence('run "Sign in" with "{{users.admin}}"').actions[0];
   assert.equal(a.input, '{{users.admin}}');
   assert.equal(a.set, undefined);
-  const b = parseSentence('run "Sign in" with "admin" and {{ {"name": "Ada"} }}').actions[0];
+  const b = parseSentence('run "Sign in" with "admin" and {{({"name": "Ada"})}}').actions[0];
   assert.equal(b.set, 'admin');
-  assert.equal(b.input, '{{ {"name": "Ada"} }}');
+  assert.equal(b.input, '{{({"name": "Ada"})}}');
 });
 
 test('a comma ends a phrase and the verb carries over; a missing comma is an error (Dan, 2026-12-03)', () => {

@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
 
 test('answer the page with a value or a status; stop answering; block', async () => {
   // (A list saved with "save" goes in as one entry per item; $all reads them all back.)
-  await pb('save "{{ [{"id": 1}, {"id": 2}] }}" as "orders"');
+  await pb('save "{{[{"id": 1}, {"id": 2}]}}" as "orders"');
   await pb('when the page calls "/api/orders", answer with "{{$all(orders)}}"');
   await pb('click the "Load" Button, then ensure the "2 orders" Text is visible');
   await pb('when the page calls "**/api/pay", answer with status 503');
@@ -27,7 +27,7 @@ test('answer the page with a value or a status; stop answering; block', async ()
 });
 
 test('wait for a request the phrase before makes, and keep its response', async () => {
-  await pb('when the page calls "/api/orders", answer with "{{ [{"id": 7}] }}"');
+  await pb('when the page calls "/api/orders", answer with "{{[{"id": 7}]}}"');
   await pb('click the "Load" Button, then wait for the request to "/api/orders", then save it as "resp"');
   expect(resolve('{{resp.status}}')).toBe(200);
   expect(resolve('{{resp.body[0].id}}')).toBe(7);

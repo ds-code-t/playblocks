@@ -30,7 +30,7 @@ test.describe('checkout', () => {
     test('a sentence runs a flow by name and uses what it gave back', async () => {
       await pb('navigate to the "Kitchen" Page');
       await pb('save "Grace" as "who"');
-      await pb('run "Fill the name" with {{ {"name": who} }}', { name: 'ran' });
+      await pb('run "Fill the name" with {{({"name": who})}}', { name: 'ran' });
       expect(resolve('{{ran}}')).toBe(5);
       await pb('ensure the "Full name" Textbox has value "Grace"');
     });

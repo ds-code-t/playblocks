@@ -479,7 +479,7 @@ export const SETTINGS_HELP: Record<string, string> = {
   audit:
     'The audit toggle (Workbench runs only): on runs a Lighthouse audit from the start of this block to its end, covering everything nested; off here switches an inherited one off for this block. Or { categories, snapshot }: which categories (performance, accessibility, best-practices, seo; all by default) and whether to audit the page as it stands at the end (on by default; accessibility and SEO come only from that). Never readable by steps.',
   unresolved:
-    'Templates still unfilled when a value leaves PlayBlocks (typed, selected, navigated to, sent in a service call): error (default; the step fails and names them) or allow (sent as written, for text that means to hold the braces).',
+    'Templates still unfilled when a value is used (typed, selected, navigated to, sent in a service call or a health check, any action): error (default; the step fails at once and names them, so the failure is the earliest one) or allow (sent as written). Saving a value keeps its templates; they are filled when read. Only a real template counts: {{ and }} with no whitespace just inside either brace and no line break inside ({{ price }} is plain text).',
   keepRunsDays:
     'Deprecated: clean-up rules are on the utilities block, pb_settings/utilities.yaml (cleanUp: { days, size, on }). Read only where there is no utilities block.',
   keepRunsSize:
