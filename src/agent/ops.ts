@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 import { type Action, type ActionName, ACTION_NAMES, HUMAN_ACTIONS } from '../driver/index.ts';
 import { diagnose } from '../watch/index.ts';
+import { crop, decodePng, encodePng } from '../select/index.ts';
 import { auditPage, captureScreen } from '../steps/index.ts';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../registry/index.ts';
 import {
@@ -441,14 +442,41 @@ export const wait = defineOp({
 
 export const screenshot = defineOp({
   name: 'screenshot',
-  summary: 'Save a screenshot of what is on screen (--full for the whole page)',
+  summary:
+    'Save a screenshot of what is on screen (--full for the whole page; --of <element> for part of it, --around <px> to grow it)',
   // It writes a file (C11).
   tags: HUMAN_WRITE,
   host: 'session',
-  params: { path: { type: 'string', pos: 0 }, full: { type: 'boolean' }, ...sessionParam },
-  async run(i: { path?: string; full?: boolean; session?: string }, ctx) {
-    const s = sessionsOf(ctx).get(i.session);
-    const buf = await s.driver.screenshot({ fullPage: i.full });
+  params: {
+    path: { type: 'string', pos: 0 },
+    full: { type: 'boolean' },
+    of: { type: 'string', desc: 'ref, description or query: a picture of that element only (batch 3, G86)' },
+    around: { type: 'number', desc: 'pixels around the element (with --of)' },
+    ...sessionParam,
+  },
+  async run(i: { path?: string; full?: boolean; of?: string; around?: number; session?: string }, ctx) {
+    const m = sessionsOf(ctx);
+    const s = m.get(i.session);
+    let buf = await s.driver.screenshot({ fullPage: i.full && !i.of });
+    if (i.of) {
+      // Cut from what is on screen, so nothing scrolls; an element off screen says so.
+      const { snap, node } = await locate(m, s, i.of, ctx.mode);
+      if (!node.box) throw new PbError('E_STATE', `${i.of} has no box to picture`);
+      const origin = s.driver.kind === 'desktop' ? (snap.nodes[0]?.box ?? { x: 0, y: 0 }) : { x: 0, y: 0 };
+      const a = Math.max(0, i.around ?? 0);
+      const part = crop(
+        decodePng(buf),
+        node.box.x - origin.x - a,
+        node.box.y - origin.y - a,
+        node.box.w + 2 * a,
+        node.box.h + 2 * a,
+      );
+      if (!part.width || !part.height)
+        throw new PbError('E_STATE', `${i.of} is not on screen`, {
+          fix: 'reveal it first: playblocks reveal <ref>',
+        });
+      buf = encodePng(part);
+    }
     const screens = join(ctx.cwd, '.playblocks', 'screens');
     // A generated page may only write into the screens folder; agents may write anywhere.
     const file = i.path

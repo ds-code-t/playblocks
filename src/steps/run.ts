@@ -3395,6 +3395,47 @@ let shotN = 0;
  * A screenshot attached to the test (jpeg, the visible page). name starts with "after: " for the
  * automatic ones and "screenshot: " for a captioned one, which the illustrated report lists.
  */
+/**
+ * A picture of part of the screen (Dan, 2026-12-06, batch 3, G86): the element's box, grown by
+ * `around` pixels, cut from the whole page (so nothing scrolls: principle 19). An extra attachment:
+ * never one of the step pictures, never compared step to step, taken whether or not step pictures
+ * are on. Masked values are blanked for the instant, as in every PlayBlocks picture.
+ */
+export async function attachPartScreenshot(
+  page: Page | undefined,
+  name: string,
+  loc: Locator,
+  around: number,
+): Promise<void> {
+  const ti = info();
+  if (!ti || !page) throw new PbError('E_STATE', 'a picture of part of the screen needs a page');
+  const box = await loc.first().boundingBox({ timeout: 3000 });
+  if (!box)
+    throw new PbError('E_STATE', `${name.replace(/^screenshot: /, '')} has no box on the page to picture`);
+  const doc = await page.evaluate(() => ({
+    w: document.documentElement.scrollWidth,
+    h: document.documentElement.scrollHeight,
+    x: window.scrollX,
+    y: window.scrollY,
+  }));
+  // The box is in viewport pixels; the full-page picture is in page pixels.
+  const x = Math.max(0, box.x + doc.x - around);
+  const y = Math.max(0, box.y + doc.y - around);
+  const clip = {
+    x,
+    y,
+    width: Math.max(1, Math.min(box.width + 2 * around, doc.w - x)),
+    height: Math.max(1, Math.min(box.height + 2 * around, doc.h - y)),
+  };
+  const file = ti.outputPath(`pb-shots/${String(++shotN).padStart(4, '0')}-part.png`);
+  await withMaskedPage(page, currentSettings().maskScreenshots, () =>
+    page.screenshot({ path: file, type: 'png', timeout: 3000, caret: 'initial', fullPage: true, clip }),
+  );
+  const hash = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);
+  recordEvent({ type: 'shot', name, img: hash, part: { ...clip } });
+  await ti.attach(name, { path: file, contentType: 'image/png' });
+}
+
 export async function attachScreenshot(page: Page | undefined, name: string): Promise<boolean> {
   const ti = info();
   if (!ti || !page || typeof page.screenshot !== 'function' || page.isClosed?.()) return false;
@@ -3416,6 +3457,17 @@ export async function attachScreenshot(page: Page | undefined, name: string): Pr
     // Only the step pictures (after: ...) are folded; a captioned one asked for is always attached.
     if (last === hash && name.startsWith('after: ')) {
       recordEvent({ type: 'shot', name, img: hash, same: true });
+      rmSync(file, { force: true });
+      return true;
+    }
+    // Score only (Dan, 2026-12-06, batch 3, G85): a step picture is scored by the reporter on this
+    // machine, then dropped; it is never attached, so no report keeps it.
+    const v = currentSettings().visual;
+    if (name.startsWith('after: ') && v?.keepPictures === false && v?.score !== false) {
+      recordEvent({ type: 'shot', name, img: hash, file });
+      return true;
+    }
+    if (name.startsWith('after: ') && v?.keepPictures === false) {
       rmSync(file, { force: true });
       return true;
     }
@@ -4196,6 +4248,16 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       return (armed.get(a) ?? armWait(a, ctx)).then((f) => f());
     case 'screenshot': {
       // Always taken, whatever the hooks say: it was asked for.
+      if (a.target) {
+        const caption = a.value !== undefined ? text(a.value) : writeTarget(a.target);
+        await attachPartScreenshot(
+          page,
+          `screenshot: ${caption}`,
+          await targetOf(a.target, ctx),
+          a.around ?? 0,
+        );
+        return caption;
+      }
       const caption = a.value !== undefined ? text(a.value) : 'screenshot';
       await attachScreenshot(page, `screenshot: ${caption}`);
       return caption;

@@ -36,7 +36,7 @@
     $('pic').src = src(f.img);
     $('head').value = String(i);
     $('where').textContent =
-      `step ${f.st ?? '?'} · ${(f.t / 1000).toFixed(1)} s · changed ${Math.round(f.chg * 1000) / 10}% · ${i + 1} of ${frames.length}`;
+      `step ${f.st ?? '?'} · ${(f.t / 1000).toFixed(1)} s · changed ${!f.chg ? '0%' : f.chg < 0.001 ? 'under 0.1%' : `${Math.round(f.chg * 1000) / 10}%`} · ${i + 1} of ${frames.length}`;
     for (const b of document.querySelectorAll('#stage .box')) b.remove();
     const scale = () => $('pic').clientWidth / (flip.w || $('pic').naturalWidth || 1);
     $('pic').onload = () => {

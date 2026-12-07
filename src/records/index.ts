@@ -81,6 +81,8 @@ export {
   learnVolatile,
   type Pic,
   processShots,
+  pct,
+  pixelChange,
   type ShotRow,
   sha12,
   storePicture,

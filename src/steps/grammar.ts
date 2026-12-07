@@ -258,6 +258,8 @@ export interface StepAction {
   mouse?: 'down' | 'up' | 'move';
   /** drag ... by 40, 0 / move the mouse by 10, -5: an offset in pixels. */
   by?: { x: number; y: number };
+  /** A picture of part of the screen: this many pixels around the element (batch 3, G86). */
+  around?: number;
   /**
    * The network (Phase 52): answer matching requests with a value (and a status), block them,
    * stop answering, go offline or online, or wait for a request's response.
@@ -414,6 +416,13 @@ export const VERBS: VerbSig[] = [
     slots: [{ joiner: 'as' }, { slot: 'text', name: 'value' }],
     drivers: ['browser', 'desktop'],
     example: 'take a screenshot as "Cart before checkout"',
+  },
+  {
+    verb: 'screenshot',
+    words: ['take a screenshot of'],
+    slots: [{ slot: 'element', name: 'target' }, { joiner: 'as' }, { slot: 'text', name: 'value' }],
+    drivers: ['browser'],
+    example: 'take a screenshot of the "Total" Section as "The total"',
   },
   {
     verb: 'call',
@@ -1977,6 +1986,20 @@ function parseAction(raw: string): StepAction {
     });
   // A captioned screenshot (Dan, 2026-12-03, locked): the run's captioned screenshots make the
   // illustrated report.
+  // A picture of part of the screen (Dan, 2026-12-06, batch 3, G86): one element, or the area round
+  // it. An extra attachment only: never the step's own picture, never compared step to step.
+  if (
+    (m = new RegExp(
+      `^take\\s+a\\s+screenshot\\s+of\\s+(.+?)(?:\\s+with\\s+(\\d+)\\s*(?:px|pixels)\\s+around\\s+it)?(?:\\s+as\\s+${QV})?$`,
+      'i',
+    ).exec(s))
+  )
+    return {
+      verb: 'screenshot',
+      target: target(m[1]),
+      ...(m[2] !== undefined ? { around: Number(m[2]) } : {}),
+      ...(m[3] !== undefined || m[4] !== undefined || m[5] !== undefined ? { value: qv(m, 3) } : {}),
+    };
   if ((m = new RegExp(`^take\\s+a\\s+screenshot(?:\\s+as\\s+${QV})?$`, 'i').exec(s)))
     return {
       verb: 'screenshot',
@@ -2709,7 +2732,7 @@ export function writeAction(a: StepAction): string {
   const body = ((): string => {
     switch (a.verb) {
       case 'screenshot':
-        return `take a screenshot${a.value !== undefined ? ` as ${V(a.value)}` : ''}`;
+        return `take a screenshot${a.target ? ` of ${writeTarget(a.target)}${a.around !== undefined ? ` with ${a.around} px around it` : ''}` : ''}${a.value !== undefined ? ` as ${V(a.value)}` : ''}`;
       case 'repeat':
         return `repeat for ${a.each!.need} ${a.each!.what}`;
       case 'if':

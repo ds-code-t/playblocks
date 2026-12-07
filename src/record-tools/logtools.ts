@@ -23,6 +23,7 @@ import {
   openHistory,
   readLog,
   type RunRecord,
+  pct,
   scanLog,
   scanText,
   shotFile,
@@ -737,7 +738,13 @@ export const shotsTimeline = defineOp({
     const lines: string[] = [];
     for (let k = 0; k < shots.length; k++) {
       const s = shots[k];
-      const d = (s.d ?? {}) as { chg?: number; same?: boolean; boxes?: unknown };
+      const d = (s.d ?? {}) as {
+        chg?: number;
+        same?: boolean;
+        boxes?: unknown;
+        self?: number;
+        unscored?: boolean;
+      };
       if (d.same) {
         let j = k;
         while (j + 1 < shots.length && ((shots[j + 1].d ?? {}) as { same?: boolean }).same) j++;
@@ -746,7 +753,7 @@ export const shotsTimeline = defineOp({
         continue;
       }
       lines.push(
-        `  step ${s.st ?? '?'} ${s.ref?.[0] ?? ''}: ${k === 0 ? 'first picture' : `changed ${Math.round((d.chg ?? 0) * 1000) / 10}%`}${d.boxes ? ` at ${JSON.stringify(d.boxes)}` : ''}`,
+        `  step ${s.st ?? '?'} ${s.ref?.[0] ?? ''}: ${k === 0 ? 'first picture' : `changed ${d.unscored ? '(not scored)' : pct(d.chg)}${d.self ? ` (${pct(d.self)} by itself)` : ''}`}${d.boxes ? ` at ${JSON.stringify(d.boxes)}` : ''}`,
       );
     }
     const rec = r as { files?: { shots?: { notes?: string[] } } };
@@ -787,7 +794,7 @@ export const shotsAt = defineOp({
     const text = [...screen].reverse().find((x) => (x.st ?? 0) <= (i.step ?? f.st ?? 0))?.text ?? '';
     return reply(
       [
-        `img:${f.img} from step ${f.st ?? '?'} at ${f.t} ms for ${f.dur} ms; changed ${Math.round(f.chg * 1000) / 10}%${f.boxes ? ` at ${JSON.stringify(f.boxes)}` : ''}`,
+        `img:${f.img} from step ${f.st ?? '?'} at ${f.t} ms for ${f.dur} ms; changed ${pct(f.chg)}${f.boxes ? ` at ${JSON.stringify(f.boxes)}` : ''}`,
         ...(text
           ? [`text on screen: ${text.slice(0, 600)}`]
           : ['text on screen: not recorded for this step']),

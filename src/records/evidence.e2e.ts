@@ -52,14 +52,18 @@ test('logs, pictures, signals, analysis and the search tools over a real run', a
   assert.ok(record.files.log.offsets.length >= 1);
   // Deep entries were raised and the test failed: kept.
   assert.ok(existsSync(join(runDir, 'deep.jsonl.gz')));
-  // Pictures: PNG, stored once per launch; the second click changed nothing a person sees.
+  // Pictures: PNG, stored once per launch by their bytes. The second click changed only a little (a
+  // focus ring): a tiny change gets a tiny share with its box, never "unchanged" (Dan, 2026-12-06
+  // 18:00); only the same bytes are "no change".
   const shots = log.filter((e) => e.k === 'shot');
   assert.ok(shots.length >= 2);
   assert.ok(readdirSync(join(last, 'shots')).every((f) => f.endsWith('.png')));
   assert.ok(
-    shots.slice(1).some((e) => e.d?.same),
+    shots.slice(1).some((e) => e.d?.same || (e.d?.chg > 0 && e.d?.chg < 0.01 && e.d?.boxes?.length)),
     JSON.stringify({ files: record.files, shots, dir: readdirSync(join(last, 'shots')) }),
   );
+  // Each picture carries its perceptual hash (batch 3).
+  assert.ok(shots.every((e) => typeof e.d?.ph === 'string'));
   // The flipbook manifest and the summary (L1) with the first sign and the baseline.
   assert.ok(JSON.parse(readFileSync(join(runDir, 'flip.json'), 'utf8')).frames.length >= 1);
   assert.match(record.summary.line, /^FAIL at step \d+\/\d+ \(e\d+\)/);

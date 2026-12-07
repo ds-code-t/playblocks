@@ -221,8 +221,11 @@ export interface LogOptions {
   type?: 'container' | 'log' | 'trace' | 'debug' | 'info' | 'warn' | 'error';
   /** Settings for every step inside: { phrasePause: 300, hooks: { afterPhrase: { screenshot: 'off' } } }. */
   settings?: SettingsPatch;
-  /** Take a screenshot captioned with the message when it starts (for the illustrated report). */
-  screenshot?: boolean;
+  /**
+   * Take a screenshot captioned with the message when it starts (for the illustrated report). Or a
+   * picture of part of the screen (batch 3, G86): `{ of: 'the "Total" Section', around: 20 }`.
+   */
+  screenshot?: boolean | { of: string; around?: number };
   /** The block's own table: each column reads the first row for the steps inside, {{row}}, {{rows}}. */
   table?: Record<string, unknown>[];
   /** Disabled (Dan, 2026-12-03, locked): kept in the code, skipped with everything inside, reported as skipped. */
@@ -233,8 +236,14 @@ type Level = 'trace' | 'debug' | 'info' | 'warn' | 'error';
 const levelOf = (o: LogOptions): Level =>
   (o.type && o.type !== 'container' && o.type !== 'log' ? o.type : (o.level ?? 'info')) as Level;
 
-async function captioned(message: string): Promise<void> {
-  const { attachScreenshot, pageInFocus } = await import('./run.ts');
+async function captioned(message: string, shot: LogOptions['screenshot'] = true): Promise<void> {
+  const { attachScreenshot, pageInFocus, pb } = await import('./run.ts');
+  if (typeof shot === 'object') {
+    // The same phrase a sentence would use, so it is found and written the same way.
+    const around = shot.around ? ` with ${shot.around} px around it` : '';
+    await pb(`take a screenshot of ${shot.of}${around} as ${JSON.stringify(message)}`);
+    return;
+  }
   await attachScreenshot(pageInFocus(), `screenshot: ${message}`);
 }
 
@@ -251,7 +260,7 @@ export async function log(
   if (typeof fn !== 'function') {
     const o = typeof fn === 'object' ? fn : { ...opts, ...(fn ? { level: fn } : {}) };
     recordEvent({ type: 'log', msg: message, level: levelOf(o) });
-    if (o.screenshot) await captioned(message);
+    if (o.screenshot) await captioned(message, o.screenshot);
     return true;
   }
   if (opts.skip) {
@@ -268,7 +277,7 @@ export async function log(
         if (opts.settings) setSettings(currentScope(), opts.settings);
         if (opts.table) useTable(opts.table, currentScope());
         if (!container) recordEvent({ type: 'log', msg: message, level });
-        if (opts.screenshot) await captioned(message);
+        if (opts.screenshot) await captioned(message, opts.screenshot);
         try {
           r = await guarded(opts.ifItFails ?? 'stop', fn);
         } catch (e) {

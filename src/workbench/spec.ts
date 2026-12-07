@@ -50,7 +50,7 @@ export type Block =
       message: string;
       /** container, or a level (trace, debug, info, warn, error); unset is a plain log. */
       type?: string;
-      screenshot?: boolean;
+      screenshot?: boolean | { of: string; around?: number };
       settings?: Record<string, unknown>;
       table?: BlockTable;
       done?: string;
@@ -742,6 +742,17 @@ function logOptions(text: string | undefined): Partial<Extract<Block, { kind: 'l
     }
     if (['done', 'failed', 'ifItFails', 'name', 'type'].includes(k) && typeof v === 'string') out[k] = v;
     else if ((k === 'screenshot' || k === 'skip') && typeof v === 'boolean') out[k] = v;
+    // A picture of part of the screen (batch 3, G86): { of: 'the "Total" Section', around: 20 }.
+    else if (
+      k === 'screenshot' &&
+      v &&
+      typeof v === 'object' &&
+      typeof (v as { of?: unknown }).of === 'string' &&
+      Object.keys(v).every(
+        (x) => x === 'of' || (x === 'around' && typeof (v as { around?: unknown }).around === 'number'),
+      )
+    )
+      out[k] = v;
     else if (k === 'settings' && v && typeof v === 'object' && !Array.isArray(v)) out[k] = v;
     else return undefined;
   }
@@ -1339,7 +1350,7 @@ export function emitBlock(b: Block, depth: number): string {
         b.failed ? `failed: ${quote(b.failed)}` : '',
         b.ifItFails ? `ifItFails: '${b.ifItFails}'` : '',
         b.name ? `name: ${quote(b.name)}` : '',
-        b.screenshot ? 'screenshot: true' : '',
+        b.screenshot ? `screenshot: ${b.screenshot === true ? 'true' : toLiteral(b.screenshot)}` : '',
         b.settings && Object.keys(b.settings).length ? `settings: ${toLiteral(b.settings)}` : '',
         b.table?.rows.length ? `table: ${tableCode(b.table)}` : '',
         b.skip ? 'skip: true' : '',

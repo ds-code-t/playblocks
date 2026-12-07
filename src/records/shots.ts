@@ -25,7 +25,7 @@ export interface Pic {
 export interface VisualSettings {
   /** A change at or above this share of the screen is flagged big; unset (the default): no flag, the share is shown. */
   bigChange?: number;
-  /** Keep a picture that only looks the same (byte-different) instead of pointing at the earlier one. */
+  /** Kept for old settings files: every byte-different picture is kept now (item 33, exact repeats only). */
   keepExact: boolean;
   /** Boxes [x, y, w, h] (CSS pixels) never compared (a project's known volatile areas). */
   ignore: [number, number, number, number][];
@@ -35,14 +35,23 @@ export interface VisualSettings {
   cellColour: number;
   /** Changed groups of at most this many touching cells are dropped as noise (0, the default: none). */
   noiseCells: number;
+  /**
+   * The two switches (Dan, 2026-12-06, batch 3, G85), both on by default: keep the step pictures, and
+   * score them (change share, changed boxes, the picture's hash). Pictures off with scoring on is
+   * "score only": each picture is scored on the machine that took it, then dropped.
+   */
+  keepPictures: boolean;
+  score: boolean;
 }
 
 export const VISUAL_DEFAULTS: VisualSettings = {
-  keepExact: false,
+  keepExact: true,
   ignore: [],
   cellBrightness: 24,
   cellColour: 36,
   noiseCells: 0,
+  keepPictures: true,
+  score: true,
 };
 
 export const sha12 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex').slice(0, 12);
@@ -257,14 +266,51 @@ export interface ShotRow {
   chg: number;
   /** Only when visual.bigChange is set and reached. */
   big?: boolean;
-  /** Looks the same as the step before. */
+  /** The same bytes as the step before (the only "no change"). */
   same?: boolean;
+  /** Part of chg that came from areas changing by themselves (learned; item 43). */
+  self?: number;
+  /** Scoring was off for this test (visual.score: false). */
+  unscored?: boolean;
   /** Up to 4 changed areas [x, y, w, h], in the picture's pixels. */
   boxes?: [number, number, number, number][];
   dhash?: string;
   w?: number;
   h?: number;
   ext?: string;
+}
+
+/** A change share as people read it: never "0%" for a picture whose bytes changed (item 36). */
+export const pct = (x: number | undefined): string =>
+  !x || x <= 0 ? '0%' : x < 0.001 ? 'under 0.1%' : `${Math.round(x * 1000) / 10}%`;
+
+/** The share of pixels that differ at all, and the box round them (pictures of one size). */
+export function pixelChange(a: Pic, b: Pic): { share: number; box?: [number, number, number, number] } {
+  if (a.width !== b.width || a.height !== b.height) return { share: 1 };
+  let n = 0;
+  let x0 = b.width;
+  let y0 = b.height;
+  let x1 = -1;
+  let y1 = -1;
+  for (let y = 0; y < b.height; y++)
+    for (let x = 0; x < b.width; x++) {
+      const i = (y * b.width + x) * 4;
+      if (
+        a.data[i] !== b.data[i] ||
+        a.data[i + 1] !== b.data[i + 1] ||
+        a.data[i + 2] !== b.data[i + 2] ||
+        a.data[i + 3] !== b.data[i + 3]
+      ) {
+        n++;
+        if (x < x0) x0 = x;
+        if (y < y0) y0 = y;
+        if (x > x1) x1 = x;
+        if (y > y1) y1 = y;
+      }
+    }
+  // Never 0 when the bytes differ: at least one pixel's worth.
+  const share = Math.max(n, 1) / (b.width * b.height);
+  return n ? { share, box: [x0, y0, x1 - x0 + 1, y1 - y0 + 1] } : { share };
 }
 
 /**
@@ -274,7 +320,7 @@ export interface ShotRow {
  */
 export function processShots(
   launchDir: string,
-  pics: { file: string; st?: number; at?: number }[],
+  pics: { file: string; st?: number; at?: number; keep?: boolean }[],
   v: VisualSettings = VISUAL_DEFAULTS,
 ): { rows: ShotRow[]; volatile: Set<number>; notes: string[] } {
   const rows: ShotRow[] = [];
@@ -307,38 +353,58 @@ export function processShots(
       `ignored ${volatile.size} volatile cell${volatile.size > 1 ? 's' : ''} (an area that changed by itself, step after step)`,
     );
   const ignore = new Set([...ignoreBase, ...volatile]);
+  // Kept by its bytes' hash (exact repeats once: Dan, 2026-12-06, item 33), or not kept at all
+  // (score only, G85).
+  const put = (i: number, ext: string): string =>
+    pics[i].keep === false || !v.keepPictures ? '' : storePicture(launchDir, readFileSync(pics[i].file), ext);
   let shownId = '';
   for (let i = 0; i < decoded.length; i++) {
     const d = decoded[i];
     const meta = pics[i];
     const ext = meta.file.endsWith('.jpg') ? 'jpg' : 'png';
-    if (!d.pic || !d.grid) {
-      const id = storePicture(launchDir, readFileSync(meta.file), ext);
-      rows.push({ st: meta.st, at: meta.at, img: id, chg: 1, ext });
+    if (!v.score || !d.pic || !d.grid) {
+      const id = put(i, ext);
+      rows.push({
+        st: meta.st,
+        at: meta.at,
+        img: id,
+        chg: v.score ? 1 : 0,
+        ext,
+        ...(v.score ? {} : { unscored: true }),
+      });
       shownId = id;
       continue;
     }
     const prev = i > 0 ? decoded[i - 1] : undefined;
     if (prev && prev.id === d.id) {
+      // The same bytes: the only "no change" there is.
       rows.push({ st: meta.st, at: meta.at, img: shownId, chg: 0, same: true });
       continue;
     }
-    const c = prev?.grid ? compareGrids(prev.grid, d.grid, d.pic, v, ignore) : undefined;
     const base = { st: meta.st, at: meta.at, dhash: dhash(d.grid), w: d.pic.width, h: d.pic.height };
-    if (c && c.chg === 0) {
-      const own = v.keepExact ? storePicture(launchDir, readFileSync(meta.file), ext) : undefined;
-      rows.push({ ...base, img: shownId, chg: 0, same: true, ...(own ? { own } : {}) });
+    // The share counts every area, the ones that change by themselves too (item 43: the score still
+    // shows them); how much of it came from those areas is said apart.
+    const c = prev?.grid ? compareGrids(prev.grid, d.grid, d.pic, v, ignoreBase) : undefined;
+    const cv = c && volatile.size && prev?.grid ? compareGrids(prev.grid, d.grid, d.pic, v, ignore) : c;
+    const id = put(i, ext);
+    if (c && c.chg === 0 && prev?.pic) {
+      // Different bytes the grid can't see (a caret, one pixel): a tiny change gets a tiny score,
+      // never "unchanged" (Dan, 2026-12-06 18:00).
+      const px = pixelChange(prev.pic, d.pic);
+      rows.push({ ...base, img: id, chg: px.share, ...(px.box ? { boxes: [px.box] } : {}) });
+      shownId = id || shownId;
       continue;
     }
-    const id = storePicture(launchDir, readFileSync(meta.file), ext);
-    shownId = id;
+    shownId = id || shownId;
     const chg = c ? c.chg : 1;
+    const self = c && cv ? Math.max(0, c.chg - cv.chg) : 0;
     rows.push({
       ...base,
       img: id,
       chg,
+      ...(self > 0 ? { self } : {}),
       ...(c?.boxes.length ? { boxes: c.boxes } : {}),
-      ...(v.bigChange !== undefined && chg >= v.bigChange ? { big: true } : {}),
+      ...(v.bigChange !== undefined && chg - self >= v.bigChange ? { big: true } : {}),
     });
   }
   return { rows, volatile, notes };
@@ -353,12 +419,7 @@ export function visualLine(rows: ShotRow[]): string {
     .filter(({ r, i }) => i > 0 && !r.same && r.chg > 0)
     .sort((a, b) => b.r.chg - a.r.chg)
     .slice(0, 3);
-  if (top.length)
-    parts.push(
-      top
-        .map(({ r }) => `step ${r.st ?? '?'} changed ${Math.max(0.1, Math.round(r.chg * 1000) / 10)}%`)
-        .join(', '),
-    );
+  if (top.length) parts.push(top.map(({ r }) => `step ${r.st ?? '?'} changed ${pct(r.chg)}`).join(', '));
   let i = 0;
   while (i < rows.length) {
     let j = i;

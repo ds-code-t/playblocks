@@ -4,7 +4,7 @@
 // pictures stored once with change scores, the signal scan with the failure back-scan, the
 // analysis against earlier passes, the summary (L1) and the index rows. Passive: it reads what the
 // test left behind and never changes a test.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { buildEntries, type Entry, entryLine, type Templates, templateOf } from './entries.ts';
@@ -221,34 +221,58 @@ export function writeEvidence(inp: EvidenceInput, tpl: Templates, history?: Hist
     };
   // 2. Pictures: each step's shot, stored once, scored against the step before.
   const visual = { ...VISUAL_DEFAULTS, ...(settings.visual ?? {}) };
-  const shotEntries = entries.filter((e) => e.k === 'shot');
-  const pics = shotEntries
-    .map((e) => ({ id: (e.ref?.[0] ?? '').replace(/^img:/, ''), st: e.st, at: e.t }))
-    .map((x) => ({ ...x, file: x.id ? shotFile(inp.launchDir, x.id) : undefined }))
-    .filter((x): x is typeof x & { file: string } => !!x.file)
-    .map((x) => ({ file: x.file, st: x.st, at: x.at }));
+  // Only the step pictures (after: ...) make the timeline; a captioned picture or a picture of part
+  // of the screen is an extra and is never compared (batch 3, G86).
+  const stepShots = entries
+    .filter((e) => e.k === 'shot' && String(e.msg).startsWith('after: '))
+    .map((e) => {
+      const id = (e.ref?.[0] ?? '').replace(/^img:/, '');
+      const d = (e.d ?? {}) as { file?: string; keep?: boolean };
+      // A dropped picture (score only, G85) is read from where the worker left it.
+      const file =
+        d.keep === false
+          ? d.file && existsSync(d.file)
+            ? d.file
+            : undefined
+          : id
+            ? shotFile(inp.launchDir, id)
+            : undefined;
+      return { e, file, keep: d.keep !== false };
+    })
+    .filter((x): x is typeof x & { file: string } => !!x.file);
+  const pics = stepShots.map((x) => ({ file: x.file, st: x.e.st, at: x.e.t, keep: x.keep }));
   const { rows: shots, notes } = processShots(inp.launchDir, pics, visual);
+  for (const x of stepShots) if (!x.keep) rmSync(x.file, { force: true });
   if (shots.length)
-    files.shots = { count: shots.length, distinct: new Set(shots.map((s) => s.img)).size, notes };
+    files.shots = {
+      count: shots.length,
+      distinct: new Set(shots.map((s) => s.img).filter(Boolean)).size,
+      ...(shots.some((s) => !s.img) ? { dropped: shots.filter((s) => !s.img).length } : {}),
+      notes,
+    };
   // Each shot entry carries its change score.
   shots.forEach((s, i) => {
-    const e = shotEntries[i];
+    const e = stepShots[i]?.e;
     if (!e) return;
+    const d = { ...(e.d as object) } as Record<string, unknown>;
+    delete d.file;
     e.d = {
-      ...(e.d as object),
-      chg: Math.round(s.chg * 1000) / 1000,
+      ...d,
+      ...(s.unscored ? { unscored: true } : { chg: Math.round(s.chg * 100000) / 100000 }),
+      ...(s.self ? { self: Math.round(s.self * 1000) / 1000 } : {}),
       ...(s.big ? { big: true } : {}),
       ...(s.same ? { same: true } : {}),
       ...(s.boxes?.length ? { boxes: s.boxes } : {}),
+      ...(s.dhash ? { ph: s.dhash } : {}),
     };
-    e.ref = [`img:${s.img}`];
+    e.ref = s.img ? [`img:${s.img}`] : [];
   });
   files.log = writeLog(join(inp.runDir, 'log.jsonl'), entries);
   // The flipbook (Grok's session C): a manifest over the pictures already kept, played by the
   // still viewer with a playhead. Each frame shows from its own time until the next one's.
   if (shots.length) {
     const frames = shots
-      .filter((r, i) => i === 0 || !r.same)
+      .filter((r, i) => r.img && (i === 0 || !r.same))
       .map((r, i, all) => ({
         img: r.img,
         ...(r.st !== undefined ? { st: r.st } : {}),

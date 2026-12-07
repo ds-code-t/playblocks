@@ -304,7 +304,15 @@ export function buildEntries(b: BuildInput, tpl: Templates): { entries: Entry[];
           k: 'shot',
           msg: clip(String(ev.name ?? 'screenshot')),
           ref: [`img:${String(ev.img)}`],
-          ...(ev.same ? { d: { same: true } } : {}),
+          ...(ev.same || ev.file
+            ? {
+                d: {
+                  ...(ev.same ? { same: true } : {}),
+                  // Score only (batch 3, G85): the picture is scored, then dropped, never kept.
+                  ...(ev.file ? { file: String(ev.file), keep: false } : {}),
+                },
+              }
+            : {}),
         };
         break;
       case 'entity':
