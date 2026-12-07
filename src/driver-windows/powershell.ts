@@ -677,9 +677,14 @@ while ($true) {
         Front; Hit $a.x1 $a.y1
         [PbInput]::SetCursorPos([int]$a.x1, [int]$a.y1) | Out-Null
         Mouse 2 0; Start-Sleep -Milliseconds 60
-        for ($i = 1; $i -le 12; $i++) {
-          [PbInput]::SetCursorPos([int]($a.x1 + ($a.x2 - $a.x1) * $i / 12), [int]($a.y1 + ($a.y2 - $a.y1) * $i / 12)) | Out-Null
-          Start-Sleep -Milliseconds 25
+        # A path with a corner (G151): to the corner first, then on to the end.
+        $legs = @(@($a.x1, $a.y1, $a.x2, $a.y2))
+        if ($null -ne $a.cx) { $legs = @(@($a.x1, $a.y1, $a.cx, $a.cy), @($a.cx, $a.cy, $a.x2, $a.y2)) }
+        foreach ($l in $legs) {
+          for ($i = 1; $i -le 12; $i++) {
+            [PbInput]::SetCursorPos([int]($l[0] + ($l[2] - $l[0]) * $i / 12), [int]($l[1] + ($l[3] - $l[1]) * $i / 12)) | Out-Null
+            Start-Sleep -Milliseconds 25
+          }
         }
         Start-Sleep -Milliseconds 60; Mouse 4 0
       }
@@ -1021,8 +1026,8 @@ export class PowerShellUiaBackend implements UiaBackend {
   async move(x: number, y: number) {
     await this.request('move', { x, y });
   }
-  async drag(x1: number, y1: number, x2: number, y2: number) {
-    await this.request('drag', { x1, y1, x2, y2 });
+  async drag(x1: number, y1: number, x2: number, y2: number, corner?: { x: number; y: number }) {
+    await this.request('drag', { x1, y1, x2, y2, ...(corner ? { cx: corner.x, cy: corner.y } : {}) });
   }
   async wheel(x: number, y: number, dx: number, dy: number) {
     await this.request('wheel', { x, y, dx, dy });

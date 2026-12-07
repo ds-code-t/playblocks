@@ -164,8 +164,8 @@ export class HelperBackend implements UiaBackend {
   async move(x: number, y: number) {
     await this.request('move', { x, y });
   }
-  async drag(x1: number, y1: number, x2: number, y2: number) {
-    await this.request('drag', { x1, y1, x2, y2 });
+  async drag(x1: number, y1: number, x2: number, y2: number, corner?: { x: number; y: number }) {
+    await this.request('drag', { x1, y1, x2, y2, ...(corner ? { cx: corner.x, cy: corner.y } : {}) });
   }
   async wheel(x: number, y: number, dx: number, dy: number) {
     await this.request('wheel', { x, y, dx, dy });

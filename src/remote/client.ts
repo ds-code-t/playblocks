@@ -560,8 +560,8 @@ export class RemoteUiaBackend implements UiaBackend {
   move(x: number, y: number) {
     return this.#call('move', [x, y]) as Promise<void>;
   }
-  drag(x1: number, y1: number, x2: number, y2: number) {
-    return this.#call('drag', [x1, y1, x2, y2]) as Promise<void>;
+  drag(x1: number, y1: number, x2: number, y2: number, corner?: { x: number; y: number }) {
+    return this.#call('drag', corner ? [x1, y1, x2, y2, corner] : [x1, y1, x2, y2]) as Promise<void>;
   }
   wheel(x: number, y: number, dx: number, dy: number) {
     return this.#call('wheel', [x, y, dx, dy]) as Promise<void>;

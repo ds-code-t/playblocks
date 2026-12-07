@@ -593,8 +593,16 @@ export async function runOnDriver(
         if (!h.driver.drag) throw new PbError('E_UNSUPPORTED', `this ${h.kind} driver cannot drag`);
         const from = await target(desc(a));
         const to = a.to ? await target(desc(a, a.to)) : undefined;
+        // The mouse path (batch 12, G151, the page rule): the phrase's, else the destination type's.
+        const dest = a.to && !('it' in a.to) ? (a.to as Description) : undefined;
+        const path = a.path ?? (dest?.category ? getCategory(dest.category)?.mousePath : undefined);
         await h.input(() =>
-          h.driver.drag!(from.ref, to ? { ref: to.ref } : { dx: a.by?.x ?? 0, dy: a.by?.y ?? 0 }),
+          h.driver.drag!(
+            from.ref,
+            to
+              ? { ref: to.ref, ...(path ? { path } : {}) }
+              : { dx: a.by?.x ?? 0, dy: a.by?.y ?? 0, ...(path ? { path } : {}) },
+          ),
         );
         st.prev = undefined;
         break;

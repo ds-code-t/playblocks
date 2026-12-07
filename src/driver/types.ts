@@ -77,7 +77,10 @@ export interface Driver {
    * Press on an element and move to another element (to.ref) or by an offset (to.dx, to.dy), then
    * let go, the way a person drags (Phase 61).
    */
-  drag?(ref: string, to: { ref?: string; dx?: number; dy?: number }): Promise<void>;
+  drag?(
+    ref: string,
+    to: { ref?: string; dx?: number; dy?: number; path?: 'straight' | 'horizontal' | 'vertical' },
+  ): Promise<void>;
   /** Perform reveal actions the way a person would. */
   reveal(steps: RevealAction[]): Promise<void>;
   wait(cond: WaitCondition, timeoutMs?: number): Promise<void>;

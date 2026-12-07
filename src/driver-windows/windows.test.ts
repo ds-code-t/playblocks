@@ -817,3 +817,30 @@ test('mouse paths on the desktop: horizontally first moves along the row, then d
   assert.equal(v[0][0], moves[1][0]);
   assert.equal(v[0][1], v[1][1]);
 });
+
+test('mouse paths on the desktop follow the page rule: straight by default, a drag takes the named corner (batch 12, G151)', async () => {
+  const { b, d } = await driver('notepad.uia.json');
+  const snap = new Snapshot(await d.snapshot());
+  const file = queryOne(snap, 'the "File" Menu item').ref;
+  const editor = queryOne(snap, 'the "Text Editor" Textbox').ref;
+  // No path named: straight, one move, never row or column first.
+  await d.act(file, { name: 'click' });
+  const n = b.calls.length;
+  await d.act(editor, { name: 'hover' });
+  assert.deepEqual(
+    b.calls.slice(n).map((c) => c.fn),
+    ['move'],
+  );
+  // The driver remembers where it put the mouse after a click too.
+  await d.act(file, { name: 'click' });
+  const at = b.calls.at(-1)!.args as number[];
+  await d.act(editor, { name: 'hover', path: 'vertical' });
+  const v = b.calls.slice(-2).map((c) => c.args as number[]);
+  assert.equal(v[0][0], at[0], 'down from where the click left the mouse');
+  // A drag: straight by default, with the corner when a path is named.
+  await d.drag!(file, { ref: editor });
+  assert.equal(b.calls.at(-1)!.args.length, 4);
+  await d.drag!(file, { ref: editor, path: 'horizontal' });
+  const g = b.calls.at(-1)!.args as [number, number, number, number, { x: number; y: number }];
+  assert.deepEqual(g[4], { x: g[2], y: g[1] });
+});

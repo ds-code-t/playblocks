@@ -28,7 +28,7 @@ export interface UiaBackend {
   click(x: number, y: number, opts?: { button?: MouseButton; count?: number }): Promise<void>;
   move(x: number, y: number): Promise<void>;
   /** Press the left button at one point, move to another in small steps, let go (Phase 61). */
-  drag?(x1: number, y1: number, x2: number, y2: number): Promise<void>;
+  drag?(x1: number, y1: number, x2: number, y2: number, corner?: { x: number; y: number }): Promise<void>;
   wheel(x: number, y: number, dx: number, dy: number): Promise<void>;
   /** Type text as keystrokes; `slow` (0 to 3) spaces them further. */
   type(text: string, opts?: { slow?: number }): Promise<void>;
@@ -130,8 +130,8 @@ export class RecordedUiaBackend implements UiaBackend {
     this.calls.push({ fn: 'move', args: [x, y] });
     return Promise.resolve();
   }
-  drag(x1: number, y1: number, x2: number, y2: number) {
-    return this.#rec('drag', x1, y1, x2, y2);
+  drag(x1: number, y1: number, x2: number, y2: number, corner?: { x: number; y: number }) {
+    return corner ? this.#rec('drag', x1, y1, x2, y2, corner) : this.#rec('drag', x1, y1, x2, y2);
   }
   wheel(x: number, y: number, dx: number, dy: number) {
     return this.#rec('wheel', x, y, dx, dy);

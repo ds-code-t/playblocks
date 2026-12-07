@@ -163,6 +163,6 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 ## From the review of desktop launching and acting (locked, Dan, 2026-12-07 16:27; design.md, "batch 12")
 
-- G151 (to build): desktop mouse paths follow the page rule (straight by default, step-named paths, Menu item horizontally first); check the Windows driver does not make row or column first the general default, with a test.
+- G151 (built 2026-12-07: checked, the Windows driver was already straight by default with no row or column first; it now remembers the mouse after every click and drag, and a desktop drag takes the step's path or its destination type's (`src/driver-windows/driver.ts`, the PowerShell drag's corner, `src/steps/ondriver.ts`); test in `src/driver-windows/windows.test.ts`; real Windows run attended): desktop mouse paths follow the page rule (straight by default, step-named paths, Menu item horizontally first); check the Windows driver does not make row or column first the general default, with a test.
 - G152 (attended): on Casita: plain `type` with no element read back (D5 21); the DPI switch on a scaled screen (D5 22, with G29); `ms-settings:` with Settings open behind a desktop program (D5 27, 31).
 

@@ -602,8 +602,14 @@ export class WindowsDriver implements Driver {
       (a.name === 'type' || a.name === 'paste' || a.name === 'press') &&
       (b.hasFocus ? await b.hasFocus(this.#rid(ref)).catch(() => false) : this.#node(ref)?.focused === true);
     const from = this.#mouse;
-    if (a.name === 'click' || a.name === 'dblclick' || a.name === 'rightclick' || a.name === 'hover')
-      this.#mouse = { x, y };
+    // The driver remembers where it put the mouse (batch 12, G151): every action that clicks or
+    // moves there, so the next path starts from the right place.
+    if (
+      ['click', 'dblclick', 'rightclick', 'hover', 'type', 'paste', 'clear', 'check', 'uncheck'].includes(
+        a.name,
+      )
+    )
+      if (!(focused && (a.name === 'type' || a.name === 'paste'))) this.#mouse = { x, y };
     switch (a.name) {
       case 'click':
         return b.click(x, y);
@@ -665,12 +671,20 @@ export class WindowsDriver implements Driver {
   }
 
   /** Drag an element onto another one, or by an offset in pixels (Phase 61). */
-  async drag(ref: string, to: { ref?: string; dx?: number; dy?: number }): Promise<void> {
+  async drag(
+    ref: string,
+    to: { ref?: string; dx?: number; dy?: number; path?: 'straight' | 'horizontal' | 'vertical' },
+  ): Promise<void> {
     const b = this.backend;
     if (!b.drag) throw new PbError('E_UNSUPPORTED', `the ${b.name} backend cannot drag`);
     const [x1, y1] = await this.#point(ref);
     const [x2, y2] = to.ref ? await this.#point(to.ref) : [x1 + (to.dx ?? 0), y1 + (to.dy ?? 0)];
-    return b.drag(x1, y1, x2, y2);
+    // The page rule (part 6; batch 12, G151): straight unless the step or the target's type says
+    // otherwise; one side of the corner first, then the other.
+    const corner =
+      to.path === 'horizontal' ? { x: x2, y: y1 } : to.path === 'vertical' ? { x: x1, y: y2 } : undefined;
+    this.#mouse = { x: x2, y: y2 };
+    return b.drag(x1, y1, x2, y2, corner);
   }
 
   async reveal(steps: RevealAction[]): Promise<void> {
