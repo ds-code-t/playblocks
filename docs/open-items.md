@@ -20,6 +20,7 @@ Held for Group 1, waiting for "lock":
 - **CS 51, faint text** (filter opacity counts as opacity; separable blend modes worked out before the ink check; others as painted): held with a change (Dan, 02:35): the "stands out enough" threshold becomes an ordinary inherited setting, like the 4 px floor.
 - **CS 52, background pictures measured, not guessed** (average colour, 40 at most, 300 ms, never changing the page; other sites' pictures use the colour under them): confirmed as built (Dan, 02:36).
 - **CS 53, clipping by `contain: paint`, closed popovers opened by their button when reveal allows, tabs paired by order up to two levels above:** confirmed as built (Dan, 02:36).
+- **CS 54 and CS 55, revealing and timeout messages:** confirmed (Dan, 02:40), with a note: a step does not open tabs, panels, popovers or menus by itself; it fails and says what a person would do first ("open the Shipping tab first"), so the test opens it explicitly. Each reveal kind is an inherited setting: scrolling into view on by default, opening tabs, panels, popovers and menus off by default. A timed-out step says what the composite knows (hidden and why, not shown yet, covered by what).
 
 ### Group 2. Data, service calls and network (has the design sessions)
 
