@@ -497,6 +497,8 @@ Calls 10 to 20 of `docs/review/judgment-calls-clean-sheet.md`, locked at 01:47. 
 
 ## Decisions from the open-items list, batch 4: capture, video, reporting (locked, Dan, voice, 2026-12-06 20:14 to 21:11)
 
+Built 2026-12-07 (`docs/review/build-2026-12-07-batches-3-4.md`, with the judgment calls; what is missing or partial is listed first there).
+
 The items that shape one build with batch 3 (Dan: close the related ones first, then build): 21, 16, 46, 15, 24, 45 and 47.
 
 - **Three levels of capture, one format** (item 21, G37; Dan, 20:15 to 20:23). (1) **Deltas** between captures: elements added, changed or removed, with their text and attributes. (2) **The composite snapshot** at every step and every notable appearance, with its picture: a record of what PlayBlocks measured (the element tree mapped on the picture: boxes, key styles, text, values, closed shadow roots, every frame), as built today on the DOMSnapshot base. There is no "light" version. (3) **The complete copy**: the composite plus the raw page itself (every tag, attribute and style rule, images and fonts packed in, canvases as pictures, scripts removed) that a browser can lay out again, so questions nobody measured can still be asked later (a new locator, an attribute not recorded); heavier for its packed assets, up to seconds on huge pages. Defaults: deltas between, the composite at every step and notable appearance, the complete copy on failure (what failure diagnosis needs). Every part follows inheritance scope: the complete copy, the deltas and the capture on appearance can be forced on the master block, a scenario, a block or one step. The failure explanation setting is `failureDiagnosis` (batch 2).
@@ -517,6 +519,8 @@ The items that shape one build with batch 3 (Dan: close the related ones first, 
 - **For the next build: long-term history per test** (Dan, 21:11): each run compressed to a short summary (pass or fail, the failing step, a failure signature from the error's type and place, timing, the screen hash), kept for years, compared by summary rather than step by step: "this exact failure happened three times in eight months", "slower since March", intermittent failures followed over the long term. (G104, after this build.)
 
 ## Decisions from the open-items list, batch 3: logs, pictures and the timeline (locked, Dan, voice, 2026-12-06 17:28 to 18:55, locked 19:57)
+
+Built 2026-12-07 (`docs/review/build-2026-12-07-batches-3-4.md`, with the judgment calls; what is missing or partial is listed first there).
 
 Items 32 to 43 reviewed one at a time (item 44 held, 45 to 47 not yet reviewed). The build of the afternoon had already taken them by judgment calls 90 to 112 (`docs/review/judgment-calls-clean-sheet.md`); Dan confirmed those choices, with the changes and additions below.
 
@@ -548,6 +552,8 @@ Items 32 to 43 reviewed one at a time (item 44 held, 45 to 47 not yet reviewed).
 - **Areas that change by themselves** (item 43; call 94 confirmed): learned from repeated small changes at the same place across steps, reported in the log; the score still shows them; a project lists known ones in `visual.ignore`.
 
 ## Decisions from the open-items list, batch 2 (locked, Dan, voice, 2026-12-06 12:29 to 13:06)
+
+Built 2026-12-07 (`docs/review/build-2026-12-07-batches-3-4.md`, with the judgment calls; what is missing or partial is listed first there).
 
 - **Later, each a small experiment** (item 4): Wayland on Linux, Firefox's newer remote protocol (WebDriver BiDi), Mac CI permissions.
 - **No installed helpers, for now** (item 5): nothing that needs installing or a permission prompt. Saved tests use only what runs with plain Playwright; heavier tools stay in the Workbench and with agents, never in saved scripts. **Mac and Linux desktop control is tech debt:** nothing built is undone; it is marked unfinished, above all its security and permissions (macOS asks for a one-time Accessibility approval for any program that controls other apps; IT can pre-approve it through device management).
