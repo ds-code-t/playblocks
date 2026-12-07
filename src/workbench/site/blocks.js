@@ -1128,7 +1128,9 @@ window.pbBlocks = (() => {
             `${p}_PLUS`,
           );
         if (!editable(a)) {
-          const kept = new B.FieldLabelSerializable(a.verb === 'custom' ? '(project step)' : '(phrase kept as typed)');
+          const kept = new B.FieldLabelSerializable(
+            a.verb === 'custom' ? '(project step)' : '(phrase kept as typed)',
+          );
           row.appendField(kept, `${p}_TXTONLY`);
           if (hood) {
             hoodText = hoodTip;

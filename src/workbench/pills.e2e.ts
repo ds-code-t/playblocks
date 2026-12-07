@@ -277,7 +277,8 @@ test('h', async ({ page }) => {
   assert.equal(marks.length, 3, JSON.stringify(marks));
   assert.ok(marks[0].pills.length || marks[0].step, JSON.stringify(marks));
   assert.ok(marks[1].pills.length || marks[1].step, JSON.stringify(marks));
-  for (const m of marks.slice(0, 2)) for (const [cls, stroke] of m.pills) assert.ok(cls && stroke === '#8ec5ff');
+  for (const m of marks.slice(0, 2))
+    for (const [cls, stroke] of m.pills) assert.ok(cls && stroke === '#8ec5ff');
   assert.match(marks[0].tip, /value attribute.*not visible in the app's interface/);
   assert.match(marks[1].tip, /page query/);
   assert.deepEqual([marks[2].pills.length, marks[2].step], [0, false]);
