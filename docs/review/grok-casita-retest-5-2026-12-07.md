@@ -4,6 +4,8 @@ Tested commit: `ff55f8fe207e88698a6eebbcf388b9a15b51094f` ("Board: chat followup
 
 Branch: `review/grok-casita-retest-5-2026-12-07`, created from `origin/main` at that commit. Before the first push, `origin/main` had moved by two docs-only commits (`80fb7c0`, `58c1044`). This branch was rebased onto `58c1044`. Before the B5 push, `origin/main` moved again to `e2a28d2` (a board note and research scripts). Replaying the already pushed review commits was not a fast-forward, which the push hook rejects. Commit `56815d5` takes in that main tip. Before the closing push, `origin/main` moved to `6e476f9` (four research commits, only `docs/research/element-type-catalog.md`). The closing commit takes that tip in. Before the host-exit note was pushed, `origin/main` moved to `2b2f07b` (only `docs/research/icon-libraries-and-platforms.md`). That tip is taken in with the host-exit note. The tested code is still `ff55f8f`. No PlayBlocks source was edited. Times are MST (UTC-7). The machine clock is that zone.
 
+Before the 125% push, `origin/main` moved from `2b2f07b` to `cd12cb3` (open-items notes and coverage-report docs). Those files do not overlap this review. Replaying the already pushed review commits onto that tip is not a fast-forward, which the remote rejects, so the tip's three files are taken in as their own docs commit. The tested code is still `ff55f8f`.
+
 The board was read (`docs/board/README.md`, `docs/open-items.md`). `scripts/board.mjs` was not run and nothing was written on `main`, because this review branch may not push `main`.
 
 Display scaling was not changed during the 100% pass. The 125% pass is under "125% and 150%". The orchestrator set that scale and restores 100%.
