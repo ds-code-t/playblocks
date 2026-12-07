@@ -35,7 +35,7 @@ How it is enforced: the report is made by a command (`playblocks report make`), 
 
 ## Submitting: GitHub issue forms
 
-GitHub's issue forms fit this well. A repository defines a form as a YAML file in `.github/ISSUE_TEMPLATE`, and <cite index="144-1">when a contributor fills out an issue form, their responses for each input are converted to markdown and added to the body of an issue.</cite> Two details make it work for files: <cite index="136-1">contributors can also attach files in textarea fields</cite>, and each field's id <cite index="134-1">is the canonical identifier for the field in URL query parameter prefills</cite>.
+GitHub's issue forms fit this well. A repository defines a form as a YAML file in `.github/ISSUE_TEMPLATE`; a filled-in form becomes the issue's Markdown body. Two details make it work for files: text-area fields accept file attachments, and each field's `id` can be pre-filled through URL query parameters (GitHub Docs, "Syntax for issue forms" and "Syntax for GitHub's form schema"; the forms are in public preview).
 
 So PlayBlocks would ship:
 
