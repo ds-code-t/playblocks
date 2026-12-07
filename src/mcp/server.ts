@@ -66,7 +66,8 @@ export const CORE_TOOLS = new Set([
   'vitals',
   'cdp',
   'eval',
-  // looking: one search, three tiers, then the log ladder
+  // looking: cut the log down first (G89), one search, three tiers, then the log ladder
+  'log.cut',
   'search.find',
   'search.narrow',
   'search.exact',

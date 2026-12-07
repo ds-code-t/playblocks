@@ -1128,8 +1128,155 @@ export const visualCompare = defineOp({
   },
 });
 
+/**
+ * Rough isolation first (Dan, 2026-12-06 18:28, batch 3, G89): troubleshoot like a plumber, ruling
+ * out what is unrelated before looking closely. Keeps a window round each anchor (a shortcut or any
+ * search), drops what went as in the last pass and the noise, and says what it cut and why, so the
+ * cut can be widened again. Nothing is deleted: it is a view.
+ */
+export function cutLog(
+  entries: Entry[],
+  anchors: Set<number>,
+  o: { entries?: number; ms?: number; dropSteps?: Set<number>; dropNoise?: boolean },
+): { kept: [number, number][]; cut: Record<string, number>; anchors: number } {
+  const byId = new Map(entries.map((e, i) => [e.id, i]));
+  const keep = new Array(entries.length).fill(false);
+  const cut: Record<string, number> = {};
+  const n = o.entries ?? (o.ms ? 0 : 5);
+  for (const id of anchors) {
+    const i = byId.get(id);
+    if (i === undefined) continue;
+    const t = entries[i].t;
+    for (let j = Math.max(0, i - n); j <= Math.min(entries.length - 1, i + n); j++) keep[j] = true;
+    if (o.ms) for (let j = 0; j < entries.length; j++) if (Math.abs(entries[j].t - t) <= o.ms) keep[j] = true;
+  }
+  if (!anchors.size) keep.fill(true);
+  for (let j = 0; j < entries.length; j++) {
+    if (!keep[j]) {
+      cut['outside the window'] = (cut['outside the window'] ?? 0) + 1;
+      continue;
+    }
+    const e = entries[j];
+    if (anchors.has(e.id)) continue;
+    if (o.dropSteps && e.st !== undefined && o.dropSteps.has(e.st)) {
+      keep[j] = false;
+      cut['went as in the last pass'] = (cut['went as in the last pass'] ?? 0) + 1;
+    } else if (o.dropNoise && ((e as { n?: number }).n ?? 1) > 1 && e.k !== 'error') {
+      keep[j] = false;
+      cut['repeated noise'] = (cut['repeated noise'] ?? 0) + 1;
+    }
+  }
+  const kept: [number, number][] = [];
+  for (let j = 0; j < entries.length; j++) {
+    if (!keep[j]) continue;
+    const last = kept.at(-1);
+    if (last && byId.get(last[1]) === j - 1) last[1] = entries[j].id;
+    else kept.push([entries[j].id, entries[j].id]);
+  }
+  return { kept, cut, anchors: anchors.size };
+}
+
+export const logCut = defineOp({
+  name: 'log.cut',
+  summary:
+    "Cut a test's log down first: keep a window round each anchor (errors, failure, signals, calls, or any search: text, /regex/, an account number, a pointer), drop what went as in the last pass and the noise; says what it cut",
+  tags,
+  params: {
+    run: { type: 'string', required: true, pos: 0, desc: 'a test attempt (r1a2b)' },
+    around: {
+      type: 'string',
+      default: 'errors',
+      desc: 'errors | failure | signals | calls | a search (words, "exact", /regex/) | a pointer (r1a2b/e12)',
+    },
+    entries: { type: 'number', desc: 'entries kept before and after each anchor (default 5)' },
+    secs: { type: 'number', desc: 'or seconds before and after each anchor' },
+    drop: { type: 'string', desc: 'same-as-pass, noise (comma-separated)' },
+    tok: { type: 'number', default: 700 },
+  },
+  async run(
+    i: { run: string; around: string; entries?: number; secs?: number; drop?: string; tok: number },
+    ctx,
+  ) {
+    const results = resultsDir(ctx.cwd);
+    const r = runOf(results, i.run);
+    const es = readLog(dirOf(results, r));
+    const ptr = ptrOf(r);
+    const anchors = new Set<number>();
+    const a = i.around.trim();
+    const isCall = (e: Entry) => e.k === 'call' || e.k === 'net';
+    if (a === 'errors') for (const e of es) (e.k === 'error' || e.lvl === 'error') && anchors.add(e.id);
+    else if (a === 'failure') {
+      const f = [...es].reverse().find((e) => e.k === 'error' || e.ok === false);
+      if (f) anchors.add(f.id);
+    } else if (a === 'calls') for (const e of es) isCall(e) && anchors.add(e.id);
+    else if (a === 'signals') {
+      for (const h of jsonl<Hit>(join(dirOf(results, r), 'signals.jsonl'))) {
+        const id = Number(String(h.at ?? '').replace(/^.*\/e/, ''));
+        if (id) anchors.add(id);
+        else if (typeof h.st === 'number')
+          for (const e of es) if (e.st === h.st && e.k === 'step') anchors.add(e.id);
+      }
+    } else if (/^r[0-9a-f]{4}(\.\d+)?\/e\d+$/.test(a)) anchors.add(Number(a.split('/e')[1]));
+    else {
+      const m = matcherOf(a);
+      for (const e of es) if (m(e.msg) || (e.d !== undefined && m(JSON.stringify(e.d)))) anchors.add(e.id);
+    }
+    const drops = new Set(
+      (i.drop ?? '')
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean),
+    );
+    let dropSteps: Set<number> | undefined;
+    if (drops.has('same-as-pass')) {
+      const other = lastPass(ctx.cwd, results, r);
+      if (other) {
+        const stepsOf = (x: Entry[]) =>
+          x
+            .filter((e) => e.k === 'step')
+            .map((s) => ({
+              key: s.key ?? s.msg,
+              tpls: [...new Set(x.filter((e) => e.p === s.id && e.tpl).map((e) => templateText(x, e)))],
+            }));
+        const sp = spans(
+          stepsOf(es),
+          other.entries
+            ? stepsOf(other.entries)
+            : (other.hist?.steps ?? []).map((s) => ({ key: s.key, tpls: s.tpls })),
+        );
+        dropSteps = new Set();
+        for (const [x, y] of sp.agree) for (let k = x; k <= y; k++) dropSteps.add(k);
+      }
+    }
+    const c = cutLog(es, anchors, {
+      entries: i.entries,
+      ms: i.secs ? i.secs * 1000 : undefined,
+      dropSteps,
+      dropNoise: drops.has('noise'),
+    });
+    const keptCount = c.kept.reduce((n, [x, y]) => n + es.filter((e) => e.id >= x && e.id <= y).length, 0);
+    const lines = [
+      `${ptr}: kept ${keptCount} of ${es.length} entries round ${c.anchors} anchor${c.anchors === 1 ? '' : 's'} (${a})${
+        !c.anchors ? ': nothing matched, so nothing was cut' : ''
+      }`,
+      ...Object.entries(c.cut).map(([why, n]) => `  cut ${n}: ${why}`),
+      ...(drops.has('same-as-pass') && !dropSteps
+        ? ['  no earlier pass to compare with: nothing cut for it']
+        : []),
+      ...c.kept.map(([x, y]) => `${ptr}/e${x}${y !== x ? `..e${y}` : ''}`),
+    ];
+    const first = c.kept[0];
+    return reply(
+      lines,
+      i.tok,
+      first ? `search.narrow ${ptr}/e${first[0]}..e${first[1]} --q "<text>"` : `runs.summary --run ${ptr}`,
+    );
+  },
+});
+
 export const logOps = [
   runsSummary,
+  logCut,
   logFind,
   logGet,
   logTree,

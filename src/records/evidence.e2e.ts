@@ -76,6 +76,16 @@ test('logs, pictures, signals, analysis and the search tools over a real run', a
   assert.ok(summary.some((l) => /^next: /.test(l)));
   assert.match((await cli('runs', 'summary')).join('\n'), /1 failed/);
   assert.ok((await cli('log', 'tree', ptr)).some((l) => /step/.test(l)));
+  // Rough isolation first (G89): a window round the errors, with what was cut and why.
+  const cut = await cli('log', 'cut', ptr, '--around', 'errors', '--drop', 'noise');
+  assert.match(
+    cut[0],
+    /^r[0-9a-f]{4}: kept \d+ of \d+ entries round [1-9]\d* anchors? \(errors\)/,
+    cut.join('\n'),
+  );
+  assert.ok(cut.some((l) => /^r[0-9a-f]{4}\/e\d+/.test(l)));
+  const byText = await cli('log', 'cut', ptr, '--around', '/Pay/', '--entries', '1');
+  assert.match(byText[0], /round [1-9]/);
   const found = await cli('log', 'find', '--run', ptr, '--kind', 'phrase');
   assert.ok(found.some((l) => /click the "Pay" Button/.test(l)));
   const firstEntry = /^(r\w+\/e\d+)/.exec(found[0])![1];
