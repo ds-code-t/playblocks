@@ -1,0 +1,68 @@
+# A coverage report from a project using PlayBlocks (batch 5, G117; docs/research/coverage-reports.md).
+# Made by the project's agent with `playblocks report coverage` (the agents' guide, coverage-report),
+# read by the person, and posted here by hand. Public: nothing in it may identify a company or an app.
+name: Coverage report
+description: How PlayBlocks' element types, platform packs and finding rules worked on your application, anonymised.
+title: "Coverage report: "
+labels: ["coverage-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. This issue is **public**. Attach the two files `playblocks report coverage` wrote
+        (`coverage-report.yaml` and `notes.md`) after reading them yourself. They must hold no company,
+        product, application or person names, no URLs or host names, no page text or values, no
+        screenshots and no markup from the application. A generic skeleton written from scratch is the most.
+  - type: input
+    id: version
+    attributes:
+      label: PlayBlocks version
+      description: The `playblocks:` line at the top of coverage-report.yaml.
+      placeholder: 0.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: platforms
+    attributes:
+      label: Platforms detected
+      description: The `platforms:` line (no versions). "An enterprise UI platform" if even that is sensitive.
+      multiple: true
+      options:
+        - none detected
+        - an enterprise UI platform
+        - Pega
+        - Pega Constellation
+        - Salesforce Lightning
+        - Angular Material
+        - MUI
+        - Ant Design
+        - SAP UI5 / Fiori
+        - ServiceNow
+        - Oracle JET
+        - Microsoft Dynamics
+        - Workday
+        - AG Grid
+        - Kendo UI
+        - DevExpress
+        - Bootstrap
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: One or two lines, in generic words.
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: The report files
+      description: Attach coverage-report.yaml and notes.md here (drag and drop).
+    validations:
+      required: true
+  - type: checkboxes
+    id: reviewed
+    attributes:
+      label: Review
+      options:
+        - label: I have read this report and it holds nothing that identifies my company or application.
+          required: true

@@ -359,6 +359,103 @@ export const profileIncludeOp = defineOp({
   },
 });
 
+export const profileMapOp = defineOp({
+  name: 'profile.map',
+  summary:
+    "The profile builder's catalog map: the default type catalog mapped onto an app from snapshots of its screens (per type: found and matched by the built-in, overridden by the profile or project with evidence, or not present; proposed new types), saved in profiles/<App>/catalog-map.yaml. --again reruns it on the same snapshots (what the upgrade check does) and lists what changed",
+  tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
+  params: {
+    app: { type: 'string', required: true, pos: 0, desc: 'the app, and its profile folder profiles/<App>/' },
+    files: { type: 'strings', pos: 1, desc: 'snapshot files (JSON, or a frozen page)' },
+    again: { type: 'boolean', desc: 'rerun on the snapshots of the last map and list what changed' },
+  },
+  async run(i: { app: string; files?: string[]; again?: boolean }, ctx) {
+    const { loadSnapshot, mapCatalog, mapChanges } = await import('../snapshot/index.ts');
+    const { ensureProfile, profileNames, PROFILES_DIR } = await import('./profiles.ts');
+    const { mkdirSync } = await import('node:fs');
+    const dirName = profileNames(ctx.cwd).find((n) => n.toLowerCase() === i.app.toLowerCase()) ?? i.app;
+    const file = join(ctx.cwd, PROFILES_DIR, dirName, 'catalog-map.yaml');
+    const before = existsSync(file)
+      ? (YAML.parse(readFileSync(file, 'utf8')) as Record<string, unknown>)
+      : undefined;
+    const files = i.again ? ((before?.snapshots as string[] | undefined) ?? []) : (i.files ?? []);
+    if (!files.length)
+      throw new PbError(
+        'E_INPUT',
+        i.again ? `no earlier map for "${i.app}" to rerun` : 'give the snapshot files',
+        {
+          fix: `playblocks profile map ${i.app} shots/home.json shots/list.json`,
+        },
+      );
+    await loadSelectorFiles(ctx.cwd);
+    const was = profileNames(ctx.cwd).includes(dirName);
+    if (was) ensureProfile(dirName, ctx.cwd);
+    try {
+      const map = mapCatalog(files.map((f) => loadSnapshot(f, ctx.cwd)));
+      const changes = before ? mapChanges(before as never, map) : [];
+      mkdirSync(join(file, '..'), { recursive: true });
+      writeFileSync(
+        file,
+        `# The catalog mapped onto ${dirName} (profile.map; rerun with --again after an upgrade).\n${YAML.stringify({ ...map, made: new Date().toISOString(), snapshots: files, ...(changes.length ? { changes } : {}) })}`,
+      );
+      const count = (st: string) => map.types.filter((t) => t.status === st).length;
+      return {
+        file: relative(ctx.cwd, file).replaceAll('\\', '/'),
+        screens: map.screens,
+        default: count('default'),
+        overridden: map.types
+          .filter((t) => t.status === 'overridden')
+          .map((t) => `${t.type}: ${t.elements} found, built-in ${t.builtIn}, both ${t.agree?.both}`),
+        unsure: map.types.filter((t) => t.status === 'unsure').map((t) => t.type),
+        notPresent: count('not present'),
+        proposed: map.proposed.map(
+          (p) => `${p.name} (on ${p.builtOn}): ${p.query}, ${p.elements} on ${p.screens} screens`,
+        ),
+        ...(i.again ? { changes } : {}),
+      };
+    } finally {
+      if (was) ensureProfile('', ctx.cwd);
+    }
+  },
+});
+
+export const reportCoverageOp = defineOp({
+  name: 'report.coverage',
+  summary:
+    "Make a PlayBlocks coverage report (the agents' guide, coverage-report): the structured part from the profile builder's catalog maps, every app word scrubbed into placeholders; refused while it holds a URL, host, e-mail, address, long number, a deny-list name (--deny, or coverage-deny.txt) or page text. Writes coverage-report/coverage-report.yaml and notes.md for the person to read and post by hand; uploads nothing",
+  tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
+  params: {
+    profiles: {
+      type: 'strings',
+      pos: 0,
+      desc: 'the profiles (apps) to report on; default: every one with a catalog map',
+    },
+    deny: {
+      type: 'strings',
+      desc: "the company's and product's names, never to appear (added to coverage-deny.txt's)",
+    },
+    out: { type: 'string', desc: 'the folder to write (default coverage-report)' },
+    browsers: { type: 'strings', desc: 'the browsers the app was mapped in (default chromium)' },
+  },
+  async run(i: { profiles?: string[]; deny?: string[]; out?: string; browsers?: string[] }, ctx) {
+    const { makeCoverageReport } = await import('./coveragereport.ts');
+    const r = makeCoverageReport(ctx.cwd, i);
+    if (r.refused?.length)
+      throw new PbError(
+        'E_INPUT',
+        `the coverage report was not written: it still holds ${r.refused.join('; ')}`,
+        {
+          fix: 'remove or rename what it names (in the profile definitions, or add the word to the deny list to see where it comes from), then run report coverage again',
+          candidates: r.refused,
+        },
+      );
+    return {
+      ...r,
+      next: 'read both files yourself, then post them by hand to a "Coverage report" issue on the PlayBlocks repository',
+    };
+  },
+});
+
 export const settingsSetOp = defineOp({
   name: 'settings.set',
   summary: `Write the master block's settings (${MASTER_FILE}, its header; its body is kept); the whole map, as the panel shows it`,
@@ -603,6 +700,8 @@ export const ops: OpDef[] = [
   profileShowOp,
   profileSettleOp,
   profileIncludeOp,
+  profileMapOp,
+  reportCoverageOp,
   categoriesListOp,
   categoriesSetOp,
   categoriesResetOp,

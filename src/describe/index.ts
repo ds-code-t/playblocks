@@ -23,6 +23,7 @@ export {
   WORD_SLOTS,
   hasProjectCategory,
   categoryNames,
+  categorySource,
   categoryQuery,
   getCategory,
   categoryWord,

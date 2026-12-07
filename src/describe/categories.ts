@@ -466,12 +466,12 @@ export function categoryList(): {
 }[] {
   return categoryNames().map((n) => {
     const c = getCategory(n)!;
-    const raw = custom.get(n) ?? builtins[n];
+    const raw = profileTypes.get(n) ?? custom.get(n) ?? builtins[n];
     return {
       name: n,
       query: categoryQuery(c),
       where: c.where ?? 'here',
-      source: custom.has(n) ? 'project' : 'built-in',
+      source: ['profile', 'project'].includes(categorySource(n) ?? '') ? 'project' : 'built-in',
       ...(raw?.aliases?.length ? { aliases: raw.aliases } : {}),
       plural: namesOf(n, raw ?? c).plural[0],
       ...(c.routes ? { routes: c.routes } : {}),
@@ -480,7 +480,23 @@ export function categoryList(): {
 }
 
 export function categoryNames(): string[] {
-  return [...new Set([...Object.keys(builtins).filter((k) => !removed.has(k)), ...custom.keys()])].sort();
+  return [
+    ...new Set([
+      ...Object.keys(builtins).filter((k) => !removed.has(k)),
+      ...custom.keys(),
+      ...profileTypes.keys(),
+    ]),
+  ].sort();
+}
+
+/** Where the definition in force for a type comes from: the profile, the project, a pack, or built in. */
+export function categorySource(name: string): 'profile' | 'project' | 'pack' | 'built-in' | undefined {
+  const own = names().get(key(name))?.own;
+  if (!own) return undefined;
+  if (profileTypes.has(own)) return 'profile';
+  if (custom.has(own)) return 'project';
+  if (packTypes.has(own)) return 'pack';
+  return builtins[own] ? 'built-in' : undefined;
 }
 
 /**

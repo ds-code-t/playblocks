@@ -134,3 +134,11 @@ export {
   wordsQueryFor,
   type WordsResult,
 } from './wordsfirst.ts';
+export {
+  type CatalogMap,
+  type MapStatus,
+  mapCatalog,
+  mapChanges,
+  type ProposedType,
+  type TypeMapping,
+} from './catalogmap.ts';

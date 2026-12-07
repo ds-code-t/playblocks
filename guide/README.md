@@ -40,8 +40,9 @@ Never open raw files first (log.jsonl, screenshots, snapshot JSON): every reply 
 | Edit the Workbench's blocks | `wb_open`, `wb_view`, `wb_select` | `blocks` |
 | Desktop apps (Windows) | `open the "Calculator" App` in a sentence; `session_start --app notepad.exe` | `writing` |
 | Try PlayBlocks and report on it | `trial_start` | `trials` |
+| Make a PlayBlocks coverage report | `profile_map`, then `report_coverage` | `coverage-report` |
 | Find a tool you don't see | `ops` | `operations` |
 
 ## Chapters
 
-`running` · `writing` · `design` · `blocks` · `workbench` · `debugging` · `triage` · `strategies` · `trials` · `operations` (every operation, generated from this installed version: it has no file, only `agents guide operations`).
+`running` · `writing` · `design` · `coverage-report` · `blocks` · `workbench` · `debugging` · `triage` · `strategies` · `trials` · `operations` (every operation, generated from this installed version: it has no file, only `agents guide operations`).

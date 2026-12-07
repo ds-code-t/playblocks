@@ -95,3 +95,52 @@ test('profile.list, profile.show, profile.settle and profile.include; ensureProf
   const copied = YAML.parse(readFileSync(join(cwd, c.file), 'utf8')).categories;
   assert.equal(copied.field.copied.from, 'Pega');
 });
+
+test('profile.map: the catalog mapped onto an app, overrides with evidence, proposed types, rerun (G118)', async (t) => {
+  const { profileMapOp } = await import('./ops.ts');
+  assert.equal(profileMapOp.name, 'profile.map');
+  const cwd = tempDir(t, 'pb-map-');
+  const ctx = { cwd } as never;
+  t.after(() => {
+    ensureProfile('', cwd);
+    resetCatalog();
+  });
+  const shot = (html: string) =>
+    JSON.stringify({ v: 1, kind: 'browser', viewport: { width: 800, height: 600 }, html });
+  writeFileSync(
+    join(cwd, 'a.json'),
+    shot(
+      '<button data-pb-box="0,0,50,20">Save</button><div role="button" class="act" data-pb-box="0,30,50,20">Go</div>' +
+        '<div class="ledgerLine" data-pb-box="0,60,90,10">one two</div><div class="ledgerLine" data-pb-box="0,80,90,10">three four</div><div class="ledgerLine" data-pb-box="0,100,90,10">five six</div>',
+    ),
+  );
+  mkdirSync(join(cwd, 'profiles', 'Books'), { recursive: true });
+  writeFileSync(
+    join(cwd, 'profiles', 'Books', 'types.selectors.yaml'),
+    'categories:\n  Button: css=button\n',
+  );
+  const r = (await profileMapOp.run({ app: 'Books', files: ['a.json'] }, ctx)) as {
+    file: string;
+    overridden: string[];
+    proposed: string[];
+  };
+  assert.equal(r.file, 'profiles/Books/catalog-map.yaml');
+  // The profile's Button finds 1 of the 2 the built-in finds.
+  assert.deepEqual(r.overridden, ['button: 1 found, built-in 2, both 1']);
+  assert.match(
+    r.proposed[0],
+    /^Ledger line \(on Badge\|Text\): css=\.ledgerLine, 3 on 1 screens$|^Ledger line/,
+  );
+  const saved = YAML.parse(readFileSync(join(cwd, r.file), 'utf8'));
+  assert.deepEqual(saved.snapshots, ['a.json']);
+  // The upgrade check reruns it on the same snapshots and lists what changed.
+  writeFileSync(join(cwd, 'profiles', 'Books', 'types.selectors.yaml'), 'categories:\n  Button: css=.act\n');
+  const again = (await profileMapOp.run({ app: 'Books', again: true }, ctx)) as { changes: string[] };
+  assert.deepEqual(again.changes, []);
+  writeFileSync(
+    join(cwd, 'profiles', 'Books', 'types.selectors.yaml'),
+    'categories:\n  Button: css=button, .act\n',
+  );
+  const third = (await profileMapOp.run({ app: 'Books', again: true }, ctx)) as { changes: string[] };
+  assert.deepEqual(third.changes, ['button: overridden, 1 elements -> overridden, 2 elements']);
+});
