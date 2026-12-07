@@ -3436,6 +3436,18 @@ export async function attachPartScreenshot(
   await ti.attach(name, { path: file, contentType: 'image/png' });
 }
 
+/** A picture taken by a driver (a desktop window): stored and logged like a page's (batch 3, G90). */
+export async function attachPicture(name: string, png: Buffer): Promise<void> {
+  const ti = info();
+  if (!ti) return;
+  const file = ti.outputPath(`pb-shots/${String(++shotN).padStart(4, '0')}.png`);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, png);
+  const hash = createHash('sha256').update(png).digest('hex').slice(0, 12);
+  recordEvent({ type: 'shot', name, img: hash });
+  await ti.attach(name, { path: file, contentType: 'image/png' });
+}
+
 const lastDrain = new WeakMap<Page, number>();
 
 /** Record the page's changes since the last time they were read, as one delta (batch 3, G90). */

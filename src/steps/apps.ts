@@ -20,7 +20,8 @@ import { test as base, type TestInfo } from '@playwright/test';
 import type { Driver } from '../driver/index.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
-import { applyOverrides, Snapshot } from '../snapshot/index.ts';
+import { applyOverrides, type SNode, Snapshot } from '../snapshot/index.ts';
+import { maskText } from '../template/index.ts';
 import type { AppRef } from './grammar.ts';
 import type { DriverHost, DriverState } from './ondriver.ts';
 import { graftPlan } from './graft.ts';
@@ -255,7 +256,9 @@ function hostFor(app: Omit<App, 'host'>, cwd: string): DriverHost {
     kind: 'desktop',
     cwd,
     async snap() {
+      const prev = h.last;
       h.last = new Snapshot(withThresholds(applyOverrides(await app.driver.snapshot())));
+      if (prev) await noteDesktopChanges(prev, h.last, app.driver).catch(() => undefined);
       const title = h.last.file.meta?.title;
       if (typeof title === 'string' && title) (app as App).title = title;
       return h.last;
@@ -263,6 +266,41 @@ function hostFor(app: Omit<App, 'host'>, cwd: string): DriverHost {
     input: (fn) => desktopTurn(fn),
   };
   return h;
+}
+
+/** Desktop roles that mark something appearing on top (a dialog, a menu ...). */
+const NOTABLE_DESKTOP = new Set(['dialog', 'alertdialog', 'alert', 'menu', 'tooltip', 'window']);
+
+/**
+ * The desktop side of the timeline (batch 3, G90 with G32's C7): what changed in the app's tree
+ * between two captures, kept as a delta, and a picture of the window when something notable
+ * appeared. Seen at the next capture, not the instant it happened: live UI Automation events (C7)
+ * are tuned on a real desktop.
+ */
+async function noteDesktopChanges(prev: Snapshot, now: Snapshot, driver: App['driver']): Promise<void> {
+  const key = (n: SNode) => `${n.role}\u0001${n.name}`;
+  const count = (s: Snapshot) => {
+    const m = new Map<string, SNode[]>();
+    for (const n of s.nodes) if (n.level !== 'hidden') m.set(key(n), [...(m.get(key(n)) ?? []), n]);
+    return m;
+  };
+  const a = count(prev);
+  const b = count(now);
+  const t = Date.now();
+  const changes: { t: number; kind: 'appear' | 'hide'; text: string; name: string; role: string }[] = [];
+  for (const [k, ns] of b)
+    for (const n of ns.slice((a.get(k) ?? []).length))
+      changes.push({ t, kind: 'appear', text: n.text.slice(0, 200), name: maskText(n.name), role: n.role });
+  for (const [k, ns] of a)
+    for (const n of ns.slice((b.get(k) ?? []).length))
+      changes.push({ t, kind: 'hide', text: n.text.slice(0, 200), name: maskText(n.name), role: n.role });
+  if (!changes.length) return;
+  recordEvent({ type: 'delta', changes: changes.slice(0, 200) });
+  const shown = changes.find((c) => c.kind === 'appear' && NOTABLE_DESKTOP.has(c.role));
+  if (shown) {
+    const { attachPicture } = await import('./run.ts');
+    await attachPicture(`appeared: ${shown.role} ${shown.name}`.slice(0, 160), await driver.screenshot());
+  }
 }
 
 function focus(st: AppState, app: App | undefined): void {
