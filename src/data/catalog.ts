@@ -89,7 +89,9 @@ export function catalog(root: string = process.cwd()): Map<string, Entry> {
   scannedAt.set(root, Date.now());
   const out = new Map<string, Entry>();
   const skip = new Set([...IGNORED, ...extra]);
-  const walk = (dir: string, depth: number) => {
+  // Element types in profile folders (profiles/<Name>/*.selectors.yaml, G116) belong to their
+  // profile, put in force by the profile setting: the catalog leaves them out.
+  const walk = (dir: string, depth: number, inProfile = false) => {
     if (depth > 8) return;
     let names: string[];
     try {
@@ -107,11 +109,13 @@ export function catalog(root: string = process.cwd()): Map<string, Entry> {
         continue;
       }
       if (st.isDirectory()) {
-        walk(full, depth + 1);
+        walk(full, depth + 1, inProfile || (depth === 0 && name === 'profiles'));
         continue;
       }
       const ks = kindAndStem(name);
       if (!ks) continue;
+      if (inProfile && ks.kind === 'selectors') continue;
+      if (inProfile && depth === 2 && name === 'profile.yaml') continue;
       let key = ks.stem;
       // A data file may name its own key.
       if (ks.kind !== 'flow' && /\.(ya?ml|json)$/i.test(name)) {

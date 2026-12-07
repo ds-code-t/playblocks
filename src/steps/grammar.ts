@@ -3178,6 +3178,19 @@ function seal(sentence: string): { text: string; restore: <T>(v: T) => T } {
   return { text: out, restore };
 }
 
+/** Set while reading a sentence whose "it" is given from outside (a type's own way, G116). */
+let itFromOutside = false;
+
+/** Read a sentence in which "it" stands for an element given from outside (a variant's own verb). */
+export function parseSentenceWithIt(sentence: string): Plan {
+  itFromOutside = true;
+  try {
+    return parseSentence(sentence);
+  } finally {
+    itFromOutside = false;
+  }
+}
+
 export function parseSentence(sentence: string): Plan {
   if (!tokensIn(sentence)) return parseSealed(sentence);
   const { text, restore } = seal(sentence);
@@ -3335,6 +3348,7 @@ function parseSealed(full: string): Plan {
     const named = (x?: Target) => x && !('it' in x);
     const refers = (x?: Target) => x && 'it' in x;
     if (
+      !itFromOutside &&
       (refers(a.target) || refers(a.to)) &&
       !actions.some((x) => named(x.target) || named(x.to) || named(x.cond?.target))
     ) {

@@ -194,3 +194,52 @@ test('in every Row, the rest of the sentence runs once in each', async (t) => {
   await runSentence(page, 'in every Row, click the "Go" Button', { timeout: 3000 });
   assert.deepEqual(await page.locator('button').allTextContents(), ['done', 'done']);
 });
+
+test('profiles: a profile in force by the setting, its type branching by the matched variant (G116)', async (t) => {
+  const { mkdirSync, writeFileSync, mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(join(tmpdir(), 'pb-prof-e2e-'));
+  const was = process.cwd();
+  process.chdir(dir);
+  t.after(() => {
+    process.chdir(was);
+    settings({ profile: '' });
+    rmSync(dir, { recursive: true, force: true });
+  });
+  mkdirSync(join(dir, 'profiles', 'Shop'), { recursive: true });
+  // One definition block: a native select does the usual, the custom one opens and clicks its option.
+  writeFileSync(
+    join(dir, 'profiles', 'Shop', 'types.selectors.yaml'),
+    `categories:
+  Picker:
+    variants:
+      - { name: native, query: "css=select" }
+      - name: custom
+        query: "css=.combo"
+        verbs: { select: 'click it, then click the "{{value}}" Option' }
+`,
+  );
+  await registerEngine();
+  const browser = await launch('chromium');
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent(`
+    <label for="size">Size</label> <select id="size"><option>S</option><option>M</option></select>
+    <span id="cl">Colour</span>
+    <div class="combo" role="combobox" aria-labelledby="cl" tabindex="0"
+      onclick="document.getElementById('opts').hidden = false">pick</div>
+    <ul id="opts" role="listbox" hidden>
+      <li role="option" onclick="document.querySelector('.combo').textContent = this.textContent">Blue</li>
+      <li role="option" onclick="document.querySelector('.combo').textContent = this.textContent">Red</li>
+    </ul>`);
+  // Not in force: no Picker type.
+  await assert.rejects(
+    runSentence(page, 'select "Red" from the "Colour" Picker', { timeout: 500 }),
+    /Picker/,
+  );
+  settings({ profile: 'Shop' });
+  await runSentence(page, 'select "Red" from the "Colour" Picker', { timeout: 3000 });
+  assert.equal(await page.locator('.combo').textContent(), 'Red');
+  await runSentence(page, 'select "M" from the "Size" Picker', { timeout: 3000 });
+  assert.equal(await page.locator('#size').inputValue(), 'M');
+});

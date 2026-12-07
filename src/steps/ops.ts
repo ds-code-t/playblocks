@@ -272,6 +272,93 @@ export const profileLearnOp = defineOp({
   },
 });
 
+// Profiles as folders (batch 5, item 10, G116).
+export const profileListOp = defineOp({
+  name: 'profile.list',
+  summary:
+    'The profile folders under profiles/: what each includes and its open clashes (two includes defining one type, unsettled on its settings block)',
+  tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  params: {},
+  async run(_i: Record<string, never>, ctx) {
+    const { profileNames, readProfileFolder, showProfile } = await import('./profiles.ts');
+    const { includeName } = await import('../describe/index.ts');
+    return profileNames(ctx.cwd).map((n) => {
+      const f = readProfileFolder(ctx.cwd, n)!;
+      let clashes: unknown[] = [];
+      let error: string | undefined;
+      try {
+        clashes = showProfile(ctx.cwd, n).clashes;
+      } catch (e) {
+        error = (e as Error).message;
+      }
+      return {
+        name: n,
+        includes: f.includes.map(includeName),
+        ordered: !!f.ordered,
+        winners: f.winners ?? {},
+        own: Object.keys(f.types).length,
+        clashes,
+        ...(error ? { error } : {}),
+      };
+    });
+  },
+});
+
+export const profileShowOp = defineOp({
+  name: 'profile.show',
+  summary:
+    'A profile with its includes resolved: every element type it puts in force and where it came from (its own, an included folder, a shipped pack), the clashes its settings block has not settled, and notes for the upgrade check',
+  tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  params: { name: { type: 'string', required: true, pos: 0, desc: 'the profile folder' } },
+  async run(i: { name: string }, ctx) {
+    const { showProfile } = await import('./profiles.ts');
+    const r = showProfile(ctx.cwd, i.name);
+    return {
+      name: r.name,
+      types: r.types.map((t) => ({ type: t.name, from: t.from.join(' > '), file: t.file })),
+      clashes: r.clashes,
+      notes: r.notes,
+    };
+  },
+});
+
+export const profileSettleOp = defineOp({
+  name: 'profile.settle',
+  summary:
+    "Settle a clash between a profile's includes on its settings block: a winner for one type (--type Field --winner Pega; no winner removes the line), or --ordered to let the includes list's order decide",
+  tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
+  params: {
+    name: { type: 'string', required: true, pos: 0, desc: 'the profile folder' },
+    type: { type: 'string', desc: 'the element type in clash' },
+    winner: { type: 'string', desc: 'the include that wins for it (a folder name or pack:<name>)' },
+    ordered: { type: 'boolean', desc: "the includes list's order sets priority" },
+  },
+  async run(i: { name: string; type?: string; winner?: string; ordered?: boolean }, ctx) {
+    if (!i.type && i.ordered === undefined)
+      throw new PbError('E_INPUT', 'say how to settle it: --type <Type> --winner <include>, or --ordered');
+    const { settleProfile, showProfile } = await import('./profiles.ts');
+    const w = settleProfile(ctx.cwd, i.name, i);
+    return { ...w, clashes: showProfile(ctx.cwd, i.name).clashes };
+  },
+});
+
+export const profileIncludeOp = defineOp({
+  name: 'profile.include',
+  summary:
+    'Include another profile folder or a shipped platform pack (pack:pega) in a profile: by reference (a line on its settings block, a pack pinnable with --version), or --copy (its types written into the profile, each stamped with where it came from)',
+  tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
+  params: {
+    name: { type: 'string', required: true, pos: 0, desc: 'the profile folder (made when missing)' },
+    from: { type: 'string', required: true, pos: 1, desc: 'a profile folder name or pack:<name>' },
+    copy: { type: 'boolean', desc: 'copy its types in instead of referring to it' },
+    version: { type: 'string', desc: 'pin a pack reference to this PlayBlocks version' },
+  },
+  async run(i: { name: string; from: string; copy?: boolean; version?: string }, ctx) {
+    const { includeInProfile } = await import('./profiles.ts');
+    return includeInProfile(ctx.cwd, i.name, i.from, i);
+  },
+});
+
 export const settingsSetOp = defineOp({
   name: 'settings.set',
   summary: `Write the master block's settings (${MASTER_FILE}, its header; its body is kept); the whole map, as the panel shows it`,
@@ -512,6 +599,10 @@ export const ops: OpDef[] = [
   settingsSetOp,
   settingsNetworkOp,
   profileLearnOp,
+  profileListOp,
+  profileShowOp,
+  profileSettleOp,
+  profileIncludeOp,
   categoriesListOp,
   categoriesSetOp,
   categoriesResetOp,

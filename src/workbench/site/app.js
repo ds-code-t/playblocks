@@ -1423,6 +1423,7 @@
     ['signalScan.passed', 'Scan passed tests for signals', ['later', 'end'], 'Logs and pictures'],
     ['signalScan.budgetMs', 'Time for the signal scan of a failed test, ms', 'number', 'Logs and pictures'],
     ['pictureReach', 'How much a step picture covers', ['page', 'window', 'screen'], 'Logs and pictures'],
+    ['profile', 'The profile in force (a folder under profiles/)', 'text', 'Element types'],
     [
       'visual.keepPictures',
       'Keep the step pictures (off with scoring on: score only)',
@@ -3100,9 +3101,11 @@
   async function openProfiles() {
     let list = { projects: [] };
     let launch = { rows: [], own: {} };
+    let folders = [];
     try {
       [list] = await call('projects.list');
       [launch] = await call('launch.show');
+      folders = await call('profile.list').catch(() => []);
     } catch (e) {
       return status(e.message, true);
     }
@@ -3145,6 +3148,32 @@
           )}</tbody></table>
         ${launch.rows.some((r) => r.from !== 'default') ? '' : html`<p class="muted">Every setting has its default value.</p>`}
       </fieldset>
+      ${
+        folders.length
+          ? html`<fieldset class="profile-folders"><legend>Profile folders (profiles/): element types, verbs and flows, with what each includes</legend>
+        ${folders.map(
+          (
+            f,
+          ) => html`<div class=${`profile-block${f.clashes.length || f.error ? ' clash' : ''}`} data-profile=${f.name}>
+            <b>${f.name}</b> <span class="muted">${f.own} own type${f.own === 1 ? '' : 's'}; includes ${f.includes.length ? f.includes.join(', ') : 'nothing'}${f.ordered ? ' (in this order)' : ''}</span>
+            ${f.error ? html`<div class="clash-line">${f.error}</div>` : ''}
+            ${f.clashes.map(
+              (
+                c,
+              ) => html`<div class="clash-line" title="Two includes define this type: a plain run fails until the profile's settings block settles it">
+                "${c.type}" is defined by ${c.candidates.map((x) => `${x.include} (${x.file})`).join(' and ')}${c.profile !== f.name ? html` <span class="muted">(inside ${c.profile})</span>` : ''}.
+                ${
+                  c.profile === f.name
+                    ? html`Winner: <select class="profile-winner" data-profile=${f.name} data-type=${c.type}>
+                  <option value="">unsettled</option>${c.candidates.map((x) => html`<option value=${x.include}>${x.include}</option>`)}</select>`
+                    : ''
+                }
+              </div>`,
+            )}
+          </div>`,
+        )}</fieldset>`
+          : ''
+      }
       <fieldset><legend>Your own, for Workbench runs (the launch block's last layer; never saved to a file)</legend>
         <label><input type="checkbox" id="pref-headed" ?checked=${!!prefs.headed}> Show the browser (headed)</label>
         <label>Base URL <input id="pref-base" placeholder="the config's" .value=${prefs.baseUrl ?? ''}></label>
@@ -3161,6 +3190,14 @@
         const settings = { ...(launch.own.settings ?? {}) };
         if (pace) settings.stepPause = pace;
         else delete settings.stepPause;
+        // A winner chosen for a clash goes on that profile's settings block.
+        for (const sel of document.querySelectorAll('.profile-winner'))
+          if (sel.value)
+            await call('profile.settle', {
+              name: sel.dataset.profile,
+              type: sel.dataset.type,
+              winner: sel.value,
+            });
         await call('launch.set', {
           projects: [...document.querySelectorAll('.profile-pick:checked')].map((x) => x.dataset.name),
           headed: $('#pref-headed').checked,

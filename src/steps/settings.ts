@@ -123,6 +123,11 @@ export interface Settings {
    */
   platformPacks: Record<string, 'auto' | 'on' | 'off'>;
   /**
+   * The profile in force (batch 5, item 10, G116): a folder under profiles/ whose element types,
+   * with what it includes, sit above the project's own. Empty: none.
+   */
+  profile: string;
+  /**
    * Settings blocks of the project's own (Dan, 2026-12-06 20:50, batch 4, G99): one map per block,
    * by its key, inherited field by field like every setting. Definitions live as plain data in
    * pb_settings/blocks/<key>.yaml; secrets never live here (they come from the environment).
@@ -412,6 +417,7 @@ export const SETTINGS_DEFAULTS: Settings = {
     iconPictures: true,
   },
   platformPacks: {},
+  profile: '',
   services: {},
   health: {
     network: { check: 'network', at: ['launch'], onFail: 'warn' },
@@ -488,6 +494,8 @@ export const SETTINGS_HELP: Record<string, string> = {
     'Names inside attributes (id, name, title, href, src): { prefixes: [px, py, pz] (platform prefixes dropped from the front; add your own, such as cx), noise: [btn, icon, ico, img, lbl, txt, div, container, wrapper] (words dropped anywhere), iconPictures: true (buttons named by their look are matched against reference icon pictures as the last resort) }. The run log says when a name came from an attribute and what it was cleaned to.',
   platformPacks:
     'Platform packs (Pega, Salesforce, Angular Material, MUI, Ant Design, SAP, ServiceNow, Oracle JET, Dynamics, Workday, AG Grid, Kendo, DevExpress, Bootstrap): switched on by markers the page shows (auto, the default), or pinned by name: { pega: on, bootstrap: off }. The run log says which packs a page switched on.',
+  profile:
+    "The profile in force: a folder under profiles/ (its element types, verbs by variant, flows and settings), with the folders and shipped packs it includes (profiles/<Name>/profile.yaml: includes, ordered, winners). Its types win over the project's own top-level ones; two includes defining one type fail until the profile's settings block settles it. Empty: none.",
   services:
     "Settings blocks of the project's own (pb_settings/blocks/<key>.yaml: fields with a type, help, default and whether they are secret): { <key>: { <field>: value } }, inherited field by field. Secret fields are never written here: they come from the environment variable the definition names, and are masked. Code reads them with serviceSettings('<key>').",
   completeCopy:
@@ -900,6 +908,8 @@ function check(p: unknown, where: string): SettingsPatch {
       )
         throw new PbError('E_INPUT', `setting "platformPacks" in ${where} is { <pack>: auto | on | off }`);
     }
+    if (k === 'profile' && typeof v !== 'string')
+      throw new PbError('E_INPUT', `setting "profile" in ${where} is the name of a folder under profiles/`);
     if (k === 'pictureReach' && !['page', 'window', 'screen'].includes(v as string))
       throw new PbError('E_INPUT', `setting "pictureReach" in ${where} is page, window or screen`);
     if (k === 'completeCopy' && !['failure', 'steps', 'never'].includes(v as string))

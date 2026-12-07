@@ -1,7 +1,7 @@
 // Profiles (Dan, 2026-12-03, locked): the config's Playwright projects shown in a panel, the ones
 // Workbench runs use picked there, with one's own preferences kept in .playblocks/ (not committed).
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { type Browser, chromium } from '@playwright/test';
@@ -91,4 +91,39 @@ test('the profiles panel lists the projects; Workbench runs use the ones picked'
       timeout: 90_000,
     },
   );
+});
+
+test('profile folders: an unsettled clash between includes is red, and settled from the panel (G116)', async (t) => {
+  const dir = freshProject(t, {
+    'package.json': '{ "type": "module" }\n',
+    'p.spec.ts': SPEC,
+    'profiles/Pega/types.selectors.yaml': 'categories:\n  Field: css=.pega\n',
+    'profiles/Common/types.selectors.yaml': 'categories:\n  Field: css=.common\n',
+    'profiles/Claims/profile.yaml': 'includes: [Pega, Common]\n',
+  });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+  await page.click('#profiles');
+  await page.waitForSelector('#profiles-dialog[open] .profile-folders');
+  const red = page.locator('.profile-block.clash');
+  assert.equal(await red.count(), 1);
+  assert.equal(await red.getAttribute('data-profile'), 'Claims');
+  assert.match(
+    (await red.textContent()) ?? '',
+    /"field" is defined by Pega \(profiles\/Pega\/types.selectors.yaml\) and Common/,
+  );
+  assert.equal(await red.evaluate((e) => getComputedStyle(e).borderColor), 'rgb(217, 48, 37)');
+  await page.selectOption('.profile-winner', 'Common');
+  await page.click('#profiles-ok');
+  await page.waitForFunction(() =>
+    /choices are in the launch block/.test(document.querySelector('#status')!.textContent ?? ''),
+  );
+  assert.match(readFileSync(join(dir, 'profiles/Claims/profile.yaml'), 'utf8'), /winners:\s+field: Common/);
+  await page.click('#profiles');
+  await page.waitForSelector('#profiles-dialog[open] .profile-folders');
+  assert.equal(await page.locator('.profile-block.clash').count(), 0);
 });

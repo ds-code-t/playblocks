@@ -1305,3 +1305,19 @@ details.setting-group > summary {
 .pw-all tr.unset {
   opacity: 0.6;
 }
+
+/* Profile folders (G116): an unsettled clash between includes is red until settled. */
+.profile-block {
+  border: 1px solid var(--line, #ddd);
+  border-radius: 4px;
+  padding: 0.3rem 0.5rem;
+  margin: 0.3rem 0;
+}
+.profile-block.clash {
+  border-color: #d93025;
+  background: #fdecea;
+}
+.profile-block .clash-line {
+  color: #b3261e;
+  margin-top: 0.2rem;
+}

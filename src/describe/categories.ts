@@ -174,6 +174,11 @@ const custom = new Map<string, Category>();
  * own definitions (which win) and the built-ins.
  */
 const packTypes = new Map<string, Category>();
+/**
+ * Types from the profile in force (item 10, G116): the most specific layer, above the project's own
+ * top-level definitions (lookup goes app, profile, project, built-ins; docs/plan.md, "Profiles").
+ */
+const profileTypes = new Map<string, Category>();
 /** Built-in types a project removed (batch 5: the catalog is removable and resettable). */
 const removed = new Set<string>();
 
@@ -202,6 +207,7 @@ function names(): Map<string, { own: string; plural: boolean }> {
   for (const [k, c] of Object.entries(builtins)) if (!removed.has(k)) add(k, c);
   for (const [k, c] of packTypes) if (!removed.has(k)) add(k, c);
   for (const [k, c] of custom) add(k, c);
+  for (const [k, c] of profileTypes) add(k, c);
   index = m;
   return m;
 }
@@ -346,15 +352,17 @@ function resolved(c: Category, holds?: Holds, seen = new Set<Category>()): Categ
 export function getCategory(name: string, holds?: Holds): Category | undefined {
   const hit = names().get(key(name));
   if (!hit) return undefined;
-  const c = custom.get(hit.own) ?? packTypes.get(hit.own) ?? builtins[hit.own];
+  const c = profileTypes.get(hit.own) ?? custom.get(hit.own) ?? packTypes.get(hit.own) ?? builtins[hit.own];
   return c ? resolved(c, holds) : undefined;
 }
 
 /** The variant of a type that an element matched first ("depending on", item 10): by name. */
 export function variantNames(name: string): string[] {
   const hit = names().get(key(name));
-  const c = hit ? (custom.get(hit.own) ?? builtins[hit.own]) : undefined;
-  return (c?.variants ?? []).map((v, i) => v.name ?? v.usual ?? `variant ${i + 1}`);
+  const c = hit
+    ? (profileTypes.get(hit.own) ?? custom.get(hit.own) ?? packTypes.get(hit.own) ?? builtins[hit.own])
+    : undefined;
+  return (c?.variants ?? []).map((v, i) => variantName(v, i));
 }
 
 /** Whether a typed type name is a plural ("Buttons"), and the singular and plural it stands for. */
@@ -364,7 +372,7 @@ export function categoryWord(
   const k = key(name);
   const hit = names().get(k);
   if (!hit) return undefined;
-  const c = custom.get(hit.own) ?? builtins[hit.own];
+  const c = profileTypes.get(hit.own) ?? custom.get(hit.own) ?? packTypes.get(hit.own) ?? builtins[hit.own];
   const n = namesOf(hit.own, c!);
   // The name as typed (an alias stays an alias), in its singular and plural.
   const at = hit.plural ? n.plural.indexOf(k) : n.singular.indexOf(k);
@@ -399,6 +407,32 @@ export function setPackTypes(packs: { pack: string; types: Record<string, Partia
   for (const { pack, types } of packs)
     for (const [name, def] of Object.entries(types)) packTypes.set(key(name), { roles: [], ...def, pack });
   index = undefined;
+}
+
+/**
+ * The types of the profile in force (G116), replacing the set before. Each carries `pack:
+ * profile:<name>` so the run log says where a definition came from.
+ */
+export function setProfileTypes(types: { name: string; def: Partial<Category>; from: string }[]): void {
+  profileTypes.clear();
+  for (const t of types) {
+    const def = t.def as Category;
+    if (def.extends !== undefined || def.also !== undefined || def.only !== undefined)
+      throw new PbError(
+        'E_INPUT',
+        `profile type "${t.name}" (${t.from}): extends, also and only are gone (CS 36); a type built on another places the built-in reference`,
+        {
+          fix: `${MIGRATE_FIX}; here: ${JSON.stringify(migrateCategory({ ...def, roles: def.roles ?? [] }))}`,
+        },
+      );
+    profileTypes.set(key(t.name), { ...def, roles: def.roles ?? [], pack: def.pack ?? t.from });
+  }
+  index = undefined;
+}
+
+/** The name of a variant ("depending on" picks verbs by it): its own, its reference, or its place. */
+export function variantName(v: Variant, i: number): string {
+  return v.name ?? v.usual ?? `variant ${i + 1}`;
 }
 
 /** The packs whose types are in force now. */

@@ -10,6 +10,8 @@ export {
   migrateCategory,
   packsInForce,
   setPackTypes,
+  setProfileTypes,
+  variantName,
   removeCategory,
   removedCategories,
   type Route,
@@ -31,6 +33,17 @@ export {
 export { CATALOG, CATALOG_CHANGES } from './catalog.ts';
 export { ICON_MEANINGS, ICON_PREFIXES, type IconMeaning, meaningsOfName } from './icons.ts';
 export { ops } from './ops.ts';
+export {
+  clashMessage,
+  type IncludeRef,
+  includeName,
+  type ProfileClash,
+  type ProfileFolder,
+  type ProfileType,
+  type ResolvedProfile,
+  readInclude,
+  resolveProfile,
+} from './profiles.ts';
 export { countMarkers, PACKS, type PackMarker, packsOn, type PlatformPack } from './packs.ts';
 export {
   type Description,

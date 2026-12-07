@@ -53,6 +53,7 @@ import {
 } from '../data/index.ts';
 import {
   activeVariants,
+  builtinCategory,
   type Category,
   categoryList,
   type Holds,
@@ -60,6 +61,8 @@ import {
   type Description,
   formatDescription,
   getCategory,
+  type Variant,
+  variantName,
   stateDef,
   categoryWord,
   hasLineBreak,
@@ -111,6 +114,7 @@ import {
 } from '../template/index.ts';
 import { compileQuery, hasPicture, locatePicture, pageTreeOf, registerEngine } from './pagequery.ts';
 import { ensurePacks, packAttrs, packPrefixes } from './packs.ts';
+import { ensureProfile } from './profiles.ts';
 import {
   currentSettings,
   runSettings,
@@ -189,6 +193,7 @@ import {
 import {
   listOf,
   parseSentence,
+  parseSentenceWithIt,
   registerSentence,
   type StepAction,
   type Target,
@@ -1569,6 +1574,8 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
   const root = ctx.root ?? ctx.page;
   // Platform packs: the page's markers, once per address (G112).
   await ensurePacks(ctx.page).catch(() => undefined);
+  // The profile in force (G116): its types above the project's own; an unsettled clash fails here.
+  ensureProfile(currentSettings().profile);
   const here = withoutExcluded(await locate(ctx.page, t, mode, root), ctx);
   const loc = await lookAnywhere(t, ctx, mode, here);
   // One resolution counts the matches and, for a single element, holds it in the page's isolated
@@ -4187,6 +4194,74 @@ function callEntry(key: string): (() => Promise<unknown>) | undefined {
   };
 }
 
+/** Actions already handed to a variant's own way (so "usual" and nested steps do not loop). */
+const ownWay = new WeakSet<StepAction>();
+
+/**
+ * "Depending on" (item 10, G116): when the target's type has variants with their own way for this
+ * verb, find which variant the element matched (the first, in order) and run that way: a step
+ * sentence with "it" standing for the element, "run <key>" for a flow or step by key, or "usual"
+ * for the default. The run log says which branch ran.
+ */
+async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean; value?: unknown }> {
+  const t = a.target;
+  if (!t || 'it' in t || listOf(t) || !t.category || ownWay.has(a) || !ctx.page || isMany(t))
+    return { done: false };
+  const cat = getCategory(t.category);
+  const variants = (cat?.variants ?? []).map((v, i) => ({ v, i }));
+  if (!variants.some(({ v }) => v.verbs?.[a.verb])) return { done: false };
+  const loc = await find(t, ctx);
+  const root = ctx.root ?? ctx.page;
+  let hit: { v: Variant; i: number } | undefined;
+  for (const x of variants) {
+    if (x.v.when || x.v.unless) {
+      const holds = (q: string) =>
+        compileQuery(root as Page, q, (r, dd) => candidates(r, dd, ctx.mode))
+          .count()
+          .then((n) => n > 0);
+      if (x.v.when && !(await holds(x.v.when))) continue;
+      if (x.v.unless && (await holds(x.v.unless))) continue;
+    }
+    const q = x.v.usual ? categoryQueryOf(builtinCategory(x.v.usual) ?? { roles: [] }) : x.v.query;
+    if (!q) continue;
+    const vq = x.v.keep ? `(${q}) AND (${x.v.keep})` : q;
+    const n = await loc
+      .first()
+      .and(compileQuery(root as Page, vq, (r, dd) => candidates(r, dd, ctx.mode)))
+      .count()
+      .catch(() => 0);
+    if (n > 0) {
+      hit = x;
+      break;
+    }
+  }
+  const name = hit ? variantName(hit.v, hit.i) : '(none)';
+  const way = hit?.v.verbs?.[a.verb]?.trim();
+  if (!way || /^(usual|do the usual)$/i.test(way)) {
+    if (hit)
+      recordEvent({
+        type: 'log',
+        level: 'info',
+        msg: `depending on: ${t.category} matched ${name}; ${a.verb} does the usual`,
+      });
+    return { done: false };
+  }
+  recordEvent({
+    type: 'log',
+    level: 'info',
+    msg: `depending on: ${t.category} matched ${name}; ${a.verb} runs "${way}"`,
+  });
+  ctx.prev = loc.first();
+  ownWay.add(a);
+  const run = /^run\s+(\S+)$/i.exec(way);
+  if (run) return { done: true, value: await runKeyed(run[1], ctx) };
+  // The value the step typed or chose is {{value}} in the sentence.
+  const v = a.value !== undefined ? String(resolve(a.value)) : '';
+  const sentence = way.replace(/\{\{\s*value\s*\}\}/g, v);
+  const plan = parseSentenceWithIt(sentence);
+  return { done: true, value: await step(sentence, () => runActions(plan.actions, ctx), { box: true }) };
+}
+
 async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   await pageForActor(a, ctx);
   await preResolve(a, ctx);
@@ -4316,6 +4391,12 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     throw new PbError('E_STATE', 'there is no browser to act in', {
       fix: "start with 'open a new Browser' or a navigate step, or use the page fixture ({ page })",
     });
+  // One definition block per type, its verbs branching by the variant that matched ("depending
+  // on", item 10, G116): the variant's own way for this verb, or the usual.
+  {
+    const own = await dependingOn(a, ctx);
+    if (own.done) return own.value;
+  }
   const { mode } = ctx;
   const page = ctx.page;
   const timeout = ctx.timeout;
@@ -5258,6 +5339,7 @@ export async function runSentence(
   sentence: string,
   opts: { mode?: StepMode; timeout?: number } = {},
 ): Promise<unknown> {
+  ensureProfile(currentSettings().profile);
   const plan = parseSentence(sentence);
   registerTestSession(undefined, page);
   const ctx: RunCtx = { page, mode: opts.mode ?? 'human', timeout: opts.timeout, caller: data.scope };
@@ -5287,6 +5369,8 @@ export async function pb(
   await loadActorFiles(process.cwd());
   await loadUsersFromData(process.cwd());
   await loadSelectorFiles(process.cwd());
+  // The profile in force (G116) before the sentence is read: its types are names the grammar knows.
+  ensureProfile(currentSettings().profile);
   // Apps as folders (2026-12-04): an app the sentence names is loaded, its values worked out.
   for (const n of appsNamedIn(sentence)) await prepareApp(n, info());
   // A named selector may be a small flow in the flows folder (2026-12-04): load them when one is named.
@@ -5672,6 +5756,7 @@ pb.test = async (sentence: string, opts: { page?: Page; timeout?: number } = {})
   await loadActorFiles(process.cwd());
   await loadUsersFromData(process.cwd());
   await loadSelectorFiles(process.cwd());
+  ensureProfile(currentSettings().profile);
   const plan = parseSentence(/^\s*(ensure|verify)\b/i.test(sentence) ? sentence : `ensure ${sentence}`);
   const ti = info();
   const ctx = await newCtx({ page: opts.page }, ti, plan.actions[0]);
