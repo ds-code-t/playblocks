@@ -99,7 +99,7 @@ How it is read:
 
 Nothing in today's syntax falls outside the unit. Five things need Dan before it is built:
 
-1. **A bare `with "x"`.** Today `the Button with "Sav"` means its name contains Sav. Under the new rule `with` is a relationship word. Should `with "x"` become `with content "x"`, or stay as a name test? The proposal: a quoted value right after `with` means content.
+1. **Settled (Dan, 16:52): content is always said.** A quoted value after `with` does not mean content on its own; the word must be there, written as Dan says it, the quote before the value word as before a type: `the Cell with the "Tea" content`. A bare `with "x"` (today: the name contains x) is no longer a content test; what it becomes is still open. Was: **A bare `with "x"`.** Today `the Button with "Sav"` means its name contains Sav. Under the new rule `with` is a relationship word. Should `with "x"` become `with content "x"`, or stay as a name test? The proposal: a quoted value right after `with` means content.
 2. **Colour words.** "The red Cell" is not syntax today; colour goes through `where "paint~..."`. Should colour words (red, green, a hex code) become a `look` test that each type and profile can define?
 3. **Markers.** Is `has an error "is required"` a relation (`with` an Error element) or its own value word? Error is already an element type (CS 25), so a relation fits.
 4. **Two quoted texts.** Today a second quoted text is an error. The unit allows several tests. Should `the "Tea" Cell starting with "T"` be allowed, with each test aimed at its own value word?
