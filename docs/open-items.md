@@ -22,6 +22,9 @@ Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so e
 
 ### Group 3. Desktop: launching apps and acting on them
 
+Held so far (Dan, 2026-12-07 16:11 to 16:14): D5 11 (the Mac probe and its two fixes), D5 20 (links that open part of Windows go through Explorer; the already-open and already-in-front cases are D5 27 and 31), D5 21 (plain `type` read back, retest on Casita), D5 22 (the DPI switch stays off until Casita's run with and without it decides).
+
+
 | # | Item |
 | --- | --- |
 | calls | D5 11 (Mac probe), D5 20 (URIs open through Explorer), D5 21 (plain `type` read back), D5 22 (DPI trial, off by default), D5 24 (not done: foreground failure, Notepad's tabs), D5 26 (disabled means wait, then fail), D5 27 (URIs and an app already open), D5 30 (foreground in three tiers), D5 31 (a Store app already in front), CS 59 (mouse paths on desktop apps), CS 62 (desktop steps wait for what they look for), CS 63 (wait up to 5 s for embedded web content). |
