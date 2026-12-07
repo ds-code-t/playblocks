@@ -66,7 +66,7 @@ export async function openLibrary(cwd: string, prefer: 'doltlite' | 'plain' = 'd
     if (isDoltFile(db)) {
       db.close();
       throw new PbError('E_STATE', 'the project library was made with DoltLite, which is not installed', {
-        fix: 'npm install @dolthub/doltlite',
+        possibleCause: 'npm install @dolthub/doltlite',
       });
     }
   }
@@ -285,7 +285,9 @@ export function launchDiff(
 /** Start a branch at a launch, so edits from a run have their own history. */
 export function branchFrom(lib: Library, launch: string, name: string): string {
   if (!lib.versioned)
-    throw new PbError('E_UNSUPPORTED', 'branches need DoltLite', { fix: 'npm install @dolthub/doltlite' });
+    throw new PbError('E_UNSUPPORTED', 'branches need DoltLite', {
+      possibleCause: 'npm install @dolthub/doltlite',
+    });
   const l = launchRow(lib, launch);
   lib.db.prepare('SELECT dolt_branch(?, ?) AS b').get(name, l.commit_hash);
   return name;

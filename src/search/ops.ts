@@ -90,7 +90,7 @@ function fieldFilter(q: string): (e: import('../records/index.ts').Entry) => boo
   const parts = [...q.matchAll(/(\w+)\s*(=|~)\s*("[^"]*"|'[^']*'|\S+)/g)];
   if (!parts.length)
     throw new PbError('E_INPUT', `"${q}" has no fields`, {
-      fix: 'k=error lvl=warn src=net st=3 ms>500 text~"declined"',
+      possibleCause: 'k=error lvl=warn src=net st=3 ms>500 text~"declined"',
     });
   return (e) =>
     parts.every(([, k, op, raw]) => {
@@ -140,7 +140,8 @@ export const exactOp = defineOp({
         const t = builtinIcon(tm[1]) ?? (existsSync(tm[1]) ? pictureImage(tm[1]) : undefined);
         if (!t)
           throw new PbError('E_NOT_FOUND', `no template "${tm[1]}"`, {
-            fix: 'template:red-cross, template:warning-triangle, template:broken-image, or a PNG file',
+            possibleCause:
+              'template:red-cross, template:warning-triangle, template:broken-image, or a PNG file',
           });
         const hit = findInImage(p, t, [box]);
         return reply(
@@ -165,7 +166,7 @@ export const exactOp = defineOp({
         );
       }
       throw new PbError('E_INPUT', `"${i.q}" is not a picture query`, {
-        fix: 'template:<name or file>, or change:img:<id>',
+        possibleCause: 'template:<name or file>, or change:img:<id>',
       });
     }
     const keep = fieldFilter(i.q);

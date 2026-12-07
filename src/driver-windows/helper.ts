@@ -115,7 +115,7 @@ export class HelperBackend implements UiaBackend {
           'E_IO',
           `the ${this.spec.name} helper exited${err.trim() ? `: ${err.trim().split('\n').at(-1)}` : ''}`,
           {
-            fix: this.spec.missing,
+            possibleCause: this.spec.missing,
           },
         ),
         proc,

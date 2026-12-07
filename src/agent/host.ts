@@ -52,7 +52,7 @@ export function pageRefusal(op: string): Envelope {
     err: {
       code: 'E_TIER',
       msg: `this page may not call "${op}"`,
-      fix: 'publish the page with --ops naming the ops it needs',
+      cause: 'publish the page with --ops naming the ops it needs',
       retry: false,
     },
   };

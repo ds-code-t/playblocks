@@ -250,7 +250,9 @@ export function registerCategory(name: string, cat: Omit<Category, 'roles'> & { 
     throw new PbError(
       'E_INPUT',
       `category "${name}": extends, also and only are gone (CS 36); a type built on another places the built-in reference`,
-      { fix: `${MIGRATE_FIX}; here: ${JSON.stringify(migrateCategory({ ...cat, roles: cat.roles ?? [] }))}` },
+      {
+        possibleCause: `${MIGRATE_FIX}; here: ${JSON.stringify(migrateCategory({ ...cat, roles: cat.roles ?? [] }))}`,
+      },
     );
   if (cat.query && ((cat.roles?.length ?? 0) > 0 || cat.css))
     throw new PbError('E_INPUT', `category "${name}" sets both query and roles/css; set one or the other`);
@@ -422,7 +424,7 @@ export function setProfileTypes(types: { name: string; def: Partial<Category>; f
         'E_INPUT',
         `profile type "${t.name}" (${t.from}): extends, also and only are gone (CS 36); a type built on another places the built-in reference`,
         {
-          fix: `${MIGRATE_FIX}; here: ${JSON.stringify(migrateCategory({ ...def, roles: def.roles ?? [] }))}`,
+          possibleCause: `${MIGRATE_FIX}; here: ${JSON.stringify(migrateCategory({ ...def, roles: def.roles ?? [] }))}`,
         },
       );
     profileTypes.set(key(t.name), { ...def, roles: def.roles ?? [], pack: def.pack ?? t.from });

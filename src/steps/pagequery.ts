@@ -136,7 +136,8 @@ export function pageOperand(src: string, human = true): PageOperand {
       'E_INPUT',
       `inside NOT or a colour query, describe elements without ordinals or context: ${s}`,
       {
-        fix: 'move the ordinal or context outside, for example: the "Orders" Table >> role=link AND NOT text=Draft',
+        possibleCause:
+          'move the ordinal or context outside, for example: the "Orders" Table >> role=link AND NOT text=Draft',
       },
     );
   const cat = d.category ? getCategory(d.category) : undefined;
@@ -579,7 +580,7 @@ export function compileQuery(root: Root, q: string | Node, describeEl: DescribeF
           'E_INPUT',
           `"${c.rel}" is not supported inside a query; use it in a step sentence`,
           {
-            fix: 'use >> for "inside", or put the relation in the sentence',
+            possibleCause: 'use >> for "inside", or put the relation in the sentence',
           },
         );
       base = descLoc(c.target, base).first();
@@ -674,7 +675,7 @@ export async function locatePicture(
   const r = select(snapshotBackend(snap, { mode, screenshot: shot, cwd: process.cwd(), shotTransform }), q);
   if (!r.nodes.length)
     throw new PbError('E_NOT_FOUND', `nothing matches ${q}`, {
-      fix: r.stages
+      possibleCause: r.stages
         .flatMap((s) => s.scores ?? [])
         .slice(0, 3)
         .map((s) => `${s.node} scored ${s.score}`)

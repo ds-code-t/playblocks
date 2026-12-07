@@ -358,10 +358,10 @@ export function replay(snap: Snapshot, id: Identity): ReplayResult {
       };
     if (best && best.s >= SCORE_MIN)
       throw new PbError('E_STALE_REF', `element ${id.ref} could be either of two elements now`, {
-        fix: `take a new snapshot and describe the element again (${best.n.ref} and ${next.n.ref} score alike)`,
+        possibleCause: `take a new snapshot and describe the element again (${best.n.ref} and ${next.n.ref} score alike)`,
       });
   }
   throw new PbError('E_STALE_REF', `element ${id.ref} is no longer on the page`, {
-    fix: 'take a new snapshot and describe the element again',
+    possibleCause: 'take a new snapshot and describe the element again',
   });
 }

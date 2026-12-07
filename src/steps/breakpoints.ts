@@ -105,5 +105,7 @@ export async function maybePause(
   rmSync(pausedFile(cwd), { force: true });
   if (action === 'step') stepping = true;
   if (action === 'stop')
-    throw new PbError('E_STATE', `stopped at a breakpoint: ${sentence}`, { fix: 'run again to go on' });
+    throw new PbError('E_STATE', `stopped at a breakpoint: ${sentence}`, {
+      possibleCause: 'run again to go on',
+    });
 }

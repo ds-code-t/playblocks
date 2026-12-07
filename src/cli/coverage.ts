@@ -258,7 +258,7 @@ export const coverageOp = defineOp({
       const gaps = strictGaps(rows);
       if (gaps.length)
         throw new PbError('E_ASSERT', `${gaps.length} features short of full coverage`, {
-          fix: 'add a test in the demo project and one through the Workbench for each',
+          possibleCause: 'add a test in the demo project and one through the Workbench for each',
           candidates: gaps.map((g) => `${g.kind} ${g.name}: no ${g.missing.join(' and no ')} test`),
         });
       return [];

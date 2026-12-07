@@ -375,11 +375,13 @@ export const act = defineOp({
   async run(i: { action: ActionName; target: string; session?: string } & Omit<Action, 'name'>, ctx) {
     if (ctx.mode === 'human' && !HUMAN_ACTIONS.has(i.action)) {
       throw new PbError('E_TIER', `"${i.action}" is not a human action`, {
-        fix: i.action === 'fill' ? 'use type' : undefined,
+        possibleCause: i.action === 'fill' ? 'use type' : undefined,
       });
     }
     if ((i.action === 'type' || i.action === 'fill' || i.action === 'paste') && i.text === undefined)
-      throw new PbError('E_INPUT', `${i.action} needs the text to enter`, { fix: 'add --text "..."' });
+      throw new PbError('E_INPUT', `${i.action} needs the text to enter`, {
+        possibleCause: 'add --text "..."',
+      });
     const m = sessionsOf(ctx);
     const s = m.get(i.session);
     const action: Action = {
@@ -473,7 +475,7 @@ export const screenshot = defineOp({
       );
       if (!part.width || !part.height)
         throw new PbError('E_STATE', `${i.of} is not on screen`, {
-          fix: 'reveal it first: playblocks reveal <ref>',
+          possibleCause: 'reveal it first: playblocks reveal <ref>',
         });
       buf = encodePng(part);
     }
@@ -502,7 +504,8 @@ export const evalOp = defineOp({
     // Scripts in the page are what a page can notice: not when agents are kept quiet.
     if (diagnosisMay('agent') === 'quiet')
       throw new PbError('E_STATE', 'eval runs a script in the page, and agents are kept quiet here', {
-        fix: 'intrusiveness.agents is quiet (or intrusiveness.never is on): read the page with snapshot or evidence',
+        possibleCause:
+          'intrusiveness.agents is quiet (or intrusiveness.never is on): read the page with snapshot or evidence',
       });
     // An expression, or a function to call: "document.title", "() => 5", "(() => 5)()" (an IIFE is
     // an expression whose value is not a function, so it is not called again).
@@ -530,7 +533,7 @@ export const cdp = defineOp({
     // end the whole host (B1 in the Windows HCR run).
     if (i.params === null || typeof i.params !== 'object' || Array.isArray(i.params))
       throw new PbError('E_INPUT', 'params must be a JSON object', {
-        fix: `in PowerShell 5.1 escape inner quotes: --params '{"text":"hi"}'`,
+        possibleCause: `in PowerShell 5.1 escape inner quotes: --params '{"text":"hi"}'`,
       });
     const client = await s.context.newCDPSession(s.page);
     try {
@@ -708,7 +711,7 @@ function watchOf(ctx: Parameters<typeof sessionsOf>[0], id?: string) {
   const s = sessionsOf(ctx).get(id);
   if (!s.watch)
     throw new PbError('E_UNSUPPORTED', `session ${s.id} has no event stream`, {
-      fix: 'start a browser session',
+      possibleCause: 'start a browser session',
     });
   return s.watch;
 }

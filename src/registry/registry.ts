@@ -112,7 +112,7 @@ export class Registry {
         (n) => n.startsWith(name) || n.includes(name.split('.').pop()!),
       );
       throw new PbError('E_UNKNOWN_OP', `unknown operation "${name}"`, {
-        fix: 'list operations with: playblocks ops',
+        possibleCause: 'list operations with: playblocks ops',
         candidates: near.slice(0, 8),
       });
     }
@@ -191,7 +191,7 @@ export function applyWhere(items: unknown[], where: string): unknown[] {
       const m = /^([\w.]+)\s*(!=|=|~)\s*(.*)$/.exec(c);
       if (!m)
         throw new PbError('E_INPUT', `bad where clause "${c}"`, {
-          fix: 'use key=value, key!=value or key~text',
+          possibleCause: 'use key=value, key!=value or key~text',
         });
       return { key: m[1], op: m[2], val: m[3] };
     });
@@ -242,7 +242,8 @@ export async function invoke(
     const op = reg.get(name);
     if (!allows(s, op)) {
       throw new PbError('E_TIER', `"${name}" is not available on surface ${s.name}`, {
-        fix: s.mode === 'human' ? 'this op needs full access' : `available on: ${op.tags.on.join(', ')}`,
+        possibleCause:
+          s.mode === 'human' ? 'this op needs full access' : `available on: ${op.tags.on.join(', ')}`,
       });
     }
     if (s.mode === 'human' && opts.mode === 'full') {
@@ -252,7 +253,7 @@ export async function invoke(
     if (mode === 'human' && !isHumanOp(op)) throw new PbError('E_TIER', `"${name}" has no human mode`);
     if (opts.actor === 'person' && s.mode !== 'human')
       throw new PbError('E_TIER', 'acting as the person needs a human-mode surface', {
-        fix: 'use the human surface: --surface cli-human (or the MCP server with --person)',
+        possibleCause: 'use the human surface: --surface cli-human (or the MCP server with --person)',
       });
     const ctx: OpContext = {
       actor: opts.actor ?? 'agent',

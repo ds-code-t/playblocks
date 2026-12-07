@@ -251,7 +251,7 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
   mkdirSync(dir, { recursive: true });
   if (!o.allow?.length)
     throw new PbError('E_CONFIG', 'the machine server needs an allowlist of addresses or subnets', {
-      fix: 'playblocks machine serve --allow 10.20.0.0/16 (127.0.0.1 for this machine only)',
+      possibleCause: 'playblocks machine serve --allow 10.20.0.0/16 (127.0.0.1 for this machine only)',
     });
   for (const a of o.allow) checkAllowEntry(a);
   if (o.github === false && !o.allow.every((a) => isLoopback(a.split('/')[0])))
@@ -259,7 +259,7 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
       'E_CONFIG',
       'the GitHub check can be left out only when the server accepts this machine alone',
       {
-        fix: 'give --org (and --team), or allow only 127.0.0.1',
+        possibleCause: 'give --org (and --team), or allow only 127.0.0.1',
       },
     );
   const { cert, key } = certificate(o, dir, name);
@@ -450,8 +450,8 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
       });
       req.on('error', fail);
     });
-  const fail = (res: ServerResponse, status: number, code: string, msg: string, fix?: string) =>
-    send(res, status, { ok: false, err: { code, msg, ...(fix ? { fix } : {}) } });
+  const fail = (res: ServerResponse, status: number, code: string, msg: string, cause?: string) =>
+    send(res, status, { ok: false, err: { code, msg, ...(cause ? { cause } : {}) } });
 
   const sessionOf = (req: IncomingMessage): Session | undefined => {
     const id = req.headers['x-pb-session'];
@@ -487,7 +487,7 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
         const t = (a.target ?? {}) as WindowTarget;
         if (!appAllowed(t.app, o.apps))
           throw new PbError('E_DENIED', `${name} does not allow opening "${t.app}"`, {
-            fix: `the machine's allowed programs: ${(o.apps ?? []).join(', ')}`,
+            possibleCause: `the machine's allowed programs: ${(o.apps ?? []).join(', ')}`,
           });
         const env: Record<string, string> = {};
         for (const [k, v] of Object.entries((a.env ?? {}) as Record<string, string>))
@@ -624,7 +624,7 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
         const share = o.screenShare;
         if (!share)
           throw new PbError('E_DENIED', 'screen sharing is off on this machine', {
-            fix: "its owner turns it on in the machine's own configuration (screenShare)",
+            possibleCause: "its owner turns it on in the machine's own configuration (screenShare)",
           });
         if (share.logins && !share.logins.includes(s.login))
           throw new PbError('E_DENIED', `${s.login} may not watch this machine's screen`);
@@ -645,7 +645,9 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
           shares.delete(s.id);
           log({ type: 'screen.share.end', session: s.id, login: s.login, why: 'time limit' });
           (o.onShare ?? (() => undefined))(s.login, false);
-          throw new PbError('E_STATE', 'the screen share reached its time limit', { fix: 'start it again' });
+          throw new PbError('E_STATE', 'the screen share reached its time limit', {
+            possibleCause: 'start it again',
+          });
         }
         sh.frames++;
         const { hostFacts } = await import('./facts.ts');
@@ -804,7 +806,7 @@ export async function startMachineServer(o: MachineServerOptions): Promise<Runni
             err.code === 'E_DENIED' ? 403 : 500,
             err.code ?? 'E_INTERNAL',
             err.message,
-            err.fix,
+            err.possibleCause,
           );
         }
       }

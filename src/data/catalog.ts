@@ -160,7 +160,7 @@ function checkClash(e: Entry, root: string): void {
       'E_INPUT',
       `two files claim the key "${e.key}": ${posix(relative(root, e.file))} and ${posix(relative(root, e.clash))}`,
       {
-        fix: 'rename one file, or give one a different key: line',
+        possibleCause: 'rename one file, or give one a different key: line',
       },
     );
 }

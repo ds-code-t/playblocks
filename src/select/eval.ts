@@ -88,7 +88,7 @@ function selectorBody(name: string): string | undefined {
   const q = s();
   if (typeof q !== 'string' || !q.trim())
     throw new PbError('E_INPUT', `the selector flow "${name}" gave no query`, {
-      fix: "return a query such as 'role=button'",
+      possibleCause: "return a query such as 'role=button'",
     });
   return q;
 }
@@ -273,7 +273,7 @@ export function selectOne<N>(backend: Backend<N>, q: string, opts: SelectOptions
   if (r.nodes.length === 1) return r.nodes[0];
   if (!r.nodes.length) throw new PbError('E_NOT_FOUND', `nothing matches ${q}`);
   throw new PbError('E_AMBIGUOUS', `${r.nodes.length} elements match ${q}`, {
-    fix: 'narrow it with AND, an ordinal, or >>',
+    possibleCause: 'narrow it with AND, an ordinal, or >>',
     candidates: r.nodes.slice(0, 8).map((n) => backend.label(n)),
   });
 }

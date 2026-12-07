@@ -60,7 +60,7 @@ test('human mode hides under-the-hood nodes; full mode sees them', () => {
   assert.equal(query(shop, 'text=Internal note', { mode: 'full' }).length, 1);
   assert.throws(
     () => queryOne(shop, 'text=Internal note'),
-    (e: { fix: string }) => /not visible or reachable/.test(e.fix),
+    (e: { possibleCause: string }) => /not visible or reachable/.test(e.possibleCause),
   );
   assert.equal(query(shop, 'css=input[type=hidden]').length, 0);
   assert.equal(query(shop, 'css=input[type=hidden]', { mode: 'full' }).length, 1);

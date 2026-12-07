@@ -51,7 +51,7 @@ test('a hidden match says why it is hidden', () => {
   const snap = new Snapshot(page);
   assert.throws(
     () => queryOne(snap, 'the "Faint" Button'),
-    (e: { fix?: string }) => /not visible or reachable.*transparent/.test(e.fix ?? ''),
+    (e: { possibleCause?: string }) => /not visible or reachable.*transparent/.test(e.possibleCause ?? ''),
   );
 });
 

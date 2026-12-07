@@ -63,7 +63,8 @@ export function keyOf(word: string): string {
   if (/^f([1-9]|1\d|2[0-4])$/i.test(word)) return word.toUpperCase();
   if (/^(Digit\d|Key[A-Z]|Numpad\w+)$/.test(word)) return word;
   throw new PbError('E_INPUT', `unknown key "${word}"`, {
-    fix: 'a single character, or a key name: Enter, Tab, Escape, Backspace, Delete, Space, ArrowDown, Home, End, PageUp, F5, Control, Shift, Alt, Meta',
+    possibleCause:
+      'a single character, or a key name: Enter, Tab, Escape, Backspace, Delete, Space, ArrowDown, Home, End, PageUp, F5, Control, Shift, Alt, Meta',
     candidates: KEY_NAMES,
   });
 }
@@ -78,7 +79,8 @@ export function parseKeys(expr: string): KeyOp[] {
     for (;;) {
       while (i < src.length && /\s/.test(src[i])) i++;
       if (i >= src.length) {
-        if (close) throw new PbError('E_INPUT', `"${expr}": a "[" is not closed`, { fix: 'Control[A B]' });
+        if (close)
+          throw new PbError('E_INPUT', `"${expr}": a "[" is not closed`, { possibleCause: 'Control[A B]' });
         return out;
       }
       if (src[i] === ']') {
@@ -90,7 +92,9 @@ export function parseKeys(expr: string): KeyOp[] {
       let chord = '';
       while (i < src.length && !/[\s[\]]/.test(src[i])) chord += src[i++];
       if (!chord)
-        throw new PbError('E_INPUT', `"${expr}": a "[" needs a key before it`, { fix: 'Shift[A B]' });
+        throw new PbError('E_INPUT', `"${expr}": a "[" needs a key before it`, {
+          possibleCause: 'Shift[A B]',
+        });
       const keys =
         chord === '+'
           ? ['+']

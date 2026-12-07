@@ -94,7 +94,9 @@ export function makeFlow(
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `${slug(name)}.ts`);
   if (existsSync(file))
-    throw new PbError('E_INPUT', `${relative(cwd, file)} already exists`, { fix: 'pick another name' });
+    throw new PbError('E_INPUT', `${relative(cwd, file)} already exists`, {
+      possibleCause: 'pick another name',
+    });
   const names = inputs.map((i) => i.name);
   const body = withInputs(sentences, inputs)
     .map((s) => `    await pb(${q(s)});`)
@@ -130,7 +132,9 @@ export function makeTest(
   const dir = existsSync(join(cwd, 'tests')) ? join(cwd, 'tests') : cwd;
   const file = join(dir, `${slug(name)}.spec.ts`);
   if (existsSync(file))
-    throw new PbError('E_INPUT', `${relative(cwd, file)} already exists`, { fix: 'pick another name' });
+    throw new PbError('E_INPUT', `${relative(cwd, file)} already exists`, {
+      possibleCause: 'pick another name',
+    });
   const steps = withInputs(sentences, inputs);
   const lines = [`// Made from steps in the Workbench (${new Date().toISOString().slice(0, 10)}).`];
   if (inputs.length) {
@@ -206,7 +210,9 @@ export function makeCall(cwd: string, name: string, req: SeenRequest): { file: s
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `${slug(name)}.call.json`);
   if (existsSync(file))
-    throw new PbError('E_INPUT', `${relative(cwd, file)} already exists`, { fix: 'pick another name' });
+    throw new PbError('E_INPUT', `${relative(cwd, file)} already exists`, {
+      possibleCause: 'pick another name',
+    });
   writeFileSync(file, `${JSON.stringify(def, null, 2)}\n`);
   return { file: relative(cwd, file).replaceAll('\\', '/'), call: `call the "${slug(name)}" Service` };
 }

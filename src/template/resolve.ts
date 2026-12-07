@@ -235,7 +235,7 @@ registerSource('suite', (key, o) => {
   const file = process.env.PLAYBLOCKS_SUITE_MAP;
   if (!file || !existsSync(file))
     throw new PbError('E_STATE', `{{suite: ${key}}} is only for tests run by an ordered suite`, {
-      fix: 'run the test through its suite (suite.run <name>), with run: in the suite file',
+      possibleCause: 'run the test through its suite (suite.run <name>), with run: in the suite file',
     });
   // A path into the map, or an expression over it ({{suite: (failed > 2)}}).
   return resolve(`{{(__m.${key.trim()})}}`, {
@@ -452,7 +452,8 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = fals
   }
   if (want.length === 1 && want[0] === 'run')
     throw new PbError('E_TEMPLATE', `nothing has saved "${head}" to the run yet`, {
-      fix: "tests in other workers run in no fixed order: make the step that saves it reusable (pb(sentence, { name, reuse: 'run' }))",
+      possibleCause:
+        "tests in other workers run in no fixed order: make the step that saves it reusable (pb(sentence, { name, reuse: 'run' }))",
     });
   return MISSING;
 }
@@ -594,7 +595,7 @@ const asList = (v: unknown): unknown[] => (Array.isArray(v) ? [...v] : v === und
     required: (x, what) => {
       if (x === undefined || x === null)
         throw new PbError('E_TEMPLATE', `nothing found for ${what ? `"${what}"` : 'a required value'}`, {
-          fix: 'save the value first, or give it a default with $default',
+          possibleCause: 'save the value first, or give it a default with $default',
         });
       return x;
     },
@@ -655,7 +656,7 @@ function evaluate(e: Expr, o: ResolveOptions, src: string): Val {
         'E_TEMPLATE',
         `in {{${src}}}: functions start with $ and are written as an expression`,
         {
-          fix: `write {{$${e.name}(...)}}`,
+          possibleCause: `write {{$${e.name}(...)}}`,
         },
       );
     case 'ref': {
@@ -905,7 +906,7 @@ function resolveRef(raw: string, o: ResolveOptions): Resolved {
       'E_TEMPLATE',
       `reference loop: ${[...resolving.slice(resolving.indexOf(raw)), raw].join(' -> ')}`,
       {
-        fix: 'one of these data values refers back to itself',
+        possibleCause: 'one of these data values refers back to itself',
       },
     );
   resolving.push(raw);

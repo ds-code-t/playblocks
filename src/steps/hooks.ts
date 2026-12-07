@@ -73,7 +73,7 @@ export function hookKind(item: HookItem): HookKind {
   if (!k)
     throw new PbError('E_INPUT', `no built-in hook item "${item.do}"`, {
       candidates: Object.keys(HOOK_CATALOG),
-      fix: 'use do: <a built-in item>, or step: "<a sentence>"',
+      possibleCause: 'use do: <a built-in item>, or step: "<a sentence>"',
     });
   return k;
 }

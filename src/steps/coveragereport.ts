@@ -171,7 +171,7 @@ export function makeCoverageReport(
     : profileNames(cwd).filter((n) => existsSync(join(cwd, PROFILES_DIR, n, 'catalog-map.yaml')));
   if (!names.length)
     throw new PbError('E_NOT_FOUND', 'no catalog map to report on', {
-      fix: 'map the catalog onto the app first: playblocks profile map <App> <snapshots...>',
+      possibleCause: 'map the catalog onto the app first: playblocks profile map <App> <snapshots...>',
     });
   const denyFile = join(cwd, 'coverage-deny.txt');
   const deny = [
@@ -203,7 +203,7 @@ export function makeCoverageReport(
     const mapFile = join(cwd, PROFILES_DIR, name, 'catalog-map.yaml');
     if (!existsSync(mapFile))
       throw new PbError('E_NOT_FOUND', `profile "${name}" has no catalog map`, {
-        fix: `playblocks profile map ${name} <snapshots...>`,
+        possibleCause: `playblocks profile map ${name} <snapshots...>`,
       });
     const map = YAML.parse(readFileSync(mapFile, 'utf8')) as CatalogMap & { snapshots?: string[] };
     for (const f of map.snapshots ?? []) {

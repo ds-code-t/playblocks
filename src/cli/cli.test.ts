@@ -229,5 +229,5 @@ test('the command without @playwright/test prints E_CONFIG with the install line
   const env = JSON.parse(r.stdout.trim().split('\n').at(-1)!);
   assert.equal(env.ok, false);
   assert.equal(env.err.code, 'E_CONFIG');
-  assert.equal(env.err.fix, 'install it in this project: npm i -D @playwright/test');
+  assert.equal(env.err.cause, 'install it in this project: npm i -D @playwright/test');
 });

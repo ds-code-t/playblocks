@@ -61,7 +61,7 @@ export function bytesOf(size: number | string | undefined): number {
   const m = /^(\d+(?:\.\d+)?)\s*(KB|MB|GB|B)?$/i.exec(size.trim());
   if (!m)
     throw new PbError('E_CONFIG', `"${size}" is not a size`, {
-      fix: 'write 500MB, 2GB or a number of bytes',
+      possibleCause: 'write 500MB, 2GB or a number of bytes',
     });
   return Number(m[1]) * ({ b: 1, kb: 1e3, mb: 1e6, gb: 1e9 }[(m[2] ?? 'b').toLowerCase() as 'b'] ?? 1);
 }

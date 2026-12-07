@@ -41,8 +41,8 @@ test('Playwright exiting without a report says why, with a fix for a missing pac
   ].join('\n');
   const e = noReport(1, out);
   assert.match(e.message, /Cannot find module '@playwright\/test'/);
-  assert.equal(e.fix, 'install it in this project: npm i -D @playwright/test');
-  assert.match(noReport(2, 'Error: boom\nmore').fix ?? '', /npx playwright test/);
+  assert.equal(e.possibleCause, 'install it in this project: npm i -D @playwright/test');
+  assert.match(noReport(2, 'Error: boom\nmore').possibleCause ?? '', /npx playwright test/);
 });
 
 test('a report whose tests could not load is a configuration error, not "0 failed, 0 passed" (R9-9)', async () => {
@@ -63,17 +63,17 @@ test('a report whose tests could not load is a configuration error, not "0 faile
   );
   assert.equal(missing?.code, 'E_CONFIG');
   assert.match(missing!.message, /could not load the tests: Error: Cannot find package '@playwright\/test'/);
-  assert.equal(missing!.fix, 'install it in this project: npm i -D @playwright/test');
+  assert.equal(missing!.possibleCause, 'install it in this project: npm i -D @playwright/test');
   // Another package: its own install line.
   const other = loadError({ ...noTests, errors: [{ message: "Error: Cannot find module 'left-pad'" }] }, 1);
-  assert.equal(other!.fix, 'install it in this project: npm i -D left-pad');
+  assert.equal(other!.possibleCause, 'install it in this project: npm i -D left-pad');
   // A syntax error in a spec: the message, and how to see more.
   const syntax = loadError(
     { ...noTests, errors: [{ message: 'SyntaxError: Unexpected token (3:4)' }, { message: 'Error: two' }] },
     1,
   );
   assert.match(syntax!.message, /SyntaxError: Unexpected token \(3:4\) \(and 1 more\)/);
-  assert.match(syntax!.fix ?? '', /npx playwright test/);
+  assert.match(syntax!.possibleCause ?? '', /npx playwright test/);
   // Nothing ran, nothing said: still not a pass.
   const none = loadError(noTests, 1);
   assert.equal(none?.code, 'E_CONFIG');
@@ -95,7 +95,7 @@ test('a missing @playwright/test at CLI start is E_CONFIG with the install line 
   );
   const info = toErrorInfo(e);
   assert.equal(info.code, 'E_CONFIG');
-  assert.equal(info.fix, 'install it in this project: npm i -D @playwright/test');
+  assert.equal(info.cause, 'install it in this project: npm i -D @playwright/test');
   const sub = Object.assign(new Error("Cannot find module 'playwright-core/lib/server'"), {
     code: 'MODULE_NOT_FOUND',
   });
@@ -185,11 +185,11 @@ test('runTiming splits a run into start, first test, setup, tests and after (rou
   assert.deepEqual(runTiming({}, 0, 42), { totalMs: 42 });
 });
 
-test("a failure's Fix: line stays in the CLI's text, as Did you mean does (Casita retest, round 3)", () => {
+test("a failure's Possible cause: line stays in the CLI's text, as Did you mean does (CS 60; Casita retest, round 3)", () => {
   const message =
-    'PbError: the element is not shown yet: a person would first click the "Two" Tab\nFix: say it in the test ("click the "Two" Tab"), or let steps do it: settings({ reveal: { select: true } })';
+    'PbError: the element is not shown yet: a person would first click the "Two" Tab\nPossible cause: the test does not click the "Two" Tab first, and the setting reveal keeps steps from doing it on their own (reveal: { select: true } would allow it)';
   assert.match(
     failureText({ message }, 'failed'),
-    /Fix: say it in the test .*settings\(\{ reveal: \{ select: true \} \}\)/,
+    /Possible cause: the test does not click the "Two" Tab first.*reveal: \{ select: true \} would allow it/,
   );
 });

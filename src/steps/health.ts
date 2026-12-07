@@ -217,7 +217,7 @@ export async function runHealth(
       new PbError(
         'E_STATE',
         `health check${stop.length > 1 ? 's' : ''} failed: ${stop.map((r) => `${r.name}: ${r.says}`).join('; ')}`,
-        { fix: 'fix what the check names, or set onFail: warn on it to let the run go on' },
+        { possibleCause: 'fix what the check names, or set onFail: warn on it to let the run go on' },
       ),
       { results: out },
     );

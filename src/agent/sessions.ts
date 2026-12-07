@@ -204,7 +204,7 @@ export class SessionManager {
     const s = key ? this.sessions.get(key) : undefined;
     if (!s) {
       throw new PbError('E_STATE', id ? `no session "${id}"` : 'no session is running', {
-        fix: 'start one with: playblocks session start',
+        possibleCause: 'start one with: playblocks session start',
         candidates: [...this.sessions.keys()],
       });
     }

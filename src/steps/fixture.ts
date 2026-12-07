@@ -289,7 +289,7 @@ export function eachRow<R extends Record<string, unknown>>(
       'E_INPUT',
       `no rows to run: ${typeof rows === 'string' ? `nothing in the data tree at "${rows}"` : 'not a list'}`,
       {
-        fix: 'a list of records, a table, or a data key that holds one',
+        possibleCause: 'a list of records, a table, or a data key that holds one',
       },
     );
   const seen = new Map<string, number>();

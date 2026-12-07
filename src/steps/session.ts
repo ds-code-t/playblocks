@@ -305,7 +305,7 @@ export async function openBrowser(
   const browser = st.browser ?? st.browsers[0]?.context.browser() ?? undefined;
   if (!browser)
     throw new PbError('E_STATE', 'cannot open a browser here', {
-      fix: "use PlayBlocks' test (import { test } from 'playblocks') so the browser is known",
+      possibleCause: "use PlayBlocks' test (import { test } from 'playblocks') so the browser is known",
     });
   // The current user's browser settings are information the new browser starts with.
   // A browser names the proxy entry it uses (a "Proxy" property), else the map's default.
@@ -346,7 +346,8 @@ export interface BrowserPick {
 export async function switchBrowser(info: TestInfo | undefined, pick: BrowserPick): Promise<Session> {
   const st = stateOf(info);
   const all = st.browsers;
-  if (!all.length) throw new PbError('E_STATE', 'no browser is open', { fix: 'open a new Browser' });
+  if (!all.length)
+    throw new PbError('E_STATE', 'no browser is open', { possibleCause: 'open a new Browser' });
   let s: Session | undefined;
   if (pick.key !== undefined) s = all.find((b) => b.key === pick.key);
   else if (pick.index !== undefined) s = all[pick.index - 1];
@@ -370,7 +371,9 @@ export async function switchBrowser(info: TestInfo | undefined, pick: BrowserPic
     const names = await Promise.all(
       all.map(async (b, i) => `${i + 1}: ${b.name ?? (await b.current.title().catch(() => '')) ?? b.key}`),
     );
-    throw new PbError('E_NOT_FOUND', 'no such Browser', { fix: `open browsers: ${names.join('; ')}` });
+    throw new PbError('E_NOT_FOUND', 'no such Browser', {
+      possibleCause: `open browsers: ${names.join('; ')}`,
+    });
   }
   focus(st, s);
   await s.current.bringToFront().catch(() => {});
@@ -384,7 +387,7 @@ export async function closeBrowser(info: TestInfo | undefined): Promise<Session 
   if (!s) throw new PbError('E_STATE', 'no browser is open');
   if (s.key === 'main')
     throw new PbError('E_INPUT', "the test's own browser is closed by Playwright", {
-      fix: 'close its tabs instead',
+      possibleCause: 'close its tabs instead',
     });
   await s.context.close().catch(() => {});
   st.browsers = st.browsers.filter((b) => b !== s);
@@ -502,7 +505,8 @@ export async function loadSelectorFiles(root: string): Promise<void> {
     if (v.overrides !== undefined) {
       if (!Array.isArray(v.overrides))
         throw new PbError('E_INPUT', `${e.file}: overrides must be a list`, {
-          fix: 'overrides:\n  - find: \'css=[automationid="105"]\'\n    role: button\n    name: Save',
+          possibleCause:
+            'overrides:\n  - find: \'css=[automationid="105"]\'\n    role: button\n    name: Save',
         });
       for (const o of v.overrides as Record<string, unknown>[]) {
         if (!o || (typeof o.find !== 'string' && !Array.isArray(o.at)))
@@ -539,7 +543,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
         throw new PbError(
           'E_INPUT',
           `${e.file}: category "${name}" uses extends, also or only, which are gone (CS 36): a type built on another places the built-in reference`,
-          { fix: `${name}: ${JSON.stringify(migrateCategory({ roles: [], ...(def as object) }))}` },
+          { possibleCause: `${name}: ${JSON.stringify(migrateCategory({ roles: [], ...(def as object) }))}` },
         );
       }
       if (typeof def?.query !== 'string' && !Array.isArray(def?.variants) && typeof def?.css !== 'string')
@@ -547,7 +551,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
           'E_INPUT',
           `${e.file}: category "${name}" needs a query, a css selector or variants`,
           {
-            fix: `${name}: css=.card   or   ${name}: { query: css=.card, where: anywhere }   or   ${name}: { variants: [{ usual: Checkbox }, { query: role=switch }] }`,
+            possibleCause: `${name}: css=.card   or   ${name}: { query: css=.card, where: anywhere }   or   ${name}: { variants: [{ usual: Checkbox }, { query: role=switch }] }`,
           },
         );
       if (def.where !== undefined && def.where !== 'here' && def.where !== 'anywhere')

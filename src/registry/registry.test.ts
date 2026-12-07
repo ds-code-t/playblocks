@@ -41,7 +41,7 @@ const fail = defineOp({
   summary: 'fails',
   tags: { input: ['control'], view: ['full'], on: ['cli'], effect: 'read' },
   run: () => {
-    throw new PbError('E_NOT_FOUND', 'nothing', { fix: 'try again', candidates: ['a'] });
+    throw new PbError('E_NOT_FOUND', 'nothing', { possibleCause: 'try again', candidates: ['a'] });
   },
 });
 
@@ -88,7 +88,7 @@ test('envelope shape for success and error', async () => {
     code: 'E_NOT_FOUND',
     msg: 'nothing',
     retry: false,
-    fix: 'try again',
+    cause: 'try again',
     candidates: ['a'],
   });
   const unknown = await invoke(reg, 'page.clik');

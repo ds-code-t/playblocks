@@ -230,7 +230,10 @@ export const runOp = defineOp({
       services: ctx.services,
     });
     if (!env.ok)
-      throw new PbError(env.err!.code, env.err!.msg, { fix: env.err!.fix, candidates: env.err!.candidates });
+      throw new PbError(env.err!.code, env.err!.msg, {
+        possibleCause: env.err!.cause,
+        candidates: env.err!.candidates,
+      });
     return env.items;
   },
 });

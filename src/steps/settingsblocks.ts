@@ -102,7 +102,7 @@ export function checkServices(v: unknown, where: string, cwd = process.cwd()): v
     for (const f of Object.keys(vals as object))
       if (def?.fields[f]?.secret)
         throw new PbError('E_INPUT', `services.${k}.${f} is secret: it is never written in a file`, {
-          fix: `set the environment variable ${def.fields[f].env}`,
+          possibleCause: `set the environment variable ${def.fields[f].env}`,
         });
   }
 }
@@ -112,7 +112,7 @@ export function serviceSettings(key: string, cwd = process.cwd()): Record<string
   const def = settingsBlocks(cwd).find((d) => d.key === key);
   if (!def)
     throw new PbError('E_NOT_FOUND', `no settings block "${key}"`, {
-      fix: `define it in ${join(SETTINGS_BLOCKS_DIR, `${key}.yaml`)}`,
+      possibleCause: `define it in ${join(SETTINGS_BLOCKS_DIR, `${key}.yaml`)}`,
     });
   const out: Record<string, unknown> = {};
   for (const [n, f] of Object.entries(def.fields))

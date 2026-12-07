@@ -92,7 +92,7 @@ export function profileSettings(cwd: string, name: string): Record<string, unkno
   if (v === null || v === undefined) return {};
   if (typeof v !== 'object' || Array.isArray(v))
     throw new PbError('E_INPUT', `${posix(relative(cwd, f))} is a map of settings`, {
-      fix: 'includes: [Pega]\nordered: true',
+      possibleCause: 'includes: [Pega]\nordered: true',
     });
   return v as Record<string, unknown>;
 }
@@ -118,7 +118,7 @@ export function readProfileFolder(cwd: string, name: string): ProfileFolder | un
   const raw = s.includes === undefined ? [] : s.includes;
   if (!Array.isArray(raw))
     throw new PbError('E_INPUT', `profiles/${real}/${PROFILE_FILE}: includes is a list`, {
-      fix: 'includes: [Pega, pack:pega, { pack: salesforce, version: 1.2.0 }]',
+      possibleCause: 'includes: [Pega, pack:pega, { pack: salesforce, version: 1.2.0 }]',
     });
   const includes: IncludeRef[] = raw.map((x) => {
     const r = readInclude(x);
@@ -127,7 +127,8 @@ export function readProfileFolder(cwd: string, name: string): ProfileFolder | un
         'E_INPUT',
         `profiles/${real}/${PROFILE_FILE}: cannot read the include ${JSON.stringify(x)}`,
         {
-          fix: 'an include is a profile folder name, pack:<name>, { profile: <name> } or { pack: <name>, version: <x.y.z> }',
+          possibleCause:
+            'an include is a profile folder name, pack:<name>, { profile: <name> } or { pack: <name>, version: <x.y.z> }',
         },
       );
     return r;
@@ -187,7 +188,7 @@ export function ensureProfile(name: string | undefined, cwd = process.cwd()): st
   if (r.clashes.length) {
     const m = clashMessage(r.clashes[0]);
     const more = r.clashes.length > 1 ? ` (and ${r.clashes.length - 1} more)` : '';
-    throw new PbError('E_INPUT', `${m.msg}${more}`, { fix: m.fix });
+    throw new PbError('E_INPUT', `${m.msg}${more}`, { possibleCause: m.cause });
   }
   setProfileTypes(r.types.map((t) => ({ name: t.name, def: t.def, from: `profile:${t.from.join(' > ')}` })));
   setTrustInForce(profileTrust(cwd, r.name));
@@ -301,7 +302,7 @@ export function profileTrust(cwd: string, name: string): ProfileTrust {
         'E_INPUT',
         `profiles/${name}/${PROFILE_FILE}: attributes.${k} is a list of attribute names`,
         {
-          fix: 'attributes:\n  trust: [data-testid]\n  distrust: [id]',
+          possibleCause: 'attributes:\n  trust: [data-testid]\n  distrust: [id]',
         },
       );
     return v as string[];

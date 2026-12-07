@@ -934,7 +934,8 @@ export class PowerShellUiaBackend implements UiaBackend {
     this.#proc = undefined;
     if (this.#attached)
       this.#dead = new PbError('E_STATE', 'the desktop helper stopped; start the session again', {
-        fix: 'playblocks session stop, then session start (input never goes to an unchecked window)',
+        possibleCause:
+          'playblocks session stop, then session start (input never goes to an unchecked window)',
       });
     this.#fail(e);
   }
@@ -962,7 +963,7 @@ export class PowerShellUiaBackend implements UiaBackend {
       this.#lost(
         e.code === 'ENOENT'
           ? new PbError('E_UNSUPPORTED', 'powershell.exe could not be started', {
-              fix: 'check that Windows PowerShell is installed and not blocked',
+              possibleCause: 'check that Windows PowerShell is installed and not blocked',
             })
           : new PbError('E_IO', `UI Automation helper: ${e.message}`),
         proc,

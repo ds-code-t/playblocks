@@ -94,7 +94,7 @@ export function collabOf(ctx: OpContext): Collab {
   const c = ctx.services.collab as Collab | undefined;
   if (!c)
     throw new PbError('E_STATE', 'collaboration tools need the Workbench', {
-      fix: 'start it with: npx playblocks workbench',
+      possibleCause: 'start it with: npx playblocks workbench',
     });
   return c;
 }
@@ -574,7 +574,7 @@ export const runsFlip = defineOp({
     const p = resolve(results, i.launch, i.dir, 'flip.json');
     if (!isInside(results, p) || !existsSync(p))
       throw new PbError('E_NOT_FOUND', 'no pictures were kept for this run', {
-        fix: 'step pictures are on by default; a run with visual.keepPictures off keeps none',
+        possibleCause: 'step pictures are on by default; a run with visual.keepPictures off keeps none',
       });
     return JSON.parse(readFileSync(p, 'utf8'));
   },
@@ -1234,7 +1234,7 @@ async function sessionWithOverlay(
       'E_UNSUPPORTED',
       `session ${s.id} is a desktop session: this works in browser pages only`,
       {
-        fix: 'on the desktop, guide the person through the chat (chat.send, ask) instead',
+        possibleCause: 'on the desktop, guide the person through the chat (chat.send, ask) instead',
       },
     );
   await c.attach(s);
@@ -1903,7 +1903,7 @@ export const controlTake = defineOp({
   async run(i: { who: 'agent' | 'person' }, ctx) {
     const c = collabOf(ctx);
     if (i.who === 'agent' && c.control === 'person')
-      throw new PbError('E_STATE', 'the person has control', { fix: 'ask them to hand it back' });
+      throw new PbError('E_STATE', 'the person has control', { possibleCause: 'ask them to hand it back' });
     c.control = i.who;
     await c.push();
     return { control: c.control };
@@ -2091,7 +2091,7 @@ export const codeSave = defineOp({
         'E_INPUT',
         "only the project's own TypeScript or JavaScript files can be saved here",
         {
-          fix: "PlayBlocks' built-in steps are read-only; try a fix in a project step instead",
+          possibleCause: "PlayBlocks' built-in steps are read-only; try a fix in a project step instead",
         },
       );
     writeFileSync(p, i.text);

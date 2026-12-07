@@ -49,7 +49,7 @@ const hash = (file: string) =>
 function checkName(name: string): void {
   if (!NAME.test(name))
     throw new PbError('E_INPUT', `bad sandbox name "${name}"`, {
-      fix: /\s/.test(name)
+      possibleCause: /\s/.test(name)
         ? 'a sandbox name is one word; spec files go after it (sandbox run NAME FILE...) or in --files'
         : 'lowercase letters, digits and dashes, up to 48',
     });
@@ -68,7 +68,7 @@ export function readMeta(cwd: string, name: string): SandboxMeta {
   const f = join(dirOf(cwd, name), 'meta.json');
   if (!existsSync(f))
     throw new PbError('E_NOT_FOUND', `no sandbox "${name}"`, {
-      fix: `playblocks sandbox.create ${name}`,
+      possibleCause: `playblocks sandbox.create ${name}`,
       candidates: listSandboxes(cwd).map((s) => s.name),
     });
   return JSON.parse(readFileSync(f, 'utf8'));
@@ -86,7 +86,7 @@ export function createSandbox(
   checkName(name);
   if (existsSync(join(dirOf(cwd, name), 'meta.json')))
     throw new PbError('E_STATE', `the sandbox "${name}" already exists`, {
-      fix: `drop it first, or pick another name`,
+      possibleCause: `drop it first, or pick another name`,
     });
   mkdirSync(join(dirOf(cwd, name), 'files'), { recursive: true });
   const m: SandboxMeta = {
@@ -234,7 +234,7 @@ export function promoteSandbox(cwd: string, name: string, o: { force?: boolean }
       'E_STATE',
       `the project changed ${moved.map((c) => c.path).join(', ')} since the sandbox did`,
       {
-        fix: 'look at sandbox.diff, then promote with --force to overwrite, or drop the sandbox',
+        possibleCause: 'look at sandbox.diff, then promote with --force to overwrite, or drop the sandbox',
       },
     );
   const m = readMeta(cwd, name);

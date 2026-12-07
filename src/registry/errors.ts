@@ -26,23 +26,28 @@ export interface ErrorInfo {
   code: ErrorCode;
   msg: string;
   retry: boolean;
-  fix?: string;
+  /**
+   * The error's second line (CS 60, batch 7): one neutral possible cause, worded so the remedy is
+   * plain from it. Read it first.
+   */
+  cause?: string;
   candidates?: string[];
 }
 
 export class PbError extends Error {
   readonly code: ErrorCode;
-  readonly fix?: string;
+  /** The second line, "Possible cause: ..." (CS 60): neutral, the remedy plain from it. */
+  readonly possibleCause?: string;
   readonly candidates?: string[];
   constructor(
     code: ErrorCode,
     msg?: string,
-    opts: { fix?: string; candidates?: string[]; cause?: unknown } = {},
+    opts: { possibleCause?: string; candidates?: string[]; cause?: unknown } = {},
   ) {
     super(msg ?? ERROR_CODES[code].msg, { cause: opts.cause });
     this.name = 'PbError';
     this.code = code;
-    this.fix = opts.fix;
+    this.possibleCause = opts.possibleCause;
     this.candidates = opts.candidates;
   }
   get retry(): boolean {
@@ -50,7 +55,7 @@ export class PbError extends Error {
   }
   toInfo(): ErrorInfo {
     const info: ErrorInfo = { code: this.code, msg: this.message, retry: this.retry };
-    if (this.fix) info.fix = this.fix;
+    if (this.possibleCause) info.cause = this.possibleCause;
     if (this.candidates?.length) info.candidates = this.candidates;
     return info;
   }
@@ -80,7 +85,7 @@ export function missingPlaywright(e: unknown): PbError | undefined {
     return undefined;
   if (!/['"](@playwright\/test|playwright|playwright-core)(\/[^'"]*)?['"]/.test(msg)) return undefined;
   return new PbError('E_CONFIG', `@playwright/test is not installed here: ${msg.split('\n')[0]}`, {
-    fix: 'install it in this project: npm i -D @playwright/test',
+    possibleCause: 'install it in this project: npm i -D @playwright/test',
     cause: e,
   });
 }

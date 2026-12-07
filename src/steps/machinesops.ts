@@ -31,7 +31,7 @@ function client(name: string, cwd: string): MachineClient {
   const e = machineList(runSettings(cwd).machines).find((m) => m.name.toLowerCase() === name.toLowerCase());
   if (!e)
     throw new PbError('E_NOT_FOUND', `no machine "${name}" in the list`, {
-      fix: 'playblocks machines.add <name> --address <host>',
+      possibleCause: 'playblocks machines.add <name> --address <host>',
     });
   return new MachineClient(e, {
     run: `machines-${hostname()}`,
@@ -379,7 +379,7 @@ export const machinesRun = defineOp({
         'E_STATE',
         `GitHub did not start the workflow (HTTP ${r.status}): ${(await r.text()).slice(0, 200)}`,
         {
-          fix: `write it with playblocks machine.install (it adds .github/workflows/${i.workflow}) and push it`,
+          possibleCause: `write it with playblocks machine.install (it adds .github/workflows/${i.workflow}) and push it`,
         },
       );
     if (!i.serve) return { repo, machine: i.machine, run, started: true };

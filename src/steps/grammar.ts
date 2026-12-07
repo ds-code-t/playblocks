@@ -863,9 +863,9 @@ function subjectOf(raw: string): { actor?: string; rest: string } {
 export function unknownUser(words: string): PbError {
   const known = actorNames().map((a) => a.name);
   return new PbError('E_INPUT', `unknown user "${words}"`, {
-    fix: known.length
-      ? `known users: ${known.map((k) => `${ACTOR_KEYWORD} ${k}`).join(', ')} (or I / ${ACTOR_KEYWORD} for the test's own)`
-      : 'add data/users/<name>.yaml (or an entry in data/users.yaml), or leave the subject out',
+    possibleCause: known.length
+      ? `no user has that name; the known users are ${known.map((k) => `${ACTOR_KEYWORD} ${k}`).join(', ')} (and I / ${ACTOR_KEYWORD} for the test's own)`
+      : 'the project has no users (data/users/<name>.yaml or data/users.yaml); a step with no subject needs none',
     candidates: ['I', ACTOR_KEYWORD, ...known.map((k) => `${ACTOR_KEYWORD} ${k}`)],
   });
 }
@@ -1056,7 +1056,7 @@ function modifiersOf(t: string): string[] {
       const n = names[k.toLowerCase()];
       if (!n)
         throw new PbError('E_INPUT', `"${k}" is not a key that can be held for a click`, {
-          fix: 'Shift, Control, Alt or Meta',
+          possibleCause: 'only Shift, Control, Alt and Meta can be held for a click',
         });
       return n;
     });
@@ -1099,15 +1099,16 @@ function parseCondition(
   } catch (e) {
     const err = e as PbError;
     throw new PbError(err.code ?? 'E_INPUT', `in the condition "if ${t}": ${err.message}`, {
-      fix:
-        err.fix ??
-        'write a check after "if" (if the "Accept" Button is visible, ...) or a value (if {{x}}, ...)',
+      possibleCause:
+        err.possibleCause ??
+        'what follows "if" is neither a check (if the "Accept" Button is visible, ...) nor a value (if {{x}}, ...)',
       candidates: err.candidates,
     });
   }
   if (a.verb !== 'assert')
     throw new PbError('E_INPUT', `can't read the condition "if ${t}"`, {
-      fix: 'write a check after "if" (if the "Cookie" Banner is visible, ...) or a value (if {{loggedIn}}, ...)',
+      possibleCause:
+        'what follows "if" is neither a check (if the "Cookie" Banner is visible, ...) nor a value (if {{loggedIn}}, ...)',
     });
   return { cond: a };
 }
@@ -1220,7 +1221,7 @@ export function parenList(src: string): { by: 'and' | 'or'; items: string[] } | 
   const last = /^(and|or)\s+([\s\S]+)$/i.exec(parts.at(-1)!);
   if (!last)
     throw new PbError('E_INPUT', `the list "${t}" needs "and" or "or" before its last item`, {
-      fix: `(${parts.slice(0, -1).join(', ')}, or ${parts.at(-1)})`,
+      possibleCause: `the last item has no "and" or "or" before it, so the list could mean either (${parts.slice(0, -1).join(', ')}, or ${parts.at(-1)})`,
     });
   return { by: last[1].toLowerCase() as 'and' | 'or', items: [...parts.slice(0, -1), last[2].trim()] };
 }
@@ -1335,7 +1336,8 @@ function splitJoined(t: string): { by: 'or' | 'and'; parts: string[] } | undefin
   parts.push(t.slice(start).trim());
   if (bys.size > 1)
     throw new PbError('E_INPUT', `"${t}" mixes "or" and "and"`, {
-      fix: 'use one joiner per pill, or all of (...) / any of (...) with parentheses',
+      possibleCause:
+        'one list cannot mean both "or" and "and" without parentheses (all of (...) / any of (...))',
     });
   return { by: [...bys][0] as 'or' | 'and', parts };
 }
@@ -1501,11 +1503,13 @@ function parseCheckSrc(check: 'ensure' | 'verify', src: string): StepAction {
   const a = parseCheckPresent(check, s);
   if (tense && !a.target)
     throw new PbError('E_INPUT', `"${src}": a past or new check is about an element on the page`, {
-      fix: 'the "Saved" Text was visible, the "Name" Textbox had value "Ada", the "Saved" Text has appeared',
+      possibleCause:
+        'past and new checks read what an element did (the "Saved" Text was visible, the "Name" Textbox had value "Ada", the "Saved" Text has appeared)',
     });
   if (within !== undefined && !tense)
     throw new PbError('E_INPUT', `"${src}": a time window goes with a past or new check`, {
-      fix: 'the "Saved" Text was visible in the last 5 seconds',
+      possibleCause:
+        'a time window only says how far back a past or new check looks (the "Saved" Text was visible in the last 5 seconds)',
     });
   return { ...a, ...(tense ? { tense } : {}), ...(within !== undefined ? { within } : {}) };
 }
@@ -1619,7 +1623,9 @@ function parseCheckPresent(check: 'ensure' | 'verify', src: string): StepAction 
     const values = items.map((x) => {
       const q = new RegExp(`^${QV}$`).exec(x.trim());
       if (!q)
-        throw new PbError('E_INPUT', `each option is quoted: ${x}`, { fix: '("Red", "Blue", or "Green")' });
+        throw new PbError('E_INPUT', `each option is quoted: ${x}`, {
+          possibleCause: 'an option without quotes is not read as an option ("Red", "Blue", or "Green")',
+        });
       return qv(q, 1);
     });
     return {
@@ -1716,7 +1722,8 @@ function parseCheckPresent(check: 'ensure' | 'verify', src: string): StepAction 
     };
   }
   throw new PbError('E_INPUT', `cannot read the check "${s}"`, {
-    fix: 'for example: the "Save" Button is visible, the "Total" Text has text "$5", the title contains "Shop", "{{n}}" is greater than 3',
+    possibleCause:
+      'it matches none of the check forms (the "Save" Button is visible, the "Total" Text has text "$5", the title contains "Shop", "{{n}}" is greater than 3)',
   });
 }
 
@@ -1778,7 +1785,8 @@ function parseGet(s: string): StepAction | undefined {
       };
     } else
       throw new PbError('E_INPUT', `cannot read what to get: ${p}`, {
-        fix: '"name" matching "pattern", the "name" pattern, the "name" property, or the query "..."',
+        possibleCause:
+          'it matches none of the forms get reads: "name" matching "pattern", the "name" pattern, the "name" property, the query "..."',
       });
   }
   let from: GetSpec['from'];
@@ -1907,7 +1915,8 @@ function parseAction(raw: string): StepAction {
   // The "audit the page" step is gone (Phase 58): audits are the cascading `audit` setting, by block.
   if (/^audit\s+the\s+page\b/i.test(s))
     throw new PbError('E_INPUT', 'there is no "audit the page" step any more', {
-      fix: "switch the audit on for a block instead: settings: { audit: 'on' } (Workbench runs only), or use the Workbench's \"Audit page\" or the audit tool",
+      possibleCause:
+        "audits became a setting on a block (settings: { audit: 'on' }, Workbench runs only), the Workbench's \"Audit page\" and the audit tool",
     });
   // The frozen-page check as a sentence (Dan, 2026-12-03, locked): explicit, never automatic.
   if (
@@ -2003,7 +2012,7 @@ function parseAction(raw: string): StepAction {
   if ((m = new RegExp(`^return\\s+${QV}$`, 'i').exec(s))) return { verb: 'return', value: qv(m, 1) };
   if ((m = /^log\s+in$/i.exec(s)))
     throw new PbError('E_INPUT', 'say where to log in: log in to the "<name>" App', {
-      fix: 'nothing assumes a default app',
+      possibleCause: 'the step names no app, and nothing assumes a default app',
     });
   // A captioned screenshot (Dan, 2026-12-03, locked): the run's captioned screenshots make the
   // illustrated report.
@@ -2423,7 +2432,8 @@ function parseAction(raw: string): StepAction {
     };
   }
   throw new PbError('E_INPUT', `cannot read step "${s}"`, {
-    fix: 'start with an action: navigate to, click, enter, type, select, check, press, scroll, drag, attach, wait, switch to, accept, in, ensure, verify, save',
+    possibleCause:
+      'it does not start with an action PlayBlocks knows (navigate to, click, enter, type, select, check, press, scroll, drag, attach, wait, switch to, accept, in, ensure, verify, save) or a project step',
   });
 }
 
@@ -2508,7 +2518,7 @@ function parsePhrase(raw: string): StepAction {
         'E_AMBIGUOUS',
         `"${s}" matches both a built-in step and the project step "${c.name}"`,
         {
-          fix: `change the pattern, or register it with { override: true } to replace the built-in step`,
+          possibleCause: `the project step's pattern also reads as a built-in step, and it is not registered with { override: true }`,
         },
       );
     return { verb: 'custom', custom: c.name, args: m.slice(1).map((x) => (x === undefined ? x : unq(x))) };
@@ -2519,7 +2529,7 @@ function parsePhrase(raw: string): StepAction {
     const name = [...actors.keys()].find((n) => first === n || first.startsWith(`${n} `));
     if (name && err instanceof PbError)
       throw new PbError('E_INPUT', `${err.message}; to name an actor, write "${ACTOR_KEYWORD} ${s}"`, {
-        fix: `${ACTOR_KEYWORD} ${s}`,
+        possibleCause: `a name before the verb is read as an actor only with ${ACTOR_KEYWORD} (${ACTOR_KEYWORD} ${s})`,
       });
     throw err;
   }
@@ -3204,7 +3214,7 @@ export function parseSentence(sentence: string): Plan {
   } catch (e) {
     if (e instanceof PbError)
       throw new PbError(e.code, restore(e.message), {
-        fix: restore(e.fix),
+        possibleCause: restore(e.possibleCause),
         candidates: restore(e.candidates),
       });
     throw e;
@@ -3246,7 +3256,7 @@ function verbPrefix(prev: string, raw: string): string {
     } catch {}
   }
   throw new PbError('E_INPUT', `"${raw}" has no verb, and the one before it ("${prev}") doesn't fit it`, {
-    fix: `write its verb: "ensure ${raw}"`,
+    possibleCause: `the phrase has no verb of its own and does not continue the one before it ("ensure ${raw}" has one)`,
   });
 }
 
@@ -3275,7 +3285,7 @@ function parsePhraseOrHint(raw: string): StepAction {
         continue;
       }
       throw new PbError('E_INPUT', `two phrases run together in "${raw}": a comma separates them`, {
-        fix: `${left}, ${right}`,
+        possibleCause: `no comma between the two phrases (${left}, ${right})`,
       });
     }
     throw e;
@@ -3290,7 +3300,7 @@ function parseSealed(full: string): Plan {
   const dots = /\.{2,}$/.exec(sentence);
   if (dots)
     throw new PbError('E_INPUT', `a sentence can end in one period; remove the extra "${dots[0]}"`, {
-      fix: sentence.slice(0, -dots[0].length),
+      possibleCause: `the sentence ends in "${dots[0]}" (${sentence.slice(0, -dots[0].length)}. ends in one)`,
     });
   if (/[^.]\.$/.test(sentence)) sentence = sentence.slice(0, -1).trimEnd();
   const colon = sentence.endsWith(':');
@@ -3327,7 +3337,7 @@ function parseSealed(full: string): Plan {
     if (i && /^\s*->\s*$/.test(joins[i - 1] ?? '')) a.gesture = true;
     if (a.verb === 'if' && ++ifs > 1)
       throw new PbError('E_INPUT', `one "if" per sentence: "${sentence}"`, {
-        fix: 'split it into two steps, or use the if block for ifs inside ifs',
+        possibleCause: 'a sentence holds one "if"; ifs inside ifs are if blocks or separate steps',
       });
     if ((a.verb === 'elseif' || a.verb === 'else') && !actions.some((x) => x.verb === 'if'))
       throw new PbError('E_INPUT', `"${raw}" has no "if" before it`);
@@ -3335,15 +3345,18 @@ function parseSealed(full: string): Plan {
       throw new PbError('E_INPUT', `two "else" parts in "${sentence}"`);
     if (a.verb === 'repeat' && actions.some((x) => x.verb === 'repeat'))
       throw new PbError('E_INPUT', `one "repeat" per sentence: "${sentence}"`, {
-        fix: 'nest a repeat block inside the repeat block for a loop inside a loop',
+        possibleCause:
+          'a sentence holds one "repeat"; a loop inside a loop is a repeat block inside a repeat block',
       });
     if ((a.verb === 'elseif' || a.verb === 'else') && actions.some((x) => x.verb === 'repeat'))
       throw new PbError('E_INPUT', `"${raw}" after a repeat: the repeat covers the rest of the sentence`, {
-        fix: 'put the if before the repeat, or use blocks',
+        possibleCause:
+          'the repeat takes in the rest of the sentence, so the if lands inside the loop (an if before the repeat, or blocks, keep them apart)',
       });
     if (['if', 'elseif', 'else', 'repeat'].includes(a.verb) && i === parts.length - 1)
       throw new PbError('E_INPUT', `"${raw}" has no phrase after it`, {
-        fix: 'if the "Cookie" Banner is visible, click the "Accept" Button',
+        possibleCause:
+          'an "if" or "repeat" at the end of a sentence has nothing to run (if the "Cookie" Banner is visible, click the "Accept" Button)',
       });
     const named = (x?: Target) => x && !('it' in x);
     const refers = (x?: Target) => x && 'it' in x;
@@ -3353,20 +3366,23 @@ function parseSealed(full: string): Plan {
       !actions.some((x) => named(x.target) || named(x.to) || named(x.cond?.target))
     ) {
       throw new PbError('E_INPUT', `"it" in "${raw}" has nothing to refer to`, {
-        fix: 'name the element first',
+        possibleCause: 'no element is named before "it" in the sentence',
       });
     }
     if (a.verb === 'context' && i === parts.length - 1 && !colon)
       throw new PbError('E_INPUT', `"${raw}" sets a context but no phrase follows it`, {
-        fix: 'end it with a colon to make it the context of the steps nested under it',
+        possibleCause:
+          'a context phrase applies to what follows it; with nothing after it, the colon that makes it the context of nested steps is missing',
       });
     if (colon && i === parts.length - 1 && a.verb === 'run')
       throw new PbError('E_INPUT', `"${raw}:" a step that runs a flow takes no colon`, {
-        fix: 'a flow is sealed and gets only its map; steps nested under it are ordinary follow-ups',
+        possibleCause:
+          'a flow is sealed and gets only its map, so it cannot be a context; steps nested under it are ordinary follow-ups',
       });
     if (colon && i === parts.length - 1 && a.verb !== 'context')
       throw new PbError('E_INPUT', `"${raw}:" a colon goes after a phrase that finds something`, {
-        fix: 'in the "Orders" Table:   (then the nested steps act inside it)',
+        possibleCause:
+          'only a phrase that finds something can be the context of nested steps (in the "Orders" Table:)',
       });
     actions.push(a);
     if (i)

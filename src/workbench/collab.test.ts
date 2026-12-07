@@ -14,8 +14,13 @@ test("a live step's error is the reason, without Playwright's call log", () => {
     ].join('\n'),
   );
   assert.equal(shortError(pw), 'locator.click: Timeout 5000ms exceeded.');
-  const pb = new PbError('E_NOT_FOUND', 'nothing matches the "Nope" Button', { fix: 'did you mean "Go"?' });
-  assert.equal(shortError(pb), 'nothing matches the "Nope" Button (did you mean "Go"?)');
+  const pb = new PbError('E_NOT_FOUND', 'nothing matches the "Nope" Button', {
+    possibleCause: 'the page has "Go", close to it but not the same',
+  });
+  assert.equal(
+    shortError(pb),
+    'nothing matches the "Nope" Button (possible cause: the page has "Go", close to it but not the same)',
+  );
 });
 
 test('a page is its origin and path: query and hash changes are the same page (R10-2)', async () => {

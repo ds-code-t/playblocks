@@ -351,13 +351,16 @@ export class WindowsDriver implements Driver {
   #center(ref: string): [number, number] {
     const r = this.#last?.rects.get(ref);
     if (!r)
-      throw new PbError('E_STALE_REF', `element ${ref} has no position`, { fix: 'take a new snapshot' });
+      throw new PbError('E_STALE_REF', `element ${ref} has no position`, {
+        possibleCause: 'take a new snapshot',
+      });
     return [Math.round(r[0] + r[2] / 2), Math.round(r[1] + r[3] / 2)];
   }
 
   #rid(ref: string): string {
     const id = this.#last?.refs.get(ref);
-    if (!id) throw new PbError('E_STALE_REF', `unknown ref "${ref}"`, { fix: 'take a new snapshot' });
+    if (!id)
+      throw new PbError('E_STALE_REF', `unknown ref "${ref}"`, { possibleCause: 'take a new snapshot' });
     return id;
   }
 
@@ -385,7 +388,7 @@ export class WindowsDriver implements Driver {
     const now = walk(await this.backend.tree(this.root))?.rect;
     if (!usable(now))
       throw new PbError('E_STATE', `element ${ref} is not on screen`, {
-        fix: 'it may be hidden or its window minimized; take a new snapshot',
+        possibleCause: 'it may be hidden or its window minimized; take a new snapshot',
       });
     return [Math.round(now![0] + now![2] / 2), Math.round(now![1] + now![3] / 2)];
   }
@@ -490,14 +493,14 @@ export class WindowsDriver implements Driver {
       clean = 0;
       if (mid === undefined)
         throw new PbError('E_STATE', 'the field changed in a way typing does not explain', {
-          fix: 'check what else changed it; take a new snapshot',
+          possibleCause: 'check what else changed it; take a new snapshot',
         });
       let k = rightPrefix(mid, goal);
       if (++retries > 6)
         throw new PbError(
           'E_STATE',
           `typed text did not arrive: ${k} of ${want.length} characters are right (the field has ${JSON.stringify(mid.length > 80 ? `${mid.slice(0, 80).join('')}...` : mid.join(''))})`,
-          { fix: 'the app may be busy or change what is typed; try again, or paste long text' },
+          { possibleCause: 'the app may be busy or change what is typed; try again, or paste long text' },
         );
       if (mid.length > k) await b.type('\b'.repeat(mid.length - k), { slow: 1 });
       // A broken half of an emoji (round 6) may not go away with the Backspaces counted for it:
@@ -562,7 +565,7 @@ export class WindowsDriver implements Driver {
           got
             ? `the pasted text did not arrive as sent (${got.length} of ${want.length} characters, ${JSON.stringify(got.slice(0, 40))})`
             : 'the pasted text did not arrive',
-          { fix: 'the field may refuse or change pasted text; use type instead' },
+          { possibleCause: 'the field may refuse or change pasted text; use type instead' },
         );
     });
   }
@@ -576,7 +579,7 @@ export class WindowsDriver implements Driver {
     // Typing with no element: into whatever has the keyboard focus, as a person types.
     if (a.name === 'type' && ref === 'page') {
       if (a.text === undefined)
-        throw new PbError('E_INPUT', 'type needs the text', { fix: 'add --text "..."' });
+        throw new PbError('E_INPUT', 'type needs the text', { possibleCause: 'add --text "..."' });
       await b.front?.();
       // Checked like typing into an element when the focused element has a value to read back
       // (Casita retest 2026-12-05: plain type into Notepad dropped "fr" or "om " in 7 of 10 runs).
@@ -591,7 +594,7 @@ export class WindowsDriver implements Driver {
       return b.wheel(x, y, a.dx ?? 0, a.dy ?? 300);
     }
     if ((a.name === 'type' || a.name === 'paste') && a.text === undefined)
-      throw new PbError('E_INPUT', `${a.name} needs the text`, { fix: 'add --text "..."' });
+      throw new PbError('E_INPUT', `${a.name} needs the text`, { possibleCause: 'add --text "..."' });
     const [x, y] = await this.#point(ref);
     // Clicking an element that already has the keyboard focus would move the caret or drop
     // a selection (Ctrl+A then Delete), so keys go straight to it.

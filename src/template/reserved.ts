@@ -39,7 +39,7 @@ const table = new Map<string, Reserved>();
 function define(name: string, r: Reserved): void {
   if (!NAME.test(name))
     throw new PbError('E_INPUT', `a reserved name is in capitals (letters, digits, _), got "${name}"`, {
-      fix: "defineConstant('BUILD', () => ({ version: '1.2' })), read as {{$BUILD.version}}",
+      possibleCause: "defineConstant('BUILD', () => ({ version: '1.2' })), read as {{$BUILD.version}}",
     });
   const had = table.get(name);
   if (had?.builtIn && !r.builtIn)

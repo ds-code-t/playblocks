@@ -106,7 +106,7 @@ function show(e: Entry, run: string, expand = false): string[] {
 
 function launchOf(results: string, ref?: string): { id: string } {
   const all = listLaunches(results);
-  if (!all.length) throw new PbError('E_NOT_FOUND', 'no runs yet', { fix: 'run tests first' });
+  if (!all.length) throw new PbError('E_NOT_FOUND', 'no runs yet', { possibleCause: 'run tests first' });
   if (!ref) return all[0];
   const l = all.find((x) => x.id === ref || x.id.startsWith(ref));
   if (!l)
@@ -251,7 +251,7 @@ export const logGet = defineOp({
     for (const one of i.ref.split(',').map((x) => x.trim())) {
       const sr = splitRef(one, lastRun);
       if (!sr.run || sr.id === undefined)
-        throw new PbError('E_INPUT', `"${one}" is not an entry pointer`, { fix: 'r1a2b/e212' });
+        throw new PbError('E_INPUT', `"${one}" is not an entry pointer`, { possibleCause: 'r1a2b/e212' });
       lastRun = sr.run;
       const r = runOf(results, sr.run);
       const all = readLog(dirOf(results, r));
@@ -839,7 +839,9 @@ function picOf(results: string, ref: string, cwd: string): { file: string; launc
     const f = shotFile(join(results, l.id), id);
     if (f) return { file: f, launchDir: join(results, l.id) };
   }
-  throw new PbError('E_NOT_FOUND', `no picture ${ref}`, { fix: `pictures are kept per launch under ${cwd}` });
+  throw new PbError('E_NOT_FOUND', `no picture ${ref}`, {
+    possibleCause: `pictures are kept per launch under ${cwd}`,
+  });
 }
 
 export const shotsDiff = defineOp({

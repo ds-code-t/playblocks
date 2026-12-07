@@ -28,7 +28,7 @@ export function parseTarget(to: string): PublishTarget {
   const m = /^(folder|pages):(.+)$/.exec(to.trim());
   if (!m || (m[1] === 'pages' && !/^[\w.-]+\/[\w.-]+$/.test(m[2])))
     throw new PbError('E_INPUT', `"${to}" is not a publish target`, {
-      fix: 'pages:owner/repo (GitHub Pages) or folder:path/to/folder',
+      possibleCause: 'pages:owner/repo (GitHub Pages) or folder:path/to/folder',
     });
   return { kind: m[1] as PublishTarget['kind'], where: m[2] };
 }
@@ -170,7 +170,7 @@ export async function publishRecords(
   const ids = localLaunches(resultsDir, o.launches);
   if (!ids.length)
     throw new PbError('E_STATE', `no run records to publish in ${resultsDir}`, {
-      fix: 'run tests first (the PlayBlocks reporter writes the records)',
+      possibleCause: 'run tests first (the PlayBlocks reporter writes the records)',
     });
   if (t.kind === 'folder') {
     const dest = resolve(o.cwd ?? process.cwd(), t.where);
@@ -188,7 +188,8 @@ export async function publishRecords(
   const token = env[name];
   if (!token)
     throw new PbError('E_CONFIG', `publishing to GitHub Pages needs a token in ${name}`, {
-      fix: 'in GitHub Actions GITHUB_TOKEN is there already (give the job pages: write or contents: write); elsewhere make a fine-grained token for that repository and set it in an environment variable, never in a file of the project',
+      possibleCause:
+        'in GitHub Actions GITHUB_TOKEN is there already (give the job pages: write or contents: write); elsewhere make a fine-grained token for that repository and set it in an environment variable, never in a file of the project',
     });
   const [owner, repo] = t.where.split('/');
   const url = `https://${owner}.github.io/${repo}/`;

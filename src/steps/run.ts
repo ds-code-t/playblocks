@@ -304,7 +304,8 @@ registerSource('parent', (key) => {
   const p = flowParent();
   if (!p)
     throw new PbError('E_STATE', `{{parent: ${key}}} is only for steps inside a flow`, {
-      fix: 'run the step inside flow("Name", ...), or read the value directly',
+      possibleCause:
+        'the step runs outside any flow, so there is no parent to read (inside flow("Name", ...) there is one)',
     });
   return p.get(key);
 });
@@ -758,7 +759,7 @@ export async function locate(
   const root: Root = start;
   if (d.group !== undefined)
     throw new PbError('E_INPUT', 'a group is never found by itself: say what is in it', {
-      fix: 'for example: every Row in the 2nd group',
+      possibleCause: 'a group is only a context for what is in it (every Row in the 2nd group)',
     });
   // "the first Cell with the text "Ann"" counts first, then filters (batch 5, item 14): the first
   // Cell, if its text is Ann. "the first "Ann" Cell" filters first.
@@ -1047,7 +1048,7 @@ async function compositeReveal(first: Locator): Promise<void> {
   }
   const off = [...new Set(steps.map((r) => r.action).filter((x) => !allow[x as keyof typeof allow]))];
   throw new PbError('E_STATE', `the element is not shown yet: a person would first ${say}`, {
-    fix: `say it in the test ("${say}"), or let steps do it: settings({ reveal: { ${off.map((x) => `${x}: true`).join(', ')} } })`,
+    possibleCause: `the test does not ${say} first, and the setting reveal keeps steps from doing it on their own (reveal: { ${off.map((x) => `${x}: true`).join(', ')} } would allow it)`,
   });
 }
 
@@ -1195,7 +1196,7 @@ async function inGroupOf(loc: Locator, g: Description): Promise<Locator> {
       'E_AMBIGUOUS',
       `there are ${groups} ${['groups', 'parent groups', 'grandparent groups'][g.group ?? 0]}: say which`,
       {
-        fix: 'for example: in the 1st group, in the last group',
+        possibleCause: 'no position says which group (in the 1st group, in the last group)',
       },
     );
   const keep = idx.map((v, k) => (v === want ? k : -1)).filter((k) => k >= 0);
@@ -1207,7 +1208,7 @@ async function inGroupOf(loc: Locator, g: Description): Promise<Locator> {
 async function itemOf(picked: Locator, all: Locator, d: Description): Promise<Locator> {
   if (d.every || d.plural || d.quantity !== undefined)
     throw new PbError('E_UNSUPPORTED', '"the item of" works on one element', {
-      fix: 'for example: the item of the 2nd Row',
+      possibleCause: 'the element named matches several (the item of the 2nd Row names one)',
     });
   const one = picked.first();
   const pool = await all.elementHandles();
@@ -1311,7 +1312,7 @@ export async function revealLocator(loc: Locator, allowExpand = true): Promise<v
     );
     const say = names.join(', then ');
     throw new PbError('E_STATE', `the element is in a closed section: a person would first ${say}`, {
-      fix: `say it in the test ("${say}"), or let steps do it: settings({ reveal: { expand: true } })`,
+      possibleCause: `the test does not ${say} first, and the setting reveal keeps steps from expanding sections on their own (reveal: { expand: true } would allow it)`,
     });
   }
   for (const el of controls) await el.click();
@@ -1330,7 +1331,8 @@ async function passkeyDevice(
   const name = page.context().browser()?.browserType().name();
   if (name && name !== 'chromium')
     throw new PbError('E_UNSUPPORTED', `passkey devices need Chromium; this browser is ${name}`, {
-      fix: 'run this test in Chromium, or skip it elsewhere: if {{about: browser}} is "chromium", ...',
+      possibleCause:
+        'passkeys use the DevTools virtual authenticator, which only Chromium has (a test can skip it elsewhere: if {{about: browser}} is "chromium", ...)',
     });
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('WebAuthn.enable');
@@ -1362,13 +1364,16 @@ async function runPasskey(a: StepAction, ctx: RunCtx): Promise<unknown> {
   const v = resolve((a.value ?? '').replace(/\[\[([\s\S]*?)\]\]/g, '$1'));
   const list = Array.isArray(v) ? v : v ? [v] : [];
   if (!list.length)
-    throw new PbError('E_INPUT', 'no passkeys to use', { fix: 'save the passkeys as "keys" first' });
+    throw new PbError('E_INPUT', 'no passkeys to use', {
+      possibleCause: 'no passkeys were saved as "keys" before this step',
+    });
   for (const c of list) {
     // A passkey as getCredentials gave it, all fields (the backup flags and user names included).
     const credential = JSON.parse(JSON.stringify(c));
     await d.cdp.send('WebAuthn.addCredential', { authenticatorId: d.id, credential }).catch((e: Error) => {
       throw new PbError('E_STATE', `the browser would not take a passkey: ${e.message}`, {
-        fix: 'a passkey already in this browser cannot be added again; use the passkeys in a new browser',
+        possibleCause:
+          'the passkey is already in this browser, and a browser takes each passkey once (a new browser takes it)',
       });
     });
   }
@@ -1427,7 +1432,8 @@ export async function itemsOf(
   const a = plan.actions[0];
   if (plan.actions.length !== 1 || a.verb !== 'get' || !a.get)
     throw new PbError('E_INPUT', `cannot read what to repeat for: ${what}`, {
-      fix: 'a list ({{orders}}), a saved key (buyers), elements (the "Order" Rows), or what a get reads',
+      possibleCause:
+        'it is none of what repeat reads: a list ({{orders}}), a saved key (buyers), elements (the "Order" Rows), or what a get reads',
     });
   const ctx = ctxIn ?? (await newCtx({}, info()));
   const g = a.get;
@@ -1472,7 +1478,7 @@ export async function forEachItem(
   const shown = typeof what === 'string' ? what : 'the list';
   if (o.need === 'every' && !items.length)
     throw new PbError('E_NOT_FOUND', `repeat for every ${shown}: there is nothing to repeat for`, {
-      fix: `repeat for any ${shown} allows none`,
+      possibleCause: `"every" needs at least one; "repeat for any ${shown}" is the form that allows none`,
     });
   for (let k = 0; k < items.length; k++) {
     const item = items[k];
@@ -1531,7 +1537,8 @@ const text = (v?: string) => {
   const r = resolve(src);
   if ((r === null || r === undefined) && /^\s*\{\{[\s\S]*\}\}\s*$/.test(src))
     throw new PbError('E_TEMPLATE', `the step needs a value, and ${src.trim()} found nothing`, {
-      fix: 'save the value first, or give it a default: {{$default(x, "...")}}',
+      possibleCause:
+        'nothing saved that value before this step, and it has no default ({{$default(x, "...")}})',
     });
   return r === null || r === undefined ? '' : typeof r === 'object' ? JSON.stringify(r) : String(r);
 };
@@ -1549,7 +1556,8 @@ const textOut = (v?: string) => {
       'E_TEMPLATE',
       `${unfilled.join(', ')} ${unfilled.length > 1 ? 'are' : 'is'} not filled`,
       {
-        fix: 'save the value first, give it a default ({{$default(x, "...")}}), or set unresolved: allow on this block',
+        possibleCause:
+          'nothing saved these values before this step, they have no default ({{$default(x, "...")}}), and the block does not set unresolved: allow',
       },
     );
   return out;
@@ -1956,7 +1964,7 @@ async function runClock(a: StepAction, ctx: RunCtx): Promise<void> {
     const d = new Date(v as string);
     if (Number.isNaN(d.getTime()))
       throw new PbError('E_INPUT', `can't read the time ${JSON.stringify(v)}`, {
-        fix: 'an ISO time: "2026-01-01T09:00:00"',
+        possibleCause: 'the time is not an ISO time such as "2026-01-01T09:00:00"',
       });
     return d;
   };
@@ -2143,7 +2151,8 @@ async function actOnEach(
         'E_STATE',
         `every: the page changed and the element ${i + 1} of ${n} cannot be told apart: ${choice.why}`,
         {
-          fix: 'give the items something to tell them apart, or: repeat: <action> the first ..., until none is left',
+          possibleCause:
+            'the items are identical after the redraw, so nothing says which was which (repeat: <action> the first ..., until none is left needs no telling apart)',
         },
       );
     if (choice.pick === undefined) {
@@ -2534,7 +2543,11 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
           throw new PbError(
             'E_ASSERT',
             `${writeTarget(a.target!)} ${not ? 'has' : 'does not have'} ${a.exactOptions ? 'exactly ' : ''}the options ${JSON.stringify(want)}; it has ${JSON.stringify(seen)}`,
-            { fix: a.exactOptions ? 'drop "exactly" to allow other options and any order' : undefined },
+            {
+              possibleCause: a.exactOptions
+                ? '"exactly" also requires no other options and the same order'
+                : undefined,
+            },
           );
         });
       return;
@@ -2584,9 +2597,9 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
           'E_ASSERT',
           `${writeTarget(a.target!)} ${have === null ? 'has no' : `has the ${name} attribute ${JSON.stringify(have)}, not`}${have === null ? ` ${name} attribute` : ''}${not ? ' (expected none)' : ''}`,
           {
-            fix:
+            possibleCause:
               name === 'value' || name === 'checked'
-                ? `the ${name} attribute is only the starting value; "has value" or "is checked" reads what a person sees now`
+                ? `the ${name} attribute is only the starting value, not what a person sees now ("has value" or "is checked" reads that)`
                 : undefined,
           },
         );
@@ -2698,7 +2711,8 @@ async function checkMarker(
   const kind = a.marker ?? 'error';
   if (isStandIn(loc))
     throw new PbError('E_UNSUPPORTED', `cannot read ${kind} markers on an element inside a closed part`, {
-      fix: 'check the marker itself, for example: the "Email is required" Text is visible',
+      possibleCause:
+        'the field is inside a closed part, where its markers are not drawn (the marker itself can be checked: the "Email is required" Text is visible)',
     });
   let seen: string[] = [];
   const holds = async () => {
@@ -2716,7 +2730,7 @@ async function checkMarker(
         'E_ASSERT',
         `${writeTarget(a.target!)} ${not ? 'has' : 'has no'} ${kind}${v !== undefined ? ` ${JSON.stringify(v)}` : ''}${seen.length ? `; markers seen: ${JSON.stringify(seen)}` : ''}`,
         {
-          fix: `markers are found through aria-errormessage, aria-describedby, or next to the field; an element type named ${MARKER_TYPE[kind]} sets how they look`,
+          possibleCause: `no marker is linked by aria-errormessage or aria-describedby or drawn next to the field, or this app's markers look different (an element type named ${MARKER_TYPE[kind]} sets how they look)`,
         },
       );
     });
@@ -2806,7 +2820,7 @@ function saveScope(ctx: RunCtx, to: StepAction['saveTo']): Scope {
       return c.find('worker') ?? c.find('test') ?? c;
     case 'override':
       throw new PbError('E_UNSUPPORTED', 'saving to the override layer is not supported yet', {
-        fix: 'save to the run or the test',
+        possibleCause: 'the override layer cannot be saved to yet (the run and the test can)',
       });
   }
 }
@@ -2900,7 +2914,7 @@ function placeOf(
   }
   if (def === undefined)
     throw new PbError('E_NOT_FOUND', `the "${name}" ${kind === 'app' ? 'App' : 'Page'} does not exist`, {
-      fix: `add data/${folder}/${name.toLowerCase()}.yaml with a url`,
+      possibleCause: `there is no data/${folder}/${name.toLowerCase()}.yaml with a url`,
     });
   def = resolveDeep(def);
   const d = (typeof def === 'string' ? { url: def } : def) as Record<string, unknown>;
@@ -2931,7 +2945,7 @@ function desktopDef(name: string, ctx: RunCtx): { program?: string; window?: str
   const d = resolveDeep(def) as Record<string, unknown>;
   if (typeof d.program !== 'string' && typeof d.url === 'string')
     throw new PbError('E_INPUT', `the "${name}" App is a web app (it has a url and no program)`, {
-      fix: `navigate to the "${name}" App, or give data/apps/${name.toLowerCase()}.yaml a program`,
+      possibleCause: `data/apps/${name.toLowerCase()}.yaml gives a url and no program, so it opens by navigating to the "${name}" App`,
     });
   return {
     ...(typeof d.program === 'string' ? { program: d.program } : {}),
@@ -3262,11 +3276,11 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
       // A certificate or proxy error is named as the likely root cause, here and on the timeouts
       // that follow it in the same test (Dan, 2026-12-06 00:10, locked).
       flagNetworkCause(e as Error, ctx);
-      // A PlayBlocks error's fix goes into the message itself, so the run record and the test
-      // runner's report carry it (Grok's Casita retest, 2026-12-06: the closed-tab fix was lost).
-      const fix = (e as { fix?: unknown }).fix;
-      if (e instanceof Error && typeof fix === 'string' && fix && !e.message.includes(fix))
-        addToError(e, `Fix: ${fix}`);
+      // A PlayBlocks error's possible cause is its second line, in the message itself, so the run
+      // record, record.json, error-context.md and the runner's report carry it (CS 60, batch 7).
+      const cause = (e as { possibleCause?: unknown }).possibleCause;
+      if (e instanceof Error && typeof cause === 'string' && cause && !e.message.includes(cause))
+        addToError(e, `Possible cause: ${cause}`);
       if (ELEMENT_VERBS.has(a.verb) || a.verb === 'assert') await explainTimeout(e as Error, a, ctx);
       if (a.target && !('it' in a.target) && !listOf(a.target))
         noteFailedTarget(ctx.ti, writeTarget(a.target));
@@ -3497,7 +3511,7 @@ async function onlyIfHolds(a: StepAction, ctx: RunCtx): Promise<boolean> {
   }
   if (!a.target || 'it' in a.target)
     throw new PbError('E_INPUT', `"if ${w}" needs an element to look at`, {
-      fix: 'click the "Cookie" Button if visible',
+      possibleCause: 'the condition names no element (click the "Cookie" Button if visible names one)',
     });
   const not = w.startsWith('not ');
   const state = w.replace(/^not\s+/, '');
@@ -3623,7 +3637,8 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       const odd = group.find((x) => !ELEMENT_VERBS.has(x.verb) && !GESTURE_VERBS.has(x.verb));
       if (odd)
         throw new PbError('E_INPUT', `"${phraseText(odd)}" cannot be part of a gesture joined by ->`, {
-          fix: 'join it with a comma or a semicolon; an arrow joins actions on the page (move, hover, click, drag, press, type)',
+          possibleCause:
+            'an arrow joins only actions on the page (move, hover, click, drag, press, type); other phrases join with a comma or a semicolon',
         });
       gestureText.set(a, group.map((x) => phraseText(x)).join(' -> '));
       result = await runPhrase(a, ctx, async () => {
@@ -3708,7 +3723,7 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   const t = a.target;
   if (!t || 'it' in t)
     throw new PbError('E_INPUT', 'a past or new check names its element', {
-      fix: 'the "Saved" Text was visible',
+      possibleCause: 'the check names no element (the "Saved" Text was visible names one)',
     });
   const d = t as Description;
   const since = a.within !== undefined ? Date.now() - a.within : lastBlockStart(ctx.ti);
@@ -4122,7 +4137,7 @@ async function runGet(a: StepAction, ctx: RunCtx, save = true): Promise<unknown[
       const name = a.saveAs;
       if (name === undefined)
         throw new PbError('E_INPUT', 'say where to save the elements: get ... as "name"', {
-          fix: `${writeAction(a)} as "rows"`,
+          possibleCause: `the phrase gives no name to save them as (${writeAction(a)} as "rows")`,
         });
       saveIt(ctx, { ...a, saveAs: name }, source);
       return source as unknown[];
@@ -4133,7 +4148,7 @@ async function runGet(a: StepAction, ctx: RunCtx, save = true): Promise<unknown[
     source = currentIt();
     if (source === undefined)
       throw new PbError('E_INPUT', 'say where to get it from: get ... from "{{value}}"', {
-        fix: 'the phrase before returned nothing, so there is no "it" to read',
+        possibleCause: 'the phrase before returned nothing, so there is no "it" to read',
       });
   }
   const all: unknown[] = [];
@@ -4146,7 +4161,7 @@ async function runGet(a: StepAction, ctx: RunCtx, save = true): Promise<unknown[
       const pattern = item.pattern ?? resolve(`{{data:patterns.${nameForQuery(item.match)}}}`);
       if (typeof pattern !== 'string' || !pattern)
         throw new PbError('E_NOT_FOUND', `no pattern named "${item.match}" in the pattern library`, {
-          fix: `add it to data/patterns (${item.match}: "...") or write "${item.match}" matching "..."`,
+          possibleCause: `data/patterns has no ${item.match} (a pattern written in place, "${item.match}" matching "...", needs none)`,
         });
       const re = new RegExp(pattern, 'g');
       // One capturing group gives that group; otherwise the whole match.
@@ -4162,7 +4177,7 @@ async function runGet(a: StepAction, ctx: RunCtx, save = true): Promise<unknown[
     if (a.saveAs === undefined) {
       if (name === undefined)
         throw new PbError('E_INPUT', 'a query result needs a name: get the query "..." as "name"', {
-          fix: `${writeAction(a)} as "results"`,
+          possibleCause: `the query gives no name to save its result as (${writeAction(a)} as "results")`,
         });
       named.push([name, found]);
     }
@@ -4194,7 +4209,9 @@ async function runKeyed(ref: string, ctx: RunCtx): Promise<unknown> {
   const v = resolve(`{{key:${ref}}}`);
   if (v === null)
     throw new PbError('E_NOT_FOUND', `nothing has the key "${head}"`, {
-      fix: 'name a step (pb(..., { name })), a flow, a call in calls/, or a file with key: ' + head,
+      possibleCause:
+        'no named step (pb(..., { name })), flow, call in calls/ or file with that key: line exists, or it has another name; the key is ' +
+        head,
     });
   return v;
 }
@@ -4302,7 +4319,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     if (list.quantifier === 'none') {
       if (a.verb !== 'assert')
         throw new PbError('E_INPUT', `"none of (...)" goes with a check, not with ${a.verb}`, {
-          fix: 'ensure none of (the "A" Link, the "B" Button) are visible',
+          possibleCause:
+            '"none of" is for checks (ensure none of (the "A" Link, the "B" Button) are visible); an action needs something to act on',
         });
       const passed: string[] = [];
       for (const t of list.items)
@@ -4413,7 +4431,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     !(a.verb === 'close' && a.kind === 'app')
   )
     throw new PbError('E_STATE', 'there is no browser to act in', {
-      fix: "start with 'open a new Browser' or a navigate step, or use the page fixture ({ page })",
+      possibleCause:
+        "no browser was opened before this step: no 'open a new Browser', no navigate step, and no page fixture ({ page }) in the test",
     });
   // One definition block per type, its verbs branching by the variant that matched ("depending
   // on", item 10, G116): the variant's own way for this verb, or the usual.
@@ -4462,7 +4481,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       const login = (app.def.login ?? {}) as { steps?: string[]; check?: string };
       if (!login.steps?.length)
         throw new PbError('E_INPUT', `the "${name}" App has no login steps`, {
-          fix: `add login: { steps: [...] } to apps/${name}`,
+          possibleCause: `apps/${name} has no login: { steps: [...] }`,
         });
       data.set('app', { ...app.def, url: app.url });
       for (const sentence of login.steps) {
@@ -4539,7 +4558,10 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     case 'browser': {
       // The browser's properties and storage (Dan, 2026-12-03, locked).
       const s = ctx.session ?? focusedBrowser(ctx.ti);
-      if (!s) throw new PbError('E_STATE', 'no browser is open', { fix: 'navigate to a page first' });
+      if (!s)
+        throw new PbError('E_STATE', 'no browser is open', {
+          possibleCause: 'no step has navigated to a page yet',
+        });
       const site = a.site !== undefined ? text(a.site) : undefined;
       if (a.browserOp === 'clear') return clearStored(s, a.store!);
       if (a.browserOp === 'save') {
@@ -4578,7 +4600,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       const inputHoles = takeHoles();
       if (input !== undefined && (input === null || typeof input !== 'object' || Array.isArray(input)))
         throw new PbError('E_INPUT', `run "${key}" with ... needs a map of named values`, {
-          fix: `run "${key}" with {{ {"name": "Ada"} }}, or a saved map: run "${key}" with {{buyer}}`,
+          possibleCause: `what follows "with" is not a map of named values (run "${key}" with {{ {"name": "Ada"} }}, or a saved map: {{buyer}})`,
         });
       // "passing the parent's map": the values of the step this sentence is nested in, under the
       // call's own map (Dan, 2026-12-03, locked).
@@ -4645,7 +4667,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       }
       if (sentence) return pb(sentence, { page: ctx.page });
       throw new PbError('E_NOT_FOUND', `nothing to run called "${key}"`, {
-        fix: 'name a flow (flow("Name", ...)) or a step (pb(..., { name }))',
+        possibleCause:
+          'no flow (flow("Name", ...)) or named step (pb(..., { name })) has this name, or it is not loaded yet',
         candidates: [...flowNames(), ...namedSentences.keys()].slice(0, 20),
       });
     }
@@ -4844,9 +4867,9 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         if (target !== 'flow' && !blocks.names.includes(target))
           throw new PbError('E_NOT_FOUND', `this step is not inside a block named "${target}"`, {
             candidates: blocks.names,
-            fix: blocks.names.length
-              ? `end one of the blocks around it: ${blocks.names.map((n) => `"${n}"`).join(', ')}`
-              : 'end this flow, or end the test',
+            possibleCause: blocks.names.length
+              ? `the name differs from the blocks around it: ${blocks.names.map((n) => `"${n}"`).join(', ')}`
+              : 'no block around this step has a name (only "this flow" and "the test" can be ended here)',
           });
         throw new EndSignal(target, a.outcome ?? 'pass', value, why, !!a.force);
       }
@@ -4894,7 +4917,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         const v = currentIt();
         if (v === undefined)
           throw new PbError('E_INPUT', 'the phrase before returned nothing to save', {
-            fix: 'save a value or an element instead: save "{{x}}" as "y", save the "Total" Text as "y"',
+            possibleCause:
+              'the phrase before returned nothing to save (a value or an element can be saved: save "{{x}}" as "y", save the "Total" Text as "y")',
           });
         saveIt(ctx, a, v);
         return v;
@@ -4977,14 +5001,18 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       throw new PbError(
         'E_STATE',
         `${writeTarget(a.target!)} is transparent (opacity ${Math.round(faded * 1000) / 1000}): a person cannot see it to ${a.verb} it`,
-        { fix: 'wait for it to fade in, or act in full mode if the test means the hidden element' },
+        {
+          possibleCause:
+            'it is still fading in, or it is hidden on purpose (full mode acts on hidden elements)',
+        },
       );
     if (inert)
       throw new PbError(
         'E_STATE',
         `${writeTarget(a.target!)} is visible but not interactive (inert): a person cannot ${a.verb} it`,
         {
-          fix: 'wait for the page to make it active (an open dialog often makes the rest inert), or close what blocks it',
+          possibleCause:
+            'the page has not made it active yet; an open dialog often makes the rest inert until it closes',
         },
       );
   }
@@ -5029,7 +5057,9 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
             throw new PbError(
               'E_STATE',
               `the mouse went ${path === 'horizontal' ? 'horizontally' : 'vertically'} first and ${writeTarget(a.target!)} was gone when it arrived`,
-              { fix: `try ${path === 'horizontal' ? 'vertically first' : 'horizontally first'} or straight` },
+              {
+                possibleCause: `the path went over something that closed what was open (${path === 'horizontal' ? 'vertically first' : 'horizontally first'} or straight goes another way)`,
+              },
             );
           return;
         }
@@ -5177,7 +5207,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     const d = t as Description;
     if (d.quantity === 'no')
       throw new PbError('E_INPUT', `"no ${d.category ?? 'elements'}" goes with a check, not with ${a.verb}`, {
-        fix: 'ensure no Buttons are visible',
+        possibleCause:
+          '"no" is for checks (ensure no Buttons are visible); an action needs something to act on',
       });
     // Elements that are still coming: wait a little for the first, never failing here.
     if (d.quantity !== 'any')
@@ -5194,13 +5225,13 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     // judgment call from docs/research/zero-matches.md: the same word means the same thing).
     if (d.every && n === 0)
       throw new PbError('E_NOT_FOUND', `${writeTarget(d)}: there is nothing to ${a.verb}`, {
-        fix: `any ${categoryWord(d.category ?? '')?.singular ?? 'element'} acts on one if there is one, and on none without failing`,
+        possibleCause: `a plural needs at least one (any ${categoryWord(d.category ?? '')?.singular ?? 'element'} acts on one if there is one, and on none without failing)`,
       });
     // A plural means more than one, as in plain English (2026-12-04, locked).
     if (d.plural && !d.every && n < 2)
       throw new PbError('E_NOT_FOUND', `"${d.category}" means more than one; ${n} found: ${writeTarget(d)}`, {
-        fix: n
-          ? `the ${categoryWord(d.category!)?.singular ?? 'element'} (one), or any ${categoryWord(d.category!)?.singular ?? 'element'}`
+        possibleCause: n
+          ? `a plural asks for more than one, and only one is here (the ${categoryWord(d.category!)?.singular ?? 'element'}, or any ${categoryWord(d.category!)?.singular ?? 'element'}, takes one)`
           : undefined,
       });
     await actOnEach(loc, n, act, ctx);
@@ -5250,7 +5281,9 @@ async function runQuantifiedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
       ? `${writeAction(a)}: no ${word} was found, and every needs at least one`
       : `${writeAction(a)}: it holds for ${ok} of ${n} ${d.category ?? 'elements'}`,
     d.every && n === 0
-      ? { fix: `if none is fine, say what must not be there: ensure no ${word} is not ...` }
+      ? {
+          possibleCause: `the check needs at least one; when none is fine, the check is what must not be there (ensure no ${word} is not ...)`,
+        }
       : undefined,
   );
   if (a.check === 'verify') softFail(err);
@@ -5325,7 +5358,10 @@ async function testPlan(
  */
 export function locateQuery(query: string, opts: { page?: Page; mode?: StepMode } = {}): Locator {
   const page = opts.page ?? currentPage();
-  if (!page) throw new PbError('E_STATE', 'locateQuery() has no page', { fix: 'pass { page }' });
+  if (!page)
+    throw new PbError('E_STATE', 'locateQuery() has no page', {
+      possibleCause: 'no page was given ({ page })',
+    });
   const mode = opts.mode ?? 'human';
   return compileQuery(page, query, (r, d) => candidates(r, d, mode)).locator(NOT_OVERLAY);
 }
@@ -5460,7 +5496,8 @@ export async function pb(
   if (opts.reuse === 'run') {
     if (!opts.name)
       throw new PbError('E_INPUT', 'reuse needs a named step', {
-        fix: "pb(sentence, { name: 'logIn', reuse: 'run' })",
+        possibleCause:
+          "the step has no name, and only a named step can be reused (pb(sentence, { name: 'logIn', reuse: 'run' }))",
       });
     return reuseStep(sentence, opts, ctx);
   }

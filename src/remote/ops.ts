@@ -84,7 +84,7 @@ export const machineServe = defineOp({
   }) {
     if (i.port === 4444)
       throw new PbError('E_INPUT', "port 4444 is Selenium Grid's; the machine server takes its own port", {
-        fix: `--port ${DEFAULT_MACHINE_PORT}`,
+        possibleCause: `--port ${DEFAULT_MACHINE_PORT}`,
       });
     const s = await startMachineServer({
       port: i.port,

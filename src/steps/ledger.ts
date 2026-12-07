@@ -168,7 +168,7 @@ export function ledgerQuery(q: LedgerQuery = {}, root = process.cwd(), now = Dat
     since = span !== undefined ? now - span : Date.parse(q.since);
     if (Number.isNaN(since))
       throw new PbError('E_INPUT', `"${q.since}" is not a time or a span`, {
-        fix: 'use 30m, 1h, 2d or an ISO time',
+        possibleCause: 'use 30m, 1h, 2d or an ISO time',
       });
   }
   const t = q.text?.toLowerCase();

@@ -309,7 +309,7 @@ function parseHead(tokens: Token[], src: string): Description {
     const name = words.join(' ');
     if (!getCategory(name)) {
       throw new PbError('E_INPUT', `unknown element category "${name}" in "${src}"`, {
-        fix: 'use a built-in category (Button, Link, Textbox, ...) or registerCategory()',
+        possibleCause: 'use a built-in category (Button, Link, Textbox, ...) or registerCategory()',
       });
     }
     d.category = name;
@@ -318,7 +318,7 @@ function parseHead(tokens: Token[], src: string): Description {
   }
   if (d.category === undefined && d.text === undefined && !d.selector && !d.where && d.group === undefined) {
     throw new PbError('E_INPUT', `"${src}" names no element`, {
-      fix: 'add quoted text or a category, e.g. the "Save" Button',
+      possibleCause: 'add quoted text or a category, e.g. the "Save" Button',
     });
   }
   return d;

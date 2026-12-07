@@ -10,7 +10,7 @@ window.pbApi = (() => {
       body: JSON.stringify({ op, input, opts: { surface: cfg.surface || 'gui', ...opts } }),
     });
     const env = await r.json();
-    if (!env.ok) throw Object.assign(new Error(env.err.msg), { code: env.err.code, fix: env.err.fix });
+    if (!env.ok) throw Object.assign(new Error(env.err.msg), { code: env.err.code, cause: env.err.cause });
     return env.items;
   }
   function events(onEvent) {

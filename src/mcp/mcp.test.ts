@@ -58,6 +58,6 @@ test('the human tool list has what ask needs, and a tool outside the tier says s
     JSON.parse(JSON.parse(lines.find((l) => JSON.parse(l).id === id)!).result.content[0].text);
   assert.equal(env(1).err.code, 'E_TIER');
   assert.equal(env(1).err.retry, false);
-  assert.ok(env(1).err.msg && env(1).err.fix);
+  assert.ok(env(1).err.msg && env(1).err.cause);
   assert.equal(env(2).err.code, 'E_UNKNOWN_OP');
 });

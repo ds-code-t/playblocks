@@ -353,7 +353,7 @@ export function saveDefinition(
   const file = join(dir, `${base}.ts`);
   if (existsSync(file) && !overwrite)
     throw new PbError('E_STATE', `${posix(relative(cwd, file))} already exists`, {
-      fix: 'choose another name, or save with overwrite',
+      possibleCause: 'choose another name, or save with overwrite',
     });
   const text = writeDefinition(d);
   writeFileSync(file, text);

@@ -135,7 +135,7 @@ export const openOp = defineOp({
       const f = join(ddir, 'perf-trace.json.gz');
       if (!existsSync(f))
         throw new PbError('E_NOT_FOUND', 'this run has no performance trace', {
-          fix: "set diagnosis: 'full' (or PLAYBLOCKS_DIAGNOSIS=full) and run the test again",
+          possibleCause: "set diagnosis: 'full' (or PLAYBLOCKS_DIAGNOSIS=full) and run the test again",
         });
       diagnosis!.perf = (await perfFindings(f)).join('\n');
     }
@@ -200,12 +200,12 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function withNote(e: unknown, note: string): unknown {
   if (e instanceof PbError) {
     return new PbError(e.code, e.message, {
-      fix: [e.fix, note].filter(Boolean).join('; '),
+      possibleCause: [e.possibleCause, note].filter(Boolean).join('; '),
       candidates: e.candidates,
       cause: e,
     });
   }
-  return new PbError('E_INTERNAL', (e as Error)?.message ?? String(e), { fix: note, cause: e });
+  return new PbError('E_INTERNAL', (e as Error)?.message ?? String(e), { possibleCause: note, cause: e });
 }
 
 export const rerunOp = defineOp({
@@ -305,7 +305,7 @@ export const rerunCleanupOp = defineOp({
     }
     const r = removeRerunWorktree(registeredWorktreeRoot(wt), wt);
     if (r.error)
-      throw new PbError('E_STATE', r.error, { fix: 'close programs using the worktree and retry' });
+      throw new PbError('E_STATE', r.error, { possibleCause: 'close programs using the worktree and retry' });
     return r;
   },
 });
@@ -341,7 +341,7 @@ export const branchOp = defineOp({
     if (!existsSync(specFile)) throw new PbError('E_NOT_FOUND', 'the record has no spec text');
     const target = resolve(ctx.cwd, i.name);
     if (existsSync(target))
-      throw new PbError('E_STATE', `${i.name} already exists`, { fix: 'choose another --name' });
+      throw new PbError('E_STATE', `${i.name} already exists`, { possibleCause: 'choose another --name' });
     const spec = readFileSync(specFile, 'utf8').replace(/^\/\/ playblocks-branch-of: .*\n/m, '');
     mkdirSync(resolve(target, '..'), { recursive: true });
     writeFileSync(target, `// playblocks-branch-of: ${rec.id}\n${spec}`);

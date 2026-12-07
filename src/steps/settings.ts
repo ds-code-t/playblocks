@@ -636,7 +636,7 @@ export function envLayer(env: NodeJS.ProcessEnv = process.env): {
       const top = key.split('.')[0];
       check({ [top]: patch[top] }, name);
     } catch (e) {
-      throw new PbError('E_CONFIG', `${name}: ${(e as Error).message}`, { fix: `check ${name}` });
+      throw new PbError('E_CONFIG', `${name}: ${(e as Error).message}`, { possibleCause: `check ${name}` });
     }
   return { patch: patch as SettingsPatch, from };
 }
@@ -1473,7 +1473,8 @@ function checkReportPortal(v: unknown, where: string): void {
         'E_INPUT',
         `setting "reportPortal" in ${where} has "${k}": the API key is never written in settings`,
         {
-          fix: 'put the key in a secret (PLAYBLOCKS_SECRET_REPORT_PORTAL_API_KEY, or a secret provider) and name it with apiKeySecret if not reportPortalApiKey',
+          possibleCause:
+            'put the key in a secret (PLAYBLOCKS_SECRET_REPORT_PORTAL_API_KEY, or a secret provider) and name it with apiKeySecret if not reportPortalApiKey',
         },
       );
   for (const k of ['endpoint', 'project', 'apiKeySecret', 'launch'])

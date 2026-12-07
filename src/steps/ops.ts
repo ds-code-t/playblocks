@@ -381,7 +381,7 @@ export const profileMapOp = defineOp({
         'E_INPUT',
         i.again ? `no earlier map for "${i.app}" to rerun` : 'give the snapshot files',
         {
-          fix: `playblocks profile map ${i.app} shots/home.json shots/list.json`,
+          possibleCause: `playblocks profile map ${i.app} shots/home.json shots/list.json`,
         },
       );
     await loadSelectorFiles(ctx.cwd);
@@ -442,7 +442,8 @@ export const reportCoverageOp = defineOp({
         'E_INPUT',
         `the coverage report was not written: it still holds ${r.refused.join('; ')}`,
         {
-          fix: 'remove or rename what it names (in the profile definitions, or add the word to the deny list to see where it comes from), then run report coverage again',
+          possibleCause:
+            'remove or rename what it names (in the profile definitions, or add the word to the deny list to see where it comes from), then run report coverage again',
           candidates: r.refused,
         },
       );

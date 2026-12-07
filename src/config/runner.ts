@@ -14,7 +14,7 @@ export function resolvePlaywrightCli(cwd: string): string {
     } catch {}
   }
   throw new PbError('E_CONFIG', '@playwright/test is not installed', {
-    fix: 'npm install -D @playwright/test',
+    possibleCause: 'npm install -D @playwright/test',
   });
 }
 
@@ -142,9 +142,9 @@ export function failureText(
   if (got) parts.push(got.trim().replace(/\s+/g, ' '));
   const mean = lines.find((l) => /^Did you mean /.test(l.trim()));
   if (mean) parts.push(mean.trim());
-  // The failure's fix (Grok's Casita retest, round 3): kept like "Did you mean".
-  const fix = lines.find((l) => /^Fix: /.test(l.trim()));
-  if (fix) parts.push(fix.trim());
+  // The failure's possible cause (CS 60; Grok's Casita retest, round 3): kept like "Did you mean".
+  const cause = lines.find((l) => /^Possible cause: /.test(l.trim()));
+  if (cause) parts.push(cause.trim());
   // Nothing matched the description: say so plainly.
   if (lines.some((l) => /element\(s\) not found/i.test(l)) && !/not found/i.test(parts.join(' ')))
     parts.push('the element was not found');
@@ -189,7 +189,7 @@ export function noReport(code: number, output: string): PbError {
     'E_CONFIG',
     `playwright exited ${code} without a report: ${[first, ...tail].filter(Boolean).join(' | ')}`,
     {
-      fix: pkg
+      possibleCause: pkg
         ? `install it in this project: npm i -D ${pkg}`
         : 'run npx playwright test here to see the whole output',
     },
@@ -214,7 +214,8 @@ export function loadError(
   if (!errors.length && ran > 0) return undefined;
   if (!errors.length) {
     return new PbError('E_CONFIG', `no tests ran (playwright exited ${code})`, {
-      fix: 'check the spec file names and --grep; run npx playwright test --list here to see what is found',
+      possibleCause:
+        'check the spec file names and --grep; run npx playwright test --list here to see what is found',
     });
   }
   const e = noReport(code, errors.map((x) => x.message).join('\n'));
@@ -243,7 +244,7 @@ export function loadError(
     `playwright could not load the tests: ${first}${said.length ? ` (${said.join(' | ')})` : ''}${errors.length > 1 ? ` (and ${errors.length - 1} more)` : ''}${
       ran ? `; the rest ran: ${st.unexpected ?? 0} failed, ${st.expected ?? 0} passed` : ''
     }`,
-    { fix: e.fix },
+    { possibleCause: e.possibleCause },
   );
 }
 
@@ -394,7 +395,7 @@ export async function runTests(
       'E_ASSERT',
       `${summary.failed} failed, ${summary.passed} passed${shown ? `: ${shown}` : ''}`,
       {
-        fix: `full report: ${summaryFile}`,
+        possibleCause: `full report: ${summaryFile}`,
       },
     );
   }

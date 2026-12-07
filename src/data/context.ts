@@ -94,11 +94,11 @@ const testTables = new WeakMap<Scope, Set<string>>();
 export function registerKeyedTable(key: string, rows: unknown, fileKeyExists: (k: string) => boolean): void {
   if (!/^[A-Za-z_][\w-]*$/.test(key))
     throw new PbError('E_INPUT', `bad table key "${key}": use a plain name`, {
-      fix: "table([...], { key: 'buyers' })",
+      possibleCause: "table([...], { key: 'buyers' })",
     });
   if (fileKeyExists(key))
     throw new PbError('E_INPUT', `two things have the key "${key}": this table and a data file`, {
-      fix: 'give the table another key',
+      possibleCause: 'give the table another key',
     });
   const info = currentTestInfo();
   if (info) {
@@ -106,7 +106,7 @@ export function registerKeyedTable(key: string, rows: unknown, fileKeyExists: (k
     const seen = testTables.get(scope) ?? new Set<string>();
     if (seen.has(key) || fileTables.get(info.file)?.has(key))
       throw new PbError('E_INPUT', `the table key "${key}" is used twice in this test`, {
-        fix: 'give each table its own key',
+        possibleCause: 'give each table its own key',
       });
     seen.add(key);
     testTables.set(scope, seen);
@@ -117,7 +117,7 @@ export function registerKeyedTable(key: string, rows: unknown, fileKeyExists: (k
   const m = fileTables.get(file) ?? new Map<string, unknown>();
   if (m.has(key))
     throw new PbError('E_INPUT', `the table key "${key}" is used twice in ${file}`, {
-      fix: 'give each table its own key',
+      possibleCause: 'give each table its own key',
     });
   m.set(key, rows);
   fileTables.set(file, m);
@@ -506,7 +506,7 @@ export function flow<R>(
   ) => R | Promise<R>;
   if (typeof fn !== 'function')
     throw new PbError('E_INPUT', `flow "${name}" needs a function`, {
-      fix: "flow('Checkout', async ({ name }) => { ... })",
+      possibleCause: "flow('Checkout', async ({ name }) => { ... })",
     });
   const opts = ((typeof fnOrOpts === 'function' ? maybeFn : fnOrOpts) ?? {}) as FlowOptions;
   const defaults = { ...(opts.defaults ?? {}) };
@@ -514,7 +514,7 @@ export function flow<R>(
   const run = async (input: FlowInput = {}, set?: string, call: FlowCallOptions = {}) => {
     if (input === null || typeof input !== 'object' || Array.isArray(input))
       throw new PbError('E_INPUT', `flow "${name}" takes a map of named values`, {
-        fix: `${name}({ name: 'Ada' }), or in a sentence: run "${name}" with {{ {"name": "Ada"} }}`,
+        possibleCause: `${name}({ name: 'Ada' }), or in a sentence: run "${name}" with {{ {"name": "Ada"} }}`,
       });
     const setNames = Object.keys(sets);
     if (set !== undefined && !(set in sets))
@@ -523,7 +523,7 @@ export function flow<R>(
         `flow "${name}" has no set of defaults named "${set}"${setNames.length ? '' : ' (it has none; values go in a map of named values)'}`,
         {
           candidates: setNames,
-          fix: setNames.length
+          possibleCause: setNames.length
             ? `one of: ${setNames.join(', ')}`
             : `run "${name}" with {{ {"name": "Ada"} }}, or give it sets: flow('${name}', fn, { sets: { ${set}: { ... } } })`,
         },

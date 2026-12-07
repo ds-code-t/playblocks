@@ -64,7 +64,7 @@ function ms(v: number | string | undefined, fallback: number): number {
   );
   if (!m)
     throw new PbError('E_INPUT', `can't read the time "${v}"`, {
-      fix: 'a number of ms, or "30 seconds", "5 minutes"',
+      possibleCause: 'a number of ms, or "30 seconds", "5 minutes"',
     });
   const u = (m[2] ?? 'ms').toLowerCase();
   const f = /^ms|^milli/.test(u) ? 1 : /^h/.test(u) ? 3_600_000 : /^m/.test(u) ? 60_000 : 1000;
@@ -126,7 +126,8 @@ export async function repeat(
         'E_INPUT',
         `repeat for every row needs a table, got ${JSON.stringify(r)?.slice(0, 80)}`,
         {
-          fix: "repeat({ forEveryRow: table([...]) }, ...) or repeat({ forEveryRow: 'buyers' }, ...)",
+          possibleCause:
+            "repeat({ forEveryRow: table([...]) }, ...) or repeat({ forEveryRow: 'buyers' }, ...)",
         },
       );
     // Rows switched off are skipped.
@@ -144,12 +145,13 @@ export async function repeat(
       throw new PbError(
         'E_NOT_FOUND',
         `repeat for every ${typeof over === 'string' ? over : 'item of the list'}: there is nothing to repeat for`,
-        { fix: 'forAny allows none' },
+        { possibleCause: 'forAny allows none' },
       );
   }
   if (kinds !== 1)
     throw new PbError('E_INPUT', 'repeat takes one of: a number of times, while, until, or forEveryRow', {
-      fix: "repeat(3, ...), repeat({ while: 'the \"Next\" Button is enabled' }, ...), repeat({ forAny: '{{orders}}' }, ...)",
+      possibleCause:
+        "repeat(3, ...), repeat({ while: 'the \"Next\" Button is enabled' }, ...), repeat({ forAny: '{{orders}}' }, ...)",
     });
   let left: number | undefined = rows?.length ?? list?.items.length;
   if (o.times !== undefined) {
@@ -197,7 +199,7 @@ export async function repeat(
           'E_TIMEOUT',
           `${title} ran out: ${pass} passes${Date.now() > until ? ', out of time' : ''}`,
           {
-            fix: 'raise max or maxTime in the repeat settings, or check the condition',
+            possibleCause: 'raise max or maxTime in the repeat settings, or check the condition',
           },
         );
       // A watchdog trigger stopped the step this loop is in: stop between passes.

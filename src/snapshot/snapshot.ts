@@ -176,7 +176,8 @@ export class Snapshot {
       const raw = file as unknown as { meta?: unknown; states?: unknown[] };
       if (raw && raw.meta && Array.isArray(raw.states))
         throw new PbError('E_INPUT', 'this is a raw desktop tree, not a snapshot', {
-          fix: 'open the .snapshot.json written beside it (composite-dump writes both), or convert the tree with uiaToMarkup from the Windows driver',
+          possibleCause:
+            'open the .snapshot.json written beside it (composite-dump writes both), or convert the tree with uiaToMarkup from the Windows driver',
         });
       throw new PbError('E_INPUT', 'snapshot needs html');
     }
@@ -323,7 +324,7 @@ export class Snapshot {
     const n = this.byRef.get(ref);
     if (!n)
       throw new PbError('E_STALE_REF', `no node "${ref}" in this snapshot`, {
-        fix: 'take a new snapshot and find the element again',
+        possibleCause: 'take a new snapshot and find the element again',
       });
     return n;
   }

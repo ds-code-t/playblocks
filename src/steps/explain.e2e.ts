@@ -42,10 +42,10 @@ test('failures explain themselves with the composite (Grok, part 3)', async (t) 
     /The composite: n\d+ \(button \\"Covered\\"\) is covered by n\d+ \(div\): a person would wait for it to go/,
   );
   assert.match(msg('element in a closed tab'), /a person would first click the \\"Two\\" Tab/);
-  // The fix reaches the run record and the test runner's own output (Grok's Casita retest).
+  // The possible cause reaches the run record and the test runner's own output (CS 60).
   assert.match(
     msg('element in a closed tab'),
-    /Fix: say it in the test .*settings\(\{ reveal: \{ select: true \} \}\)/,
+    /Possible cause: the test does not click the \\"Two\\" Tab first.*reveal: \{ select: true \} would allow it/,
   );
   const ctxFile = walk(join(dir, 'test-results')).find(
     (f) => /closed-tab/.test(f) && f.endsWith('error-context.md'),

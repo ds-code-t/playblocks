@@ -25,7 +25,9 @@ export interface DataHandle {
 function testScopeOrThrow(): Scope {
   const s = getTestScope();
   if (!s)
-    throw new PbError('E_STATE', 'no test is running', { fix: 'use data.worker or data.run outside tests' });
+    throw new PbError('E_STATE', 'no test is running', {
+      possibleCause: 'use data.worker or data.run outside tests',
+    });
   return s;
 }
 

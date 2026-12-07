@@ -89,7 +89,7 @@ export const queryOp = defineOp({
     for (const [k, v] of Object.entries(named)) if (v) parts.set[k] = v;
     if (parts.set.since && search.spanMs(parts.set.since) === undefined)
       throw new PbError('E_INPUT', `"${parts.set.since}" is not a time span`, {
-        fix: 'use 30m, 6h, 2d or 1w',
+        possibleCause: 'use 30m, 6h, 2d or 1w',
       });
     const { sql: w, args: p, problems } = searchWhere(parts);
     if (problems.length) throw new PbError('E_INPUT', `cannot search for ${problems.join(', ')}`);

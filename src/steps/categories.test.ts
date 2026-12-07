@@ -59,8 +59,8 @@ test('categories.set, categories.show, categories.remove and categories.reset (b
   resetCatalog();
   await assert.rejects(loadSelectorFiles(cwd), /extends, also or only, which are gone[\s\S]*/);
   await assert.rejects(
-    loadSelectorFiles(cwd).catch((e: { fix?: string }) => {
-      throw new Error(e.fix);
+    loadSelectorFiles(cwd).catch((e: { possibleCause?: string }) => {
+      throw new Error(e.possibleCause);
     }),
     /"usual":"checkbox"/,
   );

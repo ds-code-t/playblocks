@@ -87,7 +87,7 @@ export const deltaOriginal = defineOp({
     const text = originalAt(d, ctx.cwd);
     if (text === undefined)
       throw new PbError('E_NOT_FOUND', 'the delta has no committed original to go back to', {
-        fix: 'it was made against a file never committed, or not a file',
+        possibleCause: 'it was made against a file never committed, or not a file',
       });
     return { file: d.base?.file, commit: d.base?.commit, text };
   },

@@ -19,7 +19,7 @@ export function scan(src: string): Part[] {
       const end = findClose(src, i + 2);
       if (end < 0)
         throw new PbError('E_TEMPLATE', `unclosed "{{" in "${src}"`, {
-          fix: 'close it with }} or write \\{{',
+          possibleCause: 'close it with }} or write \\{{',
         });
       if (text) parts.push({ kind: 'text', text });
       text = '';

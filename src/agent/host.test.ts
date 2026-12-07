@@ -331,7 +331,7 @@ test("a generated page's refused op has the same envelope as every other refusal
   assert.deepEqual(Object.keys(env).sort(), ['err', 'ms', 'ok', 'op']);
   assert.deepEqual(
     Object.keys(env.err!).sort(),
-    Object.keys({ ...other.err!, fix: '' })
+    Object.keys({ ...other.err!, cause: '' })
       .filter((k) => k !== 'candidates')
       .sort(),
   );

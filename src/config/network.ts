@@ -100,7 +100,7 @@ export function chooseProxy(
         'E_CONFIG',
         `the proxy "${n}" is the machine's own, and network.strict allows only named entries`,
         {
-          fix: 'name a proxy entry with a url, or turn network.strict off',
+          possibleCause: 'name a proxy entry with a url, or turn network.strict off',
         },
       );
     if (e === 'environment') {
@@ -192,7 +192,7 @@ export function chooseCertificate(
     } catch {}
   }
   throw new PbError('E_CONFIG', `no PEM file in ${CERTS_DIR}/ matches the certificate "${n}"`, {
-    fix: `put the PEM file in ${CERTS_DIR}/ or give its file`,
+    possibleCause: `put the PEM file in ${CERTS_DIR}/ or give its file`,
   });
 }
 
@@ -397,7 +397,7 @@ export async function networkDoctor(
   try {
     out.push({ level: 'ok', text: `proxy: ${chooseProxy(st, undefined, env).source}` });
   } catch (e) {
-    out.push({ level: 'error', text: (e as Error).message, fix: (e as PbError).fix });
+    out.push({ level: 'error', text: (e as Error).message, fix: (e as PbError).possibleCause });
   }
   for (const n of Object.keys(st.certificates)) {
     try {
@@ -441,7 +441,7 @@ export async function networkDoctor(
           text: `certificate "${n}": ${certs.length} certificates in ${c.file}, the nearest expiry in ${soonest} days`,
         });
     } catch (e) {
-      out.push({ level: 'error', text: (e as Error).message, fix: (e as PbError).fix });
+      out.push({ level: 'error', text: (e as Error).message, fix: (e as PbError).possibleCause });
     }
   }
   // The proxy itself, and each target through it: only when asked (this reaches the network).

@@ -168,7 +168,7 @@ export function saveValue(scope: Scope, path: string, value: unknown, opts: Save
   const constant = ms.find((m) => m.constant);
   if (constant && scope.owner(head))
     throw new PbError('E_STATE', `"${path}" is a constant (set in ${constant.where}) and cannot change`, {
-      fix: 'save under another name',
+      possibleCause: 'save under another name',
     });
   // Rules are a contract: a broken one throws, unless it is marked ignore (then the value is skipped).
   const ignored = new Set(ms.flatMap((m) => m.ignore ?? []));
@@ -183,7 +183,7 @@ export function saveValue(scope: Scope, path: string, value: unknown, opts: Save
         'E_ASSERT',
         `"${path}" takes ${broken} values only; got ${JSON.stringify(v) ?? 'nothing'}`,
         {
-          fix: `save something that fits, or mark the rule "ignore" to skip such values (keeping ${broken} only)`,
+          possibleCause: `save something that fits, or mark the rule "ignore" to skip such values (keeping ${broken} only)`,
         },
       );
     for (const fn of skipListeners) fn({ key: path, value: v, rule: broken, scope: scope.name });
@@ -275,7 +275,7 @@ export function saveValue(scope: Scope, path: string, value: unknown, opts: Save
       if (full === 'ignore') continue;
       if (full === 'error')
         throw new PbError('E_STATE', `"${path}" keeps ${keep} value${keep === 1 ? '' : 's'} and is full`, {
-          fix: 'save under another name, or let it roll (drop the oldest)',
+          possibleCause: 'save under another name, or let it roll (drop the oldest)',
         });
       h.splice(0, h.length - keep + 1);
     }
@@ -326,7 +326,7 @@ export function writeMatches(
     throw new PbError(
       'E_INPUT',
       `${bad.length} match${bad.length === 1 ? ' is' : 'es are'} not stored data (the query computed ${JSON.stringify(bad[0]).slice(0, 80)}); nothing was changed`,
-      { fix: 'write through a plain path or filter, not a computed value' },
+      { possibleCause: 'write through a plain path or filter, not a computed value' },
     );
   for (const m of matches) {
     if (Object.isFrozen(m))

@@ -106,7 +106,7 @@ export class Scope {
   set(key: string, value: unknown): void {
     if (this.#readonly) {
       throw new PbError('E_STATE', `${this.kind} values are read-only here`, {
-        fix:
+        possibleCause:
           this.kind === 'run' ? 'set run values in globalSetup, or use data.worker / data.test' : undefined,
       });
     }

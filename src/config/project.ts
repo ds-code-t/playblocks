@@ -116,7 +116,7 @@ export async function loadProject(file: string | undefined): Promise<Plain> {
     return cfg as Plain;
   } catch (e) {
     throw new PbError('E_CONFIG', `could not load ${file}: ${(e as Error).message.split('\n')[0]}`, {
-      fix: 'check the file for errors, or run it with: npx playwright test --list',
+      possibleCause: 'check the file for errors, or run it with: npx playwright test --list',
     });
   }
 }

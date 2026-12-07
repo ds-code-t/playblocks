@@ -76,7 +76,8 @@ export function compileQuery(src: string): ReturnType<Jsonata> {
   } catch (err) {
     const x = err as { message?: string; position?: number };
     throw new PbError('E_TEMPLATE', `bad query {{${src}}}: ${x.message ?? String(err)}`, {
-      fix: x.position !== undefined ? `near character ${x.position}` : 'check the brackets and quotes',
+      possibleCause:
+        x.position !== undefined ? `near character ${x.position}` : 'check the brackets and quotes',
     });
   }
   for (const [name, f] of functions) e.registerFunction(name, f.fn, f.sig);

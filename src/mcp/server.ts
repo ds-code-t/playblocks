@@ -169,7 +169,7 @@ export const MCP_INSTRUCTIONS = [
   'Project: spec_list/spec_open/spec_save read and write specs; parse checks a sentence; phrases lists the grammar; flows_map shows tests and flows; data_tree and keys_list the data; doctor checks the setup.',
   'The person: chat_send/chat_wait/chat_read talk in the Workbench chat; ask asks a question with choices; point and guide_walkthrough show them where on the page; wb_open and wb_state open and read the Workbench.',
   'New here? agents_guide gives the first page (what PlayBlocks is, the Workbench boundary, the first tool for each task); agents_guide <chapter> gives a chapter.',
-  'More: ops lists every operation (ops with a prefix, verbose for params); op runs any of them by name. Replies are JSON envelopes {ok, items, err: {code, msg, fix}}; follow err.fix.',
+  'More: ops lists every operation (ops with a prefix, verbose for params); op runs any of them by name. Replies are JSON envelopes {ok, items, err: {code, msg, cause}}; read err.cause first.',
 ].join('\n');
 
 /** Serve MCP on stdin/stdout until stdin closes. */
@@ -254,7 +254,7 @@ export async function serveMcp(o: McpOptions): Promise<void> {
                   err: {
                     code: 'E_TIER',
                     msg: `${anyTool.get(name)} is not one of the ${surface.mode}-mode tools`,
-                    fix: 'a person cannot do this; the agent can, through the MCP server without --human',
+                    cause: 'a person cannot do this; the agent can, through the MCP server without --human',
                     retry: false,
                   },
                 }

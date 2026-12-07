@@ -20,9 +20,9 @@ test('reveal: a step does not close a cover on its own unless the setting allows
   } as unknown as Driver;
   await assert.rejects(
     runOnDriver(driverHost(driver, process.cwd()), 'click the 2nd "Save" Button', { mode: 'full' }),
-    (e: Error & { fix?: string }) => {
+    (e: Error & { possibleCause?: string }) => {
       assert.match(e.message, /not visible: a person would first close the "Promo" Dialog/);
-      assert.match(e.fix ?? '', /settings\(\{ reveal: \{ dismiss: true \} \}\)/);
+      assert.match(e.possibleCause ?? '', /reveal: \{ dismiss: true \} would allow it/);
       return true;
     },
   );
@@ -43,10 +43,10 @@ test('a cover that does not go away: the fix is not the reveal that just failed'
   const h = driverHost(driver, process.cwd());
   await assert.rejects(
     runOnDriver(h, 'click the 2nd "Save" Button', { mode: 'full' }),
-    (e: Error & { fix?: string }) => {
+    (e: Error & { possibleCause?: string }) => {
       assert.match(e.message, /still not visible after: dismiss/);
-      assert.doesNotMatch(e.fix ?? '', /^try: dismiss/);
-      assert.match(e.fix ?? '', /close it with its own button/);
+      assert.doesNotMatch(e.possibleCause ?? '', /^dismiss .* has not been tried/);
+      assert.match(e.possibleCause ?? '', /its own button closes it/);
       return true;
     },
   );
@@ -231,12 +231,15 @@ test('a window still drawing: the step looks again until its timeout (Grok, Casi
   assert.ok(Date.now() - t0 >= 600, 'waited for its timeout');
 });
 
-test('a name that differs only in letter case: the fix says so (Grok, Casita retest)', async () => {
+test('a name that differs only in letter case: the possible cause says so (Grok, Casita retest; CS 60)', async () => {
   const driver = { kind: 'desktop', snapshot: async () => SHOP, act: async () => {} } as unknown as Driver;
   await assert.rejects(
     runOnDriver(driverHost(driver, process.cwd()), 'click the 1st "SAVE" Button', { timeout: 300 }),
-    (e: Error & { fix?: string }) => {
-      assert.match(e.fix ?? '', /"Save" differs only in letter case: .*single quotes \('SAVE'\)/);
+    (e: Error & { possibleCause?: string }) => {
+      assert.match(
+        e.possibleCause ?? '',
+        /the page says "Save", which differs only in letter case .*single quotes, 'SAVE'/,
+      );
       return true;
     },
   );

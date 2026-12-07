@@ -525,13 +525,15 @@ export const dataNames = defineOp({
     if (i.install) {
       const git = join(ctx.cwd, '.git');
       if (!existsSync(git) || !statSync(git).isDirectory())
-        throw new PbError('E_NOT_FOUND', 'no .git folder here', { fix: 'run it in the repository root' });
+        throw new PbError('E_NOT_FOUND', 'no .git folder here', {
+          possibleCause: 'run it in the repository root',
+        });
       const hooks = join(git, 'hooks');
       mkdirSync(hooks, { recursive: true });
       const file = join(hooks, 'pre-push');
       if (existsSync(file) && !readFileSync(file, 'utf8').includes('playblocks data.names'))
         throw new PbError('E_STATE', ".git/hooks/pre-push exists and is not PlayBlocks' own", {
-          fix: 'add the line "npx --no-install playblocks data.names || exit 1" to it yourself',
+          possibleCause: 'add the line "npx --no-install playblocks data.names || exit 1" to it yourself',
         });
       writeFileSync(file, PRE_PUSH_HOOK);
       chmodSync(file, 0o755);
@@ -542,7 +544,8 @@ export const dataNames = defineOp({
         'E_INPUT',
         `names clash in the data tree: ${clashes.map((c) => `${c.folder}: ${c.names.join(' and ')}`).join('; ')}`,
         {
-          fix: 'rename one of each pair (names ignore the file extension, letter case, spaces and punctuation)',
+          possibleCause:
+            'rename one of each pair (names ignore the file extension, letter case, spaces and punctuation)',
         },
       );
     return {

@@ -190,7 +190,7 @@ export async function locateOn(
   const snap = isRef && h.last ? h.last : await h.snap();
   if (isRef && !snap.byRef.has(target))
     throw new PbError('E_STALE_REF', `no element ${target} in the latest snapshot`, {
-      fix: 'take a new snapshot (snap) and use one of its refs',
+      possibleCause: 'take a new snapshot (snap) and use one of its refs',
     });
   if (!isRef && hasPicture(target)) {
     // Picture operands score crops of the screenshot (the viewport, or the app's window).
@@ -207,7 +207,7 @@ export async function locateOn(
     if (all.length === 1) return { snap, node: all[0] };
     if (!all.length) throw new PbError('E_NOT_FOUND', `nothing matches ${target}`);
     throw new PbError('E_AMBIGUOUS', `${all.length} elements match ${target}`, {
-      fix: 'narrow it with AND, an ordinal, or >>',
+      possibleCause: 'narrow it with AND, an ordinal, or >>',
       candidates: all.slice(0, 8).map((n) => `${n.ref} ${n.role} "${n.name}"`),
     });
   }
@@ -280,7 +280,7 @@ export async function revealOn(
     if (off.length) {
       const say = off.map((s) => revealWords(cur.snap, s)).join(', then ');
       throw new PbError('E_STATE', `${describeNode(cur.node)} is not visible: a person would first ${say}`, {
-        fix: `say it in the test ("${say}"), or let steps do it: settings({ reveal: { ${[...new Set(off.map((s) => `${s.action}: true`))].join(', ')} } })`,
+        possibleCause: `the test does not ${say} first, and the setting reveal keeps steps from doing it on their own (reveal: { ${[...new Set(off.map((s) => `${s.action}: true`))].join(', ')} } would allow it)`,
       });
     }
     await h.input(() => h.driver.reveal(steps));
@@ -298,10 +298,10 @@ export async function revealOn(
     'E_STATE',
     `${node.ref} is still not visible after: ${did.join(', ')}${ev ? ` (${ev})` : ''}`,
     {
-      fix:
+      possibleCause:
         next && !tried
-          ? `try: ${next}`
-          : 'what covers it does not go away by itself: close it with its own button, or act on it first',
+          ? `${next} has not been tried yet`
+          : 'what covers it does not go away by itself (its own button closes it)',
     },
   );
 }
@@ -468,7 +468,8 @@ export async function runOnDriver(
       while (n.states.includes('disabled')) {
         if (Date.now() > end)
           throw new PbError('E_STATE', `${q} is disabled`, {
-            fix: 'a dialog in front of it may need an answer first (accept or dismiss the next Dialog), or wait until it is enabled',
+            possibleCause:
+              'a dialog in front of it may need an answer first (accept or dismiss the next Dialog), or wait until it is enabled',
           });
         await sleep(200);
         n = await target(q);
@@ -492,7 +493,7 @@ export async function runOnDriver(
   const browserOnly = (verb: string) => {
     if (!h.page)
       throw new PbError('E_UNSUPPORTED', `"${verb}" needs a browser; this is a ${h.kind} app`, {
-        fix: 'switch to a Browser first ("switch to the 1st Browser")',
+        possibleCause: 'switch to a Browser first ("switch to the 1st Browser")',
       });
     return h.page;
   };
@@ -628,7 +629,7 @@ export async function runOnDriver(
           if (h.armed) {
             h.armed = undefined;
             throw new PbError('E_NOT_FOUND', `no dialog is open to ${a.dialog}`, {
-              fix: `"${a.dialog} the next Dialog" answers the one the next step opens`,
+              possibleCause: `"${a.dialog} the next Dialog" answers the one the next step opens`,
             });
           }
         }

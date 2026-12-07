@@ -12,7 +12,7 @@ export function getAdapter(protocol: string): Adapter {
   const a = adapters.get(protocol);
   if (!a) {
     throw new PbError('E_UNSUPPORTED', `no adapter for protocol "${protocol}"`, {
-      fix: 'register one with registerAdapter()',
+      possibleCause: 'register one with registerAdapter()',
       candidates: [...adapters.keys()],
     });
   }

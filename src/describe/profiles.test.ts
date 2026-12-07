@@ -35,7 +35,7 @@ test('profiles: own definitions win, includes resolve, a clash is named until se
   );
   const m = clashMessage(r.clashes[0]);
   assert.match(m.msg, /"Pega" \(profiles\/Pega\/types.selectors.yaml\) and "Common"/);
-  assert.match(m.fix, /winners: \{ field: Pega \}/);
+  assert.match(m.cause, /winners: \{ field: Pega \}/);
   // The rest is in force: its own, Pega's own, the pack's through Pega.
   const by = Object.fromEntries(r.types.map((t) => [t.name, t]));
   assert.deepEqual(by['case card'].from, ['Claims']);

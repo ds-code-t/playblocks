@@ -56,7 +56,7 @@ export function getDefinition(name: string, cwd = process.cwd()): CallDefinition
   const d = defined.get(name) ?? fileDefs(cwd).find((x) => x.name === name) ?? treeDef(name, cwd);
   if (!d) {
     throw new PbError('E_NOT_FOUND', `no call named "${name}"`, {
-      fix: `add ${join(callsDir(cwd), `${name}.call.json`)} or defineCall()`,
+      possibleCause: `add ${join(callsDir(cwd), `${name}.call.json`)} or defineCall()`,
       candidates: listDefinitions(cwd).map((x) => x.name),
     });
   }
@@ -140,7 +140,8 @@ export function resolveRequest(
       'E_TEMPLATE',
       `the request still has unfilled templates: ${[...new Set(unfilled)].join(', ')}`,
       {
-        fix: 'save the values first, give them defaults ({{$default(x, "...")}}), or set unresolved: allow on this block',
+        possibleCause:
+          'save the values first, give them defaults ({{$default(x, "...")}}), or set unresolved: allow on this block',
       },
     );
   if (sql !== undefined) {

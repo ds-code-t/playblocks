@@ -153,7 +153,7 @@ export async function ensureHost(
       // A host that is merely slow to answer is not removed (its sessions would be lost).
       if (p === 'unknown')
         throw new PbError('E_TIMEOUT', 'the session host does not answer', {
-          fix: 'wait a moment and retry, or run: playblocks host stop',
+          possibleCause: 'wait a moment and retry, or run: playblocks host stop',
         });
       rmSync(hostFile(cwd), { force: true });
     }
@@ -164,7 +164,9 @@ export async function ensureHost(
       const h = readHost(cwd);
       if (h && (await probe(h)) === 'ours') return h;
     }
-    throw new PbError('E_TIMEOUT', 'the session host did not start', { fix: 'run: playblocks host serve' });
+    throw new PbError('E_TIMEOUT', 'the session host did not start', {
+      possibleCause: 'run: playblocks host serve',
+    });
   });
 }
 
@@ -255,7 +257,7 @@ export async function stopHost(h: HostInfo, o: StopOptions = {}): Promise<StopRe
         'E_STATE',
         `port ${h.port} answers, but not as the session host with pid ${h.pid}; nothing was signalled`,
         {
-          fix: `if process ${h.pid} is a PlayBlocks session host (for example one started by an older version), end it, then delete ${hostFile(cwd)}`,
+          possibleCause: `if process ${h.pid} is a PlayBlocks session host (for example one started by an older version), end it, then delete ${hostFile(cwd)}`,
         },
       );
     try {
@@ -275,7 +277,9 @@ export async function stopHost(h: HostInfo, o: StopOptions = {}): Promise<StopRe
   };
   for (let t = 0; t < waitMs && pidAlive(); t += 100) await new Promise((r) => setTimeout(r, 100));
   if (pidAlive())
-    throw new PbError('E_TIMEOUT', `host process ${h.pid} did not exit`, { fix: `end process ${h.pid}` });
+    throw new PbError('E_TIMEOUT', `host process ${h.pid} did not exit`, {
+      possibleCause: `end process ${h.pid}`,
+    });
   // A host killed by a signal (always on Windows) cannot remove its own file.
   forgetHost(cwd, h);
   return { stopped: h.pid, graceful };
@@ -308,7 +312,7 @@ export function forward(h: HostInfo, req: InvokeRequest): Promise<Envelope> {
       rej(
         /socket hang up|ECONNRESET/.test(e.message)
           ? new PbError('E_STATE', 'the session host stopped while this call was waiting', {
-              fix: 'start it again (any command does) and repeat the call',
+              possibleCause: 'start it again (any command does) and repeat the call',
             })
           : new PbError('E_IO', `session host: ${e.message}`),
       ),

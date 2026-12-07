@@ -44,7 +44,7 @@ export interface MachineEntry {
 
 type HttpAnswer = {
   status: number;
-  json: { ok: boolean; result?: unknown; err?: { code: string; msg: string; fix?: string } } & Record<
+  json: { ok: boolean; result?: unknown; err?: { code: string; msg: string; cause?: string } } & Record<
     string,
     unknown
   >;
@@ -138,7 +138,8 @@ export class MachineClient {
       sock.once('error', (e) =>
         fail(
           new PbError('E_IO', `${this.entry.name} (${host}:${port}) is not reachable: ${e.message}`, {
-            fix: 'check the machine server runs (playblocks machine status on the machine), the port, and the allowlist',
+            possibleCause:
+              'check the machine server runs (playblocks machine status on the machine), the port, and the allowlist',
           }),
         ),
       );
@@ -154,7 +155,7 @@ export class MachineClient {
           'E_DENIED',
           `${this.entry.name} showed a different certificate than the one trusted before (${fp.slice(0, 23)}..., expected ${want.slice(0, 23)}...)`,
           {
-            fix: `if the machine was rebuilt, put its new fingerprint in the machines list (playblocks machine status on the machine shows it), or remove its line from ${file}`,
+            possibleCause: `if the machine was rebuilt, put its new fingerprint in the machines list (playblocks machine status on the machine shows it), or remove its line from ${file}`,
           },
         );
       }
@@ -252,7 +253,11 @@ export class MachineClient {
       const err = r.json.err!;
       // Refusals (version, access) are the caller's to fix, not the machine's problem.
       if (r.status >= 500) this.o.onProblem?.('connect', err.msg);
-      throw new PbError((err.code as 'E_DENIED') ?? 'E_DENIED', err.msg, err.fix ? { fix: err.fix } : {});
+      throw new PbError(
+        (err.code as 'E_DENIED') ?? 'E_DENIED',
+        err.msg,
+        err.cause ? { possibleCause: err.cause } : {},
+      );
     }
     const c = r.json as unknown as Connected;
     this.session = c.session;
@@ -275,7 +280,7 @@ export class MachineClient {
       throw new PbError(
         (err.code as 'E_INTERNAL') ?? 'E_INTERNAL',
         `${this.entry.name}: ${err.msg}`,
-        err.fix ? { fix: err.fix } : {},
+        err.cause ? { possibleCause: err.cause } : {},
       );
     }
     return r.json.result as T;
@@ -417,7 +422,7 @@ export async function waitGranted(
         'E_TIMEOUT',
         `waited ${Math.round(limit / 1000)} s for ${what}; ${h ? `held by ${holderWords(h)}` : 'still busy'}`,
         {
-          fix:
+          possibleCause:
             kind === 'desktop'
               ? 'wait for that run to finish, raise desktopLease.maxWait, or set desktopLease.mode to force (take it over) or ignore on this flow'
               : "wait, raise the machine's slots, or pick another machine",

@@ -90,7 +90,7 @@ export function pathToQuery(src: string): string {
   let segmentStart = true;
   const fail = (why: string): never => {
     throw new PbError('E_TEMPLATE', `in {{${src}}}: ${why}`, {
-      fix: 'a path is names joined by dots; an expression starts with ( or $',
+      possibleCause: 'a path is names joined by dots; an expression starts with ( or $',
     });
   };
   while (i < s.length) {

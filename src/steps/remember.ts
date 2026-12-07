@@ -32,7 +32,10 @@ const age = (v: number | string | undefined): number | undefined => {
   if (v === undefined) return undefined;
   if (typeof v === 'number') return v;
   const m = /^(\d+(?:\.\d+)?)\s*(ms|s|m|h)?$/.exec(v.trim());
-  if (!m) throw new PbError('E_INPUT', `remember: maxAge "${v}" is not a time`, { fix: '30s, 5m, 1h or ms' });
+  if (!m)
+    throw new PbError('E_INPUT', `remember: maxAge "${v}" is not a time`, {
+      possibleCause: '30s, 5m, 1h or ms',
+    });
   return Number(m[1]) * { ms: 1, s: 1000, m: 60_000, h: 3_600_000 }[(m[2] ?? 'ms') as 'ms'];
 };
 
@@ -46,7 +49,7 @@ export function rememberScope(o: RememberOptions, from: Scope = currentScope()):
   if (o.within === 'parent') return from;
   for (let s: Scope | undefined = from; s; s = s.parent) if (loops.has(s)) return s;
   throw new PbError('E_INPUT', 'remember within the loop: this step is in no loop', {
-    fix: "within: 'parent' or 'test'",
+    possibleCause: "within: 'parent' or 'test'",
   });
 }
 

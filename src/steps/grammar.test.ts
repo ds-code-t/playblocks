@@ -474,7 +474,8 @@ test('colons and periods (2026-12-04): a colon after a context phrase, at the en
   );
   assert.throws(
     () => parseSentence('in the "Orders" Table'),
-    (e: Error & { fix?: string }) => /end it with a colon/.test(e.fix ?? ''),
+    (e: Error & { possibleCause?: string }) =>
+      /the colon that makes it the context of nested steps is missing/.test(e.possibleCause ?? ''),
   );
 });
 

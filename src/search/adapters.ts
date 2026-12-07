@@ -270,7 +270,8 @@ function runIfFailure(
 
 const badPtr = (p: string) =>
   new PbError('E_INPUT', `"${p}" is not a pointer`, {
-    fix: 'r1a2b, r1a2b/e212, r1a2b/e10..e40, r1a2b/st9, r1a2b/t1000..5000, snap:<key>/n12, img:<id>@x,y,w,h',
+    possibleCause:
+      'r1a2b, r1a2b/e212, r1a2b/e10..e40, r1a2b/st9, r1a2b/t1000..5000, snap:<key>/n12, img:<id>@x,y,w,h',
   });
 
 /** A run as a sequence (the generic input for timelines and ranges). */

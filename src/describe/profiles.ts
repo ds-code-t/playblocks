@@ -180,10 +180,10 @@ export function resolveProfile(
 }
 
 /** The message of an unsettled clash, naming both definitions and how to settle it. */
-export function clashMessage(c: ProfileClash): { msg: string; fix: string } {
+export function clashMessage(c: ProfileClash): { msg: string; cause: string } {
   const both = c.candidates.map((x) => `"${x.include}" (${x.file})`).join(' and ');
   return {
     msg: `profile "${c.profile}": the element type "${c.type}" is defined by ${both}; an unsettled clash between includes fails until the profile's settings block settles it`,
-    fix: `in profiles/${c.profile}/profile.yaml: winners: { ${c.type}: ${c.candidates[0].include} }, or ordered: true (the includes list's order decides), or define "${c.type}" in the profile itself`,
+    cause: `profiles/${c.profile}/profile.yaml names no winner for "${c.type}" (winners: { ${c.type}: ${c.candidates[0].include} }), does not set ordered: true, and the profile does not define "${c.type}" itself`,
   };
 }
