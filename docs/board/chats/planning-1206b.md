@@ -3,7 +3,7 @@
 status: active
 purpose: Group the open items by functionality into review-lock-build batches
 started: 2026-12-07T04:27:41Z
-last seen: 2026-12-07T11:10:58Z
+last seen: 2026-12-07T11:23:40Z
 inbox mark: 2026-12-07T05:49:30Z
 
 ## Log
@@ -19,3 +19,4 @@ inbox mark: 2026-12-07T05:49:30Z
 - 2026-12-07T10:29:20Z build: batch 5 G113, G115 to G118 pushed; verifying G105 to G114 and measuring the words-first locator next
 - 2026-12-07T10:48:54Z build: batches 5 and 6 pushed (G105-G119; reports build-2026-12-07-batch-5/6.md); starting batch 7
 - 2026-12-07T11:10:58Z build: batches 5, 6, 7 pushed (reports build-2026-12-07-batch-5/6/7.md); batch 8 next
+- 2026-12-07T11:23:40Z build: batches 5-8 pushed; batch 9 (G127, G128) now
