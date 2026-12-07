@@ -81,7 +81,7 @@ function warnIfNoRecords(info: TestInfo): void {
     );
 }
 
-/** Retention (2026-12-05): one worker per launch removes old local records, by the settings. */
+/** Clean-up when a run starts (G122): one worker per launch, by the utilities block's rules. */
 function pruneOldRecords(info: TestInfo): void {
   const id = process.env.PLAYBLOCKS_LAUNCH_ID;
   if (!id) return;
@@ -91,7 +91,17 @@ function pruneOldRecords(info: TestInfo): void {
     : join(root, RESULTS_DIR);
   const s = currentSettings();
   try {
-    pruneOnce(dir, id, { days: s.keepRunsDays, size: s.keepRunsSize });
+    // The utilities block's clean-up rules (D5 10, G122); the master block's old keepRuns settings
+    // only where there is no utilities block (deprecated).
+    const r = cleanUp(root, dir, 'run', {
+      launch: id,
+      fallback: { days: s.keepRunsDays, size: s.keepRunsSize },
+    });
+    if (r?.rules.from === 'master (deprecated)')
+      process.emitWarning(
+        'keepRunsDays and keepRunsSize on the master block are deprecated: put the clean-up rules on the utilities block, pb_settings/utilities.yaml (cleanUp: { days, size, on })',
+        { code: 'PLAYBLOCKS_DEPRECATED' },
+      );
   } catch (e) {
     process.emitWarning(`old run records were not pruned: ${(e as Error).message}`, {
       code: 'PLAYBLOCKS_PRUNE',
@@ -248,7 +258,7 @@ export const test = dataTest.extend<StepFixtures>({
 });
 
 export { expect };
-import { pruneOnce, recordEvent, REPORTER_PATH, RESULTS_DIR } from '../records/index.ts';
+import { cleanUp, recordEvent, REPORTER_PATH, RESULTS_DIR } from '../records/index.ts';
 import { recordCanvasText } from './canvastext.ts';
 import { RP_PICTURES_ANNOTATION } from './rpannotation.ts';
 import { keepFailureCopy, maskFieldSecrets } from './failurecopy.ts';

@@ -106,6 +106,13 @@ export const serveOp = defineOp({
     out: { type: 'string', default: DASHBOARD_DIR },
   },
   async run(i: { port: number; out: string }, ctx) {
+    // Opening the dashboard is one of the clean-up triggers (G122).
+    const { cleanUp } = await import('../records/index.ts');
+    try {
+      cleanUp(ctx.cwd, resultsDir(ctx.cwd), 'dashboard');
+    } catch (e) {
+      process.stderr.write(`old run records were not cleaned up: ${(e as Error).message}\n`);
+    }
     const d = await serveDashboard({
       resultsDir: resultsDir(ctx.cwd),
       outDir: join(ctx.cwd, i.out),

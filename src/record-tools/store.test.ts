@@ -90,7 +90,7 @@ test('records written on Windows by older versions read back with / separators',
   assert.equal((errs.items![0] as { loc: string }).loc, 'tests/e2e/shop.spec.ts:7');
 });
 
-test('records pin keeps a launch from pruning; keepRunsDays and keepRunsSize default to 3 days and 2GB', async (t) => {
+test('records pin keeps a launch from pruning; records clean uses the utilities block (3 days and 2GB by default)', async (t) => {
   const cwd = tempDir(t, 'pb-pin-');
   const results = join(cwd, 'playblocks-results');
   const id = writeWindowsRecord(results).split('/')[0];
@@ -101,15 +101,20 @@ test('records pin keeps a launch from pruning; keepRunsDays and keepRunsSize def
   assert.ok(existsSync(join(results, id, 'pinned')));
   await cli('records', 'pin', id, '--off');
   assert.ok(!existsSync(join(results, id, 'pinned')));
-  const { SETTINGS_DEFAULTS } = await import('../steps/index.ts');
-  assert.equal(SETTINGS_DEFAULTS.keepRunsDays, 3);
-  assert.equal(SETTINGS_DEFAULTS.keepRunsSize, '2GB');
-  // The settings as the fixture passes them: a pinned launch survives even a zero-day limit.
-  const { pruneRecords } = await import('../records/index.ts');
-  const settings = { ...SETTINGS_DEFAULTS, keepRunsDays: 0, keepRunsSize: '1KB' };
+  // The utilities block's defaults (G122): 3 days and 2GB; records clean runs them now.
+  const { readUtilities } = await import('../records/index.ts');
+  assert.deepEqual(readUtilities(cwd).cleanUp, {
+    days: 3,
+    size: '2GB',
+    on: ['run', 'workbench', 'dashboard', 'ledger'],
+  });
+  // A pinned launch survives even a zero-day limit.
+  mkdirSync(join(cwd, 'pb_settings'), { recursive: true });
+  writeFileSync(join(cwd, 'pb_settings', 'utilities.yaml'), 'cleanUp:\n  days: 0\n  size: 1KB\n');
   await cli('records', 'pin', id);
   mkdirSync(join(results, 'zz-newer'), { recursive: true });
   writeFileSync(join(results, 'zz-newer', 'launch.json'), '{}');
-  assert.deepEqual(pruneRecords(results, { days: settings.keepRunsDays, size: settings.keepRunsSize }), []);
+  const cleaned = await cli('records', 'clean');
+  assert.deepEqual((cleaned.items![0] as { removed: string[] }).removed, []);
   assert.ok(existsSync(join(results, id)));
 });

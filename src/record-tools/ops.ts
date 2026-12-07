@@ -326,6 +326,19 @@ export const pinOp = defineOp({
   },
 });
 
+export const cleanOp = defineOp({
+  name: 'records.clean',
+  summary:
+    "Clean up old local run records now, by the utilities block's rules (pb_settings/utilities.yaml, cleanUp: { days, size, on }); for a scheduled CI job. Pinned runs and the newest launch are kept",
+  tags: WRITE,
+  params: {},
+  async run(_i: Record<string, never>, ctx) {
+    const { cleanUp } = await import('../records/index.ts');
+    const r = cleanUp(ctx.cwd, resultsDir(ctx.cwd), 'command')!;
+    return { removed: r.removed, rules: r.rules.cleanUp, from: r.rules.from };
+  },
+});
+
 export const branchOp = defineOp({
   name: 'records.branch',
   summary: 'Write the spec as it ran into a new spec file linked to the record',
@@ -422,6 +435,7 @@ export const ops: OpDef[] = [
   rerunOp,
   rerunCleanupOp,
   pinOp,
+  cleanOp,
   branchOp,
   exportOp,
   ...libraryOps,

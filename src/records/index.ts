@@ -46,6 +46,16 @@ export {
   pruneOnce,
   pruneRecords,
 } from './prune.ts';
+export {
+  CLEAN_TRIGGERS,
+  type CleanTrigger,
+  type CleanUpRules,
+  cleanUp,
+  localResults,
+  readUtilities,
+  UTILITIES_FILE,
+  type UtilitiesBlock,
+} from './utilities.ts';
 export { posixLaunch, posixRecord, titlePathFileIndex, toPosix } from './paths.ts';
 export {
   classifyError,

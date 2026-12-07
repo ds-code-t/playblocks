@@ -13,6 +13,7 @@
 // - Shared through the dashboard's own publishing path: publishing adds the run files to the
 //   target's `ledger/` and brings the target's files back into `shared/`, so every machine reads
 //   all of them. Live sharing within a run is the cross-test map.
+import { cleanUp, localResults } from '../records/index.ts';
 import {
   appendFileSync,
   existsSync,
@@ -102,6 +103,7 @@ export function ledgerWrite(
   where: { test?: string; flow?: string; root?: string } = {},
 ): LedgerEntry {
   if (!key.trim()) throw new PbError('E_INPUT', 'a ledger entry needs a key');
+  ledgerCleanUp(where.root ?? process.cwd());
   if (typeof text !== 'string') throw new PbError('E_INPUT', 'ledger entries are text only');
   const root = where.root ?? process.cwd();
   const launch = process.env.PLAYBLOCKS_LAUNCH_ID ?? 'local';
@@ -160,8 +162,18 @@ export function ledgerAll(root = process.cwd()): LedgerEntry[] {
   return out.sort((a, b) => a.at.localeCompare(b.at));
 }
 
+/** Using the ledger is one of the clean-up triggers (G122): once per process. */
+function ledgerCleanUp(root: string): void {
+  try {
+    cleanUp(root, localResults(root), 'ledger');
+  } catch {
+    // never stops the ledger
+  }
+}
+
 /** Ask the ledger. Newest first. */
 export function ledgerQuery(q: LedgerQuery = {}, root = process.cwd(), now = Date.now()): LedgerEntry[] {
+  ledgerCleanUp(root);
   let since: number | undefined;
   if (q.since) {
     const span = spanMs(q.since);

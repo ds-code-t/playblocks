@@ -80,10 +80,14 @@ export interface Settings {
   humanMode: 'strict' | 'fallback' | 'full';
   /** Templates still unfilled where a value leaves PlayBlocks: an error (default) or sent as written. */
   unresolved: 'error' | 'allow';
-  /** Local run records older than this many days are pruned at the start of a run (2026-12-05). */
-  keepRunsDays: number;
-  /** ...or once all records together pass this size ("2GB", "500MB", or bytes). */
-  keepRunsSize: number | string;
+  /**
+   * Deprecated (batch 7, D5 10): clean-up rules live on the utilities block
+   * (pb_settings/utilities.yaml, cleanUp: { days, size, on }). Still read, with a note, where a
+   * project has no utilities block.
+   */
+  keepRunsDays?: number;
+  /** Deprecated with keepRunsDays (the utilities block's cleanUp.size). */
+  keepRunsSize?: number | string;
   /**
    * The publish block (Dan, voice, 2026-12-05 10:20 to 10:27, locked): when the block that sets it
    * finishes (the run, for the master or launch block), its results are added to the target: a
@@ -418,8 +422,6 @@ export const SETTINGS_DEFAULTS: Settings = {
   triggers: DEFAULT_TRIGGERS,
   humanMode: 'strict',
   unresolved: 'error',
-  keepRunsDays: 3,
-  keepRunsSize: '2GB',
   publish: 'off',
   localDashboard: false,
   failureDiagnosis: 'on',
@@ -479,9 +481,9 @@ export const SETTINGS_HELP: Record<string, string> = {
   unresolved:
     'Templates still unfilled when a value leaves PlayBlocks (typed, selected, navigated to, sent in a service call): error (default; the step fails and names them) or allow (sent as written, for text that means to hold the braces).',
   keepRunsDays:
-    'Local run records older than this many days are removed at the start of a run, oldest first (the newest run and pinned runs are kept; the published dashboard is not affected).',
+    'Deprecated: clean-up rules are on the utilities block, pb_settings/utilities.yaml (cleanUp: { days, size, on }). Read only where there is no utilities block.',
   keepRunsSize:
-    'Local run records are also removed, oldest first, once all of them together pass this size ("2GB", "500MB", or bytes).',
+    'Deprecated: clean-up rules are on the utilities block, pb_settings/utilities.yaml (cleanUp: { days, size, on }). Read only where there is no utilities block.',
   publish:
     'The publish block: when this block finishes (the whole run on the master block), its results are added to a shared dashboard: pages:owner/repo (GitHub Pages) or folder:path. Or { to, token }: token names the environment variable holding the GitHub token (GITHUB_TOKEN in GitHub Actions). Off by default, never a default target; each publish adds to what is there and never replaces it.',
   localDashboard:

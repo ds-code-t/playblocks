@@ -1479,8 +1479,6 @@
     // added to the target; never a default target. The local dashboard is a launch-block setting.
     ['publish', 'When this finishes, publish to (pages:owner/repo or folder:path; off)', 'text', 'Results'],
     ['localDashboard', 'Rebuild the local dashboard when the run ends', 'boolean', 'Results'],
-    ['keepRunsDays', 'Keep local run records for, days', 'number', 'Results'],
-    ['keepRunsSize', 'Keep local run records up to (for example 2GB)', 'text', 'Results'],
     [
       'composite',
       'The composite recipe for each step (light, step, big-page, agent, failure)',

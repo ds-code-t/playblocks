@@ -51,6 +51,13 @@ export interface Workbench {
 }
 
 export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
+  // Opening the Workbench is one of the clean-up triggers (G122).
+  try {
+    const { cleanUp, localResults } = await import('../records/index.ts');
+    cleanUp(o.cwd, localResults(o.cwd), 'workbench');
+  } catch {
+    // a bad utilities block is reported when it is used from the CLI; the Workbench still opens
+  }
   const sessions = new SessionManager(o.cwd);
   const hub = new Hub();
   const collab = new Collab(sessions, o.cwd, hub);

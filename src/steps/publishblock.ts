@@ -33,8 +33,6 @@ function note(
     to: t.to,
     ...(t.token ? { token: t.token } : {}),
     level,
-    keepDays: s.keepRunsDays,
-    keepSize: s.keepRunsSize,
     ...(block ? { block } : {}),
   });
 }
