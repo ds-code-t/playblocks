@@ -56,6 +56,7 @@ Item 11's judgment calls are spread over the groups above (those of the old Grou
 
 | # | Section | Item | Who | Group |
 | --- | --- | --- | --- | --- |
+| 49 | Profiles | Collect real Pega markers (UI-Kit/Cosmos, and Constellation if available) with a page census in an attended session; Pega is commercial, so this needs a real app or a Pega Academy practice system (Dan, 16:02: parked, never blocks a build; the Pega built-in profile ships with the markers known so far, marked to confirm). | Dan, when he has access | Profiles |
 | 48 | Remote | Attended: remote machines on real VDIs, the GitHub check with a real token, a Selenium Grid machine, whole-run mode with a real runner (G80, G81). | Dan, then Grok | none |
 | 28 | Composite | Grok's round 4 Casita retest of the six round-3 fixes, at 100%, 125% and 150% (`docs/review/grok-prompt-casita-retest-3-2026-12-06.md`). Round 3 is done; its six findings are fixed on main (below). | Grok, when Casita is back | 2 and 3 |
 | 29 | Composite | Real OS display scaling at 125% and 150% (G5, G29): needs your permission to sign out on Casita. | Dan, then Grok | 2 |
