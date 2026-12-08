@@ -111,6 +111,45 @@ So item 12's open questions become one choice per row, written as a formula, ins
 | `where "paint~#d32f2f>40%"`, `@selector` | under the hood: a raw predicate, logged |
 | `User Alice clicks ...`, `->` joiner, mouse paths | sentence level (actor, joiner, verb modifier), outside the description algebra |
 
+## 8a. Dan's additions (voice, 2026-12-07 17:48)
+
+### Two layers: the description, and the sentence around it
+
+The **description layer** is everything that finds things: element types, values, value types, filters, relationships, positions, structure words and context. It forms one algebra (sections 3 to 5) and is complete on its own. The **sentence layer** is everything that does something with what was found: assertions (`ensure`), actions (`click`, `type`), operations (`save`, calls) and control (`if`, loops). It only consumes descriptions and values, and never adds finding rules of its own. Keeping the two apart means a new verb never touches finding, and a new finding word never touches a verb.
+
+A context phrase belongs to the description layer. `in the "Billing" Section,` means "anything (`*`) in this Section", and the phrase after the comma narrows and filters from there. So a context is a description whose type is still open, and the next description refines it: one scope restriction, the same as `⟦in E, D⟧(C) = ⟦D⟧(⟦E⟧(C))`.
+
+### Value types: lowercase words that say what kind of value a raw value is
+
+Element types (capitalised) say what kind of node something is. **Value types** (lowercase) say what kind of value a raw value is, written right after it:
+
+| Written | Value type | What it does |
+| --- | --- | --- |
+| `"5" number`, `"5" integer`, `"5.25" float` | number kinds | parse as a number; compare numerically |
+| `"#d32f2f" color`, `"red" color` | colour | parse a hex code or a named colour; compare by closeness (the type defines the tolerance) |
+| `"2026-12-07" date`, `"1 second" duration` (pickleball's `Step Duration is greater than 1 second`) | date and time kinds | parse and compare as times |
+| `"Tea" text`, `"Tea" content` | text kinds | `content` is in this family: a value that, when it meets an element, compares with that element's content |
+| `"555-0100" phone-number` | a project's own | custom value types, defined like element types: how to parse, normalise and compare; joined with a hyphen |
+
+Quoting: a value is always quoted (or a bare number), so `"red" color`, not `red color`. A value type therefore plays two roles that turn out to be one:
+
+1. **It types the raw value:** how to read it and how its comparison words work. `"5" number greater than "4" number` compares numbers, not text.
+2. **When the value meets an element, the value type picks which part of the element it is compared with.** `the Cell with the "Tea" content` compares the Cell's content. `the Button with the "red" color` compares the Button's drawn colour. `the Cell with the "5" number` compares the Cell's content read as a number. Each element type says, in its definition map, what each value type means for it (its `content`, its `color`, its `number`), with PlayBlocks' defaults.
+
+This replaces section 3's separate "value word" kind: value words are value types. The algebra is unchanged: a typed value `v : T` meeting a node `n` is the test `project_T(n) compare_T v`, where both `project_T` and `compare_T` come from the definition maps (the element type's entry for T, else the value type's own default).
+
+A raw value with no value type stays open, and its context settles it (`"Address" Cell` is a name). A bare `with "Sav"` is open as well: the step asks, or a type may define a default.
+
+### Chained tests on one element
+
+Any number of tests can apply to the same element, in a row: `the Cell containing "Te" and starting with "T" and with the "Tea" content`. Each test is its own predicate, and they are joined with `and` (or `or`, written out). They cannot contradict each other in the grammar, because each comparison word is defined per element type and per value type: `containing` on a Cell's name and `is` on its content are different predicates, and a type may define `containing` very differently (word-wise, or by its own route). Whether a combination can ever be true is a question about the page, not the grammar. If it is never true, the step finds nothing and says which test emptied the set (item 19).
+
+### Data are elements too (from pickleball's consumer tests)
+
+Pickleball's features use the same shapes for data as for the page: `in the Data Table, save Data Row ending with "B1"`, `save "<listsJson[]>" List with last ending with "ail"`, `List with size equaling 3`, `Map with key equaling "id"`, `for every 2nd List`. These fit the algebra unchanged: a data tree's nodes are nodes, `Data Table`, `Data Row`, `Data Cell`, `List` and `Map` are element types over them, and `last`, `size`, `key` and `values` are value types (projections) with comparisons. So one theory covers pages, desktop apps, snapshots and data.
+
+Pickleball's element types, as a checklist for the catalog (batch 5 ships a fuller one): Button, Submit Button, Close Button, Checkbox, Radio Button, Toggle, Dropdown, Option, Textbox, Date Textbox, Textarea, Link, Text, Icon, Menu, Modal, Tab, Tab Panel, Table, Row, Header Row, Header, Column, Cell, Field, Expandable Section, Expandable Header, Expandable Icon, Loading, and `*` (anything). Its data types: Data Table, Data Row, Data Cell, Data Header, Data Value, Data Entry, Data Object, Data String, Structured Data, Doc String, List, Map, Set, Multimap. Its value kinds: DateTime, Duration, TimeZone, String.
+
 ## 9. Questions for Dan
 
 1. **`every` on nothing:** keep existential import (false, as D5 6 and item 19 already lean), or use classic logic (true)?
@@ -119,6 +158,8 @@ So item 12's open questions become one choice per row, written as a formula, ins
 4. **Reading order:** is it the order of the drawn boxes (top to bottom, then left to right; item 14 says the drawn boxes win) everywhere, desktop included?
 5. **Lists:** a value compared with a list (`is greater than (6, 5, or 4)`) takes `or` as "any" and `and` as "every". Keep that?
 6. **Value before a value word** (rule 1): should `the "Ada" value attribute` be accepted alongside `has the value attribute "Ada"`, or only the second?
+7. **Custom value types are joined with a hyphen** (`phone-number`) and variants with an underscore (`searchable_Dropdown`). Keep the two joiners distinct, or use one for both?
+8. **Is `content` a value type like `number`** (section 8a), or a part of the element named on its own? The proposal treats it as a value type.
 
 ## 10. Next steps (after Dan's answers, not locked)
 
