@@ -78,6 +78,17 @@ Each word has one fixed **kind**, and takes a **role** from where it sits (held,
 - **Ordinals** are digits joined to `st`, `nd`, `rd` or `th` (`1st`, `2nd`, `33rd`), or words (`first`, `last`). They are positions, not values: they pick from the match set.
 - **Count** is a value type like `color`: `"3" count`. The grammar is the same; only the definition differs, since a count is compared against the whole match set, not against each element.
 
+### References: `it` and `them` (held, Dan, 11:42 to 11:49; a possible fourth part of elements)
+
+- **`it` stands for the subject of the nearest clause before it**: the left side of the nearest comparison, or the element the nearest clause is about. Chained `it`s pass the same thing along: in `A equals B or it equals C or it equals D`, every `it` is A.
+- **It works across comparisons and actions:** `ensure A equals B, then enter it into the Textbox` enters A, as English reads it. This matters when the comparison is loose (`containing`, ignoring case), where A and B differ.
+- **The short form joins values with `or`:** `A equals B or C or D`. `it` is for when the comparisons differ: `A starts with B or it ends with C`.
+- **`them` means all of several subjects;** `it` after two subjects joined by `and` (`ensure the "Name" Textbox and the "Email" Textbox are visible, then clear it`) is refused, with a hint to name the one meant or to say `them`.
+- Why it helps: `it` is the exact element just found or acted on, so a re-sorted table cannot swap it for another (`click the 2nd Row, then ensure it is selected`).
+- Proposed, not held: how far back `it` may reach (the same step or the step before).
+- Later, in the Workbench (Dan, 11:49): connecting a block where `it` would be ambiguous switches it to `them`, and hovering `it` or `them` shows what it stands for.
+- Still to talk over as possible elements (11:43): template references (`{{customer.id}}`), lists of values used as one unit (`any of "Tea", "Coffee"`), data entities (a Data Row, List or Map, elements that are not on the screen).
+
 ## 5. Coupling words: `is` and `equals` (held, Dan, 11:14)
 
 - `is` couples a state or a type: `is visible`, `is a Textbox`.
