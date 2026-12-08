@@ -10,6 +10,7 @@ Three pieces, named apart (10:45):
 Guiding principle (held, 10:04 to 10:05; `everything-a-filter.md`, section 14): every keyword is overridable, with no exceptions. Each word below ships with a default meaning that a type, variant or profile can redefine.
 
 **Guiding principle (held, Dan, 14:25 to 14:27): nothing resolves, evaluates or runs until it is needed to execute.** Templates, expressions, phrases, steps and branches alike. Resolution starts outside and goes left to right; an inner piece finishes first but never starts first, like a function call that begins and then waits for the calls it makes. A branch that is never reached is never touched, splices included.
+In technical terms this is **lazy evaluation** (held, 14:31). Laziness decides *when* something resolves; **caching** is separate (14:32): set per source or definition, it decides whether that moment returns a stored value or looks it up again, and the trace says which (cached or fresh). Revisiting the resolution and caching rules as a whole is open (Dan, 14:32).
 
 **Hard rule (held, Dan, 12:08 to 12:10): the whole defines the relation, never the part.** In a coupling word that joins a whole and a part, the whole owns the definition and decides by what the other side is (a string, a type, a data element). In `A contains B`, A defines `contains`; in `the "Name" key of the Row` and `the Cell in the Table`, the Row and the Table define `of` and `in`. Whichever side of the word the whole sits on owns it, like a method on its receiver; a part never decides whether it is contained.
 
