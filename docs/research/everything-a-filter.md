@@ -77,3 +77,20 @@ Held, not locked.
   - **Right** adds what reads after it, each part with its coupling word.
   - Left and right parts are the same filters; only the wording differs (`checked Checkbox` = `Checkbox that is checked`).
 - **A position wraps the thing it picks from:** `2nd( the Cell … )`, as in the formula `pick_2(S)`. So scope is explicit by nesting: `3rd( the Row whose 2nd( the Cell that is red ) )` is the 3rd of the Rows whose own 2nd Cell is red.
+
+## 11. Four kinds of entity (Dan, 2026-12-08 00:57 to 00:59)
+
+Held, not locked. Every slot holds an **entity**, which is one of four kinds:
+
+1. An **element type**, which may have its own parts (`the "Save" Button`).
+2. A **raw value**: quoted text or a number, with an implicit type unless one is given.
+3. A **state**.
+4. A **part**: `content`, `name`, `text`, `color`, `size`, `attribute`. A part is an entity with parts of its own: `content containing "Te"`, `content starting with "T" and containing "ea"`.
+
+A coupling word on the right takes any entity that fits:
+
+- `the Cell containing "Te"` (a raw value);
+- `the Section containing the "Save" Button` (an element type with text on its left);
+- `the Cell with content starting with "T"` (a part with its own comparison).
+
+Bare quoted text needs no word after it: on the left it is the name, on the right it is compared with the content.

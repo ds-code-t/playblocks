@@ -132,7 +132,7 @@ for(const m of mine) (W[m.k]||[]).push([m.w,m.d||'your own word']);
 const opts=k=>W[k].map(([w])=>[w,w]);
 const tip=(k,w)=>(W[k].find(x=>x[0]===w)||[,''])[1];
 
-const C={pos:'#e08a00',thing:'#3d63dd',val:'#0f9d76',state:'#7a5af0',logic:'#6b7785',act:'#d9443a'};
+const C={part:'#12808a',pos:'#e08a00',thing:'#3d63dd',val:'#0f9d76',state:'#7a5af0',logic:'#6b7785',act:'#d9443a'};
 const ROUND=2;
 let dragging=null;
 let uid=1000;const fid=p=>p+(uid++)+'_'+Math.random().toString(36).slice(2,6);
@@ -140,13 +140,15 @@ const lefts=b=>b.inputList.filter(i=>i.name.startsWith('L_'));
 const rights=b=>b.inputList.filter(i=>i.name.startsWith('C_'));
 const kidsAll=b=>[...lefts(b),...rights(b)];
 const headOf=b=>b.getFieldValue('HEAD')||'';
-const kindOf=b=>!b?null:b.type==='pb_pos'?(kindOf(b.getInputTargetBlock('E'))||'thing'):b.type==='pb_thing'?(headOf(b).startsWith('v:')?'value':headOf(b).startsWith('s:')?'state':'thing'):b.type==='pb_or'?'or':b.type==='pb_not'?'not':null;
+const kindOf=b=>!b?null:b.type==='pb_pos'?(kindOf(b.getInputTargetBlock('E'))||'thing'):b.type==='pb_thing'?(headOf(b).startsWith('v:')?'value':headOf(b).startsWith('s:')?'state':headOf(b).startsWith('p:')?'part':'thing'):b.type==='pb_or'?'or':b.type==='pb_not'?'not':null;
 // one dropdown for every kind of thing: element types, values, states
 const VTS=()=>{const v=W.vtype.map(([w])=>w);return ['text',...v.filter(w=>w!=='text')]};
-const HEADS=k=>k==='value'?VTS().map(w=>[w,'v:'+w]):k==='state'?W.state.map(([w])=>[w,'s:'+w]):W.type.map(([w])=>[w,w]);
+const PARTS=['content','name','text','value','color','size','attribute'];
+const HEADS=k=>k==='part'?PARTS.map(w=>[w,'p:'+w]):k==='value'?VTS().map(w=>[w,'v:'+w]):k==='state'?W.state.map(([w])=>[w,'s:'+w]):W.type.map(([w])=>[w,w]);
 const COUPLE={
  value:[['is','is'],['containing','containing'],['starting with','starting with'],['ending with','ending with'],['matching','matching'],['greater than','greater than'],['at least','at least'],['less than','less than'],['is not','is not']],
  state:[['that is','is'],['that is not','is not']],
+ part:[['with','with'],['whose','whose'],['without','without']],
  thing:[['with','with'],['whose','whose'],['that is','is'],['containing','containing'],['in','in'],['near','near'],['above','above'],['below','below'],['left of','left of'],['right of','right of'],['after','after'],['before','before'],['without','without']]};
 function addJoin(b,inp,word){if(!inp.name.startsWith('C_')&&!['A','B'].includes(inp.name))return;const k=kindOf(inp.connection.targetBlock());const old=b.getField('K'+inp.name);
  if(!k||k==='or'||k==='not'){if(old)inp.removeField('K'+inp.name);return}
@@ -155,7 +157,7 @@ function addJoin(b,inp,word){if(!inp.name.startsWith('C_')&&!['A','B'].includes(
 
 /* ---------- one pill for every thing: [+] [left parts] the [pos] Head [right parts, each with its coupling word] [+] ---------- */
 const LADD=[['+','+'],['text','name'],['state','lstate'],['position','pos']];
-const RADD=[['+','+'],['text','value'],['state','state'],['thing','with'],['or','or']];
+const RADD=[['+','+'],['text','value'],['number','num'],['content …','part'],['state','state'],['thing','with'],['or','or']];
 Blockly.Blocks['pb_thing']={
  init(){this.setOutput(true,'Thing');this.setOutputShape(ROUND);this.setColour(C.thing);this.setInputsInline(true);
   this.appendDummyInput('LP').appendField(new Blockly.FieldDropdown(()=>LADD,v=>{if(v!=='+')setTimeout(()=>addLeft(this,v));return '+'}),'LADD').appendField('the','THE');
@@ -170,11 +172,11 @@ Blockly.Blocks['pb_thing']={
   for(const n of s.left||[]){this.appendValueInput(n).setCheck('Thing');this.moveInputBefore(n,'HI')}
   for(const n of s.right||[]){this.appendValueInput(n).setCheck('Thing');this.moveInputBefore(n,'RP')}},
  customContextMenu(o){if(this.kind==='value')for(const w of VTS())if('v:'+w!==headOf(this))o.push({text:w==='text'?'plain text (no value type)':'value type: '+w,enabled:true,callback:()=>{this.setFieldValue('v:'+w,'HEAD');look(this);tidy();read()}});
-  for(const [k,l] of [['thing','turn into a thing'],['value','turn into text'],['state','turn into a state']])if(k!==this.kind)o.push({text:l,enabled:true,callback:()=>setKind(this,k)});if(this.kind==='thing'){for(const [l,v] of LADD.slice(1))o.push({text:'add on the left: '+l,enabled:true,callback:()=>addLeft(this,v)});for(const [l,v] of RADD.slice(1))o.push({text:'add on the right: '+l,enabled:true,callback:()=>addRight(this,v)})}}};
+  for(const [k,l] of [['thing','turn into a thing'],['value','turn into text'],['state','turn into a state'],['part','turn into a part (content, name…)']])if(k!==this.kind)o.push({text:l,enabled:true,callback:()=>setKind(this,k)});if(this.kind==='thing'){for(const [l,v] of LADD.slice(1))o.push({text:'add on the left: '+l,enabled:true,callback:()=>addLeft(this,v)});for(const [l,v] of RADD.slice(1))o.push({text:'add on the right: '+l,enabled:true,callback:()=>addRight(this,v)})}}};
 function setKind(b,k){b.kind=k;b.getField('HEAD').getOptions(false);b.setFieldValue(HEADS(k)[0][1],'HEAD');look(b);tidy();read()}
-function look(b){const k=kindOf(b),el=k==='thing';for(const f of ['V','Q1','Q2'])b.getField(f).setVisible(k==='value');b.getField('HEAD').setVisible(!(k==='value'&&headOf(b)==='v:text'));b.getField('THE').setVisible(el);
- b.getField('LADD').setVisible(el);b.getField('RADD').setVisible(el);b.setColour(el?C.thing:k==='value'?C.val:C.state);
- if(!el){for(const i of [...kidsAll(b)])if(!i.connection.targetBlock())b.removeInput(i.name)}b.queueRender&&b.queueRender()}
+function look(b){const k=kindOf(b),el=k==='thing',pt=k==='part';for(const f of ['V','Q1','Q2'])b.getField(f).setVisible(k==='value');b.getField('HEAD').setVisible(!(k==='value'&&headOf(b)==='v:text'));b.getField('THE').setVisible(el);
+ b.getField('LADD').setVisible(el);b.getField('RADD').setVisible(el||pt);b.setColour(el?C.thing:pt?C.part:k==='value'?C.val:C.state);
+ if(!el&&!pt){for(const i of [...kidsAll(b)])if(!i.connection.targetBlock())b.removeInput(i.name)}b.queueRender&&b.queueRender()}
 /* a position wraps the thing it picks from: 2nd( the Cell … ) (Dan, 23:44) */
 function wrapPos(b,p){Blockly.Events.setGroup(true);const parentConn=b.outputConnection.targetConnection;const xy=b.getRelativeToSurfaceXY();
  const w=mk('pb_pos',{P:p||'2nd'});if(parentConn){b.unplug();parentConn.connect(w.outputConnection)}else w.moveBy(xy.x,xy.y);w.getInput('E').connection.connect(b.outputConnection);Blockly.Events.setGroup(false);tidy();read()}
@@ -193,13 +195,15 @@ const partMenu=function(o){const p=this.getParent();if(p&&p.type==='pb_thing')o.
 for(const t of ['pb_thing','pb_or','pb_not','pb_pos']){const B=Blockly.Blocks[t];const own=B.customContextMenu;B.customContextMenu=function(o){own&&own.call(this,o);partMenu.call(this,o)}}
 
 function mk(type,fields){const b=ws.newBlock(type);for(const k in fields||{})b.setFieldValue(fields[k],k);b.initSvg();b.render();return b}
-const mkT=(head,v)=>{const b=ws.newBlock('pb_thing');b.kind=head.startsWith('v:')?'value':head.startsWith('s:')?'state':'thing';b.getField('HEAD').getOptions(false);b.setFieldValue(head,'HEAD');if(v!==undefined)b.setFieldValue(v,'V');b.initSvg();b.render();look(b);return b};
+const mkT=(head,v)=>{const b=ws.newBlock('pb_thing');b.kind=head.startsWith('v:')?'value':head.startsWith('s:')?'state':head.startsWith('p:')?'part':'thing';b.getField('HEAD').getOptions(false);b.setFieldValue(head,'HEAD');if(v!==undefined)b.setFieldValue(v,'V');b.initSvg();b.render();look(b);return b};
 function nest(p,child,side,word,anchor,before){Blockly.Events.setGroup(true);const left=side==='L';const g=p.appendValueInput(fid(left?'L_':'C_')).setCheck('Thing');
  if(anchor){if(before)p.moveInputBefore(g.name,anchor.name);else{const nx=p.inputList[p.inputList.indexOf(anchor)+1];if(nx&&nx!==g)p.moveInputBefore(g.name,nx.name)}}else p.moveInputBefore(g.name,left?'HI':'RP');
  g.connection.connect(child.outputConnection);addJoin(p,g,word);Blockly.Events.setGroup(false)}
 function addLeft(b,what){if(what==='pos'){wrapPos(b);return}
  nest(b,what==='name'?mkT('v:text','Name'):mkT('s:checked'),'L');tidy();read()}
-function addRight(b,what){
+function addRight(b,what){if(kindOf(b)==='part'&&!['value','num'].includes(what))what='value';
+ if(what==='num'){nest(b,mkT('v:number','5'),'R','is');tidy();read();return}
+ if(what==='part'){nest(b,mkT('p:content'),'R','with');tidy();read();return}
  const c={value:()=>mkT('v:text','Te'),state:()=>mkT('s:visible'),or:()=>{const o=mk('pb_or');for(const [k,v] of [['A','Paid'],['B','Sent']]){o.getInput(k).connection.connect(mkT('v:content',v).outputConnection);addJoin(o,o.getInput(k),'is')}return o}}[what];
  nest(b,c?c():mkT('Cell'),'R',what==='value'?'containing':['with','whose','is','in'].includes(what)?what:null);tidy();read()}
 
@@ -207,11 +211,12 @@ function addRight(b,what){
 const L=t=>({kind:'label',text:t,'web-class':'tlabel'});
 const P=(type,fields,inputs,extraState)=>({type,...(fields?{fields}:{}),...(inputs?{inputs}:{}),...(extraState?{extraState}:{})});
 const VA=(v,vt)=>P('pb_thing',{HEAD:'v:'+vt,V:v},null,{kind:'value'}),ST=s=>P('pb_thing',{HEAD:'s:'+s},null,{kind:'state'});
-const TH=(head,right=[],pos,left=[])=>{const ln=left.map((_,i)=>'L_'+i),rn=right.map((_,i)=>'C_'+i),joins={};right.forEach(([w],i)=>{if(w)joins[rn[i]]=w});
- const t=P('pb_thing',{HEAD:head},Object.fromEntries([...left.map((b,i)=>[ln[i],{block:b}]),...right.map(([,b],i)=>[rn[i],{block:b}])]),{kind:'thing',left:ln,right:rn,joins});return pos?P('pb_pos',{P:pos},{E:{block:t}}):t};
+const TH=(head,right=[],pos,left=[])=>{const kd=head.startsWith('p:')?'part':'thing';const ln=left.map((_,i)=>'L_'+i),rn=right.map((_,i)=>'C_'+i),joins={};right.forEach(([w],i)=>{if(w)joins[rn[i]]=w});
+ const t=P('pb_thing',{HEAD:head},Object.fromEntries([...left.map((b,i)=>[ln[i],{block:b}]),...right.map(([,b],i)=>[rn[i],{block:b}])]),{kind:kd,left:ln,right:rn,joins});return pos?P('pb_pos',{P:pos},{E:{block:t}}):t};
 const toolbox={kind:'categoryToolbox',contents:[
  {kind:'category',name:'Things',colour:C.thing,contents:[L('A thing: an element type. + on the left: text, state, position. + on the right: text, state, thing, or. Right-click: turn into another kind.'),...['Row','Cell','Button','Checkbox','Textbox','Table','Icon','*'].map(t=>({kind:'block',...TH(t)})),...W.type.map(([w,d])=>L(w+': '+d))]},
  {kind:'category',name:'Values',colour:C.val,contents:[L('Text: just “…”. On the left of a thing it is its name, on the right its content. Right-click it to give it a value type (number, color…).'),{kind:'block',...VA('Address','text')},{kind:'block',...VA('Tea','content')},{kind:'block',...VA('5','number')},{kind:'block',...VA('red','color')},...W.vtype.map(([w,d])=>L(w+': '+d))]},
+ {kind:'category',name:'Parts',colour:C.part,contents:[L('A part of a thing (content, name, text…): an entity with parts of its own. Cell with content starting with “T”.'),{kind:'block',...TH('p:content',[['starting with',VA('T','text')]])},{kind:'block',...TH('p:name')}]},
  {kind:'category',name:'States',colour:C.state,contents:[L('The same pill set to a state. Left of a thing: "checked Checkbox"; right: "that is checked".'),...['visible','checked','selected','disabled'].map(s=>({kind:'block',...ST(s)})),...W.state.map(([w,d])=>L(w+': '+d))]},
  {kind:'category',name:'Positions',colour:C.pos,contents:[L('A position wraps a thing: 2nd( the Cell ). Drop a thing into it, or use + then "wrap in a position".'),...['1st','2nd','last'].map(p=>({kind:'block',...P('pb_pos',{P:p},{E:{block:TH('Cell')}})}))]},
  {kind:'category',name:'Logic',colour:C.logic,contents:[L('Either side, or not. And: several parts on one thing.'),{kind:'block',...P('pb_or',null,{A:{block:VA('Paid','content')},B:{block:VA('Sent','content')}})},{kind:'block',...P('pb_not',null,{A:{block:ST('disabled')}})}]},
@@ -241,11 +246,11 @@ const box=b=>b.getSvgRoot().getBoundingClientRect();
 const inside=r=>px>=r.left&&px<=r.right&&py>=r.top&&py<=r.bottom;
 const SNAP=Blockly.config.snapRadius;
 function target(){if(!dragged)return null;const mine=new Set(dragged.getDescendants(false));let best=null;
- for(const p of ws.getAllBlocks(false)){if(p.type!=='pb_thing'||kindOf(p)!=='thing'||mine.has(p)||p.isInFlyout)continue;const r=box(p);if(inside(r)&&(!best||r.width*r.height<best.a))best={p,a:r.width*r.height}}
+ const dk=kindOf(dragged);for(const p of ws.getAllBlocks(false)){const pk=kindOf(p);if(p.type!=='pb_thing'||!(pk==='thing'||(pk==='part'&&dk==='value'))||mine.has(p)||p.isInFlyout)continue;const r=box(p);if(inside(r)&&(!best||r.width*r.height<best.a))best={p,a:r.width*r.height}}
  if(!best)return null;const p=best.p;let part=null;
  for(const i of kidsAll(p)){const c=i.connection.targetBlock();if(c&&inside(box(c))){const r=box(c);part={i,before:px<r.left+r.width/2}}}
  const hr=p.getField('HEAD').getSvgRoot().getBoundingClientRect();
- const side=part?(part.i.name.startsWith('L_')?'L':'R'):(px<hr.left+hr.width/2?'L':'R');
+ const side=kindOf(p)==='part'?'R':part?(part.i.name.startsWith('L_')?'L':'R'):(px<hr.left+hr.width/2?'L':'R');
  return{p,part,side}}
 function light(){const t=target();const b=t&&t.p;Blockly.config.snapRadius=b?0:SNAP;if(lit&&lit!==b){lit.pathObject.updateHighlighted(false);lit=null}if(b&&lit!==b){b.pathObject.updateHighlighted(true);lit=b}}
 ws.addChangeListener(e=>{
@@ -262,6 +267,9 @@ function part(w,c,v,left){const k=kindOf(c);
   if(left)return{k:'pre',t:vt==='name'?`"${x}"`:`"${x}" ${vt}`,f:`${vt}(${v}) = "${x}"`};
   return{k:'post',t:w==='is'?`with the "${x}" ${vt}`:`${vt==='content'?'':'with '+vt+' '}${w} "${x}"`.trim(),f:`${vt}(${v}) ${w==='is'?'=':w==='is not'?'≠':w} "${x}"`}}
  if(k==='state'){const s=headOf(c).slice(2),n=!left&&w==='is not';return left?{k:'adj',t:s,f:`${s}(${v})`}:{k:'post',t:`that is ${n?'not ':''}${s}`,f:`${n?'¬':''}${s}(${v})`}}
+ if(k==='part'){const nm=headOf(c).slice(2),R=rights(c).filter(i=>i.connection.targetBlock()).map(i=>{const z=i.connection.targetBlock(),cw=c.getFieldValue('K'+i.name)||'is';const x=z.getFieldValue('V');return{t:`${cw} "${x}"`,f:`${nm}(${v}) ${cw==='is'?'=':cw==='is not'?'≠':cw} "${x}"`}});
+  const neg=w==='without';const body=R.length?R.map(r=>r.f).join(' ∧ '):`${nm}(${v}) ≠ ∅`;
+  return{k:'post',t:`${w==='whose'?'whose':neg?'without':'with'} ${nm}${R.length?' '+R.map(r=>r.t).join(' and '):''}`,f:neg?`¬(${body})`:body}}
  if(k==='or'){const g=x=>{const z=c.getInputTargetBlock(x);return z?part(c.getFieldValue('K'+x),z,v):{t:'…',f:'…'}};const A=g('A'),B=g('B');return{k:'post',t:`(${A.t} or ${B.t})`,f:`(${A.f} ∨ ${B.f})`}}
  if(k==='not'){const z=c.getInputTargetBlock('A');const A=z?part(c.getFieldValue('KA')||'is',z,v):{t:'…',f:'…'};return{k:'post',t:`not (${A.t})`,f:`¬(${A.f})`}}
  if(k==='thing'){w=w||'with';const u=v==='n'?'m':v==='m'?'k':'j',I=thing(c,u);
@@ -304,6 +312,8 @@ const EX={
  'Chained tests':TH('Cell',[['starting with',VA('T','text')],['containing',VA('ea','text')],['is',ST('visible')]],null,[VA('Item','text')]),
  'Nested, with or':TH('Row',[['with',TH('Cell',[['',OR(VA('Paid','content'),VA('Sent','content'))]],null,[VA('Status','text')])],['without',TH('Icon',[['is',VA('red','color')]])]],'last'),
  '3rd Row whose 2nd Cell is red':TH('Row',[['whose',TH('Cell',[['is',VA('red','color')]],'2nd')]],'3rd'),
+ 'Cell with content starting with T':TH('Cell',[['with',TH('p:content',[['starting with',VA('T','text')],['containing',VA('ea','text')]])]]),
+ 'Section containing the Save Button':TH('Section',[['containing',TH('Button',[],null,[VA('Save','text')])]]),
  'Context':P('pb_in',null,{C:{block:TH('Table',[],null,[VA('Orders','text')])},DO:{block:{...P('pb_act',{V:'click',Q:'the'},{E:{block:TH('Row',[],'last')}}),next:{block:P('pb_ensure',{Q:'every',S:'visible'},{E:{block:TH('Row')}})}}}})
 };
 const load=k=>{ws.clear();Blockly.serialization.blocks.append(EX[k],ws).moveBy(24,24);tidy();read()};
