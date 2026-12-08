@@ -159,7 +159,7 @@ class Consts extends Blockly.blockRendering.ConstantProvider{
   this.FIELD_TEXT_FONTSIZE=14;this.FIELD_TEXT_FONTWEIGHT='600';this.FIELD_TEXT_FONTFAMILY='Inter, system-ui, sans-serif';this.FIELD_BORDER_RECT_HEIGHT=24;this.FIELD_DROPDOWN_BORDER_RECT_HEIGHT=24;this.FIELD_BORDER_RECT_RADIUS=12;this.FIELD_DROPDOWN_NO_BORDER_RECT_SHADOW=true;this.MEDIUM_PADDING=6;this.LARGE_PADDING=10}
  init(){super.init();const h=this.TAB_HEIGHT;this.FLAT_TAB={type:this.SHAPES.PUZZLE,width:0,height:h,pathDown:`v ${h}`,pathUp:`v ${-h}`}}
  shapeFor(c){const b=c.getSourceBlock&&c.getSourceBlock();if((c.type===Blockly.ConnectionType.INPUT_VALUE||c.type===Blockly.ConnectionType.OUTPUT_VALUE)&&b&&b.getInput&&(b.getInput('R')||b.type.startsWith('pb_'))){
-  const tabbed=lit.has(b)||(c.type===Blockly.ConnectionType.INPUT_VALUE&&c.getParentInput&&c.getParentInput()&&c.getParentInput().name!=='R'&&lit.size>0);return tabbed?this.PUZZLE_TAB:this.FLAT_TAB}
+  const joined=c.type===Blockly.ConnectionType.OUTPUT_VALUE?joinedLeft(b):(c.getParentInput&&c.getParentInput()&&c.getParentInput().name==='R'&&!!c.targetConnection);const tabbed=joined||lit.has(b)||(c.type===Blockly.ConnectionType.INPUT_VALUE&&c.getParentInput&&c.getParentInput()&&c.getParentInput().name!=='R'&&lit.size>0);return tabbed?this.PUZZLE_TAB:this.FLAT_TAB}
   return super.shapeFor(c)}}
 /* the R notch sits level with the left tab, so every piece in a row sits at one height */
 const SP=Blockly.utils.svgPaths;
@@ -225,6 +225,11 @@ function plus(b,v){Blockly.Events.setGroup(true);
  else if(v==='or'){const o=mk('pb_or');const a=mk('pb_cmp',{OP:'equals'});attach(a,mk('pb_val',{V:'Paid'}));const c=mk('pb_cmp',{OP:'equals'});attach(c,mk('pb_val',{V:'Sent'}));o.getInput('A').connection.connect(a.outputConnection);o.getInput('B').connection.connect(c.outputConnection);attach(b,o)}
  else{const c=mk('pb_cmp',{OP:v});attach(b,c);attach(c,mk('pb_val',{V:v==='equals'?'Tea':'Te'}))}
  Blockly.Events.setGroup(false);tidy();read()}
+/* the + icons: on the pill you hover over or tap, on both its sides */
+let active=null,hoverT=null;
+function showPlus(b){if(!b||b.isDisposed()||b.isInFlyout)return;const on=b===active;for(const n of ['LPLUS','RPLUS']){const f=b.getField(n);if(f&&f.isVisible()!==on){f.setVisible(on);b.queueRender()}}}
+function setActive(b){if(active===b)return;const old=active;active=b;Blockly.Events.disable();try{showPlus(old);showPlus(b)}finally{Blockly.Events.enable()}}
+const pillAt=t=>{const g=t&&t.closest&&t.closest('.blocklyDraggable');const b=g&&ws.getBlockById(g.getAttribute('data-id'));return b&&b.getInput('R')&&!b.isInFlyout?b:null};
 /* what fits on each side: the + offers only those */
 const K=b=>kind(b);
 const seq2=(b,...ps)=>{let at=b;for(const p of ps){attach(at,p);at=p}};
@@ -236,17 +241,20 @@ function rightOpts(b){const k=K(b),prev=first(b)===b?null:b.getParent();
  if(k==='rel')return[['a thing (Cell…)',b=>attach(b,mk('pb_head',{HEAD:'Cell'}))],['a named thing (“…” Cell)',b=>seq2(b,mk('pb_val',{V:'Name'}),mk('pb_head',{HEAD:'Cell'}))]];
  if(k==='val'&&(!prev||K(prev)==='rel'))return[['a thing it names (Cell…)',b=>attach(b,mk('pb_head',{HEAD:'Cell'}))]];
  return MODS}
-function leftOpts(b){const k=K(b),wr=w=>x=>wrapRow(x,w);const o=[];
- if(k==='head'&&!partOf(b))o.push(['“value” (names it)',x=>{const v=mk('pb_val',{V:'Name'});prepend(x,v)}]);
- return o.concat([['wrap in ( … )',wr('group')],['wrap in 2nd ( … )',wr('2nd')],['wrap in last ( … )',wr('last')],['wrap in not ( … )',wr('not')]])}
+function leftOpts(b){const k=K(b),wr=w=>x=>wrapRow(x,w);const o=[],named=joinedLeft(b)&&K(b.getParent())==='val';
+ if(k==='head'&&!partOf(b)&&!named)o.push(['“value” (names it)',x=>prepend(x,mk('pb_val',{V:'Name'}))]);
+ const from=joinedLeft(b)?'from here ':'';
+ return o.concat([[`wrap ${from}in ( … )`,wr('group')],[`wrap ${from}in 2nd ( … )`,wr('2nd')],[`wrap ${from}in last ( … )`,wr('last')],[`wrap ${from}in not ( … )`,wr('not')]])}
+/* insert right after b: what follows b moves to the end of what is added */
+function insertAfter(b,f){const after=b.getInputTargetBlock('R');if(after)after.unplug();f(b);if(after)attach(b,after)}
 function prepend(x,n){const pc=x.outputConnection.targetConnection,xy=x.getRelativeToSurfaceXY();if(pc){x.unplug();pc.connect(n.outputConnection)}else n.moveBy(xy.x-60,xy.y);n.getInput('R').connection.connect(x.outputConnection)}
 let lastPt={x:0,y:0};document.addEventListener('pointerdown',e=>{lastPt={x:e.clientX,y:e.clientY}},true);
 const pop=document.createElement('div');pop.id='pluspop';pop.hidden=true;document.body.appendChild(pop);
 document.addEventListener('pointerdown',e=>{if(!pop.hidden&&!pop.contains(e.target))pop.hidden=true});
-function menu(b,side){if(b.isInFlyout)return;const opts=side==='left'?leftOpts(first(b)):rightOpts(last(b));
+function menu(b,side){if(b.isInFlyout)return;const opts=side==='left'?leftOpts(b):rightOpts(b);
  pop.innerHTML=`<div class="ph">${side==='left'?'Add on the left':'Add on the right'}</div>`+opts.map(([l],i)=>`<button data-i="${i}">${esc(l)}</button>`).join('');
  pop.hidden=false;const w=pop.offsetWidth,h=pop.offsetHeight;pop.style.left=Math.max(8,Math.min(innerWidth-w-8,lastPt.x-12))+'px';pop.style.top=Math.max(8,Math.min(innerHeight-h-8,lastPt.y+14))+'px';
- pop.onclick=e=>{const i=e.target.closest('button')?.dataset.i;if(i==null)return;pop.hidden=true;Blockly.Events.setGroup(true);opts[+i][1](side==='left'?first(b):last(b));Blockly.Events.setGroup(false);tidy();read()}}
+ pop.onclick=e=>{const i=e.target.closest('button')?.dataset.i;if(i==null)return;pop.hidden=true;Blockly.Events.setGroup(true);side==='left'?opts[+i][1](b):insertAfter(b,opts[+i][1]);Blockly.Events.setGroup(false);tidy();read()}}
 function wrapRow(b,w){const pc=b.outputConnection.targetConnection,xy=b.getRelativeToSurfaceXY();const x=mk('pb_wrap',{W:w});
  if(pc){b.unplug();pc.connect(x.outputConnection)}else x.moveBy(xy.x,xy.y);x.getInput('E').connection.connect(b.outputConnection)}
 function unwrap(x){Blockly.Events.setGroup(true);const inner=x.getInputTargetBlock('E'),after=x.getInputTargetBlock('R'),pc=x.outputConnection.targetConnection,xy=x.getRelativeToSurfaceXY();
@@ -283,8 +291,10 @@ new MutationObserver(retheme).observe(document.documentElement,{attributes:true,
 
 /* ---------- tidy: a + only at the open end of a row ---------- */
 let note='';
+document.getElementById('ws').addEventListener('pointerover',e=>{if(dragging)return;const b=pillAt(e.target);clearTimeout(hoverT);hoverT=setTimeout(()=>{if(!pop.hidden)return;if(b)setActive(b);else{const sel=Blockly.getSelected&&Blockly.getSelected();setActive(sel&&sel.getInput&&sel.getInput('R')?sel:null)}},b?120:500)});
+ws.addChangeListener(e=>{if(e.type===Blockly.Events.SELECTED){const b=e.newElementId&&ws.getBlockById(e.newElementId);if(b&&b.getInput('R'))setActive(b)}});
 const ACTS=['pb_ensure','pb_act','pb_in'];
-function tidy(){if(dragging)return;Blockly.Events.disable();try{for(const b of ws.getAllBlocks(false)){for(const [n,open] of [['RPLUS',!joinedRight(b)],['LPLUS',!joinedLeft(b)]]){const f=b.getField(n);if(f&&f.isVisible()!==open)f.setVisible(open)}
+function tidy(){if(dragging)return;Blockly.Events.disable();try{for(const b of ws.getAllBlocks(false)){showPlus(b);
  if(b.type==='pb_val')lookVal(b);if(b.type==='pb_head')lookHead(b);if(b.getInput('R'))b.queueRender()}}finally{Blockly.Events.enable()}}
 /* while dragging: the dragged piece and the pill it is next to show their tab and notch */
 let dragged=null,px=0,py=0;
