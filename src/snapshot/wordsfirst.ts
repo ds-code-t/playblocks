@@ -24,6 +24,7 @@ import {
   ICON_MEANINGS,
   iconNamesOf,
   namePattern,
+  SEVERITY_SHAPES,
 } from '../describe/index.ts';
 import { ICON_REFS } from './iconrefs.ts';
 import { INPUT_ROLES, TAG_ROLES } from './roles.ts';
@@ -84,6 +85,12 @@ export interface WordsEnv {
   style?: (el: Element) => string;
   /** Rasterise SVG markup to a small mask (in the page only; optional). */
   raster?: (svg: Element | string) => Uint8Array | undefined;
+  /**
+   * What an element's ::before and ::after draw (G141), and the name of a drawn icon-font glyph (from
+   * the page's own stylesheet, or the alt-text form). Unset: read from the snapshot's data-pb-before
+   * and data-pb-after attributes.
+   */
+  pseudo?: (el: Element) => { before: string; after: string; name: string };
 }
 
 export interface WordsResult {
@@ -128,6 +135,19 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     }
   };
   const ownWords = (el: Element) => norm(el.textContent);
+  // Drawn pseudo content (batch 10, G141): before, own text, after, as a person reads them.
+  const drawn = (el: Element): { before: string; after: string; name: string } =>
+    env.pseudo
+      ? env.pseudo(el)
+      : {
+          before: el.getAttribute('data-pb-before') ?? '',
+          after: el.getAttribute('data-pb-after') ?? '',
+          name: el.getAttribute('data-pb-glyph-name') ?? '',
+        };
+  // A drawn "*" marks a required control and is left out of the words used for matching.
+  const noStar = (t: string) => (/^\s*\*\s*$/.test(t) ? '' : t);
+  // Material ligature words are icon names, not words on the screen (G141).
+  const ligature = (p: Element) => !!p.closest('[class*="material-icons"],[class*="material-symbols"]');
   const typed = (el: Element): Element | undefined => {
     for (let e: Element | null = el, up = 0; e && up < 8; e = parentOf(e), up++) if (isType(e)) return e;
     return undefined;
@@ -185,7 +205,7 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
       const w = doc.createTreeWalker(start, 4);
       for (let n = w.nextNode(); n; n = w.nextNode()) {
         const p = (n as Text).parentElement;
-        if (!p || !(n as Text).data.trim()) continue;
+        if (!p || !(n as Text).data.trim() || ligature(p)) continue;
         if (same((n as Text).data) && (!q.human || !env.inked || env.inked(n as Text))) add(p, 'text');
       }
       for (const el of r.querySelectorAll('[placeholder]'))
@@ -209,6 +229,24 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
             if (!drawn) continue;
           }
           add(el, 'whole text');
+        }
+    // Words drawn by ::before or ::after (G141): a label from attr(), a unit, a badge count, an
+    // icon's alt text; read with the element's own text in drawn order.
+    if (!out.length)
+      for (const r of roots)
+        for (const el of r.querySelectorAll(env.pseudo ? '*' : '[data-pb-before],[data-pb-after]')) {
+          if (el.children.length > 3) continue;
+          const d = drawn(el);
+          if (!d.before && !d.after && !d.name) continue;
+          const own = ownWords(el);
+          const b = noStar(d.before);
+          const a = noStar(d.after);
+          if (!b && !a && !d.name) continue;
+          const full = norm(`${b} ${own} ${a}`);
+          const joined = norm(`${b}${own}${a}`);
+          if (same(full) || same(joined))
+            add(el, `drawn by ${[b ? '::before' : '', a ? '::after' : ''].filter(Boolean).join(' and ')}`);
+          else if (d.name && same(d.name)) add(el, 'drawn glyph alt text');
         }
     return out;
   };
@@ -603,6 +641,42 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
     const L = q.look!;
     const own = norm(el.textContent);
     if (own && L.glyphs.includes(own)) return `glyph "${own}"`;
+    // A glyph drawn by ::before or ::after, on it or on a small part of it (G141), and an icon-font
+    // glyph named by the page's own stylesheet rule or the content's alt text.
+    for (const e of [el, ...[...el.querySelectorAll('*')].filter((x) => !x.children.length).slice(0, 8)]) {
+      const d = drawn(e);
+      for (const [g, k] of [
+        [norm(d.before), '::before'],
+        [norm(d.after), '::after'],
+      ])
+        if (g && L.glyphs.includes(g)) return `glyph "${g}" drawn by ${k}`;
+      if (d.name) {
+        const c = clean(d.name, 'class')
+          .split(' ')
+          .filter(
+            (w) =>
+              ![
+                'icon',
+                'icons',
+                'fa',
+                'fas',
+                'far',
+                'bi',
+                'pi',
+                'k',
+                'i',
+                'x',
+                'tool',
+                'img',
+                'glyph',
+              ].includes(w),
+          )
+          .join(' ');
+        if (c && L.names.includes(c)) return `drawn glyph named "${d.name}" (cleaned to "${c}")`;
+        const words = norm(d.name).toLowerCase();
+        if (L.names.includes(words)) return `drawn glyph's alt text "${d.name}"`;
+      }
+    }
     if (
       [...el.querySelectorAll('*')].some((e) => L.glyphs.includes(norm(e.textContent)) && !e.children.length)
     )
@@ -916,10 +990,131 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
 }
 
 /**
- * The severity an element shows (batch 5, G108; one rule for markers, banners, toasts and icons),
- * strongest clue first: explicit states (aria-invalid), the words of its class, id and data-
- * attributes, the name of an icon inside it, a leading word in its text; role alert and status as
- * the weakest clues. Colour is never used alone (themes differ), so the default does not read it.
+ * What an element's ::before and ::after draw in a live page (batch 10, G141; research
+ * docs/research/pseudo-elements.md): the computed content of each, when drawn (not display none,
+ * visible, opacity above 0, a font size), with strings and attr() read; the alt-text form
+ * (`"\f00d" / "Close"`) gives the name; a private-use glyph (an icon font) is named through the
+ * page's own stylesheet rule that sets it (same-origin sheets; `.fa-xmark::before{content:"\f00d"}`
+ * and custom properties such as Font Awesome 6's `--fa`). Plain JavaScript: also sent to the page.
+ */
+export function drawnPseudo(el: Element): { before: string; after: string; name: string } {
+  const out = { before: '', after: '', name: '' };
+  const doc = el.ownerDocument as Document & { __pbGlyphs?: Map<string, string> };
+  const view = doc?.defaultView;
+  if (!view || typeof view.getComputedStyle !== 'function') return out;
+  const PUA = /[\uE000-\uF8FF]/;
+  const glyphs = (): Map<string, string> => {
+    if (doc.__pbGlyphs) return doc.__pbGlyphs;
+    const m = new Map<string, string>();
+    const classOf = (sel: string) => {
+      const cs = sel.match(/\.([A-Za-z_][\w-]*)/g) ?? [];
+      return cs.length ? cs[cs.length - 1].slice(1) : '';
+    };
+    const walk = (rules: CSSRuleList) => {
+      for (const r of Array.from(rules)) {
+        const sr = r as CSSStyleRule & { cssRules?: CSSRuleList };
+        if (sr.style && sr.selectorText) {
+          const vals: string[] = [sr.style.getPropertyValue('content')];
+          for (let i = 0; i < sr.style.length; i++) {
+            const p = sr.style[i];
+            if (p.startsWith('--')) vals.push(sr.style.getPropertyValue(p));
+          }
+          for (const v of vals)
+            for (const ch of (v ?? '').match(/[\uE000-\uF8FF]/g) ?? []) {
+              const c = classOf(sr.selectorText.split(',')[0]);
+              if (c && !m.has(ch)) m.set(ch, c);
+            }
+        }
+        if (sr.cssRules) walk(sr.cssRules);
+      }
+    };
+    for (const sh of Array.from(doc.styleSheets ?? [])) {
+      try {
+        walk(sh.cssRules);
+      } catch {
+        // a cross-origin sheet cannot be read here
+      }
+    }
+    try {
+      Object.defineProperty(doc, '__pbGlyphs', { value: m, configurable: true });
+    } catch {
+      // a frozen document: no cache
+    }
+    return m;
+  };
+  const parse = (c: string) => {
+    const texts: string[] = [];
+    const alts: string[] = [];
+    let alt = false;
+    let i = 0;
+    while (i < c.length) {
+      const ch = c[i];
+      if (ch === '"' || ch === "'") {
+        let j = i + 1;
+        let t = '';
+        while (j < c.length && c[j] !== ch) {
+          if (c[j] === '\\' && j + 1 < c.length) {
+            const hex = /^[0-9a-fA-F]{1,6}/.exec(c.slice(j + 1));
+            if (hex) {
+              t += String.fromCodePoint(Number.parseInt(hex[0], 16));
+              j += 1 + hex[0].length;
+              if (c[j] === ' ') j++;
+              continue;
+            }
+            t += c[j + 1];
+            j += 2;
+            continue;
+          }
+          t += c[j++];
+        }
+        (alt ? alts : texts).push(t);
+        i = j + 1;
+        continue;
+      }
+      if (ch === '/') {
+        alt = true;
+        i++;
+        continue;
+      }
+      const a = /^attr\(\s*([\w-]+)[^)]*\)/.exec(c.slice(i));
+      if (a) {
+        (alt ? alts : texts).push(el.getAttribute(a[1]) ?? '');
+        i += a[0].length;
+        continue;
+      }
+      const other = /^[\w-]+(\([^)]*\))?/.exec(c.slice(i));
+      i += other ? other[0].length : 1;
+    }
+    return { text: texts.join(''), alt: alts.join('') };
+  };
+  for (const k of ['before', 'after'] as const) {
+    let cs: CSSStyleDeclaration;
+    try {
+      cs = view.getComputedStyle(el, `::${k}`);
+    } catch {
+      continue;
+    }
+    const c = cs?.content;
+    if (!c || c === 'none' || c === 'normal') continue;
+    if (cs.display === 'none' || cs.visibility !== 'visible' || Number(cs.opacity) === 0) continue;
+    if (Number.parseFloat(cs.fontSize) === 0) continue;
+    const { text, alt } = parse(c);
+    if (!text && !alt) continue;
+    out[k] = text;
+    if (alt) out.name = alt;
+    else if (PUA.test(text)) out.name = glyphs().get(text.match(PUA)![0]) ?? '';
+  }
+  return out;
+}
+
+/**
+ * The severity a status message or icon shows: the strongest clue first (aria-invalid, words in its
+ * classes, ids and data attributes, the icon inside by name or by a built-in profile's shape, a glyph
+ * drawn by ::before or ::after (G141), a leading word). Colour never makes something a status message
+ * or icon on its own (batch 11, Q1, G144): once one of those clues, or its role, or a status-like
+ * class, has identified it as one, its colour decides which severity it is, everywhere. Plain
+ * JavaScript: also sent to the page, where it reads computed styles; on a snapshot it reads the
+ * captured colours and pseudo content.
  */
 export function severityOf(el: Element): 'error' | 'warning' | 'info' | 'success' | undefined {
   const WORDS: [RegExp, 'error' | 'warning' | 'info' | 'success'][] = [
@@ -928,6 +1123,14 @@ export function severityOf(el: Element): 'error' | 'warning' | 'info' | 'success
     [/(^|[^a-z])(success|ok|done|positive|confirm(ed|ation)?)([^a-z]|$)/, 'success'],
     [/(^|[^a-z])(info|information|notice|neutral|help)([^a-z]|$)/, 'info'],
   ];
+  const GLYPHS: [RegExp, 'error' | 'warning' | 'info' | 'success'][] = [
+    [/^[⚠\u26A0]\uFE0F?$/, 'warning'],
+    [/^[✕✖❌⛔⊗ⓧ⨂]\uFE0F?$/, 'error'],
+    [/^[✓✔✅☑]\uFE0F?$/, 'success'],
+    [/^[ℹⓘ]\uFE0F?$/, 'info'],
+  ];
+  const live =
+    !el.hasAttribute('data-pb-id') && typeof el.ownerDocument?.defaultView?.getComputedStyle === 'function';
   const words = (v: string | null) =>
     (v ?? '')
       .replace(/([a-z])([A-Z])/g, '$1 $2')
@@ -937,17 +1140,33 @@ export function severityOf(el: Element): 'error' | 'warning' | 'info' | 'success
     for (const [re, sev] of WORDS) if (re.test(v)) return sev;
     return undefined;
   };
+  const glyph = (t: string) => {
+    const g = t.trim();
+    for (const [re, sev] of GLYPHS) if (re.test(g)) return sev;
+    return undefined;
+  };
+  const drawnOf = (e: Element) =>
+    live
+      ? drawnPseudo(e)
+      : {
+          before: e.getAttribute('data-pb-before') ?? '',
+          after: e.getAttribute('data-pb-after') ?? '',
+          name: e.getAttribute('data-pb-glyph-name') ?? '',
+        };
   if (el.getAttribute('aria-invalid') === 'true') return 'error';
   const attrs = [
     el.getAttribute('class'),
     el.getAttribute('id'),
-    ...[...el.attributes].filter((a) => a.name.startsWith('data-')).map((a) => `${a.name} ${a.value}`),
+    ...[...el.attributes]
+      .filter((a) => a.name.startsWith('data-') && !a.name.startsWith('data-pb-'))
+      .map((a) => `${a.name} ${a.value}`),
   ]
     .map(words)
     .join(' ');
   const fromAttrs = by(attrs);
   if (fromAttrs) return fromAttrs;
-  for (const i of el.querySelectorAll('svg, i, img, [class*="icon" i], [class*="material" i]')) {
+  const icons = [...el.querySelectorAll('svg, i, img, [class*="icon" i], [class*="material" i]')];
+  for (const i of icons) {
     const n = words(
       [
         i.getAttribute('aria-label'),
@@ -962,10 +1181,40 @@ export function severityOf(el: Element): 'error' | 'warning' | 'info' | 'success
     const s = by(
       n
         .replace(/report problem|exclamation triangle|triangle exclamation|alert triangle/, 'warning')
-        .replace(/check circle|circle check|task alt/, 'success')
-        .replace(/circle exclamation|exclamation circle|alert circle|error outline/, 'error'),
+        .replace(/check circle|circle check|task alt|checkmark circle/, 'success')
+        .replace(/circle exclamation|exclamation circle|alert circle|error outline|error circle/, 'error'),
     );
     if (s) return s;
+    // A built-in profile's status icon shape (Fluent v9's ErrorCircle, Warning, Info; G144).
+    if (typeof SEVERITY_SHAPES !== 'undefined')
+      for (const p of i.matches('path') ? [i] : [...i.querySelectorAll('path')]) {
+        const hit = SEVERITY_SHAPES[(p.getAttribute('d') ?? '').replace(/\s+/g, '')];
+        if (hit) return hit;
+      }
+  }
+  // A glyph drawn by ::before or ::after, on it or on an icon or small part inside it (G141).
+  let drawnGlyph = false;
+  for (const e of [
+    el,
+    ...icons,
+    ...[...el.querySelectorAll('span, b, strong')].filter((x) => !x.children.length),
+  ].slice(0, 12)) {
+    const d = drawnOf(e);
+    for (const t of [d.before, d.after]) {
+      const s = glyph(t);
+      if (s) return s;
+      if (t.trim()) drawnGlyph = true;
+    }
+    if (d.name) {
+      const s = by(
+        words(d.name)
+          .replace(/exclamation triangle|triangle exclamation/, 'warning')
+          .replace(/check circle|circle check/, 'success')
+          .replace(/exclamation circle|circle exclamation|xmark circle|times circle/, 'error'),
+      );
+      if (s) return s;
+      drawnGlyph = true;
+    }
   }
   const lead = /^\s*(error|warning|caution|info|information|note|success|done)\b\s*[:!-]/i.exec(
     el.textContent ?? '',
@@ -981,6 +1230,65 @@ export function severityOf(el: Element): 'error' | 'warning' | 'info' | 'success
           : 'info';
   }
   const role = el.getAttribute('role');
+  // Identified as a status message or icon by something other than colour: its role, a status-like
+  // class or tag, or an icon inside it (G144). Only then does colour decide the severity.
+  const statusLike =
+    role === 'alert' ||
+    role === 'alertdialog' ||
+    role === 'status' ||
+    /(^|[^a-z])(alert|message|msg|notification|notice|toast|banner|callout|snackbar|status|flash|feedback|validation|messagebar|message bar|inline notification)([^a-z]|$)/.test(
+      attrs,
+    ) ||
+    ((el.tagName === 'svg' || el.tagName === 'SVG' || el.tagName === 'I') &&
+      !!el.closest('[role=alert],[role=status]'));
+  if (
+    statusLike ||
+    ((icons.length || drawnGlyph) && el.children.length <= 6 && (el.textContent ?? '').trim().length <= 300)
+  ) {
+    const hue = (c: string | null | undefined): 'error' | 'warning' | 'info' | 'success' | undefined => {
+      const m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?/.exec(c ?? '');
+      let r: number;
+      let g: number;
+      let b: number;
+      if (m) {
+        if (m[4] !== undefined && Number(m[4]) < 0.2) return undefined;
+        [r, g, b] = [Number(m[1]) / 255, Number(m[2]) / 255, Number(m[3]) / 255];
+      } else {
+        const h = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i.exec((c ?? '').trim());
+        if (!h) return undefined;
+        const x = h[1].length === 3 ? h[1].replace(/./g, '$&$&') : h[1];
+        [r, g, b] = [0, 2, 4].map((k) => Number.parseInt(x.slice(k, k + 2), 16) / 255);
+      }
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const l = (max + min) / 2;
+      const d = max - min;
+      if (d < 0.12 || l < 0.12 || l > 0.95) return undefined;
+      const sat = d / (1 - Math.abs(2 * l - 1));
+      if (sat < 0.3) return undefined;
+      let H = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      H = (H * 60 + 360) % 360;
+      if (H >= 340 || H < 18) return 'error';
+      if (H < 60) return 'warning';
+      if (H >= 80 && H < 170) return 'success';
+      if (H >= 185 && H < 260) return 'info';
+      return undefined;
+    };
+    const colours = (e: Element): string[] => {
+      if (live) {
+        const cs = e.ownerDocument.defaultView!.getComputedStyle(e);
+        return [cs.fill, cs.borderLeftColor, cs.backgroundColor, cs.color];
+      }
+      return [e.getAttribute('fill'), e.getAttribute('data-pb-bg'), e.getAttribute('data-pb-fg')].filter(
+        Boolean,
+      ) as string[];
+    };
+    for (const e of [...icons, el])
+      for (const c of colours(e)) {
+        const s = hue(c);
+        if (s) return s;
+      }
+  }
   if (role === 'alert' || role === 'alertdialog') return 'error';
   if (role === 'status') return 'info';
   return undefined;

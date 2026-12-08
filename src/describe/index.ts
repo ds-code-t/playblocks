@@ -62,7 +62,14 @@ export {
   readInclude,
   resolveProfile,
 } from './profiles.ts';
-export { countMarkers, PACKS, type PackMarker, packsOn, type PlatformPack } from './packs.ts';
+export {
+  countMarkers,
+  PACKS,
+  type PackMarker,
+  packsOn,
+  type PlatformPack,
+  SEVERITY_SHAPES,
+} from './packs.ts';
 export {
   type Description,
   formatDescription,

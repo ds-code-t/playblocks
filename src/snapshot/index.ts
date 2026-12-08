@@ -124,6 +124,7 @@ export { type StyleFingerprint, styleCloseness, styleFingerprint } from './style
 export { ICON_LICENSES, ICON_REFS } from './iconrefs.ts';
 export {
   cleanAttributeName,
+  drawnPseudo,
   NAME_NOISE,
   NAME_PREFIXES,
   severityOf,

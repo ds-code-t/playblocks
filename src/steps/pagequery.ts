@@ -2,6 +2,7 @@
 // (AND is locator.and, OR is locator.or, >> searches inside), so auto-waiting, strict mode and
 // expect retries all work. Parts Playwright has no native form for (NOT and colour) run in
 // the pb= selector engine, which evaluates them inside the page in an isolated world.
+import { SEVERITY_SHAPES } from '../describe/index.ts';
 import { type FrameLocator, type Locator, type Page, selectors } from '@playwright/test';
 import { type Description, getCategory, NEW_STATES, parseDescription } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -15,6 +16,7 @@ import {
   norm,
   parseColor,
   roleOf,
+  drawnPseudo,
   severityOf,
   TAG_ROLES,
   type WordsQuery,
@@ -182,6 +184,7 @@ export function engineSource(): string {
   const TAG_ROLES = ${JSON.stringify(TAG_ROLES)};
   const NAME_FROM_CONTENT = new Set(${JSON.stringify([...NAME_FROM_CONTENT])});
   const ATTR = { value: 'data-pb-value', checked: 'data-pb-checked' };
+  const SEVERITY_SHAPES = ${JSON.stringify(SEVERITY_SHAPES)};
   const norm = ${fn(norm)};
   ${fn(roleOf)}
   function textOf(el) { return norm(el.textContent); }
@@ -196,6 +199,7 @@ export function engineSource(): string {
   ${fn(nameOf)}
   ${fn(deltaE)}
   ${fn(wordsFirst)}
+  ${fn(drawnPseudo)}
   ${fn(severityOf)}
   // The places to look, cached until the document changes (a change counter kept by an observer in
   // this isolated world; nothing is written into the page).
@@ -305,7 +309,8 @@ export function engineSource(): string {
       case 'expanded': return a('aria-expanded') === 'true' || (el.tagName === 'DETAILS' && el.open);
       case 'collapsed': return a('aria-expanded') === 'false' || (el.tagName === 'DETAILS' && !el.open);
       case 'selected': return el.selected === true || a('aria-selected') === 'true';
-      case 'required': return el.required === true || a('aria-required') === 'true';
+      // A "*" drawn by its label's ::before or ::after marks it required too (G141).
+      case 'required': return el.required === true || a('aria-required') === 'true' || [...(el.labels || [])].some((l) => [l, ...l.querySelectorAll('span, abbr, b')].some((x) => { const d = drawnPseudo(x); return /^\\s*\\*\\s*$/.test(d.before) || /^\\s*\\*\\s*$/.test(d.after); }));
       case 'readonly': return isReadonly(el);
       case 'editable': return isEditable(el);
       case 'focused': return el === deepActive(el.ownerDocument);
@@ -338,6 +343,7 @@ export function engineSource(): string {
       roleOf,
       style: (el) => { const cs = getComputedStyle(el); return [cs.fontWeight, cs.fontStyle, cs.backgroundColor, cs.color].join('|'); },
       raster,
+      pseudo: drawnPseudo,
     };
     const r = wordsFirst(q, env);
     WORDS_LAST.set(JSON.stringify(q), r.route);

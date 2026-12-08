@@ -6,6 +6,7 @@
 // shipped profile (item 10): a project's own definitions win over it, and it wins over the
 // built-ins. The markers are from public documentation and pickleball (Pega) and are still to be
 // confirmed on real pages (attended).
+import { FLUENT_SEVERITY_SHAPES } from './fluentshapes.ts';
 import type { Category } from './categories.ts';
 
 /** One marker: a CSS selector to count, or a class, id or tag prefix to count. */
@@ -34,6 +35,11 @@ export interface PlatformPack {
   nameAttributes?: string[];
   /** Type definitions, each built on the catalog by reference. */
   types?: Record<string, Partial<Category>>;
+  /**
+   * Status icon shapes the platform ships (batch 11, G144): path data (whitespace removed) to the
+   * severity it shows, so a message's icon tells its severity without a capture per app.
+   */
+  severityShapes?: Record<string, 'error' | 'warning' | 'info' | 'success'>;
   /**
    * The Main Area this platform ships (batch 11, G145): a query whose first shown match is every
    * step's default context while the profile is on (a frame means its inside).
@@ -232,6 +238,7 @@ export const PACKS: Record<string, PlatformPack> = {
       { name: 'data-tabster', css: '[data-tabster]', weak: true },
     ],
     prefixes: ['fui'],
+    severityShapes: FLUENT_SEVERITY_SHAPES,
   },
   extjs: {
     label: 'Ext JS (classic)',
@@ -345,3 +352,9 @@ export function packsOn(
     return seen.length >= Math.max(PACKS[k].need ?? 2, seen.length > strong.length ? 2 : 1);
   });
 }
+
+/** Every built-in profile's status icon shapes (G144), for the severity rule. */
+export const SEVERITY_SHAPES: Record<string, 'error' | 'warning' | 'info' | 'success'> = Object.assign(
+  {},
+  ...Object.values(PACKS).map((p) => p.severityShapes ?? {}),
+);

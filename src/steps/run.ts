@@ -101,6 +101,7 @@ import {
   TAG_ROLES as SNAP_TAG_ROLES,
   type WordsQuery,
   wordsFirst,
+  drawnPseudo,
   wordsQueryFor,
 } from '../snapshot/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -458,6 +459,7 @@ const routeFn = new Function(
 const TAG_ROLES = ${JSON.stringify(SNAP_TAG_ROLES)};
 ${snapRoleOf.toString()}
 const wordsFirst = ${wordsFirst.toString()};
+const drawnPseudo = ${drawnPseudo.toString()};
 const doc = el.ownerDocument;
 const roots = [doc];
 for (let i = 0; i < roots.length; i++) for (const e of roots[i].querySelectorAll('*')) if (e.shadowRoot) roots.push(e.shadowRoot);
@@ -467,6 +469,7 @@ const env = {
   shown: (e) => { try { return e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }); } catch { return true; } },
   roleOf,
   style: (e) => { const cs = getComputedStyle(e); return [cs.fontWeight, cs.fontStyle, cs.backgroundColor, cs.color].join('|'); },
+  pseudo: drawnPseudo,
 };
 const r = wordsFirst(q, env);
 if (!r.found.includes(el)) return [];
