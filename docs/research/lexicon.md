@@ -30,7 +30,7 @@ Each word has one fixed **kind**, and takes a **role** from where it sits (held,
 | Structure word | `that`, `with`, `and`, `or` (section 3). | Shapes the nesting. |
 | Position | An ordinal: `1st`, `2nd`, `33rd`, `first`, `last`. | **Wraps** a whole description and picks from its match set. |
 
-### Element type names and variants (locked, Dan, 11:13: `docs/design.md`, "batch 15", G161)
+### Element types: category complete (locked, Dan, 11:24; names and nesting also `docs/design.md`, "batch 15", G161)
 
 - Element types are capitalised nouns.
 - **There is no variant syntax.** A type's name is only a name; a "variant" is simply a definition that builds on another. Inheritance is declared in the definition itself ("builds on Dropdown"): what it leaves undefined falls back to its base, by the same layered lookup as profiles, and the Workbench shows what it inherits (greyed in the effective view).
