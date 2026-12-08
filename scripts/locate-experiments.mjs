@@ -8,7 +8,7 @@
 //   tables: a cell by its column header and its row's label cell
 //   flat pairs: label and checkbox in one shared box, label first or control first
 //   compared with: DOMSnapshot with boxes, Playwright getByRole/getByText counts
-// Run: node scripts/locate-experiments.mjs [--rows 1000,10000,50000] [--json]
+// Run: node scripts/locate-experiments.mjs [--rows 300,1000,3000] (capped at 3,000 rows, batch 10, G130) [--json]
 import { createServer } from 'node:http';
 import { chromium, firefox } from '@playwright/test';
 
@@ -16,7 +16,9 @@ const arg = (k, d) => {
   const i = process.argv.indexOf(k);
   return i > 0 ? process.argv[i + 1] : d;
 };
-const SIZES = arg('--rows', '1000,10000,50000').split(',').map(Number);
+const SIZES = arg('--rows', '300,1000,3000')
+  .split(',')
+  .map((n) => Math.min(Number(n), 3000));
 const JSON_OUT = process.argv.includes('--json');
 
 const page = (rows) => `<!doctype html><html><body>

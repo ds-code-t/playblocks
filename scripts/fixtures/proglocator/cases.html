@@ -6,7 +6,7 @@
   .grid { display: grid; grid-template-columns: 120px 120px 120px; }
   .cookie { position: fixed; left: 0; right: 0; bottom: 0; height: 60px; background: #333; color: #fff; }
   .vgrid { height: 200px; overflow: auto; position: relative; }
-  .vgrid .spacer { height: 240000px; position: relative; }
+  .vgrid .spacer { height: 72000px; position: relative; }
   .vgrid .vr { position: absolute; height: 24px; left: 0; right: 0; }
   .tiny { opacity: 0; }
   mat-table { display: block; } mat-header-row, mat-row { display: flex; } mat-header-cell, mat-cell { flex: 1; }
@@ -53,12 +53,12 @@
 <!-- 26 covered by a cookie banner --><div style="height:1200px"></div><button id="b-covered" style="position:fixed;bottom:10px;left:10px">Checkout</button>
 <div class="cookie" id="cookie">We use cookies <button id="b-cookie-ok">OK</button></div>
 <!-- 27 virtual grid: 10,000 rows, about ten drawn -->
-<div class="vgrid" id="vg" role="grid" aria-rowcount="10000"><div class="spacer"></div></div>
+<div class="vgrid" id="vg" role="grid" aria-rowcount="3000"><div class="spacer"></div></div>
 <script>
   document.getElementById('host-open').attachShadow({ mode: 'open' }).innerHTML = '<button id="sh-refresh">Refresh</button>';
   const vg = document.getElementById('vg'), sp = vg.firstChild;
   const draw = () => { sp.querySelectorAll('.vr').forEach((r) => r.remove()); const f = Math.floor(vg.scrollTop / 24);
-    for (let i = f; i < f + 10 && i < 10000; i++) { const d = document.createElement('div'); d.className = 'vr'; d.setAttribute('role', 'row');
+    for (let i = f; i < f + 10 && i < 3000; i++) { const d = document.createElement('div'); d.className = 'vr'; d.setAttribute('role', 'row');
       d.setAttribute('aria-rowindex', String(i + 1)); d.style.top = i * 24 + 'px'; d.innerHTML = '<span role="gridcell">Item ' + i + '</span>'; sp.appendChild(d); } };
   vg.onscroll = draw; draw();
 </script>

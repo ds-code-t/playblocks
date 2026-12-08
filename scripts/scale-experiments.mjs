@@ -4,7 +4,7 @@
 // S2 A walk that cuts any node with too many children, plus a cheap fingerprint
 //    (Performance metrics node count and the content height): cost, and does the fingerprint move? (Grok L25, L32, L34)
 // S3 What the complete copy's two outside reads cost as the page grows: DOM.getDocument (pierce) and
-//    DOMSnapshot with rects, at 1k, 10k, 20k and 50k rows; and the same with the cut walk instead.
+//    DOMSnapshot with rects, at 300, 1k, 2k and 3k rows (capped at 3,000 rows, batch 10, G130; first measured up to 50k); and the same with the cut walk instead.
 // Run: node scripts/scale-experiments.mjs
 import { createServer } from 'node:http';
 import { chromium } from 'playwright';
@@ -100,7 +100,7 @@ const cutWalk = async (cdp, maxChildren = 500, budget = 3000) => {
   return { kept, cuts };
 };
 results.S3_scale = {};
-for (const rows of [1000, 10000, 20000, 50000]) {
+for (const rows of [300, 1000, 2000, 3000]) {
   const ctx = await browser.newContext();
   const p = await ctx.newPage();
   await p.goto(url(rows), { timeout: 120000 });
@@ -124,7 +124,7 @@ for (const rows of [1000, 10000, 20000, 50000]) {
     fullGetDocumentMs: docMs,
     snapshotWithRectsMs: snapMs,
   };
-  if (rows === 20000) {
+  if (rows === 3000) {
     // S2: does the fingerprint stay put when idle and move on a text edit (which keeps the node count)?
     const a = await fingerprint(cdp);
     await p.waitForTimeout(300);

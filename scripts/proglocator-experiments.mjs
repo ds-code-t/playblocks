@@ -2,7 +2,7 @@
 // Runs the programmatic-locator prototype (scripts/proglocator.js) on scripts/fixtures/proglocator/
 // cases.html: messy, realistic cases with one known answer each. Scores it against the plain
 // Playwright locator a test writer would use, then times both as filler rows grow the page.
-// Run: node scripts/proglocator-experiments.mjs [--rows 0,10000,50000] [--browsers chromium,firefox]
+// Run: node scripts/proglocator-experiments.mjs [--rows 0,1000,3000] (capped at 3,000 rows, batch 10, G130) [--browsers chromium,firefox]
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
@@ -12,7 +12,9 @@ const arg = (k, d) => {
   const i = process.argv.indexOf(k);
   return i > 0 ? process.argv[i + 1] : d;
 };
-const SIZES = arg('--rows', '0,10000,50000').split(',').map(Number);
+const SIZES = arg('--rows', '0,1000,3000')
+  .split(',')
+  .map((n) => Math.min(Number(n), 3000));
 const BROWSERS = arg('--browsers', 'chromium,firefox').split(',');
 const here = import.meta.dirname;
 const base = readFileSync(join(here, 'fixtures/proglocator/cases.html'), 'utf8');
@@ -196,16 +198,16 @@ const CASES = [
   ],
   [
     'virtual grid, row not drawn',
-    { type: 'cell', column: 'Item 0', row: 'Item 5000' },
+    { type: 'cell', column: 'Item 0', row: 'Item 2500' },
     'not drawn',
-    (p) => p.getByText('Item 5000', { exact: true }),
+    (p) => p.getByText('Item 2500', { exact: true }),
   ],
 ];
 
 const verdict = (r, want) => {
   if (want === 'ambiguous') return r.why === 'ambiguous';
   if (want === 'covered') return /^covered by/.test(r.why ?? '');
-  if (want === 'not drawn') return /not drawn|no "Item 5000" row/.test(r.why ?? '');
+  if (want === 'not drawn') return /not drawn|no "Item 2500" row/.test(r.why ?? '');
   return !r.why && r.found.length === 1 && r.found[0] === want;
 };
 const pwVerdict = async (loc, want) => {

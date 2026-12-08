@@ -1,6 +1,6 @@
 // Measure the words-first locator (batch 5, G105) against the engine without it, on the same pages:
 // the research cases (right answers), the Pega torture page (scripts/pega-torture.ts) and the
-// big page of 20,000 rows (src/steps/bigpage.e2e.ts's ten clicks). Run:
+// big page of 3,000 rows, the cap for torture and stress pages (G130) (src/steps/bigpage.e2e.ts's ten clicks). Run:
 //   node scripts/wordsfirst-measure.ts [--json]
 // The engine without the routes is the step machinery with setWordsFirst(false): everything else
 // (states, human mode, holding a slow find) is the same, so the difference is the routes alone.
@@ -72,7 +72,7 @@ async function cases(page: Page): Promise<{ right: number; of: number; ms: numbe
 
 async function bigPage(page: Page): Promise<{ clicks: number[]; rowContext: number; total: number }> {
   const rows = Array.from(
-    { length: 20000 },
+    { length: 3000 },
     (_, i) =>
       `<tr><td>Row ${i + 1}</td><td><button onclick="document.title='clicked ${i + 1}'">Go</button></td></tr>`,
   ).join('');

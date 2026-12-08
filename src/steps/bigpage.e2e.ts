@@ -1,4 +1,4 @@
-// A page of 20,000 rows (Grok's Casita retest, 2026-12-06, part G): `click the 100th "Go" Button`
+// A page of 3,000 rows, the cap for torture and stress pages (batch 10, G130; first run at 20,000 rows in Grok's Casita retest, 2026-12-06, part G): `click the 100th "Go" Button`
 // took 22 s per click because the step found its element seven times, each a pass over every row.
 // Now a step finds it once and, where that was slow, holds it for the rest of the step; the first
 // slow find says so in the run log, against the step budget.
@@ -12,11 +12,11 @@ import { runTests } from '../config/index.ts';
 const SPEC = `import { pb, settings, test } from 'playblocks';
 import { expect } from '@playwright/test';
 
-test('ten clicks on a page of 20,000 rows', async ({ page }) => {
+test('ten clicks on a page of 3,000 rows', async ({ page }) => {
   test.setTimeout(120_000);
   // A budget under what one find costs here, so the log line is certain on any machine.
-  settings({ composite: { recipe: 'step', budgetMs: 300 } });
-  const rows = Array.from({ length: 20000 }, (_, i) =>
+  settings({ composite: { recipe: 'step', budgetMs: 10 } });
+  const rows = Array.from({ length: 3000 }, (_, i) =>
     '<tr><td>Row ' + (i + 1) + '</td><td><button onclick="document.title=\\'clicked ' + (i + 1) + '\\'">Go</button></td></tr>',
   ).join('');
   await page.setContent('<!doctype html><title>none</title><table>' + rows + '</table>');
@@ -49,14 +49,14 @@ test('a big page: each step finds its element once, and says when finding is ove
   const t0 = Date.now();
   await runTests(dir, {});
   const ms = Date.now() - t0;
-  // Before: 22 s per click on Windows, 65 s here. Now about 1.5 s each; generous for slow CI.
-  assert.ok(ms < 100_000, `ten clicks took ${ms} ms`);
+  // At 20,000 rows: 22 s per click on Windows before, about 1.5 s each after; at 3,000 rows less.
+  assert.ok(ms < 60_000, `ten clicks took ${ms} ms`);
   const texts = walk(dir)
     .filter((f) => /\.(json|jsonl|md|txt)$/.test(f) && !f.includes('node_modules'))
     .map((f) => readFileSync(f, 'utf8'));
   assert.ok(
     texts.some((x) =>
-      /finding the element took \d+ ms on this page, over the step\+? budget of 300 ms/.test(x),
+      /finding the element took \d+ ms on this page, over the step\+? budget of 10 ms/.test(x),
     ),
     'the budget line is in the run log',
   );
