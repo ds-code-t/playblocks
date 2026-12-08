@@ -19,7 +19,7 @@ Guiding principle (held, 10:04 to 10:05; `everything-a-filter.md`, section 14): 
 ## 2. Word kinds and roles
 
 **How the description group is organised (held, Dan, 11:25 to 11:27):** subcategories, each finished before the next.
-1. **Elements**, the things a description is about, which can stand on their own: **element types** (complete) and **values** (with their value types).
+1. **Elements**, the things a description is about, in three parts (held, 11:28): **element types** (complete), **values** (quoted text, plain numbers), and **value types**, which mirror element types: an element type says what kind of thing an element is, a value type what kind of value a value is.
 2. States.
 3. Comparison words (`is`, `equals`, `containing`…).
 4. Structure words (`that`, `with`, `and`, `or`).
@@ -67,6 +67,7 @@ Each word has one fixed **kind**, and takes a **role** from where it sits (held,
 - **Values are quoted text or plain numbers** (held, Dan, 11:25 to 11:27; replaces 11:00's "no bare numbers"). A quoted value is a **string** by default ("it's plain text, because it's quoted"); an unquoted number like `5` is a **number** by default (JavaScript's ordinary number).
 - **A value type after a value says how to read it:** lowercase words like `number`, `integer`, `float`, `count`, `color` (`5 integer`, `"3" number`, `"#d32f2f" color`). A comparison word whose only sensible reading is numeric (`greater than`) reads a quoted string as a number.
 - **A count always takes the word `count`**, so `5 Buttons` never comes up.
+- **The value types (held, Dan, 11:28):** lowercase words after a value. Kinds of value: `number`, `integer`, `float`, `count`, `color`, `date`, `duration` (`1 second` duration), `regex` (a pattern), `text` (plain string matching, forced). Parts of an element, saying which part a value is compared against: `content`, `name`, `attribute`. Projects define their own (`phone-number`), overridable like every word.
 - **Ordinals** are digits joined to `st`, `nd`, `rd` or `th` (`1st`, `2nd`, `33rd`), or words (`first`, `last`). They are positions, not values: they pick from the match set.
 - **Count** is a value type like `color`: `"3" count`. The grammar is the same; only the definition differs, since a count is compared against the whole match set, not against each element.
 
