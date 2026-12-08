@@ -495,6 +495,18 @@ Calls 10 to 20 of `docs/review/judgment-calls-clean-sheet.md`, locked at 01:47. 
 - **Analysis, classic, no neural network:** template mining, the three change rules against the baseline, failure grouping across tests, visual change sequences; after each scenario (the reporter, off the test path, within a budget) and on demand (`analyze run`). The same for snapshots: across the pages a run kept, repeating structures and stable versus unstable attributes, with the profile builder's structure code (`learnStructure`) as a shared library (`analyze structure`; `structure.json` beside each launch). Information only: no profile decision changes (that cluster is paused).
 - **Neural models: none now**, by both research reports. The seam for a later Workbench-only provider is the OCR and similarity hooks (`registerOcr`; `search similar` is MinHash today). (Open item 44: held by Dan, 2026-12-06 19:57; not yet confirmed.)
 
+## Decisions from the open-items list, batch 13: desktop, reading Windows apps (locked, Dan, voice, 2026-12-07 16:28 to 17:01)
+
+Item 22 and the judgment calls of the group (`docs/review/judgment-calls-2026-12-05.md`, `judgment-calls-clean-sheet.md`), checked first against earlier locks and the Casita retests 1 to 5, locked at 17:01. Gaps G153, G154. D5 33 (grid cells) moved to the step-words research (label and content).
+
+- **Proven on Casita, confirmed as built:** D5 1 and 2 (real control types: Windows' client-side providers registered the documented way, MSAA as the fallback for bare panes); D5 3 and 19 (selected tab and option read from the live control); D5 18 (a label reads its own words); D5 25 (message boxes are dialogs; the app's own top window never is); D5 28 and 29 (picture operands scored on the desktop: the one red button, not seven); D5 5 (its "not done" list fixed or carried elsewhere; plain typing is G152). The quote styles apply to desktop names and text through the one matcher.
+- **D5 4, a label on the same row to the left names that field** (positional labels score at most 0.99); it decides which label names which control, not which control a search returns.
+- **D5 13, a text box's own text first,** its parts (scroll bars) after it.
+- **CS 58, a raw desktop dump stays raw,** a ready snapshot beside it; opening the raw one as a snapshot says which to open.
+- **CS 61, desktop boxes measured from the window,** never shifted by its place on the screen; mixed zoom across monitors goes with the scaling retest (G152).
+- **Added, a desktop ordinal test (Dan, 16:32):** a test window with several red buttons in different places, picked by `the 1st`, `the 2nd`, `the last` and `every`, counted in reading order of the drawn boxes (G153).
+- **Item 22, overlays on desktop apps (Dan, 17:00 to 17:01):** built, as the last part of a build: a see-through, always-on-top window that lets clicks pass through, drawing the page overlay's highlights, arrows, labels and question cards lined up with the app, never taking its focus. Both ways stay: the separate chat window is the default (an inherited setting), the overlay the option an agent or person picks when it fits (a still window), since a moving or animating app can leave it lagging; an app running as administrator may sit above it. Attended check on Casita (G154).
+
 ## Decisions from the open-items list, batch 12: desktop, launching apps and acting on them (locked, Dan, voice, 2026-12-07 16:11 to 16:27)
 
 The twelve judgment calls of the group (`docs/review/judgment-calls-2026-12-05.md`, `judgment-calls-clean-sheet.md`), checked first against earlier locks and the Casita retests 1 to 5 (`docs/review/casita-retest*-2026-12-05.md`), locked at 16:27. Gaps G151, G152.

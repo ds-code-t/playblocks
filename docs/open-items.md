@@ -13,23 +13,7 @@ Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so e
 | 20 | Design session. G23: expressions beyond plain JSONata, get-and-save chaining, calls 39, 47, 56 and 57 of the 2026-12-02 overnight list (where the paused review resumes; not the CS calls of the same numbers). |
 | 23 | Design session. G24: WSDL SOAP calls; GraphQL, gRPC and queue adapters (not locked). |
 
-### Group 2. Desktop: reading Windows apps
-
-| # | Item |
-| --- | --- |
-| 22 | G22: overlays on desktop apps through a transparent window (not locked). |
-| calls | D5 1 (MSAA roles for bare panes), D5 2 (documented provider registration first), D5 3 (cached patterns), D5 4 (same-row labels win), D5 5 (not done: Status label, tab pages, `paint~`, dropped characters), D5 13 (a document's children go after it), D5 18 (a label's caption is its text), D5 19 (selected state from the live element), D5 25 (classic dialog boxes are dialogs), D5 28 (`paint~` with 7 matches), D5 29 (picture operands on the desktop), D5 33 (grid cells), CS 58 (a raw desktop dump stays raw), CS 61 (desktop boxes never shifted by the window's place). |
-
-Held so far (Dan, 2026-12-07 16:28 to 16:32), batch A, already proven on Casita: D5 1 and 2 (real control types: Windows' providers loaded properly, MSAA as the fallback), D5 3 and 19 (selected tab and option read from the live control), D5 18 (a label reads its own words), D5 25 (message boxes are dialogs), D5 28 and 29 (picture operands scored on the desktop: one red button, not seven), D5 5 (its "not done" list fixed or carried elsewhere; plain typing is G152). The quote styles (case) apply to desktop names and text as on pages, through the one matcher. Added (Dan, 16:32): a desktop test window with two or more red buttons in different places, picked by ordinal (`the 1st`, `the 2nd`, `the last`, `every` red Button), ordinals counted in reading order of the drawn boxes as on pages.
-Batch B (Dan, 16:50): D5 4 (a label on the same row, to the left, names that field; it decides which label names which control, not which control a search returns) and D5 13 (a text box's own text first, its parts such as scroll bars after it) held. D5 33 (table cells) moved to group 4 with the label-and-content principle (Dan, 16:54).
-Batch C (Dan, 16:55): CS 58 (a raw desktop dump stays raw, a ready snapshot written beside it) and CS 61 (desktop boxes measured from the window, never shifted by its place on the screen) held; mixed zoom across monitors is covered by the scaling retest (G152).
-Batch D (Dan, 17:00): item 22 (G22) held to build, not kept for later: overlays on desktop apps through a see-through, always-on-top window that lets clicks pass through, drawing the same highlights, arrows, labels and question cards as on pages, lined up with the app as it moves; as the last part of a build, overnight. The fiddly parts: staying lined up across moves and zoom, never taking focus from the app, apps running as administrator sitting above it; the attended check on Casita.
-  Added (Dan, 17:00): both ways stay: the overlay and the separate chat window; one is the default (an inherited setting), and an agent can choose either per session. The default (Dan, 17:01, on Claude's recommendation): the separate chat window, which always works; the overlay is the option an agent or a person picks when it fits (a still window, pointing at a control), since a moving, scrolling or animating app can leave it lagging or misplaced.
-
-Checked against earlier locks and the Casita retests (2026-12-07 16:20):
-- D5 1, 2 (providers load, real types), D5 18 (label text), D5 19 (selected state) and D5 25 (message boxes as dialogs) are confirmed on Casita (retests 1 to 4); D5 28 (`paint~` 7 matches) was solved by D5 29, confirmed in retest 4; D5 33 (grid cells, the Tea cell) still failed in retests 4 and 5, unconfirmed. D5 4 (same-row labels score up to 0.99) decides which label names a control, not which control a search returns, so it does not clash with batch 5's "one set, no ranking"; to confirm with Dan.
-
-### Group 3. Workbench (its own session)
+### Group 2. Workbench (its own session)
 
 | # | Item |
 | --- | --- |
@@ -37,7 +21,7 @@ Checked against earlier locks and the Casita retests (2026-12-07 16:20):
 
 Item 11's judgment calls are spread over the groups above (those of the old Group 1 are locked in batch 5).
 
-### Group 4. Step words: quantities, relations, quoting, and how a step sentence is built (research) (moved to the end, Dan 2026-12-07 02:02: its build shares files with batch 5)
+### Group 3. Step words: quantities, relations, quoting, and how a step sentence is built (research) (moved to the end, Dan 2026-12-07 02:02: its build shares files with batch 5)
 
 | # | Item |
 | --- | --- |
@@ -67,6 +51,8 @@ Checked against earlier locks and the Casita retests (2026-12-07 16:20):
 
 ## Closed
 
+- Desktop, reading Windows apps: item 22 and calls D5 1 to 5, 13, 18, 19, 25, 28, 29, CS 58, 61 (2026-12-07 16:28 to 17:01, locked 17:01; `docs/design.md`, "batch 13"; gaps G153, G154). D5 33 (table cells) moved to group 3 with the label-and-content research.
+
 - Desktop, launching apps and acting on them: calls D5 11, 20, 21, 22, 24, 26, 27, 30 (superseded by j2), 31, CS 59 (with a change), 62, 63 (2026-12-07 16:11 to 16:26, locked 16:27; `docs/design.md`, "batch 12"; gaps G151, G152), checked against earlier locks and the Casita retests first.
 
 - Profiles and the hierarchy, with platform research Q1 to Q3, Q5 and Q6 (2026-12-07 10:15 to 16:08, locked 16:08; `docs/design.md`, "batch 11"; gaps G142 to G150). Q4 (the Pega marker census) is check 49, parked.
@@ -92,6 +78,8 @@ Checked against earlier locks and the Casita retests (2026-12-07 16:20):
 - 1 (2026-12-06 12:21): item 8, the front method "j2", locked and built, with the earlier tiers as a fallback when its check fails.
 
 ## Locked, to build (not open, listed so nothing is lost)
+
+From batch 13 (locked 2026-12-07 17:01; gaps G153, G154): a desktop test window with several red buttons picked by ordinal; desktop overlays through a see-through window (the chat window the default), last in tonight's build.
 
 From batch 12 (locked 2026-12-07 16:27; gaps G151, G152): desktop mouse paths as on pages (straight by default, menu items horizontally first); attended on Casita: plain `type` read back, the DPI switch on a scaled screen, `ms-settings:` with Settings behind a desktop program.
 

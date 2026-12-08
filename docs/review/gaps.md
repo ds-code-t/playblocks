@@ -166,3 +166,8 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 - G151 (built 2026-12-07: checked, the Windows driver was already straight by default with no row or column first; it now remembers the mouse after every click and drag, and a desktop drag takes the step's path or its destination type's (`src/driver-windows/driver.ts`, the PowerShell drag's corner, `src/steps/ondriver.ts`); test in `src/driver-windows/windows.test.ts`; real Windows run attended): desktop mouse paths follow the page rule (straight by default, step-named paths, Menu item horizontally first); check the Windows driver does not make row or column first the general default, with a test.
 - G152 (attended): on Casita: plain `type` with no element read back (D5 21); the DPI switch on a scaled screen (D5 22, with G29); `ms-settings:` with Settings open behind a desktop program (D5 27, 31).
 
+## From the review of desktop reading (locked, Dan, 2026-12-07 17:01; design.md, "batch 13")
+
+- G153 (to build): a desktop test window with several red buttons in different places, picked by ordinal (`the 1st`, `the 2nd`, `the last`, `every` red Button), counted in reading order of the drawn boxes.
+- G154 (to build): overlays on desktop apps through a see-through, always-on-top, click-through window driven by the desktop driver (highlights, arrows, labels, question cards lined up with the app, never taking focus); the separate chat window stays the default, the overlay an inherited setting an agent can choose per session; attended check on Casita.
+
