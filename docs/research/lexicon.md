@@ -30,6 +30,13 @@ Each word has one fixed **kind**, and takes a **role** from where it sits (held,
 | Structure word | `that`, `with`, `and`, `or` (section 3). | Shapes the nesting. |
 | Position | An ordinal: `1st`, `2nd`, `33rd`, `first`, `last`. | **Wraps** a whole description and picks from its match set. |
 
+### Element type names and variants (held, Dan, 11:06 to 11:10)
+
+- Element types are capitalised nouns.
+- **There is no variant syntax.** A type's name is only a name; a "variant" is simply a definition that builds on another. Inheritance is declared in the definition itself ("builds on Dropdown"): what it leaves undefined falls back to its base, by the same layered lookup as profiles, and the Workbench shows what it inherits (greyed in the effective view).
+- **A dash is a naming habit we recommend, not grammar:** `Searchable-Dropdown` reads as a kind of Dropdown, but `Combobox` or `E-mail` are types just the same, top-level or not.
+- This changes batch 10's locked `lowercase_Type` form (G138, built) and the 09:59 hold on the Workbench's variant dropdown (it would list the types that build on the chosen one); both to settle when the grammar is locked.
+
 ## 3. Structure: nesting without parentheses (talked through, 10:40 to 10:48)
 
 - **`that`** opens a clause on the noun right before it, going one level down: in `the box that contains a bag that contains a stone`, the stone is in the bag.
