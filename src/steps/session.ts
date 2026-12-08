@@ -574,6 +574,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
         'states',
         'hiddenNames',
         'mousePath',
+        'movable',
         'look',
         'fingerprints',
         'copied',

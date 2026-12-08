@@ -451,7 +451,12 @@ export async function runOnDriver(
         nodes = await matchAll(first, q);
       }
       if (!nodes.length) throw new PbError('E_NOT_FOUND', `nothing matches ${q}`);
-      const ids = nodes.map((n) => identityOf(first, n.ref, trusted()));
+      // A drag moves each element itself, and a movable type's elements may move (G159): a new
+      // container key does not make them other elements.
+      const movable =
+        a.verb === 'drag' ||
+        !!(a.target.category && getCategory(a.target.category.replace(/^[a-z]\w*_/, ''))?.movable);
+      const ids = nodes.map((n) => identityOf(first, n.ref, { ...trusted(), movable }));
       for (const [i, id] of ids.entries()) {
         const now = i ? await h.snap() : first;
         let ref: string;

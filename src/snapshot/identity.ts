@@ -35,6 +35,13 @@ export interface Fingerprint {
   key?: string;
   /** Its row or item among the items beside it: their texts in order and its place (item 13). */
   lineup?: { texts: string[]; pos: number };
+  /**
+   * The trusted key of its nearest meaningful container (batch 14, G159): `attr=value` of the first
+   * ancestor with a trusted key, plain wrappers skipped; absent when a group without one comes first.
+   */
+  anchor?: string;
+  /** Its type says it can move (sortable items, board cards: a type's `movable` slot), or a step moved it. */
+  movable?: boolean;
 }
 
 export interface Identity {
@@ -69,7 +76,11 @@ function structuralPath(n: SNode): string {
   return `html > ${parts.join(' > ')}`;
 }
 
-export function identityOf(snap: Snapshot, ref: string, opts: { trusted?: string[] } = {}): Identity {
+export function identityOf(
+  snap: Snapshot,
+  ref: string,
+  opts: { trusted?: string[]; movable?: boolean } = {},
+): Identity {
   const n = snap.node(ref);
   const s: Strategy[] = [];
   const el = n.el;
@@ -122,8 +133,63 @@ export function identityOf(snap: Snapshot, ref: string, opts: { trusted?: string
       visible: n.level === 'visible',
       context: hasLookalikes(snap, n) ? contextOf(snap, n) : undefined,
       ...rowFacts(snap, n),
+      ...anchorFact(snap, n, keys),
+      ...(opts.movable ? { movable: true } : {}),
     },
   };
+}
+
+/**
+ * Identity through the nearest meaningful ancestor's trusted key (batch 14, G159; replaces B5-1):
+ * walking up, plain wrappers with no trusted key are skipped; the walk stops at the first container
+ * with a trusted key (a row key, `data-key`, or an attribute the profile trusts as unique and
+ * static, `id` among them unless distrusted) or at one that forms a group (a row, list item, card,
+ * tree item, group) without one. Nothing above that container changes who the element is.
+ */
+export function anchorOf(snap: Snapshot, n: SNode, trusted: string[] = ID_ATTRS): string | undefined {
+  const attrs = [...KEY_ATTRS, ...trusted.filter((a) => a !== 'name' && !KEY_ATTRS.includes(a))];
+  for (const a of snap.ancestors(n)) {
+    if (a.tag === 'body' || a.tag === 'html') return undefined;
+    for (const k of attrs) {
+      const v = a.el.getAttribute(k);
+      if (v) return `${k}=${v}`;
+    }
+    if (CONTEXT_ROLES.has(a.role) || a.role === 'group' || a.role === 'region') return undefined;
+  }
+  return undefined;
+}
+
+function anchorFact(snap: Snapshot, n: SNode, trusted: string[]): Pick<Fingerprint, 'anchor'> {
+  const a = anchorOf(snap, n, trusted);
+  return a ? { anchor: a } : {};
+}
+
+/** The anchor a candidate has, read with the attribute the remembered anchor used first. */
+function anchorNow(snap: Snapshot, f: Fingerprint, n: SNode): string | undefined {
+  const attr = f.anchor?.split('=')[0];
+  return anchorOf(snap, n, attr ? [attr, ...ID_ATTRS] : ID_ATTRS);
+}
+
+/**
+ * Whether the anchor rules this node out (G159): its nearest meaningful container's key changed, so
+ * it is a different element (another row's Delete), unless the element can move.
+ */
+function otherAnchor(snap: Snapshot, f: Fingerprint, n: SNode): boolean {
+  if (!f.anchor || f.movable) return false;
+  const now = anchorNow(snap, f, n);
+  return now !== undefined && now !== f.anchor;
+}
+
+/**
+ * After a step moved the element itself (a drag), its identity records the new ancestor (G159), so
+ * finding it again under its new container is the same element.
+ */
+export function reanchor(snap: Snapshot, id: Identity, ref: string, trusted?: string[]): Identity {
+  if (!id.fingerprint) return id;
+  const n = snap.node(ref);
+  const a = anchorOf(snap, n, trusted ?? ID_ATTRS);
+  const { anchor: _old, ...rest } = id.fingerprint;
+  return { ...id, ref, fingerprint: { ...rest, ...(a ? { anchor: a } : {}) } };
 }
 
 const KEY_ATTRS = [
@@ -249,6 +315,8 @@ export function scoreNode(snap: Snapshot, f: Fingerprint, n: SNode): number {
 export function identifies(f: Fingerprint, n: SNode, snap?: Snapshot): boolean {
   // A hidden copy is not the element that was on screen (gedit keeps a hidden duplicate toolbar).
   if (f.visible && n.level === 'hidden') return false;
+  // Its nearest meaningful container's key changed: a different element, not the same one moved (G159).
+  if (snap && otherAnchor(snap, f, n)) return false;
   // A stable key, or the neighbour line-up, keeps a row the same row whatever its text says now
   // (item 13): a complete rename is not gone.
   // The key and the line-up name the row; an element inside the row must still be itself (its own
@@ -339,6 +407,7 @@ export function replay(snap: Snapshot, id: Identity): ReplayResult {
         Object.entries(f.ids).every(([a, v]) => n.el.getAttribute(a) === v) &&
         structuralPath(n) === f.structure &&
         (!f.context || contextOf(snap, n) === f.context) &&
+        !otherAnchor(snap, f, n) &&
         !(f.visible && n.level === 'hidden'),
     );
     if (exact.length === 1) return { ref: exact[0].ref, strategy: 'exact', state: 'tracking' };

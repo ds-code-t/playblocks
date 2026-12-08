@@ -75,6 +75,11 @@ export interface Variant {
   hiddenNames?: boolean;
   mousePath?: 'straight' | 'horizontal' | 'vertical';
   /**
+   * Its elements can move to another container (sortable items, board cards; batch 14, G159): a
+   * remembered one found under a container with another key is still the same element.
+   */
+  movable?: boolean;
+  /**
    * Sub-definitions (G147): how each library builds this shape (a native select, an ARIA
    * combobox), matched by themselves and never named in steps. Their find rules join to make the
    * variant's when it has none of its own.
@@ -137,6 +142,11 @@ export interface Category {
    * locked): a menu item goes horizontally first, so a submenu stays open on the way.
    */
   mousePath?: 'straight' | 'horizontal' | 'vertical';
+  /**
+   * Its elements can move to another container (sortable items, board cards; batch 14, G159): a
+   * remembered one found under a container with another key is still the same element.
+   */
+  movable?: boolean;
   /** How quoted words reach it, in order (words first). Unset: the built-in's, else "on it". */
   routes?: Route[];
   /** A routing block per comparison word: a query in which $words stands for the quoted words. */

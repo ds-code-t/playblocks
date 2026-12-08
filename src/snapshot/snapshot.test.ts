@@ -350,3 +350,45 @@ test('scrolling never needs a negative range: a page a scrollbar narrower than t
     1430,
   );
 });
+
+test("G159: identity through the nearest meaningful ancestor's trusted key: plain wrappers skipped, another key is another element unless it can move", async () => {
+  const { anchorOf, reanchor } = await import('./index.ts');
+  const card = (key: string, title: string, y: number) =>
+    `<section data-key="${key}" data-pb-box="0,${y},300,60"><div><div><h3 data-pb-box="0,${y},200,20">${title}</h3><button data-pb-box="200,${y + 30},60,20">Delete</button></div></div></section>`;
+  const page = (cards: string) => new Snapshot({ ...shopFile, html: `<main id="app">${cards}</main>` });
+  const before = page(card('c1', 'Alpha', 0) + card('c2', 'Beta', 70));
+  const del = queryOne(before, 'the 1st "Delete" Button').ref;
+  // Wrappers without a key are skipped; the walk stops at the section's data-key.
+  assert.equal(anchorOf(before, before.node(del)), 'data-key=c1');
+  const id = identityOf(before, del);
+  assert.equal(id.fingerprint?.anchor, 'data-key=c1');
+  // The first card was replaced by another (a new key) with the same look in the same place: it is
+  // a different element, and the remembered Delete is not found in its place.
+  const replaced = page(card('c9', 'Alpha', 0) + card('c2', 'Beta', 70));
+  assert.throws(
+    () => replay(replaced, id),
+    (e: { code: string }) => e.code === 'E_STALE_REF',
+  );
+  // The same card moved down (its key kept): still the same element.
+  const moved = page(card('c2', 'Beta', 0) + card('c1', 'Alpha', 70));
+  const again = moved.node(replay(moved, id).ref);
+  assert.equal(
+    moved
+      .ancestors(again)
+      .find((a) => a.el.getAttribute('data-key'))
+      ?.el.getAttribute('data-key'),
+    'c1',
+  );
+  // A movable type's element, or one a step moved (reanchor), keeps its identity under a new key.
+  const movable = identityOf(before, del, { movable: true });
+  assert.ok(replay(replaced, movable));
+  const after = reanchor(replaced, id, queryOne(replaced, 'the 1st "Delete" Button').ref);
+  assert.equal(after.fingerprint?.anchor, 'data-key=c9');
+  assert.ok(replay(replaced, after));
+  // A group without a key stops the walk: nothing above it counts, scoring decides as before.
+  const rows = new Snapshot({
+    ...shopFile,
+    html: '<div id="outer"><ul><li data-pb-box="0,0,100,20">One <button data-pb-box="60,0,30,20">X</button></li></ul></div>',
+  });
+  assert.equal(anchorOf(rows, rows.node(queryOne(rows, 'the "X" Button').ref)), undefined);
+});
