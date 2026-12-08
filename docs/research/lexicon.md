@@ -36,6 +36,7 @@ Each word has one fixed **kind**, and takes a **role** from where it sits (held,
 - **There is no variant syntax.** A type's name is only a name; a "variant" is simply a definition that builds on another. Inheritance is declared in the definition itself ("builds on Dropdown"): what it leaves undefined falls back to its base, by the same layered lookup as profiles, and the Workbench shows what it inherits (greyed in the effective view).
 - **A dash is a naming habit we recommend, not grammar:** `Searchable-Dropdown` reads as a kind of Dropdown, but `Combobox` or `E-mail` are types just the same, top-level or not.
 - This changes batch 10's locked `lowercase_Type` form (G138, built) and the 09:59 hold on the Workbench's variant dropdown (it would list the types that build on the chosen one); both to settle when the grammar is locked.
+- **Note for the code (Dan, 11:11):** the next build updates element definitions so they can nest (a definition inside another, inheriting what it leaves undefined) and drops the variant syntax; the logic decides, and the name is only a **naming convention** (a dash recommended).
 
 ## 3. Structure: nesting without parentheses (talked through, 10:40 to 10:48)
 
