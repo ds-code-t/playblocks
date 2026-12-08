@@ -37,6 +37,11 @@ Each word has one fixed **kind**, and takes a **role** from where it sits (held,
 - **A dash is a naming habit we recommend, not grammar:** `Searchable-Dropdown` reads as a kind of Dropdown, but `Combobox` or `E-mail` are types just the same, top-level or not.
 - **Spaces, underscores, dashes (11:12):** a name may hold spaces, collapsed to one; an underscore counts as a space; a dash is part of the name; the parser takes the longest known type name, so `Column Header Cell` is never `Column` and more.
 - Replaces batch 10's `lowercase_Type` form (G138) and the 09:59 variant dropdown, which now lists the types that build on the chosen one.
+- **Variants (held, Dan, 11:16 to 11:20):** "variant" stays as the everyday word for a type nested under another. Nesting is what makes it inherit. The parent includes everything nested under it: on a page with three dropdowns, one searchable, `every Dropdown` finds all three and `the Searchable-Dropdown` finds one; a nested type only narrows.
+- **Inheritance is never hidden (held, 11:21):** a nested type shows every part it inherits in place, greyed, as a live reference to the parent (as in a profile's effective view). Each part can be left as it is, copied locally to edit, or wrapped in a condition.
+- **Creating a variant (held, 11:22):** a type block has a "create a variant" action. The new type starts as a greyed copy of the whole original, referencing it, so it acts like an alias until something in it is changed (an alias proper cannot be changed).
+- **Plurals (held, 11:15):** a plural names the same type and means the whole set; a singular means one. Whether a plural fits is up to the verb (`count the Buttons` yes, `click the Buttons` no). Each type's definition may give its plural (`Checkboxes`); the default adds s or es.
+- **Element is the top type**, which every type builds on: a meaning defined on Element (what `checked` means) covers every type that does not define its own (B10-7).
 - **Note for the code (Dan, 11:11):** the next build updates element definitions so they can nest (a definition inside another, inheriting what it leaves undefined) and drops the variant syntax; the logic decides, and the name is only a **naming convention** (a dash recommended).
 
 ## 3. Structure: nesting without parentheses (talked through, 10:40 to 10:48)
@@ -57,7 +62,11 @@ Each word has one fixed **kind**, and takes a **role** from where it sits (held,
 - **Ordinals** are digits joined to `st`, `nd`, `rd` or `th` (`1st`, `2nd`, `33rd`), or words (`first`, `last`). They are positions, not values: they pick from the match set.
 - **Count** is a value type like `color`: `"3" count`. The grammar is the same; only the definition differs, since a count is compared against the whole match set, not against each element.
 
+## 5. Coupling words: `is` and `equals` (held, Dan, 11:14)
+
+- `is` couples a state or a type: `is visible`, `is a Textbox`.
+- `equals` compares an exact value: `the Textbox equals "Ada"` (call B10-11's `the Textbox is "Ada"` changes to this).
+
 ## Open, next
 
-- Call 11 of the batches 10 and 11 build (`the Textbox is "Ada"` compares what it shows) against the held `is` for states and types and `equals` for exact values (paused with the gap review).
 - Next word kinds to settle: states and the word `is`; comparison words and what they may hold; structure words in more cases; positions.
