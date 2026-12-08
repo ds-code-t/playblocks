@@ -8,9 +8,9 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { parse as parseBabel } from '@babel/parser';
 import { getTestScope, getWorkerScope, runInScope, type Scope, useMasterScope } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
+import { blockCall, literal, sourceOf } from '../data/index.ts';
 
 export const MASTER_DIR = 'pb_settings';
 export const MASTER_FILE = `${MASTER_DIR}/master.ts`;
@@ -47,73 +47,9 @@ export function masterPath(root: string): string {
   return join(root, MASTER_FILE);
 }
 
-type Node = { type: string; start?: number | null; end?: number | null; [k: string]: unknown };
-
 /** The `master(...)` call that the file exports by default. */
-function masterCall(text: string, file: string): { args: Node[] } {
-  let ast: { program: { body: Node[] } };
-  try {
-    ast = parseBabel(text, { sourceType: 'module', plugins: ['typescript'] }) as never;
-  } catch (e) {
-    throw new PbError('E_CONFIG', `${file} cannot be read: ${(e as Error).message}`);
-  }
-  for (const st of ast.program.body) {
-    if (st.type !== 'ExportDefaultDeclaration') continue;
-    let d = st.declaration as Node;
-    while (d.type === 'TSAsExpression' || d.type === 'TSSatisfiesExpression') d = d.expression as Node;
-    if (
-      d.type === 'CallExpression' &&
-      (d.callee as Node).type === 'Identifier' &&
-      (d.callee as Node).name === 'master'
-    )
-      return { args: d.arguments as Node[] };
-  }
-  throw new PbError('E_CONFIG', `${file} does not export a master block`, {
-    possibleCause: "the file has no export default master({ ... }) (import { master } from 'playblocks')",
-  });
-}
-
-/** A plain value written in the header: literals, lists and maps of them. */
-function literal(n: Node, file: string): unknown {
-  switch (n.type) {
-    case 'ObjectExpression': {
-      const out: Record<string, unknown> = {};
-      for (const p of n.properties as Node[]) {
-        if (p.type !== 'ObjectProperty' || p.computed)
-          throw new PbError('E_CONFIG', `${file}: the header holds plain values only`, {
-            possibleCause:
-              'the header is read without running it, so a worked-out value belongs in the body (settings({ ... }) inside an if)',
-          });
-        const k = p.key as Node;
-        const key = k.type === 'Identifier' ? (k.name as string) : String(k.value);
-        out[key] = literal(p.value as Node, file);
-      }
-      return out;
-    }
-    case 'ArrayExpression':
-      return (n.elements as Node[]).map((e) => literal(e, file));
-    case 'StringLiteral':
-    case 'NumericLiteral':
-    case 'BooleanLiteral':
-      return n.value;
-    case 'NullLiteral':
-      return null;
-    case 'TemplateLiteral':
-      if ((n.expressions as Node[]).length === 0)
-        return (n.quasis as Node[])[0].value && ((n.quasis as Node[])[0].value as { cooked: string }).cooked;
-      break;
-    case 'UnaryExpression':
-      if (n.operator === '-' && (n.argument as Node).type === 'NumericLiteral')
-        return -((n.argument as Node).value as number);
-      break;
-    case 'TSAsExpression':
-    case 'TSSatisfiesExpression':
-      return literal(n.expression as Node, file);
-  }
-  throw new PbError('E_CONFIG', `${file}: the header holds plain values only (found ${n.type})`, {
-    possibleCause:
-      'the header is read without running it, so a worked-out value belongs in the body (settings({ ... }) inside an if)',
-  });
+function masterCall(text: string, file: string) {
+  return blockCall(text, file, 'master');
 }
 
 let headerCache:
@@ -136,22 +72,7 @@ export function readMaster(root: string): { header: Record<string, unknown>; bod
   return { header, body: args.length > 1, file };
 }
 
-const IDENT = /^[A-Za-z_$][\w$]*$/;
-
-/** A plain value as TypeScript source, in the project's style (single quotes, trailing commas). */
-export function sourceOf(v: unknown, indent = ''): string {
-  const inner = `${indent}  `;
-  if (v === null) return 'null';
-  if (Array.isArray(v)) return v.length ? `[${v.map((x) => sourceOf(x, indent)).join(', ')}]` : '[]';
-  if (typeof v === 'object') {
-    const entries = Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== undefined);
-    if (!entries.length) return '{}';
-    return `{\n${entries.map(([k, x]) => `${inner}${IDENT.test(k) ? k : `'${k.replace(/'/g, "\\'")}'`}: ${sourceOf(x, inner)},`).join('\n')}\n${indent}}`;
-  }
-  if (typeof v === 'string')
-    return `'${v.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n')}'`;
-  return String(v);
-}
+export { sourceOf };
 
 const TEMPLATE = (
   header: string,

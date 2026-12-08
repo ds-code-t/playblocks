@@ -70,13 +70,16 @@ export function readInclude(v: unknown): IncludeRef | undefined {
   if (typeof v === 'string') {
     const t = v.trim();
     if (!t) return undefined;
-    return /^pack:/i.test(t) ? { pack: t.slice(5).trim() } : { profile: t };
+    // "builtin:pega" (batch 11, G146: built-in profiles, not packs); "pack:pega" is still read.
+    const b = /^(?:pack|built-?in):\s*(.+)$/i.exec(t);
+    return b ? { pack: b[1].trim() } : { profile: t };
   }
   if (v && typeof v === 'object' && !Array.isArray(v)) {
     const o = v as Record<string, unknown>;
     const ref: IncludeRef = {};
     if (typeof o.profile === 'string') ref.profile = o.profile;
     if (typeof o.pack === 'string') ref.pack = o.pack;
+    if (typeof o.builtIn === 'string') ref.pack = o.builtIn;
     if (typeof o.version === 'string') ref.version = o.version;
     if (!!ref.profile === !!ref.pack) return undefined;
     return ref;
@@ -117,14 +120,16 @@ export function resolveProfile(
       const t = packs(key(ref.pack));
       if (!t)
         throw Object.assign(
-          new Error(`profile "${folder.name}" includes the pack "${ref.pack}", which is not shipped`),
+          new Error(
+            `profile "${folder.name}" includes the built-in profile "${ref.pack}", which is not shipped`,
+          ),
           {
             code: 'E_NOT_FOUND',
           },
         );
       if (ref.version && ref.version !== version)
         notes.push(
-          `profile "${folder.name}" pins the pack "${ref.pack}" to ${ref.version}; PlayBlocks ${version} is installed (the upgrade check lists what changed)`,
+          `profile "${folder.name}" pins the built-in profile "${ref.pack}" to ${ref.version}; PlayBlocks ${version} is installed (the upgrade check lists what changed)`,
         );
       for (const [n, def] of Object.entries(t))
         types.set(key(n), {
@@ -156,7 +161,12 @@ export function resolveProfile(
     }
     const w = winners[t];
     const pick = w
-      ? have.find((i) => key(i.include) === key(w) || key(i.include) === key(`pack:${w}`))
+      ? have.find(
+          (i) =>
+            key(i.include) === key(w) ||
+            key(i.include) === key(`pack:${w}`) ||
+            key(i.include) === key(w.replace(/^built-?in:/i, 'pack:')),
+        )
       : folder.ordered
         ? have[0]
         : undefined;
@@ -184,6 +194,6 @@ export function clashMessage(c: ProfileClash): { msg: string; cause: string } {
   const both = c.candidates.map((x) => `"${x.include}" (${x.file})`).join(' and ');
   return {
     msg: `profile "${c.profile}": the element type "${c.type}" is defined by ${both}; an unsettled clash between includes fails until the profile's settings block settles it`,
-    cause: `profiles/${c.profile}/profile.yaml names no winner for "${c.type}" (winners: { ${c.type}: ${c.candidates[0].include} }), does not set ordered: true, and the profile does not define "${c.type}" itself`,
+    cause: `the settings block of profile "${c.profile}" (profiles/${c.profile}/profile.ts) may name no winner for "${c.type}" (winners: { ${c.type}: ${c.candidates[0].include} }), does not set ordered: true, and the profile does not define "${c.type}" itself`,
   };
 }

@@ -363,12 +363,33 @@ export const ICON_PREFIXES = [
   'mat',
 ];
 
+/** Icon names from the profiles in force (batch 11, G142): more names per meaning. */
+const profileIconNames: Record<string, string[]> = {};
+
+/** Put the profiles' icon name maps in force ({ close: [dismiss x] }), replacing the set before. */
+export function setProfileIconNames(map: Record<string, string[]>): void {
+  for (const k of Object.keys(profileIconNames)) delete profileIconNames[k];
+  for (const [m, names] of Object.entries(map))
+    profileIconNames[m] = names.map((n) =>
+      n
+        .toLowerCase()
+        .replace(/[-_./:]+/g, ' ')
+        .trim(),
+    );
+}
+
+/** A meaning's names with the profiles' own added. */
+export function iconNamesOf(meaning: string): string[] {
+  return [...(ICON_MEANINGS[meaning]?.names ?? []), ...(profileIconNames[meaning] ?? [])];
+}
+
 /** The meanings a cleaned name stands for (one name may stand for none). */
 export function meaningsOfName(cleaned: string): string[] {
   const words = cleaned.split(' ').filter((w) => w && !ICON_PREFIXES.includes(w) && !/^\d+$/.test(w));
   const name = words.join(' ');
   if (!name) return [];
   const out: string[] = [];
-  for (const [m, def] of Object.entries(ICON_MEANINGS)) if (def.names.includes(name)) out.push(m);
+  for (const m of new Set([...Object.keys(ICON_MEANINGS), ...Object.keys(profileIconNames)]))
+    if (iconNamesOf(m).includes(name)) out.push(m);
   return out;
 }

@@ -1,7 +1,7 @@
 // The coverage report (batch 5, item 14, G117; Dan, 2026-12-07 01:03 to 02:00, locked; research
 // docs/research/coverage-reports.md and coverage-report-agent-instructions.md). A consumer project's
 // agent makes it (the guide page "coverage-report", then `playblocks report coverage`): this gathers
-// the structured part from the profile builder's catalog maps (profiles/<App>/catalog-map.yaml),
+// the structured part from the profile builder's catalog maps (profiles/<App>/catalog-map.ts, a block),
 // the profiles' own definitions and the snapshots the maps were made from, scrubs every app word
 // into numbered placeholders, and refuses to write a report that still holds anything that looks
 // like a URL, a host, an e-mail, an address, a long number, a word from the project's deny list or
@@ -13,7 +13,7 @@ import type * as YAMLTypes from 'yaml';
 import { catalogVersion, categoryNames, countMarkers, PACKS, packsOn, ROUTES } from '../describe/index.ts';
 import { lazyModule, PbError } from '../registry/index.ts';
 import { loadSnapshot, type CatalogMap } from '../snapshot/index.ts';
-import { profileNames, PROFILES_DIR, readProfileFolder } from './profiles.ts';
+import { catalogMapFile, profileNames, PROFILES_DIR, readCatalogMap, readProfileFolder } from './profiles.ts';
 
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
 
@@ -168,7 +168,7 @@ export function makeCoverageReport(
 ): CoverageReport {
   const names = opts.profiles?.length
     ? opts.profiles
-    : profileNames(cwd).filter((n) => existsSync(join(cwd, PROFILES_DIR, n, 'catalog-map.yaml')));
+    : profileNames(cwd).filter((n) => catalogMapFile(cwd, n));
   if (!names.length)
     throw new PbError('E_NOT_FOUND', 'no catalog map to report on', {
       possibleCause:
@@ -201,12 +201,12 @@ export function makeCoverageReport(
     sizes: [] as number[],
   };
   for (const name of names) {
-    const mapFile = join(cwd, PROFILES_DIR, name, 'catalog-map.yaml');
-    if (!existsSync(mapFile))
+    const read = readCatalogMap(cwd, name);
+    if (!read)
       throw new PbError('E_NOT_FOUND', `profile "${name}" has no catalog map`, {
         possibleCause: `the catalog was never mapped onto ${name} (playblocks profile map ${name} <snapshots...>)`,
       });
-    const map = YAML.parse(readFileSync(mapFile, 'utf8')) as CatalogMap & { snapshots?: string[] };
+    const map = read as unknown as CatalogMap & { snapshots?: string[] };
     for (const f of map.snapshots ?? []) {
       let snap: ReturnType<typeof loadSnapshot>;
       try {

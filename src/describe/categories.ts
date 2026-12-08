@@ -153,9 +153,14 @@ export interface Category {
   columnOnly?: boolean;
   /** A copy's short history (principle 20): copied from which definition, which version, when. */
   copied?: { from: string; version: string; at: string };
+  /**
+   * Verbs the type does its own way (batch 11, G142), as a variant's: verb to a step sentence in
+   * which `it` is the element, or `run <key>`. A matched variant's verb comes first.
+   */
+  verbs?: Record<string, string>;
   /** Set on a type narrowed to one variant (`searchable_Dropdown`): the variant's name. */
   narrowedTo?: string;
-  /** A platform pack or profile it came from (logged when it decides a find). */
+  /** A built-in profile or profile it came from (logged when it decides a find). */
   pack?: string;
   /** Old keywords, refused since CS 36: see migrateCategory. */
   extends?: string;
@@ -207,8 +212,8 @@ const shipped = new Map<string, Record<string, Category>>();
 
 const custom = new Map<string, Category>();
 /**
- * Types from the platform packs switched on for the page in focus (G112): between the project's
- * own definitions (which win) and the built-ins.
+ * Types from the built-in profiles switched on for the page in focus (G112, G145): above the project's
+ * own top-level definitions and the built-ins (batch 10: a loaded profile beats the project's default profile).
  */
 const packTypes = new Map<string, Category>();
 /**
@@ -218,6 +223,23 @@ const packTypes = new Map<string, Category>();
 const profileTypes = new Map<string, Category>();
 /** Built-in types a project removed (batch 5: the catalog is removable and resettable). */
 const removed = new Set<string>();
+/**
+ * Types the profile in force deleted (batch 11, G143: "deleted so it is not there at all"): no
+ * layer below gives them while that profile is in force.
+ */
+const profileRemoved = new Set<string>();
+
+/** Put the profile's deleted types in force, replacing the set before. */
+export function setProfileRemoved(names: string[]): void {
+  profileRemoved.clear();
+  for (const n of names) profileRemoved.add(key(n));
+  index = undefined;
+}
+
+/** The project's own definition of a type (its default profile and top-level files), as written. */
+export function projectCategory(name: string): Category | undefined {
+  return custom.get(key(name));
+}
 
 function key(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -245,6 +267,7 @@ function names(): Map<string, { own: string; plural: boolean }> {
   for (const [k, c] of packTypes) if (!removed.has(k)) add(k, c);
   for (const [k, c] of custom) add(k, c);
   for (const [k, c] of profileTypes) add(k, c);
+  for (const [x, v] of [...m]) if (profileRemoved.has(v.own)) m.delete(x);
   index = m;
   return m;
 }
@@ -434,6 +457,8 @@ function resolved(c: Category, holds?: Holds, seen = new Set<Category>()): Categ
  * project edits that profile.
  */
 function rawOf(own: string): Category | undefined {
+  // The Main Area a built-in profile ships is replaced by the project's own (batch 11, G145).
+  if (own === 'main area') return profileTypes.get(own) ?? custom.get(own) ?? packTypes.get(own);
   return profileTypes.get(own) ?? packTypes.get(own) ?? custom.get(own) ?? builtins[own];
 }
 
@@ -448,6 +473,15 @@ function sourcesOf(own: string): { c: Category; from: string }[] {
   if (c) out.push({ c, from: "the project's default profile" });
   if (builtins[own] && !removed.has(own)) out.push({ c: builtins[own], from: "PlayBlocks' default profile" });
   return out;
+}
+
+/**
+ * Every source's definition of a type in force now, most specific first (the effective view of a
+ * profile, G143): which layer each came from and its definition as written.
+ */
+export function typeSources(name: string): { from: string; def: Category }[] {
+  const hit = names().get(key(name));
+  return hit ? sourcesOf(hit.own).map(({ c, from }) => ({ from, def: c })) : [];
 }
 
 /** A variant's find rule as one query: its own, its reference's, or its sub-definitions' joined. */
@@ -609,8 +643,8 @@ export function unregisterCategory(name: string): void {
 }
 
 /**
- * The platform packs' types in force (G112): each pack's definitions, built on the catalog by
- * reference; a later pack wins over an earlier one for the same type. Replaces the set before.
+ * The built-in profiles' types in force (G112, G146): each one's definitions, built on the catalog by
+ * reference; a later one wins over an earlier one for the same type. Replaces the set before.
  */
 export function setPackTypes(packs: { pack: string; types: Record<string, Partial<Category>> }[]): void {
   packTypes.clear();
@@ -710,15 +744,19 @@ export function categoryNames(): string[] {
       ...custom.keys(),
       ...profileTypes.keys(),
     ]),
-  ].sort();
+  ]
+    .filter((k) => !profileRemoved.has(k))
+    .sort();
 }
 
-/** Where the definition in force for a type comes from: the profile, the project, a pack, or built in. */
-export function categorySource(name: string): 'profile' | 'project' | 'pack' | 'built-in' | undefined {
+/** Where the definition in force for a type comes from: the profile, the project, a built-in profile, or built in. */
+export function categorySource(
+  name: string,
+): 'profile' | 'project' | 'built-in profile' | 'built-in' | undefined {
   const own = names().get(key(name))?.own;
   if (!own) return undefined;
   if (profileTypes.has(own)) return 'profile';
-  if (packTypes.has(own)) return 'pack';
+  if (packTypes.has(own)) return 'built-in profile';
   if (custom.has(own)) return 'project';
   return builtins[own] ? 'built-in' : undefined;
 }

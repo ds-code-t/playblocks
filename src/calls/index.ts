@@ -41,6 +41,7 @@ export {
   checkServices,
   HEALTH_SPEC,
   readServices,
+  setProfileServices,
   SERVICES_FILE,
   type Service,
 } from './services.ts';

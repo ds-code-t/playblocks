@@ -22,7 +22,7 @@ export type MapStatus = 'default' | 'overridden' | 'not present' | 'unsure';
 export interface TypeMapping {
   type: string;
   status: MapStatus;
-  /** Where the definition in force comes from (built-in, project, profile, pack). */
+  /** Where the definition in force comes from (built-in, project, profile, built-in profile). */
   source: string;
   /** Screens (snapshots) where the type was found. */
   screens: number;

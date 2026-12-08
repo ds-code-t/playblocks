@@ -1,8 +1,9 @@
-// Platform packs switched on by what the page shows (batch 5, G112): once per page address, the
-// markers of every pack are counted in the page (a few class, id and tag lookups, read only), the
-// setting platformPacks pins packs on or off, and the packs switched on put their types in force
-// (between the project's own definitions and the built-ins) and add their name prefixes and name
-// attributes. The run log says which packs a page switched on, and why.
+// Built-in profiles (formerly platform packs; batch 5, G112; batch 11, G145, G146) switched on by
+// what each frame shows: once per page address, every profile's markers are counted in every
+// frame (a few class, id and tag lookups, read only, inside shadow roots too), the setting
+// builtInProfiles pins them on or off, and the profiles switched on put their types in force and
+// add their name prefixes and name attributes. The run log says which profiles each frame switched
+// on, and why.
 import type { Page } from '@playwright/test';
 import { countMarkers, PACKS, packsOn, setPackTypes } from '../describe/index.ts';
 import { recordEvent } from '../records/index.ts';
@@ -29,12 +30,26 @@ export function packAttrs(): string[] {
   return [...new Set(inForce.flatMap((k) => PACKS[k]?.nameAttributes ?? []))];
 }
 
-/** Check the page's markers once per address and put the matching packs in force. */
+/** The built-in profiles switched on per frame, as the run log names them (G145). */
+let perFrame: { frame: string; on: string[] }[] = [];
+
+/** The built-in profiles switched on in each frame of the page last checked. */
+export function profilesPerFrame(): { frame: string; on: string[] }[] {
+  return perFrame;
+}
+
+/**
+ * Check every frame's markers once per address and put the matching built-in profiles in force
+ * (batch 11, G145): each frame switches on what its own markers call for, counted inside shadow
+ * roots too; the types of every profile on in any frame are in force; a profile that ships a Main
+ * Area has it on. The run log names the profiles switched on per frame.
+ */
 export async function ensurePacks(page: Page | undefined): Promise<string[]> {
   if (!page || typeof page.evaluate !== 'function' || typeof page.url !== 'function') return inForce;
   let pins: Record<string, 'auto' | 'on' | 'off'> = {};
   try {
-    pins = currentSettings().platformPacks ?? {};
+    const st = currentSettings();
+    pins = { ...(st.platformPacks ?? {}), ...(st.builtInProfiles ?? {}) };
   } catch {
     // outside a run: no pins
   }
@@ -43,21 +58,34 @@ export async function ensurePacks(page: Page | undefined): Promise<string[]> {
     watched.add(page);
     const forget = () => seen.delete(page);
     page.on('domcontentloaded', forget);
-    page.on('framenavigated', (f) => {
-      if (f === page.mainFrame()) forget();
-    });
+    page.on('framenavigated', () => forget());
   }
-  const key = `${page.url()}|${JSON.stringify(pins)}`;
+  const frames = typeof page.frames === 'function' ? page.frames() : [];
+  const key = `${page.url()}|${frames.map((f) => f.url()).join(',')}|${JSON.stringify(pins)}`;
   if (seen.get(page) === key) return inForce;
   seen.set(page, key);
   const markers = Object.fromEntries(Object.entries(PACKS).map(([k, p]) => [k, { markers: p.markers }]));
-  const counts = await page.evaluate(countIn as never, markers as never).catch(() => ({}) as never);
-  const on = packsOn(counts as Record<string, Record<string, number>>, pins);
-  if (on.join() !== inForce.join()) {
-    inForce = on;
-    setPackTypes(on.map((k) => ({ pack: k, types: PACKS[k].types ?? {} })));
+  type Counts = Record<string, Record<string, number>>;
+  const main = typeof page.mainFrame === 'function' ? page.mainFrame() : undefined;
+  const checks = main
+    ? frames.map(async (f) => ({
+        f,
+        counts: (await f.evaluate(countIn as never, markers as never).catch(() => ({}))) as Counts,
+      }))
+    : [
+        {
+          f: undefined,
+          counts: (await page.evaluate(countIn as never, markers as never).catch(() => ({}))) as Counts,
+        },
+      ].map((x) => Promise.resolve(x));
+  const results = await Promise.all(checks);
+  const now: { frame: string; on: string[]; why: string[] }[] = [];
+  for (const { f, counts } of results) {
+    const on = packsOn(counts, pins);
+    if (!on.length) continue;
+    const name = !f || f === main ? 'the page' : `frame "${f.name() || f.url()}"`;
     const why = on.map((k) => {
-      const c = (counts as Record<string, Record<string, number>>)[k] ?? {};
+      const c = counts[k] ?? {};
       const pin =
         pins[k] && pins[k] !== 'auto'
           ? 'pinned on'
@@ -66,10 +94,28 @@ export async function ensurePacks(page: Page | undefined): Promise<string[]> {
               .join(', ');
       return `${k} (${pin})`;
     });
+    now.push({ frame: name, on, why });
+  }
+  const on = [...new Set(now.flatMap((x) => x.on))].sort();
+  perFrame = now.map(({ frame, on }) => ({ frame, on }));
+  if (on.join() !== inForce.join()) {
+    inForce = on;
+    setPackTypes(
+      on.map((k) => ({
+        pack: k,
+        types: {
+          ...(PACKS[k].types ?? {}),
+          // Its Main Area is on as soon as the profile is (a project's own Main Area replaces it).
+          ...(PACKS[k].mainArea ? { 'main area': { roles: [], query: PACKS[k].mainArea } } : {}),
+        },
+      })),
+    );
     recordEvent({
       type: 'log',
       level: 'info',
-      msg: on.length ? `platform packs: ${why.join('; ')}` : 'platform packs: none',
+      msg: now.length
+        ? `built-in profiles: ${now.map((x) => `${x.frame}: ${x.why.join('; ')}`).join(' | ')}`
+        : 'built-in profiles: none',
     });
   }
   return inForce;

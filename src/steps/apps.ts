@@ -9,6 +9,7 @@
 //
 // Desktop steps take turns, one at a time per machine (decision 5): every input holds a lock that
 // all workers share, and waits while the person is using the machine (shared control).
+import { profileSections } from './profiles.ts';
 import { networkEnv } from '../config/index.ts';
 import { currentSettings } from './settings.ts';
 import { withThresholds } from './capture.ts';
@@ -373,7 +374,12 @@ export async function openApp(
   // machine's own.
   const rc = await appMachine();
   const platform = rc ? machinePlatform(rc) : process.platform;
-  let program = o.program ?? BUILT_IN_PROGRAMS[platform]?.[o.name.toLowerCase()] ?? o.name;
+  // A desktop program's name is looked up in the profiles in force first (batch 11, G142).
+  const fromProfile = Object.entries(profileSections().programs).find(
+    ([k]) => k.toLowerCase() === o.name.toLowerCase(),
+  )?.[1];
+  let program =
+    o.program ?? fromProfile?.[platform] ?? BUILT_IN_PROGRAMS[platform]?.[o.name.toLowerCase()] ?? o.name;
   // A path in the project (apps/TestApp.exe) is read from the project folder.
   if (!rc && /[\\/]/.test(program) && !isAbsolute(program)) program = resolvePath(o.cwd, program);
   const app = await adopt(

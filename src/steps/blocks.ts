@@ -51,7 +51,15 @@ const loaded = new Set<string>();
 
 /** Load every TypeScript or JavaScript file in the blocks folder, once per process. */
 export async function loadBlocks(cwd = process.cwd()): Promise<void> {
-  const dir = blocksDir(cwd);
+  await loadBlocksIn(blocksDir(cwd));
+}
+
+/**
+ * Load the code files of one blocks folder once per process (the project's, or a profile's own
+ * `blocks/` folder, batch 11, G142). Code cannot be unloaded: a profile's functions and steps stay
+ * registered once it has been in force.
+ */
+export async function loadBlocksIn(dir: string): Promise<void> {
   if (loaded.has(dir) || !existsSync(dir)) return;
   loaded.add(dir);
   const files: string[] = [];

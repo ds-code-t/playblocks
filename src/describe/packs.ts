@@ -1,4 +1,4 @@
-// Platform packs (batch 5, G112; Dan, voice, 2026-12-07 01:00 to 02:00, locked; research
+// Built-in profiles, formerly platform packs (batch 5, G112; renamed in batch 11, G146; Dan, voice, 2026-12-07 01:00 to 02:00, locked; research
 // `docs/research/icon-libraries-and-platforms.md`). A pack is an ordinary set of type definitions,
 // name prefixes, name attributes and icon names for one platform, built on the catalog by
 // reference. It is switched on by markers the page shows (any two of its markers, counted once per
@@ -11,6 +11,12 @@ import type { Category } from './categories.ts';
 /** One marker: a CSS selector to count, or a class, id or tag prefix to count. */
 export interface PackMarker {
   name: string;
+  /**
+   * A marker other sites use too (batch 11, G145: Dynamics' `data-id` is on every MUI grid row,
+   * `ms-` is all of Fluent v8, `data-automation-id` is a common test-id habit): it never switches a
+   * profile on by itself; a second, platform-only clue must be seen as well.
+   */
+  weak?: boolean;
   css?: string;
   classPrefix?: string;
   idPrefix?: string;
@@ -28,6 +34,11 @@ export interface PlatformPack {
   nameAttributes?: string[];
   /** Type definitions, each built on the catalog by reference. */
   types?: Record<string, Partial<Category>>;
+  /**
+   * The Main Area this platform ships (batch 11, G145): a query whose first shown match is every
+   * step's default context while the profile is on (a frame means its inside).
+   */
+  mainArea?: string;
 }
 
 /** A pack type: the built-in reference plus the platform's own variant. */
@@ -39,6 +50,7 @@ const plus = (usual: string, css: string, extra: Partial<Category> = {}): Partia
 export const PACKS: Record<string, PlatformPack> = {
   pega: {
     label: 'Pega (UI-Kit, Cosmos)',
+    mainArea: 'css=iframe[id^="PegaGadget"][id$="Ifr"]',
     markers: [
       { name: 'data-node-id', css: '[data-node-id]' },
       { name: 'node_name', css: '[node_name]' },
@@ -124,9 +136,11 @@ export const PACKS: Record<string, PlatformPack> = {
   },
   servicenow: {
     label: 'ServiceNow (Next Experience)',
+    mainArea: 'css=iframe#gsft_main, iframe[name="gsft_main"]',
     markers: [
       { name: 'now- tags', tagPrefix: 'now-' },
       { name: 'sn- tags', tagPrefix: 'sn-' },
+      { name: 'macroponent- tags', tagPrefix: 'macroponent-' },
     ],
     need: 1,
   },
@@ -144,17 +158,18 @@ export const PACKS: Record<string, PlatformPack> = {
   },
   dynamics: {
     label: 'Microsoft Dynamics 365 / Power Apps',
+    mainArea: 'css=iframe[name="fullscreen-app-host"]',
     markers: [
-      { name: 'data-id', css: '[data-id]' },
+      { name: 'data-id', css: '[data-id]', weak: true },
       { name: 'data-lp-id', css: '[data-lp-id]' },
-      { name: 'ms- classes', classPrefix: 'ms-' },
+      { name: 'ms- classes', classPrefix: 'ms-', weak: true },
     ],
     nameAttributes: ['data-id'],
   },
   workday: {
     label: 'Workday',
     markers: [
-      { name: 'data-automation-id', css: '[data-automation-id]' },
+      { name: 'data-automation-id', css: '[data-automation-id]', weak: true },
       { name: 'data-uxi-widget-type', css: '[data-uxi-widget-type]' },
     ],
     need: 1,
@@ -178,7 +193,7 @@ export const PACKS: Record<string, PlatformPack> = {
   kendo: {
     label: 'Kendo UI',
     markers: [
-      { name: 'k- classes', classPrefix: 'k-' },
+      { name: 'k- classes', classPrefix: 'k-', weak: true },
       { name: 'k-grid', css: '.k-grid, .k-widget' },
     ],
     prefixes: ['k'],
@@ -187,7 +202,7 @@ export const PACKS: Record<string, PlatformPack> = {
   devextreme: {
     label: 'DevExpress',
     markers: [
-      { name: 'dx- classes', classPrefix: 'dx-' },
+      { name: 'dx- classes', classPrefix: 'dx-', weak: true },
       { name: 'dx-datagrid', css: '.dx-datagrid, .dx-widget' },
     ],
     prefixes: ['dx'],
@@ -195,6 +210,56 @@ export const PACKS: Record<string, PlatformPack> = {
       row: plus('row', '.dx-data-row'),
       'column header': plus('column header', '.dx-header-row > td'),
     },
+  },
+  // Batch 11 (G145, G144; research `docs/research/platform-element-patterns.md` section 1).
+  wordpress: {
+    label: 'WordPress (wp-admin and the block editor)',
+    mainArea: 'css=iframe[name="editor-canvas"]',
+    markers: [
+      { name: 'wp-admin', css: 'body.wp-admin, #wpadminbar, #adminmenu' },
+      { name: 'wp- classes', classPrefix: 'wp-', weak: true },
+      { name: 'components- classes', classPrefix: 'components-' },
+      { name: 'data-wp-component', css: '[data-wp-component], [data-wp-c16t], iframe[name="editor-canvas"]' },
+      { name: 'dashicons', classPrefix: 'dashicons-' },
+    ],
+    prefixes: ['wp', 'components'],
+  },
+  fluent: {
+    label: 'Fluent UI v9',
+    markers: [
+      { name: 'fui- classes', classPrefix: 'fui-' },
+      { name: 'data-fui-icon', css: '[data-fui-icon]' },
+      { name: 'data-tabster', css: '[data-tabster]', weak: true },
+    ],
+    prefixes: ['fui'],
+  },
+  extjs: {
+    label: 'Ext JS (classic)',
+    markers: [
+      { name: 'x-viewport', css: '.x-viewport, .x-body' },
+      { name: 'x-panel or x-grid', css: '.x-panel, .x-grid, .x-form-item' },
+      { name: 'data-componentid', css: '[data-componentid], [data-ref]' },
+    ],
+    prefixes: ['x'],
+  },
+  polaris: {
+    label: 'Shopify Polaris',
+    markers: [
+      { name: 'Polaris- classes', classPrefix: 'Polaris-' },
+      { name: 's- tags', tagPrefix: 's-', weak: true },
+    ],
+    need: 1,
+    prefixes: ['polaris'],
+  },
+  drupal: {
+    label: 'Drupal',
+    markers: [
+      { name: 'data-drupal-selector', css: '[data-drupal-selector]' },
+      {
+        name: 'data-drupal-messages',
+        css: '[data-drupal-messages], .messages--error, .messages--warning, .messages--status',
+      },
+    ],
   },
   bootstrap: {
     label: 'Bootstrap',
@@ -221,7 +286,16 @@ export function countMarkers(
   doc: Document,
   packs: Record<string, { markers: PackMarker[] }>,
 ): Record<string, Record<string, number>> {
-  const all = [...doc.querySelectorAll('*')].slice(0, 50000);
+  // Every element, open shadow roots included (batch 11, G145: Lightning, ServiceNow's Next
+  // Experience and Shopify's web components keep their markers inside them).
+  const all: Element[] = [];
+  const roots: (Document | ShadowRoot)[] = [doc];
+  for (let r = 0; r < roots.length && all.length < 50000; r++)
+    for (const e of roots[r].querySelectorAll('*')) {
+      all.push(e);
+      if ((e as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot)
+        roots.push((e as Element & { shadowRoot: ShadowRoot }).shadowRoot);
+    }
   const out: Record<string, Record<string, number>> = {};
   for (const [name, p] of Object.entries(packs)) {
     const seen: Record<string, number> = {};
@@ -229,7 +303,7 @@ export function countMarkers(
       let n = 0;
       if (m.css) {
         try {
-          n = doc.querySelectorAll(m.css).length;
+          for (const r of roots) n += r.querySelectorAll(m.css).length;
         } catch {
           n = 0;
         }
@@ -264,6 +338,10 @@ export function packsOn(
   return Object.keys(PACKS).filter((k) => {
     const pin = pins[k] ?? 'auto';
     if (pin !== 'auto') return pin === 'on';
-    return Object.keys(counts[k] ?? {}).length >= (PACKS[k].need ?? 2);
+    const seen = Object.keys(counts[k] ?? {});
+    // A weak marker needs a second clue that is the platform's own (G145).
+    const strong = seen.filter((n) => !PACKS[k].markers.find((m) => m.name === n)?.weak);
+    if (!strong.length) return false;
+    return seen.length >= Math.max(PACKS[k].need ?? 2, seen.length > strong.length ? 2 : 1);
   });
 }

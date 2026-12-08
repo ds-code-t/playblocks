@@ -54,6 +54,8 @@ export {
   localResults,
   readUtilities,
   UTILITIES_FILE,
+  migrateUtilities,
+  OLD_UTILITIES_FILE,
   type UtilitiesBlock,
 } from './utilities.ts';
 export { posixLaunch, posixRecord, titlePathFileIndex, toPosix } from './paths.ts';

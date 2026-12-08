@@ -2718,15 +2718,26 @@
     );
   }
   // ---- categories as editable blocks (Dan, 2026-12-03, locked) ----
+  const MAIN_AREA_INFO =
+    "Main Area: whatever this type matches becomes the default context of every step (a frame means its inside; in Pega, the active tab's frame). Leave it undefined and every step looks everywhere at once: the page, every frame and every shadow root. A built-in profile that ships a Main Area turns it on when it switches on; defining it here replaces that one.";
   async function listCategories() {
     let cats = [];
     try {
       cats = await call('categories.list');
     } catch {}
+    // The Main Area (batch 10, G129): a reserved type PlayBlocks does not define. A ready, empty
+    // definition block of its own style, so nobody types the name.
+    const main = cats.find((c) => c.name.toLowerCase() === 'main area');
     draw(
-      html`${cats.map(
-        (c) =>
-          html`<li data-category=${c.name} title=${`${c.query ?? '(any element, by text)'} · looks ${c.where === 'anywhere' ? 'anywhere on the page' : 'here only'}`}>
+      html`<li class=${`main-area${main ? ' defined' : ''}`} data-category="main area" title=${MAIN_AREA_INFO}>
+        <button type="button" class="link" @click=${() => editCategory(main ?? { name: 'Main Area', query: '', where: 'here' })}>Main Area</button>
+        <span class="muted">${main ? main.query : 'undefined: steps look everywhere'}</span>
+        <span class="info" title=${MAIN_AREA_INFO}>ⓘ</span></li>
+      ${cats
+        .filter((c) => c !== main)
+        .map(
+          (c) =>
+            html`<li data-category=${c.name} title=${`${c.query ?? '(any element, by text)'} · looks ${c.where === 'anywhere' ? 'anywhere on the page' : 'here only'}`}>
             <button type="button" class="link" @click=${() => editCategory(c)}>${c.name}</button>${
               c.source === 'project' ? html` <span class="muted">(project)</span>` : ''
             }${c.where === 'anywhere' ? html` <span class="muted" title="looks anywhere on the page">⌖</span>` : ''}${
@@ -2742,7 +2753,7 @@
                   }}>Reset</button>`
                 : ''
             }</li>`,
-      )}`,
+        )}`,
       $('#category-list'),
     );
   }
@@ -3172,7 +3183,7 @@
           (
             f,
           ) => html`<div class=${`profile-block${f.clashes.length || f.error ? ' clash' : ''}`} data-profile=${f.name}>
-            <b>${f.name}</b> <span class="muted">${f.own} own type${f.own === 1 ? '' : 's'}; includes ${f.includes.length ? f.includes.join(', ') : 'nothing'}${f.ordered ? ' (in this order)' : ''}</span>
+            <b>${f.name}</b> <button type="button" class="profile-open" data-profile=${f.name} @click=${() => openProfileView(f.name)} title="Every entry in force for this profile, inherited ones greyed with where they come from">Effective view</button> <span class="muted">${f.own} own type${f.own === 1 ? '' : 's'}; includes ${f.includes.length ? f.includes.join(', ') : 'nothing'}${f.ordered ? ' (in this order)' : ''}</span>
             ${f.error ? html`<div class="clash-line">${f.error}</div>` : ''}
             ${f.clashes.map(
               (
@@ -3228,6 +3239,111 @@
     };
   }
   $('#profiles').addEventListener('click', openProfiles);
+
+  // ---- a profile's effective view (batch 11, G143, Dan 10:28 to 10:34): every inheritable entry,
+  // inherited ones greyed with their source and shown as their actual blocks (never a pointer, no
+  // "do the usual" block); each can be copied, deleted, wrapped in a conditional or re-pointed ----
+  const SECTION_TITLES = {
+    types: 'Element types',
+    verbs: 'Verbs',
+    shortcuts: 'Keyboard shortcuts',
+    programs: 'Desktop programs',
+    icons: 'Icon names',
+    services: 'Health checks (services)',
+    causes: 'Possible causes',
+    secretFields: 'Secret fields',
+  };
+  /** A definition drawn as nested map blocks: one row per slot, values as pills. */
+  const defBlock = (v) =>
+    v === null || v === undefined
+      ? html`<span class="muted">(not there)</span>`
+      : typeof v !== 'object'
+        ? html`<span class="pill">${String(v)}</span>`
+        : Array.isArray(v)
+          ? html`<span class="def-list">${v.map((x) => html`<span class="def-item">${defBlock(x)}</span>`)}</span>`
+          : html`<div class="def-map">${Object.entries(v).map(
+              ([k, x]) => html`<div class="def-slot"><span class="def-key">${k}</span> ${defBlock(x)}</div>`,
+            )}</div>`;
+  async function openProfileView(name) {
+    let v;
+    try {
+      [v] = await call('profile.effective', { name });
+    } catch (e) {
+      return status(e.message, true);
+    }
+    const act = async (e, action, extra = {}) => {
+      try {
+        await call('profile.entry', { name, section: e.section, key: e.key, action, ...extra });
+        status(`${name}: ${e.section} ${e.key}: ${action}`);
+        await openProfileView(name);
+      } catch (err) {
+        status(err.message, true);
+      }
+    };
+    const keyed = ['types', 'verbs', 'shortcuts', 'programs', 'icons', 'services'];
+    const sections = [...new Set(v.entries.map((e) => e.section))];
+    draw(
+      html`<p class="muted">Layers, lowest first: PlayBlocks, ${v.chain.join(', ')}. Own entries are this profile's; greyed ones are inherited, shown as they will run, locked until copied.</p>
+      ${
+        v.clashes.length
+          ? html`<div class="profile-block clash">${v.clashes.map(
+              (c) =>
+                html`<div class="clash-line">"${c.type}" is defined by ${c.candidates.map((x) => x.include).join(' and ')}: settle it in the Profiles dialog (a winner) or with profile.settle.</div>`,
+            )}</div>`
+          : ''
+      }
+      ${sections.map(
+        (
+          s,
+        ) => html`<details class="profile-section" ?open=${s !== 'types'} data-section=${s}><summary>${SECTION_TITLES[s] ?? s} <span class="muted">${v.entries.filter((e) => e.section === s).length}</span></summary>
+          ${v.entries
+            .filter((e) => e.section === s)
+            .map(
+              (
+                e,
+              ) => html`<div class=${`entry-block${e.own ? ' own' : ' inherited'}${e.entry?.removed ? ' removed' : ''}${e.entry?.when ? ' conditional' : ''}`} data-key=${e.key}>
+                <details><summary><b>${e.key}</b> <span class="tag from-layer" title="where it comes from">${e.own ? 'own' : e.from}</span>
+                ${e.entry?.removed ? html`<span class="tag">deleted</span>` : ''}
+                ${e.entry?.from ? html`<span class="tag">inherits from ${e.entry.from}</span>` : ''}
+                ${e.entry?.when ? html`<span class="tag">if ${e.entry.when}</span>` : ''}</summary>
+                ${defBlock(e.value)}
+                ${
+                  e.layers.length > 1
+                    ? html`<div class="muted">Also defined by: ${e.layers
+                        .slice(1)
+                        .map((l) => l.from)
+                        .join(', ')}</div>`
+                    : ''
+                }
+                </details>
+                ${
+                  keyed.includes(e.section)
+                    ? html`<span class="entry-actions">
+                  ${!e.own && !e.entry?.removed ? html`<button type="button" data-act="copy" @click=${() => act(e, 'copy')} title="Make this profile's own copy to edit">Copy</button>` : ''}
+                  ${e.entry?.removed ? '' : html`<button type="button" data-act="delete" @click=${() => act(e, 'delete')} title="Not there at all while this profile is in force">Delete</button>`}
+                  <button type="button" data-act="conditional" @click=${() => {
+                    const when = prompt(
+                      'Hold this entry only while this condition is true (a template):',
+                      e.entry?.when ?? "{{$SYSTEM.os = 'windows'}}",
+                    );
+                    if (when) act(e, 'conditional', { when });
+                  }} title="Wrap it in a conditional">If…</button>
+                  <select data-act="repoint" title="Inherit from another layer" @change=${(ev) => ev.target.value && act(e, 'repoint', { from: ev.target.value })}>
+                    <option value="">Inherit from…</option>${['PlayBlocks', ...v.chain.slice(0, -1)].map((l) => html`<option value=${l}>${l}</option>`)}</select>
+                  ${e.entry ? html`<button type="button" data-act="reset" @click=${() => act(e, 'reset')} title="Drop this entry">Reset</button>` : ''}
+                </span>`
+                    : ''
+                }
+              </div>`,
+            )}</details>`,
+      )}`,
+      $('#profile-view-body'),
+    );
+    $('#profile-view-title').textContent = `Profile ${v.profile}: effective view`;
+    const dlg = $('#profile-view-dialog');
+    if (!dlg.open) dlg.showModal();
+  }
+  window.pbOpenProfileView = openProfileView;
 
   // ---- the master block (Dan, voice, 2026-12-04 16:33 to 16:39): E-shaped, Playwright's config on
   // top (fixed), PlayBlocks' settings in the header, every test and flow inside ----

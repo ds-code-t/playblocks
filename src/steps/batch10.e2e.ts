@@ -165,3 +165,67 @@ test('G140: each state gives the same answer as a filter and as a check', async 
     await browser.close();
   }
 });
+
+test('G129, G145, G146: Main Area, look everywhere, built-in profiles per frame', async () => {
+  const browser = await launch();
+  const { ensurePacks, packsNow, profilesPerFrame } = await import('./packs.ts');
+  const { settings } = await import('./settings.ts');
+  try {
+    const page = await browser.newPage();
+    const ok = (s: string) => runSentence(page, s, { timeout: 1500 });
+    const bad = async (s: string) => assert.rejects(() => runSentence(page, s, { timeout: 500 }));
+    // No Main Area: a step looks everywhere, frames included.
+    await page.setContent(`<button>Top</button>
+      <iframe id="pay" srcdoc="<button onclick='this.textContent=&quot;Paid&quot;'>Pay</button>"></iframe>`);
+    await page.frameLocator('#pay').locator('button').waitFor();
+    await ok('click the "Pay" Button');
+    assert.equal(await page.frameLocator('#pay').locator('button').textContent(), 'Paid');
+    // A Main Area defined: every step starts there (a frame means its inside).
+    registerCategory('Main Area', { query: 'css=iframe#work' });
+    try {
+      await page.setContent(`<button>Save</button><button>Only outside</button>
+        <iframe id="work" srcdoc="<button onclick='this.textContent=&quot;Saved&quot;'>Save</button>"></iframe>`);
+      await page.frameLocator('#work').locator('button').waitFor();
+      await ok('click the "Save" Button');
+      assert.equal(await page.frameLocator('#work').locator('button').textContent(), 'Saved');
+      await bad('click the "Only outside" Button');
+    } finally {
+      unregisterCategory('Main Area');
+    }
+    // Built-in profiles per frame: Pega's markers inside a frame switch Pega on, and its Main Area.
+    const pega = `<div data-node-id='a' class='pzLayout'><span class='dataLabelForRead'>Case</span></div>`;
+    await page.setContent(`<div class="slds-card"><lightning-card></lightning-card></div>
+      <iframe id="PegaGadget0Ifr" srcdoc="${pega}<button onclick='this.textContent=&quot;Done&quot;'>Submit</button>"></iframe>
+      <button>Submit</button>`);
+    await page.frameLocator('#PegaGadget0Ifr').locator('button').waitFor();
+    await ensurePacks(page);
+    assert.ok(packsNow().includes('pega'), JSON.stringify(profilesPerFrame()));
+    assert.ok(packsNow().includes('salesforce'), JSON.stringify(profilesPerFrame()));
+    assert.ok(profilesPerFrame().some((f) => f.frame.includes('PegaGadget0Ifr') && f.on.includes('pega')));
+    await ok('click the "Submit" Button');
+    assert.equal(await page.frameLocator('#PegaGadget0Ifr').locator('button').textContent(), 'Done');
+    // Pinned off by the new setting name, and by the old one.
+    settings({ builtInProfiles: { pega: 'off' } });
+    await page.setContent(`${pega}<b>x</b>`);
+    await ensurePacks(page);
+    assert.ok(!packsNow().includes('pega'));
+    settings({ builtInProfiles: {}, platformPacks: { pega: 'off' } } as never);
+    await page.setContent(`${pega}<i>x</i>`);
+    await ensurePacks(page);
+    assert.ok(!packsNow().includes('pega'));
+    settings({ builtInProfiles: {}, platformPacks: {} } as never);
+    // Markers inside shadow roots count; a weak marker alone switches nothing on.
+    await page.setContent(
+      `<div id="h"></div><div data-id="r1"></div><div data-id="r2"></div><div class="ms-Grid"></div>`,
+    );
+    await page.evaluate(() => {
+      const r = document.getElementById('h')!.attachShadow({ mode: 'open' });
+      r.innerHTML = '<now-button></now-button><sn-polaris-layout></sn-polaris-layout>';
+    });
+    await ensurePacks(page);
+    assert.ok(packsNow().includes('servicenow'), 'counted inside the shadow root');
+    assert.ok(!packsNow().includes('dynamics'), 'data-id and ms- are not enough');
+  } finally {
+    await browser.close();
+  }
+});

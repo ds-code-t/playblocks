@@ -1,17 +1,25 @@
 // The utilities block and its clean-up rules (batch 7, D5 10, G122; Dan, voice, 2026-12-07 02:23
 // to 02:26, locked). Clean-up is housekeeping, not part of running a test, so its rules live on a
-// plain block file outside the master and launch chain, pb_settings/utilities.yaml:
+// block outside the master and launch chain, saved like every other block (AGENTS.md principle 18,
+// batch 11, G155) in pb_settings/utilities.ts:
 //
-//   cleanUp:
-//     days: 30          # local run records older than this go (oldest first)
-//     size: 5GB         # and, past this size together, the oldest go first
-//     on: [run, workbench, dashboard, ledger]   # the triggers that run it (default: all four)
+//   export default utilities({
+//     cleanUp: {
+//       days: 30,       // local run records older than this go (oldest first)
+//       size: '5GB',    // and, past this size together, the oldest go first
+//       on: ['run', 'workbench', 'dashboard', 'ledger'], // the triggers that run it (default: all four)
+//     },
+//   });
+//
+// Its header is read without running the file, so a CI job reads it without loading the project.
+// The old pb_settings/utilities.yaml is still read; `records clean` and the Workbench migrate it.
 //
 // Pinned runs (`records pin`), the newest launch and the running one are always kept. With no
 // background service, it runs on triggers: when a test run starts, when the Workbench opens, when
 // the dashboard opens, when the ledger is used, and by `playblocks records clean` for a scheduled
 // CI job. The dashboard's own published history stays with its admin page (retention.json).
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { readBlockFile, writeBlockFile } from '../data/index.ts';
 import { join, resolve } from 'node:path';
 import { RESULTS_DIR } from './model.ts';
 import { lazyModule, PbError } from '../registry/index.ts';
@@ -20,7 +28,33 @@ import type * as YAMLTypes from 'yaml';
 
 const YAML = lazyModule<typeof YAMLTypes>('yaml');
 
-export const UTILITIES_FILE = 'pb_settings/utilities.yaml';
+export const UTILITIES_FILE = 'pb_settings/utilities.ts';
+/** The utilities block's old file (batch 7): still read, migrated by `records clean` and the Workbench. */
+export const OLD_UTILITIES_FILE = 'pb_settings/utilities.yaml';
+
+function readOld(root: string): unknown {
+  try {
+    return YAML.parse(readFileSync(join(root, OLD_UTILITIES_FILE), 'utf8'));
+  } catch (e) {
+    throw new PbError('E_CONFIG', `cannot read ${OLD_UTILITIES_FILE}: ${(e as Error).message}`);
+  }
+}
+
+/** Move an old utilities.yaml into the block file (G155); returns what it moved, if anything. */
+export function migrateUtilities(root: string): string | undefined {
+  const old = join(root, OLD_UTILITIES_FILE);
+  if (!existsSync(old) || existsSync(join(root, UTILITIES_FILE))) return undefined;
+  const v = (readOld(root) ?? {}) as Record<string, unknown>;
+  writeBlockFile(
+    join(root, UTILITIES_FILE),
+    'utilities',
+    v,
+    '// The utilities block (batch 7, D5 10; a block since batch 11, G155): upkeep outside the run chain.\n',
+    UTILITIES_FILE,
+  );
+  rmSync(old);
+  return `${OLD_UTILITIES_FILE} -> ${UTILITIES_FILE}`;
+}
 export const CLEAN_TRIGGERS = ['run', 'workbench', 'dashboard', 'ledger'] as const;
 export type CleanTrigger = (typeof CLEAN_TRIGGERS)[number];
 
@@ -47,7 +81,8 @@ export function readUtilities(
 ): UtilitiesBlock {
   const f = join(root, UTILITIES_FILE);
   const base: CleanUpRules = { days: KEEP_RUNS_DAYS, size: KEEP_RUNS_SIZE, on: [...CLEAN_TRIGGERS] };
-  if (!existsSync(f)) {
+  const has = existsSync(f) || existsSync(join(root, OLD_UTILITIES_FILE));
+  if (!has) {
     if (fallback && (fallback.days !== undefined || fallback.size !== undefined))
       return {
         cleanUp: {
@@ -59,12 +94,7 @@ export function readUtilities(
       };
     return { cleanUp: base, from: 'defaults' };
   }
-  let v: unknown;
-  try {
-    v = YAML.parse(readFileSync(f, 'utf8'));
-  } catch (e) {
-    throw new PbError('E_CONFIG', `cannot read ${UTILITIES_FILE}: ${(e as Error).message}`);
-  }
+  const v: unknown = existsSync(f) ? readBlockFile(f, 'utilities', UTILITIES_FILE)?.header : readOld(root);
   const c = ((v ?? {}) as { cleanUp?: Record<string, unknown> }).cleanUp ?? {};
   const bad = (what: string) =>
     new PbError('E_CONFIG', `${UTILITIES_FILE}: cleanUp.${what}`, {

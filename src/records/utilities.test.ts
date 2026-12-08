@@ -1,12 +1,12 @@
-// The utilities block's clean-up rules (batch 7, D5 10, G122): read from pb_settings/utilities.yaml,
+// The utilities block's clean-up rules (batch 7, D5 10, G122): read from the block pb_settings/utilities.ts (G155),
 // run by its triggers, pinned runs kept, the master block's old settings only as a fallback.
 import assert from 'node:assert/strict';
-import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../scripts/testkit.ts';
 import { pinLaunch } from './prune.ts';
-import { cleanUp, readUtilities, UTILITIES_FILE } from './utilities.ts';
+import { cleanUp, migrateUtilities, OLD_UTILITIES_FILE, readUtilities, UTILITIES_FILE } from './utilities.ts';
 
 test('clean-up on the utilities block: rules, triggers, pinned runs kept, the old settings as fallback', (t) => {
   const root = tempDir(t, 'pb-utils-');
@@ -23,7 +23,12 @@ test('clean-up on the utilities block: rules, triggers, pinned runs kept, the ol
   assert.equal(readUtilities(root).from, 'defaults');
   assert.equal(readUtilities(root, { days: 9 }).from, 'master (deprecated)');
   mkdirSync(join(root, 'pb_settings'), { recursive: true });
-  writeFileSync(join(root, UTILITIES_FILE), 'cleanUp:\n  days: 5\n  on: [workbench]\n');
+  // The old YAML file is still read, and migrated into the block file (G155).
+  writeFileSync(join(root, OLD_UTILITIES_FILE), 'cleanUp:\n  days: 5\n  on: [workbench]\n');
+  assert.deepEqual(readUtilities(root).cleanUp, { days: 5, size: '2GB', on: ['workbench'] });
+  assert.equal(migrateUtilities(root), `${OLD_UTILITIES_FILE} -> ${UTILITIES_FILE}`);
+  assert.ok(!existsSync(join(root, OLD_UTILITIES_FILE)));
+  assert.match(readFileSync(join(root, UTILITIES_FILE), 'utf8'), /export default utilities\(\{/);
   assert.deepEqual(readUtilities(root).cleanUp, { days: 5, size: '2GB', on: ['workbench'] });
   // Not one of its triggers: nothing happens.
   assert.equal(cleanUp(root, results, 'dashboard'), undefined);
@@ -31,6 +36,9 @@ test('clean-up on the utilities block: rules, triggers, pinned runs kept, the ol
   assert.deepEqual(cleanUp(root, results, 'workbench')?.removed, ['L2']);
   // The command runs whatever the triggers say.
   assert.deepEqual(cleanUp(root, results, 'command')?.removed, []);
-  writeFileSync(join(root, UTILITIES_FILE), 'cleanUp:\n  on: [nightly]\n');
+  writeFileSync(
+    join(root, UTILITIES_FILE),
+    "import { utilities } from 'playblocks';\nexport default utilities({ cleanUp: { on: ['nightly'] } });\n",
+  );
   assert.throws(() => readUtilities(root), /cleanUp.on lists triggers/);
 });

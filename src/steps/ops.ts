@@ -232,7 +232,7 @@ export const settingsNetworkOp = defineOp({
 export const profileLearnOp = defineOp({
   name: 'profile.learn',
   summary:
-    "Learn an app's structure from snapshots of its screens: which attributes are unique and stable, in which environments each was seen (a test ID seen only in dev is unsafe for QA), and its repeating groups and Sections. Written on the app's profile block (profiles/<App>/profile.yaml): attributes.trust and attributes.distrust (an ordinary setting; an attribute the person already placed stays where it is), the evidence under learned:, merged with what was learned before. An old apps/<App>/profile/structure.yaml is migrated",
+    "Learn an app's structure from snapshots of its screens: which attributes are unique and stable, in which environments each was seen (a test ID seen only in dev is unsafe for QA), and its repeating groups and Sections. Written on the app's profile block (profiles/<App>/profile.ts; an old profile.yaml is migrated): attributes.trust and attributes.distrust (an ordinary setting; an attribute the person already placed stays where it is), the evidence under learned:, merged with what was learned before. An old apps/<App>/profile/structure.yaml is migrated",
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
     files: { type: 'strings', required: true, pos: 0, desc: 'snapshot files (JSON, or a frozen page)' },
@@ -245,8 +245,10 @@ export const profileLearnOp = defineOp({
   },
   async run(i: { files: string[]; app: string; env: string }, ctx) {
     const { learnStructure, loadSnapshot, mergeFindings } = await import('../snapshot/index.ts');
-    const { migrateStructureFiles, profileSettings, writeLearned } = await import('./profiles.ts');
-    const migrated = migrateStructureFiles(ctx.cwd);
+    const { migrateProfileBlocks, migrateStructureFiles, profileSettings, writeLearned } = await import(
+      './profiles.ts'
+    );
+    const migrated = [...migrateProfileBlocks(ctx.cwd), ...migrateStructureFiles(ctx.cwd)];
     const shots = i.files.map((f) => ({ snap: loadSnapshot(f, ctx.cwd), env: i.env }));
     const old = profileSettings(ctx.cwd, i.app).learned as Parameters<typeof mergeFindings>[0] | undefined;
     const merged = mergeFindings(old, learnStructure(shots));
@@ -273,11 +275,11 @@ export const profileListOp = defineOp({
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: {},
   async run(_i: Record<string, never>, ctx) {
-    const { migrateStructureFiles, profileNames, readProfileFolder, showProfile } = await import(
-      './profiles.ts'
-    );
+    const { migrateProfileBlocks, migrateStructureFiles, profileNames, readProfileFolder, showProfile } =
+      await import('./profiles.ts');
     const { includeName } = await import('../describe/index.ts');
-    // What profile.learn wrote before CS 46 moves onto the profile's block.
+    // Old profile.yaml files become blocks (G155); what profile.learn wrote before CS 46 moves too.
+    migrateProfileBlocks(ctx.cwd);
     migrateStructureFiles(ctx.cwd);
     return profileNames(ctx.cwd).map((n) => {
       const f = readProfileFolder(ctx.cwd, n)!;
@@ -304,7 +306,7 @@ export const profileListOp = defineOp({
 export const profileShowOp = defineOp({
   name: 'profile.show',
   summary:
-    'A profile with its includes resolved: every element type it puts in force and where it came from (its own, an included folder, a shipped pack), the clashes its settings block has not settled, and notes for the upgrade check',
+    'A profile with its includes resolved: every element type it puts in force and where it came from (its own, an included folder, a built-in profile), the clashes its settings block has not settled, and notes for the upgrade check',
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
   params: { name: { type: 'string', required: true, pos: 0, desc: 'the profile folder' } },
   async run(i: { name: string }, ctx) {
@@ -327,7 +329,7 @@ export const profileSettleOp = defineOp({
   params: {
     name: { type: 'string', required: true, pos: 0, desc: 'the profile folder' },
     type: { type: 'string', desc: 'the element type in clash' },
-    winner: { type: 'string', desc: 'the include that wins for it (a folder name or pack:<name>)' },
+    winner: { type: 'string', desc: 'the include that wins for it (a folder name or builtin:<name>)' },
     ordered: { type: 'boolean', desc: "the includes list's order sets priority" },
   },
   async run(i: { name: string; type?: string; winner?: string; ordered?: boolean }, ctx) {
@@ -342,13 +344,13 @@ export const profileSettleOp = defineOp({
 export const profileIncludeOp = defineOp({
   name: 'profile.include',
   summary:
-    'Include another profile folder or a shipped platform pack (pack:pega) in a profile: by reference (a line on its settings block, a pack pinnable with --version), or --copy (its types written into the profile, each stamped with where it came from)',
+    'Include another profile folder or a built-in profile (builtin:pega; pack:pega is still read) in a profile: by reference (a line on its settings block, a built-in profile pinnable with --version), or --copy (its types written into the profile, each stamped with where it came from)',
   tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
     name: { type: 'string', required: true, pos: 0, desc: 'the profile folder (made when missing)' },
-    from: { type: 'string', required: true, pos: 1, desc: 'a profile folder name or pack:<name>' },
+    from: { type: 'string', required: true, pos: 1, desc: 'a profile folder name or builtin:<name>' },
     copy: { type: 'boolean', desc: 'copy its types in instead of referring to it' },
-    version: { type: 'string', desc: 'pin a pack reference to this PlayBlocks version' },
+    version: { type: 'string', desc: 'pin a built-in profile reference to this PlayBlocks version' },
   },
   async run(i: { name: string; from: string; copy?: boolean; version?: string }, ctx) {
     const { includeInProfile } = await import('./profiles.ts');
@@ -356,10 +358,65 @@ export const profileIncludeOp = defineOp({
   },
 });
 
+// The effective view of a profile (batch 11, G143).
+export const profileEffectiveOp = defineOp({
+  name: 'profile.effective',
+  summary:
+    "A profile's full effective state: every inheritable entry (element types, verbs, shortcuts, program names, icon names, services, possible causes, secret fields) with its actual definition and the layer it comes from (PlayBlocks, a built-in profile, the project's default profile, a profile in the chain); own entries and inherited ones, with this profile's entries (deleted, re-pointed, conditional)",
+  tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  params: {
+    name: { type: 'string', required: true, pos: 0, desc: 'the profile folder (nested: Pega/Claims)' },
+    section: { type: 'string', desc: 'only this section (types, verbs, shortcuts ...)' },
+    inherited: { type: 'boolean', desc: 'only inherited entries (false: only its own)' },
+  },
+  async run(i: { name: string; section?: string; inherited?: boolean }, ctx) {
+    const { effectiveProfile } = await import('./profiles.ts');
+    await loadSelectorFiles(ctx.cwd);
+    const v = effectiveProfile(ctx.cwd, i.name);
+    return {
+      ...v,
+      entries: v.entries.filter(
+        (e) =>
+          (!i.section || e.section === i.section) && (i.inherited === undefined || e.own !== i.inherited),
+      ),
+    };
+  },
+});
+
+export const profileEntryOp = defineOp({
+  name: 'profile.entry',
+  summary:
+    "Change one entry of a profile's effective view, on its settings block: copy (the inherited definition becomes the profile's own, stamped where it came from), delete (not there at all), conditional (its own value holds only while --when is true), repoint (inherit from --from: PlayBlocks, default or a profile in the chain), reset (drop the entry)",
+  tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
+  params: {
+    name: { type: 'string', required: true, pos: 0, desc: 'the profile folder' },
+    section: { type: 'string', required: true, desc: 'types, verbs, shortcuts, programs, icons or services' },
+    key: { type: 'string', required: true, desc: 'the entry (a type, a verb, a shortcut name ...)' },
+    action: { type: 'string', required: true, desc: 'copy, delete, conditional, repoint or reset' },
+    when: {
+      type: 'string',
+      desc: 'the condition of a conditional, a template: \'{{$SYSTEM.os = "windows"}}\'',
+    },
+    from: { type: 'string', desc: 'the layer a re-pointed entry inherits from' },
+  },
+  async run(
+    i: { name: string; section: string; key: string; action: string; when?: string; from?: string },
+    ctx,
+  ) {
+    const { changeEntry } = await import('./profiles.ts');
+    if (!['copy', 'delete', 'conditional', 'repoint', 'reset'].includes(i.action))
+      throw new PbError('E_INPUT', `"${i.action}" is not an entry action`, {
+        candidates: ['copy', 'delete', 'conditional', 'repoint', 'reset'],
+      });
+    await loadSelectorFiles(ctx.cwd);
+    return changeEntry(ctx.cwd, i.name, i as never);
+  },
+});
+
 export const profileMapOp = defineOp({
   name: 'profile.map',
   summary:
-    "The profile builder's catalog map: the default type catalog mapped onto an app from snapshots of its screens (per type: found and matched by the built-in, overridden by the profile or project with evidence, or not present; proposed new types), saved in profiles/<App>/catalog-map.yaml. --again reruns it on the same snapshots (what the upgrade check does) and lists what changed",
+    "The profile builder's catalog map: the default type catalog mapped onto an app from snapshots of its screens (per type: found and matched by the built-in, overridden by the profile or project with evidence, or not present; proposed new types), saved as a block in profiles/<App>/catalog-map.ts (an old catalog-map.yaml is read and replaced). --again reruns it on the same snapshots (what the upgrade check does) and lists what changed",
   tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
   params: {
     app: { type: 'string', required: true, pos: 0, desc: 'the app, and its profile folder profiles/<App>/' },
@@ -368,13 +425,9 @@ export const profileMapOp = defineOp({
   },
   async run(i: { app: string; files?: string[]; again?: boolean }, ctx) {
     const { loadSnapshot, mapCatalog, mapChanges } = await import('../snapshot/index.ts');
-    const { ensureProfile, profileNames, PROFILES_DIR } = await import('./profiles.ts');
-    const { mkdirSync } = await import('node:fs');
+    const { ensureProfile, profileNames, readCatalogMap, writeCatalogMap } = await import('./profiles.ts');
     const dirName = profileNames(ctx.cwd).find((n) => n.toLowerCase() === i.app.toLowerCase()) ?? i.app;
-    const file = join(ctx.cwd, PROFILES_DIR, dirName, 'catalog-map.yaml');
-    const before = existsSync(file)
-      ? (YAML.parse(readFileSync(file, 'utf8')) as Record<string, unknown>)
-      : undefined;
+    const before = readCatalogMap(ctx.cwd, dirName);
     const files = i.again ? ((before?.snapshots as string[] | undefined) ?? []) : (i.files ?? []);
     if (!files.length)
       throw new PbError(
@@ -390,11 +443,16 @@ export const profileMapOp = defineOp({
     try {
       const map = mapCatalog(files.map((f) => loadSnapshot(f, ctx.cwd)));
       const changes = before ? mapChanges(before as never, map) : [];
-      mkdirSync(join(file, '..'), { recursive: true });
-      writeFileSync(
-        file,
-        `# The catalog mapped onto ${dirName} (profile.map; rerun with --again after an upgrade).\n${YAML.stringify({ ...map, made: new Date().toISOString(), snapshots: files, ...(changes.length ? { changes } : {}) })}`,
+      // Plain values only: undefined fields are dropped (the block's header holds plain values).
+      const plain = JSON.parse(
+        JSON.stringify({
+          ...map,
+          made: new Date().toISOString(),
+          snapshots: files,
+          ...(changes.length ? { changes } : {}),
+        }),
       );
+      const file = writeCatalogMap(ctx.cwd, dirName, plain);
       const count = (st: string) => map.types.filter((t) => t.status === st).length;
       return {
         file: relative(ctx.cwd, file).replaceAll('\\', '/'),
@@ -506,7 +564,7 @@ export const categoriesSetOp = defineOp({
     },
     usual: {
       type: 'string',
-      desc: 'build on a built-in type: its reference ("do the usual", stamped with this version); query is then added as a second variant',
+      desc: 'build on a built-in type: its reference (stamped with this version; the Workbench shows its actual blocks, greyed); query is then added as a second variant',
     },
     keep: { type: 'string', desc: 'keep only what also matches this query (on every variant)' },
     variants: {
@@ -698,6 +756,8 @@ export const ops: OpDef[] = [
   profileShowOp,
   profileSettleOp,
   profileIncludeOp,
+  profileEffectiveOp,
+  profileEntryOp,
   profileMapOp,
   reportCoverageOp,
   categoriesListOp,

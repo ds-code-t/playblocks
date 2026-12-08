@@ -63,10 +63,12 @@ test('profile learn writes the trust lists and evidence on the profile block, me
   const r = await run('profile', 'learn', 'qa.json', '--app', 'Shop', '--env', 'qa');
   assert.ok(r.ok, JSON.stringify(r.err));
   // On the profile's block (CS 46): the trust lists and the evidence.
-  const text = readFileSync(join(cwd, 'profiles', 'Shop', 'profile.yaml'), 'utf8');
-  assert.match(text, /environments:\n\s+- dev\n\s+- qa/);
+  // A block (G155): profiles/Shop/profile.ts, plain values in its header.
+  const text = readFileSync(join(cwd, 'profiles', 'Shop', 'profile.ts'), 'utf8');
+  assert.match(text, /export default profile\(\{/);
+  assert.match(text, /environments: \['dev', 'qa'\]/);
   assert.match(text, /seen only in dev, not in qa/);
-  assert.match(text, /attributes:\n\s+trust:/);
+  assert.match(text, /attributes: \{\n\s+trust:/);
   // The network doctor answers from the same command line.
   const doc = await run('settings', 'network');
   assert.ok(doc.ok, JSON.stringify(doc.err));

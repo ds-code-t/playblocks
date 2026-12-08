@@ -26,13 +26,23 @@ export const SERVICES_FILE = join('data', 'services.yaml');
 /** The project's services, in the order written. */
 export function readServices(cwd = process.cwd()): Service[] {
   const file = join(cwd, SERVICES_FILE);
-  if (!existsSync(file)) return [];
+  // The profiles in force may hold health checks too (batch 11, G142): the project's file wins by name.
+  if (!existsSync(file)) return [...profileServices];
   // The YAML reader loads only when a project has a services file.
   const YAML = createRequire(import.meta.url)('yaml') as typeof import('yaml');
   const doc = (YAML.parse(readFileSync(file, 'utf8')) ?? {}) as Record<string, Omit<Service, 'name'>>;
   if (typeof doc !== 'object' || Array.isArray(doc))
     throw new PbError('E_INPUT', `${SERVICES_FILE} is a map of services by name`);
-  return Object.entries(doc).map(([name, s]) => ({ name, ...(s ?? {}) }));
+  const own = Object.entries(doc).map(([name, s]) => ({ name, ...(s ?? {}) }));
+  return [...own, ...profileServices.filter((p) => !own.some((o) => o.name === p.name))];
+}
+
+/** Services (health checks) from the profiles in force (batch 11, G142). */
+let profileServices: Service[] = [];
+
+/** Put the profiles' services in force ({ name: { address, calls } }), replacing the set before. */
+export function setProfileServices(map: Record<string, Omit<Service, 'name'>>): void {
+  profileServices = Object.entries(map).map(([name, s]) => ({ name, ...(s ?? {}) }));
 }
 
 export interface CheckResult {

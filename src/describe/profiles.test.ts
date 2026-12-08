@@ -62,7 +62,10 @@ test('profiles: own definitions win, includes resolve, a clash is named until se
 
 test('profiles: a pinned pack notes the version; loops and unknown packs fail', () => {
   folders.pega.includes = [{ pack: 'pega', version: '0.9.0' }];
-  assert.match(resolveProfile('Pega', read, packs, '1.0.0').notes[0], /pins the pack "pega" to 0.9.0/);
+  assert.match(
+    resolveProfile('Pega', read, packs, '1.0.0').notes[0],
+    /pins the built-in profile "pega" to 0.9.0/,
+  );
   folders.pega.includes = [{ pack: 'nope' }];
   assert.throws(() => resolveProfile('Pega', read, packs, '1.0.0'), /not shipped/);
   folders.pega.includes = [{ profile: 'Claims' }];

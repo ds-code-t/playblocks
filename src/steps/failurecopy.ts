@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { BrowserDriver, completeCopy, otherSizes, sizesLine } from '../driver-browser/index.ts';
 import { isSecretFieldBy, type SecretFieldDef } from '../driver/index.ts';
+import { profileSections } from './profiles.ts';
 import {
   type Evidence,
   evidence,
@@ -201,7 +202,8 @@ export async function keepSoftCopy(
 export function secretFieldsOf(ti?: TestInfo): SecretFieldDef[] | false {
   try {
     const s = currentSettings(ti ? getTestScope(ti) : undefined).secretFields;
-    return s.hide ? s.fields : false;
+    // The profiles in force may add definitions (batch 11, G142).
+    return s.hide ? [...s.fields, ...profileSections().secretFields] : false;
   } catch {
     return false;
   }

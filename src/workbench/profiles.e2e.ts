@@ -122,7 +122,11 @@ test('profile folders: an unsettled clash between includes is red, and settled f
   await page.waitForFunction(() =>
     /choices are in the launch block/.test(document.querySelector('#status')!.textContent ?? ''),
   );
-  assert.match(readFileSync(join(dir, 'profiles/Claims/profile.yaml'), 'utf8'), /winners:\s+field: Common/);
+  // The old profile.yaml became the block, profile.ts (G155).
+  assert.match(
+    readFileSync(join(dir, 'profiles/Claims/profile.ts'), 'utf8'),
+    /winners: \{\n\s+field: 'Common'/,
+  );
   await page.click('#profiles');
   await page.waitForSelector('#profiles-dialog[open] .profile-folders');
   assert.equal(await page.locator('.profile-block.clash').count(), 0);

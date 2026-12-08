@@ -1,10 +1,10 @@
 # Making a PlayBlocks coverage report
 
-When the person says "make a PlayBlocks coverage report", write one for the PlayBlocks maintainers about how PlayBlocks' built-in element types, platform packs and finding rules worked on this project's application, so they can improve PlayBlocks' defaults. The person posts it **publicly** on GitHub. Write it so that it could not harm, embarrass or expose the company that owns the application, even if an attacker read it.
+When the person says "make a PlayBlocks coverage report", write one for the PlayBlocks maintainers about how PlayBlocks' built-in element types, built-in profiles and finding rules worked on this project's application, so they can improve PlayBlocks' defaults. The person posts it **publicly** on GitHub. Write it so that it could not harm, embarrass or expose the company that owns the application, even if an attacker read it.
 
 ## Steps
 
-1. Map the catalog onto each app, if not done yet: snapshots of its main screens (`snap` in a session saves them), then `profile_map <App> <snapshot files...>` (it writes `profiles/<App>/catalog-map.yaml`; per type: default worked, overridden with evidence, not present; proposed new types).
+1. Map the catalog onto each app, if not done yet: snapshots of its main screens (`snap` in a session saves them), then `profile_map <App> <snapshot files...>` (it writes `profiles/<App>/catalog-map.ts`; per type: default worked, overridden with evidence, not present; proposed new types).
 2. Ask the person for the names to keep out (company, products, applications, teams, customers) and pass them as `--deny`, or put them one per line in `coverage-deny.txt` (never commit that file to a public place).
 3. `report_coverage` (CLI `npx playblocks report coverage`). It gathers the structured part, replaces every word of the app's own (class names, ids, attribute values) with placeholders `w1`, `w2`, … and **refuses** to write while anything looks like a URL, host name, e-mail, IP address, file path, a number of five digits or more, a denied name, or a word seen as page text. Fix what it names and run it again.
 4. Fill in `coverage-report/notes.md`: one numbered section per problem, in plain words, generic.

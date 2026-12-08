@@ -2,15 +2,19 @@
 // includes by reference or copy, its own definitions first, a clash between includes a hard failure
 // until settled (profile.settle), and the profile in force through the `profile` setting.
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import YAML from 'yaml';
 import { tempDir } from '../../scripts/testkit.ts';
+import { readBlockFile, writeBlockFile } from '../data/index.ts';
 import { catalogKeys, resetCatalog } from '../data/index.ts';
 import { getCategory } from '../describe/index.ts';
 import { profileIncludeOp, profileListOp, profileSettleOp, profileShowOp } from './ops.ts';
-import { ensureProfile } from './profiles.ts';
+import { ensureProfile, type LearnedLike } from './profiles.ts';
+
+/** A block file's header (G155: profile.ts, catalog-map.ts). */
+const header = (file: string, fn: string) => readBlockFile(file, fn)?.header as Record<string, never>;
 
 test('profile.list, profile.show, profile.settle and profile.include; ensureProfile (G116)', async (t) => {
   assert.deepEqual(
@@ -56,7 +60,9 @@ test('profile.list, profile.show, profile.settle and profile.include; ensureProf
     clashes: unknown[];
   };
   assert.equal(settled.clashes.length, 0);
-  assert.deepEqual(YAML.parse(readFileSync(join(cwd, 'profiles/Claims/profile.yaml'), 'utf8')).winners, {
+  // The old profile.yaml (as written before G155) became the block, profile.ts.
+  assert.ok(!existsSync(join(cwd, 'profiles/Claims/profile.yaml')));
+  assert.deepEqual(header(join(cwd, 'profiles/Claims/profile.ts'), 'profile').winners, {
     Field: 'Common',
   });
   const shown = (await profileShowOp.run({ name: 'Claims' }, ctx)) as {
@@ -78,7 +84,7 @@ test('profile.list, profile.show, profile.settle and profile.include; ensureProf
 
   // Include a shipped pack by reference, pinned; or a folder as a copy, stamped.
   await profileIncludeOp.run({ name: 'Claims', from: 'pack:pega', version: '0.0.1' }, ctx);
-  const s = YAML.parse(readFileSync(join(cwd, 'profiles/Claims/profile.yaml'), 'utf8'));
+  const s = header(join(cwd, 'profiles/Claims/profile.ts'), 'profile');
   assert.deepEqual(s.includes, ['Pega', 'Common', { pack: 'pega', version: '0.0.1' }]);
   // The pack's Field now clashes with Common's and Pega's, but the winner line still settles it.
   assert.equal(
@@ -86,7 +92,7 @@ test('profile.list, profile.show, profile.settle and profile.include; ensureProf
     0,
   );
   const notes = ((await profileShowOp.run({ name: 'Claims' }, ctx)) as { notes: string[] }).notes;
-  assert.match(notes[0], /pins the pack "pega" to 0.0.1/);
+  assert.match(notes[0], /pins the built-in profile "pega" to 0.0.1/);
   const c = (await profileIncludeOp.run({ name: 'Mine', from: 'Pega', copy: true }, ctx)) as {
     file: string;
     copied: number;
@@ -124,14 +130,14 @@ test('profile.map: the catalog mapped onto an app, overrides with evidence, prop
     overridden: string[];
     proposed: string[];
   };
-  assert.equal(r.file, 'profiles/Books/catalog-map.yaml');
+  assert.equal(r.file, 'profiles/Books/catalog-map.ts');
   // The profile's Button finds 1 of the 2 the built-in finds.
   assert.deepEqual(r.overridden, ['button: 1 found, built-in 2, both 1']);
   assert.match(
     r.proposed[0],
     /^Ledger line \(on Badge\|Text\): css=\.ledgerLine, 3 on 1 screens$|^Ledger line/,
   );
-  const saved = YAML.parse(readFileSync(join(cwd, r.file), 'utf8'));
+  const saved = header(join(cwd, r.file), 'catalogMap');
   assert.deepEqual(saved.snapshots, ['a.json']);
   // The upgrade check reruns it on the same snapshots and lists what changed.
   writeFileSync(join(cwd, 'profiles', 'Books', 'types.selectors.yaml'), 'categories:\n  Button: css=.act\n');
@@ -163,18 +169,20 @@ test('trust in attributes on the profile block: migrated from structure.yaml, ke
     }),
   );
   assert.deepEqual(migrateStructureFiles(cwd), [
-    'apps/Shop/profile/structure.yaml -> profiles/Shop/profile.yaml',
+    'apps/Shop/profile/structure.yaml -> profiles/Shop/profile.ts',
   ]);
   assert.deepEqual(profileTrust(cwd, 'Shop'), { trust: ['data-testid'], distrust: ['id'] });
-  const block = YAML.parse(readFileSync(join(cwd, 'profiles', 'Shop', 'profile.yaml'), 'utf8'));
+  const block = readBlockFile(join(cwd, 'profiles', 'Shop', 'profile.ts'), 'profile')?.header as {
+    learned: Record<string, unknown> & { environments: string[] };
+  };
   assert.deepEqual(block.learned.environments, ['dev']);
   // The person moves id to trust; learning again leaves it there.
-  writeFileSync(
-    join(cwd, 'profiles', 'Shop', 'profile.yaml'),
-    YAML.stringify({ ...block, attributes: { trust: ['data-testid', 'id'], distrust: [] } }),
-  );
+  writeBlockFile(join(cwd, 'profiles', 'Shop', 'profile.ts'), 'profile', {
+    ...(block as object),
+    attributes: { trust: ['data-testid', 'id'], distrust: [] },
+  });
   writeLearned(cwd, 'Shop', {
-    ...block.learned,
+    ...(block.learned as unknown as LearnedLike),
     attributes: [
       { key: 'id', verdict: 'unsafe', why: 'x' },
       { key: 'data-qa', verdict: 'weak', why: 'y' },
@@ -184,4 +192,123 @@ test('trust in attributes on the profile block: migrated from structure.yaml, ke
   // In force: re-finding's keys follow it.
   ensureProfile('Shop', cwd);
   assert.deepEqual(trustedKeys(['data-qa', 'name']), ['data-testid', 'id', 'name']);
+});
+
+test('everything named lives in a profile: the default profile first, nested profiles, sections (G142)', async (t) => {
+  const { profileChain, profileSections, loadProfileBlocks } = await import('./profiles.ts');
+  const { shortcut } = await import('../driver/index.ts');
+  const { meaningsOfName } = await import('../describe/index.ts');
+  const { readServices } = await import('../calls/index.ts');
+  const cwd = tempDir(t, 'pb-profiles-g142-');
+  t.after(() => {
+    ensureProfile('', cwd);
+    resetCatalog();
+  });
+  const put = (f: string, text: string) => {
+    mkdirSync(join(cwd, f, '..'), { recursive: true });
+    writeFileSync(join(cwd, f), text);
+  };
+  put('profiles/default/types.selectors.yaml', 'categories:\n  Claim card: css=.card\n');
+  const block = (f: string, h: Record<string, unknown>) => writeBlockFile(join(cwd, f), 'profile', h);
+  block('profiles/default/profile.ts', { verbs: { click: 'hover over it, then click it' } });
+  put('profiles/Pega/types.selectors.yaml', 'categories:\n  Field: css=.pega-field\n');
+  block('profiles/Pega/profile.ts', {
+    shortcuts: { 'Save case': { windows: 'Control+Alt+S', mac: 'Meta+Alt+S', linux: 'Control+Alt+S' } },
+    programs: { 'Claims client': { win32: 'C:/Apps/claims.exe' } },
+    icons: { close: ['shut-panel'] },
+    secretFields: [{ words: ['member id'] }],
+    services: { 'Pega API': { address: 'https://pega.example.test' } },
+    causes: [{ when: 'E_TIMEOUT', cause: 'the VPN may be off' }],
+  });
+  // A nested profile: a folder with its own settings block inside another, narrowing it.
+  put('profiles/Pega/Claims/types.selectors.yaml', 'categories:\n  Field: css=.claims-field\n');
+  block('profiles/Pega/Claims/profile.ts', { verbs: { click: 'click it' } });
+  put('profiles/Pega/Claims/blocks/fns.ts', "globalThis.__g142 = 'loaded';\n");
+  assert.deepEqual(profileChain('Pega/Claims', cwd), ['default', 'Pega', 'Pega/Claims']);
+  assert.equal(ensureProfile('Pega/Claims', cwd), 'Pega/Claims');
+  // The nested profile's Field wins; the default profile's types are the project's own.
+  assert.equal(getCategory('Field')?.query, 'css=.claims-field');
+  assert.equal(getCategory('Claim card')?.query, 'css=.card');
+  const s = profileSections();
+  assert.equal(s.verbs.click, 'click it', 'the nested profile narrows the verb');
+  assert.equal(shortcut('save case')?.keys.windows, 'Control+Alt+S');
+  assert.equal(s.programs['Claims client'].win32, 'C:/Apps/claims.exe');
+  assert.ok(meaningsOfName('shut panel').includes('close'));
+  assert.deepEqual(s.secretFields, [{ words: ['member id'] }]);
+  assert.equal(s.causes[0].cause, 'the VPN may be off');
+  assert.ok(readServices(cwd).some((x) => x.name === 'Pega API'));
+  await loadProfileBlocks('Pega/Claims', cwd);
+  assert.equal((globalThis as Record<string, unknown>).__g142, 'loaded');
+  // The Pega folder's own files leave out the nested profile's.
+  assert.equal(ensureProfile('Pega', cwd), 'Pega');
+  assert.equal(getCategory('Field')?.query, 'css=.pega-field');
+  assert.equal(profileSections().verbs.click, 'hover over it, then click it');
+  ensureProfile('', cwd);
+  assert.equal(shortcut('save case'), undefined);
+  assert.ok(!readServices(cwd).some((x) => x.name === 'Pega API'));
+});
+
+test('the effective view of a profile: inherited with their source; copy, delete, conditional, re-point (G143)', async (t) => {
+  const { effectiveProfile, changeEntry, profileSections } = await import('./profiles.ts');
+  const cwd = tempDir(t, 'pb-profiles-g143-');
+  t.after(() => {
+    ensureProfile('', cwd);
+    resetCatalog();
+  });
+  const put = (f: string, text: string) => {
+    mkdirSync(join(cwd, f, '..'), { recursive: true });
+    writeFileSync(join(cwd, f), text);
+  };
+  put('profiles/default/types.selectors.yaml', 'categories:\n  Button: css=.btn\n');
+  writeBlockFile(join(cwd, 'profiles/default/profile.ts'), 'profile', {
+    verbs: { click: 'hover over it, then click it' },
+  });
+  put('profiles/Pega/types.selectors.yaml', 'categories:\n  Field: css=.pega-field\n');
+  writeBlockFile(join(cwd, 'profiles/Pega/profile.ts'), 'profile', { verbs: { select: 'click it' } });
+  const v = effectiveProfile(cwd, 'Pega');
+  const row = (s: string, k: string) =>
+    v.entries.find((e) => e.section === s && e.key.toLowerCase() === k.toLowerCase());
+  // Own and inherited, each with its actual definition and source.
+  assert.equal(row('types', 'Field')?.own, true);
+  assert.equal(row('types', 'Button')?.from, 'default');
+  assert.equal(row('types', 'Button')?.own, false);
+  assert.equal((row('types', 'Button')?.value as { css?: string; query?: string }).query, 'css=.btn');
+  assert.ok(row('types', 'Button')?.layers.some((l) => l.from === 'PlayBlocks'));
+  assert.equal(row('types', 'Checkbox')?.from, 'PlayBlocks');
+  assert.equal(row('verbs', 'click')?.from, 'default');
+  assert.ok(
+    row('shortcuts', 'Copy') || v.entries.some((e) => e.section === 'shortcuts' && e.from === 'PlayBlocks'),
+  );
+  // Delete: Checkbox is not there at all while Pega is in force.
+  changeEntry(cwd, 'Pega', { section: 'types', key: 'Checkbox', action: 'delete' });
+  ensureProfile('Pega', cwd);
+  assert.equal(getCategory('Checkbox'), undefined);
+  // Re-point: Button inherits from PlayBlocks, skipping the project's default profile.
+  changeEntry(cwd, 'Pega', { section: 'types', key: 'Button', action: 'repoint', from: 'PlayBlocks' });
+  ensureProfile('Pega', cwd);
+  assert.notEqual(getCategory('Button')?.query, 'css=.btn');
+  // Conditional: Pega's own select verb holds only while the condition does.
+  changeEntry(cwd, 'Pega', { section: 'verbs', key: 'select', action: 'conditional', when: '{{false}}' });
+  ensureProfile('Pega', cwd);
+  assert.equal(profileSections().verbs.select, undefined);
+  changeEntry(cwd, 'Pega', { section: 'verbs', key: 'select', action: 'conditional', when: '{{true}}' });
+  ensureProfile('Pega', cwd);
+  assert.equal(profileSections().verbs.select, 'click it');
+  // Copy: the inherited click becomes Pega's own, stamped.
+  const c = changeEntry(cwd, 'Pega', { section: 'verbs', key: 'click', action: 'copy' });
+  const h = readBlockFile(join(cwd, c.file), 'profile')?.header as Record<string, Record<string, unknown>>;
+  assert.equal(h.verbs.click, 'hover over it, then click it');
+  assert.equal((h.copied['verbs:click'] as { from: string }).from, 'default');
+  const ct = changeEntry(cwd, 'Pega', { section: 'types', key: 'Link', action: 'copy' });
+  assert.equal(ct.copied, 'profiles/Pega/copies.selectors.yaml');
+  ensureProfile('Pega', cwd);
+  assert.equal(effectiveProfile(cwd, 'Pega').entries.find((e) => e.key === 'link')?.own, true);
+  assert.throws(
+    () => changeEntry(cwd, 'Pega', { section: 'types', key: 'Field', action: 'copy' }),
+    /already/,
+  );
+  // Reset drops the entry.
+  changeEntry(cwd, 'Pega', { section: 'types', key: 'Checkbox', action: 'reset' });
+  ensureProfile('Pega', cwd);
+  assert.ok(getCategory('Checkbox'));
 });

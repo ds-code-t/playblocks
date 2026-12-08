@@ -82,7 +82,7 @@ export interface Settings {
   unresolved: 'error' | 'allow';
   /**
    * Deprecated (batch 7, D5 10): clean-up rules live on the utilities block
-   * (pb_settings/utilities.yaml, cleanUp: { days, size, on }). Still read, with a note, where a
+   * (pb_settings/utilities.ts, utilities({ cleanUp: { days, size, on } })). Still read, with a note, where a
    * project has no utilities block.
    */
   keepRunsDays?: number;
@@ -123,10 +123,12 @@ export interface Settings {
    */
   names: { prefixes: string[]; noise: string[]; iconPictures: boolean };
   /**
-   * Platform packs (batch 5, G112): switched on by what the page shows (auto), or pinned on or off
-   * by name: { pega: 'on', salesforce: 'off' }.
+   * Built-in profiles (batch 5, G112; called packs until batch 11, G146): switched on per frame by
+   * what the frame shows (auto), or pinned on or off by name: { pega: 'on', salesforce: 'off' }.
    */
-  platformPacks: Record<string, 'auto' | 'on' | 'off'>;
+  builtInProfiles: Record<string, 'auto' | 'on' | 'off'>;
+  /** The old name of builtInProfiles (still read, with a note). */
+  platformPacks?: Record<string, 'auto' | 'on' | 'off'>;
   /**
    * The profile in force (batch 5, item 10, G116): a folder under profiles/ whose element types,
    * with what it includes, sit above the project's own. Empty: none.
@@ -432,7 +434,7 @@ export const SETTINGS_DEFAULTS: Settings = {
     noise: ['btn', 'icon', 'ico', 'img', 'lbl', 'txt', 'div', 'container', 'wrapper'],
     iconPictures: true,
   },
-  platformPacks: {},
+  builtInProfiles: {},
   profile: '',
   profileEvaluation: false,
   secretFields: { hide: false, fields: SECRET_FIELD_DEFAULTS },
@@ -481,9 +483,9 @@ export const SETTINGS_HELP: Record<string, string> = {
   unresolved:
     'Templates still unfilled when a value is used (typed, selected, navigated to, sent in a service call or a health check, any action): error (default; the step fails at once and names them, so the failure is the earliest one) or allow (sent as written). Saving a value keeps its templates; they are filled when read. Only a real template counts: {{ and }} with no whitespace just inside either brace and no line break inside ({{ price }} is plain text).',
   keepRunsDays:
-    'Deprecated: clean-up rules are on the utilities block, pb_settings/utilities.yaml (cleanUp: { days, size, on }). Read only where there is no utilities block.',
+    'Deprecated: clean-up rules are on the utilities block, pb_settings/utilities.ts (utilities({ cleanUp: { days, size, on } })). Read only where there is no utilities block.',
   keepRunsSize:
-    'Deprecated: clean-up rules are on the utilities block, pb_settings/utilities.yaml (cleanUp: { days, size, on }). Read only where there is no utilities block.',
+    'Deprecated: clean-up rules are on the utilities block, pb_settings/utilities.ts (utilities({ cleanUp: { days, size, on } })). Read only where there is no utilities block.',
   publish:
     'The publish block: when this block finishes (the whole run on the master block), its results are added to a shared dashboard: pages:owner/repo (GitHub Pages) or folder:path. Or { to, token }: token names the environment variable holding the GitHub token (GITHUB_TOKEN in GitHub Actions). Off by default, never a default target; each publish adds to what is there and never replaces it.',
   localDashboard:
@@ -510,10 +512,11 @@ export const SETTINGS_HELP: Record<string, string> = {
     "How much each step picture covers: page (default; what the page shows, works headless), window (the whole browser window, with anything native over it such as a file picker), or screen (every monitor: notifications, other windows, the taskbar). Window and screen are taken from outside with the platform's own helper; a headless run has no desktop and falls back to the page, saying so once.",
   names:
     'Names inside attributes (id, name, title, href, src): { prefixes: [px, py, pz, x, k, ag, slds, mat, mdc, ant, mui, pi] (platform and framework prefixes dropped from the front; the framework ones always are; add your own, such as cx), noise: [btn, icon, ico, img, lbl, txt, div, container, wrapper] (words dropped anywhere), iconPictures: true (buttons named by their look are matched against reference icon pictures as the last resort) }. The run log says when a name came from an attribute and what it was cleaned to.',
-  platformPacks:
-    'Platform packs (Pega, Salesforce, Angular Material, MUI, Ant Design, SAP, ServiceNow, Oracle JET, Dynamics, Workday, AG Grid, Kendo, DevExpress, Bootstrap): switched on by markers the page shows (auto, the default), or pinned by name: { pega: on, bootstrap: off }. The run log says which packs a page switched on.',
+  builtInProfiles:
+    'Built-in profiles (Pega, Salesforce, Angular Material, MUI, Ant Design, SAP, ServiceNow, Oracle JET, Dynamics, Workday, AG Grid, Kendo, DevExpress, Bootstrap, Fluent and more): ordinary profiles PlayBlocks ships, switched on per frame by the markers that frame shows, counted inside shadow roots too (auto, the default), or pinned by name: { pega: on, bootstrap: off }. A marker that other sites use too needs a second clue. A profile that ships a Main Area has it on once the profile is on; a project replaces it by defining Main Area itself. The run log names the profiles switched on in each frame.',
+  platformPacks: 'Deprecated name of builtInProfiles (still read, with a note).',
   profile:
-    "The profile in force: a folder under profiles/ (its element types, verbs by variant, flows and settings), with the folders and shipped packs it includes (profiles/<Name>/profile.yaml: includes, ordered, winners). Its types win over the project's own top-level ones; two includes defining one type fail until the profile's settings block settles it. Empty: none.",
+    "The profile in force: a folder under profiles/ (its element types, verbs by variant, flows and settings), with the folders and built-in profiles it includes (its settings block profiles/<Name>/profile.ts: includes, ordered, winners). The order: PlayBlocks' default profile, the project's default profile (profiles/default/), the loaded profile (built-in profiles too), profiles nested in it, the project's edits; two includes defining one type fail until the profile's settings block settles it. Empty: none.",
   secretFields:
     "Hiding the values of secret-looking fields in the files about a failure (the complete copy, the runner's error-context.md): { hide: false (default) | true, fields: [definitions] }. A definition is { usual: password | card | one-time code | named secret } (PlayBlocks' own, all four by default), or the project's { type, autocomplete: [tokens], words: [words in the field's name, label or placeholder], attribute: { name: regex } }; a block sets the list it wants (remove one by leaving it out). Values explicitly marked secret ({{secret:...}}, the value map) are always hidden.",
   profileEvaluation:
@@ -747,7 +750,14 @@ export function writeMasterSettings(patch: SettingsPatch, root = process.cwd()):
   return writeMasterHeader(root, patch as Record<string, unknown>);
 }
 
-const KEYS = new Set([...Object.keys(SETTINGS_DEFAULTS), 'waitTime', 'failureCopy', 'launchName', 'runOn']);
+const KEYS = new Set([
+  ...Object.keys(SETTINGS_DEFAULTS),
+  'waitTime',
+  'failureCopy',
+  'platformPacks',
+  'launchName',
+  'runOn',
+]);
 const RULES = ['never', 'text', 'any'];
 
 /** Check a settings map: known keys, the right kinds of value. */
@@ -921,14 +931,14 @@ function check(p: unknown, where: string): SettingsPatch {
           `setting "names" in ${where} is { prefixes: [words], noise: [words], iconPictures: true | false }`,
         );
     }
-    if (k === 'platformPacks') {
+    if (k === 'builtInProfiles' || k === 'platformPacks') {
       if (
         v === null ||
         typeof v !== 'object' ||
         Array.isArray(v) ||
         !Object.values(v as object).every((x) => ['auto', 'on', 'off'].includes(x as string))
       )
-        throw new PbError('E_INPUT', `setting "platformPacks" in ${where} is { <pack>: auto | on | off }`);
+        throw new PbError('E_INPUT', `setting "${k}" in ${where} is { <profile>: auto | on | off }`);
     }
     if (k === 'secretFields') {
       const o = v as { hide?: unknown; fields?: unknown };
@@ -1159,9 +1169,11 @@ function merge(into: Settings, p: SettingsPatch | undefined): Settings {
     services,
     names,
     platformPacks,
+    builtInProfiles,
     secretFields,
     ...rest
   } = p;
+  if (platformPacks !== undefined) deprecated('platformPacks', 'builtInProfiles');
   if (rest.failureCopy !== undefined) {
     deprecated('failureCopy', 'failureDiagnosis');
     if (rest.failureDiagnosis === undefined) rest.failureDiagnosis = rest.failureCopy;
@@ -1184,9 +1196,13 @@ function merge(into: Settings, p: SettingsPatch | undefined): Settings {
     signals: mergeNamed(into.signals ?? {}, signals),
     signalScan: { ...(into.signalScan ?? {}), ...(signalScan ?? {}) },
     visual: { ...(into.visual ?? {}), ...(visual ?? {}) },
-    // Name lists and packs: a block changes the parts it names and keeps the rest.
+    // Name lists and built-in profiles: a block changes the parts it names and keeps the rest.
     names: { ...(into.names ?? SETTINGS_DEFAULTS.names), ...(names ?? {}) } as Settings['names'],
-    platformPacks: { ...(into.platformPacks ?? {}), ...(platformPacks ?? {}) },
+    builtInProfiles: {
+      ...(into.builtInProfiles ?? {}),
+      ...(platformPacks ?? {}),
+      ...(builtInProfiles ?? {}),
+    },
     // Secret-looking fields: hide and the definitions list, each replaced as a whole when set.
     secretFields: { ...(into.secretFields ?? SETTINGS_DEFAULTS.secretFields), ...(secretFields ?? {}) },
     // The ReportPortal block: off, or its parts on top of the inherited ones.

@@ -53,7 +53,9 @@ export interface Workbench {
 export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
   // Opening the Workbench is one of the clean-up triggers (G122).
   try {
-    const { cleanUp, localResults } = await import('../records/index.ts');
+    const { cleanUp, localResults, migrateUtilities } = await import('../records/index.ts');
+    // An old utilities.yaml becomes the block file (G155).
+    migrateUtilities(o.cwd);
     cleanUp(o.cwd, localResults(o.cwd), 'workbench');
   } catch {
     // a bad utilities block is reported when it is used from the CLI; the Workbench still opens

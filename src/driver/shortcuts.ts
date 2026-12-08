@@ -56,9 +56,20 @@ export function shortcutList(): Shortcut[] {
   return [...table.values()].sort((a, b) => Number(b.builtIn) - Number(a.builtIn));
 }
 
+/** Shortcut names from the profiles in force (batch 11, G142): above the project's and the built-ins. */
+const fromProfiles = new Map<string, Shortcut>();
+
+/** Put the profiles' shortcut names in force, replacing the set before. */
+export function setProfileShortcuts(map: Record<string, KeysBySystem>): void {
+  fromProfiles.clear();
+  for (const [name, keys] of Object.entries(map))
+    fromProfiles.set(name.trim().toLowerCase(), { name: name.trim(), keys, builtIn: false });
+}
+
 /** A shortcut by its name (any case), or undefined. */
 export function shortcut(name: string): Shortcut | undefined {
-  return table.get(name.trim().toLowerCase());
+  const k = name.trim().toLowerCase();
+  return fromProfiles.get(k) ?? table.get(k);
 }
 
 /**

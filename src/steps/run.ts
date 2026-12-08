@@ -62,6 +62,7 @@ import {
   formatDescription,
   getCategory,
   type Variant,
+  variantFind,
   variantName,
   stateDef,
   categoryWord,
@@ -115,7 +116,14 @@ import {
 import { compileQuery, hasPicture, locatePicture, pageTreeOf, registerEngine } from './pagequery.ts';
 import { categoryOf, keep, matchedVariant, stateTree } from './predicate.ts';
 import { ensurePacks, packAttrs, packPrefixes } from './packs.ts';
-import { ensureProfile, identityFallback, trustInForce, warnIfDistrusted } from './profiles.ts';
+import {
+  ensureProfile,
+  identityFallback,
+  loadProfileBlocks,
+  profileSections,
+  trustInForce,
+  warnIfDistrusted,
+} from './profiles.ts';
 import {
   currentSettings,
   runSettings,
@@ -1606,13 +1614,16 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
     if (t.ordinal === undefined || t.every) return loc;
     return t.ordinal === -1 ? loc.last() : loc.nth(t.ordinal - 1);
   }
-  const root = ctx.root ?? ctx.page;
-  // Platform packs: the page's markers, once per address (G112).
+  // Built-in profiles: each frame's markers, once per address (G112, G145).
   await ensurePacks(ctx.page).catch(() => undefined);
   // The profile in force (G116): its types above the project's own; an unsettled clash fails here.
   ensureProfile(currentSettings().profile);
+  // The Main Area (batch 10, G129): when a project or profile defines it, every step without a
+  // context of its own starts there (a frame means its inside); undefined, a step looks everywhere.
+  const main = ctx.root ? undefined : await mainAreaRoot(t, ctx);
+  const root = ctx.root ?? main ?? ctx.page;
   const here = withoutExcluded(await locate(ctx.page, t, mode, root), ctx);
-  const loc = await lookAnywhere(t, ctx, mode, here);
+  const loc = await lookAnywhere(t, ctx, mode, here, root, !ctx.root && !main && !mainAreaDefined());
   // One resolution counts the matches and, for a single element, holds it in the page's isolated
   // world. Where finding it was slow (a big page), the rest of the step uses the held element
   // instead of finding it again for each check and the action (Grok's Casita retest, 2026-12-06:
@@ -1638,10 +1649,8 @@ async function find(t: Target, ctx: RunCtx, mode = ctx.mode): Promise<Locator> {
     noteFindsHeld(ctx.page, findMs);
     return (root as Page).locator(`pb=${JSON.stringify({ pin: pinId })}`);
   }
-  // Frames are not searched for a type that looks here only (Dan, 2026-12-03, locked: only
-  // Loading, dialogs, modals and pop-ups look anywhere); a step names the frame it means
-  // ("in the "Payment" Frame, ..."). Batch 5's words-first build had searched same-origin frames for
-  // every type; that broke the lock and is undone (judgment call, batch 9 report).
+  // Frames: every type looks everywhere unless a Main Area is defined (batch 10, G129, replacing
+  // the 2026-12-03 rule that only Loading, dialogs, modals and pop-ups look anywhere).
   // Nothing found the ordinary way: what sits in closed shadow roots, through DevTools (Chromium).
   if (!t.selector && !t.where && typeof ctx.page?.context === 'function' && n === 0) {
     const closed = await findInClosed(ctx.page, t, mode).catch(() => undefined);
@@ -1689,6 +1698,29 @@ function looksAnywhere(t: Description): boolean {
   return !!t.category && getCategory(t.category)?.where === 'anywhere';
 }
 
+/** Whether a project or a profile defines the reserved type Main Area (G129). */
+function mainAreaDefined(): boolean {
+  return !!getCategory('Main Area');
+}
+
+/**
+ * The Main Area as a root (G129): its first shown match; a frame means its inside. Undefined when
+ * nobody defines it, when it shows nothing now (the whole page then), or for the Main Area itself
+ * and the types that look anywhere (Loading, dialogs, pop-ups).
+ */
+async function mainAreaRoot(t: Description, ctx: RunCtx): Promise<Root | undefined> {
+  if (!mainAreaDefined() || /^main area$/i.test(t.category ?? '') || looksAnywhere(t)) return undefined;
+  if (typeof ctx.page?.locator !== 'function') return undefined;
+  const d: Description = { category: 'Main Area', exact: true, states: [], context: [] };
+  const all = await locate(ctx.page, d, 'full', ctx.page).catch(() => undefined);
+  if (!all) return undefined;
+  const loc = all.filter({ visible: true }).first();
+  if (!(await loc.count().catch(() => 0))) return undefined;
+  const tag = await loc.evaluate((e) => e.tagName).catch(() => '');
+  deepEntry('find', `in the Main Area (${tag.toLowerCase()})`);
+  return tag === 'IFRAME' || tag === 'FRAME' ? loc.contentFrame() : loc;
+}
+
 /** Every place to look, in order: the current context, the top document, then every other frame. */
 function lookRoots(ctx: RunCtx): Root[] {
   const roots: Root[] = [];
@@ -1704,10 +1736,19 @@ function lookRoots(ctx: RunCtx): Root[] {
  * context is untouched, so it is back where it was afterwards. Nothing found anywhere: the
  * locator for here, so a wait keeps waiting and an error names the usual place.
  */
-async function lookAnywhere(t: Description, ctx: RunCtx, mode: StepMode, here: Locator): Promise<Locator> {
-  if (!looksAnywhere(t) || typeof ctx.page.frames !== 'function') return here;
+async function lookAnywhere(
+  t: Description,
+  ctx: RunCtx,
+  mode: StepMode,
+  here: Locator,
+  searched: Root = ctx.root ?? ctx.page,
+  everywhere = false,
+): Promise<Locator> {
+  // Batch 10 (G129): with no Main Area and no context of its own, every type looks everywhere: the
+  // page first, then every frame (open shadow roots are searched everywhere); the first that has
+  // matches gives them, so with no position the first is taken.
+  if ((!everywhere && !looksAnywhere(t)) || typeof ctx.page.frames !== 'function') return here;
   if (await here.count().catch(() => 0)) return here;
-  const searched = ctx.root ?? ctx.page;
   for (const r of lookRoots(ctx)) {
     if (r === searched) continue;
     const l = await locate(ctx.page, t, mode, r);
@@ -4380,41 +4421,58 @@ const ownWay = new WeakSet<StepAction>();
  * sentence with "it" standing for the element, "run <key>" for a flow or step by key, or "usual"
  * for the default. The run log says which branch ran.
  */
+let verbDepth = 0;
 async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean; value?: unknown }> {
   const t = a.target;
-  if (!t || 'it' in t || listOf(t) || !t.category || ownWay.has(a) || !ctx.page || isMany(t))
-    return { done: false };
-  const cat = getCategory(t.category);
+  if (!t || 'it' in t || listOf(t) || ownWay.has(a) || !ctx.page || isMany(t)) return { done: false };
+  // Batch 11 (G142): a verb is looked up by name like everything else: the matched variant's, then
+  // the type's, then the profile's verbs section (a click done the profile's way for every element).
+  // A verb's own sentence does not look its verbs up again.
+  if (verbDepth > 0) return { done: false };
+  const cat = t.category ? getCategory(t.category) : undefined;
+  const general = profileSections().verbs[a.verb];
+  const typeWay = cat?.verbs?.[a.verb];
   const variants = (cat?.variants ?? []).map((v, i) => ({ v, i }));
-  if (!variants.some(({ v }) => v.verbs?.[a.verb])) return { done: false };
+  if (!variants.some(({ v }) => v.verbs?.[a.verb]) && !typeWay && !general) return { done: false };
   const loc = await find(t, ctx);
   const root = ctx.root ?? ctx.page;
   let hit: { v: Variant; i: number } | undefined;
-  for (const x of variants) {
-    if (x.v.when || x.v.unless) {
-      const holds = (q: string) =>
-        compileQuery(root as Page, q, (r, dd) => candidates(r, dd, ctx.mode))
-          .count()
-          .then((n) => n > 0);
-      if (x.v.when && !(await holds(x.v.when))) continue;
-      if (x.v.unless && (await holds(x.v.unless))) continue;
+  if (variants.some(({ v }) => v.verbs?.[a.verb]))
+    for (const x of variants) {
+      if (x.v.when || x.v.unless) {
+        const holds = (q: string) =>
+          compileQuery(root as Page, q, (r, dd) => candidates(r, dd, ctx.mode))
+            .count()
+            .then((n) => n > 0);
+        if (x.v.when && !(await holds(x.v.when))) continue;
+        if (x.v.unless && (await holds(x.v.unless))) continue;
+      }
+      const q = variantFind(x.v);
+      if (!q) continue;
+      const n = await loc
+        .first()
+        .and(compileQuery(root as Page, q, (r, dd) => candidates(r, dd, ctx.mode)))
+        .count()
+        .catch(() => 0);
+      if (n > 0) {
+        hit = x;
+        break;
+      }
     }
-    const q = x.v.usual ? categoryQueryOf(builtinCategory(x.v.usual) ?? { roles: [] }) : x.v.query;
-    if (!q) continue;
-    const vq = x.v.keep ? `(${q}) AND (${x.v.keep})` : q;
-    const n = await loc
-      .first()
-      .and(compileQuery(root as Page, vq, (r, dd) => candidates(r, dd, ctx.mode)))
-      .count()
-      .catch(() => 0);
-    if (n > 0) {
-      hit = x;
-      break;
-    }
-  }
   const name = hit ? variantName(hit.v, hit.i) : '(none)';
-  const way = hit?.v.verbs?.[a.verb]?.trim();
-  if (!way || /^(usual|do the usual)$/i.test(way)) {
+  const usual = (w?: string) => !w || /^(usual|do the usual)$/i.test(w.trim());
+  // A variant's "usual" hands back to the click in force: the type's, else the profile's, else the
+  // built-in one.
+  const own = hit?.v.verbs?.[a.verb]?.trim();
+  const way = !usual(own)
+    ? own
+    : !usual(typeWay)
+      ? typeWay!.trim()
+      : !usual(general)
+        ? general!.trim()
+        : undefined;
+  const from = !usual(own) ? `variant ${name}` : !usual(typeWay) ? `the ${t.category} type` : 'the profile';
+  if (!way) {
     if (hit)
       recordEvent({
         type: 'log',
@@ -4426,17 +4484,22 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
   recordEvent({
     type: 'log',
     level: 'info',
-    msg: `depending on: ${t.category} matched ${name}; ${a.verb} runs "${way}"`,
+    msg: `depending on: ${t.category ?? 'the element'}${hit ? ` matched ${name}` : ''}; ${a.verb} runs "${way}" (from ${from})`,
   });
   ctx.prev = loc.first();
   ownWay.add(a);
-  const run = /^run\s+(\S+)$/i.exec(way);
-  if (run) return { done: true, value: await runKeyed(run[1], ctx) };
-  // The value the step typed or chose is {{value}} in the sentence.
-  const v = a.value !== undefined ? String(resolve(a.value)) : '';
-  const sentence = way.replace(/\{\{\s*value\s*\}\}/g, v);
-  const plan = parseSentenceWithIt(sentence);
-  return { done: true, value: await step(sentence, () => runActions(plan.actions, ctx), { box: true }) };
+  verbDepth++;
+  try {
+    const run = /^run\s+(\S+)$/i.exec(way);
+    if (run) return { done: true, value: await runKeyed(run[1], ctx) };
+    // The value the step typed or chose is {{value}} in the sentence.
+    const v = a.value !== undefined ? String(resolve(a.value)) : '';
+    const sentence = way.replace(/\{\{\s*value\s*\}\}/g, v);
+    const plan = parseSentenceWithIt(sentence);
+    return { done: true, value: await step(sentence, () => runActions(plan.actions, ctx), { box: true }) };
+  } finally {
+    verbDepth--;
+  }
 }
 
 async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
@@ -5565,7 +5628,9 @@ export async function pb(
   await loadActorFiles(process.cwd());
   await loadUsersFromData(process.cwd());
   await loadSelectorFiles(process.cwd());
-  // The profile in force (G116) before the sentence is read: its types are names the grammar knows.
+  // The profile in force (G116) before the sentence is read: its types are names the grammar knows;
+  // its own blocks folder (functions, steps) loads once (G142).
+  await loadProfileBlocks(currentSettings().profile);
   ensureProfile(currentSettings().profile);
   // Apps as folders (2026-12-04): an app the sentence names is loaded, its values worked out.
   for (const n of appsNamedIn(sentence)) await prepareApp(n, info());

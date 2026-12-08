@@ -21,6 +21,7 @@ export {
   type KeysBySystem,
   keysFor,
   resolveKeys,
+  setProfileShortcuts,
   type Shortcut,
   shortcut,
   shortcutList,

@@ -99,7 +99,7 @@ function pruneOldRecords(info: TestInfo): void {
     });
     if (r?.rules.from === 'master (deprecated)')
       process.emitWarning(
-        'keepRunsDays and keepRunsSize on the master block are deprecated: put the clean-up rules on the utilities block, pb_settings/utilities.yaml (cleanUp: { days, size, on })',
+        'keepRunsDays and keepRunsSize on the master block are deprecated: put the clean-up rules on the utilities block, pb_settings/utilities.ts (utilities({ cleanUp: { days, size, on } }))',
         { code: 'PLAYBLOCKS_DEPRECATED' },
       );
   } catch (e) {

@@ -3,6 +3,9 @@
 export {
   activeVariants,
   builtinCategory,
+  projectCategory,
+  setProfileRemoved,
+  typeSources,
   type Category,
   catalogVersion,
   categoryList,
@@ -39,7 +42,14 @@ export {
   unregisterCategory,
 } from './categories.ts';
 export { CATALOG, CATALOG_CHANGES } from './catalog.ts';
-export { ICON_MEANINGS, ICON_PREFIXES, type IconMeaning, meaningsOfName } from './icons.ts';
+export {
+  ICON_MEANINGS,
+  ICON_PREFIXES,
+  type IconMeaning,
+  iconNamesOf,
+  meaningsOfName,
+  setProfileIconNames,
+} from './icons.ts';
 export { ops } from './ops.ts';
 export {
   clashMessage,

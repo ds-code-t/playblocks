@@ -18,7 +18,13 @@
 // engine, an isolated world) and also runs on a snapshot, with the environment supplying boxes,
 // visibility and roles. No closures over module scope; everything it needs is inside it or in env.
 
-import { type Category, type Description, ICON_MEANINGS, namePattern } from '../describe/index.ts';
+import {
+  type Category,
+  type Description,
+  ICON_MEANINGS,
+  iconNamesOf,
+  namePattern,
+} from '../describe/index.ts';
 import { ICON_REFS } from './iconrefs.ts';
 import { INPUT_ROLES, TAG_ROLES } from './roles.ts';
 
@@ -54,7 +60,7 @@ export interface WordsQuery {
   every?: boolean;
   /** The type's query as the page engine's tree, when a query defines the type (opaque here). */
   typeTree?: unknown;
-  /** More attributes that hold names (a platform pack's, such as data-automation-id). */
+  /** More attributes that hold names (a built-in profile's, such as data-automation-id). */
   attrs?: string[];
 }
 
@@ -1079,7 +1085,7 @@ export interface WordsOptions {
   pictures?: boolean;
   /** The type's query as the page engine's tree (query-defined types). */
   typeTree?: unknown;
-  /** More attributes holding names (platform packs). */
+  /** More attributes holding names (built-in profiles). */
   attrs?: string[];
 }
 
@@ -1125,7 +1131,7 @@ export function wordsQueryFor(d: Description, cat: Category, o: WordsOptions): W
       ? {
           look: {
             glyphs: look.glyphs,
-            names: look.names,
+            names: iconNamesOf(cat.look),
             ...(o.pictures !== false && ICON_REFS[cat.look] ? { refs: ICON_REFS[cat.look] } : {}),
             ...(cat.fingerprints ? { fingerprints: cat.fingerprints } : {}),
           },

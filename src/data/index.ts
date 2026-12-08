@@ -132,3 +132,15 @@ export {
   type TextFormat,
   xmlValue,
 } from './patchtext.ts';
+// Settings blocks saved as TypeScript block files (G155): profile, utilities, catalog map, master.
+export {
+  blockCall,
+  catalogMap,
+  literal,
+  profile,
+  readBlockFile,
+  type SettingsBlock,
+  sourceOf,
+  utilities,
+  writeBlockFile,
+} from './blockfile.ts';

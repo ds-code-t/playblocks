@@ -329,13 +329,19 @@ export const pinOp = defineOp({
 export const cleanOp = defineOp({
   name: 'records.clean',
   summary:
-    "Clean up old local run records now, by the utilities block's rules (pb_settings/utilities.yaml, cleanUp: { days, size, on }); for a scheduled CI job. Pinned runs and the newest launch are kept",
+    "Clean up old local run records now, by the utilities block's rules (pb_settings/utilities.ts, utilities({ cleanUp: { days, size, on } }); an old utilities.yaml is migrated); for a scheduled CI job. Pinned runs and the newest launch are kept",
   tags: WRITE,
   params: {},
   async run(_i: Record<string, never>, ctx) {
-    const { cleanUp } = await import('../records/index.ts');
+    const { cleanUp, migrateUtilities } = await import('../records/index.ts');
+    const migrated = migrateUtilities(ctx.cwd);
     const r = cleanUp(ctx.cwd, resultsDir(ctx.cwd), 'command')!;
-    return { removed: r.removed, rules: r.rules.cleanUp, from: r.rules.from };
+    return {
+      removed: r.removed,
+      rules: r.rules.cleanUp,
+      from: r.rules.from,
+      ...(migrated ? { migrated: [migrated] } : {}),
+    };
   },
 });
 

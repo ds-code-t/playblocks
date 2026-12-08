@@ -91,9 +91,9 @@ for (const which of ['chromium', 'firefox'] as const) {
       await locate(page, parseDescription('the "Amount" Field in the Row containing "Bob"'))
     ).first();
     assert.equal(await field.textContent(), '7.50');
-    // A type that looks here only does not reach into a frame (Dan, 2026-12-03, locked); the step
-    // names the frame it means.
-    await assert.rejects(runSentence(page, 'click the "Coupon" Textbox', { timeout: 500 }));
+    // With no Main Area defined a step looks everywhere, frames included (batch 10, G129, replacing
+    // the 2026-12-03 rule that only Loading, dialogs, modals and pop-ups looked into frames).
+    await runSentence(page, 'click the "Coupon" Textbox', { timeout: 1500 });
     // A virtual grid: what is not drawn is not there.
     await assert.rejects(runSentence(page, 'click the "Item 5000" Cell', { timeout: 800 }));
   });
