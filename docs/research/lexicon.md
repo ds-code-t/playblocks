@@ -79,7 +79,7 @@ Each word has one fixed **kind**, and takes a **role** from where it sits (held,
 
 ### Quote styles and comparison modifiers (held, Dan, 11:37 to 11:40)
 
-- **Quote styles carry no meaning:** single, double or backtick quotes all make a string. Replaces CS 64 (double quotes keep case, with the case hint).
+- **Quote styles (changed, Dan, 13:55 to 14:01):** only **double quotes** make a string value, and case or normalising never depends on the quote (replaces CS 64). **Single quotes** are freed to wrap a slot, an entity of a kind named or unknown (see template references); backticks and tildes stay free for later syntax. A value type still follows a string to say how to read it: `"5" number` is a number.
 - **How a comparison is done is said with a modifier**, a word chosen beside the comparison word (`equals`, `containing`…), never a quote style. Modifiers are definitions like everything else: each is a small flow that returns true or false; once defined it shows up in the dropdown (it is chosen, not typed); profiles define their own and override the defaults (Unicode normalising, conversions, anything a flow can do).
 - **PlayBlocks' global default, when no modifier is given,** inherited and overridable like every setting: whitespace normalised (leading and trailing spaces trimmed, any non-regular white space turned into a plain space, runs of spaces collapsed to one), and **case-sensitive**.
 - **PlayBlocks ships a case modifier** (ignoring case), since case is an important distinction for many things.
@@ -99,9 +99,10 @@ Each word has one fixed **kind**, and takes a **role** from where it sits (held,
 - Later, in the Workbench (Dan, 11:49): connecting a block where `it` would be ambiguous switches it to `them`, and hovering `it` or `them` shows what it stands for.
 ### Template references (held, Dan, 12:40 to 13:37)
 
-- **Three forms:**
+- **Four forms** (three at 13:37, the fourth split out at 14:01):
   - **Bare `{{x}}`:** a wildcard, spliced in as text; the step is read only after filling, so it can stand for anything, even two words (`is not`) or a verb. Filled with nothing, it vanishes (an optional `not` drops out).
-  - **Quoted `'{{x}}'`:** a value slot (quotes make a string, in any quote style). Filled with nothing, it is the empty string, a real value: `the Textbox equals '{{x}}'` checks for an empty box, and the run log says x resolved to empty.
+  - **Double-quoted `"{{x}}"`:** a string value. Filled with nothing, it is the empty string, a real value: `the Textbox equals "{{x}}"` checks for an empty box, and the run log says x resolved to empty. A value type may follow (`"{{x}}" number`).
+  - **Single-quoted `'{{x}}'`:** an entity slot of unknown kind (changed 14:01): filled with nothing, it stays a visible placeholder.
   - **Declared `'Category: {{x}}'`:** a slot of a named category (`Value`, `Element Type`, `Coupling`, a value type such as `number`, any category below), checked against what fills it. Filled with nothing, it stays a visible placeholder, so PlayBlocks knows what belonged there. In the blocks it shows as that category's placeholder pill, with the + menus and modifiers that category defines.
 - **A variable that does not exist at all is unresolved**, apart from empty: the warning and flag of batch 14 (G158). Marking the place is what tells "empty on purpose" from "missing".
 - **The run log shows the sentence before and after filling**, with the order things were resolved in, nested templates included.
@@ -164,7 +165,7 @@ Every decision from this talk and the morning before it that changes existing be
 | --- | --- | --- |
 | 1 | No variant syntax; names only names; definitions nest and inherit (locked, batch 15, G161) | G138's `lowercase_Type` form (built); the Workbench's variant dropdown, now the types that build on a chosen one |
 | 2 | Inheritance shown in place, greyed; a "create a variant" action; plurals; Element the top type | The Workbench's type blocks and effective view; plural type names in the parser |
-| 3 | Quote styles carry no meaning; comparison modifiers as definable flows in a dropdown; default whitespace-normalised and case-sensitive; an ignoring-case modifier shipped | CS 64's quote-style case rule (built in the step grammar); the default text comparison |
+| 3 | Only double quotes make a string, single quotes wrap a slot; comparison modifiers as definable flows in a dropdown; default whitespace-normalised and case-sensitive; an ignoring-case modifier shipped | CS 64's quote-style case rule (built in the step grammar); the default text comparison |
 | 4 | `is` for states and types, `equals` for exact values | B10-11's `<el> is "x"` (built) becomes `equals "x"` |
 | 5 | Plain unquoted numbers are number values; value types `number`, `integer`, `float`, `count`, `color`, `date`, `duration`, `regex`, `text`, `content`, `name`, `attribute`, and a project's own; a count takes the word `count` | The parser's value reading; the value-type list |
 | 6 | `matching` reads a regex; with a regex, `equals` whole, `containing` anywhere, `starting with` and `ending with` anchored | The comparison words' handling of patterns |
