@@ -3,7 +3,7 @@
 status: active
 purpose: Group the open items by functionality into review-lock-build batches
 started: 2026-12-07T04:27:41Z
-last seen: 2026-12-08T16:32:56Z
+last seen: 2026-12-08T16:35:35Z
 inbox mark: 2026-12-07T05:49:30Z
 
 ## Log
@@ -27,3 +27,4 @@ inbox mark: 2026-12-07T05:49:30Z
 - 2026-12-08T00:01:30Z build-batches-10-11 builder stopped at 17:00 after G136-140, G147, G151; restarting
 - 2026-12-08T00:54:55Z claimed sandbox-grammar
 - 2026-12-08T16:32:56Z released build-batches-10-11: stopped by Dan 2026-12-07 evening; built G129, G136-G140, G142, G143, G145-G147, G151, G155, G156; not built G130-G135, G141, G144, G148-G150, G153, G154, G157 (listed in the report); reclaim when Dan asks
+- 2026-12-08T16:35:35Z claimed build-batches-10-14
