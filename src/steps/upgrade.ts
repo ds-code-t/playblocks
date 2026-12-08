@@ -111,11 +111,11 @@ export function testFiles(cwd: string): string[] {
   return out;
 }
 
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const reEscape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Whether a test's text names a type: `Button`, `Buttons`, `searchable_Dropdown`, any case of each word. */
 function namesType(text: string, type: string): boolean {
-  const words = type.trim().split(/\s+/).map(escape).join('\\s+');
+  const words = type.trim().split(/\s+/).map(reEscape).join('\\s+');
   return new RegExp(`(^|[^\\w])(\\w+_)?${words}(e?s)?(?![\\w])`, 'i').test(text);
 }
 
@@ -132,7 +132,7 @@ export function testsUsing(cwd: string, changes: DefinitionChange[]): { file: st
           for (const c of changes)
             if (
               c.builtIn &&
-              new RegExp(`(builtin|pack|builtIn)['"]?\\s*:?\\s*['"]?${escape(c.builtIn)}\\b`, 'i').test(
+              new RegExp(`(builtin|pack|builtIn)['"]?\\s*:?\\s*['"]?${reEscape(c.builtIn)}\\b`, 'i').test(
                 readFileSync(p, 'utf8'),
               )
             )
@@ -149,7 +149,7 @@ export function testsUsing(cwd: string, changes: DefinitionChange[]): { file: st
       else if (c.builtIn && !c.type && namesType(text, c.builtIn)) uses.add(`built-in profile ${c.builtIn}`);
     }
     for (const p of profilesWith)
-      if (new RegExp(`profile['"]?\\s*:\\s*['"]${escape(p)}`, 'i').test(text)) uses.add(`profile ${p}`);
+      if (new RegExp(`profile['"]?\\s*:\\s*['"]${reEscape(p)}`, 'i').test(text)) uses.add(`profile ${p}`);
     if (uses.size) out.push({ file: relative(cwd, f).replaceAll('\\', '/'), uses: [...uses] });
   }
   return out;
