@@ -82,6 +82,8 @@ Checked against earlier locks and the Casita retests (2026-12-07 16:20):
 
 ## Closed
 
+- Resolution and tagged literals (talked through 2026-12-08 14:32 to 15:01, locked 15:01; `docs/design.md`, "batch 16"; gaps G162 to G165): lazy resolution with the same layers, everything resolves by default with cycles a hard error, tagged literals `[~raw: …~]` and `[~mask: …~]`, raw and mask as value types with `resolve` and `unmask`. Caching (clash 3) still open.
+
 - Element type names and nested definitions (held 2026-12-08 11:06 to 11:12, locked 11:13; `docs/design.md`, "batch 15"; gap G161): no variant syntax, names a naming convention, spaces and underscores normalised, the longest name wins.
 
 - Group 0 holds: the unfilled-template warning and flag, identity through ancestors' keys, B5-1 (replaced), B5-2, B5-3, B5-7 with its tag (held 2026-12-07 17:08 to 17:18, locked 2026-12-08 09:34; `docs/design.md`, "batch 14"; gaps G157 to G160). Batch B closed by G155, B5-6 by G156.

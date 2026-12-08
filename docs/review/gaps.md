@@ -187,3 +187,10 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 - G161 (to build): no variant syntax: type names are only names (capitalised; spaces collapsed, an underscore counts as a space, a dash part of the name; the longest known name wins), definitions nest and declare what they build on, inheriting what they leave undefined; the Workbench lists the types that build on a chosen one. Replaces G138's `lowercase_Type` form, which stays readable until the build moves projects over.
 
+## From the lexicon talk on resolution (locked, Dan, 2026-12-08 15:01; design.md, "batch 16")
+
+- G162 (to build): lazy resolution: a reference is looked up only when the piece using it runs (skipped branches never), keeping the layer order; replaces resolving every template before a step starts.
+- G163 (to build): everything resolves by default, run-time values included, chains followed; a cycle is a hard error naming it, with a depth limit as backstop; replaces the data model's "values are not resolved again".
+- G164 (to build): tagged literals `[~tag: …~]` anywhere in a string, fence-length closing, the wrapper stored and kept until an action uses the value, logs and Workbench pills per tag, `mask` stored under a unique key.
+- G165 (to build): `raw` and `mask` as value types and save targets (`save … as mask`), the reverse blocks `resolve` and `unmask`, an unmask note in the run log.
+
