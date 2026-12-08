@@ -17,6 +17,16 @@ export {
   shortHash,
   stepId,
 } from './events.ts';
+export {
+  clearLooseFlags,
+  type Flag,
+  flagStep,
+  flagsNow,
+  tagTest,
+  type UnresolvedMode,
+  unfilledDetail,
+  unresolvedMode,
+} from './flags.ts';
 export { type GitInfo, git, gitInfo } from './git.ts';
 export type { EntityRecord, EntityUse, ErrorRecord, LaunchRecord, RunRecord, StepRecord } from './model.ts';
 export {

@@ -296,13 +296,25 @@
     draw(
       html`<h2>${r.title_path || r.title}</h2>
       <p>${status(r.status)} ${time(r.ms)} · ${r.file}:${r.line} · retry ${r.retry}</p>
+      ${(() => {
+        // Conditions the test ran under (G160: a pinned built-in profile of another version).
+        const cond = q("SELECT tag FROM tags WHERE run = ? AND tag LIKE '@profile-version:%'", [r.id]);
+        return cond.length
+          ? html`<p class="conditions">${cond.map((c) => html`<span class="chip warn" title="ran under a pinned built-in profile of another version">${c.tag}</span> `)}</p>`
+          : nothing;
+      })()}
       <section data-group="features"><h3>Features</h3>
         <ul id="d-steps">${shownSteps.map(stepLine)}${show('steps') && !steps.length ? html`<li class="muted">no steps</li>` : nothing}</ul>
         ${
           show('errors')
             ? errors.map(
+                // The project's possible causes (G135) in their own colour, marked as the project's.
                 (e) => html`<pre>[${e.scope}] ${e.loc || ''}
-${e.msg}</pre>`,
+${String(e.msg)
+  .split('\n')
+  .map((l) =>
+    /^Possible cause \(project/.test(l) ? html`<span class="cause-project">${l}</span>\n` : `${l}\n`,
+  )}</pre>`,
               )
             : nothing
         }

@@ -315,3 +315,47 @@ test('the effective view of a profile: inherited with their source; copy, delete
   ensureProfile('Pega', cwd);
   assert.ok(getCategory('Checkbox'));
 });
+
+test('G160: a pinned built-in profile of another version tags the test once and is a possible cause; G135: a profile block holds project causes', async (t) => {
+  const { clearLooseFlags, flagsNow } = await import('../records/index.ts');
+  const { possibleCauses } = await import('./causes.ts');
+  const { profileSections, profileVersionNotes, effectiveProfile } = await import('./profiles.ts');
+  const cwd = tempDir(t, 'pb-profiles-g160-');
+  t.after(() => {
+    ensureProfile('', cwd);
+    resetCatalog();
+    clearLooseFlags();
+  });
+  clearLooseFlags();
+  mkdirSync(join(cwd, 'profiles/Claims'), { recursive: true });
+  writeBlockFile(join(cwd, 'profiles/Claims/profile.ts'), 'profile', {
+    includes: [{ pack: 'pega', version: '0.0.1' }],
+    causes: [
+      { when: '/token/i', cause: 'the VPN may be off' },
+      { replaces: 'covered', cause: 'the cookie banner may still be open' },
+    ],
+  });
+  ensureProfile('Claims', cwd);
+  ensureProfile('Claims', cwd);
+  assert.equal(profileVersionNotes().length, 1);
+  const tags = flagsNow().filter((f) => f.condition === 'profile-version');
+  assert.equal(tags.length, 1);
+  assert.match(tags[0].detail, /pins the built-in profile "pega" to 0\.0\.1; PlayBlocks .* is installed$/);
+  const lines = possibleCauses(
+    { message: 'missing token; element is covered' },
+    flagsNow(),
+    profileSections().causes,
+  );
+  assert.deepEqual(
+    lines.map((l) => [l.project, l.cause]),
+    [
+      [true, 'the VPN may be off'],
+      [true, 'the cookie banner may still be open'],
+      [false, tags[0].detail],
+    ],
+  );
+  // The effective view lists PlayBlocks' entries as references below the project's.
+  const view = effectiveProfile(cwd, 'Claims').entries.filter((e) => e.section === 'causes');
+  assert.equal(view[0].own, true);
+  assert.ok(view.some((e) => e.from === 'PlayBlocks' && e.key === 'covered' && e.replacedBy));
+});

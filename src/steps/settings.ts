@@ -78,8 +78,12 @@ export interface Settings {
    * fails), fallback (that step runs in full mode, with a warning), or full (full mode throughout).
    */
   humanMode: 'strict' | 'fallback' | 'full';
-  /** Templates still unfilled where a value leaves PlayBlocks: an error (default) or sent as written. */
-  unresolved: 'error' | 'allow';
+  /**
+   * Templates still unfilled where a value is used (batch 14, G158): warn (default: a warning and a
+   * flag on the step, named by a later failure), error (the step fails), or off (sent as written;
+   * `allow` is read as off).
+   */
+  unresolved: 'error' | 'warn' | 'off' | 'allow';
   /**
    * Deprecated (batch 7, D5 10): clean-up rules live on the utilities block
    * (pb_settings/utilities.ts, utilities({ cleanUp: { days, size, on } })). Still read, with a note, where a
@@ -423,7 +427,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   maskShortValues: false,
   triggers: DEFAULT_TRIGGERS,
   humanMode: 'strict',
-  unresolved: 'error',
+  unresolved: 'warn',
   publish: 'off',
   localDashboard: false,
   failureDiagnosis: 'on',
@@ -481,7 +485,7 @@ export const SETTINGS_HELP: Record<string, string> = {
   audit:
     'The audit toggle (Workbench runs only): on runs a Lighthouse audit from the start of this block to its end, covering everything nested; off here switches an inherited one off for this block. Or { categories, snapshot }: which categories (performance, accessibility, best-practices, seo; all by default) and whether to audit the page as it stands at the end (on by default; accessibility and SEO come only from that). Never readable by steps.',
   unresolved:
-    'Templates still unfilled when a value is used (typed, selected, navigated to, sent in a service call or a health check, any action): error (default; the step fails at once and names them, so the failure is the earliest one) or allow (sent as written). Saving a value keeps its templates; they are filled when read. Only a real template counts: {{ and }} with no whitespace just inside either brace and no line break inside ({{ price }} is plain text).',
+    'Templates still unfilled when a value is used (typed, selected, navigated to, sent in a service call or a health check, any action): warn (default; the step goes on, the run log has a warning, the step is flagged, and a later failure names it as a possible cause), error (the step fails at once and names them) or off (sent as written, no flag; a block that means to send a reference as written sets it for itself; allow is read as off). Saving a value keeps its templates; they are filled when read. Only a real template counts: a whole {{...}} on one line with no whitespace just inside either brace ({{ price }} and an unclosed {{ are plain text).',
   keepRunsDays:
     'Deprecated: clean-up rules are on the utilities block, pb_settings/utilities.ts (utilities({ cleanUp: { days, size, on } })). Read only where there is no utilities block.',
   keepRunsSize:

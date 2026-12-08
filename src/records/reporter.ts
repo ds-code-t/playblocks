@@ -491,7 +491,17 @@ export default class PlayBlocksReporter implements Reporter {
       trace,
       parent,
       rerunOf: this.#launch.rerunOf,
-      tags: test.tags,
+      // Conditions the test ran under are tags too (batch 14, G160: a pinned built-in profile of
+      // another version), so the dashboard and agents see the state the test ran in.
+      tags: [
+        ...new Set([
+          ...test.tags,
+          ...events.filter((e) => e.type === 'tag' && typeof e.tag === 'string').map((e) => String(e.tag)),
+        ]),
+      ],
+      flags: events
+        .filter((e) => e.type === 'flag' || e.type === 'tag')
+        .map((e) => ({ condition: String(e.condition), detail: String(e.detail), step: e.step })),
       launchName: this.#launch.name,
       machine: {
         name: process.env.PLAYBLOCKS_MACHINE ?? hostname(),

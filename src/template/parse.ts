@@ -23,14 +23,10 @@ export function scan(src: string): Part[] {
     if (src.startsWith('{{', i) && !/\s/.test(src[i + 2] ?? ' ')) {
       const end = findClose(src, i + 2);
       if (end < 0) {
-        // A line break before any close: two braces in a document, not a template.
-        if (/[\r\n]/.test(src.slice(i + 2))) {
-          text += src[i++];
-          continue;
-        }
-        throw new PbError('E_TEMPLATE', `unclosed "{{" in "${src}"`, {
-          possibleCause: 'the "{{" has no "}}" after it (a literal "{{" is written \\{{)',
-        });
+        // No close at all, on one line or over several: plain text, never an error (batch 9's
+        // B9-1, confirmed by batch 14, G157). Only a whole reference on one line is a template.
+        text += src[i++];
+        continue;
       }
       const inner = src.slice(i + 2, end);
       // Whitespace just inside the closing braces, or a line break inside: plain text.

@@ -74,7 +74,14 @@ import {
   type Signature,
 } from '../describe/index.ts';
 import { networkRootCause } from '../config/index.ts';
-import { recordEvent } from '../records/index.ts';
+import {
+  currentStepPath,
+  flagStep,
+  flagsNow,
+  recordEvent,
+  unfilledDetail,
+  unresolvedMode,
+} from '../records/index.ts';
 import {
   isSnapshotFile,
   MARKER_CSS,
@@ -113,6 +120,7 @@ import {
   maskText,
   takeHoles,
 } from '../template/index.ts';
+import { causeLine, possibleCauses } from './causes.ts';
 import { compileQuery, hasPicture, locatePicture, pageTreeOf, registerEngine } from './pagequery.ts';
 import { categoryOf, keep, matchedVariant, stateTree } from './predicate.ts';
 import { ensurePacks, packAttrs, packPrefixes } from './packs.ts';
@@ -1580,21 +1588,36 @@ const text = (v?: string) => {
 
 /**
  * A value that leaves PlayBlocks (typed, selected, navigated to): templates still unfilled in it
- * are an error naming them, unless the block's `unresolved` setting is `allow` (2026-12-05, locked).
- * Only templates from the step's own parse count, never braces that came inside a value.
+ * are a warning and a flag on the step by default, and a later failure names the step (batch 14,
+ * G158, replacing G128's fail-at-use default); the block's `unresolved` setting makes them an error
+ * (`error`) or sends them as written with no flag (`off`). Only templates from the step's own parse
+ * count, never braces that came inside a value.
  */
-const textOut = (v?: string) => {
-  const out = text(v);
-  const unfilled = [...new Set(takeHoles())];
-  if (unfilled.length && currentSettings().unresolved !== 'allow')
+const textOut = (v?: string, how = 'used') => {
+  const mode = unresolvedMode(currentSettings().unresolved);
+  let out: string;
+  const holes: string[] = [];
+  try {
+    out = text(v);
+  } catch (e) {
+    // A value that is one reference finding nothing: under warn and off it is used as written.
+    if (mode === 'error' || !(e instanceof PbError) || e.code !== 'E_TEMPLATE') throw e;
+    out = (v ?? '').replace(/\[\[([\s\S]*?)\]\]/g, '$1').trim();
+    takeHoles();
+    holes.push(out);
+  }
+  const unfilled = [...new Set([...holes, ...takeHoles()])];
+  if (!unfilled.length) return out;
+  if (mode === 'error')
     throw new PbError(
       'E_TEMPLATE',
       `${unfilled.join(', ')} ${unfilled.length > 1 ? 'are' : 'is'} not filled`,
       {
         possibleCause:
-          'nothing saved these values before this step, they have no default ({{$default(x, "...")}}), and the block does not set unresolved: allow',
+          'nothing may have saved these values before this step, and they have no default ({{$default(x, "...")}}); a block that means to send them as written sets unresolved: off',
       },
     );
+  if (mode === 'warn') flagStep('unfilled', unfilledDetail(how, unfilled, currentStepPath() || undefined));
   return out;
 };
 
@@ -3393,8 +3416,28 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
       // A PlayBlocks error's possible cause is its second line, in the message itself, so the run
       // record, record.json, error-context.md and the runner's report carry it (CS 60, batch 7).
       const cause = (e as { possibleCause?: unknown }).possibleCause;
-      if (e instanceof Error && typeof cause === 'string' && cause && !e.message.includes(cause))
-        addToError(e, `Possible cause: ${cause}`);
+      const own = typeof cause === 'string' && cause ? cause : undefined;
+      // The possible-cause registry (G135): the project's lines first (marked as the project's),
+      // the error's own cause, then PlayBlocks' entries, including a step flagged earlier in this
+      // test (G158) and the conditions it ran under (G160). Each line goes in right under the
+      // first, so they are added last to first.
+      const lines =
+        e instanceof Error
+          ? possibleCauses(
+              {
+                message: e.message,
+                code: e instanceof PbError ? e.code : undefined,
+                ...(own ? { own } : {}),
+              },
+              flagsNow(),
+              profileSections().causes,
+            )
+          : [];
+      if (e instanceof Error) {
+        for (const l of lines.filter((x) => !x.project).reverse()) addToError(e, causeLine(l));
+        if (own && !e.message.includes(own)) addToError(e, `Possible cause: ${own}`);
+        for (const l of lines.filter((x) => x.project).reverse()) addToError(e, causeLine(l));
+      }
       // It opened something by itself first and still failed: the failure says it tried.
       if (e instanceof Error && openedNow.length)
         addToError(
@@ -4654,7 +4697,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
     }
     case 'navigate': {
       if (!a.place) {
-        await page.goto(textOut(a.value));
+        await page.goto(textOut(a.value, 'navigated to'));
         return;
       }
       const p = placeOf(a.place, text(a.value), ctx);
@@ -5030,8 +5073,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       }
       break;
     case 'type':
-      if (human) await page.keyboard.type(textOut(a.value));
-      else await page.keyboard.insertText(textOut(a.value));
+      if (human) await page.keyboard.type(textOut(a.value, 'typed'));
+      else await page.keyboard.insertText(textOut(a.value, 'typed'));
       return;
     case 'assert':
       if (a.check === 'verify') {
@@ -5270,9 +5313,9 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         if (human) {
           await l.click({ timeout });
           await l.press('End');
-          return l.pressSequentially(textOut(a.value), { timeout });
+          return l.pressSequentially(textOut(a.value, 'typed'), { timeout });
         }
-        return l.fill((await l.inputValue({ timeout })) + textOut(a.value), { timeout });
+        return l.fill((await l.inputValue({ timeout })) + textOut(a.value, 'typed'), { timeout });
       case 'paste':
         // A person's paste: the whole text arrives at once where the caret is.
         await l.click({ timeout });
@@ -5282,9 +5325,9 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         if (human) {
           await l.click({ timeout });
           await l.press('ControlOrMeta+a');
-          return l.pressSequentially(textOut(a.value), { timeout });
+          return l.pressSequentially(textOut(a.value, 'typed'), { timeout });
         }
-        return l.fill(textOut(a.value), { timeout });
+        return l.fill(textOut(a.value, 'typed'), { timeout });
       case 'clear':
         if (human) {
           await l.click({ timeout });
@@ -5293,7 +5336,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         }
         return l.fill('', { timeout });
       case 'select': {
-        const opts = (a.values ?? [a.value ?? '']).map((x) => textOut(x));
+        const opts = (a.values ?? [a.value ?? '']).map((x) => textOut(x, 'selected'));
         const native = await l.evaluate((e) => e.tagName === 'SELECT').catch(() => false);
         if (native)
           return l.selectOption(

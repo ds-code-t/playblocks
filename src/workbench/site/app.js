@@ -1471,8 +1471,8 @@
     ['maskShortValues', 'Also mask values under 3 characters in free text', 'boolean', 'Masking and values'],
     [
       'unresolved',
-      'Templates still unfilled where a value leaves PlayBlocks',
-      ['error', 'allow'],
+      'Templates still unfilled where a value is used (warn flags the step)',
+      ['warn', 'error', 'off'],
       'Masking and values',
     ],
     // The publish block (Dan, voice, 2026-12-05 10:27): when this block finishes, its results are

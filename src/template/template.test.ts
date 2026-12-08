@@ -70,7 +70,10 @@ test("nothing found is null (the pill's default); $required makes it fail", () =
 test('escapes', () => {
   assert.equal(r('\\{{customer.name}}'), '{{customer.name}}');
   assert.deepEqual(scan('a\\{{b'), [{ kind: 'text', text: 'a{{b' }]);
-  assert.throws(() => r('{{customer.name'), /unclosed/);
+  // An unclosed {{ on one line is plain text, not an error (B9-1, batch 14, G157).
+  assert.equal(r('{{customer.name'), '{{customer.name');
+  assert.equal(r('a {{b and {{customer.name}}'), 'a {{b and Ava');
+  assert.deepEqual(scan('{{x'), [{ kind: 'text', text: '{{x' }]);
 });
 
 test('JSON and XML bodies', () => {

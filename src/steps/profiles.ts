@@ -15,6 +15,7 @@
 // clash between includes fails the step with a message naming both definitions; the Workbench shows
 // it red on the profile's settings block. A copy (`profile.include --copy`) writes the included
 // folder's types into the profile, each stamped with where it came from (principle 20).
+import { BUILTIN_CAUSES } from './causes.ts';
 import {
   existsSync,
   mkdirSync,
@@ -57,7 +58,7 @@ import {
 import { BUILT_IN_PROGRAMS } from './apps.ts';
 import { setProfileServices } from '../calls/index.ts';
 import { loadBlocksIn } from './blocks.ts';
-import { recordEvent } from '../records/index.ts';
+import { recordEvent, tagTest } from '../records/index.ts';
 import { readBlockFile, writeBlockFile } from '../data/index.ts';
 import { resolve } from '../template/index.ts';
 import { currentSettings } from './settings.ts';
@@ -203,6 +204,32 @@ export function showProfile(cwd: string, name: string): ResolvedProfile {
 }
 
 let inForce: { sig: string; name: string } | undefined;
+/** The profile in force's pinned built-in profiles made against another version (G160). */
+let versionNotes: string[] = [];
+const PIN_NOTE = /pins the built-in profile "([^"]+)" to (\S+);/;
+
+/**
+ * Batch 14, G160 (B5-7 with an addition): a pinned built-in profile of another version is a
+ * warning, never a failure, and every test that runs under it is tagged with the mismatch (its
+ * record's tags, the dashboard, what agents read); a later failure lists it as a possible cause.
+ * Once per test, however many steps put the profile in force.
+ */
+function tagMismatches(): void {
+  for (const n of versionNotes) {
+    const m = PIN_NOTE.exec(n);
+    if (!m) continue;
+    tagTest(
+      'profile-version',
+      n.replace(/ \(the upgrade check lists what changed\)$/, ''),
+      `@profile-version:${m[1]}@${m[2]}`,
+    );
+  }
+}
+
+/** The mismatches of the profile in force (G160), as their notes. */
+export function profileVersionNotes(): string[] {
+  return [...versionNotes];
+}
 /** Types the project's default profile registered (so a change can take them back). */
 let fromDefault: string[] = [];
 
@@ -223,8 +250,11 @@ export interface ProfileSections {
   programs: Record<string, Record<string, string>>;
   /** Icon name maps: { close: [dismiss-x] }. */
   icons: Record<string, string[]>;
-  /** Possible causes (batch 10, G135): { when, cause } entries. */
-  causes: { when: string; cause: string; from?: string }[];
+  /**
+   * Possible causes (batch 10, G135): { when, cause } entries, the project's own; `replaces` names a
+   * built-in entry it overrides (cause `off` drops that one).
+   */
+  causes: { when: string; cause: string; from?: string; replaces?: string }[];
   /** Secret-field definitions (G120's blocks), added to the secretFields setting's list. */
   secretFields: SecretFieldDef[];
   /** Health checks: services by name, as in data/services.yaml (the project's file wins by name). */
@@ -278,9 +308,19 @@ function readSections(cwd: string, name: string, into: ProfileSections): void {
   if (causes !== undefined) {
     if (!Array.isArray(causes))
       throw new PbError('E_INPUT', `profiles/${name}/${PROFILE_FILE}: causes is a list of { when, cause }`);
-    for (const c of causes as { when?: unknown; cause?: unknown }[])
-      if (typeof c?.when === 'string' && typeof c?.cause === 'string')
-        into.causes.push({ when: c.when, cause: c.cause, from: `profile ${name}` });
+    for (const c of causes as { when?: unknown; cause?: unknown; replaces?: unknown }[]) {
+      if (typeof c?.cause !== 'string') continue;
+      const replaces = typeof c.replaces === 'string' ? c.replaces : undefined;
+      // A replacing entry may leave `when` out: it keeps the built-in entry's trigger.
+      const when = typeof c.when === 'string' ? c.when : BUILTIN_CAUSES.find((b) => b.id === replaces)?.when;
+      if (when)
+        into.causes.push({
+          when,
+          cause: c.cause,
+          from: `profile ${name}`,
+          ...(replaces ? { replaces } : {}),
+        });
+    }
   }
 }
 
@@ -340,13 +380,17 @@ export function ensureProfile(name: string | undefined, cwd = process.cwd()): st
       setProfileIconNames({});
       setProfileServices({});
       inForce = undefined;
+      versionNotes = [];
     }
     return undefined;
   }
   // A conditional entry's condition is part of the signature: it may change between steps.
   const conds = chain.map((n) => conditionsOf(cwd, n)).join(';');
   const sig = `${signature(cwd, chain.join('>'))}|${conds}`;
-  if (inForce?.sig === sig) return inForce.name;
+  if (inForce?.sig === sig) {
+    tagMismatches();
+    return inForce.name;
+  }
   const folded = foldProfiles(cwd, chain);
   for (const t of fromDefault) unregisterCategory(t);
   fromDefault = [];
@@ -355,6 +399,8 @@ export function ensureProfile(name: string | undefined, cwd = process.cwd()): st
     fromDefault.push(t.name);
   }
   for (const note of folded.notes) recordEvent({ type: 'log', level: 'warn', msg: note });
+  versionNotes = folded.notes.filter((n) => PIN_NOTE.test(n));
+  tagMismatches();
   setProfileTypes([...folded.types.values()]);
   setProfileRemoved(folded.removed);
   sections = folded.sections;
@@ -899,6 +945,10 @@ export interface EffectiveEntry {
   entry?: ProfileEntry;
   /** Every layer that defines it, most specific first (where it may be re-pointed to). */
   layers: { from: string; value: unknown }[];
+  /** A project possible cause: the built-in entry it replaces (G135). */
+  replaces?: string;
+  /** A built-in possible cause a project entry replaces (G135). */
+  replacedBy?: string;
 }
 
 /**
@@ -993,6 +1043,20 @@ export function effectiveProfile(
         from: c.from?.replace(/^profile /, '') ?? me,
         own: c.from === `profile ${me}`,
         layers: [],
+        ...(c.replaces ? { replaces: c.replaces } : {}),
+      });
+    // PlayBlocks' own possible causes (G135): references, listed below the project's, each
+    // overridable by its id; one a project entry replaces is shown so.
+    const replaced = new Set(folded.sections.causes.map((c) => c.replaces).filter(Boolean));
+    for (const b of BUILTIN_CAUSES)
+      entries.push({
+        section: 'causes',
+        key: b.id ?? b.when,
+        value: { when: b.when, cause: b.cause },
+        from: 'PlayBlocks',
+        own: false,
+        layers: [],
+        ...(b.id && replaced.has(b.id) ? { replacedBy: 'the project' } : {}),
       });
     for (const l of folded.layers)
       for (const f of l.sections.secretFields)

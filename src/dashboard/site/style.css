@@ -522,3 +522,13 @@ main.timeline-on aside#detail {
   border: 1px solid #e8c95a;
   white-space: pre-wrap;
 }
+
+/* The project's possible causes (G135) and the conditions a test ran under (G160). */
+.cause-project {
+  color: #8a4b00;
+  font-weight: 600;
+}
+.chip.warn {
+  border-color: #c77700;
+  color: #8a4b00;
+}

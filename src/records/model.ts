@@ -113,6 +113,8 @@ export interface RunRecord {
   parent?: string;
   rerunOf?: string;
   tags: string[];
+  /** Flags on its steps and conditions it ran under (batch 14, G158, G160): a later failure names them. */
+  flags?: { condition: string; detail: string; step?: string }[];
   /** The run's name, on every record (as in ReportPortal). */
   launchName?: string;
   /** Where the test ran: the machine's name, and whether it was this computer or a remote one. */

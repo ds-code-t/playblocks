@@ -2,7 +2,14 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve as resolvePath } from 'node:path';
 import { test as base } from '@playwright/test';
 import { data, step, treeValue } from '../data/index.ts';
-import { recordEvent } from '../records/index.ts';
+import {
+  currentStepPath,
+  flagStep,
+  recordEvent,
+  type UnresolvedMode,
+  unfilledDetail,
+  unresolvedMode,
+} from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
 import { maskText, type ResolveOptions, resolve, resolveDeep, scan, takeHoles } from '../template/index.ts';
 import { getAdapter } from './adapters.ts';
@@ -116,7 +123,7 @@ const xmlEscape = (t: string) =>
 export function resolveRequest(
   def: CallRequest,
   opts: ResolveOptions,
-  unresolved: 'error' | 'allow' = 'error',
+  unresolved: UnresolvedMode | 'allow' = 'warn',
 ): CallRequest {
   const { sql, params, ...rest } = def as CallDefinition;
   const req = resolveDeep(
@@ -134,16 +141,20 @@ export function resolveRequest(
     req.body = resolve(raw, { ...opts, escape: xmlEscape }) as CallRequest['body'];
     unfilled.push(...takeHoles());
   }
-  // A request leaves PlayBlocks: templates still unfilled in it are an error (2026-12-05, locked).
-  if (unfilled.length && unresolved !== 'allow')
+  // A request leaves PlayBlocks: templates still unfilled in it are flagged (batch 14, G158), or an
+  // error where the block says so.
+  const mode = unresolvedMode(unresolved);
+  if (unfilled.length && mode === 'error')
     throw new PbError(
       'E_TEMPLATE',
       `the request still has unfilled templates: ${[...new Set(unfilled)].join(', ')}`,
       {
         possibleCause:
-          'save the values first, give them defaults ({{$default(x, "...")}}), or set unresolved: allow on this block',
+          'nothing may have saved these values before the call, and they have no default ({{$default(x, "...")}}); a block that sends them as written sets unresolved: off',
       },
     );
+  if (unfilled.length && mode === 'warn')
+    flagStep('unfilled', unfilledDetail('sent', unfilled, currentStepPath() || undefined));
   if (sql !== undefined) {
     const bound = bindSql(sql, opts);
     if (bound.params.length && params?.length) {
@@ -201,7 +212,7 @@ async function capture(name: string, req: CallRequest, res: CallResponse, effect
 export interface CallOptions extends AdapterOptions {
   cwd?: string;
   /** Unfilled templates in the request: an error (default) or sent as written. */
-  unresolved?: 'error' | 'allow';
+  unresolved?: UnresolvedMode | 'allow';
   /** Refuse calls that write. */
   readOnly?: boolean;
 }

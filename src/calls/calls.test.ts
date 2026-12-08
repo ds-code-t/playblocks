@@ -161,13 +161,26 @@ test('an XML body escapes each inserted value', () => {
   assert.equal(j.body, 'A & <B>');
 });
 
-test('a request with unfilled templates fails, unless the block allows it (2026-12-05)', () => {
+test('a request with unfilled templates is flagged by default, fails on error, sent as written on off (batch 14, G158)', async () => {
+  const { flagsNow, clearLooseFlags } = await import('../records/index.ts');
+  clearLooseFlags();
+  const req = { endpoint: 'http://x/{{id}}', body: { note: 'for {{who}}' } };
+  const warned = resolveRequest(req, { values: {} });
+  assert.equal((warned as { endpoint: string }).endpoint, 'http://x/{{id}}');
+  const f = flagsNow().find((x) => x.condition === 'unfilled');
+  assert.match(String(f?.detail), /the value sent still held \{\{id\}\}, \{\{who\}\}/);
   assert.throws(
-    () => resolveRequest({ endpoint: 'http://x/{{id}}', body: { note: 'for {{who}}' } }, { values: {} }),
+    () => resolveRequest(req, { values: {} }, 'error'),
     /unfilled templates: \{\{id\}\}, \{\{who\}\}/,
   );
-  const ok = resolveRequest({ endpoint: 'http://x/{{id}}' }, { values: {} }, 'allow');
+  clearLooseFlags();
+  const ok = resolveRequest({ endpoint: 'http://x/{{id}}' }, { values: {} }, 'off');
   assert.equal((ok as { endpoint: string }).endpoint, 'http://x/{{id}}');
+  assert.equal(
+    resolveRequest({ endpoint: 'http://x/{{id}}' }, { values: {} }, 'allow').endpoint,
+    'http://x/{{id}}',
+  );
+  assert.equal(flagsNow().length, 0);
   // Braces that arrive inside a value are sent as they are.
   const j = resolveRequest({ endpoint: 'http://x', body: '{{tpl}}' }, { values: { tpl: 'Hi {{name}}' } });
   assert.equal((j as { body: string }).body, 'Hi {{name}}');
