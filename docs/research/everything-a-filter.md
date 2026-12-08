@@ -123,3 +123,9 @@ Not held yet; under trial in the sandbox (the previous version stays at `sandbox
 - General wrappers hold a row inside them and clip on like any piece: a group `( … )`, an ordinal `2nd ( … )`, `not ( … )`, and `( … or … )`.
 - A relation (with, whose, in…) reaches to the end of its row; wrap it in `( … )` to stop it early.
 - A value left of a head names it (the name "label" clashes with on-screen labels; a new name is open). A value right of a head needs a comparison before it.
+
+Later the same morning (09:12–09:27), still an experiment:
+
+- Pieces look like plain pills. A tab and notch show on a join once it is made, and on the two pieces about to join while you drag. Open ends stay round.
+- A small + appears on both sides of the pill you hover over or tap, and adds right there with only the options that fit that side.
+- Coupling words (comparisons and relations) take an embedded row on either side: drop onto the edge to join side by side; drag deeper and an opening appears, the dragged piece turns round, and it nests inside `( … )`. So `(this and this) equals (that)`, and `with ( … )` holds its related thing without reaching to the end of the row.

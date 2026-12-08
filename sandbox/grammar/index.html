@@ -159,7 +159,7 @@ class Consts extends Blockly.blockRendering.ConstantProvider{
   this.FIELD_TEXT_FONTSIZE=14;this.FIELD_TEXT_FONTWEIGHT='600';this.FIELD_TEXT_FONTFAMILY='Inter, system-ui, sans-serif';this.FIELD_BORDER_RECT_HEIGHT=24;this.FIELD_DROPDOWN_BORDER_RECT_HEIGHT=24;this.FIELD_BORDER_RECT_RADIUS=12;this.FIELD_DROPDOWN_NO_BORDER_RECT_SHADOW=true;this.MEDIUM_PADDING=6;this.LARGE_PADDING=10}
  init(){super.init();const h=this.TAB_HEIGHT;this.FLAT_TAB={type:this.SHAPES.PUZZLE,width:0,height:h,pathDown:`v ${h}`,pathUp:`v ${-h}`}}
  shapeFor(c){const b=c.getSourceBlock&&c.getSourceBlock();if((c.type===Blockly.ConnectionType.INPUT_VALUE||c.type===Blockly.ConnectionType.OUTPUT_VALUE)&&b&&b.getInput&&(b.getInput('R')||b.type.startsWith('pb_'))){
-  const joined=c.type===Blockly.ConnectionType.OUTPUT_VALUE?joinedLeft(b):(c.getParentInput&&c.getParentInput()&&c.getParentInput().name==='R'&&!!c.targetConnection);const tabbed=joined||lit.has(b)||(c.type===Blockly.ConnectionType.INPUT_VALUE&&c.getParentInput&&c.getParentInput()&&c.getParentInput().name!=='R'&&lit.size>0);return tabbed?this.PUZZLE_TAB:this.FLAT_TAB}
+  const joined=c.type===Blockly.ConnectionType.OUTPUT_VALUE?joinedLeft(b):(c.getParentInput&&c.getParentInput()&&c.getParentInput().name==='R'&&!!c.targetConnection);const inner=c.type===Blockly.ConnectionType.INPUT_VALUE&&c.getParentInput&&c.getParentInput()&&c.getParentInput().name!=='R';const tabbed=!inner&&(joined||lit.has(b));return tabbed?this.PUZZLE_TAB:this.FLAT_TAB}
   return super.shapeFor(c)}}
 /* the R notch sits level with the left tab, so every piece in a row sits at one height */
 const SP=Blockly.utils.svgPaths;
@@ -192,10 +192,16 @@ piece('pb_val',C.val,'A value: quoted text or a number. Left of a head it names 
  this.appendDummyInput().appendField('“','Q1').appendField(new Blockly.FieldTextInput('Tea'),'V').appendField('”','Q2').appendField(new Blockly.FieldDropdown(VALUE_TYPES,v=>{setTimeout(()=>{lookVal(this);read()});return v}),'VT')});
 piece('pb_head',C.head,'A head: an element type (Cell) or a part (content, name…). On its own, every one of them.',function(){
  this.appendDummyInput().appendField(new Blockly.FieldDropdown(HEADS,v=>{setTimeout(()=>{lookHead(this);read()});return v}),'HEAD')});
-piece('pb_cmp',C.cmp,'A comparison: says how the value on its right is matched against what is on its left.',function(){
- this.appendDummyInput().appendField(new Blockly.FieldDropdown(CMPS),'OP')});
-piece('pb_rel',C.rel,'A relation: what follows it, to the end of the row, is another thing to find. Wrap it in ( … ) to stop it early.',function(){
- this.appendDummyInput().appendField(new Blockly.FieldDropdown(RELS),'OP')});
+/* coupling words: drop on an edge to join side by side; drop deeper to embed a row inside ( … ) on that side */
+function coupling(words){return function(){this.appendValueInput('LX').setCheck('P').appendField('(','LO');
+ this.appendDummyInput('W').appendField(')','LC').appendField(new Blockly.FieldDropdown(words),'OP').appendField('(','RO');
+ this.appendValueInput('RX').setCheck('P');this.appendDummyInput('RCL').appendField(')','RC');setTimeout(()=>{if(!this.isDisposed())lookCoupling(this)})}}
+piece('pb_cmp',C.cmp,'A comparison: how one side is matched against the other. Drop onto its edge to join; drag deeper to put a whole row inside ( … ) on that side.',coupling(CMPS));
+piece('pb_rel',C.rel,'A relation: without ( … ) it reaches to the end of the row. Drag a row deeper into it to hold the related thing inside ( … ).',coupling(RELS));
+function lookCoupling(b,open){if(!b.getInput||!b.getInput('LX'))return;let ch=false;
+ for(const [side,o,c] of [['LX','LO','LC'],['RX','RO','RC']]){const vis=!!b.getInputTargetBlock(side)||!!(open&&open[side]);const inp=b.getInput(side);
+  if(inp.isVisible()!==vis){inp.setVisible(vis);ch=true}for(const f of [o,c])if(b.getField(f).isVisible()!==vis){b.getField(f).setVisible(vis);ch=true}}
+ if(ch&&b.rendered)b.queueRender()}
 piece('pb_state',C.state,'A state test.',function(){
  this.appendDummyInput().appendField(new Blockly.FieldDropdown([['that is','is'],['that is not','is not']]),'OP').appendField(new Blockly.FieldDropdown(()=>opts('state')),'S')});
 piece('pb_wrap',C.wrap,'A wrapper: holds a row inside it. ( … ) groups, an ordinal picks, not negates. It clips on like any piece.',function(){
@@ -295,16 +301,25 @@ document.getElementById('ws').addEventListener('pointerover',e=>{if(dragging)ret
 ws.addChangeListener(e=>{if(e.type===Blockly.Events.SELECTED){const b=e.newElementId&&ws.getBlockById(e.newElementId);if(b&&b.getInput('R'))setActive(b)}});
 const ACTS=['pb_ensure','pb_act','pb_in'];
 function tidy(){if(dragging)return;Blockly.Events.disable();try{for(const b of ws.getAllBlocks(false)){showPlus(b);
- if(b.type==='pb_val')lookVal(b);if(b.type==='pb_head')lookHead(b);if(b.getInput('R'))b.queueRender()}}finally{Blockly.Events.enable()}}
+ if(b.type==='pb_val')lookVal(b);if(b.type==='pb_head')lookHead(b);if(b.type==='pb_cmp'||b.type==='pb_rel')lookCoupling(b);if(b.getInput('R'))b.queueRender()}}finally{Blockly.Events.enable()}}
 /* while dragging: the dragged piece and the pill it is next to show their tab and notch */
 let dragged=null,px=0,py=0;
 function relight(next){const all=new Set([...lit,...next]);lit.clear();for(const b of next)lit.add(b);for(const b of all)if(!b.isDisposed())b.queueRender()}
 function nearPills(){if(!dragged)return new Set();const r=dragged.getSvgRoot().getBoundingClientRect(),mine=new Set(dragged.getDescendants(false));let best=null;
- for(const b of ws.getAllBlocks(false)){if(mine.has(b)||b.isInFlyout||!b.getInput('R'))continue;const q=b.getSvgRoot().getBoundingClientRect();
+ for(const b of ws.getAllBlocks(false)){if(mine.has(b)||b.isInFlyout||!b.getInput('R'))continue;const q=b.pathObject.svgPath.getBoundingClientRect();
   if(r.bottom<q.top-12||r.top>q.bottom+12||r.left>q.right+60||r.right<q.left-60)continue;const d=Math.abs(r.left-q.right)+Math.abs(r.top-q.top)*2;if(!best||d<best.d)best={b,d}}
  const out=new Set([dragged,last(dragged)]);if(best){out.add(best.b);const c=best.b.getInputTargetBlock('R');if(c)out.add(c)}return out}
-document.addEventListener('pointermove',e=>{px=e.clientX;py=e.clientY;if(!dragging)return;const n=nearPills();if(n.size!==lit.size||[...n].some(b=>!lit.has(b)))relight(n)},true);
-ws.addChangeListener(e=>{if(e.type===Blockly.Events.BLOCK_DRAG){dragging=!!e.isStart;dragged=e.isStart?ws.getBlockById(e.blockId):null;if(!e.isStart){relight(new Set());setTimeout(()=>{tidy();read()},30)}}
+const SNAP=Blockly.config.snapRadius,CSNAP=Blockly.config.connectingSnapRadius;let deep=null;const snapOff=off=>{Blockly.config.snapRadius=off?0:SNAP;Blockly.config.connectingSnapRadius=off?0:CSNAP};
+function deepTarget(){if(!dragged)return null;const mine=new Set(dragged.getDescendants(false));let best=null;
+ for(const p of ws.getAllBlocks(false)){if(mine.has(p)||p.isInFlyout||(p.type!=='pb_cmp'&&p.type!=='pb_rel'))continue;const r=p.pathObject.svgPath.getBoundingClientRect();
+  if(px<r.left+18||px>r.right-18||py<r.top+4||py>r.bottom-4)continue;if(!best||r.width<best.r.width)best={p,r}}
+ if(!best)return null;const side=px<best.r.left+best.r.width/2?'LX':'RX';if(best.p.getInputTargetBlock(side))return null;return{p:best.p,side}}
+function setDeep(d){if(deep&&(!d||d.p!==deep.p||d.side!==deep.side)){if(!deep.p.isDisposed()){deep.p.pathObject.updateHighlighted(false);lookCoupling(deep.p)}}
+ if(d&&(!deep||d.p!==deep.p||d.side!==deep.side)){lookCoupling(d.p,{[d.side]:true});d.p.pathObject.updateHighlighted(true)}deep=d;snapOff(!!d)}
+document.addEventListener('pointermove',e=>{px=e.clientX;py=e.clientY;if(!dragging)return;const d=deepTarget();setDeep(d);
+ const n=d?new Set():nearPills();if(n.size!==lit.size||[...n].some(b=>!lit.has(b)))relight(n)},true);
+ws.addChangeListener(e=>{if(e.type===Blockly.Events.BLOCK_DRAG){dragging=!!e.isStart;const d0=dragged;dragged=e.isStart?ws.getBlockById(e.blockId):null;if(!e.isStart){const dp=deep;relight(new Set());if(dp)dp.p.pathObject.updateHighlighted(false);deep=null;snapOff(false);
+  setTimeout(()=>{if(dp&&d0&&!d0.isDisposed()&&!dp.p.isDisposed()&&d0.getParent()!==dp.p){if(d0.getParent())d0.unplug(true);Blockly.Events.disable();try{lookCoupling(dp.p,{[dp.side]:true})}finally{Blockly.Events.enable()}dp.p.getInput(dp.side).connection.connect(d0.outputConnection)}tidy();read()},40)}}
  if(e.type===Blockly.Events.BLOCK_MOVE&&!dragging)setTimeout(()=>{tidy();read()},0)});
 
 /* ---------- reading: a row is a list of pieces, read left to right ---------- */
@@ -326,25 +341,33 @@ function chain(ts,v){if(!ts.length)return{t:'…',p:'true',set:'{…}'};
  if(!isHead(ts[i])){ if(k==='val'&&ts.length===1)return{t:q(ts[0]),p:`text(${v}) = ${q(ts[0])}`,set:`{${v} | text(${v}) = ${q(ts[0])}}`};
   const M=mods(ts,v,null);const p=M.map(x=>x.f).join(' ∧ ')||'true';return{t:M.map(x=>x.t).join(' '),p,set:`{${v} | ${p}}`,bare:true}}
  const h=ts[i].getFieldValue('HEAD'),part=partOf(ts[i]),M=mods(ts.slice(i+1),v,part);
- if(part){const p=M.map(x=>x.f).join(' ∧ ')||`${part}(${v}) ≠ ∅`;return{t:`${part} ${M.map(x=>x.t).join(' ')}`.trim(),p,set:`{${v} | ${p}}`,part:true}}
+ if(part){const p=M.map(x=>x.f).join(' ∧ ')||`${part}(${v}) ≠ ∅`;return{t:`${part} ${M.map(x=>x.t).join(' ')}`.trim(),p,set:`{${v} | ${p}}`,part:true,pn:part}}
  const t=['the',lab?q(lab):'',h,...M.map(x=>x.t)].filter(Boolean).join(' ');
  const p=[h==='*'?'':`${h.replace(/\s/g,'')}(${v})`,lab?`label(${v}) = ${q(lab)}`:'',...M.map(x=>x.f)].filter(Boolean).join(' ∧ ')||'true';
  return{t,p,set:`{${v} | ${p}}`}}
+/* a relation word applied to the row it holds (or the rest of its row) */
+function relM(w,rest,v,u){const I=chain(rest,u);
+ if(I.part){const f=I.p.split('('+u+')').join('('+v+')');return{t:`${w==='without'?'without':'with'} ${I.t}`,f:w==='without'?`¬(${f})`:f}}
+ if(w==='whose'){const o=kind(rest[0])==='ord'&&rest.length===1?rest[0].getFieldValue('W'):null,J2=o?chain(seq(rest[0].getInputTargetBlock('E')),u):I;
+  return{t:`whose ${I.t.replace(/^the /,'')}`,f:o?`${o}({${u} ∈ parts(${v}) | ${J2.p}}) ≠ ∅`:`{${u} ∈ parts(${v}) | ${I.p}} ≠ ∅`}}
+ if(w==='is')return{t:`that is ${I.t.replace(/^the /,'a ')}`,f:I.p.split('('+u+')').join('('+v+')')};
+ if(w==='without')return{t:`without ${I.t}`,f:`¬∃${u} ∈ ${I.set} : with(${v},${u})`};
+ return{t:`${w} ${I.t}`,f:`∃${u} ∈ ${I.set} : ${w}(${v},${u})`}}
 /* modifiers: the pieces after a head, each narrowing it */
 function mods(ts,v,part){const out=[];
  for(let i=0;i<ts.length;i++){const b=ts[i],k=kind(b);
-  if(k==='cmp'){const w=b.getFieldValue('OP'),rest=ts.slice(i+1);
-   if(rest.length&&kind(rest[0])==='val'&&!isHead(rest[1])){const pr=part||(rest[0].getFieldValue('VT')==='text'?'content':rest[0].getFieldValue('VT'));out.push({t:`${part||pr==='content'?'':'with '+pr+' '}${w==='not equals'?'not equal to':w} ${q(rest[0])}`,f:`${pr}(${v}) ${cmpF(w)} ${q(rest[0])}`});i++;continue}
+  if(k==='cmp'){const w=b.getFieldValue('OP'),rest=ts.slice(i+1),LX=b.getInputTargetBlock('LX'),RX=b.getInputTargetBlock('RX'),u=nextVar(v);
+   const L=LX?chain(seq(LX),v):null,subjT=L?(L.part&&L.pn&&L.t===L.pn?L.pn:`(${L.t})`):'',subjF=L?(L.part&&L.t===L.pn?`${L.pn}(${v})`:`[${L.set}]`):null;
+   if(RX){const rs=seq(RX),one=rs.length===1&&kind(rs[0])==='val';const Rr=one?null:chain(rs,u);const rhsT=one?q(rs[0]):`(${Rr.t})`,rhsF=one?q(rs[0]):Rr.set;
+    out.push({t:`${subjT?subjT+' ':''}${w==='not equals'?'not equal to':w} ${rhsT}`,f:`${subjF||`${part||'content'}(${v})`} ${cmpF(w)} ${rhsF}`});continue}
+   if(rest.length&&kind(rest[0])==='val'&&!isHead(rest[1])){const pr=part||(rest[0].getFieldValue('VT')==='text'?'content':rest[0].getFieldValue('VT'));out.push({t:`${subjT?subjT+' ':(part||pr==='content'?'':'with '+pr+' ')}${w==='not equals'?'not equal to':w} ${q(rest[0])}`,f:`${subjF||`${pr}(${v})`} ${cmpF(w)} ${q(rest[0])}`});i++;continue}
    if(rest.length){const u=nextVar(v),I=chain(rest,u);out.push({t:`${w} ${I.t}`,f:`∃${u} ∈ ${I.set} : ${w}(${v},${u})`});break}
    out.push({t:`${w} …`,f:'…'});continue}
-  if(k==='rel'){const w=b.getFieldValue('OP'),rest=ts.slice(i+1),u=nextVar(v);if(!rest.length){out.push({t:`${w} …`,f:'…'});break}
-   const I=chain(rest,u);
-   if(I.part){const f=I.p.split('('+u+')').join('('+v+')');out.push({t:`${w==='without'?'without':'with'} ${I.t}`,f:w==='without'?`¬(${f})`:f});break}
-   if(w==='whose'){const o=kind(rest[0])==='ord'&&rest.length===1?rest[0].getFieldValue('W'):null,J2=o?chain(seq(rest[0].getInputTargetBlock('E')),u):I;
-    out.push({t:`whose ${I.t.replace(/^the /,'')}`,f:o?`${o}({${u} ∈ parts(${v}) | ${J2.p}}) ≠ ∅`:`{${u} ∈ parts(${v}) | ${I.p}} ≠ ∅`});break}
-   if(w==='is'){out.push({t:`that is ${I.t.replace(/^the /,'a ')}`,f:I.p.split('('+u+')').join('('+v+')')});break}
-   if(w==='without'){out.push({t:`without ${I.t}`,f:`¬∃${u} ∈ ${I.set} : with(${v},${u})`});break}
-   out.push({t:`${w} ${I.t}`,f:`∃${u} ∈ ${I.set} : ${w}(${v},${u})`});break}
+  if(k==='rel'){const w=b.getFieldValue('OP'),RX=b.getInputTargetBlock('RX'),LX=b.getInputTargetBlock('LX'),u=nextVar(v);
+   const L=LX?chain(seq(LX),v):null,pre=L?`(${L.t}) `:'';
+   if(RX){const m=relM(w,seq(RX),v,u);out.push({t:pre+m.t.replace(/^(that is a|that is|left of|right of|\S+) /,'$1 (')+')',f:(L?`[${L.set}] ⊇ `:'')+m.f});continue}
+   const rest=ts.slice(i+1);if(!rest.length){out.push({t:`${pre}${w} …`,f:'…'});break}
+   const m=relM(w,rest,v,u);out.push({t:pre+m.t,f:(L?`[${L.set}] ⊇ `:'')+m.f});break}
   if(k==='state'){const s=b.getFieldValue('S'),n=b.getFieldValue('OP')==='is not';out.push({t:`that ${n?'is not':'is'} ${s}`,f:`${n?'¬':''}${s}(${v})`});continue}
   if(k==='group'||k==='not'){const M=mods(seq(b.getInputTargetBlock('E')),v,part);const t=M.map(x=>x.t).join(' and ')||'…',f=M.map(x=>x.f).join(' ∧ ')||'…';out.push(k==='not'?{t:`not (${t})`,f:`¬(${f})`}:{t:`(${t})`,f:`(${f})`});continue}
   if(k==='or'){const a=mods(seq(b.getInputTargetBlock('A')),v,part),c=mods(seq(b.getInputTargetBlock('B')),v,part);out.push({t:`(${a.map(x=>x.t).join(' ')||'…'} or ${c.map(x=>x.t).join(' ')||'…'})`,f:`(${a.map(x=>x.f).join(' ∧ ')||'…'} ∨ ${c.map(x=>x.f).join(' ∧ ')||'…'})`});continue}
@@ -378,6 +401,8 @@ const EX={
  '3rd Row whose 2nd Cell is red':Wr('3rd',row(H('Row'),Rl('whose'),Wr('2nd',row(H('Cell'),Cm('equals'),V('red','color'))))),
  'Section containing the Save Button':row(H('Section'),Cm('containing'),V('Save'),H('Button')),
  'A group stops a relation':row(H('Row'),Wr('group',row(Rl('with'),H('Cell'),Cm('equals'),V('red','color'))),St('visible')),
+ 'Embedded: content equals Paid':row(H('Cell'),J('pb_cmp',{OP:'equals'},{LX:{block:H('p:content')},RX:{block:V('Paid')}}),St('visible')),
+ 'Embedded: Row with Status Cell, visible':row(H('Row'),J('pb_rel',{OP:'with'},{RX:{block:row(V('Status'),H('Cell'),Cm('equals'),V('Paid'))}}),St('visible')),
  'Nested, with or':Wr('last',row(H('Row'),Wr('group',row(Rl('with'),V('Status'),H('Cell'),Or(row(Cm('equals'),V('Paid')),row(Cm('equals'),V('Sent'))))),Rl('without'),H('Icon'),Cm('equals'),V('red','color'))),
  'Context':J('pb_in',null,{C:{block:row(V('Orders'),H('Table'))},DO:{block:{...J('pb_act',{V:'click',Q:'the'},{E:{block:Wr('last',H('Row'))}}),next:{block:J('pb_ensure',{Q:'every',S:'visible'},{E:{block:H('Row')}})}}}})
 };
