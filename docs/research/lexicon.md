@@ -91,20 +91,26 @@ Each word has one fixed **kind**, and takes a **role** from where it sits (held,
 - Later, in the Workbench (Dan, 11:49): connecting a block where `it` would be ambiguous switches it to `them`, and hovering `it` or `them` shows what it stands for.
 - Still to talk over as possible elements (11:43): template references (`{{customer.id}}`) and lists of values used as one unit (`any of "Tea", "Coffee"`).
 
-### Elements that are not on a screen, and the built-in profile tree (held, Dan, 11:55 to 11:59)
+### Elements that are not on a screen (held, Dan, 11:55 to 11:59)
 
 - **Data entities are element types** (capitalised: `Data Row`, `List`, `Map`), only not on a screen, just as desktop types are not in the DOM. They filter like any other element; each type's definition says which actions it supports, so an action that does not apply (clicking a Map) is not offered.
-- **The built-in profiles form a tree**, each level inheriting from the one above unless it overrides:
-  - **PlayBlocks' global profile** at the top: what exists everywhere, whatever the browser or operating system (Element, the data types).
-  - Under it, a **browser profile** and a **desktop profile**. The desktop one has **Windows** and **Mac** below it; the browser one may have a sub-profile **per browser**, for browser-level things kept as element types though not in the DOM (the browser's own dialogs and prompts, tabs, differences such as Firefox's closed shadow roots).
-  - Platform profiles (Pega and the like) sit under the browser profile; a project's own profiles sit under whichever fits and may build on any of them ("inherits from the Windows desktop profile").
-- **The right branch switches on by itself** from where the step runs (a page, the Windows desktop), and can still be overridden like any profile.
-
 
 ## 5. Coupling words: `is` and `equals` (held, Dan, 11:14)
 
 - `is` couples a state or a type: `is visible`, `is a Textbox`.
 - `equals` compares an exact value: `the Textbox equals "Ada"` (call B10-11's `the Textbox is "Ada"` changes to this).
+
+## Program notes: not part of the lexicon (Dan, 12:00)
+
+Decisions reached in the lexicon talk that are about the rest of PlayBlocks, not about words: addressed when they are implemented across the program.
+
+### The built-in profile tree (held, Dan, 11:55 to 11:59)
+
+- **The built-in profiles form a tree**, each level inheriting from the one above unless it overrides:
+  - **PlayBlocks' global profile** at the top: what exists everywhere, whatever the browser or operating system (Element, the data types).
+  - Under it, a **browser profile** and a **desktop profile**. The desktop one has **Windows** and **Mac** below it; the browser one may have a sub-profile **per browser**, for browser-level things kept as element types though not in the DOM (the browser's own dialogs and prompts, tabs, differences such as Firefox's closed shadow roots).
+  - Platform profiles (Pega and the like) sit under the browser profile; a project's own profiles sit under whichever fits and may build on any of them ("inherits from the Windows desktop profile").
+- **The right branch switches on by itself** from where the step runs (a page, the Windows desktop), and can still be overridden like any profile.
 
 ## What these decisions change in PlayBlocks (running list, Dan, 11:41)
 
