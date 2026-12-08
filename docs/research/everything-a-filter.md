@@ -94,3 +94,23 @@ A coupling word on the right takes any entity that fits:
 - `the Cell with content starting with "T"` (a part with its own comparison).
 
 Bare quoted text needs no word after it: on the left it is the name, on the right it is compared with the content.
+
+## 12. Atoms, heads, operators; the label is not "is" (Dan, 2026-12-08 08:15 to 08:23)
+
+Held, not locked.
+
+- **Atoms:** a text string or a number. An atom can stand alone.
+- **Heads:** an element type, or a part (`content`, `name`…).
+- **Two ways to connect.**
+  - **Side by side, like a tab into a notch**, onto a head.
+  - **Wrapping:** an operator (`equals`, `containing`, `starting with`, `matching`, `with`, `whose`, `2nd`…) wraps one thing, an atom or a whole chain, and turns it into a modifier that clips onto the head.
+- **A bare atom clips only on the left of a head, and there it is the head's label**, as in `"Save" Button`. The label is its own relation: what "label" means is defined per type (its name by default). It is not `is` and not `equals`.
+- **On the right, an atom needs an operator:** `Cell equals "Tea"`, `Cell containing "Te"`. A bare `Cell "Tea"` does not connect.
+- **Two atoms or two modifiers never connect to each other directly**, only inside something that joins them (`and`, `or`, a list).
+- **`is` and `equals` are distinct.** `equals` is the exact comparison of a value. `is` couples a state or a type (`that is visible`, `that is a Textbox`).
+
+```
+chain    := label? head modifier*
+label    := atom
+modifier := operator( atom | chain )
+```
