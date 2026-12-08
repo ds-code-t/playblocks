@@ -36,6 +36,11 @@ export interface SnapshotFile {
   layer?: { overrides?: Override[] };
   /** The visibility cut-offs the levels were worked out with (setting "visibility"); defaults when absent. */
   thresholds?: Partial<Thresholds>;
+  /**
+   * A focused mini composite (batch 10, G131): the element or region it focuses on, its box within
+   * the parent composite, the parent's file; its nodes keep the parent's refs, order and boxes.
+   */
+  focus?: { ref?: string; box: Box; parent?: string; nodes: number; of: number };
 }
 
 /**

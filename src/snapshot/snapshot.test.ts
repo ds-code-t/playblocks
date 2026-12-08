@@ -392,3 +392,48 @@ test("G159: identity through the nearest meaningful ancestor's trusted key: plai
   });
   assert.equal(anchorOf(rows, rows.node(queryOne(rows, 'the "X" Button').ref)), undefined);
 });
+
+test('G131: the focus mode: a mini composite of an element or region, linked to its parent, refs kept', async (t) => {
+  const { focusOf } = await import('./index.ts');
+  const { focusOp } = await import('./ops.ts');
+  assert.equal(focusOp.name, 'snapshot.focus');
+  const parent = new Snapshot({
+    ...shopFile,
+    html: `<main data-pb-id="n0" data-pb-box="0,0,800,600"><nav data-pb-id="n1" data-pb-box="0,0,800,40"><a data-pb-id="n2" data-pb-box="10,10,60,20">Home</a></nav>
+      <section data-pb-id="n3" data-pb-box="0,100,400,300"><h2 data-pb-id="n4" data-pb-box="10,110,200,30">Orders</h2><button data-pb-id="n5" data-pb-box="10,150,80,30">Pay</button></section>
+      <div data-pb-id="n6" data-pb-box="380,350,100,40">Badge</div><footer data-pb-id="n7" data-pb-box="0,560,800,40">Footer</footer></main>`,
+  });
+  const f = focusOf(parent, { ref: 'n3' });
+  const mini = new Snapshot(f);
+  // The element whole, plus what is drawn over its box (the badge), and nothing else.
+  assert.deepEqual(
+    mini.nodes.filter((n) => !['html', 'body', 'main'].includes(n.tag)).map((n) => n.ref),
+    ['n3', 'n4', 'n5', 'n6'],
+  );
+  assert.deepEqual(f.focus.box, { x: 0, y: 100, w: 400, h: 300 });
+  assert.equal(f.focus.ref, 'n3');
+  // Found in the mini composite, it is the same node of the parent (same ref and box).
+  const pay = queryOne(mini, 'the "Pay" Button');
+  assert.equal(pay.ref, 'n5');
+  assert.deepEqual(pay.box, parent.node('n5').box);
+  // A region: everything drawn in it, ancestors kept as the path.
+  const r = new Snapshot(focusOf(parent, { box: { x: 0, y: 550, w: 50, h: 50 } }));
+  assert.deepEqual(
+    r.nodes.filter((n) => !['html', 'body'].includes(n.tag)).map((n) => n.ref),
+    ['n0', 'n7'],
+  );
+  // The operation saves it beside the parent and answers with its outline.
+  const dir = tempDir(t, 'pb-focus-');
+  writeFileSync(join(dir, 'p.json'), JSON.stringify(parent.file));
+  const out = (await focusOp.run({ file: 'p.json', ref: 'n3', margin: 0 }, {
+    cwd: dir,
+    mode: 'full',
+  } as never)) as {
+    file: string;
+    focus: { nodes: number; of: number };
+    outline: string[];
+  };
+  assert.equal(out.file, 'p.focus-n3.json');
+  assert.ok(out.outline.some((l) => l.includes('Pay')));
+  assert.ok(out.focus.nodes < out.focus.of);
+});

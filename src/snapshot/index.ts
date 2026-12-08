@@ -119,6 +119,7 @@ export {
   type StructureFindings,
   trustedAttributes,
 } from './structure.ts';
+export { type FocusLink, focusOf } from './focus.ts';
 export { parseMarkup } from './snapshot.ts';
 export { type StyleFingerprint, styleCloseness, styleFingerprint } from './style.ts';
 export { ICON_LICENSES, ICON_REFS } from './iconrefs.ts';

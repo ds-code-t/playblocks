@@ -13,6 +13,7 @@ import {
   type Evidence,
   evidence,
   evidenceLine,
+  focusOf,
   query,
   RECIPES,
   Snapshot,
@@ -123,6 +124,17 @@ export async function keepFailureCopy(ti: TestInfo, page: Page | undefined): Pro
         if (hit) named.push(hit.ref);
       } catch {}
     const refs = named.slice(0, 3);
+    // The focus mode (G131): the area around the broken element as its own mini composite, linked
+    // to the full one, so a picture, colour or OCR check needs only that region.
+    if (refs[0])
+      try {
+        const fo = focusOf(snap, { ref: refs[0], margin: 80, parentFile: 'diagnosis/snapshot.json' });
+        writeFileSync(join(dir, 'focus.json'), maskText(JSON.stringify(fo)));
+        kept.files.push('diagnosis/focus.json');
+        out.push(
+          `- The area around ${refs[0]} as its own composite (${fo.focus.nodes} of ${fo.focus.of} nodes, linked to the full one): \`diagnosis/focus.json\``,
+        );
+      } catch {}
     let sized = false;
     for (const r of refs) {
       const ev = evidence(snap, r);

@@ -9,12 +9,14 @@ import { crop, decodePng, encodePng } from '../select/index.ts';
 import { auditPage, captureScreen } from '../steps/index.ts';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../registry/index.ts';
 import {
+  focusOf,
   identityOf,
   outline,
+  parseBox,
   query,
   replay,
   revealText,
-  type Snapshot,
+  Snapshot,
   type SNode,
 } from '../snapshot/index.ts';
 import type { Session, SessionManager } from './sessions.ts';
@@ -176,16 +178,39 @@ export const snap = defineOp({
   summary: 'Snapshot the session: compact outline (human mode: visible and reachable only)',
   tags: HUMAN_READ,
   host: 'session',
-  params: { ...sessionParam, max: { type: 'number', desc: 'maximum outline lines' } },
-  async run(i: { session?: string; max?: number }, ctx) {
+  params: {
+    ...sessionParam,
+    max: { type: 'number', desc: 'maximum outline lines' },
+    focus: {
+      type: 'string',
+      desc: 'zoom in (G131): a ref or a region x,y,w,h; the reply is the focused mini composite, saved beside the snapshot',
+    },
+    margin: { type: 'number', desc: 'with focus: widen the region by this many pixels' },
+  },
+  async run(i: { session?: string; max?: number; focus?: string; margin?: number }, ctx) {
     const m = sessionsOf(ctx);
     const s = m.get(i.session);
-    const sn = await m.snap(s);
+    const full = await m.snap(s);
+    let sn = full;
+    let focusFile: string | undefined;
+    if (i.focus) {
+      // The focus mode (G131): a mini composite of one element or region, linked to this snapshot.
+      const box = /^[\d.\s-]+(,[\d.\s-]+){3}$/.test(i.focus) ? parseBox(i.focus) : undefined;
+      const f = focusOf(full, {
+        ...(box ? { box } : { ref: i.focus }),
+        margin: i.margin,
+        parentFile: relative(ctx.cwd, s.lastFile!),
+      });
+      focusFile = `${s.lastFile!.replace(/\.json$/i, '')}.focus-${i.focus.replace(/[^\w.-]+/g, '_')}.json`;
+      writeFileSync(focusFile, JSON.stringify(f));
+      sn = new Snapshot(f);
+    }
     const c = sn.levelCounts();
     const head = {
       url: sn.file.meta?.url,
       title: sn.file.meta?.title,
-      file: relative(ctx.cwd, s.lastFile!),
+      file: relative(ctx.cwd, focusFile ?? s.lastFile!),
+      ...(focusFile ? { focus: sn.file.focus } : {}),
       visible: c.visible,
       reachable: c.reachable,
       ...(ctx.mode === 'full' ? { hidden: c.hidden } : {}),

@@ -3,6 +3,7 @@ import { gunzipSync } from 'node:zlib';
 import { dirname, join, resolve } from 'node:path';
 import { defineOp, type OpDef, PbError } from '../registry/index.ts';
 import { evidence } from './evidence.ts';
+import { focusOf } from './focus.ts';
 import { identityOf, replay } from './identity.ts';
 import type { SnapshotFile } from './model.ts';
 import { outline } from './outline.ts';
@@ -18,7 +19,7 @@ import {
   select,
 } from '../select/index.ts';
 import { type FrozenLike, fromFrozen } from './frozen.ts';
-import { Snapshot } from './snapshot.ts';
+import { parseBox, Snapshot } from './snapshot.ts';
 import { viewerHtml } from './viewer.ts';
 
 export function loadSnapshot(file: string, cwd = process.cwd()): Snapshot {
@@ -212,7 +213,41 @@ export const viewerOp = defineOp({
   },
 });
 
+export const focusOp = defineOp({
+  name: 'snapshot.focus',
+  summary:
+    "The focus mode (G131): a mini composite of one element (a ref) or region (x,y,w,h) of a saved snapshot, linked to it: its box within the parent, the parent's refs, order and boxes kept, so what is found in it maps straight back. Saved beside the parent as <file>.focus-<ref>.json; replies with its outline",
+  tags: { ...READ, effect: 'write' },
+  params: {
+    file: { type: 'string', required: true, pos: 0 },
+    ref: { type: 'string', pos: 1, desc: 'the element to focus on' },
+    box: { type: 'string', desc: 'a region instead: x,y,w,h in the parent snapshot' },
+    margin: { type: 'number', desc: 'widen the region by this many pixels on every side' },
+    out: { type: 'string', desc: 'where to save it (default beside the parent)' },
+    max: { type: 'number', desc: 'maximum outline lines' },
+  },
+  run(i: { file: string; ref?: string; box?: string; margin?: number; out?: string; max?: number }, ctx) {
+    const parent = loadSnapshot(i.file, ctx.cwd);
+    const box = i.box ? parseBox(i.box) : undefined;
+    if (i.box && !box)
+      throw new PbError('E_INPUT', `"${i.box}" is not a region`, {
+        possibleCause: 'the region may be written in another form (x,y,w,h, as numbers)',
+      });
+    const f = focusOf(parent, { ref: i.ref, box, margin: i.margin, parentFile: i.file });
+    const out =
+      i.out ??
+      `${i.file.replace(/\.(snapshot\.)?json$/i, '')}.focus-${(i.ref ?? i.box ?? 'region').replace(/[^\w.-]+/g, '_')}.json`;
+    writeFileSync(resolve(ctx.cwd, out), JSON.stringify(f));
+    return {
+      file: out,
+      focus: f.focus,
+      outline: outline(new Snapshot(f), { mode: ctx.mode, max: i.max }).split('\n'),
+    };
+  },
+});
+
 export const ops: OpDef[] = [
+  focusOp,
   viewerOp,
   queryOp,
   selectOp,
