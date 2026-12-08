@@ -182,3 +182,8 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 - G158 (to build): an unfilled `{{...}}` reference that a step uses is a warning and a flag by default, not a failure; a later failure names the flagged step as a possible cause; the inherited setting keeps error, warning-and-flag (default) and off, with a block-level suppression. Replaces G128's fail-at-use default.
 - G159 (to build): identity through the nearest meaningful ancestor's trusted key: a changed key on that container makes a remembered element a different one, unless the test moved it or its type is movable; plain wrappers skipped, nothing above that container counts; with no trusted key, scoring and line-up decide as before.
 - G160 (to build): a test that runs under a pinned built-in profile of another version is tagged with the mismatch (record, dashboard, agents), and a later failure lists it as a possible cause.
+
+## From the lexicon talk (locked, Dan, 2026-12-08 11:13; design.md, "batch 15")
+
+- G161 (to build): no variant syntax: type names are only names (capitalised; spaces collapsed, an underscore counts as a space, a dash part of the name; the longest known name wins), definitions nest and declare what they build on, inheriting what they leave undefined; the Workbench lists the types that build on a chosen one. Replaces G138's `lowercase_Type` form, which stays readable until the build moves projects over.
+

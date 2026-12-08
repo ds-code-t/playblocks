@@ -495,6 +495,15 @@ Calls 10 to 20 of `docs/review/judgment-calls-clean-sheet.md`, locked at 01:47. 
 - **Analysis, classic, no neural network:** template mining, the three change rules against the baseline, failure grouping across tests, visual change sequences; after each scenario (the reporter, off the test path, within a budget) and on demand (`analyze run`). The same for snapshots: across the pages a run kept, repeating structures and stable versus unstable attributes, with the profile builder's structure code (`learnStructure`) as a shared library (`analyze structure`; `structure.json` beside each launch). Information only: no profile decision changes (that cluster is paused).
 - **Neural models: none now**, by both research reports. The seam for a later Workbench-only provider is the OCR and similarity hooks (`registerOcr`; `search similar` is MinHash today). (Open item 44: held by Dan, 2026-12-06 19:57; not yet confirmed.)
 
+## Decisions from the open-items list, batch 15: element type names and nested definitions (locked, Dan, voice, 2026-12-08 11:13)
+
+Held 11:06 to 11:12 in the lexicon talk (`docs/research/lexicon.md`), locked at 11:13. Gap G161. Changes batch 10's `lowercase_Type` form (G138) and the 09:59 hold on the Workbench's variant dropdown.
+
+- **No variant syntax.** A type's name is only a name. A "variant" is a definition that builds on another: inheritance is declared in the definition itself ("builds on Dropdown"), and whatever it leaves undefined falls back to its base by the same layered lookup as profiles; the Workbench shows what it inherits. Definitions can nest.
+- **Names are a naming convention.** Element types are capitalised; a dash (`Searchable-Dropdown`) is the recommended habit for a type that builds on another, not grammar; `Combobox` or `E-mail` are types just the same.
+- **Spaces, underscores and dashes in names.** A type's name may hold spaces, collapsed to one when matching; an underscore counts as a space (`Column_Header` is `Column Header`); a dash stays part of the name. The parser takes the longest known type name, so `Column Header Cell` is never read as `Column` and more.
+- The Workbench's dropdown beside a chosen type lists the types that build on it (replaces the 09:59 variant dropdown).
+
 ## Decisions from the open-items list, batch 14: build judgment calls held in group 0 (locked, Dan, voice, 2026-12-08 09:34)
 
 Held on 2026-12-07 between 17:08 and 17:18, checked against every earlier lock and build on 2026-12-08 at 09:35 (none built, none overridden), locked at 09:34 ("if I already reviewed and approved them, then yes"). Gaps G157 to G160.

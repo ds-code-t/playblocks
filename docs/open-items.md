@@ -61,7 +61,7 @@ Moved here from group 2 (Dan, 16:54: a bigger research topic, studied together w
   The grammar itself (Dan, 17:44, research, held proposal): `docs/research/step-grammar.md`: every word of a step in one of a fixed set of kinds (element type, value, value word, state, comparison, relationship, position, structure, quantifier, connective, verb, context), each with a signature; four combining rules; the meaning as relational algebra (selection, projection, semi-join) and generalized quantifiers, every function looked up in the definition maps; item 12 settled as one choice per quantifier; six questions for Dan.
   Deep focus on the finding layer first (Dan, 17:49 to 17:50; `every` and `ensure` after it): `docs/research/finding-layer.md`: element types and value types as two mirrored families of definition maps, how a value gets its type, one meeting rule for every test, the phrase shape, the meaning in four lines; everything is a filter, the assertion words included, while `ensure`, `verify`, `every`, `any` and the verbs act on the filtered set; six questions, one at a time.
 
-**Paused for the grammar (Dan, 2026-12-08 10:40):** closing gaps and other open items waits while the English grammar is settled in a running lexicon, `docs/research/lexicon.md`; batch F stopped after its first group (B10-4 onward waits, and B10-11 clashes with the held `is` versus `equals`). The restarted build of batches 10 to 14 was stopped by Dan at about 11:00 before pushing anything. It stays stopped while the grammar is worked out (Dan, 11:07). **Noted for the next build (Dan, 11:11):** element definitions nest, each inheriting what it leaves undefined, with no variant syntax; a dash in a name is only a naming convention (`docs/research/lexicon.md`).
+**Paused for the grammar (Dan, 2026-12-08 10:40):** closing gaps and other open items waits while the English grammar is settled in a running lexicon, `docs/research/lexicon.md`; batch F stopped after its first group (B10-4 onward waits, and B10-11 clashes with the held `is` versus `equals`). The restarted build of batches 10 to 14 was stopped by Dan at about 11:00 before pushing anything. It stays stopped while the grammar is worked out (Dan, 11:07). **Noted for the next build (Dan, 11:11; locked 11:13 as batch 15, G161):** element definitions nest, each inheriting what it leaves undefined, with no variant syntax; a dash in a name is only a naming convention (`docs/research/lexicon.md`).
 
 Grammar research since (2026-12-07 17:54 to 2026-12-08 09:27, nothing locked): held, one element type per chain, a second only through `that is`, with `with` counting across the scope and `whose` within each candidate (Dan, 23:03); held, the latest grammar, `chain := label? head modifier*`, the left label its own relation, `is` apart from `equals` (08:15 to 08:23; `docs/research/everything-a-filter.md`, section 12); under trial in the sandbox (`sandbox/grammar/`, section 13): pieces side by side, general wrappers, coupling words that embed a row on either side; the quoted value left of a type is now called its **associated text**, each type defining where it comes from, and every coupling word is overridable (held 09:55, section 14); unknown type names go to an explicit, overridable fallback in the default profile (custom tag names, under the hood), and the Workbench's type block takes a custom name by right-click and shows the chosen type's variants in a dropdown (held 09:59). Once settled it should answer item 12, D5 32 and CS 32, 33, 35 together.
 
@@ -81,6 +81,8 @@ Checked against earlier locks and the Casita retests (2026-12-07 16:20):
 | 31 | Project | Tech debt: split `src/steps/run.ts` and `grammar.ts` by verb family; 129 features short of a test on every surface (G36). | Claude | 5 and batch 5's build (same files) |
 
 ## Closed
+
+- Element type names and nested definitions (held 2026-12-08 11:06 to 11:12, locked 11:13; `docs/design.md`, "batch 15"; gap G161): no variant syntax, names a naming convention, spaces and underscores normalised, the longest name wins.
 
 - Group 0 holds: the unfilled-template warning and flag, identity through ancestors' keys, B5-1 (replaced), B5-2, B5-3, B5-7 with its tag (held 2026-12-07 17:08 to 17:18, locked 2026-12-08 09:34; `docs/design.md`, "batch 14"; gaps G157 to G160). Batch B closed by G155, B5-6 by G156.
 
@@ -111,6 +113,8 @@ Checked against earlier locks and the Casita retests (2026-12-07 16:20):
 - 1 (2026-12-06 12:21): item 8, the front method "j2", locked and built, with the earlier tiers as a fallback when its check fails.
 
 ## Locked, to build (not open, listed so nothing is lost)
+
+From batch 15 (locked 2026-12-08 11:13; gap G161; not built): element definitions nest and inherit, no variant syntax, names normalised.
 
 From batch 14 (locked 2026-12-08 09:34; gaps G157 to G160; not built): plain text for an unclosed `{{`, the unfilled-template warning and flag, identity through the nearest ancestor's trusted key, the version-mismatch tag on tests.
 
