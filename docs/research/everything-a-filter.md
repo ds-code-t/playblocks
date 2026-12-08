@@ -1,0 +1,64 @@
+# Everything is a filter: a consolidated finding layer (held proposal)
+
+Dan, 2026-12-07 21:14, looking at the grammar sandbox. "In" appears twice, as a context block and as a relationship filter. "With" also appears twice, as a relationship and as "with the" before a value. And a single element type like `Cell` already filters: it keeps the nodes that meet the Cell definition. He asked for a deep re-evaluation aimed at consolidation and mathematical consistency. This note replaces the block kinds of `finding-layer.md` and `step-grammar.md`; it changes no locked decision. Nothing here is locked.
+
+## 1. One kind of thing: a filter
+
+A **filter** takes a set of nodes and gives back a subset: `f(S) ⊆ S`. Every word of the finding layer is a filter, and a description is a chain of filters applied to the starting set (the scope: the Main Area, or the whole page if none is defined).
+
+There are two families, and the difference is mathematical:
+
+- **Pointwise filters** decide each node on its own: `σp(S) = { n ∈ S | p(n) }`. Element types, value tests, states and relationships are pointwise. Their order does not matter, because `σp ∘ σq = σq ∘ σp = σ(p ∧ q)`.
+- **Set filters** look at the whole set: `1st`, `2nd`, `last`, `exactly 3`. They depend on what is left, so they run after the pointwise filters of the same chain. "The 2nd Row with a red Cell" is the 2nd of the Rows that have a red Cell, as English reads it.
+
+## 2. The pills, consolidated
+
+| Pill | Filter | Formula | Replaces |
+| --- | --- | --- | --- |
+| **Type**: `Cell`, `Row`, `*` | keeps the nodes that meet the type's definition | `σ isCell` | the element block's type field |
+| **Value test**: `"Tea" content`, `starting with "T"`, `"5" number` | keeps the nodes whose part (named by the value type) compares as asked | `σ λn. cmp_T(part_T(n), v)` | "with the …", the comparison block, and the name before the type |
+| **State**: `visible`, `checked` | keeps the nodes in that state | `σ visible` | the state block (and the assertion words) |
+| **Relationship**: `with`, `contains`, `in`, `near`, `above`, `after`, … + an inner chain | keeps the nodes related to at least one node the inner chain finds | `σ λn. ∃m ∈ D(scope_r(n)) : r(n, m)` | relationship blocks, `between`, the "in X," context block |
+| **Position**: `1st`, `last` | picks from what is left, in reading order | `pick_k(S)` | the position field |
+| **Logic**: `and`, `or`, `not` over chains | combines filters | `f∘g`, `f(S) ∪ g(S)`, `S ∖ f(S)` | `and`, `or`, `not`, and the element `or` (union) |
+
+Six pill kinds instead of fourteen blocks, and every one is a filter.
+
+## 3. The duplicates, resolved
+
+1. **`in` the context and `in` the relationship are one filter.** `in the "Orders" Table, the last Row` is `the last Row in the "Orders" Table`: the Rows for which some node of the Orders Table chain contains them, then the last. The comma form is **sentence-level shorthand**: one `in` filter shared by every description in the rest of the step (`in the Orders Table, click the Edit Button and check the Paid Checkbox`). It distributes: `in E, D1 … Dk` means `D1 ∘ σin(E)`, …, `Dk ∘ σin(E)`. So it needs no block of its own.
+2. **`with` the relationship and `with the` value test are one word.** A value type names a **part** of a node: its content, its color, its size, its label. So `with the "Tea" content` reads "has a content part that is Tea", and `with the red Cell` reads "has a Cell part that is red". Both have the same form, `∃ part p of n : p passes the inner filter`. The only difference is what the inner thing is: a typed value (a part that is a value) or a chain (a part that is a node). One `with` pill, whose slot takes either a value chip or a chain. Each element type defines its parts in its definition map: for a value type, which part to read; for `with` and an element, which nodes count as held (inside, in the drawn box, owned by key).
+3. **The name before the type is a value test.** `"Address" Cell` is the chain `["Address" name] [Cell]`: a value test on the `name` part, plus a type filter. A value chip placed straight in a chain is a value test whose comparison is `is`. Before a type with no value type written, its value type is `name` (the label rule).
+4. **The element `or` (union) is the logic `or`.** `the "A" Button or the "B" Link` is `(["A" name][Button]) or (["B" name][Link])`. Since a type is a filter, a union of descriptions is an `or` of filters: `f(S) ∪ g(S)`.
+5. **`between A and B` is two relationships:** `[after A] [before B]`. It stays as a word (shorthand) but is not a separate kind.
+6. **`find` is not a filter; it is the start.** It names the starting set: the scope. In blocks it is the left end of a chain. In a step it is implicit.
+7. **`contains` versus `with`:** two relationship words of one pill kind. `contains` is strictly inside; `with` is "holds, as the type defines". This is a lexicon difference, not a grammar one.
+
+## 4. Which definition answers a word
+
+When a pill needs a definition (what `content` reads, what `with` means, what `visible` checks), it is looked up for **each node by the type that node meets**. That is the most specific type of the chain (variant over type over the default element, then by source, as locked in batches 10 and 11). A chain with no Type pill uses the default element's definitions. So adding `Cell` to a chain does two things at once: it filters to Cells, and it makes Cell's definitions answer the other pills for those nodes. That is why a chain usually has one Type pill, written by convention right after the position and the name.
+
+## 5. Order: written versus applied
+
+- **Written order** is English: position, name, type, then the rest (`the 2nd "Address" Cell with the "Tea" content that is visible`).
+- **Applied order:** every pointwise filter (any order, as they commute), then the set filters in the order written.
+- So the blocks can let pills be dragged anywhere in a chain, and the meaning only changes if a position moves relative to another position.
+
+## 6. Acting stays outside
+
+`ensure`, `verify`, `every`, `any`, `no`, `click` and `type` do not filter: they act on the result of a chain (item 12 and the acting layer). `ensure every Row is visible` is: chain A = `[Row]`, chain B = `[Row][visible]`, and `every` asserts `A ≠ ∅ ∧ A ⊆ B` (section 6 of `step-grammar.md`).
+
+## 7. What changes in the sandbox (to do on Dan's word)
+
+- One chain block: a row of pills, each pill one of the six kinds above, all pointed (all filters).
+- A value chip dropped straight into a chain becomes a value test.
+- One `with` pill whose slot takes a value chip or a chain.
+- `in` is a relationship pill; the "in X," context becomes a sentence prefix on the acting blocks that feeds every chain in the step.
+- `find`, the element `or`, `between` and the context block are removed as kinds; `between` stays as a word.
+- The reading shows the applied order: pointwise filters as one set-builder, then the positions.
+
+## 8. Questions for Dan
+
+1. **Position inside a relationship's chain:** `the Row with the 2nd Cell`. Is it the 2nd Cell of that Row (positions inside a relationship count within each candidate's part), or the 2nd Cell of the page? The proposal: within the part, because the inner chain runs in `scope_r(n)`.
+2. **Two Type pills in one chain** (`[Cell][Text]`): keep both (nodes that meet both definitions), or refuse it as a likely mistake?
+3. **Should the pills keep English order on screen** (position, name, type first), or may a person place them anywhere, with the reading putting them in English order?
