@@ -90,7 +90,9 @@ aside h2{font-size:18px}
   <ul id="mine"></ul>
 </section>
 
-<script src="https://unpkg.com/blockly@11.2.1/blockly.min.js"></script>
+<script>window.addEventListener('error',e=>{const r=document.getElementById('reading');if(r)r.insertAdjacentHTML('afterbegin','<p class="note">Something failed to load: '+String(e.message||'a script').replace(/</g,'&lt;')+'</p>')});</script>
+<script src="blockly.min.js"></script>
+<script>if(!window.Blockly){document.write('<script src="https://cdn.jsdelivr.net/npm/blockly@11.2.1/blockly.min.js"><\/script>')}</script>
 <script>
 {
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -135,7 +137,7 @@ const toolbox={kind:'categoryToolbox',contents:[
  {kind:'category',name:'Acting',colour:'0',contents:[L('Outside finding: how you act on the filtered set.'),{kind:'block',type:'pb_ensure'},{kind:'block',type:'pb_act'}]}
 ]};
 
-const ws=Blockly.inject('ws',{toolbox,trashcan:false,zoom:{controls:false,wheel:true,pinch:true,startScale:.9},move:{scrollbars:true,drag:true,wheel:true}});
+const ws=Blockly.inject('ws',{toolbox,sounds:false,trashcan:false,zoom:{controls:false,wheel:true,pinch:true,startScale:.9},move:{scrollbars:true,drag:true,wheel:true}});
 
 const V=b=>{if(!b)return{t:'',f:''};const v=b.getFieldValue('V'),vt=b.getFieldValue('VT');return{t:'"'+v+'"'+(vt==='(open)'?'':' '+vt),v,vt}};
 function filt(b,ctx){const t=[],f=[];for(;b;b=b.getNextBlock()){
