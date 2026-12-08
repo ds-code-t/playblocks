@@ -175,7 +175,7 @@ function addTo(b,what,after){Blockly.Events.setGroup(true);
   chain:()=>chainOf([mk('pb_type',{T:'Cell'})]),or:()=>{const o=mk('pb_or');o.getInput('A').connection.connect(mk('pb_test',{C:'is',V:'Paid',VT:'content'}).outputConnection);o.getInput('B').connection.connect(mk('pb_test',{C:'is',V:'Sent',VT:'content'}).outputConnection);return o}}[what]();
  const inp=b.appendValueInput(fid()).setCheck('Filter');
  if(after){const nx=b.inputList[b.inputList.indexOf(after)+1];if(nx&&nx!==inp)b.moveInputBefore(inp.name,nx.name)}else b.moveInputBefore(inp.name,'PLUS');
- inp.connection.connect(f.outputConnection);if(rel)addJoin(b,inp,rel);Blockly.Events.setGroup(false);tidy();read()}
+ inp.connection.connect(f.outputConnection);if(rel)addJoin(b,inp,rel);Blockly.Events.setGroup(false);oneType(f);tidy();read()}
 
 /* ---------- toolbox ---------- */
 const L=t=>({kind:'label',text:t,'web-class':'tlabel'});
@@ -236,8 +236,13 @@ ws.addChangeListener(e=>{
   if(d&&isFilter(d)){for(const o of recent){const ob=ws.getBlockById(o.id),p=ws.getBlockById(o.parent);if(!ob||!p||ob===d||ob.getParent())continue;
     const din=p.inputList.find(i=>i.connection&&i.connection.targetBlock()===d);if(din)insertBeside(p,din,ob,!(px<(centres[o.id]??Infinity)))}
    if(!d.getParent())dropAt(d)}
-  recent=[];tidy();read()},60)}});
+  recent=[];oneType(d);tidy();read()},60)}});
 
+/* one type per chain (Dan, 23:03): a second Type pill is refused */
+let typeNote='';
+function oneType(d){typeNote='';if(!d||d.type!=='pb_type')return;const p=d.getParent();if(!p||p.type!=='pb_chain')return;
+ const types=fins(p).map(i=>i.connection.targetBlock()).filter(x=>x&&x.type==='pb_type');if(types.length<2)return;
+ d.unplug();d.moveBy(20,60);typeNote='One type per chain: '+types.filter(x=>x!==d).map(x=>x.getFieldValue('T')).join(', ')+' is already there. For something that is two kinds at once (a box you type into that also opens a list), define a variant of one type, such as editable_Dropdown.'}
 /* ---------- reading: English order for the sentence, applied order for the formula ---------- */
 const vtOf=b=>{const vt=b.getFieldValue('VT');return !vt||vt==='(open)'?'name':vt};
 function pill(b,v,r){ // one pill → {k, t, f}; v names the node being tested; r the join word, for a nested chain
@@ -272,6 +277,7 @@ function read(){const out=[];
   else if(b.type==='pb_in'){const c=b.getInputTargetBlock('C');const X=c?chain(c):{t:'…',set:'…'};act(b.getInputTargetBlock('DO'),{t:'in '+X.t,set:X.set})}
   else if(b.type==='pb_ensure'||b.type==='pb_act')act(b,null);
   else if(isFilter(b)){const p=pill(b,'n');card((p.t||b.type)+' (loose pill)',p.f||'')}}
+ if(typeNote)out.unshift(`<div class="read" style="border-left-color:#d9443a"><div class="s">${esc(typeNote)}</div></div>`);
  document.getElementById('reading').innerHTML=out.join('')||'<p class="note">Drag a chain from the toolbox to start.</p>'}
 ws.addChangeListener(e=>{if(!e.isUiEvent&&!dragging)read()});
 

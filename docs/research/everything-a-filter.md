@@ -59,6 +59,6 @@ When a pill needs a definition (what `content` reads, what `with` means, what `v
 
 ## 8. Questions for Dan
 
-1. **Position inside a relationship's chain:** `the Row with the 2nd Cell`. Is it the 2nd Cell of that Row (positions inside a relationship count within each candidate's part), or the 2nd Cell of the page? The proposal: within the part, because the inner chain runs in `scope_r(n)`.
-2. **Two Type pills in one chain** (`[Cell][Text]`): keep both (nodes that meet both definitions), or refuse it as a likely mistake?
+1. **Settled (Dan, 22:34 to 23:03): two join words.** `with` counts across the whole scope (`the Row with the 2nd Cell`: the 2nd Cell of the page, then the Row holding it); `whose` counts inside each candidate (`the Row whose 2nd Cell is red`). The join word belongs to the outer chain, appears when a chain is dropped in or added from +, and goes when the inner chain is taken out. Was: **Position inside a relationship's chain:** `the Row with the 2nd Cell`. Is it the 2nd Cell of that Row (positions inside a relationship count within each candidate's part), or the 2nd Cell of the page? The proposal: within the part, because the inner chain runs in `scope_r(n)`.
+2. **Settled (Dan, 23:03): one Type pill per chain.** A second one is refused, with a hint: it would read as two kinds at once and confuse more than help. Something that really is two kinds at once (a box you type into that also opens a list) is defined as a variant of one type (`editable_Dropdown`), so the combination lives in a definition, not in a step.
 3. **Should the pills keep English order on screen** (position, name, type first), or may a person place them anywhere, with the reading putting them in English order?
