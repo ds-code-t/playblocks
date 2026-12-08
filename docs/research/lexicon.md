@@ -111,6 +111,7 @@ Decisions reached in the lexicon talk that are about the rest of PlayBlocks, not
   - Under it, a **browser profile** and a **desktop profile**. The desktop one has **Windows** and **Mac** below it; the browser one may have a sub-profile **per browser**, for browser-level things kept as element types though not in the DOM (the browser's own dialogs and prompts, tabs, differences such as Firefox's closed shadow roots).
   - Platform profiles (Pega and the like) sit under the browser profile; a project's own profiles sit under whichever fits and may build on any of them ("inherits from the Windows desktop profile").
 - **The right branch switches on by itself** from where the step runs (a page, the Windows desktop), and can still be overridden like any profile.
+- **A project's profiles need not follow the tree (held, Dan, 12:01):** one profile can mix anything, its own or overridden data types, browser types, page (DOM) types and operating-system types, across platforms. Within a profile, a conditional can split by platform ("on a Mac, this; on Windows, that"), or a project can keep separate profiles that switch on per platform. Either way is allowed; how neatly to organise it is the consumer project's choice.
 
 ## What these decisions change in PlayBlocks (running list, Dan, 11:41)
 
