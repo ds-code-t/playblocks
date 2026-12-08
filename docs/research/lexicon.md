@@ -37,12 +37,17 @@ In technical terms this is **lazy evaluation** (held, 14:31). Laziness decides *
 
 ## 2. Word kinds and roles
 
-**How the description group is organised (held, Dan, 11:25 to 11:27):** subcategories, each finished before the next.
-1. **Elements**, the things a description is about, in three parts (held, 11:28): **element types** (complete), **values** (quoted text, plain numbers), and **value types**, which mirror element types: an element type says what kind of thing an element is, a value type what kind of value a value is.
-2. States.
-3. Comparison words (`is`, `equals`, `containing`…).
-4. Structure words (`that`, `with`, `and`, `or`).
-5. Positions (ordinals).
+**Queries: the big category (held, Dan, 15:33 to 15:36; replaces "description group" and "elements" as the umbrella, since "element" clashes with element type).** Everything in a description is a query word, and every query word is a filter. Subcategories, each finished before the next:
+1. **Element types** (complete).
+2. **Values** (quoted text, plain numbers).
+3. **Value types**, mirroring element types.
+4. **States** (`checked`, `visible`, `red`): what condition a thing is in, a one-parameter filter.
+5. **Coupling words** (`is`, `equals`, `containing`, `with`…), filters that join two sides.
+6. **Structure words** (`that`, `with`, `and`, `or`).
+7. **Positions** (ordinals), filters that pick from what is there.
+Actions, checks and control words stay outside, as the verbs.
+
+**States are filters, wherever they are written (held, 15:30 to 15:34).** `the checked Button` and `the Button that is checked` give the same set, so a state, a colour or even a type may sit anywhere in a description. A state reads like an assertion only because a verb (`ensure`, `verify`) wraps the query and asks whether anything is left; there is no separate assertion category. One line stays clear: a query only reads, a verb acts or judges. Actions change the page, so they always come last, after all the filtering (actions as filters, such as what a click affected, may come later).
 
 
 Each word has one fixed **kind**, and takes a **role** from where it sits (held, 10:57).
