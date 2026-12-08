@@ -1,6 +1,6 @@
 # The lexicon: every word kind of a step, and its role (running document)
 
-Started 2026-12-08 11:05 (Dan, voice). A running record of the English grammar of PlayBlocks steps, settled one word kind at a time, before any blocks or code. Dan, 10:40: closing gaps and other open items are paused while this is worked out; once the English is pinned down, the blocks only draw it. Nothing here is locked. Lines marked **held** are Dan's; the rest are notes from the talk.
+Started 2026-12-08 11:05 (Dan, voice). A running record of the English grammar of PlayBlocks steps, settled one word kind at a time, before any blocks or code. Dan, 10:40: closing gaps and other open items are paused while this is worked out; once the English is pinned down, the blocks only draw it. **Locked (Dan, 15:30): everything marked held here up to 15:30 is locked as batch 17** (`docs/design.md`; gap G166; no build until the grammar is complete), with batches 15 and 16 and AGENTS.md principles 22 and 23 before it. Lines marked "proposed, not held" stay proposals; categories not yet gone through stay open.
 
 Three pieces, named apart (10:45):
 - **Grammar:** the rules for how words combine.

@@ -194,3 +194,7 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 - G164 (to build): tagged literals `[~tag: …~]` anywhere in a string, fence-length closing, the wrapper stored and kept until an action uses the value, logs and Workbench pills per tag, `mask` stored under a unique key.
 - G165 (to build): `raw` and `mask` as value types and save targets (`save … as mask`), the reverse blocks `resolve` and `unmask`, an unmask note in the run log.
 
+## From the lexicon talk, everything held so far (locked, Dan, 2026-12-08 15:30; design.md, "batch 17")
+
+- G166 (to build, held until the grammar is complete, Dan 15:30): every row of the table "What these decisions change in PlayBlocks" in `docs/research/lexicon.md` not covered by G157 to G165, with batch 17's seven replacements.
+

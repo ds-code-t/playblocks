@@ -495,6 +495,19 @@ Calls 10 to 20 of `docs/review/judgment-calls-clean-sheet.md`, locked at 01:47. 
 - **Analysis, classic, no neural network:** template mining, the three change rules against the baseline, failure grouping across tests, visual change sequences; after each scenario (the reporter, off the test path, within a budget) and on demand (`analyze run`). The same for snapshots: across the pages a run kept, repeating structures and stable versus unstable attributes, with the profile builder's structure code (`learnStructure`) as a shared library (`analyze structure`; `structure.json` beside each launch). Information only: no profile decision changes (that cluster is paused).
 - **Neural models: none now**, by both research reports. The seam for a later Workbench-only provider is the OCR and similarity hooks (`registerOcr`; `search similar` is MinHash today). (Open item 44: held by Dan, 2026-12-06 19:57; not yet confirmed.)
 
+## Decisions from the lexicon talk, batch 17: everything held in the lexicon so far (locked, Dan, voice, 2026-12-08 15:30)
+
+Every decision marked held in `docs/research/lexicon.md` up to 15:30 is locked ("lock what we have so far"), with its program notes; batches 15 and 16 and AGENTS.md principles 22 and 23 were locked before it. Lines still marked "proposed, not held" there stay proposals. The categories not yet gone through (states, comparison words, structure words and positions in full) stay open. **No build for now (Dan, 15:30):** so much is still changing that the build waits until the grammar is complete; the lexicon's table "What these decisions change in PlayBlocks" is the build list. Gap G166.
+
+Checked against earlier locks first (15:28), seven are replaced:
+- **Quote styles:** the 2026-12-03 match modes (a description keeps the mode of its quotes) and CS 64 are replaced: only double quotes make a string, single quotes wrap a slot, and how text is matched comes from a comparison modifier (default whitespace-normalised and case-sensitive).
+- **Lists:** the 2026-12-03 `(A, B, or C)` list is replaced by values side by side, the last `or` or `and` deciding (`any of` and `all of` as the explicit form); the comma keeps its 2026-12-03 job of splitting phrases.
+- **True and false:** the 2026-12-03 false-values rule and today's truthiness default merge: trimmed, matching pairs peeled off, lowercased; false when empty, blank, `0` or text reading as 0, an empty list or object, or exactly one of `false`, `no`, `null`, `nil`, `undefined`, `none`, `off`, `nan`; an unresolved template is false. "As written" (plain JavaScript) stays a choice, and a value can still carry its own rule.
+- **Remember** (locked 2026-12-04, built) is replaced by caching in each definition, with ready-made ones for the same cases (once per loop pass, per parent step, per test, for a time).
+- **`<el> is "x"`** (B10-11, built) becomes `equals "x"`; `is` is for states and types.
+- **Item 12's "words map to fixed logic"** becomes the default only: every keyword is overridable (principle 22).
+- **Batch 11's single PlayBlocks default profile** becomes the built-in profile tree (global, then browser with per-browser sub-profiles and desktop with Windows and Mac); the built-in name-prefix list (B10-1) and the bare-`x` rule (B10-2) move into profiles.
+
 ## Decisions from the lexicon talk, batch 16: resolution and tagged literals (locked, Dan, voice, 2026-12-08 15:01)
 
 Talked through 14:32 to 15:01 (`docs/research/lexicon.md`, "Resolution and caching" and "Expressions and resolution"), locked at 15:01 ("let's lock everything in"). Gaps G162 to G165. Changes the data model's rule that values are not resolved again (`docs/proposals/data-model.md`, rule 5, and "values set at run time are values").
