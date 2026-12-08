@@ -66,6 +66,8 @@ interface DsDoc {
     offsetRects?: number[][];
     scrollRects?: number[][];
     clientRects?: number[][];
+    /** Each layout object's text, pseudo-elements' drawn content included (G141). */
+    text?: number[];
   };
   scrollOffsetX?: number;
   scrollOffsetY?: number;
@@ -197,9 +199,15 @@ interface Nd {
   backend: number;
   shadow?: string;
   pseudo: boolean;
+  /** before, after or marker (G141). */
+  pseudoKind?: string;
+  /** The text its layout objects draw (pseudo-elements: their content, counters and attr() filled in). */
+  ltext?: string;
   style?: Record<StyleName, string>;
   /** Box in this document's viewport, CSS pixels. */
   box?: Box;
+  /** Its box with its pseudo-elements' boxes taken in, where they reach outside it (G141). */
+  hitBox?: Box;
   paint?: number;
   offsetH?: number;
   scrollR?: number[];
@@ -347,8 +355,9 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
     N.shadowRootType?.index.forEach((x, k) => {
       list[x].shadow = str(N.shadowRootType!.value[k]);
     });
-    N.pseudoType?.index.forEach((x) => {
+    N.pseudoType?.index.forEach((x, k) => {
       list[x].pseudo = true;
+      list[x].pseudoKind = str(N.pseudoType!.value[k]);
     });
     N.inputValue?.index.forEach((x, k) => {
       list[x].inputValue = str(N.inputValue!.value[k]);
@@ -383,6 +392,8 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
       if (off?.length) n.offsetH = off[3];
       if (L.scrollRects?.[li]?.length) n.scrollR = L.scrollRects[li];
       if (L.clientRects?.[li]?.length) n.clientR = L.clientRects[li];
+      const t = L.text?.[li];
+      if (t !== undefined && t >= 0 && S[t]) n.ltext = (n.ltext ?? '') + S[t];
     });
     docs.push(list);
   });
@@ -422,6 +433,33 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
     for (let p = n.parent; p; p = p.parent) if (p === a) return true;
     return false;
   };
+  /**
+   * What a pseudo-element draws (batch 10, G141): its layout text and its anonymous children's,
+   * kept only when drawn (laid out, visible, opacity above 0, font size above 0). The alt-text form
+   * (`content: "\f00d" / "Close"`) is drawn as its glyph; the name is read from the content itself.
+   */
+  const pseudoDrawn = (p: Nd): string => {
+    const st = p.style;
+    if (!p.box || (st && (st.visibility !== 'visible' || Number(st.opacity) === 0))) return '';
+    if (st && Number.parseFloat(st['font-size']) === 0) return '';
+    const parts: string[] = [];
+    const walk = (m: Nd) => {
+      if (m.ltext) parts.push(m.ltext);
+      for (const k of m.kids) walk(k);
+    };
+    walk(p);
+    return parts.join('');
+  };
+  /** An element's drawn pseudo content by kind: { before, after, marker }. */
+  const pseudoOf = (n: Nd): Record<string, string> => {
+    const out: Record<string, string> = {};
+    for (const k of n.kids)
+      if (k.pseudo && k.pseudoKind && /^(before|after|marker)$/.test(k.pseudoKind)) {
+        const t = pseudoDrawn(k);
+        if (t) out[k.pseudoKind] = (out[k.pseudoKind] ?? '') + t;
+      }
+    return out;
+  };
   /** Text drawn inside an element's box, in visible ink. */
   const inkText = (n: Nd): string => {
     const box = n.box;
@@ -430,7 +468,14 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
     if (!box.w || !box.h) return '';
     const out: string[] = [];
     const walk = (m: Nd) => {
-      if (m.pseudo) return;
+      // Pseudo-elements' drawn text is part of their owner's words, in order (G141).
+      if (m.pseudo) {
+        if (m.pseudoKind === 'before' || m.pseudoKind === 'after') {
+          const t = pseudoDrawn(m).trim();
+          if (t) out.push(t);
+        }
+        return;
+      }
       if (m.type === 3) {
         if (!m.value.trim() || !m.box) return;
         const st = styleOf(m);
@@ -574,7 +619,22 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
       const st = n.style;
       if (!st || st['pointer-events'] === 'none' || st.visibility !== 'visible') continue;
       if (n.box.w <= 0 || n.box.h <= 0) continue;
-      const b = n.clipTo ? intersect(n.clipTo, n.box) : n.box;
+      // A pseudo box reaching outside its owner (an absolutely placed × or badge) is where a click
+      // lands on the owner too (G141): the owner's hit box takes it in.
+      let own = n.box;
+      for (const k of n.kids)
+        if (k.pseudo && k.box && k.box.w > 0 && k.box.h > 0) {
+          const x = Math.min(own.x, k.box.x);
+          const y = Math.min(own.y, k.box.y);
+          own = {
+            x,
+            y,
+            w: Math.max(own.x + own.w, k.box.x + k.box.w) - x,
+            h: Math.max(own.y + own.h, k.box.y + k.box.h) - y,
+          };
+        }
+      if (own !== n.box) n.hitBox = own;
+      const b = n.clipTo ? intersect(n.clipTo, own) : own;
       if (!b || b.w <= 0 || b.h <= 0) continue;
       const x0 = Math.floor(Math.max(0, b.x) / CELL);
       const y0 = Math.floor(Math.max(0, b.y) / CELL);
@@ -597,7 +657,7 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
     const cand = grids[doc].get(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`) ?? [];
     let best: Nd | undefined;
     for (const n of cand) {
-      const b = n.clipTo ? intersect(n.clipTo, n.box!) : n.box!;
+      const b = n.clipTo ? intersect(n.clipTo, n.hitBox ?? n.box!) : (n.hitBox ?? n.box!);
       if (!b || x < b.x || y < b.y || x >= b.x + b.w || y >= b.y + b.h) continue;
       if (!best || n.paint! > best.paint! || (n.paint === best.paint && order.get(n)! > order.get(best)!))
         best = n;
@@ -675,6 +735,9 @@ export function serializeDomSnapshot(reply: DsReply, opts: DomSnapOptions): DomS
       const st = el.style;
       const parts: string[] = [`<${tag} data-pb-id="${ref}"`];
       if (el.shadow === 'closed') parts.push(' data-pb-closed="1"');
+      // Drawn pseudo content (G141), on the owner: words, glyphs, required marks, units, counts.
+      for (const [k, v] of Object.entries(pseudoOf(el)))
+        parts.push(` data-pb-${k}="${escA(v.slice(0, 200))}"`);
       for (const [k, v0] of el.attrs) {
         if (!KEEP_ATTR.test(k)) continue;
         let v = v0;
