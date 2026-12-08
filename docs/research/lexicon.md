@@ -9,6 +9,8 @@ Three pieces, named apart (10:45):
 
 Guiding principle (held, 10:04 to 10:05; `everything-a-filter.md`, section 14): every keyword is overridable, with no exceptions. Each word below ships with a default meaning that a type, variant or profile can redefine.
 
+**Guiding principle (held, Dan, 14:25 to 14:27): nothing resolves, evaluates or runs until it is needed to execute.** Templates, expressions, phrases, steps and branches alike. Resolution starts outside and goes left to right; an inner piece finishes first but never starts first, like a function call that begins and then waits for the calls it makes. A branch that is never reached is never touched, splices included.
+
 **Hard rule (held, Dan, 12:08 to 12:10): the whole defines the relation, never the part.** In a coupling word that joins a whole and a part, the whole owns the definition and decides by what the other side is (a string, a type, a data element). In `A contains B`, A defines `contains`; in `the "Name" key of the Row` and `the Cell in the Table`, the Row and the Table define `of` and `in`. Whichever side of the word the whole sits on owns it, like a method on its receiver; a part never decides whether it is contained.
 
 **Coupling words without a whole (held, Dan, 12:11 to 12:14).** Each coupling word declares its whole: left, right or none. With none (`equals`, `near`, `above`, `before`, `greater than` compare two things on an equal footing), a type may still define the word from either side, since English often has a figure and a ground ("the fish is near the water": the water is the fixed reference). When both sides define it, the order is fixed: the ground first (usually the right side), then the subject, then the word's own default in the profile.
@@ -107,6 +109,19 @@ Each word has one fixed **kind**, and takes a **role** from where it sits (held,
 - **A variable that does not exist at all is unresolved**, apart from empty: the warning and flag of batch 14 (G158). Marking the place is what tells "empty on purpose" from "missing".
 - **The run log shows the sentence before and after filling**, with the order things were resolved in, nested templates included.
 
+- **A single-quoted slot is one sealed unit (14:03):** in `'{{x}}' number`, `number` applies to the whole slot, whatever fills it; after a bare `{{x}}` it would be unclear what `number` modifies.
+
+### Expressions and resolution (held, Dan, 14:04 to 14:27)
+
+- **Expressions are JSONata**, kept (14:15): an expression in parentheses inside a template is evaluated as JSONata. JSONata has no delimiters of its own; it joins with the words `and` and `or` (no `||` or `&&`), which match the lexicon. Facts checked on 1.8.7, the installed version: `()` gives no result (JSONata's empty sequence), which is neither null nor an error and is false in a condition; `??` does not exist (`$exists(x) ? x : 0` is the working form).
+- **A single-quoted `'{{x}}'` in an expression is a sealed operand:** PlayBlocks hands it to JSONata as a call to its own resolver (like `$ref("x")`), never as text. It is resolved only when JSONata reaches that operand (short-circuiting holds), it is always one operand, and a filled value can never add operators. Reached and missing, it has no value: false by the truthiness rule, with a warning, not an error.
+- **A bare `{{x}}` in an expression is spliced as text** when evaluation reaches that expression, before the expression is parsed, so it can supply an operator or any piece of syntax (the wildcard rule). A splice is parsed as a self-contained piece filling only its own spot; it cannot change parts already read. The log shows the expression before and after splicing.
+- **JSONata's own variables never collide with references:** `$y`, assigned inside an expression, is JSONata's and scoped to it; `'{{x}}'` always goes through PlayBlocks' resolution order. The whole expression carries one resolution strategy, the layered order regular references use, and a single reference may override it for itself. Both reference forms use the same sources (`file:` and `key:` paths and the rest).
+- **A default for one evaluation sits outside the slot:** `('{{x}}' ?? 0)`, in parentheses so it reads as an expression. It applies only there; nothing is written back to the data, so other steps still see x as missing. `??` replaces only a missing value; a real `0`, empty string or `false` stays. It needs a newer JSONata or PlayBlocks' own handling before JSONata sees it.
+- **Nesting at any depth:** a parser pairs every delimiter (`{{ }}`, quotes, parentheses) at any depth before anything runs; a mismatch is an error. In `'{{user.{{field}}}}'` the outer reference is reached first and resolves `{{field}}` because it needs it for its key.
+- **Tracing (14:22):** every resolution in PlayBlocks (templates, expressions, phrases, steps) logs what resolved to what, from which source and in what order, so it can be stepped forward and back, at least in the detailed logs.
+- **Nothing resolves before running:** the save check and the Workbench's preview parse without resolving anything, so they cannot cause side effects; a preview may show values from a previous run, labelled as last seen. A custom step that truly needs everything resolved up front has to declare it.
+
 ### Categories are abstract parent types (held, 13:10 to 13:20)
 
 - The categories that name slots are ordinary types high in the nesting: Element at the top, with DOM Element, Data Element and Desktop Element under it, and the real types under those. `'Data Element: {{x}}'` accepts anything that builds on Data Element, and its pill offers what that parent defines. What all variants share is simply their parent's definition: nothing is scanned. Profiles add or override categories like anything else.
@@ -180,6 +195,7 @@ Every decision from this talk and the morning before it that changes existing be
 | 15 | The built-in profile tree (global, then browser with per-browser sub-profiles and desktop with Windows and Mac), switched on by where a step runs; data types in the global profile; each type lists the actions it supports | Batch 11's single PlayBlocks default profile becomes a tree; the built-in profiles' places in the precedence |
 | 16 | The whole defines the relation; data elements (Data Table, Data Row, Data Cell) with `of`; `value` beside `content` | Where relation words live in type definitions (on the whole); the data types and their coercion to text |
 | 17 | Template forms (bare wildcard, quoted value, declared category slot); the run log before and after filling; categories as abstract parent types; the base-class rule; the default truthiness | The template parser and its errors (batch 9's rules, G128, G157, G158); variant checks on save; the Workbench's placeholder pills |
+| 18 | Nothing resolves until needed (outside in, left to right); JSONata with sealed `'{{x}}'` operands as resolver calls; bare splices; `$y` apart from references; defaults outside the slot (`??` to add); delimiter pairing at any depth; tracing every resolution | The template resolver (today it resolves before evaluating), `src/template/query.ts`, the run log's detail |
 
 ## Open, next
 
