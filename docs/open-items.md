@@ -6,6 +6,18 @@ Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so e
 
 ## Groups to review, lock and build
 
+### Group 0. Judgment calls from today's builds (added 2026-12-07 17:05; they were only in the build reports)
+
+From `docs/review/build-2026-12-07-batches-3-4.md` (22), `-batch-5.md` (16), `-batch-6.md` (7), `-batch-7.md` (7), `-batch-8.md` (5), `-batch-9.md` (5): 62 calls, numbered here as B34-n, B5-n and so on. In five review batches:
+
+| Batch | Calls |
+| --- | --- |
+| A. Already settled by a later lock (to confirm as closed) | B9-4 (frames: Main Area, batch 10), B5-9 (`usual` ways: no "do the usual", batch 11), B5-10 (the clash in a dialog: profiles shown as blocks in the effective view, batch 11), B5-16 (three icon libraries: all eight, batch 10), B8-5 (the stopgaps kept: speed accepted, batch 10) |
+| B. Saved as files, edited as blocks (the "everything is blocks" question) | B5-4, 5, 6, 8, 13 (profile folder, `profile.yaml`, the `profile` setting, `--copy`, `catalog-map.yaml`), B6-1, 2, 7 (trust lists on the profile block, learning, migration), B7-2, 5 (secret-field definitions as data, the utilities file) |
+| C. Finding and naming details | B5-1, 2, 3, 7, 11, 12, 14, 15, B6-3, 4, 5, 6, B9-5 |
+| D. Messages, checks and templates | B7-1, 3, 4, 6, 7, B8-1 to 4, B9-1, 2, 3 |
+| E. Pictures, logs, capture and streaming (batches 3 and 4) | B34-1 to 22 |
+
 ### Group 1. Data design sessions (parked for a fresh session, Dan 02:57)
 
 | # | Item |
