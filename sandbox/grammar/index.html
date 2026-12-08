@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlayBlocks grammar sandbox</title>
+<meta name="claude:search" content="A Blockly sandbox for working out the grammar of PlayBlocks step sentences. Drag element types, typed values, filters and relationships from a described toolbox and see each combination read back as a sentence and as a chain of set filters. A grammar dictionary tab lists every word kind with its shape and examples.">
+<style>
+/* VOICE: a working bench for a language designer, calm and exact.
+   IDEA: a typesetter's case of word blocks beside a proof sheet.
+   PICTURE: the Blockly workspace itself, with the live reading beside it.
+   COLOUR and TYPE: white and ink, steel panel, one yellow for the reading; Inter Tight + Inter.
+   LAYOUT: tabs; workspace left, reading right; stacked under 900px. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#e8ecef);--panel:light-dark(#eef1f4,#1a1f24);--line:light-dark(#d5dbe0,#2b3238);--hi:#ffd84a;--mute:light-dark(#55606a,#9aa6b0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+button{font:inherit;min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Inter+Tight:wght@600&display=swap">
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px max(3vw,14px);border-bottom:1px solid var(--line)}
+header h1{font-size:22px;margin:0}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.note{font-size:13px;color:var(--mute);margin:0}
+</style>
+<header>
+  <div><h1>Grammar sandbox</h1><p class="note">Blockly only, no backing code. Drag words, combine them, read the result.</p></div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-v="bench">Bench</button>
+    <button role="tab" aria-selected="false" data-v="dictionary">Dictionary</button>
+    <button role="tab" aria-selected="false" data-v="words">Add a word</button>
+  </nav>
+</header>
+
+<style>
+.view{display:none}.view.on{display:block}
+#bench.on{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);height:calc(100vh - 76px);min-height:560px}
+#ws{position:relative;min-height:460px}
+aside{border-left:1px solid var(--line);padding:16px;overflow:auto;background:var(--panel)}
+aside h2{font-size:18px}
+.read{background:var(--bg);border:1px solid var(--line);border-left:6px solid var(--hi);border-radius:8px;padding:10px 12px;margin:0 0 12px}
+.read .s{font-weight:600}.read code{display:block;margin-top:6px;font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.ex{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 16px}.ex button{font-size:14px;min-height:40px}
+@media(max-width:900px){#bench.on{grid-template-columns:1fr;height:auto}#ws{height:70vh}aside{border-left:0;border-top:1px solid var(--line)}}
+</style>
+<section id="bench" class="view on">
+  <div id="ws" aria-label="Blockly workspace"></div>
+  <aside>
+    <h2>Examples</h2>
+    <div class="ex" id="examples"></div>
+    <h2>Reading</h2>
+    <p class="note">Each top block, read back as a sentence and as a chain of filters on a node set. The finding layer is everything inside "find"; the acting layer is the outer block.</p>
+    <div id="reading"><p class="note">Drag a block from the toolbox to start.</p></div>
+  </aside>
+</section>
+
+<style>
+#dictionary{padding:clamp(20px,3vw,40px) max(5vw,16px);max-width:1240px}
+#dictionary table{border-collapse:collapse;width:100%;margin:8px 0 28px;font-size:15px}
+#dictionary th,#dictionary td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:start;vertical-align:top}
+#dictionary th{font-size:13px;color:var(--mute);font-weight:600}
+#dictionary code{background:var(--panel);padding:1px 4px;border-radius:4px}
+#dictionary h2{font-size:26px;margin-top:20px}#dictionary p{max-width:70ch}
+</style>
+<section id="dictionary" class="view"></section>
+
+<style>
+#words{padding:clamp(20px,3vw,40px) max(5vw,16px);max-width:720px}
+#words form{display:grid;gap:12px;margin:12px 0 20px}
+#words label{display:grid;gap:4px;font-weight:600}
+#words input,#words select{font:16px Inter,sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+#mine li{margin:4px 0}
+</style>
+<section id="words" class="view">
+  <h2>Add a word of your own</h2>
+  <p>New words join a kind that already exists, so no grammar rule changes: they appear in the toolbox and the dictionary at once. Saved in this browser only.</p>
+  <form id="addf">
+    <label>Kind
+      <select id="k"><option value="type">Element type (Capitalised)</option><option value="vtype">Value type (lowercase, after a value)</option><option value="state">State</option><option value="cmp">Comparison word</option><option value="rel">Relationship word</option></select></label>
+    <label>Word <input id="w" required placeholder="Ledger line, phone-number, faded, beside"></label>
+    <label>What it means <input id="d" placeholder="One line"></label>
+    <button type="submit">Add</button>
+  </form>
+  <ul id="mine"></ul>
+</section>
+
+<script src="https://unpkg.com/blockly@11.2.1/blockly.min.js"></script>
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let mine=[];try{mine=JSON.parse(localStorage.getItem('pbg-words')||'[]')}catch(e){mine=[]}
+
+const W={
+ type:[['Button','a pressable control'],['Link','a navigation link'],['Text','visible words; its name is its text'],['Textbox','a field you type into; named by its label'],['Checkbox','a box that is checked or not'],['Radio Button','one choice of a group'],['Dropdown','a list you open and pick from'],['Option','one entry of a Dropdown'],['Selection','what a Dropdown shows as chosen'],['Table','rows and columns of cells'],['Row','one row; named by its label column or its whole text'],['Cell','a value cell; named by its column header'],['Column header','a header cell of a column'],['Row header','a header cell of a row'],['Field','any labelled value: a control, a read-only value, a cell under its header'],['Section','a region named by its heading or label'],['Dialog','a dialog or message box'],['Tab','a tab; selected or not'],['Icon','a picture with a meaning'],['Error','an error message linked to a field'],['Main Area','the main part of the screen, when defined'],['Data Table','a table of data (not on screen)'],['Data Row','a row of a Data Table'],['List','a list in the data'],['Map','a key-value object in the data'],['*','anything: an element of open type']],
+ vtype:[['(open)','no type written: its place decides (before a type it is the name)'],['name','the label; the implicit type of a value before an element type'],['content','what is inside: typed text, the chosen option, a cell\'s text'],['text','the visible words'],['number','read as a number: "5" matches "5.00"'],['integer','a whole number'],['float','a decimal number'],['color','a colour by hex or name, compared by closeness'],['date','a calendar date'],['duration','a length of time: "1 second"'],['size','how many items (data)'],['attribute','an HTML attribute, under the hood']],
+ state:[['visible','shown on screen'],['displayed','present and visible'],['invisible','present but not shown'],['present','exists, shown or not'],['checked','ticked'],['selected','chosen'],['enabled','usable'],['disabled','greyed out'],['expanded','opened'],['empty','has no value']],
+ cmp:[['is','equal, in the value type\'s own way (the default)'],['containing','holds it as a part'],['starting with','begins with it'],['ending with','ends with it'],['matching','fits the pattern'],['greater than','more than (numbers, dates)'],['at least','that much or more'],['less than','less than']],
+ rel:[['with','holds it (by default: inside, in the drawn box, or owned by key); a type may redefine'],['containing','strictly inside'],['in','is inside it'],['near','close by on screen'],['above','drawn above it'],['below','drawn below it'],['left of','drawn to its left'],['right of','drawn to its right'],['after','after it in reading order'],['before','before it in reading order'],['without','does not hold it']]
+};
+for(const m of mine) (W[m.k]||[]).push([m.w,m.d||'your own word']);
+const opts=k=>W[k].map(([w])=>[w,w]);
+const tip=(k,w)=>(W[k].find(x=>x[0]===w)||[,''])[1];
+
+Blockly.defineBlocksWithJsonArray([
+ {type:'pb_find',message0:'find %1',args0:[{type:'input_value',name:'E',check:'Element'}],colour:45,tooltip:'Finding layer: gives back a set of nodes.'},
+ {type:'pb_element',message0:'the %1 %2 %3',args0:[{type:'field_dropdown',name:'POS',options:[['—','none'],['1st','1st'],['2nd','2nd'],['3rd','3rd'],['last','last']]},{type:'input_value',name:'NAME',check:'Value'},{type:'field_dropdown',name:'TYPE',options:()=>opts('type')}],message1:'%1',args1:[{type:'input_statement',name:'F',check:'Filter'}],output:'Element',colour:210,tooltip:'An element: position, a name (a value before the type), the type, then filters that all apply to this element.'},
+ {type:'pb_value',message0:'"%1" %2',args0:[{type:'field_input',name:'V',text:'Tea'},{type:'field_dropdown',name:'VT',options:()=>opts('vtype')}],output:'Value',colour:160,tooltip:'A raw value and, after it, its value type.'},
+ {type:'pb_cmp',message0:'%1 %2',args0:[{type:'field_dropdown',name:'W',options:()=>opts('cmp')},{type:'input_value',name:'V',check:'Value'}],previousStatement:'Filter',nextStatement:'Filter',colour:290,tooltip:'A comparison: tests the value type of its value (the name if open).'},
+ {type:'pb_withv',message0:'with the %1',args0:[{type:'input_value',name:'V',check:'Value'}],previousStatement:'Filter',nextStatement:'Filter',colour:290,tooltip:'A typed value meets the element: the type says which part to read, the value type how to compare.'},
+ {type:'pb_state',message0:'that is %1 %2',args0:[{type:'field_dropdown',name:'NOT',options:[['',''],['not','not']]},{type:'field_dropdown',name:'S',options:()=>opts('state')}],previousStatement:'Filter',nextStatement:'Filter',colour:20,tooltip:'A state, as a filter. The assertion words are filters too.'},
+ {type:'pb_rel',message0:'%1 %2',args0:[{type:'field_dropdown',name:'R',options:()=>opts('rel')},{type:'input_value',name:'E',check:'Element'}],previousStatement:'Filter',nextStatement:'Filter',colour:330,tooltip:'A relationship: keeps the elements that stand in it to some element of the inner description.'},
+ {type:'pb_between',message0:'between %1 and %2',args0:[{type:'input_value',name:'A',check:'Element'},{type:'input_value',name:'B',check:'Element'}],previousStatement:'Filter',nextStatement:'Filter',colour:330,inputsInline:true,tooltip:'After A and before B, in reading order.'},
+ {type:'pb_in',message0:'in %1 , %2',args0:[{type:'input_value',name:'C',check:'Element'},{type:'input_value',name:'E',check:'Element'}],output:'Element',colour:240,tooltip:'Context: anything inside C, then narrowed by the next element.'},
+ {type:'pb_ensure',message0:'ensure %1 of %2',args0:[{type:'field_dropdown',name:'Q',options:[['the found one','the'],['every one','every'],['any one','any'],['none','no']]},{type:'input_value',name:'E',check:'Element'}],message1:'passes %1',args1:[{type:'input_statement',name:'F',check:'Filter'}],colour:0,tooltip:'Acting layer: compares the found set with the set that passes the filters.'},
+ {type:'pb_act',message0:'%1 %2 %3',args0:[{type:'field_dropdown',name:'V',options:[['click','click'],['type into','type into'],['save','save']]},{type:'field_dropdown',name:'Q',options:[['the','the'],['every','every']]},{type:'input_value',name:'E',check:'Element'}],colour:0,tooltip:'Acting layer: a verb on the found set.'}
+]);
+for(const k of ['pb_element','pb_value','pb_cmp','pb_state','pb_rel']){
+  const f={pb_element:['TYPE','type'],pb_value:['VT','vtype'],pb_cmp:['W','cmp'],pb_state:['S','state'],pb_rel:['R','rel']}[k];
+  const b=Blockly.Blocks[k],init=b.init;b.init=function(){init.call(this);this.setTooltip(()=>{const w=this.getFieldValue(f[0]);return w+': '+tip(f[1],w)})};
+}
+
+const L=t=>({kind:'label',text:t});
+const toolbox={kind:'categoryToolbox',contents:[
+ {kind:'category',name:'Finding',colour:'45',contents:[L('find: the finding layer gives back a set of nodes'),{kind:'block',type:'pb_find'},L('in X, Y: context, anything in X, narrowed by Y'),{kind:'block',type:'pb_in'}]},
+ {kind:'category',name:'Element types',colour:'210',contents:[L('Capitalised: what kind of node. A value before it is its name.'),{kind:'block',type:'pb_element'},...W.type.slice(0,26).map(([w,d])=>L(w+': '+d))]},
+ {kind:'category',name:'Values',colour:'160',contents:[L('A raw value, then its lowercase value type.'),{kind:'block',type:'pb_value'},...W.vtype.map(([w,d])=>L(w+': '+d))]},
+ {kind:'category',name:'Filters',colour:'290',contents:[L('Each filter narrows the same element; chain as many as you like.'),{kind:'block',type:'pb_withv'},{kind:'block',type:'pb_cmp'},{kind:'block',type:'pb_state'},...W.cmp.map(([w,d])=>L(w+': '+d))]},
+ {kind:'category',name:'Relationships',colour:'330',contents:[L('Join this element to another description.'),{kind:'block',type:'pb_rel'},{kind:'block',type:'pb_between'},...W.rel.map(([w,d])=>L(w+': '+d))]},
+ {kind:'category',name:'Acting',colour:'0',contents:[L('Outside finding: how you act on the filtered set.'),{kind:'block',type:'pb_ensure'},{kind:'block',type:'pb_act'}]}
+]};
+
+const ws=Blockly.inject('ws',{toolbox,trashcan:false,zoom:{controls:false,wheel:true,pinch:true,startScale:.9},move:{scrollbars:true,drag:true,wheel:true}});
+
+const V=b=>{if(!b)return{t:'',f:''};const v=b.getFieldValue('V'),vt=b.getFieldValue('VT');return{t:'"'+v+'"'+(vt==='(open)'?'':' '+vt),v,vt}};
+function filt(b,ctx){const t=[],f=[];for(;b;b=b.getNextBlock()){
+  if(b.type==='pb_cmp'){const x=V(b.getInputTargetBlock('V'));const vt=x.vt&&x.vt!=='(open)'?x.vt:'name';t.push(x.vt&&x.vt!=='(open)'?`with ${x.vt} ${b.getFieldValue('W')} "${x.v}"`:b.getFieldValue('W')+' '+x.t);f.push(`${vt}(n) ${b.getFieldValue('W')} "${x.v??''}"`)}
+  else if(b.type==='pb_withv'){const x=V(b.getInputTargetBlock('V'));const vt=x.vt&&x.vt!=='(open)'?x.vt:'?open';t.push('with the '+x.t);f.push(`${vt}(n) is "${x.v??''}"`)}
+  else if(b.type==='pb_state'){const n=b.getFieldValue('NOT');t.push('that is '+(n?'not ':'')+b.getFieldValue('S'));f.push((n?'not ':'')+b.getFieldValue('S')+'(n)')}
+  else if(b.type==='pb_rel'){const e=el(b.getInputTargetBlock('E'));t.push(b.getFieldValue('R')+' '+e.t);f.push(`∃m∈{${e.f}}: ${b.getFieldValue('R')}(n,m)`)}
+  else if(b.type==='pb_between'){const a=el(b.getInputTargetBlock('A')),c=el(b.getInputTargetBlock('B'));t.push('between '+a.t+' and '+c.t);f.push(`after(n,{${a.f}}) and before(n,{${c.f}})`)}
+ }return{t,f}}
+function el(b){if(!b)return{t:'…',f:'…'};
+ if(b.type==='pb_in'){const c=el(b.getInputTargetBlock('C')),e=el(b.getInputTargetBlock('E'));return{t:'in '+c.t+', '+e.t,f:`${e.f} within {${c.f}}`}}
+ const pos=b.getFieldValue('POS'),ty=b.getFieldValue('TYPE'),nm=b.getInputTargetBlock('NAME');const x=nm?V(nm):null;
+ const fl=filt(b.getInputTargetBlock('F'));
+ const t=['the',pos!=='none'?pos:'',x?x.t:'',ty,...fl.t].filter(Boolean).join(' ');
+ const conds=[];if(x)conds.push(`${x.vt&&x.vt!=='(open)'?x.vt:'name'}(n) is "${x.v}"`);conds.push(...fl.f);
+ let f=`n ∈ ${ty}`+(conds.length?' | '+conds.join(' ∧ '):'');if(pos!=='none')f=`${pos} of {${f}}`;return{t,f}}
+function read(){const out=[];for(const b of ws.getTopBlocks(true)){let s,f;
+  if(b.type==='pb_find'){const e=el(b.getInputTargetBlock('E'));s='find '+e.t;f='{ '+e.f+' }'}
+  else if(b.type==='pb_ensure'){const e=el(b.getInputTargetBlock('E')),q=b.getFieldValue('Q'),fl=filt(b.getInputTargetBlock('F'));const A='{'+e.f+'}',B=fl.f.join(' ∧ ')||'true';s=`ensure ${q==='the'?'':q+' '}${e.t.replace(/^the /,q==='the'?'the ':'')} ${fl.t.map(x=>x.replace(/^that is /,'is ')).join(' and ')}`;f={the:`first of A passes B`,every:`A ⊆ {n | ${B}}`,any:`A ∩ {n | ${B}} ≠ ∅`,no:`A ∩ {n | ${B}} = ∅`}[q]+`, where A = ${A}`}
+  else if(b.type==='pb_act'){const e=el(b.getInputTargetBlock('E'));s=b.getFieldValue('V')+' '+e.t.replace(/^the /,b.getFieldValue('Q')+' ');f=b.getFieldValue('V')+' on '+(b.getFieldValue('Q')==='every'?'each of ':'the one of ')+'{'+e.f+'}'}
+  else if(b.outputConnection){const e=b.type==='pb_value'?{t:V(b).t,f:'a value'}:el(b);s=e.t+' (not attached)';f=e.f}
+  else continue;out.push(`<div class="read"><div class="s">${esc(s)}</div><code>${esc(f)}</code></div>`)}
+ document.getElementById('reading').innerHTML=out.join('')||'<p class="note">Drag a block from the toolbox to start.</p>'}
+ws.addChangeListener(e=>{if(!e.isUiEvent)read()});
+
+const E=(pos,name,vt,type,filters)=>({type:'pb_element',fields:{POS:pos,TYPE:type},inputs:{...(name?{NAME:{block:{type:'pb_value',fields:{V:name,VT:vt}}}}:{}),...(filters?{F:{block:filters}}:{})}});
+const chain=a=>a.reduceRight((n,b)=>n?{...b,next:{block:n}}:b,null);
+const EX={
+ 'The 2nd Address Cell':{type:'pb_find',inputs:{E:{block:E('2nd','Address','(open)','Cell')}}},
+ 'Cell with Tea content':{type:'pb_find',inputs:{E:{block:E('none',null,null,'Cell',{type:'pb_withv',inputs:{V:{block:{type:'pb_value',fields:{V:'Tea',VT:'content'}}}}})}}},
+ 'Row with a red Cell':{type:'pb_find',inputs:{E:{block:E('none',null,null,'Row',{type:'pb_rel',fields:{R:'with'},inputs:{E:{block:E('none',null,null,'Cell',{type:'pb_withv',inputs:{V:{block:{type:'pb_value',fields:{V:'red',VT:'color'}}}}})}}})}}},
+ 'Chained tests':{type:'pb_find',inputs:{E:{block:E('none','Item','(open)','Cell',chain([{type:'pb_cmp',fields:{W:'starting with'},inputs:{V:{block:{type:'pb_value',fields:{V:'T',VT:'content'}}}}},{type:'pb_cmp',fields:{W:'containing'},inputs:{V:{block:{type:'pb_value',fields:{V:'ea',VT:'content'}}}}},{type:'pb_state',fields:{NOT:'',S:'visible'}}]))}}},
+ 'Context':{type:'pb_find',inputs:{E:{block:{type:'pb_in',inputs:{C:{block:E('none','Orders','(open)','Table')},E:{block:E('last',null,null,'Row')}}}}}},
+ 'ensure every Row is visible':{type:'pb_ensure',fields:{Q:'every'},inputs:{E:{block:E('none',null,null,'Row')},F:{block:{type:'pb_state',fields:{NOT:'',S:'visible'}}}}}
+};
+document.getElementById('examples').innerHTML=Object.keys(EX).map(k=>`<button data-x="${esc(k)}">${esc(k)}</button>`).join('');
+document.getElementById('examples').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.x;if(!k)return;ws.clear();const b=Blockly.serialization.blocks.append(EX[k],ws);b.moveBy(30,30);read()});
+
+const KINDS=[['Element type','type','Capitalised. Gives a set of nodes of that kind, in reading order.','—','<code>Cell</code>, <code>Data Row</code>'],['Value','value','A raw value: quoted text, a number, {{reference}}, a list. Open until typed.','—','<code>"Tea"</code>, <code>5</code>'],['Value type','vtype','Lowercase, right after a value. Says how to read and compare it, and which part of an element it meets.','value → typed value','<code>"5" number</code>, <code>"red" color</code>'],['State','state','A filter word: keeps the nodes in that state.','set → set','<code>checked</code>, <code>that is not displayed</code>'],['Comparison','cmp','Tests the value type of its value (the name if open), in that type\'s own way.','set → set','<code>containing "Te"</code>'],['Relationship','rel','Keeps the nodes that stand in it to some node of another description.','set × set → set','<code>the Row with the red Cell</code>'],['Position','pos','Picks one from the ordered set.','set → one','<code>2nd</code>, <code>last</code>'],['Context','ctx','Anything inside X, then narrowed by what follows.','set → scope','<code>in the "Orders" Table, ...</code>'],['Acting words','act','Outside finding: how you act on the filtered set.','set → effect or true/false','<code>ensure</code>, <code>every</code>, <code>click</code>']];
+function dict(){const list=k=>W[k]?`<table><tr><th>Word</th><th>Meaning</th></tr>${W[k].map(([w,d])=>`<tr><td><code>${esc(w)}</code></td><td>${esc(d)}</td></tr>`).join('')}</table>`:'';
+ document.getElementById('dictionary').innerHTML=`<h2>Grammar dictionary</h2><p>Every word of a step belongs to one kind. Each kind has a shape: what it takes and what it gives back. Finding words build a set of nodes, one filter at a time; acting words use the result. Every meaning is looked up in the definition maps, so a type, variant or profile can redefine any word without changing the grammar.</p>
+ <table class="stack"><thead><tr><th>Kind</th><th>What it does</th><th>Shape</th><th>Examples</th></tr></thead><tbody>${KINDS.map(r=>`<tr><td>${r[0]}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${r[4]}</td></tr>`).join('')}</tbody></table>
+ <h2>How words chain</h2><p>Read left to right, each word narrows the set the words before it made. <code>the 2nd "Address" Cell with the "Tea" content that is visible</code>: start with every Cell; keep those named Address; keep those whose content is Tea; keep the visible ones; take the 2nd in reading order. Filters on one element never clash: each is its own test, defined per type.</p>
+ <p>One rule for every test: when a typed value meets an element, the element type says which part to read and the value type says how to compare.</p>
+ <h2>Element types</h2>${list('type')}<h2>Value types</h2>${list('vtype')}<h2>States</h2>${list('state')}<h2>Comparison words</h2>${list('cmp')}<h2>Relationship words</h2>${list('rel')}`}
+dict();
+
+function showMine(){document.getElementById('mine').innerHTML=mine.map(m=>`<li><code>${esc(m.w)}</code>, ${esc(m.k)}: ${esc(m.d||'')}</li>`).join('')}
+showMine();
+document.getElementById('addf').addEventListener('submit',e=>{e.preventDefault();const m={k:k.value,w:w.value.trim(),d:d.value.trim()};if(!m.w)return;mine.push(m);W[m.k].push([m.w,m.d||'your own word']);try{localStorage.setItem('pbg-words',JSON.stringify(mine))}catch(x){}showMine();dict();ws.updateToolbox(toolbox);e.target.reset()});
+
+for(const t of document.querySelectorAll('[role=tab]'))t.addEventListener('click',()=>{for(const u of document.querySelectorAll('[role=tab]'))u.setAttribute('aria-selected',u===t);for(const v of document.querySelectorAll('.view'))v.classList.toggle('on',v.id===t.dataset.v);if(t.dataset.v==='bench')Blockly.svgResize(ws)});
+Blockly.serialization.blocks.append(EX['The 2nd Address Cell'],ws).moveBy(30,30);read();
+}
+</script>
+</body>
+</html>
