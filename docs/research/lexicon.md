@@ -112,6 +112,7 @@ Decisions reached in the lexicon talk that are about the rest of PlayBlocks, not
   - Platform profiles (Pega and the like) sit under the browser profile; a project's own profiles sit under whichever fits and may build on any of them ("inherits from the Windows desktop profile").
 - **The right branch switches on by itself** from where the step runs (a page, the Windows desktop), and can still be overridden like any profile.
 - **A project's profiles need not follow the tree (held, Dan, 12:01):** one profile can mix anything, its own or overridden data types, browser types, page (DOM) types and operating-system types, across platforms. Within a profile, a conditional can split by platform ("on a Mac, this; on Windows, that"), or a project can keep separate profiles that switch on per platform. Either way is allowed; how neatly to organise it is the consumer project's choice.
+- **The active branch is only marked (held, Dan, 12:03):** where a profile splits by platform, the effective view shows every branch in full, as written for any machine, and puts a small sign on the branch that applies on the machine it is opened on. A convenience only: it changes nothing and hides nothing.
 
 ## What these decisions change in PlayBlocks (running list, Dan, 11:41)
 
