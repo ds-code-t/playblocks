@@ -89,7 +89,17 @@ Each word has one fixed **kind**, and takes a **role** from where it sits (held,
 - **The verb decides what fits (held, 11:52):** the nearest subject is taken only if it fits the verb; otherwise the other side of that comparison. `if the Link contains "Help", click it` clicks the Link, since a value cannot be clicked. If neither side fits, or both do equally, the step is refused with a hint.
 - **Search order and chaining (held, Dan, 11:53 to 11:54):** `it` searches leftwards from where it sits, takes the closest subject to its left that fits the verb, and looks up to the parent step only when nothing to its left in its own step fits. When what it finds there is itself an `it`, it means whatever that one meant, so the chain carries down one hop at a time: `if the Link contains "A":` › `if it contains "B":` › `click it`, and every `it` is the Link.
 - Later, in the Workbench (Dan, 11:49): connecting a block where `it` would be ambiguous switches it to `them`, and hovering `it` or `them` shows what it stands for.
-- Still to talk over as possible elements (11:43): template references (`{{customer.id}}`), lists of values used as one unit (`any of "Tea", "Coffee"`), data entities (a Data Row, List or Map, elements that are not on the screen).
+- Still to talk over as possible elements (11:43): template references (`{{customer.id}}`) and lists of values used as one unit (`any of "Tea", "Coffee"`).
+
+### Elements that are not on a screen, and the built-in profile tree (held, Dan, 11:55 to 11:59)
+
+- **Data entities are element types** (capitalised: `Data Row`, `List`, `Map`), only not on a screen, just as desktop types are not in the DOM. They filter like any other element; each type's definition says which actions it supports, so an action that does not apply (clicking a Map) is not offered.
+- **The built-in profiles form a tree**, each level inheriting from the one above unless it overrides:
+  - **PlayBlocks' global profile** at the top: what exists everywhere, whatever the browser or operating system (Element, the data types).
+  - Under it, a **browser profile** and a **desktop profile**. The desktop one has **Windows** and **Mac** below it; the browser one may have a sub-profile **per browser**, for browser-level things kept as element types though not in the DOM (the browser's own dialogs and prompts, tabs, differences such as Firefox's closed shadow roots).
+  - Platform profiles (Pega and the like) sit under the browser profile; a project's own profiles sit under whichever fits and may build on any of them ("inherits from the Windows desktop profile").
+- **The right branch switches on by itself** from where the step runs (a page, the Windows desktop), and can still be overridden like any profile.
+
 
 ## 5. Coupling words: `is` and `equals` (held, Dan, 11:14)
 
@@ -115,6 +125,8 @@ Every decision from this talk and the morning before it that changes existing be
 | 11 | Close Button a default type (a whole `x` class on a real button counts); the close action looks for it; Dismiss Button its own type | B10-2's bare-`x` rule (built) |
 | 12 | A build-time test of every page-script pattern, Unicode and escaping included | New test (B10-3) |
 | 13 | Batch 14 (locked): template warning and flag, ancestor-key identity, version tag | G157 to G160, not built |
+| 14 | `it` and `them` as references (nearest fitting subject to the left, one step up at most, chaining) | The parser; the Workbench's hover and automatic `them` |
+| 15 | The built-in profile tree (global, then browser with per-browser sub-profiles and desktop with Windows and Mac), switched on by where a step runs; data types in the global profile; each type lists the actions it supports | Batch 11's single PlayBlocks default profile becomes a tree; the built-in profiles' places in the precedence |
 
 ## Open, next
 
