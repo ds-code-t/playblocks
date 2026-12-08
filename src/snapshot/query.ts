@@ -173,7 +173,8 @@ export function matchDescription(
 ): SNode[] {
   if (d.group !== undefined)
     throw new PbError('E_INPUT', 'a group is never found by itself: say what is in it', {
-      possibleCause: 'a group is only a context for what is in it (every Row in the 2nd group)',
+      possibleCause:
+        'this may be because a group is only a context for what is in it (every Row in the 2nd group)',
     });
   if (d.parentLevel) {
     // The parent (or grandparent) Section: the nearest container taking in another label.
@@ -377,7 +378,7 @@ function inGroup(list: SNode[], g: Description): SNode[] {
         : g.ordinal - 1;
   if (want === -2)
     throw new PbError('E_AMBIGUOUS', `there are ${order.length} groups: say which`, {
-      possibleCause: 'no position says which group (in the 1st group, in the last group)',
+      possibleCause: 'this may be because no position says which group (in the 1st group, in the last group)',
     });
   return list.filter((_, k) => idx[k] === want);
 }
@@ -506,18 +507,18 @@ export function queryOne(snap: Snapshot, q: string, opts: QueryOptions = {}): Ma
     const close = hidden.length ? [] : closeNames(snap, q);
     throw new PbError('E_NOT_FOUND', `nothing matches ${q}${snap.reduced ? ` (${snap.reduced})` : ''}`, {
       possibleCause: hidden.length
-        ? `${hidden.length} match(es) exist but are not visible or reachable (full view only)${hiddenWhy(snap, hidden)}`
+        ? `this may be because ${hidden.length} match(es) exist but are not visible or reachable (full view only)${hiddenWhy(snap, hidden)}`
         : close.length
           ? caseOnly(q, close)
-            ? `the page says "${close[0]}", which differs only in letter case (double quotes keep case; single quotes, '${caseOnly(q, close)}', ignore it)`
-            : `the page has ${close.map((c) => `"${c}"`).join(' and ')}, close to it but not the same`
+            ? `the step's words may differ only in letter case: the page says "${close[0]}" (double quotes keep case; single quotes, '${caseOnly(q, close)}', ignore it)`
+            : `the name may be misspelt: the page has ${close.map((c) => `"${c}"`).join(' and ')}, close to it but not the same`
           : undefined,
       ...(close.length ? { candidates: close } : {}),
     });
   }
   throw new PbError('E_AMBIGUOUS', `${m.length} elements match ${q}`, {
     possibleCause:
-      'nothing in the description tells them apart (an ordinal, the 2nd ..., or a context, in the "..." Table, would)',
+      'this may be because nothing in the description tells them apart (an ordinal, the 2nd ..., or a context, in the "..." Table, would)',
     candidates: m.slice(0, 8).map((x) => `${x.ref} ${x.role} "${x.name}"`),
   });
 }

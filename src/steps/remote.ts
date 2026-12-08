@@ -226,7 +226,7 @@ export async function chooseMachine(runOn: string | undefined): Promise<MachineE
   if (!list.length)
     throw new PbError('E_CONFIG', `runOn is "${runOn}", but no machines are listed`, {
       possibleCause:
-        'add machines on the Machines page, or settings({ machines: { "vdi-07": { address: "10.20.0.7" } } }) on the master block',
+        'no machines may be listed yet (on the Machines page, or settings({ machines: { "vdi-07": { address: "10.20.0.7" } } }) on the master block)',
     });
   const named = list.find((m) => m.name.toLowerCase() === runOn.trim().toLowerCase());
   const pool = named ? [named] : list;
@@ -247,7 +247,7 @@ export async function chooseMachine(runOn: string | undefined): Promise<MachineE
   if (!pick)
     throw new PbError('E_STATE', `no machine to run on for "${runOn}": ${why.join('; ') || 'none listed'}`, {
       possibleCause:
-        'put a benched machine back or resume a paused one on the Machines page, or change runOn',
+        'every machine may be benched or paused (the Machines page puts them back), or runOn may name the wrong ones',
     });
   return pick.entry;
 }
@@ -337,7 +337,7 @@ export async function remoteConnectOptions(
       'E_STATE',
       `the browser did not start on ${entry.name}: ${(e as Error).message.split('\n')[0]}`,
       {
-        possibleCause: `install the browser on ${entry.name} (npx playwright install chrome there), or pick another machine`,
+        possibleCause: `the browser may not be installed on ${entry.name} (npx playwright install chrome there), or another machine may suit`,
       },
     );
   }
@@ -487,7 +487,7 @@ export async function desktopGate(info: TestInfo | undefined, machine: string | 
     `this test reached a desktop step on ${machine} with no desktop reserved, so another run could be using it`,
     {
       possibleCause:
-        "mark the test: settings({ desktop: true }) on its top block (the Workbench's \"reserve the desktop\" block, or the phrase 'reserve the desktop' as its first step); a flow can set desktopLease: { mode: 'force' } or { mode: 'ignore' }",
+        "the test may not reserve the desktop (settings({ desktop: true }) on its top block (the Workbench's \"reserve the desktop\" block, or the phrase 'reserve the desktop' as its first step); a flow can set desktopLease: { mode: 'force' } or { mode: 'ignore' }",
     },
   );
 }

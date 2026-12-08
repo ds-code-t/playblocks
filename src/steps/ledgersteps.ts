@@ -39,7 +39,7 @@ defineStep(
 const ask = (key: string, span: string) => {
   if (spanMs(span) === undefined)
     throw new PbError('E_INPUT', `"${span}" is not a span of time`, {
-      possibleCause: 'a span is a number and a unit (30m, 1h, 2d)',
+      possibleCause: 'the span may be written in another form (a number and a unit: 30m, 1h, 2d)',
     });
   return ledgerQuery({ key, since: span });
 };

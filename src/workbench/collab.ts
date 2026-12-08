@@ -260,7 +260,8 @@ function waiter<T>(ms: number, label: string, store: Set<Waiter<T>>): Promise<T>
         store.delete(w);
         reject(
           new PbError('E_TIMEOUT', `no ${label} within ${Math.round(ms / 1000)} s`, {
-            possibleCause: 'ask again or wait longer with --timeout',
+            possibleCause:
+              'the answer may take longer than the wait (asking again, or --timeout, waits longer)',
           }),
         );
       }, ms),
@@ -382,7 +383,8 @@ export class Collab extends EventEmitter {
     sessions.gate = (_s, actor) => {
       if (actor === 'agent' && invokeActor() !== 'person' && this.control === 'person') {
         throw new PbError('E_STATE', 'the person has control', {
-          possibleCause: 'ask them to hand it back, or wait for control.status',
+          possibleCause:
+            'the person may have taken control (they hand it back, or control.status shows when)',
         });
       }
     };
@@ -526,7 +528,7 @@ export class Collab extends EventEmitter {
         this.#gui.delete(id);
         reject(
           new PbError('E_TIMEOUT', 'no Workbench window answered', {
-            possibleCause: 'open the Workbench in a browser (npx playblocks workbench prints its address)',
+            possibleCause: 'no Workbench window may be open (npx playblocks workbench prints its address)',
           }),
         );
       }, ms);
@@ -661,7 +663,7 @@ export class Collab extends EventEmitter {
           'E_INPUT',
           `the file is ${Math.round(size / 1e6)} MB; chat attachments are at most 5 MB`,
           {
-            possibleCause: 'share a link or a smaller file',
+            possibleCause: 'the file may be too large for a chat attachment (a link or a smaller file fits)',
           },
         );
       const data = readFileSync(file);

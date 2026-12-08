@@ -14,7 +14,7 @@ export function resolvePlaywrightCli(cwd: string): string {
     } catch {}
   }
   throw new PbError('E_CONFIG', '@playwright/test is not installed', {
-    possibleCause: 'npm install -D @playwright/test',
+    possibleCause: 'it may not be installed in this project (npm install -D @playwright/test)',
   });
 }
 
@@ -190,8 +190,8 @@ export function noReport(code: number, output: string): PbError {
     `playwright exited ${code} without a report: ${[first, ...tail].filter(Boolean).join(' | ')}`,
     {
       possibleCause: pkg
-        ? `install it in this project: npm i -D ${pkg}`
-        : 'run npx playwright test here to see the whole output',
+        ? `it may not be installed in this project (npm i -D ${pkg})`
+        : 'the tests may not load for a reason only the whole output shows (npx playwright test here prints it)',
     },
   );
 }
@@ -215,7 +215,7 @@ export function loadError(
   if (!errors.length) {
     return new PbError('E_CONFIG', `no tests ran (playwright exited ${code})`, {
       possibleCause:
-        'check the spec file names and --grep; run npx playwright test --list here to see what is found',
+        'the spec file names or --grep may match no test (npx playwright test --list shows what is found)',
     });
   }
   const e = noReport(code, errors.map((x) => x.message).join('\n'));
@@ -395,7 +395,7 @@ export async function runTests(
       'E_ASSERT',
       `${summary.failed} failed, ${summary.passed} passed${shown ? `: ${shown}` : ''}`,
       {
-        possibleCause: `full report: ${summaryFile}`,
+        possibleCause: `one or more tests may have failed for reasons in the full report: ${summaryFile}`,
       },
     );
   }

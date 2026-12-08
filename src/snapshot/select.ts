@@ -61,7 +61,7 @@ function xpath3(doc: Document, expr: string): Element[] {
       fontoxpath = createRequire(import.meta.url)('fontoxpath');
     } catch {
       throw new PbError('E_CONFIG', `XPath 3 needs the optional package fontoxpath: ${expr}`, {
-        possibleCause: 'the optional package fontoxpath is not installed in this project',
+        possibleCause: 'this may be because the optional package fontoxpath is not installed in this project',
       });
     }
   }
@@ -279,7 +279,7 @@ export function snapshotBackend(snap: Snapshot, opts: BackendOptions = {}): Back
         const shot = opts.screenshot;
         if (!shot)
           throw new PbError('E_INPUT', `picture operands need a screenshot: ${s}`, {
-            possibleCause: 'this snapshot was saved without its screenshot',
+            possibleCause: 'this may be because this snapshot was saved without its screenshot',
           });
         const reasons = new Map<SNode, string>();
         const scores = new Map<SNode, number>();

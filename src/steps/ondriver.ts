@@ -190,7 +190,7 @@ export async function locateOn(
   const snap = isRef && h.last ? h.last : await h.snap();
   if (isRef && !snap.byRef.has(target))
     throw new PbError('E_STALE_REF', `no element ${target} in the latest snapshot`, {
-      possibleCause: 'take a new snapshot (snap) and use one of its refs',
+      possibleCause: 'the ref may be from an earlier snapshot (snap gives current refs)',
     });
   if (!isRef && hasPicture(target)) {
     // Picture operands score crops of the screenshot (the viewport, or the app's window).
@@ -207,7 +207,7 @@ export async function locateOn(
     if (all.length === 1) return { snap, node: all[0] };
     if (!all.length) throw new PbError('E_NOT_FOUND', `nothing matches ${target}`);
     throw new PbError('E_AMBIGUOUS', `${all.length} elements match ${target}`, {
-      possibleCause: 'narrow it with AND, an ordinal, or >>',
+      possibleCause: 'the description may match several elements (AND, an ordinal or >> narrows it)',
       candidates: all.slice(0, 8).map((n) => `${n.ref} ${n.role} "${n.name}"`),
     });
   }
@@ -280,7 +280,7 @@ export async function revealOn(
     if (off.length) {
       const say = off.map((s) => revealWords(cur.snap, s)).join(', then ');
       throw new PbError('E_STATE', `${describeNode(cur.node)} is not visible: a person would first ${say}`, {
-        possibleCause: `the test does not ${say} first, and the setting reveal keeps steps from doing it on their own (reveal: { ${[...new Set(off.map((s) => `${s.action}: true`))].join(', ')} } would allow it)`,
+        possibleCause: `the test may not ${say} first, and the setting reveal keeps steps from doing it on their own (reveal: { ${[...new Set(off.map((s) => `${s.action}: true`))].join(', ')} } would allow it)`,
       });
     }
     // Each time a step opens something by itself, the run log says so (batch 8, CS 54/55); a
@@ -502,7 +502,8 @@ export async function runOnDriver(
   const browserOnly = (verb: string) => {
     if (!h.page)
       throw new PbError('E_UNSUPPORTED', `"${verb}" needs a browser; this is a ${h.kind} app`, {
-        possibleCause: 'switch to a Browser first ("switch to the 1st Browser")',
+        possibleCause:
+          'the step may be running in an app, not a browser ("switch to the 1st Browser" moves to one)',
       });
     return h.page;
   };
@@ -646,7 +647,7 @@ export async function runOnDriver(
           if (h.armed) {
             h.armed = undefined;
             throw new PbError('E_NOT_FOUND', `no dialog is open to ${a.dialog}`, {
-              possibleCause: `"${a.dialog} the next Dialog" answers the one the next step opens`,
+              possibleCause: `this may be because "${a.dialog} the next Dialog" answers the one the next step opens`,
             });
           }
         }

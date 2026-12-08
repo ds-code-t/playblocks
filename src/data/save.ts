@@ -170,7 +170,7 @@ export function saveValue(scope: Scope, path: string, value: unknown, opts: Save
   const constant = ms.find((m) => m.constant);
   if (constant && scope.owner(head))
     throw new PbError('E_STATE', `"${path}" is a constant (set in ${constant.where}) and cannot change`, {
-      possibleCause: 'a constant keeps its first value',
+      possibleCause: 'this may be because a constant keeps its first value',
     });
   // Rules are a contract: a broken one throws, unless it is marked ignore (then the value is skipped).
   const ignored = new Set(ms.flatMap((m) => m.ignore ?? []));
@@ -185,7 +185,7 @@ export function saveValue(scope: Scope, path: string, value: unknown, opts: Save
         'E_ASSERT',
         `"${path}" takes ${broken} values only; got ${JSON.stringify(v) ?? 'nothing'}`,
         {
-          possibleCause: `the value does not fit the rule saved with the name (a rule marked "ignore" skips such values instead, keeping ${broken} only)`,
+          possibleCause: `this may be because the value does not fit the rule saved with the name (a rule marked "ignore" skips such values instead, keeping ${broken} only)`,
         },
       );
     for (const fn of skipListeners) fn({ key: path, value: v, rule: broken, scope: scope.name });
@@ -278,7 +278,7 @@ export function saveValue(scope: Scope, path: string, value: unknown, opts: Save
       if (full === 'error')
         throw new PbError('E_STATE', `"${path}" keeps ${keep} value${keep === 1 ? '' : 's'} and is full`, {
           possibleCause:
-            'the name keeps a fixed number of values and does not roll (a rolling one drops the oldest)',
+            'this may be because the name keeps a fixed number of values and does not roll (a rolling one drops the oldest)',
         });
       h.splice(0, h.length - keep + 1);
     }
@@ -331,7 +331,7 @@ export function writeMatches(
       `${bad.length} match${bad.length === 1 ? ' is' : 'es are'} not stored data (the query computed ${JSON.stringify(bad[0]).slice(0, 80)}); nothing was changed`,
       {
         possibleCause:
-          'the query computes its matches, so there is nothing stored to write to (a plain path or filter has)',
+          'this may be because the query computes its matches, so there is nothing stored to write to (a plain path or filter has)',
       },
     );
   for (const m of matches) {

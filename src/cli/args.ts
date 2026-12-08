@@ -52,7 +52,8 @@ export function parseArgs(argv: string[], params: Params = {}): RawArgs {
       // "--wait 3" would quietly make 3 part of the text and wait for the full default timeout.
       if (isBool && nextArg !== undefined && /^-?\d+(\.\d+)?$/.test(nextArg) && params[key])
         throw new PbError('E_INPUT', `--${a.slice(2)} is a switch and takes no value (got ${nextArg})`, {
-          possibleCause: 'timeout' in params ? 'for a time limit use --timeout <ms>' : undefined,
+          possibleCause:
+            'timeout' in params ? 'a time limit may have been meant (--timeout <ms>)' : undefined,
         });
       if (isBool || nextArg === undefined || nextArg.startsWith('--')) flags.set(key, true);
       else {

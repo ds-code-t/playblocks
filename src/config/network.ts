@@ -100,7 +100,8 @@ export function chooseProxy(
         'E_CONFIG',
         `the proxy "${n}" is the machine's own, and network.strict allows only named entries`,
         {
-          possibleCause: 'name a proxy entry with a url, or turn network.strict off',
+          possibleCause:
+            'the proxy may come from the machine, not from a named entry with a url (network.strict off allows it)',
         },
       );
     if (e === 'environment') {
@@ -192,7 +193,7 @@ export function chooseCertificate(
     } catch {}
   }
   throw new PbError('E_CONFIG', `no PEM file in ${CERTS_DIR}/ matches the certificate "${n}"`, {
-    possibleCause: `put the PEM file in ${CERTS_DIR}/ or give its file`,
+    possibleCause: `the PEM file may not be in ${CERTS_DIR}/ yet, or the entry may not name its file`,
   });
 }
 

@@ -129,7 +129,7 @@ function clashError(a: string, b: string, cwd: string): PbError {
     `two entries share one name: ${posix(relative(cwd, a))} and ${posix(relative(cwd, b))}`,
     {
       possibleCause:
-        'the two names are the same once the file extension, letter case, spaces and punctuation are ignored (a file and a folder count too)',
+        'this may be because the two names are the same once the file extension, letter case, spaces and punctuation are ignored (a file and a folder count too)',
     },
   );
 }
@@ -277,7 +277,7 @@ export function dataFile(path: string, cwd: string = process.cwd()): unknown {
   const full = resolve(dataRoot(cwd), path);
   if (!existsSync(full))
     throw new PbError('E_NOT_FOUND', `no file ${posix(path)} under the data root`, {
-      possibleCause: `the path is not read from ${posix(relative(cwd, dataRoot(cwd)) || '.')}, where data paths start`,
+      possibleCause: `this may be because the path is not read from ${posix(relative(cwd, dataRoot(cwd)) || '.')}, where data paths start`,
     });
   if (DATA_EXT.test(full)) return readDataFile(full);
   return readFileSync(full, 'utf8');
@@ -358,7 +358,7 @@ export function checkTreeNames(cwd: string = process.cwd()): void {
     `names clash in the data tree: ${c.map((x) => `${x.folder}: ${x.names.join(' and ')}`).join('; ')}`,
     {
       possibleCause:
-        'each pair is the same name once the file extension, letter case, spaces and punctuation are ignored (a file and a folder count too)',
+        'this may be because each pair is the same name once the file extension, letter case, spaces and punctuation are ignored (a file and a folder count too)',
     },
   );
 }

@@ -41,7 +41,7 @@ test('Playwright exiting without a report says why, with a fix for a missing pac
   ].join('\n');
   const e = noReport(1, out);
   assert.match(e.message, /Cannot find module '@playwright\/test'/);
-  assert.equal(e.possibleCause, 'install it in this project: npm i -D @playwright/test');
+  assert.equal(e.possibleCause, 'it may not be installed in this project (npm i -D @playwright/test)');
   assert.match(noReport(2, 'Error: boom\nmore').possibleCause ?? '', /npx playwright test/);
 });
 
@@ -63,10 +63,10 @@ test('a report whose tests could not load is a configuration error, not "0 faile
   );
   assert.equal(missing?.code, 'E_CONFIG');
   assert.match(missing!.message, /could not load the tests: Error: Cannot find package '@playwright\/test'/);
-  assert.equal(missing!.possibleCause, 'install it in this project: npm i -D @playwright/test');
+  assert.equal(missing!.possibleCause, 'it may not be installed in this project (npm i -D @playwright/test)');
   // Another package: its own install line.
   const other = loadError({ ...noTests, errors: [{ message: "Error: Cannot find module 'left-pad'" }] }, 1);
-  assert.equal(other!.possibleCause, 'install it in this project: npm i -D left-pad');
+  assert.equal(other!.possibleCause, 'it may not be installed in this project (npm i -D left-pad)');
   // A syntax error in a spec: the message, and how to see more.
   const syntax = loadError(
     { ...noTests, errors: [{ message: 'SyntaxError: Unexpected token (3:4)' }, { message: 'Error: two' }] },
@@ -95,7 +95,7 @@ test('a missing @playwright/test at CLI start is E_CONFIG with the install line 
   );
   const info = toErrorInfo(e);
   assert.equal(info.code, 'E_CONFIG');
-  assert.equal(info.cause, 'install it in this project: npm i -D @playwright/test');
+  assert.equal(info.cause, 'it may not be installed in this project (npm i -D @playwright/test)');
   const sub = Object.assign(new Error("Cannot find module 'playwright-core/lib/server'"), {
     code: 'MODULE_NOT_FOUND',
   });

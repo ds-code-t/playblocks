@@ -117,7 +117,8 @@ export const initOp = defineOp({
         mcp = JSON.parse(readFileSync(mcpFile, 'utf8'));
       } catch {
         throw new PbError('E_INPUT', '.mcp.json is not valid JSON', {
-          possibleCause: 'fix or remove it, then run init again',
+          possibleCause:
+            'the file may have been edited by hand or by another tool (init reads it again once it is valid or gone)',
         });
       }
     }

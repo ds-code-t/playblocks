@@ -172,7 +172,7 @@ export function makeCoverageReport(
   if (!names.length)
     throw new PbError('E_NOT_FOUND', 'no catalog map to report on', {
       possibleCause:
-        'no profile has a catalog map yet (playblocks profile map <App> <snapshots...> makes one)',
+        'this may be because no profile has a catalog map yet (playblocks profile map <App> <snapshots...> makes one)',
     });
   const denyFile = join(cwd, 'coverage-deny.txt');
   const deny = [
@@ -204,7 +204,7 @@ export function makeCoverageReport(
     const read = readCatalogMap(cwd, name);
     if (!read)
       throw new PbError('E_NOT_FOUND', `profile "${name}" has no catalog map`, {
-        possibleCause: `the catalog was never mapped onto ${name} (playblocks profile map ${name} <snapshots...>)`,
+        possibleCause: `this may be because the catalog was never mapped onto ${name} (playblocks profile map ${name} <snapshots...>)`,
       });
     const map = read as unknown as CatalogMap & { snapshots?: string[] };
     for (const f of map.snapshots ?? []) {

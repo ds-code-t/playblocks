@@ -106,6 +106,6 @@ export async function maybePause(
   if (action === 'step') stepping = true;
   if (action === 'stop')
     throw new PbError('E_STATE', `stopped at a breakpoint: ${sentence}`, {
-      possibleCause: 'the run stops at a breakpoint by design',
+      possibleCause: 'this may be because the run stops at a breakpoint by design',
     });
 }

@@ -306,7 +306,7 @@ export async function openBrowser(
   if (!browser)
     throw new PbError('E_STATE', 'cannot open a browser here', {
       possibleCause:
-        "the test uses Playwright's own test, so PlayBlocks does not know its browser (import { test } from 'playblocks')",
+        "this may be because the test uses Playwright's own test, so PlayBlocks does not know its browser (import { test } from 'playblocks')",
     });
   // The current user's browser settings are information the new browser starts with.
   // A browser names the proxy entry it uses (a "Proxy" property), else the map's default.
@@ -348,7 +348,9 @@ export async function switchBrowser(info: TestInfo | undefined, pick: BrowserPic
   const st = stateOf(info);
   const all = st.browsers;
   if (!all.length)
-    throw new PbError('E_STATE', 'no browser is open', { possibleCause: 'no browser is open yet' });
+    throw new PbError('E_STATE', 'no browser is open', {
+      possibleCause: 'this may be because no browser is open yet',
+    });
   let s: Session | undefined;
   if (pick.key !== undefined) s = all.find((b) => b.key === pick.key);
   else if (pick.index !== undefined) s = all[pick.index - 1];
@@ -373,7 +375,7 @@ export async function switchBrowser(info: TestInfo | undefined, pick: BrowserPic
       all.map(async (b, i) => `${i + 1}: ${b.name ?? (await b.current.title().catch(() => '')) ?? b.key}`),
     );
     throw new PbError('E_NOT_FOUND', 'no such Browser', {
-      possibleCause: `no open browser has that name; the open ones are ${names.join('; ')}`,
+      possibleCause: `this may be because no open browser has that name; the open ones are ${names.join('; ')}`,
     });
   }
   focus(st, s);
@@ -388,7 +390,8 @@ export async function closeBrowser(info: TestInfo | undefined): Promise<Session 
   if (!s) throw new PbError('E_STATE', 'no browser is open');
   if (s.key === 'main')
     throw new PbError('E_INPUT', "the test's own browser is closed by Playwright", {
-      possibleCause: 'a browser the test fixture opened is closed by the fixture (its tabs can be closed)',
+      possibleCause:
+        'this may be because a browser the test fixture opened is closed by the fixture (its tabs can be closed)',
     });
   await s.context.close().catch(() => {});
   st.browsers = st.browsers.filter((b) => b !== s);
@@ -507,7 +510,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
       if (!Array.isArray(v.overrides))
         throw new PbError('E_INPUT', `${e.file}: overrides must be a list`, {
           possibleCause:
-            'overrides:\n  - find: \'css=[automationid="105"]\'\n    role: button\n    name: Save',
+            'overrides may be written as a single value (a list: overrides:\n  - find: \'css=[automationid="105"]\'\n    role: button\n    name: Save)',
         });
       for (const o of v.overrides as Record<string, unknown>[]) {
         if (!o || (typeof o.find !== 'string' && !Array.isArray(o.at)))
@@ -544,7 +547,9 @@ export async function loadSelectorFiles(root: string): Promise<void> {
         throw new PbError(
           'E_INPUT',
           `${e.file}: category "${name}" uses extends, also or only, which are gone (CS 36): a type built on another places the built-in reference`,
-          { possibleCause: `${name}: ${JSON.stringify(migrateCategory({ roles: [], ...(def as object) }))}` },
+          {
+            possibleCause: `the type may still use the old form (${name}: ${JSON.stringify(migrateCategory({ roles: [], ...(def as object) }))})`,
+          },
         );
       }
       if (typeof def?.query !== 'string' && !Array.isArray(def?.variants) && typeof def?.css !== 'string')
@@ -552,7 +557,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
           'E_INPUT',
           `${e.file}: category "${name}" needs a query, a css selector or variants`,
           {
-            possibleCause: `${name}: css=.card   or   ${name}: { query: css=.card, where: anywhere }   or   ${name}: { variants: [{ usual: Checkbox }, { query: role=switch }] }`,
+            possibleCause: `the type may be missing its find rule (${name}: css=.card   or   ${name}: { query: css=.card, where: anywhere }   or   ${name}: { variants: [{ usual: Checkbox }, { query: role=switch }] })`,
           },
         );
       if (def.where !== undefined && def.where !== 'here' && def.where !== 'anywhere')

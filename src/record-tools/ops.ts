@@ -135,7 +135,8 @@ export const openOp = defineOp({
       const f = join(ddir, 'perf-trace.json.gz');
       if (!existsSync(f))
         throw new PbError('E_NOT_FOUND', 'this run has no performance trace', {
-          possibleCause: "set diagnosis: 'full' (or PLAYBLOCKS_DIAGNOSIS=full) and run the test again",
+          possibleCause:
+            "the recording may have been lighter than full for that run (diagnosis: 'full', or PLAYBLOCKS_DIAGNOSIS=full, keeps the trace)",
         });
       diagnosis!.perf = (await perfFindings(f)).join('\n');
     }
@@ -305,7 +306,7 @@ export const rerunCleanupOp = defineOp({
     }
     const r = removeRerunWorktree(registeredWorktreeRoot(wt), wt);
     if (r.error)
-      throw new PbError('E_STATE', r.error, { possibleCause: 'close programs using the worktree and retry' });
+      throw new PbError('E_STATE', r.error, { possibleCause: 'a program may still be using the worktree' });
     return r;
   },
 });
@@ -360,7 +361,9 @@ export const branchOp = defineOp({
     if (!existsSync(specFile)) throw new PbError('E_NOT_FOUND', 'the record has no spec text');
     const target = resolve(ctx.cwd, i.name);
     if (existsSync(target))
-      throw new PbError('E_STATE', `${i.name} already exists`, { possibleCause: 'choose another --name' });
+      throw new PbError('E_STATE', `${i.name} already exists`, {
+        possibleCause: 'a file of that name may already be there from before (--name picks another)',
+      });
     const spec = readFileSync(specFile, 'utf8').replace(/^\/\/ playblocks-branch-of: .*\n/m, '');
     mkdirSync(resolve(target, '..'), { recursive: true });
     writeFileSync(target, `// playblocks-branch-of: ${rec.id}\n${spec}`);

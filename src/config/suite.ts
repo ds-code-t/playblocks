@@ -79,12 +79,13 @@ export function suiteDefinition(cwd: string, name: string): SuiteDefinition {
   ) as SuiteDefinition | null;
   if (!v || typeof v !== 'object')
     throw new PbError('E_NOT_FOUND', `no suite named "${name}"`, {
-      possibleCause: `add data/suites/${name}.yaml with tests, tags or folders`,
+      possibleCause: `the suite may not be defined yet (data/suites/${name}.yaml with tests, tags or folders)`,
     });
   for (const k of Object.keys(v))
     if (!['tests', 'tags', 'folders', 'run', 'stopAfter', 'acceptableFailures', '$key'].includes(k))
       throw new PbError('E_INPUT', `suite "${name}": unknown field "${k}"`, {
-        possibleCause: 'tests, tags, folders, or run (with stopAfter and acceptableFailures)',
+        possibleCause:
+          'the field may be misspelt (a suite knows tests, tags, folders, and run with stopAfter and acceptableFailures)',
       });
   if (v.run !== undefined) {
     if (!Array.isArray(v.run) || !v.run.length)
@@ -116,7 +117,7 @@ export function suiteDefinition(cwd: string, name: string): SuiteDefinition {
   };
   if (!d.tests?.length && !d.tags?.length && !d.folders?.length)
     throw new PbError('E_INPUT', `suite "${name}" picks no tests`, {
-      possibleCause: 'add tests, tags or folders',
+      possibleCause: 'the suite may have no tests, tags or folders yet',
     });
   return d;
 }

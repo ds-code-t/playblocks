@@ -161,7 +161,7 @@ function checkClash(e: Entry, root: string): void {
       `two files claim the key "${e.key}": ${posix(relative(root, e.file))} and ${posix(relative(root, e.clash))}`,
       {
         possibleCause:
-          'two files ended up with the same key (each key belongs to one file; a key: line gives a file another)',
+          'this may be because two files ended up with the same key (each key belongs to one file; a key: line gives a file another)',
       },
     );
 }

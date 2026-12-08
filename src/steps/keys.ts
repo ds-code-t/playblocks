@@ -64,7 +64,7 @@ export function keyOf(word: string): string {
   if (/^(Digit\d|Key[A-Z]|Numpad\w+)$/.test(word)) return word;
   throw new PbError('E_INPUT', `unknown key "${word}"`, {
     possibleCause:
-      'it is neither one character nor a key name (Enter, Tab, Escape, Backspace, Delete, Space, ArrowDown, Home, End, PageUp, F5, Control, Shift, Alt, Meta)',
+      'this may be because it is neither one character nor a key name (Enter, Tab, Escape, Backspace, Delete, Space, ArrowDown, Home, End, PageUp, F5, Control, Shift, Alt, Meta)',
     candidates: KEY_NAMES,
   });
 }
@@ -81,7 +81,8 @@ export function parseKeys(expr: string): KeyOp[] {
       if (i >= src.length) {
         if (close)
           throw new PbError('E_INPUT', `"${expr}": a "[" is not closed`, {
-            possibleCause: 'a "[" holds keys pressed together and closes with "]" (Control[A B])',
+            possibleCause:
+              'this may be because a "[" holds keys pressed together and closes with "]" (Control[A B])',
           });
         return out;
       }
@@ -95,7 +96,8 @@ export function parseKeys(expr: string): KeyOp[] {
       while (i < src.length && !/[\s[\]]/.test(src[i])) chord += src[i++];
       if (!chord)
         throw new PbError('E_INPUT', `"${expr}": a "[" needs a key before it`, {
-          possibleCause: 'the keys in brackets are held with the key before them (Shift[A B])',
+          possibleCause:
+            'this may be because the keys in brackets are held with the key before them (Shift[A B])',
         });
       const keys =
         chord === '+'

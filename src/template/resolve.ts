@@ -236,7 +236,7 @@ registerSource('suite', (key, o) => {
   if (!file || !existsSync(file))
     throw new PbError('E_STATE', `{{suite: ${key}}} is only for tests run by an ordered suite`, {
       possibleCause:
-        'the test was not run through its suite, so there is no suite map (suite.run <name> runs it with one)',
+        'this may be because the test was not run through its suite, so there is no suite map (suite.run <name> runs it with one)',
     });
   // A path into the map, or an expression over it ({{suite: (failed > 2)}}).
   return resolve(`{{(__m.${key.trim()})}}`, {
@@ -454,7 +454,7 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = fals
   if (want.length === 1 && want[0] === 'run')
     throw new PbError('E_TEMPLATE', `nothing has saved "${head}" to the run yet`, {
       possibleCause:
-        "the test that saves it ran in another worker, and workers run in no fixed order (a step with reuse: 'run' is shared)",
+        "this may be because the test that saves it ran in another worker, and workers run in no fixed order (a step with reuse: 'run' is shared)",
     });
   return MISSING;
 }
@@ -596,7 +596,8 @@ const asList = (v: unknown): unknown[] => (Array.isArray(v) ? [...v] : v === und
     required: (x, what) => {
       if (x === undefined || x === null)
         throw new PbError('E_TEMPLATE', `nothing found for ${what ? `"${what}"` : 'a required value'}`, {
-          possibleCause: 'nothing saved the value before it was read, and it has no default ($default)',
+          possibleCause:
+            'this may be because nothing saved the value before it was read, and it has no default ($default)',
         });
       return x;
     },
@@ -657,7 +658,7 @@ function evaluate(e: Expr, o: ResolveOptions, src: string): Val {
         'E_TEMPLATE',
         `in {{${src}}}: functions start with $ and are written as an expression`,
         {
-          possibleCause: `a function is called with $ and parentheses ({{$${e.name}(...)}})`,
+          possibleCause: `this may be because a function is called with $ and parentheses ({{$${e.name}(...)}})`,
         },
       );
     case 'ref': {
@@ -907,7 +908,7 @@ function resolveRef(raw: string, o: ResolveOptions): Resolved {
       'E_TEMPLATE',
       `reference loop: ${[...resolving.slice(resolving.indexOf(raw)), raw].join(' -> ')}`,
       {
-        possibleCause: 'one of these data values refers back to itself',
+        possibleCause: 'this may be because one of these data values refers back to itself',
       },
     );
   resolving.push(raw);

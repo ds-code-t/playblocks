@@ -267,7 +267,7 @@ export function measure(
 export function checkAnswers(a: unknown): TrialAnswers {
   if (!a || typeof a !== 'object' || Array.isArray(a))
     throw new PbError('E_INPUT', 'the answers are a JSON object', {
-      possibleCause: 'see trials/report.schema.json',
+      possibleCause: 'the answers may not follow trials/report.schema.json',
     });
   const o = a as Record<string, unknown>;
   if (typeof o.cold !== 'boolean')
@@ -304,7 +304,7 @@ export function checkAnswers(a: unknown): TrialAnswers {
   const extra = Object.keys(o).filter((k) => !known.has(k));
   if (extra.length)
     throw new PbError('E_INPUT', `unknown fields: ${extra.join(', ')}`, {
-      possibleCause: 'put anything else in "notes"',
+      possibleCause: 'the answers may hold fields of their own (anything else goes in "notes")',
     });
   return o as unknown as TrialAnswers;
 }
@@ -498,7 +498,9 @@ export const trialStart = defineOp({
   },
   run(i: { agent: string; script: TrialScript; variant?: string }, ctx) {
     if (existsSync(activeFile(ctx.cwd)))
-      throw new PbError('E_STATE', 'a trial is already running here', { possibleCause: 'trial stop first' });
+      throw new PbError('E_STATE', 'a trial is already running here', {
+        possibleCause: 'an earlier trial may not have been stopped (trial stop)',
+      });
     const at = new Date();
     const id = `${at.toISOString().slice(0, 16).replace(/[:T]/g, '-')}-${i.agent.replace(/[^\w-]+/g, '_')}-${i.script}`;
     const dir = join(trialsDir(ctx.cwd), id);
@@ -550,7 +552,9 @@ function currentOrLatest(cwd: string): string {
   if (existsSync(f)) return join(cwd, (JSON.parse(readFileSync(f, 'utf8')) as { dir: string }).dir);
   const last = listTrials(cwd).at(-1);
   if (!last)
-    throw new PbError('E_NOT_FOUND', 'no trial here', { possibleCause: 'trial start --agent <name>' });
+    throw new PbError('E_NOT_FOUND', 'no trial here', {
+      possibleCause: 'no trial may have been started here yet (trial start --agent <name>)',
+    });
   return last;
 }
 
@@ -582,7 +586,8 @@ export const trialStop = defineOp({
     const f = activeFile(ctx.cwd);
     if (!existsSync(f))
       throw new PbError('E_STATE', 'no trial is running here', {
-        possibleCause: 'trial start --agent <name>',
+        possibleCause:
+          'no trial may have been started here yet, or it was stopped (trial start --agent <name>)',
       });
     const dir = join(ctx.cwd, (JSON.parse(readFileSync(f, 'utf8')) as { dir: string }).dir);
     rmSync(f, { force: true });

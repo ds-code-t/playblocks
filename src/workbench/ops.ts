@@ -94,7 +94,7 @@ export function collabOf(ctx: OpContext): Collab {
   const c = ctx.services.collab as Collab | undefined;
   if (!c)
     throw new PbError('E_STATE', 'collaboration tools need the Workbench', {
-      possibleCause: 'start it with: npx playblocks workbench',
+      possibleCause: 'the Workbench may not be running (npx playblocks workbench starts it)',
     });
   return c;
 }
@@ -574,7 +574,8 @@ export const runsFlip = defineOp({
     const p = resolve(results, i.launch, i.dir, 'flip.json');
     if (!isInside(results, p) || !existsSync(p))
       throw new PbError('E_NOT_FOUND', 'no pictures were kept for this run', {
-        possibleCause: 'step pictures are on by default; a run with visual.keepPictures off keeps none',
+        possibleCause:
+          'this may be because step pictures are on by default; a run with visual.keepPictures off keeps none',
       });
     return JSON.parse(readFileSync(p, 'utf8'));
   },
@@ -1234,7 +1235,8 @@ async function sessionWithOverlay(
       'E_UNSUPPORTED',
       `session ${s.id} is a desktop session: this works in browser pages only`,
       {
-        possibleCause: 'on the desktop, guide the person through the chat (chat.send, ask) instead',
+        possibleCause:
+          'the session may be on the desktop, where the chat (chat.send, ask) guides the person instead',
       },
     );
   await c.attach(s);
@@ -1903,7 +1905,9 @@ export const controlTake = defineOp({
   async run(i: { who: 'agent' | 'person' }, ctx) {
     const c = collabOf(ctx);
     if (i.who === 'agent' && c.control === 'person')
-      throw new PbError('E_STATE', 'the person has control', { possibleCause: 'ask them to hand it back' });
+      throw new PbError('E_STATE', 'the person has control', {
+        possibleCause: 'the person may have taken control (they hand it back)',
+      });
     c.control = i.who;
     await c.push();
     return { control: c.control };
@@ -2091,7 +2095,8 @@ export const codeSave = defineOp({
         'E_INPUT',
         "only the project's own TypeScript or JavaScript files can be saved here",
         {
-          possibleCause: "PlayBlocks' built-in steps are read-only; try a fix in a project step instead",
+          possibleCause:
+            "the file may be one of PlayBlocks' built-in steps, which are read-only (a fix goes in a project step)",
         },
       );
     writeFileSync(p, i.text);

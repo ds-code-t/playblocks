@@ -60,7 +60,8 @@ export async function pathTarget(ref: string, cwd = process.cwd()): Promise<Path
   const abs = isAbsolute(file) ? file : resolvePath(cwd, file);
   if (!existsSync(abs))
     throw new PbError('E_NOT_FOUND', `no file "${file}" (from ${cwd})`, {
-      possibleCause: 'the path is not read from the project folder (run "flows/checkout.ts > Checkout")',
+      possibleCause:
+        'this may be because the path is not read from the project folder (run "flows/checkout.ts > Checkout")',
     });
   // A call definition kept as data: the one run block runs it like a flow (2026-12-04, locked).
   if (/\.(ya?ml|json)$/.test(abs)) {
@@ -71,7 +72,7 @@ export async function pathTarget(ref: string, cwd = process.cwd()): Promise<Path
     >;
     if (!def || typeof def !== 'object' || !('protocol' in def || 'endpoint' in def || 'url' in def))
       throw new PbError('E_INPUT', `${file} is data, not a call: nothing to run`, {
-        possibleCause: 'the file has no protocol, endpoint or url, so it is data',
+        possibleCause: 'this may be because the file has no protocol, endpoint or url, so it is data',
       });
     return { kind: 'call', def, file: relative(cwd, abs).replaceAll('\\', '/') };
   }
@@ -139,11 +140,12 @@ export async function runTestByPath(
       rmSync(join(cwd, '.playblocks', f), { force: true });
   if (!rec.status && !failed)
     throw new PbError('E_NOT_FOUND', `no test "${title}" ran in ${file}`, {
-      possibleCause: "the title differs from the test's full title, as the report shows it",
+      possibleCause:
+        "this may be because the title differs from the test's full title, as the report shows it",
     });
   if (failed)
     throw new PbError('E_ASSERT', `the test "${title}" (${file}) failed: ${failed}`, {
-      possibleCause: 'the test itself failed (its own run record says why)',
+      possibleCause: 'this may be because the test itself failed (its own run record says why)',
     });
   return { status: rec.status ?? 'passed', saved: rec.saved ?? {} };
 }

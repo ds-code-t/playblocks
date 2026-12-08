@@ -487,7 +487,9 @@ export class BrowserDriver implements Driver {
     const m = /^(f\d+)?n\d+$/.exec(ref);
     const frame = this.#frames.get(m?.[1] ?? '');
     if (!m || !frame)
-      throw new PbError('E_STALE_REF', `unknown ref "${ref}"`, { possibleCause: 'take a new snapshot' });
+      throw new PbError('E_STALE_REF', `unknown ref "${ref}"`, {
+        possibleCause: 'the ref may be from an earlier snapshot (a new snapshot gives current refs)',
+      });
     const h = await frame
       .evaluateHandle(
         ([r, key]) => {
@@ -499,7 +501,9 @@ export class BrowserDriver implements Driver {
       .catch(() => null);
     const el = h?.asElement();
     if (!el)
-      throw new PbError('E_STALE_REF', `element ${ref} is gone`, { possibleCause: 'take a new snapshot' });
+      throw new PbError('E_STALE_REF', `element ${ref} is gone`, {
+        possibleCause: 'the page may have changed since the snapshot (a new snapshot gives current refs)',
+      });
     return el as ElementHandle<Element>;
   }
 
@@ -511,7 +515,9 @@ export class BrowserDriver implements Driver {
   async #handleByBackend(ref: string): Promise<ElementHandle<Element>> {
     const id = this.#backend?.get(ref);
     if (id === undefined)
-      throw new PbError('E_STALE_REF', `unknown ref "${ref}"`, { possibleCause: 'take a new snapshot' });
+      throw new PbError('E_STALE_REF', `unknown ref "${ref}"`, {
+        possibleCause: 'the ref may be from an earlier snapshot (a new snapshot gives current refs)',
+      });
     const m = /^(f\d+)?n\d+$/.exec(ref);
     const own = m?.[1] ? this.#frames.get(m[1]) : undefined;
     const cdp = await this.page
@@ -532,7 +538,9 @@ export class BrowserDriver implements Driver {
         arguments: [{ value: ref }, { value: REFS }],
       });
     } catch {
-      throw new PbError('E_STALE_REF', `element ${ref} is gone`, { possibleCause: 'take a new snapshot' });
+      throw new PbError('E_STALE_REF', `element ${ref} is gone`, {
+        possibleCause: 'the page may have changed since the snapshot (a new snapshot gives current refs)',
+      });
     } finally {
       await cdp.detach().catch(() => {});
     }
@@ -549,7 +557,9 @@ export class BrowserDriver implements Driver {
       const el = h?.asElement();
       if (el) return el as ElementHandle<Element>;
     }
-    throw new PbError('E_STALE_REF', `element ${ref} is gone`, { possibleCause: 'take a new snapshot' });
+    throw new PbError('E_STALE_REF', `element ${ref} is gone`, {
+      possibleCause: 'the page may have changed since the snapshot (a new snapshot gives current refs)',
+    });
   }
 
   /**
@@ -583,7 +593,7 @@ export class BrowserDriver implements Driver {
         if (/Unknown key/i.test(e.message))
           throw new PbError('E_INPUT', `unknown key "${key}"`, {
             possibleCause:
-              'use a key name such as Enter, Tab, Escape, Backspace, Delete, ArrowDown, PageDown, F5, Control+A, or one character',
+              'the key name may be misspelt (Enter, Tab, Escape, Backspace, Delete, ArrowDown, PageDown, F5, Control+A, or one character)',
           });
         throw e;
       });

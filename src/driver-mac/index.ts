@@ -17,7 +17,7 @@ export const JXA_SPEC: HelperSpec = {
   ext: '.jxa',
   map: (raw) => axToUia(raw as AxNode),
   missing:
-    'the Mac desktop needs osascript and the Accessibility permission for the program running PlayBlocks (System Settings > Privacy & Security > Accessibility; see docs/desktop-mac.md)',
+    'osascript or the Accessibility permission may be missing for the program running PlayBlocks (the Mac desktop needs both; for the program running PlayBlocks System Settings > Privacy & Security > Accessibility; see docs/desktop-mac.md)',
 };
 
 export function jxaBackend(): HelperBackend {

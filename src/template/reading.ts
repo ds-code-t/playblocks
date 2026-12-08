@@ -91,7 +91,7 @@ export function pathToQuery(src: string): string {
   const fail = (why: string): never => {
     throw new PbError('E_TEMPLATE', `in {{${src}}}: ${why}`, {
       possibleCause:
-        'it is read as a path (names joined by dots), and a path has no such character; an expression starts with ( or $',
+        'this may be because it is read as a path (names joined by dots), and a path has no such character; an expression starts with ( or $',
     });
   };
   while (i < s.length) {

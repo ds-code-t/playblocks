@@ -40,7 +40,7 @@ function define(name: string, r: Reserved): void {
   if (!NAME.test(name))
     throw new PbError('E_INPUT', `a reserved name is in capitals (letters, digits, _), got "${name}"`, {
       possibleCause:
-        "no reserved object has that name (defineConstant('BUILD', () => ({ version: '1.2' })) adds one, read as {{$BUILD.version}})",
+        "this may be because no reserved object has that name (defineConstant('BUILD', () => ({ version: '1.2' })) adds one, read as {{$BUILD.version}})",
     });
   const had = table.get(name);
   if (had?.builtIn && !r.builtIn)

@@ -139,7 +139,7 @@ export class MachineClient {
         fail(
           new PbError('E_IO', `${this.entry.name} (${host}:${port}) is not reachable: ${e.message}`, {
             possibleCause:
-              'check the machine server runs (playblocks machine status on the machine), the port, and the allowlist',
+              'the machine server may not be running (playblocks machine status on the machine), or the port or the allowlist may differ',
           }),
         ),
       );
@@ -155,7 +155,7 @@ export class MachineClient {
           'E_DENIED',
           `${this.entry.name} showed a different certificate than the one trusted before (${fp.slice(0, 23)}..., expected ${want.slice(0, 23)}...)`,
           {
-            possibleCause: `if the machine was rebuilt, put its new fingerprint in the machines list (playblocks machine status on the machine shows it), or remove its line from ${file}`,
+            possibleCause: `the machine may have been rebuilt, or something else may answer at its address (its new fingerprint goes in the machines list, or its line is removed from ${file}, only once the machine is known)`,
           },
         );
       }
@@ -424,8 +424,8 @@ export async function waitGranted(
         {
           possibleCause:
             kind === 'desktop'
-              ? 'wait for that run to finish, raise desktopLease.maxWait, or set desktopLease.mode to force (take it over) or ignore on this flow'
-              : "wait, raise the machine's slots, or pick another machine",
+              ? 'another run may still hold the desktop (it ends when that run finishes; desktopLease.maxWait waits longer, desktopLease.mode force or ignore on this flow takes it over)'
+              : "the machine's slots may all be busy (raising them, or another machine, makes room)",
         },
       );
     }

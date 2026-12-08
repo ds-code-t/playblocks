@@ -72,7 +72,7 @@ export async function startRelay(o: {
   if (!o.key || o.key.length < 16)
     throw new PbError('E_CONFIG', 'the relay needs a key of at least 16 characters', {
       possibleCause:
-        'set PLAYBLOCKS_RELAY_KEY to the same long random text on the relay, the machines and the initiators',
+        'PLAYBLOCKS_RELAY_KEY may be unset or short (the same long random text on the relay, the machines and the initiators)',
     });
   const pools = new Map<string, Socket[]>();
   const waiters = new Map<string, ((s: Socket) => void)[]>();

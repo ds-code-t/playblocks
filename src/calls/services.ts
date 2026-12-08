@@ -106,7 +106,8 @@ export async function checkServices(
   const listed = readServices(cwd).filter((s) => !opts.only || opts.only.includes(s.name));
   if (!listed.length && !Object.keys(extra).length)
     throw new PbError('E_NOT_FOUND', `no services to check: ${SERVICES_FILE} is missing or empty`, {
-      possibleCause: 'run `playblocks services harvest --write` to list the services your tests use',
+      possibleCause:
+        'the services may not be listed yet (playblocks services harvest --write lists the ones your tests use)',
     });
   const results: CheckResult[] = [];
   for (const s of listed)

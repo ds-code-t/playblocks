@@ -57,7 +57,7 @@ export function findRecord(dir: string, ref: string): RunRecord {
   const hits = all.filter((r) => r.id.includes(ref));
   if (!hits.length) {
     throw new PbError('E_NOT_FOUND', `no record matches "${ref}"`, {
-      possibleCause: 'list records with: playblocks records list',
+      possibleCause: 'the record may have another id (playblocks records list shows them)',
       candidates: all.slice(0, 5).map((r) => r.id),
     });
   }

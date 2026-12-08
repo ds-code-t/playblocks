@@ -67,7 +67,7 @@ export const publishOp = defineOp({
     if (!to)
       throw new PbError('E_INPUT', 'publishing is off: no target', {
         possibleCause:
-          'dashboard publish --to pages:owner/repo (or folder:path), or set PLAYBLOCKS_PUBLISH_TO',
+          'no target may be set (dashboard publish --to pages:owner/repo or folder:path, or PLAYBLOCKS_PUBLISH_TO)',
       });
     return publishRecords(resultsDir(ctx.cwd), to, {
       cwd: ctx.cwd,
@@ -90,7 +90,7 @@ export const openOp = defineOp({
     const h = ctx.services.hostInfo as { port: number; token: string } | undefined;
     if (!h?.port)
       throw new PbError('E_STATE', 'the dashboard is served by the session host', {
-        possibleCause: 'run: playblocks dashboard',
+        possibleCause: 'no session host may be running here (playblocks dashboard starts one)',
       });
     return { url: `http://127.0.0.1:${h.port}/dashboard/?t=${h.token}` };
   },
@@ -175,7 +175,7 @@ export const adminRequestOp = defineOp({
     };
     if (!req.launches && !req.entries && !req.clear)
       throw new PbError('E_INPUT', 'nothing to delete', {
-        possibleCause: '--launches, --entries or --clear',
+        possibleCause: 'what to delete may be missing (--launches, --entries or --clear)',
       });
     const file = writeRequest(ctx.cwd, req);
     return { file: relative(ctx.cwd, file), ...(i.repo ? { pullRequest: deletionPrUrl(i.repo, req) } : {}) };

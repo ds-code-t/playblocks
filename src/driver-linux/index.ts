@@ -46,7 +46,7 @@ export const ATSPI_SPEC: HelperSpec = {
   ext: '.py',
   map: (raw) => atspiToUia(raw as AtspiNode),
   missing:
-    'the Linux desktop needs AT-SPI for Python and an X display: sudo apt install python3-gi gir1.2-atspi-2.0 at-spi2-core xdotool imagemagick (see docs/desktop-linux.md)',
+    'AT-SPI for Python or an X display may be missing (the Linux desktop needs both: sudo apt install python3-gi gir1.2-atspi-2.0 at-spi2-core xdotool imagemagick; see docs/desktop-linux.md)',
 };
 
 export function atspiBackend(): HelperBackend {

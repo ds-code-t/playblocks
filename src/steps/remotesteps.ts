@@ -47,7 +47,7 @@ export async function waitUntilSet(key: string, ms?: number): Promise<void> {
         'E_TIMEOUT',
         `the value "${key}" was never set: waited ${Math.round(limit / 1000)} s`,
         {
-          possibleCause: `make sure a test saves "${key}" (to the run, for other tests), or wait longer: wait until the value "${key}" is set within 2m`,
+          possibleCause: `no test may save "${key}" to the run, or it takes longer than the wait (wait until the value "${key}" is set within 2m waits longer)`,
         },
       );
     await new Promise((r) => setTimeout(r, 200));
@@ -74,7 +74,7 @@ defineStep(
     const ms = spanMs(span);
     if (ms === undefined)
       throw new PbError('E_INPUT', `"${span}" is not a span of time`, {
-        possibleCause: 'a span is a number and a unit (30s, 2m, 1h)',
+        possibleCause: 'the span may be written in another form (a number and a unit: 30s, 2m, 1h)',
       });
     await waitUntilSet(key, ms);
   },

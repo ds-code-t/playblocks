@@ -28,7 +28,9 @@ function coerce(name: string, spec: ParamSpec, v: unknown): unknown {
       // A flag given with no value ("--text" at the end) arrives as true: that is a missing value,
       // not the text "true" (it used to be typed as "true").
       if (v === true)
-        throw new PbError('E_INPUT', `${name}: needs a value`, { possibleCause: `--${name} "..."` });
+        throw new PbError('E_INPUT', `${name}: needs a value`, {
+          possibleCause: `the flag may be given with no value (--${name} "...")`,
+        });
       if (typeof v === 'number' || typeof v === 'boolean') v = String(v);
       if (typeof v !== 'string') throw new PbError('E_INPUT', `${name}: expected text`);
       if (spec.enum && !spec.enum.includes(v))

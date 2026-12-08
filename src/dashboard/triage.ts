@@ -56,7 +56,9 @@ export function triage(cwd: string, target: string): Triage {
   const results = resultsDir(cwd);
   const all = listRecords(results);
   if (!all.length)
-    throw new PbError('E_NOT_FOUND', 'no run records yet', { possibleCause: 'run the tests first' });
+    throw new PbError('E_NOT_FOUND', 'no run records yet', {
+      possibleCause: 'no tests may have run here yet',
+    });
   const t = target.toLowerCase();
   let titles = [...new Set(all.filter((r) => r.test.title.toLowerCase() === t).map((r) => r.test.title))];
   if (!titles.length)

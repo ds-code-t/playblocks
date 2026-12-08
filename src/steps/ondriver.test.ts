@@ -238,7 +238,7 @@ test('a name that differs only in letter case: the possible cause says so (Grok,
     (e: Error & { possibleCause?: string }) => {
       assert.match(
         e.possibleCause ?? '',
-        /the page says "Save", which differs only in letter case .*single quotes, 'SAVE'/,
+        /the step's words may differ only in letter case: the page says "Save" .*single quotes, 'SAVE'/,
       );
       return true;
     },

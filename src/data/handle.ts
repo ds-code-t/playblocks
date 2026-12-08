@@ -26,7 +26,8 @@ function testScopeOrThrow(): Scope {
   const s = getTestScope();
   if (!s)
     throw new PbError('E_STATE', 'no test is running', {
-      possibleCause: 'this runs outside a test, where only data.worker and data.run exist',
+      possibleCause:
+        'this may be because this runs outside a test, where only data.worker and data.run exist',
     });
   return s;
 }

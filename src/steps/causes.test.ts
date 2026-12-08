@@ -69,3 +69,26 @@ test('G134: every built-in cause reads as a tentative cause, never an order', ()
     assert.doesNotMatch(c.cause, /^(run|set|use|add|check|install|start|open|try)\b/i, c.cause);
   }
 });
+
+test("G134: every PlayBlocks error's possible cause in the source is worded tentatively", async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const root = join(import.meta.dirname, '..');
+  const files: string[] = [];
+  const walk = (d: string) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      if (e.isDirectory()) walk(join(d, e.name));
+      else if (/\.ts$/.test(e.name) && !/\.(test|e2e)\.ts$/.test(e.name)) files.push(join(d, e.name));
+    }
+  };
+  walk(root);
+  const lit = /possibleCause:\s*('(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`|"(?:[^"\\]|\\.)*")/g;
+  const absolute: string[] = [];
+  for (const f of files) {
+    const s = readFileSync(f, 'utf8');
+    for (const m of s.matchAll(lit))
+      if (!/^\s+in\b/.test(s.slice((m.index ?? 0) + m[0].length)) && !/\b(may|might|could)\b/.test(m[1]))
+        absolute.push(`${f.slice(root.length + 1)}: ${m[1].slice(0, 80)}`);
+  }
+  assert.deepEqual(absolute, []);
+});

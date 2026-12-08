@@ -318,7 +318,7 @@ export function registerCategory(
       'E_INPUT',
       `category "${name}": extends, also and only are gone (CS 36); a type built on another places the built-in reference`,
       {
-        possibleCause: `${MIGRATE_FIX}; here: ${JSON.stringify(migrateCategory({ ...cat, roles: cat.roles ?? [] }))}`,
+        possibleCause: `the type may still use the old form (${MIGRATE_FIX}; here: ${JSON.stringify(migrateCategory({ ...cat, roles: cat.roles ?? [] }))})`,
       },
     );
   if (cat.query && ((cat.roles?.length ?? 0) > 0 || cat.css))
@@ -367,7 +367,7 @@ function checkSlots(
       throw new PbError('E_INPUT', `category "${name}": unknown state slot "${st}"`, {
         candidates: STATE_SLOTS,
         possibleCause:
-          'the state slots are the state words a step can use (checked, selected, displayed, ...)',
+          'the slot name may be misspelt (the state slots are the state words a step can use: checked, selected, displayed, ...)',
       });
   for (const w of Object.keys(d.words ?? {}))
     if (!(WORD_SLOTS as readonly string[]).includes(w))
@@ -519,7 +519,7 @@ export function narrowCategory(name: string, variant: string, holds?: Holds): Ca
   if (i < 0)
     throw new PbError('E_INPUT', `the ${hit.own} type has no variant "${variant}"`, {
       candidates: vs.map((v, k) => flat(variantName(v, k))),
-      possibleCause: `a step names a variant joined to its type (${variant}_${name}); the type's definition lists its variants by name`,
+      possibleCause: `this may be because a step names a variant joined to its type (${variant}_${name}); the type's definition lists its variants by name`,
     });
   const v = vs[i];
   const t = resolved(raw, holds);
@@ -672,7 +672,7 @@ export function setProfileTypes(types: { name: string; def: Partial<Category>; f
         'E_INPUT',
         `profile type "${t.name}" (${t.from}): extends, also and only are gone (CS 36); a type built on another places the built-in reference`,
         {
-          possibleCause: `${MIGRATE_FIX}; here: ${JSON.stringify(migrateCategory({ ...def, roles: def.roles ?? [] }))}`,
+          possibleCause: `the type may still use the old form (${MIGRATE_FIX}; here: ${JSON.stringify(migrateCategory({ ...def, roles: def.roles ?? [] }))})`,
         },
       );
     const variants = def.variants ? variantList(def.variants as Variants) : undefined;

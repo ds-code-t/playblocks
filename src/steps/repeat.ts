@@ -64,7 +64,8 @@ function ms(v: number | string | undefined, fallback: number): number {
   );
   if (!m)
     throw new PbError('E_INPUT', `can't read the time "${v}"`, {
-      possibleCause: 'it is neither a number of ms nor a time such as "30 seconds" or "5 minutes"',
+      possibleCause:
+        'the time may be written in another form (a number of ms, or a time such as "30 seconds" or "5 minutes")',
     });
   const u = (m[2] ?? 'ms').toLowerCase();
   const f = /^ms|^milli/.test(u) ? 1 : /^h/.test(u) ? 3_600_000 : /^m/.test(u) ? 60_000 : 1000;
@@ -127,7 +128,7 @@ export async function repeat(
         `repeat for every row needs a table, got ${JSON.stringify(r)?.slice(0, 80)}`,
         {
           possibleCause:
-            "forEveryRow is given something other than a table or a table's key (table([...]), 'buyers')",
+            "this may be because forEveryRow is given something other than a table or a table's key (table([...]), 'buyers')",
         },
       );
     // Rows switched off are skipped.
@@ -145,13 +146,13 @@ export async function repeat(
       throw new PbError(
         'E_NOT_FOUND',
         `repeat for every ${typeof over === 'string' ? over : 'item of the list'}: there is nothing to repeat for`,
-        { possibleCause: 'forEvery needs at least one (forAny allows none)' },
+        { possibleCause: 'this may be because forEvery needs at least one (forAny allows none)' },
       );
   }
   if (kinds !== 1)
     throw new PbError('E_INPUT', 'repeat takes one of: a number of times, while, until, or forEveryRow', {
       possibleCause:
-        "repeat(3, ...), repeat({ while: 'the \"Next\" Button is enabled' }, ...), repeat({ forAny: '{{orders}}' }, ...)",
+        "this may be because repeat(3, ...), repeat({ while: 'the \"Next\" Button is enabled' }, ...), repeat({ forAny: '{{orders}}' }, ...)",
     });
   let left: number | undefined = rows?.length ?? list?.items.length;
   if (o.times !== undefined) {
@@ -199,7 +200,7 @@ export async function repeat(
           'E_TIMEOUT',
           `${title} ran out: ${pass} passes${Date.now() > until ? ', out of time' : ''}`,
           {
-            possibleCause: 'the condition never ended the loop before its max or maxTime',
+            possibleCause: 'this may be because the condition never ended the loop before its max or maxTime',
           },
         );
       // A watchdog trigger stopped the step this loop is in: stop between passes.

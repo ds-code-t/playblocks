@@ -85,7 +85,7 @@ export function missingPlaywright(e: unknown): PbError | undefined {
     return undefined;
   if (!/['"](@playwright\/test|playwright|playwright-core)(\/[^'"]*)?['"]/.test(msg)) return undefined;
   return new PbError('E_CONFIG', `@playwright/test is not installed here: ${msg.split('\n')[0]}`, {
-    possibleCause: 'install it in this project: npm i -D @playwright/test',
+    possibleCause: 'it may not be installed in this project (npm i -D @playwright/test)',
     cause: e,
   });
 }

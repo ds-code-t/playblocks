@@ -139,7 +139,7 @@ export function pageOperand(src: string, human = true): PageOperand {
       `inside NOT or a colour query, describe elements without ordinals or context: ${s}`,
       {
         possibleCause:
-          'ordinals and context mean nothing inside NOT or a colour query (outside it they do: the "Orders" Table >> role=link AND NOT text=Draft)',
+          'this may be because ordinals and context mean nothing inside NOT or a colour query (outside it they do: the "Orders" Table >> role=link AND NOT text=Draft)',
       },
     );
   const cat = d.category ? getCategory(d.category) : undefined;
@@ -646,7 +646,8 @@ export function compileQuery(root: Root, q: string | Node, describeEl: DescribeF
           'E_INPUT',
           `"${c.rel}" is not supported inside a query; use it in a step sentence`,
           {
-            possibleCause: 'relations are read in sentences, not in queries (>> is a query\'s "inside")',
+            possibleCause:
+              'this may be because relations are read in sentences, not in queries (>> is a query\'s "inside")',
           },
         );
       base = descLoc(c.target, base).first();
@@ -741,11 +742,11 @@ export async function locatePicture(
   const r = select(snapshotBackend(snap, { mode, screenshot: shot, cwd: process.cwd(), shotTransform }), q);
   if (!r.nodes.length)
     throw new PbError('E_NOT_FOUND', `nothing matches ${q}`, {
-      possibleCause: r.stages
+      possibleCause: `nothing may come close enough to the query; the nearest: ${r.stages
         .flatMap((s) => s.scores ?? [])
         .slice(0, 3)
         .map((s) => `${s.node} scored ${s.score}`)
-        .join('; '),
+        .join('; ')}`,
     });
   const locs: Locator[] = [];
   for (const n of r.nodes) {

@@ -63,7 +63,7 @@ export function getDefinition(name: string, cwd = process.cwd()): CallDefinition
   const d = defined.get(name) ?? fileDefs(cwd).find((x) => x.name === name) ?? treeDef(name, cwd);
   if (!d) {
     throw new PbError('E_NOT_FOUND', `no call named "${name}"`, {
-      possibleCause: `add ${join(callsDir(cwd), `${name}.call.json`)} or defineCall()`,
+      possibleCause: `the call may not be defined yet (in ${join(callsDir(cwd), `${name}.call.json`)} or with defineCall()), or it has another name`,
       candidates: listDefinitions(cwd).map((x) => x.name),
     });
   }

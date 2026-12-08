@@ -34,7 +34,7 @@ const age = (v: number | string | undefined): number | undefined => {
   const m = /^(\d+(?:\.\d+)?)\s*(ms|s|m|h)?$/.exec(v.trim());
   if (!m)
     throw new PbError('E_INPUT', `remember: maxAge "${v}" is not a time`, {
-      possibleCause: 'maxAge is a span (30s, 5m, 1h) or a number of ms',
+      possibleCause: 'maxAge may be written in another form (a span: 30s, 5m, 1h, or a number of ms)',
     });
   return Number(m[1]) * { ms: 1, s: 1000, m: 60_000, h: 3_600_000 }[(m[2] ?? 'ms') as 'ms'];
 };
@@ -50,7 +50,7 @@ export function rememberScope(o: RememberOptions, from: Scope = currentScope()):
   for (let s: Scope | undefined = from; s; s = s.parent) if (loops.has(s)) return s;
   throw new PbError('E_INPUT', 'remember within the loop: this step is in no loop', {
     possibleCause:
-      "the step is in no loop, so within: 'loop' has nothing to remember within ('parent' or 'test' do)",
+      "this may be because the step is in no loop, so within: 'loop' has nothing to remember within ('parent' or 'test' do)",
   });
 }
 

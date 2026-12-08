@@ -27,7 +27,7 @@ export function checkAllowEntry(entry: string): void {
     const b = Number(bits);
     if (!Number.isInteger(b) || b < 0 || b > (v === 4 ? 32 : 128))
       throw new PbError('E_INPUT', `"${entry}" has a bad prefix length`, {
-        possibleCause: 'write 10.20.0.0/16',
+        possibleCause: 'the prefix length may be out of range (10.20.0.0/16 is one form)',
       });
   }
 }

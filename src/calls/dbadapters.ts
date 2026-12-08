@@ -22,7 +22,7 @@ async function driver<T>(name: string, db: string): Promise<T> {
     return (m.default ?? m) as T;
   } catch {
     throw new PbError('E_UNSUPPORTED', `${db} calls need the "${name}" package`, {
-      possibleCause: `npm install ${name}`,
+      possibleCause: `the package may not be installed in this project (npm install ${name})`,
     });
   }
 }

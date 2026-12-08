@@ -50,8 +50,8 @@ function checkName(name: string): void {
   if (!NAME.test(name))
     throw new PbError('E_INPUT', `bad sandbox name "${name}"`, {
       possibleCause: /\s/.test(name)
-        ? 'a sandbox name is one word; spec files go after it (sandbox run NAME FILE...) or in --files'
-        : 'lowercase letters, digits and dashes, up to 48',
+        ? 'spec files may have been given as part of the name (a sandbox name is one word; spec files go after it, sandbox run NAME FILE..., or in --files)'
+        : 'the name may hold other characters (lowercase letters, digits and dashes, up to 48)',
     });
 }
 
@@ -68,7 +68,7 @@ export function readMeta(cwd: string, name: string): SandboxMeta {
   const f = join(dirOf(cwd, name), 'meta.json');
   if (!existsSync(f))
     throw new PbError('E_NOT_FOUND', `no sandbox "${name}"`, {
-      possibleCause: `playblocks sandbox.create ${name}`,
+      possibleCause: `the sandbox may not have been made yet, or it has another name (playblocks sandbox.create ${name})`,
       candidates: listSandboxes(cwd).map((s) => s.name),
     });
   return JSON.parse(readFileSync(f, 'utf8'));
@@ -86,7 +86,7 @@ export function createSandbox(
   checkName(name);
   if (existsSync(join(dirOf(cwd, name), 'meta.json')))
     throw new PbError('E_STATE', `the sandbox "${name}" already exists`, {
-      possibleCause: `drop it first, or pick another name`,
+      possibleCause: `a sandbox of that name may be left from earlier (drop it, or pick another name)`,
     });
   mkdirSync(join(dirOf(cwd, name), 'files'), { recursive: true });
   const m: SandboxMeta = {
@@ -234,7 +234,8 @@ export function promoteSandbox(cwd: string, name: string, o: { force?: boolean }
       'E_STATE',
       `the project changed ${moved.map((c) => c.path).join(', ')} since the sandbox did`,
       {
-        possibleCause: 'look at sandbox.diff, then promote with --force to overwrite, or drop the sandbox',
+        possibleCause:
+          'the same files may have been changed in the project and in the sandbox (sandbox.diff shows them; promote --force overwrites, or the sandbox is dropped)',
       },
     );
   const m = readMeta(cwd, name);

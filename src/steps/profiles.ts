@@ -164,7 +164,8 @@ export function readProfileFolder(cwd: string, name: string): ProfileFolder | un
   const raw = s.includes === undefined ? [] : s.includes;
   if (!Array.isArray(raw))
     throw new PbError('E_INPUT', `profiles/${real}/${PROFILE_FILE}: includes is a list`, {
-      possibleCause: 'includes: [Pega, builtin:pega, { builtIn: salesforce, version: 1.2.0 }]',
+      possibleCause:
+        'includes may be written as a single value (a list: [Pega, builtin:pega, { builtIn: salesforce, version: 1.2.0 }])',
     });
   const includes: IncludeRef[] = raw.map((x) => {
     const r = readInclude(x);
@@ -174,7 +175,7 @@ export function readProfileFolder(cwd: string, name: string): ProfileFolder | un
         `profiles/${real}/${PROFILE_FILE}: cannot read the include ${JSON.stringify(x)}`,
         {
           possibleCause:
-            'an include is a profile folder name, builtin:<name> (pack:<name> is still read), { profile: <name> } or { builtIn: <name>, version: <x.y.z> }',
+            'the include may be written in another form (a profile folder name, builtin:<name> (pack:<name> is still read), { profile: <name> } or { builtIn: <name>, version: <x.y.z> })',
         },
       );
     return r;
@@ -450,7 +451,7 @@ function entriesOf(cwd: string, name: string): Record<string, ProfileEntry> {
   for (const k of Object.keys(e))
     if (!KEYED_SECTIONS.includes(k.split(':')[0] as Keyed) || !k.includes(':'))
       throw new PbError('E_INPUT', `profiles/${name}/${PROFILE_FILE}: entries has "${k}"`, {
-        possibleCause: `an entry is named "<section>:<name>", the section one of ${KEYED_SECTIONS.join(', ')}`,
+        possibleCause: `the entry may be named in another form ("<section>:<name>", the section one of ${KEYED_SECTIONS.join(', ')})`,
       });
   return e as Record<string, ProfileEntry>;
 }
@@ -778,7 +779,8 @@ export function profileTrust(cwd: string, name: string): ProfileTrust {
         'E_INPUT',
         `profiles/${name}/${PROFILE_FILE}: attributes.${k} is a list of attribute names`,
         {
-          possibleCause: 'attributes:\n  trust: [data-testid]\n  distrust: [id]',
+          possibleCause:
+            'the attribute lists may be written in another form (attributes:\n  trust: [data-testid]\n  distrust: [id])',
         },
       );
     return v as string[];
@@ -1127,14 +1129,14 @@ export function changeEntry(
     case 'repoint':
       if (!o.from)
         throw new PbError('E_INPUT', 're-pointing needs the layer to inherit from', {
-          possibleCause: 'from: PlayBlocks, default or a profile in the chain',
+          possibleCause: 'the layer may be missing (from: PlayBlocks, default or a profile in the chain)',
         });
       entries[ek] = { from: o.from };
       break;
     case 'conditional':
       if (!o.when)
         throw new PbError('E_INPUT', 'a conditional needs its condition', {
-          possibleCause: 'when: \'{{$SYSTEM.os = "windows"}}\'',
+          possibleCause: 'the condition may be missing (when: \'{{$SYSTEM.os = "windows"}}\')',
         });
       entries[ek] = { when: o.when };
       break;
@@ -1150,7 +1152,8 @@ export function changeEntry(
       if (!row) throw new PbError('E_NOT_FOUND', `"${o.key}" is not in the effective view of "${name}"`);
       if (row.own)
         throw new PbError('E_INPUT', `"${o.key}" is already ${name}'s own`, {
-          possibleCause: 'only an inherited entry is copied; its own one is edited where it is',
+          possibleCause:
+            'this may be because only an inherited entry is copied; its own one is edited where it is',
         });
       const version = catalogVersion();
       const stamp = { from: row.from, version, at: new Date().toISOString() };

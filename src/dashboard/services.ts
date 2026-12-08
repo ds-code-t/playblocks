@@ -263,7 +263,8 @@ export const servicesCheckOp = defineOp({
           ? `no service ${i.name.join(', ')} in ${SERVICES_FILE}`
           : `${SERVICES_FILE} lists no services`,
         {
-          possibleCause: 'playblocks services harvest --write',
+          possibleCause:
+            'the services may not be listed yet (playblocks services harvest --write lists them)',
         },
       );
     return Promise.all(list.map((s) => checkService(s, ctx.cwd)));

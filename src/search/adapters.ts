@@ -271,7 +271,7 @@ function runIfFailure(
 const badPtr = (p: string) =>
   new PbError('E_INPUT', `"${p}" is not a pointer`, {
     possibleCause:
-      'r1a2b, r1a2b/e212, r1a2b/e10..e40, r1a2b/st9, r1a2b/t1000..5000, snap:<key>/n12, img:<id>@x,y,w,h',
+      'the pointer may be written in another form (r1a2b, r1a2b/e212, r1a2b/e10..e40, r1a2b/st9, r1a2b/t1000..5000, snap:<key>/n12, img:<id>@x,y,w,h)',
   });
 
 /** A run as a sequence (the generic input for timelines and ranges). */

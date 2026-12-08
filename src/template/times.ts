@@ -36,7 +36,8 @@ export function durationMs(text: unknown): number {
     const f = UNITS[w] ?? UNITS[w.replace(/s$/, '')];
     if (!f)
       throw new PbError('E_INPUT', `unknown time unit "${m[2]}" in "${t}"`, {
-        possibleCause: 'ms, seconds, minutes, hours, days, weeks (months and years: $addTime)',
+        possibleCause:
+          'the unit may be misspelt (ms, seconds, minutes, hours, days, weeks; months and years: $addTime)',
       });
     total += Number(m[1]) * f;
     any = true;
@@ -65,7 +66,8 @@ export function timeOf(v: unknown): Date {
   const d = new Date(String(v));
   if (Number.isNaN(d.getTime()))
     throw new PbError('E_INPUT', `can't read the time "${v}"`, {
-      possibleCause: 'ISO text such as 2026-01-31T09:00:00Z, epoch ms, now, today',
+      possibleCause:
+        'the time may be written in another form (ISO text such as 2026-01-31T09:00:00Z, epoch ms, now, today)',
     });
   return d;
 }

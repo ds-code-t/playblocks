@@ -45,7 +45,7 @@ test('failures explain themselves with the composite (Grok, part 3)', async (t) 
   // The possible cause reaches the run record and the test runner's own output (CS 60).
   assert.match(
     msg('element in a closed tab'),
-    /Possible cause: the test does not click the \\"Two\\" Tab first.*reveal: \{ select: true \} would allow it/,
+    /Possible cause: the test may not click the \\"Two\\" Tab first.*reveal: \{ select: true \} would let steps do it on their own/,
   );
   const ctxFile = walk(join(dir, 'test-results')).find(
     (f) => /closed-tab/.test(f) && f.endsWith('error-context.md'),

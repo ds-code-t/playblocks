@@ -352,7 +352,8 @@ export class WindowsDriver implements Driver {
     const r = this.#last?.rects.get(ref);
     if (!r)
       throw new PbError('E_STALE_REF', `element ${ref} has no position`, {
-        possibleCause: 'take a new snapshot',
+        possibleCause:
+          'the window may have changed since the snapshot (a new snapshot gives current positions)',
       });
     return [Math.round(r[0] + r[2] / 2), Math.round(r[1] + r[3] / 2)];
   }
@@ -360,7 +361,9 @@ export class WindowsDriver implements Driver {
   #rid(ref: string): string {
     const id = this.#last?.refs.get(ref);
     if (!id)
-      throw new PbError('E_STALE_REF', `unknown ref "${ref}"`, { possibleCause: 'take a new snapshot' });
+      throw new PbError('E_STALE_REF', `unknown ref "${ref}"`, {
+        possibleCause: 'the ref may be from an earlier snapshot (a new snapshot gives current refs)',
+      });
     return id;
   }
 
@@ -493,7 +496,8 @@ export class WindowsDriver implements Driver {
       clean = 0;
       if (mid === undefined)
         throw new PbError('E_STATE', 'the field changed in a way typing does not explain', {
-          possibleCause: 'check what else changed it; take a new snapshot',
+          possibleCause:
+            'something else may have changed the field while typing (the app, or another input; a new snapshot shows it)',
         });
       let k = rightPrefix(mid, goal);
       if (++retries > 6)
@@ -579,7 +583,9 @@ export class WindowsDriver implements Driver {
     // Typing with no element: into whatever has the keyboard focus, as a person types.
     if (a.name === 'type' && ref === 'page') {
       if (a.text === undefined)
-        throw new PbError('E_INPUT', 'type needs the text', { possibleCause: 'add --text "..."' });
+        throw new PbError('E_INPUT', 'type needs the text', {
+          possibleCause: 'the text may be missing from the call (--text "...")',
+        });
       await b.front?.();
       // Checked like typing into an element when the focused element has a value to read back
       // (Casita retest 2026-12-05: plain type into Notepad dropped "fr" or "om " in 7 of 10 runs).
@@ -594,7 +600,9 @@ export class WindowsDriver implements Driver {
       return b.wheel(x, y, a.dx ?? 0, a.dy ?? 300);
     }
     if ((a.name === 'type' || a.name === 'paste') && a.text === undefined)
-      throw new PbError('E_INPUT', `${a.name} needs the text`, { possibleCause: 'add --text "..."' });
+      throw new PbError('E_INPUT', `${a.name} needs the text`, {
+        possibleCause: 'the text may be missing from the call (--text "...")',
+      });
     const [x, y] = await this.#point(ref);
     // Clicking an element that already has the keyboard focus would move the caret or drop
     // a selection (Ctrl+A then Delete), so keys go straight to it.

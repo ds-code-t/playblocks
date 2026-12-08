@@ -99,7 +99,7 @@ export function readUtilities(
   const bad = (what: string) =>
     new PbError('E_CONFIG', `${UTILITIES_FILE}: cleanUp.${what}`, {
       possibleCause:
-        'the clean-up rules are cleanUp: { days: <number>, size: <"5GB">, on: [run, workbench, dashboard, ledger] }',
+        'the rules may be written in another form (cleanUp: { days: <number>, size: <"5GB">, on: [run, workbench, dashboard, ledger] })',
     });
   if (c.days !== undefined && (typeof c.days !== 'number' || c.days < 0))
     throw bad('days is a number of days');

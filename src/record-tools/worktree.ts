@@ -177,7 +177,7 @@ export function rerunWorktreePath(path: string): string {
     canon(dirname(parent)) === canon(tmpdir());
   if (!shaped) {
     throw new PbError('E_INPUT', `${path} is not a worktree made by records rerun`, {
-      possibleCause: `pass the "worktree" path from a records rerun --keep reply (${join(tmpdir(), `${RERUN_PREFIX}…`, WORKTREE_NAME)})`,
+      possibleCause: `the path may not come from a records rerun --keep reply (its worktree is ${join(tmpdir(), `${RERUN_PREFIX}…`, WORKTREE_NAME)})`,
     });
   }
   return p;
@@ -190,7 +190,8 @@ export function rerunWorktreePath(path: string): string {
 export function registeredWorktreeRoot(wt: string): string {
   const refuse = (why: string) =>
     new PbError('E_STATE', `${wt} is not a registered Git worktree (${why}); nothing was removed`, {
-      possibleCause: 'remove the folder by hand after deleting any node_modules link inside it',
+      possibleCause:
+        'the folder may be left from an earlier rerun that Git no longer knows (it can be removed by hand once any node_modules link inside it is deleted)',
     });
   const top = git(wt, ['rev-parse', '--show-toplevel']);
   if (!top.ok || canon(top.out.trim()) !== canon(wt)) throw refuse('it is not the top of a Git checkout');
