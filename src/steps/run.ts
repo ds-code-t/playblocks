@@ -1065,8 +1065,12 @@ async function compositeReveal(first: Locator): Promise<void> {
     return;
   }
   const off = [...new Set(steps.map((r) => r.action).filter((x) => !allow[x as keyof typeof allow]))];
+  const allowLine = `reveal: { ${off.map((x) => `${x}: true`).join(', ')} } would let steps do it on their own`;
+  // Hover-only content (batch 11, Q5, G148) is not displayed until hovered: "appears on hover".
   throw new PbError('E_STATE', `the element is not shown yet: a person would first ${say}`, {
-    possibleCause: `the test does not ${say} first, and the setting reveal keeps steps from doing it on their own (reveal: { ${off.map((x) => `${x}: true`).join(', ')} } would allow it)`,
+    possibleCause: steps.some((r) => r.action === 'hover')
+      ? `appears on hover: it may show only while the mouse is over it, and the test does not ${say} first (${allowLine})`
+      : `the test may not ${say} first, and the setting reveal keeps steps from doing it on their own (${allowLine})`,
   });
 }
 
@@ -3109,6 +3113,89 @@ function distance(a: string, b: string): number {
 }
 
 /** Close names on the page for a description that matched nothing, added to the error. */
+/**
+ * Hover-only content (batch 11, Q5, G148): content that only appears while the mouse is over it or
+ * its row (row actions, tooltips drawn by CSS) counts as not displayed until hovered, since hovering
+ * is something a person does. A step aiming at it without hovering fails as any hidden element
+ * does, with the possible cause "appears on hover": an element with the step's words that is hidden
+ * now and that a `:hover` rule of the page's styles would show. A step that hovers first reaches it.
+ */
+async function hoverCause(e: Error, a: StepAction, ctx: RunCtx): Promise<void> {
+  const t = a.target;
+  if (!t || 'it' in t || !ctx.page || ctx.page.isClosed()) return;
+  if (/appears on hover/.test(e.message)) return;
+  if (!/not found|nothing matches|to be visible|not visible|hidden|Timeout|exceeded/i.test(e.message)) return;
+  const words = (t.text ?? '').trim();
+  if (!words) return;
+  const where = (await ctx.page
+    .evaluate((want: string) => {
+      const rules: string[] = [];
+      const walk = (list: CSSRuleList) => {
+        for (const r of Array.from(list)) {
+          const cr = r as CSSStyleRule & { cssRules?: CSSRuleList };
+          if (cr.selectorText?.includes(':hover')) {
+            const st = cr.style;
+            if (st.display || st.visibility || st.opacity || st.maxHeight || st.clip || st.clipPath)
+              rules.push(cr.selectorText);
+          }
+          if (cr.cssRules) walk(cr.cssRules);
+        }
+      };
+      for (const sh of Array.from(document.styleSheets)) {
+        try {
+          walk(sh.cssRules);
+        } catch {
+          // a cross-origin sheet cannot be read
+        }
+      }
+      if (!rules.length) return '';
+      const low = want.toLowerCase();
+      const named = (el: Element) =>
+        [
+          el.getAttribute('aria-label'),
+          el.getAttribute('title'),
+          (el as HTMLElement).innerText ?? el.textContent,
+        ]
+          .filter(Boolean)
+          .some((x) => String(x).replace(/\s+/g, ' ').trim().toLowerCase() === low);
+      const hidden = (el: Element) => {
+        for (let x: Element | null = el; x; x = x.parentElement) {
+          const cs = getComputedStyle(x);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return true;
+        }
+        return false;
+      };
+      for (const el of Array.from(document.querySelectorAll('body *'))) {
+        if (!named(el) || !hidden(el)) continue;
+        for (const sel of rules) {
+          for (const part of sel.split(',')) {
+            if (!part.includes(':hover')) continue;
+            const host = part.slice(0, part.lastIndexOf(':hover')).trim();
+            const rest = part.replace(/:hover/g, '').trim();
+            try {
+              const shown = [el, ...Array.from(el.querySelectorAll('*'))].some((x) => x.matches(rest));
+              const up = el.closest(rest) ?? (host ? el.closest(host) : null);
+              if (shown || up) {
+                const h = host ? el.closest(host) : null;
+                const tag = h ? (h.getAttribute('role') ?? h.tagName.toLowerCase()) : 'its area';
+                return h && h !== el ? `its ${tag === 'tr' ? 'row' : tag}` : 'it';
+              }
+            } catch {
+              // a selector this browser cannot match
+            }
+          }
+        }
+      }
+      return '';
+    }, words)
+    .catch(() => '')) as string;
+  if (where)
+    addToError(
+      e,
+      `Possible cause: appears on hover: "${words}" may show only while the mouse is over ${where}, and a person would hover first`,
+    );
+}
+
 async function suggestNames(e: Error, a: StepAction, ctx: RunCtx): Promise<void> {
   const t = a.target;
   if (!t || 'it' in t || !t.text || !ctx.page || ctx.page.isClosed()) return;
@@ -3415,6 +3502,8 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
       flagNetworkCause(e as Error, ctx);
       // A PlayBlocks error's possible cause is its second line, in the message itself, so the run
       // record, record.json, error-context.md and the runner's report carry it (CS 60, batch 7).
+      // Hover-only content (G148): said before the registry's lines, so it sits under them.
+      if (e instanceof Error) await hoverCause(e, a, ctx).catch(() => undefined);
       const cause = (e as { possibleCause?: unknown }).possibleCause;
       const own = typeof cause === 'string' && cause ? cause : undefined;
       // The possible-cause registry (G135): the project's lines first (marked as the project's),
