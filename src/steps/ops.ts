@@ -474,6 +474,41 @@ export const profileMapOp = defineOp({
   },
 });
 
+/**
+ * The upgrade check as its own command (batch 10, G133): opt-in, for agents and the Workbench, never
+ * part of a plain run. Lists what changed in the built-in types and built-in profiles since the
+ * project last checked, finds the tests that use them, reruns each profile's catalog map and only
+ * those tests, and reports; the baseline (pb_settings/upgrade.ts) then moves on.
+ */
+export const upgradeCheckOp = defineOp({
+  name: 'upgrade.check',
+  summary:
+    "After a PlayBlocks upgrade: list what changed in the built-in element types and built-in profiles since the project last checked (pb_settings/upgrade.ts), find the tests that use them, rerun each profile's catalog map on its own snapshots (profile map --again) and only those tests, and report. A tool, never part of a plain run; warnings only. The first check records the baseline",
+  tags: { input: ['control'], view: ['full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
+  params: {
+    run: {
+      type: 'boolean',
+      default: true,
+      desc: 'rerun the tests that use what changed (--no-run lists them only)',
+    },
+    keep: { type: 'boolean', desc: 'keep the baseline where it is (check again later against the same one)' },
+  },
+  async run(i: { run?: boolean; keep?: boolean }, ctx) {
+    const { upgradeCheck } = await import('./upgrade.ts');
+    return upgradeCheck(ctx.cwd, {
+      run: i.run,
+      keep: i.keep,
+      runTests: async (files) => {
+        const { runTests } = await import('../config/index.ts');
+        const s = await runTests(ctx.cwd, { files });
+        return { passed: s.passed, failed: s.failed, skipped: s.skipped, failures: s.failures };
+      },
+      rerunMap: async (profile) =>
+        ((await profileMapOp.run({ app: profile, again: true }, ctx)) as { changes?: string[] }).changes,
+    });
+  },
+});
+
 export const reportCoverageOp = defineOp({
   name: 'report.coverage',
   summary:
@@ -759,6 +794,7 @@ export const ops: OpDef[] = [
   profileEffectiveOp,
   profileEntryOp,
   profileMapOp,
+  upgradeCheckOp,
   reportCoverageOp,
   categoriesListOp,
   categoriesSetOp,

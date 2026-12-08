@@ -3202,6 +3202,11 @@
         )}</fieldset>`
           : ''
       }
+      <fieldset class="upgrade-check"><legend>After a PlayBlocks upgrade (a tool, never part of a plain run)</legend>
+        <button type="button" id="upgrade-check" @click=${runUpgradeCheck} title="What changed in the built-in types and built-in profiles since the last check, the tests that use them rerun, each catalog map rerun (upgrade.check)">Upgrade check</button>
+        <label><input type="checkbox" id="upgrade-norun"> List the tests only</label>
+        <div id="upgrade-result"></div>
+      </fieldset>
       <fieldset><legend>Your own, for Workbench runs (the launch block's last layer; never saved to a file)</legend>
         <label><input type="checkbox" id="pref-headed" ?checked=${!!prefs.headed}> Show the browser (headed)</label>
         <label>Base URL <input id="pref-base" placeholder="the config's" .value=${prefs.baseUrl ?? ''}></label>
@@ -3239,6 +3244,35 @@
     };
   }
   $('#profiles').addEventListener('click', openProfiles);
+
+  // ---- the upgrade check (batch 10, G133): the same operation as the CLI and MCP tool ----
+  async function runUpgradeCheck() {
+    const box = $('#upgrade-result');
+    draw(html`<p class="muted">Checking…</p>`, box);
+    let r;
+    try {
+      [r] = await call('upgrade.check', { run: !$('#upgrade-norun').checked });
+    } catch (e) {
+      return draw(html`<p class="error">${e.message}</p>`, box);
+    }
+    draw(
+      html`${r.warnings.map((w) => html`<p class="warn">${w}</p>`)}
+        ${
+          r.first
+            ? ''
+            : html`<p>From ${r.from} to ${r.to}: ${r.changes.length} change${r.changes.length === 1 ? '' : 's'}.</p>
+        <ul class="upgrade-changes">${r.changes.map(
+          (c) =>
+            html`<li><b>${c.type || c.builtIn}</b> ${c.change}${c.builtIn ? html` <span class="tag">built-in profile ${c.builtIn}</span>` : ''}${c.notes.length ? html` <span class="muted">${c.notes.join('; ')}</span>` : ''}</li>`,
+        )}</ul>
+        ${r.tests.length ? html`<p>Tests that use them:</p><ul>${r.tests.map((t) => html`<li>${t.file} <span class="muted">${t.uses.join(', ')}</span></li>`)}</ul>` : ''}
+        ${r.maps.map((m) => html`<p>Catalog map of ${m.profile}: ${m.error ?? (m.changes?.length ? m.changes.join('; ') : 'no change')}</p>`)}
+        ${r.run ? html`<p>Rerun: ${r.run.passed} passed, ${r.run.failed} failed.</p>` : ''}`
+        }
+        <p class="muted">${r.baseline ? `Baseline moved to ${r.to} (${r.baseline}).` : 'Baseline kept.'}</p>`,
+      box,
+    );
+  }
 
   // ---- a profile's effective view (batch 11, G143, Dan 10:28 to 10:34): every inheritable entry,
   // inherited ones greyed with their source and shown as their actual blocks (never a pointer, no

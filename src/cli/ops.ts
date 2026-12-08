@@ -106,6 +106,7 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
       'config',
       'settings',
       'profile',
+      'upgrade',
       'report',
       'launch',
       'doctor',

@@ -41,8 +41,9 @@ Never open raw files first (log.jsonl, screenshots, snapshot JSON): every reply 
 | Desktop apps (Windows) | `open the "Calculator" App` in a sentence; `session_start --app notepad.exe` | `writing` |
 | Try PlayBlocks and report on it | `trial_start` | `trials` |
 | Make a PlayBlocks coverage report | `profile_map`, then `report_coverage` | `coverage-report` |
+| See what a PlayBlocks upgrade changed, and rerun the tests it touches | `upgrade_check` | `upgrade` |
 | Find a tool you don't see | `ops` | `operations` |
 
 ## Chapters
 
-`running` · `writing` · `design` · `coverage-report` · `blocks` · `workbench` · `debugging` · `triage` · `strategies` · `trials` · `operations` (every operation, generated from this installed version: it has no file, only `agents guide operations`).
+`running` · `writing` · `design` · `coverage-report` · `blocks` · `workbench` · `debugging` · `triage` · `strategies` · `trials` · `upgrade` · `operations` (every operation, generated from this installed version: it has no file, only `agents guide operations`).
