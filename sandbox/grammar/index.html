@@ -158,9 +158,9 @@ const LADD=[['+','+'],['text','name'],['state','lstate'],['position','pos']];
 const RADD=[['+','+'],['text','value'],['state','state'],['thing','with'],['or','or']];
 Blockly.Blocks['pb_thing']={
  init(){this.setOutput(true,'Thing');this.setOutputShape(ROUND);this.setColour(C.thing);this.setInputsInline(true);
-  this.appendDummyInput('LP').appendField(new Blockly.FieldDropdown(()=>LADD,v=>{if(v!=='+')setTimeout(()=>addLeft(this,v));return '+'}),'LADD');
+  this.appendDummyInput('LP').appendField(new Blockly.FieldDropdown(()=>LADD,v=>{if(v!=='+')setTimeout(()=>addLeft(this,v));return '+'}),'LADD').appendField('the','THE');
   this.kind=this.kind||'thing';const self=this;
-  this.appendDummyInput('HI').appendField('the','THE').appendField('“','Q1').appendField(new Blockly.FieldTextInput('Tea'),'V').appendField('”','Q2')
+  this.appendDummyInput('HI').appendField('“','Q1').appendField(new Blockly.FieldTextInput('Tea'),'V').appendField('”','Q2')
    .appendField(new Blockly.FieldDropdown(function(){return HEADS(self.kind)},v=>{setTimeout(()=>{look(this);tidy();read()});return v}),'HEAD');
   this.appendDummyInput('RP').appendField(new Blockly.FieldDropdown(()=>RADD,v=>{if(v!=='+')setTimeout(()=>addRight(this,v));return '+'}),'RADD');
   look(this);
@@ -169,9 +169,10 @@ Blockly.Blocks['pb_thing']={
  loadExtraState(s){if(s.kind){this.kind=s.kind;this.getField('HEAD').getOptions(false)}this.pendingJoins=s.joins||{};
   for(const n of s.left||[]){this.appendValueInput(n).setCheck('Thing');this.moveInputBefore(n,'HI')}
   for(const n of s.right||[]){this.appendValueInput(n).setCheck('Thing');this.moveInputBefore(n,'RP')}},
- customContextMenu(o){for(const [k,l] of [['thing','turn into a thing'],['value','turn into text'],['state','turn into a state']])if(k!==this.kind)o.push({text:l,enabled:true,callback:()=>setKind(this,k)});if(this.kind==='thing'){for(const [l,v] of LADD.slice(1))o.push({text:'add on the left: '+l,enabled:true,callback:()=>addLeft(this,v)});for(const [l,v] of RADD.slice(1))o.push({text:'add on the right: '+l,enabled:true,callback:()=>addRight(this,v)})}}};
+ customContextMenu(o){if(this.kind==='value')for(const w of VTS())if('v:'+w!==headOf(this))o.push({text:w==='text'?'plain text (no value type)':'value type: '+w,enabled:true,callback:()=>{this.setFieldValue('v:'+w,'HEAD');look(this);tidy();read()}});
+  for(const [k,l] of [['thing','turn into a thing'],['value','turn into text'],['state','turn into a state']])if(k!==this.kind)o.push({text:l,enabled:true,callback:()=>setKind(this,k)});if(this.kind==='thing'){for(const [l,v] of LADD.slice(1))o.push({text:'add on the left: '+l,enabled:true,callback:()=>addLeft(this,v)});for(const [l,v] of RADD.slice(1))o.push({text:'add on the right: '+l,enabled:true,callback:()=>addRight(this,v)})}}};
 function setKind(b,k){b.kind=k;b.getField('HEAD').getOptions(false);b.setFieldValue(HEADS(k)[0][1],'HEAD');look(b);tidy();read()}
-function look(b){const k=kindOf(b),el=k==='thing';for(const f of ['V','Q1','Q2'])b.getField(f).setVisible(k==='value');b.getField('THE').setVisible(el);
+function look(b){const k=kindOf(b),el=k==='thing';for(const f of ['V','Q1','Q2'])b.getField(f).setVisible(k==='value');b.getField('HEAD').setVisible(!(k==='value'&&headOf(b)==='v:text'));b.getField('THE').setVisible(el);
  b.getField('LADD').setVisible(el);b.getField('RADD').setVisible(el);b.setColour(el?C.thing:k==='value'?C.val:C.state);
  if(!el){for(const i of [...kidsAll(b)])if(!i.connection.targetBlock())b.removeInput(i.name)}b.queueRender&&b.queueRender()}
 /* a position wraps the thing it picks from: 2nd( the Cell … ) (Dan, 23:44) */
@@ -200,7 +201,7 @@ function addLeft(b,what){if(what==='pos'){wrapPos(b);return}
  nest(b,what==='name'?mkT('v:text','Name'):mkT('s:checked'),'L');tidy();read()}
 function addRight(b,what){
  const c={value:()=>mkT('v:text','Te'),state:()=>mkT('s:visible'),or:()=>{const o=mk('pb_or');for(const [k,v] of [['A','Paid'],['B','Sent']]){o.getInput(k).connection.connect(mkT('v:content',v).outputConnection);addJoin(o,o.getInput(k),'is')}return o}}[what];
- nest(b,c?c():mkT('Cell'),'R',what==='value'?'is':['with','whose','is','in'].includes(what)?what:null);tidy();read()}
+ nest(b,c?c():mkT('Cell'),'R',what==='value'?'containing':['with','whose','is','in'].includes(what)?what:null);tidy();read()}
 
 /* ---------- toolbox: one kind of pill, set to different heads ---------- */
 const L=t=>({kind:'label',text:t,'web-class':'tlabel'});
@@ -210,7 +211,7 @@ const TH=(head,right=[],pos,left=[])=>{const ln=left.map((_,i)=>'L_'+i),rn=right
  const t=P('pb_thing',{HEAD:head},Object.fromEntries([...left.map((b,i)=>[ln[i],{block:b}]),...right.map(([,b],i)=>[rn[i],{block:b}])]),{kind:'thing',left:ln,right:rn,joins});return pos?P('pb_pos',{P:pos},{E:{block:t}}):t};
 const toolbox={kind:'categoryToolbox',contents:[
  {kind:'category',name:'Things',colour:C.thing,contents:[L('A thing: an element type. + on the left: text, state, position. + on the right: text, state, thing, or. Right-click: turn into another kind.'),...['Row','Cell','Button','Checkbox','Textbox','Table','Icon','*'].map(t=>({kind:'block',...TH(t)})),...W.type.map(([w,d])=>L(w+': '+d))]},
- {kind:'category',name:'Values',colour:C.val,contents:[L('Text and other values: “…” and its value type. Text on the left of a thing is its name; on the right, its content.'),{kind:'block',...VA('Address','text')},{kind:'block',...VA('Tea','content')},{kind:'block',...VA('5','number')},{kind:'block',...VA('red','color')},...W.vtype.map(([w,d])=>L(w+': '+d))]},
+ {kind:'category',name:'Values',colour:C.val,contents:[L('Text: just “…”. On the left of a thing it is its name, on the right its content. Right-click it to give it a value type (number, color…).'),{kind:'block',...VA('Address','text')},{kind:'block',...VA('Tea','content')},{kind:'block',...VA('5','number')},{kind:'block',...VA('red','color')},...W.vtype.map(([w,d])=>L(w+': '+d))]},
  {kind:'category',name:'States',colour:C.state,contents:[L('The same pill set to a state. Left of a thing: "checked Checkbox"; right: "that is checked".'),...['visible','checked','selected','disabled'].map(s=>({kind:'block',...ST(s)})),...W.state.map(([w,d])=>L(w+': '+d))]},
  {kind:'category',name:'Positions',colour:C.pos,contents:[L('A position wraps a thing: 2nd( the Cell ). Drop a thing into it, or use + then "wrap in a position".'),...['1st','2nd','last'].map(p=>({kind:'block',...P('pb_pos',{P:p},{E:{block:TH('Cell')}})}))]},
  {kind:'category',name:'Logic',colour:C.logic,contents:[L('Either side, or not. And: several parts on one thing.'),{kind:'block',...P('pb_or',null,{A:{block:VA('Paid','content')},B:{block:VA('Sent','content')}})},{kind:'block',...P('pb_not',null,{A:{block:ST('disabled')}})}]},
