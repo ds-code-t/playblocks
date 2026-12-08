@@ -272,7 +272,10 @@ test('the effective view of a profile: inherited with their source; copy, delete
   assert.equal(row('types', 'Field')?.own, true);
   assert.equal(row('types', 'Button')?.from, 'default');
   assert.equal(row('types', 'Button')?.own, false);
-  assert.equal((row('types', 'Button')?.value as { css?: string; query?: string }).query, 'css=.btn');
+  assert.equal(
+    (row('types', 'Button')?.value as { css?: string; query?: string } | undefined)?.query,
+    'css=.btn',
+  );
   assert.ok(row('types', 'Button')?.layers.some((l) => l.from === 'PlayBlocks'));
   assert.equal(row('types', 'Checkbox')?.from, 'PlayBlocks');
   assert.equal(row('verbs', 'click')?.from, 'default');
