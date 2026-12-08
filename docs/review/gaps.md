@@ -171,3 +171,9 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 - G153 (to build): a desktop test window with several red buttons in different places, picked by ordinal (`the 1st`, `the 2nd`, `the last`, `every` red Button), counted in reading order of the drawn boxes.
 - G154 (to build): overlays on desktop apps through a see-through, always-on-top, click-through window driven by the desktop driver (highlights, arrows, labels, question cards lined up with the app, never taking focus); the separate chat window stays the default, the overlay an inherited setting an agent can choose per session; attended check on Casita.
 
+## From the second pass over today's build judgment calls (Dan, 2026-12-07 17:06; enforcing earlier locks)
+
+- G155 (to build): every setting the builds of batches 5 to 7 put in a separate YAML file becomes an ordinary block, saved and inherited like every other block, editable as text and as blocks (AGENTS.md principle 18; the plan's "No exceptions", 2026-12-05 16:22): a profile's settings (`profiles/<Name>/profile.yaml`: includes, priority, winners, the trust lists and what was learned), the secret-field definitions, the utilities block (`pb_settings/utilities.yaml`), the catalog map (`catalog-map.yaml`); existing files migrated, the profile clash shown on the block (B5-4, 5, 8, 10, 13, B6-1, 2, 7, B7-2, 5).
+- G156 (to build): the profile in force follows batches 10 and 11's precedence, not B5-6's order (a loaded profile above the project's types, packs below the project).
+- G157 (to build, unless Dan keeps the typo error): an unclosed `{{` on one line is plain text, as batch 9 locked, not an error (B9-1).
+
