@@ -18,6 +18,14 @@ Guiding principle (held, 10:04 to 10:05; `everything-a-filter.md`, section 14): 
 
 ## 2. Word kinds and roles
 
+**How the description group is organised (held, Dan, 11:25 to 11:27):** subcategories, each finished before the next.
+1. **Elements**, the things a description is about, which can stand on their own: **element types** (complete) and **values** (with their value types).
+2. States.
+3. Comparison words (`is`, `equals`, `containing`…).
+4. Structure words (`that`, `with`, `and`, `or`).
+5. Positions (ordinals).
+
+
 Each word has one fixed **kind**, and takes a **role** from where it sits (held, 10:57).
 
 | Kind | What it is | Roles |
@@ -54,11 +62,11 @@ Each word has one fixed **kind**, and takes a **role** from where it sits (held,
 - `also` (a note): could be defined as "back to the main element", but it would mean more than in everyday English; optional, not core.
 - Everything else (`is`, `contains`, `equals`, `starting with`) is a comparison word, not structure.
 
-## 4. Values, numbers and ordinals (held, 11:00 to 11:04)
+## 4. Values, numbers and ordinals (held, 11:00 to 11:04; changed 11:27)
 
-- **Values are always quoted**, and a quoted value is a **string** by default ("it's plain text, because it's quoted").
-- **A value type after it changes how it is read:** `"3" number`, `"#d32f2f" color`, `"3" count`. A comparison word whose only sensible reading is numeric (`greater than`) reads the string as a number.
-- **No bare numbers.** An unquoted number appears only inside an ordinal.
+- **Values are quoted text or plain numbers** (held, Dan, 11:25 to 11:27; replaces 11:00's "no bare numbers"). A quoted value is a **string** by default ("it's plain text, because it's quoted"); an unquoted number like `5` is a **number** by default (JavaScript's ordinary number).
+- **A value type after a value says how to read it:** lowercase words like `number`, `integer`, `float`, `count`, `color` (`5 integer`, `"3" number`, `"#d32f2f" color`). A comparison word whose only sensible reading is numeric (`greater than`) reads a quoted string as a number.
+- **A count always takes the word `count`**, so `5 Buttons` never comes up.
 - **Ordinals** are digits joined to `st`, `nd`, `rd` or `th` (`1st`, `2nd`, `33rd`), or words (`first`, `last`). They are positions, not values: they pick from the match set.
 - **Count** is a value type like `color`: `"3" count`. The grammar is the same; only the definition differs, since a count is compared against the whole match set, not against each element.
 
