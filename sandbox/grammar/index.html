@@ -28,6 +28,9 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
 header h1{font-size:22px;margin:0}
 .tabs{display:flex;gap:8px;flex-wrap:wrap}.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
 .note{font-size:13px;color:var(--mute);margin:0}
+html.sideways body{position:fixed;top:0;left:0;width:100vh;height:100vw;transform-origin:top left;transform:rotate(90deg) translateY(-100%);overflow:auto}
+html.sideways #bench.on{height:calc(100vw - 112px);grid-template-columns:minmax(0,1fr) minmax(0,300px)}
+html.sideways #ws{height:auto}html.sideways aside{border-top:0;border-left:1px solid var(--line)}
 </style>
 <header>
   <div><h1>Grammar sandbox</h1><p class="note">Blockly only, no backing code. Drag words, combine them, read the result.</p></div>
@@ -35,6 +38,7 @@ header h1{font-size:22px;margin:0}
     <button role="tab" aria-selected="true" data-v="bench">Bench</button>
     <button role="tab" aria-selected="false" data-v="dictionary">Dictionary</button>
     <button role="tab" aria-selected="false" data-v="words">Add a word</button>
+    <button id="side" aria-pressed="false" title="Turn the whole page sideways, for holding a phone in landscape">Sideways</button>
   </nav>
 </header>
 
@@ -59,11 +63,11 @@ aside h2{font-size:18px}
 .read{box-shadow:0 1px 0 var(--line)}
 </style>
 <div class="legend" aria-label="Shapes">
- <span><i class="sw r" style="background:#2f5fb3"></i>round pill: a set of elements</span>
- <span><i class="sw h" style="background:#7a4fc4"></i>pointed pill: a filter</span>
- <span><i class="sw h" style="background:#b3407a"></i>relationship: a filter holding a query</span>
- <span><i class="sw r" style="background:#1f8a70;width:22px"></i>chip: a value and its type</span>
- <span><i class="sw" style="background:#c0392b;border-radius:4px"></i>acting</span>
+ <span><i class="sw r" style="background:#3d63dd"></i>round pill: a set of elements</span>
+ <span><i class="sw h" style="background:#7a5af0"></i>pointed pill: a filter</span>
+ <span><i class="sw h" style="background:#c2437a"></i>relationship: a filter holding a query</span>
+ <span><i class="sw r" style="background:#0f9d76;width:22px"></i>chip: a value and its type</span>
+ <span><i class="sw" style="background:#d9443a;border-radius:4px"></i>acting</span>
 </div>
 <section id="bench" class="view on">
   <div id="ws" aria-label="Blockly workspace"></div>
@@ -125,72 +129,146 @@ for(const m of mine) (W[m.k]||[]).push([m.w,m.d||'your own word']);
 const opts=k=>W[k].map(([w])=>[w,w]);
 const tip=(k,w)=>(W[k].find(x=>x[0]===w)||[,''])[1];
 
-const C={set:'#2f5fb3',val:'#1f8a70',filt:'#7a4fc4',rel:'#b3407a',logic:'#55606a',ctx:'#c98a16',act:'#c0392b'};
+const C={set:'#3d63dd',val:'#0f9d76',filt:'#7a5af0',rel:'#c2437a',logic:'#6b7785',ctx:'#e08a00',act:'#d9443a'};
 const HEX=1,ROUND=2;
+let dragging=null; // what kind of pill is being dragged: 'Filter', 'Value', 'Element' or null
+
+/* ---------- the element pill: "the [pos] [name] Type +" then its filters, inline, like a sentence ---------- */
+const ADD=[['+','+'],['add a value test','withv'],['add a comparison','cmp'],['add a state','state'],['add a relationship','rel'],['add a position','pos'],['add a name','name']];
+Blockly.Blocks['pb_element']={
+ init(){
+  this.setOutput(true,'Element');this.setOutputShape(ROUND);this.setColour(C.set);this.setInputsInline(true);
+  this.appendDummyInput('HEAD').appendField('the');
+  this.appendValueInput('NAME').setCheck('Value');
+  this.appendDummyInput('TI').appendField(new Blockly.FieldDropdown(()=>opts('type')),'TYPE')
+   .appendField(new Blockly.FieldDropdown(()=>ADD,v=>{if(v!=='+')setTimeout(()=>addTo(this,v));return '+'}),'PLUS');
+  this.hasPos=false;
+  this.setTooltip(()=>{const w=this.getFieldValue('TYPE');return w+': '+tip('type',w)+'. Tap + to add a filter, a position or a name.'});
+ },
+ saveExtraState(){return {pos:this.hasPos,n:this.inputList.filter(i=>i.name.startsWith('F_')).length}},
+ loadExtraState(s){if(s.pos)setPos(this,true);for(let i=0;i<(s.n||0);i++)this.appendValueInput('F_'+i).setCheck('Filter')},
+ customContextMenu(o){for(const [label,v] of ADD.slice(1))o.push({text:label,enabled:true,callback:()=>addTo(this,v)})}
+};
+let uid=1000;const fid=()=>'F_'+(uid++);
+function setPos(b,on){const h=b.getInput('HEAD');if(on&&!b.hasPos)h.appendField(new Blockly.FieldDropdown([['1st','1st'],['2nd','2nd'],['3rd','3rd'],['last','last'],['remove','none']],v=>{if(v==='none'){setTimeout(()=>{setPos(b,false);read()});return null}return v}),'POS');if(!on&&b.hasPos)h.removeField('POS');b.hasPos=on}
+function mk(type,fields,kids){const b=ws.newBlock(type);for(const k in fields||{})b.setFieldValue(fields[k],k);b.initSvg();b.render();for(const k in kids||{})b.getInput(k).connection.connect(kids[k]().outputConnection);return b}
+const vchip=(v,vt)=>()=>mk('pb_value',{V:v,VT:vt});
+const echip=t=>()=>mk('pb_element',{TYPE:t});
+function addTo(b,what,after){Blockly.Events.setGroup(true);
+ if(what==='pos')setPos(b,true);
+ else if(what==='name'){const n=b.getInput('NAME');n.setVisible(true);if(!n.connection.targetBlock())n.connection.connect(vchip('Name','(open)')().outputConnection)}
+ else{const f={withv:()=>mk('pb_withv',{},{V:vchip('Tea','content')}),cmp:()=>mk('pb_cmp',{W:'containing'},{V:vchip('Te','(open)')}),state:()=>mk('pb_state',{S:'visible'}),rel:()=>mk('pb_rel',{R:'with'},{E:echip('Cell')})}[what]();
+  const inp=b.appendValueInput(fid()).setCheck('Filter');if(after){const i=b.inputList.indexOf(after),nx=b.inputList[i+1];if(nx&&nx!==inp)b.moveInputBefore(inp.name,nx.name)}inp.connection.connect(f.outputConnection)}
+ Blockly.Events.setGroup(false);tidy();read()}
+
+/* ---------- filter pills: one test each; they sit side by side in the element's sentence ---------- */
+const filterMenu=function(o){const p=this.getParent();if(p&&p.type==='pb_element'){const inp=p.inputList.find(i=>i.connection&&i.connection.targetBlock()===this);for(const [label,v] of ADD.slice(1,5))o.push({text:label.replace('add','insert')+' after this',enabled:true,callback:()=>addTo(p,v,inp)})}};
 Blockly.defineBlocksWithJsonArray([
  {type:'pb_find',message0:'find %1',args0:[{type:'input_value',name:'E',check:'Element'}],colour:C.ctx,tooltip:'Finding layer: what is inside gives back a set of nodes.'},
- {type:'pb_element',message0:'the %1 %2 %3 %4 %5',args0:[{type:'field_dropdown',name:'POS',options:[['·','none'],['1st','1st'],['2nd','2nd'],['3rd','3rd'],['last','last']]},{type:'input_value',name:'NAME',check:'Value'},{type:'field_dropdown',name:'TYPE',options:()=>opts('type')},{type:'input_end_row'},{type:'input_value',name:'F',check:'Filter'}],inputsInline:true,output:'Element',outputShape:ROUND,colour:C.set,tooltip:'An element: position, a name (a value before the type), the type, then a filter pill that narrows it.'},
  {type:'pb_value',message0:'"%1" %2',args0:[{type:'field_input',name:'V',text:'Tea'},{type:'field_dropdown',name:'VT',options:()=>opts('vtype')}],output:'Value',outputShape:ROUND,colour:C.val,tooltip:'A raw value and, after it, its value type.'},
- {type:'pb_withv',message0:'with the %1 %2 %3',args0:[{type:'input_value',name:'V',check:'Value'},{type:'input_end_row'},{type:'input_value',name:'N',check:'Filter'}],inputsInline:true,output:'Filter',outputShape:HEX,colour:C.filt,tooltip:'A typed value meets the element: the type says which part to read, the value type how to compare. Plug another filter on the right to narrow further.'},
- {type:'pb_cmp',message0:'%1 %2 %3 %4',args0:[{type:'field_dropdown',name:'W',options:()=>opts('cmp')},{type:'input_value',name:'V',check:'Value'},{type:'input_end_row'},{type:'input_value',name:'N',check:'Filter'}],inputsInline:true,output:'Filter',outputShape:HEX,colour:C.filt,tooltip:'A comparison on the value type of its value (the name if open).'},
- {type:'pb_state',message0:'is %1 %2 %3 %4',args0:[{type:'field_dropdown',name:'NOT',options:[['·',''],['not','not']]},{type:'field_dropdown',name:'S',options:()=>opts('state')},{type:'input_end_row'},{type:'input_value',name:'N',check:'Filter'}],inputsInline:true,output:'Filter',outputShape:HEX,colour:C.filt,tooltip:'A state, as a filter. The assertion words are filters too.'},
- {type:'pb_rel',message0:'%1 %2 %3 %4',args0:[{type:'field_dropdown',name:'R',options:()=>opts('rel')},{type:'input_value',name:'E',check:'Element'},{type:'input_end_row'},{type:'input_value',name:'N',check:'Filter'}],inputsInline:true,output:'Filter',outputShape:HEX,colour:C.rel,tooltip:'A relationship: keeps the elements that stand in it to some element of the inner pill. The inner pill is a whole query of its own.'},
- {type:'pb_between',message0:'between %1 and %2 %3 %4',args0:[{type:'input_value',name:'A',check:'Element'},{type:'input_value',name:'B',check:'Element'},{type:'input_end_row'},{type:'input_value',name:'N',check:'Filter'}],inputsInline:true,output:'Filter',outputShape:HEX,colour:C.rel,tooltip:'After A and before B, in reading order.'},
+ {type:'pb_withv',message0:'with the %1',args0:[{type:'input_value',name:'V',check:'Value'}],inputsInline:true,output:'Filter',outputShape:HEX,colour:C.filt,tooltip:'A typed value meets the element: the type says which part to read, the value type how to compare.'},
+ {type:'pb_cmp',message0:'%1 %2',args0:[{type:'field_dropdown',name:'W',options:()=>opts('cmp')},{type:'input_value',name:'V',check:'Value'}],inputsInline:true,output:'Filter',outputShape:HEX,colour:C.filt,tooltip:'A comparison on the value type of its value (the name if open).'},
+ {type:'pb_state',message0:'is %1 %2',args0:[{type:'field_dropdown',name:'NOT',options:[['–',''],['not','not']]},{type:'field_dropdown',name:'S',options:()=>opts('state')}],inputsInline:true,output:'Filter',outputShape:HEX,colour:C.filt,tooltip:'A state, as a filter. The assertion words are filters too.'},
+ {type:'pb_rel',message0:'%1 %2',args0:[{type:'field_dropdown',name:'R',options:()=>opts('rel')},{type:'input_value',name:'E',check:'Element'}],inputsInline:true,output:'Filter',outputShape:HEX,colour:C.rel,tooltip:'A relationship: a filter that holds a whole query of its own.'},
+ {type:'pb_between',message0:'between %1 and %2',args0:[{type:'input_value',name:'A',check:'Element'},{type:'input_value',name:'B',check:'Element'}],inputsInline:true,output:'Filter',outputShape:HEX,colour:C.rel,tooltip:'After A and before B, in reading order.'},
  {type:'pb_and',message0:'( %1 and %2 )',args0:[{type:'input_value',name:'A',check:'Filter'},{type:'input_value',name:'B',check:'Filter'}],inputsInline:true,output:'Filter',outputShape:HEX,colour:C.logic,tooltip:'Both filters hold.'},
  {type:'pb_or',message0:'( %1 or %2 )',args0:[{type:'input_value',name:'A',check:'Filter'},{type:'input_value',name:'B',check:'Filter'}],inputsInline:true,output:'Filter',outputShape:HEX,colour:C.logic,tooltip:'Either filter holds.'},
- {type:'pb_not',message0:'not ( %1 )',args0:[{type:'input_value',name:'A',check:'Filter'}],inputsInline:true,output:'Filter',outputShape:HEX,colour:C.logic,tooltip:'The filter does not hold.'},
+ {type:'pb_not',message0:'not %1',args0:[{type:'input_value',name:'A',check:'Filter'}],inputsInline:true,output:'Filter',outputShape:HEX,colour:C.logic,tooltip:'The filter does not hold.'},
  {type:'pb_in',message0:'in %1 , %2',args0:[{type:'input_value',name:'C',check:'Element'},{type:'input_value',name:'E',check:'Element'}],inputsInline:true,output:'Element',outputShape:ROUND,colour:C.ctx,tooltip:'Context: anything inside the first pill, narrowed by the second.'},
  {type:'pb_union',message0:'%1 or %2',args0:[{type:'input_value',name:'A',check:'Element'},{type:'input_value',name:'B',check:'Element'}],inputsInline:true,output:'Element',outputShape:ROUND,colour:C.set,tooltip:'Either set: the "A" Button or the "B" Link.'},
  {type:'pb_ensure',message0:'ensure %1 %2 %3',args0:[{type:'field_dropdown',name:'Q',options:[['the','the'],['every','every'],['any','any'],['no','no']]},{type:'input_value',name:'E',check:'Element'},{type:'input_value',name:'F',check:'Filter'}],inputsInline:true,colour:C.act,tooltip:'Acting layer: compares the found set with the set that passes the filter.'},
  {type:'pb_act',message0:'%1 %2 %3',args0:[{type:'field_dropdown',name:'V',options:[['click','click'],['type into','type into'],['save','save']]},{type:'field_dropdown',name:'Q',options:[['the','the'],['every','every']]},{type:'input_value',name:'E',check:'Element'}],inputsInline:true,colour:C.act,tooltip:'Acting layer: a verb on the found set.'}
 ]);
-for(const k of ['pb_element','pb_value','pb_cmp','pb_state','pb_rel']){
-  const f={pb_element:['TYPE','type'],pb_value:['VT','vtype'],pb_cmp:['W','cmp'],pb_state:['S','state'],pb_rel:['R','rel']}[k];
+for(const t of ['pb_withv','pb_cmp','pb_state','pb_rel','pb_between','pb_and','pb_or','pb_not'])Blockly.Blocks[t].customContextMenu=filterMenu;
+for(const k of ['pb_value','pb_cmp','pb_state','pb_rel']){
+  const f={pb_value:['VT','vtype'],pb_cmp:['W','cmp'],pb_state:['S','state'],pb_rel:['R','rel']}[k];
   const b=Blockly.Blocks[k],init=b.init;b.init=function(){init.call(this);this.setTooltip(()=>{const w=this.getFieldValue(f[0]);return w+': '+tip(f[1],w)})};
 }
 
+/* ---------- toolbox: every pill arrives filled, so nothing is blank ---------- */
 const L=t=>({kind:'label',text:t,'web-class':'tlabel'});
+const tv=(v,vt)=>({block:{type:'pb_value',fields:{V:v,VT:vt}}});
+const te=t=>({block:{type:'pb_element',fields:{TYPE:t}}});
+const tf=b=>({block:b});
 const toolbox={kind:'categoryToolbox',contents:[
- {kind:'category',name:'Finding',colour:C.ctx,contents:[L('find: the finding layer gives back a set'),{kind:'block',type:'pb_find'},L('in X, Y: context, then narrowed'),{kind:'block',type:'pb_in'},L('X or Y: either set'),{kind:'block',type:'pb_union'}]},
- {kind:'category',name:'Element types',colour:C.set,contents:[L('Round pill: a set of nodes. A value before the type is its name.'),{kind:'block',type:'pb_element'},...W.type.map(([w,d])=>L(w+': '+d))]},
- {kind:'category',name:'Values',colour:C.val,contents:[L('A raw value, then its lowercase value type.'),{kind:'block',type:'pb_value'},...W.vtype.map(([w,d])=>L(w+': '+d))]},
- {kind:'category',name:'Filters',colour:C.filt,contents:[L('Pointed pill: a filter. Plug one into the next to narrow further.'),{kind:'block',type:'pb_withv',inputs:{V:{shadow:{type:'pb_value',fields:{V:'Tea',VT:'(open)'}}}}},{kind:'block',type:'pb_cmp',inputs:{V:{shadow:{type:'pb_value',fields:{V:'Tea',VT:'(open)'}}}}},{kind:'block',type:'pb_state'},...W.cmp.map(([w,d])=>L(w+': '+d))]},
- {kind:'category',name:'Relationships',colour:C.rel,contents:[L('A filter that holds a whole query of its own.'),{kind:'block',type:'pb_rel'},{kind:'block',type:'pb_between'},...W.rel.map(([w,d])=>L(w+': '+d))]},
- {kind:'category',name:'Logic',colour:C.logic,contents:[L('Group filters, as parentheses in a query.'),{kind:'block',type:'pb_and'},{kind:'block',type:'pb_or'},{kind:'block',type:'pb_not'}]},
- {kind:'category',name:'Acting',colour:C.act,contents:[L('Outside finding: how you act on the filtered set.'),{kind:'block',type:'pb_ensure'},{kind:'block',type:'pb_act'}]}
+ {kind:'category',name:'Finding',colour:C.ctx,contents:[L('find: gives back a set of nodes'),{kind:'block',type:'pb_find',inputs:{E:te('Row')}},L('in X, Y: inside X, then narrowed'),{kind:'block',type:'pb_in',inputs:{C:te('Table'),E:te('Row')}},L('X or Y: either set'),{kind:'block',type:'pb_union',inputs:{A:te('Button'),B:te('Link')}}]},
+ {kind:'category',name:'Element types',colour:C.set,contents:[L('Round pill: a set of nodes. Tap + on it to add more.'),...['Row','Cell','Button','Textbox','Dropdown','Table','Section'].map(t=>({kind:'block',type:'pb_element',fields:{TYPE:t}})),...W.type.map(([w,d])=>L(w+': '+d))]},
+ {kind:'category',name:'Values',colour:C.val,contents:[L('A raw value, then its lowercase value type.'),{kind:'block',type:'pb_value',fields:{V:'Tea',VT:'content'}},{kind:'block',type:'pb_value',fields:{V:'5',VT:'number'}},{kind:'block',type:'pb_value',fields:{V:'red',VT:'color'}},...W.vtype.map(([w,d])=>L(w+': '+d))]},
+ {kind:'category',name:'Filters',colour:C.filt,contents:[L("Pointed pill: a filter. Drop it into an element's sentence."),{kind:'block',type:'pb_withv',inputs:{V:tv('Tea','content')}},{kind:'block',type:'pb_cmp',fields:{W:'containing'},inputs:{V:tv('Te','(open)')}},{kind:'block',type:'pb_cmp',fields:{W:'starting with'},inputs:{V:tv('T','content')}},{kind:'block',type:'pb_state',fields:{S:'visible'}},...W.cmp.map(([w,d])=>L(w+': '+d))]},
+ {kind:'category',name:'Relationships',colour:C.rel,contents:[L('A filter that holds a whole query of its own.'),{kind:'block',type:'pb_rel',fields:{R:'with'},inputs:{E:te('Cell')}},{kind:'block',type:'pb_rel',fields:{R:'without'},inputs:{E:te('Icon')}},{kind:'block',type:'pb_between',inputs:{A:te('Button'),B:te('Button')}},...W.rel.map(([w,d])=>L(w+': '+d))]},
+ {kind:'category',name:'Logic',colour:C.logic,contents:[L('Group filters, as parentheses in a query.'),{kind:'block',type:'pb_or',inputs:{A:tf({type:'pb_withv',inputs:{V:tv('Paid','content')}}),B:tf({type:'pb_withv',inputs:{V:tv('Sent','content')}})}},{kind:'block',type:'pb_and',inputs:{A:tf({type:'pb_state',fields:{S:'visible'}}),B:tf({type:'pb_state',fields:{S:'enabled'}})}},{kind:'block',type:'pb_not',inputs:{A:tf({type:'pb_state',fields:{S:'disabled'}})}}]},
+ {kind:'category',name:'Acting',colour:C.act,contents:[L('Outside finding: how you act on the filtered set.'),{kind:'block',type:'pb_ensure',fields:{Q:'every'},inputs:{E:te('Row'),F:tf({type:'pb_state',fields:{S:'visible'}})}},{kind:'block',type:'pb_act',inputs:{E:te('Button')}}]}
 ]};
 
 const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
 const mkTheme=d=>Blockly.Theme.defineTheme('pb'+(d?'d':'l'),{base:Blockly.Themes.Classic,
- fontStyle:{family:'Inter, system-ui, sans-serif',weight:'600',size:12},
- componentStyles:d?{workspaceBackgroundColour:'#14191e',toolboxBackgroundColour:'#1a1f24',toolboxForegroundColour:'#e8ecef',flyoutBackgroundColour:'#20262c',flyoutForegroundColour:'#b9c3cc',flyoutOpacity:.97,scrollbarColour:'#3a434b',insertionMarkerColour:'#ffd84a',insertionMarkerOpacity:.5}
- :{workspaceBackgroundColour:'#fbfcfd',toolboxBackgroundColour:'#eef1f4',toolboxForegroundColour:'#101418',flyoutBackgroundColour:'#f4f6f8',flyoutForegroundColour:'#4b5660',flyoutOpacity:.97,scrollbarColour:'#c8d0d7',insertionMarkerColour:'#101418',insertionMarkerOpacity:.25}});
-const ws=Blockly.inject('ws',{toolbox,renderer:'zelos',theme:mkTheme(dark()),sounds:false,trashcan:false,grid:{spacing:28,length:2,colour:dark()?'#262d34':'#e3e8ec',snap:false},zoom:{controls:false,wheel:true,pinch:true,startScale:.85},move:{scrollbars:true,drag:true,wheel:true}});
+ fontStyle:{family:'Inter, system-ui, sans-serif',weight:'600',size:13},
+ componentStyles:d?{workspaceBackgroundColour:'#12171c',toolboxBackgroundColour:'#181d22',toolboxForegroundColour:'#e8ecef',flyoutBackgroundColour:'#1e242a',flyoutForegroundColour:'#aab5bf',flyoutOpacity:.98,scrollbarColour:'#39424a',insertionMarkerColour:'#ffd84a',insertionMarkerOpacity:.55}
+ :{workspaceBackgroundColour:'#fafbfc',toolboxBackgroundColour:'#f0f2f5',toolboxForegroundColour:'#101418',flyoutBackgroundColour:'#f6f7f9',flyoutForegroundColour:'#4b5660',flyoutOpacity:.98,scrollbarColour:'#cbd2d9',insertionMarkerColour:'#101418',insertionMarkerOpacity:.3}});
+const ws=Blockly.inject('ws',{toolbox,renderer:'zelos',theme:mkTheme(dark()),sounds:false,trashcan:false,grid:{spacing:28,length:2,colour:dark()?'#232a31':'#e6eaee',snap:false},zoom:{controls:false,wheel:true,pinch:true,startScale:.85},move:{scrollbars:true,drag:true,wheel:true}});
 const retheme=()=>ws.setTheme(mkTheme(dark()));
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',retheme);
 new MutationObserver(retheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 
+/* ---------- gaps appear only while dragging, before each filter and at the end ---------- */
+function openGaps(kind,dragged){const skip=new Set(dragged.getDescendants(false));Blockly.Events.disable();try{
+ for(const b of ws.getAllBlocks(false)){if(skip.has(b)||b.type!=='pb_element')continue;
+  if(kind==='Value')b.getInput('NAME').setVisible(true);
+  if(kind==='Filter'){for(const i of b.inputList.filter(i=>i.name.startsWith('F_'))){const g=b.appendValueInput(fid()).setCheck('Filter');b.moveInputBefore(g.name,i.name)}b.appendValueInput(fid()).setCheck('Filter')}
+ }}finally{Blockly.Events.enable()}}
+function tidy(){Blockly.Events.disable();try{
+ for(const b of ws.getAllBlocks(false)){if(b.type!=='pb_element')continue;
+  for(const i of [...b.inputList])if(i.name.startsWith('F_')&&!i.connection.targetBlock())b.removeInput(i.name);
+  const n=b.getInput('NAME');n.setVisible(!!n.connection.targetBlock())}}finally{Blockly.Events.enable()}}
+/* dropping a pill onto a pill inserts it beside that pill (left or right of its middle), never replaces it */
+let px=0,py=0,centres={},recent=[],dragged=null;
+document.addEventListener('pointermove',e=>{px=e.clientX;py=e.clientY},true);
+const box=b=>b.getSvgRoot().getBoundingClientRect();
+const isFilter=b=>b&&b.outputConnection&&(b.outputConnection.getCheck()||[])[0]==='Filter';
+function insertBeside(p,anchorInp,blk,before){Blockly.Events.setGroup(true);const g=p.appendValueInput(fid()).setCheck('Filter');
+ if(anchorInp){if(before)p.moveInputBefore(g.name,anchorInp.name);else{const nx=p.inputList[p.inputList.indexOf(anchorInp)+1];if(nx&&nx!==g)p.moveInputBefore(g.name,nx.name)}}
+ g.connection.connect(blk.outputConnection);Blockly.Events.setGroup(false)}
+function dropAt(d){ // a loose filter dropped over an element's sentence goes where the finger is
+ let best=null;for(const p of ws.getAllBlocks(false)){if(p.type!=='pb_element'||d.getDescendants(false).includes(p))continue;
+  for(const i of p.inputList.filter(i=>i.name.startsWith('F_'))){const c=i.connection.targetBlock();if(!c)continue;const r=box(c);
+   if(px>=r.left&&px<=r.right&&py>=r.top&&py<=r.bottom&&(!best||r.width<best.w))best={p,i,before:px<r.left+r.width/2,w:r.width}}}
+ if(best){insertBeside(best.p,best.i,d,best.before);return true}
+ for(const p of ws.getAllBlocks(false)){if(p.type!=='pb_element'||d.getDescendants(false).includes(p))continue;const r=box(p);
+  if(px>=r.left&&px<=r.right&&py>=r.top&&py<=r.bottom){insertBeside(p,null,d);return true}}return false}
+ws.addChangeListener(e=>{
+ if(e.type===Blockly.Events.BLOCK_MOVE&&e.oldParentId&&e.oldInputName&&e.oldInputName.startsWith('F_')&&!e.newParentId)recent.push({id:e.blockId,parent:e.oldParentId,t:Date.now()});
+ if(e.type!==Blockly.Events.BLOCK_DRAG)return;const b=ws.getBlockById(e.blockId);
+ if(e.isStart&&b&&b.outputConnection){dragged=b;dragging=(b.outputConnection.getCheck()||[])[0];centres={};recent=[];
+  for(const x of ws.getAllBlocks(false))if(isFilter(x))centres[x.id]=box(x).left+box(x).width/2;openGaps(dragging,b)}
+ if(!e.isStart){const d=dragged;dragging=null;dragged=null;setTimeout(()=>{
+  if(d&&isFilter(d)){
+   for(const o of recent){const ob=ws.getBlockById(o.id),p=ws.getBlockById(o.parent);if(!ob||!p||ob===d||ob.getParent())continue;
+    const din=p.inputList.find(i=>i.connection&&i.connection.targetBlock()===d);
+    if(din)insertBeside(p,din,ob,!(px<(centres[o.id]??Infinity)))}
+   if(!d.getParent())dropAt(d)}
+  recent=[];tidy();read()},60)}});
+
+/* ---------- reading: the sentence and the chain of filters ---------- */
 const open=vt=>!vt||vt==='(open)';
 const V=b=>{if(!b)return{t:'…',v:'…',vt:''};const v=b.getFieldValue('V'),vt=b.getFieldValue('VT');return{t:'"'+v+'"'+(open(vt)?'':' '+vt),v,vt}};
-function fl(b){ // a filter pill and the pills plugged to its right: {t: words, f: formula}
- if(!b)return null;let t,f;const nx=fl(b.getInputTargetBlock('N'));
+function fl(b){if(!b)return null;
  switch(b.type){
-  case 'pb_withv':{const x=V(b.getInputTargetBlock('V'));t='with the '+x.t;f=`${open(x.vt)?'?':x.vt}(n) is "${x.v}"`;break}
-  case 'pb_cmp':{const x=V(b.getInputTargetBlock('V')),w=b.getFieldValue('W');t=open(x.vt)?`${w} ${x.t}`:`with ${x.vt} ${w} "${x.v}"`;f=`${open(x.vt)?'name':x.vt}(n) ${w} "${x.v}"`;break}
-  case 'pb_state':{const n=b.getFieldValue('NOT');t=(n?'that is not ':'that is ')+b.getFieldValue('S');f=(n?'¬':'')+b.getFieldValue('S')+'(n)';break}
-  case 'pb_rel':{const e=el(b.getInputTargetBlock('E')),r=b.getFieldValue('R');t=r+' '+e.t;f=`${r==='without'?'¬':''}∃m ∈ ${e.f} : ${r==='without'?'with':r}(n,m)`;break}
-  case 'pb_between':{const a=el(b.getInputTargetBlock('A')),c=el(b.getInputTargetBlock('B'));t=`between ${a.t} and ${c.t}`;f=`after(n, ${a.f}) ∧ before(n, ${c.f})`;break}
-  case 'pb_and':case 'pb_or':{const a=fl(b.getInputTargetBlock('A')),c=fl(b.getInputTargetBlock('B')),w=b.type==='pb_and'?'and':'or';t=`(${a?a.t:'…'} ${w} ${c?c.t:'…'})`;f=`(${a?a.f:'…'} ${w==='and'?'∧':'∨'} ${c?c.f:'…'})`;break}
-  case 'pb_not':{const a=fl(b.getInputTargetBlock('A'));t=`not (${a?a.t:'…'})`;f=`¬(${a?a.f:'…'})`;break}
-  default:return null}
- return nx?{t:t+' '+nx.t,f:f+' ∧ '+nx.f}:{t,f}}
+  case 'pb_withv':{const x=V(b.getInputTargetBlock('V'));return{t:'with the '+x.t,f:`${open(x.vt)?'?':x.vt}(n) is "${x.v}"`}}
+  case 'pb_cmp':{const x=V(b.getInputTargetBlock('V')),w=b.getFieldValue('W');return{t:open(x.vt)?`${w} ${x.t}`:`with ${x.vt} ${w} "${x.v}"`,f:`${open(x.vt)?'name':x.vt}(n) ${w} "${x.v}"`}}
+  case 'pb_state':{const n=b.getFieldValue('NOT');return{t:(n?'that is not ':'that is ')+b.getFieldValue('S'),f:(n?'¬':'')+b.getFieldValue('S')+'(n)'}}
+  case 'pb_rel':{const e=el(b.getInputTargetBlock('E')),r=b.getFieldValue('R');return{t:r+' '+e.t,f:`${r==='without'?'¬':''}∃m ∈ ${e.f} : ${r==='without'?'with':r}(n,m)`}}
+  case 'pb_between':{const a=el(b.getInputTargetBlock('A')),c=el(b.getInputTargetBlock('B'));return{t:`between ${a.t} and ${c.t}`,f:`after(n, ${a.f}) ∧ before(n, ${c.f})`}}
+  case 'pb_and':case 'pb_or':{const a=fl(b.getInputTargetBlock('A')),c=fl(b.getInputTargetBlock('B')),w=b.type==='pb_and'?'and':'or';return{t:`(${a?a.t:'…'} ${w} ${c?c.t:'…'})`,f:`(${a?a.f:'…'} ${w==='and'?'∧':'∨'} ${c?c.f:'…'})`}}
+  case 'pb_not':{const a=fl(b.getInputTargetBlock('A'));return{t:`not (${a?a.t:'…'})`,f:`¬(${a?a.f:'…'})`}}
+ }return null}
 function el(b){if(!b)return{t:'…',f:'{…}'};
  if(b.type==='pb_in'){const c=el(b.getInputTargetBlock('C')),e=el(b.getInputTargetBlock('E'));return{t:`in ${c.t}, ${e.t}`,f:`(${e.f} within ${c.f})`}}
  if(b.type==='pb_union'){const a=el(b.getInputTargetBlock('A')),c=el(b.getInputTargetBlock('B'));return{t:`${a.t} or ${c.t}`,f:`(${a.f} ∪ ${c.f})`}}
- const pos=b.getFieldValue('POS'),ty=b.getFieldValue('TYPE'),nb=b.getInputTargetBlock('NAME'),x=nb?V(nb):null,F=fl(b.getInputTargetBlock('F'));
- const t=['the',pos!=='none'?pos:'',x?x.t:'',ty,F?F.t:''].filter(Boolean).join(' ');
- const c=[];if(x)c.push(`${open(x.vt)?'name':x.vt}(n) is "${x.v}"`);if(F)c.push(F.f);
- let f=`{n ∈ ${ty}${c.length?' | '+c.join(' ∧ '):''}}`;if(pos!=='none')f=`${pos}(${f})`;return{t,f}}
+ const pos=b.hasPos?b.getFieldValue('POS'):'',ty=b.getFieldValue('TYPE'),nb=b.getInputTargetBlock('NAME'),x=nb?V(nb):null;
+ const F=b.inputList.filter(i=>i.name.startsWith('F_')).map(i=>fl(i.connection.targetBlock())).filter(Boolean);
+ const t=['the',pos,x?x.t:'',ty,...F.map(z=>z.t)].filter(Boolean).join(' ');
+ const c=[];if(x)c.push(`${open(x.vt)?'name':x.vt}(n) is "${x.v}"`);c.push(...F.map(z=>z.f));
+ let f=`{n ∈ ${ty}${c.length?' | '+c.join(' ∧ '):''}}`;if(pos)f=`${pos}(${f})`;return{t,f}}
 function read(){const out=[];for(const b of ws.getTopBlocks(true)){let s,f;
   if(b.type==='pb_find'){const e=el(b.getInputTargetBlock('E'));s='find '+e.t;f=e.f}
   else if(b.type==='pb_ensure'){const e=el(b.getInputTargetBlock('E')),q=b.getFieldValue('Q'),F=fl(b.getInputTargetBlock('F'));const B=F?F.f:'true';
@@ -200,26 +278,28 @@ function read(){const out=[];for(const b of ws.getTopBlocks(true)){let s,f;
   else if(b.outputConnection){const r=b.type==='pb_value'?{t:V(b).t,f:'a value'}:(b.outputConnection.getCheck()||[]).includes('Filter')?fl(b):el(b);if(!r)continue;s=r.t+' (loose)';f=r.f}
   else continue;out.push(`<div class="read"><div class="s">${esc(s)}</div><code>${esc(f)}</code></div>`)}
  document.getElementById('reading').innerHTML=out.join('')||'<p class="note">Drag a block from the toolbox to start.</p>'}
-ws.addChangeListener(e=>{if(!e.isUiEvent)read()});
+ws.addChangeListener(e=>{if(!e.isUiEvent&&!dragging)read()});
 
+/* ---------- examples ---------- */
 const val=(v,vt)=>({block:{type:'pb_value',fields:{V:v,VT:vt}}});
-const E=(pos,name,vt,type,F)=>({type:'pb_element',fields:{POS:pos,TYPE:type},inputs:{...(name?{NAME:val(name,vt)}:{}),...(F?{F:{block:F}}:{})}});
-const withv=(v,vt,N)=>({type:'pb_withv',inputs:{V:val(v,vt),...(N?{N:{block:N}}:{})}});
-const cmp=(w,v,vt,N)=>({type:'pb_cmp',fields:{W:w},inputs:{V:val(v,vt),...(N?{N:{block:N}}:{})}});
-const st=(s,not,N)=>({type:'pb_state',fields:{NOT:not?'not':'',S:s},inputs:N?{N:{block:N}}:{}});
-const rel=(r,e,N)=>({type:'pb_rel',fields:{R:r},inputs:{E:{block:e},...(N?{N:{block:N}}:{})}});
+const E=(pos,name,vt,type,filters=[])=>({type:'pb_element',extraState:{pos:pos!=='none',n:filters.length},fields:{TYPE:type,...(pos!=='none'?{POS:pos}:{})},inputs:{...(name?{NAME:val(name,vt)}:{}),...Object.fromEntries(filters.map((f,i)=>['F_'+i,{block:f}]))}});
+const withv=(v,vt)=>({type:'pb_withv',inputs:{V:val(v,vt)}});
+const cmp=(w,v,vt)=>({type:'pb_cmp',fields:{W:w},inputs:{V:val(v,vt)}});
+const st=(s,not)=>({type:'pb_state',fields:{NOT:not?'not':'',S:s}});
+const rel=(r,e)=>({type:'pb_rel',fields:{R:r},inputs:{E:{block:e}}});
 const find=e=>({type:'pb_find',inputs:{E:{block:e}}});
 const EX={
  'The 2nd Address Cell':find(E('2nd','Address','(open)','Cell')),
- 'Cell with Tea content':find(E('none',null,null,'Cell',withv('Tea','content'))),
- 'Row with a red Cell':find(E('none',null,null,'Row',rel('with',E('none',null,null,'Cell',withv('red','color'))))),
- 'Chained filters':find(E('none','Item','(open)','Cell',cmp('starting with','T','content',cmp('containing','ea','content',st('visible'))))),
- 'Nested query':find(E('last',null,null,'Row',rel('with',E('none','Status','(open)','Cell',{type:'pb_or',inputs:{A:{block:withv('Paid','content')},B:{block:withv('Sent','content')}}}),rel('without',E('none',null,null,'Icon',withv('red','color')))))),
+ 'Cell with Tea content':find(E('none',null,null,'Cell',[withv('Tea','content')])),
+ 'Row with a red Cell':find(E('none',null,null,'Row',[rel('with',E('none',null,null,'Cell',[withv('red','color')]))])),
+ 'Chained filters':find(E('none','Item','(open)','Cell',[cmp('starting with','T','content'),cmp('containing','ea','content'),st('visible')])),
+ 'Nested query':find(E('last',null,null,'Row',[rel('with',E('none','Status','(open)','Cell',[{type:'pb_or',inputs:{A:{block:withv('Paid','content')},B:{block:withv('Sent','content')}}}])),rel('without',E('none',null,null,'Icon',[withv('red','color')]))])),
  'Context':find({type:'pb_in',inputs:{C:{block:E('none','Orders','(open)','Table')},E:{block:E('last',null,null,'Row')}}}),
  'ensure every Row is visible':{type:'pb_ensure',fields:{Q:'every'},inputs:{E:{block:E('none',null,null,'Row')},F:{block:st('visible')}}}
 };
+const load=k=>{ws.clear();Blockly.serialization.blocks.append(EX[k],ws).moveBy(24,24);tidy();read()};
 document.getElementById('examples').innerHTML=Object.keys(EX).map(k=>`<button data-x="${esc(k)}">${esc(k)}</button>`).join('');
-document.getElementById('examples').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.x;if(!k)return;ws.clear();Blockly.serialization.blocks.append(EX[k],ws).moveBy(24,24);read()});
+document.getElementById('examples').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.x;if(k)load(k)});
 
 const KINDS=[['Element type','type','Capitalised. Gives a set of nodes of that kind, in reading order.','—','<code>Cell</code>, <code>Data Row</code>'],['Value','value','A raw value: quoted text, a number, {{reference}}, a list. Open until typed.','—','<code>"Tea"</code>, <code>5</code>'],['Value type','vtype','Lowercase, right after a value. Says how to read and compare it, and which part of an element it meets.','value → typed value','<code>"5" number</code>, <code>"red" color</code>'],['State','state','A filter word: keeps the nodes in that state.','set → set','<code>checked</code>, <code>that is not displayed</code>'],['Comparison','cmp','Tests the value type of its value (the name if open), in that type\'s own way.','set → set','<code>containing "Te"</code>'],['Relationship','rel','Keeps the nodes that stand in it to some node of another description.','set × set → set','<code>the Row with the red Cell</code>'],['Position','pos','Picks one from the ordered set.','set → one','<code>2nd</code>, <code>last</code>'],['Context','ctx','Anything inside X, then narrowed by what follows.','set → scope','<code>in the "Orders" Table, ...</code>'],['Acting words','act','Outside finding: how you act on the filtered set.','set → effect or true/false','<code>ensure</code>, <code>every</code>, <code>click</code>']];
 function dict(){const list=k=>W[k]?`<table><tr><th>Word</th><th>Meaning</th></tr>${W[k].map(([w,d])=>`<tr><td><code>${esc(w)}</code></td><td>${esc(d)}</td></tr>`).join('')}</table>`:'';
@@ -235,7 +315,13 @@ showMine();
 document.getElementById('addf').addEventListener('submit',e=>{e.preventDefault();const m={k:k.value,w:w.value.trim(),d:d.value.trim()};if(!m.w)return;mine.push(m);W[m.k].push([m.w,m.d||'your own word']);try{localStorage.setItem('pbg-words',JSON.stringify(mine))}catch(x){}showMine();dict();ws.updateToolbox(toolbox);e.target.reset()});
 
 for(const t of document.querySelectorAll('[role=tab]'))t.addEventListener('click',()=>{for(const u of document.querySelectorAll('[role=tab]'))u.setAttribute('aria-selected',u===t);for(const v of document.querySelectorAll('.view'))v.classList.toggle('on',v.id===t.dataset.v);if(t.dataset.v==='bench')Blockly.svgResize(ws)});
-Blockly.serialization.blocks.append(EX['The 2nd Address Cell'],ws).moveBy(30,30);read();
+load('Nested query');
+const side=document.getElementById('side');
+side.addEventListener('click',async()=>{const on=!document.documentElement.classList.contains('sideways');
+ if(on){try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape');side.textContent='Upright';side.setAttribute('aria-pressed','true');return}catch(x){if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}}
+ else if(document.fullscreenElement){try{screen.orientation.unlock()}catch(x){}document.exitFullscreen().catch(()=>{})}
+ document.documentElement.classList.toggle('sideways',on);side.textContent=on?'Upright':'Sideways';side.setAttribute('aria-pressed',String(on));setTimeout(()=>Blockly.svgResize(ws),50)});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&!document.documentElement.classList.contains('sideways')){side.textContent='Sideways';side.setAttribute('aria-pressed','false')}setTimeout(()=>Blockly.svgResize(ws),50)});
 }
 </script>
 </body>
