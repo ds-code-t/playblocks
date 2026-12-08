@@ -114,3 +114,12 @@ chain    := label? head modifier*
 label    := atom
 modifier := operator( atom | chain )
 ```
+
+## 13. Experiment: side by side plus wrappers (Dan, 2026-12-08 08:40)
+
+Not held yet; under trial in the sandbox (the previous version stays at `sandbox/grammar/v6.html`).
+
+- Every piece clips side by side, tab into notch, and narrows what is on its left: values, heads, comparisons, relations, states.
+- General wrappers hold a row inside them and clip on like any piece: a group `( … )`, an ordinal `2nd ( … )`, `not ( … )`, and `( … or … )`.
+- A relation (with, whose, in…) reaches to the end of its row; wrap it in `( … )` to stop it early.
+- A value left of a head names it (the name "label" clashes with on-screen labels; a new name is open). A value right of a head needs a comparison before it.

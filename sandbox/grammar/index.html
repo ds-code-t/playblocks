@@ -40,6 +40,7 @@ html.sideways .tabs button{min-height:34px;font-size:14px;padding:0 10px}
     <button role="tab" aria-selected="false" data-v="dictionary">Dictionary</button>
     <button role="tab" aria-selected="false" data-v="words">Add a word</button>
     <span id="live" class="livebadge" hidden></span>
+    <a href="v6.html" class="note" style="align-self:center">previous version</a>
     <button id="side" aria-pressed="false" title="Turn the whole page sideways, for holding a phone in landscape">Sideways</button>
   </nav>
 </header>
@@ -70,13 +71,14 @@ html,body{height:100%}body{display:flex;flex-direction:column;height:100dvh}
 .read{box-shadow:0 1px 0 var(--line)}
 </style>
 <div class="legend" aria-label="Kinds">
- <span><i class="sw r" style="background:#3d63dd"></i>head</span>
- <span><i class="sw r" style="background:#12808a"></i>part (content, name…)</span>
- <span><i class="sw r" style="background:#0f9d76"></i>atom</span>
- <span><i class="sw h" style="background:#7a5af0"></i>operator</span>
- <span><i class="sw h" style="background:#c2437a"></i>operator holding a chain</span>
- <span><i class="sw r" style="background:#e08a00"></i>position</span>
- <span>label? head operator*</span>
+ <span><i class="sw" style="background:#3d63dd"></i>head</span>
+ <span><i class="sw" style="background:#12808a"></i>part</span>
+ <span><i class="sw" style="background:#0f9d76"></i>value</span>
+ <span><i class="sw" style="background:#7a5af0"></i>comparison</span>
+ <span><i class="sw" style="background:#c2437a"></i>relation (to the end of the row)</span>
+ <span><i class="sw" style="background:#9a6bff"></i>state</span>
+ <span><i class="sw" style="background:#e08a00"></i>wrapper</span>
+ <span>every piece clips side by side</span>
 </div>
 <section id="bench" class="view on">
   <div class="exbar"><span class="exl">Examples</span><div class="ex" id="examples"></div></div>
@@ -133,97 +135,93 @@ for(const m of mine) (W[m.k]||[]).push([m.w,m.d||'your own word']);
 const opts=k=>W[k].map(([w])=>[w,w]);
 const tip=(k,w)=>(W[k].find(x=>x[0]===w)||[,''])[1];
 
-/* grammar (Dan, 2026-12-08):  chain := label? head modifier*   label := atom   modifier := operator( atom | chain | state ) */
-const C={head:'#3d63dd',part:'#12808a',atom:'#0f9d76',op:'#7a5af0',rel:'#c2437a',state:'#9a6bff',pos:'#e08a00',logic:'#6b7785',act:'#d9443a'};
-const ROUND=2,HEX=1;
-let dragging=false,dragged=null;
-let uid=1000;const fid=p=>p+(uid++)+'_'+Math.random().toString(36).slice(2,6);
-const mods=b=>b.inputList.filter(i=>i.name.startsWith('M_'));
-const headOf=b=>b.getFieldValue('HEAD')||'';
-const VALUE_OPS=[['equals','equals'],['containing','containing'],['starting with','starting with'],['ending with','ending with'],['matching','matching'],['greater than','greater than'],['at least','at least'],['less than','less than'],['not equal to','not equals']];
-const STATE_OPS=[['that is','is'],['that is not','is not']];
-const CHAIN_OPS=[['with','with'],['whose','whose'],['that is','is'],['containing','containing'],['in','in'],['near','near'],['above','above'],['below','below'],['left of','left of'],['right of','right of'],['after','after'],['before','before'],['without','without']];
+/* grammar experiment (Dan, 2026-12-08 08:40): every piece clips side by side, tab into notch, and narrows what is on its left.
+   General wrappers hold a row inside them: a group ( … ), an ordinal 2nd ( … ), not ( … ), and ( … or … ).
+   A relation (with, whose, in…) reaches to the end of its row; wrap in ( … ) to stop it. */
+const C={head:'#3d63dd',part:'#12808a',val:'#0f9d76',cmp:'#7a5af0',rel:'#c2437a',state:'#9a6bff',wrap:'#e08a00',logic:'#6b7785',act:'#d9443a'};
+let dragging=false;
+
+/* ---------- a renderer with real tabs: the R input always sits on the right edge, as a notch ---------- */
+const base=Blockly.thrasos;
+class Info extends base.RenderInfo{
+ addInput_(input,row){if(input.name==='R'){const k=this.isInline;this.isInline=false;super.addInput_(input,row);this.isInline=k}else super.addInput_(input,row)}
+ shouldStartNewRow_(c,p){if(c&&c.name==='R')return false;return super.shouldStartNewRow_(c,p)}}
+class Consts extends Blockly.blockRendering.ConstantProvider{constructor(){super();this.MIN_BLOCK_HEIGHT=34;this.TAB_HEIGHT=18;this.TAB_WIDTH=10;this.TAB_OFFSET_FROM_TOP=8;this.FIELD_TEXT_FONTSIZE=14;this.FIELD_TEXT_FONTWEIGHT='600';this.FIELD_TEXT_FONTFAMILY='Inter, system-ui, sans-serif';this.CORNER_RADIUS=6;this.FIELD_BORDER_RECT_HEIGHT=24;this.FIELD_DROPDOWN_BORDER_RECT_HEIGHT=24}}
+class Rend extends base.Renderer{makeRenderInfo_(b){return new Info(this,b)}makeConstants_(){return new Consts()}}
+Blockly.blockRendering.register('pbtabs',Rend);
+
+const VALUE_TYPES=[['text','text'],['number','number'],['date','date'],['color','color']];
 const PARTS=['content','name','text','value','color','size','attribute'];
-const kindOf=b=>!b?null:{pb_atom:'atom',pb_state:'state',pb_chain:'chain',pb_pos:'chain',pb_op:'mod',pb_or:'mod'}[b.type]||null;
-
-/* ---------- atoms, states ---------- */
-Blockly.Blocks['pb_atom']={init(){this.setOutput(true,'Atom');this.setOutputShape(ROUND);this.setColour(C.atom);
- this.appendDummyInput().appendField('“','Q1').appendField(new Blockly.FieldTextInput('Tea'),'V').appendField('”','Q2').appendField(new Blockly.FieldDropdown(()=>[['text','text'],['number','number'],['date','date'],['color','color']]),'VT');
- this.setTooltip('An atom: a text string or a number. On the left of a head it is its label; on the right it goes inside an operator (equals, containing…).');setTimeout(()=>lookAtom(this))},
- customContextMenu(o){for(const w of ['text','number','date','color'])if(w!==this.getFieldValue('VT'))o.push({text:'make it a '+w,enabled:true,callback:()=>{this.setFieldValue(w,'VT');lookAtom(this);read()}})}};
-function lookAtom(b){if(!b.getField)return;const vt=b.getFieldValue('VT');b.getField('VT').setVisible(vt!=='text'&&vt!=='number');const q=vt!=='number';b.getField('Q1').setVisible(q);b.getField('Q2').setVisible(q);b.queueRender&&b.queueRender()}
-Blockly.defineBlocksWithJsonArray([
- {type:'pb_state',message0:'%1',args0:[{type:'field_dropdown',name:'S',options:()=>opts('state')}],output:'State',outputShape:ROUND,colour:C.state,tooltip:'A state. It goes inside "that is".'}]);
-
-/* ---------- a chain: [+] the [label] Head [modifiers…] [+] ---------- */
-const LADD=[['+','+'],['label','label'],['wrap in a position','pos']];
-const RADD=[['+','+'],['equals …','equals'],['containing …','containing'],['starting with …','starting with'],['that is (state) …','state'],['with (thing) …','with'],['whose (thing) …','whose'],['in (thing) …','in'],['or …','or']];
+const CMPS=[['equals','equals'],['containing','containing'],['starting with','starting with'],['ending with','ending with'],['matching','matching'],['greater than','greater than'],['at least','at least'],['less than','less than'],['not equal to','not equals']];
+const RELS=[['with','with'],['whose','whose'],['that is','is'],['in','in'],['near','near'],['above','above'],['below','below'],['left of','left of'],['right of','right of'],['after','after'],['before','before'],['without','without']];
+const WRAPS=[['(','group'],['1st (','1st'],['2nd (','2nd'],['3rd (','3rd'],['last (','last'],['not (','not'],['unwrap','unwrap']];
 const HEADS=()=>[...W.type.map(([w])=>[w,w]),...PARTS.map(w=>[w,'p:'+w])];
-Blockly.Blocks['pb_chain']={
- init(){this.setOutput(true,'Chain');this.setOutputShape(ROUND);this.setColour(C.head);this.setInputsInline(true);
-  this.appendDummyInput('LP').appendField(new Blockly.FieldDropdown(()=>LADD,v=>{if(v!=='+')setTimeout(()=>addLeft(this,v));return '+'}),'LADD').appendField('the','THE');
-  this.appendValueInput('LABEL').setCheck('Atom');
-  this.appendDummyInput('HI').appendField(new Blockly.FieldDropdown(HEADS,v=>{setTimeout(()=>{lookChain(this);read()});return v}),'HEAD');
-  this.appendDummyInput('RP').appendField(new Blockly.FieldDropdown(()=>RADD,v=>{if(v!=='+')setTimeout(()=>addRight(this,v));return '+'}),'RADD');
-  this.setTooltip(()=>{const h=headOf(this);return (h.startsWith('p:')?'A part: '+h.slice(2):h+': '+tip('type',h))+'. Left +: a label. Right +: an operator holding an atom, a state or a whole chain.'})},
- saveExtraState(){return {mods:mods(this).map(i=>i.name)}},
- loadExtraState(s){for(const n of s.mods||[]){this.appendValueInput(n).setCheck('Mod');this.moveInputBefore(n,'RP')}},
- customContextMenu(o){for(const [l,v] of LADD.slice(1))o.push({text:'left: '+l,enabled:true,callback:()=>addLeft(this,v)});for(const [l,v] of RADD.slice(1))o.push({text:'right: '+l,enabled:true,callback:()=>addRight(this,v)})}};
-function lookChain(b){const part=headOf(b).startsWith('p:');b.getField('THE').setVisible(!part);b.getField('LADD').setVisible(!part);b.setColour(part?C.part:C.head);
- b.getInput('LABEL').setVisible(!!b.getInput('LABEL').connection.targetBlock());b.queueRender&&b.queueRender()}
+const PLUS=[['+','+'],['“value”','val'],['Cell (a head)','head'],['equals …','equals'],['containing …','containing'],['starting with …','starting with'],['that is visible','state'],['with …','with'],['whose …','whose'],['… or …','or'],['wrap the row in ( … )','w:group'],['wrap the row in 2nd ( … )','w:2nd'],['wrap the row in last ( … )','w:last'],['wrap the row in not ( … )','w:not']];
 
-/* ---------- an operator: wraps one atom, state or chain, and clips onto a head ---------- */
-Blockly.Blocks['pb_op']={
- init(){this.setOutput(true,'Mod');this.setOutputShape(HEX);this.setColour(C.op);this.setInputsInline(true);const self=this;
-  this.appendValueInput('X').setCheck(['Atom','Chain','State']).appendField(new Blockly.FieldDropdown(function(){const k=kindOf(self.getInputTargetBlock&&self.getInputTargetBlock('X'));return k==='state'?STATE_OPS:k==='chain'?CHAIN_OPS:k==='atom'?VALUE_OPS:[...VALUE_OPS,...STATE_OPS.slice(0,1),...CHAIN_OPS]},v=>{setTimeout(()=>{lookOp(this);read()});return v}),'OP');
-  this.setTooltip('An operator: wraps one thing (an atom, a state or a whole chain) and clips onto the right of a head.')},
- onchange(){lookOp(this)}};
-function lookOp(b){const k=kindOf(b.getInputTargetBlock('X'));const want=k==='chain'?C.rel:C.op;if(b.getColour()!==want)b.setColour(want);const f=b.getField('OP');const ok=f.getOptions(false).some(o=>o[1]===f.getValue());if(!ok)f.setValue(f.getOptions(false)[0][1])}
+/* every piece: a tab on its left, a notch on its right, and a + when nothing is clipped on yet */
+function piece(name,colour,tooltip,build){Blockly.Blocks[name]={init(){this.setOutput(true,'P');this.setColour(colour);this.setInputsInline(true);build.call(this);
+ this.appendDummyInput('END').appendField(new Blockly.FieldDropdown(()=>PLUS,v=>{if(v!=='+')setTimeout(()=>plus(this,v));return '+'}),'ADD');
+ this.appendValueInput('R').setCheck('P');this.setTooltip(tooltip)},
+ customContextMenu(o){for(const [l,v] of PLUS.slice(1))o.push({text:'add: '+l,enabled:true,callback:()=>plus(this,v)})}}}
+piece('pb_val',C.val,'A value: quoted text or a number. Left of a head it names the element; right of a comparison it is what is compared.',function(){
+ this.appendDummyInput().appendField('“','Q1').appendField(new Blockly.FieldTextInput('Tea'),'V').appendField('”','Q2').appendField(new Blockly.FieldDropdown(VALUE_TYPES,v=>{setTimeout(()=>{lookVal(this);read()});return v}),'VT')});
+piece('pb_head',C.head,'A head: an element type (Cell) or a part (content, name…). On its own, every one of them.',function(){
+ this.appendDummyInput().appendField(new Blockly.FieldDropdown(HEADS,v=>{setTimeout(()=>{lookHead(this);read()});return v}),'HEAD')});
+piece('pb_cmp',C.cmp,'A comparison: says how the value on its right is matched against what is on its left.',function(){
+ this.appendDummyInput().appendField(new Blockly.FieldDropdown(CMPS),'OP')});
+piece('pb_rel',C.rel,'A relation: what follows it, to the end of the row, is another thing to find. Wrap it in ( … ) to stop it early.',function(){
+ this.appendDummyInput().appendField(new Blockly.FieldDropdown(RELS),'OP')});
+piece('pb_state',C.state,'A state test.',function(){
+ this.appendDummyInput().appendField(new Blockly.FieldDropdown([['that is','is'],['that is not','is not']]),'OP').appendField(new Blockly.FieldDropdown(()=>opts('state')),'S')});
+piece('pb_wrap',C.wrap,'A wrapper: holds a row inside it. ( … ) groups, an ordinal picks, not negates. It clips on like any piece.',function(){
+ this.appendValueInput('E').setCheck('P').appendField(new Blockly.FieldDropdown(WRAPS,v=>{if(v==='unwrap'){setTimeout(()=>unwrap(this));return null}setTimeout(read);return v}),'W');
+ this.appendDummyInput('CLOSE').appendField(')')});
+piece('pb_or',C.logic,'Either row holds.',function(){
+ this.appendValueInput('A').setCheck('P').appendField('(');this.appendValueInput('B').setCheck('P').appendField('or');this.appendDummyInput().appendField(')')});
 Blockly.defineBlocksWithJsonArray([
- {type:'pb_pos',message0:'%1 %2',args0:[{type:'field_dropdown',name:'P',options:[['1st','1st'],['2nd','2nd'],['3rd','3rd'],['last','last'],['unwrap','unwrap']]},{type:'input_value',name:'E',check:'Chain'}],inputsInline:true,output:'Chain',outputShape:ROUND,colour:C.pos,tooltip:'A position wraps the chain it picks from.'},
- {type:'pb_or',message0:'( %1 or %2 )',args0:[{type:'input_value',name:'A',check:'Mod'},{type:'input_value',name:'B',check:'Mod'}],inputsInline:true,output:'Mod',outputShape:HEX,colour:C.logic,tooltip:'Either operator holds.'},
- {type:'pb_ensure',message0:'ensure %1 %2 is %3',args0:[{type:'field_dropdown',name:'Q',options:[['the','the'],['every','every'],['any','any'],['no','no']]},{type:'input_value',name:'E',check:'Chain'},{type:'field_dropdown',name:'S',options:()=>opts('state')}],inputsInline:true,previousStatement:'Act',nextStatement:'Act',colour:C.act,tooltip:'Acting: checks what the chain finds.'},
- {type:'pb_act',message0:'%1 %2 %3',args0:[{type:'field_dropdown',name:'V',options:[['click','click'],['type into','type into'],['save','save']]},{type:'field_dropdown',name:'Q',options:[['the','the'],['every','every']]},{type:'input_value',name:'E',check:'Chain'}],inputsInline:true,previousStatement:'Act',nextStatement:'Act',colour:C.act,tooltip:'Acting: a verb on what the chain finds.'},
- {type:'pb_in',message0:'in %1 ,',args0:[{type:'input_value',name:'C',check:'Chain'}],message1:'%1',args1:[{type:'input_statement',name:'DO',check:'Act'}],colour:C.act,tooltip:'Context: an "in" given to every chain in the steps inside.'}
-]);
-Blockly.Blocks['pb_pos'].onchange=function(){if(this.getFieldValue('P')==='unwrap'&&!this.isInFlyout)setTimeout(()=>unwrapPos(this))};
-for(const [k,f,w] of [['pb_state','S','state']]){const B=Blockly.Blocks[k],init=B.init;B.init=function(){init.call(this);this.setTooltip(()=>{const v=this.getFieldValue(f);return v+': '+tip(w,v)})}}
+ {type:'pb_ensure',message0:'ensure %1 %2 is %3',args0:[{type:'field_dropdown',name:'Q',options:[['the','the'],['every','every'],['any','any'],['no','no']]},{type:'input_value',name:'E',check:'P'},{type:'field_dropdown',name:'S',options:()=>opts('state')}],inputsInline:true,previousStatement:'Act',nextStatement:'Act',colour:C.act,tooltip:'Acting: checks what the row finds.'},
+ {type:'pb_act',message0:'%1 %2 %3',args0:[{type:'field_dropdown',name:'V',options:[['click','click'],['type into','type into'],['save','save']]},{type:'field_dropdown',name:'Q',options:[['the','the'],['every','every']]},{type:'input_value',name:'E',check:'P'}],inputsInline:true,previousStatement:'Act',nextStatement:'Act',colour:C.act,tooltip:'Acting: a verb on what the row finds.'},
+ {type:'pb_in',message0:'in %1 ,',args0:[{type:'input_value',name:'C',check:'P'}],message1:'%1',args1:[{type:'input_statement',name:'DO',check:'Act'}],colour:C.act,tooltip:'Context: an "in" given to every row in the steps inside.'}]);
+function lookVal(b){const vt=b.getFieldValue('VT');b.getField('VT').setVisible(vt!=='text'&&vt!=='number');const q=vt!=='number';b.getField('Q1').setVisible(q);b.getField('Q2').setVisible(q);b.queueRender&&b.queueRender()}
+function lookHead(b){const part=(b.getFieldValue('HEAD')||'').startsWith('p:');const c=part?C.part:C.head;if(b.getColour()!==c)b.setColour(c)}
+Blockly.Blocks.pb_val.customContextMenu=function(o){for(const [l,w] of VALUE_TYPES)if(w!==this.getFieldValue('VT'))o.push({text:'make it a '+l,enabled:true,callback:()=>{this.setFieldValue(w,'VT');lookVal(this);read()}});for(const [l,v] of PLUS.slice(1))o.push({text:'add: '+l,enabled:true,callback:()=>plus(this,v)})};
 
 /* ---------- building ---------- */
-function mk(type,fields){const b=ws.newBlock(type);for(const k in fields||{})b.setFieldValue(fields[k],k);b.initSvg();b.render();return b}
-const atom=(v,vt)=>{const b=mk('pb_atom',{V:v,VT:vt||'text'});lookAtom(b);return b};
-const chainB=h=>{const b=mk('pb_chain',{HEAD:h});lookChain(b);return b};
-function op(word,x){const o=mk('pb_op');if(x)o.getInput('X').connection.connect(x.outputConnection);o.getField('OP').getOptions(false);o.setFieldValue(word,'OP');return o}
-function clip(p,m,anchor,before){Blockly.Events.setGroup(true);const g=p.appendValueInput(fid('M_')).setCheck('Mod');
- if(anchor){if(before)p.moveInputBefore(g.name,anchor.name);else{const nx=p.inputList[p.inputList.indexOf(anchor)+1];if(nx&&nx!==g)p.moveInputBefore(g.name,nx.name)}}else p.moveInputBefore(g.name,'RP');
- g.connection.connect(m.outputConnection);Blockly.Events.setGroup(false)}
-function setLabel(p,a){const l=p.getInput('LABEL');l.setVisible(true);l.connection.connect(a.outputConnection);lookChain(p)}
-function addLeft(b,what){if(what==='pos')return wrapPos(b);if(!b.getInput('LABEL').connection.targetBlock())setLabel(b,atom('Name'));tidy();read()}
-function addRight(b,what){let m;
- if(what==='state')m=op('is',mk('pb_state',{S:'visible'}));
- else if(['with','whose','in'].includes(what))m=op(what,chainB('Cell'));
- else if(what==='or'){m=mk('pb_or');m.getInput('A').connection.connect(op('equals',atom('Paid')).outputConnection);m.getInput('B').connection.connect(op('equals',atom('Sent')).outputConnection)}
- else m=op(what,atom(what==='equals'?'Tea':'Te'));
- clip(b,m);tidy();read()}
-function wrapPos(b,p){Blockly.Events.setGroup(true);const pc=b.outputConnection.targetConnection;const xy=b.getRelativeToSurfaceXY();
- const w=mk('pb_pos',{P:p||'2nd'});if(pc){b.unplug();pc.connect(w.outputConnection)}else w.moveBy(xy.x,xy.y);w.getInput('E').connection.connect(b.outputConnection);Blockly.Events.setGroup(false);tidy();read()}
-function unwrapPos(w){Blockly.Events.setGroup(true);const inner=w.getInputTargetBlock('E'),pc=w.outputConnection.targetConnection;const xy=w.getRelativeToSurfaceXY();
- if(inner){inner.unplug();if(pc){w.unplug();pc.connect(inner.outputConnection)}else{const ixy=inner.getRelativeToSurfaceXY();inner.moveBy(xy.x-ixy.x,xy.y-ixy.y)}}w.dispose(false);Blockly.Events.setGroup(false);tidy();read()}
+function mk(type,fields){const b=ws.newBlock(type);for(const k in fields||{})b.setFieldValue(fields[k],k);b.initSvg();b.render();if(type==='pb_val')lookVal(b);if(type==='pb_head')lookHead(b);return b}
+const last=b=>{while(b.getInputTargetBlock('R'))b=b.getInputTargetBlock('R');return b};
+const first=b=>{for(;;){const p=b.getParent();if(!p||p.getInputTargetBlock('R')!==b)return b;b=p}};
+const attach=(b,n)=>last(b).getInput('R').connection.connect(n.outputConnection);
+function plus(b,v){Blockly.Events.setGroup(true);
+ if(v.startsWith('w:'))wrapRow(first(b),v.slice(2));
+ else if(v==='val')attach(b,mk('pb_val',{V:'Tea'}));
+ else if(v==='head')attach(b,mk('pb_head',{HEAD:'Cell'}));
+ else if(v==='state')attach(b,mk('pb_state',{S:'visible'}));
+ else if(v==='with'||v==='whose'){const r=mk('pb_rel',{OP:v});attach(b,r);attach(r,mk('pb_head',{HEAD:'Cell'}))}
+ else if(v==='or'){const o=mk('pb_or');const a=mk('pb_cmp',{OP:'equals'});attach(a,mk('pb_val',{V:'Paid'}));const c=mk('pb_cmp',{OP:'equals'});attach(c,mk('pb_val',{V:'Sent'}));o.getInput('A').connection.connect(a.outputConnection);o.getInput('B').connection.connect(c.outputConnection);attach(b,o)}
+ else{const c=mk('pb_cmp',{OP:v});attach(b,c);attach(c,mk('pb_val',{V:v==='equals'?'Tea':'Te'}))}
+ Blockly.Events.setGroup(false);tidy();read()}
+function wrapRow(b,w){const pc=b.outputConnection.targetConnection,xy=b.getRelativeToSurfaceXY();const x=mk('pb_wrap',{W:w});
+ if(pc){b.unplug();pc.connect(x.outputConnection)}else x.moveBy(xy.x,xy.y);x.getInput('E').connection.connect(b.outputConnection)}
+function unwrap(x){Blockly.Events.setGroup(true);const inner=x.getInputTargetBlock('E'),after=x.getInputTargetBlock('R'),pc=x.outputConnection.targetConnection,xy=x.getRelativeToSurfaceXY();
+ if(after)after.unplug();if(inner){inner.unplug();if(pc){x.unplug();pc.connect(inner.outputConnection)}else{const i=inner.getRelativeToSurfaceXY();inner.moveBy(xy.x-i.x,xy.y-i.y)}if(after)attach(inner,after)}
+ else if(after){if(pc){x.unplug();pc.connect(after.outputConnection)}}
+ x.dispose(false);Blockly.Events.setGroup(false);tidy();read()}
 
 /* ---------- toolbox ---------- */
 const L=t=>({kind:'label',text:t,'web-class':'tlabel'});
-const P=(type,fields,inputs,extraState)=>({type,...(fields?{fields}:{}),...(inputs?{inputs}:{}),...(extraState?{extraState}:{})});
-const A=(v,vt)=>P('pb_atom',{V:v,VT:vt||'text'}),S=s=>P('pb_state',{S:s});
-const O=(w,x)=>P('pb_op',{OP:w},x?{X:{block:x}}:null);
-const CH=(head,ms=[],label,pos)=>{const names=ms.map((_,i)=>'M_'+i);const c=P('pb_chain',{HEAD:head},Object.fromEntries([...(label?[['LABEL',{block:label}]]:[]),...ms.map((m,i)=>[names[i],{block:m}])]),{mods:names});return pos?P('pb_pos',{P:pos},{E:{block:c}}):c};
-const OR=(a,b)=>P('pb_or',null,{A:{block:a},B:{block:b}});
+const J=(type,fields,inputs)=>({type,...(fields?{fields}:{}),...(inputs?{inputs}:{})});
+const row=(...ps)=>{let n=null;for(const p of ps.slice().reverse())n=n?{...p,inputs:{...(p.inputs||{}),R:{block:n}}}:p;return n};
+const V=(v,vt)=>J('pb_val',{V:v,VT:vt||'text'}),H=h=>J('pb_head',{HEAD:h}),Cm=w=>J('pb_cmp',{OP:w}),Rl=w=>J('pb_rel',{OP:w}),St=(s,op)=>J('pb_state',{OP:op||'is',S:s});
+const Wr=(w,inner)=>J('pb_wrap',{W:w},inner?{E:{block:inner}}:null),Or=(a,b)=>J('pb_or',null,{A:{block:a},B:{block:b}});
+const blk=b=>({kind:'block',...b});
 const toolbox={kind:'categoryToolbox',contents:[
- {kind:'category',name:'Heads',colour:C.head,contents:[L('A head: an element type, or a part (content, name…). A label clips on its left; operators clip on its right.'),...['Row','Cell','Button','Checkbox','Textbox','Table','Section','Icon','*'].map(t=>({kind:'block',...CH(t)})),{kind:'block',...CH('p:content')},...W.type.map(([w,d])=>L(w+': '+d))]},
- {kind:'category',name:'Atoms',colour:C.atom,contents:[L('An atom: text or a number. On the left of a head it is its label; on the right it needs an operator.'),{kind:'block',...A('Save')},{kind:'block',...A('5','number')},{kind:'block',...A('red','color')}]},
- {kind:'category',name:'Operators',colour:C.op,contents:[L('An operator wraps one thing and clips onto the right of a head. Its words follow what it holds.'),{kind:'block',...O('equals',A('Tea'))},{kind:'block',...O('containing',A('Te'))},{kind:'block',...O('starting with',A('T'))},{kind:'block',...O('is',S('visible'))},{kind:'block',...O('with',CH('Cell'))},{kind:'block',...O('whose',CH('Cell'))},{kind:'block',...OR(O('equals',A('Paid')),O('equals',A('Sent')))},...W.cmp.map(([w,d])=>L(w+': '+d)),...W.rel.map(([w,d])=>L(w+': '+d))]},
- {kind:'category',name:'States',colour:C.state,contents:[L('A state goes inside "that is".'),...['visible','checked','selected','disabled'].map(s=>({kind:'block',...S(s)})),...W.state.map(([w,d])=>L(w+': '+d))]},
- {kind:'category',name:'Positions',colour:C.pos,contents:[L('A position wraps the chain it picks from.'),...['1st','2nd','last'].map(p=>({kind:'block',...P('pb_pos',{P:p},{E:{block:CH('Cell')}})}))]},
- {kind:'category',name:'Acting',colour:C.act,contents:[L('Outside finding: acts on what chains find.'),{kind:'block',...P('pb_ensure',{Q:'every',S:'visible'},{E:{block:CH('Row')}})},{kind:'block',...P('pb_act',{V:'click',Q:'the'},{E:{block:CH('Button',[],A('Save'))}})},{kind:'block',...P('pb_in',null,{C:{block:CH('Table',[],A('Orders'))}})}]}
+ {kind:'category',name:'Heads',colour:C.head,contents:[L('A head: an element type, or a part (content, name…). Everything clips on side by side.'),...['Row','Cell','Button','Checkbox','Textbox','Table','Section','Icon','*'].map(t=>blk(H(t))),blk(H('p:content')),blk(H('p:name')),...W.type.map(([w,d])=>L(w+': '+d))]},
+ {kind:'category',name:'Values',colour:C.val,contents:[L('A value: quoted text or a number. Left of a head it names it; after a comparison it is what is compared.'),blk(V('Save')),blk(V('5','number')),blk(V('red','color')),blk(V('2026-12-08','date'))]},
+ {kind:'category',name:'Comparisons',colour:C.cmp,contents:[L('How the value on the right is matched.'),...CMPS.map(([,w])=>blk(Cm(w))),...W.cmp.map(([w,d])=>L(w+': '+d))]},
+ {kind:'category',name:'Relations',colour:C.rel,contents:[L('What follows, to the end of the row, is another thing to find. Wrap in ( … ) to stop it.'),...RELS.map(([,w])=>blk(Rl(w))),...W.rel.map(([w,d])=>L(w+': '+d))]},
+ {kind:'category',name:'States',colour:C.state,contents:[L('A state test.'),...['visible','checked','selected','disabled'].map(s=>blk(St(s))),...W.state.map(([w,d])=>L(w+': '+d))]},
+ {kind:'category',name:'Wrappers',colour:C.wrap,contents:[L('A wrapper holds a row inside it, and clips on like any piece.'),blk(Wr('group')),blk(Wr('2nd')),blk(Wr('last')),blk(Wr('not')),blk(Or(null,null))]},
+ {kind:'category',name:'Acting',colour:C.act,contents:[L('Outside finding: acts on what rows find.'),blk(J('pb_ensure',{Q:'every',S:'visible'},{E:{block:H('Row')}})),blk(J('pb_act',{V:'click',Q:'the'},{E:{block:row(V('Save'),H('Button'))}})),blk(J('pb_in',null,{C:{block:row(V('Orders'),H('Table'))}}))]}
 ]};
 
 const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
@@ -231,106 +229,98 @@ const mkTheme=d=>Blockly.Theme.defineTheme('pb'+(d?'d':'l'),{base:Blockly.Themes
  fontStyle:{family:'Inter, system-ui, sans-serif',weight:'600',size:13},
  componentStyles:d?{workspaceBackgroundColour:'#12171c',toolboxBackgroundColour:'#181d22',toolboxForegroundColour:'#e8ecef',flyoutBackgroundColour:'#1e242a',flyoutForegroundColour:'#aab5bf',flyoutOpacity:.98,scrollbarColour:'#39424a',insertionMarkerColour:'#ffd84a',insertionMarkerOpacity:.55}
  :{workspaceBackgroundColour:'#fafbfc',toolboxBackgroundColour:'#f0f2f5',toolboxForegroundColour:'#101418',flyoutBackgroundColour:'#f6f7f9',flyoutForegroundColour:'#4b5660',flyoutOpacity:.98,scrollbarColour:'#cbd2d9',insertionMarkerColour:'#101418',insertionMarkerOpacity:.3}});
-const ws=Blockly.inject('ws',{toolbox,renderer:'zelos',theme:mkTheme(dark()),sounds:false,trashcan:false,grid:{spacing:28,length:2,colour:dark()?'#232a31':'#e6eaee',snap:false},zoom:{controls:false,wheel:true,pinch:true,startScale:.85},move:{scrollbars:true,drag:true,wheel:true}});
+const ws=Blockly.inject('ws',{toolbox,renderer:'pbtabs',theme:mkTheme(dark()),sounds:false,trashcan:false,grid:{spacing:28,length:2,colour:dark()?'#232a31':'#e6eaee',snap:false},zoom:{controls:false,wheel:true,pinch:true,startScale:1},move:{scrollbars:true,drag:true,wheel:true}});
 const retheme=()=>ws.setTheme(mkTheme(dark()));
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',retheme);
 new MutationObserver(retheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 
-/* ---------- dragging: no holes; drop by where the finger is ---------- */
+/* ---------- tidy: a + only at the open end of a row ---------- */
 let note='';
-function tidy(){if(dragging)return;Blockly.Events.disable();try{for(const b of ws.getAllBlocks(false)){
- if(b.type==='pb_chain'){for(const i of [...mods(b)])if(!i.connection.targetBlock())b.removeInput(i.name);lookChain(b)}
- if(b.type==='pb_atom')lookAtom(b);if(b.type==='pb_op')lookOp(b)}}finally{Blockly.Events.enable()}}
-let px=0,py=0,lit=null;
-document.addEventListener('pointermove',e=>{px=e.clientX;py=e.clientY;if(dragging)light()},true);
-const box=b=>b.getSvgRoot().getBoundingClientRect();
-const inside=r=>px>=r.left&&px<=r.right&&py>=r.top&&py<=r.bottom;
-const SNAP=Blockly.config.snapRadius;
-function target(){if(!dragged)return null;const mine=new Set(dragged.getDescendants(false)),dk=kindOf(dragged);let best=null;
- for(const p of ws.getAllBlocks(false)){if(mine.has(p)||p.isInFlyout)continue;
-  const ok=(p.type==='pb_chain'&&(dk==='mod'||dk==='atom'||dk==='chain'||dk==='state'))||(p.type==='pb_op'&&!p.getInputTargetBlock('X')&&(dk==='atom'||dk==='chain'||dk==='state'));
-  if(!ok)continue;const r=box(p);if(inside(r)&&(!best||r.width*r.height<best.a))best={p,a:r.width*r.height}}
- if(!best)return null;const p=best.p;if(p.type==='pb_op')return{p,into:true};
- let part=null;for(const i of mods(p)){const c=i.connection.targetBlock();if(c&&inside(box(c))){const r=box(c);part={i,before:px<r.left+r.width/2}}}
- const hr=p.getField('HEAD').getSvgRoot().getBoundingClientRect();return{p,part,left:!part&&px<hr.left+hr.width/2}}
-function light(){const t=target();const b=t&&t.p;Blockly.config.snapRadius=b?0:SNAP;if(lit&&lit!==b){lit.pathObject.updateHighlighted(false);lit=null}if(b&&lit!==b){b.pathObject.updateHighlighted(true);lit=b}}
-function place(d,t){note='';const dk=kindOf(d),p=t.p;
- if(t.into){p.getInput('X').connection.connect(d.outputConnection);return}
- if(dk==='mod'){clip(p,d,t.part&&t.part.i,t.part&&t.part.before);return}
- if(dk==='atom'&&t.left&&!p.getInput('LABEL').connection.targetBlock()&&!headOf(p).startsWith('p:')){setLabel(p,d);return}
- note=dk==='atom'?(t.left?'This head already has a label. ':'')+'An atom on the right needs an operator: wrap it in equals, containing, starting with… (drop it into an operator, or use the + on the right).'
-  :dk==='state'?'A state needs "that is": drop it into a "that is" operator, or use the + on the right.'
-  :'A chain clips onto another only inside an operator: with, whose, in, containing…'}
-ws.addChangeListener(e=>{
- if(e.type===Blockly.Events.BLOCK_MOVE&&!dragging)setTimeout(()=>{tidy();read()},0);
- if(e.type!==Blockly.Events.BLOCK_DRAG)return;const b=ws.getBlockById(e.blockId);
- if(e.isStart&&b&&b.outputConnection){dragged=b;dragging=true}
- if(!e.isStart){const d=dragged,t=target();dragging=false;dragged=null;if(lit){lit.pathObject.updateHighlighted(false);lit=null}Blockly.config.snapRadius=SNAP;
-  setTimeout(()=>{if(d&&!d.getParent()&&t)place(d,t);tidy();read()},40)}});
+function tidy(){if(dragging)return;Blockly.Events.disable();try{for(const b of ws.getAllBlocks(false)){const f=b.getField('ADD');if(f){const open=!b.getInputTargetBlock('R');if(f.isVisible()!==open){f.setVisible(open);b.queueRender&&b.queueRender()}}
+ if(b.type==='pb_val')lookVal(b);if(b.type==='pb_head')lookHead(b)}}finally{Blockly.Events.enable()}}
+ws.addChangeListener(e=>{if(e.type===Blockly.Events.BLOCK_DRAG){dragging=!!e.isStart;if(!e.isStart)setTimeout(()=>{tidy();read()},30)}
+ if(e.type===Blockly.Events.BLOCK_MOVE&&!dragging)setTimeout(()=>{tidy();read()},0)});
 
-/* ---------- reading ---------- */
+/* ---------- reading: a row is a list of pieces, read left to right ---------- */
+const seq=b=>{const out=[];for(;b;b=b.getInputTargetBlock('R'))out.push(b);return out};
+const kind=b=>b.type==='pb_wrap'?(['group','not'].includes(b.getFieldValue('W'))?b.getFieldValue('W'):'ord'):b.type.slice(3);
 const cmpF=w=>({equals:'=','not equals':'≠'}[w]||w);
-function modR(m,v,headPart){ // a modifier on node v → {t,f}
- if(!m)return{t:'',f:''};
- if(m.type==='pb_or'){const a=modR(m.getInputTargetBlock('A'),v,headPart),b=modR(m.getInputTargetBlock('B'),v,headPart);return{t:`(${a.t||'…'} or ${b.t||'…'})`,f:`(${a.f||'…'} ∨ ${b.f||'…'})`}}
- const w=m.getFieldValue('OP'),x=m.getInputTargetBlock('X'),k=kindOf(x);
- if(!x)return{t:`${w} …`,f:'…'};
- if(k==='atom'){const val=x.getFieldValue('V'),vt=x.getFieldValue('VT'),q=vt==='number'?val:`"${val}"`;const part=headPart||(vt==='text'?'content':vt);return{t:`${headPart?'':'with '+part+' '}${w==='not equals'?'not equal to':w} ${q}`.replace(/^with content /,''),f:`${part}(${v}) ${cmpF(w)} ${q}`}}
- if(k==='state'){const s=x.getFieldValue('S');return{t:`that ${w} ${s}`,f:`${w==='is not'?'¬':''}${s}(${v})`}}
- const u=v==='n'?'m':v==='m'?'k':'j',I=chainR(x,u);
- if(I.part){const f=I.p.split('('+u+')').join('('+v+')');return{t:`${w==='without'?'without':'with'} ${I.t.replace(/^the /,'')}`,f:w==='without'?`¬(${f})`:f}}
- if(w==='whose')return{t:`whose ${I.t.replace(/^the /,'')}`,f:`${I.pos?I.pos+'(':''}{${u} ∈ parts(${v}) | ${I.p}}${I.pos?')':''} ≠ ∅`};
- if(w==='is')return{t:`that is ${I.t.replace(/^the /,'a ')}`,f:I.p.split('('+u+')').join('('+v+')')};
- if(w==='without')return{t:`without ${I.t}`,f:`¬∃${u} ∈ ${I.set} : with(${v},${u})`};
- return{t:`${w} ${I.t}`,f:`∃${u} ∈ ${I.set} : ${w}(${v},${u})`}}
-function chainR(b,v='n'){if(!b)return{t:'…',p:'true',set:'{…}',pos:''};
- if(b.type==='pb_pos'){const P=b.getFieldValue('P'),I=chainR(b.getInputTargetBlock('E'),v);return{t:'the '+P+' '+I.t.replace(/^the /,''),p:I.p,set:`${P}(${I.set})`,pos:I.pos?P+'∘'+I.pos:P}}
- if(b.type==='pb_atom'){const val=b.getFieldValue('V');return{t:`"${val}"`,p:`text = "${val}"`,set:`{"${val}"}`,pos:''}}
- const h=headOf(b),part=h.startsWith('p:')?h.slice(2):null,lab=b.getInputTargetBlock('LABEL');
- const M=mods(b).map(i=>modR(i.connection.targetBlock(),v,part)).filter(x=>x.t);
- if(part){const p=M.map(x=>x.f).join(' ∧ ')||`${part}(${v}) ≠ ∅`;return{t:`${part} ${M.map(x=>x.t).join(' and ')}`.trim(),p,set:`{${v} | ${p}}`,pos:'',part:true}}
- const lv=lab?lab.getFieldValue('V'):null;
- const t=['the',lv!==null?`"${lv}"`:'',h,...M.map(x=>x.t)].filter(Boolean).join(' ');
- const p=[h==='*'?'':`${h.replace(/\s/g,'')}(${v})`,lv!==null?`label(${v}) = "${lv}"`:'',...M.map(x=>x.f)].filter(Boolean).join(' ∧ ')||'true';
- return{t,p,set:`{${v} | ${p}}`,pos:''}}
-function read(){const out=[];
+const isHead=b=>b&&b.type==='pb_head',partOf=b=>{const h=b.getFieldValue('HEAD');return h.startsWith('p:')?h.slice(2):null};
+const startsChain=ts=>ts.length&&(['head','ord'].includes(kind(ts[0]))||(kind(ts[0])==='val'&&isHead(ts[1]))||(kind(ts[0])==='group'&&startsChain(seq(ts[0].getInputTargetBlock('E')))));
+const nextVar=v=>({n:'m',m:'k',k:'j'}[v]||'i');
+const q=b=>{const vt=b.getFieldValue('VT'),v=b.getFieldValue('V');return vt==='number'?v:`"${v}"`};
+let warn=[];
+/* chain: {t, p (a test on v), set, part} */
+function chain(ts,v){if(!ts.length)return{t:'…',p:'true',set:'{…}'};
+ const k=kind(ts[0]);
+ if(k==='ord'){const o=ts[0].getFieldValue('W'),I=chain(seq(ts[0].getInputTargetBlock('E')),v),M=mods(ts.slice(1),v,null);
+  const set=`${o}(${I.set})`;return M.length?{t:`the ${o} ${I.t.replace(/^the /,'')} ${M.map(x=>x.t).join(' ')}`,p:`${v} ∈ ${set} ∧ ${M.map(x=>x.f).join(' ∧ ')}`,set:`{${v} ∈ ${set} | ${M.map(x=>x.f).join(' ∧ ')}}`}:{t:`the ${o} ${I.t.replace(/^the /,'')}`,p:`${v} ∈ ${set}`,set}}
+ if(k==='group'&&startsChain(seq(ts[0].getInputTargetBlock('E')))){const I=chain(seq(ts[0].getInputTargetBlock('E')),v),M=mods(ts.slice(1),v,null);const p=[I.p,...M.map(x=>x.f)].join(' ∧ ');return{t:`(${I.t})${M.length?' '+M.map(x=>x.t).join(' '):''}`,p,set:`{${v} | ${p}}`}}
+ let i=0,lab=null;if(k==='val'&&isHead(ts[1])){lab=ts[0];i=1}
+ if(!isHead(ts[i])){ if(k==='val'&&ts.length===1)return{t:q(ts[0]),p:`text(${v}) = ${q(ts[0])}`,set:`{${v} | text(${v}) = ${q(ts[0])}}`};
+  const M=mods(ts,v,null);const p=M.map(x=>x.f).join(' ∧ ')||'true';return{t:M.map(x=>x.t).join(' '),p,set:`{${v} | ${p}}`,bare:true}}
+ const h=ts[i].getFieldValue('HEAD'),part=partOf(ts[i]),M=mods(ts.slice(i+1),v,part);
+ if(part){const p=M.map(x=>x.f).join(' ∧ ')||`${part}(${v}) ≠ ∅`;return{t:`${part} ${M.map(x=>x.t).join(' ')}`.trim(),p,set:`{${v} | ${p}}`,part:true}}
+ const t=['the',lab?q(lab):'',h,...M.map(x=>x.t)].filter(Boolean).join(' ');
+ const p=[h==='*'?'':`${h.replace(/\s/g,'')}(${v})`,lab?`label(${v}) = ${q(lab)}`:'',...M.map(x=>x.f)].filter(Boolean).join(' ∧ ')||'true';
+ return{t,p,set:`{${v} | ${p}}`}}
+/* modifiers: the pieces after a head, each narrowing it */
+function mods(ts,v,part){const out=[];
+ for(let i=0;i<ts.length;i++){const b=ts[i],k=kind(b);
+  if(k==='cmp'){const w=b.getFieldValue('OP'),rest=ts.slice(i+1);
+   if(rest.length&&kind(rest[0])==='val'&&!isHead(rest[1])){const pr=part||(rest[0].getFieldValue('VT')==='text'?'content':rest[0].getFieldValue('VT'));out.push({t:`${part||pr==='content'?'':'with '+pr+' '}${w==='not equals'?'not equal to':w} ${q(rest[0])}`,f:`${pr}(${v}) ${cmpF(w)} ${q(rest[0])}`});i++;continue}
+   if(rest.length){const u=nextVar(v),I=chain(rest,u);out.push({t:`${w} ${I.t}`,f:`∃${u} ∈ ${I.set} : ${w}(${v},${u})`});break}
+   out.push({t:`${w} …`,f:'…'});continue}
+  if(k==='rel'){const w=b.getFieldValue('OP'),rest=ts.slice(i+1),u=nextVar(v);if(!rest.length){out.push({t:`${w} …`,f:'…'});break}
+   const I=chain(rest,u);
+   if(I.part){const f=I.p.split('('+u+')').join('('+v+')');out.push({t:`${w==='without'?'without':'with'} ${I.t}`,f:w==='without'?`¬(${f})`:f});break}
+   if(w==='whose'){const o=kind(rest[0])==='ord'&&rest.length===1?rest[0].getFieldValue('W'):null,J2=o?chain(seq(rest[0].getInputTargetBlock('E')),u):I;
+    out.push({t:`whose ${I.t.replace(/^the /,'')}`,f:o?`${o}({${u} ∈ parts(${v}) | ${J2.p}}) ≠ ∅`:`{${u} ∈ parts(${v}) | ${I.p}} ≠ ∅`});break}
+   if(w==='is'){out.push({t:`that is ${I.t.replace(/^the /,'a ')}`,f:I.p.split('('+u+')').join('('+v+')')});break}
+   if(w==='without'){out.push({t:`without ${I.t}`,f:`¬∃${u} ∈ ${I.set} : with(${v},${u})`});break}
+   out.push({t:`${w} ${I.t}`,f:`∃${u} ∈ ${I.set} : ${w}(${v},${u})`});break}
+  if(k==='state'){const s=b.getFieldValue('S'),n=b.getFieldValue('OP')==='is not';out.push({t:`that ${n?'is not':'is'} ${s}`,f:`${n?'¬':''}${s}(${v})`});continue}
+  if(k==='group'||k==='not'){const M=mods(seq(b.getInputTargetBlock('E')),v,part);const t=M.map(x=>x.t).join(' and ')||'…',f=M.map(x=>x.f).join(' ∧ ')||'…';out.push(k==='not'?{t:`not (${t})`,f:`¬(${f})`}:{t:`(${t})`,f:`(${f})`});continue}
+  if(k==='or'){const a=mods(seq(b.getInputTargetBlock('A')),v,part),c=mods(seq(b.getInputTargetBlock('B')),v,part);out.push({t:`(${a.map(x=>x.t).join(' ')||'…'} or ${c.map(x=>x.t).join(' ')||'…'})`,f:`(${a.map(x=>x.f).join(' ∧ ')||'…'} ∨ ${c.map(x=>x.f).join(' ∧ ')||'…'})`});continue}
+  if(k==='val'){warn.push(`"${b.getFieldValue('V')}" sits right of a head with no comparison before it: add equals, containing… between them.`);out.push({t:`${q(b)}?`,f:`content(${v}) = ${q(b)}?`});continue}
+  if(k==='head'){warn.push(`Two heads in one row (${b.getFieldValue('HEAD').replace('p:','')}): put "that is" or "with" between them.`);out.push({t:`${b.getFieldValue('HEAD')}?`,f:'?'});continue}
+  if(k==='ord'){warn.push('An ordinal wraps the row it picks from: put it around the head, not after it.');continue}}
+ return out}
+function read(){const out=[];warn=[];
  const card=(s,f)=>out.push(`<div class="read"><div class="s">${esc(s)}</div><code>${esc(f)}</code></div>`);
- const act=(b,ctx)=>{for(;b;b=b.getNextBlock()){const e=b.getInputTargetBlock('E'),q=b.getFieldValue('Q'),A=chainR(e);
-  if(b.type==='pb_ensure'){const s=b.getFieldValue('S');card(`${ctx?ctx.t+', ':''}ensure ${A.t.replace(/^the /,q+' ')} is ${s}`,{the:'P(first of A)',every:'A ≠ ∅ ∧ A ⊆ B',any:'A ∩ B ≠ ∅',no:'A ∩ B = ∅'}[q]+`  where A = ${A.set}${ctx?' in '+ctx.set:''}, B = {n ∈ A | ${s}(n)}`)}
-  else card(`${ctx?ctx.t+', ':''}${b.getFieldValue('V')} ${A.t.replace(/^the /,q+' ')}`,`${b.getFieldValue('V')} on ${q==='every'?'each of':'the first of'} ${A.set}${ctx?' in '+ctx.set:''}`)}};
+ const act=(b,ctx)=>{for(;b;b=b.getNextBlock()){const e=b.getInputTargetBlock('E'),qq=b.getFieldValue('Q'),A=chain(seq(e),'n');
+  if(b.type==='pb_ensure'){const s=b.getFieldValue('S');card(`${ctx?ctx.t+', ':''}ensure ${A.t.replace(/^the /,qq+' ')} is ${s}`,{the:'P(first of A)',every:'A ≠ ∅ ∧ A ⊆ B',any:'A ∩ B ≠ ∅',no:'A ∩ B = ∅'}[qq]+`  where A = ${A.set}${ctx?' in '+ctx.set:''}, B = {n ∈ A | ${s}(n)}`)}
+  else card(`${ctx?ctx.t+', ':''}${b.getFieldValue('V')} ${A.t.replace(/^the /,qq+' ')}`,`${b.getFieldValue('V')} on ${qq==='every'?'each of':'the first of'} ${A.set}${ctx?' in '+ctx.set:''}`)}};
  for(const b of ws.getTopBlocks(true)){
-  if(b.type==='pb_chain'||b.type==='pb_pos'){const c=chainR(b);card('find '+c.t,c.set)}
-  else if(b.type==='pb_in'){const X=chainR(b.getInputTargetBlock('C'));act(b.getInputTargetBlock('DO'),{t:'in '+X.t,set:X.set})}
+  if(b.type==='pb_in'){const X=chain(seq(b.getInputTargetBlock('C')),'n');act(b.getInputTargetBlock('DO'),{t:'in '+X.t,set:X.set})}
   else if(b.type==='pb_ensure'||b.type==='pb_act')act(b,null);
-  else if(b.type==='pb_atom')card(`"${b.getFieldValue('V')}" (an atom on its own)`,`the value "${b.getFieldValue('V')}"`);
-  else if(b.type==='pb_op'||b.type==='pb_or'){const m=modR(b,'n');card(m.t+' (an operator on its own: clip it onto a head)',m.f)}
-  else if(b.type==='pb_state')card(b.getFieldValue('S')+' (a state on its own: put it inside "that is")','')}
- if(note)out.unshift(`<div class="read" style="border-left-color:#d9443a"><div class="s">${esc(note)}</div></div>`);
+  else{const c=chain(seq(b),'n');card((c.bare?'(no head yet) ':'find ')+c.t,c.set)}}
+ for(const w of [...new Set(warn)])out.unshift(`<div class="read" style="border-left-color:#d9443a"><div class="s">${esc(w)}</div></div>`);
  document.getElementById('reading').innerHTML=out.join('')||'<p class="note">Drag a head from the toolbox to start.</p>'}
 ws.addChangeListener(e=>{if(!e.isUiEvent&&!dragging)read()});
 
 /* ---------- examples ---------- */
 const EX={
- 'The 2nd Address Cell':CH('Cell',[],A('Address'),'2nd'),
- 'Cell equals Tea':CH('Cell',[O('equals',A('Tea'))]),
- 'Cell containing Te':CH('Cell',[O('containing',A('Te'))]),
- 'Cell with content starting with T':CH('Cell',[O('with',CH('p:content',[O('starting with',A('T')),O('containing',A('ea'))]))]),
- 'Save Button that is visible':CH('Button',[O('is',S('visible'))],A('Save')),
- 'Cell that is a Textbox':CH('Cell',[O('is',CH('Textbox'))]),
- 'Row with a red Cell':CH('Row',[O('with',CH('Cell',[O('equals',A('red','color'))]))]),
- 'Row whose 2nd Cell is red':CH('Row',[O('whose',CH('Cell',[O('equals',A('red','color'))],null,'2nd'))]),
- '3rd Row whose 2nd Cell is red':CH('Row',[O('whose',CH('Cell',[O('equals',A('red','color'))],null,'2nd'))],null,'3rd'),
- 'Section containing the Save Button':CH('Section',[O('containing',CH('Button',[],A('Save')))]),
- 'Nested, with or':CH('Row',[O('with',CH('Cell',[OR(O('equals',A('Paid')),O('equals',A('Sent')))],A('Status'))),O('without',CH('Icon',[O('equals',A('red','color'))]))],null,'last'),
- 'Context':P('pb_in',null,{C:{block:CH('Table',[],A('Orders'))},DO:{block:{...P('pb_act',{V:'click',Q:'the'},{E:{block:CH('Row',[],null,'last')}}),next:{block:P('pb_ensure',{Q:'every',S:'visible'},{E:{block:CH('Row')}})}}}})
+ 'The 2nd Address Cell':Wr('2nd',row(V('Address'),H('Cell'))),
+ 'Cell equals Tea':row(H('Cell'),Cm('equals'),V('Tea')),
+ 'Cell containing Te':row(H('Cell'),Cm('containing'),V('Te')),
+ 'Cell with content starting with T':row(H('Cell'),Rl('with'),H('p:content'),Cm('starting with'),V('T'),Cm('containing'),V('ea')),
+ 'Save Button that is visible':row(V('Save'),H('Button'),St('visible')),
+ 'Cell that is a Textbox':row(H('Cell'),Rl('is'),H('Textbox')),
+ 'Row with a red Cell':row(H('Row'),Rl('with'),H('Cell'),Cm('equals'),V('red','color')),
+ 'Row whose 2nd Cell is red':row(H('Row'),Rl('whose'),Wr('2nd',row(H('Cell'),Cm('equals'),V('red','color')))),
+ '3rd Row whose 2nd Cell is red':Wr('3rd',row(H('Row'),Rl('whose'),Wr('2nd',row(H('Cell'),Cm('equals'),V('red','color'))))),
+ 'Section containing the Save Button':row(H('Section'),Cm('containing'),V('Save'),H('Button')),
+ 'A group stops a relation':row(H('Row'),Wr('group',row(Rl('with'),H('Cell'),Cm('equals'),V('red','color'))),St('visible')),
+ 'Nested, with or':Wr('last',row(H('Row'),Wr('group',row(Rl('with'),V('Status'),H('Cell'),Or(row(Cm('equals'),V('Paid')),row(Cm('equals'),V('Sent'))))),Rl('without'),H('Icon'),Cm('equals'),V('red','color'))),
+ 'Context':J('pb_in',null,{C:{block:row(V('Orders'),H('Table'))},DO:{block:{...J('pb_act',{V:'click',Q:'the'},{E:{block:Wr('last',H('Row'))}}),next:{block:J('pb_ensure',{Q:'every',S:'visible'},{E:{block:H('Row')}})}}}})
 };
 const load=k=>{ws.clear();note='';Blockly.serialization.blocks.append(EX[k],ws).moveBy(24,24);tidy();read()};
 document.getElementById('examples').innerHTML=Object.keys(EX).map(k=>`<button data-x="${esc(k)}">${esc(k)}</button>`).join('');
 document.getElementById('examples').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.x;if(k)load(k)});
-
-const KINDS=[['Head','head','An element type (Cell) or a part (content, name…). On its own it keeps the nodes that meet it.','gives a set','<code>Cell</code>, <code>content</code>'],['Label','label','One atom on the left of a head: its label (the name by default; each type defines it). Not "is", not "equals".','left of a head','<code>"Save" Button</code>'],['Atom','atom','A text string or a number. Alone, or as a label, or inside an operator.','a value','<code>"Tea"</code>, <code>5</code>'],['Operator','op','Wraps one atom, state or whole chain and clips onto the right of a head. Its words follow what it holds.','right of a head','<code>equals "Tea"</code>, <code>containing "Te"</code>, <code>that is visible</code>, <code>with the Cell</code>'],['Position','pos','Wraps a chain and picks from what it finds.','wraps a chain','<code>2nd</code>, <code>last</code>'],['Or','or','Either operator holds; operators never clip onto each other directly.','joins two operators','<code>(equals "Paid" or equals "Sent")</code>'],['Acting (outside finding)','act','Uses what chains find.','effect or true/false','<code>ensure every</code>, <code>click</code>, <code>in X,</code>']];
+const KINDS=[['Head','head','An element type (Cell) or a part (content, name…). On its own: every one of them.','a piece','<code>Cell</code>, <code>content</code>'],['Value','val','Quoted text or a number. Left of a head it names it (name to be settled); after a comparison it is what is compared.','a piece','<code>"Save"</code>, <code>5</code>'],['Comparison','cmp','Says how the value on its right is matched against what is on its left.','a piece','<code>equals</code>, <code>containing</code>, <code>starting with</code>'],['Relation','rel','What follows it, to the end of the row, is another thing to find. Wrap it in ( … ) to stop it early.','a piece','<code>with</code>, <code>whose</code>, <code>that is</code>, <code>in</code>'],['State','state','A state test.','a piece','<code>that is visible</code>'],['Wrapper','wrap','Holds a row inside it and clips on like any piece: ( … ) groups, an ordinal picks, not negates.','holds a row','<code>2nd ( … )</code>, <code>( … )</code>, <code>not ( … )</code>'],['Or','or','Either row holds.','holds two rows','<code>( equals "Paid" or equals "Sent" )</code>'],['Acting (outside finding)','act','Uses what rows find.','effect or true/false','<code>ensure every</code>, <code>click</code>, <code>in X,</code>']];
 function dict(){const list=k=>W[k]?`<table><tr><th>Word</th><th>Meaning</th></tr>${W[k].map(([w,d])=>`<tr><td><code>${esc(w)}</code></td><td>${esc(d)}</td></tr>`).join('')}</table>`:'';
- document.getElementById('dictionary').innerHTML=`<h2>Grammar dictionary</h2><p>The grammar: chain := label? head operator*; label := atom; operator := one atom, state or chain wrapped by a word (equals, containing, that is, with, whose, in…). An atom clips bare only on the left of a head, as its label; on the right it needs an operator. A position wraps a chain. Acting words use what a chain finds. Every meaning is looked up in the definition maps, so a type, variant or profile can redefine any word without changing the grammar.</p>
+ document.getElementById('dictionary').innerHTML=`<h2>Grammar dictionary</h2><p>Experiment (Dan, 8 Dec, 08:40): every piece clips side by side, tab into notch, and narrows what is on its left. Wrappers hold a row inside them: a group ( … ), an ordinal, not ( … ), and ( … or … ). A relation (with, whose, in…) reaches to the end of its row; wrap it in ( … ) to stop it early. A value left of a head names it; a value right of a head needs a comparison before it.</p>
  <table class="stack"><thead><tr><th>Kind</th><th>What it does</th><th>Shape</th><th>Examples</th></tr></thead><tbody>${KINDS.map(r=>`<tr><td>${r[0]}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${r[4]}</td></tr>`).join('')}</tbody></table>
  <h2>How words chain</h2><p>Read left to right, each word narrows the set the words before it made. <code>the 2nd "Address" Cell with the "Tea" content that is visible</code>: start with every Cell; keep those named Address; keep those whose content is Tea; keep the visible ones; take the 2nd in reading order. Filters on one element never clash: each is its own test, defined per type.</p>
  <p>One rule for every test: when a typed value meets an element, the element type says which part to read and the value type says how to compare.</p>
