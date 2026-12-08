@@ -3,7 +3,7 @@
 status: active
 purpose: Group the open items by functionality into review-lock-build batches
 started: 2026-12-07T04:27:41Z
-last seen: 2026-12-07T23:09:16Z
+last seen: 2026-12-08T00:01:30Z
 inbox mark: 2026-12-07T05:49:30Z
 
 ## Log
@@ -24,3 +24,4 @@ inbox mark: 2026-12-07T05:49:30Z
 - 2026-12-07T12:09:35Z released build-batch-5: built (e56928f, 438bdae..b214d09); report docs/review/build-2026-12-07-batch-5.md
 - 2026-12-07T12:09:38Z released build-batches-6-9: built; reports build-2026-12-07-batch-6..9.md
 - 2026-12-07T23:09:16Z claimed build-batches-10-11
+- 2026-12-08T00:01:30Z build-batches-10-11 builder stopped at 17:00 after G136-140, G147, G151; restarting
