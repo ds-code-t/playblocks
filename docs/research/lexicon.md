@@ -95,9 +95,18 @@ Each word has one fixed **kind**, and takes a **role** from where it sits (held,
 - Why it helps: `it` is the exact element just found or acted on, so a re-sorted table cannot swap it for another (`click the 2nd Row, then ensure it is selected`).
 - **Reach (held, Dan, 11:50 to 11:52):** `it` reaches back through its own step and up to its parent step, at most one level (a `for every Button:` header with `click it` in a nested step), so it never loses track.
 - **The verb decides what fits (held, 11:52):** the nearest subject is taken only if it fits the verb; otherwise the other side of that comparison. `if the Link contains "Help", click it` clicks the Link, since a value cannot be clicked. If neither side fits, or both do equally, the step is refused with a hint.
-- **Search order and chaining (held, Dan, 11:53 to 11:54; made exact 12:17):** `it` is the **subject** of the clause nearest to its left, by default; only when the subject does not fit the verb is it the other side of that clause. So `ensure A equals B, then enter it` enters A, and `if the Button contains the Link, then click it` clicks the Button (to click the Link, name it). It looks up to the parent step only when no clause to its left in its own step gives something that fits. When what it finds there is itself an `it`, it means whatever that one meant, so the chain carries down one hop at a time: `if the Link contains "A":` › `if it contains "B":` › `click it`, and every `it` is the Link.
+- **Search order and chaining (held, Dan, 11:53 to 11:54; made exact 12:17):** `it` is the **subject** of the clause nearest to its left, by default; only when the subject does not fit the verb is it the other side of that clause. So `ensure A equals B, then enter it` enters A, and `if the Button contains the Link, then click it` clicks the Button (to click the Link, name it). It looks up to the parent step only when no clause to its left in its own step gives something that fits. In two steps (held, Dan, 12:18 to 12:20): closeness picks the clause (searching left, the first clause with anything that fits the verb); inside that clause, the subject wins over the other side. A clause further back is never looked at when a nearer one has something that fits. When what it finds there is itself an `it`, it means whatever that one meant, so the chain carries down one hop at a time: `if the Link contains "A":` › `if it contains "B":` › `click it`, and every `it` is the Link.
 - Later, in the Workbench (Dan, 11:49): connecting a block where `it` would be ambiguous switches it to `them`, and hovering `it` or `them` shows what it stands for.
-- Still to talk over as possible elements (11:43): template references (`{{customer.id}}`) and lists of values used as one unit (`any of "Tea", "Coffee"`).
+- Still to talk over as a possible element (11:43): template references (`{{customer.id}}`).
+
+### Lists of values (held, Dan, 12:21 to 12:29)
+
+- **A list stays inside one phrase,** so `or` and `and` there only ever join values: `A equals "B" "C" or "D"`. Joining two conditions takes a full clause on each side: `A equals "B" or A starts with "C"`.
+- **Values side by side make a list,** separated by spaces, no commas (commas keep their clause job): since every text value is quoted, quoted values next to each other can only be a list, and the list ends at the first word that is not a value.
+- **The last joining word decides:** `or` means any of them (`A equals "B" "C" or "D"`), `and` means all of them (`A contains "x" "y" and "z"`). `any of` and `all of` in front are the explicit form.
+- **`equals` with `and`** can only be true when the values are template references filled in at run time; otherwise the save check flags it as a likely mistake.
+- Proposed, not held: a value on its own is never a condition (no bare truthiness: `C is true`, `C exists`), so `or "C"` can only be another value; and a sentence's structure is settled before any template is filled in, so a placeholder can change a value but never the logic (Dan's concern, 12:24).
+
 
 ### Elements that are not on a screen (held, Dan, 11:55 to 11:59)
 
