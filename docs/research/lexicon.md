@@ -11,6 +11,12 @@ Guiding principle (held, 10:04 to 10:05; `everything-a-filter.md`, section 14): 
 
 **Hard rule (held, Dan, 12:08 to 12:10): the whole defines the relation, never the part.** In a coupling word that joins a whole and a part, the whole owns the definition and decides by what the other side is (a string, a type, a data element). In `A contains B`, A defines `contains`; in `the "Name" key of the Row` and `the Cell in the Table`, the Row and the Table define `of` and `in`. Whichever side of the word the whole sits on owns it, like a method on its receiver; a part never decides whether it is contained.
 
+**Coupling words without a whole (held, Dan, 12:11 to 12:14).** Each coupling word declares its whole: left, right or none. With none (`equals`, `near`, `above`, `before`, `greater than` compare two things on an equal footing), a type may still define the word from either side, since English often has a figure and a ground ("the fish is near the water": the water is the fixed reference). When both sides define it, the order is fixed: the ground first (usually the right side), then the subject, then the word's own default in the profile.
+
+**New coupling words are allowed** (held, 12:12), as definitions like everything else, with a conflict check so a new word cannot clash with an existing word, type or value.
+
+**What a type allows (held, 12:15).** By default a type accepts every action and query; a type may declare the ones that apply (clicking a Map does not). Nothing stops writing a step that does not fit: a health check when a file is saved flags it, the file is saved with the error, and that flow cannot run until it is fixed, while the rest of the program runs.
+
 ## 1. A step's two parts
 
 - **The description** (held, "description group" for ease, 10:55): everything that says which thing is meant: element types, values, states, comparison words, structure words, positions. In grammar terms, the noun phrase. A description is a query: it never does anything, and it never fails on its own unless it cannot be read (bad syntax, an unknown word). Finding nothing is not a failure: it is an empty set.
@@ -95,7 +101,7 @@ Each word has one fixed **kind**, and takes a **role** from where it sits (held,
 
 ### Elements that are not on a screen (held, Dan, 11:55 to 11:59)
 
-- **Data entities are element types** (capitalised: `Data Row`, `List`, `Map`), only not on a screen, just as desktop types are not in the DOM. They filter like any other element; each type's definition says which actions it supports, so an action that does not apply (clicking a Map) is not offered.
+- **Data entities are element types** (capitalised: `Data Row`, `List`, `Map`), only not on a screen, just as desktop types are not in the DOM. They filter like any other element; a type may declare which actions apply to it (see "What a type allows").
 - **Data elements (held, Dan, 12:04 to 12:08):** a `Data Table` is a list of maps, a `Data Row` one map whose keys are the headers, a `Data Cell` one value (a type of its own, apart from a page's Cell). A container defines how it splits into parts, so `every Data Row in the Data Table` uses the table's own definition of its rows. A table's shape (a header row, keys down the side, no header, transposed) lives in its definition, so the step reads the same either way. Where text is expected (typing into a Textbox), a data element turns into its value.
 - **`of`** is a definable coupling word: `the "Name" key of the Data Row`, resolved the way that Row's definition says.
 - **`value` and `content`** mean the same by default and are overridable apart, since they can differ: a Textbox may show `$1,200` as its content while its value is `1200`.
