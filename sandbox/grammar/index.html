@@ -28,9 +28,10 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
 header h1{font-size:22px;margin:0}
 .tabs{display:flex;gap:8px;flex-wrap:wrap}.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
 .note{font-size:13px;color:var(--mute);margin:0}
-html.sideways body{position:fixed;top:0;left:0;width:100vh;height:100vw;transform-origin:top left;transform:rotate(90deg) translateY(-100%);overflow:auto}
-html.sideways #bench.on{height:calc(100vw - 112px);grid-template-columns:minmax(0,1fr) minmax(0,300px)}
-html.sideways #ws{height:auto}html.sideways aside{border-top:0;border-left:1px solid var(--line)}
+html.sideways body{position:fixed;top:0;left:0;width:100vh;height:100vw;transform-origin:top left;transform:rotate(90deg) translateY(-100%)}
+html.sideways .legend,html.sideways header p.note{display:none!important}html.sideways header{padding:6px 12px;flex-wrap:nowrap}html.sideways header h1{font-size:17px}
+html.sideways .tabs button{min-height:34px;font-size:14px;padding:0 10px}
+@media (max-height:520px){.legend,header p.note{display:none!important}header{padding:6px 12px;flex-wrap:nowrap}header h1{font-size:17px}.tabs button{min-height:34px;font-size:14px;padding:0 10px}}
 </style>
 <header>
   <div><h1>Grammar sandbox</h1><p class="note">Blockly only, no backing code. Drag words, combine them, read the result.</p></div>
@@ -44,17 +45,22 @@ html.sideways #ws{height:auto}html.sideways aside{border-top:0;border-left:1px s
 
 <style>
 .view{display:none}.view.on{display:block}
-#bench.on{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);height:calc(100vh - 112px);min-height:560px}
-#ws{position:relative;min-height:460px}
-aside{border-left:1px solid var(--line);padding:16px;overflow:auto;background:var(--panel)}
-aside h2{font-size:18px}
-.read{background:var(--bg);border:1px solid var(--line);border-left:6px solid var(--hi);border-radius:8px;padding:10px 12px;margin:0 0 12px}
-.read .s{font-weight:600}.read code{display:block;margin-top:6px;font-size:13px;color:var(--mute);overflow-wrap:anywhere}
-.ex{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 16px}.ex button{font-size:14px;min-height:40px}
-@media(max-width:900px){#bench.on{grid-template-columns:1fr;height:auto}#ws{height:70vh}aside{border-left:0;border-top:1px solid var(--line)}}
+html,body{height:100%}body{display:flex;flex-direction:column;height:100dvh}
+#bench.on{display:flex;flex-direction:column;flex:1;min-height:0}
+.exbar{display:flex;align-items:center;gap:10px;padding:6px max(2vw,10px);border-bottom:1px solid var(--line);background:var(--panel)}
+.exl{font:600 13px Inter,sans-serif;color:var(--mute);flex:none}
+.ex{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:2px 0}.ex button{flex:none;font-size:13px;min-height:34px;padding:0 10px;border-radius:17px;white-space:nowrap}
+#ws{position:relative;flex:1;min-height:200px}
+#readbox{border-top:1px solid var(--line);background:var(--panel);max-height:32%;overflow:auto;flex:none}
+#readbox summary{cursor:pointer;padding:6px max(2vw,10px);font:600 14px Inter,sans-serif;list-style-position:inside}
+#reading{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:8px;padding:0 max(2vw,10px) 10px}
+.read{background:var(--bg);border:1px solid var(--line);border-left:6px solid var(--hi);border-radius:8px;padding:8px 12px;margin:0}
+.read .s{font-weight:600}.read code{display:block;margin-top:4px;font-size:12.5px;color:var(--mute);overflow-wrap:anywhere}
+#dictionary.on,#words.on{overflow:auto;flex:1}
+@media(max-width:600px){#readbox summary .note{display:none}}
 </style>
 <style>
-.legend{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:8px max(3vw,14px);border-bottom:1px solid var(--line);font-size:13px;color:var(--mute)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:8px max(3vw,14px);border-bottom:1px solid var(--line);font-size:13px;color:var(--mute)}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .sw{display:inline-block;width:30px;height:16px}
 .sw.r{border-radius:9px}.sw.h{clip-path:polygon(18% 0,82% 0,100% 50%,82% 100%,18% 100%,0 50%)}
@@ -70,14 +76,9 @@ aside h2{font-size:18px}
  <span><i class="sw" style="background:#d9443a;border-radius:4px"></i>acting</span>
 </div>
 <section id="bench" class="view on">
+  <div class="exbar"><span class="exl">Examples</span><div class="ex" id="examples"></div></div>
   <div id="ws" aria-label="Blockly workspace"></div>
-  <aside>
-    <h2>Examples</h2>
-    <div class="ex" id="examples"></div>
-    <h2>Reading</h2>
-    <p class="note">Each top block, read back as a sentence and as a chain of filters on a node set. The finding layer is everything inside "find"; the acting layer is the outer block.</p>
-    <div id="reading"><p class="note">Drag a block from the toolbox to start.</p></div>
-  </aside>
+  <details id="readbox" open><summary>Reading <span class="note">: each top block as a sentence and as a chain of filters</span></summary><div id="reading"><p class="note">Drag a block from the toolbox to start.</p></div></details>
 </section>
 
 <style>
@@ -219,7 +220,7 @@ function openGaps(kind,dragged){const skip=new Set(dragged.getDescendants(false)
 function tidy(){Blockly.Events.disable();try{
  for(const b of ws.getAllBlocks(false)){if(b.type!=='pb_element')continue;
   for(const i of [...b.inputList])if(i.name.startsWith('F_')&&!i.connection.targetBlock())b.removeInput(i.name);
-  const n=b.getInput('NAME');n.setVisible(!!n.connection.targetBlock())}}finally{Blockly.Events.enable()}}
+  const n=b.getInput('NAME'),want=!!n.connection.targetBlock();if(n.isVisible()!==want){n.setVisible(want);b.queueRender&&b.queueRender()}}}finally{Blockly.Events.enable()}}
 /* dropping a pill onto a pill inserts it beside that pill (left or right of its middle), never replaces it */
 let px=0,py=0,centres={},recent=[],dragged=null;
 document.addEventListener('pointermove',e=>{px=e.clientX;py=e.clientY},true);
@@ -315,12 +316,14 @@ showMine();
 document.getElementById('addf').addEventListener('submit',e=>{e.preventDefault();const m={k:k.value,w:w.value.trim(),d:d.value.trim()};if(!m.w)return;mine.push(m);W[m.k].push([m.w,m.d||'your own word']);try{localStorage.setItem('pbg-words',JSON.stringify(mine))}catch(x){}showMine();dict();ws.updateToolbox(toolbox);e.target.reset()});
 
 for(const t of document.querySelectorAll('[role=tab]'))t.addEventListener('click',()=>{for(const u of document.querySelectorAll('[role=tab]'))u.setAttribute('aria-selected',u===t);for(const v of document.querySelectorAll('.view'))v.classList.toggle('on',v.id===t.dataset.v);if(t.dataset.v==='bench')Blockly.svgResize(ws)});
+if(innerHeight<520)document.getElementById('readbox').open=false;
 load('Nested query');
+new ResizeObserver(()=>Blockly.svgResize(ws)).observe(document.getElementById('ws'));
 const side=document.getElementById('side');
 side.addEventListener('click',async()=>{const on=!document.documentElement.classList.contains('sideways');
  if(on){try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape');side.textContent='Upright';side.setAttribute('aria-pressed','true');return}catch(x){if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}}
  else if(document.fullscreenElement){try{screen.orientation.unlock()}catch(x){}document.exitFullscreen().catch(()=>{})}
- document.documentElement.classList.toggle('sideways',on);side.textContent=on?'Upright':'Sideways';side.setAttribute('aria-pressed',String(on));setTimeout(()=>Blockly.svgResize(ws),50)});
+ document.documentElement.classList.toggle('sideways',on);if(on)document.getElementById('readbox').open=false;side.textContent=on?'Upright':'Sideways';side.setAttribute('aria-pressed',String(on));setTimeout(()=>Blockly.svgResize(ws),50)});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&!document.documentElement.classList.contains('sideways')){side.textContent='Sideways';side.setAttribute('aria-pressed','false')}setTimeout(()=>Blockly.svgResize(ws),50)});
 }
 </script>
