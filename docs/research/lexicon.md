@@ -83,6 +83,26 @@ Each word has one fixed **kind**, and takes a **role** from where it sits (held,
 - `is` couples a state or a type: `is visible`, `is a Textbox`.
 - `equals` compares an exact value: `the Textbox equals "Ada"` (call B10-11's `the Textbox is "Ada"` changes to this).
 
+## What these decisions change in PlayBlocks (running list, Dan, 11:41)
+
+Every decision from this talk and the morning before it that changes existing behaviour, built or locked, so nothing slips through. Each is built when the grammar is locked, unless it is already locked on its own (marked).
+
+| # | Decision | What it changes |
+| --- | --- | --- |
+| 1 | No variant syntax; names only names; definitions nest and inherit (locked, batch 15, G161) | G138's `lowercase_Type` form (built); the Workbench's variant dropdown, now the types that build on a chosen one |
+| 2 | Inheritance shown in place, greyed; a "create a variant" action; plurals; Element the top type | The Workbench's type blocks and effective view; plural type names in the parser |
+| 3 | Quote styles carry no meaning; comparison modifiers as definable flows in a dropdown; default whitespace-normalised and case-sensitive; an ignoring-case modifier shipped | CS 64's quote-style case rule (built in the step grammar); the default text comparison |
+| 4 | `is` for states and types, `equals` for exact values | B10-11's `<el> is "x"` (built) becomes `equals "x"` |
+| 5 | Plain unquoted numbers are number values; value types `number`, `integer`, `float`, `count`, `color`, `date`, `duration`, `regex`, `text`, `content`, `name`, `attribute`, and a project's own; a count takes the word `count` | The parser's value reading; the value-type list |
+| 6 | `matching` reads a regex; with a regex, `equals` whole, `containing` anywhere, `starting with` and `ending with` anchored | The comparison words' handling of patterns |
+| 7 | Every keyword overridable, quantifiers and acting words included; an override of a core word noted in the Workbench and the run log | Item 12's "words map to fixed logic" (now the default only); definition maps for verbs and quantifiers |
+| 8 | Associated text; content definable; every coupling word overridable per what it holds; under-the-hood naming only through definitions | The words-first locator's name sources move into the default and built-in profiles |
+| 9 | Unknown type names through an explicit fallback (`Custom *`, amber); a custom type entered by right-click | The parser (no error for an unknown type when the fallback is on) and the Workbench's type block |
+| 10 | Framework prefix lists in profiles, plus the consonant-pair-plus-capital pattern | B10-1's built-in `NAME_PREFIXES` list moves into the default profile |
+| 11 | Close Button a default type (a whole `x` class on a real button counts); the close action looks for it; Dismiss Button its own type | B10-2's bare-`x` rule (built) |
+| 12 | A build-time test of every page-script pattern, Unicode and escaping included | New test (B10-3) |
+| 13 | Batch 14 (locked): template warning and flag, ancestor-key identity, version tag | G157 to G160, not built |
+
 ## Open, next
 
 - Next word kinds to settle: states and the word `is`; comparison words and what they may hold; structure words in more cases; positions.
