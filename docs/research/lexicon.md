@@ -1,0 +1,54 @@
+# The lexicon: every word kind of a step, and its role (running document)
+
+Started 2026-12-08 11:05 (Dan, voice). A running record of the English grammar of PlayBlocks steps, settled one word kind at a time, before any blocks or code. Dan, 10:40: closing gaps and other open items are paused while this is worked out; once the English is pinned down, the blocks only draw it. Nothing here is locked. Lines marked **held** are Dan's; the rest are notes from the talk.
+
+Three pieces, named apart (10:45):
+- **Grammar:** the rules for how words combine.
+- **Lexicon:** every word, with its kind and its default meaning (this document).
+- **Parser:** the engine that reads a step using the two; designed later.
+
+Guiding principle (held, 10:04 to 10:05; `everything-a-filter.md`, section 14): every keyword is overridable, with no exceptions. Each word below ships with a default meaning that a type, variant or profile can redefine.
+
+## 1. A step's two parts
+
+- **The description** (held, "description group" for ease, 10:55): everything that says which thing is meant: element types, values, states, comparison words, structure words, positions. In grammar terms, the noun phrase. A description is a query: it never does anything, and it never fails on its own unless it cannot be read (bad syntax, an unknown word). Finding nothing is not a failure: it is an empty set.
+- **The match set:** what a description finds.
+- **The statement part:** the words that act on what a description finds. Actions (`click`, `type`), checks (`ensure`, `verify`) and control words (`if`, `else if`, `else`, `try`). `ensure` fails on an empty match set; `verify` records a failure and goes on; `if` takes the other branch. A state like `is displayed` belongs to the description, not to the statement part: it filters (held, 10:50: "it's a query").
+- Set aside for now (Dan, 10:52): `else if`, `else` and `try`, which take their input from what came before.
+
+## 2. Word kinds and roles
+
+Each word has one fixed **kind**, and takes a **role** from where it sits (held, 10:57).
+
+| Kind | What it is | Roles |
+| --- | --- | --- |
+| Element type | A common noun: names a kind of thing (`Button`, like "dog"); alone, every one of them. | **Head** (the main thing described) or **object** of a coupling word (the Cell in `the Row with a Cell`). |
+| Value | Quoted text: one kind whatever is inside it (words, a number, a regex, a hex colour). | **Name** right before a type (its associated text, like a name tag: `the "Save" Button`), or **object** after a comparison word (`containing "Sa"`). |
+| Value type | A word right after a value that says how to read it: `number`, `color`, `count`, `regex`… | Changes how its value is read. |
+| State | `visible`, `checked`, `disabled`… | **Modifier** of a head. |
+| Comparison word | `equals`, `containing`, `starting with`, `greater than`… | **Modifier**: how a value or a description is matched. |
+| Structure word | `that`, `with`, `and`, `or` (section 3). | Shapes the nesting. |
+| Position | An ordinal: `1st`, `2nd`, `33rd`, `first`, `last`. | **Wraps** a whole description and picks from its match set. |
+
+## 3. Structure: nesting without parentheses (talked through, 10:40 to 10:48)
+
+- **`that`** opens a clause on the noun right before it, going one level down: in `the box that contains a bag that contains a stone`, the stone is in the bag.
+- **`with`** makes a tight phrase that stays with the noun before it: `a bag with a stone` is one unit.
+- **`and`** and **`or`** join things on the same level: `the box that contains a bag and contains a stone` (both in the box).
+- **Rules:** an element's own modifiers come before its nested ones (`the red box that contains a bag that contains a stone`), so the deepest nesting comes last; positions wrap the whole description, since they count what has been filtered. Plain filters combine with `and`, so their order never changes the meaning.
+- **Parentheses** are the rare fallback, for two deep branches on one element (a box holding a bag with a stone and a cup with coffee): `with` inside each branch usually suffices (`the box that contains a bag with a stone and a cup with coffee`).
+- `also` (a note): could be defined as "back to the main element", but it would mean more than in everyday English; optional, not core.
+- Everything else (`is`, `contains`, `equals`, `starting with`) is a comparison word, not structure.
+
+## 4. Values, numbers and ordinals (held, 11:00 to 11:04)
+
+- **Values are always quoted**, and a quoted value is a **string** by default ("it's plain text, because it's quoted").
+- **A value type after it changes how it is read:** `"3" number`, `"#d32f2f" color`, `"3" count`. A comparison word whose only sensible reading is numeric (`greater than`) reads the string as a number.
+- **No bare numbers.** An unquoted number appears only inside an ordinal.
+- **Ordinals** are digits joined to `st`, `nd`, `rd` or `th` (`1st`, `2nd`, `33rd`), or words (`first`, `last`). They are positions, not values: they pick from the match set.
+- **Count** is a value type like `color`: `"3" count`. The grammar is the same; only the definition differs, since a count is compared against the whole match set, not against each element.
+
+## Open, next
+
+- Call 11 of the batches 10 and 11 build (`the Textbox is "Ada"` compares what it shows) against the held `is` for states and types and `equals` for exact values (paused with the gap review).
+- Next word kinds to settle: states and the word `is`; comparison words and what they may hold; structure words in more cases; positions.
