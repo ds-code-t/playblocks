@@ -1,0 +1,296 @@
+# Welcome - Visual Studio Code
+n6 button "Minimize"
+n7 button "Maximize"
+n8 button "Close"
+w0n21 menuitem "File" ~dismiss w0n834
+w0n24 menuitem "Edit" ~dismiss w0n834
+w0n27 menuitem "Selection" ~dismiss w0n834
+w0n30 menuitem "View" ~dismiss w0n834
+w0n33 menuitem "Go" ~dismiss w0n834
+w0n36 menuitem "Run" ~dismiss w0n834
+w0n39 menuitem "More" ~dismiss w0n834
+w0n41 menuitem "Terminal" !hidden
+w0n44 menuitem "Help" !hidden
+w0n54 button "Go Back (Alt+LeftArrow)" [disabled] ~dismiss w0n834
+w0n56 button "Go Forward (Alt+RightArrow)" [disabled] ~dismiss w0n834
+w0n61 button "Search" !hidden
+w0n65 button "Open Quick Access" ~dismiss w0n834
+w0n68 button "Toggle Chat" ~dismiss w0n834 @name=ax-browser
+w0n69 button "Toggle Chat" ~dismiss w0n834
+w0n73 button "More Actions" [collapsed] ~dismiss w0n834
+w0n79 button "Sign In" ~dismiss w0n834
+w0n86 button "Open in Agents Window (Ctrl+Shift+A)" ~dismiss w0n834
+w0n92 button "Customize Layout..." ~dismiss w0n834
+w0n94 button "Toggle Primary Side Bar (Ctrl+B)" [unpressed] ~dismiss w0n834
+w0n96 button "Toggle Panel (Ctrl+J)" [unpressed] ~dismiss w0n834
+w0n98 button "Toggle Secondary Side Bar (Ctrl+Alt+B)" [pressed] ~dismiss w0n834
+w0n117 tab "Explorer (Ctrl+Shift+E)" ~dismiss w0n834 @name=ax-browser
+w0n122 tab "Search (Ctrl+Shift+F)" ~dismiss w0n834 @name=ax-browser
+w0n127 tab "Source Control (Ctrl+Shift+G)" ~dismiss w0n834 @name=ax-browser
+w0n132 tab "Run and Debug (Ctrl+Shift+D)" ~dismiss w0n834 @name=ax-browser
+w0n137 tab "Extensions (Ctrl+Shift+X)" ~dismiss w0n834 @name=ax-browser
+w0n145 button "Accounts" ~dismiss w0n834
+w0n150 button "Manage" ~dismiss w0n834
+w0n161 heading ~dismiss w0n834, expand w0n117
+w0n174 text "Drag a view here to display." ~dismiss w0n834, expand w0n117
+# Visual Studio Code
+w0n210 text "Open Chat" !hidden
+w0n213 text "Ctrl" !hidden
+w0n214 text "+" !hidden
+w0n215 text "Alt" !hidden
+w0n216 text "+" !hidden
+w0n217 text "I" !hidden
+w0n219 text "Show All Commands" !hidden
+w0n222 text "Ctrl" !hidden
+w0n223 text "+" !hidden
+w0n224 text "Shift" !hidden
+w0n225 text "+" !hidden
+w0n226 text "P" !hidden
+w0n228 text "Open Recent" !hidden
+w0n231 text "Ctrl" !hidden
+w0n232 text "+" !hidden
+w0n233 text "R" !hidden
+w0n235 text "Open File" !hidden
+w0n238 text "Ctrl" !hidden
+w0n239 text "+" !hidden
+w0n240 text "O" !hidden
+w0n242 text "Open Folder" !hidden
+w0n245 text "Ctrl" !hidden
+w0n246 text "+" !hidden
+w0n247 text "K" !hidden
+w0n249 text "Ctrl" !hidden
+w0n250 text "+" !hidden
+w0n251 text "O" !hidden
+w0n258 tab "Welcome, preview" [selected] ~dismiss w0n834
+w0n268 button "Close (Ctrl+F4)" ~dismiss w0n834
+w0n274 button "Add Tab" [collapsed] !hidden
+w0n284 button "Split Editor Right (Ctrl+\\) [Alt] Split Editor Down" ~dismiss w0n834
+w0n288 button "More Actions..." [collapsed] ~dismiss w0n834
+w0n310 heading "Visual Studio Code" ~dismiss w0n848
+w0n311 text "Editing evolved" ~dismiss w0n848
+w0n314 heading "Start" ~dismiss w0n848
+w0n318 button "New File..." ~dismiss w0n848
+w0n322 button "Open File..." ~dismiss w0n848
+w0n326 button "Open Folder..." ~dismiss w0n848
+w0n330 button "Clone Git Repository..." ~dismiss w0n848
+w0n334 button "Connect to..." ~dismiss w0n848
+w0n338 button "Generate New Workspace..." ~dismiss w0n848
+w0n349 heading "Recent" ~dismiss w0n848
+w0n353 button "Open folder kiwi-cli with path C:\\knode" ~dismiss w0n844
+w0n354 text "C:\\knode" ~dismiss w0n848
+w0n355 button "Remove kiwi-cli from Recently Opened" !hidden
+w0n357 button "Open folder testing with path C:\\knode" ~dismiss w0n844
+w0n358 text "C:\\knode" ~dismiss w0n848
+w0n359 button "Remove testing from Recently Opened" !hidden
+w0n361 button "Open folder knode with path C:\\" ~dismiss w0n844
+w0n362 text "C:\\" ~dismiss w0n868
+w0n363 button "Remove knode from Recently Opened" !hidden
+w0n365 button "Open folder kaspa-block-stream with path C:\\projects" ~dismiss w0n844
+w0n366 text "C:\\projects" ~dismiss w0n844
+w0n367 button "Remove kaspa-block-stream from Recently Opened" !hidden
+w0n369 button "Open folder kcode with path C:\\knode" ~dismiss w0n873
+w0n370 text "C:\\knode" ~dismiss w0n873
+w0n371 button "Remove kcode from Recently Opened" !hidden
+w0n373 button "More..." ~dismiss w0n873
+w0n383 heading "Walkthroughs" ~dismiss w0n848
+w0n386 button "Get started with VS Code Customize your editor, learn the basics, and start codi" ~dismiss w0n852
+w0n392 heading "Get started with VS Code" ~dismiss w0n853
+w0n394 button "Hide" !hidden
+w0n399 button "Learn the Fundamentals" ~dismiss w0n856
+w0n403 heading "Learn the Fundamentals" ~dismiss w0n856
+w0n405 button "Hide" !hidden
+w0n410 text "More..." !hidden
+w0n420 button "Try out the new Agents window" ~dismiss w0n834
+w0n424 checkbox "When checked, this page will be shown on startup." [checked] !hidden
+w0n425 text "Show welcome page on startup" !hidden
+w0n434 button "Go Back" [disabled] !hidden
+# Welcome - Visual Studio Code
+w0n462 heading !hidden
+w0n472 button "Maximize Panel" [unpressed] !hidden
+w0n474 button "Hide Panel (Ctrl+J)" !hidden
+w0n479 text "Drag a view here to display." !hidden
+w0n494 tab "Chat" [selected,expanded] ~dismiss w0n834
+w0n500 heading "Chat" !hidden
+w0n507 button "New Chat (Ctrl+N)" ~dismiss w0n834
+w0n511 button "New Chat" [collapsed] ~dismiss w0n834
+w0n513 button "Open Customizations" ~dismiss w0n834
+w0n517 button "Views and More Actions..." [collapsed] ~dismiss w0n834
+w0n525 button "Maximize Secondary Side Bar" [unpressed] ~dismiss w0n834
+w0n527 button "Hide Secondary Side Bar (Ctrl+Alt+B)" ~dismiss w0n834
+w0n532 text "Drag a view here to display." !hidden
+w0n541 button "Chat Section" [expanded] !hidden
+w0n544 heading "Chat" !hidden
+w0n551 button "New Chat (Ctrl+N)" !hidden
+w0n555 button "New Chat" [collapsed] !hidden
+w0n557 button "Open Customizations" !hidden
+w0n561 button "More Actions..." [collapsed] !hidden
+w0n566 text "Sessions" !hidden
+w0n572 button "Refresh Agent Sessions" !hidden
+w0n574 button "Find Agent Session" !hidden
+w0n578 button "Filter Agent Sessions" [collapsed] !hidden
+w0n580 button "Show Agent Sessions Sidebar" !hidden
+w0n582 button "New Session" !hidden
+w0n586 text "No matching sessions -" !hidden
+w0n587 button "Reset Filter" !hidden
+w0n609 button "Go Back (Ctrl+N)" !hidden
+w0n611 button "Pick Agent Session" !hidden
+w0n618 button "Show Agent Sessions Sidebar" !hidden
+w0n624 text "Build with Agent" ~dismiss w0n848
+w0n627 text "AI responses may be inaccurate" ~dismiss w0n848
+w0n630 text "to onboard AI onto your codebase." ~dismiss w0n848
+w0n631 link "Generate Agent Instructions" ~dismiss w0n848
+w0n647 button !hidden
+w0n662 button "Todos" [collapsed] !hidden
+w0n667 button "Clear all todos" !hidden
+w0n680 textbox "The editor is not accessible at this time. To enable screen reader optimized mod" ~dismiss w0n834
+w0n681 textbox [readonly] ~dismiss w0n834
+w0n723 button "Add Context... (Ctrl+/)" ~dismiss w0n834
+w0n727 button "Set Agent (Ctrl+.) - Open Agent Picker" [collapsed] ~dismiss w0n834
+w0n731 button "Models" [collapsed] ~dismiss w0n834
+w0n734 button [collapsed] ~dismiss w0n834, expand w0n731
+w0n736 button "Configure Tools..." ~dismiss w0n834
+w0n741 button "Send [Alt] Send to New Chat (Ctrl+Shift+Enter)" [disabled] ~dismiss w0n834
+w0n753 button "Context window usage" !hidden
+w0n769 button "Set Session Target - Local" [collapsed] ~dismiss w0n834
+w0n775 button "Permission picker, Default Approvals" [collapsed] ~dismiss w0n834
+w0n797 status "0 0" ~dismiss w0n834
+w0n800 button "remote" ~dismiss w0n834
+w0n804 button "No Problems" ~dismiss w0n834
+w0n810 button "Notifications" ~dismiss w0n834
+w0n814 button "Copilot status" ~dismiss w0n834
+w0n826 alert !hidden
+w0n827 alert !hidden
+w0n834 dialog "Welcome to Visual Studio Code"
+# Welcome to Visual Studio Code
+w0n836 button "Close"
+w0n843 text "1 of 3" !hidden
+w0n845 heading "Sign In" !hidden
+w0n846 text "Sync settings, unlock AI features, and connect to GitHub" !hidden
+w0n850 img "Visual Studio Code"
+w0n853 heading "Welcome to VS Code"
+w0n854 text "Sign in to use GitHub Copilot."
+w0n856 button "Continue with GitHub"
+w0n860 button "Continue with Google"
+w0n862 button "Continue with Apple"
+w0n864 button "Continue with GitHub Enterprise"
+w0n868 text "By signing in, you agree to GitHub's and . GitHub Copilot may show suggestions a"
+w0n869 link "Terms"
+w0n870 link "Privacy Statement"
+w0n871 link "public code"
+w0n872 link "settings"
+w0n876 button "Back" !hidden
+w0n877 button "Continue without Signing In"
+# Welcome - Visual Studio Code
+n20 menuitem "File"
+n21 menuitem "Edit"
+n22 menuitem "Selection"
+n23 menuitem "View"
+n24 menuitem "Go"
+n25 menuitem "Run"
+n26 menuitem "More"
+n28 button "Go Back (Alt+LeftArrow)" [disabled]
+n29 button "Go Forward (Alt+RightArrow)" [disabled]
+n31 button "Open Quick Access"
+n33 button "Toggle Chat"
+n34 button "Toggle Chat"
+n37 button "More Actions" [collapsed]
+n39 button "Sign In"
+n41 button "Open in Agents Window (Ctrl+Shift+A)"
+n43 button "Customize Layout..."
+n44 button "Toggle Primary Side Bar (Ctrl+B)"
+n46 button "Toggle Panel (Ctrl+J)"
+n48 button "Toggle Secondary Side Bar (Ctrl+Alt+B)" [checked]
+n54 tab "Explorer (Ctrl+Shift+E)"
+n56 tab "Search (Ctrl+Shift+F)"
+n58 tab "Source Control (Ctrl+Shift+G)"
+n60 tab "Run and Debug (Ctrl+Shift+D)"
+n62 tab "Extensions (Ctrl+Shift+X)"
+n65 button "Accounts" [collapsed]
+n68 button "Manage" [collapsed]
+n75 tab "Welcome, preview" [selected]
+n78 button "Close (Ctrl+F4)"
+n80 button "Split Editor Right (Ctrl+\\) [Alt] Split Editor Down"
+n83 button "More Actions..." [collapsed]
+n85 textbox "Overview of how to get up to speed with your editor."
+n86 text "Visual Studio Code"
+n87 text "Editing evolved"
+n88 text "Start"
+n89 listbox "Start" (label n88 0.89)
+n90 option "New File..."
+n91 button " New File..."
+n92 option "Open File..."
+n93 button " Open File..."
+n94 option "Open Folder..."
+n95 button " Open Folder..."
+n96 option "Clone Git Repository..."
+n97 button " Clone Git Repository..."
+n98 option "Connect to..."
+n99 button " Connect to..."
+n100 option "Generate New Workspace..."
+n101 button " Generate New Workspace..."
+n102 text "Recent"
+n103 listbox "Recent" (label n102 0.89)
+n104 option "kiwi-cliC:\\knode"
+n105 button "Open folder kiwi-cli with path C:\\knode"
+n108 option "testingC:\\knode"
+n109 button "Open folder testing with path C:\\knode"
+n112 option "knodeC:\\"
+n113 button "Open folder knode with path C:\\"
+n116 option "kaspa-block-streamC:\\projects"
+n117 button "Open folder kaspa-block-stream with path C:\\projects"
+n120 option "kcodeC:\\knode"
+n121 button "Open folder kcode with path C:\\knode"
+n124 button "More..."
+n125 text "Walkthroughs"
+n126 listbox "Walkthroughs" (label n125 0.89)
+n127 button " Get started with VS Code Customize your editor, learn the basics, and start co"
+n129 button " Learn the Fundamentals"
+n131 button " Try out the new Agents window"
+n132 checkbox "When checked, this page will be shown on startup." [checked]
+n134 text "Show welcome page on startup"
+n136 tab "Chat (Ctrl+Alt+I)" [selected,expanded]
+n140 button "New Chat (Ctrl+N)"
+n143 button "New Chat" [collapsed]
+n144 button "Open Customizations"
+n147 button "Views and More Actions..." [collapsed]
+n150 button "Maximize Secondary Side Bar"
+n152 button "Hide Secondary Side Bar (Ctrl+Alt+B)"
+n154 text ""
+n155 text "Build with Agent"
+n157 text "AI responses may be inaccurate"
+n159 link "Generate Agent Instructions" ="vscode-file://vscode-app/c:/Users/Admin/AppData/Local/Progra"
+n160 text "to onboard AI onto your codebase."
+n162 textbox "The editor is not accessible at this time. To enable screen reader optimized mod"
+n165 button "Add Context... (Ctrl+/)"
+n168 button "Set Agent (Ctrl+.) - Open Agent Picker" [collapsed]
+n171 button "Models" [collapsed]
+n172 button "Configure Tools..."
+n174 button "Send [Alt] Send to New Chat (Ctrl+Shift+Enter)" [disabled]
+n178 button "Set Session Target - Local" [collapsed]
+n183 button "Permission picker, Default Approvals" [collapsed]
+n186 status "remote No Problems Notifications Copilot status"
+n188 button "remote"
+n190 button "No Problems"
+n192 button "Notifications"
+n194 button "Copilot status"
+# Welcome to Visual Studio Code
+n200 button "Close"
+n201 text "1 of 3"
+n203 img "Visual Studio Code"
+n204 text "Welcome to VS Code"
+n205 text "Sign in to use GitHub Copilot."
+n206 button "Continue with GitHub"
+n207 button "Continue with Google"
+n208 button "Continue with Apple"
+n209 button "Continue with GitHub Enterprise"
+n210 text "By signing in, you agree to GitHub's"
+n211 link "Terms" ="https://aka.ms/github-copilot-terms-statement"
+n212 text "and"
+n213 link "Privacy Statement" ="https://aka.ms/github-copilot-privacy-statement"
+n214 text ". GitHub Copilot may show"
+n215 link "public code" ="https://aka.ms/github-copilot-match-public-code"
+n216 text "suggestions and use your data to improve the product."
+n218 text "You can change these"
+n219 link "settings" ="https://github.com/settings/copilot/features"
+n220 text "anytime."
+n221 button "Continue without Signing In"

@@ -1,0 +1,82 @@
+{"id":1,"t":0,"k":"test","msg":"ten clicks on a page of 20,000 rows","ms":32580}
+{"id":2,"t":435,"k":"step","p":1,"st":1,"msg":"go to \"http://127.0.0.1:61317/\"","ms":1095,"key":"tests/big-page.spec.ts:24:688b375b0836"}
+{"id":3,"t":1538,"k":"step","p":1,"st":2,"msg":"click the 100th \"Go\" Button","ms":2903,"key":"tests/big-page.spec.ts:26:51847f7581bc"}
+{"id":4,"t":4606,"k":"step","p":1,"st":3,"msg":"click the 200th \"Go\" Button","ms":2934,"key":"tests/big-page.spec.ts:26:1688bc05f379"}
+{"id":5,"t":7728,"k":"step","p":1,"st":4,"msg":"click the 300th \"Go\" Button","ms":2944,"key":"tests/big-page.spec.ts:26:9ecc1987e5d9"}
+{"id":6,"t":10829,"k":"step","p":1,"st":5,"msg":"click the 400th \"Go\" Button","ms":2933,"key":"tests/big-page.spec.ts:26:96af54c2c151"}
+{"id":7,"t":13947,"k":"step","p":1,"st":6,"msg":"click the 500th \"Go\" Button","ms":2978,"key":"tests/big-page.spec.ts:26:cc4f8f809519"}
+{"id":8,"t":17117,"k":"step","p":1,"st":7,"msg":"click the 600th \"Go\" Button","ms":2969,"key":"tests/big-page.spec.ts:26:fbe200427ba1"}
+{"id":9,"t":20256,"k":"step","p":1,"st":8,"msg":"click the 700th \"Go\" Button","ms":2964,"key":"tests/big-page.spec.ts:26:f4c873043342"}
+{"id":10,"t":23378,"k":"step","p":1,"st":9,"msg":"click the 800th \"Go\" Button","ms":2926,"key":"tests/big-page.spec.ts:26:65e2bf88891c"}
+{"id":11,"t":26460,"k":"step","p":1,"st":10,"msg":"click the 900th \"Go\" Button","ms":2927,"key":"tests/big-page.spec.ts:26:874e92a32757"}
+{"id":12,"t":29584,"k":"step","p":1,"st":11,"msg":"click the 1000th \"Go\" Button","ms":2933,"key":"tests/big-page.spec.ts:26:1dc08429b833"}
+{"id":13,"t":0,"k":"dom","src":"dom","p":1,"msg":"step","ref":["w1"],"tpl":"T1"}
+{"id":14,"t":0,"k":"net","src":"net","p":2,"st":1,"msg":"GET http://127.0.0.1:61317/","ref":["w2"],"tpl":"T2"}
+{"id":15,"t":0,"k":"net","src":"net","p":2,"st":1,"msg":"200","ref":["w3"],"tpl":"T3"}
+{"id":16,"t":0,"k":"dom","src":"dom","p":2,"st":1,"msg":"http://127.0.0.1:61317/","ref":["w4"],"tpl":"T4"}
+{"id":17,"t":0,"k":"net","src":"net","p":2,"st":1,"msg":"net","ref":["w5"],"tpl":"T5"}
+{"id":18,"t":0,"k":"dom","src":"dom","p":1,"msg":"step","ref":["w6"],"tpl":"T1"}
+{"id":19,"t":0,"k":"dom","src":"dom","p":3,"st":2,"msg":"input","ref":["w7"],"tpl":"T6","n":2,"last":20}
+{"id":21,"t":0,"k":"dom","src":"dom","p":3,"st":2,"msg":"dom","ref":["w9"],"tpl":"T7"}
+{"id":22,"t":0,"k":"dom","src":"dom","p":1,"msg":"step","ref":["w10"],"tpl":"T1"}
+{"id":23,"t":0,"k":"dom","src":"dom","p":4,"st":3,"msg":"input","ref":["w11"],"tpl":"T6","n":2,"last":24}
+{"id":25,"t":0,"k":"dom","src":"dom","p":4,"st":3,"msg":"dom","ref":["w13"],"tpl":"T7"}
+{"id":26,"t":0,"k":"dom","src":"dom","p":1,"msg":"step","ref":["w14"],"tpl":"T1"}
+{"id":27,"t":0,"k":"dom","src":"dom","p":5,"st":4,"msg":"input","ref":["w15"],"tpl":"T6","n":2,"last":28}
+{"id":29,"t":0,"k":"dom","src":"dom","p":5,"st":4,"msg":"dom","ref":["w17"],"tpl":"T7"}
+{"id":30,"t":0,"k":"dom","src":"dom","p":1,"msg":"step","ref":["w18"],"tpl":"T1"}
+{"id":31,"t":0,"k":"dom","src":"dom","p":6,"st":5,"msg":"input","ref":["w19"],"tpl":"T6","n":2,"last":32}
+{"id":33,"t":0,"k":"dom","src":"dom","p":6,"st":5,"msg":"dom","ref":["w21"],"tpl":"T7"}
+{"id":34,"t":0,"k":"dom","src":"dom","p":1,"msg":"step","ref":["w22"],"tpl":"T1"}
+{"id":35,"t":0,"k":"dom","src":"dom","p":7,"st":6,"msg":"input","ref":["w23"],"tpl":"T6","n":2,"last":36}
+{"id":37,"t":0,"k":"dom","src":"dom","p":7,"st":6,"msg":"dom","ref":["w25"],"tpl":"T7"}
+{"id":38,"t":0,"k":"dom","src":"dom","p":1,"msg":"step","ref":["w26"],"tpl":"T1"}
+{"id":39,"t":0,"k":"dom","src":"dom","p":8,"st":7,"msg":"input","ref":["w27"],"tpl":"T6","n":2,"last":40}
+{"id":41,"t":0,"k":"dom","src":"dom","p":8,"st":7,"msg":"dom","ref":["w29"],"tpl":"T7"}
+{"id":42,"t":0,"k":"dom","src":"dom","p":1,"msg":"step","ref":["w30"],"tpl":"T1"}
+{"id":43,"t":0,"k":"dom","src":"dom","p":9,"st":8,"msg":"input","ref":["w31"],"tpl":"T6","n":2,"last":44}
+{"id":45,"t":0,"k":"dom","src":"dom","p":9,"st":8,"msg":"dom","ref":["w33"],"tpl":"T7"}
+{"id":46,"t":0,"k":"dom","src":"dom","p":1,"msg":"step","ref":["w34"],"tpl":"T1"}
+{"id":47,"t":0,"k":"dom","src":"dom","p":10,"st":9,"msg":"input","ref":["w35"],"tpl":"T6","n":2,"last":48}
+{"id":49,"t":0,"k":"dom","src":"dom","p":10,"st":9,"msg":"dom","ref":["w37"],"tpl":"T7"}
+{"id":50,"t":0,"k":"dom","src":"dom","p":1,"msg":"step","ref":["w38"],"tpl":"T1"}
+{"id":51,"t":0,"k":"dom","src":"dom","p":11,"st":10,"msg":"input","ref":["w39"],"tpl":"T6","n":2,"last":52}
+{"id":53,"t":0,"k":"dom","src":"dom","p":11,"st":10,"msg":"dom","ref":["w41"],"tpl":"T7"}
+{"id":54,"t":0,"k":"dom","src":"dom","p":1,"msg":"step","ref":["w42"],"tpl":"T1"}
+{"id":55,"t":0,"k":"dom","src":"dom","p":12,"st":11,"msg":"input","ref":["w43"],"tpl":"T6","n":2,"last":56}
+{"id":57,"t":0,"k":"dom","src":"dom","p":12,"st":11,"msg":"dom","ref":["w45"],"tpl":"T7"}
+{"id":58,"t":0,"k":"dom","src":"dom","p":12,"st":11,"msg":"nav","ref":["w46"],"tpl":"T8"}
+{"id":59,"t":464,"p":2,"st":1,"k":"save","msg":"save user to step","d":{"value":{"key":"me","name":"I"}},"tpl":"T9"}
+{"id":60,"t":1523,"p":2,"st":1,"k":"shot","msg":"after: navigate to \"http://127.0.0.1:61317/\"","ref":["img:cec4235117cd"],"tpl":"T10","d":{"chg":1}}
+{"id":61,"t":1528,"p":2,"st":1,"k":"phrase","msg":"navigate to \"http://127.0.0.1:61317/\"","ms":1063,"tpl":"T11"}
+{"id":62,"t":1547,"p":3,"st":2,"k":"save","msg":"save user to step","d":{"value":{"key":"me","name":"I"}},"tpl":"T9"}
+{"id":63,"t":3649,"p":3,"st":2,"k":"log","msg":"finding an element on this page took 758 ms: each element found is held for the rest of its step","tpl":"T12"}
+{"id":64,"t":4432,"p":3,"st":2,"k":"shot","msg":"after: click the 100th \"Go\" Button","ref":["img:d1f411478069"],"tpl":"T13","d":{"chg":0.006,"boxes":[[20,0,40,20],[20,100,40,20],[20,200,40,20],[20,300,40,20]]}}
+{"id":65,"t":4437,"p":3,"st":2,"k":"phrase","msg":"click the 100th \"Go\" Button","ms":2890,"tpl":"T14"}
+{"id":66,"t":4616,"p":4,"st":3,"k":"save","msg":"save user to step","d":{"value":{"key":"me","name":"I"}},"tpl":"T9"}
+{"id":67,"t":7531,"p":4,"st":3,"k":"shot","msg":"after: click the 200th \"Go\" Button","ref":["img:d1f411478069"],"tpl":"T13","d":{"chg":0,"same":true}}
+{"id":68,"t":7537,"p":4,"st":3,"k":"phrase","msg":"click the 200th \"Go\" Button","ms":2921,"tpl":"T14"}
+{"id":69,"t":7737,"p":5,"st":4,"k":"save","msg":"save user to step","d":{"value":{"key":"me","name":"I"}},"tpl":"T9"}
+{"id":70,"t":10665,"p":5,"st":4,"k":"shot","msg":"after: click the 300th \"Go\" Button","ref":["img:d1f411478069"],"tpl":"T13","d":{"chg":0,"same":true}}
+{"id":71,"t":10668,"p":5,"st":4,"k":"phrase","msg":"click the 300th \"Go\" Button","ms":2930,"tpl":"T14"}
+{"id":72,"t":10838,"p":6,"st":5,"k":"save","msg":"save user to step","d":{"value":{"key":"me","name":"I"}},"tpl":"T9"}
+{"id":73,"t":13755,"p":6,"st":5,"k":"shot","msg":"after: click the 400th \"Go\" Button","ref":["img:d1f411478069"],"tpl":"T13","d":{"chg":0,"same":true}}
+{"id":74,"t":13758,"p":6,"st":5,"k":"phrase","msg":"click the 400th \"Go\" Button","ms":2920,"tpl":"T14"}
+{"id":75,"t":13957,"p":7,"st":6,"k":"save","msg":"save user to step","d":{"value":{"key":"me","name":"I"}},"tpl":"T9"}
+{"id":76,"t":16914,"p":7,"st":6,"k":"shot","msg":"after: click the 500th \"Go\" Button","ref":["img:d1f411478069"],"tpl":"T13","d":{"chg":0,"same":true}}
+{"id":77,"t":16921,"p":7,"st":6,"k":"phrase","msg":"click the 500th \"Go\" Button","ms":2963,"tpl":"T14"}
+{"id":78,"t":17126,"p":8,"st":7,"k":"save","msg":"save user to step","d":{"value":{"key":"me","name":"I"}},"tpl":"T9"}
+{"id":79,"t":20076,"p":8,"st":7,"k":"shot","msg":"after: click the 600th \"Go\" Button","ref":["img:d1f411478069"],"tpl":"T13","d":{"chg":0,"same":true}}
+{"id":80,"t":20081,"p":8,"st":7,"k":"phrase","msg":"click the 600th \"Go\" Button","ms":2955,"tpl":"T14"}
+{"id":81,"t":20265,"p":9,"st":8,"k":"save","msg":"save user to step","d":{"value":{"key":"me","name":"I"}},"tpl":"T9"}
+{"id":82,"t":23214,"p":9,"st":8,"k":"shot","msg":"after: click the 700th \"Go\" Button","ref":["img:d1f411478069"],"tpl":"T13","d":{"chg":0,"same":true}}
+{"id":83,"t":23217,"p":9,"st":8,"k":"phrase","msg":"click the 700th \"Go\" Button","ms":2952,"tpl":"T14"}
+{"id":84,"t":23387,"p":10,"st":9,"k":"save","msg":"save user to step","d":{"value":{"key":"me","name":"I"}},"tpl":"T9"}
+{"id":85,"t":26297,"p":10,"st":9,"k":"shot","msg":"after: click the 800th \"Go\" Button","ref":["img:d1f411478069"],"tpl":"T13","d":{"chg":0,"same":true}}
+{"id":86,"t":26300,"p":10,"st":9,"k":"phrase","msg":"click the 800th \"Go\" Button","ms":2913,"tpl":"T14"}
+{"id":87,"t":26469,"p":11,"st":10,"k":"save","msg":"save user to step","d":{"value":{"key":"me","name":"I"}},"tpl":"T9"}
+{"id":88,"t":29380,"p":11,"st":10,"k":"shot","msg":"after: click the 900th \"Go\" Button","ref":["img:d1f411478069"],"tpl":"T13","d":{"chg":0,"same":true}}
+{"id":89,"t":29383,"p":11,"st":10,"k":"phrase","msg":"click the 900th \"Go\" Button","ms":2914,"tpl":"T14"}
+{"id":90,"t":29592,"p":12,"st":11,"k":"save","msg":"save user to step","d":{"value":{"key":"me","name":"I"}},"tpl":"T9"}
+{"id":91,"t":32511,"p":12,"st":11,"k":"shot","msg":"after: click the 1000th \"Go\" Button","ref":["img:d1f411478069"],"tpl":"T13","d":{"chg":0,"same":true}}
+{"id":92,"t":32514,"p":12,"st":11,"k":"phrase","msg":"click the 1000th \"Go\" Button","ms":2921,"tpl":"T14"}

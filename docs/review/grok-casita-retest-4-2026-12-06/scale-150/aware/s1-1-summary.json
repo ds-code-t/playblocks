@@ -1,0 +1,32 @@
+{
+  "viewport": {
+    "width": 1803,
+    "height": 1008
+  },
+  "meta": {
+    "title": "Untitled - Notepad",
+    "app": "notepad.exe",
+    "capturedAt": "2026-12-07T01:07:52.362Z",
+    "dpi": 144,
+    "dpiAware": "per-monitor"
+  },
+  "frame": {
+    "scroll": {
+      "x": 0,
+      "y": 0
+    },
+    "origin": {
+      "x": -1806,
+      "y": 3
+    },
+    "scale": 1,
+    "screen": {
+      "x": -1920,
+      "y": 3,
+      "w": 1920,
+      "h": 1008
+    },
+    "treeAt": 1796605672209
+  },
+  "hasScreenshot": false
+}

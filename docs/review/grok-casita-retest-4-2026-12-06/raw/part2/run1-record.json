@@ -1,0 +1,287 @@
+{
+ "v": 1,
+ "id": "20261206-165332-afe0/click-nothing-here-in-notepad-1-a3547e6e-r0",
+ "launch": "20261206-165332-afe0",
+ "test": {
+  "id": "a3547e6e2e0cc8d67be3-9bd6b7b5e2bb7a8384d7",
+  "title": "click Nothing here in Notepad (1)",
+  "titlePath": [
+   "notepad-five.spec.ts",
+   "click Nothing here in Notepad (1)"
+  ],
+  "file": "tests/notepad-five.spec.ts",
+  "line": 6,
+  "project": ""
+ },
+ "retry": 0,
+ "status": "failed",
+ "expected": "passed",
+ "ok": false,
+ "startedAt": "2026-12-06T23:53:33.302Z",
+ "ms": 4007,
+ "steps": [
+  {
+   "id": "tests/notepad-five.spec.ts:7:f1a17d234dec",
+   "file": "tests/notepad-five.spec.ts",
+   "line": 7,
+   "hash": "f1a17d234dec",
+   "path": "open the \"Notepad\" App",
+   "title": "open the \"Notepad\" App",
+   "cat": "test.step",
+   "start": 1796601213559,
+   "ms": 2722,
+   "ok": true
+  },
+  {
+   "id": "tests/notepad-five.spec.ts:9:9ec390d773ef",
+   "file": "tests/notepad-five.spec.ts",
+   "line": 9,
+   "hash": "9ec390d773ef",
+   "path": "click the \"Nothing here\" Button",
+   "title": "click the \"Nothing here\" Button",
+   "cat": "test.step",
+   "start": 1796601216287,
+   "ms": 1069,
+   "ok": false,
+   "err": "PbError: nothing matches the \"Nothing here\" Button"
+  },
+  {
+   "id": "tests/notepad-five.spec.ts:11:98adefa54e12",
+   "file": "tests/notepad-five.spec.ts",
+   "line": 11,
+   "hash": "98adefa54e12",
+   "path": "close the App",
+   "title": "close the App",
+   "cat": "test.step",
+   "start": 1796601217368,
+   "ms": 66,
+   "ok": true
+  }
+ ],
+ "errors": [
+  {
+   "msg": "PbError: nothing matches the \"Nothing here\" Button",
+   "scope": "universal"
+  }
+ ],
+ "entities": [],
+ "logs": [],
+ "events": [
+  {
+   "type": "network",
+   "proxy": "system (Windows: direct (no proxy set in Internet Options or WinHTTP))",
+   "certificates": "system (the machine's trusted certificates)",
+   "at": 1796601213525,
+   "step": ""
+  },
+  {
+   "type": "plan",
+   "sentence": "open the \"Notepad\" App",
+   "plan": [
+    {
+     "verb": "open",
+     "kind": "app",
+     "value": "Notepad"
+    }
+   ],
+   "actor": "me",
+   "at": 1796601213567,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796601213572,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "resolve",
+   "ref": "data:apps",
+   "layers": [],
+   "value": null,
+   "at": 1796601213594,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "graft",
+   "app": "notepad.exe",
+   "port": 57738,
+   "args": false,
+   "at": 1796601213803,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "appOpened",
+   "app": "notepad.exe",
+   "found": "a new window of notepad",
+   "ms": 605,
+   "at": 1796601215116,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "phrase",
+   "phrase": "open the \"Notepad\" App",
+   "status": "passed",
+   "ms": 2706,
+   "at": 1796601216278,
+   "step": "open the \"Notepad\" App"
+  },
+  {
+   "type": "plan",
+   "sentence": "click the \"Nothing here\" Button",
+   "plan": [
+    {
+     "verb": "click",
+     "target": {
+      "exact": true,
+      "states": [],
+      "context": [],
+      "text": "Nothing here",
+      "category": "Button"
+     }
+    }
+   ],
+   "actor": "me",
+   "at": 1796601216290,
+   "step": "click the \"Nothing here\" Button"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796601216293,
+   "step": "click the \"Nothing here\" Button"
+  },
+  {
+   "type": "phrase",
+   "phrase": "click the \"Nothing here\" Button",
+   "status": "failed",
+   "ms": 1056,
+   "at": 1796601217349,
+   "step": "click the \"Nothing here\" Button"
+  },
+  {
+   "type": "plan",
+   "sentence": "close the App",
+   "plan": [
+    {
+     "verb": "close",
+     "kind": "app"
+    }
+   ],
+   "actor": "me",
+   "at": 1796601217373,
+   "step": "close the App"
+  },
+  {
+   "type": "save",
+   "key": "user",
+   "to": "step",
+   "value": {
+    "key": "me",
+    "name": "I"
+   },
+   "at": 1796601217377,
+   "step": "close the App"
+  },
+  {
+   "type": "lock",
+   "key": "desktop:DESKTOP-TUUEDJG",
+   "status": "held",
+   "waitedMs": 2,
+   "at": 1796601217385,
+   "step": "close the App"
+  },
+  {
+   "type": "phrase",
+   "phrase": "close the App",
+   "status": "passed",
+   "ms": 53,
+   "at": 1796601217431,
+   "step": "close the App"
+  },
+  {
+   "type": "lock",
+   "key": "desktop:DESKTOP-TUUEDJG",
+   "status": "released",
+   "at": 1796601217450,
+   "step": ""
+  }
+ ],
+ "attachments": [
+  {
+   "name": "app: Notepad (outline)",
+   "file": "attachments/0-app-notepad-outline.txt",
+   "type": "text/plain"
+  },
+  {
+   "name": "app: Notepad",
+   "file": "attachments/1-app-notepad.bin",
+   "type": "image/png"
+  },
+  {
+   "name": "diagnosis: viewer (Notepad)",
+   "file": "attachments/2-diagnosis-viewer-Notepad--01e6051f7e703d2df458df6090b8aad6f58a9cc9.html",
+   "type": "text/html"
+  },
+  {
+   "name": "needs investigation",
+   "file": "attachments/3-needs-investigation-5d2e7911ee7357fa4611c0ddb4b1373894a955c7.json",
+   "type": "application/json"
+  },
+  {
+   "name": "diagnosis.md",
+   "file": "attachments/4-diagnosis-md-9683a263aaeca976d4b307f80041073ee9898c3c.md",
+   "type": "text/markdown"
+  },
+  {
+   "name": "error-context",
+   "file": "attachments/5-error-context.md",
+   "type": "text/markdown"
+  }
+ ],
+ "trace": "../../../test-results/notepad-five-click-Nothing-here-in-Notepad-1-/trace.zip",
+ "tags": [],
+ "launchName": "proj2",
+ "machine": {
+  "name": "DESKTOP-TUUEDJG",
+  "remote": false
+ },
+ "summary": {
+  "status": "failed",
+  "line": "FAIL at step 2/3 (e16): click the \"Nothing here\" Button: PbError: nothing matches the \"Nothing here\" Button",
+  "notChecked": [
+   "on-screen text in pictures (no OCR engine in plain runs)"
+  ],
+  "more": [
+   "log.get ra354/e16 around=3"
+  ]
+ },
+ "files": {
+  "log": {
+   "entries": 16,
+   "offsets": [
+    [
+     1,
+     0
+    ]
+   ]
+  },
+  "signals": {
+   "count": 0,
+   "notChecked": [
+    "on-screen text in pictures (no OCR engine in plain runs)"
+   ]
+  },
+  "analysis": "analysis.json"
+ }
+}

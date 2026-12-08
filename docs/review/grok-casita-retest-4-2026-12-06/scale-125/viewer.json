@@ -1,0 +1,19 @@
+{
+  "pid": 47172,
+  "exit": 0,
+  "startLocal": "2026-12-06 17:34:41.124",
+  "endLocal": "2026-12-06 17:34:41.755",
+  "startUtc": "2026-12-07T00:34:41.124Z",
+  "endUtc": "2026-12-07T00:34:41.755Z",
+  "wallMs": 631,
+  "cwd": "C:\\pb\\gcc\\scratch\\desk",
+  "args": [
+    "C:\\pb\\gcc\\r4\\repo\\dist\\cli\\bin.js",
+    "snapshot",
+    "viewer",
+    "C:\\pb\\gcc\\scratch\\desk\\.playblocks\\snapshots\\s1-1.json",
+    "--out",
+    "C:\\pb\\gcc\\r4\\repo\\docs\\review\\grok-casita-retest-4-2026-12-06\\scale-125\\viewer.html"
+  ],
+  "dpiAwareEnv": null
+}

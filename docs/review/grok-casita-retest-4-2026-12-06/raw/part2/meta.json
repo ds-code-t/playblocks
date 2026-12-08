@@ -1,0 +1,1 @@
+{"pid":29800,"exit":1,"start":"2026-12-06T23:53:31.061Z","end":"2026-12-06T23:53:54.148Z","ms":23087,"cwd":"C:\\pb\\gcc\\scratch\\proj2","args":["C:\\pb\\gcc\\r4\\repo\\dist\\cli\\bin.js","test","tests/notepad-five.spec.ts"]}

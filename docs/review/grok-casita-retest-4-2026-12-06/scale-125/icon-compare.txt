@@ -1,0 +1,2 @@
+﻿file=C:\pb\gcc\r4\repo\docs\review\grok-casita-retest-4-2026-12-06\raw\part6\window.png blue=162 bbox=24,18,12x14 box=8,8,22x22 inside=69 pastL=-16 pastT=-10 pastR=6 pastB=2
+file=C:\pb\gcc\r4\repo\docs\review\grok-casita-retest-4-2026-12-06\scale-125\window.png blue=245 bbox=30,22,15x17 box=9,9,28x28 inside=102 pastL=-21 pastT=-13 pastR=8 pastB=2

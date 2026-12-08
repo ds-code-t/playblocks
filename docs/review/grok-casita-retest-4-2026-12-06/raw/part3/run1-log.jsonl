@@ -1,0 +1,15 @@
+{"id":1,"t":0,"k":"test","msg":"open Notepad then hover File (1)","ms":2199}
+{"id":2,"t":272,"k":"step","p":1,"st":1,"msg":"open the \"Notepad\" App","ms":1917,"key":"tests/hover-file-20.spec.ts:6:f1a17d234dec"}
+{"id":3,"t":2195,"k":"step","p":1,"st":2,"msg":"hover over the \"File\" Menu item","ms":92,"key":"tests/hover-file-20.spec.ts:8:f6539c4b86ff"}
+{"id":4,"t":2291,"k":"step","p":1,"st":3,"msg":"close the App","ms":52,"key":"tests/hover-file-20.spec.ts:10:98adefa54e12"}
+{"id":5,"t":285,"p":2,"st":1,"k":"save","msg":"save user to step","d":{"value":{"key":"me","name":"I"}},"tpl":"T1"}
+{"id":6,"t":299,"p":2,"st":1,"k":"note","msg":"resolve","d":{"type":"resolve"},"tpl":"T2"}
+{"id":7,"t":492,"p":2,"st":1,"k":"note","msg":"graft","d":{"type":"graft"},"tpl":"T3"}
+{"id":8,"t":1472,"p":2,"st":1,"k":"note","msg":"appOpened","d":{"type":"appOpened"},"tpl":"T4"}
+{"id":9,"t":2185,"p":2,"st":1,"k":"phrase","msg":"open the \"Notepad\" App","ms":1900,"tpl":"T5"}
+{"id":10,"t":2202,"p":3,"st":2,"k":"save","msg":"save user to step","d":{"value":{"key":"me","name":"I"}},"tpl":"T1"}
+{"id":11,"t":2266,"p":3,"st":2,"k":"note","msg":"lock","d":{"type":"lock"},"tpl":"T6"}
+{"id":12,"t":2284,"p":3,"st":2,"k":"phrase","msg":"hover over the \"File\" Menu item","ms":82,"tpl":"T7"}
+{"id":13,"t":2298,"p":4,"st":3,"k":"save","msg":"save user to step","d":{"value":{"key":"me","name":"I"}},"tpl":"T1"}
+{"id":14,"t":2340,"p":4,"st":3,"k":"phrase","msg":"close the App","ms":42,"tpl":"T8"}
+{"id":15,"t":2349,"p":1,"k":"note","msg":"lock","d":{"type":"lock"},"tpl":"T6"}
