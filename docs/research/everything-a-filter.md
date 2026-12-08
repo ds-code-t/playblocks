@@ -66,3 +66,14 @@ When a pill needs a definition (what `content` reads, what `with` means, what `v
 ## 9. Dan's refinement (2026-12-07 23:05): things and coupling words
 
 Held, not locked. Everything is a **thing**: element types, values and states (values are things too). Filtering is **nesting**, never siblings: a thing dropped onto another thing filters it, and a **coupling word** appears at that join. `is`, `containing`, `starting with`, `with`, `whose`, `in`, `near` and the rest are all coupling words: one kind, offered according to what was nested. A value is offered comparisons, a state `that is` or `that is not`, and a thing the relationships (`that is` included). So `the Cell that is a Textbox` is the deliberate way to need both types: a join, not two types side by side. Several nested parts of one thing all apply (and). A position belongs to the thing it picks from. In the sandbox there are no holes while dragging: the thing under the finger lights up, the drop nests there, before or after the part under the finger, and the coupling word appears.
+
+## 10. One pill, two sides, positions that wrap (Dan, 2026-12-07 23:43 to 23:44)
+
+Held, not locked.
+
+- **One kind of pill.** Its head can be an element type, a value (`"…"` plus its value type) or a state, and switching the head changes the pill in place.
+- **Each thing has a + on both sides.**
+  - **Left** adds what reads before it: a value is its name (`"Save" Button`), a state an adjective (`checked Checkbox`).
+  - **Right** adds what reads after it, each part with its coupling word.
+  - Left and right parts are the same filters; only the wording differs (`checked Checkbox` = `Checkbox that is checked`).
+- **A position wraps the thing it picks from:** `2nd( the Cell … )`, as in the formula `pick_2(S)`. So scope is explicit by nesting: `3rd( the Row whose 2nd( the Cell that is red ) )` is the 3rd of the Rows whose own 2nd Cell is red.
