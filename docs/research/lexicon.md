@@ -85,7 +85,8 @@ Each word has one fixed **kind**, and takes a **role** from where it sits (held,
 - **The short form joins values with `or`:** `A equals B or C or D`. `it` is for when the comparisons differ: `A starts with B or it ends with C`.
 - **`them` means all of several subjects;** `it` after two subjects joined by `and` (`ensure the "Name" Textbox and the "Email" Textbox are visible, then clear it`) is refused, with a hint to name the one meant or to say `them`.
 - Why it helps: `it` is the exact element just found or acted on, so a re-sorted table cannot swap it for another (`click the 2nd Row, then ensure it is selected`).
-- Proposed, not held: how far back `it` may reach (the same step or the step before).
+- **Reach (held, Dan, 11:50 to 11:52):** `it` reaches back through its own step and up to its parent step, at most one level (a `for every Button:` header with `click it` in a nested step), so it never loses track.
+- **The verb decides what fits (held, 11:52):** the nearest subject is taken only if it fits the verb; otherwise the other side of that comparison. `if the Link contains "Help", click it` clicks the Link, since a value cannot be clicked. If neither side fits, or both do equally, the step is refused with a hint.
 - Later, in the Workbench (Dan, 11:49): connecting a block where `it` would be ambiguous switches it to `them`, and hovering `it` or `them` shows what it stands for.
 - Still to talk over as possible elements (11:43): template references (`{{customer.id}}`), lists of values used as one unit (`any of "Tea", "Coffee"`), data entities (a Data Row, List or Map, elements that are not on the screen).
 
