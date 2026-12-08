@@ -97,7 +97,29 @@ Each word has one fixed **kind**, and takes a **role** from where it sits (held,
 - **The verb decides what fits (held, 11:52):** the nearest subject is taken only if it fits the verb; otherwise the other side of that comparison. `if the Link contains "Help", click it` clicks the Link, since a value cannot be clicked. If neither side fits, or both do equally, the step is refused with a hint.
 - **Search order and chaining (held, Dan, 11:53 to 11:54; made exact 12:17):** `it` is the **subject** of the clause nearest to its left, by default; only when the subject does not fit the verb is it the other side of that clause. So `ensure A equals B, then enter it` enters A, and `if the Button contains the Link, then click it` clicks the Button (to click the Link, name it). It looks up to the parent step only when no clause to its left in its own step gives something that fits. In two steps (held, Dan, 12:18 to 12:20): closeness picks the clause (searching left, the first clause with anything that fits the verb); inside that clause, the subject wins over the other side. A clause further back is never looked at when a nearer one has something that fits. When what it finds there is itself an `it`, it means whatever that one meant, so the chain carries down one hop at a time: `if the Link contains "A":` › `if it contains "B":` › `click it`, and every `it` is the Link.
 - Later, in the Workbench (Dan, 11:49): connecting a block where `it` would be ambiguous switches it to `them`, and hovering `it` or `them` shows what it stands for.
-- Still to talk over as a possible element (11:43): template references (`{{customer.id}}`).
+### Template references (held, Dan, 12:40 to 13:37)
+
+- **Three forms:**
+  - **Bare `{{x}}`:** a wildcard, spliced in as text; the step is read only after filling, so it can stand for anything, even two words (`is not`) or a verb. Filled with nothing, it vanishes (an optional `not` drops out).
+  - **Quoted `'{{x}}'`:** a value slot (quotes make a string, in any quote style). Filled with nothing, it is the empty string, a real value: `the Textbox equals '{{x}}'` checks for an empty box, and the run log says x resolved to empty.
+  - **Declared `'Category: {{x}}'`:** a slot of a named category (`Value`, `Element Type`, `Coupling`, a value type such as `number`, any category below), checked against what fills it. Filled with nothing, it stays a visible placeholder, so PlayBlocks knows what belonged there. In the blocks it shows as that category's placeholder pill, with the + menus and modifiers that category defines.
+- **A variable that does not exist at all is unresolved**, apart from empty: the warning and flag of batch 14 (G158). Marking the place is what tells "empty on purpose" from "missing".
+- **The run log shows the sentence before and after filling**, with the order things were resolved in, nested templates included.
+
+### Categories are abstract parent types (held, 13:10 to 13:20)
+
+- The categories that name slots are ordinary types high in the nesting: Element at the top, with DOM Element, Data Element and Desktop Element under it, and the real types under those. `'Data Element: {{x}}'` accepts anything that builds on Data Element, and its pill offers what that parent defines. What all variants share is simply their parent's definition: nothing is scanned. Profiles add or override categories like anything else.
+- **The base-class rule:** a variant can add to its parent and change how something works, but never remove anything the parent offers (a Searchable-Dropdown still supports select, since anything accepting a Dropdown counts on it). Platform conditionals live inside the parent's definition of each part and are inherited whole; a variant may override one branch (only on Mac) and inherit the rest, and an override must cover every platform the parent covered, itself or by inheriting.
+
+### Truthiness (held, 13:25 to 13:37)
+
+A default definition shipped with PlayBlocks, simple enough to read and copy, overridable like everything (beside assertions like `has value`, all definable):
+1. Trim leading and trailing white space, then peel off matching pairs at both ends, any number of them (quotes, backticks, parentheses, square brackets, braces: `"(('false'))"`), only true pairs (`(no` keeps its bracket); lowercase.
+2. Empty: false.
+3. Exactly one of the false words (`false`, `no`, `null`, `undefined`, `none`, `off`, `nan`): false.
+4. A number: false when it equals zero (`0.00`, `-0`).
+5. Anything else: true (`no no`, `Nono`, `No thanks`, `100`).
+An unresolved template is false, not an error (with batch 14's warning and flag).
 
 ### Lists of values (held, Dan, 12:21 to 12:29)
 
@@ -105,7 +127,7 @@ Each word has one fixed **kind**, and takes a **role** from where it sits (held,
 - **Values side by side make a list,** separated by spaces, no commas (commas keep their clause job): since every text value is quoted, quoted values next to each other can only be a list, and the list ends at the first word that is not a value.
 - **The last joining word decides:** `or` means any of them (`A equals "B" "C" or "D"`), `and` means all of them (`A contains "x" "y" and "z"`). `any of` and `all of` in front are the explicit form.
 - **`equals` with `and`** can only be true when the values are template references filled in at run time; otherwise the save check flags it as a likely mistake.
-- Proposed, not held: a value on its own is never a condition (no bare truthiness: `C is true`, `C exists`), so `or "C"` can only be another value; and a sentence's structure is settled before any template is filled in, so a placeholder can change a value but never the logic (Dan's concern, 12:24).
+- Proposed, not held: a value on its own is never a condition (`C is true`, `C exists`), so `or "C"` can only be another value. (The other proposal, templates never changing the logic, is replaced by the three template forms: only a bare template is a wildcard.)
 
 
 ### Elements that are not on a screen (held, Dan, 11:55 to 11:59)
@@ -156,6 +178,7 @@ Every decision from this talk and the morning before it that changes existing be
 | 14 | `it` and `them` as references (nearest fitting subject to the left, one step up at most, chaining) | The parser; the Workbench's hover and automatic `them` |
 | 15 | The built-in profile tree (global, then browser with per-browser sub-profiles and desktop with Windows and Mac), switched on by where a step runs; data types in the global profile; each type lists the actions it supports | Batch 11's single PlayBlocks default profile becomes a tree; the built-in profiles' places in the precedence |
 | 16 | The whole defines the relation; data elements (Data Table, Data Row, Data Cell) with `of`; `value` beside `content` | Where relation words live in type definitions (on the whole); the data types and their coercion to text |
+| 17 | Template forms (bare wildcard, quoted value, declared category slot); the run log before and after filling; categories as abstract parent types; the base-class rule; the default truthiness | The template parser and its errors (batch 9's rules, G128, G157, G158); variant checks on save; the Workbench's placeholder pills |
 
 ## Open, next
 
