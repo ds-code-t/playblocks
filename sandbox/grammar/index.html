@@ -136,20 +136,20 @@ const tip=(k,w)=>(W[k].find(x=>x[0]===w)||[,''])[1];
 const C={chain:'#4a5a78',type:'#3d63dd',test:'#0f9d76',state:'#7a5af0',pos:'#e08a00',logic:'#6b7785',act:'#d9443a'};
 const HEX=1;
 let dragging=null;
-const ADD=[['+','+'],['add a type','type'],['add a value test','test'],['add a state','state'],['add a position','pos'],['add a part (with …)','chain'],['add an or','or']];
-let uid=1000;const fid=()=>'F_'+(uid++);
+const ADD=[['+','+'],['add a type','type'],['add a value test','test'],['add a state','state'],['add a position','pos'],['add a part: with …','with'],['add a part: whose …','whose'],['add: in …','in'],['add: near …','near'],['add an or','or']];
+let uid=1000;const fid=()=>'F_'+(uid++)+'_'+Math.random().toString(36).slice(2,6);
+function addJoin(b,inp,rel){if(b.getField('R'+inp.name))return;inp.appendField(new Blockly.FieldDropdown(()=>opts('rel')),'R'+inp.name);if(rel)b.setFieldValue(rel,'R'+inp.name)}
 const fins=b=>b.inputList.filter(i=>i.name.startsWith('F_'));
 
 /* ---------- the chain: a row of filter pills; nested in another chain, it shows the relationship at its join ---------- */
 Blockly.Blocks['pb_chain']={
  init(){
   this.setOutput(true,'Filter');this.setOutputShape(HEX);this.setColour(C.chain);this.setInputsInline(true);
-  this.appendDummyInput('J').appendField(new Blockly.FieldDropdown(()=>opts('rel')),'REL');
   this.appendDummyInput('PLUS').appendField(new Blockly.FieldDropdown(()=>ADD,v=>{if(v!=='+')setTimeout(()=>addTo(this,v));return '+'}),'ADD');
-  this.setTooltip('A chain: each pill narrows the set. Nested in another chain, the word at its join says how it relates (with, whose, in, near…). Tap + to add a pill.');
+  this.setTooltip('A chain: each pill narrows the set. A chain placed inside it is joined by a word (with, whose, in, near…) that belongs to this chain. Tap + to add a pill.');
  },
- saveExtraState(){return {n:fins(this).length}},
- loadExtraState(s){for(let i=0;i<(s.n||0);i++){this.appendValueInput('F_'+i).setCheck('Filter');this.moveInputBefore('F_'+i,'PLUS')}},
+ saveExtraState(){const names=fins(this).map(i=>i.name),rels={};for(const i of fins(this)){const f=this.getField('R'+i.name);if(f)rels[i.name]=f.getValue()}return {names,rels}},
+ loadExtraState(s){const names=s.names||Array.from({length:s.n||0},(_,i)=>'F_'+i);for(const n of names){const i=this.appendValueInput(n).setCheck('Filter');this.moveInputBefore(n,'PLUS');if(s.rels&&s.rels[n])addJoin(this,i,s.rels[n])}},
  customContextMenu(o){for(const [label,v] of ADD.slice(1))o.push({text:label,enabled:true,callback:()=>addTo(this,v)})}
 };
 Blockly.defineBlocksWithJsonArray([
@@ -168,20 +168,22 @@ for(const t of ['pb_chain','pb_type','pb_test','pb_state','pb_pos','pb_or','pb_n
 for(const [k,f,w] of [['pb_type','T','type'],['pb_test','VT','vtype'],['pb_state','S','state']]){const B=Blockly.Blocks[k],init=B.init;B.init=function(){init.call(this);this.setTooltip(()=>{const v=this.getFieldValue(f);return v+': '+tip(w,v)})}}
 
 function mk(type,fields){const b=ws.newBlock(type);for(const k in fields||{})b.setFieldValue(fields[k],k);b.initSvg();b.render();return b}
-function chainOf(pills,rel){const c=mk('pb_chain',rel?{REL:rel}:{});for(const p of pills){const i=c.appendValueInput(fid()).setCheck('Filter');c.moveInputBefore(i.name,'PLUS');i.connection.connect(p.outputConnection)}return c}
+function chainOf(pills){const c=mk('pb_chain');for(const p of pills){const i=c.appendValueInput(fid()).setCheck('Filter');c.moveInputBefore(i.name,'PLUS');i.connection.connect(p.outputConnection)}return c}
 function addTo(b,what,after){Blockly.Events.setGroup(true);
+ const rel=['with','whose','in','near'].includes(what)?what:null;if(rel)what='chain';
  const f={type:()=>mk('pb_type',{T:'Cell'}),test:()=>mk('pb_test',{C:'is',V:'Tea',VT:'content'}),state:()=>mk('pb_state',{S:'visible'}),pos:()=>mk('pb_pos',{P:'2nd'}),
-  chain:()=>chainOf([mk('pb_type',{T:'Cell'})],'with'),or:()=>{const o=mk('pb_or');o.getInput('A').connection.connect(mk('pb_test',{C:'is',V:'Paid',VT:'content'}).outputConnection);o.getInput('B').connection.connect(mk('pb_test',{C:'is',V:'Sent',VT:'content'}).outputConnection);return o}}[what]();
+  chain:()=>chainOf([mk('pb_type',{T:'Cell'})]),or:()=>{const o=mk('pb_or');o.getInput('A').connection.connect(mk('pb_test',{C:'is',V:'Paid',VT:'content'}).outputConnection);o.getInput('B').connection.connect(mk('pb_test',{C:'is',V:'Sent',VT:'content'}).outputConnection);return o}}[what]();
  const inp=b.appendValueInput(fid()).setCheck('Filter');
  if(after){const nx=b.inputList[b.inputList.indexOf(after)+1];if(nx&&nx!==inp)b.moveInputBefore(inp.name,nx.name)}else b.moveInputBefore(inp.name,'PLUS');
- inp.connection.connect(f.outputConnection);Blockly.Events.setGroup(false);tidy();read()}
+ inp.connection.connect(f.outputConnection);if(rel)addJoin(b,inp,rel);Blockly.Events.setGroup(false);tidy();read()}
 
 /* ---------- toolbox ---------- */
 const L=t=>({kind:'label',text:t,'web-class':'tlabel'});
 const P=(type,fields,inputs)=>({type,...(fields?{fields}:{}),...(inputs?{inputs}:{})});
-const CH=(pills,rel)=>({type:'pb_chain',extraState:{n:pills.length},fields:{REL:rel||'with'},inputs:Object.fromEntries(pills.map((p,i)=>['F_'+i,{block:p}]))});
+const CH=pills=>{const names=pills.map((_,i)=>'F_'+i),rels={},fields={};pills.forEach((p,i)=>{if(p._rel){rels[names[i]]=p._rel;fields['R'+names[i]]=p._rel}});return{type:'pb_chain',extraState:{names,rels},...(Object.keys(fields).length?{fields}:{}),inputs:Object.fromEntries(pills.map((p,i)=>{const {_rel,...b}=p;return[names[i],{block:b}]}))}};
+const J=(rel,ch)=>({...ch,_rel:rel});
 const toolbox={kind:'categoryToolbox',contents:[
- {kind:'category',name:'Chains',colour:C.chain,contents:[L('A chain: a row of filter pills. Drop one inside another and pick the word at the join.'),{kind:'block',...CH([P('pb_type',{T:'Row'})])},{kind:'block',...CH([P('pb_type',{T:'Cell'})])},{kind:'block',...CH([])}]},
+ {kind:'category',name:'Chains',colour:C.chain,contents:[L('A chain: a row of filter pills. Drop one into another: the word at the join (with ▾) belongs to the outer chain.'),{kind:'block',...CH([P('pb_type',{T:'Row'})])},{kind:'block',...CH([P('pb_type',{T:'Cell'})])},{kind:'block',...CH([])}]},
  {kind:'category',name:'Types',colour:C.type,contents:[L('Type: keeps the nodes that meet its definition.'),...['Row','Cell','Button','Textbox','Dropdown','Table','Section','Icon','*'].map(t=>({kind:'block',...P('pb_type',{T:t})})),...W.type.map(([w,d])=>L(w+': '+d))]},
  {kind:'category',name:'Value tests',colour:C.test,contents:[L('Value test: a part of the node, compared. Value type name: the label.'),{kind:'block',...P('pb_test',{C:'is',V:'Address',VT:'name'})},{kind:'block',...P('pb_test',{C:'is',V:'Tea',VT:'content'})},{kind:'block',...P('pb_test',{C:'starting with',V:'T',VT:'content'})},{kind:'block',...P('pb_test',{C:'is',V:'5',VT:'number'})},{kind:'block',...P('pb_test',{C:'is',V:'red',VT:'color'})},...W.vtype.map(([w,d])=>L(w+': '+d)),...W.cmp.map(([w,d])=>L(w+': '+d))]},
  {kind:'category',name:'States',colour:C.state,contents:[L('State: keeps the nodes in that state.'),...['visible','checked','selected','disabled'].map(s=>({kind:'block',...P('pb_state',{S:s})})),...W.state.map(([w,d])=>L(w+': '+d))]},
@@ -202,21 +204,21 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',retheme);
 new MutationObserver(retheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 
 /* ---------- gaps only while dragging; the join word only on a nested chain ---------- */
-function openGaps(kind,dragged){if(kind!=='Filter')return;const skip=new Set(dragged.getDescendants(false));Blockly.Events.disable();try{
+function openGaps(kind,dragged){if(kind!=='Filter')return;const isCh=dragged.type==='pb_chain';const skip=new Set(dragged.getDescendants(false));Blockly.Events.disable();try{
  for(const b of ws.getAllBlocks(false)){if(skip.has(b)||b.type!=='pb_chain')continue;
-  for(const i of fins(b)){const g=b.appendValueInput(fid()).setCheck('Filter');b.moveInputBefore(g.name,i.name)}
-  const g=b.appendValueInput(fid()).setCheck('Filter');b.moveInputBefore(g.name,'PLUS')}}finally{Blockly.Events.enable()}}
+  for(const i of fins(b)){const g=b.appendValueInput(fid()).setCheck('Filter');b.moveInputBefore(g.name,i.name);if(isCh)addJoin(b,g,'with')}
+  const g=b.appendValueInput(fid()).setCheck('Filter');b.moveInputBefore(g.name,'PLUS');if(isCh)addJoin(b,g,'with')}}finally{Blockly.Events.enable()}}
 function tidy(){if(dragging)return;Blockly.Events.disable();try{
  for(const b of ws.getAllBlocks(false)){if(b.type!=='pb_chain')continue;
   for(const i of [...b.inputList])if(i.name.startsWith('F_')&&!i.connection.targetBlock())b.removeInput(i.name);
-  const p=b.getParent(),nested=!!p&&p.type==='pb_chain',j=b.getInput('J');if(j.isVisible()!==nested){j.setVisible(nested);b.queueRender&&b.queueRender()}}}finally{Blockly.Events.enable()}}
+  for(const i of fins(b)){const c=i.connection.targetBlock(),has=!!b.getField('R'+i.name);if(c&&c.type==='pb_chain'&&!has)addJoin(b,i,'with');if(!(c&&c.type==='pb_chain')&&has)i.removeField('R'+i.name)}}}finally{Blockly.Events.enable()}}
 let px=0,py=0,centres={},recent=[],dragged=null;
 document.addEventListener('pointermove',e=>{px=e.clientX;py=e.clientY},true);
 const box=b=>b.getSvgRoot().getBoundingClientRect();
 const isFilter=b=>b&&b.outputConnection&&(b.outputConnection.getCheck()||[])[0]==='Filter';
 function insertBeside(p,anchor,blk,before){Blockly.Events.setGroup(true);const g=p.appendValueInput(fid()).setCheck('Filter');
  if(anchor){if(before)p.moveInputBefore(g.name,anchor.name);else{const nx=p.inputList[p.inputList.indexOf(anchor)+1];if(nx&&nx!==g)p.moveInputBefore(g.name,nx.name)}}else p.moveInputBefore(g.name,'PLUS');
- g.connection.connect(blk.outputConnection);Blockly.Events.setGroup(false)}
+ g.connection.connect(blk.outputConnection);if(blk.type==='pb_chain')addJoin(p,g,'with');Blockly.Events.setGroup(false)}
 function dropAt(d){let best=null;const mine=new Set(d.getDescendants(false));
  for(const p of ws.getAllBlocks(false)){if(p.type!=='pb_chain'||mine.has(p))continue;
   for(const i of fins(p)){const c=i.connection.targetBlock();if(!c)continue;const r=box(c);
@@ -238,7 +240,7 @@ ws.addChangeListener(e=>{
 
 /* ---------- reading: English order for the sentence, applied order for the formula ---------- */
 const vtOf=b=>{const vt=b.getFieldValue('VT');return !vt||vt==='(open)'?'name':vt};
-function pill(b,v){ // one pill → {k, t, f}; v names the node being tested
+function pill(b,v,r){ // one pill → {k, t, f}; v names the node being tested; r the join word, for a nested chain
  switch(b.type){
   case 'pb_type':{const t=b.getFieldValue('T');return{k:'type',t,f:t==='*'?'true':`${t.replace(/\s/g,'')}(${v})`}}
   case 'pb_test':{const c=b.getFieldValue('C'),x=b.getFieldValue('V'),vt=vtOf(b);const isName=vt==='name'&&c==='is';
@@ -247,11 +249,11 @@ function pill(b,v){ // one pill → {k, t, f}; v names the node being tested
   case 'pb_pos':return{k:'pos',t:b.getFieldValue('P'),f:''};
   case 'pb_or':case 'pb_not':{const g=k=>{const x=b.getInputTargetBlock(k);return x?(x.type==='pb_chain'?chain(x,v,true):pill(x,v)):{t:'…',f:'…'}};
    if(b.type==='pb_or'){const A=g('A'),B=g('B');return{k:'test',t:`(${A.t} or ${B.t})`,f:`(${A.f} ∨ ${B.f})`}}const A=g('A');return{k:'test',t:`not (${A.t})`,f:`¬(${A.f})`}}
-  case 'pb_chain':{const r=b.getFieldValue('REL'),w=v==='n'?'m':v==='m'?'k':'j',I=chain(b,w);
+  case 'pb_chain':{r=r||'with';const w=v==='n'?'m':v==='m'?'k':'j',I=chain(b,w);
    if(r==='whose')return{k:'test',t:`whose ${I.t.replace(/^the /,'')}`,f:`${I.pos?I.pos+'(':''}{${w} ∈ parts(${v}) | ${I.p}}${I.pos?')':''} ≠ ∅`};
    return{k:'test',t:`${r} ${I.t}`,f:r==='without'?`¬∃${w} ∈ ${I.set} : with(${v},${w})`:`∃${w} ∈ ${I.set} : ${r}(${v},${w})`}}
  }return{k:'test',t:'',f:'true'}}
-function chain(b,v='n',inline){const ps=fins(b).map(i=>i.connection.targetBlock()).filter(Boolean).map(x=>pill(x,v));
+function chain(b,v='n',inline){const ps=fins(b).filter(i=>i.connection.targetBlock()).map(i=>pill(i.connection.targetBlock(),v,b.getFieldValue('R'+i.name)));
  const by=k=>ps.filter(p=>p.k===k),types=by('type'),names=by('name'),tests=by('test'),pos=by('pos');
  const t=['the',...pos.map(p=>p.t),...names.map(p=>p.t),...(types.length?types.map(p=>p.t):['*']),...tests.map(p=>p.t)].join(' ');
  const p=[...types,...names,...tests].map(x=>x.f).filter(x=>x&&x!=='true').join(' ∧ ')||'true';
@@ -278,10 +280,10 @@ const T=t=>P('pb_type',{T:t}),N=v=>P('pb_test',{C:'is',V:v,VT:'name'}),V=(v,vt,c
 const EX={
  'The 2nd Address Cell':CH([Q('2nd'),N('Address'),T('Cell')]),
  'Cell with Tea content':CH([T('Cell'),V('Tea','content')]),
- 'Row with a red Cell':CH([T('Row'),CH([T('Cell'),V('red','color')],'with')]),
- 'Row whose 2nd Cell is red':CH([T('Row'),CH([Q('2nd'),T('Cell'),V('red','color')],'whose')]),
+ 'Row with a red Cell':CH([T('Row'),J('with',CH([T('Cell'),V('red','color')]))]),
+ 'Row whose 2nd Cell is red':CH([T('Row'),J('whose',CH([Q('2nd'),T('Cell'),V('red','color')]))]),
  'Chained tests':CH([N('Item'),T('Cell'),V('T','content','starting with'),V('ea','content','containing'),S('visible')]),
- 'Nested, with or':CH([Q('last'),T('Row'),CH([N('Status'),T('Cell'),P('pb_or',null,{A:{block:V('Paid','content')},B:{block:V('Sent','content')}})],'with'),CH([T('Icon'),V('red','color')],'without')]),
+ 'Nested, with or':CH([Q('last'),T('Row'),J('with',CH([N('Status'),T('Cell'),P('pb_or',null,{A:{block:V('Paid','content')},B:{block:V('Sent','content')}})])),J('without',CH([T('Icon'),V('red','color')]))]),
  'Context':P('pb_in',null,{C:{block:CH([N('Orders'),T('Table')])},DO:{block:{...P('pb_act',{V:'click',Q:'the'},{E:{block:CH([Q('last'),T('Row')])}}),next:{block:P('pb_ensure',{Q:'every'},{E:{block:CH([T('Row')])},F:{block:CH([S('visible')])}})}}}})
 };
 const load=k=>{ws.clear();Blockly.serialization.blocks.append(EX[k],ws).moveBy(24,24);tidy();read()};
