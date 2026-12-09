@@ -48,6 +48,8 @@ import {
   setProfileIconNames,
   setProfileTypes,
   unregisterCategory,
+  activeBranch,
+  onActiveBranch,
 } from '../describe/index.ts';
 import {
   type KeysBySystem,
@@ -334,7 +336,17 @@ export function profileChain(name: string | undefined, cwd = process.cwd()): str
     const n = parts.slice(0, i).join('/');
     if (n.toLowerCase() !== DEFAULT_PROFILE) chain.push(n);
   }
-  return chain;
+  // A project profile sits under a node of the built-in profile tree (lexicon row 15): `under:
+  // 'desktop'` on its settings block puts it in force only where the step runs on that branch.
+  return chain.filter((n) => {
+    let under: unknown;
+    try {
+      under = profileSettings(cwd, n).under;
+    } catch {
+      return true;
+    }
+    return typeof under !== 'string' || onActiveBranch(under);
+  });
 }
 
 function signature(cwd: string, name: string): string {
@@ -387,7 +399,7 @@ export function ensureProfile(name: string | undefined, cwd = process.cwd()): st
   }
   // A conditional entry's condition is part of the signature: it may change between steps.
   const conds = chain.map((n) => conditionsOf(cwd, n)).join(';');
-  const sig = `${signature(cwd, chain.join('>'))}|${conds}`;
+  const sig = `${signature(cwd, chain.join('>'))}|${conds}|${activeBranch().join('>')}`;
   if (inForce?.sig === sig) {
     tagMismatches();
     return inForce.name;

@@ -85,3 +85,26 @@ test('round 2 findings 1 to 5: colon headers, count agreement, all and none of, 
   const c = parseSentence('ensure the Order Card #2 exists').actions[0];
   assert.equal(c.lex?.check?.subject.kind === 'thing' && c.lex.check.subject.type, 'Order Card');
 });
+
+test('row 15: a project profile under a node of the tree is in force only on that branch', async (t) => {
+  const { mkdirSync, writeFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tempDir } = await import('../../scripts/testkit.ts');
+  const { setActiveBranch, activeBranch } = await import('../describe/index.ts');
+  const { profileChain } = await import('./profiles.ts');
+  const cwd = tempDir(t, 'pb-under-');
+  mkdirSync(join(cwd, 'profiles', 'Desk'), { recursive: true });
+  writeFileSync(
+    join(cwd, 'profiles', 'Desk', 'profile.ts'),
+    "import { profile } from 'playblocks';\nexport default profile({ under: 'desktop' });\n",
+  );
+  const before = activeBranch();
+  try {
+    setActiveBranch({ kind: 'browser', browser: 'chromium' });
+    assert.deepEqual(profileChain('Desk', cwd), []);
+    setActiveBranch({ kind: 'desktop', os: 'win32' });
+    assert.deepEqual(profileChain('Desk', cwd), ['Desk']);
+  } finally {
+    setActiveBranch(before);
+  }
+});
