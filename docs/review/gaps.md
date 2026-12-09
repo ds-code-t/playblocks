@@ -230,3 +230,7 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 - G174 (to build, held until the grammar is complete): row 28 of the lexicon's table: only `every`, `any`, `no`, one form each; `no` true on an empty set; replaces G171 and G172's extra forms.
 
+## From the lexicon talk, the last Queries holds (locked, Dan, 2026-12-08 23:08; design.md, "batch 26")
+
+- G175 (to build, held until the grammar is complete): row 29 of the lexicon's table: counts after filters, per-member ordinals in quantifiers, `it` reach through a colon and subject with a save-time error otherwise, typed-text normalising with unknown words flagged, and the typed-text test pass from the worked examples.
+

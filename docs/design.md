@@ -495,6 +495,17 @@ Calls 10 to 20 of `docs/review/judgment-calls-clean-sheet.md`, locked at 01:47. 
 - **Analysis, classic, no neural network:** template mining, the three change rules against the baseline, failure grouping across tests, visual change sequences; after each scenario (the reporter, off the test path, within a budget) and on demand (`analyze run`). The same for snapshots: across the pages a run kept, repeating structures and stable versus unstable attributes, with the profile builder's structure code (`learnStructure`) as a shared library (`analyze structure`; `structure.json` beside each launch). Information only: no profile decision changes (that cluster is paused).
 - **Neural models: none now**, by both research reports. The seam for a later Workbench-only provider is the OCR and similarity hooks (`registerOcr`; `search similar` is MinHash today). (Open item 44: held by Dan, 2026-12-06 19:57; not yet confirmed.)
 
+## Decisions from the lexicon talk, batch 26: the last Queries holds (locked, Dan, voice, 2026-12-08 23:08)
+
+Held 22:46 to 23:06, locked at 23:08 ("yes, lock those"). Gap G175. Queries now has no decision left open; the typed-text test pass is a build task. Still no build.
+
+- **Counts are taken after the filters:** `Row with 3 checked Cells` is exactly three checked Cells, other Cells allowed; a bare state after the noun is not written (the blocks write `that are checked`); "only three, all checked" is `Row with 3 Cells and no unchecked Cell`.
+- **An ordinal inside a quantifier works per member:** `the 2nd Cell in every Row` is each Row's 2nd Cell; across all Rows, `the 2nd Cell in the Rows`.
+- **`it` and nested steps:** nested steps always inherit scope; `it` looks in its own step first and reaches the parent only when the parent ends with a colon and has a subject; with a subjectless parent (`repeat 3 times:`) it is a save-time error. The `as` name covers drift; an inline single-quote name was not adopted.
+- **Typed text is normalised like the blocks:** forms rewritten by position, meaningless words dropped, meaningful ones kept, unknown words flagged with the closest match.
+
+Checked against earlier locks: batch 17's "`it` reaches one step up" is narrowed to a parent ending with a colon and having a subject. Nothing else changes.
+
 ## Decisions from the lexicon talk, batch 25: three quantifier words, one form each (locked, Dan, voice, 2026-12-08 22:46)
 
 Held 22:29 to 22:34, locked 22:46 ("lock in all the decisions on every"). Gap G174. Still no build.
