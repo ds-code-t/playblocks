@@ -69,6 +69,13 @@ Holds from the 11:05 to 13:20 voice talk are in `sandbox-v9-plan.md`, section 7.
 20. **A pill's truth value for each kind.** Held: `any` is always true, `every` on none throws, and `try` turns an error into false. Still open: an action and a loop.
     *Recommendation:* true when it ran without error, and a `no` action is true. A loop is true when it ran without error (zero passes with `for any` is still true). A query is true when it is not empty. A value follows the held truthiness rule.
 
+## Raised in the talk, 13:52 to 14:05
+
+- **[held, Dan 14:05] `type` is not a verb:** it clashes with element type. `enter` covers both cases: `enter "x" in the Textbox`, and a bare `enter "x"` goes into the Active Element. `append` stays. This changes the sandbox's `enter` / `type` / `append` dropdown and the lexicon's verb examples.
+- **[talked through, not held] Joined conditions as a chain of clauses:** each condition is a full clause with its own subject and claim, chained left to right, and `then` closes the chain: `if the Button is visible, the Link is disabled or the Box is checked then click "OK" Button`. In the blocks, the `if` has one condition slot; clause pills go side by side in it, each new one printing a comma, the last getting `and` / `or` from a dropdown. Filters on one thing stay inside one phrase, without commas (`the red disabled Cell`). Several claims about one subject form one comma list (`ensure the Button is visible, contains "A" and is disabled`).
+- **[talked through, not held] `ensure in the Table` with nothing judged** is refused; the blocks offer the context in front instead (`in the Table, ensure the Row contains a Link, and the Button in it is visible`).
+- **[open, Dan questioning it] One list syntax instead of two?** Batch 29 held space-separated value lists (`"B" "C" or "D"`) because a comma ended a phrase. What follows a comma tells them apart anyway (a lone value or thing = a list item; a verb or a claim = a new phrase), so commas could serve both (`click "A", "B" and "C"` against `click "A", enter "B"`). The cost: typed text is read by the kind of the next piece, not by punctuation alone.
+
 ## Not ambiguities, still open from the list
 
 R11 (shapes and the coupling word holding its object), single quotes only inside lists, `not` as a switch, and the provisional P1 to P10.
