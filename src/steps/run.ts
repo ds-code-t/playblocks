@@ -1707,6 +1707,8 @@ export interface RunCtx {
   pinnedFocus?: Session | null;
   session?: Session;
   ti?: TestInfo;
+  /** A drag's destination found by the lexicon (G177), when both sides are locked-grammar queries. */
+  dragTo?: Locator;
   /** "in the \"Calculator\" App," / "on the desktop,": the app for the rest of this sentence. */
   app?: App;
   /** The element the phrase in progress found and is acting on (for the failure recording). */
@@ -4322,6 +4324,7 @@ async function runLex(a: StepAction, ctx: RunCtx): Promise<unknown> {
     }
     throw err;
   }
+  if (a.verb === 'drag' && lx.to) return runLexDrag(a, ctx, ev, end);
   const q = lx.query!;
   let t = await ev.targets(q);
   // provisional P5: an action waits for its members to appear, as Playwright's actions do.
@@ -4342,6 +4345,59 @@ async function runLex(a: StepAction, ctx: RunCtx): Promise<unknown> {
     if (!('node' in it)) throw new PbError('E_INPUT', `${writeAction(a)}: a value cannot be acted on`);
     r = await runAction({ ...a, lex: undefined, target: { it: true } }, { ...ctx, prev: it.node.loc });
   }
+  return r;
+}
+
+/**
+ * drag with locked-grammar queries on both sides (batch 28, G177): each member of the object is
+ * dragged to the destination; a quantified destination (`to every Panel`) takes each one in turn
+ * (the one quantified slot rule keeps the other side to one element), a plain one its first match.
+ */
+async function runLexDrag(
+  a: StepAction,
+  ctx: RunCtx,
+  ev: ReturnType<typeof lexEvaluator>,
+  end: number,
+): Promise<unknown> {
+  const lx = a.lex!;
+  const settle = async (q: NonNullable<typeof lx.query>) => {
+    let t = await ev.targets(q);
+    while (!t.items.length && !t.noAction && Date.now() < end) {
+      await sleep(200);
+      t = await ev.targets(q);
+    }
+    return t;
+  };
+  const from = await settle(lx.query!);
+  const to = await settle(lx.to!);
+  if (from.noAction || to.noAction) {
+    noActionLabel(a, (from.noAction ?? to.noAction)!);
+    return undefined;
+  }
+  if (!from.items.length || !to.items.length)
+    throw new PbError(
+      'E_NOT_FOUND',
+      `${writeAction(a)}: ${from.items.length ? 'no destination' : 'nothing to drag'} was found`,
+      {
+        possibleCause: 'this may be because nothing on the page matches the description yet',
+      },
+    );
+  const each = lx.to!.kind === 'thing' && lx.to!.quant !== undefined;
+  const dests = each ? to.items : to.items.slice(0, 1);
+  const nodes = (xs: typeof from.items) =>
+    xs.map((x) => {
+      if (!('node' in x)) throw new PbError('E_INPUT', `${writeAction(a)}: a value cannot be dragged`);
+      return x.node.loc;
+    });
+  const srcs = nodes(from.items);
+  const tos = nodes(dests);
+  let r: unknown;
+  for (const s of srcs)
+    for (const d of tos)
+      r = await runAction(
+        { ...a, lex: undefined, target: { it: true }, to: { it: true } },
+        { ...ctx, prev: s, dragTo: d },
+      );
   return r;
 }
 
@@ -5977,7 +6033,8 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
           mouseAt.set(page, { x: x + a.by.x, y: y + a.by.y });
           return;
         }
-        const to = await targetOf(a.to!, ctx);
+        // A destination the lexicon found (G177) comes in ready; otherwise the step's own.
+        const to = ctx.dragTo ?? (await targetOf(a.to!, ctx));
         const path = pathOf(a, a.to);
         if (path !== 'straight') {
           // A person's drag along the path: press at the centre, move round the corner, release.

@@ -101,3 +101,28 @@ test('G167: of means what the whole defines: the Label tied to a Textbox, the Co
   // Without a definition for the pair, of is in: a Label is not inside a Textbox.
   await assert.rejects(ok('ensure the Label in the "E-mail address" Textbox exists'));
 });
+
+test('G177: drag with locked-grammar queries on both sides; one quantified slot', async (t) => {
+  const { browser, page } = await open(`
+    <style>.card{width:80px;height:30px;margin:4px;background:#ddd}.panel{width:200px;height:80px;margin:8px;border:1px solid}</style>
+    <div class="card" role="listitem">Card A</div><div class="card" role="listitem">Card B</div><div class="card" role="listitem">Card C</div>
+    <section class="panel" aria-label="P1" role="region">P1</section><section class="panel" aria-label="P2" role="region">P2</section>
+    <div id="log"></div>
+    <script>
+      let held = null;
+      document.addEventListener('mousedown', (e) => { held = e.target.closest('.card'); });
+      document.addEventListener('mouseup', (e) => {
+        const p = document.elementFromPoint(e.clientX, e.clientY)?.closest('.panel');
+        if (held && p) document.getElementById('log').textContent += held.textContent + '>' + p.textContent.trim().slice(0, 2) + ';';
+        held = null;
+      });
+    </script>`);
+  t.after(() => browser.close());
+  const { parseSentence } = await import('./grammar.ts');
+  assert.throws(() => parseSentence('drag every Item to every Region'), /quantifier in two slots/);
+  await runSentence(page, 'drag the 2nd Item to the Region #2', { timeout: 1000 });
+  assert.equal(await page.locator('#log').textContent(), 'Card B>P2;');
+  await page.evaluate(() => (document.getElementById('log')!.textContent = ''));
+  await runSentence(page, 'drag every Item containing "A" to the 1st Region', { timeout: 1000 });
+  assert.equal(await page.locator('#log').textContent(), 'Card A>P1;');
+});

@@ -37,3 +37,14 @@ test('row 15: the op profile.tree shows the built-in profile tree and a branch',
     'platform profiles under browser',
   );
 });
+
+test('G177: drag reads locked-grammar queries on both sides and writes them back', async () => {
+  const { writeSentence } = await import('./grammar.ts');
+  const p = parseSentence('drag the 2nd Item to the Region #2');
+  assert.equal(p.actions[0].verb, 'drag');
+  assert.ok(p.actions[0].lex?.to);
+  assert.equal(writeSentence(p.actions), 'drag the 2nd Item to the Region #2');
+  // The older form still reads as before.
+  assert.equal(parseSentence('drag the "A" Card to the "Done" Column').actions[0].lex, undefined);
+  assert.throws(() => parseSentence('drag every Item to every Region'), /quantifier in two slots/);
+});

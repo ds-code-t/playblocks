@@ -28,6 +28,7 @@ import {
   parseCheck as lexParseCheck,
   parseLoopHead,
   parseQuery as lexParseQuery,
+  writeOperand as lexWriteOperand,
   parseWaitUntil,
   type TypeLookup,
   writeLimits,
@@ -2583,6 +2584,32 @@ function lexPhrase(rest: string): StepAction | undefined {
     };
   }
   if (!LEX_ACTIONS.test(s)) return undefined;
+  // drag with locked-grammar queries on both sides (batch 28, G177): split at a `to` or `onto` that
+  // leaves a query on each side; one quantified slot per step still holds.
+  const dm = /^drag\s+([\s\S]+)$/i.exec(s);
+  if (dm) {
+    const body = dm[1];
+    for (const m of outsideQuotes(body).matchAll(/\s+(?:to|onto)\s+/gi)) {
+      const left = body.slice(0, m.index).trim();
+      const right = body.slice(m.index! + m[0].length).trim();
+      let q1: ReturnType<typeof lexParseQuery>;
+      let q2: ReturnType<typeof lexParseQuery>;
+      try {
+        q1 = lexParseQuery(left, { types: lexTypes, filterOnly: true });
+        q2 = lexParseQuery(right, { types: lexTypes, filterOnly: true });
+      } catch {
+        continue;
+      }
+      checkQuantifiedSlots([q1.query, q2.query], 'drag');
+      const hints = [...q1.hints, ...q2.hints];
+      return {
+        verb: 'drag',
+        target: { it: true },
+        to: { it: true },
+        lex: { text: left, query: q1.query, to: q2.query, ...(hints.length ? { hints } : {}) },
+      };
+    }
+  }
   // The object: the shortest verb part that reads with "it" in its place, the rest a query.
   const cuts = [...s.matchAll(/\s+/g)].map((m) => m.index!);
   for (const k of cuts) {
@@ -2999,6 +3026,7 @@ export function writeAction(a: StepAction): string {
   }
   if (a.lex) {
     if (a.verb === 'assert') return `${a.check ?? 'ensure'} ${a.lex.text}`;
+    if (a.verb === 'drag' && a.lex.to) return `drag ${a.lex.text} to ${lexWriteOperand(a.lex.to)}`;
     const head = writeAction({ ...a, lex: undefined, noAction: undefined });
     return head.replace(/\bit$|\bit(?=\s)/, a.lex.text);
   }
