@@ -82,6 +82,8 @@ Checked against earlier locks and the Casita retests (2026-12-07 16:20):
 
 ## Closed
 
+- **Build started 2026-12-09 03:05 (Dan 02:58: build everything locked, make the calls, record them):** lifts the 2026-12-08 15:30 hold. Calls: `docs/review/judgment-calls-2026-12-09.md`; reports `docs/review/build-2026-12-09-*.md`.
+
 - **Provisional fill-ins, not agreed (2026-12-09 00:15):** Dan asked for the grammar in its current state with the remaining gaps filled in temporarily, to talk through tomorrow; they are `docs/research/lexicon.md` section 7, P1 to P10, and the sandbox draws them in amber.
 
 - The first verb rules, loops and waits (locked 2026-12-09 00:11; `docs/design.md`, "batch 28"; gap G177). Still open on the verb side: a missing object, ensure versus verify stated formally, auto-wait per verb or global, the verb shape (proposed). Still no build.
