@@ -105,4 +105,6 @@ With conditions now a comma chain of clauses (`if A is visible, B is checked or 
 
 - **Ambiguity 8** (`not` over an `and` list): **[closed, held, Dan 16:06]** Write the clear forms: `not containing "A" or "B"` (has none of them), or `not containing "A" and not containing "B"`. Where no plain form says it clearly, parentheses do: `not (containing "A" and "B")` means it is missing at least one. The blocks print them by the minimal-parentheses rule. A typed bare `not containing "A" and "B"` gets a hint to choose one of these forms.
 
-**Untouched, still open:** ambiguity 19; lists (commas or spaces; the clause chains in conditions make spaces the safer choice); R11; single quotes; `not` as a switch; `as` on `if` / context lines; P1, P5, P6 (rest), P7, P8, P10.
+- **Ambiguity 19** (the step text block): **[closed, held, Dan 16:19]** A template with a declared kind (a phrase is a kind too) fits anywhere that kind fits, so it needs no special treatment. Only untyped bare text is special, and it can still sit anywhere. The phrase it sits in, between its commas, becomes locked plain text that is not checked until it is filled. The phrases around it work as normal.
+
+**Untouched, still open:** lists (commas or spaces; the clause chains in conditions make spaces the safer choice); R11; single quotes; `not` as a switch; `as` on `if` / context lines; P1, P5, P6 (rest), P7, P8, P10.
