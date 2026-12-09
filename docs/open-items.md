@@ -82,6 +82,8 @@ Checked against earlier locks and the Casita retests (2026-12-07 16:20):
 
 ## Closed
 
+- Every Nth, the position pill, `before`/`after`/`between` (locked 2026-12-08 23:21; `docs/design.md`, "batch 27"; gap G176). Next: the verb side.
+
 - The last Queries holds (locked 2026-12-08 23:08; `docs/design.md`, "batch 26"; gap G175): counts after filters, per-member ordinals, `it` reach, typed-text normalising. **Queries complete as far as decisions go.** Next: the verb side. Still no build.
 
 - The claim pops out, states after a pick, `empty` and `blank` (locked 2026-12-08 22:43; `docs/design.md`, "batch 24"; gap G173). Only `every`, `any`, `no`, one form each: locked 22:46 as batch 25 (gap G174). Still open: counts next to quantifiers, positions inside a quantifier, plain `it` inside a wrapper, typed-text defaults; then the verb side.

@@ -234,3 +234,7 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 - G175 (to build, held until the grammar is complete): row 29 of the lexicon's table: counts after filters, per-member ordinals in quantifiers, `it` reach through a colon and subject with a save-time error otherwise, typed-text normalising with unknown words flagged, and the typed-text test pass from the worked examples.
 
+## From the lexicon talk, every Nth and the position pill (locked, Dan, 2026-12-08 23:21; design.md, "batch 27")
+
+- G176 (to build, held until the grammar is complete): row 30 of the lexicon's table: every Nth from either end, counting restarting inside a range; the position pill in the blocks; `before`, `after`, `between` with filter and claim forms in the word list.
+

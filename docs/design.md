@@ -495,6 +495,16 @@ Calls 10 to 20 of `docs/review/judgment-calls-clean-sheet.md`, locked at 01:47. 
 - **Analysis, classic, no neural network:** template mining, the three change rules against the baseline, failure grouping across tests, visual change sequences; after each scenario (the reporter, off the test path, within a budget) and on demand (`analyze run`). The same for snapshots: across the pages a run kept, repeating structures and stable versus unstable attributes, with the profile builder's structure code (`learnStructure`) as a shared library (`analyze structure`; `structure.json` beside each launch). Information only: no profile decision changes (that cluster is paused).
 - **Neural models: none now**, by both research reports. The seam for a later Workbench-only provider is the OCR and similarity hooks (`registerOcr`; `search similar` is MinHash today). (Open item 44: held by Dan, 2026-12-06 19:57; not yet confirmed.)
 
+## Decisions from the lexicon talk, batch 27: every Nth, the position pill, `before`, `after`, `between` (locked, Dan, voice, 2026-12-08 23:21)
+
+Held 23:09 to 23:20, locked at 23:21 ("lock it all"). Gap G176. Still no build.
+
+- **Every Nth:** `every` directly before an ordinal: `every 2nd Cell` is the 2nd, 4th, 6th…; `every 2nd from last Cell` counts from the end, in reverse order. Counting always restarts within the set it is given: `every 4th Cell in the 5th to last Cells` is cells 8, 12, 16… Dropping a number right after `every` in the blocks switches to this reading; `the 2nd Cell in every Row` and `in any Row` stay per Row.
+- **A position is one pill:** number, end, and an optional `to` end, each a dropdown; `first` and `last` are choices.
+- **`before`, `after`, `between`** (plain, not `in between`) join the lexicon's word list as coupling words in page order, with filter and claim forms; the relations already exist.
+
+Checked against earlier locks: batch 18's "one ordinal, never two stacked" stands, since every Nth counts inside a range rather than stacking on one pick; batch 18's end dropdown becomes part of the position pill.
+
 ## Decisions from the lexicon talk, batch 26: the last Queries holds (locked, Dan, voice, 2026-12-08 23:08)
 
 Held 22:46 to 23:06, locked at 23:08 ("yes, lock those"). Gap G175. Queries now has no decision left open; the typed-text test pass is a build task. Still no build.
