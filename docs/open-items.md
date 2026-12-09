@@ -82,6 +82,8 @@ Checked against earlier locks and the Casita retests (2026-12-07 16:20):
 
 ## Closed
 
+- **Provisional fill-ins, not agreed (2026-12-09 00:15):** Dan asked for the grammar in its current state with the remaining gaps filled in temporarily, to talk through tomorrow; they are `docs/research/lexicon.md` section 7, P1 to P10, and the sandbox draws them in amber.
+
 - The first verb rules, loops and waits (locked 2026-12-09 00:11; `docs/design.md`, "batch 28"; gap G177). Still open on the verb side: a missing object, ensure versus verify stated formally, auto-wait per verb or global, the verb shape (proposed). Still no build.
 
 - Every Nth, the position pill, `before`/`after`/`between` (locked 2026-12-08 23:21; `docs/design.md`, "batch 27"; gap G176). Next: the verb side.

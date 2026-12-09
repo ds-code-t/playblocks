@@ -262,6 +262,21 @@ An unresolved template is false, not an error (with batch 14's warning and flag)
   - **Loading defines its own `wait for`:** by the hard rule, each type may define what `wait for` means for it; most mean "until it appears", Loading's built-in definition means "until it is gone", so `wait for loading` waits for spinners to disappear. A project can define its own such types.
   - **`until` takes any claim that gives true or false,** including a value coming back from another scenario running in the background.
 
+## 7. Provisional fill-ins by Claude, NOT agreed (2026-12-09 00:15)
+
+> **Not decisions.** Dan, 00:12: "lock it in its current state … fill in any gaps we haven't talked about … so we can talk about it tomorrow." Everything Dan agreed is in sections 1 to 6 and locked through batch 28. The lines below are Claude's temporary answers to the gaps still open, so the sandbox can show a complete grammar. Each is marked **[P]** here and drawn in amber with a "provisional" tag in the sandbox. Each is to be talked through, then held, changed or dropped. Where an existing lock already answers most of it, it says so.
+
+- **[P1] Step, sentence, phrase.** A *phrase* is one verb with its slots (`click the "Save" Button`), or one context (`in the "Orders" Table`, `for every Row`, `repeat 3 times`, `if …`). A *sentence* is phrases joined on one line. A *step* is a sentence with whatever is nested under it after a colon.
+- **[P2] Joining phrases.** The joiners stay as locked on 2026-12-03 (comma; `then`; `;` chained; `->` one gesture). `and` followed by a verb starts a new phrase (already the parser's rule, `docs/design.md`); `and` followed by a coupling word or a state climbs back up inside a query (batch 19). So `click the Button and type "x"` is two phrases, `a Row containing a Cell and containing a Link` is one query.
+- **[P3] A missing object.** A verb whose element slot is empty (`click`, `enter "x"`) is a save-time error, except keyboard verbs (`press Enter`, `type "x"` without `in`), which act on the focused element.
+- **[P4] `ensure` and `verify`.** Two check verbs with the same claim slot (batch 24), differing only in how they fail: `ensure` stops the test (a hard check), `verify` records the failure and carries on (a soft check). This is what is built today (`expect` and `expect.soft`); the fill-in only writes it into the lexicon.
+- **[P5] Auto-waiting before an action.** Part of each verb's definition, so it can be overridden like anything else, with Playwright's checks (attached, visible, stable, enabled, receives events) as the default; a profile may change the default for all verbs at once.
+- **[P6] The verb shape.** As proposed at 23:43: a verb is a definition with slots, each a query or a value, labelled by the verb's own words, which the verb owns (`enter … in`, `drag … to`, `select … from`, `save … as`); a verb may have no element slot.
+- **[P7] Value verbs.** `save <value or query> as "key"` stores a value or a named element (batch 21); `get` is `save` without a key, giving the value to the next phrase as `it`; an `of` form is a value like any other (`save the matches of /\d+/ in Price content as "numbers"`).
+- **[P8] Actors.** `User Alice clicks …` uses the verb's -s form, through the dictionary (batch 20); a plain step uses the base form. The block stores the verb once and shows the form that agrees with its subject.
+- **[P9] Control words.** `if <claim>:`, `else if <claim>:`, `else:` and `try:` as locked on 2026-12-03 and 2026-12-05 (one condition block), with the claim slot of batch 24; `else` and `try` stay as built until Dan takes them up again.
+- **[P10] A value on its own is never a condition** (the 12:29 proposal): `if {{x}}` is written `if {{x}} is true` or `if {{x}} exists`.
+
 ## Program notes: not part of the lexicon (Dan, 12:00)
 
 Decisions reached in the lexicon talk that are about the rest of PlayBlocks, not about words: addressed when they are implemented across the program.
@@ -316,7 +331,7 @@ Every decision from this talk and the morning before it that changes existing be
 
 ## Open, next
 
-Updated 2026-12-09 00:12. Queries and quantifiers have no decision left (batches 17 to 27).
+Updated 2026-12-09 00:15. Queries and quantifiers have no decision left (batches 17 to 27). Each gap below has a provisional fill-in in section 7, marked [P], to talk through.
 
 - **After the next build:** talk about the names `.live` and `.query` again; the build uses them as they are (Dan, 23:04).
 - **Verbs:** the verb shape (proposed, section 6); a missing object (`click` alone: an error, except keyboard verbs acting on focus?); `ensure` and `verify` stated formally; auto-waiting before an action, in each verb's definition or a global setting.
