@@ -20,7 +20,8 @@ Written by `review-1209` at Dan's request (14:23): with batch 30 locked (control
    *Recommendation:* in stored text, the comma and the semicolon both join phrases in one sentence (they differ only in settings such as pause and focus), and `->` is one gesture. A typed `then` between actions reads as a comma, and a typed `then` after a condition is converted to nesting.
 4. **`wait until` / `wait for`:** these have no body, unlike `repeat until`.
    *Recommendation:* they stay steps (actions that block), not control words. `repeat until X:` is the control word with a body. No change.
-5. **The `verify` block with a body.** Batch 30 lets `verify` chain with `else`. That means `verify X:` with a body runs the body only when X passes, and records a soft failure when it does not.
+   **[held, Dan 14:46] Changes batch 30: `ensure` and `verify` are ordinary phrases,** like any action: no body, no `else`, no nesting, and they need not start a sentence (`click the Button, verify the Dialog is visible, click "OK"`). The control block keeps `if` and `try` (`else if`, `else try`, `else`). An `on pass` label or form for `verify` was weighed and set aside, to revisit later perhaps. So clash 5 below is dropped.
+5. **(Dropped 14:46) The `verify` block with a body.** Batch 30 lets `verify` chain with `else`. That means `verify X:` with a body runs the body only when X passes, and records a soft failure when it does not.
    *Recommendation:* yes. A `verify` with no body is the plain soft check, as before. `else` under `verify` runs on the soft failure.
 6. **What `try` attempts.** "No error is true" needs a thing to attempt.
    *Recommendation:* `try:` with the attempt nested under it, and `else:` runs on an error, as in code. `else try:` chains a second attempt. A one-step attempt can collapse to `try click the "Save" Button, else …` in the view.
