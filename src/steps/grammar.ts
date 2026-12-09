@@ -283,6 +283,8 @@ export interface StepAction {
   lex?: { text: string; query?: Operand; check?: LexCheck; to?: Operand; hints?: Hint[] };
   /** no and not with actions (batch 28): nothing is done; the report carries a short "no action" label. */
   noAction?: 'no' | 'not';
+  /** save … as mask|raw|key (batch 16, G165): the value is stored as that data type (the data side's convertDataType). */
+  saveType?: 'mask' | 'raw' | 'key';
   /** Keys held during a click (shift-click, click ... holding "Control"). */
   modifiers?: string[];
   /** The mouse button of a click, when not the left one. */
@@ -2613,6 +2615,17 @@ function parseActionLex(rest: string): StepAction {
       ...(wu.limits?.times !== undefined ? { times: wu.limits.times, orTime: true } : {}),
     };
   }
+  // save … as mask|raw|key (batch 16): "save X as mask "name"" or "save X as "name" as mask".
+  const typed =
+    /^(save\s[\s\S]+?\s+as)\s+(mask|raw|key)\s+("[^"]*"|\u0002\d+\u0002)([\s\S]*)$/i.exec(rest.trim()) ??
+    /^(save\s[\s\S]+?\s+as)\s+("[^"]*"|\u0002\d+\u0002)\s+as\s+(mask|raw|key)()$/i.exec(rest.trim());
+  if (typed) {
+    const [type, key] = /^(mask|raw|key)$/i.test(typed[2]) ? [typed[2], typed[3]] : [typed[3], typed[2]];
+    return {
+      ...parseActionLex(`${typed[1]} ${key}${typed[4]}`),
+      saveType: type.toLowerCase() as 'mask' | 'raw' | 'key',
+    };
+  }
   const not = /^(?:do\s+not|don't)\s+([\s\S]+)$/i.exec(rest.trim());
   if (not) return { ...parseActionLex(not[1]), noAction: 'not' };
   let old: StepAction | undefined;
@@ -2971,6 +2984,7 @@ export function underTheHood(a: StepAction): string | undefined {
 
 /** Write one action in canonical words (with the subject and agreeing verb, if any). */
 export function writeAction(a: StepAction): string {
+  if (a.saveType) return `${writeAction({ ...a, saveType: undefined })} as ${a.saveType}`;
   if (a.noAction === 'not') return `do not ${writeAction({ ...a, noAction: undefined })}`;
   if (a.repeatTimes !== undefined) {
     const n = a.repeatTimes;

@@ -102,3 +102,19 @@ test('hints: older forms, spelling, and it under a subjectless header (batch 20,
   assert.ok(ids.includes('it-reach@3'), ids.join());
   assert.ok(!hintsFor(['for every Row:', 'click it']).some((x) => x.id === 'it-reach'));
 });
+
+test('save … as mask|raw|key (batch 16, wired from the data side)', () => {
+  const a = parseSentence('save "secret" as mask "token"').actions[0];
+  assert.equal(a.saveType, 'mask');
+  assert.equal(a.saveAs, 'token');
+  assert.equal(parseSentence('save "x" as "k" as raw').actions[0].saveType, 'raw');
+  round('save "secret" as "token" as mask');
+});
+
+test('it skips keys (batch 21)', async () => {
+  const { setIt, currentIt } = await import('./outcome.ts');
+  const { convertDataType } = await import('../template/index.ts');
+  setIt('plain');
+  setIt(convertDataType('order', 'key'));
+  assert.equal(currentIt(), 'plain');
+});

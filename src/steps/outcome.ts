@@ -24,7 +24,7 @@ import {
 import { type SettingsPatch, setSettings } from './settings.ts';
 import { recordEvent } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
-import { registerName } from '../template/index.ts';
+import { isKey, registerName } from '../template/index.ts';
 
 interface Outcome {
   soft: number;
@@ -63,6 +63,8 @@ export function outcome(): Outcome {
  */
 const its = new WeakMap<object, { value: unknown }>();
 export function setIt(value: unknown): void {
+  // it and them skip anything of type key, so a back reference never lands on a name (batch 21).
+  if (isKey(value)) return;
   its.set(info() ?? NO_TEST, { value });
 }
 export function currentIt(): unknown {

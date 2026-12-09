@@ -84,6 +84,12 @@ test('the locked grammar on a page: actions, loops, waits and no-action', async 
     await page.locator('input').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).checked)),
     [false, true, false, true, false, true],
   );
+  // A bare {{x}} can stand for a word: where the step does not read with it as a value, it is filled
+  // before the step is read (batch 17, the data side's fillWildcards); filled with nothing it vanishes.
+  data.set('neg', '');
+  await run('ensure the "Add" Button is {{neg}} visible');
+  data.set('neg', 'not');
+  await assert.rejects(runSentence(page, 'ensure the "Add" Button is {{neg}} visible', { timeout: 300 }));
   // no and not with actions do nothing (batch 28).
   await run('click no Button');
   await run('do not click the "Save" Button');
@@ -118,6 +124,10 @@ test('the locked grammar on a page: actions, loops, waits and no-action', async 
   // as "name": the member is a named element (description, trusted key, snapshot; batch 21).
   await run('for every Button containing "a" as "btn", click it');
   assert.equal(namedElement('btn')?.description, 'Button containing "a"');
+  // A named element as a target: by identity (.live) or by its description again (.query).
+  await run('click "{{btn.live}}"');
+  await run('click "{{btn.query}}"');
+  assert.equal(await logOf(page), 'Save;Save;Save;Save;');
   await run('for no Button, click it');
-  assert.equal(await logOf(page), 'Save;Save;');
+  assert.equal(await logOf(page), 'Save;Save;Save;Save;');
 });

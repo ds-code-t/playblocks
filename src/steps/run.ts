@@ -50,6 +50,7 @@ import {
   type Rule,
   EndSignal,
   enclosingBlocks,
+  namedElement,
 } from '../data/index.ts';
 import {
   activeVariants,
@@ -121,6 +122,8 @@ import {
   maskText,
   takeHoles,
   forUse,
+  convertDataType,
+  fillWildcards,
 } from '../template/index.ts';
 import { causeLine, possibleCauses } from './causes.ts';
 import { compileQuery, hasPicture, locatePicture, pageTreeOf, registerEngine } from './pagequery.ts';
@@ -224,7 +227,7 @@ import {
 } from './grammar.ts';
 import { convert, Evaluator, normaliseSentence } from '../lexicon/index.ts';
 import { pageAdapter } from './lexrun.ts';
-import { nameLocator } from './named.ts';
+import { findNamedLocator, nameLocator } from './named.ts';
 
 import {
   type StepMode,
@@ -1485,6 +1488,23 @@ let namedStore: NamedElementStore = async (name, item, found) => {
 };
 export function setNamedElementStore(fn: NamedElementStore): void {
   namedStore = fn;
+}
+
+/** A target that is only a named element's reference: {{order}}, {{order.live}}, {{order.query}}. */
+function namedTarget(t?: Target): { $named: string; via: 'live' | 'query' } | undefined {
+  if (!t || 'it' in t) return undefined;
+  const d = t as Description;
+  if (d.category || d.text === undefined || d.context.length) return undefined;
+  const m = /^\{\{([A-Za-z_$][\w$-]*)(?:\.(live|query))?\}\}$/.exec(d.text.trim());
+  if (!m || !namedElement(m[1])) return undefined;
+  return { $named: m[1], via: (m[2] as 'live' | 'query' | undefined) ?? 'live' };
+}
+
+/** A description read back from its text (a named element's stored description). */
+function readTarget(desc: string): Target {
+  const a = parseSentence(`click ${desc}`).actions[0];
+  if (a.target) return a.target;
+  throw new PbError('E_INPUT', `cannot read the description "${desc}"`);
 }
 
 /** The short "no action" label (batch 28): the step ran on nothing, so nothing was done. */
@@ -2988,7 +3008,9 @@ async function checkMarker(
 }
 
 /** Save by the saving rules: to the run store, or to a scope; with the sentence's marks. */
-function saveIt(ctx: RunCtx, a: StepAction, v: unknown): void {
+function saveIt(ctx: RunCtx, a: StepAction, v0: unknown): void {
+  // save … as mask|raw|key (batch 16, G165): the data side's convertDataType.
+  const v = a.saveType ? convertDataType(v0, a.saveType) : v0;
   const h = a.saveHow ?? {};
   // "save ... if non-blank": a value that does not fit is not saved, quietly.
   if (a.onlyIf && (ONLY_IF_RULES as string[]).includes(a.onlyIf) && !fitsRule(v, a.onlyIf as Rule)) {
@@ -4048,6 +4070,24 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
   return result;
 }
 
+/**
+ * Read a step (batch 17, the bare template form): as written first, where a bare {{x}} stands as a
+ * value; when that does not read, the bare forms are filled in (the data side's fillWildcards) and
+ * the step is read from the filled text, so a bare {{x}} can stand for a word (`click {{which}}
+ * Button`, `is {{not}} checked`). Filled when the step runs, never at a save check.
+ */
+function readStep(sentence: string): ReturnType<typeof parseSentence> {
+  try {
+    return parseSentence(sentence);
+  } catch (e) {
+    if (!/\{\{/.test(sentence)) throw e;
+    const f = fillWildcards(sentence);
+    if (!f.filled.length || f.text === sentence) throw e;
+    recordEvent({ type: 'deep', kind: 'fill', msg: `${sentence} -> ${f.text}` });
+    return parseSentence(f.text);
+  }
+}
+
 /** A number of times: a number, {{n}}, or a count ("Rows count"). */
 function resolveTimes(t: string): unknown {
   const s = t.trim();
@@ -4933,6 +4973,17 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   }
   if (a.verb === 'wait' && a.until !== undefined) return waitUntil(a, ctx);
   await pageForActor(a, ctx);
+  // A named element as the target (batch 21, G170): {{order}} or {{order.live}} by identity,
+  // {{order.query}} by its description again (the data side's findNamedLocator).
+  const named = namedTarget(a.target);
+  if (named) {
+    const got = await findNamedLocator(named, (ctx.root as Locator | undefined) ?? ctx.page, async (desc) =>
+      find(readTarget(desc), ctx).catch(() => undefined),
+    );
+    if (got.warning) recordEvent({ type: 'log', level: 'warn', msg: got.warning });
+    if (!got.found) throw new PbError('E_NOT_FOUND', `${writeAction(a)}: the named element was not found`);
+    return runAction({ ...a, target: { it: true } }, { ...ctx, prev: got.found });
+  }
   if (a.lex) return runLex(a, ctx);
   await preResolve(a, ctx);
   const list = listOf(a.target);
@@ -6050,7 +6101,7 @@ export async function runSentence(
   opts: { mode?: StepMode; timeout?: number } = {},
 ): Promise<unknown> {
   ensureProfile(currentSettings().profile);
-  const plan = parseSentence(sentence);
+  const plan = readStep(sentence);
   registerTestSession(undefined, page);
   const ctx: RunCtx = { page, mode: opts.mode ?? 'human', timeout: opts.timeout, caller: data.scope };
   // The browser in focus is this page's: a loop's member and context stay put between phrases.
@@ -6142,7 +6193,7 @@ export async function pb(
   // may supply verbs or whole phrases (Dan, 2026-12-02). Every other step is read first, and its
   // templates only ever fill values.
   if (/\$[A-Z]/.test(sentence)) await refreshReserved(sentence, currentSettings().liveCache);
-  const plan = parseSentence(opts.dynamic ? String(resolve(sentence)) : sentence);
+  const plan = readStep(opts.dynamic ? String(resolve(sentence)) : sentence);
   // Typed text normalised like the blocks (batch 26, judgment call 5): an older form runs as it
   // reads, with a quiet hint in the detailed log of how it is written now.
   {
