@@ -78,7 +78,7 @@ With conditions now a comma chain of clauses (`if A is visible, B is checked or 
 
 **Closed by later holds (confirm only):**
 - **Ambiguity 4** (mixed `and` / `or`): **[closed, held, Dan 15:32]** answered by the minimal-parentheses rule. In the blocks: click any item and choose "make a group". It becomes a small group holding that item, with its own and/or, to add siblings inside. There is no separate toolbox block. It works for filters and values alike (`containing "A", "B" and ("C" or "D")`), and parentheses print only where the text needs them. Plain lists stay as batch 29 has them.
-- **Ambiguity 11** (a duration as a condition): R6 as changed (limits are ordinary conditions); the meaning (time passed since the step began, passes run) is only detail.
+- **Ambiguity 11** (a duration as a condition): **[closed, held, Dan 15:35]** In a list of conditions, `3 minutes` means three minutes have passed since the step began. Passes are counted with a new word, `tries` (`repeat until the Dialog is visible or 5 tries`), so `times` always means "do it that many times" (`click the Button 5 times`). A count on `try` (`try 5 times`) was weighed and dropped: `repeat 5 times` with a `try` inside says it.
 - **Ambiguity 13** (a check with nothing to claim): everything is a filter (held): false when nothing is left.
 - **Ambiguity 15** (`under`, `next to`): the `immediately` modifier and `near` cover them; drop both.
 - **Ambiguity 16** (`with` / `containing` / `of`): already as held (batch 29 and 13:20); nothing to change.
