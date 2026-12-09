@@ -1,0 +1,491 @@
+// Runs a Queries tree over any source (AGENTS.md principle 21: the core takes generic inputs; thin
+// adapters know the sources). The page adapter lives in the steps module; the tests use a plain tree.
+//
+// The rules it follows (docs/research/lexicon.md; docs/research/quantifiers-worked-examples.md):
+// - every query word is a filter; finding nothing is an empty set, never a failure on its own;
+// - front states filter first, then `#n` picks, then the filters after the type, then an ordinal,
+//   a range or every Nth picks from what is left (counting restarts in the set it is given);
+// - an ordinal or a pick inside a quantifier works per member (`the 2nd Cell in every Row`);
+// - in a chain, `with` and `containing` look inside each candidate: `every` needs at least one and
+//   all passing, `any` at least one passing, `no` none passing, a count the number left after the
+//   filters (batch 26);
+// - as a check the two questions come in order: is the set empty, then how do the members tally.
+import { PbError } from '../registry/index.ts';
+import type { Claim, Filter, Operand, Position, Thing, Value } from './query.ts';
+import { isPlural } from './query.ts';
+
+export interface Adapter<N> {
+  /** Every element of a type (any element when undefined), in page order, inside `within` when given. */
+  find(type: string | undefined, opts: { name?: Value; within?: N }): Promise<N[]>;
+  /** A state of an element (checked, visible, red, empty, blank...). */
+  state(n: N, state: string): Promise<boolean>;
+  /**
+   * A relation between two elements, defined by the whole (hard rule): in, of, near, before, after,
+   * above, below, left of, right of, overlap. `of` falls back to `in` where a type defines nothing.
+   */
+  relate(n: N, word: string, other: N): Promise<boolean>;
+  /** The text a value comparison reads (an element's content). */
+  text(n: N): Promise<string>;
+  /** A part or a reading of an element (value, content, label, name, number...); default: its default value. */
+  read?(n: N, vtype?: string): Promise<unknown>;
+  /** Two handles to the same element. */
+  same(a: N, b: N): boolean;
+  /** Is the element of this type (the `is a Textbox` claim)? */
+  isType?(n: N, type: string): Promise<boolean>;
+  /** A value as the run sees it ({{x}} resolved lazily, when reached): the data side's hook. */
+  value?(v: Value): unknown;
+  /** What `it` and `them` stand for here. */
+  it?(word: 'it' | 'them'): N[] | unknown;
+}
+
+export interface EvalOptions {
+  /** `every` on an empty set (batch 21): fail (the default), warn, or silent. */
+  emptyEvery?: 'fail' | 'warn' | 'silent';
+  /** Where a warning goes. */
+  warn?: (msg: string) => void;
+  /** The scope the whole query is found in (a context phrase, a loop member). */
+  scope?: unknown;
+}
+
+/** One member of a set: an element, or a plain value. */
+export type Item<N> = { node: N } | { value: unknown };
+
+interface Fixed<N> {
+  kind: 'fixed';
+  nodes: N[];
+}
+
+// ---------- values ----------
+
+const norm = (s: string) => s.replace(/[\s ]+/g, ' ').trim();
+
+function plainValue<N>(v: Value, a: Adapter<N>): unknown {
+  let x: unknown =
+    v.quote === 'number'
+      ? Number(v.text)
+      : v.quote === 'template' || v.quote === 'slot'
+        ? a.value?.(v)
+        : v.text;
+  if (v.quote === 'template' && a.value === undefined) x = undefined;
+  return v.vtype ? convert(x, v.vtype) : x;
+}
+
+/** Read a value as a value type (it reads its left side, batch 18). */
+export function convert(x: unknown, vtype: string): unknown {
+  switch (vtype) {
+    case 'number':
+    case 'float': {
+      const n = typeof x === 'number' ? x : Number(String(x ?? '').replace(/[^\d.eE+-]/g, ''));
+      return n;
+    }
+    case 'integer':
+      return Math.trunc(Number(String(x ?? '').replace(/[^\d.eE+-]/g, '')));
+    case 'text':
+    case 'content':
+    case 'value':
+    case 'label':
+    case 'name':
+      return x === undefined || x === null ? '' : String(x);
+    case 'regex':
+      return x instanceof RegExp ? x : new RegExp(String(x));
+    case 'count':
+      return Array.isArray(x) ? x.length : Number(x);
+    case 'times': {
+      const n = Array.isArray(x) ? x.length : Number(x);
+      if (!Number.isInteger(n) || n < 0)
+        throw new PbError('E_INPUT', `"${String(x)}" is not a number of times`, {
+          possibleCause:
+            'this may be because repeat takes only a number (turn a set into a number with count)',
+        });
+      return n;
+    }
+    default:
+      return x;
+  }
+}
+
+/** A value comparison (equaling, containing, starting with, ending with, matching, greater than, less than). */
+export function compareValues(word: string, have: unknown, want: unknown): boolean {
+  if (word === 'greater than' || word === 'less than') {
+    const h = Number(have);
+    const w = Number(want);
+    if (Number.isNaN(h) || Number.isNaN(w)) return false;
+    return word === 'greater than' ? h > w : h < w;
+  }
+  const h = norm(String(have ?? ''));
+  if (want instanceof RegExp || word === 'match') {
+    const re = want instanceof RegExp ? want : new RegExp(String(want));
+    const src = re.source;
+    const anchored =
+      word === 'equal'
+        ? `^(?:${src})$`
+        : word === 'start with'
+          ? `^(?:${src})`
+          : word === 'end with'
+            ? `(?:${src})$`
+            : src;
+    return new RegExp(anchored, re.flags).test(h);
+  }
+  const w = norm(String(want ?? ''));
+  if (typeof have === 'number' && word === 'equal') return have === Number(want);
+  switch (word) {
+    case 'equal':
+      return h === w;
+    case 'contain':
+    case 'with':
+      return h.includes(w);
+    case 'start with':
+      return h.startsWith(w);
+    case 'end with':
+      return h.endsWith(w);
+    default:
+      throw new PbError('E_INPUT', `"${word}" does not compare values`);
+  }
+}
+
+// ---------- positions ----------
+
+/** The members a position takes, in order (a range written backwards comes back reversed). */
+export function pickPosition<T>(set: T[], p: Position, warn?: (m: string) => void): T[] {
+  const at = (x: { n: number; fromEnd?: boolean }) => (x.fromEnd ? set.length - x.n : x.n - 1);
+  const a = at(p);
+  if (!p.to) return a >= 0 && a < set.length ? [set[a]] : [];
+  const b = at(p.to);
+  const lo = Math.max(0, Math.min(a, b));
+  const hi = Math.min(set.length - 1, Math.max(a, b));
+  const out = lo <= hi ? set.slice(lo, hi + 1) : [];
+  if (a > b) {
+    if (!!p.fromEnd !== !!p.to.fromEnd)
+      warn?.(
+        `the range came out reversed with ${set.length} members (one end counts from the start, the other from the end)`,
+      );
+    return out.reverse();
+  }
+  return out;
+}
+
+/** Every Nth member (batch 27): from the start, or from the end in reverse order. */
+export function everyNth<T>(set: T[], p: Position): T[] {
+  const out: T[] = [];
+  if (p.n < 1) return out;
+  if (p.fromEnd) for (let k = set.length - p.n; k >= 0; k -= p.n) out.push(set[k]);
+  else for (let k = p.n - 1; k < set.length; k += p.n) out.push(set[k]);
+  return out;
+}
+
+function countHolds(word: string, have: number, want: number): boolean {
+  switch (word) {
+    case 'more than':
+      return have > want;
+    case 'fewer than':
+      return have < want;
+    case 'at least':
+      return have >= want;
+    case 'at most':
+      return have <= want;
+    default:
+      return have === want;
+  }
+}
+
+// ---------- the evaluator ----------
+
+export class Evaluator<N> {
+  readonly a: Adapter<N>;
+  readonly opts: EvalOptions;
+  constructor(a: Adapter<N>, opts: EvalOptions = {}) {
+    this.a = a;
+    this.opts = opts;
+  }
+
+  warn(m: string): void {
+    this.opts.warn?.(m);
+  }
+
+  /** The members of an operand. */
+  async set(o: Operand | Fixed<N>, scope?: N): Promise<Item<N>[]> {
+    switch (o.kind) {
+      case 'fixed':
+        return o.nodes.map((node) => ({ node }));
+      case 'value':
+        return [{ value: plainValue(o, this.a) }];
+      case 'list': {
+        const out: Item<N>[] = [];
+        for (const x of o.items) out.push(...(await this.set(x, scope)));
+        return out;
+      }
+      case 'it': {
+        const r = this.a.it?.(o.word);
+        if (r === undefined) throw new PbError('E_INPUT', `"${o.word}" has nothing to refer to`);
+        return Array.isArray(r) ? r.map((node) => ({ node: node as N })) : [{ value: r }];
+      }
+      case 'of': {
+        const inside = await this.set(o.inside, scope);
+        if (o.vtype === 'count') return [{ value: inside.length }];
+        if (o.vtype === 'matches') {
+          const re = new RegExp(String(plainValue(o.extra!, this.a)), 'g');
+          const out: Item<N>[] = [];
+          for (const it of inside) {
+            const t = 'node' in it ? await this.a.text(it.node) : String(it.value ?? '');
+            for (const m of t.matchAll(re)) out.push({ value: m[0] });
+          }
+          return out;
+        }
+        return Promise.all(inside.map(async (it) => ({ value: await this.read(it, o.vtype) })));
+      }
+      case 'thing': {
+        const nodes = await this.nodes(o, scope);
+        if (o.vtype === 'count') return [{ value: nodes.length }];
+        if (o.vtype)
+          return Promise.all(nodes.map(async (node) => ({ value: await this.read({ node }, o.vtype) })));
+        return nodes.map((node) => ({ node }));
+      }
+    }
+  }
+
+  async read(it: Item<N>, vtype?: string): Promise<unknown> {
+    if (!('node' in it)) return vtype ? convert(it.value, vtype) : it.value;
+    const raw = this.a.read ? await this.a.read(it.node, vtype) : await this.a.text(it.node);
+    return vtype && !['content', 'value', 'label', 'name', 'attribute'].includes(vtype)
+      ? convert(raw, vtype)
+      : raw;
+  }
+
+  /** The elements a thing finds (without its quantifier: that is how they tally). */
+  async nodes(th: Thing, scope?: N): Promise<N[]> {
+    // An ordinal or a pick inside a quantifier works per member (batch 26).
+    if (th.position || th.pick !== undefined || th.nth) {
+      const k = th.filters.findIndex(
+        (f) =>
+          f.kind === 'couple' &&
+          f.object.kind === 'thing' &&
+          (f.object.quant === 'every' || f.object.quant === 'any') &&
+          f.word !== 'with' &&
+          f.word !== 'contain',
+      );
+      if (k >= 0) {
+        const f = th.filters[k] as Extract<Filter, { kind: 'couple' }>;
+        const obj = f.object as Thing;
+        const members = await this.nodes({ ...obj, quant: undefined, test: undefined }, scope);
+        if (obj.quant === 'every' && !members.length) this.emptyEvery(obj);
+        const out: N[] = [];
+        for (const m of members) {
+          const filters = th.filters.map((x, j) =>
+            j === k ? ({ ...f, object: { kind: 'fixed', nodes: [m] } as unknown as Operand } as Filter) : x,
+          );
+          const got = await this.nodes({ ...th, filters }, scope);
+          if (!got.length && obj.quant === 'every')
+            this.warn(`one ${obj.type ?? 'member'} has no ${th.type ?? 'match'} at that position`);
+          for (const g of got) if (!out.some((x) => this.a.same(x, g))) out.push(g);
+        }
+        return out;
+      }
+    }
+    let set = await this.a.find(th.type, {
+      ...(th.name ? { name: th.name } : {}),
+      ...(scope !== undefined ? { within: scope } : {}),
+    });
+    for (const s of th.states)
+      set = await this.keep(set, async (n) => (await this.a.state(n, s.state)) !== !!s.not);
+    if (th.pick !== undefined) set = set.length >= th.pick ? [set[th.pick - 1]] : [];
+    for (const f of th.filters) set = await this.keep(set, (n) => this.filter(n, f, scope));
+    if (th.nth) set = everyNth(set, th.nth);
+    else if (th.position) set = pickPosition(set, th.position, (m) => this.warn(m));
+    return set;
+  }
+
+  async keep(set: N[], test: (n: N) => Promise<boolean>): Promise<N[]> {
+    const out: N[] = [];
+    for (const n of set) if (await test(n)) out.push(n);
+    return out;
+  }
+
+  emptyEvery(th: Thing): void {
+    const how = this.opts.emptyEvery ?? 'fail';
+    const msg = `every ${th.type ?? 'element'}: none was found, and every needs at least one`;
+    if (how === 'fail')
+      throw new PbError('E_NOT_FOUND', msg, {
+        possibleCause: `this may be because nothing matched yet; "any ${th.type ?? 'element'}" is the form that allows none (the empty-set setting can lower this)`,
+      });
+    if (how === 'warn') this.warn(msg);
+  }
+
+  /** Does one candidate pass one filter? */
+  async filter(n: N, f: Filter, scope?: N): Promise<boolean> {
+    if (f.kind === 'state') return (await this.a.state(n, f.state)) !== !!f.not;
+    return (await this.couple(n, f.word, f.object, f.and, scope)) !== !!f.not;
+  }
+
+  async couple(
+    n: N,
+    word: string,
+    object: Operand | Fixed<N>,
+    and: Operand | undefined,
+    scope?: N,
+  ): Promise<boolean> {
+    if (object.kind === 'list' && object.items.some((x) => x.kind !== 'value')) {
+      const parts = await Promise.all(object.items.map((x) => this.couple(n, word, x, undefined, scope)));
+      return object.by === 'and' ? parts.every(Boolean) : parts.some(Boolean);
+    }
+    if (object.kind === 'value' || object.kind === 'list' || object.kind === 'of') {
+      const wants = (await this.set(object as Operand, scope)).map((x) =>
+        'value' in x ? x.value : undefined,
+      );
+      const have = await this.a.text(n);
+      const by = object.kind === 'list' ? object.by : 'or';
+      const res = wants.map((w) => compareValues(word === 'with' ? 'contain' : word, have, w));
+      return by === 'and' ? res.every(Boolean) : res.some(Boolean);
+    }
+    if (word === 'with' || word === 'contain') {
+      // Looking inside the candidate: the quantifier or a count says how many must pass.
+      if (object.kind === 'fixed') {
+        for (const m of object.nodes) if (await this.a.relate(m, 'in', n)) return true;
+        return false;
+      }
+      if (object.kind !== 'thing') return false;
+      const inner = await this.nodes({ ...object, quant: undefined, test: undefined, count: undefined }, n);
+      const passes = async (m: N) => (object.test ? this.claim({ node: m }, object.test) : true);
+      if (object.quant === 'every') {
+        if (!inner.length) return false; // a Row with no Cells drops out (batch 23)
+        for (const m of inner) if (!(await passes(m))) return false;
+        return true;
+      }
+      if (object.quant === 'no') {
+        for (const m of inner) if (await passes(m)) return false;
+        return true;
+      }
+      if (object.count) {
+        const want =
+          typeof object.count.n === 'number' ? object.count.n : Number(plainValue(object.count.n, this.a));
+        return countHolds(object.count.word, inner.length, want);
+      }
+      for (const m of inner) if (await passes(m)) return true;
+      return false;
+    }
+    // A relation to things found on their own (in, of, near, before, after, between...).
+    const others =
+      object.kind === 'fixed'
+        ? object.nodes
+        : object.kind === 'thing'
+          ? await this.nodes({ ...object, quant: undefined, test: undefined }, scope)
+          : (await this.set(object, scope)).flatMap((x) => ('node' in x ? [x.node] : []));
+    const rel = async (o: N) =>
+      word === 'between' ? false : (word === 'in' && this.a.same(n, o)) || (await this.a.relate(n, word, o));
+    if (word === 'between') {
+      const ends = object.kind === 'thing' ? await this.nodes(object, scope) : others;
+      const after = and ? (and.kind === 'thing' ? await this.nodes(and, scope) : []) : [];
+      for (const x of ends)
+        if (await this.a.relate(n, 'after', x))
+          for (const y of after) if (await this.a.relate(n, 'before', y)) return true;
+      return false;
+    }
+    const quant = object.kind === 'thing' ? object.quant : undefined;
+    if (quant === 'every') {
+      if (!others.length) return false;
+      for (const o of others) if (!(await rel(o))) return false;
+      return true;
+    }
+    if (quant === 'no') {
+      for (const o of others) if (await rel(o)) return false;
+      return true;
+    }
+    for (const o of others) if (await rel(o)) return true;
+    return false;
+  }
+
+  /** Does one member pass a claim? */
+  async claim(it: Item<N>, c: Claim, scope?: N): Promise<boolean> {
+    let r: boolean;
+    switch (c.kind) {
+      case 'exists':
+        r = true;
+        break;
+      case 'state':
+        if ('node' in it) r = await this.a.state(it.node, c.state);
+        else r = valueState(it.value, c.state);
+        break;
+      case 'type':
+        r = 'node' in it && !!(await this.a.isType?.(it.node, c.type));
+        break;
+      case 'couple':
+        if ('node' in it) r = await this.couple(it.node, c.word, c.object, c.and, scope);
+        else {
+          const wants = (await this.set(c.object, scope)).map((x) => ('value' in x ? x.value : undefined));
+          const by = c.object.kind === 'list' ? c.object.by : 'or';
+          const res = wants.map((w) => compareValues(c.word, it.value, w));
+          r = by === 'and' ? res.every(Boolean) : res.some(Boolean);
+        }
+        break;
+    }
+    return r !== !!c.not;
+  }
+
+  /**
+   * A check (batch 21 to 25): every passes when all members pass (empty: the setting, fail by
+   * default), any when at least one does (false on empty), no when none does (true on empty). With
+   * no quantifier, `the X` passes when one member passes; a plural or a count when all do.
+   */
+  async check(subject: Operand, claim: Claim, scope?: N): Promise<CheckResult> {
+    const quant = subject.kind === 'thing' ? subject.quant : undefined;
+    const inner = subject.kind === 'thing' && quant ? { ...subject, quant: undefined } : subject;
+    const members = await this.set(inner, scope);
+    if (claim.kind === 'exists' && !quant) {
+      const pass = members.length > 0 !== !!claim.not;
+      return { pass, members: members.length, passed: claim.not ? 0 : members.length };
+    }
+    let passed = 0;
+    for (const m of members) if (await this.claim(m, claim, scope)) passed++;
+    const n = members.length;
+    let pass: boolean;
+    let empty: CheckResult['empty'];
+    if (quant === 'every') {
+      if (!n) {
+        const how = this.opts.emptyEvery ?? 'fail';
+        empty = how;
+        pass = how !== 'fail';
+        if (how === 'warn') this.warn(`every ${(subject as Thing).type ?? 'element'}: none was found`);
+      } else pass = passed === n;
+    } else if (quant === 'any') pass = passed > 0;
+    else if (quant === 'no') pass = passed === 0;
+    else if (isPlural(subject)) pass = n > 0 && passed === n;
+    else pass = passed > 0;
+    return { pass, members: n, passed, ...(empty ? { empty } : {}) };
+  }
+
+  /**
+   * What an action acts on (batch 21, 22): every and any act on each member; on an empty set every
+   * fails (the setting), any does nothing; no acts on nothing (the "no action" label).
+   */
+  async targets(o: Operand, scope?: N): Promise<{ items: Item<N>[]; noAction?: 'no' | 'empty' }> {
+    const quant = o.kind === 'thing' ? o.quant : undefined;
+    if (quant === 'no') return { items: [], noAction: 'no' };
+    const inner = o.kind === 'thing' && quant ? { ...o, quant: undefined } : o;
+    const items = await this.set(inner, scope);
+    if (!items.length && quant === 'every') this.emptyEvery(o as Thing);
+    if (!items.length && quant === 'any') return { items, noAction: 'empty' };
+    return { items };
+  }
+}
+
+export interface CheckResult {
+  pass: boolean;
+  members: number;
+  passed: number;
+  /** An `every` on an empty set, and how the setting took it. */
+  empty?: 'fail' | 'warn' | 'silent';
+}
+
+/** States of a value (batch 24): empty (nothing at all) and blank (nothing but white space). */
+export function valueState(v: unknown, state: string): boolean {
+  const s = v === undefined || v === null ? '' : typeof v === 'string' ? v : JSON.stringify(v);
+  switch (state) {
+    case 'empty':
+      return s === '' || (Array.isArray(v) && !v.length);
+    case 'blank':
+      return s.trim() === '';
+    default:
+      throw new PbError('E_INPUT', `"${state}" is a state of elements, not of values`, {
+        possibleCause: 'this may be because values take the states empty and blank (batch 24)',
+      });
+  }
+}

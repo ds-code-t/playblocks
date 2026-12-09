@@ -1,0 +1,578 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import {
+  type Adapter,
+  checkItReach,
+  checkQuantifiedSlots,
+  closest,
+  defineWord,
+  Evaluator,
+  everyNth,
+  formFor,
+  formOf,
+  noAction,
+  normaliseCheck,
+  normaliseQuery,
+  normaliseSentence,
+  type Operand,
+  parseCheck,
+  parseLoopHead,
+  parseQuery,
+  parseWaitUntil,
+  pickPosition,
+  pluralOf,
+  resetWords,
+  singularOf,
+  splitLimits,
+  type Thing,
+  typesFrom,
+  valueState,
+  verbForms,
+  writeCheck,
+  writeOperand,
+} from './index.ts';
+
+// ---------- a plain tree for the evaluator (principle 21) ----------
+
+interface N {
+  type: string;
+  text?: string;
+  states?: string[];
+  kids?: N[];
+  parent?: N;
+  order?: number;
+}
+
+function tree(root: N): N[] {
+  const all: N[] = [];
+  const walk = (n: N, parent?: N) => {
+    n.parent = parent;
+    n.order = all.length;
+    all.push(n);
+    for (const k of n.kids ?? []) walk(k, n);
+  };
+  walk(root);
+  return all;
+}
+
+const inside = (n: N, a: N): boolean => {
+  for (let p = n.parent; p; p = p.parent) if (p === a) return true;
+  return false;
+};
+const textOf = (n: N): string => [n.text ?? '', ...(n.kids ?? []).map(textOf)].filter(Boolean).join(' ');
+
+function adapter(all: N[], vars: Record<string, unknown> = {}): Adapter<N> {
+  return {
+    async find(type, { name, within }) {
+      return all.filter(
+        (n) =>
+          (type === undefined || n.type === type) &&
+          (name === undefined || textOf(n) === name.text) &&
+          (within === undefined || inside(n, within)) &&
+          n.type !== 'Page',
+      );
+    },
+    async state(n, s) {
+      if (s === 'unchecked') return !n.states?.includes('checked');
+      return !!n.states?.includes(s);
+    },
+    async relate(n, word, o) {
+      if (word === 'in' || word === 'of') return inside(n, o);
+      if (word === 'before') return n.order! < o.order! && !inside(n, o) && !inside(o, n);
+      if (word === 'after') return n.order! > o.order! && !inside(n, o) && !inside(o, n);
+      if (word === 'near') return n.parent === o.parent && n !== o;
+      return false;
+    },
+    async text(n) {
+      return textOf(n);
+    },
+    same: (a, b) => a === b,
+    async isType(n, t) {
+      return n.type === t;
+    },
+    value: (v) => vars[v.text],
+  };
+}
+
+const TYPES = typesFrom([
+  'Row',
+  'Cell',
+  'Button',
+  'Checkbox',
+  'Link',
+  'Table',
+  'Dialog',
+  'Panel',
+  'Card',
+  'Heading',
+  'Paragraph',
+  'Textbox',
+  'Column Header Cell',
+  'Column',
+  'Box',
+  'Label',
+  'Element',
+]);
+const P = { types: TYPES };
+
+const row = (...cells: (string | [string, string[]])[]): N => ({
+  type: 'Row',
+  kids: cells.map((c) =>
+    typeof c === 'string' ? { type: 'Cell', text: c } : { type: 'Cell', text: c[0], states: c[1] },
+  ),
+});
+
+async function check(all: N[], src: string, opts = {}) {
+  const c = parseCheck(src, P);
+  return new Evaluator(adapter(all), opts).check(c.subject, c.claim);
+}
+
+async function find(all: N[], src: string) {
+  const { query } = parseQuery(src, P);
+  const items = await new Evaluator(adapter(all)).set(query);
+  return items.map((x) => ('node' in x ? textOf(x.node) : x.value));
+}
+
+// ---------- word forms (batch 20, G169) ----------
+
+describe('word forms from the dictionary', () => {
+  test('plurals: irregular from the list, the rest by rule and marked unsure', () => {
+    assert.deepEqual(pluralOf('Child'), { word: 'Children' });
+    assert.deepEqual(pluralOf('Checkbox'), { word: 'Checkboxes' });
+    assert.deepEqual(pluralOf('Column Header Cell'), { word: 'Column Header Cells' });
+    assert.deepEqual(pluralOf('Gizmo'), { word: 'Gizmos', unsure: true });
+    assert.deepEqual(pluralOf('Case ID'), { word: 'Case IDs' });
+    assert.equal(singularOf('Children')?.word, 'Child');
+    assert.equal(singularOf('Rows')?.word, 'Row');
+    assert.equal(singularOf('Loading'), undefined);
+    assert.equal(singularOf('Box'), undefined);
+  });
+  test('verbs looked up exactly: hoping is hope, hopping is hop', () => {
+    assert.deepEqual(formOf('hoping'), { base: 'hope', form: 'ing' });
+    assert.deepEqual(formOf('hopping'), { base: 'hop', form: 'ing' });
+    assert.deepEqual(formOf('overlaps'), { base: 'overlap', form: 's' });
+    assert.equal(verbForms('equal').ing, 'equaling');
+    assert.equal(verbForms('start with').s, 'starts with');
+    assert.equal(verbForms('wibble').unsure, true);
+  });
+  test('spell check gives the closest known word', () => {
+    assert.equal(closest('Chekbox', ['Checkbox', 'Button']), 'Checkbox');
+    assert.equal(closest('Zebra', ['Checkbox', 'Button']), undefined);
+  });
+  test('every query word has a filter form and a claim form (batch 20)', () => {
+    assert.equal(formFor('contain', 'filter'), 'containing');
+    assert.equal(formFor('contain', 'claim'), 'contains');
+    assert.equal(formFor('contain', 'claim', true), 'contain');
+    assert.equal(formFor('near', 'claim'), 'is near');
+    assert.equal(formFor('with', 'claim'), 'has');
+    assert.equal(formFor('checked', 'claim', true), 'are checked');
+    assert.equal(formFor('equal', 'filter'), 'equaling');
+    assert.equal(formFor('before', 'claim'), 'is before');
+  });
+  test('a project word: forms filled in, clashes refused', () => {
+    try {
+      const w = defineWord({ kind: 'coupling', word: 'abutting' });
+      assert.equal(typeof w === 'object' && w.claim[0], 'abuts');
+      assert.throws(() => defineWord({ kind: 'coupling', word: 'contains' }), /already a word/);
+      assert.throws(() => defineWord({ kind: 'value type', word: 'Phone' }), /lowercase/);
+      defineWord({ kind: 'value type', word: 'phone-number' });
+    } finally {
+      resetWords();
+    }
+  });
+});
+
+// ---------- the parser and writer (G167, G168, G173 to G176) ----------
+
+describe('Queries: reading and writing back', () => {
+  const round = (src: string, want = src) => assert.equal(normaliseQuery(src, P).text, want);
+  test('names, counts and picks never mix (batch 18, 19)', () => {
+    round('the "Save" Button');
+    round('Row #2');
+    round('the 2nd Row containing a "Save" Button');
+    const q = parseQuery('Row with 3 Cells', P).query as Thing;
+    assert.equal(q.filters[0].kind === 'couple' && (q.filters[0].object as Thing).count?.n, 3);
+    round('Row with at least 2 checked Cells');
+    round('Row with more than 1 Cells', 'Row with more than 1 Cell');
+  });
+  test('ordinals, from last, ranges, every Nth (batch 18, 27)', () => {
+    round('the 2nd from last Row');
+    round('the 1st to 3rd Rows');
+    round('the 3rd to 2nd from last Rows');
+    round('every 2nd Cell');
+    round('every 2nd from last Cell');
+    assert.throws(() => parseQuery('the 2nd Row #3', P), /inside an ordinal/);
+  });
+  test('the -ing form filters, nearest attachment, and climbing back (batch 19)', () => {
+    const q = parseQuery('Row containing a Cell containing a Link', P).query as Thing;
+    assert.equal(q.filters.length, 1);
+    const cell = (q.filters[0] as { object: Thing }).object;
+    assert.equal(cell.type, 'Cell');
+    assert.equal(cell.filters.length, 1);
+    const both = parseQuery('a Row containing a Cell and containing a Link', P).query as Thing;
+    assert.equal(both.filters.length, 2, 'and climbs back to the Row');
+    round('Row equaling "x"');
+  });
+  test('`that` is read past, with a hint; `that is` after a pick stays (batch 19, 24)', () => {
+    const r = normaliseQuery('the Row that contains "A"', P);
+    assert.equal(r.text, 'the Row containing "A"');
+    assert.ok(r.hints.some((h) => /that/.test(h.from)));
+    round('Checkbox #2 that is checked');
+    const front = normaliseQuery('the Checkbox that is checked', P);
+    assert.ok(front.hints.some((h) => /in front/.test(h.to)));
+  });
+  test('quantifiers: one form each; all and none of read as every and no with a hint (batch 25)', () => {
+    round('every Row');
+    round('Row with every Cell checked');
+    round('Row with no Cells checked');
+    round('Row with any Cell checked');
+    const all = normaliseQuery('all Rows', P);
+    assert.equal(all.text, 'every Row');
+    assert.equal(all.hints[0].to, 'every');
+    assert.equal(normaliseQuery('none of the Cells', P).text, 'no Cells');
+  });
+  test('value types read their left side, and the of form (batch 18)', () => {
+    round('Cells count');
+    round('count of Rows containing "A"');
+    round('matches of /\\d+/ in "order 123"');
+    round('"5" number');
+    round('{{total}} number');
+    assert.throws(() => parseQuery('the button', P), /lowercase/);
+  });
+  test('type names: longest known wins, case-sensitive (G161)', () => {
+    const q = parseQuery('the Column Header Cell', P).query as Thing;
+    assert.equal(q.type, 'Column Header Cell');
+    const u = parseQuery('the Column_Header_Cell', P).query as Thing;
+    assert.equal(u.type, 'Column Header Cell');
+  });
+  test('negation flips the next filter; without is not with', () => {
+    round('Row not containing "x"');
+    const w = normaliseQuery('Row without a Link', P);
+    assert.equal(w.text, 'Row not with a Link');
+    assert.throws(() => parseQuery('Row whose Cell is red', P), /whose/);
+  });
+  test('between, before, after (batch 27)', () => {
+    round('Paragraph after the "Billing" Heading');
+    round('Paragraph between the "A" Heading and the "B" Heading');
+  });
+});
+
+describe('the claim slot (batch 24, judgment call 4)', () => {
+  test('a claim written is the claim', () => {
+    const c = parseCheck('Row #3 contains "Done"', P);
+    assert.equal(c.claim.kind, 'couple');
+    assert.equal(writeCheck(c), 'Row #3 contains "Done"');
+  });
+  test('the last piece at the subject level pops out', () => {
+    const c = parseCheck('the Row containing "Done"', P);
+    assert.equal(c.popped, 'filter');
+    assert.equal(writeCheck(c), 'the Row contains "Done"');
+    const s = parseCheck('Checkbox #2 that is checked', P);
+    assert.equal(writeCheck(s), 'Checkbox #2 is checked');
+  });
+  test('never from inside a coupling word object: the in-chain test stays', () => {
+    const c = parseCheck('the Row with every Cell checked', P);
+    assert.equal(c.claim.kind, 'couple');
+    assert.equal(writeCheck(c), 'the Row has every Cell checked');
+    const lone = parseCheck('the "Save" Button', P);
+    assert.equal(lone.claim.kind, 'exists');
+  });
+  test('claims agree with the subject (batch 20)', () => {
+    assert.equal(writeCheck(parseCheck('the Rows are checked', P)), 'the Rows are checked');
+    assert.equal(writeCheck(parseCheck('every Row is checked', P)), 'every Row is checked');
+    assert.equal(writeCheck(parseCheck('no Cell is red', P)), 'no Cell is red');
+    assert.equal(writeCheck(parseCheck('the Row does not contain "x"', P)), 'the Row does not contain "x"');
+    assert.equal(writeCheck(parseCheck('the Box is near the Label', P)), 'the Box is near the Label');
+    assert.equal(writeCheck(parseCheck('the Row has 3 Cells', P)), 'the Row has 3 Cells');
+  });
+  test('old forms read with a hint: is "x" is equals "x"', () => {
+    const c = parseCheck('the Textbox is "Ada"', P);
+    assert.equal(writeCheck(c), 'the Textbox equals "Ada"');
+    assert.ok(c.hints.length);
+    assert.equal(
+      normaliseCheck('the Row that contains "A" is checked', P).text,
+      'the Row containing "A" is checked',
+    );
+  });
+  test('values take states too: empty and blank', () => {
+    assert.equal(valueState('', 'empty'), true);
+    assert.equal(valueState('  ', 'empty'), false);
+    assert.equal(valueState('  ', 'blank'), true);
+    const c = parseCheck('{{name}} is blank', P);
+    assert.equal(c.subject.kind, 'value');
+  });
+});
+
+// ---------- the worked examples (docs/research/quantifiers-worked-examples.md) ----------
+
+describe('quantifiers: the worked table', () => {
+  const rows = (states: (string | undefined)[]) =>
+    tree({
+      type: 'Page',
+      kids: states.map((s, k) => ({ type: 'Row', text: `r${k}`, states: s ? [s] : [] })),
+    });
+  const empty = tree({ type: 'Page', kids: [] });
+  const some = rows(['red', undefined]);
+  const allRed = rows(['red', 'red']);
+  const cases: [string, boolean, boolean, boolean][] = [
+    ['every Row is red', false, false, true],
+    ['any Row is red', false, true, true],
+    ['no Row is red', true, false, false],
+  ];
+  for (const [src, e, s, a] of cases)
+    test(`verify ${src}: empty ${e}, some ${s}, all ${a}`, async () => {
+      assert.equal((await check(empty, src)).pass, e);
+      assert.equal((await check(some, src)).pass, s);
+      assert.equal((await check(allRed, src)).pass, a);
+    });
+  test('the empty-set setting lowers every to a warning or silent', async () => {
+    const warned: string[] = [];
+    assert.equal(
+      (await check(empty, 'every Row is red', { emptyEvery: 'warn', warn: (m: string) => warned.push(m) }))
+        .pass,
+      true,
+    );
+    assert.equal(warned.length, 1);
+    assert.equal((await check(empty, 'every Row is red', { emptyEvery: 'silent' })).pass, true);
+  });
+  test('actions: every fails on empty, any does nothing, no acts on nothing', async () => {
+    const ev = new Evaluator(adapter(empty));
+    await assert.rejects(
+      ev.targets(parseQuery('every unchecked Checkbox', P).query),
+      /every needs at least one/,
+    );
+    assert.deepEqual(await ev.targets(parseQuery('any unchecked Checkbox', P).query), {
+      items: [],
+      noAction: 'empty',
+    });
+    const boxes = tree({
+      type: 'Page',
+      kids: [
+        { type: 'Checkbox', text: 'a' },
+        { type: 'Checkbox', text: 'b', states: ['checked'] },
+      ],
+    });
+    const ev2 = new Evaluator(adapter(boxes));
+    assert.equal((await ev2.targets(parseQuery('every unchecked Checkbox', P).query)).items.length, 1);
+    assert.equal((await ev2.targets(parseQuery('no Checkbox', P).query)).noAction, 'no');
+  });
+  test('the strict form: every Cell is not red (at least one, none red)', async () => {
+    assert.equal((await check(empty, 'every Row is not red')).pass, false);
+    assert.equal((await check(rows([undefined]), 'every Row is not red')).pass, true);
+  });
+});
+
+describe('quantifiers inside a chain', () => {
+  const page = tree({
+    type: 'Page',
+    kids: [
+      row(['a', ['checked']], ['b', ['checked']]),
+      row(['c', ['checked']], 'd'),
+      row('e', 'f'),
+      { type: 'Row', text: 'empty' },
+    ],
+  });
+  test('Row with every Cell checked: at least one Cell, all checked', async () => {
+    assert.deepEqual(await find(page, 'every Row with every Cell checked'), ['a b']);
+  });
+  test('Row with any Cell checked: at least one checked', async () => {
+    assert.deepEqual(await find(page, 'every Row with any Cell checked'), ['a b', 'c d']);
+  });
+  test('Row with no Cells checked: zero checked, empty rows too', async () => {
+    assert.deepEqual(await find(page, 'every Row with no Cells checked'), ['e f', 'empty']);
+  });
+  test('counts are taken after the filters (batch 26)', async () => {
+    assert.deepEqual(await find(page, 'every Row with 1 checked Cell'), ['c d']);
+    assert.deepEqual(await find(page, 'every Row with 2 Cells and no unchecked Cell'), ['a b']);
+    assert.deepEqual(await find(page, 'every Row with at least 1 checked Cell'), ['a b', 'c d']);
+    assert.deepEqual(await find(page, 'every Row with fewer than 1 Cells'), ['empty']);
+  });
+  test('verify the Row with every Cell checked keeps the in-chain test (judgment call 4)', async () => {
+    assert.equal((await check(page, 'the Row with every Cell checked')).pass, true);
+    const none = tree({ type: 'Page', kids: [row('x')] });
+    assert.equal((await check(none, 'the Row with every Cell checked')).pass, false);
+  });
+});
+
+describe('positions', () => {
+  const cells = tree({
+    type: 'Page',
+    kids: [row('1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16')],
+  });
+  test('ordinals filter first, then pick; #n picks first (batch 19)', async () => {
+    const page = tree({ type: 'Page', kids: [row('A1', 'x', 'A2'), row('y', 'A3')] });
+    assert.deepEqual(await find(page, 'the 2nd Cell containing "A"'), ['A2']);
+    assert.deepEqual(await find(page, 'Cell #2 containing "A"'), []);
+    assert.equal((await check(page, 'Cell #2 contains "A"')).pass, false);
+  });
+  test('ranges, from last, and reversed ranges (batch 18)', async () => {
+    assert.deepEqual(await find(cells, 'the 1st to 3rd Cells'), ['1', '2', '3']);
+    assert.deepEqual(await find(cells, 'the 2nd from last Cell'), ['15']);
+    assert.deepEqual(await find(cells, 'the 3rd to 1st Cells'), ['3', '2', '1']);
+    const warned: string[] = [];
+    assert.deepEqual(
+      pickPosition([1, 2, 3, 4, 5], { n: 4, to: { n: 3, fromEnd: true } }, (m) => warned.push(m)),
+      [4, 3],
+    );
+    assert.equal(warned.length, 1);
+  });
+  test('every Nth, from either end, counting restarting in a range (batch 27)', async () => {
+    assert.deepEqual(await find(cells, 'every 2nd Cell'), ['2', '4', '6', '8', '10', '12', '14', '16']);
+    assert.deepEqual(everyNth([1, 2, 3, 4, 5, 6], { n: 2, fromEnd: true }), [5, 3, 1]);
+    assert.deepEqual(await find(cells, 'every 2nd Cell in the 3rd to last Cells'), [
+      '4',
+      '6',
+      '8',
+      '10',
+      '12',
+      '14',
+      '16',
+    ]);
+    assert.deepEqual(await find(cells, 'every 4th Cell in the 5th to last Cells'), ['8', '12', '16']);
+  });
+  test('an ordinal inside a quantifier works per member (batch 26)', async () => {
+    const page = tree({ type: 'Page', kids: [row('a', 'b'), row('c', 'd'), row('e')] });
+    assert.deepEqual(await find(page, 'the 2nd Cell in any Row'), ['b', 'd']);
+    assert.deepEqual(await find(page, 'the 2nd Cell in the Rows'), ['b']);
+  });
+});
+
+describe('values, value types and relations', () => {
+  const page = tree({
+    type: 'Page',
+    kids: [
+      { type: 'Heading', text: 'Billing' },
+      { type: 'Paragraph', text: 'p1' },
+      { type: 'Heading', text: 'Shipping' },
+      { type: 'Paragraph', text: 'p2' },
+      row('5', '7'),
+    ],
+  });
+  test('after, between (batch 27)', async () => {
+    assert.deepEqual(await find(page, 'every Paragraph after the "Shipping" Heading'), ['p2']);
+    assert.deepEqual(
+      await find(page, 'every Paragraph between the "Billing" Heading and the "Shipping" Heading'),
+      ['p1'],
+    );
+  });
+  test('count and matches', async () => {
+    assert.deepEqual(await find(page, 'Cells count'), [2]);
+    assert.deepEqual(await find(page, 'count of Cells containing "5"'), [1]);
+    assert.deepEqual(await find(page, 'matches of /\\d/ in "order 123"'), ['1', '2', '3']);
+    assert.equal((await check(page, 'Cells count equals 2')).pass, true);
+    assert.equal((await check(page, 'the 2nd Cell number greater than 6')).pass, true);
+  });
+  test('value lists: the last joining word decides', async () => {
+    assert.equal((await check(page, 'the "Billing" Heading equals "x" "Billing" or "y"')).pass, true);
+    assert.equal((await check(page, 'the 1st Paragraph contains "p" and "1"')).pass, true);
+  });
+  test('values with states, through the data hook', async () => {
+    const ev = new Evaluator(adapter([], { name: '  ' }));
+    const c = parseCheck('{{name}} is blank', P);
+    assert.equal((await ev.check(c.subject, c.claim)).pass, true);
+  });
+});
+
+// ---------- sentences (G175, G177) ----------
+
+describe('loops, waits and limits (batch 28)', () => {
+  test('for every|any|no with an as name', () => {
+    assert.deepEqual(parseLoopHead('for every Row containing a Link as "order"'), {
+      kind: 'for',
+      need: 'every',
+      what: 'Row containing a Link',
+      as: 'order',
+    });
+    assert.equal(parseLoopHead('for no Row')?.kind, 'for');
+    const hints: { from: string }[] = [];
+    assert.deepEqual(parseLoopHead('repeat for any "Order" Rows', hints as never), {
+      kind: 'for',
+      need: 'any',
+      what: '"Order" Rows',
+    });
+    assert.equal(hints.length, 1);
+  });
+  test('repeat by times or a claim, with or limits', () => {
+    assert.deepEqual(parseLoopHead('repeat 3 times'), { kind: 'times', times: '3' });
+    assert.deepEqual(parseLoopHead('repeat {{n}} times'), { kind: 'times', times: '{{n}}' });
+    assert.deepEqual(parseLoopHead('repeat Rows count times'), { kind: 'times', times: 'Rows count' });
+    assert.throws(() => parseLoopHead('repeat 3 Rows times'), /repeat takes a number/);
+    assert.throws(() => parseLoopHead('repeat 3 Rows'), /a number of times or a claim/);
+    assert.deepEqual(parseLoopHead('repeat until the "Case ID" Text is visible or 3 minutes or 5 times'), {
+      kind: 'until',
+      claim: 'the "Case ID" Text is visible',
+      limits: { ms: 180000, times: 5 },
+    });
+    assert.deepEqual(splitLimits('the "Done" Text or 20 seconds'), {
+      claim: 'the "Done" Text',
+      limits: { ms: 20000 },
+    });
+  });
+  test('wait until a claim; the step wait stays itself', () => {
+    assert.deepEqual(parseWaitUntil('wait until the Dialog is visible or 10 seconds'), {
+      claim: 'the Dialog is visible',
+      limits: { ms: 10000 },
+    });
+    assert.equal(parseWaitUntil('wait until the "X" step has finished'), undefined);
+  });
+  test('no and not with actions do nothing (batch 28)', () => {
+    assert.deepEqual(noAction('click no Button'), { phrase: 'click no Button', why: 'no' });
+    assert.deepEqual(noAction('do not click the Button'), { phrase: 'click the Button', why: 'not' });
+    assert.equal(noAction('click the Button'), undefined);
+    assert.equal(noAction('ensure no Button is visible'), undefined);
+  });
+  test('one quantified slot per step', () => {
+    const q = (s: string) => parseQuery(s, P).query as Operand;
+    assert.throws(() => checkQuantifiedSlots([q('every Card'), q('every Panel')], 'drag'), /two slots/);
+    checkQuantifiedSlots([q('every Card'), q('the "Archive" Panel')], 'drag');
+    checkQuantifiedSlots([q('every Card'), q('every Panel')], 'drag', true);
+  });
+  test('it reaches a parent only through a colon with a subject (batch 26)', () => {
+    assert.deepEqual(
+      checkItReach([{ sentence: 'for every Row containing a Link:', children: [{ sentence: 'click it' }] }]),
+      [],
+    );
+    assert.deepEqual(
+      checkItReach([
+        {
+          sentence: 'if a Dialog is visible:',
+          children: [{ sentence: 'click the Link and ensure it is visible' }],
+        },
+      ]),
+      [],
+    );
+    const bad = checkItReach([{ sentence: 'repeat 3 times:', children: [{ sentence: 'click it' }] }]);
+    assert.equal(bad.length, 1);
+    assert.match(bad[0].message, /nothing to point at/);
+  });
+  test('the sentence normaliser (judgment call 5)', () => {
+    const r = normaliseSentence('repeat for every "Order" Rows: click it');
+    assert.equal(r.text, 'for every "Order" Rows: click it');
+    assert.equal(normaliseSentence('click the Row that contains "x"').text, 'click the Row containing "x"');
+    assert.ok(
+      normaliseSentence('ensure the "Name" Textbox is "Ada"').hints.some((h) => h.to === 'equals "…"'),
+    );
+    assert.equal(normaliseSentence('ensure the Textbox contains "is "').hints.length, 0);
+    assert.ok(normaliseSentence('click no Button').hints.some((h) => /nothing is done/.test(h.why)));
+    assert.equal(normaliseSentence('click {{which}} Button').hints.length, 0);
+  });
+});
+
+describe('typed text and the blocks give the same result (batch 26, the typed-text pass)', () => {
+  // Each pair: a typed form and the locked form the blocks write; both read to the same tree.
+  const pairs: [string, string][] = [
+    ['the Row that contains "A"', 'the Row containing "A"'],
+    ['all Rows', 'every Row'],
+    ['none of the Cells', 'no Cells'],
+    ['Row without a Link', 'Row not with a Link'],
+    [
+      'the 2nd Row that contains a "Save" Button and contains a checked Box',
+      'the 2nd Row containing a "Save" Button and containing a checked Box',
+    ],
+  ];
+  for (const [typed, locked] of pairs)
+    test(typed, () => {
+      assert.deepEqual(parseQuery(typed, P).query, parseQuery(locked, P).query);
+      assert.equal(writeOperand(parseQuery(typed, P).query), locked);
+    });
+});

@@ -1,7 +1,18 @@
 {
   "$root": {
     "side": "library",
-    "deps": ["registry", "config", "data", "template", "records", "calls", "steps", "describe", "select"]
+    "deps": [
+      "registry",
+      "config",
+      "data",
+      "template",
+      "records",
+      "calls",
+      "steps",
+      "describe",
+      "select",
+      "lexicon"
+    ]
   },
   "registry": {
     "side": "library",
@@ -24,7 +35,8 @@
       "steps",
       "sandbox",
       "search",
-      "remote"
+      "remote",
+      "lexicon"
     ]
   },
   "config": {
@@ -125,7 +137,8 @@
       "calls",
       "watch",
       "config",
-      "remote"
+      "remote",
+      "lexicon"
     ]
   },
   "search-core": {
@@ -151,5 +164,9 @@
   "sandbox": {
     "side": "workbench",
     "deps": ["registry", "config"]
+  },
+  "lexicon": {
+    "side": "library",
+    "deps": ["registry"]
   }
 }

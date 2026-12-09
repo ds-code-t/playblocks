@@ -1,0 +1,331 @@
+// Sentence-level forms of the step grammar (batch 26 and 28; provisional P1 to P10) and the save-time
+// checks that go with them. Parsing only; the runner in the steps module runs what is read here.
+import { PbError } from '../registry/index.ts';
+import type { Hint, Operand, ParseOptions } from './query.ts';
+import { parseQuery } from './query.ts';
+
+// ---------- loops and waits (batch 28) ----------
+
+export interface Limits {
+  /** A time limit (`or 3 minutes`). */
+  ms?: number;
+  /** A pass limit (`or 5 times`). */
+  times?: number;
+}
+
+export type LoopHead =
+  /** for every|any|no <what> [as "name"] (batch 21, 28). */
+  | { kind: 'for'; need: 'every' | 'any' | 'no'; what: string; as?: string }
+  /** repeat N times (a number, {{n}}, or anything read as times: `Rows count times`). */
+  | { kind: 'times'; times: string }
+  /** repeat until|while <claim> [or limits]. */
+  | { kind: 'until' | 'while'; claim: string; limits?: Limits };
+
+const DUR = String.raw`(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?)`;
+
+export function durationMs(n: string, unit: string): number {
+  const u = unit.toLowerCase();
+  const f = /^ms|^milli/.test(u) ? 1 : /^h/.test(u) ? 3_600_000 : /^m/.test(u) ? 60_000 : 1000;
+  return Number(n) * f;
+}
+
+/**
+ * Limits with `or` at the end of a claim (batch 28): `... or 3 minutes or 5 times`. Gives the claim
+ * without them. A limit ends the wait or loop quietly with true or false.
+ */
+export function splitLimits(text: string): { claim: string; limits?: Limits } {
+  let rest = text.trim();
+  const limits: Limits = {};
+  for (;;) {
+    const t = new RegExp(`\\s+or\\s+${DUR}$`, 'i').exec(rest);
+    if (t && limits.ms === undefined) {
+      limits.ms = durationMs(t[1], t[2]);
+      rest = rest.slice(0, t.index).trimEnd();
+      continue;
+    }
+    const n = /\s+or\s+(\d+)\s+times$/i.exec(rest);
+    if (n && limits.times === undefined) {
+      limits.times = Number(n[1]);
+      rest = rest.slice(0, n.index).trimEnd();
+      continue;
+    }
+    break;
+  }
+  return { claim: rest, ...(limits.ms !== undefined || limits.times !== undefined ? { limits } : {}) };
+}
+
+/**
+ * A loop head: `for every Row as "order"`, `repeat 3 times`, `repeat until <claim> or 5 times`.
+ * `repeat for every|any` (2026-12-03, dropped by batch 28) is read as `for` with a hint.
+ */
+export function parseLoopHead(phrase: string, hints: Hint[] = []): LoopHead | undefined {
+  const s = phrase.trim();
+  let m = /^repeat\s+for\s+(every|any)\s+([\s\S]+)$/i.exec(s);
+  if (m) {
+    hints.push({ from: 'repeat for', to: 'for', why: '"repeat for every" is now "for every" (batch 28)' });
+    return forHead(m[1].toLowerCase() as 'every' | 'any', m[2]);
+  }
+  m = /^for\s+(every|any|no)\s+([\s\S]+)$/i.exec(s);
+  if (m) return forHead(m[1].toLowerCase() as 'every' | 'any' | 'no', m[2]);
+  m = /^repeat\s+(until|while)\s+([\s\S]+)$/i.exec(s);
+  if (m) {
+    const { claim, limits } = splitLimits(m[2]);
+    return { kind: m[1].toLowerCase() as 'until' | 'while', claim, ...(limits ? { limits } : {}) };
+  }
+  m = /^repeat\s+([\s\S]+?)\s+times$/i.exec(s);
+  if (m) {
+    const n = m[1].trim();
+    if (!/^(\d+|\{\{[\s\S]+\}\}|[\s\S]+\s+count|count\s+of\s+[\s\S]+)$/.test(n))
+      throw new PbError('E_INPUT', `repeat takes a number: "${n}" is not one`, {
+        possibleCause: `this may be because "${n}" is a set, not a number; turn it into one with count (repeat ${n} count times)`,
+      });
+    return { kind: 'times', times: n };
+  }
+  m = /^repeat\s+(until|while)\s+([\s\S]+)$/i.exec(s);
+  if (m) {
+    const { claim, limits } = splitLimits(m[2]);
+    return { kind: m[1].toLowerCase() as 'until' | 'while', claim, ...(limits ? { limits } : {}) };
+  }
+  if (/^repeat\s+/i.test(s) && !/^repeat\s+(for|until|while)\b/i.test(s))
+    throw new PbError('E_INPUT', `repeat takes a number of times or a claim: "${s}"`, {
+      possibleCause:
+        'this may be because repeat does the same thing again by a count (repeat 3 times) or a claim (repeat until ...); going through members is "for every"',
+    });
+  return undefined;
+}
+
+function forHead(need: 'every' | 'any' | 'no', rest: string): LoopHead {
+  const as = /^([\s\S]+?)\s+as\s+"([^"]+)"$/i.exec(rest.trim());
+  const what = (as ? as[1] : rest).trim();
+  return { kind: 'for', need, what, ...(as ? { as: as[2] } : {}) };
+}
+
+/** Write a loop head back in its locked form. */
+export function writeLoopHead(h: LoopHead): string {
+  switch (h.kind) {
+    case 'for':
+      return `for ${h.need} ${h.what}${h.as ? ` as "${h.as}"` : ''}`;
+    case 'times':
+      return `repeat ${h.times} times`;
+    default:
+      return `repeat ${h.kind} ${h.claim}${writeLimits(h.limits)}`;
+  }
+}
+
+export function writeLimits(l?: Limits): string {
+  if (!l) return '';
+  const parts: string[] = [];
+  if (l.ms !== undefined) {
+    const ms = l.ms;
+    parts.push(
+      ms % 3_600_000 === 0
+        ? `${ms / 3_600_000} hour${ms === 3_600_000 ? '' : 's'}`
+        : ms % 60_000 === 0
+          ? `${ms / 60_000} minute${ms === 60_000 ? '' : 's'}`
+          : ms % 1000 === 0
+            ? `${ms / 1000} second${ms === 1000 ? '' : 's'}`
+            : `${ms} ms`,
+    );
+  }
+  if (l.times !== undefined) parts.push(`${l.times} times`);
+  return parts.map((p) => ` or ${p}`).join('');
+}
+
+/** `wait until <claim> [or limits]` (batch 28): blocks and checks again and again. */
+export function parseWaitUntil(phrase: string): { claim: string; limits?: Limits } | undefined {
+  const m = /^wait\s+until\s+([\s\S]+)$/i.exec(phrase.trim());
+  if (!m) return undefined;
+  // "wait until the "X" step has finished" is the step wait (2026-12-03), not a claim.
+  if (/\bstep\s+(has\s+finished|is\s+running|has\s+passed|has\s+failed)$/i.test(m[1])) return undefined;
+  return splitLimits(m[1]);
+}
+
+// ---------- `no` and `not` with actions (batch 28) ----------
+
+/**
+ * An action that does nothing: `click no Button`, `do not click the Button`. Allowed (a templated
+ * quantifier may fill in as no); typed literally it gets a quiet hint, and the report a short label.
+ */
+export function noAction(phrase: string): { phrase: string; why: 'no' | 'not' } | undefined {
+  const s = phrase.trim();
+  const not = /^(?:do\s+not|don't)\s+([\s\S]+)$/i.exec(s);
+  if (not) return { phrase: not[1], why: 'not' };
+  if (
+    /^[a-z]+(?:\s+[a-z]+)?\s+no\s+(?=["'{A-Z\d])/i.test(s) &&
+    !/^(ensure|verify|if|wait|for|repeat)\b/i.test(s)
+  )
+    return { phrase: s, why: 'no' };
+  return undefined;
+}
+
+// ---------- one quantified slot per step (batch 28) ----------
+
+/**
+ * Quantifiers in two slots of one verb (`drag every Card to every Panel`) are a save-time error
+ * unless the verb's definition says what they mean.
+ */
+export function checkQuantifiedSlots(slots: (Operand | undefined)[], verb: string, verbAllows = false): void {
+  const q = slots.filter((s) => s?.kind === 'thing' && s.quant !== undefined && s.quant !== 'no');
+  if (q.length > 1 && !verbAllows)
+    throw new PbError('E_INPUT', `"${verb}" has a quantifier in two slots`, {
+      possibleCause:
+        'this may be because each to each or paired in order is not said; one quantified slot per step (batch 28), or a verb whose definition says what two mean',
+    });
+}
+
+// ---------- `it` reach (batch 26) ----------
+
+export interface StepNode {
+  sentence: string;
+  children?: StepNode[];
+}
+
+const IT = /(^|[\s,(])(it|them)(?=$|[\s,.)])/i;
+
+/** Does a sentence end with a colon and have a subject that `it` can point at (batch 26)? */
+export function subjectOfHeader(sentence: string): boolean {
+  const s = sentence.trim();
+  if (!s.endsWith(':')) return false;
+  const body = s.slice(0, -1).trim();
+  if (/^repeat\s+(\d+|\{\{[\s\S]+\}\}|[\s\S]+\s+count)\s+times$/i.test(body)) return false;
+  if (/^repeat\s+(until|while)\b/i.test(body)) return false;
+  if (/^(else|otherwise|try)$/i.test(body)) return false;
+  return /["'A-Z{]/.test(body.replace(/^\w+\s+/, ''));
+}
+
+/**
+ * The save check for `it` (batch 26): `it` looks first within its own step, at something named
+ * before it; it reaches the parent only when the parent ends with a colon and has a subject. With a
+ * subjectless parent (`repeat 3 times:`) it is an error, not a guess. Gives the problems found.
+ */
+export function checkItReach(
+  steps: StepNode[],
+  parentHasSubject = false,
+): { sentence: string; message: string }[] {
+  const out: { sentence: string; message: string }[] = [];
+  for (const st of steps) {
+    const m = IT.exec(st.sentence);
+    if (m) {
+      const before = st.sentence.slice(0, m.index);
+      const namedBefore = /["A-Z{]|'[^']+'/.test(before.replace(/^\s*\w+/, ''));
+      if (!namedBefore && !parentHasSubject)
+        out.push({
+          sentence: st.sentence,
+          message: `"${m[2]}" has nothing to point at: nothing is named before it in its step, and the step it is nested in has no subject`,
+        });
+    }
+    if (st.children?.length) out.push(...checkItReach(st.children, subjectOfHeader(st.sentence)));
+  }
+  return out;
+}
+
+// ---------- the sentence normaliser (batch 26; judgment call 5) ----------
+
+/**
+ * The normaliser's table: forms built before batch 17 that still parse, rewritten to the locked
+ * form with a quiet hint. Each entry rewrites only where the result reads the same.
+ */
+const TABLE: { re: RegExp; to: string | ((...m: string[]) => string); why: string; from: string }[] = [
+  {
+    re: /^(\s*)repeat\s+for\s+(every|any)\b/i,
+    to: (_m, sp, q) => `${sp}for ${q.toLowerCase()}`,
+    from: 'repeat for every',
+    why: '"repeat for every|any" is now "for every|any" (batch 28)',
+  },
+  {
+    re: /\b(that|which)\s+(contains|contain)\b/g,
+    to: 'containing',
+    from: 'that contains',
+    why: '"that" carries no meaning; the -ing form filters (batch 19)',
+  },
+  {
+    re: /\b(that|which)\s+(?:is|are)\s+containing\b/g,
+    to: 'containing',
+    from: 'that is containing',
+    why: '"that" carries no meaning; the -ing form filters (batch 19, 20)',
+  },
+  {
+    re: /\bnone\s+of\s+the\s+/gi,
+    to: 'no ',
+    from: 'none of the',
+    why: 'the quantifiers are every, any and no (batch 25)',
+  },
+];
+
+/** Hints only: forms that still parse as they are, with what they would be written as. */
+const HINT_ONLY: { re: RegExp; from: string; to: string; why: string }[] = [
+  {
+    re: /\bwithout\b/i,
+    from: 'without',
+    to: 'not with',
+    why: 'no "without" keyword: it is "not with" (lexicon, negation)',
+  },
+  {
+    re: /\bwhose\b/i,
+    from: 'whose',
+    to: 'with',
+    why: '"whose" is not a built-in word: Row with a red Cell (lexicon, "No whose")',
+  },
+  {
+    re: /(^|\s)all\s+(?=(the\s+)?["A-Z])/,
+    from: 'all',
+    to: 'every',
+    why: 'the quantifiers are every, any and no (batch 25)',
+  },
+  {
+    re: /$^/,
+    from: 'is "…"',
+    to: 'equals "…"',
+    why: '"is" couples a state or a type; "equals" compares a value (batch 17)',
+  },
+];
+
+/** Run fn on the parts of text outside double quotes and {{ }}. */
+function outsideQuotes(text: string, fn: (part: string) => string): string {
+  return text
+    .split(/("(?:\\.|[^"\\])*"|\{\{[\s\S]*?\}\})/)
+    .map((part, k) => (k % 2 ? part : fn(part)))
+    .join('');
+}
+
+/**
+ * Normalise a typed sentence (batch 26, judgment call 5): old forms rewritten to the locked ones
+ * where the result reads the same, the rest only hinted. Words with meaning are kept; an unknown
+ * word is never erased.
+ */
+export function normaliseSentence(sentence: string): { text: string; hints: Hint[] } {
+  const hints: Hint[] = [];
+  let text = sentence;
+  for (const row of TABLE) {
+    const next = outsideQuotes(text, (p) =>
+      p.replace(row.re, (...m) => (typeof row.to === 'string' ? row.to : row.to(...(m as string[])))),
+    );
+    if (next !== text) {
+      hints.push({ from: row.from, to: typeof row.to === 'string' ? row.to : 'for', why: row.why });
+      text = next;
+    }
+  }
+  const parts = text.split(/("(?:\\.|[^"\\])*"|\{\{[\s\S]*?\}\})/);
+  for (const h of HINT_ONLY) {
+    const hit =
+      h.from === 'is "…"'
+        ? parts.some(
+            (p, k) => k % 2 === 0 && /\b(?:is|are)\s+(?:not\s+)?$/.test(p) && parts[k + 1]?.startsWith('"'),
+          )
+        : parts.some((p, k) => k % 2 === 0 && h.re.test(p));
+    if (hit) hints.push({ from: h.from, to: h.to, why: h.why });
+  }
+  const noop = noAction(text);
+  if (noop && !/\{\{/.test(text))
+    hints.push({
+      from: noop.why === 'not' ? 'do not' : 'no',
+      to: '',
+      why: 'this action runs on nothing, so nothing is done (batch 28)',
+    });
+  return { text, hints };
+}
+
+/** The query of an action's object, read with filter forms only (a claim form there is read as its filter). */
+export function actionQuery(src: string, opts: ParseOptions = {}): { query: Operand; hints: Hint[] } {
+  return parseQuery(src, { ...opts, filterOnly: true });
+}
