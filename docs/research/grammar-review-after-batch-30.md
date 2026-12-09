@@ -30,6 +30,7 @@ Written by `review-1209` at Dan's request (14:23): with batch 30 locked (control
 4. **`wait until` / `wait for`:** these have no body, unlike `repeat until`.
    *Recommendation:* they stay steps (actions that block), not control words. `repeat until X:` is the control word with a body. No change.
    **[held, Dan 14:46] Changes batch 30: `ensure` and `verify` are ordinary phrases,** like any action: no body, no `else`, no nesting, and they need not start a sentence (`click the Button, verify the Dialog is visible, click "OK"`). The control block keeps `if` and `try` (`else if`, `else try`, `else`). An `on pass` label or form for `verify` was weighed and set aside, to revisit later perhaps. So clash 5 below is dropped.
+   **[held, Dan 15:21] Changes the recommendation: `wait` is not special.** Like any step, it can have steps nested under a colon; they run after the pause, as its siblings would. It does not loop. The colon hands its subject down: `wait for the Popup:` › `click "OK" in it`, where `it` is the Popup. This also reverses batch 28's "`wait` has no body".
 5. **(Dropped 14:46) The `verify` block with a body.** Batch 30 lets `verify` chain with `else`. That means `verify X:` with a body runs the body only when X passes, and records a soft failure when it does not.
    *Recommendation:* yes. A `verify` with no body is the plain soft check, as before. `else` under `verify` runs on the soft failure.
 6. **What `try` attempts.** "No error is true" needs a thing to attempt.
