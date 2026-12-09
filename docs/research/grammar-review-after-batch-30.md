@@ -80,6 +80,8 @@ With conditions now a comma chain of clauses (`if A is visible, B is checked or 
 **[held, Dan 16:41] P6, the verb shape:** a verb is a definition with slots, each holding a query or a value, labelled by the verb's own words, which the verb owns (`enter … in`, `drag … to`, `select … from`, `save … as`). A verb may have no element slot. Empty-slot defaults as held (R3, R7).
 *P10 (a value alone is never a condition) is replaced by the 15:54 hold: a plain `if` judges a value by truthiness.*
 
+**[held, Dan 16:43] R11, the look of the blocks:** every join uses one tab and notch geometry, so there are no gaps. Each kind has its own shape: things rounded, values pills with quote marks, states and coupling words flat-sided, wrappers a bracket outline, blocks square-cornered. A wrapper sizes to its contents. A coupling word holds its object inside it, so two filters on one thing print `and` between them and a nested piece never pops out as the claim.
+
 ## 5. Other things found in this pass
 
 - **`as` names on the control line:** **[held, Dan 16:30]** `as` works on any line that hands something down, not only `for every`: `in the "Orders" Table as "t":`, `if the Dialog is visible as "d":`. It saves a key, the same as `save … as`, and nested steps reach it by name (`{{t}}`).
