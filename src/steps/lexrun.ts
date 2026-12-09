@@ -33,11 +33,7 @@ export interface PageDeps {
 export function lexValue(v: Value): unknown {
   if (v.quote !== 'template' && v.quote !== 'slot') return v.text;
   const written =
-    v.quote === 'template'
-      ? `{{${v.text}}}`
-      : v.text.includes('{{')
-        ? `'${v.text}'`
-        : `'{{${v.text}}}'`;
+    v.quote === 'template' ? `{{${v.text}}}` : v.text.includes('{{') ? `'${v.text}'` : `'{{${v.text}}}'`;
   let lazy: ReturnType<typeof lazyValue>;
   try {
     lazy = lazyValue(written);
