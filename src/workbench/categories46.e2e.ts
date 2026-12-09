@@ -36,7 +36,10 @@ test('categories: listed, edited as a query with where to look, and reset', asyn
   assert.match((await page.getAttribute('li[data-category="button"]', 'title')) ?? '', /looks here only/);
 
   // Edit Loading: drop the .loading class marker, keep looking anywhere.
+  // A type opens as its definition (batch 15, round 2 of 2026-12-09); its query is edited from there.
   await page.click('li[data-category="loading"] button.link');
+  await page.waitForSelector('#type-dialog[open]');
+  await page.click('#type-body button:has-text("Edit query")');
   await page.waitForSelector('#query-dialog[open]');
   assert.equal(await page.isHidden('#query-where-row'), false);
   assert.equal(await page.inputValue('#query-where'), 'anywhere');

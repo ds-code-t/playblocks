@@ -27,7 +27,7 @@ test('p', async ({ page }) => {
   await pb('ensure the 2nd to last Rows are checked');
   await pb('click every 2nd from last Cell in the 5th to last Rows');
   await pb('for every Row containing "x" as "order":', async () => {
-    await pb('click the "Open" Button');
+    await pb('click it');
   });
   await pb('repeat until the "Done" Label is visible or 5 times:', async () => {
     await pb('click the "Next" Button');
@@ -62,6 +62,12 @@ test('locked-grammar steps open as editable rows with a claim slot', async (t) =
   await page.waitForSelector('body[data-opened="p.spec.ts"]');
 
   const shown = (await run(page, 'await wait(100); return steps.map(text);')) as string[];
+  // `it` under a header with a subject opens as a phrase too (batch 26), not as a custom step.
+  assert.equal(
+    await run(page, `return ws.getAllBlocks(false).filter((b) => b.type === 'pb_step').length;`),
+    0,
+  );
+  assert.match(shown[4], /click (the )?it$/);
   // The claim slot holds the popped piece in its claim form, agreeing with the subject.
   assert.match(shown[0], /^verify the Row #3 contains "Done"/);
   assert.match(shown[1], /^ensure the # 2nd to last Rows are checked/);
@@ -112,7 +118,10 @@ test('locked-grammar steps open as editable rows with a claim slot', async (t) =
   assert.match(saved, /pb\('if the Row #3, click the "X" Button'\)/);
   assert.match(saved, /pb\('click every Row'\)/);
   // Untouched steps stay byte for byte, colon headers too.
-  assert.match(saved, /pb\('for every Row containing "x" as "order":', async/);
+  assert.match(
+    saved,
+    /pb\('for every Row containing "x" as "order":', async \(\) => {\n    await pb\('click it'\);/,
+  );
   assert.match(saved, /pb\('click every 2nd from last Cell in the 5th to last Rows'\)/);
   assert.deepEqual(errors, []);
 });

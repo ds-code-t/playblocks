@@ -24,6 +24,7 @@ import {
   loadSelectorFiles,
   ERROR_KINDS,
   parseSentence,
+  parseSentenceWithIt,
   RECORD_BASE,
   type StepAction,
   VERB_RESULT,
@@ -34,7 +35,7 @@ import {
 } from '../steps/index.ts';
 import { setWorkbenchLaunch, type WorkbenchLaunch, workbenchLaunch } from '../config/index.ts';
 import { checkTemplate, templateForms } from '../template/index.ts';
-import { normaliseSentence, pluralOf, singularOf } from '../lexicon/index.ts';
+import { normaliseSentence, pluralOf, singularOf, subjectOfHeader } from '../lexicon/index.ts';
 import { categoryNames, typeDefinition } from '../describe/index.ts';
 import { RESULTS_DIR, type RunRecord } from '../records/index.ts';
 
@@ -48,11 +49,32 @@ const eachStep = (bs: Blocks, fn: (b: Extract<Blocks[number], { kind: 'step' }>)
   }
 };
 
+/**
+ * Each step with whether `it` may reach its parent: a step nested under a step that ends with a
+ * colon and has a subject (batch 26: `for every Row as "r":`, `in the Dialog:`).
+ */
+const eachStepReach = (
+  bs: Blocks,
+  fn: (b: Extract<Blocks[number], { kind: 'step' }>, reach: boolean) => void,
+  reach = false,
+) => {
+  for (const b of bs) {
+    if (b.kind === 'step') fn(b, reach);
+    const header = b.kind === 'step' && /:\s*$/.test(b.sentence) && subjectOfHeader(b.sentence);
+    if ('body' in b) eachStepReach(b.body ?? [], fn, !!header);
+    if (b.kind === 'if' && b.else) eachStepReach(b.else, fn);
+    if (b.kind === 'if' && b.question) eachStepReach(b.question, fn);
+  }
+};
+/** Read a step's sentence; `it` reaches the parent's subject where the parent hands one down. */
+const readStep = (sentence: string, reach: boolean) =>
+  reach ? parseSentenceWithIt(sentence) : parseSentence(sentence);
+
 /** Mark each step: a phrase step (with its actions) or a custom step (with the reason). */
 function annotateSteps(model: SpecModel): void {
-  eachStep(model.blocks, (b) => {
+  eachStepReach(model.blocks, (b, reach) => {
     try {
-      const p = parseSentence(b.sentence);
+      const p = readStep(b.sentence, reach);
       b.phrase = { actions: p.actions, raw: p.raw };
       // Older forms read with a quiet hint (batch 26): the normaliser's, the Workbench shows them.
       const hints = stepHints(b.sentence);
@@ -135,7 +157,7 @@ export function keepSlotQuotes(sentence: string, slots: { written: string; text:
 
 /** Turn edited phrase steps back into sentences (unchanged phrases keep their text). */
 function writeEditedSteps(model: SpecModel): void {
-  eachStep(model.blocks, (b) => {
+  eachStepReach(model.blocks, (b, reach) => {
     const p = b.phrase;
     const joins = (p as { joins?: (string | null)[] } | undefined)?.joins;
     // Nothing changed in the block: the sentence stays exactly as typed (a lone colon header such
@@ -153,7 +175,7 @@ function writeEditedSteps(model: SpecModel): void {
       const slots = stepSlots(b.sentence);
       if (slots.length) sentence = keepSlotQuotes(sentence, slots);
       try {
-        parseSentence(sentence);
+        readStep(sentence, reach);
       } catch (e) {
         // A type chosen through Custom * (batch 17, row 9) is saved as written: it reads through
         // the unknown-type fallback where a profile turns it on, and is flagged until defined.

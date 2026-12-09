@@ -25,6 +25,7 @@ export {
   type Plan,
   ERROR_KINDS,
   parseSentence,
+  parseSentenceWithIt,
   RECORD_BASE,
   VERB_RESULT,
   registerSentence,
