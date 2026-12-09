@@ -63,7 +63,7 @@ Tests: `src/steps/round2.e2e.ts` (a real page: async `where`, Close and Dismiss 
 
 ## Findings
 
-- E2E run after this round: see the last lines below (filled in when the run finished).
+- E2E after this round (`npm run build` first, Chromium 1243): every `src/steps/*.e2e.ts` and `src/snapshot/*.e2e.ts`, `src/workbench/categories*.e2e.ts` and `lexrows.e2e.ts`: 70 pass after the `wordsfirst.e2e.ts` change (call 20); `src/config/consumer.e2e.ts` (the whole demo, 242 tests), `consumer-suites.e2e.ts` and `src/workbench/ui2026.e2e.ts` pass. The coordinator's list from 29aafff: `26-repeat-over-lists.spec.ts:57` and `:67`, `18-categories.spec.ts:7`, `58-unfilled-templates.spec.ts:12` and `:26`, `batch14.e2e.ts:38` and `pega.e2e.ts:9` all pass now (calls 19 to 21). The rest of the e2e suite (other modules) was not rerun in this round.
 - `src/workbench/ops.ts` (`types.family`, `types.confirm`) wrote `formsConfirmed` into selectors files, but the selectors loader dropped every slot it did not list; it now keeps `formsConfirmed`, `of`, `lookTokens`, `waitFor`, `defaultValue` and `content` (`waitFor` and `defaultValue` from files were silently dropped before).
 - The template-string page scripts today (`pagequery.ts`, `recording.ts`, `watch.ts`, `failurecopy.ts`, `agent/host.ts`, `record-tools/trial.ts`, `snapshot/viewer.ts`) have no lost or doubled escapes.
 - `npx biome format --write src` rewrites `src/modules.json` (the Workbench builder's line); left as it is.
