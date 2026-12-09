@@ -3,7 +3,7 @@
 status: active
 purpose: Build everything locked (Dan 02:58): grammar batches 15-28, data batches 16, test pages G149-G150, desktop G153-G154; judgment calls recorded
 started: 2026-12-09T09:59:10Z
-last seen: 2026-12-09T16:51:20Z
+last seen: 2026-12-09T17:44:26Z
 inbox mark: 2026-12-09T09:59:10Z
 
 ## Log
@@ -36,3 +36,4 @@ inbox mark: 2026-12-09T09:59:10Z
 - 2026-12-09T12:23:42Z released sandbox-grammar: Sandbox v8 published
 - 2026-12-09T12:23:44Z released oi-review-groups: Paused for the grammar; groups C-F stay in open items
 - 2026-12-09T16:51:20Z claimed sandbox-v9-plan
+- 2026-12-09T17:44:26Z released sandbox-v9-plan: Batch 29 locked; sandbox v9 built and published; recommendations R3-R11 to go through
