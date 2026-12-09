@@ -62,3 +62,22 @@ test('data turns into its value where text is expected', () => {
   assert.equal(dataText([1, [2, 3]]), '1\n2\n3');
   assert.equal(dataText(null), '');
 });
+
+test('G169: a project word with guessed forms is unsure until its definition stores them', async () => {
+  const { defineWord, resetWords, unsureWords } = await import('./index.ts');
+  try {
+    const w = defineWord({ kind: 'coupling', word: 'zorble' });
+    assert.equal(typeof w === 'object' && w.unsure, true);
+    assert.deepEqual(
+      unsureWords().map((x) => x.word),
+      ['zorble'],
+    );
+    resetWords();
+    const v = defineWord({ kind: 'coupling', word: 'zorble', forms: { ing: 'zorbling', s: 'zorbles' } });
+    assert.equal(typeof v === 'object' && v.unsure, undefined);
+    assert.equal(typeof v === 'object' && v.filter, 'zorbling');
+    assert.deepEqual(unsureWords(), []);
+  } finally {
+    resetWords();
+  }
+});

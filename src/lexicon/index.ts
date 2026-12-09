@@ -12,6 +12,7 @@ export {
   couplingForm,
   couplingWords,
   defineWord,
+  unsureWords,
   formFor,
   isQuantifier,
   isState,

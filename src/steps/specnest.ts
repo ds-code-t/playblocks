@@ -2,7 +2,8 @@
 // the save check can run the `it` reach rule over the tree as written. `it` in a nested step reaches
 // its parent only through a colon and a subject (`for every Row:`); under a subjectless header
 // (`repeat 3 times:`) it has nothing to point at, a save-time error. Parsing only: nothing runs.
-import { checkItReach, type StepNode, subjectOfHeader } from '../lexicon/index.ts';
+import { unsureTypeForms } from '../describe/index.ts';
+import { checkItReach, type StepNode, subjectOfHeader, unsureWords } from '../lexicon/index.ts';
 
 /** One pb() call in a file: its sentence, line, where its arguments span, and the calls inside it. */
 export interface SpecStep extends StepNode {
@@ -132,4 +133,23 @@ function findNode(list: SpecStep[], sentence: string): SpecStep | undefined {
     if (d) return d;
   }
   return undefined;
+}
+
+/**
+ * Word forms still guessed (batch 20, G169): a project type whose plural the dictionary had to guess
+ * and nobody confirmed, and a project word whose forms were left to the rules. The save check lists
+ * each as unsure until the definition stores the confirmed forms (`formsConfirmed: true`, or the
+ * word's `forms`).
+ */
+export function unsureFormProblems(): { problem: string; type?: string; word?: string }[] {
+  return [
+    ...unsureTypeForms().map((t) => ({
+      type: t.type,
+      problem: `unsure: the plural of the type "${t.type}" is a guess ("${t.plural}"); confirm it (types.confirm, or formsConfirmed: true in its definition) or write the right one`,
+    })),
+    ...unsureWords().map((w) => ({
+      word: w.word,
+      problem: `unsure: the forms of the word "${w.word}" are guesses ("${w.filter}", "${w.claim[0]}"); store them in its definition (forms: { ing, s })`,
+    })),
+  ];
 }

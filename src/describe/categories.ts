@@ -136,6 +136,11 @@ export interface Category {
   /** Its declared plural (Checkboxes; nothing is guessed from a typed word). */
   plural?: string;
   /**
+   * A person confirmed its word forms (batch 20, G169): a plural the dictionary had to guess is
+   * marked unsure by the save check until then.
+   */
+  formsConfirmed?: boolean;
+  /**
    * How this type shows a state, when not the standard way (Dan, 2026-12-05 22:16, locked): a CSS
    * selector per state name, e.g. { required: '.is-required', invalid: '.has-error' }.
    */
@@ -663,6 +668,22 @@ export function getCategory(name: string, holds?: Holds): Category | undefined {
   if (!hit) return undefined;
   const c = rawOf(hit.own);
   return c ? resolved(c, holds) : undefined;
+}
+
+/**
+ * The project's types whose plural is still a guess (batch 20, G169): the stored plural is what the
+ * dictionary's rules made for a word it does not know, and nobody confirmed it (`formsConfirmed`).
+ */
+export function unsureTypeForms(): { type: string; plural: string }[] {
+  const out: { type: string; plural: string }[] = [];
+  for (const [own, c] of [...custom, ...profileTypes]) {
+    if (c.formsConfirmed || builtins[own]) continue;
+    const guess = pluralOf(own);
+    if (!guess.unsure) continue;
+    const plural = (c.plural ?? guess.word).toLowerCase();
+    if (plural === guess.word.toLowerCase()) out.push({ type: own, plural });
+  }
+  return out;
 }
 
 /** A type name as the tag a custom element would use: `Order Card` is `order-card`. */

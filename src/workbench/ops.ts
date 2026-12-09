@@ -33,6 +33,7 @@ import {
   LAUNCH_ENV,
   launchRows,
   itReachProblems,
+  unsureFormProblems,
 } from '../steps/index.ts';
 import { setWorkbenchLaunch, type WorkbenchLaunch, workbenchLaunch } from '../config/index.ts';
 import { checkTemplate, templateForms } from '../template/index.ts';
@@ -421,9 +422,13 @@ export const checkOp = defineOp({
     await loadActorFiles(ctx.cwd);
     await loadSelectorFiles(ctx.cwd);
     const files = i.file ? [i.file] : specFiles(ctx.cwd);
-    return files.flatMap((f) =>
-      checkSpecText(readFileSync(safePath(ctx.cwd, f), 'utf8'), ctx.cwd).map((p) => ({ file: f, ...p })),
-    );
+    return [
+      ...files.flatMap((f) =>
+        checkSpecText(readFileSync(safePath(ctx.cwd, f), 'utf8'), ctx.cwd).map((p) => ({ file: f, ...p })),
+      ),
+      // Word forms still guessed in the project's definitions (batch 20, G169): unsure until confirmed.
+      ...(i.file ? [] : unsureFormProblems().map((p) => ({ file: 'definitions', line: 0, ...p }))),
+    ];
   },
 });
 

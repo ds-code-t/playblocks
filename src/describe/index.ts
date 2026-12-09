@@ -30,6 +30,7 @@ export {
   categoryQuery,
   customCategory,
   customTagOf,
+  unsureTypeForms,
   getCategory,
   categoryWord,
   suggestPlural,

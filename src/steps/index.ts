@@ -189,4 +189,4 @@ export { interruptedLaunches, recoverInterrupted } from './runrecover.ts';
 // it again by `.live` (identity) or `.query` (its description).
 export { findNamedLocator, keyLocator, nameLocator, readElement, type TrustedKey } from './named.ts';
 // G175: a spec file's real nesting and the `it` reach rule over it (the save check).
-export { itReachProblems, type SpecStep, specSteps } from './specnest.ts';
+export { itReachProblems, type SpecStep, specSteps, unsureFormProblems } from './specnest.ts';

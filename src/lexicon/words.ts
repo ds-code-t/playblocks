@@ -30,6 +30,11 @@ export interface CouplingWord {
   whole: 'left' | 'right' | 'none';
   /** What its object is: text values, things, or either. */
   takes: 'value' | 'thing' | 'either';
+  /**
+   * Its forms were guessed by the rules (a word the dictionary does not know) and not given in the
+   * definition (batch 20, G169): the save check marks it unsure until the definition stores them.
+   */
+  unsure?: boolean;
   /** Extra typed forms read as this word (the -s and base forms, older spellings). */
   also?: string[];
 }
@@ -228,6 +233,8 @@ export function defineWord(
     | {
         kind: 'coupling';
         word: string;
+        /** Forms worked out once and stored in the definition (G169): they are used as given. */
+        forms?: { s?: string; ing?: string };
         verb?: boolean;
         takes?: CouplingWord['takes'];
         whole?: CouplingWord['whole'];
@@ -247,10 +254,16 @@ export function defineWord(
     return w;
   }
   const f = def.verb === false ? undefined : verbForms(formOf(w).base);
-  const cw: CouplingWord =
+  let cw: CouplingWord =
     def.verb === false
       ? prep(w, def.takes ?? 'thing', def.whole ?? 'none')
       : { ...verbWord(f!.base, def.takes ?? 'thing', def.whole ?? 'none') };
+  // Stored forms win over the rules; forms left to the rules for an unknown word are unsure (G169).
+  if (f && def.forms) {
+    const ing = def.forms.ing ?? cw.filter;
+    const s = def.forms.s ?? cw.claim[0];
+    cw = { ...cw, filter: ing, claim: [s, cw.claim[1]] };
+  } else if (f?.unsure) cw = { ...cw, unsure: true };
   for (const form of [cw.filter, ...cw.claim]) {
     if (clash(form))
       throw new PbError('E_INPUT', `"${form}" (a form of "${w}") is already a word of the grammar`);
@@ -258,4 +271,9 @@ export function defineWord(
   coupling.set(cw.word, cw);
   indexWord(cw);
   return cw;
+}
+
+/** The project's words whose forms are guesses not yet stored in their definitions (G169). */
+export function unsureWords(): CouplingWord[] {
+  return [...coupling.values()].filter((c) => c.unsure);
 }

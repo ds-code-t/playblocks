@@ -580,6 +580,13 @@ export async function loadSelectorFiles(root: string): Promise<void> {
         'copied',
         'severity',
         'wordless',
+        // Round 2 of 2026-12-09: confirmed word forms (G169), belonging (G167), the look tokens (row 11),
+        // what wait for means (batch 28) and the default value (batch 21) are slots a file may set.
+        'formsConfirmed',
+        'of',
+        'lookTokens',
+        'waitFor',
+        'defaultValue',
       ];
       const known = Object.fromEntries(
         Object.entries(def).filter(([k, x]) => keep.includes(k) && x !== undefined),
