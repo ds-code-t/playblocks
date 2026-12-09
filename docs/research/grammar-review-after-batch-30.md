@@ -71,6 +71,8 @@ With conditions now a comma chain of clauses (`if A is visible, B is checked or 
 
 **[held, Dan 16:27] Single quotes are required only inside lists.** Outside a list, a type name with spaces needs none: reading from the left, the parser keeps taking words while they still make a known type name, so `the Column Header Cell` is one Column Header Cell and swallows the plain `Cell` (batch 15's "longest known name wins"). In the blocks, list items are separate pieces, drawn with a small divider; this is display only, and the text stays space-separated.
 
+**[held, Dan 16:28] `not` is a switch** (· / not) on a state or coupling word, not a block. It is the same filter, negated, in every position, and the blocks print the form by position: `not checked Checkbox`, `that is not checked`, `is not checked` (the claim), `not containing`, `does not contain`. Like the filter itself, it works the same in a query and in a claim.
+
 ## 5. Other things found in this pass
 
 - **`as` names on the control line:** `for every Row as "order":` works. *Recommendation:* the same `as` on `if` and the context word (`in the "Orders" Table as "t":`), so any level can be named for a later reach-back.
