@@ -6,7 +6,7 @@
 import type { ElementHandle, Locator, Page } from '@playwright/test';
 import type { Description } from '../describe/index.ts';
 import type { Adapter, Value } from '../lexicon/index.ts';
-import { resolve } from '../template/index.ts';
+import { lazyValue, resolve } from '../template/index.ts';
 
 export interface PageNode {
   loc: Locator;
@@ -25,11 +25,27 @@ export interface PageDeps {
   it?(): Locator | undefined;
 }
 
-/** A value as the run sees it: a template resolved when it is reached (the data side's resolver). */
+/**
+ * A value as the run sees it: a template held as the data side's lazy value and resolved only when
+ * the evaluator reaches it (batch 16, G162). A slot left unfilled, or a reference that finds
+ * nothing, gives no value; text with several references is filled as before.
+ */
 export function lexValue(v: Value): unknown {
-  if (v.quote === 'template') return resolve(`{{${v.text}}}`);
-  if (v.quote === 'slot') return resolve(v.text.includes('{{') ? v.text : `{{${v.text}}}`);
-  return v.text;
+  if (v.quote !== 'template' && v.quote !== 'slot') return v.text;
+  const written =
+    v.quote === 'template'
+      ? `{{${v.text}}}`
+      : v.text.includes('{{')
+        ? `'${v.text}'`
+        : `'{{${v.text}}}'`;
+  let lazy: ReturnType<typeof lazyValue>;
+  try {
+    lazy = lazyValue(written);
+  } catch {
+    return resolve(v.text.includes('{{') ? v.text : `{{${v.text}}}`);
+  }
+  const f = lazy.get();
+  return f.missing || f.placeholder !== undefined ? undefined : f.value;
 }
 
 async function nodesOf(loc: Locator): Promise<PageNode[]> {

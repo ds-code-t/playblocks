@@ -51,6 +51,8 @@ import {
   EndSignal,
   enclosingBlocks,
   namedElement,
+  holdDefinitions,
+  templateRootNames,
 } from '../data/index.ts';
 import {
   activeVariants,
@@ -124,6 +126,7 @@ import {
   forUse,
   convertDataType,
   fillWildcards,
+  lazyValue,
 } from '../template/index.ts';
 import { causeLine, possibleCauses } from './causes.ts';
 import { compileQuery, hasPicture, locatePicture, pageTreeOf, registerEngine } from './pagequery.ts';
@@ -1703,6 +1706,16 @@ export interface RunCtx {
   nested?: () => unknown | Promise<unknown>;
 }
 
+/** A value that is one bare reference as the data side's lazy value (undefined when it is not one form). */
+function oneLazy(src: string): ReturnType<typeof lazyValue> | undefined {
+  try {
+    const l = lazyValue(src);
+    return l.form === 'bare' ? l : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * A slot's value when the step runs: [[pill]] markers are only marks, templates resolve. A value
  * that is one template finding nothing is an error here, because the step needs a value (a blank
@@ -1710,8 +1723,12 @@ export interface RunCtx {
  */
 const text = (v?: string) => {
   const src = (v ?? '').replace(/\[\[([\s\S]*?)\]\]/g, '$1');
-  // An action uses the value: tagged literals come off (batch 16, G164).
-  const r = forUse(resolve(src));
+  // An action uses the value: tagged literals come off (batch 16, G164). A value that is one
+  // reference is the data side's lazy value, resolved here where the phrase uses it (G162).
+  const one = /^\s*\{\{[\s\S]*\}\}\s*$/.test(src) && !/\}\}[\s\S]*\{\{/.test(src);
+  const lazy = one ? oneLazy(src.trim()) : undefined;
+  const got = lazy?.get();
+  const r = forUse(got ? (got.missing ? undefined : got.value) : resolve(src));
   if ((r === null || r === undefined) && /^\s*\{\{[\s\S]*\}\}\s*$/.test(src))
     throw new PbError('E_TEMPLATE', `the step needs a value, and ${src.trim()} found nothing`, {
       possibleCause:
@@ -3548,7 +3565,34 @@ function lightValue(v: unknown): unknown {
  * what it collected. The full value is kept until the next phrase ({{it}}, a bare "save as"); the
  * phrase's light record (status, time, a small value) goes to the run log.
  */
+/** Every text a phrase holds (its values, inputs, nested descriptions), for the names its templates read. */
+function phraseStrings(x: unknown, out: string[] = [], depth = 0): string[] {
+  if (depth > 8) return out;
+  if (typeof x === 'string') {
+    if (x.includes('{{')) out.push(x);
+  } else if (Array.isArray(x)) for (const v of x) phraseStrings(v, out, depth + 1);
+  else if (x && typeof x === 'object')
+    for (const v of Object.values(x as Record<string, unknown>)) phraseStrings(v, out, depth + 1);
+  return out;
+}
+
+/**
+ * A phrase runs with the async definitions it names worked out first and held for it (2026-12-09
+ * round 2: a `where` entry that is an async function, a subflow, works in steps): the runner's
+ * resolves are synchronous, so each async definition among the names the phrase's templates read is
+ * settled before the phrase and gives that one value for the whole phrase.
+ */
 async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
+  const names = phraseStrings(a).flatMap(templateRootNames);
+  const release = names.length ? await holdDefinitions(names) : undefined;
+  try {
+    return await runPhraseHeld(a, ctx, run);
+  } finally {
+    release?.();
+  }
+}
+
+async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
   const t0 = Date.now();
   openedNow = [];
   watchLoads(ctx.page);

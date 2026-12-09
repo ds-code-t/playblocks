@@ -170,6 +170,8 @@ export {
   setLoopPass,
   settleDefinition,
   settleDefinitions,
+  holdDefinitions,
+  templateRootNames,
   undefineValue,
   useDefinition,
   where,

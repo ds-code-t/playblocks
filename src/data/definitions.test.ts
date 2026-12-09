@@ -153,3 +153,31 @@ test('an async definition (a subflow) is worked out when reached, nothing runs t
     assert.throws(() => resolve('{{order}}'), /async definition/);
   });
 });
+
+test('round 2: an async definition held for a phrase is read synchronously, once made', async () => {
+  const { holdDefinitions, templateRootNames } = await import('./index.ts');
+  assert.deepEqual(templateRootNames('type {{order.id}} and {{ $x + total }} "{{a}}" {{"lit"}}'), [
+    'order',
+    'total',
+    'a',
+  ]);
+  await withScope('step', 'held', async () => {
+    let calls = 0;
+    where({
+      order: async () => {
+        calls++;
+        return { id: `O-${calls}` };
+      },
+    });
+    assert.throws(() => resolve('{{order.id}}'), /async definition/);
+    const release = await holdDefinitions(['order', 'nothing']);
+    assert.equal(resolve('{{order.id}}'), 'O-1');
+    assert.equal(resolve('{{order.id}} again'), 'O-1 again', 'held for the whole phrase');
+    release();
+    assert.equal(calls, 1);
+    assert.throws(() => resolve('{{order.id}}'), /async definition/, 'released after the phrase');
+    const r2 = await holdDefinitions(['order']);
+    assert.equal(resolve('{{order.id}}'), 'O-2', 'the next phrase asks the definition again');
+    r2();
+  });
+});

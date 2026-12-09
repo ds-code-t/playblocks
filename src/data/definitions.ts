@@ -64,6 +64,12 @@ export interface Definition {
   pending?: Promise<unknown>;
   /** Values waiting for the next reads (a settled async value, or a replay after a retry). */
   settled?: unknown[];
+  /**
+   * A value held for one phrase of a step (holdDefinitions): every read while it is held gives it,
+   * the first one fresh and the rest cached, so an async definition settled before the phrase is
+   * read by the phrase's synchronous resolves without running again.
+   */
+  held?: { value: unknown; used: boolean };
 }
 
 const ids = new WeakMap<Scope, number>();
@@ -127,7 +133,11 @@ export function onDefinitionUse(fn: (e: { name: string; cached: boolean }) => vo
 export function useDefinition(def: Definition, from: Scope = currentScope()): DefinitionUse {
   let value: unknown;
   let cached = false;
-  if (def.settled?.length) {
+  if (def.held) {
+    value = def.held.value;
+    cached = def.held.used;
+    def.held.used = true;
+  } else if (def.settled?.length) {
     value = def.settled.shift();
   } else {
     // A known async definition is never started by a synchronous read.
@@ -295,6 +305,37 @@ export async function settleDefinitions(names: string[], from: Scope = currentSc
     const d = findDefinition(n, from);
     if (d?.async && !d.settled?.length) await settleDefinition(d, from);
   }
+}
+
+/**
+ * Work out the async definitions among these names (a phrase's references) and hold each one's value
+ * while the phrase runs, so the runner's synchronous resolves read it (2026-12-09 round 2: async
+ * `where` entries in steps). Only async definitions are touched; a plain one is still worked out when
+ * the resolve reaches it. Returns the release, called when the phrase ends.
+ */
+export async function holdDefinitions(names: string[], from: Scope = currentScope()): Promise<() => void> {
+  const held: Definition[] = [];
+  for (const n of [...new Set(names)]) {
+    const d = findDefinition(n, from);
+    if (!d || d.held) continue;
+    if (!d.async && !d.pending) continue;
+    if (!d.settled?.length) await settleDefinition(d, from);
+    d.held = { value: d.settled!.shift(), used: false };
+    held.push(d);
+  }
+  return () => {
+    for (const d of held) d.held = undefined;
+  };
+}
+
+/** The names a text's templates start from (`{{order.id}}` and `{{ $x + total }}` give order, total). */
+export function templateRootNames(text: string): string[] {
+  const out = new Set<string>();
+  for (const m of text.matchAll(/\{\{([\s\S]*?)\}\}/g)) {
+    const body = m[1]!.replace(/"(?:[^"\\]|\\.)*"|`[^`]*`/g, ' ');
+    for (const w of body.matchAll(/(?<![\w$.])([A-Za-z_][\w]*)/g)) out.add(w[1]!);
+  }
+  return [...out];
 }
 
 // ---------- ready-made caching ----------
