@@ -198,3 +198,7 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 - G166 (to build, held until the grammar is complete, Dan 15:30): every row of the table "What these decisions change in PlayBlocks" in `docs/research/lexicon.md` not covered by G157 to G165, with batch 17's seven replacements.
 
+## From the lexicon talk, Queries, value types and `of` (locked, Dan, 2026-12-08 17:12; design.md, "batch 18")
+
+- G167 (to build, held until the grammar is complete): rows 20 and 21 of the lexicon's table: the Queries rules since batch 17 (negation, precedence, ordinal wrappers and ranges, scope with `in`, count words), value types reading their left side, the `of` wrapper with extra inputs (`matches of … in …`), `of` for belonging defined by the whole, `value` and `label` value types, case-sensitive type names; replaces batch 17's `count` rule.
+

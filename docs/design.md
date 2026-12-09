@@ -495,6 +495,19 @@ Calls 10 to 20 of `docs/review/judgment-calls-clean-sheet.md`, locked at 01:47. 
 - **Analysis, classic, no neural network:** template mining, the three change rules against the baseline, failure grouping across tests, visual change sequences; after each scenario (the reporter, off the test path, within a budget) and on demand (`analyze run`). The same for snapshots: across the pages a run kept, repeating structures and stable versus unstable attributes, with the profile builder's structure code (`learnStructure`) as a shared library (`analyze structure`; `structure.json` beside each launch). Information only: no profile decision changes (that cluster is paused).
 - **Neural models: none now**, by both research reports. The seam for a later Workbench-only provider is the OCR and similarity hooks (`registerOcr`; `search similar` is MinHash today). (Open item 44: held by Dan, 2026-12-06 19:57; not yet confirmed.)
 
+## Decisions from the lexicon talk, batch 18: Queries since batch 17, value types and `of` (locked, Dan, voice, 2026-12-08 17:12)
+
+Every decision held in `docs/research/lexicon.md` from 15:30 to 17:12 is locked ("let's lock everything in so we don't lose it"): the rows 20 and 21 of its table "What these decisions change in PlayBlocks". Gap G167. Still no build until the grammar is complete (15:30). `whose` and the quantifiers (`every`, `any`, `all`) stay open.
+
+- **Queries since batch 17:** Queries as the category; states as filters anywhere; the `exists` slot; `that` versus a bare predicate; negation (`not`, `not with`, no `but` or `except`); a value before a type binds first; ordinals as wrappers, filtering first, with the automatic coupler, `from last` and ranges with `to`; scope with `in`; counts with five count words (`exactly` the unwritten default, `more than`, `fewer than`, `at least`, `at most`).
+- **Value types read their left side:** `5 number`, `Price number`, `Textbox content`, `Cells count` are one operation. `count` is a value type, not an action, and there is no `count` verb.
+- **The `of` form:** `count of Cells` means `Cells count`; with a value type on its left, `of` is a wrapper like an ordinal (invisible parentheses, the automatic coupler outside) and may take extra inputs: `matches of /\d+/ in Price content`, one block with two slots.
+- **`of` for belonging:** with a thing on its left, `of` means belongs-to, defined by the whole (a Cell of a Row inside it, the Label of a Textbox tied to it, the Header of a Column above it), acting like `in` where nothing is defined.
+- **`value` and `label` are value types;** `Label` stays the element.
+- **Case is a rule:** element type names start with a capital, value types are lowercase, and type names are case-sensitive. Written down for the first time (checked 17:12: the lexicon said capitalised and lowercase, but not case-sensitive).
+
+Checked against earlier locks: one is replaced. **Batch 17's "a count always takes the word `count`"** (lexicon 11:27): `count` now reads its left side or opens an `of` wrapper, and inside a filter a plain number before a type is a count.
+
 ## Decisions from the lexicon talk, batch 17: everything held in the lexicon so far (locked, Dan, voice, 2026-12-08 15:30)
 
 Every decision marked held in `docs/research/lexicon.md` up to 15:30 is locked ("lock what we have so far"), with its program notes; batches 15 and 16 and AGENTS.md principles 22 and 23 were locked before it. Lines still marked "proposed, not held" there stay proposals. The categories not yet gone through (states, comparison words, structure words and positions in full) stay open. **No build for now (Dan, 15:30):** so much is still changing that the build waits until the grammar is complete; the lexicon's table "What these decisions change in PlayBlocks" is the build list. Gap G166.

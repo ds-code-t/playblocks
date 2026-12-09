@@ -82,6 +82,8 @@ Checked against earlier locks and the Casita retests (2026-12-07 16:20):
 
 ## Closed
 
+- The lexicon from 15:30 to 17:12 (locked 17:12; `docs/design.md`, "batch 18"; gap G167): Queries since batch 17, value types reading their left side, the `of` wrapper and `of` for belonging, `value` and `label` as value types, case-sensitive type names; batch 17's count rule replaced. Still no build. Still open: `whose` and the quantifiers `every`, `any`, `all`; then the verb side.
+
 - The lexicon so far (2026-12-08 10:40 to 15:30, locked 15:30; `docs/design.md`, "batch 17"; gap G166; seven earlier rules replaced, listed there). No build until the grammar is complete (Dan 15:30). Still open in the lexicon: states, comparison words, structure words and positions in full, and the proposals.
 
 - Resolution and tagged literals (talked through 2026-12-08 14:32 to 15:01, locked 15:01; `docs/design.md`, "batch 16"; gaps G162 to G165): lazy resolution with the same layers, everything resolves by default with cycles a hard error, tagged literals `[~raw: …~]` and `[~mask: …~]`, raw and mask as value types with `resolve` and `unmask`. Caching (clash 3) still open.
