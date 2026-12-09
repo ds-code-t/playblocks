@@ -210,3 +210,7 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 - G169 (to build, held until the grammar is complete): row 23 of the lexicon's table: filter and claim forms for every query word; variations filled in from a dictionary (guesses only for unknown words, marked unsure), stored in the definition, greyed and overridable, conflict-checked; autocomplete and spell check from the word list; block text by position and typed text normalised.
 
+## From the lexicon talk, quantifiers and named references (locked, Dan, 2026-12-08 22:06; design.md, "batch 21")
+
+- G170 (to build, held until the grammar is complete; revisit the names `.live` and `.query` first): row 24 of the lexicon's table: quantifier wrappers and the empty-set setting (`every` fails, `any` silent), `for` loops, `as "name"` names with `{{name}}`, `key` value type skipped by `it`, a name storing description, trusted key and snapshot, each type's default value, `.live` and `.query` with a warned fallback.
+

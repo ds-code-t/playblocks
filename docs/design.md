@@ -495,6 +495,18 @@ Calls 10 to 20 of `docs/review/judgment-calls-clean-sheet.md`, locked at 01:47. 
 - **Analysis, classic, no neural network:** template mining, the three change rules against the baseline, failure grouping across tests, visual change sequences; after each scenario (the reporter, off the test path, within a budget) and on demand (`analyze run`). The same for snapshots: across the pages a run kept, repeating structures and stable versus unstable attributes, with the profile builder's structure code (`learnStructure`) as a shared library (`analyze structure`; `structure.json` beside each launch). Information only: no profile decision changes (that cluster is paused).
 - **Neural models: none now**, by both research reports. The seam for a later Workbench-only provider is the OCR and similarity hooks (`registerOcr`; `search similar` is MinHash today). (Open item 44: held by Dan, 2026-12-06 19:57; not yet confirmed.)
 
+## Decisions from the lexicon talk, batch 21: quantifiers, loops and named references (locked, Dan, voice, 2026-12-08 22:06)
+
+Talked through 21:27 to 22:06 (`docs/research/lexicon.md`, "Quantifiers, loops and named references"), locked at 22:06 ("lock it in"). Gap G170. Still no build until the grammar is complete. **The names `.live` and `.query` are kept for now, but Dan wants them revisited before the next build.**
+
+- **Plurals are forms, not aliases;** verb forms are aliases by default and can be split off deliberately.
+- **`every`, `any` and `no` wrap the description;** the claim or action outside runs on each member. `every`: all pass; `any`: at least one; `no`: none. With actions both `every` and `any` act on all members. Empty set: `every` fails by default (a profile can make it a warning or silent), `any` is silent.
+- **`for every Row as "order":`** loops over nested steps; the name is double-quoted after `as`, referenced `{{order}}`. Single quotes keep their entity job.
+- **`key` is a value type;** the slot after `as` is a key, and `it` and `them` skip keys.
+- **A saved or named element stores** its description, its trusted key and a snapshot of its values. `{{order}}` gives the type's default value (set in each type's definition); value types convert outside the braces (`{{order}} number`). `{{order.live}}` finds it by identity, `{{order.query}}` re-runs the description; one falls back to the other with a warning.
+
+Checked against earlier locks: batch 20 called plurals aliases; they are forms of the word instead. Item 12's zero-match question is answered here. The negation hold (`no` as a quantifier on the verb side) fits as it is.
+
 ## Decisions from the lexicon talk, batch 20: word forms, and blocks that rewrite themselves (locked, Dan, voice and typed, 2026-12-08 21:26)
 
 Talked through 21:06 to 21:26 (`docs/research/lexicon.md`, "Word forms and blocks that rewrite themselves"), locked at 21:26 ("let's lock that"). Gap G169. Still no build until the grammar is complete. The quantifiers stay open (Dan is rethinking them from scratch).
