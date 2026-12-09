@@ -1412,8 +1412,8 @@ window.pbBlocks = (() => {
       });
       // The normaliser's hints for older forms (batch 26; up-front call 5): quiet, never a warning.
       // "Write it in the locked form" (right-click) rewrites the step.
-      if (this.hints_?.length) {
-        const h = this.hints_;
+      if (this.lexHints_?.length) {
+        const h = this.lexHints_;
         const f = new B.FieldLabelSerializable(
           `ⓘ older form: ${h[0].from} → ${h[0].to}${h.length > 1 ? ` (+${h.length - 1})` : ''}`,
           'pb-hint',
@@ -2037,7 +2037,7 @@ window.pbBlocks = (() => {
           break;
         }
         if (phrase) {
-          if (phrase.hints?.length) b.hints_ = phrase.hints;
+          if (phrase.hints?.length) b.lexHints_ = phrase.hints;
           b.loadExtraState({ actions: phrase.actions, joins: phrase.raw?.joins ?? [] });
           extra.sentence = m.sentence;
           extra.saveAs = m.saveAs;

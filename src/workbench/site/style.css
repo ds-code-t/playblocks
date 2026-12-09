@@ -1418,3 +1418,20 @@ details.setting-group > summary {
   fill-opacity: 0.7 !important;
   font-size: 11px !important;
 }
+/* Autocomplete and spell check in the typed-step entry (batch 20). */
+.picker-words {
+  min-height: 1.6em;
+  font-size: 13px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.picker-words .word {
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.picker-words .spell {
+  color: #e0a030;
+}

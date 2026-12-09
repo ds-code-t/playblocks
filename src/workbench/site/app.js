@@ -974,6 +974,33 @@
       out.push({ group: 'Control', label, help: h, block: type });
     return out;
   }
+  /** The word list in force for typed steps: the lexicon's words, the types, verbs, actors and keys. */
+  let vocab;
+  function wordCheck(text) {
+    const L = window.pbLex;
+    const W = window.pbWordCheck;
+    if (!L || !W) return { completions: [], unknown: [] };
+    if (!vocab) {
+      const sc = window.pbSchema || {};
+      const cap = (n) => String(n).replace(/\b\w/g, (x) => x.toUpperCase());
+      const types = [];
+      for (const c of sc.categories || []) {
+        types.push(cap(c));
+        if (sc.plurals?.[c]) types.push(cap(sc.plurals[c]));
+      }
+      vocab = W.vocabulary({
+        words: [...L.knownWords(), ...(sc.states || [])],
+        verbs: (sc.verbs || []).flatMap((v) => [v.verb, ...(v.words || [])]),
+        types: [...types, 'Element', 'Elements', ...KEYS],
+        actors: (sc.actors || []).map((a) => a.name ?? a),
+      });
+    }
+    return W.check(text, vocab, L.closest);
+  }
+  const KEYS =
+    'Enter Tab Escape Esc Space Backspace Delete Home End PageUp PageDown ArrowUp ArrowDown ArrowLeft ArrowRight Shift Control Ctrl Alt Meta Cmd Command Option Insert F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 Select Copy Paste Cut Undo Redo All'.split(
+      ' ',
+    );
   let pickerTarget = null;
   // The selected step (Blockly 13 tracks selection through focus).
   const selectedStep = () => {
@@ -1014,6 +1041,7 @@
       const text = q.value.trim();
       parsed = null;
       drawList();
+      drawWords();
       if (!text) return;
       // Read the typed sentence live: a sentence the grammar reads is offered first.
       timer = setTimeout(async () => {
@@ -1037,8 +1065,44 @@
         drawList();
       }, 200);
     };
+    // Autocomplete and spell check from the word list in force (batch 20): Tab takes the first
+    // completion; a misspelt word offers the closest known one. Quoted values and slots are never checked.
+    let words = { completions: [], unknown: [] };
+    const drawWords = () => {
+      words = wordCheck(q.value);
+      draw(
+        html`${
+          words.completions.length
+            ? html`<span class="muted">Tab:</span> ${words.completions.map(
+                (c) =>
+                  html`<button type="button" class="word" @click=${() => takeWord(words.partial, c)}>${c}</button>`,
+              )}`
+            : ''
+        }${words.unknown.map(
+          (u) =>
+            html` <span class="spell" title="Not in the word list in force">“${u.word}”${
+              u.suggestion
+                ? html`: did you mean <button type="button" class="word" @click=${() => takeWord(u, u.suggestion)}>${u.suggestion}</button>?`
+                : ': not a word PlayBlocks knows'
+            }</span>`,
+        )}`,
+        $('#picker-words'),
+      );
+    };
+    const takeWord = (w, by) => {
+      if (!w) return;
+      q.value = window.pbWordCheck.replace(q.value, w, by);
+      q.focus();
+      q.oninput();
+    };
+    drawWords();
     q.onkeydown = (e) => {
       const list = shown();
+      if (e.key === 'Tab' && words.completions.length) {
+        e.preventDefault();
+        takeWord(words.partial, words.completions[0]);
+        return;
+      }
       if (e.key === 'ArrowDown') sel = Math.min(sel + 1, list.length - 1);
       else if (e.key === 'ArrowUp') sel = Math.max(sel - 1, 0);
       else if (e.key === 'Enter') {
@@ -1119,19 +1183,20 @@
     id: 'pb_locked_form',
     scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
     displayText: 'Write it in the locked form',
-    preconditionFn: (s) => (s.block?.type === 'pb_phrase' && s.block.hints_?.length ? 'enabled' : 'hidden'),
+    preconditionFn: (s) =>
+      s.block?.type === 'pb_phrase' && s.block.lexHints_?.length ? 'enabled' : 'hidden',
     callback: (s) => rewriteLocked(s.block).catch((e) => status(e.message, true)),
     weight: 3,
   });
   async function rewriteLocked(b) {
-    const text = b.hints_?.[0]?.text;
+    const text = b.lexHints_?.[0]?.text;
     if (!text) return;
     if (text === window.pbBlocks.getData(b).sentence) {
       status('This step reads the same in the locked form; nothing to rewrite');
       return;
     }
     const [r] = await call('parse', { sentence: text, raw: true });
-    b.hints_ = undefined;
+    b.lexHints_ = undefined;
     window.pbBlocks.setData(b, {
       ...window.pbBlocks.getData(b),
       sentence: text,
@@ -3982,7 +4047,12 @@
         const list = await call('hints', { sentences, off: [...hintStore.off] });
         blocks.forEach((b, i) => {
           const mine = (list ?? []).filter(
-            (h) => h.step === i && !hintStore.dismissed.has(`${h.id}|${sentences[i]}`),
+            (h) =>
+              h.step === i &&
+              !hintStore.dismissed.has(`${h.id}|${sentences[i]}`) &&
+              // Older forms and no-action phrases are quiet on a phrase block (batches 26 and 28):
+              // its own grey label says them, never the warning icon.
+              !(h.id === 'locked-form' && b.type === 'pb_phrase'),
           );
           b.hints_ = mine;
           b.setWarningText?.(

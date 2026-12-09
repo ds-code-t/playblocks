@@ -116,3 +116,31 @@ test('locked-grammar steps open as editable rows with a claim slot', async (t) =
   assert.match(saved, /pb\('click every 2nd from last Cell in the 5th to last Rows'\)/);
   assert.deepEqual(errors, []);
 });
+
+test('typed steps: autocomplete and spell check from the word list in force; hints stay quiet', async (t) => {
+  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'p.spec.ts': SPEC });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+  await page.click('[data-file="p.spec.ts"]');
+  await page.waitForSelector('body[data-opened="p.spec.ts"]');
+  // The older-form and no-action hints never put the warning icon on a phrase block.
+  await page.waitForTimeout(1200);
+  assert.equal(await run(page, 'return steps.filter((b) => b.warning).length;'), 0);
+  await run(page, 'window.pbOpenPicker(); await wait(300);');
+  await page.fill('#picker-q', 'verify the Row contians "Buton" and cont');
+  await page.waitForFunction(() =>
+    /did you mean/.test(document.querySelector('#picker-words')?.textContent ?? ''),
+  );
+  const words = await page.textContent('#picker-words');
+  assert.match(words ?? '', /“contians”: did you mean contains\?/);
+  assert.doesNotMatch(words ?? '', /Buton/, 'quoted values are never checked');
+  assert.match(words ?? '', /Tab: .*containing/);
+  await page.press('#picker-q', 'Tab');
+  assert.match(await page.inputValue('#picker-q'), /and contain\w*$/);
+  await page.click('#picker-words .spell button');
+  assert.match(await page.inputValue('#picker-q'), /^verify the Row contains "Buton"/);
+});
