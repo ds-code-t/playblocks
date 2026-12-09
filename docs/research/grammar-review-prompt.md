@@ -2,7 +2,7 @@ I'd like your review of a small language I'm designing, and of the Blockly page 
 
 ## The sandbox page, and what you may do with it
 
-The language has a working Blockly sandbox, published as an artifact: https://claude.ai/artifact/PKrggiMsZgTLvCbFeQNEVG (title "PlayBlocks grammar sandbox"; its examples bar loads about 20 worked examples, and a reading panel writes each step out as text).
+The language has a working Blockly sandbox, published as an artifact (title "PlayBlocks grammar sandbox"; its examples bar loads about 20 worked examples, and a reading panel writes each step out as text).
 
 **You have my permission to:**
 - **read it:** the page and all its files (`index.html`, the bundled `blockly.min.js`, an older `v7.html`);

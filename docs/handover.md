@@ -7,7 +7,7 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 **We are refining the step-sentence grammar in the sandbox, before anything goes into the application.**
 
 - **The step-sentence grammar** is the English a step is written in, and the blocks that build it.
-- **The sandbox** is `sandbox/grammar/index.html`, published at https://claude.ai/artifact/PKrggiMsZgTLvCbFeQNEVG.
+- **The sandbox** is `sandbox/grammar/index.html`, also published as Claude artifact `b4cb0eaf-a652-456c-89cb-b02949409893`.
 - **It is the place to try the grammar.** It is a single Blockly page, and nothing in it is the real implementation.
 - **Changes go to the sandbox first.** Dan looks at the sandbox, and decisions are held and then locked. Only then is a locked change built into the application, as a gap in `docs/review/gaps.md` (now G178).
 - **The current version is v10** (2026-12-09 16:55, batches 30 and 31). Earlier versions are kept beside it (`v9.html`, `v8.html`, `v7.html`, `v6.html`).
