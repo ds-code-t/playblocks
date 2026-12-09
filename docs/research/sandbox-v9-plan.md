@@ -129,7 +129,7 @@ Each piece has a kind; a slot accepts kinds, and a join produces a kind. This is
 
 ## 7. Open gaps, one at a time (each with Claude's recommendation)
 
-1. **A comma list: part by part across all members, or member by member?** Recommendation: part by part for the right-side list (each part is a complete verdict on the whole set, so `ensure every Row is enabled, click them` checks every row before clicking any), member by member for a body after a colon (a loop).
+1. **[held, Dan 09:55] A comma list runs member by member,** as English reads it: `ensure every Row is enabled, click them` goes to each Row, checks it, clicks it, then the next. The quantifier on the left sets the context; the list is done for each member. To check them all first, write two sentences (`ensure every Row is enabled, then click every Row`). Each part still applies to the member, never to what a previous part left. **Guiding principle (held): the grammar follows how the sentence reads in English; the order and efficiency of the work is the writer's choice, never re-planned by the engine.** (Claude's part-by-part recommendation was not taken.)
 2. **The claim pop-out:** pop only when the claim spot is empty, and pin a trailing test inside with a placeable `exists`? Recommendation: yes.
 3. **A verb dropped on a verb:** a new phrase with a comma and `it` in the new verb's slot (section 3)? Recommendation: yes.
 4. **`not` as a toggle on a filter** rather than a block? Recommendation: yes.
