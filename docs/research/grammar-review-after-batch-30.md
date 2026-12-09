@@ -74,7 +74,8 @@ With conditions now a comma chain of clauses (`if A is visible, B is checked or 
 **[held, Dan 16:28] `not` is a switch** (· / not) on a state or coupling word, not a block. It is the same filter, negated, in every position, and the blocks print the form by position: `not checked Checkbox`, `that is not checked`, `is not checked` (the claim), `not containing`, `does not contain`. Like the filter itself, it works the same in a query and in a claim.
 
 **[held, Dan 16:32] P1, the terms:** a **phrase** is any piece between joiners (comma, semicolon, arrow): an action, a check, a context, or just a query. A **sentence** is the logical unit: a period can end it partway through a line, and a line ending in a comma carries it on into the next step. A **step** is one line, with whatever is nested under it.
-**[held, Dan 16:34] P5, waiting before an action:** part of each verb's definition. By default these are Playwright's checks (attached, visible, stable, enabled, receives events). A profile can change it for all verbs at once, since profiles can change anything.
+**[held, Dan 16:34] P5, waiting before an action:** part of each verb's definition. By default these are Playwright's checks (attached, visible, stable, enabled, receives events). A profile can change it for all verbs at once, since profiles can change anything. Each wait check (`visible`, `enabled`…) is a definition of its own, so verbs reuse and combine them.
+**[held, Dan 16:36] P8, actors:** with an actor, the verb takes its `-s` form from the dictionary (`User Alice clicks the Button`); without one, it reads as an instruction (`click the Button`). The block stores the verb once and shows the form that agrees. The blocks offer only an actor or no actor; a typed `I click …` is read as the plain step.
 *P10 (a value alone is never a condition) is replaced by the 15:54 hold: a plain `if` judges a value by truthiness.*
 
 ## 5. Other things found in this pass
