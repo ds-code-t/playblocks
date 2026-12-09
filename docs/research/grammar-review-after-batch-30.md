@@ -103,4 +103,6 @@ With conditions now a comma chain of clauses (`if A is visible, B is checked or 
 
 - **Ambiguity 7** (order of the words before a type): **[closed, held, Dan 16:06]** The blocks print the front words in one order: position or quantifier, count, states, name, type (`the 2nd checked "Save" Button`, the 2nd of the checked ones). Typed text in another order is rearranged. The other meaning, pick then filter ("the 2nd Button, if it is checked"), is written `Button #2 that is checked`, so `checked 2nd` never needs a meaning of its own. The forms after the type are unchanged.
 
-**Untouched, still open:** ambiguities 8 and 19; lists (commas or spaces; the clause chains in conditions make spaces the safer choice); R11; single quotes; `not` as a switch; `as` on `if` / context lines; P1, P5, P6 (rest), P7, P8, P10.
+- **Ambiguity 8** (`not` over an `and` list): **[closed, held, Dan 16:06]** Write the clear forms: `not containing "A" or "B"` (has none of them), or `not containing "A" and not containing "B"`. Where no plain form says it clearly, parentheses do: `not (containing "A" and "B")` means it is missing at least one. The blocks print them by the minimal-parentheses rule. A typed bare `not containing "A" and "B"` gets a hint to choose one of these forms.
+
+**Untouched, still open:** ambiguity 19; lists (commas or spaces; the clause chains in conditions make spaces the safer choice); R11; single quotes; `not` as a switch; `as` on `if` / context lines; P1, P5, P6 (rest), P7, P8, P10.
