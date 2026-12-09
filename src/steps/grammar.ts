@@ -3747,6 +3747,16 @@ export const PHRASES: { verb: string; example: string }[] = [
   { verb: 'close', example: 'close the "Notepad" App' },
   { verb: 'dialog', example: 'accept the next Dialog with "Ava"' },
   { verb: 'if', example: 'if the "Accept cookies" Button is visible, click it' },
+  // The locked grammar (batches 17 to 28).
+  { verb: 'repeat', example: 'for every "Order" Row, click it' },
+  { verb: 'repeat', example: 'repeat 3 times, click the "Add" Button' },
+  { verb: 'repeat', example: 'repeat until the "Done" Text is visible or 5 times, click the "Next" Button' },
+  { verb: 'click', example: 'click the "Add" Button 3 times' },
+  { verb: 'click', example: 'do not click the "Save" Button' },
+  { verb: 'click', example: 'click the 2nd Cell in every Row' },
+  { verb: 'wait', example: 'wait until the "Done" Text is visible or 20 seconds' },
+  { verb: 'assert', example: 'ensure the Row with every Checkbox checked' },
+  { verb: 'assert', example: 'ensure Checkbox #2 is checked' },
   {
     verb: 'if',
     example:

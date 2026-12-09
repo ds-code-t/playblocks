@@ -138,7 +138,8 @@ test('every example in the phrase table parses to its verb', () => {
       );
       continue;
     }
-    assert.equal(plan.actions.length, p.verb === 'context' ? 2 : 1, p.example);
+    // A loop leads the rest of its sentence (batch 28).
+    assert.equal(plan.actions.length, p.verb === 'context' || p.verb === 'repeat' ? 2 : 1, p.example);
     const v = plan.actions[0].verb;
     assert.equal(v, p.verb, `${p.example}: ${v}`);
   }
