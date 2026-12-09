@@ -205,3 +205,13 @@ test('only a real template is a pill: whitespace just inside a brace or a line b
   for (const t of ['{{ price }}', '{{price }}', '{{ price}}', '{{pri\nce}}'])
     assert.notEqual(P.parse(t).kind, 'ref', t);
 });
+
+test('G164: tagged literals show as pills labelled with their tag; a mask never shows its text', () => {
+  const L = (globalThis as unknown as { pbPills: { look(t: string): { family: string; label: string } } })
+    .pbPills;
+  assert.deepEqual([L.look('[~raw: {{x}}~]').family, L.look('[~raw: {{x}}~]').label], ['raw', 'raw: {{x}}']);
+  assert.equal(L.look('[~mask: pbm-lq3x9k-4f8a2c1d~]').label, 'mask: pbm-lq3x9k-4f8a2c1d');
+  assert.equal(L.look('[~mask: hunter2~]').label, 'mask: ••••••');
+  assert.equal(L.look('[~~raw: a~]b~~]').label, 'raw: a~]b');
+  assert.equal(L.look('C:\\[~raw: {{dir}}~]').family, 'tagged');
+});

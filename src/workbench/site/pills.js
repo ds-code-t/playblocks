@@ -382,9 +382,79 @@
   }
 
   /** Colour family and short label for a pill. */
+  /**
+   * Tagged literals in a text (batch 16, G164): `[~raw: …~]`, `[~mask: …~]` and the like, closed by as
+   * many tildes as opened them. Same reading as the template module's taggedSpans.
+   */
+  function taggedSpans(src) {
+    const out = [];
+    const open = /\[(~+)([A-Za-z][\w-]*):/y;
+    let i = 0;
+    while (i < src.length) {
+      const at = src.indexOf('[~', i);
+      if (at < 0) break;
+      open.lastIndex = at;
+      const m = open.exec(src);
+      if (!m) {
+        i = at + 2;
+        continue;
+      }
+      const fence = `${m[1]}]`;
+      let from = at + m[0].length;
+      if (src[from] === ' ') from++;
+      let k = from;
+      let close = -1;
+      for (;;) {
+        k = src.indexOf(fence, k);
+        if (k < 0) break;
+        if (k > from && src[k - 1] === '~') {
+          k++;
+          continue;
+        }
+        close = k;
+        break;
+      }
+      if (close < 0) {
+        i = at + 2;
+        continue;
+      }
+      out.push({ tag: m[2], text: src.slice(from, close), start: at, end: close + fence.length });
+      i = close + fence.length;
+    }
+    return out;
+  }
+
+  /** A span as its pill shows it: raw as written, a mask only its key (never the text), others by tag. */
+  function taggedLabel(s) {
+    if (s.tag === 'mask') return `mask: ${/^pbm-[a-z0-9]+-[a-f0-9]{8}$/.test(s.text) ? s.text : '••••••'}`;
+    return `${s.tag}: ${s.text}`;
+  }
+
   function look(text) {
-    const p = parse(text);
     const short = (s) => (s.length > 32 ? `${s.slice(0, 30)}…` : s);
+    // A tagged literal is a small pill labelled with its tag (G164).
+    const spans = typeof text === 'string' && text.includes('[~') ? taggedSpans(text.trim()) : [];
+    if (spans.length === 1 && spans[0].start === 0 && spans[0].end === text.trim().length) {
+      const family = spans[0].tag === 'raw' || spans[0].tag === 'mask' ? spans[0].tag : 'tagged';
+      return {
+        family,
+        label: short(taggedLabel(spans[0])),
+        changed: false,
+        parts: { kind: 'tagged', ...spans[0] },
+      };
+    }
+    if (spans.length) {
+      let label = '';
+      let at = 0;
+      const t = text.trim();
+      for (const sp of spans) {
+        label += `${t.slice(at, sp.start)}⟨${taggedLabel(sp)}⟩`;
+        at = sp.end;
+      }
+      label += t.slice(at);
+      return { family: 'tagged', label: short(label), changed: false, parts: { kind: 'tagged', spans } };
+    }
+    const p = parse(text);
     const changed = changes(p).length > 0;
     switch (p.kind) {
       case 'plain':
@@ -536,6 +606,7 @@
     joinPath,
     listItems,
     splitArgs,
+    taggedSpans,
   };
   globalThis.pbPills = api;
 })();

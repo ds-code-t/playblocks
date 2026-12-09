@@ -2464,6 +2464,10 @@ window.pbBlocks = (() => {
     pinned: 320,
     function: 30,
     reserved: '#3fb6a8',
+    // Tagged literals (batch 16, G164): raw as written, mask hidden, any other tag.
+    raw: '#78909c',
+    mask: '#455a64',
+    tagged: '#607d8b',
     bad: '#d32f2f',
   };
   /** The pill's family (kept for older callers): text, number, reference, ... */
