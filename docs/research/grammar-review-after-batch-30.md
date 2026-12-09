@@ -82,6 +82,8 @@ With conditions now a comma chain of clauses (`if A is visible, B is checked or 
 
 **[held, Dan 16:43] R11, the look of the blocks:** every join uses one tab and notch geometry, so there are no gaps. Each kind has its own shape: things rounded, values pills with quote marks, states and coupling words flat-sided, wrappers a bracket outline, blocks square-cornered. A wrapper sizes to its contents. A coupling word holds its object inside it, so two filters on one thing print `and` between them and a nested piece never pops out as the claim.
 
+**[held, Dan 16:45] `.live` and `.query` renamed:** `.live` is dropped, because plain `{{order}}` in a thing slot already is that same element, by identity, wherever it moved. `.query` becomes **`{{order.requery}}`**: run the original description again and take what is in its place now (`.again` was weighed and found ambiguous).
+
 ## 5. Other things found in this pass
 
 - **`as` names on the control line:** **[held, Dan 16:30]** `as` works on any line that hands something down, not only `for every`: `in the "Orders" Table as "t":`, `if the Dialog is visible as "d":`. It saves a key, the same as `save … as`, and nested steps reach it by name (`{{t}}`).

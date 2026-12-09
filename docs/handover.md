@@ -60,7 +60,7 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 
 ## 4. Open gaps, in order
 
-**Progress 2026-12-09 16:27 (chat `review-1209`):** batch 30 locked at 14:23 (`docs/design.md`; G179). Since then, all 20 ambiguities have been closed and held, plus many changes to batch 30 itself (no starter-only words, inline `if` with printed `then`, `if verified` / `if able to`, `verify:` / `try:` wrappers, `always on`, `tries`, lists with spaces and single quotes). These are all in `docs/research/grammar-review-after-batch-30.md`, held, not locked. Still open: R11 (shapes and layout, with the coupling word holding its object), `not` as a switch, `as` names on `if` / context lines (and the order `try as "x"` / `as "x" try`), the rest of P1 to P10, `.live` / `.query`. Then lock as batch 31 when Dan says, and build sandbox v10 (G179).
+**Progress 2026-12-09 16:45 (chat `review-1209`):** batch 30 locked at 14:23 (`docs/design.md`; G179). Since then, everything open on the grammar has been talked through and **held** (not locked): all 20 ambiguities, the batch 30 clashes, lists, single quotes, `not`, `as` names, P1 to P10, R11, `.requery`. All of it is in `docs/research/grammar-review-after-batch-30.md`. Next: Dan says "lock" → record as batch 31 (design.md, gaps G180, open-items), then build sandbox v10.
 
 **A. Claude's recommendations, built in the sandbox (amber [R]), to go through one at a time** (`docs/research/sandbox-v9-plan.md`, section 7; the sandbox's Rules tab lists them):
 
