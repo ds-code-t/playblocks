@@ -22,8 +22,12 @@ public class TestApp : Form {
     var tabs = new TabControl { Dock = DockStyle.Fill, Name = "Tabs" };
     var form = new TabPage("Form") { Name = "FormTab" };
     var lists = new TabPage("Lists") { Name = "ListsTab" };
+    // G153: several red buttons in different places, added in a scrambled order so the app's tree
+    // order differs from reading order; ordinals count the drawn boxes (the 1st is Top left).
+    var reds = new TabPage("Red buttons") { Name = "RedsTab" };
     tabs.TabPages.Add(form);
     tabs.TabPages.Add(lists);
+    tabs.TabPages.Add(reds);
 
     var nameLabel = new Label { Text = "Full name", Location = new Point(16, 16), AutoSize = true };
     var name = new TextBox { Name = "FullName", AccessibleName = "Full name", Location = new Point(120, 12), Width = 220 };
@@ -75,6 +79,18 @@ public class TestApp : Form {
     grid.Rows.Add("1", "Tea");
     grid.Rows.Add("2", "Coffee");
     lists.Controls.AddRange(new Control[] { left, right, tree, grid });
+
+    var redStatus = new Label { Name = "Red status", AccessibleName = "Red status", Text = "", Location = new Point(16, 330), AutoSize = true };
+    reds.Controls.Add(redStatus);
+    foreach (var spot in new[] {
+      Tuple.Create("Bottom right", 400, 220), Tuple.Create("Top right", 400, 20), Tuple.Create("Plain", 210, 20),
+      Tuple.Create("Middle", 210, 120), Tuple.Create("Bottom left", 20, 224), Tuple.Create("Top left", 20, 24) }) {
+      var b = new Button { Text = spot.Item1, Location = new Point(spot.Item2, spot.Item3), Width = 120, Height = 40 };
+      if (spot.Item1 != "Plain") { b.FlatStyle = FlatStyle.Flat; b.BackColor = Color.FromArgb(0xD3, 0x2F, 0x2F); b.ForeColor = Color.White; }
+      var redName = spot.Item1;
+      b.Click += (s, e) => { redStatus.Text = (redStatus.Text + " " + redName).Trim(); };
+      reds.Controls.Add(b);
+    }
 
     Controls.Add(tabs);
   }

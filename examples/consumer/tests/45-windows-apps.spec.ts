@@ -85,6 +85,14 @@ test('the test app: fields, a check box, a list, a dialog, tabs, a table and dra
     await pb('ensure the "Status" Text has text "Deleted"');
     // Picture operands score crops of the app's window, as they do of a page.
     await pb('click the Button where "paint~#d32f2f>40%", then ensure the "Status" Text has text "Danger clicked"');
+    // G153: ordinals count the drawn boxes in reading order, not the app's tree order.
+    await pb('switch to the "Red buttons" Tab');
+    await pb('click the 2nd Button where "paint~#d32f2f>40%"');
+    await pb('ensure the "Red status" Text has text "Top right"');
+    await pb('click the last Button where "paint~#d32f2f>40%"');
+    await pb('ensure the "Red status" Text has text "Top right Bottom right"');
+    await pb('click every Button where "paint~#d32f2f>40%"');
+    await pb('ensure the "Red status" Text has text "Top right Bottom right Top left Top right Middle Bottom left Bottom right"');
     // Tabs inside the app.
     await pb('switch to the "Lists" Tab');
     await pb('ensure the "Orders" Table is visible');

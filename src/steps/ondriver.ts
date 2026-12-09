@@ -167,7 +167,10 @@ export async function pictureMatches(
  * the picture part was never scored and 7 buttons matched). The ordinal of a picture query is
  * kept apart: it picks among the matches.
  */
-export function targetQuery(t: Exclude<Target, { it: true }>): { q: string; ordinal?: number } {
+export function targetQuery(
+  t: Exclude<Target, { it: true }>,
+  readingOrder = false,
+): { q: string; ordinal?: number } {
   const pic = t.selector ? `@${t.selector}` : t.where;
   if (pic && hasPicture(pic)) {
     const rest = t.selector
@@ -176,7 +179,31 @@ export function targetQuery(t: Exclude<Target, { it: true }>): { q: string; ordi
     const q = rest && (t.category || t.text !== undefined) ? `${rest} AND (${pic})` : pic;
     return { q, ordinal: t.every ? undefined : t.ordinal };
   }
+  // On a desktop the ordinal counts the drawn boxes in reading order (G153), so it is kept apart
+  // and picked from every match; on a page the query's own order stays.
+  if (readingOrder && t.ordinal !== undefined && !t.every)
+    return { q: formatDescription({ ...t, ordinal: undefined, every: false }), ordinal: t.ordinal };
   return { q: formatDescription({ ...t, every: false }) };
+}
+
+/**
+ * Batch 13, G153: on a desktop, matches are counted in reading order of their drawn boxes (rows
+ * from the top, each left to right), never in the order of the app's tree, which follows how the
+ * program added its controls. A page keeps its own order.
+ */
+export function inReadingOrder(h: DriverHost, snap: Snapshot, nodes: SNode[]): SNode[] {
+  return h.kind === 'desktop' && nodes.length > 1 ? snap.readingOrder(nodes) : nodes;
+}
+
+/** The ordinal's pick among matches already in order: 1-based, -1 the last. */
+function pickOrdinal(all: SNode[], ordinal: number, target: string): SNode {
+  const n = ordinal === -1 ? all.at(-1) : all[ordinal - 1];
+  if (!n)
+    throw new PbError(
+      'E_NOT_FOUND',
+      `nothing matches ${target} (number ${ordinal === -1 ? 'last' : ordinal} of ${all.length})`,
+    );
+  return n;
 }
 
 export async function locateOn(
@@ -194,22 +221,19 @@ export async function locateOn(
     });
   if (!isRef && hasPicture(target)) {
     // Picture operands score crops of the screenshot (the viewport, or the app's window).
-    const all = await pictureMatches(h, snap, target, mode);
-    if (ordinal !== undefined) {
-      const n = ordinal === -1 ? all.at(-1) : all[ordinal - 1];
-      if (!n)
-        throw new PbError(
-          'E_NOT_FOUND',
-          `nothing matches ${target} (number ${ordinal === -1 ? 'last' : ordinal})`,
-        );
-      return { snap, node: n };
-    }
+    const all = inReadingOrder(h, snap, await pictureMatches(h, snap, target, mode));
+    if (ordinal !== undefined) return { snap, node: pickOrdinal(all, ordinal, target) };
     if (all.length === 1) return { snap, node: all[0] };
     if (!all.length) throw new PbError('E_NOT_FOUND', `nothing matches ${target}`);
     throw new PbError('E_AMBIGUOUS', `${all.length} elements match ${target}`, {
       possibleCause: 'the description may match several elements (AND, an ordinal or >> narrows it)',
       candidates: all.slice(0, 8).map((n) => `${n.ref} ${n.role} "${n.name}"`),
     });
+  }
+  if (!isRef && ordinal !== undefined && h.kind === 'desktop') {
+    // G153: every match, in reading order of the drawn boxes, then the ordinal's pick.
+    const all = snap.readingOrder(query(snap, target, { mode }).map((x) => snap.node(x.ref)));
+    if (all.length) return { snap, node: pickOrdinal(all, ordinal, target) };
   }
   try {
     const match = queryOne(snap, target, { mode });
@@ -406,14 +430,20 @@ export async function runOnDriver(
       return st.prev;
     }
     // The description written back in words, context and all; the snapshot query reads it.
-    const { q: d, ordinal } = targetQuery(t);
+    const { q: d, ordinal } = targetQuery(t, h.kind === 'desktop');
     const q = st.scope ? `${st.scope} >> ${d}` : d;
     if (ordinal !== undefined) ordinals.set(q, ordinal);
     return q;
   };
   /** Every node a query matches: picture operands are scored on the window's picture. */
   const matchAll = async (snap: Snapshot, q: string, m: 'human' | 'full' = mode): Promise<SNode[]> =>
-    hasPicture(q) ? pictureMatches(h, snap, q, m) : query(snap, q, { mode: m }).map((x) => snap.node(x.ref));
+    inReadingOrder(
+      h,
+      snap,
+      hasPicture(q)
+        ? await pictureMatches(h, snap, q, m)
+        : query(snap, q, { mode: m }).map((x) => snap.node(x.ref)),
+    );
   const desc = (a: StepAction, t = a.target): string => {
     if (!t) throw new PbError('E_INPUT', `"${a.verb}" needs an element`);
     st.prev = words(t);
