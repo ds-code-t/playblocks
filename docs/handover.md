@@ -60,7 +60,7 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 
 ## 4. Open gaps, in order
 
-**Progress 2026-12-09 16:45 (chat `review-1209`):** batch 30 locked at 14:23 (`docs/design.md`; G179). Since then, everything open on the grammar has been talked through and **held** (not locked): all 20 ambiguities, the batch 30 clashes, lists, single quotes, `not`, `as` names, P1 to P10, R11, `.requery`. All of it is in `docs/research/grammar-review-after-batch-30.md`. Next: Dan says "lock" → record as batch 31 (design.md, gaps G180, open-items), then build sandbox v10.
+**Progress 2026-12-09 16:50 (chat `review-1209`): batch 31 locked** (`docs/design.md`; G180): every open grammar item is closed (ambiguities, P1 to P10, R11, `.requery`). Detail: `docs/research/grammar-review-after-batch-30.md`, `docs/research/grammar-ambiguities.md`. Next: sandbox v10 (G179 + G180), then the application when Dan asks.
 
 **A. Claude's recommendations, built in the sandbox (amber [R]), to go through one at a time** (`docs/research/sandbox-v9-plan.md`, section 7; the sandbox's Rules tab lists them):
 

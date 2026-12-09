@@ -1,5 +1,7 @@
 # The grammar reviewed after batch 30 (2026-12-09 14:30)
 
+**Locked 2026-12-09 16:45 as batch 31** (`docs/design.md`; G180): every [held] line here.
+
 Written by `review-1209` at Dan's request (14:23): with batch 30 locked (control words start a sentence, their body is nested, the stored text is always nested), go through everything again. Say what that settles, what it now clashes with, and give a recommendation or judgment call for each point. Scope: the sandbox and the grammar. None of this is held; go through it one at a time.
 
 ## 1. Closed by batch 30 (no decision needed, confirm only)

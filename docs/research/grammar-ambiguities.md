@@ -1,5 +1,7 @@
 # Ambiguities still open in the step grammar (sandbox), 2026-12-09
 
+**Locked 2026-12-09 16:45 as batch 31** (`docs/design.md`; G180): every [held] line here.
+
 Written by `review-1209` at Dan's request (13:23: "do a deep look into any other ambiguity left, and let's come up with a list to close"). This page covers the sandbox and the grammar only. How the application does it today is checked afterwards (Dan, voice, ~11:40).
 
 Each item gives a short example of where two readings are possible, and Claude's recommendation. **None of these is held.** Go through them one at a time. The order runs from the most likely to bite in real steps to the least.

@@ -249,3 +249,7 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 ## From the lexicon talk, R3 to R10 and control words (locked, Dan, 2026-12-09 14:23; design.md, "batch 30")
 
 - G179 (to build: the sandbox first, `sandbox/grammar/` v10; the application after): control words start a sentence with a nested body, stored text always nested (`then` only in the collapsed view); one control block `if`/`verify`/`try` with else chains, `ensure` without else; the `always on` cleanup block and its variants; line joining by a trailing `,` `;` `->` and the period reset; Active Element and per-verb empty-slot defaults; `type` dropped as a verb; limits as ordinary conditions; the template block with declared kinds; sentences as pills; the claim as a filter after the pick; printed forms and minimal parentheses; the `immediately` modifier; collapsed blocks shown inline and saved.
+
+## From the lexicon talk, the grammar after batch 30 (locked, Dan, 2026-12-09 16:45; design.md, "batch 31")
+
+- G180 (to build: the sandbox first, `sandbox/grammar/` v10, together with G179; the application after): everything in batch 31: no starter-only words, colon-only nesting with a passed-down state, inline `if` with printed `then`, the `if` forms (`if verified`, `if able to`), plain `verify` / `ensure` / `try` and their colon wrappers, returns, `always on`, `some` / `all` / `no` only, `for every` / `for any`, `tries`, joiners, lists and groups, words before a type, `not` as a switch, position words, `as` keys, `.requery`, R11.
