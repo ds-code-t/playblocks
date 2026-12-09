@@ -99,4 +99,6 @@ With conditions now a comma chain of clauses (`if A is visible, B is checked or 
 
 - **Ambiguity 9** (the verb's `in` against scope): **[closed, held, Dan 15:58]** This was no ambiguity: every `in` means inside by default. `enter "x" in the Textbox in the Dialog` is the same as `in the Dialog, enter "x" in the Textbox`. **Note:** a verb's (action's) definition also takes the context into account and may give its slot words, or the context around it, a meaning of its own. A project can override that like anything else.
 
-**Untouched, still open:** ambiguities 6, 7, 8 and 19; lists (commas or spaces; the clause chains in conditions make spaces the safer choice); R11; single quotes; `not` as a switch; `as` on `if` / context lines; P1, P5, P6 (rest), P7, P8, P10.
+- **Ambiguity 6** (several names before a type): **[closed, held, Dan 16:01, against the recommendation]** It is illegal: one name per thing, and the blocks refuse a second value before a type. Write an ordinary list instead: `the "Save" Button or the "Cancel" Button`.
+
+**Untouched, still open:** ambiguities 7, 8 and 19; lists (commas or spaces; the clause chains in conditions make spaces the safer choice); R11; single quotes; `not` as a switch; `as` on `if` / context lines; P1, P5, P6 (rest), P7, P8, P10.
