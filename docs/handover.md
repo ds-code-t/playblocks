@@ -60,6 +60,8 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 
 ## 4. Open gaps, in order
 
+**Progress 2026-12-09 13:25 (chat `review-1209`):** R3 to R10 talked through and held or changed, with more besides (see `docs/research/sandbox-v9-plan.md`, section 7, "Held in the voice talk"). Still open: R11, single quotes, `not` as a switch, and a new list of 20 ambiguities, `docs/research/grammar-ambiguities.md`, to go through one at a time. Nothing locked yet; the sandbox is not updated yet.
+
 **A. Claude's recommendations, built in the sandbox (amber [R]), to go through one at a time** (`docs/research/sandbox-v9-plan.md`, section 7; the sandbox's Rules tab lists them):
 
 1. **R3:** a verb dropped after a verb starts a new phrase, and its empty object becomes `it`. A verb with no object is an error, except keyboard verbs, which act on the focused element.

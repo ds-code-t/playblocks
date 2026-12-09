@@ -1,0 +1,66 @@
+# Ambiguities still open in the step grammar (sandbox), 2026-12-09
+
+Written by `review-1209` at Dan's request (13:23: "do a deep look into any other ambiguity left, and let's come up with a list to close"). This page covers the sandbox and the grammar only. How the application does it today is checked afterwards (Dan, voice, ~11:40).
+
+Each item gives a short example of where two readings are possible, and Claude's recommendation. **None of these is held.** Go through them one at a time. The order runs from the most likely to bite in real steps to the least.
+
+Holds from the 11:05 to 13:20 voice talk are in `sandbox-v9-plan.md`, section 7.
+
+## A. Where a phrase or a condition ends
+
+1. **An inline `if` and the commas after it.** In `if the Dialog is visible, click "OK" Button, click "Next" Button`, it is unclear whether `click "Next"` is inside the `if` or runs after it. Line joining (R3, held) makes this matter more: a line ending in a comma pulls the next line into the `if`.
+   *Recommendation:* a leading `if` covers the rest of the sentence up to `else`, the same as every leading context (batch 28). To run something after it, start a new line that does not join. The blocks print it that way.
+2. **A comma list after `some` / `all` in a check, then an action.** In `ensure some Row is red, click it`, `it` could mean the red Rows, every Row, or one Row. Batch 29's member-by-member rule was worked out for `every` with actions.
+   *Recommendation:* after a check, `it` / `them` means what passed: the red Rows. `all` hands on all of them, `some` the ones that passed, and `no` nothing. Each member is handled in turn, as batch 29 says.
+3. **`and` after a claim: a list item or a new clause?** In `ensure the Row contains a Link and the Button is visible`, it is unclear whether `the Button` is a second thing the Row contains, or the start of a new check.
+   *Recommendation:* a claim word (`is`, `contains`) after the `and` makes it a new clause. Otherwise it is a list item. The blocks print a new clause after a comma (`…a Link, and the Button is visible`) so the text never relies on looking ahead.
+4. **`and` / `or` between filters, mixed.** In `the Row containing "A" and starting with "B" or ending with "C"`, it is unclear which two go together. "Last joining word decides" was locked for value lists, not for filters.
+   *Recommendation:* one joining word per level. A mix gets the minimal parentheses (held today): `the Row containing "A" and (starting with "B" or ending with "C")`.
+5. **`or` between filters in an action.** Batch 29 allows `or` lists only in checks and conditions. That leaves open whether `click the Row containing "A" or containing "B"` is allowed.
+   *Recommendation:* allowed. It is still one query (any Row that matches either), and the action takes one, as with `the`. Only a list of targets after an action (`click A or B`) stays refused.
+
+## B. What a word attaches to
+
+6. **Names before a type: a list of names.** `"Save" "Cancel" Button` (a Button named either one) clashes with the precedence rule, which binds only `"Cancel" Button`. That leaves `"Save"` as a stray value, which makes an illegal mixed list.
+   *Recommendation:* values side by side directly before a type are that type's list of names (`"Save" or "Cancel" Button`, printed with `or` / `and` before the last). The type ends the unit.
+7. **The order of words in front of a type.** `the 2nd 3 checked "A" Cells` and `"A" checked Cell` raise the question of which orders are allowed.
+   *Recommendation:* one fixed order, which the blocks always print: position or quantifier, then count, then states, then name, then type (`the 2nd checked "Save" Button`). Typed text in another order is normalised (batch 26), never refused.
+8. **`not` over a list.** `the Row not containing "A" and "B"` could mean it lacks both, or it lacks at least one. English is ambiguous here too.
+   *Recommendation:* `not` over an `and` list is refused with a hint. Write `not containing "A" or "B"` (none of them), or two filters (`not containing "A" and not containing "B"`).
+9. **A verb's slot word against a filter word.** In `enter "x" in the Textbox in the Dialog`, the first `in` belongs to the verb and the second is scope. In `save the Cell in the Row as "x"`, `in` is scope.
+   *Recommendation:* the verb's own slot word is the first one after its first slot. Any later one belongs to the query. The blocks already make this exact, so this is only the typed-text rule.
+10. **Plural with `the` in a check.** It is unclear whether `ensure the Rows are red` means all of them, some, or one (held today: `the` means one).
+    *Recommendation:* a plural with `the` means all of them (as in English), the same as `all`. A singular `the` means one, the first match.
+
+## C. What counts as a condition
+
+11. **A duration or a count as a condition (R6 as changed).** In `wait until the Dialog is visible or 3 minutes`, `3 minutes` is now a condition. It needs a meaning: 3 minutes have passed since the step began. `5 times` means 5 passes have run.
+    *Recommendation:* hold exactly that, as part of the value types `duration` and `times`. A duration or times inside a value list stays a value (`equals 5 times`, not a condition). The step reports which item ended it.
+12. **`ensure` / `verify` inside a condition.** In `if ensure the Row is red, …`, a failing `ensure` throws, and only `try` turns an error into false (held today), so the `if` never gets false. The app's 2026-12-03 rule (a phrase as a condition never throws) says the opposite.
+    *Recommendation:* inside a condition, a claim is the question itself (`if the Row is red`), so `ensure` / `verify` add nothing there. Refuse them inside `if` and offer the plain claim. An action inside `if` throws, as held. The app's rule is changed later to match.
+13. **A check with nothing to claim.** Batch 29 dropped `exists`. Under "everything is a filter" (held today), `ensure the Row containing a red Cell` has no claim of its own.
+    *Recommendation:* it passes when the set is not empty. That is the filter view, with no word printed. Confirm that this is the same as batch 29's "only the quantifier's empty-set rule".
+14. **A trailing `if` on an action.** `click the "OK" Button if it is visible` is locked in the app (2026-12-03, "if on an action") but is not in the sandbox grammar.
+    *Recommendation:* drop it. A leading `if` says the same, and one form is simpler. The blocks can still print it at the front.
+
+## D. Words that overlap
+
+15. **`below` / `under`, `near` / `next to`** (raised 13:15).
+    *Recommendation:* drop `under` and `next to`. With the held `immediately` modifier, `immediately below` covers "right under", and `near` with its definition covers "next to". That leaves one word for each idea.
+16. **`with` against `containing` against `of`.** They are the same by default (inside), differing only where a type defines `with`. A reader cannot tell from the text which applies.
+    *Recommendation:* keep all three (held: `with` / `of` are the belonging link, and `containing` always means inside). The Workbench shows the type's own definition on hover, so nothing changes in the grammar.
+17. **A word that is two kinds.** `empty` is a state, and could also be a project value type. `label` is a value type and `Label` an element. `selected` is a state and `Selection` a type.
+    *Recommendation:* the conflict check on save (batch 20) refuses a word defined as two kinds in one profile. Case already separates elements from value types.
+18. **Counts in actions.** `click 3 Buttons` could mean exactly three, the first three, or fail unless there are exactly three.
+    *Recommendation:* a count in an action's slot means "exactly this many found, then act on each". It fails otherwise, like `every` on none. For "the first three", write `the 1st to 3rd Buttons`.
+
+## E. Templates and pills
+
+19. **The step text block** (raised in the R9 talk, not held). This is a whole step written as text with templates in it, read only after filling.
+    *Recommendation:* keep it as the exception: amber, with a quiet hint, and the run log showing it before and after filling.
+20. **A pill's truth value for each kind.** Held: `any` is always true, `every` on none throws, and `try` turns an error into false. Still open: an action and a loop.
+    *Recommendation:* true when it ran without error, and a `no` action is true. A loop is true when it ran without error (zero passes with `for any` is still true). A query is true when it is not empty. A value follows the held truthiness rule.
+
+## Not ambiguities, still open from the list
+
+R11 (shapes and the coupling word holding its object), single quotes only inside lists, `not` as a switch, and the provisional P1 to P10.
