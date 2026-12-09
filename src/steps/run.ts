@@ -1470,9 +1470,15 @@ export type NamedElementStore = (
 let namedStore: NamedElementStore = async (name, item, found) => {
   // An element: the data side's named element (description, trusted key, snapshot; .live, .query).
   if (found.loc) {
-    const type = /^(?:the\s+|a\s+|an\s+)?(?:\d+(?:st|nd|rd|th)\s+|"[^"]*"\s+)*([A-Z][\w-]*(?:\s+[A-Z][\w-]*)*)/.exec(found.what)?.[1];
+    const type =
+      /^(?:the\s+|a\s+|an\s+)?(?:\d+(?:st|nd|rd|th)\s+|"[^"]*"\s+)*([A-Z][\w-]*(?:\s+[A-Z][\w-]*)*)/.exec(
+        found.what,
+      )?.[1];
     const one = type ? (categoryWord(type)?.singular ?? type) : 'Element';
-    await nameLocator(name, found.loc, { type: one[0].toUpperCase() + one.slice(1), description: found.what });
+    await nameLocator(name, found.loc, {
+      type: one[0].toUpperCase() + one.slice(1),
+      description: found.what,
+    });
     return;
   }
   data.set(name, item);
