@@ -144,3 +144,43 @@ test('typed steps: autocomplete and spell check from the word list in force; hin
   await page.click('#picker-words .spell button');
   assert.match(await page.inputValue('#picker-q'), /^verify the Row contains "Buton"/);
 });
+
+test('slots and declared slots are placeholder pills; a last-seen value is labelled, never resolved', async (t) => {
+  const spec = `import { test, pb } from 'playblocks';
+
+test('p', async ({ page }) => {
+  await pb(\`enter 'Text: {{name}}' into the "Name" Textbox\`);
+  await pb(\`enter '{{who}}' into the "Who" Textbox\`);
+});
+`;
+  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'p.spec.ts': spec });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+  await page.click('[data-file="p.spec.ts"]');
+  await page.waitForSelector('body[data-opened="p.spec.ts"]');
+  const pills = (await run(
+    page,
+    `return ws.getAllBlocks(false).filter((b) => b.type === 'pb_pill' && b.slot_).map((p) => [p.getFieldValue('LABEL'), p.pathObject.svgPath.getAttribute('stroke-dasharray')]);`,
+  )) as string[][];
+  assert.deepEqual(pills, [
+    ['‹Text: name›', '4 3'],
+    ['‹who›', '4 3'],
+  ]);
+  const seen = await run(
+    page,
+    `const p = ws.getAllBlocks(false).find((b) => b.slot_?.raw === 'who'); p.showResolved_({ value: 'Ada' }); return [p.getFieldValue('LABEL'), p.text_];`,
+  );
+  assert.deepEqual(seen, ['who · last seen "Ada"', '{{who}}']);
+  // Edited elsewhere in the row, the step keeps its slot's single quotes.
+  await run(page, `steps[0].getInput('R0_TXT').connection.targetBlock().setPill_('Full name');`);
+  await page.click('#save');
+  await page.waitForFunction(() => /Saved/.test(document.querySelector('#status')?.textContent ?? ''));
+  assert.match(
+    readFileSync(join(dir, 'p.spec.ts'), 'utf8'),
+    /enter \\'Text: \{\{name\}\}\\' into the "Full name" Textbox/,
+  );
+});

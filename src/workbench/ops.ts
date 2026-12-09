@@ -32,7 +32,7 @@ import {
   launchRows,
 } from '../steps/index.ts';
 import { setWorkbenchLaunch, type WorkbenchLaunch, workbenchLaunch } from '../config/index.ts';
-import { checkTemplate } from '../template/index.ts';
+import { checkTemplate, templateForms } from '../template/index.ts';
 import { normaliseSentence, singularOf } from '../lexicon/index.ts';
 import { RESULTS_DIR, type RunRecord } from '../records/index.ts';
 
@@ -55,6 +55,10 @@ function annotateSteps(model: SpecModel): void {
       // Older forms read with a quiet hint (batch 26): the normaliser's, the Workbench shows them.
       const hints = stepHints(b.sentence);
       if (hints.length) b.phrase.hints = hints;
+      // Slots and declared slots ('{{x}}', 'Category: {{x}}', batch 17): the parser reads their
+      // text, the blocks draw them as placeholder pills and write their quotes back.
+      const slots = stepSlots(b.sentence);
+      if (slots.length) b.phrase.slots = slots;
     } catch (e) {
       b.invalid = (e as Error).message;
     }
@@ -93,6 +97,40 @@ export function stepHints(sentence: string): { from: string; to: string; why: st
   }
 }
 
+/** A step's slot forms, parsed only (nothing resolves): what the slot holds and its category. */
+export function stepSlots(
+  sentence: string,
+): { form: 'slot' | 'declared'; raw: string; category?: string; written: string; text: string }[] {
+  try {
+    return templateForms(sentence).flatMap((p) =>
+      p.kind === 'ref' && (p.form === 'slot' || p.form === 'declared')
+        ? [
+            {
+              form: p.form,
+              raw: p.raw,
+              ...(p.category ? { category: p.category } : {}),
+              written: p.written,
+              // The text the step parser hands the block for it (the quotes taken off).
+              text: p.form === 'declared' ? `${p.category}: {{${p.raw}}}` : `{{${p.raw}}}`,
+            },
+          ]
+        : [],
+    );
+  } catch {
+    return [];
+  }
+}
+
+/** A slot keeps its single quotes when the step is written again from the blocks. */
+export function keepSlotQuotes(sentence: string, slots: { written: string; text: string }[]): string {
+  let out = sentence;
+  for (const sl of slots) {
+    if (out.includes(sl.written)) continue;
+    out = out.replace(`"${sl.text}"`, sl.written);
+  }
+  return out;
+}
+
 /** Turn edited phrase steps back into sentences (unchanged phrases keep their text). */
 function writeEditedSteps(model: SpecModel): void {
   eachStep(model.blocks, (b) => {
@@ -110,6 +148,8 @@ function writeEditedSteps(model: SpecModel): void {
       let sentence = writeSentence(p.edited as StepAction[], raw, p.actions as StepAction[]);
       // A colon header edited in the blocks keeps its colon (its nested steps follow it).
       if (/:\s*$/.test(b.sentence) && !/:\s*$/.test(sentence)) sentence = `${sentence}:`;
+      const slots = stepSlots(b.sentence);
+      if (slots.length) sentence = keepSlotQuotes(sentence, slots);
       parseSentence(sentence);
       b.sentence = sentence;
     }

@@ -1057,6 +1057,9 @@ window.pbBlocks = (() => {
           if (this.workspace) {
             const pb = this.workspace.newBlock('pb_pill');
             if (hint) pb.hint_ = hint;
+            // A slot or declared slot of the sentence (batch 17): a placeholder pill of its category.
+            const slot = (this.slots_ ?? []).find((sl) => sl.text === v);
+            if (slot) pb.slot_ = slot;
             if (hood) {
               pb.hood_ = hoodTip;
               pb.setTooltip(hoodTip);
@@ -2038,6 +2041,7 @@ window.pbBlocks = (() => {
         }
         if (phrase) {
           if (phrase.hints?.length) b.lexHints_ = phrase.hints;
+          if (phrase.slots?.length) b.slots_ = phrase.slots;
           b.loadExtraState({ actions: phrase.actions, joins: phrase.raw?.joins ?? [] });
           extra.sentence = m.sentence;
           extra.saveAs = m.saveAs;
@@ -2498,6 +2502,7 @@ window.pbBlocks = (() => {
     raw: '#78909c',
     mask: '#455a64',
     tagged: '#607d8b',
+    slot: '#8d6e63',
     bad: '#d32f2f',
   };
   /** The pill's family (kept for older callers): text, number, reference, ... */
@@ -2521,6 +2526,10 @@ window.pbBlocks = (() => {
     },
     /** The outline of the pill's style: dashed for external references, dotted when fixed, ... */
     applyStyle_() {
+      if (this.slot_) {
+        this.pathObject?.svgPath?.setAttribute('stroke-dasharray', '4 3');
+        return;
+      }
       const st = window.pbPills.STYLES[this.style_ ?? 'normal'] ?? window.pbPills.STYLES.normal;
       const path = this.pathObject?.svgPath;
       if (!path) return;
@@ -2586,8 +2595,36 @@ window.pbBlocks = (() => {
       this.render?.();
       return true;
     },
+    /**
+     * A slot or declared slot (batch 17): a pill of its category, a placeholder (dashed) because a
+     * slot filled with nothing stays visible. A value last seen in a run is shown labelled as such;
+     * nothing is resolved for it.
+     */
+    drawSlot_() {
+      const sl = this.slot_;
+      this.kind_ = 'slot';
+      this.style_ = 'normal';
+      this.setColour(PILL_COLORS.slot);
+      const name = `${sl.category ? `${sl.category}: ` : ''}${sl.raw}`;
+      const seen = this.lastSeen_;
+      const label = seen !== undefined ? `${name} · last seen ${JSON.stringify(seen)}` : `‹${name}›`;
+      this.setFieldValue(label.length > 40 ? `${label.slice(0, 38)}…` : label, 'LABEL');
+      this.tip_ = `${sl.category ? `A declared slot of the category ${sl.category}` : 'A slot'} ({{${sl.raw}}}): filled when the step runs, never here. Filled with nothing, it stays this placeholder.${
+        seen !== undefined ? `\nLast seen in a run: ${JSON.stringify(seen)} (shown, not resolved)` : ''
+      }`;
+      this.setTooltip(this.tip_);
+      const path = this.pathObject?.svgPath;
+      path?.setAttribute('stroke-dasharray', '4 3');
+      path?.setAttribute('stroke', '#f5e9c8');
+      this.getSvgRoot?.()?.classList.add('pb-slot');
+    },
     /** Log view: show the value this pill resolved to in the last run (or undefined to show the template). */
     showResolved_(info) {
+      if (this.slot_) {
+        if (info) this.lastSeen_ = info.value;
+        this.drawSlot_();
+        return;
+      }
       this.resolved_ = info;
       const look = window.pbPills.look(this.text_);
       const shown = info
@@ -2615,6 +2652,12 @@ window.pbBlocks = (() => {
     },
     setPill_(t) {
       this.text_ = t;
+      // A slot stays a slot while its text is the slot's (edited into something else, it is not).
+      if (this.slot_ && this.slot_.text !== t) this.slot_ = undefined;
+      if (this.slot_) {
+        this.drawSlot_();
+        return;
+      }
       const look = window.pbPills.look(t);
       this.kind_ = look.family === 'grey' ? 'text' : look.family;
       this.setColour(PILL_COLORS[look.family]);
