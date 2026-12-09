@@ -222,3 +222,7 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 - G172 (to build, held until the grammar is complete): row 26 of the lexicon's table: `every` and `any` keep their word in a chain (`all` and `a` accepted when typed), only `none of` shows as `no`; `every` in a chain needs at least one member.
 
+## From the lexicon talk, the claim pops out (locked, Dan, 2026-12-08 22:43; design.md, "batch 24")
+
+- G173 (to build, held until the grammar is complete): row 27 of the lexicon's table: the claim slot taking the last state or coupling word in check steps, `that is <state>` as a state's filter form after a pick, `empty` and `blank` value states.
+

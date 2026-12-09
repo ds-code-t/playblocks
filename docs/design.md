@@ -495,6 +495,16 @@ Calls 10 to 20 of `docs/review/judgment-calls-clean-sheet.md`, locked at 01:47. 
 - **Analysis, classic, no neural network:** template mining, the three change rules against the baseline, failure grouping across tests, visual change sequences; after each scenario (the reporter, off the test path, within a budget) and on demand (`analyze run`). The same for snapshots: across the pages a run kept, repeating structures and stable versus unstable attributes, with the profile builder's structure code (`learnStructure`) as a shared library (`analyze structure`; `structure.json` beside each launch). Information only: no profile decision changes (that cluster is paused).
 - **Neural models: none now**, by both research reports. The seam for a later Workbench-only provider is the OCR and similarity hooks (`registerOcr`; `search similar` is MinHash today). (Open item 44: held by Dan, 2026-12-06 19:57; not yet confirmed.)
 
+## Decisions from the lexicon talk, batch 24: the claim pops out; `empty` and `blank` (locked, Dan, voice, 2026-12-08 22:43)
+
+Talked through 22:35 to 22:43, locked at 22:43 ("lock that idea in, and the empty and the blank too"). Gap G173. Still no build.
+
+- **The claim pops out:** a query on its own is a set; in a check step its last state or coupling word moves to the claim slot (claim form), and back in when another piece is added; a lone type claims `exists`. Actions have no claim slot.
+- **A state after a pick** reads `that is checked` inside the set: display text the blocks write, the state's filter form (`click Checkbox #2 that is checked`); `ensure Checkbox #2 is checked` claims.
+- **`empty` and `blank`** are states for values: nothing at all, and nothing but white space (`{{name}} is blank`).
+
+Checked against earlier locks: batch 19 said `that` is read past and never shown; it still has no meaning of its own, but `that is` before a state is now the state's filter form after a pick, written by the blocks. The 22:34 hold (only `every`, `any`, `no`) stays held, not part of this lock.
+
 ## Decisions from the lexicon talk, batch 23: `every` and `any` keep their word in a chain (locked, Dan, voice, 2026-12-08 22:28)
 
 Locked at 22:28. Gap G172. Changes batch 22's pairs: `every` and `any` read the same inside a chain (`Row with every Cell checked` needs at least one Cell, all checked; `Row with any Cell checked` at least one checked); only `none of` becomes `no` there. `all` and `a` are accepted typed forms. `with` stays as the where, the quantifier or count as the how many. Still open: whether `none of` on an empty set needs a setting.
