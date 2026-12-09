@@ -10,7 +10,7 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - **The sandbox** is `sandbox/grammar/index.html`, published at https://claude.ai/artifact/PKrggiMsZgTLvCbFeQNEVG.
 - **It is the place to try the grammar.** It is a single Blockly page, and nothing in it is the real implementation.
 - **Changes go to the sandbox first.** Dan looks at the sandbox, and decisions are held and then locked. Only then is a locked change built into the application, as a gap in `docs/review/gaps.md` (now G178).
-- **The current version is v9** (2026-12-09 11:10). Earlier versions are kept beside it (`v8.html`, `v7.html`, `v6.html`) and linked from its header.
+- **The current version is v10** (2026-12-09 16:55, batches 30 and 31). Earlier versions are kept beside it (`v9.html`, `v8.html`, `v7.html`, `v6.html`).
 
 **The next step:** go through Claude's recommendations for the gaps still open (section 4) with Dan, **one at a time**. They are built in the sandbox in amber, marked [R]. Each one is talked through, then held, changed or dropped. When Dan says "lock", the held ones are locked as the next batch (batch 30). Then the sandbox is updated, and when Dan asks, G178 is built in the application.
 
@@ -60,7 +60,7 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 
 ## 4. Open gaps, in order
 
-**Progress 2026-12-09 16:50 (chat `review-1209`): batch 31 locked** (`docs/design.md`; G180): every open grammar item is closed (ambiguities, P1 to P10, R11, `.requery`). Detail: `docs/research/grammar-review-after-batch-30.md`, `docs/research/grammar-ambiguities.md`. Next: sandbox v10 (G179 + G180), then the application when Dan asks.
+**Progress 2026-12-09 16:55 (chat `review-1209`): batch 31 locked and sandbox v10 built and published** (same artifact; `v9.html` kept). v10 builds G179 and G180; its Rules tab lists six judgment calls to review (every Nth kept, group parentheses, line joining on drop, the end dropdown, layout in localStorage, inline `if` only as the collapsed view). Next: Dan reviews v10 and the calls; the application build of G178 to G180 when he asks.
 
 **A. Claude's recommendations, built in the sandbox (amber [R]), to go through one at a time** (`docs/research/sandbox-v9-plan.md`, section 7; the sandbox's Rules tab lists them):
 
