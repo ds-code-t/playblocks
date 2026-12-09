@@ -168,6 +168,12 @@ export interface Category {
    * else a field's value or the element's text.
    */
   defaultValue?: string;
+  /**
+   * What the word `content` means for this type (row 8: content is definable, like associated text):
+   * `value` (what is typed or chosen), `text` (what it shows), `checked` (on or off), `alt` (an
+   * image's text), or an attribute's name. Unset: the parent type's, else what it shows, else its value.
+   */
+  content?: string;
   /** How quoted words reach it, in order (words first). Unset: the built-in's, else "on it". */
   routes?: Route[];
   /** A routing block per comparison word: a query in which $words stands for the quoted words. */

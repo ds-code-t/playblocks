@@ -174,7 +174,20 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
         return (el as HTMLElement).innerText ?? el.textContent ?? '';
       });
     },
-    async read(n, vtype) {
+    async read(n, vtype, type) {
+      // What `content` means is the type's own definition (row 8): its content slot.
+      const own = vtype === 'content' && type ? getCategory(type)?.content : undefined;
+      if (own)
+        return n.h.evaluate((x, how) => {
+          const el = x as HTMLInputElement;
+          if (how === 'value')
+            return 'value' in el && typeof el.value === 'string' ? el.value : (el.textContent ?? '');
+          if (how === 'text') return (el as HTMLElement).innerText ?? el.textContent ?? '';
+          if (how === 'checked')
+            return el.checked || el.getAttribute('aria-checked') === 'true' ? 'on' : 'off';
+          if (how === 'alt') return el.getAttribute('alt') ?? el.getAttribute('aria-label') ?? '';
+          return el.getAttribute(how) ?? '';
+        }, own);
       return n.h.evaluate((x, vt) => {
         const el = x as HTMLInputElement;
         const shown = (el as HTMLElement).innerText ?? el.textContent ?? '';

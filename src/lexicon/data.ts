@@ -150,9 +150,9 @@ export function withData<N>(inner: Adapter<N>): Adapter<N | DataNode> {
     async text(n) {
       return isData(n) ? dataText(n) : inner.text(n);
     },
-    async read(n, vtype) {
+    async read(n, vtype, type) {
       if (isData(n)) return vtype === 'name' || vtype === 'label' ? (n.header ?? '') : n.value;
-      return inner.read ? inner.read(n, vtype) : inner.text(n);
+      return inner.read ? inner.read(n, vtype, type) : inner.text(n);
     },
     same(a, b) {
       if (isData(a) || isData(b))

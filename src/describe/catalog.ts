@@ -73,6 +73,7 @@ export const CATALOG: Record<string, Category> = {
   // A number field (spinbutton) is a text box to a person, too.
   textbox: {
     defaultValue: 'value',
+    content: 'value',
     roles: ['textbox', 'searchbox', 'spinbutton'],
     aliases: ['text box'],
     plural: 'textboxes',
@@ -116,6 +117,7 @@ export const CATALOG: Record<string, Category> = {
   // named in steps. First match decides: multiselect, then editable, then searchable.
   dropdown: {
     defaultValue: 'value',
+    content: 'value',
     roles: ['combobox', 'listbox'],
     aliases: ['select'],
     routes: CONTROL,

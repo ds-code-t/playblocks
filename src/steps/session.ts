@@ -587,6 +587,7 @@ export async function loadSelectorFiles(root: string): Promise<void> {
         'lookTokens',
         'waitFor',
         'defaultValue',
+        'content',
       ];
       const known = Object.fromEntries(
         Object.entries(def).filter(([k, x]) => keep.includes(k) && x !== undefined),

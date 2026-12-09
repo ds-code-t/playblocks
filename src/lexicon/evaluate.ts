@@ -29,7 +29,7 @@ export interface Adapter<N> {
   /** The text a value comparison reads (an element's content). */
   text(n: N): Promise<string>;
   /** A part or a reading of an element (value, content, label, name, number...); default: its default value. */
-  read?(n: N, vtype?: string): Promise<unknown>;
+  read?(n: N, vtype?: string, type?: string): Promise<unknown>;
   /** Two handles to the same element. */
   same(a: N, b: N): boolean | Promise<boolean>;
   /** Is the element of this type (the `is a Textbox` claim)? */
@@ -283,15 +283,17 @@ export class Evaluator<N> {
         const nodes = await this.nodes(o, scope);
         if (o.vtype === 'count') return [{ value: nodes.length }];
         if (o.vtype)
-          return Promise.all(nodes.map(async (node) => ({ value: await this.read({ node }, o.vtype) })));
+          return Promise.all(
+            nodes.map(async (node) => ({ value: await this.read({ node }, o.vtype, o.type) })),
+          );
         return nodes.map((node) => ({ node }));
       }
     }
   }
 
-  async read(it: Item<N>, vtype?: string): Promise<unknown> {
+  async read(it: Item<N>, vtype?: string, type?: string): Promise<unknown> {
     if (!('node' in it)) return vtype ? convert(it.value, vtype) : it.value;
-    const raw = this.a.read ? await this.a.read(it.node, vtype) : await this.a.text(it.node);
+    const raw = this.a.read ? await this.a.read(it.node, vtype, type) : await this.a.text(it.node);
     return vtype && !['content', 'value', 'label', 'name', 'attribute'].includes(vtype)
       ? convert(raw, vtype)
       : raw;

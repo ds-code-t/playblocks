@@ -142,3 +142,16 @@ test('row 16: Data Table, Data Row and Data Cell in steps, beside the page', asy
   await assert.rejects(ok('ensure the Data Row containing "Cy" in {{orders}} exists'));
   await assert.rejects(ok('click the Data Row #1 in {{orders}}'), /a value cannot be acted on/);
 });
+
+test('row 8: content is definable per type (a Textbox its value, a project type an attribute)', async (t) => {
+  const { browser, page } = await open(
+    '<label>Name <input value="Ada"></label><img class="logo" alt="Acme logo" src="data:,">',
+  );
+  t.after(() => browser.close());
+  const { registerCategory, unregisterCategory } = await import('../describe/index.ts');
+  registerCategory('Logo', { roles: [], css: 'img.logo', content: 'alt' });
+  t.after(() => unregisterCategory('Logo'));
+  const ok = (s: string) => runSentence(page, s, { timeout: 300 });
+  await ok('ensure the "Name" Textbox content equals "Ada"');
+  await ok('ensure the Logo content equals "Acme logo"');
+});
