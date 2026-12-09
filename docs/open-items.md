@@ -142,6 +142,8 @@ Checked against earlier locks and the Casita retests (2026-12-07 16:20):
 
 ## Locked, to build (not open, listed so nothing is lost)
 
+Built 2026-12-09 (Dan 02:58: build everything locked): G149, G150, G153 and G154 (both attended on Windows), G161 to G177, with the provisional fill-ins P1 to P10 as defaults. Calls: `docs/review/judgment-calls-2026-12-09.md` and each report: `docs/review/build-2026-12-09-grammar.md`, `-data.md`, `-pages.md`, `-round2-engine.md`, `-round2-workbench.md` (each lists what is not built at the top). G130 to G135, G141, G144, G148, G157 to G160 were already built (checked 03:05). Still attended: G152, G153, G154.
+
 From batch 15 (locked 2026-12-08 11:13; gap G161; not built): element definitions nest and inherit, no variant syntax, names normalised.
 
 From batch 14 (locked 2026-12-08 09:34; gaps G157 to G160; not built): plain text for an unclosed `{{`, the unfilled-template warning and flag, identity through the nearest ancestor's trusted key, the version-mismatch tag on tests.
