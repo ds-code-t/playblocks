@@ -1,10 +1,10 @@
 # Chat "planning-1206b"
 
 status: active
-purpose: Group the open items by functionality into review-lock-build batches
-started: 2026-12-07T04:27:41Z
-last seen: 2026-12-08T18:05:31Z
-inbox mark: 2026-12-07T05:49:30Z
+purpose: Build everything locked (Dan 02:58): grammar batches 15-28, data batches 16, test pages G149-G150, desktop G153-G154; judgment calls recorded
+started: 2026-12-09T09:59:10Z
+last seen: 2026-12-09T09:59:10Z
+inbox mark: 2026-12-09T09:59:10Z
 
 ## Log
 - 2026-12-07T04:27:41Z started: Group the open items by functionality into review-lock-build batches
@@ -30,3 +30,4 @@ inbox mark: 2026-12-07T05:49:30Z
 - 2026-12-08T16:35:35Z claimed build-batches-10-14
 - 2026-12-08T17:03:52Z build-batches-10-14: G130, G133, G134, G135, G148, G157-G160 pushed; G131, G132, G141, G144, G149, G150, G153, G154 next
 - 2026-12-08T18:05:31Z released build-batches-10-14: stopped by Dan at about 11:00 before pushing anything; partial work (platform and everyday test pages, coverage script) left uncommitted in the worktree /home/claude/pb-docs, not pushed
+- 2026-12-09T09:59:10Z started: Build everything locked (Dan 02:58): grammar batches 15-28, data batches 16, test pages G149-G150, desktop G153-G154; judgment calls recorded
