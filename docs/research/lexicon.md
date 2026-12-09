@@ -277,6 +277,14 @@ An unresolved template is false, not an error (with batch 14's warning and flag)
 - **[P9] Control words.** `if <claim>:`, `else if <claim>:`, `else:` and `try:` as locked on 2026-12-03 and 2026-12-05 (one condition block), with the claim slot of batch 24; `else` and `try` stay as built until Dan takes them up again.
 - **[P10] A value on its own is never a condition** (the 12:29 proposal): `if {{x}}` is written `if {{x}} is true` or `if {{x}} exists`.
 
+## 8. The block model (held, Dan, 2026-12-09 09:38 to 09:51; the plan is `docs/research/sandbox-v9-plan.md`)
+
+- **Held:** Fable's block model on this vocabulary (one check block with a dropdown, `if` the same plus a body; one repeat block; the `every`/`any`/`no` block holding the description with a comma list of judged parts on its right; `for` printed, never built; the claim popping out onto the block's right, `exists` when empty; one context block; one action block per slot layout); the rules "a word with no meaning of its own in a position is printed, never built", "inside narrows, after is judged", "each part of a comma list applies to the whole set".
+- **Held:** `where`, `run scenario` and `run flow` are steps of their own, outside the sentence grammar (`where` stays as locked in batch 17).
+- **Held:** `of` and `with` are inverses: one whole-to-part (or associated part) relationship read in two directions, defined by each type, "inside" by default; `in` stays plain containment. This widens batch 18's "`with` makes a tight unit" and its "`of` means belongs-to".
+- **Held:** lists come from chaining like with like (no list block), `and` printed before the last item and switchable to `or`, after the value-before-type precedence binds; the plus sign on any piece offers every legal join on that side, Enter adds a list sibling.
+- **Held:** exactly-one matching is run-time behaviour, outside the grammar.
+
 ## Program notes: not part of the lexicon (Dan, 12:00)
 
 Decisions reached in the lexicon talk that are about the rest of PlayBlocks, not about words: addressed when they are implemented across the program.
