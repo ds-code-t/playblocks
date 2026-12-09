@@ -146,7 +146,11 @@ Each piece has a kind; a slot accepts kinds, and a join produces a kind. This is
 10. **`in each`** for per-member positions. Recommendation: no; `the 2nd Cell in every Row` already says it.
 11. **The shapes and the layout model** of section 6. Recommendation: as written.
 
-## 8. Building it (after the gaps are settled)
+## 8. Building it
+
+**Built 2026-12-09 11:10 (Dan 10:30: build it with the recommendations, then go through them):** `sandbox/grammar/index.html` v9, published to the same artifact. Checked in a browser: every example reads as intended, illegal joins are refused (every/any in a check, some/all first in an action, #N after a coupling word, a thing as a claim), the + menus offer only legal joins, Delete closes the chain, Enter adds a list item, the claim moves in and out, and every join in a chain overlaps by exactly the tab (no gaps). Recommendations still to go through: R3 to R11, single quotes only inside lists, `not` as a switch.
+
+### Original plan
 
 - The sandbox only: `sandbox/grammar/index.html` becomes v9, with v8 kept as `v8.html`.
 - The typing table drives the plus menus, the drop checks and the printed words, from one place.

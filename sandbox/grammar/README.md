@@ -1,6 +1,8 @@
 # Grammar sandbox
 
 A static Blockly page for working out the grammar of step sentences (Dan, 2026-12-07 17:54). No backing code: it only reads blocks back as sentences and as chains of filters. Open `index.html` in a browser. The words and their meanings are in `docs/research/grammar-dictionary.md`. Hosted copy: https://claude.ai/artifact/PKrggiMsZgTLvCbFeQNEVG (private to Dan until shared).
+Version 9 (2026-12-09 11:10): the strict block grammar of batch 29: typed pieces that connect only in legal ways (one join table drives the connection checks, the + menus on the left, right and inside of every piece, and the printed words); coupling words hold their object inside; some/all/no for checks, every/any for actions and loops; the claim pops out from the subject's own level; lists by chaining; one tab geometry, so a chain never reflows into gaps; Enter adds a list item, Delete removes a piece and closes the chain. Claude's recommendations for open gaps are marked [R] in amber. `v8.html` is the version before.
+
 Version 8 (2026-12-09 00:40): rebuilt on the grammar locked through batch 28 (`docs/research/lexicon.md`), with Claude's provisional fill-ins (lexicon section 7) drawn in amber with a P tag. Checks have a claim slot: the last state or coupling word moves into it (yellow) and back out as pieces are added. `v7.html` is the previous piece-only version, `v6.html` the one before. `window.pbSandbox` exposes the workspace and examples for tests.
 
 blockly.min.js: Blockly 11.2.1 (Apache-2.0), copied from the npm package so the page loads it from its own files.
