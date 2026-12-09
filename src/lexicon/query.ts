@@ -683,7 +683,9 @@ class Parser {
           next[0] === 'without' ||
           (cn?.role === 'claim' && (this.sawThat || !!this.opts.filterOnly) && !CLAIM_START.test(next[0]));
         if (!filterNext) break;
-        if (depth > 0) break; // climbs back to the thing above (batch 19)
+        // provisional P2: and before a filter climbs back to the thing above (batch 19); and before a
+        // verb starts a new phrase (the step parser splits there first).
+        if (depth > 0) break;
         if (w === 'or')
           this.fail('"or" between filters', 'filters join with "and"; two conditions are two claims');
         this.i++;

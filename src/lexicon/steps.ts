@@ -1,4 +1,6 @@
-// Sentence-level forms of the step grammar (batch 26 and 28; provisional P1 to P10) and the save-time
+// Sentence-level forms of the step grammar (batch 26 and 28). provisional P1: a phrase is one verb
+// with its slots or one context (for, repeat, if); a sentence is phrases on one line; a step is a
+// sentence with what is nested under its colon and the save-time
 // checks that go with them. Parsing only; the runner in the steps module runs what is read here.
 import { PbError } from '../registry/index.ts';
 import type { Hint, Operand, ParseOptions } from './query.ts';

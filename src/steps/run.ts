@@ -224,6 +224,7 @@ import {
 } from './grammar.ts';
 import { convert, Evaluator, normaliseSentence } from '../lexicon/index.ts';
 import { pageAdapter } from './lexrun.ts';
+import { nameLocator } from './named.ts';
 
 import {
   type StepMode,
@@ -1461,8 +1462,21 @@ function useEachRoot(ctx: RunCtx): void {
  * description, trusted key and snapshot, with .live and .query). The default saves the member as it
  * was found; the data builder replaces it with its own store.
  */
-export type NamedElementStore = (name: string, item: unknown, found: { what: string; loc?: Locator }) => void;
-let namedStore: NamedElementStore = (name, item) => data.set(name, item);
+export type NamedElementStore = (
+  name: string,
+  item: unknown,
+  found: { what: string; loc?: Locator },
+) => void | Promise<void>;
+let namedStore: NamedElementStore = async (name, item, found) => {
+  // An element: the data side's named element (description, trusted key, snapshot; .live, .query).
+  if (found.loc) {
+    const type = /^(?:the\s+|a\s+|an\s+)?(?:\d+(?:st|nd|rd|th)\s+|"[^"]*"\s+)*([A-Z][\w-]*(?:\s+[A-Z][\w-]*)*)/.exec(found.what)?.[1];
+    const one = type ? (categoryWord(type)?.singular ?? type) : 'Element';
+    await nameLocator(name, found.loc, { type: one[0].toUpperCase() + one.slice(1), description: found.what });
+    return;
+  }
+  data.set(name, item);
+};
 export function setNamedElementStore(fn: NamedElementStore): void {
   namedStore = fn;
 }
@@ -3956,7 +3970,7 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
         e.what,
         { need: e.need, context: e.context || !!e.as },
         async (item) => {
-          if (e.as) namedStore(e.as, item, { what: e.what, loc: eachRoot.getStore()?.loc });
+          if (e.as) await namedStore(e.as, item, { what: e.what, loc: eachRoot.getStore()?.loc });
           return body?.();
         },
         ctx,
@@ -4158,7 +4172,7 @@ async function runLex(a: StepAction, ctx: RunCtx): Promise<unknown> {
   }
   const q = lx.query!;
   let t = await ev.targets(q);
-  // An action waits for its members to appear, as Playwright's actions do (provisional P5).
+  // provisional P5: an action waits for its members to appear, as Playwright's actions do.
   while (!t.items.length && !t.noAction && Date.now() < end) {
     await sleep(200);
     t = await ev.targets(q);

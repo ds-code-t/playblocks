@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { data } from '../data/index.ts';
+import { data, namedElement } from '../data/index.ts';
 import { runSentence } from './run.ts';
 import { setSettings } from './settings.ts';
 
@@ -115,6 +115,9 @@ test('the locked grammar on a page: actions, loops, waits and no-action', async 
   });
   await run('for every Button containing "a", click it');
   assert.equal(await logOf(page), 'Save;');
+  // as "name": the member is a named element (description, trusted key, snapshot; batch 21).
+  await run('for every Button containing "a" as "btn", click it');
+  assert.equal(namedElement('btn')?.description, 'Button containing "a"');
   await run('for no Button, click it');
-  assert.equal(await logOf(page), 'Save;');
+  assert.equal(await logOf(page), 'Save;Save;');
 });

@@ -2555,7 +2555,11 @@ const outsideQuotes = (s: string) => s.replace(/"(?:\\.|[^"\\])*"|\u0002\d+\u000
 const LEX_ACTIONS =
   /^(click|double-click|dblclick|right-click|rightclick|hover(?:\s+over)?|check|uncheck|clear|focus|scroll\s+to|enter|type|overwrite|paste|select|drag)\b/i;
 
-/** A phrase in the locked grammar, read by the lexicon (G166 to G177), or undefined. */
+/**
+ * A phrase in the locked grammar, read by the lexicon (G166 to G177), or undefined.
+ * provisional P4: ensure stops the test, verify records and goes on, as built; provisional P9: an if
+ * reads its claim through here too (parseCondition reads it as an ensure).
+ */
 function lexPhrase(rest: string): StepAction | undefined {
   const s = rest.trim();
   const chk = /^(ensure|verify)\s+(?:that\s+)?([\s\S]+)$/i.exec(s);
