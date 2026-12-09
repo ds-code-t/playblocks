@@ -1,9 +1,9 @@
 # Chat "planning-1206b"
 
-status: active
+status: ended
 purpose: Build everything locked (Dan 02:58): grammar batches 15-28, data batches 16, test pages G149-G150, desktop G153-G154; judgment calls recorded
 started: 2026-12-09T09:59:10Z
-last seen: 2026-12-09T17:44:26Z
+last seen: 2026-12-09T17:44:31Z
 inbox mark: 2026-12-09T09:59:10Z
 
 ## Log
@@ -37,3 +37,4 @@ inbox mark: 2026-12-09T09:59:10Z
 - 2026-12-09T12:23:44Z released oi-review-groups: Paused for the grammar; groups C-F stay in open items
 - 2026-12-09T16:51:20Z claimed sandbox-v9-plan
 - 2026-12-09T17:44:26Z released sandbox-v9-plan: Batch 29 locked; sandbox v9 built and published; recommendations R3-R11 to go through
+- 2026-12-09T17:44:31Z ended: Batches 14-29 locked; build of 2026-12-09 done (G149-G177); sandbox v9 (batch 29) built; next: go through recommendations R3-R11 in docs/research/sandbox-v9-plan.md section 7, then build G178 in the app
