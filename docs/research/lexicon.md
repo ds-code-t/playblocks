@@ -247,6 +247,11 @@ An unresolved template is false, not an error (with batch 14's warning and flag)
 - `is` couples a state or a type: `is visible`, `is a Textbox`.
 - `equals` compares an exact value: `the Textbox equals "Ada"` (call B10-11's `the Textbox is "Ada"` changes to this).
 
+## 6. Verbs (started 2026-12-08 23:43)
+
+- **Proposed, not held (23:43):** a verb is a definition with slots, each holding a query or a value, labelled by the verb's own words (`enter … in`, `drag … to`, `select … from`), which the verb owns (the whole defines the relation); verbs with no element slot (`wait 2 seconds`, `pause`, `refresh`, `go back`); keyboard verbs act on the focused element.
+- **One quantified slot per step (held, Dan, 23:44 to 23:47; not locked):** a quantifier in one slot is fine, and the verb runs once per member: `drag every Card to the "Archive" Panel` moves each Card there in turn; `drag the "Report" Card to every Panel` moves that one Card to each Panel in order, so it ends in the last; `enter "x" in every Textbox`. Quantifiers in two slots (`drag every Card to every Panel`, each to each or paired in order?) are a save-time error unless the verb's definition says what it means.
+
 ## Program notes: not part of the lexicon (Dan, 12:00)
 
 Decisions reached in the lexicon talk that are about the rest of PlayBlocks, not about words: addressed when they are implemented across the program.
