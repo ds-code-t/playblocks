@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlayBlocks grammar sandbox</title>
+<meta name="claude:search" content="A Blockly sandbox for working out the grammar of PlayBlocks step sentences. Drag element types, typed values, filter pills and relationship pills from a described toolbox and nest them like queries and see each combination read back as a sentence and as a chain of set filters. A grammar dictionary tab lists every word kind with its shape and examples.">
+<style>
+/* VOICE: a working bench for a language designer, calm and exact.
+   IDEA: a typesetter's case of word blocks beside a proof sheet.
+   PICTURE: the Blockly workspace itself, with the live reading beside it.
+   COLOUR and TYPE: white and ink, steel panel, one yellow for the reading; Inter Tight + Inter.
+   LAYOUT: tabs; workspace left, reading right; stacked under 900px. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#e8ecef);--panel:light-dark(#eef1f4,#1a1f24);--line:light-dark(#d5dbe0,#2b3238);--hi:#ffd84a;--mute:light-dark(#55606a,#9aa6b0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+button{font:inherit;min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Inter+Tight:wght@600&display=swap">
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px max(3vw,14px);border-bottom:1px solid var(--line)}
+header h1{font-size:22px;margin:0}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.livebadge{font:600 12px Inter,sans-serif;padding:4px 10px;border-radius:12px;background:#0f9d76;color:#fff}.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.note{font-size:13px;color:var(--mute);margin:0}
+html.sideways body{position:fixed;top:0;left:0;width:100vh;height:100vw;transform-origin:top left;transform:rotate(90deg) translateY(-100%)}
+html.sideways .legend,html.sideways header p.note{display:none!important}html.sideways header{padding:6px 12px;flex-wrap:nowrap}html.sideways header h1{font-size:17px}
+html.sideways .tabs button{min-height:34px;font-size:14px;padding:0 10px}
+@media (max-height:520px){.legend,header p.note{display:none!important}header{padding:6px 12px;flex-wrap:nowrap}header h1{font-size:17px}.tabs button{min-height:34px;font-size:14px;padding:0 10px}}
+</style>
+<header>
+  <div><h1>Grammar sandbox</h1><p class="note">Blockly only, no backing code. Drag words, combine them, read the result.</p></div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-v="bench">Bench</button>
+    <button role="tab" aria-selected="false" data-v="dictionary">Dictionary</button>
+    <button role="tab" aria-selected="false" data-v="words">Add a word</button>
+    <span id="live" class="livebadge" hidden></span>
+    <a href="v6.html" class="note" style="align-self:center">previous version</a>
+    <button id="side" aria-pressed="false" title="Turn the whole page sideways, for holding a phone in landscape">Sideways</button>
+  </nav>
+</header>
+
+<style>
+.view{display:none}.view.on{display:block}
+html,body{height:100%}body{display:flex;flex-direction:column;height:100dvh}
+#bench.on{display:flex;flex-direction:column;flex:1;min-height:0}
+.exbar{display:flex;align-items:center;gap:10px;padding:6px max(2vw,10px);border-bottom:1px solid var(--line);background:var(--panel)}
+.exl{font:600 13px Inter,sans-serif;color:var(--mute);flex:none}
+.ex{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:2px 0}.ex button{flex:none;font-size:13px;min-height:34px;padding:0 10px;border-radius:17px;white-space:nowrap}
+#ws{position:relative;flex:1;min-height:200px}
+#readbox{border-top:1px solid var(--line);background:var(--panel);max-height:32%;overflow:auto;flex:none}
+#readbox summary{cursor:pointer;padding:6px max(2vw,10px);font:600 14px Inter,sans-serif;list-style-position:inside}
+#reading{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:8px;padding:0 max(2vw,10px) 10px}
+.read{background:var(--bg);border:1px solid var(--line);border-left:6px solid var(--hi);border-radius:8px;padding:8px 12px;margin:0}
+.read .s{font-weight:600}.read code{display:block;margin-top:4px;font-size:12.5px;color:var(--mute);overflow-wrap:anywhere}
+#dictionary.on,#words.on{overflow:auto;flex:1}
+@media(max-width:600px){#readbox summary .note{display:none}}
+</style>
+<style>
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:8px max(3vw,14px);border-bottom:1px solid var(--line);font-size:13px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{display:inline-block;width:30px;height:16px}
+.sw.r{border-radius:9px}.sw.h{clip-path:polygon(18% 0,82% 0,100% 50%,82% 100%,18% 100%,0 50%)}
+#pluspop{position:fixed;z-index:1000;display:grid;gap:2px;min-width:200px;max-height:70vh;overflow:auto;padding:6px;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.18)}#pluspop[hidden]{display:none}#pluspop .ph{font:600 12px Inter,sans-serif;color:var(--mute);padding:4px 8px}#pluspop button{min-height:38px;text-align:start;border:0;background:transparent;border-radius:8px;font-size:15px}#pluspop button:hover,#pluspop button:focus-visible{background:var(--panel)}
+.blocklyDropdownRect{fill:rgba(255,255,255,.14)!important;stroke:none!important}.blocklyBlockBackground{stroke:none!important}
+.tlabel .blocklyFlyoutLabelText{font-weight:400!important;font-size:12px!important}
+.blocklyToolboxCategory{padding:2px 0}.blocklyTreeLabel{font:600 14px Inter,sans-serif}
+.read{box-shadow:0 1px 0 var(--line)}
+</style>
+<div class="legend" aria-label="Kinds">
+ <span><i class="sw" style="background:#3d63dd"></i>head</span>
+ <span><i class="sw" style="background:#12808a"></i>part</span>
+ <span><i class="sw" style="background:#0f9d76"></i>value</span>
+ <span><i class="sw" style="background:#7a5af0"></i>comparison</span>
+ <span><i class="sw" style="background:#c2437a"></i>relation (to the end of the row)</span>
+ <span><i class="sw" style="background:#9a6bff"></i>state</span>
+ <span><i class="sw" style="background:#e08a00"></i>wrapper</span>
+ <span>every piece clips side by side</span>
+</div>
+<section id="bench" class="view on">
+  <div class="exbar"><span class="exl">Examples</span><div class="ex" id="examples"></div></div>
+  <div id="ws" aria-label="Blockly workspace"></div>
+  <details id="readbox" open><summary>Reading <span class="note">: each top block as a sentence and as a chain of filters</span></summary><div id="reading"><p class="note">Drag a block from the toolbox to start.</p></div></details>
+</section>
+
+<style>
+#dictionary{padding:clamp(20px,3vw,40px) max(5vw,16px);max-width:1240px}
+#dictionary table{border-collapse:collapse;width:100%;margin:8px 0 28px;font-size:15px}
+#dictionary th,#dictionary td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:start;vertical-align:top}
+#dictionary th{font-size:13px;color:var(--mute);font-weight:600}
+#dictionary code{background:var(--panel);padding:1px 4px;border-radius:4px}
+#dictionary h2{font-size:26px;margin-top:20px}#dictionary p{max-width:70ch}
+</style>
+<section id="dictionary" class="view"></section>
+
+<style>
+#words{padding:clamp(20px,3vw,40px) max(5vw,16px);max-width:720px}
+#words form{display:grid;gap:12px;margin:12px 0 20px}
+#words label{display:grid;gap:4px;font-weight:600}
+#words input,#words select{font:16px Inter,sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+#mine li{margin:4px 0}
+</style>
+<section id="words" class="view">
+  <h2>Add a word of your own</h2>
+  <p>New words join a kind that already exists, so no grammar rule changes: they appear in the toolbox and the dictionary at once. Saved in this browser only.</p>
+  <form id="addf">
+    <label>Kind
+      <select id="k"><option value="type">Element type (Capitalised)</option><option value="vtype">Value type (lowercase, after a value)</option><option value="state">State</option><option value="cmp">Comparison word</option><option value="rel">Relationship word</option></select></label>
+    <label>Word <input id="w" required placeholder="Ledger line, phone-number, faded, beside"></label>
+    <label>What it means <input id="d" placeholder="One line"></label>
+    <button type="submit">Add</button>
+  </form>
+  <ul id="mine"></ul>
+</section>
+
+<script>window.addEventListener('error',e=>{const r=document.getElementById('reading');if(r)r.insertAdjacentHTML('afterbegin','<p class="note">Something failed to load: '+String(e.message||'a script').replace(/</g,'&lt;')+'</p>')});</script>
+<script src="blockly.min.js"></script>
+<script>if(!window.Blockly){document.write('<script src="https://cdn.jsdelivr.net/npm/blockly@11.2.1/blockly.min.js"><\/script>')}</script>
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let mine=[];try{mine=JSON.parse(localStorage.getItem('pbg-words')||'[]')}catch(e){mine=[]}
+
+const W={
+ type:[['Button','a pressable control'],['Link','a navigation link'],['Text','visible words; its name is its text'],['Textbox','a field you type into; named by its label'],['Checkbox','a box that is checked or not'],['Radio Button','one choice of a group'],['Dropdown','a list you open and pick from'],['Option','one entry of a Dropdown'],['Selection','what a Dropdown shows as chosen'],['Table','rows and columns of cells'],['Row','one row; named by its label column or its whole text'],['Cell','a value cell; named by its column header'],['Column header','a header cell of a column'],['Row header','a header cell of a row'],['Field','any labelled value: a control, a read-only value, a cell under its header'],['Section','a region named by its heading or label'],['Dialog','a dialog or message box'],['Tab','a tab; selected or not'],['Icon','a picture with a meaning'],['Error','an error message linked to a field'],['Main Area','the main part of the screen, when defined'],['Data Table','a table of data (not on screen)'],['Data Row','a row of a Data Table'],['List','a list in the data'],['Map','a key-value object in the data'],['*','anything: an element of open type']],
+ vtype:[['name','the label; the implicit type of a value before an element type'],['content','what is inside: typed text, the chosen option, a cell\'s text'],['text','the visible words'],['number','read as a number: "5" matches "5.00"'],['integer','a whole number'],['float','a decimal number'],['color','a colour by hex or name, compared by closeness'],['date','a calendar date'],['duration','a length of time: "1 second"'],['size','how many items (data)'],['attribute','an HTML attribute, under the hood']],
+ state:[['visible','shown on screen'],['displayed','present and visible'],['invisible','present but not shown'],['present','exists, shown or not'],['checked','ticked'],['selected','chosen'],['enabled','usable'],['disabled','greyed out'],['expanded','opened'],['empty','has no value']],
+ cmp:[['is','equal, in the value type\'s own way (the default)'],['containing','holds it as a part'],['starting with','begins with it'],['ending with','ends with it'],['matching','fits the pattern'],['greater than','more than (numbers, dates)'],['at least','that much or more'],['less than','less than']],
+ rel:[['whose','its own part: positions and tests count inside each candidate (the Row whose 2nd Cell is red)'],['with','holds a matching part somewhere (counted across the whole scope); a type may redefine what holds means'],['containing','strictly inside'],['in','is inside it'],['near','close by on screen'],['above','drawn above it'],['below','drawn below it'],['left of','drawn to its left'],['right of','drawn to its right'],['after','after it in reading order'],['before','before it in reading order'],['without','does not hold it']]
+};
+for(const m of mine) (W[m.k]||[]).push([m.w,m.d||'your own word']);
+const opts=k=>W[k].map(([w])=>[w,w]);
+const tip=(k,w)=>(W[k].find(x=>x[0]===w)||[,''])[1];
+
+/* grammar experiment (Dan, 2026-12-08 08:40): every piece clips side by side, tab into notch, and narrows what is on its left.
+   General wrappers hold a row inside them: a group ( … ), an ordinal 2nd ( … ), not ( … ), and ( … or … ).
+   A relation (with, whose, in…) reaches to the end of its row; wrap in ( … ) to stop it. */
+const C={head:'#3d63dd',part:'#12808a',val:'#0f9d76',cmp:'#7a5af0',rel:'#c2437a',state:'#9a6bff',wrap:'#e08a00',logic:'#6b7785',act:'#d9443a'};
+let dragging=false;
+
+/* ---------- a renderer with real tabs: the R input always sits on the right edge, as a notch ---------- */
+const base=Blockly.thrasos;
+/* pills: round outer ends, flat joins; a tab and notch show only on the pieces about to join while you drag */
+const lit=new Set();
+const joinedLeft=b=>{const t=b.outputConnection&&b.outputConnection.targetConnection;return !!(t&&t.getParentInput()&&t.getParentInput().name==='R')};
+const joinedRight=b=>!!(b.getInput('R')&&b.getInputTargetBlock('R'));
+class Info extends base.RenderInfo{
+ constructor(r,b){super(r,b);const piece=!!b.getInput('R');if(piece){const L=!joinedLeft(b),R=!joinedRight(b);
+  this.topRow.hasLeftSquareCorner=()=>!L;this.bottomRow.hasLeftSquareCorner=()=>!L;this.topRow.hasRightSquareCorner=()=>!R;this.bottomRow.hasRightSquareCorner=()=>!R}}
+ addInput_(input,row){if(input.name==='R'){const k=this.isInline;this.isInline=false;super.addInput_(input,row);this.isInline=k}else super.addInput_(input,row)}
+ shouldStartNewRow_(c,p){if(c&&c.name==='R')return false;return super.shouldStartNewRow_(c,p)}}
+class Consts extends Blockly.blockRendering.ConstantProvider{
+ constructor(){super();this.MIN_BLOCK_HEIGHT=34;this.TAB_HEIGHT=14;this.TAB_WIDTH=8;this.TAB_OFFSET_FROM_TOP=10;this.CORNER_RADIUS=10;
+  this.FIELD_TEXT_FONTSIZE=14;this.FIELD_TEXT_FONTWEIGHT='600';this.FIELD_TEXT_FONTFAMILY='Inter, system-ui, sans-serif';this.FIELD_BORDER_RECT_HEIGHT=24;this.FIELD_DROPDOWN_BORDER_RECT_HEIGHT=24;this.FIELD_BORDER_RECT_RADIUS=12;this.FIELD_DROPDOWN_NO_BORDER_RECT_SHADOW=true;this.MEDIUM_PADDING=6;this.LARGE_PADDING=10}
+ init(){super.init();const h=this.TAB_HEIGHT;this.FLAT_TAB={type:this.SHAPES.PUZZLE,width:0,height:h,pathDown:`v ${h}`,pathUp:`v ${-h}`}}
+ shapeFor(c){const b=c.getSourceBlock&&c.getSourceBlock();if((c.type===Blockly.ConnectionType.INPUT_VALUE||c.type===Blockly.ConnectionType.OUTPUT_VALUE)&&b&&b.getInput&&(b.getInput('R')||b.type.startsWith('pb_'))){
+  const joined=c.type===Blockly.ConnectionType.OUTPUT_VALUE?joinedLeft(b):(c.getParentInput&&c.getParentInput()&&c.getParentInput().name==='R'&&!!c.targetConnection);const inner=c.type===Blockly.ConnectionType.INPUT_VALUE&&c.getParentInput&&c.getParentInput()&&c.getParentInput().name!=='R';const tabbed=!inner&&(joined||lit.has(b));return tabbed?this.PUZZLE_TAB:this.FLAT_TAB}
+  return super.shapeFor(c)}}
+/* the R notch sits level with the left tab, so every piece in a row sits at one height */
+const SP=Blockly.utils.svgPaths;
+class Drawer extends Blockly.blockRendering.Drawer{
+ rTop(){return this.info_.startY+this.constants_.TAB_OFFSET_FROM_TOP}
+ positionExternalValueConnection_(row){const i=row.getLastInput();if(i&&i.input&&i.input.name==='R'){i.connectionModel.setOffsetInBlock(row.xPos+row.width,this.rTop());return}super.positionExternalValueConnection_(row)}
+ drawValueInput_(row){const i=row.getLastInput();if(i&&i.input&&i.input.name==='R'){this.positionExternalValueConnection_(row);const pd=typeof i.shape.pathDown==='function'?i.shape.pathDown(i.height):i.shape.pathDown;
+  this.outlinePath_+=SP.lineOnAxis('H',i.xPos+i.width)+SP.lineOnAxis('V',this.rTop())+pd+SP.lineOnAxis('V',row.yPos+row.height);return}super.drawValueInput_(row)}}
+class Rend extends base.Renderer{makeRenderInfo_(b){return new Info(this,b)}makeConstants_(){return new Consts()}makeDrawer_(b,i){return new Drawer(b,i)}}
+Blockly.blockRendering.register('pbtabs',Rend);
+Blockly.FieldDropdown.ARROW_CHAR='';
+
+const VALUE_TYPES=[['text','text'],['number','number'],['date','date'],['color','color']];
+const PARTS=['content','name','text','value','color','size','attribute'];
+const CMPS=[['equals','equals'],['containing','containing'],['starting with','starting with'],['ending with','ending with'],['matching','matching'],['greater than','greater than'],['at least','at least'],['less than','less than'],['not equal to','not equals']];
+const RELS=[['with','with'],['whose','whose'],['that is','is'],['in','in'],['near','near'],['above','above'],['below','below'],['left of','left of'],['right of','right of'],['after','after'],['before','before'],['without','without']];
+const WRAPS=[['(','group'],['1st (','1st'],['2nd (','2nd'],['3rd (','3rd'],['last (','last'],['not (','not'],['unwrap','unwrap']];
+const HEADS=()=>[...W.type.map(([w])=>[w,w]),...PARTS.map(w=>[w,'p:'+w])];
+const PLUS=[['+','+'],['“value”','val'],['Cell (a head)','head'],['equals …','equals'],['containing …','containing'],['starting with …','starting with'],['that is visible','state'],['with …','with'],['whose …','whose'],['… or …','or'],['wrap the row in ( … )','w:group'],['wrap the row in 2nd ( … )','w:2nd'],['wrap the row in last ( … )','w:last'],['wrap the row in not ( … )','w:not']];
+
+/* every piece: a tab on its left, a notch on its right, and a small + at each open end of its row */
+const PLUS_IMG='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18"><circle cx="9" cy="9" r="8" fill="rgba(255,255,255,.28)"/><path d="M9 5v8M5 9h8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>');
+const plusField=side=>new Blockly.FieldImage(PLUS_IMG,18,18,'+',f=>menu(f.getSourceBlock(),side));
+function piece(name,colour,tooltip,build){Blockly.Blocks[name]={init(){this.setOutput(true,'P');this.setColour(colour);this.setInputsInline(true);build.call(this);
+ this.inputList[0].insertFieldAt(0,plusField('left'),'LPLUS');
+ this.appendDummyInput('END').appendField(plusField('right'),'RPLUS');
+ this.appendValueInput('R').setCheck('P');this.setTooltip(tooltip)},
+ customContextMenu(o){for(const [l,f] of rightOpts(last(this)))o.push({text:'add on the right: '+l,enabled:true,callback:()=>{f(last(this));tidy();read()}});for(const [l,f] of leftOpts(first(this)))o.push({text:'add on the left: '+l,enabled:true,callback:()=>{f(first(this));tidy();read()}})}}}
+piece('pb_val',C.val,'A value: quoted text or a number. Left of a head it names the element; right of a comparison it is what is compared.',function(){
+ this.appendDummyInput().appendField('“','Q1').appendField(new Blockly.FieldTextInput('Tea'),'V').appendField('”','Q2').appendField(new Blockly.FieldDropdown(VALUE_TYPES,v=>{setTimeout(()=>{lookVal(this);read()});return v}),'VT')});
+piece('pb_head',C.head,'A head: an element type (Cell) or a part (content, name…). On its own, every one of them.',function(){
+ this.appendDummyInput().appendField(new Blockly.FieldDropdown(HEADS,v=>{setTimeout(()=>{lookHead(this);read()});return v}),'HEAD')});
+/* coupling words: drop on an edge to join side by side; drop deeper to embed a row inside ( … ) on that side */
+function coupling(words){return function(){this.appendValueInput('LX').setCheck('P').appendField('(','LO');
+ this.appendDummyInput('W').appendField(')','LC').appendField(new Blockly.FieldDropdown(words),'OP').appendField('(','RO');
+ this.appendValueInput('RX').setCheck('P');this.appendDummyInput('RCL').appendField(')','RC');setTimeout(()=>{if(!this.isDisposed())lookCoupling(this)})}}
+piece('pb_cmp',C.cmp,'A comparison: how one side is matched against the other. Drop onto its edge to join; drag deeper to put a whole row inside ( … ) on that side.',coupling(CMPS));
+piece('pb_rel',C.rel,'A relation: without ( … ) it reaches to the end of the row. Drag a row deeper into it to hold the related thing inside ( … ).',coupling(RELS));
+function lookCoupling(b,open){if(!b.getInput||!b.getInput('LX'))return;let ch=false;
+ for(const [side,o,c] of [['LX','LO','LC'],['RX','RO','RC']]){const vis=!!b.getInputTargetBlock(side)||!!(open&&open[side]);const inp=b.getInput(side);
+  if(inp.isVisible()!==vis){inp.setVisible(vis);ch=true}for(const f of [o,c])if(b.getField(f).isVisible()!==vis){b.getField(f).setVisible(vis);ch=true}}
+ if(ch&&b.rendered)b.queueRender()}
+piece('pb_state',C.state,'A state test.',function(){
+ this.appendDummyInput().appendField(new Blockly.FieldDropdown([['that is','is'],['that is not','is not']]),'OP').appendField(new Blockly.FieldDropdown(()=>opts('state')),'S')});
+piece('pb_wrap',C.wrap,'A wrapper: holds a row inside it. ( … ) groups, an ordinal picks, not negates. It clips on like any piece.',function(){
+ this.appendValueInput('E').setCheck('P').appendField(new Blockly.FieldDropdown(WRAPS,v=>{if(v==='unwrap'){setTimeout(()=>unwrap(this));return null}setTimeout(read);return v}),'W');
+ this.appendDummyInput('CLOSE').appendField(')')});
+piece('pb_or',C.logic,'Either row holds.',function(){
+ this.appendValueInput('A').setCheck('P').appendField('(');this.appendValueInput('B').setCheck('P').appendField('or');this.appendDummyInput().appendField(')')});
+Blockly.defineBlocksWithJsonArray([
+ {type:'pb_ensure',message0:'ensure %1 %2 is %3',args0:[{type:'field_dropdown',name:'Q',options:[['the','the'],['every','every'],['any','any'],['no','no']]},{type:'input_value',name:'E',check:'P'},{type:'field_dropdown',name:'S',options:()=>opts('state')}],inputsInline:true,previousStatement:'Act',nextStatement:'Act',colour:C.act,tooltip:'Acting: checks what the row finds.'},
+ {type:'pb_act',message0:'%1 %2 %3',args0:[{type:'field_dropdown',name:'V',options:[['click','click'],['type into','type into'],['save','save']]},{type:'field_dropdown',name:'Q',options:[['the','the'],['every','every']]},{type:'input_value',name:'E',check:'P'}],inputsInline:true,previousStatement:'Act',nextStatement:'Act',colour:C.act,tooltip:'Acting: a verb on what the row finds.'},
+ {type:'pb_in',message0:'in %1 ,',args0:[{type:'input_value',name:'C',check:'P'}],message1:'%1',args1:[{type:'input_statement',name:'DO',check:'Act'}],colour:C.act,tooltip:'Context: an "in" given to every row in the steps inside.'}]);
+function lookVal(b){const vt=b.getFieldValue('VT');b.getField('VT').setVisible(vt!=='text'&&vt!=='number');const q=vt!=='number';b.getField('Q1').setVisible(q);b.getField('Q2').setVisible(q);b.queueRender&&b.queueRender()}
+function lookHead(b){const part=(b.getFieldValue('HEAD')||'').startsWith('p:');const c=part?C.part:C.head;if(b.getColour()!==c)b.setColour(c)}
+Blockly.Blocks.pb_val.customContextMenu=function(o){for(const [l,w] of VALUE_TYPES)if(w!==this.getFieldValue('VT'))o.push({text:'make it a '+l,enabled:true,callback:()=>{this.setFieldValue(w,'VT');lookVal(this);read()}});for(const [l,f] of rightOpts(last(this)))o.push({text:'add on the right: '+l,enabled:true,callback:()=>{f(last(this));tidy();read()}})};
+
+/* ---------- building ---------- */
+function mk(type,fields){const b=ws.newBlock(type);for(const k in fields||{})b.setFieldValue(fields[k],k);b.initSvg();b.render();if(type==='pb_val')lookVal(b);if(type==='pb_head')lookHead(b);return b}
+const last=b=>{while(b.getInputTargetBlock('R'))b=b.getInputTargetBlock('R');return b};
+const first=b=>{for(;;){const p=b.getParent();if(!p||p.getInputTargetBlock('R')!==b)return b;b=p}};
+const attach=(b,n)=>last(b).getInput('R').connection.connect(n.outputConnection);
+function plus(b,v){Blockly.Events.setGroup(true);
+ if(v.startsWith('w:'))wrapRow(first(b),v.slice(2));
+ else if(v==='val')attach(b,mk('pb_val',{V:'Tea'}));
+ else if(v==='head')attach(b,mk('pb_head',{HEAD:'Cell'}));
+ else if(v==='state')attach(b,mk('pb_state',{S:'visible'}));
+ else if(v==='with'||v==='whose'){const r=mk('pb_rel',{OP:v});attach(b,r);attach(r,mk('pb_head',{HEAD:'Cell'}))}
+ else if(v==='or'){const o=mk('pb_or');const a=mk('pb_cmp',{OP:'equals'});attach(a,mk('pb_val',{V:'Paid'}));const c=mk('pb_cmp',{OP:'equals'});attach(c,mk('pb_val',{V:'Sent'}));o.getInput('A').connection.connect(a.outputConnection);o.getInput('B').connection.connect(c.outputConnection);attach(b,o)}
+ else{const c=mk('pb_cmp',{OP:v});attach(b,c);attach(c,mk('pb_val',{V:v==='equals'?'Tea':'Te'}))}
+ Blockly.Events.setGroup(false);tidy();read()}
+/* the + icons: on the pill you hover over or tap, on both its sides */
+let active=null,hoverT=null;
+function showPlus(b){if(!b||b.isDisposed()||b.isInFlyout)return;const on=b===active;for(const n of ['LPLUS','RPLUS']){const f=b.getField(n);if(f&&f.isVisible()!==on){f.setVisible(on);b.queueRender()}}}
+function setActive(b){if(active===b)return;const old=active;active=b;Blockly.Events.disable();try{showPlus(old);showPlus(b)}finally{Blockly.Events.enable()}}
+const pillAt=t=>{const g=t&&t.closest&&t.closest('.blocklyDraggable');const b=g&&ws.getBlockById(g.getAttribute('data-id'));return b&&b.getInput('R')&&!b.isInFlyout?b:null};
+/* what fits on each side: the + offers only those */
+const K=b=>kind(b);
+const seq2=(b,...ps)=>{let at=b;for(const p of ps){attach(at,p);at=p}};
+const cmpVal=(w,v)=>b=>seq2(b,mk('pb_cmp',{OP:w}),mk('pb_val',{V:v}));
+const relHead=w=>b=>seq2(b,mk('pb_rel',{OP:w}),mk('pb_head',{HEAD:'Cell'}));
+const MODS=[['equals “…”',cmpVal('equals','Tea')],['containing “…”',cmpVal('containing','Te')],['starting with “…”',cmpVal('starting with','T')],['ending with “…”',cmpVal('ending with','a')],['that is visible',b=>attach(b,mk('pb_state',{S:'visible'}))],['that is a (type)',b=>seq2(b,mk('pb_rel',{OP:'is'}),mk('pb_head',{HEAD:'Textbox'}))],['with (a thing)',relHead('with')],['whose (a part)',relHead('whose')],['in (a thing)',relHead('in')],['( … or … )',b=>plus(b,'or')]];
+function rightOpts(b){const k=K(b),prev=first(b)===b?null:b.getParent();
+ if(k==='cmp')return[['“value”',b=>attach(b,mk('pb_val',{V:'Tea'}))],['a thing (Cell…)',b=>attach(b,mk('pb_head',{HEAD:'Cell'}))]];
+ if(k==='rel')return[['a thing (Cell…)',b=>attach(b,mk('pb_head',{HEAD:'Cell'}))],['a named thing (“…” Cell)',b=>seq2(b,mk('pb_val',{V:'Name'}),mk('pb_head',{HEAD:'Cell'}))]];
+ if(k==='val'&&(!prev||K(prev)==='rel'))return[['a thing it names (Cell…)',b=>attach(b,mk('pb_head',{HEAD:'Cell'}))]];
+ return MODS}
+function leftOpts(b){const k=K(b),wr=w=>x=>wrapRow(x,w);const o=[],named=joinedLeft(b)&&K(b.getParent())==='val';
+ if(k==='head'&&!partOf(b)&&!named)o.push(['“value” (names it)',x=>prepend(x,mk('pb_val',{V:'Name'}))]);
+ const from=joinedLeft(b)?'from here ':'';
+ return o.concat([[`wrap ${from}in ( … )`,wr('group')],[`wrap ${from}in 2nd ( … )`,wr('2nd')],[`wrap ${from}in last ( … )`,wr('last')],[`wrap ${from}in not ( … )`,wr('not')]])}
+/* insert right after b: what follows b moves to the end of what is added */
+function insertAfter(b,f){const after=b.getInputTargetBlock('R');if(after)after.unplug();f(b);if(after)attach(b,after)}
+function prepend(x,n){const pc=x.outputConnection.targetConnection,xy=x.getRelativeToSurfaceXY();if(pc){x.unplug();pc.connect(n.outputConnection)}else n.moveBy(xy.x-60,xy.y);n.getInput('R').connection.connect(x.outputConnection)}
+let lastPt={x:0,y:0};document.addEventListener('pointerdown',e=>{lastPt={x:e.clientX,y:e.clientY}},true);
+const pop=document.createElement('div');pop.id='pluspop';pop.hidden=true;document.body.appendChild(pop);
+document.addEventListener('pointerdown',e=>{if(!pop.hidden&&!pop.contains(e.target))pop.hidden=true});
+function menu(b,side){if(b.isInFlyout)return;const opts=side==='left'?leftOpts(b):rightOpts(b);
+ pop.innerHTML=`<div class="ph">${side==='left'?'Add on the left':'Add on the right'}</div>`+opts.map(([l],i)=>`<button data-i="${i}">${esc(l)}</button>`).join('');
+ pop.hidden=false;const w=pop.offsetWidth,h=pop.offsetHeight;pop.style.left=Math.max(8,Math.min(innerWidth-w-8,lastPt.x-12))+'px';pop.style.top=Math.max(8,Math.min(innerHeight-h-8,lastPt.y+14))+'px';
+ pop.onclick=e=>{const i=e.target.closest('button')?.dataset.i;if(i==null)return;pop.hidden=true;Blockly.Events.setGroup(true);side==='left'?opts[+i][1](b):insertAfter(b,opts[+i][1]);Blockly.Events.setGroup(false);tidy();read()}}
+function wrapRow(b,w){const pc=b.outputConnection.targetConnection,xy=b.getRelativeToSurfaceXY();const x=mk('pb_wrap',{W:w});
+ if(pc){b.unplug();pc.connect(x.outputConnection)}else x.moveBy(xy.x,xy.y);x.getInput('E').connection.connect(b.outputConnection)}
+function unwrap(x){Blockly.Events.setGroup(true);const inner=x.getInputTargetBlock('E'),after=x.getInputTargetBlock('R'),pc=x.outputConnection.targetConnection,xy=x.getRelativeToSurfaceXY();
+ if(after)after.unplug();if(inner){inner.unplug();if(pc){x.unplug();pc.connect(inner.outputConnection)}else{const i=inner.getRelativeToSurfaceXY();inner.moveBy(xy.x-i.x,xy.y-i.y)}if(after)attach(inner,after)}
+ else if(after){if(pc){x.unplug();pc.connect(after.outputConnection)}}
+ x.dispose(false);Blockly.Events.setGroup(false);tidy();read()}
+
+/* ---------- toolbox ---------- */
+const L=t=>({kind:'label',text:t,'web-class':'tlabel'});
+const J=(type,fields,inputs)=>({type,...(fields?{fields}:{}),...(inputs?{inputs}:{})});
+const row=(...ps)=>{let n=null;for(const p of ps.slice().reverse())n=n?{...p,inputs:{...(p.inputs||{}),R:{block:n}}}:p;return n};
+const V=(v,vt)=>J('pb_val',{V:v,VT:vt||'text'}),H=h=>J('pb_head',{HEAD:h}),Cm=w=>J('pb_cmp',{OP:w}),Rl=w=>J('pb_rel',{OP:w}),St=(s,op)=>J('pb_state',{OP:op||'is',S:s});
+const Wr=(w,inner)=>J('pb_wrap',{W:w},inner?{E:{block:inner}}:null),Or=(a,b)=>J('pb_or',null,{A:{block:a},B:{block:b}});
+const blk=b=>({kind:'block',...b});
+const toolbox={kind:'categoryToolbox',contents:[
+ {kind:'category',name:'Heads',colour:C.head,contents:[L('A head: an element type, or a part (content, name…). Everything clips on side by side.'),...['Row','Cell','Button','Checkbox','Textbox','Table','Section','Icon','*'].map(t=>blk(H(t))),blk(H('p:content')),blk(H('p:name')),...W.type.map(([w,d])=>L(w+': '+d))]},
+ {kind:'category',name:'Values',colour:C.val,contents:[L('A value: quoted text or a number. Left of a head it names it; after a comparison it is what is compared.'),blk(V('Save')),blk(V('5','number')),blk(V('red','color')),blk(V('2026-12-08','date'))]},
+ {kind:'category',name:'Comparisons',colour:C.cmp,contents:[L('How the value on the right is matched.'),...CMPS.map(([,w])=>blk(Cm(w))),...W.cmp.map(([w,d])=>L(w+': '+d))]},
+ {kind:'category',name:'Relations',colour:C.rel,contents:[L('What follows, to the end of the row, is another thing to find. Wrap in ( … ) to stop it.'),...RELS.map(([,w])=>blk(Rl(w))),...W.rel.map(([w,d])=>L(w+': '+d))]},
+ {kind:'category',name:'States',colour:C.state,contents:[L('A state test.'),...['visible','checked','selected','disabled'].map(s=>blk(St(s))),...W.state.map(([w,d])=>L(w+': '+d))]},
+ {kind:'category',name:'Wrappers',colour:C.wrap,contents:[L('A wrapper holds a row inside it, and clips on like any piece.'),blk(Wr('group')),blk(Wr('2nd')),blk(Wr('last')),blk(Wr('not')),blk(Or(null,null))]},
+ {kind:'category',name:'Acting',colour:C.act,contents:[L('Outside finding: acts on what rows find.'),blk(J('pb_ensure',{Q:'every',S:'visible'},{E:{block:H('Row')}})),blk(J('pb_act',{V:'click',Q:'the'},{E:{block:row(V('Save'),H('Button'))}})),blk(J('pb_in',null,{C:{block:row(V('Orders'),H('Table'))}}))]}
+]};
+
+const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+const mkTheme=d=>Blockly.Theme.defineTheme('pb'+(d?'d':'l'),{base:Blockly.Themes.Classic,
+ fontStyle:{family:'Inter, system-ui, sans-serif',weight:'600',size:13},
+ componentStyles:d?{workspaceBackgroundColour:'#12171c',toolboxBackgroundColour:'#181d22',toolboxForegroundColour:'#e8ecef',flyoutBackgroundColour:'#1e242a',flyoutForegroundColour:'#aab5bf',flyoutOpacity:.98,scrollbarColour:'#39424a',insertionMarkerColour:'#ffd84a',insertionMarkerOpacity:.55}
+ :{workspaceBackgroundColour:'#fafbfc',toolboxBackgroundColour:'#f0f2f5',toolboxForegroundColour:'#101418',flyoutBackgroundColour:'#f6f7f9',flyoutForegroundColour:'#4b5660',flyoutOpacity:.98,scrollbarColour:'#cbd2d9',insertionMarkerColour:'#101418',insertionMarkerOpacity:.3}});
+const ws=Blockly.inject('ws',{toolbox,renderer:'pbtabs',theme:mkTheme(dark()),sounds:false,trashcan:false,grid:{spacing:28,length:2,colour:dark()?'#232a31':'#e6eaee',snap:false},zoom:{controls:false,wheel:true,pinch:true,startScale:1},move:{scrollbars:true,drag:true,wheel:true}});
+const retheme=()=>ws.setTheme(mkTheme(dark()));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',retheme);
+new MutationObserver(retheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+/* ---------- tidy: a + only at the open end of a row ---------- */
+let note='';
+document.getElementById('ws').addEventListener('pointerover',e=>{if(dragging)return;const b=pillAt(e.target);clearTimeout(hoverT);hoverT=setTimeout(()=>{if(!pop.hidden)return;if(b)setActive(b);else{const sel=Blockly.getSelected&&Blockly.getSelected();setActive(sel&&sel.getInput&&sel.getInput('R')?sel:null)}},b?120:500)});
+ws.addChangeListener(e=>{if(e.type===Blockly.Events.SELECTED){const b=e.newElementId&&ws.getBlockById(e.newElementId);if(b&&b.getInput('R'))setActive(b)}});
+const ACTS=['pb_ensure','pb_act','pb_in'];
+function tidy(){if(dragging)return;Blockly.Events.disable();try{for(const b of ws.getAllBlocks(false)){showPlus(b);
+ if(b.type==='pb_val')lookVal(b);if(b.type==='pb_head')lookHead(b);if(b.type==='pb_cmp'||b.type==='pb_rel')lookCoupling(b);if(b.getInput('R'))b.queueRender()}}finally{Blockly.Events.enable()}}
+/* while dragging: the dragged piece and the pill it is next to show their tab and notch */
+let dragged=null,px=0,py=0;
+function relight(next){const all=new Set([...lit,...next]);lit.clear();for(const b of next)lit.add(b);for(const b of all)if(!b.isDisposed())b.queueRender()}
+function nearPills(){if(!dragged)return new Set();const r=dragged.getSvgRoot().getBoundingClientRect(),mine=new Set(dragged.getDescendants(false));let best=null;
+ for(const b of ws.getAllBlocks(false)){if(mine.has(b)||b.isInFlyout||!b.getInput('R'))continue;const q=b.pathObject.svgPath.getBoundingClientRect();
+  if(r.bottom<q.top-12||r.top>q.bottom+12||r.left>q.right+60||r.right<q.left-60)continue;const d=Math.abs(r.left-q.right)+Math.abs(r.top-q.top)*2;if(!best||d<best.d)best={b,d}}
+ const out=new Set([dragged,last(dragged)]);if(best){out.add(best.b);const c=best.b.getInputTargetBlock('R');if(c)out.add(c)}return out}
+const SNAP=Blockly.config.snapRadius,CSNAP=Blockly.config.connectingSnapRadius;let deep=null;const snapOff=off=>{Blockly.config.snapRadius=off?0:SNAP;Blockly.config.connectingSnapRadius=off?0:CSNAP};
+function deepTarget(){if(!dragged)return null;const mine=new Set(dragged.getDescendants(false));let best=null;
+ for(const p of ws.getAllBlocks(false)){if(mine.has(p)||p.isInFlyout||(p.type!=='pb_cmp'&&p.type!=='pb_rel'))continue;const r=p.pathObject.svgPath.getBoundingClientRect();
+  if(px<r.left+18||px>r.right-18||py<r.top+4||py>r.bottom-4)continue;if(!best||r.width<best.r.width)best={p,r}}
+ if(!best)return null;const side=px<best.r.left+best.r.width/2?'LX':'RX';if(best.p.getInputTargetBlock(side))return null;return{p:best.p,side}}
+function setDeep(d){if(deep&&(!d||d.p!==deep.p||d.side!==deep.side)){if(!deep.p.isDisposed()){deep.p.pathObject.updateHighlighted(false);lookCoupling(deep.p)}}
+ if(d&&(!deep||d.p!==deep.p||d.side!==deep.side)){lookCoupling(d.p,{[d.side]:true});d.p.pathObject.updateHighlighted(true)}deep=d;snapOff(!!d)}
+document.addEventListener('pointermove',e=>{px=e.clientX;py=e.clientY;if(!dragging)return;const d=deepTarget();setDeep(d);
+ const n=d?new Set():nearPills();if(n.size!==lit.size||[...n].some(b=>!lit.has(b)))relight(n)},true);
+ws.addChangeListener(e=>{if(e.type===Blockly.Events.BLOCK_DRAG){dragging=!!e.isStart;const d0=dragged;dragged=e.isStart?ws.getBlockById(e.blockId):null;if(!e.isStart){const dp=deep;relight(new Set());if(dp)dp.p.pathObject.updateHighlighted(false);deep=null;snapOff(false);
+  setTimeout(()=>{if(dp&&d0&&!d0.isDisposed()&&!dp.p.isDisposed()&&d0.getParent()!==dp.p){if(d0.getParent())d0.unplug(true);Blockly.Events.disable();try{lookCoupling(dp.p,{[dp.side]:true})}finally{Blockly.Events.enable()}dp.p.getInput(dp.side).connection.connect(d0.outputConnection)}tidy();read()},40)}}
+ if(e.type===Blockly.Events.BLOCK_MOVE&&!dragging)setTimeout(()=>{tidy();read()},0)});
+
+/* ---------- reading: a row is a list of pieces, read left to right ---------- */
+const seq=b=>{const out=[];for(;b;b=b.getInputTargetBlock('R'))out.push(b);return out};
+const kind=b=>b.type==='pb_wrap'?(['group','not'].includes(b.getFieldValue('W'))?b.getFieldValue('W'):'ord'):b.type.slice(3);
+const cmpF=w=>({equals:'=','not equals':'≠'}[w]||w);
+const isHead=b=>b&&b.type==='pb_head',partOf=b=>{const h=b.getFieldValue('HEAD');return h.startsWith('p:')?h.slice(2):null};
+const startsChain=ts=>ts.length&&(['head','ord'].includes(kind(ts[0]))||(kind(ts[0])==='val'&&isHead(ts[1]))||(kind(ts[0])==='group'&&startsChain(seq(ts[0].getInputTargetBlock('E')))));
+const nextVar=v=>({n:'m',m:'k',k:'j'}[v]||'i');
+const q=b=>{const vt=b.getFieldValue('VT'),v=b.getFieldValue('V');return vt==='number'?v:`"${v}"`};
+let warn=[];
+/* chain: {t, p (a test on v), set, part} */
+function chain(ts,v){if(!ts.length)return{t:'…',p:'true',set:'{…}'};
+ const k=kind(ts[0]);
+ if(k==='ord'){const o=ts[0].getFieldValue('W'),I=chain(seq(ts[0].getInputTargetBlock('E')),v),M=mods(ts.slice(1),v,null);
+  const set=`${o}(${I.set})`;return M.length?{t:`the ${o} ${I.t.replace(/^the /,'')} ${M.map(x=>x.t).join(' ')}`,p:`${v} ∈ ${set} ∧ ${M.map(x=>x.f).join(' ∧ ')}`,set:`{${v} ∈ ${set} | ${M.map(x=>x.f).join(' ∧ ')}}`}:{t:`the ${o} ${I.t.replace(/^the /,'')}`,p:`${v} ∈ ${set}`,set}}
+ if(k==='group'&&startsChain(seq(ts[0].getInputTargetBlock('E')))){const I=chain(seq(ts[0].getInputTargetBlock('E')),v),M=mods(ts.slice(1),v,null);const p=[I.p,...M.map(x=>x.f)].join(' ∧ ');return{t:`(${I.t})${M.length?' '+M.map(x=>x.t).join(' '):''}`,p,set:`{${v} | ${p}}`}}
+ let i=0,lab=null;if(k==='val'&&isHead(ts[1])){lab=ts[0];i=1}
+ if(!isHead(ts[i])){ if(k==='val'&&ts.length===1)return{t:q(ts[0]),p:`text(${v}) = ${q(ts[0])}`,set:`{${v} | text(${v}) = ${q(ts[0])}}`};
+  const M=mods(ts,v,null);const p=M.map(x=>x.f).join(' ∧ ')||'true';return{t:M.map(x=>x.t).join(' '),p,set:`{${v} | ${p}}`,bare:true}}
+ const h=ts[i].getFieldValue('HEAD'),part=partOf(ts[i]),M=mods(ts.slice(i+1),v,part);
+ if(part){const p=M.map(x=>x.f).join(' ∧ ')||`${part}(${v}) ≠ ∅`;return{t:`${part} ${M.map(x=>x.t).join(' ')}`.trim(),p,set:`{${v} | ${p}}`,part:true,pn:part}}
+ const t=['the',lab?q(lab):'',h,...M.map(x=>x.t)].filter(Boolean).join(' ');
+ const p=[h==='*'?'':`${h.replace(/\s/g,'')}(${v})`,lab?`label(${v}) = ${q(lab)}`:'',...M.map(x=>x.f)].filter(Boolean).join(' ∧ ')||'true';
+ return{t,p,set:`{${v} | ${p}}`}}
+/* a relation word applied to the row it holds (or the rest of its row) */
+function relM(w,rest,v,u){const I=chain(rest,u);
+ if(I.part){const f=I.p.split('('+u+')').join('('+v+')');return{t:`${w==='without'?'without':'with'} ${I.t}`,f:w==='without'?`¬(${f})`:f}}
+ if(w==='whose'){const o=kind(rest[0])==='ord'&&rest.length===1?rest[0].getFieldValue('W'):null,J2=o?chain(seq(rest[0].getInputTargetBlock('E')),u):I;
+  return{t:`whose ${I.t.replace(/^the /,'')}`,f:o?`${o}({${u} ∈ parts(${v}) | ${J2.p}}) ≠ ∅`:`{${u} ∈ parts(${v}) | ${I.p}} ≠ ∅`}}
+ if(w==='is')return{t:`that is ${I.t.replace(/^the /,'a ')}`,f:I.p.split('('+u+')').join('('+v+')')};
+ if(w==='without')return{t:`without ${I.t}`,f:`¬∃${u} ∈ ${I.set} : with(${v},${u})`};
+ return{t:`${w} ${I.t}`,f:`∃${u} ∈ ${I.set} : ${w}(${v},${u})`}}
+/* modifiers: the pieces after a head, each narrowing it */
+function mods(ts,v,part){const out=[];
+ for(let i=0;i<ts.length;i++){const b=ts[i],k=kind(b);
+  if(k==='cmp'){const w=b.getFieldValue('OP'),rest=ts.slice(i+1),LX=b.getInputTargetBlock('LX'),RX=b.getInputTargetBlock('RX'),u=nextVar(v);
+   const L=LX?chain(seq(LX),v):null,subjT=L?(L.part&&L.pn&&L.t===L.pn?L.pn:`(${L.t})`):'',subjF=L?(L.part&&L.t===L.pn?`${L.pn}(${v})`:`[${L.set}]`):null;
+   if(RX){const rs=seq(RX),one=rs.length===1&&kind(rs[0])==='val';const Rr=one?null:chain(rs,u);const rhsT=one?q(rs[0]):`(${Rr.t})`,rhsF=one?q(rs[0]):Rr.set;
+    out.push({t:`${subjT?subjT+' ':''}${w==='not equals'?'not equal to':w} ${rhsT}`,f:`${subjF||`${part||'content'}(${v})`} ${cmpF(w)} ${rhsF}`});continue}
+   if(rest.length&&kind(rest[0])==='val'&&!isHead(rest[1])){const pr=part||(rest[0].getFieldValue('VT')==='text'?'content':rest[0].getFieldValue('VT'));out.push({t:`${subjT?subjT+' ':(part||pr==='content'?'':'with '+pr+' ')}${w==='not equals'?'not equal to':w} ${q(rest[0])}`,f:`${subjF||`${pr}(${v})`} ${cmpF(w)} ${q(rest[0])}`});i++;continue}
+   if(rest.length){const u=nextVar(v),I=chain(rest,u);out.push({t:`${w} ${I.t}`,f:`∃${u} ∈ ${I.set} : ${w}(${v},${u})`});break}
+   out.push({t:`${w} …`,f:'…'});continue}
+  if(k==='rel'){const w=b.getFieldValue('OP'),RX=b.getInputTargetBlock('RX'),LX=b.getInputTargetBlock('LX'),u=nextVar(v);
+   const L=LX?chain(seq(LX),v):null,pre=L?`(${L.t}) `:'';
+   if(RX){const m=relM(w,seq(RX),v,u);out.push({t:pre+m.t.replace(/^(that is a|that is|left of|right of|\S+) /,'$1 (')+')',f:(L?`[${L.set}] ⊇ `:'')+m.f});continue}
+   const rest=ts.slice(i+1);if(!rest.length){out.push({t:`${pre}${w} …`,f:'…'});break}
+   const m=relM(w,rest,v,u);out.push({t:pre+m.t,f:(L?`[${L.set}] ⊇ `:'')+m.f});break}
+  if(k==='state'){const s=b.getFieldValue('S'),n=b.getFieldValue('OP')==='is not';out.push({t:`that ${n?'is not':'is'} ${s}`,f:`${n?'¬':''}${s}(${v})`});continue}
+  if(k==='group'||k==='not'){const M=mods(seq(b.getInputTargetBlock('E')),v,part);const t=M.map(x=>x.t).join(' and ')||'…',f=M.map(x=>x.f).join(' ∧ ')||'…';out.push(k==='not'?{t:`not (${t})`,f:`¬(${f})`}:{t:`(${t})`,f:`(${f})`});continue}
+  if(k==='or'){const a=mods(seq(b.getInputTargetBlock('A')),v,part),c=mods(seq(b.getInputTargetBlock('B')),v,part);out.push({t:`(${a.map(x=>x.t).join(' ')||'…'} or ${c.map(x=>x.t).join(' ')||'…'})`,f:`(${a.map(x=>x.f).join(' ∧ ')||'…'} ∨ ${c.map(x=>x.f).join(' ∧ ')||'…'})`});continue}
+  if(k==='val'){warn.push(`"${b.getFieldValue('V')}" sits right of a head with no comparison before it: add equals, containing… between them.`);out.push({t:`${q(b)}?`,f:`content(${v}) = ${q(b)}?`});continue}
+  if(k==='head'){warn.push(`Two heads in one row (${b.getFieldValue('HEAD').replace('p:','')}): put "that is" or "with" between them.`);out.push({t:`${b.getFieldValue('HEAD')}?`,f:'?'});continue}
+  if(k==='ord'){warn.push('An ordinal wraps the row it picks from: put it around the head, not after it.');continue}}
+ return out}
+function read(){const out=[];warn=[];
+ const card=(s,f)=>out.push(`<div class="read"><div class="s">${esc(s)}</div><code>${esc(f)}</code></div>`);
+ const act=(b,ctx)=>{for(;b;b=b.getNextBlock()){const e=b.getInputTargetBlock('E'),qq=b.getFieldValue('Q'),A=chain(seq(e),'n');
+  if(b.type==='pb_ensure'){const s=b.getFieldValue('S');card(`${ctx?ctx.t+', ':''}ensure ${A.t.replace(/^the /,qq+' ')} is ${s}`,{the:'P(first of A)',every:'A ≠ ∅ ∧ A ⊆ B',any:'A ∩ B ≠ ∅',no:'A ∩ B = ∅'}[qq]+`  where A = ${A.set}${ctx?' in '+ctx.set:''}, B = {n ∈ A | ${s}(n)}`)}
+  else card(`${ctx?ctx.t+', ':''}${b.getFieldValue('V')} ${A.t.replace(/^the /,qq+' ')}`,`${b.getFieldValue('V')} on ${qq==='every'?'each of':'the first of'} ${A.set}${ctx?' in '+ctx.set:''}`)}};
+ for(const b of ws.getTopBlocks(true)){
+  if(b.type==='pb_in'){const X=chain(seq(b.getInputTargetBlock('C')),'n');act(b.getInputTargetBlock('DO'),{t:'in '+X.t,set:X.set})}
+  else if(b.type==='pb_ensure'||b.type==='pb_act')act(b,null);
+  else{const c=chain(seq(b),'n');card((c.bare?'(no head yet) ':'find ')+c.t,c.set)}}
+ for(const w of [...new Set(warn)])out.unshift(`<div class="read" style="border-left-color:#d9443a"><div class="s">${esc(w)}</div></div>`);
+ document.getElementById('reading').innerHTML=out.join('')||'<p class="note">Drag a head from the toolbox to start.</p>'}
+ws.addChangeListener(e=>{if(!e.isUiEvent&&!dragging)read()});
+
+/* ---------- examples ---------- */
+const EX={
+ 'The 2nd Address Cell':Wr('2nd',row(V('Address'),H('Cell'))),
+ 'Cell equals Tea':row(H('Cell'),Cm('equals'),V('Tea')),
+ 'Cell containing Te':row(H('Cell'),Cm('containing'),V('Te')),
+ 'Cell with content starting with T':row(H('Cell'),Rl('with'),H('p:content'),Cm('starting with'),V('T'),Cm('containing'),V('ea')),
+ 'Save Button that is visible':row(V('Save'),H('Button'),St('visible')),
+ 'Cell that is a Textbox':row(H('Cell'),Rl('is'),H('Textbox')),
+ 'Row with a red Cell':row(H('Row'),Rl('with'),H('Cell'),Cm('equals'),V('red','color')),
+ 'Row whose 2nd Cell is red':row(H('Row'),Rl('whose'),Wr('2nd',row(H('Cell'),Cm('equals'),V('red','color')))),
+ '3rd Row whose 2nd Cell is red':Wr('3rd',row(H('Row'),Rl('whose'),Wr('2nd',row(H('Cell'),Cm('equals'),V('red','color'))))),
+ 'Section containing the Save Button':row(H('Section'),Cm('containing'),V('Save'),H('Button')),
+ 'A group stops a relation':row(H('Row'),Wr('group',row(Rl('with'),H('Cell'),Cm('equals'),V('red','color'))),St('visible')),
+ 'Embedded: content equals Paid':row(H('Cell'),J('pb_cmp',{OP:'equals'},{LX:{block:H('p:content')},RX:{block:V('Paid')}}),St('visible')),
+ 'Embedded: Row with Status Cell, visible':row(H('Row'),J('pb_rel',{OP:'with'},{RX:{block:row(V('Status'),H('Cell'),Cm('equals'),V('Paid'))}}),St('visible')),
+ 'Nested, with or':Wr('last',row(H('Row'),Wr('group',row(Rl('with'),V('Status'),H('Cell'),Or(row(Cm('equals'),V('Paid')),row(Cm('equals'),V('Sent'))))),Rl('without'),H('Icon'),Cm('equals'),V('red','color'))),
+ 'Context':J('pb_in',null,{C:{block:row(V('Orders'),H('Table'))},DO:{block:{...J('pb_act',{V:'click',Q:'the'},{E:{block:Wr('last',H('Row'))}}),next:{block:J('pb_ensure',{Q:'every',S:'visible'},{E:{block:H('Row')}})}}}})
+};
+const load=k=>{ws.clear();note='';Blockly.serialization.blocks.append(EX[k],ws).moveBy(24,24);tidy();read()};
+document.getElementById('examples').innerHTML=Object.keys(EX).map(k=>`<button data-x="${esc(k)}">${esc(k)}</button>`).join('');
+document.getElementById('examples').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.x;if(k)load(k)});
+const KINDS=[['Head','head','An element type (Cell) or a part (content, name…). On its own: every one of them.','a piece','<code>Cell</code>, <code>content</code>'],['Value','val','Quoted text or a number. Left of a head it names it (name to be settled); after a comparison it is what is compared.','a piece','<code>"Save"</code>, <code>5</code>'],['Comparison','cmp','Says how the value on its right is matched against what is on its left.','a piece','<code>equals</code>, <code>containing</code>, <code>starting with</code>'],['Relation','rel','What follows it, to the end of the row, is another thing to find. Wrap it in ( … ) to stop it early.','a piece','<code>with</code>, <code>whose</code>, <code>that is</code>, <code>in</code>'],['State','state','A state test.','a piece','<code>that is visible</code>'],['Wrapper','wrap','Holds a row inside it and clips on like any piece: ( … ) groups, an ordinal picks, not negates.','holds a row','<code>2nd ( … )</code>, <code>( … )</code>, <code>not ( … )</code>'],['Or','or','Either row holds.','holds two rows','<code>( equals "Paid" or equals "Sent" )</code>'],['Acting (outside finding)','act','Uses what rows find.','effect or true/false','<code>ensure every</code>, <code>click</code>, <code>in X,</code>']];
+function dict(){const list=k=>W[k]?`<table><tr><th>Word</th><th>Meaning</th></tr>${W[k].map(([w,d])=>`<tr><td><code>${esc(w)}</code></td><td>${esc(d)}</td></tr>`).join('')}</table>`:'';
+ document.getElementById('dictionary').innerHTML=`<h2>Grammar dictionary</h2><p>Experiment (Dan, 8 Dec, 08:40): every piece clips side by side, tab into notch, and narrows what is on its left. Wrappers hold a row inside them: a group ( … ), an ordinal, not ( … ), and ( … or … ). A relation (with, whose, in…) reaches to the end of its row; wrap it in ( … ) to stop it early. A value left of a head names it; a value right of a head needs a comparison before it.</p>
+ <table class="stack"><thead><tr><th>Kind</th><th>What it does</th><th>Shape</th><th>Examples</th></tr></thead><tbody>${KINDS.map(r=>`<tr><td>${r[0]}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${r[4]}</td></tr>`).join('')}</tbody></table>
+ <h2>How words chain</h2><p>Read left to right, each word narrows the set the words before it made. <code>the 2nd "Address" Cell with the "Tea" content that is visible</code>: start with every Cell; keep those named Address; keep those whose content is Tea; keep the visible ones; take the 2nd in reading order. Filters on one element never clash: each is its own test, defined per type.</p>
+ <p>One rule for every test: when a typed value meets an element, the element type says which part to read and the value type says how to compare.</p>
+ <h2>Element types</h2>${list('type')}<h2>Value types</h2>${list('vtype')}<h2>States</h2>${list('state')}<h2>Comparison words</h2>${list('cmp')}<h2>Relationship words</h2>${list('rel')}`}
+dict();
+
+function showMine(){document.getElementById('mine').innerHTML=mine.map(m=>`<li><code>${esc(m.w)}</code>, ${esc(m.k)}: ${esc(m.d||'')}</li>`).join('')}
+showMine();
+document.getElementById('addf').addEventListener('submit',e=>{e.preventDefault();const m={k:k.value,w:w.value.trim(),d:d.value.trim()};if(!m.w)return;mine.push(m);W[m.k].push([m.w,m.d||'your own word']);try{localStorage.setItem('pbg-words',JSON.stringify(mine))}catch(x){}showMine();dict();ws.updateToolbox(toolbox);e.target.reset()});
+
+for(const t of document.querySelectorAll('[role=tab]'))t.addEventListener('click',()=>{for(const u of document.querySelectorAll('[role=tab]'))u.setAttribute('aria-selected',u===t);for(const v of document.querySelectorAll('.view'))v.classList.toggle('on',v.id===t.dataset.v);if(t.dataset.v==='bench')Blockly.svgResize(ws)});
+if(innerHeight<520)document.getElementById('readbox').open=false;
+load('Nested, with or');
+new ResizeObserver(()=>Blockly.svgResize(ws)).observe(document.getElementById('ws'));
+/* ---------- live link with Claude: commands in, workspace out (only when the page runs as the published artifact) ---------- */
+const liveEl=document.getElementById('live');
+(async()=>{const db=window.claude&&await window.claude.use('db').catch(()=>null);if(!db)return;
+ liveEl.textContent='Live with Claude';liveEl.hidden=false;
+ let seen=null,timer=null;
+ const say=(seq,ok,res)=>db.doc('repl/out').set({seq,ok,result:String(res).slice(0,4000),at:Date.now()}).catch(()=>{});
+ const share=()=>{clearTimeout(timer);timer=setTimeout(()=>{const st=Blockly.serialization.workspaces.save(ws);
+  db.doc('repl/state').set({workspace:JSON.stringify(st),reading:document.getElementById('reading').innerText.slice(0,8000),at:Date.now()}).catch(()=>{})},1200)};
+ ws.addChangeListener(e=>{if(!e.isUiEvent)share()});share();
+ const run=d=>{switch(d.op){
+  case 'workspace':ws.clear();Blockly.serialization.workspaces.load(JSON.parse(d.json),ws);tidy();read();return 'loaded';
+  case 'append':Blockly.serialization.blocks.append(JSON.parse(d.json),ws).moveBy(d.x||24,d.y||24);tidy();read();return 'appended';
+  case 'example':load(d.name);return 'loaded '+d.name;
+  case 'css':{const st=document.createElement('style');st.textContent=d.text;document.head.appendChild(st);Blockly.svgResize(ws);return 'styled'}
+  default:return 'unknown op '+d.op}};
+ db.doc('repl/cmd').onSnapshot(sn=>{if(!sn.exists){if(seen===null)seen=0;return}const d=sn.data();
+  if(seen===null){seen=d.seq||0;return}           // a command already there when the page opened is not run again
+  if(!d.seq||d.seq<=seen)return;seen=d.seq;
+  liveEl.textContent='Claude is editing…';setTimeout(()=>liveEl.textContent='Live with Claude',1500);
+  try{Promise.resolve(run(d)).then(r=>say(d.seq,true,r===undefined?'done':JSON.stringify(r)),e=>say(d.seq,false,e))}catch(e){say(d.seq,false,e&&e.message||e)}},()=>{});
+})();
+
+const side=document.getElementById('side');
+side.addEventListener('click',async()=>{const on=!document.documentElement.classList.contains('sideways');
+ if(on){try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape');side.textContent='Upright';side.setAttribute('aria-pressed','true');return}catch(x){if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}}
+ else if(document.fullscreenElement){try{screen.orientation.unlock()}catch(x){}document.exitFullscreen().catch(()=>{})}
+ document.documentElement.classList.toggle('sideways',on);if(on)document.getElementById('readbox').open=false;side.textContent=on?'Upright':'Sideways';side.setAttribute('aria-pressed',String(on));setTimeout(()=>Blockly.svgResize(ws),50)});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&!document.documentElement.classList.contains('sideways')){side.textContent='Sideways';side.setAttribute('aria-pressed','false')}setTimeout(()=>Blockly.svgResize(ws),50)});
+}
+</script>
+</body>
+</html>

@@ -341,3 +341,4 @@ Updated 2026-12-09 00:15. Queries and quantifiers have no decision left (batches
 - **Actors and verb agreement:** `User Alice clicks …` against `click …`, through the word forms (batch 20).
 - **Value verbs:** `save … as`, `get`, the `of` form (`matches of …`) as a verb's object.
 - Proposed, not held: a value on its own is never a condition (section on lists of values).
+- **Found while building the sandbox (00:40), to talk through:** a state at the end of a check's query that is meant as an in-chain quantifier's test is taken as the claim by batch 24's rule: `verify the Row with every Cell checked` reads as "the Row with every Cell, is checked". With an action it reads as meant (no claim slot). Options: the claim pops only from the subject's own level, not from inside a coupling word's object; or such a test is written so the claim is explicit (`… checked exists`).
