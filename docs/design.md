@@ -530,7 +530,7 @@ Checked against earlier locks: batch 21's `no` as the wrapper becomes `none of`,
 
 ## Decisions from the lexicon talk, batch 21: quantifiers, loops and named references (locked, Dan, voice, 2026-12-08 22:06)
 
-Talked through 21:27 to 22:06 (`docs/research/lexicon.md`, "Quantifiers, loops and named references"), locked at 22:06 ("lock it in"). Gap G170. Still no build until the grammar is complete. **The names `.live` and `.query` are kept for now, but Dan wants them revisited before the next build.**
+Talked through 21:27 to 22:06 (`docs/research/lexicon.md`, "Quantifiers, loops and named references"), locked at 22:06 ("lock it in"). Gap G170. Still no build until the grammar is complete. **The names `.live` and `.query` are kept for now, they go into the next build as they are, and Dan wants to talk about them again after that build (corrected 23:04).**
 
 - **Plurals are forms, not aliases;** verb forms are aliases by default and can be split off deliberately.
 - **`every`, `any` and `no` wrap the description;** the claim or action outside runs on each member. `every`: all pass; `any`: at least one; `no`: none. With actions both `every` and `any` act on all members. Empty set: `every` fails by default (a profile can make it a warning or silent), `any` is silent.
