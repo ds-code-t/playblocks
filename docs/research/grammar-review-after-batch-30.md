@@ -93,7 +93,7 @@ With conditions now a comma chain of clauses (`if A is visible, B is checked or 
 - **Provisional P2, P3, P4, P9** (joining phrases, a missing object, `ensure` / `verify`, control words) are replaced by today's holds; P6 (verb shape) in part, through the empty-slot defaults.
 
 **Changed by later holds, still open:**
-- **Ambiguity 5** (`or` between filters in an action): with `some` / `all` / `no` the only quantifiers and everything a filter, it is simply one query. Recommendation unchanged: allowed.
+- **Ambiguity 5** (`or` between filters in an action): **[closed, held, Dan 16:09]** Allowed. `click the Row containing "A" or containing "B"` is one query that finds either kind; `the` takes the first match, as with any single thing.
 - **Ambiguity 10** (plural with `the`): **[closed, held, Dan 16:00]** A plural in a check means all of them. The blocks print the default: a plural dropped into a check shows `all` in front (`ensure all the Rows are red`), as a dropdown that switches to `some` or `no`.
 - **Ambiguity 18** (a count in an action): a count is now just a filter (`click 3 Buttons` = the set of exactly three, then click them all). Recommendation unchanged: fails unless exactly three are found.
 
