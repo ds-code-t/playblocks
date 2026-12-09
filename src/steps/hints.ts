@@ -3,7 +3,8 @@
 // Hints live in one registry, like block info, so later ones are added the same way. The
 // Workbench shows them on the block they concern (each can be dismissed, and turned off by kind);
 // the agents' tools return the same hints with parse and check. Plain test runs never see them.
-import { categoryWord, suggestPlural } from '../describe/index.ts';
+import { categoryNames, categoryWord, suggestPlural } from '../describe/index.ts';
+import { checkItReach, closest, normaliseSentence } from '../lexicon/index.ts';
 import { catalogEntry, pathHead } from '../data/index.ts';
 import { parseSentence, type StepAction } from './grammar.ts';
 
@@ -160,5 +161,53 @@ defineHint({
     return {
       message: `${unknown.map((u) => `{{${u}}}`).join(', ')} ${unknown.length > 1 ? 'are' : 'is'} not saved before this step and not checked: a typo reads as nothing`,
     };
+  },
+});
+
+// ---------- the locked grammar (batches 17 to 28) ----------
+
+// Typed text normalised like the blocks (batch 26, judgment call 5): an old form still reads, and a
+// quiet hint says what it is written as now. Words with no meaning are dropped, meaningful ones kept.
+defineHint({
+  id: 'locked-form',
+  about: 'an older form that still reads, and how it is written now',
+  check(steps, i) {
+    const s = steps[i];
+    const hints = [...normaliseSentence(s.sentence).hints, ...s.actions.flatMap((a) => a.lex?.hints ?? [])];
+    if (!hints.length) return undefined;
+    const h = hints[0];
+    const rewritten = normaliseSentence(s.sentence).text;
+    return {
+      message: `${h.from}${h.to ? ` is written ${h.to}` : ''}: ${h.why}${hints.length > 1 ? ` (and ${hints.length - 1} more)` : ''}`,
+      ...(rewritten !== s.sentence ? { fix: { label: 'rewrite', replace: true, sentence: rewritten } } : {}),
+    };
+  },
+});
+
+// Spell check from the same word list (batch 20): an unknown type name is flagged with the closest
+// known one; quoted values and template slots are never checked.
+defineHint({
+  id: 'spelling',
+  about: 'an unknown type name, with the closest known one',
+  check(steps, i) {
+    const s = steps[i];
+    if (!s.error || !/unknown element category "([^"]+)"/.test(s.error)) return undefined;
+    const typed = /unknown element category "([^"]+)"/.exec(s.error)![1];
+    const near = closest(typed, categoryNames().map(cap));
+    return near ? { message: `"${typed}" is not a known type; did you mean "${near}"?` } : undefined;
+  },
+});
+
+// `it` reaches the step it is nested in only through a colon with a subject (batch 26): under a
+// subjectless header (repeat 3 times:) it has nothing to point at, a save-time error.
+defineHint({
+  id: 'it-reach',
+  about: '"it" under a header with no subject',
+  check(steps, i) {
+    if (!i) return undefined;
+    const bad = checkItReach([
+      { sentence: steps[i - 1].sentence, children: [{ sentence: steps[i].sentence }] },
+    ]);
+    return bad.length && steps[i - 1].sentence.trim().endsWith(':') ? { message: bad[0].message } : undefined;
   },
 });

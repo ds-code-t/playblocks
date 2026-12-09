@@ -83,3 +83,22 @@ test('an if takes a locked claim; "if {{x}} exists" is a value condition (provis
 test('type names are case-sensitive (batch 18)', () => {
   assert.throws(() => parseSentence('click the "Save" button'), /lowercase/);
 });
+
+test('hints: older forms, spelling, and it under a subjectless header (batch 20, 26)', async () => {
+  const { hintsFor } = await import('./hints.ts');
+  const h = hintsFor([
+    'repeat for every "Order" Rows: click it',
+    'click the "Go" Chekbox',
+    'repeat 3 times:',
+    'click it',
+  ]);
+  const ids = h.map((x) => `${x.id}@${x.step}`);
+  assert.ok(ids.includes('locked-form@0'), ids.join());
+  assert.ok(h.find((x) => x.id === 'locked-form')?.fix?.sentence.startsWith('for every'));
+  assert.ok(
+    h.some((x) => x.id === 'spelling' && /Checkbox/.test(x.message)),
+    ids.join(),
+  );
+  assert.ok(ids.includes('it-reach@3'), ids.join());
+  assert.ok(!hintsFor(['for every Row:', 'click it']).some((x) => x.id === 'it-reach'));
+});

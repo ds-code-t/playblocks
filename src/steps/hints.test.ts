@@ -6,7 +6,7 @@ import { hintKinds, hintsFor } from './hints.ts';
 test('hints: a repeat with no count check before it (with its fix), a plain plural; kinds can be turned off', async () => {
   const h = hintsFor([
     'navigate to the "Kitchen" Page',
-    'repeat for every Row in the "Orders" Table: ensure the "Paid" Text is visible',
+    'for every Row in the "Orders" Table: ensure the "Paid" Text is visible',
     'click Buttons',
   ]);
   assert.deepEqual(
@@ -26,7 +26,7 @@ test('hints: a repeat with no count check before it (with its fix), a plain plur
   assert.equal(
     hintsFor([
       'ensure the number of Rows in the "Orders" Table is at least 1',
-      'repeat for every Row in the "Orders" Table: ensure the "Paid" Text is visible',
+      'for every Row in the "Orders" Table: ensure the "Paid" Text is visible',
     ]).length,
     0,
   );
@@ -34,7 +34,15 @@ test('hints: a repeat with no count check before it (with its fix), a plain plur
   assert.equal(hintsFor(['click any Button', 'click every Button', 'click the Button']).length, 0);
   assert.deepEqual(
     hintKinds().map((k) => k.id),
-    ['does-not-read', 'repeat-without-count', 'plural-means-two', 'unknown-key'],
+    [
+      'does-not-read',
+      'repeat-without-count',
+      'plural-means-two',
+      'unknown-key',
+      'locked-form',
+      'spelling',
+      'it-reach',
+    ],
   );
   // A step that does not read says why (R12-8).
   const bad = hintsFor(['click the Button..']);
@@ -43,7 +51,7 @@ test('hints: a repeat with no count check before it (with its fix), a plain plur
   const out: string[] = [];
   const e = await main(['parse', 'click Buttons'], { out: (s) => out.push(s), cwd: process.cwd(), env: {} });
   assert.match(JSON.stringify(e.items), /plural-means-two/);
-  const e2 = await main(['hints', 'repeat for every Row: click the "x" Button'], {
+  const e2 = await main(['hints', 'for every Row: click the "x" Button'], {
     out: () => {},
     cwd: process.cwd(),
     env: {},

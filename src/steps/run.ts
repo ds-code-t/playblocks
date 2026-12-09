@@ -222,7 +222,7 @@ import {
   ONLY_IF_RULES,
   parseConditionAction,
 } from './grammar.ts';
-import { convert, Evaluator } from '../lexicon/index.ts';
+import { convert, Evaluator, normaliseSentence } from '../lexicon/index.ts';
 import { pageAdapter } from './lexrun.ts';
 
 import {
@@ -6123,6 +6123,18 @@ export async function pb(
   // templates only ever fill values.
   if (/\$[A-Z]/.test(sentence)) await refreshReserved(sentence, currentSettings().liveCache);
   const plan = parseSentence(opts.dynamic ? String(resolve(sentence)) : sentence);
+  // Typed text normalised like the blocks (batch 26, judgment call 5): an older form runs as it
+  // reads, with a quiet hint in the detailed log of how it is written now.
+  {
+    const typed = normaliseSentence(sentence);
+    const hints = [...typed.hints, ...plan.actions.flatMap((a) => a.lex?.hints ?? [])];
+    if (hints.length)
+      recordEvent({
+        type: 'deep',
+        kind: 'hint',
+        msg: hints.map((h) => `${h.from} -> ${h.to || '(dropped)'}: ${h.why}`).join('; '),
+      });
+  }
   const ti = info();
   const ctx = await newCtx(opts, ti, plan.actions[0]);
   ctx.sentence = sentence;
