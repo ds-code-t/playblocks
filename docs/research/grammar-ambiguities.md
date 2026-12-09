@@ -10,6 +10,11 @@ Holds from the 11:05 to 13:20 voice talk are in `sandbox-v9-plan.md`, section 7.
 
 1. **An inline `if` and the commas after it.** In `if the Dialog is visible, click "OK" Button, click "Next" Button`, it is unclear whether `click "Next"` is inside the `if` or runs after it. Line joining (R3, held) makes this matter more: a line ending in a comma pulls the next line into the `if`.
    *Recommendation:* a leading `if` covers the rest of the sentence up to `else`, the same as every leading context (batch 28). To run something after it, start a new line that does not join. The blocks print it that way.
+   *Talked through with Dan, 13:25 to 13:39 (brainstorming, not held):*
+   - `then` ends the condition, so a long condition needs no parentheses: `if the Dialog is visible and the Button is enabled then click "OK" Button`. As a joiner, `then` is only sugar today and could be freed for this one job.
+   - The body runs to the end of the sentence. A period ends the sentence and closes the `if`. Anything that should run whatever happened goes in a new sentence (a sibling step). No closing word is needed (`either way`, `anyway` and `always` were weighed). Longer cases use nested steps; a little more length now and then is acceptable.
+   - Two kinds of context were named: the condition (inside the `if` or not) and the subject (what `it` points to). Whether a period closes only the condition or the subject too is still open.
+   - **Sandbox ideas (Dan, 13:39: add them):** collapsing a block shows its nested steps as one line of text, inline, instead of hiding them, so the whole sentence reads in one place. A block's collapsed state is saved with the step, so it opens the way it was left.
 2. **A comma list after `some` / `all` in a check, then an action.** In `ensure some Row is red, click it`, `it` could mean the red Rows, every Row, or one Row. Batch 29's member-by-member rule was worked out for `every` with actions.
    *Recommendation:* after a check, `it` / `them` means what passed: the red Rows. `all` hands on all of them, `some` the ones that passed, and `no` nothing. Each member is handled in turn, as batch 29 says.
 3. **`and` after a claim: a list item or a new clause?** In `ensure the Row contains a Link and the Button is visible`, it is unclear whether `the Button` is a second thing the Row contains, or the start of a new check.
