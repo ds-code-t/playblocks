@@ -90,6 +90,7 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
       'resolve',
       'categories',
       'types',
+      'words',
       'code',
       'blocks',
     ],

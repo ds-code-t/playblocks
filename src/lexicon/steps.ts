@@ -5,6 +5,7 @@
 import { PbError } from '../registry/index.ts';
 import type { Hint, Operand, ParseOptions } from './query.ts';
 import { parseQuery } from './query.ts';
+import { singularOf } from './forms.ts';
 
 // ---------- loops and waits (batch 28) ----------
 
@@ -227,7 +228,13 @@ export function checkItReach(
  * The normaliser's table: forms built before batch 17 that still parse, rewritten to the locked
  * form with a quiet hint. Each entry rewrites only where the result reads the same.
  */
-const TABLE: { re: RegExp; to: string | ((...m: string[]) => string); why: string; from: string }[] = [
+const TABLE: {
+  re: RegExp;
+  to: string | ((...m: string[]) => string);
+  toText?: string;
+  why: string;
+  from: string;
+}[] = [
   {
     re: /^(\s*)repeat\s+for\s+(every|any)\b/i,
     to: (_m, sp, q) => `${sp}for ${q.toLowerCase()}`,
@@ -245,6 +252,14 @@ const TABLE: { re: RegExp; to: string | ((...m: string[]) => string); why: strin
     to: 'containing',
     from: 'that is containing',
     why: '"that" carries no meaning; the -ing form filters (batch 19, 20)',
+  },
+  {
+    // all is every (batch 25; round 2 finding 3: rewritten, not only hinted); `all of (…)` lists stay.
+    re: /(^|\s)all\s+(?:the\s+)?(?=[A-Z])/g,
+    to: (_m, sp) => `${sp}every `,
+    toText: 'every',
+    from: 'all',
+    why: 'the quantifiers are every, any and no (batch 25)',
   },
   {
     re: /\bnone\s+of\s+the\s+/gi,
@@ -275,12 +290,6 @@ const HINT_ONLY: { re: RegExp; from: string; to: string; why: string }[] = [
     why: 'no variant syntax (batch 15, G161): a variant is a type of its own that builds on another (Searchable-Dropdown)',
   },
   {
-    re: /(^|\s)all\s+(?=(the\s+)?["A-Z])/,
-    from: 'all',
-    to: 'every',
-    why: 'the quantifiers are every, any and no (batch 25)',
-  },
-  {
     re: /$^/,
     from: 'is "…"',
     to: 'equals "…"',
@@ -309,10 +318,32 @@ export function normaliseSentence(sentence: string): { text: string; hints: Hint
       p.replace(row.re, (...m) => (typeof row.to === 'string' ? row.to : row.to(...(m as string[])))),
     );
     if (next !== text) {
-      hints.push({ from: row.from, to: typeof row.to === 'string' ? row.to : 'for', why: row.why });
+      hints.push({
+        from: row.from,
+        to: typeof row.to === 'string' ? row.to : (row.toText ?? 'for'),
+        why: row.why,
+      });
       text = next;
     }
   }
+  // After every, any and no the type is singular and the claim agrees (batch 25): `no Rows are` is
+  // `no Row is`.
+  text = outsideQuotes(text, (p) =>
+    p.replace(
+      /(?<!\b(?:with|has|have|containing|contains|contain|in|of|without)\s+)\b(every|any|no)\s+((?:[A-Z][\w-]*\s+)*)([A-Z][\w-]*)/g,
+      (m, q: string, lead: string, last: string) => {
+        const one = singularOf(last);
+        if (!one || one.unsure || one.word === last) return m;
+        return `${q} ${lead}${one.word}`;
+      },
+    ),
+  );
+  text = outsideQuotes(text, (p) =>
+    p.replace(
+      /(?<!\b(?:with|has|have|containing|contains|contain|in|of|without)\s+)\b((?:every|any|no)\s+(?:[A-Z][\w-]*\s+)*[A-Z][\w-]*)\s+are\b/g,
+      '$1 is',
+    ),
+  );
   const parts = text.split(/("(?:\\.|[^"\\])*"|\{\{[\s\S]*?\}\})/);
   for (const h of HINT_ONLY) {
     const hit =

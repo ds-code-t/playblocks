@@ -16,7 +16,7 @@ import {
   customTagOf,
 } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
-import { categoryWord, getCategory } from '../describe/index.ts';
+import { categoryWord, customCategory, getCategory } from '../describe/index.ts';
 import type { KeysBySystem, System } from '../driver/index.ts';
 import { type Tense, windowMs } from './tense.ts';
 import {
@@ -30,6 +30,7 @@ import {
   parseQuery as lexParseQuery,
   writeOperand as lexWriteOperand,
   parseWaitUntil,
+  singularOf,
   type TypeLookup,
   writeLimits,
   writeLoopHead,
@@ -283,6 +284,8 @@ export interface StepAction {
    * evaluator. query: an action's object; check: a check's subject and claim.
    */
   lex?: { text: string; query?: Operand; check?: LexCheck; to?: Operand; hints?: Hint[] };
+  /** The sentence ends with a colon after this phrase (a header of nested steps): written back with it. */
+  endsColon?: boolean;
   /** no and not with actions (batch 28): nothing is done; the report carries a short "no action" label. */
   noAction?: 'no' | 'not';
   /** save … as mask|raw|key (batch 16, G165): the value is stored as that data type (the data side's convertDataType). */
@@ -2535,6 +2538,15 @@ export const lexTypes: TypeLookup = (words) => {
     const sg = w.singular.split(' ').map((x, i) => (i === 0 ? x[0].toUpperCase() + x.slice(1) : x));
     return { name: sg.join(' '), length: n, plural: true };
   }
+  // An unknown capitalised name goes to the Custom * fallback (lexicon row 9), longest first.
+  for (let n = Math.min(4, words.length); n >= 1; n--) {
+    const typed = words.slice(0, n).join(' ');
+    if (!/^[A-Z][\w-]*(?: [A-Z][\w-]*)*$/.test(typed)) continue;
+    const one = singularOf(typed);
+    const plural = !!one && !one.unsure && one.word !== typed;
+    const name = plural ? one!.word : typed;
+    if (customCategory(name)) return { name, length: n, plural };
+  }
   return undefined;
 };
 
@@ -2570,7 +2582,52 @@ const LEX_ACTIONS =
  * provisional P4: ensure stops the test, verify records and goes on, as built; provisional P9: an if
  * reads its claim through here too (parseCondition reads it as an ensure).
  */
+/**
+ * A bare {{x}} sealed as a quoted token ("\u0002n\u0002") is a template value in the lexicon, not a
+ * string (round 2 finding 4: it was written back quoted). The value's text is the marker until the
+ * sentence is restored; parseSentence then takes the braces off.
+ */
+function bareTemplates<T>(x: T): T {
+  if (Array.isArray(x)) return x.map(bareTemplates) as T;
+  if (x && typeof x === 'object') {
+    const o = x as Record<string, unknown>;
+    if (
+      o.kind === 'value' &&
+      o.quote === 'double' &&
+      typeof o.text === 'string' &&
+      /^\u0002\d+\u0002$/.test(o.text)
+    )
+      return { ...o, quote: 'template' } as T;
+    return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, bareTemplates(v)])) as T;
+  }
+  return x;
+}
+
+/** After restoring: a template value's text is the reference inside its braces. */
+function unbraceTemplates<T>(x: T): T {
+  if (Array.isArray(x)) return x.map(unbraceTemplates) as T;
+  if (x && typeof x === 'object') {
+    const o = x as Record<string, unknown>;
+    if (
+      o.kind === 'value' &&
+      o.quote === 'template' &&
+      typeof o.text === 'string' &&
+      /^\{\{[\s\S]*\}\}$/.test(o.text)
+    )
+      return { ...o, text: o.text.slice(2, -2) } as T;
+    return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, unbraceTemplates(v)])) as T;
+  }
+  return x;
+}
+
 function lexPhrase(rest: string): StepAction | undefined {
+  const r = lexPhraseSealed(rest);
+  if (!r?.lex) return r;
+  const lex = bareTemplates(r.lex);
+  return { ...r, lex: { ...lex, text: lex.text.replace(/"(\u0002\d+\u0002)"/g, '$1') } };
+}
+
+function lexPhraseSealed(rest: string): StepAction | undefined {
   const s = rest.trim();
   const chk = /^(ensure|verify)\s+(?:that\s+)?([\s\S]+)$/i.exec(s);
   if (chk) {
@@ -3362,6 +3419,7 @@ export function writeSentence(actions: StepAction[], raw?: Plan['raw'], original
     if (i) out += raw?.joins[i - 1] ?? join;
     out += text;
   });
+  if (actions[actions.length - 1]?.endsColon && !out.trimEnd().endsWith(':')) out += ':';
   return out;
 }
 
@@ -3503,11 +3561,13 @@ export function parseSentence(sentence: string): Plan {
   const { text, restore } = seal(sentence);
   try {
     const p = parseSealed(text);
-    return restore({
+    const out = restore({
       ...p,
       sentence,
       raw: { phrases: p.raw.phrases.map((x) => unsealRaw(x, restore)), joins: p.raw.joins },
     });
+    out.actions = out.actions.map((a) => (a.lex ? { ...a, lex: unbraceTemplates(a.lex) } : a));
+    return out;
   } catch (e) {
     if (e instanceof PbError)
       throw new PbError(e.code, restore(e.message), {
@@ -3742,6 +3802,12 @@ function parseSealed(full: string): Plan {
       });
     phrases.push(...phraseOf(a, raw));
   });
+  // A colon header keeps its colon on the last phrase, so writing it back keeps it (round 2 finding 1).
+  if (colon && actions.length) {
+    const last = actions[actions.length - 1];
+    last.endsColon = true;
+    if (last.verb === 'repeat' && last.each) last.each.colon = true;
+  }
   return {
     sentence: full,
     actions,

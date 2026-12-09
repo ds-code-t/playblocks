@@ -12,6 +12,8 @@ test('for every|any|no with an as name; repeat for every reads as for (batch 28,
     what: 'Row containing a Link',
     context: true,
     as: 'order',
+    // A lone colon header keeps its colon (round 2 finding 1).
+    colon: true,
   });
   round('for no Row, click it');
   round('repeat for every "Order" Rows: click it', 'for every "Order" Rows: click it');
@@ -20,7 +22,7 @@ test('for every|any|no with an as name; repeat for every reads as for (batch 28,
 
 test('repeat by times or by a claim, with or limits; times is a value type (batch 28)', () => {
   round('repeat 3 times, click the "Add" Button');
-  round('repeat {{n}} times:', 'repeat {{n}} times');
+  round('repeat {{n}} times:');
   assert.deepEqual(
     parseSentence('repeat until the "Done" Text is visible or 3 minutes or 5 times:').actions[0].loop,
     {

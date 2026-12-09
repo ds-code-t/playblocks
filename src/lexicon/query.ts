@@ -974,13 +974,17 @@ function valueText(v: Value): string {
 
 /** Is the operand several things (the claim agrees with it)? */
 export function isPlural(o: Operand): boolean {
-  if (o.kind === 'thing') return !o.quant && (!!o.plural || (o.count !== undefined && o.count.n !== 1));
+  // A value type reading its left side (`Rows count`) is one value (round 2 finding 2).
+  if (o.kind === 'thing')
+    return !o.quant && o.vtype !== 'count' && (!!o.plural || (o.count !== undefined && o.count.n !== 1));
   if (o.kind === 'list') return o.by === 'and';
   return o.kind === 'it' && o.word === 'them';
 }
 
 function typeText(th: Thing): string {
   if (!th.type) return '';
+  // In a chain `no` keeps the plural as written (`Row with no Cells checked`, batch 25); a subject's
+  // quantifier is written singular by writeCheck.
   const many = th.quant === 'no' ? !!th.plural : th.quant ? false : th.count ? th.count.n !== 1 : !!th.plural;
   return many ? pluralOf(th.type).word : th.type;
 }
@@ -1060,7 +1064,10 @@ export function writeClaim(c: Claim, plural: boolean): string {
 /** A check written back: the subject, then its claim (exists stays unwritten when it popped). */
 export function writeCheck(c: Check): string {
   const plural = isPlural(c.subject);
-  const subj = writeOperand(c.subject);
+  // A quantified subject is one member at a time: `no Row is checked` (batch 25; round 2 finding 3).
+  const subj = writeOperand(
+    c.subject.kind === 'thing' && c.subject.quant === 'no' ? { ...c.subject, plural: false } : c.subject,
+  );
   if (c.claim.kind === 'exists' && c.popped === 'exists') return subj;
   return `${subj} ${writeClaim(c.claim, plural)}`;
 }

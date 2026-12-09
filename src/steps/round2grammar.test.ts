@@ -48,3 +48,40 @@ test('G177: drag reads locked-grammar queries on both sides and writes them back
   assert.equal(parseSentence('drag the "A" Card to the "Done" Column').actions[0].lex, undefined);
   assert.throws(() => parseSentence('drag every Item to every Region'), /quantifier in two slots/);
 });
+
+test('words.list gives the project words as definitions for the browser lexicon (round 2 finding 6)', async () => {
+  const { wordsListOp } = await import('./ops.ts');
+  const { defineWord, resetWords } = await import('../lexicon/index.ts');
+  try {
+    defineWord({ kind: 'coupling', word: 'zorble' });
+    const r = (await wordsListOp.run({}, { cwd: process.cwd() } as never)) as {
+      known: string[];
+      project: { def: { word: string }; unsure?: boolean }[];
+      modifiers: string[];
+    };
+    assert.equal(wordsListOp.name, 'words.list');
+    assert.ok(r.known.includes('containing'));
+    assert.deepEqual(
+      r.project.map((p) => [p.def.word, p.unsure]),
+      [['zorble', true]],
+    );
+    assert.ok(r.modifiers.includes('ignoring case'));
+  } finally {
+    resetWords();
+  }
+});
+
+test('round 2 findings 1 to 5: colon headers, count agreement, all and none of, bare templates, Custom * in the lexicon', async () => {
+  const { writeSentence } = await import('./grammar.ts');
+  const { normaliseSentence } = await import('../lexicon/index.ts');
+  const round = (s: string) => writeSentence(parseSentence(s).actions);
+  assert.equal(round('for every Row as "r":'), 'for every Row as "r":');
+  assert.equal(round('in the "Orders" Table:'), 'in the "Orders" Table:');
+  assert.equal(round('ensure Rows count equals 3'), 'ensure Rows count equals 3');
+  assert.equal(normaliseSentence('ensure all Rows are checked').text, 'ensure every Row is checked');
+  assert.equal(normaliseSentence('ensure none of the Rows is checked').text, 'ensure no Row is checked');
+  assert.equal(round('ensure the Row #2 equals {{v}}'), 'ensure the Row #2 equals {{v}}');
+  assert.equal(round('ensure the Row #2 equals "{{v}}"'), 'ensure the Row #2 equals "{{v}}"');
+  const c = parseSentence('ensure the Order Card #2 exists').actions[0];
+  assert.equal(c.lex?.check?.subject.kind === 'thing' && c.lex.check.subject.type, 'Order Card');
+});

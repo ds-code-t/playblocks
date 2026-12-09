@@ -705,6 +705,8 @@ export function customTagOf(name: string): string {
  */
 export function customCategory(name: string): Category | undefined {
   if (!name || names().has(key(name))) return undefined;
+  // Main Area is a reserved name (G129): never a custom type.
+  if (key(name) === 'main area') return undefined;
   // Only a name written as a type: every word capitalised (`Order Card`, `E-Mail Box`).
   if (!/^[A-Z][\w-]*(?: [A-Z0-9][\w-]*)*$/.test(name.trim())) return undefined;
   if ((treeValue('unknownTypes') ?? 'custom') === 'off') return undefined;

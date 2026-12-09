@@ -167,6 +167,34 @@ reset();
 /** Forget the project's own words (tests). */
 export function resetWords(): void {
   reset();
+  defined.length = 0;
+}
+
+/** The project's own word definitions, as given (for the Workbench's word list in the browser). */
+const defined: Parameters<typeof defineWord>[0][] = [];
+
+/**
+ * The project's own words as their definitions plus what was worked out (G169; round 2 finding 6):
+ * the Workbench hands these to the lexicon in the browser with defineWord, so typed text, the spell
+ * check and autocomplete know them too.
+ */
+export function projectWords(): {
+  def: Parameters<typeof defineWord>[0];
+  filter?: string;
+  claim?: string[];
+  unsure?: boolean;
+}[] {
+  return defined.map((def) => {
+    const cw =
+      def.kind === 'coupling'
+        ? (coupling.get(formOf(def.word.trim()).base) ??
+          [...coupling.values()].find((c) => c.word === def.word.trim()))
+        : undefined;
+    return {
+      def,
+      ...(cw ? { filter: cw.filter, claim: [...cw.claim], ...(cw.unsure ? { unsure: true } : {}) } : {}),
+    };
+  });
 }
 
 export function couplingWords(): CouplingWord[] {
@@ -251,6 +279,7 @@ export function defineWord(
   if (def.kind === 'state' || def.kind === 'value type') {
     if (clash(w)) throw new PbError('E_INPUT', `"${w}" is already a word of the grammar`);
     (def.kind === 'state' ? states : valueTypes).add(w);
+    defined.push(def);
     return w;
   }
   const f = def.verb === false ? undefined : verbForms(formOf(w).base);
@@ -270,6 +299,7 @@ export function defineWord(
   }
   coupling.set(cw.word, cw);
   indexWord(cw);
+  defined.push(def);
   return cw;
 }
 

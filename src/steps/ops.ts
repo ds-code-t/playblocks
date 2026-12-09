@@ -24,7 +24,7 @@ import {
 } from '../describe/index.ts';
 import { parseSentence, phraseTable, schema, type StepAction, writeSentence } from './grammar.ts';
 import { FUNCTION_HELP, queryFunctionNames } from '../template/index.ts';
-import { FUNCTION_DEFS } from './blocks.ts';
+import { FUNCTION_DEFS, loadBlocks } from './blocks.ts';
 import { STEP_DEFS } from './run.ts';
 import { loadActorFiles, loadSelectorFiles } from './session.ts';
 import {
@@ -410,6 +410,22 @@ export const profileEntryOp = defineOp({
       });
     await loadSelectorFiles(ctx.cwd);
     return changeEntry(ctx.cwd, i.name, i as never);
+  },
+});
+
+// The word list (batch 20; round 2 finding 6): every word the grammar knows, the project's own words
+// as definitions (with what was worked out and whether it is a guess), and the comparison modifiers,
+// so the Workbench's lexicon in the browser can know what the project defined.
+export const wordsListOp = defineOp({
+  name: 'words.list',
+  summary:
+    "The grammar's word list: every known word, the project's own words as their definitions (forms worked out, unsure when guessed) and the comparison modifiers",
+  tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  params: {},
+  async run(_i: Record<string, never>, ctx) {
+    await loadBlocks(ctx.cwd);
+    const { knownWords, modifierNames, projectWords } = await import('../lexicon/index.ts');
+    return { known: [...new Set(knownWords())].sort(), project: projectWords(), modifiers: modifierNames() };
   },
 });
 
@@ -821,6 +837,7 @@ export const ops: OpDef[] = [
   profileLearnOp,
   profileListOp,
   profileTreeOp,
+  wordsListOp,
   profileShowOp,
   profileSettleOp,
   profileIncludeOp,

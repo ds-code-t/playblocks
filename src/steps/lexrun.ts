@@ -4,7 +4,7 @@
 // own locate (words-first, profiles, packs); states go through the runner's own checks, so a state
 // means the same in the locked grammar as in the older one.
 import type { ElementHandle, Locator, Page } from '@playwright/test';
-import { type Description, slotOf } from '../describe/index.ts';
+import { customCategory, type Description, getCategory, slotOf } from '../describe/index.ts';
 import type { Adapter, Value } from '../lexicon/index.ts';
 import { lazyValue, resolve } from '../template/index.ts';
 
@@ -103,6 +103,8 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
     async find(type, { name, within }) {
       const d: Description = {
         ...(type ? { category: type } : {}),
+        // A name no type has goes through Custom * (row 9).
+        ...(type && !getCategory(type) && customCategory(type) ? { custom: true } : {}),
         ...(name ? { text: String(lexValue(name) ?? '') } : {}),
         exact: true,
         states: [],
