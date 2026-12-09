@@ -4,6 +4,8 @@ Dan, voice, 2026-12-06 12:20: one master list of everything still open, easiest 
 
 Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so each group can be reviewed, locked and sent to a build while the next group is reviewed. Item 11's judgment calls are split into the groups they belong to: "CS" is `docs/review/judgment-calls-clean-sheet.md`, "D5" is `docs/review/judgment-calls-2026-12-05.md`. Most calls describe something already built: reviewing one means confirm, change or undo (each call names its undo). Groups are ordered by what builds on what (Dan, 21:33): element types and matching first, since step words, profiles, the page and the desktop rest on them; data any time, its build in parallel; the desktop after the Casita retest and scaling run (items 28, 29); the Workbench next to last; step words moved to the end (Dan, 02:02), since their build shares `src/steps` with batch 5's. When a locked group's build has no conflict on the board, it starts at once without asking (Dan, 02:02). When a group is locked, its row moves to "Closed" and its build is claimed on the board; a build that touches `src/steps` checks the board first.
 
+**Now (2026-12-09):** refining the step-sentence grammar in the sandbox before the application; next, go through Claude's recommendations R3 to R11 one at a time. See `docs/handover.md`.
+
 ## Groups to review, lock and build
 
 ### Group 0. Judgment calls from today's builds (added 2026-12-07 17:05; they were only in the build reports)

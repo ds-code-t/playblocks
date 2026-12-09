@@ -1,5 +1,7 @@
 # Quantifiers: worked examples (working note, not part of the application)
 
+> **Out of date on the words since batch 29 (2026-12-09 10:30):** queries and checks now say `some`, `all`, `no`; actions and loops say `every`, `any`; `exists` is no longer a claim. The tables below still use batch 25's words; to rewrite with Dan.
+
 > **Read this before touching quantifiers, `no`, or empty sets.** Dan, 2026-12-08 22:23: "this is important because it's so tricky." A temporary, stronger note kept while the grammar is fleshed out. The rules themselves are in `docs/research/lexicon.md` ("Quantifiers, loops and named references") and `docs/design.md` (batches 21 and 22). This file holds no decisions of its own; if it ever disagrees with them, they win and this file is corrected.
 
 ## Locked 22:46 (batch 25): three words, one form each

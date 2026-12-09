@@ -113,6 +113,8 @@ Working rules for this repository:
 
 ## Design and plan documents
 
+- **Start with `docs/handover.md`:** where the work stands, what to do next, how Dan wants to work, and the open gaps in order (kept current by whichever chat changes the state).
+
 - `docs/design.md` records the detailed design decisions: naming, license, dependencies, package layout, operation registry, configuration, data scoping, templating (`{{...}}`), reusable steps, drivers (Windows first), composite snapshots, run records, the static dashboard, and the Workbench.
 - `docs/plan.md` records the bottom-up build plan. Before each phase starts, write out its detailed scope there. Dan pre-approved the scopes for the 2026-12-01 build of Phases 0 to 11; later changes in scope are reviewed with him.
 - `docs/research/composite-compendium.md` is the one running summary of all composite research: our experiments, Grok's findings, the master list of protocols, interfaces and approaches, results, contradictions and dead ends. Every new composite finding (ours or Grok's) updates it in the same commit, alongside the detailed record in `docs/research/composite-findings-ledger.md` (Dan, 2026-12-05).

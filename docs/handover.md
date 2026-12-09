@@ -1,0 +1,111 @@
+# Handover: where the work stands (read this first in a new chat)
+
+Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), before he starts a fresh chat. It points to the documents that hold the detail; where they say more, they win. Keep this page current: the chat that changes the state updates it, in the same commit.
+
+## 1. What we are doing right now
+
+**We are refining the step-sentence grammar in the sandbox, before anything goes into the application.**
+
+- **The step-sentence grammar** is the English a step is written in, and the blocks that build it.
+- **The sandbox** is `sandbox/grammar/index.html`, published at https://claude.ai/artifact/PKrggiMsZgTLvCbFeQNEVG.
+- **It is the place to try the grammar.** It is a single Blockly page, and nothing in it is the real implementation.
+- **Changes go to the sandbox first.** Dan looks at the sandbox, and decisions are held and then locked. Only then is a locked change built into the application, as a gap in `docs/review/gaps.md` (now G178).
+- **The current version is v9** (2026-12-09 11:10). Earlier versions are kept beside it (`v8.html`, `v7.html`, `v6.html`) and linked from its header.
+
+**The next step:** go through Claude's recommendations for the gaps still open (section 4) with Dan, **one at a time**. They are built in the sandbox in amber, marked [R]. Each one is talked through, then held, changed or dropped. When Dan says "lock", the held ones are locked as the next batch (batch 30). Then the sandbox is updated, and when Dan asks, G178 is built in the application.
+
+## 2. How Dan wants to work (from his own words)
+
+- **Plain words, one item at a time.**
+  - Don't push him to move on or to hold something ("don't push me").
+  - Don't interrupt him while he is thinking; when he says pause, wait.
+  - On a voice call, keep answers short; when he asks for yes or no, answer yes or no.
+- **"Hold" and "lock".**
+  - "Hold" records a decision as held. Mark it held only when he says so or clearly agrees.
+  - "Lock" means he approves; locks are recorded in `docs/design.md` (a numbered batch), `docs/review/gaps.md` and `docs/open-items.md`.
+  - Compare everything against earlier locks before locking, and say what changes.
+- **Recommendations.** When he asks for gaps to be filled, fill them as recommendations, clearly marked and kept apart from what he agreed.
+- **The repo on main is the truth:**
+  - Follow `AGENTS.md` and `docs/board/README.md` (`node scripts/board.mjs`).
+  - Make small commits, rebased on main, and never drop another chat's work.
+  - The project memory file `areas/playblocks-open-items.md` mirrors the open list for voice calls.
+- **Guiding principle of the grammar** (locked, batch 29): the grammar follows how a sentence reads in English. The order and efficiency of the work is the writer's choice, never re-planned by the engine. Don't design for the shortest form or guess what a test "should" be.
+
+## 3. The grammar: where it is written down
+
+| Document | What it holds |
+| --- | --- |
+| `docs/research/lexicon.md` | The running lexicon. Sections 1 to 6 hold the word kinds, values, structure, positions, quantifiers, word forms, the claim, references, templates and verbs. Section 7 holds the provisional fill-ins P1 to P10 from 2026-12-09 00:15, built as defaults in the application and still to review. Section 8 holds the block model of batch 29. The table "What these decisions change in PlayBlocks" lists rows 1 to 31. |
+| `docs/research/sandbox-v9-plan.md` | Batch 29's plan:<ul><li>section 1, what is held;</li><li>section 2, the kinds of piece (the typing discipline);</li><li>section 3, the join rules;</li><li>section 4, the blocks;</li><li>section 5, the + menus and keyboard;</li><li>section 6, the layout;</li><li>section 7, the open gaps, with what is held;</li><li>section 8, what was built.</li></ul> |
+| `docs/research/quantifiers-worked-examples.md` | The quantifier truth table. **Out of date on the words:** written for `every`/`any`/`no`. Batch 29 splits them into `some`/`all`/`no` for queries and checks, and `every`/`any` for actions. |
+| `docs/design.md` | One "Decisions from the lexicon talk" section per batch, newest first, from batch 15 to batch 29. |
+| `docs/research/grammar-review-prompt.md` | The standalone prompt Dan gave Claude Fable for an outside review (the language with no PlayBlocks context). `grammar-standalone.md` is the same without the sandbox part. Both describe the grammar **before** batch 29. |
+
+**Batch 29, in short** (locked 2026-12-09 10:30):
+
+- **Blocks:** one check block (`ensure`, `verify`, `wait until`, `wait for`); `if` is the same plus a body. One repeat block. One context block. One action block per slot layout. A word with no meaning of its own in a position is printed by the blocks, never built.
+- **Quantifiers:**
+  - Queries and checks use `some`, `all`, `no` anywhere in a query.
+  - Actions use `every` and `any`: `click any X` acts on each X that exists (none does nothing); `click every X` fails on none by default; `click X` means one.
+  - Loops are a `for every` / `for any` block.
+- **The claim:** only the subject's own last state or coupling word pops out as the claim; pieces inside a coupling word's object stay put. `exists` is not a claim.
+- **Comma lists** run member by member.
+- **Lists:**
+  - Like beside like makes a list.
+  - `and` goes before the last item; `or` is allowed only in checks and conditions.
+  - In text, items are separated by spaces, and an item with a space is wrapped in single quotes.
+- **`of` and `with` are inverses.**
+- **Outside the sentence grammar:** `where`, `run scenario` and `run flow` are steps of their own, and exactly-one matching is run-time behaviour.
+- **The + on any piece** offers every legal join; blocks connect only in legal ways.
+
+## 4. Open gaps, in order
+
+**A. Claude's recommendations, built in the sandbox (amber [R]), to go through one at a time** (`docs/research/sandbox-v9-plan.md`, section 7; the sandbox's Rules tab lists them):
+
+1. **R3:** a verb dropped after a verb starts a new phrase, and its empty object becomes `it`. A verb with no object is an error, except keyboard verbs, which act on the focused element.
+2. **R4:** `ensure` stops on failure; `verify` records the failure and carries on (as built).
+3. **R5:** `between` takes a list of exactly two.
+4. **R6:** limit words are `for up to 3 minutes` and `at most 5 times`, instead of `or` (the locked wording is still `or …`).
+5. **R7:** `refresh` exists and reloads the page.
+6. **R8:** `else` is an optional second body on `if`.
+7. **R9:** a template takes the type of its slot; a bare `{{x}}` stays untyped.
+8. **R10:** no `in each`; `the 2nd Cell in every Row` already says it.
+9. **R11:** one tab geometry for every join (no gaps), a shape for each kind, wrappers sizing to their contents.
+10. **Single quotes are required only inside lists;** outside them, the longest known type name works without them.
+11. **`not` is a switch** (·/not) on a state or coupling word, not a block.
+12. **Sandbox design choice:** a coupling word holds its object inside it (a wrapper), so two filters on one thing print `and` and nested pieces never take the claim. Say so when going through R11.
+
+**B. Also open on the grammar:**
+
+- **The provisional fill-ins P1 to P10** (lexicon section 7): built in the application as defaults on 2026-12-09, never reviewed.
+- **Not yet built in the application:**
+  - batch 29 itself (G178);
+  - the names `.live` and `.query` (Dan: talk about them again now that the build is done);
+  - the quantifiers worked-examples note, which needs rewriting for batch 29's words.
+
+**C. Not grammar, still open** (`docs/open-items.md`):
+
+- the judgment calls of the 2026-12-09 build: 116, summary `docs/review/build-2026-12-09.md`;
+- batch F groups 2 to 5;
+- batches C to E of group 0;
+- the Workbench (item 17's own session; it includes redesigning the Workbench blocks to the sandbox's pills);
+- the data design sessions;
+- the attended checks on Casita (G152, G153, G154).
+
+## 5. Using the sandbox
+
+- **Open it** at the link above. The examples bar loads about 22 worked examples. The Reading panel writes each step as text and says how it runs, naming the rule. The Rules tab shows the locked rules, the recommendations and the join table.
+- **Build a step** by dragging from the toolbox, or with the + on any piece: left, right, or inside a wrapper or slot. Only legal joins are offered or accepted. Enter adds a list item; Delete removes a piece and closes the chain.
+- **Change it:**
+  1. Edit `sandbox/grammar/index.html`. It is one file: the join table `RIGHT`/`FIRST` and `legal()` drive the connection checker, the + menus and the printed words.
+  2. Keep the old version as `vN.html`.
+  3. Test in headless Chromium: load every example from `window.pbSandbox` and check the readings, the refused joins and the gaps between pieces (each join overlaps by exactly the tab, -8 px).
+  4. Publish to the same artifact (`b4cb0eaf-a652-456c-89cb-b02949409893`), with its own files and the previous version kept.
+  5. Update `sandbox/grammar/README.md`.
+- **Live link.** The page has a live link through the artifact's database (`repl/cmd`, `repl/out`, `repl/state`), so a chat can load examples or blocks into the page Dan has open.
+
+## 6. The application
+
+- **Built through batch 28:** the 2026-12-09 build, summary `docs/review/build-2026-12-09.md`. On main, the unit tests, types and lint pass, and the end-to-end suite has 196 pass, 0 fail and 6 skipped of 202.
+- **The grammar core** is `src/lexicon/`. The Workbench serves it to the browser (`src/workbench/libserve.ts`).
+- **Batch 29 is not built in the application yet** (G178). It waits for the recommendations to be settled in the sandbox.
