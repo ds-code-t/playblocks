@@ -224,3 +224,19 @@ test('G166: truthiness, the batch 17 algorithm merged with the false-values rule
   assert.equal(truthy([0]), true);
   assert.equal(truthy(1), true);
 });
+
+test('G164: a save keeps only the mask key; a service request leaves with the wrapper off', async () => {
+  await withScope('test', 'pb-g164-save', async () => {
+    data.set('pw', 'is [~mask: Zebra-991~]');
+    const stored = String(data.get('pw'));
+    assert.ok(!stored.includes('Zebra-991'));
+    assert.equal(forUse(resolve('{{pw}}')), 'is Zebra-991');
+  });
+  const { resolveRequest } = await import('../calls/call.ts');
+  const req = resolveRequest(
+    { url: 'http://x/[~raw: {{id}}~]', body: { pw: '[~mask: Q-77-z~]' } } as never,
+    {},
+  );
+  assert.equal((req as { url: string }).url, 'http://x/{{id}}');
+  assert.deepEqual((req as { body: unknown }).body, { pw: 'Q-77-z' });
+});

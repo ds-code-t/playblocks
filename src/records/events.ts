@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { test as base, type TestInfo } from '@playwright/test';
 import { currentScope, onSave, onSkip, onStepMeta } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
-import { MASK, maskDeep, onResolve, onSecret } from '../template/index.ts';
+import { MASK, maskDeep, onFill, onResolve, onSecret, onTemplateNote } from '../template/index.ts';
 
 export type ErrorScope = 'universal' | 'environmental' | 'entity';
 
@@ -86,7 +86,25 @@ onResolve((e) => {
           })),
         }
       : {}),
+    ...(e.order !== undefined ? { order: e.order } : {}),
+    ...(e.depth ? { depth: e.depth } : {}),
+    ...(e.missing ? { missing: true } : {}),
+    ...(e.expression ? { expression: maskDeep(e.expression) } : {}),
   });
+});
+// The sentence or value before and after filling, with the order references resolved in (G166).
+onFill((e) => {
+  recordEvent({
+    type: 'fill',
+    before: cutValue(e.before, 500),
+    after: cutValue(e.after, 500),
+    order: e.order,
+    ...(e.unfilled ? { unfilled: e.unfilled } : {}),
+  });
+});
+// Plain notes from templates: an unmask (where a masked value was revealed), an unresolved operand.
+onTemplateNote((n) => {
+  recordEvent({ type: 'note', kind: n.kind, message: n.message });
 });
 onStepMeta((m) => {
   recordEvent({ type: 'step', ...m });

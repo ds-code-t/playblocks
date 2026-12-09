@@ -23,6 +23,7 @@ import {
   strictRoot,
   treeNames,
   treeValue,
+  useSaveSeal,
   walk,
 } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
@@ -162,6 +163,8 @@ export function addSecret(value: unknown, o: MaskOptions = {}): void {
   });
   if (value.length >= 3) for (const fn of secretListeners) fn(value);
 }
+
+useSaveSeal((v) => sealMasks(v));
 
 /** Values in the map only because a mask tag hid them. */
 const tagMasked = new Set<string>();

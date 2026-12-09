@@ -11,7 +11,15 @@ import {
   unresolvedMode,
 } from '../records/index.ts';
 import { PbError } from '../registry/index.ts';
-import { maskText, type ResolveOptions, resolve, resolveDeep, scan, takeHoles } from '../template/index.ts';
+import {
+  forUse,
+  maskText,
+  type ResolveOptions,
+  resolve,
+  resolveDeep,
+  scan,
+  takeHoles,
+} from '../template/index.ts';
 import { getAdapter } from './adapters.ts';
 import type { AdapterOptions, CallDefinition, CallRequest, CallResponse } from './types.ts';
 
@@ -163,7 +171,9 @@ export function resolveRequest(
     req.sql = bound.sql;
     req.params = bound.params.length ? bound.params : (params ?? []).map((p) => sqlValue(resolve(p, opts)));
   }
-  return req;
+  // A request leaves PlayBlocks: tagged literals come off ([~raw: …~] gives its text, [~mask: …~]
+  // its secret; batch 16, G164).
+  return forUse(req);
 }
 
 const SECRET_HEADERS = /^(authorization|cookie|set-cookie|x-api-key|proxy-authorization)$/i;

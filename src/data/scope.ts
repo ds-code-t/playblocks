@@ -43,6 +43,12 @@ let maskFrom: (s: string) => string = (s) => s;
 export function useFromMask(fn: (s: string) => string): void {
   maskFrom = fn;
 }
+// A saved value's masked spans keep only their key (batch 16, G164): the template module hands in
+// its sealing, which data cannot import.
+let sealSaved: (v: unknown) => unknown = (v) => v;
+export function useSaveSeal(fn: (v: unknown) => unknown): void {
+  sealSaved = fn;
+}
 export function useSavingFrom(fn: () => { from: string; test?: string }): void {
   savingFrom = fn;
 }
@@ -113,6 +119,7 @@ export class Scope {
       });
     }
     if (!key || /[.[\]]/.test(key)) throw new PbError('E_INPUT', `bad key "${key}": use a plain name`);
+    value = sealSaved(value);
     this.values.set(key, value);
     this.noteSaved(key);
     const h = this.history.get(key);

@@ -120,6 +120,7 @@ import {
   staleReserved,
   maskText,
   takeHoles,
+  forUse,
 } from '../template/index.ts';
 import { causeLine, possibleCauses } from './causes.ts';
 import { compileQuery, hasPicture, locatePicture, pageTreeOf, registerEngine } from './pagequery.ts';
@@ -1587,7 +1588,8 @@ export interface RunCtx {
  */
 const text = (v?: string) => {
   const src = (v ?? '').replace(/\[\[([\s\S]*?)\]\]/g, '$1');
-  const r = resolve(src);
+  // An action uses the value: tagged literals come off (batch 16, G164).
+  const r = forUse(resolve(src));
   if ((r === null || r === undefined) && /^\s*\{\{[\s\S]*\}\}\s*$/.test(src))
     throw new PbError('E_TEMPLATE', `the step needs a value, and ${src.trim()} found nothing`, {
       possibleCause:
@@ -2590,8 +2592,9 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
       return;
     }
     case 'compare': {
-      const left = resolve(a.subject ?? '');
-      const right = resolve(a.value ?? '');
+      // Compared: tagged literals come off (batch 16, G164).
+      const left = forUse(resolve(a.subject ?? ''));
+      const right = forUse(resolve(a.value ?? ''));
       const numeric =
         ['gt', 'gte', 'lt', 'lte'].includes(a.op ?? '') ||
         (a.numbers?.includes('value') ?? false) ||
@@ -2602,7 +2605,7 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
           `cannot compare as numbers: ${JSON.stringify(left)} and ${JSON.stringify(right)}`,
         );
       // A list of values (5 is greater than (6, 5, or 4)): each compared, joined by and or or.
-      const rights = a.valueList ? a.valueList.values.map((x) => resolve(x)) : [right];
+      const rights = a.valueList ? a.valueList.values.map((x) => forUse(resolve(x))) : [right];
       const each = rights.map((r) => compare(a.op, left, r, numeric, a.compare, a.margin));
       const ok = a.valueList?.by === 'or' ? each.some(Boolean) : each.every(Boolean);
       const shown = a.valueList
