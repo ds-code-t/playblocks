@@ -1,0 +1,55 @@
+// The data side's value types (batch 16, G165; batch 21, G170): `raw`, `mask` and `key`. A value type
+// follows a value and says how to read it (`"{{x}}" raw`, `"secret" mask`, `{{order}} number`); value
+// types convert outside the braces. The grammar's own types (number, integer, count, ...) live in the
+// lexicon module (`convert`); these are the ones that need the data and template modules.
+import { NamedElement } from '../data/index.ts';
+import { PbError } from '../registry/index.ts';
+import { asMask, asRaw } from './tagged.ts';
+
+/**
+ * A key: the name after `as` (`for every Row as "order":`), a value of type `key` (batch 21). `it`
+ * and `them` skip anything of this type, so a back reference never lands on a name.
+ */
+export class KeyName {
+  readonly name: string;
+  constructor(name: string) {
+    const n = name.trim();
+    if (!n || /[.[\]{}]/.test(n))
+      throw new PbError('E_INPUT', `"${name}" is not a key: a key is a plain name`, {
+        possibleCause: 'this may be because a name holds a dot, a bracket or braces, which a key cannot',
+      });
+    this.name = n;
+  }
+  toString(): string {
+    return this.name;
+  }
+  toJSON(): string {
+    return this.name;
+  }
+}
+
+export const isKey = (v: unknown): v is KeyName => v instanceof KeyName;
+
+/** `key` as a value type: a plain name. */
+export function asKey(v: unknown): KeyName {
+  return v instanceof KeyName ? v : new KeyName(String(v ?? ''));
+}
+
+/** The value types handled here. */
+export const DATA_VALUE_TYPES = ['raw', 'mask', 'key'] as const;
+export type DataValueType = (typeof DATA_VALUE_TYPES)[number];
+
+export const isDataValueType = (t: string): t is DataValueType =>
+  (DATA_VALUE_TYPES as readonly string[]).includes(t);
+
+/**
+ * Read a value as one of the data value types: `raw` wraps it so nothing inside ever resolves, `mask`
+ * stores it under a key and gives the key's wrapper, `key` makes it a name. A named element is read
+ * as its default value first, as every value type reads it.
+ */
+export function convertDataType(v: unknown, type: DataValueType): unknown {
+  const x = v instanceof NamedElement ? v.value : v;
+  if (type === 'raw') return asRaw(x);
+  if (type === 'mask') return asMask(x);
+  return asKey(x);
+}

@@ -55,11 +55,12 @@ export const CATALOG: Record<string, Category> = {
   // A close relative (2026-12-04; CS 36 at 01:30): found as a Checkbox is (the built-in reference),
   // or as a switch or a pressed button.
   toggle: {
+    defaultValue: 'checked',
     roles: [],
     variants: [{ usual: 'checkbox' }, { query: 'role=switch OR css=[aria-pressed]' }],
     routes: CONTROL,
   },
-  switch: { roles: ['switch'], routes: CONTROL },
+  switch: { roles: ['switch'], routes: CONTROL, defaultValue: 'checked' },
   expander: {
     roles: [],
     css: '[aria-expanded]:not([role="combobox"]):not(select):not(input), summary',
@@ -71,6 +72,7 @@ export const CATALOG: Record<string, Category> = {
   // ---- 2. Inputs and fields ----
   // A number field (spinbutton) is a text box to a person, too.
   textbox: {
+    defaultValue: 'value',
     roles: ['textbox', 'searchbox', 'spinbutton'],
     aliases: ['text box'],
     plural: 'textboxes',
@@ -113,6 +115,7 @@ export const CATALOG: Record<string, Category> = {
   // library builds the shape is a sub-definition inside the variant, matched by itself and never
   // named in steps. First match decides: multiselect, then editable, then searchable.
   dropdown: {
+    defaultValue: 'value',
     roles: ['combobox', 'listbox'],
     aliases: ['select'],
     routes: CONTROL,
@@ -178,8 +181,8 @@ export const CATALOG: Record<string, Category> = {
     routes: OWN,
     states: { displayed: 'builtin:pickable' },
   },
-  checkbox: { roles: ['checkbox'], routes: CONTROL },
-  radio: { roles: ['radio'], aliases: ['radio button'], routes: CONTROL },
+  checkbox: { roles: ['checkbox'], routes: CONTROL, defaultValue: 'checked' },
+  radio: { roles: ['radio'], aliases: ['radio button'], routes: CONTROL, defaultValue: 'checked' },
   slider: { roles: ['slider'], routes: CONTROL },
   // Field (batch 5): a value named by its label, three shapes: a control by its label, a read-only
   // value beside its label (right on its line, else just below), or a table cell under its column
@@ -413,7 +416,7 @@ export const CATALOG: Record<string, Category> = {
   },
   // ---- 7. Text ----
   heading: { roles: ['heading'], routes: OWN },
-  label: { roles: [], css: 'label', routes: OWN },
+  label: { roles: [], css: 'label', routes: OWN, defaultValue: 'text' },
   text: { roles: [], textOnly: true },
   element: { roles: [] },
   // ---- Buttons a person names by their look (hidden names allowed, logged) ----

@@ -184,3 +184,6 @@ export {
 } from './health.ts';
 export { type HealthItem, launchNameOf, runSettings } from './settings.ts';
 export { interruptedLaunches, recoverInterrupted } from './runrecover.ts';
+// Named elements on a page (batch 21, G170): naming a loop's member or a saved element, and finding
+// it again by `.live` (identity) or `.query` (its description).
+export { findNamedLocator, keyLocator, nameLocator, readElement, type TrustedKey } from './named.ts';

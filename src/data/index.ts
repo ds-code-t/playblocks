@@ -174,3 +174,22 @@ export {
   useDefinition,
   where,
 } from './definitions.ts';
+// Named and saved elements (batch 21, G170).
+export {
+  type DefaultValueRule,
+  defaultValueFor,
+  type ElementSnapshot,
+  type FallbackMode,
+  findNamed,
+  isNamedRef,
+  NamedElement,
+  type NamedFinders,
+  type NamedFound,
+  type NamedRef,
+  nameElement,
+  namedElement,
+  onNamedFallback,
+  registerDefaultValue,
+  useNamedFallback,
+  useTypeDefaultValue,
+} from './named.ts';

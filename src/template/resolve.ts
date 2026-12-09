@@ -23,6 +23,7 @@ import {
   strictRoot,
   treeNames,
   treeValue,
+  NamedElement,
   AsyncDefinitionNeeded,
   beginDefinitionAttempt,
   endDefinitionAttempt,
@@ -36,6 +37,7 @@ import {
 import { PbError } from '../registry/index.ts';
 import { type Expr, formatExpr, LAYERS, type Layer, parseExpr } from './expr.ts';
 import { prepareReferences, rewriteOperators } from './exprpre.ts';
+import { KeyName } from './valuetypes.ts';
 import { scan } from './parse.ts';
 import { displayTagged, sealMasks, templateNote, unwrapRaw, useMaskAdd, useMaskDrop } from './tagged.ts';
 import {
@@ -326,6 +328,8 @@ export function resolveData(v: unknown, o: ResolveOptions = {}, where = 'data'):
       if (r === 'true' || r === 'false') return r === 'true';
       throw new PbError('E_TEMPLATE', `${JSON.stringify(r)} is not true or false (${where})`);
     }
+    // Only plain data is walked: a named element (G170) or another class instance stays itself.
+    if (!isPlain(v)) return v;
     return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolveData(x, o, `${where}.${k}`)]));
   }
   return v;
@@ -560,6 +564,8 @@ function legacyPath(path: string, o: ResolveOptions): unknown {
 
 function toText(v: unknown): string {
   if (v === undefined || v === null) return '';
+  // A named element reads as its type's default value (G170); a key as its name.
+  if (v instanceof NamedElement || v instanceof KeyName) return String(v);
   return typeof v === 'object' ? JSON.stringify(v) : String(v);
 }
 
@@ -867,13 +873,20 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
 
 const LAZY = Symbol('lazy');
 
+/** A plain object (not a class instance such as a named element). */
+const isPlain = (v: object): boolean => {
+  const p = Object.getPrototypeOf(v);
+  return p === Object.prototype || p === null;
+};
+
 /** True when a value holds a template somewhere (a string with a reference, or a $VALUE object). */
 function holdsTemplate(v: unknown, depth = 0): boolean {
   if (depth > 64) return false;
   if (typeof v === 'string') return v.includes('{{') && hasRefsSafe(v);
   if (Array.isArray(v)) return v.some((x) => holdsTemplate(x, depth + 1));
   if (isTypedObject(v)) return true;
-  if (v && typeof v === 'object') return Object.values(v).some((x) => holdsTemplate(x, depth + 1));
+  if (v && typeof v === 'object' && isPlain(v))
+    return Object.values(v).some((x) => holdsTemplate(x, depth + 1));
   return false;
 }
 
@@ -989,7 +1002,13 @@ export function templateProblem(
   known: string[] = [],
 ): string | undefined {
   if (raw.includes('{{')) return undefined; // nested: checked when the inner value is known
-  const head = raw.trim();
+  // The familiar operators (&&, ||, ??) are read as their JSONata forms, as when it runs (G166).
+  let head = raw.trim();
+  try {
+    head = rewriteOperators(head);
+  } catch (e) {
+    return (e as Error).message;
+  }
   const pipe =
     /(?:^|[^|])\|\s*(all|first|last|at|count|default|ifEmpty|required|lastNonEmpty|firstNonEmpty|firstNumber|json|text|number|list|upper|lower|trim|mask)\b/.exec(
       unquoted(head),
@@ -1163,7 +1182,8 @@ function resolveRefInner(raw: string, o: ResolveOptions): Resolved {
         ? evaluateQuery(inner.slice(pm[0].length).trim(), o, undefined, parts[0])
         : evaluate(parseExpr(inner), o, inner);
   } else v = evaluateQuery(toQuery(treeSpelling(inner, o)), o);
-  const value = v.missing !== undefined ? null : v.value;
+  // {{order}} alone gives the named element's default value (G170); its parts by path.
+  const value = v.missing !== undefined ? null : v.value instanceof NamedElement ? v.value.value : v.value;
   const inputs = lastInputs;
   const prep = prepared;
   prepared = undefined;
@@ -1251,6 +1271,33 @@ export function resolve<T = unknown>(template: unknown, opts: ResolveOptions = {
   } finally {
     holeDepth--;
   }
+}
+
+/**
+ * Resolve one reference (the text inside the braces) and say whether anything was found at all: a
+ * null that exists is a value, nothing found is missing (G166: empty on purpose versus missing).
+ */
+export function resolveReference(
+  raw: string,
+  opts: ResolveOptions = {},
+): { value: unknown; missing: boolean } {
+  const top = holeDepth === 0;
+  if (top) {
+    holes = [];
+    order = [];
+  }
+  holeDepth++;
+  try {
+    const r = resolveRef(raw.trim(), opts);
+    return { value: sealMasks(r.missing ? undefined : r.value), missing: !!r.missing };
+  } finally {
+    holeDepth--;
+  }
+}
+
+/** Tell the fill listeners about a text filled outside resolve() (the template forms of a step). */
+export function emitFill(e: FillEvent): void {
+  for (const fn of fillListeners) fn(e);
 }
 
 /** A template before and after filling, with the order its references resolved in (G166). */

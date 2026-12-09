@@ -3,7 +3,9 @@
 import { PbError } from '../registry/index.ts';
 import { taggedSpans } from './tagged.ts';
 
-export type Part = { kind: 'text'; text: string } | { kind: 'ref'; raw: string };
+export type Part =
+  | { kind: 'text'; text: string }
+  | { kind: 'ref'; raw: string; start?: number; end?: number };
 
 /**
  * Split a template into text and {{...}} parts. `\{{` is a literal `{{`. Only a real template counts
@@ -46,7 +48,7 @@ export function scan(src: string): Part[] {
       }
       if (text) parts.push({ kind: 'text', text });
       text = '';
-      parts.push({ kind: 'ref', raw: src.slice(i + 2, end).trim() });
+      parts.push({ kind: 'ref', raw: src.slice(i + 2, end).trim(), start: i, end: end + 2 });
       i = end + 2;
       continue;
     }

@@ -88,3 +88,23 @@ export {
   staleReserved,
   systemFacts,
 } from './reserved.ts';
+export {
+  asKey,
+  convertDataType,
+  DATA_VALUE_TYPES,
+  type DataValueType,
+  isDataValueType,
+  isKey,
+  KeyName,
+} from './valuetypes.ts';
+export {
+  type FormPart,
+  fillForm,
+  fillTemplateForms,
+  fillWildcards,
+  lazyValue,
+  type LazyValue,
+  registerSlotCategory,
+  type TemplateForm,
+  templateForms,
+} from './forms.ts';

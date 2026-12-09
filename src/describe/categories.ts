@@ -153,6 +153,13 @@ export interface Category {
    * remembered one found under a container with another key is still the same element.
    */
   movable?: boolean;
+  /**
+   * What a named element of this type gives as its value, like a toString (batch 21, G170): the
+   * part of its saved snapshot `{{order}}` reads: `value` (what is typed or chosen), `checked` (on
+   * or off), `text` (what it shows), or any other part of the snapshot. Unset: the parent type's,
+   * else a field's value or the element's text.
+   */
+  defaultValue?: string;
   /** How quoted words reach it, in order (words first). Unset: the built-in's, else "on it". */
   routes?: Route[];
   /** A routing block per comparison word: a query in which $words stands for the quoted words. */

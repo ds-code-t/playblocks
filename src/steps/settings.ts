@@ -92,6 +92,11 @@ export interface Settings {
    */
   unresolved: 'error' | 'warn' | 'off' | 'allow';
   /**
+   * A named element's `.live` or `.query` that finds nothing falls back to the other (batch 21,
+   * G170): warn (default: the step is flagged and the run log says so), error, or silent.
+   */
+  namedFallback: 'warn' | 'error' | 'silent';
+  /**
    * Deprecated (batch 7, D5 10): clean-up rules live on the utilities block
    * (pb_settings/utilities.ts, utilities({ cleanUp: { days, size, on } })). Still read, with a note, where a
    * project has no utilities block.
@@ -437,6 +442,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   triggers: DEFAULT_TRIGGERS,
   humanMode: 'strict',
   unresolved: 'warn',
+  namedFallback: 'warn',
   publish: 'off',
   localDashboard: false,
   failureDiagnosis: 'on',
@@ -497,6 +503,8 @@ export const SETTINGS_HELP: Record<string, string> = {
     'The audit toggle (Workbench runs only): on runs a Lighthouse audit from the start of this block to its end, covering everything nested; off here switches an inherited one off for this block. Or { categories, snapshot }: which categories (performance, accessibility, best-practices, seo; all by default) and whether to audit the page as it stands at the end (on by default; accessibility and SEO come only from that). Never readable by steps.',
   unresolved:
     'Templates still unfilled when a value is used (typed, selected, navigated to, sent in a service call or a health check, any action): warn (default; the step goes on, the run log has a warning, the step is flagged, and a later failure names it as a possible cause), error (the step fails at once and names them) or off (sent as written, no flag; a block that means to send a reference as written sets it for itself; allow is read as off). Saving a value keeps its templates; they are filled when read. Only a real template counts: a whole {{...}} on one line with no whitespace just inside either brace ({{ price }} and an unclosed {{ are plain text).',
+  namedFallback:
+    'A named element ({{order}}, from for every Row as "order": or a save) is found again by {{order.live}} (the same element by identity, wherever it moved) or {{order.query}} (its description run again). When one finds nothing it falls back to the other: warn (default; the step is flagged and the run log says which was used), error (the step fails), or silent.',
   keepRunsDays:
     'Deprecated: clean-up rules are on the utilities block, pb_settings/utilities.ts (utilities({ cleanUp: { days, size, on } })). Read only where there is no utilities block.',
   keepRunsSize:
