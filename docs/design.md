@@ -495,6 +495,18 @@ Calls 10 to 20 of `docs/review/judgment-calls-clean-sheet.md`, locked at 01:47. 
 - **Analysis, classic, no neural network:** template mining, the three change rules against the baseline, failure grouping across tests, visual change sequences; after each scenario (the reporter, off the test path, within a budget) and on demand (`analyze run`). The same for snapshots: across the pages a run kept, repeating structures and stable versus unstable attributes, with the profile builder's structure code (`learnStructure`) as a shared library (`analyze structure`; `structure.json` beside each launch). Information only: no profile decision changes (that cluster is paused).
 - **Neural models: none now**, by both research reports. The seam for a later Workbench-only provider is the OCR and similarity hooks (`registerOcr`; `search similar` is MinHash today). (Open item 44: held by Dan, 2026-12-06 19:57; not yet confirmed.)
 
+## Decisions from the lexicon talk, batch 20: word forms, and blocks that rewrite themselves (locked, Dan, voice and typed, 2026-12-08 21:26)
+
+Talked through 21:06 to 21:26 (`docs/research/lexicon.md`, "Word forms and blocks that rewrite themselves"), locked at 21:26 ("let's lock that"). Gap G169. Still no build until the grammar is complete. The quantifiers stay open (Dan is rethinking them from scratch).
+
+- **Every query word has a filter form and a claim form** (hard rule): `containing` / `contains`; with no verb form, `is` or `has` plus the filter form (`is checked`, `is near`, `has a Cell`), decided by the word's kind.
+- **Defined once, variations filled in:** plurals and verb forms come from a dictionary of English forms (exact lookups, no pattern guessing); only words not in it are guessed, marked unsure by the save check until confirmed. They are aliases of one word, stored in the definition, shown greyed and overridable like anything else, and checked for conflicts.
+- **Autocomplete and spell check** come from the same word list (quoted values and slots never checked).
+- **Blocks rewrite their text by position:** the filter form inside a set, the claim form in the claim slot, agreeing with its subject; typed text is normalised the same way.
+- **The dictionary is in the Workbench and the save check only;** runs use the stored forms.
+
+Checked against earlier locks: one changes. The plural default "adds s or es" (batch 15's plurals, 11:15) becomes the fallback for words missing from the dictionary. Batch 19's `-ing` forms and `that` being read past fit as they are.
+
 ## Decisions from the lexicon talk, batch 19: structure without `that` (locked, Dan, voice, 2026-12-08 18:07)
 
 Talked through 17:13 to 18:07 (`docs/research/lexicon.md`, "Structure without `that`"), locked at 18:07 ("let's lock these new changes"). Gap G168. Still no build until the grammar is complete. The quantifiers are not part of it: Dan is still working them out.

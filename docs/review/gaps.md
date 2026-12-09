@@ -206,3 +206,7 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 - G168 (to build, held until the grammar is complete): row 22 of the lexicon's table: `that` read past and never shown; `-ing` forms filter and plain verbs claim (`equaling` added); nearest-thing attachment and `and` climbing back; ordinals always wrap all after them, no partial wrap or ordinal coupler; `Type #n` picks first; no built-in `whose`.
 
+## From the lexicon talk, word forms (locked, Dan, 2026-12-08 21:26; design.md, "batch 20")
+
+- G169 (to build, held until the grammar is complete): row 23 of the lexicon's table: filter and claim forms for every query word; variations filled in from a dictionary (guesses only for unknown words, marked unsure), stored in the definition, greyed and overridable, conflict-checked; autocomplete and spell check from the word list; block text by position and typed text normalised.
+

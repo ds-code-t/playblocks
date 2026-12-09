@@ -82,6 +82,8 @@ Checked against earlier locks and the Casita retests (2026-12-07 16:20):
 
 ## Closed
 
+- Word forms (locked 2026-12-08 21:26; `docs/design.md`, "batch 20"; gap G169): every query word has filter and claim forms, variations from a dictionary stored in the definition, autocomplete and spell check, blocks rewrite their text by position. Still open: the quantifiers (being rethought), a state on a `#` pick. Still no build.
+
 - Structure without `that` (locked 2026-12-08 18:07; `docs/design.md`, "batch 19"; gap G168): `that` read past; `-ing` filters, plain verb claims; ordinals wrap everything; `Row #2` picks first; no `whose`. Still open: a state on a `#` pick; the quantifiers (not held). Still no build.
 
 - The lexicon from 15:30 to 17:12 (locked 17:12; `docs/design.md`, "batch 18"; gap G167): Queries since batch 17, value types reading their left side, the `of` wrapper and `of` for belonging, `value` and `label` as value types, case-sensitive type names; batch 17's count rule replaced. Still no build. Still open: `whose` and the quantifiers `every`, `any`, `all`; then the verb side.
