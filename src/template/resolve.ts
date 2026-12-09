@@ -27,7 +27,9 @@ import {
 } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { type Expr, formatExpr, LAYERS, type Layer, parseExpr } from './expr.ts';
+import { prepareReferences, rewriteOperators } from './exprpre.ts';
 import { scan } from './parse.ts';
+import { displayTagged, sealMasks, templateNote, unwrapRaw, useMaskAdd, useMaskDrop } from './tagged.ts';
 import {
   compileQuery,
   queryFunctionNames,
@@ -110,6 +112,8 @@ export function useMaskShort(fn: () => boolean): void {
 }
 
 export interface MaskOptions {
+  /** Masked only by a [~mask: …~] tag: unmasking takes it out of the map again. */
+  fromTag?: boolean;
   screens?: boolean;
   anyCase?: boolean;
   owner?: object;
@@ -139,6 +143,7 @@ export function addSecret(value: unknown, o: MaskOptions = {}): void {
     );
   }
   const had = masks.get(value);
+  if (had && !o.fromTag) tagMasked.delete(value);
   if (had) {
     // Once masked for the run, it stays masked for the run.
     if (!o.owner) had.owner = undefined;
@@ -146,6 +151,8 @@ export function addSecret(value: unknown, o: MaskOptions = {}): void {
     if (o.screens === false) had.screens = false;
     return;
   }
+  if (!o.fromTag) tagMasked.delete(value);
+  else tagMasked.add(value);
   masks.set(value, {
     id: `m${++maskSeq}`,
     value,
@@ -155,6 +162,13 @@ export function addSecret(value: unknown, o: MaskOptions = {}): void {
   });
   if (value.length >= 3) for (const fn of secretListeners) fn(value);
 }
+
+/** Values in the map only because a mask tag hid them. */
+const tagMasked = new Set<string>();
+useMaskAdd((v) => addSecret(v, { fromTag: true }));
+useMaskDrop((v) => {
+  if (tagMasked.delete(v)) masks.delete(v);
+});
 
 /** The mask map without its values: id, length, and the two attributes. */
 export function maskMap(): {
@@ -194,7 +208,8 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Replace every masked value in text with ******. */
 export function maskText(text: string): string {
-  let out = text;
+  // A tagged span shows as its tag says: raw as written, mask only its key or dots (G164).
+  let out = displayTagged(text);
   const short = maskShort();
   for (const m of [...masks.values()].sort((a, b) => b.value.length - a.value.length)) {
     if (m.value.length < 3 && !short) continue;
@@ -355,6 +370,14 @@ export interface ResolveEvent {
   secret: boolean;
   /** The root values the reference read, each with the layer that answered (the resolution trace). */
   inputs?: { name: string; value: unknown; layer: string }[];
+  /** Its place in the order references resolved in, within one top-level resolve (from 1). */
+  order?: number;
+  /** How many references were being resolved around it (0: a top-level one). */
+  depth?: number;
+  /** An expression before and after its preparation (sealed operands, splices, && || ??). */
+  expression?: { before: string; after: string };
+  /** Nothing was found (as opposed to a value that is empty). */
+  missing?: boolean;
 }
 
 const resolveListeners: ((e: ResolveEvent) => void)[] = [];
@@ -415,9 +438,6 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = fals
       for (let s: Scope | undefined = scope; s; s = s.parent) {
         if (kinds.includes(s.kind) && s.values.has(head)) {
           base = s.values.get(head);
-          // Saved text with templates still unfilled is read again, so they fill in now if they can
-          // (the parts still missing stay as written, and are noted again).
-          if (typeof base === 'string' && s.holesOf?.(head)?.length) base = resolveTemplate(base, o);
           // History is per test: worker and run values are shared by many tests, so their
           // indexes go into the value, never into saves made by other tests.
           entries = s.history.get(head);
@@ -438,9 +458,11 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = fals
     }
     if (base === MISSING) continue;
     let v = walkPath(base, rest, indexable ? (entries ?? [base]) : [base], entries ?? [base]);
-    // Data files hold references: only the part that is used resolves (so a file may refer to
-    // its own other values without looping).
-    if (layer === 'data' && v !== MISSING && !raw) v = resolveData(v, o, [head, ...rest].join('.'));
+    // Everything resolves by default (batch 16, G163; replaces the data model's "values set at run
+    // time are values"): a value saved during the run that holds a reference resolves it when it is
+    // read, as data files always did. Only the part that is used resolves (so a file may refer to
+    // its own other values without looping); the parts still missing stay as written, and are noted.
+    if (layer !== 'override' && v !== MISSING && !raw) v = resolveData(v, o, [head, ...rest].join('.'));
     return v === MISSING
       ? MISSING
       : {
@@ -559,7 +581,7 @@ export const FUNCTION_HELP: Record<string, string> = {
   firstNonBlank: '$firstNonBlank(a, b, "x"): the first value that is not null or blank text.',
   mask: '$mask(x): x, masked in logs and records from now on.',
   truthy:
-    '$truthy(x): true or false by the condition rule ("no", "0", "false", "", null, [] and {} are false).',
+    '$truthy(x): true or false by the condition rule (trimmed, matching quotes and brackets peeled off, lowercased: empty, "0", or exactly one of false, no, null, nil, undefined, none, off, nan is false; so are null, [] and {}).',
   hasValue: '$hasValue(x): true unless x is missing, null or blank text (0 and false are values).',
   hasNoValue: '$hasNoValue(x): true when x is missing, null or blank text.',
   jsonText: '$jsonText(x): x as one string of JSON text, for a field that needs an object sent as text.',
@@ -569,6 +591,8 @@ export const FUNCTION_HELP: Record<string, string> = {
   linked:
     '$linked(name): an ordered linked map as one object (who wrote each entry -> its value, oldest first); $linked(name, "key"): one entry. {{name}} is the last, $all(name) all of them.',
   regex: '$regex(text): stored text as a regular expression, for $match, $contains, $replace.',
+  __pbref:
+    "$__pbref(\"x\"): what a sealed '{{x}}' operand in an expression becomes; written by PlayBlocks, not by hand.",
   key: '$key(object, "Name"): the value under a key whatever its letter case (two keys differing only by case are an error).',
 };
 
@@ -737,51 +761,68 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
   );
   // $required(x) names what was missing in its message.
   text = withRequiredNames(text);
-  const input: Record<string, unknown> = {};
+  // Lazy (batch 16, G162): a root name is looked up only when JSONata reaches it, through a proxy
+  // over the names the expression starts from, so a branch never reached is never looked up.
+  const roots = new Map(rootNames(text).map((r) => [r.name, r.indexed] as const));
   const used: string[] = [];
   const inputs: { name: string; value: unknown; layer: string }[] = [];
   let secret = false;
-  let fromData = false;
-  for (const [alias, name] of histories) {
+  const looked = new Map<string, unknown>();
+  const lookName = (name: string): unknown => {
+    const alias = histories.get(name);
     const f = lookupRef(
-      { t: 'ref', key: name, path: [], ...(layers ? { layers } : {}), ...(source ? { source } : {}) },
+      {
+        t: 'ref',
+        key: alias ?? name,
+        path: [],
+        ...(layers ? { layers } : {}),
+        ...(source ? { source } : {}),
+      },
       o,
       true,
     );
-    if (f === MISSING) continue;
+    if (f === MISSING) return undefined;
     used.push(f.layer);
     if (f.secret) secret = true;
-    input[alias] = linkedAliases.has(alias)
-      ? linkedEntries(f.keys ?? (f.entries ?? [f.value]).map((_, i) => String(i + 1)), f.entries ?? [f.value])
-      : f.entries && f.layer !== 'data'
-        ? f.entries
-        : f.value;
-    inputs.push({ name: `${name} (history)`, value: input[alias], layer: f.layer });
-  }
-  for (const { name, indexed } of rootNames(text)) {
-    if (histories.has(name)) continue;
-    const f = lookupRef(
-      { t: 'ref', key: name, path: [], ...(layers ? { layers } : {}), ...(source ? { source } : {}) },
-      o,
-      true,
-    );
-    if (f === MISSING) continue;
-    used.push(f.layer);
-    if (f.layer === 'data') fromData = true;
-    if (f.secret) secret = true;
-    // An index right after a name reaches its saved entries (history is per test: a worker or
-    // run value shared by many tests is indexed into the value itself).
-    // name[] is every saved entry, wherever the name was saved.
-    const everything = new RegExp(
-      `(^|[^\\w.\`$])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\[\\s*\\]`,
-    ).test(text);
-    input[name] =
-      indexed && f.entries && (everything || (f.indexable !== false && f.entries.length > 1))
-        ? f.entries
-        : f.value;
-    inputs.push({ name, value: input[name], layer: f.layer });
-  }
-  let v = runQuery(text, input);
+    let v: unknown;
+    if (alias !== undefined) {
+      v = linkedAliases.has(name)
+        ? linkedEntries(
+            f.keys ?? (f.entries ?? [f.value]).map((_, i) => String(i + 1)),
+            f.entries ?? [f.value],
+          )
+        : f.entries && f.layer !== 'data'
+          ? f.entries
+          : f.value;
+      inputs.push({ name: `${alias} (history)`, value: v, layer: f.layer });
+    } else {
+      // An index right after a name reaches its saved entries (history is per test: a worker or
+      // run value shared by many tests is indexed into the value itself).
+      // name[] is every saved entry, wherever the name was saved.
+      const everything = new RegExp(
+        `(^|[^\\w.\`$])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\[\\s*\\]`,
+      ).test(text);
+      v =
+        roots.get(name) && f.entries && (everything || (f.indexable !== false && f.entries.length > 1))
+          ? f.entries
+          : f.value;
+      inputs.push({ name, value: v, layer: f.layer });
+    }
+    // Everything resolves (G163): templates held in the value resolve when JSONata reads them.
+    // Values handed in by the caller (request bodies, step data) and overrides are taken as they are.
+    return f.layer === 'values' || f.layer === 'override' ? v : lazyStored(v, o, alias ?? name);
+  };
+  const input = new Proxy({} as Record<string, unknown>, {
+    get(_t, k) {
+      if (typeof k !== 'string' || !(roots.has(k) || histories.has(k))) return undefined;
+      if (!looked.has(k)) looked.set(k, lookName(k));
+      return looked.get(k);
+    },
+    has(_t, k) {
+      return typeof k === 'string' && (roots.has(k) || histories.has(k));
+    },
+  });
+  let v = materialize(runQuery(text, input));
   // A named step on its own gives what it returned ($RETURN); a path reaches its record.
   const alone = /^`?([^`]+)`?$/.exec(text.trim())?.[1];
   if (
@@ -792,12 +833,72 @@ function evaluateQuery(src: string, o: ResolveOptions, layers?: string[], source
     '$RETURN' in v
   )
     v = (v as { $RETURN: unknown }).$RETURN;
-  // What came from data files resolves now: only the part the query returned.
-  if (fromData && v !== undefined) v = resolveData(v, o, src);
   lastInputs = inputs;
   return v === undefined
     ? { value: undefined, missing: src, secret, layers: used }
     : { value: v, secret, layers: used };
+}
+
+const LAZY = Symbol('lazy');
+
+/** True when a value holds a template somewhere (a string with a reference, or a $VALUE object). */
+function holdsTemplate(v: unknown, depth = 0): boolean {
+  if (depth > 64) return false;
+  if (typeof v === 'string') return v.includes('{{') && hasRefsSafe(v);
+  if (Array.isArray(v)) return v.some((x) => holdsTemplate(x, depth + 1));
+  if (isTypedObject(v)) return true;
+  if (v && typeof v === 'object') return Object.values(v).some((x) => holdsTemplate(x, depth + 1));
+  return false;
+}
+
+function hasRefsSafe(v: string): boolean {
+  try {
+    return scan(v).some((p) => p.kind === 'ref');
+  } catch {
+    return false;
+  }
+}
+
+const isTypedObject = (v: unknown): boolean =>
+  !!v &&
+  typeof v === 'object' &&
+  !Array.isArray(v) &&
+  Object.keys(v).length === 1 &&
+  /^\$(VALUE|TEXT|NUMBER|BOOLEAN)$/.test(Object.keys(v)[0]);
+
+/**
+ * A stored value whose templates resolve only where they are read (G162 and G163): a string
+ * resolves now, a list or object is wrapped so each string inside resolves when it is reached.
+ */
+function lazyStored(v: unknown, o: ResolveOptions, where: string): unknown {
+  if (!holdsTemplate(v)) return v;
+  if (typeof v === 'string' || isTypedObject(v)) return resolveData(v, o, where);
+  if (!v || typeof v !== 'object') return v;
+  return new Proxy(v as object, {
+    get(t, k, r) {
+      if (k === LAZY) return t;
+      const x = Reflect.get(t, k, r);
+      if (typeof k !== 'string') return x;
+      return lazyStored(x, o, `${where}.${k}`);
+    },
+  });
+}
+
+/** A query's result as plain values: lazy parts read through (they resolve now) and copied. */
+function materialize(v: unknown, depth = 0): unknown {
+  if (!v || typeof v !== 'object' || depth > 200) return v;
+  const lazy = (v as Record<symbol, unknown>)[LAZY];
+  if (!lazy && !containsLazy(v, 0)) return v;
+  if (Array.isArray(v)) return v.map((x) => materialize(x, depth + 1));
+  return Object.fromEntries(
+    Object.keys(v).map((k) => [k, materialize((v as Record<string, unknown>)[k], depth + 1)]),
+  );
+}
+
+function containsLazy(v: unknown, depth: number): boolean {
+  if (!v || typeof v !== 'object' || depth > 64) return false;
+  if ((v as Record<symbol, unknown>)[LAZY]) return true;
+  return Object.values(v).some((x) => containsLazy(x, depth + 1));
 }
 
 /** The root values the last query read, for the resolution trace. */
@@ -902,22 +1003,66 @@ function treeNamesSafe(cwd: string): string[] {
   }
 }
 
+/** How deep a chain of references may go before it is an error (G163's backstop). */
+let depthLimit = 50;
+/** Set the depth limit of reference chains (default 50). */
+export function setResolveDepthLimit(n: number): void {
+  if (!Number.isInteger(n) || n < 1) throw new PbError('E_INPUT', `bad depth limit ${n}`);
+  depthLimit = n;
+}
+
+/** The order references resolve in, within one top-level resolve (the trace, G166). */
+let order: string[] = [];
+
+/** Options of the resolve in progress, for $__pbref (a sealed operand resolves with them). */
+const optsStack: ResolveOptions[] = [];
+
 function resolveRef(raw: string, o: ResolveOptions): Resolved {
+  // A cycle is a hard error the moment a reference repeats in the chain, naming the cycle (G163).
   if (resolving.includes(raw))
     throw new PbError(
       'E_TEMPLATE',
-      `reference loop: ${[...resolving.slice(resolving.indexOf(raw)), raw].join(' -> ')}`,
+      `reference loop: ${[...resolving.slice(resolving.indexOf(raw)), raw].map((x) => `{{${x}}}`).join(' -> ')}`,
       {
-        possibleCause: 'this may be because one of these data values refers back to itself',
+        possibleCause: 'this may be because one of these values refers back to itself',
+      },
+    );
+  if (resolving.length >= depthLimit)
+    throw new PbError(
+      'E_TEMPLATE',
+      `reference chain deeper than ${depthLimit}: ${resolving
+        .slice(0, 3)
+        .map((x) => `{{${x}}}`)
+        .join(' -> ')} -> ... -> {{${raw}}}`,
+      {
+        possibleCause:
+          'this may be because values keep referring to new values without end (a chain that grows without repeating)',
       },
     );
   resolving.push(raw);
+  optsStack.push(o);
+  order.push(raw);
   try {
     return resolveRefInner(raw, o);
   } finally {
     resolving.pop();
+    optsStack.pop();
   }
 }
+
+// A sealed operand ('{{x}}' inside an expression, G166): resolved only when JSONata reaches it.
+// Reached and missing, it has no value (false by the truthiness rule), with a note, not an error.
+registerQueryFunction('__pbref', {
+  fn: (raw: unknown) => {
+    const o = optsStack.at(-1) ?? {};
+    const r = resolveRef(String(raw), { ...o, display: false });
+    if (r.missing) {
+      templateNote('unresolved', `'{{${String(raw)}}}' has no value`, { ref: String(raw) });
+      return undefined;
+    }
+    return r.value;
+  },
+});
 
 /**
  * The global map's one path selector inside templates (2026-12-06): the names below a top-level
@@ -943,13 +1088,41 @@ function treeSpelling(inner: string, o: ResolveOptions): string {
   return out.map((n) => (/[^\w]/.test(n) ? `\`${n}\`` : n)).join('.') + inner.slice(m[0].length);
 }
 
+/** Expressions prepared before JSONata parses them, for the trace: [before, after]. */
+let prepared: [string, string] | undefined;
+
+/**
+ * A reference's text ready to read. An expression (after any prefix, it starts with ( or $ or a
+ * quote) has its nested references prepared as batch 17 locks (sealed '{{x}}' operands, bare
+ * splices, strings filled) and its familiar operators rewritten (&&, ||, ??); a path has its nested
+ * references put in as names (the strict path rule).
+ */
+function prepareRef(raw: string, o: ResolveOptions): string {
+  prepared = undefined;
+  const t = raw.trim();
+  const pm = PREFIX.exec(t);
+  const head = pm && hasPrefix(t) ? t.slice(0, pm[0].length) : '';
+  const body = t.slice(head.length).trim();
+  if (!isExpression(body)) return substituteNested(raw, o).trim();
+  const refs = prepareReferences(body, {
+    bare: (r) => toText(resolveRef(r, { ...o, display: false }).value),
+    inString: (r, q) =>
+      toText(resolveRef(r, { ...o, display: false }).value).replace(/[\\"'`]/g, (c) =>
+        c === q || c === '\\' ? `\\${c}` : c,
+      ),
+  });
+  const out = rewriteOperators(refs);
+  if (out !== body) prepared = [body, out];
+  return head + out;
+}
+
 /**
  * Read one reference: prefixes first (a source such as env:, secret:, file:, key:, or a list of
  * layers), then by the reading rule (a literal, an expression, or a path; see reading.ts).
  * Nothing found is null.
  */
 function resolveRefInner(raw: string, o: ResolveOptions): Resolved {
-  const inner = substituteNested(raw, o).trim();
+  const inner = prepareRef(raw, o);
   lastInputs = [];
   let v: Val;
   const pm = PREFIX.exec(inner);
@@ -966,8 +1139,20 @@ function resolveRefInner(raw: string, o: ResolveOptions): Resolved {
   } else v = evaluateQuery(toQuery(treeSpelling(inner, o)), o);
   const value = v.missing !== undefined ? null : v.value;
   const inputs = lastInputs;
+  const prep = prepared;
+  prepared = undefined;
   for (const l of resolveListeners)
-    l({ ref: inner, layers: v.layers, value, secret: v.secret, ...(inputs.length ? { inputs } : {}) });
+    l({
+      ref: inner,
+      layers: v.layers,
+      value,
+      secret: v.secret,
+      order: order.length,
+      depth: resolving.length,
+      ...(inputs.length ? { inputs } : {}),
+      ...(prep ? { expression: { before: prep[0], after: prep[1] } } : {}),
+      ...(v.missing !== undefined ? { missing: true } : {}),
+    });
   return { value, secret: v.secret, ...(v.missing !== undefined ? { missing: true } : {}) };
 }
 
@@ -1018,14 +1203,42 @@ function resolveTemplate(src: string, o: ResolveOptions): unknown {
  */
 export function resolve<T = unknown>(template: unknown, opts: ResolveOptions = {}): T {
   if (typeof template !== 'string') return template as T;
-  if (holeDepth === 0) holes = [];
+  const top = holeDepth === 0;
+  if (top) {
+    holes = [];
+    order = [];
+  }
   holeDepth++;
   try {
-    const v = resolveTemplate(template, opts);
+    // A masked span ([~mask: secret~]) keeps only its key from here on (G164).
+    const v = sealMasks(resolveTemplate(template, opts));
+    if (top && order.length && fillListeners.length) {
+      const e: FillEvent = {
+        before: maskText(template),
+        after: typeof v === 'string' ? maskText(v) : maskDeep(v),
+        order: [...order],
+        ...(holes.length ? { unfilled: [...new Set(holes)] } : {}),
+      };
+      for (const fn of fillListeners) fn(e);
+    }
     return (opts.display && typeof v === 'string' ? maskText(v) : v) as T;
   } finally {
     holeDepth--;
   }
+}
+
+/** A template before and after filling, with the order its references resolved in (G166). */
+export interface FillEvent {
+  before: string;
+  after: unknown;
+  order: string[];
+  unfilled?: string[];
+}
+
+const fillListeners: ((e: FillEvent) => void)[] = [];
+/** Be told about every top-level template filled (the run log's before and after). */
+export function onFill(fn: (e: FillEvent) => void): void {
+  fillListeners.push(fn);
 }
 
 /** Resolve every string inside objects and arrays (for request bodies and step data). */
@@ -1060,4 +1273,12 @@ function resolveDeepInner<T>(value: T, opts: ResolveOptions): T {
 /** Short tag-function form: t`Hello {{customer.name}}` */
 export function t(strings: TemplateStringsArray, ...vals: unknown[]): string {
   return String(resolve(String.raw({ raw: strings }, ...vals)));
+}
+
+/**
+ * The `resolve` block, raw's reverse (batch 16, G165): every raw wrapper comes off and what was
+ * inside resolves now. Objects and lists are walked.
+ */
+export function resolveRaw<T>(value: T, opts: ResolveOptions = {}): T {
+  return resolveDeep(unwrapRaw(value), opts);
 }

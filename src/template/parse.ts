@@ -1,6 +1,7 @@
 // Template scanner. Produces text parts and reference parts; a reference keeps
 // its raw inner text so nested references resolve first, at resolve time.
 import { PbError } from '../registry/index.ts';
+import { taggedSpans } from './tagged.ts';
 
 export type Part = { kind: 'text'; text: string } | { kind: 'ref'; raw: string };
 
@@ -14,7 +15,16 @@ export function scan(src: string): Part[] {
   const parts: Part[] = [];
   let text = '';
   let i = 0;
+  // Tagged literals ([~raw: …~], batch 16, G164) are text: nothing inside is ever a template.
+  const spans = src.includes('[~') ? taggedSpans(src) : [];
+  let nextSpan = 0;
   while (i < src.length) {
+    if (nextSpan < spans.length && spans[nextSpan].start === i) {
+      text += src.slice(i, spans[nextSpan].end);
+      i = spans[nextSpan++].end;
+      continue;
+    }
+    while (nextSpan < spans.length && spans[nextSpan].start < i) nextSpan++;
     if (src.startsWith('\\{{', i)) {
       text += '{{';
       i += 3;

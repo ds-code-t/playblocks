@@ -175,20 +175,54 @@ export function toQuery(src: string): string {
   return isExpression(src) ? src.trim() : pathToQuery(src);
 }
 
+/** The false words (batch 17's merged rule): exactly one of these, once cleaned, is false. */
+export const FALSE_WORDS = ['false', 'no', 'null', 'nil', 'undefined', 'none', 'off', 'nan'];
+
+const PAIRS: Record<string, string> = { '"': '"', "'": "'", '`': '`', '(': ')', '[': ']', '{': '}' };
+
+/** True when the bracket or quote at 0 is closed by the very last character (a true pair). */
+function wholePair(t: string): boolean {
+  const open = t[0];
+  const close = PAIRS[open];
+  if (!close || t.length < 2 || t.at(-1) !== close) return false;
+  if (open === close) return !t.slice(1, -1).includes(open);
+  let depth = 0;
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] === open) depth++;
+    else if (t[i] === close && --depth === 0) return i === t.length - 1;
+  }
+  return false;
+}
+
 /**
- * What counts as false in a condition (Dan, 2026-12-02 night, locked): the real false, 0, null, an
- * empty list and an empty object; text that reads as a number is that number (so "0.0" is false);
- * other text is cleaned (all but letters and digits removed, lowercased) and is false when nothing
- * is left or it says false, no, null or nil. Everything else is true.
+ * Text as the truthiness rule reads it (batch 17, G166): trimmed, matching pairs of quotes,
+ * backticks, parentheses, brackets and braces peeled off both ends, any number of them, only true
+ * pairs (`(no` keeps its bracket), then lowercased.
+ */
+export function truthText(v: string): string {
+  let t = v.trim();
+  while (wholePair(t)) t = t.slice(1, -1).trim();
+  return t.toLowerCase();
+}
+
+/**
+ * What counts as false in a condition (batch 17, G166: the 2026-12-02 false-values rule merged with
+ * the 2026-12-08 truthiness default, Dan, 13:25 to 13:37, locked 15:30). Missing, null, the real
+ * false, 0 and NaN, an empty list or object are false. Text is cleaned (truthText), then it is false
+ * when empty or blank, exactly one of the false words (false, no, null, nil, undefined, none, off,
+ * nan), or a number equal to zero (`0.00`, `-0`). Anything else is true (`no no`, `Nono`,
+ * `No thanks`, `100`). An unresolved template is missing, so false. "As written" (plain
+ * JavaScript) stays a choice: $asWritten.
  */
 export function truthy(v: unknown): boolean {
   if (v === undefined || v === null || v === false) return false;
   if (typeof v === 'number') return v !== 0 && !Number.isNaN(v);
   if (typeof v === 'string') {
-    const t = v.trim();
-    if (t !== '' && !Number.isNaN(Number(t))) return Number(t) !== 0;
-    const clean = t.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
-    return !['', 'false', 'no', 'null', 'nil'].includes(clean);
+    const t = truthText(v);
+    if (t === '') return false;
+    if (FALSE_WORDS.includes(t)) return false;
+    if (!Number.isNaN(Number(t))) return Number(t) !== 0;
+    return true;
   }
   if (Array.isArray(v)) return v.length > 0;
   if (typeof v === 'object') return Object.keys(v).length > 0;
