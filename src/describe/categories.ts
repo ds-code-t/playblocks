@@ -167,6 +167,12 @@ export interface Category {
   words?: Partial<Record<WordSlot, string>>;
   /** Named by its look: an icon meaning (`ICON_MEANINGS`: menu, more, close, ...). */
   look?: string;
+  /**
+   * Whole class tokens (any case) that show the look on an element that is in fact a button (lexicon
+   * row 11, held 10:00 to 10:04: Close Button counts a whole `x` class on a real button; never `x` as
+   * a prefix, as Ext JS's `x-tool`, and never on things that are not buttons).
+   */
+  lookTokens?: string[];
   /** Path fingerprints (svgFingerprint) that mean this type in an app (a profile sets them). */
   fingerprints?: string[];
   /** The severity it stands for (Error, Warning, Info, Success; banners and icons). */

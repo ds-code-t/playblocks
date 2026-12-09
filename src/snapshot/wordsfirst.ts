@@ -55,7 +55,7 @@ export interface WordsQuery {
   human: boolean;
   hiddenNames?: boolean;
   /** The icon meaning a look-named type stands for: glyphs and cleaned names. */
-  look?: { glyphs: string[]; names: string[]; refs?: string[][]; fingerprints?: string[] };
+  look?: { glyphs: string[]; names: string[]; refs?: string[][]; fingerprints?: string[]; tokens?: string[] };
   /** Attribute-name cleaning: platform prefixes and noise words to drop. */
   clean?: { prefixes: string[]; noise: string[]; pattern?: string };
   /** Several answers wanted (every, plurals): no single-answer checks. */
@@ -720,6 +720,14 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
         .join(' ');
       // "x" is a close sign only as the drawn glyph, a whole word, or an icon library's name for it
       // (`bi-x`, `fa-x`, `lucide-x`); never a bare class or a class prefix (G139: Ext JS's `x-btn`).
+      // A whole class token the type lists (Close Button: `x`) counts on a real button (row 11).
+      if (
+        kind === 'class' &&
+        L.tokens?.includes(v.toLowerCase()) &&
+        (el.getAttribute('class') ?? '').split(/\s+/).includes(v) &&
+        el.matches('button, [role="button"], input[type="button"], input[type="reset"]')
+      )
+        return `class token "${v}" on a button`;
       if (
         words === 'x' &&
         kind === 'class' &&
@@ -1446,6 +1454,7 @@ export function wordsQueryFor(d: Description, cat: Category, o: WordsOptions): W
             names: iconNamesOf(cat.look),
             ...(o.pictures !== false && ICON_REFS[cat.look] ? { refs: ICON_REFS[cat.look] } : {}),
             ...(cat.fingerprints ? { fingerprints: cat.fingerprints } : {}),
+            ...(cat.lookTokens?.length ? { tokens: cat.lookTokens.map((t) => t.toLowerCase()) } : {}),
           },
         }
       : {}),

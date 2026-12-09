@@ -74,6 +74,10 @@ export const ICON_MEANINGS: Record<string, IconMeaning> = {
       'tool close',
     ],
   },
+  dismiss: {
+    glyphs: [],
+    names: ['dismiss', 'dismiss circle'],
+  },
   chevron: {
     glyphs: ['▸', '▾', '▴', '◂', '⌄', '›', '˅', '⌃', '▶', '▼'],
     names: [

@@ -429,7 +429,11 @@ export const CATALOG: Record<string, Category> = {
     'ellipsis button',
     'meatball button',
   ]),
-  'close button': lookButton('close', ['close icon', 'x button', 'dismiss button']),
+  // Lexicon row 11 (held 10:00 to 10:04): Close Button's clues are the drawn glyph, the word, an icon
+  // library's class and a whole `x` class token on a real button; the close action looks for it.
+  'close button': lookButton('close', ['close icon', 'x button'], { lookTokens: ['x'] }),
+  // Dismiss is its own type, said explicitly (no longer an alias of Close Button).
+  'dismiss button': lookButton('dismiss', ['dismiss icon']),
   'back button': lookButton('back', []),
   'add button': lookButton('add', ['plus button']),
   'remove button': lookButton('remove', ['minus button']),
@@ -470,6 +474,13 @@ export const CATALOG: Record<string, Category> = {
  * project's references since the definitions it may have been made against.
  */
 export const CATALOG_CHANGES: { version: string; type: string; change: string }[] = [
+  {
+    version: '0.0.0',
+    type: 'close button',
+    change:
+      'a whole x class token on a real button counts; Dismiss Button is no longer its alias (lexicon row 11)',
+  },
+  { version: '0.0.0', type: 'dismiss button', change: 'new: its own type (lexicon row 11)' },
   {
     version: '0.0.0',
     type: 'dropdown',

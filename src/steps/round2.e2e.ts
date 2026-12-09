@@ -35,3 +35,19 @@ test('an async where entry (a subflow) is worked out before the phrase that read
   assert.equal(await page.locator('#q').inputValue(), 'O-1');
   assert.equal(calls, 1);
 });
+
+test('row 11: Close Button counts a whole x class on a real button; close <element> clicks its Close Button; Dismiss Button is its own type', async (t) => {
+  const { browser, page } = await open(`
+    <div role="dialog" aria-label="Orders" id="d1"><p>Orders</p><button class="btn x" onclick="this.closest('[role=dialog]').remove()"></button></div>
+    <div role="dialog" aria-label="Tools" id="d2"><span class="x"></span><a class="x-tool">t</a></div>
+    <button id="dis" aria-label="Dismiss" onclick="this.textContent='gone'">Dismiss</button>`);
+  t.after(() => browser.close());
+  const ok = (s: string) => runSentence(page, s, { timeout: 500 });
+  // A bare x on a span, or x as a prefix, is no close sign.
+  await assert.rejects(ok('close the "Tools" Dialog'), /no Close Button/);
+  await ok('ensure the Close Button in the "Orders" Dialog exists');
+  await ok('close the "Orders" Dialog');
+  assert.equal(await page.locator('#d1').count(), 0);
+  await ok('click the Dismiss Button');
+  assert.equal(await page.locator('#dis').textContent(), 'gone');
+});

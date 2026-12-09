@@ -330,7 +330,7 @@ export interface StepAction {
   /** switch to: new, previous, or a titled Tab/Window (in target). */
   tab?: 'new' | 'previous';
   /** What switch/close acts on. */
-  kind?: 'tab' | 'window' | 'app' | 'browser';
+  kind?: 'tab' | 'window' | 'app' | 'browser' | 'element';
   /** switch to the 2nd Browser: its place in the order browsers were opened (1-based). */
   index?: number;
   /** A user's browser: the one that user opened ("switch to Alice's Browser"). */
@@ -2295,6 +2295,10 @@ function parseAction(raw: string): StepAction {
   if (/^on\s+the\s+desktop$/i.test(s)) return { verb: 'context', app: { desktop: true } };
   if ((m = new RegExp(`^close\\s+(?:the\\s+)?${QV}\\s+(tab|window|app)$`, 'i').exec(s)))
     return { verb: 'close', kind: m[4].toLowerCase() as 'tab', value: qv(m, 1) };
+  // Closing an element (lexicon row 11, held 10:04): the close action looks for a Close Button in it
+  // (the type's own `close` verb, or the profile's, does it another way).
+  if ((m = /^close\s+(?!the\s+(?:browser|tab|window|app)$)(.+)$/i.exec(s)) && /[A-Z]/.test(m[1]))
+    return { verb: 'close', kind: 'element', target: target(m[1]) };
   if (
     (m = new RegExp(
       `^(accept|dismiss)\\s+the\\s+(?:next\\s+)?(?:dialog|alert|confirm|prompt)(?:\\s+with\\s+${QV})?$`,
@@ -3190,6 +3194,7 @@ export function writeAction(a: StepAction): string {
           ? `switch to the ${a.tab} ${a.kind === 'window' ? 'Window' : 'Tab'}`
           : `switch to the ${V(a.value)} ${a.kind === 'window' ? 'Window' : 'Tab'}`;
       case 'close':
+        if (a.kind === 'element') return `close ${T(a.target)}`;
         return a.value !== undefined
           ? `close the ${V(a.value)} ${a.kind === 'window' ? 'Window' : a.kind === 'app' ? 'App' : 'Tab'}`
           : `close the ${a.kind === 'window' ? 'Window' : a.kind === 'browser' ? 'Browser' : a.kind === 'app' ? 'App' : 'Tab'}`;

@@ -5036,6 +5036,40 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
   }
 }
 
+/**
+ * Close an element (lexicon row 11, held 10:04): the close action looks for a Close Button inside it
+ * (the type's own `close` verb, or the profile's, has already had its turn in dependingOn). The
+ * definition it uses is the Close Button type in force, so a profile changes both at once.
+ */
+async function closeElement(a: StepAction, ctx: RunCtx): Promise<unknown> {
+  const el = (await find(a.target!, ctx)).first();
+  const btn = el.locator(`pb=${JSON.stringify({ op: 'operand', o: { k: 'words', q: closeQuery(ctx) } })}`);
+  const n = await btn.count();
+  if (!n)
+    throw new PbError('E_NOT_FOUND', `${writeAction(a)}: no Close Button in it`, {
+      possibleCause:
+        'this may be because it closes another way (give its type a close verb in its definition, or click the button meant)',
+    });
+  recordEvent({ type: 'log', level: 'info', msg: `${writeAction(a)}: clicks the Close Button in it` });
+  await btn.first().click({ timeout: ctx.timeout });
+  return undefined;
+}
+
+/** The words-first query of the Close Button type in force, with no words: found by its look. */
+function closeQuery(ctx: RunCtx) {
+  const cat = getCategory('Close Button');
+  if (!cat) throw new PbError('E_NOT_FOUND', 'the Close Button type is removed in this project');
+  return wordsQueryFor(
+    { category: 'Close Button', states: [], context: [], exact: true } as Description,
+    cat,
+    {
+      human: ctx.mode === 'human',
+      clean: nameLists(),
+      pictures: false,
+    },
+  );
+}
+
 async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
   // no and not with actions do nothing (batch 28): the short no-action label.
   if (a.noAction) {
@@ -5497,6 +5531,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       await switchTab(ctx, text(a.value), true);
       return;
     case 'close': {
+      if (a.kind === 'element') return closeElement(a, ctx);
       if (a.kind === 'browser') {
         await closeBrowser(ctx.ti);
         ctx.session = undefined;
