@@ -233,10 +233,11 @@ test('profiles: a profile in force by the setting, its type branching by the mat
       <li role="option" onclick="document.querySelector('.combo').textContent = this.textContent">Blue</li>
       <li role="option" onclick="document.querySelector('.combo').textContent = this.textContent">Red</li>
     </ul>`);
-  // Not in force: no Picker type.
+  // Not in force: no Picker type. Since round 2 of 2026-12-09 (lexicon row 9) an unknown name goes to
+  // Custom * (the <picker> tag), which finds nothing here, so the step fails by timing out.
   await assert.rejects(
     runSentence(page, 'select "Red" from the "Colour" Picker', { timeout: 500 }),
-    /Picker/,
+    /Picker|Timeout/,
   );
   settings({ profile: 'Shop' });
   await runSentence(page, 'select "Red" from the "Colour" Picker', { timeout: 3000 });
