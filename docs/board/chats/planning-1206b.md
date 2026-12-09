@@ -3,7 +3,7 @@
 status: active
 purpose: Build everything locked (Dan 02:58): grammar batches 15-28, data batches 16, test pages G149-G150, desktop G153-G154; judgment calls recorded
 started: 2026-12-09T09:59:10Z
-last seen: 2026-12-09T09:59:13Z
+last seen: 2026-12-09T12:23:40Z
 inbox mark: 2026-12-09T09:59:10Z
 
 ## Log
@@ -32,3 +32,4 @@ inbox mark: 2026-12-09T09:59:10Z
 - 2026-12-08T18:05:31Z released build-batches-10-14: stopped by Dan at about 11:00 before pushing anything; partial work (platform and everyday test pages, coverage script) left uncommitted in the worktree /home/claude/pb-docs, not pushed
 - 2026-12-09T09:59:10Z started: Build everything locked (Dan 02:58): grammar batches 15-28, data batches 16, test pages G149-G150, desktop G153-G154; judgment calls recorded
 - 2026-12-09T09:59:13Z claimed build-2026-12-09
+- 2026-12-09T12:23:40Z released build-2026-12-09: Built G149, G150, G153, G154, G161-G177; summary docs/review/build-2026-12-09.md
