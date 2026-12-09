@@ -184,3 +184,82 @@ test('p', async ({ page }) => {
     /enter \\'Text: \{\{name\}\}\\' into the "Full name" Textbox/,
   );
 });
+
+test('types: Custom * in amber, the variants dropdown, inheritance in place, create a variant', async (t) => {
+  const spec = `import { test, pb } from 'playblocks';
+
+test('p', async ({ page }) => {
+  await pb('click the "Dark mode" Checkbox');
+  await pb('click the "Go" Button');
+});
+`;
+  const dir = freshProject(t, { 'package.json': '{ "type": "module" }\n', 'p.spec.ts': spec });
+  const wb = await startWorkbench({ cwd: dir, registry: await loadRegistry(), host: false });
+  t.after(() => wb.stop());
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  t.after(() => page.close());
+  const answers: string[] = [];
+  page.on('dialog', (d) => d.accept(answers.shift() ?? ''));
+  await page.goto(wb.url);
+  await page.waitForSelector('body[data-ready]');
+  await page.click('[data-file="p.spec.ts"]');
+  await page.waitForSelector('body[data-opened="p.spec.ts"]');
+  await page.waitForFunction(() => !!(window as unknown as { pbTypeFamily?: unknown }).pbTypeFamily);
+  // Checkbox has a type that builds on it (Toggle): the second dropdown lists it.
+  const vars = await run(
+    page,
+    `await wait(100); const f = steps[0].getField('R0_VAR'); return [f.isVisible(), f.getOptions(false).map((o) => o[1])];`,
+  );
+  assert.deepEqual(vars, [true, ['', 'Toggle']]);
+  await run(page, `steps[0].setFieldValue('Toggle', 'R0_VAR'); await wait(100);`);
+  assert.equal(await run(page, `return steps[0].getFieldValue('R0_CAT');`), 'Toggle');
+  // Custom *: a type PlayBlocks does not define, by name, drawn in amber.
+  answers.push('Fancy widget');
+  await run(page, `steps[1].setFieldValue('__custom', 'R0_CAT'); await wait(200);`);
+  assert.deepEqual(
+    await run(
+      page,
+      `const f = steps[1].getField('R0_CAT'); return [f.getValue(), f.getSvgRoot().classList.contains('pb-custom-type')];`,
+    ),
+    ['Fancy widget', true],
+  );
+  await page.click('#save');
+  await page.waitForFunction(() => /Saved/.test(document.querySelector('#status')?.textContent ?? ''));
+  const saved = readFileSync(join(dir, 'p.spec.ts'), 'utf8');
+  assert.match(saved, /click the "Dark mode" Toggle/);
+  assert.match(saved, /click the "Go" Fancy widget/);
+
+  // A type's definition: what it builds on, greyed in place, with its three choices.
+  await run(page, `await window.pbOpenType('toggle'); await wait(200);`);
+  const body = await page.textContent('#type-body');
+  assert.match(body ?? '', /Builds on Checkbox \(a live reference/);
+  assert.equal(await page.locator('#type-body .inherited .greyed').count(), 1);
+  for (const b of ['Leave as it is', 'Copy to edit', 'Make conditional…'])
+    assert.equal(await page.locator(`#type-body button:has-text("${b}")`).count(), 1, b);
+  // Create a variant: a type that builds on this one, everything inherited until changed.
+  answers.push('Toggle-Pill');
+  await page.click('#type-variant');
+  await page.waitForFunction(() =>
+    /Toggle-pill|Toggle-Pill/i.test(document.querySelector('#type-body h3')?.textContent ?? ''),
+  );
+  assert.match((await page.textContent('#type-body')) ?? '', /Builds on Toggle/);
+  assert.match(
+    readFileSync(join(dir, 'categories.selectors.yaml'), 'utf8'),
+    /Toggle-Pill:[\s\S]*usual: toggle/,
+  );
+  // Its plural is a guess: greyed and unsure until confirmed.
+  assert.match((await page.textContent('#type-body .type-forms')) ?? '', /\(unsure\)/);
+  answers.push('Toggle-Pills');
+  await page.click('#type-body .type-forms button');
+  await page.waitForFunction(
+    () => !/unsure/.test(document.querySelector('#type-body .type-forms')?.textContent ?? 'unsure'),
+  );
+  assert.match(readFileSync(join(dir, 'categories.selectors.yaml'), 'utf8'), /formsConfirmed: true/);
+  // Copy to edit: the reference becomes the type's own query.
+  await page.click('#type-body button:has-text("Copy to edit")');
+  await page.waitForFunction(() => !document.querySelector('#type-body .inherited'));
+  assert.doesNotMatch(
+    readFileSync(join(dir, 'categories.selectors.yaml'), 'utf8'),
+    /Toggle-Pill:[\s\S]*usual: toggle/,
+  );
+});

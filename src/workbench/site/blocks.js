@@ -574,6 +574,13 @@ window.pbBlocks = (() => {
     const hit = Object.entries(schema().plurals || {}).find(([k, v]) => v === c.toLowerCase() && k !== v);
     return hit ? hit[0].replace(/\b\w/g, (x) => x.toUpperCase()) : c;
   };
+  const CUSTOM = '__custom';
+  /** The types that build on a type (types.family, fetched by the app), capitalised for the dropdown. */
+  const variantsOf = (c) => {
+    if (!c) return [];
+    const fam = window.pbTypeFamily?.[String(c).toLowerCase()];
+    return (fam?.variants ?? []).map((v) => v.replace(/\b\w/g, (x) => x.toUpperCase()));
+  };
   const pluralWord = (c) => {
     const pl = (schema().plurals || {})[c.toLowerCase()];
     return pl ? pl.replace(/\b\w/g, (x) => x.toUpperCase()) : `${c}s`;
@@ -1106,15 +1113,78 @@ window.pbBlocks = (() => {
           );
           this.setFieldValue(q0, `${p}_${prefix}ORD`);
           pill(`${prefix}TXT`, isIt ? '' : (d?.text ?? ''));
+          // `Custom *` (batch 17, row 9): the fallback for a type PlayBlocks does not define, drawn
+          // in amber; choosing it asks for the type's name. Beside a chosen type, a second dropdown
+          // lists the types that build on it (batch 15).
+          const known = new Set(
+            (schema().categories || []).map((c) => c.replace(/\b\w/g, (x) => x.toUpperCase())),
+          );
+          const markCustom = () => {
+            const f = block.getField(catName);
+            const v = f?.getValue();
+            const custom = known.size > 0 && !!v && v !== '(any)' && v !== 'it' && !known.has(v);
+            f?.getSvgRoot?.()?.classList.toggle('pb-custom-type', custom);
+            f?.setTooltip?.(
+              custom
+                ? `${v}: not a type PlayBlocks defines. Read through the Custom * fallback (amber) until a definition exists.`
+                : '',
+            );
+            const vf = block.getField(`${p}_${prefix}VAR`);
+            if (vf) vf.setVisible(variantsOf(v).length > 0);
+            if (block.rendered) block.render();
+          };
           row.appendField(
-            new B.FieldDropdown(() => {
-              const pl = pluralQty(block.getFieldValue(`${p}_${prefix}ORD`) ?? 'none');
-              return cats.map((c) => [pl && c !== '(any)' && c !== 'it' ? pluralWord(c) : c, c]);
-            }),
+            new B.FieldDropdown(
+              () => {
+                const pl = pluralQty(block.getFieldValue(`${p}_${prefix}ORD`) ?? 'none');
+                return [
+                  ...cats.map((c) => [pl && c !== '(any)' && c !== 'it' ? pluralWord(c) : c, c]),
+                  ['Custom *…', CUSTOM],
+                ];
+              },
+              (v) => {
+                if (v !== CUSTOM) {
+                  setTimeout(markCustom);
+                  return v;
+                }
+                const name = window.prompt?.('A custom type (Custom *): its name, capitalised', '')?.trim();
+                if (!name) return null;
+                const typed = name.replace(/^\w/, (x) => x.toUpperCase());
+                if (!cats.includes(typed)) cats.push(typed);
+                setTimeout(() => {
+                  // The options are cached: read them again so the new name is one of them.
+                  block.getField(catName)?.getOptions(false);
+                  block.setFieldValue(typed, catName);
+                  markCustom();
+                });
+                return null;
+              },
+            ),
             catName,
           );
           this.setFieldValue(isIt ? 'it' : (singularOf(d?.category) ?? '(any)'), catName);
-          setTimeout(() => markPlural(q0));
+          row.appendField(
+            new B.FieldDropdown(
+              () => [['⋯', ''], ...variantsOf(block.getFieldValue(catName)).map((v) => [`variant: ${v}`, v])],
+              (v) => {
+                if (!v || block.building_) return v;
+                setTimeout(() => {
+                  if (!cats.includes(v)) cats.push(v);
+                  block.getField(catName)?.getOptions(false);
+                  block.setFieldValue(v, catName);
+                  block.setFieldValue('', `${p}_${prefix}VAR`);
+                  markCustom();
+                });
+                return v;
+              },
+            ),
+            `${p}_${prefix}VAR`,
+          );
+          this.getField(`${p}_${prefix}VAR`).setTooltip?.('The types that build on this one (its variants)');
+          setTimeout(() => {
+            markPlural(q0);
+            markCustom();
+          });
         };
         const drop = (name, opts, value) => {
           const all = opts.some((o) => o[1] === value) ? opts : [...opts, [String(value), String(value)]];

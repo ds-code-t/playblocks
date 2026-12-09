@@ -4,8 +4,9 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { locate, revealNode, type Session, type SessionManager, sessionsOf } from '../agent/index.ts';
-import { yaml } from '../data/index.ts';
+import { resetCatalog, yaml } from '../data/index.ts';
 import { runInNewContext } from 'node:vm';
+import YAML from 'yaml';
 import { defineOp, type OpContext, type OpDef, type OpTags, PbError } from '../registry/index.ts';
 import { CATALOG, type Collab, describeAction, type Placement, type PlacementKind } from './collab.ts';
 import { blockLabel, emitSpec, importedFlows, parseSpec, type SpecModel } from './spec.ts';
@@ -33,7 +34,8 @@ import {
 } from '../steps/index.ts';
 import { setWorkbenchLaunch, type WorkbenchLaunch, workbenchLaunch } from '../config/index.ts';
 import { checkTemplate, templateForms } from '../template/index.ts';
-import { normaliseSentence, singularOf } from '../lexicon/index.ts';
+import { normaliseSentence, pluralOf, singularOf } from '../lexicon/index.ts';
+import { categoryNames, typeDefinition } from '../describe/index.ts';
 import { RESULTS_DIR, type RunRecord } from '../records/index.ts';
 
 type Blocks = SpecModel['blocks'];
@@ -150,7 +152,13 @@ function writeEditedSteps(model: SpecModel): void {
       if (/:\s*$/.test(b.sentence) && !/:\s*$/.test(sentence)) sentence = `${sentence}:`;
       const slots = stepSlots(b.sentence);
       if (slots.length) sentence = keepSlotQuotes(sentence, slots);
-      parseSentence(sentence);
+      try {
+        parseSentence(sentence);
+      } catch (e) {
+        // A type chosen through Custom * (batch 17, row 9) is saved as written: it reads through
+        // the unknown-type fallback where a profile turns it on, and is flagged until defined.
+        if (!/unknown element category/.test((e as Error).message)) throw e;
+      }
       b.sentence = sentence;
     }
     delete b.phrase;
@@ -2212,7 +2220,123 @@ export const codeSave = defineOp({
   },
 });
 
+/**
+ * The element types as a family (batch 15, G161): each type with the types it builds on (its
+ * references to other types) and the types that build on it, for the Workbench's second dropdown
+ * beside a chosen type, and whether a plural form is a guess (batch 20: shown greyed and unsure).
+ */
+export const typesFamily = defineOp({
+  name: 'types.family',
+  summary:
+    'Every element type with the types it builds on and the types that build on it (its variants), and whether its plural is a guess',
+  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  async run(_i, ctx) {
+    await loadSelectorFiles(ctx.cwd);
+    const defs = categoryNames()
+      .map((n) => typeDefinition(n))
+      .filter((d): d is Record<string, unknown> => !!d);
+    const own = (d: Record<string, unknown>) => String(d.name);
+    const { confirmed, written } = projectTypes(ctx.cwd);
+    const builds = new Map<string, string[]>();
+    for (const d of defs) {
+      const vs = (d.variants as { usual?: string }[] | undefined) ?? [];
+      builds.set(
+        own(d),
+        vs.flatMap((v) => (v.usual ? [String(v.usual).toLowerCase()] : [])),
+      );
+    }
+    return defs.map((d) => {
+      const name = own(d);
+      const plural = String((d.plurals as string[] | undefined)?.[0] ?? '');
+      const dict = pluralOf(name);
+      return {
+        name,
+        source: d.source,
+        // The name as the project's file writes it (edits go to the same entry).
+        written: written.get(name) ?? name,
+        ...(confirmed.has(name) ? { formsConfirmed: true } : {}),
+        buildsOn: builds.get(name) ?? [],
+        variants: [...builds].filter(([, on]) => on.includes(name)).map(([n]) => n),
+        plural,
+        // A plural the dictionary does not know and nobody wrote down is a guess (batch 20).
+        ...(d.source !== 'built-in' &&
+        dict.unsure &&
+        dict.word.toLowerCase() === plural.toLowerCase() &&
+        !confirmed.has(name)
+          ? { pluralUnsure: true }
+          : {}),
+      };
+    });
+  },
+});
+
+/** The types whose word forms a person confirmed (batch 20), from the project's selectors file. */
+function projectTypes(cwd: string): { confirmed: Set<string>; written: Map<string, string> } {
+  const file = join(cwd, 'categories.selectors.yaml');
+  const confirmed = new Set<string>();
+  const written = new Map<string, string>();
+  if (!existsSync(file)) return { confirmed, written };
+  try {
+    const doc = YAML.parse(readFileSync(file, 'utf8')) as { categories?: Record<string, unknown> };
+    for (const [k, v] of Object.entries(doc?.categories ?? {})) {
+      const n = k.trim().toLowerCase().replace(/\s+/g, ' ');
+      written.set(n, k);
+      if (v && typeof v === 'object' && (v as { formsConfirmed?: boolean }).formsConfirmed) confirmed.add(n);
+    }
+  } catch {}
+  return { confirmed, written };
+}
+
+/**
+ * Confirm a type's guessed plural (batch 20: a guess is marked unsure until confirmed): the plural
+ * is written into the type's definition with `formsConfirmed: true`; a built-in type gets the
+ * project's own copy, as any edit does.
+ */
+export const typesConfirm = defineOp({
+  name: 'types.confirm',
+  summary: "Confirm (or correct) an element type's plural, a guess until then; stored in its definition",
+  tags: { input: ['human', 'control'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'write' },
+  params: {
+    name: { type: 'string', required: true, pos: 0 },
+    plural: { type: 'string', required: true, pos: 1 },
+  },
+  async run(i: { name: string; plural: string }, ctx) {
+    await loadSelectorFiles(ctx.cwd);
+    const d = typeDefinition(i.name);
+    if (!d) throw new PbError('E_NOT_FOUND', `no element type "${i.name}"`, { candidates: categoryNames() });
+    const file = join(ctx.cwd, 'categories.selectors.yaml');
+    const doc = existsSync(file) ? YAML.parseDocument(readFileSync(file, 'utf8')) : new YAML.Document({});
+    if (!doc.has('categories')) doc.set('categories', doc.createNode({}));
+    const cats = doc.get('categories') as YAML.YAMLMap;
+    const keyOf = [...cats.items].find(
+      (it) => String((it.key as YAML.Scalar).value ?? it.key).toLowerCase() === String(d.name),
+    )?.key;
+    const cur = keyOf ? cats.get(keyOf) : undefined;
+    const name = keyOf ? String((keyOf as YAML.Scalar).value ?? keyOf) : String(d.name);
+    if (cur && YAML.isMap(cur)) {
+      cur.set('plural', i.plural);
+      cur.set('formsConfirmed', true);
+    } else {
+      // A plain query (or a built-in) becomes a map with its query kept.
+      cats.set(
+        name,
+        doc.createNode({
+          query: typeof cur === 'string' ? cur : d.query,
+          plural: i.plural,
+          formsConfirmed: true,
+        }),
+      );
+    }
+    writeFileSync(file, doc.toString({ lineWidth: 0 }));
+    resetCatalog();
+    await loadSelectorFiles(ctx.cwd);
+    return { name, plural: i.plural, confirmed: true };
+  },
+});
+
 export const ops: OpDef[] = [
+  typesFamily,
+  typesConfirm,
   runsAttachment,
   blocksList,
   blocksWrite,

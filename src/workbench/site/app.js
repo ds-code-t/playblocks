@@ -2839,7 +2839,7 @@
         .map(
           (c) =>
             html`<li data-category=${c.name} title=${`${c.query ?? '(any element, by text)'} · looks ${c.where === 'anywhere' ? 'anywhere on the page' : 'here only'}`}>
-            <button type="button" class="link" @click=${() => editCategory(c)}>${c.name}</button>${
+            <button type="button" class="link" @click=${() => openType(c.name)}>${c.name}</button>${
               c.source === 'project' ? html` <span class="muted">(project)</span>` : ''
             }${c.where === 'anywhere' ? html` <span class="muted" title="looks anywhere on the page">⌖</span>` : ''}${
               c.source === 'project' && c.builtIn
@@ -2858,6 +2858,146 @@
       $('#category-list'),
     );
   }
+  // ---- a type's definition block (batch 15, G161; lexicon rows 1, 2 and 9) ----
+  // What a type inherits is shown in place, greyed: the actual definition it builds on, a live
+  // reference that can be left, copied to edit, or made conditional. "Create a variant" makes a
+  // type that builds on this one: a greyed full copy, alias-like until something is changed. A
+  // plural nobody wrote down and the dictionary does not know is greyed and marked unsure.
+  const capName = (n) => String(n).replace(/\b\w/g, (x) => x.toUpperCase());
+  async function openType(name) {
+    let d;
+    try {
+      [d] = await call('categories.show', { name });
+    } catch (e) {
+      status(e.message, true);
+      return;
+    }
+    const fam = window.pbTypeFamily?.[d.name] ?? {};
+    const bases = [];
+    for (const v of d.variants ?? [])
+      if (v.usual) {
+        try {
+          const [b] = await call('categories.show', { name: v.usual });
+          bases.push({ v, b });
+        } catch {
+          bases.push({ v, b: undefined });
+        }
+      }
+    const own = (d.variants ?? []).filter((v) => !v.usual);
+    const setVariants = async (variants, said) => {
+      try {
+        const name = fam.written ?? d.name;
+        await call('categories.set', { name, variants, plural: d.plurals?.[0] });
+        // A rewritten definition keeps a plural that was confirmed (batch 20).
+        if (fam.formsConfirmed) await call('types.confirm', { name, plural: d.plurals?.[0] });
+        status(said);
+        await loadFamily();
+        listCategories();
+        openType(d.name);
+      } catch (e) {
+        status(e.message, true);
+      }
+    };
+    const replaceVariant = (old, next) =>
+      setVariants(
+        (d.variants ?? []).map((x) => (x === old ? next : x)),
+        `${capName(d.name)}: ${next.query ? `copied ${capName(old.usual)} to edit` : 'reference changed'}`,
+      );
+    const unsure = fam.pluralUnsure && d.source !== 'built-in' && !d.formsConfirmed;
+    draw(
+      html`<h3>${capName(d.name)} <span class="muted">(${d.source}${d.copied ? `, copied from ${d.copied.from} ${d.copied.version}` : ''})</span></h3>
+        <p class="type-forms">Names: ${d.names.map(capName).join(', ')} · plural:
+          <span class=${unsure ? 'unsure' : ''} title=${unsure ? 'A guess (not in the dictionary): confirm it or correct it' : ''}>${(d.plurals ?? []).map(capName).join(', ')}${unsure ? ' (unsure)' : ''}</span>
+          ${
+            unsure
+              ? html`<button type="button" @click=${async () => {
+                  const fix = window.prompt(
+                    'The plural of ' + capName(d.name),
+                    capName(d.plurals?.[0] ?? ''),
+                  );
+                  if (!fix) return;
+                  try {
+                    await call('types.confirm', { name: fam.written ?? d.name, plural: fix.toLowerCase() });
+                    await loadFamily();
+                    openType(d.name);
+                  } catch (e) {
+                    status(e.message, true);
+                  }
+                }}>Confirm…</button>`
+              : ''
+          }</p>
+        ${bases.map(
+          ({ v, b }) =>
+            html`<section class="inherited" data-base=${v.usual}>
+              <h4>Builds on ${capName(v.usual)} <span class="muted">(a live reference${v.version ? `, made against ${v.version}` : ''}${v.when ? `, only when ${v.when}` : ''})</span></h4>
+              ${
+                b
+                  ? html`<dl class="greyed">
+                      <dt>found by</dt><dd><code>${b.query}</code></dd>
+                      <dt>routes</dt><dd>${(b.routes ?? []).join(', ')}</dd>
+                      <dt>settings</dt><dd>${Object.entries(b.settings ?? {})
+                        .map(([k, x]) => `${k}: ${JSON.stringify(x)}`)
+                        .join(' · ')}</dd>
+                    </dl>`
+                  : html`<p class="muted">${v.usual} is not defined here.</p>`
+              }
+              <p>
+                <button type="button" title="Keep following the reference (upgrades come with PlayBlocks)" @click=${() => status(`${capName(d.name)} keeps following ${capName(v.usual)}`)}>Leave as it is</button>
+                <button type="button" title="Make this type's own copy of the query, to edit (the reference goes)" @click=${() => b && replaceVariant(v, { query: b.query, name: `copy of ${v.usual}` })}>Copy to edit</button>
+                <button type="button" title="Use the reference only when a query matches (a conditional)" @click=${() => {
+                  const when = window.prompt(
+                    `Use ${capName(v.usual)} only when this query matches`,
+                    v.when ?? '',
+                  );
+                  if (when === null) return;
+                  const next = { ...v };
+                  if (when.trim()) next.when = when.trim();
+                  else delete next.when;
+                  replaceVariant(v, next);
+                }}>Make conditional…</button>
+              </p>
+            </section>`,
+        )}
+        ${
+          own.length || !bases.length
+            ? html`<section class="own"><h4>Its own</h4><dl>
+                <dt>found by</dt><dd><code>${own.length ? own.map((v) => v.query).join(' | ') : d.query}</code></dd>
+                <dt>routes</dt><dd>${(d.routes ?? []).join(', ')}</dd></dl>
+                <button type="button" @click=${() => {
+                  $('#type-dialog').close();
+                  editCategory({ name: fam.written ?? d.name, query: d.query, where: d.settings?.where });
+                }}>Edit query…</button></section>`
+            : ''
+        }
+        <section class="family"><h4>Variants</h4>
+          ${
+            fam.variants?.length
+              ? html`<p>${fam.variants.map((n) => html`<button type="button" class="link" @click=${() => openType(n)}>${capName(n)}</button> `)}</p>`
+              : html`<p class="muted">No type builds on ${capName(d.name)} yet.</p>`
+          }
+          <button type="button" id="type-variant" @click=${async () => {
+            const n = window.prompt(
+              `A variant of ${capName(d.name)}: its name (a dash is the habit, e.g. Searchable-${capName(d.name)})`,
+              `${capName(d.name).replace(/\s+/g, '-')}-Variant`,
+            );
+            if (!n?.trim()) return;
+            try {
+              await call('categories.set', { name: n.trim(), usual: d.name });
+              status(`${n.trim()} builds on ${capName(d.name)}: everything is inherited until you change it`);
+              await loadFamily();
+              listCategories();
+              openType(n.trim());
+            } catch (e) {
+              status(e.message, true);
+            }
+          }}>Create a variant…</button>
+        </section>`,
+      $('#type-body'),
+    );
+    if (!$('#type-dialog').open) $('#type-dialog').showModal();
+  }
+  window.pbOpenType = openType;
+
   /** Edit a category's query as blocks, then where it looks; saved into the project. */
   function editCategory(c) {
     editQuery(
@@ -4694,8 +4834,16 @@
   });
   chat.renderQuestions();
 
+  // The element types as a family (batch 15): the variants dropdown beside a chosen type.
+  const loadFamily = () =>
+    call('types.family')
+      .then((list) => {
+        window.pbTypeFamily = Object.fromEntries(list.map((t) => [t.name, t]));
+      })
+      .catch(() => {});
   call('phrases.schema')
-    .then(([sc]) => {
+    .then(async ([sc]) => {
+      await loadFamily();
       // One help map for the blocks' info icons: each action's help, from the grammar.
       sc.help = Object.fromEntries((sc.verbs || []).map((v) => [v.verb, v.help || '']));
       window.pbSchema = sc;
