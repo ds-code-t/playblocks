@@ -67,6 +67,8 @@ With conditions now a comma chain of clauses (`if A is visible, B is checked or 
 
 *Recommendation:* keep batch 29: lists inside a phrase are space-separated, with single quotes around an item that holds a space. Commas are only between clauses and phrases. Punctuation alone then tells the two apart, which matters most in conditions. The blocks make no difference either way.
 
+**[held, Dan 16:23] Spaces and single quotes stay (batch 29 confirmed).** Inside a phrase, list items are separated by spaces, with `and` / `or` before the last; a comma always starts a new clause or phrase, never the next item. So `if A, B contains "x", C equals "y" "z" or "w":` is three conditions, the last with a list of three values. An item with a space in it is wrapped in single quotes, and that can be a whole phrase used as an item (for example a phrase pill in a list).
+
 ## 5. Other things found in this pass
 
 - **`as` names on the control line:** `for every Row as "order":` works. *Recommendation:* the same `as` on `if` and the context word (`in the "Orders" Table as "t":`), so any level can be named for a later reach-back.
