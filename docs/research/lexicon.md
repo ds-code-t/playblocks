@@ -277,7 +277,9 @@ An unresolved template is false, not an error (with batch 14's warning and flag)
 - **[P9] Control words.** `if <claim>:`, `else if <claim>:`, `else:` and `try:` as locked on 2026-12-03 and 2026-12-05 (one condition block), with the claim slot of batch 24; `else` and `try` stay as built until Dan takes them up again.
 - **[P10] A value on its own is never a condition** (the 12:29 proposal): `if {{x}}` is written `if {{x}} is true` or `if {{x}} exists`.
 
-## 8. The block model (held, Dan, 2026-12-09 09:38 to 09:51; the plan is `docs/research/sandbox-v9-plan.md`)
+## 8. The block model (held 09:38 to 10:29, **locked 10:30 as batch 29**; the plan is `docs/research/sandbox-v9-plan.md`)
+
+- **Locked 10:30:** queries and checks use `some`, `all`, `no` (ordinary query words, anywhere); actions use `every` and `any` (`click any Checkbox`: each that exists, none does nothing; `click Checkbox`: one); loops are a `for every` / `for any` block; `exists` is not a claim and is dropped; `or` lists only in checks and conditions; text lists are space-separated with single quotes around an item holding a space. Replaces batch 25's quantifier words.
 
 - **Held:** Fable's block model on this vocabulary (one check block with a dropdown, `if` the same plus a body; one repeat block; the `every`/`any`/`no` block holding the description with a comma list of judged parts on its right; `for` printed, never built; the claim popping out onto the block's right, `exists` when empty; one context block; one action block per slot layout); the rules "a word with no meaning of its own in a position is printed, never built", "inside narrows, after is judged", "each part of a comma list applies to the whole set".
 - **Held:** `where`, `run scenario` and `run flow` are steps of their own, outside the sentence grammar (`where` stays as locked in batch 17).

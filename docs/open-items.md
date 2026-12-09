@@ -82,6 +82,8 @@ Checked against earlier locks and the Casita retests (2026-12-07 16:20):
 
 ## Closed
 
+- **The strict block grammar, locked 2026-12-09 10:30** (`docs/design.md`, "batch 29"; gap G178): built first in the sandbox (v9) with Claude's recommendations for the open gaps marked [R] (`docs/research/sandbox-v9-plan.md`, section 7), to go through with Dan; the application after.
+
 - **Build started 2026-12-09 03:05 (Dan 02:58: build everything locked, make the calls, record them):** lifts the 2026-12-08 15:30 hold. Calls: `docs/review/judgment-calls-2026-12-09.md`; reports `docs/review/build-2026-12-09-*.md`.
 
 - **Provisional fill-ins, not agreed (2026-12-09 00:15):** Dan asked for the grammar in its current state with the remaining gaps filled in temporarily, to talk through tomorrow; they are `docs/research/lexicon.md` section 7, P1 to P10, and the sandbox draws them in amber.

@@ -242,3 +242,7 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 - G177 (built 2026-12-09; `docs/review/build-2026-12-09-*.md`: grammar, round2-engine): row 31 of the lexicon's table: the two-quantified-slot save error; no-op actions with the hint and the report label; `for every|any|no` in sentences replacing `repeat for every|any`; `times` value type; `or` limits on `repeat until`; `wait until <claim>`; Loading's own `wait for`.
 
+## From the lexicon talk, the strict block grammar (locked, Dan, 2026-12-09 10:30; design.md, "batch 29")
+
+- G178 (to build: the sandbox first, `sandbox/grammar/` v9; the application after Dan reviews the recommendations): the typed block model, `some`/`all`/`no` for queries and checks, `every`/`any` for actions, the `for` block, the claim rule without `exists`, member-by-member comma lists, lists with single-quoted items, `of`/`with` as inverses, plus menus and legal-only connections.
+
