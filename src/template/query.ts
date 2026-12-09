@@ -178,6 +178,8 @@ export function runQuery(src: string, input: Record<string, unknown>): unknown {
     const v = Object.keys(vars).length ? e.evaluate(input, vars) : e.evaluate(input);
     return normalize(v);
   } catch (err) {
+    // An async definition reached (resolveAsync settles it and reads again): passed on as it is.
+    if (err instanceof PbError && 'definition' in err) throw err;
     const x = err as { message?: string };
     throw new PbError('E_TEMPLATE', `{{${src}}}: ${x.message ?? String(err)}`);
   }

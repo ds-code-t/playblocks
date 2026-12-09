@@ -4,7 +4,20 @@
 // next time that block starts: within a loop, one GUID for every pass of that loop and a new one
 // when the loop runs again. An optional maximum age works it out again once it is older. Separate
 // from the save options, which say where a value lives; "remember within" says when it resets.
-import { currentScope, getTestScope, type Scope, type ScopeKind } from '../data/index.ts';
+//
+// Replaced (batch 17, G166, locked 2026-12-08 15:30) by caching in each definition: `defineValue`
+// or a `where` block with `cache.oncePerPass`, `oncePerStep`, `oncePerTest`, `forTime` (data module).
+// The `remember` option on pb() still works for steps already written (judgment call, build of
+// 2026-12-09) and says once per process that it is replaced. Loops are marked in the data module, so
+// both see the same loops.
+import {
+  currentScope,
+  getTestScope,
+  markLoop as markDataLoop,
+  nearestLoop,
+  type Scope,
+  type ScopeKind,
+} from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 
 export interface RememberOptions {
@@ -21,11 +34,20 @@ interface Kept {
 }
 
 const kept = new WeakMap<Scope, Map<string, Kept>>();
-/** Scopes of loops (repeat blocks), so "within the loop" finds the nearest one. */
-const loops = new WeakSet<Scope>();
 
+/** Mark a loop's scope (repeat blocks), so "within the loop" and per-pass caching find it. */
 export function markLoop(scope: Scope): void {
-  loops.add(scope);
+  markDataLoop(scope);
+}
+
+let warned = false;
+function replacedNote(): void {
+  if (warned) return;
+  warned = true;
+  process.emitWarning(
+    'remember is replaced by caching in definitions (cache.oncePerPass, oncePerStep, oncePerTest, forTime with defineValue or a where block); it still works',
+    { code: 'PLAYBLOCKS_REMEMBER_REPLACED' },
+  );
 }
 
 const age = (v: number | string | undefined): number | undefined => {
@@ -41,13 +63,15 @@ const age = (v: number | string | undefined): number | undefined => {
 
 /** The block a remembered value belongs to, from where the step runs. */
 export function rememberScope(o: RememberOptions, from: Scope = currentScope()): Scope {
+  replacedNote();
   if (o.within === 'test') {
     const t = getTestScope();
     if (!t) throw new PbError('E_STATE', 'remember within the test needs a test');
     return t;
   }
   if (o.within === 'parent') return from;
-  for (let s: Scope | undefined = from; s; s = s.parent) if (loops.has(s)) return s;
+  const loop = nearestLoop(from);
+  if (loop) return loop.scope;
   throw new PbError('E_INPUT', 'remember within the loop: this step is in no loop', {
     possibleCause:
       "this may be because the step is in no loop, so within: 'loop' has nothing to remember within ('parent' or 'test' do)",

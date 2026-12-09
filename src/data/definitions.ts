@@ -1,0 +1,428 @@
+// Caching lives in the definition (batch 17, G166; lexicon "Resolution and caching", clash 3, Dan,
+// 2026-12-08 15:05 to 15:20, locked 15:30; replaces the Remember toggle of 2026-12-04).
+//
+// A value that is worked out (a timestamp, a GUID, a call) is a definition: a function whose own
+// logic decides, each time its name is used, whether to hand back its last value or make a new one.
+// It sees its last value and when it was made, and the step, loop and test it is running in (keys,
+// the pass number). PlayBlocks ships ready-made ones (`cache.oncePerPass`, `oncePerStep`,
+// `oncePerTest`, `forTime`, `once`) and generators with options (`generate.guid`, ...); a project
+// writes its own. Saving the value again under another key freezes it. No special syntax.
+//
+// `where` blocks (lexicon, 15:10 to 15:18): definitions sitting in place under a step. They never run
+// on their own; their names belong to that step and its nested steps, gone when the step finishes;
+// they are referenced the normal way ({{A}}) and, like every definition, worked out only when used.
+// A profile is a collection of the same definition blocks (`defineValue` here, project-wide).
+import { randomBytes, randomInt } from 'node:crypto';
+import { PbError } from '../registry/index.ts';
+import { currentScope, getTestScope } from './context.ts';
+import type { Scope } from './scope.ts';
+
+/** Where a definition is being used: identities, not names, so two passes never look alike. */
+export interface DefinitionKeys {
+  /** The scope the name is read from (the step using it). */
+  step: number;
+  /** The nearest loop's scope, if any. */
+  loop?: number;
+  /** That loop's pass number (from 1). */
+  pass?: number;
+  /** The test, if any. */
+  test?: number;
+}
+
+export interface DefinitionContext {
+  /** The definition's name. */
+  name: string;
+  /** Its last value (undefined before the first). */
+  last: unknown;
+  /** When the last value was made (ms since the epoch). */
+  lastAt?: number;
+  /** Where the last value was made. */
+  lastKeys?: DefinitionKeys;
+  /** How many values it has made so far. */
+  made: number;
+  /** Where it is being used now. */
+  keys: DefinitionKeys;
+  /** Now (ms since the epoch). */
+  now: number;
+  /** Hand back the last value (the trace says "cached"). */
+  keep(): unknown;
+}
+
+export type DefinitionFn = (ctx: DefinitionContext) => unknown;
+
+/** A definition: its function and what it remembers between uses. */
+export interface Definition {
+  name: string;
+  fn: DefinitionFn;
+  /** Async definitions (a subflow) are worked out by settleDefinitions before a template reads them. */
+  async?: boolean;
+  last?: unknown;
+  lastAt?: number;
+  lastKeys?: DefinitionKeys;
+  made: number;
+  /** A promise made by a read that could not wait for it (settleDefinition awaits it). */
+  pending?: Promise<unknown>;
+  /** Values waiting for the next reads (a settled async value, or a replay after a retry). */
+  settled?: unknown[];
+}
+
+const ids = new WeakMap<Scope, number>();
+let idSeq = 0;
+const idOf = (s: Scope): number => {
+  let n = ids.get(s);
+  if (n === undefined) ids.set(s, (n = ++idSeq));
+  return n;
+};
+
+/** Loops and their pass numbers (repeat and `for` mark their scope). */
+const loops = new WeakMap<Scope, { pass: number }>();
+
+/** Mark a scope as a loop (its passes share it). */
+export function markLoop(scope: Scope): void {
+  if (!loops.has(scope)) loops.set(scope, { pass: 0 });
+}
+/** Set the pass a loop is on (from 1). */
+export function setLoopPass(scope: Scope, pass: number): void {
+  const l = loops.get(scope);
+  if (l) l.pass = pass;
+  else loops.set(scope, { pass });
+}
+/** The nearest loop around a scope, with its pass. */
+export function nearestLoop(from: Scope = currentScope()): { scope: Scope; pass: number } | undefined {
+  for (let s: Scope | undefined = from; s; s = s.parent) {
+    const l = loops.get(s);
+    if (l) return { scope: s, pass: l.pass };
+  }
+  return undefined;
+}
+
+/** The keys of where a name is being used now. */
+export function definitionKeys(from: Scope = currentScope()): DefinitionKeys {
+  const loop = nearestLoop(from);
+  let test: Scope | undefined;
+  for (let s: Scope | undefined = from; s; s = s.parent) if (s.kind === 'test') test = s;
+  test ??= getTestScope();
+  return {
+    step: idOf(from),
+    ...(loop ? { loop: idOf(loop.scope), pass: loop.pass } : {}),
+    ...(test ? { test: idOf(test) } : {}),
+  };
+}
+
+const KEEP = Symbol('keep');
+
+/** What one use of a definition gave, and whether it was the last value (cached) or a new one. */
+export interface DefinitionUse {
+  value: unknown;
+  cached: boolean;
+}
+
+const useListeners: ((e: { name: string; cached: boolean }) => void)[] = [];
+/** Be told about each use of a definition (the trace says cached or fresh). */
+export function onDefinitionUse(fn: (e: { name: string; cached: boolean }) => void): void {
+  useListeners.push(fn);
+}
+
+/** Use a definition now: run its function, which decides to keep its last value or make a new one. */
+export function useDefinition(def: Definition, from: Scope = currentScope()): DefinitionUse {
+  let value: unknown;
+  let cached = false;
+  if (def.settled?.length) {
+    value = def.settled.shift();
+  } else {
+    // A known async definition is never started by a synchronous read.
+    if (def.async) throw new AsyncDefinitionNeeded(def);
+    const keys = definitionKeys(from);
+    const ctx: DefinitionContext = {
+      name: def.name,
+      last: def.last,
+      lastAt: def.lastAt,
+      lastKeys: def.lastKeys,
+      made: def.made,
+      keys,
+      now: Date.now(),
+      keep: () => KEEP,
+    };
+    const out = def.fn(ctx);
+    if (out instanceof Promise) {
+      out.catch(() => {});
+      def.pending = out;
+      def.async = true;
+      throw new AsyncDefinitionNeeded(def);
+    }
+    if (out === KEEP) {
+      value = def.last;
+      cached = true;
+    } else {
+      value = out;
+      def.last = out;
+      def.lastAt = ctx.now;
+      def.lastKeys = keys;
+      def.made++;
+    }
+  }
+  attempt?.push({ def, value });
+  for (const fn of useListeners) fn({ name: def.name, cached });
+  return { value, cached };
+}
+
+/** Thrown when a template reads an async definition (a subflow) that is not settled yet. */
+export class AsyncDefinitionNeeded extends PbError {
+  readonly definition: Definition;
+  constructor(def: Definition) {
+    super('E_TEMPLATE', `{{${def.name}}} is worked out by an async definition`, {
+      possibleCause:
+        'this may be because an async definition (a subflow) is read synchronously; it is read with resolveAsync, or by a step, which settles it first',
+    });
+    this.definition = def;
+  }
+}
+
+/** Uses of definitions during one attempt at a template (resolveAsync replays them on a retry). */
+let attempt: { def: Definition; value: unknown }[] | undefined;
+
+/** Start noting definition uses (resolveAsync). */
+export function beginDefinitionAttempt(): { def: Definition; value: unknown }[] {
+  attempt = [];
+  return attempt;
+}
+/** Stop noting; with `replay`, every value made in the attempt is handed back again on the next reads. */
+export function endDefinitionAttempt(log: { def: Definition; value: unknown }[], replay: boolean): void {
+  attempt = undefined;
+  if (replay) for (const u of log) (u.def.settled ??= []).push(u.value);
+}
+
+/**
+ * Work out an async definition now (a step does it before it resolves its templates), so the next
+ * read hands the value back synchronously. The function decides as always.
+ */
+export async function settleDefinition(def: Definition, from: Scope = currentScope()): Promise<void> {
+  const keys = definitionKeys(from);
+  const ctx: DefinitionContext = {
+    name: def.name,
+    last: def.last,
+    lastAt: def.lastAt,
+    lastKeys: def.lastKeys,
+    made: def.made,
+    keys,
+    now: Date.now(),
+    keep: () => KEEP,
+  };
+  const p = def.pending;
+  def.pending = undefined;
+  const out = await (p ?? def.fn(ctx));
+  if (out === KEEP) {
+    (def.settled ??= []).push(def.last);
+    return;
+  }
+  def.last = out;
+  def.lastAt = ctx.now;
+  def.lastKeys = keys;
+  def.made++;
+  (def.settled ??= []).push(out);
+}
+
+const scopeDefs = new WeakMap<Scope, Map<string, Definition>>();
+const globalDefs = new Map<string, Definition>();
+
+function makeDef(name: string, v: unknown, async?: boolean): Definition {
+  const n = name.trim();
+  if (!n || /[.[\]]/.test(n)) throw new PbError('E_INPUT', `bad definition name "${name}": use a plain name`);
+  const fn: DefinitionFn = typeof v === 'function' ? (v as DefinitionFn) : () => v;
+  return {
+    name: n,
+    fn,
+    made: 0,
+    ...(async || (typeof v === 'function' && v.constructor.name === 'AsyncFunction') ? { async: true } : {}),
+  };
+}
+
+/**
+ * A `where` block: definitions in place under a step (the current one by default). A plain value
+ * (template text too) is a definition that returns itself; a function decides each time.
+ */
+export function where(defs: Record<string, unknown>, scope: Scope = currentScope()): void {
+  const m = scopeDefs.get(scope) ?? new Map<string, Definition>();
+  for (const [k, v] of Object.entries(defs)) {
+    const d = makeDef(k, v);
+    m.set(d.name, d);
+  }
+  scopeDefs.set(scope, m);
+}
+
+/** A definition for the whole project (a profile's definition block): `defineValue('orderId', cache.oncePerTest(generate.guid()))`. */
+export function defineValue(name: string, fn: DefinitionFn | unknown, opts: { async?: boolean } = {}): void {
+  const d = makeDef(name, fn, opts.async);
+  globalDefs.set(d.name, d);
+}
+
+/** Remove a project-wide definition (tests and the Workbench). */
+export function undefineValue(name: string): boolean {
+  return globalDefs.delete(name.trim());
+}
+
+/** The definition a scope itself holds under a name (a where block), if any. */
+export function scopeDefinition(scope: Scope, name: string): Definition | undefined {
+  return scopeDefs.get(scope)?.get(name);
+}
+
+/** The project-wide definition of a name, if any. */
+export function globalDefinition(name: string): Definition | undefined {
+  return globalDefs.get(name);
+}
+
+/** The definition a name reads from here: the nearest where block, else the project's. */
+export function findDefinition(name: string, from: Scope = currentScope()): Definition | undefined {
+  for (let s: Scope | undefined = from; s; s = s.parent) {
+    const d = scopeDefs.get(s)?.get(name);
+    if (d) return d;
+  }
+  return globalDefs.get(name);
+}
+
+/** Every definition name visible from here (where blocks inside out, then the project's). */
+export function definitionNames(from: Scope = currentScope()): string[] {
+  const out = new Set<string>();
+  for (let s: Scope | undefined = from; s; s = s.parent)
+    for (const k of scopeDefs.get(s)?.keys() ?? []) out.add(k);
+  for (const k of globalDefs.keys()) out.add(k);
+  return [...out];
+}
+
+/** Settle every async definition among these names, so a template can read them now. */
+export async function settleDefinitions(names: string[], from: Scope = currentScope()): Promise<void> {
+  for (const n of names) {
+    const d = findDefinition(n, from);
+    if (d?.async && !d.settled?.length) await settleDefinition(d, from);
+  }
+}
+
+// ---------- ready-made caching ----------
+
+const span = (v: number | string): number => {
+  if (typeof v === 'number') return v;
+  const m = /^(\d+(?:\.\d+)?)\s*(ms|s|m|h|d)?$/.exec(v.trim());
+  if (!m)
+    throw new PbError('E_INPUT', `"${v}" is not a time`, {
+      possibleCause:
+        'this may be because the time is written in another form (a number of ms, or a span: 30s, 5m, 1h)',
+    });
+  return Number(m[1]) * { ms: 1, s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 }[(m[2] ?? 'ms') as 'ms'];
+};
+
+export interface CacheOptions {
+  /** Make a new one once the last is older than this (ms, or "30s", "5m", "1h"). */
+  maxAge?: number | string;
+}
+
+type Make = (ctx: DefinitionContext) => unknown;
+
+const fresh = (ctx: DefinitionContext, o: CacheOptions): boolean =>
+  ctx.made === 0 ||
+  (o.maxAge !== undefined && ctx.lastAt !== undefined && ctx.now - ctx.lastAt > span(o.maxAge));
+
+/**
+ * Ready-made caching definitions (the same cases Remember had, now definitions). Each wraps a maker:
+ * `cache.oncePerPass(generate.guid())`.
+ */
+export const cache = {
+  /** Made once, then the same value whenever it is used. */
+  once:
+    (make: Make, o: CacheOptions = {}): DefinitionFn =>
+    (ctx) =>
+      fresh(ctx, o) ? make(ctx) : ctx.keep(),
+  /** One value per pass of the nearest loop (a new one each pass, and when the loop runs again); outside a loop, one per test. */
+  oncePerPass:
+    (make: Make, o: CacheOptions = {}): DefinitionFn =>
+    (ctx) =>
+      fresh(ctx, o) ||
+      ctx.lastKeys?.loop !== ctx.keys.loop ||
+      ctx.lastKeys?.pass !== ctx.keys.pass ||
+      ctx.lastKeys?.test !== ctx.keys.test
+        ? make(ctx)
+        : ctx.keep(),
+  /** One value per step using it (the parent step the name is read in). */
+  oncePerStep:
+    (make: Make, o: CacheOptions = {}): DefinitionFn =>
+    (ctx) =>
+      fresh(ctx, o) || ctx.lastKeys?.step !== ctx.keys.step ? make(ctx) : ctx.keep(),
+  /** One value per test. */
+  oncePerTest:
+    (make: Make, o: CacheOptions = {}): DefinitionFn =>
+    (ctx) =>
+      fresh(ctx, o) || ctx.lastKeys?.test !== ctx.keys.test ? make(ctx) : ctx.keep(),
+  /** The same value for a time, then a new one. */
+  forTime:
+    (time: number | string, make: Make): DefinitionFn =>
+    (ctx) =>
+      fresh(ctx, { maxAge: time }) ? make(ctx) : ctx.keep(),
+  /** A new value every time it is used (what a plain function does; written out for reading). */
+  never:
+    (make: Make): DefinitionFn =>
+    (ctx) =>
+      make(ctx),
+};
+
+// ---------- generators ----------
+
+export interface GuidOptions {
+  /** Digits in it (default true). */
+  digits?: boolean;
+  /** Letters in it (default true; a-f when digits are on too, as a GUID has). */
+  letters?: boolean;
+  /** Dashes in the 8-4-4-4-12 places (default true; needs length 32). */
+  dashes?: boolean;
+  /** Characters without dashes (default 32). */
+  length?: number;
+  /** Capital letters (default false). */
+  upper?: boolean;
+}
+
+function pickFrom(alphabet: string, n: number): string {
+  let s = '';
+  for (let i = 0; i < n; i++) s += alphabet[randomInt(alphabet.length)];
+  return s;
+}
+
+/** Generators with options, each a maker for a definition (or used plainly: generate.guid()({}) ). */
+export const generate = {
+  /** A GUID: `generate.guid()`, `generate.guid({ dashes: false })`, `generate.guid({ letters: false, length: 12 })`. */
+  guid:
+    (o: GuidOptions = {}): Make =>
+    () => {
+      const digits = o.digits !== false;
+      const letters = o.letters !== false;
+      if (!digits && !letters) throw new PbError('E_INPUT', 'a GUID needs digits or letters');
+      const n = o.length ?? 32;
+      let s: string;
+      if (digits && letters && n === 32) {
+        const b = randomBytes(16);
+        b[6] = (b[6] & 0x0f) | 0x40;
+        b[8] = (b[8] & 0x3f) | 0x80;
+        s = b.toString('hex');
+      } else s = pickFrom((digits ? '0123456789' : '') + (letters ? 'abcdef' : ''), n);
+      if (o.dashes !== false && n === 32)
+        s = `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20)}`;
+      return o.upper ? s.toUpperCase() : s;
+    },
+  /** The time now: ISO text by default, or ms since the epoch (`{ as: 'ms' }`). */
+  timestamp:
+    (o: { as?: 'iso' | 'ms' } = {}): Make =>
+    (ctx) =>
+      o.as === 'ms' ? ctx.now : new Date(ctx.now).toISOString(),
+  /** A whole number from min to max (default 0 to 999999). */
+  number:
+    (o: { min?: number; max?: number } = {}): Make =>
+    () =>
+      randomInt(o.min ?? 0, (o.max ?? 999_999) + 1),
+  /** Random text: letters and digits by default. */
+  text:
+    (o: { length?: number; letters?: boolean; digits?: boolean; upper?: boolean } = {}): Make =>
+    () => {
+      const a =
+        (o.letters !== false ? (o.upper ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' : 'abcdefghijklmnopqrstuvwxyz') : '') +
+        (o.digits !== false ? '0123456789' : '');
+      if (!a) throw new PbError('E_INPUT', 'random text needs letters or digits');
+      return pickFrom(a, o.length ?? 8);
+    },
+};

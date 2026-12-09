@@ -11,7 +11,7 @@ import { PbError } from '../registry/index.ts';
 import { resolve, truthy } from '../template/index.ts';
 import { eachScoped, itemsOf, pb } from './run.ts';
 import { currentSettings, type SettingsPatch, setSettings } from './settings.ts';
-import { currentScope, useRow } from '../data/index.ts';
+import { currentScope, setLoopPass, useRow } from '../data/index.ts';
 
 /** A condition: a function (its value read by the false-values rule), a value ({{x}}), or a check phrase. */
 export type RepeatCondition = string | (() => unknown | Promise<unknown>);
@@ -206,6 +206,8 @@ export async function repeat(
       // A watchdog trigger stopped the step this loop is in: stop between passes.
       stopIfTold();
       pass++;
+      // Per-pass caching in definitions sees the pass (batch 17, G166).
+      setLoopPass(currentScope(), pass);
       // Passes share the repeat's own scope, so a value saved in one pass is seen by the next pass
       // and by the condition; nothing leaks out to the caller once the repeat ends.
       data.set(counter, pass);

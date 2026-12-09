@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test as base, type TestInfo } from '@playwright/test';
-import { currentScope, onSave, onSkip, onStepMeta } from '../data/index.ts';
+import { currentScope, onDefinitionUse, onSave, onSkip, onStepMeta } from '../data/index.ts';
 import { PbError } from '../registry/index.ts';
 import { MASK, maskDeep, onFill, onResolve, onSecret, onTemplateNote } from '../template/index.ts';
 
@@ -105,6 +105,10 @@ onFill((e) => {
 // Plain notes from templates: an unmask (where a masked value was revealed), an unresolved operand.
 onTemplateNote((n) => {
   recordEvent({ type: 'note', kind: n.kind, message: n.message });
+});
+// Each use of a definition, and whether it handed back its last value or made a new one (G166).
+onDefinitionUse((e) => {
+  recordEvent({ type: 'definition', name: e.name, cached: e.cached });
 });
 onStepMeta((m) => {
   recordEvent({ type: 'step', ...m });

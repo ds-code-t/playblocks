@@ -57,6 +57,7 @@ export {
   resolveData,
   resolveDeep,
   resolveRaw,
+  resolveAsync,
   type FillEvent,
   onFill,
   setResolveDepthLimit,

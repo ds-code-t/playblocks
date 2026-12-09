@@ -1,0 +1,155 @@
+// Batch 17 (G166): caching in definitions (replacing Remember), generators, where blocks.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { resolve, resolveAsync } from '../template/index.ts';
+import {
+  cache,
+  type DefinitionContext,
+  currentScope,
+  data,
+  defineValue,
+  generate,
+  markLoop,
+  onDefinitionUse,
+  setLoopPass,
+  undefineValue,
+  where,
+  withScope,
+} from './index.ts';
+
+test('a definition runs each time its name is used, and decides to keep or make', async () => {
+  let n = 0;
+  defineValue('pbDefCounter', () => ++n);
+  try {
+    assert.equal(resolve('{{pbDefCounter}}'), 1);
+    assert.equal(resolve('{{pbDefCounter}}'), 2);
+    // It sees its last value and when it was made.
+    defineValue('pbDefSees', (c: DefinitionContext) => ({ last: c.last ?? null, made: c.made }));
+    assert.deepEqual(resolve('{{pbDefSees}}'), { last: null, made: 0 });
+    assert.deepEqual(resolve('{{pbDefSees.made}}'), 1);
+    // Lazy: a branch never reached never runs it.
+    assert.equal(resolve('{{(true ? "x" : pbDefCounter)}}'), 'x');
+    assert.equal(n, 2);
+  } finally {
+    undefineValue('pbDefCounter');
+    undefineValue('pbDefSees');
+  }
+});
+
+test('ready-made caching: once per test, per step, per pass, for a time; the trace says cached or fresh', async () => {
+  const uses: boolean[] = [];
+  onDefinitionUse((e) => {
+    if (e.name === 'pbPerTest') uses.push(e.cached);
+  });
+  defineValue('pbPerTest', cache.oncePerTest(generate.guid()));
+  defineValue('pbPerStep', cache.oncePerStep(generate.guid()));
+  defineValue('pbPerPass', cache.oncePerPass(generate.guid()));
+  try {
+    await withScope('test', 't1', async () => {
+      const a = resolve('{{pbPerTest}}');
+      assert.match(String(a), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+      assert.equal(resolve('{{pbPerTest}}'), a);
+      // In a nested step: still the same test.
+      await withScope('step', 's1', () => assert.equal(resolve('{{pbPerTest}}'), a));
+      // Per step: the same inside one step, new in another.
+      const s1 = await withScope('step', 'a', () => [resolve('{{pbPerStep}}'), resolve('{{pbPerStep}}')]);
+      assert.equal(s1[0], s1[1]);
+      const s2 = await withScope('step', 'b', () => resolve('{{pbPerStep}}'));
+      assert.notEqual(s2, s1[0]);
+      // Per pass of the nearest loop.
+      await withScope('step', 'loop', () => {
+        markLoop(currentScope());
+        setLoopPass(currentScope(), 1);
+        const p1 = resolve('{{pbPerPass}}');
+        assert.equal(resolve('{{pbPerPass}}'), p1);
+        setLoopPass(currentScope(), 2);
+        assert.notEqual(resolve('{{pbPerPass}}'), p1);
+      });
+    });
+    const other = await withScope('test', 't2', () => resolve('{{pbPerTest}}'));
+    assert.ok(other);
+    assert.deepEqual(uses.slice(0, 3), [false, true, true]);
+    assert.equal(uses.at(-1), false, 'a new test makes a new one');
+  } finally {
+    for (const n of ['pbPerTest', 'pbPerStep', 'pbPerPass']) undefineValue(n);
+  }
+  // For a time.
+  let t = 0;
+  defineValue(
+    'pbForTime',
+    cache.forTime(5, () => ++t),
+  );
+  try {
+    assert.equal(resolve('{{pbForTime}}'), 1);
+    assert.equal(resolve('{{pbForTime}}'), 1);
+    await new Promise((r) => setTimeout(r, 15));
+    assert.equal(resolve('{{pbForTime}}'), 2);
+  } finally {
+    undefineValue('pbForTime');
+  }
+});
+
+test('saving the value again under another key freezes it', async () => {
+  let n = 0;
+  defineValue('pbFreeze', () => ++n);
+  try {
+    await withScope('test', 'freeze', () => {
+      data.set('frozen', resolve('{{pbFreeze}}'));
+      resolve('{{pbFreeze}}');
+      assert.equal(resolve('{{frozen}}'), 1);
+    });
+  } finally {
+    undefineValue('pbFreeze');
+  }
+});
+
+test('generators take options', () => {
+  const c = { name: 'x', last: undefined, made: 0, keys: { step: 1 }, now: 0, keep: () => undefined };
+  assert.match(String(generate.guid({ dashes: false })(c)), /^[0-9a-f]{32}$/);
+  assert.match(String(generate.guid({ letters: false, length: 12 })(c)), /^\d{12}$/);
+  assert.match(String(generate.guid({ upper: true })(c)), /^[0-9A-F-]{36}$/);
+  assert.match(String(generate.text({ length: 5, digits: false })(c)), /^[a-z]{5}$/);
+  const num = Number(generate.number({ min: 3, max: 4 })(c));
+  assert.ok(num === 3 || num === 4);
+  assert.equal(generate.timestamp({ as: 'ms' })({ ...c, now: 42 }), 42);
+});
+
+test('where blocks: names for the step and its nested steps only, worked out when used', async () => {
+  let ran = 0;
+  await withScope('test', 'w', async () => {
+    await withScope('step', 'outer', async () => {
+      where({ A: () => ++ran, greeting: 'Hi {{who}}', who: 'Ada' });
+      assert.equal(ran, 0, 'never runs on its own');
+      assert.equal(resolve('{{greeting}}'), 'Hi Ada');
+      await withScope('step', 'inner', () => assert.equal(resolve('{{A}}'), 1));
+      // A value saved under the name in a nested step wins there.
+      await withScope('step', 'inner2', () => {
+        data.set('who', 'Bo');
+        assert.equal(resolve('{{greeting}}'), 'Hi Bo');
+      });
+    });
+    // Gone when the step finishes.
+    assert.equal(resolve('{{greeting}}'), null);
+  });
+});
+
+test('an async definition (a subflow) is worked out when reached, nothing runs twice', async () => {
+  let calls = 0;
+  let sync = 0;
+  await withScope('test', 'async', async () => {
+    where({
+      order: async () => {
+        calls++;
+        return { id: 'O-1' };
+      },
+      stamp: () => ++sync,
+      never: async () => {
+        throw new Error('not reached');
+      },
+    });
+    assert.equal(await resolveAsync('{{stamp}} {{order.id}} {{(false ? never : "ok")}}'), '1 O-1 ok');
+    assert.equal(calls, 1);
+    assert.equal(sync, 1, 'the value made before the retry is handed back, not made again');
+    assert.throws(() => resolve('{{order}}'), /async definition/);
+  });
+});

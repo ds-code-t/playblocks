@@ -23,6 +23,13 @@ import {
   strictRoot,
   treeNames,
   treeValue,
+  AsyncDefinitionNeeded,
+  beginDefinitionAttempt,
+  endDefinitionAttempt,
+  settleDefinition,
+  globalDefinition,
+  scopeDefinition,
+  useDefinition,
   useSaveSeal,
   walk,
 } from '../data/index.ts';
@@ -439,6 +446,13 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = fals
     } else {
       const kinds = layer === 'step' ? ['step'] : layer === 'test' ? ['test'] : ['worker', 'run'];
       for (let s: Scope | undefined = scope; s; s = s.parent) {
+        // A where block's definition (batch 17, G166): worked out now, as its own logic decides.
+        const def = kinds.includes(s.kind) && !s.values.has(head) ? scopeDefinition(s, head) : undefined;
+        if (def) {
+          base = useDefinition(def, scope).value;
+          indexable = false;
+          break;
+        }
         if (kinds.includes(s.kind) && s.values.has(head)) {
           base = s.values.get(head);
           // History is per test: worker and run values are shared by many tests, so their
@@ -456,6 +470,15 @@ function lookupRef(e: Extract<Expr, { t: 'ref' }>, o: ResolveOptions, raw = fals
           base = clone(d.values[head]);
           entries = clone(d.history[head]);
           keys = d.linked?.[head];
+        }
+      }
+      // The project's own definitions (defineValue; a profile's definition block) answer after
+      // everything saved, before the data files.
+      if (base === MISSING && layer === 'run') {
+        const g = globalDefinition(head);
+        if (g) {
+          base = useDefinition(g, scope).value;
+          indexable = false;
         }
       }
     }
@@ -595,7 +618,7 @@ export const FUNCTION_HELP: Record<string, string> = {
     '$linked(name): an ordered linked map as one object (who wrote each entry -> its value, oldest first); $linked(name, "key"): one entry. {{name}} is the last, $all(name) all of them.',
   regex: '$regex(text): stored text as a regular expression, for $match, $contains, $replace.',
   __pbref:
-    "$__pbref(\"x\"): what a sealed '{{x}}' operand in an expression becomes; written by PlayBlocks, not by hand.",
+    '$__pbref("x"): what a sealed \'{{x}}\' operand in an expression becomes; written by PlayBlocks, not by hand.',
   key: '$key(object, "Name"): the value under a key whatever its letter case (two keys differing only by case are an error).',
 };
 
@@ -1284,4 +1307,27 @@ export function t(strings: TemplateStringsArray, ...vals: unknown[]): string {
  */
 export function resolveRaw<T>(value: T, opts: ResolveOptions = {}): T {
   return resolveDeep(unwrapRaw(value), opts);
+}
+
+/**
+ * Resolve a template that may read async definitions (a where block's subflow, G166). Lazy as
+ * always: when the resolution reaches an async definition, that one is worked out and the template
+ * is read again, every definition value already made handed back as it was (nothing runs twice).
+ */
+export async function resolveAsync<T = unknown>(template: unknown, opts: ResolveOptions = {}): Promise<T> {
+  for (let i = 0; i < 100; i++) {
+    const log = beginDefinitionAttempt();
+    let retry = false;
+    try {
+      return resolve<T>(template, opts);
+    } catch (e) {
+      if (!(e instanceof AsyncDefinitionNeeded)) throw e;
+      retry = true;
+      endDefinitionAttempt(log, true);
+      await settleDefinition(e.definition);
+    } finally {
+      if (!retry) endDefinitionAttempt(log, false);
+    }
+  }
+  throw new PbError('E_TEMPLATE', 'too many async definitions in one template');
 }
