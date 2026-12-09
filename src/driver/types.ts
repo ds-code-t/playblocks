@@ -60,6 +60,21 @@ export type WaitCondition =
   | { load: 'load' | 'domcontentloaded' | 'networkidle' };
 
 /**
+ * Something drawn over a desktop app (batch 13, G154): a highlight, border, arrow, label, badge,
+ * comment, question card or checklist, lined up with an element (ref) or, with no ref, the window's
+ * top right corner. The same kinds the page overlay draws.
+ */
+export interface OverlayItem {
+  kind: string;
+  ref?: string;
+  text?: string;
+  n?: number;
+  items?: { text: string; done?: boolean }[];
+  /** A question card's choices. */
+  choices?: string[];
+}
+
+/**
  * One interface for every target (browser pages, desktop windows). Drivers produce
  * snapshot input and perform actions; querying, human view, and identity live in
  * the snapshot engine.
@@ -85,5 +100,10 @@ export interface Driver {
   reveal(steps: RevealAction[]): Promise<void>;
   wait(cond: WaitCondition, timeoutMs?: number): Promise<void>;
   screenshot(opts?: { fullPage?: boolean }): Promise<Buffer>;
+  /**
+   * Desktop only (G154): draw these over the app in a see-through, always-on-top window that lets
+   * clicks through and never takes the focus; an empty list takes the overlay away.
+   */
+  overlay?(items: OverlayItem[]): Promise<void>;
   close(): Promise<void>;
 }

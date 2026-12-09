@@ -1,8 +1,14 @@
 // Windows UI Automation driver behind the shared driver interface.
-import { type Action, type Driver, resolveKeys, type WaitCondition } from '../driver/index.ts';
+import {
+  type Action,
+  type Driver,
+  type OverlayItem,
+  resolveKeys,
+  type WaitCondition,
+} from '../driver/index.ts';
 import { PbError } from '../registry/index.ts';
 import { graftHost, graftPage, type RevealAction, type SnapshotFile } from '../snapshot/index.ts';
-import type { UiaBackend, WindowInfo, WindowTarget } from './backend.ts';
+import type { OverlayShape, UiaBackend, WindowInfo, WindowTarget } from './backend.ts';
 import { type ConvertResult, type UiaNode, uiaToMarkup } from './uia.ts';
 
 /**
@@ -751,6 +757,40 @@ export class WindowsDriver implements Driver {
       if (shot?.length) return shot;
     }
     return this.backend.screenshot(r);
+  }
+
+  /**
+   * Batch 13, G154: draw highlights, arrows, labels and question cards over the app, lined up with
+   * its elements (boxes measured from the window, CS 61), in a see-through, always-on-top window
+   * that lets clicks through and never takes the focus; the helper keeps it on the window as the
+   * window moves. An empty list takes it away. Refs come from the latest snapshot; an item whose
+   * element has no position goes to the window's top right corner, as an item with no ref does.
+   */
+  async overlay(items: OverlayItem[]): Promise<void> {
+    if (!this.backend.overlay)
+      throw new PbError('E_UNSUPPORTED', `the ${this.backend.name} desktop backend draws no overlay`, {
+        possibleCause:
+          'the overlay may be built for Windows only so far; the chat window guides the person here',
+      });
+    const win = this.#tree?.rect;
+    const shapes: OverlayShape[] = [];
+    for (const it of items) {
+      const r = it.ref ? this.#last?.rects.get(it.ref) : undefined;
+      const ok = !!r && !!win && r.every(Number.isFinite) && r[2] > 0 && r[3] > 0;
+      const box: [number, number, number, number] | undefined = ok
+        ? [Math.round(r![0] - win![0]), Math.round(r![1] - win![1]), Math.round(r![2]), Math.round(r![3])]
+        : undefined;
+      const text =
+        it.kind === 'checklist'
+          ? (it.items ?? []).map((x) => `${x.done ? '[x]' : '[ ]'} ${x.text}`).join(' / ')
+          : it.kind === 'badge' && it.n !== undefined
+            ? String(it.n)
+            : it.choices?.length
+              ? `${it.text ?? ''} (${it.choices.join(' / ')})`
+              : it.text;
+      shapes.push({ kind: it.kind, ...(box ? { box } : {}), ...(text ? { text } : {}) });
+    }
+    await this.backend.overlay(shapes);
   }
 
   /** Stop the session: a window the session launched is closed; one it attached to stays open (C3). */

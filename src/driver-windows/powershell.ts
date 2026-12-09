@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { PbError } from '../registry/index.ts';
-import type { MouseButton, UiaBackend, WindowInfo, WindowTarget } from './backend.ts';
+import type { MouseButton, OverlayShape, UiaBackend, WindowInfo, WindowTarget } from './backend.ts';
 import type { UiaNode } from './uia.ts';
 
 /** A word read by OCR: its text, its line, and its box in screen pixels. */
@@ -344,6 +344,119 @@ public static class PbWin {
 }
 "@
 } catch { $WinOk = $false }
+# Batch 13, G154: the overlay over the app. A see-through window (one colour is the transparency
+# key), always on top, that lets every click through (WS_EX_TRANSPARENT, HTTRANSPARENT) and never
+# takes the focus (WS_EX_NOACTIVATE, MA_NOACTIVATE, shown without activation), lined up with the
+# app's window and following it every 100 ms (hidden while the app is minimized). It runs its own
+# message loop on a thread of its own, so the helper's request loop never waits on it. Shapes come
+# as lines of tab-separated fields: kind, x, y, w, h (relative to the window; -1 with no box), text.
+# Drawn without smoothing, so no edge pixels blend into the key colour. Kept apart, so a Windows
+# where it does not compile loses only the overlay.
+$OverlayOk = $true
+try {
+  Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing @"
+using System; using System.Collections.Generic; using System.Drawing; using System.Drawing.Drawing2D;
+using System.Drawing.Text; using System.Runtime.InteropServices; using System.Threading; using System.Windows.Forms;
+public class PbOverlayForm : Form {
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L; public int T; public int R; public int B; }
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
+  public static readonly Color Key = Color.FromArgb(255, 1, 254, 1);
+  public IntPtr Target;
+  public List<string[]> Shapes = new List<string[]>();
+  System.Windows.Forms.Timer timer;
+  public PbOverlayForm() {
+    FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true;
+    StartPosition = FormStartPosition.Manual; BackColor = Key; TransparencyKey = Key;
+    DoubleBuffered = true; Text = "PlayBlocks overlay"; Location = new Point(-32000, -32000); Size = new Size(1, 1);
+    timer = new System.Windows.Forms.Timer(); timer.Interval = 100; timer.Tick += delegate { Follow(); }; timer.Start();
+  }
+  protected override bool ShowWithoutActivation { get { return true; } }
+  protected override CreateParams CreateParams { get {
+    CreateParams cp = base.CreateParams;
+    cp.ExStyle |= 0x80000 | 0x20 | 0x8 | 0x8000000 | 0x80;
+    return cp;
+  } }
+  protected override void WndProc(ref Message m) {
+    if (m.Msg == 0x21) { m.Result = (IntPtr)3; return; }
+    if (m.Msg == 0x84) { m.Result = (IntPtr)(-1); return; }
+    base.WndProc(ref m);
+  }
+  public void Follow() {
+    if (Target == IntPtr.Zero || !IsWindow(Target) || IsIconic(Target) || !IsWindowVisible(Target) || Shapes.Count == 0) {
+      if (Visible) Hide(); return;
+    }
+    RECT r; if (!GetWindowRect(Target, out r)) return;
+    if (!Visible) Show();
+    if (Left != r.L || Top != r.T || Width != r.R - r.L || Height != r.B - r.T)
+      SetWindowPos(Handle, new IntPtr(-1), r.L, r.T, r.R - r.L, r.B - r.T, 0x10);
+    else SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x1 | 0x2 | 0x10);
+  }
+  static int N(string v) { int n; return int.TryParse(v, out n) ? n : -1; }
+  protected override void OnPaint(PaintEventArgs e) {
+    Graphics g = e.Graphics; g.SmoothingMode = SmoothingMode.None; g.TextRenderingHint = TextRenderingHint.SingleBitPerPixelGridFit;
+    Color accent = Color.FromArgb(255, 255, 122, 0), ink = Color.FromArgb(255, 31, 41, 55);
+    using (Font font = new Font("Segoe UI", 9f, FontStyle.Bold))
+    using (Pen pen = new Pen(accent, 3f)) using (Brush back = new SolidBrush(ink)) using (Brush white = new SolidBrush(Color.White))
+    using (Brush card = new SolidBrush(Color.FromArgb(255, 255, 251, 235))) using (Brush acc = new SolidBrush(accent)) {
+      foreach (string[] s in Shapes) {
+        string kind = s[0]; string text = s.Length > 5 ? s[5] : "";
+        bool has = N(s[3]) > 0 && N(s[4]) > 0;
+        Rectangle b = has ? new Rectangle(N(s[1]), N(s[2]), N(s[3]), N(s[4])) : new Rectangle(Width - 24, 24, 0, 0);
+        if (kind == "highlight" || kind == "border" || kind == "spotlight" || kind == "magnifier" || kind == "cursor" || kind == "caret") {
+          if (has) { Rectangle o = b; o.Inflate(4, 4); g.DrawRectangle(pen, o); }
+        } else if (kind == "arrow") {
+          if (has) {
+            Point tip = new Point(b.Left - 2, b.Top + b.Height / 2), tail = new Point(Math.Max(4, tip.X - 70), Math.Max(4, tip.Y - 50));
+            g.DrawLine(pen, tail, tip);
+            g.FillPolygon(acc, new Point[] { tip, new Point(tip.X - 14, tip.Y - 2), new Point(tip.X - 6, tip.Y - 13) });
+          }
+        } else if (kind == "badge") {
+          Rectangle c = new Rectangle(b.Left - 10, b.Top - 10, 22, 22); g.FillEllipse(acc, c);
+          g.DrawString(text, font, white, c, new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center });
+        } else {
+          // label, comment: a dark tag above the element; question cards and checklists: a light card.
+          bool light = kind == "question" || kind == "checklist" || kind == "comment";
+          SizeF sz = g.MeasureString(text, font, 280);
+          int w = (int)sz.Width + 16, h = (int)sz.Height + 12;
+          int x = has ? b.Left : b.Left - w, y = has ? b.Top - h - 6 : b.Top;
+          if (light && has) { x = b.Right + 10; y = b.Top; }
+          if (x + w > Width) x = Math.Max(0, Width - w - 4); if (y < 0) y = has ? b.Bottom + 6 : 4;
+          Rectangle t = new Rectangle(x, y, w, h);
+          g.FillRectangle(light ? card : back, t);
+          if (light) g.DrawRectangle(pen, t);
+          g.DrawString(text, font, light ? back : white, new RectangleF(x + 8, y + 6, w - 12, h - 8));
+        }
+      }
+    }
+  }
+}
+public static class PbOverlay {
+  static PbOverlayForm form;
+  public static void Set(IntPtr target, string spec) {
+    if (form == null || form.IsDisposed) {
+      ManualResetEvent ready = new ManualResetEvent(false);
+      Thread t = new Thread(delegate () {
+        PbOverlayForm f = new PbOverlayForm(); IntPtr h = f.Handle; form = f; ready.Set(); Application.Run(f);
+      });
+      t.SetApartmentState(ApartmentState.STA); t.IsBackground = true; t.Start();
+      if (!ready.WaitOne(5000)) throw new Exception("the overlay window did not start");
+    }
+    List<string[]> shapes = new List<string[]>();
+    foreach (string line in (spec ?? "").Split('\n')) if (line.Length > 0) shapes.Add(line.Split('\t'));
+    PbOverlayForm fm = form;
+    fm.Invoke((MethodInvoker)delegate { fm.Target = target; fm.Shapes = shapes; fm.Follow(); fm.Invalidate(); });
+  }
+  public static void Close() {
+    PbOverlayForm fm = form; form = null;
+    if (fm != null && !fm.IsDisposed) fm.BeginInvoke((MethodInvoker)delegate { fm.Close(); });
+  }
+}
+"@
+} catch { $OverlayOk = $false; $OverlayNote = "$_" }
 # PowerShell names are not case-sensitive: this must not be called $A, or $a = $q.args below replaces it.
 $AE = [System.Windows.Automation.AutomationElement]
 $TopCond = [System.Windows.Automation.Condition]::TrueCondition
@@ -770,7 +883,14 @@ while ($true) {
         $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
         $res.result = [Convert]::ToBase64String($ms.ToArray())
       }
-      'close' { $e = $cache[$a.root]; if ($e) { (Pat $e ([System.Windows.Automation.WindowPattern]::Pattern)).Close() } }
+      'overlay' {
+        if (-not $OverlayOk) { throw "the overlay window could not be built here: $OverlayNote" }
+        if ([string]$a.spec) {
+          if ($RootH -eq [IntPtr]::Zero) { throw 'no window is attached (the desktop helper restarted); start the session again' }
+          [PbOverlay]::Set($RootH, [string]$a.spec)
+        } else { [PbOverlay]::Close() }
+      }
+      'close' { if ($OverlayOk) { [PbOverlay]::Close() }; $e = $cache[$a.root]; if ($e) { (Pat $e ([System.Windows.Automation.WindowPattern]::Pattern)).Close() } }
       default { throw "unknown command $($q.cmd)" }
     }
   } catch { $res.ok = $false; $res.error = "$_" }
@@ -778,6 +898,23 @@ while ($true) {
   $PbOut.WriteLine(($res | ConvertTo-Json -Depth 100 -Compress))
 }
 `;
+
+/**
+ * The overlay's shapes for the helper: one line each, tab-separated kind, x, y, w, h (-1 with no
+ * box) and text (tabs and line breaks in the text become spaces).
+ */
+export function overlaySpec(shapes: OverlayShape[]): string {
+  const clean = (t: string) => t.replace(/[\t\r\n]+/g, ' ').trim();
+  return shapes
+    .map((s) =>
+      [
+        clean(s.kind),
+        ...(s.box ?? [-1, -1, 0, 0]).map((n) => String(Math.round(n))),
+        clean(s.text ?? ''),
+      ].join('\t'),
+    )
+    .join('\n');
+}
 
 /** Text for SendKeys: special characters wrapped in braces. */
 export function sendKeysText(text: string): string {
@@ -1075,6 +1212,10 @@ export class PowerShellUiaBackend implements UiaBackend {
   }
   async windowInfo() {
     return this.request<WindowInfo>('windowinfo', {});
+  }
+  /** Batch 13, G154: draw the overlay over the window, or (no shapes) take it away. */
+  async overlay(shapes: OverlayShape[]) {
+    await this.request('overlay', { spec: overlaySpec(shapes) });
   }
   async windowShot(w: number, h: number) {
     return Buffer.from(await this.request<string>('windowshot', { w, h }), 'base64');

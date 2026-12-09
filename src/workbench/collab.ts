@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { basename, dirname, join } from 'node:path';
 import { Hub, type HubEvent, type Session, type SessionManager } from '../agent/index.ts';
 import { invokeActor, PbError } from '../registry/index.ts';
-import { notePersonInput } from '../steps/index.ts';
+import { currentSettings, notePersonInput } from '../steps/index.ts';
 import { type Identity, identityOf, query, replay, type Snapshot, type SNode } from '../snapshot/index.ts';
 import { installOverlay } from './overlay.ts';
 
@@ -645,8 +645,60 @@ export class Collab extends EventEmitter {
     }
   }
 
+  // ---- desktop guiding (batch 13, G154) ----
+
+  /** The way each desktop session guides the person, when an agent chose one (guide.mode). */
+  readonly desktopModes = new Map<string, 'chat window' | 'overlay'>();
+
+  /** How a desktop session guides the person: its own choice, else the desktopGuide setting. */
+  desktopMode(s: Session): 'chat window' | 'overlay' {
+    return this.desktopModes.get(s.id) ?? currentSettings().desktopGuide ?? 'chat window';
+  }
+
+  /** Choose a desktop session's way of guiding; leaving the overlay takes it away. */
+  async setDesktopMode(s: Session, mode: 'chat window' | 'overlay'): Promise<void> {
+    if (s.page || s.kind !== 'desktop')
+      throw new PbError(
+        'E_INPUT',
+        `session ${s.id} is a browser session: the overlay is in its page already`,
+      );
+    if (mode === 'overlay' && !s.driver.overlay)
+      throw new PbError('E_UNSUPPORTED', `session ${s.id}'s desktop driver draws no overlay`, {
+        possibleCause:
+          'the overlay may be built for Windows only so far; the chat window guides the person here',
+      });
+    const was = this.desktopMode(s);
+    this.desktopModes.set(s.id, mode);
+    if (mode === 'overlay') await this.drawDesktop(s);
+    else if (was === 'overlay') await s.driver.overlay?.([]).catch(() => {});
+  }
+
+  /**
+   * Draw a desktop session's placements and open questions over its app, when it guides through the
+   * overlay; the chat window shows the questions either way, and answers come from there (the
+   * overlay lets every click through, so its cards are read, not clicked).
+   */
+  async drawDesktop(s: Session): Promise<void> {
+    if (s.page || s.kind !== 'desktop' || this.desktopMode(s) !== 'overlay' || !s.driver.overlay) return;
+    const items = [
+      ...this.placements
+        .filter((p) => !p.lost)
+        .map((p) => ({ kind: p.kind, ref: p.ref, text: p.text, n: p.n, items: p.items })),
+      ...[...this.questions.values()].map((q) => ({
+        kind: 'question',
+        text: `${q.text} (answer in the chat window)`,
+        choices: q.choices,
+      })),
+    ];
+    await s.driver.overlay(items);
+  }
+
   async toPage(s: Session | undefined, msg: Record<string, unknown>): Promise<void> {
     this.emit('event', msg);
+    if (s && !s.page && s.kind === 'desktop') {
+      await this.drawDesktop(s).catch((e) => this.log('overlay', { error: (e as Error).message }));
+      return;
+    }
     if (!s?.page || !this.attached.has(s.page)) return;
     await s.page.evaluate((m) => (window as any).__pbFromHost?.(m), msg).catch(() => {});
   }

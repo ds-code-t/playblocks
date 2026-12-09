@@ -68,6 +68,18 @@ export interface UiaBackend {
   windowInfo?(): Promise<WindowInfo>;
   /** The window's own picture (PrintWindow, full content), scaled to w x h: the boxes' pixels. */
   windowShot?(w: number, h: number): Promise<Buffer>;
+  /**
+   * Draw shapes over the window in a see-through, always-on-top, click-through window that follows
+   * it and never takes the focus (batch 13, G154); an empty list closes it.
+   */
+  overlay?(shapes: OverlayShape[]): Promise<void>;
+}
+
+/** One shape of the desktop overlay, its box relative to the window (no box: the top right corner). */
+export interface OverlayShape {
+  kind: string;
+  box?: [number, number, number, number];
+  text?: string;
 }
 
 /** The window's scale facts, for the snapshot's frame and meta. */
@@ -122,6 +134,13 @@ export class RecordedUiaBackend implements UiaBackend {
   }
   async tree(): Promise<UiaNode> {
     return structuredClone(this.states[this.#i]);
+  }
+  /** What the overlay was asked to draw, newest last (no input, so the state does not advance). */
+  readonly overlays: OverlayShape[][] = [];
+  overlay(shapes: OverlayShape[]) {
+    this.overlays.push(shapes);
+    this.calls.push({ fn: 'overlay', args: [shapes] });
+    return Promise.resolve();
   }
   click(x: number, y: number, opts?: { button?: MouseButton; count?: number }) {
     return this.#rec('click', x, y, opts ?? {});

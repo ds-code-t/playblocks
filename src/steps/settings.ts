@@ -86,6 +86,13 @@ export interface Settings {
    */
   humanMode: 'strict' | 'fallback' | 'full';
   /**
+   * How the Workbench guides a person on a desktop app (batch 13, G154, Dan, 2026-12-07 17:00):
+   * `chat window` (default: the separate chat window) or `overlay` (highlights, arrows, labels and
+   * question cards drawn over the app in a see-through window that never takes its focus). An agent
+   * may choose per session (`guide.mode`).
+   */
+  desktopGuide: 'chat window' | 'overlay';
+  /**
    * Templates still unfilled where a value is used (batch 14, G158): warn (default: a warning and a
    * flag on the step, named by a later failure), error (the step fails), or off (sent as written;
    * `allow` is read as off).
@@ -441,6 +448,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   maskShortValues: false,
   triggers: DEFAULT_TRIGGERS,
   humanMode: 'strict',
+  desktopGuide: 'chat window',
   unresolved: 'warn',
   namedFallback: 'warn',
   publish: 'off',
@@ -550,6 +558,8 @@ export const SETTINGS_HELP: Record<string, string> = {
     "When the complete copy of the page is kept (the heavy level of capture: the page itself, every frame and shadow root, styles and pictures packed in, scripts removed, so it can be opened and asked questions later): failure (default), steps (also with every step picture, as 'copy: <step>'), never. Between steps the timeline keeps deltas, and every step and every notable appearance a composite.",
   failureCopy:
     "Deprecated name of failureDiagnosis (still read). When a test fails, keep the complete offline copy of the page (every frame and shadow root, typed values, no scripts) and the composite at that moment, with each element's level and why, in its diagnosis: on (default, 3 s budget), off, or { budgetMs, cut } (cut: containers with more children are copied as plain markup). Chromium pages; built from outside, so the page cannot see it.",
+  desktopGuide:
+    'How the Workbench guides a person on a desktop app: chat window (default: the separate chat window) or overlay (highlights, arrows, labels and question cards drawn over the app in a see-through, always-on-top window that lets clicks through and never takes the focus; best on a still window, since a moving app can leave it lagging, and an app running as administrator may sit above it). An agent may choose per session (guide.mode).',
   humanMode:
     'Human mode for everything that touches the screen: strict (default: a step that cannot see its element fails), fallback (that step runs in full mode, with a warning in the log), or full (full mode throughout; the blocks show an outline).',
   triggers:
@@ -838,6 +848,8 @@ function check(p: unknown, where: string): SettingsPatch {
       throw new PbError('E_INPUT', `setting "${k}" in ${where} is true or false`);
     if (k === 'hooks') checkHooks(v, where);
     if (k === 'triggers') checkTriggers(v, where);
+    if (k === 'desktopGuide' && v !== 'chat window' && v !== 'overlay')
+      throw new PbError('E_INPUT', `setting "desktopGuide" in ${where} is chat window or overlay`);
     if (k === 'humanMode' && !['strict', 'fallback', 'full'].includes(v as string))
       throw new PbError('E_INPUT', `setting "humanMode" in ${where} is strict, fallback or full`);
     if (k === 'audit' && v !== 'on' && v !== 'off') {

@@ -844,3 +844,71 @@ test('mouse paths on the desktop follow the page rule: straight by default, a dr
   const g = b.calls.at(-1)!.args as [number, number, number, number, { x: number; y: number }];
   assert.deepEqual(g[4], { x: g[2], y: g[1] });
 });
+
+// Batch 13, G154: the overlay over a desktop app. The window itself is drawn by the helper on
+// Windows (attended); here the driver's boxes, the helper's request and the script's window flags.
+test('G154: the overlay lines items up with elements, measured from the window; no ref goes to the corner', async () => {
+  const { b, d } = await driver('notepad.uia.json');
+  const snap = new Snapshot(await d.snapshot());
+  const close = queryOne(snap, 'the "Close" Button');
+  await d.overlay([
+    { kind: 'highlight', ref: close.ref },
+    { kind: 'label', ref: close.ref, text: 'Close it\there' },
+    { kind: 'question', text: 'Save first?', choices: ['Yes', 'No'] },
+    { kind: 'badge', ref: close.ref, n: 2 },
+    { kind: 'checklist', items: [{ text: 'Open', done: true }, { text: 'Save' }] },
+  ]);
+  const shapes = b.overlays.at(-1)!;
+  assert.deepEqual(shapes[0], { kind: 'highlight', box: [770, 0, 30, 30] });
+  assert.deepEqual(shapes[1], { kind: 'label', box: [770, 0, 30, 30], text: 'Close it\there' });
+  assert.deepEqual(shapes[2], { kind: 'question', text: 'Save first? (Yes / No)' });
+  assert.deepEqual(shapes[3], { kind: 'badge', box: [770, 0, 30, 30], text: '2' });
+  assert.deepEqual(shapes[4], { kind: 'checklist', text: '[x] Open / [ ] Save' });
+  // Drawing is no input: the recorded window did not move on to its next state.
+  assert.ok(!b.calls.some((c) => c.fn === 'click'));
+  await d.overlay([]);
+  assert.deepEqual(b.overlays.at(-1), []);
+});
+
+test('G154: the helper gets the shapes as tab-separated lines; an empty list closes the overlay', async () => {
+  const { overlaySpec } = await import('./powershell.ts');
+  assert.equal(
+    overlaySpec([
+      { kind: 'label', box: [10.4, 20, 30, 40], text: 'a\tb\nc' },
+      { kind: 'question', text: 'Ok?' },
+    ]),
+    'label\t10\t20\t30\t40\ta b c\nquestion\t-1\t-1\t0\t0\tOk?',
+  );
+  const { b, helpers } = fakeBackend();
+  await b.attach({ window: 'Untitled' });
+  await b.overlay([{ kind: 'highlight', box: [1, 2, 3, 4] }]);
+  await b.overlay([]);
+  const sent = helpers[0].requests.filter((q) => q.cmd === 'overlay').map((q) => q.args.spec);
+  assert.deepEqual(sent, ['highlight\t1\t2\t3\t4\t', '']);
+});
+
+test('G154: the overlay window lets clicks through, stays on top, never takes the focus and follows the app', () => {
+  const part = SCRIPT.slice(
+    SCRIPT.indexOf('public class PbOverlayForm'),
+    SCRIPT.indexOf('$OverlayOk = $false'),
+  );
+  // WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW
+  assert.match(part, /cp\.ExStyle \|= 0x80000 \| 0x20 \| 0x8 \| 0x8000000 \| 0x80/);
+  assert.match(part, /ShowWithoutActivation \{ get \{ return true; \} \}/);
+  assert.match(part, /m\.Msg == 0x21\) \{ m\.Result = \(IntPtr\)3/, 'WM_MOUSEACTIVATE: MA_NOACTIVATE');
+  assert.match(part, /m\.Msg == 0x84\) \{ m\.Result = \(IntPtr\)\(-1\)/, 'WM_NCHITTEST: HTTRANSPARENT');
+  assert.match(part, /TransparencyKey = Key/);
+  assert.match(part, /timer\.Interval = 100/);
+  assert.match(part, /IsIconic\(Target\)/, 'hidden while the app is minimized');
+  // The C# is compiled by Windows PowerShell 5.1 (C# 5): no interpolated strings or $ at all.
+  assert.ok(!part.includes('$'), 'no $ inside the C# (the here-string would expand it)');
+  assert.match(SCRIPT, /'overlay' \{/);
+  assert.match(SCRIPT, /'close' \{ if \(\$OverlayOk\) \{ \[PbOverlay\]::Close\(\) \}/);
+});
+
+test('G154: the Mac and Linux helpers draw no overlay: the driver says so', async () => {
+  const { HelperBackend } = await import('./helper.ts');
+  const hb = Object.create(HelperBackend.prototype) as import('./backend.ts').UiaBackend;
+  const d = new WindowsDriver(hb, { window: 'x' });
+  await assert.rejects(d.overlay([{ kind: 'highlight' }]), (e: PbError) => e.code === 'E_UNSUPPORTED');
+});

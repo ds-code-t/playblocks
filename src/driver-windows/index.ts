@@ -5,6 +5,7 @@ import { PowerShellUiaBackend } from './powershell.ts';
 export {
   type InputCall,
   type MouseButton,
+  type OverlayShape,
   RecordedUiaBackend,
   type UiaBackend,
   type WindowInfo,
@@ -12,7 +13,7 @@ export {
 } from './backend.ts';
 export { graphemes, WindowsDriver, WindowsDriver as DesktopDriver } from './driver.ts';
 export { HelperBackend, type HelperSpec } from './helper.ts';
-export { PowerShellUiaBackend, SCRIPT, sendKeysChord, sendKeysText } from './powershell.ts';
+export { overlaySpec, PowerShellUiaBackend, SCRIPT, sendKeysChord, sendKeysText } from './powershell.ts';
 export { type ConvertResult, type UiaNode, uiaToMarkup } from './uia.ts';
 
 /** The backend to use: a recorded fixture when PLAYBLOCKS_UIA_FIXTURE is set, else PowerShell. */

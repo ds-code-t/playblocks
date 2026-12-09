@@ -1224,21 +1224,27 @@ export const specParse = defineOp({
 async function sessionWithOverlay(
   ctx: OpContext,
   id?: string,
+  opts: { desktop?: boolean } = {},
 ): Promise<{ s: Session; c: Collab; m: SessionManager }> {
   const m = sessionsOf(ctx);
   const c = collabOf(ctx);
   const s = m.get(id);
-  // Placements, walkthroughs, pointing, demonstrations and recording draw in the page. A
-  // desktop window has no page to draw in (a transparent overlay window is not built yet).
-  if (!s.page)
+  // Placements, walkthroughs, pointing, demonstrations and recording draw in the page. A desktop
+  // session draws placements in its overlay window when it guides that way (G154); otherwise the
+  // chat window guides the person there.
+  if (!s.page) {
+    if (opts.desktop && s.kind === 'desktop' && c.desktopMode(s) === 'overlay' && s.driver.overlay)
+      return { s, c, m };
     throw new PbError(
       'E_UNSUPPORTED',
-      `session ${s.id} is a desktop session: this works in browser pages only`,
+      `session ${s.id} is a desktop session: ${opts.desktop ? 'it guides through the chat window' : 'this works in browser pages only'}`,
       {
-        possibleCause:
-          'the session may be on the desktop, where the chat (chat.send, ask) guides the person instead',
+        possibleCause: opts.desktop
+          ? 'the session may guide through the chat window (the default); guide.mode --mode overlay draws over the app instead'
+          : 'the session may be on the desktop, where the chat (chat.send, ask) guides the person instead',
       },
     );
+  }
   await c.attach(s);
   return { s, c, m };
 }
@@ -1684,7 +1690,7 @@ export const guidePlace = defineOp({
     ...sessionParam,
   },
   async run(i: { items: PlaceInput[] | PlaceInput; replace?: boolean; session?: string }, ctx) {
-    const { s, c, m } = await sessionWithOverlay(ctx, i.session);
+    const { s, c, m } = await sessionWithOverlay(ctx, i.session, { desktop: true });
     const list = Array.isArray(i.items) ? i.items : [i.items];
     for (const it of list) {
       if (!CATALOG.some((k) => k.kind === it.kind))
@@ -1710,9 +1716,27 @@ export const guideClear = defineOp({
   host: 'session',
   params: { ...sessionParam },
   async run(i: { session?: string }, ctx) {
-    const { s, c } = await sessionWithOverlay(ctx, i.session);
+    const { s, c } = await sessionWithOverlay(ctx, i.session, { desktop: true });
     await c.place(s, [], true);
     return { cleared: true };
+  },
+});
+
+export const guideMode = defineOp({
+  name: 'guide.mode',
+  summary:
+    'How a desktop session guides the person: the chat window (default, the desktopGuide setting) or an overlay drawn over the app that lets clicks through and never takes its focus',
+  tags: COLLAB,
+  host: 'session',
+  params: {
+    mode: { type: 'string', enum: ['chat window', 'overlay'], pos: 0, desc: 'leave out to read it' },
+    ...sessionParam,
+  },
+  async run(i: { mode?: 'chat window' | 'overlay'; session?: string }, ctx) {
+    const c = collabOf(ctx);
+    const s = sessionsOf(ctx).get(i.session);
+    if (i.mode) await c.setDesktopMode(s, i.mode);
+    return { session: s.id, mode: s.page ? 'page overlay' : c.desktopMode(s) };
   },
 });
 
@@ -2162,6 +2186,7 @@ export const ops: OpDef[] = [
   guideCatalog,
   guidePlace,
   guideClear,
+  guideMode,
   guideList,
   eventsWait,
   walkthrough,
