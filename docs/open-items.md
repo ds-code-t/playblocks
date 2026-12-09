@@ -82,7 +82,7 @@ Checked against earlier locks and the Casita retests (2026-12-07 16:20):
 
 ## Closed
 
-- The claim pops out, states after a pick, `empty` and `blank` (locked 2026-12-08 22:43; `docs/design.md`, "batch 24"; gap G173). Held, not locked: only `every`, `any`, `no` (22:34). Still open: counts next to quantifiers, positions inside a quantifier, plain `it` inside a wrapper, typed-text defaults; then the verb side.
+- The claim pops out, states after a pick, `empty` and `blank` (locked 2026-12-08 22:43; `docs/design.md`, "batch 24"; gap G173). Only `every`, `any`, `no`, one form each: locked 22:46 as batch 25 (gap G174). Still open: counts next to quantifiers, positions inside a quantifier, plain `it` inside a wrapper, typed-text defaults; then the verb side.
 
 - `every` and `any` keep their word in a chain (locked 2026-12-08 22:28; `docs/design.md`, "batch 23"; gap G172); only `none of` becomes `no`.
 

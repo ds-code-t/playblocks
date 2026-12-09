@@ -495,6 +495,15 @@ Calls 10 to 20 of `docs/review/judgment-calls-clean-sheet.md`, locked at 01:47. 
 - **Analysis, classic, no neural network:** template mining, the three change rules against the baseline, failure grouping across tests, visual change sequences; after each scenario (the reporter, off the test path, within a budget) and on demand (`analyze run`). The same for snapshots: across the pages a run kept, repeating structures and stable versus unstable attributes, with the profile builder's structure code (`learnStructure`) as a shared library (`analyze structure`; `structure.json` beside each launch). Information only: no profile decision changes (that cluster is paused).
 - **Neural models: none now**, by both research reports. The seam for a later Workbench-only provider is the OCR and similarity hooks (`registerOcr`; `search similar` is MinHash today). (Open item 44: held by Dan, 2026-12-06 19:57; not yet confirmed.)
 
+## Decisions from the lexicon talk, batch 25: three quantifier words, one form each (locked, Dan, voice, 2026-12-08 22:46)
+
+Held 22:29 to 22:34, locked 22:46 ("lock in all the decisions on every"). Gap G174. Still no build.
+
+- **The quantifiers are `every`, `any` and `no`,** the same word wrapping a set or inside a chain (`no Cell is red`, `Row with no Cells checked`); no `all`, `a` or `none of`, and no aliases for them.
+- **`no` is true on an empty set** and needs no setting; only `every` has the empty-set setting. The strict form, at least one and none passing, is `every Cell is not red`.
+
+Checked against earlier locks: replaces batch 22's `none of` wrapper and batch 23's accepted `all` and `a`. Batch 21's empty-set setting for `every` and `any`'s silent default stand.
+
 ## Decisions from the lexicon talk, batch 24: the claim pops out; `empty` and `blank` (locked, Dan, voice, 2026-12-08 22:43)
 
 Talked through 22:35 to 22:43, locked at 22:43 ("lock that idea in, and the empty and the blank too"). Gap G173. Still no build.

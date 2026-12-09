@@ -226,3 +226,7 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 - G173 (to build, held until the grammar is complete): row 27 of the lexicon's table: the claim slot taking the last state or coupling word in check steps, `that is <state>` as a state's filter form after a pick, `empty` and `blank` value states.
 
+## From the lexicon talk, three quantifier words (locked, Dan, 2026-12-08 22:46; design.md, "batch 25")
+
+- G174 (to build, held until the grammar is complete): row 28 of the lexicon's table: only `every`, `any`, `no`, one form each; `no` true on an empty set; replaces G171 and G172's extra forms.
+
