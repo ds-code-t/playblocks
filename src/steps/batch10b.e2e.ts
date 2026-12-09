@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Browser, chromium, firefox } from '@playwright/test';
 import { detectBrowsers } from '../config/index.ts';
-import { ICON_REFS } from '../snapshot/iconrefs.ts';
+import { ICON_REFS } from '../snapshot/index.ts';
 import { runSentence } from './run.ts';
 
 async function launch(which: 'chromium' | 'firefox' = 'chromium'): Promise<Browser> {
@@ -88,7 +88,7 @@ test('G141, G144: a drawn glyph tells severity; colour decides it only once some
   const browser = await launch();
   t.after(() => browser.close());
   const page = await browser.newPage();
-  const { FLUENT_SEVERITY_SHAPES } = await import('../describe/fluentshapes.ts');
+  const { FLUENT_SEVERITY_SHAPES } = await import('../describe/index.ts');
   const warnPath = Object.entries(FLUENT_SEVERITY_SHAPES).find(([, v]) => v === 'warning')![0];
   await page.setContent(`${PSEUDO}
     <div id="g1" role="status" style="background:#e6f4ea;color:#137333;padding:4px">Saved</div>

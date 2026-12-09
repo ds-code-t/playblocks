@@ -70,6 +70,7 @@ export {
   type PlatformPack,
   SEVERITY_SHAPES,
 } from './packs.ts';
+export { FLUENT_SEVERITY_SHAPES } from './fluentshapes.ts';
 export {
   type Description,
   formatDescription,

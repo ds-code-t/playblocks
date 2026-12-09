@@ -76,8 +76,9 @@ defineHint({
   },
 });
 
-// A repeat over every item has no minimum: zero items means zero passes (13:15 to 13:24). To need
-// at least one, a count check goes before it; the Workbench offers it, filled in.
+// A loop over every item on an empty set fails by default (batches 21 and 25: `every` needs at least
+// one; the emptyEvery setting can lower it). The hint says so and offers the count check that makes
+// the minimum explicit; `any` is the form that allows none.
 defineHint({
   id: 'repeat-without-count',
   about: 'a repeat for every item with no count check before it',
@@ -92,7 +93,7 @@ defineHint({
     const counted = m && !what.startsWith('{{') ? `${pluralOf(m[1]!)}${m[2] ?? ''}` : what;
     return {
       message:
-        'Zero items means zero passes: this repeat passes without doing anything when there is nothing. To need at least one, check the count first.',
+        'An empty set fails `every` by default (the emptyEvery setting can lower it): this loop fails when there is nothing. Write `for any` to allow none, or check the count first to make the minimum explicit.',
       fix: {
         label: 'Add the count check before it',
         insert: 'before',
