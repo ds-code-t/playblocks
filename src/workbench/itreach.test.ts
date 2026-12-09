@@ -58,7 +58,11 @@ test('check: a guessed plural or word form is unsure until confirmed (G169)', as
     'categories:\n  Zorbon:\n    css: .zorbon\n    plural: Zorbons\n    formsConfirmed: true\n',
   );
   // A later time, so the file is read again within this process (the catalog rescans on its own).
-  utimesSync(join(cwd, 'categories.selectors.yaml'), new Date(Date.now() + 5000), new Date(Date.now() + 5000));
+  utimesSync(
+    join(cwd, 'categories.selectors.yaml'),
+    new Date(Date.now() + 5000),
+    new Date(Date.now() + 5000),
+  );
   resetCatalog();
   assert.ok(!(await run()).some((p) => /zorbon/.test(p.problem)));
 });
