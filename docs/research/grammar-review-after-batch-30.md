@@ -83,7 +83,12 @@ With conditions now a comma chain of clauses (`if A is visible, B is checked or 
 - **Ambiguity 15** (`under`, `next to`): **[closed, held, Dan 15:38]** Both are dropped. The position words are `above`, `below`, `left of`, `right of`, `near` and `between` (plain `between`, batch 27), with the `immediately` modifier. `before` and `after` (page order, batch 27) and `in` (containment) stay alongside them.
 - **Ambiguity 16** (`with` / `containing` / `of`): already as held (batch 29 and 13:20); nothing to change.
 - **Ambiguity 17** (one word as two kinds): batch 20's conflict check on save already refuses it.
-- **Ambiguity 20** (truth of a pill): `if able to` covers actions, and the filter rule covers checks and queries.
+- **Ambiguity 20** (truth of a pill): **[closed, held, Dan 15:40 to 15:54]**
+  - **Every flow or action returns something:** what it declares (a flow can say what it returns, in a step or its definition), or `true` when it runs without an error. There is never a "nothing".
+  - **A plain `if` with an action or flow** runs it and judges the returned value by truthiness. An error there is not caught, so it ends the test.
+  - **`if able to`** only asks whether there was an error: no error is true, and an error is caught as an error object, which always counts as false (the `else` can read it). It is always chosen on purpose, never switched to automatically.
+  - **`verify:` and `try:` with the colon straight after** wrap the nested steps. Under `verify:`, any failure inside is recorded as soft and the test goes on; under `try:`, any error inside is suppressed. Neither decides whether the steps run; that is still the `if` forms. Inline, `verify` and `try` cover the rest of their line, up to a period. `try click the Button:` is an inline try on that click, and the colon hands the Button down as usual; a `try` with nothing after it covers its nested steps.
+  - **Naming with `as`** (keys to revisit later): `try as "login":`. The colon hands down whatever the line ends with, here the try's own result, so inside, `it` / `{{login}}` is `true` or the error object; later, `if {{login}} is false then:`. Single quotes and `get` were weighed for naming and not taken. Dan found `as "login" try` a little clumsy but acceptable; the order is not settled.
 - **Section 5:** the colon and `it` (15:00 hold), `ensure` followed by an action (14:37), and `and` between clauses (item 3, 13:52) are covered. Only `as` names on an `if` or context line remains.
 - **Provisional P2, P3, P4, P9** (joining phrases, a missing object, `ensure` / `verify`, control words) are replaced by today's holds; P6 (verb shape) in part, through the empty-slot defaults.
 
