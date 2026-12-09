@@ -94,7 +94,12 @@ test('phrases join back into the sentence', () => {
 
 test('errors and custom sentences', () => {
   assert.throws(() => parseSentence('dance with the "Save" Button'), /cannot read step/);
-  assert.throws(() => parseSentence('click the "x" Gizmo'), /unknown element category/);
+  // Unknown type names go to Custom * (lexicon row 9); a lowercase word is never taken for one.
+  assert.equal((parseSentence('click the "x" Gizmo').actions[0].target as { custom?: boolean }).custom, true);
+  assert.throws(
+    () => parseSentence('click the "x" gizmo thing'),
+    /cannot read|unknown element category|lowercase/,
+  );
   registerSentence('login', /log in as "(.+)"/);
   assert.deepEqual(parseSentence('log in as "ava"').actions[0], {
     verb: 'custom',

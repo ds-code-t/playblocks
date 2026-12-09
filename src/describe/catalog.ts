@@ -429,6 +429,9 @@ export const CATALOG: Record<string, Category> = {
     'ellipsis button',
     'meatball button',
   ]),
+  // The fallback for unknown type names (lexicon row 9, held 09:55 to 10:00): a type like any other,
+  // listed as "Custom *"; `$tag` is the typed name as a custom tag (Order Card: order-card).
+  'custom *': { roles: [], css: '$tag', routes: ['on it', 'linked', 'linked name'] },
   // Lexicon row 11 (held 10:00 to 10:04): Close Button's clues are the drawn glyph, the word, an icon
   // library's class and a whole `x` class token on a real button; the close action looks for it.
   'close button': lookButton('close', ['close icon', 'x button'], { lookTokens: ['x'] }),

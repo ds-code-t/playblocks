@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { formatDescription, getCategory, parseDescription, registerCategory } from './index.ts';
+import { formatDescription, getCategory, parseDescription, registerCategory, setTreeNode } from './index.ts';
 
 test('ordinal, text, category', () => {
   assert.deepEqual(parseDescription('the 2nd "Save" Button'), {
@@ -45,7 +45,14 @@ test('categories: plural, multi-word, custom, unknown', () => {
   assert.equal(parseDescription('the "Go" Menu_item').category, 'Menu_item');
   registerCategory('Card', { roles: [], css: '.card' });
   assert.equal(parseDescription('the "Plan" Card').category, 'Card');
-  assert.throws(() => parseDescription('the "x" Gizmo'), /unknown element category "Gizmo"/);
+  // An unknown type name goes to the Custom * fallback (lexicon row 9); switched off, it is refused.
+  assert.equal(parseDescription('the "x" Gizmo').custom, true);
+  setTreeNode('global', { unknownTypes: 'off' });
+  try {
+    assert.throws(() => parseDescription('the "x" Gizmo'), /unknown element category "Gizmo"/);
+  } finally {
+    setTreeNode('global', undefined);
+  }
   assert.throws(() => parseDescription('the'), /names no element/);
 });
 

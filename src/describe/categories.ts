@@ -19,7 +19,7 @@ import { readFileSync } from 'node:fs';
 import { PbError } from '../registry/index.ts';
 import { CATALOG } from './catalog.ts';
 import { STATE_SLOTS } from './states.ts';
-import { onBranchChange, treeTypes } from './tree.ts';
+import { onBranchChange, treeTypes, treeValue } from './tree.ts';
 
 /** The routes quoted words can take to an element of a type (words first; batch 5, item 14). */
 export const ROUTES = [
@@ -649,6 +649,43 @@ export function getCategory(name: string, holds?: Holds): Category | undefined {
   if (!hit) return undefined;
   const c = rawOf(hit.own);
   return c ? resolved(c, holds) : undefined;
+}
+
+/** A type name as the tag a custom element would use: `Order Card` is `order-card`. */
+export function customTagOf(name: string): string {
+  return name
+    .trim()
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+/**
+ * The explicit fallback for unknown type names (lexicon row 9, held 09:55 to 10:00): the `Custom *`
+ * type in PlayBlocks' default profile, which any profile can change or remove, and the built-in
+ * profile tree can switch off (`unknownTypes: 'off'`). By default it tries the typed name as a
+ * custom tag (`Order Card` finds `order-card`): `$tag` in its css or query stands for that tag.
+ * Undefined when the fallback is off or the name is a known type.
+ */
+export function customCategory(name: string): Category | undefined {
+  if (!name || names().has(key(name))) return undefined;
+  // Only a name written as a type: every word capitalised (`Order Card`, `E-Mail Box`).
+  if (!/^[A-Z][\w-]*(?: [A-Z0-9][\w-]*)*$/.test(name.trim())) return undefined;
+  if ((treeValue('unknownTypes') ?? 'custom') === 'off') return undefined;
+  const raw = removed.has('custom *') || profileRemoved.has('custom *') ? undefined : rawOf('custom *');
+  if (!raw) return undefined;
+  const r = resolved(raw);
+  const tag = customTagOf(name);
+  if (!/^[a-z][a-z0-9-]*$/.test(tag)) return undefined;
+  const sub = (x?: string) => x?.replaceAll('$tag', tag);
+  return {
+    ...r,
+    ...(r.css ? { css: sub(r.css) } : {}),
+    ...(r.query ? { query: sub(r.query) } : {}),
+    aliases: [],
+    pack: `Custom * (${name})`,
+  };
 }
 
 /** The variant of a type that an element matched first ("depending on", item 10): by name. */

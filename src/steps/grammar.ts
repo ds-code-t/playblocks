@@ -13,6 +13,7 @@ import {
   parseDescription,
   quote,
   tokenize,
+  customTagOf,
 } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
 import { categoryWord, getCategory } from '../describe/index.ts';
@@ -2980,6 +2981,8 @@ export function underTheHood(a: StepAction): string | undefined {
     for (const d of (list ?? [t]) as Description[]) {
       if (!d || typeof d !== 'object') continue;
       if (d.selector) return `the named selector @${d.selector}`;
+      if (d.custom)
+        return `the unknown type "${d.category}" through Custom * (tried as the <${customTagOf(d.category!)}> tag)`;
       if (d.where) return `the page query "${d.where}"`;
     }
   }

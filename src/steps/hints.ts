@@ -3,7 +3,7 @@
 // Hints live in one registry, like block info, so later ones are added the same way. The
 // Workbench shows them on the block they concern (each can be dismissed, and turned off by kind);
 // the agents' tools return the same hints with parse and check. Plain test runs never see them.
-import { categoryNames, categoryWord, suggestPlural } from '../describe/index.ts';
+import { categoryNames, categoryWord, customTagOf, suggestPlural } from '../describe/index.ts';
 import { checkItReach, closest, normaliseSentence } from '../lexicon/index.ts';
 import { catalogEntry, pathHead } from '../data/index.ts';
 import { parseSentence, type StepAction } from './grammar.ts';
@@ -192,6 +192,25 @@ defineHint({
   about: 'an unknown type name, with the closest known one',
   check(steps, i) {
     const s = steps[i];
+    // A name the Custom * fallback took (lexicon row 9) is flagged too, so a typo never passes.
+    const custom = s.actions
+      .flatMap((a) => [a.target, a.to])
+      .find((t) => t && !('it' in t) && (t as { custom?: boolean }).custom) as
+      | { category?: string }
+      | undefined;
+    if (custom?.category) {
+      const near = closest(
+        custom.category,
+        categoryNames()
+          .filter((n) => n !== 'custom *')
+          .map(cap),
+      );
+      return {
+        message: near
+          ? `"${custom.category}" is not a known type; it goes to Custom * (the <${customTagOf(custom.category)}> tag). Did you mean "${near}"?`
+          : `"${custom.category}" is not a known type; it goes to Custom * (the <${customTagOf(custom.category)}> tag)`,
+      };
+    }
     if (!s.error || !/unknown element category "([^"]+)"/.test(s.error)) return undefined;
     const typed = /unknown element category "([^"]+)"/.exec(s.error)![1];
     const near = closest(typed, categoryNames().map(cap));

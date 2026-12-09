@@ -28,6 +28,8 @@ export {
   categoryNames,
   categorySource,
   categoryQuery,
+  customCategory,
+  customTagOf,
   getCategory,
   categoryWord,
   suggestPlural,

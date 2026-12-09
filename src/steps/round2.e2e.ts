@@ -51,3 +51,18 @@ test('row 11: Close Button counts a whole x class on a real button; close <eleme
   await ok('click the Dismiss Button');
   assert.equal(await page.locator('#dis').textContent(), 'gone');
 });
+
+test('row 9: an unknown type name goes through Custom *: tried as a custom tag, noted under the hood', async (t) => {
+  const { browser, page } = await open(`
+    <order-card id="o1">Big order <button>Open</button></order-card>
+    <order-card id="o2">Small order</order-card>
+    <div class="order-card">Not a tag</div>`);
+  t.after(() => browser.close());
+  await runSentence(page, 'ensure the Order Card containing "Small order" is visible', { timeout: 1000 });
+  await runSentence(page, 'click the "Open" Button in the Order Card containing "Big order"', {
+    timeout: 1000,
+  });
+  await assert.rejects(
+    runSentence(page, 'ensure the Order Card containing "Not a tag" is visible', { timeout: 300 }),
+  );
+});

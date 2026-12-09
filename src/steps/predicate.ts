@@ -7,6 +7,7 @@ import type { Locator } from '@playwright/test';
 import {
   type Category,
   type Description,
+  customCategory,
   getCategory,
   type Holds,
   narrowCategory,
@@ -18,7 +19,9 @@ import { type PageTree, pageTreeOf } from './pagequery.ts';
 /** The type a description names, narrowed to its variant when one is joined to it (G138). */
 export function categoryOf(d: Description, holds?: Holds): Category | undefined {
   if (!d.category) return undefined;
-  return d.variant ? narrowCategory(d.category, d.variant, holds) : getCategory(d.category, holds);
+  return d.variant
+    ? narrowCategory(d.category, d.variant, holds)
+    : (getCategory(d.category, holds) ?? (d.custom ? customCategory(d.category) : undefined));
 }
 
 /** States whose built-in meaning is visibility: they keep their own code unless a type's slot says. */

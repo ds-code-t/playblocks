@@ -6,7 +6,7 @@
 import { NEW_STATE_NAMES } from './states.ts';
 import { type MatchMode, quotesOf } from './match.ts';
 import { PbError } from '../registry/index.ts';
-import { categoryWord, getCategory } from './categories.ts';
+import { categoryWord, customCategory, getCategory } from './categories.ts';
 
 export type Relation =
   | 'in'
@@ -23,6 +23,11 @@ export type Relation =
 export interface Description {
   /** Category as written (for example "Button"); undefined means any element. */
   category?: string;
+  /**
+   * The type name is unknown and goes through the explicit fallback definition `Custom *` (lexicon
+   * row 9, held 09:55 to 10:00): logged, outlined, never silent.
+   */
+  custom?: boolean;
   /** Visible text or accessible name. */
   text?: string;
   /** Exact text match (default) or contains ("containing"). */
@@ -329,7 +334,9 @@ function parseHead(tokens: Token[], src: string): Description {
       throw new PbError('E_INPUT', `"${name}" is lowercase in "${src}"`, {
         possibleCause: `this may be because element type names start with a capital (${name[0].toUpperCase()}${name.slice(1)}); lowercase words are value types and modifiers (batch 18)`,
       });
-    if (!getCategory(name)) {
+    if (!getCategory(name) && /^[A-Z]/.test(name) && customCategory(name)) {
+      d.custom = true;
+    } else if (!getCategory(name)) {
       throw new PbError('E_INPUT', `unknown element category "${name}" in "${src}"`, {
         possibleCause:
           'this may be because no built-in or project element type has that name (registerCategory() or a *.selectors.yaml file adds one)',
