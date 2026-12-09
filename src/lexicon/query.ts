@@ -14,6 +14,7 @@
 // - a value type reads its left side (`Price number`, `Cells count`), or wraps with `of`
 //   (`count of Rows`, `matches of /\d+/ in Price content`);
 // - `that` carries no meaning: read past, except `that is <state>` after a pick (batch 24).
+import { modifierNames } from './definitions.ts';
 import { PbError } from '../registry/index.ts';
 import { pluralOf, singularOf } from './forms.ts';
 import {
@@ -37,6 +38,8 @@ export interface Value {
   quote: 'double' | 'number' | 'template' | 'slot' | 'regex';
   /** A value type after it: "5" number, {{x}} number. */
   vtype?: string;
+  /** A comparison modifier after it (lexicon row 3): `"x" ignoring case`. */
+  modifier?: string;
 }
 
 export interface ValueList {
@@ -349,6 +352,16 @@ class Parser {
     if (vt && isValueType(vt) && this.lw(1) !== 'of') {
       v.vtype = vt;
       this.i++;
+    }
+    // A comparison modifier by name, one or more words (`ignoring case`), as defined (row 3).
+    const ahead = this.wordsAhead(4);
+    for (const name of modifierNames().sort((a, b) => b.split(' ').length - a.split(' ').length)) {
+      const parts = name.split(' ');
+      if (name !== 'normal' && parts.every((p, k) => ahead[k] === p)) {
+        v.modifier = name;
+        this.i += parts.length;
+        break;
+      }
     }
     return v;
   }
@@ -955,7 +968,8 @@ function valueText(v: Value): string {
           : v.quote === 'regex'
             ? `/${v.text}/`
             : v.text;
-  return v.vtype ? `${body} ${v.vtype}` : body;
+  const typed = v.vtype ? `${body} ${v.vtype}` : body;
+  return v.modifier ? `${typed} ${v.modifier}` : typed;
 }
 
 /** Is the operand several things (the claim agrees with it)? */

@@ -103,6 +103,8 @@ export interface Settings {
    * G170): warn (default: the step is flagged and the run log says so), error, or silent.
    */
   namedFallback: 'warn' | 'error' | 'silent';
+  /** The comparison modifier where a comparison names none (lexicon row 3): normal by default. */
+  comparison: string;
   /**
    * Deprecated (batch 7, D5 10): clean-up rules live on the utilities block
    * (pb_settings/utilities.ts, utilities({ cleanUp: { days, size, on } })). Still read, with a note, where a
@@ -451,6 +453,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   desktopGuide: 'chat window',
   unresolved: 'warn',
   namedFallback: 'warn',
+  comparison: 'normal',
   publish: 'off',
   localDashboard: false,
   failureDiagnosis: 'on',
@@ -512,6 +515,8 @@ export const SETTINGS_HELP: Record<string, string> = {
     'The audit toggle (Workbench runs only): on runs a Lighthouse audit from the start of this block to its end, covering everything nested; off here switches an inherited one off for this block. Or { categories, snapshot }: which categories (performance, accessibility, best-practices, seo; all by default) and whether to audit the page as it stands at the end (on by default; accessibility and SEO come only from that). Never readable by steps.',
   unresolved:
     'Templates still unfilled when a value is used (typed, selected, navigated to, sent in a service call or a health check, any action): warn (default; the step goes on, the run log has a warning, the step is flagged, and a later failure names it as a possible cause), error (the step fails at once and names them) or off (sent as written, no flag; a block that means to send a reference as written sets it for itself; allow is read as off). Saving a value keeps its templates; they are filled when read. Only a real template counts: a whole {{...}} on one line with no whitespace just inside either brace ({{ price }} and an unclosed {{ are plain text).',
+  comparison:
+    'The comparison modifier a comparison uses when it names none (lexicon row 3): normal (the default: white space normalised, case-sensitive), ignoring case (shipped), or one a profile defines (defineDefinition). A comparison names its own after the value: containing "x" ignoring case.',
   namedFallback:
     'A named element ({{order}}, from for every Row as "order": or a save) is found again by {{order.live}} (the same element by identity, wherever it moved) or {{order.query}} (its description run again). When one finds nothing it falls back to the other: warn (default; the step is flagged and the run log says which was used), error (the step fails), or silent.',
   keepRunsDays:
@@ -827,6 +832,8 @@ function check(p: unknown, where: string): SettingsPatch {
       typeof v !== 'number'
     )
       throw new PbError('E_INPUT', `setting "${k}" in ${where} is a number of ms`);
+    if (k === 'comparison' && (typeof v !== 'string' || !v.trim()))
+      throw new PbError('E_INPUT', `setting "comparison" in ${where} is the name of a comparison modifier`);
     if (k === 'emptyEvery' && !['fail', 'warn', 'silent'].includes(String(v)))
       throw new PbError('E_INPUT', `setting "emptyEvery" in ${where} is fail, warn or silent`);
     if (k === 'publish' && v !== 'off') {

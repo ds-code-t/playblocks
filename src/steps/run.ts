@@ -75,6 +75,7 @@ import {
   textMatches,
   chooseAgain,
   type Signature,
+  activeBranch,
   setActiveBranch,
   treeList,
   treeValue,
@@ -133,7 +134,7 @@ import {
 import { causeLine, possibleCauses } from './causes.ts';
 import { compileQuery, hasPicture, locatePicture, pageTreeOf, registerEngine } from './pagequery.ts';
 import { categoryOf, keep, matchedVariant, stateTree } from './predicate.ts';
-import { ensurePacks, packAttrs, packPrefixes } from './packs.ts';
+import { ensurePacks, packAttrs, packPrefixes, packsNow } from './packs.ts';
 import {
   ensureProfile,
   identityFallback,
@@ -230,7 +231,7 @@ import {
   ONLY_IF_RULES,
   parseConditionAction,
 } from './grammar.ts';
-import { convert, Evaluator, normaliseSentence } from '../lexicon/index.ts';
+import { convert, coreOverrides, definitionOf, Evaluator, normaliseSentence } from '../lexicon/index.ts';
 import { pageAdapter } from './lexrun.ts';
 import { findNamedLocator, nameLocator } from './named.ts';
 
@@ -2735,7 +2736,7 @@ async function runCheck(a: StepAction, ctx: RunCtx): Promise<void> {
             ? `"${a.subject}" is fully resolved`
             : `${unfilled.join(', ')} ${unfilled.length > 1 ? 'are' : 'is'} not filled`,
         );
-        if (a.check === 'verify') softFail(err);
+        if (softCheck(a.check)) softFail(err);
         else throw err;
       }
       return;
@@ -3621,6 +3622,7 @@ function treePlaceOf(ctx: RunCtx): void {
 async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
   const t0 = Date.now();
   treePlaceOf(ctx);
+  noteCoreOverrides();
   openedNow = [];
   watchLoads(ctx.page);
   newMoment();
@@ -3899,7 +3901,7 @@ async function runChain(a: StepAction, ctx: RunCtx): Promise<void> {
   const text = writeAction({ ...a, check: 'ensure' }).replace(/^ensure\s+/, '');
   const failed = ch.items.filter((_x, i) => !seen[i]).length;
   const msg = `${text}: ${ch.by === 'or' ? 'none of them held' : `${failed} of ${ch.items.length} did not hold`} after ${timeout} ms`;
-  if (a.check === 'verify') softFail(new PbError('E_ASSERT', msg));
+  if (softCheck(a.check)) softFail(new PbError('E_ASSERT', msg));
   else throw new PbError('E_ASSERT', msg);
 }
 
@@ -4245,8 +4247,36 @@ function lexEvaluator(ctx: RunCtx): Evaluator<import('./lexrun.ts').PageNode> {
   });
   return new Evaluator(adapter, {
     emptyEvery: currentSettings().emptyEvery ?? 'fail',
+    modifier: currentSettings().comparison ?? 'normal',
+    profiles: profilesNow(),
     warn: (msg) => recordEvent({ type: 'log', level: 'warn', msg }),
   });
+}
+
+/**
+ * The profiles in force for definitions (lexicon row 7): the built-in profile tree's branch, the
+ * platform profiles switched on, then the project's profile and its parents (`Pega/Claims`).
+ */
+function profilesNow(): string[] {
+  const p = (currentSettings().profile ?? '').split(/[\\/]/).filter(Boolean);
+  return [...activeBranch(), ...packsNow(), ...p.map((_, i) => p.slice(0, i + 1).join('/'))];
+}
+
+/** Whether a check word is soft (verify) or hard (ensure): its definition, which a profile can override. */
+function softCheck(word?: string): boolean {
+  const w = word ?? 'ensure';
+  const d = definitionOf('acting', w, { profiles: profilesNow() });
+  return d ? d.def.soft : w === 'verify';
+}
+
+const notedOverrides = new Set<string>();
+/** An override of a core word (every, any, no, ensure, verify) is noted in the run log once (row 7). */
+function noteCoreOverrides(): void {
+  for (const m of coreOverrides({ profiles: profilesNow() }))
+    if (!notedOverrides.has(m)) {
+      notedOverrides.add(m);
+      recordEvent({ type: 'log', level: 'warn', msg: m });
+    }
 }
 
 async function runLexCount(text: string, ctx: RunCtx): Promise<unknown> {
@@ -4286,7 +4316,7 @@ async function runLex(a: StepAction, ctx: RunCtx): Promise<unknown> {
           }
         : undefined,
     );
-    if (a.check === 'verify') {
+    if (softCheck(a.check)) {
       softFail(err);
       return false;
     }
@@ -4424,7 +4454,7 @@ async function runTensedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
       'E_ASSERT',
       `${said}: no${a.not ? ', it did' : ''} (looked back to ${new Date(since).toISOString().slice(11, 23)}; ${entries.length} change${entries.length === 1 ? '' : 's'} of that element seen)`,
     );
-    if (a.check === 'verify') softFail(err);
+    if (softCheck(a.check)) softFail(err);
     else throw err;
   }
 }
@@ -5117,7 +5147,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
         if (await testPlan([{ ...a, target: t, check: 'ensure' }], ctx, 300)) passed.push(writeTarget(t));
       if (passed.length) {
         const err = new PbError('E_ASSERT', `${writeAction(a)}: it holds for ${passed.join(', ')}`);
-        if (a.check === 'verify') softFail(err);
+        if (softCheck(a.check)) softFail(err);
         else throw err;
       }
       return;
@@ -5626,7 +5656,7 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
       else await page.keyboard.insertText(textOut(a.value, 'typed'));
       return;
     case 'assert':
-      if (a.check === 'verify') {
+      if (softCheck(a.check)) {
         // A verify fails softly: recorded, and the steps go on (its diagnosis uses the copy).
         try {
           return await runCheck(a, ctx);
@@ -6098,7 +6128,7 @@ async function runQuantifiedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
         }
       : undefined,
   );
-  if (a.check === 'verify') softFail(err);
+  if (softCheck(a.check)) softFail(err);
   else throw err;
 }
 

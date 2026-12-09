@@ -54,7 +54,25 @@ export {
   writeOperand,
 } from './query.ts';
 export {
+  type ActingDef,
+  type Coupling,
+  CORE_WORDS,
+  coreOverrides,
+  type DefScope,
+  defineDefinition,
+  definitionOf,
+  type Holds,
+  type Modifier,
+  modifierNames,
+  type QuantifierDef,
+  resetDefinition,
+  resetDefinitions,
+  type UseContext,
+} from './definitions.ts';
+export {
   type Adapter,
+  type CompareOptions,
+  holdsOf,
   type CheckResult,
   compareValues,
   convert,

@@ -13,6 +13,7 @@
 import { PbError } from '../registry/index.ts';
 import type { Claim, Filter, Operand, Position, Thing, Value } from './query.ts';
 import { isPlural } from './query.ts';
+import { definitionOf, type Holds, type UseContext } from './definitions.ts';
 
 export interface Adapter<N> {
   /** Every element of a type (any element when undefined), in page order, inside `within` when given. */
@@ -45,6 +46,21 @@ export interface EvalOptions {
   warn?: (msg: string) => void;
   /** The scope the whole query is found in (a context phrase, a loop member). */
   scope?: unknown;
+  /** The comparison modifier where a comparison names none (row 3): `normal` by default. */
+  modifier?: string;
+  /** The profiles in force, outermost first (definitions defined per profile apply there). */
+  profiles?: string[];
+}
+
+/** How a comparison is made: the modifier it names and where it is used (type, profiles). */
+export interface CompareOptions {
+  modifier?: string;
+  at?: UseContext;
+}
+
+/** What a coupling word holds on its right side, for definitions per kind of object (row 8). */
+export function holdsOf(want: unknown): Holds {
+  return want instanceof RegExp ? 'regex' : typeof want === 'number' ? 'number' : 'text';
 }
 
 /** One member of a set: an element, or a plain value. */
@@ -105,7 +121,10 @@ export function convert(x: unknown, vtype: string): unknown {
 }
 
 /** A value comparison (equaling, containing, starting with, ending with, matching, greater than, less than). */
-export function compareValues(word: string, have: unknown, want: unknown): boolean {
+export function compareValues(word: string, have: unknown, want: unknown, o: CompareOptions = {}): boolean {
+  // A coupling word defined by a type, variant or profile, or for what it holds, comes first (row 8).
+  const own = definitionOf('coupling', word, { ...o.at, holds: holdsOf(want) });
+  if (own) return own.def(have, want);
   if (word === 'greater than' || word === 'less than') {
     const h = Number(have);
     const w = Number(want);
@@ -128,19 +147,31 @@ export function compareValues(word: string, have: unknown, want: unknown): boole
   }
   const w = norm(String(want ?? ''));
   if (typeof have === 'number' && word === 'equal') return have === Number(want);
-  switch (word) {
-    case 'equal':
-      return h === w;
-    case 'contain':
-    case 'with':
-      return h.includes(w);
-    case 'start with':
-      return h.startsWith(w);
-    case 'end with':
-      return h.endsWith(w);
-    default:
-      throw new PbError('E_INPUT', `"${word}" does not compare values`);
-  }
+  const base = (a: string, b: string): boolean => {
+    switch (word) {
+      case 'equal':
+        return a === b;
+      case 'contain':
+      case 'with':
+        return a.includes(b);
+      case 'start with':
+        return a.startsWith(b);
+      case 'end with':
+        return a.endsWith(b);
+      default:
+        throw new PbError('E_INPUT', `"${word}" does not compare values`);
+    }
+  };
+  // The comparison modifier (row 3): the one the comparison names, else the default (`normal`:
+  // whitespace-normalised, done above, and case-sensitive).
+  const name = o.modifier ?? 'normal';
+  const m = definitionOf('modifier', name, o.at);
+  if (!m)
+    throw new PbError('E_INPUT', `no comparison modifier "${name}"`, {
+      possibleCause:
+        'this may be because the modifier is not defined in the profiles in force (ignoring case is shipped)',
+    });
+  return m.def(h, w, word, base);
 }
 
 // ---------- positions ----------
@@ -200,6 +231,18 @@ export class Evaluator<N> {
 
   warn(m: string): void {
     this.opts.warn?.(m);
+  }
+
+  /** A quantifier's own definition when a project or profile overrides the shipped one (row 7). */
+  quantifier(
+    word: string,
+    type?: string,
+  ): { check?(p: number, n: number): boolean; act?<T>(items: T[]): T[] } | undefined {
+    const d = definitionOf('quantifier', word, {
+      ...(type ? { type } : {}),
+      ...(this.opts.profiles ? { profiles: this.opts.profiles } : {}),
+    });
+    return d && !d.shipped ? d.def : undefined;
   }
 
   /** The members of an operand. */
@@ -292,7 +335,7 @@ export class Evaluator<N> {
     for (const s of th.states)
       set = await this.keep(set, async (n) => (await this.a.state(n, s.state)) !== !!s.not);
     if (th.pick !== undefined) set = set.length >= th.pick ? [set[th.pick - 1]] : [];
-    for (const f of th.filters) set = await this.keep(set, (n) => this.filter(n, f, scope));
+    for (const f of th.filters) set = await this.keep(set, (n) => this.filter(n, f, scope, th.type));
     if (th.nth) set = everyNth(set, th.nth);
     else if (th.position) set = pickPosition(set, th.position, (m) => this.warn(m));
     return set;
@@ -315,9 +358,23 @@ export class Evaluator<N> {
   }
 
   /** Does one candidate pass one filter? */
-  async filter(n: N, f: Filter, scope?: N): Promise<boolean> {
+  async filter(n: N, f: Filter, scope?: N, type?: string): Promise<boolean> {
     if (f.kind === 'state') return (await this.a.state(n, f.state)) !== !!f.not;
-    return (await this.couple(n, f.word, f.object, f.and, scope)) !== !!f.not;
+    return (await this.couple(n, f.word, f.object, f.and, scope, type)) !== !!f.not;
+  }
+
+  /** How a comparison against this object is made: its modifier, the type and the profiles. */
+  compareOpts(object: Operand | Fixed<N>, type?: string): CompareOptions {
+    const mod =
+      object.kind === 'value'
+        ? object.modifier
+        : object.kind === 'list'
+          ? object.items.map((x) => (x.kind === 'value' ? x.modifier : undefined)).find(Boolean)
+          : undefined;
+    return {
+      ...(mod || this.opts.modifier ? { modifier: mod ?? this.opts.modifier } : {}),
+      at: { ...(type ? { type } : {}), ...(this.opts.profiles ? { profiles: this.opts.profiles } : {}) },
+    };
   }
 
   async couple(
@@ -326,9 +383,12 @@ export class Evaluator<N> {
     object: Operand | Fixed<N>,
     and: Operand | undefined,
     scope?: N,
+    type?: string,
   ): Promise<boolean> {
     if (object.kind === 'list' && object.items.some((x) => x.kind !== 'value')) {
-      const parts = await Promise.all(object.items.map((x) => this.couple(n, word, x, undefined, scope)));
+      const parts = await Promise.all(
+        object.items.map((x) => this.couple(n, word, x, undefined, scope, type)),
+      );
       return object.by === 'and' ? parts.every(Boolean) : parts.some(Boolean);
     }
     if (object.kind === 'value' || object.kind === 'list' || object.kind === 'of') {
@@ -337,7 +397,8 @@ export class Evaluator<N> {
       );
       const have = await this.a.text(n);
       const by = object.kind === 'list' ? object.by : 'or';
-      const res = wants.map((w) => compareValues(word === 'with' ? 'contain' : word, have, w));
+      const how = this.compareOpts(object, type);
+      const res = wants.map((w) => compareValues(word === 'with' ? 'contain' : word, have, w, how));
       return by === 'and' ? res.every(Boolean) : res.some(Boolean);
     }
     if (word === 'with' || word === 'contain') {
@@ -400,7 +461,7 @@ export class Evaluator<N> {
   }
 
   /** Does one member pass a claim? */
-  async claim(it: Item<N>, c: Claim, scope?: N): Promise<boolean> {
+  async claim(it: Item<N>, c: Claim, scope?: N, type?: string): Promise<boolean> {
     let r: boolean;
     switch (c.kind) {
       case 'exists':
@@ -414,11 +475,12 @@ export class Evaluator<N> {
         r = 'node' in it && !!(await this.a.isType?.(it.node, c.type));
         break;
       case 'couple':
-        if ('node' in it) r = await this.couple(it.node, c.word, c.object, c.and, scope);
+        if ('node' in it) r = await this.couple(it.node, c.word, c.object, c.and, scope, type);
         else {
           const wants = (await this.set(c.object, scope)).map((x) => ('value' in x ? x.value : undefined));
           const by = c.object.kind === 'list' ? c.object.by : 'or';
-          const res = wants.map((w) => compareValues(c.word, it.value, w));
+          const how = this.compareOpts(c.object, type);
+          const res = wants.map((w) => compareValues(c.word, it.value, w, how));
           r = by === 'and' ? res.every(Boolean) : res.some(Boolean);
         }
         break;
@@ -440,11 +502,15 @@ export class Evaluator<N> {
       return { pass, members: members.length, passed: claim.not ? 0 : members.length };
     }
     let passed = 0;
-    for (const m of members) if (await this.claim(m, claim, scope)) passed++;
+    const type = subject.kind === 'thing' ? subject.type : undefined;
+    for (const m of members) if (await this.claim(m, claim, scope, type)) passed++;
     const n = members.length;
     let pass: boolean;
     let empty: CheckResult['empty'];
-    if (quant === 'every') {
+    // A quantifier a project or profile defines its own way (row 7): its tally decides.
+    const own = quant ? this.quantifier(quant, type) : undefined;
+    if (own?.check) pass = own.check(passed, n);
+    else if (quant === 'every') {
       if (!n) {
         const how = this.opts.emptyEvery ?? 'fail';
         empty = how;
@@ -464,6 +530,12 @@ export class Evaluator<N> {
    */
   async targets(o: Operand, scope?: N): Promise<{ items: Item<N>[]; noAction?: 'no' | 'empty' }> {
     const quant = o.kind === 'thing' ? o.quant : undefined;
+    const own = quant ? this.quantifier(quant, o.kind === 'thing' ? o.type : undefined) : undefined;
+    if (own?.act) {
+      const inner = o.kind === 'thing' ? { ...o, quant: undefined } : o;
+      const items = own.act(await this.set(inner, scope));
+      return items.length ? { items } : { items, noAction: quant === 'no' ? 'no' : 'empty' };
+    }
     if (quant === 'no') return { items: [], noAction: 'no' };
     const inner = o.kind === 'thing' && quant ? { ...o, quant: undefined } : o;
     const items = await this.set(inner, scope);
