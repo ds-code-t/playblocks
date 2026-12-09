@@ -246,3 +246,6 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 - G178 (to build: the sandbox first, `sandbox/grammar/` v9; the application after Dan reviews the recommendations): the typed block model, `some`/`all`/`no` for queries and checks, `every`/`any` for actions, the `for` block, the claim rule without `exists`, member-by-member comma lists, lists with single-quoted items, `of`/`with` as inverses, plus menus and legal-only connections.
 
+## From the lexicon talk, R3 to R10 and control words (locked, Dan, 2026-12-09 14:23; design.md, "batch 30")
+
+- G179 (to build: the sandbox first, `sandbox/grammar/` v10; the application after): control words start a sentence with a nested body, stored text always nested (`then` only in the collapsed view); one control block `if`/`verify`/`try` with else chains, `ensure` without else; the `always on` cleanup block and its variants; line joining by a trailing `,` `;` `->` and the period reset; Active Element and per-verb empty-slot defaults; `type` dropped as a verb; limits as ordinary conditions; the template block with declared kinds; sentences as pills; the claim as a filter after the pick; printed forms and minimal parentheses; the `immediately` modifier; collapsed blocks shown inline and saved.

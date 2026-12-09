@@ -146,7 +146,7 @@ Each piece has a kind; a slot accepts kinds, and a join produces a kind. This is
 10. **`in each`** for per-member positions. Recommendation: no; `the 2nd Cell in every Row` already says it.
 11. **The shapes and the layout model** of section 6. Recommendation: as written.
 
-### Held in the voice talk with Dan, 2026-12-09 11:05 to 13:20 (chat `review-1209`; held, not locked)
+### Held in the voice talk with Dan, 2026-12-09 11:05 to 13:20 (chat `review-1209`; **locked 14:23 as batch 30**, with the holds in `grammar-ambiguities.md`)
 
 Scope is the sandbox and the grammar; how the app does it is compared afterwards (Dan).
 
