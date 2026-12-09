@@ -365,6 +365,8 @@ export const CATALOG: Record<string, Category> = {
       'css=[aria-busy="true"] OR role=progressbar OR css=[data-loading="true"] OR css=.spinner OR css=.loading',
     where: 'anywhere',
     aliases: ['spinner'],
+    // Loading defines its own "wait for": until it is gone (batch 28, G177).
+    waitFor: 'gone',
   },
   progressbar: { roles: ['progressbar'], aliases: ['progress bar'], routes: LINKED_NAME },
   // ---- 6. Pictures and icons ----

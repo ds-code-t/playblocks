@@ -220,7 +220,10 @@ import {
   underTheHood,
   writeTarget,
   ONLY_IF_RULES,
+  parseConditionAction,
 } from './grammar.ts';
+import { convert, Evaluator } from '../lexicon/index.ts';
+import { pageAdapter } from './lexrun.ts';
 
 import {
   type StepMode,
@@ -1446,7 +1449,36 @@ const eachRoot = new AsyncLocalStorage<{ page: Page; loc: Locator } | undefined>
 
 function useEachRoot(ctx: RunCtx): void {
   const r = eachRoot.getStore();
-  if (r && r.page === ctx.page) ctx.root = r.loc;
+  if (r && r.page === ctx.page) {
+    ctx.root = r.loc;
+    // "it" in steps nested under a colon with a subject is that subject (batch 26, G175).
+    ctx.prev ??= r.loc;
+  }
+}
+
+/**
+ * Where a loop's "as" name goes (batch 21, G170): the data side stores a named element (its
+ * description, trusted key and snapshot, with .live and .query). The default saves the member as it
+ * was found; the data builder replaces it with its own store.
+ */
+export type NamedElementStore = (name: string, item: unknown, found: { what: string; loc?: Locator }) => void;
+let namedStore: NamedElementStore = (name, item) => data.set(name, item);
+export function setNamedElementStore(fn: NamedElementStore): void {
+  namedStore = fn;
+}
+
+/** The short "no action" label (batch 28): the step ran on nothing, so nothing was done. */
+function noActionLabel(a: StepAction, why: 'no' | 'not' | 'empty'): void {
+  recordEvent({ type: 'noAction', text: writeAction({ ...a, noAction: undefined }), why });
+  info()?.annotations.push({ type: 'no action', description: writeAction(a) });
+}
+
+/** The empty-set setting for every (batch 21): fail (default), warn or silent. */
+function emptyEveryAllows(what: string): boolean {
+  const how = currentSettings().emptyEvery ?? 'fail';
+  if (how === 'fail') return false;
+  if (how === 'warn') recordEvent({ type: 'log', level: 'warn', msg: `every ${what}: none was found` });
+  return true;
 }
 
 /** Run fn with element queries scoped to loc (the current item of a repeat with context). */
@@ -1487,6 +1519,10 @@ export async function itemsOf(
     const v = resolve(`{{${src}}}`);
     if (v !== null && v !== undefined) return { items: toList(v) };
   }
+  // Elements in the locked grammar (batch 21, 28): found by the lexicon's evaluator, each held as
+  // its own element.
+  const lexed = await lexItems(src, ctxIn);
+  if (lexed) return lexed;
   const plan = parseSentence(`get ${src}`);
   const a = plan.actions[0];
   if (plan.actions.length !== 1 || a.verb !== 'get' || !a.get)
@@ -1517,6 +1553,45 @@ export async function itemsOf(
   return { items: await runGet({ ...a, saveAs: '\u0000each' }, ctx, false) };
 }
 
+/** The members of a set of elements in the locked grammar, or undefined when it is not one. */
+async function lexItems(
+  src: string,
+  ctxIn?: RunCtx,
+): Promise<
+  | { items: unknown[]; locs: Locator[]; page: Page; locAt: (k: number) => Promise<Locator | undefined> }
+  | undefined
+> {
+  if (!/^(?:the\s+|a\s+|an\s+)?(?:\d+(?:st|nd|rd|th)\s+|"[^"]*"\s+|[a-z]+\s+)*[A-Z]/.test(src))
+    return undefined;
+  const { parseQuery } = await import('../lexicon/index.ts');
+  const { lexTypes } = await import('./grammar.ts');
+  let q: import('../lexicon/index.ts').Operand;
+  try {
+    q = parseQuery(src, { types: lexTypes }).query;
+  } catch {
+    return undefined;
+  }
+  if (q.kind !== 'thing') return undefined;
+  const ctx = ctxIn ?? (await newCtx({}, info()));
+  if (!ctx.page) return undefined;
+  const ev = lexEvaluator(ctx);
+  const found = await ev.set({ ...q, quant: undefined });
+  const nodes = found.flatMap((x) => ('node' in x ? [x.node] : []));
+  const items = await Promise.all(nodes.map(async (n) => (await frozenCopies(n.loc))[0] ?? {}));
+  const locs = nodes.map((n) => n.loc);
+  return {
+    items,
+    locs,
+    page: ctx.page,
+    locAt: async (k) => {
+      const n = nodes[k];
+      if (!n) return undefined;
+      const alive = await n.h.evaluate((x) => (x as Node).isConnected).catch(() => false);
+      return alive ? n.loc : undefined;
+    },
+  };
+}
+
 /**
  * Run body once per item, in order (Dan, 2026-12-03, locked). Each pass saves the item as
  * {{$current}} and its place as {{$loop}} (from 1). With context, a map's properties are also saved
@@ -1535,9 +1610,9 @@ export async function forEachItem(
     ? got.items
     : got.items.filter((x) => !(x && typeof x === 'object' && (x as { $skip?: unknown }).$skip));
   const shown = typeof what === 'string' ? what : 'the list';
-  if (o.need === 'every' && !items.length)
-    throw new PbError('E_NOT_FOUND', `repeat for every ${shown}: there is nothing to repeat for`, {
-      possibleCause: `this may be because "every" needs at least one; "repeat for any ${shown}" is the form that allows none`,
+  if (o.need === 'every' && !items.length && !emptyEveryAllows(shown))
+    throw new PbError('E_NOT_FOUND', `for every ${shown}: there is nothing to go through`, {
+      possibleCause: `this may be because "every" needs at least one; "for any ${shown}" is the form that allows none`,
     });
   for (let k = 0; k < items.length; k++) {
     const item = items[k];
@@ -1584,6 +1659,8 @@ export interface RunCtx {
   acted?: Locator;
   /** What carries over between phrases run in an app ("in the X Table," inside it, "it"). */
   appState?: DriverState;
+  /** Steps nested under a loop that ends the sentence with a colon (batch 28): run once per pass. */
+  nested?: () => unknown | Promise<unknown>;
 }
 
 /**
@@ -3854,13 +3931,34 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       return result;
     }
     if (a.verb === 'repeat') {
-      // The repeat covers the rest of the sentence: those phrases run once per item.
+      // A loop covers the rest of the sentence, or the steps nested under its colon (batch 28).
       const rest = actions.slice(i + 1);
+      const nested = ctx.nested;
+      const body = rest.length
+        ? () =>
+            runActions(rest, {
+              ...ctx,
+              nested: undefined,
+              prev: eachRoot.getStore()?.loc,
+              root: eachRoot.getStore()?.loc ?? ctx.root,
+            })
+        : nested
+          ? () => nested()
+          : undefined;
+      if (a.loop) return runLoop(a, body, ctx);
       const e = a.each!;
+      if (e.need === 'no') {
+        // for no Row: runs nothing (batch 28): the no-action label.
+        noActionLabel(a, 'no');
+        return result;
+      }
       await forEachItem(
         e.what,
-        { need: e.need, context: e.context },
-        () => runActions(rest, { ...ctx, prev: undefined, root: eachRoot.getStore()?.loc ?? ctx.root }),
+        { need: e.need, context: e.context || !!e.as },
+        async (item) => {
+          if (e.as) namedStore(e.as, item, { what: e.what, loc: eachRoot.getStore()?.loc });
+          return body?.();
+        },
         ctx,
       );
       return result;
@@ -3919,10 +4017,166 @@ async function runActions(actions: StepAction[], ctx: RunCtx): Promise<unknown> 
       await betweenPhrases(actions[j], actions[j + 1], ctx);
       continue;
     }
-    result = await runPhrase(a, ctx, () => inHumanMode(a, ctx));
+    if (a.repeatTimes !== undefined) {
+      // "click the Button 3 times": only this phrase repeats (batch 28).
+      const n = convert(resolveTimes(a.repeatTimes), 'times') as number;
+      const once = { ...a, repeatTimes: undefined };
+      for (let k = 0; k < n; k++) result = await runPhrase(once, ctx, () => inHumanMode(once, ctx));
+    } else result = await runPhrase(a, ctx, () => inHumanMode(a, ctx));
     await betweenPhrases(a, actions[i + 1], ctx);
   }
   return result;
+}
+
+/** A number of times: a number, {{n}}, or a count ("Rows count"). */
+function resolveTimes(t: string): unknown {
+  const s = t.trim();
+  if (/^\d+$/.test(s)) return Number(s);
+  if (/\{\{/.test(s) && /^\{\{[\s\S]*\}\}$/.test(s)) return resolve(s);
+  return resolve(s.includes('{{') ? s : `{{${s}}}`);
+}
+
+/** Does a claim hold now (a quick look, like an if's)? */
+async function claimHolds(claim: string, ctx: RunCtx): Promise<boolean> {
+  return conditionHolds(parseConditionAction(claim), ctx);
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * repeat N times / repeat until|while <claim> [or limits] (batch 28). A named limit ends the loop
+ * quietly with true or false; with none, the safety limits (1000 passes, 10 minutes) apply and
+ * running out fails (the 2026-12-03 wait rule, extended to repeat).
+ */
+async function runLoop(a: StepAction, body: (() => unknown) | undefined, ctx: RunCtx): Promise<unknown> {
+  const h = a.loop!;
+  if (h.kind === 'times') {
+    let n: number;
+    if (/\bcount$|^count\s+of\b/.test(h.times.trim()) && !h.times.includes('{{')) {
+      // "Rows count times": the count of a set, worked out on the page.
+      const r = await runLexCount(h.times, ctx);
+      n = convert(r, 'times') as number;
+    } else n = convert(resolveTimes(h.times), 'times') as number;
+    for (let k = 1; k <= n; k++) {
+      data.set('$loop', k);
+      stopIfTold();
+      await body?.();
+    }
+    return n;
+  }
+  const limited = h.limits !== undefined;
+  const maxPasses = h.limits?.times ?? 1000;
+  const end = Date.now() + (h.limits?.ms ?? 10 * 60_000);
+  for (let pass = 1; ; pass++) {
+    data.set('$loop', pass);
+    stopIfTold();
+    if (h.kind === 'while' && !(await claimHolds(h.claim, ctx))) return true;
+    await body?.();
+    if (h.kind === 'until' && (await claimHolds(h.claim, ctx))) return true;
+    if (pass >= maxPasses || Date.now() > end) {
+      if (limited) return false;
+      throw new PbError(
+        'E_TIMEOUT',
+        `${writeAction(a)}: ran out (${pass} passes) before the claim came true`,
+        {
+          possibleCause:
+            'this may be because the claim never came true; name a limit with or (or 3 minutes, or 5 times) to end it quietly with false',
+        },
+      );
+    }
+    await sleep(currentSettings().checkGap ?? 200);
+  }
+}
+
+/** The page adapter for the lexicon's evaluator, over this phrase's context. */
+function lexEvaluator(ctx: RunCtx): Evaluator<import('./lexrun.ts').PageNode> {
+  const root =
+    ctx.root &&
+    'count' in (ctx.root as object) &&
+    typeof (ctx.root as Locator).count === 'function' &&
+    ctx.root !== ctx.page
+      ? (ctx.root as Locator)
+      : undefined;
+  const adapter = pageAdapter({
+    page: ctx.page,
+    root,
+    locate: (d, within) => locate(ctx.page, d, ctx.mode, within ?? (ctx.root as Root) ?? ctx.page),
+    state: async (loc, st) => {
+      const plan = parseSentenceWithIt(`ensure it is ${st}`);
+      return testPlan(plan.actions, { ...ctx, prev: loc, timeout: 50 }, 50);
+    },
+    it: () => ctx.prev,
+  });
+  return new Evaluator(adapter, {
+    emptyEvery: currentSettings().emptyEvery ?? 'fail',
+    warn: (msg) => recordEvent({ type: 'log', level: 'warn', msg }),
+  });
+}
+
+async function runLexCount(text: string, ctx: RunCtx): Promise<unknown> {
+  const { parseQuery } = await import('../lexicon/index.ts');
+  const { lexTypes } = await import('./grammar.ts');
+  const q = parseQuery(text, { types: lexTypes }).query;
+  const items = await lexEvaluator(ctx).set(q);
+  return items[0] && 'value' in items[0] ? items[0].value : items.length;
+}
+
+/**
+ * A phrase in the locked grammar (G166 to G177), run by the lexicon's evaluator: a check tallies
+ * its members (every, any, no, the empty set), again and again until it passes or the wait time is
+ * up; an action finds its members and runs on each, as "it".
+ */
+async function runLex(a: StepAction, ctx: RunCtx): Promise<unknown> {
+  const lx = a.lex!;
+  const ev = lexEvaluator(ctx);
+  const end = Date.now() + (ctx.timeout ?? currentSettings().waitTime ?? 5000);
+  if (a.verb === 'assert' && lx.check) {
+    let r = await ev.check(lx.check.subject, lx.check.claim);
+    while (!r.pass && Date.now() < end) {
+      await sleep(200);
+      r = await ev.check(lx.check.subject, lx.check.claim);
+    }
+    recordEvent({ type: 'condition', text: writeAction(a), holds: r.pass });
+    if (r.pass) return true;
+    const err = new PbError(
+      'E_ASSERT',
+      r.empty === 'fail'
+        ? `${writeAction(a)}: nothing was found, and every needs at least one`
+        : `${writeAction(a)}: it holds for ${r.passed} of ${r.members}`,
+      r.empty === 'fail'
+        ? {
+            possibleCause:
+              'this may be because the set is empty; the emptyEvery setting can lower this, or "any" allows none',
+          }
+        : undefined,
+    );
+    if (a.check === 'verify') {
+      softFail(err);
+      return false;
+    }
+    throw err;
+  }
+  const q = lx.query!;
+  let t = await ev.targets(q);
+  // An action waits for its members to appear, as Playwright's actions do (provisional P5).
+  while (!t.items.length && !t.noAction && Date.now() < end) {
+    await sleep(200);
+    t = await ev.targets(q);
+  }
+  if (t.noAction) {
+    noActionLabel(a, t.noAction);
+    return undefined;
+  }
+  if (!t.items.length)
+    throw new PbError('E_NOT_FOUND', `${writeAction(a)}: nothing was found`, {
+      possibleCause: 'this may be because nothing on the page matches the description yet',
+    });
+  let r: unknown;
+  for (const it of t.items) {
+    if (!('node' in it)) throw new PbError('E_INPUT', `${writeAction(a)}: a value cannot be acted on`);
+    r = await runAction({ ...a, lex: undefined, target: { it: true } }, { ...ctx, prev: it.node.loc });
+  }
+  return r;
 }
 
 /**
@@ -4652,7 +4906,14 @@ async function dependingOn(a: StepAction, ctx: RunCtx): Promise<{ done: boolean;
 }
 
 async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
+  // no and not with actions do nothing (batch 28): the short no-action label.
+  if (a.noAction) {
+    noActionLabel(a, a.noAction);
+    return undefined;
+  }
+  if (a.verb === 'wait' && a.until !== undefined) return waitUntil(a, ctx);
   await pageForActor(a, ctx);
+  if (a.lex) return runLex(a, ctx);
   await preResolve(a, ctx);
   const list = listOf(a.target);
   if (list) {
@@ -5595,6 +5856,27 @@ async function runAction(a: StepAction, ctx: RunCtx): Promise<unknown> {
  * plural (more than one, each one), any (at least one), no (none), exactly N (that many). It looks
  * again until it holds or the wait runs out, like any check.
  */
+/**
+ * wait until <claim> [or limits] (batch 28): checks again and again, the gap from the checkGap
+ * setting. A named limit ends it quietly with true or false; with none, the wait time fails.
+ */
+async function waitUntil(a: StepAction, ctx: RunCtx): Promise<unknown> {
+  const cond = parseConditionAction(a.until!);
+  const limit = a.timeout ?? ctx.timeout ?? currentSettings().waitTime ?? 30_000;
+  const end = Date.now() + limit;
+  for (let pass = 1; ; pass++) {
+    if (await conditionHolds(cond, ctx)) return a.orTime ? true : undefined;
+    if ((a.orTime && a.times !== undefined && pass >= a.times) || Date.now() > end) {
+      if (a.orTime) return false;
+      throw new PbError('E_TIMEOUT', `${writeAction(a)}: the claim did not come true in ${limit} ms`, {
+        possibleCause:
+          'this may be because it never came true; a limit with or (or 20 seconds) ends the wait quietly with false',
+      });
+    }
+    await sleep(currentSettings().checkGap ?? 200);
+  }
+}
+
 async function runQuantifiedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
   const d = a.target as Description;
   const loc = await find(d, ctx);
@@ -5610,7 +5892,7 @@ async function runQuantifiedCheck(a: StepAction, ctx: RunCtx): Promise<void> {
     // every / all needs something to check (2026-12-05 judgment call, docs/research/zero-matches.md):
     // a page that has not drawn its checkboxes yet must not pass "every Checkbox is checked".
     const holds = d.every
-      ? n > 0 && ok === n
+      ? (n > 0 && ok === n) || (n === 0 && (currentSettings().emptyEvery ?? 'fail') !== 'fail')
       : d.quantity === 'any'
         ? ok > 0
         : d.quantity === 'no'
@@ -5751,6 +6033,9 @@ export async function runSentence(
   const plan = parseSentence(sentence);
   registerTestSession(undefined, page);
   const ctx: RunCtx = { page, mode: opts.mode ?? 'human', timeout: opts.timeout, caller: data.scope };
+  // The browser in focus is this page's: a loop's member and context stay put between phrases.
+  const s = focusedBrowser(undefined);
+  if (s?.current === page) ctx.session = s;
   return runActions(plan.actions, ctx);
 }
 
@@ -5940,6 +6225,9 @@ export async function pb(
             if (ti) await healthForStep(ti, ctx);
             const t0 = Date.now();
             let r: unknown;
+            // A loop ending the sentence with a colon runs the nested steps on each pass (batch 28).
+            const loopBody = !!then && !!plan.colon && plan.actions.at(-1)?.verb === 'repeat';
+            if (loopBody) ctx.nested = () => then!(undefined);
             try {
               r = await runActions(plan.actions, ctx);
             } catch (e) {
@@ -5980,7 +6268,7 @@ export async function pb(
               stepKit,
             );
             await fireTriggers('step', stepKit);
-            if (then) {
+            if (then && !loopBody) {
               setIt(r);
               if (r !== undefined) data.set('$RETURN', r);
               // A colon at the end (2026-12-04): what the last phrase found is the nested steps'

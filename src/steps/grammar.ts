@@ -15,8 +15,23 @@ import {
   tokenize,
 } from '../describe/index.ts';
 import { PbError } from '../registry/index.ts';
+import { categoryWord, getCategory } from '../describe/index.ts';
 import type { KeysBySystem, System } from '../driver/index.ts';
 import { type Tense, windowMs } from './tense.ts';
+import {
+  type Check as LexCheck,
+  type Hint,
+  type LoopHead,
+  type Operand,
+  checkQuantifiedSlots,
+  parseCheck as lexParseCheck,
+  parseLoopHead,
+  parseQuery as lexParseQuery,
+  parseWaitUntil,
+  type TypeLookup,
+  writeLimits,
+  writeLoopHead,
+} from '../lexicon/index.ts';
 
 export type Verb =
   | 'navigate'
@@ -250,7 +265,24 @@ export interface StepAction {
    * item. "every" needs at least one item; "any" allows none. A colon after it makes the current
    * item the context of the phrases that follow.
    */
-  each?: { need: 'every' | 'any'; what: string; context: boolean };
+  each?: { need: 'every' | 'any' | 'no'; what: string; context: boolean; as?: string; colon?: boolean };
+  /**
+   * repeat N times, repeat until|while <claim> [or limits] (batch 28, G177): `repeat` does the same
+   * thing again with no subject; `for every|any|no` (in each) goes through members.
+   */
+  loop?: Exclude<LoopHead, { kind: 'for' }>;
+  /** wait until <claim> (batch 28): blocks and checks again and again; with an or limit it ends quietly. */
+  until?: string;
+  /** "... 3 times" after an action (batch 28): only that phrase repeats. */
+  repeatTimes?: string;
+  /**
+   * A phrase in the locked grammar (batches 17 to 28) that the older description cannot hold
+   * (in-chain quantifiers, counts, #n picks, ranges, every Nth, value types, of): run by the lexicon's
+   * evaluator. query: an action's object; check: a check's subject and claim.
+   */
+  lex?: { text: string; query?: Operand; check?: LexCheck; to?: Operand; hints?: Hint[] };
+  /** no and not with actions (batch 28): nothing is done; the report carries a short "no action" label. */
+  noAction?: 'no' | 'not';
   /** Keys held during a click (shift-click, click ... holding "Control"). */
   modifiers?: string[];
   /** The mouse button of a click, when not the left one. */
@@ -908,6 +940,7 @@ export function splitWithJoins(sentence: string): { phrases: string[]; joins: st
     const w = /^\s*([A-Za-z][\w-]*)/.exec(rest)?.[1];
     if (!w) return false;
     if (VERB_WORDS.has(w.toLowerCase()) || w === 'I' || w === ACTOR_KEYWORD) return true;
+    if (/^for$/i.test(w)) return /^\s*for\s+(?:every|any|no)\s/i.test(rest);
     return /^(ensure|verify|save|if|else|otherwise|repeat)$/i.test(w) || /^(ensure|verify|save)/i.test(w);
   };
   // A phrase with no verb of its own after a comma carries the verb before it (Dan, 2026-12-03,
@@ -978,7 +1011,7 @@ export function splitWithJoins(sentence: string): { phrases: string[]; joins: st
     // phrase or a repeat over elements passes what it found as the context of what follows.
     if (
       colon &&
-      (/^\s*repeat\s+for\s+(?:every|any)\b/i.test(cur) || CONTEXT_START.test(cur)) &&
+      (/^\s*(?:repeat\b|for\s+(?:every|any|no)\b)/i.test(cur) || CONTEXT_START.test(cur)) &&
       (cur.match(/\{\{/g) ?? []).length === (cur.match(/\}\}/g) ?? []).length
     ) {
       phrases.push(cur.trim());
@@ -1085,6 +1118,8 @@ function parseCondition(
     [/\s+is\s+false$/i, 'false'],
     [/\s+has\s+a\s+value$/i, 'value'],
     [/\s+has\s+no\s+value$/i, 'novalue'],
+    // provisional P10: "if {{x}} exists" is the explicit form of a value as a condition.
+    [/\s+exists$/i, 'value'],
     [/\s+is\s+fully\s+resolved$/i, 'resolved'],
   ];
   // A value on its own ({{loggedIn}}, "{{x}}"), optionally with a rule after it.
@@ -1112,6 +1147,11 @@ function parseCondition(
         'this may be because what follows "if" is neither a check (if the "Cookie" Banner is visible, ...) nor a value (if {{loggedIn}}, ...)',
     });
   return { cond: a };
+}
+
+/** A claim read as an if's condition (repeat until|while, wait until; batch 28). */
+export function parseConditionAction(c: string): StepAction {
+  return { verb: 'if', ...parseCondition(c) };
 }
 
 /** The condition as written after "if". */
@@ -2195,7 +2235,7 @@ function parseAction(raw: string): StepAction {
     return { verb: 'attach', value: qv(m, 1), target: target(m[4]) };
   if (
     (m = new RegExp(
-      `^wait\\s+for\\s+(?:the\\s+)?(?:page\\s+)?loading\\s+to\\s+finish(?:\\s+or\\s+${DUR})?$`,
+      `^wait\\s+for\\s+(?:the\\s+)?(?:page\\s+)?loading(?:\\s+to\\s+finish)?(?:\\s+or\\s+${DUR})?$`,
       'i',
     ).exec(s))
   )
@@ -2473,6 +2513,166 @@ export const ONLY_IF_STATES = [
 export const ONLY_IF_RULES = ['non-blank', 'non-null', 'numbers', 'text'];
 const ONLY_IF = [...ONLY_IF_STATES, ...ONLY_IF_RULES].map((w) => w.replace(/ /g, '\\s+'));
 
+/**
+ * Element type names for the lexicon's parser (G161): the longest known name at the start of the
+ * words, capitalised, its plural read as the same type.
+ */
+export const lexTypes: TypeLookup = (words) => {
+  for (let n = Math.min(4, words.length); n >= 1; n--) {
+    const typed = words.slice(0, n).join(' ');
+    if (!/^[A-Z]/.test(typed)) continue;
+    const w = categoryWord(typed);
+    if (!w) continue;
+    if (!w.plural) return { name: typed.replace(/_/g, ' '), length: n, plural: false };
+    const sg = w.singular.split(' ').map((x, i) => (i === 0 ? x[0].toUpperCase() + x.slice(1) : x));
+    return { name: sg.join(' '), length: n, plural: true };
+  }
+  return undefined;
+};
+
+/**
+ * Words only the locked grammar has (batches 17 to 28), outside quotes: a phrase with one of these
+ * goes to the lexicon's evaluator even when the older parser would read something from it.
+ */
+const LOCKED_ONLY = [
+  /#\d/,
+  /\bevery\s+(?:\d+(?:st|nd|rd|th)|first|second|third|last)\b/i,
+  /\bfrom\s+last\b/i,
+  /\b(?:\d+(?:st|nd|rd|th)|first|last)\s+to\s+(?:\d+(?:st|nd|rd|th)|last)\b/i,
+  /\b(?:with|has|have|containing)\s+(?:every|any|no)\s+[A-Z]/,
+  /\b(?:more\s+than|fewer\s+than|at\s+least|at\s+most)\s+\d+\s+[a-z]*\s*[A-Z]/,
+  /\b(?:with|has|have|containing)\s+\d+\s+[a-z]*\s*[A-Z]/,
+  /\bequaling\b/i,
+  /\b(?:count|matches)\s+of\b/,
+  /[A-Za-z]\s+count\b/,
+  /\bin\s+(?:every|any)\s+[A-Z]/,
+  /\b(?:every|any|no)\s+[A-Z][\w-]*(?:\s+[A-Z][\w-]*)*\s+(?:is|are)\s+(?:empty|blank)\b/,
+];
+
+const outsideQuotes = (s: string) => s.replace(/"(?:\\.|[^"\\])*"|\u0002\d+\u0002/g, '""');
+
+/** Element actions the lexicon's evaluator can feed (their object is a query). */
+const LEX_ACTIONS =
+  /^(click|double-click|dblclick|right-click|rightclick|hover(?:\s+over)?|check|uncheck|clear|focus|scroll\s+to|enter|type|overwrite|paste|select|drag)\b/i;
+
+/** A phrase in the locked grammar, read by the lexicon (G166 to G177), or undefined. */
+function lexPhrase(rest: string): StepAction | undefined {
+  const s = rest.trim();
+  const chk = /^(ensure|verify)\s+(?:that\s+)?([\s\S]+)$/i.exec(s);
+  if (chk) {
+    const c = lexParseCheck(chk[2], { types: lexTypes });
+    return {
+      verb: 'assert',
+      check: chk[1].toLowerCase() as 'ensure' | 'verify',
+      lex: {
+        text: chk[2],
+        check: { subject: c.subject, claim: c.claim, ...(c.popped ? { popped: c.popped } : {}) },
+        ...(c.hints.length ? { hints: c.hints } : {}),
+      },
+    };
+  }
+  if (!LEX_ACTIONS.test(s)) return undefined;
+  // The object: the shortest verb part that reads with "it" in its place, the rest a query.
+  const cuts = [...s.matchAll(/\s+/g)].map((m) => m.index!);
+  for (const k of cuts) {
+    const head = s.slice(0, k);
+    const tail = s.slice(k).trim();
+    let base: StepAction;
+    try {
+      base = parseAction(`${head} it`);
+    } catch {
+      continue;
+    }
+    try {
+      const q = lexParseQuery(tail, { types: lexTypes, filterOnly: true });
+      return {
+        ...base,
+        target: { it: true },
+        lex: { text: tail, query: q.query, ...(q.hints.length ? { hints: q.hints } : {}) },
+      };
+    } catch {}
+  }
+  return undefined;
+}
+
+/**
+ * The older phrase parser, with the locked grammar's forms around it (batch 28): wait until <claim>,
+ * do not <action>, "... N times" after an action, and the lexicon for what only it reads.
+ */
+function parseActionLex(rest: string): StepAction {
+  const wu = parseWaitUntil(rest);
+  if (wu) {
+    return {
+      verb: 'wait',
+      until: wu.claim,
+      ...(wu.limits?.ms !== undefined ? { timeout: wu.limits.ms, orTime: true } : {}),
+      ...(wu.limits?.times !== undefined ? { times: wu.limits.times, orTime: true } : {}),
+    };
+  }
+  const not = /^(?:do\s+not|don't)\s+([\s\S]+)$/i.exec(rest.trim());
+  if (not) return { ...parseActionLex(not[1]), noAction: 'not' };
+  let old: StepAction | undefined;
+  let err: unknown;
+  const locked = LOCKED_ONLY.some((re) => re.test(outsideQuotes(rest)));
+  if (!locked) {
+    try {
+      old = parseAction(rest);
+    } catch (e) {
+      err = e;
+    }
+  }
+  if (old) {
+    // "wait for the Loading": each type defines what wait for means (batch 28); Loading's is until gone.
+    const wt = old.target as Description | undefined;
+    if (
+      old.verb === 'wait' &&
+      wt &&
+      !('it' in wt) &&
+      wt.category &&
+      !old.gone &&
+      !/\bto\s+(?:appear|disappear)\b/i.test(rest)
+    ) {
+      const own = categoryWord(wt.category)?.own;
+      if (own && getCategory(own)?.waitFor === 'gone') old = { ...old, gone: true };
+    }
+    // One quantified slot per step (batch 28): every Card to every Panel says neither each to each
+    // nor paired in order.
+    const quantOf = (x?: Target): Operand | undefined => {
+      if (!x || 'it' in x) return undefined;
+      const d = x as Description;
+      const q = d.every ? 'every' : d.quantity === 'any' ? 'any' : undefined;
+      return q ? { kind: 'thing', quant: q, states: [], filters: [] } : undefined;
+    };
+    checkQuantifiedSlots([quantOf(old.target), quantOf(old.to)], old.verb);
+    // "click no Button": runs on zero members, so nothing is done (batch 28).
+    const t = old.target as Description | undefined;
+    if (t && !('it' in t) && t.quantity === 'no' && old.verb !== 'assert' && old.verb !== 'wait')
+      return { ...old, noAction: 'no' };
+    return old;
+  }
+  // "click the Button 3 times": only that phrase repeats (batch 28).
+  const times = /^([\s\S]+?)\s+(\d+|\u0002\d+\u0002|"\u0002\d+\u0002")\s+times$/i.exec(rest.trim());
+  if (times && !/^(?:press|repeat|wait)\b/i.test(rest.trim()))
+    return { ...parseActionLex(times[1]), repeatTimes: unquoteWhole(times[2]) };
+  let lex: StepAction | undefined;
+  try {
+    lex = lexPhrase(rest);
+  } catch (e) {
+    if (!err) err = e;
+  }
+  if (lex) {
+    if (lex.lex?.query?.kind === 'thing' && lex.lex.query.quant === 'no') lex.noAction = 'no';
+    return lex;
+  }
+  if (!err)
+    try {
+      return parseAction(rest);
+    } catch (e) {
+      err = e;
+    }
+  throw err;
+}
+
 function parsePhrase(raw: string): StepAction {
   let actor: string | undefined;
   let rest: string;
@@ -2521,7 +2721,7 @@ function parsePhrase(raw: string): StepAction {
     rest = rest.slice(0, pathTail.index);
   }
   try {
-    builtIn = parseAction(rest);
+    builtIn = parseActionLex(rest);
     if (path) builtIn = { ...builtIn, path };
     if (inBrowser) builtIn = { ...builtIn, inBrowser };
     if (inApp) builtIn = { ...builtIn, inApp };
@@ -2767,6 +2967,18 @@ export function underTheHood(a: StepAction): string | undefined {
 
 /** Write one action in canonical words (with the subject and agreeing verb, if any). */
 export function writeAction(a: StepAction): string {
+  if (a.noAction === 'not') return `do not ${writeAction({ ...a, noAction: undefined })}`;
+  if (a.repeatTimes !== undefined) {
+    const n = a.repeatTimes;
+    return `${writeAction({ ...a, repeatTimes: undefined })} ${/^\d+$/.test(n) ? n : V(n)} times`;
+  }
+  if (a.lex) {
+    if (a.verb === 'assert') return `${a.check ?? 'ensure'} ${a.lex.text}`;
+    const head = writeAction({ ...a, lex: undefined, noAction: undefined });
+    return head.replace(/\bit$|\bit(?=\s)/, a.lex.text);
+  }
+  if (a.verb === 'wait' && a.until !== undefined)
+    return `wait until ${a.until}${a.orTime ? writeLimits({ ...(a.timeout !== undefined ? { ms: a.timeout } : {}), ...(a.times !== undefined ? { times: a.times } : {}) }) : ''}`;
   if (a.onlyIf) {
     const { onlyIf, ...rest } = a;
     return `${writeAction(rest)} if ${onlyIf}`;
@@ -2789,7 +3001,14 @@ export function writeAction(a: StepAction): string {
       case 'screenshot':
         return `take a screenshot${a.target ? ` of ${writeTarget(a.target)}${a.around !== undefined ? ` with ${a.around} px around it` : ''}` : ''}${a.value !== undefined ? ` as ${V(a.value)}` : ''}`;
       case 'repeat':
-        return `repeat for ${a.each!.need} ${a.each!.what}`;
+        return a.loop
+          ? writeLoopHead(a.loop)
+          : writeLoopHead({
+              kind: 'for',
+              need: a.each!.need,
+              what: a.each!.what,
+              ...(a.each!.as ? { as: a.each!.as } : {}),
+            });
       case 'if':
         return `if ${conditionText(a)}`;
       case 'elseif':
@@ -3074,7 +3293,7 @@ export function writeSentence(actions: StepAction[], raw?: Plan['raw'], original
         : prev === 'else'
           ? ' '
           : prev === 'repeat'
-            ? actions[i - 1].each!.context
+            ? actions[i - 1].each?.colon
               ? ': '
               : ', '
             : prev === 'context' ||
@@ -3263,7 +3482,8 @@ const startsWithVerb = (raw: string) => {
     (VERB_WORDS.has(w.toLowerCase()) ||
       w === 'I' ||
       w === ACTOR_KEYWORD ||
-      /^(if|else|otherwise|repeat)$/i.test(w))
+      /^(if|else|otherwise|repeat)$/i.test(w) ||
+      (/^for$/i.test(w) && /^\s*for\s+(?:every|any|no)\s/i.test(raw)))
   );
 };
 
@@ -3340,16 +3560,29 @@ function parseSealed(full: string): Plan {
       a = { verb: 'elseif', ...parseCondition(m[1]) };
     else if (/^(?:else|otherwise)$/i.test(raw)) a = { verb: 'else' };
     else if ((m = /^if\s+([\s\S]+)$/i.exec(raw))) a = { verb: 'if', ...parseCondition(m[1]) };
-    else if ((m = /^repeat\s+for\s+(every|any)\s+([\s\S]+)$/i.exec(raw)))
-      a = {
-        verb: 'repeat',
-        each: {
-          need: m[1].toLowerCase() as 'every' | 'any',
-          what: unquoteWhole(m[2].trim()),
-          context: /^:/.test(joins[i] ?? ''),
-        },
-      };
-    else if (i && /^,\s*$/.test(joins[i - 1] ?? '') && !startsWithVerb(raw)) {
+    else if (/^(?:repeat\s|for\s+(?:every|any|no)\s)/i.test(raw)) {
+      // for every|any|no <what> [as "name"], repeat N times, repeat until|while <claim> (batch 28);
+      // the old "repeat for every|any" reads as for (judgment call 5).
+      const h = parseLoopHead(raw)!;
+      a =
+        h.kind === 'for'
+          ? {
+              verb: 'repeat',
+              each: {
+                need: h.need,
+                what: unquoteWhole(h.what),
+                // for is a context phrase like "in the Row" (batch 28): its member scopes what
+                // follows and is "it" there, colon or not.
+                context: true,
+                ...(/^:/.test(joins[i] ?? '') ? { colon: true } : {}),
+                ...(h.as ? { as: h.as } : {}),
+              },
+            }
+          : {
+              verb: 'repeat',
+              loop: h.kind === 'times' ? { kind: 'times', times: unquoteWhole(h.times) } : h,
+            };
+    } else if (i && /^,\s*$/.test(joins[i - 1] ?? '') && !startsWithVerb(raw)) {
       // No verb of its own after a comma: the verb before it carries over.
       const prev = carried[i - 1] ?? parts[i - 1];
       a = carryVerb(prev, raw);
@@ -3376,7 +3609,11 @@ function parseSealed(full: string): Plan {
         possibleCause:
           'this may be because the repeat takes in the rest of the sentence, so the if lands inside the loop (an if before the repeat, or blocks, keep them apart)',
       });
-    if (['if', 'elseif', 'else', 'repeat'].includes(a.verb) && i === parts.length - 1)
+    if (
+      ['if', 'elseif', 'else', 'repeat'].includes(a.verb) &&
+      i === parts.length - 1 &&
+      !(colon && a.verb === 'repeat')
+    )
       throw new PbError('E_INPUT', `"${raw}" has no phrase after it`, {
         possibleCause:
           'this may be because an "if" or "repeat" at the end of a sentence has nothing to run (if the "Cookie" Banner is visible, click the "Accept" Button)',
@@ -3385,6 +3622,9 @@ function parseSealed(full: string): Plan {
     const refers = (x?: Target) => x && 'it' in x;
     if (
       !itFromOutside &&
+      !a.lex &&
+      // A loop over members hands each one down as "it" (batch 26).
+      !actions.some((x) => x.verb === 'repeat' && x.each) &&
       (refers(a.target) || refers(a.to)) &&
       !actions.some((x) => named(x.target) || named(x.to) || named(x.cond?.target))
     ) {
@@ -3402,7 +3642,7 @@ function parseSealed(full: string): Plan {
         possibleCause:
           'this may be because a flow is sealed and gets only its map, so it cannot be a context; steps nested under it are ordinary follow-ups',
       });
-    if (colon && i === parts.length - 1 && a.verb !== 'context')
+    if (colon && i === parts.length - 1 && a.verb !== 'context' && a.verb !== 'repeat')
       throw new PbError('E_INPUT', `"${raw}:" a colon goes after a phrase that finds something`, {
         possibleCause:
           'this may be because only a phrase that finds something can be the context of nested steps (in the "Orders" Table:)',
@@ -3413,7 +3653,7 @@ function parseSealed(full: string): Plan {
         kind: 'joiner',
         text:
           actions[i - 1].verb === 'repeat'
-            ? actions[i - 1].each!.context
+            ? actions[i - 1].each?.colon
               ? ':'
               : ','
             : actions[i - 1].verb === 'context'

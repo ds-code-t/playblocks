@@ -101,6 +101,11 @@ export function variantList(v: Variants | undefined): Variant[] {
 export interface Category {
   /** ARIA roles that match. Empty means any role. */
   roles: string[];
+  /**
+   * What "wait for" means for this type (batch 28, G177; the whole defines it): until it appears
+   * (the default) or until it is gone (Loading's built-in definition).
+   */
+  waitFor?: 'appears' | 'gone';
   /** Optional CSS selector alternative (for projects with custom widgets). */
   css?: string;
   /** Match only by text (any element). */

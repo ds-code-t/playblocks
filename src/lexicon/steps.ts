@@ -75,7 +75,7 @@ export function parseLoopHead(phrase: string, hints: Hint[] = []): LoopHead | un
   m = /^repeat\s+([\s\S]+?)\s+times$/i.exec(s);
   if (m) {
     const n = m[1].trim();
-    if (!/^(\d+|\{\{[\s\S]+\}\}|[\s\S]+\s+count|count\s+of\s+[\s\S]+)$/.test(n))
+    if (!/^(\d+|\{\{[\s\S]+\}\}|"[^"]*"|[\s\S]+\s+count|count\s+of\s+[\s\S]+)$/.test(n))
       throw new PbError('E_INPUT', `repeat takes a number: "${n}" is not one`, {
         possibleCause: `this may be because "${n}" is a set, not a number; turn it into one with count (repeat ${n} count times)`,
       });

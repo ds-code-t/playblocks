@@ -1,0 +1,120 @@
+// The locked grammar on a real page (batches 17 to 28, G166 to G177): in-chain quantifiers, counts,
+// picks, ranges, every Nth, per-member ordinals, the claim slot, loops, waits and no-action.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { type Browser, chromium, type Page } from '@playwright/test';
+import { detectBrowsers } from '../config/index.ts';
+import { data } from '../data/index.ts';
+import { runSentence } from './run.ts';
+import { setSettings } from './settings.ts';
+
+const PAGE = `<table>
+  <tr><td><input type="checkbox" aria-label="a1" checked></td><td><input type="checkbox" aria-label="a2" checked></td></tr>
+  <tr><td><input type="checkbox" aria-label="b1" checked></td><td><input type="checkbox" aria-label="b2"></td></tr>
+  <tr><td><input type="checkbox" aria-label="c1"></td><td><input type="checkbox" aria-label="c2"></td></tr>
+</table>
+<button onclick="log('Add')">Add</button>
+<button onclick="log('Save')">Save</button>
+<div id="log"></div>
+<div id="later"></div>
+<script>
+  function log(x) { document.getElementById('log').textContent += x + ';'; }
+  setTimeout(() => { document.getElementById('later').innerHTML = '<p>Done</p>'; }, 600);
+</script>`;
+
+async function open(): Promise<{ browser: Browser; page: Page }> {
+  const ch = detectBrowsers()[0];
+  const browser = await chromium.launch({
+    channel: ch && ch.channel !== 'chromium' ? ch.channel : undefined,
+    ...(process.env.CHR ? { executablePath: process.env.CHR } : {}),
+  });
+  const page = await browser.newPage();
+  await page.setContent(PAGE);
+  return { browser, page };
+}
+
+const logOf = (page: Page) => page.locator('#log').textContent();
+
+test('the locked grammar on a page: checks', async (t) => {
+  const { browser, page } = await open();
+  t.after(() => browser.close());
+  const ok = (s: string) => runSentence(page, s, { timeout: 300 });
+  const fails = (s: string) => assert.rejects(runSentence(page, s, { timeout: 300 }), Error, s);
+  // In-chain quantifiers (batch 25): the Row with every Checkbox checked is the first one.
+  await ok('ensure the Row with every Checkbox checked');
+  await ok('ensure every Row with any Checkbox checked has 2 Checkboxes');
+  await ok('ensure the Row with no Checkboxes checked');
+  await fails('ensure every Row with every Checkbox checked contains "zz"');
+  // Counts after the filters (batch 26).
+  await ok('ensure the Row with 1 checked Checkbox');
+  await ok('ensure the Row with at least 2 checked Checkboxes');
+  await fails('ensure the Row with more than 2 checked Checkboxes');
+  // A pick, then a state on it (batch 19, 24).
+  await ok('ensure Checkbox #2 is checked');
+  await fails('ensure Checkbox #4 is checked');
+  // Ranges and every Nth (batch 18, 27).
+  await ok('ensure every Checkbox in the 1st to 3rd Checkboxes is checked');
+  await fails('ensure every 2nd Checkbox is checked');
+  // The quantifier wrappers as checks (worked table).
+  await ok('ensure any Row with every Checkbox checked exists');
+  await fails('ensure no Checkbox is checked');
+  await ok('ensure Checkboxes count equals 6');
+  await fails('ensure every Dialog is visible');
+  // The empty-set setting lowers every to silent.
+  setSettings(data.scope, { emptyEvery: 'silent' });
+  try {
+    await ok('ensure every Dialog is visible');
+  } finally {
+    setSettings(data.scope, { emptyEvery: 'fail' });
+  }
+});
+
+test('the locked grammar on a page: actions, loops, waits and no-action', async (t) => {
+  const { browser, page } = await open();
+  t.after(() => browser.close());
+  const run = (s: string) => runSentence(page, s, { timeout: 2000 });
+  // An ordinal inside a quantifier works per member (batch 26).
+  await run('uncheck the 1st Checkbox in every Row');
+  assert.deepEqual(
+    await page.locator('input').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).checked)),
+    [false, true, false, false, false, false],
+  );
+  await run('check every 2nd Checkbox');
+  assert.deepEqual(
+    await page.locator('input').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).checked)),
+    [false, true, false, true, false, true],
+  );
+  // no and not with actions do nothing (batch 28).
+  await run('click no Button');
+  await run('do not click the "Save" Button');
+  assert.equal(await logOf(page), '');
+  // any with an action on nothing does nothing; every fails (batch 22).
+  await run('click any Dialog');
+  await assert.rejects(
+    runSentence(page, 'click every Dialog', { timeout: 300 }),
+    /every needs at least one|nothing/,
+  );
+  // repeat N times covers the rest of the sentence; "3 times" after a phrase only that phrase.
+  await run('repeat 2 times, click the "Add" Button');
+  assert.equal(await logOf(page), 'Add;Add;');
+  await run('click the "Save" Button 3 times');
+  assert.equal(await logOf(page), 'Add;Add;Save;Save;Save;');
+  // wait until a claim, checked every checkGap ms; with an or limit it ends quietly with false.
+  setSettings(data.scope, { checkGap: 50 });
+  assert.equal(await run('wait until the "Done" Text is visible or 5 seconds'), true);
+  assert.equal(await run('wait until the "Never" Text is visible or 300 ms'), false);
+  await assert.rejects(
+    runSentence(page, 'wait until the "Never" Text is visible', { timeout: 300 }),
+    /did not come true/,
+  );
+  // repeat until with limits: quiet true or false.
+  assert.equal(await run('repeat until the "Done" Text is visible or 3 times, click the "Add" Button'), true);
+  // for every over members, the member handed down as it.
+  await page.evaluate(() => {
+    document.getElementById('log')!.textContent = '';
+  });
+  await run('for every Button containing "a", click it');
+  assert.equal(await logOf(page), 'Save;');
+  await run('for no Button, click it');
+  assert.equal(await logOf(page), 'Save;');
+});

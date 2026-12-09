@@ -1,0 +1,135 @@
+// The page adapter for the lexicon's evaluator (AGENTS.md principle 21: the core takes generic
+// inputs, a thin adapter knows the source). Elements are Playwright locators, each held with its
+// handle so two finds of the same element compare equal. Finding a type goes through the runner's
+// own locate (words-first, profiles, packs); states go through the runner's own checks, so a state
+// means the same in the locked grammar as in the older one.
+import type { ElementHandle, Locator, Page } from '@playwright/test';
+import type { Description } from '../describe/index.ts';
+import type { Adapter, Value } from '../lexicon/index.ts';
+import { resolve } from '../template/index.ts';
+
+export interface PageNode {
+  loc: Locator;
+  h: ElementHandle;
+}
+
+export interface PageDeps {
+  page: Page;
+  /** The scope the query is found in (a context phrase, a loop member); the page when none. */
+  root?: Locator;
+  /** The runner's locate: a description to a locator of every match. */
+  locate(d: Description, within?: Locator): Promise<Locator>;
+  /** The runner's state check on one element (the same meaning as "ensure it is <state>"). */
+  state(loc: Locator, state: string): Promise<boolean>;
+  /** What `it` and `them` stand for. */
+  it?(): Locator | undefined;
+}
+
+/** A value as the run sees it: a template resolved when it is reached (the data side's resolver). */
+export function lexValue(v: Value): unknown {
+  if (v.quote === 'template') return resolve(`{{${v.text}}}`);
+  if (v.quote === 'slot') return resolve(v.text.includes('{{') ? v.text : `{{${v.text}}}`);
+  return v.text;
+}
+
+async function nodesOf(loc: Locator): Promise<PageNode[]> {
+  const hs = await loc.elementHandles();
+  return hs.map((h, i) => ({ loc: loc.nth(i), h }));
+}
+
+export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
+  const box = async (n: PageNode) => n.h.boundingBox();
+  return {
+    async find(type, { name, within }) {
+      const d: Description = {
+        ...(type ? { category: type } : {}),
+        ...(name ? { text: String(lexValue(name) ?? '') } : {}),
+        exact: true,
+        states: [],
+        context: [],
+        every: true,
+      };
+      const loc = await deps.locate(d, within?.loc ?? deps.root);
+      return nodesOf(loc);
+    },
+    state: (n, s) => deps.state(n.loc, s),
+    async relate(n, word, o) {
+      switch (word) {
+        case 'in':
+        case 'of':
+          return n.h.evaluate((x, y) => !!y && y !== x && (y as Node).contains(x as Node), o.h);
+        case 'before':
+        case 'after': {
+          const pos = await n.h.evaluate((x, y) => (x as Node).compareDocumentPosition(y as Node), o.h);
+          // FOLLOWING (4): o comes after n, so n is before o; containment does not count.
+          if (pos & 8 || pos & 16) return false;
+          return word === 'before' ? !!(pos & 4) : !!(pos & 2);
+        }
+        default: {
+          const [a, b] = [await box(n), await box(o)];
+          if (!a || !b) return false;
+          const cx = (r: typeof a) => r.x + r.width / 2;
+          const cy = (r: typeof a) => r.y + r.height / 2;
+          switch (word) {
+            case 'above':
+              return a.y + a.height <= b.y + 1;
+            case 'below':
+              return a.y >= b.y + b.height - 1;
+            case 'left of':
+              return a.x + a.width <= b.x + 1;
+            case 'right of':
+              return a.x >= b.x + b.width - 1;
+            case 'overlap':
+              return (
+                a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+              );
+            case 'near':
+              return (
+                Math.hypot(cx(a) - cx(b), cy(a) - cy(b)) <= 200 &&
+                !(await n.h.evaluate((x, y) => x === y, o.h))
+              );
+            default:
+              return false;
+          }
+        }
+      }
+    },
+    async text(n) {
+      return n.h.evaluate((x) => {
+        const el = x as HTMLInputElement;
+        if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT')
+          return el.value ?? '';
+        return (el as HTMLElement).innerText ?? el.textContent ?? '';
+      });
+    },
+    async read(n, vtype) {
+      return n.h.evaluate((x, vt) => {
+        const el = x as HTMLInputElement;
+        const shown = (el as HTMLElement).innerText ?? el.textContent ?? '';
+        const typed = 'value' in el && typeof el.value === 'string' ? el.value : undefined;
+        if (vt === 'label')
+          return el.getAttribute('aria-label') ?? (el.labels?.[0]?.innerText ?? '').trim() ?? shown;
+        if (vt === 'name') return el.getAttribute('aria-label') ?? el.getAttribute('name') ?? shown;
+        if (vt === 'content') return shown || typed || '';
+        // value, and the default value (a field's typed value, else its text).
+        return typed ?? shown;
+      }, vtype);
+    },
+    async same(a, b) {
+      return a.h.evaluate((x, y) => x === y, b.h);
+    },
+    async isType(n, type) {
+      const all = await deps.locate({ category: type, exact: true, states: [], context: [], every: true });
+      for (const h of await all.elementHandles()) if (await h.evaluate((x, y) => x === y, n.h)) return true;
+      return false;
+    },
+    value: lexValue,
+    async it() {
+      const l = deps.it?.();
+      const h = l ? await l.elementHandle().catch(() => null) : null;
+      return l && h ? [{ loc: l, h }] : undefined;
+    },
+  };
+}
+
+export type { Page };

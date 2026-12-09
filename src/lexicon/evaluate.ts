@@ -29,13 +29,13 @@ export interface Adapter<N> {
   /** A part or a reading of an element (value, content, label, name, number...); default: its default value. */
   read?(n: N, vtype?: string): Promise<unknown>;
   /** Two handles to the same element. */
-  same(a: N, b: N): boolean;
+  same(a: N, b: N): boolean | Promise<boolean>;
   /** Is the element of this type (the `is a Textbox` claim)? */
   isType?(n: N, type: string): Promise<boolean>;
   /** A value as the run sees it ({{x}} resolved lazily, when reached): the data side's hook. */
   value?(v: Value): unknown;
   /** What `it` and `them` stand for here. */
-  it?(word: 'it' | 'them'): N[] | unknown;
+  it?(word: 'it' | 'them'): N[] | unknown | Promise<N[] | unknown>;
 }
 
 export interface EvalOptions {
@@ -215,7 +215,7 @@ export class Evaluator<N> {
         return out;
       }
       case 'it': {
-        const r = this.a.it?.(o.word);
+        const r = await this.a.it?.(o.word);
         if (r === undefined) throw new PbError('E_INPUT', `"${o.word}" has nothing to refer to`);
         return Array.isArray(r) ? r.map((node) => ({ node: node as N })) : [{ value: r }];
       }
@@ -276,7 +276,11 @@ export class Evaluator<N> {
           const got = await this.nodes({ ...th, filters }, scope);
           if (!got.length && obj.quant === 'every')
             this.warn(`one ${obj.type ?? 'member'} has no ${th.type ?? 'match'} at that position`);
-          for (const g of got) if (!out.some((x) => this.a.same(x, g))) out.push(g);
+          for (const g of got) {
+            let seen = false;
+            for (const x of out) if (await this.a.same(x, g)) seen = true;
+            if (!seen) out.push(g);
+          }
         }
         return out;
       }
@@ -370,7 +374,9 @@ export class Evaluator<N> {
           ? await this.nodes({ ...object, quant: undefined, test: undefined }, scope)
           : (await this.set(object, scope)).flatMap((x) => ('node' in x ? [x.node] : []));
     const rel = async (o: N) =>
-      word === 'between' ? false : (word === 'in' && this.a.same(n, o)) || (await this.a.relate(n, word, o));
+      word === 'between'
+        ? false
+        : (word === 'in' && (await this.a.same(n, o))) || (await this.a.relate(n, word, o));
     if (word === 'between') {
       const ends = object.kind === 'thing' ? await this.nodes(object, scope) : others;
       const after = and ? (and.kind === 'thing' ? await this.nodes(and, scope) : []) : [];

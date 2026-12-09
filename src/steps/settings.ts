@@ -35,6 +35,13 @@ export interface Settings {
   waitTime?: number;
   /** How long an if, while or until condition looks before it counts as false, in ms. */
   conditionLook: number;
+  /**
+   * `every` on an empty set (batch 21, G170): fail (the default), warn, or silent. `any` is always
+   * silent and `no` is true on an empty set.
+   */
+  emptyEvery: 'fail' | 'warn' | 'silent';
+  /** The gap between checks of a `wait until` or a `repeat until|while` claim, in ms (batch 28). */
+  checkGap: number;
   /** Whether each joiner drops focus between phrases, and when. */
   focus: { normal: FocusRule; chained: FocusRule };
   /**
@@ -414,6 +421,8 @@ export const SETTINGS_DEFAULTS: Settings = {
   chainedPause: 0,
   stepPause: 0,
   conditionLook: 250,
+  emptyEvery: 'fail',
+  checkGap: 200,
   focus: { normal: 'text', chained: 'never' },
   hooks: {
     beforePhrase: { 'freeze page': { do: 'freeze page', when: { kinds: ['element'] } } },
@@ -475,6 +484,8 @@ export const SETTINGS_HELP: Record<string, string> = {
   stepPause: 'The pause between steps (ms).',
   waitTime: "How long a step waits for an element or a check before it fails (ms). Unset: Playwright's own.",
   conditionLook: 'How long an if, while or until condition looks before it counts as false (ms).',
+  emptyEvery: 'What "every" does on an empty set: fail (the default), warn, or silent (batch 21).',
+  checkGap: 'The gap between checks of a "wait until" or "repeat until|while" claim (ms).',
   'focus.normal':
     'When the normal joiner drops focus between phrases: never, after text fields (text), or after any interaction (any).',
   'focus.chained': 'When the chained joiner drops focus: never (default), text, or any.',
@@ -790,12 +801,15 @@ function check(p: unknown, where: string): SettingsPatch {
         'stepPause',
         'waitTime',
         'conditionLook',
+        'checkGap',
         'liveCache',
         'dialogWait',
       ].includes(k) &&
       typeof v !== 'number'
     )
       throw new PbError('E_INPUT', `setting "${k}" in ${where} is a number of ms`);
+    if (k === 'emptyEvery' && !['fail', 'warn', 'silent'].includes(String(v)))
+      throw new PbError('E_INPUT', `setting "emptyEvery" in ${where} is fail, warn or silent`);
     if (k === 'publish' && v !== 'off') {
       const to = typeof v === 'string' ? v : (v as { to?: unknown })?.to;
       const tok = typeof v === 'object' && v ? (v as { token?: unknown }).token : undefined;
