@@ -1,0 +1,62 @@
+# The grammar reviewed after batch 30 (2026-12-09 14:30)
+
+Written by `review-1209` at Dan's request (14:23): with batch 30 locked (control words start a sentence, their body is nested, the stored text is always nested), go through everything again. Say what that settles, what it now clashes with, and give a recommendation or judgment call for each point. Scope: the sandbox and the grammar. None of this is held; go through it one at a time.
+
+## 1. Closed by batch 30 (no decision needed, confirm only)
+
+- **Ambiguity 1** (inline `if` and commas): the stored form is nested, so the body is always clear. The one-line form is only a view.
+- **Ambiguity 12** (`ensure` inside an `if`): control words only start a sentence, so `if ensure …` cannot be built. A plain claim goes in the condition.
+- **Ambiguity 14** (trailing `if` on an action): gone; `if` only starts a sentence.
+- **R8's inline form:** a collapsed view only.
+
+## 2. Clashes with earlier locks: recommendation for each
+
+1. **Batch 29's comma list after a quantifier with actions** (`every Row is disabled, is red, click them`, run member by member). Under batch 30, per-member work is a `for every` with a nested body, and a check is a sentence of its own.
+   *Recommendation:* a check's comma list holds only claims about its subject (`ensure the Button is visible, contains "A" and is disabled`). Per-member work is written `for every Row:` with the check and the action nested. A check line may still be joined to an action by a trailing comma (R3), and that action acts on what passed (ambiguity 2), once. This keeps batch 29's guiding principle (the writer decides the order): "check each, then act on each" is a `for every`, and "check all, then act" is two lines.
+2. **Batch 28's leading context `in the Table, click …`.** `in`, `near`, `before`, `after` and `between` as a leading context govern the rest of the sentence, just like the control words.
+   *Recommendation:* treat a leading context as a control word too: it starts a sentence, with the body nested (`in the "Orders" Table:` with steps under it), and the one-line `in the Table, click …` is the collapsed view. Inside a phrase, `the Cell in the Row` stays plain scope, as with `3 times` (14:24).
+3. **The 2026-12-03 joiners.** Batch 30 makes `then` a view word. That leaves the comma, the semicolon and `->`.
+   *Recommendation:* in stored text, the comma and the semicolon both join phrases in one sentence (they differ only in settings such as pause and focus), and `->` is one gesture. A typed `then` between actions reads as a comma, and a typed `then` after a condition is converted to nesting.
+4. **`wait until` / `wait for`:** these have no body, unlike `repeat until`.
+   *Recommendation:* they stay steps (actions that block), not control words. `repeat until X:` is the control word with a body. No change.
+5. **The `verify` block with a body.** Batch 30 lets `verify` chain with `else`. That means `verify X:` with a body runs the body only when X passes, and records a soft failure when it does not.
+   *Recommendation:* yes. A `verify` with no body is the plain soft check, as before. `else` under `verify` runs on the soft failure.
+6. **What `try` attempts.** "No error is true" needs a thing to attempt.
+   *Recommendation:* `try:` with the attempt nested under it, and `else:` runs on an error, as in code. `else try:` chains a second attempt. A one-step attempt can collapse to `try click the "Save" Button, else …` in the view.
+7. **`always on` inside a nested body.**
+   *Recommendation:* after a hard failure, every remaining step is skipped except `always on` blocks, at any depth, in the order they are written. A block inside a branch that never ran is not reached. `on fail` judges the whole test so far, not only its own branch.
+8. **Pills: actions as conditions** (held: any complete step can be a pill). With `try` covering "did it work", `if (click the Button):` says the same thing a second way.
+   *Judgment call:* keep pills for things that give a value (a check, a query, a flow or step reference that returns something). Asking whether an action worked is `try`. One way per meaning, by Dan's own principle (a word needs only its category).
+
+## 3. Still open from the ambiguity list, after batch 30
+
+| # | Point | Recommendation now |
+| --- | --- | --- |
+| 4 | Mixed `and` / `or` between filters | One joining word per level; the blocks add minimal parentheses only where they are mixed (already held as the parentheses rule). |
+| 5 | `or` between filters in an action query | Allowed: it is one query, and the action takes one. |
+| 6 | Several names before a type | The values directly before a type are its list of names: `"Save" or "Cancel" Button`. |
+| 7 | Order of words before a type | One printed order: position or quantifier, count, states, name, type; typed text normalised. |
+| 8 | `not` over an `and` list | Refused with a hint; write `not containing "A" or "B"`. |
+| 9 | Verb slot word against scope (`enter "x" in the Textbox in the Dialog`) | The first slot word after the verb's first slot belongs to the verb. |
+| 10 | Plural with `the` in a check | `the Rows` means all of them, the same as `all`. |
+| 11 | A duration or `times` as a condition | Time passed since the step began, or passes run; inside a value list it stays a value. |
+| 13 | A check with nothing to claim | Passes when the set is not empty (the filter view). |
+| 15 | `under`, `next to` | Drop both: `immediately below` and `near` cover them. |
+| 16 | `with` / `containing` / `of` | Keep all three; hover shows the type's own definition. |
+| 17 | A word defined as two kinds | Refused by the save check. |
+| 18 | A count in an action (`click 3 Buttons`) | Exactly three found, then act on each; otherwise it fails. |
+| 19 | The step text block | Keep as a flagged exception (amber, quiet hint, the log shows the text before and after filling). |
+| 20 | Truth of a pill | Follows point 2.8: a check or query is true when something is left; a value follows the truthiness rule; actions go through `try`. |
+
+## 4. Lists: commas or spaces (still open)
+
+With conditions now a comma chain of clauses (`if A is visible, B is checked or C is red:`), commas in value lists would sit right beside clause commas: `if A equals "B", "C" or "D":` against `if A equals "B", C is red:`.
+
+*Recommendation:* keep batch 29: lists inside a phrase are space-separated, with single quotes around an item that holds a space. Commas are only between clauses and phrases. Punctuation alone then tells the two apart, which matters most in conditions. The blocks make no difference either way.
+
+## 5. Other things found in this pass
+
+- **`as` names on the control line:** `for every Row as "order":` works. *Recommendation:* the same `as` on `if` and the context word (`in the "Orders" Table as "t":`), so any level can be named for a later reach-back.
+- **The colon and `it`:** with every body now nested, `it` reaching a parent "only through a colon and a subject" (batch 26) is the normal case. *Recommendation:* no change.
+- **`ensure` with nothing after it** (it has no body or else): a check sentence can still end with a comma that joins an action (R3). *Recommendation:* allowed; the action runs on what passed.
+- **`and` between clauses without a comma** (`if the Row contains a Link and the Button is visible:`): *Recommendation:* typed, it is read by what follows (a thing followed by a claim starts a clause); the blocks always print the comma (ambiguity 3, held).
