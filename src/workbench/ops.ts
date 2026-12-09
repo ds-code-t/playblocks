@@ -32,6 +32,7 @@ import {
   checkSettings,
   LAUNCH_ENV,
   launchRows,
+  itReachProblems,
 } from '../steps/index.ts';
 import { setWorkbenchLaunch, type WorkbenchLaunch, workbenchLaunch } from '../config/index.ts';
 import { checkTemplate, templateForms } from '../template/index.ts';
@@ -405,7 +406,9 @@ function checkSpecText(text: string, cwd?: string): { line: number; problem: str
       for (const p of checkTemplate(sentence, cwd, known)) out.push({ line: n + 1, problem: p, sentence });
     }
   });
-  return out;
+  // `it` over the file's real nesting (batch 26, G175): under a subjectless header it is an error.
+  out.push(...itReachProblems(text));
+  return out.sort((a, b) => a.line - b.line);
 }
 
 export const checkOp = defineOp({

@@ -188,3 +188,5 @@ export { interruptedLaunches, recoverInterrupted } from './runrecover.ts';
 // Named elements on a page (batch 21, G170): naming a loop's member or a saved element, and finding
 // it again by `.live` (identity) or `.query` (its description).
 export { findNamedLocator, keyLocator, nameLocator, readElement, type TrustedKey } from './named.ts';
+// G175: a spec file's real nesting and the `it` reach rule over it (the save check).
+export { itReachProblems, type SpecStep, specSteps } from './specnest.ts';
