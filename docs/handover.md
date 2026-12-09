@@ -60,7 +60,7 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 
 ## 4. Open gaps, in order
 
-**Progress 2026-12-09 14:25 (chat `review-1209`): batch 30 locked** (`docs/design.md`; G179): R3 to R10, the first ambiguities held, and control words (start a sentence, body nested, stored text always nested, one control block, `always on`). Next: Claude's review of everything after batch 30 (`docs/research/grammar-review-after-batch-30.md`), then the rest of `docs/research/grammar-ambiguities.md`, R11, single quotes, `not`. The sandbox is not updated yet (v10 to build).
+**Progress 2026-12-09 16:27 (chat `review-1209`):** batch 30 locked at 14:23 (`docs/design.md`; G179). Since then, all 20 ambiguities have been closed and held, plus many changes to batch 30 itself (no starter-only words, inline `if` with printed `then`, `if verified` / `if able to`, `verify:` / `try:` wrappers, `always on`, `tries`, lists with spaces and single quotes). These are all in `docs/research/grammar-review-after-batch-30.md`, held, not locked. Still open: R11 (shapes and layout, with the coupling word holding its object), `not` as a switch, `as` names on `if` / context lines (and the order `try as "x"` / `as "x" try`), the rest of P1 to P10, `.live` / `.query`. Then lock as batch 31 when Dan says, and build sandbox v10 (G179).
 
 **A. Claude's recommendations, built in the sandbox (amber [R]), to go through one at a time** (`docs/research/sandbox-v9-plan.md`, section 7; the sandbox's Rules tab lists them):
 

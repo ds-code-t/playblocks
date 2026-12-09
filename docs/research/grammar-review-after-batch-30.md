@@ -69,6 +69,8 @@ With conditions now a comma chain of clauses (`if A is visible, B is checked or 
 
 **[held, Dan 16:23] Spaces and single quotes stay (batch 29 confirmed).** Inside a phrase, list items are separated by spaces, with `and` / `or` before the last; a comma always starts a new clause or phrase, never the next item. So `if A, B contains "x", C equals "y" "z" or "w":` is three conditions, the last with a list of three values. An item with a space in it is wrapped in single quotes, and that can be a whole phrase used as an item (for example a phrase pill in a list).
 
+**[held, Dan 16:27] Single quotes are required only inside lists.** Outside a list, a type name with spaces needs none: reading from the left, the parser keeps taking words while they still make a known type name, so `the Column Header Cell` is one Column Header Cell and swallows the plain `Cell` (batch 15's "longest known name wins"). In the blocks, list items are separate pieces, drawn with a small divider; this is display only, and the text stays space-separated.
+
 ## 5. Other things found in this pass
 
 - **`as` names on the control line:** `for every Row as "order":` works. *Recommendation:* the same `as` on `if` and the context word (`in the "Orders" Table as "t":`), so any level can be named for a later reach-back.
