@@ -82,6 +82,8 @@ Checked against earlier locks and the Casita retests (2026-12-07 16:20):
 
 ## Closed
 
+- `every` and `any` keep their word in a chain (locked 2026-12-08 22:28; `docs/design.md`, "batch 23"; gap G172); only `none of` becomes `no`.
+
 - Quantifier pairs and consistency (locked 2026-12-08 22:23; `docs/design.md`, "batch 22"; gap G171; worked examples in `docs/research/quantifiers-worked-examples.md`, two small points to confirm there).
 
 - Quantifiers, loops and named references (locked 2026-12-08 22:06; `docs/design.md`, "batch 21"; gap G170): answers item 12's zero matches. **Before the next build, revisit the names `.live` and `.query` (Dan, 22:06).** Still open: a state on a `#` pick; then the verb side. Still no build.

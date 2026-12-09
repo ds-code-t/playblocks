@@ -495,6 +495,10 @@ Calls 10 to 20 of `docs/review/judgment-calls-clean-sheet.md`, locked at 01:47. 
 - **Analysis, classic, no neural network:** template mining, the three change rules against the baseline, failure grouping across tests, visual change sequences; after each scenario (the reporter, off the test path, within a budget) and on demand (`analyze run`). The same for snapshots: across the pages a run kept, repeating structures and stable versus unstable attributes, with the profile builder's structure code (`learnStructure`) as a shared library (`analyze structure`; `structure.json` beside each launch). Information only: no profile decision changes (that cluster is paused).
 - **Neural models: none now**, by both research reports. The seam for a later Workbench-only provider is the OCR and similarity hooks (`registerOcr`; `search similar` is MinHash today). (Open item 44: held by Dan, 2026-12-06 19:57; not yet confirmed.)
 
+## Decisions from the lexicon talk, batch 23: `every` and `any` keep their word in a chain (locked, Dan, voice, 2026-12-08 22:28)
+
+Locked at 22:28. Gap G172. Changes batch 22's pairs: `every` and `any` read the same inside a chain (`Row with every Cell checked` needs at least one Cell, all checked; `Row with any Cell checked` at least one checked); only `none of` becomes `no` there. `all` and `a` are accepted typed forms. `with` stays as the where, the quantifier or count as the how many. Still open: whether `none of` on an empty set needs a setting.
+
 ## Decisions from the lexicon talk, batch 22: quantifier pairs and their consistency (locked, Dan, voice, 2026-12-08 22:23)
 
 Talked through 22:08 to 22:23, locked at 22:23. Gap G171. Still no build. **Dan asked for a stronger note because this is tricky:** `docs/research/quantifiers-worked-examples.md` (a working note, not part of the application).

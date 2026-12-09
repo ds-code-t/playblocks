@@ -218,3 +218,7 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 - G171 (to build, held until the grammar is complete): row 25 of the lexicon's table: quantifier wrapper and in-chain forms switching by position, the empty-set then tally order, `any` check versus action; tests from `docs/research/quantifiers-worked-examples.md`.
 
+## From the lexicon talk, `every` and `any` in a chain (locked, Dan, 2026-12-08 22:28; design.md, "batch 23")
+
+- G172 (to build, held until the grammar is complete): row 26 of the lexicon's table: `every` and `any` keep their word in a chain (`all` and `a` accepted when typed), only `none of` shows as `no`; `every` in a chain needs at least one member.
+

@@ -32,13 +32,14 @@ For actions the set is already filtered (`unchecked`), so "some pass" and "all p
 
 | Wrapper form | In-chain form | Example | Keeps the candidates where… |
 |---|---|---|---|
-| `every` | `all` | `Row with all Cells checked` | every Cell inside is checked |
-| `any` | `a` | `Row with a checked Cell` | at least one Cell inside is checked |
-| `none of` | `no` | `Row with no checked Cells` | zero Cells inside are checked |
+| `every` | `every` (`all` accepted) | `Row with every Cell checked` | it has at least one Cell, and every Cell inside is checked |
+| `any` | `any` (`a` accepted) | `Row with any Cell checked` | at least one Cell inside is checked |
+| `none of` | `no` | `Row with no Cells checked` | zero Cells inside are checked |
 
-One word, two forms by position; dragging switches the text.
+Batch 23 (22:28): only `none of` switches form; `every` and `any` read naturally in both places. `with` says where to look, the quantifier how many.
+
 
 ## Not yet settled (ask Dan; do not decide here)
 
-- `all` inside a chain on a candidate with an empty inner set (a Row with no Cells at all): by the `every` rule it would not be kept. Confirm.
+- ~~`every` inside a chain on an empty inner set~~: confirmed 22:28, the Row is not kept (overridable).
 - `none of` on an empty set has no setting of its own; it simply passes. Confirm whether it needs one.
