@@ -101,4 +101,6 @@ With conditions now a comma chain of clauses (`if A is visible, B is checked or 
 
 - **Ambiguity 6** (several names before a type): **[closed, held, Dan 16:01, against the recommendation]** It is illegal: one name per thing, and the blocks refuse a second value before a type. Write an ordinary list instead: `the "Save" Button or the "Cancel" Button`.
 
-**Untouched, still open:** ambiguities 7, 8 and 19; lists (commas or spaces; the clause chains in conditions make spaces the safer choice); R11; single quotes; `not` as a switch; `as` on `if` / context lines; P1, P5, P6 (rest), P7, P8, P10.
+- **Ambiguity 7** (order of the words before a type): **[closed, held, Dan 16:06]** The blocks print the front words in one order: position or quantifier, count, states, name, type (`the 2nd checked "Save" Button`, the 2nd of the checked ones). Typed text in another order is rearranged. The other meaning, pick then filter ("the 2nd Button, if it is checked"), is written `Button #2 that is checked`, so `checked 2nd` never needs a meaning of its own. The forms after the type are unchanged.
+
+**Untouched, still open:** ambiguities 8 and 19; lists (commas or spaces; the clause chains in conditions make spaces the safer choice); R11; single quotes; `not` as a switch; `as` on `if` / context lines; P1, P5, P6 (rest), P7, P8, P10.
