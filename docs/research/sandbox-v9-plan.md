@@ -76,7 +76,7 @@ Each piece has a kind; a slot accepts kinds, and a join produces a kind. This is
 
 **The claim slot:**
 - **[held]** The claim pops out onto the block's right.
-- **[open]** Whether it pops only when the claim spot is empty, and how to keep a trailing test inside on purpose. Fable suggested a placeable `exists`.
+- **[held, gap 2]** Only the subject's own last piece pops out; nested pieces stay put; no placeable `exists`.
 
 **Printed, never built:**
 - `for` (a quantifier block with a body);
@@ -130,7 +130,7 @@ Each piece has a kind; a slot accepts kinds, and a join produces a kind. This is
 ## 7. Open gaps, one at a time (each with Claude's recommendation)
 
 1. **[held, Dan 09:55] A comma list runs member by member,** as English reads it: `ensure every Row is enabled, click them` goes to each Row, checks it, clicks it, then the next. The quantifier on the left sets the context; the list is done for each member. To check them all first, write two sentences (`ensure every Row is enabled, then click every Row`). Each part still applies to the member, never to what a previous part left. **Guiding principle (held): the grammar follows how the sentence reads in English; the order and efficiency of the work is the writer's choice, never re-planned by the engine.** (Claude's part-by-part recommendation was not taken.)
-2. **The claim pop-out:** pop only when the claim spot is empty, and pin a trailing test inside with a placeable `exists`? Recommendation: yes.
+2. **[held, Dan 09:58] Only the subject's own last piece pops out.** In a check, the last state or coupling word at the subject's level becomes the claim (`every Checkbox is checked`: `every` is at the top, so `checked` applies to each one). A piece nested inside a coupling word's object stays put (`verify the Row with every Cell checked`: `checked` belongs to the Cells in each Row). No placeable `exists` block: with nothing to claim, the block only prints a faded `exists` (the set is not empty).
 3. **A verb dropped on a verb:** a new phrase with a comma and `it` in the new verb's slot (section 3)? Recommendation: yes.
 4. **`not` as a toggle on a filter** rather than a block? Recommendation: yes.
 5. **`between`** takes a list of exactly two? Recommendation: yes.

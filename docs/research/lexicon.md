@@ -284,6 +284,7 @@ An unresolved template is false, not an error (with batch 14's warning and flag)
 - **Held:** `of` and `with` are inverses: one whole-to-part (or associated part) relationship read in two directions, defined by each type, "inside" by default; `in` stays plain containment. This widens batch 18's "`with` makes a tight unit" and its "`of` means belongs-to".
 - **Held:** lists come from chaining like with like (no list block), `and` printed before the last item and switchable to `or`, after the value-before-type precedence binds; the plus sign on any piece offers every legal join on that side, Enter adds a list sibling.
 - **Held:** exactly-one matching is run-time behaviour, outside the grammar.
+- **Held (Dan, 09:58): only the subject's own last state or coupling word pops out as the claim;** one nested in a coupling word's object stays put (`the Row with every Cell checked`), so no placeable `exists` is needed (confirms build call 4).
 - **Held (Dan, 09:55): a comma list after a quantifier runs member by member,** as English reads it (each member: every part in order, then the next member). **Guiding principle:** the grammar follows how the sentence reads in English; the order and efficiency of the work is the writer's choice (`ensure every Row is enabled, then click every Row` checks all first), never re-planned by the engine.
 
 ## Program notes: not part of the lexicon (Dan, 12:00)
