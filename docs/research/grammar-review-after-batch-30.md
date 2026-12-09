@@ -73,3 +73,23 @@ With conditions now a comma chain of clauses (`if A is visible, B is checked or 
 - **The colon and `it`:** with every body now nested, `it` reaching a parent "only through a colon and a subject" (batch 26) is the normal case. *Recommendation:* no change.
 - **`ensure` with nothing after it** (it has no body or else): a check sentence can still end with a comma that joins an action (R3). *Recommendation:* allowed; the action runs on what passed.
 - **`and` between clauses without a comma** (`if the Row contains a Link and the Button is visible:`): *Recommendation:* typed, it is read by what follows (a thing followed by a claim starts a clause); the blocks always print the comma (ambiguity 3, held).
+
+## 6. What today's holds close or change (checked 15:30, to confirm with Dan)
+
+**Closed by later holds (confirm only):**
+- **Ambiguity 4** (mixed `and` / `or`): the minimal-parentheses rule (held 13:10) answers it.
+- **Ambiguity 11** (a duration as a condition): R6 as changed (limits are ordinary conditions); the meaning (time passed since the step began, passes run) is only detail.
+- **Ambiguity 13** (a check with nothing to claim): everything is a filter (held): false when nothing is left.
+- **Ambiguity 15** (`under`, `next to`): the `immediately` modifier and `near` cover them; drop both.
+- **Ambiguity 16** (`with` / `containing` / `of`): already as held (batch 29 and 13:20); nothing to change.
+- **Ambiguity 17** (one word as two kinds): batch 20's conflict check on save already refuses it.
+- **Ambiguity 20** (truth of a pill): `if able to` covers actions, and the filter rule covers checks and queries.
+- **Section 5:** the colon and `it` (15:00 hold), `ensure` followed by an action (14:37), and `and` between clauses (item 3, 13:52) are covered. Only `as` names on an `if` or context line remains.
+- **Provisional P2, P3, P4, P9** (joining phrases, a missing object, `ensure` / `verify`, control words) are replaced by today's holds; P6 (verb shape) in part, through the empty-slot defaults.
+
+**Changed by later holds, still open:**
+- **Ambiguity 5** (`or` between filters in an action): with `some` / `all` / `no` the only quantifiers and everything a filter, it is simply one query. Recommendation unchanged: allowed.
+- **Ambiguity 10** (plural with `the`): `the` means one, but a plural names the whole set (batch 21). Recommendation unchanged: `the Rows` = all of them.
+- **Ambiguity 18** (a count in an action): a count is now just a filter (`click 3 Buttons` = the set of exactly three, then click them all). Recommendation unchanged: fails unless exactly three are found.
+
+**Untouched, still open:** ambiguities 6, 7, 8, 9 and 19; lists (commas or spaces; the clause chains in conditions make spaces the safer choice); R11; single quotes; `not` as a switch; `as` on `if` / context lines; P1, P5, P6 (rest), P7, P8, P10.
