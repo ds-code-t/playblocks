@@ -31,6 +31,15 @@ export interface PageDeps {
  * nothing, gives no value; text with several references is filled as before.
  */
 export function lexValue(v: Value): unknown {
+  // A string holding a reference ("{{orders}}"): the string form, resolved when reached.
+  if (v.quote === 'double' && v.text.includes('{{')) {
+    try {
+      const f = lazyValue(`"${v.text}"`).get();
+      return f.missing ? undefined : f.value;
+    } catch {
+      return resolve(v.text);
+    }
+  }
   if (v.quote !== 'template' && v.quote !== 'slot') return v.text;
   const written =
     v.quote === 'template' ? `{{${v.text}}}` : v.text.includes('{{') ? `'${v.text}'` : `'{{${v.text}}}'`;

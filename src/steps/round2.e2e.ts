@@ -126,3 +126,19 @@ test('G177: drag with locked-grammar queries on both sides; one quantified slot'
   await runSentence(page, 'drag every Item containing "A" to the 1st Region', { timeout: 1000 });
   assert.equal(await page.locator('#log').textContent(), 'Card A>P1;');
 });
+
+test('row 16: Data Table, Data Row and Data Cell in steps, beside the page', async (t) => {
+  const { browser, page } = await open('<p>Orders</p>');
+  t.after(() => browser.close());
+  const { data } = await import('../data/index.ts');
+  data.set('orders', [
+    { id: 'O-1', buyer: 'Ada' },
+    { id: 'O-2', buyer: 'Bo' },
+  ]);
+  const ok = (s: string) => runSentence(page, s, { timeout: 300 });
+  await ok('ensure the Data Row containing "Ada" in {{orders}} exists');
+  await ok('ensure the "buyer" Data Cell of the Data Row #2 in {{orders}} equals "Bo"');
+  await ok('ensure every Data Row in {{orders}} contains "O-"');
+  await assert.rejects(ok('ensure the Data Row containing "Cy" in {{orders}} exists'));
+  await assert.rejects(ok('click the Data Row #1 in {{orders}}'), /a value cannot be acted on/);
+});

@@ -100,3 +100,13 @@ export {
   writeLimits,
   writeLoopHead,
 } from './steps.ts';
+export {
+  DATA_TYPES,
+  DataNode,
+  type DataSplit,
+  dataFind,
+  dataText,
+  defineDataSplit,
+  isDataType,
+  withData,
+} from './data.ts';

@@ -2544,6 +2544,8 @@ export const lexTypes: TypeLookup = (words) => {
  */
 const LOCKED_ONLY = [
   /#\d/,
+  // Data elements (lexicon row 16) are read only by the lexicon.
+  /\bData\s+(?:Table|Row|Cell)s?\b/,
   /\bevery\s+(?:\d+(?:st|nd|rd|th)|first|second|third|last)\b/i,
   /\bfrom\s+last\b/i,
   /\b(?:\d+(?:st|nd|rd|th)|first|last)\s+to\s+(?:\d+(?:st|nd|rd|th)|last)\b/i,

@@ -14,6 +14,7 @@ import { PbError } from '../registry/index.ts';
 import type { Claim, Filter, Operand, Position, Thing, Value } from './query.ts';
 import { isPlural } from './query.ts';
 import { definitionOf, type Holds, type UseContext } from './definitions.ts';
+import { DataNode, isDataType } from './data.ts';
 
 export interface Adapter<N> {
   /** Every element of a type (any element when undefined), in page order, inside `within` when given. */
@@ -79,7 +80,9 @@ function plainValue<N>(v: Value, a: Adapter<N>): unknown {
   let x: unknown =
     v.quote === 'number'
       ? Number(v.text)
-      : v.quote === 'template' || v.quote === 'slot'
+      : v.quote === 'template' ||
+          v.quote === 'slot' ||
+          (v.quote === 'double' && v.text.includes('{{') && a.value)
         ? a.value?.(v)
         : v.text;
   if (v.quote === 'template' && a.value === undefined) x = undefined;
@@ -328,14 +331,34 @@ export class Evaluator<N> {
         return out;
       }
     }
-    let set = await this.a.find(th.type, {
-      ...(th.name ? { name: th.name } : {}),
-      ...(scope !== undefined ? { within: scope } : {}),
-    });
+    let set: N[];
+    let filters = th.filters;
+    // Data elements (row 16) are found inside the value an `in` or `of` names (`the Data Row in
+    // {{orders}}`), or inside the data elements it names (`the Data Cell of the Data Row #2 in …`).
+    const dataRoot = isDataType(th.type)
+      ? filters.findIndex((f) => f.kind === 'couple' && (f.word === 'in' || f.word === 'of') && !f.not)
+      : -1;
+    if (dataRoot >= 0) {
+      const f = filters[dataRoot] as Extract<Filter, { kind: 'couple' }>;
+      filters = filters.filter((_, j) => j !== dataRoot);
+      const roots: unknown[] =
+        f.object.kind === 'value'
+          ? [new DataNode('Data Table', plainValue(f.object, this.a), 0)]
+          : f.object.kind === 'thing'
+            ? await this.nodes(f.object, scope)
+            : [];
+      set = [];
+      for (const r of roots)
+        set.push(...(await this.a.find(th.type, { ...(th.name ? { name: th.name } : {}), within: r as N })));
+    } else
+      set = await this.a.find(th.type, {
+        ...(th.name ? { name: th.name } : {}),
+        ...(scope !== undefined ? { within: scope } : {}),
+      });
     for (const s of th.states)
       set = await this.keep(set, async (n) => (await this.a.state(n, s.state)) !== !!s.not);
     if (th.pick !== undefined) set = set.length >= th.pick ? [set[th.pick - 1]] : [];
-    for (const f of th.filters) set = await this.keep(set, (n) => this.filter(n, f, scope, th.type));
+    for (const f of filters) set = await this.keep(set, (n) => this.filter(n, f, scope, th.type));
     if (th.nth) set = everyNth(set, th.nth);
     else if (th.position) set = pickPosition(set, th.position, (m) => this.warn(m));
     return set;

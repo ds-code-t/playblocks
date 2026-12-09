@@ -439,6 +439,11 @@ export const CATALOG: Record<string, Category> = {
     'ellipsis button',
     'meatball button',
   ]),
+  // Data elements (lexicon row 16), in the global profile: found inside a value (`the Data Row
+  // containing "Ada" in {{users}}`), never on the page; the container defines its split.
+  'data table': { roles: [], css: 'pb-data-element', data: true, routes: [] },
+  'data row': { roles: [], css: 'pb-data-element', data: true, routes: [] },
+  'data cell': { roles: [], css: 'pb-data-element', data: true, routes: [] },
   // The fallback for unknown type names (lexicon row 9, held 09:55 to 10:00): a type like any other,
   // listed as "Custom *"; `$tag` is the typed name as a custom tag (Order Card: order-card).
   'custom *': { roles: [], css: '$tag', routes: ['on it', 'linked', 'linked name'] },

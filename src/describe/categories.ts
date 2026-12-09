@@ -188,6 +188,11 @@ export interface Category {
   severity?: 'error' | 'warning' | 'info' | 'success';
   /** Elements with no words of their own (an icon button). */
   wordless?: boolean;
+  /**
+   * A data element type (lexicon row 16: Data Table, Data Row, Data Cell): found inside a value, never
+   * on the page; the lexicon's data side reads it.
+   */
+  data?: boolean;
   /** Named only through a column header (Column: the value cells under it). */
   columnOnly?: boolean;
   /** A copy's short history (principle 20): copied from which definition, which version, when. */

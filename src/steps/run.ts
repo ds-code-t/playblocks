@@ -231,7 +231,15 @@ import {
   ONLY_IF_RULES,
   parseConditionAction,
 } from './grammar.ts';
-import { convert, coreOverrides, definitionOf, Evaluator, normaliseSentence } from '../lexicon/index.ts';
+import {
+  convert,
+  coreOverrides,
+  DataNode,
+  definitionOf,
+  Evaluator,
+  normaliseSentence,
+  withData,
+} from '../lexicon/index.ts';
 import { pageAdapter } from './lexrun.ts';
 import { findNamedLocator, nameLocator } from './named.ts';
 
@@ -1630,7 +1638,15 @@ async function lexItems(
   if (!ctx.page) return undefined;
   const ev = lexEvaluator(ctx);
   const found = await ev.set({ ...q, quant: undefined });
-  const nodes = found.flatMap((x) => ('node' in x ? [x.node] : []));
+  // Data elements (row 16) go through as their values: `for every Data Row in {{orders}}:`.
+  if (found.some((x) => 'node' in x && x.node instanceof DataNode))
+    return {
+      items: found.map((x) => ('node' in x ? (x.node as DataNode).value : x.value)),
+      locs: [],
+      page: ctx.page,
+      locAt: async () => undefined,
+    };
+  const nodes = found.flatMap((x) => ('node' in x && !(x.node instanceof DataNode) ? [x.node] : []));
   const items = await Promise.all(nodes.map(async (n) => (await frozenCopies(n.loc))[0] ?? {}));
   const locs = nodes.map((n) => n.loc);
   return {
@@ -4229,7 +4245,9 @@ async function runLoop(a: StepAction, body: (() => unknown) | undefined, ctx: Ru
 }
 
 /** The page adapter for the lexicon's evaluator, over this phrase's context. */
-function lexEvaluator(ctx: RunCtx): Evaluator<import('./lexrun.ts').PageNode> {
+function lexEvaluator(
+  ctx: RunCtx,
+): Evaluator<import('./lexrun.ts').PageNode | import('../lexicon/index.ts').DataNode> {
   const root =
     ctx.root &&
     'count' in (ctx.root as object) &&
@@ -4247,7 +4265,8 @@ function lexEvaluator(ctx: RunCtx): Evaluator<import('./lexrun.ts').PageNode> {
     },
     it: () => ctx.prev,
   });
-  return new Evaluator(adapter, {
+  // Data elements (row 16) answer beside the page's: a query can mix them.
+  return new Evaluator(withData(adapter), {
     emptyEvery: currentSettings().emptyEvery ?? 'fail',
     modifier: currentSettings().comparison ?? 'normal',
     profiles: profilesNow(),
@@ -4342,7 +4361,8 @@ async function runLex(a: StepAction, ctx: RunCtx): Promise<unknown> {
     });
   let r: unknown;
   for (const it of t.items) {
-    if (!('node' in it)) throw new PbError('E_INPUT', `${writeAction(a)}: a value cannot be acted on`);
+    if (!('node' in it) || it.node instanceof DataNode)
+      throw new PbError('E_INPUT', `${writeAction(a)}: a value cannot be acted on`);
     r = await runAction({ ...a, lex: undefined, target: { it: true } }, { ...ctx, prev: it.node.loc });
   }
   return r;
@@ -4386,7 +4406,8 @@ async function runLexDrag(
   const dests = each ? to.items : to.items.slice(0, 1);
   const nodes = (xs: typeof from.items) =>
     xs.map((x) => {
-      if (!('node' in x)) throw new PbError('E_INPUT', `${writeAction(a)}: a value cannot be dragged`);
+      if (!('node' in x) || x.node instanceof DataNode)
+        throw new PbError('E_INPUT', `${writeAction(a)}: a value cannot be dragged`);
       return x.node.loc;
     });
   const srcs = nodes(from.items);

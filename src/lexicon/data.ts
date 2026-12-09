@@ -1,0 +1,176 @@
+// Data elements (lexicon row 16, batch 17, held 2026-12-08): Data Table (a list of maps), Data Row
+// (one map, keyed by the headers), Data Cell (one value of a row, named by its header). They live in
+// the global profile beside the element types and answer the same query words: `the Data Row
+// containing "Ada" in {{users}}`, `the "Price" Data Cell of the Data Row #2 in {{orders}}`. The whole
+// defines its split (a container type says how it divides into its parts; a project overrides it),
+// and a data element turns into its value where text is expected.
+//
+// The core: plain values, no pages (principle 21). `withData` wraps any adapter so a query can mix
+// data and elements; the evaluator finds data members inside a value named by `in` or `of`.
+import { PbError } from '../registry/index.ts';
+import type { Adapter } from './evaluate.ts';
+
+export const DATA_TYPES = ['Data Table', 'Data Row', 'Data Cell'] as const;
+
+const key = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+
+/** Is this type name one of the data element types? */
+export function isDataType(type: string | undefined): boolean {
+  return !!type && DATA_TYPES.some((t) => key(t) === key(type));
+}
+
+/** One data element: its value, its header (a cell's name), the element it was split from. */
+export class DataNode {
+  readonly type: string;
+  readonly value: unknown;
+  readonly header?: string;
+  readonly parent?: DataNode;
+  readonly index: number;
+  constructor(type: string, value: unknown, index: number, parent?: DataNode, header?: string) {
+    this.type = type;
+    this.value = value;
+    this.index = index;
+    if (parent) this.parent = parent;
+    if (header !== undefined) this.header = header;
+  }
+}
+
+/** How a container divides into its parts (row 16: the whole defines its split). */
+export type DataSplit = (value: unknown) => { value: unknown; header?: string }[];
+
+const splits = new Map<string, DataSplit>();
+const SHIPPED: Record<string, DataSplit> = {
+  // A table is a list of maps (rows); a single map is a table of one row.
+  'data table': (v) =>
+    Array.isArray(v) ? v.map((value) => ({ value })) : v && typeof v === 'object' ? [{ value: v }] : [],
+  // A row is one map: each entry a cell named by its key; a list row gives cells by position.
+  'data row': (v) =>
+    Array.isArray(v)
+      ? v.map((value, i) => ({ value, header: String(i + 1) }))
+      : v && typeof v === 'object'
+        ? Object.entries(v as Record<string, unknown>).map(([header, value]) => ({ value, header }))
+        : [],
+};
+
+/** Define how a data container splits into its parts (a project's or a profile's own; undefined resets). */
+export function defineDataSplit(type: string, split: DataSplit | undefined): void {
+  if (!isDataType(type))
+    throw new PbError('E_INPUT', `"${type}" is not a data container (Data Table, Data Row)`);
+  if (split) splits.set(key(type), split);
+  else splits.delete(key(type));
+}
+
+function splitOf(type: string): DataSplit | undefined {
+  return splits.get(key(type)) ?? SHIPPED[key(type)];
+}
+
+/** A data value as text (row 16: data turns into its value where text is expected). */
+export function dataText(v: unknown): string {
+  if (v instanceof DataNode) return dataText(v.value);
+  if (v === undefined || v === null) return '';
+  if (Array.isArray(v)) return v.map(dataText).join('\n');
+  if (typeof v === 'object')
+    return Object.values(v as Record<string, unknown>)
+      .map(dataText)
+      .join(' ');
+  return String(v);
+}
+
+/** Every data element of a type inside a value (the value itself as a Data Table when asked). */
+export function dataFind(type: string, root: unknown, within?: DataNode): DataNode[] {
+  const t = key(type);
+  const tableOf = (v: unknown, parent?: DataNode) => new DataNode('Data Table', v, 0, parent);
+  const top = within ?? tableOf(root);
+  const rowsOf = (n: DataNode): DataNode[] =>
+    key(n.type) === 'data table'
+      ? (splitOf('data table')?.(n.value) ?? []).map(
+          (p, i) => new DataNode('Data Row', p.value, i, n, p.header),
+        )
+      : [];
+  const cellsOf = (n: DataNode): DataNode[] =>
+    key(n.type) === 'data row'
+      ? (splitOf('data row')?.(n.value) ?? []).map(
+          (p, i) => new DataNode('Data Cell', p.value, i, n, p.header),
+        )
+      : [];
+  if (t === 'data table') return within ? (key(within.type) === 'data table' ? [within] : []) : [top];
+  if (t === 'data row') return key(top.type) === 'data table' ? rowsOf(top) : [];
+  if (t === 'data cell')
+    return key(top.type) === 'data row' ? cellsOf(top) : rowsOf(top).flatMap((r) => cellsOf(r));
+  return [];
+}
+
+const inside = (n: DataNode, o: DataNode): boolean => {
+  for (let p = n.parent; p; p = p.parent)
+    if (p === o || (p.value === o.value && p.type === o.type)) return true;
+  return false;
+};
+
+/**
+ * An adapter that also answers data elements: a DataNode is read, compared and related here; every
+ * other node goes to the inner adapter. `find` for a data type needs a root (`within`), which the
+ * evaluator takes from an `in` or `of` value.
+ */
+export function withData<N>(inner: Adapter<N>): Adapter<N | DataNode> {
+  const isData = (n: unknown): n is DataNode => n instanceof DataNode;
+  return {
+    async find(type, opts) {
+      if (isDataType(type)) {
+        const root = opts.within;
+        if (!isData(root)) return [];
+        let got = dataFind(type!, undefined, root);
+        if (opts.name) {
+          const want = String(inner.value?.(opts.name) ?? opts.name.text);
+          got = got.filter((n) => (n.header ?? dataText(n)) === want);
+        }
+        return got;
+      }
+      return (await inner.find(type, {
+        ...opts,
+        within: isData(opts.within) ? undefined : opts.within,
+      })) as N[];
+    },
+    async state(n, s) {
+      if (!isData(n)) return inner.state(n, s);
+      const t = dataText(n);
+      if (s === 'empty') return t === '';
+      if (s === 'blank') return t.trim() === '';
+      return false;
+    },
+    async relate(n, word, o, types) {
+      if (isData(n) || isData(o)) {
+        if (!isData(n) || !isData(o)) return false;
+        if (word === 'in' || word === 'of') return inside(n, o);
+        if (word === 'before') return n.parent === o.parent && n.index < o.index;
+        if (word === 'after') return n.parent === o.parent && n.index > o.index;
+        return false;
+      }
+      return inner.relate(n, word, o, types);
+    },
+    async text(n) {
+      return isData(n) ? dataText(n) : inner.text(n);
+    },
+    async read(n, vtype) {
+      if (isData(n)) return vtype === 'name' || vtype === 'label' ? (n.header ?? '') : n.value;
+      return inner.read ? inner.read(n, vtype) : inner.text(n);
+    },
+    same(a, b) {
+      if (isData(a) || isData(b))
+        return (
+          isData(a) &&
+          isData(b) &&
+          a.type === b.type &&
+          a.index === b.index &&
+          a.parent?.value === b.parent?.value &&
+          a.value === b.value
+        );
+      return inner.same(a, b);
+    },
+    async isType(n, type) {
+      if (isData(n)) return key(n.type) === key(type);
+      return inner.isType ? inner.isType(n, type) : false;
+    },
+    ...(inner.value ? { value: inner.value.bind(inner) } : {}),
+    ...(inner.it ? { it: inner.it.bind(inner) as Adapter<N | DataNode>['it'] } : {}),
+  };
+}
