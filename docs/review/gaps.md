@@ -214,3 +214,7 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 - G170 (to build, held until the grammar is complete; revisit the names `.live` and `.query` first): row 24 of the lexicon's table: quantifier wrappers and the empty-set setting (`every` fails, `any` silent), `for` loops, `as "name"` names with `{{name}}`, `key` value type skipped by `it`, a name storing description, trusted key and snapshot, each type's default value, `.live` and `.query` with a warned fallback.
 
+## From the lexicon talk, quantifier pairs (locked, Dan, 2026-12-08 22:23; design.md, "batch 22")
+
+- G171 (to build, held until the grammar is complete): row 25 of the lexicon's table: quantifier wrapper and in-chain forms switching by position, the empty-set then tally order, `any` check versus action; tests from `docs/research/quantifiers-worked-examples.md`.
+

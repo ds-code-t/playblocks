@@ -495,6 +495,16 @@ Calls 10 to 20 of `docs/review/judgment-calls-clean-sheet.md`, locked at 01:47. 
 - **Analysis, classic, no neural network:** template mining, the three change rules against the baseline, failure grouping across tests, visual change sequences; after each scenario (the reporter, off the test path, within a budget) and on demand (`analyze run`). The same for snapshots: across the pages a run kept, repeating structures and stable versus unstable attributes, with the profile builder's structure code (`learnStructure`) as a shared library (`analyze structure`; `structure.json` beside each launch). Information only: no profile decision changes (that cluster is paused).
 - **Neural models: none now**, by both research reports. The seam for a later Workbench-only provider is the OCR and similarity hooks (`registerOcr`; `search similar` is MinHash today). (Open item 44: held by Dan, 2026-12-06 19:57; not yet confirmed.)
 
+## Decisions from the lexicon talk, batch 22: quantifier pairs and their consistency (locked, Dan, voice, 2026-12-08 22:23)
+
+Talked through 22:08 to 22:23, locked at 22:23. Gap G171. Still no build. **Dan asked for a stronger note because this is tricky:** `docs/research/quantifiers-worked-examples.md` (a working note, not part of the application).
+
+- **One word, two forms by position:** `every` / `all`, `any` / `a`, `none of` / `no`; the wrapper form outside, the in-chain form a filter inside Queries, asked once per candidate (`Row with no Cells`, `Row with all Cells checked`).
+- **Two questions in order:** is the set empty (`every` fails by default, overridable; `any` and `none of` assume nothing), then how the members tally.
+- **Check versus action:** `any` as a check is false on zero; `any` with an action acts on whichever exist and does nothing on zero (`click any unchecked Checkbox`); `every` is strict in both.
+
+Checked against earlier locks: batch 21's `no` as the wrapper becomes `none of`, `no` staying the in-chain form (it was held at 16:27 as the existence word, which fits). Batch 21's `any` with actions stands.
+
 ## Decisions from the lexicon talk, batch 21: quantifiers, loops and named references (locked, Dan, voice, 2026-12-08 22:06)
 
 Talked through 21:27 to 22:06 (`docs/research/lexicon.md`, "Quantifiers, loops and named references"), locked at 22:06 ("lock it in"). Gap G170. Still no build until the grammar is complete. **The names `.live` and `.query` are kept for now, but Dan wants them revisited before the next build.**

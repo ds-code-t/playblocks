@@ -82,6 +82,8 @@ Checked against earlier locks and the Casita retests (2026-12-07 16:20):
 
 ## Closed
 
+- Quantifier pairs and consistency (locked 2026-12-08 22:23; `docs/design.md`, "batch 22"; gap G171; worked examples in `docs/research/quantifiers-worked-examples.md`, two small points to confirm there).
+
 - Quantifiers, loops and named references (locked 2026-12-08 22:06; `docs/design.md`, "batch 21"; gap G170): answers item 12's zero matches. **Before the next build, revisit the names `.live` and `.query` (Dan, 22:06).** Still open: a state on a `#` pick; then the verb side. Still no build.
 
 - Word forms (locked 2026-12-08 21:26; `docs/design.md`, "batch 20"; gap G169): every query word has filter and claim forms, variations from a dictionary stored in the definition, autocomplete and spell check, blocks rewrite their text by position. Still open: the quantifiers (being rethought), a state on a `#` pick. Still no build.
