@@ -1368,3 +1368,53 @@ details.setting-group > summary {
 #category-list li.main-area.defined {
   border-style: solid;
 }
+
+/* Steps in the locked grammar (lexrows.js, batches 24 to 28). The claim slot is yellow, as in the
+   grammar sandbox; an unwritten `exists` is a ghost; a piece that moved into the slot glows once. */
+.pb-claim-field > rect,
+.pb-claim-field > .blocklyFieldRect {
+  stroke: #ffd84a !important;
+  stroke-width: 3px !important;
+}
+.pb-ghost-field .blocklyText,
+.pb-ghost-field.blocklyText {
+  fill-opacity: 0.55 !important;
+  font-style: italic;
+}
+.pb-pop-field {
+  animation: pb-pop 0.8s ease-out;
+}
+@keyframes pb-pop {
+  0% {
+    filter: drop-shadow(0 0 0 #ffd84a);
+  }
+  30% {
+    filter: drop-shadow(0 0 9px #ffd84a);
+  }
+  100% {
+    filter: drop-shadow(0 0 0 #ffd84a);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pb-pop-field {
+    animation: none;
+  }
+}
+.pb-pos-field > rect,
+.pb-pos-field > .blocklyFieldRect {
+  stroke: #e08a00 !important;
+  stroke-width: 1.5px !important;
+}
+/* The no-action label (batch 28): short, flagged, quiet. */
+.blocklyText.pb-noaction {
+  fill: #fff !important;
+  fill-opacity: 0.75 !important;
+  font-style: italic;
+  font-size: 11px !important;
+}
+/* Quiet hints: grey, never the warning triangle. */
+.blocklyText.pb-hint {
+  fill: #fff !important;
+  fill-opacity: 0.7 !important;
+  font-size: 11px !important;
+}

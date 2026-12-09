@@ -8,6 +8,8 @@
 <!--config-->
 <script src="vendor/blockly/blockly_compressed.js"></script>
 <script src="vendor/blockly/msg/en.js"></script>
+<!-- The step grammar's core, the lexicon module itself, served as ES modules (libserve.ts). -->
+<script>window.pbLexReady = import('/lib/lexicon/index.js').then((m) => (window.pbLex = m), (e) => console.warn('the grammar core did not load:', e));</script>
 </head>
 <body>
 <header>
@@ -185,6 +187,7 @@
 <script src="api.js"></script>
 <script src="styles.js"></script>
 <script src="pills.js"></script>
+<script src="lexrows.js"></script>
 <script src="blocks.js"></script>
 <script src="app.js"></script>
 <script src="picture.js"></script>

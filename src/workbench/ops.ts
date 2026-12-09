@@ -33,6 +33,7 @@ import {
 } from '../steps/index.ts';
 import { setWorkbenchLaunch, type WorkbenchLaunch, workbenchLaunch } from '../config/index.ts';
 import { checkTemplate } from '../template/index.ts';
+import { normaliseSentence, singularOf } from '../lexicon/index.ts';
 import { RESULTS_DIR, type RunRecord } from '../records/index.ts';
 
 type Blocks = SpecModel['blocks'];
@@ -51,21 +52,64 @@ function annotateSteps(model: SpecModel): void {
     try {
       const p = parseSentence(b.sentence);
       b.phrase = { actions: p.actions, raw: p.raw };
+      // Older forms read with a quiet hint (batch 26): the normaliser's, the Workbench shows them.
+      const hints = stepHints(b.sentence);
+      if (hints.length) b.phrase.hints = hints;
     } catch (e) {
       b.invalid = (e as Error).message;
     }
   });
 }
 
+/** The normaliser's hints for a sentence (older forms read as the locked ones), or none. */
+export function stepHints(sentence: string): { from: string; to: string; why: string; text: string }[] {
+  try {
+    const n = normaliseSentence(sentence);
+    // `no` and `do not` with an action have their own quiet label (the no-action label).
+    const hints = n.hints.filter((h) => !(h.to === '' && (h.from === 'no' || h.from === 'do not')));
+    let text = n.text;
+    // Where the normaliser reads a word as another but leaves the text as typed (`all` read as
+    // `every`), the locked form swaps that word, outside quotes, and only if the result still reads.
+    for (const h of hints) {
+      if (!/^[a-z][a-z ]*$/i.test(h.from) || !/^[a-z][a-z ]*$/i.test(h.to)) continue;
+      let swapped = text.replace(/"[^"]*"|'[^']*'|\{\{[\s\S]*?\}\}|[^"'{]+/g, (part) =>
+        /^["'{]/.test(part) ? part : part.replace(new RegExp(`\\b${h.from}\\b`), h.to),
+      );
+      if (swapped === text) continue;
+      // every and any wrap a singular type (every Row), as the blocks write them.
+      if (h.to === 'every' || h.to === 'any')
+        swapped = swapped.replace(
+          new RegExp(`\\b${h.to} ([A-Z][\\w-]*)`),
+          (_m, w: string) => `${h.to} ${singularOf(w)?.word ?? w}`,
+        );
+      try {
+        parseSentence(swapped);
+        text = swapped;
+      } catch {}
+    }
+    return hints.map((h) => ({ ...h, text }));
+  } catch {
+    return [];
+  }
+}
+
 /** Turn edited phrase steps back into sentences (unchanged phrases keep their text). */
 function writeEditedSteps(model: SpecModel): void {
   eachStep(model.blocks, (b) => {
     const p = b.phrase;
-    if (p?.edited) {
+    const joins = (p as { joins?: (string | null)[] } | undefined)?.joins;
+    // Nothing changed in the block: the sentence stays exactly as typed (a lone colon header such
+    // as `for every Row as "r":` does not survive the writer on its own).
+    const same =
+      p?.edited &&
+      JSON.stringify(p.edited) === JSON.stringify(p.actions) &&
+      (!joins || joins.every((j, k) => j === null || j === undefined || j === p.raw.joins[k]));
+    if (p?.edited && !same) {
       // Joiners chosen in the block (then, and, a comma, _) replace the ones typed.
-      const joins = (p as { joins?: (string | null)[] }).joins;
       const raw = joins ? { ...p.raw, joins: joins.map((j, k) => j ?? p.raw.joins[k]) } : p.raw;
-      const sentence = writeSentence(p.edited as StepAction[], raw, p.actions as StepAction[]);
+      let sentence = writeSentence(p.edited as StepAction[], raw, p.actions as StepAction[]);
+      // A colon header edited in the blocks keeps its colon (its nested steps follow it).
+      if (/:\s*$/.test(b.sentence) && !/:\s*$/.test(sentence)) sentence = `${sentence}:`;
       parseSentence(sentence);
       b.sentence = sentence;
     }

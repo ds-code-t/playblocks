@@ -33,7 +33,13 @@ export type Block =
       /** Its own table (read from opts: table: table([...])). */
       table?: BlockTable;
       /** Set when the sentence is a built-in phrase step: its actions and raw text (spec.open). */
-      phrase?: { actions: unknown[]; raw: { phrases: string[]; joins: string[] }; edited?: unknown[] };
+      phrase?: {
+        actions: unknown[];
+        raw: { phrases: string[]; joins: string[] };
+        edited?: unknown[];
+        /** The normaliser's hints for older forms (batch 26), with the sentence in the locked form. */
+        hints?: { from: string; to: string; why: string; text: string }[];
+      };
       /** Set when the sentence is not a built-in phrase step: why (it opens as a custom step). */
       invalid?: string;
       /** Disabled: skip: true in its options. */

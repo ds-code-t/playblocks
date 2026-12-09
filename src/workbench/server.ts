@@ -12,6 +12,7 @@ import { parseSentence, runSentence } from '../steps/index.ts';
 import { openWindow } from './window.ts';
 import { Collab } from './collab.ts';
 import { isInside } from './ops.ts';
+import { lexiconModule } from './libserve.ts';
 
 export const SITE = join(dirname(import.meta.filename), 'site');
 
@@ -125,6 +126,18 @@ export async function startWorkbench(o: WorkbenchOptions): Promise<Workbench> {
         `<script>window.PB = ${JSON.stringify({ token, surface: o.human ? 'gui-human' : 'gui' })};</script>`,
       );
       res.writeHead(200, { 'content-type': TYPES['.html'], 'cache-control': 'no-store' }).end(html);
+      return true;
+    }
+    // The step grammar's core as browser modules: the blocks use the lexicon itself (libserve.ts).
+    const lib = /^\/lib\/lexicon\/([\w-]+)\.js$/.exec(url.pathname);
+    if (lib) {
+      void lexiconModule(lib[1]).then(
+        (code) => {
+          if (code === undefined) res.writeHead(404).end();
+          else res.writeHead(200, { 'content-type': TYPES['.js'], 'cache-control': 'no-cache' }).end(code);
+        },
+        (e: Error) => res.writeHead(500, { 'content-type': 'text/plain' }).end(e.message),
+      );
       return true;
     }
     const rel = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, '');

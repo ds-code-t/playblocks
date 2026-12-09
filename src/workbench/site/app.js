@@ -1114,6 +1114,42 @@
     callback: (s) => openPicker({ after: s.block }),
     weight: 2,
   });
+  // An older form read with a hint (batch 26): rewrite the step as the normaliser writes it.
+  Blockly.ContextMenuRegistry.registry.register({
+    id: 'pb_locked_form',
+    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+    displayText: 'Write it in the locked form',
+    preconditionFn: (s) => (s.block?.type === 'pb_phrase' && s.block.hints_?.length ? 'enabled' : 'hidden'),
+    callback: (s) => rewriteLocked(s.block).catch((e) => status(e.message, true)),
+    weight: 3,
+  });
+  async function rewriteLocked(b) {
+    const text = b.hints_?.[0]?.text;
+    if (!text) return;
+    if (text === window.pbBlocks.getData(b).sentence) {
+      status('This step reads the same in the locked form; nothing to rewrite');
+      return;
+    }
+    const [r] = await call('parse', { sentence: text, raw: true });
+    b.hints_ = undefined;
+    window.pbBlocks.setData(b, {
+      ...window.pbBlocks.getData(b),
+      sentence: text,
+      phrase: { actions: r.actions, raw: r.raw ?? { phrases: [text], joins: [] } },
+    });
+    const was = JSON.stringify(b.saveExtraState());
+    b.loadExtraState({ actions: r.actions, joins: r.raw?.joins ?? [] });
+    Blockly.Events.fire(
+      new (Blockly.Events.get(Blockly.Events.BLOCK_CHANGE))(
+        b,
+        'mutation',
+        null,
+        was,
+        JSON.stringify(b.saveExtraState()),
+      ),
+    );
+    status(`Written in the locked form: ${text}`);
+  }
   // "/" anywhere outside a text field, or Enter on a selected step, opens the picker.
   document.addEventListener('keydown', (e) => {
     if (document.querySelector('dialog[open]')) return;

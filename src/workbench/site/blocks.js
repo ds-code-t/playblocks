@@ -824,6 +824,8 @@ window.pbBlocks = (() => {
       const initial = this.initial_?.[i];
       const now = JSON.stringify(this.fieldValues_(i));
       if (initial === now) return a;
+      // Steps in the locked grammar: their own rows (lexrows.js, the lexicon module itself).
+      if (window.pbLexRows?.handles(a)) return window.pbLexRows.read(this, a, i);
       if (!editable(a)) return a;
       const out = { ...a };
       const who = f('WHO');
@@ -1127,6 +1129,13 @@ window.pbBlocks = (() => {
             ),
             `${p}_PLUS`,
           );
+        if (window.pbLexRows?.handles(a)) {
+          window.pbLexRows.build(this, row, a, i);
+          plus();
+          this.appendEndRowInput(`${p}_END`);
+          this.initial_[i] = i === changed ? '' : JSON.stringify(this.fieldValues_(i));
+          return;
+        }
         if (!editable(a)) {
           const kept = new B.FieldLabelSerializable(
             a.verb === 'custom' ? '(project step)' : '(phrase kept as typed)',
@@ -1153,6 +1162,8 @@ window.pbBlocks = (() => {
             return v;
           },
         );
+        // `do not …` stays written on the row (batch 28; it does nothing, the label says so).
+        if (a.noAction === 'not') row.appendField('do not');
         row.appendField(verb, `${p}_VERB`);
         this.setFieldValue(menuKey(a), `${p}_VERB`);
         // The info icon: the action's help from the schema (one place for every surface).
@@ -1391,12 +1402,28 @@ window.pbBlocks = (() => {
             if (a.verb === 'hover' || (a.verb === 'mouse' && a.mouse === 'move' && !a.by))
               drop('PATH', PATHS, a.path ?? 'default');
         }
+        // `no` and `not` with an action do nothing (batch 28): a short label, its hint as tooltip.
+        window.pbLexRows?.noActionLabel(row, a, p);
         plus();
         this.appendEndRowInput(`${p}_END`);
         if (hood && !pilled) hoodText = hoodTip;
         // A row rebuilt because the person changed it is not "untouched".
         this.initial_[i] = i === changed ? '' : JSON.stringify(this.fieldValues_(i));
       });
+      // The normaliser's hints for older forms (batch 26; up-front call 5): quiet, never a warning.
+      // "Write it in the locked form" (right-click) rewrites the step.
+      if (this.hints_?.length) {
+        const h = this.hints_;
+        const f = new B.FieldLabelSerializable(
+          `ⓘ older form: ${h[0].from} → ${h[0].to}${h.length > 1 ? ` (+${h.length - 1})` : ''}`,
+          'pb-hint',
+        );
+        f.setTooltip?.(
+          `${h.map((x) => `"${x.from}" reads as "${x.to}": ${x.why}`).join('\n')}\n\nA hint, not a warning: the step runs as it is. Right-click: Write it in the locked form.`,
+        );
+        this.appendDummyInput('HINTS').appendField(f, 'HINTLABEL');
+        if (this.getInput('THEN')) this.moveInputBefore('HINTS', 'THEN');
+      }
       // A hood phrase with no pill of its own outlines the step (CS 27).
       this.hood_ = hoodText;
       const markHood = () => {
@@ -2010,6 +2037,7 @@ window.pbBlocks = (() => {
           break;
         }
         if (phrase) {
+          if (phrase.hints?.length) b.hints_ = phrase.hints;
           b.loadExtraState({ actions: phrase.actions, joins: phrase.raw?.joins ?? [] });
           extra.sentence = m.sentence;
           extra.saveAs = m.saveAs;
@@ -2424,6 +2452,8 @@ window.pbBlocks = (() => {
    * (split view): each top block remembers its file, so Save writes each file its own blocks.
    */
   async function load(ws, model, opts = {}) {
+    // Steps in the locked grammar are drawn with the lexicon module itself (lexrows.js).
+    await window.pbLexReady;
     if (!opts.append) ws.clear();
     const tops = model.blocks.map((m) => toBlockly(ws, m));
     if (opts.file) for (const t of tops) setData(t, { ...getData(t), file: opts.file });
