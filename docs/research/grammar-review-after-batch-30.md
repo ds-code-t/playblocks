@@ -94,7 +94,7 @@ With conditions now a comma chain of clauses (`if A is visible, B is checked or 
 
 **Changed by later holds, still open:**
 - **Ambiguity 5** (`or` between filters in an action): with `some` / `all` / `no` the only quantifiers and everything a filter, it is simply one query. Recommendation unchanged: allowed.
-- **Ambiguity 10** (plural with `the`): `the` means one, but a plural names the whole set (batch 21). Recommendation unchanged: `the Rows` = all of them.
+- **Ambiguity 10** (plural with `the`): **[closed, held, Dan 16:00]** A plural in a check means all of them. The blocks print the default: a plural dropped into a check shows `all` in front (`ensure all the Rows are red`), as a dropdown that switches to `some` or `no`.
 - **Ambiguity 18** (a count in an action): a count is now just a filter (`click 3 Buttons` = the set of exactly three, then click them all). Recommendation unchanged: fails unless exactly three are found.
 
 - **Ambiguity 9** (the verb's `in` against scope): **[closed, held, Dan 15:58]** This was no ambiguity: every `in` means inside by default. `enter "x" in the Textbox in the Dialog` is the same as `in the Dialog, enter "x" in the Textbox`. **Note:** a verb's (action's) definition also takes the context into account and may give its slot words, or the context around it, a meaning of its own. A project can override that like anything else.
