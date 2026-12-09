@@ -738,7 +738,7 @@ export async function runOnDriver(
    * Escape (dismiss). No dialog in that time leaves the answer armed for the next phrase.
    */
   async function dialogOpen(): Promise<boolean> {
-    return h.kind === 'desktop' && query(await h.snap(), 'dialog', { mode }).length > 0;
+    return h.kind === 'desktop' && query(await h.snap(), 'Dialog', { mode }).length > 0;
   }
 
   async function answerDialog(): Promise<void> {
@@ -746,7 +746,7 @@ export async function runOnDriver(
     const arm = h.armed!;
     const end = Date.now() + (opts.dialogWait ?? 3000);
     for (;;) {
-      const hit = query(await h.snap(), 'dialog', { mode }).at(-1);
+      const hit = query(await h.snap(), 'Dialog', { mode }).at(-1);
       if (hit) {
         h.armed = undefined;
         if (arm.text !== undefined)

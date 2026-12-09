@@ -151,7 +151,7 @@ test('identity replay: a lookalike in every row is found by its row, not its pla
         .join('')}</table>`,
     });
   const before = rows(['Ann', 'Bob', 'Cy']);
-  const id = identityOf(before, queryOne(before, 'the "Delete" Button in the row containing "Bob"').ref);
+  const id = identityOf(before, queryOne(before, 'the "Delete" Button in the Row containing "Bob"').ref);
   assert.equal(id.fingerprint?.context, 'Bob');
   const rowOf = (snap: Snapshot, ref: string) =>
     snap.ancestors(snap.node(ref)).find((a) => a.role === 'row')?.name;
@@ -178,7 +178,7 @@ test('identity replay: a renamed row stays its row by key or by the neighbour li
   const rowOf = (snap: Snapshot, ref: string) =>
     snap.ancestors(snap.node(ref)).find((a) => a.role === 'row')?.name;
   const before = rows(['Ann', 'Bob', 'Cy', 'Di']);
-  const id = identityOf(before, queryOne(before, 'the "Delete" Button in the row containing "Bob"').ref);
+  const id = identityOf(before, queryOne(before, 'the "Delete" Button in the Row containing "Bob"').ref);
   // Renamed completely, neighbours in place: the same row.
   const renamed = rows(['Ann', 'Robert', 'Cy', 'Di']);
   assert.equal(rowOf(renamed, replay(renamed, id).ref), 'Robert Delete');

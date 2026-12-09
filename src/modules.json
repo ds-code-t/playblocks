@@ -65,7 +65,7 @@
   },
   "describe": {
     "side": "library",
-    "deps": ["registry"]
+    "deps": ["registry", "lexicon"]
   },
   "snapshot": {
     "side": "library",

@@ -38,7 +38,11 @@ test('context phrases', () => {
 
 test('categories: plural, multi-word, custom, unknown', () => {
   assert.deepEqual(getCategory('Buttons')?.roles, ['button']);
-  assert.equal(parseDescription('the "Go" menu item').category, 'menu item');
+  assert.equal(parseDescription('the "Go" Menu item').category, 'Menu item');
+  // Type names are case-sensitive and capitalised (batch 18, G167): lowercase is refused.
+  assert.throws(() => parseDescription('the "Go" menu item'), /is lowercase/);
+  // An underscore counts as a space (batch 15, G161).
+  assert.equal(parseDescription('the "Go" Menu_item').category, 'Menu_item');
   registerCategory('Card', { roles: [], css: '.card' });
   assert.equal(parseDescription('the "Plan" Card').category, 'Card');
   assert.throws(() => parseDescription('the "x" Gizmo'), /unknown element category "Gizmo"/);

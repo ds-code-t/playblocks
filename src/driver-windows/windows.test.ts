@@ -114,7 +114,7 @@ test('a message box (#32770) inside the app is a dialog; the app window itself n
     html: uiaToMarkup(root).html,
   });
   assert.deepEqual(
-    query(snap, 'dialog', { mode: 'full' }).map((m) => m.name),
+    query(snap, 'Dialog', { mode: 'full' }).map((m) => m.name),
     ['Confirm'],
   );
 });
@@ -796,7 +796,7 @@ test('a Windows Forms grid: Custom rows and cells read as rows and cells named b
   const tea = snap.node(queryOne(snap, 'the "Tea" Cell').ref);
   assert.equal(tea.text, 'Tea');
   assert.equal(snap.ancestors(tea).find((a) => a.role === 'row')?.name, 'Row 0');
-  assert.equal(query(snap, 'the "Coffee" Cell in the row containing "2"').length, 1);
+  assert.equal(query(snap, 'the "Coffee" Cell in the Row containing "2"').length, 1);
 });
 
 test('mouse paths on the desktop: horizontally first moves along the row, then down (Dan, 2026-12-05)', async () => {

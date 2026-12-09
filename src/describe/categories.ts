@@ -14,6 +14,7 @@
 // `{ usual: 'checkbox' }` is "do the usual", carrying every setting of the referenced definition;
 // a variant with `when` (or `unless`) is a conditional: use it only when that query holds on the
 // page. The `extends`, `also` and `only` keywords are gone (CS 36); `migrateCategory` rewrites them.
+import { pluralOf } from '../lexicon/index.ts';
 import { readFileSync } from 'node:fs';
 import { PbError } from '../registry/index.ts';
 import { CATALOG } from './catalog.ts';
@@ -194,14 +195,8 @@ export function catalogVersion(): string {
 
 /** The plural PlayBlocks suggests for a name (box -> boxes, entry -> entries, button -> buttons). */
 export function suggestPlural(name: string): string {
-  const words = name.trim().split(/\s+/);
-  const last = words.pop() ?? '';
-  const pl = /(s|x|z|ch|sh)$/i.test(last)
-    ? `${last}es`
-    : /[^aeiou]y$/i.test(last)
-      ? `${last.slice(0, -1)}ies`
-      : `${last}s`;
-  return [...words, pl].join(' ');
+  // From the dictionary (batch 20, G169): only a word missing from it is guessed by the usual rules.
+  return pluralOf(name.trim()).word;
 }
 
 /** The query a category stands for: its own query, or its roles/css written as one. */
@@ -252,7 +247,8 @@ export function projectCategory(name: string): Category | undefined {
 }
 
 function key(name: string): string {
-  return name.trim().toLowerCase().replace(/\s+/g, ' ');
+  // G161 (batch 15): spaces collapse to one and an underscore counts as a space; a dash stays.
+  return name.trim().toLowerCase().replace(/_/g, ' ').replace(/\s+/g, ' ');
 }
 
 /** Every name a type answers to: its own, its aliases, and each one's plural (declared or suggested). */

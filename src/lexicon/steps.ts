@@ -267,6 +267,12 @@ const HINT_ONLY: { re: RegExp; from: string; to: string; why: string }[] = [
     why: '"whose" is not a built-in word: Row with a red Cell (lexicon, "No whose")',
   },
   {
+    re: /(^|\s)[a-z][a-z0-9]*_[A-Z]/,
+    from: 'variant_Type',
+    to: "the type's own name",
+    why: 'no variant syntax (batch 15, G161): a variant is a type of its own that builds on another (Searchable-Dropdown)',
+  },
+  {
     re: /(^|\s)all\s+(?=(the\s+)?["A-Z])/,
     from: 'all',
     to: 'every',

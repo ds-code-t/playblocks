@@ -323,6 +323,12 @@ function parseHead(tokens: Token[], src: string): Description {
   }
   if (words.length) {
     const name = words.join(' ');
+    // Type names are case-sensitive and start with a capital (batch 18, G167): `Label` is the
+    // element, `label` a value type.
+    if (/^[a-z]/.test(name) && getCategory(name))
+      throw new PbError('E_INPUT', `"${name}" is lowercase in "${src}"`, {
+        possibleCause: `this may be because element type names start with a capital (${name[0].toUpperCase()}${name.slice(1)}); lowercase words are value types and modifiers (batch 18)`,
+      });
     if (!getCategory(name)) {
       throw new PbError('E_INPUT', `unknown element category "${name}" in "${src}"`, {
         possibleCause:
