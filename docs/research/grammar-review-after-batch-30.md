@@ -75,7 +75,7 @@ With conditions now a comma chain of clauses (`if A is visible, B is checked or 
 
 ## 5. Other things found in this pass
 
-- **`as` names on the control line:** `for every Row as "order":` works. *Recommendation:* the same `as` on `if` and the context word (`in the "Orders" Table as "t":`), so any level can be named for a later reach-back.
+- **`as` names on the control line:** **[held, Dan 16:30]** `as` works on any line that hands something down, not only `for every`: `in the "Orders" Table as "t":`, `if the Dialog is visible as "d":`. It saves a key, the same as `save … as`, and nested steps reach it by name (`{{t}}`).
 - **The colon and `it`:** with every body now nested, `it` reaching a parent "only through a colon and a subject" (batch 26) is the normal case. *Recommendation:* no change.
 - **`ensure` with nothing after it** (it has no body or else): a check sentence can still end with a comma that joins an action (R3). *Recommendation:* allowed; the action runs on what passed.
 - **`and` between clauses without a comma** (`if the Row contains a Link and the Button is visible:`): *Recommendation:* typed, it is read by what follows (a thing followed by a claim starts a clause); the blocks always print the comma (ambiguity 3, held).
