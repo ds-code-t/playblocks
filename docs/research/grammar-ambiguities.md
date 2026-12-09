@@ -76,6 +76,14 @@ Holds from the 11:05 to 13:20 voice talk are in `sandbox-v9-plan.md`, section 7.
 - **[talked through, not held] `ensure in the Table` with nothing judged** is refused; the blocks offer the context in front instead (`in the Table, ensure the Row contains a Link, and the Button in it is visible`).
 - **[open, Dan questioning it] One list syntax instead of two?** Batch 29 held space-separated value lists (`"B" "C" or "D"`) because a comma ended a phrase. What follows a comma tells them apart anyway (a lone value or thing = a list item; a verb or a claim = a new phrase), so commas could serve both (`click "A", "B" and "C"` against `click "A", enter "B"`). The cost: typed text is read by the kind of the next piece, not by punctuation alone.
 
+## Held 14:22 (Dan: "let's hold on to it"): control blocks and stored form
+
+- **The stored text is always nested:** `if <condition>:` with the steps nested under it, and the colon passes the subject down. `then` is not a keyword in the stored text. It is only how the blocks print a collapsed block as one line (`if A is visible then click B, else …`), with hover showing the details. A typed one-line `if … then …` is accepted and converted to the nested form. *This narrows item 1 (held 13:49) and R8's inline form: both now describe the collapsed view, not a second stored form.*
+- **One control block with a dropdown:** `if`, `verify`, `try`, chaining `else if`, `else verify`, `else try` or a plain `else`, mixed freely in one chain. **`ensure` has no else:** it passes, or the test fails.
+- **Cleanup is its own block, `always on`,** standalone, with variants `on pass`, `on fail`, `on hard fail` and `on soft fail`. Steps run in order. It is judged where it sits, from what has happened so far: it runs there even when a failure has skipped the steps before it. `on fail` covers hard and soft failures. `on pass` means nothing has failed so far; to run after a full pass, put it last.
+- **Starter-only words:** `if`, `for every` / `for any` and `repeat` (times, until, while) can only start a sentence. Other step syntax can follow them, and anything else chains by nesting. *Clash to settle: batch 28's trailing form `click the Button 3 times` (a trailing repeat covering only its phrase) and the app's trailing `if` (item 14).*
+- **Not held:** `and` as one job ("joins two of the same kind"; between filters it seems to climb back), as Claude described it. Lists: commas against spaces and single quotes is still open; how a long list displays (a small pill that expands into a frame of blocks on click, which Blockly supports) is separate from the grammar.
+
 ## Not ambiguities, still open from the list
 
 R11 (shapes and the coupling word holding its object), single quotes only inside lists, `not` as a switch, and the provisional P1 to P10.
