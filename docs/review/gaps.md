@@ -202,3 +202,7 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 - G167 (to build, held until the grammar is complete): rows 20 and 21 of the lexicon's table: the Queries rules since batch 17 (negation, precedence, ordinal wrappers and ranges, scope with `in`, count words), value types reading their left side, the `of` wrapper with extra inputs (`matches of … in …`), `of` for belonging defined by the whole, `value` and `label` value types, case-sensitive type names; replaces batch 17's `count` rule.
 
+## From the lexicon talk, structure without `that` (locked, Dan, 2026-12-08 18:07; design.md, "batch 19")
+
+- G168 (to build, held until the grammar is complete): row 22 of the lexicon's table: `that` read past and never shown; `-ing` forms filter and plain verbs claim (`equaling` added); nearest-thing attachment and `and` climbing back; ordinals always wrap all after them, no partial wrap or ordinal coupler; `Type #n` picks first; no built-in `whose`.
+

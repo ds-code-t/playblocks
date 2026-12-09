@@ -495,6 +495,18 @@ Calls 10 to 20 of `docs/review/judgment-calls-clean-sheet.md`, locked at 01:47. 
 - **Analysis, classic, no neural network:** template mining, the three change rules against the baseline, failure grouping across tests, visual change sequences; after each scenario (the reporter, off the test path, within a budget) and on demand (`analyze run`). The same for snapshots: across the pages a run kept, repeating structures and stable versus unstable attributes, with the profile builder's structure code (`learnStructure`) as a shared library (`analyze structure`; `structure.json` beside each launch). Information only: no profile decision changes (that cluster is paused).
 - **Neural models: none now**, by both research reports. The seam for a later Workbench-only provider is the OCR and similarity hooks (`registerOcr`; `search similar` is MinHash today). (Open item 44: held by Dan, 2026-12-06 19:57; not yet confirmed.)
 
+## Decisions from the lexicon talk, batch 19: structure without `that` (locked, Dan, voice, 2026-12-08 18:07)
+
+Talked through 17:13 to 18:07 (`docs/research/lexicon.md`, "Structure without `that`"), locked at 18:07 ("let's lock these new changes"). Gap G168. Still no build until the grammar is complete. The quantifiers are not part of it: Dan is still working them out.
+
+- **`that` carries no meaning;** typed, it is read past, and the Workbench never shows it.
+- **Filter versus claim is the verb's form:** `-ing` filters (`Cell containing "A"`), the plain verb claims (`Row #3 contains "Done"`), states go in front (`checked Box`); every comparison word gets an `-ing` form (`equaling`).
+- **A filter attaches to the nearest thing before it;** `and` climbs back up to join like with like.
+- **An ordinal always wraps everything after it;** pick-first is `Row #2`, and what follows filters that pick.
+- **No built-in `whose`** (held 17:16): the ordinal and `#` cover it; a project may define it.
+
+Checked against earlier locks, three are replaced (all batch 18): the reach rule "`that` versus a bare predicate" (15:47 to 15:50) and `that`'s attachment (15:55 to 16:27), the partial ordinal wrap written `(the 2nd Link) that contains "A"` (16:32), and the automatic coupler beside an ordinal (16:33). The batch 17 structure-word line "`that` goes one level down on the nearest noun" goes too. Still to settle: checking a state on a `#` pick, which `that is` used to give.
+
 ## Decisions from the lexicon talk, batch 18: Queries since batch 17, value types and `of` (locked, Dan, voice, 2026-12-08 17:12)
 
 Every decision held in `docs/research/lexicon.md` from 15:30 to 17:12 is locked ("let's lock everything in so we don't lose it"): the rows 20 and 21 of its table "What these decisions change in PlayBlocks". Gap G167. Still no build until the grammar is complete (15:30). `whose` and the quantifiers (`every`, `any`, `all`) stay open.
