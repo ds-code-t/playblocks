@@ -316,7 +316,13 @@ Every decision from this talk and the morning before it that changes existing be
 
 ## Open, next
 
-- **After the next build:** talk about the names `.live` and `.query` again; the build uses them as they are (Dan, 23:04).
-- Queries still to place: the quantifiers `every`, `any` and `all` (`every Row has a Cell`, `verify all Boxes are checked`).
+Updated 2026-12-09 00:12. Queries and quantifiers have no decision left (batches 17 to 27).
 
-- Next word kinds to settle: states and the word `is`; comparison words and what they may hold; structure words in more cases; positions.
+- **After the next build:** talk about the names `.live` and `.query` again; the build uses them as they are (Dan, 23:04).
+- **Verbs:** the verb shape (proposed, section 6); a missing object (`click` alone: an error, except keyboard verbs acting on focus?); `ensure` and `verify` stated formally; auto-waiting before an action, in each verb's definition or a global setting.
+- **Control words:** `if` / `else if` / `else`, `try`, the colon and nesting, all locked on 2026-12-03 in `docs/design.md` but not yet placed in the lexicon; `else` and `try` were set aside on 2026-12-08.
+- **Joining phrases:** `,`, `then`, `;`, `->` (locked 2026-12-03) and `and`: `and` between actions (`click the Button and type "x"`) against `and` climbing back up inside a query (batch 19).
+- **Step, sentence, phrase:** the terms, written down once.
+- **Actors and verb agreement:** `User Alice clicks …` against `click …`, through the word forms (batch 20).
+- **Value verbs:** `save … as`, `get`, the `of` form (`matches of …`) as a verb's object.
+- Proposed, not held: a value on its own is never a condition (section on lists of values).
