@@ -3650,6 +3650,25 @@ function parseSealed(full: string): Plan {
         possibleCause: 'this may be because no element is named before "it" in the sentence',
       });
     }
+    // `it` after two subjects joined by `and` is refused (lexicon, references, held 11:42 to 11:49,
+    // row 14): `them` means all of them; `it` would have to guess one.
+    if (!itFromOutside && (refers(a.target) || refers(a.to)) && /(^|[\s,(])it(?=$|[\s,.)])/i.test(raw)) {
+      const prev = [...actions]
+        .reverse()
+        .find((x) => named(x.target) || named(x.to) || named(x.cond?.target));
+      const subj = prev ? [prev.target, prev.to, prev.cond?.target].find(named) : undefined;
+      const list = subj ? (subj as { list?: { items: unknown[]; joined?: string } }).list : undefined;
+      if (list && list.joined === 'and' && list.items.length > 1)
+        throw new PbError(
+          'E_INPUT',
+          `"it" in "${raw}" could mean any of ${list.items.length} subjects joined by "and"`,
+          {
+            possibleCause:
+              'this may be because "it" stands for one thing; say "them" for all of them, or name the one meant',
+            candidates: [raw.replace(/(^|[\s,(])it(?=$|[\s,.)])/i, '$1them')],
+          },
+        );
+    }
     if (a.verb === 'context' && i === parts.length - 1 && !colon)
       throw new PbError('E_INPUT', `"${raw}" sets a context but no phrase follows it`, {
         possibleCause:
