@@ -30,3 +30,10 @@ test('x', async ({ data }) => {
 ```
 
 Plain `@playwright/test` code can import `data` and `step` directly; the test scope is found from `test.info()`.
+
+## Definitions, where blocks and named elements (batches 17 and 21)
+
+- `defineValue(name, fn)`: a project-wide definition; each use of `{{name}}` runs `fn(ctx)` (`ctx.last`, `lastAt`, `lastKeys`, `made`, `keys` with step, loop, pass and test, `keep()`), which decides whether to keep its last value or make a new one. Ready-made: `cache.once`, `oncePerPass`, `oncePerStep`, `oncePerTest`, `forTime`; generators `generate.guid({ digits, letters, dashes, length, upper })`, `timestamp`, `number`, `text`. Definitions answer after everything saved and before the data files; `onDefinitionUse` says cached or fresh.
+- `where(defs, scope)` and `step(title, fn, { where })`: definitions for one step and its nested steps, worked out only when used, gone when the step ends. An async definition (a subflow) is read with the template module's `resolveAsync`.
+- `markLoop(scope)` and `setLoopPass(scope, n)`: loops (repeat and `for`) say their pass, which per-pass caching reads.
+- `nameElement(name, { type, description, key, snapshot })`: a `NamedElement`; `{{name}}` gives `defaultValueFor(type, snapshot)` (`registerDefaultValue`, or the type definition's `defaultValue` through `useTypeDefaultValue`); `.live` and `.query` give references a step finds with `findNamed` (falling back with a warning by `useNamedFallback`).
