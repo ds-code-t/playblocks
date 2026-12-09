@@ -495,6 +495,18 @@ Calls 10 to 20 of `docs/review/judgment-calls-clean-sheet.md`, locked at 01:47. 
 - **Analysis, classic, no neural network:** template mining, the three change rules against the baseline, failure grouping across tests, visual change sequences; after each scenario (the reporter, off the test path, within a budget) and on demand (`analyze run`). The same for snapshots: across the pages a run kept, repeating structures and stable versus unstable attributes, with the profile builder's structure code (`learnStructure`) as a shared library (`analyze structure`; `structure.json` beside each launch). Information only: no profile decision changes (that cluster is paused).
 - **Neural models: none now**, by both research reports. The seam for a later Workbench-only provider is the OCR and similarity hooks (`registerOcr`; `search similar` is MinHash today). (Open item 44: held by Dan, 2026-12-06 19:57; not yet confirmed.)
 
+## Decisions from the lexicon talk, batch 28: the first verb rules, loops and waits (locked, Dan, voice, 2026-12-09 00:11)
+
+Talked through 2026-12-08 23:43 to 2026-12-09 00:11 (`docs/research/lexicon.md`, section 6, "Verbs"), locked at 00:11 ("let's lock it in"). Gap G177. Still no build.
+
+- **One quantified slot per step;** two are a save-time error unless the verb defines them.
+- **`no` and `not` with actions do nothing:** a quiet Workbench hint when typed literally, a short flagged "no action" label in the report.
+- **`repeat` and `for` are separate words:** `repeat` by `times` or `until`/`while`; `for every|any|no Row` goes through members, handing each down. Both work as leading or trailing context or with a colon. `times` is a value type; `repeat` takes only a number.
+- **Limits with `or`** end a wait or a repeat quietly with true or false; with none, the default timeout fails.
+- **`wait` has no body:** `wait 5 seconds`, `wait until <claim>`, `wait for X` (until it exists). Loading defines `wait for` as until it is gone.
+
+Checked against earlier locks: the 2026-12-03 sentence form `repeat for every|any <what>` becomes `for every|any <what>` (the code API `repeat({ forEvery })` is not part of this decision); the 2026-12-03 wait rule ("running out of time is an error unless the wait says what time ends it") is kept and extended to `repeat until`. Batch 21's `for every Row as "order":` stands.
+
 ## Decisions from the lexicon talk, batch 27: every Nth, the position pill, `before`, `after`, `between` (locked, Dan, voice, 2026-12-08 23:21)
 
 Held 23:09 to 23:20, locked at 23:21 ("lock it all"). Gap G176. Still no build.

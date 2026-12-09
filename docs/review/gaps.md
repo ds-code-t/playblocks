@@ -238,3 +238,7 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 - G176 (to build, held until the grammar is complete): row 30 of the lexicon's table: every Nth from either end, counting restarting inside a range; the position pill in the blocks; `before`, `after`, `between` with filter and claim forms in the word list.
 
+## From the lexicon talk, the first verb rules (locked, Dan, 2026-12-09 00:11; design.md, "batch 28")
+
+- G177 (to build, held until the grammar is complete): row 31 of the lexicon's table: the two-quantified-slot save error; no-op actions with the hint and the report label; `for every|any|no` in sentences replacing `repeat for every|any`; `times` value type; `or` limits on `repeat until`; `wait until <claim>`; Loading's own `wait for`.
+
