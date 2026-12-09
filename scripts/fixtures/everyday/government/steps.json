@@ -1,0 +1,27 @@
+{
+  "about": "Government-style forms: the steps a person would write on this kind of page (batch 11, G150).",
+  "steps": [
+    {
+      "key": "first",
+      "step": "ensure the \"First name\" Textbox is required",
+      "check": true
+    },
+    {
+      "key": "month",
+      "step": "type \"4\" into the \"Month\" Textbox"
+    },
+    {
+      "key": "nino",
+      "step": "type \"QQ123456C\" into the \"National Insurance number\" Textbox"
+    },
+    {
+      "key": "summary",
+      "step": "ensure the Error banner is displayed",
+      "check": true
+    },
+    {
+      "key": "continue-uk",
+      "step": "click the \"Save and continue\" Button"
+    }
+  ]
+}

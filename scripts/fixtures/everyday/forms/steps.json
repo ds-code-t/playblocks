@@ -1,0 +1,22 @@
+{
+  "about": "Submission forms: the steps a person would write on this kind of page (batch 11, G150).",
+  "steps": [
+    {
+      "key": "name",
+      "step": "ensure the \"Your name\" Textbox is required",
+      "check": true
+    },
+    {
+      "key": "friend",
+      "step": "click the \"A friend\" Radio button"
+    },
+    {
+      "key": "next",
+      "step": "click the \"Next\" Button"
+    },
+    {
+      "key": "submit",
+      "step": "click the \"Submit\" Button"
+    }
+  ]
+}

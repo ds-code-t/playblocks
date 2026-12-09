@@ -1,0 +1,19 @@
+{
+  "about": "The shared element and state list every platform test page carries (batch 11, G149): one set of steps, run on every page; scripts/platform-coverage.ts writes the coverage table. An action step is right when it reached the element marked data-expect=<key>; a check is right when it passes.",
+  "steps": [
+    { "key": "name", "step": "type \"Ada\" into the \"Name\" Textbox" },
+    { "key": "email", "step": "ensure the \"Email\" Textbox is required", "check": true },
+    { "key": "country", "step": "select \"Spain\" in the \"Country\" Dropdown" },
+    { "key": "subscribe", "step": "check the \"Subscribe\" Checkbox" },
+    { "key": "plan-pro", "step": "click the \"Pro\" Radio button" },
+    { "key": "cancel", "step": "ensure the \"Cancel\" Button is disabled", "check": true },
+    { "key": "save", "step": "click the \"Save\" Button" },
+    { "key": "help", "step": "click the \"Help\" Link" },
+    { "key": "close", "step": "click the Close Button" },
+    { "key": "more", "step": "click the More Button" },
+    { "key": "details-tab", "step": "click the \"Details\" Tab" },
+    { "key": "edit-1002", "step": "click the \"Edit\" Button in the Row containing \"Order 1002\"" },
+    { "key": "error", "step": "ensure the Error banner is displayed", "check": true },
+    { "key": "success", "step": "ensure the \"Saved\" Success banner is displayed", "check": true }
+  ]
+}

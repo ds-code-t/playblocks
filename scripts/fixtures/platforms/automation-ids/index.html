@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Task page (automation ids, buttons as divs)</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). data-automation-id on everything, wd- classes, buttons built from div role=button, a prompt-style dropdown.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<style>.wd-required::after{content:"*";color:#d7341c;margin-left:2px}[data-automation-id=errorBanner]{background:#f6eee2;color:#c00;padding:4px}[data-automation-id=successBanner]{background:#dffbe5;color:#048139;padding:4px}</style>
+<div data-automation-id="pageHeader"><h2 data-automation-id="pageHeaderTitleText">Change contact information</h2>
+<div role="button" tabindex="0" data-automation-id="closeButton" aria-label="Close" data-expect="close"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12 19 6.4 17.6 5z"/></svg></div>
+<div role="button" tabindex="0" data-automation-id="relatedActionsButton" aria-label="Related Actions" data-expect="more"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></div></div>
+<ul role="tablist" data-automation-id="tabBar"><li role="tab" aria-selected="true" data-automation-id="tab">Summary</li><li role="tab" aria-selected="false" data-automation-id="tab" data-expect="details-tab">Details</li></ul>
+<div data-automation-id="errorBanner" role="alert" data-expect="error">Something went wrong</div><div data-automation-id="successBanner" role="status" data-expect="success">Saved</div>
+<div data-automation-id="formField-name"><label data-automation-id="formLabel" for="wd-1">Name</label><input id="wd-1" data-automation-id="textInputBox" data-expect="name"></div>
+<div data-automation-id="formField-email"><label data-automation-id="formLabel" for="wd-2" class="wd-required">Email</label><input id="wd-2" data-automation-id="textInputBox" aria-required="true" data-expect="email"></div>
+<div data-automation-id="formField-country"><label data-automation-id="formLabel" id="wd-3l">Country</label><div data-automation-id="selectWidget" role="combobox" aria-labelledby="wd-3l" tabindex="0" data-expect="country" onclick="this.nextElementSibling.hidden=false">France</div><ul role="listbox" hidden><li role="option" data-automation-id="promptOption" onclick="var c=this.parentNode.previousElementSibling;c.textContent=this.textContent;c.dataset.hit=(c.dataset.hit||'')+'change ';this.parentNode.hidden=true">France</li><li role="option" data-automation-id="promptOption" onclick="var c=this.parentNode.previousElementSibling;c.textContent=this.textContent;c.dataset.hit=(c.dataset.hit||'')+'change ';this.parentNode.hidden=true">Spain</li></ul></div>
+<div data-automation-id="checkboxPanel"><input type="checkbox" id="wd-4" data-automation-id="checkbox" data-expect="subscribe"><label for="wd-4">Subscribe</label></div>
+<div role="radiogroup" aria-label="Plan" data-automation-id="radioGroup"><label><input type="radio" name="wdp">Basic</label><label><input type="radio" name="wdp" data-expect="plan-pro">Pro</label></div>
+<table data-automation-id="table"><tr data-automation-id="row" data-row-key="1001"><td>Order 1001</td><td><div role="button" tabindex="0">Edit</div></td></tr><tr data-automation-id="row" data-row-key="1002"><td>Order 1002</td><td><div role="button" tabindex="0" data-expect="edit-1002">Edit</div></td></tr></table>
+<div data-automation-id="wd-CommandButton"><div role="button" tabindex="0" data-automation-id="saveButton" data-expect="save">Save</div><div role="button" aria-disabled="true" data-automation-id="cancelButton" data-expect="cancel">Cancel</div><a href="#help" data-expect="help">Help</a></div>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

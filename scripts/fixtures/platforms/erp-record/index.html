@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Record form (o_ classes, many2one autocomplete)</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). o_ prefixed classes, field widgets keyed by name, a many2one autocomplete, a statusbar.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<style>.o_required_modifier .o_input{background:#f8fedc}.o_form_label.o_required::after{content:"*";color:#d44}.o_notification.text-danger{background:#fde;padding:4px}.o_notification.text-success{background:#dfd;padding:4px}.fa-times::before{content:"\f00d"}.fa-ellipsis-v::before{content:"\f142"}</style>
+<div class="o_action_manager"><div class="o_control_panel"><ol class="breadcrumb"><li>Contacts</li></ol>
+<button class="btn o_form_button_cancel" title="Discard" aria-label="Close" data-expect="close"><i class="fa fa-times"></i></button>
+<button class="btn o_cp_action_menus" aria-label="Actions" data-expect="more"><i class="fa fa-ellipsis-v"></i></button></div>
+<div class="o_notification text-danger" role="alert" data-expect="error">Something went wrong</div><div class="o_notification text-success" role="status" data-expect="success">Saved</div>
+<div class="o_notebook"><ul class="nav nav-tabs" role="tablist"><li class="nav-item"><a class="nav-link active" role="tab">Contacts</a></li><li class="nav-item"><a class="nav-link" role="tab" data-expect="details-tab">Details</a></li></ul></div>
+<div class="o_form_sheet"><div class="o_field_widget o_field_char" name="name"><label class="o_form_label" for="name_0">Name</label><input id="name_0" class="o_input" data-expect="name"></div>
+<div class="o_field_widget o_required_modifier" name="email"><label class="o_form_label o_required" for="email_0">Email</label><input id="email_0" class="o_input" aria-required="true" data-expect="email"></div>
+<div class="o_field_widget o_field_many2one" name="country_id"><label class="o_form_label" for="country_0">Country</label><input id="country_0" class="o_input" role="combobox" autocomplete="off" aria-autocomplete="list" list="ctl" data-expect="country"><datalist id="ctl"><option>France</option><option>Spain</option></datalist></div>
+<div class="o_field_widget o_field_boolean" name="subscribe"><div class="o-checkbox form-check"><input type="checkbox" id="sub_0" class="form-check-input" data-expect="subscribe"><label for="sub_0" class="form-check-label">Subscribe</label></div></div>
+<div class="o_field_widget o_field_radio" name="plan" role="radiogroup" aria-label="Plan"><label><input type="radio" name="op">Basic</label><label><input type="radio" name="op" data-expect="plan-pro">Pro</label></div>
+<table class="o_list_table"><tr class="o_data_row" data-id="1001"><td class="o_data_cell">Order 1001</td><td><button class="btn btn-link">Edit</button></td></tr><tr class="o_data_row" data-id="1002"><td class="o_data_cell">Order 1002</td><td><button class="btn btn-link" data-expect="edit-1002">Edit</button></td></tr></table>
+<div class="o_form_buttons_edit"><button class="btn btn-primary o_form_button_save" data-expect="save">Save</button><button class="btn btn-secondary" disabled data-expect="cancel">Cancel</button><a href="#help" data-expect="help">Help</a></div></div></div>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

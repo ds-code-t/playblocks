@@ -1,0 +1,17 @@
+{
+  "about": "Classifieds: the steps a person would write on this kind of page (batch 11, G150).",
+  "steps": [
+    {
+      "key": "forsale",
+      "step": "click the \"for sale\" Link"
+    },
+    {
+      "key": "q",
+      "step": "type \"bike\" into the \"search\" Textbox"
+    },
+    {
+      "key": "go",
+      "step": "click the \"go\" Button"
+    }
+  ]
+}

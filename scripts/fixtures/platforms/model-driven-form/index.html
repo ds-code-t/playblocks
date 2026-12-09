@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Model-driven form (data-id attributes, ARIA grid)</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). data-id attributes, ms- classes, a combobox with a listbox, a grid with aria-rowindex rows, icons drawn by an icon font.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<style>.ms-Icon::before{font-family:fabric-x}.ms-Icon--Cancel::before{content:"\e711"}.ms-Icon--More::before{content:"\e712"}.ms-MessageBar--error{background:#f6ede4;color:#9d2c27;padding:4px}.ms-MessageBar--success{background:#d8fcd8;color:#09820b;padding:4px}.ms-Label.is-required::after{content:" *";color:#9d2c27}</style>
+<div data-id="form-header"><h1 data-id="header_title">Contact</h1>
+<button data-id="close" class="ms-Button ms-Button--icon" aria-label="Close" data-expect="close"><i class="ms-Icon ms-Icon--Cancel"></i></button>
+<button data-id="OverflowButton" class="ms-Button ms-Button--icon" aria-label="More commands" data-expect="more"><i class="ms-Icon ms-Icon--More"></i></button></div>
+<div role="tablist" data-id="tablist"><li role="tab" aria-selected="true" data-id="tablist-summary">Summary</li><li role="tab" aria-selected="false" data-id="tablist-details" data-expect="details-tab">Details</li></div>
+<div class="ms-MessageBar ms-MessageBar--error" role="alert" data-expect="error">Something went wrong</div>
+<div class="ms-MessageBar ms-MessageBar--success" role="status" data-expect="success">Saved</div>
+<div data-id="fullname.fieldControl"><label class="ms-Label" for="fn">Name</label><input id="fn" class="ms-TextField-field" data-id="fullname.fieldControl-text-box-text" data-expect="name"></div>
+<div data-id="emailaddress1"><label class="ms-Label is-required" for="em">Email</label><input id="em" aria-required="true" class="ms-TextField-field" data-expect="email"></div>
+<div data-id="country"><label class="ms-Label" for="cb">Country</label><input id="cb" role="combobox" aria-autocomplete="none" aria-expanded="false" readonly value="France" data-expect="country" onclick="document.getElementById('cb-l').hidden=false"><ul id="cb-l" role="listbox" hidden><li role="option" onclick="var c=document.getElementById('cb');c.value=this.textContent;c.dataset.hit=(c.dataset.hit||'')+'change ';this.parentNode.hidden=true">France</li><li role="option" onclick="var c=document.getElementById('cb');c.value=this.textContent;c.dataset.hit=(c.dataset.hit||'')+'change ';this.parentNode.hidden=true">Spain</li></ul></div>
+<div class="ms-Checkbox"><input type="checkbox" id="chk" class="ms-Checkbox-input" data-expect="subscribe"><label for="chk" class="ms-Checkbox-label">Subscribe</label></div>
+<div role="radiogroup" aria-label="Plan" class="ms-ChoiceFieldGroup"><input type="radio" id="r1" name="p"><label for="r1">Basic</label><input type="radio" id="r2" name="p" data-expect="plan-pro"><label for="r2">Pro</label></div>
+<div role="grid" data-id="grid" aria-rowcount="3"><div role="row" aria-rowindex="1"><div role="columnheader">Order</div><div role="columnheader">Action</div></div>
+<div role="row" aria-rowindex="2" row-id="1001"><div role="gridcell">Order 1001</div><div role="gridcell"><button>Edit</button></div></div>
+<div role="row" aria-rowindex="3" row-id="1002"><div role="gridcell">Order 1002</div><div role="gridcell"><button data-expect="edit-1002">Edit</button></div></div></div>
+<div data-id="commandbar"><button data-id="save" class="ms-Button" data-expect="save">Save</button><button class="ms-Button is-disabled" aria-disabled="true" data-expect="cancel">Cancel</button><a href="#help" data-expect="help">Help</a></div>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

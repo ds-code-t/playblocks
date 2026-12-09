@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Assistant chat</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). An answer that keeps growing until it is done, a stop button, copy buttons.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<main><div role="log" aria-live="polite" id="log"><div class="msg user">Write a haiku</div><div class="msg bot" id="ans"></div></div>
+<form onsubmit="event.preventDefault()"><textarea aria-label="Message" placeholder="Message" data-expect="prompt"></textarea><button data-expect="send">Send</button><button type="button" data-expect="stop">Stop</button></form>
+<button aria-label="Copy" data-expect="copy">⧉</button></main>
+<script>const words='Leaves drift on the pond / ripples carry the last light / evening settles in'.split(' ');let i=0;const t=setInterval(()=>{document.getElementById('ans').textContent+=(i?' ':'')+words[i++];if(i>=words.length){clearInterval(t);document.getElementById('ans').dataset.done='1';}},60);</script>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "about": "Shop: the steps a person would write on this kind of page (batch 11, G150).",
+  "steps": [
+    {
+      "key": "size-m",
+      "step": "check the \"M\" Checkbox"
+    },
+    {
+      "key": "sort",
+      "step": "select \"Price: low to high\" in the \"Sort by\" Dropdown"
+    },
+    {
+      "key": "add2",
+      "step": "click the \"Add to cart\" Button in the Card containing \"Red scarf\""
+    },
+    {
+      "key": "cart",
+      "step": "click the Link containing \"Cart\""
+    }
+  ]
+}

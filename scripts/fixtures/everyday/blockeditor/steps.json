@@ -1,0 +1,17 @@
+{
+  "about": "Block editor: the steps a person would write on this kind of page (batch 11, G150).",
+  "steps": [
+    {
+      "key": "title",
+      "step": "type \"Trip plan\" into the \"Untitled\" Textbox"
+    },
+    {
+      "key": "para",
+      "step": "click the \"Type / for commands\" Textbox"
+    },
+    {
+      "key": "todo",
+      "step": "click the \"To-do list\" Option"
+    }
+  ]
+}

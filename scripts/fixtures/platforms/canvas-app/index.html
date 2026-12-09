@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Canvas-drawn app (no page structure to read)</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). Everything is drawn on one canvas, as a canvas-rendered app does; there is no DOM for the controls, so only pictures and reading the drawn text can reach them.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<canvas id="app" width="800" height="560" style="border:1px solid #ccc" data-expect="canvas"></canvas>
+<script>
+const g = document.getElementById('app').getContext('2d');
+g.font = '16px sans-serif';
+const box = (x, y, w, h, t, fill) => { g.fillStyle = fill || '#fff'; g.fillRect(x, y, w, h); g.strokeStyle = '#555'; g.strokeRect(x, y, w, h); g.fillStyle = '#111'; if (t) g.fillText(t, x + 8, y + h / 2 + 5); };
+g.fillStyle = '#111'; g.fillText('Account', 16, 28);
+box(700, 10, 30, 30, '×'); box(740, 10, 30, 30, '⋮');
+box(16, 50, 100, 30, 'Overview', '#eef'); box(120, 50, 100, 30, 'Details');
+box(16, 90, 400, 30, 'Something went wrong', '#fde'); box(16, 125, 400, 30, 'Saved', '#dfd');
+g.fillText('Name', 16, 185); box(120, 165, 240, 30, '');
+g.fillText('Email *', 16, 225); box(120, 205, 240, 30, '');
+g.fillText('Country', 16, 265); box(120, 245, 240, 30, 'France ▾');
+box(16, 285, 20, 20, ''); g.fillText('Subscribe', 44, 301);
+g.fillText('Plan', 16, 335); g.beginPath(); g.arc(80, 330, 8, 0, 7); g.stroke(); g.fillText('Basic', 94, 335); g.beginPath(); g.arc(160, 330, 8, 0, 7); g.stroke(); g.fillText('Pro', 174, 335);
+g.fillText('Order 1001', 16, 380); box(200, 362, 60, 28, 'Edit');
+g.fillText('Order 1002', 16, 420); box(200, 402, 60, 28, 'Edit');
+box(16, 450, 80, 32, 'Save', '#36c'); box(110, 450, 80, 32, 'Cancel', '#ddd'); g.fillStyle = '#06c'; g.fillText('Help', 210, 472);
+</script>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

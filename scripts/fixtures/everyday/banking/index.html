@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Account summary</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). Account summary, transactions table, transfer form with masked numbers and money fields, review and confirm, a timeout warning.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<header><h1>Accounts</h1></header><section aria-label="Accounts"><div class="acct"><h2>Everyday account</h2><p>Account ending ••••4821</p><p class="bal">Balance <span data-expect="balance">$1,240.50</span></p></div></section>
+<table><caption>Recent transactions</caption><thead><tr><th>Date</th><th>Description</th><th>Amount</th></tr></thead><tbody>
+<tr><td>Dec 1</td><td>Grocery store</td><td>-$54.20</td></tr><tr data-key="t2"><td>Dec 2</td><td>Salary</td><td data-expect="salary">$2,000.00</td></tr></tbody></table>
+<form onsubmit="event.preventDefault();document.getElementById('review').hidden=false"><h2>Transfer</h2><label for="to">To account</label><select id="to" data-expect="to"><option>Savings ••••1177</option><option>Joint ••••9032</option></select>
+<label for="amt">Amount</label><span>$</span><input id="amt" inputmode="decimal" data-expect="amount"><button data-expect="continue">Continue</button></form>
+<section id="review" hidden><h2>Review transfer</h2><button data-expect="confirm">Confirm transfer</button></section>
+<div role="alertdialog" aria-label="Session timeout" class="timeout"><p>Your session will end in 2 minutes.</p><button data-expect="stay">Stay signed in</button></div>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

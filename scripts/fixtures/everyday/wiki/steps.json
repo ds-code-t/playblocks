@@ -1,0 +1,18 @@
+{
+  "about": "Article: the steps a person would write on this kind of page (batch 11, G150).",
+  "steps": [
+    {
+      "key": "toc-history",
+      "step": "click the \"History\" Link"
+    },
+    {
+      "key": "fn",
+      "step": "click the \"[1]\" Link"
+    },
+    {
+      "key": "material",
+      "step": "ensure the \"Material\" Field has text \"Paper\"",
+      "check": true
+    }
+  ]
+}

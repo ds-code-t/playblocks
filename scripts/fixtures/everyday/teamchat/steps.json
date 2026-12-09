@@ -1,0 +1,21 @@
+{
+  "about": "Team chat: the steps a person would write on this kind of page (batch 11, G150).",
+  "steps": [
+    {
+      "key": "general",
+      "step": "click the \"#general\" Link"
+    },
+    {
+      "key": "thread",
+      "step": "click the \"2 replies\" Button"
+    },
+    {
+      "key": "compose",
+      "step": "type \"On my way\" into the \"Message #general\" Textbox"
+    },
+    {
+      "key": "send",
+      "step": "click the \"Send\" Button"
+    }
+  ]
+}

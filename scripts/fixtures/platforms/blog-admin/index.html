@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Admin screen and editor canvas</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). wp- and components- classes, icon-font glyphs drawn by ::before, notices, the editor canvas frame.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<style>.dashicons::before{font-family:icons-x}.dashicons-no-alt::before{content:"\f335"}.dashicons-ellipsis::before{content:"\f11c"}.notice-error{border-left:4px solid #cf3c33;padding:4px}.notice-success{border-left:4px solid #07a925;padding:4px}.required::after{content:" *";color:#cf3c33}</style>
+<div id="wpwrap"><div id="wpbody-content" class="wrap"><h1 class="wp-heading-inline">Edit profile</h1>
+<div class="notice notice-error" data-expect="error"><p>Something went wrong</p></div><div class="notice notice-success is-dismissible" data-expect="success"><p>Saved</p></div>
+<div class="components-tab-panel__tabs" role="tablist"><button role="tab" aria-selected="true" class="components-button">General</button><button role="tab" aria-selected="false" class="components-button" data-expect="details-tab">Details</button></div>
+<table class="form-table"><tr><th><label for="first_name">Name</label></th><td><input id="first_name" class="regular-text" data-expect="name"></td></tr>
+<tr><th><label for="email" class="required">Email</label></th><td><input id="email" type="email" class="regular-text" aria-required="true" data-expect="email"></td></tr>
+<tr><th><label for="country">Country</label></th><td><select id="country" data-expect="country"><option>France</option><option>Spain</option></select></td></tr>
+<tr><th>Updates</th><td><label><input type="checkbox" data-expect="subscribe"> Subscribe</label></td></tr>
+<tr><th>Plan</th><td><fieldset><legend class="screen-reader-text">Plan</legend><label><input type="radio" name="plan"> Basic</label> <label><input type="radio" name="plan" data-expect="plan-pro"> Pro</label></fieldset></td></tr></table>
+<table class="wp-list-table widefat"><tr id="post-1001"><td>Order 1001</td><td class="row-actions"><a href="#">Edit</a></td></tr><tr id="post-1002"><td>Order 1002</td><td class="row-actions"><a href="#" role="button" data-expect="edit-1002">Edit</a></td></tr></table>
+<p class="submit"><button class="button button-primary" data-expect="save">Save</button> <button class="button" disabled data-expect="cancel">Cancel</button> <a href="#help" data-expect="help">Help</a>
+<button type="button" class="notice-dismiss components-button has-icon" aria-label="Close" data-expect="close"><span class="dashicons dashicons-no-alt"></span></button>
+<button type="button" class="components-button has-icon" aria-label="Options" data-expect="more"><span class="dashicons dashicons-ellipsis"></span></button></p>
+<!-- No editor canvas frame here: the built-in profile's Main Area is that frame, and once it shows every step would start inside it (G129), so this admin screen's form would be out of reach. See the build report, findings. --></div></div>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Social feed</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). Endless scroll, nested comment threads, scrambled class names, icon-only buttons.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<style>.x1a2b{display:flex}.k9z{color:#4c6a6c}</style><main role="feed" aria-label="Timeline" id="feed">
+<article class="x1a2b" aria-labelledby="p1"><div id="p1"><span class="k9z">@river</span> Morning walk by the lake</div><div role="group" aria-label="Actions"><button aria-label="Reply" class="q8w">💬</button><button aria-label="Like" class="q8w" data-expect="like1">♡</button><button aria-label="Share" class="q8w">↗</button></div>
+<div class="thread"><div role="article" aria-label="Reply from @stone">Lovely! <div role="article" aria-label="Reply from @river">Thanks!</div></div></div></article>
+<article class="x1a2b" aria-labelledby="p2"><div id="p2"><span class="k9z">@cloud</span> New recipe tonight</div><div role="group" aria-label="Actions"><button aria-label="Reply" class="q8w">💬</button><button aria-label="Like" class="q8w" data-expect="like2">♡</button></div></article></main>
+<script>let n=3;window.addEventListener('scroll',()=>{if(innerHeight+scrollY>=document.body.offsetHeight-50&&n<8){const a=document.createElement('article');a.textContent='Post '+(n++);document.getElementById('feed').appendChild(a);}});</script>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

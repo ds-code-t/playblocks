@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Government-style forms</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). One form in the open US web design system style and one in the UK service style: hints, error summaries, date inputs in three fields.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<style>.usa-label--required::after{content:" *";color:#ae0f04}.govuk-error-summary{border:4px solid #cd3b17;padding:8px}</style>
+<section class="usa-section"><h1>Apply for a permit</h1><form class="usa-form"><label class="usa-label usa-label--required" for="fn">First name</label><input class="usa-input" id="fn" required data-expect="first">
+<fieldset class="usa-fieldset"><legend class="usa-legend">Date of birth</legend><span class="usa-hint">For example: 4 28 1986</span><div class="usa-memorable-date"><label for="m">Month</label><input id="m" class="usa-input" data-expect="month"><label for="d">Day</label><input id="d" class="usa-input"><label for="y">Year</label><input id="y" class="usa-input"></div></fieldset>
+<button class="usa-button" type="button" data-expect="continue-us">Continue</button></form></section>
+<section class="govuk-width-container"><div class="govuk-error-summary" role="alert" data-expect="summary"><h2 class="govuk-error-summary__title">There is a problem</h2><ul class="govuk-error-summary__list"><li><a href="#nino">Enter a National Insurance number</a></li></ul></div>
+<div class="govuk-form-group govuk-form-group--error"><label class="govuk-label" for="nino">National Insurance number</label><div class="govuk-hint">It's on your National Insurance card</div><p class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> Enter a National Insurance number</p><input class="govuk-input govuk-input--error" id="nino" aria-invalid="true" data-expect="nino"></div>
+<button class="govuk-button" data-expect="continue-uk">Save and continue</button></section>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

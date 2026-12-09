@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Email</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). An inbox with select boxes and stars, compose with a rich editor inside a frame, recipient chips with suggestions, attachments, labels and folders.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<nav aria-label="Folders"><a href="#" data-expect="inbox">Inbox</a><a href="#">Sent</a><a href="#" data-expect="label-travel">Travel</a></nav>
+<table role="grid" aria-label="Inbox"><tr role="row" data-key="m1"><td><input type="checkbox" aria-label="Select" data-expect="sel1"></td><td><button aria-label="Not starred">☆</button></td><td>Sam</td><td>Quarterly plan</td></tr>
+<tr role="row" data-key="m2"><td><input type="checkbox" aria-label="Select"></td><td><button aria-label="Not starred" data-expect="star2">☆</button></td><td>Ari</td><td>Lunch?</td></tr></table>
+<section aria-label="New message"><label for="to">To</label><div class="chips"><input id="to" role="combobox" aria-autocomplete="list" list="people" data-expect="to"><datalist id="people"><option>Ari Lee</option><option>Sam Roe</option></datalist></div>
+<label for="sub">Subject</label><input id="sub" data-expect="subject"><iframe title="Message body" style="height:120px;width:500px" srcdoc="&lt;div contenteditable=&quot;true&quot; role=&quot;textbox&quot; aria-label=&quot;Message body&quot; data-expect=&quot;body&quot;&gt;&lt;/div&gt;&lt;script&gt;
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) =&gt; (e) =&gt; {
+    const t = e.composedPath().find((x) =&gt; x &amp;&amp; x.dataset &amp;&amp; x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || &#x27;&#x27;) + kind + &#x27; &#x27;;
+  };
+  for (const k of [&#x27;click&#x27;, &#x27;input&#x27;, &#x27;change&#x27;]) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener(&#x27;click&#x27;, (e) =&gt; {
+    const a = e.target &amp;&amp; e.target.closest &amp;&amp; e.target.closest(&#x27;a[href^=&quot;#&quot;]&#x27;);
+    if (a) e.preventDefault();
+  });
+})();
+&lt;/script&gt;"></iframe>
+<label for="att">Attach files</label><input id="att" type="file" data-expect="attach"><button data-expect="send">Send</button></section>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

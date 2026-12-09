@@ -1,0 +1,21 @@
+{
+  "about": "Everyday pop-ups: the steps a person would write on this kind of page (batch 11, G150).",
+  "steps": [
+    {
+      "key": "accept",
+      "step": "click the \"Accept all\" Button"
+    },
+    {
+      "key": "chat",
+      "step": "click the \"Chat with us\" Button"
+    },
+    {
+      "key": "human",
+      "step": "check the \"I am human\" Checkbox"
+    },
+    {
+      "key": "date",
+      "step": "click the \"Delivery date\" Textbox"
+    }
+  ]
+}

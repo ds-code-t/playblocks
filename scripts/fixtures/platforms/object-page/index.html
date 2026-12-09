@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Object page (control classes, list inside the select control)</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). sapM classes, a select whose list lives inside the control, a web component with an open shadow root for one field, icons drawn by an icon font.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<style>.sapUiIcon::before{font-family:icons-x;content:attr(data-sap-ui-icon-content)}.sapMMsgStripError{background:#f8f1e6;border:1px solid #b00;padding:4px}.sapMMsgStripSuccess{background:#eaf7f1;border:1px solid #098439;padding:4px}.sapMLabelRequired::after{content:"*";color:#b00}</style>
+<div class="sapMPage"><div class="sapMBar"><span class="sapMTitle">Supplier</span>
+<button class="sapMBtn" title="Close" data-expect="close"><span class="sapUiIcon" data-sap-ui-icon-content="&#xe03e;" aria-label="decline"></span></button>
+<button class="sapMBtn" title="More" aria-label="More" data-expect="more"><span class="sapUiIcon" data-sap-ui-icon-content="&#xe1f2;"></span></button></div>
+<div class="sapMITH" role="tablist"><div role="tab" class="sapMITBFilter" aria-selected="true">General</div><div role="tab" class="sapMITBFilter" data-expect="details-tab">Details</div></div>
+<div class="sapMMsgStrip sapMMsgStripError" role="note" data-expect="error">Something went wrong</div><div class="sapMMsgStrip sapMMsgStripSuccess" role="note" data-expect="success">Saved</div>
+<div class="sapMInput"><label class="sapMLabel" for="__input0-inner">Name</label><div class="sapMInputBaseContentWrapper"><input id="__input0-inner" class="sapMInputBaseInner" data-expect="name"></div></div>
+<label class="sapMLabel sapMLabelRequired" id="em-l">Email</label><ui5-input accessible-name-ref="em-l"></ui5-input>
+<div class="sapMSlt" role="combobox" aria-label="Country" tabindex="0" data-expect="country" onclick="this.querySelector('ul').hidden=false"><span class="sapMSltLabel">France</span><ul class="sapMSltList" role="listbox" hidden><li role="option" onclick="event.stopPropagation();var c=this.closest('.sapMSlt');c.querySelector('.sapMSltLabel').textContent=this.textContent;c.dataset.hit=(c.dataset.hit||'')+'change ';this.parentNode.hidden=true">France</li><li role="option" onclick="event.stopPropagation();var c=this.closest('.sapMSlt');c.querySelector('.sapMSltLabel').textContent=this.textContent;c.dataset.hit=(c.dataset.hit||'')+'change ';this.parentNode.hidden=true">Spain</li></ul></div>
+<div class="sapMCb" role="checkbox" aria-checked="false" tabindex="0" data-expect="subscribe" onclick="this.setAttribute('aria-checked',this.getAttribute('aria-checked')==='true'?'false':'true')"><div class="sapMCbBg"></div><label class="sapMCbLabel">Subscribe</label></div>
+<div class="sapMRbG" role="radiogroup" aria-label="Plan"><div class="sapMRb" role="radio" aria-checked="true" tabindex="0">Basic</div><div class="sapMRb" role="radio" aria-checked="false" tabindex="0" data-expect="plan-pro">Pro</div></div>
+<table class="sapMList sapMListTbl"><tr class="sapMLIB sapMListTblRow" data-sap-ui="row1001"><td>Order 1001</td><td><button class="sapMBtn">Edit</button></td></tr><tr class="sapMLIB sapMListTblRow" data-sap-ui="row1002"><td>Order 1002</td><td><button class="sapMBtn" data-expect="edit-1002">Edit</button></td></tr></table>
+<div class="sapMBar sapMFooter"><button class="sapMBtn sapMBtnEmphasized" data-expect="save">Save</button><button class="sapMBtn sapMBtnDisabled" disabled data-expect="cancel">Cancel</button><a class="sapMLnk" href="#help" data-expect="help">Help</a></div></div>
+<script>customElements.define('ui5-input', class extends HTMLElement { connectedCallback() { const r = this.attachShadow({ mode: 'open' }); r.innerHTML = '<input aria-required="true" required aria-label="Email">'; r.querySelector('input').dataset.expect = 'email'; } });</script>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

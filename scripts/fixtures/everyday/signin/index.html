@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). Password then a one-time code; show password; remember me.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<main><h1>Sign in</h1><form onsubmit="event.preventDefault();document.getElementById('otp').hidden=false">
+<label for="u">Email or username</label><input id="u" autocomplete="username" data-expect="user">
+<label for="pw">Password</label><input id="pw" type="password" data-expect="password"><button type="button" aria-label="Show password" data-expect="show" onclick="var p=document.getElementById('pw');p.type=p.type==='password'?'text':'password'">👁</button>
+<label><input type="checkbox" data-expect="remember"> Remember me</label>
+<button type="submit" data-expect="next">Next</button></form>
+<section id="otp" hidden><h2>Enter the code we sent</h2><label for="code">6-digit code</label><input id="code" inputmode="numeric" maxlength="6" data-expect="code"><button data-expect="verify">Verify</button></section></main>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

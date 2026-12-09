@@ -1,0 +1,17 @@
+{
+  "about": "Search results: the steps a person would write on this kind of page (batch 11, G150).",
+  "steps": [
+    {
+      "key": "r1",
+      "step": "click the \"How to fold a paper boat\" Link"
+    },
+    {
+      "key": "paa1",
+      "step": "click the \"Do paper boats float?\" Text"
+    },
+    {
+      "key": "q",
+      "step": "type \"origami\" into the Searchbox"
+    }
+  ]
+}

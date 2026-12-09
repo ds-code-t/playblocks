@@ -1,0 +1,25 @@
+{
+  "about": "Sign in: the steps a person would write on this kind of page (batch 11, G150).",
+  "steps": [
+    {
+      "key": "user",
+      "step": "type \"ada@example.com\" into the \"Email or username\" Textbox"
+    },
+    {
+      "key": "password",
+      "step": "type \"secret\" into the \"Password\" Textbox"
+    },
+    {
+      "key": "show",
+      "step": "click the Show password Button"
+    },
+    {
+      "key": "remember",
+      "step": "check the \"Remember me\" Checkbox"
+    },
+    {
+      "key": "next",
+      "step": "click the \"Next\" Button"
+    }
+  ]
+}

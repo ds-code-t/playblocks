@@ -1,0 +1,17 @@
+{
+  "about": "Video page: the steps a person would write on this kind of page (batch 11, G150).",
+  "steps": [
+    {
+      "key": "skip",
+      "step": "click the \"Skip ad\" Button"
+    },
+    {
+      "key": "play",
+      "step": "hover over the \"Skip ad\" Button -> click the Play Button"
+    },
+    {
+      "key": "speed",
+      "step": "hover over the \"Skip ad\" Button -> click the \"1x\" Button"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "about": "Email: the steps a person would write on this kind of page (batch 11, G150).",
+  "steps": [
+    {
+      "key": "sel1",
+      "step": "check the Checkbox in the Row containing \"Sam\""
+    },
+    {
+      "key": "star2",
+      "step": "click the Favourite Button in the Row containing \"Ari\""
+    },
+    {
+      "key": "subject",
+      "step": "type \"Hello\" into the \"Subject\" Textbox"
+    },
+    {
+      "key": "body",
+      "step": "type \"See you soon\" into the Textbox in the \"Message body\" Frame"
+    },
+    {
+      "key": "send",
+      "step": "click the \"Send\" Button"
+    }
+  ]
+}

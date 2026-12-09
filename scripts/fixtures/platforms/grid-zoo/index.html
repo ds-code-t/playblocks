@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Grid zoo (several ways of building a data grid)</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). The same rows as a plain table, a div grid with row ids and pinned columns, a tree grid and a virtual grid that draws only part of its rows; the shared element list sits around them.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<style>.ag-row{display:flex}.ag-cell{width:160px}.err{color:#b00;background:#fde;padding:4px}.ok{color:#060;background:#dfd;padding:4px}.req::after{content:" *"}</style>
+<h1>Orders</h1><button aria-label="Close" data-expect="close">×</button><button aria-label="More" data-expect="more">⋮</button>
+<div role="tablist"><button role="tab" aria-selected="true">Grid</button><button role="tab" aria-selected="false" data-expect="details-tab">Details</button></div>
+<div class="err" role="alert" data-expect="error">Something went wrong</div><div class="ok" role="status" data-expect="success">Saved</div>
+<label for="n">Name</label><input id="n" data-expect="name"><label for="e" class="req">Email</label><input id="e" required data-expect="email">
+<label for="c">Country</label><select id="c" data-expect="country"><option>France</option><option>Spain</option></select>
+<label><input type="checkbox" data-expect="subscribe">Subscribe</label><fieldset><legend>Plan</legend><label><input type="radio" name="g">Basic</label><label><input type="radio" name="g" data-expect="plan-pro">Pro</label></fieldset>
+<h2>Plain table</h2><table><thead><tr><th>Order</th><th>Status</th><th></th></tr></thead><tbody><tr><td>Order 1000</td><td>Open</td><td><button>Edit</button></td></tr></tbody></table>
+<h2>Div grid</h2><div class="ag-root" role="grid" aria-rowcount="3"><div class="ag-header-row" role="row"><div class="ag-header-cell" role="columnheader">Order</div><div role="columnheader">Action</div></div>
+<div class="ag-row" role="row" row-id="1001" aria-rowindex="2"><div class="ag-cell" role="gridcell">Order 1001</div><div class="ag-cell" role="gridcell"><button>Edit</button></div></div>
+<div class="ag-row" role="row" row-id="1002" aria-rowindex="3"><div class="ag-cell" role="gridcell">Order 1002</div><div class="ag-cell" role="gridcell"><button data-expect="edit-1002">Edit</button></div></div></div>
+<h2>Tree grid</h2><table role="treegrid"><tr role="row" aria-level="1" aria-expanded="true"><td role="gridcell">Region North</td></tr><tr role="row" aria-level="2"><td role="gridcell">Order 2001</td></tr></table>
+<h2>Virtual grid</h2><div role="grid" aria-rowcount="3000" style="height:120px;overflow:auto" id="vg"><div style="height:72000px;position:relative" id="vgs"></div></div>
+<script>(function(){const s=document.getElementById('vgs');for(let i=0;i<5;i++){const r=document.createElement('div');r.setAttribute('role','row');r.style.cssText='position:absolute;top:'+(i*24)+'px';r.textContent='Line '+i;s.appendChild(r);}})();</script>
+<p><button data-expect="save">Save</button><button disabled data-expect="cancel">Cancel</button><a href="#help" data-expect="help">Help</a></p>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

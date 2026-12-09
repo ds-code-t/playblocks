@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Article</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). Contents, footnotes and side tables.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<nav aria-label="Contents"><h2>Contents</h2><ol><li><a href="#history" data-expect="toc-history">History</a></li><li><a href="#use">Use</a></li></ol></nav>
+<article><h1>Paper boat</h1><p>A paper boat is folded from paper.<sup><a href="#fn1" data-expect="fn">[1]</a></sup></p>
+<table class="infobox"><tr><th>Material</th><td data-expect="material">Paper</td></tr><tr><th>Type</th><td>Origami</td></tr></table>
+<h2 id="history">History</h2><p>Long told in stories.</p><ol class="references"><li id="fn1">A note.</li></ol></article>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

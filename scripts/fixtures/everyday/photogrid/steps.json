@@ -1,0 +1,13 @@
+{
+  "about": "Photo grid: the steps a person would write on this kind of page (batch 11, G150).",
+  "steps": [
+    {
+      "key": "photo1",
+      "step": "click the 1st Link"
+    },
+    {
+      "key": "new",
+      "step": "click the Add Button"
+    }
+  ]
+}

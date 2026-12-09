@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shop</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). Product grid, filter sidebar, cart.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<aside aria-label="Filters"><h2>Filters</h2><fieldset><legend>Size</legend><label><input type="checkbox" data-expect="size-m"> M</label><label><input type="checkbox"> L</label></fieldset><label for="sort">Sort by</label><select id="sort" data-expect="sort"><option>Featured</option><option>Price: low to high</option></select></aside>
+<main><ul class="grid" aria-label="Products"><li class="card" data-key="p1"><img alt="Blue shirt" src="data:,"><h3>Blue shirt</h3><p>$20</p><button data-expect="add1">Add to cart</button></li>
+<li class="card" data-key="p2"><img alt="Red scarf" src="data:,"><h3>Red scarf</h3><p>$15</p><button data-expect="add2">Add to cart</button></li></ul></main>
+<a href="#cart" aria-label="Cart, 0 items" data-expect="cart">🛒 Cart <span class="badge">0</span></a>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

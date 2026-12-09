@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Admin page (web components with shadow roots)</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). s- prefixed web components with open shadow roots for buttons, fields and banners; the words live inside the shadow trees.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<s-page heading="Product"><s-button icon="x" label="Close" key="close"></s-button><s-button icon="menu-horizontal" label="More actions" key="more"></s-button>
+<div role="tablist"><s-tab label="Overview" selected></s-tab><s-tab label="Details" key="details-tab"></s-tab></div>
+<s-banner tone="critical" key="error">Something went wrong</s-banner><s-banner tone="success" key="success">Saved</s-banner>
+<s-text-field label="Name" key="name"></s-text-field><s-text-field label="Email" key="email" required></s-text-field>
+<s-select label="Country" key="country"></s-select><s-checkbox label="Subscribe" key="subscribe"></s-checkbox>
+<fieldset><legend>Plan</legend><label><input type="radio" name="sp">Basic</label><label><input type="radio" name="sp" data-expect="plan-pro">Pro</label></fieldset>
+<table><tr data-key="1001"><td>Order 1001</td><td><s-button label="Edit"></s-button></td></tr><tr data-key="1002"><td>Order 1002</td><td><s-button label="Edit" key="edit-1002"></s-button></td></tr></table>
+<s-button label="Save" key="save" variant="primary"></s-button><s-button label="Cancel" key="cancel" disabled></s-button><a href="#help" data-expect="help">Help</a></s-page>
+<script>
+const def = (tag, render) => customElements.define(tag, class extends HTMLElement { connectedCallback() { if (this.shadowRoot) return; const r = this.attachShadow({ mode: 'open' }); render(this, r); const k = this.getAttribute('key'); const t = r.querySelector('[data-target]'); if (k && t) t.dataset.expect = k; } });
+def('s-page', (h, r) => { r.innerHTML = '<h1>' + h.getAttribute('heading') + '</h1><slot></slot>'; });
+def('s-button', (h, r) => { const icon = h.getAttribute('icon'); r.innerHTML = '<button data-target' + (h.hasAttribute('disabled') ? ' disabled' : '') + (icon ? ' aria-label="' + h.getAttribute('label') + '"><svg viewBox="0 0 20 20" width="16" height="16">' + (icon === 'x' ? '<path d="M5 5l10 10M15 5L5 15" stroke="#000" stroke-width="2"/>' : '<circle cx="4" cy="10" r="2"/><circle cx="10" cy="10" r="2"/><circle cx="16" cy="10" r="2"/>') + '</svg>' : '>' + h.getAttribute('label')) + '</button>'; });
+def('s-tab', (h, r) => { r.innerHTML = '<span role="tab" data-target aria-selected="' + h.hasAttribute('selected') + '">' + h.getAttribute('label') + '</span>'; });
+def('s-banner', (h, r) => { r.innerHTML = '<div data-target role="' + (h.getAttribute('tone') === 'critical' ? 'alert' : 'status') + '" class="banner banner--' + h.getAttribute('tone') + '"><slot></slot></div>'; });
+def('s-text-field', (h, r) => { const q = h.hasAttribute('required'); r.innerHTML = '<label for="f">' + h.getAttribute('label') + (q ? ' <span aria-hidden="true">*</span>' : '') + '</label><input id="f" data-target' + (q ? ' required' : '') + '>'; });
+def('s-select', (h, r) => { r.innerHTML = '<label for="s">' + h.getAttribute('label') + '</label><select id="s" data-target><option>France</option><option>Spain</option></select>'; });
+def('s-checkbox', (h, r) => { r.innerHTML = '<input type="checkbox" id="c" data-target><label for="c">' + h.getAttribute('label') + '</label>'; });
+</script>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

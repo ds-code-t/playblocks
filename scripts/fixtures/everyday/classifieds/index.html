@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Classifieds</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). Plain old pages: links, plain tables, no scripts.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<h1>community listings</h1><table><tr><td><a href="#" data-expect="forsale">for sale</a></td><td><a href="#">housing</a></td><td><a href="#">jobs</a></td></tr></table>
+<form><label>search <input name="q" data-expect="q"></label><input type="submit" value="go" data-expect="go" onclick="event.preventDefault()"></form>
+<p><a href="#" data-expect="post">post an ad</a></p>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

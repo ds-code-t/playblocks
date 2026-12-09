@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Checkout</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). Card fields inside embedded payment frames, an order summary, a place-order button.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<h1>Checkout</h1><section aria-label="Shipping"><label for="addr">Address</label><input id="addr" data-expect="address"><label for="zip">Postal code</label><input id="zip" data-expect="zip"></section>
+<section aria-label="Payment"><h2>Payment</h2><iframe title="Secure card number" style="height:180px;width:420px" srcdoc="&lt;label for=&quot;cc&quot;&gt;Card number&lt;/label&gt;&lt;input id=&quot;cc&quot; inputmode=&quot;numeric&quot; autocomplete=&quot;cc-number&quot; data-expect=&quot;card&quot;&gt;&lt;label for=&quot;ex&quot;&gt;Expiry&lt;/label&gt;&lt;input id=&quot;ex&quot; placeholder=&quot;MM / YY&quot; data-expect=&quot;expiry&quot;&gt;&lt;label for=&quot;cv&quot;&gt;Security code&lt;/label&gt;&lt;input id=&quot;cv&quot; data-expect=&quot;cvc&quot;&gt;&lt;script&gt;
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) =&gt; (e) =&gt; {
+    const t = e.composedPath().find((x) =&gt; x &amp;&amp; x.dataset &amp;&amp; x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || &#x27;&#x27;) + kind + &#x27; &#x27;;
+  };
+  for (const k of [&#x27;click&#x27;, &#x27;input&#x27;, &#x27;change&#x27;]) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener(&#x27;click&#x27;, (e) =&gt; {
+    const a = e.target &amp;&amp; e.target.closest &amp;&amp; e.target.closest(&#x27;a[href^=&quot;#&quot;]&#x27;);
+    if (a) e.preventDefault();
+  });
+})();
+&lt;/script&gt;"></iframe></section>
+<aside aria-label="Order summary"><p>Subtotal $40.00</p><p>Total <b>$44.00</b></p></aside><button data-expect="place">Place order</button>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

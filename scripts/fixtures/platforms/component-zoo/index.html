@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Component zoo (common component-library shapes)</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). The shapes the common open-source component libraries build: filled and outlined fields, a select with a separate shown value, a hidden native input behind a styled box, alert boxes, each carrying one part of the shared list.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<style>.ant-form-item-required::before{content:"*";color:#f8534a;margin-right:4px}.MuiAlert-standardError{background:#f6f3e8;color:#58271b;padding:4px}.MuiAlert-standardSuccess{background:#e6fde8;color:#174c1b;padding:4px}.MuiCheckbox-root input{opacity:0;position:absolute;width:100%;height:100%;margin:0}.MuiCheckbox-root{position:relative;display:inline-block;width:20px;height:20px;border:2px solid #555}</style>
+<header class="mat-toolbar"><span>Settings</span><button class="mat-mdc-icon-button" aria-label="Close" data-expect="close"><span class="material-icons">close</span></button><button class="mat-mdc-icon-button" aria-label="More" data-expect="more"><span class="material-icons">more_vert</span></button></header>
+<div class="mat-mdc-tab-labels" role="tablist"><div role="tab" class="mdc-tab mdc-tab--active" aria-selected="true">General</div><div role="tab" class="mdc-tab" aria-selected="false" data-expect="details-tab"><span class="mdc-tab__text-label">Details</span></div></div>
+<div class="MuiAlert-root MuiAlert-standardError" role="alert" data-expect="error"><div class="MuiAlert-message">Something went wrong</div></div><div class="MuiAlert-root MuiAlert-standardSuccess" role="alert" data-expect="success"><div class="MuiAlert-message">Saved</div></div>
+<div class="MuiFormControl-root MuiTextField-root"><label class="MuiInputLabel-root" for=":r1:">Name</label><div class="MuiInputBase-root"><input id=":r1:" class="MuiInputBase-input" data-expect="name"></div></div>
+<div class="ant-form-item"><div class="ant-form-item-label"><label for="email" class="ant-form-item-required" title="Email">Email</label></div><input id="email" class="ant-input" aria-required="true" data-expect="email"></div>
+<div class="ant-form-item"><div class="ant-form-item-label"><label for="country" title="Country">Country</label></div><div class="ant-select ant-select-single" data-expect="country" onclick="this.querySelector('.ant-select-dropdown').hidden=false"><div class="ant-select-selector"><span class="ant-select-selection-search"><input id="country" role="combobox" readonly aria-expanded="false" class="ant-select-selection-search-input" style="opacity:0;width:4px"></span><span class="ant-select-selection-item" title="France">France</span></div>
+<div class="ant-select-dropdown" role="listbox" hidden><div class="ant-select-item ant-select-item-option" role="option" onclick="event.stopPropagation();var c=this.closest('.ant-select');c.querySelector('.ant-select-selection-item').textContent=this.textContent;c.dataset.hit=(c.dataset.hit||'')+'change ';this.parentNode.hidden=true">France</div><div class="ant-select-item ant-select-item-option" role="option" onclick="event.stopPropagation();var c=this.closest('.ant-select');c.querySelector('.ant-select-selection-item').textContent=this.textContent;c.dataset.hit=(c.dataset.hit||'')+'change ';this.parentNode.hidden=true">Spain</div></div></div></div>
+<label class="MuiFormControlLabel-root"><span class="MuiCheckbox-root"><input type="checkbox" class="PrivateSwitchBase-input" data-expect="subscribe"></span><span class="MuiTypography-root">Subscribe</span></label>
+<div class="form-check-inline" role="radiogroup" aria-label="Plan"><input class="form-check-input" type="radio" name="bp" id="b1"><label class="form-check-label" for="b1">Basic</label><input class="form-check-input" type="radio" name="bp" id="b2" data-expect="plan-pro"><label class="form-check-label" for="b2">Pro</label></div>
+<table class="table table-striped"><tr><td>Order 1001</td><td><button class="btn btn-sm btn-link">Edit</button></td></tr><tr><td>Order 1002</td><td><button class="btn btn-sm btn-link" data-expect="edit-1002">Edit</button></td></tr></table>
+<div><button class="btn btn-primary" data-expect="save">Save</button><button class="btn btn-secondary" disabled data-expect="cancel">Cancel</button><a class="link-primary" href="#help" data-expect="help">Help</a></div>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

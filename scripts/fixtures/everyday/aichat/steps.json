@@ -1,0 +1,18 @@
+{
+  "about": "Assistant chat: the steps a person would write on this kind of page (batch 11, G150).",
+  "steps": [
+    {
+      "key": "prompt",
+      "step": "type \"Another one\" into the \"Message\" Textbox"
+    },
+    {
+      "key": "done",
+      "step": "ensure the Text containing \"evening settles in\" is visible",
+      "check": true
+    },
+    {
+      "key": "copy",
+      "step": "click the Copy Button"
+    }
+  ]
+}

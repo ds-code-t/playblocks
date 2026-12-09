@@ -1,0 +1,21 @@
+{
+  "about": "Checkout: the steps a person would write on this kind of page (batch 11, G150).",
+  "steps": [
+    {
+      "key": "address",
+      "step": "type \"1 Main St\" into the \"Address\" Textbox"
+    },
+    {
+      "key": "card",
+      "step": "type \"4242424242424242\" into the \"Card number\" Textbox"
+    },
+    {
+      "key": "expiry",
+      "step": "type \"12 / 30\" into the \"Expiry\" Textbox"
+    },
+    {
+      "key": "place",
+      "step": "click the \"Place order\" Button"
+    }
+  ]
+}

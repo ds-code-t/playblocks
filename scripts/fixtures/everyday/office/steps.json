@@ -1,0 +1,17 @@
+{
+  "about": "Office suite: the steps a person would write on this kind of page (batch 11, G150).",
+  "steps": [
+    {
+      "key": "calendar-tab",
+      "step": "click the \"Calendar\" Tab"
+    },
+    {
+      "key": "dec9",
+      "step": "click the \"9\" Cell"
+    },
+    {
+      "key": "msg2",
+      "step": "click the \"Lunch?\" Text"
+    }
+  ]
+}

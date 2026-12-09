@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Photo grid</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). Photos and short videos with almost no words.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<style>.grid{display:flex;gap:4px;list-style:none;padding:0}.grid img{display:block;width:160px;height:160px;background:#8aa}</style><main><ul class="grid" aria-label="Photos"><li><a href="#" aria-label="Photo by river, 12 likes" data-expect="photo1"><img alt="" src="data:,"></a></li><li><a href="#" aria-label="Video by stone, 40 likes" data-expect="video"><img alt="" src="data:,"><span aria-hidden="true">▶</span></a></li></ul>
+<button aria-label="New post" data-expect="new">＋</button></main>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

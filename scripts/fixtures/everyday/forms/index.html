@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Submission forms</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). A survey form, a multi-step wizard with a progress bar, file upload, required marks, errors after leaving a field or after Submit, and a success page.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<style>.req::after{content:" *";color:#d23620}.err{color:#d23620}</style><form id="f" onsubmit="event.preventDefault();this.hidden=true;document.getElementById('done').hidden=false">
+<div role="progressbar" aria-label="Step 1 of 3" aria-valuenow="1" aria-valuemin="1" aria-valuemax="3"></div>
+<label for="nm" class="req">Your name</label><input id="nm" required data-expect="name" onblur="document.getElementById('nm-e').hidden=!!this.value"><p id="nm-e" class="err" hidden role="alert">Enter your name</p>
+<fieldset><legend class="req">How did you hear about us?</legend><label><input type="radio" name="h" data-expect="friend"> A friend</label><label><input type="radio" name="h"> Search</label></fieldset>
+<label for="cv">Upload a file</label><input id="cv" type="file" data-expect="file">
+<button type="button" data-expect="next">Next</button><button type="submit" data-expect="submit">Submit</button></form>
+<section id="done" hidden role="status"><h1>Thanks, your response was recorded</h1></section>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

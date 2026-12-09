@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Block editor</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). Blocks that are editable regions, a slash menu, drag handles.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<style>[data-placeholder]:empty::before{content:attr(data-placeholder);color:#93a095}</style><main class="editor"><div class="block" data-block-id="b1"><span class="handle" aria-label="Drag" role="button">⋮⋮</span><h1 contenteditable="true" data-placeholder="Untitled" data-expect="title" role="textbox" aria-label="Page title"></h1></div>
+<div class="block" data-block-id="b2"><span class="handle" aria-label="Drag" role="button">⋮⋮</span><div contenteditable="true" role="textbox" aria-label="Paragraph" data-placeholder="Type / for commands" data-expect="para"></div></div>
+<div role="listbox" aria-label="Insert block"><div role="option" data-expect="todo">To-do list</div><div role="option">Heading</div></div></main>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

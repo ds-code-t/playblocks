@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Everyday pop-ups</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). A cookie banner, a chat widget, an are-you-human check and a date picker, over an ordinary page.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<main><h1>Store</h1><button data-expect="buy">Buy now</button><label for="date">Delivery date</label><input id="date" readonly data-expect="date" onclick="document.getElementById('cal').hidden=false"><div id="cal" role="dialog" aria-label="Choose date" hidden><button data-expect="day15" onclick="document.getElementById('date').value='15'">15</button></div></main>
+<div class="cookie-banner" role="dialog" aria-label="Cookies" style="position:fixed;bottom:0;left:0;right:0;background:#222;color:#fff;padding:12px"><p>We use cookies to improve your visit.</p><button data-expect="accept" onclick="this.closest('.cookie-banner').hidden=true">Accept all</button><button>Settings</button></div>
+<div class="chat-launcher" style="position:fixed;bottom:80px;right:16px"><button data-expect="chat">💬 Chat with us</button></div>
+<div class="human-check"><label><input type="checkbox" data-expect="human"> I am human</label></div>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

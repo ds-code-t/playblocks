@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Office suite</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). Mail list, a calendar and a spreadsheet grid drawn on a canvas.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<nav role="tablist"><button role="tab" aria-selected="true">Mail</button><button role="tab" data-expect="calendar-tab">Calendar</button><button role="tab">Sheets</button></nav>
+<ul role="list" aria-label="Messages"><li><b>Quarterly plan</b> from Sam</li><li data-expect="msg2"><b>Lunch?</b> from Ari</li></ul>
+<div role="grid" aria-label="December"><div role="row"><div role="gridcell" aria-label="December 8">8</div><div role="gridcell" aria-label="December 9" data-expect="dec9" tabindex="0">9</div></div></div>
+<canvas id="sheet" width="400" height="120" aria-label="Spreadsheet" data-expect="sheet"></canvas><script>const g=document.getElementById('sheet').getContext('2d');g.font='13px sans-serif';for(let r=0;r<4;r++)for(let c=0;c<4;c++){g.strokeRect(c*100,r*30,100,30);g.fillText(r===0?'ABCD'[c]:String(r*10+c),c*100+6,r*30+20);}</script>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

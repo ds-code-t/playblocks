@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Admin form (form-item markup, required marks drawn by ::after)</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). form-item wrappers, form-required marks drawn by ::after, messages with status and error, a dropbutton for more operations.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<style>.form-required::after{content:"*";color:#d0281d;margin-left:2px}.messages--error{border-left:6px solid #d0281d;padding:4px}.messages--status{border-left:6px solid #3bae72;padding:4px}</style>
+<main class="page-content"><h1 class="page-title">Edit user</h1>
+<div class="messages messages--error" role="alert" data-expect="error">Something went wrong</div><div class="messages messages--status" role="status" data-expect="success">Saved</div>
+<nav class="tabs-wrapper"><ul class="tabs" role="tablist"><li class="tabs__tab is-active"><a role="tab" href="#">View</a></li><li class="tabs__tab"><a role="tab" href="#" data-expect="details-tab">Details</a></li></ul></nav>
+<form class="user-form"><div class="js-form-item form-item"><label for="edit-name" class="form-item__label">Name</label><input id="edit-name" class="form-text form-element" data-expect="name"></div>
+<div class="js-form-item form-item"><label for="edit-mail" class="form-item__label js-form-required form-required">Email</label><input id="edit-mail" type="email" class="form-email required" required aria-required="true" data-expect="email"></div>
+<div class="js-form-item form-item"><label for="edit-country" class="form-item__label">Country</label><select id="edit-country" class="form-select form-element" data-expect="country"><option>France</option><option>Spain</option></select></div>
+<div class="js-form-item form-item form-type--checkbox"><input type="checkbox" id="edit-sub" class="form-checkbox" data-expect="subscribe"><label for="edit-sub" class="form-item__label option">Subscribe</label></div>
+<fieldset class="fieldgroup form-composite"><legend><span class="fieldset__label">Plan</span></legend><div class="form-type--radio"><input type="radio" id="pl-b" name="plan" class="form-radio"><label for="pl-b">Basic</label></div><div class="form-type--radio"><input type="radio" id="pl-p" name="plan" class="form-radio" data-expect="plan-pro"><label for="pl-p">Pro</label></div></fieldset>
+<table class="views-table"><tr><td>Order 1001</td><td><div class="dropbutton-wrapper"><a href="#" class="dropbutton__item">Edit</a></div></td></tr><tr><td>Order 1002</td><td><div class="dropbutton-wrapper"><a href="#" role="button" class="dropbutton__item" data-expect="edit-1002">Edit</a><button type="button" class="dropbutton__toggle" aria-label="List additional actions" data-expect="more"></button></div></td></tr></table>
+<div class="form-actions"><input type="submit" class="button button--primary" value="Save" data-expect="save" onclick="event.preventDefault()"><button class="button" disabled data-expect="cancel">Cancel</button><a href="#help" data-expect="help">Help</a>
+<button type="button" class="ui-dialog-titlebar-close" title="Close" data-expect="close"><span class="ui-button-icon ui-icon ui-icon-closethick"></span></button></div></form></main>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

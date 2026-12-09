@@ -1,0 +1,13 @@
+{
+  "about": "Social feed: the steps a person would write on this kind of page (batch 11, G150).",
+  "steps": [
+    {
+      "key": "like2",
+      "step": "click the Like Button in the Card containing \"New recipe tonight\""
+    },
+    {
+      "key": "like1",
+      "step": "click the 1st Like Button"
+    }
+  ]
+}

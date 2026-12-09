@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Case work page (gadget frame pattern)</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). A work item inside a gadget frame: generated ids, pz and py prefixed classes, data-node-id, an icon font drawn by ::before (private-use code points, no font loaded).
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<div class="pzPortal" data-node-id="pyPortal"><header class="pzHeader">Work queue</header>
+<iframe id="PegaGadget0Ifr" name="PegaGadget0Ifr" style="width:900px;height:620px;border:0" srcdoc="&lt;style&gt;
+.pzlabel.required::after{content:&quot; *&quot;;color:#b00}
+.pi{font-family:&#x27;pi-font&#x27;,sans-serif;font-style:normal}
+.pi-close::before{content:&quot;\e60a&quot;}
+.pi-more::before{content:&quot;\e64c&quot;}
+.pzerror{color:#a00;background:#fde;border-left:4px solid #c00;padding:4px}
+.pzsuccess{color:#0a4;background:#dffce5;border-left:4px solid #1a7;padding:4px}
+&lt;/style&gt;
+&lt;div class=&quot;pzWorkArea&quot; data-node-id=&quot;pyCaseHeader&quot;&gt;
+ &lt;div class=&quot;pzTabs&quot; role=&quot;tablist&quot;&gt;&lt;a role=&quot;tab&quot; class=&quot;pzTab&quot; aria-selected=&quot;true&quot;&gt;Overview&lt;/a&gt;&lt;a role=&quot;tab&quot; class=&quot;pzTab&quot; aria-selected=&quot;false&quot; data-expect=&quot;details-tab&quot;&gt;Details&lt;/a&gt;&lt;/div&gt;
+ &lt;div class=&quot;pzActions&quot;&gt;&lt;button class=&quot;pzhc pzbutton&quot; title=&quot;Close&quot; aria-label=&quot;Close&quot; data-expect=&quot;close&quot;&gt;&lt;i class=&quot;pi pi-close&quot;&gt;&lt;/i&gt;&lt;/button&gt;
+ &lt;button class=&quot;pzhc pzbutton&quot; aria-label=&quot;More actions&quot; data-expect=&quot;more&quot;&gt;&lt;i class=&quot;pi pi-more&quot;&gt;&lt;/i&gt;&lt;/button&gt;&lt;/div&gt;
+ &lt;div class=&quot;pzerror&quot; data-node-id=&quot;pyErrors&quot; data-expect=&quot;error&quot;&gt;Something went wrong&lt;/div&gt;
+ &lt;div class=&quot;pzsuccess&quot; role=&quot;status&quot; data-expect=&quot;success&quot;&gt;Saved&lt;/div&gt;
+ &lt;div class=&quot;pzField&quot; data-node-id=&quot;pyName&quot;&gt;&lt;label class=&quot;pzlabel&quot; for=&quot;pyName1&quot;&gt;Name&lt;/label&gt;&lt;input id=&quot;pyName1&quot; class=&quot;pzinput&quot; data-expect=&quot;name&quot;&gt;&lt;/div&gt;
+ &lt;div class=&quot;pzField&quot; data-node-id=&quot;pyEmail&quot;&gt;&lt;label class=&quot;pzlabel required&quot; for=&quot;pyEmail1&quot;&gt;Email&lt;/label&gt;&lt;input id=&quot;pyEmail1&quot; class=&quot;pzinput&quot; aria-required=&quot;true&quot; data-expect=&quot;email&quot;&gt;&lt;/div&gt;
+ &lt;div class=&quot;pzField&quot;&gt;&lt;label class=&quot;pzlabel&quot; for=&quot;pyCountry1&quot;&gt;Country&lt;/label&gt;&lt;select id=&quot;pyCountry1&quot; data-expect=&quot;country&quot;&gt;&lt;option&gt;France&lt;/option&gt;&lt;option&gt;Spain&lt;/option&gt;&lt;/select&gt;&lt;/div&gt;
+ &lt;div class=&quot;pzField&quot;&gt;&lt;input type=&quot;checkbox&quot; id=&quot;pySub1&quot; data-expect=&quot;subscribe&quot;&gt;&lt;label for=&quot;pySub1&quot;&gt;Subscribe&lt;/label&gt;&lt;/div&gt;
+ &lt;fieldset class=&quot;pzRadio&quot;&gt;&lt;legend&gt;Plan&lt;/legend&gt;&lt;label&gt;&lt;input type=&quot;radio&quot; name=&quot;pyPlan&quot;&gt;Basic&lt;/label&gt;&lt;label&gt;&lt;input type=&quot;radio&quot; name=&quot;pyPlan&quot; data-expect=&quot;plan-pro&quot;&gt;Pro&lt;/label&gt;&lt;/fieldset&gt;
+ &lt;table class=&quot;gridTable&quot;&gt;&lt;tr class=&quot;cellCont&quot;&gt;&lt;td&gt;Order 1001&lt;/td&gt;&lt;td&gt;&lt;a href=&quot;#&quot; class=&quot;pzlink&quot;&gt;Edit&lt;/a&gt;&lt;/td&gt;&lt;/tr&gt;
+ &lt;tr class=&quot;cellCont&quot;&gt;&lt;td&gt;Order 1002&lt;/td&gt;&lt;td&gt;&lt;a href=&quot;#&quot; class=&quot;pzlink&quot; role=&quot;button&quot; data-expect=&quot;edit-1002&quot;&gt;Edit&lt;/a&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+ &lt;div class=&quot;pzActions&quot;&gt;&lt;button class=&quot;pzhc pzbutton&quot; data-expect=&quot;save&quot;&gt;Save&lt;/button&gt;&lt;button class=&quot;pzhc pzbutton&quot; disabled data-expect=&quot;cancel&quot;&gt;Cancel&lt;/button&gt;
+ &lt;a href=&quot;#help&quot; class=&quot;pzlink&quot; data-expect=&quot;help&quot;&gt;Help&lt;/a&gt;&lt;/div&gt;
+&lt;/div&gt;&lt;script&gt;
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) =&gt; (e) =&gt; {
+    const t = e.composedPath().find((x) =&gt; x &amp;&amp; x.dataset &amp;&amp; x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || &#x27;&#x27;) + kind + &#x27; &#x27;;
+  };
+  for (const k of [&#x27;click&#x27;, &#x27;input&#x27;, &#x27;change&#x27;]) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener(&#x27;click&#x27;, (e) =&gt; {
+    const a = e.target &amp;&amp; e.target.closest &amp;&amp; e.target.closest(&#x27;a[href^=&quot;#&quot;]&#x27;);
+    if (a) e.preventDefault();
+  });
+})();
+&lt;/script&gt;"></iframe>
+<iframe id="PegaGadget1Ifr" name="PegaGadget1Ifr" style="display:none" srcdoc="&lt;p&gt;Another case&lt;/p&gt;"></iframe></div>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

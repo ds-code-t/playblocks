@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Team chat</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). Channels, threads, a message box that is a rich editor.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<nav aria-label="Channels"><a href="#" data-expect="general">#general</a><a href="#">#design</a></nav>
+<main><div role="log" aria-label="Messages"><div role="article" aria-label="Kim at 9:02"><p>Stand-up in 5</p><button aria-label="Reply in thread" data-expect="thread">💬 2 replies</button></div></div>
+<style>[data-placeholder]:empty::before{content:attr(data-placeholder);color:#93a095}</style><div class="composer"><div contenteditable="true" role="textbox" aria-label="Message #general" data-placeholder="Message #general" data-expect="compose"></div><button aria-label="Send" data-expect="send">➤</button></div></main>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

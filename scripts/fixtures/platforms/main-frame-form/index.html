@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Classic form (main content frame pattern)</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). The page shell around a main content frame named gsft_main; a classic form with a mandatory marker drawn by ::before, rows keyed by sys_id, icon buttons named only by aria-label.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<div class="navpage-layout"><nav class="navpage-nav">Filter navigator</nav><iframe id="gsft_main" name="gsft_main" style="width:900px;height:640px;border:0" srcdoc="&lt;style&gt;.required-marker::before{content:&quot;*&quot;;color:#c00;margin-right:2px}.outputmsg_error{background:#fdd;color:#a00;padding:4px}.outputmsg_info.success{background:#dfd;color:#060;padding:4px}&lt;/style&gt;
+&lt;form id=&quot;incident.do&quot;&gt;&lt;nav class=&quot;tabs2_strip&quot; role=&quot;tablist&quot;&gt;&lt;span role=&quot;tab&quot; class=&quot;tabs2_tab&quot; aria-selected=&quot;true&quot;&gt;Notes&lt;/span&gt;&lt;span role=&quot;tab&quot; class=&quot;tabs2_tab&quot; data-expect=&quot;details-tab&quot;&gt;Details&lt;/span&gt;&lt;/nav&gt;
+&lt;div class=&quot;outputmsg_container&quot;&gt;&lt;div class=&quot;outputmsg outputmsg_error&quot; data-expect=&quot;error&quot;&gt;&lt;span class=&quot;icon-cross-circle&quot;&gt;&lt;/span&gt; Something went wrong&lt;/div&gt;&lt;div class=&quot;outputmsg outputmsg_info success&quot; data-expect=&quot;success&quot;&gt;Saved&lt;/div&gt;&lt;/div&gt;
+&lt;div class=&quot;form-group&quot;&gt;&lt;label for=&quot;incident.name&quot; class=&quot;control-label&quot;&gt;Name&lt;/label&gt;&lt;input id=&quot;incident.name&quot; class=&quot;form-control&quot; data-expect=&quot;name&quot;&gt;&lt;/div&gt;
+&lt;div class=&quot;form-group&quot;&gt;&lt;label for=&quot;incident.email&quot; class=&quot;control-label&quot;&gt;&lt;span class=&quot;required-marker&quot; aria-label=&quot;Mandatory&quot;&gt;&lt;/span&gt;Email&lt;/label&gt;&lt;input id=&quot;incident.email&quot; class=&quot;form-control&quot; aria-required=&quot;true&quot; data-expect=&quot;email&quot;&gt;&lt;/div&gt;
+&lt;div class=&quot;form-group&quot;&gt;&lt;label for=&quot;incident.country&quot; class=&quot;control-label&quot;&gt;Country&lt;/label&gt;&lt;select id=&quot;incident.country&quot; class=&quot;form-control&quot; data-expect=&quot;country&quot;&gt;&lt;option&gt;France&lt;/option&gt;&lt;option&gt;Spain&lt;/option&gt;&lt;/select&gt;&lt;/div&gt;
+&lt;div class=&quot;form-group&quot;&gt;&lt;input type=&quot;checkbox&quot; id=&quot;ni.subscribe&quot; data-expect=&quot;subscribe&quot;&gt;&lt;label for=&quot;ni.subscribe&quot;&gt;Subscribe&lt;/label&gt;&lt;/div&gt;
+&lt;div class=&quot;form-group&quot; role=&quot;radiogroup&quot; aria-label=&quot;Plan&quot;&gt;&lt;label&gt;&lt;input type=&quot;radio&quot; name=&quot;plan&quot;&gt;Basic&lt;/label&gt;&lt;label&gt;&lt;input type=&quot;radio&quot; name=&quot;plan&quot; data-expect=&quot;plan-pro&quot;&gt;Pro&lt;/label&gt;&lt;/div&gt;
+&lt;table class=&quot;list2_body&quot;&gt;&lt;tr sys_id=&quot;a1001&quot; class=&quot;list_row&quot;&gt;&lt;td&gt;Order 1001&lt;/td&gt;&lt;td&gt;&lt;button type=&quot;button&quot; class=&quot;btn&quot;&gt;Edit&lt;/button&gt;&lt;/td&gt;&lt;/tr&gt;&lt;tr sys_id=&quot;a1002&quot; class=&quot;list_row&quot;&gt;&lt;td&gt;Order 1002&lt;/td&gt;&lt;td&gt;&lt;button type=&quot;button&quot; class=&quot;btn&quot; data-expect=&quot;edit-1002&quot;&gt;Edit&lt;/button&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;div class=&quot;form_action_button_container&quot;&gt;&lt;button type=&quot;button&quot; class=&quot;form_action_button btn btn-default&quot; data-expect=&quot;save&quot;&gt;Save&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;btn&quot; disabled data-expect=&quot;cancel&quot;&gt;Cancel&lt;/button&gt;&lt;a href=&quot;#help&quot; data-expect=&quot;help&quot;&gt;Help&lt;/a&gt;
+&lt;button type=&quot;button&quot; class=&quot;btn btn-icon icon-cross&quot; aria-label=&quot;Close&quot; data-expect=&quot;close&quot;&gt;&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;btn btn-icon icon-ellipsis-vertical&quot; aria-label=&quot;More options&quot; data-expect=&quot;more&quot;&gt;&lt;/button&gt;&lt;/div&gt;&lt;/form&gt;&lt;script&gt;
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) =&gt; (e) =&gt; {
+    const t = e.composedPath().find((x) =&gt; x &amp;&amp; x.dataset &amp;&amp; x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || &#x27;&#x27;) + kind + &#x27; &#x27;;
+  };
+  for (const k of [&#x27;click&#x27;, &#x27;input&#x27;, &#x27;change&#x27;]) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener(&#x27;click&#x27;, (e) =&gt; {
+    const a = e.target &amp;&amp; e.target.closest &amp;&amp; e.target.closest(&#x27;a[href^=&quot;#&quot;]&#x27;);
+    if (a) e.preventDefault();
+  });
+})();
+&lt;/script&gt;"></iframe></div>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

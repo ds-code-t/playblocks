@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Video page</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). Controls only on hover, a drag bar, volume and speed menus, fullscreen, a skippable ad.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<style>.player .controls{opacity:0}.player:hover .controls{opacity:1}</style>
+<div class="player" style="width:640px;height:360px;background:#000;position:relative"><div class="ad" style="position:absolute;right:8px;bottom:60px"><button data-expect="skip">Skip ad</button></div>
+<div class="controls" style="position:absolute;bottom:0;left:0;right:0;background:#222"><button aria-label="Play" data-expect="play">▶</button><input type="range" aria-label="Seek" min="0" max="100" value="0" data-expect="seek"><button aria-label="Mute">🔊</button>
+<button aria-label="Playback speed" data-expect="speed" aria-haspopup="menu">1x</button><button aria-label="Full screen" data-expect="fullscreen">⛶</button></div></div><h1>How to fold a paper boat</h1>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

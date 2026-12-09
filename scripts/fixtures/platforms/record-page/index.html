@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Record page (design-system classes, open shadow roots)</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). slds- classes, custom elements with open shadow roots for fields, an ARIA combobox for the dropdown, utility icons in svg.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<style>.slds-required{color:#bb3f2f}.slds-notify_alert{padding:6px}.slds-theme_error{background:#bb3f2f;color:#fff}.slds-theme_success{background:#0b8a46;color:#fff}</style>
+<div class="slds-page-header"><h1 class="slds-page-header__title">Account</h1>
+<button class="slds-button slds-button_icon" title="Close" data-expect="close"><svg class="slds-button__icon" viewBox="0 0 52 52" width="16" height="16"><path d="M31 25.4l13-13.1c.6-.6.6-1.5 0-2.1l-2-2.1c-.6-.6-1.5-.6-2.1 0L26.8 21.2c-.4.4-1 .4-1.4 0L12.3 8c-.6-.6-1.5-.6-2.1 0l-2.1 2.1c-.6.6-.6 1.5 0 2.1l13.1 13.1c.4.4.4 1 0 1.4L8 39.9c-.6.6-.6 1.5 0 2.1l2.1 2.1c.6.6 1.5.6 2.1 0L25.3 31c.4-.4 1-.4 1.4 0l13.1 13.1c.6.6 1.5.6 2.1 0L44 42c.6-.6.6-1.5 0-2.1L31 26.8c-.4-.4-.4-1 0-1.4z"/></svg><span class="slds-assistive-text">Close</span></button>
+<button class="slds-button slds-button_icon-border" aria-haspopup="true" title="Show more actions" data-expect="more"><svg viewBox="0 0 52 52" width="16" height="16"><circle cx="26" cy="10" r="5"/><circle cx="26" cy="26" r="5"/><circle cx="26" cy="42" r="5"/></svg><span class="slds-assistive-text">Show more actions</span></button></div>
+<div class="slds-tabs_default"><ul class="slds-tabs_default__nav" role="tablist"><li class="slds-tabs_default__item slds-is-active" role="presentation"><a role="tab" aria-selected="true" href="#">Overview</a></li><li class="slds-tabs_default__item" role="presentation"><a role="tab" aria-selected="false" href="#" data-expect="details-tab">Details</a></li></ul></div>
+<div class="slds-notify slds-notify_alert slds-theme_error" role="alert" data-expect="error">Something went wrong</div>
+<div class="slds-notify slds-notify_toast slds-theme_success" role="status" data-expect="success">Saved</div>
+<x-input label="Name" key="name"></x-input>
+<x-input label="Email" key="email" required></x-input>
+<div class="slds-form-element"><label class="slds-form-element__label" id="cty-l">Country</label>
+ <div class="slds-combobox" role="combobox" aria-expanded="false" aria-haspopup="listbox" aria-labelledby="cty-l" tabindex="0" data-expect="country" onclick="this.setAttribute('aria-expanded','true');document.getElementById('cty-list').hidden=false">France</div>
+ <ul id="cty-list" role="listbox" hidden><li role="option" onclick="var c=document.querySelector('[data-expect=country]');c.textContent=this.textContent;c.dataset.hit=(c.dataset.hit||'')+'change ';this.parentNode.hidden=true">France</li><li role="option" onclick="var c=document.querySelector('[data-expect=country]');c.textContent=this.textContent;c.dataset.hit=(c.dataset.hit||'')+'change ';this.parentNode.hidden=true">Spain</li></ul></div>
+<div class="slds-checkbox"><input type="checkbox" id="sub" data-expect="subscribe"><label class="slds-checkbox__label" for="sub"><span class="slds-checkbox_faux"></span><span class="slds-form-element__label">Subscribe</span></label></div>
+<fieldset class="slds-form-element"><legend class="slds-form-element__legend">Plan</legend><span class="slds-radio"><input type="radio" id="p1" name="plan"><label for="p1">Basic</label></span><span class="slds-radio"><input type="radio" id="p2" name="plan" data-expect="plan-pro"><label for="p2">Pro</label></span></fieldset>
+<table class="slds-table" role="grid"><tbody><tr data-row-key-value="1001"><th scope="row">Order 1001</th><td><button class="slds-button">Edit</button></td></tr><tr data-row-key-value="1002"><th scope="row">Order 1002</th><td><button class="slds-button" data-expect="edit-1002">Edit</button></td></tr></tbody></table>
+<div class="slds-docked-form-footer"><button class="slds-button slds-button_brand" data-expect="save">Save</button><button class="slds-button slds-button_neutral" disabled data-expect="cancel">Cancel</button><a href="#help" data-expect="help">Help</a></div>
+<script>
+customElements.define('x-input', class extends HTMLElement {
+  connectedCallback() {
+    const r = this.attachShadow({ mode: 'open' });
+    const req = this.hasAttribute('required');
+    r.innerHTML = '<div class="slds-form-element"><label for="i">' + (req ? '<abbr class="slds-required" title="required">*</abbr>' : '') + this.getAttribute('label') + '</label><input id="i"' + (req ? ' required' : '') + '></div>';
+    r.querySelector('input').dataset.expect = this.getAttribute('key');
+  }
+});
+</script>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

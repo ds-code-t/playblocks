@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Issue view (hashed class names, test ids)</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). Hashed css-in-js class names (css-1x2y3z), data-testid attributes, a select built from divs with a separate shown value, icon-only buttons with a hidden label.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<style>.css-req::after{content:" *";color:#d73b06}.css-err{background:#f8f1e1;padding:4px}.css-ok{background:#dcf6ea;padding:4px}</style>
+<header class="css-1ufz7cw"><h1 data-testid="issue.views.issue-base.foundation.summary.heading" class="css-1g2hbbx">Issue summary</h1>
+<button class="css-8u2kd0" data-testid="issue.close-button" data-expect="close"><span role="img" aria-label="Close" class="css-snhnyn"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12 19 6.4 17.6 5z"/></svg></span></button>
+<button class="css-8u2kd0" data-testid="issue.more-button" data-expect="more"><span role="img" aria-label="More" class="css-snhnyn"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></span></button></header>
+<div role="tablist" class="css-1kn9k2y"><div role="tab" aria-selected="true" class="css-y8l1j0">Comments</div><div role="tab" aria-selected="false" class="css-y8l1j0" data-expect="details-tab">Details</div></div>
+<section class="css-err" role="alert" data-expect="error"><span class="css-icon" aria-label="Error" role="img"></span>Something went wrong</section><section class="css-ok" role="status" data-expect="success">Saved</section>
+<div class="css-1mhl7aj"><label class="css-1qhm3by" for="nm">Name</label><input id="nm" class="css-mfjdp3" data-testid="name-field" data-expect="name"></div>
+<div class="css-1mhl7aj"><label class="css-1qhm3by css-req" for="em">Email</label><input id="em" class="css-mfjdp3" aria-required="true" data-expect="email"></div>
+<div class="css-1mhl7aj"><label id="ct-l" class="css-1qhm3by">Country</label><div class="css-2b097c-container"><div class="css-yk16xz-control" role="combobox" aria-labelledby="ct-l" tabindex="0" data-expect="country" onclick="this.nextElementSibling.hidden=false"><div class="css-1uccc91-singleValue">France</div></div><div class="css-menu" role="listbox" hidden><div role="option" onclick="var c=this.parentNode.previousElementSibling;c.firstChild.textContent=this.textContent;c.dataset.hit=(c.dataset.hit||'')+'change ';this.parentNode.hidden=true">France</div><div role="option" onclick="var c=this.parentNode.previousElementSibling;c.firstChild.textContent=this.textContent;c.dataset.hit=(c.dataset.hit||'')+'change ';this.parentNode.hidden=true">Spain</div></div></div></div>
+<label class="css-1h4v9mq"><input type="checkbox" class="css-1x4w5cx" data-expect="subscribe"><span>Subscribe</span></label>
+<div role="radiogroup" aria-label="Plan"><label><input type="radio" name="ap">Basic</label><label><input type="radio" name="ap" data-expect="plan-pro">Pro</label></div>
+<table class="css-dyn"><tr data-testid="row-1001"><td>Order 1001</td><td><button class="css-8u2kd0">Edit</button></td></tr><tr data-testid="row-1002"><td>Order 1002</td><td><button class="css-8u2kd0" data-expect="edit-1002">Edit</button></td></tr></table>
+<div class="css-footer"><button class="css-1l4j2co" data-testid="save" data-expect="save">Save</button><button class="css-1l4j2co" disabled data-expect="cancel">Cancel</button><a href="#help" data-expect="help">Help</a></div>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>

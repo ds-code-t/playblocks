@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Classic desktop-style app (x- classes, one table per grid row)</title>
+<!-- PlayBlocks test page, written from scratch (batch 11, G149/G150). x- prefixes on every class, a close tool with no words (an icon-font glyph drawn by ::before), one table per grid row, fields built from divs and tables.
+     No logos, no branding, no markup copied from any product; names and words are generic. -->
+
+</head>
+<body>
+<style>.x-tool-img::before{font-family:ext-x;content:"\f00d"}.x-tool-more .x-tool-img::before{content:"\f142"}.x-form-item-label-required::after{content:"*";color:#c00}.x-message-error{background:#fde;color:#c00;padding:4px}.x-message-info.x-success{background:#dfd;color:#060;padding:4px}</style>
+<div class="x-viewport x-body"><div class="x-panel x-window" id="window-1010"><div class="x-panel-header x-header"><div class="x-title-text">Customer</div>
+<div class="x-tool x-tool-close" role="button" tabindex="0" data-qtip="Close dialog" data-expect="close"><div class="x-tool-img"></div></div>
+<div class="x-tool x-tool-more" role="button" tabindex="0" data-qtip="More" data-expect="more"><div class="x-tool-img"></div></div></div>
+<div class="x-tab-bar" role="tablist"><a class="x-tab x-tab-active" role="tab"><span class="x-tab-inner">General</span></a><a class="x-tab" role="tab" data-expect="details-tab"><span class="x-tab-inner">Details</span></a></div>
+<div class="x-message-error" role="alert" data-expect="error">Something went wrong</div><div class="x-message-info x-success" data-expect="success">Saved</div>
+<div class="x-field x-form-item"><label class="x-form-item-label" for="textfield-1014-inputEl"><span class="x-form-item-label-inner">Name:</span></label><div class="x-form-item-body"><input id="textfield-1014-inputEl" class="x-form-field x-form-text" data-expect="name"></div></div>
+<div class="x-field x-form-item"><label class="x-form-item-label x-form-item-label-required" for="textfield-1015-inputEl"><span class="x-form-item-label-inner">Email:</span></label><div class="x-form-item-body"><input id="textfield-1015-inputEl" class="x-form-field x-form-text" aria-required="true" data-expect="email"></div></div>
+<div class="x-field x-form-item"><label class="x-form-item-label" for="combo-1016-inputEl">Country:</label><div class="x-form-trigger-wrap"><input id="combo-1016-inputEl" class="x-form-field x-form-text" role="combobox" readonly value="France" data-expect="country" onclick="document.getElementById('boundlist-1').hidden=false"><div class="x-form-trigger x-form-arrow-trigger"></div></div>
+<ul id="boundlist-1" class="x-boundlist" role="listbox" hidden><li class="x-boundlist-item" role="option" onclick="var c=document.getElementById('combo-1016-inputEl');c.value=this.textContent;c.dataset.hit=(c.dataset.hit||'')+'change ';this.parentNode.hidden=true">France</li><li class="x-boundlist-item" role="option" onclick="var c=document.getElementById('combo-1016-inputEl');c.value=this.textContent;c.dataset.hit=(c.dataset.hit||'')+'change ';this.parentNode.hidden=true">Spain</li></ul></div>
+<div class="x-field x-form-cb-wrap"><input type="button" class="x-form-cb x-form-checkbox" role="checkbox" aria-checked="false" id="checkbox-1017-inputEl" data-expect="subscribe" onclick="this.setAttribute('aria-checked',this.getAttribute('aria-checked')==='true'?'false':'true')"><label class="x-form-cb-label" for="checkbox-1017-inputEl">Subscribe</label></div>
+<div class="x-form-radio-group" role="radiogroup" aria-label="Plan"><input type="button" role="radio" class="x-form-radio" id="rb1" aria-checked="true"><label for="rb1">Basic</label><input type="button" role="radio" class="x-form-radio" id="rb2" aria-checked="false" data-expect="plan-pro" onclick="this.setAttribute('aria-checked','true')"><label for="rb2">Pro</label></div>
+<div class="x-grid x-panel" role="grid"><div class="x-grid-item-container">
+<table class="x-grid-item" data-recordid="1001" role="presentation"><tr class="x-grid-row" role="row"><td class="x-grid-cell" role="gridcell"><div class="x-grid-cell-inner">Order 1001</div></td><td class="x-grid-cell x-action-col-cell"><div class="x-grid-cell-inner"><span class="x-action-col-icon" role="button" tabindex="0">Edit</span></div></td></tr></table>
+<table class="x-grid-item" data-recordid="1002" role="presentation"><tr class="x-grid-row" role="row"><td class="x-grid-cell" role="gridcell"><div class="x-grid-cell-inner">Order 1002</div></td><td class="x-grid-cell x-action-col-cell"><div class="x-grid-cell-inner"><span class="x-action-col-icon" role="button" tabindex="0" data-expect="edit-1002">Edit</span></div></td></tr></table></div></div>
+<div class="x-toolbar x-docked-bottom"><a class="x-btn x-btn-default-small" role="button" tabindex="0" data-expect="save"><span class="x-btn-inner">Save</span></a><a class="x-btn x-btn-disabled x-item-disabled" role="button" aria-disabled="true" data-expect="cancel"><span class="x-btn-inner">Cancel</span></a><a href="#help" data-expect="help">Help</a></div></div></div>
+<script>
+// Test page support (PlayBlocks fixtures): marks which expected element a step reached.
+(function () {
+  const mark = (kind) => (e) => {
+    const t = e.composedPath().find((x) => x && x.dataset && x.dataset.expect);
+    if (t) t.dataset.hit = (t.dataset.hit || '') + kind + ' ';
+  };
+  for (const k of ['click', 'input', 'change']) document.addEventListener(k, mark(k), true);
+  // In-page links stay on the page (a frame written inline would reload on a #fragment).
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>
