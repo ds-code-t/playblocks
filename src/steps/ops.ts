@@ -413,6 +413,38 @@ export const profileEntryOp = defineOp({
   },
 });
 
+// The built-in profile tree (lexicon row 15).
+export const profileTreeOp = defineOp({
+  name: 'profile.tree',
+  summary:
+    'The built-in profile tree: global, then browser (a profile per browser, the platform profiles under it) and desktop (Windows, Mac, Linux), each with its name prefixes, the consonant-pair pattern, name attributes and the unknown-type fallback; the branch in force is marked',
+  tags: { input: ['human'], view: ['human', 'full'], on: ['cli', 'mcp', 'gui'], effect: 'read' },
+  params: {
+    at: {
+      type: 'string',
+      pos: 0,
+      desc: 'show the branch for a place: chromium, firefox, webkit, windows, mac, linux',
+    },
+  },
+  async run(i: { at?: string }) {
+    const { activeBranch, chainOf, describeTree, PACKS, profileTree, treeList, treeValue } = await import(
+      '../describe/index.ts'
+    );
+    const branch = i.at ? chainOf(i.at) : activeBranch();
+    return {
+      branch,
+      lines: describeTree(Object.keys(PACKS)),
+      nodes: profileTree(),
+      inForce: {
+        prefixes: treeList('prefixes', branch),
+        prefixPattern: treeValue('prefixPattern', branch) ?? false,
+        nameAttributes: treeList('nameAttributes', branch),
+        unknownTypes: treeValue('unknownTypes', branch) ?? 'off',
+      },
+    };
+  },
+});
+
 export const profileMapOp = defineOp({
   name: 'profile.map',
   summary:
@@ -788,6 +820,7 @@ export const ops: OpDef[] = [
   settingsNetworkOp,
   profileLearnOp,
   profileListOp,
+  profileTreeOp,
   profileShowOp,
   profileSettleOp,
   profileIncludeOp,

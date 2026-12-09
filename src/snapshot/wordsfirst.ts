@@ -21,6 +21,7 @@
 import {
   type Category,
   type Description,
+  GLOBAL_PREFIXES,
   ICON_MEANINGS,
   iconNamesOf,
   namePattern,
@@ -56,7 +57,7 @@ export interface WordsQuery {
   /** The icon meaning a look-named type stands for: glyphs and cleaned names. */
   look?: { glyphs: string[]; names: string[]; refs?: string[][]; fingerprints?: string[] };
   /** Attribute-name cleaning: platform prefixes and noise words to drop. */
-  clean?: { prefixes: string[]; noise: string[] };
+  clean?: { prefixes: string[]; noise: string[]; pattern?: string };
   /** Several answers wanted (every, plurals): no single-answer checks. */
   every?: boolean;
   /** The type's query as the page engine's tree, when a query defines the type (opaque here). */
@@ -166,6 +167,8 @@ export function wordsFirst(q: WordsQuery, env: WordsEnv): WordsResult {
       if (hash >= 0 && (kind === 'use' || hash === 0)) s = s.slice(hash + 1);
       else s = (s.split(/[?#]/)[0].split('/').filter(Boolean).pop() ?? '').replace(/\.[a-z0-9]{1,5}$/i, '');
     }
+    // The consonant-pair pattern (B10-1, row 10): `pxTable`, `czButton` drop their prefix.
+    if (q.clean?.pattern) s = s.replace(new RegExp(q.clean.pattern), '');
     const words = s
       .replace(/([a-z])([A-Z])/g, '$1 $2')
       .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
@@ -1327,7 +1330,7 @@ export function svgFingerprint(svg: Element): string {
 export function cleanAttributeName(
   v: string,
   kind: string,
-  lists: { prefixes: string[]; noise: string[] },
+  lists: { prefixes: string[]; noise: string[]; pattern?: string },
 ): string {
   let s = v;
   if (kind === 'href' || kind === 'src' || kind === 'use') {
@@ -1337,6 +1340,7 @@ export function cleanAttributeName(
     if (hash >= 0 && (kind === 'use' || hash === 0)) s = s.slice(hash + 1);
     else s = (s.split(/[?#]/)[0].split('/').filter(Boolean).pop() ?? '').replace(/\.[a-z0-9]{1,5}$/i, '');
   }
+  if (lists.pattern) s = s.replace(new RegExp(lists.pattern), '');
   const words = s
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
@@ -1353,7 +1357,7 @@ export function cleanAttributeName(
  * Framework namespaces that carry no meaning (batch 10, G139/G141): `x-btn` (Ext JS), `k-button`
  * (Kendo), `ag-cell`, `slds-`, `mat-`, `mdc-`, `ant-`, `Mui`, `pi`, `px`/`py`/`pz` (Pega).
  */
-export const NAME_PREFIXES = ['px', 'py', 'pz', 'x', 'k', 'ag', 'slds', 'mat', 'mdc', 'ant', 'mui', 'pi'];
+export const NAME_PREFIXES = GLOBAL_PREFIXES;
 export const NAME_NOISE = ['btn', 'icon', 'ico', 'img', 'lbl', 'txt', 'div', 'container', 'wrapper'];
 
 // ---------- building a query (Node side) ----------
@@ -1384,7 +1388,7 @@ export function typeSelector(roles: string[], css?: string): string {
 export interface WordsOptions {
   human: boolean;
   /** Attribute-name cleaning lists (settings names.prefixes and names.noise). */
-  clean?: { prefixes: string[]; noise: string[] };
+  clean?: { prefixes: string[]; noise: string[]; pattern?: string };
   /** The column a context names ("in the "Price" Column"). */
   column?: Description;
   /** A row named where rows have no markup ("in the "Di" Row" on a div grid): its band. */

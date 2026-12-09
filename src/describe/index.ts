@@ -103,3 +103,19 @@ export {
   type Signature,
   similarText,
 } from './refind.ts';
+export {
+  activeBranch,
+  branchFor,
+  CONSONANT_PREFIX,
+  chainOf,
+  describeTree,
+  GLOBAL_PREFIXES,
+  onActiveBranch,
+  profileTree,
+  type RunPlace,
+  setActiveBranch,
+  setTreeNode,
+  type TreeNode,
+  treeList,
+  treeValue,
+} from './tree.ts';

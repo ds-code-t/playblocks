@@ -20,3 +20,20 @@ test('row 14: `it` after two subjects joined by and is refused, with a hint to s
   );
   assert.doesNotThrow(() => parseSentence('click the "A" Button, then ensure it is visible'));
 });
+
+test('row 15: the op profile.tree shows the built-in profile tree and a branch', async () => {
+  const { profileTreeOp } = await import('./ops.ts');
+  const r = (await profileTreeOp.run({ at: 'windows' }, { cwd: process.cwd() } as never)) as {
+    branch: string[];
+    lines: string[];
+    inForce: { prefixes: string[]; nameAttributes: string[] };
+  };
+  assert.equal(profileTreeOp.name, 'profile.tree');
+  assert.deepEqual(r.branch, ['global', 'desktop', 'windows']);
+  assert.deepEqual(r.inForce.prefixes, []);
+  assert.deepEqual(r.inForce.nameAttributes, ['AutomationId']);
+  assert.ok(
+    r.lines.some((l) => /^\s+- pega \(platform profile\)/.test(l)),
+    'platform profiles under browser',
+  );
+});

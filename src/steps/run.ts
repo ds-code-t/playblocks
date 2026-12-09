@@ -75,6 +75,9 @@ import {
   textMatches,
   chooseAgain,
   type Signature,
+  setActiveBranch,
+  treeList,
+  treeValue,
 } from '../describe/index.ts';
 import { networkRootCause } from '../config/index.ts';
 import {
@@ -99,7 +102,6 @@ import {
   type RevealAction,
   INPUT_ROLES as SNAP_INPUT_ROLES,
   NAME_NOISE,
-  NAME_PREFIXES,
   roleOf as snapRoleOf,
   TAG_ROLES as SNAP_TAG_ROLES,
   type WordsQuery,
@@ -450,17 +452,25 @@ function categoryQueryOf(c: Category): string | undefined {
   return undefined;
 }
 
-/** Attribute-name cleaning lists and the picture match switch (setting names; batch 5, G109/G111). */
-function nameLists(): { prefixes: string[]; noise: string[]; iconPictures: boolean } {
+/**
+ * Attribute-name cleaning lists and the picture match switch (setting names; batch 5, G109/G111). The
+ * prefix lists live in profiles (lexicon row 10): the built-in profile tree's branch in force (the
+ * general list on global), the platform profiles in force, then the project's own (`names.prefixes`);
+ * the consonant-pair pattern comes from the tree too, and any profile node can switch it off.
+ */
+function nameLists(): { prefixes: string[]; noise: string[]; iconPictures: boolean; pattern?: string } {
+  const pattern = treeValue('prefixPattern');
+  const tree = { prefixes: treeList('prefixes'), ...(pattern ? { pattern } : {}) };
   try {
     const n = currentSettings().names;
     return {
-      prefixes: [...new Set([...NAME_PREFIXES, ...(n?.prefixes ?? []), ...packPrefixes()])],
+      ...tree,
+      prefixes: [...new Set([...tree.prefixes, ...(n?.prefixes ?? []), ...packPrefixes()])],
       noise: n?.noise ?? NAME_NOISE,
       iconPictures: n?.iconPictures ?? true,
     };
   } catch {
-    return { prefixes: NAME_PREFIXES, noise: NAME_NOISE, iconPictures: true };
+    return { ...tree, noise: NAME_NOISE, iconPictures: true };
   }
 }
 
@@ -647,7 +657,7 @@ function candidates(root: Root, d: Description, mode: StepMode): Locator {
             pictures: nameLists().iconPictures,
             ...(rowBandNow ? { row: rowBandNow } : {}),
             ...(typeTree ? { typeTree } : {}),
-            attrs: packAttrs(),
+            attrs: [...new Set([...treeList('nameAttributes'), ...packAttrs()])],
           });
     if (wq) {
       const wl = root.locator(`pb=${JSON.stringify({ op: 'operand', o: { k: 'words', q: wq } })}`);
@@ -3592,8 +3602,25 @@ async function runPhrase(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>
   }
 }
 
+/**
+ * The built-in profile tree's branch for where a phrase runs (lexicon row 15): a desktop app reads
+ * global, desktop and this system's profile; a page global, browser and its browser's.
+ */
+function treePlaceOf(ctx: RunCtx): void {
+  try {
+    if (ctx.app) setActiveBranch({ kind: 'desktop', os: process.platform });
+    else if (ctx.page) {
+      const name = ctx.page.context?.().browser?.()?.browserType?.().name?.();
+      setActiveBranch({ kind: 'browser', ...(name ? { browser: name } : {}) });
+    }
+  } catch {
+    // a page without a browser object (a frozen page, a stand-in): the branch stays
+  }
+}
+
 async function runPhraseHeld(a: StepAction, ctx: RunCtx, run: () => Promise<unknown>): Promise<unknown> {
   const t0 = Date.now();
+  treePlaceOf(ctx);
   openedNow = [];
   watchLoads(ctx.page);
   newMoment();

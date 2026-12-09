@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs';
 import { PbError } from '../registry/index.ts';
 import { CATALOG } from './catalog.ts';
 import { STATE_SLOTS } from './states.ts';
+import { onBranchChange, treeTypes } from './tree.ts';
 
 /** The routes quoted words can take to an element of a type (words first; batch 5, item 14). */
 export const ROUTES = [
@@ -247,6 +248,25 @@ const removed = new Set<string>();
 const profileRemoved = new Set<string>();
 
 /** Put the profile's deleted types in force, replacing the set before. */
+/**
+ * The types the built-in profile tree's branch in force defines (lexicon row 15): browser, a browser,
+ * desktop or a system, over the catalog (global) and under the project's own.
+ */
+const branchTypes = new Map<string, Category>();
+function refreshBranchTypes(): void {
+  branchTypes.clear();
+  for (const { node, types } of treeTypes())
+    for (const [n, def] of Object.entries(types))
+      branchTypes.set(key(n), {
+        roles: [],
+        ...def,
+        ...(def.variants ? { variants: variantList(def.variants as Variants) } : {}),
+        pack: `built-in profile ${node}`,
+      } as Category);
+  index = undefined;
+}
+onBranchChange(refreshBranchTypes);
+
 export function setProfileRemoved(names: string[]): void {
   profileRemoved.clear();
   for (const n of names) profileRemoved.add(key(n));
@@ -282,6 +302,7 @@ function names(): Map<string, { own: string; plural: boolean }> {
     for (const x of n.plural) if (!n.singular.includes(x)) m.set(x, { own, plural: true });
   };
   for (const [k, c] of Object.entries(builtins)) if (!removed.has(k)) add(k, c);
+  for (const [k, c] of branchTypes) if (!removed.has(k)) add(k, c);
   for (const [k, c] of packTypes) if (!removed.has(k)) add(k, c);
   for (const [k, c] of custom) add(k, c);
   for (const [k, c] of profileTypes) add(k, c);
@@ -477,7 +498,9 @@ function resolved(c: Category, holds?: Holds, seen = new Set<Category>()): Categ
 function rawOf(own: string): Category | undefined {
   // The Main Area a built-in profile ships is replaced by the project's own (batch 11, G145).
   if (own === 'main area') return profileTypes.get(own) ?? custom.get(own) ?? packTypes.get(own);
-  return profileTypes.get(own) ?? packTypes.get(own) ?? custom.get(own) ?? builtins[own];
+  return (
+    profileTypes.get(own) ?? packTypes.get(own) ?? custom.get(own) ?? branchTypes.get(own) ?? builtins[own]
+  );
 }
 
 /** Every source's definition of a type, most specific source first, with the source's name. */
@@ -489,6 +512,8 @@ function sourcesOf(own: string): { c: Category; from: string }[] {
   if (k) out.push({ c: k, from: `built-in profile ${k.pack}` });
   const c = custom.get(own);
   if (c) out.push({ c, from: "the project's default profile" });
+  const t = branchTypes.get(own);
+  if (t) out.push({ c: t, from: t.pack! });
   if (builtins[own] && !removed.has(own)) out.push({ c: builtins[own], from: "PlayBlocks' default profile" });
   return out;
 }
@@ -759,6 +784,7 @@ export function categoryNames(): string[] {
   return [
     ...new Set([
       ...Object.keys(builtins).filter((k) => !removed.has(k)),
+      ...[...branchTypes.keys()].filter((k) => !removed.has(k)),
       ...custom.keys(),
       ...profileTypes.keys(),
     ]),
