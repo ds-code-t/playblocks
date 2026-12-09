@@ -89,6 +89,7 @@ export const OP_GROUPS: { group: string; summary: string; ops: string[] }[] = [
       'template',
       'resolve',
       'categories',
+      'types',
       'code',
       'blocks',
     ],

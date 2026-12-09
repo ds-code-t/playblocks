@@ -258,7 +258,7 @@
     ['every', 'every'],
     ['any', 'any'],
     ['no', 'no'],
-    ['(none)', ''],
+    ['–', ''],
   ];
   // A position's ends (batch 27): first and last are choices, then counted from either end.
   const ENDS = () => [
@@ -430,7 +430,8 @@
     // Filters at the subject's own level, in their filter form (containing, that is checked).
     const plural = () => {
       const s = readSubject(block, p, th);
-      return !!(s?.kind === 'thing' && s.plural && !s.quant);
+      // A value type reads its set as one value (Rows count equals 3); otherwise the lexicon decides.
+      return !!s && window.pbLex.isPlural(s) && !(s.kind === 'thing' && s.vtype);
     };
     const keys = M.pieceKeys();
     parts.filters.forEach((fl, k) => {
