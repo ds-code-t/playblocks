@@ -197,7 +197,7 @@ export const CATALOG: Record<string, Category> = {
   // A row is named by its label cell when a clue marks a label column (header cells, the row-header
   // role, an aria-label, numbering running down it, a style kept down the column and unlike the
   // rest), otherwise by its whole text ("containing" for part). Item 13, batch 5.
-  row: { roles: ['row'], routes: ['row label'] },
+  row: { roles: ['row'], routes: ['row label'], of: { cell: 'in' } },
   'header row': {
     roles: [],
     css: 'thead tr, tr:has(> th:not([scope="row"])), [role="row"]:has(> [role="columnheader"])',
@@ -207,9 +207,18 @@ export const CATALOG: Record<string, Category> = {
   'row header': { roles: ['rowheader'], routes: OWN },
   // Cell is a value cell only (batch 5): header cells are their own types. Named by its own text,
   // or by its column header's words (the column band), in a row given as context.
-  cell: { roles: ['cell', 'gridcell'], routes: ['on it', 'column band'] },
+  cell: {
+    roles: ['cell', 'gridcell'],
+    routes: ['on it', 'column band'],
+    of: { 'column header': 'builtin:header' },
+  },
   // The value cells under one column header, named by the header's words.
-  column: { roles: ['cell', 'gridcell'], routes: ['column band'], columnOnly: true },
+  column: {
+    roles: ['cell', 'gridcell'],
+    routes: ['column band'],
+    columnOnly: true,
+    of: { 'column header': 'builtin:header' },
+  },
   'header filter': {
     roles: [],
     css: 'th input, th select, [role="columnheader"] input, [role="columnheader"] [role="combobox"], thead input, thead select, .ag-floating-filter input, [class*="column-filter" i], [class*="header-filter" i]',
@@ -418,7 +427,8 @@ export const CATALOG: Record<string, Category> = {
   heading: { roles: ['heading'], routes: OWN },
   label: { roles: [], css: 'label', routes: OWN, defaultValue: 'text' },
   text: { roles: [], textOnly: true },
-  element: { roles: [] },
+  // `of` for belonging (G167): a Label of any element is the label tied to it.
+  element: { roles: [], of: { label: 'builtin:label' } },
   // ---- Buttons a person names by their look (hidden names allowed, logged) ----
   'hamburger button': lookButton('menu', ['menu button', 'nav toggle', 'hamburger']),
   'more button': lookButton('more', [

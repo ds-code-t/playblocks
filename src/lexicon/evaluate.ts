@@ -24,7 +24,7 @@ export interface Adapter<N> {
    * A relation between two elements, defined by the whole (hard rule): in, of, near, before, after,
    * above, below, left of, right of, overlap. `of` falls back to `in` where a type defines nothing.
    */
-  relate(n: N, word: string, other: N): Promise<boolean>;
+  relate(n: N, word: string, other: N, types?: { self?: string; other?: string }): Promise<boolean>;
   /** The text a value comparison reads (an element's content). */
   text(n: N): Promise<string>;
   /** A part or a reading of an element (value, content, label, name, number...); default: its default value. */
@@ -434,10 +434,15 @@ export class Evaluator<N> {
         : object.kind === 'thing'
           ? await this.nodes({ ...object, quant: undefined, test: undefined }, scope)
           : (await this.set(object, scope)).flatMap((x) => ('node' in x ? [x.node] : []));
+    // The types on both sides, so the whole can define what `of` means (G167).
+    const types = {
+      ...(type ? { self: type } : {}),
+      ...(object.kind === 'thing' && object.type ? { other: object.type } : {}),
+    };
     const rel = async (o: N) =>
       word === 'between'
         ? false
-        : (word === 'in' && (await this.a.same(n, o))) || (await this.a.relate(n, word, o));
+        : (word === 'in' && (await this.a.same(n, o))) || (await this.a.relate(n, word, o, types));
     if (word === 'between') {
       const ends = object.kind === 'thing' ? await this.nodes(object, scope) : others;
       const after = and ? (and.kind === 'thing' ? await this.nodes(and, scope) : []) : [];

@@ -84,3 +84,20 @@ test('row 3: comparison modifiers on a page: ignoring case per comparison, the c
   defineDefinition('modifier', 'normal', (h, w, _x, base) => base(h.toLowerCase(), w.toLowerCase()));
   await ok('ensure the Cell containing "order done"');
 });
+
+test('G167: of means what the whole defines: the Label tied to a Textbox, the Column Header above a Cell, else in', async (t) => {
+  const { browser, page } = await open(`
+    <label>Other label</label>
+    <label for="e">E-mail address</label><input id="e">
+    <table><tr><th>Name</th><th>Price</th></tr><tr><td>Ada</td><td>5</td></tr></table>
+    <div role="row" id="r"><span role="cell">x1</span></div>`);
+  t.after(() => browser.close());
+  const ok = (s: string) => runSentence(page, s, { timeout: 300 });
+  await ok('ensure the Label of the "E-mail address" Textbox contains "E-mail"');
+  await assert.rejects(ok('ensure the Label of the "E-mail address" Textbox contains "Other"'));
+  await ok('ensure the Column Header of the Cell containing "5" contains "Price"');
+  await assert.rejects(ok('ensure the Column Header of the Cell containing "5" contains "Name"'));
+  await ok('ensure the Cell of the Row containing "x1" contains "x1"');
+  // Without a definition for the pair, of is in: a Label is not inside a Textbox.
+  await assert.rejects(ok('ensure the Label in the "E-mail address" Textbox exists'));
+});

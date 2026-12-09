@@ -73,6 +73,8 @@ export interface Variant {
   css?: string;
   states?: Record<string, string>;
   words?: Partial<Record<WordSlot, string>>;
+  /** What `of` means with this variant as the whole (G167), as on a type. */
+  of?: Record<string, string>;
   routes?: Route[];
   hiddenNames?: boolean;
   mousePath?: 'straight' | 'horizontal' | 'vertical';
@@ -165,6 +167,13 @@ export interface Category {
   routes?: Route[];
   /** A routing block per comparison word: a query in which $words stands for the quoted words. */
   words?: Partial<Record<WordSlot, string>>;
+  /**
+   * What `of` means with this type as the whole (batch 18, G167: "of for belonging, defined by the
+   * whole"): per part type, how a part belongs to it: `builtin:label` (the label tied to it),
+   * `builtin:header` (the column header above it), `in` (inside it). A part type the whole does not
+   * name falls back to `in`.
+   */
+  of?: Record<string, string>;
   /** Named by its look: an icon meaning (`ICON_MEANINGS`: menu, more, close, ...). */
   look?: string;
   /**
@@ -591,7 +600,7 @@ export function narrowCategory(name: string, variant: string, holds?: Holds): Ca
 }
 
 /** Which kind of slot a lookup asks for: a state's meaning or a comparison word's. */
-export type SlotKind = 'states' | 'words';
+export type SlotKind = 'states' | 'words' | 'of';
 
 /**
  * One layered slot lookup (batch 10, G140): the matched variant, then the type, then the default

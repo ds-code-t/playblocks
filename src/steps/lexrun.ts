@@ -4,7 +4,7 @@
 // own locate (words-first, profiles, packs); states go through the runner's own checks, so a state
 // means the same in the locked grammar as in the older one.
 import type { ElementHandle, Locator, Page } from '@playwright/test';
-import type { Description } from '../describe/index.ts';
+import { type Description, slotOf } from '../describe/index.ts';
 import type { Adapter, Value } from '../lexicon/index.ts';
 import { lazyValue, resolve } from '../template/index.ts';
 
@@ -44,6 +44,45 @@ export function lexValue(v: Value): unknown {
   return f.missing || f.placeholder !== undefined ? undefined : f.value;
 }
 
+/** Is the label (x) tied to the element (y): `for`, aria-labelledby, or wrapping it? (in the page) */
+function labelTied(x: unknown, y: unknown): boolean {
+  const l = x as HTMLElement;
+  const el = y as HTMLElement & { labels?: NodeListOf<HTMLLabelElement> };
+  if (!l || !el || l === el) return false;
+  if (el.labels && [...el.labels].includes(l as HTMLLabelElement)) return true;
+  const ids = (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean);
+  if (l.id && ids.includes(l.id)) return true;
+  if (l.tagName === 'LABEL' && (l as HTMLLabelElement).htmlFor && (l as HTMLLabelElement).htmlFor === el.id)
+    return true;
+  return l.tagName === 'LABEL' && l.contains(el);
+}
+
+/** Is the header (x) the column header above the cell (y), in the same table and column? (in the page) */
+function headerAbove(x: unknown, y: unknown): boolean {
+  const h = x as HTMLElement;
+  const c = y as HTMLElement;
+  if (!h || !c) return false;
+  const cell = c.closest(
+    'td, th, [role="cell"], [role="gridcell"], [role="columnheader"]',
+  ) as HTMLElement | null;
+  const table = cell?.closest('table, [role="table"], [role="grid"], [role="treegrid"]');
+  if (!cell || !table || !table.contains(h) || h === cell) return false;
+  const colOf = (e: HTMLElement): number => {
+    const aria = e.getAttribute('aria-colindex');
+    if (aria) return Number(aria) - 1;
+    const row = e.parentElement;
+    if (!row) return -1;
+    let k = 0;
+    for (const s of [...row.children]) {
+      if (s === e) return k;
+      k += (s as HTMLTableCellElement).colSpan || 1;
+    }
+    return -1;
+  };
+  const hc = colOf(h);
+  return hc >= 0 && hc === colOf(cell) && h.getBoundingClientRect().top <= cell.getBoundingClientRect().top;
+}
+
 async function nodesOf(loc: Locator): Promise<PageNode[]> {
   const hs = await loc.elementHandles();
   return hs.map((h, i) => ({ loc: loc.nth(i), h }));
@@ -65,10 +104,20 @@ export function pageAdapter(deps: PageDeps): Adapter<PageNode> {
       return nodesOf(loc);
     },
     state: (n, s) => deps.state(n.loc, s),
-    async relate(n, word, o) {
+    async relate(n, word, o, types) {
       switch (word) {
+        case 'of': {
+          // Belonging is defined by the whole (G167): its type's `of` slot for the part's type;
+          // nothing defined is `in`.
+          const how =
+            types?.other && types.self
+              ? slotOf(types.other, 'of', types.self.toLowerCase())?.value
+              : undefined;
+          if (how === 'builtin:label') return n.h.evaluate(labelTied, o.h);
+          if (how === 'builtin:header') return n.h.evaluate(headerAbove, o.h);
+          return n.h.evaluate((x, y) => !!y && y !== x && (y as Node).contains(x as Node), o.h);
+        }
         case 'in':
-        case 'of':
           return n.h.evaluate((x, y) => !!y && y !== x && (y as Node).contains(x as Node), o.h);
         case 'before':
         case 'after': {
