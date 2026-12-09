@@ -52,7 +52,7 @@ test('G148: hover-only content is not displayed until hovered; aiming at it fail
   await ok('ensure the "Delete" Button is not displayed');
   await assert.rejects(
     () => runSentence(page, 'click the "Delete" Button', { timeout: 500 }),
-    /appears on hover: it may show only while the mouse is over it, and the test does not hover over the "Alice Delete" Row first/,
+    /appears on hover: it may show only while the mouse is over it, and the test may not hover over the "Alice Delete" Row first/,
   );
   await ok('hover the "Alice" Cell');
   await ok('click the "Delete" Button');

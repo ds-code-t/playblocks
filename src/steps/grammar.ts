@@ -3586,7 +3586,12 @@ function parseSealed(full: string): Plan {
     else if (/^(?:repeat\s|for\s+(?:every|any|no)\s)/i.test(raw)) {
       // for every|any|no <what> [as "name"], repeat N times, repeat until|while <claim> (batch 28);
       // the old "repeat for every|any" reads as for (judgment call 5).
-      const h = parseLoopHead(raw)!;
+      const h = parseLoopHead(raw);
+      if (!h)
+        throw new PbError('E_INPUT', `cannot read the loop head "${raw}"`, {
+          possibleCause:
+            'this may be because the loop names nothing to go through (for every Row, repeat 3 times, repeat until …)',
+        });
       a =
         h.kind === 'for'
           ? {

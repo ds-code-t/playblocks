@@ -177,7 +177,14 @@ function anchorNow(snap: Snapshot, f: Fingerprint, n: SNode): string | undefined
 function otherAnchor(snap: Snapshot, f: Fingerprint, n: SNode): boolean {
   if (!f.anchor || f.movable) return false;
   const now = anchorNow(snap, f, n);
-  return now !== undefined && now !== f.anchor;
+  if (now === undefined || now === f.anchor) return false;
+  // A plain id that changed only in its numbers (`sec_3` to `sec_7`, a platform's counter on each
+  // render) does not rule the node out: the other clues score it (2026-12-09 round 2, the Pega
+  // page's P01). Explicit row keys (data-key and the rest) still do.
+  const digitless = (a: string) => a.replace(/\d+/g, '#');
+  if (f.anchor.startsWith('id=') && now.startsWith('id=') && digitless(now) === digitless(f.anchor))
+    return false;
+  return true;
 }
 
 /**

@@ -1664,7 +1664,7 @@ export async function forEachItem(
     : got.items.filter((x) => !(x && typeof x === 'object' && (x as { $skip?: unknown }).$skip));
   const shown = typeof what === 'string' ? what : 'the list';
   if (o.need === 'every' && !items.length && !emptyEveryAllows(shown))
-    throw new PbError('E_NOT_FOUND', `for every ${shown}: there is nothing to go through`, {
+    throw new PbError('E_NOT_FOUND', `for every ${shown}: there is nothing to repeat for`, {
       possibleCause: `this may be because "every" needs at least one; "for any ${shown}" is the form that allows none`,
     });
   for (let k = 0; k < items.length; k++) {
@@ -4155,7 +4155,12 @@ function readStep(sentence: string): ReturnType<typeof parseSentence> {
     const f = fillWildcards(sentence);
     if (!f.filled.length || f.text === sentence) throw e;
     recordEvent({ type: 'deep', kind: 'fill', msg: `${sentence} -> ${f.text}` });
-    return parseSentence(f.text);
+    // When the filled text does not read either, the step's own reading error is the one to show.
+    try {
+      return parseSentence(f.text);
+    } catch {
+      throw e;
+    }
   }
 }
 
