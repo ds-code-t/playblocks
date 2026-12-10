@@ -12,3 +12,5 @@ blockly.min.js: Blockly 11.2.1 (Apache-2.0), copied from the npm package so the 
 Live link with Claude (2026-12-07 21:05): the published page declares the artifact database. Claude writes a command to `repl/cmd` (`seq` plus `op`: `workspace`, `append`, `example`, `css`) and the open page runs it at once, answering in `repl/out`; the page saves its workspace and reading to `repl/state` a second after each change, so Claude can read what was built. No code is run from the database: only these data commands.
 
 2026-12-09 23:30: added the shapes from a full review of the older consumer features (27 Portfolio cards in "More from the consumer features"), an inline `else` / `else if` phrase and a separate-line `else:`, an expression value, spatial contexts, `press K in …` and the data types. See docs/research/pickleball-chaining-review.md.
+
+2026-12-09 22:40: chained phrases now sit beside each other on the line instead of inside the phrase before them, and a phrase never grows to the height of the next one. No tabs or notches show at rest, so any phrase looks the same whether it starts a line or follows another; they come back only while a block is being dragged.

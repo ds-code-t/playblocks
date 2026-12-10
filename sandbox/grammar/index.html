@@ -165,27 +165,37 @@ const plural=n=>{const t=TYPES.find(x=>x[0]===n);return t?t[1]:n};
 const base=Blockly.thrasos;const lit=new Set();
 const joinedLeft=b=>{const t=b.outputConnection&&b.outputConnection.targetConnection;return !!(t&&t.getParentInput()&&t.getParentInput().name==='R')};
 const joinedRight=b=>!!(b.getInput('R')&&b.getInputTargetBlock('R'));
+const SIDE=new Set(['R','NP']);const PBDRAG={on:false};/* inputs that chain sideways: a piece's R and a phrase's NP sit at the right edge, never inside */
 class Info extends base.RenderInfo{
  constructor(r,b){super(r,b);if(b.getInput('R')){const L=!joinedLeft(b),R=!joinedRight(b);
   this.topRow.hasLeftSquareCorner=()=>!L;this.bottomRow.hasLeftSquareCorner=()=>!L;this.topRow.hasRightSquareCorner=()=>!R;this.bottomRow.hasRightSquareCorner=()=>!R}}
- addInput_(input,row){if(input.name==='R'){const k=this.isInline;this.isInline=false;super.addInput_(input,row);this.isInline=k}else super.addInput_(input,row)}
- shouldStartNewRow_(c,p){if(c&&c.name==='R')return false;return super.shouldStartNewRow_(c,p)}}
+ addInput_(input,row){if(SIDE.has(input.name)){const k=this.isInline;this.isInline=false;super.addInput_(input,row);this.isInline=k;
+  /* a chained phrase is drawn beside this one, so its height (nested steps under a colon) never stretches this phrase */
+  if(input.name==='NP'){const el=row.elements[row.elements.length-1];if(el&&el.input===input)el.height=Math.min(el.height,this.constants_.MIN_BLOCK_HEIGHT)}}else super.addInput_(input,row)}
+ shouldStartNewRow_(c,p){if(c&&SIDE.has(c.name))return false;return super.shouldStartNewRow_(c,p)}}
 class Consts extends Blockly.blockRendering.ConstantProvider{
  constructor(){super();this.MIN_BLOCK_HEIGHT=34;this.TAB_HEIGHT=14;this.TAB_WIDTH=8;this.TAB_OFFSET_FROM_TOP=10;this.CORNER_RADIUS=10;
   this.FIELD_TEXT_FONTSIZE=14;this.FIELD_TEXT_FONTWEIGHT='600';this.FIELD_TEXT_FONTFAMILY='Inter, system-ui, sans-serif';this.FIELD_BORDER_RECT_HEIGHT=24;this.FIELD_DROPDOWN_BORDER_RECT_HEIGHT=24;this.FIELD_BORDER_RECT_RADIUS=12;this.FIELD_DROPDOWN_NO_BORDER_RECT_SHADOW=true;this.MEDIUM_PADDING=6;this.LARGE_PADDING=10}
  init(){super.init();const h=this.TAB_HEIGHT,w=this.TAB_WIDTH;
   /* same width as the puzzle tab, drawn straight: a join never changes a piece's width, so a chain never reflows into gaps */
-  this.FLAT_TAB={type:this.SHAPES.PUZZLE,width:w,height:h,pathDown:`v ${h}`,pathUp:`v ${-h}`}}
+  this.FLAT_TAB={type:this.SHAPES.PUZZLE,width:w,height:h,pathDown:`v ${h}`,pathUp:`v ${-h}`}
+  /* a statement notch drawn straight, same size: phrases and lines show no notches until a drag starts */
+  const n=this.NOTCH;this.FLAT_NOTCH={type:this.SHAPES.NOTCH,width:n.width,height:n.height,pathLeft:`h ${n.width}`,pathRight:`h ${-n.width}`}}
  shapeFor(c){const b=c.getSourceBlock&&c.getSourceBlock();if((c.type===Blockly.ConnectionType.INPUT_VALUE||c.type===Blockly.ConnectionType.OUTPUT_VALUE)&&b&&b.type&&b.type.startsWith('pb_')){
   const joined=c.type===Blockly.ConnectionType.OUTPUT_VALUE?joinedLeft(b):(c.getParentInput&&c.getParentInput()&&c.getParentInput().name==='R'&&!!c.targetConnection);const inner=c.type===Blockly.ConnectionType.INPUT_VALUE&&c.getParentInput&&c.getParentInput()&&c.getParentInput().name!=='R';return (!inner&&(joined||lit.has(b)))?this.PUZZLE_TAB:this.FLAT_TAB}
-  return super.shapeFor(c)}}
+  const sh=super.shapeFor(c);if(PBDRAG.on)return sh;
+  /* no drag: every phrase looks the same, so it can start a line or follow another one; the tabs and notches come back while a block is dragged */
+  if(sh.type===this.SHAPES.NOTCH)return this.FLAT_NOTCH;
+  const chk=(c.getCheck&&c.getCheck())||[],pi=c.getParentInput&&c.getParentInput();
+  if(chk.includes('PH')||chk.includes('CL')||(pi&&pi.name==='NP'))return this.FLAT_TAB;
+  return sh}}
 const SP=Blockly.utils.svgPaths;
 class Drawer extends Blockly.blockRendering.Drawer{
  /* melded look: a filled inline slot is not cut out of its parent, so pieces flow into each other */
  drawInlineInput_(input){if(input.connectionModel&&input.connectionModel.targetConnection){this.positionInlineInputConnection_(input);return}super.drawInlineInput_(input)}
  rTop(){return this.info_.startY+this.constants_.TAB_OFFSET_FROM_TOP}
- positionExternalValueConnection_(row){const i=row.getLastInput();if(i&&i.input&&i.input.name==='R'){i.connectionModel.setOffsetInBlock(row.xPos+row.width,this.rTop());return}super.positionExternalValueConnection_(row)}
- drawValueInput_(row){const i=row.getLastInput();if(i&&i.input&&i.input.name==='R'){this.positionExternalValueConnection_(row);const pd=typeof i.shape.pathDown==='function'?i.shape.pathDown(i.height):i.shape.pathDown;
+ positionExternalValueConnection_(row){const i=row.getLastInput();if(i&&i.input&&SIDE.has(i.input.name)){i.connectionModel.setOffsetInBlock(row.xPos+row.width,this.rTop());return}super.positionExternalValueConnection_(row)}
+ drawValueInput_(row){const i=row.getLastInput();if(i&&i.input&&SIDE.has(i.input.name)){this.positionExternalValueConnection_(row);const pd=typeof i.shape.pathDown==='function'?i.shape.pathDown(i.height):i.shape.pathDown;
   this.outlinePath_+=SP.lineOnAxis('H',i.xPos+i.width)+SP.lineOnAxis('V',this.rTop())+pd+SP.lineOnAxis('V',row.yPos+row.height);return}super.drawValueInput_(row)}}
 class Rend extends base.Renderer{makeRenderInfo_(b){return new Info(this,b)}makeConstants_(){return new Consts()}makeDrawer_(b,i){return new Drawer(b,i)}}
 Blockly.blockRendering.register('pbtabs10',Rend);
@@ -650,7 +660,7 @@ function readCards(){notes=[];const cards=[];
 function read(){const cards=readCards();
  {const tr=document.getElementById('topread');const first=cards[0]?cards[0].s.split('\n')[0]:'';tr.textContent=(notes.some(n=>n.c==='err')?'⚠ ':'')+first}
  document.getElementById('reading').innerHTML=[...notes.map(n=>`<div class="read ${n.c}"><div class="s">${esc(n.t)}</div></div>`),...cards.map(c=>`<div class="read ${c.cls}"><div class="s">${esc(c.s)}</div>${c.how.map(h=>`<span class="how">${esc(h)}</span>`).join('')}</div>`)].join('')||'<p class="note">Drag a block from the toolbox, or pick an example.</p>'}
-ws.addChangeListener(e=>{if(e.type===Blockly.Events.BLOCK_DRAG){dragging=!!e.isStart;document.body.classList.toggle('pb-drag',dragging);if(!e.isStart)setTimeout(()=>dropAsPhrase(ws.getBlockById(e.blockId)),0);lit.clear();if(!e.isStart)setTimeout(look,30);return}
+ws.addChangeListener(e=>{if(e.type===Blockly.Events.BLOCK_DRAG){dragging=!!e.isStart;document.body.classList.toggle('pb-drag',dragging);if(PBDRAG.on!==dragging){PBDRAG.on=dragging;for(const x of ws.getAllBlocks(false))if(x.rendered)x.queueRender()}if(!e.isStart)setTimeout(()=>dropAsPhrase(ws.getBlockById(e.blockId)),0);lit.clear();if(!e.isStart)setTimeout(look,30);return}
  if(busy||e.isUiEvent||dragging)return;setTimeout(look,0)});
 
 /* ================= examples ================= */
