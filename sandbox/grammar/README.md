@@ -18,3 +18,5 @@ Live link with Claude (2026-12-07 21:05): the published page declares the artifa
 2026-12-10: checks have two slots, subject and claim; nothing moves into the claim by itself; more claims chain in the claim slot ("contains \"Dan\", and is checked"); the clause slot shows only once it holds a clause, added from the plus at the end of the claim; after a coupling word the plus offers only a state, a coupling word or (in the subject) a position. Reload (keeps the bench) and Reset buttons in the top bar.
 
 2026-12-10 13:19 PT: coupled pieces share one height; an option that is off shows as a faint ▾; clicking an empty slot opens a grammar-checked menu with a box to type a thing, value or state.
+
+2026-12-10 15:51: `profiles.html`, a mock profile editor (Profiles button in the top bar): three example profiles with inheritance, variants inside a type, a type that builds on Dropdown, allow-lists with check boxes on both sides, tag libraries with a removed tag, and a query box. A look at the design, not a runner.

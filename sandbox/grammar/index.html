@@ -114,7 +114,7 @@ body.menu #drawer{display:block}
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Inter+Tight:wght@600&display=swap">
 </head>
 <body>
-<div id="topbar"><button id="menuBtn" aria-expanded="false" aria-controls="drawer">Menu</button><button id="reloadBtn" title="Load the page again, keeping the blocks on the bench">Reload</button><button id="resetBtn" title="Clear the bench">Reset</button><span id="topread" class="note"></span></div>
+<div id="topbar"><button id="menuBtn" aria-expanded="false" aria-controls="drawer">Menu</button><button id="reloadBtn" title="Load the page again, keeping the blocks on the bench">Reload</button><button id="resetBtn" title="Clear the bench">Reset</button><button id="profilesBtn" title="A mock profile editor: definitions, inheritance, variants, builds on, allow-lists and tags">Profiles</button><span id="topread" class="note"></span></div>
 <div id="drawer">
 <header>
   <div><h1>Grammar sandbox</h1><p class="note">v10: the step grammar locked through batch 31 (2026-12-09 16:45). Portfolio and Gallery tabs show every block and many combinations. Blocks join only in legal ways; the + on any piece offers every legal join; any step can nest steps under its colon. <span class="prov">Amber = a judgment call made while building v10, to review.</span></p></div>
@@ -1041,6 +1041,7 @@ if(innerHeight<520)document.getElementById('readbox').open=false;document.getEle
 document.getElementById('lockLand').addEventListener('click',async()=>{try{await document.documentElement.requestFullscreen?.();await screen.orientation.lock('landscape')}catch(e){document.querySelector('#rotate p').textContent='This browser will not lock the screen here: turn your device sideways.'}});
 /* Reload (Dan, 2026-12-10: the Claude PC app has no easy refresh): keep the bench across the reload; Reset clears it */
 document.getElementById('reloadBtn').addEventListener('click',()=>{try{sessionStorage.setItem('pbBench',JSON.stringify(Blockly.serialization.workspaces.save(MAIN)))}catch(e){}location.reload()});
+document.getElementById('profilesBtn').addEventListener('click',()=>{try{sessionStorage.setItem('pbBench',JSON.stringify(Blockly.serialization.workspaces.save(MAIN)))}catch(e){}location.href='profiles.html'});
 document.getElementById('resetBtn').addEventListener('click',()=>{if(!confirmReset())return;ws.clear();look()});
 function confirmReset(){const b=document.getElementById('resetBtn');if(b.dataset.armed){delete b.dataset.armed;b.textContent='Reset';return true}b.dataset.armed='1';b.textContent='Clear the bench?';setTimeout(()=>{delete b.dataset.armed;b.textContent='Reset'},3000);return false}
 window.pbSandbox={get ws(){return ws},Pf,Gs,openInBench,load,EX,look,legal,options,insertAfter,insertBefore,insertInto,words,seq,oneLine,wrapInGroup,saveLayout,restoreLayout};

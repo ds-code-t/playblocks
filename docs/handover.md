@@ -123,3 +123,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-10 15:40 (review-1209): held (not locked) variants as a real contract: a variant allows at least what its base allows; only profiles narrow.
 - 2026-12-10 15:44 (review-1209): held no tags on profiles (tags on vocabulary only) and restated the variant contract.
 - 2026-12-10 15:45 (review-1209): held that every word in the lexicon is defined, overridden and can build on another the same way; flagged the clash with the 09:46 meaning of "variants".
+- 2026-12-10 15:51 (review-1209): held variants (09:46 meaning) vs builds on; built the mock profile editor (`sandbox/grammar/profiles.html`). Artifact version 1796943347-2feb. Next: Dan looks at it.
