@@ -16,3 +16,5 @@ Live link with Claude (2026-12-07 21:05): the published page declares the artifa
 2026-12-09 22:40: chained phrases now sit beside each other on the line instead of inside the phrase before them, and a phrase never grows to the height of the next one. No tabs or notches show at rest, so any phrase looks the same whether it starts a line or follows another; they come back only while a block is being dragged.
 
 2026-12-10: checks have two slots, subject and claim; nothing moves into the claim by itself; more claims chain in the claim slot ("contains \"Dan\", and is checked"); the clause slot shows only once it holds a clause, added from the plus at the end of the claim; after a coupling word the plus offers only a state, a coupling word or (in the subject) a position. Reload (keeps the bench) and Reset buttons in the top bar.
+
+2026-12-10 13:19 PT: coupled pieces share one height; an option that is off shows as a faint ▾; clicking an empty slot opens a grammar-checked menu with a box to type a thing, value or state.

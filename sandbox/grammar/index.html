@@ -60,6 +60,7 @@ body.pb-drag .blocklyBlockCanvas .blocklyDraggable>.blocklyPath,.blocklyBlockDra
 body.pb-drag .blocklyBlockCanvas .blocklyText,.blocklyDragging .blocklyText{fill:#fff!important}
 body.pb-drag .blocklyBlockCanvas image{opacity:1}
 body.pb-drag .blocklyBlockCanvas .blocklyDropdownRect{fill:rgba(255,255,255,.16)!important}
+.blocklyBlockCanvas text.pb-ghost{opacity:.3;font-size:11px}.blocklyBlockCanvas .blocklyDraggable:hover>g>text.pb-ghost,.blocklyBlockCanvas .pb-on>g>text.pb-ghost{opacity:.7}
 .blocklyBlockCanvas .pb-fold image{opacity:.75!important}.blocklyBlockCanvas .pb-fold:hover image{opacity:1!important}
 .blocklyBlockCanvas .pbFoldN .blocklyText,.blocklyBlockCanvas .pbFoldN.blocklyText,.blocklyBlockCanvas text.pbFoldN{fill:#6b7280!important;font-weight:500}
 @media (prefers-color-scheme:dark){.blocklyBlockCanvas .blocklyDraggable>.blocklyPath{fill-opacity:.2}.blocklyBlockCanvas .blocklyText{fill:#e8ecf1!important}}
@@ -174,7 +175,7 @@ const plural=n=>{const t=TYPES.find(x=>x[0]===n);return t?t[1]:n};
 const base=Blockly.thrasos;const lit=new Set();
 const joinedLeft=b=>{const t=b.outputConnection&&b.outputConnection.targetConnection;return !!(t&&t.getParentInput()&&t.getParentInput().name==='R')};
 const joinedRight=b=>!!(b.getInput('R')&&b.getInputTargetBlock('R'));
-const SIDE=new Set(['R','NP']);const PBDRAG={on:false};/* inputs that chain sideways: a piece's R and a phrase's NP sit at the right edge, never inside */
+const SIDE=new Set(['R','NP']);const PBDRAG={on:false};const PBH=new WeakMap();/* inputs that chain sideways: a piece's R and a phrase's NP sit at the right edge, never inside */
 class Info extends base.RenderInfo{
  constructor(r,b){super(r,b);if(b.getInput('R')){const L=!joinedLeft(b),R=!joinedRight(b);
   this.topRow.hasLeftSquareCorner=()=>!L;this.bottomRow.hasLeftSquareCorner=()=>!L;this.topRow.hasRightSquareCorner=()=>!R;this.bottomRow.hasRightSquareCorner=()=>!R}}
@@ -183,7 +184,11 @@ class Info extends base.RenderInfo{
   if(input.name==='NP'){const el=row.elements[row.elements.length-1];if(el&&el.input===input)el.height=Math.min(el.height,this.constants_.MIN_BLOCK_HEIGHT)}}else{super.addInput_(input,row);
   /* an empty slot is a small pill until a drag starts, then it opens to its full size (held 2026-12-10) */
   const el=row.elements[row.elements.length-1];if(!PBDRAG.on&&el&&el.input===input&&input.type===Blockly.inputs.inputTypes.VALUE&&!input.connection.targetConnection&&this.isInline){el.width=22;el.height=14;el.pbPill=true}}}
- shouldStartNewRow_(c,p){if(c&&SIDE.has(c.name))return false;return super.shouldStartNewRow_(c,p)}}
+ shouldStartNewRow_(c,p){if(c&&SIDE.has(c.name))return false;return super.shouldStartNewRow_(c,p)}
+ /* pieces coupled side by side share one height (Dan, 2026-12-10): the block keeps its natural height in pbNat; evenHeights() asks for the chain's tallest */
+ finalize_(){const b=this.block_;if(b&&b.type&&b.type.startsWith('pb_')&&!b.isCollapsed()){const nat=this.rows.reduce((a,r)=>a+r.height,0);b.pbNat=nat;const want=PBH.get(b)||0;
+  if(want>nat){const sp=this.rows.filter(r=>Blockly.blockRendering.Types.isSpacer(r));if(sp.length>=2){const e=want-nat;sp[0].height+=Math.floor(e/2);sp[sp.length-1].height+=Math.ceil(e/2)}}}
+  super.finalize_()}}
 class Consts extends Blockly.blockRendering.ConstantProvider{
  constructor(){super();this.JAGGED_TEETH_HEIGHT=0;this.JAGGED_TEETH_WIDTH=0;this.MIN_BLOCK_HEIGHT=34;this.TAB_HEIGHT=14;this.TAB_WIDTH=8;this.TAB_OFFSET_FROM_TOP=10;this.CORNER_RADIUS=10;
   this.FIELD_TEXT_FONTSIZE=14;this.FIELD_TEXT_FONTWEIGHT='600';this.FIELD_TEXT_FONTFAMILY='Inter, system-ui, sans-serif';this.FIELD_BORDER_RECT_HEIGHT=24;this.FIELD_DROPDOWN_BORDER_RECT_HEIGHT=24;this.FIELD_BORDER_RECT_RADIUS=12;this.FIELD_DROPDOWN_NO_BORDER_RECT_SHADOW=true;this.MEDIUM_PADDING=6;this.LARGE_PADDING=10}
@@ -203,8 +208,9 @@ class Consts extends Blockly.blockRendering.ConstantProvider{
 const SP=Blockly.utils.svgPaths;
 class Drawer extends Blockly.blockRendering.Drawer{
  /* melded look: a filled inline slot is not cut out of its parent, so pieces flow into each other */
+ draw(){this.block_.pbPills=[];super.draw()}
  drawInlineInput_(input){if(input.connectionModel&&input.connectionModel.targetConnection){this.positionInlineInputConnection_(input);return}
-  if(input.pbPill){const h=input.height,w=input.width,r=h/2,x=input.xPos,y=input.centerline-h/2;this.inlinePath_+=`M ${x+r},${y} a ${r} ${r} 0 0 0 0 ${h} h ${w-h} a ${r} ${r} 0 0 0 0 ${-h} z`;this.positionInlineInputConnection_(input);return}
+  if(input.pbPill){const h=input.height,w=input.width,r=h/2,x=input.xPos,y=input.centerline-h/2;this.block_.pbPills.push({name:input.input.name,x,y,w,h});this.inlinePath_+=`M ${x+r},${y} a ${r} ${r} 0 0 0 0 ${h} h ${w-h} a ${r} ${r} 0 0 0 0 ${-h} z`;this.positionInlineInputConnection_(input);return}
   super.drawInlineInput_(input)}
  rTop(){return this.info_.startY+this.constants_.TAB_OFFSET_FROM_TOP}
  positionExternalValueConnection_(row){const i=row.getLastInput();if(i&&i.input&&SIDE.has(i.input.name)){i.connectionModel.setOffsetInBlock(row.xPos+row.width,this.rTop());return}super.positionExternalValueConnection_(row)}
@@ -263,17 +269,19 @@ const roleOf=b=>ROLE.get(b)||'filter';
 const ptag=t=>new Blockly.FieldLabel(t||'R','pb-ptag');
 const PLUS='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14"><circle cx="7" cy="7" r="6.5" fill="rgba(255,255,255,.28)"/><path d="M7 3.6v6.8M3.6 7h6.8" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>');
 const plus=side=>new Blockly.FieldImage(PLUS,14,14,'+',f=>openPlus(f.getSourceBlock(),side,f));
-const NEG=()=>new Blockly.FieldDropdown([['·','no'],['not','yes']]);
+/* an optional word that is off (not, try, immediately, a value type, exactly, mask) shows as a faint drop-down mark (Dan, 2026-12-10) */
+const OFF='▾';{const F=Blockly.FieldDropdown.prototype,rt=F.render_;F.render_=function(){rt.call(this);try{const t=this.textElement_;if(t)t.classList.toggle('pb-ghost',this.getText()===OFF)}catch(e){}}}
+const NEG=()=>new Blockly.FieldDropdown([[OFF,'no'],['not','yes']]);
 const JOIN=()=>new Blockly.FieldDropdown(function(){const b=this.getSourceBlock&&this.getSourceBlock();return b&&!inActionCtx(b)?[['and','and'],['or','or']]:[['and','and']]});
 function piece(name,colour,tip,build,opts){Blockly.Blocks[name]={init(){this.setOutput(true,'P');this.setColour(colour);this.setInputsInline(true);
  const d=this.appendDummyInput('L').appendField(plus('left'),'PL');if(opts&&opts.join)d.appendField(JOIN(),'J');
  build.call(this);this.appendDummyInput('RP').appendField(plus('right'),'PR');this.appendValueInput('R').setCheck('P');this.setTooltip(tip)}}}
 const headOpts=function(){const out=[];for(const [s,p] of TYPES){out.push([s,s]);if(p!==s)out.push([p,s+'|pl'])}out.push(['it','it']);out.push(['them','them']);return out};
 piece('pb_head',C.head,'A thing: an element type. The plural means the whole set. "it" points back.',function(){this.getInput('L').appendField(new Blockly.FieldDropdown(headOpts),'HEAD')},{join:true});
-const VT=[['·','text'],['number','number'],['expression','expr'],['regex','regex'],['{{ }}','ref'],['seconds','seconds'],['times','times'],['color','color'],['date','date']];
+const VT=[[OFF,'text'],['number','number'],['expression','expr'],['regex','regex'],['{{ }}','ref'],['seconds','seconds'],['times','times'],['color','color'],['date','date']];
 piece('pb_val',C.val,'A value. Double quotes make text. Right before a thing it names the thing, as one unit. Values side by side make a list.',function(){
  this.getInput('L').appendField('“','Q1').appendField(new Blockly.FieldTextInput('Save'),'V').appendField('”','Q2').appendField(new Blockly.FieldDropdown(VT),'VT')},{join:true});
-const CW=[['·','exactly'],['more than','more than'],['fewer than','fewer than'],['at least','at least'],['at most','at most']];
+const CW=[[OFF,'exactly'],['more than','more than'],['fewer than','fewer than'],['at least','at least'],['at most','at most']];
 piece('pb_count',C.val,'A count before a thing, taken after its filters.',function(){this.getInput('L').appendField(new Blockly.FieldDropdown(CW),'CW').appendField(new Blockly.FieldNumber(3,0),'N')},{join:true});
 const stateOpts=function(){const b=this.getSourceBlock&&this.getSourceBlock();const r=b?roleOf(b):'front',pl=b&&PL.get(b),ng=b&&b.getFieldValue&&b.getFieldValue('NEG')==='yes';
  return STATES.map(s=>[r==='claim'?(pl?'are ':'is ')+(ng?'not ':'')+s:r==='after'?(pl?'that are ':'that is ')+(ng?'not ':'')+s:(ng?'not ':'')+s,s])};
@@ -282,7 +290,7 @@ piece('pb_state',C.state,'A state. In front it filters (checked Box); after the 
 const cplOpts=function(){const b=this.getSourceBlock&&this.getSourceBlock();const r=b?roleOf(b):'filter',pl=b&&PL.get(b),ng=b&&b.getFieldValue&&b.getFieldValue('NEG')==='yes';
  return Object.entries(CPL).map(([k,f])=>[r==='claim'?(ng?(pl?f[4]:f[3]):(pl?f[2]:f[1])):(ng?'not '+f[0]:f[0]),k])};
 Blockly.Blocks.pb_cpl={init(){this.setOutput(true,'P');this.setColour(C.cpl);this.setInputsInline(true);
- this.appendDummyInput('L').appendField(plus('left'),'PL').appendField(NEG(),'NEG').appendField(new Blockly.FieldDropdown([['·','no'],['immediately','yes']]),'IM').appendField(new Blockly.FieldDropdown(cplOpts),'OP').appendField(plus('inside'),'PI');
+ this.appendDummyInput('L').appendField(plus('left'),'PL').appendField(NEG(),'NEG').appendField(new Blockly.FieldDropdown([[OFF,'no'],['immediately','yes']]),'IM').appendField(new Blockly.FieldDropdown(cplOpts),'OP').appendField(plus('inside'),'PI');
  this.appendValueInput('E').setCheck('P');this.appendDummyInput('RP').appendField(plus('right'),'PR');this.appendValueInput('R').setCheck('P');
  this.setTooltip('A coupling word holds its object inside. Inside a set it shows its filter form (containing); as the claim its claim form (contains). Two filters on one thing print "and".')}};
 piece('pb_pick',C.wrap,'#2 after a thing: picks first; what follows filters that one pick.',function(){this.getInput('L').appendField('#').appendField(new Blockly.FieldNumber(2,1),'N')});
@@ -345,12 +353,12 @@ Blockly.Blocks.ctx_repeat={init(){stmt(this,C.ctx);this.appendDummyInput('M').ap
 Blockly.Blocks.ctx_in={init(){stmt(this,C.ctx);this.appendValueInput('Q').setCheck('P').appendField(new Blockly.FieldDropdown([['in','in'],['near','near'],['above','above'],['below','below'],['left of','left of'],['right of','right of'],['before','before'],['after','after'],['between','between']]),'W').appendField(qplus(),'PQ');nameField(this);this.appendDummyInput().appendField(endField(blk=>(blk=>blk&&blk.getInputTargetBlock&&blk.getInputTargetBlock('NP'))?[[',',':']]:[[':',':']]),'END');addNP(this);
  this.appendStatementInput('DO').setCheck('S');this.setTooltip('A context: it sets the scope for what follows (on one line it reads "in the Table, …"). between takes exactly two.')}};
 const ACT=(name,tip,build)=>{Blockly.Blocks[name]={init(){stmt(this,C.act);build.call(this);addEnd(this);this.setTooltip(tip)}}};
-const TRY=()=>new Blockly.FieldDropdown([['·','no'],['try','try']]);
+const TRY=()=>new Blockly.FieldDropdown([[OFF,'no'],['try','try']]);
 ACT('act_one','One thing: click, double click, right click, hover over, check, uncheck, clear, focus. "N times" repeats only this action. try: swallow an error.',function(){this.appendValueInput('Q').setCheck('P').appendField(TRY(),'TRY').appendField(new Blockly.FieldDropdown([['click','click'],['double click','double click'],['right click','right click'],['hover over','hover over'],['check','check'],['uncheck','uncheck'],['clear','clear'],['focus','focus']]),'V').appendField(qplus(),'PQ');this.appendDummyInput().appendField(new Blockly.FieldTextInput(''),'TIMES').appendField('times','TL')});
 ACT('act_into','A value into a thing: enter, append. An empty slot means the Active Element (the verb\'s own default).',function(){this.appendDummyInput().appendField(TRY(),'TRY').appendField(new Blockly.FieldDropdown([['enter','enter'],['append','append']]),'V').appendField(new Blockly.FieldTextInput('Ava'),'T');this.appendValueInput('Q').setCheck('P').appendField('in').appendField(qplus(),'PQ')});
 ACT('act_from','A value from a thing: select.',function(){this.appendDummyInput().appendField(TRY(),'TRY').appendField('select').appendField(new Blockly.FieldTextInput('Paid'),'T');this.appendValueInput('Q').setCheck('P').appendField('from').appendField(qplus(),'PQ')});
 ACT('act_drag','A thing to a thing: drag. Only one of the two may have a quantifier.',function(){this.appendValueInput('Q').setCheck('P').appendField(TRY(),'TRY').appendField('drag').appendField(qplus(),'PQ');this.appendValueInput('Q2').setCheck('P').appendField('to').appendField(plus('query2'),'PQ2')});
-ACT('act_save','save … as "key": a value, or a named element. get … hands it to the next phrase as it, with no key.',function(){this.appendValueInput('Q').setCheck('P').appendField(new Blockly.FieldDropdown([['save','save'],['get','get']]),'SV').appendField(qplus(),'PQ');this.appendDummyInput('KI').appendField('as').appendField(new Blockly.FieldTextInput('total'),'K').appendField(new Blockly.FieldDropdown([['·','plain'],['mask','mask'],['raw','raw']]),'AS2')});
+ACT('act_save','save … as "key": a value, or a named element. get … hands it to the next phrase as it, with no key.',function(){this.appendValueInput('Q').setCheck('P').appendField(new Blockly.FieldDropdown([['save','save'],['get','get']]),'SV').appendField(qplus(),'PQ');this.appendDummyInput('KI').appendField('as').appendField(new Blockly.FieldTextInput('total'),'K').appendField(new Blockly.FieldDropdown([[OFF,'plain'],['mask','mask'],['raw','raw']]),'AS2')});
 ACT('act_key','A keyboard verb: acts on the Active Element unless told otherwise ("in …").',function(){this.appendDummyInput().appendField(TRY(),'TRY').appendField('press').appendField(new Blockly.FieldTextInput('Enter'),'K');this.appendValueInput('Q').setCheck('P').appendField('in').appendField(qplus(),'PQ')});
 ACT('act_wait','wait N seconds; like any step it may nest steps under a colon.',function(){this.appendDummyInput().appendField('wait').appendField(new Blockly.FieldNumber(5,0),'N').appendField('seconds')});
 ACT('act_plain','Verbs whose empty slot has a default: refresh (the current page or app), close (the current window); pause, go back; fail test / fail flow start the failure walk.',function(){this.appendDummyInput().appendField(new Blockly.FieldDropdown([['refresh','refresh'],['close','close'],['pause','pause'],['go back','go back'],['fail test','fail test'],['fail flow','fail flow']]),'V')});
@@ -490,7 +498,12 @@ function syncFold(){if(busy||dragging)return;busy=true;Blockly.Events.disable();
   for(const blk of new Set([b,e])){const n=blk.getField('FOLDN');if(n&&(!(f&&b.pbFold)||blk!==e))n.getParentInput().removeField('FOLDN')}
   if(f&&b.pbFold){const k=countSteps(e),txt=k+(k===1?' step':' steps');const n=e.getField('FOLDN');if(n)n.setValue(txt);else{const inp=e.getField('END')?e.getField('END').getParentInput():e.inputList[0];inp.appendField(new Blockly.FieldLabel(txt,'pbFoldN'),'FOLDN')}}}
  }finally{Blockly.Events.enable();busy=false}}
-const look=()=>{tidy();syncFold();read()};
+function evenHeights(n){let changed=false;
+ for(const b of ws.getAllBlocks(false)){if(!b.type.startsWith('pb_')||!b.rendered)continue;const t=b.outputConnection&&b.outputConnection.targetConnection;if(t&&t.getParentInput()&&t.getParentInput().name==='R')continue;
+  const ch=[b];let x=b;while(x.getInput('R')&&x.getInputTargetBlock('R')){x=x.getInputTargetBlock('R');ch.push(x)}
+  const H=ch.length>1?Math.max(...ch.map(c=>c.pbNat||0)):0;for(const c of ch){if((PBH.get(c)||0)!==H){PBH.set(c,H);c.queueRender();changed=true}}}
+ if(changed&&(n||0)<4)Blockly.renderManagement.finishQueuedRenders().then(()=>evenHeights((n||0)+1))}
+const look=()=>{tidy();syncFold();read();Blockly.renderManagement.finishQueuedRenders().then(()=>evenHeights(0))};
 
 /* ================= the plus menus: every legal join, from the same table ================= */
 const pop=document.getElementById('pluspop');
@@ -519,13 +532,31 @@ function options(b,side){const out=[];const add=(k,fn)=>{for(const [label,json] 
  else if(side==='left'){const parentConn=b.outputConnection.targetConnection;for(const k of Object.keys(OFFER)){if(!(RIGHT[k]||[]).includes(kind(b)))continue;
    if(parentConn){const pin=parentConn.getParentInput();const pb=parentConn.getSourceBlock();const test=probe(OFFER[k]()[0][1]);const ok=legal(pb,pin.name,test);busy=true;test.dispose();busy=false;if(!ok)continue}
    add(k,json=>insertBefore(b,json))}}
- else{const name=side==='inside'?'E':side==='query2'?'Q2':'Q';const host=b;for(const k of Object.keys(OFFER)){const test=probe(OFFER[k]()[0][1]);const ok=legal(host,name,test);busy=true;test.dispose();busy=false;if(ok)add(k,json=>insertInto(host,name,json))}}
+ else{const name=side.startsWith('slot:')?side.slice(5):side==='inside'?'E':side==='query2'?'Q2':'Q';const host=b;for(const k of Object.keys(OFFER)){const test=probe(OFFER[k]()[0][1]);const ok=legal(host,name,test);busy=true;test.dispose();busy=false;if(ok)add(k,json=>insertInto(host,name,json))}}
  return out}
-function openPlus(b,side,field){if(!b||b.isInFlyout||b.workspace!==MAIN)return;const opts=options(b,side);const g={};for(const o of opts)(g[o.k]=g[o.k]||[]).push(o);
- pop.innerHTML=Object.entries(g).map(([k,os])=>`<div class="ph">${esc(KLABEL[k])}</div>`+os.map((o,i)=>`<button role="menuitem" data-k="${k}" data-i="${i}">${esc(o.label)}</button>`).join('')).join('')||'<div class="ph">Nothing can go here</div>';
- const r=field.getSvgRoot().getBoundingClientRect();pop.style.left=Math.min(r.left,innerWidth-240)+'px';pop.style.top=Math.min(r.bottom+4,innerHeight-300)+'px';pop.hidden=false;
+function openPlus(b,side,field,rect){if(!b||b.isInFlyout||b.workspace!==MAIN)return;const opts=options(b,side);const g={};for(const o of opts)(g[o.k]=g[o.k]||[]).push(o);
+ const slot=side.startsWith('slot:')?side.slice(5):null;
+ pop.innerHTML=(slot&&opts.length?'<input id="pbType" placeholder="Type a thing, value or state" aria-label="Type a thing, value or state" style="width:100%;box-sizing:border-box;margin:0 0 6px"><div id="pbTypeErr" class="ph" hidden></div>':'')+Object.entries(g).map(([k,os])=>`<div class="ph">${esc(KLABEL[k])}</div>`+os.map((o,i)=>`<button role="menuitem" data-k="${k}" data-i="${i}">${esc(o.label)}</button>`).join('')).join('')||'<div class="ph">Nothing can go here</div>';
+ const r=rect||field.getSvgRoot().getBoundingClientRect();pop.style.left=Math.min(r.left,innerWidth-240)+'px';pop.style.top=Math.min(r.bottom+4,innerHeight-300)+'px';pop.hidden=false;
  pop.onclick=e=>{const t=e.target.closest('button');if(!t)return;pop.hidden=true;g[t.dataset.k][+t.dataset.i].run();look()};
+ const ti=pop.querySelector('#pbType');if(ti){ti.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();const js=typedPiece(ti.value);const er=pop.querySelector('#pbTypeErr');
+  if(!js){er.hidden=false;er.textContent='Type a word first';return}
+  const test=mk(js);const ok=legal(b,slot,test);busy=true;test.dispose();busy=false;
+  if(!ok){er.hidden=false;er.textContent='That cannot go in this slot';return}pop.hidden=true;insertInto(b,slot,js);look()});ti.addEventListener('input',()=>{pop.querySelector('#pbTypeErr').hidden=true});ti.focus();return}
  const first=pop.querySelector('button');if(first)first.focus()}
+/* typed text in a slot: a known element type is a thing, a known state is a state, a number is a number, anything else is a value */
+function typedPiece(t){t=String(t||'').trim();if(!t)return null;const low=t.toLowerCase();
+ const ty=TYPES.find(x=>x[0].toLowerCase()===low||String(x[1]).toLowerCase()===low);if(ty)return H(ty[0]);
+ if(STATES.includes(low.replace(/^is /,'')))return St(low.replace(/^is /,''));
+ if(/^-?\d+(\.\d+)?$/.test(t))return Va(t,'number');return Va(t.replace(/^["']|["']$/g,''))}
+/* clicking an empty slot opens the same menu as the plus: only what the grammar allows in that slot */
+{let down=null;const wsEl=document.getElementById('ws');
+ wsEl.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY}},true);
+ wsEl.addEventListener('pointerup',e=>{if(dragging||!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>5)return;down=null;
+  for(const b of MAIN.getAllBlocks(false)){if(!b.pbPills||!b.pbPills.length||!b.rendered)continue;const m=b.getSvgRoot().getScreenCTM();if(!m)continue;
+   const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());
+   const hit=b.pbPills.find(q=>pt.x>=q.x-4&&pt.x<=q.x+q.w+4&&pt.y>=q.y-6&&pt.y<=q.y+q.h+6);
+   if(hit){const a=new DOMPoint(hit.x,hit.y+hit.h).matrixTransform(m);setTimeout(()=>openPlus(b,'slot:'+hit.name,null,{left:a.x,bottom:a.y}),0);return}}},true)}
 document.addEventListener('pointerdown',e=>{if(!pop.hidden&&!pop.contains(e.target)&&!(e.target.closest&&e.target.closest('.blocklyImageField')))pop.hidden=true},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')pop.hidden=true});
 
