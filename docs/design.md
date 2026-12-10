@@ -719,7 +719,8 @@ Held 11:06 to 11:12 in the lexicon talk (`docs/research/lexicon.md`), locked at 
   - A pairing is allowed only when both sides allow it. When one side unchecks it, the other side's menu shows it greyed out, with the reason ("the Textbox does not accept checked").
   - In the editor the same menus show no check boxes: only what is allowed appears. Scope (the active profiles) decides which terms are listed.
   - A new term means updating these lists where it should be narrower; nothing is lost by default.
-  - Still open: when active profiles disagree, whether an uncheck in any of them wins; and whether a type can belong to several categories at once (today a type builds on one base).
+  - Profiles follow the usual inheritance scope (Dan, 15:19): the nearest scope wins, so a nearer profile, app or step can check again what a wider one unchecked. An uncheck does not win by itself.
+  - Still open: whether a type can belong to several categories at once (today a type builds on one base).
 - **No variant syntax.** A type's name is only a name. A "variant" is a definition that builds on another: inheritance is declared in the definition itself ("builds on Dropdown"), and whatever it leaves undefined falls back to its base by the same layered lookup as profiles; the Workbench shows what it inherits. Definitions can nest.
 - **Names are a naming convention.** Element types are capitalised; a dash (`Searchable-Dropdown`) is the recommended habit for a type that builds on another, not grammar; `Combobox` or `E-mail` are types just the same.
 - **Spaces, underscores and dashes in names.** A type's name may hold spaces, collapsed to one when matching; an underscore counts as a space (`Column_Header` is `Column Header`); a dash stays part of the name. The parser takes the longest known type name, so `Column Header Cell` is never read as `Column` and more.
