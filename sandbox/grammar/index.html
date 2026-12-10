@@ -66,10 +66,12 @@ header h1{font-size:21px;margin:0}
 #words input,#words select{font:16px Inter,sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 @media (max-height:520px){.legend,header p.note{display:none!important}header{padding:6px 12px}header h1{font-size:17px}}
 /* landscape only (Dan, 2026-12-09 17:57): workspace and reading side by side; in portrait, a prompt to turn the device */
-#bench.on{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,34%);grid-template-rows:auto minmax(0,1fr)}
-#bench.on .exbar{grid-column:1/-1}#bench.on #ws{grid-column:1;grid-row:2;min-height:0}
-#bench.on #readbox{grid-column:2;grid-row:2;max-height:none;border-top:0;border-left:1px solid var(--line)}
-#bench.on #reading{grid-template-columns:minmax(0,1fr)}
+/* everything but the workspace sits on top, so the blocks get the full width (Dan, 18:31) */
+#bench.on{display:flex;flex-direction:column}
+#bench.on #readbox{order:-1;max-height:30%;border-top:0;border-bottom:1px solid var(--line)}
+@media (max-height:520px){#bench.on #readbox{max-height:40%}.exbar{padding:2px 8px}.ex button{min-height:30px}header button{min-height:34px;padding:0 10px;font-size:14px}}
+.blocklyToolboxDiv{padding:2px 6px!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:thin}.blocklyToolboxContents{flex-wrap:nowrap!important}.blocklyToolboxCategory{display:inline-block;flex:none}.blocklyTreeRow{margin:0 2px!important;padding:0 8px!important;height:30px!important;line-height:30px!important;white-space:nowrap}
+@media (max-height:520px){.blocklyTreeLabel{font-size:13px!important}}
 #rotate{display:none;position:fixed;inset:0;z-index:2000;background:var(--bg);color:var(--ink);flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
 #rotate svg{width:96px;height:96px}#rotate p{font:600 20px/1.3 "Inter Tight",Inter,sans-serif;max-width:22ch;margin:0}
 @media (orientation:portrait){#rotate{display:flex}}
@@ -304,7 +306,7 @@ const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dar
 const mkTheme=d=>Blockly.Theme.defineTheme('pb9'+(d?'d':'l'),{base:Blockly.Themes.Classic,fontStyle:{family:'Inter, system-ui, sans-serif',weight:'600',size:13},
  componentStyles:d?{workspaceBackgroundColour:'#12171c',toolboxBackgroundColour:'#181d22',toolboxForegroundColour:'#e8ecef',flyoutBackgroundColour:'#1e242a',flyoutForegroundColour:'#aab5bf',flyoutOpacity:.98,scrollbarColour:'#39424a',insertionMarkerColour:'#ffd84a',insertionMarkerOpacity:.55}
  :{workspaceBackgroundColour:'#fafbfc',toolboxBackgroundColour:'#f0f2f5',toolboxForegroundColour:'#101418',flyoutBackgroundColour:'#f6f7f9',flyoutForegroundColour:'#4b5660',flyoutOpacity:.98,scrollbarColour:'#cbd2d9',insertionMarkerColour:'#101418',insertionMarkerOpacity:.3}});
-const ws=Blockly.inject('ws',{toolbox,renderer:'pbtabs10',theme:mkTheme(dark()),sounds:false,trashcan:false,plugins:{connectionChecker:'pbcheck9'},grid:{spacing:28,length:2,colour:dark()?'#232a31':'#e6eaee',snap:false},zoom:{controls:false,wheel:true,pinch:true,startScale:.95},move:{scrollbars:true,drag:true,wheel:true}});
+const ws=Blockly.inject('ws',{toolbox,horizontalLayout:true,toolboxPosition:'start',renderer:'pbtabs10',theme:mkTheme(dark()),sounds:false,trashcan:false,plugins:{connectionChecker:'pbcheck9'},grid:{spacing:28,length:2,colour:dark()?'#232a31':'#e6eaee',snap:false},zoom:{controls:false,wheel:true,pinch:true,startScale:.95},move:{scrollbars:true,drag:true,wheel:true}});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>ws.setTheme(mkTheme(dark())));
 
 /* ================= helpers ================= */
@@ -595,6 +597,7 @@ function rules(){const t=(h,rows)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join(
 rules();
 for(const t of document.querySelectorAll('[role=tab]'))t.addEventListener('click',()=>{for(const u of document.querySelectorAll('[role=tab]'))u.setAttribute('aria-selected',u===t);for(const v of document.querySelectorAll('.view'))v.classList.toggle('on',v.id===t.dataset.v);if(t.dataset.v==='bench')Blockly.svgResize(ws)});
 new ResizeObserver(()=>Blockly.svgResize(ws)).observe(document.getElementById('ws'));
+if(innerHeight<520)document.getElementById('readbox').open=false;document.getElementById('readbox').addEventListener('toggle',()=>Blockly.svgResize(ws));
 document.getElementById('lockLand').addEventListener('click',async()=>{try{await document.documentElement.requestFullscreen?.();await screen.orientation.lock('landscape')}catch(e){document.querySelector('#rotate p').textContent='This browser will not lock the screen here: turn your device sideways.'}});
 window.pbSandbox={ws,load,EX,look,legal,options,insertAfter,insertBefore,insertInto,words,seq,oneLine,wrapInGroup,saveLayout,restoreLayout};
 load(Object.keys(EX)[0]);
