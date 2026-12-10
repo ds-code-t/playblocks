@@ -6,6 +6,8 @@ Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so e
 
 **Now (2026-12-09 16:55):** batch 31 locked; sandbox v10 built (G179, G180) with six judgment calls on its Rules tab; next, Dan reviews v10, then the application when he asks. See `docs/handover.md`.
 
+**Held 2026-12-10 16:52 (not built; build next time Dan asks):** sandbox navigation: the views (Grammar, Profiles) as tabs on the left with the current one highlighted; the actions (Reload, Reset, Menu) as small icon buttons on the right.
+
 **Held 2026-12-10 16:47 (not locked, not built):** pick menus grouped by tags, one box that filters and takes new words, undefined words stay marked until defined (narrowest scope first, warning for wider), "it"/"them" one block whose form follows the grammar (design.md, under "The pick menus").
 
 **Held 2026-12-10 15:18 (not locked, not built):** what may couple or nest is defined per term with the editor's own menus plus check boxes, all allowed by default, both sides must allow, whole categories can be unchecked; categories and their rules are fixed grammar law (design.md, before "No variant syntax"). Profiles follow the usual inheritance (nearest scope wins, 15:19). Tags held 15:31: many per element, a library in each profile, inherited and overridable, never filtering; a removed tag in use shows as an error. No tags on profiles; tags go on the vocabulary (15:44). Variants are a real contract (15:40). Variants keep the 09:46 meaning and "builds on" is separate (15:51); mock profile editor built in the sandbox for Dan to look at.
