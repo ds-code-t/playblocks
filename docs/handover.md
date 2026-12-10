@@ -113,3 +113,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - **Batch 29 is not built in the application yet** (G178). It waits for the recommendations to be settled in the sandbox.
 - 2026-12-09 23:30 (review-1209): full review of the older consumer features done; shapes rewritten in our grammar and added to sandbox v10 (artifact version 1796883218-b7f9). Review and judgment calls in docs/research/pickleball-chaining-review.md. Inline else is a new judgment call for Dan.
 - 2026-12-09 22:40 (review-1209): per Dan, phrases chain sideways (NP drawn at the right edge, like a piece's R) and tabs/notches are flat until a drag starts. Artifact version 1796884623-7ed2.
+- 2026-12-10 13:43 (review-1209): held (not locked) the log and container split, in design.md under "The log block's type". Also brainstormed, in chat only and not held: look C (thin walls that thicken on click), folding nested steps behind a line, and pieces folding into pills.

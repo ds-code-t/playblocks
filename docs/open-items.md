@@ -6,6 +6,8 @@ Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so e
 
 **Now (2026-12-09 16:55):** batch 31 locked; sandbox v10 built (G179, G180) with six judgment calls on its Rules tab; next, Dan reviews v10, then the application when he asks. See `docs/handover.md`.
 
+**Held 2026-12-10 13:43 (not locked):** logs and the container stay separate; the container writes no message, shows only in the script and blocks, carries settings, a table and a key, and is a named group in the run record (design.md, "The log block's type"). Look-only ideas in chat, not held: thin walls that thicken on click, steps folding their nested steps, pieces folding into pills.
+
 ## Groups to review, lock and build
 
 ### Group 0. Judgment calls from today's builds (added 2026-12-07 17:05; they were only in the build reports)
