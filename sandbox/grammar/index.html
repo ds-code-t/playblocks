@@ -44,18 +44,27 @@ header h1{font-size:21px;margin:0}
 .legend span{display:inline-flex;align-items:center;gap:6px}.sw{display:inline-block;width:26px;height:14px;border-radius:7px}
 /* blockly look: muted and melded so the text reads as one sentence; a step brightens, with its joins and + showing, on hover or while a block is dragged (Dan, 21:47) */
 .blocklyMainBackground{stroke:none!important}
-.blocklyBlockCanvas .blocklyPath{stroke:none;transition:filter .15s}
-.blocklyBlockCanvas .blocklyDraggable .blocklyPath{filter:saturate(.38) brightness(1.42)}
+/* thin walls (held 2026-12-10 13:44, built 2026-12-10): a hairline outline in the block's colour and a faint fill at rest, so a line reads as text;
+   a click thickens the block and every container around it and fades the rest; a drag brings back the full colours, tabs and slots */
+.blocklyBlockCanvas .blocklyPath{transition:fill-opacity .15s,stroke-width .15s,opacity .15s}
+.blocklyBlockCanvas .blocklyDraggable>.blocklyPath{fill-opacity:.12;stroke-width:.75px;stroke-opacity:.75}
 .blocklyBlockCanvas .blocklyText{fill:#1e2530!important;transition:fill .15s}
 .blocklyBlockCanvas .blocklyDropdownRect,.blocklyBlockCanvas .blocklyFieldRect:not(.blocklyDropdownRect){fill:transparent!important;stroke:none!important}
 .blocklyBlockCanvas image{opacity:0;transition:opacity .15s}
-.blocklyBlockCanvas>.blocklyDraggable:hover .blocklyPath,body.pb-drag .blocklyBlockCanvas .blocklyDraggable .blocklyPath,.blocklyBlockCanvas .blocklySelected .blocklyPath,.blocklyBlockDragSurface .blocklyPath,.blocklyDragging .blocklyPath{filter:none;stroke:rgba(0,0,0,.28);stroke-width:1px}
-.blocklyBlockCanvas>.blocklyDraggable:hover .blocklyText,body.pb-drag .blocklyBlockCanvas .blocklyText,.blocklyBlockCanvas .blocklySelected .blocklyText,.blocklyDragging .blocklyText{fill:#fff!important}
-.blocklyBlockCanvas>.blocklyDraggable:hover image,body.pb-drag .blocklyBlockCanvas image,.blocklyBlockCanvas .blocklySelected image{opacity:1}
-.blocklyBlockCanvas>.blocklyDraggable:hover .blocklyDropdownRect,body.pb-drag .blocklyBlockCanvas .blocklyDropdownRect{fill:rgba(255,255,255,.16)!important}
-@media (prefers-color-scheme:dark){.blocklyBlockCanvas .blocklyDraggable .blocklyPath{filter:saturate(.45) brightness(.62)}.blocklyBlockCanvas .blocklyText{fill:#e8ecf1!important}}
-:root[data-theme=dark] .blocklyBlockCanvas .blocklyDraggable .blocklyPath{filter:saturate(.45) brightness(.62)}:root[data-theme=dark] .blocklyBlockCanvas .blocklyText{fill:#e8ecf1!important}
-:root[data-theme=light] .blocklyBlockCanvas .blocklyDraggable .blocklyPath{filter:saturate(.38) brightness(1.42)}:root[data-theme=light] .blocklyBlockCanvas .blocklyText{fill:#1e2530!important}
+.blocklyBlockCanvas .blocklyDraggable:hover>.blocklyPath{stroke-width:1.25px;stroke-opacity:1}
+.blocklyBlockCanvas .blocklyDraggable:hover>g image,.blocklyBlockCanvas .pb-on>g image{opacity:1}
+.blocklyBlockCanvas .pb-on>.blocklyPath{fill-opacity:.26;stroke-width:2.5px;stroke-opacity:1}
+body.pb-focus .blocklyBlockCanvas .blocklyDraggable:not(.pb-on):not(.pb-keep)>:not(.blocklyDraggable){opacity:.45}
+.blocklyBlockCanvas .blocklySelected>.blocklyPath{stroke-width:2.5px!important;stroke-opacity:1}
+body.pb-drag .blocklyBlockCanvas .blocklyDraggable>.blocklyPath,.blocklyBlockDragSurface .blocklyPath,.blocklyDragging .blocklyPath{fill-opacity:1;stroke:rgba(0,0,0,.28)!important;stroke-width:1px}
+body.pb-drag .blocklyBlockCanvas .blocklyText,.blocklyDragging .blocklyText{fill:#fff!important}
+body.pb-drag .blocklyBlockCanvas image{opacity:1}
+body.pb-drag .blocklyBlockCanvas .blocklyDropdownRect{fill:rgba(255,255,255,.16)!important}
+.blocklyBlockCanvas .pb-fold image{opacity:.75!important}.blocklyBlockCanvas .pb-fold:hover image{opacity:1!important}
+.blocklyBlockCanvas .pbFoldN .blocklyText,.blocklyBlockCanvas .pbFoldN.blocklyText,.blocklyBlockCanvas text.pbFoldN{fill:#6b7280!important;font-weight:500}
+@media (prefers-color-scheme:dark){.blocklyBlockCanvas .blocklyDraggable>.blocklyPath{fill-opacity:.2}.blocklyBlockCanvas .blocklyText{fill:#e8ecf1!important}}
+:root[data-theme=dark] .blocklyBlockCanvas .blocklyDraggable>.blocklyPath{fill-opacity:.2}:root[data-theme=dark] .blocklyBlockCanvas .blocklyText{fill:#e8ecf1!important}
+:root[data-theme=light] .blocklyBlockCanvas .blocklyDraggable>.blocklyPath{fill-opacity:.12}:root[data-theme=light] .blocklyBlockCanvas .blocklyText{fill:#1e2530!important}
 .blocklyFlyout .blocklyPath{filter:none!important}.blocklyFlyout .blocklyText{fill:#fff!important}
 .card image{opacity:0!important}
 .blocklyDropdownRect{fill:rgba(255,255,255,.16)!important;stroke:none!important}
@@ -171,10 +180,12 @@ class Info extends base.RenderInfo{
   this.topRow.hasLeftSquareCorner=()=>!L;this.bottomRow.hasLeftSquareCorner=()=>!L;this.topRow.hasRightSquareCorner=()=>!R;this.bottomRow.hasRightSquareCorner=()=>!R}}
  addInput_(input,row){if(SIDE.has(input.name)){const k=this.isInline;this.isInline=false;super.addInput_(input,row);this.isInline=k;
   /* a chained phrase is drawn beside this one, so its height (nested steps under a colon) never stretches this phrase */
-  if(input.name==='NP'){const el=row.elements[row.elements.length-1];if(el&&el.input===input)el.height=Math.min(el.height,this.constants_.MIN_BLOCK_HEIGHT)}}else super.addInput_(input,row)}
+  if(input.name==='NP'){const el=row.elements[row.elements.length-1];if(el&&el.input===input)el.height=Math.min(el.height,this.constants_.MIN_BLOCK_HEIGHT)}}else{super.addInput_(input,row);
+  /* an empty slot is a small pill until a drag starts, then it opens to its full size (held 2026-12-10) */
+  const el=row.elements[row.elements.length-1];if(!PBDRAG.on&&el&&el.input===input&&input.type===Blockly.inputs.inputTypes.VALUE&&!input.connection.targetConnection&&this.isInline){el.width=22;el.height=14;el.pbPill=true}}}
  shouldStartNewRow_(c,p){if(c&&SIDE.has(c.name))return false;return super.shouldStartNewRow_(c,p)}}
 class Consts extends Blockly.blockRendering.ConstantProvider{
- constructor(){super();this.MIN_BLOCK_HEIGHT=34;this.TAB_HEIGHT=14;this.TAB_WIDTH=8;this.TAB_OFFSET_FROM_TOP=10;this.CORNER_RADIUS=10;
+ constructor(){super();this.JAGGED_TEETH_HEIGHT=0;this.JAGGED_TEETH_WIDTH=0;this.MIN_BLOCK_HEIGHT=34;this.TAB_HEIGHT=14;this.TAB_WIDTH=8;this.TAB_OFFSET_FROM_TOP=10;this.CORNER_RADIUS=10;
   this.FIELD_TEXT_FONTSIZE=14;this.FIELD_TEXT_FONTWEIGHT='600';this.FIELD_TEXT_FONTFAMILY='Inter, system-ui, sans-serif';this.FIELD_BORDER_RECT_HEIGHT=24;this.FIELD_DROPDOWN_BORDER_RECT_HEIGHT=24;this.FIELD_BORDER_RECT_RADIUS=12;this.FIELD_DROPDOWN_NO_BORDER_RECT_SHADOW=true;this.MEDIUM_PADDING=6;this.LARGE_PADDING=10}
  init(){super.init();const h=this.TAB_HEIGHT,w=this.TAB_WIDTH;
   /* same width as the puzzle tab, drawn straight: a join never changes a piece's width, so a chain never reflows into gaps */
@@ -192,11 +203,15 @@ class Consts extends Blockly.blockRendering.ConstantProvider{
 const SP=Blockly.utils.svgPaths;
 class Drawer extends Blockly.blockRendering.Drawer{
  /* melded look: a filled inline slot is not cut out of its parent, so pieces flow into each other */
- drawInlineInput_(input){if(input.connectionModel&&input.connectionModel.targetConnection){this.positionInlineInputConnection_(input);return}super.drawInlineInput_(input)}
+ drawInlineInput_(input){if(input.connectionModel&&input.connectionModel.targetConnection){this.positionInlineInputConnection_(input);return}
+  if(input.pbPill){const h=input.height,w=input.width,r=h/2,x=input.xPos,y=input.centerline-h/2;this.inlinePath_+=`M ${x+r},${y} a ${r} ${r} 0 0 0 0 ${h} h ${w-h} a ${r} ${r} 0 0 0 0 ${-h} z`;this.positionInlineInputConnection_(input);return}
+  super.drawInlineInput_(input)}
  rTop(){return this.info_.startY+this.constants_.TAB_OFFSET_FROM_TOP}
  positionExternalValueConnection_(row){const i=row.getLastInput();if(i&&i.input&&SIDE.has(i.input.name)){i.connectionModel.setOffsetInBlock(row.xPos+row.width,this.rTop());return}super.positionExternalValueConnection_(row)}
  drawValueInput_(row){const i=row.getLastInput();if(i&&i.input&&SIDE.has(i.input.name)){this.positionExternalValueConnection_(row);const pd=typeof i.shape.pathDown==='function'?i.shape.pathDown(i.height):i.shape.pathDown;
   this.outlinePath_+=SP.lineOnAxis('H',i.xPos+i.width)+SP.lineOnAxis('V',this.rTop())+pd+SP.lineOnAxis('V',row.yPos+row.height);return}super.drawValueInput_(row)}}
+/* the outline takes the block's own colour, so the thin walls read as that colour */
+{const P=Blockly.blockRendering.PathObject.prototype,ac=P.applyColour;P.applyColour=function(b){ac.call(this,b);try{this.svgPath.setAttribute('stroke',b.getColour())}catch(e){}}}
 class Rend extends base.Renderer{makeRenderInfo_(b){return new Info(this,b)}makeConstants_(){return new Consts()}makeDrawer_(b,i){return new Drawer(b,i)}}
 Blockly.blockRendering.register('pbtabs10',Rend);
 Blockly.FieldDropdown.ARROW_CHAR='';
@@ -293,7 +308,7 @@ Blockly.Blocks.cl_and={init(){this.setOutput(true,'CL');this.setColour(C.act);th
 const stmt=(b,col)=>{b.setColour(col);b.setInputsInline(true);b.setPreviousStatement(true,'S');b.setNextStatement(true,'S');
  /* a phrase: the same block joined to the end of another phrase on the same line (Dan, 21:42) */
  b.isPhrase=false;b.makePhrase=function(){if(this.isPhrase)return;this.setPreviousStatement(false);this.setNextStatement(false);this.setOutput(true,'PH');this.isPhrase=true};
- b.saveExtraState=function(){return this.isPhrase?{phrase:true}:null};b.loadExtraState=function(st){if(st&&st.phrase)this.makePhrase()}};
+ b.saveExtraState=function(){const o={};if(this.isPhrase)o.phrase=true;if(this.pbFold)o.fold=true;return Object.keys(o).length?o:null};b.loadExtraState=function(st){if(st&&st.phrase)this.makePhrase();if(st&&st.fold)this.pbFold=true}};
 /* the ending dropdown also offers every phrase to add after this one (Dan, 21:44) */
 const PHRASES=[];const PHJ={};
 const endField=(base)=>new Blockly.FieldDropdown(function(){const blk=this.getSourceBlock&&this.getSourceBlock();const b0=typeof base==='function'?base(blk):base;return [...b0,...PHRASES.map(([l])=>['+ '+l,'+'+l])]},function(v){if(typeof v==='string'&&v[0]==='+'){const blk=this.getSourceBlock();setTimeout(()=>{insertPhrase(blk,PHJ[v.slice(1)]);look()});return null}
@@ -445,7 +460,7 @@ function tidy(){if(busy||dragging)return;busy=true;Blockly.Events.disable();try{
   if(b.type==='ctx_repeat'){const t=b.getFieldValue('MODE')==='times';b.getField('N').setVisible(t);b.getField('TL').setVisible(t);b.getInput('Q').setVisible(!t);b.getInput('C').setVisible(!t);b.getInput('C2').setVisible(!t);for(const n of ['L1','L2'])b.getField(n).setVisible(!t);b.getInput('LIM').fieldRow.filter(f=>f.getText&&f.getText()==='or').forEach(f=>f.setVisible(!t))}
   if(b.getField&&b.getField('END')&&b.getInput('DO')){const np=b.getInputTargetBlock('NP');
    if(np&&b.getFieldValue('END')===':'&&b.getField('END').getOptions(false).some(o=>o[1]===','))b.setFieldValue(',','END');
-   b.getInput('DO').setVisible(b.getFieldValue('END')===':'&&!np);try{b.getField('END').forceRerender()}catch(e){}}
+   b.getInput('DO').setVisible(b.getFieldValue('END')===':'&&!np&&!lineHead(b).pbFold);try{b.getField('END').forceRerender()}catch(e){}}
   if(b.isPhrase&&b.getInput('ELSE'))b.getInput('ELSE').setVisible(!!b.getInputTargetBlock('ELSE'));
   if(b.type==='act_one')b.getField('TL').setVisible(String(b.getFieldValue('TIMES')).trim()!=='');
   if(b.type==='act_save')b.getInput('KI').setVisible(b.getFieldValue('SV')==='save');
@@ -455,7 +470,23 @@ function tidy(){if(busy||dragging)return;busy=true;Blockly.Events.disable();try{
   const all=units(seq(first));for(const u of all){if(u.filter){flush();continue}run.push(u)}flush()}
  for(const b of ws.getAllBlocks(false))if(b.rendered)b.queueRender();
 }finally{Blockly.Events.enable();busy=false}}
-const look=()=>{tidy();read()};
+/* folding nested steps (held 2026-12-10): an arrow in front of a line folds away the steps nested under it; the line stays a full step and shows "2 steps" */
+const lineHead=b=>{let x=b;for(;;){const t=x.outputConnection&&x.outputConnection.targetConnection;const pi=t&&t.getParentInput();if(pi&&pi.name==='NP'){x=t.getSourceBlock();continue}return x}};
+const chainEnd=b=>{let x=b;while(x.getInputTargetBlock&&x.getInput('NP')&&x.getInputTargetBlock('NP'))x=x.getInputTargetBlock('NP');return x};
+const nests=e=>!!(e.getInput('DO')&&e.getInputTargetBlock('DO')&&(!e.getField('END')||e.getFieldValue('END')===':'));
+const chev=d=>'data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14"><path d="${d}" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
+const CH_OPEN=chev('M3 5l4 4 4-4'),CH_SHUT=chev('M5 3l4 4-4 4');
+const countSteps=e=>{let n=0,x=e.getInputTargetBlock('DO');while(x){n++;x=x.getNextBlock()}return n};
+function syncFold(){if(busy||dragging)return;busy=true;Blockly.Events.disable();try{
+ for(const b of ws.getAllBlocks(false)){if(b.outputConnection||b.isInFlyout||!b.inputList.length)continue;
+  const e=chainEnd(b),has=nests(e);let f=b.getField('FOLD');
+  if(has&&!f){f=new Blockly.FieldImage(CH_OPEN,14,14,'fold',fl=>{const h=fl.getSourceBlock();h.pbFold=!h.pbFold;look()});b.inputList[0].insertFieldAt(0,f,'FOLD')}
+  if(!has&&f){b.inputList[0].removeField('FOLD');b.pbFold=false;f=null}
+  if(f){f.setValue(b.pbFold?CH_SHUT:CH_OPEN);try{f.getSvgRoot().classList.add('pb-fold')}catch(x){}e.getInput('DO').setVisible(!b.pbFold)}
+  for(const blk of new Set([b,e])){const n=blk.getField('FOLDN');if(n&&(!(f&&b.pbFold)||blk!==e))n.getParentInput().removeField('FOLDN')}
+  if(f&&b.pbFold){const k=countSteps(e),txt=k+(k===1?' step':' steps');const n=e.getField('FOLDN');if(n)n.setValue(txt);else{const inp=e.getField('END')?e.getField('END').getParentInput():e.inputList[0];inp.appendField(new Blockly.FieldLabel(txt,'pbFoldN'),'FOLDN')}}}
+ }finally{Blockly.Events.enable();busy=false}}
+const look=()=>{tidy();syncFold();read()};
 
 /* ================= the plus menus: every legal join, from the same table ================= */
 const pop=document.getElementById('pluspop');
@@ -649,7 +680,9 @@ function oneLine(b){const out=[];const n0=notes.length;stmtText(b,0,null,out);no
  return t.replace(/:$/,'')}
 const STMT_TYPES=new Set(['ctx_else','st_check','st_wrap','ctx_if','ctx_ifable','ctx_always','ctx_for','ctx_repeat','ctx_in','act_one','act_into','act_from','act_drag','act_save','act_key','act_wait','act_plain']);
 const origTS=Blockly.BlockSvg.prototype.toString;
-Blockly.BlockSvg.prototype.toString=function(m,e){if(STMT_TYPES.has(this.type)&&this.isCollapsed&&this.isCollapsed()){try{return oneLine(this)}catch(x){}}return origTS.call(this,m,e)};
+Blockly.BlockSvg.prototype.toString=function(m,e){if(STMT_TYPES.has(this.type)&&this.isCollapsed&&this.isCollapsed()){try{return oneLine(this)}catch(x){}}
+ /* a piece folded into a pill shows its own words, as the reading has them */
+ if(this.type.startsWith('pb_')&&this.isCollapsed&&this.isCollapsed()){try{const t=piecesText([this]);const str=Array.isArray(t)?t.join(' '):String(t);if(str&&str.trim())return str.trim().length>m&&m?str.trim().slice(0,m-1)+'…':str.trim()}catch(x){}}return origTS.call(this,m,e)};
 function readCards(){notes=[];const cards=[];
  for(const top of ws.getTopBlocks(true)){
   if(top.type.startsWith('pb_')){const how=new Set();howQuery(seq(top),how);cards.push({s:'a query: '+words(seq(top)),how:[...how,'On its own a query is just a set. In a check, its subject\'s last state or coupling word moves out as the claim.'],cls:''});continue}
@@ -660,6 +693,19 @@ function readCards(){notes=[];const cards=[];
 function read(){const cards=readCards();
  {const tr=document.getElementById('topread');const first=cards[0]?cards[0].s.split('\n')[0]:'';tr.textContent=(notes.some(n=>n.c==='err')?'⚠ ':'')+first}
  document.getElementById('reading').innerHTML=[...notes.map(n=>`<div class="read ${n.c}"><div class="s">${esc(n.t)}</div></div>`),...cards.map(c=>`<div class="read ${c.cls}"><div class="s">${esc(c.s)}</div>${c.how.map(h=>`<span class="how">${esc(h)}</span>`).join('')}</div>`)].join('')||'<p class="note">Drag a block from the toolbox, or pick an example.</p>'}
+/* click to thicken (held 2026-12-10): the clicked block and every container around it thicken; pieces inside them stay; the rest fades. Click it again, or empty space, to go back */
+let focusId=null,focusAt=0,lastClick={id:null,t:0};
+const clearFocus=()=>{focusId=null;document.body.classList.remove('pb-focus');document.querySelectorAll('.pb-on,.pb-keep').forEach(n=>n.classList.remove('pb-on','pb-keep'))};
+const containersOf=b=>{const out=[];let x=b;for(let i=0;i<60;i++){const t=x.outputConnection&&x.outputConnection.targetConnection;if(t){const pi=t.getParentInput(),p=t.getSourceBlock();if(!(pi&&(pi.name==='NP'||pi.name==='R')))out.push(p);x=p;continue}const sp=x.getSurroundParent();if(!sp)break;out.push(sp);x=sp}return out};
+function focusOn(b){clearFocus();focusId=b.id;const on=[b,...containersOf(b)];const mark=(blk,c)=>{const r=blk.getSvgRoot&&blk.getSvgRoot();if(r)r.classList.add(c)};
+ for(const x of on){mark(x,'pb-on');for(const inp of x.inputList){if(inp.type!==Blockly.inputs.inputTypes.VALUE||inp.name==='NP'||inp.name==='R')continue;const c=inp.connection&&inp.connection.targetBlock();if(c)c.getDescendants(false).forEach(d=>{if(!on.includes(d))mark(d,'pb-keep')})}}
+ b.getDescendants(false).forEach(d=>{if(d!==b){const t=d.outputConnection&&d.outputConnection.targetConnection;mark(d,'pb-keep')}});document.body.classList.add('pb-focus')}
+const pillable=b=>!!(b.outputConnection&&(b.outputConnection.getCheck()||[]).includes('P')&&(b.isCollapsed()||b.inputList.some(i=>i.name!=='R'&&i.connection&&i.type===Blockly.inputs.inputTypes.VALUE&&i.connection.targetBlock())));
+ws.addChangeListener(e=>{if(e.type===Blockly.Events.CLICK&&e.targetType==='block'){const b=ws.getBlockById(e.blockId);if(!b)return;const now=Date.now();
+  if(lastClick.id===b.id&&now-lastClick.t<400){lastClick={id:null,t:0};if(pillable(b)){b.setCollapsed(!b.isCollapsed());setTimeout(()=>{look();focusOn(b)},30)}else focusOn(b);return}
+  lastClick={id:b.id,t:now};if(focusId===b.id&&now-focusAt>250)clearFocus();else if(focusId!==b.id){focusOn(b);focusAt=now}return}
+ if(e.type===Blockly.Events.SELECTED){const b=e.newElementId&&ws.getBlockById(e.newElementId);if(!b)clearFocus();else if(focusId!==b.id){focusOn(b);focusAt=Date.now()}}
+ if(e.type===Blockly.Events.BLOCK_DRAG&&e.isStart)clearFocus()});
 ws.addChangeListener(e=>{if(e.type===Blockly.Events.BLOCK_DRAG){dragging=!!e.isStart;document.body.classList.toggle('pb-drag',dragging);if(PBDRAG.on!==dragging){PBDRAG.on=dragging;for(const x of ws.getAllBlocks(false))if(x.rendered)x.queueRender()}if(!e.isStart)setTimeout(()=>dropAsPhrase(ws.getBlockById(e.blockId)),0);lit.clear();if(!e.isStart)setTimeout(look,30);return}
  if(busy||e.isUiEvent||dragging)return;setTimeout(look,0)});
 
