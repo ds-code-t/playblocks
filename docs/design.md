@@ -611,6 +611,11 @@ Checked against earlier locks: replaces batch 22's `none of` wrapper and batch 2
 Talked through 22:35 to 22:43, locked at 22:43 ("lock that idea in, and the empty and the blank too"). Gap G173. Still no build.
 
 - **The claim pops out:** a query on its own is a set; in a check step its last state or coupling word moves to the claim slot (claim form), and back in when another piece is added; a lone type claims `exists`. Actions have no claim slot.
+  - **Held, not locked (Dan, voice, 2026-12-10 14:03); changes the line above.** A check (ensure, verify, if, wait until) has exactly two slots: the subject and the claim. Nothing pops out by itself while you build: you put a piece in the claim slot yourself, so `the Row containing "Dan" is enabled` can be built without being split.
+    - The same coupling block reads in filter form in the subject (`containing "Dan"`) and in claim form in the claim slot (`contains "Dan"`).
+    - Each slot takes a dragged block, a dropdown choice (such as `is disabled`) or typed text.
+    - No third slot. More claims chain inside the claim slot with the plus: `contains "Dan", and is enabled`.
+    - Still open: where a condition with its own subject (`, and the Text is not displayed`, from the consumer review) goes once the third slot is gone; and which pieces the plus offers after a coupling word (Claude's view, 14:03: only another state or coupling word; a type or value belongs inside the coupling's object, such as `contains the "Dan" Button`).
 - **A state after a pick** reads `that is checked` inside the set: display text the blocks write, the state's filter form (`click Checkbox #2 that is checked`); `ensure Checkbox #2 is checked` claims.
 - **`empty` and `blank`** are states for values: nothing at all, and nothing but white space (`{{name}} is blank`).
 
