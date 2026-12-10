@@ -42,7 +42,22 @@ header h1{font-size:21px;margin:0}
 .read.err{border-left-color:var(--red)}.read.p{border-left-color:var(--amber)}.read.hint{border-left-color:var(--mute)}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:6px max(3vw,14px);border-bottom:1px solid var(--line);font-size:13px;color:var(--mute)}
 .legend span{display:inline-flex;align-items:center;gap:6px}.sw{display:inline-block;width:26px;height:14px;border-radius:7px}
-/* blockly look */
+/* blockly look: muted and melded so the text reads as one sentence; a step brightens, with its joins and + showing, on hover or while a block is dragged (Dan, 21:47) */
+.blocklyMainBackground{stroke:none!important}
+.blocklyBlockCanvas .blocklyPath{stroke:none;transition:filter .15s}
+.blocklyBlockCanvas .blocklyDraggable .blocklyPath{filter:saturate(.38) brightness(1.42)}
+.blocklyBlockCanvas .blocklyText{fill:#1e2530!important;transition:fill .15s}
+.blocklyBlockCanvas .blocklyDropdownRect,.blocklyBlockCanvas .blocklyFieldRect:not(.blocklyDropdownRect){fill:transparent!important;stroke:none!important}
+.blocklyBlockCanvas image{opacity:0;transition:opacity .15s}
+.blocklyBlockCanvas>.blocklyDraggable:hover .blocklyPath,body.pb-drag .blocklyBlockCanvas .blocklyDraggable .blocklyPath,.blocklyBlockCanvas .blocklySelected .blocklyPath,.blocklyBlockDragSurface .blocklyPath,.blocklyDragging .blocklyPath{filter:none;stroke:rgba(0,0,0,.28);stroke-width:1px}
+.blocklyBlockCanvas>.blocklyDraggable:hover .blocklyText,body.pb-drag .blocklyBlockCanvas .blocklyText,.blocklyBlockCanvas .blocklySelected .blocklyText,.blocklyDragging .blocklyText{fill:#fff!important}
+.blocklyBlockCanvas>.blocklyDraggable:hover image,body.pb-drag .blocklyBlockCanvas image,.blocklyBlockCanvas .blocklySelected image{opacity:1}
+.blocklyBlockCanvas>.blocklyDraggable:hover .blocklyDropdownRect,body.pb-drag .blocklyBlockCanvas .blocklyDropdownRect{fill:rgba(255,255,255,.16)!important}
+@media (prefers-color-scheme:dark){.blocklyBlockCanvas .blocklyDraggable .blocklyPath{filter:saturate(.45) brightness(.62)}.blocklyBlockCanvas .blocklyText{fill:#e8ecf1!important}}
+:root[data-theme=dark] .blocklyBlockCanvas .blocklyDraggable .blocklyPath{filter:saturate(.45) brightness(.62)}:root[data-theme=dark] .blocklyBlockCanvas .blocklyText{fill:#e8ecf1!important}
+:root[data-theme=light] .blocklyBlockCanvas .blocklyDraggable .blocklyPath{filter:saturate(.38) brightness(1.42)}:root[data-theme=light] .blocklyBlockCanvas .blocklyText{fill:#1e2530!important}
+.blocklyFlyout .blocklyPath{filter:none!important}.blocklyFlyout .blocklyText{fill:#fff!important}
+.card image{opacity:0!important}
 .blocklyDropdownRect{fill:rgba(255,255,255,.16)!important;stroke:none!important}
 .tlabel .blocklyFlyoutLabelText{font-weight:400!important;font-size:12px!important}
 .tlabel.p .blocklyFlyoutLabelText{fill:var(--amber)!important;font-weight:600!important}
@@ -74,6 +89,11 @@ header h1{font-size:21px;margin:0}
 body.menu #drawer{display:block}
 #bench.on{display:flex;flex-direction:column;height:95dvh;flex:none}
 #dictionary.on{height:95dvh}
+.book{overflow:auto;padding:clamp(16px,2.5vw,32px) max(3vw,14px)}.book.on{height:95dvh}.book h2{font-size:26px;margin:4px 0 6px}.book h3{font-size:20px;margin:26px 0 8px;padding-top:6px;border-top:1px solid var(--line)}
+.toc{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}.toc a{font-size:13px;padding:3px 10px;border:1px solid var(--line);border-radius:999px;color:var(--ink);text-decoration:none;background:var(--panel)}
+.card{border:1px solid var(--line);border-radius:10px;margin:10px 0;background:var(--bg);overflow:hidden}.card .ch{display:flex;gap:10px;align-items:baseline;justify-content:space-between;padding:8px 12px;background:var(--panel)}.card .ch b{font-size:15px}.card .ch button{min-height:30px;padding:0 10px;font-size:13px;flex:none}
+.card .mw{overflow-x:auto;overflow-y:hidden}.card .mini{height:60px;min-width:100%}.card pre{margin:0;padding:8px 12px;font:600 15px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;border-top:1px solid var(--line)}.card pre.err{color:#c62828}.card .cn{padding:0 12px 8px;font-size:13.5px;color:var(--mute)}.card .cn span{display:block}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:10px}.gal .card{margin:0}
 #drawer #readbox{max-height:none;border-top:1px solid var(--line)}
 .blocklyToolboxDiv{padding:2px 6px!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:thin}.blocklyToolboxContents{flex-wrap:nowrap!important}.blocklyToolboxCategory{display:inline-block;flex:none}.blocklyTreeRow{margin:0 2px!important;padding:0 8px!important;height:30px!important;line-height:30px!important;white-space:nowrap}
 @media (max-height:520px){.blocklyTreeLabel{font-size:13px!important}}
@@ -87,9 +107,11 @@ body.menu #drawer{display:block}
 <div id="topbar"><button id="menuBtn" aria-expanded="false" aria-controls="drawer">Menu</button><span id="topread" class="note"></span></div>
 <div id="drawer">
 <header>
-  <div><h1>Grammar sandbox</h1><p class="note">v10: the step grammar locked through batch 31 (2026-12-09 16:45). Blocks join only in legal ways; the + on any piece offers every legal join; any step can nest steps under its colon. <span class="prov">Amber = a judgment call made while building v10, to review.</span></p></div>
+  <div><h1>Grammar sandbox</h1><p class="note">v10: the step grammar locked through batch 31 (2026-12-09 16:45). Portfolio and Gallery tabs show every block and many combinations. Blocks join only in legal ways; the + on any piece offers every legal join; any step can nest steps under its colon. <span class="prov">Amber = a judgment call made while building v10, to review.</span></p></div>
   <nav class="tabs" role="tablist">
     <button role="tab" aria-selected="true" data-v="bench">Bench</button>
+    <button role="tab" aria-selected="false" data-v="portfolio">Portfolio</button>
+    <button role="tab" aria-selected="false" data-v="gallery">Gallery</button>
     <button role="tab" aria-selected="false" data-v="dictionary">Rules</button>
     <span id="live" class="livebadge" hidden></span>
     <button id="saveLayout" title="Remember which blocks are collapsed">Save layout</button><button id="restoreLayout" title="Put every block back to how it was collapsed or expanded when the layout was last saved">Restore layout</button><a href="v9.html" class="note">previous version</a>
@@ -106,7 +128,7 @@ body.menu #drawer{display:block}
  <span><i class="sw" style="border:3px solid #ffd84a"></i>the claim</span>
  <span><i class="sw" style="background:#6b7280"></i>cleanup (always on)</span>
  <span><i class="sw" style="border:2px dashed #d98a00"></i>judgment call</span>
- <span class="note">Enter: add a list item · Delete: remove a piece · right-click a piece: make a group · right-click a step: collapse to one line</span>
+ <span class="note">Enter: add a list item · Delete: remove a piece · right-click a piece: make a group · right-click a step: collapse to one line, join the next line, or move a phrase to its own line · the ending dropdown (· , ; -> :) also adds a phrase: + click …, + ensure …</span>
 </div>
   <div class="exbar"><span class="exl">Examples</span><div class="ex" id="examples"></div></div>
   <details id="readbox" open><summary>Reading <span class="note">: each step as text, and how it runs</span></summary><div id="reading"></div></details>
@@ -114,6 +136,8 @@ body.menu #drawer{display:block}
 <section id="bench" class="view on">
   <div id="ws" aria-label="Blockly workspace"></div>
 </section>
+<section id="portfolio" class="view book"><h2>Portfolio</h2><p class="note">Worked combinations, from single pieces to steps nested several levels deep: every piece, every coupling word and state in each position, quantifiers, positions, groups and parentheses, checks, conditions, loops, contexts, wrappers, cleanup, joiners and colons, and the refusals. Each one is drawn from real blocks and read back by the same code as the bench. "Open in bench" loads it there to change.</p><nav class="toc" id="ptoc"></nav><div id="pitems"></div></section>
+<section id="gallery" class="view book"><h2>Gallery</h2><p class="note">Every block, one card per block and per choice in its dropdown, with what it means and how it prints.</p><nav class="toc" id="gtoc"></nav><div id="gitems"></div></section>
 <section id="dictionary" class="view"></section>
 <div id="pluspop" role="menu" hidden></div>
 <div id="rotate" role="alert"><svg viewBox="0 0 96 96" aria-hidden="true"><rect x="30" y="14" width="36" height="62" rx="6" fill="none" stroke="currentColor" stroke-width="4"/><path d="M20 70a34 34 0 0 0 50 14" fill="none" stroke="#ffd84a" stroke-width="4" stroke-linecap="round"/><path d="M70 76l2 10-10-1" fill="none" stroke="#ffd84a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><p>Turn your device sideways: the sandbox works in landscape only.</p><button id="lockLand">Lock landscape</button></div>
@@ -127,7 +151,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const C={head:'#3d63dd',val:'#0f9d76',state:'#9a6bff',cpl:'#7a5af0',wrap:'#e08a00',each:'#c2185b',act:'#d9443a',ctx:'#2f8f4e',vt:'#12808a'};
 
 /* ================= the lexicon: each word defined once, its forms filled in ================= */
-const TYPES=[['Row','Rows'],['Cell','Cells'],['Button','Buttons'],['Checkbox','Checkboxes'],['Box','Boxes'],['Link','Links'],['Textbox','Textboxes'],['Table','Tables'],['Dialog','Dialogs'],['Panel','Panels'],['Card','Cards'],['Heading','Headings'],['Paragraph','Paragraphs'],['Label','Labels'],['Column Header Cell','Column Header Cells'],['Case ID','Case IDs'],['Loading','Loading'],['Popup','Popups'],['Active Element','Active Elements'],['Data Row','Data Rows'],['Element','Elements']];
+const TYPES=[['Row','Rows'],['Cell','Cells'],['Button','Buttons'],['Checkbox','Checkboxes'],['Box','Boxes'],['Link','Links'],['Textbox','Textboxes'],['Table','Tables'],['Dialog','Dialogs'],['Panel','Panels'],['Card','Cards'],['Heading','Headings'],['Paragraph','Paragraphs'],['Label','Labels'],['Column Header Cell','Column Header Cells'],['Case ID','Case IDs'],['Status','Statuses'],['Spinner','Spinners'],['Toast','Toasts'],['Banner','Banners'],['Price','Prices'],['Dropdown','Dropdowns'],['Menu','Menus'],['Loading','Loading'],['Popup','Popups'],['Active Element','Active Elements'],['Data Row','Data Rows'],['Element','Elements']];
 /* filter form, claim one, claim many, negated claim one, negated claim many */
 const V=(f,c,b)=>[f,c,b,'does not '+b,'do not '+b],P=(w)=>[w,'is '+w,'are '+w,'is not '+w,'are not '+w];
 const CPL={containing:V('containing','contains','contain'),equals:V('equaling','equals','equal'),'starting with':V('starting with','starts with','start with'),'ending with':V('ending with','ends with','end with'),matching:V('matching','matches','match'),
@@ -157,6 +181,8 @@ class Consts extends Blockly.blockRendering.ConstantProvider{
   return super.shapeFor(c)}}
 const SP=Blockly.utils.svgPaths;
 class Drawer extends Blockly.blockRendering.Drawer{
+ /* melded look: a filled inline slot is not cut out of its parent, so pieces flow into each other */
+ drawInlineInput_(input){if(input.connectionModel&&input.connectionModel.targetConnection){this.positionInlineInputConnection_(input);return}super.drawInlineInput_(input)}
  rTop(){return this.info_.startY+this.constants_.TAB_OFFSET_FROM_TOP}
  positionExternalValueConnection_(row){const i=row.getLastInput();if(i&&i.input&&i.input.name==='R'){i.connectionModel.setOffsetInBlock(row.xPos+row.width,this.rTop());return}super.positionExternalValueConnection_(row)}
  drawValueInput_(row){const i=row.getLastInput();if(i&&i.input&&i.input.name==='R'){this.positionExternalValueConnection_(row);const pd=typeof i.shape.pathDown==='function'?i.shape.pathDown(i.height):i.shape.pathDown;
@@ -249,31 +275,39 @@ wrapper('pb_of',C.vt,'A value type before its thing with "of": wraps what follow
 /* ================= statements ================= */
 const qplus=()=>plus('query');
 function claimInputs(b,verb){b.appendValueInput('Q').setCheck('P').appendField(verb,'VERB').appendField(qplus(),'PQ');b.appendValueInput('C').setCheck('P')}
-const stmt=(b,col)=>{b.setColour(col);b.setInputsInline(true);b.setPreviousStatement(true,'S');b.setNextStatement(true,'S')};
+const stmt=(b,col)=>{b.setColour(col);b.setInputsInline(true);b.setPreviousStatement(true,'S');b.setNextStatement(true,'S');
+ /* a phrase: the same block joined to the end of another phrase on the same line (Dan, 21:42) */
+ b.isPhrase=false;b.makePhrase=function(){if(this.isPhrase)return;this.setPreviousStatement(false);this.setNextStatement(false);this.setOutput(true,'PH');this.isPhrase=true};
+ b.saveExtraState=function(){return this.isPhrase?{phrase:true}:null};b.loadExtraState=function(st){if(st&&st.phrase)this.makePhrase()}};
+/* the ending dropdown also offers every phrase to add after this one (Dan, 21:44) */
+const PHRASES=[];const PHJ={};
+const endField=(base)=>new Blockly.FieldDropdown(function(){const blk=this.getSourceBlock&&this.getSourceBlock();const b0=typeof base==='function'?base(blk):base;return [...b0,...PHRASES.map(([l])=>['+ '+l,'+'+l])]},function(v){if(typeof v==='string'&&v[0]==='+'){const blk=this.getSourceBlock();setTimeout(()=>{insertPhrase(blk,PHJ[v.slice(1)]);look()});return null}
+ const blk=this.getSourceBlock();if(blk&&blk.getInput('DO')&&blk.rendered)setTimeout(()=>{tidy();blk.queueRender()});return v});
 /* batch 31: any step can end in a joiner, or in a colon that nests steps under it and hands down its subject and a true/false state */
 const ENDS=[['·','.'],[',',','],[';',';'],['->','->'],[':',':']];
-function addEnd(b){b.appendDummyInput('ENDI').appendField(new Blockly.FieldDropdown(ENDS,function(v){const blk=this.getSourceBlock();if(blk&&blk.getInput('DO'))blk.getInput('DO').setVisible(v===':');if(blk&&blk.rendered)blk.queueRender();return v}),'END');
- b.appendStatementInput('DO').setCheck('S');b.getInput('DO').setVisible(false)}
+function addNP(b){b.appendValueInput('NP').setCheck('PH')}
+function addEnd(b){b.appendDummyInput('ENDI').appendField(endField(ENDS),'END');addNP(b);
+ b.appendStatementInput('DO').setCheck('S');if(b.workspace&&b.workspace.rendered)b.getInput('DO').setVisible(false)}
 const nameField=b=>b.appendDummyInput('ASI').appendField('as').appendField(new Blockly.FieldTextInput(''),'AS');
 Blockly.Blocks.st_check={init(){stmt(this,C.act);claimInputs(this,new Blockly.FieldDropdown([['ensure','ensure'],['verify','verify'],['wait until','wait until'],['wait for','wait for']]));addEnd(this);
  this.setTooltip('A check, an ordinary phrase. The query\'s last state or coupling word at the subject\'s level moves to the claim (yellow). ensure stops on failure, verify records it and goes on; neither decides whether later steps run. wait for X: until X is there.')}};
-Blockly.Blocks.ctx_if={init(){stmt(this,C.ctx);claimInputs(this,new Blockly.FieldDropdown([['if','if'],['if verified','if verified'],['else if','else if']]));nameField(this);this.appendDummyInput().appendField('then:');
+Blockly.Blocks.ctx_if={init(){stmt(this,C.ctx);claimInputs(this,new Blockly.FieldDropdown([['if','if'],['if verified','if verified'],['else if','else if']]));nameField(this);this.appendDummyInput().appendField(endField(blk=>(blk=>blk&&blk.getInputTargetBlock&&blk.getInputTargetBlock('NP'))?[['then',':']]:[['then:',':']]),'END');addNP(this);
  this.appendStatementInput('DO').setCheck('S');this.appendStatementInput('ELSE').setCheck('S').appendField('else:');this.setTooltip('if, if verified (also records a failure). The blocks print "then" after the condition; the nested steps run when it is true, else: when it is false.')}};
-Blockly.Blocks.ctx_ifable={init(){stmt(this,C.ctx);this.appendDummyInput().appendField('if able to');this.appendStatementInput('TRY').setCheck('S');nameField(this);this.appendDummyInput().appendField('then:');
+Blockly.Blocks.ctx_ifable={init(){stmt(this,C.ctx);this.appendDummyInput().appendField('if able to');this.appendStatementInput('TRY').setCheck('S');nameField(this);this.appendDummyInput().appendField(endField(blk=>(blk=>blk&&blk.getInputTargetBlock&&blk.getInputTargetBlock('NP'))?[['then',':']]:[['then:',':']]),'END');addNP(this);
  this.appendStatementInput('DO').setCheck('S');this.appendStatementInput('ELSE').setCheck('S').appendField('else:');this.setTooltip('if able to: only asks whether the step ran without an error. An error is caught as an error object, always false, and the else: branch can read it.')}};
-Blockly.Blocks.st_wrap={init(){stmt(this,C.act);this.appendDummyInput().appendField(new Blockly.FieldDropdown([['verify','verify'],['try','try']]),'W');nameField(this);this.appendDummyInput().appendField(':');this.appendStatementInput('DO').setCheck('S');
+Blockly.Blocks.st_wrap={init(){stmt(this,C.act);this.appendDummyInput().appendField(new Blockly.FieldDropdown([['verify','verify'],['try','try']]),'W');nameField(this);this.appendDummyInput().appendField(endField(blk=>(blk=>blk&&blk.getInputTargetBlock&&blk.getInputTargetBlock('NP'))?[[',',':']]:[[':',':']]),'END');addNP(this);this.appendStatementInput('DO').setCheck('S');
  this.setTooltip('verify: records any failure inside as soft and goes on; try: suppresses any error inside. Neither decides whether the steps run. "as" names the result: true, or the error object.')}};
 Blockly.Blocks.ctx_always={init(){this.setColour('#6b7280');this.setInputsInline(true);this.setPreviousStatement(true,'S');this.setNextStatement(true,'S');
  this.appendDummyInput().appendField(new Blockly.FieldDropdown([['always on','always on'],['on pass','on pass'],['on fail','on fail'],['on hard fail','on hard fail'],['on soft fail','on soft fail']]),'W').appendField(':');this.appendStatementInput('DO').setCheck('S');
  this.setTooltip('Cleanup. After a failure the test walks on without acting and runs only these blocks on the path it took. Judged where it sits: on pass means nothing has failed so far. Inside, steps run normally.')}};
 Blockly.Blocks.ctx_for={init(){stmt(this,C.ctx);this.appendValueInput('Q').setCheck('P').appendField('for').appendField(new Blockly.FieldDropdown([['every','every'],['any','any']]),'QF').appendField(qplus(),'PQ');
- nameField(this);this.appendDummyInput().appendField(':');this.appendStatementInput('DO').setCheck('S');
+ nameField(this);this.appendDummyInput().appendField(endField(blk=>(blk=>blk&&blk.getInputTargetBlock&&blk.getInputTargetBlock('NP'))?[[',',':']]:[[':',':']]),'END');addNP(this);this.appendStatementInput('DO').setCheck('S');
  this.setTooltip('every and any only open a for context. The nested steps run once per member, in order, each handed down as "it" or its name. for every fails on none by default; for any does nothing on none.')}};
 Blockly.Blocks.ctx_repeat={init(){stmt(this,C.ctx);this.appendDummyInput('M').appendField('repeat').appendField(new Blockly.FieldDropdown([['N times','times'],['until','until'],['while','while']],v=>{setTimeout(()=>look());return v}),'MODE').appendField(new Blockly.FieldTextInput('3'),'N').appendField('times','TL');
  this.appendValueInput('Q').setCheck('P').appendField(qplus(),'PQ');this.appendValueInput('C').setCheck('P');
- this.appendDummyInput('LIM').appendField('or').appendField(new Blockly.FieldTextInput('3 minutes'),'L1').appendField('or').appendField(new Blockly.FieldTextInput('5 tries'),'L2').appendField(':');
+ this.appendDummyInput('LIM').appendField('or').appendField(new Blockly.FieldTextInput('3 minutes'),'L1').appendField('or').appendField(new Blockly.FieldTextInput('5 tries'),'L2').appendField(endField(blk=>(blk=>blk&&blk.getInputTargetBlock&&blk.getInputTargetBlock('NP'))?[[',',':']]:[[':',':']]),'END');addNP(this);
  this.appendStatementInput('DO').setCheck('S');this.setTooltip('repeat N times, or until/while a claim. Limits are ordinary conditions in the same or-list: "3 minutes" = that long since the step began, "5 tries" = that many passes. Clear a box for no limit.')}};
-Blockly.Blocks.ctx_in={init(){stmt(this,C.ctx);this.appendValueInput('Q').setCheck('P').appendField(new Blockly.FieldDropdown([['in','in'],['near','near'],['before','before'],['after','after'],['between','between']]),'W').appendField(qplus(),'PQ');nameField(this);this.appendDummyInput().appendField(':');
+Blockly.Blocks.ctx_in={init(){stmt(this,C.ctx);this.appendValueInput('Q').setCheck('P').appendField(new Blockly.FieldDropdown([['in','in'],['near','near'],['before','before'],['after','after'],['between','between']]),'W').appendField(qplus(),'PQ');nameField(this);this.appendDummyInput().appendField(endField(blk=>(blk=>blk&&blk.getInputTargetBlock&&blk.getInputTargetBlock('NP'))?[[',',':']]:[[':',':']]),'END');addNP(this);
  this.appendStatementInput('DO').setCheck('S');this.setTooltip('A context: it sets the scope for what follows (on one line it reads "in the Table, …"). between takes exactly two.')}};
 const ACT=(name,tip,build)=>{Blockly.Blocks[name]={init(){stmt(this,C.act);build.call(this);addEnd(this);this.setTooltip(tip)}}};
 const TRY=()=>new Blockly.FieldDropdown([['·','no'],['try','try']]);
@@ -289,7 +323,8 @@ ACT('act_plain','Verbs whose empty slot has a default: refresh (the current page
 /* ================= toolbox ================= */
 const L=(t,p)=>({kind:'label',text:t,'web-class':'tlabel'+(p?' p':'')});
 const J=(type,fields,inputs,extra)=>({type,...(fields?{fields}:{}),...(inputs?{inputs}:{}),...(extra||{})});
-const row=(...ps)=>{let n=null;for(const p of ps.slice().reverse())n=n?{...p,inputs:{...(p.inputs||{}),R:{block:n}}}:p;return n};
+const attachR=(a,b)=>a.inputs&&a.inputs.R?{...a,inputs:{...a.inputs,R:{block:attachR(a.inputs.R.block,b)}}}:{...a,inputs:{...(a.inputs||{}),R:{block:b}}};
+const row=(...ps)=>ps.filter(Boolean).reduce((acc,p)=>acc?attachR(acc,p):p,null);
 const H=(h,pl)=>J('pb_head',{HEAD:pl?h+'|pl':h}),Va=(v,vt)=>J('pb_val',{V:v,VT:vt||'text'}),St=(s,neg)=>J('pb_state',{S:s,NEG:neg?'yes':'no'}),Cn=(n,w)=>J('pb_count',{N:n,CW:w||'exactly'}),Pk=n=>J('pb_pick',{N:n}),Vt=t=>J('pb_vt',{T:t});
 const Cp=(w,obj,neg)=>J('pb_cpl',{OP:w,NEG:neg?'yes':'no'},obj?{E:{block:obj}}:null);
 const Pos=(inner,n,o)=>J('pb_pos',{N:n,MODE:(o&&o.every)?'every':'one',END:(o&&o.end)||'start',TO:(o&&o.to)?'to':'none',N2:(o&&o.to)||3,END2:(o&&o.end2)||'start'},inner?{E:{block:inner}}:null);
@@ -297,6 +332,18 @@ const Q=(q,inner)=>J('pb_q',{Q:q},inner?{E:{block:inner}}:null),Grp=inner=>J('pb
 const chk=(verb,q,c,end)=>J('st_check',{VERB:verb,END:end||'.'},{...(q?{Q:{block:q}}:{}),...(c?{C:{block:c}}:{})});
 const act=(v,q,o)=>J('act_one',{V:v,END:(o&&o.end)||'.',TIMES:(o&&o.times)||'',TRY:(o&&o.tr)?'try':'no'},q?{Q:{block:q}}:null);
 const withDo=(j,...steps)=>({...j,fields:{...(j.fields||{}),END:':'},inputs:{...(j.inputs||{}),DO:{block:stack(...steps)}}});
+/* phrases joined on one line: line(first, ...phrases) */
+const PH=j=>({...j,extraState:{phrase:true}});
+const line=(first,...rest)=>{const chain=rest.reduceRight((acc,p)=>{const ph=PH(p);return acc?{...ph,inputs:{...(ph.inputs||{}),NP:{block:acc}}}:ph},null);return chain?{...first,inputs:{...(first.inputs||{}),NP:{block:chain}}}:first};
+PHRASES.push(...[
+ ['ensure …',J('st_check',{VERB:'ensure'})],['verify …',J('st_check',{VERB:'verify'})],['wait until …',J('st_check',{VERB:'wait until'})],['wait for …',J('st_check',{VERB:'wait for'})],
+ ['if …',J('ctx_if')],['if verified …',J('ctx_if',{VERB:'if verified'})],['if able to …',J('ctx_ifable')],
+ ['for every …',J('ctx_for',{QF:'every'})],['for any …',J('ctx_for',{QF:'any'})],['repeat N times',J('ctx_repeat',{MODE:'times'})],['repeat until …',J('ctx_repeat',{MODE:'until'})],
+ ['in …',J('ctx_in',{W:'in'})],['near …',J('ctx_in',{W:'near'})],['before …',J('ctx_in',{W:'before'})],['after …',J('ctx_in',{W:'after'})],['between …',J('ctx_in',{W:'between'})],
+ ['verify: (wrapper)',J('st_wrap',{W:'verify'})],['try: (wrapper)',J('st_wrap',{W:'try'})],
+ ['click …',J('act_one',{V:'click'})],['check …',J('act_one',{V:'check'})],['hover over …',J('act_one',{V:'hover over'})],['enter …',J('act_into')],['select …',J('act_from')],['drag …',J('act_drag')],
+ ['save … as',J('act_save')],['get …',J('act_save',{SV:'get'})],['press …',J('act_key')],['wait N seconds',J('act_wait')],['refresh',J('act_plain',{V:'refresh'})],['close',J('act_plain',{V:'close'})]]);
+for(const [l,j] of PHRASES)PHJ[l]=j;
 const stack=(...ss)=>{let n=null;for(const s of ss.slice().reverse())n=n?{...s,next:{block:n}}:s;return n};
 const blk=b=>({kind:'block',...b});
 const toolbox={kind:'categoryToolbox',contents:[
@@ -314,7 +361,7 @@ const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dar
 const mkTheme=d=>Blockly.Theme.defineTheme('pb9'+(d?'d':'l'),{base:Blockly.Themes.Classic,fontStyle:{family:'Inter, system-ui, sans-serif',weight:'600',size:13},
  componentStyles:d?{workspaceBackgroundColour:'#12171c',toolboxBackgroundColour:'#181d22',toolboxForegroundColour:'#e8ecef',flyoutBackgroundColour:'#1e242a',flyoutForegroundColour:'#aab5bf',flyoutOpacity:.98,scrollbarColour:'#39424a',insertionMarkerColour:'#ffd84a',insertionMarkerOpacity:.55}
  :{workspaceBackgroundColour:'#fafbfc',toolboxBackgroundColour:'#f0f2f5',toolboxForegroundColour:'#101418',flyoutBackgroundColour:'#f6f7f9',flyoutForegroundColour:'#4b5660',flyoutOpacity:.98,scrollbarColour:'#cbd2d9',insertionMarkerColour:'#101418',insertionMarkerOpacity:.3}});
-const ws=Blockly.inject('ws',{toolbox,horizontalLayout:true,toolboxPosition:'start',renderer:'pbtabs10',theme:mkTheme(dark()),sounds:false,trashcan:false,plugins:{connectionChecker:'pbcheck9'},grid:{spacing:28,length:2,colour:dark()?'#232a31':'#e6eaee',snap:false},zoom:{controls:false,wheel:true,pinch:true,startScale:.95},move:{scrollbars:true,drag:true,wheel:true}});
+let ws=Blockly.inject('ws',{toolbox,horizontalLayout:true,toolboxPosition:'start',renderer:'pbtabs10',theme:mkTheme(dark()),sounds:false,trashcan:false,plugins:{connectionChecker:'pbcheck9'},grid:{spacing:28,length:2,colour:dark()?'#232a31':'#e6eaee',snap:false},zoom:{controls:false,wheel:true,pinch:true,startScale:.95},move:{scrollbars:true,drag:true,wheel:true}});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>ws.setTheme(mkTheme(dark())));
 
 /* ================= helpers ================= */
@@ -366,7 +413,9 @@ function tidy(){if(busy||dragging)return;busy=true;Blockly.Events.disable();try{
   if(CLAIMED.has(st.type)){const c=st.getInputTargetBlock('C');if(c){const cs=seq(c);cs.forEach(b=>done.add(b));assign(cs);const pl=subjectPlural(seq(st.getInputTargetBlock('Q')));ROLE.set(cs[0],'claim');PL.set(cs[0],pl)}}}
  for(const b of ws.getTopBlocks(false))if(b.type.startsWith('pb_')&&!done.has(b))assign(seq(b));
  /* R3 (batch 30): a verb dropped under a verb joins it into one sentence (the step above ends in a comma) and its empty object becomes "it" */
- for(const b of ws.getAllBlocks(false)){if(!['act_one','act_from','act_drag','act_save'].includes(b.type)||b.isInFlyout||b.getInputTargetBlock('Q'))continue;const pv=b.getPreviousBlock();
+ for(const b of ws.getAllBlocks(false)){if(!['act_one','act_from','act_drag','act_save'].includes(b.type)||b.isInFlyout||b.getInputTargetBlock('Q'))continue;
+  if(b.isPhrase){const par=b.getParent();if(par&&(ACTIONS.has(par.type)||par.type==='st_check')&&par.getInputTargetBlock('NP')===b&&par.getInputTargetBlock('Q')){const it=ws.newBlock('pb_head');it.setFieldValue('it','HEAD');it.initSvg();it.render();b.getInput('Q').connection.connect(it.outputConnection);flash(it)}continue}
+  const pv=b.getPreviousBlock();
   if(pv&&pv.getNextBlock&&pv.getNextBlock()===b&&ACTIONS.has(pv.type)&&pv.getInputTargetBlock('Q')){if(pv.getFieldValue('END')==='.')pv.setFieldValue(',','END');const it=ws.newBlock('pb_head');it.setFieldValue('it','HEAD');it.initSvg();it.render();b.getInput('Q').connection.connect(it.outputConnection);flash(it)}}
  for(const b of ws.getAllBlocks(false)){
   /* list joins: show and/or only on the last item of a list */
@@ -377,7 +426,10 @@ function tidy(){if(busy||dragging)return;busy=true;Blockly.Events.disable();try{
   if(b.type==='pb_pos'){const to=b.getFieldValue('TO')==='to';for(const n of ['N2','SUF2','END2'])b.getField(n).setVisible(to);const sf=n=>ORD(+n).replace(/^\d+/,'');b.getField('SUF').setValue(sf(b.getFieldValue('N')));b.getField('SUF2').setValue(sf(b.getFieldValue('N2')))}
   if(b.type==='pb_of'){const m=b.getFieldValue('T')==='matches';b.getField('PAT').setVisible(m);b.getField('IN').setVisible(m)}
   if(b.type==='ctx_repeat'){const t=b.getFieldValue('MODE')==='times';b.getField('N').setVisible(t);b.getField('TL').setVisible(t);b.getInput('Q').setVisible(!t);b.getInput('C').setVisible(!t);for(const n of ['L1','L2'])b.getField(n).setVisible(!t);b.getInput('LIM').fieldRow.filter(f=>f.getText&&f.getText()==='or').forEach(f=>f.setVisible(!t))}
-  if(b.getField&&b.getField('END')&&b.getInput('DO'))b.getInput('DO').setVisible(b.getFieldValue('END')===':');
+  if(b.getField&&b.getField('END')&&b.getInput('DO')){const np=b.getInputTargetBlock('NP');
+   if(np&&['.',':'].includes(b.getFieldValue('END'))&&b.getField('END').getOptions(false).some(o=>o[1]===','))b.setFieldValue(',','END');
+   b.getInput('DO').setVisible(b.getFieldValue('END')===':'&&!np);try{b.getField('END').forceRerender()}catch(e){}}
+  if(b.isPhrase&&b.getInput('ELSE'))b.getInput('ELSE').setVisible(!!b.getInputTargetBlock('ELSE'));
   if(b.type==='act_one')b.getField('TL').setVisible(String(b.getFieldValue('TIMES')).trim()!=='');
   if(b.type==='act_save')b.getInput('KI').setVisible(b.getFieldValue('SV')==='save');
   if(b.type==='pb_cpl')b.getField('IM').setVisible(POSW.has(b.getFieldValue('OP')))}
@@ -413,7 +465,7 @@ function options(b,side){const out=[];const add=(k,fn)=>{for(const [label,json] 
    add(k,json=>insertBefore(b,json))}}
  else{const name=side==='inside'?'E':side==='query2'?'Q2':'Q';const host=b;for(const k of Object.keys(OFFER)){const test=probe(OFFER[k]()[0][1]);const ok=legal(host,name,test);busy=true;test.dispose();busy=false;if(ok)add(k,json=>insertInto(host,name,json))}}
  return out}
-function openPlus(b,side,field){if(!b||b.isInFlyout)return;const opts=options(b,side);const g={};for(const o of opts)(g[o.k]=g[o.k]||[]).push(o);
+function openPlus(b,side,field){if(!b||b.isInFlyout||b.workspace!==MAIN)return;const opts=options(b,side);const g={};for(const o of opts)(g[o.k]=g[o.k]||[]).push(o);
  pop.innerHTML=Object.entries(g).map(([k,os])=>`<div class="ph">${esc(KLABEL[k])}</div>`+os.map((o,i)=>`<button role="menuitem" data-k="${k}" data-i="${i}">${esc(o.label)}</button>`).join('')).join('')||'<div class="ph">Nothing can go here</div>';
  const r=field.getSvgRoot().getBoundingClientRect();pop.style.left=Math.min(r.left,innerWidth-240)+'px';pop.style.top=Math.min(r.bottom+4,innerHeight-300)+'px';pop.hidden=false;
  pop.onclick=e=>{const t=e.target.closest('button');if(!t)return;pop.hidden=true;g[t.dataset.k][+t.dataset.i].run();look()};
@@ -428,6 +480,21 @@ function wrapInGroup(b){Blockly.Events.setGroup(true);busy=true;try{const g=ws.n
  g.getInput('E').connection.connect(b.outputConnection);if(next&&!tryConnect(g.getInput('R').connection,next))next.moveBy(20,60);flash(g)}finally{busy=false;Blockly.Events.setGroup(false)}look()}
 Blockly.ContextMenuRegistry.registry.register({id:'pb_make_group',scopeType:Blockly.ContextMenuRegistry.ScopeType.BLOCK,weight:-1,
  displayText:'Make a group',preconditionFn:sc=>sc.block&&sc.block.type&&sc.block.type.startsWith('pb_')&&!sc.block.isInFlyout?'enabled':'hidden',callback:sc=>wrapInGroup(sc.block)});
+/* ================= phrases: add one after a phrase, join lines, split a phrase onto its own line ================= */
+function insertPhrase(b,json){if(!b||!json)return;Blockly.Events.setGroup(true);busy=true;try{const n=mk(PH(json));const inp=b.getInput('NP');const old=b.getInputTargetBlock('NP');
+ if(old)inp.connection.disconnect();inp.connection.connect(n.outputConnection);if(old)n.getInput('NP').connection.connect(old.outputConnection);flash(n)}finally{busy=false;Blockly.Events.setGroup(false)}}
+const CMR=Blockly.ContextMenuRegistry;
+CMR.registry.register({id:'pb_join_next',scopeType:CMR.ScopeType.BLOCK,weight:-2,displayText:'Join the next line onto this one',
+ preconditionFn:sc=>{const b=sc.block;if(!b||b.isInFlyout||!b.makePhrase)return 'hidden';let last=b;while(last.getInputTargetBlock&&last.getInputTargetBlock('NP'))last=last.getInputTargetBlock('NP');const nx=b.isPhrase?null:b.getNextBlock();return nx&&nx.makePhrase&&nx.type!=='ctx_always'?'enabled':'hidden'},
+ callback:sc=>{const b=sc.block;const nx=b.getNextBlock();let last=b;while(last.getInputTargetBlock('NP'))last=last.getInputTargetBlock('NP');const js=Blockly.serialization.blocks.save(nx,{addNextBlocks:false});delete js.x;delete js.y;
+  busy=true;try{nx.unplug(true);nx.dispose(false)}finally{busy=false}insertPhrase(last,js);look()}});
+CMR.registry.register({id:'pb_split_phrase',scopeType:CMR.ScopeType.BLOCK,weight:-2,displayText:'Move this phrase to its own line',
+ preconditionFn:sc=>sc.block&&sc.block.isPhrase&&!sc.block.isInFlyout?'enabled':'hidden',
+ callback:sc=>{const b=sc.block;let lineB=b;while(lineB.isPhrase&&lineB.getParent())lineB=lineB.getParent();const js=Blockly.serialization.blocks.save(b,{addNextBlocks:false});delete js.extraState;delete js.x;delete js.y;const rest=js.inputs&&js.inputs.NP;if(js.inputs)delete js.inputs.NP;
+  const par=b.getParent();busy=true;try{b.dispose(false)}finally{busy=false}
+  if(rest&&par){const r=mk(rest.block);par.getInput('NP').connection.connect(r.outputConnection)}
+  const n=mk(js);const nxt=lineB.getNextBlock();if(nxt)lineB.nextConnection.disconnect();lineB.nextConnection.connect(n.previousConnection);if(nxt)n.nextConnection.connect(nxt.previousConnection);flash(n);look()}});
+
 /* ================= layout: collapse state saved with the step, and a restore button ================= */
 let savedLayout={};
 const layoutNow=()=>{const m={};for(const b of ws.getAllBlocks(false))if(!b.type.startsWith('pb_'))m[b.id]=b.isCollapsed();return m};
@@ -436,6 +503,7 @@ const restoreLayout=()=>{for(const b of ws.getAllBlocks(false)){if(b.id in saved
 document.getElementById('saveLayout').addEventListener('click',saveLayout);document.getElementById('restoreLayout').addEventListener('click',restoreLayout);
 
 /* ================= keyboard: Enter adds a list item; Delete removes a piece and closes the chain ================= */
+const MAIN=ws;
 const SR=Blockly.ShortcutRegistry.registry;
 try{SR.unregister(Blockly.ShortcutItems.names.DELETE)}catch(e){}
 SR.register({name:'pb_delete',preconditionFn:w=>!w.options.readOnly&&!!Blockly.getSelected(),callback:(w,e)=>{e.preventDefault&&e.preventDefault();const b=Blockly.getSelected();if(!b||!b.isDeletable())return true;
@@ -489,6 +557,7 @@ function howQuery(list,acc){for(let i=0;i<list.length;i++){const b=list[i];const
  const us=units(list).filter(u=>!u.filter);if(us.length>1)acc.add('Like beside like makes a list: spaces, and/or before the last, single quotes around an item with a space.')}
 const QN={some:'some: at least one passes; none at all is false.',all:'all: each one passes; none at all fails by default (a setting can make it warn or pass).',no:'no: none passes; none at all is true.',every:'for every: once per member; none fails by default.',any:'for any: once per member that exists; none does nothing.'};
 function topQ(q){const s=seq(q);return s[0]&&s[0].type==='pb_q'?s[0].getFieldValue('Q'):null}
+const CTRL=new Set(['ctx_if','ctx_ifable','st_wrap','ctx_for','ctx_repeat','ctx_in']);
 const ENDTXT={'.':'',',':',',';':';','->':' ->',':':':'};
 const nameTxt=b=>{const f=b.getField&&b.getField('AS');const v=f?String(f.getValue()).trim():'';return v?` as "${v}"`:''};
 function stmtText(b,depth,ctx,out){const pad='    '.repeat(depth);const how=new Set();let s='',cls='';
@@ -498,7 +567,7 @@ function stmtText(b,depth,ctx,out){const pad='    '.repeat(depth);const how=new 
  const hasIt=qs.some(x=>kind(x)==='thing'&&['it','them'].includes(headName(x)));
  if(hasIt&&ctx&&ctx.noSubject)notes.push({c:'err',t:'"it" has nothing to point at: its parent has no subject (repeat N times). An error when saved.'});
  const pv=b.getPreviousBlock&&b.getPreviousBlock();
- if(hasIt&&pv&&pv.getNextBlock&&pv.getNextBlock()===b&&pv.getField&&pv.getField('END')&&pv.getFieldValue('END')==='.'&&!(ctx&&ctx.subject))notes.push({c:'err',t:'"it" has nothing to point at: the step before ends its sentence. End that step with a comma to join the two lines into one sentence.'});
+ if(hasIt&&!(ctx&&ctx.inLine)&&pv&&pv.getNextBlock&&pv.getNextBlock()===b&&pv.getField&&pv.getField('END')&&pv.getFieldValue('END')==='.'&&!(ctx&&ctx.subject))notes.push({c:'err',t:'"it" has nothing to point at: the step before ends its sentence. End that step with a comma to join the two lines into one sentence.'});
  const tq=Qb?topQ(Qb):null;if(tq&&QN[tq])how.add(QN[tq]);
  const tr=b.getField&&b.getField('TRY')&&b.getFieldValue('TRY')==='try'?'try ':'';if(tr)how.add('try: an error here is swallowed and the test goes on.');
  /* a plural in a check prints "all" (batch 31) */
@@ -524,12 +593,19 @@ function stmtText(b,depth,ctx,out){const pad='    '.repeat(depth);const how=new 
   case 'act_drag':{const Q2=b.getInputTargetBlock('Q2');s=`${tr}drag ${qw} to ${Q2?words(seq(Q2)):'…'}`;if(!Qb||!Q2)missing('drag');if(Q2&&topQ(Q2))how.add('One thing to each target in turn: it ends in the last.');break}
   case 'act_save':{const sv=b.getFieldValue('SV'),k=b.getFieldValue('K'),a2=b.getFieldValue('AS2');if(sv==='get'){s=`get ${qw}`;how.add('get: the value goes to the next phrase as "it"; no key is kept.')}else{s=`save ${qw} as "${k}"${a2!=='plain'?' as '+a2:''}`;how.add(`{{${k}}} is the same element (or its default value in a value slot); {{${k}.requery}} runs its description again.`)}break}
   case 'act_key':s=`press ${b.getFieldValue('K')}`;how.add('A keyboard verb acts on the Active Element.');break;
-  case 'act_wait':s=`wait ${b.getFieldValue('N')} seconds`;break;
+  case 'act_wait':{const n=b.getFieldValue('N');s=`wait ${n} second${+n===1?'':'s'}`}break;
   case 'act_plain':{const v=b.getFieldValue('V');s=v;how.add({refresh:'refresh: a built-in definition; its empty slot means the current page or app.',close:'close: its empty slot means the current window.','fail test':'fail test: starts the failure walk; only always on blocks run after it.','fail flow':'fail flow: starts the failure walk inside this flow.',pause:'pause: stops until resumed.','go back':'go back: the previous page.'}[v]);break}}
  if(ACTIONS.has(b.type)&&Qb){if(tq==='no'){how.add('no with an action: no action taken; labelled "no action", a quiet hint when written literally.');cls='hint'}else if(!tq)how.add('An action has no claim slot: every piece stays in the set.');
   if(qs.some(x=>kind(x)==='count'))how.add('A count in an action takes the first N found; it fails only when there are fewer, and claims nothing about how many there are.');
   if(pv&&pv.getNextBlock&&pv.getNextBlock()===b&&ACTIONS.has(pv.type)&&qs.length===1&&headName(qs[0])==='it')how.add('A verb under a verb joins it into one sentence (comma) and its object starts as "it" (change it from the dropdown).')}
- const endF=b.getField&&b.getField('END');if(endF)s+=ENDTXT[b.getFieldValue('END')]||'';
+ const endF=b.getField&&b.getField('END');const np=b.getInput&&b.getInput('NP')&&b.getInputTargetBlock('NP');
+ if(CTRL.has(b.type)){if(np){s=s.replace(/:$/,'');if(!/then$/.test(s)&&b.type!=='st_wrap')s+=','}}
+ else if(endF){const e=b.getFieldValue('END');s+=np?(e!=='.'&&e!==':'?ENDTXT[e]:','):(ENDTXT[e]||'')}
+ if(np){const sub=[];stmtText(np,depth,{...(ctx||{}),inLine:true},sub);const first=sub.shift();
+  if(CTRL.has(b.type))how.add(b.type==='ctx_if'||b.type==='ctx_ifable'?'Inline if: "then" closes the condition; the rest of the line is the body, up to a period.':b.type==='st_wrap'?'Inline: covers the rest of the line.':'A context on the line covers the rest of the line.');
+  else how.add('Phrases joined on one line read as one sentence; "it" reaches back along it.');
+  out.push({s:pad+s+' '+first.s.trim(),how:[...how,...first.how],cls:cls||first.cls});for(const x of sub)out.push(x);
+  const el=b.getInput&&b.getInput('ELSE')&&b.getInputTargetBlock('ELSE');if(el){out.push({s:pad+'else:',how:[],cls:''});for(let x=el;x;x=x.getNextBlock())stmtText(x,depth+1,{subject:true},out)}return}
  out.push({s:pad+s,how:[...how],cls});
  const subj=b.type==='ctx_repeat'&&b.getFieldValue('MODE')==='times'?{noSubject:true}:{subject:!!Qb};
  for(const n of ['DO','ELSE']){const inp=b.getInput&&b.getInput(n);if(!inp)continue;if(n==='DO'&&b.getField('END')&&b.getFieldValue('END')!==':')continue;const inner=b.getInputTargetBlock(n);if(inner){if(n==='ELSE')out.push({s:pad+'else:',how:['else: runs when the condition was false; with if able to it can read the error object.'],cls:''});for(let x=inner;x;x=x.getNextBlock())stmtText(x,depth+1,subj,out)}}}
@@ -541,15 +617,17 @@ function oneLine(b){const out=[];const n0=notes.length;stmtText(b,0,null,out);no
 const STMT_TYPES=new Set(['st_check','st_wrap','ctx_if','ctx_ifable','ctx_always','ctx_for','ctx_repeat','ctx_in','act_one','act_into','act_from','act_drag','act_save','act_key','act_wait','act_plain']);
 const origTS=Blockly.BlockSvg.prototype.toString;
 Blockly.BlockSvg.prototype.toString=function(m,e){if(STMT_TYPES.has(this.type)&&this.isCollapsed&&this.isCollapsed()){try{return oneLine(this)}catch(x){}}return origTS.call(this,m,e)};
-function read(){notes=[];const cards=[];
+function readCards(){notes=[];const cards=[];
  for(const top of ws.getTopBlocks(true)){
   if(top.type.startsWith('pb_')){const how=new Set();howQuery(seq(top),how);cards.push({s:'a query: '+words(seq(top)),how:[...how,'On its own a query is just a set. In a check, its subject\'s last state or coupling word moves out as the claim.'],cls:''});continue}
   const out=[];for(let x=top;x;x=x.getNextBlock())stmtText(x,0,null,out);
   const hasColl=[...top.getDescendants(false)].some(d=>d.isCollapsed&&d.isCollapsed());
   cards.push({s:out.map(o=>o.s).join('\n'),how:[...new Set(out.flatMap(o=>o.how)),...(hasColl?['Collapsed blocks show their nested steps as one line.']:[])],cls:out.some(o=>o.cls==='hint')?'hint':''})}
+ return cards}
+function read(){const cards=readCards();
  {const tr=document.getElementById('topread');const first=cards[0]?cards[0].s.split('\n')[0]:'';tr.textContent=(notes.some(n=>n.c==='err')?'⚠ ':'')+first}
  document.getElementById('reading').innerHTML=[...notes.map(n=>`<div class="read ${n.c}"><div class="s">${esc(n.t)}</div></div>`),...cards.map(c=>`<div class="read ${c.cls}"><div class="s">${esc(c.s)}</div>${c.how.map(h=>`<span class="how">${esc(h)}</span>`).join('')}</div>`)].join('')||'<p class="note">Drag a block from the toolbox, or pick an example.</p>'}
-ws.addChangeListener(e=>{if(e.type===Blockly.Events.BLOCK_DRAG){dragging=!!e.isStart;lit.clear();if(!e.isStart)setTimeout(look,30);return}
+ws.addChangeListener(e=>{if(e.type===Blockly.Events.BLOCK_DRAG){dragging=!!e.isStart;document.body.classList.toggle('pb-drag',dragging);lit.clear();if(!e.isStart)setTimeout(look,30);return}
  if(busy||e.isUiEvent||dragging)return;setTimeout(look,0)});
 
 /* ================= examples ================= */
@@ -557,7 +635,9 @@ const EX={
  'The claim pops out: ensure Row #3 contains "Done"':chk('ensure',row(H('Row'),Pk(3),Cp('containing',Va('Done')))),
  'A plural in a check prints "all"':chk('ensure',H('Row',true),St('disabled')),
  'some, all, no everywhere, actions too':stack(chk('ensure',Q('some',H('Checkbox')),St('checked')),act('click',Q('all',row(H('Link',true),Cp('in',H('Table')))))),
- 'Check, then act on the set: ensure all Rows are disabled, click them':stack(chk('ensure',Q('all',H('Row')),St('disabled'),','),act('click',H('them'))),
+ 'Phrases on one line: ensure all Rows are disabled, click them':line(chk('ensure',Q('all',H('Row')),St('disabled'),','),act('click',H('them'))),
+ 'Phrases on one line: in the Table, if … then …, ensure …':line(J('ctx_in',{W:'in'},{Q:{block:row(Va('Orders'),H('Table'))}}),J('ctx_if',null,{Q:{block:H('Cell')},C:{block:St('empty')}}),act('click',row(Va('Refresh'),H('Button')),{end:','}),chk('verify',H('Cell'),St('empty'))),
+ 'A line ending in a colon nests under its last phrase':line(act('click',row(Va('Menu'),H('Button')),{end:','}),withDo(chk('wait for',H('Popup')),act('click',row(Va('OK'),H('Button'),Cp('in',H('it')))))),
  'for every Row: one at a time':J('ctx_for',{QF:'every',AS:'order'},{Q:{block:H('Row')},DO:{block:stack(chk('ensure',H('it'),St('disabled'),','),act('click',row(H('Link'),Cp('in',Va('order','ref')))))}}),
  'if … then, else':J('ctx_if',null,{Q:{block:row(Va('Cookie'),H('Dialog'))},C:{block:St('visible')},DO:{block:act('click',row(Va('Accept'),H('Button')))},ELSE:{block:J('act_key',{K:'Escape'})}}),
  'if verified, if able to … as "login"':stack(J('ctx_if',{VERB:'if verified'},{Q:{block:row(Va('Total'),H('Cell'))},C:{block:Cp('equals',Va('42'))},DO:{block:act('click',row(Va('Pay'),H('Button')))}}),J('ctx_ifable',{AS:'login'},{TRY:{block:act('click',row(Va('Sign in'),H('Button')))},DO:{block:chk('ensure',H('Dialog'),St('hidden'))},ELSE:{block:chk('verify',Va('login','ref'),Cp('containing',Va('timeout')))}})),
@@ -595,7 +675,7 @@ const LOCKED=[['Nesting','Only a colon nests. Any step may end in · , ; -> or :
  ['Words','One name per thing; front words print in one order (the 2nd checked "Save" Button); Button #2 that is checked picks first. not is a switch. Position words above, below, left of, right of, near, between, with immediately; before, after, in.'],
  ['Names','as on any line that hands something down saves a key. {{order}} is the same element; {{order.requery}} runs its description again. Keys are always written out; get keeps none.'],
  ['Verbs','type is not a verb: enter (an empty slot means the Active Element). refresh and close have defaults for an empty slot; a verb with no default leaves the slot open and the step cannot run.']];
-const RECS=[['Every Nth','"every 2nd Cell" (batch 27) is kept as a position form, although batch 31 keeps every for "for every" only.'],['Group parentheses','A group prints its parentheses whenever it has a neighbour in its list; on its own, none.'],['Line joining','Dropping a verb under a verb turns the upper step\'s end into a comma and fills "it".'],['Ends','The end dropdown (· , ; -> :) sits on every step except the control blocks, which always end in a colon.'],['Layout','Save layout and Restore layout keep the collapse state in this browser.'],['Not built','Inline if on one line as a block, and the typed text form, are shown only in the one-line (collapsed) view.']];
+const RECS=[['Every Nth','"every 2nd Cell" (batch 27) is kept as a position form, although batch 31 keeps every for "for every" only.'],['Group parentheses','A group prints its parentheses whenever it has a neighbour in its list; on its own, none.'],['Line joining','Dropping a verb under a verb turns the upper step\'s end into a comma and fills "it".'],['Ends','The end dropdown (· , ; -> :) sits on every step except the control blocks, which always end in a colon.'],['Layout','Save layout and Restore layout keep the collapse state in this browser.'],['Phrases','Any step block can sit at the end of another as a phrase on the same line, chosen from the ending dropdown (+ …); right-click joins the next line on or moves a phrase to its own line.'],['Inline else','An if used as a phrase has no inline else: else stays a nested branch under the line.'],['it after a check','A verb added after a check phrase starts with "it" too (what passed).'],['Look','Muted, melded blocks; a step turns bright, with its joins and + icons, on hover, when selected, and while dragging.'],['Not built','The typed text form.']];
 function rules(){const t=(h,rows)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
  document.getElementById('dictionary').innerHTML=`<h2>Locked (batches 29 to 31, 2026-12-09)</h2>${t(['','Rule'],LOCKED.map(([a,b])=>[esc(a),esc(b)]))}
  <div class="pbox"><h2 class="prov">Judgment calls made while building v10: to review</h2>${t(['','Call'],RECS.map(([a,b])=>[`<span class="prov">${esc(a)}</span>`,esc(b)]))}</div>
@@ -604,6 +684,178 @@ function rules(){const t=(h,rows)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join(
  <p>Also: some/all/no never first in a for query (for every says it); #N only right after a thing; only one of drag's two slots may have a quantifier.</p>
  <h2>Coupling words</h2>${t(['Inside a set','Claim, one','Claim, many','Not, one'],Object.values(CPL).map(f=>[f[0],f[1],f[2],f[3]].map(x=>`<code>${esc(x)}</code>`)))}`}
 rules();
+/* ================= portfolio and gallery (Dan, 2026-12-09 21:39) ================= */
+/* a small read-only workspace per card, drawn when it scrolls into view, read back by the bench's own code */
+const MINI_OPTS=()=>({renderer:'pbtabs10',theme:mkTheme(dark()),readOnly:true,sounds:false,trashcan:false,plugins:{connectionChecker:'pbcheck9'},zoom:{startScale:.72,controls:false,wheel:false,pinch:false},move:{scrollbars:false,drag:false,wheel:false}});
+function renderMini(card,json){const host=card.querySelector('.mini');if(host.dataset.done)return;host.dataset.done='1';
+ const w=Blockly.inject(host,MINI_OPTS());const o=ws;let cards=[],nn=[];
+ try{ws=w;busy=true;try{Blockly.serialization.blocks.append(json,w)}finally{busy=false}tidy();cards=readCards();nn=[...notes]}catch(e){nn=[{c:'err',t:'Could not draw: '+e.message}]}finally{ws=o}
+ const bb=w.getBlocksBoundingBox(),sc=w.scale;const W=(bb.right-bb.left)*sc+28,Hh=(bb.bottom-bb.top)*sc+24;
+ host.style.width=Math.max(W,host.parentElement.clientWidth)+'px';host.style.height=Hh+'px';Blockly.svgResize(w);w.translate(-bb.left*sc+12,-bb.top*sc+12);
+ const txt=cards.map(c=>c.s).join('\n');const pre=card.querySelector('pre');pre.textContent=txt||'(nothing to read)';
+ const errs=nn.filter(n=>n.c==='err'),hints=nn.filter(n=>n.c==='hint');if(errs.length)pre.classList.add('err');
+ const how=[...new Set(cards.flatMap(c=>c.how))];card.querySelector('.cn').innerHTML=[...errs.map(n=>`<span>⚠ ${esc(n.t)}</span>`),...hints.map(n=>`<span>Hint: ${esc(n.t)}</span>`),...(card.dataset.note?[`<span><b>${esc(card.dataset.note)}</b></span>`]:[]),...how.slice(0,4).map(h=>`<span>${esc(h)}</span>`)].join('')}
+const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){const c=e.target;io.unobserve(c);renderMini(c,JSON.parse(c.dataset.json))}},{rootMargin:'400px'});
+const openInBench=json=>{for(const u of document.querySelectorAll('[role=tab]'))u.setAttribute('aria-selected',u.dataset.v==='bench');for(const v of document.querySelectorAll('.view'))v.classList.toggle('on',v.id==='bench');
+ MAIN.clear();busy=true;try{Blockly.serialization.blocks.append(json,MAIN).moveBy(30,30)}finally{busy=false}Blockly.svgResize(MAIN);look();saveLayout()};
+function cardHTML(title,json,note,id){return `<div class="card" ${id?`id="${id}"`:''} data-json='${esc(JSON.stringify(json)).replace(/'/g,'&#39;')}' data-note="${esc(note||'')}"><div class="ch"><b>${esc(title)}</b><button class="ob">Open in bench</button></div><div class="mw"><div class="mini"></div></div><pre></pre><div class="cn"></div></div>`}
+function bindCards(root){for(const c of root.querySelectorAll('.card')){io.observe(c);c.querySelector('.ob').addEventListener('click',()=>openInBench(JSON.parse(c.dataset.json)))}}
+const slug=t=>t.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+function book(sections,tocId,itemsId,grid){const toc=document.getElementById(tocId),root=document.getElementById(itemsId);
+ toc.innerHTML=sections.map(([h])=>`<a href="#${tocId}-${slug(h)}">${esc(h)}</a>`).join('');
+ root.innerHTML=sections.map(([h,intro,items])=>`<h3 id="${tocId}-${slug(h)}">${esc(h)} <span class="note">(${items.length})</span></h3>${intro?`<p class="note">${esc(intro)}</p>`:''}<div class="${grid?'gal':''}">${items.map(([t,j,n])=>cardHTML(t,j,n)).join('')}</div>`).join('');
+ toc.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();document.getElementById(a.getAttribute('href').slice(1)).scrollIntoView({block:'start'})});
+ bindCards(root)}
+/* ---------- the portfolio ---------- */
+const NM=(v,t)=>row(Va(v),H(t));
+const TEXTW=['containing','equals','starting with','ending with','matching','greater than','less than'];
+const objFor=w=>TEXTW.includes(w)?(w==='greater than'||w==='less than'?Va('5','number'):w==='matching'?Va('^A-\\d+$','regex'):Va('Done')):w==='with'?NM('Edit','Button'):w==='of'?H('Table'):w==='between'?row(NM('Start','Heading'),NM('End','Heading')):w==='in'?NM('Orders','Table'):NM('Email','Textbox');
+const subjFor=w=>TEXTW.includes(w)?(w==='greater than'||w==='less than'?row(H('Cell'),Vt('number')):H('Cell')):['above','below','left of','right of','near','before','after','between'].includes(w)?H('Label'):H('Row');
+const Pf=[];const sec=(h,intro,items)=>Pf.push([h,intro,items]);
+sec('Things, names, values','A thing is an element type; a value right before it names it; plurals name the whole set; value types read a thing as a value.',[
+ ['A thing',act('click',H('Button'))],['A named thing',act('click',NM('Save','Button'))],['The plural: the whole set',act('click',Q('all',H('Link',true)))],
+ ['A count before a thing',act('click',row(Cn(3),H('Button',true)))],['Count words: at least',chk('ensure',H('Row'),Cp('with',row(Cn(2,'at least'),H('Cell',true))))],
+ ['A value type after a thing',J('act_save',{K:'rows'},{Q:{block:row(H('Row',true),Vt('count'))}})],['content of a thing',chk('verify',row(NM('Total','Cell'),Vt('number')),Cp('greater than',Va('100','number')))],
+ ['"of" before a thing',J('act_save',{K:'n'},{Q:{block:Of('count',H('Row',true))}})],['matches of a pattern',J('act_save',{K:'id'},{Q:{block:J('pb_of',{T:'matches',PAT:'[A-Z]{2}-\\d+'},{E:{block:row(H('Price'),Vt('content'))}})}})],
+ ['A value list (spaces, or before the last)',chk('verify',H('Status'),Cp('equals',row(Va('Open'),Va('In progress'),J('pb_val',{V:'Done',VT:'text',J:'or'}))))],
+ ['A reference value',act('click',row(H('Link'),Cp('in',Va('order','ref'))))],['.requery: run the description again',act('click',row(H('Link'),Cp('in',Va('order.requery','ref'))))],
+ ['it and them',stack(chk('ensure',Q('all',H('Row')),St('disabled'),','),act('click',H('them')))]]);
+sec('States in every position','In front: filter. After a pick: "that is". At the end of a check: the claim. Each one with not.',STATES.slice(0,12).flatMap(st=>{const T=['checked','unchecked'].includes(st)?'Checkbox':['expanded','collapsed'].includes(st)?'Panel':['empty','blank'].includes(st)?'Textbox':'Button';return[
+ [`${st}: in front (filter)`,act('click',row(St(st),H(T)))],[`${st}: after a pick`,act('click',row(H(T),Pk(2),St(st)))],[`${st}: the claim`,chk('ensure',H(T),St(st))],[`not ${st}: the claim`,chk('verify',H(T),St(st,true))]]}));
+sec('Coupling words in every position','Inside a set (filter form), as the claim, with not, and with immediately for position words. The coupling word holds its object inside it.',Object.keys(CPL).flatMap(w=>{const it=[
+ [`${w}: a filter in an action`,act('click',row(subjFor(w),Cp(w,objFor(w))))],[`${w}: the claim`,chk('ensure',subjFor(w),Cp(w,objFor(w)))],[`not ${w}: the claim`,chk('verify',subjFor(w),Cp(w,objFor(w),true))]];
+ if(POSW.has(w))it.push([`immediately ${w}`,chk('ensure',subjFor(w),J('pb_cpl',{OP:w,IM:'yes',NEG:'no'},{E:{block:objFor(w)}}))]);return it}));
+sec('Positions and picks','A position filters first, then picks, and wraps everything inside it; #N picks first.',[
+ ['2nd',act('click',Pos(H('Row'),2))],['last',act('click',Pos(H('Row'),1,{end:'last'}))],['2nd from last',act('click',Pos(H('Row'),2,{end:'last'}))],
+ ['1st to 3rd (a range)',act('click',Pos(H('Row',true),1,{to:3}))],['every 2nd',act('check',Pos(H('Checkbox'),2,{every:true}))],
+ ['A position over filters',act('click',Pos(row(H('Row'),Cp('containing',NM('Save','Button'))),2))],['#2: pick, then filter',act('click',row(H('Checkbox'),Pk(2),St('checked')))],
+ ['2nd checked against #2 that is checked',stack(act('click',Pos(row(St('checked'),H('Checkbox')),2)),act('click',row(H('Checkbox'),Pk(2),St('checked'))))],
+ ['2nd Cell in all Rows (per member)',act('click',Pos(row(H('Cell'),Cp('in',Q('all',H('Row')))),2))],['A position in a claim',chk('ensure',Pos(H('Row'),1,{end:'last'}),Cp('containing',Va('Total')))]]);
+sec('Quantifiers: some, all, no','The only quantifiers inside a phrase, in filters, checks and actions alike. They name the set once.',['some','all','no'].flatMap(q=>[
+ [`${q} in a check`,chk('ensure',Q(q,H('Checkbox')),St('checked'))],[`${q} in an action`,act('click',Q(q,row(H('Link',true),Cp('in',H('Table')))))],
+ [`${q} inside a coupling object`,act('click',row(H('Row'),Cp('with',Q(q,row(St('checked'),H('Cell',true))))))],[`${q} in a condition`,J('ctx_if',null,{Q:{block:Q(q,H('Row'))},C:{block:St('selected')},DO:{block:act('click',NM('Next','Button'))}})]]));
+sec('Nesting inside a phrase','Coupling words inside coupling words, "and" climbing back, groups, and the minimal parentheses.',[
+ ['Two levels',act('click',row(H('Row'),Cp('containing',row(H('Link'),Cp('starting with',Va('Help'))))))],
+ ['Three levels',act('click',row(H('Row'),Cp('in',row(H('Table'),Cp('below',row(H('Heading'),Cp('containing',Va('Orders'))))))))],
+ ['and climbs back to the Row',act('click',row(H('Row'),Cp('containing',H('Link')),Cp('starting with',Va('A'))))],
+ ['Two filters on the inner thing: parentheses',act('click',row(H('Row'),Cp('containing',row(H('Link'),Cp('starting with',Va('A')),Cp('ending with',Va('B'))))))],
+ ['A list inside one coupling word',chk('verify',H('Row'),Cp('containing',row(Va('A'),Va('B'))))],
+ ['A group: a list inside a list',chk('verify',H('Row'),Cp('containing',row(Va('A'),Va('B'),Grp(row(Va('C'),J('pb_val',{V:'D',VT:'text',J:'or'}))))))],
+ ['or between filters in an action',act('click',row(H('Row'),Cp('containing',Va('A')),J('pb_cpl',{OP:'containing',NEG:'no',J:'or'},{E:{block:Va('B')}})))],
+ ['not over a list (hint)',chk('verify',H('Row'),Cp('containing',row(Va('A'),Va('B')),true))],
+ ['not with or: none of them',chk('verify',H('Row'),Cp('containing',row(Va('A'),J('pb_val',{V:'B',VT:'text',J:'or'})),true))],
+ ['States in front, stacked',act('click',row(St('checked'),St('enabled'),H('Checkbox')))],
+ ['A thing with a count inside a filter',chk('ensure',H('Row'),Cp('with',row(Cn(3),St('checked'),H('Cell',true))))]]);
+sec('Checks and the claim','ensure stops on failure, verify records it; wait until / wait for wait. The subject\'s own last state or coupling word becomes the claim.',[
+ ['ensure',chk('ensure',H('Dialog'),St('visible'))],['verify',chk('verify',NM('Total','Cell'),Cp('equals',Va('42')))],['wait until',chk('wait until',H('Spinner'),St('hidden'))],['wait for',chk('wait for',H('Popup'))],
+ ['A bare thing: true when found',chk('ensure',NM('Saved','Toast'))],['A plural prints "all"',chk('ensure',H('Row',true),St('disabled'))],
+ ['Only the subject\'s own last piece is the claim',chk('ensure',row(H('Row'),Cp('containing',row(St('checked'),H('Cell')))),St('visible'))],
+ ['A new check after a claim takes a comma',stack(chk('ensure',H('Row'),Cp('containing',H('Link')),','),chk('verify',row(H('Button'),Cp('in',H('it'))),St('visible')))],
+ ['Check, then act (not conditional)',stack(chk('verify',H('Banner'),St('hidden'),','),act('click',NM('Next','Button')))]]);
+const IF=(q,c,doS,elseS,f)=>J('ctx_if',f||null,{Q:{block:q},...(c?{C:{block:c}}:{}),...(doS?{DO:{block:doS}}:{}),...(elseS?{ELSE:{block:elseS}}:{})});
+sec('Conditions','if, if verified, else if, if able to. The blocks print "then"; else runs on false.',[
+ ['if … then',IF(NM('Cookie','Dialog'),St('visible'),act('click',NM('Accept','Button')))],
+ ['if … else',IF(NM('Cookie','Dialog'),St('visible'),act('click',NM('Accept','Button')),J('act_key',{K:'Escape'}))],
+ ['else if chain',IF(H('Status'),Cp('equals',Va('Open')),act('click',NM('Close','Button')),IF(H('Status'),Cp('equals',Va('Closed')),act('click',NM('Reopen','Button')),act('click',NM('Help','Link')),{VERB:'else if'}))],
+ ['if verified',IF(NM('Total','Cell'),Cp('equals',Va('42')),act('click',NM('Pay','Button')),null,{VERB:'if verified'})],
+ ['if able to … as "login"',J('ctx_ifable',{AS:'login'},{TRY:{block:act('click',NM('Sign in','Button'))},DO:{block:chk('ensure',H('Dialog'),St('hidden'))},ELSE:{block:chk('verify',Va('login','ref'),Cp('containing',Va('timeout')))}})],
+ ['if with a name',IF(H('Row'),St('selected'),act('click',row(H('Link'),Cp('in',Va('r','ref')))),null,{AS:'r'})],
+ ['Several conditions',IF(row(H('Button'),Cp('containing',Va('Pay'))),St('enabled'),act('click',H('it')))],
+ ['A condition with some',IF(Q('some',H('Row')),St('selected'),act('click',NM('Delete','Button')))]]);
+const FOR=(qf,q,doS,as)=>J('ctx_for',{QF:qf,AS:as||''},{Q:{block:q},DO:{block:doS}});
+const REP=(f,q,c,doS)=>J('ctx_repeat',f,{...(q?{Q:{block:q}}:{}),...(c?{C:{block:c}}:{}),DO:{block:doS}});
+sec('Loops','for every / for any go member by member; repeat does it again: N times, until, while, with limits as conditions.',[
+ ['for every',FOR('every',H('Row'),act('click',row(H('Link'),Cp('in',H('it')))))],['for any',FOR('any',row(St('checked'),H('Checkbox')),act('uncheck',H('it')))],
+ ['for every … as "order"',FOR('every',H('Row'),stack(chk('ensure',H('it'),St('visible'),','),act('click',row(H('Link'),Cp('in',Va('order','ref'))))),'order')],
+ ['A loop inside a loop',FOR('every',H('Table'),FOR('every',row(H('Row'),Cp('in',H('it'))),act('check',row(H('Checkbox'),Cp('in',H('it'))))),'t')],
+ ['repeat N times',REP({MODE:'times',N:'3'},null,null,act('click',NM('Next','Button')))],
+ ['repeat until, with limits',REP({MODE:'until',L1:'3 minutes',L2:'5 tries'},H('Case ID'),St('visible'),stack(act('click',NM('Search','Button')),J('act_wait',{N:30})))],
+ ['repeat while, no limit',REP({MODE:'while',L1:'',L2:''},H('Spinner'),St('visible'),J('act_wait',{N:2}))],
+ ['"times" in a condition (refused)',REP({MODE:'until',L1:'3 minutes',L2:'5 times'},H('Dialog'),St('visible'),J('act_wait',{N:2}))],
+ ['repeat takes only a number (refused)',REP({MODE:'times',N:'some'},null,null,act('click',NM('Next','Button')))],
+ ['"it" under repeat N times (refused)',REP({MODE:'times',N:'2'},null,null,act('click',H('it')))]]);
+const CTX=(w,q,doS,as)=>J('ctx_in',{W:w,AS:as||''},{Q:{block:q},DO:{block:doS}});
+sec('Contexts','in, near, before, after, between set the scope for what follows; contexts chain; any can be named.',[
+ ...['in','near','before','after'].map(w=>[`${w}`,CTX(w,NM('Orders','Table'),act('click',NM('Edit','Button')))]),
+ ['between (exactly two)',CTX('between',row(NM('Start','Heading'),NM('End','Heading')),chk('ensure',H('Paragraph'),St('visible')))],
+ ['between with three (refused)',CTX('between',row(NM('A','Heading'),NM('B','Heading'),NM('C','Heading')),chk('ensure',H('Paragraph'),St('visible')))],
+ ['Contexts chained',CTX('in',NM('Orders','Table'),CTX('in',Pos(H('Row'),2),act('click',H('Cell'))))],
+ ['A named context',CTX('in',NM('Orders','Table'),IF(H('Cell'),St('empty'),act('click',row(NM('Refresh','Button'),Cp('near',Va('t','ref'))))),'t')]]);
+sec('Actions','One block per slot layout. Empty slots use the verb\'s default where it has one.',[
+ ...['click','double click','right click','hover over','check','uncheck','clear','focus'].map(v=>[v,act(v,['check','uncheck'].includes(v)?H('Checkbox'):['clear','focus'].includes(v)?H('Textbox'):NM('Save','Button'))]),
+ ['click … 3 times',act('click',NM('Next','Button'),{times:'3'})],['click 3 Buttons: the first three found',act('click',row(Cn(3),H('Button',true)))],['try click',act('click',NM('Close','Button'),{tr:true})],
+ ['enter … in',J('act_into',{V:'enter',T:'Ava'},{Q:{block:NM('Name','Textbox')}})],['enter with no slot: the Active Element',J('act_into',{V:'enter',T:'invoice 42'})],['append',J('act_into',{V:'append',T:' Jr.'},{Q:{block:NM('Name','Textbox')}})],
+ ['select … from',J('act_from',{T:'Paid'},{Q:{block:NM('Status','Dropdown')}})],['drag … to',J('act_drag',null,{Q:{block:NM('Report','Card')},Q2:{block:NM('Archive','Panel')}})],
+ ['drag to all Panels',J('act_drag',null,{Q:{block:NM('Report','Card')},Q2:{block:Q('all',H('Panel',true))}})],
+ ['save … as',J('act_save',{K:'order'},{Q:{block:Pos(H('Row'),2)}})],['save … as mask',J('act_save',{K:'pw',AS2:'mask'},{Q:{block:row(NM('Password','Textbox'),Vt('value'))}})],['get',stack(J('act_save',{SV:'get',END:','},{Q:{block:row(NM('Total','Cell'),Vt('content'))}}),J('act_into',{T:'{{it}}'},{Q:{block:NM('Amount','Textbox')}}))],
+ ['press',J('act_key',{K:'Enter'})],['wait N seconds',J('act_wait',{N:5})],...['refresh','close','pause','go back','fail test','fail flow'].map(v=>[v,J('act_plain',{V:v})]),
+ ['no with an action: no action',act('click',Q('no',H('Link')))],['A verb with nothing to act on (refused)',act('click',null)]]);
+const WR=(w,doS,as)=>J('st_wrap',{W:w,AS:as||''},{DO:{block:doS}});const AO=(w,doS)=>J('ctx_always',{W:w},{DO:{block:doS}});
+sec('Wrappers and cleanup','verify: and try: wrap nested steps; always on and its variants run after a failure, where they sit.',[
+ ['verify: soft checks',WR('verify',stack(chk('verify',H('Heading'),St('visible')),chk('verify',H('Table'),St('visible'))))],
+ ['try: errors suppressed',WR('try',act('click',NM('Close','Button')))],['try as a name',stack(WR('try',act('click',NM('Close','Button')),'closed'),IF(Va('closed','ref'),St('empty'),J('act_key',{K:'Escape'})))],
+ ...['always on','on pass','on fail','on hard fail','on soft fail'].map(w=>[w,stack(act('click',NM('Submit','Button')),AO(w,J('act_plain',{V:'close'})))]),
+ ['fail test, then cleanup',stack(act('click',NM('Submit','Button')),J('act_plain',{V:'fail test'}),act('click',NM('Never','Button')),AO('on fail',J('act_save',{K:'failedAt'},{Q:{block:Va('now','ref')}})),AO('always on',J('act_plain',{V:'close'})))],
+ ['An if inside cleanup',AO('always on',IF(H('Dialog'),St('visible'),act('click',NM('Cancel','Button'))))]]);
+const E=(j,end)=>({...j,fields:{...(j.fields||{}),END:end}});
+sec('Lines, joiners and colons','Every step ends in · , ; -> or :. A comma joins lines into one sentence; a colon nests steps under any step and hands down its subject and a true/false state.',[
+ ['Each ending',stack(E(act('click',NM('A','Button')),','),E(act('click',NM('B','Button')),';'),E(act('click',NM('C','Button')),'->'),act('click',NM('D','Button')))],
+ ['A comma at the end of a line joins the next line',stack(E(act('click',NM('Report','Card')),','),J('act_save',{K:'card'},{Q:{block:H('it')}}))],
+ ['A period ends the sentence: "it" refused',stack(act('click',NM('Report','Card')),J('act_save',{K:'card'},{Q:{block:H('it')}}))],
+ ['A colon on an action',withDo(act('click',NM('Menu','Button')),act('click',row(NM('Settings','Link'),Cp('below',H('it')))))],
+ ['A colon on a check',withDo(chk('wait for',H('Popup')),act('click',row(NM('OK','Button'),Cp('in',H('it')))))],
+ ['A colon on wait N seconds',withDo(J('act_wait',{N:2}),chk('ensure',H('Toast'),St('hidden')))],
+ ['Colons several levels deep',withDo(act('click',NM('Menu','Button')),withDo(act('click',NM('More','Link')),act('click',NM('Delete','Link'))))]]);
+sec('Phrases on one line','Any phrase can follow any other on the same line: pick it from the ending dropdown (+ …). Checks, conditions, loops, contexts, wrappers and actions alike; the line ends in a period, or in a colon that nests under its last phrase.',[
+ ['action, then a check',line(act('click',NM('Save','Button'),{end:','}),chk('verify',NM('Saved','Toast'),St('visible')))],
+ ['check, then act on what passed',line(chk('ensure',Q('some',H('Row')),St('selected'),','),act('click',H('them')))],
+ ['wait for, then act on it',line(chk('wait for',H('Popup'),null,','),act('click',row(NM('OK','Button'),Cp('in',H('it')))))],
+ ['three phrases',line(act('click',NM('Name','Textbox'),{end:','}),J('act_into',{T:'Ava',END:','}),J('act_key',{K:'Tab'}))],
+ ['semicolon and arrow',line(act('click',NM('A','Button'),{end:';'}),act('hover over',NM('Menu','Link'),{end:'->'}),act('click',NM('Item','Link')))],
+ ['a context, then an action',line(J('ctx_in',{W:'in'},{Q:{block:NM('Orders','Table')}}),act('click',Pos(H('Row'),2)))],
+ ['contexts chained on one line',line(J('ctx_in',{W:'in'},{Q:{block:NM('Orders','Table')}}),J('ctx_in',{W:'in'},{Q:{block:Pos(H('Row'),2)}}),act('click',H('Cell')))],
+ ['inline if: then, then the body',line(J('ctx_if',null,{Q:{block:NM('Cookie','Dialog')},C:{block:St('visible')}}),act('click',NM('Accept','Button')))],
+ ['a context, then an inline if',line(J('ctx_in',{W:'in'},{Q:{block:NM('Orders','Table')}}),J('ctx_if',null,{Q:{block:H('Cell')},C:{block:St('empty')}}),act('click',NM('Refresh','Button')))],
+ ['inline if verified, then two phrases',line(J('ctx_if',{VERB:'if verified'},{Q:{block:NM('Total','Cell')},C:{block:Cp('equals',Va('42'))}}),act('click',NM('Pay','Button'),{end:','}),chk('wait for',NM('Receipt','Dialog')))],
+ ['inline if able to',line(J('ctx_ifable',null,{TRY:{block:act('click',NM('Load more','Button'))}}),act('click',NM('Next','Link')))],
+ ['for every on one line',line(J('ctx_for',{QF:'every'},{Q:{block:H('Row')}}),act('check',row(H('Checkbox'),Cp('in',H('it')))))],
+ ['repeat N times on one line',line(J('ctx_repeat',{MODE:'times',N:'3'}),act('click',NM('Next','Button')))],
+ ['inline try and inline verify',line(J('st_wrap',{W:'try'}),act('click',NM('Close','Button'),{end:','}),J('st_wrap',{W:'verify'}),chk('verify',H('Banner'),St('hidden')))],
+ ['a line ending in a colon',line(act('click',NM('Menu','Button'),{end:','}),withDo(chk('wait for',H('Popup')),act('click',row(NM('OK','Button'),Cp('in',H('it')))),chk('ensure',H('it'),St('hidden'))))],
+ ['a phrase line inside a loop',FOR('every',H('Row'),line(chk('ensure',H('it'),St('visible'),','),act('click',row(H('Link'),Cp('in',H('it'))))))],
+ ['an if line with else',{...line(J('ctx_if',null,{Q:{block:NM('Cookie','Dialog')},C:{block:St('visible')}}),act('click',NM('Accept','Button'))),inputs:{...line(J('ctx_if',null,{Q:{block:NM('Cookie','Dialog')},C:{block:St('visible')}}),act('click',NM('Accept','Button'))).inputs,ELSE:{block:J('act_key',{K:'Escape'})}}}]]);
+sec('Multi-line flows','Steps on several lines with contexts, loops, conditions, wrappers and cleanup nested together.',[
+ ['Log in, then check',stack(J('act_into',{T:'ava@example.com'},{Q:{block:NM('Email','Textbox')}}),J('act_into',{T:'{{password}}'},{Q:{block:NM('Password','Textbox')}}),E(act('click',NM('Sign in','Button')),','),chk('wait for',NM('Welcome','Heading')),chk('verify',NM('Account','Link'),St('visible')))],
+ ['Context › loop › if › else',CTX('in',NM('Orders','Table'),FOR('every',H('Row'),IF(row(H('Cell'),Cp('in',H('it'))),Cp('containing',Va('Late')),act('check',row(H('Checkbox'),Cp('in',Va('row','ref')))),act('uncheck',row(H('Checkbox'),Cp('in',Va('row','ref'))))),'row'),'t')],
+ ['repeat until › try › if able to',REP({MODE:'until',L1:'2 minutes',L2:''},NM('Report','Link'),St('visible'),stack(WR('try',act('click',NM('Refresh','Button'))),J('ctx_ifable',null,{TRY:{block:act('click',NM('Load more','Button'))},ELSE:{block:J('act_wait',{N:5})}})))],
+ ['Form with cleanup',stack(J('act_from',{T:'Paid'},{Q:{block:NM('Status','Dropdown')}}),act('click',NM('Save','Button')),IF(NM('Error','Toast'),St('visible'),stack(J('act_save',{K:'msg'},{Q:{block:row(NM('Error','Toast'),Vt('content'))}}),J('act_plain',{V:'fail test'}))),AO('always on',act('click',NM('Close','Button'))))],
+ ['Every Card to its Panel',FOR('every',H('Card'),J('act_drag',null,{Q:{block:H('it')},Q2:{block:NM('Done','Panel')}}))],
+ ['Collapsed: one line',{...IF(NM('Cookie','Dialog'),St('visible'),act('click',NM('Accept','Button')),J('act_key',{K:'Escape'})),collapsed:true}]]);
+sec('Refusals and hints','What the blocks refuse or flag, with the message shown.',[
+ ['One name per thing',act('click',row(Va('Save'),Va('Cancel'),H('Button')))],['A verb with nothing to act on',J('act_drag',null)],['"it" with nothing to point at',REP({MODE:'times',N:'2'},null,null,act('click',H('it')))],
+ ['between with three',CTX('between',row(NM('A','Heading'),NM('B','Heading'),NM('C','Heading')),chk('ensure',H('Paragraph'),St('visible')))],['"times" in a condition',REP({MODE:'until',L1:'5 times',L2:''},H('Dialog'),St('visible'),J('act_wait',{N:2}))],
+ ['not over an and-list',chk('verify',H('Row'),Cp('containing',row(Va('A'),Va('B')),true))],['if able to with no step',J('ctx_ifable',null,{DO:{block:act('click',NM('OK','Button'))}})]]);
+/* ---------- the gallery: every block and every dropdown choice ---------- */
+const Gs=[];const gsec=(h,intro,items)=>Gs.push([h,intro,items]);
+const HB={};const hb=type=>{if(!HB[type]){const w=new Blockly.Workspace();HB[type]=w.newBlock(type)}return HB[type]};
+const opts=(type,field)=>{const f=hb(type).getField(field);const o=f&&f.getOptions?f.getOptions(false):[];return o.map(x=>x[1])};
+const tip=type=>{const b=hb(type);const t=typeof b.tooltip==='function'?b.tooltip():b.tooltip;return t||''};
+gsec('Things',tip('pb_head'),[...TYPES.map(t=>[t[0],H(t[0]),t[0]===t[1]?'':`Plural: ${t[1]}`]),['it',H('it'),'Points back to the subject of the nearest clause to its left.'],['them',H('them'),'Points back to a set.']]);
+gsec('Values',tip('pb_val'),opts('pb_val','VT').map(v=>[`value: ${v}`,Va(v==='number'?'5':v==='ref'?'order':v==='regex'?'^A':v==='color'?'#ff0000':'Save',v)]));
+gsec('Counts',tip('pb_count'),opts('pb_count','CW').map(w=>[`count: ${w==='exactly'?'exactly (unwritten)':w}`,row(Cn(3,w),H('Cell',true))]));
+gsec('States',tip('pb_state'),STATES.map(st=>[st,St(st),`In front: ${st} Button · after: that is ${st} · claim: is ${st} · not: is not ${st}`]));
+gsec('Coupling words',tip('pb_cpl'),Object.keys(CPL).map(w=>[w,Cp(w,objFor(w)),`Filter: ${CPL[w][0]} · claim: ${CPL[w][1]} / ${CPL[w][2]} · not: ${CPL[w][3]}${POSW.has(w)?' · takes immediately':''}`]));
+gsec('Value types',tip('pb_vt'),opts('pb_vt','T').map(t=>[t,row(H('Cell'),Vt(t))]));
+gsec('Positions and picks',tip('pb_pos'),[['position: one',Pos(H('Row'),2)],['position: from last',Pos(H('Row'),2,{end:'last'})],['position: range',Pos(H('Row',true),1,{to:3})],['position: every Nth',Pos(H('Row'),2,{every:true})],['#N pick',row(H('Row'),Pk(2)),tip('pb_pick')]]);
+gsec('Quantifiers and groups',tip('pb_q'),[...opts('pb_q','Q').map(q=>[q,Q(q,H('Row'))]),['group',Grp(row(Va('C'),J('pb_val',{V:'D',VT:'text',J:'or'}))),tip('pb_group')]]);
+gsec('of',tip('pb_of'),opts('pb_of','T').map(t=>[`${t} of`,t==='matches'?J('pb_of',{T:t,PAT:'\\d+'},{E:{block:row(H('Price'),Vt('content'))}}):Of(t,H('Row',true))]));
+gsec('Checks',tip('st_check'),[...opts('st_check','VERB').map(v=>[v,chk(v,H('Dialog'),v==='wait for'?null:St('visible'))]),...opts('st_wrap','W').map(w=>[`${w}:`,WR(w,act('click',NM('OK','Button'))),tip('st_wrap')])]);
+gsec('Conditions',tip('ctx_if'),[...opts('ctx_if','VERB').map(v=>[v,IF(H('Dialog'),St('visible'),act('click',NM('OK','Button')),null,{VERB:v})]),['if able to',J('ctx_ifable',null,{TRY:{block:act('click',NM('OK','Button'))},DO:{block:chk('ensure',H('Dialog'),St('hidden'))}}),tip('ctx_ifable')]]);
+gsec('Cleanup',tip('ctx_always'),opts('ctx_always','W').map(w=>[w,AO(w,J('act_plain',{V:'close'}))]));
+gsec('Loops and contexts',tip('ctx_for'),[...opts('ctx_for','QF').map(q=>[`for ${q}`,FOR(q,H('Row'),act('click',H('it')))]),...opts('ctx_repeat','MODE').map(m=>[`repeat ${m}`,REP(m==='times'?{MODE:m,N:'3'}:{MODE:m},m==='times'?null:H('Spinner'),m==='times'?null:St('hidden'),J('act_wait',{N:1})),tip('ctx_repeat')]),...opts('ctx_in','W').map(w=>[w,CTX(w,w==='between'?row(NM('A','Heading'),NM('B','Heading')):NM('Orders','Table'),act('click',H('Cell'))),tip('ctx_in')])]);
+gsec('Actions',tip('act_one'),[...opts('act_one','V').map(v=>[v,act(v,NM('Save','Button'))]),...opts('act_into','V').map(v=>[v,J('act_into',{V:v,T:'Ava'},{Q:{block:NM('Name','Textbox')}}),tip('act_into')]),['select',J('act_from',{T:'Paid'},{Q:{block:NM('Status','Dropdown')}}),tip('act_from')],['drag',J('act_drag',null,{Q:{block:NM('Report','Card')},Q2:{block:NM('Archive','Panel')}}),tip('act_drag')],...opts('act_save','SV').map(v=>[v,J('act_save',{SV:v,K:'total'},{Q:{block:row(NM('Total','Cell'),Vt('content'))}}),tip('act_save')]),['press',J('act_key',{K:'Enter'}),tip('act_key')],['wait',J('act_wait',{N:5}),tip('act_wait')],...opts('act_plain','V').map(v=>[v,J('act_plain',{V:v}),tip('act_plain')])]);
+gsec('Step endings','Every step except the control blocks ends in one of these.',[['· (a period)',E(act('click',NM('A','Button')),'.')],[', (joins the next line)',stack(E(act('click',NM('A','Button')),','),act('click',H('it')))],['; (joins, with its own settings)',stack(E(act('click',NM('A','Button')),';'),act('click',NM('B','Button')))],['-> (one gesture)',stack(E(act('click',NM('A','Button')),'->'),act('click',NM('B','Button')))],[': (nests steps)',withDo(act('click',NM('Menu','Button')),act('click',NM('Settings','Link')))]]);
+book(Pf,'ptoc','pitems',false);book(Gs,'gtoc','gitems',true);
 for(const t of document.querySelectorAll('[role=tab]'))t.addEventListener('click',()=>{for(const u of document.querySelectorAll('[role=tab]'))u.setAttribute('aria-selected',u===t);for(const v of document.querySelectorAll('.view'))v.classList.toggle('on',v.id===t.dataset.v);if(t.dataset.v==='bench')Blockly.svgResize(ws)});
 new ResizeObserver(()=>Blockly.svgResize(ws)).observe(document.getElementById('ws'));
 const menuBtn=document.getElementById('menuBtn');const setMenu=on=>{document.body.classList.toggle('menu',on);menuBtn.setAttribute('aria-expanded',on);menuBtn.textContent=on?'Close':'Menu'};
@@ -613,7 +865,7 @@ for(const t of document.querySelectorAll('[role=tab]'))t.addEventListener('click
 document.addEventListener('keydown',e=>{if(e.key==='Escape')setMenu(false)});
 if(innerHeight<520)document.getElementById('readbox').open=false;document.getElementById('readbox').addEventListener('toggle',()=>Blockly.svgResize(ws));
 document.getElementById('lockLand').addEventListener('click',async()=>{try{await document.documentElement.requestFullscreen?.();await screen.orientation.lock('landscape')}catch(e){document.querySelector('#rotate p').textContent='This browser will not lock the screen here: turn your device sideways.'}});
-window.pbSandbox={ws,load,EX,look,legal,options,insertAfter,insertBefore,insertInto,words,seq,oneLine,wrapInGroup,saveLayout,restoreLayout};
+window.pbSandbox={get ws(){return ws},Pf,Gs,openInBench,load,EX,look,legal,options,insertAfter,insertBefore,insertInto,words,seq,oneLine,wrapInGroup,saveLayout,restoreLayout};
 load(Object.keys(EX)[0]);
 
 /* ================= live link with Claude (only when published as an artifact) ================= */
