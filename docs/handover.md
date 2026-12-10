@@ -122,3 +122,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-10 15:31 (review-1209): held (not locked) tags: many per element, a tag library per profile (inherited, overridable), tags group but never filter, a removed tag in use stays as an error with its origin; variants keep one base. Next with Dan: tags on a whole profile.
 - 2026-12-10 15:40 (review-1209): held (not locked) variants as a real contract: a variant allows at least what its base allows; only profiles narrow.
 - 2026-12-10 15:44 (review-1209): held no tags on profiles (tags on vocabulary only) and restated the variant contract.
+- 2026-12-10 15:45 (review-1209): held that every word in the lexicon is defined, overridden and can build on another the same way; flagged the clash with the 09:46 meaning of "variants".
