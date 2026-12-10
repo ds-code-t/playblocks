@@ -615,7 +615,8 @@ Talked through 22:35 to 22:43, locked at 22:43 ("lock that idea in, and the empt
     - The same coupling block reads in filter form in the subject (`containing "Dan"`) and in claim form in the claim slot (`contains "Dan"`).
     - Each slot takes a dragged block, a dropdown choice (such as `is disabled`) or typed text.
     - No third slot. More claims chain inside the claim slot with the plus: `contains "Dan", and is enabled`.
-    - Still open: where a condition with its own subject (`, and the Text is not displayed`, from the consumer review) goes once the third slot is gone; and which pieces the plus offers after a coupling word (Claude's view, 14:03: only another state or coupling word; a type or value belongs inside the coupling's object, such as `contains the "Dan" Button`).
+    - Held with it (Dan, 2026-12-10 13:08 PT, "update the sandbox with the changes"): after a coupling word the plus offers only another state or coupling word (and, in the subject, a position word as a filter); a type or value belongs inside the coupling's object, such as `contains the "Dan" Button`. A condition with its own subject (`, and the Text is not displayed`) is added from the same plus at the end of the claim, as ", and … (its own subject)" or ", or …".
+    - Built in the sandbox 2026-12-10 (not in PlayBlocks). Judgment calls: two claims read `contains "Dan", and is checked` (three: `A, B, and C`); the joining word is always "and" for now; a clause slot appears only once it holds a clause.
 - **A state after a pick** reads `that is checked` inside the set: display text the blocks write, the state's filter form (`click Checkbox #2 that is checked`); `ensure Checkbox #2 is checked` claims.
 - **`empty` and `blank`** are states for values: nothing at all, and nothing but white space (`{{name}} is blank`).
 

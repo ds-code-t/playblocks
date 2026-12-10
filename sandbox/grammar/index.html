@@ -113,7 +113,7 @@ body.menu #drawer{display:block}
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Inter+Tight:wght@600&display=swap">
 </head>
 <body>
-<div id="topbar"><button id="menuBtn" aria-expanded="false" aria-controls="drawer">Menu</button><span id="topread" class="note"></span></div>
+<div id="topbar"><button id="menuBtn" aria-expanded="false" aria-controls="drawer">Menu</button><button id="reloadBtn" title="Load the page again, keeping the blocks on the bench">Reload</button><button id="resetBtn" title="Clear the bench">Reset</button><span id="topread" class="note"></span></div>
 <div id="drawer">
 <header>
   <div><h1>Grammar sandbox</h1><p class="note">v10: the step grammar locked through batch 31 (2026-12-09 16:45). Portfolio and Gallery tabs show every block and many combinations. Blocks join only in legal ways; the + on any piece offers every legal join; any step can nest steps under its colon. <span class="prov">Amber = a judgment call made while building v10, to review.</span></p></div>
@@ -226,7 +226,7 @@ const RIGHT={
  value:['thing','vtype','state','cpl',...UNIT_START],
  count:['state','thing'],
  state:['thing','state','cpl','vtype',...UNIT_START],
- cpl:['cpl','state','vtype',...UNIT_START],
+ cpl:['cpl','state','pos'],/* held 2026-12-10 14:03 (Claude's view, Dan asked): a type or value after a coupling word has nothing to attach to; it belongs inside the coupling's object */
  pick:['state','cpl','vtype'],
  vtype:['cpl','state'],
  pos:['state','cpl','vtype',...UNIT_START],q:['state','cpl','vtype',...UNIT_START],of:['state','cpl',...UNIT_START],grp:['state','cpl','vtype',...UNIT_START]};
@@ -238,7 +238,10 @@ const rootOf=b=>{let x=b;while(x&&x.getSurroundParent&&x.outputConnection&&x.get
 const inActionCtx=b=>{const r=rootOf(b);return !!(r&&(ACTIONS.has(r.type)||r.type==='ctx_for'))};
 function slotKind(p,name){if(name==='C')return 'claim';if(p.type==='pb_cpl'&&name==='E')return 'object';if(p.type==='pb_of'&&name==='E')return 'of';if(p.type==='pb_group'&&name==='E')return 'group';if(name==='E')return 'wrap';return 'query'}
 /* the one place that says whether c may go into parent p's input `name` (connections, plus menus and checks all use it) */
+/* the claim chain a piece sits in, and the block that owns that claim slot */
+const claimHost=b=>{let x=b;for(let i=0;i<40;i++){const t=x.outputConnection&&x.outputConnection.targetConnection;if(!t)return null;const pi=t.getParentInput(),p=t.getSourceBlock();if(pi.name==='C')return p;if(pi.name!=='R')return null;x=p}return null};
 function legal(p,name,c){const k=kind(c);if(!k)return false;
+ if(name==='R'&&kind(p)==='cpl'&&claimHost(p)&&!['cpl','state'].includes(k))return false;
  if(name==='R'){if(!RIGHT[kind(p)])return false;if(k==='pick'&&!['thing'].includes(kind(p)))return false;return RIGHT[kind(p)].includes(k)}
  const sk=slotKind(p,name);
  /* batch 31: some, all, no are the only quantifiers inside any phrase (filters, checks, actions); every/any only open a for context */
@@ -437,12 +440,12 @@ function units(list){const out=[];let cur=null;
   cur=null;out.push({blocks:[b],filter:true})}
  return out}
 function tidy(){if(busy||dragging)return;busy=true;Blockly.Events.disable();try{
- for(const st of ws.getAllBlocks(false))if(CLAIMED.has(st.type)&&!st.isInFlyout)split(st);
+ /* held 2026-12-10 14:03: a check has two slots, subject and claim, and nothing pops out by itself; split() is kept but no longer called */
  for(const b of ws.getAllBlocks(false)){ROLE.delete(b)}
  const done=new Set();
  for(const st of ws.getAllBlocks(false)){
   for(const n of ['Q','Q2']){const q=st.getInputTargetBlock&&!st.type.startsWith('pb_')&&st.getInputTargetBlock(n);if(q){const s=seq(q);assign(s);s.forEach(b=>done.add(b))}}
-  if(CLAIMED.has(st.type)){const c=st.getInputTargetBlock('C');if(c){const cs=seq(c);cs.forEach(b=>done.add(b));assign(cs);const pl=subjectPlural(seq(st.getInputTargetBlock('Q')));ROLE.set(cs[0],'claim');PL.set(cs[0],pl)}}}
+  if(CLAIMED.has(st.type)){const c=st.getInputTargetBlock('C');if(c){const cs=seq(c);cs.forEach(b=>done.add(b));assign(cs);const pl=subjectPlural(seq(st.getInputTargetBlock('Q')));for(const gr of claimGroups(cs)){ROLE.set(gr[0],'claim');PL.set(gr[0],pl)}}}}
  for(const b of ws.getTopBlocks(false))if(b.type.startsWith('pb_')&&!done.has(b))assign(seq(b));
  /* R3 (batch 30): a verb dropped under a verb joins it into one sentence (the step above ends in a comma) and its empty object becomes "it" */
  for(const b of ws.getAllBlocks(false)){if(!['act_one','act_from','act_drag','act_save'].includes(b.type)||b.isInFlyout||b.getInputTargetBlock('Q'))continue;
@@ -462,6 +465,7 @@ function tidy(){if(busy||dragging)return;busy=true;Blockly.Events.disable();try{
    if(np&&b.getFieldValue('END')===':'&&b.getField('END').getOptions(false).some(o=>o[1]===','))b.setFieldValue(',','END');
    b.getInput('DO').setVisible(b.getFieldValue('END')===':'&&!np&&!lineHead(b).pbFold);try{b.getField('END').forceRerender()}catch(e){}}
   if(b.isPhrase&&b.getInput('ELSE'))b.getInput('ELSE').setVisible(!!b.getInputTargetBlock('ELSE'));
+  if(b.getInput('C2')&&!b.isInFlyout)b.getInput('C2').setVisible(!!b.getInputTargetBlock('C2'));
   if(b.type==='act_one')b.getField('TL').setVisible(String(b.getFieldValue('TIMES')).trim()!=='');
   if(b.type==='act_save')b.getInput('KI').setVisible(b.getFieldValue('SV')==='save');
   if(b.type==='pb_cpl')b.getField('IM').setVisible(POSW.has(b.getFieldValue('OP')))}
@@ -509,7 +513,9 @@ function options(b,side){const out=[];const add=(k,fn)=>{for(const [label,json] 
  if(side==='clause'){out.push({k:'Clauses',label:', and …',run:()=>addClause(b,'and')});out.push({k:'Clauses',label:', or …',run:()=>addClause(b,'or')});return out}
  if(side==='phrase'){const G=[['Checks',0,4],['Conditions',4,9],['Loops',9,13],['Contexts',13,18],['Wrappers',18,20],['Actions',20,PHRASES.length]];for(const [g,i,j] of G)for(const [l,js] of PHRASES.slice(i,j))out.push({k:g,label:l,run:()=>insertPhrase(b,js)});return out}
  const probe=json=>{const n=mk(json);return n};
- if(side==='right'){for(const k of Object.keys(OFFER)){if(!(RIGHT[kind(b)]||[]).includes(k)||k==='each')continue;add(k,json=>insertAfter(b,json))}}
+ if(side==='right'){const host=claimHost(b);for(const k of Object.keys(OFFER)){if(!(RIGHT[kind(b)]||[]).includes(k)||k==='each')continue;if(host&&kind(b)==='cpl'&&!['cpl','state'].includes(k))continue;add(k,json=>insertAfter(b,json))}
+  /* the third slot is gone: a condition with its own subject is added from the plus at the end of the claim */
+  if(host&&host.getInput('C2')&&!(b.getInput('R')&&b.getInputTargetBlock('R'))){out.push({k:'Clauses',label:', and … (its own subject)',run:()=>addClause(host,'and')});out.push({k:'Clauses',label:', or … (its own subject)',run:()=>addClause(host,'or')})}}
  else if(side==='left'){const parentConn=b.outputConnection.targetConnection;for(const k of Object.keys(OFFER)){if(!(RIGHT[k]||[]).includes(kind(b)))continue;
    if(parentConn){const pin=parentConn.getParentInput();const pb=parentConn.getSourceBlock();const test=probe(OFFER[k]()[0][1]);const ok=legal(pb,pin.name,test);busy=true;test.dispose();busy=false;if(!ok)continue}
    add(k,json=>insertBefore(b,json))}}
@@ -593,6 +599,9 @@ function piecesText(blocks,opts){const out=[];for(let i=0;i<blocks.length;i++){c
   case 'grp':{const gl=seq(b.getInputTargetBlock('E'));const inner=words(gl,{noArticle:true});const alone=units(gl).length<2||!b.getInputTargetBlock('R')&&!(b.outputConnection.targetConnection&&b.outputConnection.targetConnection.getParentInput().name==='R');out.push(alone?inner:'('+inner+')');break}
   case 'of':{const t=b.getFieldValue('T');const inner=words(seq(b.getInputTargetBlock('E')),{});out.push(t==='matches'?`the matches of /${b.getFieldValue('PAT')}/ in ${inner}`:`the ${t} of ${inner}`);break}}}
  return out.join(' ')}
+/* held 2026-12-10 14:03: more claims chain inside the claim slot; each state or coupling word starts a new claim, read "contains "Dan", and is enabled" */
+function claimGroups(list){const g=[];for(const b of list){const k=kind(b);if(!g.length||((k==='state'||k==='cpl')&&g[g.length-1].length))g.push([b]);else g[g.length-1].push(b)}return g}
+function claimWords(list){const ws_=claimGroups(list).map(gr=>words(gr,{noArticle:true}));if(ws_.length<2)return ws_[0]||'';return ws_.slice(0,-1).join(', ')+', and '+ws_[ws_.length-1]}
 function words(list,opts){opts=opts||{};const us=units(list);const out=[];let items=[],first=true,prevFilter=false;
  const flushItems=()=>{if(!items.length)return;if(items.length===1){const it=items[0];const needArt=first&&!opts.noArticle&&['thing','value','count','state'].includes(kind(it.blocks[0]))&&!(kind(it.blocks[0])==='thing'&&['it','them'].includes(headName(it.blocks[0])))&&!(kind(it.blocks[0])==='value'&&!it.blocks.some(x=>kind(x)==='thing'))&&kind(it.blocks[0])!=='count';
    out.push((needArt?(opts.article||'the')+' ':'')+piecesText(it.blocks,{noArticle:!first||opts.noArticle}))}
@@ -622,10 +631,10 @@ function topQ(q){const s=seq(q);return s[0]&&s[0].type==='pb_q'?s[0].getFieldVal
 const CTRL=new Set(['ctx_if','ctx_ifable','ctx_else','st_wrap','ctx_for','ctx_repeat','ctx_in']);
 const ENDTXT={'.':'',',':',',';':';','->':' ->',':':':'};
 const nameTxt=b=>{const f=b.getField&&b.getField('AS');const v=f?String(f.getValue()).trim():'';return v?` as "${v}"`:''};
-function clauseText(b,how){let t='';const cs=[];for(let c=b.getInputTargetBlock&&b.getInputTargetBlock('C2');c;c=c.getInputTargetBlock('C2'))cs.push(c);cs.forEach((c,i)=>{const q=c.getInputTargetBlock('Q'),cc=c.getInputTargetBlock('C');if(q)howQuery(seq(q),how);t+=`, ${i===cs.length-1?c.getFieldValue('J')+' ':''}${q?words(seq(q)):'…'}${cc?' '+words(seq(cc),{noArticle:true}):''}`});if(t)how.add('Several conditions: full clauses after commas; "and" before the last means all, "or" any.');return t}
+function clauseText(b,how){let t='';const cs=[];for(let c=b.getInputTargetBlock&&b.getInputTargetBlock('C2');c;c=c.getInputTargetBlock('C2'))cs.push(c);cs.forEach((c,i)=>{const q=c.getInputTargetBlock('Q'),cc=c.getInputTargetBlock('C');if(q)howQuery(seq(q),how);t+=`, ${i===cs.length-1?c.getFieldValue('J')+' ':''}${q?words(seq(q)):'…'}${cc?' '+claimWords(seq(cc)):''}`});if(t)how.add('Several conditions: full clauses after commas; "and" before the last means all, "or" any.');return t}
 function stmtText(b,depth,ctx,out){const pad='    '.repeat(depth);const how=new Set();let s='',cls='';
  const Qb=b.getInputTargetBlock&&b.getInputTargetBlock('Q'),Cb=b.getInputTargetBlock&&b.getInputTargetBlock('C');const qs=Qb?seq(Qb):[];if(Qb)howQuery(qs,how);if(Cb)howQuery(seq(Cb),how);
- let qw=Qb?words(qs):'…';const cw=Cb?words(seq(Cb),{noArticle:true}):'';
+ let qw=Qb?words(qs):'…';const cw=Cb?claimWords(seq(Cb)):'';
  const missing=v=>notes.push({c:'err',t:`"${v}" has nothing to act on and its verb gives no default: the slot stays open, and the step cannot run until something goes in.`});
  const hasIt=qs.some(x=>kind(x)==='thing'&&['it','them'].includes(headName(x)));
  if(hasIt&&ctx&&ctx.noSubject)notes.push({c:'err',t:'"it" has nothing to point at: its parent has no subject (repeat N times). An error when saved.'});
@@ -637,7 +646,7 @@ function stmtText(b,depth,ctx,out){const pad='    '.repeat(depth);const how=new 
  const plDefault=()=>{const f=qs[0];if(f&&f.type==='pb_head'&&isPl(f)&&!tq){qw=qw.replace(/^the /,'all the ');how.add('A plural in a check means all of them: the blocks print "all" (switch it to some or no).')}};
  switch(b.type){
   case 'st_check':{const v=b.getFieldValue('VERB');plDefault();s=`${v} ${qw}${cw?' '+cw:''}${clauseText(b,how)}`;how.add(v==='ensure'?'ensure stops the test when it fails.':v==='verify'?'verify records the failure and carries on.':v==='wait until'?'wait until checks again and again; with no limit, the default timeout fails.':'wait for X waits until X is there (Loading: until it is gone).');
-   how.add(Cb?'The claim (yellow) is the subject\'s own last state or coupling word.':'Nothing to claim: true when something is found, false when nothing is.');
+   how.add(Cb?'The claim (yellow) is what is checked; the same coupling word reads "containing" in the subject and "contains" here.':'Nothing to claim: true when something is found, false when nothing is.');
    if(b.getFieldValue('END')===','||b.getFieldValue('END')===';')how.add('A check never makes what follows conditional: the next phrase simply runs next.');break}
   case 'ctx_if':{const v=b.getFieldValue('VERB');plDefault();s=`${v} ${qw}${cw?' '+cw:''}${clauseText(b,how)}${nameTxt(b)} then:`;how.add(v==='if verified'?'if verified: like if, and a failure is also recorded.':'if: the same claim slot as a check; the blocks print "then" after the condition.');how.add('The colon hands down the subject and the state: the nested steps run when it is true, else: when false.');break}
   case 'ctx_ifable':{const t=b.getInputTargetBlock('TRY');s=`if able to ${t?oneLine(t):'…'}${nameTxt(b)} then:`;how.add('if able to: only asks whether the step ran without an error; an error is caught as an error object, always false.');if(!t)notes.push({c:'err',t:'"if able to" needs a step to attempt.'});break}
@@ -685,7 +694,7 @@ Blockly.BlockSvg.prototype.toString=function(m,e){if(STMT_TYPES.has(this.type)&&
  if(this.type.startsWith('pb_')&&this.isCollapsed&&this.isCollapsed()){try{const t=piecesText([this]);const str=Array.isArray(t)?t.join(' '):String(t);if(str&&str.trim())return str.trim().length>m&&m?str.trim().slice(0,m-1)+'…':str.trim()}catch(x){}}return origTS.call(this,m,e)};
 function readCards(){notes=[];const cards=[];
  for(const top of ws.getTopBlocks(true)){
-  if(top.type.startsWith('pb_')){const how=new Set();howQuery(seq(top),how);cards.push({s:'a query: '+words(seq(top)),how:[...how,'On its own a query is just a set. In a check, its subject\'s last state or coupling word moves out as the claim.'],cls:''});continue}
+  if(top.type.startsWith('pb_')){const how=new Set();howQuery(seq(top),how);cards.push({s:'a query: '+words(seq(top)),how:[...how,'On its own a query is just a set. In a check, what you put in the claim slot (yellow) is what is checked.'],cls:''});continue}
   const out=[];for(let x=top;x;x=x.getNextBlock())stmtText(x,0,null,out);
   const hasColl=[...top.getDescendants(false)].some(d=>d.isCollapsed&&d.isCollapsed());
   cards.push({s:out.map(o=>o.s).join('\n'),how:[...new Set(out.flatMap(o=>o.how)),...(hasColl?['Collapsed blocks show their nested steps as one line.']:[])],cls:out.some(o=>o.cls==='hint')?'hint':''})}
@@ -749,7 +758,7 @@ const LOCKED=[['Nesting','Only a colon nests. Any step may end in · , ; -> or :
  ['Cleanup','always on, on pass, on fail, on hard fail, on soft fail: after a failure the test walks on without acting and runs only these, judged where they sit.'],
  ['Quantifiers','some, all, no are the only quantifiers inside a phrase, actions too; they name the set once. every and any only open a for context, which goes member by member. A plural in a check prints "all".'],
  ['Limits','repeat until X or 3 minutes or 5 tries: limits are ordinary conditions. "times" only means doing something that many times (click the Button 3 times).'],
- ['The claim','Only the subject\'s own last state or coupling word moves out as the claim; a bare thing is true when found. A claim and a filter are the same filter, applied after or before the pick.'],
+ ['The claim','A check has two slots, the subject and the claim (held 2026-12-10): nothing moves out by itself; what you put in the claim slot is checked, and more claims chain there with the plus; a bare thing is true when found. A claim and a filter are the same filter, applied after or before the pick.'],
  ['Lists','Spaces, and/or before the last, single quotes around an item with a space (only inside lists). A comma always starts a new clause or phrase. Make a group for a list inside a list; parentheses only where the text needs them.'],
  ['Words','One name per thing; front words print in one order (the 2nd checked "Save" Button); Button #2 that is checked picks first. not is a switch. Position words above, below, left of, right of, near, between, with immediately; before, after, in.'],
  ['Names','as on any line that hands something down saves a key. {{order}} is the same element; {{order.requery}} runs its description again. Keys are always written out; get keeps none.'],
@@ -825,7 +834,7 @@ sec('Nesting inside a phrase','Coupling words inside coupling words, "and" climb
  ['not with or: none of them',chk('verify',H('Row'),Cp('containing',row(Va('A'),J('pb_val',{V:'B',VT:'text',J:'or'})),true))],
  ['States in front, stacked',act('click',row(St('checked'),St('enabled'),H('Checkbox')))],
  ['A thing with a count inside a filter',chk('ensure',H('Row'),Cp('with',row(Cn(3),St('checked'),H('Cell',true))))]]);
-sec('Checks and the claim','ensure stops on failure, verify records it; wait until / wait for wait. The subject\'s own last state or coupling word becomes the claim.',[
+sec('Checks and the claim','ensure stops on failure, verify records it; wait until / wait for wait. A check has two slots, the subject and the claim; what goes in the claim slot is what is checked, and more claims chain there.',[
  ['ensure',chk('ensure',H('Dialog'),St('visible'))],['verify',chk('verify',NM('Total','Cell'),Cp('equals',Va('42')))],['wait until',chk('wait until',H('Spinner'),St('hidden'))],['wait for',chk('wait for',H('Popup'))],
  ['A bare thing: true when found',chk('ensure',NM('Saved','Toast'))],['A plural prints "all"',chk('ensure',H('Row',true),St('disabled'))],
  ['Only the subject\'s own last piece is the claim',chk('ensure',row(H('Row'),Cp('containing',row(St('checked'),H('Cell')))),St('visible'))],
@@ -999,8 +1008,14 @@ for(const t of document.querySelectorAll('[role=tab]'))t.addEventListener('click
 document.addEventListener('keydown',e=>{if(e.key==='Escape')setMenu(false)});
 if(innerHeight<520)document.getElementById('readbox').open=false;document.getElementById('readbox').addEventListener('toggle',()=>Blockly.svgResize(ws));
 document.getElementById('lockLand').addEventListener('click',async()=>{try{await document.documentElement.requestFullscreen?.();await screen.orientation.lock('landscape')}catch(e){document.querySelector('#rotate p').textContent='This browser will not lock the screen here: turn your device sideways.'}});
+/* Reload (Dan, 2026-12-10: the Claude PC app has no easy refresh): keep the bench across the reload; Reset clears it */
+document.getElementById('reloadBtn').addEventListener('click',()=>{try{sessionStorage.setItem('pbBench',JSON.stringify(Blockly.serialization.workspaces.save(MAIN)))}catch(e){}location.reload()});
+document.getElementById('resetBtn').addEventListener('click',()=>{if(!confirmReset())return;ws.clear();look()});
+function confirmReset(){const b=document.getElementById('resetBtn');if(b.dataset.armed){delete b.dataset.armed;b.textContent='Reset';return true}b.dataset.armed='1';b.textContent='Clear the bench?';setTimeout(()=>{delete b.dataset.armed;b.textContent='Reset'},3000);return false}
 window.pbSandbox={get ws(){return ws},Pf,Gs,openInBench,load,EX,look,legal,options,insertAfter,insertBefore,insertInto,words,seq,oneLine,wrapInGroup,saveLayout,restoreLayout};
-load(Object.keys(EX)[0]);
+{let js=null;try{js=sessionStorage.getItem('pbBench');sessionStorage.removeItem('pbBench')}catch(e){}let ok=false;
+ if(js){try{busy=true;MAIN.clear();Blockly.serialization.workspaces.load(JSON.parse(js),MAIN);ok=true}catch(e){}finally{busy=false}look()}
+ if(!ok)load(Object.keys(EX)[0])}
 
 /* ================= live link with Claude (only when published as an artifact) ================= */
 const liveEl=document.getElementById('live');

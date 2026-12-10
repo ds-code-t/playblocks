@@ -116,3 +116,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-10 13:43 (review-1209): held (not locked) the log and container split, in design.md under "The log block's type". Also brainstormed, in chat only and not held: look C (thin walls that thicken on click), folding nested steps behind a line, and pieces folding into pills.
 - 2026-12-10 13:44 (review-1209): held (not locked) the look of nesting and folding from the chat mockup. Not built: sandbox first when Dan asks, then PlayBlocks.
 - 2026-12-10 14:03 (review-1209): held (not locked) the two-slot check (subject and claim, no automatic pop-out, no third slot); it changes the earlier "claim pops out" decision. Not built.
+- 2026-12-10 (review-1209): built the held two-slot check, the narrower plus after a coupling word and the clause entry in the sandbox; added Reload (keeps the bench) and Reset buttons. Artifact version 1796937113-ee69.
