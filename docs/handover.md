@@ -120,3 +120,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-10 13:19 PT (review-1209): sandbox: even heights in a chain, faint ▾ for options that are off, empty slots open a legal()-checked menu with typing. Artifact version 1796937841-a691.
 - 2026-12-10 15:18 (review-1209): held (not locked) the allow-list idea: terms narrow what they couple with through the editor's own menus with check boxes; both sides must allow; categories are fixed grammar law. Open: profile conflicts, a type in several categories.
 - 2026-12-10 15:31 (review-1209): held (not locked) tags: many per element, a tag library per profile (inherited, overridable), tags group but never filter, a removed tag in use stays as an error with its origin; variants keep one base. Next with Dan: tags on a whole profile.
+- 2026-12-10 15:40 (review-1209): held (not locked) variants as a real contract: a variant allows at least what its base allows; only profiles narrow.
