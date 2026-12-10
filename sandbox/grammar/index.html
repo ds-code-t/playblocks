@@ -66,10 +66,15 @@ header h1{font-size:21px;margin:0}
 #words input,#words select{font:16px Inter,sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 @media (max-height:520px){.legend,header p.note{display:none!important}header{padding:6px 12px}header h1{font-size:17px}}
 /* landscape only (Dan, 2026-12-09 17:57): workspace and reading side by side; in portrait, a prompt to turn the device */
-/* everything but the workspace sits on top, so the blocks get the full width (Dan, 18:31) */
-#bench.on{display:flex;flex-direction:column}
-#bench.on #readbox{order:-1;max-height:30%;border-top:0;border-bottom:1px solid var(--line)}
-@media (max-height:520px){#bench.on #readbox{max-height:40%}.exbar{padding:2px 8px}.ex button{min-height:30px}header button{min-height:34px;padding:0 10px;font-size:14px}}
+/* the workspace takes 95% of the screen (Dan, 18:49); a thin bar opens a drawer with the menu, examples and reading */
+#topbar{height:5dvh;min-height:26px;display:flex;align-items:center;gap:10px;padding:0 8px;border-bottom:1px solid var(--line);background:var(--panel);overflow:hidden}
+#topbar button{min-height:0;height:calc(100% - 4px);padding:0 12px;font-size:13px;border-radius:6px}
+#topread{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:var(--ink)}
+#drawer{display:none;position:fixed;top:max(5dvh,26px);left:0;right:0;max-height:min(90dvh,calc(100dvh - 26px));overflow:auto;background:var(--bg);z-index:1500;box-shadow:0 10px 30px rgba(0,0,0,.25);border-bottom:1px solid var(--line)}
+body.menu #drawer{display:block}
+#bench.on{display:flex;flex-direction:column;height:95dvh;flex:none}
+#dictionary.on{height:95dvh}
+#drawer #readbox{max-height:none;border-top:1px solid var(--line)}
 .blocklyToolboxDiv{padding:2px 6px!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:thin}.blocklyToolboxContents{flex-wrap:nowrap!important}.blocklyToolboxCategory{display:inline-block;flex:none}.blocklyTreeRow{margin:0 2px!important;padding:0 8px!important;height:30px!important;line-height:30px!important;white-space:nowrap}
 @media (max-height:520px){.blocklyTreeLabel{font-size:13px!important}}
 #rotate{display:none;position:fixed;inset:0;z-index:2000;background:var(--bg);color:var(--ink);flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
@@ -79,6 +84,8 @@ header h1{font-size:21px;margin:0}
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Inter+Tight:wght@600&display=swap">
 </head>
 <body>
+<div id="topbar"><button id="menuBtn" aria-expanded="false" aria-controls="drawer">Menu</button><span id="topread" class="note"></span></div>
+<div id="drawer">
 <header>
   <div><h1>Grammar sandbox</h1><p class="note">v10: the step grammar locked through batch 31 (2026-12-09 16:45). Blocks join only in legal ways; the + on any piece offers every legal join; any step can nest steps under its colon. <span class="prov">Amber = a judgment call made while building v10, to review.</span></p></div>
   <nav class="tabs" role="tablist">
@@ -101,10 +108,11 @@ header h1{font-size:21px;margin:0}
  <span><i class="sw" style="border:2px dashed #d98a00"></i>judgment call</span>
  <span class="note">Enter: add a list item · Delete: remove a piece · right-click a piece: make a group · right-click a step: collapse to one line</span>
 </div>
-<section id="bench" class="view on">
   <div class="exbar"><span class="exl">Examples</span><div class="ex" id="examples"></div></div>
-  <div id="ws" aria-label="Blockly workspace"></div>
   <details id="readbox" open><summary>Reading <span class="note">: each step as text, and how it runs</span></summary><div id="reading"></div></details>
+</div>
+<section id="bench" class="view on">
+  <div id="ws" aria-label="Blockly workspace"></div>
 </section>
 <section id="dictionary" class="view"></section>
 <div id="pluspop" role="menu" hidden></div>
@@ -539,6 +547,7 @@ function read(){notes=[];const cards=[];
   const out=[];for(let x=top;x;x=x.getNextBlock())stmtText(x,0,null,out);
   const hasColl=[...top.getDescendants(false)].some(d=>d.isCollapsed&&d.isCollapsed());
   cards.push({s:out.map(o=>o.s).join('\n'),how:[...new Set(out.flatMap(o=>o.how)),...(hasColl?['Collapsed blocks show their nested steps as one line.']:[])],cls:out.some(o=>o.cls==='hint')?'hint':''})}
+ {const tr=document.getElementById('topread');const first=cards[0]?cards[0].s.split('\n')[0]:'';tr.textContent=(notes.some(n=>n.c==='err')?'⚠ ':'')+first}
  document.getElementById('reading').innerHTML=[...notes.map(n=>`<div class="read ${n.c}"><div class="s">${esc(n.t)}</div></div>`),...cards.map(c=>`<div class="read ${c.cls}"><div class="s">${esc(c.s)}</div>${c.how.map(h=>`<span class="how">${esc(h)}</span>`).join('')}</div>`)].join('')||'<p class="note">Drag a block from the toolbox, or pick an example.</p>'}
 ws.addChangeListener(e=>{if(e.type===Blockly.Events.BLOCK_DRAG){dragging=!!e.isStart;lit.clear();if(!e.isStart)setTimeout(look,30);return}
  if(busy||e.isUiEvent||dragging)return;setTimeout(look,0)});
@@ -597,6 +606,11 @@ function rules(){const t=(h,rows)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join(
 rules();
 for(const t of document.querySelectorAll('[role=tab]'))t.addEventListener('click',()=>{for(const u of document.querySelectorAll('[role=tab]'))u.setAttribute('aria-selected',u===t);for(const v of document.querySelectorAll('.view'))v.classList.toggle('on',v.id===t.dataset.v);if(t.dataset.v==='bench')Blockly.svgResize(ws)});
 new ResizeObserver(()=>Blockly.svgResize(ws)).observe(document.getElementById('ws'));
+const menuBtn=document.getElementById('menuBtn');const setMenu=on=>{document.body.classList.toggle('menu',on);menuBtn.setAttribute('aria-expanded',on);menuBtn.textContent=on?'Close':'Menu'};
+menuBtn.addEventListener('click',()=>setMenu(!document.body.classList.contains('menu')));
+document.getElementById('examples').addEventListener('click',e=>{if(e.target.closest('button'))setMenu(false)});
+for(const t of document.querySelectorAll('[role=tab]'))t.addEventListener('click',()=>setMenu(false));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')setMenu(false)});
 if(innerHeight<520)document.getElementById('readbox').open=false;document.getElementById('readbox').addEventListener('toggle',()=>Blockly.svgResize(ws));
 document.getElementById('lockLand').addEventListener('click',async()=>{try{await document.documentElement.requestFullscreen?.();await screen.orientation.lock('landscape')}catch(e){document.querySelector('#rotate p').textContent='This browser will not lock the screen here: turn your device sideways.'}});
 window.pbSandbox={ws,load,EX,look,legal,options,insertAfter,insertBefore,insertInto,words,seq,oneLine,wrapInGroup,saveLayout,restoreLayout};
