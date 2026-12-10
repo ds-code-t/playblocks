@@ -712,6 +712,14 @@ Talked through 14:32 to 15:01 (`docs/research/lexicon.md`, "Resolution and cachi
 
 Held 11:06 to 11:12 in the lexicon talk (`docs/research/lexicon.md`), locked at 11:13. Gap G161. Changes batch 10's `lowercase_Type` form (G138) and the 09:59 hold on the Workbench's variant dropdown.
 
+- **What may couple or nest with what, defined with the same menus (held, not locked; Dan, voice, 2026-12-10 15:11 to 15:18).**
+  - The grammar's categories and subcategories (things, values, states, coupling words, verbs, checks, queries and the rest) and the broad rules for how they couple and nest are the grammar law: fixed, not overridable.
+  - Every term (an element type, a state, a coupling word, a verb, a check) belongs to a category, and starts with everything its category's rules allow.
+  - Defining or overriding a term shows the same menus the editor shows when building a step, with a check box on each entry, all checked by default. Unchecking narrows what the term accepts. A whole category or subcategory can be unchecked at once (for example, everything Windows-only off for a web-only type).
+  - A pairing is allowed only when both sides allow it. When one side unchecks it, the other side's menu shows it greyed out, with the reason ("the Textbox does not accept checked").
+  - In the editor the same menus show no check boxes: only what is allowed appears. Scope (the active profiles) decides which terms are listed.
+  - A new term means updating these lists where it should be narrower; nothing is lost by default.
+  - Still open: when active profiles disagree, whether an uncheck in any of them wins; and whether a type can belong to several categories at once (today a type builds on one base).
 - **No variant syntax.** A type's name is only a name. A "variant" is a definition that builds on another: inheritance is declared in the definition itself ("builds on Dropdown"), and whatever it leaves undefined falls back to its base by the same layered lookup as profiles; the Workbench shows what it inherits. Definitions can nest.
 - **Names are a naming convention.** Element types are capitalised; a dash (`Searchable-Dropdown`) is the recommended habit for a type that builds on another, not grammar; `Combobox` or `E-mail` are types just the same.
 - **Spaces, underscores and dashes in names.** A type's name may hold spaces, collapsed to one when matching; an underscore counts as a space (`Column_Header` is `Column Header`); a dash stays part of the name. The parser takes the longest known type name, so `Column Header Cell` is never read as `Column` and more.

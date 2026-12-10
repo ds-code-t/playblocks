@@ -118,3 +118,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-10 14:03 (review-1209): held (not locked) the two-slot check (subject and claim, no automatic pop-out, no third slot); it changes the earlier "claim pops out" decision. Not built.
 - 2026-12-10 (review-1209): built the held two-slot check, the narrower plus after a coupling word and the clause entry in the sandbox; added Reload (keeps the bench) and Reset buttons. Artifact version 1796937113-ee69.
 - 2026-12-10 13:19 PT (review-1209): sandbox: even heights in a chain, faint ▾ for options that are off, empty slots open a legal()-checked menu with typing. Artifact version 1796937841-a691.
+- 2026-12-10 15:18 (review-1209): held (not locked) the allow-list idea: terms narrow what they couple with through the editor's own menus with check boxes; both sides must allow; categories are fixed grammar law. Open: profile conflicts, a type in several categories.

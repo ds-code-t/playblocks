@@ -6,6 +6,8 @@ Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so e
 
 **Now (2026-12-09 16:55):** batch 31 locked; sandbox v10 built (G179, G180) with six judgment calls on its Rules tab; next, Dan reviews v10, then the application when he asks. See `docs/handover.md`.
 
+**Held 2026-12-10 15:18 (not locked, not built):** what may couple or nest is defined per term with the editor's own menus plus check boxes, all allowed by default, both sides must allow, whole categories can be unchecked; categories and their rules are fixed grammar law (design.md, before "No variant syntax"). Open: profiles that disagree; a type in several categories.
+
 **Held 2026-12-10 14:03 (not locked; built in the sandbox, not in PlayBlocks):** a check has two slots, subject and claim; nothing pops out by itself; a coupling reads `containing` in the subject and `contains` in the claim; no third slot, more claims chain with the plus (design.md, under "The claim pops out").
 
 **Held 2026-12-10 13:43 (not locked):** logs and the container stay separate; the container writes no message, shows only in the script and blocks, carries settings, a table and a key, and is a named group in the run record (design.md, "The log block's type"). **Held 2026-12-10 13:44 (not locked, not built):** the look of nesting and folding (thin walls, click to thicken, pieces folding into pills, steps folding their nested steps behind an arrow); the sandbox first, then PlayBlocks (design.md, under "The log block's type").
