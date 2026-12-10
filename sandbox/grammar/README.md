@@ -10,3 +10,5 @@ Version 8 (2026-12-09 00:40): rebuilt on the grammar locked through batch 28 (`d
 blockly.min.js: Blockly 11.2.1 (Apache-2.0), copied from the npm package so the page loads it from its own files.
 
 Live link with Claude (2026-12-07 21:05): the published page declares the artifact database. Claude writes a command to `repl/cmd` (`seq` plus `op`: `workspace`, `append`, `example`, `css`) and the open page runs it at once, answering in `repl/out`; the page saves its workspace and reading to `repl/state` a second after each change, so Claude can read what was built. No code is run from the database: only these data commands.
+
+2026-12-09 23:30: added the shapes from a full review of the older consumer features (27 Portfolio cards in "More from the consumer features"), an inline `else` / `else if` phrase and a separate-line `else:`, an expression value, spatial contexts, `press K in …` and the data types. See docs/research/pickleball-chaining-review.md.

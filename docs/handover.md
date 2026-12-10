@@ -111,3 +111,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - **Built through batch 28:** the 2026-12-09 build, summary `docs/review/build-2026-12-09.md`. On main, the unit tests, types and lint pass, and the end-to-end suite has 196 pass, 0 fail and 6 skipped of 202.
 - **The grammar core** is `src/lexicon/`. The Workbench serves it to the browser (`src/workbench/libserve.ts`).
 - **Batch 29 is not built in the application yet** (G178). It waits for the recommendations to be settled in the sandbox.
+- 2026-12-09 23:30 (review-1209): full review of the older consumer features done; shapes rewritten in our grammar and added to sandbox v10 (artifact version 1796883218-b7f9). Review and judgment calls in docs/research/pickleball-chaining-review.md. Inline else is a new judgment call for Dan.
