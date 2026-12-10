@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PlayBlocks grammar sandbox</title>
-<meta name="claude:search" content="A Blockly sandbox for the PlayBlocks step grammar as locked through batch 31: typed pieces that connect only in legal ways, plus menus offering every legal join, the claim popping out in checks, some/all/no everywhere, for every/any loops, if / if verified / if able to, verify: and try: wrappers, always on cleanup, colon nesting on any step, lists and groups with minimal parentheses, collapsed blocks shown as one line.">
+<meta name="claude:search" content="A landscape-only Blockly sandbox for the PlayBlocks step grammar as locked through batch 31: typed pieces that connect only in legal ways, plus menus offering every legal join, the claim popping out in checks, some/all/no everywhere, for every/any loops, if / if verified / if able to, verify: and try: wrappers, always on cleanup, colon nesting on any step, lists and groups with minimal parentheses, collapsed blocks shown as one line.">
 <style>
 /* VOICE: a working bench for a language designer, calm and exact.
    IDEA: a typesetter's case of word blocks beside a proof sheet.
@@ -65,6 +65,14 @@ header h1{font-size:21px;margin:0}
 #words form{display:grid;gap:12px;margin:12px 0 20px}#words label{display:grid;gap:4px;font-weight:600}
 #words input,#words select{font:16px Inter,sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 @media (max-height:520px){.legend,header p.note{display:none!important}header{padding:6px 12px}header h1{font-size:17px}}
+/* landscape only (Dan, 2026-12-09 17:57): workspace and reading side by side; in portrait, a prompt to turn the device */
+#bench.on{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,34%);grid-template-rows:auto minmax(0,1fr)}
+#bench.on .exbar{grid-column:1/-1}#bench.on #ws{grid-column:1;grid-row:2;min-height:0}
+#bench.on #readbox{grid-column:2;grid-row:2;max-height:none;border-top:0;border-left:1px solid var(--line)}
+#bench.on #reading{grid-template-columns:minmax(0,1fr)}
+#rotate{display:none;position:fixed;inset:0;z-index:2000;background:var(--bg);color:var(--ink);flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
+#rotate svg{width:96px;height:96px}#rotate p{font:600 20px/1.3 "Inter Tight",Inter,sans-serif;max-width:22ch;margin:0}
+@media (orientation:portrait){#rotate{display:flex}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Inter+Tight:wght@600&display=swap">
 </head>
@@ -98,6 +106,7 @@ header h1{font-size:21px;margin:0}
 </section>
 <section id="dictionary" class="view"></section>
 <div id="pluspop" role="menu" hidden></div>
+<div id="rotate" role="alert"><svg viewBox="0 0 96 96" aria-hidden="true"><rect x="30" y="14" width="36" height="62" rx="6" fill="none" stroke="currentColor" stroke-width="4"/><path d="M20 70a34 34 0 0 0 50 14" fill="none" stroke="#ffd84a" stroke-width="4" stroke-linecap="round"/><path d="M70 76l2 10-10-1" fill="none" stroke="#ffd84a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><p>Turn your device sideways: the sandbox works in landscape only.</p><button id="lockLand">Lock landscape</button></div>
 
 <script>window.addEventListener('error',e=>{const r=document.getElementById('reading');if(r)r.insertAdjacentHTML('afterbegin','<p class="note">Something failed: '+String(e.message||'a script').replace(/</g,'&lt;')+'</p>')});</script>
 <script src="blockly.min.js"></script>
@@ -586,6 +595,7 @@ function rules(){const t=(h,rows)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join(
 rules();
 for(const t of document.querySelectorAll('[role=tab]'))t.addEventListener('click',()=>{for(const u of document.querySelectorAll('[role=tab]'))u.setAttribute('aria-selected',u===t);for(const v of document.querySelectorAll('.view'))v.classList.toggle('on',v.id===t.dataset.v);if(t.dataset.v==='bench')Blockly.svgResize(ws)});
 new ResizeObserver(()=>Blockly.svgResize(ws)).observe(document.getElementById('ws'));
+document.getElementById('lockLand').addEventListener('click',async()=>{try{await document.documentElement.requestFullscreen?.();await screen.orientation.lock('landscape')}catch(e){document.querySelector('#rotate p').textContent='This browser will not lock the screen here: turn your device sideways.'}});
 window.pbSandbox={ws,load,EX,look,legal,options,insertAfter,insertBefore,insertInto,words,seq,oneLine,wrapInGroup,saveLayout,restoreLayout};
 load(Object.keys(EX)[0]);
 
