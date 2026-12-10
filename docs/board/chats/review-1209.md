@@ -3,7 +3,7 @@
 status: active
 purpose: Go through recommendations R3-R11 (+ single quotes in lists, not switch) with Dan one at a time; hold only when he says
 started: 2026-12-09T18:06:06Z
-last seen: 2026-12-10T22:18:34Z
+last seen: 2026-12-10T22:31:32Z
 inbox mark: 2026-12-09T18:06:06Z
 
 ## Log
@@ -20,3 +20,4 @@ inbox mark: 2026-12-09T18:06:06Z
 - 2026-12-10T21:04:22Z released claim-slots-hold: held in design.md
 - 2026-12-10T22:18:28Z claimed allow-lists-hold
 - 2026-12-10T22:18:34Z released allow-lists-hold: held in design.md
+- 2026-12-10T22:31:32Z claimed tags-hold
