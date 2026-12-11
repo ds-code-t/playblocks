@@ -80,6 +80,8 @@ Everything below hangs on one rule set. Read this first.
 | colour states (`is red`) | stand-ins for colour names a profile defines | 03:45 | batch 33 |
 | `a` / `an` | before a relation's object in claims as in filters | 03:45 | batch 19 |
 
+**Dan, 09:30:** units that say how a value is written are variants of its type (`duration`: milliseconds, seconds, minutes, hours, days); the default unit stays only for margins (`within 3` on a color). A pass over every value type is in `docs/plan.md`.
+
 ## 5. Connectors
 
 | Connector | Rule now | When |
