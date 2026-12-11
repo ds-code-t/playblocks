@@ -328,9 +328,11 @@ const ORD=n=>n+(n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th');
 function wrapper(name,colour,tip,head,opts){Blockly.Blocks[name]={init(){this.setOutput(true,'P');this.setColour(colour);this.setInputsInline(true);
  const d=this.appendDummyInput('L').appendField(plus('left'),'PL');if(opts&&opts.join)d.appendField(JOIN(),'J');head.call(this,d);d.appendField(plus('inside'),'PI');
  this.appendValueInput('E').setCheck('P');this.appendDummyInput('RP').appendField(plus('right'),'PR');this.appendValueInput('R').setCheck('P');this.setTooltip(tip)}}}
+/* the ordinal reads as one word, 2nd, right on the number (Dan, 2026-12-11: the suffix sat too far away); typing still edits the plain number */
+class FieldOrd extends Blockly.FieldNumber{getDisplayText_(){if(this.isBeingEdited_)return super.getDisplayText_();const t=String(this.getValue());return /^\d+$/.test(t)?ORD(+t):super.getDisplayText_()}}
 wrapper('pb_pos',C.wrap,'A position: one pill. Filters first, then picks; wraps everything inside. "every 2nd" takes every Nth; counting restarts inside a range.',function(d){
- d.appendField(new Blockly.FieldDropdown([['the','one'],['every','every']]),'MODE').appendField(new Blockly.FieldNumber(2,1),'N').appendField(new Blockly.FieldLabel('nd'),'SUF').appendField(new Blockly.FieldDropdown([['▾','start'],['from last','last']]),'END')
-  .appendField(new Blockly.FieldDropdown([['+to','none'],['to','to']]),'TO').appendField(new Blockly.FieldNumber(3,1),'N2').appendField(new Blockly.FieldLabel('rd'),'SUF2').appendField(new Blockly.FieldDropdown([['▾','start'],['from last','last']]),'END2')},{join:true});
+ d.appendField(new Blockly.FieldDropdown([['the','one'],['every','every']]),'MODE').appendField(new FieldOrd(2,1),'N').appendField(new Blockly.FieldLabel(''),'SUF').appendField(new Blockly.FieldDropdown([['▾','start'],['from last','last']]),'END')
+  .appendField(new Blockly.FieldDropdown([['+to','none'],['to','to']]),'TO').appendField(new FieldOrd(3,1),'N2').appendField(new Blockly.FieldLabel(''),'SUF2').appendField(new Blockly.FieldDropdown([['▾','start'],['from last','last']]),'END2')},{join:true});
 wrapper('pb_q',C.wrap,'some, all, no: the only quantifiers inside a phrase, in filters, checks and actions alike (click all Links). They name the set once; only for every goes member by member.',function(d){
  d.appendField(new Blockly.FieldDropdown([['some','some'],['all','all'],['no','no']]),'Q')},{join:true});
 wrapper('pb_group',C.wrap,'A group: made with right-click › make a group on any piece. Holds a list or filters with their own and/or; the text shows parentheses only where it needs them.',function(d){d.appendField('(','OPEN')});
@@ -510,7 +512,7 @@ function tidy(){if(busy||dragging)return;busy=true;Blockly.Events.disable();try{
   if(b.type==='pb_state'||b.type==='pb_cpl')relabel(b);
   const r=b.getSvgRoot&&b.getSvgRoot();if(r)r.classList.toggle('pb-claim',roleOf(b)==='claim');
   if(b.type==='pb_val'){const txt=b.getFieldValue('VT')==='text';b.getField('Q1').setVisible(txt);b.getField('Q2').setVisible(txt)}
-  if(b.type==='pb_pos'){const to=b.getFieldValue('TO')==='to';for(const n of ['N2','SUF2','END2'])b.getField(n).setVisible(to);const sf=n=>ORD(+n).replace(/^\d+/,'');b.getField('SUF').setValue(sf(b.getFieldValue('N')));b.getField('SUF2').setValue(sf(b.getFieldValue('N2')))}
+  if(b.type==='pb_pos'){const to=b.getFieldValue('TO')==='to';for(const n of ['N2','END2'])b.getField(n).setVisible(to);for(const n of ['SUF','SUF2'])b.getField(n).setVisible(false)}
   if(b.type==='pb_of'){const m=b.getFieldValue('T')==='matches';b.getField('PAT').setVisible(m);b.getField('IN').setVisible(m)}
   if(b.type==='ctx_repeat'){const t=b.getFieldValue('MODE')==='times';b.getField('N').setVisible(t);b.getField('TL').setVisible(t);b.getInput('Q').setVisible(!t);b.getInput('C').setVisible(!t);b.getInput('C2').setVisible(!t);for(const n of ['L1','L2'])b.getField(n).setVisible(!t);b.getInput('LIM').fieldRow.filter(f=>f.getText&&f.getText()==='or').forEach(f=>f.setVisible(!t))}
   if(b.getField&&b.getField('END')&&b.getInput('DO')){const np=b.getInputTargetBlock('NP');
