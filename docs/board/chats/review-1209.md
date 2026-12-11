@@ -3,7 +3,7 @@
 status: active
 purpose: Go through recommendations R3-R11 (+ single quotes in lists, not switch) with Dan one at a time; hold only when he says
 started: 2026-12-09T18:06:06Z
-last seen: 2026-12-11T08:10:00Z
+last seen: 2026-12-11T08:10:02Z
 inbox mark: 2026-12-09T18:06:06Z
 
 ## Log
@@ -45,3 +45,4 @@ inbox mark: 2026-12-09T18:06:06Z
 - 2026-12-11T07:13:38Z claimed batch-37-redo
 - 2026-12-11T08:00:22Z claimed sandbox-b33-37
 - 2026-12-11T08:10:00Z released sandbox-b33-37
+- 2026-12-11T08:10:02Z released batch-37-redo
