@@ -70,6 +70,7 @@ Everything below hangs on one rule set. Read this first.
 | `has a value` / `has no value` | added, claim only | 02:56 | batch 33 |
 | `has a value` / `is blank` | works on any thing, filter and claim. No value: unset, null, empty text (0, false, spaces have a value); a container has a value only if something inside does, a control (Textbox, button) always does; blank: no text inside after trimming, Textbox reads what is typed; both overridable | 15:08 | Dan, voice, held |
 | `for no` | added; kept at 05:30 | 02:56 | batch 28 |
+| `for no` | stays legal, loops over zero items so its steps never run; no warning; in the every/any/no drop-down "no" is shown in a slightly different colour, fully selectable, and picking it shows a short note that the loop runs nothing | 15:13 | Dan, voice, held |
 | count words `at least`, `at most`, `more than`, `fewer than`, `about` | all offered | 02:56 | batches 18, 36 |
 | `run flow`, `run scenario`, `where` | steps of their own | 02:56 | batch 29 |
 | `float`, `duration`, `regex`, `times`, `name`, `attribute`, `eu-date`, `seconds`, `minutes` | value types; `seconds` and `minutes` are variants of `duration` | 03:45, 04:30 | lexicon, batch 37 |
