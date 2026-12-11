@@ -194,3 +194,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-11 09:51 (review-1209): Dan held, by voice: every step can nest (colon written by the text, never placed); one if in the toolbox; a line ending in an if gets a then-body and a faint else shadow while dragging. Not built yet.
 - 2026-12-11 09:56 (review-1209): Dan held, by voice: the grammar does not police wording (only ambiguity and errors); `do not` confirmed, run-time negation via a true/false slot; a raw phrase as an opt-in escape hatch from parse before resolve.
 - 2026-12-11 09:57 (review-1209): Dan: ambiguity from the writer's wording is flagged and theirs to fix; ambiguity the grammar forces is ours to fix. Editor-only hints stay (batch 28's literal do-not hint) and never show in the log as warnings.
+- 2026-12-11 09:59 (review-1209): Dan confirmed the actor: in front of a step, the verb agrees (-s form), checks take one too.

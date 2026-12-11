@@ -76,7 +76,7 @@ Everything below hangs on one rule set. Read this first.
 | `'{{x}}'` sealed slot, `( … )` expression | written forms of a value | 03:45 | batch 16 |
 | `is a <Type>` | a claim only; `is` never takes a value, `equals` does | 03:45, 05:30 | lexicon 5 |
 | `any of ( … )`, `all of ( … )` | choices on the group | 03:45 | batch 31 |
-| actor (`User Alice clicks`) | in front of a step; the verb takes its -s form | 03:45 | batch 28 |
+| actor (`User Alice clicks`) | in front of a step; the verb takes its -s form; checks take one too (`User Bob verifies …`). **Confirmed by Dan, 09:59** | 03:45 | batch 28 |
 | `do not` / `does not` | a switch on actions | 03:45 | batch 28 |
 | `within N` | after a counted thing | 03:45 | batch 36 |
 | colour states (`is red`) | stand-ins for colour names a profile defines | 03:45 | batch 33 |
