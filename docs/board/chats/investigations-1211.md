@@ -3,7 +3,7 @@
 status: active
 purpose: Work through docs/research/investigations/ 01-10 in order, investigate only, findings written in each file
 started: 2026-12-11T23:28:27Z
-last seen: 2026-12-11T23:35:33Z
+last seen: 2026-12-11T23:40:47Z
 inbox mark: 2026-12-11T23:28:27Z
 
 ## Log
@@ -11,3 +11,4 @@ inbox mark: 2026-12-11T23:28:27Z
 - 2026-12-11T23:33:25Z claimed investigation-01-grammar-categories
 - 2026-12-11T23:35:31Z released investigation-01-grammar-categories: Findings written in the file; nine points for Dan, quantity-as-one-kind the large one
 - 2026-12-11T23:35:33Z claimed investigation-02-label-and-name
+- 2026-12-11T23:40:47Z released investigation-02-label-and-name: Findings written: drop name, keep label; a conflict found between the 16:01 hold and equals
