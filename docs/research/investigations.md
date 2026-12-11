@@ -138,4 +138,16 @@ Add an item whenever a question about the shape of the design comes up. Mark it 
      - The run record captures what each step did (phrases, screenshots, calls, logs, flags).
      - **Proposal to weigh:** the executed step keeps the values it used and produced as recorded data (a snapshot) for the report, branching and replay, not the live value instances. Live instances and their caches stay alive only through names. This keeps the report complete without keeping every cache in memory.
      - **Dan's direction (14:07):** every step always records the values it used in the run record, whatever else happens. That record lives outside the Node.js memory, on disk: today `log.jsonl` and `record.json` per test attempt, and the dashboard's SQLite file. So it stays readable after the run without keeping anything alive in memory. To settle: which values each step writes, in what form (with masking applied), and how a later run or the editor reads them back.
+   - **An always-on run store, apart from the logs** (Dan, voice, 2026-12-11 14:08 to 14:10):
+     - **What it is:** a store written to disk that every run keeps, whatever the log level or settings. It lasts at least to the end of the test and can be queried while the test runs.
+     - **What goes in it:**
+       - Every step's values.
+       - Large payloads, such as service responses or a big XML body. These sit in the store as files, and Node's memory keeps only a small handle.
+     - **Parallel scenarios** each get their own store, so nothing piles up in memory.
+     - **At the end of the run,** a retention rule (a default that can be overridden) prunes what is not kept.
+     - **To weigh:** record a lot, even everything, during the run and strip it at the end.
+   - **Rule: screenshots and other heavy things in memory are explicit** (Dan, 14:10, as a rule, not to build now).
+     - Screenshots are captured by policy (after interactions, on failure, on demand) and written to disk.
+     - Holding one in memory is something a step asks for explicitly: it passes it into a snapshot, or keeps it to restore later.
+     - Nothing heavy is kept in memory by default.
    - **The output:** a short list of every place PlayBlocks holds values (step maps, flow map, caches, the report, the editor, saved storage), who owns each, when it is released, and which should be weak references.
