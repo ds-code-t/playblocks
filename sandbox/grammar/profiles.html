@@ -12,8 +12,8 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--hi);outline-offset:1px}
-#top{height:48px;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--panel);overflow-x:auto;white-space:nowrap}
-.tabs{display:flex;gap:2px;background:var(--sunk);border:1px solid var(--line);border-radius:9px;padding:2px}
+#top{height:48px;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid var(--line);background:light-dark(#eef1f4,#1a1f24);overflow-x:auto;white-space:nowrap}
+.tabs{display:flex;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:2px}
 .tabs a{display:inline-flex;align-items:center;height:30px;padding:0 14px;border-radius:7px;color:var(--ink);text-decoration:none;font-size:13px}
 .tabs a.on{background:var(--panel);box-shadow:0 0 0 1px var(--line);font-weight:600}
 #top label{font-size:13px;color:var(--mute);display:inline-flex;gap:6px;align-items:center}
@@ -60,7 +60,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .f.req.empty input{border-color:var(--warn)}
 .f .from{font-size:11px;color:var(--mute);white-space:nowrap}
 .f .from b{font-weight:600;color:var(--ink)}
-.f .x{border:none;background:none;color:var(--mute);font-size:16px;line-height:1;padding:2px 6px;border-radius:6px}
+.f .x{border:none;background:none;color:var(--mute);font-size:16px;line-height:1;padding:2px 6px;border-radius:6px;opacity:0;transition:opacity .12s}.f:hover .x,.f:focus-within .x,.f .x:focus-visible{opacity:1}
 .f .x:hover{background:var(--sunk);color:var(--warn)}
 .ref{display:inline-flex;gap:6px;align-items:center;padding:4px 9px;border:1px dashed var(--inh);border-radius:7px;color:var(--mute);font-size:13px}
 .ref b{color:var(--ink);font-weight:600}
@@ -124,7 +124,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <div id="qout"></div>
   <h3>Tag library of this profile</h3>
   <div id="lib" class="chips"></div>
-  <div style="display:flex;gap:6px;margin-top:8px"><input id="newTag" placeholder="New tag" aria-label="New tag" style="flex:1;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg)"><button id="addTag" class="chipbtn">Add</button></div>
+  <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><input id="newTag" placeholder="New tag" aria-label="New tag" style="flex:1;min-width:120px;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg)"><button id="addTag" class="chipbtn">Add</button></div>
   <h3>How to read this</h3>
   <ul>
    <li>Each profile inherits from the one above it. An inherited value has a dashed grey outline and says where it comes from; typing into it makes this profile's own override, and × puts the inherited value back.</li>
@@ -182,7 +182,7 @@ const REQ={type:['find'],vtype:['recognise'],op:['owner','input'],state:['means'
 const OPT={type:['contains','select','checked','selected','empty','entry','enter','description'],vtype:['stored form','text','content','value','tolerance','about','default unit','format for comparison','order','entry','default','description','examples'],op:['two elements','a value','description'],state:['description']};
 const HINT={find:'how it is found',recognise:'the pattern that finds a value in text',owner:'whose override counts',input:'the other side',means:'what it checks',
  'stored form':'the one form every value is kept in',text:'member: how it is written out',content:'member: what it holds',value:'member: defaults to the original',tolerance:'how close counts as equal','default unit':'what a bare number means',
- 'format for comparison':'a flow that formats both sides first',order:'what greater and less mean',entry:'how a value is typed or picked',examples:'also test recognise',entry_type:'a value type'};
+ 'format for comparison':'a flow that formats both sides first',order:'what greater and less mean',entry:'how a value is typed or picked',examples:'also test recognise',about:'the looser tolerance for "about"',default:'what a new value starts as',description:'shown in menus and tooltips',enter:'how enter puts a value in',contains:'what contains looks at',select:'how a choice is made','to colour':'how a variant maps to its parent'};
 const varReq=(kind,parent)=>kind==='vtype'?['recognise','to '+parent,'from '+parent]:['find'];
 let KIND='type',SEL=null;
 

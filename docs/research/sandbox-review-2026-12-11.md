@@ -51,3 +51,14 @@ Project views (new page, "Project" tab):
 16. **Files and references:** data files on the left, flows by profile in the middle; a dashed line is a flow reading a data file, an arrow is a flow running another flow.
 17. **Which flows a flow can run:** those in its own profile and the profiles above it; a sibling branch is out of reach (its words may mean something else). Data files belong to the project, so any flow can read them. Both are Claude's calls, to confirm.
 18. A file tree on the left (profiles, flows by profile, data) selects the same items. The flows and data files are a mock; the profiles are the editor's.
+
+## Second review and UI polish (02:37 to 02:45; Dan: "review the whole thing again … then polish the UI")
+
+Review: every check script passes (bench, menus, toolbox, folding, two-slot checks, placeholders, define-in-profile, the new items); all 545 examples pass the grammar's own check; the example readings show no stray words. One more grammar fix: the claim placeholder read "truthy" instead of "is truthy" (its position was not known to the block); it now reads "is truthy".
+
+Polish:
+19. **Grammar page on a computer** (at least 1000 by 600 pixels): one 48-pixel bar holds the pages (Grammar, Profiles, Project), the views (Bench, Portfolio, Gallery, Rules), an Examples menu and the current step's text; the reading sits in a panel beside the bench instead of in the drawer; examples open at the top left at 85% zoom. Phones and small screens keep the drawer layout.
+20. **Portfolio and Gallery cards** draw their blocks the bench's way (thin walls, dark text) instead of solid colour with dark text; the portfolio uses two columns on wide screens.
+21. **The + menu** has a styled filter box, folding groups with ▸ / ▾ and indented items.
+22. **Profile editor and Project** share the grammar page's bar colours; a field's × shows on hover; more field hints; the tag box no longer clips its Add button.
+23. The drawer's description is current (locked through batch 37; "relation" for coupling; dashed = a reference).

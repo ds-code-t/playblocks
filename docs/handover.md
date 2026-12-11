@@ -174,3 +174,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-11 01:58 (review-1209): held and built "+ adds, × takes away" (docs/design.md, after batch 37); ordinal reads as one word.
 - 2026-12-11 02:17 (review-1209): full sandbox review against batches 18 to 37 (docs/research/sandbox-review-2026-12-11.md); fixes published; 7 items still open there.
 - 2026-12-11 02:30 (review-1209): while Dan was away, built review items 1 to 5, rebuilt the profile editor as a dashboard, added project views (project.html). 18 judgment calls listed in docs/research/sandbox-review-2026-12-11.md for Dan.
+- 2026-12-11 02:45 (review-1209): second full review (all checks pass, placeholder now reads "is truthy") and UI polish: desktop layout with views and examples in the top bar and the reading beside the bench, thin-wall example cards, styled + menu, shared bar colours. Calls 19 to 23 in docs/research/sandbox-review-2026-12-11.md.
