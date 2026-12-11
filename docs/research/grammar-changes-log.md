@@ -168,3 +168,5 @@ All in `sandbox/grammar/checks/`; all pass as of 08:40.
 **15:46 (Dan, voice, held):** every plural, top or nested, gets the quantifier drop-down (all, some, no, "2 of" …), always written out, `all` by default.
 
 **15:56 (Dan, voice, held; investigation 9):** `every` replaces `all` everywhere; `every` fails on none, `any` does nothing on none; `for every` / `for any` / `for no` are loop tokens; `every 2nd` (from last) fills the quantifier slot anywhere; no count straight after `for`, counts in the query stay. Changes batch 30 and the 15:46 default word.
+
+**16:01 (Dan, voice, held):** the name slot before a type takes plain text only (quoted or a reference); a bare number is a count; regex goes through `matching`. On an element the text words (matching, containing, starting with, ending with) read the label; other parts are named (`content matching`). Narrows the 04:30 "name before a type" row.
