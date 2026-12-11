@@ -75,6 +75,7 @@ Everything below hangs on one rule set. Read this first.
 | `color` | the type word is spelled `color`, not `colour` | 04:30 | lexicon |
 | `'{{x}}'` sealed slot, `( … )` expression | written forms of a value | 03:45 | batch 16 |
 | `is` | **Dan, 10:06:** `is` with a state or type as before; `is` with a value is its own comparison word, equal to `equals` by default, each overridable separately; `is a <Type>` allowed in filters too (replaces 05:30's "never a value", "claim only") | 10:06 | |
+| `a` / `the` after `is`, **Dan 10:11** | `is a Row` is a type check (no search); `is the Row` finds the element and checks identity; `a` means any of a kind elsewhere too (`contains a Cell`); not allowed on the subject side (use `some`); blocks: an `a` / `the` switch on the slot, the type styled apart with a hint | 10:11 | |
 | `any of ( … )`, `all of ( … )` | choices on the group | 03:45 | batch 31 |
 | actor (`User Alice clicks`) | in front of a step; the verb takes its -s form; checks take one too (`User Bob verifies …`). **Confirmed by Dan, 09:59** | 03:45 | batch 28 |
 | `do not` / `does not` | a switch on actions | 03:45 | batch 28 |

@@ -197,3 +197,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-11 09:59 (review-1209): Dan confirmed the actor: in front of a step, the verb agrees (-s form), checks take one too.
 - 2026-12-11 10:02 (review-1209): Dan confirmed `within` after a count (no margin type; the unit may be written: `3 Rows within 1 Row`).
 - 2026-12-11 10:06 (review-1209): Dan held: `is` with a value is its own comparison word (default = equals, separately overridable); `is a Type` allowed in filters. Sandbox not yet changed.
+- 2026-12-11 10:11 (review-1209): Dan held: after `is`, `a` = type check, `the` = found element; `a` not on the subject side (use some); a/the switch on the slot in the blocks; label an optional member.
