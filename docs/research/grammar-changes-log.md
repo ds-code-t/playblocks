@@ -176,3 +176,5 @@ All in `sandbox/grammar/checks/`; all pass as of 08:40.
 **16:05 (Dan, voice, held):** a bare count means exactly that many (`1 Save Button` = `exactly 1`); `at least` is the loose form. Exactly-one is never written into an action; it is a setting or a separate check.
 
 **16:14 (Dan, voice, held):** `the only` asserts the exact count (`click the only Save Button`, `for the only 3 Rows:`). Loop words: `for any` silent on none, `for every` warns on none, `for no` runs nothing, `for the only N` exact. Wrapping a whole unit (loop, flow) in ensure / verify / try / if is not chaining; truth-judging wraps accept anything; other wraps may restrict.
+
+**16:17 (Dan, voice, held):** deep nesting: a filter attaches to the nearest thing by default; the blocks write parentheses only when the meaning is otherwise. Parked question (b) settled. Review list complete.

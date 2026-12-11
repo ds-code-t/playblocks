@@ -235,3 +235,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-11 16:03 (review-1209): held first match for a plain singular (parked (a)). Next: parked (b), third-level nesting.
 - 2026-12-11 16:05 (review-1209): held a bare count meaning exactly that many. Open: parked (b), third-level nesting (proposal: parentheses as the one printed form).
 - 2026-12-11 16:14 (review-1209): held `the only`, the four loop words (for every warns on none), and wrapping vs chaining (truth-judging wraps take anything). Open: parked (b), third-level nesting.
+- 2026-12-11 16:17 (review-1209): held nearest-attachment with parentheses only when meaning otherwise (parked (b)). The review list and both parked questions are done. Nothing built since 09:00; the build waits for Dan, and investigations.md (items 1 to 10) comes first.
