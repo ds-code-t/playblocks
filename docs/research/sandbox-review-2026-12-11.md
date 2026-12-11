@@ -89,3 +89,44 @@ Every locked batch from 15 to 37 in `docs/design.md` was read again, newest wins
 **Pass 5, words in the interface.** "Coupling word" is "relation" everywhere the page shows it (batch 33's rename).
 
 Still open, unchanged: menu organisation (the step rows, "Measures"), the `action` value type and templates standing in for a verb, and Dan's review of the judgment calls above.
+
+## Keyword and block-configuration pass (03:15 to 03:45; Dan: "go through every keyword and block configuration we agreed on and make sure the playground reflects it")
+
+How it was done: the lexicon (`docs/research/lexicon.md`), the grammar papers (`grammar-standalone.md`, `grammar-dictionary.md`, `grammar-ambiguities.md`, `grammar-review-after-batch-30.md`) and batches 15 to 37 in `docs/design.md` were read word by word, and every locked word and block shape was looked up in the page. Three new checks keep it honest from here on:
+- `locked.mjs`: 61 sentences taken from the locked examples, each built from blocks and compared with the exact text the grammar prints. 0 mismatches.
+- `deep.mjs`: every drop-down choice on every block has an example (only the plural type names and one retired field do not); no example reads oddly (doubled words, "a" before a vowel, stray spaces); nothing the grammar accepts is missing from the menus.
+- `legalall.mjs` and `menus.mjs` as before: all 635 examples pass the grammar's own check; nothing a menu offers is refused.
+
+**Locked words that were missing or wrong, now in:**
+- Value types `float`, `duration`, `regex`, `times`, `name`, `attribute`; a sealed value `'{{x}}'` (batch 16: single quotes stop resolving) as an entry type.
+- `Close Button` and `Dismiss Button` element types (the consumer-feature examples used them).
+- `is a <Type>` (`ensure the Active Element is a Textbox`), claim only, and its object is a type and nothing else.
+- `any of (…)` and `all of (…)` as choices on the group, beside plain brackets.
+- An actor in front of a step (`User Alice clicks the "Save" Button`), with the verb taking its -s form, and `do not` / `does not` on actions (`User Alice does not click the "Delete" Button`; batch 28).
+- A step used as a condition or as the subject of a claim, as a pill (`if run flow "login" then:`), wherever a claim is taken: checks, if, repeat until, clauses.
+- `within N` after a counted thing (`verify the Table has 3 Rows within 1`) as its own piece.
+- Colour states (`is red`), shown with red, green and navy as stand-ins.
+- `repeat N times` takes a value slot, so a reference or a count can drive it (`repeat Rows count times:`).
+- An expression prints in its brackets (`if ({{n}} > 3) then:`), and `key` sits under `text` in the value types.
+- One and/or joiner between filters on one thing and between claims, instead of a fixed "and".
+- "a" / "an" before a relation's object in claims as well as filters (`has an "Edit" Button`).
+- One printed order holds after a count too: `3 checked "Save" Buttons`, never a name before a state.
+- `#2` cannot be added to a thing that already sits inside a position (batch 19: never two picks on one thing).
+- The Rules tab lists batches 32 to 37; the profile editor's state and relation lists match the grammar page.
+
+**Judgment calls in this pass (Claude's, for Dan to confirm):**
+24. A check can take an actor too (`User Bob verifies the Dialog is visible`), not only an action.
+25. `try` goes in front of the actor: `try User Alice clicks…`.
+26. `do not` / `does not` is a switch on the action, not a separate block.
+27. Red, green and navy stand in for "any colour name the profile defines".
+28. A step pill is allowed in the subject slot of every claim host (check, if, repeat, clause) and prints without brackets.
+29. `within` on a count is a trailing piece of its own, not a field on the count.
+30. There is one and/or joiner per level, so a mixed list needs a group (matches batch 31's "brackets decide").
+31. An `else:` or `else if` line after an inline if is flagged as a save error; two consumer-feature examples that did this are renamed "(refused)".
+32. The repeat count is a value slot; `until` and `while` can take `as`.
+33. `is a <Type>` is a claim-only relation.
+34. `any of` / `all of` are choices on the group block, not blocks of their own.
+35. A value's type label is drawn faint when the text does not print that word (the type still applies).
+36. The phrase menus list every verb, grouped the same way as the toolbox.
+
+**One open question found, not decided:** `else` has two block shapes for the same text, the else mouth on the if block and a separate `else:` / `else if` line under it. Both print the same; one of them should probably go. For Dan.

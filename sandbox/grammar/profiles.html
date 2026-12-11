@@ -142,8 +142,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <script src="profiles-example.js"></script>
 <script>
 /* ============ the example profiles (profiles-example.js): the data is the source of truth ============ */
-const STATES=['visible','hidden','checked','unchecked','selected','enabled','disabled','expanded','collapsed','focused','empty','blank','truthy','falsy','true','false'];
-const CPL=['containing','equals','starting with','ending with','matching','with','of','in','near','above','below','left of','right of','before','after','between','greater than','less than'];
+const STATES=['visible','hidden','checked','unchecked','selected','enabled','disabled','expanded','collapsed','focused','empty','blank','truthy','falsy','true','false','a value','red','green','navy'];
+const CPL=['containing','equals','starting with','ending with','matching','with','of','in','near','above','below','left of','right of','before','after','between','is','greater than','less than'];
 let DATA;try{DATA=JSON.parse(sessionStorage.getItem('pbProfiles')||'null')}catch(e){}
 if(!DATA||DATA.v!==38)DATA=EXAMPLE();
 let VIEW='checkout';{const qp=new URLSearchParams(location.search).get('p');if(qp)VIEW=qp}
