@@ -89,7 +89,7 @@ body.pb-drag .blocklyBlockCanvas .blocklyDropdownRect{fill:rgba(255,255,255,.16)
 /* batch 33: an item with variants slides them out on hover; batch 33: a bare reference is dashed (a wildcard, checked when it resolves) */
 #pluspop .pb-hv>.pb-sub{display:none;margin:0 0 2px 14px;padding-left:6px;border-left:2px solid var(--line)}#pluspop .pb-hv:hover>.pb-sub,#pluspop .pb-hv:focus-within>.pb-sub,#pluspop .pb-hv.pb-open>.pb-sub{display:grid}#pluspop .pb-ar{opacity:.55;float:right}
 .blocklyBlockCanvas .pb-sw image,.card .pb-sw image{opacity:1!important}
-.blocklyBlockCanvas .pb-vp image{opacity:.8!important}.blocklyBlockCanvas .pb-vp:hover image{opacity:1!important}.card .pb-vp image{opacity:.8!important}
+.blocklyBlockCanvas .pb-vp image{opacity:.9!important;transition:filter .15s}.blocklyBlockCanvas .pb-vp:hover image{opacity:1!important;filter:drop-shadow(0 0 3px rgba(16,185,129,.7))}.blocklyBlockCanvas .pb-vp .blocklyDropdownText,.blocklyBlockCanvas .pb-vp .blocklyDropdownArrow{display:none}.card .pb-vp image{opacity:.8!important}
 .blocklyBlockCanvas .pb-dash>.blocklyPath{stroke-dasharray:5 3!important;stroke-width:1.5px!important;stroke-opacity:1!important}
 #dictionary,#words{overflow:auto;flex:1;padding:clamp(20px,3vw,40px) max(5vw,16px)}
 #dictionary{max-width:1240px}#words{max-width:760px}
@@ -376,7 +376,7 @@ class Checker extends Blockly.ConnectionChecker{
  doTypeChecks(a,b){if(!super.doTypeChecks(a,b))return false;
   const IN=Blockly.ConnectionType.INPUT_VALUE,OUT=Blockly.ConnectionType.OUTPUT_VALUE;let inp=null,out=null;
   if(a.type===IN&&b.type===OUT){inp=a;out=b}else if(b.type===IN&&a.type===OUT){inp=b;out=a}else return true;
-  const p=inp.getSourceBlock(),c=out.getSourceBlock(),ip=inp.getParentInput&&inp.getParentInput();if(!ip||!kind(c))return true;
+  const p=inp.getSourceBlock(),c=out.getSourceBlock(),ip=inp.getParentInput&&inp.getParentInput();if(ip&&ip.name==='NP'&&lineClosed(p))return false;if(!ip||!kind(c))return true;
   return legal(p,ip.name,c)}}
 Blockly.registry.register(Blockly.registry.Type.CONNECTION_CHECKER,'pbcheck9',Checker,true);
 
@@ -481,7 +481,8 @@ const stmt=(b,col)=>{b.setColour(col);b.setInputsInline(true);b.setPreviousState
  adds sections; each has a ×. The body and sections belong to the line's colon: drag the if away and they travel with it, and the line it left
  goes back to a plain line; drop the if on another line and that line grows the C. Sections are inputs on the owner: EQn (subject), ECn (claim),
  EDn (steps) for else if; EDn for else. Their kinds are saved in the block's state, so undo and save restore them. */
-const VPLUS='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="46" height="16"><rect x=".5" y=".5" width="45" height="15" rx="7.5" fill="#ecfdf5" stroke="#059669" stroke-dasharray="3 2"/><path d="M9 4v8M5 8h8" stroke="#047857" stroke-width="1.8" stroke-linecap="round"/><path d="M19 6l3 3 3-3" fill="none" stroke="#047857" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><text x="28" y="11.5" font-family="system-ui,sans-serif" font-size="8.5" fill="#047857">else</text></svg>');
+/* the vertical plus: a little C with a plus, "else if / else" and a drop arrow, so it says what it adds */
+const VPLUS='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="128" height="24"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#d1fae5"/><stop offset="1" stop-color="#ecfdf5"/></linearGradient></defs><rect x=".75" y=".75" width="126.5" height="22.5" rx="11.25" fill="url(#g)" stroke="#059669" stroke-width="1.3" stroke-dasharray="4 2.5"/><path d="M13 5h-5v14h5" fill="none" stroke="#047857" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 12h5" stroke="#047857" stroke-width="2" stroke-linecap="round" stroke-dasharray="1.8 2.4"/><circle cx="20.5" cy="12" r="6" fill="#059669"/><path d="M20.5 9v6M17.5 12h6" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><text x="31" y="16.2" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="600" fill="#065f46">else if / else</text><path d="M114 10l3.5 3.5 3.5-3.5" fill="none" stroke="#047857" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>');
 const SECNAMES=/^(EQ|EC|ET|ED|EH|EX)\d+$|^SECP$/;
 function secRead(b){const out=[];(b.pbSec||[]).forEach((k,i)=>out.push({k,q:b.getInput('EQ'+i)?b.getInputTargetBlock('EQ'+i):null,c:b.getInput('EC'+i)?b.getInputTargetBlock('EC'+i):null,d:b.getInputTargetBlock('ED'+i)}));return out}
 function secBuild(b,kinds){for(const inp of b.inputList.slice())if(SECNAMES.test(inp.name))b.removeInput(inp.name);
@@ -489,7 +490,7 @@ function secBuild(b,kinds){for(const inp of b.inputList.slice())if(SECNAMES.test
   if(k==='elseif'){b.appendValueInput('EQ'+i).setCheck(['P','PH']).appendField(x,'EX'+i).appendField('else if');b.appendValueInput('EC'+i).setCheck('P');b.appendDummyInput('ET'+i).appendField('then:')}
   else b.appendDummyInput('EH'+i).appendField(x,'EX'+i).appendField('else:');
   b.appendStatementInput('ED'+i).setCheck('S')});
- const menu=function(){const own=this.getSourceBlock();const ks=(own&&own.pbSec)||[];return [[{src:VPLUS,width:46,height:16,alt:'+ else'},'none'],['else if …: (another condition)','elseif'],...(ks.includes('else')?[]:[['else: (when nothing above was true)','else']])]};
+ const menu=function(){const own=this.getSourceBlock();const ks=(own&&own.pbSec)||[];return [[{src:VPLUS,width:128,height:24,alt:'+ else if / else'},'none'],['else if …: (another condition)','elseif'],...(ks.includes('else')?[]:[['else: (when nothing above was true)','else']])]};
  b.appendDummyInput('SECP').appendField(new Blockly.FieldDropdown(menu,function(v){if(v&&v!=='none'){const own=this.getSourceBlock();setTimeout(()=>secAdd(own,v),0)}return 'none'}),'VP');
  b.pbSec=kinds.slice()}
 /* rebuild with new kinds, keeping each section's blocks */
@@ -526,7 +527,9 @@ function syncLines1(W){for(const b of W.getAllBlocks(false)){if(b.isInFlyout||!b
 /* the ending dropdown also offers every phrase to add after this one (Dan, 21:44) */
 const PHRASES=[];const PHJ={};
 /* else and else if follow an if on the same line only (batch 31: the body runs to else / else if or a period) */
-function phraseOk(b,label){if(!/^else/.test(label))return true;let x=b;for(let i=0;x&&i<40;i++){if(x.type==='ctx_if'||x.type==='ctx_ifable')return true;if(x.getFieldValue&&x.getFieldValue('END')==='.')return false;const t=x.outputConnection&&x.outputConnection.targetConnection;x=t&&t.getParentInput()&&t.getParentInput().name==='NP'?t.getSourceBlock():null}return false}
+/* the colon of a line is closed once steps or sections hang under it: nothing more joins the end of that line (it would turn the open if into an inline one and strand its steps) */
+const lineClosed=b=>{if(!b)return false;const h=lineHead(b);return chainEnd(h)===b&&!!(h.getInput('DO')&&h.getInputTargetBlock('DO')||(h.pbSec||[]).length)};
+function phraseOk(b,label){if(lineClosed(b))return false;if(!/^else/.test(label))return true;let x=b;for(let i=0;x&&i<40;i++){if(x.type==='ctx_if'||x.type==='ctx_ifable')return true;if(x.getFieldValue&&x.getFieldValue('END')==='.')return false;const t=x.outputConnection&&x.outputConnection.targetConnection;x=t&&t.getParentInput()&&t.getParentInput().name==='NP'?t.getSourceBlock():null}return false}
 const endField=(base)=>new Blockly.FieldDropdown(function(){const blk=this.getSourceBlock&&this.getSourceBlock();const b0=typeof base==='function'?base(blk):base;return [...b0,...optMenu(blk),...PHRASES.filter(([l])=>phraseOk(blk,l)).map(([l])=>['+ '+l,'+'+l])]},function(v){if(typeof v==='string'&&v[0]==='#'){const blk=this.getSourceBlock();setTimeout(()=>optOn(blk,v.slice(1)));return null}if(typeof v==='string'&&v[0]==='+'){const blk=this.getSourceBlock();setTimeout(()=>{insertPhrase(blk,PHJ[v.slice(1)]);look()});return null}
  const blk=this.getSourceBlock();if(blk&&blk.getInput('DO')&&blk.rendered)setTimeout(()=>{tidy();blk.queueRender()});return v});
 /* batch 31: any step can end in a joiner, or in a colon that nests steps under it and hands down its subject and a true/false state */
@@ -723,6 +726,7 @@ function optOn(b,k){const o=(OPTS[b.type]||[]).find(x=>x.k===k);if(!o)return;if(
 function optOff(b,o){if(o.main)b.setFieldValue('',o.main);shape(b);look()}
 function optShape(b){shapeActor(b);
 
+ if(b.getField&&b.getField('PNP')){const on=!lineClosed(b);if(b.getField('PNP').isVisible()!==on){b.getField('PNP').setVisible(on);if(b.rendered)b.queueRender()}}
  {const t=b.outputConnection&&b.outputConnection.targetConnection;if(t&&t.getParentInput()&&(t.getParentInput().name==='TRYP'||(t.getParentInput().name==='Q'&&!kind(b)))){if(b.getField('END'))b.getField('END').setVisible(false);if(b.getField('PNP'))b.getField('PNP').setVisible(false)}}
  for(const o of OPTS[b.type]||[]){if(o.add)continue;const on=optIsOn(b,o)&&optAllowed(b,o);
   if(o.fields)for(const n of o.fields){const f=b.getField(n);if(f)f.setVisible(on)}

@@ -111,6 +111,8 @@ How the else sections behave (built 08:40):
 - **Undo** takes each of these back in one step.
 - **An `else:` or `else if` line** dropped right under such a line is taken in as a section.
 - **A section left on a line with no open if** is flagged.
+- **A closed line takes nothing more after it** (08:55). Once steps or sections hang under a line's colon, its last phrase takes no further phrase: its + and its phrase menu are gone, and a drop there is refused. Adding one would turn the open if into an inline if and strand the steps.
+- **The vertical plus** (08:55, Dan: "something more explanatory … that looks cool") shows a small C with a plus, then "else if / else" and a drop arrow, and glows on hover.
 
 ## 7. Rules that moved into the grammar from the menus
 
