@@ -13,7 +13,7 @@ Each item is its own file in [investigations/](investigations/README.md), writte
 
 1. [The category breakdown of the grammar](investigations/01-grammar-categories.md): findings written 2026-12-11 (chat `investigations-1211`), in the file; waiting for Dan's walk-through.
 2. [`label` and `name`: do we need both?](investigations/02-label-and-name.md): findings written 2026-12-11 (chat `investigations-1211`), in the file; waiting for Dan.
-3. [Comparison modifiers: the set, and how they are named](investigations/03-comparison-modifiers.md): open.
+3. [Comparison modifiers: the set, and how they are named](investigations/03-comparison-modifiers.md): findings written 2026-12-11 (chat `investigations-1211`), in the file; waiting for Dan.
 4. [Concept: how value types are assembled](investigations/04-value-type-model.md): open.
 5. [Specifics, after item 4: the concrete value types, their members, and libraries](investigations/05-value-type-specifics.md): open.
 6. [Memory and clean-up across blocks, steps and runs](investigations/06-memory-and-clean-up.md): open.
