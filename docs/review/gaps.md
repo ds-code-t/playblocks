@@ -261,3 +261,5 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 - G183 (locked 2026-12-10 20:36 as batch 34; not built): "variant" for value-type formats; members (text, content, value) on every type; `original`; every value wrapped in its type with the value member as default; lazy cached members for values, fresh for elements; element types and value types both types.
 
 - G184 (locked 2026-12-10 20:45 as batch 35; not built): a value type word only after the value; no prefix form, no `::`.
+
+- G185 (locked 2026-12-10 23:12 as batch 36; not built): conversions between variants and between any value types, no per-conversion loss, stored form, colour distance and names, the colour block, `exactly`, `within`, `about`, default unit.
