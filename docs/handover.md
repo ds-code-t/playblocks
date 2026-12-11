@@ -186,3 +186,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-11 09:02 (review-1209): Dan held, by voice, a query as one selectable entity and a separate query view that draws what a query means (editable, as an experiment). Recorded in docs/design.md; not built until he says.
 - 2026-12-11 09:22 (review-1209): Dan held, by voice, the nesting rule: a filter (with included) attaches to the nearest thing, goes back up a level after and; that-clauses are written by the blocks. In docs/design.md and the changes log.
 - 2026-12-11 09:26 (review-1209): Dan added to the query-view hold: a list is drawn as its own entity with its items as children; the verb agrees (contains / contain) but agreement never decides where a filter applies.
+- 2026-12-11 09:27 (review-1209): Dan added to the query-view hold: the claim is drawn as the final filter.
