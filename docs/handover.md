@@ -137,3 +137,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-10 18:27 (review-1209): held (not locked) variants shown only under their parent unless tagged, and boolean as the true-or-false type with type words converting after the value.
 - 2026-12-10 18:30 (review-1209): held (not locked) the lexicon rule: element types are things to find (capitalised), value types are the nature of the data (lowercase).
 - 2026-12-10 18:33 (review-1209): held (not locked) dashed value type names, the on-off variant of boolean, and unset values (falsy, neither true nor false, with a clear message).
+- 2026-12-10 18:46 (review-1209): held (not locked) how a value type is defined (recognise, convert, word meanings, entry, default; literal or suffix; variants map to the parent's canonical form).
