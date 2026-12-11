@@ -102,7 +102,6 @@ The blocks rewrite these, so each meaning has one shape and one text:
 | Written | Becomes | Why |
 | --- | --- | --- |
 | a plural subject of a claim | the subject inside the `all` piece: `ensure all Rows are checked` | batch 31; before, a drop-down and the piece both said "all" |
-| an else mouth on the if | `else:` and `else if …:` as lines of their own | one line is one block; one colon opens one mouth |
 | a value with a type chosen on it | the value, then a type-word piece | `"order" key` had two shapes |
 | "every" on a position | a position leading a `for` set means every Nth | batch 27 with batch 31 |
 
@@ -122,7 +121,7 @@ Every step is built from the same parts, in this order: `try`, an actor, `do not
 4. **A group is a unit by itself:** nothing goes in front of it. *It kept `"A" "B" and ("C" or "D")` a list (batch 31).*
 5. **A list item may carry its own filters.** *Batch 31's list rule; before, only the last item could.*
 6. **A type word comes before the filters**, after-states included. *The 2026-12-10 14:03 hold for relations, made general.*
-7. **else: one shape.** Lines of their own; the else mouth is gone. *Batch 31: "an `else:` line pairs with a step that handed a condition down through its colon."*
+7. **else: replaced by Dan's hold (2026-12-11 08:32).** else if and else are sections of the line's C shape, added with a second, vertical plus on the line's first block; see the held line in `docs/design.md`. The separate else lines built on 05:30 are to be undone.
 8. **all: one shape.** The plural subject goes inside the `all` piece, in every block that takes a claim. *Batch 31's own example: `ensure all Rows are disabled`.*
 9. **`for no` stays.** *Batch 28 locked it; batch 31's list of replaced locks does not name it.*
 10. **`is` never takes a value;** a value is compared with `equals`. *Lexicon 5 changed `the Textbox is "Ada"` to `equals`. Batch 36's `is about navy` was an example of `about`, not a decision about `is`; it reads `color equals about navy`.* Colour names stay available as states.
