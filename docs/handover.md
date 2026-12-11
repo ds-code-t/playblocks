@@ -132,3 +132,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-10 17:30 (review-1209): held (not locked) no scopes inside definitions, and variants sliding out from their type in the menus.
 - 2026-12-10 17:41 (review-1209): held (not locked) who owns an override: element overrides beat the word's profile default, pair overrides beat both; at most two operands (owner and input), owner side fixed per category; lists run per item; a place like "between B and C" is one operand.
 - 2026-12-10 17:43 (review-1209): held (not locked) guiding principle 24 in AGENTS.md: the grammar is the logic, not a check run afterwards (Dan stressed it).
+- 2026-12-10 18:03 (review-1209): held (not locked) wildcard references (dashed, explicit run-time error, narrowable), key as a value type variant of text tagged metadata, "keyboard key", it/them skip metadata, tags with a shown switch and live rules, built-in hidden locked tags.
