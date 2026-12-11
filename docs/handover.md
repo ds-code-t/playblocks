@@ -231,3 +231,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-11 15:46 (review-1209): held the plural quantifier drop-down on every plural, always written. Remaining one-shape rules: every Nth via for, name before type.
 - 2026-12-11 15:56 (review-1209): held every-for-all, loop tokens and position patterns (investigation 9). Remaining one-shape rule: name before type. Then the parked questions (singular exactly-one; third-level nesting).
 - 2026-12-11 16:01 (review-1209): held name-before-type as plain text, and text words reading the label. The four one-shape rules are done. Dan raised query evaluation order (inside-out); being discussed.
+- 2026-12-11 16:03 (review-1209): investigation item 10 added (query evaluation order over the composite snapshot). Next: the parked questions (a) plain singular and exactly one, (b) third-level nesting.
