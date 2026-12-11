@@ -73,6 +73,11 @@ Add an item whenever a question about the shape of the design comes up. Mark it 
    - **When does something earn a value type?** (Dan, 11:48) Proposed rule: only when it has one pure form and more than one written form. Otherwise it stays plain text.
      - **Code lists** are one type per concept, with the standard code as the pure form and every name and abbreviation as variants. Countries use ISO 3166-1 (`US`, with `USA` and "United States" as variants). States, provinces, regions and counties are all one `region` type on ISO 3166-2 (`US-AZ`, with "AZ" and "Arizona"), not a type per country. Currencies use ISO 4217, languages and locales BCP 47, time zones the IANA names.
      - This keeps the number of types small, because the variation is in the variants, not in new types.
+   - **Recognising text: certain, guessed, or ambiguous** (Dan, voice, 2026-12-11 11:49 to 11:51). Recognising tries every variant of the type and keeps all that fit. Dates are the clearest case: many written forms, often by country.
+     - **One fit** is certain.
+     - **Several fits** (`01/02/2026`: US or European) is ambiguous. A setting chooses between two behaviours. **Best guess and keep going:** the profile's or locale's preferred variant wins, for example. **Stop:** an "ambiguous date" error that lists the candidates. Naming the variant (`{{d}} us-date`) settles it.
+     - **Either way it is flagged**, even when the best guess was taken and the run went on. The run report shows it.
+     - **Fixing it from the report:** the report is the same object as the script (as decided), so the flag offers to branch off a new version of the script with the variant chosen from a drop-down that lists the candidates. This is the same choice the editor's ambiguity pop-up offers while writing.
 
 5. **Specifics, after item 4: the concrete value types, their members, and libraries** (Dan, voice, 2026-12-11 11:35 to 11:36: "after we do that one … the specific stuff like what would go in a person, and value type … and how members are valued"). Once item 4 has settled the model:
    - **Which value types to define:** person, address, phone number, postal code, email, money, US state names, dates, colours, and so on.
