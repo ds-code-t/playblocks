@@ -49,6 +49,7 @@ Everything below hangs on one rule set. Read this first.
 | On the head of a phrase a relation is a participle; `and containing` returns to that head | `the Row with a Cell containing "A" and containing "B"`: B is on the Row |
 | **New:** a nested thing with two or more filters writes them as that-clauses, so their `and` stays with it | `the Row with a Cell that contains "A" and that contains "B"`: both on the Cell |
 | A second that-level inside takes parentheses | `… a Cell that contains (a Link starting with "x" and ending with "y") and that contains "B"` |
+| **Dan, 09:22:** a filter (`with` included) attaches to the nearest thing; after `and` it goes back up a level; `that` is written by the blocks, never typed | `the Row with a Cell containing "A" with a Button` (Button in the Cell) / `… and with a Button` (Button in the Row) |
 | A claim's object starts a new phrase | `ensure the Table contains a Row containing "A" and containing "B"`: both on the Row |
 | A state after its thing reads `that is …`; a state with a type after it is a front state | `the Checkbox #2 that is checked`, `checked Rows` |
 
