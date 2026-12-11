@@ -16,6 +16,8 @@ Dan asked (02:05 to 02:07): review every block and slot in `sandbox/grammar` aga
 
 ## Still not matching what is locked (to build next, or for Dan)
 
+*Items 1 to 5 below were built at 02:25 (see "Judgment calls"); 6 and 7 stay open.*
+
 1. **`if able to` holds its step in a nested box.** Batch 30: a complete step drops into a slot as a pill. To build: a pill slot that takes one whole step.
 2. **Type bubbles** (batch 37): a slot that needs one type shows that type's bubble (enter's value slot once the target is a Date textbox); the ambiguity pop-up; one side of a comparison setting the other (a colour on the left of `equals` brings a colour bubble). Not built.
 3. **Saved queries** (batch 37): `query` is in the value-type menu, but `save … as query x` is not built.
@@ -23,3 +25,29 @@ Dan asked (02:05 to 02:07): review every block and slot in `sandbox/grammar` aga
 5. **The slot inside a position** has no hint of what goes there (the thing being counted). Batch 32 allows a faint placeholder; Claude's suggestion: a placeholder reading "a thing".
 6. **Menu organisation** (Relations split dropped; "Measures", step rows) is parked for the end, as Dan asked.
 7. Dan saw a × remove a whole block. Not reproduced: a × on an empty position removes the position (there is nothing inside to keep). To check with Dan which block it was.
+
+## Judgment calls while Dan was away (02:14 to 02:30; Dan: "do your judgment call on everything … list your judgment calls")
+
+Grammar page:
+1. **if able to** takes one whole step as a pill in its line (`if able to [click the Accept Button] then:`); the step's own ending is hidden inside the pill. Older examples with a nested step are moved into the pill automatically.
+2. **Type bubbles, one rule:** a slot shows a typed bubble when exactly one value type fits it. Enter into an element whose type declares an entry (Date textbox: us-date) shows that type's bubble; raw text dropped there takes that type. In a check's claim, `equals`, `greater than` and `less than` show a bubble of the subject's value type once the subject has one (a type word after it, or a typed value); an element on its own gives no bubble, since several types fit. The bubble cannot be dragged out or deleted; its value is edited in place. Ambiguity pop-up: not built (no ambiguous case exists in the sandbox yet).
+3. **Operations a type cannot do are not offered:** a value type without an order (colour, boolean, key) gets no `greater than` / `less than`, in the drop-down and in the menus. Read from one table of value-type facts (family, order), not per example.
+4. **save … as query "x"** is the `query` choice on save's `as` drop-down; it reads `save the 3rd Row containing "Late" as query "red"`.
+5. **A plural subject in a check** shows an `all` drop-down; picking some or no wraps the subject in that quantifier block (one representation for quantifiers), and the drop-down hides again.
+6. **Slot hints:** an empty slot's menu says what goes there (a position's slot: "what the position counts: a thing, with its filters"; enter's: "the value to put in"; if able to: "the step to attempt"), instead of a placeholder block.
+7. **Positions:** `1 from last` reads `last`; `first` stays `1st` (batch 27 lets both be choices; one of them changed only).
+8. **Value blocks:** one tolerance drop-down in front (exactly, about, within …); within puts "within N" after the value.
+
+Profile editor (rebuilt as a dashboard, Dan asked for one):
+9. **No floating blocks:** a fixed three-part layout. Left: the kinds as tabs (Element, Value, Relations, States, Tags) and the list of definitions, each marked "here", "override" or the profile it comes from. Middle: the definition as one card. Right: the query box, the tag library and how to read it.
+10. **Required first:** each kind lists its required fields first (element type: find; value type: recognise; relation: owner and input; state: means; a value-type variant: recognise, to parent, from parent), marked red while empty. Optional fields are added with + buttons for the known fields of that kind, or any other name.
+11. **Inherited values are readable:** full-strength text with a dashed grey outline and "from <profile>", not faded. Typing makes this profile's override; × puts the inherited value back.
+12. **Variants nest inside their type's card** as folding sections with their own required fields and the "in the lookup" box; they cannot come apart.
+13. **A Desktop apps profile** was added beside Web pages to show a second branch (Textbox found as a UIA Edit control).
+14. Value types added to the examples: number and query. Relations: equals. The example data moved to `profiles-example.js`, shared with the project views; older saved profiles are replaced once.
+
+Project views (new page, "Project" tab):
+15. **Profiles and flows:** the profile tree top to bottom, each profile with its flows in a column to its right, so inheritance lines never cross them; counts of what each profile defines; "you are here" on the bench flow. Zoom with the wheel or buttons, drag to move, ⤢ to fit. Clicking fades everything outside the selection's scope.
+16. **Files and references:** data files on the left, flows by profile in the middle; a dashed line is a flow reading a data file, an arrow is a flow running another flow.
+17. **Which flows a flow can run:** those in its own profile and the profiles above it; a sibling branch is out of reach (its words may mean something else). Data files belong to the project, so any flow can read them. Both are Claude's calls, to confirm.
+18. A file tree on the left (profiles, flows by profile, data) selects the same items. The flows and data files are a mock; the profiles are the editor's.

@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlayBlocks project views (mock)</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f7f9,#111519);--panel:light-dark(#ffffff,#181d22);--sunk:light-dark(#eef1f4,#14181c);--line:light-dark(#dde2e7,#2a3138);--ink:light-dark(#141a20,#e8ecef);--mute:light-dark(#5d6873,#97a3ad);--faint:light-dark(#9aa4ae,#5c6670);
+ --prof:#3d63dd;--flow:#d9443a;--data:#0f9d76;--hi:#e0a800;--edge:light-dark(#aeb7c0,#4a545e)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible{outline:3px solid var(--hi);outline-offset:1px}
+#top{height:48px;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--panel);overflow-x:auto;white-space:nowrap}
+.tabs{display:flex;gap:2px;background:var(--sunk);border:1px solid var(--line);border-radius:9px;padding:2px}
+.tabs a,.tabs button{display:inline-flex;align-items:center;height:30px;padding:0 14px;border-radius:7px;color:var(--ink);text-decoration:none;font-size:13px;border:none;background:transparent}
+.tabs .on{background:var(--panel);box-shadow:0 0 0 1px var(--line);font-weight:600}
+.ico{width:34px;height:34px;border:1px solid var(--line);border-radius:8px;background:transparent;display:inline-flex;align-items:center;justify-content:center;font-size:16px}
+#main{display:grid;grid-template-columns:260px minmax(0,1fr) 320px;height:calc(100dvh - 48px)}
+@media (max-width:1100px){#main{grid-template-columns:minmax(0,1fr) 300px}#tree{display:none}}
+#tree{border-right:1px solid var(--line);background:var(--panel);overflow:auto;padding:10px 8px}
+#tree h3,#info h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:6px 6px 8px;font-weight:600}
+#tree details{margin-left:10px}#tree>details{margin-left:0}
+#tree summary{cursor:pointer;padding:3px 6px;border-radius:6px;list-style:none}
+#tree summary::-webkit-details-marker{display:none}
+#tree summary::before{content:'▸ ';color:var(--mute);font-size:11px}#tree details[open]>summary::before{content:'▾ '}
+#tree .file{display:block;width:100%;text-align:left;border:none;background:none;padding:3px 6px 3px 24px;border-radius:6px;font-size:13px}
+#tree .file:hover,#tree summary:hover{background:var(--sunk)}
+#tree .file.on{background:var(--sunk);font-weight:600}
+.dot{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:6px;vertical-align:1px}
+#stage{position:relative;overflow:hidden;background:var(--bg);cursor:grab}
+#stage.drag{cursor:grabbing}
+#stage svg{width:100%;height:100%;display:block}
+#zoom{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
+#legend{position:absolute;left:12px;bottom:12px;display:flex;gap:12px;font-size:12px;color:var(--mute);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+#info{border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:14px}
+#info h2{font-size:17px;margin:0 0 4px}
+#info p,#info li{font-size:13px;color:var(--mute);margin:4px 0}
+#info ul{padding-left:18px;margin:4px 0}
+#info .k{font-size:12px;font-weight:600;color:#fff;padding:2px 9px;border-radius:999px}
+#info a{color:var(--prof)}
+.node rect{stroke-width:1.5}
+.node text{font-size:13px;fill:var(--ink)}
+.node .sub{font-size:11px;fill:var(--mute)}
+.node{cursor:pointer}
+.node.dim{opacity:.28}
+.node.sel rect{stroke:var(--hi)!important;stroke-width:3}
+.edge{fill:none;stroke:var(--edge);stroke-width:1.5}
+.edge.inh{stroke-width:2.5}
+.edge.call{stroke:var(--flow);stroke-opacity:.55;marker-end:url(#arrow)}
+.edge.use{stroke:var(--data);stroke-opacity:.55;stroke-dasharray:5 4}
+.edge.dim{opacity:.12}
+.edge.hot{stroke-opacity:1;stroke-width:2.5}
+.here{font-size:10px;font-weight:700;fill:var(--hi)}
+.colhead{font-size:12px;fill:var(--mute);font-weight:600;letter-spacing:.06em}
+</style>
+</head>
+<body>
+<div id="top">
+ <nav class="tabs" aria-label="Views"><a href="index.html">Grammar</a><a href="profiles.html">Profiles</a><a href="project.html" class="on" aria-current="page">Project</a></nav>
+ <nav class="tabs" aria-label="Project views"><button id="vMap" class="on">Profiles and flows</button><button id="vFiles">Files and references</button></nav>
+ <span style="flex:1"></span>
+ <button id="reloadBtn" class="ico" title="Reload" aria-label="Reload"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+</div>
+<div id="main">
+ <aside id="tree" aria-label="Project files"></aside>
+ <section id="stage" aria-label="Diagram"><svg id="svg"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#d9443a" fill-opacity=".7"/></marker></defs><g id="vp"></g></svg>
+  <div id="legend"></div>
+  <div id="zoom"><button class="ico" id="zin" aria-label="Zoom in">+</button><button class="ico" id="zout" aria-label="Zoom out">−</button><button class="ico" id="zfit" aria-label="Fit" title="Fit">⤢</button></div>
+ </section>
+ <aside id="info" aria-label="Details"></aside>
+</div>
+<script src="profiles-example.js"></script>
+<script>
+/* ============ the project: profiles come from the profile editor; flows and data files are a mock ============ */
+let PROF=null;try{PROF=JSON.parse(sessionStorage.getItem('pbProfiles')||'null')}catch(e){}
+const PROFILES=((PROF&&PROF.v===38&&PROF.profiles)||EXAMPLE().profiles).map(p=>({id:p.id,name:p.name,parent:p.parent,defs:p.defs||[]}));
+if(!PROFILES.some(p=>p.id==='desk'))PROFILES.push({id:'desk',name:'Desktop apps',parent:'pb',defs:[]});
+const FLOWS=[
+ {id:'bench',name:'Grammar bench',profile:'web',file:'(this sandbox)',uses:[],calls:[],here:true},
+ {id:'login',name:'login',profile:'web',file:'flows/web/login.flow',uses:['users.csv'],calls:[]},
+ {id:'search',name:'search',profile:'web',file:'flows/web/search.flow',uses:['queries.json'],calls:['login']},
+ {id:'checkout',name:'checkout',profile:'checkout',file:'flows/checkout/checkout.flow',uses:['cards.csv','addresses.csv'],calls:['login','add-to-cart']},
+ {id:'add-to-cart',name:'add to cart',profile:'checkout',file:'flows/checkout/add-to-cart.flow',uses:['products.csv'],calls:['search']},
+ {id:'refund',name:'refund',profile:'checkout',file:'flows/checkout/refund.flow',uses:['orders.json'],calls:['login']},
+ {id:'address-book',name:'address book',profile:'checkout',file:'flows/checkout/address-book.flow',uses:['addresses.csv'],calls:[]},
+ {id:'install',name:'install',profile:'desk',file:'flows/desktop/install.flow',uses:['settings.json'],calls:[]},
+ {id:'report',name:'monthly report',profile:'desk',file:'flows/desktop/report.flow',uses:['orders.json'],calls:['install']}];
+const DATAF=['users.csv','queries.json','cards.csv','addresses.csv','products.csv','orders.json','settings.json'].map(n=>({id:n,name:n,file:'data/'+n}));
+const P=id=>PROFILES.find(p=>p.id===id);
+const chainOf=id=>{const out=[];for(let p=P(id);p;p=p.parent?P(p.parent):null)out.unshift(p);return out};
+/* a flow can call another flow in its own profile or in a profile above it; a sibling profile is out of scope (Claude's judgment call, 2026-12-11) */
+const canCall=(a,b)=>chainOf(a.profile).some(p=>p.id===b.profile);
+const counts=p=>{const c={type:0,vtype:0,op:0,state:0};for(const d of p.defs)if(c[d.kind]!==undefined)c[d.kind]++;return c};
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ============ pan and zoom ============ */
+const svg=document.getElementById('svg'),vp=document.getElementById('vp'),stage=document.getElementById('stage');
+let T={x:40,y:40,k:1};const apply=()=>vp.setAttribute('transform',`translate(${T.x},${T.y}) scale(${T.k})`);
+function zoomAt(f,cx,cy){const k=Math.min(3,Math.max(.25,T.k*f));T.x=cx-(cx-T.x)*k/T.k;T.y=cy-(cy-T.y)*k/T.k;T.k=k;apply()}
+stage.addEventListener('wheel',e=>{e.preventDefault();const r=stage.getBoundingClientRect();zoomAt(e.deltaY<0?1.12:1/1.12,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+let drag=null;stage.addEventListener('pointerdown',e=>{if(e.target.closest('.node')||e.target.closest('button'))return;drag={x:e.clientX,y:e.clientY,tx:T.x,ty:T.y};stage.classList.add('drag');stage.setPointerCapture(e.pointerId)});
+stage.addEventListener('pointermove',e=>{if(!drag)return;T.x=drag.tx+e.clientX-drag.x;T.y=drag.ty+e.clientY-drag.y;apply()});
+stage.addEventListener('pointerup',()=>{drag=null;stage.classList.remove('drag')});
+const fit=()=>{const bb=vp.getBBox();const r=stage.getBoundingClientRect();if(!bb.width)return;const k=Math.min(1.4,Math.min((r.width-60)/bb.width,(r.height-90)/bb.height));T={k,x:(r.width-bb.width*k)/2-bb.x*k,y:30-bb.y*k};apply()};
+document.getElementById('zin').onclick=()=>{const r=stage.getBoundingClientRect();zoomAt(1.2,r.width/2,r.height/2)};
+document.getElementById('zout').onclick=()=>{const r=stage.getBoundingClientRect();zoomAt(1/1.2,r.width/2,r.height/2)};
+document.getElementById('zfit').onclick=fit;
+
+/* ============ drawing helpers ============ */
+const NS='http://www.w3.org/2000/svg';
+const el=(t,a,parent)=>{const n=document.createElementNS(NS,t);for(const [k,v] of Object.entries(a||{}))n.setAttribute(k,v);(parent||vp).appendChild(n);return n};
+function box(x,y,w,h,col,title,sub,id,kind){const g=el('g',{class:'node','data-id':id,'data-kind':kind,transform:`translate(${x},${y})`,tabindex:0,role:'button','aria-label':title});
+ el('rect',{width:w,height:h,rx:10,fill:`color-mix(in srgb, ${col} 12%, var(--panel))`,stroke:col},g);
+ el('rect',{width:5,height:h,rx:2,fill:col},g);
+ const t=el('text',{x:14,y:sub?20:h/2+5},g);t.textContent=title;t.setAttribute('font-weight','600');
+ if(sub){const s=el('text',{x:14,y:37,class:'sub'},g);s.textContent=sub}
+ return g}
+const curve=(x1,y1,x2,y2,cls,id)=>{const mx=(x1+x2)/2;return el('path',{d:`M${x1} ${y1}C${mx} ${y1},${mx} ${y2},${x2} ${y2}`,class:'edge '+cls,'data-e':id})};
+const vcurve=(x1,y1,x2,y2,cls,id)=>{const my=(y1+y2)/2;return el('path',{d:`M${x1} ${y1}C${x1} ${my},${x2} ${my},${x2} ${y2}`,class:'edge '+cls,'data-e':id})};
+
+/* ============ view 1: profiles as a tree, each with the flows it holds ============ */
+let VIEW='map',SEL=null;
+function drawMap(){vp.innerHTML='';const kids=id=>PROFILES.filter(p=>p.parent===id);
+ const W=230,H=52,FW=170,FH=30,GX=50,GY=56,CW=W+18+FW+GX;const pos={};let col=0;
+ /* the profile tree runs top to bottom; each profile's flows sit in a column to its right, so inheritance lines never cross them */
+ const flowsOf=id=>FLOWS.filter(f=>f.profile===id);
+ function place(p,depth){const ks=kids(p.id);let x;if(!ks.length){x=col*CW;col++}else{const xs=ks.map(k=>place(k,depth+1));x=(xs[0]+xs[xs.length-1])/2}pos[p.id]={x,depth};return x}
+ for(const r of PROFILES.filter(p=>!p.parent))place(r,0);
+ const maxD=Math.max(...Object.values(pos).map(v=>v.depth));const depthY=[];let y=0;
+ for(let d=0;d<=maxD;d++){depthY[d]=y;const most=Math.max(0,...PROFILES.filter(p=>pos[p.id].depth===d).map(p=>flowsOf(p.id).length));y+=Math.max(H,most*(FH+8))+GY}
+ for(const p of PROFILES){const a=pos[p.id];a.y=depthY[a.depth];if(p.parent){const b=pos[p.parent];vcurve(b.x+W/2,b.y+H,a.x+W/2,a.y,'inh','p:'+p.id)}}
+ for(const p of PROFILES){const a=pos[p.id];const c=counts(p);
+  box(a.x,a.y,W,H,'#3d63dd',p.name,`${c.type} element · ${c.vtype} value · ${c.op} relation · ${c.state} state`,p.id,'profile');
+  flowsOf(p.id).forEach((f,i)=>{const fx=a.x+W+18,fy=a.y+i*(FH+8);el('path',{d:`M${a.x+W} ${a.y+H/2}C${fx-8} ${a.y+H/2},${fx-10} ${fy+FH/2},${fx} ${fy+FH/2}`,class:'edge'});
+   const g=box(fx,fy,FW,FH,'#d9443a',f.here?f.name+'  ·  you are here':f.name,null,f.id,'flow');if(f.here)g.querySelector('rect').setAttribute('stroke-dasharray','4 3')})}
+ legend([['#3d63dd','profile (inherits from the one above)'],['#d9443a','flow, in the profile whose words it uses']]);wire()}
+
+/* ============ view 2: data files, flows and the references between them ============ */
+function drawFiles(){vp.innerHTML='';const W=170,H=30,GY=12;const pos={};
+ const colX={data:0,flow:330,callee:660};
+ const h1=el('text',{x:0,y:-14,class:'colhead'});h1.textContent='DATA FILES';
+ const h2=el('text',{x:colX.flow,y:-14,class:'colhead'});h2.textContent='FLOWS, BY PROFILE';
+ DATAF.forEach((d,i)=>{pos[d.id]={x:0,y:i*(H+GY)}});
+ let y=0;const groups=PROFILES.map(p=>[p,FLOWS.filter(f=>f.profile===p.id)]).filter(g=>g[1].length);
+ for(const [p,fs] of groups){const t=el('text',{x:colX.flow,y:y+10,class:'colhead'});t.textContent=p.name;y+=18;for(const f of fs){pos[f.id]={x:colX.flow,y};y+=H+GY}y+=14}
+ for(const f of FLOWS){for(const u of f.uses){const a=pos[u],b=pos[f.id];curve(a.x+W,a.y+H/2,b.x,b.y+H/2,'use',`u:${u}>${f.id}`)}
+  for(const c of f.calls){const a=pos[f.id],b=pos[c];const x=colX.flow+W,bend=60+Math.abs(a.y-b.y)*.25;el('path',{d:`M${x} ${a.y+H/2}C${x+bend} ${a.y+H/2},${x+bend} ${b.y+H/2},${x+4} ${b.y+H/2}`,class:'edge call','data-e':`c:${f.id}>${c}`})}}
+ for(const d of DATAF)box(pos[d.id].x,pos[d.id].y,W,H,'#0f9d76',d.name,null,d.id,'data');
+ for(const f of FLOWS){const g=box(pos[f.id].x,pos[f.id].y,W,H,'#d9443a',f.name,null,f.id,'flow');if(f.here)g.querySelector('rect').setAttribute('stroke-dasharray','4 3')}
+ legend([['#0f9d76','data file'],['#d9443a','flow'],['#0f9d76','- - reads data'],['#d9443a','→ runs a flow']]);wire()}
+
+function legend(items){document.getElementById('legend').innerHTML=items.map(([c,t])=>`<span><span class="dot" style="background:${c}"></span>${esc(t)}</span>`).join('')}
+function wire(){for(const n of vp.querySelectorAll('.node')){n.onclick=()=>select(n.dataset.kind,n.dataset.id);n.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(n.dataset.kind,n.dataset.id)}}}if(SEL)highlight()}
+function highlight(){const nodes=[...vp.querySelectorAll('.node')],edges=[...vp.querySelectorAll('.edge[data-e]')];
+ for(const n of nodes)n.classList.remove('sel','dim');for(const e of edges)e.classList.remove('hot','dim');if(!SEL)return;
+ const [kind,id]=SEL;const keep=new Set([id]);
+ if(kind==='flow'){const f=FLOWS.find(x=>x.id===id);f.uses.forEach(u=>keep.add(u));f.calls.forEach(c=>keep.add(c));FLOWS.filter(x=>x.calls.includes(id)).forEach(x=>keep.add(x.id));if(VIEW==='map')chainOf(f.profile).forEach(p=>keep.add(p.id))}
+ if(kind==='data')FLOWS.filter(x=>x.uses.includes(id)).forEach(x=>keep.add(x.id));
+ if(kind==='profile'){chainOf(id).forEach(p=>keep.add(p.id));FLOWS.filter(x=>x.profile===id).forEach(x=>keep.add(x.id));PROFILES.filter(p=>chainOf(p.id).some(c=>c.id===id)).forEach(p=>keep.add(p.id))}
+ for(const n of nodes){if(n.dataset.id===id)n.classList.add('sel');else if(!keep.has(n.dataset.id))n.classList.add('dim')}
+ for(const e of edges){const [a,b]=e.dataset.e.slice(2).split('>');const on=e.dataset.e.startsWith('p:')?keep.has(e.dataset.e.slice(2)):(a===id||b===id);e.classList.toggle('hot',on);e.classList.toggle('dim',!on&&!e.dataset.e.startsWith('p:'))}}
+function select(kind,id){SEL=[kind,id];highlight();info();for(const b of document.querySelectorAll('#tree .file'))b.classList.toggle('on',b.dataset.id===id)}
+
+/* ============ details ============ */
+function info(){const box=document.getElementById('info');
+ if(!SEL){box.innerHTML=VIEW==='map'?`<h3>Profiles and flows</h3><p>Each profile inherits every definition from the one above it; the nearest definition wins. A flow sits in the profile whose words it uses.</p><p>Click a profile to see its scope, or a flow to see what it reads and runs. Drag to move around; the wheel or the buttons zoom.</p>`:`<h3>Files and references</h3><p>Data files on the left, flows in the middle grouped by profile. A dashed line is a flow reading a data file ({{table}}); an arrow is a flow running another flow.</p><p>Click any box to see its connections; the rest fades.</p>`;return}
+ const [kind,id]=SEL;
+ if(kind==='profile'){const p=P(id);const c=counts(p);const fl=FLOWS.filter(f=>f.profile===id);const below=PROFILES.filter(x=>x.parent===id);
+  box.innerHTML=`<span class="k" style="background:#3d63dd">profile</span><h2>${esc(p.name)}</h2><p>Scope: ${chainOf(id).map(x=>esc(x.name)).join(' → ')}</p><p>Defined here: ${c.type} element types, ${c.vtype} value types, ${c.op} relations, ${c.state} states.</p>`+
+   `<p>Flows here: ${fl.length?fl.map(f=>esc(f.name)).join(', '):'none'}.</p><p>Inherited by: ${below.length?below.map(x=>esc(x.name)).join(', '):'no other profile'}.</p><p><a href="profiles.html?p=${encodeURIComponent(id)}">Open in the profile editor</a></p>`}
+ if(kind==='flow'){const f=FLOWS.find(x=>x.id===id);const callers=FLOWS.filter(x=>x.calls.includes(id));const reach=FLOWS.filter(x=>x.id!==id&&canCall(f,x));const out=FLOWS.filter(x=>x.id!==id&&!canCall(f,x));
+  box.innerHTML=`<span class="k" style="background:#d9443a">flow</span><h2>${esc(f.name)}</h2><p>${esc(f.file)}</p><p>Profile: ${chainOf(f.profile).map(x=>esc(x.name)).join(' → ')}</p>`+
+   `<p>Reads: ${f.uses.length?f.uses.map(esc).join(', '):'no data file'}.</p><p>Runs: ${f.calls.length?f.calls.map(c=>esc(FLOWS.find(x=>x.id===c).name)).join(', '):'no other flow'}.</p><p>Run by: ${callers.length?callers.map(x=>esc(x.name)).join(', '):'no other flow'}.</p>`+
+   `<h3>Can run</h3><p>${reach.map(x=>esc(x.name)).join(', ')||'none'} (its own profile and the profiles above it).</p><h3>Out of reach</h3><p>${out.map(x=>esc(x.name)).join(', ')||'none'} (in another branch: its words may not mean the same).</p>`}
+ if(kind==='data'){const d=DATAF.find(x=>x.id===id);const rs=FLOWS.filter(x=>x.uses.includes(id));
+  box.innerHTML=`<span class="k" style="background:#0f9d76">data file</span><h2>${esc(d.name)}</h2><p>${esc(d.file)}</p><p>Read by: ${rs.map(x=>esc(x.name)).join(', ')||'no flow'}.</p><p>Data files belong to the project, so any flow can read them.</p>`}}
+
+/* ============ the file tree ============ */
+function tree(){const t=document.getElementById('tree');const fb=(id,kind,name,col)=>`<button class="file" data-id="${esc(id)}" data-kind="${kind}"><span class="dot" style="background:${col}"></span>${esc(name)}</button>`;
+ t.innerHTML='<h3>Project</h3>'+
+  `<details open><summary>profiles</summary>${PROFILES.map(p=>fb(p.id,'profile',p.name,'#3d63dd')).join('')}</details>`+
+  `<details open><summary>flows</summary>${PROFILES.filter(p=>FLOWS.some(f=>f.profile===p.id)).map(p=>`<details open><summary>${esc(p.name)}</summary>${FLOWS.filter(f=>f.profile===p.id).map(f=>fb(f.id,'flow',f.name,'#d9443a')).join('')}</details>`).join('')}</details>`+
+  `<details open><summary>data</summary>${DATAF.map(d=>fb(d.id,'data',d.name,'#0f9d76')).join('')}</details>`;
+ for(const b of t.querySelectorAll('.file'))b.onclick=()=>{if(b.dataset.kind==='data'&&VIEW==='map')setView('files');select(b.dataset.kind,b.dataset.id)}}
+
+function setView(v){VIEW=v;document.getElementById('vMap').classList.toggle('on',v==='map');document.getElementById('vFiles').classList.toggle('on',v==='files');(v==='map'?drawMap:drawFiles)();info();requestAnimationFrame(fit)}
+document.getElementById('vMap').onclick=()=>{SEL=null;setView('map')};
+document.getElementById('vFiles').onclick=()=>{SEL=null;setView('files')};
+document.getElementById('reloadBtn').onclick=()=>location.reload();
+tree();setView(new URLSearchParams(location.search).get('v')==='files'?'files':'map');
+new ResizeObserver(()=>fit()).observe(stage);
+window.pbProject={select,setView,canCall,FLOWS,PROFILES};
+</script>
+</body>
+</html>

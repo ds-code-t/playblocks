@@ -173,3 +173,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-11 01:30 (review-1209): batches 33 to 37 built into sandbox/grammar (index.html and profiles.html); see the README note. Checks: pf (only the 5 intended value readings changed), ph, drop, v10test, v10check, two, slot, grey, b32, defweb, prof, prof2, new b37 and prof3, all without errors.
 - 2026-12-11 01:58 (review-1209): held and built "+ adds, × takes away" (docs/design.md, after batch 37); ordinal reads as one word.
 - 2026-12-11 02:17 (review-1209): full sandbox review against batches 18 to 37 (docs/research/sandbox-review-2026-12-11.md); fixes published; 7 items still open there.
+- 2026-12-11 02:30 (review-1209): while Dan was away, built review items 1 to 5, rebuilt the profile editor as a dashboard, added project views (project.html). 18 judgment calls listed in docs/research/sandbox-review-2026-12-11.md for Dan.
