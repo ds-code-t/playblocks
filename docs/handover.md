@@ -171,3 +171,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-11 00:59 (review-1209): held parse before resolve, strict typing at references, element bubbles for references, and saved queries (`query` value type) (item 4), for batch 37 when done.
 - 2026-12-11 01:01 (review-1209): batch 37 locked with all holds from 00:18 to 00:59 and one general `element` type. Only menu organisation (parked) stays open. Building 33 to 37 into the sandbox.
 - 2026-12-11 01:30 (review-1209): batches 33 to 37 built into sandbox/grammar (index.html and profiles.html); see the README note. Checks: pf (only the 5 intended value readings changed), ph, drop, v10test, v10check, two, slot, grey, b32, defweb, prof, prof2, new b37 and prof3, all without errors.
+- 2026-12-11 01:58 (review-1209): held and built "+ adds, × takes away" (docs/design.md, after batch 37); ordinal reads as one word.
