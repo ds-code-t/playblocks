@@ -11,7 +11,7 @@ Each item is its own file in [investigations/](investigations/README.md), writte
 
 ## Open
 
-1. [The category breakdown of the grammar](investigations/01-grammar-categories.md): open.
+1. [The category breakdown of the grammar](investigations/01-grammar-categories.md): findings written 2026-12-11 (chat `investigations-1211`), in the file; waiting for Dan's walk-through.
 2. [`label` and `name`: do we need both?](investigations/02-label-and-name.md): open.
 3. [Comparison modifiers: the set, and how they are named](investigations/03-comparison-modifiers.md): open.
 4. [Concept: how value types are assembled](investigations/04-value-type-model.md): open.
