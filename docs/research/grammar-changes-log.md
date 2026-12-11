@@ -74,7 +74,7 @@ Everything below hangs on one rule set. Read this first.
 | `float`, `duration`, `regex`, `times`, `name`, `attribute`, `eu-date`, `seconds`, `minutes` | value types; `seconds` and `minutes` are variants of `duration` | 03:45, 04:30 | lexicon, batch 37 |
 | `color` | the type word is spelled `color`, not `colour` | 04:30 | lexicon |
 | `'{{x}}'` sealed slot, `( … )` expression | written forms of a value | 03:45 | batch 16 |
-| `is a <Type>` | a claim only; `is` never takes a value, `equals` does | 03:45, 05:30 | lexicon 5 |
+| `is` | **Dan, 10:06:** `is` with a state or type as before; `is` with a value is its own comparison word, equal to `equals` by default, each overridable separately; `is a <Type>` allowed in filters too (replaces 05:30's "never a value", "claim only") | 10:06 | |
 | `any of ( … )`, `all of ( … )` | choices on the group | 03:45 | batch 31 |
 | actor (`User Alice clicks`) | in front of a step; the verb takes its -s form; checks take one too (`User Bob verifies …`). **Confirmed by Dan, 09:59** | 03:45 | batch 28 |
 | `do not` / `does not` | a switch on actions | 03:45 | batch 28 |

@@ -196,3 +196,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-11 09:57 (review-1209): Dan: ambiguity from the writer's wording is flagged and theirs to fix; ambiguity the grammar forces is ours to fix. Editor-only hints stay (batch 28's literal do-not hint) and never show in the log as warnings.
 - 2026-12-11 09:59 (review-1209): Dan confirmed the actor: in front of a step, the verb agrees (-s form), checks take one too.
 - 2026-12-11 10:02 (review-1209): Dan confirmed `within` after a count (no margin type; the unit may be written: `3 Rows within 1 Row`).
+- 2026-12-11 10:06 (review-1209): Dan held: `is` with a value is its own comparison word (default = equals, separately overridable); `is a Type` allowed in filters. Sandbox not yet changed.
