@@ -228,3 +228,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-11 15:28 (review-1209): held one joiner per level and "make a list" on an item. Next: the four one-shape rules.
 - 2026-12-11 15:32 (review-1209): held the typed-value one-shape rule. Dan wants to revisit something before the other three one-shape rules (plural all piece, every Nth via for, name before type).
 - 2026-12-11 15:44 (review-1209): held the value-type core as a proposal, investigation item 8. Remaining one-shape rules: plural all piece, every Nth via for, name before type.
+- 2026-12-11 15:46 (review-1209): held the plural quantifier drop-down on every plural, always written. Remaining one-shape rules: every Nth via for, name before type.

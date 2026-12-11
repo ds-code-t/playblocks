@@ -164,3 +164,5 @@ All in `sandbox/grammar/checks/`; all pass as of 08:40.
 **15:32 (Dan, voice, held):** typed value has one shape: the value plus a type-word piece, travelling as a pair; changing the type swaps the word.
 
 **15:44 (Dan, voice, held as a proposal, investigation 8):** value-type core: `original` is the only stored member; `text` its simplest conversion; `value` and `content` value types defaulting to text; a member sharing a type's name is that conversion; type words keep chaining, lazily.
+
+**15:46 (Dan, voice, held):** every plural, top or nested, gets the quantifier drop-down (all, some, no, "2 of" …), always written out, `all` by default.
