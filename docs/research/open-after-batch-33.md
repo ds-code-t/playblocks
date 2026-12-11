@@ -4,6 +4,8 @@ Saved 2026-12-10 19:44 (chat `review-1209`) at Dan's request ("I also [want] eve
 
 ## 1. The fields of a value type (Claude's proposal, 19:12)
 
+**Held (Dan, voice, 2026-12-11 00:18), to go into batch 37 when the batch is done.** The split below stands: required are name, recognise (the pattern that finds the value in text) and, for variants, maps-to-parent; everything else is optional with defaults. Every type also has the four members (original, text, content, value) with defaults, so none of them needs defining. Two optional fields are added: a short description (for menus and tooltips) and example values (documentation that also serves as built-in tests for the recognise rule).
+
 Note: the "normal form" below was later named **format for comparison** and locked in batch 33; this list keeps the earlier wording.
 
 **Mandatory:**
