@@ -1,0 +1,17 @@
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+const p = await b.newPage({ viewport: { width: 1440, height: 860 } }); const errs=[]; p.on('pageerror', e => errs.push(String(e)));
+await p.goto('file://' + process.argv[2]); await p.waitForTimeout(1300);
+await p.evaluate(() => { const s = window.pbSandbox, { act, NM, J, H, St } = s.B; s.ws.clear();
+ const a = Blockly.serialization.blocks.append(act('click', NM('Save', 'Button')), s.ws); a.moveBy(40, 40);
+ const i = Blockly.serialization.blocks.append(J('ctx_if', { END: ':' }, { Q: { block: H('Dialog') }, C: { block: St('visible') } }), s.ws); i.moveBy(60, 300); s.look(); });
+await p.waitForTimeout(300);
+const pos = await p.evaluate(() => { const s = window.pbSandbox; const a = s.ws.getTopBlocks(true)[0], i = s.ws.getTopBlocks(true)[1]; const c = a.getInput('NP').connection; const r = i.getSvgRoot().getBoundingClientRect(); const m = s.ws.getMetrics(); const sc = s.ws.scale; return { sx: r.left + 6, sy: r.top + 10, tx: c.x * sc + s.ws.getOriginOffsetInPixels().x + (s.ws.getParentSvg().getBoundingClientRect().left) + 6, ty: c.y * sc + s.ws.getOriginOffsetInPixels().y + s.ws.getParentSvg().getBoundingClientRect().top + 8 }; });
+await p.mouse.move(pos.sx, pos.sy); await p.mouse.down(); await p.mouse.move(pos.sx + 30, pos.sy - 30, { steps: 5 }); await p.mouse.move(pos.tx, pos.ty, { steps: 12 }); await p.waitForTimeout(200);
+console.log('ghost while dragging:', await p.evaluate(() => !!document.querySelector('.pb-cghost')));
+await p.screenshot({ path: '/home/claude/scripts/g1.png' });
+await p.mouse.up(); await p.waitForTimeout(600);
+console.log('after drop:', await p.evaluate(() => document.querySelectorAll('.pb-cghost').length + ' dragging=' + document.body.classList.contains('pb-drag')), await p.evaluate(() => [...document.querySelectorAll('#reading .read .s')].map(e => e.textContent).join(' / ')));
+await p.evaluate(() => { const t = window.pbSandbox.ws.getToolbox(); t.setSelectedItem(t.getToolboxItems().find(i => i.getName && i.getName() === 'Conditions')); }); await p.waitForTimeout(600);
+await p.screenshot({ path: '/home/claude/scripts/g2.png' });
+console.log(errs); await b.close();

@@ -89,6 +89,7 @@ body.pb-drag .blocklyBlockCanvas .blocklyDropdownRect{fill:rgba(255,255,255,.16)
 /* batch 33: an item with variants slides them out on hover; batch 33: a bare reference is dashed (a wildcard, checked when it resolves) */
 #pluspop .pb-hv>.pb-sub{display:none;margin:0 0 2px 14px;padding-left:6px;border-left:2px solid var(--line)}#pluspop .pb-hv:hover>.pb-sub,#pluspop .pb-hv:focus-within>.pb-sub,#pluspop .pb-hv.pb-open>.pb-sub{display:grid}#pluspop .pb-ar{opacity:.55;float:right}
 .blocklyBlockCanvas .pb-sw image,.card .pb-sw image{opacity:1!important}
+.pb-cghost path{fill:rgba(16,185,129,.12);stroke:#059669;stroke-width:1.5;stroke-dasharray:6 4;pointer-events:none}.pb-cghost text{fill:#047857;font:600 12px system-ui,sans-serif;pointer-events:none}
 .blocklyBlockCanvas .pb-vp image{opacity:.9!important;transition:filter .15s}.blocklyBlockCanvas .pb-vp:hover image{opacity:1!important;filter:drop-shadow(0 0 3px rgba(16,185,129,.7))}.blocklyBlockCanvas .pb-vp .blocklyDropdownText,.blocklyBlockCanvas .pb-vp .blocklyDropdownArrow{display:none}.card .pb-vp image{opacity:.8!important}
 .blocklyBlockCanvas .pb-dash>.blocklyPath{stroke-dasharray:5 3!important;stroke-width:1.5px!important;stroke-opacity:1!important}
 #dictionary,#words{overflow:auto;flex:1;padding:clamp(20px,3vw,40px) max(5vw,16px)}
@@ -117,7 +118,8 @@ body.menu #drawer{display:block}
 .card .mw{overflow-x:auto;overflow-y:hidden}.card .mini{height:60px;min-width:100%}.card pre{margin:0;padding:8px 12px;font:600 15px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;border-top:1px solid var(--line)}.card pre.err{color:#c62828}.card .cn{padding:0 12px 8px;font-size:13.5px;color:var(--mute)}.card .cn span{display:block}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:10px}.gal .card{margin:0}
 #drawer #readbox{max-height:none;border-top:1px solid var(--line)}
-.blocklyToolboxDiv{padding:2px 6px!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:thin}.blocklyToolboxContents{flex-wrap:nowrap!important}.blocklyToolboxCategory{display:inline-block;flex:none}.blocklyTreeRow{margin:0 2px!important;padding:0 8px!important;height:30px!important;line-height:30px!important;white-space:nowrap}
+.blocklyToolboxDiv{padding:4px 6px 12px!important;overflow-x:hidden!important;overflow-y:auto!important;scrollbar-width:thin;box-sizing:border-box}.blocklyToolboxContents{flex-wrap:wrap!important;row-gap:4px}
+#tbgrip{position:absolute;left:0;right:0;bottom:0;height:10px;cursor:ns-resize;display:flex;align-items:center;justify-content:center;z-index:5;touch-action:none}#tbgrip::before{content:'';width:44px;height:4px;border-radius:2px;background:var(--line,#cbd5e1)}#tbgrip:hover::before{background:#059669}.blocklyToolboxCategory{display:inline-block;flex:none}.blocklyTreeRow{margin:0 2px!important;padding:0 8px!important;height:30px!important;line-height:30px!important;white-space:nowrap}
 @media (max-height:520px){.blocklyTreeLabel{font-size:13px!important}}
 #rotate{display:none;position:fixed;inset:0;z-index:2000;background:var(--bg);color:var(--ink);flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
 #rotate svg{width:96px;height:96px}#rotate p{font:600 20px/1.3 "Inter Tight",Inter,sans-serif;max-width:22ch;margin:0}
@@ -636,7 +638,7 @@ const toolbox={kind:'categoryToolbox',contents:[
  {kind:'category',name:'Quantifiers',colour:C.wrap,contents:[L('some, all, no: the only quantifiers inside a phrase.'),blk(Q('some')),blk(Q('all')),blk(Q('no'))]},
  {kind:'category',name:'Group',colour:C.wrap,contents:[L('A group (or right-click › make a group); count of / matches of wrap what follows.'),blk(Grp()),blk(Of('count')),blk(Of('matches'))]},
  {kind:'category',name:'Checks',colour:C.act,contents:[L('Ordinary phrases. Two slots: the subject, and the claim (yellow), which starts as the placeholder is truthy.'),blk(chk('ensure')),blk(chk('verify')),blk(chk('wait until')),blk(chk('wait for')),L('Wrappers: verify: and try: over nested steps.'),blk(J('st_wrap',{W:'verify'})),blk(J('st_wrap',{W:'try'}))]},
- {kind:'category',name:'Conditions',colour:C.ctx,contents:[L('if, if verified, else if: the claim slot; if able to: did the step run without an error.'),blk(J('ctx_if')),blk(J('ctx_if',{VERB:'if verified'})),blk(J('ctx_ifable')),blk(J('ctx_else')),L('Cleanup:'),blk(J('ctx_always')),blk(J('ctx_always',{W:'on fail'}))]},
+ {kind:'category',name:'Conditions',colour:C.ctx,contents:[L('if as a step: its steps go in the C; the green "else if / else" button at the bottom adds sections.'),blk(J('ctx_if',{END:':'},{DO:{block:J('act_one',{V:'click'})}},{extraState:{sec:['else']}})),L('if as a phrase: drop it on the end of a line and the line grows the C (a faint C shows where while you drag).'),blk(J('ctx_if',{END:':'},null,{extraState:{phrase:true}})),L('if verified also records a failure; if able to asks whether a step ran without an error.'),blk(J('ctx_if',{VERB:'if verified'})),blk(J('ctx_ifable')),L('All on one line: if … then …, else … (else here is a phrase after an inline if).'),blk(line(J('ctx_if',null,{Q:{block:H('Dialog')},C:{block:St('visible')}}),J('act_one',{V:'click',END:','}),J('ctx_else'),J('act_one',{V:'click'}))),L('Cleanup:'),blk(J('ctx_always')),blk(J('ctx_always',{W:'on fail'}))]},
  {kind:'category',name:'Actions',colour:C.act,contents:[L('One block per slot layout. The end dropdown: · , ; -> or : (nest steps under it).'),blk(J('act_one')),blk(J('act_into')),blk(J('act_from')),blk(J('act_drag')),blk(J('act_save')),blk(J('act_save',{SV:'get'})),blk(J('act_key')),blk(J('act_wait')),blk(J('act_plain')),L('Steps of their own:'),blk(J('act_run')),blk(J('act_where'))]},
  {kind:'category',name:'Logs',colour:'#6b7280',contents:[L('A log writes its message; a container writes nothing and groups steps.'),blk(J('ctx_log',{LV:'warn',MSG:'Slow page'})),blk(J('ctx_log',{LV:'info'})),blk(J('ctx_container'))]},
  {kind:'category',name:'Loops & context',colour:C.ctx,contents:[L('for every / for any go through members; repeat does it again.'),blk(J('ctx_for')),blk(J('ctx_repeat')),blk(J('ctx_repeat',{MODE:'until'})),blk(J('ctx_in'))]}
@@ -650,6 +652,15 @@ const TBCAP={};for(const c of toolbox.contents){if(!c.contents)continue;const no
  const out=[];for(const x of c.contents){if(x.kind==='label'){if(out.length)out.push({kind:'sep',gap:36})}else out.push(x)}c.contents=out}
 const tbcap=document.createElement('div');tbcap.id='tbcap';tbcap.hidden=true;document.body.appendChild(tbcap);
 let ws=Blockly.inject('ws',{toolbox,horizontalLayout:true,toolboxPosition:'start',renderer:'pbtabs10',theme:mkTheme(dark()),sounds:false,trashcan:false,plugins:{connectionChecker:'pbcheck9'},grid:{spacing:28,length:2,colour:dark()?'#232a31':'#e6eaee',snap:false},zoom:{controls:false,wheel:true,pinch:true,startScale:.95},move:{scrollbars:true,drag:true,wheel:true}});
+/* the toolbox shows every category, wrapped onto rows; its grip at the bottom sets its height (Dan, voice, 08:55) */
+(()=>{const tb=document.querySelector('.blocklyToolboxDiv');if(!tb)return;const g=document.createElement('div');g.id='tbgrip';g.title='drag to make the toolbox taller or shorter';tb.appendChild(g);
+ let H=null;try{H=+localStorage.getItem('pb-tbh')||null}catch(e){}
+ const apply=()=>{tb.style.height=H?H+'px':'';tb.style.maxHeight=H?'none':'40vh';Blockly.svgResize(ws)};apply();
+ let y0=0,h0=0;g.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();y0=e.clientY;h0=tb.offsetHeight;g.setPointerCapture(e.pointerId)});
+ g.addEventListener('pointermove',e=>{if(!g.hasPointerCapture(e.pointerId))return;H=Math.max(44,Math.min(window.innerHeight*.6,h0+e.clientY-y0));apply()});
+ g.addEventListener('pointerup',e=>{try{localStorage.setItem('pb-tbh',String(H||''))}catch(x){}});
+ g.addEventListener('dblclick',()=>{H=null;try{localStorage.removeItem('pb-tbh')}catch(x){}apply()});
+ window.addEventListener('resize',()=>Blockly.svgResize(ws))})();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>ws.setTheme(mkTheme(dark())));
 
 /* ================= helpers ================= */
@@ -999,9 +1010,19 @@ CMR.registry.register({id:'pb_split_phrase',scopeType:CMR.ScopeType.BLOCK,weight
 
 function addClause(b,j){let at=b;while(at.getInputTargetBlock('C2'))at=at.getInputTargetBlock('C2');const n=mk(J('cl_and',{J:j}));at.getInput('C2').connection.connect(n.outputConnection);flash(n);look()}
 /* drop a step block next to the end of a phrase: it joins that line as a phrase (Dan, 21:53) */
-function dropAsPhrase(blk){if(!blk||!blk.makePhrase||blk.isPhrase||blk.getParent()||blk.workspace!==MAIN)return;
+/* while an if is dragged near the end of a line, a faint C shows under that line: what the line will become (Dan, voice, 08:55) */
+let GHOST=null;
+function ghostTarget(d){if(!d||!(d.type==='ctx_if'||d.type==='ctx_ifable')||d.getFieldValue('END')!==':')return null;const me=d.getRelativeToSurfaceXY();let best=null,bd=60;
+ for(const b of MAIN.getAllBlocks(false)){if(b===d||!b.getInput||!b.getInput('NP')||!b.getInput('NP').isVisible()||lineClosed(b)||b.getInputTargetBlock('NP'))continue;let a=b,mine=false;while(a){if(a===d){mine=true;break}a=a.getParent()}if(mine)continue;const c=b.getInput('NP').connection;const dd=Math.hypot(c.x-me.x,c.y-me.y-12);if(dd<bd){bd=dd;best=b}}
+ return best?lineHead(best):null}
+function ghostShow(h){if(!h){if(GHOST){GHOST.remove();GHOST=null}return}const xy=h.getRelativeToSurfaceXY(),hw=h.getHeightWidth();const x=xy.x,y=xy.y+hw.height-2,w=Math.min(Math.max(hw.width*.55,220),420);
+ if(!GHOST){GHOST=Blockly.utils.dom.createSvgElement('g',{'class':'pb-cghost'},MAIN.getCanvas());GHOST.innerHTML='<path/><text/>'}
+ const P=GHOST.querySelector('path'),T=GHOST.querySelector('text');P.setAttribute('d',`M${x} ${y} H${x+18} V${y+44} H${x+w} V${y+64} H${x} Z`);T.setAttribute('x',x+28);T.setAttribute('y',y+30);T.textContent='steps go here';MAIN.getCanvas().appendChild(GHOST)}
+document.addEventListener('pointerup',()=>setTimeout(()=>ghostShow(null),0),true);
+document.addEventListener('pointermove',()=>{if(!dragging){if(GHOST)ghostShow(null);return}const d=Blockly.getSelected&&Blockly.getSelected();ghostShow(ghostTarget(d))},true);
+function dropAsPhrase(blk){ghostShow(null);if(!blk||!blk.makePhrase||blk.isPhrase||blk.getParent()||blk.workspace!==MAIN)return;
  const me=blk.getRelativeToSurfaceXY();let best=null,bd=60;
- for(const b of MAIN.getAllBlocks(false)){if(b===blk||!b.getInput||!b.getInput('NP')||!b.getInput('NP').isVisible())continue;let a=b;let mine=false;while(a){if(a===blk){mine=true;break}a=a.getParent()}if(mine)continue;
+ for(const b of MAIN.getAllBlocks(false)){if(b===blk||!b.getInput||!b.getInput('NP')||!b.getInput('NP').isVisible()||lineClosed(b)||b.getInputTargetBlock('NP'))continue;let a=b;let mine=false;while(a){if(a===blk){mine=true;break}a=a.getParent()}if(mine)continue;
   const c=b.getInput('NP').connection;const d=Math.hypot(c.x-me.x,c.y-me.y-12);if(d<bd){bd=d;best=b}}
  /* a step dropped onto an empty pill slot (if able to …, or the subject of a condition or check) goes in as a pill (batch 30) */
  {let slot=null,sd=bd;for(const b of MAIN.getAllBlocks(false)){if(b===blk)continue;for(const n of ['TRYP','Q']){const inp=b.getInput&&b.getInput(n);if(!inp||!inp.isVisible()||inp.connection.targetBlock())continue;if(n==='Q'&&!CLAIMED.has(b.type))continue;
