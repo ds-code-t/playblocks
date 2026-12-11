@@ -93,6 +93,7 @@ Everything below hangs on one rule set. Read this first.
 | **`as`, Dan 09:36** | after anything, with or without `save`: writes the name into the current step's map, for the rest of the line and the nested steps; `save … as` writes to the flow's map; an unused name is flagged as unused; the blocks show the name as a small tag (subscript), the text keeps `as "d"`; a single-quoted shorthand was dropped (09:39) | 09:36 |
 | `then` | closes the condition of an if | (unchanged) |
 | `try` | in front of the actor; on every action, `wait` included | 03:45, 05:30 |
+| **ensure / verify / try, Dan 09:44** | one family in one slot (stop / soft failure / ignore); in a condition the same slot is `if able to` (try) and `if verified` (verify), on `else if` too; `ensure` not offered in a condition | 09:44 |
 | `,` ending | a line left after its if is dragged away goes back to `.` | 08:40 |
 | **`else if` / `else`** | **Dan, 08:32:** sections of the line's C shape, added with a vertical plus at its bottom; see section 6 | 08:40 |
 | inline `else` | still a phrase on one line after an inline if: `if … then click OK, else click Retry` | (unchanged) |
