@@ -522,6 +522,12 @@ Talked through 17:05 to 19:43 PT (chat `review-1209`), locked at 19:43 ("Hold an
 - **One rule for every comparison**, and **operations versus types** with the tag-branching convention.
 - Not locked, still open: splitting Relations, the name "Measures", the step rows, the mandatory / optional field split of a value type (with "order"), and Claude's 19:40 proposal to call value-type variants "formats" (Dan asked for a review first).
 
+**Held after batch 33 (not locked; Dan, voice, 19:50 to 20:24):**
+- **"Variant" stays the one name for value types too.** Each format of a value type (hex, RGB, US-date, on-off) is a variant: a named subtype that maps to its parent's form and keeps the contract, exactly like a Dropdown variant. "Formats" appears only as a hint in the menus. (Resolves item 2 of `docs/research/open-after-batch-33.md`.)
+- **Members.** `text`, `content` and `value` are ordinary value types, each defined once in the lexicon, sitting in the same suffix slot as `number` or `count` (`the Price text`, `{{x}} content`). Every type, element or value, has a member slot for each of them that says how to get that value from itself: a Textbox's content member reads what is typed in it; a Price's value member reads its text, strips the currency sign and makes it money; a date's text member writes it out (2026-12-10). An empty member uses a default. `raw` has no member: it is always exactly what was entered, and nothing overrides it. Names in the suffix slot are unique.
+- To check against the earlier lock: `raw` already exists (2026-12-08, "tags as value types") as "keep the template unresolved", with `resolve` as its reverse. For a written value both meanings agree (`"{{x}}" raw` is exactly what was entered); for an element, `raw` has no member under this hold.
+
+
 ## Decisions from the voice talk, batch 32: look, checks, logs, definitions, menus (locked, Dan, voice, 2026-12-10 17:02)
 
 Talked through 13:00 to 17:02 PT (chat `review-1209`), locked at 17:02 ("Lock them in and update", after "update the playground with all the things we held"). The full wording stays where each was held; this is the index, checked against earlier locks (the changes to earlier decisions are named).

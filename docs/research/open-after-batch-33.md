@@ -26,7 +26,7 @@ So the smallest possible value type is just a name and a recognise rule; everyth
 
 Question for Dan: hold this mandatory / optional split?
 
-## 2. Calling value-type variants "formats" (Claude's proposal, 19:40; Dan asked for a review)
+## 2. Calling value-type variants "formats" (Claude's proposal, 19:40; Dan asked for a review). Resolved 2026-12-10 ~19:55: "variant" stays the one name; formats are variants; "formats" is only a menu hint (held).
 
 The proposal: for value types, variants are called "formats" (hex, RGB, ISO date, on-off are ways of writing the same data); "format as" is a conversion to that format. Element types keep "variants". Same mechanism under both names.
 
