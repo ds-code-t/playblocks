@@ -20,3 +20,14 @@ Add an item whenever a question about the shape of the design comes up. Mark it 
    - **Option to weigh:** keep both, with `name` defaulting to `label` and either one overridable per type or profile. Since 11:22 the name match and `labelled` read `label`, so the question is whether `name` earns a place of its own.
    - **Also to settle — which members every type must have, and whether each must have a value.** The four with defaults on every type are `original`, `text`, `content` and `value`. `original` cannot be overridden, and `value` falls back to `original`. `label`, `name` and `attribute` are optional members a type defines when it has them.
    - **Related:** a name in front of a type (`"Save" Button`) matches the type's name sources (label, accessible name, visible text …), while `contains`, `starting with` and `ending with` read the text member. Since 11:15 that comparison is the "name match" definition block (`docs/design.md`); making it ignore case is an override of that block. Whether an inline form is also wanted is still open.
+3. **Comparison modifiers: the set, and how they are named** (Dan, voice, 2026-12-11 11:24)
+   - **Today** (lexicon, "Quote styles and comparison modifiers", locked in batch 3):
+     - How a comparison is done is a modifier chosen beside the comparison word, never a quote style.
+     - Each modifier is a definition (a small flow returning true or false) that shows up in the drop-down once defined; profiles define their own and override the defaults.
+     - The default, when none is given, is whitespace-normalised and case-sensitive.
+     - PlayBlocks ships one modifier, `ignoring case`.
+   - **To investigate:**
+     - Which modifiers should ship: ignoring case, ignoring spaces or punctuation, ignoring accents (Unicode normalising), whole word …
+     - One naming pattern for all of them: `ignoring …` reads best after the object (`contains "save" ignoring case`), against `case-insensitive` or similar. Whatever pattern is chosen, every modifier follows it.
+     - Where they apply: every text comparison word (contains, equals, starting with, ending with, matching, labelled), and the name match through an override.
+     - How they show in the blocks and when the text switches to the explicit `labelled` form.
