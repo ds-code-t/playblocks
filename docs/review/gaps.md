@@ -259,3 +259,5 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 - G182 (locked 2026-12-10 19:43 as batch 33; not built): everything in batch 33: builds on dropped, variants as the contract, override ownership and operands, principle 24, references / keys / tags, the menu tree, value types and their definitions, the lexicon rule, tolerance, format for comparison, definition blocks and return, operations versus types. The sandbox's profile editor still shows "builds on".
 
 - G183 (locked 2026-12-10 20:36 as batch 34; not built): "variant" for value-type formats; members (text, content, value) on every type; `original`; every value wrapped in its type with the value member as default; lazy cached members for values, fresh for elements; element types and value types both types.
+
+- G184 (locked 2026-12-10 20:45 as batch 35; not built): a value type word only after the value; no prefix form, no `::`.

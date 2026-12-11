@@ -42,3 +42,10 @@ Claude's review:
 - Split Relations into Text, Placement and Other?
 - The name "Measures" for count of / matches of.
 - The step rows: Checks, Conditions, Cleanup, Actions, Logs, Loops, Context.
+
+## 4. Also open at the end of 2026-12-10 (Dan: "hold on to everything else we're talking about")
+
+- **Conversion on the type or on the element?** For a date Textbox that needs a certain format: Claude's suggestion is that the conversion lives on the date type (its variants, such as US-date) and the element only says which variant it wants, so "enter" converts to that. Not discussed to the end.
+- **Parse before resolve** (Claude's answer at 20:41, to confirm): each step is parsed into its structure before any reference resolves, and a resolved value is only ever dropped into its slot, never read again as syntax. So an empty reference can never create a double colon or split a sentence, without special hidden characters.
+- **Items 1 and 3 above** (the value-type field split, Relations, Measures, step rows).
+- **Build in the sandbox:** batches 33, 34 and 35 are not built yet; the profile editor still shows "builds on".
