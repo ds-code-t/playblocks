@@ -150,4 +150,14 @@ Add an item whenever a question about the shape of the design comes up. Mark it 
      - Screenshots are captured by policy (after interactions, on failure, on demand) and written to disk.
      - Holding one in memory is something a step asks for explicitly: it passes it into a snapshot, or keeps it to restore later.
      - Nothing heavy is kept in memory by default.
+   - **Three words, used exactly** (Dan, voice, 2026-12-11 14:12 to 14:34):
+     - **memory** is Node.js RAM, inside the running process;
+     - **run store** is the disk storage for the length of a run, readable during it;
+     - **archive** is what retention keeps after the run.
+   - **What goes where** (Dan, 14:20 to 14:34; direction, not built):
+     - **Named things live in memory:** the run map, step maps, globals and everything explicitly saved, because they are part of the test.
+     - **Everything not named goes to the run store raw,** as it came in. It is converted only when something reads it, so writing costs no processing. A later step can still reach it through the step that produced it ("step 40's response").
+     - **Heavy things** (binary files, images, any media, large payloads) always live in the run store. Saving one puts only a handle (a file name) in memory, and the file is loaded when a step reads it.
+     - **Heavy media is not captured by default:** only on failure, when a step asks for it, or when a later step references it. This conflicts with the locked default of one screenshot after each page interaction (`docs/design.md`, "Screenshots"); Dan to decide.
+     - **The run store lives wherever the script runs:** on the local machine, or on the VDI when the whole script runs there (service calls included). No separate shipping step is needed.
    - **The output:** a short list of every place PlayBlocks holds values (step maps, flow map, caches, the report, the editor, saved storage), who owns each, when it is released, and which should be weak references.
