@@ -134,6 +134,7 @@ Every step is built from the same parts, in this order: `try`, an actor, `do not
 16. **Every action takes `try`**, `wait` included.
 17. **A type word makes the subject one value:** `the Rows count equals 5`, not "equal".
 18. **Menus ask the grammar about every entry.** No menu has rules of its own.
+19. **"No greater than for a type with no order" is part of the grammar**, not only of a menu, so a drop is refused the same way. *Batches 33 and 37.*
 
 ## 9. What proves it
 
@@ -148,7 +149,10 @@ Scripts in `sandbox/grammar/checks/`. All pass on the published page.
 | `menus.mjs` | nothing a menu offers is refused | 0 |
 | `deep.mjs` | nothing accepted is missing from a menu; no odd readings | 0 |
 
-Limits: the checks cover block to text. There is no typed-text reader yet, so "every text has one parse" is shown by "no two shapes share a text", not by parsing.
+Limits:
+- The checks cover block to text. There is no typed-text reader yet, so "every text has one parse" is shown by "no two shapes share a text", not by parsing.
+- The table covers the pieces of a description and a claim. The rules for whole steps on a line (which phrase may follow which, where an else may sit) are few but still written as code.
+- A plural target of an action (`click the Rows`) is left as written; only a plural subject of a claim is rewritten with `all`.
 
 ## 10. How to add something
 

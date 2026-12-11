@@ -366,6 +366,8 @@ const claimHost=b=>{let x=b;for(let i=0;i<40;i++){const t=x.outputConnection&&x.
 /* where a piece sits: the slot its chain hangs in, and the pieces before it in that chain */
 function chainCtx(b){const pre=[];let f=b;for(let i=0;i<400;i++){const t=f.outputConnection&&f.outputConnection.targetConnection;if(!t)break;const pin=t.getParentInput();if(!pin||pin.name!=='R')return {host:t.getSourceBlock(),name:pin?pin.name:null,pre};f=t.getSourceBlock();pre.unshift(f)}return {host:null,name:null,pre}}
 const legalSeq=(host,name,ps)=>{if(parseList(ps,host?slotSort(host,name):'free').err)return false;
+ /* a subject whose type has no order (a colour, true / false, a key) takes no greater than or less than (batches 33 and 37) */
+ if(host&&name==='C'&&host.getInput('Q')&&ps.some(b=>b.type==='pb_cpl'&&['greater than','less than'].includes(b.getFieldValue('OP')))&&hasNoOrder(subjType(seq(host.getInputTargetBlock('Q')))))return false;
  /* one quantified slot per step (batch 28) */
  if(host&&host.type==='act_drag'&&ps[0]&&ps[0].type==='pb_q'){const other=host.getInputTargetBlock(name==='Q'?'Q2':'Q');if(other&&other.type==='pb_q'&&!ps.includes(other))return false}return true};
 function legal(p,name,c){if(!kind(c))return false;if(name!=='R')return legalSeq(p,name,seq(c));if(!kind(p))return false;const x=chainCtx(p);return legalSeq(x.host,x.name,[...x.pre,p,...seq(c)])}
@@ -819,15 +821,13 @@ function options(b,side){const out=[];const add=(k,fn,test)=>{for(const [label,j
  if(side==='phrase'){for(const [l,js,g] of PHRASES)if(phraseOk(b,l))out.push({k:g,label:l,run:()=>insertPhrase(b,js)});return out}
  const probe=json=>{const n=mk(json);return n};
  if(side==='right'&&WRAPK.has(kind(b))&&b.getInput('E')&&!b.getInputTargetBlock('E'))side='inside';
- const noOrder=(()=>{const h=side==='slot:C'?b:(side==='right'&&kind(b)==='cpl'?claimHost(b):null);return h&&h.getInput('Q')?hasNoOrder(subjType(seq(h.getInputTargetBlock('Q')))):false})();
  const claimSide=side==='slot:C'||(side==='right'&&!!claimHost(b));
- const dropOrder=o=>!(noOrder&&/^(greater|less) than/.test(o.label));
  if(side==='right'){const host=claimHost(b);for(const k of Object.keys(OFFER)){if(k==='each')continue;add(k,json=>insertAfter(b,json),t=>legal(b,'R',t))}
   /* the third slot is gone: a condition with its own subject is added from the plus at the end of the claim */
   if(host&&host.getInput('C2')&&!(b.getInput('R')&&b.getInputTargetBlock('R'))){out.push({k:'Clauses',label:', and … (its own subject)',run:()=>addClause(host,'and')});out.push({k:'Clauses',label:', or … (its own subject)',run:()=>addClause(host,'or')})}}
  else if(side==='left'){const x=chainCtx(b);for(const k of Object.keys(OFFER))add(k,json=>insertBefore(b,json),t=>legalSeq(x.host,x.name,[...x.pre,...seq(t),...seq(b)]))}
  else{const name=side.startsWith('slot:')?side.slice(5):side==='inside'?'E':side==='query2'?'Q2':'Q';for(const k of Object.keys(OFFER))add(k,json=>insertInto(b,name,json),t=>legal(b,name,t))}
- return out.filter(dropOrder)}
+ return out}
 function openPlus(b,side,field,rect){if(!b||b.isInFlyout||b.workspace!==MAIN)return;if(side==='right'&&WRAPK.has(kind(b))&&b.getInput('E')&&!b.getInputTargetBlock('E'))side='inside';const opts=options(b,side);
  const slot=side.startsWith('slot:')?side.slice(5):null;
  /* where a typed word goes, and whether a thing or a value can go there */
