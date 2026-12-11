@@ -84,6 +84,7 @@ Add an item whenever a question about the shape of the design comes up. Mark it 
    - **What each holds:** its members, each member's value type, and which members hold lists. For example, what goes in a person, and an address's street, city, state, postal code and country code.
    - **Variants by country:** addresses in the US, Europe and worldwide, with country codes and each country's written form; also phone numbers and dates.
    - **Libraries to parse and format them,** evaluated for each type. Also a fake-data library (such as faker) for generating a person for tests.
+   - **Library survey, first pass (2026-12-11 11:55):** `docs/research/value-type-libraries.md` (pure JavaScript only; picks, fallbacks, licences, a Faker validity test, gaps PlayBlocks fills itself). Not yet reviewed by Dan.
    - **Found so far** (Dan, 11:33; found 2026-12-11 by a web search, not yet evaluated):
      - Phone numbers: `libphonenumber-js`, a smaller rewrite of Google's libphonenumber. It parses numbers in many written forms (it can also find them in text) and formats them back, national or international.
      - Addresses, worldwide: `libpostal`, a C library with Node bindings (`node-postal`) that labels the parts of an address (house number, road, unit, postcode, city, state, country). It needs the C library installed, which clashes with "no installed helpers" (design, item 5), so it would be optional at most.
