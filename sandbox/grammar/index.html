@@ -72,6 +72,7 @@ body.pb-drag .blocklyBlockCanvas .blocklyDropdownRect{fill:rgba(255,255,255,.16)
 .blocklyFlyout .blocklyPath{filter:none!important}.blocklyFlyout .blocklyText{fill:#fff!important}
 .card image{opacity:0!important}
 .blocklyDropdownRect{fill:rgba(255,255,255,.16)!important;stroke:none!important}
+#tbcap{position:fixed;z-index:5;max-width:min(900px,90vw);font:12px/1.4 Inter,system-ui,sans-serif;color:var(--mute);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 10px;pointer-events:none}#tbcap[hidden]{display:none}
 .tlabel .blocklyFlyoutLabelText{font-weight:400!important;font-size:12px!important}
 .tlabel.p .blocklyFlyoutLabelText{fill:var(--amber)!important;font-weight:600!important}
 .blocklyTreeLabel{font:600 14px Inter,sans-serif}
@@ -290,7 +291,7 @@ const OFF='▾';{const F=Blockly.FieldDropdown.prototype,rt=F.render_;F.render_=
 const NEG=()=>new Blockly.FieldDropdown([[OFF,'no'],['not','yes']]);
 const JOIN=()=>new Blockly.FieldDropdown(function(){const b=this.getSourceBlock&&this.getSourceBlock();return b&&!inActionCtx(b)?[['and','and'],['or','or']]:[['and','and']]});
 function piece(name,colour,tip,build,opts){Blockly.Blocks[name]={init(){this.setOutput(true,'P');this.setColour(colour);this.setInputsInline(true);
- const d=this.appendDummyInput('L').appendField(plus('left'),'PL');if(opts&&opts.join)d.appendField(JOIN(),'J');
+ const d=this.appendDummyInput('L').appendField(plus('left'),'PL');if(opts&&opts.join){d.appendField(JOIN(),'J');this.getField('J').setVisible(false)}
  build.call(this);this.appendDummyInput('RP').appendField(plus('right'),'PR');this.appendValueInput('R').setCheck('P');this.setTooltip(tip)}}}
 const headOpts=function(){const out=[];for(const [s,p] of TYPES){out.push([s,s]);if(p!==s)out.push([p,s+'|pl'])}out.push(['it','it']);out.push(['them','them']);return out};
 piece('pb_head',C.head,'A thing: an element type. The plural means the whole set. "it" points back.',function(){this.getInput('L').appendField(new Blockly.FieldDropdown(headOpts),'HEAD')},{join:true});
@@ -328,13 +329,13 @@ piece('pb_pick',C.wrap,'#2 after a thing: picks first; what follows filters that
 piece('pb_vt',C.vt,'A type word after a value or thing converts it, with the target type\'s own rule (one rule for every conversion): {{flag}} boolean, 5 text, the Price number, {{x}} date text. text, content and value are members (value gives the original unless the type defines its own); original is what was typed or read in.',function(){this.getInput('L').appendField(new Blockly.FieldDropdown([['number','number'],['integer','integer'],['boolean','boolean'],['date','date'],['colour','colour'],['└ hex','hex'],['└ named','named'],['key','key'],['count','count'],['text','text'],['content','content'],['value','value'],['original','original']]),'T')});
 const ORD=n=>n+(n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th');
 function wrapper(name,colour,tip,head,opts){Blockly.Blocks[name]={init(){this.setOutput(true,'P');this.setColour(colour);this.setInputsInline(true);
- const d=this.appendDummyInput('L').appendField(plus('left'),'PL');if(opts&&opts.join)d.appendField(JOIN(),'J');head.call(this,d);d.appendField(plus('inside'),'PI');
+ const d=this.appendDummyInput('L').appendField(plus('left'),'PL');if(opts&&opts.join){d.appendField(JOIN(),'J');this.getField('J').setVisible(false)}head.call(this,d);d.appendField(plus('inside'),'PI');
  this.appendValueInput('E').setCheck('P');this.appendDummyInput('RP').appendField(plus('right'),'PR');this.appendValueInput('R').setCheck('P');this.setTooltip(tip)}}}
 /* the ordinal reads as one word, 2nd, right on the number (Dan, 2026-12-11: the suffix sat too far away); typing still edits the plain number */
 class FieldOrd extends Blockly.FieldNumber{getDisplayText_(){if(this.isBeingEdited_)return super.getDisplayText_();const t=String(this.getValue());return /^\d+$/.test(t)?ORD(+t):super.getDisplayText_()}}
 wrapper('pb_pos',C.wrap,'A position: one pill. Filters first, then picks; wraps everything inside. "every 2nd" takes every Nth; counting restarts inside a range.',function(d){
  d.appendField(new Blockly.FieldDropdown([['the','one'],['every','every']]),'MODE').appendField(new FieldOrd(2,1),'N').appendField(new Blockly.FieldLabel(''),'SUF').appendField(new Blockly.FieldDropdown([['▾','start'],['from last','last']]),'END')
-  .appendField(new Blockly.FieldDropdown([['+to','none'],['to','to']]),'TO').appendField(new FieldOrd(3,1),'N2').appendField(new Blockly.FieldLabel(''),'SUF2').appendField(new Blockly.FieldDropdown([['▾','start'],['from last','last']]),'END2')},{join:true});
+  .appendField(new Blockly.FieldDropdown([['+ to','none'],['to','to']],function(v){const b=this.getSourceBlock();if(b)for(const n of ['N2','END2'])b.getField(n)&&b.getField(n).setVisible(v==='to');return v}),'TO').appendField(new FieldOrd(3,1),'N2').appendField(new Blockly.FieldLabel(''),'SUF2').appendField(new Blockly.FieldDropdown([['▾','start'],['from last','last']]),'END2');for(const n of ['N2','SUF','SUF2','END2'])this.getField(n).setVisible(false)},{join:true});
 wrapper('pb_q',C.wrap,'some, all, no: the only quantifiers inside a phrase, in filters, checks and actions alike (click all Links). They name the set once; only for every goes member by member.',function(d){
  d.appendField(new Blockly.FieldDropdown([['some','some'],['all','all'],['no','no']]),'Q')},{join:true});
 wrapper('pb_group',C.wrap,'A group: made with right-click › make a group on any piece. Holds a list or filters with their own and/or; the text shows parentheses only where it needs them.',function(d){d.appendField('(','OPEN')});
@@ -444,6 +445,10 @@ const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dar
 const mkTheme=d=>Blockly.Theme.defineTheme('pb9'+(d?'d':'l'),{base:Blockly.Themes.Classic,fontStyle:{family:'Inter, system-ui, sans-serif',weight:'600',size:13},
  componentStyles:d?{workspaceBackgroundColour:'#12171c',toolboxBackgroundColour:'#181d22',toolboxForegroundColour:'#e8ecef',flyoutBackgroundColour:'#1e242a',flyoutForegroundColour:'#aab5bf',flyoutOpacity:.98,scrollbarColour:'#39424a',insertionMarkerColour:'#ffd84a',insertionMarkerOpacity:.55}
  :{workspaceBackgroundColour:'#fafbfc',toolboxBackgroundColour:'#f0f2f5',toolboxForegroundColour:'#101418',flyoutBackgroundColour:'#f6f7f9',flyoutForegroundColour:'#4b5660',flyoutOpacity:.98,scrollbarColour:'#cbd2d9',insertionMarkerColour:'#101418',insertionMarkerOpacity:.3}});
+/* the toolbox's notes go in one caption line under the blocks, not in the row of blocks (Dan, 2026-12-11: on a PC the notes pushed the blocks aside) */
+const TBCAP={};for(const c of toolbox.contents){if(!c.contents)continue;const notes=c.contents.filter(x=>x.kind==='label').map(x=>x.text.replace(/:\s*$/,''));TBCAP[c.name]=notes.join('  ·  ');
+ const out=[];for(const x of c.contents){if(x.kind==='label'){if(out.length)out.push({kind:'sep',gap:36})}else out.push(x)}c.contents=out}
+const tbcap=document.createElement('div');tbcap.id='tbcap';tbcap.hidden=true;document.body.appendChild(tbcap);
 let ws=Blockly.inject('ws',{toolbox,horizontalLayout:true,toolboxPosition:'start',renderer:'pbtabs10',theme:mkTheme(dark()),sounds:false,trashcan:false,plugins:{connectionChecker:'pbcheck9'},grid:{spacing:28,length:2,colour:dark()?'#232a31':'#e6eaee',snap:false},zoom:{controls:false,wheel:true,pinch:true,startScale:.95},move:{scrollbars:true,drag:true,wheel:true}});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>ws.setTheme(mkTheme(dark())));
 
@@ -902,7 +907,9 @@ let litConns=[];const unlight=()=>{for(const c of litConns){try{c.unhighlight()}
 function lightSlots(d){unlight();if(!d)return;const ck=MAIN.connectionChecker;const mine=new Set(d.getDescendants(false));const own=[d.outputConnection,d.previousConnection].filter(Boolean);
  for(const b of MAIN.getAllBlocks(false)){if(mine.has(b)||!b.rendered)continue;for(const c of b.getConnections_(false)){if(c.type===Blockly.ConnectionType.OUTPUT_VALUE||c.type===Blockly.ConnectionType.PREVIOUS_STATEMENT)continue;const t=c.targetBlock();if(t&&!t.isShadow())continue;
   for(const o of own){try{if(ck.canConnect(c,o,false)){c.highlight();litConns.push(c);break}}catch(e){}}}}}
-MAIN.addChangeListener(e=>{if(e.type===Blockly.Events.TOOLBOX_ITEM_SELECT||e.type===Blockly.Events.SELECTED)setTimeout(greyToolbox,30);
+function placeCap(){const tb=MAIN.getToolbox&&MAIN.getToolbox();const fl=tb&&tb.getFlyout&&tb.getFlyout();const it=tb&&tb.getSelectedItem&&tb.getSelectedItem();const txt=it&&TBCAP[it.getName&&it.getName()];
+ if(!fl||!fl.isVisible()||!txt){tbcap.hidden=true;return}const r=fl.svgGroup_.getBoundingClientRect();tbcap.textContent=txt;tbcap.style.left=(r.left+8)+'px';tbcap.style.top=(r.bottom+6)+'px';tbcap.hidden=false}
+MAIN.addChangeListener(e=>{if(e.type===Blockly.Events.TOOLBOX_ITEM_SELECT||e.type===Blockly.Events.SELECTED)setTimeout(greyToolbox,30);if(e.type===Blockly.Events.TOOLBOX_ITEM_SELECT||e.type===Blockly.Events.BLOCK_CREATE||e.type===Blockly.Events.CLICK)setTimeout(placeCap,40);
  if(e.type===Blockly.Events.BLOCK_DRAG){if(e.isStart){const d=MAIN.getBlockById(e.blockId);Blockly.renderManagement.finishQueuedRenders().then(()=>lightSlots(d))}else unlight()}});
 /* click to thicken (held 2026-12-10): the clicked block and every container around it thicken; pieces inside them stay; the rest fades. Click it again, or empty space, to go back */
 let focusId=null,focusAt=0,lastClick={id:null,t:0};
