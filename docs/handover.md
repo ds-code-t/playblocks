@@ -200,3 +200,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-11 10:11 (review-1209): Dan held: after `is`, `a` = type check, `the` = found element; `a` not on the subject side (use some); a/the switch on the slot in the blocks; label an optional member.
 - 2026-12-11 10:11 (review-1209): Dan reopened `a` / `the` after `is` and stepped away; review paused before `any of` / `all of`. Nothing to build until he says.
 - 2026-12-11 10:49 (review-1209): Dan held: `is a` one keyword (type check), `the` after `is` a found element; capital `Element` the general type; lowercase `element` kept (strict). Review resumes at `any of` / `all of`.
+- 2026-12-11 10:54 (review-1209): Dan held: the group's joiner is one drop-down (or, and, none of, N of, at least N of); any of / all of dropped. Sandbox still has any of / all of.

@@ -78,7 +78,7 @@ Everything below hangs on one rule set. Read this first.
 | `is a` (one keyword), `the` after `is`, **Dan 10:49** | `is a` / `is an` / `is not a` = type check, no search; `a` alone is only the article; `the` after `is` = a found element (`is the 2nd checked Row`); `some` on the subject side, not `a` | 10:49 | |
 | `Element` (capital), **Dan 10:49** | the general element type to search for, parent of every element type; the profile decides page or desktop | 10:49 | |
 | lowercase `element` | kept, strict (the reference must already hold an element); `{{x}} Element` falls back to a label search | 10:49 | batch 37 |
-| `any of ( … )`, `all of ( … )` | choices on the group | 03:45 | batch 31 |
+| group joiner, **Dan 10:54** | one drop-down: `or`, `and`, `none of`, `2 of`, `at least 2 of` …; `or` / `and` between items, the rest in front of the group; `any of` / `all of` (03:45) dropped | 10:54 | batch 31 |
 | actor (`User Alice clicks`) | in front of a step; the verb takes its -s form; checks take one too (`User Bob verifies …`). **Confirmed by Dan, 09:59** | 03:45 | batch 28 |
 | `do not` / `does not` | a switch on actions | 03:45 | batch 28 |
 | `within N` | after a counted thing: `3 Rows within 1` passes on 2 to 4. **Confirmed by Dan, 10:02:** no margin type; `within` already marks the number as a margin, in the type's unit, which may be written for readability (`3 Rows within 1 Row`) | 03:45 | batch 36 |
