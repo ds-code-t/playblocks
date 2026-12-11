@@ -189,3 +189,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-11 09:27 (review-1209): Dan added to the query-view hold: the claim is drawn as the final filter.
 - 2026-12-11 09:30 (review-1209): Dan held, by voice: units that say how a value is written are variants (duration: ms, seconds, minutes, hours, days); units stay only for margins. A pass over every value type is in docs/plan.md.
 - 2026-12-11 09:36 (review-1209): Dan held, by voice, `as` after anything writes to the current step's map (nested steps inherit it); `save … as` writes to the flow's map. Under discussion: a single-quoted name right before a query unit as shorthand for `as`.
+- 2026-12-11 09:39 (review-1209): Dan held: the text keeps one form, `as "d"`; the blocks show the name as a small subscript tag. Single-quoted name shorthand dropped.

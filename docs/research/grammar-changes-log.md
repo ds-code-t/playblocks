@@ -90,7 +90,7 @@ Everything below hangs on one rule set. Read this first.
 | `and` / `or` between list items | before the last item; an item of several words in single quotes | (batch 31) |
 | `that` | see section 3 | 05:30 |
 | `as` | on every step that ends in a colon (press, run, wait, the plain verbs included) | 02:56, 04:30 |
-| **`as`, Dan 09:36** | after anything, with or without `save`: writes the name into the current step's map, for the rest of the line and the nested steps; `save … as` writes to the flow's map; an unused name is flagged as unused | 09:36 |
+| **`as`, Dan 09:36** | after anything, with or without `save`: writes the name into the current step's map, for the rest of the line and the nested steps; `save … as` writes to the flow's map; an unused name is flagged as unused; the blocks show the name as a small tag (subscript), the text keeps `as "d"`; a single-quoted shorthand was dropped (09:39) | 09:36 |
 | `then` | closes the condition of an if | (unchanged) |
 | `try` | in front of the actor; on every action, `wait` included | 03:45, 05:30 |
 | `,` ending | a line left after its if is dragged away goes back to `.` | 08:40 |
