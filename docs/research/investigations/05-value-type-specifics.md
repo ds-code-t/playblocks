@@ -1,6 +1,6 @@
 # Investigation 5: Specifics, after item 4: the concrete value types, their members, and libraries
 
-Status: findings written 2026-12-11 17:00 (chat `investigations-1211`); waiting for Dan, after item 4. How to run it: [README.md](README.md). Do not build, hold or lock anything from here; findings go to Dan.
+Status: findings written 2026-12-11 16:55 (chat `investigations-1211`); waiting for Dan, after item 4. How to run it: [README.md](README.md). Do not build, hold or lock anything from here; findings go to Dan.
 
 ## Read first
 
@@ -35,7 +35,7 @@ For each ship-first type: pure form, members and their types, variants (by count
 
 ## Findings
 
-Written 2026-12-11 17:00 (chat `investigations-1211`). Investigation only: nothing here is held or locked, and nothing was built or changed.
+Written 2026-12-11 16:55 (chat `investigations-1211`). Investigation only: nothing here is held or locked, and nothing was built or changed.
 
 **This rests on item 4 as written up, which Dan has not walked through yet.** Three of its choices shape the rows below: a currency is a part of money, not a variant (4, section 3.4); country forms are one family with the country as input (3.5); a generated value must pass its own type's recognise (statement 8). If those change, the rows change with them.
 

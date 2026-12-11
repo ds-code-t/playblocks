@@ -16,7 +16,7 @@ Each item is its own file in [investigations/](investigations/README.md), writte
 3. [Comparison modifiers: the set, and how they are named](investigations/03-comparison-modifiers.md): findings written 2026-12-11 (chat `investigations-1211`), in the file; waiting for Dan.
 4. [Concept: how value types are assembled](investigations/04-value-type-model.md): findings written 2026-12-11 (chat `investigations-1211`), in the file; waiting for Dan's walk-through.
 5. [Specifics, after item 4: the concrete value types, their members, and libraries](investigations/05-value-type-specifics.md): findings written 2026-12-11 (chat `investigations-1211`), in the file; waiting for Dan, after item 4.
-6. [Memory and clean-up across blocks, steps and runs](investigations/06-memory-and-clean-up.md): open.
+6. [Memory and clean-up across blocks, steps and runs](investigations/06-memory-and-clean-up.md): findings written 2026-12-11 (chat `investigations-1211`), in the file; waiting for Dan.
 7. [Chaining: can every step chain?](investigations/07-chaining.md): open.
 8. [A small core for value types](investigations/08-value-type-core.md): open.
 9. [Quantifiers: `every` in place of `all`](investigations/09-every-for-all.md): open.

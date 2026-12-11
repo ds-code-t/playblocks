@@ -1,6 +1,6 @@
 # Investigation 6: Memory and clean-up across blocks, steps and runs
 
-Status: open. How to run it: [README.md](README.md). Do not build, hold or lock anything from here; findings go to Dan.
+Status: findings written 2026-12-11 17:00 (chat `investigations-1211`); waiting for Dan. How to run it: [README.md](README.md). Do not build, hold or lock anything from here; findings go to Dan.
 
 ## Read first
 
@@ -54,4 +54,114 @@ The list of every place PlayBlocks holds values, its owner, when it is released,
 
 ## Findings
 
-(none yet)
+Written 2026-12-11 17:00 (chat `investigations-1211`). Investigation only: nothing here is held or locked, and no code was changed. The code was read, and three small read-only experiments were run.
+
+### Short answer
+
+- **Clean-up is mostly automatic already.** Step, test and flow maps hang off the test through weak references, and nothing holds a finished step's map. The reporter writes each step's values to disk as they happen and keeps nothing for the length of the run.
+- **Dan's 14:07 direction is already built** (data-model decision 12): every reference a step resolves and every value it saves is written to the record on disk, masked, with its step. What is missing is small (section 3).
+- **Four places hold values with no owner and no release** (section 2). One of them also breaks principle 15: a named step's saved values can be read by a later test.
+- **"Run store" is already the name of something else in the code,** and that thing works differently from the 14:40 hold in three ways (section 4). This is the main point for Dan.
+- **Two limits on the held ideas:** a `WeakMap` cannot be keyed by a plain text or number, and the heap figure Node reports does not include screenshots.
+
+### 1. Every place values are held
+
+**In memory (Node RAM)**
+
+| Place | What it holds | Owner | Released | Verdict |
+| --- | --- | --- | --- | --- |
+| Step map | names given with `as`, saves to the step, and every earlier save to each name | the step | when its block ends: only the child points to the parent, never the other way | fine |
+| Test map | saves to the test | the test | when the test ends (a `WeakMap` keyed by Playwright's test object) | fine |
+| Flow map | the values passed in and saved inside | the flow call | when the call ends | fine |
+| Save history | every value ever saved under one name, oldest first (data-model decision 9) | the map the name is in | with that map | grows; see section 2 |
+| Named or saved element | its description, its key and a frozen copy of its values; no live handle | the name's map | with that map | fine, and as the question describes it |
+| Definitions (`defineValue`, `where` blocks) | the last value made and when | the definition | step-level: with the step (weak). Project-level: when the worker ends | fine |
+| An element held on a big page | one handle | the step | when the step ends | fine |
+| Per-page watchers, hooks, overlays | 67 weak structures in `src/steps`, keyed by the page or context | the page | with the page | fine |
+| Data files as read | parsed YAML and JSON, by file | the worker | never; re-read when a file changes | fine: bounded by the project's files |
+| Reporter (main process) | each attempt's step list until that test ends; the spec text of each file | the reporter | the attempt at test end; the rest at run end | fine |
+| **Finished named steps** | the saved values and status of every named step, and of every step with an id | nobody (a map at the top of `src/data/layers.ts`) | **never** (only a test-only reset) | section 2 |
+| **Mask store** | the hidden text behind each `mask` key | nobody (`src/template/tagged.ts`) | **never** (only a test-only reset) | section 2 |
+| **Compiled expressions** | one compiled form for each distinct `{{ }}` text | nobody (`src/template/query.ts`) | **never** | section 2 |
+
+**On disk during the run**
+
+| Place | What it holds | Released |
+| --- | --- | --- |
+| The events file of each attempt | every resolved reference, fill, save, definition use and service call, masked, with its step; a value longer than 2,000 characters is cut, with its full size noted | folded into `record.json` and `log.jsonl` when the test ends |
+| Step pictures | one file for each distinct picture in a launch, named by the hash of its bytes (`shots/<hash>.png`) | with the launch |
+| The run map's file (`.run-store/store.json`) | everything saved "to the run", shared by all workers | deleted when the next run starts |
+
+**After the run (the archive)**
+
+| Place | What it holds | Released |
+| --- | --- | --- |
+| `playblocks-results/<launch>/` | records, logs, pictures | after 3 days or past 2 GB, oldest first; pinned launches stay (locked 2026-12-05, settings `keepRunsDays` and `keepRunsSize`) |
+| The dashboard's file and a published dashboard | an index built from the records | its own retention |
+| The project library (optional) | history of runs and files | explicit |
+
+**In the browser (the Workbench editor):** the undo history, bounded by its length. It is in the page, not in Node.
+
+### 2. The four places with no owner
+
+1. **Finished named steps outlive their test.** Experiment: a step named `placeOrder` saves an id; a fresh test map created afterwards reads `{{placeOrder.id}}` and gets the first test's value. So on the same worker a later test can see an earlier test's values, and which tests share a worker is not fixed. Principle 15 says nothing carries over unless a test opts in by name. Memory grows the same way, for as long as the worker lives. A fix would tie these values to the test that ran the step, keeping only the ones shared on purpose (`reuse: 'run'`).
+2. **Save history is unbounded.** Experiment: 200 saves of a 1 MB text under one name keep 200 entries and 200 MB. This is the locked rule (a loop that saves several times loses nothing), and `keeping the last 3` exists, so nothing is wrong; but it is where memory goes first. The held rule for large values solves it if it applies to every entry of the history, not only the latest.
+3. **The mask store never lets go.** Each distinct masked text is put in a map under its own key, and only a test helper clears it. The other mask list (values under secret keys) is already dropped when its test ends. Secrets should not stay in memory longer than the test that made them.
+4. **The compiled-expression cache has no limit.** Normally small, but a template that splices a changing value into an expression (`{{orders[{{index}}].id}}`) makes a new entry on every pass of a loop. A cap (keep the most recent few hundred) is enough.
+
+Items 3 and 4 are small judgment calls. Item 1 needs Dan, because it changes what a test can see.
+
+### 3. What a step records, and what is still to settle
+
+Built today, for every step, written to disk at once:
+- **Each reference it resolved:** the reference, where the value came from, the value (masked; cut at 2,000 characters with the full size noted), and the names an expression read.
+- **Each sentence before and after filling.**
+- **Each save:** the name, where it went, the value (masked, cut the same way).
+- **Each use of a definition,** and whether it gave its last value or a new one.
+- **Each service call,** request and response.
+- **Each check:** the sentence and whether it passed.
+
+Still to settle:
+- **A cut value cannot be read back whole.** A later run or the editor gets the first 2,000 characters and the size. Where the full content is kept as a file (section 4), the record should carry that file's name next to the cut text.
+- **A check does not record what it read.** It records pass or fail, not the text or number found on the page. For a report, a branch or a replay that is the most useful value of all. Recommended: record it, masked and cut like the rest.
+- **Reading back:** the record tools and the dashboard's index already read these entries; nothing new is needed.
+
+### 4. The run store: a name clash and three differences
+
+**The name is taken.** Since 2026-12-02 ("new call 5") the code and its comments call the run map's file "the run store": one global store for the whole run, shared by all tests and all workers, a file with a lock (`src/data/runstore.ts`). The 14:40 hold uses "run store" for something else: a place on disk for the heavy content of saved values.
+
+**They differ in three ways:**
+
+| | The built run store (the run map's file) | The 14:40 hold |
+| --- | --- | --- |
+| What goes in | every value saved "to the run", small or large, written inside one JSON file that is rewritten on each save | only heavy content; the map keeps a small reference |
+| Who shares it | all tests and all workers | "each parallel scenario has its own" |
+| Across machines | in whole-run mode the map is held by the initiator and each machine calls back to it (2026-12-06, design part 7) | "nothing ever reaches back into a run store" |
+
+**A way to make them one design:**
+- **Two words for two things.** The **run map** is what exists: names, small values and references, shared by the workers. The **run store** is the new part: content files named by the hash of their bytes. It is the same store the step pictures already use, which is what the 14:41 "one file, many destinations" asks for.
+- **One content folder per run, on the machine where the script runs.** Files are named by hash, so two workers writing at once never clash, and the same content saved twice is one file. A worker has to be able to read a file that another worker saved to the run, so the folder cannot be private to one scenario. What is private is the reference: a value saved to a step or a test is reachable only through that step's or test's map.
+- **Clean-up needs no counting.** At the end of the run, the files the records point at are kept by the archive's retention, and everything else is deleted. The folder is also emptied when the next run starts, as today, so a crashed run leaves nothing behind.
+- **The one case this does not cover:** a heavy value saved to the run while several machines share one run map. The reference would reach the other machines and the file would not. Either such a save sends its content to the initiator with the reference (the "explicit hand-off", done for the writer), or it is refused with a clear message.
+
+### 5. Two limits on what was held
+
+- **Weak references need an object.** A `WeakMap` cannot use a text or a number as its key, so "a cache keyed by the value" works only for values wrapped in an object. Item 4's finding removes the need: a plain value cannot change, so it needs no cache with a lifetime. The weak structures that matter are the ones keyed by a step, a test or a page, and those are already weak (9 in `src/data`, 67 in `src/steps`).
+- **The heap figure misses binary data.** Experiment: holding a 50 MB buffer raises Node's "external" memory by 50 MB and its heap by nothing. Screenshots and files are buffers. A safety valve that watches only the heap would not see the heaviest things, so it has to watch both figures. With large values going to disk when they are saved, the valve is a second line of defence for very many medium-sized values.
+
+### 6. Which should be weak references
+
+- **Already weak, and right:** anything keyed by a step, a test, a flow or a page.
+- **Must not be weak:** the maps that own names (the step, test, flow and run maps) and anything on disk. They are the owners.
+- **Should get an owner instead of living forever:** finished named steps (the test), the mask store (the test or the map the masked value is saved in), the compiled-expression cache (a size limit).
+
+### 7. For Dan to decide
+
+1. **The words:** "run map" for what exists and "run store" for the content files, or another word for the new part. The code and the 2026-12-02 documents would be brought into line either way.
+2. **Heavy values saved to the run** (section 4): one content folder per run that workers share, and what happens across machines (send the content with the reference, or refuse).
+3. **Finished named steps** (section 2, item 1): scope them to their test, so principle 15 holds. This changes behaviour: a test that reads another test's named step today would stop working unless the step is shared on purpose.
+4. **What "large" means:** always for pictures, files and other binary content; for text and objects, a size set by a setting. A default is needed (1 MB is suggested).
+5. **Large values in the save history** go to the run store entry by entry (section 2, item 2). Recommended.
+6. **Record what a check read,** and carry the content file's name with a cut value (section 3). Recommended.
+7. **The safety valve watches both memory figures** (section 5). Recommended.
+8. **Small, no decision needed unless Dan objects:** release the mask store with its test; cap the compiled-expression cache.
