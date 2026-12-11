@@ -266,3 +266,4 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 - G186 (locked 2026-12-10 23:22 as batch 37; not built): `original` is the input to the last conversion, typed, so chains keep their history (`original original`); the text member gives a plain text value with no history, so asking for it cuts the chain inline.
 - G186 note (2026-12-10 23:26, held): Dan dropped value history; a conversion gives a plain new value, `original` is what was typed or read in for that value. Batch 37 superseded once locked.
+- G187 (locked 2026-12-10 23:28 as batch 38; replaces G186; not built): no value history; a conversion gives a plain new value; original, text, content and value give plain values; `original` is what was typed or read in for that value; keep earlier values by saving.
