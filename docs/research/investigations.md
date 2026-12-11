@@ -143,6 +143,8 @@ Add an item whenever a question about the shape of the design comes up. Mark it 
      - **Nothing unsaved goes into it.** Replay and reports come from the run record and the logs, which existed before and keep their own settings.
      - **It is on disk, wherever the script runs** (local machine or VDI). It can be read during the run, and it is cleaned up after the run.
      - Each parallel scenario has its own run store.
+     - **A safety valve for memory** (Dan, voice, 14:41): Node reports its own heap use. When it nears the limit, the largest saved values can be moved out to the run store, leaving references in the maps, like a computer swapping to disk. Steps see no difference except a slower read. The threshold is a setting.
+     - **One file, many destinations** (Dan, 14:41): a screenshot or other heavy file is written once, named by the hash of its bytes, and every destination points to that one copy: the run store, PlayBlocks' own reports and logs, ReportPortal and other reporters. Each destination's form (resized, another format, embedded) is made from it when needed and can itself be kept by hash. The records already store step screenshots this way (`shots/<id>.png`, one copy per launch, no repeat attachments); the run store and the reporters should share that one store, not keep copies of their own.
    - **Rule: screenshots and other heavy things in memory are explicit** (Dan, 14:10, as a rule, not to build now).
      - Screenshots are captured by policy (after interactions, on failure, on demand) and written to disk.
      - Holding one in memory is something a step asks for explicitly: it passes it into a snapshot, or keeps it to restore later.
