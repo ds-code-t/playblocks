@@ -160,3 +160,5 @@ All in `sandbox/grammar/checks/`; all pass as of 08:40.
 **15:26 (Dan, voice, held):** `then` becomes a stored keyword marking where a condition ends and the action begins (`if A is visible then click B`), and is written too when the if ends a line with a nested body (`if A is visible then:`). Changes batch 30 (then as a view word only).
 
 **15:28 (Dan, voice, held):** one joiner per level confirmed (`and` or `or`, never both; mix by grouping). In the blocks, "make a list" on one item turns it into a one-item list to add to, with its own joiner.
+
+**15:32 (Dan, voice, held):** typed value has one shape: the value plus a type-word piece, travelling as a pair; changing the type swaps the word.
