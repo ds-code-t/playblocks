@@ -69,3 +69,8 @@ Claude's review:
   - Settled 01:01 (locked): one general lowercase `element` type, no lowercase twins.
 - **Items 1 and 3 above** (the value-type field split, Relations, Measures, step rows).
 - **Build in the sandbox:** batches 33, 34 and 35 are not built yet; the profile editor still shows "builds on".
+
+## 5. Open after the sandbox build (Dan, voice, 2026-12-11 01:03)
+
+- **An `action` value type**, held as the item for after the build: a reference that holds a step, like a saved query but run when used.
+- **Bare template references as placeholders for a verb and other kinds**: how they fit the grammar and how they look in the blocks. Related, already in the design: R9, widened ("a template is its own block, declarable as any kind (verb, context, value, element type, coupling…) and narrowable"), and parse before resolve (a resolved value is never read as grammar).
