@@ -3,7 +3,7 @@
 status: active
 purpose: Work through docs/research/investigations/ 01-10 in order, investigate only, findings written in each file
 started: 2026-12-11T23:28:27Z
-last seen: 2026-12-11T23:44:31Z
+last seen: 2026-12-11T23:49:24Z
 inbox mark: 2026-12-11T23:28:27Z
 
 ## Log
@@ -15,3 +15,4 @@ inbox mark: 2026-12-11T23:28:27Z
 - 2026-12-11T23:40:49Z claimed investigation-03-comparison-modifiers
 - 2026-12-11T23:44:29Z released investigation-03-comparison-modifiers: Findings written: ignoring + a list of cleaners, exactly as the strict direction
 - 2026-12-11T23:44:31Z claimed investigation-04-value-type-model
+- 2026-12-11T23:49:24Z released investigation-04-value-type-model: Findings written: the model as ten statements, checked against item 8, twelve choices for Dan
