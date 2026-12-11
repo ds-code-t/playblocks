@@ -131,3 +131,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-10 17:26 (review-1209): held (not locked) variants simplified: a variant = a named definition keeping its parent's contract; dragging it into the parent's lookup makes its query a subquery of the parent's; otherwise plain referencing; no "builds on" or "acts as".
 - 2026-12-10 17:30 (review-1209): held (not locked) no scopes inside definitions, and variants sliding out from their type in the menus.
 - 2026-12-10 17:41 (review-1209): held (not locked) who owns an override: element overrides beat the word's profile default, pair overrides beat both; at most two operands (owner and input), owner side fixed per category; lists run per item; a place like "between B and C" is one operand.
+- 2026-12-10 17:43 (review-1209): held (not locked) guiding principle 24 in AGENTS.md: the grammar is the logic, not a check run afterwards (Dan stressed it).
