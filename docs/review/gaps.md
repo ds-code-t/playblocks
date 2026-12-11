@@ -264,4 +264,4 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 - G185 (locked 2026-12-10 23:12 as batch 36; not built): conversions between variants and between any value types, no per-conversion loss, stored form, colour distance and names, the colour block, `exactly`, `within`, `about`, default unit.
 
-- G186 (locked 2026-12-10 23:22 as batch 37; not built): `original` is the input to the last conversion, typed, so chains keep their history (`original original`); saving a text member starts a fresh chain.
+- G186 (locked 2026-12-10 23:22 as batch 37; not built): `original` is the input to the last conversion, typed, so chains keep their history (`original original`); the text member gives a plain text value with no history, so asking for it cuts the chain inline.
