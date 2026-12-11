@@ -224,3 +224,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-11 15:13 (review-1209): held "for no" stays legal, runs nothing, marked in the drop-down. Dead-code shading raised by Dan, being discussed.
 - 2026-12-11 15:13 (review-1209): held dead-code shading (design.md). Next review item: "run flow".
 - 2026-12-11 15:20 (review-1209): held run scenario → run test, and run flow / run test as ordinary steps. Next: one joiner per level, then the four one-shape rules.
+- 2026-12-11 15:26 (review-1209): held `then` as a stored keyword, written inline and before a nested body (changes batch 30). Investigation item 7 added (chaining). Next: one joiner per level.
