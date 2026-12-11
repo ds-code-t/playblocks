@@ -264,5 +264,4 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 
 - G185 (locked 2026-12-10 23:12 as batch 36; not built): conversions between variants and between any value types, no per-conversion loss, stored form, colour distance and names, the colour block, `exactly`, `within`, `about`, default unit.
 
-- G186 (locked 2026-12-11 00:13 as the new batch 37; the earlier batches 37 and 38 and G187 are dropped; not built): the value member gives the original unless the value type defines its own value; original is always what was typed or read in.
-- G188 (locked 2026-12-10 23:33 as batch 39; not built): one conversion mechanism; a type word after a value, a comparison across types and a slot wanting another type are all the target type's conversion rule, which sees the whole incoming value and gives a plain new value.
+- G186 (locked 2026-12-11 00:13 as the new batch 37; the earlier batches 37 and 38 and G187 are dropped; not built): the value member gives the original unless the value type defines its own value; original is always what was typed or read in. Also (batch 39 and G188 folded in): one conversion mechanism; a type word after a value, a comparison across types and a slot wanting another type all use the target type's conversion rule, which sees the whole incoming value and gives a plain new value.
