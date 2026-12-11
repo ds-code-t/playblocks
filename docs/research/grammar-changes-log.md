@@ -1,0 +1,131 @@
+# Grammar changes since the review runs: a running list
+
+Started 2026-12-11 08:40 (chat `review-1209`). Dan, voice, 08:33: "keep … a running list of any grammar rule changes or changes to keywords and connectors and all these things and how they relate to each other since those several reviews … everything related to the change … the need for parentheses and nesting."
+
+**Scope.** Every change to a grammar rule, a keyword or a connector since the review runs began (2026-12-11 02:56, "Deep passes over the grammar"). Interface-only changes (layout, colours, the profile editor) are left out.
+
+**Status.** Most of these are Claude's calls, made while Dan was away or when he said to make them. They are held, not locked. Only the entries marked **Dan** are his own holds.
+
+**Keep this list current.** Every chat that changes the grammar adds a line here, in the section it belongs to, with its date.
+
+The full reasoning lives in:
+- `docs/research/sandbox-review-2026-12-11.md` (the passes, calls 1 to 46)
+- `docs/research/grammar-model.md` (the one model, decisions 1 to 19)
+- `docs/research/verb-forms-and-precedence.md` (parentheses and nesting)
+
+## 1. How the pieces relate: the one model (05:30)
+
+Everything below hangs on one rule set. Read this first.
+
+- **A slot holds a list of units.** A unit is written in one order: **count, states, name, head (a type), `#`, margin (`within`), type words, filters.**
+- **A determiner** (a position such as `2nd`, `some` / `all` / `no`, `count of`) wraps a whole list and is a unit by itself.
+- **A group** `( … )` is also a unit by itself. Type words and filters may follow it.
+- **After a complete unit**, anything that can start a unit starts the next list item (`and` / `or` before the last).
+- **The claim slot** holds states and relations in their claim form only.
+- **One reading.** The same reading decides what can be dropped, what menus offer, which role a piece plays and what the text says. It replaces the earlier two join tables and ten special rules.
+- **To add a block** you add one row in a table and change no rule.
+
+## 2. Order of the work, and parentheses (05:30)
+
+| Rule | Example | Before |
+| --- | --- | --- |
+| Before the head, pieces narrow what it names | `3 checked "Save" Buttons` | same |
+| After the head, pieces apply in reading order | `the Row #2 containing "A"`: pick, then filter | same, now stated |
+| A determiner in front is applied last | `the 2nd Row containing "A"`: filter, then pick | same, now stated |
+| The claim is applied last of all | `verify the 2nd Row contains "A"` | same |
+| `#` takes "from last" and a range | `Row #2 from last`, `Rows #1 to #3` | `#` took only a number, so these needed a group |
+| Nothing but the next list item may follow a determiner | `the 2nd Row containing "A"` has one meaning | could mean two things (03:45 fix) |
+| To filter a determiner's result, use a group or `#` | `(the 2nd Row) containing "A"` or `Row #2 containing "A"` | (03:45 fix; "the" inside since 05:30) |
+| A type word applies before the filters | `the Cell number greater than 5` | (05:30) |
+| A type word makes the subject one value | `the Rows count equals 5` | read "equal" |
+
+**Result:** order between a pick, a filter, a count and a claim never needs parentheses.
+
+## 3. Nesting: where a filter belongs (05:30)
+
+| Rule | Example |
+| --- | --- |
+| A filter belongs to the thing just before it | (batch 19, unchanged) |
+| On the head of a phrase a relation is a participle; `and containing` returns to that head | `the Row with a Cell containing "A" and containing "B"`: B is on the Row |
+| **New:** a nested thing with two or more filters writes them as that-clauses, so their `and` stays with it | `the Row with a Cell that contains "A" and that contains "B"`: both on the Cell |
+| A second that-level inside takes parentheses | `… a Cell that contains (a Link starting with "x" and ending with "y") and that contains "B"` |
+| A claim's object starts a new phrase | `ensure the Table contains a Row containing "A" and containing "B"`: both on the Row |
+| A state after its thing reads `that is …`; a state with a type after it is a front state | `the Checkbox #2 that is checked`, `checked Rows` |
+
+**How these relate:**
+- **`that` as a word** still carries no meaning (batch 19). **`that` + the claim verb** is now a form the blocks write by position, like `that is checked` (batch 24).
+- **Parentheses** before: 8 of 20 two-deep cases needed them. Now 0. At three deep, 476 of 506 needed them; now 266.
+- **Verb form for order of operations** (Dan's question at 04:40) was studied and not used. English reads "the 2nd Row that contains A" as filter-first, so giving it a pick-first meaning would mislead. Placement carries order instead (section 2).
+- **Open for Dan:** for a third level, keep parentheses as now, use a `where` block, or use `which`.
+
+## 4. Keywords added or changed
+
+| Keyword | Change | When | Rests on |
+| --- | --- | --- | --- |
+| `label`, `raw`, `mask`, `resolve`, `unmask` | added as type words | 02:56 | batches 16, 18 |
+| `ignoring case` | added after the object of text relations | 02:56 | batch 17 |
+| `has a value` / `has no value` | added, claim only | 02:56 | batch 33 |
+| `for no` | added; kept at 05:30 | 02:56 | batch 28 |
+| count words `at least`, `at most`, `more than`, `fewer than`, `about` | all offered | 02:56 | batches 18, 36 |
+| `run flow`, `run scenario`, `where` | steps of their own | 02:56 | batch 29 |
+| `float`, `duration`, `regex`, `times`, `name`, `attribute`, `eu-date`, `seconds`, `minutes` | value types; `seconds` and `minutes` are variants of `duration` | 03:45, 04:30 | lexicon, batch 37 |
+| `color` | the type word is spelled `color`, not `colour` | 04:30 | lexicon |
+| `'{{x}}'` sealed slot, `( … )` expression | written forms of a value | 03:45 | batch 16 |
+| `is a <Type>` | a claim only; `is` never takes a value, `equals` does | 03:45, 05:30 | lexicon 5 |
+| `any of ( … )`, `all of ( … )` | choices on the group | 03:45 | batch 31 |
+| actor (`User Alice clicks`) | in front of a step; the verb takes its -s form | 03:45 | batch 28 |
+| `do not` / `does not` | a switch on actions | 03:45 | batch 28 |
+| `within N` | after a counted thing | 03:45 | batch 36 |
+| colour states (`is red`) | stand-ins for colour names a profile defines | 03:45 | batch 33 |
+| `a` / `an` | before a relation's object in claims as in filters | 03:45 | batch 19 |
+
+## 5. Connectors
+
+| Connector | Rule now | When |
+| --- | --- | --- |
+| `and` / `or` between filters and between claims | one joiner per level; a mixed list needs a group | 03:45 |
+| `and` / `or` between list items | before the last item; an item of several words in single quotes | (batch 31) |
+| `that` | see section 3 | 05:30 |
+| `as` | on every step that ends in a colon (press, run, wait, the plain verbs included) | 02:56, 04:30 |
+| `then` | closes the condition of an if | (unchanged) |
+| `try` | in front of the actor; on every action, `wait` included | 03:45, 05:30 |
+| `,` ending | a line left after its if is dragged away goes back to `.` | 08:40 |
+| **`else if` / `else`** | **Dan, 08:32:** sections of the line's C shape, added with a vertical plus at its bottom; see section 6 | 08:40 |
+| inline `else` | still a phrase on one line after an inline if: `if … then click OK, else click Retry` | (unchanged) |
+
+## 6. Normal forms: one meaning, one shape
+
+| Meaning | Shape now | Was | When |
+| --- | --- | --- | --- |
+| a typed value (`"order" key`, `5 seconds`, `{{row}} element`) | a value in its written form, then a type-word block | the value block could also carry the type | 04:30 |
+| plural subject of a claim | inside the `all` piece: `ensure all Rows are checked`, in every block that takes a claim | a drop-down that printed `all the Rows` | 05:30 |
+| every Nth | a position leading a `for` set: `for every 2nd Row:` | an "every" choice on the position | 04:30, 05:30 |
+| a name before a type | quoted text, a pattern, a reference, a sealed slot or an expression; a bare number there is a count | a number could be a name | 04:30 |
+| **else** | **Dan, 08:32:** sections of the C shape hanging off the line's **first** block; the trigger is an open if at the **end** of the line | the else mouth on the if (until 03:45), then else as separate lines (05:30) | built 08:40 |
+
+How the else sections behave (built 08:40):
+- **The vertical plus** is a green dashed "+ ↓ else" at the bottom of the C. It offers "else if …" and "else"; an else if goes before the else, and there is one else, last.
+- **Each section has a ×**, which takes it off with its steps.
+- **Drag the if away** and the body and sections travel with it; the line it left goes back to a plain line.
+- **Drop the if on another line** and that line grows the C.
+- **Undo** takes each of these back in one step.
+- **An `else:` or `else if` line** dropped right under such a line is taken in as a section.
+- **A section left on a line with no open if** is flagged.
+
+## 7. Rules that moved into the grammar from the menus
+
+- A type with no order (color, boolean, key) takes no `greater than` / `less than` (05:30).
+- Every menu entry is checked against the grammar before it is offered (05:30).
+
+## 8. Checks that hold these rules
+
+All in `sandbox/grammar/checks/`; all pass as of 08:40.
+
+| Check | What it proves |
+| --- | --- |
+| `locked.mjs` | 79 sentences from the locks print exactly |
+| `uniq.mjs` | no two block shapes read the same, across about 3,600 shapes |
+| `nest.mjs` | no two nesting trees read the same (1,192 trees) |
+| `legalall.mjs` | the grammar accepts all 680 examples |
+| `menus.mjs` | nothing a menu offers is refused |
+| `deep.mjs` | nothing accepted is missing from a menu |

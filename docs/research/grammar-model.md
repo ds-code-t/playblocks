@@ -121,7 +121,7 @@ Every step is built from the same parts, in this order: `try`, an actor, `do not
 4. **A group is a unit by itself:** nothing goes in front of it. *It kept `"A" "B" and ("C" or "D")` a list (batch 31).*
 5. **A list item may carry its own filters.** *Batch 31's list rule; before, only the last item could.*
 6. **A type word comes before the filters**, after-states included. *The 2026-12-10 14:03 hold for relations, made general.*
-7. **else: replaced by Dan's hold (2026-12-11 08:32).** else if and else are sections of the line's C shape, added with a second, vertical plus on the line's first block; see the held line in `docs/design.md`. The separate else lines built on 05:30 are to be undone.
+7. **else: replaced by Dan's hold (2026-12-11 08:32).** else if and else are sections of the line's C shape, added with a second, vertical plus on the line's first block; see the held line in `docs/design.md`. Built 08:40: the separate else lines of 05:30 are gone; such a line dropped under an open-if line is taken in as a section.
 8. **all: one shape.** The plural subject goes inside the `all` piece, in every block that takes a claim. *Batch 31's own example: `ensure all Rows are disabled`.*
 9. **`for no` stays.** *Batch 28 locked it; batch 31's list of replaced locks does not name it.*
 10. **`is` never takes a value;** a value is compared with `equals`. *Lexicon 5 changed `the Textbox is "Ada"` to `equals`. Batch 36's `is about navy` was an example of `about`, not a decision about `is`; it reads `color equals about navy`.* Colour names stay available as states.
