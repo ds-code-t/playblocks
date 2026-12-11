@@ -69,6 +69,13 @@ Add an item whenever a question about the shape of the design comes up. Mark it 
      - **The catch: small values** (a 5-digit zip code, a phone number) have no room for a date. They need either a record of what has been used, or an accepted rare repeat. Which one, per type, is part of the question.
      - **Generated values are PlayBlocks-local,** controlled within PlayBlocks. Unique IDs work for PlayBlocks' own purposes and for any value type.
      - Libraries (a fake-data library such as faker) are item 5.
+   - **Members that must agree, and the data that backs them** (Dan, voice, 2026-12-11 12:00 to 12:03):
+     - **A consistency rule:** a composite type (an address) can declare a rule between its members (city, state and zip code belong together), backed by a data table.
+     - **Parsing** checks the members against each other with it.
+     - **An off switch:** the rule can be turned off when consuming data, so fake or partial data does not break a test.
+     - **Cascading drop-downs:** the same table drives the drop-downs in the editor. Picking a state filters the cities, which filters the zip codes.
+     - **The US table** includes DC, the territories (Puerto Rico, the Virgin Islands …) and military APO / FPO addresses.
+     - **The table is also the generator:** pick a real city, state and zip code row and invent only the street name and number. For types PlayBlocks defines, Faker is not needed for this; it is left for things like names.
    - **Generating and parsing are two jobs** (Dan, 11:44): generating is ours, so it produces the pure form directly and any variant formats it. Parsing reads messy real text back into the pure form, and only parsing may need heavy libraries. Pure Node.js libraries are welcome bundled; only libraries that need a native install are avoided. Parsing is easier when the country is known.
    - **When does something earn a value type?** (Dan, 11:48) Proposed rule: only when it has one pure form and more than one written form. Otherwise it stays plain text.
      - **Code lists** are one type per concept, with the standard code as the pure form and every name and abbreviation as variants. Countries use ISO 3166-1 (`US`, with `USA` and "United States" as variants). States, provinces, regions and counties are all one `region` type on ISO 3166-2 (`US-AZ`, with "AZ" and "Arizona"), not a type per country. Currencies use ISO 4217, languages and locales BCP 47, time zones the IANA names.
@@ -89,6 +96,7 @@ Add an item whenever a question about the shape of the design comes up. Mark it 
      - **City, state and postal code consistency is the practical level** to hold as data. The US has about 42,000 zip codes, so the table is a few megabytes, from free sources such as GeoNames or Census data; other countries have similar tables. A zip can cover more than one city name. With this, parsing can check that a city, state and zip belong together, and fake addresses can combine a real city, state and zip with made-up street names and numbers.
      - **Street-level checking** needs an outside service (the USPS address API, for example), so it is an optional add-on at most.
      - Sizes, sources and licences still to be checked.
+   - **Catalogue and generation, second pass (2026-12-11 12:05):** `docs/research/value-type-catalogue.md`. It covers which candidates earn a type (about 40 to ship first, a later list, and a list left to projects), Faker's real validity rates, and a recommended generation strategy: build the parts and compute the check digit, fall back to `randexp` on the recognise pattern, then validate everything, with safe reserved values by default. Not yet reviewed by Dan.
    - **Library survey, first pass (2026-12-11 11:55):** `docs/research/value-type-libraries.md` (pure JavaScript only; picks, fallbacks, licences, a Faker validity test, gaps PlayBlocks fills itself). Not yet reviewed by Dan.
    - **Found so far** (Dan, 11:33; found 2026-12-11 by a web search, not yet evaluated):
      - Phone numbers: `libphonenumber-js`, a smaller rewrite of Google's libphonenumber. It parses numbers in many written forms (it can also find them in text) and formats them back, national or international.

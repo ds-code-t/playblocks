@@ -210,3 +210,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-11 11:35 (review-1209): investigations split: 4 = the concept (pure form, variants by country, members, composite types such as `person`), 5 = specifics (libraries, concrete types, addresses worldwide).
 - 2026-12-11 11:42 (review-1209): investigation 4 gains the data generator: a generate slot on every value type, a default generator, the type saying what is unique, timestamp-plus-random uniqueness (ULID / UUIDv7), small values need a record or accept rare repeats.
 - 2026-12-11 11:55 (review-1209): library survey done, docs/research/value-type-libraries.md (linked from investigation 5).
+- 2026-12-11 12:05 (review-1209): second survey (value-type catalogue and generation) in docs/research/value-type-catalogue.md; Dan's member consistency rule, cascading drop-downs and table-as-generator in investigation 4.
