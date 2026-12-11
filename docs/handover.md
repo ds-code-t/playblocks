@@ -229,3 +229,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-11 15:32 (review-1209): held the typed-value one-shape rule. Dan wants to revisit something before the other three one-shape rules (plural all piece, every Nth via for, name before type).
 - 2026-12-11 15:44 (review-1209): held the value-type core as a proposal, investigation item 8. Remaining one-shape rules: plural all piece, every Nth via for, name before type.
 - 2026-12-11 15:46 (review-1209): held the plural quantifier drop-down on every plural, always written. Remaining one-shape rules: every Nth via for, name before type.
+- 2026-12-11 15:56 (review-1209): held every-for-all, loop tokens and position patterns (investigation 9). Remaining one-shape rule: name before type. Then the parked questions (singular exactly-one; third-level nesting).

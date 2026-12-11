@@ -166,3 +166,5 @@ All in `sandbox/grammar/checks/`; all pass as of 08:40.
 **15:44 (Dan, voice, held as a proposal, investigation 8):** value-type core: `original` is the only stored member; `text` its simplest conversion; `value` and `content` value types defaulting to text; a member sharing a type's name is that conversion; type words keep chaining, lazily.
 
 **15:46 (Dan, voice, held):** every plural, top or nested, gets the quantifier drop-down (all, some, no, "2 of" …), always written out, `all` by default.
+
+**15:56 (Dan, voice, held; investigation 9):** `every` replaces `all` everywhere; `every` fails on none, `any` does nothing on none; `for every` / `for any` / `for no` are loop tokens; `every 2nd` (from last) fills the quantifier slot anywhere; no count straight after `for`, counts in the query stay. Changes batch 30 and the 15:46 default word.
