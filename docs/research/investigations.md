@@ -56,6 +56,10 @@ Add an item whenever a question about the shape of the design comes up. Mark it 
      - Can a member hold a list, and how is one item read (`{{p.addresses.2}}`, or a filter)?
      - Is such a type shipped, or an example a profile copies?
      - How does it relate to generated test data and to masking?
+     - **Rich, not lean** (Dan, 11:39): every member is optional and may hold a list, so a person type can have every field that is useful (addresses, emails, phone numbers and many more). Empty members are simply unset and cost nothing; a project can still add its own.
+     - **Filled in as the run goes** (Dan, 11:39): each time a step reads a phone number, an email or an address from the page, it can be saved into that person's member, so by the end one object holds everything gathered. How a step adds to a member (and to a list member) is part of the model.
+     - **Masking is an option, not the default** (Dan, 11:39): the data is usually fake test data, so masking is available for a person (or any member) but off unless chosen. Keep in mind that it can hold real personal details.
+     - Do not use the word "profile" for this. It already means the inheritance scope; "the project adds fields" is the wording.
      What goes in a person is item 5.
 
 5. **Specifics, after item 4: the concrete value types, their members, and libraries** (Dan, voice, 2026-12-11 11:35 to 11:36: "after we do that one … the specific stuff like what would go in a person, and value type … and how members are valued"). Once item 4 has settled the model:
