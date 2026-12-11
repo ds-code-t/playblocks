@@ -164,3 +164,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-11 00:13 (review-1209): Dan dropped the old batches 37 and 38 (G186, G187). New batch 37 (G186): the value member gives the original unless the type defines its own value. Dan will add to batch 37. Batch 39 unchanged.
 - 2026-12-11 00:15 (review-1209): batch 39 (G188) folded into the new batch 37 (G186). Latest batch is 37, still open.
 - 2026-12-11 00:18 (review-1209): value-type fields held (required: name, recognise, maps-to-parent for variants; optional adds description and example values); goes into batch 37 when done. See docs/research/open-after-batch-33.md item 1.
+- 2026-12-11 00:25 (review-1209): splitting Relations dropped; cosmetic menu organisation left to the end (Dan).

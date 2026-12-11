@@ -41,7 +41,7 @@ Claude's review:
 
 ## 3. Still open from the menu tree
 
-- Split Relations into Text, Placement and Other?
+- ~~Split Relations into Text, Placement and Other?~~ Dropped (Dan, voice, 2026-12-11 00:25): the menu already shows only the words that fit the left side. Menu organisation, the cosmetic side, is left to the end.
 - The name "Measures" for count of / matches of.
 - The step rows: Checks, Conditions, Cleanup, Actions, Logs, Loops, Context.
 
