@@ -157,3 +157,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-10 23:12 (review-1209): Dan locked batch 36 (G185): conversions, colour distance and names, exactly, within, about, default unit. Open list unchanged: `docs/research/open-after-batch-33.md`.
 - 2026-12-10 23:22 (review-1209): Dan locked batch 37 (G186): `original` = the input to the last conversion, with its type; step back with `original original`; saving a text member starts a fresh chain.
 - 2026-12-10 23:24 (review-1209): added to batch 37: the text member gives a plain text value with no history (like a quoted string), cutting the chain inline.
+- 2026-12-10 23:26 (review-1209): held (not locked; changes batch 37 back) no value history: a conversion gives a plain new value; `original` is what was typed or read in for that value; keep earlier values explicitly by saving.
