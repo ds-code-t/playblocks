@@ -234,3 +234,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-11 16:03 (review-1209): investigation item 10 added (query evaluation order over the composite snapshot). Next: the parked questions (a) plain singular and exactly one, (b) third-level nesting.
 - 2026-12-11 16:03 (review-1209): held first match for a plain singular (parked (a)). Next: parked (b), third-level nesting.
 - 2026-12-11 16:05 (review-1209): held a bare count meaning exactly that many. Open: parked (b), third-level nesting (proposal: parentheses as the one printed form).
+- 2026-12-11 16:14 (review-1209): held `the only`, the four loop words (for every warns on none), and wrapping vs chaining (truth-judging wraps take anything). Open: parked (b), third-level nesting.
