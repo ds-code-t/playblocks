@@ -3,7 +3,7 @@
 status: active
 purpose: Work through docs/research/investigations/ 01-10 in order, investigate only, findings written in each file
 started: 2026-12-11T23:28:27Z
-last seen: 2026-12-11T23:44:29Z
+last seen: 2026-12-11T23:44:31Z
 inbox mark: 2026-12-11T23:28:27Z
 
 ## Log
@@ -14,3 +14,4 @@ inbox mark: 2026-12-11T23:28:27Z
 - 2026-12-11T23:40:47Z released investigation-02-label-and-name: Findings written: drop name, keep label; a conflict found between the 16:01 hold and equals
 - 2026-12-11T23:40:49Z claimed investigation-03-comparison-modifiers
 - 2026-12-11T23:44:29Z released investigation-03-comparison-modifiers: Findings written: ignoring + a list of cleaners, exactly as the strict direction
+- 2026-12-11T23:44:31Z claimed investigation-04-value-type-model
