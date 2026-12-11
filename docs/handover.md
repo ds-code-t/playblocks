@@ -169,3 +169,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-11 00:42 (review-1209): held the date-format and type-bubble ideas (docs/research/open-after-batch-33.md item 4), for batch 37 when done.
 - 2026-12-11 00:49 (review-1209): held "operations branch on what fills each side" (item 4), for batch 37 when done.
 - 2026-12-11 00:59 (review-1209): held parse before resolve, strict typing at references, element bubbles for references, and saved queries (`query` value type) (item 4), for batch 37 when done.
+- 2026-12-11 01:01 (review-1209): batch 37 locked with all holds from 00:18 to 00:59 and one general `element` type. Only menu organisation (parked) stays open. Building 33 to 37 into the sandbox.
