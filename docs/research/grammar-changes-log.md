@@ -13,6 +13,8 @@ The full reasoning lives in:
 - `docs/research/grammar-model.md` (the one model, decisions 1 to 19)
 - `docs/research/verb-forms-and-precedence.md` (parentheses and nesting)
 
+**Principle (Dan, 09:56):** the grammar does not police wording. Anything that follows the rules and has one meaning is allowed; interventions are for ambiguity and errors only.
+
 ## 1. How the pieces relate: the one model (05:30)
 
 Everything below hangs on one rule set. Read this first.
@@ -94,6 +96,8 @@ Everything below hangs on one rule set. Read this first.
 | `then` | closes the condition of an if | (unchanged) |
 | `try` | in front of the actor; on every action, `wait` included | 03:45, 05:30 |
 | **ensure / verify / try, Dan 09:44** | one family in one slot (stop / soft failure / ignore); in a condition the same slot is `if able to` (try) and `if verified` (verify), on `else if` too; `ensure` not offered in a condition | 09:44 |
+| **`do not`, Dan 09:53** | confirmed as a switch on an action; for run-time negation the switch is a slot filled by a true / false reference | 09:53 |
+| **raw phrase, Dan 09:56** | opt-in phrase with template text and no grammar in the editor, filled then parsed at run time, marked with a warning outline | 09:56 |
 | `,` ending | a line left after its if is dragged away goes back to `.` | 08:40 |
 | **`else if` / `else`** | **Dan, 08:32:** sections of the line's C shape, added with a vertical plus at its bottom; see section 6 | 08:40 |
 | inline `else` | still a phrase on one line after an inline if: `if … then click OK, else click Retry` | (unchanged) |
