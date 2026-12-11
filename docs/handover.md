@@ -222,3 +222,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-11 14:43 (review-1209): Dan held everything agreed on value types (investigations 4, 5) and on memory / the run store (6); summarised in docs/design.md. The run store lives with the script, not the browser.
 - 2026-12-11 15:08 (review-1209): held "has a value" / "is blank" on any thing (design.md). Next review item: "for no".
 - 2026-12-11 15:13 (review-1209): held "for no" stays legal, runs nothing, marked in the drop-down. Dead-code shading raised by Dan, being discussed.
+- 2026-12-11 15:13 (review-1209): held dead-code shading (design.md). Next review item: "run flow".
