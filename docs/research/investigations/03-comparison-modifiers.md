@@ -1,6 +1,6 @@
 # Investigation 3: Comparison modifiers: the set, and how they are named
 
-Status: findings written 2026-12-11 16:50 (chat `investigations-1211`); waiting for Dan. How to run it: [README.md](README.md). Do not build, hold or lock anything from here; findings go to Dan.
+Status: findings written 2026-12-11 16:45 (chat `investigations-1211`); waiting for Dan. How to run it: [README.md](README.md). Do not build, hold or lock anything from here; findings go to Dan.
 
 ## Read first
 
@@ -29,7 +29,7 @@ The modifier set to ship, one naming pattern, where each applies, how they show 
 
 ## Findings
 
-Written 2026-12-11 16:50 (chat `investigations-1211`). Investigation only: nothing here is held or locked, and nothing was built or changed.
+Written 2026-12-11 16:45 (chat `investigations-1211`). Investigation only: nothing here is held or locked, and nothing was built or changed.
 
 ### Short answer
 
