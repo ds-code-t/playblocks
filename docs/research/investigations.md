@@ -48,3 +48,12 @@ Add an item whenever a question about the shape of the design comes up. Mark it 
      - Which variants does PlayBlocks ship, and which does a project define?
      - Does a lenient variant fail or flag when it has to throw text away?
      - Does this fit the 09:30 rule that written units are variants? (That pass is in `docs/plan.md`.)
+   - **Members against variants** (Dan, 11:33). A variant is the same data written another way (a state's full name or its two letters; a phone number with or without dashes). A member is a piece of the data (a phone number's country code, area code and local number; an address's street, city, state and zip code). Members belong to the pure type, so every variant has them, and each member has its own value type. A member can be a value type with members of its own (an area code with its region), added by a profile when needed.
+   - **Reading members** (Dan, 11:33): a saved value is a data object, and its members are read with a dot: `save the "Address" Field address as "x"`, then `{{x.zip}}`. This is the same dot as `{{name.live}}` and `{{name.query}}`. Being able to pull parts out for checks is the main use in tests.
+   - **Libraries to build on, not reinvent** (Dan, 11:33; found 2026-12-11 by a web search, not yet evaluated):
+     - Phone numbers: `libphonenumber-js`, a smaller rewrite of Google's libphonenumber. It parses numbers in many written forms (it can also find them in text) and formats them back, national or international.
+     - Addresses, worldwide: `libpostal`, a C library with Node bindings (`node-postal`) that labels the parts of an address (house number, road, unit, postcode, city, state, country). It needs the C library installed, which clashes with "no installed helpers" (design, item 5), so it would be optional at most.
+     - Addresses, US: `parse-address`, a regex-based US street-address parser in plain JavaScript (number, street, type, city, state, zip). A newer fork, `@sroussey/parse-address`, says it covers many more countries.
+     - Formatting addresses by country: `i18n-postal-address`.
+     - Still to look up: money (currencies and amounts), dates (already parsed somewhere in the code?), color (`culori` or `chroma-js`), US state names, postal codes.
+     - Evaluate each for licence, size, maintenance, and whether it runs without a native install.
