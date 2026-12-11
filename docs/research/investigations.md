@@ -31,3 +31,20 @@ Add an item whenever a question about the shape of the design comes up. Mark it 
      - One naming pattern for all of them: `ignoring …` reads best after the object (`contains "save" ignoring case`), against `case-insensitive` or similar. Whatever pattern is chosen, every modifier follows it.
      - Where they apply: every text comparison word (contains, equals, starting with, ending with, matching, labelled), and the name match through an override.
      - How they show in the blocks and when the text switches to the explicit `labelled` form.
+     - **`ignoring` as one word that takes a list** (Dan, 11:30): `ignoring case and punctuation`. Each item loosens the match further, so the items are joined by `and`. How this sits in the category breakdown (item 1) is part of the question.
+     - **The opposite direction:** a way to make matching stricter than the default. One option is reusing `exactly` (already "tolerance zero"), so that `equals exactly` also switches off the whitespace clean-up.
+     - **The split between modifiers and value types:** a modifier only changes how two things are compared, and neither value changes. Pulling something out of text (the digits in `Order #A-1234`, a number written with dashes) is reading a value, so it belongs to a value type: a lenient variant whose recognise rule takes what it needs and ignores the rest instead of failing.
+4. **Value types: the pure form, and every way it is written as variants** (Dan, voice, 2026-12-11 11:30)
+   - **The model** (already the shape of `color`, with hex, rgb and named; and of `duration` since 09:30): a value type holds the data in one pure form. Every way it can appear in text is a variant, with its own recognise rule and a mapping to the parent. Conversions between variants then come for free, and the parent never needs the punctuation of any one written form.
+   - **To investigate:** go through the value types and the common real-world ones with this model in mind. Examples:
+     - phone numbers (parentheses, dashes, spaces, country codes);
+     - social security numbers (dashed or plain);
+     - zip and postal codes;
+     - addresses, which may be very different (several parts, many orders and countries);
+     - money, percentages, sizes;
+     - lenient numbers (a `digits` variant that takes the digits from mixed text).
+   - **Questions:**
+     - What is the pure form for each?
+     - Which variants does PlayBlocks ship, and which does a project define?
+     - Does a lenient variant fail or flag when it has to throw text away?
+     - Does this fit the 09:30 rule that written units are variants? (That pass is in `docs/plan.md`.)
