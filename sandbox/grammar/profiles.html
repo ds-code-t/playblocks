@@ -49,6 +49,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
  <label>Viewing profile <select id="prof"></select></label>
  <label><input type="checkbox" id="showInh" checked> Show inherited</label>
  <button id="addType">+ element type</button>
+ <button id="addVtype">+ value type</button>
  <button id="addWord">+ state</button>
  <span style="flex:1"></span>
  <button id="reloadBtn" class="ico" title="Reload, keeping your edits" aria-label="Reload, keeping your edits"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -66,10 +67,12 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
   <h2>How to read this</h2>
   <ul>
    <li>Each profile inherits from the one above it. Grey blocks come from a higher profile; "override here" makes this profile's own copy, and only what you change differs.</li>
-   <li>Variants sit inside a type. "the Dropdown" searches all of them; naming a variant narrows to it.</li>
-   <li>"builds on" makes a type of its own. It keeps everything the base allows and can add more, but it is not one of the base's variants.</li>
-   <li>"allows" opens the same menu the editor uses, with check boxes. A pairing works only if both sides allow it. A whole group can be switched off at once. A profile can narrow; a type that builds on another cannot take away what its base allows.</li>
-   <li>Tags group words in the menus; they never filter. A tag removed by a lower profile stays on the words that use it, marked in red with where it was removed.</li>
+   <li>Variants sit inside a type and keep its contract: a variant is accepted wherever its parent is. Tick "in the lookup" and "the Dropdown" finds it too; untick it and it is found only by its own name.</li>
+   <li>There is no "builds on". A new type is a definition of its own; any slot can reference another definition's slot (greyed, with its source) or copy it.</li>
+   <li>Value types (lowercase) have three required fields: a name, recognise, and for variants how they map to the parent and back. The rest is optional with defaults: stored form, members (text, content, value), tolerance, about, default unit, format for comparison, order, entry, default, description and examples.</li>
+   <li>A relation such as contains belongs to the left side, its owner. The profile default branches on what fills each side; an element type can override it, and a pair override beats both.</li>
+   <li>"allows" opens the same menu the editor uses, with check boxes. A pairing works only if both sides allow it. A whole group can be switched off at once. A profile can narrow.</li>
+   <li>Tags group words in the menus; they never filter. Each tag has a "shown in menus" switch; built-in tags such as metadata are hidden and locked. A tag removed by a lower profile stays on the words that use it, marked in red with where it was removed.</li>
   </ul>
   <p>A mock for looking at the design: names, slots, tags, allow-lists, variants and overrides can be edited; it does not run tests.</p>
  </div>
@@ -79,22 +82,31 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 /* ============ the example profiles: the data is the source of truth, the blocks are a view of it ============ */
 const STATES=['visible','hidden','checked','unchecked','selected','enabled','disabled','expanded','collapsed','focused','empty'];
 const CPL=['containing','equals','starting with','ending with','matching','with','in','near','above','below','left of','right of'];
-const EXAMPLE=()=>({profiles:[
- {id:'pb',name:'PlayBlocks built-in',parent:null,tags:['Text input','Pick list','Clickable','DOM','Windows'],tagsRemove:[],defs:[
+const EXAMPLE=()=>({v:37,profiles:[
+ {id:'pb',name:'PlayBlocks built-in',parent:null,tags:['Text input','Pick list','Clickable','DOM','Windows','metadata'],hidden:['metadata'],locked:['metadata'],tagsRemove:[],defs:[
   {kind:'type',name:'Button',tags:['Clickable'],slots:{find:'role=button, button, input[type=submit]',contains:'its visible text'},allows:{}},
   {kind:'type',name:'Textbox',tags:['Text input'],slots:{find:'role=textbox, input, textarea',contains:'its value or placeholder',empty:'no value'},allows:{}},
   {kind:'type',name:'Checkbox',tags:['Clickable'],slots:{find:'role=checkbox, input[type=checkbox]',checked:'aria-checked or :checked'},allows:{}},
   {kind:'type',name:'Dropdown',tags:['Pick list'],slots:{find:'(each variant has its own)',contains:'an option with this text',selected:'the chosen option',select:'pick an option'},allows:{},
    variants:[{name:'native select',slots:{find:'select',select:'choose the option'}},{name:'ARIA combobox',slots:{find:'[role=combobox]',select:'open it, then click the option'}}]},
+  {kind:'type',name:'Date textbox',tags:['Text input'],slots:{find:'input[type=date], [placeholder*=MM]',entry:'us-date (reads the box first: an HTML date input takes iso-date)',enter:'converts the value to its entry, then types it'},allows:{}},
   {kind:'type',name:'Combo box',tags:['Text input','Pick list','Windows'],slots:{find:'Windows ComboBox control',select:'type, then pick'},allows:{}},
-  {kind:'state',name:'checked',slots:{means:'the element is ticked'},allows:{Textbox:false,Button:false}}]},
+  {kind:'state',name:'checked',slots:{means:'the element is ticked'},allows:{Textbox:false,Button:false}},
+  {kind:'op',name:'contains',slots:{owner:'the left side (it owns the word)',input:'the right side, converted only if the branch wants a value','two elements':'the input sits inside the owner','a value':'the owner\'s text contains it'}},
+  {kind:'vtype',name:'colour',tags:[],slots:{recognise:'#rgb, #rrggbb, rgb(…), hsl(…) or a web colour name','stored form':'red, green, blue and transparency',text:'#rrggbb',content:'(default)',value:'(default: the original)',tolerance:'Delta E 2 (looks the same)',about:'Delta E around 15','default unit':'one Delta E','format for comparison':'OKLab (as people see colour)',order:'none, so greater than is not offered',entry:'a swatch: pick a name or set the colour',default:'#000000',description:'a colour on screen',examples:'#1e3a8a, navy, rgb(30, 58, 138)'},
+   variants:[{name:'hex',slots:{recognise:'#rrggbb','to colour':'exact','from colour':'exact'}},{name:'rgb',slots:{recognise:'rgb(r, g, b)','to colour':'exact','from colour':'exact'}},{name:'named',slots:{recognise:'the standard web list (about 150 names)','to colour':'the name\'s colour','from colour':'the nearest name, always'}}]},
+  {kind:'vtype',name:'boolean',tags:[],slots:{recognise:'true or false',value:'(default: the original)',tolerance:'zero',entry:'a true / false switch',default:'true',description:'true or false'},variants:[{name:'on-off',slots:{recognise:'on or off','to boolean':'on means true, off means false','from boolean':'true is on, false is off'}}]},
+  {kind:'vtype',name:'date',tags:[],slots:{recognise:'any of its variants',tolerance:'one day','default unit':'days',entry:'a date picker',description:'a calendar day',examples:'2026-12-10'},variants:[{name:'iso-date',slots:{recognise:'yyyy-mm-dd','to date':'exact','from date':'exact'}},{name:'us-date',slots:{recognise:'mm/dd/yyyy','to date':'exact','from date':'exact'}}]},
+  {kind:'vtype',name:'key',tags:['metadata'],slots:{recognise:'a name given with "as"',value:'trimmed (so \' order \' and \'order\' are one key)',description:'a variant of text: the name of a saved value'}}]},
  {id:'web',name:'Web pages',parent:'pb',tags:[],tagsRemove:[],defs:[
   {kind:'type',name:'Dropdown',variants:[{name:'React list',slots:{find:'[class*=Select__control]',select:'click it, then click the option'}}]}]},
  {id:'checkout',name:'Checkout app',parent:'web',tags:['Address'],tagsRemove:['Windows'],defs:[
-  {kind:'type',name:'Country picker',buildsOn:'Dropdown',tags:['Pick list','Address'],slots:{find:'#country',select:'type the country, then press Enter'},allows:{}},
+  {kind:'type',name:'Country picker',tags:['Pick list','Address'],slots:{find:'#country',contains:'→ Dropdown: contains',select:'type the country, then press Enter'},allows:{}},
+  {kind:'op',name:'contains',slots:{'Data Table override':'searches its cells, not its header'}},
   {kind:'type',name:'Dropdown',allows:{expanded:false}}]}]});
 let DATA;try{DATA=JSON.parse(sessionStorage.getItem('pbProfiles')||'null')}catch(e){}
-if(!DATA)DATA=EXAMPLE();
+/* batch 33 to 37: the examples changed (no builds on, value types, relations), so older saved profiles are replaced once */
+if(!DATA||DATA.v!==37)DATA=EXAMPLE();
 let VIEW=DATA.profiles[DATA.profiles.length-1].id;
 const P=id=>DATA.profiles.find(p=>p.id===id);
 const chain=id=>{const out=[];for(let p=P(id);p;p=p.parent?P(p.parent):null)out.unshift(p);return out};
@@ -103,7 +115,7 @@ const keyOf=d=>d.kind+':'+d.name;
 /* ============ the effective view: what a profile sees after inheritance ============ */
 function library(id){const tags=new Map();for(const p of chain(id)){for(const t of p.tags)tags.set(t,null);for(const t of p.tagsRemove||[])if(tags.has(t))tags.set(t,p.name)}return tags}/* tag -> null (available) or the profile that removed it */
 function mergeDef(a,b){const m={...a,...b,slots:{...(a.slots||{}),...(b.slots||{})},allows:{...(a.allows||{}),...(b.allows||{})}};
- m.tags=b.tags||a.tags||[];m.buildsOn=b.buildsOn!==undefined?b.buildsOn:a.buildsOn;
+ m.tags=b.tags||a.tags||[];
  const vs=[...(a.variants||[])].map(v=>({...v,slots:{...v.slots}}));for(const v of b.variants||[]){const i=vs.findIndex(x=>x.name===v.name);if(i<0)vs.push({...v,from:b.__from});else vs[i]={...vs[i],...v,slots:{...vs[i].slots,...v.slots}}}
  m.variants=vs;return m}
 function effective(id){const map=new Map();for(const p of chain(id))for(const d of p.defs){const k=keyOf(d);const prev=map.get(k);const tagged={...d,__from:p.name,variants:(d.variants||[]).map(v=>({...v,from:p.name}))};
@@ -112,17 +124,16 @@ function effective(id){const map=new Map();for(const p of chain(id))for(const d 
  return map}
 const typeOf=(eff,name)=>eff.get('type:'+name);
 const wordOf=(eff,name)=>eff.get('state:'+name);
-/* both sides: the type must allow the word, and the word must allow the type; a type that builds on another keeps all its base allows */
-function allowed(eff,typeName,word,seen){seen=seen||new Set();if(seen.has(typeName))return {ok:true};seen.add(typeName);const t=typeOf(eff,typeName);if(!t)return {ok:true};
+/* both sides: the type must allow the word, and the word must allow the type (batch 33: no "builds on"; a type borrows only by referencing) */
+function allowed(eff,typeName,word){const t=typeOf(eff,typeName);if(!t)return {ok:true};
  let ok=t.def.allows[word]!==false,why=ok?'':`${typeName} does not accept "${word}"`;
- if(t.def.buildsOn){const base=allowed(eff,t.def.buildsOn,word,seen);if(base.ok&&!ok){ok=true;why=''}}
- if(ok){const w=wordOf(eff,word);if(w){let x=typeName;const seen2=new Set();while(x&&!seen2.has(x)){seen2.add(x);if(w.def.allows[x]===false){ok=false;why=`"${word}" does not accept ${x}${x!==typeName?' (which '+typeName+' builds on)':''}`;break}if(w.def.allows[x]===true)break;const tx=typeOf(eff,x);x=tx&&tx.def.buildsOn}}}
+ if(ok){const w=wordOf(eff,word);if(w&&w.def.allows[typeName]===false){ok=false;why=`"${word}" does not accept ${typeName}`}}
  return {ok,why}}
 function ownDef(kind,name){const p=P(VIEW);let d=p.defs.find(x=>x.kind===kind&&x.name===name);if(!d){d={kind,name};p.defs.push(d)}return d}
 const save=()=>{try{sessionStorage.setItem('pbProfiles',JSON.stringify(DATA))}catch(e){}};
 
 /* ============ the blocks ============ */
-const COL={type:'#4f6bd8',variant:'#7c8ee6',state:'#8b5cf6'};
+const COL={type:'#4f6bd8',variant:'#7c8ee6',state:'#8b5cf6',vtype:'#0f9d76',op:'#7a5af0'};const KRANK={type:0,vtype:1,op:2,state:3};const KNAME={type:'element type',vtype:'value type',op:'relation',state:'state'};
 Blockly.config.snapRadius=0;Blockly.config.connectingSnapRadius=0;Blockly.Blocks.pf_box={init(){}};
 Blockly.Blocks.pf_var={init(){this.setPreviousStatement(true,'V');this.setNextStatement(true,'V')}};
 const icon=(d,c)=>'data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><path d="${d}" fill="none" stroke="${c||'#ffffff'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
@@ -132,16 +143,13 @@ let rendering=false;
 function label(t,cls){return new Blockly.FieldLabel(t,cls)}
 function textField(val,onSet){const f=new Blockly.FieldTextInput(val);f.setValidator(v=>{if(!rendering)setTimeout(()=>{onSet(v);save();refreshSide()},0);return v});return f}
 function render(){rendering=true;ws.clear();const eff=effective(VIEW);const lib=library(VIEW);const showInh=document.getElementById('showInh').checked;
- let y=20;const order=[...eff.values()].sort((a,b)=>(a.def.kind>b.def.kind?-1:a.def.kind<b.def.kind?1:0));
+ let y=20;const order=[...eff.values()].sort((a,b)=>(KRANK[a.def.kind]??9)-(KRANK[b.def.kind]??9));
  const made=[];for(const e of order){if(!e.own&&!showInh)continue;made.push(buildDef(e,eff,lib))}
  rendering=false;refreshSide();
  Blockly.renderManagement.finishQueuedRenders().then(()=>{let yy=20;for(const b of made){const xy=b.getRelativeToSurfaceXY();b.moveBy(20-xy.x,yy-xy.y);yy+=b.getHeightWidth().height+22}})}
 function buildDef(e,eff,lib){const d=e.def,own=e.own,b=ws.newBlock('pf_box');b.setColour(COL[d.kind]||'#64748b');b.setInputsInline(false);
- const head=b.appendDummyInput();head.appendField(label(d.kind==='type'?'element type':d.kind));
+ const head=b.appendDummyInput();head.appendField(label(KNAME[d.kind]||d.kind));
  if(own&&e.chain.length===1)head.appendField(textField(d.name,v=>{const od=ownDef(d.kind,d.name);od.name=v;setTimeout(render,0)}),'NAME');else head.appendField(label(d.name,'pf-key'));
- if(d.kind==='type'){const opts=[['builds on nothing','']].concat([...eff.values()].filter(x=>x.def.kind==='type'&&x.def.name!==d.name).map(x=>['builds on '+x.def.name,x.def.name]));
-  if(own){const dd=new Blockly.FieldDropdown(opts);dd.setValue(d.buildsOn||'');dd.setValidator(v=>{if(!rendering){ownDef('type',d.name).buildsOn=v||null;save();setTimeout(render,0)}return v});head.appendField(dd)}
-  else if(d.buildsOn)head.appendField(label('builds on '+d.buildsOn))}
  const src=e.chain.length>1?(own?'overrides '+e.chain.slice(0,-1).join(', then '):'from '+e.chain.join(', then ')):(own?'defined here':'from '+e.first);
  head.appendField(label('  '+src,'pf-src'));
  if(!own)head.appendField(new Blockly.FieldImage(PEN,14,14,'override here',()=>{ownDef(d.kind,d.name);save();render()}));
@@ -152,18 +160,19 @@ function buildDef(e,eff,lib){const d=e.def,own=e.own,b=ws.newBlock('pf_box');b.s
  if(own)tr.appendField(new Blockly.FieldImage(LIST,14,14,'choose tags',f=>tagPop(f,d,lib)));
  /* slots */
  for(const [k,v] of Object.entries(d.slots||{})){const r=b.appendDummyInput();r.appendField(label(k+':','pf-key'));
-  if(own)r.appendField(textField(v,nv=>{const od=ownDef(d.kind,d.name);od.slots=od.slots||{};od.slots[k]=nv}));else r.appendField(label(v));
+  if(String(v).startsWith('→ '))r.appendField(label(v.slice(2)+' (referenced, greyed)','pf-src'));else if(own)r.appendField(textField(v,nv=>{const od=ownDef(d.kind,d.name);od.slots=od.slots||{};od.slots[k]=nv}));else r.appendField(label(v));
   if(own&&e.slotFrom[k]&&e.slotFrom[k]!==P(VIEW).name)r.appendField(label(' from '+e.slotFrom[k],'pf-src'))}
  if(own){const r=b.appendDummyInput();r.appendField(new Blockly.FieldImage(icon('M8 3v10M3 8h10','#ffffff'),14,14,'add a slot',()=>{const n=prompt('Slot name (find, contains, select, checked …)');if(!n)return;const od=ownDef(d.kind,d.name);od.slots=od.slots||{};od.slots[n]='';save();render()}));r.appendField(label('slot','pf-dim'))}
  /* allows */
- const ar=b.appendDummyInput();ar.appendField(label('allows'));ar.appendField(label(allowSummary(e,eff),'pf-dim'));ar.appendField(new Blockly.FieldImage(LIST,14,14,'edit what this allows',f=>allowPop(f,e,eff,own)));
+ if(d.kind==='type'||d.kind==='state'){const ar=b.appendDummyInput();ar.appendField(label('allows'));ar.appendField(label(allowSummary(e,eff),'pf-dim'));ar.appendField(new Blockly.FieldImage(LIST,14,14,'edit what this allows',f=>allowPop(f,e,eff,own)))}
  /* variants */
- if(d.kind==='type'&&((d.variants||[]).length||own)){const vi=b.appendStatementInput('VARS').setCheck('V');vi.appendField(label('variants, searched together'));
-  if(own)vi.appendField(new Blockly.FieldImage(PLUS,14,14,'add a variant',()=>{const n=prompt('Variant name (for example: Angular list)');if(!n)return;const od=ownDef('type',d.name);od.variants=od.variants||[];od.variants.push({name:n,slots:{find:''}});save();render()}));
+ if((d.kind==='type'||d.kind==='vtype')&&((d.variants||[]).length||own)){const vi=b.appendStatementInput('VARS').setCheck('V');vi.appendField(label(d.kind==='type'?'variants: each keeps the '+d.name+'\'s contract':'variants: each maps to '+d.name+' and back'));
+  if(own)vi.appendField(new Blockly.FieldImage(PLUS,14,14,'add a variant',()=>{const n=prompt('Variant name (for example: Angular list)');if(!n)return;const od=ownDef(d.kind,d.name);od.variants=od.variants||[];od.variants.push(d.kind==='type'?{name:n,slots:{find:''}}:{name:n,slots:{recognise:'',['to '+d.name]:'',['from '+d.name]:''}});save();render()}));
   let prev=null;for(const v of d.variants||[]){const vb=ws.newBlock('pf_var');vb.setColour(COL.variant);
    const h=vb.appendDummyInput();h.appendField(label('variant'));h.appendField(label(v.name,'pf-key'));h.appendField(label('  from '+(v.from||e.first),'pf-src'));
+   if(d.kind==='type'){const lk=vb.appendDummyInput();lk.appendField(label('in '+d.name+'\'s lookup'));const cb=new Blockly.FieldCheckbox(v.inLookup===false?'FALSE':'TRUE');if(own)cb.setValidator(nv=>{if(!rendering){const od=ownDef('type',d.name);od.variants=od.variants||[];let ov=od.variants.find(x=>x.name===v.name);if(!ov){ov={name:v.name,slots:{}};od.variants.push(ov)}ov.inLookup=nv==='TRUE';save();setTimeout(()=>{refreshSide()},0)}return nv});lk.appendField(cb);lk.appendField(label(v.inLookup===false?' found only by its own name':' "the '+d.name+'" finds it too','pf-src'))}
    for(const [k,val] of Object.entries(v.slots||{})){const r=vb.appendDummyInput();r.appendField(label(k+':','pf-key'));
-    if(own)r.appendField(textField(val,nv=>{const od=ownDef('type',d.name);od.variants=od.variants||[];let ov=od.variants.find(x=>x.name===v.name);if(!ov){ov={name:v.name,slots:{}};od.variants.push(ov)}ov.slots[k]=nv}));else r.appendField(label(val))}
+    if(own)r.appendField(textField(val,nv=>{const od=ownDef(d.kind,d.name);od.variants=od.variants||[];let ov=od.variants.find(x=>x.name===v.name);if(!ov){ov={name:v.name,slots:{}};od.variants.push(ov)}ov.slots[k]=nv}));else r.appendField(label(val))}
    vb.setDeletable(false);vb.initSvg();if(!own)vb.setEditable(false);
    if(prev)prev.nextConnection.connect(vb.previousConnection);else b.getInput('VARS').connection.connect(vb.previousConnection);prev=vb}}
  b.setDeletable(false);b.initSvg();b.render();if(!own){b.setEditable(false);b.getSvgRoot().classList.add('pf-inh')}
@@ -174,12 +183,11 @@ function allowSummary(e,eff){const d=e.def;const items=d.kind==='type'?[...STATE
 /* ============ pop-ups: the same menus as the editor, with check boxes ============ */
 const pop=document.getElementById('pop');
 function placePop(f){const r=f.getSvgRoot().getBoundingClientRect();pop.hidden=false;pop.style.left=Math.max(8,Math.min(r.left,innerWidth-300))+'px';pop.style.top=Math.max(8,Math.min(r.bottom+4,innerHeight-pop.offsetHeight-8))+'px'}
-function allowPop(f,e,eff,own){const d=e.def;const groups=d.kind==='type'?[['States',STATES],['Coupling words',CPL]]:[['Element types',[...eff.values()].filter(x=>x.def.kind==='type').map(x=>x.def.name)]];
+function allowPop(f,e,eff,own){const d=e.def;const groups=d.kind==='type'?[['States',STATES],['Relations',CPL]]:[['Element types',[...eff.values()].filter(x=>x.def.kind==='type').map(x=>x.def.name)]];
  const rows=[];for(const [g,list] of groups){rows.push(`<h3><label><input type="checkbox" data-group="${g}" ${own?'':'disabled'}> ${g} (all)</label></h3>`);
   for(const w of list){const res=d.kind==='type'?allowed(eff,d.name,w):allowed(eff,w,d.name);const mine=d.allows[w]!==false;
    let dis=!own,why='';
-   if(d.kind==='type'&&d.buildsOn&&allowed(eff,d.buildsOn,w).ok){dis=true;why=`required: builds on ${d.buildsOn}, so it keeps what ${d.buildsOn} allows`}
-   else if(mine&&!res.ok){dis=true;why=res.why}
+   if(mine&&!res.ok){dis=true;why=res.why}
    rows.push(`<label class="${dis?'dis':''}"><input type="checkbox" data-w="${w}" data-g="${g}" ${res.ok?'checked':''} ${dis?'disabled':''}><span>${w}${why?`<span class="why">${why}</span>`:''}</span></label>`)}}
  pop.innerHTML=`<div><b>${d.name}</b> allows</div>`+rows.join('')+'<button class="done">Done</button>';
  for(const gbox of pop.querySelectorAll('[data-group]')){const g=gbox.dataset.group;const boxes=[...pop.querySelectorAll(`[data-g="${g}"]`)];gbox.checked=boxes.every(x=>x.checked);
@@ -203,14 +211,18 @@ function runQuery(){const out=document.getElementById('qout');const eff=effectiv
  const ty=types.find(x=>x.def.name.toLowerCase()===name.toLowerCase());
  let target=null;
  if(ty){target=ty.def.name;const vs=ty.def.variants||[];
-  lines.push(['',vs.length?`Searches all ${vs.length} variants of ${ty.def.name} as one query: ${vs.map(v=>v.name).join(', ')}.`:`Searches ${ty.def.name} (no variants).`]);
-  const kids=types.filter(x=>x.def.buildsOn===ty.def.name).map(x=>x.def.name);if(kids.length)lines.push(['',`Not included: ${kids.join(', ')} (builds on ${ty.def.name}, but is a type of its own).`])}
+  const inL=vs.filter(v=>v.inLookup!==false),outL=vs.filter(v=>v.inLookup===false);
+  lines.push(['',inL.length?`Searches ${ty.def.name} with the ${inL.length} variant${inL.length>1?'s':''} in its lookup, as one query: ${inL.map(v=>v.name).join(', ')}.`:`Searches ${ty.def.name} (no variants in its lookup).`]);
+  if(outL.length)lines.push(['',`Not included: ${outL.map(v=>v.name).join(', ')} (a variant left out of the lookup: found only by its own name, still accepted wherever ${ty.def.name} is).`])}
  else{for(const x of types){const v=(x.def.variants||[]).find(v=>v.name.toLowerCase()===name.toLowerCase());if(v){target=x.def.name;lines.push(['',`Only the ${v.name} variant of ${x.def.name}.`]);break}}}
  if(!target)lines.push(['err',`No element type or variant called "${name}" in ${P(VIEW).name}.`]);
  if(target&&state){if(!STATES.includes(state))lines.push(['err',`"${state}" is not a state here.`]);else{const r=allowed(eff,target,state);lines.push(r.ok?['',`"is ${state}" is allowed for ${target}.`]:['err',`Refused: ${r.why}.`])}}
  out.innerHTML=lines.map(([c,s])=>`<div class="${c}">${s.replace(/</g,'&lt;')}</div>`).join('')}
+function hiddenTags(){const h=new Set();for(const p of chain(VIEW)){for(const t of p.hidden||[])h.add(t);for(const t of p.shown||[])h.delete(t)}return h}
+function lockedTags(){const l=new Set();for(const p of chain(VIEW))for(const t of p.locked||[])l.add(t);return l}
 function refreshSide(){const lib=library(VIEW);const p=P(VIEW);const el=document.getElementById('lib');
- el.innerHTML=[...lib.entries()].map(([t,gone])=>{const own=p.tags.includes(t);return `<span class="chip ${gone?'gone':''}">${t}${gone?` (removed in ${gone})`:''}${own?'':' <span style="color:var(--mute)">inherited</span>'}${!gone?`<button data-rm="${t}" aria-label="Remove ${t}">×</button>`:`<button data-back="${t}" aria-label="Put ${t} back">↺</button>`}</span>`}).join('');
+ const hid=hiddenTags(),lk=lockedTags();el.innerHTML=[...lib.entries()].map(([t,gone])=>{const own=p.tags.includes(t);if(lk.has(t))return `<span class="chip" title="Built-in: grammar rules rely on it, so it cannot be renamed, shown or removed">${t} <span style="color:var(--mute)">hidden, built-in, locked</span></span>`;const sh=!hid.has(t);return `<span class="chip ${gone?'gone':''}">${t}${gone?` (removed in ${gone})`:''}${own?'':' <span style="color:var(--mute)">inherited</span>'}${!gone?`<button data-sh="${t}" aria-pressed="${sh}" title="Shown in menus: ${sh?'yes':'no'}">${sh?'shown':'hidden'}</button><button data-rm="${t}" aria-label="Remove ${t}">×</button>`:`<button data-back="${t}" aria-label="Put ${t} back">↺</button>`}</span>`}).join('');
+ for(const b of el.querySelectorAll('[data-sh]'))b.onclick=()=>{const t=b.dataset.sh;p.hidden=p.hidden||[];p.shown=p.shown||[];if(hid.has(t)){p.hidden=p.hidden.filter(x=>x!==t);p.shown.push(t)}else{p.shown=p.shown.filter(x=>x!==t);p.hidden.push(t)}save();refreshSide()};
  for(const b of el.querySelectorAll('[data-rm]'))b.onclick=()=>{const t=b.dataset.rm;if(p.tags.includes(t))p.tags=p.tags.filter(x=>x!==t);else{p.tagsRemove=p.tagsRemove||[];p.tagsRemove.push(t)}save();render()};
  for(const b of el.querySelectorAll('[data-back]'))b.onclick=()=>{const t=b.dataset.back;p.tagsRemove=(p.tagsRemove||[]).filter(x=>x!==t);if(lib.get(t)&&!chain(VIEW).some(x=>x.tags.includes(t)))p.tags.push(t);save();render()};
  runQuery()}
@@ -223,6 +235,7 @@ function fillProfiles(){sel.innerHTML=DATA.profiles.map(p=>`<option value="${p.i
 sel.onchange=()=>{VIEW=sel.value;render()};
 document.getElementById('showInh').onchange=render;
 document.getElementById('addType').onclick=()=>{let n='New type',i=2;const eff=effective(VIEW);while(eff.has('type:'+n))n='New type '+i++;P(VIEW).defs.push({kind:'type',name:n,tags:[],slots:{find:''},allows:{}});save();render()};
+document.getElementById('addVtype').onclick=()=>{const n=prompt('Value type name, lowercase (for example: money)');if(!n)return;P(VIEW).defs.push({kind:'vtype',name:n.toLowerCase(),tags:[],slots:{recognise:'',description:'',examples:''}});save();render()};
 document.getElementById('addWord').onclick=()=>{const n=prompt('State word (for example: required)');if(!n)return;P(VIEW).defs.push({kind:'state',name:n,slots:{means:''},allows:{}});if(!STATES.includes(n))STATES.push(n);save();render()};
 document.getElementById('reloadBtn').onclick=()=>{save();location.reload()};
 let armed=false;document.getElementById('resetBtn').onclick=e=>{const btn=e.currentTarget;if(!armed){armed=true;btn.title='Click again to put the examples back';btn.style.outline='2px solid var(--red)';setTimeout(()=>{armed=false;btn.style.outline='';btn.title='Put the example profiles back'},3000);return}DATA=EXAMPLE();VIEW='checkout';save();fillProfiles();render();btn.style.outline='';armed=false};

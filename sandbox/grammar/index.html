@@ -85,6 +85,10 @@ body.pb-drag .blocklyBlockCanvas .blocklyDropdownRect{fill:rgba(255,255,255,.16)
 #pluspop .pb-sugg{display:flex;flex-wrap:wrap;gap:4px;align-items:center;opacity:.75;font-size:13px;padding:4px 2px;border-top:1px dashed var(--line)}#pluspop .pb-def{font-size:13px;padding:6px 2px;border-top:1px solid var(--line)}#pluspop .pb-warn{color:var(--amber,#b45309);font-size:12px;margin-top:4px}
 .blocklyBlockCanvas .pb-undef>.blocklyPath{stroke:#c2410c!important;stroke-dasharray:4 2;stroke-width:1.5px}
 #pluspop{position:fixed;z-index:1000;display:grid;gap:2px;min-width:220px;max-height:70vh;overflow:auto;padding:6px;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.18)}#pluspop[hidden]{display:none}#pluspop .ph{font:600 12px Inter,sans-serif;color:var(--mute);padding:4px 8px}#pluspop button{min-height:38px;text-align:start;border:0;background:transparent;border-radius:8px;font-size:15px}#pluspop button:hover,#pluspop button:focus-visible{background:var(--panel)}
+/* batch 33: an item with variants slides them out on hover; batch 33: a bare reference is dashed (a wildcard, checked when it resolves) */
+#pluspop .pb-hv>.pb-sub{display:none;margin:0 0 2px 14px;padding-left:6px;border-left:2px solid var(--line)}#pluspop .pb-hv:hover>.pb-sub,#pluspop .pb-hv:focus-within>.pb-sub,#pluspop .pb-hv.pb-open>.pb-sub{display:grid}#pluspop .pb-ar{opacity:.55;float:right}
+.blocklyBlockCanvas .pb-sw image,.card .pb-sw image{opacity:1!important}
+.blocklyBlockCanvas .pb-dash>.blocklyPath{stroke-dasharray:5 3!important;stroke-width:1.5px!important;stroke-opacity:1!important}
 #dictionary,#words{overflow:auto;flex:1;padding:clamp(20px,3vw,40px) max(5vw,16px)}
 #dictionary{max-width:1240px}#words{max-width:760px}
 #dictionary table{border-collapse:collapse;width:100%;margin:8px 0 26px;font-size:15px}
@@ -167,7 +171,9 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const C={head:'#3d63dd',val:'#0f9d76',state:'#9a6bff',cpl:'#7a5af0',wrap:'#e08a00',each:'#c2185b',act:'#d9443a',ctx:'#2f8f4e',vt:'#12808a'};
 
 /* ================= the lexicon: each word defined once, its forms filled in ================= */
-const TYPES=[['Row','Rows'],['Cell','Cells'],['Button','Buttons'],['Checkbox','Checkboxes'],['Box','Boxes'],['Link','Links'],['Textbox','Textboxes'],['Table','Tables'],['Dialog','Dialogs'],['Panel','Panels'],['Card','Cards'],['Heading','Headings'],['Paragraph','Paragraphs'],['Label','Labels'],['Column Header Cell','Column Header Cells'],['Case ID','Case IDs'],['Status','Statuses'],['Spinner','Spinners'],['Toast','Toasts'],['Banner','Banners'],['Price','Prices'],['Dropdown','Dropdowns'],['Menu','Menus'],['Radio Button','Radio Buttons'],['Data Cell','Data Cells'],['Data Entry','Data Entries'],['Data Value','Data Values'],['Data Header','Data Headers'],['List','Lists'],['Map','Maps'],['Item','Items'],['Alert','Alerts'],['Textarea','Textareas'],['Section','Sections'],['Badge','Badges'],['Text','Texts'],['Data Table','Data Tables'],['Loading','Loading'],['Popup','Popups'],['Active Element','Active Elements'],['Data Row','Data Rows'],['Element','Elements']];
+const TYPES=[['Row','Rows'],['Cell','Cells'],['Button','Buttons'],['Checkbox','Checkboxes'],['Box','Boxes'],['Link','Links'],['Textbox','Textboxes'],['Table','Tables'],['Dialog','Dialogs'],['Panel','Panels'],['Card','Cards'],['Heading','Headings'],['Paragraph','Paragraphs'],['Label','Labels'],['Column Header Cell','Column Header Cells'],['Case ID','Case IDs'],['Status','Statuses'],['Spinner','Spinners'],['Toast','Toasts'],['Banner','Banners'],['Price','Prices'],['Dropdown','Dropdowns'],['Menu','Menus'],['Radio Button','Radio Buttons'],['Data Cell','Data Cells'],['Data Entry','Data Entries'],['Data Value','Data Values'],['Data Header','Data Headers'],['List','Lists'],['Map','Maps'],['Item','Items'],['Alert','Alerts'],['Textarea','Textareas'],['Section','Sections'],['Badge','Badges'],['Text','Texts'],['Data Table','Data Tables'],['Loading','Loading'],['Popup','Popups'],['Active Element','Active Elements'],['Data Row','Data Rows'],['Element','Elements'],['Native select','Native selects'],['React list','React lists']];
+/* batch 33: a variant shows only nested under its parent in the menus and slides out from it */
+const VARIANTS={Dropdown:['Native select','React list']};const VARIANT_OF=new Set(Object.values(VARIANTS).flat());
 /* filter form, claim one, claim many, negated claim one, negated claim many */
 const V=(f,c,b)=>[f,c,b,'does not '+b,'do not '+b],P=(w)=>[w,'is '+w,'are '+w,'is not '+w,'are not '+w];
 const CPL={containing:V('containing','contains','contain'),equals:V('equaling','equals','equal'),'starting with':V('starting with','starts with','start with'),'ending with':V('ending with','ends with','end with'),matching:V('matching','matches','match'),
@@ -240,7 +246,7 @@ const RIGHT={
  state:['thing','state','cpl','vtype',...UNIT_START],
  cpl:['cpl','state','pos'],/* held 2026-12-10 14:03 (Claude's view, Dan asked): a type or value after a coupling word has nothing to attach to; it belongs inside the coupling's object */
  pick:['state','cpl','vtype'],
- vtype:['cpl','state'],
+ vtype:['cpl','state','vtype'],/* conversions chain: {{x}} date text */
  pos:['state','cpl','vtype',...UNIT_START],q:['state','cpl','vtype',...UNIT_START],of:['state','cpl',...UNIT_START],grp:['state','cpl','vtype',...UNIT_START]};
 /* what may come first inside a slot */
 const FIRST={query:['thing','value','count','state','pos','q','of','grp'],object:['thing','value','count','state','pos','q','of','grp'],wrap:['thing','value','count','state','grp'],of:['thing','value','count','state','pos','q'],group:['thing','value','count','state','cpl','pos','q','of','grp'],claim:['cpl','state']};
@@ -276,6 +282,8 @@ const ptag=t=>new Blockly.FieldLabel(t||'R','pb-ptag');
 const PLUS='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14"><circle cx="7" cy="7" r="6.5" fill="rgba(255,255,255,.28)"/><path d="M7 3.6v6.8M3.6 7h6.8" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>');
 const plus=side=>new Blockly.FieldImage(PLUS,14,14,'+',f=>openPlus(f.getSourceBlock(),side,f));
 /* an optional word that is off (not, try, immediately, a value type, exactly, mask) shows as a faint drop-down mark (Dan, 2026-12-10) */
+/* a variant in a drop-down list sits under its parent with └; on the block it reads as its plain name */
+{const F=Blockly.FieldDropdown.prototype,gt=F.getText_;F.getText_=function(){const t=gt.call(this);return typeof t==='string'?t.replace(/^└ /,''):t}}
 const OFF='▾';{const F=Blockly.FieldDropdown.prototype,rt=F.render_;F.render_=function(){rt.call(this);try{const t=this.textElement_;if(t)t.classList.toggle('pb-ghost',this.getText()===OFF)}catch(e){}}}
 const NEG=()=>new Blockly.FieldDropdown([[OFF,'no'],['not','yes']]);
 const JOIN=()=>new Blockly.FieldDropdown(function(){const b=this.getSourceBlock&&this.getSourceBlock();return b&&!inActionCtx(b)?[['and','and'],['or','or']]:[['and','and']]});
@@ -284,10 +292,25 @@ function piece(name,colour,tip,build,opts){Blockly.Blocks[name]={init(){this.set
  build.call(this);this.appendDummyInput('RP').appendField(plus('right'),'PR');this.appendValueInput('R').setCheck('P');this.setTooltip(tip)}}}
 const headOpts=function(){const out=[];for(const [s,p] of TYPES){out.push([s,s]);if(p!==s)out.push([p,s+'|pl'])}out.push(['it','it']);out.push(['them','them']);return out};
 piece('pb_head',C.head,'A thing: an element type. The plural means the whole set. "it" points back.',function(){this.getInput('L').appendField(new Blockly.FieldDropdown(headOpts),'HEAD')},{join:true});
-const VT=[[OFF,'text'],['number','number'],['true / false','bool'],['expression','expr'],['regex','regex'],['reference','ref'],['seconds','seconds'],['times','times'],['color','color'],['date','date']];
-piece('pb_val',C.val,'A value. Double quotes make text. Right before a thing it names the thing, as one unit. Values side by side make a list.',function(){
- this.getInput('L').appendField('“','Q1').appendField(new Blockly.FieldTextInput('Save'),'V').appendField('”','Q2').appendField(new Blockly.FieldDropdown(VT),'VT')},{join:true});
-const CW=[[OFF,'exactly'],['more than','more than'],['fewer than','fewer than'],['at least','at least'],['at most','at most']];
+/* batch 33 to 37: value types, with their variants nested; boolean is one word; quotes only for text and key; a colour shows its swatch */
+const VT=[[OFF,'text'],['number','number'],['boolean','bool'],['└ on-off','on-off'],['date','date'],['└ us-date','us-date'],['└ iso-date','iso-date'],['colour','color'],['└ hex','hex'],['└ rgb','rgb'],['└ named','named'],['key','key'],['element','element'],['query','query'],['expression','expr'],['regex','regex'],['reference','ref'],['seconds','seconds'],['times','times']];
+const COLOURT=new Set(['color','hex','rgb','named']),QUOTED=new Set(['text','key']);
+const TOLW=[[OFF,'none'],['exactly','exactly'],['about','about']],WITHW=[[OFF,'no'],['within','within']];
+const swatch=c=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect x="1" y="1" width="14" height="14" rx="4" fill="${String(c||'').replace(/["<>&]/g,'')}" stroke="rgba(0,0,0,.35)"/></svg>`);
+const colourPick=document.createElement('input');colourPick.type='color';colourPick.style.cssText='position:fixed;left:-99px;top:0;width:1px;height:1px;opacity:0';document.body.appendChild(colourPick);
+const toHex=c=>{const x=document.createElement('canvas').getContext('2d');x.fillStyle='#000';x.fillStyle=String(c||'');return /^#[0-9a-f]{6}$/i.test(x.fillStyle)?x.fillStyle:'#000000'};
+function syncVal(b){if(!b||b.disposed||b.type!=='pb_val')return;const t=b.getFieldValue('VT'),tol=b.getFieldValue('TOL');
+ const vis=(n,on)=>{const f=b.getField(n);if(f&&f.isVisible()!==on){f.setVisible(on);return true}return false};
+ let ch=vis('Q1',QUOTED.has(t))|vis('Q2',QUOTED.has(t))|vis('SW',COLOURT.has(t))|vis('WN',b.getFieldValue('W')==='within');
+ const sw=b.getField('SW');if(sw&&sw.getSvgRoot())sw.getSvgRoot().classList.add('pb-sw');if(sw&&COLOURT.has(t)){const src=swatch(b.getFieldValue('V'));if(sw.getValue()!==src){sw.setValue(src);ch=1}}
+ const r=b.getSvgRoot&&b.rendered&&b.getSvgRoot();if(r)r.classList.toggle('pb-dash',t==='ref');
+ if(ch&&b.rendered)b.queueRender()}
+const later=f=>function(v){const b=this.getSourceBlock&&this.getSourceBlock();if(b)setTimeout(()=>syncVal(b),0);return v};
+piece('pb_val',C.val,'A value of a value type. Quotes mean text; a bare number is a number; boolean, date and colour have their own entry (a colour shows a swatch you can click). A reference ({{name}}) is drawn dashed: a wildcard, checked when it resolves. exactly / about / within set how close a comparison must be.',function(){
+ const sw=new Blockly.FieldImage(swatch('#ff0000'),16,16,'colour',f=>{const b=f.getSourceBlock();if(!b||b.isInFlyout||!b.isEditable())return;colourPick.value=toHex(b.getFieldValue('V'));colourPick.oninput=()=>{b.setFieldValue(colourPick.value,'V')};colourPick.click()});
+ const tf=new Blockly.FieldDropdown(TOLW);tf.setValidator(later());const vt=new Blockly.FieldDropdown(VT);vt.setValidator(later());const vf=new Blockly.FieldTextInput('Save');vf.setValidator(later());
+ this.getInput('L').appendField(tf,'TOL').appendField(sw,'SW').appendField('“','Q1').appendField(vf,'V').appendField('”','Q2').appendField(vt,'VT');const wf=new Blockly.FieldDropdown(WITHW);wf.setValidator(later());this.getInput('L').appendField(wf,'W').appendField(new Blockly.FieldNumber(1,0),'WN');for(const n of ['SW','WN'])this.getField(n).setVisible(false);setTimeout(()=>syncVal(this),0)},{join:true});
+const CW=[[OFF,'exactly'],['about','about'],['more than','more than'],['fewer than','fewer than'],['at least','at least'],['at most','at most']];
 piece('pb_count',C.val,'A count before a thing, taken after its filters.',function(){this.getInput('L').appendField(new Blockly.FieldDropdown(CW),'CW').appendField(new Blockly.FieldNumber(3,0),'N')},{join:true});
 const stateOpts=function(){const b=this.getSourceBlock&&this.getSourceBlock();const r=b?roleOf(b):'front',pl=b&&PL.get(b),ng=b&&b.getFieldValue&&b.getFieldValue('NEG')==='yes';
  return STATES.map(s=>[r==='claim'?(pl?'are ':'is ')+(ng?'not ':'')+s:r==='after'?(pl?'that are ':'that is ')+(ng?'not ':'')+s:(ng?'not ':'')+s,s])};
@@ -300,7 +323,7 @@ Blockly.Blocks.pb_cpl={init(){this.setOutput(true,'P');this.setColour(C.cpl);thi
  this.appendValueInput('E').setCheck('P');this.appendDummyInput('RP').appendField(plus('right'),'PR');this.appendValueInput('R').setCheck('P');
  this.setTooltip('A coupling word holds its object inside. Inside a set it shows its filter form (containing); as the claim its claim form (contains). Two filters on one thing print "and".')}};
 piece('pb_pick',C.wrap,'#2 after a thing: picks first; what follows filters that one pick.',function(){this.getInput('L').appendField('#').appendField(new Blockly.FieldNumber(2,1),'N')});
-piece('pb_vt',C.vt,'A value type after a thing reads it as that type: Rows count, Price number.',function(){this.getInput('L').appendField(new Blockly.FieldDropdown([['count','count'],['number','number'],['content','content'],['value','value'],['label','label'],['text','text']]),'T')});
+piece('pb_vt',C.vt,'A type word after a value or thing converts it, with the target type\'s own rule (one rule for every conversion): {{flag}} boolean, 5 text, the Price number, {{x}} date text. text, content and value are members (value gives the original unless the type defines its own); original is what was typed or read in.',function(){this.getInput('L').appendField(new Blockly.FieldDropdown([['number','number'],['integer','integer'],['boolean','boolean'],['date','date'],['colour','colour'],['└ hex','hex'],['└ named','named'],['key','key'],['count','count'],['text','text'],['content','content'],['value','value'],['original','original']]),'T')});
 const ORD=n=>n+(n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th');
 function wrapper(name,colour,tip,head,opts){Blockly.Blocks[name]={init(){this.setOutput(true,'P');this.setColour(colour);this.setInputsInline(true);
  const d=this.appendDummyInput('L').appendField(plus('left'),'PL');if(opts&&opts.join)d.appendField(JOIN(),'J');head.call(this,d);d.appendField(plus('inside'),'PI');
@@ -403,9 +426,9 @@ const stack=(...ss)=>{let n=null;for(const s of ss.slice().reverse())n=n?{...s,n
 const blk=b=>{const o={kind:'block',...b};if(['st_check','ctx_if','cl_and','ctx_repeat'].includes(b.type)&&!(b.inputs&&b.inputs.C))o.inputs={...(b.inputs||{}),C:{shadow:{type:'pb_state',fields:{S:'truthy',NEG:'no'}}}};return o};
 const toolbox={kind:'categoryToolbox',contents:[
  {kind:'category',name:'Things',colour:C.head,contents:[L('Element types (capitalised). Pick the plural for the whole set.'),...['Row','Cell','Button','Checkbox','Textbox','Table','Dialog','Popup','Loading','Active Element'].map(t=>blk(H(t))),blk(H('Row',true)),blk(H('it'))]},
- {kind:'category',name:'Values',colour:C.val,contents:[L('Right before a thing, a value names it (one name per thing). Side by side, values make a list.'),blk(Va('Save')),blk(Va('5','number')),blk(Va('order','ref')),blk(Va('order.requery','ref')),blk(Cn(3)),blk(Cn(2,'at least')),L('A value type after a thing:'),blk(Vt('count')),blk(Vt('content'))]},
+ {kind:'category',name:'Value types',colour:C.val,contents:[L('Value types are lowercase. Quotes mean text; a bare number is a number. A reference is dashed: a wildcard, checked when it resolves.'),blk(Va('Save')),blk(Va('5','number')),blk(Va('true','bool')),blk(Va('#1e3a8a','color')),blk(Va('12/10/2026','us-date')),blk(Va('order','ref')),blk(Va('order.requery','ref')),L('How close: exactly, about, within N.'),blk(J('pb_val',{V:'10',VT:'number',TOL:'about'})),blk(J('pb_val',{V:'5',VT:'number',W:'within',WN:0.1})),blk(Cn(3)),blk(Cn(2,'at least')),blk(Cn(3,'about')),L('A type word after a value or thing converts it; text, content, value and original are members.'),blk(Vt('number')),blk(Vt('boolean')),blk(Vt('text')),blk(Vt('original')),blk(Vt('count'))]},
  {kind:'category',name:'States',colour:C.state,contents:[L('Front: checked Box. After: that is checked. Claim: is checked. · switches not.'),...['checked','visible','disabled','empty','blank'].map(s=>blk(St(s)))]},
- {kind:'category',name:'Coupling words',colour:C.cpl,contents:[L('A coupling word holds its object inside it; its text changes with its spot.'),...['containing','equals','starting with','matching','with','of','in','near','above','below','left of','right of','before','after','between','greater than'].map(w=>blk(Cp(w)))]},
+ {kind:'category',name:'Relations',colour:C.cpl,contents:[L('A coupling word holds its object inside it; its text changes with its spot.'),...['containing','equals','starting with','matching','with','of','in','near','above','below','left of','right of','before','after','between','greater than'].map(w=>blk(Cp(w)))]},
  {kind:'category',name:'Positions & quantifiers',colour:C.wrap,contents:[L('A position is one pill.'),blk(Pos(null,2)),blk(Pos(null,1,{end:'last'})),blk(Pos(null,2,{every:true})),blk(Pk(2)),L('some, all, no: the only quantifiers inside a phrase.'),blk(Q('some')),blk(Q('all')),blk(Q('no')),L('A group (or right-click › make a group):'),blk(Grp()),L('A value type before its thing:'),blk(Of('count')),blk(Of('matches'))]},
  {kind:'category',name:'Checks',colour:C.act,contents:[L('Ordinary phrases. Two slots: the subject, and the claim (yellow), which starts as the placeholder is truthy.'),blk(chk('ensure')),blk(chk('verify')),blk(chk('wait until')),blk(chk('wait for')),L('Wrappers: verify: and try: over nested steps.'),blk(J('st_wrap',{W:'verify'})),blk(J('st_wrap',{W:'try'}))]},
  {kind:'category',name:'Conditions',colour:C.ctx,contents:[L('if, if verified, else if: the claim slot; if able to: did the step run without an error.'),blk(J('ctx_if')),blk(J('ctx_if',{VERB:'if verified'})),blk(J('ctx_ifable')),blk(J('ctx_else')),L('Cleanup:'),blk(J('ctx_always')),blk(J('ctx_always',{W:'on fail'}))]},
@@ -537,7 +560,7 @@ const look=()=>{tidy();syncFold();read();Blockly.renderManagement.finishQueuedRe
 /* ================= the plus menus: every legal join, from the same table ================= */
 const pop=document.getElementById('pluspop');
 /* batch 32: the menus list everything in scope, grouped by tags (a thing shows under every tag it has), with one box that filters */
-const TAGS={'Clickable':['Button','Link','Checkbox','Radio Button','Tab','Menu','Badge'],'Text input':['Textbox','Textarea','Dropdown','Combo box'],'Pick list':['Dropdown','Menu','Radio Button','List','Combo box'],
+const TAGS={'Clickables':['Button','Link','Checkbox','Radio Button','Tab','Menu','Badge'],'Text inputs':['Textbox','Textarea','Dropdown','Combo box'],'Pick lists':['Dropdown','Menu','Radio Button','List','Combo box'],
  'Containers':['Row','Cell','Table','Panel','Dialog','Section','Box','Card','Form','Data Table','Data Row','Data Cell','Data Entry','List','Map','Item'],'Messages and text':['Alert','Toast','Banner','Status','Spinner','Text','Label','Heading','Paragraph','Price','Data Value','Data Header']};
 const PROFILE_SCOPE=['pb','web'];/* the bench is a flow in the Web pages profile */
 let PROFILES=null;try{PROFILES=JSON.parse(sessionStorage.getItem('pbProfiles')||'null')}catch(e){}
@@ -546,12 +569,21 @@ const profWords=()=>{const out={inScope:[],elsewhere:[]};const ps=PROFILES&&PROF
 const ssList=k=>{try{return JSON.parse(sessionStorage.getItem(k)||'[]')}catch(e){return []}},ssSet=(k,v)=>{try{sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const FLOWDEFS=new Set(ssList('pbFlowDefs')),UNDEF=new Set(ssList('pbUndef'));
 {const pw=profWords();for(const n of pw.inScope)UNDEF.delete(n);ssSet('pbUndef',[...UNDEF]);for(const n of [...pw.inScope,...FLOWDEFS,...UNDEF])if(!TYPES.some(t=>t[0]===n))TYPES.push([n,n+'s'])}
-const tagsOf=n=>{const t=Object.keys(TAGS).filter(k=>TAGS[k].includes(n));return t.length?t:['Other']};
-const OFFER={thing:()=>[['it (or them)',H('it'),'Pointing back'],...TYPES.flatMap(([n])=>tagsOf(n).map(t=>[n,H(n),t]))],value:()=>[['a text',Va('text')],['a number',Va('5','number')],['true / false',Va('true','bool')],['a reference',Va('name','ref')]],count:()=>[['a count',Cn(3)],['at least…',Cn(2,'at least')]],
+const tagsOf=n=>{const t=Object.keys(TAGS).filter(k=>TAGS[k].includes(n));return t.length?t:['Other elements']};
+const OFFER={thing:()=>[['it (or them)',H('it'),'References'],...TYPES.filter(([n])=>!VARIANT_OF.has(n)).flatMap(([n])=>tagsOf(n).flatMap(t=>[[n,H(n),t],...(VARIANTS[n]||[]).map(v=>[v,H(v),t,n])]))],
+ value:()=>[['a reference {{…}}',Va('name','ref'),'References'],['text',Va('text'),'Value types'],['number',Va('5','number'),'Value types'],['boolean',Va('true','bool'),'Value types'],['on-off',Va('on','on-off'),'Value types','boolean'],
+  ['date',Va('2026-12-10','date'),'Value types'],['us-date',Va('12/10/2026','us-date'),'Value types','date'],['iso-date',Va('2026-12-10','iso-date'),'Value types','date'],
+  ['colour',Va('#ff0000','color'),'Value types'],['hex',Va('#ff0000','hex'),'Value types','colour'],['rgb',Va('rgb(255, 0, 0)','rgb'),'Value types','colour'],['named',Va('navy','named'),'Value types','colour'],
+  ['key',Va('order','key'),'Value types'],['element',Va('row','element'),'Value types'],['query',Va('redRow','query'),'Value types']],
+ count:()=>[['a count',Cn(3)],['at least…',Cn(2,'at least')],['about…',Cn(3,'about')]],
  state:()=>STATES.map(x=>[x,St(x)]),cpl:()=>Object.keys(CPL).map(x=>[x+' …',Cp(x)]),
- pick:()=>[['#2 (pick first)',Pk(2)]],vtype:()=>[['count',Vt('count')],['number',Vt('number')],['content',Vt('content')]],pos:()=>[['the 2nd …',Pos(null,2)],['the last …',Pos(null,1,{end:'last'})],['every 2nd …',Pos(null,2,{every:true})]],
+ pick:()=>[['#2 (picks, then filters)',Pk(2),'Order']],vtype:()=>[['→ number',Vt('number')],['→ integer',Vt('integer')],['→ boolean',Vt('boolean')],['→ date',Vt('date')],['→ colour',Vt('colour')],['→ hex',Vt('hex'),null,'→ colour'],['→ named',Vt('named'),null,'→ colour'],['→ key',Vt('key')],['→ count',Vt('count')],['→ text (member)',Vt('text')],['→ content (member)',Vt('content')],['→ value (member)',Vt('value')],['→ original',Vt('original')]],
+ pos:()=>[['the 2nd …',Pos(null,2),'Order'],['the last …',Pos(null,1,{end:'last'}),'Order'],['every 2nd …',Pos(null,2,{every:true}),'Order']],
  q:()=>[['some …',Q('some')],['all …',Q('all')],['no …',Q('no')]],grp:()=>[['a group ( … )',Grp()]],of:()=>[['count of …',Of('count')],['matches of …',Of('matches')]]};
-const KLABEL={thing:'Things',value:'Values',count:'Counts',state:'States',cpl:'Coupling words',pick:'Pick',vtype:'Value types',pos:'Positions',q:'some / all / no',grp:'Group',of:'of',Clauses:'Add a condition with its own subject',Checks:'Add a check after this phrase',Conditions:'Add a condition',Loops:'Add a loop',Contexts:'Add a context',Wrappers:'Add a wrapper',Actions:'Add an action'};
+const GORDER=['References','Clickables','Text inputs','Pick lists','Containers','Messages and text','Other elements','Value types','Counts','States','Relations','Order','Quantifiers','of','Group'];
+const VALUE_FIRST=new Set(['containing','equals','starting with','ending with','matching','greater than','less than']);
+function groupRank(label,valueFirst){let i=GORDER.indexOf(label);if(i<0)return 100;if(valueFirst&&label==='Value types')return 0.5;return i}
+const KLABEL={thing:'Other elements',value:'Value types',count:'Counts',state:'States',cpl:'Relations',pick:'Order',vtype:'Value types',pos:'Order',q:'Quantifiers',grp:'Group',of:'of',Clauses:'Add a condition with its own subject',Checks:'Add a check after this phrase',Conditions:'Add a condition',Loops:'Add a loop',Contexts:'Add a context',Wrappers:'Add a wrapper',Actions:'Add an action'};
 function mk(json){busy=true;let b;try{b=Blockly.serialization.blocks.append(json,ws)}finally{busy=false}return b}
 function tryConnect(inputConn,child){try{if(ws.connectionChecker.canConnect(inputConn,child.outputConnection,false)){inputConn.connect(child.outputConnection);return true}}catch(e){}return false}
 function insertAfter(b,json){const n=mk(json);const old=b.getInputTargetBlock('R');if(old)b.getInput('R').connection.disconnect();
@@ -562,7 +594,7 @@ function insertBefore(b,json){const n=mk(json);const parentConn=b.outputConnecti
  const tail=seq(n).pop();if(!tryConnect(tail.getInput('R').connection,b)){if(parentConn){parentConn.disconnect();n.dispose();parentConn.connect(b.outputConnection)}else n.dispose();return}flash(n)}
 function insertInto(b,name,json){const n=mk(json);const inp=b.getInput(name);const old=b.getInputTargetBlock(name);if(old)inp.connection.disconnect();
  if(!tryConnect(inp.connection,n)){n.dispose();if(old)inp.connection.connect(old.outputConnection);return}if(old){const tail=seq(n).pop();if(!tryConnect(tail.getInput('R').connection,old))old.moveBy(20,60)}flash(n)}
-function options(b,side){const out=[];const add=(k,fn)=>{for(const [label,json,grp] of OFFER[k]()){out.push({k:grp?k+'|'+grp:k,label,json,run:()=>fn(json)})}};
+function options(b,side){const out=[];const add=(k,fn)=>{for(const [label,json,grp,par] of OFFER[k]()){out.push({k:grp?k+'|'+grp:k,label,json,par,run:()=>fn(json)})}};
  if(side==='clause'){out.push({k:'Clauses',label:', and …',run:()=>addClause(b,'and')});out.push({k:'Clauses',label:', or …',run:()=>addClause(b,'or')});return out}
  if(side==='phrase'){const G=[['Checks',0,4],['Conditions',4,9],['Loops',9,13],['Contexts',13,18],['Wrappers',18,20],['Actions',20,PHRASES.length]];for(const [g,i,j] of G)for(const [l,js] of PHRASES.slice(i,j))out.push({k:g,label:l,run:()=>insertPhrase(b,js)});return out}
  const probe=json=>{const n=mk(json);return n};
@@ -578,12 +610,17 @@ function openPlus(b,side,field,rect){if(!b||b.isInFlyout||b.workspace!==MAIN)ret
  const slot=side.startsWith('slot:')?side.slice(5):null;
  /* where a typed word goes, and whether a thing or a value can go there */
  const put=json=>{if(slot)insertInto(b,slot,json);else if(side==='right')insertAfter(b,json);else if(side==='inside')insertInto(b,'E',json);else if(side==='query'||side==='query2')insertInto(b,side==='query2'?'Q2':'Q',json);look()};
- const canThing=opts.some(o=>o.k.startsWith('thing')),canValue=opts.some(o=>o.k==='value');
- const g=new Map();for(const o of [...opts].sort((x,y)=>(x.k.endsWith('|Other')?1:0)-(y.k.endsWith('|Other')?1:0))){if(!g.has(o.k))g.set(o.k,[]);g.get(o.k).push(o)}
- const head=k=>{const [a,t]=k.split('|');return t?`${KLABEL[a]||a}: ${t}`:(KLABEL[a]||a)};
+ const canThing=opts.some(o=>o.k.startsWith('thing')),canValue=opts.some(o=>o.k.startsWith('value'));
+ const head=k=>{const [a,t]=k.split('|');return t||KLABEL[a]||a};
+ /* batch 33: one group per heading in the menu tree; References first; elements first in a subject, value types first where a text word wants a value */
+ const valueFirst=side==='inside'&&b.type==='pb_cpl'&&VALUE_FIRST.has(b.getFieldValue('OP'));
+ const g=new Map();for(const o of opts){const h=head(o.k);if(!g.has(h))g.set(h,[]);g.get(h).push(o)}
+ for(const [h,os] of [...g.entries()].sort((x,y)=>groupRank(x[0],valueFirst)-groupRank(y[0],valueFirst))){g.delete(h);g.set(h,os)}
  const total=opts.length,openAll=total<=14;
  pop.innerHTML=(total?'<input id="pbType" placeholder="Filter, or type a new word" aria-label="Filter, or type a new word" style="width:100%;box-sizing:border-box;margin:0 0 6px"><div id="pbExtra"></div>':'')+
-  [...g.entries()].map(([k,os],gi)=>`<details data-g="${gi}" ${openAll?'open':''}><summary class="ph">${esc(head(k))} <span style="opacity:.6">${os.length}</span></summary>`+os.map((o,i)=>`<button role="menuitem" data-k="${esc(k)}" data-i="${i}">${esc(o.label)}</button>`).join('')+'</details>').join('');
+  [...g.entries()].map(([k,os],gi)=>{const btn=(o,i)=>`<button role="menuitem" data-k="${esc(k)}" data-i="${i}">${esc(o.label)}${os.some(v=>v.par===o.label)?' <span class="pb-ar">›</span>':''}</button>`;
+   const parents=new Set(os.map(o=>o.label));
+   return `<details data-g="${gi}" ${openAll?'open':''}><summary class="ph">${esc(k)} <span style="opacity:.6">${os.filter(o=>!o.par||!parents.has(o.par)).length}</span></summary>`+os.map((o,i)=>{if(o.par&&parents.has(o.par))return '';const subs=os.map((v,vi)=>v.par===o.label?btn(v,vi):'').join('');return subs?`<div class="pb-hv">${btn(o,i)}<div class="pb-sub">${subs}</div></div>`:btn(o,i)}).join('')+'</details>'}).join('');
  if(!total)pop.innerHTML='<div class="ph">Nothing can go here</div>';
  const r=rect||field.getSvgRoot().getBoundingClientRect();pop.style.left=Math.max(4,Math.min(r.left,innerWidth-300))+'px';pop.hidden=false;const place=()=>{const h=Math.min(pop.scrollHeight,innerHeight*.7);pop.style.top=Math.max(4,Math.min(r.bottom+4,innerHeight-h-8))+'px'};place();pop.pbPlace=place;
  pop.onclick=e=>{const t=e.target.closest('button[data-k]');if(!t)return;pop.hidden=true;g.get(t.dataset.k)[+t.dataset.i].run();look()};
@@ -591,7 +628,7 @@ function openPlus(b,side,field,rect){if(!b||b.isInFlyout||b.workspace!==MAIN)ret
  const extra=pop.querySelector('#pbExtra');
  const scopes=[['flow','This flow'],['web','Web pages'],['pb','PlayBlocks built-in']];
  function refresh(){const q=ti.value.trim().toLowerCase();let shown=0;
-  for(const d of pop.querySelectorAll('details')){let any=0;for(const btn of d.querySelectorAll('button')){const hit=!q||btn.textContent.toLowerCase().includes(q);btn.hidden=!hit;if(hit)any++}d.hidden=!any;if(q)d.open=!!any;else d.open=openAll;shown+=any}
+  for(const d of pop.querySelectorAll('details')){let any=0;for(const btn of d.querySelectorAll('button')){const hit=!q||btn.textContent.toLowerCase().includes(q);btn.hidden=!hit;if(hit)any++}for(const hv of d.querySelectorAll('.pb-hv')){const subHit=!!q&&[...hv.querySelectorAll('.pb-sub button')].some(x=>!x.hidden);hv.classList.toggle('pb-open',subHit);if(subHit)hv.querySelector(':scope>button').hidden=false}d.hidden=!any;if(q)d.open=!!any;else d.open=openAll;shown+=any}
   const raw=ti.value.trim();let h='';
   const exact=raw&&opts.some(o=>o.label.toLowerCase().replace(/ …$/,'')===raw.toLowerCase());
   if(raw&&!exact){
@@ -690,7 +727,9 @@ SR.addKeyMapping(Blockly.utils.KeyCodes.ENTER,'pb_enter');
 
 /* ================= reading: the text the blocks write, and how it runs ================= */
 const ordText=(n,end)=>end==='last'?(n===1?'last':ORD(n)+' from last'):(n===1?'1st':ORD(n));
-function vtext(b){const v=b.getFieldValue('V'),t=b.getFieldValue('VT');return t==='bool'?(String(v).trim().toLowerCase()==='false'?'false':'true'):t==='text'?`"${v}"`:t==='regex'?`/${v}/`:t==='ref'?`{{${v}}}`:t==='seconds'?`${v} seconds`:t==='times'?`${v} times`:t==='number'||t==='expr'?v:`"${v}" ${t}`}
+function vtext(b){const tol=b.getFieldValue('TOL')||'none';const core=vcore(b);return (tol==='exactly'||tol==='about'?tol+' ':'')+core+(b.getFieldValue('W')==='within'?' within '+b.getFieldValue('WN'):'')}
+const BARE=new Set(['color','hex','rgb','named','date','us-date','iso-date','on-off']);
+function vcore(b){const v=b.getFieldValue('V'),t=b.getFieldValue('VT');if(BARE.has(t))return String(v);if(t==='element'||t==='query')return `{{${v}}} ${t}`;return t==='bool'?(String(v).trim().toLowerCase()==='false'?'false':'true'):t==='text'?`"${v}"`:t==='regex'?`/${v}/`:t==='ref'?`{{${v}}}`:t==='seconds'?`${v} seconds`:t==='times'?`${v} times`:t==='number'||t==='expr'?v:`"${v}" ${t}`}
 let notes=[];
 function piecesText(blocks,opts){const out=[];for(let i=0;i<blocks.length;i++){const b=blocks[i];const k=kind(b);
  switch(k){case 'thing':out.push(['it','them'].includes(headName(b))?headName(b):(isPl(b)?plural(headName(b)):headName(b)));break;
@@ -728,6 +767,13 @@ function howQuery(list,acc){for(let i=0;i<list.length;i++){const b=list[i];const
  if(k==='cpl'){const obj=seq(b.getInputTargetBlock('E'));if(units(obj).filter(u=>u.filter).length>=2)acc.add('Parentheses: the "and" inside this object would otherwise climb out to the thing before it.');
   const items=units(obj).filter(u=>!u.filter);if(b.getFieldValue('NEG')==='yes'&&items.length>1){const last=items[items.length-1].blocks[0];if(!last.getField('J')||last.getFieldValue('J')!=='or')notes.push({c:'hint',t:'not over an "and" list is unclear: write not … "A" or "B" (none of them), not … and not … , or make a group: not (… "A" and "B").'})}}
  if(k==='value'){const n=b.getInputTargetBlock('R');const nn=n&&n.getInputTargetBlock('R');if(n&&kind(n)==='value'&&nn&&kind(nn)==='thing')notes.push({c:'err',t:`One name per thing: ${vtext(b)} ${vtext(n)} ${headName(nn)} is refused. Write a list instead: the ${vtext(b)} ${headName(nn)} or the ${vtext(n)} ${headName(nn)}.`})}
+ if(k==='vtype')acc.add('A type word after a value converts it with the target type\'s own rule, the same rule as in a comparison or a slot: it sees the whole value and gives a plain new one. text, content and value are members; original is what was typed or read in.');
+ if(k==='value'&&b.getFieldValue('VT')==='ref')acc.add('A bare reference (dashed) is a wildcard: checked when it resolves, and the error says what the slot expected and what it got.');
+ if(k==='value'&&['color','hex','rgb','named'].includes(b.getFieldValue('VT')))acc.add('A colour is stored as red, green, blue and transparency and compared the way people see colour (Delta E); a named colour gives the nearest of the standard web names.');
+ if(k==='value'&&(b.getFieldValue('TOL')||'none')!=='none')acc.add({exactly:'exactly: tolerance zero.',about:'about: the type\'s looser "about" tolerance (for colour, around 15 Delta E).'}[b.getFieldValue('TOL')]);
+ if(k==='value'&&b.getFieldValue('W')==='within')acc.add('within N: sets the tolerance yourself, in the type\'s own unit; it overrides the others.');
+ if(k==='value'&&b.getFieldValue('VT')==='query')acc.add('A saved query keeps the search, not a found element: it searches fresh each time it is used.');
+ if(k==='count'&&b.getFieldValue('CW')==='about')acc.add('about 3 Rows: a count is a comparison of a number, so it takes the number type\'s about tolerance.');
  if(k==='thing'&&headName(b)==='Loading')acc.add('Loading defines "wait for" as until it is gone.');
  if(k==='thing'&&headName(b)==='Active Element')acc.add('Active Element: whatever has focus, in a browser or on the desktop.');
  if(k==='value'&&b.getFieldValue('VT')==='ref'&&/\.requery$/.test(b.getFieldValue('V')))acc.add('.requery runs the saved description again and takes what is there now; plain {{name}} is the same element.');
@@ -1103,6 +1149,23 @@ sec('Batch 32: logs, placeholders, truthy and it/them','Locked 2026-12-10. A log
  ['A true / false value',chk('verify',Va('flag','ref'),Cp('equals',Va('true','bool')))],
  ['it after one thing',line(chk('ensure',H('Dialog'),St('visible'),','),act('click',H('it')))],
  ['them after a plural',line(chk('ensure',Q('all',H('Row',true)),St('disabled'),','),act('click',H('it')))]]);
+const VaT=(v,vt,tol,wn)=>J('pb_val',tol==='within'?{V:v,VT:vt,W:'within',WN:wn||1}:{V:v,VT:vt,TOL:tol});
+sec('Batches 33 to 37: value types, conversions, tolerance, references','Locked 2026-12-10 and 2026-12-11. Value types are lowercase, with variants nested under them; a type word after a value converts it (one rule for every conversion); text, content, value and original are members; exactly / about / within set how close; a bare reference is a dashed wildcard; the menus follow the menu tree.',[
+ ['A bare reference, dashed',act('click',Va('target','ref'))],
+ ['A type word converts',chk('verify',row(Va('flag','ref'),Vt('boolean')),St('true'))],
+ ['5 text',J('act_save',{K:'label'},{Q:{block:row(Va('5','number'),Vt('text'))}})],
+ ['Conversions chain',J('act_save',{K:'day'},{Q:{block:row(Va('stamp','ref'),Vt('date'),Vt('text'))}})],
+ ['An element read as a number',chk('verify',row(H('Price'),Vt('number')),Cp('greater than',Va('9','number')))],
+ ['The original member',J('act_save',{K:'typed'},{Q:{block:row(NM('Total','Cell'),Vt('original'))}})],
+ ['A colour, with its swatch',chk('verify',row(H('Banner'),Vt('colour')),Cp('equals',Va('#1e3a8a','color')))],
+ ['A named colour, about',chk('verify',row(H('Banner'),Vt('colour')),Cp('equals',VaT('navy','named','about')))],
+ ['equals exactly',chk('verify',row(H('Badge'),Vt('hex')),Cp('equals',VaT('#ff0000','hex','exactly')))],
+ ['within a margin',chk('verify',row(H('Price'),Vt('number')),Cp('equals',VaT('5','number','within',0.1)))],
+ ['about a count',chk('verify',H('Table'),Cp('with',row(Cn(3,'about'),H('Row',true))))],
+ ['A variant of boolean',chk('verify',Va('mode','ref'),Cp('equals',Va('on','on-off')))],
+ ['A date variant',J('act_into',{T:'12/10/2026'},{Q:{block:NM('Due','Textbox')}})],
+ ['A Dropdown variant',J('act_from',{T:'Paid'},{Q:{block:NM('Status','Native select')}})],
+ ['A saved query, used later',J('act_save',{K:'red'},{Q:{block:row(Va('redRow','query'))}})]]);
 sec('Multi-line flows','Steps on several lines with contexts, loops, conditions, wrappers and cleanup nested together.',[
  ['Log in, then check',stack(J('act_into',{T:'ava@example.com'},{Q:{block:NM('Email','Textbox')}}),J('act_into',{T:'{{password}}'},{Q:{block:NM('Password','Textbox')}}),E(act('click',NM('Sign in','Button')),','),chk('wait for',NM('Welcome','Heading')),chk('verify',NM('Account','Link'),St('visible')))],
  ['Context › loop › if › else',CTX('in',NM('Orders','Table'),FOR('every',H('Row'),IF(row(H('Cell'),Cp('in',H('it'))),Cp('containing',Va('Late')),act('check',row(H('Checkbox'),Cp('in',Va('row','ref')))),act('uncheck',row(H('Checkbox'),Cp('in',Va('row','ref'))))),'row'),'t')],
@@ -1120,11 +1183,12 @@ const HB={};const hb=type=>{if(!HB[type]){const w=new Blockly.Workspace();HB[typ
 const opts=(type,field)=>{const f=hb(type).getField(field);const o=f&&f.getOptions?f.getOptions(false):[];return o.map(x=>x[1])};
 const tip=type=>{const b=hb(type);const t=typeof b.tooltip==='function'?b.tooltip():b.tooltip;return t||''};
 gsec('Things',tip('pb_head'),[...TYPES.map(t=>[t[0],H(t[0]),t[0]===t[1]?'':`Plural: ${t[1]}`]),['it',H('it'),'Points back to the subject of the nearest clause to its left.'],['them',H('them'),'Points back to a set.']]);
-gsec('Values',tip('pb_val'),opts('pb_val','VT').map(v=>[`value: ${v}`,Va(v==='number'?'5':v==='ref'?'order':v==='regex'?'^A':v==='color'?'#ff0000':'Save',v)]));
+const VDEF={number:'5',bool:'true','on-off':'on',date:'2026-12-10','us-date':'12/10/2026','iso-date':'2026-12-10',color:'#ff0000',hex:'#ff0000',rgb:'rgb(255, 0, 0)',named:'navy',key:'order',element:'row',query:'redRow',expr:'{{n}} + 1',regex:'^A',ref:'order',seconds:'5',times:'3'};
+gsec('Value types',tip('pb_val'),[...opts('pb_val','VT').map(v=>[`value: ${v}`,Va(VDEF[v]||'Save',v)]),...['exactly','about'].map(t=>[`tolerance: ${t}`,J('pb_val',{V:'5',VT:'number',TOL:t})]),['tolerance: within',J('pb_val',{V:'5',VT:'number',W:'within',WN:0.1})]]);
 gsec('Counts',tip('pb_count'),opts('pb_count','CW').map(w=>[`count: ${w==='exactly'?'exactly (unwritten)':w}`,row(Cn(3,w),H('Cell',true))]));
 gsec('States',tip('pb_state'),STATES.map(st=>[st,St(st),`In front: ${st} Button · after: that is ${st} · claim: is ${st} · not: is not ${st}`]));
-gsec('Coupling words',tip('pb_cpl'),Object.keys(CPL).map(w=>[w,Cp(w,objFor(w)),`Filter: ${CPL[w][0]} · claim: ${CPL[w][1]} / ${CPL[w][2]} · not: ${CPL[w][3]}${POSW.has(w)?' · takes immediately':''}`]));
-gsec('Value types',tip('pb_vt'),opts('pb_vt','T').map(t=>[t,row(H('Cell'),Vt(t))]));
+gsec('Relations',tip('pb_cpl'),Object.keys(CPL).map(w=>[w,Cp(w,objFor(w)),`Filter: ${CPL[w][0]} · claim: ${CPL[w][1]} / ${CPL[w][2]} · not: ${CPL[w][3]}${POSW.has(w)?' · takes immediately':''}`]));
+gsec('Conversions and members',tip('pb_vt'),opts('pb_vt','T').map(t=>[t,row(H('Cell'),Vt(t))]));
 gsec('Positions and picks',tip('pb_pos'),[['position: one',Pos(H('Row'),2)],['position: from last',Pos(H('Row'),2,{end:'last'})],['position: range',Pos(H('Row',true),1,{to:3})],['position: every Nth',Pos(H('Row'),2,{every:true})],['#N pick',row(H('Row'),Pk(2)),tip('pb_pick')]]);
 gsec('Quantifiers and groups',tip('pb_q'),[...opts('pb_q','Q').map(q=>[q,Q(q,H('Row'))]),['group',Grp(row(Va('C'),J('pb_val',{V:'D',VT:'text',J:'or'}))),tip('pb_group')]]);
 gsec('of',tip('pb_of'),opts('pb_of','T').map(t=>[`${t} of`,t==='matches'?J('pb_of',{T:t,PAT:'\\d+'},{E:{block:row(H('Price'),Vt('content'))}}):Of(t,H('Row',true))]));
