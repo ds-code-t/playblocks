@@ -132,4 +132,9 @@ Add an item whenever a question about the shape of the design comes up. Mark it 
      - Editor undo history holds references by design, bounded by its length.
      - Step maps go when their block ends.
    - **Keeping things across runs** ("what a member returned last month") is saved storage, not memory. It is explicit, with a retention default that can be overridden.
+   - **What a step holds after it ran** (Dan, 14:05: "does the step have reference to all the value types in it?"). The current rules do not say. What is settled:
+     - The step map holds what `as` names, for the step and its nested steps.
+     - A saved or named element stores its description, its trusted key and a snapshot of its values.
+     - The run record captures what each step did (phrases, screenshots, calls, logs, flags).
+     - **Proposal to weigh:** the executed step keeps the values it used and produced as recorded data (a snapshot) for the report, branching and replay, not the live value instances. Live instances and their caches stay alive only through names. This keeps the report complete without keeping every cache in memory.
    - **The output:** a short list of every place PlayBlocks holds values (step maps, flow map, caches, the report, the editor, saved storage), who owns each, when it is released, and which should be weak references.
