@@ -166,3 +166,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-11 00:18 (review-1209): value-type fields held (required: name, recognise, maps-to-parent for variants; optional adds description and example values); goes into batch 37 when done. See docs/research/open-after-batch-33.md item 1.
 - 2026-12-11 00:25 (review-1209): splitting Relations dropped; cosmetic menu organisation left to the end (Dan).
 - 2026-12-11 00:26 (review-1209): "Measures" and the step rows parked for the end with menu organisation. Next design item: where a date Textbox's format lives.
+- 2026-12-11 00:42 (review-1209): held the date-format and type-bubble ideas (docs/research/open-after-batch-33.md item 4), for batch 37 when done.
