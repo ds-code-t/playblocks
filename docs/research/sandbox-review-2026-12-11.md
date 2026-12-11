@@ -62,3 +62,30 @@ Polish:
 21. **The + menu** has a styled filter box, folding groups with ▸ / ▾ and indented items.
 22. **Profile editor and Project** share the grammar page's bar colours; a field's × shows on hover; more field hints; the tag box no longer clips its Add button.
 23. The drawer's description is current (locked through batch 37; "relation" for coupling; dashed = a reference).
+
+## Deep passes over the grammar (02:56 to 03:20; Dan: "several passes … ensure the blocks are perfectly analogous and reflect all our locked decisions")
+
+Every locked batch from 15 to 37 in `docs/design.md` was read again, newest wins, and checked against the blocks in five passes. Each pass ended with every check script, all 563 examples against the grammar's own `legal()` check, and a new menu check (`menus.mjs`): every entry each slot menu offers is one that slot accepts (0 offered but refused, across 9 kinds of slot and about 800 entries).
+
+**Pass 1, the words.** Locked but missing, now added:
+- `label` as a value type (batch 18; it had been dropped by mistake on 12-10), and `raw`, `mask` with their reverses `resolve`, `unmask` as type words after a value (batch 16).
+- `ignoring case`, the built-in comparison modifier on the text words (containing, equals, starting with, ending with, matching; batch 17), printed after the object, with a × to take it off.
+- `has a value` / `has no value` (batch 33), as a claim only: it asks about a reference, so it cannot go in front of a thing.
+- `for no` (batch 28) beside for every and for any.
+- The count words in the menu: all five plus about (batch 18 and 36); the menu offered only three.
+- `run flow`, `run scenario` and `where` as steps of their own (batch 29).
+
+**Pass 2, structure and the printed order.** Batch 31's "one printed order (position, count, states, name, type)" is now grammar, not habit: nothing but a state, a name, a type, a relation, a type word or a group can follow a state, and a name cannot be followed by a state (a state on a value belongs in the claim slot). No example used the refused orders. "a" before a vowel now prints "an" (`with an expanded Panel`).
+
+**Pass 3, steps.** Made consistent across the step blocks:
+- `as` goes on any line that hands something down (batch 31): checks and actions now take it too, from the end menu, when they end in a colon.
+- `wait until` and `wait for` take limits in the same or-list as repeat (batch 31: `wait for the "Done" Text or 20 seconds`).
+- `try` is on every action that can fail (save, get, run, refresh, close and the rest), each with a ×.
+- An `else:` line after a step that does not end in a colon, or an inline `else` with no if before it on the line, is now flagged as a save error (batch 31).
+- The check tooltip still said a claim "moves to the claim slot"; batch 32 replaced that (nothing moves by itself).
+
+**Pass 4, menus and toolbox are one catalogue.** Batch 32 locked "the same tag groups as the menus, one catalogue everywhere" for the toolbox; it still had the old kind rows. Its piece rows now follow batch 33's menu tree (References, the element tag groups with variants after their parent, Other elements, Value types, Counts, States, Relations, Order, Quantifiers, Group); the step rows stay as they were (parked with menu organisation).
+
+**Pass 5, words in the interface.** "Coupling word" is "relation" everywhere the page shows it (batch 33's rename).
+
+Still open, unchanged: menu organisation (the step rows, "Measures"), the `action` value type and templates standing in for a verb, and Dan's review of the judgment calls above.

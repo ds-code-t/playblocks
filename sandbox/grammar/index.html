@@ -192,7 +192,7 @@ body.wide #pitems>div{display:grid;grid-template-columns:repeat(auto-fill,minmax
 <section id="bench" class="view on">
   <div id="ws" aria-label="Blockly workspace"></div>
 </section>
-<section id="portfolio" class="view book"><h2>Portfolio</h2><p class="note">Worked combinations, from single pieces to steps nested several levels deep: every piece, every coupling word and state in each position, quantifiers, positions, groups and parentheses, checks, conditions, loops, contexts, wrappers, cleanup, joiners and colons, and the refusals. Each one is drawn from real blocks and read back by the same code as the bench. "Open in bench" loads it there to change.</p><nav class="toc" id="ptoc"></nav><div id="pitems"></div></section>
+<section id="portfolio" class="view book"><h2>Portfolio</h2><p class="note">Worked combinations, from single pieces to steps nested several levels deep: every piece, every relation and state in each position, quantifiers, positions, groups and parentheses, checks, conditions, loops, contexts, wrappers, cleanup, joiners and colons, and the refusals. Each one is drawn from real blocks and read back by the same code as the bench. "Open in bench" loads it there to change.</p><nav class="toc" id="ptoc"></nav><div id="pitems"></div></section>
 <section id="gallery" class="view book"><h2>Gallery</h2><p class="note">Every block, one card per block and per choice in its dropdown, with what it means and how it prints.</p><nav class="toc" id="gtoc"></nav><div id="gitems"></div></section>
 <section id="dictionary" class="view"></section>
 <div id="pluspop" role="menu" hidden></div>
@@ -221,7 +221,9 @@ const CPL={containing:V('containing','contains','contain'),equals:V('equaling','
  with:['with','has','have','does not have','do not have'],of:P('of'),in:P('in'),near:P('near'),above:P('above'),below:P('below'),'left of':P('left of'),'right of':P('right of'),before:P('before'),after:P('after'),between:P('between'),'greater than':P('greater than'),'less than':P('less than')};
 /* position words take the immediately modifier (batch 31): close, nothing visible in between */
 const POSW=new Set(['above','below','left of','right of','before','after']);
-const STATES=['visible','hidden','checked','unchecked','selected','enabled','disabled','expanded','collapsed','focused','empty','blank','truthy','falsy','true','false'];/* batch 32: truthy and falsy are loose (exists, set, not empty or zero), true and false strict */
+/* batch 17: how text is compared is a modifier; the default normalises white space and keeps case; "ignoring case" is built in */
+const TEXTCMP=new Set(['containing','equals','starting with','ending with','matching']);
+const STATES=['visible','hidden','checked','unchecked','selected','enabled','disabled','expanded','collapsed','focused','empty','blank','truthy','falsy','true','false','a value'];/* batch 32: truthy and falsy are loose (exists, set, not empty or zero), true and false strict */
 const plural=n=>{const t=TYPES.find(x=>x[0]===n);return t?t[1]:n};
 
 /* ================= the renderer: one geometry for every join, so nothing shifts (plan section 6) ================= */
@@ -282,10 +284,10 @@ const UNIT_START=['thing','value','count','pos','q','of','grp'];const WRAPK=new 
 /* what may sit right after a piece of each kind */
 const RIGHT={
  thing:['state','cpl','pick','vtype',...UNIT_START],
- value:['thing','vtype','state','cpl',...UNIT_START],
+ value:['thing','vtype','cpl',...UNIT_START],/* a name comes right before its type (one printed order); a state on a value goes in the claim slot */
  count:['state','thing'],
- state:['thing','state','cpl','vtype',...UNIT_START],
- cpl:['cpl','state','pos'],/* held 2026-12-10 14:03 (Claude's view, Dan asked): a type or value after a coupling word has nothing to attach to; it belongs inside the coupling's object */
+ state:['thing','state','cpl','vtype','value','grp'],/* batch 31: one printed order, position, count, states, name, type: no count, position or quantifier after a state */
+ cpl:['cpl','state','pos'],/* held 2026-12-10 14:03 (Claude's view, Dan asked): a type or value after a relation has nothing to attach to; it belongs inside the relation's object */
  pick:['state','cpl','vtype'],
  vtype:['cpl','state','vtype'],/* conversions chain: {{x}} date text */
  pos:['state','cpl','vtype',...UNIT_START],q:['state','cpl','vtype',...UNIT_START],of:['state','cpl',...UNIT_START],grp:['state','cpl','vtype',...UNIT_START]};
@@ -300,6 +302,8 @@ function slotKind(p,name){if(name==='TV')return 'value';if(name==='C')return 'cl
 /* the claim chain a piece sits in, and the block that owns that claim slot */
 const claimHost=b=>{let x=b;for(let i=0;i<40;i++){const t=x.outputConnection&&x.outputConnection.targetConnection;if(!t)return null;const pi=t.getParentInput(),p=t.getSourceBlock();if(pi.name==='C')return p;if(pi.name!=='R')return null;x=p}return null};
 function legal(p,name,c){const k=kind(c);if(!k)return false;
+ /* "has a value" asks directly about a reference (batch 33): it is a claim only */
+ if(c.type==='pb_state'&&c.getFieldValue('S')==='a value'&&!(name==='C'||(name==='R'&&claimHost(p))))return false;
  if(name==='R'&&kind(p)==='cpl'&&claimHost(p)&&!['cpl','state'].includes(k))return false;
  /* a wrapper (position, some / all / no, count of, group) with nothing inside takes a thing or value inside it, not after it (Dan, 2026-12-11 01:59: a position seemed to chain to the left) */
  if(name==='R'&&WRAPK.has(kind(p))&&p.getInput('E')&&!p.getInputTargetBlock('E')&&UNIT_START.includes(k))return false;
@@ -357,17 +361,18 @@ piece('pb_val',C.val,'A value of a value type. Quotes mean text; a bare number i
 const CW=[[OFF,'exactly'],['about','about'],['more than','more than'],['fewer than','fewer than'],['at least','at least'],['at most','at most']];
 piece('pb_count',C.val,'A count before a thing, taken after its filters.',function(){this.getInput('L').appendField(new Blockly.FieldDropdown(CW),'CW').appendField(new Blockly.FieldNumber(3,0),'N')},{join:true});
 const stateOpts=function(){const b=this.getSourceBlock&&this.getSourceBlock();const r=b?roleOf(b):'front',pl=b&&PL.get(b),ng=b&&b.getFieldValue&&b.getFieldValue('NEG')==='yes';
- return STATES.map(s=>[r==='claim'?(pl?'are ':'is ')+(ng?'not ':'')+s:r==='after'?(pl?'that are ':'that is ')+(ng?'not ':'')+s:(ng?'not ':'')+s,s])};
+ /* "a value" asks whether a reference is set (batch 33): has a value, has no value; as a filter, with a value */
+ return STATES.map(s=>s==='a value'?[r==='claim'?(pl?'have ':'has ')+(ng?'no value':'a value'):(ng?'with no value':'with a value'),s]:[r==='claim'?(pl?'are ':'is ')+(ng?'not ':'')+s:r==='after'?(pl?'that are ':'that is ')+(ng?'not ':'')+s:(ng?'not ':'')+s,s])};
 piece('pb_state',C.state,'A state. In front it filters (checked Box); after the thing it reads "that is checked"; as the claim, "is checked". · switches not.',function(){
  this.getInput('L').appendField(NEG(),'NEG').appendField(new Blockly.FieldDropdown(stateOpts),'S')});
 const cplOpts=function(){const b=this.getSourceBlock&&this.getSourceBlock();const r=b?roleOf(b):'filter',pl=b&&PL.get(b),ng=b&&b.getFieldValue&&b.getFieldValue('NEG')==='yes';
  const st=b&&claimHost(b)?subjType(claimSubject(b)):null;return Object.entries(CPL).filter(([k])=>k===(b&&b.getFieldValue('OP'))||!(NO_ORDER.has(st)&&['greater than','less than'].includes(k))).map(([k,f])=>[r==='claim'?(ng?(pl?f[4]:f[3]):(pl?f[2]:f[1])):(ng?'not '+f[0]:f[0]),k])};
 Blockly.Blocks.pb_cpl={init(){this.setOutput(true,'P');this.setColour(C.cpl);this.setInputsInline(true);
  this.appendDummyInput('L').appendField(plus('left'),'PL').appendField(NEG(),'NEG').appendField(new Blockly.FieldDropdown([[OFF,'no'],['immediately','yes']]),'IM').appendField(new Blockly.FieldDropdown(cplOpts),'OP').appendField(plus('inside'),'PI');
- this.appendValueInput('E').setCheck('P');this.appendDummyInput('RP').appendField(plus('right'),'PR');this.appendValueInput('R').setCheck('P');
- this.setTooltip('A coupling word holds its object inside. Inside a set it shows its filter form (containing); as the claim its claim form (contains). Two filters on one thing print "and".')}};
+ this.appendValueInput('E').setCheck('P');this.appendDummyInput('RP').appendField(new Blockly.FieldDropdown([[OFF,'no'],['ignoring case','yes']]),'CASE').appendField(plus('right'),'PR');this.appendValueInput('R').setCheck('P');
+ this.setTooltip('A relation holds its object inside. Inside a set it shows its filter form (containing); as the claim its claim form (contains). Two filters on one thing print "and".')}};
 piece('pb_pick',C.wrap,'#2 after a thing: picks first; what follows filters that one pick.',function(){this.getInput('L').appendField('#').appendField(new Blockly.FieldNumber(2,1),'N')});
-piece('pb_vt',C.vt,'A type word after a value or thing converts it, with the target type\'s own rule (one rule for every conversion): {{flag}} boolean, 5 text, the Price number, {{x}} date text. text, content and value are members (value gives the original unless the type defines its own); original is what was typed or read in.',function(){this.getInput('L').appendField(new Blockly.FieldDropdown([['number','number'],['integer','integer'],['boolean','boolean'],['date','date'],['colour','colour'],['└ hex','hex'],['└ named','named'],['key','key'],['count','count'],['text','text'],['content','content'],['value','value'],['original','original']]),'T')});
+piece('pb_vt',C.vt,'A type word after a value or thing converts it, with the target type\'s own rule (one rule for every conversion): {{flag}} boolean, 5 text, the Price number, {{x}} date text. text, content and value are members (value gives the original unless the type defines its own); original is what was typed or read in.',function(){this.getInput('L').appendField(new Blockly.FieldDropdown([['number','number'],['integer','integer'],['boolean','boolean'],['date','date'],['colour','colour'],['└ hex','hex'],['└ named','named'],['key','key'],['count','count'],['label','label'],['text','text'],['content','content'],['value','value'],['original','original'],['raw','raw'],['resolve','resolve'],['mask','mask'],['unmask','unmask']]),'T')});
 const ORD=n=>n+(n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th');
 function wrapper(name,colour,tip,head,opts){Blockly.Blocks[name]={init(){this.setOutput(true,'P');this.setColour(colour);this.setInputsInline(true);
  const d=this.appendDummyInput('L').appendField(plus('left'),'PL');if(opts&&opts.join){d.appendField(JOIN(),'J');this.getField('J').setVisible(false)}head.call(this,d);d.appendField(plus('inside'),'PI');
@@ -408,8 +413,8 @@ function addNP(b){b.appendValueInput('NP').setCheck('PH').appendField(plus('phra
 function addEnd(b){b.appendDummyInput('ENDI').appendField(endField(ENDS),'END');addNP(b);
  b.appendStatementInput('DO').setCheck('S');if(b.workspace&&b.workspace.rendered)b.getInput('DO').setVisible(false)}
 const nameField=b=>b.appendDummyInput('ASI').appendField('as').appendField(new Blockly.FieldTextInput(''),'AS');
-Blockly.Blocks.st_check={init(){stmt(this,C.act);claimInputs(this,new Blockly.FieldDropdown([['ensure','ensure'],['verify','verify'],['wait until','wait until'],['wait for','wait for']]));addClauses(this);addEnd(this);
- this.setTooltip('A check, an ordinary phrase. The query\'s last state or coupling word at the subject\'s level moves to the claim (yellow). ensure stops on failure, verify records it and goes on; neither decides whether later steps run. wait for X: until X is there.')}};
+Blockly.Blocks.st_check={init(){stmt(this,C.act);claimInputs(this,new Blockly.FieldDropdown([['ensure','ensure'],['verify','verify'],['wait until','wait until'],['wait for','wait for']]));addClauses(this);this.appendDummyInput('LIM').appendField('or','O1').appendField(new Blockly.FieldTextInput(''),'L1').appendField('or','O2').appendField(new Blockly.FieldTextInput(''),'L2');nameField(this);addEnd(this);
+ this.setTooltip('A check, an ordinary phrase, with two slots: the subject, and the claim (yellow), which holds the placeholder "is truthy" until you put something there; nothing moves into it by itself (batch 32). ensure stops on failure, verify records it and goes on; neither decides whether later steps run. wait for X: until X is there.')}};
 Blockly.Blocks.ctx_if={init(){stmt(this,C.ctx);claimInputs(this,new Blockly.FieldDropdown([['if','if'],['if verified','if verified'],['else if','else if']]));addClauses(this);nameField(this);this.appendDummyInput().appendField(endField(blk=>(blk&&blk.getInputTargetBlock&&blk.getInputTargetBlock('NP'))?[['then',':']]:[['then:',':']]),'END');addNP(this);
  this.appendStatementInput('DO').setCheck('S');this.appendStatementInput('ELSE').setCheck('S').appendField('else:','ELSEL');this.setTooltip('if, if verified (also records a failure). The blocks print "then" after the condition; the nested steps run when it is true, else: when it is false.')}};
 Blockly.Blocks.ctx_else={init(){stmt(this,C.ctx);this.appendDummyInput().appendField('else');this.appendDummyInput().appendField(endField(blk=>(blk&&blk.getInputTargetBlock&&blk.getInputTargetBlock('NP'))?[['then …',':']]:[[':',':']]),'END');addNP(this);
@@ -427,7 +432,7 @@ Blockly.Blocks.ctx_container={init(){this.setColour('#6b7280');this.setInputsInl
 Blockly.Blocks.ctx_always={init(){this.setColour('#6b7280');this.setInputsInline(true);this.setPreviousStatement(true,'S');this.setNextStatement(true,'S');
  this.appendDummyInput().appendField(new Blockly.FieldDropdown([['always on','always on'],['on pass','on pass'],['on fail','on fail'],['on hard fail','on hard fail'],['on soft fail','on soft fail']]),'W').appendField(':');this.appendStatementInput('DO').setCheck('S');
  this.setTooltip('Cleanup. After a failure the test walks on without acting and runs only these blocks on the path it took. Judged where it sits: on pass means nothing has failed so far. Inside, steps run normally.')}};
-Blockly.Blocks.ctx_for={init(){stmt(this,C.ctx);this.appendValueInput('Q').setCheck('P').appendField('for').appendField(new Blockly.FieldDropdown([['every','every'],['any','any']]),'QF').appendField(qplus(),'PQ');
+Blockly.Blocks.ctx_for={init(){stmt(this,C.ctx);this.appendValueInput('Q').setCheck('P').appendField('for').appendField(new Blockly.FieldDropdown([['every','every'],['any','any'],['no','no']]),'QF').appendField(qplus(),'PQ');
  nameField(this);this.appendDummyInput().appendField(endField(blk=>(blk&&blk.getInputTargetBlock&&blk.getInputTargetBlock('NP'))?[[',',':']]:[[':',':']]),'END');addNP(this);this.appendStatementInput('DO').setCheck('S');
  this.setTooltip('every and any only open a for context. The nested steps run once per member, in order, each handed down as "it" or its name. for every fails on none by default; for any does nothing on none.')}};
 Blockly.Blocks.ctx_repeat={init(){stmt(this,C.ctx);this.appendDummyInput('M').appendField('repeat').appendField(new Blockly.FieldDropdown([[OFF,'times'],['until','until'],['while','while']],v=>{setTimeout(()=>look());return v}),'MODE').appendField(new Blockly.FieldTextInput('3'),'N').appendField('times','TL');
@@ -436,16 +441,19 @@ Blockly.Blocks.ctx_repeat={init(){stmt(this,C.ctx);this.appendDummyInput('M').ap
  this.appendStatementInput('DO').setCheck('S');this.setTooltip('repeat N times, or until/while a claim. Limits are ordinary conditions in the same or-list: "3 minutes" = that long since the step began, "5 tries" = that many passes. Clear a box for no limit.')}};
 Blockly.Blocks.ctx_in={init(){stmt(this,C.ctx);this.appendValueInput('Q').setCheck('P').appendField(new Blockly.FieldDropdown([['in','in'],['near','near'],['above','above'],['below','below'],['left of','left of'],['right of','right of'],['before','before'],['after','after'],['between','between']]),'W').appendField(qplus(),'PQ');nameField(this);this.appendDummyInput().appendField(endField(blk=>(blk&&blk.getInputTargetBlock&&blk.getInputTargetBlock('NP'))?[[',',':']]:[[':',':']]),'END');addNP(this);
  this.appendStatementInput('DO').setCheck('S');this.setTooltip('A context: it sets the scope for what follows (on one line it reads "in the Table, …"). between takes exactly two.')}};
-const ACT=(name,tip,build)=>{Blockly.Blocks[name]={init(){stmt(this,C.act);build.call(this);addEnd(this);this.setTooltip(tip)}}};
+const ACT=(name,tip,build)=>{Blockly.Blocks[name]={init(){stmt(this,C.act);build.call(this);if(['act_one','act_into','act_from','act_drag'].includes(name))nameField(this);addEnd(this);this.setTooltip(tip)}}};
 const TRY=()=>new Blockly.FieldDropdown([[OFF,'no'],['try','try']]);
 ACT('act_one','One thing: click, double click, right click, hover over, check, uncheck, clear, focus. "N times" repeats only this action. try: swallow an error.',function(){this.appendValueInput('Q').setCheck('P').appendField(TRY(),'TRY').appendField(new Blockly.FieldDropdown([['click','click'],['double click','double click'],['right click','right click'],['hover over','hover over'],['check','check'],['uncheck','uncheck'],['clear','clear'],['focus','focus']]),'V').appendField(qplus(),'PQ');this.appendDummyInput().appendField(new Blockly.FieldTextInput(''),'TIMES').appendField('times','TL')});
 ACT('act_into','A value into a thing: enter, append. An empty slot means the Active Element (the verb\'s own default).',function(){this.appendValueInput('TV').setCheck('P').appendField(TRY(),'TRY').appendField(new Blockly.FieldDropdown([['enter','enter'],['append','append']]),'V').appendField(new Blockly.FieldTextInput(''),'T');this.getField('T').setVisible(false);this.appendValueInput('Q').setCheck('P').appendField('in').appendField(qplus(),'PQ')});
 ACT('act_from','A value from a thing: select.',function(){this.appendValueInput('TV').setCheck('P').appendField(TRY(),'TRY').appendField('select').appendField(new Blockly.FieldTextInput(''),'T');this.getField('T').setVisible(false);this.appendValueInput('Q').setCheck('P').appendField('from').appendField(qplus(),'PQ')});
 ACT('act_drag','A thing to a thing: drag. Only one of the two may have a quantifier.',function(){this.appendValueInput('Q').setCheck('P').appendField(TRY(),'TRY').appendField('drag').appendField(qplus(),'PQ');this.appendValueInput('Q2').setCheck('P').appendField('to').appendField(plus('query2'),'PQ2')});
-ACT('act_save','save … as "key": a value, or a named element. get … hands it to the next phrase as it, with no key.',function(){this.appendValueInput('Q').setCheck('P').appendField(new Blockly.FieldDropdown([['save','save'],['get','get']]),'SV').appendField(qplus(),'PQ');this.appendDummyInput('KI').appendField('as').appendField(new Blockly.FieldTextInput('total'),'K').appendField(new Blockly.FieldDropdown([[OFF,'plain'],['mask','mask'],['raw','raw'],['query','query']]),'AS2')});
+ACT('act_save','save … as "key": a value, or a named element. get … hands it to the next phrase as it, with no key.',function(){this.appendValueInput('Q').setCheck('P').appendField(TRY(),'TRY').appendField(new Blockly.FieldDropdown([['save','save'],['get','get']]),'SV').appendField(qplus(),'PQ');this.appendDummyInput('KI').appendField('as').appendField(new Blockly.FieldTextInput('total'),'K').appendField(new Blockly.FieldDropdown([[OFF,'plain'],['mask','mask'],['raw','raw'],['query','query']]),'AS2')});
 ACT('act_key','A keyboard verb: acts on the Active Element unless told otherwise ("in …").',function(){this.appendDummyInput().appendField(TRY(),'TRY').appendField('press').appendField(new Blockly.FieldTextInput('Enter'),'K');this.appendValueInput('Q').setCheck('P').appendField('in').appendField(qplus(),'PQ')});
+/* batch 29: where, run scenario and run flow are steps of their own, outside the sentence grammar */
+ACT('act_run','run flow, run scenario: a step of its own that runs another flow or scenario by name.',function(){this.appendDummyInput().appendField(TRY(),'TRY').appendField(new Blockly.FieldDropdown([['run flow','run flow'],['run scenario','run scenario']]),'V').appendField('"').appendField(new Blockly.FieldTextInput('login'),'N').appendField('"')});
+ACT('act_where','where: names a branch that is too deep to write inline (… and contains B, where B is a Cup with an open Lid). A step of its own.',function(){this.appendValueInput('Q').setCheck('P').appendField('where').appendField(new Blockly.FieldTextInput('B'),'K').appendField('is').appendField(qplus(),'PQ')});
 ACT('act_wait','wait N seconds; like any step it may nest steps under a colon.',function(){this.appendDummyInput().appendField('wait').appendField(new Blockly.FieldNumber(5,0),'N').appendField('seconds')});
-ACT('act_plain','Verbs whose empty slot has a default: refresh (the current page or app), close (the current window); pause, go back; fail test / fail flow start the failure walk.',function(){this.appendDummyInput().appendField(new Blockly.FieldDropdown([['refresh','refresh'],['close','close'],['pause','pause'],['go back','go back'],['fail test','fail test'],['fail flow','fail flow']]),'V')});
+ACT('act_plain','Verbs whose empty slot has a default: refresh (the current page or app), close (the current window); pause, go back; fail test / fail flow start the failure walk.',function(){this.appendDummyInput().appendField(TRY(),'TRY').appendField(new Blockly.FieldDropdown([['refresh','refresh'],['close','close'],['pause','pause'],['go back','go back'],['fail test','fail test'],['fail flow','fail flow']]),'V')});
 
 /* ================= toolbox ================= */
 const L=(t,p)=>({kind:'label',text:t,'web-class':'tlabel'+(p?' p':'')});
@@ -469,19 +477,27 @@ PHRASES.push(...[
  ['in …',J('ctx_in',{W:'in'})],['near …',J('ctx_in',{W:'near'})],['before …',J('ctx_in',{W:'before'})],['after …',J('ctx_in',{W:'after'})],['between …',J('ctx_in',{W:'between'})],
  ['verify: (wrapper)',J('st_wrap',{W:'verify'})],['try: (wrapper)',J('st_wrap',{W:'try'})],
  ['click …',J('act_one',{V:'click'})],['check …',J('act_one',{V:'check'})],['hover over …',J('act_one',{V:'hover over'})],['enter …',J('act_into')],['select …',J('act_from')],['drag …',J('act_drag')],
- ['save … as',J('act_save')],['get …',J('act_save',{SV:'get'})],['press …',J('act_key')],['wait N seconds',J('act_wait')],['refresh',J('act_plain',{V:'refresh'})],['close',J('act_plain',{V:'close'})]]);
+ ['save … as',J('act_save')],['get …',J('act_save',{SV:'get'})],['press …',J('act_key')],['run flow …',J('act_run')],['where … is …',J('act_where')],['wait N seconds',J('act_wait')],['refresh',J('act_plain',{V:'refresh'})],['close',J('act_plain',{V:'close'})]]);
 for(const [l,j] of PHRASES)PHJ[l]=j;
 const stack=(...ss)=>{let n=null;for(const s of ss.slice().reverse())n=n?{...s,next:{block:n}}:s;return n};
 const blk=b=>{const o={kind:'block',...b};if(['st_check','ctx_if','cl_and','ctx_repeat'].includes(b.type)&&!(b.inputs&&b.inputs.C))o.inputs={...(b.inputs||{}),C:{shadow:{type:'pb_state',fields:{S:'truthy',NEG:'no'}}}};return o};
+const TAGS={'Clickables':['Button','Link','Checkbox','Radio Button','Tab','Menu','Badge'],'Text inputs':['Textbox','Textarea','Dropdown','Combo box'],'Pick lists':['Dropdown','Menu','Radio Button','List','Combo box'],
+ 'Containers':['Row','Cell','Table','Panel','Dialog','Section','Box','Card','Form','Data Table','Data Row','Data Cell','Data Entry','List','Map','Item'],'Messages and text':['Alert','Toast','Banner','Status','Spinner','Text','Label','Heading','Paragraph','Price','Data Value','Data Header']};
 const toolbox={kind:'categoryToolbox',contents:[
- {kind:'category',name:'Things',colour:C.head,contents:[L('Element types (capitalised). Pick the plural for the whole set.'),...['Row','Cell','Button','Checkbox','Textbox','Table','Dialog','Popup','Loading','Active Element'].map(t=>blk(H(t))),blk(H('Row',true)),blk(H('it'))]},
- {kind:'category',name:'Value types',colour:C.val,contents:[L('Value types are lowercase. Quotes mean text; a bare number is a number. A reference is dashed: a wildcard, checked when it resolves.'),blk(Va('Save')),blk(Va('5','number')),blk(Va('true','bool')),blk(Va('#1e3a8a','color')),blk(Va('12/10/2026','us-date')),blk(Va('order','ref')),blk(Va('order.requery','ref')),L('How close: exactly, about, within N.'),blk(J('pb_val',{V:'10',VT:'number',TOL:'about'})),blk(J('pb_val',{V:'5',VT:'number',W:'within',WN:0.1})),blk(Cn(3)),blk(Cn(2,'at least')),blk(Cn(3,'about')),L('A type word after a value or thing converts it; text, content, value and original are members.'),blk(Vt('number')),blk(Vt('boolean')),blk(Vt('text')),blk(Vt('original')),blk(Vt('count'))]},
- {kind:'category',name:'States',colour:C.state,contents:[L('Front: checked Box. After: that is checked. Claim: is checked. · switches not.'),...['checked','visible','disabled','empty','blank'].map(s=>blk(St(s)))]},
- {kind:'category',name:'Relations',colour:C.cpl,contents:[L('A coupling word holds its object inside it; its text changes with its spot.'),...['containing','equals','starting with','matching','with','of','in','near','above','below','left of','right of','before','after','between','greater than'].map(w=>blk(Cp(w)))]},
- {kind:'category',name:'Positions & quantifiers',colour:C.wrap,contents:[L('A position is one pill.'),blk(Pos(null,2)),blk(Pos(null,1,{end:'last'})),blk(Pos(null,2,{every:true})),blk(Pk(2)),L('some, all, no: the only quantifiers inside a phrase.'),blk(Q('some')),blk(Q('all')),blk(Q('no')),L('A group (or right-click › make a group):'),blk(Grp()),L('A value type before its thing:'),blk(Of('count')),blk(Of('matches'))]},
+ /* batch 32: the toolbox uses the same groups as the menus (batch 33's menu tree), one catalogue everywhere; the step rows stay as they were (parked) */
+ {kind:'category',name:'References',colour:C.val,contents:[L('it / them point back; a reference is dashed: a wildcard, checked when it resolves.'),blk(H('it')),blk(Va('order','ref')),blk(Va('order.requery','ref')),blk(Va('row','element')),blk(Va('redRow','query'))]},
+ ...Object.keys(TAGS).map(t=>({kind:'category',name:t,colour:C.head,contents:[L('Element types are capitalised; pick the plural for the whole set.'),...TAGS[t].filter(n=>TYPES.some(x=>x[0]===n)).flatMap(n=>[blk(H(n)),...(VARIANTS[n]||[]).map(v=>blk(H(v)))])]})),
+ {kind:'category',name:'Other elements',colour:C.head,contents:[L('Element types with no tag.'),...TYPES.map(t=>t[0]).filter(n=>!Object.values(TAGS).flat().includes(n)&&!Object.values(VARIANTS).flat().includes(n)).map(n=>blk(H(n)))]},
+ {kind:'category',name:'Value types',colour:C.val,contents:[L('Value types are lowercase. Quotes mean text; a bare number is a number.'),blk(Va('Save')),blk(Va('5','number')),blk(Va('true','bool')),blk(Va('on','on-off')),blk(Va('#1e3a8a','color')),blk(Va('navy','named')),blk(Va('12/10/2026','us-date')),blk(Va('order','key')),L('How close: exactly, about, within N.'),blk(J('pb_val',{V:'10',VT:'number',TOL:'about'})),blk(J('pb_val',{V:'5',VT:'number',TOL:'within',WN:0.1})),L('A type word after a value or thing converts it; text, content, value and original are members.'),blk(Vt('number')),blk(Vt('boolean')),blk(Vt('date')),blk(Vt('colour')),blk(Vt('text')),blk(Vt('content')),blk(Vt('value')),blk(Vt('original')),blk(Vt('count')),blk(Vt('raw')),blk(Vt('mask'))]},
+ {kind:'category',name:'Counts',colour:C.val,contents:[L('A count before a thing, taken after its filters.'),blk(Cn(3)),blk(Cn(2,'at least')),blk(Cn(2,'at most')),blk(Cn(1,'more than')),blk(Cn(4,'fewer than')),blk(Cn(3,'about'))]},
+ {kind:'category',name:'States',colour:C.state,contents:[L('Front: checked Box. After: that is checked. Claim: is checked.'),...STATES.map(x=>blk(St(x)))]},
+ {kind:'category',name:'Relations',colour:C.cpl,contents:[L('A relation holds its object inside it; its text changes with its spot.'),...Object.keys(CPL).map(w=>blk(Cp(w)))]},
+ {kind:'category',name:'Order',colour:C.wrap,contents:[L('A position filters first, then picks; #2 picks first, then filters.'),blk(Pos(null,2)),blk(Pos(null,1,{end:'last'})),blk(Pos(null,2,{every:true})),blk(Pk(2))]},
+ {kind:'category',name:'Quantifiers',colour:C.wrap,contents:[L('some, all, no: the only quantifiers inside a phrase.'),blk(Q('some')),blk(Q('all')),blk(Q('no'))]},
+ {kind:'category',name:'Group',colour:C.wrap,contents:[L('A group (or right-click › make a group); count of / matches of wrap what follows.'),blk(Grp()),blk(Of('count')),blk(Of('matches'))]},
  {kind:'category',name:'Checks',colour:C.act,contents:[L('Ordinary phrases. Two slots: the subject, and the claim (yellow), which starts as the placeholder is truthy.'),blk(chk('ensure')),blk(chk('verify')),blk(chk('wait until')),blk(chk('wait for')),L('Wrappers: verify: and try: over nested steps.'),blk(J('st_wrap',{W:'verify'})),blk(J('st_wrap',{W:'try'}))]},
  {kind:'category',name:'Conditions',colour:C.ctx,contents:[L('if, if verified, else if: the claim slot; if able to: did the step run without an error.'),blk(J('ctx_if')),blk(J('ctx_if',{VERB:'if verified'})),blk(J('ctx_ifable')),blk(J('ctx_else')),L('Cleanup:'),blk(J('ctx_always')),blk(J('ctx_always',{W:'on fail'}))]},
- {kind:'category',name:'Actions',colour:C.act,contents:[L('One block per slot layout. The end dropdown: · , ; -> or : (nest steps under it).'),blk(J('act_one')),blk(J('act_into')),blk(J('act_from')),blk(J('act_drag')),blk(J('act_save')),blk(J('act_save',{SV:'get'})),blk(J('act_key')),blk(J('act_wait')),blk(J('act_plain'))]},
+ {kind:'category',name:'Actions',colour:C.act,contents:[L('One block per slot layout. The end dropdown: · , ; -> or : (nest steps under it).'),blk(J('act_one')),blk(J('act_into')),blk(J('act_from')),blk(J('act_drag')),blk(J('act_save')),blk(J('act_save',{SV:'get'})),blk(J('act_key')),blk(J('act_wait')),blk(J('act_plain')),L('Steps of their own:'),blk(J('act_run')),blk(J('act_where'))]},
  {kind:'category',name:'Logs',colour:'#6b7280',contents:[L('A log writes its message; a container writes nothing and groups steps.'),blk(J('ctx_log',{LV:'warn',MSG:'Slow page'})),blk(J('ctx_log',{LV:'info'})),blk(J('ctx_container'))]},
  {kind:'category',name:'Loops & context',colour:C.ctx,contents:[L('for every / for any go through members; repeat does it again.'),blk(J('ctx_for')),blk(J('ctx_repeat')),blk(J('ctx_repeat',{MODE:'until'})),blk(J('ctx_in'))]}
 ]};
@@ -507,7 +523,7 @@ function relabel(b){for(const n of ['S','OP','J']){const f=b.getField(n);if(!f)c
 function flash(b){const r=b.getSvgRoot&&b.getSvgRoot();if(!r)return;r.classList.remove('pb-pop');void r.getBBox();r.classList.add('pb-pop');setTimeout(()=>r.classList.remove('pb-pop'),800)}
 /* a state in front: the next piece that is not a state or a value is a thing */
 const isFront=(list,i)=>{for(let j=i+1;j<list.length;j++){const k=kind(list[j]);if(k==='state'||k==='value'||k==='count')continue;return k==='thing'}return false};
-/* the claim: the last state or coupling word at the subject's own level (nested pieces live inside coupling words and wrappers, so they are never at this level) */
+/* the claim: the last state or relation at the subject's own level (nested pieces live inside relations and wrappers, so they are never at this level) */
 function split(st){if(st.type==='ctx_repeat'&&st.getFieldValue('MODE')==='times')return;
  const q=st.getInputTargetBlock('Q'),c=st.getInputTargetBlock('C'),all=[...seq(q),...seq(c)];
  let k=-1;for(let i=1;i<all.length;i++){const kk=kind(all[i]);if(kk==='cpl'||(kk==='state'&&!isFront(all,i)))k=i}
@@ -547,10 +563,14 @@ function units(list){const out=[];let cur=null;
 /* optional parts of a step (Dan, 2026-12-11: + adds, × takes away): off until added from the step's end menu, then shown with a ×.
    N times on an action, a name (as …), a nested else:, and the limits of a repeat */
 const OPT_AS={k:'as',label:'as … (a name)',input:'ASI',main:'AS',def:'name'},OPT_ELSE={k:'else',label:'else: (steps when false)',input:'ELSE'},OPT_ELSEIF={k:'elseif',label:'else if …: (another condition)',input:'ELSE',add:true};
-const OPTS={act_one:[{k:'times',label:'N times',fields:['TIMES','TL'],main:'TIMES',def:'3'}],ctx_if:[OPT_AS,OPT_ELSE,OPT_ELSEIF],ctx_ifable:[OPT_AS,OPT_ELSE,OPT_ELSEIF],ctx_for:[OPT_AS],ctx_in:[OPT_AS],st_wrap:[OPT_AS],
+const OPTS={ctx_if:[OPT_AS,OPT_ELSE,OPT_ELSEIF],ctx_ifable:[OPT_AS,OPT_ELSE,OPT_ELSEIF],ctx_for:[OPT_AS],ctx_in:[OPT_AS],st_wrap:[OPT_AS],
+ st_check:[{k:'l1',label:'or a time limit',fields:['O1','L1'],main:'L1',def:'20 seconds'},{k:'l2',label:'or a try limit',fields:['O2','L2'],main:'L2',def:'5 tries'},OPT_AS],
+ act_one:[{k:'times',label:'N times',fields:['TIMES','TL'],main:'TIMES',def:'3'},OPT_AS],act_into:[OPT_AS],act_from:[OPT_AS],act_drag:[OPT_AS],
  ctx_repeat:[{k:'l1',label:'or a time limit',fields:['O1','L1'],main:'L1',def:'3 minutes'},{k:'l2',label:'or a try limit',fields:['O2','L2'],main:'L2',def:'5 tries'}]};
 const optIsOn=(b,o)=>{if(o.main)return String(b.getFieldValue(o.main)||'').trim()!=='';if(o.k==='elseif')return !!b.getInputTargetBlock('ELSE');if(o.input==='ELSE')return !!b.getInputTargetBlock('ELSE')||!!(b.pbOpen&&b.pbOpen.else);return false};
-const optAllowed=(b,o)=>{if(b.type==='ctx_repeat'&&o.k.startsWith('l'))return b.getFieldValue('MODE')!=='times';if(o.input==='ELSE')return b.getFieldValue('END')===':'&&!b.getInputTargetBlock('NP');return true};
+const optAllowed=(b,o)=>{if(b.type==='ctx_repeat'&&o.k.startsWith('l'))return b.getFieldValue('MODE')!=='times';if(b.type==='st_check'&&o.k.startsWith('l'))return /^wait/.test(b.getFieldValue('VERB'));
+ /* batch 31: "as" goes on any line that hands something down, so on a check or an action only when it ends in a colon */
+ if(o.k==='as'&&(b.type==='st_check'||ACTIONS.has(b.type)))return b.getFieldValue('END')===':'&&!b.getInputTargetBlock('NP');if(o.input==='ELSE')return b.getFieldValue('END')===':'&&!b.getInputTargetBlock('NP');return true};
 function optOn(b,k){const o=(OPTS[b.type]||[]).find(x=>x.k===k);if(!o)return;if(k==='elseif'){busy=true;try{const n=mk(J('ctx_if',{VERB:'else if',END:':'}));b.getInput('ELSE').connection.connect(n.previousConnection)}finally{busy=false}shape(b);look();return}if(o.main)b.setFieldValue(o.def,o.main);else{b.pbOpen=b.pbOpen||{};b.pbOpen[k]=true}shape(b);look()}
 function optOff(b,o){if(o.main)b.setFieldValue('',o.main);else if(o.input==='ELSE'){const t=b.getInputTargetBlock('ELSE');if(t)t.dispose(false);if(b.pbOpen)delete b.pbOpen.else}else{}shape(b);look()}
 function optShape(b){if(b.getField&&b.getField('QA')){const q=b.getInputTargetBlock('Q');b.getField('QA').setVisible(!!(q&&q.type==='pb_head'&&isPl(q)))}
@@ -604,7 +624,7 @@ function shape(b){
   if(b.type==='pb_head'&&['it','them'].includes(b.getFieldValue('HEAD'))){const pl=itPlural(b);if(pl!==null){const want=pl?'them':'it';if(b.getFieldValue('HEAD')!==want)b.setFieldValue(want,'HEAD')}}
   if(b.type==='act_one')b.getField('TL').setVisible(String(b.getFieldValue('TIMES')).trim()!=='');
   if(b.type==='act_save')b.getInput('KI').setVisible(b.getFieldValue('SV')==='save');
-  if(b.type==='pb_cpl')b.getField('IM').setVisible(POSW.has(b.getFieldValue('OP')))
+  if(b.type==='pb_cpl'){b.getField('IM').setVisible(POSW.has(b.getFieldValue('OP')));b.getField('CASE').setVisible(TEXTCMP.has(b.getFieldValue('OP')))}
  optShape(b)}
 function tidy(){if(busy||dragging)return;busy=true;Blockly.Events.disable();try{
  /* held 2026-12-10 14:03: a check has two slots, subject and claim, and nothing pops out by itself; split() is kept but no longer called */
@@ -652,8 +672,6 @@ const look=()=>{tidy();syncFold();if(XW&&ws===XW)for(const b of XW.getAllBlocks(
 /* ================= the plus menus: every legal join, from the same table ================= */
 const pop=document.getElementById('pluspop');
 /* batch 32: the menus list everything in scope, grouped by tags (a thing shows under every tag it has), with one box that filters */
-const TAGS={'Clickables':['Button','Link','Checkbox','Radio Button','Tab','Menu','Badge'],'Text inputs':['Textbox','Textarea','Dropdown','Combo box'],'Pick lists':['Dropdown','Menu','Radio Button','List','Combo box'],
- 'Containers':['Row','Cell','Table','Panel','Dialog','Section','Box','Card','Form','Data Table','Data Row','Data Cell','Data Entry','List','Map','Item'],'Messages and text':['Alert','Toast','Banner','Status','Spinner','Text','Label','Heading','Paragraph','Price','Data Value','Data Header']};
 const PROFILE_SCOPE=['pb','web'];/* the bench is a flow in the Web pages profile */
 let PROFILES=null;try{PROFILES=JSON.parse(sessionStorage.getItem('pbProfiles')||'null')}catch(e){}
 const profWords=()=>{const out={inScope:[],elsewhere:[]};const ps=PROFILES&&PROFILES.profiles||[{id:'pb',name:'PlayBlocks built-in',defs:[{kind:'type',name:'Combo box'}]},{id:'checkout',name:'Checkout app',defs:[{kind:'type',name:'Country picker'}]}];
@@ -667,9 +685,9 @@ const OFFER={thing:()=>[['it (or them)',H('it'),'References'],...TYPES.filter(([
   ['date',Va('2026-12-10','date'),'Value types'],['us-date',Va('12/10/2026','us-date'),'Value types','date'],['iso-date',Va('2026-12-10','iso-date'),'Value types','date'],
   ['colour',Va('#ff0000','color'),'Value types'],['hex',Va('#ff0000','hex'),'Value types','colour'],['rgb',Va('rgb(255, 0, 0)','rgb'),'Value types','colour'],['named',Va('navy','named'),'Value types','colour'],
   ['key',Va('order','key'),'Value types'],['element',Va('row','element'),'Value types'],['query',Va('redRow','query'),'Value types']],
- count:()=>[['a count',Cn(3)],['at least…',Cn(2,'at least')],['about…',Cn(3,'about')]],
+ count:()=>[['exactly … (unwritten)',Cn(3)],['at least …',Cn(2,'at least')],['at most …',Cn(2,'at most')],['more than …',Cn(1,'more than')],['fewer than …',Cn(4,'fewer than')],['about …',Cn(3,'about')]],
  state:()=>STATES.map(x=>[x,St(x)]),cpl:()=>Object.keys(CPL).map(x=>[x+' …',Cp(x)]),
- pick:()=>[['#2 (picks, then filters)',Pk(2),'Order']],vtype:()=>[['→ number',Vt('number')],['→ integer',Vt('integer')],['→ boolean',Vt('boolean')],['→ date',Vt('date')],['→ colour',Vt('colour')],['→ hex',Vt('hex'),null,'→ colour'],['→ named',Vt('named'),null,'→ colour'],['→ key',Vt('key')],['→ count',Vt('count')],['→ text (member)',Vt('text')],['→ content (member)',Vt('content')],['→ value (member)',Vt('value')],['→ original',Vt('original')]],
+ pick:()=>[['#2 (picks, then filters)',Pk(2),'Order']],vtype:()=>[['→ number',Vt('number')],['→ integer',Vt('integer')],['→ boolean',Vt('boolean')],['→ date',Vt('date')],['→ colour',Vt('colour')],['→ hex',Vt('hex'),null,'→ colour'],['→ named',Vt('named'),null,'→ colour'],['→ key',Vt('key')],['→ count',Vt('count')],['→ text (member)',Vt('text')],['→ content (member)',Vt('content')],['→ value (member)',Vt('value')],['→ original',Vt('original')],['→ label',Vt('label')],['→ raw',Vt('raw')],['→ resolve',Vt('resolve')],['→ mask',Vt('mask')],['→ unmask',Vt('unmask')]],
  pos:()=>[['the 2nd …',Pos(null,2),'Order'],['the last …',Pos(null,1,{end:'last'}),'Order'],['every 2nd …',Pos(null,2,{every:true}),'Order']],
  q:()=>[['some …',Q('some')],['all …',Q('all')],['no …',Q('no')]],grp:()=>[['a group ( … )',Grp()]],of:()=>[['count of …',Of('count')],['matches of …',Of('matches')]]};
 const GORDER=['References','Clickables','Text inputs','Pick lists','Containers','Messages and text','Other elements','Value types','Counts','States','Relations','Order','Quantifiers','of','Group'];
@@ -693,7 +711,8 @@ function options(b,side){const out=[];const add=(k,fn)=>{for(const [label,json,g
  const probe=json=>{const n=mk(json);return n};
  if(side==='right'&&WRAPK.has(kind(b))&&b.getInput('E')&&!b.getInputTargetBlock('E'))side='inside';
  const noOrder=(()=>{const h=side==='slot:C'?b:(side==='right'&&kind(b)==='cpl'?claimHost(b):null);return h&&h.getInput('Q')?NO_ORDER.has(subjType(seq(h.getInputTargetBlock('Q')))):false})();
- const dropOrder=o=>!(noOrder&&/^(greater|less) than/.test(o.label));
+ const claimSide=side==='slot:C'||(side==='right'&&!!claimHost(b));
+ const dropOrder=o=>!(noOrder&&/^(greater|less) than/.test(o.label))&&!(o.json&&o.json.type==='pb_state'&&o.json.fields&&o.json.fields.S==='a value'&&!claimSide);
  if(side==='right'){const host=claimHost(b);for(const k of Object.keys(OFFER)){if(!(RIGHT[kind(b)]||[]).includes(k)||k==='each')continue;if(host&&kind(b)==='cpl'&&!['cpl','state'].includes(k))continue;add(k,json=>insertAfter(b,json))}
   /* the third slot is gone: a condition with its own subject is added from the plus at the end of the claim */
   if(host&&host.getInput('C2')&&!(b.getInput('R')&&b.getInputTargetBlock('R'))){out.push({k:'Clauses',label:', and … (its own subject)',run:()=>addClause(host,'and')});out.push({k:'Clauses',label:', or … (its own subject)',run:()=>addClause(host,'or')})}}
@@ -778,7 +797,7 @@ function wrapInGroup(b){Blockly.Events.setGroup(true);busy=true;try{const g=ws.n
 /* + adds, × takes away (held and built 2026-12-11 01:54, Dan): a part added to a block (a range, from last, not, immediately, exactly / about, within)
    shows a small × on hover; clicking it takes off just that part. A wrapper (position, some / all / no, group, count of) can be removed from the right-click menu, keeping what is inside. */
 const XIMG='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><circle cx="6" cy="6" r="5.5" fill="rgba(194,65,12,.9)"/><path d="M4 4l4 4M8 4l-4 4" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg>');
-const XABLE={pb_pos:['END','TO','END2'],pb_val:['TOL','WN'],pb_cpl:['NEG','IM'],pb_state:['NEG'],pb_count:['CW']};
+const XABLE={act_one:['TRY'],act_into:['TRY'],act_from:['TRY'],act_drag:['TRY'],act_save:['TRY'],act_key:['TRY'],act_run:['TRY'],act_plain:['TRY'],pb_pos:['END','TO','END2'],pb_val:['TOL','WN'],pb_cpl:['NEG','IM','CASE'],pb_state:['NEG'],pb_count:['CW']};
 const WRAPF={pb_pos:'END2',pb_q:'Q',pb_of:'T'};
 function addX(b){const names=XABLE[b.type]||[];if(!(XABLE[b.type]||WRAPF[b.type])||b.pbX)return;b.pbX=true;
  for(const n of names){const f=b.getField(n);if(!f)continue;const inp=b.inputList.find(i=>i.fieldRow.includes(f));if(!inp)continue;
@@ -861,19 +880,19 @@ function piecesText(blocks,opts){const out=[];for(let i=0;i<blocks.length;i++){c
   case 'cpl':{const w=b.getFieldValue('OP');const im=POSW.has(w)&&b.getFieldValue('IM')==='yes';let t=b.getField('OP').getText();if(im)t=t.replace(new RegExp('(^|\\s)('+w+')'),'$1immediately $2');out.push(t);
    const obj=seq(b.getInputTargetBlock('E'));let ot=obj.length?words(obj,{article:roleOf(b)!=='claim'&&['with','containing'].includes(w)?'a':'the'}):'…';
    /* minimal parentheses: only an "and" between filters inside the object would climb out of it */
-   if(units(obj).filter(u=>u.filter).length>=2)ot='('+ot+')';out.push(ot);break}
+   if(units(obj).filter(u=>u.filter).length>=2)ot='('+ot+')';out.push(ot);if(b.getFieldValue('CASE')==='yes')out.push('ignoring case');break}
   case 'pos':{const n=+b.getFieldValue('N');let p=ordText(n,b.getFieldValue('END'));if(b.getFieldValue('TO')==='to')p+=' to '+ordText(+b.getFieldValue('N2'),b.getFieldValue('END2'));const inner=words(seq(b.getInputTargetBlock('E')),{noArticle:true});
    out.push(b.getFieldValue('MODE')==='every'?`every ${p} ${inner}`:`${opts&&opts.noArticle?'':'the '}${p} ${inner}`);break}
   case 'q':out.push(b.getFieldValue('Q')+' '+words(seq(b.getInputTargetBlock('E')),{noArticle:true}));break;
   case 'grp':{const gl=seq(b.getInputTargetBlock('E'));const inner=words(gl,{noArticle:true});const alone=units(gl).length<2||!b.getInputTargetBlock('R')&&!(b.outputConnection.targetConnection&&b.outputConnection.targetConnection.getParentInput().name==='R');out.push(alone?inner:'('+inner+')');break}
   case 'of':{const t=b.getFieldValue('T');const inner=words(seq(b.getInputTargetBlock('E')),{});out.push(t==='matches'?`the matches of /${b.getFieldValue('PAT')}/ in ${inner}`:`the ${t} of ${inner}`);break}}}
  return out.join(' ')}
-/* held 2026-12-10 14:03: more claims chain inside the claim slot; each state or coupling word starts a new claim, read "contains "Dan", and is enabled" */
+/* held 2026-12-10 14:03: more claims chain inside the claim slot; each state or relation starts a new claim, read "contains "Dan", and is enabled" */
 function claimGroups(list){const g=[];for(const b of list){const k=kind(b);if(!g.length||((k==='state'||k==='cpl')&&g[g.length-1].length))g.push([b]);else g[g.length-1].push(b)}return g}
 function claimWords(list){const ws_=claimGroups(list).map(gr=>words(gr,{noArticle:true}));if(ws_.length<2)return ws_[0]||'';return ws_.slice(0,-1).join(', ')+', and '+ws_[ws_.length-1]}
 function words(list,opts){opts=opts||{};const us=units(list);const out=[];let items=[],first=true,prevFilter=false;
  const flushItems=()=>{if(!items.length)return;if(items.length===1){const it=items[0];const needArt=first&&!opts.noArticle&&['thing','value','count','state'].includes(kind(it.blocks[0]))&&!(kind(it.blocks[0])==='thing'&&['it','them'].includes(headName(it.blocks[0])))&&!(kind(it.blocks[0])==='value'&&!it.blocks.some(x=>kind(x)==='thing'))&&kind(it.blocks[0])!=='count';
-   out.push((needArt?(opts.article||'the')+' ':'')+piecesText(it.blocks,{noArticle:!first||opts.noArticle}))}
+   {const pt=piecesText(it.blocks,{noArticle:!first||opts.noArticle});const art=opts.article==='a'&&/^[aeiou]/i.test(pt)?'an':(opts.article||'the');out.push((needArt?art+' ':'')+pt)}}
   else{const txt=items.map(it=>{const t=piecesText(it.blocks,{noArticle:true});return /\s/.test(t)&&!/^"[^"]*"$/.test(t)&&!/^\(.*\)$/.test(t)?`'${t}'`:t});const last=items[items.length-1].blocks[0];const j=(last.getField('J')&&last.getField('J').isVisible()&&last.getFieldValue('J'))||'and';
    out.push(txt.slice(0,-1).join(' ')+' '+j+' '+txt[txt.length-1])}
   items=[];first=false};
@@ -922,12 +941,15 @@ function stmtText(b,depth,ctx,out){const pad='    '.repeat(depth);const how=new 
  /* a plural in a check prints "all" (batch 31) */
  const plDefault=()=>{const f=qs[0];if(f&&f.type==='pb_head'&&isPl(f)&&!tq){qw=qw.replace(/^the /,'all the ');how.add('A plural in a check means all of them: the drop-down shows "all"; switch it to some or no.')}};
  switch(b.type){
-  case 'st_check':{const v=b.getFieldValue('VERB');plDefault();s=`${v} ${qw}${cw?' '+cw:''}${clauseText(b,how)}`;how.add(v==='ensure'?'ensure stops the test when it fails.':v==='verify'?'verify records the failure and carries on.':v==='wait until'?'wait until checks again and again; with no limit, the default timeout fails.':'wait for X waits until X is there (Loading: until it is gone).');
-   how.add(Cb?'The claim (yellow) is what is checked; the same coupling word reads "containing" in the subject and "contains" here.':shadowClaim?'The claim is still the placeholder "is truthy": true when the subject exists or is set and not empty or zero. Click it to choose another claim.':'Nothing to claim: true when something is found, false when nothing is.');
+  case 'st_check':{const v=b.getFieldValue('VERB');plDefault();const lim=/^wait/.test(v)?['L1','L2'].map(n=>String(b.getFieldValue(n)||'').trim()).filter(Boolean):[];s=`${v} ${qw}${cw?' '+cw:''}${clauseText(b,how)}${lim.map(l=>' or '+l).join('')}${nameTxt(b)}`;if(lim.length)how.add('Limits end the wait quietly with true or false and say which one ended it; with none, the default timeout fails.');how.add(v==='ensure'?'ensure stops the test when it fails.':v==='verify'?'verify records the failure and carries on.':v==='wait until'?'wait until checks again and again; with no limit, the default timeout fails.':'wait for X waits until X is there (Loading: until it is gone).');
+   how.add(Cb?'The claim (yellow) is what is checked; the same relation reads "containing" in the subject and "contains" here.':shadowClaim?'The claim is still the placeholder "is truthy": true when the subject exists or is set and not empty or zero. Click it to choose another claim.':'Nothing to claim: true when something is found, false when nothing is.');
    if(b.getFieldValue('END')===','||b.getFieldValue('END')===';')how.add('A check never makes what follows conditional: the next phrase simply runs next.');break}
   case 'ctx_if':{const v=b.getFieldValue('VERB');plDefault();s=`${v} ${qw}${cw?' '+cw:''}${clauseText(b,how)}${nameTxt(b)} then:`;how.add(v==='if verified'?'if verified: like if, and a failure is also recorded.':'if: the same claim slot as a check; the blocks print "then" after the condition.');how.add('The colon hands down the subject and the state: the nested steps run when it is true, else: when false.');break}
   case 'ctx_ifable':{const t=b.getInputTargetBlock('TRYP')||b.getInputTargetBlock('TRY');s=`if able to ${t?oneLine(t):'…'}${nameTxt(b)} then:`;how.add('if able to: only asks whether the step ran without an error; an error is caught as an error object, always false.');if(!t)notes.push({c:'err',t:'"if able to" needs a step to attempt.'});break}
-  case 'ctx_else':{s='else:';how.add('else: runs when the if before it was false; on one line it follows an inline if.');break}
+  case 'ctx_else':{s='else:';how.add('else: runs when the if before it was false; on one line it follows an inline if.');
+   /* batch 31: an else: line pairs with a step that handed a condition down through its colon; elsewhere it is a save error */
+   if(b.isPhrase){if(!phraseOk(b,'else'))notes.push({c:'err',t:'else on a line follows an inline if; there is none before it on this line.'})}
+   else{const pv=b.getPreviousBlock();const ok=pv&&pv.getNextBlock&&pv.getNextBlock()===b&&pv.getField&&pv.getField('END')&&pv.getFieldValue('END')===':';if(!ok)notes.push({c:'err',t:'else: pairs with a step that handed a condition down through its colon; the step before it does not end in a colon. An error when saved.'})}break}
   case 'st_wrap':{const w=b.getFieldValue('W');s=`${w}${nameTxt(b)}:`;how.add(w==='verify'?'verify: any failure inside is recorded as soft and the test goes on.':'try: any error inside is suppressed.');how.add('A wrapper never decides whether the steps run.'+(nameTxt(b)?' Its name holds true, or the error object.':''));break}
   case 'ctx_log':{const lv=b.getFieldValue('LV'),m=b.getFieldValue('MSG');const has=!!b.getInputTargetBlock('DO');s=`${lv} "${m}"${has?':':''}`;how.add(`${lv==='log'?'log (counts as info)':lv}: writes "${m}" to the run record${has?', then runs the steps under it':''}.`);break}
   case 'ctx_container':{s=`container "${b.getFieldValue('MSG')}":`;how.add(`A container writes no message: "${b.getFieldValue('MSG')}" shows only in the script and the blocks; its key {{${b.getFieldValue('KEY')}}} can be referred to, and the run record shows it as a named group.`);break}
@@ -937,16 +959,18 @@ function stmtText(b,depth,ctx,out){const pad='    '.repeat(depth);const how=new 
    else{s=`repeat ${m} ${qw}${cw?' '+cw:''}${clauseText(b,how)}${lim.map(x=>' or '+x).join('')}:`;
     for(const x of lim){if(/\btimes?\b/.test(x))notes.push({c:'err',t:`"${x}" in a condition: passes are counted with "tries" (times only means doing something that many times).`})}
     how.add(lim.length?'Limits are ordinary conditions in the or-list: minutes since the step began, tries = passes run; the step reports which one ended it.':'No limit: the default timeout applies, and running out fails.');how.add('The nested steps run each pass, then the condition is checked.')}break}
-  case 'ctx_for':{const qf=b.getFieldValue('QF');const fw=words(qs,{noArticle:true});s=`for ${/^every /.test(fw)?'':qf+' '}${fw}${nameTxt(b)}:`;how.add(QN[qf]);how.add(`The nested steps run once per member, in order; each is handed down as "it"${nameTxt(b)?' and by its name':''}.`);break}
+  case 'ctx_for':{const qf=b.getFieldValue('QF');const fw=words(qs,{noArticle:true});s=`for ${/^every /.test(fw)?'':qf+' '}${fw}${nameTxt(b)}:`;how.add(qf==='no'?'for no: hands no member down, so the nested steps never run (batch 28).':QN[qf]);how.add(`The nested steps run once per member, in order; each is handed down as "it"${nameTxt(b)?' and by its name':''}.`);break}
   case 'ctx_in':{const w=b.getFieldValue('W');s=`${w} ${qw}${nameTxt(b)}:`;if(w==='between'&&units(qs).filter(u=>!u.filter).length!==2)notes.push({c:'err',t:'between takes exactly two.'});how.add('A context: it sets the scope for what follows; on one line it reads "in the Table, …".');break}
-  case 'act_one':{const tm=String(b.getFieldValue('TIMES')).trim();s=`${tr}${b.getFieldValue('V')} ${qw}${tm?' '+tm+' times':''}`;if(!Qb)missing(b.getFieldValue('V'));if(tm)how.add(`"${tm} times" repeats only this action (a modifier inside the phrase, not repeat).`);break}
-  case 'act_into':{const v=b.getFieldValue('V');const tv=valWords(b);s=Qb?`${tr}${v} ${tv} in ${qw}`:`${tr}${v} ${tv}`;if(!Qb)how.add(`An empty slot uses the verb's default: ${v} goes into the Active Element.`);break}
-  case 'act_from':s=`${tr}select ${valWords(b)} from ${qw}`;if(!Qb)missing('select');break;
-  case 'act_drag':{const Q2=b.getInputTargetBlock('Q2');s=`${tr}drag ${qw} to ${Q2?words(seq(Q2)):'…'}`;if(!Qb||!Q2)missing('drag');if(Q2&&topQ(Q2))how.add('One thing to each target in turn: it ends in the last.');break}
-  case 'act_save':{const sv=b.getFieldValue('SV'),k=b.getFieldValue('K'),a2=b.getFieldValue('AS2');if(sv==='get'){s=`get ${qw}`;how.add('get: the value goes to the next phrase as "it"; no key is kept.')}else{s=a2==='query'?`save ${qw} as query "${k}"`:`save ${qw} as "${k}"${a2!=='plain'?' as '+a2:''}`;if(a2==='query')how.add('as query: keeps the search, not what it found; {{'+k+'}} searches fresh each time it is used.');how.add(`{{${k}}} is the same element (or its default value in a value slot); {{${k}.requery}} runs its description again.`)}break}
+  case 'act_one':{const tm=String(b.getFieldValue('TIMES')).trim();s=`${tr}${b.getFieldValue('V')} ${qw}${tm?' '+tm+' times':''}${nameTxt(b)}`;if(!Qb)missing(b.getFieldValue('V'));if(tm)how.add(`"${tm} times" repeats only this action (a modifier inside the phrase, not repeat).`);break}
+  case 'act_into':{const v=b.getFieldValue('V');const tv=valWords(b);s=(Qb?`${tr}${v} ${tv} in ${qw}`:`${tr}${v} ${tv}`)+nameTxt(b);if(!Qb)how.add(`An empty slot uses the verb's default: ${v} goes into the Active Element.`);break}
+  case 'act_from':s=`${tr}select ${valWords(b)} from ${qw}${nameTxt(b)}`;if(!Qb)missing('select');break;
+  case 'act_drag':{const Q2=b.getInputTargetBlock('Q2');s=`${tr}drag ${qw} to ${Q2?words(seq(Q2)):'…'}${nameTxt(b)}`;if(!Qb||!Q2)missing('drag');if(Q2&&topQ(Q2))how.add('One thing to each target in turn: it ends in the last.');break}
+  case 'act_save':{const sv=b.getFieldValue('SV'),k=b.getFieldValue('K'),a2=b.getFieldValue('AS2');if(sv==='get'){s=`${tr}get ${qw}`;how.add('get: the value goes to the next phrase as "it"; no key is kept.')}else{s=tr+(a2==='query'?`save ${qw} as query "${k}"`:`save ${qw} as "${k}"${a2!=='plain'?' as '+a2:''}`);if(a2==='query')how.add('as query: keeps the search, not what it found; {{'+k+'}} searches fresh each time it is used.');how.add(`{{${k}}} is the same element (or its default value in a value slot); {{${k}.requery}} runs its description again.`)}break}
   case 'act_key':s=`${tr}press ${b.getFieldValue('K')}${Qb?' in '+qw:''}`;how.add(Qb?'press … in: the key goes to that element.':'A keyboard verb acts on the Active Element.');break;
+  case 'act_run':s=`${tr}${b.getFieldValue('V')} "${b.getFieldValue('N')}"`;how.add('A step of its own, outside the sentence grammar: it runs the named '+(b.getFieldValue('V')==='run flow'?'flow':'scenario')+'.');break;
+  case 'act_where':s=`where ${b.getFieldValue('K')} is ${Qb?qw:'…'}`;how.add('where names a branch used by an earlier step; a step of its own.');break;
   case 'act_wait':{const n=b.getFieldValue('N');s=`wait ${n} second${+n===1?'':'s'}`}break;
-  case 'act_plain':{const v=b.getFieldValue('V');s=v;how.add({refresh:'refresh: a built-in definition; its empty slot means the current page or app.',close:'close: its empty slot means the current window.','fail test':'fail test: starts the failure walk; only always on blocks run after it.','fail flow':'fail flow: starts the failure walk inside this flow.',pause:'pause: stops until resumed.','go back':'go back: the previous page.'}[v]);break}}
+  case 'act_plain':{const v=b.getFieldValue('V');s=tr+v;how.add({refresh:'refresh: a built-in definition; its empty slot means the current page or app.',close:'close: its empty slot means the current window.','fail test':'fail test: starts the failure walk; only always on blocks run after it.','fail flow':'fail flow: starts the failure walk inside this flow.',pause:'pause: stops until resumed.','go back':'go back: the previous page.'}[v]);break}}
  if(ACTIONS.has(b.type)&&Qb){if(tq==='no'){how.add('no with an action: no action taken; labelled "no action", a quiet hint when written literally.');cls='hint'}else if(!tq)how.add('An action has no claim slot: every piece stays in the set.');
   if(qs.some(x=>kind(x)==='count'))how.add('A count in an action takes the first N found; it fails only when there are fewer, and claims nothing about how many there are.');
   if(pv&&pv.getNextBlock&&pv.getNextBlock()===b&&ACTIONS.has(pv.type)&&qs.length===1&&headName(qs[0])==='it')how.add('A verb under a verb joins it into one sentence (comma) and its object starts as "it" (change it from the dropdown).')}
@@ -966,7 +990,7 @@ function oneLine(b){const out=[];const n0=notes.length;stmtText(b,0,null,out);no
  for(let i=0;i<out.length;i++){let l=out[i].s.trim();if(i===0){t=l;continue}if(l==='else:'){t=t.replace(/[,:]$/,'')+', else';continue}
   if(/ then:$/.test(t))t=t.replace(/ then:$/,' then '+l);else if(/, else$/.test(t))t+=' '+l;else if(/:$/.test(t))t+=' '+l;else t+=(/[,;]$|->$/.test(t)?' ':', ')+l}
  return t.replace(/:$/,'')}
-const STMT_TYPES=new Set(['ctx_log','ctx_container','ctx_else','st_check','st_wrap','ctx_if','ctx_ifable','ctx_always','ctx_for','ctx_repeat','ctx_in','act_one','act_into','act_from','act_drag','act_save','act_key','act_wait','act_plain']);
+const STMT_TYPES=new Set(['act_run','act_where','ctx_log','ctx_container','ctx_else','st_check','st_wrap','ctx_if','ctx_ifable','ctx_always','ctx_for','ctx_repeat','ctx_in','act_one','act_into','act_from','act_drag','act_save','act_key','act_wait','act_plain']);
 const origTS=Blockly.BlockSvg.prototype.toString;
 Blockly.BlockSvg.prototype.toString=function(m,e){if(STMT_TYPES.has(this.type)&&this.isCollapsed&&this.isCollapsed()){try{return oneLine(this)}catch(x){}}
  /* a piece folded into a pill shows its own words, as the reading has them */
@@ -1067,9 +1091,9 @@ function rules(){const t=(h,rows)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join(
  document.getElementById('dictionary').innerHTML=`<h2>Locked (batches 29 to 31, 2026-12-09)</h2>${t(['','Rule'],LOCKED.map(([a,b])=>[esc(a),esc(b)]))}
  <div class="pbox"><h2 class="prov">Judgment calls made while building v10: to review</h2>${t(['','Call'],RECS.map(([a,b])=>[`<span class="prov">${esc(a)}</span>`,esc(b)]))}</div>
  <h2>The join table</h2><p>What may sit right after each kind of piece. The left side is the same table read backwards; the first piece in a slot comes from the slot's own list.</p>${t(['Kind','May be followed by'],Object.entries(RIGHT).map(([k,v])=>[esc(KLABEL[k]||k),esc(v.map(x=>KLABEL[x]||x).join(', ')||'nothing')]))}
- ${t(['Slot','First piece may be'],[['a check, condition or action query',FIRST.query],['a coupling word\'s object',FIRST.object],['inside a position or some/all/no',FIRST.wrap],['inside a group',FIRST.group],['inside of',FIRST.of]].map(([a,v])=>[esc(a),esc(v.map(x=>KLABEL[x]||x).join(', '))]))}
+ ${t(['Slot','First piece may be'],[['a check, condition or action query',FIRST.query],['a relation\'s object',FIRST.object],['inside a position or some/all/no',FIRST.wrap],['inside a group',FIRST.group],['inside of',FIRST.of]].map(([a,v])=>[esc(a),esc(v.map(x=>KLABEL[x]||x).join(', '))]))}
  <p>Also: some/all/no never first in a for query (for every says it); #N only right after a thing; only one of drag's two slots may have a quantifier.</p>
- <h2>Coupling words</h2>${t(['Inside a set','Claim, one','Claim, many','Not, one'],Object.values(CPL).map(f=>[f[0],f[1],f[2],f[3]].map(x=>`<code>${esc(x)}</code>`)))}`}
+ <h2>Relations</h2>${t(['Inside a set','Claim, one','Claim, many','Not, one'],Object.values(CPL).map(f=>[f[0],f[1],f[2],f[3]].map(x=>`<code>${esc(x)}</code>`)))}`}
 rules();
 /* ================= portfolio and gallery (Dan, 2026-12-09 21:39) ================= */
 /* a small read-only workspace per card, drawn when it scrolls into view, read back by the bench's own code */
@@ -1109,7 +1133,7 @@ sec('Things, names, values','A thing is an element type; a value right before it
  ['it and them',stack(chk('ensure',Q('all',H('Row')),St('disabled'),','),act('click',H('them')))]]);
 sec('States in every position','In front: filter. After a pick: "that is". At the end of a check: the claim. Each one with not.',STATES.slice(0,12).flatMap(st=>{const T=['checked','unchecked'].includes(st)?'Checkbox':['expanded','collapsed'].includes(st)?'Panel':['empty','blank'].includes(st)?'Textbox':'Button';return[
  [`${st}: in front (filter)`,act('click',row(St(st),H(T)))],[`${st}: after a pick`,act('click',row(H(T),Pk(2),St(st)))],[`${st}: the claim`,chk('ensure',H(T),St(st))],[`not ${st}: the claim`,chk('verify',H(T),St(st,true))]]}));
-sec('Coupling words in every position','Inside a set (filter form), as the claim, with not, and with immediately for position words. The coupling word holds its object inside it.',Object.keys(CPL).flatMap(w=>{const it=[
+sec('Relations in every position','Inside a set (filter form), as the claim, with not, and with immediately for position words. The relation holds its object inside it.',Object.keys(CPL).flatMap(w=>{const it=[
  [`${w}: a filter in an action`,act('click',row(subjFor(w),Cp(w,objFor(w))))],[`${w}: the claim`,chk('ensure',subjFor(w),Cp(w,objFor(w)))],[`not ${w}: the claim`,chk('verify',subjFor(w),Cp(w,objFor(w),true))]];
  if(POSW.has(w))it.push([`immediately ${w}`,chk('ensure',subjFor(w),J('pb_cpl',{OP:w,IM:'yes',NEG:'no'},{E:{block:objFor(w)}}))]);return it}));
 sec('Positions and picks','A position filters first, then picks, and wraps everything inside it; #N picks first.',[
@@ -1121,12 +1145,12 @@ sec('Positions and picks','A position filters first, then picks, and wraps every
 sec('Quantifiers: some, all, no','The only quantifiers inside a phrase, in filters, checks and actions alike. They name the set once.',['some','all','no'].flatMap(q=>[
  [`${q} in a check`,chk('ensure',Q(q,H('Checkbox')),St('checked'))],[`${q} in an action`,act('click',Q(q,row(H('Link',true),Cp('in',H('Table')))))],
  [`${q} inside a coupling object`,act('click',row(H('Row'),Cp('with',Q(q,row(St('checked'),H('Cell',true))))))],[`${q} in a condition`,J('ctx_if',null,{Q:{block:Q(q,H('Row'))},C:{block:St('selected')},DO:{block:act('click',NM('Next','Button'))}})]]));
-sec('Nesting inside a phrase','Coupling words inside coupling words, "and" climbing back, groups, and the minimal parentheses.',[
+sec('Nesting inside a phrase','Relations inside relations, "and" climbing back, groups, and the minimal parentheses.',[
  ['Two levels',act('click',row(H('Row'),Cp('containing',row(H('Link'),Cp('starting with',Va('Help'))))))],
  ['Three levels',act('click',row(H('Row'),Cp('in',row(H('Table'),Cp('below',row(H('Heading'),Cp('containing',Va('Orders'))))))))],
  ['and climbs back to the Row',act('click',row(H('Row'),Cp('containing',H('Link')),Cp('starting with',Va('A'))))],
  ['Two filters on the inner thing: parentheses',act('click',row(H('Row'),Cp('containing',row(H('Link'),Cp('starting with',Va('A')),Cp('ending with',Va('B'))))))],
- ['A list inside one coupling word',chk('verify',H('Row'),Cp('containing',row(Va('A'),Va('B'))))],
+ ['A list inside one relation',chk('verify',H('Row'),Cp('containing',row(Va('A'),Va('B'))))],
  ['A group: a list inside a list',chk('verify',H('Row'),Cp('containing',row(Va('A'),Va('B'),Grp(row(Va('C'),J('pb_val',{V:'D',VT:'text',J:'or'}))))))],
  ['or between filters in an action',act('click',row(H('Row'),Cp('containing',Va('A')),J('pb_cpl',{OP:'containing',NEG:'no',J:'or'},{E:{block:Va('B')}})))],
  ['not over a list (hint)',chk('verify',H('Row'),Cp('containing',row(Va('A'),Va('B')),true))],
@@ -1301,6 +1325,18 @@ sec('Batches 33 to 37: value types, conversions, tolerance, references','Locked 
  ['else if, chained',J('ctx_if',{END:':'},{Q:{block:H('Toast')},C:{block:St('visible')},DO:{block:act('click',NM('OK','Button'))},ELSE:{block:J('ctx_if',{VERB:'else if',END:':'},{Q:{block:H('Dialog')},C:{block:St('visible')},DO:{block:J('act_key',{K:'Escape'})},ELSE:{block:act('click',NM('Retry','Link'))}})}})],
  ['Inline if, else on the same line',line(J('ctx_if',null,{Q:{block:H('Toast')},C:{block:St('visible')}}),act('click',NM('OK','Button'),{end:','}),J('ctx_else'),act('click',NM('Retry','Link')))],
  ['all on a plural, switched to some',chk('ensure',Q('some',H('Row',true)),St('checked'))]]);
+sec('Locked words checked again (2026-12-11)','Found in the second pass over every locked batch: words and forms that were locked but missing from the blocks.',[
+ ['ignoring case (batch 17)',chk('verify',H('Heading'),J('pb_cpl',{OP:'containing',NEG:'no',CASE:'yes'},{E:{block:Va('welcome')}}))],
+ ['has a value (batch 33)',chk('ensure',Va('orderId','ref'),St('a value'))],
+ ['has no value',chk('verify',Va('coupon','ref'),St('a value',true))],
+ ['for no (batch 28)',FOR('no',row(St('checked'),H('Checkbox')),act('click',NM('Clear','Button')))],
+ ['wait for, with a limit (batch 31)',J('st_check',{VERB:'wait for',END:'.',L1:'20 seconds'},{Q:{block:NM('Done','Text')}})],
+ ['as on any line that hands something down (batch 31)',J('act_one',{V:'click',END:':',AS:'menu'},{Q:{block:NM('Settings','Button')},DO:{block:act('click',NM('Profile','Link'))}})],
+ ['label, a value type (batch 18)',J('act_save',{K:'lbl'},{Q:{block:row(H('Textbox'),Vt('label'))}})],
+ ['raw and resolve (batch 16)',J('act_save',{K:'tpl'},{Q:{block:row(Va('{{who}} logged in'),Vt('raw'))}})],
+ ['mask, then unmask (batch 16)',J('act_into',{V:'enter'},{TV:{block:row(Va('pw','ref'),Vt('unmask'))},Q:{block:NM('Password','Textbox')}})],
+ ['run flow (batch 29)',J('act_run',{V:'run flow',N:'login'})],
+ ['where (batch 29)',stack(chk('verify',H('Row'),Cp('containing',Va('B','ref'))),J('act_where',{K:'B'},{Q:{block:row(H('Card'),Cp('with',row(St('expanded'),H('Panel'))))}}))]]);
 sec('Multi-line flows','Steps on several lines with contexts, loops, conditions, wrappers and cleanup nested together.',[
  ['Log in, then check',stack(J('act_into',{T:'ava@example.com'},{Q:{block:NM('Email','Textbox')}}),J('act_into',{T:'{{password}}'},{Q:{block:NM('Password','Textbox')}}),E(act('click',NM('Sign in','Button')),','),chk('wait for',NM('Welcome','Heading')),chk('verify',NM('Account','Link'),St('visible')))],
  ['Context › loop › if › else',CTX('in',NM('Orders','Table'),FOR('every',H('Row'),IF(row(H('Cell'),Cp('in',H('it'))),Cp('containing',Va('Late')),act('check',row(H('Checkbox'),Cp('in',Va('row','ref')))),act('uncheck',row(H('Checkbox'),Cp('in',Va('row','ref'))))),'row'),'t')],
@@ -1321,7 +1357,7 @@ gsec('Things',tip('pb_head'),[...TYPES.map(t=>[t[0],H(t[0]),t[0]===t[1]?'':`Plur
 const VDEF={number:'5',bool:'true','on-off':'on',date:'2026-12-10','us-date':'12/10/2026','iso-date':'2026-12-10',color:'#ff0000',hex:'#ff0000',rgb:'rgb(255, 0, 0)',named:'navy',key:'order',element:'row',query:'redRow',expr:'{{n}} + 1',regex:'^A',ref:'order',seconds:'5',times:'3'};
 gsec('Value types',tip('pb_val'),[...opts('pb_val','VT').map(v=>[`value: ${v}`,Va(VDEF[v]||'Save',v)]),...['exactly','about'].map(t=>[`tolerance: ${t}`,J('pb_val',{V:'5',VT:'number',TOL:t})]),['tolerance: within',J('pb_val',{V:'5',VT:'number',W:'within',WN:0.1})]]);
 gsec('Counts',tip('pb_count'),opts('pb_count','CW').map(w=>[`count: ${w==='exactly'?'exactly (unwritten)':w}`,row(Cn(3,w),H('Cell',true))]));
-gsec('States',tip('pb_state'),STATES.map(st=>[st,St(st),`In front: ${st} Button · after: that is ${st} · claim: is ${st} · not: is not ${st}`]));
+gsec('States',tip('pb_state'),STATES.map(st=>st==='a value'?[st,chk('verify',Va('x','ref'),St(st)),'A claim only: has a value · not: has no value (an unset reference is neither true nor false).']:[st,St(st),`In front: ${st} Button · after: that is ${st} · claim: is ${st} · not: is not ${st}`]));
 gsec('Relations',tip('pb_cpl'),Object.keys(CPL).map(w=>[w,Cp(w,objFor(w)),`Filter: ${CPL[w][0]} · claim: ${CPL[w][1]} / ${CPL[w][2]} · not: ${CPL[w][3]}${POSW.has(w)?' · takes immediately':''}`]));
 gsec('Conversions and members',tip('pb_vt'),opts('pb_vt','T').map(t=>[t,row(H('Cell'),Vt(t))]));
 gsec('Positions and picks',tip('pb_pos'),[['position: one',Pos(H('Row'),2)],['position: from last',Pos(H('Row'),2,{end:'last'})],['position: range',Pos(H('Row',true),1,{to:3})],['position: every Nth',Pos(H('Row'),2,{every:true})],['#N pick',row(H('Row'),Pk(2)),tip('pb_pick')]]);
