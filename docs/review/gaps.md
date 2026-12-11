@@ -253,3 +253,5 @@ builds it), **attended** (needs a real desktop or a person: Grok Bot on Casita P
 ## From the lexicon talk, the grammar after batch 30 (locked, Dan, 2026-12-09 16:45; design.md, "batch 31")
 
 - G180 (sandbox BUILT 2026-12-09 16:55 as v10, with G179; the application still to build; judgment calls on v10's Rules tab): everything in batch 31: no starter-only words, colon-only nesting with a passed-down state, inline `if` with printed `then`, the `if` forms (`if verified`, `if able to`), plain `verify` / `ensure` / `try` and their colon wrappers, returns, `always on`, `some` / `all` / `no` only, `for every` / `for any`, `tries`, joiners, lists and groups, words before a type, `not` as a switch, position words, `as` keys, `.requery`, R11.
+
+- G181 (locked 2026-12-10 17:02 as batch 32; sandbox building 2026-12-10; the application still to build): everything in batch 32: thin walls and folding, two-slot checks with chained claims and placeholders, truthy / falsy / true / false, logs and the container, allow-lists through the editor's menus, tags, variants versus builds on, the pick menus and toolbox, sandbox navigation.
