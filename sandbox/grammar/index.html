@@ -250,12 +250,12 @@ const RIGHT={
  vtype:['cpl','state','vtype'],/* conversions chain: {{x}} date text */
  pos:['state','cpl','vtype',...UNIT_START],q:['state','cpl','vtype',...UNIT_START],of:['state','cpl',...UNIT_START],grp:['state','cpl','vtype',...UNIT_START]};
 /* what may come first inside a slot */
-const FIRST={query:['thing','value','count','state','pos','q','of','grp'],object:['thing','value','count','state','pos','q','of','grp'],wrap:['thing','value','count','state','grp'],of:['thing','value','count','state','pos','q'],group:['thing','value','count','state','cpl','pos','q','of','grp'],claim:['cpl','state']};
+const FIRST={query:['thing','value','count','state','pos','q','of','grp'],object:['thing','value','count','state','pos','q','of','grp'],wrap:['thing','value','count','state','grp'],of:['thing','value','count','state','pos','q'],group:['thing','value','count','state','cpl','pos','q','of','grp'],claim:['cpl','state'],value:['value','thing']};/* enter / select: the value slot takes a value, or an element read as a value (batch 37) */
 const ACTIONS=new Set(['act_one','act_into','act_from','act_drag','act_save']);
 const STMTS_NEST=['st_check','act_one','act_into','act_from','act_drag','act_save','act_key','act_wait','act_plain'];
 const rootOf=b=>{let x=b;while(x&&x.getSurroundParent&&x.outputConnection&&x.getParent())x=x.getParent();return x};
 const inActionCtx=b=>{const r=rootOf(b);return !!(r&&(ACTIONS.has(r.type)||r.type==='ctx_for'))};
-function slotKind(p,name){if(name==='C')return 'claim';if(p.type==='pb_cpl'&&name==='E')return 'object';if(p.type==='pb_of'&&name==='E')return 'of';if(p.type==='pb_group'&&name==='E')return 'group';if(name==='E')return 'wrap';return 'query'}
+function slotKind(p,name){if(name==='TV')return 'value';if(name==='C')return 'claim';if(p.type==='pb_cpl'&&name==='E')return 'object';if(p.type==='pb_of'&&name==='E')return 'of';if(p.type==='pb_group'&&name==='E')return 'group';if(name==='E')return 'wrap';return 'query'}
 /* the one place that says whether c may go into parent p's input `name` (connections, plus menus and checks all use it) */
 /* the claim chain a piece sits in, and the block that owns that claim slot */
 const claimHost=b=>{let x=b;for(let i=0;i<40;i++){const t=x.outputConnection&&x.outputConnection.targetConnection;if(!t)return null;const pi=t.getParentInput(),p=t.getSourceBlock();if(pi.name==='C')return p;if(pi.name!=='R')return null;x=p}return null};
@@ -298,13 +298,14 @@ piece('pb_head',C.head,'A thing: an element type. The plural means the whole set
 /* batch 33 to 37: value types, with their variants nested; boolean is one word; quotes only for text and key; a colour shows its swatch */
 const VT=[[OFF,'text'],['number','number'],['boolean','bool'],['└ on-off','on-off'],['date','date'],['└ us-date','us-date'],['└ iso-date','iso-date'],['colour','color'],['└ hex','hex'],['└ rgb','rgb'],['└ named','named'],['key','key'],['element','element'],['query','query'],['expression','expr'],['regex','regex'],['reference','ref'],['seconds','seconds'],['times','times']];
 const COLOURT=new Set(['color','hex','rgb','named']),QUOTED=new Set(['text','key']);
-const TOLW=[[OFF,'none'],['exactly','exactly'],['about','about']],WITHW=[[OFF,'no'],['within','within']];
+const TOLW=[[OFF,'none'],['exactly','exactly'],['about','about'],['within …','within']],WITHW=[[OFF,'no'],['within','within']];
 const swatch=c=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect x="1" y="1" width="14" height="14" rx="4" fill="${String(c||'').replace(/["<>&]/g,'')}" stroke="rgba(0,0,0,.35)"/></svg>`);
 const colourPick=document.createElement('input');colourPick.type='color';colourPick.style.cssText='position:fixed;left:-99px;top:0;width:1px;height:1px;opacity:0';document.body.appendChild(colourPick);
 const toHex=c=>{const x=document.createElement('canvas').getContext('2d');x.fillStyle='#000';x.fillStyle=String(c||'');return /^#[0-9a-f]{6}$/i.test(x.fillStyle)?x.fillStyle:'#000000'};
 function syncVal(b){if(!b||b.disposed||b.type!=='pb_val')return;const t=b.getFieldValue('VT'),tol=b.getFieldValue('TOL');
  const vis=(n,on)=>{const f=b.getField(n);if(f&&f.isVisible()!==on){f.setVisible(on);return true}return false};
- let ch=vis('Q1',QUOTED.has(t))|vis('Q2',QUOTED.has(t))|vis('SW',COLOURT.has(t))|vis('WN',b.getFieldValue('W')==='within');
+ if(b.getFieldValue('W')==='within'&&tol!=='within'){b.setFieldValue('within','TOL');b.setFieldValue('no','W')}const wi=b.getFieldValue('TOL')==='within';
+ let ch=vis('Q1',QUOTED.has(t))|vis('Q2',QUOTED.has(t))|vis('SW',COLOURT.has(t))|vis('WN',wi)|vis('WL',wi)|vis('W',false)|vis('TOL',!wi);
  const sw=b.getField('SW');if(sw&&sw.getSvgRoot())sw.getSvgRoot().classList.add('pb-sw');if(sw&&COLOURT.has(t)){const src=swatch(b.getFieldValue('V'));if(sw.getValue()!==src){sw.setValue(src);ch=1}}
  const r=b.getSvgRoot&&b.rendered&&b.getSvgRoot();if(r)r.classList.toggle('pb-dash',t==='ref');
  if(ch&&b.rendered)b.queueRender()}
@@ -312,7 +313,7 @@ const later=f=>function(v){const b=this.getSourceBlock&&this.getSourceBlock();if
 piece('pb_val',C.val,'A value of a value type. Quotes mean text; a bare number is a number; boolean, date and colour have their own entry (a colour shows a swatch you can click). A reference ({{name}}) is drawn dashed: a wildcard, checked when it resolves. exactly / about / within set how close a comparison must be.',function(){
  const sw=new Blockly.FieldImage(swatch('#ff0000'),16,16,'colour',f=>{const b=f.getSourceBlock();if(!b||b.isInFlyout||!b.isEditable())return;colourPick.value=toHex(b.getFieldValue('V'));colourPick.oninput=()=>{b.setFieldValue(colourPick.value,'V')};colourPick.click()});
  const tf=new Blockly.FieldDropdown(TOLW);tf.setValidator(later());const vt=new Blockly.FieldDropdown(VT);vt.setValidator(later());const vf=new Blockly.FieldTextInput('Save');vf.setValidator(later());
- this.getInput('L').appendField(tf,'TOL').appendField(sw,'SW').appendField('“','Q1').appendField(vf,'V').appendField('”','Q2').appendField(vt,'VT');const wf=new Blockly.FieldDropdown(WITHW);wf.setValidator(later());this.getInput('L').appendField(wf,'W').appendField(new Blockly.FieldNumber(1,0),'WN');for(const n of ['SW','WN'])this.getField(n).setVisible(false);setTimeout(()=>syncVal(this),0)},{join:true});
+ this.getInput('L').appendField(tf,'TOL').appendField(sw,'SW').appendField('“','Q1').appendField(vf,'V').appendField('”','Q2').appendField(vt,'VT');const wf=new Blockly.FieldDropdown(WITHW);wf.setValidator(later());this.getInput('L').appendField(wf,'W').appendField('within','WL').appendField(new Blockly.FieldNumber(1,0),'WN');for(const n of ['SW','WN','WL','W'])this.getField(n).setVisible(false);setTimeout(()=>syncVal(this),0)},{join:true});
 const CW=[[OFF,'exactly'],['about','about'],['more than','more than'],['fewer than','fewer than'],['at least','at least'],['at most','at most']];
 piece('pb_count',C.val,'A count before a thing, taken after its filters.',function(){this.getInput('L').appendField(new Blockly.FieldDropdown(CW),'CW').appendField(new Blockly.FieldNumber(3,0),'N')},{join:true});
 const stateOpts=function(){const b=this.getSourceBlock&&this.getSourceBlock();const r=b?roleOf(b):'front',pl=b&&PL.get(b),ng=b&&b.getFieldValue&&b.getFieldValue('NEG')==='yes';
@@ -332,7 +333,7 @@ function wrapper(name,colour,tip,head,opts){Blockly.Blocks[name]={init(){this.se
  const d=this.appendDummyInput('L').appendField(plus('left'),'PL');if(opts&&opts.join){d.appendField(JOIN(),'J');this.getField('J').setVisible(false)}head.call(this,d);d.appendField(plus('inside'),'PI');
  this.appendValueInput('E').setCheck('P');this.appendDummyInput('RP').appendField(plus('right'),'PR');this.appendValueInput('R').setCheck('P');this.setTooltip(tip)}}}
 /* the ordinal reads as one word, 2nd, right on the number (Dan, 2026-12-11: the suffix sat too far away); typing still edits the plain number */
-class FieldOrd extends Blockly.FieldNumber{getDisplayText_(){if(this.isBeingEdited_)return super.getDisplayText_();const t=String(this.getValue());return /^\d+$/.test(t)?ORD(+t):super.getDisplayText_()}}
+class FieldOrd extends Blockly.FieldNumber{getDisplayText_(){if(this.isBeingEdited_)return super.getDisplayText_();const t=String(this.getValue());const bk=this.getSourceBlock&&this.getSourceBlock();if(bk&&t==='1'&&bk.getFieldValue(this.name==='N2'?'END2':'END')==='last')return 'last';return /^\d+$/.test(t)?ORD(+t):super.getDisplayText_()}}
 wrapper('pb_pos',C.wrap,'A position: one pill. Filters first, then picks; wraps everything inside. "every 2nd" takes every Nth; counting restarts inside a range.',function(d){
  d.appendField(new Blockly.FieldDropdown([['the','one'],['every','every']]),'MODE').appendField(new FieldOrd(2,1),'N').appendField(new Blockly.FieldLabel(''),'SUF').appendField(new Blockly.FieldDropdown([['▾','start'],['from last','last']]),'END')
   .appendField(new Blockly.FieldDropdown([['+ to','none'],['to','to']],function(v){const b=this.getSourceBlock();if(b)for(const n of ['N2','END2'])b.getField(n)&&b.getField(n).setVisible(v==='to');return v}),'TO').appendField(new FieldOrd(3,1),'N2').appendField(new Blockly.FieldLabel(''),'SUF2').appendField(new Blockly.FieldDropdown([['▾','start'],['from last','last']]),'END2');for(const n of ['N2','SUF','SUF2','END2'])this.getField(n).setVisible(false)},{join:true});
@@ -356,7 +357,9 @@ const stmt=(b,col)=>{b.setColour(col);b.setInputsInline(true);b.setPreviousState
  b.saveExtraState=function(){const o={};if(this.isPhrase)o.phrase=true;if(this.pbFold)o.fold=true;return Object.keys(o).length?o:null};b.loadExtraState=function(st){if(st&&st.phrase)this.makePhrase();if(st&&st.fold)this.pbFold=true}};
 /* the ending dropdown also offers every phrase to add after this one (Dan, 21:44) */
 const PHRASES=[];const PHJ={};
-const endField=(base)=>new Blockly.FieldDropdown(function(){const blk=this.getSourceBlock&&this.getSourceBlock();const b0=typeof base==='function'?base(blk):base;return [...b0,...PHRASES.map(([l])=>['+ '+l,'+'+l])]},function(v){if(typeof v==='string'&&v[0]==='+'){const blk=this.getSourceBlock();setTimeout(()=>{insertPhrase(blk,PHJ[v.slice(1)]);look()});return null}
+/* else and else if follow an if on the same line only (batch 31: the body runs to else / else if or a period) */
+function phraseOk(b,label){if(!/^else/.test(label))return true;let x=b;for(let i=0;x&&i<40;i++){if(x.type==='ctx_if'||x.type==='ctx_ifable')return true;if(x.getFieldValue&&x.getFieldValue('END')==='.')return false;const t=x.outputConnection&&x.outputConnection.targetConnection;x=t&&t.getParentInput()&&t.getParentInput().name==='NP'?t.getSourceBlock():null}return false}
+const endField=(base)=>new Blockly.FieldDropdown(function(){const blk=this.getSourceBlock&&this.getSourceBlock();const b0=typeof base==='function'?base(blk):base;return [...b0,...optMenu(blk),...PHRASES.filter(([l])=>phraseOk(blk,l)).map(([l])=>['+ '+l,'+'+l])]},function(v){if(typeof v==='string'&&v[0]==='#'){const blk=this.getSourceBlock();setTimeout(()=>optOn(blk,v.slice(1)));return null}if(typeof v==='string'&&v[0]==='+'){const blk=this.getSourceBlock();setTimeout(()=>{insertPhrase(blk,PHJ[v.slice(1)]);look()});return null}
  const blk=this.getSourceBlock();if(blk&&blk.getInput('DO')&&blk.rendered)setTimeout(()=>{tidy();blk.queueRender()});return v});
 /* batch 31: any step can end in a joiner, or in a colon that nests steps under it and hands down its subject and a true/false state */
 const ENDS=[['·','.'],[',',','],[';',';'],['->','->'],[':',':']];
@@ -367,11 +370,11 @@ const nameField=b=>b.appendDummyInput('ASI').appendField('as').appendField(new B
 Blockly.Blocks.st_check={init(){stmt(this,C.act);claimInputs(this,new Blockly.FieldDropdown([['ensure','ensure'],['verify','verify'],['wait until','wait until'],['wait for','wait for']]));addClauses(this);addEnd(this);
  this.setTooltip('A check, an ordinary phrase. The query\'s last state or coupling word at the subject\'s level moves to the claim (yellow). ensure stops on failure, verify records it and goes on; neither decides whether later steps run. wait for X: until X is there.')}};
 Blockly.Blocks.ctx_if={init(){stmt(this,C.ctx);claimInputs(this,new Blockly.FieldDropdown([['if','if'],['if verified','if verified'],['else if','else if']]));addClauses(this);nameField(this);this.appendDummyInput().appendField(endField(blk=>(blk&&blk.getInputTargetBlock&&blk.getInputTargetBlock('NP'))?[['then',':']]:[['then:',':']]),'END');addNP(this);
- this.appendStatementInput('DO').setCheck('S');this.appendStatementInput('ELSE').setCheck('S').appendField('else:');this.setTooltip('if, if verified (also records a failure). The blocks print "then" after the condition; the nested steps run when it is true, else: when it is false.')}};
+ this.appendStatementInput('DO').setCheck('S');this.appendStatementInput('ELSE').setCheck('S').appendField('else:','ELSEL');this.setTooltip('if, if verified (also records a failure). The blocks print "then" after the condition; the nested steps run when it is true, else: when it is false.')}};
 Blockly.Blocks.ctx_else={init(){stmt(this,C.ctx);this.appendDummyInput().appendField('else');this.appendDummyInput().appendField(endField(blk=>(blk&&blk.getInputTargetBlock&&blk.getInputTargetBlock('NP'))?[['then …',':']]:[[':',':']]),'END');addNP(this);
  this.appendStatementInput('DO').setCheck('S');this.setTooltip('else: its own line after an if (nested steps run when the if was false), or a phrase after an inline if on the same line: if … then …, else …')}};
 Blockly.Blocks.ctx_ifable={init(){stmt(this,C.ctx);this.appendDummyInput().appendField('if able to');this.appendStatementInput('TRY').setCheck('S');nameField(this);this.appendDummyInput().appendField(endField(blk=>(blk&&blk.getInputTargetBlock&&blk.getInputTargetBlock('NP'))?[['then',':']]:[['then:',':']]),'END');addNP(this);
- this.appendStatementInput('DO').setCheck('S');this.appendStatementInput('ELSE').setCheck('S').appendField('else:');this.setTooltip('if able to: only asks whether the step ran without an error. An error is caught as an error object, always false, and the else: branch can read it.')}};
+ this.appendStatementInput('DO').setCheck('S');this.appendStatementInput('ELSE').setCheck('S').appendField('else:','ELSEL');this.setTooltip('if able to: only asks whether the step ran without an error. An error is caught as an error object, always false, and the else: branch can read it.')}};
 Blockly.Blocks.st_wrap={init(){stmt(this,C.act);this.appendDummyInput().appendField(new Blockly.FieldDropdown([['verify','verify'],['try','try']]),'W');nameField(this);this.appendDummyInput().appendField(endField(blk=>(blk&&blk.getInputTargetBlock&&blk.getInputTargetBlock('NP'))?[[',',':']]:[[':',':']]),'END');addNP(this);this.appendStatementInput('DO').setCheck('S');
  this.setTooltip('verify: records any failure inside as soft and goes on; try: suppresses any error inside. Neither decides whether the steps run. "as" names the result: true, or the error object.')}};
 Blockly.Blocks.ctx_log={init(){this.setColour('#6b7280');this.setInputsInline(true);this.setPreviousStatement(true,'S');this.setNextStatement(true,'S');
@@ -386,17 +389,17 @@ Blockly.Blocks.ctx_always={init(){this.setColour('#6b7280');this.setInputsInline
 Blockly.Blocks.ctx_for={init(){stmt(this,C.ctx);this.appendValueInput('Q').setCheck('P').appendField('for').appendField(new Blockly.FieldDropdown([['every','every'],['any','any']]),'QF').appendField(qplus(),'PQ');
  nameField(this);this.appendDummyInput().appendField(endField(blk=>(blk&&blk.getInputTargetBlock&&blk.getInputTargetBlock('NP'))?[[',',':']]:[[':',':']]),'END');addNP(this);this.appendStatementInput('DO').setCheck('S');
  this.setTooltip('every and any only open a for context. The nested steps run once per member, in order, each handed down as "it" or its name. for every fails on none by default; for any does nothing on none.')}};
-Blockly.Blocks.ctx_repeat={init(){stmt(this,C.ctx);this.appendDummyInput('M').appendField('repeat').appendField(new Blockly.FieldDropdown([['N times','times'],['until','until'],['while','while']],v=>{setTimeout(()=>look());return v}),'MODE').appendField(new Blockly.FieldTextInput('3'),'N').appendField('times','TL');
+Blockly.Blocks.ctx_repeat={init(){stmt(this,C.ctx);this.appendDummyInput('M').appendField('repeat').appendField(new Blockly.FieldDropdown([[OFF,'times'],['until','until'],['while','while']],v=>{setTimeout(()=>look());return v}),'MODE').appendField(new Blockly.FieldTextInput('3'),'N').appendField('times','TL');
  this.appendValueInput('Q').setCheck('P').appendField(qplus(),'PQ');this.appendValueInput('C').setCheck('P');addClauses(this);
- this.appendDummyInput('LIM').appendField('or').appendField(new Blockly.FieldTextInput('3 minutes'),'L1').appendField('or').appendField(new Blockly.FieldTextInput('5 tries'),'L2').appendField(endField(blk=>(blk&&blk.getInputTargetBlock&&blk.getInputTargetBlock('NP'))?[[',',':']]:[[':',':']]),'END');addNP(this);
+ this.appendDummyInput('LIM').appendField('or','O1').appendField(new Blockly.FieldTextInput(''),'L1').appendField('or','O2').appendField(new Blockly.FieldTextInput(''),'L2').appendField(endField(blk=>(blk&&blk.getInputTargetBlock&&blk.getInputTargetBlock('NP'))?[[',',':']]:[[':',':']]),'END');addNP(this);
  this.appendStatementInput('DO').setCheck('S');this.setTooltip('repeat N times, or until/while a claim. Limits are ordinary conditions in the same or-list: "3 minutes" = that long since the step began, "5 tries" = that many passes. Clear a box for no limit.')}};
 Blockly.Blocks.ctx_in={init(){stmt(this,C.ctx);this.appendValueInput('Q').setCheck('P').appendField(new Blockly.FieldDropdown([['in','in'],['near','near'],['above','above'],['below','below'],['left of','left of'],['right of','right of'],['before','before'],['after','after'],['between','between']]),'W').appendField(qplus(),'PQ');nameField(this);this.appendDummyInput().appendField(endField(blk=>(blk&&blk.getInputTargetBlock&&blk.getInputTargetBlock('NP'))?[[',',':']]:[[':',':']]),'END');addNP(this);
  this.appendStatementInput('DO').setCheck('S');this.setTooltip('A context: it sets the scope for what follows (on one line it reads "in the Table, …"). between takes exactly two.')}};
 const ACT=(name,tip,build)=>{Blockly.Blocks[name]={init(){stmt(this,C.act);build.call(this);addEnd(this);this.setTooltip(tip)}}};
 const TRY=()=>new Blockly.FieldDropdown([[OFF,'no'],['try','try']]);
 ACT('act_one','One thing: click, double click, right click, hover over, check, uncheck, clear, focus. "N times" repeats only this action. try: swallow an error.',function(){this.appendValueInput('Q').setCheck('P').appendField(TRY(),'TRY').appendField(new Blockly.FieldDropdown([['click','click'],['double click','double click'],['right click','right click'],['hover over','hover over'],['check','check'],['uncheck','uncheck'],['clear','clear'],['focus','focus']]),'V').appendField(qplus(),'PQ');this.appendDummyInput().appendField(new Blockly.FieldTextInput(''),'TIMES').appendField('times','TL')});
-ACT('act_into','A value into a thing: enter, append. An empty slot means the Active Element (the verb\'s own default).',function(){this.appendDummyInput().appendField(TRY(),'TRY').appendField(new Blockly.FieldDropdown([['enter','enter'],['append','append']]),'V').appendField(new Blockly.FieldTextInput('Ava'),'T');this.appendValueInput('Q').setCheck('P').appendField('in').appendField(qplus(),'PQ')});
-ACT('act_from','A value from a thing: select.',function(){this.appendDummyInput().appendField(TRY(),'TRY').appendField('select').appendField(new Blockly.FieldTextInput('Paid'),'T');this.appendValueInput('Q').setCheck('P').appendField('from').appendField(qplus(),'PQ')});
+ACT('act_into','A value into a thing: enter, append. An empty slot means the Active Element (the verb\'s own default).',function(){this.appendValueInput('TV').setCheck('P').appendField(TRY(),'TRY').appendField(new Blockly.FieldDropdown([['enter','enter'],['append','append']]),'V').appendField(new Blockly.FieldTextInput(''),'T');this.getField('T').setVisible(false);this.appendValueInput('Q').setCheck('P').appendField('in').appendField(qplus(),'PQ')});
+ACT('act_from','A value from a thing: select.',function(){this.appendValueInput('TV').setCheck('P').appendField(TRY(),'TRY').appendField('select').appendField(new Blockly.FieldTextInput(''),'T');this.getField('T').setVisible(false);this.appendValueInput('Q').setCheck('P').appendField('from').appendField(qplus(),'PQ')});
 ACT('act_drag','A thing to a thing: drag. Only one of the two may have a quantifier.',function(){this.appendValueInput('Q').setCheck('P').appendField(TRY(),'TRY').appendField('drag').appendField(qplus(),'PQ');this.appendValueInput('Q2').setCheck('P').appendField('to').appendField(plus('query2'),'PQ2')});
 ACT('act_save','save … as "key": a value, or a named element. get … hands it to the next phrase as it, with no key.',function(){this.appendValueInput('Q').setCheck('P').appendField(new Blockly.FieldDropdown([['save','save'],['get','get']]),'SV').appendField(qplus(),'PQ');this.appendDummyInput('KI').appendField('as').appendField(new Blockly.FieldTextInput('total'),'K').appendField(new Blockly.FieldDropdown([[OFF,'plain'],['mask','mask'],['raw','raw']]),'AS2')});
 ACT('act_key','A keyboard verb: acts on the Active Element unless told otherwise ("in …").',function(){this.appendDummyInput().appendField(TRY(),'TRY').appendField('press').appendField(new Blockly.FieldTextInput('Enter'),'K');this.appendValueInput('Q').setCheck('P').appendField('in').appendField(qplus(),'PQ')});
@@ -500,6 +503,53 @@ function units(list){const out=[];let cur=null;
   if(cur&&k==='pick'){cur.blocks.push(b);continue}
   cur=null;out.push({blocks:[b],filter:true})}
  return out}
+/* optional parts of a step (Dan, 2026-12-11: + adds, × takes away): off until added from the step's end menu, then shown with a ×.
+   N times on an action, a name (as …), a nested else:, and the limits of a repeat */
+const OPT_AS={k:'as',label:'as … (a name)',input:'ASI',main:'AS',def:'name'},OPT_ELSE={k:'else',label:'else: (steps when false)',input:'ELSE'},OPT_ELSEIF={k:'elseif',label:'else if …: (another condition)',input:'ELSE',add:true};
+const OPTS={act_one:[{k:'times',label:'N times',fields:['TIMES','TL'],main:'TIMES',def:'3'}],ctx_if:[OPT_AS,OPT_ELSE,OPT_ELSEIF],ctx_ifable:[OPT_AS,OPT_ELSE,OPT_ELSEIF],ctx_for:[OPT_AS],ctx_in:[OPT_AS],st_wrap:[OPT_AS],
+ ctx_repeat:[{k:'l1',label:'or a time limit',fields:['O1','L1'],main:'L1',def:'3 minutes'},{k:'l2',label:'or a try limit',fields:['O2','L2'],main:'L2',def:'5 tries'}]};
+const optIsOn=(b,o)=>{if(o.main)return String(b.getFieldValue(o.main)||'').trim()!=='';if(o.k==='elseif')return !!b.getInputTargetBlock('ELSE');if(o.input==='ELSE')return !!b.getInputTargetBlock('ELSE')||!!(b.pbOpen&&b.pbOpen.else);return false};
+const optAllowed=(b,o)=>{if(b.type==='ctx_repeat'&&o.k.startsWith('l'))return b.getFieldValue('MODE')!=='times';if(o.input==='ELSE')return b.getFieldValue('END')===':'&&!b.getInputTargetBlock('NP');return true};
+function optOn(b,k){const o=(OPTS[b.type]||[]).find(x=>x.k===k);if(!o)return;if(k==='elseif'){busy=true;try{const n=mk(J('ctx_if',{VERB:'else if',END:':'}));b.getInput('ELSE').connection.connect(n.previousConnection)}finally{busy=false}shape(b);look();return}if(o.main)b.setFieldValue(o.def,o.main);else{b.pbOpen=b.pbOpen||{};b.pbOpen[k]=true}shape(b);look()}
+function optOff(b,o){if(o.main)b.setFieldValue('',o.main);else if(o.input==='ELSE'){const t=b.getInputTargetBlock('ELSE');if(t)t.dispose(false);if(b.pbOpen)delete b.pbOpen.else}else{}shape(b);look()}
+function optShape(b){if(b.getField&&b.getField('ELSEL')){const t=b.getInputTargetBlock('ELSE');b.getField('ELSEL').setVisible(!(t&&t.type==='ctx_if'&&t.getFieldValue('VERB')==='else if'))}
+ for(const o of OPTS[b.type]||[]){if(o.add)continue;const on=optIsOn(b,o)&&optAllowed(b,o);
+  if(o.fields)for(const n of o.fields){const f=b.getField(n);if(f)f.setVisible(on)}
+  if(o.input){const inp=b.getInput(o.input);if(inp)inp.setVisible(on)}
+  if(b.isInFlyout)continue;let x=b.getField('OPTX_'+o.k);
+  if(!x){const host=o.fields?b.inputList.find(i=>i.fieldRow.includes(b.getField(o.fields[o.fields.length-1]))):b.getInput(o.input);if(!host)continue;
+   x=new Blockly.FieldImage(XIMG,12,12,'take this off',fx=>{const blk=fx.getSourceBlock();if(blk&&blk.isEditable())setTimeout(()=>optOff(blk,o),0)});
+   if(o.fields)host.insertFieldAt(host.fieldRow.indexOf(b.getField(o.fields[o.fields.length-1]))+1,x,'OPTX_'+o.k);else host.appendField(x,'OPTX_'+o.k)}
+  x.setVisible(on)}}
+const optMenu=b=>b?(OPTS[b.type]||[]).filter(o=>!optIsOn(b,o)&&optAllowed(b,o)).map(o=>['+ '+o.label,'#'+o.k]):[];
+/* how each block shows its parts: one function for the bench, the toolbox and the examples (Dan, 2026-12-11: the toolbox showed every optional part at once) */
+function shape(b){
+  if((b.type==='act_into'||b.type==='act_from')&&b.getField('T')){const t=String(b.getFieldValue('T')||'');if(t&&!b.getInputTargetBlock('TV')){const m=t.match(/^\{\{(.+)\}\}$/);try{const n=Blockly.serialization.blocks.append(m&&['it','them'].includes(m[1])?H(m[1]):J('pb_val',{V:m?m[1]:t,VT:m?'ref':'text'}),b.workspace);b.getInput('TV').connection.connect(n.outputConnection)}catch(e){}b.setFieldValue('','T')}}
+  /* list joins: show and/or only on the last item of a list */
+  if(b.getField&&b.getField('J'))b.getField('J').setVisible(false);
+  if(b.type==='pb_state'||b.type==='pb_cpl')relabel(b);
+  const r=b.getSvgRoot&&b.getSvgRoot();if(r)r.classList.toggle('pb-claim',roleOf(b)==='claim');
+  if(b.type==='pb_val')syncVal(b);
+  if(b.type==='pb_pos'){const to=b.getFieldValue('TO')==='to';for(const n of ['N2','END2'])b.getField(n).setVisible(to);b.getField('END').setVisible(!(+b.getFieldValue('N')===1&&b.getFieldValue('END')==='last'));if(to)b.getField('END2').setVisible(!(+b.getFieldValue('N2')===1&&b.getFieldValue('END2')==='last'));for(const n of ['SUF','SUF2'])b.getField(n).setVisible(false)}
+  if(b.type==='pb_of'){const m=b.getFieldValue('T')==='matches';b.getField('PAT').setVisible(m);b.getField('IN').setVisible(m)}
+  if(b.type==='ctx_repeat'){const t=b.getFieldValue('MODE')==='times';b.getField('N').setVisible(t);b.getField('TL').setVisible(t);b.getInput('Q').setVisible(!t);b.getInput('C').setVisible(!t);b.getInput('C2').setVisible(!t);for(const n of ['L1','L2'])b.getField(n).setVisible(!t);b.getInput('LIM').fieldRow.filter(f=>f.getText&&f.getText()==='or').forEach(f=>f.setVisible(!t))}
+  if(b.getField&&b.getField('END')&&b.getInput('DO')){const np=b.getInputTargetBlock('NP');
+   if(np&&b.getFieldValue('END')===':'&&b.getField('END').getOptions(false).some(o=>o[1]===','))b.setFieldValue(',','END');
+   b.getInput('DO').setVisible(b.getFieldValue('END')===':'&&!np&&!lineHead(b).pbFold);try{const f=b.getField('END');f.getOptions(false);f.doValueUpdate_(f.getValue());f.forceRerender()}catch(e){}}
+  if(b.isPhrase&&b.getInput('ELSE'))b.getInput('ELSE').setVisible(!!b.getInputTargetBlock('ELSE'));
+  if(b.getInput('C2'))b.getInput('C2').setVisible(!!b.getInputTargetBlock('C2'));
+  /* batch 32: a check's claim slot holds the placeholder "is truthy" until something else goes there */
+  if(CLAIMED.has(b.type)&&b.getInput('C')&&!b.isInFlyout&&b.workspace.rendered&&!b.getInput('C').connection.getShadowState()){try{b.getInput('C').connection.setShadowState({type:'pb_state',fields:{S:'truthy',NEG:'no'}})}catch(e){}}
+  /* the placeholder becomes a real claim as soon as it is changed */
+  if(b.isShadow&&b.isShadow()&&b.type==='pb_state'&&(b.getFieldValue('S')!=='truthy'||b.getFieldValue('NEG')==='yes')){try{b.setShadow(false);b.getSvgRoot().classList.remove('pb-shadow')}catch(e){}}
+  else if(b.isShadow&&b.isShadow()&&b.getSvgRoot&&b.getSvgRoot())b.getSvgRoot().classList.add('pb-shadow');
+  if(b.type==='pb_head'&&b.getSvgRoot&&b.getSvgRoot())b.getSvgRoot().classList.toggle('pb-undef',UNDEF.has(headName(b)));
+  /* batch 32: "it" and "them" are one block: its form follows what it points back to */
+  if(b.type==='pb_head'&&['it','them'].includes(b.getFieldValue('HEAD'))){const pl=itPlural(b);if(pl!==null){const want=pl?'them':'it';if(b.getFieldValue('HEAD')!==want)b.setFieldValue(want,'HEAD')}}
+  if(b.type==='act_one')b.getField('TL').setVisible(String(b.getFieldValue('TIMES')).trim()!=='');
+  if(b.type==='act_save')b.getInput('KI').setVisible(b.getFieldValue('SV')==='save');
+  if(b.type==='pb_cpl')b.getField('IM').setVisible(POSW.has(b.getFieldValue('OP')))
+ optShape(b)}
 function tidy(){if(busy||dragging)return;busy=true;Blockly.Events.disable();try{
  /* held 2026-12-10 14:03: a check has two slots, subject and claim, and nothing pops out by itself; split() is kept but no longer called */
  for(const b of ws.getAllBlocks(false)){ROLE.delete(b)}
@@ -513,31 +563,7 @@ function tidy(){if(busy||dragging)return;busy=true;Blockly.Events.disable();try{
   if(b.isPhrase){const par=b.getParent();if(par&&(ACTIONS.has(par.type)||par.type==='st_check')&&par.getInputTargetBlock('NP')===b&&par.getInputTargetBlock('Q')){const it=ws.newBlock('pb_head');it.setFieldValue('it','HEAD');it.initSvg();it.render();b.getInput('Q').connection.connect(it.outputConnection);flash(it)}continue}
   const pv=b.getPreviousBlock();
   if(pv&&pv.getNextBlock&&pv.getNextBlock()===b&&ACTIONS.has(pv.type)&&pv.getInputTargetBlock('Q')){if(pv.getFieldValue('END')==='.')pv.setFieldValue(',','END');const it=ws.newBlock('pb_head');it.setFieldValue('it','HEAD');it.initSvg();it.render();b.getInput('Q').connection.connect(it.outputConnection);flash(it)}}
- for(const b of ws.getAllBlocks(false)){
-  /* list joins: show and/or only on the last item of a list */
-  if(b.getField&&b.getField('J'))b.getField('J').setVisible(false);
-  if(b.type==='pb_state'||b.type==='pb_cpl')relabel(b);
-  const r=b.getSvgRoot&&b.getSvgRoot();if(r)r.classList.toggle('pb-claim',roleOf(b)==='claim');
-  if(b.type==='pb_val'){const txt=b.getFieldValue('VT')==='text';b.getField('Q1').setVisible(txt);b.getField('Q2').setVisible(txt)}
-  if(b.type==='pb_pos'){const to=b.getFieldValue('TO')==='to';for(const n of ['N2','END2'])b.getField(n).setVisible(to);for(const n of ['SUF','SUF2'])b.getField(n).setVisible(false)}
-  if(b.type==='pb_of'){const m=b.getFieldValue('T')==='matches';b.getField('PAT').setVisible(m);b.getField('IN').setVisible(m)}
-  if(b.type==='ctx_repeat'){const t=b.getFieldValue('MODE')==='times';b.getField('N').setVisible(t);b.getField('TL').setVisible(t);b.getInput('Q').setVisible(!t);b.getInput('C').setVisible(!t);b.getInput('C2').setVisible(!t);for(const n of ['L1','L2'])b.getField(n).setVisible(!t);b.getInput('LIM').fieldRow.filter(f=>f.getText&&f.getText()==='or').forEach(f=>f.setVisible(!t))}
-  if(b.getField&&b.getField('END')&&b.getInput('DO')){const np=b.getInputTargetBlock('NP');
-   if(np&&b.getFieldValue('END')===':'&&b.getField('END').getOptions(false).some(o=>o[1]===','))b.setFieldValue(',','END');
-   b.getInput('DO').setVisible(b.getFieldValue('END')===':'&&!np&&!lineHead(b).pbFold);try{b.getField('END').forceRerender()}catch(e){}}
-  if(b.isPhrase&&b.getInput('ELSE'))b.getInput('ELSE').setVisible(!!b.getInputTargetBlock('ELSE'));
-  if(b.getInput('C2')&&!b.isInFlyout)b.getInput('C2').setVisible(!!b.getInputTargetBlock('C2'));
-  /* batch 32: a check's claim slot holds the placeholder "is truthy" until something else goes there */
-  if(CLAIMED.has(b.type)&&b.getInput('C')&&!b.isInFlyout&&b.workspace.rendered&&!b.getInput('C').connection.getShadowState()){try{b.getInput('C').connection.setShadowState({type:'pb_state',fields:{S:'truthy',NEG:'no'}})}catch(e){}}
-  /* the placeholder becomes a real claim as soon as it is changed */
-  if(b.isShadow&&b.isShadow()&&b.type==='pb_state'&&(b.getFieldValue('S')!=='truthy'||b.getFieldValue('NEG')==='yes')){try{b.setShadow(false);b.getSvgRoot().classList.remove('pb-shadow')}catch(e){}}
-  else if(b.isShadow&&b.isShadow()&&b.getSvgRoot&&b.getSvgRoot())b.getSvgRoot().classList.add('pb-shadow');
-  if(b.type==='pb_head'&&b.getSvgRoot&&b.getSvgRoot())b.getSvgRoot().classList.toggle('pb-undef',UNDEF.has(headName(b)));
-  /* batch 32: "it" and "them" are one block: its form follows what it points back to */
-  if(b.type==='pb_head'&&['it','them'].includes(b.getFieldValue('HEAD'))){const pl=itPlural(b);if(pl!==null){const want=pl?'them':'it';if(b.getFieldValue('HEAD')!==want)b.setFieldValue(want,'HEAD')}}
-  if(b.type==='act_one')b.getField('TL').setVisible(String(b.getFieldValue('TIMES')).trim()!=='');
-  if(b.type==='act_save')b.getInput('KI').setVisible(b.getFieldValue('SV')==='save');
-  if(b.type==='pb_cpl')b.getField('IM').setVisible(POSW.has(b.getFieldValue('OP')))}
+ for(const b of ws.getAllBlocks(false))shape(b);
  const lists=new Set();for(const b of ws.getAllBlocks(false)){if(!b.type.startsWith('pb_'))continue;const par=b.getParent();if(par&&b.outputConnection.targetConnection&&b.outputConnection.targetConnection.getParentInput().name==='R')continue;lists.add(b)}
  for(const first of lists){const us=units(seq(first)).filter(u=>!u.filter);let run=[];const flush=()=>{if(run.length>1){const last=run[run.length-1].blocks[0];const f=last.getField('J');if(f){f.setVisible(true);relabel(last);if(inActionCtx(last)&&f.getValue()==='or')f.setValue('and')}}run=[]};
   const all=units(seq(first));for(const u of all){if(u.filter){flush();continue}run.push(u)}flush()}
@@ -606,7 +632,7 @@ function insertInto(b,name,json){const n=mk(json);const inp=b.getInput(name);con
  if(!tryConnect(inp.connection,n)){n.dispose();if(old)inp.connection.connect(old.outputConnection);return}if(old){const tail=seq(n).pop();if(!tryConnect(tail.getInput('R').connection,old))old.moveBy(20,60)}flash(n)}
 function options(b,side){const out=[];const add=(k,fn)=>{for(const [label,json,grp,par] of OFFER[k]()){out.push({k:grp?k+'|'+grp:k,label,json,par,run:()=>fn(json)})}};
  if(side==='clause'){out.push({k:'Clauses',label:', and …',run:()=>addClause(b,'and')});out.push({k:'Clauses',label:', or …',run:()=>addClause(b,'or')});return out}
- if(side==='phrase'){const G=[['Checks',0,4],['Conditions',4,9],['Loops',9,13],['Contexts',13,18],['Wrappers',18,20],['Actions',20,PHRASES.length]];for(const [g,i,j] of G)for(const [l,js] of PHRASES.slice(i,j))out.push({k:g,label:l,run:()=>insertPhrase(b,js)});return out}
+ if(side==='phrase'){const G=[['Checks',0,4],['Conditions',4,9],['Loops',9,13],['Contexts',13,18],['Wrappers',18,20],['Actions',20,PHRASES.length]];for(const [g,i,j] of G)for(const [l,js] of PHRASES.slice(i,j))if(phraseOk(b,l))out.push({k:g,label:l,run:()=>insertPhrase(b,js)});return out}
  const probe=json=>{const n=mk(json);return n};
  if(side==='right'&&WRAPK.has(kind(b))&&b.getInput('E')&&!b.getInputTargetBlock('E'))side='inside';
  if(side==='right'){const host=claimHost(b);for(const k of Object.keys(OFFER)){if(!(RIGHT[kind(b)]||[]).includes(k)||k==='each')continue;if(host&&kind(b)==='cpl'&&!['cpl','state'].includes(k))continue;add(k,json=>insertAfter(b,json))}
@@ -692,16 +718,16 @@ function wrapInGroup(b){Blockly.Events.setGroup(true);busy=true;try{const g=ws.n
 /* + adds, × takes away (held and built 2026-12-11 01:54, Dan): a part added to a block (a range, from last, not, immediately, exactly / about, within)
    shows a small × on hover; clicking it takes off just that part. A wrapper (position, some / all / no, group, count of) can be removed from the right-click menu, keeping what is inside. */
 const XIMG='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><circle cx="6" cy="6" r="5.5" fill="rgba(194,65,12,.9)"/><path d="M4 4l4 4M8 4l-4 4" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg>');
-const XABLE={pb_pos:['END','TO','END2'],pb_val:['TOL','W'],pb_cpl:['NEG','IM'],pb_state:['NEG'],pb_count:['CW']};
+const XABLE={pb_pos:['END','TO','END2'],pb_val:['TOL','WN'],pb_cpl:['NEG','IM'],pb_state:['NEG'],pb_count:['CW']};
 const WRAPF={pb_pos:'END2',pb_q:'Q',pb_of:'T'};
 function addX(b){const names=XABLE[b.type]||[];if(!(XABLE[b.type]||WRAPF[b.type])||b.pbX)return;b.pbX=true;
  for(const n of names){const f=b.getField(n);if(!f)continue;const inp=b.inputList.find(i=>i.fieldRow.includes(f));if(!inp)continue;
-  const x=new Blockly.FieldImage(XIMG,12,12,'take this off',fx=>{const blk=fx.getSourceBlock();if(!blk||!blk.isEditable())return;const off=blk.getField(n).getOptions(false)[0][1];Blockly.Events.setGroup(true);blk.setFieldValue(off,n);Blockly.Events.setGroup(false);setTimeout(()=>{syncX(blk);if(blk.type==='pb_val')syncVal(blk);look()},0)});
+  const x=new Blockly.FieldImage(XIMG,12,12,'take this off',fx=>{const blk=fx.getSourceBlock();if(!blk||!blk.isEditable())return;Blockly.Events.setGroup(true);if(n==='WN'){blk.setFieldValue('none','TOL');blk.setFieldValue('no','W')}else{const off=blk.getField(n).getOptions(false)[0][1];blk.setFieldValue(off,n)}Blockly.Events.setGroup(false);setTimeout(()=>{syncX(blk);if(blk.type==='pb_val')syncVal(blk);look()},0)});
   inp.insertFieldAt(inp.fieldRow.indexOf(f)+1,x,n+'_X')}
  if(UNWRAP[b.type]&&b.getField(WRAPF[b.type])){const f=b.getField(WRAPF[b.type]);const inp=b.inputList.find(i=>i.fieldRow.includes(f));if(inp)inp.insertFieldAt(inp.fieldRow.indexOf(f)+1,new Blockly.FieldImage(XIMG,12,12,UNWRAP[b.type],fx=>{const blk=fx.getSourceBlock();if(blk&&blk.isEditable())setTimeout(()=>unwrap(blk),0)}),'WRAP_X')}
  syncX(b)}
 function syncX(b){const names=XABLE[b.type]||[];if(!b.pbX)return;let ch=false;
- for(const n of names){const f=b.getField(n),x=b.getField(n+'_X');if(!f||!x)continue;let off;try{off=f.getOptions(false)[0][1]}catch(e){continue}const on=f.isVisible()&&f.getValue()!==off;if(x.isVisible()!==on){x.setVisible(on);ch=true}}
+ for(const n of names){const f=b.getField(n),x=b.getField(n+'_X');if(!f||!x)continue;let on;if(n==='WN')on=b.getFieldValue('TOL')==='within';else{let off;try{off=f.getOptions(false)[0][1]}catch(e){continue}on=f.isVisible()&&f.getValue()!==off}if(x.isVisible()!==on){x.setVisible(on);ch=true}}
  if(ch&&b.rendered)b.queueRender()}
 const W0=ws;XW=W0;W0.addChangeListener(e=>{if(e.type===Blockly.Events.BLOCK_CREATE){for(const id of e.ids||[]){const b=W0.getBlockById(id);if(b)addX(b)}}
  else if(e.type===Blockly.Events.BLOCK_CHANGE){const b=W0.getBlockById(e.blockId);if(b)setTimeout(()=>syncX(b),0)}});
@@ -763,10 +789,11 @@ SR.addKeyMapping(Blockly.utils.KeyCodes.ENTER,'pb_enter');
 
 /* ================= reading: the text the blocks write, and how it runs ================= */
 const ordText=(n,end)=>end==='last'?(n===1?'last':ORD(n)+' from last'):(n===1?'1st':ORD(n));
-function vtext(b){const tol=b.getFieldValue('TOL')||'none';const core=vcore(b);return (tol==='exactly'||tol==='about'?tol+' ':'')+core+(b.getFieldValue('W')==='within'?' within '+b.getFieldValue('WN'):'')}
+function vtext(b){const tol=b.getFieldValue('TOL')||'none';const core=vcore(b);return (tol==='exactly'||tol==='about'?tol+' ':'')+core+(b.getFieldValue('W')==='within'||tol==='within'?' within '+b.getFieldValue('WN'):'')}
 const BARE=new Set(['color','hex','rgb','named','date','us-date','iso-date','on-off']);
 function vcore(b){const v=b.getFieldValue('V'),t=b.getFieldValue('VT');if(BARE.has(t))return String(v);if(t==='element'||t==='query')return `{{${v}}} ${t}`;return t==='bool'?(String(v).trim().toLowerCase()==='false'?'false':'true'):t==='text'?`"${v}"`:t==='regex'?`/${v}/`:t==='ref'?`{{${v}}}`:t==='seconds'?`${v} seconds`:t==='times'?`${v} times`:t==='number'||t==='expr'?v:`"${v}" ${t}`}
 let notes=[];
+const valWords=b=>{const t=b.getInputTargetBlock('TV');if(t)return words(seq(t),{noArticle:kind(t)==='value'});const f=String(b.getFieldValue('T')||'');return f?`"${f}"`:'…'};
 function piecesText(blocks,opts){const out=[];for(let i=0;i<blocks.length;i++){const b=blocks[i];const k=kind(b);
  switch(k){case 'thing':out.push(['it','them'].includes(headName(b))?headName(b):(isPl(b)?plural(headName(b)):headName(b)));break;
   case 'value':out.push(vtext(b));break;case 'count':{const w=b.getFieldValue('CW');out.push((w==='exactly'?'':w+' ')+b.getFieldValue('N'));break}
@@ -806,8 +833,8 @@ function howQuery(list,acc){for(let i=0;i<list.length;i++){const b=list[i];const
  if(k==='vtype')acc.add('A type word after a value converts it with the target type\'s own rule, the same rule as in a comparison or a slot: it sees the whole value and gives a plain new one. text, content and value are members; original is what was typed or read in.');
  if(k==='value'&&b.getFieldValue('VT')==='ref')acc.add('A bare reference (dashed) is a wildcard: checked when it resolves, and the error says what the slot expected and what it got.');
  if(k==='value'&&['color','hex','rgb','named'].includes(b.getFieldValue('VT')))acc.add('A colour is stored as red, green, blue and transparency and compared the way people see colour (Delta E); a named colour gives the nearest of the standard web names.');
- if(k==='value'&&(b.getFieldValue('TOL')||'none')!=='none')acc.add({exactly:'exactly: tolerance zero.',about:'about: the type\'s looser "about" tolerance (for colour, around 15 Delta E).'}[b.getFieldValue('TOL')]);
- if(k==='value'&&b.getFieldValue('W')==='within')acc.add('within N: sets the tolerance yourself, in the type\'s own unit; it overrides the others.');
+ if(k==='value'&&['exactly','about'].includes(b.getFieldValue('TOL')))acc.add({exactly:'exactly: tolerance zero.',about:'about: the type\'s looser "about" tolerance (for colour, around 15 Delta E).'}[b.getFieldValue('TOL')]);
+ if(k==='value'&&(b.getFieldValue('W')==='within'||b.getFieldValue('TOL')==='within'))acc.add('within N: sets the tolerance yourself, in the type\'s own unit; it overrides the others.');
  if(k==='value'&&b.getFieldValue('VT')==='query')acc.add('A saved query keeps the search, not a found element: it searches fresh each time it is used.');
  if(k==='count'&&b.getFieldValue('CW')==='about')acc.add('about 3 Rows: a count is a comparison of a number, so it takes the number type\'s about tolerance.');
  if(k==='thing'&&headName(b)==='Loading')acc.add('Loading defines "wait for" as until it is gone.');
@@ -853,8 +880,8 @@ function stmtText(b,depth,ctx,out){const pad='    '.repeat(depth);const how=new 
   case 'ctx_for':{const qf=b.getFieldValue('QF');const fw=words(qs,{noArticle:true});s=`for ${/^every /.test(fw)?'':qf+' '}${fw}${nameTxt(b)}:`;how.add(QN[qf]);how.add(`The nested steps run once per member, in order; each is handed down as "it"${nameTxt(b)?' and by its name':''}.`);break}
   case 'ctx_in':{const w=b.getFieldValue('W');s=`${w} ${qw}${nameTxt(b)}:`;if(w==='between'&&units(qs).filter(u=>!u.filter).length!==2)notes.push({c:'err',t:'between takes exactly two.'});how.add('A context: it sets the scope for what follows; on one line it reads "in the Table, …".');break}
   case 'act_one':{const tm=String(b.getFieldValue('TIMES')).trim();s=`${tr}${b.getFieldValue('V')} ${qw}${tm?' '+tm+' times':''}`;if(!Qb)missing(b.getFieldValue('V'));if(tm)how.add(`"${tm} times" repeats only this action (a modifier inside the phrase, not repeat).`);break}
-  case 'act_into':{const v=b.getFieldValue('V');s=Qb?`${tr}${v} "${b.getFieldValue('T')}" in ${qw}`:`${tr}${v} "${b.getFieldValue('T')}"`;if(!Qb)how.add(`An empty slot uses the verb's default: ${v} goes into the Active Element.`);break}
-  case 'act_from':s=`${tr}select "${b.getFieldValue('T')}" from ${qw}`;if(!Qb)missing('select');break;
+  case 'act_into':{const v=b.getFieldValue('V');const tv=valWords(b);s=Qb?`${tr}${v} ${tv} in ${qw}`:`${tr}${v} ${tv}`;if(!Qb)how.add(`An empty slot uses the verb's default: ${v} goes into the Active Element.`);break}
+  case 'act_from':s=`${tr}select ${valWords(b)} from ${qw}`;if(!Qb)missing('select');break;
   case 'act_drag':{const Q2=b.getInputTargetBlock('Q2');s=`${tr}drag ${qw} to ${Q2?words(seq(Q2)):'…'}`;if(!Qb||!Q2)missing('drag');if(Q2&&topQ(Q2))how.add('One thing to each target in turn: it ends in the last.');break}
   case 'act_save':{const sv=b.getFieldValue('SV'),k=b.getFieldValue('K'),a2=b.getFieldValue('AS2');if(sv==='get'){s=`get ${qw}`;how.add('get: the value goes to the next phrase as "it"; no key is kept.')}else{s=`save ${qw} as "${k}"${a2!=='plain'?' as '+a2:''}`;how.add(`{{${k}}} is the same element (or its default value in a value slot); {{${k}.requery}} runs its description again.`)}break}
   case 'act_key':s=`${tr}press ${b.getFieldValue('K')}${Qb?' in '+qw:''}`;how.add(Qb?'press … in: the key goes to that element.':'A keyboard verb acts on the Active Element.');break;
@@ -909,7 +936,8 @@ function lightSlots(d){unlight();if(!d)return;const ck=MAIN.connectionChecker;co
   for(const o of own){try{if(ck.canConnect(c,o,false)){c.highlight();litConns.push(c);break}}catch(e){}}}}}
 function placeCap(){const tb=MAIN.getToolbox&&MAIN.getToolbox();const fl=tb&&tb.getFlyout&&tb.getFlyout();const it=tb&&tb.getSelectedItem&&tb.getSelectedItem();const txt=it&&TBCAP[it.getName&&it.getName()];
  if(!fl||!fl.isVisible()||!txt){tbcap.hidden=true;return}const r=fl.svgGroup_.getBoundingClientRect();tbcap.textContent=txt;tbcap.style.left=(r.left+8)+'px';tbcap.style.top=(r.bottom+6)+'px';tbcap.hidden=false}
-MAIN.addChangeListener(e=>{if(e.type===Blockly.Events.TOOLBOX_ITEM_SELECT||e.type===Blockly.Events.SELECTED)setTimeout(greyToolbox,30);if(e.type===Blockly.Events.TOOLBOX_ITEM_SELECT||e.type===Blockly.Events.BLOCK_CREATE||e.type===Blockly.Events.CLICK)setTimeout(placeCap,40);
+function shapeFlyout(){const tb=MAIN.getToolbox&&MAIN.getToolbox();const fl=tb&&tb.getFlyout&&tb.getFlyout();if(!fl||!fl.isVisible())return;const fw=fl.getWorkspace();busy=true;try{for(const b of fw.getAllBlocks(false))shape(b);for(const b of fw.getAllBlocks(false))if(b.rendered)b.queueRender()}finally{busy=false}Blockly.renderManagement.finishQueuedRenders().then(()=>{try{fl.reflow()}catch(e){}placeCap()})}
+MAIN.addChangeListener(e=>{if(e.type===Blockly.Events.TOOLBOX_ITEM_SELECT)setTimeout(shapeFlyout,0);if(e.type===Blockly.Events.TOOLBOX_ITEM_SELECT||e.type===Blockly.Events.SELECTED)setTimeout(greyToolbox,30);if(e.type===Blockly.Events.TOOLBOX_ITEM_SELECT||e.type===Blockly.Events.BLOCK_CREATE||e.type===Blockly.Events.CLICK)setTimeout(placeCap,40);
  if(e.type===Blockly.Events.BLOCK_DRAG){if(e.isStart){const d=MAIN.getBlockById(e.blockId);Blockly.renderManagement.finishQueuedRenders().then(()=>lightSlots(d))}else unlight()}});
 /* click to thicken (held 2026-12-10): the clicked block and every container around it thicken; pieces inside them stay; the rest fades. Click it again, or empty space, to go back */
 let focusId=null,focusAt=0,lastClick={id:null,t:0};
