@@ -6,6 +6,8 @@ Dan, 2026-12-06 21:27: the open items are now in groups by what they touch, so e
 
 **Now (2026-12-10 17:15):** batch 32 locked (G181) and built in the sandbox; next, Dan reviews the sandbox and its judgment calls (design.md, batch 32), then the application when he asks. See `docs/handover.md`.
 
+**Held 2026-12-10 17:19 (not locked; changes batch 32):** "builds on" dropped; a new type references any part of anything (greyed with its source) or copies it; no contract; variants and overrides stay. Sandbox profile editor to update.
+
 **Held 2026-12-10 16:52 (not built; build next time Dan asks):** sandbox navigation: the views (Grammar, Profiles) as tabs on the left with the current one highlighted; the actions (Reload, Reset, Menu) as small icon buttons on the right.
 
 **Locked 2026-12-10 17:02 in batch 32 (held 16:47):** pick menus grouped by tags, one box that filters and takes new words, undefined words stay marked until defined (narrowest scope first, warning for wider), "it"/"them" one block whose form follows the grammar (design.md, under "The pick menus").

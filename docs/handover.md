@@ -127,3 +127,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-10 16:47 (review-1209): held the pick menus (tag groups, one filter-and-type box, define-on-the-fly at the narrowest scope with a warning for wider, undefined words marked), and one it/them block whose form follows the grammar. Next with Dan: variants (whether a profile can drop one).
 - 2026-12-10 17:02 (review-1209): Dan locked every hold of the day as batch 32 (design.md, "Decisions from the voice talk, batch 32"; G181). Building it all into the sandbox now.
 - 2026-12-10 17:15 (review-1209): batch 32 built in the sandbox (artifact version 1796948172-0c6c); judgment calls in design.md under batch 32. Next: Dan reviews it.
+- 2026-12-10 17:19 (review-1209): held (not locked) dropping "builds on" (changes batch 32): ordinary referencing or copying instead, no contract. Profile editor still shows it.
