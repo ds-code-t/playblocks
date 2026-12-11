@@ -108,6 +108,8 @@ Everything below hangs on one rule set. Read this first.
 | a name before a type | quoted text, a pattern, a reference, a sealed slot or an expression; a bare number there is a count | a number could be a name | 04:30 |
 | **else** | **Dan, 08:32:** sections of the C shape hanging off the line's **first** block; the trigger is an open if at the **end** of the line | the else mouth on the if (until 03:45), then else as separate lines (05:30) | built 08:40 |
 
+**Dan, 09:51 (held, not built yet):** every step can nest, colon or not: drag a step under any line and it nests, and the text adds the colon. The toolbox needs one if, the phrase. When a line ends with an if, its nested steps are the then-body; while dragging there a faint "else if / else" shadow appears below the body; drop into it for a section, or past it for an ordinary nested step.
+
 How the else sections behave (built 08:40):
 - **The vertical plus** is a green dashed "+ ↓ else" at the bottom of the C. It offers "else if …" and "else"; an else if goes before the else, and there is one else, last.
 - **Each section has a ×**, which takes it off with its steps.
