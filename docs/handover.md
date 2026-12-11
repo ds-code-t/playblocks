@@ -155,3 +155,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-10 23:03 (review-1209): held (not locked) `within` on any comparison in the type's unit, and `about` as a second, looser tolerance slot per type (colour: Delta E about 15); four levels exactly / plain / about / within N. Open: the spoken unit name for colour distance.
 - 2026-12-10 23:11 (review-1209): held (not locked) the optional default unit slot (what a bare number means for a type; independent of tolerance); no unit word for colour; within overrides tolerance and about.
 - 2026-12-10 23:12 (review-1209): Dan locked batch 36 (G185): conversions, colour distance and names, exactly, within, about, default unit. Open list unchanged: `docs/research/open-after-batch-33.md`.
+- 2026-12-10 23:22 (review-1209): Dan locked batch 37 (G186): `original` = the input to the last conversion, with its type; step back with `original original`; saving a text member starts a fresh chain.
