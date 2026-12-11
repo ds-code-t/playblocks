@@ -130,3 +130,40 @@ How it was done: the lexicon (`docs/research/lexicon.md`), the grammar papers (`
 36. The phrase menus list every verb, grouped the same way as the toolbox.
 
 **One open question found, not decided:** `else` has two block shapes for the same text, the else mouth on the if block and a separate `else:` / `else if` line under it. Both print the same; one of them should probably go. For Dan.
+
+## Deep review of the logic, the grammar, the lexicon and the blocks (03:45 to 04:30; Dan: "do another deep review of the logic, grammar, lexicon, and the blocks")
+
+The lexicon and batch 31 were read again line by line, every block was listed with its slots and drop-downs, and one new check was written: **`uniq.mjs` builds about 7,000 small combinations of pieces, keeps the ones the grammar accepts (about 3,500), prints each, and reports any two different shapes that read as the same text.** It found real cases; each was fixed by a rule, not by patching the example. It now reports none, in an action, in a check's subject, inside a relation and in the claim slot. The checks are in `sandbox/grammar/checks/`.
+
+**What was wrong, and the rule that fixed it:**
+
+1. **The value-type lists had drifted apart.** Five hand-kept lists (the value block, the type word, "of", two menus, the toolbox) disagreed: the type word had no `rgb`, `us-date`, `iso-date` or `on-off`, although batch 36 says every variant converts both ways (`{{c}} hex`); "of" had ten words. *Rule:* one catalogue (`VCAT`) feeds every list (batch 32: one catalogue everywhere). Added from the locks: `eu-date` (batch 37 names US, European and ISO dates).
+2. **A typed value could be built two ways.** `"order" key`, `3 times`, `2.5 float`, `{{row}} element` each had two shapes: a value block with that type chosen, or a plain value followed by the type-word block. *Rule:* a value block holds one written form (quotes, a bare number, true / false, a date, a colour, a pattern, a reference, a sealed slot, an expression) and never prints a type word; a type word is always its own block after it. The block now shows the same marks as the text (`{{ }}`, `/ /`, `( )`).
+3. **A filter after a wrapper read the same as the filter inside it.** `the 2nd Row containing "A"` came from "2nd of the Rows containing A" and from "the 2nd Row, if it contains A"; the same for some / all / no and for count of. One example (`List with the 1st Item equaling "missing"`) relied on the second reading. *Rule (batch 19: an ordinal wraps everything after it, no partial wrap):* nothing but a list neighbour can follow a position, a quantifier or count of; filters go inside. To filter the result, put the wrapper in a group, and the parentheses print: `(2nd Row) containing "A"`. The example now uses the locked pick form: `List with an Item #1 equaling "missing"`.
+4. **A bare number could be a name.** `5 Row` (a number value before a type) clashed with a count. *Rule (lexicon 3):* the name before a type is quoted text, a pattern or a reference; a bare number, date, colour or true / false there is refused.
+5. **A value before a count printed as one thing** (`the {{x}} 3 Rows`). *Rule (batch 31, one printed order):* a name comes after the count and the states, so a value followed by a count starts a new list item: `{{x}} and '3 Rows'`.
+6. **"A plural means all" held in two blocks out of four.** `ensure all the Rows are checked`, but `repeat until the Rows are checked`, `…, and the Rows are checked`, and `ensure the checked Rows are visible`. *Rule (batch 31):* one test, used by every block that takes a claim (check, if, repeat until / while, each extra clause), and it looks past front states and a name; each of those blocks shows the same all / some / no drop-down.
+7. **`every 2nd` was a free choice on the position**, so `for every 2nd Cell` could mean two things, and `for any` lost its word. *Rule (batch 27 with batch 31):* `every` only opens a `for`, and `every` right before an ordinal means every Nth; so a position that leads the set of `for every` is the every-Nth reading, and nowhere else. `click every 2nd Cell` is written `for every 2nd Cell: click it`. This replaces the earlier call "every Nth kept as a position form".
+8. **`as` was on some steps only.** *Rule (batch 31: `as` on any line that hands something down):* every step that can end in a colon takes it: press, run flow / run scenario, wait and the plain verbs too (`run flow "login" as "session":`).
+9. **`color`.** The lexicon writes the value type `color`; the page printed `colour`. The word is now `color` (prose still says colour).
+
+**Judgment calls in this pass (Claude's, for Dan to confirm):**
+37. A value block never prints a type word (item 2). The cost: `"order" key` is two blocks side by side instead of one.
+38. `seconds` and `minutes` are variants of `duration`, so `5 seconds` is a number read as seconds, the way `3 times` is a number read as times.
+39. `key` stays under `text`; `integer`, `float`, `count`, `times` and `regex` stay at the top level, as the lexicon lists them.
+40. "of" takes every type word (`the hex of the Banner`), not a chosen few.
+41. A filter on a wrapper's result needs a group (item 3); the group prints `(2nd Row)`, without "the".
+42. A name can be quoted text, a pattern, a reference, a sealed slot or an expression (item 4).
+43. Every Nth only as `for every 2nd …` (item 7).
+44. `as` on every step with a colon (item 8), including `wait 5 seconds as "x":`, which is odd but follows the rule.
+45. The value type is spelled `color` (item 9).
+46. A group that does not change the reading (one item, or the whole list) prints no parentheses, so it reads the same as no group. It is counted as the same shape.
+
+**Open questions found, not decided (for Dan):**
+- **Two shapes of else** (from the pass before): the else mouth on the if, and a separate `else:` / `else if` line. Same text.
+- **`all the Rows` and `all Rows`.** A bare plural subject shows `all` as a drop-down and prints `ensure all the Rows are checked`; the quantifier piece prints `ensure all Rows are checked`. Same meaning, two shapes, nearly the same text. One of them could go (for example, a bare plural in a claim becomes the `all` piece).
+- **`for no`.** Batch 28 locked `for every`, `for any`, `for no`; batches 29 and 31 name only `for every` and `for any`. The page still offers `for no`.
+- **`is` with a value.** Batch 36's examples say `the Banner is about navy`, `the Price is about $10`, `is exactly 10:05`; the lexicon says a value is compared with `equals` and `is` takes a state or a type. The page prints `equals about navy`.
+- **Articles in lists and groups.** A list drops "the" (`click '2nd Row' and Cell`), and so does a group (`(2nd Row)`), while the position block still shows "the".
+
+**Checks after this pass:** 72 locked sentences with exact text, 0 mismatches; all 663 examples pass the grammar's own check; nothing offered is refused; nothing accepted is missing from the menus; no two shapes read the same; every earlier check script passes; example readings changed only where listed above.
