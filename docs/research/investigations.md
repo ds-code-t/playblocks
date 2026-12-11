@@ -69,6 +69,10 @@ Add an item whenever a question about the shape of the design comes up. Mark it 
      - **The catch: small values** (a 5-digit zip code, a phone number) have no room for a date. They need either a record of what has been used, or an accepted rare repeat. Which one, per type, is part of the question.
      - **Generated values are PlayBlocks-local,** controlled within PlayBlocks. Unique IDs work for PlayBlocks' own purposes and for any value type.
      - Libraries (a fake-data library such as faker) are item 5.
+   - **Generating and parsing are two jobs** (Dan, 11:44): generating is ours, so it produces the pure form directly and any variant formats it. Parsing reads messy real text back into the pure form, and only parsing may need heavy libraries. Pure Node.js libraries are welcome bundled; only libraries that need a native install are avoided. Parsing is easier when the country is known.
+   - **When does something earn a value type?** (Dan, 11:48) Proposed rule: only when it has one pure form and more than one written form. Otherwise it stays plain text.
+     - **Code lists** are one type per concept, with the standard code as the pure form and every name and abbreviation as variants. Countries use ISO 3166-1 (`US`, with `USA` and "United States" as variants). States, provinces, regions and counties are all one `region` type on ISO 3166-2 (`US-AZ`, with "AZ" and "Arizona"), not a type per country. Currencies use ISO 4217, languages and locales BCP 47, time zones the IANA names.
+     - This keeps the number of types small, because the variation is in the variants, not in new types.
 
 5. **Specifics, after item 4: the concrete value types, their members, and libraries** (Dan, voice, 2026-12-11 11:35 to 11:36: "after we do that one … the specific stuff like what would go in a person, and value type … and how members are valued"). Once item 4 has settled the model:
    - **Which value types to define:** person, address, phone number, postal code, email, money, US state names, dates, colours, and so on.
