@@ -237,7 +237,7 @@ Blockly.FieldDropdown.ARROW_CHAR='';
 /* ================= kinds and the join table: the typing discipline (plan sections 2 and 3) ================= */
 const KIND={pb_head:'thing',pb_val:'value',pb_count:'count',pb_state:'state',pb_cpl:'cpl',pb_pick:'pick',pb_vt:'vtype',pb_pos:'pos',pb_q:'q',pb_of:'of',pb_group:'grp'};
 const kind=b=>KIND[b.type];
-const UNIT_START=['thing','value','count','pos','q','of','grp'];
+const UNIT_START=['thing','value','count','pos','q','of','grp'];const WRAPK=new Set(['pos','q','of','grp']);
 /* what may sit right after a piece of each kind */
 const RIGHT={
  thing:['state','cpl','pick','vtype',...UNIT_START],
@@ -260,6 +260,8 @@ function slotKind(p,name){if(name==='C')return 'claim';if(p.type==='pb_cpl'&&nam
 const claimHost=b=>{let x=b;for(let i=0;i<40;i++){const t=x.outputConnection&&x.outputConnection.targetConnection;if(!t)return null;const pi=t.getParentInput(),p=t.getSourceBlock();if(pi.name==='C')return p;if(pi.name!=='R')return null;x=p}return null};
 function legal(p,name,c){const k=kind(c);if(!k)return false;
  if(name==='R'&&kind(p)==='cpl'&&claimHost(p)&&!['cpl','state'].includes(k))return false;
+ /* a wrapper (position, some / all / no, count of, group) with nothing inside takes a thing or value inside it, not after it (Dan, 2026-12-11 01:59: a position seemed to chain to the left) */
+ if(name==='R'&&WRAPK.has(kind(p))&&p.getInput('E')&&!p.getInputTargetBlock('E')&&UNIT_START.includes(k))return false;
  if(name==='R'){if(!RIGHT[kind(p)])return false;if(k==='pick'&&!['thing'].includes(kind(p)))return false;return RIGHT[kind(p)].includes(k)}
  const sk=slotKind(p,name);
  /* batch 31: some, all, no are the only quantifiers inside any phrase (filters, checks, actions); every/any only open a for context */
@@ -600,6 +602,7 @@ function options(b,side){const out=[];const add=(k,fn)=>{for(const [label,json,g
  if(side==='clause'){out.push({k:'Clauses',label:', and …',run:()=>addClause(b,'and')});out.push({k:'Clauses',label:', or …',run:()=>addClause(b,'or')});return out}
  if(side==='phrase'){const G=[['Checks',0,4],['Conditions',4,9],['Loops',9,13],['Contexts',13,18],['Wrappers',18,20],['Actions',20,PHRASES.length]];for(const [g,i,j] of G)for(const [l,js] of PHRASES.slice(i,j))out.push({k:g,label:l,run:()=>insertPhrase(b,js)});return out}
  const probe=json=>{const n=mk(json);return n};
+ if(side==='right'&&WRAPK.has(kind(b))&&b.getInput('E')&&!b.getInputTargetBlock('E'))side='inside';
  if(side==='right'){const host=claimHost(b);for(const k of Object.keys(OFFER)){if(!(RIGHT[kind(b)]||[]).includes(k)||k==='each')continue;if(host&&kind(b)==='cpl'&&!['cpl','state'].includes(k))continue;add(k,json=>insertAfter(b,json))}
   /* the third slot is gone: a condition with its own subject is added from the plus at the end of the claim */
   if(host&&host.getInput('C2')&&!(b.getInput('R')&&b.getInputTargetBlock('R'))){out.push({k:'Clauses',label:', and … (its own subject)',run:()=>addClause(host,'and')});out.push({k:'Clauses',label:', or … (its own subject)',run:()=>addClause(host,'or')})}}
@@ -608,7 +611,7 @@ function options(b,side){const out=[];const add=(k,fn)=>{for(const [label,json,g
    add(k,json=>insertBefore(b,json))}}
  else{const name=side.startsWith('slot:')?side.slice(5):side==='inside'?'E':side==='query2'?'Q2':'Q';const host=b;for(const k of Object.keys(OFFER)){const test=probe(OFFER[k]()[0][1]);const ok=legal(host,name,test);busy=true;test.dispose();busy=false;if(ok)add(k,json=>insertInto(host,name,json))}}
  return out}
-function openPlus(b,side,field,rect){if(!b||b.isInFlyout||b.workspace!==MAIN)return;const opts=options(b,side);
+function openPlus(b,side,field,rect){if(!b||b.isInFlyout||b.workspace!==MAIN)return;if(side==='right'&&WRAPK.has(kind(b))&&b.getInput('E')&&!b.getInputTargetBlock('E'))side='inside';const opts=options(b,side);
  const slot=side.startsWith('slot:')?side.slice(5):null;
  /* where a typed word goes, and whether a thing or a value can go there */
  const put=json=>{if(slot)insertInto(b,slot,json);else if(side==='right')insertAfter(b,json);else if(side==='inside')insertInto(b,'E',json);else if(side==='query'||side==='query2')insertInto(b,side==='query2'?'Q2':'Q',json);look()};
