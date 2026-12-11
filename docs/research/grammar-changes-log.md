@@ -158,3 +158,5 @@ All in `sandbox/grammar/checks/`; all pass as of 08:40.
 - **2026-12-11 10:11 to 10:49: `a` / `the` after `is`,** reopened and then held in a new form (`is a` as one keyword), with capital `Element` added and lowercase `element` kept. **Where the review paused:** next after this is `any of` / `all of` on the group, then sealed slots and expressions, the words added from earlier locks, the one-joiner-per-level rule, the four one-shape rules, and the two parked questions.
 
 **15:26 (Dan, voice, held):** `then` becomes a stored keyword marking where a condition ends and the action begins (`if A is visible then click B`), and is written too when the if ends a line with a nested body (`if A is visible then:`). Changes batch 30 (then as a view word only).
+
+**15:28 (Dan, voice, held):** one joiner per level confirmed (`and` or `or`, never both; mix by grouping). In the blocks, "make a list" on one item turns it into a one-item list to add to, with its own joiner.
