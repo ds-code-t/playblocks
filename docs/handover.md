@@ -220,3 +220,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-11 14:38 (review-1209): Dan: logging screenshots (the locked after-each-interaction default) stay logging, fully settable; the run store holds only what the test needs, never capture-by-default. No conflict.
 - 2026-12-11 14:40 (review-1209): Dan settled the run store: only saved heavy things go there (the map keeps a reference), nothing unsaved, cleaned up after the run; replay and reports stay with the run record and logs.
 - 2026-12-11 14:43 (review-1209): Dan held everything agreed on value types (investigations 4, 5) and on memory / the run store (6); summarised in docs/design.md. The run store lives with the script, not the browser.
+- 2026-12-11 15:08 (review-1209): held "has a value" / "is blank" on any thing (design.md). Next review item: "for no".

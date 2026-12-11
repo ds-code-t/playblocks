@@ -68,6 +68,7 @@ Everything below hangs on one rule set. Read this first.
 | `label`, `raw`, `mask`, `resolve`, `unmask` | added as type words | 02:56 | batches 16, 18 |
 | `ignoring case` | added after the object of text relations | 02:56 | batch 17 |
 | `has a value` / `has no value` | added, claim only | 02:56 | batch 33 |
+| `has a value` / `is blank` | works on any thing, filter and claim. No value: unset, null, empty text (0, false, spaces have a value); a container has a value only if something inside does, a control (Textbox, button) always does; blank: no text inside after trimming, Textbox reads what is typed; both overridable | 15:08 | Dan, voice, held |
 | `for no` | added; kept at 05:30 | 02:56 | batch 28 |
 | count words `at least`, `at most`, `more than`, `fewer than`, `about` | all offered | 02:56 | batches 18, 36 |
 | `run flow`, `run scenario`, `where` | steps of their own | 02:56 | batch 29 |
