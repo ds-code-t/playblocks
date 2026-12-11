@@ -51,16 +51,18 @@ Add an item whenever a question about the shape of the design comes up. Mark it 
    - **Members against variants** (Dan, 11:33). A variant is the same data written another way (a state's full name or its two letters; a phone number with or without dashes). A member is a piece of the data (a phone number's country code, area code and local number; an address's street, city, state and zip code). Members belong to the pure type, so every variant has them, and each member has its own value type. A member can be a value type with members of its own (an area code with its region), added by a profile when needed.
    - **Reading members** (Dan, 11:33): a saved value is a data object, and its members are read with a dot: `save the "Address" Field address as "x"`, then `{{x.zip}}`. This is the same dot as `{{name.live}}` and `{{name.query}}`. Being able to pull parts out for checks is the main use in tests.
    - **Variants by country:** the same data written the way each country writes it (an address, a phone number, a date) is a set of variants of one pure type.
-   - **Composite value types** (Dan, 11:35): a `person` value type whose members are other value types: name, addresses, emails, phone numbers, date of birth and so on. Some members hold several values (a list of addresses). Every piece of information has a slot, either a member or another value type. Questions for the model:
+   - **Composite value types** (Dan, 11:35 to 11:36): a value type whose members are other value types, a `person` being the example (holding names, addresses, emails, phone numbers). At this stage only the concept:
+     - Can a type be built from other types?
      - Can a member hold a list, and how is one item read (`{{p.addresses.2}}`, or a filter)?
-     - Is `person` shipped, or an example a profile copies?
-     - How does it relate to generated test data (a fake person) and to masking (`mask`), since a person's details are sensitive?
+     - Is such a type shipped, or an example a profile copies?
+     - How does it relate to generated test data and to masking?
+     What goes in a person is item 5.
 
-
-5. **Specifics: libraries and concrete value types** (Dan, voice, 2026-12-11 11:35, split from item 4). Find and evaluate libraries that parse and format real-world data, and settle the concrete types and their variants on top of item 4's model.
-   - **Addresses:** US, European and worldwide, with country codes and the different written forms by country (as variants).
-   - **Also:** phone numbers, postal codes, money, colours, US state names, dates.
-   - **Libraries for a `person`:** whatever builds or generates people for test data (a fake-data library such as faker, to be looked up).
+5. **Specifics, after item 4: the concrete value types, their members, and libraries** (Dan, voice, 2026-12-11 11:35 to 11:36: "after we do that one … the specific stuff like what would go in a person, and value type … and how members are valued"). Once item 4 has settled the model:
+   - **Which value types to define:** person, address, phone number, postal code, email, money, US state names, dates, colours, and so on.
+   - **What each holds:** its members, each member's value type, and which members hold lists. For example, what goes in a person, and an address's street, city, state, postal code and country code.
+   - **Variants by country:** addresses in the US, Europe and worldwide, with country codes and each country's written form; also phone numbers and dates.
+   - **Libraries to parse and format them,** evaluated for each type. Also a fake-data library (such as faker) for generating a person for tests.
    - **Found so far** (Dan, 11:33; found 2026-12-11 by a web search, not yet evaluated):
      - Phone numbers: `libphonenumber-js`, a smaller rewrite of Google's libphonenumber. It parses numbers in many written forms (it can also find them in text) and formats them back, national or international.
      - Addresses, worldwide: `libpostal`, a C library with Node bindings (`node-postal`) that labels the parts of an address (house number, road, unit, postcode, city, state, country). It needs the C library installed, which clashes with "no installed helpers" (design, item 5), so it would be optional at most.
