@@ -12,6 +12,7 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif}
 #top{height:44px;display:flex;align-items:center;gap:8px;padding:0 10px;border-bottom:1px solid var(--line);background:var(--panel);overflow-x:auto;white-space:nowrap}
 #top a,#top button,#top select{font:inherit;font-size:13px;height:30px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;cursor:pointer}
+.tabs{display:flex;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:2px}#top .tab{border:none;height:28px;border-radius:6px}#top .tab.on{background:var(--panel);box-shadow:0 0 0 1px var(--line);font-weight:600}.sep{width:1px;height:24px;background:var(--line);margin:0 4px}#top .ico{width:32px;padding:0;justify-content:center}
 #top label{font-size:13px;color:var(--mute);display:inline-flex;align-items:center;gap:6px}
 #main{display:flex;height:calc(100dvh - 44px)}
 #ws{flex:1;min-width:0}
@@ -43,13 +44,15 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 </head>
 <body>
 <div id="top">
- <a href="index.html" title="Back to the grammar sandbox">Grammar</a>
- <button id="reloadBtn" title="Load the page again, keeping your edits">Reload</button>
- <button id="resetBtn" title="Put the example profiles back">Reset</button>
+ <nav class="tabs" aria-label="Views"><a href="index.html" class="tab">Grammar</a><a href="profiles.html" class="tab on" aria-current="page">Profiles</a></nav>
+ <span class="sep"></span>
  <label>Viewing profile <select id="prof"></select></label>
  <label><input type="checkbox" id="showInh" checked> Show inherited</label>
  <button id="addType">+ element type</button>
  <button id="addWord">+ state</button>
+ <span style="flex:1"></span>
+ <button id="reloadBtn" class="ico" title="Reload, keeping your edits" aria-label="Reload, keeping your edits"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+ <button id="resetBtn" class="ico" title="Put the example profiles back" aria-label="Put the example profiles back"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M3 4h10M6 4V2.5h4V4M4.5 4l.7 9h5.6l.7-9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </div>
 <div id="main">
  <div id="ws"></div>
@@ -222,8 +225,12 @@ document.getElementById('showInh').onchange=render;
 document.getElementById('addType').onclick=()=>{let n='New type',i=2;const eff=effective(VIEW);while(eff.has('type:'+n))n='New type '+i++;P(VIEW).defs.push({kind:'type',name:n,tags:[],slots:{find:''},allows:{}});save();render()};
 document.getElementById('addWord').onclick=()=>{const n=prompt('State word (for example: required)');if(!n)return;P(VIEW).defs.push({kind:'state',name:n,slots:{means:''},allows:{}});if(!STATES.includes(n))STATES.push(n);save();render()};
 document.getElementById('reloadBtn').onclick=()=>{save();location.reload()};
-let armed=false;document.getElementById('resetBtn').onclick=e=>{if(!armed){armed=true;e.target.textContent='Put the examples back?';setTimeout(()=>{armed=false;e.target.textContent='Reset'},3000);return}DATA=EXAMPLE();VIEW='checkout';save();fillProfiles();render();e.target.textContent='Reset';armed=false};
+let armed=false;document.getElementById('resetBtn').onclick=e=>{const btn=e.currentTarget;if(!armed){armed=true;btn.title='Click again to put the examples back';btn.style.outline='2px solid var(--red)';setTimeout(()=>{armed=false;btn.style.outline='';btn.title='Put the example profiles back'},3000);return}DATA=EXAMPLE();VIEW='checkout';save();fillProfiles();render();btn.style.outline='';armed=false};
 for(const p of DATA.profiles)for(const d of p.defs)if(d.kind==='state'&&!STATES.includes(d.name))STATES.push(d.name);
+/* a word sent from the grammar page with "define … in": scaffold it in that profile (batch 32) */
+{let req=null;try{req=JSON.parse(sessionStorage.getItem('pbDefine')||'null');sessionStorage.removeItem('pbDefine')}catch(e){}
+ if(req&&P(req.profile)){const p=P(req.profile);if(!p.defs.some(d=>d.kind==='type'&&d.name===req.name))p.defs.push({kind:'type',name:req.name,tags:[],slots:{find:''},allows:{}});VIEW=p.id;save();
+  setTimeout(()=>{const b=ws.getTopBlocks(false).find(x=>x.inputList[0].fieldRow.some(f=>f.getValue&&f.getValue()===req.name));if(b){b.select();ws.centerOnBlock(b.id)}const note=document.createElement('div');note.textContent=`"${req.name}" is scaffolded in ${p.name}: fill in how to find it, its tags and slots. Back in Grammar it counts as defined.`;note.style.cssText='font-size:13px;margin:0 0 10px;padding:6px 8px;border-left:4px solid var(--hi);background:var(--bg)';document.getElementById('side').prepend(note)},400)}}
 fillProfiles();render();
 new ResizeObserver(()=>Blockly.svgResize(ws)).observe(document.getElementById('ws'));
 window.pbProfiles={get data(){return DATA},effective,allowed,library,render,set view(v){VIEW=v;render()}};

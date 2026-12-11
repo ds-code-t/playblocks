@@ -520,6 +520,13 @@ Talked through 13:00 to 17:02 PT (chat `review-1209`), locked at 17:02 ("Lock th
 - **The pick menus and toolbox**: menus grouped by tags, one box that filters and takes new words, new words stay marked undefined until defined (narrowest scope first, a warning for wider, the profile editor opens scaffolded), out-of-scope words only as greyed suggestions while typing, "it" / "them" one block whose form follows the grammar; the toolbox greys what cannot attach and lights the accepting slots while dragging.
 - **Sandbox navigation**: views (Grammar, Profiles) as tabs on the left, actions (Reload, Reset, Menu) as icon buttons on the right.
 - Parked, not locked: what dropping onto a filled slot does, and blocks pushed down while dragging something that does not fit.
+- **Built in the sandbox 2026-12-10 17:15 (G181).** Judgment calls for Dan:
+  - The placeholder claim is not printed in the reading ("ensure the Banner"); the how-note says the claim is still "is truthy". Changing the placeholder's own drop-down makes it a real claim.
+  - The bench is a flow in the Web pages profile, so words defined in the Checkout app are the out-of-scope suggestions; "This flow" definitions and undefined words are kept for the session only.
+  - A typed word that matches nothing offers both "define … as an element type" and "use … as text" where a value can go.
+  - Thing groups in the menus come from a fixed tag list in the sandbox (Clickable, Text input, Pick list, Containers, Messages and text, Other); the toolbox keeps its kind rows (Things, Values, States …) as its top groups.
+  - "it" switches to "them" by what it points back to: the phrase before it on the line, the line it joins with a comma, or the block it is nested in ("for every" hands down one member, so "it").
+  - Fixed on the way: the "then" label on control blocks always showed "then", never "then:" (a v10 leftover).
 
 ## Decisions from the lexicon talk, batch 31: the grammar after batch 30, all ambiguities closed (locked, Dan, voice, 2026-12-09 16:45)
 
