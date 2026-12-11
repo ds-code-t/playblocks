@@ -201,3 +201,4 @@ Written 2026-12-09 10:50 by `planning-1206b`, at Dan's request (voice, 10:45), b
 - 2026-12-11 10:11 (review-1209): Dan reopened `a` / `the` after `is` and stepped away; review paused before `any of` / `all of`. Nothing to build until he says.
 - 2026-12-11 10:49 (review-1209): Dan held: `is a` one keyword (type check), `the` after `is` a found element; capital `Element` the general type; lowercase `element` kept (strict). Review resumes at `any of` / `all of`.
 - 2026-12-11 10:54 (review-1209): Dan held: the group's joiner is one drop-down (or, and, none of, N of, at least N of); any of / all of dropped. Sandbox still has any of / all of.
+- 2026-12-11 11:00 (review-1209): Dan confirmed the sealed slot and the expression; held "source" (typed in, reference, sealed slot, expression) as an axis separate from value type. The next batch's instructions include investigating the category breakdown for elegance and cohesion (docs/open-items.md).

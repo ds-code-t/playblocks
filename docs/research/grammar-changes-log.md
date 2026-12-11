@@ -73,7 +73,7 @@ Everything below hangs on one rule set. Read this first.
 | `run flow`, `run scenario`, `where` | steps of their own | 02:56 | batch 29 |
 | `float`, `duration`, `regex`, `times`, `name`, `attribute`, `eu-date`, `seconds`, `minutes` | value types; `seconds` and `minutes` are variants of `duration` | 03:45, 04:30 | lexicon, batch 37 |
 | `color` | the type word is spelled `color`, not `colour` | 04:30 | lexicon |
-| `'{{x}}'` sealed slot, `( … )` expression | written forms of a value; the sealed slot (an entity slot: whatever x holds goes in as one entity, never read as grammar) **confirmed by Dan, 10:57**; the expression next | 03:45 | batch 16 |
+| `'{{x}}'` sealed slot, `( … )` expression | written forms of a value; the sealed slot (an entity slot: whatever x holds goes in as one entity, never read as grammar) **confirmed by Dan, 10:57**; the expression **confirmed, 11:00**; the four are one category, the value's **source**, a separate axis from its value type (Dan, 11:00) | 03:45 | batch 16 |
 | `is` | **Dan, 10:06:** `is` with a state or type as before; `is` with a value is its own comparison word, equal to `equals` by default, each overridable separately; `is a <Type>` allowed in filters too (replaces 05:30's "never a value", "claim only") | 10:06 | |
 | `is a` (one keyword), `the` after `is`, **Dan 10:49** | `is a` / `is an` / `is not a` = type check, no search; `a` alone is only the article; `the` after `is` = a found element (`is the 2nd checked Row`); `some` on the subject side, not `a` | 10:49 | |
 | `Element` (capital), **Dan 10:49** | the general element type to search for, parent of every element type; the profile decides page or desktop | 10:49 | |
