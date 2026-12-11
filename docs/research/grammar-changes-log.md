@@ -80,7 +80,7 @@ Everything below hangs on one rule set. Read this first.
 | `do not` / `does not` | a switch on actions | 03:45 | batch 28 |
 | `within N` | after a counted thing: `3 Rows within 1` passes on 2 to 4. **Confirmed by Dan, 10:02:** no margin type; `within` already marks the number as a margin, in the type's unit, which may be written for readability (`3 Rows within 1 Row`) | 03:45 | batch 36 |
 | colour states (`is red`) | stand-ins for colour names a profile defines | 03:45 | batch 33 |
-| `a` / `an` | before a relation's object in claims as in filters | 03:45 | batch 19 |
+| `a` / `an` | before a relation's object in claims as in filters; written by the text, never a block. **Confirmed by Dan, 10:02** | 03:45 | batch 19 |
 
 **Dan, 09:30:** units that say how a value is written are variants of its type (`duration`: milliseconds, seconds, minutes, hours, days); the default unit stays only for margins (`within 3` on a color). A pass over every value type is in `docs/plan.md`.
 
