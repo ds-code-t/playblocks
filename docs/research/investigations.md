@@ -34,7 +34,7 @@ Add an item whenever a question about the shape of the design comes up. Mark it 
      - **`ignoring` as one word that takes a list** (Dan, 11:30): `ignoring case and punctuation`. Each item loosens the match further, so the items are joined by `and`. How this sits in the category breakdown (item 1) is part of the question.
      - **The opposite direction:** a way to make matching stricter than the default. One option is reusing `exactly` (already "tolerance zero"), so that `equals exactly` also switches off the whitespace clean-up.
      - **The split between modifiers and value types:** a modifier only changes how two things are compared, and neither value changes. Pulling something out of text (the digits in `Order #A-1234`, a number written with dashes) is reading a value, so it belongs to a value type: a lenient variant whose recognise rule takes what it needs and ignores the rest instead of failing.
-4. **Value types: the pure form, and every way it is written as variants** (Dan, voice, 2026-12-11 11:30)
+4. **Concept: how value types are assembled** (Dan, voice, 2026-12-11 11:30; split from the specifics at 11:35). Only the model here; finding libraries and settling concrete types is item 5.
    - **The model** (already the shape of `color`, with hex, rgb and named; and of `duration` since 09:30): a value type holds the data in one pure form. Every way it can appear in text is a variant, with its own recognise rule and a mapping to the parent. Conversions between variants then come for free, and the parent never needs the punctuation of any one written form.
    - **To investigate:** go through the value types and the common real-world ones with this model in mind. Examples:
      - phone numbers (parentheses, dashes, spaces, country codes);
@@ -50,7 +50,18 @@ Add an item whenever a question about the shape of the design comes up. Mark it 
      - Does this fit the 09:30 rule that written units are variants? (That pass is in `docs/plan.md`.)
    - **Members against variants** (Dan, 11:33). A variant is the same data written another way (a state's full name or its two letters; a phone number with or without dashes). A member is a piece of the data (a phone number's country code, area code and local number; an address's street, city, state and zip code). Members belong to the pure type, so every variant has them, and each member has its own value type. A member can be a value type with members of its own (an area code with its region), added by a profile when needed.
    - **Reading members** (Dan, 11:33): a saved value is a data object, and its members are read with a dot: `save the "Address" Field address as "x"`, then `{{x.zip}}`. This is the same dot as `{{name.live}}` and `{{name.query}}`. Being able to pull parts out for checks is the main use in tests.
-   - **Libraries to build on, not reinvent** (Dan, 11:33; found 2026-12-11 by a web search, not yet evaluated):
+   - **Variants by country:** the same data written the way each country writes it (an address, a phone number, a date) is a set of variants of one pure type.
+   - **Composite value types** (Dan, 11:35): a `person` value type whose members are other value types: name, addresses, emails, phone numbers, date of birth and so on. Some members hold several values (a list of addresses). Every piece of information has a slot, either a member or another value type. Questions for the model:
+     - Can a member hold a list, and how is one item read (`{{p.addresses.2}}`, or a filter)?
+     - Is `person` shipped, or an example a profile copies?
+     - How does it relate to generated test data (a fake person) and to masking (`mask`), since a person's details are sensitive?
+
+
+5. **Specifics: libraries and concrete value types** (Dan, voice, 2026-12-11 11:35, split from item 4). Find and evaluate libraries that parse and format real-world data, and settle the concrete types and their variants on top of item 4's model.
+   - **Addresses:** US, European and worldwide, with country codes and the different written forms by country (as variants).
+   - **Also:** phone numbers, postal codes, money, colours, US state names, dates.
+   - **Libraries for a `person`:** whatever builds or generates people for test data (a fake-data library such as faker, to be looked up).
+   - **Found so far** (Dan, 11:33; found 2026-12-11 by a web search, not yet evaluated):
      - Phone numbers: `libphonenumber-js`, a smaller rewrite of Google's libphonenumber. It parses numbers in many written forms (it can also find them in text) and formats them back, national or international.
      - Addresses, worldwide: `libpostal`, a C library with Node bindings (`node-postal`) that labels the parts of an address (house number, road, unit, postcode, city, state, country). It needs the C library installed, which clashes with "no installed helpers" (design, item 5), so it would be optional at most.
      - Addresses, US: `parse-address`, a regex-based US street-address parser in plain JavaScript (number, street, type, city, state, zip). A newer fork, `@sroussey/parse-address`, says it covers many more countries.
