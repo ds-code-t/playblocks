@@ -170,3 +170,5 @@ All in `sandbox/grammar/checks/`; all pass as of 08:40.
 **15:56 (Dan, voice, held; investigation 9):** `every` replaces `all` everywhere; `every` fails on none, `any` does nothing on none; `for every` / `for any` / `for no` are loop tokens; `every 2nd` (from last) fills the quantifier slot anywhere; no count straight after `for`, counts in the query stay. Changes batch 30 and the 15:46 default word.
 
 **16:01 (Dan, voice, held):** the name slot before a type takes plain text only (quoted or a reference); a bare number is a count; regex goes through `matching`. On an element the text words (matching, containing, starting with, ending with) read the label; other parts are named (`content matching`). Narrows the 04:30 "name before a type" row.
+
+**16:03 (Dan, voice, held):** a plain singular takes the first match by default; exactly-one is an overridable setting. Parked question (a) settled.
