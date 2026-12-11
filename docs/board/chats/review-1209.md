@@ -3,7 +3,7 @@
 status: active
 purpose: Go through recommendations R3-R11 (+ single quotes in lists, not switch) with Dan one at a time; hold only when he says
 started: 2026-12-09T18:06:06Z
-last seen: 2026-12-11T00:43:49Z
+last seen: 2026-12-11T00:43:54Z
 inbox mark: 2026-12-09T18:06:06Z
 
 ## Log
@@ -27,3 +27,4 @@ inbox mark: 2026-12-09T18:06:06Z
 - 2026-12-10T23:47:34Z claimed menus-hold
 - 2026-12-10T23:47:39Z released menus-hold: held
 - 2026-12-11T00:43:49Z claimed grammar-principle
+- 2026-12-11T00:43:54Z released grammar-principle: held as principle 24
