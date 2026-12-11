@@ -1,9 +1,9 @@
 # Chat "review-1209"
 
-status: active
+status: ended
 purpose: Go through recommendations R3-R11 (+ single quotes in lists, not switch) with Dan one at a time; hold only when he says
 started: 2026-12-09T18:06:06Z
-last seen: 2026-12-11T12:19:42Z
+last seen: 2026-12-11T23:24:50Z
 inbox mark: 2026-12-09T18:06:06Z
 
 ## Log
@@ -49,3 +49,4 @@ inbox mark: 2026-12-09T18:06:06Z
 - 2026-12-11T11:24:58Z 2026-12-11 04:30: sandbox deep review done and pushed (sandbox/grammar, docs/research/sandbox-review-2026-12-11.md); nothing claimed; waiting for Dan on 46 judgment calls and five open questions
 - 2026-12-11T11:39:53Z claimed sandbox-grammar-model
 - 2026-12-11T12:19:42Z released sandbox-grammar-model: one grammar model built in the sandbox; papers grammar-model.md and verb-forms-and-precedence.md; held by Claude, for Dan to lock
+- 2026-12-11T23:24:50Z ended: Review of the grammar changes done with Dan (holds 08:32 to 16:17 in design.md and grammar-changes-log.md); ten investigations split into docs/research/investigations/; next steps at the top of open-items.md. Nothing built since 09:00.
